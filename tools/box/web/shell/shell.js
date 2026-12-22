@@ -1300,13 +1300,8 @@
         stops[(at + step + stops.length) % stops.length].focus();
     }
 
-    // The connected mark (ConnectedMark and ConnectedMarkCount, MainWindow.xaml
-    // 132-165, ShowConnectedMark and ConnectedMark_Click, MainWindow.Automation.cs
-    // 240-256) is left out, as the page leaves
-    // out what cannot apply on a box. It counts the programs connected
-    // through Automation and opens Automation, which outside programs reach
-    // through PadForge's Windows named pipes, and the box offers no network
-    // control channel.
+    // The connected mark (MainWindow.xaml 132-168) stands between the pill
+    // and Full Screen and is shell/automation.js's.
 
     // Full Screen (FullScreenBtn, MainWindow.xaml 168-210, and its click,
     // MainWindow.xaml.cs 6840-6882): the title bar's fourth button, 40 by

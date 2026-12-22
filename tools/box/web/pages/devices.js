@@ -46,15 +46,6 @@
 // out its two warnings of a program running on the PC (1098-1109), and
 // the game mod's line and Clear Mod Effects
 // (1125-1131). notices() names them.
-//
-// Scripts left out, since the page leaves
-// out what cannot apply on a box:
-// what names a device for PadForge's scripts, which
-// reach PadForge through its Windows named pipe while the box offers no
-// network control channel.
-// That is Details' Script ID row with its
-// Copy (2980-2998) and the controls by the names scripts use under Test
-// Inputs' More (testCard).
 (function () {
     "use strict";
 
@@ -70,6 +61,7 @@
         Common_Cancel: "Cancel",                                     // 63
         Common_Remove: "Remove",                                     // 66
         Common_Refresh: "Refresh",                                   // 70
+        Common_Copy: "Copy",                                         // 71
         Common_More: "More",                                         // 79
         Common_None: "None",                                         // 120
         Home_Offer_Use: "Use It",                                    // 366
@@ -115,6 +107,8 @@
         Devices_FlydigiScreen: "Controller Screen\u2026",            // 1588
         Devices_FlydigiScreenTooltip: "Sends a picture to the controller\u2019s screen: a picture or GIF you choose, or the active profile\u2019s picture, name or number. The controller keeps it until the next one.", // 1589
         Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
+        Devices_More_ScriptNames: "Its controls by the names scripts use", // 1769
+        Devices_ScriptId: "Script ID",                               // 7138
         Devices_Details_FoldHint: "IDs, path, capabilities, Force Raw Joystick Mode", // 1771
         Devices_Details_FoldHintShort: "IDs, path, capabilities",    // 1772
         Devices_CopyDetails: "Copy Details",                         // 1773
@@ -2259,17 +2253,11 @@
         t.plainHost = S.h("div", "dv-rawhost");
         t.el.appendChild(t.plainHost);
         t.raw = rawView(t);
-        // TestMore (2328-2355), whose hint names a gamepad's full readout
-        // (2335-2337). Left out, since the
-        // page leaves out what cannot apply on a box:
-        // the controls by the
-        // names scripts use (2350-2353, DeviceRowViewModel.ScriptId.cs
-        // 18-44), with the hint that names them (2333) and the More they
-        // alone give a device that is no gamepad (2338-2344). PadForge's
-        // scripts reach it through its Windows named pipe, and the box
-        // offers no network control channel.
-        // So More shows
-        // for a gamepad alone.
+        // TestMore (2328-2355): a gamepad's full readout, which its hint
+        // names (2335-2337), and the device's controls by the names scripts
+        // use (2350-2353, DeviceRowViewModel.ScriptId.cs 20-47), which the
+        // hint names for a device whose readout is the card's body (2333).
+        // One with neither shows no More (2338-2344).
         t.more = S.h("div");
         t.more.setAttribute("data-ui", "MoreRow");
         t.more.setAttribute("data-state-key", "Devices.TestInputs.More");
@@ -2279,6 +2267,8 @@
         // RawMoreHost (2349).
         t.moreHost = S.h("div", "dv-rawhost");
         stack.appendChild(t.moreHost);
+        t.names = S.h("div", "dv-scriptnames");
+        stack.appendChild(t.names);
         t.more.appendChild(stack);
         t.el.appendChild(t.more);
         t.plainHost.appendChild(t.raw);
@@ -2942,8 +2932,16 @@
             }
         }
         drawRaw(m, vm, t);
-        // TestMore (2335-2337), for a gamepad alone (testCard).
-        t.more.hidden = !gamepad;
+        // TestMore (2331-2346).
+        var named = r.HasScriptControlNames === true;
+        t.more.hidden = !gamepad && !named;
+        t.names.hidden = !named;
+        setText(t.names, str(r.ScriptControlNames));
+        var hint = gamepad ? W.Devices_More_TestInputs : W.Devices_More_ScriptNames;
+        if (t.more.getAttribute("data-hint") !== hint) {
+            t.more.setAttribute("data-hint", hint);
+            UI.refresh(t.more);
+        }
     }
 
     function drawRaw(m, vm, t) {
@@ -3673,8 +3671,7 @@
     // Force Raw Joystick Mode and the actions on the record. The values
     // wrap, a path anywhere (2859-2862). A row bound to a string shows
     // while it has text (StringToVisibility, StringToVisibilityConverter.cs
-    // 13-18). The Script ID row (2980-2998) is left out (the head of this
-    // file).
+    // 13-18).
     function detailsCard(m) {
         var c = m.details = { src: null, vm: null, row: null, commands: null, linkKey: null, batteryKey: null };
         c.el = S.h("div", "fold-list dv-details");
@@ -3712,6 +3709,22 @@
         c.revision = detailRow(stack, W.Devices_Detail_Revision);
         c.appGuid = detailRow(stack, W.Devices_Detail_AppGuid);
         c.sdlGuid = detailRow(stack, W.Devices_Detail_SdlGuid);
+        // Script ID (2980-2998), the name a script finds the device by, the
+        // same in every run (DeviceRowViewModel.ScriptId.cs 13-16), with
+        // the note Copy leaves after it and Copy at the row's end.
+        c.scriptId = detailRow(stack, W.Devices_ScriptId);
+        c.scriptId.row.classList.add("dv-detail-script");
+        c.scriptIdText = S.h("span");
+        c.scriptId.value.appendChild(c.scriptIdText);
+        c.scriptIdNote = S.h("span", "dv-script-note");
+        c.scriptIdNote.setAttribute("aria-live", "polite");
+        c.scriptId.value.appendChild(c.scriptIdNote);
+        c.scriptCopy = cardButton(m, "dv-devbutton", null, W.Common_Copy, null, function () {
+            var r = selectedRow(m);
+            if (hasCommand(r, "CopyScriptIdCommand")) model().invoke(r, "CopyScriptIdCommand");
+        });
+        c.scriptCopy.setAttribute("aria-description", W.Devices_ScriptId);
+        c.scriptId.row.appendChild(c.scriptCopy);
         // Force Raw Joystick Mode (2999-3015), drawn for the row it stands
         // in (detailsBuild).
         c.raw = S.h("div", "pad-kit dv-details-raw");
@@ -3789,6 +3802,9 @@
         detailText(c.revision, r.ProductRevision);
         setText(c.appGuid.value, str(r.InstanceGuid));
         detailText(c.sdlGuid, r.SdlGuid);
+        setText(c.scriptIdText, str(r.ScriptId));
+        setText(c.scriptIdNote, str(r.ScriptIdNote));
+        c.scriptCopy.disabled = !hasCommand(r, "CopyScriptIdCommand");
         var raw = r.ShowInputModeSection === true;
         c.raw.hidden = !raw;
         if (raw && K && vm && !c.src) detailsBuild(c, K);

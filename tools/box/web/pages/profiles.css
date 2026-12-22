@@ -410,6 +410,14 @@
 /* CardTitle (ControllerIcons.xaml 221-226): 16 SemiBold in the body face. */
 .pr-way-title { color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 16px; font-weight: 600; white-space: nowrap; }
 
+/* External Control's row (834-852): 12 under the title and 36 tall at the
+   least, what Automation allows at 14, wrapping, and 10 before Open
+   Automation, which is 32 tall at the least with 14 at its sides and 8
+   from the row's end. */
+.pr-ext-row { display: flex; align-items: center; min-height: 36px; margin-top: 12px; }
+.pr-ext-line { flex: 1 1 0; min-width: 0; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
+.ui-button.pr-ext-open { flex: none; min-height: 32px; margin-inline-end: 8px; padding: 0 14px; }
+
 /* The Shortcuts card's head (639-657): the title, and Reset All at the
    head's end, hanging 4 over and under the title's line. */
 .pr-way-head { display: flex; align-items: center; }

@@ -240,6 +240,7 @@
         Pad_Section_Macros: "Macros & Menus", // 5295
         ResetLabel_OutputChannel: "Output Channel", // 5798
         Macro_GameTelemetry: "Game Telemetry", // 6339
+        Macro_ScriptValue: "Script Value", // 6340
         Macro_DeviceConnection: "Device Connection", // 6341
         Macro_UntilNextPress: "Until Next Press", // 6592
         Menu_Hotbar_Show: "Show or Hide", // 6733
@@ -2659,19 +2660,23 @@
         return K.commandButton(src, b, obj, command, arg);
     }
 
+    // The name of a value a program sets (14145-14155): typed, or one of
+    // those programs have set in this run (ScriptValueNames.Items, which
+    // the box holds on the root). A name that leaves the list when its
+    // program ends stays in the box (KeptComboText).
+    function scriptValueName(src, v) {
+        var root = S.root();
+        return K.editCombo(src, v, "ScriptValue", {
+            items: function () { return root ? root.ScriptValueNames : []; },
+            watch: root ? [root, "ScriptValueNames"] : null,
+            minWidth: 220, label: SW.Macro_ScriptValue, cls: "macros-var-pick"
+        });
+    }
+
     // A variable's row (14116-14226): its letter, where it reads from with
     // that setting's reset, then the control of that source with its
     // reset, the summary of an input device's binding, Clear and Delete.
     // Record and the live text of a recording wait for the engine.
-    //
-    // Left out under the rule that the page leaves out
-    // what cannot apply on a box:
-    // the Script Value source (14131), a value a
-    // program sets by name over PadForge's Automation pipe, with its box
-    // and reset (14145-14156). Scripts reach PadForge through its Windows
-    // named pipe, and the box offers no network control channel (parity
-    // still open for Script events, values and tools, and Automation (Allow
-    // Outside Programs)). A variable holding it shows no source picked.
     function variableRow(src, macro, v, i, parent) {
         var row = el("div", "macros-var", null, parent);
         el("span", "macros-var-letter", letter(i), row);
@@ -2679,6 +2684,7 @@
             { text: SW.Macro_InputDevice, value: "InputDevice" },
             { text: SW.Macro_OutputController, value: "OutputController" },
             { text: SW.Macro_GameTelemetry, value: "GameTelemetry" },
+            { text: SW.Macro_ScriptValue, value: "ScriptValue" },
             { text: SW.Macro_DeviceConnection, value: "DeviceConnection" }
         ], { minWidth: 140, label: SW.Macro_Source, cls: "macros-var-pick" }));
         var parts = [];
@@ -2701,6 +2707,11 @@
         only("GameTelemetry", [
             listCombo(src, v, "TelemetryOption", v, "TelemetryChannelOptions", "Display", "Value", { minWidth: 220, label: SW.Macro_GameTelemetry, cls: "macros-var-pick" }),
             varReset("TelemetryChannel", SW.Macro_GameTelemetry)
+        ]);
+        // A value a program sets by name (14145-14156).
+        only("ScriptValue", [
+            scriptValueName(src, v),
+            varReset("ScriptValue", SW.Macro_ScriptValue)
         ]);
         // A device's connection (14157-14167).
         only("DeviceConnection", [

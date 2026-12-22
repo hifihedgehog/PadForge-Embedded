@@ -38,12 +38,14 @@
         Extras_OnCount_Format: "{0} of {1} on",                    // 440
         Extras_Group_Play: "More Ways to Play",                      // 441
         Extras_Group_Send: "Send It Elsewhere",                      // 442
+        Extras_Group_Programs: "With Other Programs",                // 444
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
         Extras_Tile_GameTelemetry: "Map speed, pedals and gears from driving games.", // 447
         Extras_Tile_TwitchChat: "Let viewers press buttons by typing in chat.", // 448
         Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
         Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
+        Extras_Tile_Automation: "Let launchers, scripts and assistants work with PadForge.", // 458
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
         Extras_More_GameTelemetry: "Ports, Full Speed, Custom Formats", // 463
@@ -82,6 +84,8 @@
         Extras_RemoteLink_NoNearby: "No unpaired PCs nearby.",       // 516
         Extras_RemoteLink_PairHowTo: "Turn Remote Link on in PadForge on the other PC. It shows here, and you " +
             "compare a short code on both screens.",                 // 517
+        Extras_Automation_Title: "Automation",                       // 653
+        Extras_Automation_Switch: "Allow Outside Programs",          // 654
         Dashboard_MotionServer: "Motion Server",                     // 799
         Dashboard_DsuDescription: "DSU/CemuHook Motion Provider protocol server for gyro and accelerometer data.", // 800
         Dashboard_EnableDsu: "Enable DSU Motion Server (CemuHook Motion Provider Protocol)", // 801
@@ -312,16 +316,11 @@
     // display, and the Magnifier zooms what the PC's display shows (parity
     // list, Crosshair and Magnifier).
     //
-    // Automation (520-526 and 3109-3571) and Plugins (527-533 and 3572-3962)
-    // are left out, since the page leaves out
-    // what cannot apply on a box:
-    // outside programs, scripts and plugins reach
-    // PadForge through its Windows named pipes, and the box offers no
-    // network control channel.
-    // The views Automation hosts
-    // stay out with it: Assistants on the web, Assistants on this network
-    // and Answer from another device (AssistantsWebCard.xaml 19-214,
-    // AssistantsWebSwitch.xaml 21-190 and AssistantsAnswerRow.xaml 14-64).
+    // Plugins (527-533 and 3572-3962) is left out under the rule
+    // that the page leaves out what cannot apply on a box,
+    // where no Windows program runs:
+    // plugins are Windows programs that PadForge starts on the PC (parity
+    // list, Plugins).
     //
     // The On Screen group (473-515) is left out whole. The Overlays
     // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
@@ -374,11 +373,24 @@
             key: "MotionServer", group: "Send", symbol: "ArrowRotateClockwise24", title: W.Dashboard_MotionServer,
             line: W.Extras_Tile_MotionServer, switchLabel: W.Dashboard_EnableDsu,
             on: "EnableDsuMotionServer", status: "DsuServerStatus", page: motionServerPage
+        },
+        // SettingsCogMultiple24 stands in for MDL2's E9F5, Processing, two
+        // gears that turn each other. pages/extras-automation.js draws the
+        // page.
+        {
+            key: "Automation", group: "Programs", symbol: "SettingsCogMultiple24", title: W.Extras_Automation_Title,
+            line: W.Extras_Tile_Automation, switchLabel: W.Extras_Automation_Switch,
+            on: "EnableAutomation", status: "AutomationStatus",
+            page: function (m, x) { return S.automationPage(m, x); }
         }
     ];
     // Home's Extras in Use tiles read the catalog (home.js, extrasOf).
     S.extrasCatalog = EXTRAS;
-    var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send }];
+    var GROUPS = [
+        { key: "Play", words: W.Extras_Group_Play },
+        { key: "Send", words: W.Extras_Group_Send },
+        { key: "Programs", words: W.Extras_Group_Programs }
+    ];
 
     // -- The page --
 
@@ -451,6 +463,21 @@
         Object.keys(m.pages).forEach(function (k) { m.pages[k].hidden = k !== key; });
         shownKey = key;
         m.root.scrollTop = 0;
+        tellShown(m);
+    }
+
+    // The extra whose page shows, for what PadForge does as one comes on or
+    // goes (Show, ExtrasPage.xaml.cs 97-115): the box hears its key through
+    // ExtraShown, or null for the catalog and for another page, once for
+    // each change.
+    var toldKey = null, toldRoot = null;
+    function tellShown(m) {
+        var M = model(), r = M && M.root(), key = m && !m.root.hidden ? shownKey : null;
+        if (S.extraShown) S.extraShown(key);
+        if (!r || !m || !m.src.has(r, "ExtraShown") || (toldRoot === r && toldKey === key)) return;
+        toldRoot = r;
+        toldKey = key;
+        M.invoke(r, "ExtraShown", { key: key });
     }
 
     // ShowCatalog (86-92): back from an extra's page, the focus goes to
@@ -3278,9 +3305,19 @@
         return page;
     }
 
+    // The parts an extra's page shares, for a page drawn in a file of its
+    // own (pages/extras-automation.js).
+    S.extrasParts = {
+        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset
+    };
+
     S.page("extras", {
         build: function (root) { mount(root); },
-        show: function () { openAsked(mounted); }
+        show: function () {
+            openAsked(mounted);
+            tellShown(mounted);
+        },
+        hide: function () { tellShown(mounted); }
     });
     followDialogs();
     followSettingsDialog();
