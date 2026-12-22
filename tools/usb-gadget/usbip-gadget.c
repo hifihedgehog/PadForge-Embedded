@@ -551,6 +551,7 @@ static void *reader(void *arg)
         pthread_kill(main_thread, SIGTERM);
         usleep(20000);
     }
+    return NULL;
 }
 
 /* OP_REQ_IMPORT for BUS, the bus ID HIDMaestro gives the device at its
