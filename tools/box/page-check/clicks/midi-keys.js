@@ -48,7 +48,7 @@
         location.hash = "#/devices";
         var vm = await B.waitFor(function () { var r = M.root(); return r && r.Devices; }, 20000, "Root.Devices");
         var row = await B.waitFor(function () {
-            return list(vm.Devices).filter(function (r) { return r && r.IsOnline === true && r.Name === name; })[0];
+            return list(vm.Devices).filter(function (r) { return r && r.IsOnline === true && r.DeviceName === name; })[0];
         }, 20000, "the stand-in's row");
         M.invoke(vm, "SetPicked", [row]);
         await B.waitFor(function () { return vm.SelectedDevice === row && vm.IsMidiDevice === true; }, 8000, "the pick");
