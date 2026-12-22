@@ -8552,14 +8552,22 @@ static void pad_leaves(struct node *d)
 }
 
 /* Reader thread. The time until a tap's click ends, in ms, or -1 when none
-   is held. */
+   is held. It is 0 for one whose time ran out since pad_ticks last looked,
+   as no event may come to let it go. */
 static int pad_wait(void)
 {
     int64_t now = pad_now(), least = -1;
-    for (struct node *d = nodes; d; d = d->next)
-        if (d->pad && d->pad->tap && !d->pad->dragging && d->pad->tap_until > now &&
-            (least < 0 || d->pad->tap_until - now < least))
-            least = d->pad->tap_until - now;
+    for (struct node *d = nodes; d; d = d->next) {
+        if (!d->pad || !d->pad->tap || d->pad->dragging)
+            continue;
+        int64_t left = d->pad->tap_until - now;
+        if (left <= 0 && pad_buttons(d->pad, now) == d->pad->sent)
+            continue;
+        if (left < 0)
+            left = 0;
+        if (least < 0 || left < least)
+            least = left;
+    }
     return (int)least;
 }
 
