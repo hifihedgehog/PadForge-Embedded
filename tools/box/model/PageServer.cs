@@ -213,6 +213,11 @@ public sealed class PageServer
                 await SendThemePicture(req, res, path[ThemePicturePath.Length..]);
                 return;
             }
+            if (path.StartsWith(PicturePath, StringComparison.Ordinal))
+            {
+                await SendPicture(req, res, path[PicturePath.Length..]);
+                return;
+            }
             string file = Map(path);
             if (file == null) await Text(res, 404, "text/plain", "Not found.");
             else await SendFile(res, file);
@@ -233,10 +238,24 @@ public sealed class PageServer
     /// tiles, by the key a tile's face names (ThemeGallery.cs).</summary>
     public const string ThemePicturePath = "/theme-picture/";
 
+    /// <summary>Where a page fetches a picture the box decoded or drew, by
+    /// the key in the address a member gave it (PagePictures.cs).</summary>
+    public const string PicturePath = "/picture/";
+
+    /// <summary>A picture the box decoded or drew, as a PNG. Its key is its
+    /// own and is never given to another, so the page keeps it.</summary>
+    static Task SendPicture(HttpListenerRequest req, HttpListenerResponse res, string key) =>
+        SendKeptPicture(req, res, () => PagePictures.PngOf(key) is byte[] png ? (png, "image/png") : (null, null));
+
     /// <summary>A theme's picture, as its file holds it. The key is made
     /// from the bytes, so one address always holds one picture, and the
     /// page keeps it.</summary>
-    static async Task SendThemePicture(HttpListenerRequest req, HttpListenerResponse res, string key)
+    static Task SendThemePicture(HttpListenerRequest req, HttpListenerResponse res, string key) =>
+        SendKeptPicture(req, res, () => ThemePictures.TryGet(key, out byte[] bytes, out string type) ? (bytes, type) : (null, null));
+
+    /// <summary>Answers a GET with a picture whose address always holds that
+    /// picture, which the page may keep, or says it is not there.</summary>
+    static async Task SendKeptPicture(HttpListenerRequest req, HttpListenerResponse res, Func<(byte[] Bytes, string Type)> find)
     {
         if (req.HttpMethod != "GET")
         {
@@ -244,7 +263,8 @@ public sealed class PageServer
             await Text(res, 405, "text/plain", "Method not allowed.");
             return;
         }
-        if (!ThemePictures.TryGet(key, out byte[] bytes, out string type))
+        var (bytes, type) = find();
+        if (bytes == null)
         {
             await Text(res, 404, "text/plain", "Not found.");
             return;

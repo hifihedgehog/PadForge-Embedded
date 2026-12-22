@@ -123,6 +123,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The keyboard screen dialog a Screen Overlay's Choose opens
     /// (PageRoot.KeyboardScreens.cs).</summary>
     partial void ConfigureKeyboardScreens(GraphWriter gw);
+    /// <summary>The Novint Falcon card's library choice and a Falcon row's
+    /// Calibrate Reach (PageRoot.Falcon.cs).</summary>
+    partial void ConfigureFalcon(GraphWriter gw);
     /// <summary>A Flydigi Apex pad's Controller Screen and the dialog it
     /// opens (PageRoot.FlydigiScreen.cs).</summary>
     partial void ConfigureFlydigiScreen(GraphWriter gw);
@@ -250,6 +253,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     {
         gw.Only[typeof(MainViewModel)] = MainMembers;
         gw.Only[typeof(DashboardViewModel)] = AllBut(typeof(DashboardViewModel), "RemoteLink");
+        // A Home card goes out without what lights a picture that does not
+        // move (HeldGlow, DashboardViewModel.cs 2419-2430), since the page's
+        // cards all move, and without the model, which the box never has.
+        gw.Only[typeof(SlotSummary)] = AllBut(typeof(SlotSummary), "PictureMarks", "HeldLevels", "LiveModel");
         // The X at a row's end and Remove Device in the Details card, after
         // the page's confirm: RemoveDevice_Click (DevicesPage.xaml.cs
         // 571-588) runs RemoveRows with the row its button stands in, which
@@ -431,6 +438,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureChatCommands(gw);
         ConfigureTelemetryFormats(gw);
         ConfigureKeyboardScreens(gw);
+        ConfigureFalcon(gw);
         ConfigureFlydigiScreen(gw);
         ConfigureReadAs(gw);
         ConfigureNfcTags(gw);

@@ -1257,10 +1257,6 @@
       },
       {
         "first": 944,
-        "last": 946
-      },
-      {
-        "first": 952,
         "last": 957
       },
       {
@@ -1770,7 +1766,8 @@
       "2743": "_updateController.Start();",
       "2750": "private Services.UpdateController _updateController;",
       "3729": "// And any app update check or download (#457).",
-      "3730": "_updateController?.Dispose();"
+      "3730": "_updateController?.Dispose();",
+      "950": "WireFalcon();"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -4719,7 +4716,7 @@
         "last": 40
       },
       {
-        "text": "        // 41-48: the constructor, which merges the dialogs' look\n        // (DialogWindow.Looks), which the page draws, and loads the markup.\n        public IconPicker() => InitializeComponent();\n\n        // The picker's named controls, as IconPicker.xaml names them, in its\n        // order, as far as these lines read and set them.\n        internal RadioButton EmojiTabButton;\n        internal RadioButton ImagesTabButton;\n        internal Grid EmojiPanel;\n        internal ItemsControl EmojiCategoryBar;\n        internal ItemsControl EmojiGrid;\n        internal Grid ImagesPanel;\n        internal TextBlock NoPackagesText;\n        internal ItemsControl PackageGroups;\n        internal Button ClearButton;\n\n        /// <summary>IconPicker.xaml as WPF loads it, as far as these lines\n        /// read and set it: the two tabs of one group (76-81), the Images\n        /// panel collapsed (136) and the line for no packages (140-142).\n        /// Prepare fills the rest.</summary>\n        public void InitializeComponent()\n        {\n            EmojiTabButton = new RadioButton { Name = \"EmojiTabButton\", GroupName = \"IconPickerTab\", Content = Strings.Instance.IconPicker_Emoji };\n            ImagesTabButton = new RadioButton { Name = \"ImagesTabButton\", GroupName = \"IconPickerTab\", Content = Strings.Instance.IconPicker_Images };\n            EmojiPanel = new Grid { Name = \"EmojiPanel\" };\n            EmojiCategoryBar = new ItemsControl { Name = \"EmojiCategoryBar\" };\n            EmojiGrid = new ItemsControl { Name = \"EmojiGrid\" };\n            ImagesPanel = new Grid { Name = \"ImagesPanel\", Visibility = Visibility.Collapsed };\n            NoPackagesText = new TextBlock { Name = \"NoPackagesText\", Text = Strings.Instance.IconPicker_NoPackages };\n            PackageGroups = new ItemsControl { Name = \"PackageGroups\" };\n            ClearButton = new Button { Name = \"ClearButton\" };\n        }\n"
+        "text": "        // 41-48: the constructor, which merges the dialogs' look\n        // (DialogWindow.Looks), which the page draws, and loads the markup.\n        public IconPicker() => InitializeComponent();\n\n        // The picker's named controls, as IconPicker.xaml names them, in its\n        // order, as far as these lines read and set them.\n        internal RadioButton EmojiTabButton;\n        internal RadioButton ImagesTabButton;\n        internal Grid EmojiPanel;\n        internal ItemsControl EmojiCategoryBar;\n        internal ItemsControl EmojiGrid;\n        internal Grid ImagesPanel;\n        internal TextBlock NoPackagesText;\n        internal ItemsControl PackageGroups;\n        internal Button ClearButton;\n\n        /// <summary>IconPicker.xaml as WPF loads it, as far as these lines\n        /// read and set it: the two tabs of one group (76-81), the Images\n        /// panel collapsed (136) and the line for no packages (140-142). The\n        /// packages' list tells which package these lines bring into view\n        /// (IconPicker.cs). Prepare fills the rest.</summary>\n        public void InitializeComponent()\n        {\n            EmojiTabButton = new RadioButton { Name = \"EmojiTabButton\", GroupName = \"IconPickerTab\", Content = Strings.Instance.IconPicker_Emoji };\n            ImagesTabButton = new RadioButton { Name = \"ImagesTabButton\", GroupName = \"IconPickerTab\", Content = Strings.Instance.IconPicker_Images };\n            EmojiPanel = new Grid { Name = \"EmojiPanel\" };\n            EmojiCategoryBar = new ItemsControl { Name = \"EmojiCategoryBar\" };\n            EmojiGrid = new ItemsControl { Name = \"EmojiGrid\" };\n            ImagesPanel = new Grid { Name = \"ImagesPanel\", Visibility = Visibility.Collapsed };\n            NoPackagesText = new TextBlock { Name = \"NoPackagesText\", Text = Strings.Instance.IconPicker_NoPackages };\n            PackageGroups = new ItemsControl { Name = \"PackageGroups\" };\n            PackageGroups.ItemContainerGenerator.Containers = PackageAt;\n            ClearButton = new Button { Name = \"ClearButton\" };\n        }\n"
       },
       {
         "first": 49,
@@ -6266,6 +6263,154 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "ForceDimensionLibrary.cs",
+    "source": "PadForge.Engine/Common/ForceDimension/ForceDimensionLibrary.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 2
+      },
+      {
+        "text": "using PadForge.Engine.Common.ForceDimension;\n\nnamespace PadForge.Common.Input.Falcon\n{\n    /// <summary>PadForge's ForceDimensionLibrary for the box, which loads\n    /// libdhd.so where PadForge loads dhd64.dll (shims/BoxForceDimension.cs).\n    /// It stands in FalconRuntime's own namespace, so FalconRuntime.cs finds it\n    /// ahead of the Engine's, which loads in an x64 process alone. The calls\n    /// are PadForge's lines: off Windows a function has one calling convention,\n    /// whichever its attribute names.</summary>"
+      },
+      {
+        "first": 19,
+        "last": 54
+      },
+      {
+        "text": "        // 55-87: TryLoad, which looks for dhd64.dll in an x64 process.\n        /// <summary>The library on the box, or null with\n        /// <paramref name=\"reason\"/> saying why: \"missing\" with no copy,\n        /// \"platform\" when the last copy tried is for another kind of\n        /// computer, \"load\" when the loader refused it, and \"exports\" when\n        /// it is not this library.</summary>\n        public static ForceDimensionLibrary TryLoad(string picked, out string reason)\n        {\n            reason = \"missing\";\n            foreach (string candidate in BoxForceDimension.Candidates(picked))\n            {\n                reason = BoxForceDimension.Load(candidate, out IntPtr module);\n                if (reason.Length != 0) continue;\n                var lib = new ForceDimensionLibrary { Path = candidate };\n                if (lib.Resolve(module)) return lib;\n                reason = \"exports\";\n            }\n            return null;\n        }"
+      },
+      {
+        "first": 88,
+        "last": 228
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Runtime.InteropServices;",
+      "19": "public sealed class ForceDimensionLibrary : IFalconLink",
+      "53": "private ForceDimensionLibrary() { }",
+      "62": "public static ForceDimensionLibrary TryLoad(string picked, out string reason)",
+      "76": "foreach (string candidate in ForceDimensionCatalog.Candidates(picked))",
+      "87": "        }",
+      "89": "private bool Resolve(IntPtr module)",
+      "228": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputManager.Falcon.cs",
+    "source": "PadForge.App/Common/Input/InputManager.Falcon.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 228
+      },
+      {
+        "text": "            // 229-243: with no Falcon open, PadForge reads each Falcon's\n            // Windows driver to say why. A Falcon needs no driver on the box,\n            // so one that is plugged in counts as on Force Dimension's own,\n            // and the card gives the library's reason for not opening it\n            // (shims/BoxForceDimension.cs).\n            string[] drivers = Array.Empty<string>();\n            int ownDriver = falcons == 0 ? BoxForceDimension.PluggedIn() : 0;"
+      },
+      {
+        "first": 244,
+        "last": 350
+      }
+    ],
+    "check": {
+      "227": "lock (_falconLock) falcons = _falconOpen.Count + _falconPending.Count;",
+      "232": "string[] drivers = Array.Empty<string>();",
+      "234": "if (falcons == 0)",
+      "237": "foreach (var node in DriverInstaller.FalconNodes())",
+      "243": "            }",
+      "256": "FalconRuntime.Status = new FalconSweepStatus(reason, path, version, sdkRoot, inUse, drivers, package,",
+      "350": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "MainWindow.Falcon.cs",
+    "source": "PadForge.App/MainWindow.Falcon.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>MainWindow's Novint Falcon lines (MainWindow.Falcon.cs), which\n    /// MainWindow's constructor wires (MainWindow.xaml.cs 950): the library the\n    /// user chooses, the SDK's download page, and Calibrate Reach. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 16,
+        "last": 19
+      },
+      {
+        "text": "        // 20-26: OpenFalconDownload, which hands the address to Windows' shell,\n        // which opens it in the PC's browser (56, below).\n"
+      },
+      {
+        "first": 28,
+        "last": 45
+      },
+      {
+        "text": "            // 46-54: Install Falcon Driver, which gives a Falcon Force\n            // Dimension's driver for Windows. A Falcon needs none on the box\n            // (shims/BoxForceDimension.cs), and the page draws no button for\n            // it.\n\n            // 56: the box has no browser, so the address goes to the page\n            // whose click asked, which opens it in its own.\n            settings.OpenFalconDownloadRequested += (_, _) => BoxModel.PageOpen.Open(FalconSdkDownloadUrl);"
+      },
+      {
+        "first": 57,
+        "last": 105
+      }
+    ],
+    "check": {
+      "12": "namespace PadForge",
+      "13": "{",
+      "14": "public partial class MainWindow",
+      "18": "internal const string FalconSdkDownloadUrl = \"https://www.forcedimension.com/software/sdk\";",
+      "22": "internal static void OpenFalconDownload(Action<string> setStatus)",
+      "26": "        }",
+      "33": "private void WireFalcon()",
+      "44": "};",
+      "46": "settings.InstallFalconDriverRequested += async (_, _) =>",
+      "54": "};",
+      "56": "settings.OpenFalconDownloadRequested += (_, _) => OpenFalconDownload(text => _viewModel.SetStatus(text));",
+      "67": "private void CalibrateFalcon(DeviceRowViewModel row)",
+      "105": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "DevicesPage.Falcon.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Calibrate Reach, a Novint Falcon's tool,\n    /// which starts a sweep of the handle's reach, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 1057,
+        "last": 1058
+      },
+      {
+        "text": "\n        /// <summary>The button's Click (DevicesPage.xaml 2818), which the page's\n        /// call raises (PageRoot.Falcon.cs).</summary>\n        internal void FalconCalibrate() => FalconCalibrate_Click(this, new RoutedEventArgs());"
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "1057": "private void FalconCalibrate_Click(object sender, RoutedEventArgs e)",
+      "1058": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFalconCalibrate();"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "MainWindow.FlydigiScreen.cs",
     "source": "PadForge.App/MainWindow.FlydigiScreen.cs",
     "parts": [
@@ -7049,6 +7194,48 @@
     "suffix": ""
   },
   {
+    "name": "EmbeddedBitmaps.cs",
+    "source": "PadForge.App/Views/EmbeddedBitmaps.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 14
+      },
+      {
+        "text": "        // 15-56, over the box's files. WPF keeps the art in the program's\n        // resource table. The box keeps it in the folder beside its page,\n        // under img/ by its path, where Application.GetResourceStream finds\n        // it (shims/WpfShims.cs). PadForge holds each decoded picture for the\n        // views that draw it. On the box LiveArt reads them, once for each\n        // picture StagePictures keeps, and copies what it takes at the card's\n        // size (LiveArt.cs, Sized). The other reader is the Community panel's\n        // preview (WorkshopControllerPreview.xaml.cs), whose canvases nothing\n        // on the box shows. The whole set is about 300 MB decoded, so a\n        // picture stays here only while something else holds it.\n        // A path that names no file gives null, as WPF's table does (51), and\n        // so does a box whose picture library did not load.\n        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.WeakReference<BitmapImage>> s_cache\n            = new(System.StringComparer.OrdinalIgnoreCase);\n\n        internal static BitmapImage Load(string resourcePath)\n        {\n            if (resourcePath == null) return null;\n            if (s_cache.TryGetValue(resourcePath, out var cached) && cached.TryGetTarget(out var held)) return held;\n            var loaded = LoadUncached(resourcePath);\n            if (loaded != null) s_cache[resourcePath] = new System.WeakReference<BitmapImage>(loaded);\n            return loaded;\n        }\n\n        private static BitmapImage LoadUncached(string resourcePath)\n        {\n            if (!BoxModel.BoxPictures.Ready) return null;\n            using var stream = System.Windows.Application.GetResourceStream(\n                new System.Uri(resourcePath, System.UriKind.Relative))?.Stream;\n            return stream != null ? FromStream(stream) : null;\n        }\n"
+      },
+      {
+        "first": 57,
+        "last": 69
+      }
+    ],
+    "check": {
+      "13": "internal static class EmbeddedBitmaps",
+      "27": "internal static BitmapImage Load(string resourcePath)",
+      "55": "return stream != null ? FromStream(stream) : null;",
+      "58": "private static BitmapImage FromStream(System.IO.Stream stream)",
+      "69": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ControllerModelView.Buttons.cs",
+    "source": "PadForge.App/Views/ControllerModelView.xaml.cs",
+    "first": 644,
+    "last": 723,
+    "check": {
+      "653": "private static readonly (string Name, Func<PadViewModel, bool> Read)[] ButtonReaders =",
+      "689": "private static readonly string[] ButtonProperties =",
+      "700": "internal static bool TryReadButton(PadViewModel vm, string role, out bool held)",
+      "711": "internal static IReadOnlyList<string> ButtonRoles => ButtonProperties;",
+      "716": "internal static ulong HeldButtons(PadViewModel vm)",
+      "723": "}"
+    },
+    "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.ViewModels;\n\nnamespace PadForge.Views\n{\n    public partial class ControllerModelView : System.Windows.Controls.UserControl\n    {",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "DevicesViewModel.Board.cs",
     "source": "PadForge.App/ViewModels/DevicesViewModel.Board.cs",
     "parts": [
@@ -7502,7 +7689,7 @@
         "last": 30
       },
       {
-        "text": "        // The box's preview: PadForge's lines, with the box's\n        // InitializeComponent for what WorkshopControllerPreview.xaml gives\n        // them. The box decodes no picture, so\n        // the art the preview loads holds no pixels.\n        internal System.Windows.Controls.Viewbox ArtBox;\n        internal System.Windows.Controls.Canvas ModelCanvas;\n        internal System.Windows.Controls.Canvas CalloutCanvas;\n\n        /// <summary>WorkshopControllerPreview.xaml as WPF loads it: its\n        /// three named parts.</summary>\n        public void InitializeComponent()\n        {\n            ArtBox = new System.Windows.Controls.Viewbox { Name = \"ArtBox\" };\n            ModelCanvas = new System.Windows.Controls.Canvas { Name = \"ModelCanvas\" };\n            CalloutCanvas = new System.Windows.Controls.Canvas { Name = \"CalloutCanvas\" };\n        }\n"
+        "text": "        // The box's preview: PadForge's lines, with the box's\n        // InitializeComponent for what WorkshopControllerPreview.xaml gives\n        // them. Nothing on the box shows the canvases these lines fill.\n        internal System.Windows.Controls.Viewbox ArtBox;\n        internal System.Windows.Controls.Canvas ModelCanvas;\n        internal System.Windows.Controls.Canvas CalloutCanvas;\n\n        /// <summary>WorkshopControllerPreview.xaml as WPF loads it: its\n        /// three named parts.</summary>\n        public void InitializeComponent()\n        {\n            ArtBox = new System.Windows.Controls.Viewbox { Name = \"ArtBox\" };\n            ModelCanvas = new System.Windows.Controls.Canvas { Name = \"ModelCanvas\" };\n            CalloutCanvas = new System.Windows.Controls.Canvas { Name = \"CalloutCanvas\" };\n        }\n"
       },
       {
         "first": 31,

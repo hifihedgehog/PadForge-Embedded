@@ -67,7 +67,7 @@ namespace PadForge.Views
         {
             "EmojiTabButtonIsChecked", "ImagesTabButtonIsChecked", "EmojiPanelVisible", "EmojiCategoryBarItems",
             "ShownCategoryName", "EmojiGridItems", "ImagesPanelVisible", "NoPackagesTextVisible", "PackageGroupsItems",
-            "ClearButtonContent",
+            "PackageInView", "ClearButtonContent",
         };
 
         static readonly System.Reflection.PropertyInfo[] PageProps =
@@ -148,9 +148,21 @@ namespace PadForge.Views
         public bool NoPackagesTextVisible => Shows(NoPackagesText);
 
         /// <summary>The Images tab's packages, each with the entries whose
-        /// pictures decoded (BuildGroups, 143-196). An entry's picture is a
-        /// WPF image, which stays out of what the page reads.</summary>
+        /// pictures decoded (BuildGroups, 143-196). An entry's picture goes
+        /// out as its address (Members.Pictures, Graph.cs).</summary>
         public IList PackageGroupsItems => PackageGroups.Items;
+
+        /// <summary>The place in the list of the package the picker scrolls
+        /// to, or -1: the one a browsed package with several entries opens it
+        /// on (Prepare 86-87, ScrollToPackage 204-212). The lines bring the
+        /// package's container into view, which InitializeComponent gives the
+        /// list (PackageAt), and the page scrolls its own.</summary>
+        public int PackageInView { get; private set; } = -1;
+
+        FrameworkElement PackageAt(int index) => new()
+        {
+            AskedIntoView = () => { PackageInView = index; Changed(); },
+        };
 
         /// <summary>The foot's clear button, whose word the caller gives
         /// (70).</summary>
@@ -210,6 +222,12 @@ namespace PadForge.Views
 
         /// <summary>The foot's clear button (255).</summary>
         internal void Clear() { Clear_Click(ClearButton, Args()); Changed(); }
+
+        /// <summary>The foot's Browse Files (257), which closes the picker
+        /// and opens the file dialog (304-313), answered by the call that
+        /// armed it (PageRoot.Icons.cs). The page sends it once the computer's
+        /// own file picker has closed, with the file or without one.</summary>
+        internal void Browse() { Browse_Click(this, Args()); Changed(); }
 
         /// <summary>Escape in the picker (259-264).</summary>
         internal void Escape()

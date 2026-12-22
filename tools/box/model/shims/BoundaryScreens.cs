@@ -43,16 +43,6 @@ namespace PadForge.Views
 
         private const string NoPage = "The box makes no Settings page.";
     }
-
-    /// <summary>EmbeddedBitmaps.cs 13-67 reads a picture from WPF's resources
-    /// (the assembly's .g table) and decodes it with WPF's codecs. The box's
-    /// assembly carries no such table and the box decodes no picture, so
-    /// every picture is missing, which PadForge answers with null (line
-    /// 51).</summary>
-    internal static class EmbeddedBitmaps
-    {
-        internal static System.Windows.Media.Imaging.BitmapImage Load(string resourcePath) => null;
-    }
 }
 
 namespace PadForge.Services
