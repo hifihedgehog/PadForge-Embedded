@@ -2330,6 +2330,7 @@ struct node
     int moved;
     int grabbable;         /* neither udev nor SDL would take it for a joystick */
     int mirror;            /* its uinput copy while a hook is set, or -1 */
+    int asker;             /* a second descriptor, open since its first grab (keys_down), or -1 */
     int no_mirror;         /* the copy could not be made, so it is not tried again */
     int grabbed, draining; /* the grab, and the read of what came before it */
     uint8_t mirror_keys[KEY_CNT / 8]; /* the keys the copy has down */
@@ -7283,7 +7284,7 @@ static void add_node(const char *name)
         return;
     }
     d->fd = fd;
-    d->mirror = -1;
+    d->mirror = d->asker = -1;
     d->grabbable = !d->pad && !joystick_like(fd);
     strcpy(d->name, name);
     struct input_id id;
@@ -7380,6 +7381,8 @@ static void remove_node(struct node *d)
         ioctl(d->mirror, UI_DEV_DESTROY);
         close(d->mirror);
     }
+    if (d->asker >= 0)
+        close(d->asker);
     close(d->fd);
     free_node(d);
 }
@@ -7439,6 +7442,28 @@ static void read_watch(void)
 #define WAKE_KEY (1ull << 62)
 #define MIRROR_KEY (1ull << 63)
 
+/* Reader thread. Whether a key or button of node d is down, or -1 when the
+   kernel does not say. EVIOCGKEY also drops the key events its descriptor
+   has waiting (drivers/input/evdev.c 104-140 and 889-909), and a release
+   dropped there would leave its key down for good. So the question goes
+   through a second descriptor of the device, which is never read. */
+static int keys_down(struct node *d)
+{
+    if (d->asker < 0) {
+        char path[32];
+        snprintf(path, sizeof path, "/proc/self/fd/%d", d->fd);
+        d->asker = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    }
+    unsigned long keys[LONGS(KEY_CNT)];
+    memset(keys, 0, sizeof keys);
+    if (d->asker < 0 || ioctl(d->asker, EVIOCGKEY(sizeof keys), keys) < 0)
+        return -1;
+    for (size_t i = 0; i < LONGS(KEY_CNT); i++)
+        if (keys[i])
+            return 1;
+    return 0;
+}
+
 /* Reader thread, which alone changes a node's copy and grab. Brings node d
    in line with the hooks. While one is set, a copy of the node is made and
    the node grabbed once no key is held on it, as keyd grabs a keyboard
@@ -7469,16 +7494,7 @@ static int sync_grab(struct node *d, int want)
             if (m < 0)
                 return 0;
         }
-        if (d->grabbed)
-            return 0;
-        unsigned long keys[LONGS(KEY_CNT)];
-        memset(keys, 0, sizeof keys);
-        if (ioctl(d->fd, EVIOCGKEY(sizeof keys), keys) < 0)
-            return 0;
-        for (size_t i = 0; i < LONGS(KEY_CNT); i++)
-            if (keys[i])
-                return 0;
-        if (ioctl(d->fd, EVIOCGRAB, (void *)1) < 0)
+        if (d->grabbed || keys_down(d) || ioctl(d->fd, EVIOCGRAB, (void *)1) < 0)
             return 0;
         pthread_mutex_lock(&ui);
         d->grabbed = d->draining = 1;
@@ -8536,14 +8552,22 @@ static void pad_leaves(struct node *d)
 }
 
 /* Reader thread. The time until a tap's click ends, in ms, or -1 when none
-   is held. */
+   is held. It is 0 for one whose time ran out since pad_ticks last looked,
+   as no event may come to let it go. */
 static int pad_wait(void)
 {
     int64_t now = pad_now(), least = -1;
-    for (struct node *d = nodes; d; d = d->next)
-        if (d->pad && d->pad->tap && !d->pad->dragging && d->pad->tap_until > now &&
-            (least < 0 || d->pad->tap_until - now < least))
-            least = d->pad->tap_until - now;
+    for (struct node *d = nodes; d; d = d->next) {
+        if (!d->pad || !d->pad->tap || d->pad->dragging)
+            continue;
+        int64_t left = d->pad->tap_until - now;
+        if (left <= 0 && pad_buttons(d->pad, now) == d->pad->sent)
+            continue;
+        if (left < 0)
+            left = 0;
+        if (least < 0 || left < least)
+            least = left;
+    }
     return (int)least;
 }
 
