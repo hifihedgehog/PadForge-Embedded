@@ -1110,6 +1110,10 @@
         box.type = "button";
         for (var i = 0; i < select.classList.length; i++) box.classList.add(select.classList[i]);
         box.style.cssText = select.style.cssText;
+        // A ComboBox gives a screen reader its name and its value apart, the
+        // value its pick's text (ComboBoxAutomationPeer.cs, IValueProvider).
+        // A button named by its label would hide the pick.
+        box.setAttribute("role", "combobox");
         box.setAttribute("aria-haspopup", "listbox");
         box.setAttribute("aria-expanded", "false");
         var label = select.getAttribute("aria-label");
@@ -1258,6 +1262,9 @@
             if (items[hi]) items[hi].classList.remove("highlight");
             hi = index;
             items[hi].classList.add("highlight");
+            // The highlighted item takes the keyboard's focus in WPF, which
+            // reads it out. Here the box keeps the focus and points at it.
+            box.setAttribute("aria-activedescendant", items[hi].id);
             intoView(items[hi]);
         }
 
@@ -1346,6 +1353,8 @@
             if (fades) popup.classList.add("ui-combo-fade");
             list = h("div", "ui-combo-list");
             list.setAttribute("role", "listbox");
+            list.id = "ui-combo-list";
+            box.setAttribute("aria-controls", list.id);
             if (columns > 0) {
                 // A UniformGrid of equal cells, the widest item's width and
                 // the tallest's height, with no scroll view around it.
@@ -1403,6 +1412,7 @@
             list.textContent = "";
             items = [];
             hi = -1;
+            box.removeAttribute("aria-activedescendant");
             // An optgroup is a group of PadForge's GroupStyle: its name in
             // InputGroupHead (PadPage.xaml 812-818) over its items, which
             // WPF's GroupItem sets 5 in (Aero2.NormalColor.xaml 2382-2393).
@@ -1443,6 +1453,7 @@
                 // the option's title is its item's.
                 if (o.title) item.title = o.title;
                 item.setAttribute("role", "option");
+                item.id = "ui-combo-item-" + i;
                 item.dataset.index = i;
                 if (i === select.selectedIndex) {
                     item.classList.add("selected");
@@ -1595,6 +1606,8 @@
             hi = -1;
             box.classList.remove("open");
             box.setAttribute("aria-expanded", "false");
+            box.removeAttribute("aria-controls");
+            box.removeAttribute("aria-activedescendant");
             if (openCombo === api) openCombo = null;
             if (held) {
                 held();
@@ -3577,6 +3590,33 @@
         else if (el.boxToggle) el.boxToggle.sync();
         else if (el.closest && el.closest(".ui-check") && el.closest(".ui-check").boxCheck) el.closest(".ui-check").boxCheck.sync();
     };
+
+    // The arrows in a radiogroup, such as a SegmentTrack: the focus goes to
+    // the nearest of its buttons that way and picks nothing, and Space
+    // picks, as WPF's directional navigation does for a RadioButton, which
+    // leaves the arrows alone (KeyboardNavigation.cs 1228-1247). WPF goes on
+    // past the group's end to what stands beyond. Here the focus stays in
+    // the group. A group with arrows of its own takes the key first
+    // (pages/settings.js, the theme tiles).
+    document.addEventListener("keydown", function (e) {
+        if (e.defaultPrevented || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+        var from = e.target.closest && e.target.closest('button[role="radio"]'), group = from && from.closest('[role="radiogroup"]');
+        if (!group) return;
+        var across = e.key === "ArrowLeft" || e.key === "ArrowRight", forth = e.key === "ArrowRight" || e.key === "ArrowDown";
+        var s = from.getBoundingClientRect(), best = null, least = Infinity;
+        group.querySelectorAll('button[role="radio"]').forEach(function (b) {
+            if (b === from || b.disabled || !b.getClientRects().length) return;
+            var t = b.getBoundingClientRect();
+            var ahead = across ? (forth ? t.left - s.right : s.left - t.right) : forth ? t.top - s.bottom : s.top - t.bottom;
+            var beside = across ? Math.min(s.bottom, t.bottom) - Math.max(s.top, t.top) : Math.min(s.right, t.right) - Math.max(s.left, t.left);
+            if (ahead < -2 || beside <= 0 || ahead >= least) return;
+            least = ahead;
+            best = b;
+        });
+        if (!best) return;
+        e.preventDefault();
+        best.focus();
+    });
 
     UI.kinds = kinds;
     // String.Trim, for a page that reads typed text as PadForge's code

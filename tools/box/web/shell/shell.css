@@ -1120,6 +1120,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .search-row .sr-value { flex: none; margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* The line a screen reader hears the picked result from: 1 square, unseen,
    under the list (SearchPanel.xaml 190-193). */
+.live-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .search-said { width: 1px; height: 1px; overflow: hidden; opacity: 0; white-space: nowrap; }
 .search-foot {
     display: flex;

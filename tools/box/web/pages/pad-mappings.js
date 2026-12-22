@@ -853,6 +853,7 @@
         var layer = h("div", "pv-legend");
         var lines = document.createElementNS(NS, "svg");
         lines.setAttribute("class", "pv-legend-lines");
+        lines.setAttribute("aria-hidden", "true");
         layer.appendChild(lines);
         var strip = h("div", "pv-legend-strip");
         strip.hidden = true;
@@ -1506,7 +1507,8 @@
     // The page under the head scrolls (ButtonsScroll, 3507-3511). The
     // card's body (3539-3542) holds the page's ground (PictureGround,
     // 3564-3575), on it the ember floor (3576-3585), and over the floor
-    // PictureHost (3590-3605). Under the ground stand the line a recording
+    // PictureHost (3590-3605), which reads as the picture (3599, 3601).
+    // Under the ground stand the line a recording
     // shows (3660-3687), the bar of the picked control (3737-3820) and the
     // output cards in the card's tray (4630-4977).
     function buildPicture() {
@@ -1515,6 +1517,8 @@
         var body = h("div", "pv-card-body");
         var ground = h("div", "pv-ground");
         var floor = h("div", "pv-view");
+        floor.setAttribute("role", "group");
+        floor.setAttribute("aria-label", MW.Pad_View_Picture);
         var host = h("div", "pv-stage");
         floor.appendChild(host);
         ground.appendChild(floor);
@@ -2385,11 +2389,14 @@
     // no item has picks none, as WPF's ComboBox picks none. search is the
     // text TextSearch reads from each item where it is not the words shown
     // (web/README.md, ComboBox). o: { list, value, text, describe, search,
-    // minWidth, cls, tip }.
+    // minWidth, cls, tip, label }, label the words beside it, which name it
+    // for a screen reader (AccessibleNames.cs, NameInput). Without them its
+    // tooltip does.
     function listPicker(src, obj, prop, o) {
         var s = h("select", o.cls || null);
         s.setAttribute("data-ui", "ComboBox");
         if (o.minWidth) s.style.minWidth = o.minWidth + "px";
+        if (o.label) s.setAttribute("aria-label", o.label);
         if (o.tip) s.setAttribute("data-tip", o.tip);
         function items() { return arr(obj[o.list]).filter(function (it) { return !!it && typeof it === "object"; }); }
         function fill() {
@@ -2459,7 +2466,7 @@
             outLabel(MW.Pad_Socd_Mode_Label, o.modeTip),
             listPicker(src, obj, "SocdMode", {
                 list: o.modes, value: "Value", text: "Name", describe: "Description", search: SOCD_SEARCH,
-                minWidth: 170, tip: o.modeTip
+                minWidth: 170, tip: o.modeTip, label: MW.Pad_Socd_Mode_Label
             }),
             outReset(src, obj, o.resetMode, MW.Pad_Socd_ResetMode_Tooltip)
         ]));
@@ -2648,14 +2655,14 @@
             outLabel(MW.Pad_KeepAwake_Axis_Label, MW.Pad_KeepAwake_Axis_Tooltip),
             listPicker(src, pad, "KeepAwakeAxis", {
                 list: "AvailableKeepAwakeAxes", value: "Value", text: "Display", minWidth: 170, cls: "pm-plainpicker",
-                tip: MW.Pad_KeepAwake_Axis_Tooltip
+                tip: MW.Pad_KeepAwake_Axis_Tooltip, label: MW.Pad_KeepAwake_Axis_Label
             }),
             outReset(src, pad, "ResetKeepAwakeAxisCommand", MW.Pad_KeepAwake_Reset_Axis)
         ]));
         body.appendChild(outRow([
             outLabel(MW.Pad_KeepAwake_Deflection_Label, MW.Pad_KeepAwake_Deflection_Tooltip),
-            Kit.uiSlider(src, pad, "KeepAwakeDeflection", { min: 1, max: 90, tick: 1, snap: true, int: true, cls: "pm-awakeslider" }),
-            Kit.valueEdit(src, pad, "KeepAwakeDeflection", { int: true, box: "dz-value-edit" }),
+            Kit.uiSlider(src, pad, "KeepAwakeDeflection", { min: 1, max: 90, tick: 1, snap: true, int: true, cls: "pm-awakeslider", label: MW.Pad_KeepAwake_Deflection_Label }),
+            Kit.valueEdit(src, pad, "KeepAwakeDeflection", { int: true, box: "dz-value-edit", label: MW.Pad_KeepAwake_Deflection_Label }),
             h("span", "dz-percent", "%"),
             Kit.resetButton(src, pad, "ResetKeepAwakeDeflectionCommand", MW.Pad_KeepAwake_Reset_Deflection)
         ]));
@@ -3176,6 +3183,7 @@
         H.scope.title = MW.Pad_Mapping_Scope_Tooltip;
         H.scopeSel = h("select");
         H.scopeSel.setAttribute("data-ui", "ComboBox");
+        H.scopeSel.setAttribute("aria-label", MW.Pad_Mapping_Scope_Tooltip);
         [["All", MW.Pad_Mapping_Scope_All], ["Mouse", MW.Pad_Mapping_Scope_Mouse], ["Keyboard", MW.Pad_Mapping_Scope_Keyboard]]
             .forEach(function (o) {
                 var opt = h("option", null, o[1]);

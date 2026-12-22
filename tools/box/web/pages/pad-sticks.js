@@ -510,14 +510,19 @@
         Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown", Insert: "Insert", Delete: "Delete" };
 
     // An editor bound to an item: p names its properties { curve, deadZone,
-    // maxRange, maxRangeNeg, live }. opts: { signed, chartHeight }. The
-    // editor is the full-width kind, the only kind this section shows.
+    // maxRange, maxRangeNeg, live }. opts: { signed, chartHeight, label }.
+    // The editor is the full-width kind, the only kind this section shows.
+    // It is named by the caption above it (AccessibleNames.cs 82-86), and
+    // its value is the point the keys act on, read again after each key
+    // (CurveEditorPeer, 829-851). A browser hands on the value of a slider
+    // and not of a group.
     function curveEditor(src, item, p, opts) {
         var signed = opts.signed !== false, chartHeight = opts.chartHeight || 180;
         var root = h("div", "curve-editor");
         root.tabIndex = 0;
-        root.setAttribute("role", "group");
+        root.setAttribute("role", "slider");
         root.setAttribute("aria-roledescription", SW.Common_CurveEditor);
+        root.setAttribute("aria-label", opts.label);
         var border = el("div", "curve-editor-border", null, root);
         var canvas = el("div", "curve-editor-canvas", null, border);
         canvas.style.height = chartHeight + "px";
@@ -641,6 +646,10 @@
         function drawControlPoints() {
             handles.textContent = "";
             keyAt.index = clamp(keyAt.index, 0, Math.max(0, points.length - 1));
+            root.setAttribute("aria-valuemin", "1");
+            root.setAttribute("aria-valuemax", String(points.length));
+            root.setAttribute("aria-valuenow", String(keyAt.index + 1));
+            root.setAttribute("aria-valuetext", pointText());
             var marked = markedIndex();
             points.forEach(function (pt, i) {
                 var px = curveToPixel(pt[0], pt[1]);
@@ -798,14 +807,12 @@
             if (result === KEY.Changed) commit();
             else drawControlPoints();
             updateReadout();
-            root.setAttribute("aria-valuetext", pointText());
         });
 
         root.addEventListener("focus", function () {
             if (dragging) return;
             drawControlPoints();
             updateReadout();
-            root.setAttribute("aria-valuetext", pointText());
         });
         root.addEventListener("blur", function () {
             if (dragging) return;
@@ -1424,9 +1431,12 @@
     var DEGREE = String.fromCharCode(0xB0);
 
     // DzDigitEdit (5030-5034): the raw value, a whole number in a box 58
-    // wide, 6 after the percent, Pad_RawAxisValue its tooltip.
-    function digitEdit(src, obj, prop, label) {
-        return valueEdit(src, obj, prop, { int: true, cls: "dz-digit-edit", label: label, tip: SW.Pad_RawAxisValue });
+    // wide, 6 after the percent, Pad_RawAxisValue its tooltip. It is the
+    // row's second box, so it reads the row's label and that tooltip, and
+    // alone in a row it reads the label (AccessibleNames.cs, SetRowName).
+    function digitEdit(src, obj, prop, label, alone) {
+        return valueEdit(src, obj, prop, { int: true, cls: "dz-digit-edit", tip: SW.Pad_RawAxisValue,
+            label: alone ? label : label + ", " + SW.Pad_RawAxisValue });
     }
 
     // A row of a percent and its raw value (5490-5511, 5529-5582,
@@ -1600,7 +1610,7 @@
             }),
             resetButton(src, item, o.command, o.tip)));
         col.appendChild(h("div", "curve-axis-caption " + o.captionCls, o.caption));
-        var editor = curveEditor(src, item, o.props, { signed: true, chartHeight: 150 });
+        var editor = curveEditor(src, item, o.props, { signed: true, chartHeight: 150, label: o.caption });
         editor.classList.add("stick-curve", o.editorCls);
         col.appendChild(editor);
         return col;
@@ -2122,7 +2132,7 @@
         el("div", "trigger-curve-caption", SW.Macro_Sensitivity, col);
         var curve = curveEditor(src, item, {
             curve: "SensitivityCurve", deadZone: "DeadZone", maxRange: "MaxRange", live: "LiveInputForCurve"
-        }, { signed: false, chartHeight: 150 });
+        }, { signed: false, chartHeight: 150, label: SW.Macro_Sensitivity });
         curve.classList.add("trigger-curve");
         col.appendChild(curve);
         var hint = description(SW.Pad_SensitivityCurveHintShort);
@@ -2150,7 +2160,7 @@
             digitEdit(src, item, "DeadZoneDigit", label),
             to(),
             digitEdit(src, item, "MaxRangeDigit", upper)));
-        var adz = digitEdit(src, item, "AntiDeadZoneDigit", SW.Pad_AntiDeadZone);
+        var adz = digitEdit(src, item, "AntiDeadZoneDigit", SW.Pad_AntiDeadZone, true);
         adz.classList.add("edit-lead");
         col.appendChild(settingRow({ grow: true, minHeight: 44 }).add(rowLabel("dz-label", SW.Pad_AntiDeadZone), adz));
         body.appendChild(col);

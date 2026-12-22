@@ -15,12 +15,10 @@
 // browser's window, and a change of tab that changes the size centers the
 // window again (ApplySize, 147-168).
 //
-// Left out: the Community tab past its cold state. The games a search
-// finds, a game's configs and its manifest, and Community's Save Profile
-// and Save and Apply wait for a piece of their own, and so does the search
-// field beside the tabs, which shows only past the cold state (UpdateSearchField,
-// 113-115). The window's resize by its edges (ResizeMode, 9) is left out,
-// as the page's other dialogs keep their size.
+// Left out: the controller preview over What Comes Across' rows
+// (CommunityConfigsPanel.xaml 637-643, WorkshopControllerPreview), which
+// the box does not send. The window's resize by its edges (ResizeMode, 9)
+// is left out, as the page's other dialogs keep their size.
 (function (global) {
     "use strict";
 
@@ -33,8 +31,13 @@
     // title and the starters come from the box.
     var W = BoxWords({
         Common_Cancel: "Cancel", // 63
+        ControllerType_Xbox: "Xbox", // 130
+        ControllerType_PlayStation: "PlayStation", // 131
+        ControllerType_KeyboardMouse: "Keyboard + Mouse", // 134
         Profiles_DropTile: "Drop a profile file here", // 3579
         Profiles_DropTileFormats: "PadForge, reWASD, DS4Windows or DSX", // 3580
+        Profile_GameLook: "Wear the Game\u2019s Look", // 3615
+        Profile_GameLook_Tip: "While this profile is active, PadForge shows the game\u2019s picture and colors. Your theme returns when another profile is active.", // 3616
         Profiles_Import: "Import\u2026", // 4393
         GetProfiles_Intro: "Start from a ready-made profile, a community config or a file from another tool.", // 4949
         GetProfiles_Starters: "Starters", // 4950
@@ -44,6 +47,29 @@
         Workshop_ColdTitle: "The Forge Is Cold", // 4954
         Workshop_ColdBody: "Browsing community configs connects PadForge directly to Steam, only when you search, never on startup.", // 4955
         Workshop_EnableButton: "Enable Community Configs", // 4956
+        Workshop_SearchPlaceholder: "Search Games", // 4957
+        Workshop_Games: "Games", // 4958
+        Workshop_SearchingSteam: "Searching Steam\u2026", // 4960
+        Workshop_ReadingConfigs: "Reading Configs from Steam\u2026", // 4961
+        Workshop_ReadingConfig: "Reading Config from Steam\u2026", // 4962
+        Workshop_SortedBy: "Sorted By", // 4963
+        Workshop_SearchConfigs: "Search These Configs", // 4964
+        Workshop_BackToSearch: "Search Games", // 4980
+        Workshop_EmptyTitle: "No Configs for This Game Yet", // 4991
+        Workshop_ErrorTitle: "Steam Is Unreachable", // 4993
+        Workshop_ErrorBody: "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep working: they live on this device.", // 4994, in the box's words
+        Workshop_Retry: "Retry", // 4995
+        Workshop_LegacyBody: "Steam lists no file to download for this config.", // 4996, in the box's words
+        Workshop_LegacyOpenButton: "Open in Steam Workshop", // 4997
+        Workshop_LegacyTag: "Legacy", // 4998
+        Workshop_ManifestIdle: "Pick a config to see what comes across.", // 5056
+        Workshop_WhatComesAcross: "What Comes Across", // 5057
+        Workshop_Becomes: "Becomes", // 5058
+        Workshop_Becomes_Tip: "Picks the virtual controller that gets the config\u2019s buttons and sticks. Its keys and mouse always go to a Keyboard + Mouse controller.", // 5059
+        Workshop_Layers: "Layers", // 5060
+        Workshop_StatClean: "Clean", // 5061
+        Workshop_StatPartial: "Partial", // 5062
+        Workshop_StatSkipped: "Skipped", // 5063
         Workshop_SaveProfile: "Save Profile", // 5064
         Workshop_SaveAndApply: "Save and Apply" // 5065
     });
@@ -63,6 +89,10 @@
 
     // The download line (DownloadLineGeometry, Shell.xaml 52).
     var DOWNLOAD = "M12 4 v11 M7.5 11 L12 15.5 L16.5 11 M5 19.5 h14";
+
+    // The search and the back lines (SearchLineGeometry and
+    // BackLineGeometry, Shell.xaml 48 and 53).
+    var SEARCH = "M5 11 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 M16 16 l4 4", BACK = "M14.5 6 L8.5 12 L14.5 18";
 
     // The tabs by their Tag (68-76).
     var TABS = [["Starters", "StartersTabIsChecked"], ["Community", "CommunityTabIsChecked"], ["File", "FileTabIsChecked"]];
@@ -302,12 +332,476 @@
         function sync() { cold.hidden = panel.ColdPanelVisible !== true; }
         sync();
         v.src.watch(panel, "ColdPanelVisible", sync);
-        // FocusStart (192-195): Enable Community Configs while the panel
-        // is cold.
+        // ShowTab (107-110): FocusStart (192-195) while the panel is cold,
+        // and the search box past it.
         v.focusCommunity = function () {
             if (panel.ColdPanelVisible === true) enable.focus({ preventScroll: true });
+            else if (v.search) v.search.focus({ preventScroll: true });
         };
         return cold;
+    }
+
+    // -- Community's search, games, configs and pane --
+
+    // A box whose text a TextChanged handler of the box's reads as it is
+    // typed, as the SDL dialog's boxes are (pages/devices-sdl.js, liveBox):
+    // each change of the text goes to the box, an answer to a text still
+    // waiting leaves the text alone, the last one puts the caret where WPF
+    // puts it after the set (pad-kit.js, textSelection), and a text nobody
+    // here typed replaces it.
+    function liveText(src, obj, prop, input) {
+        var put = global.BoxPadKit.textSelection(src, input), waiting = [];
+        put(str(obj[prop]), false);
+        input.addEventListener("input", function () {
+            waiting.push(input.value);
+            src.set(obj, prop, input.value);
+        });
+        src.watch(obj, prop, function () {
+            var t = str(obj[prop]), i = waiting.indexOf(t);
+            if (i >= 0) {
+                waiting.splice(0, i + 1);
+                if (waiting.length) return;
+                put(t, true);
+            } else {
+                waiting = [];
+                put(t, false);
+            }
+        });
+    }
+
+    // A search field: the search line at 14 drawn 2 wide in the secondary
+    // text, 8 before a text box with no line or fill of its own, whose name
+    // and placeholder are the same words.
+    function searchBox(v, obj, prop, cls, words, parent) {
+        var field = el("div", "gp-search " + cls, null, parent);
+        field.appendChild(Icons.line(SEARCH, 14, 2));
+        var input = el("input", null, null, field);
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.placeholder = words;
+        input.setAttribute("aria-label", words);
+        liveText(v.src, obj, prop, input);
+        // A press on the field beside the text goes to the text.
+        field.addEventListener("mousedown", function (e) {
+            if (e.target === input) return;
+            e.preventDefault();
+            input.focus({ preventScroll: true });
+        });
+        return { field: field, input: input };
+    }
+
+    // SearchField (GetProfilesDialog.xaml 78-99), beside the tabs past the
+    // cold state (UpdateSearchField, 113-115). The box searches Steam once
+    // the typing settles. Enter searches now or opens the picked game, and
+    // Down moves into the games (SearchKeyDown of the panel, 294-324).
+    function searchField(v, panel, parent) {
+        var d = v.obj, s = searchBox(v, d, "SearchBoxText", "gp-search-games", W.Workshop_SearchPlaceholder, parent);
+        v.search = s.input;
+        s.input.addEventListener("keydown", function (e) {
+            if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey || (e.key !== "Enter" && e.key !== "ArrowDown")) return;
+            e.preventDefault();
+            e.stopPropagation();
+            call(v, d, "SearchBox_KeyDown", { key: e.key === "Enter" ? "Enter" : "Down" });
+            if (e.key === "ArrowDown" && panel.GamesColumnVisible === true && v.focusGame) v.focusGame();
+        });
+        function sync() { s.field.hidden = d.SearchFieldVisible !== true; }
+        sync();
+        v.src.watch(d, "SearchFieldVisible", sync);
+        // OnCommunityStateChanged (136-144): the games came into view, and
+        // the search box takes the focus.
+        v.src.watch(panel, "GamesColumnVisible", function () {
+            if (panel.GamesColumnVisible === true && d.CommunityPanelVisible === true) s.input.focus({ preventScroll: true });
+        });
+    }
+
+    // The forge bar (ForgeBarTemplate, CommunityConfigsPanel.xaml 13-71):
+    // the ember segment sweeps the track while it shows, and holds still at
+    // the left with animations off (profiles-get.css).
+    function forgeBar(parent) {
+        el("div", null, null, el("div", "gp-forge", null, parent));
+    }
+
+    // A fill of a list's room: what stands in its middle while visible says
+    // so.
+    function fill(v, panel, visible, parent, build) {
+        var f = el("div", "gp-fill", null, parent);
+        build(f);
+        function sync() { f.hidden = panel[visible] !== true; }
+        sync();
+        v.src.watch(panel, visible, sync);
+        return f;
+    }
+
+    function textOf(v, panel, prop, e) {
+        function sync() { e.textContent = str(panel[prop]); }
+        sync();
+        v.src.watch(panel, prop, sync);
+        return e;
+    }
+
+    // Steam Is Unreachable, why, and Retry.
+    function fault(v, panel, body, name) {
+        return function (f) {
+            el("div", "gp-fill-title", W.Workshop_ErrorTitle, f);
+            var why = el("div", "gp-fill-body", body ? null : W.Workshop_ErrorBody, f);
+            if (body) textOf(v, panel, body, why);
+            var again = button("gp-retry", W.Workshop_Retry);
+            again.addEventListener("click", function () { call(v, panel, name); });
+            f.appendChild(again);
+        };
+    }
+
+    function loading(words) {
+        return function (f) {
+            forgeBar(f);
+            el("div", "gp-fill-caption", words, f);
+        };
+    }
+
+    // The rows of the games or of the configs (PickRow, 142-193), a list
+    // box with one row picked at a time. A row is kept while its item stays
+    // in the list, so its focus and the scroll hold while more come. The
+    // arrows, Home and End move the pick with the focus (ListBox.cs
+    // 342-387), and Space picks the row with the focus.
+    function pickList(v, panel, o, parent) {
+        var src = v.src, Kit = global.BoxPadKit, rows = [];
+        var box = el("div", "gp-list " + o.cls, null, parent);
+        box.setAttribute("role", "listbox");
+        box.setAttribute("aria-label", o.label);
+        box.setAttribute("data-ui", "ScrollViewer");
+        function picked() { return typeof panel[o.index] === "number" ? panel[o.index] : -1; }
+        function mark() {
+            var at = picked();
+            rows.forEach(function (r, i) {
+                r.el.classList.toggle("picked", i === at);
+                r.el.setAttribute("aria-selected", i === at ? "true" : "false");
+                r.el.tabIndex = i === at || (at < 0 && i === 0) ? 0 : -1;
+            });
+        }
+        function pick(i) {
+            if (i < 0 || i >= rows.length) return;
+            rows[i].el.focus();
+            if (picked() !== i) src.set(panel, o.index, i);
+        }
+        function sync() {
+            var old = rows, next = box.firstChild;
+            rows = list(panel[o.items]).filter(known).map(function (item) {
+                var r = old.filter(function (x) { return x.item === item; })[0];
+                if (!r) {
+                    r = { item: item, src: new Kit.Source(), el: el("div", "gp-pick " + o.row) };
+                    r.el.setAttribute("role", "option");
+                    o.draw(r);
+                    r.el.addEventListener("mousedown", function (e) {
+                        if (e.button !== 0) return;
+                        e.preventDefault();
+                        pick(rows.indexOf(r));
+                    });
+                    if (o.click) r.el.addEventListener("click", function () { o.click(item); });
+                }
+                if (r.el !== next) box.insertBefore(r.el, next);
+                else next = next.nextSibling;
+                return r;
+            });
+            old.forEach(function (r) {
+                if (rows.indexOf(r) >= 0) return;
+                r.src.close();
+                r.el.remove();
+            });
+            mark();
+            if (o.changed) o.changed(box);
+        }
+        box.addEventListener("keydown", function (e) {
+            if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+            var at = rows.map(function (r) { return r.el; }).indexOf(document.activeElement);
+            if (at < 0) return;
+            switch (e.key) {
+                case "ArrowUp": pick(at - 1); break;
+                case "ArrowDown": pick(at + 1); break;
+                case "Home": pick(0); break;
+                case "End": pick(rows.length - 1); break;
+                case " ": pick(at); break;
+                case "Enter": if (!o.enter) return; o.enter(); break;
+                default: return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        sync();
+        src.watch(panel, o.items, sync);
+        src.watch(panel, o.index, mark);
+        src.offs.push(function () { rows.forEach(function (r) { r.src.close(); }); });
+        return { box: box, focus: function () { pick(Math.max(picked(), 0)); } };
+    }
+
+    // The games (277-425): their head with how many the search found, and a
+    // row for each: its cover, 30 by 45, the steel tile and the initial
+    // under the art, cut to fill or whole when header art stands in
+    // (IsLetterbox), the name and the line under it. A click or Enter opens
+    // the game.
+    function games(v, panel, parent) {
+        var column = el("div", "gp-column", null, parent);
+        var head = el("div", "gp-games-head", null, column);
+        el("span", "gp-head-name", W.Workshop_Games, head);
+        head.appendChild(document.createTextNode(" "));
+        textOf(v, panel, "GamesCountTextText", el("span", null, null, head));
+        var room = el("div", "gp-room", null, column);
+        var games = pickList(v, panel, {
+            cls: "gp-games", row: "gp-game", label: W.Workshop_Games, items: "Games", index: "ShelfListSelectedIndex",
+            click: function (game) { call(v, panel, "ShelfList_MouseLeftButtonUp", game); },
+            enter: function () { call(v, panel, "ShelfList_KeyDown", { key: "Enter" }); },
+            draw: function (r) {
+                var g = r.item;
+                r.el.setAttribute("aria-label", str(g.Name));
+                var cover = el("div", "gp-cover", null, r.el);
+                el("span", null, str(g.Initial), cover);
+                var art = el("img", null, null, cover);
+                art.alt = "";
+                art.draggable = false;
+                var words = el("div", "gp-pick-words", null, r.el);
+                el("div", "gp-pick-name", str(g.Name), words).title = str(g.Name);
+                var line = el("div", "gp-pick-line", null, words);
+                function sync() {
+                    art.hidden = !str(g.Portrait);
+                    if (!art.hidden && art.getAttribute("src") !== g.Portrait) art.src = g.Portrait;
+                    art.classList.toggle("whole", g.IsLetterbox === true);
+                    line.textContent = str(g.SubLine);
+                }
+                sync();
+                r.src.watch(g, ["Portrait", "IsLetterbox", "SubLine"], sync);
+            }
+        }, room);
+        v.focusGame = games.focus;
+        fill(v, panel, "SearchLoadingPanelVisible", room, loading(W.Workshop_SearchingSteam));
+        fill(v, panel, "SearchHintTextVisible", room, function (f) {
+            textOf(v, panel, "SearchHintTextText", el("div", "gp-hint", null, f));
+        });
+        fill(v, panel, "SearchErrorPanelVisible", room, fault(v, panel, null, "SearchRetry_Click")).classList.add("wide");
+        function sync() { column.hidden = panel.GamesColumnVisible !== true; }
+        sync();
+        v.src.watch(panel, "GamesColumnVisible", sync);
+    }
+
+    // A chip (WsFilterChip and WsPresetChip, 77-132), a ClickBorder: a
+    // button, which says it is on where it can be on or off.
+    function chip(parent, click) {
+        var b = el("button", "gp-chip", null, parent);
+        b.type = "button";
+        b.addEventListener("click", click);
+        return b;
+    }
+
+    // The chips of a list the panel keeps, each on by its own member.
+    function chips(v, panel, items, on, name, parent) {
+        var drawn = [], Kit = global.BoxPadKit;
+        function sync() {
+            var focus = drawn.map(function (c) { return c.el; }).indexOf(document.activeElement);
+            drawn.forEach(function (c) { c.src.close(); c.el.remove(); });
+            drawn = list(panel[items]).filter(known).map(function (item) {
+                var c = { src: new Kit.Source(), el: chip(parent, function () { call(v, panel, name, item); }) };
+                c.el.textContent = str(item.Label);
+                function mark() { c.el.setAttribute("aria-pressed", item[on] === true ? "true" : "false"); }
+                mark();
+                c.src.watch(item, on, mark);
+                return c;
+            });
+            if (focus >= 0 && drawn[focus]) drawn[focus].el.focus({ preventScroll: true });
+        }
+        sync();
+        v.src.watch(panel, items, sync);
+        v.src.offs.push(function () { drawn.forEach(function (c) { c.src.close(); }); });
+    }
+
+    // A game's configs (428-554): the game's name and count with Search
+    // Games back to the games, the search of these configs, the order and
+    // its direction, the controller chips, the configs, each with its
+    // title, its controller tags, Legacy for one with no file to download
+    // and the line under them, and the list's foot. Near the list's end the
+    // box asks Steam for the next page (ConfigList_ScrollChanged, 811-821),
+    // which measures in one unit, here the page's.
+    function configs(v, panel, parent) {
+        var src = v.src, column = el("div", "gp-column", null, parent);
+        var head = el("div", "gp-game-head", null, column);
+        textOf(v, panel, "GameNameTextText", el("div", "gp-game-name", null, head));
+        textOf(v, panel, "GameCountTextText", el("div", "gp-game-count", null, head));
+        var back = button("gp-back", null);
+        back.appendChild(Icons.line(BACK, 14, 2));
+        el("span", null, W.Workshop_BackToSearch, back);
+        back.addEventListener("click", function () { call(v, panel, "BackToSearch_Click"); });
+        head.appendChild(back);
+        var search = searchBox(v, panel, "ConfigSearchBoxText", "gp-search-configs", W.Workshop_SearchConfigs, column).input;
+        search.addEventListener("keydown", function (e) {
+            if (e.isComposing || (e.key !== "Enter" && !(e.key === "Escape" && search.value))) return;
+            e.preventDefault();
+            e.stopPropagation();
+            call(v, panel, "ConfigSearch_KeyDown", { key: e.key });
+        });
+        var sort = el("div", "gp-chips gp-sort", null, column);
+        el("span", "gp-sort-words", W.Workshop_SortedBy, sort);
+        var by = chip(sort, function () { call(v, panel, "SortChip_Click"); });
+        textOf(v, panel, "SortChipTextText", el("span", null, null, by));
+        el("span", "gp-sort-mark", String.fromCharCode(0x25BE), by).setAttribute("aria-hidden", "true");
+        textOf(v, panel, "SortDirTextText", chip(sort, function () { call(v, panel, "SortDir_Click"); }));
+        chips(v, panel, "TagChips", "IsActive", "TagChip_Click", el("div", "gp-chips gp-tags", null, column));
+        var room = el("div", "gp-room", null, column), box = null;
+        function scrolled() {
+            if (!box || !box.clientHeight || box.scrollHeight - box.scrollTop - 2 * box.clientHeight > 0) return;
+            call(v, panel, "ConfigList_ScrollChanged", { offset: Math.max(0, box.scrollTop), extent: box.scrollHeight, viewport: box.clientHeight });
+        }
+        box = pickList(v, panel, {
+            cls: "gp-configs", row: "gp-config", label: W.GetProfiles_Community, items: "Configs", index: "ConfigListSelectedIndex",
+            changed: function () { src.frame(scrolled); },
+            draw: function (r) {
+                var c = r.item;
+                r.el.setAttribute("aria-label", str(c.Title));
+                var line = el("div", "gp-config-line", null, r.el);
+                el("div", "gp-pick-name", str(c.Title), line).title = str(c.Title);
+                list(c.Tags).forEach(function (t) {
+                    el("span", "gp-tag" + (t && t.IsCold === true ? " cold" : ""), t ? str(t.Label) : "", line);
+                });
+                if (c.IsLegacy === true) el("span", "gp-tag legacy", W.Workshop_LegacyTag, line);
+                var meta = el("div", "gp-pick-line", null, r.el);
+                function sync() { meta.textContent = meta.title = str(c.MetaLine); }
+                sync();
+                r.src.watch(c, "MetaLine", sync);
+            }
+        }, room).box;
+        box.addEventListener("scroll", function () { src.frame(scrolled); }, { passive: true });
+        fill(v, panel, "ConfigsLoadingPanelVisible", room, loading(W.Workshop_ReadingConfigs));
+        fill(v, panel, "ConfigsEmptyPanelVisible", room, function (f) {
+            el("div", "gp-fill-title", W.Workshop_EmptyTitle, f);
+            textOf(v, panel, "ConfigsEmptyBodyText", el("div", "gp-fill-body", null, f));
+        });
+        fill(v, panel, "ConfigsErrorPanelVisible", room, fault(v, panel, "ConfigsErrorBodyText", "ConfigsRetry_Click"));
+        textOf(v, panel, "ConfigsFoundTextText", el("div", "gp-found", null, column));
+        var more = el("div", "gp-more", null, column);
+        forgeBar(more);
+        function sync() {
+            column.hidden = panel.ConfigsColumnVisible !== true;
+            more.hidden = panel.ConfigsMorePanelVisible !== true;
+            if (!column.hidden) src.frame(scrolled);
+        }
+        sync();
+        src.watch(panel, ["ConfigsColumnVisible", "ConfigsMorePanelVisible"], sync);
+    }
+
+    // Becomes (590-616): the virtual controller the config's gamepad half
+    // lands on, a segment for each, on as the box says. The arrows move the
+    // choice among those that are on, as they do in WPF's radio group.
+    function becomes(v, panel, parent) {
+        var group = el("div", "gp-group", null, parent);
+        el("span", "gp-group-words", W.Workshop_Becomes, group);
+        var track = el("div", "segment-track gp-tabs", null, group);
+        track.title = W.Workshop_Becomes_Tip;
+        track.setAttribute("role", "radiogroup");
+        track.setAttribute("aria-label", W.Workshop_Becomes);
+        [["Xbox", W.ControllerType_Xbox], ["PlayStation", W.ControllerType_PlayStation], ["KeyboardMouse", W.ControllerType_KeyboardMouse]].forEach(function (t) {
+            var b = el("button", "segment", t[1], track), on = "Becomes_" + t[0] + "IsChecked", can = "Becomes_" + t[0] + "IsEnabled";
+            b.type = "button";
+            b.setAttribute("role", "radio");
+            function sync() {
+                b.setAttribute("aria-checked", panel[on] === true ? "true" : "false");
+                b.disabled = panel[can] !== true;
+            }
+            sync();
+            v.src.watch(panel, [on, can], sync);
+            b.addEventListener("click", function () {
+                if (panel[on] !== true) call(v, panel, "Becomes_Checked", { tag: t[0] });
+            });
+        });
+        return group;
+    }
+
+    // What Comes Across (556-729): the head with Becomes and the game
+    // look's switch and its line, which a screen reader hears, the layers,
+    // and one fill: the counts and each binding, the idle line, the
+    // reading, a config with no file to download, or the fault.
+    function across(v, panel, parent) {
+        var src = v.src, Kit = global.BoxPadKit;
+        var pane = el("div", "gp-across", null, parent);
+        var head = el("div", "gp-across-head", null, pane);
+        var title = el("div", "gp-across-title", W.Workshop_WhatComesAcross, head);
+        title.setAttribute("role", "heading");
+        title.setAttribute("aria-level", "2");
+        var become = becomes(v, panel, head);
+        var wear = el("div", "gp-group", null, head);
+        el("span", "gp-group-words", W.Profile_GameLook, wear);
+        wear.appendChild(Kit.switchCheck(src, panel, "GameLookSwitchIsChecked", W.Profile_GameLook, W.Profile_GameLook_Tip));
+        var says = el("div", "gp-across-status", null, head);
+        says.setAttribute("aria-live", "polite");
+        var layers = el("div", "gp-layers", null, pane);
+        el("span", "gp-group-words", W.Workshop_Layers, layers);
+        chips(v, panel, "PresetChips", "IsIncluded", "PresetChip_Click", el("div", "gp-chips", null, layers));
+        var room = el("div", "gp-room", null, pane);
+        var result = el("div", "gp-list gp-result", null, room);
+        result.setAttribute("data-ui", "ScrollViewer");
+        var stats = el("div", "gp-stats", null, result);
+        [["StatCleanNumText", W.Workshop_StatClean], ["StatPartialNumText", W.Workshop_StatPartial], ["StatSkippedNumText", W.Workshop_StatSkipped]].forEach(function (s) {
+            var card = el("div", "gp-stat", null, stats);
+            textOf(v, panel, s[0], el("div", "gp-stat-num", null, card));
+            el("div", "gp-stat-words", s[1], card);
+        });
+        var bindings = el("div", null, null, result);
+        // A layer's band, a control's head with a hairline after it, and a
+        // binding: its dot, the Steam binding, the PadForge binding it
+        // becomes, and the reason for anything not clean (194-235).
+        function fillBindings() {
+            bindings.textContent = "";
+            list(panel.ManifestRows).forEach(function (row) {
+                if (!row) return;
+                if (row.$type === "WorkshopManifestLayerItem") {
+                    var band = el("div", "gp-band", null, bindings);
+                    el("span", "gp-band-name", str(row.Name), band);
+                    el("span", "gp-band-count", str(row.CountText), band);
+                } else if (row.$type === "WorkshopManifestGroupItem") {
+                    el("span", null, str(row.Name), el("div", "gp-control", null, bindings));
+                } else {
+                    var line = el("div", "gp-binding", null, bindings);
+                    el("span", "gp-dot", null, line).style.background = str(row.DotColor);
+                    el("span", "gp-binding-source", str(row.Source), line);
+                    el("span", "gp-binding-target", str(row.Target), line);
+                    if (str(row.Reason)) el("span", "gp-binding-reason", str(row.Reason), line).title = str(row.Reason);
+                }
+            });
+        }
+        fillBindings();
+        src.watch(panel, "ManifestRows", fillBindings);
+        fill(v, panel, "ManifestIdlePanelVisible", room, function (f) { el("div", "gp-hint", W.Workshop_ManifestIdle, f); });
+        fill(v, panel, "ManifestLoadingPanelVisible", room, loading(W.Workshop_ReadingConfig));
+        fill(v, panel, "ManifestLegacyPanelVisible", room, function (f) {
+            el("span", "gp-tag legacy", W.Workshop_LegacyTag, f);
+            el("div", "gp-fill-body", W.Workshop_LegacyBody, f);
+            var open = button("gp-retry", W.Workshop_LegacyOpenButton);
+            open.addEventListener("click", function () { call(v, panel, "OpenInSteam_Click"); });
+            f.appendChild(open);
+        }).classList.add("pane");
+        fill(v, panel, "ManifestErrorPanelVisible", room, fault(v, panel, "ManifestErrorBodyText", "ManifestRetry_Click")).classList.add("pane");
+        function sync() {
+            pane.hidden = panel.ManifestPaneVisible !== true;
+            become.hidden = panel.BecomesGroupVisible !== true;
+            wear.hidden = panel.GameLookGroupVisible !== true;
+            layers.hidden = panel.LayersRowVisible !== true;
+            if (result.hidden !== (panel.ManifestResultPanelVisible !== true)) {
+                result.hidden = !result.hidden;
+                result.scrollTop = 0;
+            }
+            // The line speaks while it shows.
+            says.textContent = panel.GameLookStatusVisible === true ? str(panel.GameLookStatusText) : "";
+            says.hidden = !says.textContent;
+        }
+        sync();
+        src.watch(panel, ["ManifestPaneVisible", "BecomesGroupVisible", "GameLookGroupVisible", "LayersRowVisible",
+            "ManifestResultPanelVisible", "GameLookStatusVisible", "GameLookStatusText"], sync);
+    }
+
+    function workshop(v, panel, parent) {
+        var room = el("div", "gp-workshop", null, parent);
+        games(v, panel, room);
+        configs(v, panel, room);
+        across(v, panel, room);
+        function sync() { room.hidden = panel.ColdPanelVisible === true; }
+        sync();
+        v.src.watch(panel, "ColdPanelVisible", sync);
     }
 
     // -- Import a File (135-178) --
@@ -464,7 +958,11 @@
         starters(v, startersBody);
         var community = el("div", "gp-pane gp-community", null, v.body);
         var panel = known(d.CommunityPanelControl);
-        if (panel) coldPanel(v, panel, community);
+        if (panel) {
+            searchField(v, panel, head);
+            coldPanel(v, panel, community);
+            workshop(v, panel, community);
+        }
         var file = el("div", "gp-pane gp-file", null, v.body);
         fileBody(v, file);
         foot(v);

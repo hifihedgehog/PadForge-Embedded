@@ -33,6 +33,8 @@
         Main_DeleteVC: "Delete virtual controller",                     // 179
         Main_AddController: "Add Controller",                           // 142
         Main_EngineStopped: "Engine stopped",                           // 186
+        Common_Enabled: "Enabled",                                      // 75
+        Dashboard_InputEngine: "Input Engine",                          // 353
         Home_Title: "Home",                                             // 332
         Home_Hero_Forging: "Games see every controller that is live.",  // 333
         Home_Hero_Idle: "The engine is on and no controller is live.",  // 334
@@ -395,6 +397,12 @@
         S.go("#/pad/" + (slot.pad + 1), fromKey);
     }
 
+    // A line PadForge speaks as its text changes (Common/LiveText.cs).
+    function polite(line) {
+        line.setAttribute("aria-live", "polite");
+        return line;
+    }
+
     // The page.
 
     var page = { root: null, view: null, shown: "", runPast: false, drag: null, hover: null };
@@ -473,6 +481,7 @@
                 parts.title = h("h1", "page-title home-title", W.Home_Title);
                 parts.grid = h("div", "home-cards");
                 parts.grid.setAttribute("role", "list");
+                parts.grid.setAttribute("aria-label", W.Home_Controllers);   // 881
             }
             page.grid = parts.grid;
             var nodes = [parts.title];
@@ -481,10 +490,15 @@
             page.rateEl = engineCard[0].querySelector(".home-stat-value.rate");
             setRate(page.rateEl, view.engine.rate);
             nodes = nodes.concat(engineCard);
+            // A band that comes while Home shows is spoken as it comes, since
+            // a line put on the page with its words in it is not (S.say).
+            if (view.offer && !parts.regions.offer && parts.drawn) S.say(view.offer.lead + view.offer.name + view.offer.tail);
+            if (view.waiting && !parts.regions.waiting && parts.drawn) S.say(view.waiting.text);
             if (view.offer) nodes = nodes.concat(part(parts, made, "offer", JSON.stringify(view.offer), function () { return [drawOffer(view)]; }));
             else delete parts.regions.offer;
             if (view.waiting) nodes = nodes.concat(part(parts, made, "waiting", JSON.stringify(view.waiting), function () { return [drawWaiting(view)]; }));
             else delete parts.regions.waiting;
+            parts.drawn = true;
             nodes = nodes.concat(part(parts, made, "head", JSON.stringify([view.engine.count, view.homeCards, view.can]), function () { return [drawHead(view)]; }));
             nodes.push(parts.grid);
             nodes = nodes.concat(part(parts, made, "extras", JSON.stringify(view.extras), function () { return drawExtras(view); }));
@@ -623,7 +637,7 @@
         tile.appendChild(line("devices", 24, 1.6));
         card.appendChild(tile);
         var text = h("div", "home-first-text");
-        text.appendChild(h("div", "home-first-title", f.title));
+        polite(text.appendChild(h("div", "home-first-title", f.title)));   // 505
         if (f.showsDevice && f.line) text.appendChild(h("div", "home-first-line", f.line));
         if (f.showsNoDevice) text.appendChild(h("div", "home-first-none", W.Home_FirstRun_NoDeviceLine));
         card.appendChild(text);
@@ -650,6 +664,8 @@
             b.appendChild(icon);
             b.appendChild(h("div", "tile-name", TYPE_NAMES[t[0]]));
             b.appendChild(h("div", "tile-line", t[1]));
+            b.setAttribute("aria-label", W.Type[t[0]]);   // 440-441
+            b.setAttribute("aria-description", t[1]);
             // FirstRunTile_Click (HomePage.xaml.cs 119-123) raises
             // FirstRunTypeChosen (MainWindow.xaml.cs 2416): the controller
             // is made with the first page's device.
@@ -814,14 +830,18 @@
                 : e.key === "Stopping" ? W.Common_Stopping : W.Dashboard_EngineFlame_Stopped;
             flame.addEventListener("click", function () { send(page.view, "EngineToggleRequested", null); });
         }
-        flame.setAttribute("aria-label", e.status);
+        // EngineFlame (651-656): the button's name, and whether the engine
+        // is on, idle and stopping included (IsEngineOn,
+        // DashboardViewModel.cs 208-211).
+        flame.setAttribute("aria-label", W.Dashboard_InputEngine);
+        if (view.can) flame.setAttribute("aria-pressed", String(state !== "stopped"));
         var f = Icons.flame(29, state === "running" ? "lit" : state === "idle" || state === "stopping" ? "cooling" : "cold", 1.6);
         if (state === "stopping") f.classList.add("flash");
         flame.appendChild(f);
         row.appendChild(flame);
 
         var text = h("div", "home-engine-text");
-        text.appendChild(h("div", "home-engine-status", e.status));
+        polite(text.appendChild(h("div", "home-engine-status", e.status)));   // 749
         if (e.hero) text.appendChild(h("div", "home-engine-hero", e.hero));
         row.appendChild(text);
 
@@ -854,7 +874,7 @@
         var o = view.offer;
         var bar = h("div", "home-offer");
         bar.appendChild(line("devices", 20, 1.7));
-        var text = h("div", "home-offer-line");
+        var text = polite(h("div", "home-offer-line"));   // 814
         text.appendChild(document.createTextNode(o.lead));
         text.appendChild(h("b", null, o.name));
         text.appendChild(document.createTextNode(o.tail));
@@ -885,7 +905,7 @@
         dot.setAttribute("aria-hidden", "true");
         bar.appendChild(dot);
         var text = h("div", "home-offer-line", view.waiting.text);
-        text.setAttribute("aria-live", "polite");
+        polite(text);
         bar.appendChild(text);
         var buttons = h("div", "home-offer-buttons");
         var review = button("ember-primary", W.Home_RecordingWaiting_Review);
@@ -1582,6 +1602,9 @@
             p.type = "button";
             p.title = round ? slot.word : W.Home_Card_Power;
             p.setAttribute("aria-pressed", String(slot.enabled));
+            // Its name and what it says of the state (1014-1015, 1343-1344).
+            p.setAttribute("aria-label", W.Common_Enabled);
+            p.setAttribute("aria-description", slot.word);
             p.addEventListener("click", function (e) {
                 e.stopPropagation();
                 call("SlotEnabledToggled", { PadIndex: slot.pad });
@@ -1592,7 +1615,7 @@
         var f = Icons.flame(round ? 12.5 : 11.5, slot.heat === "Forging" ? "lit" : slot.heat === "Waiting" ? "cooling" : "cold", 1.2);
         if (slot.initializing) f.classList.add("flash");
         p.appendChild(f);
-        if (!round) p.appendChild(h("span", "home-power-word", slot.word));
+        if (!round) p.appendChild(polite(h("span", "home-power-word", slot.word)));   // 1021
         return p;
     }
 
@@ -1699,7 +1722,9 @@
                 driven.appendChild(add);
             }
         }
-        if (slot.hint) driven.appendChild(h("div", "home-wait-hint", slot.hint));
+        var hint = polite(h("div", "home-wait-hint", slot.hint));   // 1165
+        hint.hidden = !slot.hint;
+        driven.appendChild(hint);
         var foot = h("div", "home-card-foot");
         foot.appendChild(chips(slot));
         foot.appendChild(h("span", "home-counts", slot.mapped + W.Dashboard_Mapped + slot.connected + W.Dashboard_Connected));

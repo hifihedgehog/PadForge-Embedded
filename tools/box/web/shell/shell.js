@@ -520,6 +520,50 @@
         }
     }
 
+    // What a screen reader hears (Common/LiveText.cs). A line marked
+    // aria-live speaks each new text by itself while it stands on the page.
+    // One that comes out of hiding with a new text says nothing, since NVDA
+    // passes over a live line's own appearance (nvdaHelper/remote, the
+    // show event of a region's root, lines 194-226 of its live region
+    // file), where PadForge speaks that text too (LiveText.cs 57-79). So
+    // that text goes to a line of its own, which always stands and shows
+    // nothing (index.html, live-said). A line's first text, the one it came
+    // to the page with, is no change (LiveText.cs 59-63), and neither is a
+    // page that opens.
+    var sayTimer = null;
+    function say(text) {
+        var said = $("live-said");
+        if (!said || !text) return;
+        said.textContent = "";
+        clearTimeout(sayTimer);
+        sayTimer = setTimeout(function () { said.textContent = text; }, 50);
+    }
+    Shell.say = say;
+
+    function watchLive() {
+        new MutationObserver(function (records) {
+            var shown = records.filter(function (r) {
+                return r.type === "attributes" && !r.target.hidden && !/^page-/.test(r.target.id);
+            });
+            if (!shown.length) return;
+            var lines = [];
+            records.forEach(function (r) {
+                if (r.type === "attributes") return;
+                var at = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+                var line = at && at.closest("[aria-live]");
+                if (line && lines.indexOf(line) < 0) lines.push(line);
+            });
+            var words = lines.filter(function (line) {
+                return line.id !== "live-said" && line.getClientRects().length > 0
+                    && shown.some(function (r) { return r.target.contains(line); })
+                    && !records.some(function (r) {
+                        return r.type === "childList" && Array.prototype.some.call(r.addedNodes, function (n) { return n.contains(line); });
+                    });
+            }).map(function (line) { return line.textContent.trim(); }).filter(Boolean);
+            if (words.length) say(words.join(" "));
+        }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+    }
+
     // The pane
 
     function render() {
@@ -1600,6 +1644,8 @@
         for (var j = 0; j < entries.length; j++) {
             var picked = sel === "pad" && entries[j].getAttribute("data-pad") === String(currentSlot - 1);
             entries[j].firstElementChild.classList.toggle("picked", picked);
+            if (picked) entries[j].firstElementChild.setAttribute("aria-current", "page");
+            else entries[j].firstElementChild.removeAttribute("aria-current");
         }
     }
 
@@ -2547,6 +2593,7 @@
         document.addEventListener("visibilitychange", function () {
             if (document.visibilityState === "visible") tellCurrent();
         });
+        watchLive();
         render();
         route();
         if (Model && Model.onGraph) Model.onGraph(onGraph);
