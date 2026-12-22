@@ -156,6 +156,8 @@ bool pad_attach(struct pad *pad)
     desc.naxes = pad->axes;
     desc.nbuttons = pad->buttons;
     desc.nhats = pad->hats;
+    desc.nsensors = pad->sensors;
+    desc.sensors = pad->sensor_list;
     desc.name = pad->name;
     desc.userdata = pad;
     desc.Update = update_pad;
@@ -216,6 +218,7 @@ EXPORT bool SDL_Init(uint32_t flags)
     if (first)
         gip_settle();
     if (started && first) {
+        riftdk1_start();
         icade_start();
         usio_start();
         vendorusb_start();
@@ -237,6 +240,7 @@ EXPORT void SDL_Quit(void)
         real = sdl_call("SDL_Quit");
     bool ran = __atomic_exchange_n(&running, 0, __ATOMIC_ACQ_REL);
     if (ran) {
+        riftdk1_stop();
         icade_stop();
         usio_stop();
         vendorusb_stop();
@@ -256,6 +260,7 @@ EXPORT void SDL_Quit(void)
 static void look(void)
 {
     if (__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
+        riftdk1_look();
         icade_look();
         usio_look();
         vendorusb_look();
@@ -286,6 +291,26 @@ EXPORT void SDL_PumpEvents(void)
     look();
     if (real)
         real();
+}
+
+/* SDL_SetHint (SDL_hints.c 253 at a322fcfced). PadForge gives SDL a list of
+   joysticks to leave alone, the pads it reads itself and hands SDL as virtual
+   joysticks (InputManager.cs 75-90 and 1106). A DualShock 3 is such a pad and
+   not in the list, since its driver on a PC is WinUSB and SDL finds no
+   joystick there. Here hid-sony makes one, which would be a second row for
+   the same pad, so its ids join the list. */
+EXPORT bool SDL_SetHint(const char *name, const char *value)
+{
+    static bool (*real)(const char *, const char *);
+    char list[512];
+    if (!real)
+        real = sdl_call("SDL_SetHint");
+    if (!real)
+        return false;
+    if (name && value && !strcmp(name, "SDL_JOYSTICK_BLACKLIST_DEVICES")
+        && (size_t)snprintf(list, sizeof list, "%s%s0x054c/0x0268", value, value[0] ? "," : "") < sizeof list)
+        value = list;
+    return real(name, value);
 }
 
 EXPORT const char *SDL_GetJoystickPathForID(SDL_JoystickID id)

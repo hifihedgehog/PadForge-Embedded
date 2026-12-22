@@ -10992,5 +10992,28 @@
     },
     "prefix": "using System;\nusing System.Globalization;\nusing System.Windows.Data;\nnamespace PadForge.Views\n{",
     "suffix": "}"
+  },
+  {
+    "name": "Ds3DirectService.cs",
+    "source": "PadForge.App/Common/Input/Ds3DirectService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1744
+      },
+      {
+        "text": "        // The box reads the pad on its hidraw node, which the shim answers WinUSB's\n        // calls on (Ds3Node.cs, winshim.c).\n        private string FindWinUsbDs3() => BoxModel.Ds3Node.Find(ProfilePid);"
+      },
+      {
+        "first": 1746,
+        "last": 1836
+      }
+    ],
+    "check": {
+      "1745": "private string FindWinUsbDs3() => FindInterfacePath(DS3_WINUSB_IF, PidPathToken);",
+      "1836": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

@@ -153,6 +153,12 @@ git -C "$sdl" "${aslf[@]}" archive "$sdlc:src/joystick" SDL_sysjoystick.h SDL_jo
     windows/SDL_blegattjoystick.c windows/SDL_ble_switch2joystick.c windows/SDL_ble_gatt.h windows/SDL_forkdetect.c \
     windows/SDL_forkdetect.h | tar -xf - -C "$p/src/sdlble/joystick"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
+# The reader of the Rift DK1's head tracker, with the fork's protocol and
+# fusion sources.
+git -C "$repo" show "HEAD:tools/box/sdlbox/riftdk1.c" > "$p/src/sdlbox/riftdk1.c"
+for f in proto.c proto.h fusion.c fusion.h; do
+    git -C "$sdl" show "$sdlc:src/joystick/hidapi/SDL_hidapi_riftdk1_$f" > "$p/src/sdlbox/SDL_hidapi_riftdk1_$f"
+done
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
 done

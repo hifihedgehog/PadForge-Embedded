@@ -227,7 +227,7 @@ gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libwinshim.so.new" "$here
 mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
 # The box's layer over SDL and its readers (sdlbox.c), which need the SDL
 # beside them.
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here"/src/sdlbox/*.c -L"$L" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here"/src/sdlbox/*.c -L"$L" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 mv -f "$L/libsdlbox.so.new" "$L/libsdlbox.so"
 # The Bluetooth LE reader, which the layer opens beside itself (sdlble), a
 # file on each processor. -l:libsystemd.so.0 is the library every Debian
