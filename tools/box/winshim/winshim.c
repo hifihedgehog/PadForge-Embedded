@@ -7126,13 +7126,8 @@ static void free_node(struct node *d)
    and none of its keys is held back. udev's tests that undo a joystick
    (lines 217 and 270-296) are left out, so a keyboard with a stray
    joystick button is not grabbed either. */
-static int joystick_like(int fd)
+static int joystick_bits(const unsigned long *key, const unsigned long *abs)
 {
-    unsigned long key[LONGS(KEY_CNT)], abs[LONGS(ABS_CNT)];
-    memset(key, 0, sizeof key);
-    memset(abs, 0, sizeof abs);
-    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof key), key);
-    ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
     for (unsigned b = BTN_JOYSTICK; b < BTN_DIGI; b++)
         if (TEST_BIT(b, key))
             return 1;
@@ -7146,6 +7141,16 @@ static int joystick_like(int fd)
         if (TEST_BIT(a, abs))
             return 1;
     return TEST_BIT(BTN_1, key) && TEST_BIT(ABS_X, abs) && TEST_BIT(ABS_Y, abs);
+}
+
+static int joystick_like(int fd)
+{
+    unsigned long key[LONGS(KEY_CNT)], abs[LONGS(ABS_CNT)];
+    memset(key, 0, sizeof key);
+    memset(abs, 0, sizeof abs);
+    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof key), key);
+    ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
+    return joystick_bits(key, abs);
 }
 
 /* A copy of the node made with uinput, as libevdev makes one
@@ -7665,11 +7670,19 @@ static void start_reader(void)
    for each (windows-driver-docs, hid/top-level-collections.md 14-18). The
    mouse and keyboard collections are left to the keyboards and mice, as on
    Windows, whose mouse and keyboard drivers own them, and the kernel's
-   hid-input gives them event nodes. A game controller's collection (page 1
-   usages 4, 5 and 8) is not listed either. The Engine files the relative
-   values it reads there under the Raw Input name and asks for them by the
-   path SDL opened (RelativeHidAxes.cs 71-74 and 243-262), which on the box
-   is an event or hidraw node's path, so the two never meet.
+   hid-input gives them event nodes.
+
+   A game controller's collection (page 1 usages 4, 5 and 8, which
+   RawInputListener.cs 1688-1708 registers) is listed when it has a relative
+   value, such as a trackball's X or a spinner's Dial. The kernel gives such
+   a value as a relative event (hid-input.c, the HID_MAIN_ITEM_RELATIVE cases
+   of hidinput_configure_usage), which SDL's joystick driver counts as a ball
+   and lists as no axis (SDL_sysjoystick.c 1331-1333), so the Engine adds the
+   axis itself from the HID reports (SdlDeviceWrapper.cs 3023-3060). It files
+   the values under the Raw Input name and asks for them by the path SDL
+   opened (RelativeHidAxes.cs 71-74 and 243-262), so the collection's name
+   here is its event node's path. A controller with no relative value is left
+   out, since the Engine would read nothing from its reports.
 
    A node is listed from sysfs, with nothing opened. It is open for reading
    only while a usage of its collections is registered with RIDEV_INPUTSINK,
@@ -7883,10 +7896,83 @@ static void free_hid_node(struct hidnode *h)
 }
 
 /* Whether a collection is one Raw Input lists as a HID device here (the
-   section's comment). */
+   section's comment). A game controller's needs a relative value too. */
 static int listed_usage(uint16_t page, uint16_t usage)
 {
-    return page != 1 || (usage != 1 && usage != 2 && (usage < 4 || usage > 8));
+    return page != 1 || (usage != 1 && usage != 2 && usage != 6 && usage != 7);
+}
+
+static int controller_usage(uint16_t page, uint16_t usage)
+{
+    return page == 1 && (usage == 4 || usage == 5 || usage == 8);
+}
+
+/* Whether a collection's input reports have a value that is a movement: bit
+   2 of its main item (HID 1.11, Input, Output, and Feature Items). */
+static int has_relative(const struct preparsed *p)
+{
+    const struct hid_cap *c = caps_of(p, HID_IN);
+    for (uint32_t i = 0; i < p->count[HID_IN]; i++)
+        if (!c[i].button && (c[i].bit_field & 0x04))
+            return 1;
+    return 0;
+}
+
+/* One bitmap of an input device's capabilities folder in sysfs. The kernel
+   writes it as hexadecimal words with the highest first, and leaves out the
+   empty ones above the highest (drivers/input/input.c,
+   input_print_bitmap). */
+static void sysfs_bits(const char *folder, const char *file, unsigned long *bits, size_t count)
+{
+    char text[1024], *word[64];
+    size_t n = 0;
+    memset(bits, 0, count * sizeof *bits);
+    if (read_sysfs_line(folder, file, text, sizeof text) < 0)
+        return;
+    char *save = NULL;
+    for (char *w = strtok_r(text, " \n", &save); w && n < 64; w = strtok_r(NULL, " \n", &save))
+        word[n++] = w;
+    for (size_t i = 0; i < n && i < count; i++)
+        bits[i] = strtoul(word[n - 1 - i], NULL, 16);
+}
+
+/* The number of the event node SDL reads a game controller with relative
+   axes from, or -1. Of the nodes of the HID device at FOLDER in sysfs, it is
+   the lowest above AFTER that is like a joystick and has a relative axis.
+   The kernel makes a HID device's event nodes before its hidraw node
+   (drivers/hid/hid-core.c, hid_connect), so they are there when the hidraw
+   node is, and hid-generic gives collections of different usages a node
+   each, in the descriptor's order (HID_QUIRK_INPUT_PER_APP). */
+static int joystick_beside(const char *folder, int after)
+{
+    char inputs[PATH_MAX + 16];
+    snprintf(inputs, sizeof inputs, "%s/input", folder);
+    DIR *dir = opendir(inputs);
+    int best = -1;
+    for (struct dirent *e = dir ? readdir(dir) : NULL; e; e = readdir(dir)) {
+        if (strncmp(e->d_name, "input", 5))
+            continue;
+        char input[PATH_MAX + 16 + NAME_MAX + 1];
+        snprintf(input, sizeof input, "%s/%s", inputs, e->d_name);
+        unsigned long key[LONGS(KEY_CNT)], abs[LONGS(ABS_CNT)], rel[LONGS(REL_CNT)];
+        sysfs_bits(input, "capabilities/key", key, LONGS(KEY_CNT));
+        sysfs_bits(input, "capabilities/abs", abs, LONGS(ABS_CNT));
+        sysfs_bits(input, "capabilities/rel", rel, LONGS(REL_CNT));
+        if (!rel[0] || !joystick_bits(key, abs))
+            continue;
+        DIR *nodes_of = opendir(input);
+        for (struct dirent *n = nodes_of ? readdir(nodes_of) : NULL; n; n = readdir(nodes_of))
+            if (is_event_node(n->d_name) && strlen(n->d_name) < 16) {
+                int number = atoi(n->d_name + 5);
+                if (number > after && (best < 0 || number < best))
+                    best = number;
+            }
+        if (nodes_of)
+            closedir(nodes_of);
+    }
+    if (dir)
+        closedir(dir);
+    return best;
 }
 
 /* A HID device's report descriptor from sysfs, at most SIZE bytes. Returns
@@ -7940,6 +8026,7 @@ static void add_hid_node(const char *name)
         left = cut_collection(part, n, several + 1);
     }
     h = calloc(1, sizeof *h + (size_t)several * sizeof h->collection[0]);
+    int event = -1;
     for (int number = 1; h && number <= several; number++) {
         memcpy(part, whole, n);
         size_t size = cut_collection(part, n, number);
@@ -7949,6 +8036,17 @@ static void add_hid_node(const char *name)
         c->preparsed = make_preparsed(part, size);
         if (!c->preparsed)
             continue;
+        if (controller_usage(l->usage_page, l->usage)) {
+            int next = has_relative(c->preparsed) ? joystick_beside(s.folder, event) : -1;
+            if (next < 0) {
+                free(c->preparsed);
+                c->preparsed = NULL;
+                continue;
+            }
+            event = next;
+            snprintf(path, sizeof path, "/dev/input/event%d", event);
+            c->path = widen(path);
+        }
         c->page = l->usage_page;
         c->usage = l->usage;
         c->number = number;
@@ -7974,7 +8072,8 @@ static void add_hid_node(const char *name)
     int failed = 0;
     for (unsigned i = 0; i < h->count; i++) {
         struct rawhid *c = &h->collection[i];
-        c->path = collection_path(&s, c->number, several > 1);
+        if (!c->path)
+            c->path = collection_path(&s, c->number, several > 1);
         c->handle = (HANDLE)next_device;
         next_device += 4;
         failed |= !c->path;
