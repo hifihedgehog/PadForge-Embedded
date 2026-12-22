@@ -5877,6 +5877,55 @@
     "suffix": ""
   },
   {
+    "name": "RecorderReaders.cs",
+    "source": "PadForge.App/Common/Recording/RecorderReaders.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 210
+      },
+      {
+        "text": "            // 211-225: the walk over Raw Input's devices, whose box list has no\n            // game controller. The pad's hidraw node is the collection\n            // (shims/BoxReportReader.cs).\n            return BoxReportReader.Find(path, out usage, out vendor, out product);"
+      },
+      {
+        "first": 226,
+        "last": 266
+      },
+      {
+        "text": "            // 267-276: the box's copy of the node's preparsed data\n            // (shims/BoxReportReader.cs).\n            return BoxReportReader.PreparsedOf(handle);"
+      },
+      {
+        "first": 277,
+        "last": 787
+      },
+      {
+        "text": "                // The box's tap is filled from the watched nodes, which no\n                // Raw Input record brings (shims/BoxReportReader.cs).\n                BoxReportReader.Read(collections);"
+      },
+      {
+        "first": 788,
+        "last": 826
+      }
+    ],
+    "check": {
+      "12": "namespace PadForge.Common.Recording",
+      "207": "internal static IntPtr FindCollection(string path, out ushort usage, out ushort vendor, out ushort product)",
+      "210": "usage = vendor = product = 0;",
+      "211": "uint count = 0, size = (uint)Marshal.SizeOf<RawDeviceListEntry>();",
+      "225": "return IntPtr.Zero;",
+      "226": "}",
+      "264": "internal static IntPtr PreparsedOf(IntPtr handle)",
+      "266": "if (OffLimitsForTest || handle == IntPtr.Zero) return IntPtr.Zero;",
+      "267": "uint size = 0;",
+      "276": "return data;",
+      "277": "}",
+      "787": "RawReportTap.Watch(collections);",
+      "788": "}",
+      "826": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "WebControllerListener.cs",
     "source": "PadForge.App/Services/WebControllerListener.cs",
     "parts": [

@@ -562,7 +562,6 @@ PadForge.App/Common/Input/Twitch/ChatCommandPlayer.cs
 PadForge.App/Common/Input/WinUsbKeyboards/WinUsbKeyboardChannel.cs
 PadForge.App/Common/Input/WinUsbKeyboards/WinUsbKeyboardDevice.cs
 PadForge.App/Common/Recording/ByteCounter.cs
-PadForge.App/Common/Recording/RecorderReaders.cs
 PadForge.App/Common/Recording/RecordingFormatter.cs
 PadForge.App/Common/Recording/XInputReadBack.cs
 PadForge.App/Common/RenderingSubscription.cs
