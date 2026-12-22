@@ -1304,6 +1304,7 @@
         var select = h("select", "motion-input-picker");
         select.setAttribute("data-ui", "ComboBox");
         select.setAttribute("data-tip", SW.Settings_GyroAimEngageButton_Tooltip);
+        select.setAttribute("aria-label", SW.Settings_GyroAimEngageButton);
         function choose() {
             var c = pad.GyroAimEngageSelectedInput;
             var want = c && typeof c === "object" && c.$id !== undefined ? String(c.$id) : null, at = -1;
