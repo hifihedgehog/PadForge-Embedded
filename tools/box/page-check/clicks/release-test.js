@@ -40,8 +40,10 @@
 //   as they are recorded. Run Again, Cancel and Apply show, the three
 //   figures show the wheel's friction and inertia and the damping the test
 //   sets, and the sentence tells the swing before and the return now
-//   (ShowDone, 94-103). Each is held against the numbers in moves, within
-//   what PadForge's own tests of the engine allow (ReleaseTestTests.cs).
+//   (ShowDone, 94-103). The friction, the inertia, the angles let go from
+//   and the return are held within what PadForge's own tests of the engine
+//   allow (ReleaseTestTests.cs 80-81 and 102-115), the damping within 25
+//   percent and the swing before within 6 degrees.
 // - Run Again pressed with the mouse starts over: Stop alone, no figures
 //   and an empty chart (ShowRunning, 84-92).
 // - Cancel pressed once the line reads 75 percent, while the test turns the
@@ -184,8 +186,9 @@
     }
 
     // Follows a running test until the line reads something else or the
-    // percent is at least stopAt. Gives back what it saw.
-    async function follow(stopAt, what) {
+    // percent is at least stopAt. was is the line before the test, which
+    // stays until the box answers. Gives back what it saw.
+    async function follow(was, stopAt, what) {
         var t0 = performance.now(), seen = { most: -1, lines: 0, back: 0, stop: true, before: -1, after: -1, line: null };
         await B.waitFor(function () {
             var s = line(), m = /^Measuring, (\d+)%$/.exec(s || "");
@@ -199,8 +202,7 @@
                 if (seen.after < 0 && inDlg(".release-after")) seen.after = at;
                 return stopAt !== undefined && at >= stopAt;
             }
-            // The line still reads what it did before the test until the box answers.
-            if (seen.most < 0) return false;
+            if (seen.most < 0 && s === was) return false;
             seen.line = s;
             return true;
         }, 90000, what);
@@ -247,13 +249,13 @@
         var g = await heard(function () { return realClick(button(W.start), "Start"); });
         one(g, "Start_Click", w.$id, "Start");
         if (moves.leave) {
-            var l = await follow(10, "the test's 10 percent");
-            if (l.line !== null) throw new Error("the test ended with " + plain(l.line));
+            var l = await follow(W.ready, 10, "the test's 10 percent");
+            if (l.line !== null) throw new Error("the test ended with " + plain(l.line) + " after " + l.most + "%");
             leaving = true;
             out.notes.push("left with the test running at " + l.most + "%, at " + Date.now() + " by this computer's clock");
             return;
         }
-        var a = await follow(undefined, "the test's end");
+        var a = await follow(W.ready, undefined, "the test's end");
         if (a.line !== W.done) throw new Error("the test ended with " + plain(a.line) + " after " + a.most + "%");
         await B.waitFor(function () { return buttons() === W.again + "+" + W.apply; }, 3000, "Run Again and Apply");
         if (a.back || !a.stop || a.before < 0 || a.after < 0)
@@ -270,7 +272,7 @@
         await B.sleep(150);
         if (getComputedStyle(inDlg(".release-figures")).visibility !== "hidden" || inDlg(".release-result").textContent
             || inDlg(".release-before") || inDlg(".release-after")) throw new Error("the last run's figures, words or lines stay after Run Again");
-        var b = await follow(75, "the test's 75 percent");
+        var b = await follow(W.done, 75, "the test's 75 percent");
         if (b.line !== null) throw new Error("the second test ended with " + plain(b.line) + " after " + b.most + "%");
         g = await heard(function () { return realClick(button(W.cancel), "Cancel"); });
         one(g, "Cancel", w.$id, "Cancel");
@@ -287,7 +289,8 @@
         await B.sleep(1500);
         g = await heard(function () { return realClick(button(W.start), "Start"); });
         one(g, "Start_Click", w2.$id, "Start");
-        var c = await follow(10, "the test's 10 percent");
+        var c = await follow(W.ready, 10, "the test's 10 percent");
+        if (c.line !== null) throw new Error("the third test ended with " + plain(c.line) + " after " + c.most + "%");
         g = await heard(function () { return realClick(button(W.stop), "Stop"); });
         one(g, "Stop_Click", w2.$id, "Stop");
         await B.waitFor(function () { return line() === W.stopped && buttons() === W.start; }, 5000, "Stopped with Start");
@@ -299,7 +302,7 @@
         if (target.closest && target.closest("button")) target = document.body;
         g = await heard(function () { return key(target, "Enter"); });
         one(g, "Start_Click", w2.$id, "Enter");
-        var d = await follow(undefined, "the last test's end");
+        var d = await follow(W.stopped, undefined, "the last test's end");
         if (d.line !== W.done) throw new Error("the last test ended with " + plain(d.line) + " after " + d.most + "%");
         await B.waitFor(function () { return buttons() === W.again + "+" + W.apply; }, 3000, "Run Again and Apply");
         await B.sleep(150);
