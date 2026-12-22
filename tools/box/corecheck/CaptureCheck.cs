@@ -14,10 +14,11 @@
 // share runs the steps that need no other program: the formats together, the
 // first one leaving, captures that come and go on six threads, a handler that
 // stalls, one that never returns, a capture started again, one disposed in its
-// own handler and in its stop handler, one started after Dispose, and the state
-// of the card once the last has stopped. busy starts one capture and prints
-// what it met. unplug starts two and prints how each ended when the card went
-// away, and whether a new one hears the card that came back.
+// own handler and in its stop handler, one started after Dispose, the state of
+// the card once the last has stopped, and one whose start fails with the card
+// open. busy starts one capture and prints what it met. unplug starts two and
+// prints how each ended when the card went away, and whether a new one hears the
+// card that came back.
 using System.Collections.Concurrent;
 using NAudio.Wave;
 
@@ -305,6 +306,13 @@ static class CaptureCheck
         bool closed = Until(() => other.Stops == 1, 1000) && Card() == "closed";
         Say("LAST-STOPS", closed && other.Whole, other + ", then the card is " + Card());
         other.Dispose();
+
+        string bad;
+        var wrong = new Ear("no rate", 100, new WaveFormat(0, 16, 2));
+        try { wrong.Start(); bad = "it started"; }
+        catch (Exception e) { bad = e.GetType().Name; }
+        wrong.Dispose();
+        Say("BAD-FORMAT", bad != "it started" && Card() == "closed", "a start with a format of no rate: " + bad + ", then the card is " + Card());
     }
 
     static int Busy()

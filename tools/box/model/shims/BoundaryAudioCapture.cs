@@ -311,9 +311,16 @@ namespace NAudio.Wave
                 {
                     if (!s_open.TryGetValue(key, out var input) || input.Failed)
                         s_open[key] = input = new AlsaInput(key, name, loopback ? channels : device.AudioClient.MixFormat.Channels);
-                    var reader = new Reader(input, format, kind, bufferMs);
                     input._readers++;
-                    return reader;
+                    try
+                    {
+                        return new Reader(input, format, kind, bufferMs);
+                    }
+                    catch
+                    {
+                        input.Leave();
+                        throw;
+                    }
                 }
             }
             catch (IOException)
@@ -347,7 +354,7 @@ namespace NAudio.Wave
                 throw new IOException("ALSA could not set up " + name + ": " + Alsa.Error(err));
             }
             _pcm = pcm;
-            _read = new int[(int)bufferFrames * channels];
+            _read = new int[Math.Min((int)bufferFrames, KeptFrames) * channels];
             _kept = new int[KeptFrames * channels];
             _thread = new Thread(Run) { IsBackground = true, Name = "box microphone" };
             try
