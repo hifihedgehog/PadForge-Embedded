@@ -1157,6 +1157,9 @@ html[data-theme="Light"] .dv-mouse { --dm-shell-top: #CDCDCD; --dm-shell-foot: #
 }
 .pad-kit .text-box.dv-number { width: 60px; min-height: 34px; margin-inline-end: 10px; padding: 0 10px; border-radius: 8px; text-align: end; }
 .dv-settings-note { margin-bottom: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+/* A light gun's Calibrate (2724-2728): 36 tall at the least, 14 each side,
+   corners 6, 10 before the reset. */
+.ui-button.dv-gun-calibrate { min-height: 36px; margin-inline-end: 10px; padding: 0 14px; border-radius: 6px; }
 /* A switch row's switch, 10 before the reset (2690). */
 .pad-kit .switch-check-box.dv-settings-switch { margin-inline-end: 10px; }
 /* DeviceTools (DevicesPage.xaml 2751-2826): a row that wraps, its tools 8
