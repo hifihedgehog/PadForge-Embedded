@@ -229,10 +229,12 @@
         if (f2.get(vm().$id, "Title") !== W.Settings) throw new Error("the box's Settings title reads " + text(f2.get(vm().$id, "Title")) + " after the reset");
         await B.waitFor(function () { var l = frameWords(); return l && l.culture === english.Culture; }, 20000, "the frame's page loaded again in English");
         await B.waitFor(function () { return card(W.Language, frame.contentDocument); }, 20000, "the frame's Language card in English");
-        var back = await served();
-        if (back.culture !== english.Culture || Object.keys(back.words).length !== 0) throw new Error("/words.js after the reset names " + back.culture + " with " + Object.keys(back.words).length + " words");
+        // In English /words.js holds the box's own words alone
+        // (PlatformWords.BoxWord), which this page loaded with.
+        var back = await served(), own = window.BoxStrings.words;
+        if (back.culture !== english.Culture || JSON.stringify(back.words) !== JSON.stringify(own)) throw new Error("/words.js after the reset names " + back.culture + " with " + Object.keys(back.words).length + " words, where the page loaded with " + Object.keys(own).length);
         proved += "The reset sends ResetSettingCommand SelectedLanguage: SelectedLanguage en-US and the Title Settings, read on a fresh "
-            + "connection, /words.js with no words, and the page loaded again in English";
+            + "connection, /words.js with the box's own words alone, and the page loaded again in English";
         if (GERMAN) out.records.push({ line: 334, check: proved });
         out.ok = true;
     } catch (e) {
