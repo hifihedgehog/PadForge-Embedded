@@ -361,7 +361,13 @@ namespace PadForge.Common.Input
         /// device's descriptor gives (ThrustmasterRawHidWriter.cs 22-24 and
         /// RawHidOutput.cs 355-368). On the box that length is
         /// never known (model/lines.json, RawHidOutput.cs), so it is held
-        /// here for these wheels. 0, for the length the caller built, for any
+        /// here for these wheels. Only a wheel in PS4 mode is sent reports
+        /// longer than its own, the 39 bytes of a condition and the 33 of a
+        /// wave, and its first 32 bytes go out: hid-tmff2 sends 31 bytes of
+        /// its buffer and the ID (hid-tmt300rs.c 475-478 and 1452-1457), and
+        /// Windows' HID class hands the device a report's own length of a
+        /// longer write (Wine's dlls/hidclass.sys/device.c 474-506 at
+        /// 2df1ee2). 0, for the length the caller built, for any
         /// other device. A Fanatec wheel's report is the 8 bytes PadForge
         /// builds (hid-fanatecff's hid-ftec.c 173-204 at c16e4ef).</summary>
         static int ReportLengthOf(ushort vendor, ushort product)
@@ -470,18 +476,18 @@ namespace PadForge.Common.Input
         /// takes any completed write (RawHidOutput.cs 193). On a failure the
         /// last error is the errno, never ERROR_IO_PENDING, 997, on which
         /// WriteOnHandle would wait (RawHidOutput.cs 177-181). A report
-        /// shorter than the device's reports is filled up with zeroes
-        /// (<see cref="ReportLengthOf"/>).</summary>
+        /// shorter than the wheel's reports is filled up with zeroes, and a
+        /// longer one is cut (<see cref="ReportLengthOf"/>).</summary>
         internal static unsafe bool WriteHandle(IntPtr handle, IntPtr buffer, uint length, out uint written)
         {
             written = 0;
             if (!s_handles.TryGetValue((int)handle, out Held held)) return Refuse(EBADF);
             nint sent;
-            if (length < (uint)held.ReportLength)
+            if (held.ReportLength > 0 && length != (uint)held.ReportLength)
             {
                 Span<byte> sized = stackalloc byte[held.ReportLength];
                 sized.Clear();
-                new ReadOnlySpan<byte>((void*)buffer, (int)length).CopyTo(sized);
+                new ReadOnlySpan<byte>((void*)buffer, (int)Math.Min(length, (uint)held.ReportLength)).CopyTo(sized);
                 fixed (byte* first = sized) sent = write((int)handle, (IntPtr)first, sized.Length);
             }
             else sent = write((int)handle, buffer, (nint)length);
