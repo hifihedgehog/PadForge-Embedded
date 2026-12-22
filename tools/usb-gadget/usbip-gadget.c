@@ -420,27 +420,30 @@ static void cancel(struct slot *s)
 {
     uint8_t h[HEADER_SIZE];
     struct slot *u;
+    struct member *m;
     memset(h, 0, sizeof h);
     pthread_mutex_lock(&table_lock);
     if (link_down || s->kind != SUBMIT || s->done || !s->dropped || !(u = slot_free_locked())) {
         pthread_mutex_unlock(&table_lock);
         return;
     }
+    /* Once the lock is free the reader may free the slot, and another device
+       of the port may take it, so the device is noted here. */
     u->kind = UNLINK;
-    u->m = s->m;
+    u->m = m = s->m;
     u->seqnum = next_seq++;
     u->victim = s->seqnum;
     u->done = u->dropped = 0;
     put32(h, CMD_UNLINK);
     put32(h + 4, u->seqnum);
-    put32(h + 8, s->m->devid);
+    put32(h + 8, m->devid);
     put32(h + 12, (uint32_t)s->in);
     put32(h + 16, (uint32_t)s->ep);
     put32(h + 20, s->seqnum);
     pthread_mutex_unlock(&table_lock);
-    pthread_mutex_lock(&s->m->send_lock);
-    int r = send_all(s->m, h, sizeof h);
-    pthread_mutex_unlock(&s->m->send_lock);
+    pthread_mutex_lock(&m->send_lock);
+    int r = send_all(m, h, sizeof h);
+    pthread_mutex_unlock(&m->send_lock);
     if (r < 0) {
         pthread_mutex_lock(&table_lock);
         link_lost_locked();
