@@ -2,8 +2,9 @@
 connection held open to the same port for HOLD_SECONDS (8 unless given),
 and after that connection closes. .NET's Linux HttpListener runs each TLS
 handshake in its accept callback before it accepts the next connection
-(HttpEndPointListener.cs 139-144, HttpConnection.cs 106, .NET 10), and the
-box bounds each handshake read at 10 s (model/shims/BoundaryHttpSys.cs).
+(HttpEndPointListener.cs 139-144, HttpConnection.cs 108, .NET 10), and the
+box bounds each handshake read at 10 s
+(httplistener/HttpListener.Certificates.cs).
 
 Usage: python3 tls-stall.py HOST PORT [HOLD_SECONDS]
 

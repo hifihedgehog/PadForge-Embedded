@@ -5,11 +5,13 @@ Usage: python3 abtls.py CERT KEY ASK_PORT PLAIN_PORT SECONDS
 
 CERT and KEY are a throwaway self-signed pair, such as
 openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=abtest makes. ASK_PORT
-sends a CertificateRequest with no CA names, as the box's listener does
-(HttpConnection.cs 106 passes clientCertificateRequired true, and openssl
-s_client read "No client certificate CA names sent"). PLAIN_PORT sends
-none, as http.sys does for PadForge's binding: WebControllerTls.cs 110-111
-sets no clientcertnegotiation, which netsh's help gives as disabled by
+sends a CertificateRequest with no CA names, as .NET's HttpListener does on
+Linux (HttpConnection.cs 108 passes clientCertificateRequired true, and
+openssl s_client read "No client certificate CA names sent"). PLAIN_PORT
+sends none, as the box's own build of that listener does
+(httplistener/HttpListener.Certificates.cs) and as http.sys does for
+PadForge's binding: WebControllerTls.cs 110-111 sets no
+clientcertnegotiation, which netsh's help gives as disabled by
 default. Each connection's handshake result is printed with its port and
 how long it took. No addresses are printed.
 """

@@ -13,9 +13,8 @@
 // file the box kept stays beside its program: delete IconRunWeb*.png there
 // after the run. Copy the settings first and put them back after.
 //
-// The Web Controller serves HTTPS and its listener asks every client for a
-// certificate, so run it with box-click's --ignore-certificate-errors and
-// --browser with Chromium's headless shell (webcontroller-slot.js says why).
+// The Web Controller serves HTTPS with a self-signed certificate, so run it
+// with box-click's --ignore-certificate-errors.
 // The notes give booleans, counts and sizes, never an address.
 (async function () {
     "use strict";

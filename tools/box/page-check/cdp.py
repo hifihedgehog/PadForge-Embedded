@@ -38,8 +38,9 @@ Controller's self-signed one past the browser's warning (WebControllerTls.cs
 such as Chromium's headless shell, which answers a server's request for a
 client certificate with none (HeadlessContentBrowserClient::
 SelectClientCertificate), as a phone that holds no certificate does. Edge
-here holds certificates a server may take, so it waits on a picker that
-a headless run never answers. WebGL draws with SwiftShader, in software,
+here holds certificates a server may take, so at a server that asks for
+one it waits on a picker that a headless run never answers. The box's
+servers ask for none. WebGL draws with SwiftShader, in software,
 unless --gpu asks for the machine's GPU through Direct3D 11. The Edge
 profile lives beside OUTPREFIX. Each run lets Edge pick a free DevTools
 port and reads it from the profile's DevToolsActivePort file, so runs
