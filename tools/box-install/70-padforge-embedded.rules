@@ -15,13 +15,14 @@ ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="playstation", RUN+="/usr/lib/padforge
 # Controllers SDL reads as whole USB devices, through libusb, since they are
 # no HID devices or their driver needs more than a hidraw node gives: the
 # GameCube adapter and the Switch 2 controllers, the Xbox 360 Big Button
-# receiver, the Intel Wireless Series base station, the GunCon 2 and the
-# train controllers (SDL_vendorusb_libusb_required in SDL_hidapi_vendorusb.c
-# at the SDL fork's a322fcfced). Debian lets root alone write to a USB
-# device's node, and SDL then opens none of them. The two Namco USIO boards
-# are read by the box itself (sdlbox/usio.c), and so is a Logitech G19's
-# color screen (model/shims/BoxG19.cs). A Novint Falcon is opened by Force
-# Dimension's library in the box's program (model/shims/BoxForceDimension.cs).
+# receiver, the Intel Wireless Series base station and the train controllers
+# (SDL_vendorusb_libusb_required in SDL_hidapi_vendorusb.c at the SDL fork's
+# a322fcfced). Debian lets root alone write to a USB device's node, and SDL
+# then opens none of them. The two Namco USIO boards and the GunCon 2 are
+# read by the box itself (sdlbox/usio.c and guncon.c), and so is a Logitech
+# G19's color screen (model/shims/BoxG19.cs). A Novint Falcon is opened by
+# Force Dimension's library in the box's program
+# (model/shims/BoxForceDimension.cs).
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="057e", ATTR{idProduct}=="0337|2066|2067|2069|2073", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="02a0", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="8086", ATTR{idProduct}=="c013", GROUP="_padforge", MODE="0660"
