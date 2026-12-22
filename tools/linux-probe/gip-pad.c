@@ -26,8 +26,11 @@
 
      state OFFSET BYTE...   writes bytes into the report and sends it
      guide 0|1              sends the Guide button's own message
-     stream 0|1             sends a report whenever the host takes one, with
-                            a count in the left stick's X
+     stream 0|1|PERIOD      sends a report whenever the host takes one, or one
+                            every PERIOD microseconds with a line for each.
+                            The left stick's X counts them in steps of 64,
+                            since the kernel drops a step within xpad's fuzz
+                            of 16 (xpad.c 1948, input.c 71-86)
      quit
 
    Usage: gip-pad MODEL CONTROLLER [SERIAL [MAJOR.MINOR]]
@@ -273,8 +276,9 @@ static void *read_host(void *unused)
    asks for it. */
 static void *write_host(void *unused)
 {
-    double hello = 0, status = 0;
+    double hello = 0, status = 0, due = 0;
     unsigned count = 0;
+    char counted[24];
     (void)unused;
     for (;;) {
         struct io io = { .head = { .flags = 0 } };
@@ -313,14 +317,19 @@ static void *write_host(void *unused)
                 io.head.length = 6;
                 guide = -1;
                 break;
-            } else if (started && (dirty || streaming)) {
+            } else if (started && (dirty || streaming == 1 || (streaming > 1 && t >= due))) {
                 const uint8_t head[4] = { 0x20, 0x00, next(&input_sequence), (uint8_t)pad->report };
                 memcpy(io.data, head, 4);
                 memcpy(io.data + 4, report, (size_t)pad->report);
                 if (streaming) {
-                    count = (count + 1) & 0x3FFF;
-                    io.data[4 + 6] = (uint8_t)count;
-                    io.data[4 + 7] = (uint8_t)(count >> 8);
+                    count = (count + 1) & 0x1FF;
+                    io.data[4 + 6] = (uint8_t)(count << 6);
+                    io.data[4 + 7] = (uint8_t)(count >> 2);
+                }
+                if (streaming > 1) {
+                    due = (t - due < 0.05 ? due : t) + streaming / 1e6;
+                    snprintf(counted, sizeof counted, "count %u", count);
+                    what = counted;
                 }
                 io.head.length = (uint32_t)(4 + pad->report);
                 dirty = 0;
@@ -336,7 +345,7 @@ static void *write_host(void *unused)
                     status_left--;
                     break;
                 }
-                until = status;
+                until = streaming > 1 && due < status ? due : status;
             }
             struct timespec deadline = { (time_t)until, (long)((until - (double)(time_t)until) * 1e9) };
             pthread_cond_timedwait(&wake, &lock, &deadline);
