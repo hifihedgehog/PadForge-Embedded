@@ -119,9 +119,9 @@ internal static class PlatformWords
         // the recording review's lead and scrub lines and the refused
         // recording (1344, 1388, 1395, 1400-1401) and Pick Sound's subtitle
         // (4540). The box is this device. The
-        // forward goes to a port on the device itself (GameTelemetryDevice.cs
-        // 429), and the box cannot read the memory Assetto Corsa and ACC
-        // share on their own PC.
+        // forward goes back to the PC the packets come from (lines.json
+        // GameTelemetryDevice.cs), and the box cannot read the memory Assetto
+        // Corsa and ACC share on their own PC.
         // The Motion Server's hint keeps 127.0.0.1, which the page swaps for
         // the address it was opened at (pages/extras.js).
         ["Extras_StatusHint_GameTelemetry"] = "Turn on telemetry output in the game and point it at this device and port.",
@@ -129,8 +129,8 @@ internal static class PlatformWords
             "and EA SPORTS WRC use 20777 unless changed, Project CARS 2 and Automobilista 2 always use 5606, and " +
             "MrHokss\u2019s plugin for the truck simulators uses 49001. Assetto Corsa and ACC give their data " +
             "through memory on the PC they run on, which this device cannot read.",
-        ["Dashboard_GameTelemetryForwardPort_Tooltip"] = "Copies every packet to this port on this device, so another program there keeps receiving it. 0 " +
-            "forwards nothing.",
+        ["Dashboard_GameTelemetryForwardPort_Tooltip"] = "Copies every packet to this port on the PC that sends it, so another program such as SimHub keeps " +
+            "receiving it. 0 forwards nothing.",
         ["Extras_StatusHint_MotionServer"] = "In an emulator, add a motion source at 127.0.0.1 and this port.",
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
         ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
@@ -166,6 +166,8 @@ internal static class PlatformWords
         ["Plugins_Replay_Note"] = "Plays a problem recording back as the devices that made it, with the timing they had. They are " +
             "new devices, mapped as you or a profile map them.",
         ["PickSound_Subtitle"] = "The sound plays through the controller\u2019s speaker, or the device\u2019s when it has none.",
+        // A game look with no picture (Strings.resx 3617).
+        ["Profile_GameLook_NoPicture"] = "The game\u2019s picture is not on this device.",
         // Remote Link's description, tile, pairing button, steps and title
         // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an
         // assignment make the box another PC, and name the PC alone. Twitch

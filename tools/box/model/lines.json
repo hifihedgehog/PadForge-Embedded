@@ -1282,7 +1282,7 @@
       },
       {
         "first": 544,
-        "last": 546
+        "last": 548
       },
       {
         "first": 561,
@@ -1822,7 +1822,8 @@
       "2750": "private Services.UpdateController _updateController;",
       "3729": "// And any app update check or download (#457).",
       "3730": "_updateController?.Dispose();",
-      "950": "WireFalcon();"
+      "950": "WireFalcon();",
+      "548": "PadForge.Common.Themes.GameLooks.Start(Dispatcher);"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -3848,10 +3849,6 @@
       },
       {
         "first": 5,
-        "last": 5
-      },
-      {
-        "first": 8,
         "last": 8
       },
       {
@@ -3860,10 +3857,6 @@
       },
       {
         "first": 13,
-        "last": 13
-      },
-      {
-        "first": 15,
         "last": 16
       },
       {
@@ -3871,7 +3864,7 @@
         "last": 19
       },
       {
-        "text": "    /// <summary>PadForge's profile dialog, New, Save As and Edit Profile\n    /// (#574), by its own lines: the values its controls hold, the lines\n    /// that set them for each look, the getters MainWindow's handlers read\n    /// after the dialog, and Save's gate (MainWindow.Profiles.cs). The page\n    /// draws the dialog from these values and sends what was typed with\n    /// Save (Profiles.cs, PageRoot.Profiles.cs). The controls are the WPF\n    /// and wpfui shims of the types ProfileDialog.xaml gives them, so the\n    /// lines compile unchanged. The games' chips, Browse, Add a Running\n    /// Game and the game look (187-426) are not here.</summary>\n    public partial class ProfileDialog : Window\n    {\n        // The controls these lines read and set, by their names in\n        // ProfileDialog.xaml: Save (26), the name box (37), More (85), a\n        // MoreRow, which is an Expander (FoldPart.cs 24 and 324), the\n        // polling list (91) and the custom rate's box (98).\n        internal readonly Button SaveButton = new();\n        internal readonly Wpf.Ui.Controls.TextBox NameBox = new();\n        internal readonly Expander ProfileMore = new();\n        internal readonly ComboBox PollingRateBox = new();\n        internal readonly Wpf.Ui.Controls.NumberBox PollingCustomBox = new();\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n"
+        "text": "    /// <summary>PadForge's profile dialog, New, Save As and Edit Profile\n    /// (#574), by its own lines: the values its controls hold, the lines\n    /// that set them for each look, the getters MainWindow's handlers read\n    /// after the dialog, and Save's gate (MainWindow.Profiles.cs). The page\n    /// draws the dialog from these values and sends what was typed with\n    /// Save (Profiles.cs, PageRoot.Profiles.cs). The controls are the WPF\n    /// and wpfui shims of the types ProfileDialog.xaml gives them, so the\n    /// lines compile unchanged. The games' chips, Browse and Add a Running\n    /// Game (187-313) are not here.</summary>\n    public partial class ProfileDialog : Window\n    {\n        // The controls these lines read and set, by their names in\n        // ProfileDialog.xaml: Save (26), the name box (37), More (85), a\n        // MoreRow, which is an Expander (FoldPart.cs 24 and 324), the\n        // polling list (91) and the custom rate's box (98).\n        internal readonly Button SaveButton = new();\n        internal readonly Wpf.Ui.Controls.TextBox NameBox = new();\n        internal readonly Expander ProfileMore = new();\n        internal readonly ComboBox PollingRateBox = new();\n        internal readonly Wpf.Ui.Controls.NumberBox PollingCustomBox = new();\n\n        // The game look's part (61-77): its panel, its switch, a check box,\n        // and the line under it with that line's words and button.\n        internal readonly StackPanel GameLookPanel = new() { Visibility = Visibility.Collapsed };\n        internal readonly CheckBox GameLookSwitch = new();\n        internal readonly Panel GameLookLine = new() { Visibility = Visibility.Collapsed };\n        internal readonly TextBlock GameLookStatus = new();\n        internal readonly Button GameLookGetButton = new() { Visibility = Visibility.Collapsed };\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n"
       },
       {
         "first": 26,
@@ -3885,7 +3878,7 @@
         "last": 72
       },
       {
-        "text": "            // 73: the window's XAML, whose title and subtitle give the Save\n            // As look (ProfileDialog.xaml 9-10). 75: the games' chips, which\n            // the page draws.\n            Title = Strings.Instance.ProfileDialog_SaveAs;\n            Subtitle = Strings.Instance.ProfileDialog_SaveAsDescription;"
+        "text": "            // 73: the window's XAML, whose title and subtitle give the Save\n            // As look (ProfileDialog.xaml 9-10). 75: the games' chips, which\n            // the page draws.\n            Title = Strings.Instance.ProfileDialog_SaveAs;\n            Subtitle = Strings.Instance.ProfileDialog_SaveAsDescription;\n            // 68: each change of the game look's switch runs its handler.\n            GameLookSwitch.Checked += GameLookSwitch_Changed;\n            GameLookSwitch.Unchecked += GameLookSwitch_Changed;"
       },
       {
         "first": 76,
@@ -3899,7 +3892,21 @@
         "last": 186
       },
       {
-        "first": 427,
+        "first": 314,
+        "last": 370
+      },
+      {
+        "text": "            // The page hears the line change (Profiles.cs).\n            Changed();"
+      },
+      {
+        "first": 371,
+        "last": 424
+      },
+      {
+        "text": "                // The page hears Save come back (Profiles.cs).\n                Changed();"
+      },
+      {
+        "first": 425,
         "last": 437
       }
     ],
@@ -3953,12 +3960,25 @@
       "186": "}",
       "190": "internal static string GameName(string path)",
       "199": "private void RebuildGames()",
-      "426": "}",
+      "426": "        }",
       "428": "private void SaveButton_Click(object sender, RoutedEventArgs e)",
       "430": "if (string.IsNullOrWhiteSpace(NameBox.Text))",
       "432": "NameBox.Focus();",
       "436": "DialogResult = true;",
-      "437": "}"
+      "437": "}",
+      "6": "using System.Threading;",
+      "7": "using System.Threading.Tasks;",
+      "14": "using PadForge.Common.Themes;",
+      "319": "private SteamGameArt _lookArt;",
+      "340": "internal void OfferGameLook(int appId, string game, ProfileGameLook current, SteamGameArt art)",
+      "351": "Closed += (_, _) => _lookCancel?.Cancel();",
+      "364": "private void ShowLookState(string status)",
+      "370": "GameLookLine.Visibility = text != null ? Visibility.Visible : Visibility.Collapsed;",
+      "373": "private async void GameLookSwitch_Changed(object sender, RoutedEventArgs e)",
+      "392": "private async Task MakeLookAsync()",
+      "398": "SaveButton.IsEnabled = false;",
+      "423": "SaveButton.IsEnabled = true;",
+      "424": "                }"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -4181,27 +4201,13 @@
       },
       {
         "first": 7495,
-        "last": 7495
+        "last": 7501
       },
       {
-        "text": "            // 7496-7501: the game look offered to a profile that knows its\n            // Steam game (#591) is owed.\n            // 7502: ShowDialog. The lines after it run on the page's Save,\n            // and read the card it edits.\n            this.selected = selected;\n            Open(dialog, EditProfileSaved);\n        }\n\n        /// <summary>OnEditProfile's lines after ShowDialog\n        /// (7504-7515).</summary>\n        private void EditProfileSaved()\n        {"
+        "text": "            // 7502: ShowDialog. The lines after it run on the page's Save,\n            // and read the card it edits.\n            this.selected = selected;\n            Open(dialog, EditProfileSaved);\n        }\n\n        /// <summary>OnEditProfile's lines after ShowDialog\n        /// (7504-7515).</summary>\n        private void EditProfileSaved()\n        {"
       },
       {
         "first": 7504,
-        "last": 7506
-      },
-      {
-        "text": "            // 7507: the game look's answer (#591) is owed with its offer."
-      },
-      {
-        "first": 7508,
-        "last": 7516
-      },
-      {
-        "text": ""
-      },
-      {
-        "first": 7542,
         "last": 7573
       }
     ],
@@ -4335,7 +4341,13 @@
       "7354": "private async void OnCheckWorkshopUpdates(object sender, EventArgs e)",
       "7418": "if (Views.ConfirmDialog.Show(this, Strings.Instance.Workshop_UpdatesTitle,",
       "7422": "ShowGetProfiles(ViewModels.GetProfilesTab.Community);",
-      "7448": "}"
+      "7448": "}",
+      "7499": "int lookAppId = profile.GameLook?.AppId ?? profile.WorkshopSource?.AppId ?? 0;",
+      "7518": "private PadForge.Common.Themes.SteamGameArt _steamArt;",
+      "7523": "=> _steamArt ??= new PadForge.Common.Themes.SteamGameArt(() => _viewModel.Settings.EnableCommunityConfigLookup);",
+      "7530": "private void TakeGameLookChoice(string profileId, Views.ProfileDialog dialog)",
+      "7539": "PadForge.Common.Themes.GameLooks.Refresh();",
+      "7540": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -9514,6 +9526,201 @@
       "34": "}",
       "35": "}",
       "36": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "SpaceMouseService.cs",
+    "source": "PadForge.App/Common/Input/SpaceMouseService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 212
+      },
+      {
+        "text": "            // 213-227: the walk of the HID interfaces through SetupAPI, which\n            // finds none on the box. The box walks its hidraw nodes instead\n            // (shims/BoxHidDevices.cs). A list it could not read leaves another\n            // walk owed, as a walk Windows refuses does (216).\n            var paths = BoxHidDevices.PresentPaths();\n            if (paths == null) return true;\n            {\n                foreach (string path in paths)\n                {"
+      },
+      {
+        "first": 228,
+        "last": 269
+      },
+      {
+        "text": "            // 270-273: the end of the walk through SetupAPI."
+      },
+      {
+        "first": 274,
+        "last": 293
+      },
+      {
+        "text": "        // 294-313: GetInterfacePath, a path of that walk's."
+      },
+      {
+        "first": 314,
+        "last": 603
+      },
+      {
+        "text": "                        // 604: the wait on _readEvent, which no call on the box can\n                        // set. The box waits on the read itself (shims/BoxHidWait.cs).\n                        if (BoxHidWait.Wait(_handle, overlappedPtr, 100)) break;"
+      },
+      {
+        "first": 605,
+        "last": 662
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "9": "namespace PadForge.Common.Input",
+      "209": "private bool Sweep()",
+      "212": "var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);",
+      "213": "SonyHeadsetHid.HidD_GetHidGuid(out Guid hidGuid);",
+      "216": "if (set == IntPtr.Zero || set == new IntPtr(-1)) return true;",
+      "217": "            try",
+      "218": "            {",
+      "223": "for (uint index = 0; SonyHeadsetHid.SetupDiEnumDeviceInterfaces(set, IntPtr.Zero,",
+      "225": "                {",
+      "226": "string path = GetInterfacePath(set, ref iface);",
+      "227": "if (string.IsNullOrEmpty(path)) continue;",
+      "228": "present.Add(path);",
+      "243": "var session = TryOpen(path, out bool retryable);",
+      "268": "                }",
+      "269": "            }",
+      "270": "            finally",
+      "272": "SonyHeadsetHid.SetupDiDestroyDeviceInfoList(set);",
+      "273": "            }",
+      "274": "",
+      "291": "return retry;",
+      "292": "        }",
+      "293": "",
+      "294": "private static string GetInterfacePath(IntPtr set, ref SonyHeadsetHid.SP_DEVICE_INTERFACE_DATA iface)",
+      "312": "        }",
+      "313": "",
+      "314": "/// <summary>",
+      "321": "private Session TryOpen(string path, out bool retryable)",
+      "602": "while (_alive)",
+      "603": "                    {",
+      "604": "if (_readEvent.WaitOne(100)) break;",
+      "605": "                    }",
+      "662": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "GameTelemetryDevice.cs",
+    "source": "PadForge.App/Common/Input/Telemetry/GameTelemetryDevice.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 348
+      },
+      {
+        "text": "                // 349-353 bind the forward socket to loopback, since PadForge\n                // sends the copy to the PC it runs on, where the game runs too.\n                // The box's copy goes back to the PC that sent the packet, so\n                // the socket goes out on the address the row listens on.\n                var forward = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);\n                try { forward.IOControl(SIO_UDP_CONNRESET, new byte[4], null); } catch { }\n                forward.Bind(new IPEndPoint(BindAddress, 0));"
+      },
+      {
+        "first": 354,
+        "last": 406
+      },
+      {
+        "text": "                // 407: the copy goes out once the packet is read, below, since\n                // an address gets no copy before it has sent telemetry."
+      },
+      {
+        "first": 408,
+        "last": 413
+      },
+      {
+        "text": "                // 414: Receive, which on the box answers whether it read the\n                // packet.\n                bool read = false;\n                try { read = Receive(buf.AsSpan(0, n), peer); }"
+      },
+      {
+        "first": 415,
+        "last": 415
+      },
+      {
+        "text": "                Forward(buf, n, ep as IPEndPoint, read);"
+      },
+      {
+        "first": 416,
+        "last": 418
+      },
+      {
+        "text": "        /// <summary>The addresses whose packets have been read as telemetry,\n        /// which the receive thread alone holds. 64 at most.</summary>\n        private readonly System.Collections.Generic.HashSet<IPAddress> _telemetryFrom = new();\n\n        /// <summary>Copies a packet to the forward port of the PC that sent\n        /// it (419-432, which copies to the PC PadForge runs on). An address\n        /// gets a copy from its first packet read as telemetry on, so a\n        /// stranger that sends to the port gets nothing back. No copy goes to\n        /// the port its packet came from, which the game itself holds. A\n        /// forward port equal to the listening port counts as none, as in\n        /// PadForge.</summary>\n        private void Forward(byte[] buf, int n, IPEndPoint from, bool read)\n        {\n            if (from == null) return;\n            if (read && !_telemetryFrom.Contains(from.Address))\n            {\n                if (_telemetryFrom.Count >= 64) _telemetryFrom.Clear();\n                _telemetryFrom.Add(from.Address);\n            }"
+      },
+      {
+        "first": 424,
+        "last": 426
+      },
+      {
+        "text": "            if (port == from.Port || !_telemetryFrom.Contains(from.Address)) return;"
+      },
+      {
+        "first": 427,
+        "last": 427
+      },
+      {
+        "text": "            if (endpoint == null || endpoint.Port != port || !endpoint.Address.Equals(from.Address))\n                _forwardEndpoint = endpoint = new IPEndPoint(from.Address, port);"
+      },
+      {
+        "first": 430,
+        "last": 433
+      },
+      {
+        "text": "        /// <summary>One UDP packet, as the receive thread delivers it. True\n        /// when it was read as telemetry, which the forward asks for.</summary>\n        private bool Receive(ReadOnlySpan<byte> packet, string peer)"
+      },
+      {
+        "first": 436,
+        "last": 444
+      },
+      {
+        "text": "                // 445, which answers as well.\n                if (!_reader.Read(packet, now)) return false;\n                NoteFrame();\n                return true;"
+      },
+      {
+        "first": 446,
+        "last": 566
+      },
+      {
+        "text": "            // 567 and 568, in the order of ReceiveLoop above.\n            bool read = Receive(packet, peer);\n            Forward(packet, packet.Length, peer == null ? null : IPEndPoint.Parse(peer), read);"
+      },
+      {
+        "first": 569,
+        "last": 609
+      }
+    ],
+    "check": {
+      "330": "try",
+      "340": "var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);",
+      "348": "s.Bind(new IPEndPoint(BindAddress, _port));",
+      "349": "// The copy goes out from loopback, so the forward socket",
+      "353": "forward.Bind(new IPEndPoint(IPAddress.Loopback, 0));",
+      "354": "_forward = forward;",
+      "383": "private void ReceiveLoop()",
+      "406": "",
+      "407": "Forward(buf, n);",
+      "408": "string peer = null;",
+      "413": "                }",
+      "414": "try { Receive(buf.AsSpan(0, n), peer); }",
+      "415": "catch { /* a malformed packet: keep listening */ }",
+      "416": "            }",
+      "417": "        }",
+      "418": "",
+      "422": "private void Forward(byte[] buf, int n)",
+      "423": "        {",
+      "424": "int port = GameTelemetryRuntime.ForwardPort;",
+      "426": "if (port <= 0 || port == _port || socket == null) return;",
+      "427": "var endpoint = _forwardEndpoint;",
+      "428": "if (endpoint == null || endpoint.Port != port)",
+      "429": "_forwardEndpoint = endpoint = new IPEndPoint(IPAddress.Loopback, port);",
+      "430": "try { socket.SendTo(buf, 0, n, SocketFlags.None, endpoint); }",
+      "432": "        }",
+      "433": "",
+      "435": "private void Receive(ReadOnlySpan<byte> packet, string peer)",
+      "436": "        {",
+      "444": "                }",
+      "445": "if (_reader.Read(packet, now)) NoteFrame();",
+      "446": "            }",
+      "447": "        }",
+      "565": "internal void InjectUdp(byte[] packet, string peer)",
+      "567": "Forward(packet, packet.Length);",
+      "568": "Receive(packet, peer);",
+      "569": "        }"
     },
     "prefix": "",
     "suffix": ""

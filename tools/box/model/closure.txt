@@ -114,7 +114,6 @@ PadForge.App/Common/Input/OpenVrConsumerService.cs
 PadForge.App/Common/Input/PollRateMeter.cs
 PadForge.App/Common/Input/PsMoveDirectService.cs
 PadForge.App/Common/Input/SerialControllers.cs
-PadForge.App/Common/Input/SpaceMouseService.cs
 PadForge.App/Common/Input/VendorUsbBindingService.cs
 PadForge.App/Common/Telemetry/RpmLedMap.cs
 PadForge.App/Common/Telemetry/TelemetryHub.cs
@@ -415,7 +414,6 @@ PadForge.App/Common/Input/ScriptValues.cs
 PadForge.App/Common/Input/SincResamplingSampleProvider.cs
 PadForge.App/Common/Input/SoundMacroService.cs
 PadForge.App/Common/Input/SwitchHomeLedSetter.cs
-PadForge.App/Common/Input/Telemetry/GameTelemetryDevice.cs
 PadForge.App/Common/Input/Telemetry/TelemetryDecoders.cs
 PadForge.App/Common/Input/Telemetry/TelemetryReader.cs
 PadForge.App/Common/Input/ThrustmasterRawHidWriter.cs
