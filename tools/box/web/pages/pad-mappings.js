@@ -2363,11 +2363,14 @@
     // no item has picks none, as WPF's ComboBox picks none. search is the
     // text TextSearch reads from each item where it is not the words shown
     // (web/README.md, ComboBox). o: { list, value, text, describe, search,
-    // minWidth, cls, tip }.
+    // minWidth, cls, tip, label }, label the words beside it, which name it
+    // for a screen reader (AccessibleNames.cs, NameInput). Without them its
+    // tooltip does.
     function listPicker(src, obj, prop, o) {
         var s = h("select", o.cls || null);
         s.setAttribute("data-ui", "ComboBox");
         if (o.minWidth) s.style.minWidth = o.minWidth + "px";
+        if (o.label) s.setAttribute("aria-label", o.label);
         if (o.tip) s.setAttribute("data-tip", o.tip);
         function items() { return arr(obj[o.list]).filter(function (it) { return !!it && typeof it === "object"; }); }
         function fill() {
@@ -2437,7 +2440,7 @@
             outLabel(MW.Pad_Socd_Mode_Label, o.modeTip),
             listPicker(src, obj, "SocdMode", {
                 list: o.modes, value: "Value", text: "Name", describe: "Description", search: SOCD_SEARCH,
-                minWidth: 170, tip: o.modeTip
+                minWidth: 170, tip: o.modeTip, label: MW.Pad_Socd_Mode_Label
             }),
             outReset(src, obj, o.resetMode, MW.Pad_Socd_ResetMode_Tooltip)
         ]));
@@ -2626,7 +2629,7 @@
             outLabel(MW.Pad_KeepAwake_Axis_Label, MW.Pad_KeepAwake_Axis_Tooltip),
             listPicker(src, pad, "KeepAwakeAxis", {
                 list: "AvailableKeepAwakeAxes", value: "Value", text: "Display", minWidth: 170, cls: "pm-plainpicker",
-                tip: MW.Pad_KeepAwake_Axis_Tooltip
+                tip: MW.Pad_KeepAwake_Axis_Tooltip, label: MW.Pad_KeepAwake_Axis_Label
             }),
             outReset(src, pad, "ResetKeepAwakeAxisCommand", MW.Pad_KeepAwake_Reset_Axis)
         ]));
@@ -3151,6 +3154,7 @@
         H.scope.title = MW.Pad_Mapping_Scope_Tooltip;
         H.scopeSel = h("select");
         H.scopeSel.setAttribute("data-ui", "ComboBox");
+        H.scopeSel.setAttribute("aria-label", MW.Pad_Mapping_Scope_Tooltip);
         [["All", MW.Pad_Mapping_Scope_All], ["Mouse", MW.Pad_Mapping_Scope_Mouse], ["Keyboard", MW.Pad_Mapping_Scope_Keyboard]]
             .forEach(function (o) {
                 var opt = h("option", null, o[1]);
