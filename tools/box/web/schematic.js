@@ -19,12 +19,17 @@
     var STICK = 100, TRIGGER_W = 24, TRIGGER_H = 80, POV = 60, BUTTON = 22,
         GAP = 24, LABEL_H = 18, PAD = 12, PER_ROW = 8;
 
-    // PadForge's English strings (Strings.resx 4018-4022).
-    function stickWord(n) { return "Stick " + n; }       // Preview_Stick_Format
-    function triggerWord(n) { return "Trigger " + n; }   // Preview_Trigger_Format
-    function povWord(n) { return "POV " + n; }           // Preview_POV_Format
-    var DPAD = "D-Pad";                                   // Preview_DPad
-    var BUTTONS = "Buttons";                              // Preview_Buttons
+    // PadForge's words, in the interface's language (data/words.js).
+    var W = global.BoxWords({
+        Preview_Stick_Format: "Stick {0}",                // Strings.resx 4018
+        Preview_Trigger_Format: "Trigger {0}",            // 4019
+        Preview_DPad: "D-Pad",                            // 4020
+        Preview_Buttons: "Buttons",                       // 4021
+        Preview_POV_Format: "POV {0}"                     // 4022
+    });
+    function stickWord(n) { return W.Preview_Stick_Format.replace("{0}", n); }
+    function triggerWord(n) { return W.Preview_Trigger_Format.replace("{0}", n); }
+    function povWord(n) { return W.Preview_POV_Format.replace("{0}", n); }
 
     var made = 0;
 
@@ -141,7 +146,7 @@
                 ].map(function (pt) { return pt.join(","); }).join(" ")
             }, turn);
             arrow.style.display = "none";
-            label(svg, povs === 1 ? DPAD : povWord(p + 1), x, topY - LABEL_H);
+            label(svg, povs === 1 ? W.Preview_DPad : povWord(p + 1), x, topY - LABEL_H);
             povParts.push({ arrow: arrow, turn: turn, cx: x + POV / 2, cy: topY + POV / 2, last: null });
             x += POV + GAP;
         }
@@ -150,7 +155,7 @@
         // 628-678). The section's label is drawn with no buttons as well.
         var btnStartX = PAD;
         var btnStartY = topY + Math.max(STICK, TRIGGER_H) + GAP + LABEL_H;
-        label(svg, BUTTONS, btnStartX, btnStartY - LABEL_H - 2);
+        label(svg, W.Preview_Buttons, btnStartX, btnStartY - LABEL_H - 2);
         for (var b = 0; b < buttons; b++) {
             var bx = btnStartX + (b % PER_ROW) * (BUTTON + 6);
             var by = btnStartY + Math.floor(b / PER_ROW) * (BUTTON + 6);

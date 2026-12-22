@@ -314,7 +314,8 @@
             heard.stop();
         }
         check(heard.got.length === 1 && heard.got[0].id === v.$id && heard.got[0].arg === undefined, "the button sent " + heard.got.length + " calls");
-        seen = await watch(5000);
+        // As long as before it, since a slow page misses a swing's end.
+        seen = await watch(9000);
         AXES.forEach(function (_, i) { spans(seen, i, 1, "after the calibration"); });
 
         // On a controller for three seconds, where the box has one.
