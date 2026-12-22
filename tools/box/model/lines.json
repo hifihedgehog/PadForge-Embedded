@@ -9022,30 +9022,6 @@
     "suffix": ""
   },
   {
-    "name": "InputManager.ControllerDatabase.cs",
-    "source": "PadForge.App/Common/Input/InputManager.ControllerDatabase.cs",
-    "parts": [
-      {
-        "first": 1,
-        "last": 249
-      },
-      {
-        "text": "                // The box's device answers whether a DualShock 4 is on Bluetooth\n                // (shims/BoxSdlDevice.cs).\n                var fresh = new BoxSdlDevice();"
-      },
-      {
-        "first": 251,
-        "last": 767
-      }
-    ],
-    "check": {
-      "9": "namespace PadForge.Common.Input",
-      "250": "var fresh = new SdlDeviceWrapper();",
-      "767": "}"
-    },
-    "prefix": "",
-    "suffix": ""
-  },
-  {
     "name": "VoiceMacroService.cs",
     "source": "PadForge.App/Services/VoiceMacroService.cs",
     "parts": [
@@ -9428,6 +9404,13 @@
       },
       {
         "first": 234,
+        "last": 249
+      },
+      {
+        "text": "                // The box's device answers whether a DualShock 4 is on Bluetooth\n                // (shims/BoxSdlDevice.cs).\n                var fresh = new BoxSdlDevice();"
+      },
+      {
+        "first": 251,
         "last": 767
       }
     ],
@@ -9441,7 +9424,8 @@
       "84": "}",
       "232": "foreach (var (_, w, _) in listed)",
       "233": "if (w.GameController == IntPtr.Zero && OfferControllerDatabaseRow(w.SdlInstanceId) is { } used)",
-      "234": "firstUsed.Add(used);"
+      "234": "firstUsed.Add(used);",
+      "250": "var fresh = new SdlDeviceWrapper();"
     },
     "prefix": "",
     "suffix": ""
