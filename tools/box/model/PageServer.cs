@@ -125,6 +125,13 @@ public sealed class PageServer
         _saved = LoadSaved(o.StateFile, _log);
     }
 
+    /// <summary>How long a stop waits for PadForge's services: 5 s less than
+    /// the unit gives it (padforge-embedded.service, TimeoutStopSec). When a
+    /// service hangs past it, the program ends by itself and writes its last
+    /// lines, where systemd would kill it at 40 s in the middle of the
+    /// wait.</summary>
+    public static readonly TimeSpan StopWait = TimeSpan.FromSeconds(35);
+
     /// <summary>Serves until SIGTERM or SIGINT, then stops the host, which
     /// closes PadForge's services as MainWindow closes.</summary>
     public int Run()
@@ -140,7 +147,7 @@ public sealed class PageServer
         catch (OperationCanceledException) { }
         _log("stopping");
         _listener.Stop();
-        _host.Stop(TimeSpan.FromSeconds(45));
+        _host.Stop(StopWait);
         try { accept.GetAwaiter().GetResult(); } catch (Exception) { }
         return 0;
     }

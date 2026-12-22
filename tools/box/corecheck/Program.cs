@@ -623,7 +623,7 @@ static class CoreCheck
         if (!host.Start(TimeSpan.FromMinutes(2)))
         {
             Line("RESULT PadForge's services did not start");
-            host.Stop(TimeSpan.FromSeconds(45));
+            host.Stop(BoxModel.PageServer.StopWait);
             return 1;
         }
         var o = new BoxModel.PageServer.Options
