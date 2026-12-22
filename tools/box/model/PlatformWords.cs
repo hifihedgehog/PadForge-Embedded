@@ -38,6 +38,9 @@ internal static class PlatformWords
         // WebControllerServer.cs 326-334): on the box it is Linux that has
         // neither netsh nor a machine store a program may write.
         "Server_HttpsBindFailed", "Server_HttpsListenerRejected_Format",
+        // What a snapshot takes, on the Settings page (Strings.resx 1334 and
+        // 1358): on the box the system it reads is Linux.
+        "Settings_DiagnosticsSnapshotTooltip", "Settings_SaveSnapshot_Hint",
         // The Pair dialog's DualShock 3 and Move step that registers the pad
         // with the system's Bluetooth, and the fault line for a refused
         // access (Strings.resx 6047 and 6049, Ds3PairingService.cs 71 and
@@ -227,9 +230,13 @@ internal static class PlatformWords
     /// <summary>A key's words in the picked language: the box's own where it
     /// has them (BoxWord), Linux in Windows' place for the keys that name
     /// it, or null for any other key.</summary>
-    internal static string Of(string key) => BoxWord(key, CultureInfo.CurrentUICulture)
+    internal static string Of(string key) => In(key, CultureInfo.CurrentUICulture);
+
+    /// <summary>The same in <paramref name="culture"/>, for the page's word
+    /// script (PageWords).</summary>
+    internal static string In(string key, CultureInfo culture) => BoxWord(key, culture)
         ?? (s_keys.Contains(key)
-            ? Strings.ResourceManager.GetString(key, CultureInfo.CurrentUICulture)?.Replace("Windows", "Linux", StringComparison.Ordinal)
+            ? Strings.ResourceManager.GetString(key, culture)?.Replace("Windows", "Linux", StringComparison.Ordinal)
             : null);
 
     /// <summary>The box's words for a key in
