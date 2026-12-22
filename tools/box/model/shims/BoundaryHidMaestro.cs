@@ -20,6 +20,7 @@ extern alias hmcore;
 using System.IO;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using BoxModel;
 using HIDMaestro.Internal;
 using HIDMaestro.Internal.Usbip;
@@ -74,11 +75,87 @@ namespace HIDMaestro
 
         public HMProfile GetProfile(string id) => _inner.GetProfile(id);
 
-        public IReadOnlyList<HMProfileLoadIssue> ProfileLoadIssues => _inner.ProfileLoadIssues;
+        /// <summary>HMContext.ProfileLoadIssues, without the refusal of a
+        /// catalog profile that <see cref="LoadDefaultProfiles"/> then
+        /// loaded.</summary>
+        public IReadOnlyList<HMProfileLoadIssue> ProfileLoadIssues =>
+            _inner.ProfileLoadIssues.Where(i => !IsValueSourceRefusal(i) || _inner.GetProfile(i.ProfileId) == null).ToArray();
 
         public int LoadProfilesFromDirectory(string profilesDir) => _inner.LoadProfilesFromDirectory(profilesDir);
 
-        public int LoadDefaultProfiles() => _inner.LoadDefaultProfiles();
+        /// <summary>HMContext.LoadDefaultProfiles (HMContext.cs 644-648),
+        /// then each catalog profile HIDMaestro refuses on Linux alone, with
+        /// its registry roots taken out. A profile's value source names the
+        /// places its file can lie under (ValueSources.cs 275-305). .NET's
+        /// registry hives are null on Linux, so the load check finds no hive
+        /// behind a registry root (RegistryRoot, 307-319) and refuses the
+        /// whole profile (67-68). One catalog profile has such roots, the
+        /// 2026 Steam Controller's, which look for Steam's updater file. The
+        /// box holds no Steam, and HIDMaestro then answers with the captured
+        /// firmware stamp, as on a PC without Steam (182-184 and 225). The copy loads
+        /// through the public load that PadForge's own user profiles take. A
+        /// copy that cannot be staged leaves the refusal listed and the rest
+        /// of the catalog loaded.</summary>
+        public int LoadDefaultProfiles()
+        {
+            int added = _inner.LoadDefaultProfiles();
+            foreach (var issue in _inner.ProfileLoadIssues)
+                if (IsValueSourceRefusal(issue) && _inner.GetProfile(issue.ProfileId) == null
+                    && WithoutRegistryRoots(issue.File) is string text)
+                    added += LoadStaged(issue.ProfileId, text);
+            return added;
+        }
+
+        private static bool IsValueSourceRefusal(HMProfileLoadIssue issue) =>
+            issue.Kind == HMProfileLoadIssueKind.Refused && issue.ProfileId != null
+            && issue.File.StartsWith(ProfileDatabase.CatalogLabel, StringComparison.Ordinal)
+            && issue.JsonPath.StartsWith("$.valueSources", StringComparison.Ordinal);
+
+        /// <summary>The embedded catalog file behind a label
+        /// (ControllerProfile.cs 2790-2826) without the registry roots of its
+        /// value sources, or null when it has none.</summary>
+        private static string WithoutRegistryRoots(string label)
+        {
+            const string prefix = "HIDMaestro.Profiles.";
+            var catalog = typeof(ProfileDatabase).Assembly;
+            string path = label[ProfileDatabase.CatalogLabel.Length..];
+            foreach (string name in catalog.GetManifestResourceNames())
+            {
+                if (!name.StartsWith(prefix, StringComparison.Ordinal)
+                    || name[prefix.Length..].Replace('\\', '/') != path) continue;
+                using var stream = catalog.GetManifestResourceStream(name);
+                if (stream == null) return null;
+                using var reader = new StreamReader(stream);
+                var profile = JsonNode.Parse(reader.ReadToEnd());
+                bool found = false;
+                if (profile?["valueSources"] is JsonObject sources)
+                    foreach (var (_, source) in sources)
+                        if (source?["roots"] is JsonArray roots)
+                            found |= roots.RemoveAll(root => root?["registry"] != null) > 0;
+                return found ? profile.ToJsonString() : null;
+            }
+            return null;
+        }
+
+        private int LoadStaged(string id, string text)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"padforge-catalog-{Guid.NewGuid():N}");
+            try
+            {
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, id + ".json"), text);
+                return _inner.LoadProfilesFromDirectory(dir);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return 0;
+            }
+            finally
+            {
+                try { Directory.Delete(dir, recursive: true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
 
         /// <summary>HMContext.InstallDriver on the USB/IP backend installs
         /// the host controller and throws when this build carries none
