@@ -185,7 +185,6 @@ PadForge.App/Common/Input/HandheldButtonRegistry.cs
 PadForge.App/Common/Input/Peripherals/PeripheralOutputRow.cs
 PadForge.App/Common/Input/WinUsbKeyboards/HidKeyboardReports.cs
 PadForge.App/Common/Input/WinUsbKeyboards/KeyboardTakeovers.cs
-PadForge.App/Services/Automation/AutomationConsent.cs
 PadForge.App/Services/Automation/Web/WebDoor.cs
 PadForge.App/Services/Automation/Web/WebSettings.cs
 PadForge.App/Services/DreamcastScreenService.cs
@@ -193,7 +192,6 @@ PadForge.App/Services/WebAnswer.cs
 PadForge.App/ViewModels/SettingsViewModel.cs
 PadForge.App/Common/LanguageCatalog.cs
 PadForge.App/Services/Automation/AutomationApprovals.cs
-PadForge.App/Services/Automation/AutomationClientIdentity.cs
 PadForge.App/Services/Automation/AutomationHost.cs
 PadForge.App/Services/Automation/ProgramReach.cs
 PadForge.App/Services/Automation/Web/NetworkDoor.cs
@@ -203,16 +201,13 @@ PadForge.App/Services/Automation/Web/WebTunnels.cs
 PadForge.App/Services/Install/AssistantIdentity.cs
 PadForge.App/Services/Plugins/PluginLauncher.cs
 PadForge.App/ViewModels/RemoteLinkNearbyPeer.cs
-PadForge.App/Services/Automation/AutomationActivity.cs
 PadForge.App/Services/Automation/AutomationClients.cs
 PadForge.App/Services/Automation/AutomationCommands.cs
-PadForge.App/Services/Automation/AutomationPipe.cs
 PadForge.App/Services/Automation/AutomationSession.cs
 PadForge.App/Services/Automation/AutomationSessions.cs
 PadForge.App/Services/Automation/AutomationTarget.cs
 PadForge.App/Services/Automation/ProgramDevices.cs
 PadForge.App/Services/Automation/Web/WebReply.cs
-PadForge.App/Services/ExternalControlService.cs
 PadForge.App/Common/Input/InputManager.Automation.cs
 PadForge.App/Services/Automation/AutomationHolds.cs
 PadForge.App/Services/Automation/AutomationLine.cs
@@ -476,7 +471,6 @@ PadForge.App/Services/Automation/AutomationReadScrub.cs
 PadForge.App/Services/Automation/Web/TunnelClient.cs
 PadForge.App/Services/Automation/Web/WebClientDocuments.cs
 PadForge.App/Services/Automation/Web/WebFront.cs
-PadForge.App/Services/Automation/Web/WebHelper.cs
 PadForge.App/Services/Automation/Web/WebPages.cs
 PadForge.App/Services/Catalog/MouseSteeringCatalog.cs
 PadForge.App/Services/ControllerDatabaseProfileRows.cs
@@ -668,7 +662,6 @@ PadForge.App/Services/Automation/Assistant/AssistantDocs.cs
 PadForge.App/Services/Automation/Assistant/AssistantGuidance.cs
 PadForge.App/Services/Automation/Assistant/AssistantSkill.cs
 PadForge.App/Services/Automation/PipeOwner.Client.cs
-PadForge.App/Services/Automation/PipeOwner.cs
 PadForge.App/Services/ClientRun.cs
 PadForge.App/Services/DsxStandIn.cs
 PadForge.App/Services/FreedButtonCleanup.cs

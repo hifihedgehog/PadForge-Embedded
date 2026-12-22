@@ -8696,5 +8696,323 @@
     },
     "prefix": "",
     "suffix": "}"
+  },
+  {
+    "name": "AutomationClientIdentity.cs",
+    "source": "PadForge.App/Services/Automation/AutomationClientIdentity.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 41
+      },
+      {
+        "text": "            // The box: the kernel names the user and the process of a socket's\n            // other end (shims/BoxPipes.cs), and nothing is ever done as the\n            // client. A box has one desktop, its page, so every program is in\n            // the same session, and Linux has no integrity levels.\n            try\n            {\n                return BoxModel.BoxPipes.PeerOf(server.SafePipeHandle) is { } peer\n                    ? new AutomationClientToken(BoxModel.BoxPipes.UserOf(peer.User), 0, AutomationClientToken.MediumIntegrity, false)\n                    : null;\n            }"
+      },
+      {
+        "first": 47,
+        "last": 49
+      },
+      {
+        "first": 51,
+        "last": 74
+      },
+      {
+        "text": "            // The box: root in the place of the desktop's user\n            // (shims/BoxPipes.cs, RootUser).\n            return (BoxModel.BoxPipes.RootUser, BoxModel.BoxPipes.OwnUser, 0);"
+      },
+      {
+        "first": 81,
+        "last": 277
+      },
+      {
+        "text": "            // The box: SO_PEERCRED's process (shims/BoxPipes.cs).\n            try\n            {\n                return server != null && BoxModel.BoxPipes.PeerOf(server.SafePipeHandle) is { } peer ? peer.Process : 0;\n            }"
+      },
+      {
+        "first": 282,
+        "last": 290
+      },
+      {
+        "text": "            // The box: what /proc says of it (shims/BoxPipes.cs). Its start\n            // tells it from a later process of the same number.\n            return new AutomationClientProcess(pid, BoxModel.BoxPrograms.PathOf(pid), null) { _started = BoxModel.BoxPrograms.StartOf(pid) };"
+      },
+      {
+        "first": 298,
+        "last": 299
+      },
+      {
+        "text": "        private long _started;\n"
+      },
+      {
+        "first": 300,
+        "last": 304
+      },
+      {
+        "text": "            // The box: no program on it has a window.\n            return false;"
+      },
+      {
+        "first": 308,
+        "last": 315
+      },
+      {
+        "text": "                return _started != 0 && Volatile.Read(ref _disposed) == 0 && BoxModel.BoxPrograms.StartOf(Id) != _started;"
+      },
+      {
+        "first": 319,
+        "last": 357
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "41": "{",
+      "47": "catch (IOException) { return null; }",
+      "49": "catch (InvalidOperationException) { return null; }",
+      "51": "}",
+      "74": "{",
+      "81": "}",
+      "277": "{",
+      "282": "catch (ObjectDisposedException) { return 0; }",
+      "290": "if (pid <= 0) return None;",
+      "298": "}",
+      "300": "/// <summary>Whether a window belongs to this process: a script's",
+      "304": "{",
+      "308": "}",
+      "315": "{",
+      "319": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "PipeOwner.cs",
+    "source": "PadForge.App/Services/Automation/PipeOwner.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 82
+      },
+      {
+        "text": "            // The box: the user who serves the pipe's socket, as the kernel\n            // names it (shims/BoxPipes.cs). root and the box's own user are\n            // the box, in the place of the system on Windows, since no other\n            // user can serve a socket as either.\n            if (BoxModel.BoxPipes.PeerOf(handle) is not { } peer) return null;\n            string user = BoxModel.BoxPipes.UserOf(peer.User);\n            return user == BoxModel.BoxPipes.RootUser || user == BoxModel.BoxPipes.OwnUser ? LocalSystem : user;"
+      },
+      {
+        "first": 100,
+        "last": 102
+      },
+      {
+        "text": "        internal static string? OwnUser => BoxModel.BoxPipes.OwnUser;\n    }\n}"
+      }
+    ],
+    "check": {
+      "1": "// Who serves a PadForge pipe (#600), from the PadForge Plugin Kit. PadForge",
+      "82": "{",
+      "100": "}",
+      "102": "/// <summary>The user this process runs as, as a SID string.</summary>"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "AutomationPipe.cs",
+    "source": "PadForge.App/Services/Automation/AutomationPipe.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 270
+      },
+      {
+        "text": "            // The box: the same end with no Windows access list\n            // (shims/BoxPipes.cs).\n            return BoxModel.BoxPipes.Serve(pipeName, firstOfItsName, BufferSize);"
+      },
+      {
+        "first": 280,
+        "last": 289
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "270": "{",
+      "280": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ExternalControlService.cs",
+    "source": "PadForge.App/Services/ExternalControlService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 399
+      },
+      {
+        "text": "        // The box: the pipe's access list (401-483) is Windows'. Who may\n        // connect here is in shims/BoxPipes.cs."
+      },
+      {
+        "first": 485,
+        "last": 486
+      },
+      {
+        "text": "            return BoxModel.BoxPipes.Serve(pipeName, firstOfItsName, 0);"
+      },
+      {
+        "first": 496,
+        "last": 541
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "485": "private static NamedPipeServerStream CreateServer(string pipeName, bool firstOfItsName)",
+      "486": "{",
+      "496": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "AutomationActivity.cs",
+    "source": "PadForge.App/Services/Automation/AutomationActivity.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 42
+      },
+      {
+        "text": "                // The box: shims/BoxPipes.cs.\n                path = BoxModel.BoxPrograms.PathOf(processId);"
+      },
+      {
+        "first": 44,
+        "last": 430
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "42": "{",
+      "44": "if (!string.IsNullOrEmpty(path)) image = Path.GetFileName(path);"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "WebHelper.cs",
+    "source": "PadForge.App/Services/Automation/Web/WebHelper.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 121
+      },
+      {
+        "text": "            // The box: PadForge's end of the pipe closes with its process, and\n            // no other process holds it (.NET opens a socket so that a child\n            // does not inherit it), so the read below ends the run."
+      },
+      {
+        "first": 125,
+        "last": 135
+      },
+      {
+        "text": "            // The box: the user of the box (shims/BoxPipes.cs).\n            link.Say(new JsonObject { [\"t\"] = \"who\", [\"sid\"] = BoxModel.BoxPipes.OwnUser });"
+      },
+      {
+        "first": 137,
+        "last": 248
+      },
+      {
+        "text": "                        // The box: .NET gives Linux' own numbers. 13 is a port\n                        // the user may not open, and 98 one that is in use.\n                        string state = error.ErrorCode switch { 13 => \"denied\", 98 => \"taken\", _ => \"failed\" };"
+      },
+      {
+        "first": 250,
+        "last": 361
+      },
+      {
+        "text": "                // The box: PadForge's firewall rule lets the port in on a\n                // private network alone (NetworkDoor.Apply). The box has no\n                // firewall, so a call from any other address is dropped here.\n                if (network && !BoxModel.BoxDoor.FromHere(request.RemoteEndPoint?.Address))\n                {\n                    response.Abort();\n                    return;\n                }"
+      },
+      {
+        "first": 362,
+        "last": 925
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "121": "using var stop = CancellationTokenSource.CreateLinkedTokenSource(stopping);",
+      "125": "await using var link = new WebLink(pipe, network);",
+      "135": "// reservation for its own user when this names it.",
+      "137": "listening?.Invoke(port);",
+      "248": "// once that program lets go.",
+      "250": "Say(state, want);",
+      "361": "var request = context.Request;",
+      "362": "var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "AutomationConsent.cs",
+    "source": "PadForge.App/Services/Automation/AutomationConsent.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 294
+      },
+      {
+        "text": "        /// <summary>A program's key: its kind, its path and its script. The\n        /// box keeps the case of both, since two files on Linux can differ by\n        /// case alone.</summary>\n        internal static string KeyOf(string kind, string path, string script, bool scriptIsWords = false)\n            => kind + \"|\" + path + (string.IsNullOrEmpty(script) ? string.Empty : \"|\" + script);\n"
+      },
+      {
+        "first": 302,
+        "last": 315
+      },
+      {
+        "text": "        // The box: Linux' names of the same interpreters, with its shells in\n        // the place of cmd.exe and Windows Script Host, looked up with no\n        // version at the name's end (shims/BoxPipes.cs, PlainName).\n        internal static readonly string[] Interpreters =\n        {\n            \"python\", \"pypy\", \"pwsh\", \"bash\", \"dash\", \"sh\", \"zsh\", \"ksh\", \"busybox\", \"node\", \"nodejs\",\n            \"ruby\", \"perl\", \"lua\", \"luajit\", \"php\", \"java\", \"dotnet\",\n        };"
+      },
+      {
+        "first": 322,
+        "last": 357
+      },
+      {
+        "text": "                string parentScript = Interpreters.Contains(BoxModel.BoxPrograms.PlainName(parentImage)) ? ScriptOf(parent, parentImage, out parentWords) : null;"
+      },
+      {
+        "first": 359,
+        "last": 373
+      },
+      {
+        "text": "            if (image != null && Interpreters.Contains(BoxModel.BoxPrograms.PlainName(image)))"
+      },
+      {
+        "first": 375,
+        "last": 422
+      },
+      {
+        "text": "            // The box: the words /proc holds (shims/BoxPipes.cs). A word that\n            // starts with a slash is a path on Linux and no switch.\n            var args = BoxModel.BoxPrograms.ArgumentsOf(processId);"
+      },
+      {
+        "first": 426,
+        "last": 429
+      },
+      {
+        "text": "                if (a.StartsWith(\"-\", StringComparison.Ordinal))"
+      },
+      {
+        "first": 431,
+        "last": 534
+      },
+      {
+        "text": "            // The box: shims/BoxPipes.cs, ParentOf.\n            path = null;\n            int parent = BoxModel.BoxPrograms.ParentOf(processId);\n            if (parent > 0) path = BoxModel.BoxPrograms.PathOf(parent);\n            return path == null ? 0 : parent;"
+      },
+      {
+        "first": 568,
+        "last": 613
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "302": "/// <summary>Whether a key names the program's process number in",
+      "315": "/// the script's file is named on the card beside them.</summary>",
+      "357": "bool parentWords = false;",
+      "359": "// An assistant goes by its script alone, as its row keys it,",
+      "373": "bool words = false;",
+      "375": "script = ScriptOf(process.Id, image, out words);",
+      "422": "words = false;",
+      "426": "for (int i = 1; i < args.Count; i++)",
+      "429": "if (a.Length == 0) continue;",
+      "431": "{",
+      "534": "{",
+      "568": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

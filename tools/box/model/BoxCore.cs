@@ -85,7 +85,14 @@ namespace BoxModel
             foreach (var (_, l) in SdlDiagLog.Attach((_, l) => Diagnostic(l))) Diagnostic(l);
             VoiceModelFolder(Environment.GetEnvironmentVariable("CACHE_DIRECTORY"));
             NoVoiceSelfTest();
+            NoWindowsSigners();
         }
+
+        /// <summary>Gives every program file as unsigned. PadForge asks Windows
+        /// who signed a program that connects to its pipes, for the user's eyes
+        /// alone (AuthenticodeSigner.cs), and Linux programs carry no such
+        /// signature.</summary>
+        static void NoWindowsSigners() => PadForge.Engine.Common.AuthenticodeSigner.Seam = static _ => null;
 
         /// <summary>Counts voice macros' self-test as done. PadForge runs it
         /// once in a launch whose diagnostic lines somebody takes
