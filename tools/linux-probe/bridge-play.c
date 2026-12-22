@@ -173,7 +173,7 @@ static void persona_spoil(struct persona *p)
         return;
     for (int n = 1 + below(8); n > 0; n--) {
         int iface = below(8);
-        p->config[below(p->config_len)] = (uint8_t)(below(2) ? roll() : below(12));
+        p->config[below(p->config_len)] = (uint8_t)(below(2) ? roll() : (uint32_t)below(12));
         if (p->report_len[iface])
             p->report[iface][below(p->report_len[iface])] = (uint8_t)roll();
     }
