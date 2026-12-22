@@ -426,21 +426,24 @@ static void cancel(struct slot *s)
         pthread_mutex_unlock(&table_lock);
         return;
     }
+    /* Read before the lock goes: an answer that comes now frees the slot, and
+       another device's thread may take it. */
+    struct member *m = s->m;
     u->kind = UNLINK;
-    u->m = s->m;
+    u->m = m;
     u->seqnum = next_seq++;
     u->victim = s->seqnum;
     u->done = u->dropped = 0;
     put32(h, CMD_UNLINK);
     put32(h + 4, u->seqnum);
-    put32(h + 8, s->m->devid);
+    put32(h + 8, m->devid);
     put32(h + 12, (uint32_t)s->in);
     put32(h + 16, (uint32_t)s->ep);
     put32(h + 20, s->seqnum);
     pthread_mutex_unlock(&table_lock);
-    pthread_mutex_lock(&s->m->send_lock);
-    int r = send_all(s->m, h, sizeof h);
-    pthread_mutex_unlock(&s->m->send_lock);
+    pthread_mutex_lock(&m->send_lock);
+    int r = send_all(m, h, sizeof h);
+    pthread_mutex_unlock(&m->send_lock);
     if (r < 0) {
         pthread_mutex_lock(&table_lock);
         link_lost_locked();
