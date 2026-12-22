@@ -5,7 +5,7 @@
 // newest shot, each shot moves it to the next target, and the handler keeps the
 // range the four shots fit. PadForge puts a white window on each of the PC's
 // monitors. The box has no monitor. The page that asked is shown on one, so it
-// draws the one window over that whole screen (web/pages/gun-calibration.js).
+// draws the one window over that whole screen (web/pages/devices-gun.js).
 // This file holds that window as the page reads it, and the page's ways into it.
 using System;
 using System.ComponentModel;
