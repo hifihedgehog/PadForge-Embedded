@@ -84,12 +84,12 @@
 
         B.step("a browser gets in");
         before = devices().map(function (d) { return String(d.InstanceGuid); });
-        var t1 = Date.now(), kept = [];
+        var had = phones(), t1 = Date.now(), kept = [];
         ws = new WebSocket(url.replace(/^http/, "ws") + "/ws?id=boxclickhttps&layout=xbox360");
         var how = await fares(ws);
         out.notes.push("a wss socket with nothing loaded before it " + how + " after " + (Date.now() - t1) + " ms");
         if (how !== "opened") kept.push("a socket with nothing loaded before it " + how);
-        else await B.waitFor(function () { return phones() === 1; }, 5000, "the box to list the first phone");
+        else await B.waitFor(function () { return phones() === had + 1; }, 5000, "the box to list the first phone");
         var first = phones(), t2 = Date.now();
         frame = document.createElement("iframe");
         frame.style.cssText = "position:fixed;left:-2000px;top:0;width:400px;height:800px;border:0";
@@ -101,7 +101,7 @@
         if (!joined) kept.push("the phone page did not join in " + GETS_IN_MS / 1000 + " s");
         if (kept.length) throw new Error("a browser was kept out, as one is that is asked for a certificate: " + kept.join(", and "));
         leaveBrowser();
-        await B.waitFor(function () { return phones() === 0; }, 15000, "the phones to go");
+        await B.waitFor(function () { return phones() === had; }, 15000, "the phones to go");
         var end = Date.now() + hold;
         while (Date.now() < end) {
             await B.sleep(Math.min(5000, end - Date.now()));
