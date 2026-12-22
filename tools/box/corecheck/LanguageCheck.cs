@@ -6,7 +6,7 @@
 // .NET lists here and for each of the table's languages with each region.
 // It puts every language into the two views in WEB and reads the words back,
 // puts in a text that tries to end its element, and changes PadForge's
-// language under the box's words. --out writes the views in a few languages.
+// language under the box's words. --out writes both views in every language.
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -122,8 +122,7 @@ static class LanguageCheck
                     && words.Count == PlatformWords.BoxKeys(keys).Count() + 4
                     && words.All(w => w.Value == PageLanguage.Word(w.Key, language) && w.Value.Length > 0)) whole++;
                 if (words[keys + (keys == "Box_SetUp_" ? "Title" : "Lead")] == PageLanguage.Word(keys + (keys == "Box_SetUp_" ? "Title" : "Lead"), LanguageCatalog.English)) english++;
-                if (outDir != null && language.Tag is "en-US" or "de" or "ar" or "ja" or "fa" or "zh-Hant")
-                    File.WriteAllText(Path.Combine(outDir, language.Tag + "-" + file), page);
+                if (outDir != null) File.WriteAllText(Path.Combine(outDir, language.Tag + "-" + file), page);
             }
             Expect($"{file} in every language", whole, LanguageCatalog.All.Count);
             Console.WriteLine($"     {file}: {english} of {LanguageCatalog.All.Count} languages show the box's English");
@@ -141,13 +140,26 @@ static class LanguageCheck
         var words = new BluetoothWords();
         int raised = 0;
         words.PropertyChanged += (_, _) => raised++;
+        // The Xbox 360 layout pick of a pad (Xbox360Layout.cs).
+        var bar = new Xbox360LayoutBar(new PadForge.ViewModels.PadViewModel(0));
+        var told = new List<string>();
+        bar.PropertyChanged += (_, e) => told.Add(e.PropertyName);
         foreach (string tag in new[] { "en-US", "de", "ar", "ja" })
         {
             var language = LanguageCatalog.Find(tag);
             raised = 0;
+            told.Clear();
+            var before = bar.Choices;
+            GC.Collect();
             Strings.ChangeCulture(language.Culture);
             Expect($"the two questions in {tag}", words.AuthorizeTitleFormat == PageLanguage.Word("Box_Bluetooth_PairAsk_Format", language)
                 && words.ServiceTitleFormat == PageLanguage.Word("Box_Bluetooth_ConnectAsk_Format", language) && raised == 2, true);
+            Expect($"the layout pick in {tag}", bar.Label == PageLanguage.Word("Box_Layout", language) && bar.Choices.Count == 2
+                && bar.Choices[0].Name == PageLanguage.Word("Box_Layout_Alone", language)
+                && bar.Choices[1].Name == PageLanguage.Word("Box_Layout_Four", language)
+                && !ReferenceEquals(before, bar.Choices) && ReferenceEquals(bar.Choices, bar.Choices)
+                && told.SequenceEqual(new[] { "Label", "Choices" }), true);
+            Console.WriteLine($"     the pick in {tag}: {JsonSerializer.Serialize(new[] { bar.Label, bar.Choices[0].Name, bar.Choices[1].Name })}");
         }
         Strings.ChangeCulture(LanguageCatalog.English.Culture);
         Expect("English again", words.AuthorizeTitleFormat, "Let {0} pair with this device?");
