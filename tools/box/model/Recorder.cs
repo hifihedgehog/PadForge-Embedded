@@ -76,9 +76,9 @@ namespace PadForge
         /// (MainWindow.ProblemRecording.cs 142-146): the user is at the page
         /// while the window is in front, so a stop is the user's and its
         /// review opens. A press while the window is behind is a program's,
-        /// through Automation's catalog. The box runs no Automation, and every
-        /// press comes from a page the user has open, so the user is
-        /// there.</summary>
+        /// through Automation's catalog. The box's catalog presses no button of
+        /// a page (BoxAssistantCatalog.cs), and every press comes from a page
+        /// the user has open, so the user is there.</summary>
         private bool IsActive => true;
 
         /// <summary>The review's X and its frame's close, which MainWindow

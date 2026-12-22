@@ -74,6 +74,8 @@
 // --midi reads MIDI bytes as the box reads a MIDI device (MidiCheck.cs).
 // --keys checks what the box's own keyboard and mouse send for a macro's keys,
 // text and clicks (KeysCheck.cs).
+// With --web it is PadForge's web helper, which serves the network door and
+// which the box starts itself (model/shims/BoxDoor.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -123,6 +125,17 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--link") return LinkCheck.Run(args);
         if (args.Length > 0 && args[0] == "--midi") return MidiCheck.Run(args);
         if (args.Length > 0 && args[0] == "--keys") return KeysCheck.Run(args);
+        // PadForge's web helper, which its web door starts as this program with
+        // --web (WebDoor.cs 275, Program.cs of PadForge.App). It says what it
+        // cannot do on its error stream.
+        if (args.Length > 0 && args[0] == "--web") return PadForge.Services.Automation.Web.WebHelper.Run();
+        // No other switch comes first: PadForge's own (--install, --mcp,
+        // --send) belong to Windows, and the check below deletes the settings.
+        if (args.Length > 0 && args[0].StartsWith('-'))
+        {
+            Console.Error.WriteLine("The box has no " + args[0] + ".");
+            return 2;
+        }
         if (args.Length < 1)
         {
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");

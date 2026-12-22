@@ -104,6 +104,18 @@
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/*Dialog.xaml;$(PadForgeRoot)/PadForge.App/Views/AutomationRequestCard.xaml;$(PadForgeRoot)/PadForge.App/Views/AddControllerView.xaml;$(PadForgeRoot)/PadForge.App/Views/SearchPanel.xaml;$(PadForgeRoot)/PadForge.App/Views/RecordingReviewView.xaml;$(PadForgeRoot)/PadForge.App/Views/HomePage.xaml;$(PadForgeRoot)/PadForge.App/Views/AboutPage.xaml;$(PadForgeRoot)/PadForge.App/MainWindow.xaml"
                       LogicalName="PadForge.CatalogSources.%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
+  <!-- The script libraries Save a Library hands over and the pages of PadForge's
+       guide an assistant reads, under the names PadForge.App.csproj lines
+       212-214 and 236 give them, and the lines the box's Python library has
+       beside PadForge's (BoxLibraries.cs). -->
+  <ItemGroup Condition="'$(PadForgeRoot)' != ''">
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Automation/PadForge.ahk" LogicalName="PadForge.Automation.PadForge.ahk" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Automation/padforge.py" LogicalName="PadForge.Automation.padforge.py" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Automation/PadForge.psm1" LogicalName="PadForge.Automation.PadForge.psm1" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/skills/padforge/**/*.md;$(PadForgeRoot)/skills/padforge/**/*.json"
+                      LogicalName="PadForge.Assistant.Skill/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="padforge_box.py" LogicalName="BoxModel.padforge_box.py" WithCulture="false" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- The Engine's own package (engine-linux/PadForge.Engine.Linux.csproj),

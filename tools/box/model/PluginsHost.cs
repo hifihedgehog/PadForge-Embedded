@@ -13,12 +13,10 @@ namespace PadForge
 {
     internal sealed partial class MainWindowServices
     {
-        /// <summary>The host, then the plugins' part, with the settings read
-        /// and before the engine starts (MainWindow.xaml.cs
-        /// 2689-2696).</summary>
+        /// <summary>The plugins' part, once Initialize has made the host and
+        /// before the engine starts (MainWindow.xaml.cs 2689-2696).</summary>
         internal void StartPluginsHost()
         {
-            StartHostAlone();
             StartPlugins();
             // PluginDeviceCard.OnCultureChanged (PluginsController.cs 805-809).
             Resources.Strings.Strings.CultureChanged += RewordPluginDevices;
@@ -32,13 +30,9 @@ namespace PadForge
             foreach (var row in _viewModel.Devices.Devices) row.RewordPluginAddedBy();
         }
 
-        /// <summary>The plugins' part, then the host, ahead of the rest of
-        /// the close (MainWindow.xaml.cs 3673-3675).</summary>
-        internal void StopPluginsHost()
-        {
-            StopPlugins();
-            StopHostAlone();
-        }
+        /// <summary>The plugins' part ended, ahead of the close, which ends
+        /// the host first (MainWindow.xaml.cs 3673-3675).</summary>
+        internal void StopPluginsHost() => StopPlugins();
     }
 }
 

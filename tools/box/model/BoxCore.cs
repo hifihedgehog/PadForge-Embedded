@@ -86,7 +86,14 @@ namespace BoxModel
             foreach (var (_, l) in SdlDiagLog.Attach((_, l) => Diagnostic(l))) Diagnostic(l);
             VoiceModelFolder(Environment.GetEnvironmentVariable("CACHE_DIRECTORY"));
             NoVoiceSelfTest();
+            NoWindowsSigners();
         }
+
+        /// <summary>Gives every program file as unsigned. PadForge asks Windows
+        /// who signed a program that connects to its pipes, for the user's eyes
+        /// alone (AuthenticodeSigner.cs), and Linux programs carry no such
+        /// signature.</summary>
+        static void NoWindowsSigners() => PadForge.Engine.Common.AuthenticodeSigner.Seam = static _ => null;
 
         /// <summary>Counts voice macros' self-test as done. PadForge runs it
         /// once in a launch whose diagnostic lines somebody takes
@@ -272,7 +279,7 @@ namespace BoxModel
             // An Apex 4's Controller Screen (shims/BoxApex4.cs), through the
             // seams PadForge's send has for its USB steps.
             BoxApex4.Wire();
-            _services = new PadForge.MainWindowServices();
+            _services = new PadForge.MainWindowServices { Core = this };
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
             _input = new BoxInput(() => _services._inputService?.Engine, Line);
         }
@@ -322,6 +329,17 @@ namespace BoxModel
         /// the waiting recording card (Recorder.cs).</summary>
         internal PadForge.Views.HomePage HomePageView => _services.HomePageView;
 
+        /// <summary>MainWindow's steps for Home and the engine's switch, which
+        /// the page's calls and an outside program's command both run
+        /// (PageRoot.Home.cs, Automation.cs).</summary>
+        internal PadForge.MainWindowHome Home => _home ??= new PadForge.MainWindowHome(this);
+        PadForge.MainWindowHome _home;
+
+        /// <summary>The title bar's mark of the programs connected, and the
+        /// extra whose page shows, which hides it (Automation.cs).</summary>
+        internal ConnectedMarkView ConnectedMark => _services.ConnectedMark;
+        internal void ShowExtra(string key) => _services.ShowExtra(key);
+
         /// <summary>Read Your Recording's close (Recorder.cs).</summary>
         internal void CloseRecordingReview() => _services.CloseReview();
 
@@ -343,9 +361,9 @@ namespace BoxModel
         DeviceWatch _deviceWatch;
 
         /// <summary>The settings file read, as MainWindow's Loaded handler
-        /// does first. Then the plugins' host, which the handler makes with
-        /// the settings loaded and before the engine (2689-2696,
-        /// PluginsHost.cs).</summary>
+        /// does first, and Automation's host made. Then the plugins' part,
+        /// which the handler starts after them and before the engine
+        /// (2689-2696, PluginsHost.cs).</summary>
         public void Initialize()
         {
             _services.Initialize();
