@@ -107,7 +107,7 @@
         // 6275-6280), and it lights the Test card's rows only while its Devices
         // page shows (InputService.cs 3374-3379).
         B.step("the Devices page");
-        await B.sleep(800);
+        await B.waitFor(function () { return /^Pad\d+$/.test(M.root().Main.SelectedNavTag); }, 10000, "the new controller's page on the box");
         M.invoke(M.root(), "NavigateToTag", "Devices");
         await B.waitFor(function () { return M.root().Main.SelectedNavTag === "Devices"; }, 8000, "the box on its Devices page");
 
