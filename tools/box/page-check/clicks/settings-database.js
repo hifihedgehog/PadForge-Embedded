@@ -34,6 +34,7 @@
 //   the row box takes the file's two rows. Add keeps them as the user's,
 //   read on a fresh connection, and Clear then takes them away.
 // Update Now is not pressed: it downloads from the network.
+// settings-database-update.js presses it, with a list the test serves.
 //
 // The notes give numbers, booleans and PadForge's words. The run changes
 // the settings, so restore the board's settings after it.
