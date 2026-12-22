@@ -84,6 +84,10 @@ public sealed class PageServer
         /// <summary>True once the code has opened the page. Until then every
         /// join on the setup view hands the code over (HandsOver).</summary>
         public bool CodeUsed { get; set; }
+        /// <summary>What the page's cookie holds: 32 random bytes in hex
+        /// digits, made once. A browser that sends it is in, however many
+        /// wrong codes others try meanwhile (Handle).</summary>
+        public string Key { get; set; }
         /// <summary>The language of the browser that first opened the page
         /// while none was picked in PadForge's settings, by its tag in
         /// PadForge's table, or null before that (TakeFirstLanguage). The
@@ -93,6 +97,11 @@ public sealed class PageServer
     }
 
     const string Cookie = "bx";
+
+    /// <summary>How long a browser stays in after its last visit to /, in
+    /// seconds: 400 days.</summary>
+    const int CookieSeconds = 400 * 24 * 60 * 60;
+
     const int MaxPageMessage = 64 * 1024;
 
     /// <summary>How long a page whose queue was refused may hold the send in
@@ -183,15 +192,21 @@ public sealed class PageServer
                 await Setup(req, res, path);
                 return;
             }
-            if (TooManyFailures())
+            // The limit on wrong tries is for the six digits alone. A cookie
+            // with the key passes before it, since nobody guesses 256 bits,
+            // and a request that gives no code is no try. So a stranger who
+            // sends requests or wrong codes cannot shut the page for a
+            // browser that is in.
+            string given = GivenCode(req);
+            if (given != null && TooManyFailures())
             {
                 await Text(res, 429, "text/plain", PageLanguage.Word("Box_TooManyTries", Language(req)));
                 return;
             }
-            if (!Admitted(req, res))
+            if (!Admitted(req, res, path, given))
             {
                 if (await FirstVisit(req, res, path)) return;
-                Failed();
+                if (given != null) Failed();
                 await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", field: true));
                 return;
             }
@@ -801,22 +816,53 @@ public sealed class PageServer
             || (name.Length > 6 && name.EndsWith(".local", StringComparison.OrdinalIgnoreCase));
     }
 
-    bool Admitted(HttpListenerRequest req, HttpListenerResponse res)
+    /// <summary>True when a request may have the page: it gives the access
+    /// code, or, with none given (<see cref="GivenCode"/>), its cookie holds
+    /// the key. The code is traded for the cookie, which the page's other
+    /// requests carry, and each visit to / sets the cookie again, so a
+    /// browser in use stays in.</summary>
+    bool Admitted(HttpListenerRequest req, HttpListenerResponse res, string path, string given)
     {
-        string code = _saved.Code;
-        string given = req.QueryString["code"];
-        if (given != null && Same(given, code))
-        {
-            // The cookie carries the code for the page's other requests.
-            res.Headers.Add("Set-Cookie", $"{Cookie}={code}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict");
-            MarkCodeUsed();
-            return true;
-        }
-        var c = req.Cookies[Cookie];
-        if (c == null || !Same(c.Value, code)) return false;
+        if (given == null ? !HoldsKey(req) : !Same(given, _saved.Code)) return false;
+        if (given != null || path == "/")
+            res.Headers.Add("Set-Cookie", $"{Cookie}={_saved.Key}; Path=/; Max-Age={CookieSeconds}; HttpOnly; SameSite=Strict");
         MarkCodeUsed();
         return true;
     }
+
+    /// <summary>The access code a request gives, or null when it gives none
+    /// or its cookie holds the key. The code stands in the address, with
+    /// any spaces a person typed around it left out, or in the cookie of a
+    /// browser that was let in while the cookie still held the code
+    /// itself.</summary>
+    string GivenCode(HttpListenerRequest req)
+    {
+        if (HoldsKey(req)) return null;
+        string given = req.QueryString["code"]?.Trim();
+        if (!string.IsNullOrEmpty(given)) return given;
+        return CookieValues(req).FirstOrDefault(IsCode);
+    }
+
+    bool HoldsKey(HttpListenerRequest req) => CookieValues(req).Any(v => Same(v, _saved.Key));
+
+    /// <summary>The values of the page's cookie in a request's Cookie
+    /// header, read by hand as PadForge reads its web controller's
+    /// (WebControllerAccess.ReadCookie). The listener's own collection
+    /// compares each cookie with every one before it, so one request whose
+    /// header is full of them would keep a processor busy for most of a
+    /// second before any code is asked for.</summary>
+    static IEnumerable<string> CookieValues(HttpListenerRequest req)
+    {
+        foreach (string part in (req.Headers["Cookie"] ?? "").Split(';'))
+        {
+            int eq = part.IndexOf('=');
+            if (eq > 0 && part.AsSpan(0, eq).Trim().SequenceEqual(Cookie)) yield return part[(eq + 1)..].Trim();
+        }
+    }
+
+    static bool IsCode(string s) => s is { Length: 6 } && s.All(char.IsAsciiDigit);
+    static bool IsKey(string s) => s is { Length: 64 } && s.All(char.IsAsciiHexDigitLower);
+    static string NewKey() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
     /// <summary>Records once, in the state file, that the code has opened
     /// the page, so that a join on the setup view stops handing it over
@@ -1117,12 +1163,18 @@ public sealed class PageServer
                 && !doc.RootElement.TryGetProperty(nameof(Saved.CodeUsed), out _);
         }
         catch (Exception) { s = new Saved(); }
-        if (string.IsNullOrEmpty(s.Code) || s.Code.Length != 6 || !s.Code.All(char.IsAsciiDigit))
+        if (!IsCode(s.Code))
         {
+            // A new code gets a new key, so no cookie of the old one opens
+            // the page.
             s.Code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6", CultureInfo.InvariantCulture);
+            s.Key = NewKey();
             Save(path, s);
+            return s;
         }
-        else if (noRecord)
+        bool noKey = !IsKey(s.Key);
+        if (noKey) s.Key = NewKey();
+        if (noRecord)
         {
             // A state file written before box.json recorded CodeUsed
             // holds a code that already reached the box's owner, read from
@@ -1136,6 +1188,13 @@ public sealed class PageServer
             s.CodeUsed = true;
             try { Save(path, s); }
             catch (Exception e) { log("could not record that the access code was already in use: " + e.Message); }
+        }
+        else if (noKey)
+        {
+            // Without the write the key holds until the program stops, and a
+            // browser that has it then gives the code again.
+            try { Save(path, s); }
+            catch (Exception e) { log("could not save the key of the page's cookie: " + e.Message); }
         }
         return s;
     }
