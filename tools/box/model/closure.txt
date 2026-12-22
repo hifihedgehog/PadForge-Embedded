@@ -443,7 +443,6 @@ PadForge.App/Search/SearchSources.cs
 PadForge.App/Services/Automation/Assistant/AssistantCalls.cs
 PadForge.App/Services/Automation/Assistant/AssistantScan.cs
 PadForge.App/Services/Automation/Assistant/AssistantToolWords.cs
-PadForge.App/Services/Automation/Assistant/AssistantTools.cs
 PadForge.App/Services/Automation/AutomationDevices.cs
 PadForge.App/Services/Automation/AutomationReadScrub.cs
 PadForge.App/Services/Automation/Web/TunnelClient.cs
