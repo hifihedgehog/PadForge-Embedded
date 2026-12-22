@@ -65,6 +65,8 @@
 // (HidCheck.cs).
 // --presets makes Controller Presets' preset of each connected HID device and
 // checks it against the kernel's own ids and descriptor (PresetCheck.cs).
+// With --link, it ends Bluetooth controllers' links through PadForge's own
+// callers against a stand-in for BlueZ and stops there (LinkCheck.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -109,6 +111,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--cards") return CardsCheck.Run(args);
         if (args.Length > 0 && args[0] == "--hid") return HidCheck.Run(args);
         if (args.Length > 0 && args[0] == "--presets") return PresetCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--link") return LinkCheck.Run(args);
         if (args.Length < 1)
         {
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");

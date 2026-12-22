@@ -255,9 +255,53 @@ namespace PadForge.Common.Input
         /// writes in hid_uevent, drivers/hid/hid-core.c 2940). hidapi finds
         /// the device through udev as the node's parent in the hid
         /// subsystem, and the node's sysfs folder names that parent device
-        /// (drivers/hid/hidraw.c 628). Null for a path that is no hidraw
-        /// node, or when the line cannot be read.</summary>
-        internal static int? BusOf(string path) => HidIdOf(path)?.Bus;
+        /// (drivers/hid/hidraw.c 628). A pad SDL reads through evdev has its
+        /// event node for a path, and its bus is the input device's own
+        /// (<see cref="InputFile"/>), which a HID device's inputs take from
+        /// the HID device (drivers/hid/hid-input.c 2116). Null for any other
+        /// path, or when the file cannot be read.</summary>
+        internal static int? BusOf(string path)
+            => HidIdOf(path)?.Bus ?? (InputFile(path, "id/bustype") is string text && Hex(text) is uint bus ? (int)bus : null);
+
+        /// <summary>The device's own name for itself on its link, which on
+        /// Bluetooth is its address: the HID_UNIQ line of a hidraw node's
+        /// device (hid_uevent, drivers/hid/hid-core.c 2950), or an event
+        /// node's uniq file. BlueZ gives it to the kernel as it makes the
+        /// device (src/shared/uhid.c 417-427 at 5.82), as the kernel's own
+        /// HIDP does (net/bluetooth/hidp/core.c 809-810). Null for any other
+        /// path, or when there is none.</summary>
+        internal static string UniqOf(string path)
+        {
+            string uniq = null;
+            if (NumberOf(path) is string number)
+            {
+                try
+                {
+                    foreach (string line in File.ReadAllText("/sys/class/hidraw/hidraw" + number + "/device/uevent").Split('\n'))
+                        if (line.StartsWith("HID_UNIQ=", StringComparison.Ordinal)) uniq = line.Substring(9);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            else uniq = InputFile(path, "uniq");
+            return string.IsNullOrEmpty(uniq) ? null : uniq;
+        }
+
+        /// <summary>A file of the input device behind an event node's path,
+        /// /dev/input/event and its digits, with its line's end taken off, or
+        /// null. The kernel gives each input device its bus in id/bustype, in
+        /// hex, and its uniq in a file of that name (drivers/input/input.c
+        /// 1449-1459 and 1253-1267).</summary>
+        static string InputFile(string path, string file)
+        {
+            const string Node = "/dev/input/event";
+            if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
+            for (int i = Node.Length; i < path.Length; i++)
+                if (path[i] < '0' || path[i] > '9') return null;
+            try { return File.ReadAllText("/sys/class/input/event" + path.Substring(Node.Length) + "/device/" + file).TrimEnd('\n'); }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
 
         /// <summary>The three numbers of the same line: the bus, the vendor
         /// and the product (hid_uevent writes "%04X:%08X:%08X").</summary>

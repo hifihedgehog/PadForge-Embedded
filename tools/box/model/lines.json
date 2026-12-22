@@ -81,6 +81,13 @@
     "parts": [
       {
         "first": 1,
+        "last": 134
+      },
+      {
+        "text": "            // The box: a pad SDL reads through evdev has no serial on Bluetooth,\n            // so its address is the one the kernel holds for its path, and a Low\n            // Energy pad's device node is BlueZ's device (BoxLink.cs).\n            serial = global::BoxModel.BoxLink.SerialOf(devicePath, serial);\n            if (TryDisconnect(serial))\n                return true;\n            return TryCycleBthDevNodes(global::BoxModel.BoxLink.LowEnergyNodes(serial, bthInstanceIds));"
+      },
+      {
+        "first": 138,
         "last": 438
       },
       {
@@ -88,14 +95,62 @@
       },
       {
         "first": 515,
+        "last": 722
+      },
+      {
+        "text": "            // 723-755: the walk of Windows' Bluetooth radios with\n            // IOCTL_BTH_DISCONNECT_DEVICE. BlueZ ends the link on the box\n            // (BoxLink.cs).\n            return global::BoxModel.BoxLink.Disconnect(address);"
+      },
+      {
+        "first": 756,
+        "last": 757
+      },
+      {
+        "text": "        // 758-778: the imports of that walk, which the box does not make."
+      },
+      {
+        "first": 779,
+        "last": 832
+      },
+      {
+        "text": "        // 833-838: the box has no XInput, so each slot answers as an empty one\n        // does, ERROR_DEVICE_NOT_CONNECTED. An Xbox pad on Bluetooth has its own\n        // path there and ends by its address.\n        private static uint XInputGetCapabilitiesEx(uint reserved, uint userIndex,\n            uint flags, out XINPUT_CAPABILITIES_EX caps)\n        {\n            caps = default;\n            return 1167;\n        }\n\n        private static uint XInputPowerOff(uint userIndex) => 1167;"
+      },
+      {
+        "first": 839,
+        "last": 841
+      },
+      {
+        "text": "        // 842-849: the box's device node for a Low Energy pad (BoxLink.cs).\n        private static int CM_Locate_DevNodeW(out uint devInst, string deviceId, uint flags)\n            => global::BoxModel.BoxLink.LocateNode(out devInst, deviceId);\n\n        private static int CM_Disable_DevNode(uint devInst, uint flags) => global::BoxModel.BoxLink.DisableNode(devInst);\n\n        private static int CM_Enable_DevNode(uint devInst, uint flags) => global::BoxModel.BoxLink.EnableNode(devInst);"
+      },
+      {
+        "first": 850,
         "last": 852
       }
     ],
     "check": {
+      "66": "public static bool TryDisconnectDevice(ushort vendorId, ushort productId,",
+      "134": "",
+      "135": "if (TryDisconnect(serial))",
+      "137": "return TryCycleBthDevNodes(bthInstanceIds);",
+      "138": "        }",
       "421": "private static async System.Threading.Tasks.Task<bool> TrySwitch2PowerOffAsync(string serial)",
       "439": "// Discovery is by CONNECTED LE device",
       "514": "            return any;",
-      "515": "        }"
+      "515": "        }",
+      "722": "",
+      "723": "var findParams = new BLUETOOTH_FIND_RADIO_PARAMS",
+      "755": "return success;",
+      "756": "        }",
+      "758": "[StructLayout(LayoutKind.Sequential)]",
+      "759": "private struct BLUETOOTH_FIND_RADIO_PARAMS",
+      "775": "private static extern bool DeviceIoControl(IntPtr hDevice, uint dwIoControlCode,",
+      "779": "[DllImport(\"kernel32.dll\", SetLastError = true)]",
+      "780": "private static extern bool CloseHandle(IntPtr hObject);",
+      "833": "[DllImport(\"xinput1_4.dll\", EntryPoint = \"#108\")]",
+      "838": "private static extern uint XInputPowerOff(uint userIndex);",
+      "842": "[DllImport(\"cfgmgr32.dll\", CharSet = CharSet.Unicode)]",
+      "849": "private static extern int CM_Enable_DevNode(uint devInst, uint flags);",
+      "850": "",
+      "852": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -9085,6 +9140,32 @@
       "324": "if (_readEvent.WaitOne(100)) break;",
       "331": "if (!SonyHeadsetHid.GetOverlappedResult(_handle, overlappedPtr, out bytes, false))",
       "576": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "HidppHaptics.cs",
+    "source": "PadForge.App/Common/Input/HidppHaptics.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 195
+      },
+      {
+        "text": "            // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n            => BoundaryHidWrite.BusOf(path) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                : path != null && path.IndexOf(\"00001812-0000-1000-8000-00805f9b34fb\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 197,
+        "last": 774
+      }
+    ],
+    "check": {
+      "6": "namespace PadForge.Common.Input",
+      "195": "public static bool IsBluetoothPath(string path)",
+      "196": "=> path != null && path.IndexOf(\"00001812-0000-1000-8000-00805f9b34fb\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "198": "public static int TimeoutMs(bool bluetooth) => bluetooth ? 700 : 300;",
+      "774": "}"
     },
     "prefix": "",
     "suffix": ""

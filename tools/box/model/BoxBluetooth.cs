@@ -366,6 +366,11 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
                     DeviceChanged(path, props);
             if (!Bool(adapter, "Powered")) await TurnOnAsync(_adapter, "Powered");
             if (!Bool(adapter, "Pairable")) await TurnOnAsync(_adapter, "Pairable");
+            // A Low Energy pad a box held off as it ended (BoxLink.cs).
+            foreach (var (path, ifaces) in objects)
+                if (ifaces.TryGetValue(DeviceIface, out var props) && BoxLink.LeftBlocked(Bool(props, "Blocked"), Bool(props, "Paired"),
+                    Bool(props, "Trusted"), props.TryGetValue("UUIDs", out var u) && u.Type == VariantValueType.Array ? u.GetArray<string>() : null))
+                    await UnblockAsync(path);
             try
             {
                 await _bus.CallMethodAsync(Call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", "os", AgentPath, Capability));
@@ -382,6 +387,19 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         catch (Exception e)
         {
             Lost(Why(e));
+        }
+    }
+
+    async Task UnblockAsync(string path)
+    {
+        try
+        {
+            await SetAsync(path, DeviceIface, "Blocked", false);
+            BoxCore.Line("bluetooth: a Low Energy controller may connect again");
+        }
+        catch (DBusErrorReplyException e)
+        {
+            BoxCore.Line("bluetooth: Blocked off, " + Word(e.ErrorName));
         }
     }
 

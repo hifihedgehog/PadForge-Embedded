@@ -170,12 +170,23 @@ namespace BoxModel
         /// they stay out of it. BoxWii prints that pairing's steps. Voice
         /// macros tell how much each microphone gave every 5 s
         /// (VoiceMacroService.cs 928-935), which would write to the card for
-        /// as long as the box listens, so that line stays out too.</summary>
+        /// as long as the box listens, so that line stays out too. The lines
+        /// about ending a pad's Bluetooth link give its serial, which is its
+        /// address (InputManager.Step2.UpdateInputStates.cs 806-833,
+        /// AudioPassthroughService.cs 3768), so the box prints them without
+        /// it.</summary>
         private static void Diagnostic(string line)
         {
-            if (line != null && !line.StartsWith("WIIPAIR ", StringComparison.Ordinal)
-                && !line.StartsWith("VOICE capture stats:", StringComparison.Ordinal))
-                s_line("DIAG " + line.TrimEnd());
+            if (line == null || line.StartsWith("WIIPAIR ", StringComparison.Ordinal)
+                || line.StartsWith("VOICE capture stats:", StringComparison.Ordinal)) return;
+            if (line.StartsWith("QUICKCHARGE ", StringComparison.Ordinal) || line.StartsWith("SINK dual-link ", StringComparison.Ordinal))
+            {
+                const string Mark = "serial=";
+                int at = line.IndexOf(Mark, StringComparison.Ordinal);
+                int end = at < 0 ? -1 : line.IndexOf(' ', at);
+                if (at >= 0) line = line.Substring(0, at) + Mark + "(left out)" + (end < 0 ? "" : line.Substring(end));
+            }
+            s_line("DIAG " + line.TrimEnd());
         }
 
         /// <summary>The native libraries asked for that the box could not
