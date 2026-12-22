@@ -431,9 +431,48 @@ s=$(get "$local_host" "/?code=")
 echo "  an empty field: $s, a form $(has '<form action="/" method="get">' "$t/body")"
 
 # A box whose code has opened the page hands it over on the setup view only
-# while it has had no network since it was switched on.
+# while it has had no network since it was switched on. That join also opens
+# the first visit again, for a phone that closed the setup view, and a visit
+# with the code or with the cookie's key ends it.
+# visits: what the plain address then gives a browser with no cookie, on
+# the second address, which stands in for the new network's.
+visits() {
+    local s1 v s2
+    addr=10.42.0.2
+    s1=$(get "10.42.0.2:$port" /)
+    v=$(has '<title>Access Code</title>' "$t/body")
+    s2=$(get "10.42.0.2:$port" /first-visit)
+    echo "  the plain address: $s1, the first-visit view $v, /first-visit $s2, code in it $(has "$c" "$t/body")"
+}
+for h in true "" '"false"'; do
+    addr=10.42.0.1
+    echo "code used, had_network ${h:-left out}: $(joins "$h"), code used: $(used)"
+    visits
+done
+for way in "the code" "the cookie's key"; do
+    addr=10.42.0.1
+    echo "code used, had_network false: $(joins false), code used: $(used), mode $(stat -c %a "$state")"
+    printf true > "$t/had"
+    visits
+    if [ "$way" = "the code" ]; then
+        s=$(get "10.42.0.2:$port" "/?code=$c")
+    else
+        s=$(get "10.42.0.2:$port" / GET send "$t/jar")
+    fi
+    echo "  a visit with $way: $s, the page $(has '<title>PadForge</title>' "$t/body"), code used: $(used)"
+    visits
+done
 addr=10.42.0.1
-for h in true false "" '"false"'; do echo "code used, had_network ${h:-left out}: $(joins "$h")"; done
+echo "code used again, had_network true: $(joins true), code used: $(used)"
+# The window outlasts a power cut between the join and the visit.
+joins false > /dev/null
+kill -KILL "$pid" 2> /dev/null
+wait "$pid" 2> /dev/null
+start || exit 1
+echo "a join with had_network false, then the program killed and started: code used: $(used)"
+visits
+echo "  a visit with the code: $(get "10.42.0.2:$port" "/?code=$c"), code used: $(used)"
+visits
 addr=127.0.0.1
 
 # A browser let in while the cookie still held the code itself.

@@ -82,7 +82,10 @@ public sealed class PageServer
         public string Profile { get; set; }
         public string Code { get; set; }
         /// <summary>True once the code has opened the page. Until then every
-        /// join on the setup view hands the code over (HandsOver).</summary>
+        /// join on the setup view hands the code over (HandsOver), and so
+        /// does a visit to the plain address (FirstVisit). A join that hands
+        /// it over on a box just switched on sets this false again
+        /// (OpenFirstVisitAgain).</summary>
         public bool CodeUsed { get; set; }
         /// <summary>What the page's cookie holds: 32 random bytes in hex
         /// digits, made once. A browser that sends it is in, however many
@@ -619,6 +622,7 @@ public sealed class PageServer
         if (HandsOver(a.RootElement))
         {
             _log("setup: the helper took a join, and its answer carried the access code");
+            OpenFirstVisitAgain();
             string code = _saved.Code;
             await Text(res, 200, "application/json",
                 JsonSerializer.Serialize(new { accepted = true, code, address = page + "?code=" + code }));
@@ -646,6 +650,27 @@ public sealed class PageServer
         }
         return answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("had_network", out var had)
             && had.ValueKind == JsonValueKind.False;
+    }
+
+    /// <summary>Counts the code as not used, so that the next visit to the
+    /// page's plain address hands it over as on a new box
+    /// (<see cref="FirstVisit"/>), until a browser that is in opens the page
+    /// (<see cref="MarkCodeUsed"/>). A phone can close the setup view as
+    /// soon as the access point goes, before its reader has the code or the
+    /// address. The box is on a network by then, so neither the setup view
+    /// nor a restart would show the code again. This comes before the join's
+    /// answer, since a power cut can follow it at any moment. A join that
+    /// then fails brings the access point back, in the hands of the person
+    /// who switched the box on.</summary>
+    void OpenFirstVisitAgain()
+    {
+        lock (_saved)
+        {
+            if (!_saved.CodeUsed) return;
+            _saved.CodeUsed = false;
+            try { Save(_o.StateFile, _saved); }
+            catch (Exception e) { _log("could not record that the next visit gets the access code: " + e.Message); }
+        }
     }
 
     /// <summary>Reads a request's body into <paramref name="body"/> and
@@ -731,7 +756,8 @@ public sealed class PageServer
 
     /// <summary>The first visit,
     /// for a box set up through Raspberry Pi Imager or by a
-    /// cable, which never opens the setup network. Until the code has
+    /// cable, which never opens the setup network, and for a phone whose
+    /// setup view closed with the code on it. Until the code has
     /// opened the page once (CodeUsed), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
     /// and the address that carries it, as the setup view's join answers.
