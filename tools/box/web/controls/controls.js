@@ -2854,7 +2854,25 @@
         E943: { symbol: "Braces24", ink: [2, 0, 30, 30] },         // Code
         E8EC: { symbol: "Tag24", ink: [0, 0, 30, 30] },            // Tag, the Mapping Annotations button
         E711: { symbol: "Dismiss24", ink: [3.8, 3.8, 28.2, 28.2] }, // Cancel, a theme file's Remove
-        E7BA: { symbol: "Warning24", ink: [0, 0, 30, 30] }         // Warning, the hiding flyout's
+        E7BA: { symbol: "Warning24", ink: [0, 0, 30, 30] },        // Warning, the hiding flyout's
+        // The media and browser keys of a keyboard's picture (MediaGlyph,
+        // KBMPreviewView.xaml.cs 551-572).
+        E74F: { symbol: "SpeakerMute24", ink: [0, 4, 27.7, 28] },  // Mute
+        E993: { symbol: "Speaker124", ink: [0, 4, 20, 28] },       // Volume1, Volume Down
+        E995: { symbol: "Speaker224", ink: [0, 1.86, 32, 30.14] }, // Volume3, Volume Up
+        E768: { symbol: "Play24", ink: [8, 2, 28, 30] },           // Play
+        E71A: { symbol: "Stop24", ink: [2, 2, 30, 30] },           // Stop
+        E892: { symbol: "Previous24", ink: [4, 4, 28, 28] },       // Previous
+        E893: { symbol: "Next24", ink: [4, 4, 28, 28] },           // Next
+        E8EF: { symbol: "Calculator24", ink: [4, 0, 26, 32] },     // Calculator
+        E715: { symbol: "Mail24", ink: [0, 6, 32, 26] },           // Mail
+        E8B7: { symbol: "Folder24", ink: [4, 0, 30, 32] },         // Folder, File Browser
+        E721: { symbol: "Search24", ink: [0, 0, 32, 32] },         // Search
+        E80F: { symbol: "Home24", ink: [1.3, 2.58, 30.7, 30] },    // Home
+        E72B: { symbol: "ArrowLeft24", ink: [0.09, 1.3, 32, 30.7] }, // Back
+        E72A: { symbol: "ArrowRight24", ink: [0, 1.3, 31.91, 30.7] }, // Forward
+        E72C: { symbol: "ArrowClockwise24", ink: [0, 0, 32, 32] }, // Refresh
+        E734: { symbol: "Star24", ink: [0, 0, 32, 32] }            // FavoriteStar
     };
 
     // The box an outline from symbols.js inks: its end points, and the

@@ -298,6 +298,15 @@
 .rig-well.on { fill: var(--EmberBrush); }
 .rig-cross { stroke: var(--ControlStrokeColorDefaultBrush); stroke-width: 0.5; opacity: 0.5; }
 .rig-dot, .rig-fill, .rig-arrow { fill: var(--EmberBrush); }
+.rig-dot, .rig-fill, .rig-way, .rig-cross { pointer-events: none; }
+/* Under the pointer a control's edge and arrow take the accent's light
+   color, and while its row records the flash's (ControllerSchematicView.xaml.cs
+   47-48, 375-376, 750-753). */
+.rig-pick { cursor: pointer; }
+.rig-pick.hover { stroke: var(--EmberLightColor); }
+.rig-pick.flash { stroke: var(--EmberFlashColor); }
+.rig-turn, .rig-arrow.hover { fill: var(--EmberLightColor); }
+.rig-turn.flash, .rig-arrow.flash { fill: var(--EmberFlashColor); }
 .rig-glow-color { flood-color: var(--EmberBrush); flood-opacity: 0.5; }
 .rig-label, .rig-num {
     fill: var(--TextFillColorSecondaryBrush);
@@ -305,7 +314,17 @@
     font-variant-numeric: tabular-nums;
 }
 .rig-label { font-size: 12px; dominant-baseline: text-before-edge; }
-.rig-num { font-size: 9px; text-anchor: middle; dominant-baseline: central; }
+.rig-num { font-size: 9px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+
+/* The 2D view's controls (flat-preview.js) over its drawing, which keeps its
+   own order under the legend, the ring and the buttons. Only a control's
+   outline takes the pointer, with the hand over it
+   (ControllerModel2DView.xaml.cs 451-482). A finger's dot has a white line
+   (643-662). */
+.pv-stage > .pf-pad { isolation: isolate; }
+.pf-pad svg.flat-picks { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+.flat-pick { fill: transparent; pointer-events: all; cursor: pointer; }
+.flat-finger { stroke: #FFFFFF; }
 
 /* The card's head row (HeadRowPanel, LeadingMinWidth 220, Gap 8;
    PadPage.xaml 2981-3235): the leading part, centered, and the trailing

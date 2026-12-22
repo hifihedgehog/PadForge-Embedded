@@ -57,6 +57,7 @@
     --EmberCurveColor: #F2652A;                        /* App.xaml 110 */
     --EmberCurveHotColor: #FF9D5D;                     /* App.xaml 111 */
     --EmberDotGlowColor: #FF8228;                      /* App.xaml 112 */
+    --EmberCalloutColor: #E87A2E;                      /* App.xaml 113 */
     /* The title bar's warmth, the accent at 0x66 on Dark and 0x38 on Light
        to clear (EmberTheme.cs 158 and 635-648): its first stop and its
        last, as the box sends the brush. */

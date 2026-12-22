@@ -108,6 +108,11 @@ DEFAULT = [
     # Extras: ECF0 WiredUSB, a plug, on Plugins' tile and badge
     # (ExtrasPage.xaml 527 and 3676), which UsbPlug24 stands in for.
     "UsbPlug24",
+    # The media and browser keys of a keyboard's picture (MediaGlyph,
+    # KBMPreviewView.xaml.cs 551-572): E74F, E993, E768, E71A, E892, E893,
+    # E8EF, E715, E80F and E734. The rest of its glyphs are above.
+    "SpeakerMute24", "Speaker124", "Play24", "Stop24", "Previous24", "Next24",
+    "Calculator24", "Mail24", "Home24", "Star24",
 ]
 
 

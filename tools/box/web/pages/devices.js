@@ -2774,40 +2774,18 @@
         v.el.classList.toggle("held", it.IsPressed === true);
     }
 
-    // MousePreviewControl (MousePreviewControl.xaml.cs) over MouseGlyph
-    // (MouseGlyph.cs) and MouseArt (MouseArt.g.cs): the mouse's art on a
-    // canvas of the art's width and its height and 6, each control an
-    // art layer used as an alpha mask over a flat fill, the movement ring
-    // and its dot, the scroll arrows, then the art's own line-work over
-    // all. Its grays are a set for each ground, which pages/devices.css
-    // holds and the page's theme picks (MousePreviewControl.xaml.cs 22-39
-    // and 90-116, MouseGlyph.cs 121-124). A held control and a moving dot are
-    // the cold input color, and the dot and the arrows carry its glow,
-    // blur 8 at 0.45 (ThemeLook.InputGlow), while lit.
-    var MOUSE = {
-        W: 211.6667, H: 296.3333, CX: 108.205, WHEEL_TOP: 29.209, WHEEL_BOTTOM: 88.126,
-        BODY_TOP: 14.230, BODY_BOTTOM: 287.096, MOVE: 62,
-        layers: [
-            ["body", "mouse_body.png", [28.206, 14.230, 159.998, 272.866]],
-            ["lmb", "mouse_lmb.png", [36.443, 8.488, 70.389, 167.015]],
-            ["rmb", "mouse_rmb.png", [109.577, 8.488, 70.639, 167.015]],
-            ["wheel", "mouse_wheel.png", [94.351, 29.209, 27.706, 58.917]],
-            ["x1", "mouse_sideupper.png", [19.469, 94.118, 11.482, 40.693]],
-            ["x2", "mouse_sidelower.png", [18.970, 136.808, 9.485, 39.694]]
-        ]
-    };
-    MOUSE.MOVE_TOP = MOUSE.BODY_TOP + (MOUSE.BODY_BOTTOM - MOUSE.BODY_TOP) * 0.72 - MOUSE.MOVE / 2;
-
+    // MousePreviewControl (MousePreviewControl.xaml.cs): PadForge's one mouse
+    // drawing (mouse-glyph.js) on a canvas of the art's width and its height
+    // and 6. A held control and a moving dot are the cold input color, and
+    // the dot and the arrows carry its glow, blur 8 at 0.45
+    // (ThemeLook.InputGlow), while lit.
     function mousePicture() {
-        var p = { lit: {} };
+        var p = { lit: {} }, glyph = window.BoxMouseGlyph;
         p.el = S.h("div", "dv-mouse");
         p.el.setAttribute("role", "img");
         p.el.setAttribute("aria-label", W.Devices_Mouse);
-        var s = svgEl("svg", { viewBox: "0 0 " + MOUSE.W + " " + (MOUSE.H + 6), "aria-hidden": "true", focusable: "false" }, p.el);
+        var s = svgEl("svg", { viewBox: "0 0 " + glyph.art.W + " " + (glyph.art.H + 6), "aria-hidden": "true", focusable: "false" }, p.el);
         var defs = svgEl("defs", null, s);
-        var shell = svgEl("linearGradient", { id: "dv-mouse-shell", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-        svgEl("stop", { offset: 0, "class": "dm-shell-top" }, shell);
-        svgEl("stop", { offset: 1, "class": "dm-shell-foot" }, shell);
         var glow = svgEl("filter", { id: "dv-mouse-glow", x: "-100%", y: "-100%", width: "300%", height: "300%",
             "color-interpolation-filters": "sRGB" }, defs);
         svgEl("feGaussianBlur", { "in": "SourceAlpha", stdDeviation: 8 / 3, result: "b" }, glow);
@@ -2816,32 +2794,8 @@
         var merge = svgEl("feMerge", null, glow);
         svgEl("feMergeNode", { "in": "g" }, merge);
         svgEl("feMergeNode", { "in": "SourceGraphic" }, merge);
-        // A layer is painted by a URL or by one of the sheet's gray classes.
-        function layer(key, file, r, paint) {
-            var id = "dv-mouse-mask-" + key;
-            var mask = svgEl("mask", { id: id, maskUnits: "userSpaceOnUse", x: r[0], y: r[1], width: r[2], height: r[3] }, defs);
-            mask.style.maskType = "alpha";
-            svgEl("image", { href: "/img/2DModels/MOUSE/" + file, x: r[0], y: r[1], width: r[2], height: r[3], preserveAspectRatio: "none" }, mask);
-            var a = { x: r[0], y: r[1], width: r[2], height: r[3], mask: "url(#" + id + ")" };
-            if (/^url\(/.test(paint)) a.fill = paint;
-            else a["class"] = paint;
-            return svgEl("rect", a, s);
-        }
-        MOUSE.layers.forEach(function (l) {
-            var paint = l[0] === "body" ? "url(#dv-mouse-shell)" : l[0] === "wheel" ? "dm-wheel" : "dm-button";
-            p[l[0]] = layer(l[0], l[1], l[2], paint);
-        });
-        var cx = MOUSE.CX, half = MOUSE.MOVE / 2, ringC = MOUSE.MOVE_TOP + half;
-        svgEl("circle", { cx: cx, cy: ringC, r: half - 0.6, fill: "rgba(0, 0, 0, 0.1176)", "class": "dm-dim-line", "stroke-width": 1.2 }, s);
-        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) {
-            svgEl("line", { x1: cx + d[0] * half * 0.76, y1: ringC + d[1] * half * 0.76, x2: cx + d[0] * half * 0.98,
-                y2: ringC + d[1] * half * 0.98, "class": "dm-dim-line", "stroke-width": 1.1 }, s);
-        });
-        p.dot = svgEl("circle", { cx: cx, cy: ringC, r: 5, "class": "dm-dot" }, s);
-        var wt = MOUSE.WHEEL_TOP, wb = MOUSE.WHEEL_BOTTOM;
-        p.up = svgEl("polygon", { points: [cx, wt + 5, cx - 4.5, wt + 12, cx + 4.5, wt + 12].join(" "), "class": "dm-dim" }, s);
-        p.down = svgEl("polygon", { points: [cx, wb - 5, cx - 4.5, wb - 12, cx + 4.5, wb - 12].join(" "), "class": "dm-dim" }, s);
-        layer("line", "mouse_line.png", [0, 0, MOUSE.W, MOUSE.H], "dm-dim");
+        var parts = glyph.build(s, defs, false);
+        Object.keys(parts).forEach(function (k) { p[k] = parts[k]; });
         p.key = null;
         return p;
     }
@@ -2858,15 +2812,15 @@
         var key = [held(0), held(1), held(2), held(3), held(4), mx, my, scroll].join(",");
         if (p.key === key) return;
         p.key = key;
-        var cold = "var(--ColdInputBrush)";
+        var cold = "var(--ColdInputBrush)", ART = window.BoxMouseGlyph.art;
         p.lmb.style.fill = held(0) ? cold : "";
         p.rmb.style.fill = held(2) ? cold : "";
         p.wheel.style.fill = held(1) ? cold : "";
         p.x1.style.fill = held(3) ? cold : "";
         p.x2.style.fill = held(4) ? cold : "";
-        var half = MOUSE.MOVE / 2, deflect = half - 8;
-        p.dot.setAttribute("cx", MOUSE.CX + mx * deflect);
-        p.dot.setAttribute("cy", MOUSE.MOVE_TOP + half - my * deflect);
+        var deflect = ART.MOVE / 2 - 8;
+        p.dot.setAttribute("cx", ART.CX + mx * deflect);
+        p.dot.setAttribute("cy", ART.CY - my * deflect);
         var moving = Math.abs(mx) > 0.01 || Math.abs(my) > 0.01;
         p.dot.style.fill = moving ? cold : "";
         if (moving) p.dot.setAttribute("filter", "url(#dv-mouse-glow)");
@@ -2877,7 +2831,7 @@
                 e.style.fill = cold;
                 e.setAttribute("opacity", 0.3 + 0.7 * strength);
                 var k = 1 + 0.4 * strength;
-                e.setAttribute("transform", "translate(" + MOUSE.CX + " " + y + ") scale(" + k + ") translate(" + (-MOUSE.CX) + " " + (-y) + ")");
+                e.setAttribute("transform", "translate(" + ART.CX + " " + y + ") scale(" + k + ") translate(" + (-ART.CX) + " " + (-y) + ")");
                 e.setAttribute("filter", "url(#dv-mouse-glow)");
             } else {
                 e.style.fill = "";
@@ -2886,8 +2840,8 @@
                 e.removeAttribute("filter");
             }
         }
-        arrow(p.up, scroll > 0.01, MOUSE.WHEEL_TOP + 9);
-        arrow(p.down, scroll < -0.01, MOUSE.WHEEL_BOTTOM - 9);
+        arrow(p.up, scroll > 0.01, ART.WHEEL_TOP + 9);
+        arrow(p.down, scroll < -0.01, ART.WHEEL_BOTTOM - 9);
     }
 
     // Listens to each object of the card's lists, once for each list the

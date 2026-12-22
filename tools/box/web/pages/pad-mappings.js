@@ -8,11 +8,11 @@
 // and its ember floor, the slot's own controller in the view ApplyViewMode
 // picks (PadPage.xaml.cs 869-939). That is the raw controls of an Extended
 // slot without art of its own (schematic.js), the sliders and keys of a MIDI
-// slot (midi-preview.js), and otherwise the
-// controller's model, PadForge's 2D art through its layout_view.js or the
-// 3D model through viewer3d.js, with the 2D/3D toggle. The view and its pose
-// follow the pad's own members, as PadForge's views bind the pad. The
-// keyboard and mouse and the VR views are not ported, and their ground
+// slot (midi-preview.js), the keyboard and mouse of a Keyboard + Mouse slot
+// (kbm-preview.js), and otherwise the controller's model, PadForge's 2D art
+// through its layout_view.js or the 3D model through viewer3d.js, with the
+// 2D/3D toggle. The view and its pose follow the pad's own members, as
+// PadForge's views bind the pad. The VR view is not ported, and its ground
 // stays empty.
 // Under the picture stand the line a recording shows and the bar of the
 // picked control with its row's lines (3650-3820).
@@ -99,6 +99,11 @@
         Preview_DPad: "D-Pad",                       // 4020
         Preview_CCOutputs: "CC Outputs",             // 4016
         Preview_NoteOutputs: "Note Outputs",         // 4017
+        Pad_MouseMovement: "Mouse Movement",         // 2596
+        Pad_ScrollUp: "Up",                          // 2597
+        Pad_ScrollDown: "Down",                      // 2598
+        Pad_ScrollLeft: "Left",                      // 2599
+        Pad_ScrollRight: "Right",                    // 2600
         Pad_Triggers: "Triggers",                    // 1903
         Menu_Host_LeftStick: "Left Stick",           // 5213
         Menu_Host_RightStick: "Right Stick",         // 5214
@@ -467,18 +472,20 @@
         this.toggle.addEventListener("click", onToggle);
         // Whether a click on a control of this picture reaches the page to
         // record for its row (OnModelRecordRequested, PadPage.xaml.cs
-        // 1680-1697): the 3D view's does (viewing), and a MIDI slot's. The
-        // drawing and the schematic do not yet.
+        // 1680-1697): the page's 3D view's does (viewing), and that of every
+        // picture taken (live).
         this.records = false;
         this.viewing = false;
         this.info = null;
         this.key = "";
         this.pad = null;      // the 2D drawing's box
-        this.drawing = null;  // PadForgeLayoutView.draw's result
+        this.drawing = null;  // PadForgeLayoutView.draw's result, whose controls are live's
         this.scale = 1;
         this.model = null;    // a BoxModel3D view
         this.rig = null;      // a BoxSchematic rig
         this.midi = null;     // a MIDI slot's picture
+        this.kbm = null;      // a Keyboard + Mouse slot's
+        this.live = null;     // the picture that takes clicks, but the 3D view
         this.legend = null;   // the 2D view's legend layer and chips
         this.legendOn = true; // AnnotationsEnabled
         this.legendButton = null;
@@ -523,9 +530,8 @@
         this.legend = null;
         this.legendButton = null;
         if (this.model) { this.model.dispose(); this.model = null; }
-        if (this.midi) { this.midi.dispose(); this.midi = null; }
-        this.drawing = null;
-        this.rig = null;
+        if (this.live) { this.live.dispose(); this.live = null; }
+        this.drawing = this.rig = this.midi = this.kbm = null;
         this.pad = null;
         this.records = false;
         this.viewing = false;
@@ -538,8 +544,20 @@
     View.prototype.pickBounds = function (target) {
         var capsule = touchBounds(this, target);
         if (capsule) return capsule;
-        if (this.midi) return this.midi.pickBounds(target);
+        if (this.live) return this.live.pickBounds(target);
         return this.viewing && this.model ? this.model.pickBounds(target) : null;
+    };
+
+    // Takes the clicks of a picture the page draws: a click on a control
+    // asks to record for its row, and the one that records flashes
+    // (PadPage.xaml.cs 1640-1642). The 2D view's come once the box has said
+    // where its controls are.
+    View.prototype.take = function (live) {
+        var self = this, key = this.key, pad = sec && sec.pad;
+        this.live = live;
+        live.onRecordRequested = function (target) { if (self.key === key && self.onRecord) self.onRecord(target); };
+        live.flash(pad ? pad.CurrentRecordingTarget : null);
+        this.records = true;
     };
 
     // The ring layer's size: the picture's.
@@ -578,6 +596,7 @@
             var view = info.view || "model";
             if (view === "schematic") want = info.schematic ? "schematic" : "none";
             else if (view === "midi") want = info.midi ? "midi" : "none";
+            else if (view === "kbm") want = info.kbm ? "kbm" : "none";
             else if (view === "model") {
                 // Never ask for a drawing without a layout key: the layout
                 // API answers an unknown or missing key with the Xbox 360
@@ -645,15 +664,20 @@
                 }
             });
         } else if (want === "schematic") {
-            this.rig = global.BoxSchematic.create(this.stage, info.schematic);
+            this.take(this.rig = global.BoxSchematic.create(this.stage, info.schematic));
         } else if (want === "midi") {
-            // A click on a slider or a key asks to record for it, and the
-            // one that records flashes (PadPage.xaml.cs 1640-1642).
-            this.midi = global.BoxMidiPreview.output(this.stage, info.midi,
-                { cc: MW.Preview_CCOutputs, notes: MW.Preview_NoteOutputs, name: MW.Pad_View_Picture });
-            this.midi.onRecordRequested = function (target) { if (self.key === key && self.onRecord) self.onRecord(target); };
-            this.midi.flash(pad ? pad.CurrentRecordingTarget : null);
-            this.records = true;
+            this.take(this.midi = global.BoxMidiPreview.output(this.stage, info.midi,
+                { cc: MW.Preview_CCOutputs, notes: MW.Preview_NoteOutputs, name: MW.Pad_View_Picture }));
+        } else if (want === "kbm") {
+            this.take(this.kbm = global.BoxKbmPreview.create(this.stage, info.kbm, {
+                name: MW.Pad_View_Picture,
+                labelOf: function (target) {
+                    var row = rowOfTarget(sec && sec.pad, target);
+                    return row && isText(row.TargetLabel) ? row.TargetLabel : null;
+                },
+                words: { movement: MW.Pad_MouseMovement, up: MW.Pad_ScrollUp, down: MW.Pad_ScrollDown,
+                    left: MW.Pad_ScrollLeft, right: MW.Pad_ScrollRight }
+            }));
         }
         // The 2D/3D button shows on a model's picture only (PadPage.xaml.cs
         // 887-933), and here only where the controller has both.
@@ -687,8 +711,17 @@
         global.PadForgeLayoutView.fetchLayout(info.layout, "", function (layout) {
             if (self.key !== key) return;
             if (info.colorway) layout = withColorway(layout, info.layout, info.colorway);
-            self.drawing = global.PadForgeLayoutView.draw(self.pad, layout);
+            var drawing = self.drawing = global.PadForgeLayoutView.draw(self.pad, layout);
             self.refit();
+            global.BoxFlatPreview.fetchHits(info.layout, function (hits) {
+                if (self.key !== key || self.drawing !== drawing) return;
+                self.take(global.BoxFlatPreview.create(self.stage, self.pad, drawing, hits, {
+                    profileId: function () { return sec && sec.pad ? sec.pad.ProfileId : null; },
+                    repaint: function () { if (self.drawing === drawing && self.pose) self.apply(self.pose); }
+                }));
+                if (self.pose) self.apply(self.pose);
+                if (self.onChange) self.onChange();
+            });
             if (self.legend !== lg) return;
             lg.anchors = legendAnchors(layout);
             self.rebuildLegend();
@@ -1007,14 +1040,14 @@
             var w = this.stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
             var hgt = this.stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
             this.scale = global.PadForgeLayoutView.fit(this.pad, this.drawing.layout, Math.max(w, 10), Math.max(hgt, 10));
-            if (this.pose) applyDrawing(this.drawing, this.scale, this.pose);
+            if (this.pose) applyDrawing(this.drawing, this.scale, this.pose, this.live);
             this.layoutLegend();
         }
         // The page's view follows its host's size itself (SizeChanged,
         // ControllerModelView.xaml.cs 202-208). The ring moves with the
         // picture (PictureHost_SizeChanged, PadPage.xaml.cs 452).
         if (this.model && !this.viewing) this.model.resize();
-        if ((this.viewing || this.midi) && this.onChange) this.onChange();
+        if ((this.viewing || this.live) && this.onChange) this.onChange();
     };
 
     // The pose poseOf reads from the pad, for the drawing, the schematic and
@@ -1023,11 +1056,13 @@
     View.prototype.apply = function (p) {
         this.pose = p;
         if (this.drawing) {
-            applyDrawing(this.drawing, this.scale, p);
+            applyDrawing(this.drawing, this.scale, p, this.live);
+            if (this.live) this.live.apply(p.touchpad);
             this.lightLegend();
         } else if (this.model && !this.viewing) this.model.pose(p);
         else if (this.rig) this.rig.apply(p.raw);
         else if (this.midi) this.midi.apply(p.midi);
+        else if (this.kbm) this.kbm.apply(p.kbm);
     };
 
     // PadForge's picture page (display_client.js: applyState, fill, move):
@@ -1036,21 +1071,22 @@
     // click art rides with its cap here, so a stick held over and pressed
     // lights where the cap is. A cap only touched shows its click art at
     // StickTouchOpacity (SetStickCapVisible, ControllerModel2DView.xaml.cs
-    // 866-879).
-    function applyDrawing(d, scale, s) {
+    // 866-879). Art the pointer or the record flash has is left to it (live,
+    // flat-preview.js).
+    function applyDrawing(d, scale, s, live) {
         var lit = {}, touched = {};
         (s.lit || []).forEach(function (t) { lit[t] = true; });
         (s.touch || []).forEach(function (t) { touched[t] = true; });
         var overlays = d.overlays;
         Object.keys(overlays).forEach(function (target) {
             var img = overlays[target];
-            if (!img.classList.contains("pf-press")) return;
+            if (!img.classList.contains("pf-press") || (live && live.holds(target))) return;
             var shown = !!lit[target] || !!touched[target];
             img.classList.toggle("active", shown);
             img.style.opacity = shown && !lit[target] ? String(STICK_TOUCH_OPACITY) : "";
         });
-        fill(overlays.LeftTrigger, s.lt);
-        fill(overlays.RightTrigger, s.rt);
+        if (!live || !live.holds("LeftTrigger")) fill(overlays.LeftTrigger, s.lt);
+        if (!live || !live.holds("RightTrigger")) fill(overlays.RightTrigger, s.rt);
         var travel = d.layout.stickMaxTravel * scale;
         move(overlays.LeftThumbRing, s.lx, s.ly, travel);
         move(overlays.LeftThumbButton, s.lx, s.ly, travel);
@@ -1085,8 +1121,17 @@
         write(s, "Use2DControllerView", viewWritten);
     }
 
+    // The number of an object the box sent, a new one for each: a board of
+    // a hundred keys is told from the next by it.
+    var stamps = new WeakMap(), stamped = 0;
+    function stampOf(o) {
+        if (!o || typeof o !== "object") return 0;
+        if (!stamps.has(o)) stamps.set(o, ++stamped);
+        return stamps.get(o);
+    }
+
     // The view ApplyViewMode picks for the pad (PadPage.xaml.cs 869-939):
-    // the Keyboard + Mouse and VR previews, which this page does not
+    // a Keyboard + Mouse slot's, a VR slot's, which this page does not
     // draw, a MIDI slot's, the schematic for an Extended slot whose preset has no art of
     // its own (IsExtended, 832-852, by HasDedicatedArt,
     // HMaestroProfileCatalog.cs 987-992), and the controller's model for
@@ -1099,7 +1144,14 @@
     function infoOf(pad) {
         var type = typeOf(pad);
         if (!type) return null;
-        if (type === "KeyboardMouse") return { key: type, view: "kbm" };
+        if (type === "KeyboardMouse") {
+            // What the picture lays out (RebuildLayout and
+            // ApplySurfaceVisibility, KBMPreviewView.xaml.cs 218-235 and
+            // 268-303), which the box works out.
+            var kbm = pad.KbmPicture && pad.KbmPicture.Board ? pad.KbmPicture : null;
+            return { key: [type].concat(kbm ? [stampOf(kbm.Board), stampOf(kbm.Mouse), kbm.KeyboardShown, kbm.MouseShown] : []).join("|"),
+                view: "kbm", kbm: kbm };
+        }
         if (type === "Midi") {
             // What the picture lays out (RebuildLayout, MidiPreviewView.xaml.cs
             // 260-300).
@@ -1158,15 +1210,19 @@
     // The legend's lights read the output sticks and the touchpad's click
     // too (TagLight.AnalogLevel, GetAnnotationButtonState).
     var POSE_MEMBERS = PRESS.concat(["LeftStickTouch", "RightStickTouch", "RawHidOutputSnapshot", "MidiOutputSnapshot",
-        "ThumbLX", "ThumbLY", "ThumbRX", "ThumbRY", "TouchpadClickPressed"]);
+        "ThumbLX", "ThumbLY", "ThumbRX", "ThumbRY", "TouchpadClickPressed",
+        "TouchpadFinger0Down", "TouchpadFinger0X", "TouchpadFinger0Y", "TouchpadFinger1Down", "TouchpadFinger1X", "TouchpadFinger1Y"]);
 
     // What the pictures read from the pad on each frame. The 2D view: the
     // press art, a stick cap's touch (UpdateButtons and SetStickCapVisible,
     // ControllerModel2DView.xaml.cs 802-835 and 872-879), the triggers'
-    // pulls (837-841) and each stick's raw axes over 32767 (843-861). The
+    // pulls (837-841), each stick's raw axes over 32767 (843-861), and the
+    // touchpad's click and fingers (UpdateTouchpadPreview, 670-695). The
     // schematic: the slot's raw output (OnRendering,
     // ControllerSchematicView.xaml.cs 816-914, from 837). A MIDI slot's
-    // picture: what the slot sends (MidiPreviewView.xaml.cs 766).
+    // picture: what the slot sends (MidiPreviewView.xaml.cs 766). A keyboard
+    // and mouse's: what is lit, which the box reads (KBMPreviewView.xaml.cs
+    // 909-1049).
     function poseOf(pad) {
         var touch = [];
         if (pad.LeftStickTouch === true) touch.push("LeftThumbButton");
@@ -1177,8 +1233,12 @@
             lt: +pad.LeftTrigger || 0, rt: +pad.RightTrigger || 0,
             lit: PRESS.filter(function (n) { return pad[n] === true; }),
             touch: touch,
+            touchpad: { click: pad.TouchpadClickPressed === true, fingers: [
+                { down: pad.TouchpadFinger0Down === true, x: +pad.TouchpadFinger0X || 0, y: +pad.TouchpadFinger0Y || 0 },
+                { down: pad.TouchpadFinger1Down === true, x: +pad.TouchpadFinger1X || 0, y: +pad.TouchpadFinger1Y || 0 }] },
             raw: rawOf(pad.RawHidOutputSnapshot),
-            midi: pad.MidiOutputSnapshot || null
+            midi: pad.MidiOutputSnapshot || null,
+            kbm: (pad.KbmPicture && pad.KbmPicture.Shown) || null
         };
     }
 
@@ -1210,17 +1270,22 @@
     // the page's view once the box has sent what it draws from (View.show).
     // The schematic also follows the slot's ExtendedConfig, as PadForge's
     // schematic listens to it (ControllerSchematicView.xaml.cs 129 and
-    // 183-187), and a MIDI slot's picture its MidiConfig (MidiPreviewView.
-    // xaml.cs 171 and 239-242).
+    // 183-187), a MIDI slot's picture its MidiConfig (MidiPreviewView.
+    // xaml.cs 171 and 239-242), and a keyboard and mouse's the box's
+    // KbmPicture, whose Shown moves with what the slot sends.
     function followView() {
         if (!picture || !els) return;
         var pad = sec && sec.pad;
         var type = pad ? typeOf(pad) : null;
-        var cfg = (type === "Extended" ? pad.ExtendedConfig : type === "Midi" ? pad.MidiConfig : null) || null;
+        var cfg = (type === "Extended" ? pad.ExtendedConfig : type === "Midi" ? pad.MidiConfig
+            : type === "KeyboardMouse" ? pad.KbmPicture : null) || null;
         if (cfg !== els.config) {
             stop(els.configOffs);
             els.config = cfg;
-            hear(cfg, "*", followView, els.configOffs);
+            hear(cfg, "*", function (value, prop) {
+                if (prop === "Shown") queuePose();
+                else followView();
+            }, els.configOffs);
         }
         picture.show(infoOf(pad));
         drawTouch();
@@ -6211,7 +6276,8 @@
             // Another surface mode, keyboard or mouse: the table and the bar
             // follow (NotifyKbmSurfacesChanged, PadViewModel.cs 1115-1140).
             schedule("head", "list", "picked");
-        } else if (VIEW_MEMBERS.indexOf(prop) >= 0 || prop === "ExtendedConfig" || prop === "MidiConfig" || prop === "Model3DAppearances") {
+        } else if (VIEW_MEMBERS.indexOf(prop) >= 0 || prop === "ExtendedConfig" || prop === "MidiConfig" || prop === "KbmPicture" ||
+            prop === "Model3DAppearances") {
             // What picks the view and what the 3D view draws from, which it
             // follows itself, and the colorway store the 2D view follows
             // (OnVmPropertyChanged, ControllerModel2DView.xaml.cs 176-184).
@@ -6223,7 +6289,7 @@
             if (picture) paintTouch(picture.touch, prop);
         } else if (prop === "CurrentRecordingTarget") {
             if (picture) flashTouch(picture.touch, value);
-            if (picture && picture.midi) picture.midi.flash(value);
+            if (picture && picture.live) picture.live.flash(value);
             onRecordingTarget(value);
         } else if (prop === "MapAllPromptText") {
             schedule("line");
