@@ -22,6 +22,11 @@
 // longest pass, and whether the poll thread asked anything itself. With
 // --no-bus the bus address names nothing, and nothing may be thrown.
 //
+// CoreCheck --link SDL_LIBRARY --real, with a peer's address on its input,
+// asks the board's own BlueZ instead: a computer that holds a link to this
+// one stands in for the controller's radio, and each
+// caller ends that link in turn. The peer makes it again after each.
+//
 // It prints names, never an address, and fails a case whose log line held
 // one.
 using System.Diagnostics;
@@ -47,6 +52,7 @@ static class LinkCheck
         public string Name, Adapter = Hci0, Service = Classic;
         public long Address;
         public volatile bool Connected = true, Blocked;
+        public bool Down;
         public string Path => Adapter + "/dev_" + Spelled(Address, '_').ToUpperInvariant();
     }
 
@@ -176,22 +182,21 @@ static class LinkCheck
 
     static readonly Blue s_blue = new();
     static readonly List<Made> s_made = new();
-    static readonly List<(string Text, int Thread, bool Pool)> s_lines = new();
+    static readonly List<(string Text, bool Pool)> s_lines = new();
     static int s_failed, s_leaks;
-    static volatile int s_poll;
     static double s_longest;
 
     internal static int Run(string[] args)
     {
         if (args.Length < 2)
         {
-            Console.WriteLine("usage: CoreCheck --link SDL_LIBRARY [--hidraw-only | --no-bus]");
+            Console.WriteLine("usage: CoreCheck --link SDL_LIBRARY [--hidraw-only | --no-bus | --real]");
             return 2;
         }
-        bool noBus = args.Contains("--no-bus");
+        bool noBus = args.Contains("--no-bus"), real = args.Contains("--real");
         if (noBus) Environment.SetEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/bus");
         string bus = Environment.GetEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") ?? "";
-        if (bus.Length == 0 || bus.Contains("system_bus_socket"))
+        if (!real && (bus.Length == 0 || bus.Contains("system_bus_socket")))
         {
             Console.WriteLine("RESULT the check needs a bus of its own in DBUS_SYSTEM_BUS_ADDRESS");
             return 2;
@@ -203,6 +208,7 @@ static class LinkCheck
         try
         {
             if (noBus) NoBus();
+            else if (real) Real();
             else Cases(!args.Contains("--hidraw-only"));
         }
         finally
@@ -237,6 +243,9 @@ static class LinkCheck
         Check("a node's own serial string is its address", BluetoothLinkHelper.TryParseAddress(read, out long own) && own == a.Address);
         Check("the wired pad is no target", !Target(wired) && Target(a) && Target(evdev) && Target(le));
 
+        // A pass before the first case, which makes PadForge's statics.
+        Poll(0.1, null, a);
+
         // BlueZ not running: the bus is there and nobody owns its name.
         a.Pad.IdleDisconnectSeconds = 1;
         Poll(2.5, null, a);
@@ -253,8 +262,8 @@ static class LinkCheck
 
         // Every kind at once, with a BlueZ that takes 1.5 s to answer.
         s_blue.Slow = 1500;
+        down.Record.Down = true;
         Fresh();
-        down.Record.Connected = false;
         evdev.Pad.SerialNumber = "";
         if (!withEvdev) Console.WriteLine("     the evdev pad is a hidraw one in this run");
         var all = new[] { a, b, evdev, wired, unknown, down, second };
@@ -300,14 +309,30 @@ static class LinkCheck
         Case("Quick Charge, a cable into the box", "pad A Disconnect");
 
         // The same edge on a pad that was never on Bluetooth finds no link.
+        wired.Record.Down = true;
         Fresh();
-        wired.Record.Connected = false;
         wired.Pad.QuickChargeEnabled = true;
         wired.State.BatteryPercent = 50;
         Poll(3, at => wired.State.BatteryCharging = at > 1.5, wired);
         Case("Quick Charge, a pad that is only wired", "");
+        wired.Record.Down = false;
         a.Pad.DevicePath = radio;
         a.Pad.QuickChargeEnabled = false;
+
+        // The Low Energy pad's 30 s.
+        Fresh();
+        le.Pad.IdleDisconnectSeconds = 1;
+        start = Environment.TickCount64;
+        Poll(2.5, null, le);
+        le.Pad.IdleDisconnectSeconds = 0;
+        while (Environment.TickCount64 - start < 36000 && le.Record.Blocked) Thread.Sleep(100);
+        Thread.Sleep(200);
+        calls = s_blue.Take();
+        string got = string.Join(", ", calls.Select(c => c.Text));
+        double held = calls.Count == 2 ? (calls[1].At - calls[0].At) / 1000.0 : 0;
+        Check("an idle Low Energy pad: " + got + ", held off " + held.ToString("F1") + " s",
+            got == "Low Energy pad Blocked on, Low Energy pad Blocked off" && held is > 29.5 and < 31);
+        Threads();
 
         // The macro step.
         Fresh();
@@ -326,9 +351,10 @@ static class LinkCheck
         Case("a macro's step, all of them, one offline",
             "Low Energy pad Blocked on, pad A Disconnect, pad B Disconnect, pad on the second adapter Disconnect");
 
-        // The hold on the Low Energy pad ends when PadForge stops.
+        // The hold on the Low Energy pad ends when PadForge stops, on the
+        // thread that stops the engine (InputService.cs 2655), as here.
         BluetoothLinkHelper.ReEnablePendingDevNodes();
-        Case("PadForge stops inside the 30 s", "Low Energy pad Blocked off");
+        Case("PadForge stops inside the 30 s", "Low Energy pad Blocked off", 1);
 
         // The sound's drop, which runs once for each wired path.
         Fresh();
@@ -338,21 +364,73 @@ static class LinkCheck
         Case("the sound's drop behind a wired pad, asked twice", "pad A Disconnect");
         a.Pad.DevicePath = radio;
 
-        // The Low Energy pad's 30 s.
-        Fresh();
-        le.Pad.IdleDisconnectSeconds = 1;
-        start = Environment.TickCount64;
-        Poll(2.5, null, le);
-        le.Pad.IdleDisconnectSeconds = 0;
-        while (Environment.TickCount64 - start < 36000 && le.Record.Blocked) Thread.Sleep(100);
-        Thread.Sleep(200);
-        calls = s_blue.Take();
-        string got = string.Join(", ", calls.Select(c => c.Text));
-        double held = calls.Count == 2 ? (calls[1].At - calls[0].At) / 1000.0 : 0;
-        Check("an idle Low Energy pad: " + got + ", held off " + held.ToString("F1") + " s",
-            got == "Low Energy pad Blocked on, Low Energy pad Blocked off" && held is > 29.5 and < 31);
-        Threads();
         bus.Dispose();
+    }
+
+    // -- A real link --
+
+    static void Real()
+    {
+        if (!BluetoothLinkHelper.TryParseAddress(Console.ReadLine()?.Trim(), out long peer) || peer == 0)
+        {
+            Check("the peer's address on the input", false);
+            return;
+        }
+        var pad = Make("pad", 5, peer, false);
+        var wired = Make("wired pad", 3, peer, false);
+        pad.State.BatteryPercent = 50;
+        Poll(0.1, null, pad);
+
+        Ends("a wired pad, its countdown and a macro's step", false, peer, () =>
+        {
+            wired.Pad.IdleDisconnectSeconds = 1;
+            Poll(3.5, null, wired);
+            Macro(MacroDisconnectTarget.TriggeringDevice, wired);
+        });
+        Ends("the idle countdown", true, peer, () =>
+        {
+            pad.Pad.IdleDisconnectSeconds = 1;
+            Poll(2.5, null, pad);
+            pad.Pad.IdleDisconnectSeconds = 0;
+        });
+        Ends("Quick Charge, power on the Bluetooth pad", true, peer, () =>
+        {
+            pad.Pad.QuickChargeEnabled = true;
+            Poll(3, at => pad.State.BatteryCharging = at > 1.5, pad);
+        });
+        string radio = pad.Pad.DevicePath;
+        Ends("Quick Charge, a cable into the box", true, peer, () => Poll(3, at =>
+        {
+            pad.State.BatteryCharging = at > 1.5;
+            if (at > 1.5) pad.Pad.DevicePath = wired.Node;
+        }, pad));
+        pad.Pad.QuickChargeEnabled = false;
+        pad.Pad.DevicePath = radio;
+        Ends("a macro's step", true, peer, () => Macro(MacroDisconnectTarget.TriggeringDevice, pad));
+        pad.Pad.DevicePath = wired.Node;
+        Ends("the sound's drop behind a wired pad", true, peer, () => Sound(pad));
+        pad.Pad.DevicePath = radio;
+    }
+
+    /// <summary>One caller against a link that is up: whether the link was
+    /// gone within 5 s of it.</summary>
+    static void Ends(string name, bool wanted, long peer, Action caller)
+    {
+        bool Up() => PairBus.AllDevices().Any(d => d.Connected && PairBus.Bytes(d.Address) is { } b && unchecked((long)BoxWii.Value(b)) == peer);
+        var wait = Stopwatch.StartNew();
+        while (!Up() && wait.Elapsed.TotalSeconds < 40) Thread.Sleep(100);
+        if (!Up())
+        {
+            Check(name + " | the peer made no link", false);
+            return;
+        }
+        Fresh();
+        caller();
+        wait.Restart();
+        while (Up() && wait.Elapsed.TotalSeconds < (wanted ? 5 : 1)) Thread.Sleep(20);
+        bool up = Up();
+        Check(name + " | the link is " + (up ? "still up" : "gone") + " | longest pass " + s_longest.ToString("F1") + " ms", up != wanted);
+        Threads();
     }
 
     // -- The callers --
@@ -365,7 +443,6 @@ static class LinkCheck
         s_longest = 0;
         var t = new Thread(() =>
         {
-            s_poll = Environment.CurrentManagedThreadId;
             var clock = Stopwatch.StartNew();
             while (clock.Elapsed.TotalSeconds < seconds)
             {
@@ -392,7 +469,6 @@ static class LinkCheck
         var run = Hidden(typeof(InputManager), "ExecuteDisconnectControllerAction");
         var t = new Thread(() =>
         {
-            s_poll = Environment.CurrentManagedThreadId;
             long from = Stopwatch.GetTimestamp();
             run.Invoke(manager, new object[] { macro, step });
             s_longest = Stopwatch.GetElapsedTime(from).TotalMilliseconds;
@@ -420,16 +496,22 @@ static class LinkCheck
     static bool Target(Made m)
         => BluetoothLinkHelper.IsDisconnectTarget(m.Pad.DevicePath, m.Pad.VendorId, m.Pad.ProdId, m.Pad.SerialNumber);
 
-    /// <summary>Every link up again, no attempt remembered
-    /// (BluetoothLinkHelper's 3 s for each path) and no call held.</summary>
+    /// <summary>Every link up again but the one that is down, every
+    /// countdown at its start, no attempt remembered (BluetoothLinkHelper's
+    /// 3 s for each path) and no call held.</summary>
     static void Fresh()
     {
         lock (s_blue.Records)
             foreach (var r in s_blue.Records)
             {
-                r.Connected = true;
+                r.Connected = !r.Down;
                 r.Blocked = false;
             }
+        foreach (var m in s_made)
+        {
+            m.Pad.LastActiveTick = 0;
+            m.Pad.LastIdleCheckTick = 0;
+        }
         var last = typeof(BluetoothLinkHelper).GetField("_lastAttemptTick", BindingFlags.NonPublic | BindingFlags.Static);
         ((System.Collections.IDictionary)last.GetValue(null)).Clear();
         s_blue.Take();
@@ -437,13 +519,13 @@ static class LinkCheck
 
     // -- What a case found --
 
-    static void Case(string name, string wanted)
+    static void Case(string name, string wanted, int direct = 0)
     {
         string got = string.Join(", ", s_blue.Take().Select(c => c.Text).OrderBy(t => t, StringComparer.Ordinal));
         Check(name + " | BlueZ was asked: " + (got.Length == 0 ? "nothing" : got)
             + " | longest pass " + s_longest.ToString("F1") + " ms", got == wanted);
         if (got != wanted) Console.WriteLine("     wanted: " + (wanted.Length == 0 ? "nothing" : wanted));
-        Threads();
+        Threads(direct);
     }
 
     static void Check(string what, bool passed)
@@ -453,10 +535,12 @@ static class LinkCheck
     }
 
     /// <summary>Which threads wrote the box's lines about a link since the
-    /// last look: each is written by the thread that waited for BlueZ.</summary>
-    static void Threads()
+    /// last look: each is written by the thread that waited for BlueZ, and
+    /// that is a worker's but for the calls a case makes itself
+    /// (direct).</summary>
+    static void Threads(int direct = 0)
     {
-        (string Text, int Thread, bool Pool)[] lines;
+        (string Text, bool Pool)[] lines;
         lock (s_lines)
         {
             lines = s_lines.ToArray();
@@ -464,14 +548,14 @@ static class LinkCheck
         }
         foreach (var kind in lines.GroupBy(l => l.Text))
             Console.WriteLine("     " + kind.Count() + "x " + kind.Key);
-        int own = lines.Count(l => l.Thread == s_poll || !l.Pool);
-        if (own > 0) Check(own + " of them on the poll thread", false);
+        int own = lines.Count(l => !l.Pool);
+        if (own != direct) Check(own + " of them not on a worker thread", false);
     }
 
     static void Line(string text)
     {
         if (text.StartsWith("link:", StringComparison.Ordinal))
-            lock (s_lines) s_lines.Add((text, Environment.CurrentManagedThreadId, Thread.CurrentThread.IsThreadPoolThread));
+            lock (s_lines) s_lines.Add((text, Thread.CurrentThread.IsThreadPoolThread));
         else if (text.StartsWith("DIAG QUICKCHARGE", StringComparison.Ordinal) || text.StartsWith("DIAG SINK dual-link", StringComparison.Ordinal))
             Console.WriteLine("     " + text);
         string bare = text.Replace(":", "").Replace("-", "").Replace("_", "");
@@ -526,6 +610,8 @@ static class LinkCheck
         return made;
     }
 
+    /// <summary>The node of the device with this address that no other
+    /// controller of the check has.</summary>
     static string NodeOf(long address, bool evdev)
     {
         string folder = evdev ? "/sys/class/input" : "/sys/class/hidraw", text = Spelled(address, ':');
@@ -536,7 +622,7 @@ static class LinkCheck
             {
                 string held = evdev ? File.ReadAllText(entry + "/device/uniq").Trim()
                     : File.ReadLines(entry + "/device/uevent").FirstOrDefault(l => l.StartsWith("HID_UNIQ=", StringComparison.Ordinal))?[9..];
-                if (held == text && File.Exists(node)) return node;
+                if (held == text && File.Exists(node) && !s_made.Any(m => m.Node == node)) return node;
             }
             catch (IOException)
             {
