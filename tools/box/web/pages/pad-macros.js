@@ -2397,9 +2397,9 @@
     // line is too narrow, and its remove (InputChipRemove, 148-155). The
     // macro builds the list anew on each read (MacroItem.cs 1556-1611), so
     // an input has no identity to be asked by. The page names the one it
-    // removes by its place in the list and its words, and the box runs that
-    // input's RemoveCommand (model/PageRoot.Macros.cs).
-    function inputChip(src, macro, item, at) {
+    // removes by its place in the list, its words and the list's length, and
+    // the box runs that input's RemoveCommand (model/PageRoot.Macros.cs).
+    function inputChip(src, macro, item, at, count) {
         var chip = h("span", "macros-chip");
         el("span", "macros-chip-words", item.Label == null ? "" : String(item.Label), chip);
         var rm = h("button", "ui-button quiet-reset macros-path-button macros-chip-remove");
@@ -2407,7 +2407,7 @@
         rm.title = SW.Macro_RemoveTriggerInput;
         rm.setAttribute("aria-label", SW.Macro_RemoveTriggerInput);
         rm.appendChild(strokeIcon("M 3,3 L 9,9 M 9,3 L 3,9", 1.3, false, 12));
-        chip.appendChild(K.commandButton(src, rm, macro, "TriggerInputItems.Remove", { Index: at, Label: item.Label }));
+        chip.appendChild(K.commandButton(src, rm, macro, "TriggerInputItems.Remove", { Index: at, Label: item.Label, Count: count }));
         return chip;
     }
 
@@ -2960,7 +2960,7 @@
             var items = K.list(macro.TriggerInputItems).filter(function (it) { return it && typeof it === "object"; });
             items.forEach(function (it, i) {
                 if (i > 0) lead.push(h("span", "macros-and", SW.Pad_Formula_Status_And));
-                lead.push(inputChip(isrc, macro, it, i));
+                lead.push(inputChip(isrc, macro, it, i, items.length));
                 inputSettings(isrc, it, settings);
             });
             lead.forEach(function (n) { inputs.insertBefore(n, notSet); });
