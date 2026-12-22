@@ -1,8 +1,7 @@
 [Unit]
 Description=PadForge Embedded setup helper
 # Opens the setup access point when the box has no network and joins the
-# network a user picks on the page's setup view (setup_helper.py,
-# as root). It waits for
+# network a user picks on the page's setup view (setup_helper.py). It waits for
 # NetworkManager's startup itself (nm-online -s).
 Wants=NetworkManager.service
 After=NetworkManager.service

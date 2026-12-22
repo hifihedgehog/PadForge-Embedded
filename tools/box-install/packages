@@ -20,8 +20,7 @@ libudev1
 libusb-1.0-0
 # Commands: pgrep and pkill, which the box runs (model/BoxGadget.cs),
 # udevadm (padforge-embedded.service), and modprobe and depmod (install.sh
-# and DKMS). The installed box runs nothing under sudo. The test setup's layout,
-# which starts the bridge with sudo -n, needs sudo as well.
+# and DKMS). The box runs nothing under sudo.
 procps
 kmod
 udev

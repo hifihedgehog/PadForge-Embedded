@@ -1,21 +1,21 @@
 #!/bin/bash
-# Builds the box's SDL library on a PC, in WSL Debian, from the SDL
+# Builds the box's SDL library on an x64 Debian, WSL's included, from the SDL
 # fork's own sources. The fork's checkout is read with git archive and never
 # written to. Two builds come out in OUT_DIR:
 #
-#   plain/libSDL3.so.0   the fork as it is, the build that was first made
-#                        on a board, with the same options. It
-#                        came out byte for byte the library the image carried.
+#   plain/libSDL3.so.0   the fork as it is. It comes out byte for byte the
+#                        library that a build on a Raspberry Pi with the same
+#                        options makes.
 #   box/libSDL3.so.0     the same with sdl-box.h put in front of two files, so
 #                        that the Wii driver does on the box what it does on
 #                        Windows. The header says which parts.
 #
-# It needs git, make, cmake and gcc-aarch64-linux-gnu in WSL. The arm64
+# It needs git, make, cmake and gcc-aarch64-linux-gnu. The arm64
 # headers and libraries SDL looks for (udev, libusb, OpenGL and EGL) are
-# fetched with apt-get download into WORK and unpacked there, so WSL's own
-# packages stay as they are. SDL loads those libraries when it runs, so the
+# fetched with apt-get download into WORK and unpacked there, so the packages of
+# the system stay as they are. SDL loads those libraries when it runs, so the
 # build needs only their headers. Without the OpenGL ones it comes out 2 KB
-# smaller than the board's build.
+# smaller.
 #
 # To ship a build, copy it to INPUTS/sdl/libSDL3.so.0 with its .sha256 beside
 # it (payload.sh). sdl-words.py runs on either build.
