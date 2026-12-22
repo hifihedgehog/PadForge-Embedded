@@ -9468,7 +9468,7 @@
         "last": 547
       },
       {
-        "text": "            // A half with nothing picked takes the box's default model\n            // (KbmDefaults.cs): Windows input reaches no computer from the box.\n            return new KbmBuild(cfg.KeyboardEnabled ? BoxModel.KbmDefaults.Keyboard(cfg.KeyboardDevice) : null,\n                cfg.MouseEnabled ? BoxModel.KbmDefaults.Mouse(cfg.MouseDevice) : null);"
+        "text": "            // A half with nothing picked takes the box's default model once\n            // the slot has something to send (KbmDefaults.cs). Until then it\n            // is on Windows input, which makes no device.\n            bool sends = BoxModel.KbmDefaults.Sends(padIndex);\n            return new KbmBuild(cfg.KeyboardEnabled ? sends ? BoxModel.KbmDefaults.Keyboard(cfg.KeyboardDevice) : cfg.KeyboardDevice : null,\n                cfg.MouseEnabled ? sends ? BoxModel.KbmDefaults.Mouse(cfg.MouseDevice) : cfg.MouseDevice : null);"
       },
       {
         "first": 550,
