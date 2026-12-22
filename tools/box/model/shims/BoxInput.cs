@@ -19,6 +19,7 @@ using HIDMaestro.Internal;
 using PadForge.Common;
 using PadForge.Common.Input;
 using PadForge.Engine.Menus;
+using PadForge.Resources.Strings;
 using PadForge.ViewModels;
 
 namespace BoxModel
@@ -720,6 +721,7 @@ namespace BoxModel
             s_mouseKey = KeyboardMouseVirtualController.IdentityKeyFor(InputManager.MaxPads, keyboard: false);
 
         private readonly Func<InputManager> _engine;
+        private readonly Func<int, PadViewModel> _pad;
         private readonly Action<string> _line;
         private readonly object _lock = new();
         private System.Windows.Threading.DispatcherTimer _scan;
@@ -736,9 +738,17 @@ namespace BoxModel
         private volatile bool _refused;
         private string _lastRefusal;
 
-        public BoxInput(Func<InputManager> engine, Action<string> line)
+        // The key of the words for the port's last refusal, which Make writes
+        // before _refused. Null for a pair that failed another way.
+        private volatile string _refusedWords;
+
+        /// <summary><paramref name="engine"/> gives PadForge's engine,
+        /// <paramref name="pad"/> the page's view of a slot, and
+        /// <paramref name="line"/> takes the log's lines.</summary>
+        public BoxInput(Func<InputManager> engine, Func<int, PadViewModel> pad, Action<string> line)
         {
             _engine = engine;
+            _pad = pad;
             _line = line;
         }
 
@@ -781,13 +791,13 @@ namespace BoxModel
             var engine = _engine();
             var controllers = engine?.GetVirtualControllers();
             var set = new HashCode();
-            bool sends = false;
+            ulong sending = 0;
             for (int i = 0; controllers != null && i < controllers.Length && i < InputManager.MaxPads; i++)
             {
                 if (controllers[i] is not { IsConnected: true } c) continue;
                 set.Add(i);
                 set.Add(RuntimeHelpers.GetHashCode(c));
-                sends |= (slots >> i & 1) != 0 && Sends(engine, i);
+                if ((slots >> i & 1) != 0 && Sends(engine, i)) sending |= 1UL << i;
             }
             int now = set.ToHashCode();
             if (now != _controllers)
@@ -795,7 +805,8 @@ namespace BoxModel
                 _controllers = now;
                 _quietSince = Environment.TickCount64;
             }
-            if (!sends || Environment.TickCount64 - _quietSince < QuietMs) return;
+            TellPads(_refused && _refusedAt == now ? sending : 0);
+            if (sending == 0 || Environment.TickCount64 - _quietSince < QuietMs) return;
             // The port refused the pair beside these controllers.
             if (_refused && _refusedAt == now) return;
             lock (_lock)
@@ -808,6 +819,29 @@ namespace BoxModel
             _refusedAt = now;
             Task.Run(Make);
         }
+
+        /// <summary>Tells each slot what keeps the keys, text and mouse input
+        /// of its macros and menus from the computer. The slots in
+        /// <paramref name="held"/> have such a step and a controller beside
+        /// which the port refused the pair, and nothing keeps the others'. The
+        /// words are read at each scan, so they follow the interface's
+        /// language.</summary>
+        private void TellPads(ulong held)
+        {
+            string words = held != 0 && _refusedWords is string key ? Strings.Get(key) : "";
+            for (int i = 0; i < InputManager.MaxPads; i++)
+                _pad(i)?.TakeKeysHeldNote((held >> i & 1) != 0 ? words : "");
+        }
+
+        /// <summary>The key of the words for a refusal (PlatformWords). An
+        /// Xbox controller on USB has the port to itself, and a PlayStation or
+        /// Nintendo one leaves room for the pair. Any other refusal comes from
+        /// another preset that shares with nothing, or from devices that take
+        /// every endpoint.</summary>
+        private static string WordsForRefusal() =>
+            BoxPorts.Gadget is BoxGadget { HeldAloneBy: string id }
+                && HMaestroProfileCatalog.GetProfileById(id) is { } profile && HMaestroProfileCatalog.IsXboxProfile(profile)
+                ? "Box_KeysHeld_Xbox" : "Box_KeysHeld_NoRoom";
 
         /// <summary>Whether <paramref name="slot"/> has something that sends a
         /// key, text, a click, a wheel turn or pointer movement: a macro's step
@@ -920,6 +954,7 @@ namespace BoxModel
             }
             catch (HMResourceInUseException e)
             {
+                _refusedWords = WordsForRefusal();
                 _refused = true;
                 if (e.Message != _lastRefusal)
                     _line("box-input: no keyboard and mouse on the port, so macros and menus send no keys, text or mouse steps. " + e.Message);
@@ -927,6 +962,7 @@ namespace BoxModel
             }
             catch (Exception e)
             {
+                _refusedWords = null;
                 _refused = true;
                 _line("box-input: the keyboard and mouse could not be made: " + e.GetType().Name + ": " + e.Message);
             }
@@ -1016,6 +1052,32 @@ namespace BoxModel
                 _context = null;
             }
             End(typing, context);
+        }
+    }
+}
+
+namespace PadForge.ViewModels
+{
+    public partial class PadViewModel
+    {
+        /// <summary>What keeps the keys, text and mouse input of the slot's
+        /// macros and menus from the computer, in the interface's language, or
+        /// empty while nothing does (BoxInput). PadForge types on the PC it
+        /// runs on and has no such line. The page shows it over the editor in
+        /// the section of the macros and menus.</summary>
+        public string KeysHeldNote { get; private set; } = "";
+
+        /// <summary>Takes the line and raises the change. It is display state,
+        /// not a setting, so it is raised inside the scope that keeps such
+        /// writes from marking the settings dirty.</summary>
+        internal void TakeKeysHeldNote(string words)
+        {
+            if (string.Equals(KeysHeldNote, words, StringComparison.Ordinal)) return;
+            KeysHeldNote = words;
+            bool suppress = SuppressSettingsDirty;
+            SuppressSettingsDirty = true;
+            try { OnPropertyChanged(nameof(KeysHeldNote)); }
+            finally { SuppressSettingsDirty = suppress; }
         }
     }
 }

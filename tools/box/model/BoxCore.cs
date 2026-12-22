@@ -280,7 +280,8 @@ namespace BoxModel
             BoxApex4.Wire();
             _services = new PadForge.MainWindowServices { Core = this };
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
-            _input = new BoxInput(() => _services._inputService?.Engine, Line);
+            _input = new BoxInput(() => _services._inputService?.Engine,
+                i => ViewModel is { } main && i < main.Pads.Count ? main.Pads[i] : null, Line);
         }
 
         /// <summary>The display language the box starts under, set before
