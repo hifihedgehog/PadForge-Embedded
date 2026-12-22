@@ -574,7 +574,9 @@
         els.power.setAttribute("aria-label", PW.Common_Enabled);
         els.flame = h("span", "pad-power-flame");
         els.power.appendChild(els.flame);
+        // SlotStateWord (2539) is read out as it changes.
         els.word = h("span", "pad-power-word");
+        els.word.setAttribute("aria-live", "polite");
         els.power.appendChild(els.word);
         // SlotPower_Click (PadPage.xaml.cs 2593-2601): the box turns the
         // slot to the opposite of SettingsManager.SlotEnabled, the ground
@@ -972,7 +974,7 @@
             if (making) f.classList.add("flash");
             els.flame.appendChild(f);
         }
-        els.word.textContent = word;
+        if (els.word.textContent !== word) els.word.textContent = word;
     }
 
     // Driven by (2611-2804): a pill for each of the slot's MappedDevices in
