@@ -164,6 +164,8 @@
         Devices_QuickChargeTooltip: "Quick Charge. When this controller reports it is charging while connected over Bluetooth, the Bluetooth link is dropped so it charges without powering the radio. Any USB power source counts, including wall chargers. If you turn Bluetooth back on while the cable stays in, it is left alone until the next unplug.", // 1575
         Devices_NativeArrows: "Read Arrows One by One",              // 1594
         Devices_NativeArrowsTooltip: "Asks this PlayStation pad for its directions directly, so left and right, or up and down, register together on a dance mat from the first step. They arrive as the Up, Down, Left, and Right Arrow buttons, which firmware 3.34 also sends on its own once opposite directions have been pressed, and PadForge stops asking then. Until then the adapter skips most of its own reads of the pad.", // 1595
+        Devices_GunCalibration: "Gun Calibration",                   // 1699
+        Devices_GunCalibrate: "Calibrate",                           // 1700
         Pad_TestRumble: "Test Rumble",                               // 3697
         Btn_LeftTrigger: "Left Trigger",                             // 3815
         Btn_RightTrigger: "Right Trigger",                           // 3816
@@ -3350,8 +3352,9 @@
     // (2521-2524).
     //
     // Of the card's parts the page draws Mouse DPI (2633-2647), the power
-    // rows (2657-2697), Native Arrows (2701-2712) and the device tools
-    // named below. The others are off the page, each for its reason:
+    // rows (2657-2697), Native Arrows (2701-2712), a light gun's rows
+    // (2721-2736) and the device tools named below. The others are off the
+    // page, each for its reason:
     // - Consume Mapped Inputs (Hooks) and its line (2568-2590), with the
     //   warning its switch opens (DevicesPage.xaml.cs 684-744 and 817-909),
     //   are left out: the
@@ -3363,10 +3366,6 @@
     //   (2600-2626) take a device from Windows.
     // Each is
     //   Windows only and left out, with nothing in its place.
-    // - Gun Calibrate and its line (2721-2736) are left out under the
-    //   rule for what needs the PC's screen: Light gun aim range and
-    //   calibration draws its four targets on the screen the gun aims at,
-    //   the PC's.
     // - Of the device tools (2751-2826) thirteen are drawn: Read as iCade
     //   Controller, Read as Keyboard and the Namco USIO's two layouts
     //   (2760-2774), Register / Manage NFC Tags (2775-2777), Manage Voice
@@ -3412,6 +3411,7 @@
         var power = !!row && row.ShowPowerSection === true;
         var idle = power && row.ShowIdleDisconnect === true, quick = power && row.ShowQuickCharge === true;
         var arrows = !!row && row.ShowNativeArrows === true;
+        var gun = !!row && row.ShowGunCalibration === true;
         var iCade = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowReadAsICade === true;
         var keyboard = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowReadAsKeyboard === true;
         var tekken = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowUsioTekken === true;
@@ -3428,7 +3428,7 @@
         var dreamcast = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowDreamcastScreen === true;
         var pak = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowControllerPak === true;
         var bliss = player || dreamcast || pak;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi || falcon));
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || gun || readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi || falcon));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
@@ -3436,6 +3436,15 @@
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
         c.arrows.hidden = !arrows;
+        // Calibrate is on while the gun is connected (CanCalibrateGun, 2727)
+        // and the browser gives a page the full screen. Its tooltip and the
+        // line under it are the row's, by the kind of gun.
+        c.gun.hidden = !gun;
+        var Gun = window.BoxGunCalibration;
+        c.gunCalibrate.disabled = !gun || row.CanCalibrateGun !== true || !Gun || !Gun.canOpen();
+        c.gunCalibrate.title = gun ? str(row.GunCalibrateTooltip) : "";
+        var range = gun ? str(row.GunCalibrationStatus) : "";
+        if (c.gunRange.textContent !== range) c.gunRange.textContent = range;
         c.tools.hidden = !(readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi || falcon);
         c.iCadeTool.hidden = !iCade;
         c.keyboardTool.hidden = !keyboard;
@@ -3524,6 +3533,28 @@
         // NativeArrows_Click (1046-1047), the Bliss-Box request.
         c.arrows = settingsSwitch(src, vm, row, "BlissBoxNativeArrows", W.Devices_NativeArrows, W.Devices_NativeArrowsTooltip, "NativeArrows_Click");
         c.el.appendChild(c.arrows);
+        // GunRows (2721-2736), shown with the row's ShowGunCalibration for a
+        // GunCon 2 and a Wii Remote: a SettingRow 44 tall at the least of the
+        // label, which fills, Calibrate, a button 36 tall at the least with
+        // 14 each side and corners 6, 10 before the reset, and the reset.
+        // Then the range in use, DeviceSmall in the secondary text, wrapping,
+        // 8 over what follows. Calibrate runs GunCalibrate_Click
+        // (DevicesPage.xaml.cs 764-780): the four-target screen, which the
+        // page draws over the screen it is on (pages/devices-gun.js).
+        c.gun = S.h("div", "dv-settings-gun");
+        var gunLine = K.settingRow({ minHeight: 44 });
+        var gunLabel = S.h("span", "dv-settings-label", W.Devices_GunCalibration);
+        gunLabel.setAttribute("data-fills", "");
+        c.gunCalibrate = S.h("button", "ui-button dv-gun-calibrate", W.Devices_GunCalibrate);
+        c.gunCalibrate.type = "button";
+        c.gunCalibrate.addEventListener("click", function () {
+            if (!c.gunCalibrate.disabled && src.has(vm, "GunCalibrate_Click")) window.BoxGunCalibration.open(vm, c.gunCalibrate);
+        });
+        gunLine.add(gunLabel, c.gunCalibrate, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", W.Devices_GunCalibration, "GunCalibration"));
+        c.gun.appendChild(gunLine);
+        c.gunRange = S.h("div", "dv-small dv-settings-note");
+        c.gun.appendChild(c.gunRange);
+        c.el.appendChild(c.gun);
         // DeviceTools (2751-2826), shown with the view model's
         // ShowDeviceTools: its tools in a row that wraps, 8 apart either
         // way, 8 over it and 4 under (FlexLinePanel).
