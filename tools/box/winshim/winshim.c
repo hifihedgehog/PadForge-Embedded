@@ -1,11 +1,11 @@
 /* Stand-ins for the Windows calls HIDMaestro.Core makes on its USB/IP device
    path, so its own UsbipEmulatedDevice and HMController run in one process on
-   a Raspberry Pi, and for the calls PadForge's code makes on the box.
-   BoxBridge loads this library for kernel32.dll, advapi32.dll and
-   cfgmgr32.dll (WinShim.cs), and the box for those and for user32.dll,
-   winmm.dll, setupapi.dll, hid.dll and winscard.dll (model/BoxCore.cs
-   s_standIns). Any other Windows library stays unresolved, so a call outside
-   this set fails loudly instead of doing nothing.
+   the box, and for the calls PadForge's code makes there. HIDMaestro.Core
+   gets this library for kernel32.dll, advapi32.dll and cfgmgr32.dll, and
+   PadForge's code for those and for user32.dll, winmm.dll, setupapi.dll,
+   hid.dll, winusb.dll, winscard.dll and shell32.dll (model/BoxCore.cs,
+   s_hmStandIns and s_standIns). Any other Windows library stays unresolved,
+   so a call outside this set fails loudly instead of doing nothing.
 
    What each call stands in for, and the HIDMaestro code that makes it:
 
@@ -37,10 +37,10 @@
    Security descriptors and owner checks (ConvertStringSecurityDescriptor-
    ToSecurityDescriptorW, GetSecurityInfo, IsWellKnownSid,
    ConvertSidToStringSidW) report that every object is owned by
-   Administrators: only this process makes objects here. The owner pipe
-   (CreateNamedPipeW) is a handle that does nothing, since no driver connects
-   to it. The device-tree calls (CM_*) find no device node, as for a device
-   Windows has not enumerated yet, which is the case the device code already
+   Administrators: only this process makes objects here. HIDMaestro's owner
+   pipe (CreateNamedPipeW) is a handle that does nothing, since no driver
+   connects to it. The device-tree calls (CM_*) find no device node, as for
+   a device Windows has not enumerated yet, which is the case the device code already
    handles (UsbipEmulatedDevice.NodeId returns null).
 
    Win32 error codes go in errno, which .NET reads as the last P/Invoke error
@@ -740,7 +740,7 @@ EXPORT BOOL ConvertStringSecurityDescriptorToSecurityDescriptorW(const WCHAR *te
     return 1;
 }
 
-/* The owner of an object this library made. A handle that is a descriptor,
+/* Who owns an object this library made. A handle that is a descriptor,
    as .NET's own pipes and files are on Linux, is none of them, so it gets
    ERROR_INVALID_HANDLE. PadForge asks this of a pipe before it trusts the
    pipe's server (PipeOwner.cs 82-101), and a handle with no owner read is
@@ -3402,7 +3402,7 @@ EXPORT int16_t GetAsyncKeyState(int key)
 /* The evdev node a Raw Input device path names, for the box's own container
    lookup (model/shims/BoxHidDevices.cs). PadForge reads a device's container
    from its device path through cfgmgr32 (AudioPassthroughService.cs
-   5829-5862), and a Raw Input path here is a name of the
+   5829-5862 at bb59658c8), and a Raw Input path here is a name of the
    shim's own (device_path, below), which only the node list maps back to a
    node. Writes /dev/input/ and the node's name for the keyboard or mouse
    whose path, as GetRawInputDeviceInfoW gives it, equals PATH, found as
@@ -3493,7 +3493,7 @@ EXPORT uint32_t BoxKeyboards(struct box_keyboard *list, uint32_t count)
 
 /* PadForge opens a controller's HID collection by the path SDL gives the
    controller (FlydigiApexService.cs, HapticToneService.cs and
-   AudioPassthroughService.cs), and on Linux SDL's hidapi gives
+   AudioPassthroughService.cs at bb59658c8), and on Linux SDL's hidapi gives
    a hidraw node's path, /dev/hidrawN (the SDL fork's src/hidapi/linux/hid.c
    775-780, cur_dev->path). A pad SDL reads through evdev has an input event
    node's path, /dev/input/eventN, which opens the hidraw node of the same
@@ -3509,8 +3509,8 @@ EXPORT uint32_t BoxKeyboards(struct box_keyboard *list, uint32_t count)
    collection: the report lengths are the longest in the whole node, and
    the usage is the first collection's. A Flydigi Apex's vendor node holds
    one collection (openflydigi tests/fixtures/apex6-hardware.json,
-   flydigi-apex4-linux docs/PROTOCOL.md 280-286), so its lengths are the
-   ones Windows gives.
+   flydigi-apex4-linux's protocol notes 280-286), so its lengths are the ones
+   Windows gives.
 
    The handle is the node's file descriptor, as a SafeFileHandle is on
    Linux, and .NET closes it with close() without calling here
@@ -7079,7 +7079,7 @@ static uint32_t fnv(uint32_t h, const void *p, size_t n)
    A Bluetooth device's path starts with the HID service's class in place of
    the ids, \\?\HID#{00001124-...}_VID&0002v_PID&p#, the form Windows gives a
    Bluetooth HID device and the one PadForge knows a Bluetooth link by
-   (DeviceTransport.cs 60-64, which quotes a measured path).
+   (DeviceTransport.cs 60-64 at bb59658c8, which quotes a measured path).
    PadForge offers Read as iCade Controller on a Bluetooth keyboard alone
    (ICadePads.CanMark). A Low Energy keyboard gets this form too: BlueZ
    gives both kinds the same bus, and PadForge reads both forms as
@@ -10508,7 +10508,7 @@ EXPORT int32_t SHGetKnownFolderPath(const void *folder_id, DWORD flags, HANDLE t
     return (int32_t)0x80004005u;
 }
 
-/* For BoxBridge's start-up check that errno reaches .NET as the last error. */
+/* Sets errno, for a check that it reaches .NET as the last error. */
 EXPORT int winshim_set_errno(int value)
 {
     errno = value;
