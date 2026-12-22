@@ -183,6 +183,9 @@ public sealed class PageServer
             // 100 requests whose bodies trickled, the page's slowest answer
             // took two seconds.
             if (req.HasEntityBody) res.KeepAlive = false;
+            // No other page may show this one in a frame, as PadForge's web
+            // controller has it (WebControllerServer.cs 868).
+            res.Headers["X-Frame-Options"] = "DENY";
             // The setup view's routes answer without the access code, and only
             // on the setup helper's access point while it is up.
             // Any other
@@ -208,6 +211,11 @@ public sealed class PageServer
             switch (path)
             {
                 case "/ws" when req.IsWebSocketRequest:
+                    if (!OwnOrigin(req))
+                    {
+                        await Text(res, 403, "text/plain", "This Origin is not the page's own.");
+                        return;
+                    }
                     await Live(ctx);
                     return;
                 case "/":
@@ -255,6 +263,22 @@ public sealed class PageServer
             _log($"request {req.Url?.AbsolutePath} failed: {e.Message}");
             try { res.StatusCode = 500; res.Close(); } catch (Exception) { }
         }
+    }
+
+    /// <summary>Whether the page itself opens its socket: its Origin names
+    /// the request's own Host, as PadForge asks it of a post to its web
+    /// controller (OwnOrigin, WebAnswer.cs 587-592). A browser lets any page
+    /// open a socket to any address, and it sends the cookie along when that
+    /// page has this address with another port, since a cookie knows no
+    /// port. The scheme is left open for a proxy that adds https. A program
+    /// that is no browser sends no Origin, and its cookie alone lets it
+    /// in.</summary>
+    static bool OwnOrigin(HttpListenerRequest req)
+    {
+        string origin = req.Headers["Origin"];
+        if (string.IsNullOrEmpty(origin)) return true;
+        int at = origin.IndexOf("://", StringComparison.Ordinal);
+        return at > 0 && origin.AsSpan(at + 3).Equals(req.UserHostName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Where a page fetches a file the box handed it, once, by
