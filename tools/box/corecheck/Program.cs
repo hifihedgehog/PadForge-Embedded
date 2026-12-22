@@ -69,6 +69,7 @@
 // callers against a stand-in for BlueZ and stops there (LinkCheck.cs).
 // --kbm checks what a Keyboard + Mouse slot with nothing picked presents, on a
 // stand-in port (KbmCheck.cs).
+// --midi reads MIDI bytes as the box reads a MIDI device (MidiCheck.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -115,6 +116,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--hid") return HidCheck.Run(args);
         if (args.Length > 0 && args[0] == "--presets") return PresetCheck.Run(args);
         if (args.Length > 0 && args[0] == "--link") return LinkCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--midi") return MidiCheck.Run(args);
         if (args.Length < 1)
         {
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");

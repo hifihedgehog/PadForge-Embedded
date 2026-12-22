@@ -225,6 +225,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         };
         StartBluetooth();
         StartPairDevice();
+        StartMidiReadout();
     }
 
     /// <summary>The MainViewModel members the page reads. RecordingReview is
