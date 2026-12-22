@@ -1337,7 +1337,7 @@
         if (!openViews.length) pageFocus = document.activeElement;
         v.seq = ++mounts;
         Array.prototype.forEach.call(document.body.children, function (c) {
-            if (c === v.layer || c.tagName === "SCRIPT" || c.hasAttribute("inert")) return;
+            if (c === v.layer || c.tagName === "SCRIPT" || c.id === "live-said" || c.hasAttribute("inert")) return;
             if (openViews.some(function (o) { return o.layer === c; })) return;
             c.setAttribute("inert", "");
             turnedOff.push({ el: c, since: v.seq });
