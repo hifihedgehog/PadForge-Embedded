@@ -108,7 +108,13 @@ namespace PadForge.Common.Input
                 }
             }
             Forget(mine, here);
-            if (moved) HidCollectionRuntime.InvalidateCache();
+            if (moved)
+            {
+                HidCollectionRuntime.InvalidateCache();
+                // The headset walk keeps a verdict for each path too
+                // (SonyHeadsetHid.cs 586-595).
+                SonyHeadsetMotionRuntime.InvalidateCache();
+            }
             return paths;
         }
 
