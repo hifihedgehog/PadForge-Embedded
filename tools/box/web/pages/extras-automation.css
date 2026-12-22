@@ -209,13 +209,15 @@
     overflow-y: auto;
 }
 /* A call (3503-3563): the time in 90, the program in 150, what it asked,
-   what came of it and Undo, 36 tall at the least and 12 before the list's
-   bar. */
+   what came of it and Undo, 12 before the list's bar. Its rows are as tall as
+   what they hold, from the top, and all of them 36 at the least. */
 #page-extras .au-call {
     display: grid;
     grid-template-columns: 90px 150px minmax(0, 1fr) auto auto;
-    grid-template-rows: minmax(36px, auto) auto auto;
+    grid-template-rows: auto auto auto;
+    align-content: start;
     align-items: center;
+    min-height: 36px;
     margin-inline-end: 12px;
     font-size: 13px;
 }
