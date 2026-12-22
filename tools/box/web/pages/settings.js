@@ -1355,6 +1355,7 @@
         timeout.appendChild(tr);
         engine.appendChild(timeout);
         cards.push(engine);
+        if (m.vm.ComputerKeyboard) cards.push(keyboardCard(m, m.vm.ComputerKeyboard));
 
         // Assignment Prompts (953-1003).
         var offers = card(m, W.Settings_AssignOffer, W.Settings_AssignOfferDesc, "AssignmentPrompts");
@@ -1365,6 +1366,51 @@
 
         cards.push(batteryCard(m));
         return cards;
+    }
+
+    // The computer's keyboard layout, the box's own (model/KeyboardLayouts.cs):
+    // on Windows the computer tells PadForge its layout, and the box cannot
+    // see it. Its words come with the pick. A card whose head is its title
+    // alone, tipped with the line of help, and one item, built as the
+    // Language row above: the label, the list of the layouts by Windows'
+    // names, whose pick the box puts in force at once, and the reset, which
+    // goes back to the US one. The line of help stands under the row, as the
+    // Polling Rate's note does.
+    function keyboardCard(m, pick) {
+        var label = str(pick.Label), help = str(pick.Description);
+        var c = titleCard(label, help);
+        var item = settingItem();
+        var r = row(m, label);
+        var fill = S.h("span", "st-language-fill");
+        fill.setAttribute("data-fills", "");
+        fill.style.minWidth = "210px";
+        var select = S.h("select", "st-layout-list");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", label);
+        var layouts = Array.isArray(pick.Choices) ? pick.Choices : [];
+        layouts.forEach(function (l) {
+            var o = S.h("option", null, str(l && l.Name));
+            o.value = str(l && l.Id);
+            select.appendChild(o);
+        });
+        fill.appendChild(select);
+        function shown() {
+            select.value = str(pick.Layout);
+            if (UI && UI.refresh && select.hidden) UI.refresh(select);
+        }
+        select.addEventListener("change", function () {
+            m.src.set(pick, "Layout", select.value);
+            m.src.settle(pick, "Layout", shown);
+        });
+        m.src.watch(pick, "Layout", shown);
+        shown();
+        r.add(fill, m.kit.settingReset(m.src, pick, "ResetSetting_Click", label));
+        item.appendChild(r);
+        var under = S.h("div", "st-pick");
+        under.appendChild(S.h("div", "st-pick-note", help));
+        item.appendChild(under);
+        c.appendChild(item);
+        return c;
     }
 
     // The Polling Rate item (826-930): the row, and under it the note on how
