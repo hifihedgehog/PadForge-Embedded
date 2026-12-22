@@ -105,14 +105,17 @@ const char *keep_text(const char *text);
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);
 
-/* The readers: the iCade's (icade.c) and the Namco USIO's (usio.c). start
-   follows SDL_Init, look runs before each update of SDL's joysticks, and
-   stop comes before SDL_Quit. */
+/* The readers: the iCade's (icade.c), the Namco USIO's (usio.c) and Konami's
+   P3IO and P4IO's (konami.c). start follows SDL_Init, look runs before each
+   update of SDL's joysticks, and stop comes before SDL_Quit. */
 void icade_start(void);
 void icade_look(void);
 void icade_stop(void);
 void usio_start(void);
 void usio_look(void);
 void usio_stop(void);
+void konami_start(void);
+void konami_look(void);
+void konami_stop(void);
 
 #endif

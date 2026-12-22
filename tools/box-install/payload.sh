@@ -23,10 +23,11 @@
 # sdl/libSDL3.so.0.sha256, assets.sha256 and the two in vosk/. Raw
 # Gadget's source comes from the clone in ../sources/raw-gadget at
 # RAWGADGET (default 8c6de54), read with git show so its line ends are the
-# repository's. The two protocol sources that the box's readers of the iCade
-# and the Namco USIO are built around (tools/box/sdlbox) come the
-# same way from the SDL fork's clone in ../sources/SDL-hifihedgehog at
-# SDLSOURCE (default a322fcfced, the commit the box's SDL is built from).
+# repository's. The four protocol sources that the box's readers of the
+# iCade, the Namco USIO and Konami's P3IO and P4IO are built around
+# (tools/box/sdlbox) come the same way from the SDL fork's clone in
+# ../sources/SDL-hifihedgehog at SDLSOURCE (default a322fcfced, the
+# commit the box's SDL is built from).
 #
 # The notices are PadForge's LICENSE from the PadForge source the program is
 # built from, the file PadForge carries inside PadForge.exe (the
@@ -108,10 +109,12 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
-for f in sdlbox.c sdlbox.h icade.c usio.c; do
+for f in sdlbox.c sdlbox.h icade.c usio.c konami.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
-for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h; do
+for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h \
+    hidapi/SDL_hidapi_konami_p3io_proto.c hidapi/SDL_hidapi_konami_p3io_proto.h \
+    hidapi/SDL_hidapi_konami_p4io_proto.c hidapi/SDL_hidapi_konami_p4io_proto.h; do
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
 done
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
@@ -173,7 +176,7 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl"
-    echo "SDL's iCade and USIO protocol sources $sdlc"
+    echo "SDL's iCade, USIO, P3IO and P4IO protocol sources $sdlc"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"
