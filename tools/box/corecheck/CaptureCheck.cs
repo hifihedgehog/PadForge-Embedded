@@ -14,11 +14,11 @@
 // share runs the steps that need no other program: the formats together, the
 // first one leaving, captures that come and go on six threads, a handler that
 // stalls, one that never returns, a capture started again, one disposed in its
-// own handler and in its stop handler, one started after Dispose, the state of
-// the card once the last has stopped, and one whose start fails with the card
-// open. busy starts one capture and prints what it met. unplug starts two and
-// prints how each ended when the card went away, and whether a new one hears the
-// card that came back.
+// own handler and in its stop handler, one whose handler throws, one started
+// after Dispose, the state of the card once the last has stopped, and one whose
+// start fails with the card open. busy starts one capture and prints what it met.
+// unplug starts two and prints how each ended when the card went away, and
+// whether a new one hears the card that came back.
 using System.Collections.Concurrent;
 using NAudio.Wave;
 
@@ -295,6 +295,13 @@ static class CaptureCheck
         Thread.Sleep(100);
         last.Capture.StopRecording();
         Say("STOP-DISPOSED", Until(() => last.Stops == 1, 1000) && last.Whole, last.ToString());
+
+        var thrower = new Ear("whose handler throws", 20);
+        thrower.InCall = e => { if (e.Calls == 5) throw new InvalidOperationException("thrown in the handler"); };
+        thrower.Start();
+        bool threw = Until(() => thrower.Stops == 1, 1000) && thrower.Error is InvalidOperationException;
+        thrower.Dispose();
+        Say("THROWS", threw && thrower.Calls == 5 && thrower.Whole, thrower + ", ended with " + thrower.Error?.Message);
 
         string late;
         try { last.Start(); late = "it started"; }
