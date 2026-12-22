@@ -1492,6 +1492,10 @@
             }
             words();
             inner.watch(macro, ["Name", "SoundFilesSummary"], words);
+            // No change is raised for the files (MacroItem.cs 1922-1935), so
+            // the box is asked to read them as the row is made, where WPF
+            // reads them.
+            inner.reread(macro, "SoundFilesSummary");
             function on() { b.disabled = !src.has(pad, "SoundMacroRow_Click"); }
             on();
             b.addEventListener("click", function () {

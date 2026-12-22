@@ -121,6 +121,15 @@
         if (m && obj && !this.closed) m.invoke(obj, command, arg);
     };
 
+    // Asks the box to read a member again, as WPF reads it each time a new
+    // container binds it (data/model.js, reread). For a member PadForge
+    // works out on each read and raises no change for, whose value on the
+    // page is the one that came with its object.
+    Source.prototype.reread = function (obj, prop) {
+        var m = this.model();
+        if (m && obj && obj.$id !== undefined && !this.closed) m.reread(obj, prop);
+    };
+
     Source.prototype.every = function (ms, fn) {
         this.timers.push(global.setInterval(fn, ms));
     };
