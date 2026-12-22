@@ -191,6 +191,7 @@ int16_t GetAsyncKeyState(int);
 #define RIDI_DEVICEINFO 0x2000000Bu
 #define RIM_TYPEMOUSE 0u
 #define RIM_TYPEKEYBOARD 1u
+#define RIM_TYPEHID 2u
 #define RIM_INPUTSINK 1
 #define NO_ANSWER 0xFFFFFFFFu
 
@@ -199,6 +200,7 @@ int16_t GetAsyncKeyState(int);
 #define TEST_VERSION 0x0111
 #define KEYBOARD_GUID "{884b96c3-56ef-11d1-bc8c-00a0c91405dd}"
 #define MOUSE_GUID "{378de44c-56ef-11d1-bc8c-00a0c91405dd}"
+#define HID_GUID "{4d1e55b2-f16f-11cf-88cb-001111000030}"
 
 static int failures, passes;
 
@@ -581,15 +583,18 @@ static int hex_run(const char *p, int n, int upper)
 }
 
 /* \\?\HID#VID_vvvv&PID_pppp#hhhhhhhh&0&0000#{guid}, the shape Wine's
-   keyboard and mouse paths take (rawinput.c 229-243). */
+   keyboard and mouse paths take (rawinput.c 229-243). A HID collection's
+   has &ColNN after the product when its device holds several. */
 static int path_shape(const char *p, uint32_t type)
 {
-    const char *guid = type == RIM_TYPEKEYBOARD ? KEYBOARD_GUID : MOUSE_GUID;
+    const char *guid = type == RIM_TYPEKEYBOARD ? KEYBOARD_GUID : type == RIM_TYPEHID ? HID_GUID : MOUSE_GUID;
     if (strncmp(p, "\\\\?\\HID#VID_", 12) || !hex_run(p + 12, 4, 1) || strncmp(p + 16, "&PID_", 5) ||
-        !hex_run(p + 21, 4, 1) || p[25] != '#' || !hex_run(p + 26, 8, 0) || strncmp(p + 34, "&0&0000#", 8) ||
-        strcmp(p + 42, guid))
+        !hex_run(p + 21, 4, 1))
         return 0;
-    return 1;
+    p += 25;
+    if (type == RIM_TYPEHID && !strncmp(p, "&Col", 4) && hex_run(p + 4, 2, 1))
+        p += 6;
+    return p[0] == '#' && hex_run(p + 1, 8, 0) && !strncmp(p + 9, "&0&0000#", 8) && !strcmp(p + 17, guid);
 }
 
 static unsigned list_devices(struct listed *out, unsigned max)
@@ -1198,20 +1203,20 @@ int main(void)
     /* The list. */
     struct listed list[64];
     unsigned n = list_devices(list, 64);
-    int order_ok = 1, seen_keyboard = 0, builtin = 0;
+    int order_ok = 1, builtin = 0;
     for (unsigned i = 0; i < n; i++) {
-        if (list[i].type == RIM_TYPEKEYBOARD)
-            seen_keyboard = 1;
-        else if (seen_keyboard)
+        if (i && list[i].type < list[i - 1].type)
             order_ok = 0;
         check(list[i].path_ok, "every listed path has Wine's shape", list[i].path_ok, 1);
-        check(list[i].type <= 1, "every listed type is a mouse or a keyboard", list[i].type, 1);
-        printf("LISTED %s \"%s\"\n", list[i].type == RIM_TYPEKEYBOARD ? "keyboard" : "mouse", list[i].product);
+        check(list[i].type <= RIM_TYPEHID, "every listed type is a mouse, a keyboard or HID", list[i].type, 2);
+        printf("LISTED %s \"%s\"\n",
+               list[i].type == RIM_TYPEKEYBOARD ? "keyboard" : list[i].type == RIM_TYPEHID ? "HID" : "mouse",
+               list[i].product);
         if (list[i].type == RIM_TYPEKEYBOARD && strstr(list[i].product, "Raspberry Pi Internal Keyboard"))
             builtin = 1;
         check(strncmp(list[i].product, "vc4-hdmi", 8) != 0, "no HDMI CEC input is listed", 1, 0);
     }
-    check(order_ok, "mice are listed before keyboards", order_ok, 1);
+    check(order_ok, "mice are listed before keyboards, and HID collections last", order_ok, 1);
     check(builtin, "the board's own keyboard is listed", builtin, 1);
     struct listed *kb = find_listed(list, n, "shimtest keyboard", RIM_TYPEKEYBOARD);
     expect_listed("test keyboard", kb, RIM_TYPEKEYBOARD);

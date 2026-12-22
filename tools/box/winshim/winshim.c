@@ -8033,12 +8033,12 @@ static void read_hid(uint64_t id)
    the Engine and the app), with Windows' default touchpad settings
    (TouchpadMouse.cs 14-15). Two-finger scrolling sends nothing: Windows
    gives it to windows as messages, and thirty scrolls brought no Raw Input
-   wheel event (TouchpadMouse.cs 78-83). */
+   wheel event (TouchpadMouse.cs 69-75). */
 #define PAD_SLOTS 16
 #define PAD_LEFT 1
 #define PAD_RIGHT 2
 #define PAD_MIDDLE 4
-/* TouchpadMouse.cs 61-76: the longest touch that is a tap and the most it
+/* TouchpadMouse.cs 54-67: the longest touch that is a tap and the most it
    may move, how long a tap's left click is held for a drag to follow, and a
    right click's hold. */
 #define PAD_TAP_MS 180
