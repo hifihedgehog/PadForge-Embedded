@@ -276,6 +276,7 @@ internal static class PlatformWords
         ["Net_NoAddress"] = "This device has no address on a private network now.",
         ["Net_Add_Subtitle"] = "Name the PC or its assistant, and pick what it may do. PadForge makes its key next.",
         ["Net_Key_RunHint"] = "Run it in a terminal on the PC.",
+        ["Answer_Hint"] = "Answer PadForge\u2019s questions from a phone or a PC while you are away.",
         ["Answer_NoPrivateAddress"] = "This device has no address on a private network.",
         ["Automation_Ask_SendsInput"] = "Makes PadForge send keys or mouse input to the computer.",
         ["Automation_Ask_KeyboardMouse"] = "Send keyboard and mouse input to the computer",
