@@ -26,7 +26,8 @@
 # repository's. The two protocol sources that the box's readers of the iCade
 # and the Namco USIO are built around (tools/box/sdlbox) come the
 # same way from the SDL fork's clone in ../sources/SDL-hifihedgehog at
-# SDLSOURCE (default a322fcfced, the commit the box's SDL is built from).
+# SDLSOURCE (default a322fcfced, the commit the box's SDL is built from), and
+# so do those of its reader of vendor USB devices.
 #
 # The notices are PadForge's LICENSE from the PadForge source the program is
 # built from, the file PadForge carries inside PadForge.exe (the
@@ -115,6 +116,15 @@ for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_u
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
 done
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
+# The vendor USB devices SDL reads on Windows alone (sdlbox/vendorusb.c).
+for f in vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c; do
+    git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
+done
+for f in ergodex chmfp tacx trackir; do
+    for e in c h; do
+        git -C "$sdl" show "$sdlc:src/joystick/hidapi/SDL_hidapi_${f}_proto.$e" > "$p/src/sdlbox/SDL_hidapi_${f}_proto.$e"
+    done
+done
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
 done
