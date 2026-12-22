@@ -412,8 +412,9 @@ static void run_turning(int seconds, int most, int tracing)
     printf("turned for %lld ms, the latest wake %lld us late, X at %d\n", (now_us() - start) / 1000, late, last);
 }
 
-/* Written once the device is gone, since the box waits on an upload nobody
-   answers. */
+/* Written once the device is gone. The kernel holds the box for up to 30 s on
+   an upload nobody answers, and lets it go with the device (uinput.c 197 and
+   297-316). */
 static void write_trace(const char *path)
 {
     FILE *f = fopen(path, "w");
