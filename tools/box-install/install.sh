@@ -385,6 +385,10 @@ if [ "$live" = yes ]; then
     # (padforge-embedded-modprobe.conf).
     modprobe -r hid_playstation 2> /dev/null || true
     modprobe -r pn533_usb 2> /dev/null || true
+    # A Switch pad hid-nintendo holds goes to hid-generic as the module
+    # leaves, since the HID core probes every device again then
+    # (drivers/hid/hid-core.c 3127-3130 and 3155-3161).
+    modprobe -r hid_nintendo 2> /dev/null || true
     if [ "$reboot" = yes ]; then
         say "installed. Reboot to start the box"
     elif [ "$start" = yes ]; then
