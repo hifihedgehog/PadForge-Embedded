@@ -8,9 +8,13 @@
     margin-block: -4px 10px;
     margin-inline: 272px 12px;
 }
-/* A card's hint (3306, 3385 and 3459): 12 over it and 4 under. */
+/* A card's hint (3385 and 3459): 12 over it and 4 under. */
 #page-extras .au-hint {
     margin: 12px 0 4px;
+}
+/* The line for no assistant program (3237): 8 over it and 4 under. */
+#page-extras .au-none {
+    margin: 8px 0 4px;
 }
 /* The lines the rows are made of: a name at 14 SemiBold, cut short, a line
    at 13 in the secondary color, which wraps. */
@@ -76,9 +80,9 @@
     gap: 10px;
 }
 
-/* A row of the Scripts and Allowed Programs cards (3357-3384 and
-   3421-3458): a hairline over it, 10 over and under, 44 tall at the least,
-   its words 14 before its parts, which stand 14 apart. */
+/* A row of the Allowed Programs card (3421-3458): a hairline over it, 10 over
+   and under, 44 tall at the least, its words 14 before its parts, which stand
+   14 apart. */
 #page-extras .au-row {
     display: flex;
     flex-wrap: wrap;

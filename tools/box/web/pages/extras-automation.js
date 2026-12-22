@@ -3,15 +3,17 @@
 // (AssistantsWebSwitch.xaml) and Answer From Another Device
 // (AssistantsAnswerRow.xaml). extras.js draws its tile and hands it the
 // parts every extra's page shares. What it shows is the Dashboard's own
-// (DashboardViewModel.Automation.cs and .AutomationPage.cs), with WebAccess,
-// AnswerAccess and ScriptsCardModel on it, and a press runs PadForge's
-// command or its handler by its name.
+// (DashboardViewModel.Automation.cs and .AutomationPage.cs), with WebAccess
+// and AnswerAccess on it, and a press runs PadForge's command or its handler
+// by its name.
 //
 // Left out, with what each needs that a box cannot have:
-// - The rows for the assistant programs on this PC, the line for none and
-//   the hint on Add (3237-3307). Add writes PadForge's local helper into a
-//   Windows program on the PC that PadForge runs on, and the box runs no
-//   such program.
+// - The rows for the assistant programs on this PC, the line for a check of
+//   them that failed and the hint on Add (3239-3307). Add writes PadForge's
+//   local helper into a Windows program on the PC that PadForge runs on, and
+//   the box runs no such program.
+// The line for none stands (3237-3238),
+//   in the box's own words.
 // - Copy Settings and Copy a Message under More, with their lines
 //   (3313-3325). Both name that local helper, PadForge.exe --mcp (parity
 //   list, MCP helper, Windows-only). An assistant on another PC gets its
@@ -21,6 +23,10 @@
 //   website through a tunnel program on the PC. PadForge fetches one, by the
 //   name of its Windows file (TunnelClient.cs 129-130), and finds the others
 //   where the person installed them, which a box offers no way to do.
+// - The Scripts card's rows, Remove All and what it did (3357-3384 and
+//   3399-3407). Each row installs a library in the folder its language reads
+//   for the user of a PC (ScriptLibraryRows.cs), and a box has no such user.
+//   Save a Library hands over the file.
 // The question card over every page and the title bar's connected mark are
 // shell/automation.js's, and the dialogs pages/automation-dialogs.js's.
 (function () {
@@ -38,7 +44,6 @@
         Common_More: "More", // 79
         Common_Clear: "Clear", // 109
         Extras_Tile_Automation: "Let launchers, scripts and assistants work with PadForge.", // 458
-        Extras_More_Automation: "Other assistants, assistants on the web and on this network", // 464
         Extras_Automation_Title: "Automation", // 653
         Extras_Automation_Card_Level: "What Programs May Do", // 655
         Extras_Automation_Level: "Level", // 656
@@ -52,14 +57,13 @@
         Extras_Automation_Undo: "Undo", // 673
         Extras_Automation_Note: "While a program at Read or higher is connected, it sees what is pressed on every device, keyboards included.", // 679
         Extras_Automation_Export: "Export\u2026", // 6869
+        Extras_Automation_NoAssistants: "PadForge finds no assistant program on this PC whose maker documents a setup on Windows. Copy Settings under More works for any other.", // 6879
         Extras_Automation_Card_Allowed: "Allowed Programs", // 6908
         Extras_Automation_AllowedHint: "A program that wants Read or more asks once, the first time it connects, and gets the level it asks for, up to the level above. An assistant you add above is allowed by that.", // 6909
         Web_Address_Label: "Address", // 7073
         Web_Allowed_Revoke: "Revoke", // 7089
         Extras_Automation_Scripts_Hint: "Install puts PadForge\u2019s library where that language finds it. A script that loads it reads devices and drives mappings at the level above.", // 7113
         Extras_More_Scripts: "Save a library anywhere", // 7114
-        Extras_Automation_Scripts_Installed: "Installed Copies", // 7115
-        Extras_Automation_Scripts_RemoveAll: "Remove All", // 7116
         Net_Reach_Label: "Reach PadForge From This Network", // 7144
         Net_Reach_Hint: "An assistant on another PC on this network reaches PadForge with a key you make here, with no tunnel program or outside account. Turning this on asks you first.", // 7145
         Net_Port_Label: "Port", // 7148
@@ -220,9 +224,9 @@
         page.appendChild(P.statusCard(m, "EnableAutomation", "IsAutomationRunning", "AutomationStatus"));
         page.appendChild(levelCard(m, P));
         page.appendChild(waitingCard(m));
-        var web = known(vm.WebAccess), answer = known(vm.AnswerAccess), scripts = known(vm.ScriptsCardModel);
+        var web = known(vm.WebAccess), answer = known(vm.AnswerAccess);
         if (web || answer) page.appendChild(assistantsCard(m, web, answer));
-        if (scripts) page.appendChild(scriptsCard(m, P, scripts));
+        if (vm.AutomationLibraryNames) page.appendChild(scriptsCard(m, P));
         page.appendChild(allowedCard(m));
         page.appendChild(activityCard(m));
         page.appendChild(S.h("div", "ex-small ex-note", W.Extras_Automation_Note));
@@ -268,12 +272,14 @@
         return whileOn(m.src, vm, "HasAutomationRequests", c);
     }
 
-    // Assistants (3227-3336): what the box can carry of it stands under
-    // More, the network's switch with its rows, then Answer From Another
-    // Device.
+    // Assistants (3227-3336): the line that says none runs here (3237-3238),
+    // and under More the network's switch with its rows, then Answer From
+    // Another Device. More's hint names assistants on the web and others too,
+    // which the box leaves out, so the network's own words stand in its place.
     function assistantsCard(m, web, answer) {
         var c = card(W.Extras_Automation_Card_Assistants);
-        var more = m.kit.moreRow("Extras.Automation.More", W.Common_More, W.Extras_More_Automation);
+        c.appendChild(whileOn(m.src, m.vm, "ShowsNoAssistants", S.h("div", "ex-small au-none", W.Extras_Automation_NoAssistants)));
+        var more = m.kit.moreRow("Extras.Automation.More", W.Common_More, W.Net_Keys_Label);
         if (web) {
             more.body.appendChild(reachRow(m.src, web, "IsNetworkOn", W.Net_Reach_Label, W.Net_Reach_Hint));
             more.body.appendChild(networkRows(m, web));
@@ -402,25 +408,12 @@
 
     // -- Scripts (3345-3412) --
 
-    // A row for each library with its state and its button, then under More
-    // Save a Library and Remove All. PadForge's Save box offers the
+    // The hint, and under More Save a Library. PadForge's Save box offers the
     // libraries as its file types, one for each (ExtrasPage.xaml.cs
     // 325-359). A browser's has no types, so the button opens those names as
     // its menu, and the file picked goes to the computer's own downloads.
-    function scriptsCard(m, P, scripts) {
+    function scriptsCard(m, P) {
         var src = m.src, vm = m.vm, kit = m.kit, c = card(W.Extras_Automation_Card_Scripts);
-        var rows = S.h("div", "au-list");
-        c.appendChild(rows);
-        rowsOf(m, scripts, "Rows", rows, function (l, ls) {
-            var r = S.h("div", "au-row");
-            r.appendChild(nameAndLine(ls, l, "Name"));
-            var b = press(ls, l, "PressCommand", { prop: "ButtonWords" }, str(l.Name));
-            function idle() { b.setEnabled(l.IsIdle !== false); }
-            ls.watch(l, "IsIdle", idle);
-            idle();
-            r.appendChild(whileOn(ls, l, "HasButton", b));
-            return r;
-        });
         c.appendChild(S.h("div", "ex-small au-hint", W.Extras_Automation_Scripts_Hint));
 
         var more = kit.moreRow("Extras.Scripts.More", W.Common_More, W.Extras_More_Scripts);
@@ -442,10 +435,6 @@
         save.add(button);
         more.body.appendChild(save);
         more.body.appendChild(S.h("div", "ex-small au-note", W.Extras_Automation_LibraryHint));
-        var installed = P.row(m, W.Extras_Automation_Scripts_Installed);
-        installed.add(press(src, scripts, "RemoveAllCommand", W.Extras_Automation_Scripts_RemoveAll));
-        more.body.appendChild(whileOn(src, scripts, "AnyInstalled", installed));
-        more.body.appendChild(line(src, scripts, "Note", "ex-small au-note", { polite: true, when: "HasNote" }));
         c.appendChild(more);
         return c;
     }
