@@ -265,7 +265,7 @@
         pairedPanel.appendChild(pairedFrame);
         v.body.appendChild(pairedPanel);
 
-        // The DJI remotes added so far (194-222): DialogHead3 over
+        // The DJI remotes added so far (194-220): DialogHead3 over
         // DialogList, at most 168 tall, each row its address at 13 cut
         // short with an ellipsis 12 before its Remove.
         var djiPanel = S.h("div", "bp-panel bp-dji-added");

@@ -1,5 +1,5 @@
 // Adds a DJI remote by its address in the Devices page's Pair dialog
-// (Views/PairDeviceDialog.xaml 119-130 and 194-222 and .xaml.cs 354-390 at
+// (Views/PairDeviceDialog.xaml 119-130 and 194-220 and .xaml.cs 354-390 at
 // bb59658c8, pages/devices-pair.js) and watches its sticks, wheels and
 // buttons move on the Devices page. The box connects to the address itself
 // (tools/box/sdlbox/djinet.c). The test setup has no DJI
@@ -145,7 +145,7 @@
             check(q(".bp-steps", dialog()).hidden === true && !shows(part(".bp-live")), "the Wii's steps or a live line show");
             check(text(".bp-dji .pr-dlg-label") === W.address && text(".bp-pair") === "Add" && !part(".bp-pair").disabled, "the address row or Add is wrong");
             check(!shows(part(".bp-dji-added")), "Added Remotes shows with none added");
-            record(FILE, 57, "picking DJI RC or RC 2 (Network) titles the dialog Add a DJI Remote, shows its paragraph with this device in this PC's place, "
+            record(FILE, 59, "picking DJI RC or RC 2 (Network) titles the dialog Add a DJI Remote, shows its paragraph with this device in this PC's place, "
                 + "the Address row and Add, and hides the Wii's steps (PairDeviceDialog.xaml.cs 59-96)");
             B.step("a wrong address");
             await B.typeThenLeave(addressBox(), "remote", W.address);
@@ -155,7 +155,7 @@
             record(FILE, 44, "Add with a text that is no address shows PadForge's line in the danger ink, keeps the text and adds nothing (PairDeviceDialog.xaml.cs 357)");
             await realClick(part(".bp-dji .quiet-reset"), "the address's reset");
             await B.waitFor(function () { return addressBox().value === ""; }, 5000, "the reset to empty the address");
-            record(FILE, 128, "the address's reset empties it (DialogSettingResets.cs 132)");
+            record(FILE, 128, "the address's reset empties it (DialogSettingResets.cs 131)");
             B.step("add");
             await B.typeThenLeave(addressBox(), HOST, W.address);
             await realClick(part(".bp-pair"), "Add");
@@ -164,6 +164,7 @@
             await B.waitFor(function () { return addressBox().value === "" && rows().length === 1; }, 5000, "the empty box and the added remote's row");
             check(text(".bp-dji-added .pr-dlg-head3") === W.added && text(".bp-dji-added .bp-name") === KEY && text(".bp-dji-added .bp-remove") === W.remove,
                 "the added remote's row is wrong");
+            record(FILE, 126, "the Address box keeps a text that is no address and empties once Add takes one (PairDeviceDialog.xaml.cs 373)");
             record(FILE, 44, "Add with an address says it was added in ember with the flame lit, empties the box and lists the address with Remove "
                 + "under Added Remotes (PairDeviceDialog.xaml.cs 354)");
             await B.waitFor(mine, 15000, "the remote's device");
@@ -187,7 +188,7 @@
             await openFamily();
             check(shows(part(".bp-dji-added")) && rows().length === 1 && text(".bp-dji-added .bp-name") === KEY, "the added remote is not on the list");
             await close();
-            record(FILE, 199, "after a restart of the box the added DJI remote is on the list, connects by itself and moves (SettingsService.cs 2739-2747)");
+            record(FILE, 200, "after a restart of the box the added DJI remote is on the list, connects by itself and moves (SettingsService.cs 2739-2747)");
         } else if (run === "remove") {
             check(!!mine(), "the remote's device is not there");
             await openFamily();
@@ -198,7 +199,7 @@
             await B.waitFor(function () { return !mine(); }, 10000, "the remote's device to go");
             out.notes.push("its device went within " + (Date.now() - t0) + " ms");
             await close();
-            record(FILE, 215, "Remove takes the DJI remote off the list, hides the empty list, and its device goes (PairDeviceDialog.xaml.cs 378)");
+            record(FILE, 214, "Remove takes the DJI remote off the list, hides the empty list, and its device goes (PairDeviceDialog.xaml.cs 378)");
         } else if (run === "usb") {
             row = await device(20000);
             check(row.VendorId === 0x2CA3 && row.ProductId === 0x1023, "the device is not the DJI RC on USB");
