@@ -62,14 +62,65 @@
    Centering Strength's share of 32767 (ForceFeedbackState.cs 957-958 and
    1082-1083 at bb59658c8).
 
-   Usage: uinput-wheel SECONDS [sweep | hold N] [generic] [nospring]
-   [noconstant] [periodic]   (needs write access to /dev/uinput; build
-   with -lm). */
+   With turn it is a wheel that moves: a rim with inertia and friction
+   that the effects playing now push. It is for PadForge's Release Test,
+   which pushes a wheel, lets it go and measures how it returns. Each
+   effect's sign and size are the kernel's (references at linux-input
+   62f4c99 unless named):
+   - A constant force plays at its level over 32767 of the wheel's torque,
+     along its direction. Direction 0x4000 is left (uapi input.h 467-471),
+     so a positive level there pushes X down. PadForge's centering sends
+     every level from the east (ForceFeedbackState.cs 1178-1189 at
+     bb59658c8), which SDL turns into 0x4000 (SDL_syshaptic.c 663-666, and
+     SDL_haptic.h 466-467 for a direction as where a force comes from). A
+     driver takes the sine of the direction as the level's share on X
+     (ff-memless.c 252-257, new-lg4ff 2092db1 hid-lg4ff.c 753 and 639).
+   - A spring pulls X back to its dead band, harder the farther out, by
+     the coefficient of the side X is on. A damper and a friction push
+     against X's motion. Each stops at its side's saturation, whose most is
+     0xffff (uapi input.h 367-386, SDL_haptic.h 744-749, new-lg4ff
+     hid-lg4ff.c 709-727).
+   - The gain scales them all (ff.rst 183-201). An effect plays from an
+     EV_FF event with a count to one with 0, or until it is erased, and
+     goes on playing through an update (ff.rst 142-181 and 224-233).
+   The kernel gives no unit for a coefficient, so spring K and damper K say
+   what the full one is on this wheel, in N.m per half range and in N.m.s
+   per radian. The motion is that of PadForge's own simulated wheel
+   (WheelPlant.cs 100-138 at bb59658c8), in tenths of a millisecond by the
+   monotonic clock: friction holds a wheel at rest and slows one that
+   turns, a constant force takes hold after the delay, and the wheel's own
+   effects take hold at once. So a run's measurement can be held against
+   the numbers the wheel was started with. reverse has the motor answer a
+   constant force the other way, which PadForge reads from the first motion
+   (ReleaseTest.cs 367-370 at bb59658c8).
+
+   X has 16 bits then, or bits N, and is sent each millisecond it changed.
+   For the first 10 s the wheel turns itself 30 degrees each way, as a
+   real one does when it is plugged in, and stops at its middle. SDL gives
+   no motion of an axis until it has moved an 80th of its range from its
+   first value (SDL_joystick.c 3773-3784 in the SDL fork), so a wheel that
+   had never turned would hide the start of its first motion.
+
+   trace FILE writes, as the run ends, a line for each millisecond in which
+   the wheel or what plays on it changed: the milliseconds since the start,
+   X, the angle in degrees, the speed in degrees a second, the constant
+   level asked for, the spring's and the damper's coefficients, the
+   friction's saturation, and how many effects play. Its first line gives
+   the wall clock at the start.
+
+   Usage: uinput-wheel SECONDS [sweep | hold N | turn] [generic]
+   [nospring] [noconstant] [periodic]   and with turn [torque NM]
+   [inertia KGM2] [friction NM] [delay MS] [spring K] [damper K]
+   [range DEGREES] [bits N] [reverse] [trace FILE]   (needs write access
+   to /dev/uinput, and root for a real-time turn on the clock, build with
+   -lm). */
+#define _GNU_SOURCE
 #include <fcntl.h>
 #include <linux/input.h>
 #include <linux/uinput.h>
 #include <math.h>
 #include <poll.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -105,6 +156,107 @@ static unsigned constants, springs, dampers, frictions;
 static int last_level, largest_level;
 static int spring_right, spring_left;
 
+/* The effects the box holds on the wheel, by the kernel's id. */
+#define EFFECTS 16
+static struct { int there, playing; struct ff_effect e; } held[EFFECTS];
+static unsigned gain = 0xffff;
+
+/* The wheel that turns: its numbers, then its state. */
+static int turns;
+static double most_torque = 2.2, inertia = 0.015, rest_friction = 0.15, delay_ms = 8.0;
+static double full_spring = 12.0, full_damper = 0.30, half_range = 450.0 * M_PI / 180.0;
+static int reverse;
+static double angle, speed, share;
+static long long model_us;
+
+/* The constant force asked for, waiting out the delay. */
+#define WAITS 1024
+static struct { long long due; double share; } waits[WAITS];
+static unsigned wait_in, wait_out;
+static double asked;
+
+static long long now_us(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
+static double within(double v, double most)
+{
+    return v > most ? most : v < -most ? -most : v;
+}
+
+/* A condition's force against a value that is right of 0 or left of it: the
+   side's coefficient of the full strength, up to the side's saturation. */
+static double condition(const struct ff_condition_effect *c, double v, double full)
+{
+    double k = (v > 0 ? c->right_coeff : c->left_coeff) / 32767.0 * gain / 65535.0;
+    double most = (v > 0 ? c->right_saturation : c->left_saturation) / 65535.0 * most_torque;
+    return within(k * full * v, most);
+}
+
+/* A tenth of a millisecond of the wheel. */
+static void turn_on(void)
+{
+    const double dt = 0.0001;
+    double torque;
+    int i;
+    while (wait_out != wait_in && waits[wait_out % WAITS].due <= model_us) share = waits[wait_out++ % WAITS].share;
+    torque = (reverse ? 1 : -1) * share * most_torque;
+    for (i = 0; i < EFFECTS; i++) {
+        const struct ff_condition_effect *c = &held[i].e.u.condition[0];
+        if (!held[i].playing) continue;
+        if (held[i].e.type == FF_SPRING) {
+            double x = angle / half_range, middle = c->center / 32767.0, band = c->deadband / 2 / 32767.0;
+            if (x > middle + band) torque -= condition(c, x - middle - band, full_spring);
+            else if (x < middle - band) torque -= condition(c, x - middle + band, full_spring);
+        } else if (held[i].e.type == FF_DAMPER) {
+            torque -= condition(c, speed, full_damper);
+        } else if (held[i].e.type == FF_FRICTION) {
+            /* A steep damper under a limit, 5 N.m.s a radian (WheelPlant.cs 50-52). */
+            torque -= condition(c, speed, 5.0);
+        }
+    }
+    if (speed == 0) {
+        if (fabs(torque) > rest_friction)
+            speed = (torque - copysign(rest_friction, torque)) / inertia * dt;
+    } else {
+        double before = speed;
+        speed += (torque - copysign(rest_friction, speed)) / inertia * dt;
+        /* Friction stops a wheel, it never turns it around. */
+        if (before * speed < 0) speed = 0;
+    }
+    angle += speed * dt;
+    if (fabs(angle) > half_range) {
+        angle = copysign(half_range, angle);
+        speed = 0;
+    }
+}
+
+static void turn_until(long long us)
+{
+    while (model_us + 100 <= us) {
+        model_us += 100;
+        turn_on();
+    }
+}
+
+/* Takes the constant forces playing now, along X, as one share of the
+   wheel's torque, which reaches the rim after the delay. */
+static void take_constant(void)
+{
+    double sum = 0;
+    for (int i = 0; i < EFFECTS; i++)
+        if (held[i].playing && held[i].e.type == FF_CONSTANT)
+            sum += held[i].e.u.constant.level / 32767.0 * sin(held[i].e.direction * M_PI / 0x8000);
+    sum = within(sum * gain / 65535.0, 1.0);
+    if (sum == asked || wait_in - wait_out >= WAITS) return;
+    asked = sum;
+    waits[wait_in % WAITS].due = model_us + (long long)(delay_ms * 1000);
+    waits[wait_in++ % WAITS].share = sum;
+}
+
 /* Answers the kernel's force feedback requests waiting on the device, and
    counts the rest: an effect played or stopped, the gain and the autocenter
    come as EV_FF events (uinput.c 231-244). */
@@ -112,6 +264,7 @@ static void serve(void)
 {
     struct input_event e;
     while (read(fd, &e, sizeof e) == (ssize_t)sizeof e) {
+        if (turns) turn_until(now_us());
         if (e.type == EV_UINPUT && e.code == UI_FF_UPLOAD) {
             struct uinput_ff_upload up;
             memset(&up, 0, sizeof up);
@@ -120,6 +273,10 @@ static void serve(void)
             up.retval = 0;
             if (ioctl(fd, UI_END_FF_UPLOAD, &up) < 0) perror("end upload");
             uploads++;
+            if (up.effect.id >= 0 && up.effect.id < EFFECTS) {
+                held[up.effect.id].there = 1;
+                held[up.effect.id].e = up.effect;
+            }
             if (up.effect.type == FF_CONSTANT) {
                 constants++;
                 last_level = up.effect.u.constant.level;
@@ -139,9 +296,13 @@ static void serve(void)
             er.retval = 0;
             if (ioctl(fd, UI_END_FF_ERASE, &er) < 0) perror("end erase");
             erases++;
+            if (er.effect_id < EFFECTS) held[er.effect_id].there = held[er.effect_id].playing = 0;
         } else if (e.type == EV_FF) {
             plays++;
+            if (e.code == FF_GAIN) gain = (unsigned)e.value;
+            else if (e.code < EFFECTS) held[e.code].playing = held[e.code].there && e.value > 0;
         }
+        if (turns) take_constant();
     }
 }
 
@@ -173,20 +334,134 @@ static void emit(int type, int code, int value)
         perror("write");
 }
 
+/* What the trace keeps of a millisecond. */
+struct row { int ms, x, level; float degrees, speed; int spring, damper; int friction, playing; };
+
+static struct row look(int ms, int x)
+{
+    struct row r;
+    memset(&r, 0, sizeof r);
+    r.ms = ms;
+    r.x = x;
+    r.level = (int)lround(asked * 32767.0);
+    r.degrees = (float)(angle * 180.0 / M_PI);
+    r.speed = (float)(speed * 180.0 / M_PI);
+    for (int i = 0; i < EFFECTS; i++) {
+        const struct ff_condition_effect *c = &held[i].e.u.condition[0];
+        if (!held[i].playing) continue;
+        r.playing++;
+        if (held[i].e.type == FF_SPRING) r.spring = c->right_coeff;
+        else if (held[i].e.type == FF_DAMPER) r.damper = c->right_coeff;
+        else if (held[i].e.type == FF_FRICTION) r.friction = c->right_saturation;
+    }
+    return r;
+}
+
+static int same(const struct row *a, const struct row *b)
+{
+    return a->x == b->x && a->level == b->level && a->spring == b->spring && a->damper == b->damper
+        && a->friction == b->friction && a->playing == b->playing;
+}
+
+/* Runs the wheel that turns until the run's end. The clock drives it, so a
+   late wake sends X late and leaves the motion right. */
+static void run_turning(int seconds, int most, const char *trace)
+{
+    const int warm = 10000, middle = (most + 1) / 2;
+    struct sched_param rt = { .sched_priority = 20 };
+    struct pollfd p = { .fd = fd, .events = POLLIN };
+    struct timespec wall;
+    struct row *rows = trace ? malloc((size_t)seconds * 1000 * sizeof *rows) : NULL;
+    size_t kept = 0;
+    long long start, next, late = 0;
+    int last = middle;
+    if (trace && !rows) perror("no trace");
+    if (sched_setscheduler(0, SCHED_FIFO, &rt) < 0) perror("no real-time turn");
+    clock_gettime(CLOCK_REALTIME, &wall);
+    start = next = model_us = now_us();
+    for (int ms = 0; ms < seconds * 1000 && !stop; ms++) {
+        long long left;
+        int x;
+        while (!stop && (left = next - now_us()) > 0) {
+            struct timespec t = { left / 1000000, left % 1000000 * 1000 };
+            if (ppoll(&p, 1, &t, NULL) > 0) serve();
+        }
+        serve();
+        if (now_us() - next > late) late = now_us() - next;
+        if (ms < warm) {
+            /* Five whole turns out and back, ending at the middle at rest. */
+            model_us = now_us();
+            angle = M_PI / 6 * sin(2 * M_PI * ms / 2000.0);
+            speed = 0;
+        } else {
+            if (ms == warm) angle = speed = 0;
+            turn_until(now_us());
+        }
+        x = middle + (int)lround(angle / half_range * (most - middle));
+        if (x != last) {
+            emit(EV_ABS, ABS_X, x);
+            emit(EV_SYN, SYN_REPORT, 0);
+            last = x;
+        }
+        if (rows) {
+            struct row r = look(ms, x);
+            if (kept == 0 || !same(&r, &rows[kept - 1])) rows[kept++] = r;
+        }
+        next += 1000;
+    }
+    printf("turned for %lld ms, the latest wake %lld us late, X at %d\n", (now_us() - start) / 1000, late, last);
+    if (rows) {
+        FILE *f = fopen(trace, "w");
+        if (!f) perror("trace");
+        else {
+            fprintf(f, "# start %lld ms ms x degrees speed level spring damper friction playing\n",
+                    (long long)wall.tv_sec * 1000 + wall.tv_nsec / 1000000);
+            for (size_t i = 0; i < kept; i++)
+                fprintf(f, "%d %d %.3f %.1f %d %d %d %d %d\n", rows[i].ms, rows[i].x, rows[i].degrees, rows[i].speed,
+                        rows[i].level, rows[i].spring, rows[i].damper, rows[i].friction, rows[i].playing);
+            fclose(f);
+        }
+        free(rows);
+    }
+}
+
 int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
-    int sweep = 0, hold = 0, generic = 0, spring = 1, constant = 1, periodic = 0;
+    int sweep = 0, hold = 0, generic = 0, spring = 1, constant = 1, periodic = 0, bits = 0, top;
+    const char *trace = NULL;
     for (int a = 2; a < argc; a++) {
+        const char *value = a + 1 < argc ? argv[a + 1] : "";
         if (strcmp(argv[a], "sweep") == 0) sweep = 1;
         else if (strcmp(argv[a], "hold") == 0 && a + 1 < argc) hold = atoi(argv[++a]);
         else if (strcmp(argv[a], "generic") == 0) generic = 1;
         else if (strcmp(argv[a], "nospring") == 0) spring = 0;
         else if (strcmp(argv[a], "noconstant") == 0) constant = 0;
         else if (strcmp(argv[a], "periodic") == 0) periodic = 1;
+        else if (strcmp(argv[a], "turn") == 0) turns = 1;
+        else if (strcmp(argv[a], "reverse") == 0) reverse = 1;
+        else if (strcmp(argv[a], "torque") == 0) most_torque = atof(value), a++;
+        else if (strcmp(argv[a], "inertia") == 0) inertia = atof(value), a++;
+        else if (strcmp(argv[a], "friction") == 0) rest_friction = atof(value), a++;
+        else if (strcmp(argv[a], "delay") == 0) delay_ms = atof(value), a++;
+        else if (strcmp(argv[a], "spring") == 0) full_spring = atof(value), a++;
+        else if (strcmp(argv[a], "damper") == 0) full_damper = atof(value), a++;
+        else if (strcmp(argv[a], "range") == 0) half_range = atof(value) * M_PI / 360.0, a++;
+        else if (strcmp(argv[a], "bits") == 0) bits = atoi(value), a++;
+        else if (strcmp(argv[a], "trace") == 0) trace = value, a++;
+        else {
+            fprintf(stderr, "unknown argument %s\n", argv[a]);
+            return 2;
+        }
+    }
+    if (seconds < 1 || !(most_torque > 0) || !(inertia > 0) || !(half_range > 0) || (bits && (bits < 8 || bits > 16))) {
+        fprintf(stderr, "a number is out of range\n");
+        return 2;
     }
     if (hold < -512) hold = -512;
     if (hold > 511) hold = 511;
+    if (turns) sweep = hold = 0;
+    top = (1 << (bits ? bits : turns ? 16 : 10)) - 1;
     fd = open("/dev/uinput", O_RDWR | O_NONBLOCK);
     if (fd < 0) {
         perror("open /dev/uinput");
@@ -197,7 +472,7 @@ int main(int argc, char **argv)
     ioctl(fd, UI_SET_EVBIT, EV_KEY);
     ioctl(fd, UI_SET_EVBIT, EV_ABS);
     for (int b = 0; b < 8; b++) ioctl(fd, UI_SET_KEYBIT, BTN_TRIGGER + b);
-    abs_axis(ABS_X, 0, 1023, 512 + hold);
+    abs_axis(ABS_X, 0, top, (top + 1) / 2 + hold);
     abs_axis(ABS_Y, 0, 1023, 0);
     abs_axis(ABS_RZ, 0, 255, 0);
     abs_axis(ABS_THROTTLE, 0, 255, 0);
@@ -232,10 +507,15 @@ int main(int argc, char **argv)
     printf("CREATED for %d s%s%s%s%s, X %s %d\n", seconds, generic ? ", generic" : "",
            generic && !spring ? ", no spring" : "", !constant ? ", no constant force" : "",
            generic && periodic ? ", periodic" : "",
-           sweep ? "sweeping about" : "at", 512 + hold);
+           sweep ? "sweeping about" : turns ? "turning about" : "at", (top + 1) / 2 + hold);
+    if (turns)
+        printf("the wheel: torque %g N.m%s, inertia %g kg.m2, friction %g N.m, delay %g ms, spring %g, damper %g, range %g, X to %d\n",
+               most_torque, reverse ? " reversed" : "", inertia, rest_friction, delay_ms, full_spring, full_damper,
+               half_range * 360.0 / M_PI, top);
     fflush(stdout);
+    if (turns) run_turning(seconds, top, trace);
     long long next = now_ms();
-    for (int i = 0; i < seconds * 50 && !stop; i++) {
+    for (int i = 0; !turns && i < seconds * 50 && !stop; i++) {
         serve();
         if (sweep) {
             emit(EV_ABS, ABS_X, 512 + (int)lround(300.0 * sin(2.0 * M_PI * i / 200.0)));
@@ -244,12 +524,14 @@ int main(int argc, char **argv)
         next += 20;
         serve_until(next);
     }
+    int left_there = 0, left_playing = 0;
+    for (int i = 0; i < EFFECTS; i++) left_there += held[i].there, left_playing += held[i].playing;
     ioctl(fd, UI_DEV_DESTROY);
     close(fd);
     printf("down: %u uploads (%u constant, %u spring, %u damper, %u friction), %u erases, "
            "%u other force feedback events; constant level last %d, largest %d; "
-           "spring coefficients last %d right, %d left\n",
+           "spring coefficients last %d right, %d left; %d effects held at the end, %d playing\n",
            uploads, constants, springs, dampers, frictions, erases, plays, last_level, largest_level,
-           spring_right, spring_left);
+           spring_right, spring_left, left_there, left_playing);
     return 0;
 }
