@@ -520,6 +520,9 @@ namespace HIDMaestro
         // How often a presented device is checked for its controller's
         // teardown. HIDMaestro's own polls run at 25 ms (HMContext.cs 1237).
         private const int WatchMs = 25;
+        // How long an import waits for the device's last connection to end.
+        // It stays under the handshake's deadline (UsbipServer.cs 235).
+        private const int ClaimWaitMs = 2000;
 
         private static readonly object s_portLock = new();
         private static PortDevice[] s_ports = Array.Empty<PortDevice>();
@@ -534,7 +537,10 @@ namespace HIDMaestro
         private Socket _listener;
         private Timer _watch;
         private int _watchFired;
-        private bool _importEnded, _released;
+        // Written under _detachLock. Claim reads it without that lock, which
+        // EndImport holds until the bridge has gone.
+        private volatile bool _importEnded;
+        private bool _released;
 
         private PortDevice(HMContext owner, int slot, int port, string key)
         {
@@ -740,7 +746,7 @@ namespace HIDMaestro
                     // none.
                     return;
                 }
-                if (!device.TryClaimConnection(conn))
+                if (!Claim(device, conn))
                 {
                     // ST_DEV_BUSY.
                     UsbipProtocol.WriteOpCommon(reply, UsbipProtocol.OpRepImport, 2);
@@ -769,6 +775,25 @@ namespace HIDMaestro
                 conn.End();
                 lock (_detachLock) _connections.Remove(conn);
             }
+        }
+
+        /// <summary>Claims the device for a new import. When a second device
+        /// joins the cable or leaves it, the bridge ends and starts again for
+        /// what is left (BoxGadget.Plug), and the new bridge asks for a
+        /// device a few milliseconds later, before the reader of the last
+        /// connection has let the device go (UsbipServer.Connection.End,
+        /// UsbipEmulatedDevice.DetachConnection). A device held by a live
+        /// connection is refused after <see cref="ClaimWaitMs"/>, as
+        /// HIDMaestro refuses it (UsbipServer.cs 397-405).</summary>
+        private bool Claim(UsbipEmulatedDevice device, UsbipServer.Connection conn)
+        {
+            long until = Environment.TickCount64 + ClaimWaitMs;
+            while (!device.TryClaimConnection(conn))
+            {
+                if (_importEnded || device.IsDisposed || Environment.TickCount64 >= until) return false;
+                Thread.Sleep(2);
+            }
+            return true;
         }
 
         /// <summary>Starts the check for the controller's teardown. The
