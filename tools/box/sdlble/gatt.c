@@ -175,18 +175,32 @@ static bool canceled(SDL_AtomicInt *cancel)
 
 /* --- the socket --- */
 
-/* One packet out, which a full socket holds back. Under the device's lock. */
-static bool send_packet(SDL_BLEGATTDevice *device, unsigned int link, const Uint8 *packet, int length, Uint64 end,
-                        SDL_AtomicInt *cancel)
+/* One packet out, which a full socket holds back. 0 once it is out, or one of
+   the ways a request ends. Under the device's lock. */
+static int send_packet(SDL_BLEGATTDevice *device, unsigned int link, const Uint8 *packet, int length, Uint64 end,
+                       SDL_AtomicInt *cancel)
 {
     while (device->up && device->link == link) {
         if (send(device->fd, packet, (size_t)length, MSG_DONTWAIT | MSG_NOSIGNAL) == length)
-            return true;
-        if ((errno != EAGAIN && errno != EINTR) || ble_ticks() >= end || canceled(cancel))
-            return false;
+            return 0;
+        if (errno != EAGAIN && errno != EINTR)
+            return LINK_DOWN;
+        if (canceled(cancel))
+            return LINK_CANCELED;
+        if (ble_ticks() >= end)
+            return LINK_LATE;
         SDL_WaitConditionTimeout(device->changed, device->lock, 2);
     }
-    return false;
+    return LINK_DOWN;
+}
+
+/* The longest packet the link takes, which each new link agrees on again */
+static int most_of(SDL_BLEGATTDevice *device)
+{
+    SDL_LockMutex(device->lock);
+    int mtu = device->mtu;
+    SDL_UnlockMutex(device->lock);
+    return mtu;
 }
 
 /* Answers what the device asks of this end, which serves nothing */
@@ -207,14 +221,16 @@ static void answer_peer(int fd, const Uint8 *packet, int length)
     (void)!send(fd, answer, (size_t)size, MSG_DONTWAIT | MSG_NOSIGNAL);
 }
 
-/* Hands a value to those that registered its handle, with no lock held */
+/* Hands a value to those that registered its handle, with no lock held. One
+   that comes while a lost link is made again is no one's, since the services
+   are not found on the new link yet. */
 static void take_value(SDL_BLEGATTDevice *device, Uint16 handle, const Uint8 *value, size_t length)
 {
     struct registration now[4];
     int count = 0;
     SDL_LockMutex(device->lock);
     for (struct registration *to = device->registrations; to && count < (int)SDL_arraysize(now); to = to->next) {
-        if (to->handle == handle && to->link == device->link)
+        if (device->up && to->handle == handle && to->link == device->link)
             now[count++] = *to;
     }
     SDL_UnlockMutex(device->lock);
@@ -522,7 +538,9 @@ static int request(SDL_BLEGATTDevice *device, unsigned int link, const Uint8 *pa
         device->busy = true;
         device->wanted = packet[0] + 1;
         device->answered = 0;
-        if (send_packet(device, link, packet, size, end, cancel)) {
+        ended = send_packet(device, link, packet, size, end, cancel);
+        if (ended == 0) {
+            ended = LINK_DOWN;
             while (device->up && device->link == link && !device->answered) {
                 if (!wait_change(device, end, cancel, &ended)) {
                     device->owed = true;
@@ -712,10 +730,9 @@ static int write_handle(SDL_BLEGATTDevice *device, unsigned int link, Uint16 han
                         bool response, SDL_AtomicInt *cancel)
 {
     Uint8 packet[MTU_ASKED] = { response ? ATT_WRITE : ATT_WRITE_COMMAND };
-    int ended = LINK_DOWN;
     if (canceled(cancel))
         return LINK_CANCELED;
-    if (length + 3 > (size_t)SDL_min(device->mtu, sizeof(packet)))
+    if (length + 3 > SDL_min((size_t)most_of(device), sizeof(packet)))
         return 0x0D; /* Invalid Attribute Value Length */
     put16(&packet[1], handle);
     if (length)
@@ -723,10 +740,7 @@ static int write_handle(SDL_BLEGATTDevice *device, unsigned int link, Uint16 han
     if (response)
         return request(device, link, packet, (int)length + 3, NULL, NULL, cancel);
     SDL_LockMutex(device->lock);
-    if (send_packet(device, link, packet, (int)length + 3, ble_ticks() + REQUEST_MS, cancel))
-        ended = 0;
-    else if (device->up && device->link == link)
-        ended = canceled(cancel) ? LINK_CANCELED : LINK_LATE;
+    int ended = send_packet(device, link, packet, (int)length + 3, ble_ticks() + REQUEST_MS, cancel);
     SDL_UnlockMutex(device->lock);
     return ended;
 }
@@ -1177,7 +1191,7 @@ bool SDL_BLEGATT_Read(SDL_BLEGATTLink *link, int index, Uint8 *data, size_t *len
             return false;
         SDL_memcpy(data + got, &answer[1], (size_t)(size - 1));
         got += (size_t)(size - 1);
-        if (size < characteristic->device->mtu)
+        if (size < most_of(characteristic->device))
             break;
     }
     (*length) = got;
