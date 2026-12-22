@@ -5,10 +5,15 @@
 # join for the home network with a random wrong password:
 #   moved: the home network is down, no file says that the box has had a
 #          network, and the helper starts. A start in another place leaves the
-#          same. The join's answer must carry the access code.
+#          same. The view's state must hold the access code before a join,
+#          the join's answer must carry it, and the page's plain address must
+#          hand it over too until a visit with the code.
 #   lost:  home comes back, which writes the file, goes down again, and the
 #          helper is restarted, which removes its runtime folder. The join's
-#          answer must keep the code back, and the view must say so before.
+#          answer must keep the code back, the view must say so before, and
+#          the plain address must go on asking for the code.
+# The plain address is asked for on 127.0.0.1, which the page server treats as
+# any address that is not the access point's.
 # It logs no network name, password or access code.
 L=$D/setup-moved.log
 START=$1
@@ -57,10 +62,10 @@ def ask(req):
         return {}
     finally:
         s.close()
-def fetch(path, method="GET", body=None, headers=None):
+def fetch(path, method="GET", body=None, headers=None, at="10.42.0.1"):
     try:
-        c = http.client.HTTPConnection("10.42.0.1", 8088, timeout=8)
-        h = {"Host": "10.42.0.1:8088"}
+        c = http.client.HTTPConnection(at, 8088, timeout=8)
+        h = {"Host": at + ":8088"}
         h.update(headers or {})
         c.request(method, path, body=body, headers=h)
         r = c.getresponse()
@@ -71,6 +76,11 @@ def fetch(path, method="GET", body=None, headers=None):
         return None, type(e).__name__.encode()
 def yes(b): return "yes" if b else "no"
 def obj(status, data): return json.loads(data) if status == 200 else {}
+def plain():
+    s1, d1 = fetch("/", at="127.0.0.1")
+    s2, d2 = fetch("/first-visit", at="127.0.0.1")
+    return "%s, the first-visit view %s, /first-visit %s, the code in it %s, code used %s" % (
+        s1, yes(b'data-word="Box_FirstVisit_Keep"' in d1), s2, yes(code.encode() in d2), yes(box().get("CodeUsed")))
 t0, last, st = time.monotonic(), None, {}
 while time.monotonic() - t0 < 220 and st.get("state") != "hotspot":
     st = ask({"op": "state"})
@@ -95,9 +105,10 @@ say("%s: %d networks offered, the home network among them: %s, its own name amon
 if not mine:
     raise SystemExit(1)
 code = box().get("Code")
-say("%s: code used: %s" % (label, yes(box().get("CodeUsed"))))
+say("%s: the plain address before the join: %s" % (label, plain()))
 s_, d = fetch("/setup/state")
-say("%s: /setup/state answers %s, givesCode %s" % (label, s_, obj(s_, d).get("givesCode")))
+say("%s: /setup/state answers %s, givesCode %s, the code in it: %s, with no join made" % (
+    label, s_, obj(s_, d).get("givesCode"), yes(obj(s_, d).get("code") == code)))
 s_, d = fetch("/setup")
 say("%s: /setup answers %s, holds the sentence for no code: %s, the code: %s" % (
     label, s_, yes(b'"Box_SetUp_NoCode":"The access code will not show here until' in d), yes(code.encode() in d)))
@@ -116,6 +127,11 @@ while time.monotonic() - t0 < 100:
         say("%s: after %d s /setup/state answers state %s, error %s, givesCode %s" % (
             label, time.monotonic() - t0, obj(s_, d).get("state"), obj(s_, d).get("error"), obj(s_, d).get("givesCode")))
         break
+say("%s: the plain address after the join: %s" % (label, plain()))
+if label == "moved":
+    s_, d = fetch("/?code=" + code, at="127.0.0.1")
+    say("moved: a visit with the code answers %s" % s_)
+    say("moved: the plain address after that visit: %s" % plain())
 PY
 run_case() { python3 -I $D/moved.py "$1" "$U" >> $L 2>&1; }
 systemctl stop padforge-embedded-setup

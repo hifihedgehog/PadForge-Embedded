@@ -541,13 +541,22 @@ public sealed class PageServer
                     await Text(res, 503, "text/plain", "The setup helper did not answer.");
                     return;
                 }
+                bool gives = HandsOver(a.RootElement);
+                res.Headers["X-Content-Type-Options"] = "nosniff";
                 await Text(res, 200, "application/json", JsonSerializer.Serialize(new
                 {
                     state = Str(a.RootElement, "state"),
                     error = Str(a.RootElement, "error"),
                     // Whether a join's answer will carry the access code,
-                    // which the view tells its reader before the join.
-                    givesCode = HandsOver(a.RootElement),
+                    // which the view tells its reader before the join, and
+                    // the code itself when it will. Whoever is on the setup
+                    // network can have it then by a join, even one that
+                    // fails. Shown before the join, it can be written down
+                    // before a phone closes the view, and a person who has
+                    // lost the code reads it without joining the box to
+                    // anything.
+                    givesCode = gives,
+                    code = gives ? _saved.Code : null,
                 }));
                 return;
             }
