@@ -7088,10 +7088,11 @@ EXPORT int32_t SCardTransmit(intptr_t card, const struct card_header *send_heade
    notice entry's is never 0 (NfcReaderService.cs 89-95), so PadForge's first
    wait returns and it lists the readers a second time. pcsc-lite compares the
    notice's count only when the last one was not 0 (winscard_clnt.c 1814-1817)
-   and takes the readers there as known (1826-1829), so a reader that came
-   between PadForge's first list and that wait stayed unseen until another came
-   or went. A notice passed with no count is therefore asked with no wait and
-   answered as changed. */
+   and takes the readers there as known (1826-1829). With no reader in the
+   first list, one that came between that list and the wait stayed unseen until
+   another came or went. A reader in the list ends the first wait by itself. A
+   notice passed with no count is therefore asked with no wait and answered as
+   changed. */
 EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct card_state *states, DWORD count)
 {
     int32_t result = 0;

@@ -115,12 +115,13 @@ namespace BoxModel
         /// 30 seconds after they are written, and another file's sync puts
         /// the folder and its names there sooner, so a power cut in that time
         /// can leave the model with empty files in it. PadForge removes a
-        /// model the speech library refuses (253-275), but the library takes
-        /// some damaged ones as good and then ends the whole program at the
-        /// first microphone, at every start. So a model is marked once all of
-        /// it is on the card, and one with no mark is removed here, which has
-        /// PadForge unpack it again. The mark lies in the model's folder,
-        /// which PadForge removes whole before an unpack (384).</para></summary>
+        /// model the speech library refuses (253-275), but with some files
+        /// empty the library ends the whole program instead, as it loads the
+        /// model, at the first microphone or at its first sound. So a model
+        /// is marked once all of it is on the card, and one with no mark is
+        /// removed here, which has PadForge unpack it again. The mark lies in
+        /// the model's folder, which PadForge removes whole before an unpack
+        /// (384).</para></summary>
         static void VoiceModelFolder(string cache)
         {
             string folder = cache?.Split(':')[0];
