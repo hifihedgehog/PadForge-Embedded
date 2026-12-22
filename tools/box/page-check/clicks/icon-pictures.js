@@ -222,7 +222,7 @@
         performance.setResourceTimingBufferSize(4000);
         var t3 = performance.now();
         await browse([new File([bigBytes], "IconRunBig.pficons")], "the package of many");
-        await B.waitFor(function () { var p = pk(); return p && p.ImagesPanelVisible === true && list(p.PackageGroupsItems).length === packagesWas.length + 1 && box() && packages().length === packagesWas.length + 1; }, 60000, "the picker again with the package");
+        await B.waitFor(function () { var p = pk(); return p && p.ImagesPanelVisible === true && list(p.PackageGroupsItems).length === packagesWas.length + 1 && p.PackageInView >= 0 && box() && packages().length === packagesWas.length + 1; }, 60000, "the picker again with the package");
         var t4 = performance.now(), at = pk().PackageInView, head = packages()[at], tiles = tilesOf(head);
         if (tiles.length !== many) throw new Error("the package shows " + tiles.length + " tiles, not " + many);
         if (tiles.some(function (t, k) { return t.title !== named(k) || t.getAttribute("aria-label") !== named(k); })) throw new Error("a tile is not named by its file");
@@ -246,7 +246,7 @@
         // A second package, scrolled into view.
         B.step("a second package");
         await browse([new File([fewBytes], "IconRunFew.pficons")], "a second package");
-        await B.waitFor(function () { var p = pk(); return p && list(p.PackageGroupsItems).length === packagesWas.length + 2 && box() && packages().length === packagesWas.length + 2; }, 60000, "the picker with both packages");
+        await B.waitFor(function () { var p = pk(); return p && list(p.PackageGroupsItems).length === packagesWas.length + 2 && p.PackageInView >= 0 && box() && packages().length === packagesWas.length + 2; }, 60000, "the picker with both packages");
         await B.sleep(400);
         var few = packages()[pk().PackageInView], port = few.closest(".icon-picker-scroll").getBoundingClientRect(), fr = few.nextElementSibling.getBoundingClientRect();
         if (pk().PackageInView !== packagesWas.length + 1 || tilesOf(few).length !== 3) throw new Error("the picker brings package " + pk().PackageInView + " into view");
