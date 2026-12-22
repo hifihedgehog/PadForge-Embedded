@@ -227,7 +227,7 @@ gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libwinshim.so.new" "$here
 mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
 # The box's layer over SDL and its readers (sdlbox.c), which need the SDL
 # beside them.
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here"/src/sdlbox/*.c -L"$L" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here"/src/sdlbox/*.c -L"$L" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 mv -f "$L/libsdlbox.so.new" "$L/libsdlbox.so"
 gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
 mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"

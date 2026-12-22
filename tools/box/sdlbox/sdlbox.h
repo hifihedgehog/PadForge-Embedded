@@ -42,11 +42,22 @@ typedef struct SDL_VirtualJoystickDesc
     void (*Cleanup)(void *userdata);
 } SDL_VirtualJoystickDesc;
 
+/* SDL_sensor.h 136 and 137, and SDL_joystick.h 461-465 */
+#define SDL_SENSOR_ACCEL 1
+#define SDL_SENSOR_GYRO 2
+typedef struct SDL_VirtualJoystickSensorDesc
+{
+    int type;
+    float rate;
+} SDL_VirtualJoystickSensorDesc;
+
 SDL_JoystickID SDL_AttachVirtualJoystick(const SDL_VirtualJoystickDesc *desc);
 bool SDL_DetachVirtualJoystick(SDL_JoystickID id);
 bool SDL_SetJoystickVirtualAxis(SDL_Joystick *joystick, int axis, int16_t value);
 bool SDL_SetJoystickVirtualButton(SDL_Joystick *joystick, int button, bool down);
 bool SDL_SetJoystickVirtualHat(SDL_Joystick *joystick, int hat, uint8_t value);
+bool SDL_SendJoystickVirtualSensorData(SDL_Joystick *joystick, int type, uint64_t sensor_timestamp, const float *data,
+                                       int num_values);
 SDL_Joystick *SDL_GetJoystickFromID(SDL_JoystickID id);
 SDL_JoystickID SDL_GetJoystickID(SDL_Joystick *joystick);
 void SDL_LockJoysticks(void);
@@ -85,7 +96,8 @@ struct pad
     char name[64];
     char mapping[256];       /* a gamepad mapping's fields after the name, or empty */
     const char *path;        /* from keep_text, since PadForge copies a path after the call that gave it */
-    uint16_t vendor, product, type, axes, buttons, hats;
+    uint16_t vendor, product, type, axes, buttons, hats, sensors;
+    const SDL_VirtualJoystickSensorDesc *sensor_list;
     /* Gives SDL the pad's state. SDL calls it at each update of an open
        joystick, with its joystick lock held. */
     void (*update)(struct pad *pad, SDL_Joystick *joystick);
@@ -101,6 +113,12 @@ void pad_detach(struct pad *pad);
    same copy, so a device that comes and goes costs one. The caller holds
    SDL's joystick lock. */
 const char *keep_text(const char *text);
+
+/* The reader of the Rift DK1's head tracker (riftdk1.c). Its three calls run
+   as the ones below do. */
+void riftdk1_start(void);
+void riftdk1_look(void);
+void riftdk1_stop(void);
 
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);

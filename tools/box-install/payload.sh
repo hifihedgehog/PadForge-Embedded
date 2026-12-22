@@ -115,6 +115,12 @@ for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_u
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
 done
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
+# The reader of the Rift DK1's head tracker, with the fork's protocol and
+# fusion sources.
+git -C "$repo" show "HEAD:tools/box/sdlbox/riftdk1.c" > "$p/src/sdlbox/riftdk1.c"
+for f in proto.c proto.h fusion.c fusion.h; do
+    git -C "$sdl" show "$sdlc:src/joystick/hidapi/SDL_hidapi_riftdk1_$f" > "$p/src/sdlbox/SDL_hidapi_riftdk1_$f"
+done
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
 done

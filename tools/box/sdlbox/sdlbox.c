@@ -138,6 +138,8 @@ bool pad_attach(struct pad *pad)
     desc.naxes = pad->axes;
     desc.nbuttons = pad->buttons;
     desc.nhats = pad->hats;
+    desc.nsensors = pad->sensors;
+    desc.sensors = pad->sensor_list;
     desc.name = pad->name;
     desc.userdata = pad;
     desc.Update = update_pad;
@@ -186,6 +188,7 @@ EXPORT bool SDL_Init(uint32_t flags)
     if (!real || !real(flags))
         return false;
     if ((flags & (SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) && !__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
+        riftdk1_start();
         icade_start();
         usio_start();
         __atomic_store_n(&running, 1, __ATOMIC_RELEASE);
@@ -199,6 +202,7 @@ EXPORT void SDL_Quit(void)
     if (!real)
         real = sdl_call("SDL_Quit");
     if (__atomic_exchange_n(&running, 0, __ATOMIC_ACQ_REL)) {
+        riftdk1_stop();
         icade_stop();
         usio_stop();
     }
@@ -209,6 +213,7 @@ EXPORT void SDL_Quit(void)
 static void look(void)
 {
     if (__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
+        riftdk1_look();
         icade_look();
         usio_look();
     }
