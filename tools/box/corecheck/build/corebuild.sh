@@ -22,9 +22,9 @@ fi
 voice=(); [ -z "${VOICEMODEL:-}" ] || voice=(-p:VoiceModelPack="$VOICEMODEL")
 C="${CORE:?CORE must name the core folder, which holds pf and dll}"
 pf="$C/pf"
-# CORE/pf carries PadForge's palette lock fix 04fa34486, cherry-picked onto
-# ac1b8cc8a. A tree without it builds with no error, and
-# the box it makes can deadlock when the palette changes while Color Cycle runs.
+# CORE/pf must hold PadForge's palette lock fix 04fa34486. A tree without it
+# builds with no error, and the box it makes can deadlock when the palette
+# changes while Color Cycle runs.
 if ! git -C "$pf" merge-base --is-ancestor 04fa34486 HEAD 2> /dev/null &&
    ! git -C "$pf" diff --quiet 04fa34486 -- PadForge.App/ViewModels/DeviceSlotConfig.cs 2> /dev/null; then
     echo "$pf lacks PadForge's palette lock fix 04fa34486"; exit 1

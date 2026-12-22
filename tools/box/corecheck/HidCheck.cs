@@ -14,8 +14,8 @@
 //          and prints each compared control the pad gives and its value, then
 //          whether the box let the node go once the watch lapsed.
 //
-// tools/linux-probe/uhid-reports.c makes a stand-in for each and prints the
-// feature reports it gets.
+// A device made through /dev/uhid can stand in for each, and shows the feature
+// reports it gets.
 using System.Globalization;
 using System.Runtime.InteropServices;
 using PadForge.Common.Input;

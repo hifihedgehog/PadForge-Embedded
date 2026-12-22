@@ -4,8 +4,8 @@
 // as the page does and gives the slot a constant force that changes, as
 // PadForge's Extended controller hands one on (Vibration). It prints what
 // PadForge took the wheel for and the time of each step. What the wheel took is
-// in the stand-in's own log (tools/linux-probe/uhid-wheel.py), which
-// tools/linux-probe/wheel-check.py checks byte by byte.
+// for the wheel's side to show: a device made through /dev/uhid that stands in
+// for it can log each report.
 using PadForge.Common.Input;
 using PadForge.Engine;
 using PadForge.Engine.Data;
