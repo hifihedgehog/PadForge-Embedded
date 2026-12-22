@@ -61,10 +61,14 @@ namespace HIDMaestro
         public static HMProfile Extract(HMHidDeviceInfo device)
         {
             if (device is null) throw new ArgumentNullException(nameof(device));
-            foreach (var raw in Read(NodeOf(device.DevicePath)))
+            string node = NodeOf(device.DevicePath);
+            // Before the read, so that a Bluetooth device that leaves between
+            // the two is gone and does not read as a USB one.
+            var bus = BusOf(node);
+            foreach (var raw in Read(node))
                 if (raw.DevicePath == device.DevicePath && raw.VendorId == device.VendorId && raw.ProductId == device.ProductId
                     && raw.TopLevelUsagePage == device.TopLevelUsagePage && raw.TopLevelUsage == device.TopLevelUsage)
-                    return RealExtractor.FromDevice(raw, BusOf(NodeOf(device.DevicePath)));
+                    return RealExtractor.FromDevice(raw, bus);
             throw new InvalidOperationException($"Device at path '{device.DevicePath}' is no longer connected.");
         }
 

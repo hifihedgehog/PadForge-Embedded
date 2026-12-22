@@ -7,11 +7,12 @@ extern alias padforge;
 // (ManageProfilesDialog.xaml.cs 350-351) and stores none. For each it prints
 // the ids, the usage, the names, the bus, and whether the preset's ids are the
 // kernel's own, whether its descriptor is the kernel's own byte for byte, and
-// what HIDMaestro says of it. A device with several top-level collections has
+// what HIDMaestro says of it and which picker offers it. A device with several top-level collections has
 // a line for each, whose descriptor is a part of the kernel's. Each FILE is a
 // raw report descriptor, whose top-level collections it prints as their page,
 // usage and bytes. It opens no device.
 using System.Text.Json.Nodes;
+using PadForge.Common.Input;
 using PadForge.Services;
 using Extractor = padforge::HIDMaestro.HMDeviceExtractor;
 
@@ -56,10 +57,15 @@ static class HidCheck
                 bool idsHold = Hex(root["vid"]) == Convert.ToInt32(ids[1], 16) && Hex(root["pid"]) == Convert.ToInt32(ids[2], 16);
                 byte[] made = Convert.FromHexString(root["descriptor"].GetValue<string>());
                 bool whole = made.AsSpan().SequenceEqual(real);
-                if (!idsHold) wrong++;
+                HMaestroProfileCatalog.UserProfilesProvider = () => new[] { prepared.Json };
+                HMaestroProfileCatalog.Reload();
+                string offered = HMaestroProfileCatalog.ExtendedProfiles.Any(p => p.Id == prepared.Id) ? "Extended"
+                    : HMaestroProfileCatalog.KeyboardProfiles.Any(p => p.Id == prepared.Id) ? "keyboards"
+                    : HMaestroProfileCatalog.MouseProfiles.Any(p => p.Id == prepared.Id) ? "mice" : "no picker";
+                if (!idsHold || (prepared.Problem == null && offered == "no picker")) wrong++;
                 Console.WriteLine("HID " + line + " bus " + root["connection"] + " | id " + prepared.Id + " type " + root["type"]
                     + " ids " + (idsHold ? "the kernel's" : "DIFFER") + " descriptor " + made.Length + " of " + real.Length
-                    + (whole ? " bytes, the kernel's own" : " bytes, a part") + " | " + (prepared.Problem ?? "HIDMaestro takes it"));
+                    + (whole ? " bytes, the kernel's own" : " bytes, a part") + " | " + (prepared.Problem ?? "HIDMaestro takes it") + ", offered in " + offered);
             }
             catch (Exception e)
             {
