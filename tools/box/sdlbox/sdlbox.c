@@ -209,8 +209,10 @@ EXPORT bool SDL_Init(uint32_t flags)
         real = sdl_call("SDL_Init");
     if (!real)
         return false;
-    /* guncon.c reads the GunCon 2, and says why. */
+    /* guncon.c reads the GunCon 2 and p5glove.c the P5 glove, and each says
+       why. */
     SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_HIDAPI_GUNCON, "0", SDL_HINT_OVERRIDE);
+    SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_HIDAPI_P5GLOVE, "0", SDL_HINT_OVERRIDE);
     bool first = (flags & (SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) && !__atomic_load_n(&running, __ATOMIC_ACQUIRE);
     if (first)
         gip_start();
