@@ -12,13 +12,16 @@
 // keeps back what the box sends from there on, clicks, then lets it through
 // in its order, as a slower connection would. The same goes for an input
 // picked from a source's list, which that refresh builds anew too
-// (PopulateAvailableInputs, 9056-9330).
+// (PopulateAvailableInputs, 9056-9330). There the slot's own copy, pasted
+// back, builds the lists anew and keeps the rows (ShowRows, 9504-9512).
 // The checks, each on a fresh connection and in the popup:
 // - A click with the mouse unticks the box, and the box's new entry reads
 //   not shown.
 // - A click with the popup closed right after it ticks it again.
 // - A click as the Space key gives one unticks it.
 // - A click while nothing is replaced ticks it, with one write.
+// - An input picked for the first row, just after the lists were built anew,
+//   is the one the row reads.
 // It makes slot 1 when the box lists no slot and deletes it at the end,
 // whatever happened before. The notes give counts and true or false only.
 (async function () {
@@ -78,9 +81,13 @@
         return e ? e.IsShown : undefined;
     }
 
-    // Runs act once the box has built the entries anew and before the page
-    // hears of it.
-    async function between(act) {
+    function changeType() {
+        type = type === "Xbox" ? "PlayStation" : "Xbox";
+        M.invoke(M.root(), "ChangeSlotType", { PadIndex: 0, Type: type });
+    }
+    // Runs act once the box has built the entries anew, by builds, and before
+    // the page hears of it.
+    async function between(act, builds) {
         var before = ids();
         queue = [];
         var got = new Promise(function (resolve, reject) {
@@ -92,8 +99,7 @@
                 resolve();
             };
         });
-        type = type === "Xbox" ? "PlayStation" : "Xbox";
-        M.invoke(M.root(), "ChangeSlotType", { PadIndex: 0, Type: type });
+        builds();
         await got;
         // Past the box's own flush, so the old entries are gone from the
         // connection's record.
@@ -143,7 +149,7 @@
                 box().click();
                 await B.sleep(700);
             }
-            await between(cases[c][2]);
+            await between(cases[c][2], changeType);
             await B.sleep(1400);
             var on = await boxShows(key);
             await open();
@@ -160,9 +166,13 @@
         function row() { return deref(list(pad().Mappings)[0]); }
         function inputs() { return list(row().AvailableInputs).map(deref).filter(function (c) { return c && typeof c.Descriptor === "string" && c.Descriptor !== ""; }); }
         await B.waitFor(function () { return row() && inputs().length > 1; }, 10000, "the first row's inputs");
-        var choice = inputs()[1], names = [choice.Descriptor, choice.DeviceGuid].join("|");
-        await between(async function () { M.set(row(), "SelectedInput", choice); });
+        M.invoke(pad(), "CopySettingsCommand");
+        await B.sleep(600);
+        var choice = inputs()[1], names = [choice.Descriptor, choice.DeviceGuid].join("|"), rowId = row().$id;
+        await between(async function () { M.set(row(), "SelectedInput", choice); },
+            function () { M.invoke(pad(), "PasteSettingsCommand"); });
         await B.sleep(1400);
+        if (row().$id !== rowId) throw new Error("the paste built the rows anew");
         function reads(c) { return c && typeof c === "object" ? [c.Descriptor, c.DeviceGuid].join("|") : ""; }
         var f2 = await B.fresh(), r2 = f2.obj(row().$id), s2 = r2 && r2.SelectedInput;
         if (s2 && s2.$ref !== undefined) s2 = f2.obj(s2.$ref);

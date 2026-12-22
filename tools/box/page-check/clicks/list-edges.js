@@ -172,6 +172,20 @@
         throw new Error(what + " kept being drawn again");
     }
 
+    // The lists PadForge builds anew as it refreshes a slot just made or
+    // given another type, the same for two seconds, so no redraw closes a
+    // list the checks open.
+    async function still(what) {
+        var last = "", since = Date.now();
+        await B.waitFor(function () {
+            var p = padOf(M.root()) || {}, now = ["StickConfigs", "TriggerConfigs", "PickerDeviceFilterEntries"].map(function (k) {
+                return list(p[k]).map(function (o) { return o && (o.$id || o.$ref); }).join(",");
+            }).join("|");
+            if (now !== last) { last = now; since = Date.now(); }
+            return Date.now() - since >= 2000;
+        }, 20000, what);
+    }
+
     // Where the open list stands against its box.
     function stand(sel, what) {
         var pop = popup();
@@ -307,6 +321,7 @@
             return shown(b) && b.getBoundingClientRect().width > 0 && b;
         }, 15000, "the section strip");
         B.click(strip, "Sticks & Triggers");
+        await still("the new slot's lists to hold still");
         var sel = await B.waitFor(function () {
             try { var q = picker(); return shown(q.boxCombo.box) && q; } catch (e) { return false; }
         }, 10000, "the left trigger's Sensitivity picker");
@@ -626,6 +641,7 @@
         if (host.scrollTop !== 0) throw new Error("the section scrolled to " + host.scrollTop + " for the stick's picker");
         M.invoke(M.root(), "ChangeSlotType", { PadIndex: 0, Type: "PlayStation" });
         await B.waitFor(function () { return !stick.isConnected; }, 10000, "the section drawn again for the new type");
+        await still("the slot's lists to hold still after the new type");
         var stick2 = await settled(stickPicker, "the new section's stick Sensitivity picker");
         if (host.scrollTop !== 0) throw new Error("the redraw scrolled the section to " + host.scrollTop);
         if (popups() !== 0) throw new Error("the list stays open after a redraw took its box off the page (" + popups() + " popups, " + closes + " closes)");

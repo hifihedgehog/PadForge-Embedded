@@ -212,7 +212,8 @@
         var tb = tabButton(mask);
         var at = byKey ? await keyMenu(tb, what) : await rightPress(tb, what), r = tb.getBoundingClientRect();
         await B.waitFor(function () { return menuItems().length === 6; }, 3000, "the menu after " + what);
-        await B.sleep(250);
+        await B.sleep(60);
+        await B.waitFor(function () { return menuPopup().getAnimations({ subtree: true }).length === 0; }, 3000, "the menu's slide after " + what);
         var box = menuPopup().getBoundingClientRect(), m = menuPopup().querySelector(".kit-menu").getBoundingClientRect();
         var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
         var atPointer = false, centered = false;
@@ -222,7 +223,7 @@
             if ((dx > 1 && box.left > 0.5 && box.right < vw - 0.5) || (dy > 1 && box.top > 0.5 && box.bottom < vh - 0.5)) throw new Error("the menu after " + what + " does not stand centered on the tab");
         } else {
             atPointer = Math.abs(m.left - at.x) <= 1 && Math.abs(m.top - at.y) <= 1;
-            if (!atPointer && m.right < vw - 1 && m.bottom < vh - 1) throw new Error("the menu after " + what + " does not stand at the pointer");
+            if (!atPointer && m.right < vw - 1 && m.bottom < vh - 1) throw new Error("the menu after " + what + " does not stand at the pointer: " + Math.round(m.left - at.x) + " across and " + Math.round(m.top - at.y) + " down from it");
         }
         var off = menuItems().map(function (n) { return n.getAttribute("aria-disabled") === "true"; });
         var want = [false, false, false, false, false, false];
