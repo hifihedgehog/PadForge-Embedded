@@ -1605,6 +1605,7 @@ static long long poll_period_ns(const uint8_t *d, int high)
 }
 
 static struct endpoint eps[MAX_EPS]; /* the entries with used set are enabled endpoints */
+static uint8_t setting_now[256]; /* the alternate setting each interface has */
 static FILE *trace; /* --trace: one line per report the host takes */
 
 static void note(unsigned *hist, long long ns)
@@ -2333,6 +2334,10 @@ static void endpoints_start(int want_iface, int want_alt)
     const uint8_t *format = NULL; /* the setting's sound format */
     struct endpoint *starting[MAX_EPS];
     sigset_t block, old;
+    if (want_iface < 0)
+        memset(setting_now, 0, sizeof setting_now);
+    else
+        setting_now[want_iface & 0xff] = (uint8_t)want_alt;
     for (int i = config_desc[0]; i + 1 < config_len && config_desc[i] >= 2 && i + config_desc[i] <= config_len;
          i += config_desc[i]) {
         const uint8_t *d = config_desc + i;
@@ -2357,8 +2362,9 @@ static void endpoints_start(int want_iface, int want_alt)
         memset(e, 0, sizeof *e);
         if (iso) {
             /* No device HIDMaestro has names a feedback endpoint, and the
-               bridge has nothing to say on one (USB 2.0, 9.6.6, usage 01). */
-            const char *why = d[3] & 0x30             ? "a feedback endpoint"
+               bridge has nothing to say on one (USB 2.0, 9.6.6, usage 01).
+               Usage 10 is data that carries the feedback by its amount. */
+            const char *why = (d[3] & 0x30) == 0x10   ? "a feedback endpoint"
                               : maxp > STREAM_MAXP || d[5] & 0x18 ? "more than one transaction an interval"
                                                       : NULL;
             e->period_ns = service_period_ns(d, high);
@@ -2529,17 +2535,18 @@ static void control(const struct usb_ctrlrequest *c)
         /* The interface's endpoints end, the device takes the setting, and
            the setting's own endpoints start before the ack, since the host
            may send to them at once after it. An interface with one setting
-           keeps its endpoints, as before. */
+           keeps its endpoints, as before, and one whose device refuses the
+           setting goes on with the one it had. */
         int iface = le16toh(c->wIndex) & 0xff, several = configured && settings_of(iface) > 1;
         if (several)
             endpoints_stop(iface);
         status = control_xfer(cm, setup, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+        if (several)
+            endpoints_start(iface, status == 0 ? value & 0xff : setting_now[iface]);
         if (status != 0) {
             stall(c, status_text(status, text, sizeof text));
             return;
         }
-        if (several)
-            endpoints_start(iface, value & 0xff);
         ack(c, "");
         return;
     }
