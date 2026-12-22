@@ -159,13 +159,14 @@ static class PictureFrames
     };
 
     /// <summary>Names with a number under the languages whose digits WPF
-    /// changes: Arabic's and Persian's after an Arabic letter, Burmese's
-    /// everywhere.</summary>
+    /// changes, Arabic's and Persian's after an Arabic letter and Burmese's
+    /// everywhere, and under Khmer, whose digits it leaves alone.</summary>
     internal static readonly (string Name, string Culture, string Text)[] DigitSamples =
     {
         ("digits-ar", "ar", "Halo 3 \u0645\u0644\u0641 12"),
         ("digits-fa", "fa", "\u067E\u0631\u0648\u0641\u0627\u06CC\u0644 45.6%"),
         ("digits-my", "my", "Halo 370"),
+        ("digits-km", "km", "Halo 1.5"),
     };
 
     /// <summary>The script samples fitted into each screen as Texts fits

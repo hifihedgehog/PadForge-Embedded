@@ -15,9 +15,10 @@
 // line's height stays the first face's (Typeface.cs 273-281,
 // TextShapeableCharacters.cs 477-494).
 //
-// SkiaSharp's own fallback, SKFontManager.MatchCharacter, asks fontconfig,
-// which this build of Skia lacks (native/linuxnodeps/build.cake 10 in
-// SkiaSharp), so the files are named here by path.
+// This build of Skia has no fontconfig (native/linuxnodeps/build.cake 10 in
+// SkiaSharp). On a board its font manager lists the fonts under
+// /usr/share/fonts, but SKFontManager.MatchCharacter answers with none for
+// any character, so the files are named here by path.
 //
 // A combining mark or a joiner stays in its base's face (TypefaceMap.cs 347
 // and 409). A letter of a script other than Latin takes the script's own
@@ -302,6 +303,12 @@ namespace BoxModel
                 rule = new(culture.Name, true, Enumerable.Range(language == 0x01 ? 0x660 : 0x6F0, 10).Select(c => ((char)c).ToString()).ToArray(),
                     ((char)0x66A).ToString(), ((char)0x66C).ToString(), ((char)0x66B).ToString());
             else rule = new(culture.Name, false, null, null, null, null);
+            // Khmer's national digits are 0 to 9, which WPF leaves alone with
+            // their separators (HasLatinDigits, 206-216). So does the box
+            // where the font that has the digits is missing.
+            int zero = rule.Digits?[0][0] ?? 0;
+            string file = zero is 0x660 or 0x6F0 ? ScriptFonts["Arab"] : zero == 0x1040 ? ScriptFonts["Mymr"] : null;
+            if (file == null || Fallback(file)?.Has(zero) != true) rule = new(culture.Name, false, null, null, null, null);
             return _digitRule = rule;
         }
 
@@ -390,7 +397,7 @@ namespace BoxModel
             {
                 int c = rune.Value;
                 if (c < 0x300 && (c is >= 0x20 and < 0x7F || faces[0].Has(c))) continue;
-                if (c == 0x200B || c == '\t') continue;
+                if (c == '\t') continue;
                 if (IsRightToLeft(c) || IsMark(c)) return true;
                 bool has = false;
                 foreach (var f in faces) if (f.Has(c)) { has = true; break; }
@@ -399,7 +406,7 @@ namespace BoxModel
             return false;
         }
 
-        static bool _shaping = true;
+        static volatile bool _shaping = true;
 
         /// <summary>A paragraph's cells with their widths in ems, or null
         /// when HarfBuzz's library does not load. The last few are kept,
@@ -428,7 +435,7 @@ namespace BoxModel
             }
             lock (Kept)
             {
-                if (Kept.Count >= 8) Kept.RemoveAt(0);
+                if (Kept.Count >= 32) Kept.RemoveAt(0);
                 Kept.Add(new KeptCells { Source = source, Text = text, Culture = culture.Name, First = faces[0], Count = faces.Count, Cells = cells });
             }
             return cells;
@@ -457,16 +464,20 @@ namespace BoxModel
                 int length = StringInfo.GetNextTextElementLength(text.AsSpan(i));
                 int c = char.IsSurrogatePair(text, i) ? char.ConvertToUtf32(text[i], text[i + 1]) : char.IsSurrogate(text[i]) ? 0xFFFD : text[i];
                 // A mark of another script than its base's, such as a Bengali
-                // vowel sign after a Latin word, has no font with both.
-                string script0 = ScriptOf(c);
+                // vowel sign after a Latin word, has no font with both, so it
+                // stands alone. A sign with a mark, such as a dotted circle,
+                // is of the mark's script.
+                string of = ScriptOf(c);
                 for (int j = i + (c > 0xFFFF ? 2 : 1); j < i + length; j++)
                 {
-                    if (char.IsSurrogate(text[j]) || ScriptOf(text[j]) is not string mark || mark is "Zyyy" or "Zinh" || mark == script0) continue;
+                    string mark = char.IsSurrogate(text[j]) ? "Zyyy" : ScriptOf(text[j]);
+                    if (mark is "Zyyy" or "Zinh" || mark == of) continue;
+                    if (of is "Zyyy" or "Zinh") { of = mark; continue; }
                     length = j - i;
                     break;
                 }
                 turned |= IsRightToLeft(c);
-                cells.Add(new Cell { CodePoint = c, At = i, Length = length, Space = c == ' ' || c == '\t', Script = script0, Class = BreakClass(c) });
+                cells.Add(new Cell { CodePoint = c, At = i, Length = length, Space = c == ' ' || c == '\t', Script = of, Class = BreakClass(c) });
                 i += length;
             }
             var p = cells.ToArray();

@@ -355,7 +355,7 @@ namespace BoxModel
         static Paragraph ParagraphOf(string source, in Request r, List<Face> faces, bool arabic = false)
         {
             var culture = r.Culture ?? CultureInfo.InvariantCulture;
-            string text = WithDigits(source, culture, arabic);
+            string text = _shaping ? WithDigits(source, culture, arabic) : source;
             var paragraph = new Paragraph { Source = source, Text = text, Arabic = arabic, Anew = text != source };
             Cell[] p = null;
             if (NeedsShaping(text, faces) && ShapedCells(source, text, faces, culture) is Cell[] shaped)
@@ -370,6 +370,7 @@ namespace BoxModel
             }
             else
             {
+                if (!_shaping) { paragraph.Text = text = source; paragraph.Anew = false; }
                 var cells = new List<Cell>();
                 for (int i = 0; i < text.Length;)
                 {
