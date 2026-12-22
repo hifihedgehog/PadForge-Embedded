@@ -7,17 +7,22 @@
 // MainWindow's dialogs are, what its controls hold as the page reads and
 // sets them, the page's ways into its handlers, and the step that opens it.
 //
-// The Community tab reaches the page as far as its cold state and Enable
-// Community Configs. The game search, a game's configs, their chips and
-// the pane of what a config becomes are not sent yet.
+// The Community tab's search, its games and configs, their chips and the
+// pane of what a config becomes run on the panel's own lines, which ask
+// Steam as PadForge does. The controller preview over the pane's rows
+// (WorkshopControllerPreview) is not sent.
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace PadForge.ViewModels
 {
@@ -46,20 +51,33 @@ namespace PadForge
         /// ShowTab, 88-117), and its Closed runs as in WPF, before ShowDialog
         /// returns (Window.cs 4391-4395 and 4560). WPF's ShowDialog turns off
         /// the program's other windows, so a second cannot open while one is
-        /// up, and the box shows none then.</summary>
+        /// up, and the box shows none then. The window is visible while it is
+        /// up (Window.cs 383-387), which a save that waited for the game's
+        /// look asks (GetProfilesDialog.xaml.cs, SaveCommunity). The panel's
+        /// searches and downloads change its controls after their awaits,
+        /// where WPF draws the change at its next layout. The page hears of
+        /// it at the rate the box sends a page what changed.</summary>
         void OpenGetProfiles(Views.GetProfilesDialog dlg, Action after)
         {
             var settings = _viewModel.Settings;
             if (settings.GetProfilesDialog != null) return;
+            var late = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(BoxModel.CoreHost.PassMs) };
+            late.Tick += (_, _) => dlg.Changed();
             dlg.Closed += (_, _) =>
             {
+                late.Stop();
                 dlg.Shut = true;
+                dlg.Visibility = Visibility.Collapsed;
+                dlg.CommunityPanel.Visibility = Visibility.Collapsed;
                 if (ReferenceEquals(settings.GetProfilesDialog, dlg)) settings.GetProfilesDialog = null;
                 after();
             };
+            dlg.CommunityPanel.FollowLists();
+            dlg.Visibility = Visibility.Visible;
             dlg.ShowAsDialog();
             dlg.Heard();
             settings.GetProfilesDialog = dlg;
+            late.Start();
         }
     }
 }
@@ -132,7 +150,7 @@ namespace PadForge.Views
         {
             "Title", "StartersTabIsChecked", "CommunityTabIsChecked", "FileTabIsChecked", "StartersBodyVisible",
             "CommunityPanelVisible", "FileBodyVisible", "StarterListItems", "StarterListSelectedIndex", "SearchFieldVisible",
-            "FileProblemTextVisible", "FileProblemTextText", "SaveButtonVisible", "SaveButtonIsEnabled",
+            "SearchBoxText", "FileProblemTextVisible", "FileProblemTextText", "SaveButtonVisible", "SaveButtonIsEnabled",
             "SaveApplyButtonVisible", "SaveApplyButtonIsEnabled", "ImportButtonVisible", "CommunityPanelControl",
         };
 
@@ -197,6 +215,30 @@ namespace PadForge.Views
         /// <summary>The search box's field, on Community while the panel is
         /// not cold (120-122).</summary>
         public bool SearchFieldVisible => Shows(SearchField);
+
+        /// <summary>The search box's text (85-99 of the XAML), which the page
+        /// sets as the box is typed in: SearchBox_TextChanged runs the games
+        /// search once the typing settles.</summary>
+        public string SearchBoxText
+        {
+            get => SearchBox.Text;
+            set
+            {
+                if (Shut || !Shows(SearchField)) return;
+                SearchBox.Text = value;
+                Changed();
+            }
+        }
+
+        /// <summary>A key in the search box: Enter searches now or opens the
+        /// picked game, and Down moves into the games (SearchKeyDown of the
+        /// panel).</summary>
+        internal void PressSearchKey(string key)
+        {
+            if (Shut || !Shows(SearchField) || !Enum.TryParse(key, out Key k)) return;
+            SearchBox_KeyDown(SearchBox, new KeyEventArgs(k));
+            Changed();
+        }
 
         /// <summary>The line under the drop tile for a file that was refused
         /// (300-305).</summary>
@@ -303,15 +345,14 @@ namespace PadForge.Views
             if (!Shut) Changed();
         }
 
-        /// <summary>The Community panel's Enable Community Configs (the
-        /// panel's XAML, 266-268), on this dialog's own panel. The panel's
-        /// state change shows the search field and the foot
+        /// <summary>A press on this dialog's own panel. A panel out of sight
+        /// takes none. The panel's state shows the search field and the foot
         /// (OnCommunityStateChanged, 136-144).</summary>
-        internal void PressEnableCommunityConfigs(CommunityConfigsPanel panel)
+        internal void PressPanel(CommunityConfigsPanel panel, Action<CommunityConfigsPanel> press)
         {
-            if (Shut || !ReferenceEquals(panel, CommunityPanel)) return;
-            CommunityPanel.PressEnable();
-            Changed();
+            if (Shut || !ReferenceEquals(panel, CommunityPanel) || !Shows(CommunityPanel)) return;
+            press(panel);
+            if (!Shut) Changed();
         }
     }
 
@@ -324,9 +365,22 @@ namespace PadForge.Views
         internal static readonly string[] PageMembers =
         {
             "ColdPanelVisible", "GamesColumnVisible", "ConfigsColumnVisible", "ManifestPaneVisible",
+            "Games", "GamesCountTextText", "ShelfListSelectedIndex", "SearchLoadingPanelVisible", "SearchHintTextVisible",
+            "SearchHintTextText", "SearchErrorPanelVisible", "GameNameTextText", "GameCountTextText", "ConfigSearchBoxText",
+            "SortChipTextText", "SortDirTextText", "TagChips", "Configs", "ConfigListSelectedIndex",
+            "ConfigsLoadingPanelVisible", "ConfigsEmptyPanelVisible", "ConfigsEmptyBodyText", "ConfigsErrorPanelVisible",
+            "ConfigsErrorBodyText", "ConfigsFoundTextText", "ConfigsMorePanelVisible", "BecomesGroupVisible",
+            "Becomes_XboxIsChecked", "Becomes_XboxIsEnabled", "Becomes_PlayStationIsChecked", "Becomes_PlayStationIsEnabled",
+            "Becomes_KeyboardMouseIsChecked", "Becomes_KeyboardMouseIsEnabled", "GameLookGroupVisible",
+            "GameLookSwitchIsChecked", "GameLookStatusVisible", "GameLookStatusText", "LayersRowVisible", "PresetChips",
+            "ManifestResultPanelVisible", "StatCleanNumText", "StatPartialNumText", "StatSkippedNumText", "ManifestRows",
+            "ManifestIdlePanelVisible", "ManifestLoadingPanelVisible", "ManifestLegacyPanelVisible",
+            "ManifestErrorPanelVisible", "ManifestErrorBodyText",
         };
 
-        readonly PageHeard _page = new(typeof(CommunityConfigsPanel), PageMembers);
+        // The lists tell the page of their own changes.
+        static readonly string[] Lists = { "Games", "TagChips", "Configs", "PresetChips", "ManifestRows" };
+        readonly PageHeard _page = new(typeof(CommunityConfigsPanel), PageMembers.Except(Lists).ToArray());
 
         internal void Heard() => _page.Heard(this);
 
@@ -338,6 +392,192 @@ namespace PadForge.Views
         public bool GamesColumnVisible => PageHeard.Shows(GamesColumn);
         public bool ConfigsColumnVisible => PageHeard.Shows(ConfigsColumn);
         public bool ManifestPaneVisible => PageHeard.Shows(ManifestPane);
+
+        /// <summary>The games head's count, the games' pick and what stands
+        /// in for the games: the search's bar, its hint and its fault
+        /// (286-425 of the XAML).</summary>
+        public string GamesCountTextText => GamesCountText.Text;
+        public bool SearchLoadingPanelVisible => PageHeard.Shows(SearchLoadingPanel);
+        public bool SearchHintTextVisible => PageHeard.Shows(SearchHintText);
+        public string SearchHintTextText => SearchHintText.Text;
+        public bool SearchErrorPanelVisible => PageHeard.Shows(SearchErrorPanel);
+
+        /// <summary>The picked game's place. The page sets it as the arrow
+        /// keys move in the games.</summary>
+        public int ShelfListSelectedIndex
+        {
+            get => Games.IndexOf(ShelfList.SelectedItem as WorkshopGameItem);
+            set
+            {
+                if (!Takes(GamesColumn) || value < 0 || value >= Games.Count) return;
+                ShelfList.SelectedItem = Games[value];
+                Changed();
+            }
+        }
+
+        /// <summary>A game's configs: the head, the search box, the sort's
+        /// two chips and the lines and panels around the list (428-512).</summary>
+        public string GameNameTextText => GameNameText.Text;
+        public string GameCountTextText => GameCountText.Text;
+        public string SortChipTextText => SortChipText.Text;
+        public string SortDirTextText => SortDirText.Text;
+        public bool ConfigsLoadingPanelVisible => PageHeard.Shows(ConfigsLoadingPanel);
+        public bool ConfigsEmptyPanelVisible => PageHeard.Shows(ConfigsEmptyPanel);
+        public string ConfigsEmptyBodyText => ConfigsEmptyBody.Text;
+        public bool ConfigsErrorPanelVisible => PageHeard.Shows(ConfigsErrorPanel);
+        public string ConfigsErrorBodyText => ConfigsErrorBody.Text;
+        public string ConfigsFoundTextText => ConfigsFoundText.Text;
+        public bool ConfigsMorePanelVisible => PageHeard.Shows(ConfigsMorePanel);
+
+        /// <summary>The configs' search box, which the page sets as it is
+        /// typed in: ConfigSearch_TextChanged asks Steam once the typing
+        /// settles.</summary>
+        public string ConfigSearchBoxText
+        {
+            get => ConfigSearchBox.Text;
+            set
+            {
+                if (!Takes(ConfigsColumn)) return;
+                ConfigSearchBox.Text = value;
+                Changed();
+            }
+        }
+
+        /// <summary>The picked config's place, which the page sets when a row
+        /// is picked: ConfigList_SelectionChanged reads the config and shows
+        /// what comes across.</summary>
+        public int ConfigListSelectedIndex
+        {
+            get => Configs.IndexOf(ConfigList.SelectedItem as WorkshopConfigItem);
+            set
+            {
+                if (!Takes(ConfigsColumn) || value < 0 || value >= Configs.Count) return;
+                ConfigList.SelectedItem = Configs[value];
+                Changed();
+            }
+        }
+
+        /// <summary>The pane (520-729): Becomes, the game look's switch and
+        /// its line, the layers, and the one fill that shows
+        /// (SetManifestPanel).</summary>
+        public bool BecomesGroupVisible => PageHeard.Shows(BecomesGroup);
+        public bool Becomes_XboxIsChecked => Becomes_Xbox.IsChecked == true;
+        public bool Becomes_XboxIsEnabled => Becomes_Xbox.IsEnabled;
+        public bool Becomes_PlayStationIsChecked => Becomes_PlayStation.IsChecked == true;
+        public bool Becomes_PlayStationIsEnabled => Becomes_PlayStation.IsEnabled;
+        public bool Becomes_KeyboardMouseIsChecked => Becomes_KeyboardMouse.IsChecked == true;
+        public bool Becomes_KeyboardMouseIsEnabled => Becomes_KeyboardMouse.IsEnabled;
+        public bool GameLookGroupVisible => PageHeard.Shows(GameLookGroup);
+        public bool GameLookStatusVisible => PageHeard.Shows(GameLookStatus);
+        public string GameLookStatusText => GameLookStatus.Text;
+        public bool LayersRowVisible => PageHeard.Shows(LayersRow);
+        public bool ManifestResultPanelVisible => PageHeard.Shows(ManifestResultPanel);
+        public string StatCleanNumText => StatCleanNum.Text;
+        public string StatPartialNumText => StatPartialNum.Text;
+        public string StatSkippedNumText => StatSkippedNum.Text;
+        public bool ManifestIdlePanelVisible => PageHeard.Shows(ManifestIdlePanel);
+        public bool ManifestLoadingPanelVisible => PageHeard.Shows(ManifestLoadingPanel);
+        public bool ManifestLegacyPanelVisible => PageHeard.Shows(ManifestLegacyPanel);
+        public bool ManifestErrorPanelVisible => PageHeard.Shows(ManifestErrorPanel);
+        public string ManifestErrorBodyText => ManifestErrorBody.Text;
+
+        /// <summary>The game look's switch, whose Checked and Unchecked run
+        /// GameLookSwitch_Changed.</summary>
+        public bool GameLookSwitchIsChecked
+        {
+            get => GameLookSwitch.IsChecked == true;
+            set
+            {
+                if (!Takes(GameLookGroup)) return;
+                GameLookSwitch.IsChecked = value;
+                Changed();
+            }
+        }
+
+        /// <summary>Whether a part takes a set or a press: the panel and the
+        /// part show. The panel is collapsed once its dialog closes.</summary>
+        bool Takes(UIElement part) => PageHeard.Shows(this) && PageHeard.Shows(part);
+
+        /// <summary>WPF's lists follow their items: a list that is emptied
+        /// drops its pick (Selector.cs 1191-1215), which clears the pane for
+        /// the configs (ConfigList_SelectionChanged). The box's Selector
+        /// reads its items when its list is set, so the panel follows them
+        /// here.</summary>
+        internal void FollowLists()
+        {
+            Games.CollectionChanged += (_, _) => Follow(ShelfList, Games);
+            Configs.CollectionChanged += (_, _) => Follow(ConfigList, Configs);
+        }
+
+        static void Follow(Selector list, IList items)
+        {
+            if (list.SelectedItem != null && !items.Contains(list.SelectedItem)) list.SelectedItem = null;
+        }
+
+        /// <summary>A click on a game: the mouse's down picks the row, and
+        /// its up opens the game (ShelfList_MouseLeftButtonUp).</summary>
+        internal void PressGame(WorkshopGameItem game)
+        {
+            if (!Takes(GamesColumn) || !Games.Contains(game)) return;
+            ShelfList.SelectedItem = game;
+            _ = OpenGameAsync(game);
+        }
+
+        /// <summary>A key on the games: Enter opens the picked one.</summary>
+        internal void PressGameKey(string key)
+        {
+            if (Takes(GamesColumn) && Enum.TryParse(key, out Key k)) ShelfList_KeyDown(ShelfList, new KeyEventArgs(k));
+        }
+
+        /// <summary>A key in the configs' search box: Enter searches now and
+        /// Escape clears it.</summary>
+        internal void PressConfigSearchKey(string key)
+        {
+            if (Takes(ConfigsColumn) && Enum.TryParse(key, out Key k)) ConfigSearch_KeyDown(ConfigSearchBox, new KeyEventArgs(k));
+        }
+
+        /// <summary>The panel's buttons, each while its part shows.</summary>
+        internal void PressSearchRetry() { if (Takes(GamesColumn) && Takes(SearchErrorPanel)) SearchRetry_Click(null, new RoutedEventArgs()); }
+        internal void PressBack() { if (Takes(ConfigsColumn)) BackToSearch_Click(null, new RoutedEventArgs()); }
+        internal void PressSort() { if (Takes(ConfigsColumn)) SortChip_Click(null, new RoutedEventArgs()); }
+        internal void PressSortDirection() { if (Takes(ConfigsColumn)) SortDir_Click(null, new RoutedEventArgs()); }
+        internal void PressConfigsRetry() { if (Takes(ConfigsColumn) && Takes(ConfigsErrorPanel)) ConfigsRetry_Click(null, new RoutedEventArgs()); }
+        internal void PressManifestRetry() { if (Takes(ManifestPane) && Takes(ManifestErrorPanel)) ManifestRetry_Click(null, new RoutedEventArgs()); }
+        internal void PressOpenInSteam() { if (Takes(ManifestPane) && Takes(ManifestLegacyPanel)) OpenInSteam_Click(null, new RoutedEventArgs()); }
+
+        /// <summary>A controller chip over the configs and a layer's chip,
+        /// whose handlers read the chip from the button's DataContext.</summary>
+        internal void PressTagChip(WorkshopTagChipItem chip)
+        {
+            if (Takes(ConfigsColumn) && TagChips.Contains(chip)) TagChip_Click(new FrameworkElement { DataContext = chip }, new RoutedEventArgs());
+        }
+
+        internal void PressPresetChip(WorkshopPresetChipItem chip)
+        {
+            if (Takes(LayersRow) && PresetChips.Contains(chip)) PresetChip_Click(new FrameworkElement { DataContext = chip }, new RoutedEventArgs());
+        }
+
+        /// <summary>The configs' scroll as the page has it, in its units:
+        /// near the end, the next page of configs is asked for.</summary>
+        internal void ScrollConfigs(double offset, double extent, double viewport)
+        {
+            if (!Takes(ConfigsColumn)) return;
+            ConfigList_ScrollChanged(ConfigList, new ScrollChangedEventArgs(new Vector(0, offset), default,
+                new Size(0, extent), default, new Size(0, viewport), default));
+        }
+
+        /// <summary>A Becomes choice, which unchecks the others of its group
+        /// before its Checked runs, as a tab's radio does
+        /// (GetProfilesDialog.PressTab).</summary>
+        internal void PressBecomes(string tag)
+        {
+            var choices = new[] { Becomes_Xbox, Becomes_PlayStation, Becomes_KeyboardMouse };
+            var radio = choices.FirstOrDefault(r => (string)r.Tag == tag);
+            if (radio == null || !Takes(BecomesGroup) || !radio.IsEnabled || radio.IsChecked == true) return;
+            foreach (var other in choices)
+                if (!ReferenceEquals(other, radio)) other.IsChecked = false;
+            radio.IsChecked = true;
+        }
 
         /// <summary>Enable Community Configs (266-268 of the XAML), which
         /// shows while the panel is cold: EnableCommunityConfigs_Click

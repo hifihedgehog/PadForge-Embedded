@@ -365,6 +365,12 @@ internal static class PlatformWords
         ["Devices_WiiAimCalibrated"] = "Calibrated to a screen.",
         ["Devices_WiiCalibrateTooltip"] = "Shows four targets on this screen in turn. From where you play, point the Wii Remote at each " +
             "target and press B. The remote has to be connected to this device.",
+        // Get Profiles' fault line and the line for a config Steam lists no
+        // file for (Strings.resx 4994 and 4996). The box has no Steam folder
+        // that a subscription could fill.
+        ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
+            "working: they live on this device.",
+        ["Workshop_LegacyBody"] = "Steam lists no file to download for this config.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
         // (Strings.resx 5667-5672). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of

@@ -23,6 +23,12 @@ public sealed partial class PageRoot
         // The page reads what its controls hold, and its panel's.
         gw.Only[typeof(GetProfilesDialog)] = GetProfilesDialog.PageMembers;
         gw.Only[typeof(CommunityConfigsPanel)] = CommunityConfigsPanel.PageMembers;
+        // The panel's items, by what its templates read (CommunityConfigsPanel.xaml).
+        gw.Only[typeof(WorkshopGameItem)] = new[] { "Name", "Initial", "SubLine", "Portrait", "IsLetterbox" };
+        gw.Only[typeof(WorkshopConfigItem)] = new[] { "Title", "MetaLine", "IsLegacy", "Tags" };
+        gw.Only[typeof(WorkshopTagChipItem)] = new[] { "Label", "IsCold", "IsActive" };
+        gw.Only[typeof(WorkshopPresetChipItem)] = new[] { "Label", "IsIncluded" };
+        gw.Only[typeof(WorkshopManifestRowItem)] = new[] { "Source", "Target", "Reason", "DotColor" };
         // A tab's radio (GetProfilesDialog.xaml 68-76). arg: { "tab": the
         // tab's Tag, Starters, Community or File }.
         Add(gw, typeof(GetProfilesDialog), "Tab_Checked", (o, a, _) => ((GetProfilesDialog)o).PressTab(StringOf(a, "tab")));
@@ -54,10 +60,57 @@ public sealed partial class PageRoot
         Add(gw, typeof(GetProfilesDialog), "FileDropZone_Drop", (o, a, _) => PickedAll(a, paths => ((GetProfilesDialog)o).PressDrop(paths)));
         // Cancel, and Escape, since Cancel is IsCancel (40-42). No arg.
         Add(gw, typeof(GetProfilesDialog), "Cancel", (o, _, _) => ((GetProfilesDialog)o).PressCancel());
-        // The Community panel's Enable Community Configs
-        // (CommunityConfigsPanel.xaml 266-268). No arg.
-        Add(gw, typeof(CommunityConfigsPanel), "EnableCommunityConfigs_Click", (o, _, _) =>
-            _core.ViewModel?.Settings?.GetProfilesDialog?.PressEnableCommunityConfigs((CommunityConfigsPanel)o));
+        // A key in the search box (GetProfilesDialog.xaml 85-99). The box's
+        // text is SearchBoxText, which the page sets as it is typed in. arg:
+        // { "key": "Enter" or "Down" }.
+        Add(gw, typeof(GetProfilesDialog), "SearchBox_KeyDown", (o, a, _) => ((GetProfilesDialog)o).PressSearchKey(StringOf(a, "key")));
+        // The Community panel's own controls (CommunityConfigsPanel.xaml),
+        // each by its handler's name. Those with no arg:
+        OnPanel(gw, "EnableCommunityConfigs_Click", (p, _, _) => p.PressEnable());
+        OnPanel(gw, "SearchRetry_Click", (p, _, _) => p.PressSearchRetry());
+        OnPanel(gw, "BackToSearch_Click", (p, _, _) => p.PressBack());
+        OnPanel(gw, "SortChip_Click", (p, _, _) => p.PressSort());
+        OnPanel(gw, "SortDir_Click", (p, _, _) => p.PressSortDirection());
+        OnPanel(gw, "ConfigsRetry_Click", (p, _, _) => p.PressConfigsRetry());
+        OnPanel(gw, "ManifestRetry_Click", (p, _, _) => p.PressManifestRetry());
+        // Open in Steam, whose address the page opens in a tab (ShellOpen.cs).
+        OnPanel(gw, "OpenInSteam_Click", (p, _, _) => p.PressOpenInSteam());
+        // A game's click. arg: { "$ref": game }.
+        OnPanel(gw, "ShelfList_MouseLeftButtonUp", (p, a, ids) => { if (RowOf<WorkshopGameItem>(a, ids) is { } g) p.PressGame(g); });
+        // A key on the games and in the configs' search box. arg: { "key" }.
+        OnPanel(gw, "ShelfList_KeyDown", (p, a, _) => p.PressGameKey(StringOf(a, "key")));
+        OnPanel(gw, "ConfigSearch_KeyDown", (p, a, _) => p.PressConfigSearchKey(StringOf(a, "key")));
+        // A chip over the configs and a layer's chip. arg: { "$ref": chip }.
+        OnPanel(gw, "TagChip_Click", (p, a, ids) => { if (RowOf<WorkshopTagChipItem>(a, ids) is { } c) p.PressTagChip(c); });
+        OnPanel(gw, "PresetChip_Click", (p, a, ids) => { if (RowOf<WorkshopPresetChipItem>(a, ids) is { } c) p.PressPresetChip(c); });
+        // A Becomes choice. arg: { "tag": Xbox, PlayStation or KeyboardMouse }.
+        OnPanel(gw, "Becomes_Checked", (p, a, _) => p.PressBecomes(StringOf(a, "tag")));
+        // The configs scrolled or came. arg: { "offset", "extent",
+        // "viewport" }, in one unit of the page's.
+        OnPanel(gw, "ConfigList_ScrollChanged", (p, a, _) =>
+        {
+            if (TryNumber(a, "offset", out double offset) && TryNumber(a, "extent", out double extent)
+                && TryNumber(a, "viewport", out double viewport)) p.ScrollConfigs(offset, extent, viewport);
+        });
+    }
+
+    /// <summary>A call on the Community panel, which reaches the panel of the
+    /// dialog that is open.</summary>
+    void OnPanel(GraphWriter gw, string name, Action<CommunityConfigsPanel, JsonElement, ObjectIds> press) =>
+        Add(gw, typeof(CommunityConfigsPanel), name, (o, a, ids) =>
+            _core.ViewModel?.Settings?.GetProfilesDialog?.PressPanel((CommunityConfigsPanel)o, p => press(p, a, ids)));
+
+    /// <summary>The item an arg names as { "$ref": id }, or null.</summary>
+    static T RowOf<T>(JsonElement a, ObjectIds ids) where T : class =>
+        a.ValueKind == JsonValueKind.Object && a.TryGetProperty("$ref", out var r) && r.ValueKind == JsonValueKind.Number
+            ? ids.Find(r.GetInt64()) as T : null;
+
+    /// <summary>An object arg's number, when it is one a length can be.</summary>
+    static bool TryNumber(JsonElement a, string name, out double value)
+    {
+        value = 0;
+        return a.ValueKind == JsonValueKind.Object && a.TryGetProperty(name, out var v)
+            && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out value) && double.IsFinite(value) && value >= 0;
     }
 
     /// <summary>Runs a press with the file the page sent, then deletes it.</summary>
