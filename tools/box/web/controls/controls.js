@@ -859,6 +859,16 @@
     // Windows' own. A browser does not tell a page its double-click time.
     var AUTOSCROLL_MS = 400;
 
+    // Where the left button went down, while it is held, for the release of
+    // the click that opens a list (watchRelease). A release within
+    // PLAIN_CLICK pixels of its press is a plain click: 4 is Windows'
+    // MinimumHorizontalDragDistance, from which on a move is a drag.
+    var PLAIN_CLICK = 4, heldFrom = null;
+    document.addEventListener("pointerdown", function (e) { if (e.button === 0) heldFrom = { x: e.clientX, y: e.clientY }; }, true);
+    ["pointerup", "pointercancel"].forEach(function (t) {
+        document.addEventListener(t, function (e) { if (t !== "pointerup" || e.button === 0) heldFrom = null; }, true);
+    });
+
     // What the left button's release does while a list is open. Over an
     // item it picks the item and closes the list, wherever the press went
     // down (ComboBoxItem.cs 108-117, ComboBox.cs 1238-1247). A part that
@@ -888,10 +898,18 @@
     // took holds the mouse itself, so the ComboBox scrolls nothing (Thumb.cs
     // 220, ButtonBase.cs 413-471). The press that opens the list comes
     // before this watch, so the button is read from each move.
+    //
+    // One release over an item picks nothing here: that of the plain click
+    // that opened the list, where the list has moved up over its box and an
+    // item now lies under the pointer. WPF picks that item, but its list has
+    // the whole monitor to open in, where the page's has only the page's own
+    // view, so in a browser a click that only opens a list would pick from
+    // it far more often. A press held and moved to an item still picks it.
     function watchRelease(list, choose, shut, takes, line) {
-        var entered = false, held = false, taken = false, at = null;
+        var entered = false, held = false, taken = false, at = null, opener = heldFrom;
         function overItems(t) { return t !== list && list.contains(t); }
         function pressed(e) {
+            opener = null;
             held = e.button === 0;
             taken = held && !!e.target.closest && !!list.parentNode && list.parentNode.contains(e.target)
                 && !!e.target.closest(".ui-scrollbar-line, .ui-scrollbar-track, .ui-scrollbar-thumb, [data-own-press]");
@@ -928,6 +946,9 @@
                 if (t.closest("[data-own-press]")) return;
                 e.stopPropagation();
                 restOfPress("click", e.pointerType === "mouse", e);
+                var plain = opener && Math.abs(e.clientX - opener.x) < PLAIN_CLICK && Math.abs(e.clientY - opener.y) < PLAIN_CLICK;
+                opener = null;
+                if (plain) return;
                 choose(+it.dataset.index);
             } else if (entered && !overItems(t) && !takes(t) && !barTakes(t, e)) {
                 e.stopPropagation();

@@ -22,7 +22,7 @@
     "use strict";
     var B = window.BoxClick, UI = window.BoxUI;
     var args = window.__boxClick || {};
-    var out = B.result("App.xaml"), made = [], sized = false, fails = [], rootDir = document.documentElement.dir;
+    var out = B.result("App.xaml"), made = [], sized = false, fails = [], covered = 0, rootDir = document.documentElement.dir;
 
     function near(a, b) { return Math.abs(a - b) <= 1; }
     function popup() { return document.querySelector(".ui-combo-popup:not(.closing)"); }
@@ -64,19 +64,32 @@
         var api = (host.querySelector("select") || host.querySelector("input")).boxCombo;
         api.box.style.width = "100%";
         api.box.style.boxSizing = "border-box";
+        api.host = host;
         return api;
     }
 
+    // What the stand-in box holds: its picked item, or its text.
+    function held(api) {
+        var sel = api.box.parentNode && api.host.querySelector("select");
+        return sel ? sel.selectedIndex : api.host.querySelector("input").value;
+    }
+
     // Opens the box's list with the real mouse and reads it once it rests.
-    // The press is near the box's top, since a list moved up over the rest
-    // of its box takes the release there as a pick, as WPF's does
-    // (ComboBoxItem.cs 108-117).
+    // The press is near the box's foot, where a list moved up over its box
+    // lies under the pointer as the button comes up. That plain click opens
+    // the list and picks nothing (controls.js, watchRelease).
     async function read(api, what) {
-        var b = api.box.getBoundingClientRect();
+        var b = api.box.getBoundingClientRect(), was = held(api);
         var chevron = api.box.querySelector(".ui-combo-chevron").getBoundingClientRect();
-        await B.mouse("mouseMoved", chevron.left + chevron.width / 2, b.top + 4, 0);
-        await B.mouse("mousePressed", chevron.left + chevron.width / 2, b.top + 4, 1);
-        await B.mouse("mouseReleased", chevron.left + chevron.width / 2, b.top + 4, 0);
+        var px = chevron.left + chevron.width / 2, py = b.bottom - 6;
+        await B.mouse("mouseMoved", px, py, 0);
+        await B.mouse("mousePressed", px, py, 1);
+        await B.sleep(80);
+        var on = document.elementFromPoint(px, py);
+        if (on && on.closest(".ui-combo-item")) covered++;
+        await B.mouse("mouseReleased", px, py, 0);
+        await B.sleep(60);
+        if (held(api) !== was) throw new Error("the click that opened " + what + "'s list picked from it");
         var p = await B.waitFor(popup, 2000, what + "'s list");
         await B.waitFor(function () { return p.getAnimations().length === 0; }, 2000, what + "'s list to come to rest");
         var r = p.getBoundingClientRect(), items = p.querySelectorAll(".ui-combo-item");
@@ -182,6 +195,29 @@
             check(t + " by the edge", g2, right ? { left: 0, top: g2.box.bottom + 4 } : { right: 900, top: g2.box.bottom + 4 });
             clear();
         }
+
+        // The same place, with the button held and the pointer moved up by
+        // two items before it comes up: that release picks.
+        for (var m = 0; m < 2; m++) {
+            var kind2 = kinds[m], what2 = kind2 === "edit" ? "the editable box" : "the plain box";
+            B.step(what2 + ", a press held and moved");
+            await B.viewSize(900, 700);
+            var a3 = stand(kind2, { x: 300, y: 400, w: 200 }), b3 = a3.box.getBoundingClientRect();
+            var c3 = a3.box.querySelector(".ui-combo-chevron").getBoundingClientRect(), hx = c3.left + c3.width / 2, was3 = held(a3);
+            await B.mouse("mouseMoved", hx, b3.bottom - 6, 0);
+            await B.mouse("mousePressed", hx, b3.bottom - 6, 1);
+            var p3 = await B.waitFor(popup, 2000, what2 + "'s list");
+            await B.waitFor(function () { return p3.getAnimations().length === 0; }, 2000, what2 + "'s list to come to rest");
+            var it3 = p3.querySelectorAll(".ui-combo-item")[2].getBoundingClientRect();
+            await B.mouse("mouseMoved", hx, it3.top + it3.height / 2, 1);
+            await B.mouse("mouseReleased", hx, it3.top + it3.height / 2, 0);
+            await B.waitFor(function () { return !popup(); }, 2000, what2 + "'s list to close on the pick");
+            if (held(a3) === was3) throw new Error("a press on " + what2 + " held and moved to an item picked nothing");
+            out.notes.push(what2 + ": a press held and moved to the third item picked it");
+            clear();
+        }
+        out.notes.push(covered + " of the lists lay over the pointer as the click that opened them ended, and none took it as a pick");
+        if (covered < 4) fails.push("only " + covered + " lists lay over the pointer, so the plain click was not tried enough");
         if (fails.length) throw new Error(fails.length + " off WPF's place: " + fails.join("; "));
         out.ok = true;
     } catch (err) {

@@ -266,7 +266,7 @@
         var pr = pop.getBoundingClientRect();
         moved(brOpen);
         br = brOpen;
-        var wantLeft = br.left + pr.width > innerWidth - 4 ? Math.max(4, innerWidth - 4 - pr.width) : br.left;
+        var wantLeft = br.left + pr.width > innerWidth ? Math.max(0, innerWidth - pr.width) : br.left;
         if (pop.classList.contains("above")) throw new Error("with " + (innerHeight - br.bottom).toFixed(1) + " under the box, the list opened over it");
         if (!near(pr.top - br.bottom, 4, 1) || !near(pr.left, wantLeft, 1))
             throw new Error("the popup stands " + (pr.top - br.bottom).toFixed(2) + " under the box and " + (pr.left - wantLeft).toFixed(2) + " from its place across");
@@ -343,7 +343,7 @@
             br = brOpen;
             var room = innerHeight - br.bottom;
             if (!pop.classList.contains("above")) throw new Error("with " + room.toFixed(1) + " under the box, the list opened under it");
-            wantLeft = br.left + pr.width > innerWidth - 4 ? Math.max(4, innerWidth - 4 - pr.width) : br.left;
+            wantLeft = br.left + pr.width > innerWidth ? Math.max(0, innerWidth - pr.width) : br.left;
             if (!near(pr.bottom - br.top, 4, 1) || !near(pr.left, wantLeft, 1))
                 throw new Error("the popup over the box has its bottom " + (pr.bottom - br.top).toFixed(2) + " from the box's top and stands "
                     + (pr.left - wantLeft).toFixed(2) + " from its place across");
