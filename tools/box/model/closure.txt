@@ -339,7 +339,6 @@ PadForge.App/Common/Input/ConfigDeviceReferences.cs
 PadForge.App/Common/Input/DeviceChanges.cs
 PadForge.App/Common/Input/DirectDeviceAccess.cs
 PadForge.App/Common/Input/DjiRemoteHosts.cs
-PadForge.App/Common/Input/Ds3DirectService.cs
 PadForge.App/Common/Input/Ds3UnitIdentity.cs
 PadForge.App/Common/Input/Ds4BtAudio.cs
 PadForge.App/Common/Input/Ds4EffectSynthesizer.cs

@@ -27,7 +27,7 @@ namespace BoxModel
         /// stand-in library answers (winshim.c). Any other Windows library stays
         /// unresolved, so a call into it fails loudly.</summary>
         static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
-            "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll" };
+            "setupapi.dll", "hid.dll", "winusb.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll" };
         /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
         /// stand-in library answers, as BoxBridge maps them (Native.cs,
         /// WinShim).</summary>

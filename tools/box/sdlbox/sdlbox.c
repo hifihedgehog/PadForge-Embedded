@@ -234,6 +234,26 @@ EXPORT void SDL_PumpEvents(void)
         real();
 }
 
+/* SDL_SetHint (SDL_hints.c 253 at a322fcfced). PadForge gives SDL a list of
+   joysticks to leave alone, the pads it reads itself and hands SDL as virtual
+   joysticks (InputManager.cs 75-90 and 1106). A DualShock 3 is such a pad and
+   not in the list, since its driver on a PC is WinUSB and SDL finds no
+   joystick there. Here hid-sony makes one, which would be a second row for
+   the same pad, so its ids join the list. */
+EXPORT bool SDL_SetHint(const char *name, const char *value)
+{
+    static bool (*real)(const char *, const char *);
+    char list[512];
+    if (!real)
+        real = sdl_call("SDL_SetHint");
+    if (!real)
+        return false;
+    if (name && value && !strcmp(name, "SDL_JOYSTICK_BLACKLIST_DEVICES")
+        && (size_t)snprintf(list, sizeof list, "%s%s0x054c/0x0268", value, value[0] ? "," : "") < sizeof list)
+        value = list;
+    return real(name, value);
+}
+
 EXPORT const char *SDL_GetJoystickPathForID(SDL_JoystickID id)
 {
     static const char *(*real)(SDL_JoystickID);
