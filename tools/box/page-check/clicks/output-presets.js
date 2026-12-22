@@ -35,8 +35,10 @@
     }
     // The browser keeps 250 of these unless told otherwise.
     performance.setResourceTimingBufferSize(4000);
+    // A bundle's file is its key and a part of its sum, a dash between
+    // (pack3d.py), and a finish adds a dot and its id to the key.
     function bundle(key) {
-        return performance.getEntriesByType("resource").some(function (e) { return e.name.toLowerCase().indexOf("/" + key + ".") >= 0 || e.name.toLowerCase().indexOf("/" + key + "/") >= 0; });
+        return performance.getEntriesByType("resource").some(function (e) { return new RegExp("/" + key + "[./-]", "i").test(e.name); });
     }
     async function see2D(on) {
         if (view2D() === on) return;

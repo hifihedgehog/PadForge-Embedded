@@ -27,9 +27,9 @@
             await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller");
             made = S.navItems()[0].PadIndex;
         }
-        location.hash = "#/pad/" + (S.navItems()[0].PadIndex + 1);
-        var strip = await B.waitFor(function () { var b = document.querySelectorAll("#page-pad .section-strip-button"); return b.length === 6 && b; }, 10000, "the sections");
-        B.click(strip[0], "Mappings");
+        var pi = S.navItems()[0].PadIndex;
+        location.hash = "#/pad/" + (pi + 1);
+        await B.section(pi, "Mappings");
         var picture = await B.waitFor(function () { return q("#page-pad .pv-view"); }, 8000, "the picture");
         check(picture.getAttribute("role") === "group" && picture.getAttribute("aria-label") === "Picture", "the picture has no name");
 
@@ -44,7 +44,7 @@
         await B.waitFor(function () { return power.getAttribute("aria-pressed") === "true"; }, 8000, "the controller on");
 
         // The left trigger's curve, by the keys alone.
-        B.click(strip[1], "Sticks & Triggers");
+        await B.section(pi, "Sticks & Triggers");
         var curve = await B.waitFor(function () { return q("#page-pad .trigger-curve"); }, 8000, "a trigger's curve");
         curve.scrollIntoView({ block: "center" });
         curve.focus();
