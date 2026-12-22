@@ -27,9 +27,8 @@
 // device (IdentifyDevice), runs the card's commands and opens Add a
 // Controller. The SDL Mapping card reads the view model's SdlMapping,
 // PadForge's SdlMappingCard, and asks the box for its Copy, Paste, Find
-// and Guess, its two commands and the controller it reads for.
-// Until the graph holds a DevicesViewModel the
-// page shows its title alone.
+// and Guess, its two commands and the controller it reads for. Until the
+// graph holds a DevicesViewModel the page shows its title alone.
 //
 // A row's drag onto a controller in the sidebar (xaml.cs 1159-1287) and
 // the hint that tells of it (887-890) follow the shell: the hint shows
@@ -41,10 +40,9 @@
 //
 // Left out: the lists' type-ahead search (ListBox's IsTextSearchEnabled)
 // and Page Up and Page Down in a list.
-// Since no PC program runs on a box, the card also leaves
-// out its two warnings of a program running on the PC (1098-1109), and
-// the game mod's line and Clear Mod Effects
-// (1125-1131). notices() names them.
+// The card also leaves out its two warnings of a program running on the PC
+// (1098-1109), and the game mod's line with Clear Mod Effects (1125-1131),
+// which need a game there. NOTICES gives each reason.
 (function () {
     "use strict";
 
@@ -1661,17 +1659,13 @@
     // text-safe ember (DeviceWarning, 109-111). The row's lines, then the
     // view model's three status lines, which a screen reader hears as they
     // change (Common/LiveText.cs). The Razer board's line that asks for
-    // Razer Synapse (1094-1097) stays, as the page
-    // keeps analog keyboards on a box.
-    // Left out, since
-    // each warns of a program running on the Windows PC: the handheld
-    // maker's tool that still reacts to its buttons (1098-1102, parity
-    // list Handheld PC hidden buttons), and Flydigi's software on the
-    // interface the pad is read through (1103-1109, Flydigi
-    // Enhanced Protocol, whose note names that software on Windows).
-    // Left out too, since
-    // both need a game on the PC: the game mod's line (1125-1126) and Clear
-    // Mod Effects (1127-1131), which shows with it.
+    // Razer Synapse (1094-1097) stays, since the box reads analog
+    // keyboards. Left out, since each warns of a program running on the
+    // Windows PC: the handheld maker's tool that still reacts to its
+    // buttons (1098-1102), and Flydigi's software on the interface the pad
+    // is read through (1103-1109). Left out, since both need a game on the
+    // PC: the game mod's line (1125-1126) and Clear Mod Effects
+    // (1127-1131), which shows with it.
     var NOTICES = [
         { on: "row", text: "BlissBoxLine" },                                         // 1080-1081
         { on: "row", text: "PluginAddedBy" },                                        // 1083-1087
@@ -2040,13 +2034,12 @@
     // The picture is the device's own controller where PadForge has art
     // for it (StagePictures.ForDevice, StagePictures.cs 91-113), whose
     // folder and family the box sends as SelectedPictureArt
-    // (model/DevicesPicture.cs). As
-    // UpdateSelectedDevicePicture gives it (InputService.cs 4486-4519), it
-    // is the still of the 3D model while the pad page shows the 3D view,
-    // and the 2D art while it shows the 2D view or the model cannot be
-    // drawn. The page draws the still, whose model it finds by the
-    // family's name in lowercase. The box makes the 2D art in either view
-    // and sends its address as SelectedPicture.
+    // (model/DevicesPicture.cs). As UpdateSelectedDevicePicture gives it
+    // (InputService.cs 4486-4519), it is the still of the 3D model while
+    // the pad page shows the 3D view, and the 2D art while it shows the 2D
+    // view or the model cannot be drawn. The page draws the still, whose
+    // model it finds by the family's name in lowercase. The box makes the
+    // 2D art in either view and sends its address as SelectedPicture.
     //
     // It fades in when the stage goes from no picture to one (Appear.When,
     // 971; Controls/Appear.cs), and a picture made once since the page
@@ -3042,9 +3035,9 @@
         // The buttons (FlexLinePanel, Gap 8, LineGap 8, 10 under the rows).
         // Copy SDL Mapping runs the card's CopyCommand through the box's
         // Copy, which sends the row to this page's clipboard when the copy
-        // lands. Remove Mine is the card's
-        // RemoveMineCommand, and Paste, Find and Guess open the dialog
-        // (DevicesPage.xaml.cs 950-977), which pages/devices-sdl.js shows.
+        // lands. Remove Mine is the card's RemoveMineCommand, and Paste,
+        // Find and Guess open the dialog (DevicesPage.xaml.cs 950-977),
+        // which pages/devices-sdl.js shows.
         var line = S.h("div", "dv-sdl-line");
         c.copy = sdlButton(m, line, W.SdlMapping_Copy, W.SdlMapping_CopyTip, function (card) { sdlCall(card, "Copy"); });
         c.removeMine = sdlButton(m, line, W.SdlMapping_RemoveMine, W.SdlMapping_RemoveMineNote, function (card) {
@@ -3128,10 +3121,9 @@
     // dialog opens with the clipboard's text when that text passes the
     // check (SdlMappingDialog.xaml.cs 97-105). This computer's clipboard,
     // where the browser lets the page read it, goes on the box's first
-    // (SetClipboardText), as a paste on Windows
-    // reads what another program copied. Where the browser does not, or
-    // the read or its upload fails, the dialog takes what the box's
-    // clipboard holds.
+    // (SetClipboardText), as a paste on Windows reads what another
+    // program copied. Where the browser does not, or the read or its
+    // upload fails, the dialog takes what the box's clipboard holds.
     function sdlPaste(card) {
         var md = model(), root = md ? md.root() : null, clip = navigator.clipboard;
         if (!md || !hasCommand(card, "SdlPaste_Click")) return;
@@ -3310,28 +3302,24 @@
     // page, each for its reason:
     // - Consume Mapped Inputs (Hooks) and its line (2568-2590), with the
     //   warning its switch opens (DevicesPage.xaml.cs 684-744 and 817-909),
-    //   are left out: the
-    //   box has no screen and runs no game, so nothing on it takes a
-    //   keyboard's or a mouse's input. The box's image keeps Linux from
-    //   acting on their keys (tools/box-install/install.sh).
+    //   are left out: the box has no screen and runs no game, so nothing on
+    //   it takes a keyboard's or a mouse's input. The box's image keeps
+    //   Linux from acting on their keys (tools/box-install/install.sh).
     // - Hide from Games and the tablet's line (2535-2567) work through
     //   HidHide, and the driver switches and the touchpad's line
-    //   (2600-2626) take a device from Windows.
-    // Each is
-    //   Windows only and left out, with nothing in its place.
-    // - Of the device tools (2751-2826) thirteen are drawn: Read as iCade
+    //   (2600-2626) take a device from Windows. Each is Windows only and
+    //   left out, with nothing in its place.
+    // - Of the device tools (2751-2826) these are drawn: Read as iCade
     //   Controller, Read as Keyboard and the Namco USIO's two layouts
     //   (2760-2774), Register / Manage NFC Tags (2775-2777), Manage Voice
     //   Macros (2778-2780), Manage Chat Commands (2781-2783), Map Key Lights
     //   (2787-2789), a Bliss-Box port's Player Number, Dreamcast Screen,
     //   Back Up Controller Pak and Restore Controller Pak (2790-2809), a
-    //   keyboard screen's dialog (2810-2812), and Controller Screen
-    //   (2813-2816). On the box no other tool's flag can turn true, or the
-    //   tool would do nothing there. The driver switch and its undo (2754,
-    //   2757) and Learn / Manage Hidden Buttons (2784) are Windows only.
-    //   Calibrate Reach (2817) waits on a Force Dimension library the box
-    //   can load. This list gives each reason with its
-    //   lines.
+    //   keyboard screen's dialog (2810-2812), Controller Screen (2813-2816)
+    //   and a Novint Falcon's Calibrate Reach (2817-2820). On the box no
+    //   other tool's flag can turn true, or the tool would do nothing there.
+    //   The driver switch and its undo (2754, 2757) and Learn / Manage
+    //   Hidden Buttons (2784) are Windows only.
     // So the card shows while ShowSettingsCard holds and a part it draws
     // shows.
     function settingsCard(m) {
@@ -3742,13 +3730,12 @@
         stack.appendChild(c.raw);
         // The actions (3016-3031). Copy Details runs CopyDossier_Click
         // (DevicesPage.xaml.cs 1109-1129), which puts the picked devices'
-        // details on the box's clipboard and so on this page's.
-        // Submit Device Mapping, shown while
-        // ShowSubmitMapping holds, runs SubmitMapping_Click (911-943),
-        // whose address for the device the box sends this page to open.
-        // Remove Device asks the shared confirm and
-        // removes the selected device (RemoveDevice_Click, 571-588,
-        // confirmRemove), its tooltip Devices_RemoveTooltip.
+        // details on the box's clipboard and so on this page's. Submit
+        // Device Mapping, shown while ShowSubmitMapping holds, runs
+        // SubmitMapping_Click (911-943), whose address for the device the
+        // box sends this page to open. Remove Device asks the shared
+        // confirm and removes the selected device (RemoveDevice_Click,
+        // 571-588, confirmRemove), its tooltip Devices_RemoveTooltip.
         var line = S.h("div", "dv-details-line");
         c.copy = cardButton(m, "dv-devbutton", null, W.Devices_CopyDetails, null, function () {
             detailsCall(m, "CopyDossier_Click");
@@ -3972,8 +3959,8 @@
     // command, as on the device's own card (typeLine), shown while
     // CanHidePicked and CanShowPicked hold, each with 8 under it. Then a
     // line of Copy Details, which runs CopyDossier_Click (xaml.cs
-    // 1109-1129) for every picked device, and
-    // Remove Devices (confirmRemoveAll).
+    // 1109-1129) for every picked device, and Remove Devices
+    // (confirmRemoveAll).
     function batchActions(m) {
         var c = m.batch;
         var box = S.h("div", "dv-batch-actions");

@@ -89,8 +89,8 @@
     }
 
     // Forgets every object the root no longer reaches, as the box forgets
-    // them right after a change drops a mention. The box
-    // writes a forgotten object in full again when something mentions it
+    // them right after a change drops a mention. The box writes a
+    // forgotten object in full again when something mentions it
     // later, and index() takes it back under the same $id. Listeners stay
     // with the $id, so a page that listens on an object that comes back
     // hears its changes.

@@ -6,8 +6,8 @@
 // The box runs the dialog's own lines and holds it as the settings'
 // FlydigiScreenDialog until it closes (model/FlydigiScreen.cs). The page
 // draws the dialog from the members the box sends and sends each press as
-// a call. The send runs on the box after
-// Send, and the box sends what each of its steps changes as it comes.
+// a call. The send runs on the box after Send, and the box sends what each
+// of its steps changes as it comes.
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, 560 wide with no
 // X (Dialogs.xaml 681-683). The grid's columns, the preview's 322, 20,

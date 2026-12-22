@@ -294,12 +294,12 @@
     // (PadPage.xaml.cs 2681-2684), which makes the list again in place and
     // keeps the picked Id (RefreshMirrorSources, PadViewModel.cs
     // 7130-7191). The pad lists the call among its $commands while the box
-    // offers it (model/PageRoot.cs). The list is System
-    // Default and the system's playback devices, and a saved Id the system
-    // no longer has reads (Unavailable Device). The box has no Windows
-    // playback devices (7145-7155), so its list is System Default alone. An
-    // item keeps its place when the list is made again and takes a new Name
-    // in place (7160-7183), and the page writes its words again.
+    // offers it (model/PageRoot.cs). The list is System Default and the
+    // system's playback devices, and a saved Id the system no longer has
+    // reads (Unavailable Device). The box has no Windows playback devices
+    // (7145-7155), so its list is System Default alone. An item keeps its
+    // place when the list is made again and takes a new Name in place
+    // (7160-7183), and the page writes its words again.
     function mirrorSourcePicker(src, pad, cfg) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -684,8 +684,8 @@
         // Test plays on the selected device alone and can run while a
         // device is picked (PadViewModel.cs 7287-7300). The box lists a
         // command whatever its CanExecute and refuses it when run
-        // (model/Channel.cs), so the page follows
-        // HasSelectedDevice for the button's state.
+        // (model/Channel.cs), so the page follows HasSelectedDevice for
+        // the button's state.
         var buttons = el("div", "audio-test-row", null, body);
         var test = plainButton(src, null, SW.Pad_Audio_Test, SW.Pad_Audio_Test_Tooltip, pad, "SoundTestCommand");
         function canTest() { test.setEnabled(pad.HasSelectedDevice === true); }
@@ -719,8 +719,8 @@
     // draws. Each line's glyph is Segoe Fluent Icons' at 18 (884-894), and
     // its Fluent stand-in (web/tools/symbols.py) is drawn at the size where
     // its ink matches the glyph's, 18 grown or shrunk by the lesser of the
-    // two ratios of ink, width to width and height to height, as
-    // web/README.md sets for every stand-in.
+    // two ratios of ink, width to width and height to height, as for every
+    // stand-in on the page.
 
     // The Crossfeed line (13058-13180), for a Sony pad whose audio runs the
     // chain (SelectedDeviceHasDspChain, PadViewModel.cs 6731-6745).
@@ -903,11 +903,10 @@
     // A float in the custom format "0.##" or "0.###", as a band row's box
     // shows it: the number to 7 significant digits, a float's precision
     // for a custom format (Single.cs 2245 and Number.Formatting.cs 596-599
-    // in the dotnet-runtime-process clone), then to the format's last
-    // digit by the kit's fixed, with no trailing zero. .NET takes a half
-    // at the 7th digit to the even digit where toPrecision takes it up,
-    // which only a float whose exact value ends in a 5 right after its
-    // 7th digit can show.
+    // in dotnet/runtime), then to the format's last digit by the kit's
+    // fixed, with no trailing zero. .NET takes a half at the 7th digit to
+    // the even digit where toPrecision takes it up, which only a float
+    // whose exact value ends in a 5 right after its 7th digit can show.
     function floatText(v, digits) {
         if (typeof v !== "number" || !isFinite(v)) return "";
         var f = Math.fround(v);
@@ -1167,7 +1166,7 @@
     }
 
     // WPF-UI's CheckBox with no words, named Enabled for a screen reader
-    // (13262), the shared one (web/README.md, CheckBox).
+    // (13262), the shared one (controls/controls.js).
     function bandCheck(src, band) {
         var lab = h("label", "ui-check");
         lab.setAttribute("data-ui", "CheckBox");
@@ -1263,10 +1262,9 @@
     // dialog's filter does (FileDialog_AutoEqFilter, Strings.resx 3639),
     // then the file to the box at /transfer/ marked for an open dialog, and
     // its token to ImportAutoEqFile, which runs PadForge's command with the
-    // file as the dialog's pick.
-    // WPF's file dialog holds the
-    // window until it closes, so a second press waits for the first file to
-    // reach the box.
+    // file as the dialog's pick (model/PageRoot.AudioFolds.cs). WPF's file
+    // dialog holds the window until it closes, so a second press waits for
+    // the first file to reach the box.
     function importFromFile(src, pad, state) {
         if (state.uploading || !src.has(pad, "ImportAutoEqFile")) return;
         var input = h("input");
@@ -1294,10 +1292,10 @@
     // Import from Clipboard (13316-13318): PadForge's command reads the
     // clipboard (PadViewModel.AudioDsp.cs 213-232), which on the box is the
     // box's own. This computer's clipboard, where the browser lets the page
-    // read it, goes on the box's first (SetClipboardText, for the box's
-    // Clipboard), as the Settings page's Add Rows does (pages/settings.js,
-    // addRows). Where the browser does not, or the read or its upload
-    // fails, the import takes what the box's clipboard holds.
+    // read it, goes on the box's first (SetClipboardText), as the Settings
+    // page's Add Rows does (pages/settings.js, addRows). Where the browser
+    // does not, or the read or its upload fails, the import takes what the
+    // box's clipboard holds.
     function importFromClipboard(src, pad) {
         var md = src.model(), root = md ? md.root() : null, clip = global.navigator.clipboard;
         function run() { if (src.has(pad, "ImportAutoEqCommand")) src.invoke(pad, "ImportAutoEqCommand"); }
@@ -1455,9 +1453,8 @@
     // left, padded 8 by 5 and 4 over the next, holding EC4F at 13, the
     // macro's name in SemiBold and its sound files 10 after in the tertiary
     // color at 12. A press runs SoundMacroRow_Click with the macro, which
-    // opens it under Macros & Menus (model/PageRoot.AudioFolds.cs on
-    // the box). The list
-    // is PadViewModel's, made again whenever a macro or a step's type
+    // opens it under Macros & Menus (model/PageRoot.AudioFolds.cs). The
+    // list is PadViewModel's, made again whenever a macro or a step's type
     // changes (7230-7284). Null where the box has not sent the members it
     // binds.
     var MACROS_MEMBERS = ["SoundMacros", "HasNoSoundMacros"];
@@ -1530,10 +1527,9 @@
     // inks 0.812 by 0.993, MusicNote224 0.710 by 0.833). The list is named
     // Sound Packages for a screen reader (13422). The description's last
     // sentence, which tells the user to keep packages next to PadForge.exe
-    // to stay portable (Strings.resx 4399), is left out under the rule
-    // that the page leaves out what cannot apply on a box,
-    // since the box keeps every package beside its own
-    // program itself (model/PageRoot.Packages.cs).
+    // to stay portable (Strings.resx 4399), is left out: the box keeps
+    // every package beside its own program itself
+    // (model/PageRoot.Packages.cs).
     function soundPackagesLine(src) {
         var line = foldCard(src, {
             key: "Pad.Sound.Packages", header: SW.Pad_Audio_Packages_Header, hint: SW.Pad_SoundPackages_FoldHint,

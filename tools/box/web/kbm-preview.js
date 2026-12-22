@@ -5,10 +5,10 @@
 // click on a control asks to record for its row.
 //
 // Where the keys go, their legends and what each half can send are the box's
-// (KbmPicture on the pad, model/KbmPicture.cs in the core branch), since
-// PadForge's own lines work them out there. This file draws them as AddKey
-// and BuildLedStrip do (422-545), the mouse as MouseGlyph does
-// (mouse-glyph.js), and paints as OnRendering does (909-1049).
+// (KbmPicture on the pad, model/KbmPicture.cs), since PadForge's own lines
+// work them out there. This file draws them as AddKey and BuildLedStrip do
+// (422-545), the mouse as MouseGlyph does (mouse-glyph.js), and paints as
+// OnRendering does (909-1049).
 //
 // The XAML gives the keyboard three parts of the height and the mouse two,
 // each scaled to fit its room (KBMPreviewView.xaml 10-31). The styles are in

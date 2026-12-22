@@ -266,20 +266,17 @@
         MacroAction_ProblemRecording_Mark: "Mark the Recording" // 6587
     });
 
-    // Left out on the box: this
-    // whole sentence of PadForge's leaves the tooltip of a menu's Style as
-    // the page draws it (lessRuled, pad-macros.js menuOpens). It speaks
-    // only of the menus' Keyboard style, the on-screen keyboard (parity
-    // item On-Screen Keyboard).
+    // Whole sentences of PadForge's that the page leaves out. The first
+    // leaves the tooltip of a menu's Style (lessRuled, pad-macros.js
+    // menuOpens), since it speaks only of the menus' Keyboard style, the
+    // on-screen keyboard, a window on the PC's screen.
     //
-    // Left out on the box: the
-    // other five whole sentences leave the hints and the type list's
-    // tooltips the same way. Each speaks only of the Screen Overlay, a
-    // window PadForge draws over the game on the PC's screen (parity
-    // item Screen Overlay). The Stopwatch's tooltip and hint
-    // (Strings.resx 6110, 6113) stay whole, since each names the Screen
-    // Overlay in a sentence about keyboard screens, and so does Set Chroma
-    // Color's hint (4850).
+    // The other five leave the hints and the type list's tooltips the same
+    // way, since each speaks only of the Screen Overlay, a window PadForge
+    // draws over the game on the PC's screen. The
+    // Stopwatch's tooltip and hint (Strings.resx 6110, 6113) stay whole,
+    // since each names the Screen Overlay in a sentence about keyboard
+    // screens, and so does Set Chroma Color's hint (4850).
     var RULED_OUT = [
         "Keyboard types the keys of the Windows layout in use.", // 6753
         "A Screen Overlay moves when its zoom is above 100 percent, whichever slot runs the macro. " +
@@ -357,7 +354,7 @@
     }
 
     // The pictures the page's computer gave, each posted to the box, which
-    // answers with a token for it (Transfers.cs). Resolves
+    // answers with a token for it (model/Transfers.cs). Resolves
     // with the tokens, in the files' order, of the files it took.
     function postPictures(files) {
         var tokens = [], chain = Promise.resolve();
@@ -588,8 +585,8 @@
     }
 
     // A control of the fields carries data-pf, the line of PadForge's
-    // markup it ports, by which a page-check click script finds it. A
-    // ComboBox carries it on its select.
+    // markup it ports, by which a test script finds it. A ComboBox
+    // carries it on its select.
     function tag(node, pf) {
         node.setAttribute("data-pf", String(pf));
         return node;
@@ -687,10 +684,9 @@
     // change refills the list), item (SelectedItem bound), equals (with
     // item, the item's Equals where the list's items are made anew on each
     // read), boxTip (the ComboBox's own ToolTip), leftOut (true for an item
-    // the box cannot use, which the list leaves out),
-    // byValue (true where the items depend on the value obj[prop] holds, so
-    // each change of it fills the list again) }. It
-    // shows the item whose value obj[prop] holds and writes the value of
+    // the list leaves out), byValue (true where the items depend on the
+    // value obj[prop] holds, so each change of it fills the list again) }.
+    // It shows the item whose value obj[prop] holds and writes the value of
     // the one picked, as the binding writes SelectedValue. With item, an
     // item is its own value: the picker shows the item obj[prop] names and
     // writes the one picked, which goes to the box as { $ref }, or whole
@@ -802,10 +798,9 @@
     // Clear beside Record (14648-14656 and 15977-15985):
     // EmberIconButtonHot (App.xaml 666-706 and 798-800), 4 before it, its
     // E75C in the tertiary text at the button's 14 (wpfui Button.xaml 232,
-    // Variables.xaml 17), drawn by its stand-in (web/README.md,
-    // SymbolIcon), named and tipped Clear. It runs ClearSourceCommand,
-    // which stops a recording and empties the device and the axis
-    // (MacroItem.cs 6171-6186).
+    // Variables.xaml 17), drawn by its stand-in, named and tipped Clear.
+    // It runs ClearSourceCommand, which stops a recording and empties the
+    // device and the axis (MacroItem.cs 6171-6186).
     function clearSource(src, a) {
         var b = h("button", "ui-button icon icon-hot macro-actions-icon");
         b.type = "button";
@@ -984,10 +979,10 @@
 
     // The Lightbar Mode Set part's ComboBoxItems in their order and words,
     // each Tag the name of a LightbarMode (PadPage.xaml 15267-15284,
-    // DeviceSlotConfig.cs 2232-2270). Left out on the box, as it
-    // needs the PC: Screen Color (15275), which reads the
-    // picture on the PC's display. The
-    // list is bound by value, so a step that holds it shows no mode.
+    // DeviceSlotConfig.cs 2232-2270). Left out, since the box cannot see
+    // the PC's display: Screen Color (15275), which reads the picture on
+    // it. The list is bound by value, so a step that holds it shows no
+    // mode.
     var LIGHTBAR_MODES = [
         { text: SW.Pad_Lighting_Mode_PlayerNumber, value: "PlayerNumber" },
         { text: SW.Pad_Lighting_Mode_Off, value: "Off" },
@@ -1034,10 +1029,10 @@
     // help 4 over the colors, the colors side by side and wrapping, 4 over
     // Add Color, a plain Button padded 8,2 at the left that runs
     // AddLightbarPaletteColorCommand. The whole stands 6 over what
-    // follows. The list arrives whole each time a color comes or goes.
-    // An ItemsControl keeps the container of an
-    // item that stays, so a color that stays keeps its picker, and a color
-    // new to the list gets its own, with its own Source.
+    // follows. The list arrives whole each time a color comes or goes. An
+    // ItemsControl keeps the container of an item that stays, so a color
+    // that stays keeps its picker, and a color new to the list gets its
+    // own, with its own Source.
     function lightbarPalette(src, a) {
         var part = K.stack("macro-actions-palette");
         showWhile(src, a, "IsLightbarPaletteVisible", part);
@@ -1164,11 +1159,11 @@
     // The parameters' rows (15500-15517): an ItemsControl over
     // TriggerEffectRows, one row per parameter of the effect in the
     // encoder's order, which a change of effect makes anew (MacroItem.cs
-    // 4632-4653). The list arrives whole each time it changes.
-    // The same rows in the same order leave the rows alone, so a
-    // box being typed in keeps the focus. Otherwise a row that stays keeps
-    // its container, as an ItemsControl keeps it, a new row gets its own,
-    // with its own Source, and a row that goes takes its Source with it.
+    // 4632-4653). The list arrives whole each time it changes. The same
+    // rows in the same order leave the rows alone, so a box being typed in
+    // keeps the focus. Otherwise a row that stays keeps its container, as
+    // an ItemsControl keeps it, a new row gets its own, with its own
+    // Source, and a row that goes takes its Source with it.
     function triggerRows(src, a) {
         var wrap = tag(h("div", null), 15500), held = new Map(), order = [];
         function fill() {
@@ -1251,7 +1246,7 @@
     // implicit style App.xaml 1185-1187) for an option of a list the box
     // sends: its words the option's Label, its check the option's
     // IsChecked, which it writes as the TwoWay binding does. It is the
-    // shared CheckBox (web/README.md, CheckBox), and a check the box sets
+    // shared CheckBox (controls/controls.js), and a check the box sets
     // is drawn in as a press draws it.
     function optionBox(src, option) {
         var lab = h("label", "ui-check");
@@ -1357,10 +1352,9 @@
                 return part;
             }
         },
-        // Left out on the box:
-        // StepFieldsRunProgram, the program, its arguments and its working
-        // folder (PadPage.xaml 14301-14331), since the step starts a program
-        // on the PC.
+        // Left out: StepFieldsRunProgram, the program, its arguments and its
+        // working folder (PadPage.xaml 14301-14331), since the step starts a
+        // program on the PC.
 
         // StepFieldsTextBlock (14339-14362), 6 under it: the text,
         // 220 by 64, written as it is typed, its label at the row's top 12
@@ -1414,10 +1408,9 @@
         { flag: "IsGyroRecenterType", members: [], build: function () { return note(SW.MacroAction_GyroRecenter_Tooltip); } },
         { flag: "IsComboBreakType", members: [], build: function () { return note(SW.MacroAction_ComboBreak_Tooltip); } },
         { flag: "IsCenterMouseSteeringType", members: [], build: function () { return note(SW.MacroAction_CenterMouseSteering_Tooltip); } },
-        // Left out on the box, since
-        // each places the pointer on the PC's screen:
-        // StepFieldsMouseRecenter,
-        // StepFieldsMouseFixPosition, StepFieldsMouseLimitRegion and
+        // Left out, since each places the pointer on the PC's screen:
+        // StepFieldsMouseRecenter, StepFieldsMouseFixPosition,
+        // StepFieldsMouseLimitRegion and
         // StepFieldsMoveMouseToScreenPosition (PadPage.xaml 14410-14516).
 
         // StepFieldsMouseNudge (14520-14536), 6 under it: the offsets
@@ -1783,17 +1776,14 @@
         // range as Monochrome (MacroItem.cs 5220-5230), and the reset puts
         // back Monochrome (SettingResetCommands.cs 2088-2092).
         //
-        // Left out on the box, each
-        // keeping its place so the kind after it keeps its own: Arx Control
-        // and S.T.R.I.K.E. 7 (PadPage.xaml 14952-14953), which PadForge
-        // reaches only through their makers' software on the PC (parity
-        // item Keyboard screens through vendor software). A step that
-        // holds one of them shows no kind.
+        // Left out, each keeping its place so the kind after it keeps its
+        // own: Arx Control and S.T.R.I.K.E. 7 (PadPage.xaml 14952-14953),
+        // which PadForge reaches only through their makers' software on the
+        // PC. A step that holds one of them shows no kind.
         //
-        // Left out on the box:
-        // Screen Overlay (14954), the last kind, a window PadForge draws over
-        // the game on the PC's screen. A step
-        // that holds it shows no kind.
+        // Left out: Screen Overlay (14954), the last kind, a window PadForge
+        // draws over the game on the PC's screen. A step that holds it shows
+        // no kind.
         {
             flag: "IsKeyboardScreenKindType",
             members: ["ScreenKindIndex"],
@@ -1825,10 +1815,9 @@
         // puts back Specific Profile with no name
         // (SettingResetCommands.cs 2067-2070).
         //
-        // Left out on the box,
-        // keeping its place so the mode after it keeps its own: Show or Hide
-        // PadForge, PadForge's window (PadPage.xaml 14969, parity
-        // item Profile Shortcut action).
+        // Left out, keeping its place so the mode after it keeps its own:
+        // Show or Hide PadForge (PadPage.xaml 14969), since the box has no
+        // window of PadForge's.
         {
             flag: "IsProfileShortcutType",
             members: ["ProfileShortcutModeIndex", "ShowsProfileShortcutName", "ProfileShortcutName", "ProfileShortcutChoices"],
@@ -1873,22 +1862,22 @@
                 return row;
             }
         },
-        // Left out on the box, since
-        // each names a window PadForge draws over the game on the PC's
-        // screen, and the box is headless: StepFieldsScreenOverlayTarget
-        // (PadPage.xaml 14996-15003), the Screen Overlay that Toggle Screen
-        // Overlay, Pan Keyboard Screen Picture and a keyboard screen step of
-        // the Screen Overlay kind name (IsScreenOverlayTargetType,
-        // MacroItem.cs 3523-3525), and
+        // Left out, since each names a window PadForge draws over the game
+        // on the PC's screen, and the box runs no game:
+        // StepFieldsScreenOverlayTarget (PadPage.xaml 14996-15003), the
+        // Screen Overlay that Toggle Screen Overlay, Pan Keyboard Screen
+        // Picture and a keyboard screen step of the Screen Overlay kind name
+        // (IsScreenOverlayTargetType, MacroItem.cs 3523-3525), and
         // StepFieldsTouchControllerPad (15017-15032), for Show Touch
-        // Controller Pad. The box's type
-        // list leaves out Toggle Touchpad Overlay, Toggle Screen Overlay,
-        // Toggle Touch Controller, Show Touch Controller Pad and Touch
-        // Controller While Held (model/PageRoot.cs, CatalogRoot).
+        // Controller Pad. The box's type list leaves out Toggle Touchpad
+        // Overlay, Toggle Screen Overlay, Toggle Touch Controller, Show Touch
+        // Controller Pad and Touch Controller While Held (model/PageRoot.cs,
+        // CatalogRoot).
         //
-        // Left out on the box:
-        // StepFieldsCrosshairTarget (PadPage.xaml 15006-15013), for Toggle
-        // Crosshair, since a crosshair sits over the game on the PC's display.
+        // Left out: StepFieldsCrosshairTarget (PadPage.xaml 15006-15013), for
+        // Toggle
+        // Crosshair, since a crosshair sits over the game on the PC's
+        // display.
 
         // StepFieldsShowDreamcastScreen (14901-14940), for the
         // ShowDreamcastScreen type (IsShowDreamcastScreenType, MacroItem.cs
@@ -2088,10 +2077,9 @@
         // 19-25), and its boxes (15300-15313) are CycleModeOptions, made
         // once in the Lighting card's order (MacroItem.cs 3765-3790). An
         // option's IsChecked adds its mode to LightbarCycleModesCsv or takes
-        // it out (9231-9254). Left out on the box, as it needs
-        // the PC: Screen Color's box (3778), whose mode reads
-        // the picture on the PC's display.
-        // A cycle that holds it keeps it.
+        // it out (9231-9254). Left out: Screen Color's box (3778), whose
+        // mode reads the picture on the PC's display. A cycle that holds it
+        // keeps it.
         {
             flag: "IsLightbarModeCycleType",
             members: ["CycleModeOptions"],
@@ -2102,10 +2090,9 @@
                 });
             }
         },
-        // Left out on the box, since
-        // each sets how the IR pointer places the pointer on the PC's screen:
-        // StepFieldsPointerModeCycle
-        // and StepFieldsPointerModeSet (PadPage.xaml 15318-15363).
+        // Left out, since each sets how the IR pointer places the pointer on
+        // the PC's screen: StepFieldsPointerModeCycle and
+        // StepFieldsPointerModeSet (PadPage.xaml 15318-15363).
 
         // StepFieldsSwitchLayer (15371-15386), for the SwitchLayer type
         // (IsSwitchLayerType, MacroItem.cs 3487): the hint 6 over the row,
@@ -2418,11 +2405,10 @@
                 return part;
             }
         },
-        // Left out on the box:
-        // StepFieldsSystemVolume and StepFieldsAppVolume, the axis that sets
-        // the PC's master volume or one program's volume in its mixer, with
-        // the program and the limit (PadPage.xaml 15730-15922), since both
-        // drive the PC's own audio.
+        // Left out: StepFieldsSystemVolume and StepFieldsAppVolume, the axis
+        // that sets the PC's master volume or one program's volume in its
+        // mixer, with the program and the limit (PadPage.xaml 15730-15922),
+        // since both drive the PC's own audio.
 
         // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove
         // and MouseScroll types (IsMouseMoveType, MacroItem.cs 3163): Axis
@@ -2920,11 +2906,11 @@
                 var text = el("span", "macro-actions-step-text", null, head);
                 var dup = stepButton(SW.Common_Duplicate);
                 dup.classList.add("macro-actions-duplicate");
-                // E8C8 at 13 (16166), Copy24 in its place (web/README.md).
-                // E8C8 inks 0.875 by 1 of its em (segmdl2.ttf) and Copy24
-                // 0.668 by 0.832 of its box, so no one size inks both sides
-                // alike: at 16.3 the two ink the same area, 10.9 by 13.6
-                // where E8C8 inks 11.4 by 13, both centered in their boxes.
+                // E8C8 at 13 (16166), Copy24 in its place. E8C8 inks 0.875
+                // by 1 of its em (segmdl2.ttf) and Copy24 0.668 by 0.832 of
+                // its box, so no one size inks both sides alike: at 16.3
+                // the two ink the same area, 10.9 by 13.6 where E8C8 inks
+                // 11.4 by 13, both centered in their boxes.
                 dup.appendChild(UI.symbol("Copy24", 16.3));
                 K.commandButton(isrc, dup, macro, "DuplicateActionCommand");
                 head.appendChild(dup);
