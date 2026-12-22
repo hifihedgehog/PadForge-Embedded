@@ -908,7 +908,11 @@ namespace BoxModel
                         typing = null;
                         context = null;
                     }
-                if (context == null) _line("box-input: a keyboard and a mouse are on the port for the keys, text and mouse steps of macros and menus");
+                if (context == null)
+                {
+                    WarmQueue();
+                    _line("box-input: a keyboard and a mouse are on the port for the keys, text and mouse steps of macros and menus");
+                }
                 _lastRefusal = null;
             }
             catch (HMResourceInUseException e)
@@ -929,6 +933,17 @@ namespace BoxModel
                 try { context?.Dispose(); } catch { }
                 lock (_lock) _making = false;
             }
+        }
+
+        /// <summary>Sends the release of a key that is not down through
+        /// PadForge's queue, its sending thread and its gate, which changes
+        /// nothing. The code on that way is compiled by it, where the first
+        /// press of a run waited for that and went down late.</summary>
+        private static void WarmQueue()
+        {
+            const ushort noKey = 0xFF;
+            var (vk, scan, flags) = InputManager.MacroKeyEvent(noKey, keyUp: true);
+            InputManager.QueueKeyboardOutput(vk, scan, flags, OutputCause.Own);
         }
 
         /// <summary>One of the pair's models, at the speed of the devices on
