@@ -47,6 +47,22 @@ namespace PadForge
 {
     internal sealed partial class MainWindowServices
     {
+        static readonly Func<IReadOnlyList<string>> s_screenPorts = Common.Input.Flydigi.FlydigiScreenSender.BootloaderPorts;
+
+        /// <summary>The screen ports PadForge lists, and with none its own
+        /// failure for a port that did not appear. SendSerial asks for them
+        /// before it writes command 31 (FlydigiScreenSender.cs 212-224), so
+        /// an Apex 5 or 6 Pro on its cable is refused with its chip left as
+        /// it was. A pad whose port is there already, from a send that
+        /// stopped partway, still takes a picture. This goes once a send has
+        /// run whole through a USB port on the box.</summary>
+        static IReadOnlyList<string> ScreenPortOrRefuse()
+        {
+            var ports = s_screenPorts();
+            if (ports.Count > 0) return ports;
+            throw new Common.Input.Flydigi.FlydigiScreenException(Common.Input.Flydigi.FlydigiScreenFailure.NoPort);
+        }
+
         /// <summary>The ShowDialog in FlydigiScreenDialog.Show (105), and the
         /// lines of ConfigureFlydigiScreen after Show
         /// (MainWindow.FlydigiScreen.cs 52-58), which run with what the dialog
@@ -63,6 +79,7 @@ namespace PadForge
         {
             var settings = _viewModel.Settings;
             if (settings.FlydigiScreenDialog != null) return;
+            Common.Input.Flydigi.FlydigiScreenSender.BootloaderPorts = ScreenPortOrRefuse;
             var dialog = open();
             Action heard = () => Dispatcher.BeginInvoke(new Action(dialog.Changed));
             Common.Input.Flydigi.FlydigiApexService.Changed += heard;
