@@ -91,8 +91,17 @@
             content.insertBefore(backdrop, content.firstChild);
         }
         if (url !== backdropUrl) {
-            backdrop.style.backgroundImage = url ? "url(\"" + url + "\")" : "";
             backdropUrl = url;
+            if (!url) backdrop.style.backgroundImage = "";
+            else {
+                // The last picture stays until the new one is here, as
+                // PadForge has the new one at once.
+                var next = new Image();
+                next.onload = next.onerror = function () {
+                    if (backdropUrl === url) backdrop.style.backgroundImage = "url(\"" + url + "\")";
+                };
+                next.src = url;
+            }
         }
         backdrop.hidden = !url;
         var home = document.getElementById("page-home");
