@@ -287,7 +287,7 @@ namespace HIDMaestro
                         device.Presentation.Kind.ToString(), device.Descriptors.VendorId, device.Descriptors.ProductId,
                         device.Descriptors.Speed == UsbipProtocol.SpeedHigh, device.BusId,
                         device.Descriptors.ConfigurationDescriptor,
-                        Xbox360Layouts.GamepadAlone(identityKey, device.Presentation)));
+                        Xbox360Layouts.GamepadAlone(identityKey, device.Presentation), BoxInput.Owns(identityKey)));
                     port.AwaitImport();
                     handle = new UsbipBackendHandle(server, device);
                 }
@@ -493,16 +493,22 @@ namespace HIDMaestro
         /// handle's Dispose has plugged its device out (UsbipBackend.cs
         /// 815-834). An identity key held by a live controller of this
         /// process is refused as ControllerLease.ClaimIdentity refuses it
-        /// (ControllerLease.cs 324-352).</summary>
+        /// (ControllerLease.cs 324-352). The box's own keyboard and mouse
+        /// (BoxInput) take the two ports past the controllers', so they never
+        /// hold one a controller needs, and a composite of several devices has
+        /// a controller's names and IDs, not theirs: the bridge takes those of
+        /// the first port (usbip-gadget.c, present_composite).</summary>
         public static PortDevice Take(HMContext owner, int slot, string identityKey, int ports)
         {
             DetachDisposed();
             string key = string.IsNullOrWhiteSpace(identityKey) ? null : identityKey.Trim();
+            int first = 0;
+            if (BoxInput.Owns(key)) (first, ports) = (ports, ports + BoxGadget.PairPorts);
             lock (s_portLock)
             {
                 if (s_ports.Length < ports) Array.Resize(ref s_ports, ports);
                 int free = -1, used = 0;
-                for (int i = 0; i < ports; i++)
+                for (int i = first; i < ports; i++)
                 {
                     if (s_ports[i] == null) { if (free < 0) free = i; }
                     else used++;
@@ -840,10 +846,12 @@ namespace BoxModel
     /// <summary>What a port presents: the profile PadForge asked for, the
     /// form presented for it on USB (null when it is the profile itself),
     /// HIDMaestro's presentation kind, the IDs, the speed, the bus id, the
-    /// configuration descriptor, and whether an Xbox 360 pad presents its
-    /// game controller interface alone (Xbox360Layouts).</summary>
+    /// configuration descriptor, whether an Xbox 360 pad presents its
+    /// game controller interface alone (Xbox360Layouts), and whether the
+    /// device leaves the port for a controller that cannot share it, as the
+    /// box's own keyboard and mouse do (BoxInput).</summary>
     public sealed record BoxDeviceInfo(string ProfileId, string FormId, string Kind, ushort VendorId, ushort ProductId,
-        bool HighSpeed, string BusId, byte[] Configuration = null, bool GamepadAlone = false);
+        bool HighSpeed, string BusId, byte[] Configuration = null, bool GamepadAlone = false, bool Yields = false);
 
     /// <summary>The box's port setup and its rules for what it
     /// presents.</summary>
