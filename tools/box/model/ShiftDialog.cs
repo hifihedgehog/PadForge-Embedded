@@ -436,9 +436,9 @@ namespace PadForge.Views
         /// itself: with an input, which the recorder hands over on a tick of
         /// its own (RecorderService.cs 1340-1360 and 1657-1677), or with none
         /// after its time (909-913). No page call runs then, so the window
-        /// looks at the recorder's own pace, 33 ms (RecorderService.cs,
-        /// PollIntervalMs), for as long as it records, and once more after
-        /// it.</summary>
+        /// looks every 33 ms, the recorder's own pace (RecorderService.cs,
+        /// PollIntervalMs), whether it still records. Nothing the page shows
+        /// changes until it ends.</summary>
         void HearRecording()
         {
             if (_recorder?.IsRecording != true) return;
@@ -447,7 +447,8 @@ namespace PadForge.Views
                 _hearing = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
                 _hearing.Tick += (_, _) =>
                 {
-                    if (_recorder?.IsRecording != true) _hearing.Stop();
+                    if (_recorder?.IsRecording == true) return;
+                    _hearing.Stop();
                     Changed();
                 };
             }
