@@ -5,8 +5,11 @@ namespace BoxModel;
 /// send loop (PageServer.Live) sends them in order, since a .NET WebSocket takes one
 /// send at a time.
 ///
-/// The queue holds at most <see cref="MaxChars"/> characters. A page that
-/// takes messages slower than they come fills it, and is cut off: the
+/// The queue holds at most <see cref="MaxChars"/> characters beside the
+/// page's graph, its first message, which is taken whatever its size: each
+/// controller adds about a million characters to it, so with a handful of
+/// them the graph alone passes that bound. A page that
+/// takes messages slower than they come fills the rest, and is cut off: the
 /// message that would pass the bound is refused, the queue is emptied, the
 /// model closes the page's connection, and the send loop closes the socket.
 /// The page reconnects and gets a fresh graph, which holds everything it
@@ -30,7 +33,7 @@ public sealed class Outbox
     readonly Queue<string> _queue = new();
     readonly SemaphoreSlim _signal = new(0, 1);
     readonly TaskCompletionSource _refused = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    long _chars;
+    long _chars, _graph;
     bool _full, _failed;
 
     /// <summary>True once a message was refused. Nothing is queued after.</summary>
@@ -64,7 +67,8 @@ public sealed class Outbox
                 if (_signal.CurrentCount == 0) _signal.Release();
                 return true;
             }
-            if (_chars + text.Length > MaxChars)
+            if (_graph == 0) _graph = text.Length;
+            if (_chars + text.Length > _graph + MaxChars)
             {
                 _full = true;
                 _queue.Clear();
