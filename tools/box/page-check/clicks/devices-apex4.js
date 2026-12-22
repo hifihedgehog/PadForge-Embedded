@@ -237,6 +237,9 @@
         await B.sleep(500);
         check(words(d, ".fs-status") === "" && foot(d)[0].textContent === CLOSE, "Cancel on the question started a send");
         await whole(d, o, "the PNG");
+        // A pad that left keeps its session for 3 s (FlydigiApexService.cs
+        // 45), so Send can read on for the pad that is on its way back.
+        await B.sleep(8000);
         await B.waitFor(function () { return dlg() === o && o.SendButtonIsEnabled === true && foot(d)[1].disabled === false; }, 30000,
             "Send again, once the pad is back in DInput mode");
         await choose(d, o, gifFile("box-click-two.gif"), 2);
