@@ -93,10 +93,12 @@ static int watch = -1;
 static uint64_t watch_at;
 /* Set by a hint's callback and by the watch, on whichever thread. */
 static int changed;
+/* One more for each time the watch had something. */
+uint32_t usb_changes;
 /* 1 while a board is open or being tried. Written under the lock. */
 static int busy;
 
-static uint64_t clock_now(void)
+uint64_t clock_now(void)
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -104,7 +106,7 @@ static uint64_t clock_now(void)
 }
 
 /* A number the kernel gives for a USB device, or -1. */
-static int read_number(const char *folder, const char *file, int base)
+int read_number(const char *folder, const char *file, int base)
 {
     char path[512], text[16];
     snprintf(path, sizeof path, "/sys/bus/usb/devices/%s/%s", folder, file);
@@ -385,8 +387,10 @@ void usio_look(void)
     uint64_t now = clock_now();
     if (now >= __atomic_load_n(&watch_at, __ATOMIC_RELAXED)) {
         __atomic_store_n(&watch_at, now + WATCH_EVERY, __ATOMIC_RELAXED);
-        while (read(watch, events, sizeof events) > 0)
+        while (read(watch, events, sizeof events) > 0) {
             __atomic_store_n(&changed, 1, __ATOMIC_RELEASE);
+            __atomic_add_fetch(&usb_changes, 1, __ATOMIC_RELEASE);
+        }
     }
     if (!__atomic_load_n(&changed, __ATOMIC_ACQUIRE) && !__atomic_load_n(&busy, __ATOMIC_RELAXED))
         return;

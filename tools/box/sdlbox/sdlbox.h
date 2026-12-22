@@ -62,10 +62,14 @@ char *SDL_GetGamepadMappingForGUID(SDL_GUID guid);
 void SDL_free(void *memory);
 uint16_t SDL_crc16(uint16_t crc, const void *data, size_t length);
 
-/* SDL_hints.h 6639, 6656, 6678 and 6699, and the hints the readers take */
+/* SDL_hints.h 6539-6567, 6639, 6656, 6678 and 6699, and the hints the readers
+   take */
+#define SDL_HINT_OVERRIDE 2
+bool SDL_SetHintWithPriority(const char *name, const char *value, int priority);
 #define SDL_HINT_JOYSTICK_ICADE "SDL_JOYSTICK_ICADE"
 #define SDL_HINT_JOYSTICK_ICADE_DEVICES "SDL_JOYSTICK_ICADE_DEVICES"
 #define SDL_HINT_JOYSTICK_HIDAPI "SDL_JOYSTICK_HIDAPI"
+#define SDL_HINT_JOYSTICK_HIDAPI_GUNCON "SDL_JOYSTICK_HIDAPI_GUNCON"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO "SDL_JOYSTICK_HIDAPI_USIO"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO_LAYOUT "SDL_JOYSTICK_HIDAPI_USIO_LAYOUT"
 typedef void (*SDL_HintCallback)(void *userdata, const char *name, const char *old_value, const char *new_value);
@@ -105,14 +109,24 @@ const char *keep_text(const char *text);
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);
 
-/* The readers: the iCade's (icade.c) and the Namco USIO's (usio.c). start
-   follows SDL_Init, look runs before each update of SDL's joysticks, and
-   stop comes before SDL_Quit. */
+/* What usio.c shares with guncon.c: a count that grows when a USB device's
+   node comes or its permissions change, the clock in nanoseconds, and a
+   number the kernel gives for a USB device, or -1. */
+extern uint32_t usb_changes;
+uint64_t clock_now(void);
+int read_number(const char *folder, const char *file, int base);
+
+/* The readers: the iCade's (icade.c), the Namco USIO's (usio.c) and the
+   GunCon 2's (guncon.c). start follows SDL_Init, look runs before each update
+   of SDL's joysticks, and stop comes before SDL_Quit. */
 void icade_start(void);
 void icade_look(void);
 void icade_stop(void);
 void usio_start(void);
 void usio_look(void);
 void usio_stop(void);
+void guncon_start(void);
+void guncon_look(void);
+void guncon_stop(void);
 
 #endif

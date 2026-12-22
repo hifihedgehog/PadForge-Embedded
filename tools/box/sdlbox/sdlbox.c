@@ -183,11 +183,14 @@ EXPORT bool SDL_Init(uint32_t flags)
     static bool (*real)(uint32_t);
     if (!real)
         real = sdl_call("SDL_Init");
+    /* guncon.c reads the GunCon 2, and says why. */
+    SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_HIDAPI_GUNCON, "0", SDL_HINT_OVERRIDE);
     if (!real || !real(flags))
         return false;
     if ((flags & (SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) && !__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
         icade_start();
         usio_start();
+        guncon_start();
         __atomic_store_n(&running, 1, __ATOMIC_RELEASE);
     }
     return true;
@@ -201,6 +204,7 @@ EXPORT void SDL_Quit(void)
     if (__atomic_exchange_n(&running, 0, __ATOMIC_ACQ_REL)) {
         icade_stop();
         usio_stop();
+        guncon_stop();
     }
     if (real)
         real();
@@ -211,6 +215,7 @@ static void look(void)
     if (__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
         icade_look();
         usio_look();
+        guncon_look();
     }
 }
 
