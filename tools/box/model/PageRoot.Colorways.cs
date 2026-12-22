@@ -2,9 +2,9 @@
 // PadForge's views write the pad's one colorway store through
 // SetModelAppearance (PadViewModel.cs 7042-7059), the 3D view from its
 // model's list and the 2D view from Controller2DColorways. The page's 3D
-// view reads its list from the packed models (pack3d.py), which are built
-// from the model classes the box does not compile. Its 2D view reads
-// Controller2DColorways, which the box compiles, from Colorways2D here.
+// view reads its list from the packed models, which are built from the model
+// classes the box does not compile. Its 2D view reads Controller2DColorways,
+// which the box compiles, from Colorways2D here.
 using System;
 using System.Collections.Generic;
 using System.IO;

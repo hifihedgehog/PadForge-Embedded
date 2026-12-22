@@ -4,34 +4,28 @@
 # included, SDL, the page, the controller art, the sources the board builds
 # (the Windows call shim, the gadget bridge and Raw Gadget), the
 # installer's own files, and the notices of what it ships (notices/, which
-# NOTICES describes). It refuses while anything under
-# tools/ differs from HEAD.
+# NOTICES describes). It refuses while anything under tools/ differs from HEAD.
 #
-# The page comes from the git checkout PAGES (default ../pages) at
-# PAGECOMMIT (default its HEAD), since the page is ported on its own branch,
-# with PadForge's layout script and styles laid out as the box's web folder lays
-# them out. SDL and the art come from the folder INPUTS (default
-# ../inputs). SDL is sdl-build.sh's box build of the fork, made from
-# the fork's sources in WSL, and the art is build.sh's from the test box's
-# ~/assets. The models in it
-# were packed again on a PC by pack3d.py from
-# PadForge bb59658c8 (every colorway: 40 bundles, the ten from ~/assets byte
-# for byte, and appearances.json), and assets.sha256 rewritten, its own
-# SHA-256 starting 846192da37a05d6b. The speech recognizer for voice macros
+# The page comes from the git checkout PAGES at PAGECOMMIT (default its HEAD),
+# with PadForge's layout script and styles put beside it. SDL and the art come
+# from the folder INPUTS. SDL is sdl-build.sh's box build of the fork. The art
+# is PadForge's 2D pictures and its 3D models at PadForge bb59658c8, the
+# models packed into 40 bundles for every colorway and appearances.json.
+# The speech recognizer for voice macros
 # and its packed English model are in INPUTS/vosk, made by tools/libvosk's two
 # scripts, and the decoder of AAC, M4A and WMA sound files is in
 # INPUTS/ffmpeg, made by tools/libboxsound's. Each file must match the sha256
 # list beside it, sdl/libSDL3.so.0.sha256, assets.sha256, the two in vosk/ and
-# the one in ffmpeg/. Raw Gadget's source comes from the clone in
-# ../sources/raw-gadget at RAWGADGET (default 8c6de54), read with git show
+# the one in ffmpeg/. Raw Gadget's source comes from a clone of
+# raw-gadget at RAWGADGET (default 8c6de54), read with git show
 # so its line ends are the repository's. The protocol sources that the box's
 # readers in tools/box/sdlbox are built around come the same way from
-# the SDL fork's clone in ../sources/SDL-hifihedgehog at SDLSOURCE
+# a clone of the SDL fork, SDL-hifihedgehog, at SDLSOURCE
 # (default a322fcfced, the commit the box's SDL is built from), and so do the
 # drivers of its Bluetooth LE reader (tools/box/sdlble), with git
 # archive told to keep the same line ends.
-# The program's HTTP listener is built from .NET's source in the clone
-# ../sources/dotnet-dotnet-TAG, whose TAG its project names
+# The program's HTTP listener is built from .NET's source in a clone
+# of dotnet/dotnet named dotnet-dotnet-TAG, whose TAG its project names
 # (DotnetTag in tools/box/httplistener/BoxHttpListener.csproj). It
 # must be the release of the runtime the payload ships, at the commit that the
 # runtime pack's own System.Net.HttpListener.dll names.
@@ -41,14 +35,14 @@
 # EmbeddedResource named PadForge.ThirdPartyNotices.txt in
 # PadForge.App.csproj), NOTICES, .NET's LICENSE.TXT and
 # THIRD-PARTY-NOTICES.TXT from the runtime pack the build used, and
-# Tmds.DBus.Protocol's COPYING from the clone in ../sources/Tmds.DBus
+# Tmds.DBus.Protocol's COPYING from a clone of Tmds.DBus
 # at the release tag of the version the build used, and SkiaSharp's and
 # HarfBuzzSharp's LICENSE.txt and THIRD-PARTY-NOTICES.txt from the packages
 # of their native libraries for Linux the build used. The four versions are
-# read from the build's deps.json. Selawik's LICENSE.txt comes from the clone in
-# ../sources/Selawik, for the font the program's folder carries, and
-# FFmpeg's COPYING.LGPLv2.1 from the clone in ../sources/FFmpeg at the
-# commit build-libboxsound.sh builds.
+# read from the build's deps.json. Selawik's LICENSE.txt comes from a clone of
+# Selawik, for the font the program's folder carries, and FFmpeg's
+# COPYING.LGPLv2.1 from a clone of FFmpeg at the commit build-libboxsound.sh
+# builds.
 #
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...]
 #        [SDLSOURCE=...] [INPUTS=...] payload.sh OUT_DIR
@@ -120,7 +114,7 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
     padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
-    padforge-embedded-setup-redirect@.service dnsmasq-setup.conf \
+    padforge-embedded-setup-redirect@.service dnsmasq-setup.conf padforge-embedded-networkmanager.conf \
     update_helper.py padforge-embedded-update.service gamecontrollerdb-box.txt; do
     cp "$here/$f" "$p/"
 done
@@ -130,11 +124,11 @@ git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
 # The box's layer over SDL with its readers, and the fork's protocol sources
 # they are built around. Three of the headers are included from the folder
 # above their reader's or beside it, as in the fork.
-for f in sdlbox.c sdlbox.h icade.c usio.c gip.c guncon.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c ble.c \
+for f in sdlbox.c sdlbox.h icade.c usio.c gip.c guncon.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c p5glove.c djinet.c djirc.c serial.c ble.c \
     riftdk1.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
-for f in windows/SDL_icade_proto.{c,h} hidapi/SDL_hidapi_{usio,guncon,konami_p3io,konami_p4io,ergodex,chmfp,tacx,trackir}_proto.{c,h} \
+for f in windows/SDL_icade_proto.{c,h} hidapi/SDL_hidapi_{usio,guncon,konami_p3io,konami_p4io,ergodex,chmfp,tacx,trackir,p5glove}_proto.{c,h} \
     hidapi/SDL_hidapi_riftdk1_{proto,fusion}.{c,h} \
     dji/SDL_dji_{duml,remote_proto,tcp_proto}.{c,h} SDL_{iforce,train}_proto.{c,h} usb_ids.h \
     $(git -C "$sdl" ls-tree --name-only "$sdlc:src/joystick/serial" | sed 's|^|serial/|'); do

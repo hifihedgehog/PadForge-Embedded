@@ -1,2 +1,1192 @@
-/* Extras's own styles. The page shows its frame and title alone, from
-   shell/shell.css (.page-column, .page-title). */
+/* Extras (Views/ExtrasPage.xaml at bb59658c8): the catalog and the Web
+   Controller's page. Text with no size of its own is 14 (380). */
+#page-extras .ex-page {
+    font-size: 14px;
+}
+
+/* ExtraTitle (91-98): the display face at 28 SemiBold in the text color,
+   wrapping, on lines of 40.6. */
+#page-extras .ex-title {
+    margin: 0;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 28px/40.6px var(--DisplayFontFamily);
+    overflow-wrap: break-word;
+}
+/* ExtraSmall (81-84): CardDescription (ControllerIcons.xaml 255-261) on
+   lines of 18.85. ExtraLine (100-103) drops its margin. */
+#page-extras .ex-line,
+#page-extras .ex-small {
+    margin: 0;
+    color: var(--TextFillColorTertiaryBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+    overflow-wrap: break-word;
+}
+#page-extras .ex-subtitle {
+    margin-top: 2px;
+}
+
+/* The catalog's head (397-411): the titles at least 320 wide take the
+   line, and the count stands at its foot, 16 after them, the number in the
+   display face at 20 SemiBold in the hot ember with tabular figures. */
+#page-extras .ex-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+#page-extras .ex-head-titles {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+#page-extras .ex-count {
+    align-self: flex-end;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+#page-extras .ex-count-number {
+    color: var(--EmberHotBrush);
+    font: 600 20px var(--DisplayFontFamily);
+    font-variant-numeric: tabular-nums;
+}
+/* PageSectionTitle with 26 over it and 12 under it (413-414). */
+#page-extras .ex-section-title {
+    margin: 26px 0 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 16px var(--BodyFontFamily);
+}
+/* TileGridPanel (415): tiles at least 240 wide, 14 apart, sharing their
+   row's width. */
+#page-extras .ex-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 14px;
+}
+
+/* ExtraTile (ControllerIcons.xaml 1092-1240): the card 145 tall at the
+   least, the face under its parts, which stand 16 in and 14 from its
+   foot. */
+#page-extras .ex-tile {
+    position: relative;
+    min-height: 145px;
+    margin: 0;
+    padding: 0;
+}
+#page-extras .ex-open {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+#page-extras .ex-parts {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    min-height: calc(145px - 30px);
+    margin: 16px 16px 14px;
+    pointer-events: none;
+}
+#page-extras .ex-parts .switch-check-box,
+#page-extras .ex-parts .ex-action {
+    pointer-events: auto;
+}
+/* The square: 44, corners 11, the steel field with the card's stroke, the
+   glyph at 19 in the tertiary color, in the secondary while on. */
+#page-extras .ex-square {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 11px;
+    background: var(--SteelFieldBrush);
+    color: var(--TextFillColorTertiaryBrush);
+    align-self: center;
+}
+#page-extras .ex-square svg {
+    fill: currentColor;
+}
+#page-extras .ex-tile.on .ex-square {
+    color: var(--TextFillColorSecondaryBrush);
+}
+/* The name: 16 SemiBold, 12 at each side, wrapping, in the link's hover
+   color under the pointer. */
+#page-extras .ex-tile-title {
+    align-self: center;
+    margin: 0 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 16px var(--BodyFontFamily);
+    overflow-wrap: break-word;
+}
+#page-extras .ex-tile:has(.ex-open:hover) .ex-tile-title {
+    color: var(--LinkHoverBrush);
+}
+#page-extras .ex-parts > .switch-check-box {
+    align-self: center;
+}
+/* The line: CardDescription on lines of 18.85, 10 under the head. */
+#page-extras .ex-tile-line {
+    grid-column: 1 / 4;
+    margin-top: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+}
+/* The foot, 30 tall at the least, 10 under the line, at the tile's foot:
+   a dot of 7 while on, the word or the status at 13, cut short, and the
+   action. */
+#page-extras .ex-foot {
+    grid-column: 1 / 4;
+    align-self: end;
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+    margin-top: 10px;
+    min-width: 0;
+}
+#page-extras .ex-dot {
+    display: none;
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-inline-end: 8px;
+    border-radius: 50%;
+    background: var(--TextFillColorTertiaryBrush);
+}
+#page-extras .ex-tile.on .ex-dot {
+    display: inline-block;
+}
+#page-extras .ex-state {
+    flex: none;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+}
+#page-extras .ex-tile.on .ex-state {
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#page-extras .ex-action {
+    flex: none;
+    min-height: 30px;
+    margin-inline-start: 10px;
+    padding: 0 11px;
+    font-size: 13px;
+}
+/* Lit (1188-1208): the ember edge, a light around the card, a warm wash
+   from its upper corner, the warm square with its own light, the glyph,
+   the dot and the words in ember, SemiBold. Each light is a Halo in
+   EmberColor (Halo.cs 151). */
+#page-extras .ex-tile.lit {
+    border-color: var(--EmberRingBrush);
+    box-shadow: 0 0 37.5px color-mix(in srgb, var(--EmberColor) 6.5%, transparent), 0 0 0 1px color-mix(in srgb, var(--EmberColor) 16%, transparent);
+    background-image: radial-gradient(ellipse 90% 130% at 0 0, var(--Ember21Color) 0%, var(--Ember00Color) 60%);
+}
+#page-extras .ex-tile.lit .ex-square {
+    border-color: var(--EmberRingSoftBrush);
+    background: var(--EmberTintBrush);
+    color: var(--EmberHotBrush);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--EmberColor) 14%, transparent);
+}
+#page-extras .ex-tile.lit .ex-dot {
+    background: var(--EmberBrush);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--EmberColor) 45%, transparent);
+}
+#page-extras .ex-tile.lit .ex-state,
+#page-extras .ex-tile.lit .ex-status {
+    color: var(--EmberHotBrush);
+    font-weight: 600;
+}
+
+/* An extra's page. The crumb (549-555): ExtrasCrumb, LinkButton (69,
+   App.xaml 968-989), and ExtrasCrumbText (70-75) at 13 on lines of 18.85
+   in the tertiary color, the slash 4 from each. */
+#page-extras .ex-crumb {
+    display: flex;
+    align-items: center;
+}
+#page-extras .ex-link {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--EmberHotBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+    text-decoration: underline;
+    cursor: pointer;
+}
+#page-extras .ex-link:hover {
+    color: var(--LinkHoverBrush);
+}
+#page-extras .ex-crumb-text {
+    color: var(--TextFillColorTertiaryBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+}
+#page-extras .ex-crumb-slash {
+    margin: 0 4px;
+}
+/* The head (556-575): the badge and the titles, at least 328 wide and 14
+   before the switch, which wraps under them when the line is short. */
+#page-extras .ex-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+}
+#page-extras .ex-page-lead {
+    display: flex;
+    align-items: center;
+    flex: 1 1 328px;
+    min-width: 0;
+    margin-inline-end: 14px;
+}
+#page-extras .ex-page-titles {
+    min-width: 0;
+    margin-inline-start: 14px;
+}
+#page-extras .ex-page-switch {
+    display: flex;
+    align-items: center;
+}
+#page-extras .ex-sw-state {
+    margin-inline-end: 10px;
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-sw-state.on {
+    color: var(--EmberHotBrush);
+}
+/* ExtraBadge (ControllerIcons.xaml 1246-1268): 40 square, corners 10, the
+   raised steel with the glyph at 18 in the secondary color, and the ember
+   well with the hot ember while on. */
+#page-extras .ex-badge {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-badge svg {
+    fill: currentColor;
+}
+#page-extras .ex-badge.on {
+    background: var(--EmberWellBrush);
+    color: var(--EmberHotBrush);
+}
+
+/* Connect a Phone and Phones (577-691): side by side while both fit,
+   bases 460 and 300, 16 apart, the first taking what is left. ExtraCard
+   (121-128) with 20 at its sides, 14 over and 20 under. */
+#page-extras .ex-cards {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 16px;
+    margin-top: 20px;
+}
+#page-extras .ex-card {
+    margin: 0;
+    padding: 14px 20px 20px;
+}
+#page-extras .ex-connect {
+    flex: 999 1 460px;
+    min-width: 0;
+}
+#page-extras .ex-phones {
+    flex: 1 1 300px;
+    min-width: 0;
+}
+/* ExtraCardTitle (85-89): CardTitle on lines of 23.2. */
+#page-extras .ex-card-title {
+    margin: 0;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 16px/23.2px var(--BodyFontFamily);
+}
+#page-extras .ex-connect-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px 28px;
+    margin-top: 14px;
+}
+/* The code: 168 square, corners 10, white with 6 inside, drawn pixel for
+   pixel (588-593). */
+#page-extras .ex-qr {
+    flex: none;
+    box-sizing: border-box;
+    width: 168px;
+    height: 168px;
+    padding: 6px;
+    border-radius: 10px;
+    background: #fff;
+}
+#page-extras .ex-qr img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+}
+#page-extras .ex-connect-side {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+/* A step: its number right-aligned in a 20 gutter, 5 before the words,
+   8 under each but the last (596-619). ExtraStatusText (110-117): 14 in
+   the text color, wrapping, on lines of 20.3. */
+#page-extras .ex-step {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    margin-bottom: 8px;
+}
+#page-extras .ex-step:last-of-type {
+    margin-bottom: 0;
+}
+#page-extras .ex-step-number {
+    padding-inline-end: 5px;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 400 14px/20.3px var(--BodyFontFamily);
+    text-align: end;
+}
+#page-extras .ex-status-text {
+    color: var(--TextFillColorPrimaryBrush);
+    font: 400 14px/20.3px var(--BodyFontFamily);
+    overflow-wrap: break-word;
+}
+/* The address and Copy Address, 10 apart, 16 under the steps (621-627).
+   ExtraAddress (183-189): 13 in the cold color with tabular figures. */
+#page-extras .ex-address-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-top: 16px;
+}
+#page-extras .ex-address {
+    color: var(--ColdBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+#page-extras .ex-copy {
+    min-height: 32px;
+    padding: 0 12px;
+}
+/* Why there is no address, with the status flame 12 before it (630-635),
+   and the warning with the gold flame 10 before it (638-642). */
+#page-extras .ex-why,
+#page-extras .ex-warn {
+    display: flex;
+    align-items: flex-start;
+}
+#page-extras .ex-why {
+    margin-top: 16px;
+}
+#page-extras .ex-warn {
+    margin-top: 12px;
+}
+#page-extras .ex-flame {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-inline-end: 12px;
+}
+#page-extras .ex-warn .ex-flame {
+    width: 16px;
+    height: 16px;
+    margin-block: 1px 0; margin-inline: 0 10px;
+}
+#page-extras .ex-warn-text {
+    color: var(--WaitBrush);
+    font: 400 14px/20.3px var(--BodyFontFamily);
+    overflow-wrap: break-word;
+}
+/* Phones (647-690): 14 under the title, a phone 32 tall at the least with
+   its flame 10 before its name at 14 SemiBold, and the hint 6 under. */
+#page-extras .ex-phones-body {
+    margin-top: 14px;
+}
+#page-extras .ex-phone {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+}
+#page-extras .ex-phone .ex-flame {
+    width: 16px;
+    height: 16px;
+    margin-inline-end: 10px;
+}
+#page-extras .ex-phone-name {
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 14px var(--BodyFontFamily);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#page-extras .ex-phones-hint {
+    margin-top: 6px;
+}
+
+/* More, 16 under the cards, in a FoldList with no gap under it (Gap="0",
+   693, 951, 1569 and 1673). The rows' labels are DzLabel (141-143), 260
+   wide, which the Web Controller's page draws 230 wide (545-547) and Head
+   Tracking's 300 (806-809). ExtraLabel (129-139): 14 in the text color,
+   12 before the row's parts, wrapping, and in the disabled color while
+   its row rests. */
+#page-extras .ex-folds {
+    margin-top: 16px;
+    --Gap: 0px;
+}
+#page-extras .ex-extra-page[data-key="WebController"] .ex-label {
+    width: 230px;
+}
+#page-extras .ex-extra-page[data-key="HeadTracking"] .ex-label {
+    width: 300px;
+}
+#page-extras .ex-extra-page[data-key="TwitchChat"] .ex-label {
+    width: 200px;
+}
+#page-extras .ex-label.disabled {
+    color: var(--TextFillColorDisabledBrush);
+}
+#page-extras .ex-label {
+    flex: none;
+    width: 260px;
+    margin-inline-end: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    overflow-wrap: break-word;
+}
+/* ExtraPortBox (156-171): WPF-UI's NumberBox 34 tall at the least, 8
+   inside at its sides, its figures tabular and its text at the left, 120
+   wide on the Web Controller's page (701 and 719) and 96, its own width,
+   on Motion Server's (1680). */
+#page-extras .ex-number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+#page-extras .ex-number > .ui-spin {
+    display: none;
+}
+#page-extras .ex-number > .text-box {
+    width: 120px;
+    min-height: 34px;
+    padding: 0 8px;
+    border-radius: 6px;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .ex-number.ex-port > .text-box {
+    width: 96px;
+}
+/* ExtraNumberBox 72 wide, its text at the right (156-164, 931-1035). */
+#page-extras .ex-number.ex-w72 > .text-box {
+    width: 72px;
+    text-align: end;
+    font-variant-numeric: normal;
+}
+/* ExtraField (174-181): 120 wide, 34 tall at the least, 10 inside at its
+   sides, the code's figures tabular. New Code 12 after it, 34 tall at the
+   least, 14 inside at its sides (738-745). */
+#page-extras .ex-field {
+    width: 120px;
+    min-height: 34px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .ex-renew {
+    min-height: 34px;
+    margin-inline-start: 12px;
+    padding: 0 14px;
+}
+#page-extras .ex-plain-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+#page-extras .ex-plain-slot .ex-address-line,
+#page-extras .ex-plain-slot .ex-warn {
+    margin-top: 0;
+}
+/* The plain address's code: 144 square at the control column, 242 in, 8
+   over the next row (781-787). */
+#page-extras .ex-plain-qr {
+    width: 144px;
+    height: 144px;
+    margin-block: 0 8px; margin-inline: 242px 0;
+}
+
+/* Remote Link (1357-1622). ExtraStatusCard (106-109): 20 at its start, 14
+   over and under, 16 at its end, 20 under the head, the flame 14 before
+   the status, both centered (1400-1403). The flame and the status stand in
+   a row: the kit's cards are columns (pad-kit.css, .card-border), which
+   put the flame over the status. */
+#page-extras .ex-status-card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    margin: 20px 0 0;
+    padding-block: 14px 14px; padding-inline: 20px 16px;
+}
+#page-extras .ex-status-card .ex-flame {
+    margin-inline-end: 14px;
+}
+/* Motion Server's (1655-1671): the flame 1 down and the words at the top,
+   the hint 2 under the status. */
+#page-extras .ex-status-card.ex-status-top {
+    align-items: flex-start;
+}
+#page-extras .ex-status-top .ex-flame {
+    margin-top: 1px;
+}
+#page-extras .ex-status-stack {
+    flex: 1;
+    min-width: 0;
+}
+#page-extras .ex-status-hint {
+    margin-top: 2px;
+}
+#page-extras .ex-paired,
+#page-extras .ex-pair {
+    margin-top: 16px;
+}
+/* The card's head: the title, and Revoke All at its end, 4 over the
+   rest (1411-1427). */
+#page-extras .ex-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+#page-extras .ex-none {
+    margin: 6px 0 4px;
+}
+/* A paired PC (1455-1517): a hairline over each but the first, its line
+   10 under it and 6 over the switch's row, its parts 12 apart. */
+#page-extras .ex-peer.ex-rule {
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+#page-extras .ex-peer-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 10px 0 6px;
+}
+#page-extras .ex-peer-line .ex-flame {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+#page-extras .ex-peer-who {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+#page-extras .ex-peer-name-line {
+    display: flex;
+    align-items: center;
+}
+/* PeerNameEdit (190-207): the name at 14 SemiBold, read as text, typed
+   over in place, 6 out to the left so it starts where the state does. */
+#page-extras .ex-peer-name {
+    min-width: 0;
+    margin-inline-start: -6px;
+    padding: 0 3px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 14px var(--BodyFontFamily);
+}
+#page-extras .ex-peer-name:focus {
+    border-color: var(--CardStrokeColorDefaultBrush);
+    background: var(--SteelFieldBrush);
+}
+#page-extras .ex-peer-name-line .quiet-reset {
+    margin-block: -6px -6px; margin-inline: 4px 0;
+}
+#page-extras .ex-peer-state {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+}
+#page-extras .ex-peer-button {
+    padding: 0 14px;
+}
+/* A PC nearby (1531-1543): 44 tall at the least, its name SemiBold over
+   its address at 13 in the tertiary color with tabular figures, and its
+   button 36 tall at the least, 12 after. */
+#page-extras .ex-pair-title {
+    margin-bottom: 4px;
+}
+#page-extras .ex-near {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 44px;
+}
+#page-extras .ex-near-who {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+#page-extras .ex-near-name {
+    color: var(--TextFillColorPrimaryBrush);
+    font-weight: 600;
+}
+#page-extras .ex-near-host {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .ex-near-button,
+#page-extras .ex-go {
+    min-height: 36px;
+    padding: 0 14px;
+}
+#page-extras .ex-howto {
+    margin-bottom: 8px;
+}
+/* This PC's Code (1548-1557): the code at 14 in the cold color, Copy 12
+   after it. */
+#page-extras .ex-code-line {
+    margin-top: 0;
+    gap: 8px 12px;
+}
+#page-extras .ex-code {
+    font-size: 14px;
+}
+#page-extras .ex-pair .ex-warn {
+    margin: 4px 0;
+}
+/* The port's box, ExtraNumberBox 80 wide with its text at the right
+   (156-164 and 1584), the identity's hint at the control column with 44 at
+   its end and 8 under it (1602), and the address box 200 wide (1608). */
+#page-extras .ex-number.ex-narrow > .text-box {
+    width: 80px;
+    text-align: end;
+    font-variant-numeric: normal;
+}
+#page-extras .ex-row-note {
+    margin-block: 0 8px; margin-inline: 272px 44px;
+}
+#page-extras .ex-connect-host {
+    margin-top: 0;
+    gap: 8px 12px;
+}
+#page-extras .ex-host {
+    width: 200px;
+}
+/* ExtraNote (210-212) under the folds (1044 and 1620), 14 under them. */
+#page-extras .ex-note {
+    margin-top: 14px;
+}
+/* A link in a note (213-222): the link's color, underlined, lighter under
+   the pointer, in the note's own words. */
+#page-extras .ex-inline-link {
+    display: inline;
+    font: inherit;
+}
+/* Head Tracking (794-1046). ExtraCard (121-123): 16 under what is over
+   it. A row's note at the control column, 312 in, 4 into the row over it
+   and 10 over the next (810-814). The per-axis note 10 under the port's
+   row and 2 over the axes (988). */
+#page-extras .ex-extra-card {
+    margin: 16px 0 0;
+}
+/* A card's title with no Reset All beside it, 4 over its rows (1107). */
+#page-extras .ex-card-title-alone {
+    margin-bottom: 4px;
+}
+#page-extras .ex-ht-note {
+    margin-block: -4px 10px; margin-inline: 312px 12px;
+}
+#page-extras .ex-ht-axis-note {
+    margin: 10px 0 2px;
+}
+
+/* Twitch Chat (1178-1355). The channel's ExtraField 220 wide (1255).
+   ExtraButton (205-209): 36 tall at the least, 14 inside at its sides,
+   Pause 90 wide at the least (1291). The streamer's buttons on a
+   FlexLinePanel, 12 apart, on lines 44 tall at the least and 8 apart
+   (1290), the footer 2 under them and 4 over the card's foot (1314). The
+   picture's words 6 under the title and 8 over the address (1324), the
+   address and Copy Address on lines as the buttons' (1326-1336), and why
+   there is no picture 6 under the title and 4 over the foot (1340-1352). */
+#page-extras .ex-tw-channel {
+    width: 220px;
+}
+#page-extras .ex-button {
+    min-height: 36px;
+    padding: 0 14px;
+}
+#page-extras .ex-tw-pause {
+    min-width: 90px;
+}
+#page-extras .ex-tw-live,
+#page-extras .ex-tw-address-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+#page-extras .ex-tw-live > *,
+#page-extras .ex-tw-address-line > * {
+    margin: 4px 0;
+}
+#page-extras .ex-tw-address-line > .ex-copy {
+    margin: 6px 0;
+}
+#page-extras .ex-tw-footer {
+    margin: 2px 0 4px;
+}
+#page-extras .ex-tw-display-words {
+    margin: 6px 0 8px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    overflow-wrap: break-word;
+}
+#page-extras .ex-tw-display-off {
+    margin: 6px 0 4px;
+}
+
+/* Chat Commands: PadForge's ChatCommandsDialog (Views/ChatCommandsDialog.xaml
+   at bb59658c8), drawn by pages/extras.js in BoxDialogWindow's frame
+   (pages/profiles.css). Its styles are Resources/Dialogs.xaml's. */
+
+/* Word (36-37): DialogLabelNarrow (Dialogs.xaml 135-139) on DialogLabel
+   (124-130), as wide as its word and 60 at the least, on one line, 10
+   before the Word box. */
+.cc-dialog .pr-dlg-label.cc-label { width: auto; min-width: 60px; white-space: nowrap; overflow-wrap: normal; }
+/* The Word box's placeholder (40): WPF-UI's placeholder text color. */
+.cc-dialog .text-box.cc-word::placeholder { color: var(--TextControlPlaceholderForeground); opacity: 1; }
+/* Add (44-46): DialogPrimaryButton (Dialogs.xaml 41-49), 36 tall at the
+   least with 16 at its sides, corners 6 and its words at 14, 10 after the
+   Word box. */
+.cc-dialog .ui-button.cc-add { flex: none; margin-inline-start: 10px; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+/* MessageText (51-52): 70 in and 2 under the Word row, 13 in the
+   secondary text, wrapping. */
+.cc-dialog .cc-message { margin-block: 2px 0; margin-inline: 70px 0; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* WordListBox (59-61): DialogListBox (Dialogs.xaml 261-276) at most 322
+   tall in DialogList (pages/profiles.css, .pr-cf-list), its rows in a
+   scroll view of their own that scrolls up and down, never sideways. */
+.cc-dialog .cc-scroll { max-height: 322px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A row (DialogListItem, Dialogs.xaml 344-352, and its template, 282-295):
+   40 tall at the least, 12 before its word and 6 after Remove, in the
+   primary text, with a line of 1 in the pane line over it but the first
+   and the row-hover fill under the pointer. Its word, on one line, stands
+   12 before Remove, each in the middle of the row (64-72). */
+.cc-dialog .cc-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding-block: 0 0; padding-inline: 12px 6px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: default;
+    outline: none;
+}
+.cc-dialog .cc-row:first-child { border-top: 0; }
+.cc-dialog .cc-row:hover { background: var(--SteelCardHoverBrush); }
+.cc-dialog .cc-row-word { flex: 1 1 auto; min-width: 0; margin-inline-end: 12px; overflow: hidden; white-space: nowrap; }
+/* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
+   2240-2248), as pages/profiles.css draws it: a black line, 1 on and 2
+   off, on a rectangle 2 inside the row, its line over it included, while
+   the keyboard brought the focus there. */
+.cc-dialog .cc-row.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+.cc-dialog .cc-row + .cc-row.kb::after { top: calc(2px - var(--Hairline)); }
+/* Restore Usual Words (25-28) and a row's Remove (70-72): DialogQuietButton
+   (Dialogs.xaml 59-67) on QuietPlainButton (App.xaml 947-958), 36 tall at
+   the least with 16 at its sides, corners 6 and its words at 14 in the
+   secondary text, on no fill or line. Under the pointer it takes the
+   button's hover fill, and pressed the pressed fill and words (wpfui
+   Button.xaml 186-206). Remove is DialogSmallQuietButton (68-71), 30 tall
+   at the least with 10 at its sides. */
+.cc-dialog .ui-button.cc-quiet {
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.cc-dialog .ui-button.cc-quiet:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.cc-dialog .ui-button.cc-quiet:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+.cc-dialog .ui-button.cc-quiet:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.cc-dialog .ui-button.cc-small { flex: none; min-height: 30px; padding: 0 10px; }
+/* The foot (23-32): DialogFootPanel (Dialogs.xaml 27-31), whose parts
+   stand in the middle of their line. Restore Usual Words leads it, and
+   Close stands against its end (FlexLinePanel.AtEnd, EndsApart,
+   Controls/FlexLinePanel.cs 227-251). */
+.cc-dialog .pr-dlg-foot { align-items: center; }
+.cc-dialog .pr-dlg-foot > .cc-restore + .pr-dlg-button { margin-inline-start: auto; }
+
+/* Custom Formats: PadForge's CustomTelemetryFormatsDialog
+   (Views/CustomTelemetryFormatsDialog.xaml at bb59658c8), drawn by
+   pages/extras.js in BoxDialogWindow's frame (pages/profiles.css). Its
+   styles are Resources/Dialogs.xaml's and App.xaml's. */
+
+/* The window (10-12): wide, 1040 by 680, its head 24 at its sides and 20
+   over it, its body 24 at its sides and 16 over and under and still, and
+   its foot 24 at its sides and 14 over and under. */
+.pad-kit.pr-dialog.wide.tf-dialog { width: 1040px; height: 680px; }
+.pr-dialog.wide.tf-dialog .pr-dlg-head { padding: 20px 24px 0; }
+.pr-dialog.wide.tf-dialog .pr-dlg-body { display: flex; flex-direction: column; padding: 16px 24px; overflow: hidden; }
+.pr-dialog.wide.tf-dialog .pr-dlg-foot { align-items: center; padding: 14px 24px; }
+/* The columns (63-68): the formats 230 wide, 20 before the editor, each
+   scrolling up and down by itself, never sideways (73 and 106-107). The
+   editor keeps its room while no format is picked (42, Hidden). */
+.tf-dialog .tf-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); column-gap: 20px; flex: 1 1 auto; min-height: 0; }
+.tf-dialog .tf-column { min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.tf-dialog .tf-editor.tf-hidden { visibility: hidden; }
+/* FormatList (75-88): PartList (App.xaml 998-1010), its rows alone, and
+   PartListItem (1014-1047), 38 tall at the least with 12 at its sides,
+   corners 6 and 4 under each (80), in the sub row's text, the row-hover
+   fill under the pointer and the hand. The picked row stands on the ember
+   fill in the primary text at SemiBold. A name too long is cut short with
+   an ellipsis (85). */
+.tf-dialog .tf-list { display: flex; flex-direction: column; outline: none; }
+.tf-dialog .tf-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 38px;
+    margin-bottom: 4px;
+    padding: 0 12px;
+    border-radius: 6px;
+    color: var(--SubRowTextBrush);
+    cursor: pointer;
+    outline: none;
+}
+.tf-dialog .tf-item:hover { background: var(--SteelCardHoverBrush); }
+.tf-dialog .tf-item.picked { background: var(--EmberCardPickBrush); color: var(--TextFillColorPrimaryBrush); font-weight: 600; }
+.tf-dialog .tf-item-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
+   2240-2248), as pages/profiles.css draws it, while the keyboard brought
+   the focus there. */
+.tf-dialog .tf-item.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+/* Add, Duplicate and Delete (91-102), 6 apart and 6 between lines, 8 under
+   the list. Add is DialogButton 32 tall at the least with 12 at its sides
+   (Dialogs.xaml 32-39), Duplicate DialogQuietButton and Delete
+   DialogQuietDangerButton 32 tall with 10 at their sides (59-67 and
+   77-87). */
+.tf-dialog .tf-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tf-dialog .ui-button.tf-add { min-height: 32px; padding: 0 12px; border-radius: 6px; font-size: 14px; }
+/* The quiet buttons, DialogQuietButton on QuietPlainButton (App.xaml
+   947-958): corners 6 and words at 14 in the secondary text on no fill or
+   line, the button's hover fill under the pointer and the pressed fill and
+   words while pressed, and the disabled words on no fill (wpfui
+   Button.xaml 186-206). Delete's words are the danger ink. */
+.tf-dialog .ui-button.tf-quiet {
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.tf-dialog .ui-button.tf-quiet.danger { color: var(--DangerInkBrush); }
+.tf-dialog .ui-button.tf-quiet:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.tf-dialog .ui-button.tf-quiet:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+.tf-dialog .ui-button.tf-quiet:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.tf-dialog .ui-button.tf-quiet:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
+.tf-dialog .ui-button.tf-small { min-height: 32px; padding: 0 10px; }
+/* FormatLabel (25-27): DialogLabel 110 wide, 10 before its control, in the
+   middle of its line, its words wrapping. FormatInlineLabel (29-33): 10
+   before its control. Both in the primary text. */
+.tf-dialog .tf-label { flex: none; width: 110px; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.tf-dialog .tf-inline { flex: none; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); }
+/* Name and Required Key (112 and 295): DialogTextBox taking the rest of the
+   row (pages/profiles.css, .pr-dlg-name). */
+.pad-kit .text-box.tf-fill { flex: 1 1000000000 0px; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+/* PacketsLine and GearLine (120 and 300): FlexLinePanel, each part on lines
+   42 tall at the least that wrap, 22 apart with no gap between lines. */
+.tf-dialog .tf-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px; }
+.tf-dialog .tf-part { display: flex; align-items: center; min-height: 42px; }
+/* Fields (152-155): DialogHead3 14 under the line and nothing under it. */
+.tf-dialog .pr-dlg-head3.tf-head { margin: 14px 0 0; }
+/* FieldHeads and each field row (160-197 and 203-261): the columns 1.1,
+   1.55, 0.7, 0.75, 0.7, 0.6 and 0.6 shares and 32 for the remove, 6
+   apart. The heads stand 8 under Fields and each row 6 under the last.
+   JSON Key spans Offset's and Type's columns. */
+.tf-dialog .tf-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.55fr) minmax(0, 0.7fr) minmax(0, 0.75fr) minmax(0, 0.7fr) minmax(0, 0.6fr) minmax(0, 0.6fr) 32px;
+    column-gap: 6px;
+    align-items: center;
+}
+.tf-dialog .tf-heads { margin-top: 8px; }
+.tf-dialog .tf-row { margin-top: 6px; }
+.tf-dialog .tf-c-name { grid-column: 1; }
+.tf-dialog .tf-c-target { grid-column: 2; }
+.tf-dialog .tf-c-offset { grid-column: 3; }
+.tf-dialog .tf-c-type { grid-column: 4; }
+.tf-dialog .tf-c-key { grid-column: 3 / span 2; }
+.tf-dialog .tf-c-scale { grid-column: 5; }
+.tf-dialog .tf-c-min { grid-column: 6; }
+.tf-dialog .tf-c-max { grid-column: 7; }
+.tf-dialog .tf-remove { grid-column: 8; }
+/* EditorSubHead (App.xaml 1050-1055): 12 SemiBold in the tertiary text,
+   cut short with an ellipsis (178). */
+.tf-dialog .tf-subhead { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
+/* A row's boxes (FieldBox, 46-48, on DialogTextBox, Dialogs.xaml 164-170):
+   34 tall at the least with the text 12 in, corners 6, filling their
+   columns. */
+.tf-dialog .text-box.tf-cell { box-sizing: border-box; width: 100%; min-width: 0; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+/* FormatNumberBox (37-44): WPF-UI's NumberBox with no spin and no clear
+   button, 34 tall at the least, 10 inside at its sides with the text
+   view's 2, 90 wide where it stands on a line (133 and 313), and filling
+   its column in a row. */
+.tf-dialog .tf-number { display: inline-flex; align-items: center; min-width: 0; }
+.tf-dialog .tf-number > .ui-spin { display: none; }
+.tf-dialog .tf-number > .text-box { box-sizing: border-box; width: 100%; min-width: 0; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+.tf-dialog .tf-number.tf-w90 { width: 90px; }
+/* A row's remove (253-260): DialogIconButton (Dialogs.xaml 89-92), the
+   quiet reset in the secondary text, its X 14 across drawn 1.2 wide. */
+.tf-dialog .ui-button.quiet-reset.tf-remove:not(:hover):not(:focus-visible) { color: var(--TextFillColorSecondaryBrush); }
+/* Add Field (269-280): the quiet button 8 under the rows, pulled 16 left
+   so its plus stands on the column's edge, the plus 8 before its words. */
+.tf-dialog .ui-button.tf-add-field { display: inline-flex; align-items: center; gap: 8px; margin-block: 8px 0; margin-inline: -16px 0; }
+/* More (285-288): DialogMoreRow 14 under Add Field. */
+.tf-dialog .pr-dlg-more.tf-more { margin-top: 14px; }
+/* ProblemText (54-55): DialogFootNote (Dialogs.xaml 159-163), 13 and
+   wrapping, in the wait color, taking the room the buttons leave from a
+   basis of 160. */
+.tf-dialog .tf-problem { flex: 1 1 160px; min-width: 0; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* Choose What It Shows: PadForge's KeyboardScreenDialog
+   (Views/KeyboardScreenDialog.xaml at bb59658c8), drawn by pages/extras.js
+   in BoxDialogWindow's frame (pages/profiles.css). */
+
+/* The window (10): 700 wide. */
+.pad-kit.pr-dialog.ks-dialog { width: 700px; }
+/* The columns (44-49): the preview's frame 300 wide, 20 before the rows. */
+.ks-dialog .ks-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 20px; align-items: start; }
+/* PreviewFrame (54-65): 300 by 190, corners 8, black inside an edge of 1
+   in the pill line, the screen in its middle, whole at its own shape. */
+.ks-dialog .ks-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 300px;
+    height: 190px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 8px;
+    background: #000000;
+}
+.ks-dialog .ks-preview-image { display: block; flex: none; object-fit: contain; }
+.ks-dialog .ks-preview-image.ks-sharp { image-rendering: pixelated; }
+.ks-dialog .ks-preview-image[hidden] { display: none; }
+/* ScreenLabel (22-24): DialogLabel 90 wide, 10 before its control, its
+   words wrapping. */
+.ks-dialog .ks-label { flex: none; width: 90px; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+/* The pickers (71 and 100): DialogSelect no wider than 200. */
+.ks-dialog .ks-select { max-width: 200px; }
+/* HintText (76): DialogNote (Dialogs.xaml 147-151), 13 in the tertiary
+   text and wrapping, 4 under the mode's row and 8 over what follows. */
+.ks-dialog .ks-hint { margin: 4px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Choose Picture (79-81) and the profile's two buttons (87-91):
+   DialogButton, 36 tall at the least with 16 at its sides, corners 6 and
+   its words at 14. The profile's stand 4 over and under, one under the
+   other at the column's start. Its Choose Picture is 330 wide at the most,
+   its words cut short. */
+.ks-dialog .ui-button.ks-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+.ks-dialog .ui-button.ks-button[hidden] { display: none; }
+.ks-dialog .ks-profile { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
+.ks-dialog .ks-profile[hidden] { display: none; }
+.ks-dialog .ks-profile > .ui-button.ks-button { margin: 4px 0; }
+.ks-dialog .ui-button.ks-choose-profile { max-width: min(330px, 100%); }
+.ks-dialog .ks-choose-words { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The pan (117-132): Pan 75 wide, X 9 wide with its letter at the end and
+   6 after it, so the first box starts where the rows above start theirs,
+   and Y 12 on and 6 before its box, both letters in the tertiary text.
+   ScreenNumber (27-33): DialogTextBox 72 wide with 8 at its sides and the
+   text view's 2, 34 tall at the least, corners 6, its digits at the right. */
+.ks-dialog .ks-pan-label { width: 75px; }
+.ks-dialog .ks-pan-axis { flex: none; color: var(--TextFillColorTertiaryBrush); }
+.ks-dialog .ks-pan-x { width: 9px; margin-inline-end: 6px; text-align: end; }
+.ks-dialog .ks-pan-y { margin-inline: 12px 6px; }
+.ks-dialog .text-box.ks-number { flex: none; box-sizing: border-box; width: 72px; min-height: 34px; padding: 0 10px; border-radius: 6px; text-align: end; }
+
+/* Remote Link's pairing dialog (Views/RemoteLinkPairDialog.xaml). The code
+   (29-32) in DialogCodeBox (Dialogs.xaml 467-476): corners 8 and 14 inside
+   a line of 1 in the soft steel line on the steel band, its digits at 28
+   in the cold color, each as wide as the next, the code in the middle. */
+.rp-dialog .rp-code {
+    padding: 14px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelBandBrush);
+    color: var(--ColdBrush);
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+/* The identity (34-38), 8 under the code: Identity in DialogNote
+   (Dialogs.xaml 147-151), 13 in the tertiary text, 6 before the figure in
+   DialogFigureNote (154-157), each digit as wide as the next, both in the
+   row's middle. */
+.rp-dialog .rp-identity { display: flex; align-items: center; margin-top: 8px; }
+.rp-dialog .rp-note { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.rp-dialog .rp-identity-label { margin-inline-end: 6px; }
+.rp-dialog .rp-figure { font-variant-numeric: tabular-nums; }
+/* What a paired PC can do (40-43), 12 under the identity: DialogWaitBox
+   (459-466), corners 8 and 12 by 10 inside a line of 1 in the wait edge on
+   the wait well, its words in the wait text, wrapping. */
+.rp-dialog .rp-wait {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: var(--Hairline) solid var(--WaitEdgeBrush);
+    border-radius: 8px;
+    background: var(--WaitWellBrush);
+    color: var(--WaitTextBrush);
+    overflow-wrap: break-word;
+}
+/* The two boxes' rows (47-59), the first 10 under the wait box. Each box
+   stands at the row's edge: the check box keeps 11 before its mark, which
+   the row takes back (Margin -11,0,0,0). */
+.rp-dialog .rp-row.rp-first { margin-top: 10px; }
+.rp-dialog .ui-check.rp-check { margin-inline-start: -11px; }
+/* The note under them (60-61): DialogNote, 32 short of the right edge. */
+.rp-dialog .rp-assign-note { margin-inline-end: 32px; }
+
+/* Remote Link's password dialog (RemoteLinkPasswordDialog.xaml 24-40).
+   The boxes: DialogPasswordBox (Dialogs.xaml 171-176) on WPF-UI's
+   PasswordBox, 34 tall at the least with the text 12 in, 10 of padding
+   and the text view's 2, corners 6, taking the rest of the row. */
+.pad-kit .text-box.rpw-box { flex: 1 1000000000 0px; min-width: 0; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+/* WPF's PasswordBox has no button that shows the password, so Edge's own
+   is hidden. */
+.pad-kit .text-box.rpw-box::-ms-reveal { display: none; }
+/* Why the password was not taken (38-39): 160 in and 4 under the rows,
+   13 and wrapping, in the wait color. */
+.rpw-dialog .rpw-error { margin-block: 4px 0; margin-inline: 160px 0; font-size: 13px; overflow-wrap: break-word; color: var(--WaitBrush); }
+/* Remote Link's Assign Shared Devices: PadForge's RemoteAssignmentsDialog
+   (Views/RemoteAssignmentsDialog.xaml at bb59658c8), a window beside the
+   page (pages/profiles.js, mountBeside). Shared from This PC (34-35):
+   DialogHead3 with nothing over it and 8 under it. */
+.ra-dialog .pr-dlg-head3.ra-head { margin: 0 0 8px; }
+/* The devices' list (36-41) and the controllers' (52-53): at most 210
+   tall in a scroll view of their own that scrolls up and down, never
+   sideways. */
+.ra-dialog .ra-scroll { max-height: 210px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A device's row (DeviceRow on DialogRadioListItemLinks, 17-19,
+   Dialogs.xaml 364-367): 42 tall at the least, 12 at its sides and 4 over
+   and under. The device's Name follows the mark on one line, cut where
+   the row's padding starts, as the text DisplayMemberPath shows neither
+   wraps nor trims. */
+.ra-dialog .pr-cf-row.ra-device { min-height: 42px; padding: 4px 12px; }
+.ra-dialog .ra-device-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* While the window waits the list is off. Its rows take no hover fill,
+   since the pointer is over the first part above them that is on (wpf
+   UIElement.cs 2024-2075), an unpicked mark is a clear ring in the
+   disabled stroke, and the picked one stands at 0.7 (wpfui
+   RadioButton.xaml 250-270, Dark.xaml 568 and 571). */
+.ra-dialog .ra-devices.disabled .pr-cf-row:hover { background: transparent; }
+.ra-dialog .ra-devices.disabled .pr-cf-mark { border-color: var(--ControlStrongStrokeColorDisabled); background: transparent; }
+.ra-dialog .ra-devices.disabled .pr-cf-row[aria-selected="true"] > .pr-cf-mark {
+    border-color: var(--AccentFillColorDefaultBrush);
+    background: var(--AccentFillColorDefaultBrush);
+    opacity: 0.7;
+}
+/* The other PC's controllers (44-72): 12 under the devices, the heading
+   that names the other PC, DialogHead3 with no margin, and 8 after it the
+   profile at 13 in the tertiary text, in the middle of their line, which
+   wraps (FlexLinePanel with Gap 8 and its LineGap of 8,
+   Controls/FlexLinePanel.cs 54-60 and 334-366), 8 over the list. Each
+   stays on one line, cut at the line's end (172-189). */
+.ra-dialog .ra-controllers-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 12px 0 8px; }
+.ra-dialog .ra-controllers-head > * { flex: none; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.ra-dialog .pr-dlg-head3.ra-controllers-on { margin: 0; }
+.ra-dialog .ra-profile { align-self: center; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+/* A controller's row (55-61): a Border at least 42 tall with 12 at its
+   sides and 4 over and under, a line of 1 in the pane line over it but
+   the first, holding its CheckBox in its middle, 11 back into the row's
+   side. A name too long for the row is cut where the row's padding
+   starts. */
+.ra-dialog .ra-slot {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 42px;
+    padding: 4px 12px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+}
+.ra-dialog .ra-slot:first-child { border-top: 0; }
+.ra-dialog .ui-check.ra-check { max-width: calc(100% + 11px); margin-inline-start: -11px; overflow: hidden; }
+/* StatusText (76-77): 8 under the lists, 13 in the secondary text,
+   wrapping. */
+.ra-dialog .ra-status { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Refresh (24-26): DialogQuietButton (Dialogs.xaml 59-67) on
+   QuietPlainButton (App.xaml 947-958), drawn as Chat Commands' Restore
+   Usual Words is, and while it is off, its words in the disabled color on
+   no fill (wpfui Button.xaml 203-206). It leads the foot, and Close stands
+   against its end (DialogFootPanel, EndsApart, Dialogs.xaml 27-31). */
+.ra-dialog .ui-button.ra-quiet {
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.ra-dialog .ui-button.ra-quiet:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.ra-dialog .ui-button.ra-quiet:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+.ra-dialog .ui-button.ra-quiet:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.ra-dialog .ui-button.ra-quiet:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
+.ra-dialog .pr-dlg-foot { align-items: center; }
+.ra-dialog .pr-dlg-foot > .ra-refresh + .pr-dlg-button { margin-inline-start: auto; }

@@ -9,10 +9,10 @@
    face's own spacing. In a bare line box "line-height: normal" puts the
    baseline nearer WPF's than the page's 1.33 does, for which Chrome
    floors half the leading. Inside a control the spot also turns on how
-   the control centers the line and rounds it to the device pixel, so each
-   control keeps its line height until its words are measured against
-   PadForge's shots: the fold words measured closer under "normal" and the
-   ComboBox's closed box under 1.33. */
+   the control centers the line and rounds it to the device pixel, so a
+   control keeps the page's line height unless its words stand nearer
+   PadForge's under "normal", as the fold words do. The ComboBox's closed
+   box measured nearer under 1.33. */
 
 /* SymbolIcon: a Fluent glyph at its font size, 16 unless set. */
 .ui-symbol { display: inline-block; flex: none; fill: currentColor; vertical-align: middle; }
@@ -38,12 +38,12 @@
     cursor: pointer;
     user-select: none;
 }
-.ui-button > .ui-symbol, .ui-button > svg { margin-right: 8px; }
+.ui-button > .ui-symbol, .ui-button > svg { margin-inline-end: 8px; }
 /* WPF-UI drops the icon's 8 only when the button has no words (Button.xaml
    18, 466-471). Words written as bare text beside an icon that is the
    button's only element are an item of its flex line of their own, so
    there the 8 is a gap, which shows only when the words do. */
-.ui-button > .ui-symbol:only-child, .ui-button > svg:only-child { margin-right: 0; }
+.ui-button > .ui-symbol:only-child, .ui-button > svg:only-child { margin-inline-end: 0; }
 .ui-button:has(> .ui-symbol:only-child, > svg:only-child) { column-gap: 8px; }
 .ui-button:hover { background: var(--ButtonBackgroundPointerOver); }
 .ui-button:active { background: var(--ButtonBackgroundPressed); border-color: var(--ButtonBorderBrushPressed); color: var(--ButtonForegroundPressed); }
@@ -53,9 +53,11 @@
     color: var(--ButtonForegroundDisabled); /* App.xaml 635-639 */
     cursor: default;
 }
-.ui-button.primary { background: var(--AccentFillColorDefaultBrush); border-color: transparent; color: var(--AccentButtonForeground); }
-.ui-button.primary:hover { background: var(--AccentFillColorSecondaryBrush); }
-.ui-button.primary:active { background: var(--AccentFillColorTertiaryBrush); color: #FFFFFF; }
+/* Primary takes the accent button's brushes, its words pressed in the
+   ink PadForge holds for them (App.xaml 451-460, ThemeEngine.cs 216-288). */
+.ui-button.primary { background: var(--AccentButtonBackground); border-color: transparent; color: var(--AccentButtonForeground); }
+.ui-button.primary:hover { background: var(--AccentButtonBackgroundPointerOver); }
+.ui-button.primary:active { background: var(--AccentButtonBackgroundPressed); color: var(--AccentButtonForegroundPointerOver); }
 .ui-button.transparent { background: transparent; border-color: transparent; }
 .ui-button.transparent:hover { background: var(--SubtleFillColorSecondary); }
 .ui-button.danger { background: #F44336; border-color: transparent; color: #FFFFFF; }
@@ -80,6 +82,18 @@
 .ui-button.ember-destructive { background: transparent; border-color: var(--DangerEdgeBrush); color: var(--DangerInkBrush); }
 .ui-button.ember-destructive:hover { background: var(--Ember33Brush); border-color: var(--DangerEdgeDeepBrush); }
 .ui-button.ember-destructive:active { background: var(--Ember22Brush); border-color: var(--DangerEdgeDeepBrush); color: var(--DangerInkBrush); }
+/* Disabled, both look as any disabled button does: WPF-UI's button
+   template sets its border's fill and line and its words' color on
+   IsEnabled false over what a style sets (wpfui Button.xaml 203-206),
+   and EmberAccentButton and EmberDestructiveButton take that template
+   (App.xaml 867 and 914, DefaultButtonStyle). */
+.ui-button.ember-primary:disabled,
+.ui-button.ember-destructive:disabled {
+    background: var(--ButtonBackgroundDisabled);
+    border-color: var(--ButtonBorderBrushDisabled);
+    color: var(--ButtonForegroundDisabled);
+    cursor: default;
+}
 .ui-button.quiet { background: transparent; border-color: transparent; color: var(--TextFillColorSecondaryBrush); }
 .ui-button.quiet:hover { background: var(--SteelRaisedBrush); color: var(--TextFillColorPrimaryBrush); }
 .ui-button.quiet:active { background: var(--SteelLiftBrush); border-color: transparent; color: var(--TextFillColorPrimaryBrush); }
@@ -159,6 +173,63 @@
 .ui-button.quiet-reset:focus-visible { border-color: var(--ColdBrush); color: var(--TextFillColorPrimaryBrush); }
 .ui-button.quiet-reset:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); opacity: 0.45; }
 
+/* ToggleButton (wpfui 4.3.0 ToggleButton.xaml 17-127), which PadForge
+   draws in WPF-UI's own style: an edge of 1 in ControlElevationBorderBrush,
+   corners of ControlCornerRadius, padding 11,5, the body face at 14 and as
+   tall as its words, centered in its line. It is a little lighter under the
+   pointer and darker pressed. On, it fills with the accent, its words in the
+   text on the accent, and its edge is AccentControlElevationBorderBrush,
+   dark along the bottom (shell.css). Each look is a trigger, and a later
+   trigger outranks an earlier one: pressed outranks the pointer, and
+   disabled ends both, since a disabled element takes no pointer.
+   aria-pressed says it is on. */
+.ui-toggle-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    padding: 5px 11px;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--ControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--ToggleButtonBackground);
+    color: var(--ToggleButtonForeground);
+    font-size: 14px;
+    line-height: 1.33;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+.ui-toggle-button:hover { background: var(--ToggleButtonBackgroundPointerOver); }
+.ui-toggle-button:active {
+    border-color: var(--ToggleButtonBorderBrushPressed);
+    background: var(--ToggleButtonBackgroundPressed);
+    color: var(--ToggleButtonForegroundPressed);
+}
+.ui-toggle-button[aria-pressed="true"] {
+    border-color: var(--AccentControlElevationBorderBrush);
+    border-bottom-color: var(--AccentControlElevationBorderTop);
+    background: var(--ToggleButtonBackgroundChecked);
+    color: var(--ToggleButtonForegroundChecked);
+}
+.ui-toggle-button[aria-pressed="true"]:hover { background: var(--ToggleButtonForegroundCheckedPointerOver); }
+.ui-toggle-button[aria-pressed="true"]:active {
+    border-color: var(--ToggleButtonBorderBrushCheckedPressed);
+    background: var(--ToggleButtonBackgroundCheckedPressed);
+    color: var(--ToggleButtonForegroundCheckedPressed);
+}
+.ui-toggle-button:disabled {
+    border-color: var(--ToggleButtonBorderBrushDisabled);
+    background: var(--ToggleButtonBackgroundDisabled);
+    color: var(--ToggleButtonForegroundDisabled);
+    cursor: default;
+}
+.ui-toggle-button[aria-pressed="true"]:disabled {
+    border-color: var(--ToggleButtonBorderBrushCheckedDisabled);
+    background: var(--ToggleButtonBackgroundCheckedDisabled);
+    color: var(--ToggleButtonForegroundCheckedDisabled);
+}
+
 /* CardControl (CardControl.xaml): icon, header and content in one row,
    14 by 16 inside a hairline on the card fill. The card edge is lit along
    its top (EmberTheme.SetCardEdge). */
@@ -171,9 +242,9 @@
     border-radius: var(--ControlCornerRadius);
     background: var(--CardBackgroundFillColorDefaultBrush);
 }
-.ui-card > .ui-card-icon { flex: none; display: flex; margin-right: 14px; color: var(--TextFillColorPrimaryBrush); }
+.ui-card > .ui-card-icon { flex: none; display: flex; margin-inline-end: 14px; color: var(--TextFillColorPrimaryBrush); }
 .ui-card > .ui-card-head { flex: 1 1 auto; min-width: 0; }
-.ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-left: 14px; }
+.ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-inline-start: 14px; }
 .ui-card-header { font-size: 14px; line-height: 20px; }
 .ui-card-desc { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
 
@@ -181,10 +252,10 @@
    content area under it. The chevron turns half a turn over 0.167 s, and
    the content slides out over 0.333 s and back over 0.167 s. */
 .ui-expander { border-radius: var(--ControlCornerRadius); }
-.ui-expander > .ui-card { width: 100%; box-sizing: border-box; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.ui-expander > .ui-card { width: 100%; box-sizing: border-box; text-align: start; color: inherit; font: inherit; cursor: pointer; }
 .ui-expander > .ui-card:hover { background: var(--SteelCardHoverBrush); }
-.ui-expander.expanded > .ui-card { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.ui-expander-chevron { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -8px -6px -8px 8px; color: var(--TextFillColorSecondaryBrush); }
+.ui-expander.expanded > .ui-card { border-end-start-radius: 0; border-end-end-radius: 0; }
+.ui-expander-chevron { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-block: -8px -8px; margin-inline: 8px -6px; color: var(--TextFillColorSecondaryBrush); }
 .ui-expander-chevron .ui-symbol { transition: transform 0.167s cubic-bezier(0, 0, 0, 1); }
 .ui-expander.expanded .ui-expander-chevron .ui-symbol { transform: rotate(180deg); }
 .ui-expander-body {
@@ -221,24 +292,24 @@
 .ui-toggle-track::after {
     content: "";
     position: absolute;
-    left: 5px;
+    inset-inline-start: 5px;
     top: 4px;
     width: 12px;
     height: 12px;
     border-radius: 7px;
     background: var(--TextFillColorSecondaryBrush);
-    transition: left 0.167s, width 0.167s, height 0.167s, top 0.167s, background-color 0.167s;
+    transition: left 0.167s, right 0.167s, width 0.167s, height 0.167s, top 0.167s, background-color 0.167s;
 }
 .ui-toggle:hover .ui-toggle-track { background: var(--ControlAltFillColorTertiary); }
-.ui-toggle:hover .ui-toggle-track::after { left: 4px; top: 3px; width: 14px; height: 14px; }
+.ui-toggle:hover .ui-toggle-track::after { inset-inline-start: 4px; top: 3px; width: 14px; height: 14px; }
 .ui-toggle:active .ui-toggle-track { background: var(--ControlAltFillColorQuarternary); }
-.ui-toggle:active .ui-toggle-track::after { left: 4px; width: 17px; }
+.ui-toggle:active .ui-toggle-track::after { inset-inline-start: 4px; width: 17px; }
 .ui-toggle input:checked + .ui-toggle-track { box-shadow: inset 0 0 0 1px transparent; background: var(--AccentFillColorDefaultBrush); }
-.ui-toggle input:checked + .ui-toggle-track::after { left: 23px; background: var(--TextOnAccentFillColorPrimary); }
+.ui-toggle input:checked + .ui-toggle-track::after { inset-inline-start: 23px; background: var(--TextOnAccentFillColorPrimary); }
 .ui-toggle:hover input:checked + .ui-toggle-track { background: var(--AccentFillColorSecondaryBrush); }
-.ui-toggle:hover input:checked + .ui-toggle-track::after { left: 22px; }
+.ui-toggle:hover input:checked + .ui-toggle-track::after { inset-inline-start: 22px; }
 .ui-toggle:active input:checked + .ui-toggle-track { background: var(--AccentFillColorTertiaryBrush); }
-.ui-toggle:active input:checked + .ui-toggle-track::after { left: 19px; }
+.ui-toggle:active input:checked + .ui-toggle-track::after { inset-inline-start: 19px; }
 /* The app's keyboard focus ring, EmberFocusVisual (App.xaml 1537-1553),
    which ToggleSwitch takes (ToggleSwitch.xaml 26, App.xaml 1552), around
    the whole control: the track and its words (45-117). Its line runs from
@@ -249,6 +320,75 @@
 .ui-toggle:has(input:focus-visible) { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 .ui-toggle.disabled { opacity: 0.45; cursor: default; }
 
+/* CheckBox (wpfui 4.3.0 Controls/CheckBox/CheckBox.xaml 29-224, its colors
+   Theme/Dark.xaml 387-400 with the ones PadForge pins, EmberTheme.cs
+   105-108 and 410-412, and PadForge's corners of 4, App.xaml 1180-1187):
+   120 by 32 at the least, 11 by 5 and 6 around a square 20 across and its
+   words 8 after it at 14 (29-36, 47-59, 65-114). The pair stands in the
+   middle of the control, and the words in the middle of the square's 20,
+   where WPF's BulletDecorator puts a line shorter than the square (wpf
+   Primitives/BulletDecorator.cs 233-309). With no words it is 30 wide at
+   the least (117-124). Unchecked, the square is the field's fill inside a
+   steel line, which lightens a step under the pointer and two while
+   pressed. Checked, it fills with the accent, its hot shade under the
+   pointer and its deep one while pressed, around the check in the
+   accent's ink (131-213). Disabled, the square drops its fill for a faint
+   line, the check and the words dim, and the pointer and the press change
+   nothing (214-219), since the pointer counts as over the nearest enabled
+   element (wpf System/Windows/UIElement.cs 2062-2076, MouseDevice.cs 1502,
+   1506 and 1687). The app's focus ring goes around the whole control, as
+   on a toggle (App.xaml 1537-1552). The square's line is a Border's, so it
+   takes --Hairline. */
+.ui-check {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 120px;
+    min-height: 32px;
+    padding: 5px 11px 6px;
+    box-sizing: border-box;
+    border-radius: 4.75px;
+    color: var(--CheckBoxForeground);
+    font-size: 14px;
+    line-height: normal;
+    white-space: nowrap;
+    user-select: none;
+    pointer-events: none;
+}
+.ui-check input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ui-check-bullet { display: inline-flex; align-items: center; pointer-events: auto; cursor: pointer; }
+.ui-check-box { position: relative; flex: none; width: 20px; height: 20px; border-radius: 4px; background: var(--CheckBoxBackground); }
+.ui-check-stroke {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: var(--Hairline) solid var(--CheckBoxBorderBrush);
+    border-radius: 4px;
+}
+.ui-check-glyph { visibility: hidden; color: var(--TextOnAccentFillColorPrimary); }
+.ui-check-glyph.slide { animation: ui-check-slide 0.25s cubic-bezier(0.215, 0.61, 0.355, 1); }
+@keyframes ui-check-slide { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.ui-check-text { margin-inline-start: 8px; }
+.ui-check-text:empty { display: none; }
+.ui-check:not(:has(.ui-check-text:not(:empty))) { min-width: 30px; }
+.ui-check input:checked + .ui-check-bullet .ui-check-box { background: var(--AccentFillColorDefaultBrush); }
+.ui-check input:checked + .ui-check-bullet .ui-check-stroke { border-color: transparent; }
+.ui-check input:checked + .ui-check-bullet .ui-check-glyph { visibility: visible; }
+.ui-check:hover input:enabled:not(:checked) + .ui-check-bullet .ui-check-stroke { background: var(--ControlAltFillColorTertiary); }
+.ui-check:hover:active input:enabled:not(:checked) + .ui-check-bullet .ui-check-stroke,
+.ui-check:hover:has(input:active) input:enabled:not(:checked) + .ui-check-bullet .ui-check-stroke { background: var(--ControlAltFillColorQuarternary); }
+.ui-check:hover input:enabled:checked + .ui-check-bullet .ui-check-box { background: var(--AccentFillColorSecondaryBrush); }
+.ui-check:hover:active input:enabled:checked + .ui-check-bullet .ui-check-box,
+.ui-check:hover:has(input:active) input:enabled:checked + .ui-check-bullet .ui-check-box { background: var(--AccentFillColorTertiaryBrush); }
+.ui-check:has(input:disabled) { color: var(--TextFillColorDisabledBrush); }
+.ui-check input:disabled + .ui-check-bullet { cursor: default; }
+.ui-check input:disabled + .ui-check-bullet .ui-check-box { background: transparent; }
+.ui-check input:disabled + .ui-check-bullet .ui-check-stroke { border-color: var(--ControlStrongStrokeColorDisabled); }
+.ui-check input:disabled + .ui-check-bullet .ui-check-glyph { color: var(--TextFillColorDisabled); }
+.ui-check:has(input:focus-visible) { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
+
 /* RadioButton (wpfui Controls/RadioButton/RadioButton.xaml 14-279, its
    colors Theme/Dark.xaml 560-571 with the accent PadForge pins,
    EmberTheme.cs 105-108): a ring 20 across with a line of 1, 32 tall at
@@ -257,9 +397,11 @@
    1.2 under the pointer and shrinks to 0.95 while pressed, and the fill
    takes the accent's third shade under the pointer. Unchecked, the ring's
    fill steps up under the pointer and while pressed, when its line dims.
-   The app's focus ring goes around the whole control, as on a toggle
-   (App.xaml 1537-1552). */
-.ui-radio { position: relative; display: inline-flex; align-items: center; min-height: 32px; border-radius: 4.75px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; cursor: default; user-select: none; }
+   The words take RadioButtonForeground, WPF-UI's white (Dark.xaml 27 and
+   560), which PadForge pins only under Windows' high contrast
+   (EmberTheme.cs 557 and 590). The app's focus ring goes around the whole
+   control, as on a toggle (App.xaml 1537-1552). */
+.ui-radio { position: relative; display: inline-flex; align-items: center; min-height: 32px; border-radius: 4.75px; color: var(--RadioButtonForeground); font-size: 14px; cursor: default; user-select: none; }
 .ui-radio input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .ui-radio-ring {
     position: relative;
@@ -274,17 +416,17 @@
 .ui-radio-ring::after {
     content: "";
     position: absolute;
-    left: 50%;
+    inset-inline-start: 50%;
     top: 50%;
     width: 11px;
     height: 11px;
-    margin: -5.5px 0 0 -5.5px;
+    margin-block: -5.5px 0; margin-inline: -5.5px 0;
     border-radius: 50%;
     background: var(--TextOnAccentFillColorPrimary);
     opacity: 0;
     transition: transform 0.167s;
 }
-.ui-radio-text { margin-left: 8px; }
+.ui-radio-text { margin-inline-start: 8px; }
 .ui-radio:hover .ui-radio-ring { background: var(--ControlAltFillColorTertiary); }
 .ui-radio:active .ui-radio-ring { background: var(--ControlAltFillColorQuarternary); border-color: var(--ControlStrongStrokeColorDisabled); }
 .ui-radio input:checked + .ui-radio-ring { border-color: var(--AccentFillColorDefaultBrush); background: var(--AccentFillColorDefaultBrush); }
@@ -322,15 +464,17 @@
 .ui-field input::placeholder { color: var(--TextControlPlaceholderForeground); }
 .ui-field input:focus-visible { outline: none; }
 .ui-field.disabled { border-color: var(--TextControlBorderBrushDisabled); background: var(--TextControlBackgroundDisabled); color: var(--TextFillColorDisabledBrush); }
-/* NumberBox's inline spin buttons, 24 square with 14 chevrons. */
-.ui-spin {
+/* NumberBox's inline spin buttons, 24 square with 14 chevrons, and its
+   clear button, the same size with a 14 Dismiss (NumberBox.xaml 110-126). */
+.ui-spin,
+.ui-clear {
     flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 24px;
     height: 24px;
-    margin-right: 4px;
+    margin-inline-end: 4px;
     padding: 0;
     border: 0;
     border-radius: 4px;
@@ -338,9 +482,11 @@
     color: var(--TextControlButtonForeground);
     cursor: pointer;
 }
-.ui-spin:hover { background: var(--SubtleFillColorSecondary); }
+.ui-spin:hover,
+.ui-clear:hover { background: var(--SubtleFillColorSecondary); }
+.ui-clear[hidden] { display: none; }
 
-/* ComboBox (ComboBox.xaml 19-25, 90-146, 263-311; App.xaml 305-318): 34
+/* ComboBox (ComboBox.xaml 19-25, 90-146 and 263-314, App.xaml 305-318): 34
    tall with 8 by 6 around the words, which sit in the middle, and an 11
    chevron 8 after them and 10 before the edge. The list opens 1 under the
    box, at least as wide, corners 8, its items no taller than 200 together,
@@ -352,26 +498,37 @@
     align-items: center;
     min-width: 0;
     min-height: 34px;
-    padding: 6px 0 6px 8px;
+    padding-block: 6px 6px; padding-inline: 8px 0;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--ControlElevationBorderBrush);
     border-radius: var(--ControlCornerRadius);
     background: var(--ComboBoxBackground);
     color: var(--ComboBoxForeground);
     font-size: 14px;
-    /* Not "normal" (see the note at the top). Against PadForge's shot of
-       the Sticks section at a 1.5 scale, the word's ink sits on PadForge's
-       rows under 1.33 and one device pixel lower under "normal". */
+    /* Not "normal" (see the note at the top). Against PadForge's
+       screenshot of the Sticks section at a 1.5 scale, the word's ink sits
+       on PadForge's rows under 1.33 and one device pixel lower under
+       "normal". */
     line-height: 1.33;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
-.ui-combo:hover { background: var(--ComboBoxBackgroundPointerOver); }
+/* The pointer's fill shows only while the keyboard's focus is outside the
+   box (ComboBox.xaml 386-393). Focus in the open list counts as the box's,
+   since its Popup is the template's and passes the flag up (wpf
+   Primitives/Popup.cs 1333-1340), and the list closes when focus leaves
+   (wpf Controls/ComboBox.cs 1108-1126). The page's list lies outside the box, so an
+   open box counts as focused. The conditions add no weight, so both
+   disabled rules still win. */
+.ui-combo:hover:where(:not(:focus-within):not(.open)) { background: var(--ComboBoxBackgroundPointerOver); }
 .ui-combo:disabled { border-color: var(--ComboBoxBorderBrushDisabled); background: var(--ComboBoxBackgroundDisabled); color: var(--ComboBoxForegroundDisabled); cursor: default; }
-.ui-combo-text { flex: 1 1 auto; min-width: 0; margin-right: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ui-combo-text { flex: 1 1 auto; min-width: 0; margin-inline-end: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ui-combo-text.placeholder { color: var(--TextFillColorTertiaryBrush); }
-.ui-combo-chevron { flex: none; display: flex; margin: 0 10px 0 8px; color: var(--ComboBoxDropDownGlyphForeground); }
-.ui-combo-chevron .ui-symbol { transition: transform 0.167s; }
+.ui-combo-chevron { flex: none; display: flex; margin-block: 0 0; margin-inline: 8px 10px; color: var(--ComboBoxDropDownGlyphForeground); }
+/* The chevron turns over 0.167 seconds at an even rate each way, as
+   WPF-UI's ComboBox turns it with no easing (wpfui 4.3.0 ComboBox.xaml
+   331-336 and 353-358). */
+.ui-combo-chevron .ui-symbol { transition: transform 0.167s linear; }
 .ui-combo.open .ui-combo-chevron .ui-symbol { transform: rotate(180deg); }
 .ui-combo-popup {
     position: fixed;
@@ -382,19 +539,52 @@
     border-radius: var(--PopupCornerRadius);
     background: var(--ComboBoxDropDownBackground);
     box-shadow: 0 10px 20px rgba(32, 32, 32, 0.135);
+    clip-path: inset(0 -30px -30px);
     animation: ui-drop 0.167s cubic-bezier(0, 0.55, 0.45, 1);
+}
+/* The list's popup is a window as big as the list with 30 more at its
+   sides and foot and none over it (EffectThicknessDecorator Thickness
+   30,0,30,30, wpfui 4.3.0 ComboBox.xaml 273-276, set as the window's
+   child's margin, EffectThicknessDecorator.cs 163-166 and 197-203), so
+   nothing shows over the list's top edge, its shadow included. The list
+   opens as WPF-UI's does: it slides down 90 into that window over 0.167
+   seconds on a circle's ease out, under the box or over it alike
+   (ComboBox.xaml 337-346), with no shadow until the slide is over
+   (274-275, EffectThicknessDecorator.cs 117-126). The curve here differs
+   from the circle's by at most 0.0018 of the way. It opens with no fade
+   and closes at once, as the style sets PopupAnimation None
+   (ComboBox.xaml 172) and PadForge's style keeps WPF-UI's template
+   (App.xaml 305-318). */
+@keyframes ui-drop {
+    from { transform: translateY(-90px); clip-path: inset(90px -30px -30px); box-shadow: none; }
+    to { transform: none; clip-path: inset(0 -30px -30px); box-shadow: none; }
 }
 /* PadForge's pickers drop at most 200 and always show the list's bar
    (App.xaml 306-307): its fill shows with no thumb while every item fits
    (Track.cs 604-640, ScrollBar.cs 190-194). */
 .ui-combo-list { max-height: 200px; overflow-y: scroll; }
-.ui-combo-popup.above { animation-name: ui-rise; }
-@keyframes ui-drop { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
-@keyframes ui-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* A list in columns (data-columns), an ItemsPanel UniformGrid's
+   (UniformGrid.cs 161-225): equal cells, each as wide as the widest item
+   and as tall as the tallest, filled across from the top left, in a list
+   that does not scroll. It is as wide as its cells, since a Popup
+   measures its content with no limit (PopupRoot.cs 137-200). */
+.ui-combo-list.ui-combo-grid { display: grid; grid-auto-rows: 1fr; width: max-content; max-height: none; overflow: visible; }
+/* A list a short view holds to less than its height (controls.js,
+   placeList) scrolls in it. One in columns does not, and its popup's
+   window cuts off the rest (PopupRoot.cs 137-200). */
+.ui-combo-popup.cut .ui-combo-grid { overflow: hidden; }
+/* PopupAnimation Fade (data-popup-animation): the popup's opacity runs
+   from 0 to 1 over 150 as it opens and back to 0 as it closes, straight,
+   and it takes no pointer while it closes (wpf Popup.cs 1668-1695,
+   1698-1720 and 2901, PopupRoot.cs 290-294). */
+.ui-combo-popup.ui-combo-fade { animation: ui-combo-fade-in 0.15s linear; }
+.ui-combo-popup.ui-combo-fade.closing { animation: ui-combo-fade-out 0.15s linear forwards; pointer-events: none; }
+@keyframes ui-combo-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-combo-fade-out { from { opacity: 1; } to { opacity: 0; } }
 .ui-combo-item {
     position: relative;
     margin: 4px 6px 0;
-    padding: 8px 8px 8px 10px;
+    padding-block: 8px 8px; padding-inline: 10px 8px;
     border-radius: var(--ControlCornerRadius);
     color: var(--ComboBoxForeground);
     font-size: 14px;
@@ -405,6 +595,14 @@
     cursor: pointer;
 }
 .ui-combo-item.highlight { background: var(--ComboBoxItemBackgroundSelected); }
+/* A disabled item (wpfui 4.3.0 ComboBox.xaml 139-141): the item's
+   foreground turns ComboBoxForegroundDisabled, under the picked item's
+   color, which the template sets on its ContentPresenter (135-138). The
+   pointer shows the arrow, since it counts as over the nearest enabled
+   element (wpf System/Windows/UIElement.cs 2062-2076, MouseDevice.cs 1502,
+   1506 and 1687). */
+.ui-combo-item[aria-disabled] { cursor: default; }
+.ui-combo-item[aria-disabled]:not(.selected) { color: var(--ComboBoxForegroundDisabled); }
 /* A group's head, InputGroupHead (PadPage.xaml 812-818): its name at 12 and
    SemiBold in the secondary text, cut short with an ellipsis, on the subtle
    secondary fill, 6 by 3 around it, across the list. WPF's GroupItem puts
@@ -423,12 +621,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.ui-combo-group > .ui-combo-item { margin-left: 11px; }
+.ui-combo-group > .ui-combo-item { margin-inline-start: 11px; }
 .ui-combo-item.selected { color: var(--ComboBoxItemForegroundSelected); }
 .ui-combo-item.selected::before {
     content: "";
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 50%;
     width: 3px;
     height: 16px;
@@ -436,6 +634,13 @@
     border-radius: 2px;
     background: var(--AccentFillColorDefaultBrush);
 }
+/* An option of a select with data-pick-template, as PickInList draws it
+   (ShiftActivatorDialog.xaml 59-66): its name in SemiBold over a line on
+   what it does at 13 in the secondary text, which wraps at 340, the two 2
+   in from the item's top and foot, each line on the face's own spacing. */
+.ui-combo-pick { margin: 2px 0; line-height: normal; }
+.ui-combo-pick-name { font-weight: 600; }
+.ui-combo-pick-description { max-width: 340px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; white-space: normal; }
 
 /* ComboBox with IsEditable="True" (ComboBox.xaml 28-57, 252-260 and
    318-394): the words in a text box where a plain box shows the picked
@@ -453,7 +658,7 @@
 .ui-combo-input {
     flex: 1 1 auto;
     min-width: 0;
-    margin: 0 8px 0 0;
+    margin-block: 0 0; margin-inline: 0 8px;
     padding: 0;
     border: 0;
     outline: none;
@@ -513,6 +718,10 @@
         var(--SteelGroundBrush);
     box-shadow: inset 0 0 0 var(--Hairline) var(--SteelLineSoftBrush);
 }
+/* A slider laid out right to left has its least value at the right, so the
+   fill runs from there. PadForge's template names no direction, and WPF
+   mirrors the whole of it (App.xaml 1294-1354). */
+.ui-slider:dir(rtl)::-webkit-slider-runnable-track { background-position: 100% 0, 0 0; }
 .ui-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     width: 14px;
@@ -531,7 +740,7 @@
     border-radius: 3px;
     background: var(--SteelGroundBrush);
 }
-.ui-slider::-moz-range-progress { height: 4px; margin-left: var(--Hairline); border-radius: 2px; background: var(--EmberBrush); }
+.ui-slider::-moz-range-progress { height: 4px; margin-inline-start: var(--Hairline); border-radius: 2px; background: var(--EmberBrush); }
 .ui-slider::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--SliderThumbBackground); }
 .ui-slider::-moz-range-thumb:hover { background: var(--SliderThumbBackgroundPointerOver); }
 .ui-slider:disabled { opacity: 0.4; }
@@ -549,7 +758,7 @@
     font-size: 14px;
     line-height: 20px;
 }
-.ui-infobar > .ui-symbol { margin: 2px 14px 0 0; color: var(--AccentFillColorDefaultBrush); }
+.ui-infobar > .ui-symbol { margin-block: 2px 0; margin-inline: 0 14px; color: var(--AccentFillColorDefaultBrush); }
 .ui-infobar.success { background: var(--SystemFillColorSuccessBackground); }
 .ui-infobar.success > .ui-symbol { color: var(--SystemFillColorSuccess); }
 .ui-infobar.warning { background: var(--SystemFillColorCautionBackground); }
@@ -557,11 +766,11 @@
 .ui-infobar.error { background: var(--SystemFillColorCriticalBackground); }
 .ui-infobar.error > .ui-symbol { color: var(--SystemFillColorCritical); }
 .ui-infobar-text { flex: 1 1 auto; min-width: 0; }
-.ui-infobar-title { margin-right: 14px; font-weight: 600; }
+.ui-infobar-title { margin-inline-end: 14px; font-weight: 600; }
 .ui-infobar .ui-infobar-close {
     flex: none;
     display: flex;
-    margin: -2px 0 0 12px;
+    margin-block: -2px 0; margin-inline: 12px 0;
     padding: 4px;
     border: 0;
     border-radius: 4px;
@@ -570,44 +779,6 @@
     cursor: pointer;
 }
 .ui-infobar .ui-infobar-close:hover { background: var(--SubtleFillColorSecondary); color: var(--TextFillColorPrimaryBrush); }
-
-/* ContentDialog (ContentDialog.xaml): the smoke over the window, a box
-   with corners 8 on the base fill, the title at 20, the content at 14, and
-   a footer of up to three buttons in equal columns 8 apart. */
-.ui-dialog-smoke {
-    position: fixed;
-    inset: 0;
-    z-index: 90;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 35px;
-    background: var(--SmokeFillColorDefault);
-}
-.ui-dialog {
-    display: flex;
-    flex-direction: column;
-    min-width: 320px;
-    max-width: min(548px, 100%);
-    max-height: min(850px, 100%);
-    border: var(--Hairline) solid var(--SteelPillLineBrush);
-    border-radius: 8px;
-    background: var(--SolidBackgroundFillColorBaseBrush);
-    box-shadow: 0 0 30px rgba(0, 0, 0, 0.4);
-}
-.ui-dialog-top { min-height: 0; overflow: auto; padding: 10px 24px; }
-.ui-dialog-title { margin: 12px 0 0; font-size: 20px; font-weight: 600; line-height: 28px; }
-.ui-dialog-content { margin: 20px 0; padding-right: 12px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 20px; }
-.ui-dialog-foot {
-    display: grid;
-    grid-auto-columns: 1fr;
-    grid-auto-flow: column;
-    gap: 8px;
-    padding: 24px;
-    border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
-    border-radius: 0 0 8px 8px;
-    background: var(--CardBackgroundFillColorDefaultBrush);
-}
 
 /* Flyout (Flyout.xaml): a popup with 12 of padding and corners 8 on the
    flyout fill, above its target unless placed elsewhere, fading in. */
@@ -642,11 +813,14 @@
     height: anchor-size(height);
     pointer-events: none;
 }
+/* The viewer's grid mirrors under a right-to-left language, which puts the
+   bar over the box's left 14 (ScrollViewer.xaml 38-54). */
+html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
 .ui-scrollbar-fill {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 1px;
+    inset-inline-start: 1px;
     width: 12px;
     border-radius: 6px;
     background: var(--ScrollBarTrackFillPointerOver);
@@ -656,7 +830,7 @@
 .ui-scrollbar.dynamic .ui-scrollbar-fill { opacity: 1; }
 .ui-scrollbar-line {
     position: absolute;
-    left: 1px;
+    inset-inline-start: 1px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -667,8 +841,8 @@
     opacity: 0;
     pointer-events: auto;
 }
-.ui-scrollbar-track { position: absolute; left: 4px; width: 6px; pointer-events: auto; }
-.ui-scrollbar-thumb { position: absolute; left: 0; right: 0; }
+.ui-scrollbar-track { position: absolute; inset-inline-start: 4px; width: 6px; pointer-events: auto; }
+.ui-scrollbar-thumb { position: absolute; inset-inline-start: 0; inset-inline-end: 0; }
 .ui-scrollbar-thumb::before {
     content: "";
     position: absolute;
@@ -724,8 +898,8 @@
    an uneven padding in the segment moves the words by what is left, so the
    chosen fill and the words land on WPF's rows: at 1.5, 6 and 36 under the
    track's top, as the Devices page's filter stands in PadForge's
-   midi-input-mode-devices-page.jpg. Each value is a hair over so that
-   Chrome's 1/64 pixel units land on it. */
+   screenshot midi-input-mode-devices-page.jpg. Each value is a hair over
+   so that Chrome's 1/64 pixel units land on it. */
 @media (resolution: 1dppx) { .segment { padding-top: 0.8398px; } }
 @media (resolution: 1.25dppx) {
     .segment-track { padding-top: 3.2001px; padding-bottom: 2.4001px; }
@@ -764,7 +938,7 @@
     display: inline-flex;
     align-items: center;
     height: 32px;
-    padding: 0 13px 0 9px;
+    padding-block: 0 0; padding-inline: 9px 13px;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 19px;
@@ -813,11 +987,11 @@
 .setting-row > .ui-slider { flex: 0 1000000000 var(--MaxWidth, auto); width: var(--MaxWidth, auto); min-width: 0; }
 .setting-row[data-grow] > .ui-slider { flex: 1 1000000000 0px; width: 0; }
 .setting-row > [data-fills] { flex: 1 1000000000 0px; width: var(--MaxWidth, 0px); max-width: var(--MaxWidth, none); min-width: 0; }
-.setting-row:has(> [data-fills]) > .ui-slider { flex: none; }
+.setting-row:has(> [data-fills]) > .ui-slider:not([data-fills]) { flex: none; }
 .setting-row > :is([data-dock="right"], .quiet-reset) { flex: none; order: 3; }
 .setting-row > :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) { order: 2; }
 .setting-row > :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) { order: 1; }
-.setting-row > :is([data-dock="right"], .quiet-reset):not([hidden]):not(:has(~ :is([data-dock="right"], .quiet-reset):not([hidden]))) { margin-left: auto; }
+.setting-row > :is([data-dock="right"], .quiet-reset):not([hidden]):not(:has(~ :is([data-dock="right"], .quiet-reset):not([hidden]))) { margin-inline-start: auto; }
 /* The value, what follows the part that gives way, starts a column
    --ValueWidth wide (36-43, 195-200): the value goes in a
    span.setting-row-value. A value hidden with the hidden attribute leaves
@@ -843,7 +1017,7 @@
     max-width: var(--MaxWidth, none);
     min-width: calc-size(max-content, max(var(--MinWidth, 0px), min(var(--MaxWidth, size), 96px - var(--FillMargin, 0px))));
 }
-:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])):has(> :not([hidden], [data-dock="right"], .quiet-reset) ~ :not([hidden], [data-dock="right"], .quiet-reset)) > :is([data-dock="right"], .quiet-reset):not([hidden]):not(:has(~ :is([data-dock="right"], .quiet-reset):not([hidden]))) { margin-left: 12px; }
+:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])):has(> :not([hidden], [data-dock="right"], .quiet-reset) ~ :not([hidden], [data-dock="right"], .quiet-reset)) > :is([data-dock="right"], .quiet-reset):not([hidden]):not(:has(~ :is([data-dock="right"], .quiet-reset):not([hidden]))) { margin-inline-start: 12px; }
 
 /* CardBorder (ControllerIcons.xaml 204-219): a card's flat fill inside one
    hairline lit along its top 3 (EmberTheme.cs 611-630, --CardEdgeBrush in
@@ -853,7 +1027,7 @@
 .card-border {
     box-sizing: border-box;
     margin: 0 0 16px;
-    padding: 14px 12px 12px 20px;
+    padding-block: 14px 12px; padding-inline: 20px 12px;
     border: var(--Hairline) solid transparent;
     border-radius: 12px;
     background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) padding-box, var(--CardEdgeBrush) border-box;
@@ -876,7 +1050,8 @@
     align-items: center;
     box-sizing: border-box;
     min-height: var(--fold-min);
-    padding: var(--fold-pad);
+    padding-block: 0;
+    padding-inline: var(--fold-pad);
 }
 .fold-head {
     position: absolute;
@@ -936,14 +1111,14 @@
    where the summary stood, and the settings stand under the line, 20 in. */
 .fold-card {
     --fold-min: var(--HeaderMinHeight, 48px);
-    --fold-pad: var(--Padding, 0 16px 0 14px);
-    --fold-chevron: var(--ChevronMargin, 0 12px 0 0);
+    --fold-pad: var(--Padding, 14px 16px);
+    --fold-chevron: var(--ChevronMargin, 0 12px);
     --fold-summary: var(--SummaryForeground, var(--TextFillColorSecondaryBrush));
 }
-.fold-card > .fold-line > .fold-chevron { margin: var(--fold-chevron); }
-.fold-card > .fold-line > .fold-hint { margin: 0 12px 0 10px; }
-.fold-card > .fold-line > .fold-end { margin: 0 -4px 0 4px; }
-.fold-card > .fold-body { padding: 0 12px 12px 20px; }
+.fold-card > .fold-line > .fold-chevron { margin-block: 0; margin-inline: var(--fold-chevron); }
+.fold-card > .fold-line > .fold-hint { margin-block: 0 0; margin-inline: 10px 12px; }
+.fold-card > .fold-line > .fold-end { margin-block: 0 0; margin-inline: 4px -4px; }
+.fold-card > .fold-body { padding-block: 0 12px; padding-inline: 20px 12px; }
 /* A line that cannot open is its switch alone (ControllerIcons.xaml
    973-982, FoldPart.cs 192-201). */
 .fold-card[data-can-open="false"] > .fold-line > .fold-chevron { visibility: hidden; }
@@ -958,7 +1133,7 @@
    Open, the settings stand 52 in, under the name. */
 .fold-card.part-line {
     --fold-min: var(--HeaderMinHeight, 50px);
-    --fold-pad: var(--Padding, 0 10px 0 20px);
+    --fold-pad: var(--Padding, 20px 10px);
 }
 .part-line > .fold-line > .fold-icon {
     flex: none;
@@ -967,18 +1142,18 @@
     justify-content: center;
     width: 20px;
     height: 20px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--QuietGlyphBrush);
 }
 .part-line[data-on] > .fold-line > .fold-icon { color: var(--EmberBrush); }
 .part-line > .fold-line > .fold-icon > svg { position: absolute; }
 .part-line > .fold-line > .fold-header { font-weight: 600; }
 .part-line > .fold-line > .fold-hint { margin: 0 12px; }
-.part-line > .fold-line > .fold-summary { margin-right: 4px; }
+.part-line > .fold-line > .fold-summary { margin-inline-end: 4px; }
 .part-line > .fold-line > .fold-end { margin: 0; }
-.part-line > .fold-line > .fold-end > [data-part="switch"] { margin-left: 8px; }
+.part-line > .fold-line > .fold-end > [data-part="switch"] { margin-inline-start: 8px; }
 .part-line > .fold-line > .fold-chevron { margin: 0 10px; }
-.fold-card.part-line > .fold-body { padding: 2px 12px 12px 52px; }
+.fold-card.part-line > .fold-body { padding-block: 2px 12px; padding-inline: 52px 12px; }
 /* The words of a PartLine's line, at the rows layout rounding gives them.
    The line's head is a Grid as tall as its 20-square icon, centered in the
    line, and the name, the hint and the value each center in that Grid
@@ -1019,19 +1194,19 @@
    another hairline. */
 .more-row {
     --fold-min: 44px;
-    --fold-pad: 0 20px;
-    margin: 12px -12px -12px -20px;
+    --fold-pad: 20px;
+    margin-block: 12px -12px; margin-inline: -20px -12px;
 }
 .more-row > .fold-line { border-top: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 0 0 11px 11px; }
 .more-row.expanded > .fold-line, .more-row[data-foot="false"] > .fold-line { border-radius: 0; }
-.more-row > .fold-line > .fold-chevron { margin-right: 10px; }
-.more-row > .fold-line > .fold-hint { margin-left: 10px; }
-.more-row > .fold-body { padding: 8px 12px 12px 20px; border-top: var(--Hairline) solid var(--SteelLineSoftBrush); }
+.more-row > .fold-line > .fold-chevron { margin-inline-end: 10px; }
+.more-row > .fold-line > .fold-hint { margin-inline-start: 10px; }
+.more-row > .fold-body { padding-block: 8px 12px; padding-inline: 20px 12px; border-top: var(--Hairline) solid var(--SteelLineSoftBrush); }
 /* MoreCardRow (680-737): a More row that is a card of its own in a
    FoldList, 48 tall with no hairline over it. */
 .more-row.more-card-row { --fold-min: 48px; margin: 0; }
 .more-row.more-card-row > .fold-line { border-top: 0; border-radius: 0; }
-.more-row.more-card-row > .fold-body { padding: 6px 12px 12px 20px; }
+.more-row.more-card-row > .fold-body { padding-block: 6px 12px; padding-inline: 20px 12px; }
 
 /* FoldList (Controls/FoldList.cs; ControllerIcons.xaml 499-505): one card
    of fold parts, a hairline between two that show, and --Gap (16) under
@@ -1067,12 +1242,12 @@
 @media (resolution: 1.75dppx) { .fold-list { --fold-rule: 1.1429px; } }
 .fold-list > :not([hidden]) ~ :not([hidden]) { border-top: var(--fold-rule) solid var(--fold-line); }
 .fold-list > :not([hidden]):not(:not([hidden]) ~ *) > .fold-line {
-    border-top-left-radius: calc(var(--fold-corner) - var(--Hairline));
-    border-top-right-radius: calc(var(--fold-corner) - var(--Hairline));
+    border-start-start-radius: calc(var(--fold-corner) - var(--Hairline));
+    border-start-end-radius: calc(var(--fold-corner) - var(--Hairline));
 }
 .fold-list > :not([hidden]):not(.expanded):not(:has(~ :not([hidden]))) > .fold-line {
-    border-bottom-left-radius: calc(var(--fold-corner) - var(--Hairline));
-    border-bottom-right-radius: calc(var(--fold-corner) - var(--Hairline));
+    border-end-start-radius: calc(var(--fold-corner) - var(--Hairline));
+    border-end-end-radius: calc(var(--fold-corner) - var(--Hairline));
 }
 /* PartTray (830-847): the foot of a part card, its feature lines on the
    tray fill under a hairline across the card's width, its margin taking
@@ -1082,16 +1257,16 @@
 .fold-list.part-tray {
     --fold-corner: var(--Corner, 11px);
     --fold-line: var(--SteelLineSoftBrush);
-    margin: 12px -12px -12px -20px;
+    margin-block: 12px -12px; margin-inline: -20px -12px;
     border-width: var(--Hairline) 0 0;
     border-color: var(--SteelLineSoftBrush);
     border-radius: 0 0 var(--fold-corner) var(--fold-corner);
     background: var(--SteelTrayBrush);
 }
-.fold-list.part-tray > :not([hidden]):not(:not([hidden]) ~ *) > .fold-line { border-top-left-radius: 0; border-top-right-radius: 0; }
+.fold-list.part-tray > :not([hidden]):not(:not([hidden]) ~ *) > .fold-line { border-start-start-radius: 0; border-start-end-radius: 0; }
 .fold-list.part-tray > :not([hidden]):not(.expanded):not(:has(~ :not([hidden]))) > .fold-line {
-    border-bottom-left-radius: var(--fold-corner);
-    border-bottom-right-radius: var(--fold-corner);
+    border-end-start-radius: var(--fold-corner);
+    border-end-end-radius: var(--fold-corner);
 }
 
 /* BatteryMeter (Controls/BatteryMeter.cs, its style ControllerIcons.xaml
@@ -1147,7 +1322,9 @@ svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-
 }
 .ui-color-picker .ui-color-frame { flex: none; border: var(--Hairline) solid var(--TextFillColorDisabledBrush); }
 .ui-color-picker .ui-color-sv,
-.ui-color-picker .ui-color-strip { position: relative; height: 200px; touch-action: none; }
+.ui-color-picker .ui-color-strip { position: relative; height: 200px; direction: ltr; touch-action: none; }
+/* The square and the strip are drawn left to right in any language
+   (ColorPickerControl.xaml 17, 51). */
 .ui-color-picker .ui-color-sv { width: 200px; }
 .ui-color-picker .ui-color-strip {
     width: 24px;
@@ -1155,7 +1332,7 @@ svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-
 }
 .ui-color-picker .ui-color-hue,
 .ui-color-picker .ui-color-white,
-.ui-color-picker .ui-color-black { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.ui-color-picker .ui-color-black { position: absolute; inset-inline-start: 0; top: 0; width: 100%; height: 100%; }
 .ui-color-picker .ui-color-white { background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0)); }
 .ui-color-picker .ui-color-black { background: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000); }
 .ui-color-picker .ui-color-ring {
@@ -1167,4 +1344,4 @@ svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-
     border-radius: 50%;
     pointer-events: none;
 }
-.ui-color-picker .ui-color-bar { position: absolute; left: -2px; width: 28px; height: 3px; background: #fff; pointer-events: none; }
+.ui-color-picker .ui-color-bar { position: absolute; inset-inline-start: -2px; width: 28px; height: 3px; background: #fff; pointer-events: none; }

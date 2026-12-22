@@ -1,11 +1,15 @@
 """Runs a page-check click script on a test box and records what it proved.
 
 Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
-                                 [--limit SECONDS] [--out DIR] [--record]
-                                 [--home NAME]
+                                 [--set-file PATH] [--limit SECONDS]
+                                 [--out DIR] [--record] [--home NAME]
+                                 [--context-menu-on-press]
+                                 [--ignore-certificate-errors]
+                                 [--browser PATH]
 
 BOX is the SSH host of a board on the box image (tools/box-image), whose
-padforge-embedded.service serves the page on port 8080 from
+padforge-embedded.service serves the page on port 8088, or 8080 before
+it moved off PadForge's Web Controller port, from
 /usr/share/padforge-embedded/web and keeps its access code in
 /var/lib/padforge-embedded/box.json, both as install.sh lays them out.
 With --home NAME the box is one started from the board's home folder,
@@ -28,6 +32,19 @@ a section's script in clicks/. The run:
    in OUT (a folder in the system's temp folder unless --out);
 6. with --record, writes each record of a run that passed to the file of runs,
    in place of an earlier record for the same unit.
+
+--set-file reads the JSON from a file, for a value that must stay out of
+every command line, such as a test password: its members join --set's.
+The settings reach Edge through a script file in OUT that is deleted
+after the run, never through cdp.py's command line.
+
+--context-menu-on-press has Edge raise a right press's context menu with
+the press, as Chromium does on macOS and Linux (cdp.py).
+--ignore-certificate-errors has Edge take the Web Controller's
+self-signed certificate, as a phone's user takes it past the browser's
+warning (cdp.py).
+--browser runs another Chromium in place of Edge, such as Chromium's
+headless shell (cdp.py).
 
 --limit (240 unless given) is the time the script may start steps in. The
 run itself may take 120 s more, for the script's own clean-up. Nothing
@@ -77,13 +94,16 @@ def main():
     if len(args) < 2 or args[0].startswith("--"):
         sys.exit(__doc__)
     box, script = args.pop(0), os.path.abspath(args.pop(0))
-    route, settings, limit, out, record, home = "#/pad/1", {}, 240, None, False, None
+    route, settings, limit, out, record, home, edge_flags = "#/pad/1", {}, 240, None, False, None, []
     while args:
         a = args.pop(0)
         if a == "--route":
             route = args.pop(0)
         elif a == "--set":
-            settings = json.loads(args.pop(0))
+            settings = dict(settings, **json.loads(args.pop(0)))
+        elif a == "--set-file":
+            with open(args.pop(0), encoding="utf-8") as f:
+                settings = dict(settings, **json.load(f))
         elif a == "--limit":
             limit = int(args.pop(0))
         elif a == "--out":
@@ -92,6 +112,10 @@ def main():
             record = True
         elif a == "--home":
             home = args.pop(0)
+        elif a in ("--context-menu-on-press", "--ignore-certificate-errors"):
+            edge_flags.append(a)
+        elif a == "--browser":
+            edge_flags += [a, args.pop(0)]
         else:
             sys.exit("unknown argument: " + a)
     # The name goes into the box's shell commands, so it is a plain folder
@@ -120,20 +144,23 @@ def main():
         web, state, sudo = "~/%s/web" % home, "~/%s/box.json" % home, ""
         ssh(box, "mkdir -p %s && tar -C %s -xf -" % (web, web), data=archive)
 
-    # 3. The code and the address, in one call.
-    # box.json ends with no newline, so echo ends the code's line.
-    lines = ssh(box, "%ssed -n 's/.*\"[Cc]ode\" *: *\"\\([0-9]*\\)\".*/\\1/p' %s; echo; hostname -I"
+    # 3. The code, the page's port and the address, in one call.
+    # box.json ends with no newline, so echo ends the code's line. A box
+    # built before the page moved to 8088 serves it on 8080.
+    lines = ssh(box, "%ssed -n 's/.*\"[Cc]ode\" *: *\"\\([0-9]*\\)\".*/\\1/p' %s; echo; "
+                "if ss -ltnH 'sport = :8088' | grep -q .; then echo 8088; else echo 8080; fi; hostname -I"
                 % (sudo, state)).decode().split()
     code = lines[0] if lines else ""
     if len(code) != 6 or not code.isdigit():
         sys.exit("no access code read from %s" % box)
-    host = lines[1] if len(lines) > 1 else ""
-    if not host:
+    port = lines[1] if len(lines) > 1 else ""
+    host = lines[2] if len(lines) > 2 else ""
+    if port not in ("8088", "8080") or not host:
         sys.exit("no address read from %s" % box)
-    base = "http://%s:8080" % host
+    base = "http://%s:%s" % (host, port)
     # Each address the box gave, the longest first, so that no address is
     # cut inside a longer one that holds it.
-    addresses = sorted(set(lines[1:]), key=len, reverse=True)
+    addresses = sorted(set(lines[2:]), key=len, reverse=True)
 
     def scrub(s):
         s = s.replace(code, "XXXXXX")
@@ -175,16 +202,21 @@ def main():
     if os.path.exists(result_path):
         os.remove(result_path)
     settings = dict(settings, limitMs=limit * 1000)
-    steps = ["wait:4", "eval:window.__boxClick = " + json.dumps(settings) + "; true",
+    # The settings go in through a file, so no command line carries them.
+    settings_path = os.path.join(out, name + ".settings.js")
+    with open(settings_path, "w", encoding="utf-8") as f:
+        f.write("window.__boxClick = " + json.dumps(settings) + "; true")
+    steps = ["wait:4", "evalfile:" + settings_path,
              "evalfile:" + KIT, "evalfile:" + script, "save:" + result_path, "shot:end"]
     url = base + "/?code=" + code + route
     try:
-        r = subprocess.run([sys.executable, "-I", "-B", CDP, "--eval-timeout", str(limit + 120), url,
+        r = subprocess.run([sys.executable, "-I", "-B", CDP, "--eval-timeout", str(limit + 120), *edge_flags, url,
                             os.path.join(out, name), *steps], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=limit + 300)
         print(scrub(r.stdout), end="")
         print(scrub(r.stderr), end="")
     finally:
+        os.remove(settings_path)
         # Edge's helpers can hold the profile's files for a moment after it
         # exits.
         profile = os.path.join(out, "edge-profile")
@@ -220,7 +252,7 @@ def main():
     if record:
         runs = json.load(open(RUNS, encoding="utf-8"))
         today = datetime.date.today().isoformat()
-        new = [{"file": res["file"], "line": rec["line"], "box": box, "date": today, "web": commit, "check": rec["check"]}
+        new = [{"file": rec.get("file") or res["file"], "line": rec["line"], "box": box, "date": today, "web": commit, "check": rec["check"]}
                for rec in res.get("records") or []]
         lines_new = {(n["file"], n["line"]) for n in new}
         runs = [r for r in runs if (r["file"], r["line"]) not in lines_new] + new

@@ -1,2 +1,1049 @@
-/* Settings's own styles. The page shows its frame and title alone, from
-   shell/shell.css (.page-column, .page-title). */
+/* Settings (pages/settings.js), from PadForge's Views/SettingsPage.xaml
+   (bb59658c8). Line numbers are that file's unless another is named.
+   index.html loads this file before pages/pad-kit.css, so every rule here
+   starts at the page's root, whose id outweighs the kit's classes. */
+
+/* The title and the search box (273-299): a FlexLinePanel with 16 between
+   its parts and 12 between its lines. Each part takes its basis, the
+   title 200 and the search box 300, and a part that no longer fits starts
+   the next line. The title takes what the line leaves (Grow 1). A part
+   alone on a line narrower than its basis takes the line's width
+   (Controls/FlexLinePanel.cs 130-160 and 166-235). Both stand at their
+   line's middle. */
+#page-settings .st-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 12px;
+}
+#page-settings .st-title {
+    flex: 1 1 200px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+/* SettingsSearchBox (279-298): the Devices page's search box
+   (pages/devices.css), on a basis of 300 in place of its width. */
+#page-settings .dv-search.st-search {
+    flex: 0 1 300px;
+    width: auto;
+    min-width: 0;
+}
+
+/* The group buttons and the groups (301-325): a FlexLinePanel 20 under the
+   title with 28 between its parts and 20 between its lines. The buttons
+   stand in a column 190 wide, and the groups take what the line leaves up
+   to 822, so at the column's 1040 the cards end where the search box
+   ends. Both stand at their line's top. */
+#page-settings .st-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: 28px;
+    row-gap: 20px;
+    margin-top: 20px;
+}
+#page-settings .st-group-list {
+    display: flex;
+    flex: 0 0 190px;
+    flex-direction: column;
+    width: 190px;
+}
+#page-settings .st-groups {
+    flex: 999 1 480px;
+    min-width: 0;
+    max-width: 822px;
+}
+
+/* SettingsGroupButton (131-183): 38 tall at the least, 2 over the next,
+   14 in and 12 at its end, corners 8, its name at 14 in the secondary
+   color. Under the pointer the steel hover fill and the text color.
+   While its group shows, the raised fill, the text color at SemiBold, the
+   icon in the ember and the ember bar, 3 by 18 with corners 1.5, at its
+   leading edge's middle. A press on it outranks the pointer. The keyboard
+   draws EmberFocusVisual (App.xaml 1537-1553), which PadForge makes every
+   control's focus visual (1552-1553). */
+#page-settings .st-group-button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 38px;
+    margin: 0 0 2px;
+    padding-block: 0 0; padding-inline: 14px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font: 400 14px var(--BodyFontFamily);
+    text-align: start;
+    cursor: pointer;
+}
+#page-settings .st-group-button:hover {
+    background: var(--SteelPaneHoverBrush);
+    color: var(--TextFillColorPrimaryBrush);
+}
+#page-settings .st-group-button.checked {
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font-weight: 600;
+}
+#page-settings .st-group-button:focus-visible {
+    outline: 1.5px solid var(--EmberHotBrush);
+    outline-offset: 0.5px;
+}
+/* The icon (151-154): 10 before the name, in the tertiary color, or the
+   ember while the group shows. */
+#page-settings .st-group-icon {
+    flex: none;
+    margin-inline-end: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+}
+#page-settings .st-group-button.checked .st-group-icon {
+    color: var(--EmberBrush);
+}
+/* The name (155-161): 6 over and under it, and it wraps. */
+#page-settings .st-group-words {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 6px 0;
+    overflow-wrap: break-word;
+}
+#page-settings .st-pick-bar {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0;
+    display: none;
+    width: 3px;
+    height: 18px;
+    margin-top: -9px;
+    border-radius: 1.5px;
+    background: var(--EmberBrush);
+}
+#page-settings .st-group-button.checked .st-pick-bar {
+    display: block;
+}
+
+/* SearchNoneLine (315-317): 9 under the line over it, 14 in the secondary
+   color, and it wraps. */
+#page-settings .st-none {
+    margin-top: 9px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+    overflow-wrap: break-word;
+}
+
+/* A group's heading while the box holds a word (SectionTitle,
+   Resources/ControllerIcons.xaml 103-114): the body face at 13 SemiBold
+   in the secondary color, 12 over its cards, and 16 under the card above
+   it, or nothing over the first (SettingsPage.xaml.cs 137-141). */
+#page-settings .st-heading {
+    margin: 16px 0 12px;
+    color: var(--TextFillColorSecondaryBrush);
+    font: 600 13px var(--BodyFontFamily);
+}
+#page-settings .st-heading.st-first {
+    margin-top: 0;
+}
+
+/* A card (264-271): the shared CardBorder with no padding, since its head
+   and its rows keep theirs and the hairlines run from edge to edge, and
+   14 under it. */
+#page-settings .card-border.st-card {
+    margin: 0 0 14px;
+    padding: 0;
+}
+/* The card's head (781): 52 tall at the least, 20 in and 10 at its end,
+   the title docked at its start and Reset All at its end, both at its
+   middle. The title is CardTitle (ControllerIcons.xaml 221-226), the body
+   face at 16 SemiBold, on one line. */
+#page-settings .st-card-head {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    margin-block: 0 0; margin-inline: 20px 10px;
+}
+#page-settings .st-card-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 16px var(--BodyFontFamily);
+    white-space: nowrap;
+}
+#page-settings .st-card-head > .reset-all {
+    flex: none;
+    margin-inline-start: auto;
+}
+
+/* SettingItem (23-28, Controls/SettingItem.cs 52-61): the hairline over
+   each row, the card's whole width, which takes no room. */
+#page-settings .st-item.st-rule {
+    box-shadow: inset 0 var(--Hairline) 0 0 var(--SteelLineSoftBrush);
+}
+/* SettingItem is a StackPanel (Controls/SettingItem.cs 21): its parts one
+   under the next, each margin kept whole, as the kit's StackPanel is
+   (pad-kit.css, .stack-panel). A block box joins the 2 under one row and
+   the 2 over the next into one 2, which stood the Diagnostics card's
+   version rows 32 apart where PadForge's stand 34 (1896-1915). An item
+   the search leaves out keeps the hidden attribute's display. */
+#page-settings .st-item:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+/* SettingRow (16-23): 20 in from the card's edge and 10 from its end, 2
+   over and under. The groups' host sets Ends with no reach (313), so the
+   row is the item's width and its parts stand at its end
+   (controls/controls.css, Ends), the label taking the room they leave. */
+#page-settings .st-item > .setting-row {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    margin-block: 2px 2px; margin-inline: 20px 10px;
+}
+/* DzLabel (74-78, App.xaml 1376-1382): 12 before the parts after it, and
+   it wraps. */
+#page-settings .st-label {
+    margin-inline-end: 12px;
+    overflow-wrap: break-word;
+}
+/* DzPercent (104-108, App.xaml 1438-1442): 13 in the text color, 12 after
+   its number, on one line. */
+#page-settings .st-unit {
+    flex: none;
+    margin-inline-start: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    white-space: nowrap;
+}
+/* RowStatus (109-128): 13, 12 before the row's control, right-aligned,
+   and it wraps. The polling rate's note is in the wait color (858-860). */
+#page-settings .st-row-status {
+    margin-inline-end: 12px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    text-align: end;
+    overflow-wrap: break-word;
+}
+#page-settings .st-row-status.st-wait {
+    color: var(--WaitBrush);
+}
+/* A report of several lines, which PadForge joins with line breaks
+   (InputService.Falcon.cs 131). */
+#page-settings .st-row-status.st-row-lines {
+    white-space: pre-line;
+}
+/* The buttons under a hardware switch (1293-1305): a WrapPanel 20 in, 2
+   under the row, 10 at its end and 4 under, each button 12 before the next
+   and 8 over the line that follows. */
+#page-settings .st-under-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-block: 2px 4px; margin-inline: 20px 10px;
+}
+#page-settings .st-under-buttons[hidden] {
+    display: none;
+}
+#page-settings .st-under-buttons > .ui-button {
+    flex: none;
+    margin-block: 0 8px; margin-inline: 0 12px;
+}
+
+/* The page's NumberBox (52-72): WPF-UI's NumberBox in the look
+   pages/pad-kit.css gives .text-box, 64 wide and 34 tall at the least,
+   corners 6, its digits at the right 8 inside its Padding and 2 inside
+   the text view (TextBoxView.cs 35-36), and no spin buttons. With no
+   icon and no buttons the text takes the whole box (wpfui
+   Controls/NumberBox/NumberBox.xaml 220-260). */
+#page-settings .st-number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+#page-settings .st-number > .ui-spin {
+    display: none;
+}
+#page-settings .st-number > .text-box {
+    width: 64px;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 6px;
+    text-align: end;
+}
+/* The custom rate's box (844-847): MinWidth 86 over the style's Width 64,
+   so 86. */
+#page-settings .st-rate-box > .text-box {
+    width: 86px;
+}
+/* The custom rate (842-857): 10 after the list, Hz 8 after the box and
+   the time between two passes 8 after that, in the secondary color, all
+   DzPercent's 13. */
+#page-settings .st-rate-custom {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-inline-start: 10px;
+    white-space: nowrap;
+}
+#page-settings .st-rate-hz,
+#page-settings .st-rate-ms {
+    margin-inline-start: 8px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+}
+#page-settings .st-rate-ms {
+    color: var(--TextFillColorSecondaryBrush);
+}
+
+/* Under the Polling Rate row (865-928): 20 in at both sides and 12 over
+   the next row. The note is 13 in the tertiary color, wrapping, its
+   middle run SemiBold in the text color. */
+#page-settings .st-pick {
+    margin: 0 20px 12px;
+}
+#page-settings .st-pick-note {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-pick-bold {
+    color: var(--TextFillColorPrimaryBrush);
+    font-weight: 600;
+}
+/* The progress of a pick (869-871, wpfui
+   Controls/ProgressBar/ProgressBar.xaml 60-108): 4 tall, 6 under the
+   note, a clear track, and 1 inside it a clip that holds the glow, 200
+   wide with corners 2 in the accent, which settings.js moves. */
+#page-settings .st-progress {
+    position: relative;
+    height: 4px;
+    margin-top: 6px;
+}
+#page-settings .st-progress-clip {
+    position: absolute;
+    inset: 1px;
+    overflow: hidden;
+}
+#page-settings .st-progress-glow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 200px;
+    border-radius: 2px;
+    background: var(--EmberBrush);
+    transform: translateX(-200px);
+}
+/* The links (872-878): 6 under what is over them, in a line, How It Was
+   Picked 14 before Pick Again. LinkButton (App.xaml 968-989): its words
+   at 13 in the hot ember, underlined, on a line of 18.85, in the link's
+   hover color under the pointer. */
+#page-settings .st-pick-links {
+    display: flex;
+    align-items: center;
+    margin-top: 6px;
+}
+#page-settings .st-link {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--EmberHotBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+    text-decoration: underline;
+    cursor: pointer;
+}
+#page-settings .st-link:hover {
+    color: var(--LinkHoverBrush);
+}
+#page-settings .st-link:disabled {
+    cursor: default;
+}
+#page-settings .st-link:focus-visible {
+    outline: 1.5px solid var(--EmberHotBrush);
+    outline-offset: 0.5px;
+}
+#page-settings .st-link.st-pick-how-link {
+    margin-inline-end: 14px;
+}
+/* The how (879-926): 8 under the links, 12 by 10 inside, corners 8, on
+   the control's second fill. Its words are 13 in the secondary color and
+   wrap. Under them, 6 down and at its start, the table: each column as
+   wide as its widest cell, the rate and the share 14 after the column
+   before and right-aligned, all 13 in the secondary color, and the rows
+   the pick took in the hot ember. */
+#page-settings .st-pick-how {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--ControlFillColorSecondaryBrush);
+}
+#page-settings .st-pick-how-text {
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-pick-table {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    justify-content: start;
+    margin-top: 6px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+#page-settings .st-template {
+    display: contents;
+}
+#page-settings .st-pick-head,
+#page-settings .st-pick-num {
+    margin-inline-start: 14px;
+    text-align: end;
+}
+#page-settings .st-pick-cell.st-picked {
+    color: var(--EmberHotBrush);
+}
+
+/* Test Notification (1054-1055): the page's button, 36 tall with 14 at
+   its sides (30-37), which keeps the reset's slot, 44 at its end. */
+#page-settings .st-button {
+    flex: none;
+    margin-inline-end: 44px;
+}
+
+/* More (1064-1109): the card has no padding, so the row stands at the
+   card's edges with no margin of its own (Margin 0), and the open part's
+   padding (20, 8, 12, 12) is what its rows hand back (-20, -8, -12,
+   -12). */
+#page-settings .more-row.st-more {
+    margin: 0;
+}
+#page-settings .more-row.st-more > .fold-body {
+    padding: 0;
+}
+
+/* A card whose head is its title alone (1863-1864 and 1894-1895):
+   CardTitle, 20 in, 10 at its end and 16 over and under, on one line. */
+#page-settings .st-card-title.st-bare-title {
+    margin-block: 16px 16px; margin-inline: 20px 10px;
+}
+
+/* The settings file's path (1866-1867): 13 in the cold color, 20 in, 10
+   at its end, 14 over and 6 under, and it wraps. */
+#page-settings .st-file-path {
+    margin-block: 14px 6px; margin-inline: 20px 10px;
+    color: var(--ColdBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+/* The buttons' FlexLinePanel (1870-1878): 12 between the buttons and
+   between lines, each line 44 tall at the least with the buttons in its
+   middle, 20 in and 54 at its end, the row's 10 and the reset's 44, and 4
+   under. A button is 36 tall, so 4 over and under it make each line 44.
+   Reset to Defaults stands against the end of its line (AtEnd with
+   EndsApart, Controls/FlexLinePanel.cs 227-253). */
+#page-settings .st-file-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-block: 0 4px; margin-inline: 20px 54px;
+}
+#page-settings .st-file-line > .ui-button {
+    flex: none;
+    margin: 4px 0;
+}
+#page-settings .st-file-line > .st-reset-defaults {
+    margin-inline-start: auto;
+}
+/* Reset to Defaults (1875-1877): the page's plain button with its words
+   in the danger ink and its edge in the dark ember. The template takes the
+   edge under the pointer from ControlElevationBorderBrush, and pressed or
+   disabled the plain button's edge and words (wpfui
+   Controls/Button/Button.xaml 186-206). */
+#page-settings .ui-button.st-reset-defaults {
+    border-color: var(--EmberEdgeBrush);
+    color: var(--DangerInkBrush);
+}
+#page-settings .ui-button.st-reset-defaults:hover {
+    border-color: var(--ControlElevationBorderBrush);
+}
+#page-settings .ui-button.st-reset-defaults:active {
+    border-color: var(--ButtonBorderBrushPressed);
+    color: var(--ButtonForegroundPressed);
+}
+#page-settings .ui-button.st-reset-defaults:disabled {
+    border-color: var(--ButtonBorderBrushDisabled);
+    color: var(--ButtonForegroundDisabled);
+}
+/* Unsaved Changes (1879-1881): 13 in the wait color, 20 in, 10 at its end
+   and 10 under, on one line. */
+#page-settings .st-unsaved {
+    margin-block: 0 10px; margin-inline: 20px 10px;
+    overflow: hidden;
+    color: var(--WaitBrush);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* The versions (1897-1914): the label in the secondary color, and the
+   version at 13 in the primary color with tabular figures, 44 from the
+   row's end, on one line. */
+#page-settings .st-version-label {
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-settings .st-version {
+    flex: none;
+    margin-inline-end: 44px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Tabular figures, for the Controller Database row's report and the lines
+   on the user's rows (669, 740 and 748). */
+#page-settings .st-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The line under the Controller Database row (675-688): 13, wrapping,
+   20 in, 54 at its end and 10 under, in the tertiary color, or the wait
+   color when the update warns. */
+#page-settings .st-db-result {
+    margin-block: 0 10px; margin-inline: 20px 54px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-db-result.st-wait {
+    color: var(--WaitBrush);
+}
+
+/* A line under the Controller Database row's More (705-712 and 731-738):
+   a grid 20 in, 10 at its end and 12 over and under, its label in a
+   column 270 wide, centered as DzLabel stands, and its column of words
+   and buttons 20 after that. */
+#page-settings .st-db-grid {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    margin-block: 12px 12px; margin-inline: 20px 10px;
+}
+#page-settings .st-db-label {
+    align-self: center;
+}
+#page-settings .st-db-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-inline-start: 20px;
+}
+/* The address in the hot ember, wrapping (713-714), and the note at 13 in
+   the tertiary color 2 under it (715-717). */
+#page-settings .st-db-address {
+    color: var(--EmberHotBrush);
+    overflow-wrap: break-word;
+}
+#page-settings .st-db-note {
+    margin-top: 2px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+/* The lines on the user's rows (739-750): 13 in the tertiary color, and
+   they wrap. */
+#page-settings .st-db-line {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+/* The buttons (718-726 and 751-759): a line 10 under the words, 12 apart,
+   that wraps with 12 between its lines (FlexLinePanel, Gap 12, LineGap
+   12). */
+#page-settings .st-db-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 12px;
+    margin-top: 10px;
+}
+
+/* The Diagnostics card's rows (1923-2101). DiagnosticsLabel (83-87): the
+   label 290 wide, 20 before what follows it, wrapping. */
+#page-settings .st-diag-label {
+    flex: none;
+    width: 290px;
+    margin-inline-end: 20px;
+}
+/* The line beside the label (1925-1931, 1962-1964, 2077-2079): 10 over
+   and under and 12 before what follows, at 13 in the secondary color,
+   wrapping. The recorder's status stands 6 under the hint in the text
+   color. */
+#page-settings .st-diag-side {
+    margin-block: 10px 10px; margin-inline: 0 12px;
+}
+#page-settings .st-diag-hint {
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-diag-status {
+    margin-top: 6px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-tabular {
+    font-variant-numeric: tabular-nums;
+}
+/* Save the Last 60 Seconds (2080-2082): 12 before the switch. */
+#page-settings .st-diag-save {
+    flex: none;
+    margin-inline-end: 12px;
+}
+/* What to Record (2002-2072): the label at the top, 12 down, the parts 8
+   over and 10 under, 12 before the reset, and the reset at the top, 10
+   down. */
+#page-settings .setting-row.st-diag-top {
+    align-items: flex-start;
+}
+#page-settings .st-diag-top > .st-diag-label {
+    margin-top: 12px;
+}
+#page-settings .st-diag-parts {
+    margin-block: 8px 10px; margin-inline: 0 12px;
+}
+#page-settings .st-diag-top > .quiet-reset {
+    margin-top: 10px;
+}
+/* The parts in two columns of equal width (UniformGrid Columns 2), each
+   its switch and its word, 3 over and under and 16 after. The word is 14
+   in the text color, 12 after the switch, and disabled with the parts
+   (RecordPartWord, 91-104). The hint is 6 under the parts. */
+#page-settings .st-part-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#page-settings .st-part {
+    display: flex;
+    align-items: center;
+    margin-block: 3px 3px; margin-inline: 0 16px;
+}
+#page-settings .st-part > .switch-check-box {
+    flex: none;
+}
+#page-settings .st-part-word {
+    margin-inline-start: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    cursor: pointer;
+}
+#page-settings .st-part-word.disabled {
+    color: var(--TextFillColorDisabledBrush);
+}
+#page-settings .st-part-hint {
+    margin-top: 6px;
+}
+/* The Theme row's Add Theme and Save a Copy (396-406): a FlexLinePanel
+   that fills the room the row leaves, 12 between the buttons and 8 between
+   its lines, 4 over and under. */
+#page-settings .st-theme-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 4px 0;
+}
+#page-settings .st-theme-buttons > .ui-button {
+    flex: none;
+}
+/* The theme gallery (ThemeGallery.xaml, placed at SettingsPage.xaml
+   411): 16 in, 6 over, 8 at its end and 2 under. The tiles wrap (WrapPanel,
+   164-168), and every tile fills the height of its line, as WrapPanel's
+   arrangeLine gives each child its line's height. A tile's words are not
+   selectable, as a TextBlock's are not. */
+#page-settings .tg-gallery {
+    margin-block: 6px 2px; margin-inline: 16px 8px;
+}
+#page-settings .tg-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    user-select: none;
+}
+/* A tile (TileItem, 60-154): 148 wide, 8 after and 12 under, the hand
+   pointer, and no focus line of its own (FocusVisualStyle null). */
+#page-settings .tg-item {
+    position: relative;
+    flex: none;
+    width: 148px;
+    margin-block: 0 12px; margin-inline: 0 8px;
+    cursor: pointer;
+}
+#page-settings .tg-item:focus-visible {
+    outline: none;
+}
+/* The ring, 2 thick and 2 out from the tile, with corners of 10. It is in
+   the ember color on the picked tile, and in the cold color on a tile with
+   the keyboard focus that is not picked (72-87 and 116-126). */
+#page-settings .tg-ring {
+    box-sizing: border-box;
+    width: 148px;
+    height: 96px;
+    padding: 2px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+}
+#page-settings .tg-item[aria-selected="true"] .tg-ring {
+    border-color: var(--EmberBrush);
+}
+#page-settings .tg-item:focus:not([aria-selected="true"]) .tg-ring {
+    border-color: var(--ColdBrush);
+}
+/* The tile itself, 140 by 88 and cut to corners of 7, with its edge, 1 in
+   the steel line color, over it and taking no pointer (75-78 and 88-90). */
+#page-settings .tg-box {
+    position: relative;
+    width: 140px;
+    height: 88px;
+    border-radius: 7px;
+    overflow: hidden;
+}
+#page-settings .tg-edge {
+    position: absolute;
+    inset-inline-start: 4px;
+    top: 4px;
+    box-sizing: border-box;
+    width: 140px;
+    height: 88px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 7px;
+    pointer-events: none;
+}
+/* A theme file's buttons at the tile's top right, 5 over its top and 1
+   past its end, under the pointer and while the tile is picked (91-103 and
+   136-149). A button (TileButton, 41-58) is 22 square and round, 4 after
+   what stands before it, with an edge of 1 in the steel line color on the
+   steel lift, the raised one under the pointer, its glyph in the middle in
+   the secondary text color, the primary one under the pointer, and the
+   hand pointer. */
+#page-settings .tg-file-buttons {
+    position: absolute;
+    top: -5px;
+    inset-inline-end: -1px;
+    display: none;
+}
+#page-settings .tg-item:hover .tg-file-buttons,
+#page-settings .tg-item[aria-selected="true"] .tg-file-buttons {
+    display: flex;
+}
+#page-settings .tg-file-button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin-inline-start: 4px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 11px;
+    background: var(--SteelLiftBrush);
+    color: var(--TextFillColorSecondaryBrush);
+    cursor: pointer;
+}
+#page-settings .tg-file-button:hover {
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorPrimaryBrush);
+}
+/* One face (TileFace, 19-39). The picture's window is the top 67.2. The
+   card is 11 in from three sides and 43 tall, with corners of 6 and an
+   edge of 1. In it the pill is 40 by 11 and the text line 64 by 5, each 8
+   in, the pill 8 down and the line 7 under it. The dots are 11 across, 6
+   apart, 12 in from the left and 11 up from the bottom. System's other
+   face covers the lower right half (80-85). */
+#page-settings .tg-face {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 140px;
+    height: 88px;
+}
+#page-settings .tg-face.tg-other {
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+#page-settings .tg-picture {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 140px;
+    height: 67.2px;
+    background-repeat: no-repeat;
+}
+#page-settings .tg-card {
+    position: absolute;
+    inset-inline-start: 11px;
+    inset-inline-end: 11px;
+    top: 11px;
+    box-sizing: border-box;
+    height: 43px;
+    border-width: var(--Hairline);
+    border-style: solid;
+    border-radius: 6px;
+}
+#page-settings .tg-pill {
+    width: 40px;
+    height: 11px;
+    margin-block: 8px 0; margin-inline: 8px 0;
+    border-radius: 5.5px;
+}
+#page-settings .tg-text {
+    width: 64px;
+    height: 5px;
+    margin-block: 7px 0; margin-inline: 8px 0;
+    border-radius: 2.5px;
+}
+#page-settings .tg-dots {
+    position: absolute;
+    inset-inline-start: 12px;
+    bottom: 11px;
+    display: flex;
+}
+#page-settings .tg-dot {
+    width: 11px;
+    height: 11px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+}
+#page-settings .tg-dot:last-child {
+    margin-inline-end: 0;
+}
+/* The words under a tile, each on one line and cut with an ellipsis: the
+   name 13 in the secondary text color, the primary one when picked, then
+   its look 12 in the tertiary color and its fault 12 in the wait color,
+   each 4 in (105-118). */
+#page-settings .tg-name,
+#page-settings .tg-look,
+#page-settings .tg-fault {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+#page-settings .tg-name {
+    margin-block: 6px 0; margin-inline: 4px 0;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+#page-settings .tg-item[aria-selected="true"] .tg-name {
+    color: var(--TextFillColorPrimaryBrush);
+}
+#page-settings .tg-look,
+#page-settings .tg-fault {
+    margin-block: 1px 0; margin-inline: 4px 0;
+    font-size: 12px;
+}
+#page-settings .tg-look {
+    color: var(--TextFillColorTertiaryBrush);
+}
+#page-settings .tg-fault {
+    color: var(--WaitBrush);
+}
+/* Why the picked theme is not the one showing, 13 in the secondary text
+   color, 4 in, 12 at its end and 8 under, wrapping (177-180). */
+#page-settings .tg-note {
+    margin-block: 0 8px; margin-inline: 4px 12px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+
+/* The Language row's list (SettingsPage.xaml 340-370), 210 wide at the least
+   and filling the room the row gives it. Each item's own name stands in the
+   standard body face, Galactic Basic's in Aurebesh, with the English name
+   10 after it in the standard body face and the tertiary color
+   (TextFaces.cs 84-85). The open list stands outside the page, so the
+   items' looks are not the page's alone. */
+#page-settings .st-language-fill {
+    display: flex;
+}
+#page-settings .st-language-fill > .ui-combo {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.st-language { display: inline-flex; align-items: baseline; white-space: nowrap; }
+.st-language-own { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.st-language-own.st-aurebesh { font-family: "Aurebesh", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.st-language-english {
+    margin-inline-start: 10px;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    color: var(--TextFillColorTertiaryBrush);
+}
+
+/* Community Configs (SettingsPage.xaml 1775-1855, pages/settings.js). Show
+   Legacy Workshop Configs' label is DzSubLabel (107-110): 16 in, in the sub
+   row's color. */
+#page-settings .st-label.st-sub-label {
+    margin-inline-start: 16px;
+    color: var(--SubRowTextBrush);
+}
+/* CardDescription (ControllerIcons.xaml 255-261): 13 in the tertiary text,
+   wrapping, with the line's and the account's margins (1818 and 1841). */
+#page-settings .st-card-description {
+    font-size: 13px;
+    color: var(--TextFillColorTertiaryBrush);
+    overflow-wrap: break-word;
+}
+#page-settings .st-community-line {
+    margin-block: 12px 2px; margin-inline: 20px 10px;
+}
+#page-settings .st-what-is-sent {
+    margin-block: 2px 6px; margin-inline: 20px 10px;
+}
+/* What Is Sent (1819-1839): QuietToggle (App.xaml 1113-1131), 36 tall at
+   the least, 10 at its sides, 10 in, corners 6, clear until the pointer
+   is over it, then the raised steel. The chevron is 10 by 10, 8 before
+   the words, drawn 1.4 wide in the secondary text with round ends, and
+   turned 90 while open (1827-1835). */
+#page-settings .st-quiet-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    margin: 0 10px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    font: inherit;
+    cursor: pointer;
+}
+#page-settings .st-quiet-toggle:hover {
+    background: var(--SteelRaisedBrush);
+}
+#page-settings .st-quiet-toggle .st-chevron {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-inline-end: 8px;
+    fill: none;
+    stroke: var(--TextFillColorSecondaryBrush);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#page-settings .st-quiet-toggle[aria-expanded="true"] .st-chevron {
+    transform: rotate(90deg);
+}
+/* The line of the two buttons (1843-1848): FlexLinePanel, 12 apart, its
+   lines 12 apart and 44 tall at the least, 20,2,10,4. */
+#page-settings .st-community-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    margin-block: 2px 4px; margin-inline: 20px 10px;
+}
+
+/* The Updates card's status (529-635): an item on the band's fill, its row
+   20 in at each side and 2 over and under. */
+#page-settings .st-update {
+    background: var(--SteelBandBrush);
+}
+#page-settings .st-update > .setting-row {
+    margin: 2px 20px;
+}
+/* The mark and the words, 12 before the buttons. The mark is 18 wide,
+   10 before the words, in the tertiary color, the cold color on the check
+   and the ember on the arrow. */
+#page-settings .st-update-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin-inline-end: 12px;
+}
+#page-settings .st-update-mark {
+    display: inline-flex;
+    flex: none;
+    margin-inline-end: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+}
+#page-settings .st-update-mark.st-update-cold {
+    color: var(--ColdBrush);
+}
+#page-settings .st-update-mark.st-update-ember {
+    color: var(--EmberBrush);
+}
+#page-settings .st-update-words {
+    min-width: 0;
+}
+#page-settings .st-update-version,
+#page-settings .st-update-status {
+    color: var(--TextFillColorPrimaryBrush);
+    overflow-wrap: break-word;
+}
+#page-settings .st-update-version[hidden],
+#page-settings .st-update-status[hidden] {
+    display: none;
+}
+#page-settings .st-update-name {
+    font-weight: 600;
+}
+#page-settings .st-update-number {
+    color: var(--ColdBrush);
+}
+#page-settings .st-update-status.st-update-ember {
+    color: var(--EmberTextBrush);
+}
+/* The buttons (FlexLinePanel, Gap 12, LineGap 8, EndsApart, 12 in), each
+   4 over and under, at the row's end. Install and Restart is
+   EmberAccentButton, 14 in at each side. */
+#page-settings .st-update-buttons {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px 12px;
+    margin-inline-start: 12px;
+}
+#page-settings .st-update-buttons > .ui-button {
+    margin: 4px 0;
+}
+#page-settings .st-update-buttons > .ui-button[hidden] {
+    display: none;
+}
+#page-settings .ui-button.st-update-install {
+    padding: 0 14px;
+}
+/* The download's bar (630-634, wpfui ProgressBar.xaml 10-58): 4 tall, 20
+   in at each side and 12 over the item's foot, the track and the
+   indicator each 1 in. */
+#page-settings .st-update-progress {
+    position: relative;
+    box-sizing: border-box;
+    height: 4px;
+    margin: 0 20px 12px;
+}
+#page-settings .st-update-progress[hidden] {
+    display: none;
+}
+#page-settings .st-update-progress::before {
+    content: "";
+    position: absolute;
+    inset: var(--Hairline);
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--ProgressBarBorderBrush);
+    border-radius: 1.5px;
+    background: var(--ProgressBarBackground);
+}
+#page-settings .st-update-progress-fill {
+    position: absolute;
+    inset-inline-start: var(--Hairline);
+    top: var(--Hairline);
+    bottom: var(--Hairline);
+    width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));
+    border-radius: 2px;
+    background: var(--EmberBrush);
+}

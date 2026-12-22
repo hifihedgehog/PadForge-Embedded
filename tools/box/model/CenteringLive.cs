@@ -23,7 +23,7 @@ namespace PadForge.Views
         /// a page for each pad (ForDeviceFacts), so a pad's page is loaded
         /// while the box's window shows that pad, which the page last named
         /// by NavigateToTag (CoreHost.Apply). WPF's IsLoaded is false for
-        /// every element on the box (shims/WpfShims.cs 1013). Nothing else
+        /// a page on the box (shims/WpfShims.cs). Nothing else
         /// the box compiles of PadPage reads IsLoaded.</summary>
         private new bool IsLoaded => _shownOnBox;
 

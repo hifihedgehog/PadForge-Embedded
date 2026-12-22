@@ -1,7 +1,6 @@
 // Home's card moves and the About page's version on the page's root. The
 // calls and the version run MainWindow's own lines, which MainWindowHome
-// carries (lines.json, MainWindow.Home.cs, written by
-// a script).
+// carries (lines.json, MainWindow.Home.cs).
 using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.ViewModels;

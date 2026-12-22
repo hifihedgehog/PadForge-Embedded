@@ -3,7 +3,7 @@
 // Core Audio classes (NAudio.Wasapi at v2.2.1: MMDeviceEnumerator.cs,
 // MMDeviceCollection.cs, MMDevice.cs, PropertyStore.cs, WasapiCapture.cs and
 // WasapiLoopbackCapture.cs), which make COM calls and throw on the box, so
-// the Bass Shakers' renderer found no endpoint and played nothing.
+// the Bass Shakers' renderer would find no endpoint and play nothing.
 // These classes take NAudio's names, as
 // BoundaryAudio.cs's do, and list ALSA's cards. Only the members PadForge
 // calls are declared.
@@ -53,18 +53,6 @@
 //   asks for Role.Multimedia and hears it, unless ALSA's default is on the
 //   loopback card above. What the box plays itself goes to the default for
 //   Role.Console.
-// - A loopback capture reads 32-bit integers, not the mix format's floats.
-//   The loopback card gives both ends of a pair one format, fixed by the end
-//   that starts first (aloop.c 478-496 and 1361-1363), and ALSA's default
-//   device plays through its mixing plugin (pcm/default.conf), which takes
-//   integers only, 32-bit first (src/pcm/pcm_direct.c 1230-1250). A capture
-//   that started with floats kept the default device from opening. The box
-//   plays 32-bit integers as well (AlsaOutput in BoundaryAudio.cs).
-// - The capture thread follows NAudio's (WasapiCapture.cs 206-309): it reads
-//   every half buffer, raises DataAvailable with what it read and raises
-//   RecordingStopped through the SynchronizationContext it was made on. It
-//   reads and recovers as SDL's driver does (SDL_alsa_audio.c 374-385 and
-//   501-531).
 // - An endpoint's mute is its card's own switch, which ALSA's mixer holds
 //   (AlsaMixer below). PadForge reads it to light a DualSense's mute LED after
 //   a device's mute (AudioMuteService.cs 249-261 and 380-387) and never sets
@@ -434,206 +422,6 @@ namespace NAudio.CoreAudioApi
         public object Value { get; }
     }
 
-    /// <summary>NAudio's WASAPI capture, over ALSA, in the namespace NAudio
-    /// keeps it in (WasapiCapture.cs 6-8). The constructors are the two
-    /// PadForge calls: an endpoint (AudioPassthroughService.PersonaOwnership.cs
-    /// 231, VoiceMacroService.cs 895) and an endpoint with a buffer length
-    /// (AudioBassDetector.cs 466-467).</summary>
-    public class WasapiCapture : IWaveIn
-    {
-        private readonly SynchronizationContext _syncContext;
-        private readonly MMDevice _device;
-        private readonly int _bufferMs;
-        private volatile CaptureState _state;
-        private readonly WaveFormat _mix;
-        private WaveFormat _format;
-        private IntPtr _pcm;
-        private string _pcmName;
-        private int _bufferFrames;
-        private byte[] _record;
-        private Thread _thread;
-
-        public event EventHandler<WaveInEventArgs> DataAvailable;
-
-        public event EventHandler<StoppedEventArgs> RecordingStopped;
-
-        public WasapiCapture(MMDevice captureDevice) : this(captureDevice, false, 100) { }
-
-        public WasapiCapture(MMDevice captureDevice, bool useEventSync, int audioBufferMillisecondsLength)
-        {
-            _syncContext = SynchronizationContext.Current;
-            _device = captureDevice;
-            ShareMode = AudioClientShareMode.Shared;
-            _bufferMs = audioBufferMillisecondsLength;
-            _mix = captureDevice.AudioClient.MixFormat;
-        }
-
-        public AudioClientShareMode ShareMode { get; set; }
-
-        public CaptureState CaptureState => _state;
-
-        /// <summary>The mix format, as NAudio's (WasapiCapture.cs 99-109), or
-        /// for a loopback capture the same rate and channels in 32-bit
-        /// integers.</summary>
-        public virtual WaveFormat WaveFormat
-        {
-            get => _format ??= Loopback ? new WaveFormat(_mix.SampleRate, 32, _mix.Channels) : _mix;
-            set => _format = value;
-        }
-
-        private bool Loopback => (GetAudioClientStreamFlags() & AudioClientStreamFlags.Loopback) != 0;
-
-        /// <summary>The flags NAudio's capture asks for. A loopback capture
-        /// adds Loopback (WasapiCapture.cs 173-177, WasapiLoopbackCapture.cs
-        /// 41-47).</summary>
-        protected virtual AudioClientStreamFlags GetAudioClientStreamFlags()
-            => AudioClientStreamFlags.AutoConvertPcm | AudioClientStreamFlags.SrcDefaultQuality;
-
-        /// <summary>NAudio's start (WasapiCapture.cs 182-195), which leaves the
-        /// state Starting when the device fails to open.</summary>
-        public void StartRecording()
-        {
-            if (_state != CaptureState.Stopped) throw new InvalidOperationException("Previous recording still in progress");
-            _state = CaptureState.Starting;
-            Open();
-            _thread = new Thread(CaptureThread) { IsBackground = true, Name = "box capture" };
-            _thread.Start();
-        }
-
-        public void StopRecording()
-        {
-            if (_state != CaptureState.Stopped) _state = CaptureState.Stopping;
-        }
-
-        public void Dispose()
-        {
-            StopRecording();
-            _thread?.Join();
-            _thread = null;
-            if (_pcm != IntPtr.Zero)
-            {
-                Alsa.snd_pcm_close(_pcm);
-                _pcm = IntPtr.Zero;
-            }
-        }
-
-        /// <summary>Opens the device once, as NAudio sets up its client once
-        /// (WasapiCapture.cs 117-170).</summary>
-        private void Open()
-        {
-            if (_pcm != IntPtr.Zero) return;
-            bool loopback = Loopback;
-            WaveFormat format = WaveFormat;
-            string name = loopback ? (_device.DataFlow == DataFlow.Render ? _device.LoopbackPcm : null)
-                : _device.DataFlow == DataFlow.Capture ? AlsaEndpoints.OpenName(_device) : null;
-            if (name == null)
-                throw new PlatformNotSupportedException(loopback
-                    ? "The box cannot capture what plays on " + _device.FriendlyName + "."
-                    : _device.FriendlyName + " is not a capture endpoint.");
-            int err = Alsa.snd_pcm_open(out IntPtr pcm, name, Alsa.StreamCapture, Alsa.NonBlock);
-            if (err < 0)
-            {
-                if (!loopback) AlsaEndpoints.Failed(_device.ID);
-                throw new IOException("ALSA could not open " + name + ": " + Alsa.Error(err));
-            }
-            err = Alsa.snd_pcm_set_params(pcm, Alsa.FormatOf(format), Alsa.AccessRwInterleaved, (uint)format.Channels,
-                (uint)format.SampleRate, 1, (uint)Math.Max(1, _bufferMs) * 1000);
-            nuint bufferFrames = 0, periodFrames = 0;
-            if (err >= 0) err = Alsa.snd_pcm_get_params(pcm, out bufferFrames, out periodFrames);
-            if (err >= 0 && bufferFrames == 0) err = -Alsa.EInval;
-            if (err < 0)
-            {
-                Alsa.snd_pcm_close(pcm);
-                throw new IOException("ALSA could not set up " + name + ": " + Alsa.Error(err));
-            }
-            _pcm = pcm;
-            _pcmName = name;
-            _bufferFrames = (int)bufferFrames;
-            _record = new byte[_bufferFrames * format.BlockAlign];
-        }
-
-        private void CaptureThread()
-        {
-            Exception exception = null;
-            try
-            {
-                DoRecording();
-            }
-            catch (Exception e)
-            {
-                exception = e;
-            }
-            finally
-            {
-                Alsa.snd_pcm_drop(_pcm);
-            }
-            _thread = null;
-            _state = CaptureState.Stopped;
-            RaiseRecordingStopped(exception);
-        }
-
-        private void DoRecording()
-        {
-            Check(Alsa.snd_pcm_prepare(_pcm));
-            Check(Alsa.snd_pcm_start(_pcm));
-            // Half the buffer between reads (WasapiCapture.cs 233-235).
-            int sleep = Math.Max(1, (int)((long)_bufferFrames * 1000 / _format.SampleRate / 2));
-            if (_state == CaptureState.Starting) _state = CaptureState.Capturing;
-            while (_state == CaptureState.Capturing)
-            {
-                Thread.Sleep(sleep);
-                if (_state != CaptureState.Capturing) break;
-                ReadNext();
-            }
-        }
-
-        /// <summary>Everything the device holds, raised as NAudio's
-        /// ReadNextPacket raises it (WasapiCapture.cs 272-309), with a full
-        /// buffer raised on its own first.</summary>
-        private void ReadNext()
-        {
-            int frameBytes = _format.BlockAlign, at = 0;
-            while (true)
-            {
-                long avail = (long)Alsa.snd_pcm_avail(_pcm);
-                if (avail < 0)
-                {
-                    Check(Alsa.Recover(_pcm, (int)avail));
-                    break;
-                }
-                if (avail == 0) break;
-                if (at == _record.Length)
-                {
-                    DataAvailable?.Invoke(this, new WaveInEventArgs(_record, at));
-                    at = 0;
-                }
-                int room = (_record.Length - at) / frameBytes;
-                long rc = (long)Alsa.snd_pcm_readi(_pcm, ref _record[at], (nuint)Math.Min(avail, room));
-                if (rc == -Alsa.EAgain) break;
-                if (rc < 0)
-                {
-                    Check(Alsa.Recover(_pcm, (int)rc));
-                    break;
-                }
-                at += (int)rc * frameBytes;
-            }
-            DataAvailable?.Invoke(this, new WaveInEventArgs(_record, at));
-        }
-
-        private void Check(int err)
-        {
-            if (err < 0) throw new IOException("ALSA failed on " + _pcmName + ": " + Alsa.Error(err));
-        }
-
-        private void RaiseRecordingStopped(Exception e)
-        {
-            var handler = RecordingStopped;
-            if (handler == null) return;
-            if (_syncContext == null) handler(this, new StoppedEventArgs(e));
-            else _syncContext.Post(_ => handler(this, new StoppedEventArgs(e)), null);
-        }
-    }
-
     /// <summary>Windows' endpoint notices, for the clients PadForge registers:
     /// the microphone rows (InputManager.Step1.UpdateDevices.cs 2965-3008), the
     /// kept endpoint names (AudioMuteService.cs 198-205) and the bass detector,
@@ -1000,20 +788,5 @@ namespace BoxModel
         internal static int Register(IMMNotificationClient client) => new MMDeviceEnumerator().RegisterEndpointNotificationCallback(client);
 
         internal static int Unregister(IMMNotificationClient client) => new MMDeviceEnumerator().UnregisterEndpointNotificationCallback(client);
-    }
-}
-
-namespace NAudio.Wave
-{
-    /// <summary>NAudio's loopback capture, which hears what plays on a
-    /// playback endpoint. PadForge calls it with an endpoint
-    /// (HapticToneService.cs 1572, WiiSpeakerService.cs 513,
-    /// AudioPassthroughService.cs 604).</summary>
-    public class WasapiLoopbackCapture : WasapiCapture
-    {
-        public WasapiLoopbackCapture(MMDevice captureDevice) : base(captureDevice) { }
-
-        protected override AudioClientStreamFlags GetAudioClientStreamFlags()
-            => AudioClientStreamFlags.Loopback | base.GetAudioClientStreamFlags();
     }
 }

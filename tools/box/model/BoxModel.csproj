@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The pad page's view models for the box's page, and the channel that
-       carries their state to it (Channel.cs, Graph.cs, ../PROTOCOL.md).
-       BoxBridge references this project, and its box command runs the
-       view models when its model option is given (Host.cs).
+       carries their state to it (Channel.cs, Graph.cs). The core check
+       (../corecheck) references this project, and its serve option runs the
+       view models as the box (CoreHost.cs).
 
        The view models are PadForge's own files. build.sh takes them from a
        git archive of a pinned PadForge commit: the files closure.txt names
@@ -25,9 +25,9 @@
     <RespectAlreadyAssignedItemCulture>true</RespectAlreadyAssignedItemCulture>
     <!-- PadForge.App.csproj line 29 drops the same warnings. -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
-    <!-- PadForge.App.csproj line 16: the version is SharedVersion.cs's
-         (closure.txt), which PadForge.App links (line 363) and BuildIdentity
-         reads (UpdateService.cs 40-41), not the SDK's 1.0.0. -->
+    <!-- PadForge.App.csproj line 16: the version is SharedVersion.cs's, in
+         this folder, which BuildIdentity reads (UpdateService.cs 40-41), not
+         the SDK's 1.0.0. -->
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>

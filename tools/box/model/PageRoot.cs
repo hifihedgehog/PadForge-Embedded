@@ -1,6 +1,6 @@
 // The page's root: the parts of PadForge's window the page shows, under the
-// names the page reads. Each part is PadForge's own
-// view model, the one MainWindow binds:
+// names the page reads. Each part is PadForge's own view model, the one
+// MainWindow binds:
 // - Main: the MainViewModel, cut to the members the sidebar, the status line
 //   and the engine's block read.
 // - Devices: MainViewModel.Devices, the Devices page (DevicesPage's
@@ -260,9 +260,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>Sets a page connection's writer. MainViewModel goes out cut
     /// to <see cref="MainMembers"/>, since its Pads hold every slot's
     /// PadViewModel. DashboardViewModel goes out without RemoteLink, the
-    /// Remote Link page's model, which the page has no view of: on the Pi
-    /// 400 it was 560,322 bytes, 989 objects and 1.5 s of the 1.9 s write.
-    /// The calls follow, by class.</summary>
+    /// Remote Link page's model, which the page has no view of: on a Pi 400 it
+    /// was 560,322 bytes, 989 objects and 1.5 s of the 1.9 s write. The calls
+    /// follow, by class.</summary>
     public void Configure(GraphWriter gw)
     {
         gw.Only[typeof(MainViewModel)] = MainMembers;
@@ -544,17 +544,15 @@ public sealed class LiveRoot
 /// which PadForge's markup reads as a static.</summary>
 public sealed class CatalogRoot
 {
-    // The box leaves out the step types that need the
-    // PC. Run Program, System Volume and App Volume act on the PC itself.
-    // The
+    // The box leaves out the step types that need the PC the game runs on.
+    // Run Program, System Volume and App Volume act on the PC itself. The
     // Crosshair sits over the game on the PC's display and the Magnifier
-    // must see that display. The Recenter, Fix
-    // Position, Limit Region and Move to Screen Position steps place the
-    // pointer on the PC's screen, and Pointer Mode Set and
-    // Cycle switch to modes that do. The Touchpad Overlay, the Screen
-    // Overlay and the Touch Controller draw over the game on the PC's
-    // screen, and the box is headless. The others
-    // go out in PadForge's order.
+    // must see that display. The Recenter, Fix Position, Limit Region and Move
+    // to Screen Position steps place the pointer on the PC's screen, and
+    // Pointer Mode Set and Cycle switch to modes that do. The Touchpad
+    // Overlay, the Screen Overlay and the Touch Controller draw over the game
+    // on the PC's screen, and the box is headless. The others go out in
+    // PadForge's order.
     static readonly HashSet<MacroActionType> PcOnly = new()
     {
         MacroActionType.RunProgram, MacroActionType.SystemVolume, MacroActionType.AppVolume,

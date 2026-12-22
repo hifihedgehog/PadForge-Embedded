@@ -243,6 +243,72 @@ static bool axes_are(SDL_Joystick *j, int a, int b, int c, int d, int e)
            SDL_GetJoystickAxis(j, 3) == d && SDL_GetJoystickAxis(j, 4) == e;
 }
 
+/* Whether one joystick has these IDs, 1.5 s from now. */
+static bool one_stays(uint16_t vendor, uint16_t product)
+{
+    int n = 0, count = 0;
+    UNTIL(false, 1500);
+    SDL_JoystickID *all = SDL_GetJoysticks(&n);
+    for (int i = 0; i < n; i++)
+        count += SDL_GetJoystickVendorForID(all[i]) == vendor && SDL_GetJoystickProductForID(all[i]) == product;
+    SDL_free(all);
+    printf("  %d joystick%s with its IDs\n", count, count == 1 ? "" : "s");
+    return count == 1;
+}
+
+/* Report 1: the ID, five bends of 6 bits, two bits, four buttons and four
+   tracking slots with no light in them, the most significant bit first
+   (SDL_hidapi_p5glove_proto.h). One finger is bent, or none with -1. */
+static void send_glove(int finger, uint64_t bend, uint64_t buttons)
+{
+    uint64_t head = 1ULL << 56 | buttons << 20 | 0x8888ULL << 4 | (finger < 0 ? 0 : bend << (50 - 6 * finger));
+    fprintf(board, "send");
+    for (int i = 0; i < 24; i++)
+        fprintf(board, " %x", i < 8 ? (unsigned)(head >> (56 - 8 * i)) & 0xFF : 0);
+    fprintf(board, "\n");
+}
+
+/* SDL's own driver would make a joystick of each of the glove's two
+   interfaces, and later than the reader does. */
+static void check_p5glove(const char *device, int interface)
+{
+    static const char name[] = "P5 Glove";
+    static const int bends[][2] = { { 63, 32767 }, { 0, -32768 }, { 32, 519 } };
+    char what[64];
+    SDL_Joystick *j = come(device, name, 0x0D7F, 0x0100, interface, 5, 4);
+    if (!j)
+        return;
+    check(axes_are(j, 0, 0, 0, 0, 0) && none(j), "in the middle before its first report");
+    check(one_stays(0x0D7F, 0x0100), "one joystick");
+    for (int finger = 0; finger < 5; finger++)
+        for (int i = 0; i < 3; i++) {
+            int a[5] = { -32768, -32768, -32768, -32768, -32768 };
+            a[finger] = bends[i][1];
+            send_glove(finger, (uint64_t)bends[i][0], 0);
+            snprintf(what, sizeof what, "finger %d bent by %d", finger + 1, bends[i][0]);
+            check(UNTIL(axes_are(j, a[0], a[1], a[2], a[3], a[4]) && none(j), 1000), what);
+        }
+    for (int button = 0; button < 4; button++) {
+        fprintf(board, "send 8");
+        for (int i = 1; i < 24; i++)
+            fprintf(board, " %x", 0x55);
+        fprintf(board, "\n");
+        send_glove(-1, 0, 1ULL << button);
+        snprintf(what, sizeof what, "button %d after a report of another kind", button + 1);
+        check(UNTIL(only(j, button), 1000), what);
+    }
+    SDL_CloseJoystick(j);
+    j = SDL_OpenJoystick(named(name));
+    SDL_UpdateJoysticks();
+    check(only(j, 3) && axes_are(j, -32768, -32768, -32768, -32768, -32768), "the same after the joystick is opened again");
+    SDL_CloseJoystick(j);
+    SDL_SetHint("SDL_JOYSTICK_HIDAPI", "0");
+    SDL_UpdateJoysticks();
+    SDL_SetHint("SDL_JOYSTICK_HIDAPI", "1");
+    check(one_stays(0x0D7F, 0x0100), "one again after SDL's drivers were off");
+    leave(SDL_OpenJoystick(named(name)), name, "SDL_JOYSTICK_HIDAPI");
+}
+
 /* The reply is the capture's until a line changes it: no steering unit,
    0A0D, and a resistance of 040F. */
 static void check_tacx(const char *device, const char *name, uint16_t product, int length)
@@ -400,6 +466,13 @@ int main(int argc, char **argv)
     }
     if (wanted(argc, argv, "prodikeys"))
         check_prodikeys();
+    if (wanted(argc, argv, "p5glove")) {
+        check_p5glove("p5glove1", 1);
+        printf("in packets of 8 bytes, ");
+        check_p5glove("p5glove0 dummy_udc.1 8", 0);
+        printf("in packets of 16 bytes, ");
+        check_p5glove("p5glove1 dummy_udc.1 10", 1);
+    }
     SDL_Quit();
     printf("%d passed, %d failed\n", passed, failed);
     return failed != 0;

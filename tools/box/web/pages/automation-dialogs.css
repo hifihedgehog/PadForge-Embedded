@@ -1,0 +1,56 @@
+/* The dialogs Automation opens, drawn by pages/automation-dialogs.js in the
+   window of pages/profiles.css (Views/PickDevicesDialog.xaml,
+   NetworkAssistantDialog.xaml, NetworkPortDialog.xaml and
+   AnswerPairDialog.xaml at bb59658c8). */
+
+/* A TextBox (App.xaml 1616-1619): its padding TextControlThemePadding
+   (wpfui Variables.xaml 32: 10, 8, 10, 7) and the text view's 2 at each
+   side. */
+.pad-kit .text-box.ad-box { box-sizing: border-box; min-width: 0; padding: 8px 12px 7px; }
+.pad-kit .text-box.ad-box[data-fills] { flex: 1 1000000000 0px; }
+/* A line at 13 in the secondary text. */
+.ad-note { color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* What a dialog did not take, at the control column, 160 in and 4 under
+   the row, 13 in the wait color (NetworkPortDialog.xaml 31-32,
+   NetworkAssistantDialog.xaml 45-46). */
+.ad-error { margin-block: 4px 0; margin-inline: 160px 0; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* Pick Devices, 520 wide (PickDevicesDialog.xaml 9), a check for each
+   device, 4 over and under it (32). */
+.pad-kit.pr-dialog.ad-pick { width: 520px; }
+.ad-pick-row { margin: 4px 0; }
+.ad-pick-row > .ui-check { max-width: 100%; white-space: normal; }
+
+/* Port's box, 100 wide, its digits at the right in figures of one width
+   (NetworkPortDialog.xaml 27). */
+.pad-kit .text-box.ad-port-box { width: 100px; text-align: end; font-variant-numeric: tabular-nums; }
+
+/* Add a Network Assistant, 600 wide (NetworkAssistantDialog.xaml 8). The
+   key's box and the line's each fill the row up to Copy, 10 after them
+   (51-62 and 77-88), and the rows stand 14 apart. The assistant's list is
+   180 wide, 12 after its word, with its hint 12 after it (63-76). The line
+   is 12 and wraps in its box, and its hint stands 10 under it (82-90). */
+.pad-kit.pr-dialog.ad-net { width: 600px; }
+.ad-line { display: flex; align-items: center; }
+.ad-line > .text-box { flex: 1 1 0; }
+.ad-under { margin-top: 14px; }
+.ui-button.pr-dlg-button.ad-copy { flex: none; min-height: 36px; margin-inline-start: 10px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+.ad-for { flex: none; margin-inline-end: 12px; }
+.ad-host { flex: none; width: 180px; }
+.ad-for-hint { flex: 1 1 0; min-width: 0; margin-inline-start: 12px; }
+.pad-kit .text-box.ad-paste { display: block; overflow: hidden; resize: none; font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ad-hint { margin-top: 10px; }
+
+/* Pair a Device, 420 wide (AnswerPairDialog.xaml 7): the QR code, 174
+   square and drawn dot for dot (31-33), the address 14 under it (38-39),
+   the six digits 8 under that, 30 SemiBold in the link's lighter ember
+   with 6 after each (42-55), and until when they work 6 under them (56),
+   in the note's look (DialogNote, Dialogs.xaml 147-151). */
+.pad-kit.pr-dialog.ad-answer { width: 420px; }
+.ad-qr { display: block; width: 174px; height: 174px; image-rendering: pixelated; }
+.ad-open { margin-top: 14px; overflow-wrap: break-word; }
+.ad-digits { display: flex; margin-top: 8px; color: var(--LinkHoverBrush); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre; }
+.ad-digits > span { margin-inline-end: 6px; }
+.ad-until, .ad-state { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.ad-until { margin-top: 6px; }
+.ad-typed-closed > .ad-state { margin-top: 14px; }

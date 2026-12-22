@@ -17,7 +17,7 @@
 .pf-formula .pf-label {
     grid-column: 1;
     align-self: center;
-    margin-right: 10px;
+    margin-inline-end: 10px;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
     line-height: normal;
@@ -36,7 +36,7 @@
     align-items: center;
     min-width: 0;
 }
-.pf-formula .pf-boxline > .quiet-reset { flex: none; margin-left: 6px; }
+.pf-formula .pf-boxline > .quiet-reset { flex: none; margin-inline-start: 6px; }
 
 /* The box (1798-1804): WPF-UI's TextBox (TextBox.xaml 25-120 at 4.3.0),
    34 tall at the least with 8 by 4 inside, its text 14 in tabular figures,
@@ -47,12 +47,12 @@
    ember, EmberTheme.cs 105). WPF's text view stands 2 inside the padding
    on each side, room for the bidi caret (TextBoxView.cs 35-36,
    CaretElement.cs 1170), so the text starts 8 + 2 in. The line of 1 is a
-   hairline (web/README.md). The foot of 2 is a second Border laid over
-   the line's foot (TextBox.xaml 84-98), and WPF rounds both to whole
-   device pixels (Border.cs 259-263 and 410-412, UIElement.cs 1079-1101).
-   Here the border's own foot takes the accent and a shadow inside it
-   adds the rest of the 2. This is the page's copy of the TextBox until
-   the shared one lands. */
+   hairline (--Hairline, shell/shell.css). The foot of 2 is a second
+   Border laid over the line's foot (TextBox.xaml 84-98), and WPF rounds
+   both to whole device pixels (Border.cs 259-263 and 410-412,
+   UIElement.cs 1079-1101). Here the border's own foot takes the accent
+   and a shadow inside it adds the rest of the 2. This is this page's own
+   copy of the TextBox. */
 .pf-formula .pf-box {
     flex: 1 1 auto;
     min-width: 0;
@@ -120,7 +120,7 @@
    figures, 3 after it and 3 under it. */
 .pf-formula .pf-chip {
     min-width: 28px;
-    margin: 0 3px 3px 0;
+    margin-block: 0 3px; margin-inline: 0 3px;
     padding: 2px 6px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -142,7 +142,7 @@
 /* FormulaPresetStyle (2002-2006) on the plain Button: 8 by 3 inside, its
    words 12, 4 after it and 3 under it. */
 .pf-formula .pf-recipe {
-    margin: 0 4px 3px 0;
+    margin-block: 0 3px; margin-inline: 0 4px;
     padding: 3px 8px;
     font-size: 12px;
 }

@@ -10,8 +10,7 @@
 // PadForge's files name NAudio's classes through the using lines at their top.
 // C# looks through the namespaces around a line before it looks there, so the
 // two classes below, in PadForge's own namespace, are the ones PadForge's lines
-// take. The classes of the same names in BoundaryAudioEndpoints.cs, one reader
-// to a device, have no caller left.
+// take.
 //
 // Why the box's process shares and ALSA does not. ALSA's own plugin for this is
 // dsnoop. It takes a hardware device alone (src/pcm/pcm_dsnoop.c 571-574 at

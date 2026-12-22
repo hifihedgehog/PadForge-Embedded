@@ -2,9 +2,8 @@
 // fastest of its levels up to Responsive, 1000 Hz, whose passes take at most
 // 0.5 percent of the whole processor (PollingRateLevels.cs 63-101 at
 // ac1b8cc8a), a budget for a PC that runs games beside PadForge. The box runs
-// nothing beside it, so the box's budget is half
-// of one core for the pass work, with a rate set by hand as the user's
-// override.
+// nothing beside it, so its budget is half of one core for the pass work, and
+// a rate set by hand overrides the pick.
 // PadForge's Pick and Fits take the budget as a share of all logical
 // processors together (SharePercent and Fits, lines 70-85), so the box passes
 // half of one of them: 12.5 percent on a four-core board. The box's copies of

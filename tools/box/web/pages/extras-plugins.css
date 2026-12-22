@@ -1,0 +1,230 @@
+/* The Extras page's Plugins (Views/ExtrasPage.xaml 3584-3806,
+   Views/PluginSettingsView.xaml and Controls/PluginPad.cs at bb59658c8),
+   drawn by pages/extras-plugins.js. */
+
+/* PluginsSection (3657-3660): the card title 26 under the status card. */
+#page-extras .ex-pl-section {
+    margin-top: 26px;
+}
+/* Each plugin's FoldList (3711 and 3744): 12 under what is over it. */
+#page-extras .ex-pl-list {
+    margin-top: 12px;
+    --Gap: 0px;
+}
+
+/* PluginLine (3592-3656): a line 66 tall at the least, 20 at its start and
+   10 at its end. The name at 14 SemiBold and, 2 under it, the state at 13,
+   open or closed, both 10 from the line's edges and 12 before its end. Then
+   the buttons and the switch, and the chevron in the last 30. */
+#page-extras .ex-pl-line {
+    --HeaderMinHeight: 66px;
+    --Padding: 20px 10px;
+}
+#page-extras .ex-pl-line > .fold-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 30px;
+    grid-template-rows: auto auto;
+    align-content: center;
+}
+#page-extras .ex-pl-line > .fold-line > .fold-icon,
+#page-extras .ex-pl-line > .fold-line > .fold-hint {
+    display: none;
+}
+#page-extras .ex-pl-line > .fold-line > .fold-header {
+    grid-area: 1 / 1;
+    top: 0;
+    margin-block: 10px 0;
+    margin-inline: 0 12px;
+}
+#page-extras .ex-pl-line > .fold-line > .fold-summary {
+    display: block;
+    grid-area: 2 / 1;
+    top: 0;
+    margin-block: 2px 10px;
+    margin-inline: 0 12px;
+    overflow-wrap: break-word;
+}
+#page-extras .ex-pl-line > .fold-line > .fold-end {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+}
+#page-extras .ex-pl-line > .fold-line > .fold-chevron {
+    grid-area: 1 / 3 / 3 / 4;
+    place-self: center;
+}
+#page-extras .ex-pl-line > .fold-line > .fold-end > .ex-pl-end {
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+#page-extras .ex-pl-end > .quiet-reset {
+    margin-inline-start: 8px;
+}
+#page-extras .ex-pl-open {
+    margin-inline-end: 12px;
+}
+/* What the line opens (3638-3641): under a hairline, 20 in at its start, 12
+   at its end and 14 over its foot. */
+#page-extras .ex-pl-line > .fold-body {
+    padding-block: 0 14px;
+    padding-inline: 20px 12px;
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+#page-extras .ex-pl-foot {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 10px;
+}
+
+/* Replay's rows (3764-3806): the recording's name and the position at 13 in
+   the secondary color with tabular figures, the position 18 after Stop, and
+   Play and Stop 80 wide at the least, 10 apart. */
+#page-extras .ex-pl-said {
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
+}
+#page-extras .ex-pl-play {
+    min-width: 80px;
+}
+#page-extras .ex-pl-stop {
+    margin-inline-start: 10px;
+}
+#page-extras .ex-pl-at {
+    margin-inline-start: 18px;
+}
+
+/* PluginSettingsView's rows. The name 260 wide in ember while its value is
+   not the default (PluginLabel, 28-41). A slider 200 wide and its value 10
+   after it, 56 wide at the least (103-119). A choice 34 tall at the least
+   (121-131). A switch's words under its row from the control column
+   (PluginNote, 53-65), 4 into the row and 10 over the next. */
+#page-extras .ex-pl-label.changed {
+    color: var(--EmberTextBrush);
+}
+#page-extras .ex-pl-slider {
+    width: 200px;
+}
+#page-extras .ex-pl-number {
+    min-width: 56px;
+    margin-inline-start: 10px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .ex-pl-choice {
+    min-height: 34px;
+}
+#page-extras .ex-pl-note {
+    margin-block: -4px 10px;
+    margin-inline: 272px 12px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+
+/* By Hand's row (252-326): from the control column, the pads 26 apart and 8
+   over and under, each name 8 under its pad, then the sliders, 140 wide with
+   names 96 wide and 4 apart, and 4 under them the toggles, four to a line of
+   one width, 6 apart. A window too small for them cuts them at the card's
+   inner edge, as WPF clips a panel wider than its slot. */
+#page-extras .ex-pl-compact {
+    display: flex;
+    align-items: flex-start;
+    margin-inline-start: 272px;
+    overflow-x: clip;
+}
+#page-extras .ex-pl-pad-box {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    margin-block: 8px;
+    margin-inline: 0 26px;
+}
+#page-extras .ex-pl-pad-name {
+    margin-top: 8px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+#page-extras .ex-pl-side {
+    flex: none;
+    margin-block: 8px;
+}
+#page-extras .ex-pl-side-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+}
+#page-extras .ex-pl-side-name {
+    flex: none;
+    width: 96px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+#page-extras .ex-pl-side-row > .ui-slider {
+    width: 140px;
+}
+#page-extras .ex-pl-toggles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: max-content;
+    margin-top: 4px;
+}
+#page-extras .ex-pl-toggle {
+    min-width: 56px;
+    min-height: 30px;
+    margin-block: 0 6px;
+    margin-inline: 0 6px;
+    padding: 0 8px;
+    font-size: 13px;
+}
+
+/* PluginPad.OnRender (146-161): the frame with corners of 6, in ember while
+   the keyboard is on it, the cross from edge to edge, and the dot. X is -100
+   at the left and 100 at the right (48-50) in every language here. */
+#page-extras .ex-pl-pad {
+    position: relative;
+    box-sizing: border-box;
+    width: 116px;
+    height: 116px;
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 6px;
+    background: var(--CardBackgroundFillColorSecondaryBrush);
+    cursor: crosshair;
+    direction: ltr;
+    outline: none;
+    touch-action: none;
+}
+#page-extras .ex-pl-pad:focus {
+    border-color: var(--EmberBrush);
+}
+#page-extras .ex-pl-pad > span {
+    position: absolute;
+    pointer-events: none;
+}
+#page-extras .ex-pl-cross-y {
+    top: 0;
+    bottom: 0;
+    left: 57px;
+    width: 1px;
+    background: var(--SteelLineSoftBrush);
+}
+#page-extras .ex-pl-cross-x {
+    top: 57px;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: var(--SteelLineSoftBrush);
+}
+#page-extras .ex-pl-dot {
+    width: 12px;
+    height: 12px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    background: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-pl-dot.off {
+    background: var(--EmberBrush);
+}

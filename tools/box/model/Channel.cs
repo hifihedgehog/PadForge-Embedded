@@ -1,6 +1,5 @@
 // The box's side of one page connection: the messages
-// tools/box/web/data/model.js reads and sends, as that file sets
-// them down.
+// tools/box/web/data/model.js reads and sends.
 //
 // Box to page: { op: "graph", root } once, then { op: "change", id, prop,
 // value } for each member that changed. Page to box: { op: "set", id, prop,
@@ -14,9 +13,9 @@
 // after each message from the page (Receive does) and once per pass of
 // PadForge's UI timer (InputService.cs 40 and 2599-2604, 33 ms).
 //
-// Two filters. A scalar member whose value equals the
+// Two filters, F1 and F2 below. F1: a scalar member whose value equals the
 // last value this connection sent for it is not sent again, except as the
-// answer to a set. And the connection keeps the graph the page holds, as the
+// answer to a set. F2: the connection keeps the graph the page holds, as the
 // ids each sent member mentions: right after a change that dropped a mention,
 // it sweeps that graph from the root and forgets every object the page can no
 // longer reach. A forgotten object gets no changes, and a later mention writes
@@ -579,7 +578,7 @@ public sealed class Connection : IDisposable
     }
 
     /// <summary>True when the event came on another thread than the
-    /// owner's, after posting <paramref name="again"/> to the owner's.</summary>
+    /// connection's, after posting <paramref name="again"/> to that one.</summary>
     bool PostedToOwner(object sender, string member, Action again)
     {
         if (_post == null || System.Threading.Thread.CurrentThread == _owner) return false;

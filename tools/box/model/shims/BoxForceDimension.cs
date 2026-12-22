@@ -17,6 +17,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using PadForge.Common.Input.KeyboardScreens;
 
@@ -35,19 +36,30 @@ namespace PadForge.Common.Input.Falcon
         /// System32.</summary>
         static readonly string[] s_systemFolders = { "/usr/local/lib", "/usr/lib/aarch64-linux-gnu", "/usr/lib" };
 
+        /// <summary>Where the box keeps a copy of each library the user chose
+        /// (PageRoot.Falcon.cs).</summary>
+        internal static string KeptFolder => Path.Combine(AppContext.BaseDirectory, "force-dimension");
+
         /// <summary>Every copy that exists, in load order: the one the user
-        /// chose, then any the system holds, the newest name first
-        /// (ForceDimensionCatalog.Candidates, 33-60).</summary>
+        /// chose, then those chosen before it, then any the system holds, the
+        /// newest name first in each folder
+        /// (ForceDimensionCatalog.Candidates, 33-60). PadForge keeps the
+        /// library it runs when a later choice does not load
+        /// (FalconRuntime.cs 138-171), so the box finds that one again when it
+        /// starts anew. An earlier choice that is no library for this
+        /// processor is left out.</summary>
         internal static List<string> Candidates(string picked)
         {
             var list = new List<string>();
             if (!string.IsNullOrWhiteSpace(picked) && File.Exists(picked)) list.Add(picked);
-            foreach (string folder in s_systemFolders)
+            string kept = KeptFolder;
+            foreach (string folder in s_systemFolders.Prepend(kept))
             {
                 try
                 {
                     if (!Directory.Exists(folder)) continue;
                     var found = new List<string>(Directory.EnumerateFiles(folder, FileNameStart + "*"));
+                    if (folder == kept) found.RemoveAll(f => f == picked || KindOf(f).Length != 0);
                     found.Sort((a, b) => string.CompareOrdinal(b, a));
                     list.AddRange(found);
                 }

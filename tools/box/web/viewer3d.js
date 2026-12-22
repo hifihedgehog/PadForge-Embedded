@@ -28,15 +28,21 @@
 //   onPickBoundsChanged()        set by the host. Called once for a frame
 //                that draws the model elsewhere at the same size
 //                (TrackWhereTheModelIsDrawn, 1936-1942).
-//   onAnnotationChipNavigate, onAnnotationsToggled, annotationsEnabled:
-//                the annotation overlay's members, set by the host.
+//   setAnnotationsEnabled(on)    the legend on or off, as the host
+//                pushes the pad's AnnotationOverlayEnabled when it binds
+//                (AnnotationsEnabled, ControllerModelView.Annotations.cs
+//                76-109). annotationsEnabled reads it.
+//   onAnnotationChipNavigate(target)  set by the host. Called when a
+//                legend chip is clicked, with its row's target.
+//   onAnnotationsToggled(on)     set by the host. Called when the legend's
+//                toggle is clicked, with the legend's new state.
 // The host must be a positioned element. The view fills it with a canvas.
 //
-// BoxModel3D.create(canvas, key, { ready, failed, asStill }) is the
-// earlier interface: it returns { pose(p), resize(), dispose() }. Without
-// asStill it draws the controller page's view of the model key and poses
-// it from p, { lx, ly, rx, ry, lt, rt, lit }, until the Mappings page moves
-// to view(). It takes a left drag or one finger as a turn of the model and
+// BoxModel3D.create(canvas, key, { ready, failed, asStill }) draws one
+// model on a canvas of the caller's and returns { pose(p), resize(),
+// dispose() }. Without asStill it draws the controller page's view of the
+// model key and poses it from p, { lx, ly, rx, ry, lt, rt, lit }, with no
+// pad bound. It takes a left drag or one finger as a turn of the model and
 // no other input. With asStill it draws a Home card's moving model
 // (LiveStage, LiveModelInstance), whose pose(p) takes a StagePose,
 // { leftX, leftY, rightX, rightY, leftPull, rightPull, held, leftTouch,
@@ -82,7 +88,7 @@
 
     // The theme keys EmberTheme pins to its accent: SystemAccentColorPrimary
     // (EmberTheme.cs 105), AccentFillColorDefaultBrush (118) and
-    // AccentButtonBackground (363). The shell carries the accent as
+    // AccentButtonBackground (363). The page's shell carries the accent as
     // --AccentFillColorDefaultBrush (shell/shell.css 152).
     var ACCENT_KEYS = ["SystemAccentColorPrimary", "AccentFillColorDefaultBrush", "AccentButtonBackground"];
 
@@ -96,9 +102,11 @@
         "Paddle3", "Paddle4", "LeftGrip", "RightGrip", "LeftTouchpadClick", "RightTouchpadClick"];
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
-    var WORDS = {
-        Pad_ResetView: "Reset View"                  // 3800
-    };
+    var WORDS = BoxWords({
+        Pad_Colorway: "Colorway",                    // 3799
+        Pad_ResetView: "Reset View",                 // 3800
+        Pad_ToggleAnnotations: "Mapping Annotations" // 3801
+    });
 
     // High-churn readouts the view never draws (OnVmPropertyChanged, 272-281).
     var IGNORED = { GyroLiveRatePitch: 1, GyroLiveRateYaw: 1, GyroLiveRateRoll: 1, AccelLiveX: 1, AccelLiveY: 1, AccelLiveZ: 1 };
@@ -436,7 +444,7 @@
     // The accent
     // ---------------------------------------------------------------
 
-    // A theme color the shell carries, as [a, r, g, b] bytes, or
+    // A theme color the page's shell carries, as [a, r, g, b] bytes, or
     // null. EmberTheme pins all three accent keys to one color, which the
     // shell names --AccentFillColorDefaultBrush.
     function themeColor(key) {
@@ -460,6 +468,37 @@
     // ResolveAccentColor (504-513).
     function resolveAccentColor() { return themeColor("AccentFillColorDefaultBrush") || NO_ACCENT_RESOURCE.slice(); }
 
+    // The materials CreateAccentHighlight made (ControllerModelBase.cs
+    // 630-635 and 681), which pack3d.py writes with the accent brush.
+    var accentHighlights = new WeakSet();
+
+    // CreateAccentHighlight (664-683): a material of its own, a solid brush
+    // in the pinned accent.
+    function createAccentHighlight() {
+        var m = diffuse(solidBrush(highlightAccent()));
+        accentHighlights.add(m);
+        return m;
+    }
+
+    // RetintAccentHighlights (637-659): every highlight entry made from the
+    // accent gets one new material in the accent in force, and a part lit
+    // at that moment takes it too, so the view still knows it as its own.
+    // An entry holding a material the model made itself stays.
+    function retintAccentHighlights(m) {
+        if (!m) return;
+        var fresh = null;
+        Array.from(m.highlights.keys()).forEach(function (group) {
+            var old = m.highlights.get(group);
+            if (!old || !accentHighlights.has(old)) return;
+            fresh = fresh || createAccentHighlight();
+            m.highlights.set(group, fresh);
+            group.children.forEach(function (geo) {
+                if (geo.material === old) geo.material = fresh;
+                if (geo.back === old) geo.back = fresh;
+            });
+        });
+    }
+
     // ---------------------------------------------------------------
     // Bundles
     // ---------------------------------------------------------------
@@ -477,6 +516,58 @@
             p.catch(function () { if (list === p) list = null; });
         }
         return list;
+    }
+
+    // appearances.json (pack3d.py): for each family whose model class lists
+    // its colorways (Appearances, ControllerModelBase.cs 739-746), their ids
+    // and names in the class's order and the bundle each is packed under.
+    // Appearances is a static of the model classes, so the view takes the
+    // list before its first model. A box that serves no list gives none,
+    // and each family draws its one bundle.
+    var looks = null;      // a promise of the list
+    var lookList = null;   // the list, once it came
+
+    function appearanceList() {
+        if (!looks) {
+            looks = fetch("/models/appearances.json", { credentials: "same-origin", cache: "no-cache" }).then(function (r) {
+                return r.ok ? r.json() : {};
+            }).then(function (v) {
+                lookList = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+                return lookList;
+            }, function () {
+                lookList = {};
+                return lookList;
+            });
+        }
+        return looks;
+    }
+
+    // ResolveAppearance (ControllerModelView.xaml.cs 303-309) and FinishFor
+    // (ControllerStill.cs 31-36) over a family's list: the colorway a store
+    // names when the list has it, or the list's first, with the list and
+    // the bundle each colorway is packed under. Null for a family with no
+    // list, or before the list has come.
+    function appearanceOf(family, appearances) {
+        var list = lookList && lookList[family];
+        var ids = list && Array.isArray(list.ids) ? list.ids : [];
+        if (!ids.length) return null;
+        var chosen = modelAppearanceIn(appearances, family);
+        var at = chosen != null ? ids.indexOf(chosen) : -1;
+        return {
+            family: family, ids: ids, at: at >= 0 ? at : 0,
+            names: Array.isArray(list.names) ? list.names : [],
+            keys: Array.isArray(list.keys) ? list.keys : []
+        };
+    }
+
+    // The bundle a family's model is drawn from in the colorway a store
+    // names, as a Home card's still takes it (StagePictures.StillFor,
+    // StagePictures.cs 141-146), or null until the list has come
+    // (colorways()). A family with no list draws its one bundle.
+    function colorwayKey(name3D, appearances) {
+        if (lookList === null) return null;
+        var look = appearanceOf(name3D, appearances);
+        return look && look.keys[look.at] ? look.keys[look.at] : bundleKey(name3D);
     }
 
     function bundle(key) {
@@ -619,6 +710,7 @@
             var m;
             if (e.type === "diffuse") {
                 m = diffuse(brushOf(e.brush));
+                if (e.brush && e.brush.accent) accentHighlights.add(m);
                 if (e.color) m.color = e.color.slice();
                 if (e.ambient) m.ambient = e.ambient.slice();
             } else if (e.type === "specular") {
@@ -1769,6 +1861,21 @@
         }
     }
 
+    // ModelAppearanceIn (PadViewModel.cs 7030-7040): the colorway a pad's
+    // store ("family=id,family=id", Model3DAppearances) names for a
+    // family, or null. GetModelAppearance (7023) reads the pad's own.
+    function modelAppearanceIn(appearances, family) {
+        if (typeof appearances !== "string" || !appearances || family == null) return null;
+        var pairs = appearances.split(",");
+        for (var i = 0; i < pairs.length; i++) {
+            var pair = pairs[i];
+            if (!pair) continue;
+            var eq = pair.indexOf("=");
+            if (eq > 0 && pair.slice(0, eq).trim() === family) return pair.slice(eq + 1).trim();
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------
     // The controller page's view (Views/ControllerModelView.xaml.cs)
     // ---------------------------------------------------------------
@@ -1792,6 +1899,7 @@
         // State (52-135).
         var vm = null, offVm = null;
         var currentModel = null, currentKey = null, currentExtra = false, loading = null;
+        var currentLook = null;  // the family's colorways and the one drawn (_currentModelAppearance, 298)
         var dirty = false, needsDraw = true;
         var triggerAngleLeft = 0, triggerAngleRight = 0;
         var flashTimer = 0, flashTarget = null, flashOn = false;
@@ -1810,7 +1918,7 @@
         var frame = 0, lastClickWasDrag = false;
         // Which input the view takes: "all" of the view's (997-1297), or
         // "turn", a left drag or one finger turning the model, which is all
-        // the earlier create() took.
+        // create() takes.
         var inputs = "all";
 
         function fail(why) {
@@ -1879,16 +1987,25 @@
         // load the pad no longer wants is dropped.
         function ensureModel() {
             if (!vm && !fixedKey) return;
-            var key, extra;
+            if (!fixedKey && lookList === null) {
+                appearanceList().then(function () { if (!disposed) ensureModel(); });
+                return;
+            }
+            var key, extra, look = null;
             if (fixedKey) {
                 key = fixedKey;
                 extra = true;
             } else {
                 var needed = assetFolders(vm.ProfileId, vm.OutputType).name3D;
-                key = bundleKey(needed);
+                // The appearance (359): a family's colorway has a bundle of
+                // its own, so the key holds the colorway as the guard does.
+                look = resolveAppearance(needed);
+                key = look && look.keys[look.at] ? look.keys[look.at] : bundleKey(needed);
                 extra = hasExtraControls(needed, vm.ProfileId);
             }
             if ((currentModel || loading) && currentKey === key && currentExtra === extra) return;
+            currentLook = look;
+            updateAppearancePicker(look);
             stickTransforms.clear();
             stickParts.clear();
             pickShapes.clear();
@@ -1978,6 +2095,20 @@
         function makeTouchpadHighlight() {
             var a = resolveAccentColor();
             return diffuse(solidBrush([0xFF, a[1], a[2], a[3]]));
+        }
+
+        // RetintTouchpadHighlight (470-483): the touchpad click's highlight
+        // made again in the accent in force, and put on the touchpad while
+        // the click is held.
+        function retintTouchpadHighlight() {
+            if (!touchpadHighlightMaterial) return;
+            touchpadHighlightMaterial = makeTouchpadHighlight();
+            var pad = currentModel && currentModel.parts.Touchpad;
+            var geo = pad && pad.children.length ? pad.children[0] : null;
+            if (touchpadCurrentlyHighlighted && geo) {
+                geo.material = touchpadHighlightMaterial;
+                geo.back = touchpadHighlightMaterial;
+            }
         }
 
         // UpdateTouchpadPreview3D (515-554).
@@ -2305,12 +2436,269 @@
         }
 
         // ---- The annotation overlay (ControllerModelView.Annotations.cs) ----
-        // Not drawn yet: these are the calls the view makes into it.
-        function rebuildAnnotations() { }
-        function reprojectAnnotations() { }
-        function updateAnnotationChipLights() { }
-        function setAnnotationsDragHidden() { }
-        function teardownAnnotations() { }
+        // A steel chip for each row with a source whose control the model
+        // has, at the picture's edge, with a cold leader to the control's
+        // projected middle, lit by the control's output. The chip picks its
+        // row through the host (onAnnotationChipNavigate) and, hovered,
+        // shows the row's wiring in a strip at the picture's foot. It is on
+        // while the host says (setAnnotationsEnabled, pushed on bind,
+        // PadPage.xaml.cs 1676), and the toggle tells the host
+        // (onAnnotationsToggled, 1718-1722). The chips and the readout are
+        // the 2D view's (pages/pad-mappings.js, pad-mappings.css), and the
+        // chip has no tooltip, as the 2D chip has none.
+        var annotationsOn = false, annotationDragHidden = false, annotationTimer = 0;
+        var legend = null, legendToggle = null;
+        var ANNOTATION_TICK_MS = 150; // _annotationTimer (86-90)
+
+        function legendLayer() {
+            if (legend) return legend;
+            var layer = document.createElement("div");
+            layer.className = "pv-legend";
+            layer.hidden = true;
+            var lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            lines.setAttribute("class", "pv-legend-lines");
+            lines.setAttribute("aria-hidden", "true");
+            layer.appendChild(lines);
+            var strip = document.createElement("div");
+            strip.className = "pv-legend-strip";
+            strip.hidden = true;
+            layer.appendChild(strip);
+            legend = { layer: layer, lines: lines, strip: strip, chips: [], offs: [], queued: false, shown: null };
+            return legend;
+        }
+
+        // AnnotationsEnabled (76-109): on, the layer shows, unless a drag
+        // hides it, the clock runs and the chips are made again. Off, they go.
+        function setAnnotationsEnabled(on) {
+            annotationsOn = !!on;
+            api.annotationsEnabled = annotationsOn;
+            var lg = legendLayer();
+            if (annotationsOn) {
+                lg.layer.hidden = false;
+                lg.layer.style.visibility = annotationDragHidden ? "hidden" : "";
+                startAnnotationClock();
+                rebuildAnnotations();
+            } else {
+                stopAnnotationClock();
+                clearAnnotationVisuals();
+                lg.layer.hidden = true;
+            }
+            updateAnnotationToggleChrome();
+        }
+        api.setAnnotationsEnabled = setAnnotationsEnabled;
+
+        // AnnotationToggle_Click (111-115).
+        function annotationToggleClick(e) {
+            if (e) e.stopPropagation();
+            setAnnotationsEnabled(!annotationsOn);
+            if (api.onAnnotationsToggled) api.onAnnotationsToggled(annotationsOn);
+        }
+
+        // UpdateAnnotationToggleChrome (120-135).
+        function updateAnnotationToggleChrome() {
+            if (legendToggle) legendToggle.classList.toggle("on", annotationsOn);
+        }
+
+        // The clock (46-60, AnnotationTick 859-881): a projection every
+        // 150 ms while the view is on and can be seen, and one when it can
+        // be seen again.
+        function startAnnotationClock() {
+            if (annotationTimer || disposed) return;
+            annotationTimer = setInterval(annotationTick, ANNOTATION_TICK_MS);
+            setTimeout(annotationTick, 0);
+        }
+        function stopAnnotationClock() {
+            if (annotationTimer) clearInterval(annotationTimer);
+            annotationTimer = 0;
+        }
+        function annotationTick() {
+            if (!annotationsOn || !vm || !currentModel || disposed) return;
+            if (document.visibilityState === "hidden" || !canvas.isConnected) return;
+            if (!annotationDragHidden) reprojectAnnotations();
+        }
+
+        // ClearAnnotationVisuals (219-226).
+        function clearAnnotationVisuals() {
+            if (!legend) return;
+            legend.offs.forEach(function (off) { off(); });
+            legend.offs = [];
+            legend.chips.forEach(function (c) {
+                if (c.el.parentNode) c.el.parentNode.removeChild(c.el);
+                if (c.leader.parentNode) c.leader.parentNode.removeChild(c.leader);
+            });
+            legend.chips = [];
+            legend.strip.hidden = true;
+            legend.shown = null;
+        }
+
+        // RebuildAnnotations (161-199): a chip for each row with a source
+        // whose control resolves, every anchored row heard, and the pad's
+        // rows (OnAnnotationRowPropertyChanged 231-257, QueueAnnotationRebuild
+        // 259-269).
+        function rebuildAnnotations() {
+            clearAnnotationVisuals();
+            if (!annotationsOn || !vm || !currentModel || !legend) return;
+            var m = window.padforge && window.padforge.model, lg = legend;
+            function hear(obj, prop, fn) { if (m && obj && obj.$id !== undefined) lg.offs.push(m.on(obj, prop, fn)); }
+            function queue() {
+                if (lg.queued) return;
+                lg.queued = true;
+                setTimeout(function () {
+                    lg.queued = false;
+                    if (legend === lg && !disposed) rebuildAnnotations();
+                }, 0);
+            }
+            hear(vm, "Mappings", queue);
+            (Array.isArray(vm.Mappings) ? vm.Mappings : []).forEach(function (row) {
+                if (!row || !row.TargetSettingName) return;
+                var anchor = resolveAnnotationAnchor(row.TargetSettingName);
+                if (!anchor) return;
+                ["SourceDescriptor", "IsMapped", "HasAnySource"].forEach(function (p) { hear(row, p, queue); });
+                hear(row, "SourceDisplayText", function () { if (lg.shown === row) showAnnotationDetail(row); });
+                if (row.HasAnySource !== true) return;
+                lg.chips.push(createAnnotationChip(row, anchor));
+            });
+            reprojectAnnotations();
+        }
+
+        // CreateAnnotationChip (657-708) and AnnotationChip_MouseLeftButtonUp
+        // (710-717). The chip's words are its output's name (586-589).
+        function createAnnotationChip(row, anchor) {
+            var lg = legend;
+            var el = document.createElement("div");
+            el.className = "pv-legend-chip";
+            el.hidden = true;
+            var words = document.createElement("span");
+            words.className = "pv-legend-words";
+            words.textContent = String(row.TargetLabel || "").trim();
+            el.appendChild(words);
+            var leader = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            leader.setAttribute("class", "pv-legend-leader");
+            leader.style.display = "none";
+            lg.lines.appendChild(leader);
+            lg.layer.appendChild(el);
+            el.addEventListener("click", function (e) {
+                e.stopPropagation();
+                if (api.onAnnotationChipNavigate) api.onAnnotationChipNavigate(row.TargetSettingName);
+            });
+            el.addEventListener("mouseenter", function () { showAnnotationDetail(row); });
+            el.addEventListener("mouseleave", hideAnnotationDetail);
+            var chip = { row: row, anchor: anchor, el: el, words: words, leader: leader, step: -1, at: null };
+            lightChip(chip, chipStep(row.TargetSettingName));
+            return chip;
+        }
+
+        // ShowAnnotationDetail, HideAnnotationDetail and
+        // PositionAnnotationDetailStrip (619-655).
+        function showAnnotationDetail(row) {
+            var lg = legend;
+            if (!lg) return;
+            var w = lg.layer.clientWidth, edge = LEGEND.edgeMargin;
+            var budget = Math.max(104, Math.max(120, w - 2 * edge) - 16);
+            lg.strip.textContent = "";
+            lg.strip.appendChild(annotationDetail(row, vm, budget));
+            lg.strip.style.maxWidth = Math.max(120, w - 2 * edge) + "px";
+            lg.strip.hidden = false;
+            lg.strip.style.left = Math.max(8, (w - lg.strip.offsetWidth) / 2) + "px";
+            lg.strip.style.top = Math.max(8, lg.layer.clientHeight - lg.strip.offsetHeight - 10) + "px";
+            lg.shown = row;
+        }
+        function hideAnnotationDetail() {
+            if (!legend) return;
+            legend.strip.hidden = true;
+            legend.shown = null;
+        }
+
+        // ProjectAnnotationAnchor (728-754): a group's middle taken through
+        // the model's place and the camera to the view, in the host's
+        // pixels, or null for a point at or behind the eye.
+        function projectAnnotationAnchor(group, t) {
+            if (!group || !t) return null;
+            var c = meshCentroid(group);
+            var w = t[3] * c[0] + t[7] * c[1] + t[11] * c[2] + t[15];
+            if (!(w > 0)) return null;
+            var x = (t[0] * c[0] + t[4] * c[1] + t[8] * c[2] + t[12]) / w;
+            var y = (t[1] * c[0] + t[5] * c[1] + t[9] * c[2] + t[13]) / w;
+            if (!isFinite(x) || !isFinite(y)) return null;
+            return { x: x + canvas.offsetLeft, y: y + canvas.offsetTop };
+        }
+
+        // ReprojectAnnotations (756-795): each chip shown only for a control
+        // in the picture, in the column of the half it is drawn in.
+        function reprojectAnnotations() {
+            if (!annotationsOn || annotationDragHidden || !vm || !currentModel || !legend) return;
+            var lg = legend, w = lg.layer.clientWidth, hgt = lg.layer.clientHeight;
+            if (w < 40 || hgt < 40) return;
+            lg.lines.setAttribute("width", w);
+            lg.lines.setAttribute("height", hgt);
+            var t = toScreen(), left = [], right = [];
+            lg.chips.forEach(function (chip) {
+                var p = projectAnnotationAnchor(chip.anchor, t);
+                var shown = !!p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= hgt;
+                chip.el.hidden = !shown;
+                chip.leader.style.display = shown ? "" : "none";
+                if (!shown) return;
+                chip.at = p;
+                (p.x < w / 2 ? left : right).push(chip);
+            });
+            // CornerBottom (797-803).
+            var corner = cornerTools && cornerTools.offsetHeight > 0 ? 8 + cornerTools.offsetHeight : 0;
+            legendLayoutColumn(left, true, w, hgt, corner);
+            legendLayoutColumn(right, false, w, hgt, corner);
+        }
+
+        // UpdateAnnotationChipLights and LightChip (883-903).
+        function updateAnnotationChipLights() {
+            if (!annotationsOn || !vm || !legend) return;
+            legend.chips.forEach(function (chip) { lightChip(chip, chipStep(chip.row.TargetSettingName)); });
+        }
+        function lightChip(chip, step) {
+            if (chip.step === step) return;
+            chip.step = step;
+            tagPaint(chip.el, chip.words, step);
+        }
+
+        // ChipStep (905-918), with GetButtonState (797-800) over the roles
+        // the view reads (ButtonReaderByName, 693-694).
+        function chipStep(target) {
+            if (!target || !vm) return 0;
+            if (target.indexOf("Raw") === 0) {
+                var map = window.BoxNintendoMap;
+                target = map ? map.toPreview(target, vm.ProfileId) : null;
+                if (target == null) return 0;
+            }
+            var level = tagAnalogLevel(vm, target);
+            return tagStepOf(level != null ? level : (ROLES.indexOf(target) >= 0 && vm[target] === true ? 1 : 0));
+        }
+
+        // SetAnnotationsDragHidden (920-935): hidden while a drag turns,
+        // pans or zooms the model, and back with one projection when it ends.
+        function setAnnotationsDragHidden(hidden) {
+            annotationDragHidden = !!hidden;
+            if (!annotationsOn || !legend) return;
+            if (annotationDragHidden) {
+                legend.layer.style.visibility = "hidden";
+            } else {
+                legend.layer.style.visibility = "";
+                reprojectAnnotations();
+            }
+        }
+
+        // TeardownAnnotations (205-217): the clock stopped, the chips gone,
+        // and the legend off until the host pushes its state on the next
+        // bind.
+        function teardownAnnotations() {
+            stopAnnotationClock();
+            clearAnnotationVisuals();
+            annotationsOn = false;
+            api.annotationsEnabled = false;
+            annotationDragHidden = false;
+            if (legend) {
+                legend.layer.hidden = true;
+                legend.layer.style.visibility = "";
+            }
+            updateAnnotationToggleChrome();
+        }
 
         // ---- Hover (1303-1483) ----
 
@@ -2708,6 +3096,48 @@
             needsDraw = true;
         }
 
+        // ResolveAppearance (303-309) over the family's list
+        // (AppearanceRegistry, 295-296): the colorway the pad's store names
+        // when the list has it, or the list's first. Null for a family with
+        // no list.
+        function resolveAppearance(family) {
+            return appearanceOf(family, vm ? vm.Model3DAppearances : null);
+        }
+
+        // UpdateAppearancePicker (311-327): hidden for a family of one
+        // colorway or none, and otherwise the family's names with the one
+        // drawn picked. Its reset shows with it (ControllerModelView.xaml 72).
+        function updateAppearancePicker(look) {
+            if (!colorway) return;
+            var show = !!look && look.ids.length >= 2;
+            colorway.hidden = !show;
+            if (!show) return;
+            appearancePicker.textContent = "";
+            look.ids.forEach(function (id, i) {
+                var opt = document.createElement("option");
+                opt.value = String(i);
+                opt.textContent = look.names[i] != null ? String(look.names[i]) : "";
+                appearancePicker.appendChild(opt);
+            });
+            appearancePicker.selectedIndex = look.at;
+            if (window.BoxUI && window.BoxUI.refresh) window.BoxUI.refresh(appearancePicker);
+        }
+
+        // AppearancePicker_SelectionChanged (329-338): the pick goes to the
+        // pad's store through the box, whose change brings the view's
+        // EnsureModel round with the colorway's bundle. PadForge takes the
+        // family from the model it built at once (331-332). The page builds
+        // a model when its bundle has come, which takes seconds, and the
+        // picker lists the family the view loads from the moment it asks
+        // for it, so a pick is taken for that family while it loads.
+        function pickAppearance(i) {
+            if (!vm || !currentLook) return;
+            if (i < 0 || i >= currentLook.ids.length) return;
+            var m = window.padforge && window.padforge.model, name = "AppearancePicker_SelectionChanged";
+            if (m && Array.isArray(vm.$commands) && vm.$commands.indexOf(name) >= 0)
+                m.invoke(vm, name, { family: currentLook.family, id: currentLook.ids[i] });
+        }
+
         // ResetView_Click (2135-2148).
         function resetView() {
             cameraIsDefault = true;
@@ -2720,20 +3150,72 @@
         api._resetView = resetView;
 
         // The corner tools (ControllerModelView.xaml 56-86): a row at the
-        // view's top right, 8 in from the top and from the right. Reset View
-        // is the only one of its four members drawn yet. The colorway
-        // picker, its reset button and the annotations' toggle come with
-        // the annotations. Reset View is a plain Button (82-85), so it
-        // takes the app's button style, with a padding of 8 by 4.
-        var cornerTools = null;
+        // view's top right, 8 in from the top and from the right. The
+        // colorway picker (65-71) is 130 wide at the least with 8 after it,
+        // hidden until a family lists two colorways, and its reset (72)
+        // shows with it, 4 before and 8 after. Both center on the row
+        // (ComboBox.xaml 165, App.xaml 754). The reset picks the first
+        // (ResetAppearance_Click, DialogSettingResets.cs 155), which changes
+        // the pick only when another is picked. The legend's toggle follows
+        // (73-81). Reset View is a plain Button (82-85), so it takes the
+        // app's button style, with a padding of 8 by 4.
+        var cornerTools = null, colorway = null, appearancePicker = null;
         function buildCornerTools(parent) {
             if (!parent) return;
             cornerTools = document.createElement("div");
             cornerTools.className = "model-corner-tools";
             cornerTools.style.position = "absolute";
             cornerTools.style.top = "8px";
-            cornerTools.style.right = "8px";
+            cornerTools.style.insetInlineEnd = "8px";
             cornerTools.style.display = "flex";
+            cornerTools.style.alignItems = "center";
+            // Over the legend, which takes the corner's room in a short
+            // picture (LegendColumn.cs 20-24): the buttons come after the
+            // legend's canvas in the view (ControllerModelView.xaml 55-86).
+            // The legend's layer is at 1 and comes first in the host.
+            cornerTools.style.zIndex = "1";
+            colorway = document.createElement("div");
+            colorway.className = "model-colorway";
+            colorway.style.display = "flex";
+            colorway.style.alignItems = "center";
+            colorway.hidden = true;
+            appearancePicker = document.createElement("select");
+            appearancePicker.setAttribute("data-ui", "ComboBox");
+            appearancePicker.setAttribute("aria-label", WORDS.Pad_Colorway);
+            appearancePicker.setAttribute("data-tip", WORDS.Pad_Colorway);
+            appearancePicker.style.minWidth = "130px";
+            appearancePicker.style.marginInlineEnd = "8px";
+            appearancePicker.addEventListener("change", function () { pickAppearance(appearancePicker.selectedIndex); });
+            var colorwayReset = document.createElement("button");
+            colorwayReset.type = "button";
+            colorwayReset.className = "ui-button quiet-reset";
+            colorwayReset.setAttribute("data-ui", "SettingResetButton");
+            colorwayReset.setAttribute("data-setting-label", WORDS.Pad_Colorway);
+            colorwayReset.style.marginBlock = "0";
+            colorwayReset.style.marginInline = "4px 8px";
+            colorwayReset.addEventListener("click", function (e) {
+                e.stopPropagation();
+                if (appearancePicker.selectedIndex === 0) return;
+                appearancePicker.selectedIndex = 0;
+                if (window.BoxUI && window.BoxUI.refresh) window.BoxUI.refresh(appearancePicker);
+                pickAppearance(0);
+            });
+            colorway.appendChild(appearancePicker);
+            colorway.appendChild(colorwayReset);
+            cornerTools.appendChild(colorway);
+            // The legend's toggle (73-81): an EmberIconButton with the tag
+            // glyph at 14, 8 after it, before Reset View. Its layer lies
+            // over the model and under the corner's buttons (55-58).
+            legendToggle = document.createElement("button");
+            legendToggle.type = "button";
+            legendToggle.className = "ui-button icon pv-legend-toggle";
+            legendToggle.style.marginBlock = "0";
+            legendToggle.style.marginInline = "0 8px";
+            legendToggle.title = WORDS.Pad_ToggleAnnotations;
+            legendToggle.setAttribute("aria-label", WORDS.Pad_ToggleAnnotations);
+            if (window.BoxUI && window.BoxUI.kindIcon) legendToggle.appendChild(window.BoxUI.kindIcon(String.fromCharCode(0xE8EC), null, 14));
+            legendToggle.addEventListener("click", annotationToggleClick);
+            cornerTools.appendChild(legendToggle);
             var reset = document.createElement("button");
             reset.type = "button";
             reset.className = "ui-button";
@@ -2748,6 +3230,8 @@
                 resetView();
             });
             cornerTools.appendChild(reset);
+            if (window.BoxUI && window.BoxUI.upgrade) window.BoxUI.upgrade(cornerTools);
+            parent.appendChild(legendLayer().layer);
             parent.appendChild(cornerTools);
         }
 
@@ -2777,10 +3261,13 @@
             if (disposed) return;
             unbind();
             disposed = true;
+            window.removeEventListener("padforge-look-applied", onLook);
             if (sizeWatch) sizeWatch.disconnect();
             if (stage) stage.release();
             if (cornerTools && cornerTools.parentNode) cornerTools.parentNode.removeChild(cornerTools);
             cornerTools = null;
+            if (legend && legend.layer.parentNode) legend.layer.parentNode.removeChild(legend.layer);
+            legend = null;
         }
 
         // ---- Input (997-1297) ----
@@ -3038,6 +3525,19 @@
         }) : null;
         if (sizeWatch) sizeWatch.observe(canvas);
 
+        // A look put on while the view lives makes the glows from the
+        // accent again, the touchpad click's with the rest (152-159, which
+        // ThemeTokens.Follow runs on each look, ThemeTokens.cs 48-77). A
+        // model built later reads the accent in force then.
+        function onLook() {
+            if (disposed) return;
+            retintAccentHighlights(currentModel);
+            retintTouchpadHighlight();
+            needsDraw = true;
+            startFrames();
+        }
+        window.addEventListener("padforge-look-applied", onLook);
+
         // The corner tools go in the host, or for create() beside the
         // canvas the page gave.
         buildCornerTools(host || canvas.parentNode);
@@ -3203,22 +3703,10 @@
         return api;
     }
 
-    // A StagePose from what a card hands over (LiveStage.cs 16-20). The
-    // card hands over the StagePose's own members. The Home page's earlier
-    // pose, { lx, ly, rx, ry, lt, rt, lit }, is read as the same until the
-    // page sends the StagePose. A pose that names none of the StagePose's
-    // members is the earlier one.
-    var STAGE_POSE = ["leftX", "leftY", "rightX", "rightY", "leftPull", "rightPull", "held", "leftTouch", "rightTouch"];
-
+    // A StagePose from what a card hands over (LiveStage.cs 16-20), or its
+    // Rest for nothing.
     function stagePose(p) {
         p = p || {};
-        function raw(v) { return Math.max(-32768, Math.min(32767, Math.round((+v || 0) * 32767))); }
-        if (!STAGE_POSE.some(function (k) { return p[k] !== undefined; })) {
-            return {
-                leftX: raw(p.lx), leftY: raw(p.ly), rightX: raw(p.rx), rightY: raw(p.ry),
-                leftPull: +p.lt || 0, rightPull: +p.rt || 0, held: new Set(p.lit || []), leftTouch: false, rightTouch: false
-            };
-        }
         return {
             leftX: +p.leftX || 0, leftY: +p.leftY || 0, rightX: +p.rightX || 0, rightY: +p.rightY || 0,
             leftPull: +p.leftPull || 0, rightPull: +p.rightPull || 0,
@@ -3399,7 +3887,7 @@
     }
 
     // ---------------------------------------------------------------
-    // create(): the earlier interface
+    // create(): one model on the caller's canvas
     // ---------------------------------------------------------------
 
     function create(canvas, key, callbacks) {
@@ -3407,13 +3895,13 @@
         if (cb.asStill) return liveView(canvas, key, cb, null);
         var v = pageView(null, canvas, key);
         v._legacy = { ready: cb.ready, failed: cb.failed, sentReady: false, sentFailed: false };
-        // The earlier page takes a left drag or one finger as a turn of the
-        // model and nothing more. The hover, a click's recording, the right
+        // This view takes a left drag or one finger as a turn of the model
+        // and nothing more. The hover, a click's recording, the right
         // drag's pan, the wheel's zoom and two fingers come with view().
         v._inputs("turn");
         v._loadFixed();
         var state = {};
-        // The earlier pose, read as the pad's state: a stick's part of full
+        // The pose, read as the pad's state: a stick's part of full
         // tilt as its raw axis, the triggers' pulls, and the lit roles held.
         function pose(p) {
             p = p || {};
@@ -3423,8 +3911,8 @@
             state = { RawThumbLX: raw(p.lx), RawThumbLY: raw(p.ly), RawThumbRX: raw(p.rx), RawThumbRY: raw(p.ry),
                 LeftTrigger: +p.lt || 0, RightTrigger: +p.rt || 0 };
             ROLES.forEach(function (r) { state[r] = !!lit[r]; });
-            // The box names a pad's click TouchpadClick (Route.cs 628 and
-            // 646), and the view reads it as TouchpadClickPressed
+            // The box names a pad's click TouchpadClick, and the view
+            // reads it as TouchpadClickPressed
             // (ControllerModelView.xaml.cs 525).
             state.TouchpadClickPressed = !!lit.TouchpadClick;
             v._setVm(state);
@@ -3527,10 +4015,357 @@
         });
     }
 
+    // ---------------------------------------------------------------
+    // The pictures' legend, which the 3D view and the 2D view share
+    // (Views/LegendColumn.cs, Views/TagLight.cs, and the wiring each
+    // view's Annotations.cs builds alike)
+    // ---------------------------------------------------------------
+
+    // LegendColumn (LegendColumn.cs 25-38): a chip's height, the room
+    // between two chips where the picture has it and the least in a short
+    // picture, and the room a column keeps to the picture's top and foot.
+    var LEGEND = { chipHeight: 20, gap: 6, leastGap: 2, edgeMargin: 8 };
+
+    // Tops (44-84): the top of each chip of a column. anchors are the
+    // heights its controls are drawn at, from the top one down, height the
+    // picture's, and cornerBottom how far down the buttons in its corners
+    // reach, 0 for none.
+    function legendTops(anchors, height, cornerBottom) {
+        var count = anchors ? anchors.length : 0;
+        var tops = [];
+        if (count === 0) return tops;
+        var foot = height - LEGEND.edgeMargin;
+        var chips = count * LEGEND.chipHeight;
+        function gapFrom(from) { return count > 1 ? Math.min(LEGEND.gap, (foot - from - chips) / (count - 1)) : LEGEND.gap; }
+        var top = Math.max(LEGEND.edgeMargin, cornerBottom + LEGEND.gap);
+        var gap = gapFrom(top);
+        if (gap < LEGEND.leastGap) {
+            top = LEGEND.edgeMargin;
+            gap = Math.max(LEGEND.leastGap, gapFrom(top));
+        }
+        var previousBottom = top - gap;
+        for (var i = 0; i < count; i++) {
+            tops[i] = Math.max(anchors[i] - LEGEND.chipHeight / 2, previousBottom + gap);
+            previousBottom = tops[i] + LEGEND.chipHeight;
+        }
+        if (tops[count - 1] + LEGEND.chipHeight > foot) {
+            tops[count - 1] = foot - LEGEND.chipHeight;
+            for (var j = count - 2; j >= 0; j--) tops[j] = Math.min(tops[j], tops[j + 1] - LEGEND.chipHeight - gap);
+            tops[0] = Math.max(tops[0], top);
+        }
+        return tops;
+    }
+
+    // Order (96-117): which chip stands at each place, so that no two
+    // leaders cross. anchors are the controls' points ({ x, y }) in the
+    // order legendTops had their heights, ends where each chip's leader
+    // meets its chip, and tops the places.
+    function legendOrder(anchors, ends, tops) {
+        var count = anchors ? anchors.length : 0;
+        var order = [];
+        for (var i = 0; i < count; i++) order[i] = i;
+        function end(place) { return { x: ends[order[place]], y: tops[place] + LEGEND.chipHeight / 2 }; }
+        for (var pass = 0; pass < count; pass++) {
+            var traded = false;
+            for (var k = 0; k + 1 < count; k++) {
+                if (!legendCross(anchors[order[k]], end(k), anchors[order[k + 1]], end(k + 1))) continue;
+                var t = order[k];
+                order[k] = order[k + 1];
+                order[k + 1] = t;
+                traded = true;
+            }
+            if (!traded) break;
+        }
+        return order;
+    }
+
+    // LayoutAnnotationColumn (ControllerModel2DView.Annotations.cs 776-831,
+    // ControllerModelView.Annotations.cs 805-857): a column's chips beside
+    // their controls, clear of each other and of the corners' buttons, in an
+    // order where no two leaders cross, each leader from its control to its
+    // chip's near edge. A chip is { at: its control's point, el, leader }.
+    function legendLayoutColumn(chips, leftSide, w, hgt, corner) {
+        if (!chips.length) return;
+        chips.sort(function (a, b) { return a.at.y - b.at.y; });
+        var edge = LEGEND.edgeMargin, half = LEGEND.chipHeight / 2;
+        var heights = chips.map(function (c) { return c.at.y; });
+        var anchors = chips.map(function (c) { return c.at; });
+        var ends = chips.map(function (c) { var cw = c.el.offsetWidth; return leftSide ? edge + cw : w - edge - cw; });
+        var tops = legendTops(heights, hgt, corner);
+        var order = legendOrder(anchors, ends, tops);
+        for (var place = 0; place < chips.length; place++) {
+            var chip = chips[order[place]];
+            chip.el.style.top = tops[place] + "px";
+            chip.el.style.left = leftSide ? edge + "px" : "";
+            chip.el.style.right = leftSide ? "" : edge + "px";
+            chip.leader.setAttribute("x1", chip.at.x);
+            chip.leader.setAttribute("y1", chip.at.y);
+            chip.leader.setAttribute("x2", ends[order[place]]);
+            chip.leader.setAttribute("y2", tops[place] + half);
+        }
+    }
+
+    // Cross (121-128).
+    function legendCross(p1, p2, q1, q2) {
+        function side(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+        var d1 = side(q1, q2, p1), d2 = side(q1, q2, p2);
+        var d3 = side(p1, p2, q1), d4 = side(p1, p2, q2);
+        return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+    }
+
+    // TagLight (TagLight.cs 18-30): the steps of ember between dark and
+    // lit, the level under which a control is at rest, and the share of
+    // ember a tag takes as its control leaves rest.
+    var TAG = { steps: 16, rest: 0.02, firstShare: 0.35 };
+
+    // AnalogLevel (35-44): a trigger's pull and a stick axis's deflection
+    // to either side, 0 at rest to 1, or null for a control that is on or
+    // off.
+    function tagAnalogLevel(pad, control) {
+        function n(v) { return +v || 0; }
+        switch (control) {
+            case "LeftTrigger": return n(pad.LeftTrigger);
+            case "RightTrigger": return n(pad.RightTrigger);
+            case "LeftThumbAxisX": return Math.abs(n(pad.ThumbLX) - 0.5) * 2;
+            case "LeftThumbAxisY": return Math.abs(n(pad.ThumbLY) - 0.5) * 2;
+            case "RightThumbAxisX": return Math.abs(n(pad.ThumbRX) - 0.5) * 2;
+            case "RightThumbAxisY": return Math.abs(n(pad.ThumbRY) - 0.5) * 2;
+            default: return null;
+        }
+    }
+
+    // StepOf (48-53). Math.Round rounds half to even.
+    function tagStepOf(level) {
+        if (!(level >= TAG.rest)) return 0;
+        var share = TAG.firstShare + (1 - TAG.firstShare) * Math.min(1, level);
+        return Math.max(1, Math.min(TAG.steps, roundEven(share * TAG.steps)));
+    }
+
+    function roundEven(v) {
+        var f = Math.floor(v), d = v - f;
+        if (d > 0.5) return f + 1;
+        if (d < 0.5) return f;
+        return f % 2 === 0 ? f : f + 1;
+    }
+
+    // A theme brush's color as [r, g, b] from the page's variables, which
+    // hold #RRGGBB (shell/shell.css), or null.
+    function themeBrushColor(name) {
+        var v = "";
+        try { v = getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim(); } catch (e) { v = ""; }
+        var m = /^#([0-9a-f]{6})$/i.exec(v);
+        if (!m) return null;
+        var n = parseInt(m[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    // Mix and Part (56-64), the colors opaque.
+    function tagMix(rest, lit, step) {
+        var share = Math.max(0, Math.min(TAG.steps, step)) / TAG.steps;
+        return "rgb(" + [0, 1, 2].map(function (k) { return roundEven(rest[k] + (lit[k] - rest[k]) * share); }).join(", ") + ")";
+    }
+
+    // Paint (69-89): a tag's edge and name for a step, the theme's own
+    // brushes at rest and fully lit, and between them a mix of each one's
+    // rest color and ember.
+    function tagPaint(edge, name, step) {
+        if (step <= 0) {
+            edge.style.borderColor = "var(--SteelLineSoftBrush)";
+            name.style.color = "var(--TextFillColorSecondaryBrush)";
+            return;
+        }
+        var ember = themeBrushColor("EmberBrush"), line = themeBrushColor("SteelLineSoftBrush"), text = themeBrushColor("TextFillColorSecondaryBrush");
+        if (step >= TAG.steps || !ember || !line || !text) {
+            edge.style.borderColor = "var(--EmberBrush)";
+            name.style.color = "var(--EmberBrush)";
+            return;
+        }
+        edge.style.borderColor = tagMix(line, ember, step);
+        name.style.color = tagMix(text, ember, step);
+    }
+
+    // PadForge's words for the wiring (Resources/Strings/Strings.resx, line
+    // by key).
+    var WIRE_WORDS = BoxWords({
+        Mapping_AnyDevice: "(Any Device)",          // 5201
+        Pad_Mapping_Kind_Toggle: "Toggle",          // 2423
+        Pad_Mapping_Kind_RapidTrigger: "Rapid Trigger", // 2424
+        Mapping_InvHalf: "Inverted Half",           // 2826
+        Mapping_Inv: "Inverted",                    // 2824
+        Mapping_Half: "Half"                        // 2825
+    });
+
+    function text(v) { return typeof v === "string" ? v : ""; }
+
+    // A device id as Guid.TryParse reads it, in any of its forms: its 32
+    // hex digits in lower case, or "" for text that is no id.
+    function guidKey(v) {
+        var hex = text(v).replace(/[{}()-]/g, "").toLowerCase();
+        return /^[0-9a-f]{32}$/.test(hex) ? hex : "";
+    }
+
+    // ResolveAnnotationDevice (ControllerModel2DView.Annotations.cs
+    // 326-354): a source's device name and kind. The stored label wins,
+    // the slot's mapped devices fill the name and give the kind, and a
+    // source with no device reads "(Any Device)", one the pad does not
+    // list the start of its id.
+    function wireDevice(pad, deviceGuid, storedLabel) {
+        var out = { name: storedLabel || "", glyph: "\uE7FC", kind: "" };
+        var guid = guidKey(deviceGuid);
+        if (guid && pad) {
+            var devices = Array.isArray(pad.MappedDevices) ? pad.MappedDevices : [];
+            for (var i = 0; i < devices.length; i++) {
+                var d = devices[i];
+                if (!d || guidKey(d.InstanceGuid) !== guid) continue;
+                out.glyph = d.TypeGlyph == null ? null : text(d.TypeGlyph);
+                out.kind = text(d.TypeKey);
+                if (!out.name) out.name = text(d.Name);
+                break;
+            }
+        }
+        if (!out.name) {
+            var g = text(deviceGuid);
+            out.name = !g ? WIRE_WORDS.Mapping_AnyDevice : (g.length > 8 ? g.substring(0, 8) + "\u2026" : g);
+        }
+        return out;
+    }
+
+    function wire(rows, pad, deviceGuid, storedLabel, sourceName) {
+        var d = wireDevice(pad, deviceGuid, text(storedLabel).trim());
+        rows.push({ deviceKey: text(deviceGuid).toLowerCase(), deviceName: d.name, deviceGlyph: d.glyph, deviceKind: d.kind, sourceName: sourceName });
+    }
+
+    // AppendAnnotationParamWire (439-446): a key's wire, under the
+    // controller the key reads.
+    function paramWire(rows, pad, descriptor, readDevice, choice) {
+        var name = text(choice && choice.DisplayName != null ? choice.DisplayName : descriptor).trim();
+        if (!name) return;
+        wire(rows, pad, readDevice, choice ? choice.DeviceLabel : null, name);
+    }
+
+    // AppendAnnotationSourceWires (405-437): one wire for each input a
+    // source reads, by its kind.
+    function sourceWires(rows, pad, src) {
+        if (!src) return;
+        if (src.UsesUpDownKeys === true) {
+            paramWire(rows, pad, src.ParamUp, src.ParamUpReadDevice, src.ParamUpInputChoice);
+            paramWire(rows, pad, src.ParamDown, src.ParamDownReadDevice, src.ParamDownInputChoice);
+            return;
+        }
+        if (src.IsInvertOnHoldKind === true) {
+            paramWire(rows, pad, src.ParamModifier, src.ParamModifierReadDevice, src.ParamModifierInputChoice);
+            return;
+        }
+        var input = src.SelectedInput;
+        var name = text(input && input.DisplayName != null ? input.DisplayName : src.Descriptor).trim();
+        if (!name) return;
+        if (src.Invert === true && src.HalfAxis === true) name = WIRE_WORDS.Mapping_InvHalf + " " + name;
+        else if (src.Invert === true) name = WIRE_WORDS.Mapping_Inv + " " + name;
+        else if (src.HalfAxis === true) name = WIRE_WORDS.Mapping_Half + " " + name;
+        if (src.IsToggleKind === true) name = WIRE_WORDS.Pad_Mapping_Kind_Toggle + " " + name;
+        else if (src.IsRapidTriggerKind === true) name = WIRE_WORDS.Pad_Mapping_Kind_RapidTrigger + " " + name;
+        wire(rows, pad, src.DeviceGuid, src.DisplayDeviceLabel, name);
+    }
+
+    // BuildAnnotationWireRows (360-403): every source that feeds a row,
+    // the primary first and the extras in order.
+    function annotationWires(row, pad) {
+        var rows = [];
+        var primary = text(row.SourceDisplayText).trim();
+        var kind = row.PrimaryKindSource;
+        if (row.IsMapped === true && primary) {
+            if (kind && kind.IsToggleKind === true) primary = WIRE_WORDS.Pad_Mapping_Kind_Toggle + " " + primary;
+            else if (kind && kind.IsRapidTriggerKind === true) primary = WIRE_WORDS.Pad_Mapping_Kind_RapidTrigger + " " + primary;
+            wire(rows, pad, row.PrimarySourceDeviceGuid, row.PrimarySourceDeviceLabel, primary);
+        } else if (row.IsPrimaryDescriptor !== true) {
+            sourceWires(rows, pad, kind);
+        }
+        (Array.isArray(row.ExtraSources) ? row.ExtraSources : []).forEach(function (src) { sourceWires(rows, pad, src); });
+        return rows;
+    }
+
+    // BuildAnnotationDetailContent (481-586): the fan-in readout the chip's
+    // hover shows. The sources stack at the left, each with its device's
+    // kind and name, one arrow points from the stack's middle into the
+    // output at the right, at most 12 sources and a "+N" tail. Sources are
+    // cold, devices tertiary and the output ember. Long names wrap.
+    var DETAIL_MAX_ROWS = 12;
+    function annotationDetail(row, pad, maxContentWidth) {
+        maxContentWidth = maxContentWidth || 480;
+        var wires = annotationWires(row, pad);
+        var target = text(row.TargetLabel).trim();
+        var grid = document.createElement("div");
+        grid.className = "legend-detail";
+        grid.style.maxWidth = maxContentWidth + "px";
+        if (!wires.length) {
+            var bare = document.createElement("div");
+            bare.className = "legend-detail-bare";
+            bare.textContent = target;
+            grid.appendChild(bare);
+            return grid;
+        }
+        var outBudget = Math.min(200, Math.max(70, maxContentWidth * 0.35));
+        var srcBudget = Math.max(80, maxContentWidth - outBudget - 60);
+        var stack = document.createElement("div");
+        stack.className = "legend-detail-sources";
+        var shown = 0;
+        wires.forEach(function (w) {
+            if (shown >= DETAIL_MAX_ROWS) return;
+            var line = document.createElement("div");
+            line.className = "legend-detail-line";
+            if (shown > 0) line.style.marginTop = "2px";
+            var icon = window.BoxUI && window.BoxUI.kindIcon ? window.BoxUI.kindIcon(w.deviceGlyph, w.deviceKind, 10) : null;
+            if (icon) {
+                icon.classList.add("legend-detail-kind");
+                line.appendChild(icon);
+            }
+            var words = document.createElement("span");
+            words.className = "legend-detail-words";
+            words.style.maxWidth = srcBudget + "px";
+            var src = document.createElement("span");
+            src.className = "legend-detail-source";
+            src.textContent = w.sourceName;
+            var sep = document.createElement("span");
+            sep.className = "legend-detail-sep";
+            sep.textContent = "  \u00b7  ";
+            var dev = document.createElement("span");
+            dev.className = "legend-detail-device";
+            dev.textContent = w.deviceName;
+            words.appendChild(src);
+            words.appendChild(sep);
+            words.appendChild(dev);
+            line.appendChild(words);
+            stack.appendChild(line);
+            shown++;
+        });
+        if (shown < wires.length) {
+            var tail = document.createElement("div");
+            tail.className = "legend-detail-tail";
+            tail.textContent = "+" + (wires.length - shown);
+            stack.appendChild(tail);
+        }
+        var arrow = document.createElement("div");
+        arrow.className = "legend-detail-arrow";
+        arrow.textContent = "\u2192";
+        var out = document.createElement("div");
+        out.className = "legend-detail-output";
+        out.style.maxWidth = outBudget + "px";
+        out.textContent = target;
+        grid.appendChild(stack);
+        grid.appendChild(arrow);
+        grid.appendChild(out);
+        return grid;
+    }
+
     window.BoxModel3D = {
         supported: supported, drawsIn3D: drawsIn3D, view: view, create: create, still: still,
         pictureRoom: pictureRoom, drawWidth: DRAW_W, drawHeight: DRAW_H,
-        assetFolders: assetFolders, hasExtraControls: hasExtraControls, buttonRoles: ROLES.slice(),
+        assetFolders: assetFolders, hasExtraControls: hasExtraControls, modelAppearanceIn: modelAppearanceIn,
+        colorways: appearanceList, colorwayKey: colorwayKey,
+        legend: { chipHeight: LEGEND.chipHeight, edgeMargin: LEGEND.edgeMargin, tops: legendTops, order: legendOrder, layoutColumn: legendLayoutColumn },
+        tag: { steps: TAG.steps, analogLevel: tagAnalogLevel, stepOf: tagStepOf, paint: tagPaint },
+        annotationWires: annotationWires, annotationDetail: annotationDetail,
+        buttonRoles: ROLES.slice(),
         framing: { fit: fit, measure: measure, cameraAt: cameraAt, recenterZ: recenterZ, placement: placement }
     };
 })();

@@ -84,6 +84,8 @@ namespace PadForge.Views
             // The names of lights that are not keys are words. Held weakly
             // by Strings (KeyLightsView.cs 169-171).
             Strings.CultureChanged += OnCultureChanged;
+            // The keys' legends are the picked layout's.
+            BoxModel.KeyboardLayouts.Watch(this, v => v.Rebuild());
             Rebuild();
         }
 

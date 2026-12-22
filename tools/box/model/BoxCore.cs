@@ -29,8 +29,7 @@ namespace BoxModel
         static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
             "setupapi.dll", "hid.dll", "winusb.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll", "advapi32.dll" };
         /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
-        /// stand-in library answers, as BoxBridge maps them (Native.cs,
-        /// WinShim).</summary>
+        /// stand-in library answers.</summary>
         static readonly string[] s_hmStandIns = { "kernel32.dll", "advapi32.dll", "cfgmgr32.dll" };
         static readonly HashSet<string> s_seen = new();
         static readonly HashSet<string> s_missing = new();
@@ -281,7 +280,8 @@ namespace BoxModel
             BoxApex4.Wire();
             _services = new PadForge.MainWindowServices { Core = this };
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
-            _input = new BoxInput(() => _services._inputService?.Engine, Line);
+            _input = new BoxInput(() => _services._inputService?.Engine,
+                i => ViewModel is { } main && i < main.Pads.Count ? main.Pads[i] : null, Line);
         }
 
         /// <summary>The display language the box starts under, set before
@@ -350,6 +350,9 @@ namespace BoxModel
         /// window its WM_DEVICECHANGE (DeviceWatch.cs).</summary>
         public void Create()
         {
+            // The layout the box's user picked for the computer
+            // (KeyboardLayouts.cs), before the services ask for one.
+            KeyboardLayouts.Load();
             _services.Create();
             // MainWindow.xaml.cs 996, the Devices page's Bliss-Box actions,
             // which the lines.json MainWindow.Services.cs entry leaves out of

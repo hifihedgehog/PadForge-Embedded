@@ -99,8 +99,9 @@ SDL for Linux
   program's own layer over it. It holds sources of the SDL that PadForge
   uses, unchanged and under the same license, which read an iCade, a
   Namco USIO, Konami's P3IO and P4IO, an Ergodex DX1, a CH Products
-  Multi-Function Panel, the Tacx T1904 and T1932, the TrackIR 2 and 3,
-  DJI's remotes, the Rift DK1's head tracker and the serial controllers.
+  Multi-Function Panel, the Tacx T1904 and T1932, the TrackIR 2 and 3, the
+  P5 Glove, DJI's remotes, the Rift DK1's head tracker and the serial
+  controllers.
   The Rift DK1's sensor fusion among them is a port of OpenHMD's,
   Copyright 2013 Fredrik Hultin and Jakob Bornecrantz, under the Boost
   Software License 1.0, as LICENSE gives. libsdlble.so beside it holds

@@ -34,16 +34,28 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key). Where a word names the app, PadForge stands in for PadForge.
-    var W = Shell.words = {
+    var W = Shell.words = BoxWords({
         Common_Enabled: "Enabled",                     // 75
         Common_Disabled: "Disabled",                   // 76
         Common_Idle: "Idle",                           // 99
         Common_Offline: "Offline",                     // 101
         Common_Close: "Close",                         // 4674
-        ControllerType: {                              // 130-136
-            xbox: "Xbox", playstation: "PlayStation", nintendo: "Nintendo", extended: "Extended",
-            keyboardmouse: "Keyboard + Mouse", midi: "MIDI", vr: "VR"
-        },
+        Review_Title: "Read Your Recording",           // 1373
+        Review_Lead: "Read what you will share. Turn off a part to leave it out, then save. Nothing leaves this PC unless you post it.", // 1388
+        Review_Empty: "Nothing of this part happened while it recorded.", // 1402
+        Review_Delete: "Delete",                       // 1403
+        Review_CopySummary: "Copy Summary",            // 1404
+        Review_Save: "Save\u2026",                     // 1406
+        Review_SaveAndPost: "Save and Post",           // 1407
+        Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge"
+            + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408
+        ControllerType_Xbox: "Xbox",                   // 130-136
+        ControllerType_PlayStation: "PlayStation",
+        ControllerType_Nintendo: "Nintendo",
+        ControllerType_Extended: "Extended",
+        ControllerType_KeyboardMouse: "Keyboard + Mouse",
+        ControllerType_MIDI: "MIDI",
+        ControllerType_VR: "VR",
         Main_AddController: "Add Controller",          // 142
         AddController_Title: "Add a Controller",       // 143
         AddController_Subtitle: "Pick what games should see. The controller is added as soon as you click.", // 144
@@ -52,6 +64,9 @@
         AddController_MoreOutputs: "More Outputs",     // 149
         AddController_Foot: "To change the type later, click the type chip on the controller. It takes one click.", // 157
         Search_Placeholder: "Search settings, devices and profiles", // 163, MainWindow.xaml 100 and 108, SearchPanel.xaml 107 and 124
+        Main_ProfileLabel: "Profile",                  // 162
+        Main_FullScreen: "Full Screen",                // 180
+        Profiles_ActiveProfile: "Active profile:",     // 3576
         Search_Title: "Search",                        // 164
         Search_Results: "Results",                     // 165
         Search_Key_Up: "Up",                           // 166
@@ -61,7 +76,7 @@
         Search_Hint_Anywhere_Format: "{0} from anywhere", // 170
         Search_Group_Pages: "Pages",                   // 171
         Search_Group_Actions: "Actions",               // 172
-        Search_NoResults_Format: "Nothing in PadForge matches “{0}”.", // 177
+        Search_NoResults_Format: "Nothing in PadForge matches \u201C{0}\u201D.", // 177
         Main_DeleteVC: "Delete virtual controller",    // 179
         Main_EngineStopped: "Engine stopped",          // 186
         Main_AwaitingDevices: "Awaiting devices",      // 187
@@ -73,17 +88,25 @@
         Dashboard_Slot: "Slot",                        // 386
         Engine_Forging: "Forging",                     // 427
         Extras_Title: "Extras",                        // 438
+        Extras_Plugins_Title: "Plugins",               // 680
+        Plugins_TestController: "Test Controller",     // 684
         Dashboard_NoDevice: "No device",               // 1085
         Settings_Title: "Settings",                    // 1088
         About_Title: "About",                          // 1429
         Devices_Title: "Devices",                      // 1754
         Profiles_Title: "Profiles",                    // 3559
         Dashboard_PollingHz_Format: "{0} Hz",          // 3665, "{0:F0} Hz"
-        Dashboard_PollingDash: "–",               // 3666
+        Dashboard_PollingDash: "\u2013",               // 3666
         Key_Enter: "Enter",                            // 3904
         Key_Escape: "Esc",                             // 3910
         Key_Control: "Ctrl"                            // MainWindow.xaml.cs 6132
-    };
+    });
+
+    // A controller's type by the box's word for it, in the interface's
+    // language (MainWindow.xaml.cs 4399-4405).
+    var TYPE_NAMES = { xbox: W.ControllerType_Xbox, playstation: W.ControllerType_PlayStation,
+        nintendo: W.ControllerType_Nintendo, extended: W.ControllerType_Extended,
+        keyboardmouse: W.ControllerType_KeyboardMouse, midi: W.ControllerType_MIDI, vr: W.ControllerType_VR };
 
     function format(f) {
         var args = arguments;
@@ -151,6 +174,62 @@
         var r = rootOf();
         return ((r && r.Pads) || []).filter(function (p) { return p.PadIndex === padIndex; })[0] || null;
     };
+
+    function listOf(v) { return Array.isArray(v) ? v : []; }
+
+    // The 2D view's colorway (EnsureModel, ControllerModel2DView.xaml.cs
+    // 199-226): the set Controller2DColorways gives the art folder, which
+    // the box sends as Colorways2D, and in it the colorway the pad's store
+    // names for the set's family, or the set's first. Null for a folder
+    // with no set.
+    function colorwaySetOf(folder) {
+        var root = rootOf();
+        var folders = root && root.Colorways2D ? listOf(root.Colorways2D.Folders) : [];
+        for (var i = 0; i < folders.length; i++) {
+            var f = folders[i];
+            if (f && f.Folder === folder && listOf(f.Set).length) return { family: f.FamilyKey, set: listOf(f.Set) };
+        }
+        return null;
+    }
+
+    function colorwayOf(pad, folder) {
+        var cs = colorwaySetOf(folder);
+        if (!cs) return null;
+        var chosen = window.BoxModel3D ? window.BoxModel3D.modelAppearanceIn(pad.Model3DAppearances, cs.family) : null;
+        for (var i = 0; i < cs.set.length; i++) {
+            if (cs.set[i] && cs.set[i].Id === chosen) return cs.set[i];
+        }
+        return cs.set[0];
+    }
+
+    // BuildCanvas (352-368): the colorway's base render in place of the
+    // layout's, and each sprite it recolors in place of the layout's own
+    // (Resolve). The layout's art is 2DModels/{folder}/{file}, as
+    // ServeLayoutApi names it (WebControllerServer.cs 2580).
+    function withColorway(layout, folder, colorway) {
+        var swaps = {}, prefix = "2DModels/" + folder + "/";
+        listOf(colorway.Overrides).forEach(function (p) {
+            if (Array.isArray(p) && p.length === 2) swaps[p[0]] = p[1];
+        });
+        var out = {};
+        Object.keys(layout).forEach(function (k) { out[k] = layout[k]; });
+        out.basePath = prefix + colorway.BaseFile;
+        out.overlays = listOf(layout.overlays).map(function (ov) {
+            var image = ov && typeof ov.image === "string" ? ov.image : "";
+            if (image.indexOf(prefix) !== 0) return ov;
+            var file = image.slice(prefix.length);
+            if (!Object.prototype.hasOwnProperty.call(swaps, file)) return ov;
+            var copy = {};
+            Object.keys(ov).forEach(function (k) { copy[k] = ov[k]; });
+            copy.image = prefix + swaps[file];
+            return copy;
+        });
+        return out;
+    }
+
+    Shell.colorwaySetOf = colorwaySetOf;
+    Shell.colorwayOf = colorwayOf;
+    Shell.withColorway = withColorway;
 
     // The page's name for a type, from a NavControllerItem's IconKey
     // (MainWindow.xaml.cs 4191-4197) or a VirtualControllerType's name. An
@@ -224,6 +303,85 @@
         }, function () { setTimeout(reconnect, 2000); });
     }
 
+    // A file the box wrote inside this page's call, such as an exported
+    // profile, offered as { op: "transfer", name, url }. A link to the
+    // url with the name to save under fetches it once, from this page's
+    // own origin, so the access code's cookie goes with it. Nothing goes
+    // to the model.
+    function saveTransfer(m) {
+        if (typeof m.url !== "string" || m.url.indexOf("/transfer/") !== 0) return;
+        var a = document.createElement("a");
+        a.href = m.url;
+        a.download = typeof m.name === "string" ? m.name : "";
+        a.hidden = true;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+
+    // Text PadForge copied inside this page's call, sent to this page alone
+    // as { op: "clipboard", text } ahead of the call's changes, goes on this
+    // computer's clipboard, as Clipboard.SetText puts it on Windows'
+    // (model/shims/WpfShims.Drawing.cs). The steps are copy-to-clipboard's
+    // (index.ts 136-164): navigator.clipboard.writeText on a secure page
+    // (https or localhost), and execCommand("copy") over plain http or when
+    // the browser refuses the write. A copy the browser refuses leaves this
+    // computer's clipboard as it was. Nothing goes to the model.
+    function putOnClipboard(m) {
+        if (typeof m.text !== "string") return;
+        var text = m.text;
+        if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText)
+            navigator.clipboard.writeText(text).then(null, function () { copyByCommand(text); });
+        else copyByCommand(text);
+    }
+
+    // An address PadForge opened in the PC's browser inside this page's
+    // call, sent to this page alone as { op: "open", url } ahead of the
+    // call's changes, opens in a new tab of this browser, as
+    // ShellLaunch.Start opens it in Windows' default one. Only
+    // an https address opens. The tab gets no opener and no referrer, so
+    // the site learns nothing of the box. A browser that refuses the open,
+    // since it came after the click's moment, leaves the page as it was.
+    function openOnPage(m) {
+        if (typeof m.url !== "string" || !/^https:\/\//i.test(m.url)) return;
+        window.open(m.url, "_blank", "noopener,noreferrer");
+    }
+
+    // execCommand("copy") on a hidden span that the selection holds alone
+    // (copy-to-clipboard index.ts 60-91 and 104-134). The selection, and the
+    // focus of a text box that held it, come back afterward as
+    // toggle-selection puts them back (index.js 2-39).
+    function copyByCommand(text) {
+        var sel = document.getSelection();
+        if (!sel) return false;
+        var ranges = [], active = null;
+        for (var i = 0; i < sel.rangeCount; i++) ranges.push(sel.getRangeAt(i));
+        if (ranges.length && document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+            active = document.activeElement;
+            active.blur();
+        }
+        sel.removeAllRanges();
+        var mark = document.createElement("span"), range = document.createRange(), done = false;
+        mark.textContent = text;
+        mark.setAttribute("aria-hidden", "true");
+        mark.style.cssText = "all: unset; position: fixed; top: 0; clip: rect(0, 0, 0, 0); white-space: pre;"
+            + " -webkit-user-select: text; user-select: text;";
+        document.body.appendChild(mark);
+        try {
+            range.selectNodeContents(mark);
+            sel.addRange(range);
+            done = document.execCommand("copy");
+        } catch (e) {
+            done = false;
+        } finally {
+            sel.removeAllRanges();
+            mark.remove();
+            ranges.forEach(function (r) { sel.addRange(r); });
+            if (active) active.focus();
+        }
+        return done;
+    }
+
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
         var ws = new WebSocket(proto + "//" + location.host + "/ws");
@@ -235,10 +393,14 @@
             var m;
             try { m = JSON.parse(ev.data); } catch (e) { return; }
             if ((m.op === "graph" || m.op === "change") && toModel) Model.receive(m);
+            else if (m.op === "transfer") saveTransfer(m);
+            else if (m.op === "clipboard") putOnClipboard(m);
+            else if (m.op === "open") openOnPage(m);
+            else if (m.op === "lines" && dialog && dialog.kind === "review" && dialog.review) dialog.review.lines(m);
         };
-        // When a connection's graph fails, the box closes it with 1011,
-        // and the page then waits 30 s before it
-        // asks again. After any other close it waits 2 s.
+        // When a connection's graph fails, the box closes it with 1011, and
+        // the page then waits 30 s before it asks again. After any other
+        // close it waits 2 s.
         ws.onclose = function (ev) {
             if (toModel) Model.connect(null);
             setLink(false);
@@ -269,11 +431,40 @@
                 if (prop === "NavControllerItems") { watch(); leaveGonePad(); }
                 else if (prop === "StatusText") showStatus(value);
                 else if (prop === "SelectedNavTag") followTag(value);
+                else if (prop === "RecordingReview") reviewChanged();
                 schedule();
             }));
             navItems().forEach(function (n) { watching.push(Model.on(n, "*", schedule)); });
+            if (r.Main.Settings) watching.push(Model.on(r.Main.Settings, "*", function (value, prop) {
+                if (prop === "ActiveProfileInfo") renderPill();
+                else if (prop === "ProfileItems" && switcher) drawSwitcher();
+                else if (prop === "SelectedLanguage") languageChanged(value);
+            }));
+            if (r.Main.Settings) languageChanged(r.Main.Settings.SelectedLanguage);
+            renderPill();
         }
         if (r.Live && r.Live.Engine) watching.push(Model.on(r.Live.Engine, "*", schedule));
+    }
+
+    // The language the box's interface is in (SelectedLanguage). PadForge
+    // rewords its window in place when the language changes
+    // (Strings.ChangeCulture), and the page's words are the language's from
+    // the moment it loads (data/words.js), so a page whose words are in
+    // another language loads again. A load that brings the same words back
+    // does not load a second time for that language, and a page that cannot
+    // keep that note does not load again at all.
+    var LANGUAGE_LOAD = "padforge-language-load";
+    function languageChanged(value) {
+        var now = window.BoxWords && window.BoxWords.language, tried = null;
+        if (!now || typeof value !== "string" || value === "") return;
+        try { tried = sessionStorage.getItem(LANGUAGE_LOAD); } catch (e) { tried = null; }
+        if (value === now.culture) {
+            if (tried !== null) try { sessionStorage.removeItem(LANGUAGE_LOAD); } catch (e) { }
+            return;
+        }
+        if (tried === value) return;
+        try { sessionStorage.setItem(LANGUAGE_LOAD, value); } catch (e) { return; }
+        location.reload();
     }
 
     var frame = 0;
@@ -286,14 +477,23 @@
     }
 
     // A new graph: the page watches its parts, shows the message line's
-    // words, draws the pane and tells the box which page shows.
+    // words, draws the pane and tells the box which page shows. The pills
+    // take a dropped device where the box has the drop's call
+    // (model/PageRoot.Shell.cs), and the Devices page's rows start a drag
+    // while they do (pages/devices.js).
     function onGraph() {
         watch();
         var r = rootOf();
         showStatus(r && r.Main ? r.Main.StatusText : "");
+        var drops = !!r && Array.isArray(r.$commands) && r.$commands.indexOf("OnSidebarCardDrop") >= 0;
+        if (drops !== (Shell.takesDeviceDrops === true)) {
+            Shell.takesDeviceDrops = drops;
+            emit("deviceDrops");
+        }
         render();
         leaveGonePad();
         tellCurrent();
+        reviewChanged();
     }
 
     // The message line (MainWindow.xaml 407-440): the MainViewModel's
@@ -319,6 +519,50 @@
         }
     }
 
+    // What a screen reader hears (Common/LiveText.cs). A line marked
+    // aria-live speaks each new text by itself while it stands on the page.
+    // One that comes out of hiding with a new text says nothing, since NVDA
+    // passes over a live line's own appearance (nvdaHelper/remote, the
+    // show event of a region's root, lines 194-226 of its live region
+    // file), where PadForge speaks that text too (LiveText.cs 60-79). So
+    // that text goes to a line of its own, which always stands and shows
+    // nothing (index.html, live-said). A line's first text, the one it came
+    // to the page with, is no change (LiveText.cs 62-65), and neither is a
+    // page that opens.
+    var sayTimer = null;
+    function say(text) {
+        var said = $("live-said");
+        if (!said || !text) return;
+        said.textContent = "";
+        clearTimeout(sayTimer);
+        sayTimer = setTimeout(function () { said.textContent = text; }, 50);
+    }
+    Shell.say = say;
+
+    function watchLive() {
+        new MutationObserver(function (records) {
+            var shown = records.filter(function (r) {
+                return r.type === "attributes" && !r.target.hidden && !/^page-/.test(r.target.id);
+            });
+            if (!shown.length) return;
+            var lines = [];
+            records.forEach(function (r) {
+                if (r.type === "attributes") return;
+                var at = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+                var line = at && at.closest("[aria-live]");
+                if (line && lines.indexOf(line) < 0) lines.push(line);
+            });
+            var words = lines.filter(function (line) {
+                return line.id !== "live-said" && line.getClientRects().length > 0
+                    && shown.some(function (r) { return r.target.contains(line); })
+                    && !records.some(function (r) {
+                        return r.type === "childList" && Array.prototype.some.call(r.addedNodes, function (n) { return n.contains(line); });
+                    });
+            }).map(function (line) { return line.textContent.trim(); }).filter(Boolean);
+            if (words.length) say(words.join(" "));
+        }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+    }
+
     // The pane
 
     function render() {
@@ -335,6 +579,8 @@
     // the old pill goes to the same button of the new one (4184-4190,
     // 4596-4604).
     function renderSlots() {
+        // A drag holds the pills as they are until it ends (pillDrag).
+        if (pillDrag && pillDrag.dragging) { pillDrag.redraw = true; return; }
         var list = $("slot-list");
         var keep = {};
         navItems().forEach(function (item, i) {
@@ -362,6 +608,7 @@
         pill.setAttribute("role", "link");
         pill.tabIndex = 0;
         pill.addEventListener("click", function () { go("#/pad/" + (padIndex + 1)); });
+        pill.addEventListener("pointerdown", function (e) { pillPress(e, pill, padIndex); });
         pill.addEventListener("keydown", function (e) {
             if (e.target === pill && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go("#/pad/" + (padIndex + 1)); }
         });
@@ -376,7 +623,7 @@
     function drawPill(entry, item) {
         var pill = entry.firstElementChild;
         var p = pillOf(item);
-        var typeName = W.ControllerType[p.type] || "";
+        var typeName = TYPE_NAMES[p.type] || "";
         // "#n", unless the label is empty or carries its # (4434-4440).
         var label = item.InstanceLabel == null ? "" : String(item.InstanceLabel);
         var instance = !label || label.indexOf("#") >= 0 ? label : "#" + label;
@@ -457,6 +704,363 @@
         pill.classList.toggle("off", !item.IsEnabled);
     }
 
+    // Moving the pills (MainWindow.xaml.cs 4984-5440). A left press on a
+    // pill, not on one of its buttons, marks it (OnCardDragStart,
+    // 5003-5016). A move past the drag distance with the button held starts
+    // the drag (OnNavViewDragMove, 5019-5042): a copy of the pill as it
+    // stands follows the pointer from the place it was taken, the pill goes
+    // clear, and the drop starts at the pill's own place (BeginCardDrag,
+    // 5065-5100). The release drops it (OnNavViewDragEnd, 5045-5053) and
+    // opens no page, Escape cancels it (5056-5063), and so does a move with
+    // the button up (5021-5026). A pointer the browser takes back
+    // (pointercancel) sends no release, so it ends the drag that way too.
+    // A press that never moves that far is a click, which opens the
+    // controller. The pills are drawn again after the drag, not during it
+    // (3973-3981, 4178, 5369-5379).
+    var DRAG_DISTANCE = 4;   // SystemParameters.MinimumHorizontalDragDistance and its vertical twin, Windows' default
+    var pillDrag = null;
+    var swallowClick = false;
+
+    function pillPress(e, pill, padIndex) {
+        if (e.button !== 0 || (pillDrag && pillDrag.dragging)) return;
+        pillListen(false);
+        pillDrag = null;
+        if (e.target.closest("button")) return;
+        pillDrag = { pill: pill, pad: padIndex, pointer: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
+        pillListen(true);
+    }
+
+    function pillListen(on) {
+        var f = on ? document.addEventListener : document.removeEventListener;
+        f.call(document, "pointermove", pillMove, true);
+        f.call(document, "pointerup", pillUp, true);
+        f.call(document, "pointercancel", pillCancel, true);
+        f.call(document, "keydown", pillKey, true);
+    }
+
+    function pillMove(e) {
+        var d = pillDrag;
+        if (!d || e.pointerId !== d.pointer) return;
+        if (!(e.buttons & 1)) {
+            if (d.dragging) endPillDrag(true);
+            else { pillListen(false); pillDrag = null; }
+            return;
+        }
+        if (d.dragging) updatePillDrag(d, e.clientX, e.clientY);
+        else if (Math.abs(e.clientX - d.x) > DRAG_DISTANCE || Math.abs(e.clientY - d.y) > DRAG_DISTANCE)
+            beginPillDrag(d, e.clientX, e.clientY);
+    }
+
+    function pillUp(e) {
+        var d = pillDrag;
+        if (!d || e.pointerId !== d.pointer || e.button !== 0) return;
+        if (!d.dragging) { pillListen(false); pillDrag = null; return; }
+        endPillDrag(false, e.clientX, e.clientY);
+        // The release is the drag's (5049-5050): the click it raises opens
+        // no page and closes no dialog.
+        swallowClick = true;
+        setTimeout(function () { swallowClick = false; }, 0);
+    }
+
+    function pillCancel(e) {
+        var d = pillDrag;
+        if (!d || e.pointerId !== d.pointer) return;
+        if (d.dragging) endPillDrag(true);
+        else { pillListen(false); pillDrag = null; }
+    }
+
+    // Escape ends the drag with the button still held. The pill lost the
+    // pointer to the drag as it began (5099), so the release that follows
+    // opens no page either.
+    function pillKey(e) {
+        if (!pillDrag || !pillDrag.dragging || e.key !== "Escape") return;
+        var pointer = pillDrag.pointer;
+        endPillDrag(true);
+        e.preventDefault();
+        e.stopPropagation();
+        // A release the page never saw, outside the window, leaves the next
+        // press its own click.
+        function up(ev) {
+            if (ev.pointerId !== pointer) return;
+            done();
+            swallowClick = true;
+            setTimeout(function () { swallowClick = false; }, 0);
+        }
+        function done() {
+            document.removeEventListener("pointerup", up, true);
+            document.removeEventListener("pointerdown", done, true);
+        }
+        document.addEventListener("pointerup", up, true);
+        document.addEventListener("pointerdown", done, true);
+    }
+
+    window.addEventListener("click", function (e) {
+        if (!swallowClick) return;
+        swallowClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+
+    // GetControllerCardBounds (5385-5405): each pill's edges, in the
+    // sidebar's order.
+    function pillBounds() {
+        return Array.prototype.map.call($("slot-list").children, function (entry) {
+            var pill = entry.firstElementChild, r = pill.getBoundingClientRect();
+            return { pad: +entry.getAttribute("data-pad"), pill: pill, left: r.left, top: r.top, bottom: r.bottom, width: r.width };
+        });
+    }
+
+    // _viewModel.Pads[pad].OutputType, which the drag reads for a slot's
+    // type (5169, 5175, 5221-5233, 5337-5342).
+    function outputTypeOf(padIndex) {
+        var pad = Shell.padOf(padIndex);
+        return pad ? String(pad.OutputType) : null;
+    }
+
+    function beginPillDrag(d, x, y) {
+        var cards = pillBounds();
+        if (!cards.length) return;
+        var pos = -1;
+        for (var i = 0; i < cards.length; i++) if (cards[i].pad === d.pad) { pos = i; break; }
+        if (pos < 0) return;
+        // The copy (CaptureCardVisual, 5407-5427) stands where the pill
+        // stood under the pointer, at its size and cut to its edges, so a
+        // lit pill's light stays behind. The pill is under the pointer as
+        // it is taken, so the copy wears the pointer's fill and the X.
+        var r = d.pill.getBoundingClientRect();
+        var ghost = d.pill.cloneNode(true);
+        ghost.classList.add("slot-ghost");
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.removeAttribute("tabindex");
+        ghost.inert = true;
+        ghost.style.width = r.width + "px";
+        ghost.style.height = r.height + "px";
+        document.body.appendChild(ghost);
+        // InsertionLineAdorner (5562-5586): a bar 3 tall in the accent.
+        var line = h("div", "slot-insert");
+        line.hidden = true;
+        document.body.appendChild(line);
+        d.dragging = true;
+        d.pos = pos;
+        d.grab = { x: x - r.left, y: y - r.top };
+        d.ghost = ghost;
+        d.line = line;
+        d.swapMode = false;
+        d.swap = -1;
+        d.target = null;
+        d.drop = pos;
+        d.redraw = false;
+        d.pill.classList.add("dragging");
+        try { d.pill.setPointerCapture(d.pointer); } catch (err) { /* a pointer already gone ends at its next move */ }
+        moveGhost(d, x, y);
+    }
+
+    function moveGhost(d, x, y) {
+        d.ghost.style.left = (x - d.grab.x) + "px";
+        d.ghost.style.top = (y - d.grab.y) + "px";
+    }
+
+    // UpdateDragPosition (5102-5212). Within 20 of the pills' column, the
+    // middle half of another pill of the same type swaps with it, a place
+    // above a pill's middle inserts before it, and below the last one
+    // inserts at the end. A swap onto another type falls back to the end,
+    // and an insert counts only next to a pill of the source's type
+    // (IsInsertionInSameTypeGroup, 5214-5236). Past the column nothing is
+    // marked and nothing drops.
+    function updatePillDrag(d, x, y) {
+        moveGhost(d, x, y);
+        var cards = pillBounds();
+        if (!cards.length) return;
+        var colLeft = cards[0].left, colRight = cards[0].left + cards[0].width;
+        if (x < colLeft - 20 || x > colRight + 20) {
+            d.swapMode = false;
+            d.drop = -1;
+            d.swap = -1;
+            swapTarget(d, null);
+            d.line.hidden = true;
+            return;
+        }
+        var isSwap = false, swapAt = -1, drop = cards.length;
+        for (var i = 0; i < cards.length; i++) {
+            var edge = (cards[i].bottom - cards[i].top) * 0.25;
+            var topEdge = cards[i].top + edge, bottomEdge = cards[i].bottom - edge;
+            if (y >= topEdge && y <= bottomEdge) {
+                if (i !== d.pos) { isSwap = true; swapAt = i; }
+                else drop = d.pos;
+                break;
+            } else if (y < topEdge) {
+                drop = i;
+                break;
+            }
+        }
+        var type = outputTypeOf(d.pad);
+        if (isSwap && outputTypeOf(cards[swapAt].pad) !== type) isSwap = false;
+        if (!isSwap && !sameTypeGroup(drop, type, cards)) drop = -1;
+        d.swapMode = isSwap;
+        if (isSwap) {
+            d.drop = -1;
+            d.swap = cards[swapAt].pad;
+            d.line.hidden = true;
+            swapTarget(d, cards[swapAt].pill);
+            return;
+        }
+        d.drop = drop;
+        d.swap = -1;
+        swapTarget(d, null);
+        if (drop < 0 || drop === d.pos || drop === d.pos + 1) { d.line.hidden = true; return; }
+        var lineY = drop === 0 ? cards[0].top - 1
+            : drop >= cards.length ? cards[cards.length - 1].bottom + 1
+            : (cards[drop - 1].bottom + cards[drop].top) / 2;
+        d.line.style.left = cards[0].left + "px";
+        d.line.style.top = (lineY - 1) + "px";
+        d.line.style.width = cards[0].width + "px";
+        d.line.hidden = false;
+    }
+
+    function sameTypeGroup(at, type, cards) {
+        if (at < 0) return false;
+        if (at > 0 && outputTypeOf(cards[at - 1].pad) === type) return true;
+        if (at < cards.length && outputTypeOf(cards[at].pad) === type) return true;
+        return false;
+    }
+
+    // SetSwapHighlight and ClearSwapHighlight (5238-5279): the pill a drop
+    // would swap with takes the accent edge, and gives it back after.
+    function swapTarget(d, pill) {
+        if (d.target === pill) return;
+        if (d.target) d.target.classList.remove("swap-target");
+        d.target = pill;
+        if (pill) pill.classList.add("swap-target");
+    }
+
+    // EndCardDrag (5281-5381): the pill shows again, and a drop swaps the
+    // two slots (5304-5315) or moves the slot to its place in its type's
+    // group (5316-5360). Both run the statements Home's card moves run
+    // (2510-2511 and 2516-2517), which the root's SlotSwapRequested and
+    // SlotMoveRequested calls carry. A drop that does neither, let go past
+    // the pills' column or where the pill moves nowhere, puts the device
+    // under the pointer on the pill's controller (5362-5364, pillOnDevice).
+    // A drawing asked for during the drag runs now, ahead of the move's
+    // own (5369-5379). x and y are the release's place.
+    function endPillDrag(cancel, x, y) {
+        var d = pillDrag;
+        pillDrag = null;
+        pillListen(false);
+        if (!d || !d.dragging) return;
+        try { if (d.pill.hasPointerCapture(d.pointer)) d.pill.releasePointerCapture(d.pointer); } catch (err) { /* already gone */ }
+        d.pill.classList.remove("dragging");
+        swapTarget(d, null);
+        d.ghost.remove();
+        d.line.remove();
+        if (!cancel) {
+            var handled = false;
+            if (d.swapMode && d.swap >= 0) {
+                invoke(rootOf(), "SlotSwapRequested", { PadIndexA: d.pad, PadIndexB: d.swap });
+                handled = true;
+            } else if (!d.swapMode && d.drop >= 0) {
+                var target = d.drop <= d.pos ? d.drop : d.drop <= d.pos + 1 ? d.pos : d.drop - 1;
+                if (target !== d.pos) {
+                    var type = outputTypeOf(d.pad), cards = pillBounds(), start = -1;
+                    for (var i = 0; i < cards.length; i++) if (outputTypeOf(cards[i].pad) === type) { start = i; break; }
+                    if (start >= 0) {
+                        invoke(rootOf(), "SlotMoveRequested", { SourcePadIndex: d.pad, TargetVisualPos: target - start });
+                        handled = true;
+                    }
+                }
+            }
+            if (!handled) pillOnDevice(d.pad, x, y);
+        }
+        if (d.redraw) renderSlots();
+    }
+
+    // TryAssignDeviceFromSidebarDrop (5444-5474): while the Devices page
+    // shows, the device whose row is under the pointer goes on the pill's
+    // controller, through the root's call of the same name. The Devices
+    // page finds the row (Shell.deviceAt, pages/devices.js), since only a
+    // row of its lists has a device for its DataContext.
+    function pillOnDevice(padIndex, x, y) {
+        if (current !== "devices" || typeof Shell.deviceAt !== "function" || typeof x !== "number" || typeof y !== "number") return;
+        var device = Shell.deviceAt(x, y);
+        if (device) invoke(rootOf(), "TryAssignDeviceFromSidebarDrop", { PadIndex: padIndex, Device: { $ref: device.$id } });
+    }
+
+    // Devices dropped on a pill (4589-4593 and 5476-5525). A drag from the
+    // Devices page carries the first device's Guid and every device's
+    // (pages/devices.js, rowDragStart). Over a pill that drag links, and
+    // the pill wears the accent edge (OnSidebarCardDragOver, 5509-5520),
+    // which it gives back when the drag leaves it (5522-5525). A drop puts
+    // every device it carries on the pill's controller, through the root's
+    // OnSidebarCardDrop (5481-5507). WPF raises no DragLeave after a drop
+    // (DragDrop.cs 1073-1111), and PadForge's card is made again with its
+    // own edge once its controller changes (4595), so the drop gives the
+    // edge back here, where a pill outlives its drawing. A pill takes no
+    // other drag, which goes on to the window, as the card's handlers act
+    // on a device only (5500-5506 and 5511).
+    var DEVICE_GUID = "deviceinstanceguid", DEVICE_GUIDS = "deviceinstanceguids";
+    var dropLit = null;
+
+    // The pill a drag event is over and its slot, or null.
+    function dropPill(e) {
+        var list = $("slot-list"), entry = e.target && e.target.closest ? e.target.closest(".slot-entry") : null;
+        var pill = entry && list.contains(entry) ? entry.firstElementChild : null;
+        return pill && pill.contains(e.target) ? { pill: pill, pad: +entry.getAttribute("data-pad") } : null;
+    }
+
+    // GetDataPresent("DeviceInstanceGuid") (5511), which every device drag
+    // sets. A browser keeps a drag's types in lowercase.
+    function carriesDevice(e) {
+        var types = e.dataTransfer ? e.dataTransfer.types : null;
+        return !!types && Array.prototype.indexOf.call(types, DEVICE_GUID) >= 0;
+    }
+
+    // SetSwapHighlight and ClearSwapHighlight (5248-5279) for a device
+    // drag. A pill is lit once, however many DragOver events it hears.
+    function lightDrop(pill) {
+        if (dropLit === pill) return;
+        if (dropLit) dropLit.classList.remove("swap-target");
+        dropLit = pill;
+        if (pill) pill.classList.add("swap-target");
+    }
+
+    // DroppedDevices (5500-5507): every device a drag of several picked
+    // rows carries, else the one device every drag carries, as the rows of
+    // the root's Devices.
+    function droppedDevices(data) {
+        var guids;
+        try { guids = JSON.parse(data.getData(DEVICE_GUIDS) || "[]"); } catch (err) { guids = []; }
+        if (!Array.isArray(guids) || !guids.length) {
+            var one = data.getData(DEVICE_GUID);
+            guids = one ? [one] : [];
+        }
+        var r = rootOf(), rows = r && r.Devices && Array.isArray(r.Devices.Devices) ? r.Devices.Devices : [];
+        return guids.map(function (g) {
+            return rows.filter(function (row) { return row && typeof row === "object" && String(row.InstanceGuid) === String(g); })[0];
+        }).filter(Boolean);
+    }
+
+    function takeDeviceDrops() {
+        var list = $("slot-list");
+        list.addEventListener("dragover", function (e) {
+            var at = dropPill(e);
+            if (!at || !Shell.takesDeviceDrops || !carriesDevice(e)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "link";
+            lightDrop(at.pill);
+        });
+        list.addEventListener("dragleave", function (e) {
+            if (dropPill(e)) lightDrop(null);
+        });
+        list.addEventListener("drop", function (e) {
+            var at = dropPill(e);
+            if (!at || !Shell.takesDeviceDrops || !carriesDevice(e)) return;
+            lightDrop(null);
+            var rows = droppedDevices(e.dataTransfer);
+            if (!rows.length) return;
+            e.preventDefault();
+            invoke(rootOf(), "OnSidebarCardDrop", { PadIndex: at.pad, Devices: rows.map(function (r) { return { $ref: r.$id }; }) });
+        });
+    }
+
     // A controller's page whose slot is gone, deleted here or on another
     // page, gives way to Home once the box has sent its controllers. The
     // box leaves the page the same way when it shows it (DeleteSlotNow,
@@ -464,7 +1068,7 @@
     function leaveGonePad() {
         var r = rootOf();
         if (!r || !r.Main || current !== "pad") return;
-        if (!Shell.navItemOf(currentSlot - 1)) go("#/home");
+        if (!Shell.navItemOf(currentSlot - 1)) moveTo("#/home", false, false);
     }
 
     // The type bar (ShowTypeBar 5609-5712, AddRetypeButtons 5719-5824): the
@@ -565,12 +1169,18 @@
         // the room its shadow takes (5660). PlacementMode.Bottom on a Home
         // card: the box starts under the card, moved by half of what the
         // card is wider than the box (5641-5653), so the bar is centered
-        // under the card, 10 below it.
+        // under the card, 10 below it. Under a right-to-left line WPF takes
+        // the entry's corners through its mirrored transform (Popup.cs
+        // 2345-2358), so the bar's box ends at the entry's left edge, and
+        // the centered bar stands where it does.
         var box = t.entry.getBoundingClientRect();
         t.el.hidden = false;
         if (t.below) {
             t.el.style.left = Math.round(box.left + (box.width - t.el.offsetWidth) / 2) + "px";
             t.el.style.top = Math.round(box.bottom + 10) + "px";
+        } else if (getComputedStyle(t.entry).direction === "rtl") {
+            t.el.style.left = Math.round(box.left - 10 - t.el.offsetWidth) + "px";
+            t.el.style.top = Math.round(box.top + 10) + "px";
         } else {
             t.el.style.left = Math.round(box.right + 10) + "px";
             t.el.style.top = Math.round(box.top + 10) + "px";
@@ -579,6 +1189,227 @@
             var first = t.el.querySelector(".type-bar-choice:not(.unavailable)");
             if (first) first.focus();
         }
+    }
+
+    // The profile pill (Views/Controls/ProfilePill.xaml and .xaml.cs), in
+    // the title bar's trailing part, 8 before its end (MainWindow.xaml
+    // 128-131): the word Profile in the tertiary text and 8 after it the
+    // Settings view model's ActiveProfileInfo in the primary text, at most
+    // 180 wide and cut short with an ellipsis, both at 14, then a chevron
+    // 10 by 6 drawn 1.6 wide in the tertiary text, 8 after the name and 1
+    // lower. The box is 34 tall, corners 8, a line of 1 in the pill line,
+    // padded 12,0,10,0, on the card fill, which lifts to the raised fill
+    // under the pointer. It is named and tipped "Active profile:" and the
+    // name. A click opens the profile switcher, and a click while it is
+    // open closes it (MainWindow.xaml.cs 2441-2447 and 5834-5843).
+    //
+    // The switcher (ShowProfileSwitcherPopup, 5834-5997): under the pill and
+    // 10 in, the room its shadow takes, a box with corners 10, a line of 1
+    // in the pill line and 6 inside on the raised fill, its shadow 8 wide at
+    // 0.3, 2 down and to the right. In it a list at most 320 tall, its bar
+    // always shown, of a row for each of the Profiles page's ProfileItems:
+    // the flame, 11 by 13, lit for the active profile and a cold outline 1.1
+    // wide for the others, and 6 after it the name, at most 240 wide, cut
+    // short, tipped with the name, in the hot ember for the active profile.
+    // A row is a plain button padded 8,6, filling the list. Its click closes
+    // the switcher and sends ActivateProfileFromSwitcher with the row, which
+    // loads its profile (5976-5980 and 5999-6029). A press outside the box
+    // closes it, and a press on the pill that closed it opens nothing for
+    // 300 ms (5839-5843 and 5850-5853). Opened from the keyboard it takes
+    // the focus on its first row, Tab and the arrows cycle inside it,
+    // Escape closes it, and the focus goes back to the pill
+    // (KeyboardPopup.cs 35-66), as the type bar does. The switcher's flare
+    // on an automatic switch is left out: the box switches on no program's
+    // focus.
+    var switcher = null, switcherClosedAt = 0;
+
+    function profilePill() { return $("tb-profile"); }
+
+    function buildPill() {
+        var b = h("button", "tb-pill");
+        b.type = "button";
+        b.id = "tb-profile";
+        b.appendChild(h("span", "tb-pill-label", W.Main_ProfileLabel));
+        b.appendChild(h("span", "tb-pill-name"));
+        // Stretch Fill on a stroked path fits the geometry into the box
+        // less the stroke, half the stroke in from each edge (wpf Shape.cs
+        // 574-586): 10 by 5 into 8.4 by 4.4, 0.8 in.
+        var ns = "http://www.w3.org/2000/svg";
+        var chevron = document.createElementNS(ns, "svg");
+        chevron.setAttribute("class", "tb-pill-chevron");
+        chevron.setAttribute("width", "10");
+        chevron.setAttribute("height", "6");
+        chevron.setAttribute("viewBox", "-0.9524 -0.9091 11.9048 6.8182");
+        chevron.setAttribute("preserveAspectRatio", "none");
+        chevron.setAttribute("aria-hidden", "true");
+        var line = document.createElementNS(ns, "path");
+        line.setAttribute("d", "M0,0 L5,5 L10,0");
+        line.setAttribute("vector-effect", "non-scaling-stroke");
+        chevron.appendChild(line);
+        b.appendChild(chevron);
+        b.addEventListener("click", function () {
+            if (switcher) {
+                closeSwitcher(true);
+                return;
+            }
+            if (Date.now() - switcherClosedAt < 300) return;
+            openSwitcher();
+        });
+        $("titlebar").querySelector(".tb-trail").appendChild(b);
+        renderPill();
+    }
+
+    function settingsOf() { var r = rootOf(); return r && r.Main && r.Main.Settings || null; }
+
+    function renderPill() {
+        var b = profilePill(), st = settingsOf();
+        if (!b) return;
+        var name = st && typeof st.ActiveProfileInfo === "string" ? st.ActiveProfileInfo : "";
+        b.querySelector(".tb-pill-name").textContent = name;
+        var said = W.Profiles_ActiveProfile + " " + name;
+        b.title = said;
+        b.setAttribute("aria-label", said);
+    }
+
+    function openSwitcher() {
+        var st = settingsOf(), b = profilePill();
+        if (!st || !b || !Array.isArray(st.ProfileItems)) return;
+        var el = h("div", "pf-switcher");
+        var scroll = el.appendChild(h("div", "pf-switcher-list"));
+        scroll.setAttribute("data-ui", "ScrollViewer");
+        el.addEventListener("keydown", switcherKey);
+        switcher = { el: el, scroll: scroll, fromKeyboard: keyLast };
+        drawSwitcher();
+        document.body.appendChild(el);
+        UI.upgrade(el);
+        placeSwitcher();
+        if (switcher.fromKeyboard) {
+            var first = scroll.querySelector(".pf-switcher-row");
+            if (first) first.focus();
+        }
+    }
+
+    function drawSwitcher() {
+        var st = settingsOf();
+        if (!switcher || !st) return;
+        var scroll = switcher.scroll;
+        scroll.textContent = "";
+        (Array.isArray(st.ProfileItems) ? st.ProfileItems : []).forEach(function (item) {
+            if (!item || typeof item !== "object") return;
+            var row = h("button", "pf-switcher-row" + (item.IsActive ? " active" : ""));
+            row.type = "button";
+            var mark = row.appendChild(h("span", "pf-switcher-flame"));
+            mark.appendChild(Icons.flame(13, item.IsActive ? "lit" : "cold", 1.1));
+            var name = row.appendChild(h("span", "pf-switcher-name", typeof item.Name === "string" ? item.Name : ""));
+            name.title = name.textContent;
+            row.addEventListener("click", function () {
+                closeSwitcher(false);
+                invoke(settingsOf(), "ActivateProfileFromSwitcher", { $ref: item.$id });
+            });
+            scroll.appendChild(row);
+        });
+        if (UI && UI.refresh) UI.refresh(scroll);
+    }
+
+    // Placement Bottom on the pill (5852-5853): the popup's corner at the
+    // pill's lower left, the box 10 inside it. A box that would run past
+    // the window's right edge moves left, as a popup moves back onto the
+    // screen. Under a right-to-left line the corner is the pill's lower
+    // right (Popup.cs 2345-2358), and a box that would run past the left
+    // edge moves right.
+    function placeSwitcher() {
+        if (!switcher) return;
+        var pill = profilePill(), at = pill.getBoundingClientRect(), el = switcher.el;
+        var cw = document.documentElement.clientWidth, left;
+        if (getComputedStyle(pill).direction === "rtl") left = Math.min(cw - 10 - el.offsetWidth, Math.max(at.right - 10 - el.offsetWidth, 10));
+        else left = Math.max(10, Math.min(at.left + 10, cw - 10 - el.offsetWidth));
+        el.style.left = Math.round(left) + "px";
+        el.style.top = Math.round(at.bottom + 10) + "px";
+    }
+
+    function closeSwitcher(focus) {
+        if (!switcher) return;
+        var t = switcher;
+        switcher = null;
+        switcherClosedAt = Date.now();
+        var inside = t.el.contains(document.activeElement) || document.activeElement === document.body;
+        t.el.remove();
+        if (focus && t.fromKeyboard && inside && profilePill()) profilePill().focus();
+    }
+
+    function switcherKey(e) {
+        if (!switcher || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            closeSwitcher(true);
+            return;
+        }
+        var step = e.key === "Tab" ? (e.shiftKey ? -1 : 1) : e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+        if (!step) return;
+        var stops = Array.prototype.slice.call(switcher.el.querySelectorAll(".pf-switcher-row"));
+        var at = stops.indexOf(document.activeElement);
+        if (!stops.length || at < 0) return;
+        e.preventDefault();
+        stops[(at + step + stops.length) % stops.length].focus();
+    }
+
+    // The connected mark (MainWindow.xaml 132-168) stands between the pill
+    // and Full Screen and is shell/automation.js's.
+
+    // Whether the box offers outside programs, scripts and assistants
+    // (OffersOutsidePrograms, model/OutsidePrograms.cs). It does so for its
+    // tests alone. A box leaves them out, since scripts do not apply to a
+    // device of its own. The page draws their parts only when it does:
+    // Automation among the extras (extras.js and home.js), Profiles' External
+    // Control (profiles.js), Details' Script ID and the controls' names for
+    // scripts (devices.js), and a macro variable's Script Value
+    // (pad-macros.js). The connected mark and the question card show for a
+    // program alone.
+    Shell.outsidePrograms = function () {
+        var r = rootOf();
+        return !!r && r.OffersOutsidePrograms === true;
+    };
+
+    // Full Screen (FullScreenBtn, MainWindow.xaml 168-210, and its click,
+    // MainWindow.xaml.cs 6840-6882): the title bar's fourth button, 40 by
+    // 32, 10 under the bar's top, after the pill. It is clear at rest and
+    // takes the title bar's buttons' fill under the pointer, #17FFFFFF on
+    // the dark theme (wpfui TitleBar.xaml 85-90 and 213-219), and its glyph
+    // is in the title bar's buttons' color, the secondary text (60). It
+    // takes the page's own window to full screen and back, where PadForge
+    // takes its window, and it reads as on while the page is full screen
+    // (StateToggleButton.cs 15-30). Its glyph is FullScreen, E740, and
+    // BackToWindow, E73F, at 12 (208, 6852 and 6877), which
+    // FullScreenMaximize24 at 13.96 and FullScreenMinimize24 at 16 stand in
+    // for, each where its ink fits the glyph's (controls/symbols.js). The
+    // page does not keep the state in the settings, as PadForge does
+    // (MainWindowFullScreen, 6880): a browser goes to full screen only on a
+    // press, so a page cannot come back to it when it opens.
+    function buildFullScreen() {
+        var b = h("button", "tb-full");
+        b.type = "button";
+        b.id = "tb-full";
+        b.setAttribute("aria-label", W.Main_FullScreen);
+        b.addEventListener("click", function () {
+            if (document.fullscreenElement) {
+                if (document.exitFullscreen) document.exitFullscreen().catch(function () { });
+            } else if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(function () { });
+            }
+        });
+        document.addEventListener("fullscreenchange", drawFullScreen);
+        $("titlebar").querySelector(".tb-trail").appendChild(b);
+        drawFullScreen();
+    }
+
+    function drawFullScreen() {
+        var b = $("tb-full");
+        if (!b) return;
+        var on = !!document.fullscreenElement;
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.textContent = "";
+        b.appendChild(UI.symbol(on ? "FullScreenMinimize24" : "FullScreenMaximize24", on ? 16 : 13.96));
     }
 
     // The engine's block (MainWindow.xaml 286-403): the ring and the flame
@@ -642,9 +1473,17 @@
 
     // With focus true, the page takes the focus once it shows (takeFocus).
     var focusNext = false;
+    // A move the page makes for a person, by a controller's entry, a
+    // sidebar item, Search's results or a page's link, sends the box the
+    // tag of the page it opens, the page that shows too, as PadForge's own
+    // moves do (SelectNavItemByTag, MainWindow.xaml.cs 6366-6373, and
+    // ActivateNavItem, 4611-4631). route passes it to tell.
+    var activated = false;
 
-    function go(hash, focus) {
+    function go(hash, focus) { moveTo(hash, focus, true); }
+    function moveTo(hash, focus, act) {
         focusNext = !!focus;
+        activated = !!act;
         if (location.hash === hash) route();
         else location.hash = hash;
     }
@@ -654,7 +1493,7 @@
     // unless it is in the page already, by the page's own focusFirst
     // (PadPage.xaml.cs 2578-2590). PadForge asks it for a controller opened
     // from the keyboard: a tile of Add a Controller and Search's controller
-    // result (MainWindow.xaml.cs 6264-6280, SearchNavigator.cs 65-67 and
+    // result (MainWindow.xaml.cs 6264-6281, SearchNavigator.cs 65-67 and
     // 162-167). One opened by the pointer leaves the focus where it is.
     function takeFocus(page) {
         if (!page.focusFirst || page.root.hidden || page.root.contains(document.activeElement)) return;
@@ -674,6 +1513,8 @@
     Shell.padIndex = function () { return current === "pad" ? currentSlot - 1 : -1; };
 
     function route() {
+        var act = activated;
+        activated = false;
         var r = parse(location.hash);
         if (!r) {
             history.replaceState(null, "", location.pathname + location.search + DEFAULT);
@@ -709,7 +1550,7 @@
             focusNext = false;
             takeFocus(page);
         }
-        tell(tagOf(r));
+        tell(tagOf(r), act);
         leaveGonePad();
     }
 
@@ -731,17 +1572,43 @@
     // InputService then keeps that page's parts current (6990-6994), and
     // its Dashboard gives the shown controller's summary (6979-6984). Each
     // tag sent is kept for 5 s, or until the box's SelectedNavTag comes back
-    // with it. A tag the box already holds comes back with nothing.
+    // with it. NavigateToTag binds the controller's page anew for any
+    // controller's tag, the one showing too (6986-6988), and BindPadPage
+    // builds the slot's picker lists anew (7012-7014). PadForge's window
+    // sends a tag on each move it makes for a person and on each click in
+    // its sidebar, to the page that shows too (ActivateNavItem 4611-4631,
+    // SelectNavItemByTag 6366-6373, NavView_ItemInvoked 6440-6458 and
+    // 6943-6945), and the page sends those always. PadForge sends none on
+    // its focus. The page also tells the box on its focus, on its coming
+    // back into view and on each graph (tellCurrent), on an address it did
+    // not make itself, and after following a move the box made itself
+    // (followTag). Those send no tag the box already holds while no tag
+    // sent waits for its answer.
     var sentTags = [];
-    function tell(tag) {
-        if (!tag || !invoke(rootOf(), "NavigateToTag", tag)) return;
-        var now = Date.now();
+    function tell(tag, always) {
+        if (!tag) return;
+        var now = Date.now(), r = rootOf();
         sentTags = sentTags.filter(function (s) { return now - s.at < 5000; });
-        sentTags.push({ tag: tag, at: now });
+        var held = !sentTags.length && !!(r && r.Main && r.Main.SelectedNavTag === tag);
+        if (held && !always) return;
+        if (!invoke(r, "NavigateToTag", tag)) return;
+        // A tag the box already holds draws no answer: SelectedNavTag
+        // raises its change only when its value changes (MainViewModel.cs
+        // 423, and the box sends what is raised, Channel.cs 544-545), so
+        // nothing is kept to wait for one.
+        if (!held) sentTags.push({ tag: tag, at: now });
     }
     function tellCurrent() {
         var r = parse(location.hash);
         if (r) tell(tagOf(r));
+    }
+    // NavView_ItemInvoked sends the selected item's tag again on every
+    // click in the sidebar, Add a Controller's included (MainWindow.xaml.cs
+    // 6440-6458 and 6943-6945). A sidebar item's link to the page that
+    // shows changes no address, so its click sends the tag here.
+    function resend() {
+        var r = parse(location.hash);
+        if (r) tell(tagOf(r), true);
     }
 
     // The box moves to another page after two of the page's own calls:
@@ -750,12 +1617,14 @@
     // (4965-4967). For 10 s after such a call, the page follows the box's
     // next SelectedNavTag that is no echo of its own. Any other change came
     // from another page on the same box and is left alone: PadForge has one
-    // window, and each page keeps its own.
+    // window, and each page keeps its own. A page that makes either call
+    // says so through Shell.expectMove.
     var moving = null;
     function expectMove(focus) {
         if (moving) clearTimeout(moving.timer);
         moving = { focus: !!focus, timer: setTimeout(function () { moving = null; }, 10000) };
     }
+    Shell.expectMove = expectMove;
     function followTag(tag) {
         var now = Date.now();
         sentTags = sentTags.filter(function (s) { return now - s.at < 5000; });
@@ -769,7 +1638,7 @@
         clearTimeout(moving.timer);
         moving = null;
         var hash = hashOf(tag);
-        if (hash) go(hash, focus);
+        if (hash) moveTo(hash, focus, false);
     }
 
     // The entry of the page that shows is chosen, unless a dialog stands
@@ -788,13 +1657,16 @@
         for (var j = 0; j < entries.length; j++) {
             var picked = sel === "pad" && entries[j].getAttribute("data-pad") === String(currentSlot - 1);
             entries[j].firstElementChild.classList.toggle("picked", picked);
+            if (picked) entries[j].firstElementChild.setAttribute("aria-current", "page");
+            else entries[j].firstElementChild.removeAttribute("aria-current");
         }
     }
 
     // Dialogs over the page area (Controls/ShellDialog.cs,
     // ControllerIcons.xaml 1426-1467): the ground and the frame, kind
-    // "search" or "add". Escape closes either and gives the focus back to
-    // what opened it (ShellDialog.cs 93-112, MainWindow.xaml.cs 2413, 6107).
+    // "search", "add" or "review". Escape closes Search and Add a Controller
+    // and gives the focus back to what opened it (ShellDialog.cs 93-112,
+    // MainWindow.xaml.cs 2413, 6107), and asks the box to close the review.
     // Search also closes on a press on its ground (MainWindow.xaml 470,
     // ShellDialog.cs 57-65 and 114-124), or outside it on the pane or the
     // title bar, its box there excepted (MainWindow.xaml.cs 6146-6157). Add
@@ -848,7 +1720,8 @@
     document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && dialog && !e.defaultPrevented) {
             e.preventDefault();
-            closeDialog(true);
+            if (dialog.kind === "review") closeReview();
+            else closeDialog(true);
         } else if ((e.key === "k" || e.key === "K") && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
             e.preventDefault();
             openSearch();
@@ -876,8 +1749,13 @@
 
     document.addEventListener("mousedown", function (e) {
         if (typeBar && !typeBar.el.contains(e.target)) closeTypeBar(true);
+        if (switcher && !switcher.el.contains(e.target)) closeSwitcher(true);
         if (!dialog || dialog.kind !== "search" || $("content").contains(e.target)) return;
         if ($("tb-search").contains(e.target)) return;
+        // A press in a window over the page, a dialog or a window beside
+        // it (pages/profiles.js), never reaches the main window's handler
+        // that closes Search (MainWindow.xaml.cs 6146-6157).
+        if (e.target instanceof Element && e.target.closest(".pr-dialog-layer")) return;
         closeDialog(false);
     }, true);
 
@@ -908,10 +1786,12 @@
     // adds in code (AddDynamic, 622-684) that the page has: the pages, each
     // controller by its type and instance (SlotName), Add Controller while a
     // slot is free, and each device row, which opens Devices
-    // (SearchNavigator.cs 72-75), each with no second line. Profiles, macros,
-    // plugins and the docs' line are not on the page.
+    // (SearchNavigator.cs 72-75), each with no second line. The Test
+    // Controller has one that names Plugins, the page it opens, with Plugins
+    // on or off (LiveCatalog.cs 203-208, SearchNavigator.cs 94-97).
+    // Profiles, macros and the docs' line are not on the page.
 
-    var GROUPS = ["pages", "controllers", "devices", "actions"];
+    var GROUPS = ["pages", "controllers", "devices", "actions", "plugins"];
 
     function searchEntries() {
         var out = [];
@@ -930,12 +1810,18 @@
         ((r && r.Devices && r.Devices.Devices) || []).forEach(function (row) {
             if (row.DeviceName) out.push({ group: "devices", title: row.DeviceName, where: "", open: function () { go("#/devices"); } });
         });
+        if (r && r.Live && r.Live.Engine) out.push({
+            group: "plugins", title: W.Plugins_TestController, where: W.Extras_Plugins_Title, open: function () {
+                Shell.extrasOpenKey = "Plugins";
+                go("#/extras");
+            }
+        });
         return out;
     }
 
     var GROUP_LABEL = {
         pages: W.Search_Group_Pages, controllers: W.Home_Controllers, devices: W.Devices_Title,
-        actions: W.Search_Group_Actions
+        actions: W.Search_Group_Actions, plugins: W.Extras_Plugins_Title
     };
 
     // The words Search had when it last closed, and where its list was
@@ -1261,6 +2147,7 @@
         if ((c >= 0xE85A && c <= 0xE862) || c === 0xE83E || c === 0xEA93) return "BatteryCharge24";
         return null;
     }
+    Shell.batterySymbol = batterySymbol;
 
     function drawAddController(d, vm) {
         d.full.textContent = vm.FullNotice || "";
@@ -1354,6 +2241,323 @@
         return b;
     }
 
+    // Read Your Recording (Views/RecordingReviewView.xaml, MainWindow.xaml
+    // 475-482): the review of a finished problem recording, which the box
+    // holds as the main view model's RecordingReview while it is open
+    // (MainWindow.ProblemRecording.cs 301-363). It opens in the dialog frame
+    // at most 1100 wide when the box opens a review, and closes when the
+    // box's review closes. Escape and the X ask the box to close it
+    // (ShellDialog.cs 107-112, MainWindow.ProblemRecording.cs 102-103 and
+    // 358-363), which waits while a save runs (RecordingReviewModel.cs
+    // 428-435). Save and Post (187-189) saves as Save... does, and the box
+    // then copies the summary and hands this page PadForge's page where
+    // reports go, a new discussion whose address carries no report text,
+    // which opens in a new tab. The line under the buttons (192-193) is
+    // PadForge's, and the file it says Explorer shows arrives as this
+    // browser's download. The footnote (197-198) is left out: it tells of
+    // Windows' save box, Downloads and Explorer, and the box hands the
+    // file to the browser.
+
+    // A line's height in the part shown: 13 pixel words at Segoe UI's line
+    // spacing of 1.33, and 1 above and below (RecordingReviewView.xaml
+    // 141 and 158).
+    var REVIEW_LINE = 13 * 1.33 + 2;
+    // The lines the list keeps read past each end of what it shows, and
+    // the lines one read asks for.
+    var REVIEW_AHEAD = 40, REVIEW_READ = 200;
+    // PadForge's list scrolls by lines (ScrollViewer.CanContentScroll,
+    // RecordingReviewView.xaml 135): the line at its top stands whole, a
+    // wheel notch moves it SystemParameters.WheelScrollLines lines, 3 by
+    // default, and its bar spans the lines however many there are. The
+    // page's bar spans the lines' height held under REVIEW_MOST pixels,
+    // since Firefox lays out no box taller than about 17.9 million (Mozilla
+    // bug 1686928), and the line at the top follows the bar's share of its
+    // range. Chromium's wheel notch is 100 pixels, and Firefox's counts 3
+    // lines.
+    var REVIEW_MOST = 15e6, REVIEW_WHEEL = 3, REVIEW_NOTCH = 100;
+
+    function reviewChanged() {
+        var r = rootOf(), vm = r && r.Main ? r.Main.RecordingReview : null;
+        if (!vm) {
+            if (dialog && dialog.kind === "review") closeDialog(true);
+            return;
+        }
+        if (dialog && dialog.kind === "review" && dialog.vm === vm) return;
+        openReview(vm);
+    }
+
+    function closeReview() {
+        var d = dialog;
+        if (d && d.kind === "review") invoke(d.vm, "Close_Click", null);
+    }
+
+    function openReview(vm) {
+        var Kit = global.BoxPadKit;
+        var d = openDialog("review", W.Review_Title, document.activeElement);
+        d.vm = vm;
+        var src = Kit ? new Kit.Source() : null;
+        var frame = d.frame;
+
+        // The head (67-93): the title and when it ran and why it stopped,
+        // the lead and the X.
+        var head = h("div", "rv-head");
+        var titles = h("div", "rv-titles");
+        var line1 = h("div", "rv-titleline");
+        line1.appendChild(h("h1", "rv-title", W.Review_Title));
+        var span = h("span", "rv-span");
+        line1.appendChild(span);
+        titles.appendChild(line1);
+        titles.appendChild(h("div", "rv-lead", W.Review_Lead));
+        head.appendChild(titles);
+        var close = h("button", "ui-button quiet quiet-close");
+        close.type = "button";
+        close.title = W.Common_Close;
+        close.setAttribute("aria-label", W.Common_Close);
+        close.appendChild(Icons.line("close", 16, 1.8));
+        close.addEventListener("click", closeReview);
+        head.appendChild(close);
+        frame.appendChild(head);
+
+        // The parts and the part shown (95-167).
+        var body = h("div", "rv-body");
+        var left = h("div", "rv-left");
+        // pad-kit marks the list the kit's switch styles draw under
+        // (pad-kit.css, .switch-check-box).
+        var list = h("div", "rv-parts pad-kit");
+        list.setAttribute("role", "list");
+        list.setAttribute("aria-label", W.Review_Title);
+        left.appendChild(list);
+        var sizes = h("div", "rv-sizes");
+        left.appendChild(sizes);
+        var scrub = h("div", "rv-scrub");
+        scrub.setAttribute("aria-live", "polite");
+        left.appendChild(scrub);
+        body.appendChild(left);
+
+        var panel = h("div", "rv-panel");
+        var heading = h("h2", "rv-heading");
+        panel.appendChild(heading);
+        var partSizes = h("div", "rv-partsizes");
+        panel.appendChild(partSizes);
+        var empty = h("div", "rv-empty", W.Review_Empty);
+        panel.appendChild(empty);
+        var scroller = h("div", "rv-lines");
+        scroller.setAttribute("data-ui", "ScrollViewer");
+        scroller.setAttribute("role", "list");
+        scroller.tabIndex = 0;
+        var sizer = h("div", "rv-lines-size");
+        scroller.appendChild(sizer);
+        panel.appendChild(scroller);
+        body.appendChild(panel);
+        frame.appendChild(body);
+
+        // Delete at the start, Copy Summary, Save... and Save and Post at the
+        // end (169-191), then the line on Save and Post (192-193) and the
+        // status line (194-196).
+        var buttons = h("div", "rv-buttons");
+        var del = h("button", "ui-button rv-button", W.Review_Delete);
+        del.type = "button";
+        del.addEventListener("click", function () { invoke(vm, "Delete_Click", null); });
+        buttons.appendChild(del);
+        var end = h("div", "rv-end");
+        var copy = h("button", "ui-button rv-button");
+        copy.type = "button";
+        copy.setAttribute("aria-label", W.Review_CopySummary);
+        copy.addEventListener("click", function () { invoke(vm, "CopySummary_Click", null); });
+        end.appendChild(copy);
+        var save = h("button", "ui-button rv-button rv-save", W.Review_Save);
+        save.type = "button";
+        save.addEventListener("click", function () { invoke(vm, "Save_Click", null); });
+        end.appendChild(save);
+        var post = h("button", "ui-button rv-button rv-post", W.Review_SaveAndPost);
+        post.type = "button";
+        post.addEventListener("click", function () { invoke(vm, "SaveAndPost_Click", null); });
+        end.appendChild(post);
+        buttons.appendChild(end);
+        frame.appendChild(buttons);
+        frame.appendChild(h("div", "rv-post-line", W.Review_SaveAndPost_Line));
+        var status = h("div", "rv-status");
+        status.setAttribute("aria-live", "polite");
+        frame.appendChild(status);
+
+        // A part's row (21-63): its switch, then its name and size as a
+        // button that shows it, raised while it is the part shown. The
+        // switch is named by the part's name, and the button by its Show
+        // words (33 and 37).
+        var rows = (vm.Parts || []).filter(Boolean).map(function (row) {
+            var el = h("div", "rv-part");
+            el.setAttribute("role", "listitem");
+            var sw = Kit && src ? Kit.switchCheck(src, row, "Keep", row.Name || "") : h("span");
+            el.appendChild(sw);
+            var show = h("button", "rv-show");
+            show.type = "button";
+            show.setAttribute("aria-label", row.ShowName || "");
+            show.appendChild(h("span", "rv-show-name", row.Name || ""));
+            var size = h("span", "rv-show-size");
+            show.appendChild(size);
+            show.addEventListener("click", function () {
+                invoke(row, "ShowPart_Click", null);
+                // ScrollIntoView of the first line (RecordingReviewView.xaml.cs 52).
+                scroller.scrollTop = 0;
+            });
+            el.appendChild(show);
+            list.appendChild(el);
+            function update() {
+                el.classList.toggle("selected", !!row.IsSelected);
+                size.textContent = row.SizeText || "";
+                if (sw.setEnabled) sw.setEnabled(row.IsRecorded !== false);
+            }
+            if (src) src.watch(row, ["IsSelected", "SizeText", "IsRecorded"], update);
+            update();
+            return sw;
+        });
+
+        // The lines of the part shown (132-164), read from the box as the
+        // list shows them: PadForge's list asks the review's line list only
+        // for the lines it shows (RecordingReview.cs 334-335).
+        var lines = { shown: null, total: 0, read: {}, asked: null, widest: 0, top: 0, setAt: 0 };
+        function shownId() { return vm.Shown && vm.Shown.$id !== undefined ? vm.Shown.$id : null; }
+        // The whole lines the list shows, the last line that can stand at
+        // its top, and the bar's range in pixels.
+        function fits() { return Math.max(1, Math.floor(scroller.clientHeight / REVIEW_LINE)); }
+        function lastTop() { return Math.max(0, lines.total - fits()); }
+        function range() { return Math.max(0, scroller.scrollHeight - scroller.clientHeight); }
+        // The line at the top for a place of the bar.
+        function lineAt(px) {
+            var last = lastTop(), room = range();
+            return last > 0 && room > 0 ? Math.min(last, Math.max(0, Math.round(px / room * last))) : 0;
+        }
+        // Puts line n at the top, and the bar where that line stands.
+        function toLine(n) {
+            var last = lastTop(), room = range();
+            lines.top = Math.max(0, Math.min(last, n));
+            scroller.scrollTop = last > 0 ? lines.top / last * room : 0;
+            lines.setAt = scroller.scrollTop;
+            drawLines();
+        }
+        function want() {
+            var first = lines.top;
+            var count = fits() + 1;
+            var from = Math.max(0, first - REVIEW_AHEAD), to = Math.min(lines.total, first + count + REVIEW_AHEAD);
+            for (var i = from; i < to; i++) {
+                if (!lines.read[i]) return i;
+            }
+            return -1;
+        }
+        function ask(from) {
+            var key = lines.shown + ":" + from;
+            if (lines.asked === key) return;
+            lines.asked = key;
+            invoke(vm, "ShownLines_Read", { From: from, Count: REVIEW_READ });
+        }
+        function drawLines() {
+            sizer.textContent = "";
+            sizer.style.height = Math.min(lines.total * REVIEW_LINE, REVIEW_MOST) + "px";
+            lines.top = Math.min(lines.top, lastTop());
+            var first = lines.top;
+            var count = fits() + 1;
+            for (var i = first; i < Math.min(lines.total, first + count); i++) {
+                var l = lines.read[i];
+                if (!l) continue;
+                var row = h("div", "rv-line");
+                row.setAttribute("role", "listitem");
+                row.style.top = (scroller.scrollTop + (i - first) * REVIEW_LINE) + "px";
+                row.appendChild(h("span", "rv-line-text", l[0]));
+                if (l[1]) row.appendChild(h("span", "rv-line-percent", l[1]));
+                sizer.appendChild(row);
+                lines.widest = Math.max(lines.widest, row.offsetWidth);
+            }
+            // The list's width is its widest line drawn so far, as a
+            // virtualizing panel measures only the lines it shows.
+            sizer.style.width = lines.widest + "px";
+            var from = want();
+            if (from >= 0) ask(from);
+        }
+        function shownChanged() {
+            var id = shownId();
+            if (id === lines.shown) return;
+            lines = { shown: id, total: 0, read: {}, asked: null, widest: 0, top: 0, setAt: 0 };
+            scroller.scrollTop = 0;
+            scroller.scrollLeft = 0;
+            sizer.textContent = "";
+            sizer.style.height = "0";
+            // A part with no lines answers with none.
+            if (id !== null) ask(0);
+        }
+        // A move of the bar, by a drag, a key or a page's own scroll, takes
+        // the line at the bar's place to the top. The bar a line's own move
+        // set keeps its line, since a long part has more lines than the bar
+        // has pixels.
+        scroller.addEventListener("scroll", function () {
+            if (Math.abs(scroller.scrollTop - lines.setAt) >= 1) {
+                lines.top = lineAt(scroller.scrollTop);
+                lines.setAt = scroller.scrollTop;
+            }
+            drawLines();
+        });
+        // The wheel moves the lines 3 a notch. A pad's small moves add up to
+        // a line at a time. Ctrl and the wheel zoom, and a sideways move
+        // scrolls the long lines, as the browser does.
+        var wheelLeft = 0;
+        scroller.addEventListener("wheel", function (e) {
+            if (e.ctrlKey || !lines.total || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+            e.preventDefault();
+            wheelLeft += e.deltaMode === 1 ? e.deltaY
+                : e.deltaMode === 2 ? e.deltaY * fits()
+                : e.deltaY * REVIEW_WHEEL / REVIEW_NOTCH;
+            var step = wheelLeft < 0 ? Math.ceil(wheelLeft) : Math.floor(wheelLeft);
+            if (!step) return;
+            wheelLeft -= step;
+            toLine(lines.top + step);
+        }, { passive: false });
+        // The keys move the lines as a ListBox's do: a line, a page, the
+        // first and the last.
+        scroller.addEventListener("keydown", function (e) {
+            if (e.altKey || e.ctrlKey || e.metaKey || !lines.total) return;
+            var to = e.key === "ArrowDown" ? lines.top + 1 : e.key === "ArrowUp" ? lines.top - 1
+                : e.key === "PageDown" ? lines.top + fits() : e.key === "PageUp" ? lines.top - fits()
+                : e.key === "Home" ? 0 : e.key === "End" ? lastTop() : null;
+            if (to === null) return;
+            e.preventDefault();
+            toLine(to);
+        });
+        d.review = {
+            lines: function (m) {
+                if (m.id !== vm.$id || m.shown !== lines.shown) return;
+                lines.total = m.total | 0;
+                (m.lines || []).forEach(function (l, i) { lines.read[(m.from | 0) + i] = l; });
+                lines.asked = null;
+                drawLines();
+            }
+        };
+
+        function update() {
+            span.textContent = vm.SpanText || "";
+            sizes.textContent = vm.SizesText || "";
+            scrub.textContent = vm.ScrubText || "";
+            scrub.classList.toggle("failed", !!vm.CheckFailed);
+            heading.textContent = vm.ShownHeading || "";
+            partSizes.textContent = vm.ShownSizes || "";
+            empty.hidden = !vm.ShownEmpty;
+            del.disabled = vm.CanDelete === false;
+            copy.textContent = vm.CopyWords || W.Review_CopySummary;
+            save.disabled = vm.CanSave !== true;
+            post.disabled = vm.CanSave !== true;
+            status.textContent = vm.Status || "";
+            status.hidden = !vm.Status;
+            shownChanged();
+        }
+        if (src) src.watch(vm, ["SpanText", "SizesText", "ScrubText", "CheckFailed", "Shown", "ShownHeading", "ShownSizes",
+            "ShownEmpty", "CanDelete", "CopyWords", "CanSave", "Status"], update);
+        update();
+        d.closed = function () { if (src) src.close(); };
+        UI.upgrade(frame);
+        // The first part's switch takes the focus, or the X when there is
+        // none (RecordingReviewView.xaml.cs 25-31).
+        var first = rows.length ? rows[0].querySelector("input") : null;
+        (first && !first.disabled ? first : close).focus();
+    }
+
     // Start
 
     function start() {
@@ -1365,6 +2569,8 @@
         search.setAttribute("aria-label", W.Search_Placeholder);
         // The shortcut in the language's own Ctrl (MainWindow.xaml.cs 6132).
         search.querySelector(".key-chip").textContent = W.Key_Control + " K";
+        buildPill();
+        buildFullScreen();
         // Add Controller's plus: PlusLineGeometry at 12 with a 1.6 stroke
         // (MainWindow.xaml.cs 4759-4772).
         $("add-controller").querySelector(".add-plus").appendChild(Icons.shape(Icons.LINES.plus, 12, { stroke: 1.6, cls: "line-shape" }));
@@ -1372,15 +2578,26 @@
         document.querySelector("#pane .pane-list").setAttribute("data-ui", "DynamicScrollViewer");
         UI.upgrade(document.body);
         search.addEventListener("click", openSearch);
+        takeDeviceDrops();
         $("add-controller").addEventListener("click", function (e) {
             e.preventDefault();
             openAddController($("add-controller"));
+            resend();
+        });
+        // A sidebar item's plain click is a move for a person (go), and one
+        // on the item of the page that shows sends its tag again (resend).
+        Array.prototype.forEach.call(document.querySelectorAll("#pane .nav-item"), function (a) {
+            a.addEventListener("click", function (e) {
+                if (e.button !== 0 || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+                if (a.getAttribute("href") === location.hash) resend();
+                else activated = true;
+            });
         });
         window.addEventListener("hashchange", route);
         // The window's move, size change and deactivation close the type
         // bar (MainWindow.xaml.cs 331-334).
-        window.addEventListener("resize", function () { closeTypeBar(false); });
-        window.addEventListener("blur", function () { closeTypeBar(false); });
+        window.addEventListener("resize", function () { closeTypeBar(false); closeSwitcher(false); });
+        window.addEventListener("blur", function () { closeTypeBar(false); closeSwitcher(false); });
         // PadForge has one window, whose page is the one its sidebar shows.
         // A box can have several pages open, so the page in front tells the
         // box which page shows again when it comes to the front, and the box
@@ -1389,6 +2606,7 @@
         document.addEventListener("visibilitychange", function () {
             if (document.visibilityState === "visible") tellCurrent();
         });
+        watchLive();
         render();
         route();
         if (Model && Model.onGraph) Model.onGraph(onGraph);

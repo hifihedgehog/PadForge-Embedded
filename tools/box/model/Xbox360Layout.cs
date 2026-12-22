@@ -1,7 +1,7 @@
 // Each Xbox 360 pad's layout on the box's USB device port: the game
 // controller interface alone, or a retail pad's four interfaces as
-// HIDMaestro presents them.
-// The user picks it for each pad. PadForge has no such setting:
+// HIDMaestro presents them. The user picks one for each
+// pad, since a host may want either. PadForge has no such setting:
 // HIDMaestro presents each pad on Windows on a port of its own. The box's
 // one port holds 7 IN and 7 OUT endpoints, and the pick spends them, 1 and 1
 // for the interface alone, 4 and 3 for the four (BoxGadget.Refusal). The

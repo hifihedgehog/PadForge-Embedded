@@ -89,8 +89,8 @@
     }
 
     // Forgets every object the root no longer reaches, as the box forgets
-    // them right after a change drops a mention. The box
-    // writes a forgotten object in full again when something mentions it
+    // them right after a change drops a mention. The box writes a
+    // forgotten object in full again when something mentions it
     // later, and index() takes it back under the same $id. Listeners stay
     // with the $id, so a page that listens on an object that comes back
     // hears its changes.
@@ -145,6 +145,72 @@
         return false;
     }
 
+    // Writes that miss
+    //
+    // PadForge builds some lists anew while a page shows them: each refresh
+    // of a slot's inputs clears and fills the device filter's entries and the
+    // pickers' inputs (PopulateAvailableInputs, InputService.cs 9056-9330,
+    // and RebuildPickerDeviceFilterEntries, PadViewModel.cs 1767-1786). In
+    // PadForge the click and the list share the UI thread, so a click reaches
+    // the object that is live. A write of the page's that crosses such a
+    // change on its way names an object the box has dropped, or sends one as
+    // its value, and the box finds none (Channel.cs, Set and TryConvert).
+    //
+    // The box answers a write with that member, in the order it took them,
+    // so a write still unanswered when a list that held its object or its
+    // value comes in without it missed. It then goes to the one that stands
+    // for the same thing in the new list. REBUILT names what PadForge tells
+    // the objects of each such class apart by (PadViewModel.cs 1772-1783,
+    // and InputChoice's Descriptor and DeviceGuid, by which a picker finds
+    // its pick, MappingItem.cs 2750-2758). Where that object already reads
+    // the value written, nothing goes.
+    const REBUILT = {
+        PickerDeviceFilterEntry: ["Key"],
+        InputChoice: ["Descriptor", "DeviceGuid"],
+    };
+    // A write waits this long at the most, and goes again this often, as a
+    // slot made and opened has its lists built anew twice within a second.
+    const WAIT_MS = 5000, AGAIN = 5;
+    let waiting = [];
+
+    // What obj is told apart by, or null for a class PadForge keeps.
+    function sameAs(obj) {
+        const keys = obj !== null && typeof obj === "object" ? REBUILT[obj.$type] : undefined;
+        return keys ? JSON.stringify([obj.$type].concat(keys.map((k) => obj[k]))) : null;
+    }
+
+    function wait(obj, prop, value, left) {
+        const now = Date.now();
+        waiting = waiting.filter((w) => now - w.at < WAIT_MS && !(w.obj === obj && w.prop === prop));
+        if (sameAs(obj) !== null || sameAs(value) !== null) waiting.push({ obj, prop, value, left, at: now });
+    }
+
+    function answered(id, prop) {
+        if (waiting.length) waiting = waiting.filter((w) => w.obj.$id !== id || w.prop !== prop);
+    }
+
+    // Sends each write that missed again, when list has taken the place of
+    // old, which held its object or its value.
+    function missed(old, list) {
+        if (!waiting.length || !Array.isArray(old) || !Array.isArray(list)) return;
+        const gone = (o) => sameAs(o) !== null && old.includes(o) && !list.includes(o);
+        const next = (o) => list.find((n) => sameAs(n) === sameAs(o));
+        for (const w of [...waiting]) {
+            const objGone = gone(w.obj), valueGone = gone(w.value);
+            if (!objGone && !valueGone) continue;
+            const obj = objGone ? next(w.obj) : byId.get(w.obj.$id), value = valueGone ? next(w.value) : w.value;
+            if (!obj || (valueGone && !value)) continue;
+            waiting = waiting.filter((x) => x !== w);
+            if (w.left > 0 && Date.now() - w.at < WAIT_MS && obj[w.prop] !== value) write(obj, w.prop, value, w.left - 1);
+        }
+    }
+
+    function write(obj, prop, value, left) {
+        if (!send) return;
+        wait(obj, prop, value, left);
+        send({ op: "set", id: obj.$id, prop, value: mention(value) });
+    }
+
     function fire(obj, prop, value) {
         const m = listeners.get(obj.$id);
         if (!m) return;
@@ -158,17 +224,21 @@
         if (msg.op === "graph") {
             byId.clear();
             listeners.clear();
+            waiting = [];
             root = take(msg.root);
             resolveReady(root);
             for (const fn of [...graphFns]) fn(root);
         } else if (msg.op === "change") {
             const obj = byId.get(msg.id);
             if (!obj) return;
-            const drops = dropsMention(obj[msg.prop], msg.value);
+            answered(msg.id, msg.prop);
+            const old = obj[msg.prop];
+            const drops = dropsMention(old, msg.value);
             const value = take(msg.value);
             obj[msg.prop] = value;
             if (drops) sweep();
             fire(obj, msg.prop, value);
+            if (drops) missed(old, value);
         }
     }
 
@@ -193,9 +263,10 @@
         get sweeps() { return sweeps; },
         // Asks the box to write obj[prop]. The page changes when the box's
         // change comes back, never before. An object in the value goes as
-        // a mention of its $id.
+        // a mention of its $id. A write that misses an object the box built
+        // anew goes again to the one that took its place (REBUILT).
         set(obj, prop, value) {
-            if (send) send({ op: "set", id: obj.$id, prop, value: mention(value) });
+            write(obj, prop, value, AGAIN);
         },
         invoke(obj, command, arg) {
             if (send) send({ op: "invoke", id: obj.$id, command, arg: arg === undefined ? null : mention(arg) });

@@ -9,12 +9,12 @@
    loads after the kit's, so a rule of the same weight here wins. The
    colors are the shared keys (shell/shell.css). A Border's line is
    var(--Hairline), and the pens of the live views stay as LiveViews.cs
-   draws them, unrounded (README, Hairlines). */
+   draws them, unrounded. */
 
 /* The section's ScrollViewer (8718): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css), and the tiles' 24 over and under
    (8769). */
-.motion-section { padding: 24px calc(36px - var(--pad-gutter)) 24px 36px; }
+.motion-section { padding-block: 24px 24px; padding-inline: 36px calc(36px - var(--pad-gutter)); }
 
 /* A panel that rests its parts (IsEnabled) stacks them as the StackPanel
    it stands for, each margin kept whole, and draws nothing of its own. */
@@ -29,7 +29,7 @@
 
 /* Reset All docks at the end of a card's head (QuietResetButton, App.xaml
    741). */
-.motion-section .card-head-end { margin-left: auto; }
+.motion-section .card-head-end { margin-inline-start: auto; }
 
 /* DzLabel and DzSubLabel (8733-8744): 170 wide and 12 before the control,
    wrapping, or a sub-row's 154 wide, 16 in, in the sub-row color. Their
@@ -38,7 +38,7 @@
     flex: none;
     box-sizing: border-box;
     width: 170px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     overflow-wrap: break-word;
 }
@@ -46,7 +46,7 @@
     flex: none;
     box-sizing: border-box;
     width: 154px;
-    margin: 0 12px 0 16px;
+    margin-block: 0 0; margin-inline: 16px 12px;
     color: var(--SubRowTextBrush);
     overflow-wrap: break-word;
 }
@@ -61,7 +61,7 @@
 /* The kit's FieldValueEdit (PadPage.xaml 468-508): a box that stands at its
    label's 12 (Margin 0) has no lead, and a gesture's box is 56 at the least
    (GestureValueWidth, 8725). */
-.motion-section .field-value-edit.edit-lead { margin-left: 0; }
+.motion-section .field-value-edit.edit-lead { margin-inline-start: 0; }
 .motion-section .field-value-edit.gesture-value { min-width: 56px; }
 
 /* DzValueText (8755-8761): a value read and not typed, 13 in tabular
@@ -78,9 +78,9 @@
 .motion-section .gyro-horizon,
 .motion-section .touch-surface { display: block; overflow: visible; }
 .motion-section .gyro-readings,
-.motion-section .touch-readings { min-width: 0; margin-left: 18px; }
+.motion-section .touch-readings { min-width: 0; margin-inline-start: 18px; }
 .motion-section .gyro-rates { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; grid-auto-rows: 26px; align-items: center; }
-.motion-section .rate-label { margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.motion-section .rate-label { margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .motion-section .center-bar { display: block; width: 100%; height: 12px; }
 
 /* LiveNumber (424-432): 13 in tabular figures in the cold color, 44 wide at
@@ -90,14 +90,14 @@
 .motion-section .live-number {
     flex: none;
     min-width: 44px;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     color: var(--ColdBrush);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
 }
 .motion-section .live-number.rate-number { min-width: 78px; }
-.motion-section .live-number.edit-lead { margin-left: 0; }
+.motion-section .live-number.edit-lead { margin-inline-start: 0; }
 
 /* The accelerometer's line (8940-8945): 12 in tabular figures in the
    tertiary color, 6 under the rates, its two spaces kept, cut short with an
@@ -148,7 +148,7 @@
    starts, 4 up into the row and 8 over what follows, 13 in the tertiary
    color. What the game reads wraps, the calibration's line does not. */
 .motion-section .passthrough-line,
-.motion-section .calibration-line { margin: -4px 12px 8px 182px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.motion-section .calibration-line { margin-block: -4px 8px; margin-inline: 182px 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .motion-section .passthrough-line { overflow-wrap: break-word; }
 .motion-section .calibration-line { white-space: nowrap; }
 
@@ -156,7 +156,7 @@
    each button 4 over and under and 10 before the next. Reset Calibration is
    the ResetAllButton look with the plain button's height, sides and size. */
 .motion-section .calibrate-wrap { display: flex; flex-wrap: wrap; align-items: center; }
-.motion-section .calibrate-wrap > .ui-button { flex: none; margin: 4px 10px 4px 0; }
+.motion-section .calibrate-wrap > .ui-button { flex: none; margin-block: 4px 4px; margin-inline: 0 10px; }
 .motion-section .ui-button.quiet-reset.reset-all.reset-calibration { min-height: 36px; padding: 0 14px; font-size: 14px; }
 
 /* The kit's SwitchCheckBox (ControllerIcons.xaml 1004-1044) dims to 0.45
@@ -168,32 +168,10 @@
 /* A line's switch (9556-9565): the switch and its reset side by side. */
 .motion-section .fold-switch { display: inline-flex; align-items: center; }
 
-/* WPF-UI's CheckBox (wpfui src/Wpf.Ui/Controls/CheckBox/CheckBox.xaml
-   29-224) as a Gyro On button (9291): 120 by 32 at the least, padded
-   0,5,11,6, a box 20 square and its words 8 after it, 14 in the primary
-   color (CheckBoxForeground, wpfui
-   src/Wpf.Ui/Resources/Theme/Dark.xaml 389). A stub until the shared
-   CheckBox lands: the browser draws the box. */
-.motion-section .check-box-stub {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-width: 120px;
-    min-height: 32px;
-    padding: 5px 11px 6px 0;
-    color: var(--TextFillColorPrimaryBrush);
-    font-size: 14px;
-    cursor: pointer;
-}
-.motion-section .check-box-stub > input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--EmberBrush);
-    cursor: inherit;
-}
-.motion-section .check-box-words { margin-left: 8px; white-space: nowrap; }
+/* WPF-UI's CheckBox as a Gyro On button (9291), the shared CheckBox
+   (controls/controls.css) with no padding at its left (Padding
+   0,5,11,6). */
+.motion-section .check-list .ui-check { padding-inline-start: 0; }
 
 /* Gyro On Buttons (9242-9298): the label 12 down and the reset 6 down, on
    the list's first button. The list is 260 wide and 160 tall at the most,
@@ -209,7 +187,7 @@
     box-sizing: border-box; max-width: 260px; max-height: 160px; margin: 6px 0;
     overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable;
 }
-.motion-section .check-list-items { display: flex; flex-direction: column; margin-right: 6px; }
+.motion-section .check-list-items { display: flex; flex-direction: column; margin-inline-end: 6px; }
 
 /* The Aim Engage picker (9154-9176): the shared ComboBox across the room,
    up to 260, padded 4 by 2. Over it while no input is picked, the saved
@@ -219,11 +197,11 @@
    its glyph in ember. */
 .motion-section .picker-grid { display: grid; align-items: center; }
 .motion-section .picker-grid > * { grid-area: 1 / 1; }
-.motion-section .ui-combo.motion-input-picker { min-width: 0; padding: 2px 0 2px 4px; }
+.motion-section .ui-combo.motion-input-picker { min-width: 0; padding-block: 2px 2px; padding-inline: 4px 0; }
 .motion-section .picker-words {
     position: relative;
     min-width: 0;
-    margin: 0 34px 0 9px;
+    margin-block: 0 0; margin-inline: 9px 34px;
     overflow: hidden;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
@@ -232,14 +210,14 @@
     pointer-events: none;
 }
 .motion-section .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
-.motion-section .ui-button.motion-record { flex: none; margin-left: 4px; }
+.motion-section .ui-button.motion-record { flex: none; margin-inline-start: 4px; }
 .motion-section .motion-record-glyph { color: var(--EmberBrush); }
 
 /* The picked input's device (9189-9192): 12 in the secondary color, 182 in
    and 12 from the end, 4 up into the row over it and 8 over what follows,
    cut short with an ellipsis. */
 .motion-section .device-line {
-    margin: -4px 12px 8px 182px;
+    margin-block: -4px 8px; margin-inline: 182px 12px;
     overflow: hidden;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
@@ -257,7 +235,7 @@
    (ControllerIcons.xaml 131-137) with Margin 0,4,0,2 (PadPage.xaml 9678):
    the mouse rows' heading, 12 SemiBold in the tertiary color. */
 .motion-section .touchpad-pick { display: flex; align-items: center; margin-bottom: 12px; }
-.motion-section .touchpad-pick-label { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); }
+.motion-section .touchpad-pick-label { flex: none; margin-inline-end: 8px; color: var(--TextFillColorSecondaryBrush); }
 .motion-section .stat-label {
     margin: 4px 0 2px;
     color: var(--TextFillColorTertiaryBrush);

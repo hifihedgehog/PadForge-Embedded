@@ -53,11 +53,14 @@ mmdebstrap:
       # with a quote, a backslash or a space is refused here.
       f=${IGconf_box_update_feed:-}
       if [ -n "$f" ]; then
+        # The box installs as root what this address offers, and it takes no
+        # plain http, which anyone on the network between could answer
+        # (update_helper.py, safe_address).
         case $f in
-          http://* | https://*)
+          https://*)
             ;;
           *)
-            echo "padforge-embedded: the update address $f is not http or https"
+            echo "padforge-embedded: the update address $f is not https"
             exit 1
             ;;
         esac

@@ -4,10 +4,11 @@
 
    Line height. The words set no LineHeight, so WPF lays each line on the
    face's own spacing. "normal" is that spacing here. Measured at a real
-   scale of 1.5 against about.jpg, in device pixels: the credit rows stand
-   66, 72, 72, 124 and 72 apart as PadForge's do, and the ink of text 12,
-   13, 14 and 22 starts on PadForge's row in each card and row. The
-   page's 1.33 put text 13 a pixel high and made a row of two lines 71. */
+   scale of 1.5 against PadForge's screenshot about.jpg, in device pixels:
+   the credit rows stand 66, 72, 72, 124 and 72 apart as PadForge's do, and
+   the ink of text 12, 13, 14 and 22 starts on PadForge's row in each card
+   and row. The page's 1.33 put text 13 a pixel high and made a row of two
+   lines 71. */
 #page-about .about-column { line-height: normal; }
 
 /* The cards: CardBorder (shell's .card-border) with About's own padding.
@@ -33,6 +34,16 @@
 #page-about .about-app-name { color: var(--TextFillColorPrimaryBrush); font-size: 22px; font-weight: 600; overflow-wrap: break-word; }
 #page-about .about-app-version { color: var(--ColdBrush); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
 #page-about .about-app-sub { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+#page-about .about-app-sub.about-ember { color: var(--EmberTextBrush); }
+
+/* The app card's line (78): the words 240 wide at the least, taking the
+   line's room (82), and the buttons 20 after them, or on a line of their
+   own 16 under on a narrow card. The buttons wrap 8 apart across and down
+   (104), each 14 in at each side and 36 tall at the least (105-116). */
+#page-about .about-app { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; row-gap: 16px; }
+#page-about .about-app-text { flex: 1 1 240px; min-width: 0; }
+#page-about .about-app-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#page-about .ui-button.about-app-button { min-height: 36px; padding: 0 14px; }
 
 /* An Invitation (125-141): the verse 10 under the heading, 14 italic in the
    sub-row color, its reference 6 under it, 12 in the tertiary color on one
@@ -81,7 +92,7 @@
 }
 #page-about .about-search:hover { border-color: var(--TextFillColorTertiaryBrush); }
 #page-about .about-search:focus-within { border-color: var(--ColdBrush); }
-#page-about .about-search > .stroke-icon { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); }
+#page-about .about-search > .stroke-icon { flex: none; margin-inline-end: 8px; color: var(--TextFillColorSecondaryBrush); }
 #page-about .about-search-slot { display: grid; flex: 1 1 auto; min-width: 0; align-items: center; }
 #page-about .about-search-hint,
 #page-about .about-search-input { grid-area: 1 / 1; min-width: 0; font-size: 14px; }
@@ -121,7 +132,7 @@
     order: 1;
     flex: none;
     width: 200px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     font-weight: 600;
@@ -147,7 +158,7 @@
     display: flex;
     align-items: center;
     min-height: 22px;
-    margin: -2px 0 0 12px;
+    margin-block: -2px 0; margin-inline: 12px 0;
     padding: 0 9px;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 11px;
@@ -166,4 +177,4 @@
    button centered in it with its own 14 of padding taken back, so its
    words line up with the names. */
 #page-about .about-more-row { align-items: center; min-height: 52px; }
-#page-about .about-more { margin-left: -14px; }
+#page-about .about-more { margin-inline-start: -14px; }

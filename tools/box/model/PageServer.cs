@@ -1,12 +1,9 @@
 // The box's page server: the page's files, its access code, and one socket
-// per page that carries the model's messages to and from the
-// model host (CoreHost.cs). The admission, the files and the socket's loops
-// are those of tools/box/Box.cs (Admitted, Map,
-// SendFile, Live and CutStalled). The routes of the identity that ran
-// beside PadForge (/api/status, /api/profiles, /api/identity, /api/logs) and
-// the socket's pose and status messages are gone: PadForge's own view models
-// carry that state now. /api/layout stays, answered by PadForge's own
-// handler (WebLayouts.cs).
+// per page that carries the model's messages (Channel.cs) to and from the
+// model host (CoreHost.cs). Admitted checks the access code, Map and SendFile
+// serve the files, and Live and CutStalled run the socket. PadForge's own view
+// models carry the page's state over it. /api/layout is answered by PadForge's
+// own handler (WebLayouts.cs).
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -75,8 +72,8 @@ public sealed class PageServer
         public string SetupSocket = "";
     }
 
-    /// <summary>The box's state file (Box.cs's Saved). Profile is the
-    /// identity the box last presented, kept as it was.</summary>
+    /// <summary>The box's state file, box.json. Profile is no longer used, and
+    /// a file that holds one keeps it.</summary>
     sealed class Saved
     {
         public string Profile { get; set; }
@@ -186,9 +183,20 @@ public sealed class PageServer
         try
         {
             string path = req.Url?.AbsolutePath ?? "/";
+            // Nobody waits for the rest of a request's body before the code
+            // has let the request in: its answer closes the connection. The
+            // listener would otherwise read the body to its end before the
+            // next request, on a thread of the pool that waits up to a
+            // second for each piece (HttpConnection.cs 595 and FlushInput,
+            // HttpListenerRequest.Managed.cs 250-280 in .NET 10.0.16). With
+            // 100 requests whose bodies trickled, the page's slowest answer
+            // took two seconds.
+            if (req.HasEntityBody) res.KeepAlive = false;
+            // No other page may show this one in a frame, as PadForge's web
+            // controller has it (WebControllerServer.cs 868).
+            res.Headers["X-Frame-Options"] = "DENY";
             // The setup view's routes answer without the access code, and only
-            // on the setup helper's access point while it is up.
-            // Any other
+            // on the setup helper's access point while it is up. Any other
             // request, and these routes anywhere else, go on to the code.
             if (IsSetupRoute(path) && await OnSetupNetwork(req))
             {
@@ -213,9 +221,15 @@ public sealed class PageServer
                 await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", field: true));
                 return;
             }
+            res.KeepAlive = true;
             switch (path)
             {
                 case "/ws" when req.IsWebSocketRequest:
+                    if (!OwnOrigin(req))
+                    {
+                        await Text(res, 403, "text/plain", "This Origin is not the page's own.");
+                        return;
+                    }
                     await Live(ctx);
                     return;
                 case "/":
@@ -266,6 +280,22 @@ public sealed class PageServer
             _log($"request {req.Url?.AbsolutePath} failed: {e.Message}");
             try { res.StatusCode = 500; res.Close(); } catch (Exception) { }
         }
+    }
+
+    /// <summary>Whether the page itself opens its socket: its Origin names
+    /// the request's own Host, as PadForge asks it of a post to its web
+    /// controller (OwnOrigin, WebAnswer.cs 587-592). A browser lets any page
+    /// open a socket to any address, and it sends the cookie along when that
+    /// page has this address with another port, since a cookie knows no
+    /// port. The scheme is left open for a proxy that adds https. A program
+    /// that is no browser sends no Origin, and its cookie alone lets it
+    /// in.</summary>
+    static bool OwnOrigin(HttpListenerRequest req)
+    {
+        string origin = req.Headers["Origin"];
+        if (string.IsNullOrEmpty(origin)) return true;
+        int at = origin.IndexOf("://", StringComparison.Ordinal);
+        return at > 0 && origin.AsSpan(at + 3).Equals(req.UserHostName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Where a page fetches a file the box handed it, once, by
@@ -763,10 +793,9 @@ public sealed class PageServer
 
     // The first visit
 
-    /// <summary>The first visit,
-    /// for a box set up through Raspberry Pi Imager or by a
-    /// cable, which never opens the setup network, and for a phone whose
-    /// setup view closed with the code on it. Until the code has
+    /// <summary>The first visit, for a box set up through Raspberry Pi Imager
+    /// or by a cable, which never opens the setup network, and for a phone
+    /// whose setup view closed with the code on it. Until the code has
     /// opened the page once (CodeUsed), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
     /// and the address that carries it, as the setup view's join answers.
@@ -1047,7 +1076,7 @@ public sealed class PageServer
         res.Close();
     }
 
-    /// <summary>One page's socket: the model's messages.
+    /// <summary>One page's socket: the model's messages (Channel.cs).
     ///
     /// The receive loop puts each message back together from its frames, up
     /// to <see cref="MaxPageMessage"/>, and hands it whole to the model,
@@ -1158,9 +1187,9 @@ public sealed class PageServer
     /// each small message written while the socket's last one was still
     /// unacknowledged, and the computer acknowledged 45 to 55 ms later, so
     /// the second and later changes of one flush reached the page that late.
-    /// The socket is the one under the connection's
-    /// stream (HttpConnection.cs 76-82 and 142), which the page's WebSocket
-    /// runs on (HttpWebSocket.Managed.cs 60, NetworkStream.cs 85, Socket.cs
+    /// The socket is the one under the connection's stream (HttpConnection.cs
+    /// 76-82 and 142), which the page's WebSocket runs on
+    /// (HttpWebSocket.Managed.cs 60, NetworkStream.cs 85, Socket.cs
     /// 599-609).</summary>
     void NoDelay(HttpListenerContext ctx)
     {

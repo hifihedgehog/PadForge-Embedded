@@ -21,25 +21,37 @@
 // controller's page opens or a new graph arrives, unmounts it while another
 // page shows, and mounts it again on the way back. A section that has not
 // registered shows its frame and its title. A section's button leaves the
-// strip while the section has nothing for this controller, and the page
-// then shows Mappings on its first tab, which Mappings opens through its
+// strip while the section has nothing for this controller.
+//
+// The section shown is the box's: the one that holds the slot's
+// SelectedConfigTab (SelectedSection, PadViewModel.Sections.cs 131-133),
+// which the section host of PadForge's page follows (PadPage.xaml 2944). A
+// section's button sets that tab (GoToSection), and the page follows each
+// tab the box sends. A tab set outside the page brings its group to the
+// top. A box that does not send SelectedConfigTab and LastTabsOfSections
+// leaves the section to the page, which then shows Mappings on its first
+// tab when the shown section leaves the strip, through Mappings'
 // toFirstTab(pad).
 //
-// Not drawn yet: the More button and its menu (PadPage.xaml 2546-2582),
-// SteamVR's state after a VR slot's name (2425-2439), whose settings view
-// model the box does not send, and the assignment offer under Driven by
-// (2826 on).
+// Left out, since the box cannot see the PC's programs: SteamVR's state
+// after a VR slot's name (2425-2439), which says whether SteamVR is
+// installed on the PC.
 (function (global) {
     "use strict";
 
     var S = global.BoxShell, UI = global.BoxUI, Icons = global.BoxIcons;
     var h = S.h;
+    var SVG_NS = "http://www.w3.org/2000/svg";
     var padforge = global.padforge = global.padforge || {};
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
-    var PW = {
+    var PW = BoxWords({
         Common_Cancel: "Cancel",                                // 63
+        Common_Copy: "Copy",                                    // 71
+        Common_Paste: "Paste",                                  // 72
         Common_Enabled: "Enabled",                              // 75
+        Common_More: "More",                                    // 79
+        Main_DeleteVC: "Delete virtual controller",             // 179
         Home_Card_Power: "Turn this controller on or off",      // 339
         Home_Device_NotConnected: "Not connected",              // 343
         Home_Device_Sending: "Sending input now",               // 350
@@ -47,19 +59,27 @@
         Pad_AddDevice: "Add Device",                            // 389
         Pad_Transport_Bluetooth: "Bluetooth",                   // 390
         Pad_Battery_Low: "Low",                                 // 394
+        Pad_ClearMappings: "Clear Mappings",                    // 2088
+        Pad_ClearMappingsConfirm: "Every mapping on this layer will be cleared. Source assignments, extra sources, and combine settings reset to defaults.", // 2089
         Pad_Preset: "Preset",                                   // 2236
+        Pad_CopyTooltip: "Copy all mappings and settings to clipboard", // 2396
+        Pad_PasteTooltip: "Paste mappings and settings from clipboard", // 2397
+        Pad_CopyFrom: "Copy From" + String.fromCharCode(0x2026), // 2398
+        Pad_CopyFromTooltip: "Copy settings from another configured device", // 2399
+        Pad_ClearAll: "Clear All",                              // 2401
         Pad_Section_Sticks: "Sticks & Triggers",                // 5291
         Pad_Section_Rumble: "Rumble & Haptics",                 // 5292
         Pad_Section_Motion: "Motion & Touch",                   // 5293
         Pad_Section_Lights: "Lights & Sound",                   // 5294
         Pad_Section_Macros: "Macros & Menus",                   // 5295
+        Pad_AssignOffer_Assign: "Assign",                       // 5545
+        Pad_AssignOffer_Dismiss: "Not Now",                     // 5546
         ResetLabel_InputSurfaces: "Input Surfaces",             // 5797
         Pad_UnassignTooltip: "Unassign from this controller",   // 7265
         Pad_UnassignConfirmTitle: "Unassign Device",            // 7266
         Pad_UnassignConfirm_Format: "{0} will stop driving {1}, and its inputs will be taken out of this controller’s mappings.", // 7267
-        Pad_UnassignConfirmLast: "It drives no other controller, so Hide from Games (HidHide) and Consume Mapped Inputs (Hooks) turn off for it.", // 7268
         Common_Unassign: "Unassign"                             // 7269
-    };
+    });
 
     // The strip's sections in PadForge's order, each with its icon: a line
     // icon at 16 with a 1.8 stroke (SectionIcon, PadPage.xaml 376-387), or
@@ -155,7 +175,15 @@
             if (visible && picked === index) mountPicked();
         },
         // The section that shows.
-        get picked() { return picked; }
+        get picked() { return picked; },
+        // Whether the page follows the box's tab, and GoToTab's write for a
+        // part's switch in a section (TabBtn_Click, PadPage.xaml.cs
+        // 2326-2330), on a box the page follows.
+        followsBox: function (pad) { return followsBox(pad); },
+        goToTab: function (pad, tab) { if (followsBox(pad)) goToTab(pad, tab); },
+        // The tab the page wrote on the slot that the box has not answered
+        // yet, or -1.
+        sentTab: function (pad) { var w = pad ? writes.get(pad) : null; return w && w.count > 0 ? w.tab : -1; }
     };
 
     // The pickers' filter (PadViewModel.cs 1534-1834): what every picker of
@@ -200,6 +228,16 @@
         setListShown: function (pad, shown) { listShown[slotKey(pad)] = !!shown; }
     };
 
+    // The inputs no picker of the slot's inputs offers, in any section.
+    // Left out, since the box has no cursor to read: Mouse Position X and
+    // Y, which a mouse lists (MappingDisplayResolver.cs 2298-2301) and
+    // which read the PC's cursor (IsMouseCursorSource, MappingItem.cs
+    // 1596-1597). A source that holds one keeps it, and its picker shows
+    // no pick, as it does for an input the device filter hides.
+    padforge.pad.leftOutInput = function (c) {
+        return !!c && typeof c.Descriptor === "string" && c.Descriptor.indexOf("Mouse Position ") === 0;
+    };
+
     // The shown section is mounted again whenever the slot's PadViewModel
     // is a different object from the one it was given: when a graph
     // arrives, the first and each one after the socket reconnects or the
@@ -218,6 +256,11 @@
     }
     if (padforge.model && padforge.model.onGraph) padforge.model.onGraph(function (state) {
         watched = null;
+        // A new graph starts the count of unanswered writes again: a write
+        // the box had not answered is answered in no change now, as on a
+        // reconnect or after a change the box failed to send
+        // (model/Channel.cs 25-27).
+        writes = new WeakMap();
         if (state && state.$id !== undefined) padforge.model.on(state, "*", onRoot);
         onRoot();
     });
@@ -227,6 +270,17 @@
     // something to show for this controller (FirstAvailableTab, 1575-1581).
     // Each section's tabs in page order (PadViewModel.Sections.cs 62-70):
     var SECTION_TABS = [[0, 2, 17], [3, 4, 14], [5, 9, 6, 11, 16], [8, 10, 13], [7, 12], [1, 15]];
+
+    // SectionOfTab (PadViewModel.Sections.cs 79-85): the section that holds
+    // a tab, or -1 for a number that names no tab.
+    function sectionOf(tab) {
+        for (var s = 0; s < SECTION_TABS.length; s++) if (SECTION_TABS[s].indexOf(tab) >= 0) return s;
+        return -1;
+    }
+
+    // SelectedSection (PadViewModel.Sections.cs 131-133): the section that
+    // shows for a tab, the first for a number that names no tab.
+    function sectionShownFor(tab) { return Math.max(0, sectionOf(tab)); }
 
     // VirtualControllerType by value, for a box that sends the number.
     var TYPES = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
@@ -287,8 +341,16 @@
             case 13: return fact("hasIrPointer") !== false;                                // 1356-1357
             case 14: return fact("hasMouse") !== false;                                    // 1358-1359
             case 11: return anyOf("hasWheel", "hasGenericWheel") !== false;                // 1360-1361
-            default: return true;                                                          // 1567-1569
+            default: return sectionOf(tab) >= 0;                                           // 1567-1569
         }
+    }
+
+    // FirstAvailableTab (1575-1581): a section's first tab that has
+    // something to show, in page order, or -1.
+    function firstShownTab(pad, section) {
+        var tabs = SECTION_TABS[section] || [];
+        for (var i = 0; i < tabs.length; i++) if (tabShows(pad, tabs[i])) return tabs[i];
+        return -1;
     }
 
     // What the page listens on: the slot's PadViewModel and the records
@@ -298,6 +360,22 @@
     // these can be replaced.
     var STRIP_MEMBERS = { SelectedDeviceCaps: 1, OutputType: 1, ExtendedConfig: 1, OutputTabVisible: 1, RumbleAudioTabVisible: 1 };
     var watched = null;
+
+    // The page's writes of each slot's tab that the box has not answered,
+    // by the slot's PadViewModel: how many, and the last one's tab. The box
+    // applies each message from the page and then sends what changed, with
+    // a written member sent back whether it changed or not
+    // (model/Channel.cs 364-389 and 433-434), so each write gets one tab
+    // back, in order. A tab that comes while a later write is unanswered is
+    // older than that write, and the page waits for the box's answer to
+    // it. The members the box's setter raises after the tab come after it,
+    // so until the last answer the page's copies of those, such as
+    // IsButtonsListView, are older than the write too (padforge.pad.sentTab).
+    // A tab that comes with no write unanswered was set outside the page.
+    // The count goes with the object: a slot's PadViewModel the box sends
+    // again in full is a new object here (data/model.js 91-96), and starts
+    // with none.
+    var writes = new WeakMap();
 
     function devicesOf(pad) { return pad && Array.isArray(pad.MappedDevices) ? pad.MappedDevices : []; }
 
@@ -315,15 +393,19 @@
             caps: pad && pad.SelectedDeviceCaps,
             ext: pad && pad.ExtendedConfig,
             kbm: pad && pad.KbmConfig,
+            layout: pad && pad.Xbox360LayoutBar,
             live: r && r.Live,
             engine: r && r.Live && r.Live.Engine,
             summary: summaryOf(pad),
             devices: devicesOf(pad).slice()
         };
         if (watched && watched.pad === now.pad && watched.caps === now.caps && watched.ext === now.ext
-            && watched.kbm === now.kbm && watched.live === now.live && watched.engine === now.engine
+            && watched.kbm === now.kbm && watched.layout === now.layout && watched.live === now.live && watched.engine === now.engine
             && watched.summary === now.summary && sameList(watched.devices, now.devices)) return;
         if (watched) watched.offs.forEach(function (off) { off(); });
+        // The box's answers to the writes on a slot no longer shown are
+        // not heard, so they are not waited for when it shows again.
+        if (watched && watched.pad && watched.pad !== now.pad) writes.delete(watched.pad);
         watched = now;
         watched.offs = [];
         var model = padforge.model;
@@ -332,11 +414,31 @@
         }
         listen(pad, "*", function (value, prop) {
             if (STRIP_MEMBERS[prop]) syncSections();
+            // A tab from the box. The answer to the page's oldest
+            // unanswered write waits while a later write is unanswered, and
+            // the answer to the last one is followed. A tab with no write
+            // unanswered was set outside the page, by the box itself
+            // (PadViewModel.cs 319-320, 5644, 7379, 7387, 7644-7645,
+            // 9011-9012) or by another page open on the box. The page
+            // follows it and brings its group to the top, as PadForge's
+            // page does for a tab it did not select (PadPage.xaml.cs
+            // 4437-4448), with no fallback for a tab it hides. A change of
+            // what shows that came while a write was unanswered is checked
+            // once the last answer is in, as PadForge's SyncTabVisibility
+            // ran after the tab was set.
+            else if (prop === "SelectedConfigTab" && pad === padEntry() && followsBox(pad)) {
+                var w = writes.get(pad), answer = !!w && w.count > 0;
+                if (answer) w.count--;
+                if (!answer) followBox(pad, true);
+                else if (w.count === 0 && w.recheck) syncSections();
+                else if (w.count === 0) followBox(pad, false);
+            }
             changed();
         });
         listen(now.caps, "*", syncSections);
         listen(now.ext, "TriggerCount", syncSections);
         listen(now.kbm, "*", changed);
+        listen(now.layout, "*", changed);
         listen(now.live, "*", changed);
         listen(now.engine, "SlotSummaries", changed);
         listen(now.summary, "*", changed);
@@ -354,6 +456,19 @@
         els.buttons.forEach(function (b, index) {
             b.hidden = !!pad && !SECTION_TABS[index].some(function (tab) { return tabShows(pad, tab); });
         });
+        // On a box the page follows, the tab gives way here if it has
+        // nothing to show, and the page shows its section. While the page's
+        // own write is unanswered, the check waits for the answer.
+        if (pad && followsBox(pad)) {
+            var w = writes.get(pad);
+            if (w && w.count > 0) {
+                w.recheck = true;
+            } else {
+                if (w) w.recheck = false;
+                if (!ensureTabShown(pad)) followBox(pad, false);
+            }
+            return;
+        }
         // A section that leaves the strip while it is picked gives way to
         // the controller's picture (EnsureSelectedTabAvailable, 1601-1608).
         if (els.buttons[picked].hidden) {
@@ -366,6 +481,7 @@
 
     var els = {};
     var K = null;         // the pad kit (pages/pad-kit.js), which loads after this file
+    var moreMenu = null;  // the header More's menu while it is open
     var drawn = { pad: undefined };   // what the header shows of which slot
     var frame = 0;
 
@@ -397,7 +513,7 @@
         var head = h("div", "pad-head");
 
         // Line 1 (PadPage.xaml 2276-2588): the type tile and the title, the
-        // Preset, then the power button.
+        // Preset, then the power button and More.
         var line = h("div", "pad-line");
         var id = h("div", "pad-id");
         var dock = h("div", "pad-dock");
@@ -426,6 +542,24 @@
         els.kbm = picker(PW.ResetLabel_InputSurfaces, function (v) { write(drawn.pad, "KbmSurfaces", v); }, true);
         els.preset.appendChild(els.hm.part);
         els.preset.appendChild(els.kbm.part);
+        // The box's Xbox 360 layout pick (model/Xbox360Layout.cs), which
+        // PadForge does not have: each pad's game controller interface alone
+        // or a retail pad's four, beside the HIDMaestro profile while the
+        // slot's profile presents HIDMaestro's wired XUSB function. Its
+        // label and choices are the box's words, sent in the pad's
+        // Xbox360LayoutBar. The pick is held as the picker's value, so a
+        // pick the box refuses comes back as the kept one and is shown
+        // again.
+        els.layoutLabel = h("span", "pad-preset-label pad-layout-label");
+        els.layout = picker("", function (v) {
+            var bar = drawn.pad && drawn.pad.Xbox360LayoutBar;
+            els.layout.value = v;
+            if (bar) write(bar, "Layout", v);
+        }, false);
+        // It has no reset of its own, so the reset's place goes.
+        els.layout.part.removeChild(els.layout.reset);
+        els.preset.appendChild(els.layoutLabel);
+        els.preset.appendChild(els.layout.part);
         id.appendChild(els.preset);
         line.appendChild(id);
 
@@ -437,7 +571,9 @@
         els.power.setAttribute("aria-label", PW.Common_Enabled);
         els.flame = h("span", "pad-power-flame");
         els.power.appendChild(els.flame);
+        // SlotStateWord (2539) is read out as it changes.
         els.word = h("span", "pad-power-word");
+        els.word.setAttribute("aria-live", "polite");
         els.power.appendChild(els.word);
         // SlotPower_Click (PadPage.xaml.cs 2593-2601): the box turns the
         // slot to the opposite of SettingsManager.SlotEnabled, the ground
@@ -449,6 +585,28 @@
         });
         els.halo.appendChild(els.power);
         line.appendChild(els.halo);
+
+        // More (2546-2587): what acts on the whole controller, a Button 40
+        // by 38 and 14 after the power button, tipped More. Its dots are
+        // three of 3.2 across, 6.5 apart, in the secondary text (2567-2569).
+        // Its name, "More, Xbox #1", is set as the title is (2559-2565).
+        els.more = h("button", "ui-button pad-more");
+        els.more.type = "button";
+        els.more.title = PW.Common_More;
+        els.more.setAttribute("aria-haspopup", "menu");
+        els.more.setAttribute("aria-expanded", "false");
+        var dots = document.createElementNS(SVG_NS, "svg");
+        dots.setAttribute("class", "pad-more-dots");
+        dots.setAttribute("viewBox", "0 0 16.2 3.2");
+        dots.setAttribute("aria-hidden", "true");
+        dots.setAttribute("focusable", "false");
+        var dotsPath = document.createElementNS(SVG_NS, "path");
+        dotsPath.setAttribute("d", "M0,1.6 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 M6.5,1.6 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0"
+            + " M13,1.6 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0");
+        dots.appendChild(dotsPath);
+        els.more.appendChild(dots);
+        els.more.addEventListener("click", openMore);
+        line.appendChild(els.more);
         head.appendChild(line);
 
         // Line 2 (PadPage.xaml 2590-2824): the devices that drive the
@@ -477,6 +635,32 @@
         els.flow.appendChild(add);
         devices.appendChild(els.flow);
         head.appendChild(devices);
+
+        // The assignment offer (2826-2866): a band in the wait colors 12
+        // under Driven by, shown while HasAssignOffer, when a device connected
+        // while this page was open and a setting under Assignment Prompts
+        // applies (InputService.cs 5910-5989). The box writes the sentence
+        // (AssignOfferText, PadViewModel.cs 1424-1428). Its door is E8DE,
+        // which cannot ship, so DoorArrowLeft24 stands in (2849-2851). Assign
+        // gives the device to this controller as a drop does
+        // (MainWindow.xaml.cs 1038-1042). Not Now stops this device's offer
+        // to this controller for the session (InputService.cs 5991).
+        els.offer = h("div", "pad-offer");
+        els.offer.hidden = true;
+        var door = UI.symbol("DoorArrowLeft24", 16);
+        door.classList.add("pad-offer-door");
+        els.offer.appendChild(door);
+        els.offerText = h("div", "pad-offer-line");
+        els.offer.appendChild(els.offerText);
+        els.offerAssign = h("button", "ui-button ember-primary pad-offer-assign", PW.Pad_AssignOffer_Assign);
+        els.offerAssign.type = "button";
+        els.offerAssign.addEventListener("click", function () { S.invoke(drawn.pad, "AcceptAssignOfferCommand"); });
+        els.offer.appendChild(els.offerAssign);
+        els.offerDismiss = h("button", "ui-button quiet pad-offer-dismiss", PW.Pad_AssignOffer_Dismiss);
+        els.offerDismiss.type = "button";
+        els.offerDismiss.addEventListener("click", function () { S.invoke(drawn.pad, "DismissAssignOfferCommand"); });
+        els.offer.appendChild(els.offerDismiss);
+        head.appendChild(els.offer);
 
         // The sections (PadPage.xaml 2868-2927).
         var band = h("div", "section-band");
@@ -512,39 +696,141 @@
     // most, and its SettingResetButton, which is made for each slot. While
     // the list is closed, the Preset's picker takes no arrow, Page, Home or
     // End key (ProfileCombo_PreviewKeyDown, PadPage.xaml.cs 5662-5672), and
-    // the Input Surfaces picker no letter or digit either
+    // the Input Surfaces picker no letter, digit or Alt with an arrow either
     // (MappingComboBox_PreviewKeyDown and KeyStaysOutOfMappings, 5722-5747).
     function picker(label, onPick, mappingKeys) {
         var p = { part: h("span", "pad-preset-picker"), list: undefined, value: undefined };
         p.select = h("select", "pad-preset-combo");
         p.select.setAttribute("data-ui", "ComboBox");
-        p.select.setAttribute("data-closed-keys", "ignore");
+        p.select.setAttribute("data-closed-keys", mappingKeys ? "mappings" : "ignore");
         p.select.setAttribute("aria-label", label);
         p.select.addEventListener("change", function () { onPick(p.select.value); });
         p.part.appendChild(p.select);
-        if (mappingKeys) {
-            p.part.addEventListener("keydown", function (e) {
-                var box = p.part.querySelector(".ui-combo");
-                if (!box || e.target !== box || box.getAttribute("aria-expanded") === "true") return;
-                var c = e.code || "";
-                if (/^Key[A-Z]$/.test(c) || /^Digit[0-9]$/.test(c) || /^Numpad[0-9]$/.test(c)) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }
-            }, true);
-        }
         p.reset = h("span", "pad-preset-reset");
         p.part.appendChild(p.reset);
         return p;
     }
 
-    // A click on a section's button shows that section. A click on the one
-    // already shown changes nothing, and its content keeps its scroll
-    // (SectionBtn_Click, GoToSection and GoToTab with keepScroll,
-    // PadPage.xaml.cs 2334-2356, 2425-2455).
+    // A click on a section's button runs GoToSection, also on the section
+    // already shown (SectionBtn_Click, PadPage.xaml.cs 2334-2338). A box the
+    // page does not follow leaves the click to the page: a click on the
+    // section shown changes nothing, and its content keeps its scroll.
     function pick(index) {
+        var pad = padEntry();
+        if (pad && followsBox(pad)) {
+            goToSection(pad, index);
+            return;
+        }
         if (index === picked && mounted) return;
         choose(index);
+    }
+
+    // Whether the page follows the box's tab: the box sends the slot's
+    // SelectedConfigTab and, for GoToSection, the tab each section was
+    // last on (LastTabOfSection, PadViewModel.Sections.cs 242-243), in
+    // section order as LastTabsOfSections.
+    function followsBox(pad) {
+        var last = pad && pad.LastTabsOfSections;
+        return !!pad && typeof pad.SelectedConfigTab === "number" && Array.isArray(last)
+            && last.length === SECTION_TABS.length;
+    }
+
+    // GoToTab's write (PadPage.xaml.cs 2441-2448): the slot's tab is set,
+    // and the strip and the host show its section at once
+    // (SyncSectionSelection, 2463-2484) while the box's answer comes.
+    function goToTab(pad, tab) {
+        var w = writes.get(pad) || { count: 0, tab: -1, recheck: false };
+        w.count++;
+        w.tab = tab;
+        writes.set(pad, w);
+        write(pad, "SelectedConfigTab", tab);
+        var s = sectionShownFor(tab);
+        if (s !== picked) choose(s);
+    }
+
+    // GoToSection (2425-2433): a section opens on the tab it was last on. A
+    // tab that is not the section's, or that this page does not show for
+    // the controller (IsTabAvailable, 1562-1570), gives way to the
+    // section's first tab that shows.
+    function goToSection(pad, index) {
+        var tab = pad.LastTabsOfSections[index];
+        if (sectionOf(tab) !== index || !tabShows(pad, tab)) tab = firstShownTab(pad, index);
+        if (tab >= 0) goToTab(pad, tab);
+    }
+
+    // The page in step with the box's tab: the tab's section shows
+    // (SelectedSection, PadViewModel.Sections.cs 131-133), and a tab set
+    // outside the page (jump) brings its group to the top (4446-4448). The
+    // box sends the tab ahead of SelectedSection in the same batch
+    // (model/Channel.cs 433-434 and 638-641), so the page works the section
+    // out from the tab.
+    function followBox(pad, jump) {
+        var tab = pad.SelectedConfigTab;
+        var s = sectionShownFor(tab);
+        if (s !== picked) choose(s);
+        if (jump) scrollGroupToTop(tab);
+    }
+
+    // EnsureSelectedTabAvailable (1601-1608), run where PadForge runs it: at
+    // the end of SyncTabVisibility (1494) and on a change of
+    // RumbleAudioTabVisible or OutputTabVisible (4513), which reach the page
+    // through syncSections. A tab with nothing to show here gives way to
+    // the first tab of its section that has, so the user stays in the
+    // section, else to the picture. The box draws no tabs
+    // (model/shims/Boundary.cs 398-400), so the page does this for it.
+    // Returns whether it moved the tab.
+    function ensureTabShown(pad) {
+        var tab = pad.SelectedConfigTab;
+        if (tabShows(pad, tab)) return false;
+        var fallback = firstShownTab(pad, sectionOf(tab));
+        goToTab(pad, fallback >= 0 ? fallback : 0);
+        return true;
+    }
+
+    // TabOfGroupName (PadPage.xaml.cs 1497-1515): each group of a stacked
+    // section by its x:Name, with the tab that shows it. A section marks
+    // each group it draws with its x:Name (pad-kit.js bareGroup).
+    var TAB_OF_GROUP_NAME = {
+        TabSticks: 3, TabTriggers: 4, TabForceFeedback: 5, TabAdaptiveTriggers: 6, TabLighting: 7, TabGyro: 8,
+        TabImpulseTriggers: 9, TabTouchpad: 10, TabWheel: 11, TabAudio: 12, TabPointer: 13, TabMouse: 14,
+        TabBassShakers: 16
+    };
+
+    // GroupOfTab (1517-1526): the group that holds a tab's content in the
+    // section shown, null for the tabs that are parts of Buttons and of
+    // Macros and Menus, and for a group the section does not draw.
+    function groupOfTab(tab) {
+        for (var name in TAB_OF_GROUP_NAME) {
+            if (TAB_OF_GROUP_NAME[name] === tab) return host ? host.querySelector('[data-name="' + name + '"]') : null;
+        }
+        return null;
+    }
+
+    // ScrollGroupToTop (2486-2501): brings a group's heading to the top of
+    // its section's column once the layout has settled. A section can draw
+    // again in the next animation frame, and its parts that size by
+    // ResizeObserver settle only after that frame's layout, which comes
+    // after the frame's animation callbacks, so the page measures in the
+    // frame after the next. The offset is the group's top in the panel
+    // that holds the section's groups, the ScrollViewer's content
+    // (2497-2499): the StackPanel that pages/pad-sticks.js draws as the
+    // section's root, and the TileGridPanel the other sections draw as
+    // their tiles. The panel's margin stays over the group, as in PadForge.
+    // Only the last tab asked for before the measure is brought up.
+    var scrollAsk = { tab: -1, frame: 0 };
+    function scrollGroupToTop(tab) {
+        scrollAsk.tab = tab;
+        if (scrollAsk.frame) return;
+        scrollAsk.frame = global.requestAnimationFrame(function () {
+            scrollAsk.frame = global.requestAnimationFrame(function () {
+                scrollAsk.frame = 0;
+                var group = groupOfTab(scrollAsk.tab), column = group && group.parentElement;
+                if (!column || !group.getClientRects().length || !host.contains(column)) return;
+                var edge = column.getBoundingClientRect().top + column.clientTop
+                    + parseFloat(global.getComputedStyle(column).paddingTop);
+                host.scrollTop = Math.max(0, group.getBoundingClientRect().top - edge);
+            });
+        });
     }
 
     // Checks a section's button, and shows the section while the page
@@ -559,6 +845,7 @@
     // the resets are made for this one's PadViewModel.
     function newPad(pad) {
         if (drawn.src) drawn.src.close();
+        closeMore();
         drawn = { pad: pad, type: undefined, pills: [], src: null };
         els.hm.list = els.kbm.list = undefined;
         els.hm.value = els.kbm.value = undefined;
@@ -594,11 +881,26 @@
 
         els.typeName.textContent = pad && typeof pad.OutputTypeDisplayName === "string" ? pad.OutputTypeDisplayName : "";
         els.instance.textContent = pad && pad.TypeInstanceLabel != null ? " #" + pad.TypeInstanceLabel : "";
+        // "{0}, {1} #{2}" of Common_More, OutputTypeDisplayName and
+        // TypeInstanceLabel (2559-2565).
+        els.more.setAttribute("aria-label", PW.Common_More + ", " + (pad && typeof pad.OutputTypeDisplayName === "string" ? pad.OutputTypeDisplayName : "")
+            + " #" + (pad && pad.TypeInstanceLabel != null ? pad.TypeInstanceLabel : ""));
         els.buttons[0].querySelector(".section-name").textContent = sectionName(0, pad);
 
         renderPreset(pad);
         renderPower(sum);
         renderDevices(pad);
+        renderOffer(pad);
+    }
+
+    // Each button is enabled while the box offers its command.
+    function renderOffer(pad) {
+        var on = !!pad && pad.HasAssignOffer === true;
+        els.offer.hidden = !on;
+        if (!on) return;
+        els.offerText.textContent = typeof pad.AssignOfferText === "string" ? pad.AssignOfferText : "";
+        els.offerAssign.disabled = !offers(pad, "AcceptAssignOfferCommand");
+        els.offerDismiss.disabled = !offers(pad, "DismissAssignOfferCommand");
     }
 
     function renderPreset(pad) {
@@ -611,6 +913,15 @@
         if (!bar) return;
         if (isKbm) fill(els.kbm, pad.KbmConfig && pad.KbmConfig.AvailableKbmSurfaces, "Value", pad.KbmSurfaces);
         else fill(els.hm, pad.PresetChoices, "Id", pad.ProfileId);
+        var layout = !isKbm ? pad.Xbox360LayoutBar : null;
+        var shown = !!layout && layout.Shown === true;
+        els.layoutLabel.hidden = !shown;
+        els.layout.part.hidden = !shown;
+        if (!shown) return;
+        var label = typeof layout.Label === "string" ? layout.Label : "";
+        els.layoutLabel.textContent = label;
+        els.layout.select.setAttribute("aria-label", label);
+        fill(els.layout, layout.Choices, "Id", layout.Layout);
     }
 
     // Lists a picker's choices by their Name and picks the one whose key is
@@ -660,7 +971,7 @@
             if (making) f.classList.add("flash");
             els.flame.appendChild(f);
         }
-        els.word.textContent = word;
+        if (els.word.textContent !== word) els.word.textContent = word;
     }
 
     // Driven by (2611-2804): a pill for each of the slot's MappedDevices in
@@ -817,47 +1128,102 @@
 
     // The X on a pill (UnassignDevice_Click and AskToUnassign, PadPage.xaml.cs
     // 2637-2659): a device with no InstanceGuid is passed over. The question
-    // names the device and the controller, and says that Hide from Games and
-    // Consume Mapped Inputs turn off while the device drives no other
-    // controller and either is on (UnassignQuestionFor, 2625-2629). PadForge
-    // reads both from the device's saved record (SettingsManager). The page
-    // reads the device's row, which PadForge keeps equal to it
-    // (InputService.cs 17932-17933 and 18008, DeviceService.cs 154, 218 and
-    // 241-247): with no row, as with no record, the device drives no other
-    // controller and hides nothing. A yes takes the device off the slot
-    // (MainWindow.xaml.cs 2497).
+    // names the device and the controller (UnassignQuestionFor, 2625-2629),
+    // and a yes takes the device off the slot (MainWindow.xaml.cs 2497).
+    // The detail PadForge adds under it is left out. It says that Hide from
+    // Games and Consume Mapped Inputs turn off for a device that drives no
+    // other controller. Hide from Games hides a device from the PC's games,
+    // and Consume Mapped Inputs keeps its mapped keys and buttons from the
+    // PC's programs. The PC never sees a device the box reads, so neither has
+    // anything to do on a box.
     function askToUnassign(pad, d) {
         if (!pad || !d || typeof d.InstanceGuid !== "string" || !/[1-9a-f]/i.test(d.InstanceGuid)) return;
-        var r = S.root(), rows = r && r.Live && Array.isArray(r.Live.Devices) ? r.Live.Devices : [], row = null;
-        rows.forEach(function (x) { if (x && x.InstanceGuid === d.InstanceGuid) row = x; });
-        var slots = row && Array.isArray(row.AssignedSlots) ? row.AssignedSlots : [];
-        var last = slots.every(function (s) { return s === pad.PadIndex; });
-        var hidingOn = !!row && (row.HidHideEnabled === true || row.ConsumeInputEnabled === true);
         var controller = (pad.OutputTypeDisplayName || "") + " #" + (pad.TypeInstanceLabel == null ? "" : pad.TypeInstanceLabel);
         var name = typeof d.Name === "string" ? d.Name : "";
         // ConfirmDialog (Views/ConfirmDialog.xaml 9-29): the question is the
-        // title, what happens is the line under it, and the detail is at 13
-        // in the secondary text. Cancel comes first and has the focus.
-        var content = h("div", "pad-confirm");
-        content.appendChild(h("div", "pad-confirm-message", S.format(PW.Pad_UnassignConfirm_Format, name, controller)));
-        if (last && hidingOn) content.appendChild(h("div", "pad-confirm-detail", PW.Pad_UnassignConfirmLast));
-        var asked = UI.ContentDialog.show({
+        // title and what happens is the line under it. Cancel comes first
+        // and has the focus.
+        global.BoxDialogWindow.ask({
             title: PW.Pad_UnassignConfirmTitle,
-            content: content,
-            primaryButtonText: PW.Common_Unassign,
-            primaryAppearance: "ember-destructive",
-            closeButtonText: PW.Common_Cancel
-        });
-        var smokes = document.querySelectorAll(".ui-dialog-smoke");
-        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
-        if (foot && foot.children.length > 1) {
-            var cancel = foot.lastElementChild;
-            foot.insertBefore(cancel, foot.firstElementChild);
-            cancel.focus();
-        }
-        asked.then(function (result) {
-            if (result !== "primary" || S.padOf(pad.PadIndex) !== pad || devicesOf(pad).indexOf(d) < 0) return;
+            subtitle: S.format(PW.Pad_UnassignConfirm_Format, name, controller),
+            cancel: PW.Common_Cancel,
+            action: PW.Common_Unassign
+        }).then(function (yes) {
+            if (!yes || S.padOf(pad.PadIndex) !== pad || devicesOf(pad).indexOf(d) < 0) return;
             S.invoke(pad, "UnassignDeviceRequested", { Device: d.InstanceGuid });
+        });
+    }
+
+    // More's menu (2570-2586), opened under it by MoreMenu_Click
+    // (PadPage.xaml.cs 2226-2233): Copy, Paste and Copy From with their
+    // tooltips, each enabled while the box offers its command, then Clear
+    // All and Delete virtual controller in the danger ink. Paste reads this
+    // computer's clipboard where the browser lets it (pad-kit.js
+    // pasteFromComputer).
+    function offers(obj, name) { return !!obj && Array.isArray(obj.$commands) && obj.$commands.indexOf(name) >= 0; }
+
+    // The menu acts on the slot it opened for, so it goes with that slot or
+    // the page.
+    function closeMore() {
+        if (moreMenu) moreMenu.close();
+        moreMenu = null;
+    }
+
+    function openMore() {
+        K = K || global.BoxPadKit;
+        var pad = drawn.pad;
+        if (!pad || !K) return;
+        moreMenu = K.contextMenu(els.more, [
+            {
+                words: PW.Common_Copy, tip: PW.Pad_CopyTooltip,
+                enabled: offers(pad, "CopySettingsCommand"),
+                run: function () { S.invoke(pad, "CopySettingsCommand"); }
+            },
+            {
+                words: PW.Common_Paste, tip: PW.Pad_PasteTooltip,
+                enabled: offers(pad, "PasteSettingsCommand"),
+                run: function () { K.pasteFromComputer(pad, "PasteSettingsText", "PasteSettingsCommand"); }
+            },
+            {
+                words: PW.Pad_CopyFrom, tip: PW.Pad_CopyFromTooltip,
+                enabled: offers(pad, "CopyFromCommand"),
+                run: function () { S.invoke(pad, "CopyFromCommand"); }
+            },
+            K.MENU_SEPARATOR,
+            {
+                words: PW.Pad_ClearAll, tip: PW.Pad_ClearMappings, danger: true,
+                enabled: offers(pad, "ClearMappingsCommand"),
+                run: function () { askToClearAll(pad); }
+            },
+            {
+                // DeleteController_Click raises DeleteRequested with the
+                // slot's index (PadPage.xaml.cs 2608-2612), and MainWindow
+                // runs DeleteSlotDeferred on it (MainWindow.xaml.cs 2478),
+                // which leaves this page for Home (4965-4967), as the
+                // sidebar's delete does (shell.js).
+                words: PW.Main_DeleteVC, danger: true,
+                enabled: offers(S.root(), "DeleteSlotDeferred"),
+                run: function () {
+                    if (S.invoke(S.root(), "DeleteSlotDeferred", { PadIndex: pad.PadIndex })) S.expectMove(false);
+                }
+            }
+        ]);
+    }
+
+    // ClearAllMappings_Click (PadPage.xaml.cs 4402-4423): ConfirmDialog
+    // (Views/ConfirmDialog.xaml 9-29) asks with Clear Mappings as its title,
+    // what goes as its line and Clear All on its button, Cancel first with
+    // the focus, and a yes runs ClearMappingsCommand. The handler's Base
+    // layer step for a Bliss-Box port's owed mapping (4416-4421) has no call
+    // on the box.
+    function askToClearAll(pad) {
+        global.BoxDialogWindow.ask({
+            title: PW.Pad_ClearMappings,
+            subtitle: PW.Pad_ClearMappingsConfirm,
+            cancel: PW.Common_Cancel,
+            action: PW.Pad_ClearAll
+        }).then(function (yes) {
+            if (yes && S.padOf(pad.PadIndex) === pad) S.invoke(pad, "ClearMappingsCommand");
         });
     }
 
@@ -880,16 +1246,19 @@
         // keeps its content.
         show: function () {
             var was = visible;
-            visible = true;
             watchPad();
             // A section that left the strip while another page showed has
-            // given way before the page mounts one.
+            // given way, and the box's section for this slot is checked,
+            // before the page mounts one.
             syncSections();
+            visible = true;
             render();
-            if (!was || !mounted || mounted.pad !== padEntry()) mountPicked();
+            if (!was || !mounted || mounted.pad !== padEntry() || mounted.index !== picked) mountPicked();
         },
         hide: function () {
             visible = false;
+            closeMore();
+            if (K) K.dropMenuPress();
             unmountShown();
             if (host) host.textContent = "";
         },
