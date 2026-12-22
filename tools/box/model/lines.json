@@ -199,6 +199,39 @@
     "suffix": ""
   },
   {
+    "name": "HMaestroVirtualController.cs",
+    "source": "PadForge.App/Common/Input/HMaestroVirtualController.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 2042
+      },
+      {
+        "text": "                    // The box: HIDMaestro gives the first byte of a report with no\n                    // report ID as ReportId, and the rest as Data\n                    // (HMOutputPacket.cs 21-32 at 9866baf60). The Deck's reports\n                    // have none, so ReportId is the command and not the 0 named\n                    // above. The two are put together again here, and PadForge's\n                    // offsets below, which count from the command, hold.\n                    var whole = new byte[data.Length + 1];\n                    whole[0] = pkt.ReportId;\n                    data.CopyTo(whole.AsSpan(1));\n                    data = whole;"
+      },
+      {
+        "first": 2043,
+        "last": 2391
+      }
+    ],
+    "check": {
+      "1942": "var data = pkt.Data.Span;",
+      "2033": "gain at 9). The persona's reports are id-less, so the",
+      "2034": "command byte is data[0] and pkt.ReportId is 0.",
+      "2039": "if (pkt.Source == HMOutputSource.HidFeature",
+      "2040": "&& DecodesDeckFeatureFeedback(_profile.Id)",
+      "2041": "&& data.Length >= 1)",
+      "2042": "                {",
+      "2043": "switch (data[0])",
+      "2045": "case 0xEB when data.Length >= 9:",
+      "2047": "ushort left = (ushort)(data[5] | (data[6] << 8));",
+      "2048": "ushort right = (ushort)(data[7] | (data[8] << 8));",
+      "2391": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "ScreenOverlayContentView.Sizing.cs",
     "source": "PadForge.App/Views/ScreenOverlayContentView.cs",
     "parts": [
