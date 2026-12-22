@@ -127,11 +127,13 @@
 /* By Hand's row (252-326): from the control column, the pads 26 apart and 8
    over and under, each name 8 under its pad, then the sliders, 140 wide with
    names 96 wide and 4 apart, and 4 under them the toggles, four to a line of
-   one width, 6 apart. */
+   one width, 6 apart. A window too small for them cuts them at the card's
+   inner edge, as WPF clips a panel wider than its slot. */
 #page-extras .ex-pl-compact {
     display: flex;
     align-items: flex-start;
     margin-inline-start: 272px;
+    overflow-x: clip;
 }
 #page-extras .ex-pl-pad-box {
     display: flex;
@@ -147,6 +149,7 @@
     font-size: 13px;
 }
 #page-extras .ex-pl-side {
+    flex: none;
     margin-block: 8px;
 }
 #page-extras .ex-pl-side-row {
