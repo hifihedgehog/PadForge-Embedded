@@ -3,10 +3,98 @@
    The name box is DialogTextBox taking its row's room (pr-dlg-name), and
    the base is DialogSelect at least 200 wide. */
 
-/* The colors' head (117-119): DialogHead3 (Dialogs.xaml 140-146), 13
-   SemiBold in the secondary text, 12 over and 8 under it, in a line that
-   stands 4 under the base's row. */
-.tb-dialog .pr-dlg-head3.tb-head { margin: 16px 0 8px; }
+/* The picture's sources (49-59): a FlexLinePanel with 8 between its
+   buttons and its lines, each line at least 30 tall. */
+.tb-dialog .tb-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 30px; }
+/* Its buttons, Enable Community Configs and Match the Picture:
+   DialogSmallQuietButton (Dialogs.xaml 68-71), as pages/pad-presets.css
+   ports it for a preset's Export. */
+.tb-dialog .ui-button.tb-small {
+    flex: none;
+    min-height: 30px;
+    padding: 0 10px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.tb-dialog .ui-button.tb-small:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.tb-dialog .ui-button.tb-small:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+.tb-dialog .ui-button.tb-small:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.tb-dialog .ui-button.tb-small:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
+
+/* The Steam game search (61-84), 10 under the buttons. Its lines are
+   DialogNote (Dialogs.xaml 147-151), 13 in the tertiary text and wrapping.
+   Enable Community Configs is 8 under its line, at the left. The search
+   box is DialogTextBox (164-170) as wide as the dialog. */
+.tb-dialog .tb-game { margin-top: 10px; }
+.tb-dialog .tb-note { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.tb-dialog .tb-off .tb-small { margin-top: 8px; }
+.tb-dialog .text-box.tb-search { display: block; width: 100%; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+.tb-dialog .text-box.tb-search::placeholder { color: var(--TextControlPlaceholderForeground); opacity: 1; }
+.tb-dialog .tb-status { margin-top: 8px; }
+/* The games (74-79): DialogListBox (Dialogs.xaml 261-276) at most 176
+   tall, 8 under the search box. A row is DialogListItem (344-352, and its
+   template, 282-295): 40 tall at the least, 12 before its words and 6
+   after them, in the primary text, with a line of 1 in the pane line over
+   it but the first, and the row-hover fill under the pointer. A picked row
+   has no fill of its own. */
+.tb-dialog .tb-games { margin-top: 8px; max-height: 176px; overflow-x: hidden; overflow-y: auto; outline: none; }
+.tb-dialog .tb-game-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding-block: 0 0; padding-inline: 12px 6px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: default;
+    outline: none;
+}
+.tb-dialog .tb-game-row:first-child { border-top: 0; }
+.tb-dialog .tb-game-row:hover { background: var(--SteelCardHoverBrush); }
+/* The theme's focus visual on a ListBoxItem, as pages/pad-shift.css draws
+   it on the cycle's rows. */
+.tb-dialog .tb-game-row.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+
+/* The picture (86-98): 12 under what is over it, an edge of 1 in
+   SteelLineBrush with corners 6, and in it 1176 by 240 units at the
+   dialog's width. */
+.tb-dialog .tb-frame {
+    box-sizing: border-box;
+    margin-top: 12px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 6px;
+    overflow: hidden;
+    direction: ltr;
+}
+.tb-dialog .tb-frame[hidden] { display: none; }
+.tb-dialog .tb-picture { display: block; width: 100%; aspect-ratio: 1176 / 240; }
+
+/* The colors' line (115-125): a FlexLinePanel 4 under what is over it, 12
+   between its parts and 6 between its lines, the head at its start and
+   Match the Picture against its end (AtEnd, EndsApart,
+   Controls/FlexLinePanel.cs 227-253). The head is DialogHead3
+   (Dialogs.xaml 140-146), 13 SemiBold in the secondary text, 12 over and 8
+   under it. */
+.tb-dialog .tb-colors-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; }
+.tb-dialog .tb-colors-line > .tb-small { margin-inline-start: auto; }
 
 /* A color's swatch and box (203-206), side by side and centered in the
    row. */
