@@ -2660,8 +2660,8 @@
 
     // A variable's row (14116-14226): its letter, where it reads from with
     // that setting's reset, then the control of that source with its
-    // reset, the summary of an input device's binding, Clear and Delete.
-    // Record and the live text of a recording wait for the engine.
+    // reset, the summary of an input device's binding, Record, Clear and
+    // Delete.
     //
     // Left out under the rule that the page leaves out
     // what cannot apply on a box:
@@ -2719,11 +2719,26 @@
         sum();
         src.watch(v, "DisplaySummary", sum);
         only("InputDevice", [summary]);
+        // Record (14193-14198), for an input device's next press or move
+        // and for the slot's next output: RecordButton, which reads Stop
+        // while it records (RecordIcon, MacroItem.cs 8553), named and
+        // tipped by RecordTooltip (8556). It runs the variable's
+        // RecordCommand, which the box answers as PadForge's window does
+        // (MainWindow.xaml.cs 8010-8021). DisplaySummary has the recorder's
+        // words while it runs.
+        var record = recordButton(src, v, v, "RecordIcon", "RecordTooltip", "RecordCommand");
+        function recordTip() { record.title = textOf(v.RecordTooltip); }
+        recordTip();
+        src.watch(v, "RecordTooltip", recordTip);
+        row.appendChild(record);
         row.appendChild(iconButton(src, v, "ClearBindingCommand", undefined, SW.Common_Clear, "Eraser24", 14));
         row.appendChild(iconButton(src, macro, "RemoveExpressionVariableCommand", v, SW.Common_Delete, "Delete24", 13.7));
         // EnumEqualityVisibilityConverter: each control shows while Source
         // is its source.
-        function shown() { parts.forEach(function (p) { K.show(p.node, v.Source === p.source); }); }
+        function shown() {
+            parts.forEach(function (p) { K.show(p.node, v.Source === p.source); });
+            K.show(record, v.Source === "InputDevice" || v.Source === "OutputController");
+        }
         shown();
         src.watch(v, "Source", shown);
     }
