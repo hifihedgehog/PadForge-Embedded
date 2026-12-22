@@ -3,10 +3,10 @@ Description=PadForge Embedded redirect on port 80
 # Port 80 on every IPv4 address, as the page's port 8088 is. setup-redirect
 # sends a request on the setup access point's address to the setup view and
 # one on any other address to the page on that address. The image has no
-# nft or iptables for a redirect rule.
-# A flood meets systemd's poll limit, 150 polling events in
-# 2 seconds by default, before its trigger limit of 200 starts, which would
-# close the socket until a restart (systemd.socket(5) at 257).
+# nft or iptables for a redirect rule. A flood meets systemd's poll limit, 150
+# polling events in 2 seconds by default, before its trigger limit of 200
+# starts, which would close the socket until a restart (systemd.socket(5) at
+# 257).
 
 [Socket]
 ListenStream=0.0.0.0:80

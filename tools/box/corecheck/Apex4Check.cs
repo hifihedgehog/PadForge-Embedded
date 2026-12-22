@@ -1,11 +1,11 @@
 // CoreCheck --apex4: a Flydigi Apex 4's Controller Screen send over the box's
-// own USB steps (model/shims/BoxApex4.cs), against the stand-in
-// linux-probe/apex4-pad.c. It needs neither the box nor its page, and it runs
+// own USB steps (model/shims/BoxApex4.cs), against the pad or a USB device that
+// stands in for it. It needs neither the box nor its page, and it runs
 // as root, since the box's udev rule may not be on the board.
 //
 //   CoreCheck --apex4 LIBS NODE png|gif [cancel]   PadForge's session opens
-//     on the pad's hidraw NODE, and PadForge's send writes the picture that
-//     linux-probe/apex4-picture.py works out from the reference. With cancel
+//     on the pad's hidraw NODE, and PadForge's send writes a picture of one
+//     frame (png) or two (gif), drawn from the formulas below. With cancel
 //     it is stopped once a third of the picture is out. LIBS is the folder of
 //     libSDL3.so.0 and libwinshim.so.
 //   CoreCheck --apex4 LIBS back ID                 the give-back the box runs

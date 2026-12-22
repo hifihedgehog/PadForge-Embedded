@@ -6,10 +6,9 @@
    to PadForge's own value, with its source beside it. The styles of
    PadForge's controls that have no shared version yet (ChipSteel,
    FieldValueEdit, SwitchCheckBox, PartBodyPanel, TileGridPanel, and
-   WPF-UI's TextBox and Separator) keep PadForge's class names here until
-   they land in controls/ (web/README.md, Coming next). index.html loads
-   this file after pages/pad.css and before the sections' own files, so a
-   section's rule of the same weight wins over one here. */
+   WPF-UI's TextBox and Separator) keep PadForge's class names here.
+   index.html loads this file after pages/pad.css and before the sections'
+   own files, so a section's rule of the same weight wins over one here. */
 
 /* Text a section does not size is the window's 13 (MainWindow.xaml 3), on
    its face's own line spacing.
@@ -76,10 +75,10 @@
     font-size: 12px;
     white-space: nowrap;
 }
-.pad-kit .card-head-chip { margin-left: 10px; }
+.pad-kit .card-head-chip { margin-inline-start: 10px; }
 
 /* A head's Reset All docks at its end (QuietResetButton, App.xaml 741). */
-.pad-kit .card-head-end { margin-left: auto; }
+.pad-kit .card-head-end { margin-inline-start: auto; }
 
 /* A slot that fills a SettingRow (pad-kit.js, fillsSlot): what it holds
    stands at its left, centered in the row's height. */
@@ -97,7 +96,7 @@
     box-sizing: border-box;
     min-width: 46px;
     height: 30px;
-    margin: 0 0 0 10px;
+    margin-block: 0 0; margin-inline: 10px 0;
     padding: 0 8px;
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 6px;
@@ -106,7 +105,7 @@
     caret-color: var(--TextFillColorPrimaryBrush);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
     field-sizing: content;
     outline: none;
 }
@@ -116,7 +115,7 @@
 .pad-kit .field-value-edit.invalid { border-color: #FF0000; }
 
 /* FieldUnit (PadPage.xaml 510-515): a value's unit, 6 after it. */
-.pad-kit .dz-percent { flex: none; margin-left: 6px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; }
+.pad-kit .dz-percent { flex: none; margin-inline-start: 6px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; }
 
 /* PartBodyPanel (Controls/PartBodyPanel.cs 99-169): the settings over the
    live view, 10 apart, or beside it, 22 apart, at the settings' width. */
@@ -150,7 +149,7 @@
 
 /* EndsLabel (PadPage.xaml 455-460): the label of a row whose switch stands
    at its end, 12 before the switch, wrapped in the room it has. */
-.pad-kit .ends-label { margin-right: 12px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.pad-kit .ends-label { margin-inline-end: 12px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
 
 /* SwitchCheckBox (ControllerIcons.xaml 1004-1044): a track 40 by 22,
    corners 11, in the control line's steel with a pale knob 16 across, 3
@@ -304,6 +303,175 @@
     align-items: center;
     justify-content: center;
     width: 28px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--EmberBrush);
 }
+
+/* UiContextMenu (Wpf.Ui Controls/ContextMenu/ContextMenu.xaml, PadForge's
+   App.xaml 1565-1567), the menu of each More on the pad page. Its popup is the menu with 30
+   around it (EffectThicknessDecorator.cs), which holds the shadow and
+   clips the menu's opening slide. The menu is 140 wide at the least, 3
+   inside its edge over and under, an edge of 1 in the flyout's stroke with
+   corners of 8, on the pinned menu fill (#141B28, EmberTheme.cs 396), in
+   the primary text in the body face at 12, the size of a popup that
+   inherits none (SystemFonts.MessageFontSize). Its shadow is 20 soft and
+   10 under it, #202020 at 0.135. It opens with a slide from 90 above over
+   0.167 seconds on a circle's ease out. */
+.kit-menu-popup {
+    position: fixed;
+    z-index: 1000;
+    padding: 30px;
+    overflow: hidden;
+    pointer-events: none;
+}
+.kit-menu {
+    box-sizing: border-box;
+    min-width: 140px;
+    padding: 3px 0;
+    border: var(--Hairline) solid var(--SurfaceStrokeColorFlyout);
+    border-radius: 8px;
+    background: var(--ContextMenuBackground, #141B28);
+    box-shadow: 0 10px 20px rgba(32, 32, 32, 0.135);
+    color: var(--TextFillColorPrimaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 12px;
+    line-height: normal;
+    outline: none;
+    pointer-events: auto;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.kit-menu.opening { animation: kit-menu-open 0.167s cubic-bezier(0, 0.55, 0.45, 1); }
+@keyframes kit-menu-open {
+    from { transform: translateY(-90px); }
+    to { transform: none; }
+}
+
+/* An item (Wpf.Ui Controls/Menu/MenuItem.xaml 245-345): 4 in from the
+   menu's sides and 1 over and under, corners of 4, its words 8 and 6
+   inside. Highlighted, by the pointer or the keys, it takes the subtle
+   secondary fill, and pressed the subtle tertiary fill (#0AFFFFFF, wpfui
+   Dark.xaml 54) with the secondary text. Disabled, its words take the
+   disabled text color and it takes no pointer. A danger item's own
+   Foreground, DangerInkBrush (13666, 2578 and 2581), outranks the triggers
+   in every state. */
+.kit-menu-item {
+    margin: 1px 4px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    cursor: default;
+    outline: none;
+}
+.kit-menu-item.current,
+.kit-menu-item:not([aria-disabled]):hover { background: var(--SubtleFillColorSecondary); }
+.kit-menu-item:not([aria-disabled]):active:hover {
+    background: var(--SubtleFillColorTertiary, rgba(255, 255, 255, 0.039));
+    color: var(--TextFillColorSecondaryBrush);
+}
+.kit-menu-item[aria-disabled] { color: var(--TextFillColorDisabledBrush); }
+.kit-menu-item.danger,
+.kit-menu-item.danger:not([aria-disabled]):active:hover { color: var(--DangerInkBrush); }
+
+/* A menu's Separator (MenuItem.xaml 29-48): a line of 1 in the alt
+   tertiary fill, its border and itself each 1 from what is over and under
+   them, across the menu. */
+.kit-menu-separator {
+    margin: 2px 0;
+    border-top: var(--Hairline) solid var(--ControlAltFillColorTertiary);
+}
+
+/* A Polling Rate entry (PollingRateChoiceTemplate, PollingRateList.xaml
+   26-58), on the Settings page and in a profile's dialog, in the open
+   list and the closed box, which the list's popup puts outside any
+   section, so these rules hold anywhere: the name with its tag,
+   then the rate 72 wide at the least and 16 after it, and the time
+   between two passes 66 wide at the least and 8 after that, both at the
+   right in the secondary text. The tag is 12 in the hot ember on the
+   ember tint, 6 at its sides with corners 4, 8 after the name. */
+.pr-rate-view { display: grid; grid-template-columns: 1fr auto auto; align-items: center; }
+.pr-rate-words { display: flex; align-items: center; min-width: 0; }
+.pr-rate-tag { margin-inline-start: 8px; padding: 0 6px; border-radius: 4px; background: var(--EmberTintBrush); color: var(--EmberHotBrush); font-size: 12px; }
+.pr-rate-hz { min-width: 72px; margin-inline-start: 16px; color: var(--TextFillColorSecondaryBrush); text-align: end; }
+.pr-rate-ms { min-width: 66px; margin-inline-start: 8px; color: var(--TextFillColorSecondaryBrush); text-align: end; }
+/* A line between groups (PollingRateChoiceItem, 14-25): an item 2 over
+   and under and 4 at its sides at no least height, a line of 1 across it
+   in the soft steel line. */
+.ui-combo-item.pr-rate-line { min-height: 0; padding: 2px 4px; line-height: 0; }
+.pr-rate-view.line { display: block; height: 1px; background: var(--SteelLineSoftBrush); }
+
+/* RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-108), the
+   kit's rangeSlider (pad-kit.js): 22 tall, a track 4 tall with corners 2,
+   10 in from each end, the thumb color between the two thumbs, and two
+   thumbs 20 across: the outer thumb fill inside the control line, round,
+   and a dot 12 across in the thumb color, hot under the pointer and while
+   dragged. The thumb the keyboard is on has an ember ring 1.5 wide, 3
+   outside it. A press there starts no text selection, as WPF has none to
+   start. */
+/* The thumbs and the fill stand left to right in any language, on the
+   template's canvas (Themes/Generic.xaml 80). */
+.pad-kit .range-slider { position: relative; box-sizing: border-box; height: 22px; direction: ltr; touch-action: none; user-select: none; }
+.pad-kit .range-slider-track {
+    position: absolute;
+    inset-inline-start: 10px;
+    inset-inline-end: 10px;
+    top: 9px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--SliderTrackFill);
+}
+.pad-kit .range-slider:hover > .range-slider-track { background: var(--SliderTrackFillPointerOver); }
+.pad-kit .range-slider-fill {
+    position: absolute;
+    top: 9px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--SliderThumbBackground);
+}
+.pad-kit .range-thumb {
+    position: absolute;
+    top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: var(--Hairline) solid var(--ControlElevationBorderBrush);
+    border-radius: 50%;
+    background: var(--SliderOuterThumbBackground);
+    cursor: ew-resize;
+    outline: none;
+}
+.pad-kit .range-thumb-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--SliderThumbBackground); }
+.pad-kit .range-thumb:hover > .range-thumb-dot,
+.pad-kit .range-thumb.dragging > .range-thumb-dot { background: var(--SliderThumbBackgroundPointerOver); }
+.pad-kit .range-thumb:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    box-sizing: border-box;
+    border: 1.5px solid var(--EmberHotBrush);
+    border-radius: 50%;
+}
+
+/* The package cards' body (pad-kit.js, packageBody): the buttons 6 apart
+   and 8 over the rest, and the list, 170 tall at the most, scrolling. A
+   row is EmberSelectListItem (App.xaml 1154-1177) on WPF-UI's
+   ListBoxItem (ListBoxItem.xaml 19-33): padded 12 inside a clear line of
+   1 with corners of 4, the subtle fill under the pointer, and the ember
+   tint inside the ember line at 0x66 while picked. Its words stand 2 in
+   from its top and its bottom: the glyph 8 before the name in SemiBold,
+   and the path 10 after the name at 12 in the tertiary color. The ring is
+   the theme's for keyboard focus (App.xaml 1537-1553). */
+.pad-kit .pkg-buttons { display: flex; align-items: center; margin-bottom: 8px; }
+.pad-kit .pkg-buttons > .ui-button + .ui-button { margin-inline-start: 6px; }
+.pad-kit .pkg-list { max-height: 170px; overflow-y: auto; }
+.pad-kit .pkg-row { box-sizing: border-box; padding: 12px; border: 1px solid transparent; border-radius: 4px; outline: none; }
+.pad-kit .pkg-row:hover { background: var(--SubtleFillColorSecondaryBrush); }
+.pad-kit .pkg-row.selected { background: var(--EmberTintBrush); border-color: var(--Ember66Brush); }
+.pad-kit .pkg-row.kb:focus { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
+.pad-kit .pkg-line { display: flex; align-items: center; margin: 2px 0; }
+.pad-kit .pkg-glyph { flex: none; margin-inline-end: 8px; }
+.pad-kit .pkg-name { font-weight: 600; }
+.pad-kit .pkg-path { margin-inline-start: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }

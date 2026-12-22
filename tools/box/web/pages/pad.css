@@ -8,8 +8,9 @@
 /* The header: 36 at the sides and 22 over it (2275). */
 .pad-head { flex: none; margin: 22px 36px 0; }
 
-/* Line 1 (2276-2588): what the controller is, then its state pill. */
-.pad-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+/* Line 1 (2276-2588): what the controller is, then its state pill and More,
+   in columns of *, Auto and Auto (2277-2281). */
+.pad-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .pad-id { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
 .pad-dock { display: flex; align-items: center; min-width: 0; max-width: 100%; }
 
@@ -23,14 +24,14 @@
     justify-content: center;
     width: 46px;
     height: 46px;
-    margin-right: 16px;
+    margin-inline-end: 16px;
     border-radius: 12px;
     background: var(--SteelLiftBrush);
     color: var(--SubRowTextBrush);
     transition: box-shadow var(--HaloFade);
 }
 .pad-type-tile.warm { background: var(--EmberTileBrush); color: var(--EmberInkBrush); }
-.pad-type-tile.lit { box-shadow: 0 0 30px rgba(255, 107, 44, 0.45); }
+.pad-type-tile.lit { box-shadow: 0 0 30px color-mix(in srgb, var(--EmberColor) 45%, transparent); }
 
 /* The title (2354-2357): the type's name in the display face at 28, and its
    number at 15 in the body face, on one baseline. */
@@ -52,14 +53,19 @@
 /* The Preset (2368-2400): 20 after the title, its label at 13 in the
    tertiary text 8 before the picker, which is 380 at most and narrows on a
    short line. */
-.pad-preset { display: flex; align-items: center; min-width: 0; margin-left: 20px; }
-.pad-preset-label { flex: none; margin-right: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.pad-preset { display: flex; align-items: center; min-width: 0; margin-inline-start: 20px; }
+.pad-preset-label { flex: none; margin-inline-end: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .pad-preset .ui-combo { min-width: 0; max-width: 380px; }
 
 /* The Preset's pickers (2381-2424): one shows, its reset 14 after it. */
 .pad-preset-picker { display: flex; align-items: center; min-width: 0; }
 .pad-preset-picker[hidden] { display: none; }
-.pad-preset-reset { display: flex; flex: none; margin-left: 14px; }
+.pad-preset-reset { display: flex; flex: none; margin-inline-start: 14px; }
+
+/* The box's Xbox 360 layout pick (pad.js, renderPreset): its label 20
+   after the profile's picker, as the Preset sits 20 after the title. */
+.pad-layout-label { margin-inline-start: 20px; }
+.pad-layout-label[hidden] { display: none; }
 
 /* The power button (2441-2544): StatePill (ControllerIcons.xaml 164-202)
    at 38 tall, 12 before the flame and 16 after the word, the word at 14
@@ -68,21 +74,47 @@
    pill itself goes to 0.85 under the pointer, its light staying whole. */
 .pad-power-halo {
     display: flex;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     border-radius: 19px;
     transition: box-shadow var(--HaloFade);
 }
-.pad-power-halo.lit { box-shadow: 0 0 25px rgba(255, 107, 44, 0.22); }
+.pad-power-halo.lit { box-shadow: 0 0 25px color-mix(in srgb, var(--EmberColor) 22%, transparent); }
 .state-pill.pad-power {
     height: 38px;
-    padding: 0 16px 0 12px;
+    padding-block: 0 0; padding-inline: 12px 16px;
     font-family: inherit;
     font-size: 14px;
     cursor: pointer;
 }
 .state-pill.pad-power:hover { opacity: 0.85; }
-.pad-power-flame { display: flex; margin-right: 8px; }
+.pad-power-flame { display: flex; margin-inline-end: 8px; }
 .pad-power-word { max-width: 204px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* More (2550-2569): 40 by 38 with no padding and no least height, 14 after
+   the power button, its dots 16.2 by 3.2 in the secondary text. */
+.ui-button.pad-more { width: 40px; height: 38px; min-height: 0; padding: 0; margin-inline-start: 14px; }
+.pad-more-dots { display: block; width: 16.2px; height: 3.2px; fill: var(--TextFillColorSecondaryBrush); }
+
+/* The assignment offer (2832-2866): 12 under line 2, padded 20, 12, 16
+   and 12, rounded 10, the wait well inside a hairline of the wait edge.
+   Its columns are the door, the sentence, Assign and Not Now. The door is
+   16 in the wait color and 14 before the sentence, which is at 14 and
+   wraps. Assign stands 16 after it and 4 before Not Now, both padded 14 at
+   the sides. */
+.pad-offer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    margin-top: 12px;
+    padding-block: 12px 12px; padding-inline: 20px 16px;
+    border: var(--Hairline) solid var(--WaitEdgeBrush);
+    border-radius: 10px;
+    background: var(--WaitWellBrush);
+}
+.pad-offer[hidden] { display: none; }
+.pad-offer-door { margin-inline-end: 14px; color: var(--WaitBrush); }
+.pad-offer-line { color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 1.33; overflow-wrap: anywhere; }
+.pad-offer .ui-button { padding: 0 14px; }
+.pad-offer-assign { margin-block: 0 0; margin-inline: 16px 4px; }
 
 /* Line 2 (2594-2610): "Driven by" in a box as tall as a line of pills, 12
    before the pills, which wrap beside it. The list spans the column once
@@ -93,7 +125,7 @@
     display: flex;
     align-items: center;
     height: 42px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
 }
@@ -113,8 +145,8 @@
     display: inline-flex;
     align-items: center;
     min-height: 34px;
-    margin: 4px 10px 4px 0;
-    padding: 0 6px 0 11px;
+    margin-block: 4px 4px; margin-inline: 0 10px;
+    padding-block: 0 0; padding-inline: 11px 6px;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 17px;
@@ -152,10 +184,10 @@
     transition: background-color 0.1s, box-shadow var(--HaloFade);
 }
 .pad-device.offline .pad-device-light { border: 1px solid var(--SteelMarkBrush); background: transparent; }
-.pad-device-light.sending, .pad-device.offline .pad-device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px rgba(255, 107, 44, 0.94); }
+.pad-device-light.sending, .pad-device.offline .pad-device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px color-mix(in srgb, var(--EmberColor) 94%, transparent); }
 /* The name (2735-2746): 8 after the light, at 13, SemiBold while the
    device is connected, whole, wrapping only past the line's width. */
-.pad-device-name { margin-left: 8px; font-size: 13px; font-weight: 600; }
+.pad-device-name { margin-inline-start: 8px; font-size: 13px; font-weight: 600; }
 .pad-device.offline .pad-device-name { font-weight: 400; }
 /* While connected (2747-2783): a hairline 16 tall, the Bluetooth mark at
    13 in the tertiary color, the battery's meter, its level at 13 with
@@ -164,27 +196,23 @@
    Low 7. */
 .pad-device-on { display: inline-flex; align-items: center; }
 .pad-device-on[hidden], .pad-device-off[hidden], .pad-device-on > [hidden] { display: none; }
-.pad-device-hair { width: 1px; height: 16px; margin-left: 8px; background: var(--SteelPillLineBrush); }
-.pad-device-bt { display: flex; margin-left: 8px; color: var(--TextFillColorTertiaryBrush); }
-.pad-device-meter { margin-left: 8px; }
-.pad-device-level { margin-left: 7px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pad-device-hair { width: 1px; height: 16px; margin-inline-start: 8px; background: var(--SteelPillLineBrush); }
+.pad-device-bt { display: flex; margin-inline-start: 8px; color: var(--TextFillColorTertiaryBrush); }
+.pad-device-meter { margin-inline-start: 8px; }
+.pad-device-level { margin-inline-start: 7px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
 .pad-device-level.low { color: var(--WaitBrush); }
-.pad-device-low { margin-left: 7px; color: var(--WaitBrush); font-size: 12px; font-weight: 600; }
+.pad-device-low { margin-inline-start: 7px; color: var(--WaitBrush); font-size: 12px; font-weight: 600; }
 /* While not connected (2784-2787): the words at 12, 8 after the name. */
-.pad-device-off { margin-left: 8px; font-size: 12px; }
+.pad-device-off { margin-inline-start: 8px; font-size: 12px; }
 /* The X (2789-2799): CardCloseButton 22 round, 6 after the words, its
    close mark at 12 with a stroke of 2. */
-.ui-button.card-close.pad-unassign { width: 22px; height: 22px; margin-left: 6px; border-radius: 11px; }
+.ui-button.card-close.pad-unassign { width: 22px; height: 22px; margin-inline-start: 6px; border-radius: 11px; }
 
 /* Add Device (2806-2823): a QuietButton 34 tall at the least, 10 at its
    sides, its words at 13, 2 before the column's edge and 4 over and
    under, its plus at 14 and 6 before its words. */
-.ui-button.quiet.pad-add-device { min-height: 34px; margin: 4px 0 4px -2px; padding: 0 10px; font-size: 13px; }
-.ui-button > svg.pad-add-plus { flex: none; margin-right: 6px; }
-
-/* The unassign question's words (ConfirmDialog.xaml 26-29): the detail at
-   13 in the secondary text, under what happens. */
-.pad-confirm-detail { margin-top: 14px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
+.ui-button.quiet.pad-add-device { min-height: 34px; margin-block: 4px 4px; margin-inline: -2px 0; padding: 0 10px; font-size: 13px; }
+.ui-button > svg.pad-add-plus { flex: none; margin-inline-end: 6px; }
 
 /* The section strip (2873-2927): 16 under line 2 on a soft hairline. A
    button is its icon and its name, 30 apart, 10 over and 12 under
@@ -199,7 +227,7 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    margin: 0 30px 0 0;
+    margin-block: 0 0; margin-inline: 0 30px;
     padding: 10px 2px 12px;
     border: 0;
     background: transparent;
@@ -208,14 +236,14 @@
     line-height: 18.62px;
     cursor: pointer;
 }
-.section-strip-button .section-icon { flex: none; margin-right: 8px; color: var(--QuietGlyphBrush); }
+.section-strip-button .section-icon { flex: none; margin-inline-end: 8px; color: var(--QuietGlyphBrush); }
 /* The name is a TextBlock of 14, 18.62 tall at Segoe UI's line spacing
    (2882), and the window's layout rounding makes it a whole number of
-   device pixels (README, Hairlines): 19 at a scale of 1, 28 at 1.5. Chrome
-   keeps 18.62, which left the band 1/16 of a device pixel short of WPF's 63
-   at 1.5 and every section under it that much high. These are WPF's
-   heights at Windows' scale steps, each a hair over so that Chrome's 1/64
-   pixel units land on them. The words keep their place at the top. */
+   device pixels: 19 at a scale of 1, 28 at 1.5. Chrome keeps 18.62, which
+   left the band 1/16 of a device pixel short of WPF's 63 at 1.5 and every
+   section under it that much high. These are WPF's heights at Windows'
+   scale steps, each a hair over so that Chrome's 1/64 pixel units land on
+   them. The words keep their place at the top. */
 .section-strip-button .section-name { height: 18.62px; }
 @media (resolution: 1dppx) { .section-strip-button .section-name { height: 19px; } }
 @media (resolution: 1.25dppx) { .section-strip-button .section-name { height: 18.4001px; } }
@@ -226,8 +254,8 @@
 @media (resolution: 3.5dppx) { .section-strip-button .section-name { height: 18.5715px; } }
 .section-strip-button .section-underline {
     position: absolute;
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     bottom: 0;
     height: 2px;
     border-radius: 1px;
@@ -240,7 +268,7 @@
 .section-strip-button:hover .section-underline { opacity: 0.35; }
 .section-strip-button[aria-checked="true"] { color: var(--SelectedTextBrush); font-weight: 600; }
 .section-strip-button[aria-checked="true"] .section-icon { color: var(--EmberBrush); }
-.section-strip-button[aria-checked="true"] .section-underline { opacity: 1; box-shadow: 0 0 9px rgba(255, 107, 44, 0.64); }
+.section-strip-button[aria-checked="true"] .section-underline { opacity: 1; box-shadow: 0 0 9px color-mix(in srgb, var(--EmberColor) 64%, transparent); }
 
 /* The section host: the rest of the page, scrolled on its own (row 1,
    2942-2944). A section sets its own spacing. The bar's gutter stays at all
@@ -262,5 +290,5 @@
    PadForge's sections (4986, 5051), 36 from both edges with the gutter
    taken off the right, the title in WPF-UI's Subtitle, 20 on 28 SemiBold
    (wpfui Resources/Typography.xaml 33-37). */
-.pad-section-frame { margin: 20px calc(36px - var(--pad-gutter)) 24px 36px; }
+.pad-section-frame { margin-block: 20px 24px; margin-inline: 36px calc(36px - var(--pad-gutter)); }
 .pad-section-title { margin: 0; color: var(--TextFillColorPrimaryBrush); font: 600 20px/28px var(--DisplayFontFamily); }

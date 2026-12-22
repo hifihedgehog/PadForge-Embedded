@@ -8,18 +8,12 @@
 # and puts the home network back. It logs no password.
 L=$D/setup-join.log
 START=$1; NAME=$2
-K=/etc/NetworkManager/system-connections
 U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
 echo "$U" > $D/home-uuid; sync
-helper_files() { find $K -maxdepth 1 -name 'setup-*.nmconnection' | wc -l; }
+profiles_before
 cleanup() {
   systemctl stop setup-helper-test >/dev/null 2>&1
-  for f in $K/setup-*.nmconnection; do
-    [ -e "$f" ] || continue
-    u=${f##*/setup-}; u=${u%.nmconnection}
-    nmcli connection delete uuid "$u" >/dev/null 2>&1
-    rm -f "$f"
-  done
+  delete_test_profiles
   nmcli --wait 60 connection up uuid "$U" >/dev/null 2>&1
   say "cleaned up, helper $(systemctl is-active setup-helper-test), helper profiles left $(helper_files), saved networks $(find $K -type f | wc -l), home $(home_ok && echo up || echo down)"
   touch $D/done; sync
@@ -71,7 +65,10 @@ def find():
             return n
     return None
 def helper_files():
-    return sorted(f for f in os.listdir(sh.ETC_KEYFILES) if f.startswith("setup-") and f.endswith(".nmconnection"))
+    with open("/var/tmp/aptest/profiles-before", encoding="utf-8") as f:
+        before = [os.path.basename(p) for p in f.read().splitlines()]
+    return sorted(f for f in os.listdir(sh.ETC_KEYFILES)
+                  if f.startswith("setup-") and f.endswith(".nmconnection") and f not in before)
 def outcome(st, t):
     return "state %s %s, error %s" % (st.get("state"), "after %d s" % t if t is not None else "at the time limit", st.get("error"))
 right = open("/var/tmp/aptest/psk", encoding="ascii").read()

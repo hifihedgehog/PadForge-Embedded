@@ -1,0 +1,82 @@
+/* The card that asks about a program (Views/AutomationRequestCard.xaml at
+   bb59658c8): 384 wide and padded 18,14,18,16 on the flyouts' own surface
+   (FlyoutSurface, App.xaml 1575-1580: the lists' ground, a line of 1 in
+   their edge and the popup's corners), its shadow 15 wide at 0.3 and 3
+   down (36-40). It stands 8 in from the corner past the room its shadow
+   takes, 10 at its side and 14 under it (35, CornerGap, .xaml.cs 43), over
+   every page and every window beside it, and it is gone while a modal
+   dialog turns the page off (.xaml.cs 176-183). On a window narrower or
+   shorter than itself it keeps to the window and scrolls. */
+.request-card {
+    position: fixed;
+    right: 18px;
+    bottom: 22px;
+    z-index: 99;
+    box-sizing: border-box;
+    width: 384px;
+    max-width: calc(100vw - 36px);
+    max-height: calc(100vh - 44px);
+    overflow-y: auto;
+    padding: 14px 18px 16px;
+    border: var(--Hairline) solid var(--ComboBoxDropDownBorderBrush);
+    border-radius: var(--PopupCornerRadius);
+    background: var(--ComboBoxDropDownBackground);
+    box-shadow: 0 3px 15px rgba(0, 0, 0, 0.3);
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+}
+.request-card[inert] { display: none; }
+/* PadForge in the hot ember, 12 SemiBold, and the question's place in the
+   queue at the end in the secondary text, its figures of one width (43-49). */
+.request-head { display: flex; align-items: center; font-size: 12px; }
+.request-app { flex: 1 1 auto; color: var(--EmberHotBrush); font-weight: 600; }
+.request-place { flex: none; color: var(--TextFillColorSecondaryBrush); font-variant-numeric: tabular-nums; }
+/* The question, 16 SemiBold and 8 under the head, and who asks it, 12 in
+   the secondary text and 2 under it (50-53). Every line wraps. */
+.request-title { margin-top: 8px; font-size: 16px; font-weight: 600; overflow-wrap: break-word; }
+.request-from { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; overflow-wrap: break-word; }
+/* A sign-in's code (58-79), 10 under that: its line, the digits 8 under it,
+   30 SemiBold in the hot ember with 6 after each, and the last line 6 under
+   them. */
+.request-code { margin-top: 10px; }
+.request-line { overflow-wrap: break-word; }
+.request-digits { display: flex; margin-top: 8px; color: var(--EmberHotBrush); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre; }
+.request-digits > span { margin-inline-end: 6px; }
+.request-after { margin-top: 6px; }
+/* The details (80-103), 10 under who asks and 3 between lines, how many more
+   there are at 12 and 1 under them, and the time left 12 under those, both
+   in the secondary text. */
+.request-detail { margin-top: 10px; }
+.request-detail > .request-line { margin-bottom: 3px; }
+.request-rest { margin-top: 1px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; }
+.request-time { margin-top: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+/* The two answers at the end (104-116), 14 under the time and 10 apart, in
+   the dialogs' own buttons (DialogButton and DialogPrimaryButton,
+   Dialogs.xaml 32-49). */
+.request-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.ui-button.request-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+
+/* The connected mark (MainWindow.xaml 141-168): 32 tall with 9 at its sides
+   inside a line of 1, corners 8, the ember well in the ember edge, whose
+   line is the hot ember under the pointer and on the keyboard's focus, and 8
+   after it. The glyph is 14 and the count 13 in figures of one width, 6
+   after it, both in the ember text. */
+.tb-connected {
+    display: flex;
+    align-items: center;
+    flex: none;
+    box-sizing: border-box;
+    height: 32px;
+    margin-inline-end: 8px;
+    padding: 0 9px;
+    border: var(--Hairline) solid var(--EmberEdgeBrush);
+    border-radius: 8px;
+    background: var(--EmberWellBrush);
+    color: var(--EmberTextBrush);
+    font: inherit;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+.tb-connected:hover, .tb-connected:focus-visible { border-color: var(--EmberHotBrush); }
+.tb-connected-glyph { display: flex; margin-inline-end: 6px; }

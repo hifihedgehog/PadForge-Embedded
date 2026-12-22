@@ -57,8 +57,27 @@
             r = el.getBoundingClientRect();
         }
         var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        // A part inside the view can still sit outside the visible area of
+        // a box that scrolls, such as a window's body under its buttons. A
+        // user scrolls that box to the part, so the run does too, once.
+        if ((!top || (top !== el && !el.contains(top))) && !(o && o.noScroll)) {
+            el.scrollIntoView({ block: "center", inline: "nearest" });
+            r = el.getBoundingClientRect();
+            top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        }
         if (!top || (top !== el && !el.contains(top))) throw new Error(what + " is covered at its center by " + describe(top));
         return el;
+    }
+
+    // Two animation frames, past the events of a scroll made before them,
+    // or 200 ms where the page draws no frames.
+    function frames() {
+        return new Promise(function (resolve) {
+            var timer = setTimeout(resolve, 200);
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () { clearTimeout(timer); resolve(); });
+            });
+        });
     }
 
     function click(el, what, o) {
@@ -106,9 +125,37 @@
         await leave(input);
     }
 
-    // The shared ComboBox (controls/controls.js, kinds.ComboBox): a click
-    // on its box opens its list, and a click on an item picks it. match
-    // picks the select's option. Returns the item's words.
+    // A click() on a list's box that opens it (controls/controls.js,
+    // kinds.ComboBox). A person's press opens the list as it goes down, and
+    // a click that no press raised, as click() raises, opens it as well. A
+    // box outside the view is scrolled to first. The
+    // scroll's event comes in a later frame, and a scroll outside an open
+    // list closes it (kinds.ComboBox and kinds.EditableComboBox,
+    // scrolled), so the click waits for it to pass, as a person scrolls to
+    // a box before pressing it. Clicked at once, the list it opened closed
+    // under the next step.
+    async function openList(box, what) {
+        reachable(box, what);
+        await frames();
+        click(box, what);
+    }
+
+    // The open list once its opening has run, its slide down from behind
+    // its top edge or its fade (controls.css ui-drop and
+    // ui-combo-fade-in), so its items stand where a person sees them come
+    // to rest. While the list slides, an item's center can lie over the
+    // edge, where nothing of the list shows and a click lands on what is
+    // under it. A list that fades out is passed over.
+    async function listAtRest(what) {
+        var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup:not(.closing)"); }, 2000, what + "'s list");
+        await waitFor(function () { return popup.getAnimations().length === 0; }, 2000, what + "'s list's opening");
+        return popup;
+    }
+
+    // The shared ComboBox (controls/controls.js, kinds.ComboBox): a
+    // click() on its box opens its list, and a click() on an item picks
+    // it, as a person's press on the box and release over the item do.
+    // match picks the select's option. Returns the item's words.
     async function comboPick(select, match, what) {
         var api = select && select.boxCombo;
         if (!api) throw new Error(what + " is no shared ComboBox");
@@ -117,8 +164,8 @@
             if (match(select.options[i])) { at = i; break; }
         }
         if (at < 0) throw new Error(what + " has no such item");
-        click(api.box, what);
-        var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, what + "'s list");
+        await openList(api.box, what);
+        var popup = await listAtRest(what);
         var list = popup.querySelector(".ui-combo-list");
         var item = popup.querySelector('.ui-combo-item[data-index="' + at + '"]');
         if (!list || !item) throw new Error(what + "'s list has no item " + at);
@@ -151,17 +198,26 @@
     }
 
     // A press on an editable ComboBox's chevron opens its list, as the
-    // kind opens it on the press, not the click. A click on the item at a
-    // place picks it, and then the box is left. Returns the item's words.
-    async function editComboPick(input, at, what) {
+    // kind opens it on the press, not the click. A chevron outside the view
+    // is scrolled to first, and the press waits for the scroll's event to
+    // pass, as openList does.
+    async function pressChevron(input, what) {
         var api = input && input.boxCombo;
         if (!api) throw new Error(what + " is no editable ComboBox");
         var chevron = reachable(api.box.querySelector(".ui-combo-chevron"), what + "'s chevron");
+        await frames();
         var r = chevron.getBoundingClientRect();
         chevron.dispatchEvent(new MouseEvent("mousedown", {
             bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2
         }));
-        var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, what + "'s list");
+    }
+
+    // The chevron's press opens the list (pressChevron). A click on the
+    // item at a place picks it, and then the box is left. Returns the
+    // item's words.
+    async function editComboPick(input, at, what) {
+        await pressChevron(input, what);
+        var popup = await listAtRest(what);
         var list = popup.querySelector(".ui-combo-list");
         var item = popup.querySelector('.ui-combo-item[data-index="' + at + '"]');
         if (!list || !item) throw new Error(what + "'s list has no item " + at);
@@ -238,6 +294,124 @@
         await sleep(16);
         send("pointerup", at[at.length - 1], 0, 0);
         await sleep(0);
+    }
+
+    // The real mouse, through cdp.py's cdpMouse binding: the browser takes
+    // each event as input, as a mouse gives it, so pointer capture, the
+    // click a release raises and the pointer's hover all run as they do
+    // under a hand. type is mouseMoved, mousePressed or mouseReleased, at
+    // x and y in the page's pixels, with the left button held while
+    // buttons is 1, and the keys held that modifiers names (Alt 1, Ctrl
+    // 2, Meta 4, Shift 8). which names the button pressed or let go,
+    // "left" unless it is "middle" or "right", whose buttons are 4 and 2.
+    // Each waits until the page has the event.
+    async function mouse(type, x, y, buttons, modifiers, which) {
+        if (typeof global.cdpMouse !== "function") throw new Error("cdp.py's mouse binding is not on the page");
+        var name = type === "mousePressed" ? "pointerdown" : type === "mouseReleased" ? "pointerup" : "pointermove";
+        var seen = new Promise(function (resolve) {
+            var timer = setTimeout(function () { global.removeEventListener(name, on, true); resolve(false); }, 1000);
+            function on(e) {
+                if (!e.isTrusted) return;
+                clearTimeout(timer);
+                global.removeEventListener(name, on, true);
+                resolve(true);
+            }
+            global.addEventListener(name, on, true);
+        });
+        global.cdpMouse(JSON.stringify({
+            type: type, x: x, y: y, button: type === "mouseMoved" && !buttons ? "none" : which || "left",
+            buttons: buttons, clickCount: type === "mouseMoved" ? 0 : 1, modifiers: modifiers || 0
+        }));
+        if (!(await seen)) throw new Error("the page had no " + name + " a second after the mouse's " + type);
+        await sleep(16);
+    }
+
+    // A drag with the real mouse along points in the page's pixels: to
+    // the first, pressed there, through the rest with the button held, and
+    // let go at the last.
+    async function mouseDrag(at) {
+        await mouse("mouseMoved", at[0][0], at[0][1], 0);
+        await mouse("mousePressed", at[0][0], at[0][1], 1);
+        for (var i = 1; i < at.length; i++) await mouse("mouseMoved", at[i][0], at[i][1], 1);
+        await mouse("mouseReleased", at[at.length - 1][0], at[at.length - 1][1], 0);
+    }
+
+    // The browser's own drag and drop, through cdp.py's cdpDrag binding.
+    // dragHold(true) has the browser hand cdp.py each drag the page starts
+    // with the real mouse, which a headless browser cannot carry itself,
+    // and dragHold(false) stops that. dragEvent gives the browser the held
+    // drag's dragEnter, dragOver, drop or dragCancel at x and y in the
+    // page's pixels, as the system's drag loop would, and waits until the
+    // page has the event that answers it: dragenter, dragover, drop, or
+    // the source's dragend for a cancel.
+    var DRAG_EVENTS = { dragEnter: "dragenter", dragOver: "dragover", drop: "drop", dragCancel: "dragend" };
+
+    async function dragHold(on) {
+        if (typeof global.cdpDrag !== "function") throw new Error("cdp.py's drag binding is not on the page");
+        global.cdpDrag(JSON.stringify({ type: "intercept", enabled: !!on }));
+        await sleep(100);
+    }
+
+    async function dragEvent(type, x, y) {
+        if (typeof global.cdpDrag !== "function") throw new Error("cdp.py's drag binding is not on the page");
+        var name = DRAG_EVENTS[type];
+        if (!name) throw new Error("no drag event " + type);
+        // A dragOver that takes the drag onto another element is answered
+        // with dragenter there and dragleave where it was, and dragover
+        // comes only with the next dragOver, as the system's drag loop
+        // sends one on each move and on its timer (seen on a board's
+        // page). So that dragOver is followed by a second one.
+        var names = type === "dragOver" ? [name, "dragenter"] : [name];
+        var got = await dragSend(type, x, y, names);
+        if (got === "dragenter" && type === "dragOver") got = await dragSend(type, x, y, [name]);
+        if (!got) throw new Error("the page had no " + name + " a second after the drag's " + type + " at " + Math.round(x) + "," + Math.round(y)
+            + " over " + describe(document.elementFromPoint(x, y)));
+        await sleep(16);
+    }
+
+    // Sends one drag event and resolves to the name of the first of names
+    // the page gets from the browser within a second, or null.
+    function dragSend(type, x, y, names) {
+        var seen = new Promise(function (resolve) {
+            var timer = setTimeout(function () { stop(); resolve(null); }, 1000);
+            function on(e) {
+                if (!e.isTrusted) return;
+                clearTimeout(timer);
+                stop();
+                resolve(e.type);
+            }
+            function stop() { names.forEach(function (n) { global.removeEventListener(n, on, true); }); }
+            names.forEach(function (n) { global.addEventListener(n, on, true); });
+        });
+        global.cdpDrag(JSON.stringify({ type: type, x: x, y: y }));
+        return seen;
+    }
+
+    // The page as the focused window, through cdp.py's cdpFocus binding,
+    // or not. A headless page is never the focused window, so focus() and
+    // blur() move the focus with no focus or blur event, and leave raises
+    // the blur by hand. With the page focused, the browser raises them as
+    // a person's browser does: a script that checks what a blur does
+    // within a page's own handlers, which a script cannot reach, turns it
+    // on, and waits here until document.hasFocus() says so. Turned off,
+    // the page went on reporting the focus (seen on a board's page),
+    // so nothing is waited for then.
+    async function focusPage(on) {
+        if (typeof global.cdpFocus !== "function") throw new Error("cdp.py's focus binding is not on the page");
+        global.cdpFocus(JSON.stringify({ enabled: !!on }));
+        if (on) await waitFor(function () { return document.hasFocus(); }, 3000, "the page to take the focus");
+        else await sleep(100);
+    }
+
+    // Sizes the page's window to w by h, as a person's smaller window
+    // does, or with no sizes back to the 1600 by 1000 every run starts at
+    // (cdp.py viewcall), and waits for the view to take that size.
+    async function viewSize(w, h) {
+        if (typeof global.cdpView !== "function") throw new Error("cdp.py's view binding is not on the page");
+        global.cdpView(JSON.stringify(w ? { width: w, height: h } : {}));
+        var W = w || 1600, H = h || 1000;
+        await waitFor(function () { return innerWidth === W && innerHeight === H; }, 3000, "the view to stand " + W + " by " + H);
+        await sleep(100);
     }
 
     // The words a shared ComboBox's box shows.
@@ -317,8 +491,8 @@
 
     // The page's own connection, heard the same way: the change messages
     // the shell hands to padforge.model.receive, which it looks up on each
-    // message (web/shell/shell.js 122 and 234-238), until stop() puts the
-    // page's function back.
+    // message (web/shell/shell.js 122 and 234-238), in got as they come,
+    // until stop() puts the page's function back.
     function tap(id, members) {
         var model = global.padforge && global.padforge.model;
         if (!model || typeof model.receive !== "function") throw new Error("the page's model has no receive");
@@ -328,7 +502,7 @@
                 got.push({ t: performance.now(), prop: m.prop, value: m.value });
             return own.apply(this, arguments);
         };
-        return { stop: function () { model.receive = own; return got; } };
+        return { got: got, stop: function () { model.receive = own; return got; } };
     }
 
     // The calls and commands the page sends, heard the same way: each
@@ -349,13 +523,72 @@
 
     // What a script hands back: the records of units whose writes the box
     // read back, the units it passed over and why, and notes.
+    // Puts el's bottom 8 over the bottom of what its scroll box shows, so a
+    // list it opens has no room under it: by a scroll, and where the
+    // scroll cannot reach so far, with room added over the box's content.
+    // Returns what puts the scroll box back.
+    function toViewBottom(el, what) {
+        var s = el.parentElement;
+        while (s && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement;
+        if (!s) throw new Error("no scroll box holds " + what);
+        var keep = s.style.paddingTop, top0 = s.scrollTop;
+        var floor = Math.min(s.getBoundingClientRect().bottom, innerHeight) - 8;
+        var want = s.scrollTop + el.getBoundingClientRect().bottom - floor;
+        if (want < 0) {
+            s.style.paddingTop = (parseFloat(getComputedStyle(s).paddingTop) - want) + "px";
+            want = 0;
+        }
+        s.scrollTop = want;
+        var at = el.getBoundingClientRect().bottom;
+        function back() {
+            s.style.paddingTop = keep;
+            s.scrollTop = top0;
+        }
+        if (Math.abs(at - floor) >= 2) {
+            back();
+            throw new Error(what + "'s bottom went to " + at.toFixed(1) + ", not " + floor.toFixed(1));
+        }
+        return back;
+    }
+
     function result(file) {
         return { file: file, ok: false, records: [], skipped: [], notes: [], error: null };
     }
 
+    // Presses a section's button on the pad page of the controller at pi,
+    // found by its name, once a person could press it. The shell shows a
+    // page on the address's change event (shell.js, route), so the buttons
+    // of a page kept hidden since an earlier visit exist and take no room
+    // until then. The press waits for the button to take room, then for the
+    // controller's tab to rest for a second with no write of the page's
+    // unanswered (pages/pad.js, followsBox and padforge.pad.sentTab), since the
+    // box's answer to a write takes back a press made before it, and then
+    // for the button to read checked.
+    async function section(pi, name) {
+        var shell = global.BoxShell;
+        var b = await waitFor(function () {
+            var all = Array.prototype.filter.call(document.querySelectorAll("#page-pad .section-strip-button"), function (x) {
+                var n = x.querySelector(".section-name"), r = x.getBoundingClientRect();
+                return !!n && n.textContent === name && r.width >= 1 && r.height >= 1;
+            });
+            return all.length === 1 && all[0];
+        }, 10000, "the " + name + " button");
+        var pad = shell.padOf(pi), restFrom = Date.now(), lastTab = pad ? pad.SelectedConfigTab : undefined;
+        await waitFor(function () {
+            pad = shell.padOf(pi);
+            if (!pad) return false;
+            if (pad.SelectedConfigTab !== lastTab) { lastTab = pad.SelectedConfigTab; restFrom = Date.now(); }
+            return global.padforge.pad.sentTab(pad) === -1 && Date.now() - restFrom >= 1000;
+        }, 10000, "the controller's tab at rest");
+        click(b, name);
+        await waitFor(function () { return b.getAttribute("aria-checked") === "true"; }, 5000, "the " + name + " button pressed");
+        return b;
+    }
+
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
-        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, comboPick: comboPick,
-        editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
+        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
+        dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result, section: section
     };
 })(window);

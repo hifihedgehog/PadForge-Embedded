@@ -1,16 +1,14 @@
-# PadForge.App files the model compiles whole, relative to the root of a
-# PadForge archive at the commit build.sh is given: what the pad page's
-# leaf items, their settings and PadForge's mapping code need. build.sh
-# turns this list into the props file BoxModel.csproj imports. Two
-# files of partial classes the list holds stay out of it, for the reasons
-# that keep other files off this list.
+# PadForge.App files the model compiles whole, relative to the root of
+# PadForge's source: what the pad page's leaf items, their settings and
+# PadForge's mapping code need. corebuild.sh turns this list into the props
+# file BoxModel.csproj imports. A file that cannot compile whole on the box
+# is in extracts.txt or lines.json instead.
 PadForge.App/Common/SettingsManager.cs
 PadForge.App/Common/Input/InputManager.Step3.UpdateOutputStates.cs
 PadForge.App/Common/Input/InputManager.Step3.MappingSetEval.cs
 PadForge.App/Common/Input/InputManager.Step4.CombineOutputStates.cs
 PadForge.App/Common/Input/VoicePulse.cs
 PadForge.App/Common/Input/InputExceptionEventArgs.cs
-PadForge.App/Common/Input/HMaestroVirtualController.cs
 PadForge.App/Common/Input/HMaestroSubmitLane.cs
 PadForge.App/Common/Input/HMaestroProfileCatalog.cs
 PadForge.App/Common/Input/ValveReportPackers.cs
@@ -134,7 +132,7 @@ PadForge.App/Common/Input/InputManager.MenuRuntime.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenFormats.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenKeys.cs
 PadForge.App/ViewModels/MacroItem.cs
-# MacroAction's three list resets, added by hand: only XAML names their commands (PadPage.xaml 14671, 15295 and 15322).
+# MacroAction's three list resets, which no compile error asks for: only XAML names their commands (PadPage.xaml 14671, 15295 and 15322).
 PadForge.App/ViewModels/MacroAction.ResetCollections.cs
 PadForge.App/ViewModels/SettingResetCommands.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenHost.cs
@@ -488,7 +486,6 @@ PadForge.App/Services/RemoteAssignmentService.cs
 PadForge.App/Services/SlotAppearancePersistence.cs
 PadForge.App/Services/TouchController/Overlay/OverlayArt.cs
 PadForge.App/Services/TouchController/Overlay/TouchControllerPressFeedback.cs
-PadForge.App/Services/TouchSenseBinding.cs
 PadForge.App/Services/UiThreadMeter.cs
 PadForge.App/Services/UpdateService.cs
 PadForge.App/Services/UserSave.cs
@@ -624,7 +621,6 @@ PadForge.App/Common/Input/Peripherals/SteelSeriesApexLayouts.cs
 PadForge.App/Common/Input/Peripherals/SteelSeriesDirectBackend.cs
 PadForge.App/Common/Input/Peripherals/TouchSenseWinUsb.cs
 PadForge.App/Common/Input/Peripherals/WootingRgbSdkBackend.cs
-PadForge.App/Common/Input/Touchpads/TouchpadNodes.cs
 PadForge.App/Common/Input/WinUsbKeyboards/WinUsbMouseDevice.cs
 PadForge.App/Common/ProcessIntegrity.cs
 PadForge.App/Common/ProfileTransfer.cs
@@ -669,9 +665,6 @@ PadForge.App/Common/Input/Peripherals/OpenRgbKeys.cs
 PadForge.App/Common/Input/Peripherals/ScreenPicture.cs
 PadForge.App/Common/Input/Peripherals/PeripheralRouteText.cs
 PadForge.App/Services/DriverStatusLane.cs
-# PadForge.App.csproj 363 links the version file, which BuildIdentity reads
-# (UpdateService.cs 40-41), with the generated assembly info off (16).
-SharedVersion.cs
 PadForge.App/Services/SensaHapticsService.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/CorsairLights.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/KeyboardLayoutManager.cs

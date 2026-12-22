@@ -87,6 +87,9 @@ namespace PadForge.Views
             // The names and the note are words. Held weakly by Strings
             // (156 and 159-163).
             Strings.CultureChanged += OnCultureChanged;
+            // The legends are the picked layout's. PadForge reads the layout
+            // as its view loads.
+            BoxModel.KeyboardLayouts.Watch(this, v => v.RebuildLayout());
             RebuildLayout();
         }
 

@@ -46,7 +46,7 @@ namespace PadForge.Common.Input
     /// synchronize_rcu (drivers/input/evdev.c 431-455 and 376-383), as a
     /// joystick node's release does (joydev.c 176-183). A wheel's vendor
     /// writers ask again on every pass until the wheel takes their settings
-    /// (InputManager.Step2.UpdateInputStates.cs 1844-1874), and
+    /// (InputManager.Step2.UpdateInputStates.cs 1844-1874 at bb59658c8), and
     /// with a test wheel on a slot the poll thread spent 44 to 46 ms of each
     /// pass in that close. A path that is no hidraw node and has none in
     /// sysfs, such as a uinput device's, fails at once, as a write to a path
@@ -154,7 +154,7 @@ namespace PadForge.Common.Input
         /// pass: the range and the auto-center
         /// (InputManager.Step2.UpdateInputStates.cs 1844-1874) and each
         /// centering effect (WheelCenteringWriter.cs 259-315 at
-        /// the version used here). Each lookup is a file-status call through sysfs, 9
+        /// bb59658c8). Each lookup is a file-status call through sysfs, 9
         /// microseconds on a Raspberry Pi 400.</summary>
         internal static string HidrawOf(string path)
         {
@@ -403,7 +403,7 @@ namespace PadForge.Common.Input
         /// 457-474 at 8187920, and the 63-byte buffers of its other wheels),
         /// and so does PadForge on Windows, where it pads to the length the
         /// device's descriptor gives (ThrustmasterRawHidWriter.cs 22-24 and
-        /// RawHidOutput.cs 355-368). On the box that length is
+        /// RawHidOutput.cs 355-368 at bb59658c8). On the box that length is
         /// never known (model/lines.json, RawHidOutput.cs), so it is held
         /// here for these wheels. Only a wheel in PS4 mode is sent reports
         /// longer than its own, the 39 bytes of a condition and the 33 of a

@@ -5,9 +5,8 @@
 # NET_INSTALL_AT_POWER_ON=0. The bootloader's documentation sets
 # NET_INSTALL_ENABLED to 1 by default on the Pi 4B, the Pi 5 and the
 # keyboard models, which then start USB and list every device at each boot
-# to look for a keyboard (rpi-documentation, eeprom-bootloader.adoc). On
-# a Pi 400, with a controller in a USB port, that cost about 61 s of each
-# reboot.
+# to look for a keyboard (rpi-documentation, eeprom-bootloader.adoc). On a Pi
+# 400 with a controller in a USB port, that cost about 61 s of each reboot.
 #
 # The settings go in as the white paper puts them in, with
 # rpi-eeprom-config --apply, which writes them into the newest bootloader

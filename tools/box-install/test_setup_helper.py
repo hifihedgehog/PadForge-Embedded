@@ -126,7 +126,7 @@ class Scans(unittest.TestCase):
         self.assertIsNone(sh.classify("WEP"))
 
     def test_parse_scan(self):
-        own = b"box-setup-0001"
+        own = b"PadForge-Setup-0001"
         lines = [
             "%s:40:WPA2:Infra" % b"Home".hex().upper(),
             "%s:70:WPA2:Infra" % b"Home".hex().upper(),
@@ -313,18 +313,28 @@ def net(name, key_mgmt="wpa-psk", signal_=50):
     return {"id": raw.hex().upper(), "ssid": name, "signal": signal_, "security": "WPA2", "key_mgmt": key_mgmt}
 
 
-class States(unittest.TestCase):
+class HelperCase(unittest.TestCase):
+    """A helper on the stood-in NetworkManager, with its files in a folder of
+    its own. A box just switched on has no had-network file."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        self.note = os.path.join(self.tmp.name, "had-network")
         self.nm = FakeNm()
         self.clock = Clock()
-        self.h = sh.Helper(self.nm, "box-setup-0001", None, clock=self.clock, sleep=lambda s: None,
-                           etc_dir=self.tmp.name, hotspot_file=os.path.join(self.tmp.name, "hotspot.nmconnection"),
-                           retry_s=180, idle_limit_s=1800, lost_s=120, join_delay_s=0)
+        self.h = self.start()
+
+    def start(self):
+        return sh.Helper(self.nm, "PadForge-Setup-0001", None, clock=self.clock, sleep=lambda s: None,
+                         etc_dir=self.tmp.name, hotspot_file=os.path.join(self.tmp.name, "hotspot.nmconnection"),
+                         retry_s=180, idle_limit_s=1800, lost_s=120, join_delay_s=0,
+                         had_network_file=self.note)
 
     def tearDown(self):
         self.tmp.cleanup()
 
+
+class States(HelperCase):
     def test_connected_at_start_stays_off_the_air(self):
         self.nm.active_rows = [("home", "802-11-wireless", "activated")]
         self.h.step()
@@ -390,7 +400,7 @@ class States(unittest.TestCase):
 
     def test_retry_joins_a_saved_network_whose_name_is_not_utf8(self):
         raw = b"Caf\xe9"
-        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"box-setup-0001")
+        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"PadForge-Setup-0001")
         # nmcli in C.UTF-8 shows these bytes as ISO-8859-1.
         self.nm.saved = [("cafe", "Caf" + chr(0xE9))]
         self.h.step()
@@ -442,7 +452,8 @@ class States(unittest.TestCase):
         self.clock.t += 121
         self.h.step()
         nid = self.h.networks[0]["id"]
-        self.assertEqual(self.h.answer({"op": "join", "id": nid, "password": " pass:\\word "}), {"accepted": True})
+        self.assertEqual(self.h.answer({"op": "join", "id": nid, "password": " pass:\\word "}),
+                         {"accepted": True, "had_network": False})
         self.assertEqual(self.h.state, "joining")
         self.assertEqual(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"], False)
         self.h.step()
@@ -459,7 +470,7 @@ class States(unittest.TestCase):
 
     def test_join_replaces_an_old_profile_whose_name_has_a_tab(self):
         raw = b"a\tb"
-        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"box-setup-0001")
+        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"PadForge-Setup-0001")
         self.nm.saved = [("old", "a" + chr(9) + "b")]
         self.h.step()
         self.clock.t += 121
@@ -563,14 +574,168 @@ class States(unittest.TestCase):
         self.assertIn(("down", self.h.hotspot_uuid), self.nm.calls)
 
 
+class HadNetwork(HelperCase):
+    """The file that says the box has had a network since it was switched
+    on, and the two answers that report it."""
+
+    def noted(self):
+        """Whether the state answer says so and whether the file is there."""
+        return self.h.answer({"op": "state"})["had_network"], os.path.exists(self.note)
+
+    def to_hotspot(self):
+        """Steps until the access point is up, past the wait for a saved or
+        lost network."""
+        self.h.step()
+        if self.h.state != "hotspot":
+            self.clock.t += 121
+            self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertIn(self.h.hotspot_uuid, [r[0] for r in self.nm.active_rows])
+
+    def join(self, password="12345678"):
+        a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": password})
+        self.assertTrue(a["accepted"])
+        return a["had_network"]
+
+    def test_the_file_outlasts_the_runtime_folder(self):
+        folder = os.path.dirname(sh.SOCKET_PATH)
+        self.assertEqual(os.path.dirname(sh.HAD_NETWORK_FILE), "/run")
+        self.assertEqual(os.path.dirname(folder), "/run")
+        self.assertNotEqual(sh.HAD_NETWORK_FILE, folder)
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "padforge-embedded-setup.service"),
+                  encoding="utf-8") as f:
+            self.assertIn("\nRuntimeDirectory=%s\n" % os.path.basename(folder), f.read())
+
+    def test_a_connection_is_written_down_at_the_first_step(self):
+        for kind in ("802-11-wireless", "802-3-ethernet"):
+            with self.subTest(kind):
+                self.tearDown()
+                self.setUp()
+                self.assertEqual(self.noted(), (False, False))
+                self.nm.active_rows = [("home", kind, "activated")]
+                self.h.step()
+                self.assertEqual(self.noted(), (True, True))
+
+    def test_a_connection_still_coming_up_is_not_one(self):
+        self.nm.active_rows = [("lo", "loopback", "activated"), ("home", "802-11-wireless", "activating")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.assertEqual(self.noted(), (False, False))
+
+    def test_the_access_point_is_not_one(self):
+        self.nm.scan_list = [net("Home")]
+        self.to_hotspot()
+        for _ in range(3):
+            self.clock.t += 2
+            self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertEqual(self.noted(), (False, False))
+        self.assertIs(self.join(), False)
+
+    def test_a_join_that_works_is_one(self):
+        self.nm.scan_list = [net("Home")]
+        self.to_hotspot()
+        self.assertIs(self.join(), False)
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertEqual(self.noted(), (True, True))
+
+    def test_a_join_that_fails_is_not_one(self):
+        self.nm.scan_list = [net("Home")]
+        self.to_hotspot()
+        real_up = self.nm.up
+        self.nm.up = lambda u, wait: real_up(u, wait) if u == self.h.hotspot_uuid else False
+        self.assertIs(self.join(), False)
+        self.h.step()
+        self.assertEqual(self.h.answer({"op": "state"})["error"], "could not join")
+        self.assertEqual(self.noted(), (False, False))
+        self.assertIs(self.join(), False)
+
+    def test_a_retry_that_works_is_one(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("home", "Home")]
+        self.to_hotspot()
+        self.assertEqual(self.noted(), (False, False))
+        self.clock.t += 181
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertEqual(self.noted(), (True, True))
+
+    def test_a_lost_network_keeps_it(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        self.nm.active_rows = []
+        self.to_hotspot()
+        self.assertEqual(self.noted(), (True, True))
+        self.assertIs(self.join(), True)
+
+    def test_a_restart_of_the_helper_keeps_it(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        self.nm.active_rows = []
+        self.h = self.start()
+        self.assertEqual(self.noted(), (True, True))
+        self.to_hotspot()
+        self.assertEqual(self.noted(), (True, True))
+        self.assertIs(self.join(), True)
+
+    def test_a_restart_of_the_box_drops_it(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        self.nm.active_rows = []
+        os.unlink(self.note)
+        self.h = self.start()
+        self.to_hotspot()
+        self.assertEqual(self.noted(), (False, False))
+        self.assertIs(self.join(), False)
+
+    def test_a_write_that_fails_is_tried_again(self):
+        folder = os.path.join(self.tmp.name, "later")
+        self.note = os.path.join(folder, "had-network")
+        self.h = self.start()
+        lines = []
+        real_log, sh.log = sh.log, lines.append
+        try:
+            self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+            self.h.step()
+            self.h.step()
+            self.assertEqual(self.noted(), (True, False))
+            self.assertEqual(len([m for m in lines if m.startswith("could not record")]), 1)
+            os.mkdir(folder)
+            self.h.step()
+            self.assertEqual(self.noted(), (True, True))
+        finally:
+            sh.log = real_log
+
+
 class Settings(unittest.TestCase):
     def test_defaults_and_number_kept(self):
         with tempfile.TemporaryDirectory() as d:
             n1, p1 = sh.load_settings(os.path.join(d, "missing.json"), d)
             n2, p2 = sh.load_settings(os.path.join(d, "missing.json"), d)
-            self.assertRegex(n1, r"^box-setup-\d{4}$")
+            self.assertRegex(n1, r"^PadForge-Setup-\d{4}$")
             self.assertEqual(n1, n2)
             self.assertIsNone(p1)
+
+    def test_a_kept_number_and_its_own_name_left_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "number"), "w", encoding="ascii") as f:
+                f.write("0427\n")
+            name, _ = sh.load_settings(os.path.join(d, "missing.json"), d)
+            self.assertEqual(name, "PadForge-Setup-0427")
+            self.assertLessEqual(len(name.encode("utf-8")), 32)
+            with open(os.path.join(d, "number"), encoding="ascii") as f:
+                self.assertEqual(f.read(), "0427\n")
+            rows = [name.encode("utf-8").hex().upper() + ":100::Infra", b"Home".hex().upper() + ":60:WPA2:Infra"]
+            nm = sh.Nm(lambda args, **kw: (0, "\n".join(rows) + "\n"))
+            h = sh.Helper(nm, name, None, had_network_file=os.path.join(d, "had-network"))
+            h.networks_from(nm.scan(h.name_raw))
+            self.assertEqual([n["ssid"] for n in h.answer({"op": "networks"})["networks"]], ["Home"])
+            others = nm.scan(b"PadForge-Setup-9999")
+            self.assertEqual([n["ssid"] for n in others], [name, "Home"])
 
     def test_settings_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -583,7 +748,7 @@ class Settings(unittest.TestCase):
             with open(p, "w", encoding="utf-8") as f:
                 f.write('{"password": "long enough"}')
             n, pw = sh.load_settings(p, d)
-            self.assertRegex(n, r"^box-setup-\d{4}$")
+            self.assertRegex(n, r"^PadForge-Setup-\d{4}$")
             self.assertEqual(pw, "long enough")
             # A key or a password that a join would take, but that a phone
             # joining the setup network would have to type.

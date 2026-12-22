@@ -1,0 +1,74 @@
+/* Map Key Lights (Views/MapKeyLightsDialog.xaml, pages/devices-keylights.js)
+   in the shared window (pages/profiles.css), 820 wide (8). */
+.pad-kit.pr-dialog.mk-dialog { width: 820px; }
+
+/* The device and the count (37-50): a FlexLinePanel 16 apart and 8 between
+   lines, each part in the middle of its line. The device's label stands 4
+   before its name, which is SemiBold and trimmed with an ellipsis (43-46).
+   The count is a DialogNote (Dialogs.xaml 147-151), 13 in the tertiary
+   text, on one line, its two numbers in tabular figures (48-49). */
+.mk-dialog .mk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.mk-dialog .mk-device { display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.mk-dialog .mk-device-label { flex: none; margin-inline-end: 4px; }
+.mk-dialog .mk-device-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.mk-dialog .mk-progress { color: var(--TextFillColorTertiaryBrush); font-size: 13px; white-space: nowrap; }
+.mk-dialog .mk-figure { font-variant-numeric: tabular-nums; }
+
+/* The picture's box (54-59): 12 under the device's line, 14 in, corners 8,
+   the steel field inside an edge of 1 in the soft steel line, with the key
+   picture in its middle and nothing under it (57). */
+.mk-dialog .mk-picture-box {
+    margin-top: 12px;
+    padding: 14px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelFieldBrush);
+}
+.mk-dialog .mk-picture-box > .key-lights { justify-content: center; margin-bottom: 0; }
+
+/* StepButtons (61-75): 10 under the picture's box, 10 apart and 8 between
+   lines, each line 44 tall at the least with its buttons in its middle.
+   Start is DialogPrimaryButton and the others DialogButton, each 36 tall at
+   the least with 16 at its sides, corners 6 and its words at 14
+   (Dialogs.xaml 32-49). */
+.mk-dialog .mk-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
+.mk-dialog .mk-steps > .ui-button.mk-step { min-height: 36px; margin: 4px 0; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+
+/* What to do now (82-93): wrapping, 13, 2 under the buttons, in the
+   secondary text, ember while the dialog listens. */
+.mk-dialog .mk-status { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.mk-dialog .mk-status.listening { color: var(--EmberHotBrush); }
+
+/* What an export or an import did (97-99): wrapping, 13, 6 under, in the
+   secondary text, gone while it says nothing. */
+.mk-dialog .mk-note { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* The foot (19-31): DialogFootPanel (Dialogs.xaml 27-31), whose parts stand
+   in the middle of their line. Export, Import and Forget All lead it (AtEnd
+   False, 66), and Close stands against its end (FlexLinePanel.AtEnd,
+   EndsApart, Controls/FlexLinePanel.cs 227-251). */
+.mk-dialog .pr-dlg-foot { align-items: center; }
+.mk-dialog .pr-dlg-foot > .mk-close { margin-inline-start: auto; }
+/* The quiet buttons, DialogQuietButton on QuietPlainButton (Dialogs.xaml
+   59-67, App.xaml 947-958): 36 tall at the least with 16 at their sides,
+   corners 6 and words at 14 in the secondary text on no fill or line, the
+   button's hover fill under the pointer and the pressed fill and words
+   while pressed (wpfui Button.xaml 186-206). Forget All is
+   DialogQuietDangerButton, whose words are the danger ink (77-87). */
+.mk-dialog .ui-button.mk-quiet {
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.mk-dialog .ui-button.mk-quiet.danger { color: var(--DangerInkBrush); }
+.mk-dialog .ui-button.mk-quiet:hover { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.mk-dialog .ui-button.mk-quiet:active:not(:hover) { border-color: transparent; background: transparent; }
+.mk-dialog .ui-button.mk-quiet:hover:active {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}

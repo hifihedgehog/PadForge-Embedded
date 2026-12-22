@@ -24,22 +24,36 @@
 (function (global) {
     "use strict";
 
-    var S = global.BoxShell, UI = global.BoxUI, K = global.BoxPadKit;
+    var S = global.BoxShell, UI = global.BoxUI, K = global.BoxPadKit, KL = global.BoxKeyLights;
     var h = S.h, el = K.el, svg = K.svg;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Common_Remove: "Remove", // 66
         Common_Duplicate: "Duplicate", // 73
         Common_Stop: "Stop", // 105
         Common_Record: "Record", // 107
         Common_Clear: "Clear", // 109
         Common_Ms: "ms", // 121
+        Macro_Dreamcast_Pictures: "Pictures", // 4855
+        Macro_Dreamcast_AddPicture: "Add Picture" + String.fromCharCode(0x2026), // 4856
+        Macro_Dreamcast_RemoveTooltip: "Remove Picture", // 4857
+        Macro_Dreamcast_FrameTime: "Frame Time", // 4858
+        Macro_Dreamcast_Repeat: "Repeat Count", // 4859
+        MacroAction_ShowDreamcastScreen_Hint: "Each picture shows for a second at least. PadForge sends the adapter one " +
+            "picture a second at most, since the adapter stores every picture it is sent in its own memory. Pictures " +
+            "are 48 by 32 black and white pixels from a BMP or PNG, a VMU Animator .lcd file or a Dreamcast .vms icon.", // 4854
+        MacroAction_ShowKeyboardScreen_Hint: "Pictures are fitted to the screen: 160 by 43 black and white pixels on a " +
+            "monochrome screen, 320 by 240 on the G19" + String.fromCharCode(0x2019) + "s, and 480 by 320 for Arx Control " +
+            "and the S.T.R.I.K.E. 7. A Screen Overlay keeps each picture" + String.fromCharCode(0x2019) + "s own shape, up " +
+            "to 800 pixels on its longer side. A tenth of a second is the shortest frame time. A repeat count of 0 keeps " +
+            "playing until another Show Keyboard Screen or Keyboard Screen Mode macro.", // 6104
+        DreamcastScreen_PictureFilter: "Pictures (*.png, *.bmp, *.lcd, *.vms)|*.png;*.bmp;*.lcd;*.vms|All Files (*.*)|*.*", // 1621
+        KeyboardScreen_PictureFilter: "Pictures (*.png, *.jpg, *.bmp, *.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All Files (*.*)|*.*", // 6089
         Profiles_ShortcutMode_Next: "Next Profile", // 315
         Profiles_ShortcutMode_Previous: "Previous Profile", // 316
         Profiles_ShortcutMode_Specific: "Specific Profile", // 317
-        Profiles_ShortcutMode_ToggleWindow: "Show or Hide PadForge", // 318
         Profiles_ShortcutMode_ToggleVCsDisabled: "Turn Virtual Controllers On or Off", // 319
         Settings_RecordProblem_SaveLastMinute: "Save the Last 60 Seconds", // 1353
         MacroAction_DisconnectController_Tooltip: "Drops the controller’s Bluetooth link so it goes to sleep. Bluetooth connections only.", // 1547
@@ -79,16 +93,22 @@
         Pad_Lighting_Mode_InputReactive: "Input Reactive: Random Color per Press", // 2127
         Pad_Lighting_Mode_InputReactiveCycle: "Input Reactive: Cycle Through Palette", // 2128
         Pad_Lighting_Mode_InputReactiveFixed: "Input Reactive: Single Color per Press", // 2129
-        Pad_Lighting_Mode_ScreenColor: "Screen Color", // 2142
         Pad_Lighting_AddColor: "Add Color", // 2183
         Pad_Lighting_KeyColors_Others: "Other Lights", // 2196
         Pad_Lighting_KeyColors_Others_Off: "Off", // 2200
         Pad_Lighting_KeyColors_Others_Color: "One Color", // 2201
+        Pad_Lighting_KeyColors_SelectAllKeys: "All Keys", // 2205
+        Pad_Lighting_KeyColors_SelectNumberRow: "Number Row", // 2206
+        Pad_Lighting_KeyColors_SelectFunctionKeys: "F Keys", // 2207
+        Pad_Lighting_KeyColors_SelectNumberPad: "Number Pad", // 2208
+        Pad_Lighting_KeyColors_SelectArrows: "Arrow Keys", // 2209
+        Pad_Lighting_KeyColors_SelectWasd: "WASD", // 2210
         Pad_Lighting_KeyColors_ClearSelection: "Clear Selection", // 2220
+        Pad_Lighting_KeyColors_PickHint: "Press keys to select their lights, and press a selected key again to clear it. Ctrl+Tab moves on.", // 2202
+        Pad_Lighting_KeyColors_PickByPressing: "Select by Pressing Keys", // 2221
+        Pad_Lighting_KeyColors_PickByPressing_Tooltip: "While on, a key pressed with the picture in focus selects its lights, and pressing it again clears them. Ctrl+Tab leaves the picture.", // 2222
         Macro_Reset_Interval: "Reset Interval", // 2359
         Macro_Reset_SlowInterval: "Reset Slow Interval", // 2360
-        Macro_Reset_InsetX: "Reset Inset X", // 2361
-        Macro_Reset_InsetY: "Reset Inset Y", // 2362
         Macro_Reset_RampStart: "Reset Ramp Start", // 2363
         Macro_Reset_RampEnd: "Reset Ramp End", // 2364
         Pad_ScrollUp: "Up", // 2597
@@ -112,6 +132,23 @@
         Macro_RightStickY: "Right Stick Y", // 2671
         Macro_LeftTrigger: "Left Trigger", // 2672
         Macro_RightTrigger: "Right Trigger", // 2673
+        Macro_AxisValue: "Value", // 2674
+        Macro_MouseLeft: "Left", // 2681
+        Macro_MouseRight: "Right", // 2682
+        Macro_MouseMiddle: "Middle", // 2683
+        Macro_MouseX1: "X1 (Back)", // 2684
+        Macro_MouseX2: "X2 (Forward)", // 2685
+        Common_None: "None", // 120
+        MacroAction_AxisLatchRelease_Tooltip: "Clears latched axis values (latched steps and axis toggles) for the chosen axis, or all axes, across every macro on this slot, returning the axis to physical control.", // 5179
+        MacroAction_AllAxes: "All Axes", // 5185
+        Macro_AxisYieldToPhysical: "Yield to Physical Input", // 5189
+        Macro_AxisYieldToPhysical_Tooltip: "When physical movement pushes the target past the threshold, the macro stops writing the axis for the rest of the activation.", // 5190
+        Mouse_ScrollH: "Scroll Horizontal", // 3998
+        DevObj_Pressure_Format: "{0} Pressure", // 3507
+        Btn_DPadUp: "D-Pad Up", // 3811
+        Btn_DPadDown: "D-Pad Down", // 3812
+        Btn_DPadLeft: "D-Pad Left", // 3813
+        Btn_DPadRight: "D-Pad Right", // 3814
         Macro_AxisFrom: "Axis From", // 2675
         Macro_SourceAxis: "Source Axis", // 2676
         Macro_Device: "Device", // 2677
@@ -135,21 +172,9 @@
         Macro_SetGyroEngaged_Toggle: "Toggle", // 2768
         Macro_SetGyroEngaged_On: "On", // 2769
         Macro_SetGyroEngaged_Off: "Off", // 2770
-        MacroAction_MouseRecenter_Tooltip: "Snaps the desktop cursor to the center of the primary monitor when this macro fires. Pick which axes recenter.", // 2773
-        Macro_CursorRecenterMode_Label: "Mode", // 2775
-        MacroAction_MouseFixPosition_Tooltip: "Toggles a sticky cursor pin on press. Press once to pin the cursor at the target coordinate, press again to release.", // 2777
-        Macro_CursorPinMode_Label: "Mode", // 2779
-        Macro_CursorPinX_Label: "Pin X", // 2780
-        Macro_CursorPinY_Label: "Pin Y", // 2781
-        MacroAction_MouseLimitRegion_Tooltip: "Toggles a cursor region clamp on press. Press once to keep the cursor inside the region, press again to release.", // 2783
-        Macro_MouseX_Label: "Mouse X", // 2791
-        Macro_MouseY_Label: "Mouse Y", // 2792
         Macro_NudgeDx_Label: "Horizontal Offset", // 2793
         Macro_NudgeDy_Label: "Vertical Offset", // 2794
         Macro_RepeatInterval_Label: "Interval", // 2795
-        Macro_CursorClampMode_Label: "Mode", // 2799
-        Macro_CursorClampInsetX_Label: "Inset X", // 2800
-        Macro_CursorClampInsetY_Label: "Inset Y", // 2801
         Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
         Macro_RumbleHold_Label: "Hold", // 2803
         Macro_RumbleHold_Reactive: "Reactive (Fade)", // 2804
@@ -159,14 +184,6 @@
         Macro_RumbleFadeMs_Label: "Fade", // 2808
         Macro_MouseMoveHint: "Continuously maps the selected axis to mouse movement (or scroll). Use with “Always” trigger, or a button/axis trigger with “While Held” + “Until Release.” For stick-to-mouse, create two actions: one for X axis, one for Y axis.", // 3790
         Macro_InvertAxis: "Invert Axis", // 3791
-        Pad_Pointer_Mode_Mouse: "Mouse", // 4309
-        Pad_Pointer_Mode_FpsMouse: "FPS Mouse", // 4310
-        Pad_Pointer_Mode_43: "4:3 Border", // 4311
-        Pad_Pointer_Mode_169: "16:9 Border", // 4312
-        MacroAction_Type_PointerModeCycle: "Cycle Pointer Modes", // 4322
-        Macro_PointerCycleModes_Hint: "Pick which pointer modes the macro should cycle through. Each fire advances to the next checked mode.", // 4326
-        Macro_PointerSetMode_Hint: "Pick the pointer mode this action applies.", // 4843
-        Macro_PointerSetModeName: "Pointer Mode", // 4844
         Macro_SwitchLayerName: "Shift Layer", // 4845
         Macro_GuideLedBrightnessName: "Guide LED Brightness", // 4846
         MacroAction_SetChromaColor_Hint: "For the duration above, paints this color on the Razer devices assigned to this virtual controller and on every other Razer device of their kinds, or on every Razer device when the Razer Chroma row is assigned. It overrides the lighting any virtual controller sets under Lights & Sound, then hands the lighting back. To hold the color for as long as the trigger is held, use While Held with Until Release. When two macros paint at once, the one lower in the list wins, so put a full-press macro below its soft-press twin. When macros on two virtual controllers paint the same kind of Razer device, the smaller player number wins. Needs Razer Synapse running.", // 4850
@@ -194,8 +211,6 @@
         ResetLabel_HoldMode: "Hold Mode", // 5806
         KeyboardScreens_Kind_Monochrome: "Monochrome Screen", // 6027
         KeyboardScreens_Kind_Color: "Color Screen", // 6028
-        KeyboardScreens_Kind_Arx: "Arx Control", // 6029
-        KeyboardScreens_Kind_Strike7: "S.T.R.I.K.E. 7", // 6030
         KeyboardScreens_Mode_Off: "Off", // 6031
         KeyboardScreens_Mode_Stopwatch: "Stopwatch", // 6032
         KeyboardScreens_Mode_Lightbar: "Lightbar Color", // 6033
@@ -210,6 +225,13 @@
         Macro_Pan_Direction: "Direction", // 6120
         Macro_Pan_Step: "Step", // 6121
         Common_Pixels: "px", // 6122
+        MacroAction_SoundStop_Tooltip: "Stops every macro sound on this pad. Pair with a looping Play Sound to end it from another macro.", // 4350
+        Macro_Sound_File_Label: "Sound File", // 4353
+        Macro_Sound_Browse: "Browse" + String.fromCharCode(0x2026), // 4354
+        Macro_Sound_Preview: "Preview", // 4355
+        Macro_Sound_Volume_Label: "Volume", // 4356
+        Macro_Sound_Loop: "Loop Until Stopped", // 4357
+        Macro_Sound_Loop_Tooltip: "Repeat the sound until a Stop Sounds action runs, or for While Held / Until Released macros, until the trigger is released", // 4358
         MacroAction_TriggerEffectStop_Tooltip: "Ends the adaptive trigger effect a macro holds on the chosen trigger. Pair it with an effect that holds until stopped.", // 6354
         MacroAction_TriggerEffect_Side: "Trigger", // 6355
         MacroAction_TriggerEffect_SideRight: "Right (R2)", // 6356
@@ -238,17 +260,47 @@
         MacroAction_KeyColors_Duration: "Time", // 6423
         MacroAction_KeyColors_RestKeep: "Keep Their Colors", // 6424
         MacroAction_SetKeyColors_Hint: "The action lights the same keys on every keyboard this virtual controller lights, over the colors it sets for them under Lights & Sound. The numbers show the order picked. Countdown turns the keys off one at a time, the last one picked first, so pick 1 to 0 for a cooldown on the number row. A keyboard or mouse lights only while its Control This Device’s Lighting is on.", // 6425
-        KeyboardScreens_Kind_Overlay: "Screen Overlay", // 6437
-        Macro_KeyboardScreen_Overlay: "Overlay", // 6454
         MacroAction_Type_ProfileShortcut: "Profile Shortcut", // 6581
         MacroAction_Type_ProblemRecording: "Problem Recording", // 6584
         MacroAction_ProblemRecording_Toggle: "Start or Stop Recording", // 6586
-        MacroAction_ProblemRecording_Mark: "Mark the Recording", // 6587
-        Macro_CursorClampOffsetX_Label: "Offset X", // 6588
-        Macro_CursorClampOffsetY_Label: "Offset Y", // 6589
-        Macro_Reset_OffsetX: "Reset Offset X", // 6590
-        Macro_Reset_OffsetY: "Reset Offset Y" // 6591
-    };
+        MacroAction_ProblemRecording_Mark: "Mark the Recording" // 6587
+    });
+
+    // Whole sentences of PadForge's that the page leaves out. The first
+    // leaves the tooltip of a menu's Style (lessRuled, pad-macros.js
+    // menuOpens), since it speaks only of the menus' Keyboard style, the
+    // on-screen keyboard, a window on the PC's screen.
+    //
+    // The other five leave the hints and the type list's tooltips the same
+    // way, since each speaks only of the Screen Overlay, a window PadForge
+    // draws over the game on the PC's screen. The
+    // Stopwatch's tooltip and hint (Strings.resx 6110, 6113) stay whole,
+    // since each names the Screen Overlay in a sentence about keyboard
+    // screens, and so does Set Chroma Color's hint (4850).
+    var RULED_OUT = [
+        "Keyboard types the keys of the Windows layout in use.", // 6753
+        "A Screen Overlay moves when its zoom is above 100 percent, whichever slot runs the macro. " +
+            "A macro that names one overlay moves that overlay alone.", // 6117
+        "A Screen Overlay moves the same way when its zoom is above 100 percent.", // 6115
+        "The Screen Overlay takes them from any slot.", // 6102
+        "The Screen Overlay takes it from any slot.", // 6106
+        "A Screen Overlay keeps each picture" + String.fromCharCode(0x2019) + "s own shape, up to 800 pixels on its longer side." // 6104
+    ];
+
+    // A line of PadForge's less the RULED_OUT sentences it holds, each
+    // taken with the space that joins it to the sentence before or after.
+    function lessRuled(words) {
+        var s = words == null ? "" : String(words);
+        RULED_OUT.forEach(function (cut) {
+            var at = s.indexOf(cut), end;
+            if (at < 0) return;
+            end = at + cut.length;
+            if (at > 0 && s.charAt(at - 1) === " ") at -= 1;
+            else if (s.charAt(end) === " ") end += 1;
+            s = s.slice(0, at) + s.slice(end);
+        });
+        return s;
+    }
 
     // Plumbing
 
@@ -286,6 +338,209 @@
         s.setAttribute("class", "macro-actions-path");
         svg("path", { d: d, fill: "none", stroke: "currentColor", "stroke-width": stroke, "stroke-linecap": "round", "stroke-linejoin": "round" }, s);
         return s;
+    }
+
+    // The picture steps (14897-14940 and 15033-15076)
+
+    // The kinds of file a picture step's file dialog offers first, each as
+    // its extension, from its Filter's second part (1621 and 6089). The
+    // computer's file picker offers them, as the dialog does before All
+    // Files.
+    function filterKinds(filter) {
+        var groups = String(filter).split("|");
+        return groups.length < 2 ? "" : groups[1].split(";").map(function (p) { return p.trim(); })
+            .filter(function (p) { return p.indexOf("*.") === 0 && p.length > 2; })
+            .map(function (p) { return p.slice(1); }).join(",");
+    }
+
+    // The pictures the page's computer gave, each posted to the box, which
+    // answers with a token for it (model/Transfers.cs). Resolves
+    // with the tokens, in the files' order, of the files it took.
+    function postPictures(files) {
+        var tokens = [], chain = Promise.resolve();
+        files.forEach(function (file) {
+            chain = chain.then(function () {
+                return global.fetch("/transfer/", {
+                    method: "POST", credentials: "same-origin", cache: "no-store",
+                    headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
+                    body: file
+                }).then(function (r) { return r.status === 200 ? r.json() : null; })
+                    .then(function (answer) { if (answer && typeof answer.token === "string") tokens.push(answer.token); }, function () { });
+            });
+        });
+        return chain.then(function () { return tokens; });
+    }
+
+    // A Show Dreamcast Screen picture as the VMU shows it (ToBitmap,
+    // DreamcastScreenService.cs 632-646): 48 by 32, a set bit a dark pixel
+    // on the LCD's pale green, 0xFF1F2A1C and 0xFFBFD0B4 as B, G, R, A
+    // words, the bits in image order, the first pixel the
+    // high bit of the first byte (BlissBoxScreen.IsDark). A part that is not
+    // 192 bytes of base64 is no picture (DecodeFrames). Drawn 96 by 64,
+    // nearest neighbor (14920-14921).
+    function vmuPicture(part) {
+        var bytes;
+        try { bytes = global.atob(String(part).trim()); } catch (e) { return null; }
+        if (bytes.length !== 192) return null;
+        var c = h("canvas", "macro-actions-picture macro-actions-vmu");
+        c.width = 48;
+        c.height = 32;
+        var g = c.getContext("2d"), img = g.createImageData(48, 32);
+        for (var p = 0; p < 48 * 32; p++) {
+            var dark = (bytes.charCodeAt(p >> 3) & (0x80 >> (p & 7))) !== 0, i = p * 4;
+            img.data[i] = dark ? 0x1F : 0xBF;
+            img.data[i + 1] = dark ? 0x2A : 0xD0;
+            img.data[i + 2] = dark ? 0x1C : 0xB4;
+            img.data[i + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+        return c;
+    }
+
+    // A keyboard screen's size (KeyboardScreenFormats.SizeOf): the
+    // monochrome screen's 160 by 43, the G19's 320 by 240, Arx Control's
+    // and the S.T.R.I.K.E. 7's 480 by 320, and the Screen Overlay's frames
+    // up to 800 on a side (KeyboardScreenFormats.cs 32-45 and 54-61).
+    var SCREEN_KINDS = ["Monochrome", "Color", "Arx", "Strike7", "Overlay"];
+    function screenSize(kind) {
+        if (typeof kind === "number") kind = SCREEN_KINDS[kind];
+        return kind === "Monochrome" ? [160, 43] : kind === "Color" ? [320, 240] : kind === "Overlay" ? [800, 800] : [480, 320];
+    }
+
+    // A Show Keyboard Screen picture as the screen shows it (FrameImages,
+    // KeyboardScreenService.cs 1271-1282, and ToBitmap,
+    // KeyboardScreenRenderer.cs 226-256): a PNG at the kind's size, a
+    // monochrome screen's dark pixels, those whose luminance is under half
+    // (KeyboardScreenFormats.IsDark), dark on the LCD's pale field and the
+    // rest pale, a color screen's pixels as they are. A Screen Overlay's
+    // picture keeps its own shape (OverlayFrames). Drawn 160 by 108 at the
+    // most, its shape kept, nearest neighbor (15055-15056). The editor
+    // lists only the entries that hold a picture, and the remove counts
+    // those (MacroItem.cs 5366-5377): an entry that is not base64
+    // (FramePicture, KeyboardScreenService.cs 1284-1294) or that the
+    // browser cannot decode is no picture. Resolves with the canvas, or
+    // null. PadForge decodes a picture of another size to fit the kind's
+    // (BoundedBitmap.FromBytes), which the page does not: the pictures
+    // PadForge writes are at the kind's size (EncodeFrame).
+    function screenPicture(part, a) {
+        var text = String(part).trim();
+        try { global.atob(text); } catch (e) { return Promise.resolve(null); }
+        return new Promise(function (resolve) {
+            var img = new global.Image();
+            img.onerror = function () { resolve(null); };
+            img.onload = function () {
+                var c = h("canvas", "macro-actions-picture macro-actions-screen");
+                var size = screenSize(a.ScreenKind), overlay = size[0] === 800;
+                var w = overlay ? img.naturalWidth : size[0], ht = overlay ? img.naturalHeight : size[1];
+                c.width = w;
+                c.height = ht;
+                var g = c.getContext("2d");
+                g.drawImage(img, 0, 0);
+                if ((a.ScreenKind === 0 || a.ScreenKind === "Monochrome") && w > 0 && ht > 0) {
+                    var data = g.getImageData(0, 0, w, ht);
+                    for (var i = 0; i < data.data.length; i += 4) {
+                        var dark = ((data.data[i] * 299 + data.data[i + 1] * 587 + data.data[i + 2] * 114) / 1000 | 0) < 128;
+                        data.data[i] = dark ? 0x1F : 0xBF;
+                        data.data[i + 1] = dark ? 0x2A : 0xD0;
+                        data.data[i + 2] = dark ? 0x1C : 0xB4;
+                        data.data[i + 3] = 255;
+                    }
+                    g.putImageData(data, 0, 0);
+                }
+                resolve(c);
+            };
+            img.src = "data:image/png;base64," + text;
+        });
+    }
+
+    // A picture step: Pictures, with Add Picture..., a plain Button padded
+    // 8,2 and enabled while fewer than eight pictures are set (CanAdd...),
+    // and the reset, which takes every picture away. Add Picture... opens
+    // the computer's file picker for the kinds the step's file dialog
+    // offers first, several at once (Multiselect), posts them and sends
+    // the step's Click with their tokens, and PadForge's handler adds each
+    // picture it reads, in order, while the step has room, and says on the
+    // status line when one held no picture it reads (PadPage.xaml.cs
+    // 2861-2885 and 2901-2926). The pictures, 202 in and 6 over the next
+    // row, wrapping, each a Button padded 2 with 6 after it and under it,
+    // named and tipped Remove Picture, which takes that picture away
+    // (2887-2899 and 2928-2941). Frame Time in ms and Repeat Count, each
+    // written when its box loses the focus, which the setters keep to
+    // their ranges (MacroItem.cs 5150-5174 and 5304-5330), with their
+    // resets. Then the hint. o: { frames, can, ms, repeat, add, remove,
+    // filter, draw, hint, keyboard, pf }.
+    function pictureStep(src, a, pad, o) {
+        var part = K.stack();
+        var head = part.appendChild(line());
+        head.appendChild(label(SW.Macro_Dreamcast_Pictures));
+        var add = h("button", "ui-button macro-actions-add-picture", SW.Macro_Dreamcast_AddPicture);
+        add.type = "button";
+        head.appendChild(tag(add, o.pf.add));
+        var posting = false;
+        function canAdd() { add.disabled = posting || a[o.can] !== true || !src.has(pad, o.add); }
+        canAdd();
+        src.watch(a, o.can, canAdd);
+        add.addEventListener("click", function () {
+            if (add.disabled) return;
+            var input = h("input");
+            input.type = "file";
+            input.multiple = true;
+            input.accept = filterKinds(o.filter);
+            input.addEventListener("change", function () {
+                var files = Array.prototype.slice.call(input.files || []);
+                if (!files.length || src.closed) return;
+                posting = true;
+                canAdd();
+                postPictures(files).then(function (tokens) {
+                    posting = false;
+                    canAdd();
+                    if (tokens.length && src.has(pad, o.add)) src.invoke(pad, o.add, { $ref: a.$id, tokens: tokens });
+                });
+            });
+            input.click();
+        });
+        head.appendChild(settingReset(src, a, o.frames, SW.Macro_Dreamcast_Pictures, o.pf.reset));
+        var pictures = part.appendChild(h("div", "macro-actions-pictures"));
+        // Each entry's view, or a promise of it, then the pictures in order,
+        // each with its place among the pictures as its index. A draw that a
+        // later change overtakes draws nothing.
+        var drawn = 0;
+        function draw() {
+            var mine = ++drawn;
+            var views = String(a[o.frames] || "").split(",").filter(function (piece) { return piece.trim(); })
+                .map(function (piece) { return o.draw(piece, a); });
+            Promise.all(views).then(function (done) {
+                if (mine !== drawn || src.closed) return;
+                pictures.textContent = "";
+                done.filter(function (view) { return !!view; }).forEach(function (view, at) {
+                    var b = h("button", "ui-button macro-actions-picture-button");
+                    b.type = "button";
+                    b.title = SW.Macro_Dreamcast_RemoveTooltip;
+                    b.setAttribute("aria-label", SW.Macro_Dreamcast_RemoveTooltip);
+                    tag(b, o.pf.picture);
+                    b.appendChild(view);
+                    b.addEventListener("click", function () {
+                        if (src.has(pad, o.remove)) src.invoke(pad, o.remove, { $ref: a.$id, index: at });
+                    });
+                    pictures.appendChild(b);
+                });
+                pictures.hidden = pictures.children.length === 0;
+            });
+        }
+        draw();
+        src.watch(a, o.frames, draw);
+        if (o.keyboard) src.watch(a, "ScreenKind", draw);
+        var ms = part.appendChild(line());
+        ms.appendChild(label(SW.Macro_Dreamcast_FrameTime));
+        ms.appendChild(tag(K.valueEdit(src, a, o.ms, { int: true, cls: "macros-field", label: SW.Macro_Dreamcast_FrameTime }), o.pf.ms));
+        ms.appendChild(K.unit(SW.Common_Ms));
+        ms.appendChild(settingReset(src, a, o.ms, SW.Macro_Dreamcast_FrameTime, o.pf.msReset));
+        var repeat = part.appendChild(line());
+        repeat.appendChild(label(SW.Macro_Dreamcast_Repeat));
+        repeat.appendChild(tag(K.valueEdit(src, a, o.repeat, { int: true, cls: "macros-field", label: SW.Macro_Dreamcast_Repeat }), o.pf.repeat));
+        repeat.appendChild(settingReset(src, a, o.repeat, SW.Macro_Dreamcast_Repeat, o.pf.repeatReset));
+        part.appendChild(note(lessRuled(o.hint)));
+        return part;
     }
 
     // Rows
@@ -330,8 +585,8 @@
     }
 
     // A control of the fields carries data-pf, the line of PadForge's
-    // markup it ports, by which a page-check click script finds it. A
-    // ComboBox carries it on its select.
+    // markup it ports, by which a test script finds it. A ComboBox
+    // carries it on its select.
     function tag(node, pf) {
         node.setAttribute("data-pf", String(pf));
         return node;
@@ -362,26 +617,6 @@
         src.watch(obj, member, sync);
     }
 
-    // A row of a whole number written when its box loses the focus: a
-    // TextBox with the FieldValueEdit style and Margin 0 bound to an int,
-    // which StringFormat F0 shows whole, then the row's reset.
-    function wholeRow(src, obj, prop, words, pf, reset) {
-        var row = line();
-        row.appendChild(label(words));
-        row.appendChild(tag(K.valueEdit(src, obj, prop, { int: true, cls: "macros-field", label: words }), pf));
-        row.appendChild(reset);
-        return row;
-    }
-
-    // The Mode pickers of the cursor steps: their three ComboBoxItems in
-    // the markup's order and words, each Tag the enum's name (14417-14419,
-    // 14433-14435 and 14463-14465, MacroItem.cs 7926-7948).
-    var CURSOR_AXES = [
-        { text: "X+Y", value: "XAndY" },
-        { text: "X", value: "XOnly" },
-        { text: "Y", value: "YOnly" }
-    ];
-
     // A ComboBox whose ComboBoxItems the markup lists, in its order and
     // words, each with its Tag as the value SelectedValue writes: an
     // enum's name, as the box sends one. o: { minWidth, width, label, tip
@@ -404,7 +639,7 @@
     // does (pad-macros.js, nameBox). o: { multiline (AcceptsReturn with
     // TextWrapping Wrap: a textarea), width, height, tip, label }.
     function liveText(src, obj, prop, o) {
-        var input = K.keyboardRing(src, h(o.multiline ? "textarea" : "input", "text-box" + (o.multiline ? " macro-actions-multiline" : "")));
+        var input = K.keyboardRing(src, h(o.multiline ? "textarea" : "input", "text-box macro-actions-text" + (o.multiline ? " macro-actions-multiline" : "")));
         if (!o.multiline) input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
@@ -442,15 +677,20 @@
     // function that reads it), display and value (the item's members it
     // shows and writes, DisplayMemberPath and SelectedValuePath, Display
     // and Value unless set), group (the member it groups on, a
-    // GroupStyle), tip (the member each item's tooltip reads), minWidth,
+    // GroupStyle), tip (the member each item's tooltip reads, less the
+    // RULED_OUT sentences), minWidth,
     // minHeight, width, label, cls, sizeToItems
     // (ComboBoxWidthBehavior.SizeToItems), watch ([obj, member] whose
-    // change refills the list), item (SelectedItem bound) }. It shows the
-    // item whose value obj[prop] holds and writes the value of the one
-    // picked, as the binding writes SelectedValue. With item, an item is
-    // its own value: the picker shows the item obj[prop] names and writes
-    // the one picked, which goes to the box as { $ref } (data/model.js,
-    // mention).
+    // change refills the list), item (SelectedItem bound), equals (with
+    // item, the item's Equals where the list's items are made anew on each
+    // read), boxTip (the ComboBox's own ToolTip), leftOut (true for an item
+    // the list leaves out), byValue (true where the items depend on the
+    // value obj[prop] holds, so each change of it fills the list again) }.
+    // It shows the item whose value obj[prop] holds and writes the value of
+    // the one picked, as the binding writes SelectedValue. With item, an
+    // item is its own value: the picker shows the item obj[prop] names and
+    // writes the one picked, which goes to the box as { $ref }, or whole
+    // where the box sent it with no id (data/model.js, mention).
     function picker(src, obj, prop, o) {
         var select = h("select", o.cls || null);
         select.setAttribute("data-ui", "ComboBox");
@@ -459,6 +699,7 @@
         if (o.width) select.style.width = o.width + "px";
         if (o.label) select.setAttribute("aria-label", o.label);
         if (o.sizeToItems) select.setAttribute("data-size-to-items", "");
+        if (o.boxTip) select.setAttribute("data-tip", o.boxTip);
         var display = o.display || "Display", value = o.value || "Value", values = [];
         function items() { return K.list(typeof o.items === "function" ? o.items() : o.items); }
         function words(v) { return v == null ? "" : String(v); }
@@ -467,7 +708,7 @@
             values = [];
             var groups = Object.create(null);
             items().forEach(function (it) {
-                if (!it || typeof it !== "object") return;
+                if (!it || typeof it !== "object" || (o.leftOut && o.leftOut(it))) return;
                 var into = select;
                 if (o.group) {
                     var name = words(it[o.group]);
@@ -479,23 +720,38 @@
                 }
                 var opt = el("option", null, words(it[display]), into);
                 opt.value = String(values.length);
-                if (o.tip && it[o.tip]) opt.title = String(it[o.tip]);
+                if (o.tip && it[o.tip]) opt.title = lessRuled(it[o.tip]);
                 values.push(o.item ? it : it[value]);
             });
             pick(obj[prop]);
         }
+        // A grouped list draws its items group by group, each group where
+        // its first item stands, as a ListCollectionView with a
+        // PropertyGroupDescription puts each item in the group of its name
+        // and a new group last (wpf CollectionViewGroupRoot.cs 513-567), so
+        // an option's place may differ from its item's: each option's
+        // value is its item's place in values.
         function pick(v) {
-            var at = indexOf(values, v);
-            if (select.selectedIndex !== at) select.selectedIndex = at;
+            var at = -1, shown = -1;
+            if (o.equals) {
+                for (var i = 0; i < values.length && at < 0; i++) if (v && o.equals(values[i], v)) at = i;
+            } else {
+                at = indexOf(values, v);
+            }
+            for (var j = 0; at >= 0 && j < select.options.length; j++) {
+                if (select.options[j].value === String(at)) { shown = j; break; }
+            }
+            if (select.selectedIndex !== shown) select.selectedIndex = shown;
             if (UI && UI.refresh) UI.refresh(select);
         }
         select.addEventListener("change", function () {
-            var i = select.selectedIndex;
-            if (i < 0 || i >= values.length) return;
+            var opt = select.options[select.selectedIndex];
+            var i = opt ? Number(opt.value) : -1;
+            if (!(i >= 0 && i < values.length)) return;
             src.set(obj, prop, values[i]);
             src.settle(obj, prop, pick);
         });
-        src.watch(obj, prop, pick);
+        src.watch(obj, prop, o.byValue ? fill : pick);
         if (o.watch) src.watch(o.watch[0], o.watch[1], fill);
         fill();
         return select;
@@ -542,10 +798,9 @@
     // Clear beside Record (14648-14656 and 15977-15985):
     // EmberIconButtonHot (App.xaml 666-706 and 798-800), 4 before it, its
     // E75C in the tertiary text at the button's 14 (wpfui Button.xaml 232,
-    // Variables.xaml 17), drawn by its stand-in (web/README.md,
-    // SymbolIcon), named and tipped Clear. It runs ClearSourceCommand,
-    // which stops a recording and empties the device and the axis
-    // (MacroItem.cs 6171-6186).
+    // Variables.xaml 17), drawn by its stand-in, named and tipped Clear.
+    // It runs ClearSourceCommand, which stops a recording and empties the
+    // device and the axis (MacroItem.cs 6171-6186).
     function clearSource(src, a) {
         var b = h("button", "ui-button icon icon-hot macro-actions-icon");
         b.type = "button";
@@ -610,6 +865,35 @@
         { text: SW.Macro_LeftTrigger, value: "LeftTrigger" },
         { text: SW.Macro_RightTrigger, value: "RightTrigger" }
     ];
+
+    // The Axis ComboBox of the axis steps (15614-15645 and 15666-15698):
+    // FIRST, the six axes of OUTPUT_AXES, then the DualShock 3's ten button
+    // pressures (#530), whose items show while the step CarriesPressure,
+    // each named as MacroPressureLabels names it: DevObj_Pressure_Format
+    // around the button's glyph or words (MacroItem.cs 8097-8113). The list
+    // is built again when CarriesPressure changes. TIP is the ComboBox's
+    // own ToolTip.
+    var PRESSURES = [
+        ["PressureButtonA", "\u2715"], ["PressureButtonB", "\u25CB"], ["PressureButtonX", "\u25FB"],
+        ["PressureButtonY", "\u25B3"], ["PressureLeftShoulder", "L1"], ["PressureRightShoulder", "R1"],
+        ["PressureDPadUp", SW.Btn_DPadUp], ["PressureDPadDown", SW.Btn_DPadDown],
+        ["PressureDPadLeft", SW.Btn_DPadLeft], ["PressureDPadRight", SW.Btn_DPadRight]
+    ];
+    function axisCombo(src, a, first, pf, tip) {
+        var holder = h("span", "macro-actions-axis");
+        function build() {
+            var items = first.concat(OUTPUT_AXES);
+            if (a.CarriesPressure === true)
+                items = items.concat(PRESSURES.map(function (p) {
+                    return { text: SW.DevObj_Pressure_Format.replace("{0}", p[1]), value: p[0] };
+                }));
+            holder.textContent = "";
+            holder.appendChild(tag(fixedCombo(src, a, "AxisTarget", items, { minWidth: 120, label: SW.Macro_Axis, tip: tip }), pf));
+        }
+        build();
+        src.watch(a, ["CarriesPressure"], build);
+        return holder;
+    }
 
     // The swatch under a step's color: a Border 80 by 20 with corners 3 in
     // a line of 1 in the disabled text color (14736-14745 and
@@ -695,7 +979,10 @@
 
     // The Lightbar Mode Set part's ComboBoxItems in their order and words,
     // each Tag the name of a LightbarMode (PadPage.xaml 15267-15284,
-    // DeviceSlotConfig.cs 2232-2270).
+    // DeviceSlotConfig.cs 2232-2270). Left out, since the box cannot see
+    // the PC's display: Screen Color (15275), which reads the picture on
+    // it. The list is bound by value, so a step that holds it shows no
+    // mode.
     var LIGHTBAR_MODES = [
         { text: SW.Pad_Lighting_Mode_PlayerNumber, value: "PlayerNumber" },
         { text: SW.Pad_Lighting_Mode_Off, value: "Off" },
@@ -705,7 +992,6 @@
         { text: SW.Pad_Lighting_Mode_Rainbow, value: "Rainbow" },
         { text: SW.Pad_Lighting_Mode_ColorCycle, value: "ColorCycle" },
         { text: SW.Pad_Lighting_Mode_Battery, value: "Battery" },
-        { text: SW.Pad_Lighting_Mode_ScreenColor, value: "ScreenColor" },
         { text: SW.Pad_Lighting_Mode_AudioPulse, value: "AudioPulse" },
         { text: SW.Pad_Lighting_Mode_AudioPulseRandom, value: "AudioPulseRandom" },
         { text: SW.Pad_Lighting_Mode_AudioPulseRainbow, value: "AudioPulseRainbow" },
@@ -715,16 +1001,6 @@
         { text: SW.Pad_Lighting_Mode_InputReactive, value: "InputReactive" },
         { text: SW.Pad_Lighting_Mode_InputReactiveCycle, value: "InputReactiveCycle" },
         { text: SW.Pad_Lighting_Mode_InputReactiveFixed, value: "InputReactiveFixed" }
-    ];
-
-    // The Pointer Mode Set part's ComboBoxItems in their order and words,
-    // each Tag a PadSetting.PointerMode name. PointerSetMode holds the name
-    // as a string (PadPage.xaml 15355-15358, MacroItem.cs 6404-6418).
-    var POINTER_MODES = [
-        { text: SW.Pad_Pointer_Mode_Mouse, value: "Mouse" },
-        { text: SW.Pad_Pointer_Mode_FpsMouse, value: "FpsMouse" },
-        { text: SW.Pad_Pointer_Mode_43, value: "Mouse43" },
-        { text: SW.Pad_Pointer_Mode_169, value: "Mouse169" }
     ];
 
     // A palette color (15202-15220): a Border of 1 in the disabled text
@@ -753,10 +1029,10 @@
     // help 4 over the colors, the colors side by side and wrapping, 4 over
     // Add Color, a plain Button padded 8,2 at the left that runs
     // AddLightbarPaletteColorCommand. The whole stands 6 over what
-    // follows. The list arrives whole each time a color comes or goes.
-    // An ItemsControl keeps the container of an
-    // item that stays, so a color that stays keeps its picker, and a color
-    // new to the list gets its own, with its own Source.
+    // follows. The list arrives whole each time a color comes or goes. An
+    // ItemsControl keeps the container of an item that stays, so a color
+    // that stays keeps its picker, and a color new to the list gets its
+    // own, with its own Source.
     function lightbarPalette(src, a) {
         var part = K.stack("macro-actions-palette");
         showWhile(src, a, "IsLightbarPaletteVisible", part);
@@ -801,6 +1077,14 @@
     // Slider's double reaches as WPF's binding converts it (pad-kit.js,
     // uiSlider), and each reads as the row's words, which its label and its
     // reset's SettingLabel carry alike (Common/AccessibleNames.cs 640-688).
+    // A plain Button of the Play Sound step, padded 8,2 with 6 before it
+    // (15576-15579).
+    function soundButton(words) {
+        var b = h("button", "ui-button macro-actions-sound-button", words);
+        b.type = "button";
+        return b;
+    }
+
     // The trigger effect's Slider and box carry the same words as names of
     // their own (15538 and 15540). o: { prop, words, min, max, unit,
     // slider, box, reset, and flag, the member the row shows while where
@@ -875,11 +1159,11 @@
     // The parameters' rows (15500-15517): an ItemsControl over
     // TriggerEffectRows, one row per parameter of the effect in the
     // encoder's order, which a change of effect makes anew (MacroItem.cs
-    // 4632-4653). The list arrives whole each time it changes.
-    // The same rows in the same order leave the rows alone, so a
-    // box being typed in keeps the focus. Otherwise a row that stays keeps
-    // its container, as an ItemsControl keeps it, a new row gets its own,
-    // with its own Source, and a row that goes takes its Source with it.
+    // 4632-4653). The list arrives whole each time it changes. The same
+    // rows in the same order leave the rows alone, so a box being typed in
+    // keeps the focus. Otherwise a row that stays keeps its container, as
+    // an ItemsControl keeps it, a new row gets its own, with its own
+    // Source, and a row that goes takes its Source with it.
     function triggerRows(src, a) {
         var wrap = tag(h("div", null), 15500), held = new Map(), order = [];
         function fill() {
@@ -921,37 +1205,60 @@
         return p && typeof p === "object" ? p : null;
     }
 
-    // Clear Selection (14783-14784 and 14885-14886): a Button padded 8,2
-    // with 6 after it and under it, in a WrapPanel 6 over what follows,
-    // running the picker's ClearSelectionCommand. The picker drops its
-    // picks and Every Light and keeps each saved target it has no light for
-    // (KeyTargetPickerViewModel.cs 84, 151-160 and 201-211). On the box
-    // that is every key: its picker has none, because the layout tables of
-    // KeyboardFamilies.g.cs are left out (255-275).
-    // For the same reason the key picture (14765 and 14873), the line on
-    // picking by pressing keys under it, the buttons that pick a group of
-    // keys and Select by Pressing Keys stay off the page.
-    function clearPicks(src, picker, pf) {
+    // The key picture (14765-14766 and 14873-14874): PadForge's
+    // KeyLightsView of the picker, left-aligned and 4 over what follows it,
+    // which a screen reader calls by the Keys label (pages/key-lights.js).
+    // The box sends the picture as the step's KeyLights.Picture
+    // (model/KeyLights.cs). Under it, while the picker picks by
+    // pressing keys, the line that says how (14767-14769 and 14875-14877):
+    // ember, wrapping, 4 over the buttons, in the window's 13.
+    function keyPicture(src, part, a, picker, lines) {
+        var holder = a.KeyLights && typeof a.KeyLights === "object" ? a.KeyLights : null;
+        if (holder) part.appendChild(tag(KL.picture(src, holder, picker, SW.MacroAction_KeyColors_Keys), lines[0]));
+        part.appendChild(tag(KL.pickHint(src, picker, SW.Pad_Lighting_KeyColors_PickHint, "macro-actions-pick-hint"), lines[1]));
+    }
+
+    // The picker's buttons (14770-14789 and 14878-14891): Buttons padded
+    // 8,2 with 6 after each and under it, in a WrapPanel 6 over what
+    // follows, each running one of the picker's commands. The groups pick
+    // their keys in place of what was picked, in their lists' order
+    // (KeyTargetPickerViewModel.cs 78-84 and 151-160,
+    // KeyColorsCardViewModel.cs 66-72), All Keys every key of the picker's
+    // map in its order, and Clear Selection none. A saved target the map
+    // has no light for is kept (194 and 201-211), such as F13, which neither
+    // full-size layout of the generic map has (255-275). Each entry is the
+    // command, its words and its line. Last, Select by Pressing Keys
+    // (pages/key-lights.js, pickToggle) at toggleLine, padded 8,2 with 6
+    // after it and under it (14785-14788 and 14887-14890).
+    function pickButtons(src, picker, buttons, toggleLine) {
         var wrap = h("div", "macro-actions-pick-buttons");
-        var b = h("button", "ui-button macro-actions-pick-button", SW.Pad_Lighting_KeyColors_ClearSelection);
-        b.type = "button";
-        wrap.appendChild(tag(K.commandButton(src, b, picker, "ClearSelectionCommand"), pf));
+        for (var i = 0; i < buttons.length; i++) {
+            var b = h("button", "ui-button macro-actions-pick-button", buttons[i][1]);
+            b.type = "button";
+            wrap.appendChild(tag(K.commandButton(src, b, picker, buttons[i][0]), buttons[i][2]));
+        }
+        wrap.appendChild(tag(KL.pickToggle(src, picker, SW.Pad_Lighting_KeyColors_PickByPressing,
+            SW.Pad_Lighting_KeyColors_PickByPressing_Tooltip, "macro-actions-pick-toggle"), toggleLine));
         return wrap;
     }
 
     // WPF-UI's CheckBox (wpfui 4.3.0 CheckBox.xaml 29-224, PadForge's
     // implicit style App.xaml 1185-1187) for an option of a list the box
     // sends: its words the option's Label, its check the option's
-    // IsChecked, which it writes as the TwoWay binding does. A stub, with
-    // the browser's own box in the box's place, until the shared CheckBox
-    // lands (web/README.md, Coming next).
+    // IsChecked, which it writes as the TwoWay binding does. It is the
+    // shared CheckBox (controls/controls.js), and a check the box sets
+    // is drawn in as a press draws it.
     function optionBox(src, option) {
-        var lab = h("label", "check-box-stub");
-        lab.setAttribute("data-stub", "CheckBox");
+        var lab = h("label", "ui-check");
+        lab.setAttribute("data-ui", "CheckBox");
         var input = el("input", null, null, lab);
         input.type = "checkbox";
-        var words = el("span", "check-box-words", null, lab);
-        function shown(v) { input.checked = v === true; }
+        var words = el("span", "ui-check-text", null, lab);
+        if (UI && UI.upgrade) UI.upgrade(lab);
+        function shown(v) {
+            input.checked = v === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
         function named(v) { words.textContent = v == null ? "" : String(v); }
         shown(option.IsChecked);
         named(option.Label);
@@ -972,7 +1279,8 @@
     // IsChecked, whose setter adds its mode to the action's cycle CSV or
     // takes it out. o: { options (the list's member), command (the
     // reset's), words (the step's name), hint, reset and box (their
-    // PadPage.xaml lines) }.
+    // PadPage.xaml lines), leftOut (the Modes whose boxes the page leaves
+    // out, if any) }.
     function modeCycle(src, a, o) {
         var part = K.stack();
         var row = part.appendChild(line());
@@ -985,7 +1293,9 @@
             osrc = new K.Source();
             grid.textContent = "";
             K.list(a[o.options]).forEach(function (option) {
-                if (option && typeof option === "object" && option.$id !== undefined) grid.appendChild(tag(optionBox(osrc, option), o.box));
+                if (!option || typeof option !== "object" || option.$id === undefined) return;
+                if (o.leftOut && o.leftOut.indexOf(option.Mode) >= 0) return;
+                grid.appendChild(tag(optionBox(osrc, option), o.box));
             });
         }
         fill();
@@ -1005,7 +1315,10 @@
     var PARTS = [
         // StepFieldsDisconnectController (14273-14300), 6 under
         // it: the target, the device while the target is one device, and
-        // the caveat.
+        // the caveat. The device list is worked out on each read and raised
+        // only with the step's type (MacroItem.cs 3070 and 5520-5556), so
+        // the box is asked to read it as the part is made, where WPF reads
+        // it.
         {
             flag: "IsDisconnectControllerType",
             members: ["DisconnectTarget", "IsDisconnectSpecificDevice", "DisconnectDeviceOptions", "DisconnectDeviceGuid"],
@@ -1033,11 +1346,16 @@
                     watch: [a, "DisconnectDeviceOptions"]
                 }), 14290));
                 device.appendChild(settingReset(src, a, "DisconnectDeviceGuid", SW.MacroDisconnect_Device_Label, 14294));
+                src.reread(a, "DisconnectDeviceOptions");
                 showWhile(src, a, "IsDisconnectSpecificDevice", device);
                 part.appendChild(note(SW.MacroDisconnect_Caveat));
                 return part;
             }
         },
+        // Left out: StepFieldsRunProgram, the program, its arguments and its
+        // working folder (PadPage.xaml 14301-14331), since the step starts a
+        // program on the PC.
+
         // StepFieldsTextBlock (14339-14362), 6 under it: the text,
         // 220 by 64, written as it is typed, its label at the row's top 12
         // down, and the delay between letters in ms, written when its box
@@ -1090,100 +1408,11 @@
         { flag: "IsGyroRecenterType", members: [], build: function () { return note(SW.MacroAction_GyroRecenter_Tooltip); } },
         { flag: "IsComboBreakType", members: [], build: function () { return note(SW.MacroAction_ComboBreak_Tooltip); } },
         { flag: "IsCenterMouseSteeringType", members: [], build: function () { return note(SW.MacroAction_CenterMouseSteering_Tooltip); } },
-        // StepFieldsMouseRecenter (14410-14423): which axes snap to the
-        // center, 160 wide at the least and sized to its items.
-        {
-            flag: "IsMouseRecenterType",
-            members: ["CursorRecenterMode"],
-            build: function (src, a) {
-                var row = line();
-                row.appendChild(label(SW.Macro_CursorRecenterMode_Label));
-                row.appendChild(tag(fixedCombo(src, a, "CursorRecenterMode", CURSOR_AXES, {
-                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorRecenterMode_Label,
-                    tip: SW.MacroAction_MouseRecenter_Tooltip
-                }), 14413));
-                row.appendChild(settingReset(src, a, "CursorRecenterMode", SW.Macro_CursorRecenterMode_Label, 14421));
-                return row;
-            }
-        },
-        // StepFieldsMouseFixPosition (14425-14453), 6 under it: which axes
-        // the pin holds, the pin's place in pixels and the caveat. The
-        // setters keep a place at 0 or more and inside the primary monitor
-        // (MacroItem.cs 5743-5761 and 7075-7087), and the resets put back
-        // the monitor's center (SettingResetCommands.cs 1776-1784). With no
-        // monitor found, the setters keep only the floor at 0 and the
-        // resets do nothing.
-        {
-            flag: "IsMouseFixPositionType",
-            members: ["CursorPinMode", "CursorPinX", "CursorPinY"],
-            build: function (src, a) {
-                var part = K.stack("macro-actions-part");
-                var mode = el("div", "row-option-line", null, part);
-                mode.appendChild(label(SW.Macro_CursorPinMode_Label));
-                mode.appendChild(tag(fixedCombo(src, a, "CursorPinMode", CURSOR_AXES, {
-                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorPinMode_Label,
-                    tip: SW.MacroAction_MouseFixPosition_Tooltip
-                }), 14429));
-                mode.appendChild(settingReset(src, a, "CursorPinMode", SW.Macro_CursorPinMode_Label, 14437));
-                part.appendChild(wholeRow(src, a, "CursorPinX", SW.Macro_CursorPinX_Label, 14441,
-                    settingReset(src, a, "CursorPinX", SW.Macro_CursorPinX_Label, 14442)));
-                part.appendChild(wholeRow(src, a, "CursorPinY", SW.Macro_CursorPinY_Label, 14446,
-                    settingReset(src, a, "CursorPinY", SW.Macro_CursorPinY_Label, 14447)));
-                part.appendChild(note(SW.Macro_CursorWrite_Caveat));
-                return part;
-            }
-        },
-        // StepFieldsMouseLimitRegion (14455-14493), 6 under it: which axes
-        // the region holds, its insets from the screen's edges and its
-        // offsets from the center in pixels, and the caveat. The inset
-        // resets put back 50 and the offset resets 0, through the action's
-        // own commands (MacroItem.cs 6299-6321). The setters keep an inset
-        // at 0 or more and each value within half the primary monitor
-        // (6259-6297 and 7089-7107).
-        {
-            flag: "IsMouseLimitRegionType",
-            members: ["CursorClampMode", "CursorClampInsetX", "CursorClampInsetY", "CursorClampOffsetX", "CursorClampOffsetY"],
-            build: function (src, a) {
-                var part = K.stack("macro-actions-part");
-                var mode = el("div", "row-option-line", null, part);
-                mode.appendChild(label(SW.Macro_CursorClampMode_Label));
-                mode.appendChild(tag(fixedCombo(src, a, "CursorClampMode", CURSOR_AXES, {
-                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorClampMode_Label,
-                    tip: SW.MacroAction_MouseLimitRegion_Tooltip
-                }), 14459));
-                mode.appendChild(settingReset(src, a, "CursorClampMode", SW.Macro_CursorClampMode_Label, 14467));
-                part.appendChild(wholeRow(src, a, "CursorClampInsetX", SW.Macro_CursorClampInsetX_Label, 14471,
-                    commandReset(src, a, "ResetCursorClampInsetXCommand", SW.Macro_Reset_InsetX, 14472)));
-                part.appendChild(wholeRow(src, a, "CursorClampInsetY", SW.Macro_CursorClampInsetY_Label, 14476,
-                    commandReset(src, a, "ResetCursorClampInsetYCommand", SW.Macro_Reset_InsetY, 14477)));
-                part.appendChild(wholeRow(src, a, "CursorClampOffsetX", SW.Macro_CursorClampOffsetX_Label, 14481,
-                    commandReset(src, a, "ResetCursorClampOffsetXCommand", SW.Macro_Reset_OffsetX, 14482)));
-                part.appendChild(wholeRow(src, a, "CursorClampOffsetY", SW.Macro_CursorClampOffsetY_Label, 14486,
-                    commandReset(src, a, "ResetCursorClampOffsetYCommand", SW.Macro_Reset_OffsetY, 14487)));
-                part.appendChild(note(SW.Macro_CursorWrite_Caveat));
-                return part;
-            }
-        },
-        // StepFieldsMoveMouseToScreenPosition (14495-14516), 6 under it:
-        // the cursor's target in pixels, then the caveat in the control
-        // column, 202 in. Pick on Screen (14509-14511) is not drawn: it
-        // reads where the cursor sits on the PC's screen, which a page
-        // cannot pick. The setters and
-        // resets work as Fix Mouse Position's (MacroItem.cs 5763-5793,
-        // SettingResetCommands.cs 1866-1874).
-        {
-            flag: "IsMoveMouseToScreenPositionType",
-            members: ["MouseX", "MouseY"],
-            build: function (src, a) {
-                var part = K.stack("macro-actions-part");
-                part.appendChild(wholeRow(src, a, "MouseX", SW.Macro_MouseX_Label, 14499,
-                    settingReset(src, a, "MouseX", SW.Macro_MouseX_Label, 14500)));
-                part.appendChild(wholeRow(src, a, "MouseY", SW.Macro_MouseY_Label, 14504,
-                    settingReset(src, a, "MouseY", SW.Macro_MouseY_Label, 14505)));
-                part.appendChild(note(SW.Macro_CursorWrite_Caveat, "macro-actions-column-note"));
-                return part;
-            }
-        },
+        // Left out, since each places the pointer on the PC's screen:
+        // StepFieldsMouseRecenter, StepFieldsMouseFixPosition,
+        // StepFieldsMouseLimitRegion and
+        // StepFieldsMoveMouseToScreenPosition (PadPage.xaml 14410-14516).
+
         // StepFieldsMouseNudge (14520-14536), 6 under it: the offsets
         // in pixels, signed, each written when its box loses the focus,
         // and the caveat. StringFormat F0 on an int shows the whole
@@ -1218,7 +1447,7 @@
                 var part = K.stack("macro-actions-part");
                 var row = el("div", "row-option-line", null, part);
                 row.appendChild(label(SW.Macro_CycleSteps_Label));
-                var steps = row.appendChild(tag(K.textEdit(src, a, "CycleStepsCsv", { label: SW.Macro_CycleSteps_Label }), 14544));
+                var steps = row.appendChild(tag(K.textEdit(src, a, "CycleStepsCsv", { cls: "macro-actions-text", label: SW.Macro_CycleSteps_Label }), 14544));
                 steps.style.width = "220px";
                 row.appendChild(settingReset(src, a, "CycleStepsCsv", SW.Macro_CycleSteps_Label, 14546));
                 var wrap = el("div", "row-option-line", null, part);
@@ -1431,7 +1660,9 @@
         // StepFieldsSetKeyColors (14757-14864). Keys: its label, the Every
         // Light switch, which writes the picker's AllLights
         // (KeyTargetPickerViewModel.cs 107-117), and the reset of
-        // KeyColorTargets. Then Clear Selection (clearPicks). The warning
+        // KeyColorTargets. Then the key picture and the line under it
+        // (keyPicture), and the picker's buttons with Select by Pressing
+        // Keys last (pickButtons). The warning
         // that the action names no light (14790-14793) is 12 in the caution
         // color, 6 over the color, and the color is 4 over its swatch, which
         // is 8 over the rows. Then Style, Holds while the action is steady
@@ -1448,7 +1679,7 @@
         // Keep Their Colors and black (SettingResetCommands.cs 1950-1981).
         {
             flag: "IsSetKeyColorsType",
-            members: ["KeyTargetPicker", "HasNoKeyColorTargets", "LightbarR", "LightbarG", "LightbarB", "KeyColorStyle",
+            members: ["KeyTargetPicker", "KeyLights", "HasNoKeyColorTargets", "LightbarR", "LightbarG", "LightbarB", "KeyColorStyle",
                 "IsKeyColorHoldShown", "KeyColorHold", "IsKeyColorTimed", "KeyColorMs", "KeyColorRest", "IsKeyRestColorShown",
                 "KeyRestR", "KeyRestG", "KeyRestB"],
             build: function (src, a) {
@@ -1458,7 +1689,16 @@
                 keys.appendChild(label(SW.MacroAction_KeyColors_Keys));
                 if (picker) keys.appendChild(tag(K.switchCheck(src, picker, "AllLights", SW.MacroAction_KeyColors_AllLights), 14761));
                 keys.appendChild(settingReset(src, a, "KeyColorTargets", SW.MacroAction_KeyColors_Keys, 14763));
-                part.appendChild(clearPicks(src, picker, 14783));
+                keyPicture(src, part, a, picker, [14765, 14767]);
+                part.appendChild(pickButtons(src, picker, [
+                    ["SelectAllKeysCommand", SW.Pad_Lighting_KeyColors_SelectAllKeys, 14771],
+                    ["SelectNumberRowCommand", SW.Pad_Lighting_KeyColors_SelectNumberRow, 14773],
+                    ["SelectFunctionKeysCommand", SW.Pad_Lighting_KeyColors_SelectFunctionKeys, 14775],
+                    ["SelectNumberPadCommand", SW.Pad_Lighting_KeyColors_SelectNumberPad, 14777],
+                    ["SelectArrowsCommand", SW.Pad_Lighting_KeyColors_SelectArrows, 14779],
+                    ["SelectWasdCommand", SW.Pad_Lighting_KeyColors_SelectWasd, 14781],
+                    ["ClearSelectionCommand", SW.Pad_Lighting_KeyColors_ClearSelection, 14783]
+                ], 14785));
                 var none = el("div", "macro-actions-caution", SW.MacroAction_KeyColors_NoKeys, part);
                 showWhile(src, a, "HasNoKeyColorTargets", none);
                 part.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 14794));
@@ -1502,18 +1742,27 @@
             }
         },
         // StepFieldsClearKeyColors (14867-14896): Keys with the reset of
-        // KeyColorTargets, Clear Selection (clearPicks) and the hint. A step
+        // KeyColorTargets, the key picture and the line under it
+        // (keyPicture), the picker's buttons with Select by Pressing Keys
+        // last (pickButtons) and the hint. A step
         // that names no light ends every Set Key Colors running on the
         // virtual controller (MacroItem.cs 4693-4697).
         {
             flag: "IsClearKeyColorsType",
-            members: ["KeyTargetPicker"],
+            members: ["KeyTargetPicker", "KeyLights"],
             build: function (src, a) {
                 var part = K.stack("macro-actions-key-colors");
+                var picker = keyPicker(a);
                 var keys = el("div", "row-option-line", null, part);
                 keys.appendChild(label(SW.MacroAction_KeyColors_Keys));
                 keys.appendChild(settingReset(src, a, "KeyColorTargets", SW.MacroAction_KeyColors_Keys, 14871));
-                part.appendChild(clearPicks(src, keyPicker(a), 14885));
+                keyPicture(src, part, a, picker, [14873, 14875]);
+                part.appendChild(pickButtons(src, picker, [
+                    ["SelectNumberRowCommand", SW.Pad_Lighting_KeyColors_SelectNumberRow, 14879],
+                    ["SelectFunctionKeysCommand", SW.Pad_Lighting_KeyColors_SelectFunctionKeys, 14881],
+                    ["SelectNumberPadCommand", SW.Pad_Lighting_KeyColors_SelectNumberPad, 14883],
+                    ["ClearSelectionCommand", SW.Pad_Lighting_KeyColors_ClearSelection, 14885]
+                ], 14887));
                 part.appendChild(note(SW.MacroAction_ClearKeyColors_Tooltip));
                 return part;
             }
@@ -1526,6 +1775,15 @@
         // KeyboardScreenFormats.cs 9-16). The setter takes a kind out of
         // range as Monochrome (MacroItem.cs 5220-5230), and the reset puts
         // back Monochrome (SettingResetCommands.cs 2088-2092).
+        //
+        // Left out, each keeping its place so the kind after it keeps its
+        // own: Arx Control and S.T.R.I.K.E. 7 (PadPage.xaml 14952-14953),
+        // which PadForge reaches only through their makers' software on the
+        // PC. A step that holds one of them shows no kind.
+        //
+        // Left out: Screen Overlay (14954), the last kind, a window PadForge
+        // draws over the game on the PC's screen. A step that holds it shows
+        // no kind.
         {
             flag: "IsKeyboardScreenKindType",
             members: ["ScreenKindIndex"],
@@ -1535,9 +1793,9 @@
                 row.appendChild(tag(fixedCombo(src, a, "ScreenKindIndex", [
                     { text: SW.KeyboardScreens_Kind_Monochrome },
                     { text: SW.KeyboardScreens_Kind_Color },
-                    { text: SW.KeyboardScreens_Kind_Arx },
-                    { text: SW.KeyboardScreens_Kind_Strike7 },
-                    { text: SW.KeyboardScreens_Kind_Overlay }
+                    { leftOut: true },
+                    { leftOut: true },
+                    { leftOut: true }
                 ], { byIndex: true, minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Kind }), 14948));
                 row.appendChild(settingReset(src, a, "ScreenKind", SW.Macro_KeyboardScreen_Kind, 14956));
                 return row;
@@ -1552,8 +1810,14 @@
         // least that offers the profiles' names (ProfileShortcutChoices,
         // 4927-4929), takes a name no profile has yet, and writes
         // ProfileShortcutName when the focus leaves it (pad-kit.js,
-        // editCombo). The reset puts back Specific Profile with no name
+        // editCombo). No change is raised for the names, so the box is asked
+        // to read them as the part is made, where WPF reads them. The reset
+        // puts back Specific Profile with no name
         // (SettingResetCommands.cs 2067-2070).
+        //
+        // Left out, keeping its place so the mode after it keeps its own:
+        // Show or Hide PadForge (PadPage.xaml 14969), since the box has no
+        // window of PadForge's.
         {
             flag: "IsProfileShortcutType",
             members: ["ProfileShortcutModeIndex", "ShowsProfileShortcutName", "ProfileShortcutName", "ProfileShortcutChoices"],
@@ -1564,7 +1828,7 @@
                     { text: SW.Profiles_ShortcutMode_Specific },
                     { text: SW.Profiles_ShortcutMode_Next },
                     { text: SW.Profiles_ShortcutMode_Previous },
-                    { text: SW.Profiles_ShortcutMode_ToggleWindow },
+                    { leftOut: true },
                     { text: SW.Profiles_ShortcutMode_ToggleVCsDisabled }
                 ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ProfileShortcut }), 14964));
                 var name = row.appendChild(tag(K.editCombo(src, a, "ProfileShortcutName", {
@@ -1572,6 +1836,7 @@
                     watch: [a, "ProfileShortcutChoices"],
                     minWidth: 200, label: SW.Profiles_ShortcutMode_Specific, cls: "macro-actions-profile-name"
                 }), 14972));
+                src.reread(a, "ProfileShortcutChoices");
                 showWhile(src, a, "ShowsProfileShortcutName", name);
                 row.appendChild(settingReset(src, a, "ProfileShortcutMode", SW.MacroAction_Type_ProfileShortcut, 14976));
                 return row;
@@ -1597,38 +1862,51 @@
                 return row;
             }
         },
-        // StepFieldsScreenOverlayTarget (14996-15003), for Show Keyboard
-        // Screen and Keyboard Screen Mode with the Screen Overlay kind, Toggle
-        // Screen Overlay and Pan Keyboard Screen Picture
-        // (IsScreenOverlayTargetType, MacroItem.cs 3523): Every Overlay and
-        // the overlays by number (KeyboardScreenService.cs 1198-1203), 180
-        // wide at the least and sized to its items, writing
-        // ScreenOverlayNumber, which the setter holds to 0 through 8
-        // (MacroItem.cs 5235-5245, KeyboardScreenInfo.cs 21). The language
-        // changing makes the list again (MacroItem.cs 2939-2955). The reset
-        // puts back Every Overlay, 0 (SettingResetCommands.cs 2078-2082).
+        // Left out, since each names a window PadForge draws over the game
+        // on the PC's screen, and the box runs no game:
+        // StepFieldsScreenOverlayTarget (PadPage.xaml 14996-15003), the
+        // Screen Overlay that Toggle Screen Overlay, Pan Keyboard Screen
+        // Picture and a keyboard screen step of the Screen Overlay kind name
+        // (IsScreenOverlayTargetType, MacroItem.cs 3523-3525), and
+        // StepFieldsTouchControllerPad (15017-15032), for Show Touch
+        // Controller Pad. The box's type list leaves out Toggle Touchpad
+        // Overlay, Toggle Screen Overlay, Toggle Touch Controller, Show Touch
+        // Controller Pad and Touch Controller While Held (model/PageRoot.cs,
+        // CatalogRoot).
+        //
+        // Left out: StepFieldsCrosshairTarget (PadPage.xaml 15006-15013), for
+        // Toggle
+        // Crosshair, since a crosshair sits over the game on the PC's
+        // display.
+
+        // StepFieldsShowDreamcastScreen (14901-14940), for the
+        // ShowDreamcastScreen type (IsShowDreamcastScreenType, MacroItem.cs
+        // 3497), and StepFieldsShowKeyboardScreen (15036-15076), its shape
+        // (pictureStep).
         {
-            flag: "IsScreenOverlayTargetType",
-            members: ["ScreenOverlayChoices", "ScreenOverlayNumber"],
-            build: function (src, a) {
-                var row = line();
-                row.appendChild(label(SW.Macro_KeyboardScreen_Overlay));
-                row.appendChild(tag(picker(src, a, "ScreenOverlayNumber", {
-                    items: function () { return a.ScreenOverlayChoices; },
-                    minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Overlay,
-                    watch: [a, "ScreenOverlayChoices"]
-                }), 14999));
-                row.appendChild(settingReset(src, a, "ScreenOverlayNumber", SW.Macro_KeyboardScreen_Overlay, 15001));
-                return row;
+            flag: "IsShowDreamcastScreenType",
+            members: ["DreamcastFrames", "CanAddDreamcastFrame", "DreamcastFrameMs", "DreamcastRepeat"],
+            build: function (src, a, pad) {
+                return pictureStep(src, a, pad, {
+                    frames: "DreamcastFrames", can: "CanAddDreamcastFrame", ms: "DreamcastFrameMs", repeat: "DreamcastRepeat",
+                    add: "AddDreamcastFrame_Click", remove: "RemoveDreamcastFrame_Click", filter: SW.DreamcastScreen_PictureFilter,
+                    draw: vmuPicture, hint: SW.MacroAction_ShowDreamcastScreen_Hint,
+                    pf: { add: 14905, reset: 14908, picture: 14918, ms: 14928, msReset: 14930, repeat: 14934, repeatReset: 14935 }
+                });
             }
         },
-        // StepFieldsCrosshairTarget (15006-15013) and
-        // StepFieldsTouchControllerPad (15017-15032) stay off the page:
-        // Toggle Crosshair and Show Touch Controller Pad act on what PadForge
-        // draws on the PC's screen. Show Keyboard
-        // Screen's pictures (StepFieldsShowKeyboardScreen, 15036-15076) wait
-        // for Add Picture, as Show Dreamcast Screen's do.
-        //
+        {
+            flag: "IsShowKeyboardScreenType",
+            members: ["ScreenFrames", "CanAddScreenFrame", "ScreenFrameMs", "ScreenRepeat", "ScreenKind"],
+            build: function (src, a, pad) {
+                return pictureStep(src, a, pad, {
+                    frames: "ScreenFrames", can: "CanAddScreenFrame", ms: "ScreenFrameMs", repeat: "ScreenRepeat",
+                    add: "AddKeyboardScreenFrame_Click", remove: "RemoveKeyboardScreenFrame_Click", filter: SW.KeyboardScreen_PictureFilter,
+                    draw: screenPicture, hint: SW.MacroAction_ShowKeyboardScreen_Hint, keyboard: true,
+                    pf: { add: 15040, reset: 15043, picture: 15053, ms: 15063, msReset: 15065, repeat: 15069, repeatReset: 15070 }
+                });
+            }
+        },
         // StepFieldsKeyboardScreenMode (15079-15102): Show, the modes in
         // their own order, 180 wide at the least and sized to its items,
         // SelectedIndex bound to ScreenModeIndex, so the place is the mode
@@ -1715,7 +1993,7 @@
                 }), 15136));
                 step.appendChild(K.unit(SW.Common_Pixels));
                 step.appendChild(settingReset(src, a, "PanStep", SW.Macro_Pan_Step, 15138));
-                part.appendChild(note(SW.MacroAction_PanKeyboardScreen_Hint));
+                part.appendChild(note(lessRuled(SW.MacroAction_PanKeyboardScreen_Hint)));
                 return part;
             }
         },
@@ -1799,56 +2077,23 @@
         // 19-25), and its boxes (15300-15313) are CycleModeOptions, made
         // once in the Lighting card's order (MacroItem.cs 3765-3790). An
         // option's IsChecked adds its mode to LightbarCycleModesCsv or takes
-        // it out (9231-9254).
+        // it out (9231-9254). Left out: Screen Color's box (3778), whose
+        // mode reads the picture on the PC's display. A cycle that holds it
+        // keeps it.
         {
             flag: "IsLightbarModeCycleType",
             members: ["CycleModeOptions"],
             build: function (src, a) {
                 return modeCycle(src, a, {
                     options: "CycleModeOptions", command: "ResetLightbarCycleModesCommand", words: SW.MacroAction_Type_LightbarModeCycle,
-                    hint: SW.Macro_LightbarCycleModes_Hint, reset: 15295, box: 15308
+                    hint: SW.Macro_LightbarCycleModes_Hint, reset: 15295, box: 15308, leftOut: ["ScreenColor"]
                 });
             }
         },
-        // StepFieldsPointerModeCycle (15318-15342), for the PointerModeCycle
-        // type (IsPointerModeCycleType, MacroItem.cs 3483), a mode cycle's
-        // fields (modeCycle): its reset runs ResetPointerCycleModesCommand
-        // (MacroAction.ResetCollections.cs 27-32), and its boxes
-        // (15327-15340) are PointerCycleModeOptions, the four
-        // PadSetting.PointerMode names, made once (MacroItem.cs 6487-6503).
-        // An option's IsChecked adds its mode to PointerCycleModesCsv or
-        // takes it out (9183-9198).
-        {
-            flag: "IsPointerModeCycleType",
-            members: ["PointerCycleModeOptions"],
-            build: function (src, a) {
-                return modeCycle(src, a, {
-                    options: "PointerCycleModeOptions", command: "ResetPointerCycleModesCommand", words: SW.MacroAction_Type_PointerModeCycle,
-                    hint: SW.Macro_PointerCycleModes_Hint, reset: 15322, box: 15335
-                });
-            }
-        },
-        // StepFieldsPointerModeSet (15346-15363), for the PointerModeSet
-        // type (IsPointerModeSetType, MacroItem.cs 3533): the hint 6 over
-        // the row, then Pointer Mode, 240 wide at the least and sized to its
-        // items, SelectedValue bound to PointerSetMode by each item's Tag,
-        // with its reset. PointerSetMode is a string, a mode's name
-        // (6404-6418). A new step holds Mouse, and the reset puts it back
-        // (SettingResetCommands.cs 1886-1890).
-        {
-            flag: "IsPointerModeSetType",
-            members: ["PointerSetMode"],
-            build: function (src, a) {
-                var part = K.stack();
-                part.appendChild(note(SW.Macro_PointerSetMode_Hint, "macro-actions-row-hint"));
-                var row = part.appendChild(line());
-                row.appendChild(label(SW.Macro_PointerSetModeName));
-                row.appendChild(tag(fixedCombo(src, a, "PointerSetMode", POINTER_MODES,
-                    { minWidth: 240, sizeToItems: true, label: SW.Macro_PointerSetModeName }), 15353));
-                row.appendChild(settingReset(src, a, "PointerSetMode", SW.Macro_PointerSetModeName, 15360));
-                return part;
-            }
-        },
+        // Left out, since each sets how the IR pointer places the pointer on
+        // the PC's screen: StepFieldsPointerModeCycle and
+        // StepFieldsPointerModeSet (PadPage.xaml 15318-15363).
+
         // StepFieldsSwitchLayer (15371-15386), for the SwitchLayer type
         // (IsSwitchLayerType, MacroItem.cs 3487): the hint 6 over the row,
         // then Shift Layer, 240 wide, with its reset. Its items are the
@@ -2020,6 +2265,151 @@
                 return part;
             }
         },
+        // StepFieldsPlaySound (15569-15596), for the PlaySound type
+        // (IsPlaySoundType, MacroItem.cs 3225). Sound File: the step's
+        // SoundFilePath in a TextBox 260 wide, written when it loses the
+        // focus and tipped with the path, then Browse... and Preview, plain
+        // Buttons padded 8,2 with 6 before each, and the reset. Browse...
+        // opens Pick a Sound, or the computer's file picker where PadForge
+        // opens its file dialog (pages/pad-pick-sound.js). Preview plays the
+        // step's sound once on the pad's speakers (PadPage.xaml.cs
+        // 3218-3226). Volume: a Slider from 0 to 100, 180 wide, and its box
+        // in percent, which the setter keeps to 0 through 100 (MacroItem.cs
+        // 4859-4870). Loop Until Stopped: a switch, its tooltip on the label
+        // and on the switch. A new step plays no file, at 100 and once, and
+        // each reset puts its value back (4825, 4856 and 4871,
+        // SettingResetCommands.cs 2012-2024).
+        {
+            flag: "IsPlaySoundType",
+            members: ["SoundFilePath", "SoundVolume", "SoundLoop"],
+            build: function (src, a, pad) {
+                var part = K.stack();
+                var file = part.appendChild(line());
+                file.appendChild(label(SW.Macro_Sound_File_Label));
+                var path = tag(K.textEdit(src, a, "SoundFilePath", {
+                    cls: "macro-actions-text macro-actions-sound-file", label: SW.Macro_Sound_File_Label
+                }), 15573);
+                function tip(v) { path.title = v == null ? "" : String(v); }
+                tip(a.SoundFilePath);
+                src.watch(a, "SoundFilePath", tip);
+                file.appendChild(path);
+                var browse = file.appendChild(tag(soundButton(SW.Macro_Sound_Browse), 15576));
+                browse.addEventListener("click", function () {
+                    if (global.BoxPickSound) global.BoxPickSound.browse(pad, a);
+                });
+                var preview = file.appendChild(tag(soundButton(SW.Macro_Sound_Preview), 15578));
+                preview.addEventListener("click", function () {
+                    if (src.has(pad, "PreviewSoundFile_Click")) src.invoke(pad, "PreviewSoundFile_Click", { $ref: a.$id });
+                });
+                file.appendChild(settingReset(src, a, "SoundFilePath", SW.Macro_Sound_File_Label, 15580));
+                var volume = part.appendChild(line());
+                volume.appendChild(label(SW.Macro_Sound_Volume_Label));
+                volume.appendChild(tag(K.uiSlider(src, a, "SoundVolume", {
+                    min: 0, max: 100, int: true, cls: "macro-actions-slider", label: SW.Macro_Sound_Volume_Label
+                }), 15584));
+                volume.appendChild(tag(K.valueEdit(src, a, "SoundVolume", { int: true, label: SW.Macro_Sound_Volume_Label }), 15586));
+                volume.appendChild(K.unit("%"));
+                volume.appendChild(settingReset(src, a, "SoundVolume", SW.Macro_Sound_Volume_Label, 15588));
+                var loop = part.appendChild(line());
+                loop.appendChild(label(SW.Macro_Sound_Loop, SW.Macro_Sound_Loop_Tooltip));
+                loop.appendChild(tag(K.switchCheck(src, a, "SoundLoop", SW.Macro_Sound_Loop, SW.Macro_Sound_Loop_Tooltip), 15592));
+                loop.appendChild(settingReset(src, a, "SoundLoop", SW.Macro_Sound_Loop, 15594));
+                return part;
+            }
+        },
+        // StepFieldsSoundStop (15599-15605), for the SoundStop type
+        // (IsSoundStopType, MacroItem.cs 3227): the note of what stopping
+        // does.
+        {
+            flag: "IsSoundStopType",
+            members: [],
+            build: function () { return note(SW.MacroAction_SoundStop_Tooltip); }
+        },
+        // StepFieldsAnyAxisValue (15610-15662), for the axis set, hold,
+        // add and latch types (IsAnyAxisValueType): Axis (axisCombo), then
+        // Value in percent, written when its box loses the focus and shown
+        // whole (AxisValuePercent, StringFormat F0). The view model keeps
+        // it to -100 through 100.
+        {
+            flag: "IsAnyAxisValueType",
+            members: ["AxisTarget", "AxisValuePercent", "CarriesPressure"],
+            build: function (src, a) {
+                var part = K.stack();
+                var axis = line();
+                axis.appendChild(label(SW.Macro_Axis));
+                axis.appendChild(axisCombo(src, a, [{ text: SW.Common_None, value: "None" }], 15614));
+                axis.appendChild(settingReset(src, a, "AxisTarget", SW.Macro_Axis, 15646));
+                part.appendChild(axis);
+                var value = line();
+                value.appendChild(label(SW.Macro_AxisValue));
+                value.appendChild(tag(K.valueEdit(src, a, "AxisValuePercent", {
+                    int: true, cls: "macros-field", label: SW.Macro_AxisValue
+                }), 15655));
+                value.appendChild(K.unit("%"));
+                value.appendChild(settingReset(src, a, "AxisValuePercent", SW.Macro_AxisValue, 15657));
+                part.appendChild(value);
+                return part;
+            }
+        },
+        // StepFieldsAxisLatchRelease (15663-15701), for Release Axis
+        // Latches (IsAxisLatchReleaseType): Axis alone, its None read as
+        // All Axes, with the action's note as the ComboBox's ToolTip.
+        {
+            flag: "IsAxisLatchReleaseType",
+            members: ["AxisTarget", "CarriesPressure"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_Axis));
+                row.appendChild(axisCombo(src, a, [{ text: SW.MacroAction_AllAxes, value: "None" }], 15666,
+                    SW.MacroAction_AxisLatchRelease_Tooltip));
+                row.appendChild(settingReset(src, a, "AxisTarget", SW.Macro_Axis, 15699));
+                return row;
+            }
+        },
+        // StepFieldsAxisYieldCapable (15704-15711), for the axis holds
+        // (IsAxisYieldCapableType): Yield to Physical Input, its tooltip
+        // on the label and on the switch.
+        {
+            flag: "IsAxisYieldCapableType",
+            members: ["AxisYieldToPhysical"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_AxisYieldToPhysical, SW.Macro_AxisYieldToPhysical_Tooltip));
+                row.appendChild(tag(K.switchCheck(src, a, "AxisYieldToPhysical", SW.Macro_AxisYieldToPhysical,
+                    SW.Macro_AxisYieldToPhysical_Tooltip), 15707));
+                row.appendChild(settingReset(src, a, "AxisYieldToPhysical", SW.Macro_AxisYieldToPhysical, 15709));
+                return row;
+            }
+        },
+        // StepFieldsAnyWheelTap (15715-15729), for the wheel tap and wheel
+        // latch (IsAnyWheelTapType): Value, the signed tick count in
+        // AxisValue, written when its box loses the focus, then Scroll
+        // Horizontal (WheelHorizontal).
+        {
+            flag: "IsAnyWheelTapType",
+            members: ["AxisValue", "WheelHorizontal"],
+            build: function (src, a) {
+                var part = K.stack();
+                var value = line();
+                value.appendChild(label(SW.Macro_AxisValue));
+                value.appendChild(tag(K.valueEdit(src, a, "AxisValue", {
+                    int: true, cls: "macros-field", label: SW.Macro_AxisValue
+                }), 15719));
+                value.appendChild(settingReset(src, a, "AxisValue", SW.Macro_AxisValue, 15720));
+                part.appendChild(value);
+                var scroll = line();
+                scroll.appendChild(label(SW.Mouse_ScrollH));
+                scroll.appendChild(tag(K.switchCheck(src, a, "WheelHorizontal", SW.Mouse_ScrollH), 15724));
+                scroll.appendChild(settingReset(src, a, "WheelHorizontal", SW.Mouse_ScrollH, 15726));
+                part.appendChild(scroll);
+                return part;
+            }
+        },
+        // Left out: StepFieldsSystemVolume and StepFieldsAppVolume, the axis
+        // that sets the PC's master volume or one program's volume in its
+        // mixer, with the program and the limit (PadPage.xaml 15730-15922),
+        // since both drive the PC's own audio.
+
         // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove
         // and MouseScroll types (IsMouseMoveType, MacroItem.cs 3163): Axis
         // From, 150 wide at the least, then the virtual controller's axis
@@ -2071,6 +2461,28 @@
                 part.appendChild(note(SW.Macro_MouseMoveHint));
                 return part;
             }
+        },
+        // StepFieldsAnyMouseButton (16011-16027), for the mouse button
+        // press, release and latch (IsAnyMouseButtonType): Buttons, the five
+        // buttons in the markup's order and words, each Tag the name of a
+        // MacroMouseButton. The reset puts back Left (SettingResetCommands.cs
+        // 1856-1859).
+        {
+            flag: "IsAnyMouseButtonType",
+            members: ["MouseButton"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_Buttons));
+                row.appendChild(tag(fixedCombo(src, a, "MouseButton", [
+                    { text: SW.Macro_MouseLeft, value: "Left" },
+                    { text: SW.Macro_MouseRight, value: "Right" },
+                    { text: SW.Macro_MouseMiddle, value: "Middle" },
+                    { text: SW.Macro_MouseX1, value: "X1" },
+                    { text: SW.Macro_MouseX2, value: "X2" }
+                ], { minWidth: 120, label: SW.Macro_Buttons }), 16015));
+                row.appendChild(settingReset(src, a, "MouseButton", SW.Macro_Buttons, 16023));
+                return row;
+            }
         }
     ];
 
@@ -2084,8 +2496,22 @@
         // Tooltip, 150 wide at the least, writing Type. It has no name of
         // its own, so it reads as its row's reset names the setting, Type
         // (Common/AccessibleNames.cs 30-33 and 611-625).
+        //
+        // A step can hold a type the box leaves out of its list, as one in
+        // settings brought from a PC does (model/PageRoot.cs, CatalogRoot).
+        // That step's list has the type too, where PadForge's catalog has
+        // it, so the picker shows PadForge's label for it. No other step's
+        // list offers it, and the step's own loses it with the type.
+        function choices() {
+            var offered = K.list(catalog.Choices);
+            if (!K.sent(catalog, "AllChoices")) return offered;
+            var types = offered.map(function (c) { return c && c.Type; });
+            return K.list(catalog.AllChoices).filter(function (c) {
+                return !!c && (c.Type === action.Type || types.indexOf(c.Type) >= 0);
+            });
+        }
         row.appendChild(tag(picker(fsrc, action, "Type", {
-            items: function () { return catalog.Choices; },
+            items: choices, byValue: true,
             display: "Label", value: "Type", group: "Category", tip: "Tooltip",
             minWidth: 150, label: SW.Macro_ActionType, watch: [catalog, "Choices"]
         }), 16036));
@@ -2093,10 +2519,11 @@
         return row;
     }
 
-    // A part's build(src, action, pad) gets the pad the macro is on, for
-    // the calls a part asks the box to run on the pad's page.
-    function buildFields(step, pad) {
-        var action = step.action, fsrc = new K.Source();
+    // An open step's fields: the Type row, then each part the step's
+    // flags show. A part's build(src, action, pad) gets the pad the macro
+    // is on, for the calls a part asks the box to run on the pad's page.
+    function buildFields(action, pad) {
+        var fsrc = new K.Source();
         var fields = h("div", "macro-actions-fields stack-panel");
         var type = typeRow(fsrc, action);
         if (type) fields.appendChild(type);
@@ -2122,137 +2549,106 @@
             if (p.members) fsrc.watch(action, p.members, sync);
             sync();
         });
-        // StepFields_KeyDown (PadPage.xaml.cs 6896-6905): a key that would
-        // move the list's pick stops at the fields when no field took it.
-        fields.addEventListener("keydown", function (e) {
-            if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(e.key)) e.stopPropagation();
-        });
-        step.fields = fields;
-        step.fsrc = fsrc;
-        step.item.appendChild(fields);
-        if (UI && UI.upgrade) UI.upgrade(fields);
+        return { node: fields, src: fsrc };
     }
 
-    function dropFields(step) {
-        if (!step.fields) return;
-        closeLists(step.fields);
-        step.fsrc.close();
-        step.fields.remove();
-        step.fields = null;
-        step.fsrc = null;
-    }
+    // The list
 
-    // The part
-
-    function mount(host, macro, pad) {
-        if (!host || !macro) return { unmount: function () { } };
-        var src = new K.Source(), steps = new Map(), order = [], dragging = null, gone = false;
-
-        // MacroDoBlock (14244-14246): an EditorBlock, a hairline over it and
-        // 20 at its start, with its head, Do.
-        var block = el("div", "macro-actions-block", null, host);
-        el("div", "macro-actions-head", SW.Macro_Do_Header, block);
-
-        // ActionsList (14255-14265): a PartList of StepItems (App.xaml
-        // 998-1010, PadPage.xaml 184-227), one under the other, with no
-        // scroll view of its own. A ListBox with no name of its own reads
-        // as the label before it, Do (Common/AccessibleNames.cs 85, 360 and
-        // 611-625).
-        var list = el("div", "macro-actions-list", null, block);
+    // A PartList of StepItems (App.xaml 998-1010, PadPage.xaml 184-227),
+    // one under the other, with no scroll view of its own, in parent:
+    // the Do part's steps (ActionsList, 14255-14265) and a menu's cells
+    // (CellsList, 16898-16901), which both lists draw alike. o: {
+    //   owner: the object whose list it is, the ListBox's DataContext;
+    //   items and selected: the members ItemsSource and SelectedItem bind;
+    //   label: the list's name for a screen reader;
+    //   name: the member an item is read by (StepItem 187, CellItem 236);
+    //   head(isrc, item, head): fills an item's head from its
+    //     ItemTemplate and gives back { picked: [buttons shown only on the
+    //     picked item], tabs: [buttons that are Tab stops on it], place(i):
+    //     what the item shows of its place, i from 0 };
+    //   fields(item): the picked item's fields, { node, src }, made when it
+    //     is picked and dropped when it is not (the StepFields template);
+    //   move: for the Do part alone, { can(), run(from, to) }, the drag and
+    //     Alt+Up and Alt+Down of ActionsList's handlers (PadPage.xaml.cs
+    //     6870-6970), which CellsList has none of }.
+    // Gives back { list, close }.
+    function partList(src, parent, o) {
+        var owner = o.owner, steps = new Map(), order = [], dragging = null;
+        var list = el("div", "macro-actions-list", null, parent);
         list.setAttribute("role", "listbox");
-        list.setAttribute("aria-label", SW.Macro_Do_Header);
+        list.setAttribute("aria-label", o.label);
 
-        // Add Action (16192-16201): a QuietTextButton drawn out 14, so its
-        // plus stands at the steps' edge, running AddActionCommand.
-        var add = h("button", "ui-button quiet macro-actions-quiet-text macro-actions-add");
-        add.type = "button";
-        add.setAttribute("aria-label", SW.Macro_AddAction);
-        var plus = pathIcon("M 7,3 L 7,11 M 3,7 L 11,7", 14, 1.3);
-        plus.classList.add("macro-actions-add-plus");
-        add.appendChild(plus);
-        el("span", null, SW.Macro_AddAction, add);
-        K.commandButton(src, add, macro, "AddActionCommand");
-        block.appendChild(add);
+        function items() { return K.list(owner[o.items]); }
+        function picked() { return owner[o.selected]; }
 
-        function actions() { return K.list(macro.Actions); }
-
-        // A step's own button (StepButton, 230-233): a QuietResetButton
-        // that is no Tab stop while its step is not picked.
-        function stepButton(words) {
-            var b = h("button", "ui-button quiet-reset macro-actions-step-button");
-            b.type = "button";
-            b.title = words;
-            b.setAttribute("aria-label", words);
-            b.tabIndex = -1;
-            return b;
+        function makeStep(item) {
+            var isrc = new K.Source();
+            var node = h("div", "macro-actions-step");
+            node.setAttribute("role", "option");
+            node.tabIndex = 0;
+            // The head (199-206): what a press picks and a drag takes hold
+            // of.
+            var head = el("div", "macro-actions-step-head", null, node);
+            head.draggable = canMove();
+            var parts = o.head(isrc, item, head);
+            var step = { item: item, node: node, head: head, parts: parts, src: isrc, fields: null };
+            function named() {
+                var t = item[o.name] == null ? "" : String(item[o.name]);
+                node.setAttribute("aria-label", t);
+            }
+            named();
+            isrc.watch(item, o.name, named);
+            return step;
         }
 
-        function makeStep(action) {
-            var ssrc = new K.Source();
-            var item = h("div", "macro-actions-step");
-            item.setAttribute("role", "option");
-            item.tabIndex = 0;
-            // The head (199-206): what a drag takes hold of.
-            var head = el("div", "macro-actions-step-head", null, item);
-            head.draggable = canMove();
-            // The item's template (16147-16187): the step's number, its words,
-            // and its Duplicate and Remove.
-            var num = el("span", "macro-actions-step-number", null, head);
-            var text = el("span", "macro-actions-step-text", null, head);
-            var dup = stepButton(SW.Common_Duplicate);
-            dup.classList.add("macro-actions-duplicate");
-            // E8C8 at 13 (16166), Copy24 in its place (web/README.md).
-            // E8C8 inks 0.875 by 1 of its em (segmdl2.ttf) and Copy24
-            // 0.668 by 0.832 of its box, so no one size inks both sides
-            // alike: at 16.3 the two ink the same area, 10.9 by 13.6 where
-            // E8C8 inks 11.4 by 13, both centered in their boxes.
-            dup.appendChild(UI.symbol("Copy24", 16.3));
-            K.commandButton(ssrc, dup, macro, "DuplicateActionCommand");
-            head.appendChild(dup);
-            var rem = stepButton(SW.Common_Remove);
-            rem.classList.add("macro-actions-remove");
-            rem.appendChild(pathIcon("M 3.5,3.5 L 10.5,10.5 M 10.5,3.5 L 3.5,10.5", 14, 1.3));
-            K.commandButton(ssrc, rem, macro, "RemoveStepCommand", action);
-            head.appendChild(rem);
-            var step = { action: action, item: item, head: head, num: num, text: text, dup: dup, rem: rem, src: ssrc, fields: null, fsrc: null };
-            function words() {
-                var t = action.DisplayText == null ? "" : String(action.DisplayText);
-                text.textContent = t;
-                // A step is read by what it does (187).
-                item.setAttribute("aria-label", t);
-            }
-            words();
-            ssrc.watch(action, "DisplayText", words);
-            return step;
+        // StepFields_KeyDown (PadPage.xaml.cs 6896-6905), on both lists'
+        // StepFields (16031, 16906): a key that would move the list's pick
+        // stops at the fields when no field took it.
+        function openFields(step) {
+            var f = o.fields(step.item);
+            f.node.addEventListener("keydown", function (e) {
+                if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(e.key)) e.stopPropagation();
+            });
+            step.fields = f;
+            step.node.appendChild(f.node);
+            if (UI && UI.upgrade) UI.upgrade(f.node);
+        }
+
+        function dropFields(step) {
+            if (!step.fields) return;
+            closeLists(step.fields.node);
+            step.fields.src.close();
+            step.fields.node.remove();
+            step.fields = null;
         }
 
         function dropStep(step) {
             dropFields(step);
             step.src.close();
-            step.item.remove();
+            step.node.remove();
         }
 
-        // The steps in the order of Actions, each kept while its action is
-        // in the list, so a step that moves keeps its element and its
-        // focus.
+        // The items in the list's order, each kept while its object is in
+        // the list, so an item that moves keeps its element and its focus.
         function render() {
-            var now = actions().filter(function (a) { return a && typeof a === "object" && a.$id !== undefined; });
+            var now = items().filter(function (a) { return a && typeof a === "object" && a.$id !== undefined; });
             var keep = new Set(now.map(function (a) { return a.$id; }));
             steps.forEach(function (step, id) {
                 if (!keep.has(id)) { dropStep(step); steps.delete(id); }
             });
-            var focused = document.activeElement, refocus = null;
+            var focused = document.activeElement, refocus = null, made = [];
             now.forEach(function (a, i) {
                 var step = steps.get(a.$id);
-                if (!step) { step = makeStep(a); steps.set(a.$id, step); }
-                if (step.item.contains(focused)) refocus = focused;
-                // OneBasedIndexConverter of the item's AlternationIndex
-                // (16156-16159, Converter/OneBasedIndexConverter.cs 16-17).
-                step.num.textContent = String(i + 1);
-                if (list.children[i] !== step.item) list.insertBefore(step.item, list.children[i] || null);
+                if (!step) { step = makeStep(a); steps.set(a.$id, step); made.push(step); }
+                if (step.node.contains(focused)) refocus = focused;
+                if (step.parts.place) step.parts.place(i);
+                if (list.children[i] !== step.node) list.insertBefore(step.node, list.children[i] || null);
             });
+            // An item made here has its shared controls drawn once it
+            // stands in the list.
+            if (UI && UI.upgrade) made.forEach(function (step) { UI.upgrade(step.node); });
             order = now;
-            // A step that moved keeps the focus, brought into view
+            // An item that moved keeps the focus, brought into view
             // (6956-6959).
             if (refocus && document.activeElement !== refocus && document.contains(refocus)) {
                 refocus.focus({ preventScroll: true });
@@ -2261,19 +2657,18 @@
             pick();
         }
 
-        // The picked step is open (216-222): an ember rim, the ember fill on
-        // its head, its fields under the head, Duplicate shown and both its
-        // buttons Tab stops (16181-16185).
+        // The picked item is open (216-222): an ember rim, the ember fill
+        // on its head, its fields under the head, and the buttons its
+        // template shows and makes Tab stops on the picked item alone.
         function pick() {
-            var picked = macro.SelectedAction;
+            var p = picked();
             steps.forEach(function (step) {
-                var on = same(step.action, picked);
-                step.item.setAttribute("aria-selected", on ? "true" : "false");
-                step.item.classList.toggle("picked", on);
-                step.dup.hidden = !on;
-                step.dup.tabIndex = on ? 0 : -1;
-                step.rem.tabIndex = on ? 0 : -1;
-                if (on && !step.fields) buildFields(step, pad);
+                var on = same(step.item, p);
+                step.node.setAttribute("aria-selected", on ? "true" : "false");
+                step.node.classList.toggle("picked", on);
+                (step.parts.picked || []).forEach(function (b) { b.hidden = !on; });
+                (step.parts.tabs || []).forEach(function (b) { b.tabIndex = on ? 0 : -1; });
+                if (on && !step.fields) openFields(step);
                 else if (!on && step.fields) dropFields(step);
             });
         }
@@ -2283,64 +2678,50 @@
             if (!item || item.parentNode !== list) return null;
             for (var i = 0; i < order.length; i++) {
                 var step = steps.get(order[i].$id);
-                if (step && step.item === item) return step;
+                if (step && step.node === item) return step;
             }
             return null;
         }
 
-        function choose(action) {
-            if (!same(macro.SelectedAction, action)) src.set(macro, "SelectedAction", action);
+        function choose(item) {
+            if (!same(picked(), item)) src.set(owner, o.selected, item);
         }
 
-        function focusStep(action) {
-            var step = steps.get(action.$id);
+        function focusStep(item) {
+            var step = steps.get(item.$id);
             if (!step) return;
-            step.item.focus({ preventScroll: true });
-            step.item.scrollIntoView({ block: "nearest" });
+            step.node.focus({ preventScroll: true });
+            step.node.scrollIntoView({ block: "nearest" });
         }
 
-        // Actions.Move (PadPage.xaml.cs 6936, 6979): the box moves the one
-        // step with the list's own Move, so the step keeps its pick and its
-        // bindings, and the list's change comes back. Actions has no
-        // setter, so the page asks with the call op, and only once the
-        // macro lists the call among the calls it takes ("$calls") and the
-        // model can send one. Until then no drag starts and Alt+Up and
-        // Alt+Down do nothing.
-        function canMove() {
-            var m = model();
-            return K.list(macro.$calls).indexOf("Actions.Move") >= 0 && !!m && typeof m.call === "function";
-        }
+        function canMove() { return !!o.move && o.move.can(); }
 
-        function move(from, to) {
-            if (canMove()) model().call(macro, "Actions.Move", from, to);
-        }
-
-        // A control inside a step takes its own press: a ButtonBase, a
+        // A control inside an item takes its own press: a ButtonBase, a
         // TextBox, a ComboBox and the other controls mark it handled, and
-        // the step never sees it (wpf ListBoxItem.cs 241-249).
+        // the item never sees it (wpf ListBoxItem.cs 241-249).
         var CONTROL = "button, input, select, textarea, label, a[href], [tabindex], [contenteditable]";
         function takenByControl(step, node) {
             var c = node && node.closest ? node.closest(CONTROL) : null;
-            return !!c && c !== step.item && step.item.contains(c);
+            return !!c && c !== step.node && step.node.contains(c);
         }
 
-        // A step the keys or the pointer go to takes the focus, and the
+        // An item the keys or the pointer go to takes the focus, and the
         // pick unless Ctrl is held (ListBox.FocusItem and
         // MakeKeyboardSelection, ListBox.cs 898-913 and 970-980).
         var quiet = false;
-        function navigate(action, ctrl) {
-            if (!ctrl) choose(action);
+        function navigate(item, ctrl) {
+            if (!ctrl) choose(item);
             quiet = true;
-            focusStep(action);
+            focusStep(item);
             quiet = false;
         }
 
-        // A press on a step with the left or the right button gives it the
-        // focus and the pick, and a press with Ctrl on the picked step
-        // takes the pick away (ListBoxItem.cs 241-273, ListBox.cs
-        // 691-716). A left press on the head may start a drag
+        // A press on an item with the left or the right button gives it
+        // the focus and the pick, and a press with Ctrl on the picked item
+        // takes the pick away (ListBoxItem.cs 241-274, ListBox.cs
+        // 691-716). With move, a left press on the head may start a drag
         // (PadPage.xaml.cs 6870-6893). Any other left press holds the list
-        // until the button comes up, and the pointer goes to each step it
+        // until the button comes up, and the pointer goes to each item it
         // enters meanwhile (ListBox.cs 691-699 and 761-767, ListBoxItem.cs
         // 280-294).
         var pressedHead = null, holding = false;
@@ -2350,7 +2731,7 @@
             if (e.button !== 0 && e.button !== 2) return;
             var step = stepOf(e.target);
             if (!step || takenByControl(step, e.target)) return;
-            if (e.button === 0 && step.head.contains(e.target)) {
+            if (e.button === 0 && o.move && step.head.contains(e.target)) {
                 pressedHead = step;
                 // A drag starts from this press only while the box takes
                 // the move.
@@ -2358,32 +2739,32 @@
             } else if (e.button === 0) {
                 holding = true;
             }
-            if (!same(macro.SelectedAction, step.action)) choose(step.action);
-            else if (e.ctrlKey) src.set(macro, "SelectedAction", null);
+            if (!same(picked(), step.item)) choose(step.item);
+            else if (e.ctrlKey) src.set(owner, o.selected, null);
         });
         list.addEventListener("mouseover", function (e) {
             if (!holding) return;
             if (!(e.buttons & 1)) { holding = false; return; }
             var step = stepOf(e.target);
-            if (step && !step.item.contains(e.relatedTarget)) navigate(step.action, e.ctrlKey);
+            if (step && !step.node.contains(e.relatedTarget)) navigate(step.item, e.ctrlKey);
         });
         src.listen(document, "mouseup", function (e) { if (e.button === 0) holding = false; }, true);
 
-        // The focus the keys bring to a step from inside the list brings
+        // The focus the keys bring to an item from inside the list brings
         // the pick with it (ListBox.cs 575-603), so Tab and Shift+Tab pick
-        // each step they reach from the one before.
+        // each item they reach from the one before.
         src.keyboardLast();
         list.addEventListener("focusin", function (e) {
             var step = stepOf(e.target);
-            if (quiet || !step || e.target !== step.item || !src.keyboardLast()) return;
-            if (e.relatedTarget && list.contains(e.relatedTarget)) choose(step.action);
+            if (quiet || !step || e.target !== step.node || !src.keyboardLast()) return;
+            if (e.relatedTarget && list.contains(e.relatedTarget)) choose(step.item);
         });
 
-        // The drag (6907-6938): a step taken by its head and dropped on
-        // another moves there, or to the end when dropped between steps.
-        // Drag and drop draws no picture of the step, as WPF's drag draws
-        // none: the drag's picture is a blank element, on the page only
-        // while the drag starts.
+        // The drag (6907-6938), with move: an item taken by its head and
+        // dropped on another moves there, or to the end when dropped
+        // between items. Drag and drop draws no picture of the item, as
+        // WPF's drag draws none: the drag's picture is a blank element, on
+        // the page only while the drag starts.
         var blank = null;
         function dropBlank() {
             if (blank) { blank.remove(); blank = null; }
@@ -2391,9 +2772,9 @@
         list.addEventListener("dragstart", function (e) {
             var step = stepOf(e.target);
             if (!step || step !== pressedHead || e.target !== step.head || !canMove()) { e.preventDefault(); return; }
-            dragging = step.action;
+            dragging = step.item;
             e.dataTransfer.effectAllowed = "move";
-            e.dataTransfer.setData("text/x-padforge-macro-action", String(step.action.$id));
+            e.dataTransfer.setData("text/x-padforge-macro-action", String(step.item.$id));
             dropBlank();
             blank = h("span", "macro-actions-drag-image");
             document.body.appendChild(blank);
@@ -2410,20 +2791,20 @@
             e.preventDefault();
             var from = indexOf(order, dragging);
             var target = stepOf(e.target);
-            var to = target ? indexOf(order, target.action) : order.length - 1;
+            var to = target ? indexOf(order, target.item) : order.length - 1;
             var moved = dragging;
             dragging = null;
             if (from < 0 || to < 0 || to === from) return;
-            move(from, to);
+            o.move.run(from, to);
             choose(moved);
         });
         list.addEventListener("dragend", function () { dragging = null; pressedHead = null; });
 
-        // Whether the open step's fields hold a control the focus can
+        // Whether the open item's fields hold a control the focus can
         // reach.
         function fieldsHoldControl(step) {
             if (!step.fields) return false;
-            var all = step.fields.querySelectorAll("button, input, select, textarea, [tabindex]");
+            var all = step.fields.node.querySelectorAll("button, input, select, textarea, [tabindex]");
             for (var i = 0; i < all.length; i++) {
                 var c = all[i];
                 if (!c.disabled && c.tabIndex >= 0 && c.getClientRects().length) return true;
@@ -2431,30 +2812,30 @@
             return false;
         }
 
-        // The keys (ListBox.OnKeyDown, wpf ListBox.cs 305-500, and
-        // ActionsList_PreviewKeyDown, PadPage.xaml.cs 6943-6970). Up and
-        // Down go to the step before or after, Home and PageUp to the
-        // first, End and PageDown to the last: the list has no scroll
-        // view, so a page is the whole list (ItemsControl.cs 2747-2850).
-        // Up past the first and Down past the last leave the key to the
-        // page. Down from one of the open step's buttons goes to the step
-        // itself, since the nearest control that way is in its fields
-        // (ItemsControl.cs 1919-2143). Space on a step gives it the pick,
-        // and with Ctrl takes the pick from the picked step. Alt+Up and
-        // Alt+Down move the picked step one place while the step itself
-        // has the focus, and it keeps the focus.
+        // The keys (ListBox.OnKeyDown, wpf ListBox.cs 305-500, and, with
+        // move, ActionsList_PreviewKeyDown, PadPage.xaml.cs 6943-6970). Up
+        // and Down go to the item before or after, Home and PageUp to the
+        // first, End and PageDown to the last: the list has no scroll view,
+        // so a page is the whole list (ItemsControl.cs 2747-2853). Up past
+        // the first and Down past the last leave the key to the page. Down
+        // from one of the open item's buttons goes to the item itself,
+        // since the nearest control that way is in its fields
+        // (ItemsControl.cs 1919-2143). Space on an item gives it the pick,
+        // and with Ctrl takes the pick from the picked item. With move,
+        // Alt+Up and Alt+Down move the picked item one place while the item
+        // itself has the focus, and it keeps the focus.
         list.addEventListener("keydown", function (e) {
             var step = stepOf(e.target);
-            if (!step || (step.fields && step.fields.contains(e.target))) return;
-            var onItem = e.target === step.item;
-            if (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+            if (!step || (step.fields && step.fields.node.contains(e.target))) return;
+            var onItem = e.target === step.node;
+            if (o.move && e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
                 if (!onItem) return;
                 e.preventDefault();
-                var picked = indexOf(order, macro.SelectedAction);
-                var to = picked + (e.key === "ArrowUp" ? -1 : 1);
-                if (!canMove() || picked < 0 || to < 0 || to >= order.length) return;
-                var moving = order[picked];
-                move(picked, to);
+                var at0 = indexOf(order, picked());
+                var to = at0 + (e.key === "ArrowUp" ? -1 : 1);
+                if (!canMove() || at0 < 0 || to < 0 || to >= order.length) return;
+                var moving = order[at0];
+                o.move.run(at0, to);
                 choose(moving);
                 return;
             }
@@ -2462,12 +2843,12 @@
             // 391-438).
             if (e.key === " " && onItem && !(e.altKey && !e.ctrlKey) && !e.metaKey) {
                 e.preventDefault();
-                if (e.ctrlKey && same(macro.SelectedAction, step.action)) src.set(macro, "SelectedAction", null);
-                else choose(step.action);
+                if (e.ctrlKey && same(picked(), step.item)) src.set(owner, o.selected, null);
+                else choose(step.item);
                 return;
             }
             if (e.altKey || e.metaKey) return;
-            var at = indexOf(order, step.action);
+            var at = indexOf(order, step.item);
             var next = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, PageUp: 0, End: order.length - 1, PageDown: order.length - 1 }[e.key];
             if (next === undefined) return;
             if (e.key === "ArrowDown" && !onItem && fieldsHoldControl(step)) next = at;
@@ -2476,23 +2857,116 @@
             navigate(order[next], e.ctrlKey);
         });
 
-        src.watch(macro, "Actions", render);
-        src.watch(macro, "SelectedAction", pick);
+        src.watch(owner, o.items, render);
+        src.watch(owner, o.selected, pick);
         render();
+
+        function close() {
+            steps.forEach(dropStep);
+            steps.clear();
+            closeLists(list);
+            dropBlank();
+            list.remove();
+        }
+        return { list: list, close: close };
+    }
+
+    // A step's own button, or a cell's (StepButton, 230-233): a
+    // QuietResetButton that is no Tab stop while its item is not picked.
+    function stepButton(words) {
+        var b = h("button", "ui-button quiet-reset macro-actions-step-button");
+        b.type = "button";
+        b.title = words;
+        b.setAttribute("aria-label", words);
+        b.tabIndex = -1;
+        return b;
+    }
+
+    // The part
+
+    function mount(host, macro, pad) {
+        if (!host || !macro) return { unmount: function () { } };
+        var src = new K.Source(), gone = false;
+
+        // MacroDoBlock (14244-14246): an EditorBlock, a hairline over it and
+        // 20 at its start, with its head, Do.
+        var block = el("div", "macro-actions-block", null, host);
+        el("div", "macro-actions-head", SW.Macro_Do_Header, block);
+
+        // ActionsList (14255-14265). A ListBox with no name of its own
+        // reads as the label before it, Do (Common/AccessibleNames.cs 85,
+        // 360 and 611-625). Each step is read by what it does (187).
+        var steps = partList(src, block, {
+            owner: macro, items: "Actions", selected: "SelectedAction", label: SW.Macro_Do_Header, name: "DisplayText",
+            // The item's template (16147-16187): the step's number, its
+            // words, and its Duplicate and Remove. The open step has
+            // Duplicate, and both its buttons are Tab stops (16181-16185).
+            head: function (isrc, action, head) {
+                var num = el("span", "macro-actions-step-number", null, head);
+                var text = el("span", "macro-actions-step-text", null, head);
+                var dup = stepButton(SW.Common_Duplicate);
+                dup.classList.add("macro-actions-duplicate");
+                // E8C8 at 13 (16166), Copy24 in its place. E8C8 inks 0.875
+                // by 1 of its em (segmdl2.ttf) and Copy24 0.668 by 0.832 of
+                // its box, so no one size inks both sides alike: at 16.3
+                // the two ink the same area, 10.9 by 13.6 where E8C8 inks
+                // 11.4 by 13, both centered in their boxes.
+                dup.appendChild(UI.symbol("Copy24", 16.3));
+                K.commandButton(isrc, dup, macro, "DuplicateActionCommand");
+                head.appendChild(dup);
+                var rem = stepButton(SW.Common_Remove);
+                rem.classList.add("macro-actions-remove");
+                rem.appendChild(pathIcon("M 3.5,3.5 L 10.5,10.5 M 10.5,3.5 L 3.5,10.5", 14, 1.3));
+                K.commandButton(isrc, rem, macro, "RemoveStepCommand", action);
+                head.appendChild(rem);
+                function words() { text.textContent = action.DisplayText == null ? "" : String(action.DisplayText); }
+                words();
+                isrc.watch(action, "DisplayText", words);
+                return {
+                    picked: [dup], tabs: [dup, rem],
+                    // OneBasedIndexConverter of the item's AlternationIndex
+                    // (16156-16159, Converter/OneBasedIndexConverter.cs
+                    // 16-17).
+                    place: function (i) { num.textContent = String(i + 1); }
+                };
+            },
+            fields: function (action) { return buildFields(action, pad); },
+            // Actions.Move (PadPage.xaml.cs 6936, 6979): the box moves the
+            // one step with the list's own Move, so the step keeps its pick
+            // and its bindings, and the list's change comes back. Actions
+            // has no setter, so the page runs the macro's command
+            // Actions.Move with the two places, { From, To }, while the
+            // macro lists it among its $commands. Until then no drag starts
+            // and Alt+Up and Alt+Down do nothing.
+            move: {
+                can: function () { return src.has(macro, "Actions.Move"); },
+                run: function (from, to) { if (src.has(macro, "Actions.Move")) src.invoke(macro, "Actions.Move", { From: from, To: to }); }
+            }
+        });
+
+        // Add Action (16192-16201): a QuietTextButton drawn out 14, so its
+        // plus stands at the steps' edge, running AddActionCommand.
+        var add = h("button", "ui-button quiet macro-actions-quiet-text macro-actions-add");
+        add.type = "button";
+        add.setAttribute("aria-label", SW.Macro_AddAction);
+        var plus = pathIcon("M 7,3 L 7,11 M 3,7 L 11,7", 14, 1.3);
+        plus.classList.add("macro-actions-add-plus");
+        add.appendChild(plus);
+        el("span", null, SW.Macro_AddAction, add);
+        K.commandButton(src, add, macro, "AddActionCommand");
+        block.appendChild(add);
         if (UI && UI.upgrade) UI.upgrade(block);
 
         function unmount() {
             if (gone) return;
             gone = true;
-            steps.forEach(dropStep);
-            steps.clear();
+            steps.close();
             closeLists(block);
             src.close();
-            dropBlank();
             block.remove();
         }
         return { unmount: unmount };
     }
 
-    global.BoxMacroActions = { mount: mount };
+    global.BoxMacroActions = { mount: mount, picker: picker, lessRuled: lessRuled, partList: partList, stepButton: stepButton, pathIcon: pathIcon };
 })(window);

@@ -1,0 +1,72 @@
+/* The Controller Screen dialog (Views/FlydigiScreenDialog.xaml,
+   pages/devices-flydigi.js) in the shared window, 560 wide (Dialogs.xaml
+   682). The grid (26-30): the preview's 322, 20, and the rows at 300 at
+   the least (44), cut at the body's 516 as WPF cuts them
+   (FrameworkElement.cs 4597-4600). */
+.fs-dialog .fs-body {
+    display: grid;
+    grid-template-columns: 322px 20px minmax(300px, 1fr);
+    align-items: start;
+    overflow: hidden;
+}
+/* The preview's frame (33-34): 322 by 162, at the top left, corners 6,
+   black inside an edge of 1 in the pill line. */
+.fs-dialog .fs-preview {
+    box-sizing: border-box;
+    width: 322px;
+    height: 162px;
+    border-radius: 6px;
+    background: #000000;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    overflow: hidden;
+}
+/* Its picture (35-41): 320 by 160, scaled nearest neighbor, clipped to
+   corners of 5. */
+.fs-dialog .fs-preview-image { display: block; width: 320px; height: 160px; border-radius: 5px; image-rendering: pixelated; }
+.fs-dialog .fs-preview-image[hidden] { display: none; }
+.fs-dialog .fs-column { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.fs-dialog .fs-column > .setting-row { align-self: stretch; }
+/* The rows' labels (46-48 and 56-58): 50 wide at the least, 10 before the
+   list, in the primary text. */
+.fs-dialog .fs-label { flex: none; min-width: 50px; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); }
+/* DialogSelect (Dialogs.xaml 180-186), which fills the row's rest
+   (SettingRow.Fills). */
+.fs-dialog .fs-select { flex: 1 1 auto; min-width: 0; }
+/* DialogNote (Dialogs.xaml 147-151): 13 in the tertiary text, wrapping,
+   with each note's margin (53, 78, 79 and 82-83). */
+.fs-dialog .fs-note { align-self: stretch; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.fs-dialog .fs-note:empty { display: none; }
+.fs-dialog .fs-hint { margin: 4px 0 8px; }
+.fs-dialog .fs-size { margin-top: 8px; }
+.fs-dialog .fs-model { margin-top: 4px; }
+.fs-dialog .fs-status { margin-top: 6px; }
+/* Choose Picture (64-66), the profile's Choose Picture (71-72), 300 wide at
+   the most with its words cut short (FlydigiScreenDialog.xaml.cs 69), and
+   Remove Profile Picture (73-75): each a DialogButton (Dialogs.xaml 32-40)
+   at the left, 4 over and under. */
+.fs-dialog .ui-button.fs-choose-profile { max-width: 300px; }
+.fs-dialog .fs-choose-profile-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fs-dialog .ui-button.fs-button { margin: 4px 0; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+.fs-dialog .ui-button.fs-button[hidden] { display: none; }
+/* The send's bar (80-81, wpfui ProgressBar.xaml 10-58): 4 tall, 12 under
+   what is over it, the track and the indicator each 1 in. */
+.fs-dialog .fs-progress { position: relative; align-self: stretch; box-sizing: border-box; height: 4px; margin-top: 12px; }
+.fs-dialog .fs-progress[hidden] { display: none; }
+.fs-dialog .fs-progress::before {
+    content: "";
+    position: absolute;
+    inset: var(--Hairline);
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--ProgressBarBorderBrush);
+    border-radius: 1.5px;
+    background: var(--ProgressBarBackground);
+}
+.fs-dialog .fs-progress-fill {
+    position: absolute;
+    inset-inline-start: var(--Hairline);
+    top: var(--Hairline);
+    bottom: var(--Hairline);
+    width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));
+    border-radius: 2px;
+    background: var(--EmberBrush);
+}

@@ -1,2 +1,883 @@
-/* Profiles's own styles. The page shows its frame and title alone, from
-   shell/shell.css (.page-column, .page-title). */
+/* The Profiles page's styles (Views/ProfilesPage.xaml, bb59658c8). The
+   colors are the shared keys (shell/shell.css). Text the page does not
+   size is the window's 13 (MainWindow.xaml 3) on its face's own line
+   spacing, as pages/pad-kit.css sets it. */
+.pr-page { color: var(--TextFillColorPrimaryBrush); font-size: 13px; line-height: normal; }
+.pr-page [hidden], .pr-menu-popup [hidden] { display: none !important; }
+
+/* ProfilesHead (204-234): a FlexLinePanel with 12 between its parts and
+   between its lines. The title's block keeps its basis of 240 and takes
+   the rest of the line, a part alone on a narrower line takes the line's
+   width, and the buttons stand at the line's top. The subtitle is 13 on
+   18.85 in the tertiary text, 2 under the title. New Profile stands 12
+   after Get Profiles (225). */
+.pr-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.pr-head > * { flex: 0 1 auto; min-width: 0; }
+.pr-head > .pr-titles { flex: 1 1 240px; }
+.pr-subtitle { margin-top: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
+.pr-head-buttons { display: flex; align-items: flex-start; }
+.pr-new { margin-inline-start: 12px; }
+
+/* ProfileGridHost (245-299), 20 under the head: a TileGridPanel of equal
+   columns 470 wide at the least with 16 between, a card keeping its
+   column's width in a row that is not full (Controls/TileGridPanel.cs
+   76-86). pages/profiles.js sets --cols. Every card of a row is as tall
+   as the row's tallest. */
+.pr-drop-host { position: relative; margin-top: 20px; }
+.pr-cards { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); gap: 16px; }
+/* The drop tile (255-286), after the cards: as tall as the cards of its
+   line and 190 at the least, corners 12, clear at rest and the card fill
+   under the pointer, a dashed line of 1 in DashLineBrush, 4 on and 3 off,
+   and in its middle, 16 in, the download line in the secondary text, the
+   words at 14 in SemiBold 6 under it and the kinds at 13 in the tertiary
+   text 6 under them, centered and wrapping. */
+.pr-tile-cell { display: flex; min-height: 190px; }
+.pr-drop-tile {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: transparent;
+    cursor: pointer;
+}
+.pr-drop-tile:hover { background: var(--CardBackgroundFillColorDefaultBrush); }
+.pr-drop-tile > svg.pr-tile-dash {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: var(--DashLineBrush);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
+}
+.pr-tile-middle { position: relative; display: flex; flex-direction: column; align-items: center; margin: 16px; text-align: center; }
+.pr-tile-middle > svg { color: var(--TextFillColorSecondaryBrush); }
+.pr-tile-words { margin-top: 6px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; overflow-wrap: break-word; }
+.pr-tile-kinds { margin-top: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* ProfileDropOverlay (512-519), while a file is dragged over the cards:
+   over them all and taking no pointer, a rectangle with corners 12, the
+   cold wash inside a cold dashed line 1.5 thick (pages/profiles.js draws
+   it), and in its middle the words at 12 in the cold color. */
+.pr-drop-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+.pr-drop-overlay > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: var(--ColdInput14Brush);
+    stroke: var(--ColdBrush);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4.5;
+}
+.pr-drop-overlay > span { position: relative; color: var(--ColdBrush); font-size: 12px; white-space: nowrap; }
+
+/* A profile's card (314-326): corners 12, the card's fill inside one
+   hairline, which is ember on the active card. Its light (ActiveLight,
+   333-334) is a Halo of 42.5 at 0.075 with a rim of 0.18, drawn outside
+   the card's outline (Controls/Halo.cs 314-393): the rim a ring of 1 just
+   outside it, and the glow a soft shadow at twice the halo's strength, as
+   Home draws its cards' (home.css, .home-card.forging; Halo.cs 21-24). The
+   light comes on and goes off over a fifth of a second (Halo.cs 37-38). */
+.pr-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 12px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+    transition: box-shadow var(--HaloFade);
+}
+.pr-card.active {
+    border-color: var(--EmberRingBrush);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--EmberColor) 18%, transparent), 0 0 42.5px color-mix(in srgb, var(--EmberColor) 15%, transparent);
+}
+/* ActiveWash (335-343): Ember21Color in the upper start corner, clear at
+   0.62 of an ellipse 0.9 of the card wide and 1.2 tall, inside the
+   border with corners 11, on the active card. */
+.pr-wash {
+    position: absolute;
+    inset: 0;
+    display: none;
+    border-radius: 11px;
+    background: radial-gradient(90% 120% at 0% 0%, var(--Ember21Color) 0%, var(--Ember00Color) 62%);
+    pointer-events: none;
+}
+.pr-card.active .pr-wash { display: block; }
+
+/* CardRows (354): 20 at the start, 18 over, 12 at the end and 14 under,
+   over the wash. */
+.pr-card-rows { position: relative; flex: 1 1 auto; display: flex; min-width: 0; margin-block: 18px 14px; margin-inline: 20px 12px; }
+
+/* The name's block (424-501): the name's line, the game line 6 under it,
+   No controllers 8 under that, and the foot at the block's foot. */
+.pr-card-main { flex: 1 1 0px; display: flex; flex-direction: column; min-width: 0; }
+.pr-name-line { display: flex; align-items: center; align-self: flex-start; max-width: 100%; min-width: 0; }
+/* The name (443-444): HeroCardTitle (ControllerIcons.xaml 231-237), 18
+   SemiBold in the display face on 26.1, which trims. */
+.pr-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 18px/26.1px var(--DisplayFontFamily);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* Built-in (438-442): SmallTag (48-56), 7 at its sides and 1 over and
+   under, corners 5 in one light steel line, 12 on 15.95 in the tertiary
+   text, 10 after the name. */
+.pr-tag {
+    flex: none;
+    margin-inline-start: 10px;
+    padding: 1px 7px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 5px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    line-height: 15.95px;
+}
+
+/* No controllers (479-482): NoSlotsChip (34-44), a pill 26 tall with
+   corners 13 and 9 at its sides, the band's fill in one light steel line,
+   12 in the sub row's text, 8 under the game line. */
+.pr-no-slots {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    box-sizing: border-box;
+    height: 26px;
+    margin-top: 8px;
+    padding: 0 9px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 13px;
+    background: var(--SteelBandBrush);
+    color: var(--SubRowTextBrush);
+    font-size: 12px;
+}
+.pr-fill { flex: 1 1 auto; }
+
+/* The foot (486-500): 14 under the rest and 32 tall at the least. Active
+   is the flame at 16 and the word 8 after it, 14 SemiBold in the hot
+   ember. Load is a button 32 tall at the least with 14 at its sides. */
+.pr-foot { display: flex; align-items: center; min-height: 32px; margin-top: 14px; }
+.pr-active { display: flex; align-items: center; }
+.pr-active > span { margin-inline-start: 8px; color: var(--EmberHotBrush); font-size: 14px; font-weight: 600; }
+.pr-foot > .pr-load { min-height: 32px; }
+
+/* The row of pictures (414-422): 18 after the name's block, at the
+   card's top, 10 between the pictures (Controls/StillRowPanel.cs 32-34).
+   pages/profiles.js sizes each picture. */
+.pr-stills { flex: none; display: flex; align-self: flex-start; gap: 10px; margin-inline-start: 18px; }
+.pr-still { flex: none; display: flex; flex-direction: column; min-width: 0; }
+.pr-stage-box { position: relative; }
+/* The stage (69-113): corners 10, the steel ground inside its pane's
+   line, which is the soft ember ring on the active card (150). */
+.pr-stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--SteelPaneLineBrush);
+    border-radius: 10px;
+    background: var(--SteelGroundBrush);
+}
+.pr-card.active .pr-stage { border-color: var(--EmberRingSoftBrush); }
+.pr-floor, .pr-cool { position: absolute; inset: 0; pointer-events: none; }
+/* FloorLight (75-82): Ember8CColor from under the floor's middle, clear at
+   0.72 of an ellipse 0.8 of the stage wide and 0.62 tall, on the active
+   card. */
+.pr-floor { display: none; background: radial-gradient(80% 62% at 50% 112%, var(--Ember8CColor) 0%, var(--Ember00Color) 72%); }
+.pr-card.active .pr-floor { display: block; }
+/* The cool light (86-93): #2996AACD behind the picture, clear at 0.72 of
+   an ellipse 0.58 of the stage wide and 0.62 tall. */
+.pr-cool { background: radial-gradient(58% 62% at 50% 40%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 72%); }
+/* The controller's picture (94-96): whole in a room 8 from the stage's
+   sides and 6 from its top and foot, in the middle. */
+.pr-picture {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    width: calc(100% - 16px);
+    height: calc(100% - 12px);
+    object-fit: contain;
+    pointer-events: none;
+}
+/* The type's symbol (99-110), centered, in the secondary text. */
+.pr-symbol {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--TextFillColorSecondaryBrush);
+}
+/* Open (116-121): a clear ClickBorder over the stage with corners 10 and
+   the hand pointer. */
+.pr-open { position: absolute; inset: 0; border-radius: 10px; cursor: pointer; }
+
+/* Under the stage (125-143): 6 down and centered, the type's symbol at 12
+   on its tile of 20 with corners 6, the raised steel with the sub row's
+   text or, on the active card, ember with its ink (153-154), then the
+   type's name 7 after it, 13, which trims, and the number 5 after that,
+   13 in even figures in the secondary text. */
+.pr-still-label { display: flex; align-items: center; align-self: center; max-width: 100%; margin-top: 6px; font-size: 13px; }
+.pr-tile {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--SteelLiftBrush);
+    color: var(--SubRowTextBrush);
+}
+.pr-card.active .pr-tile { background: var(--EmberBrush); color: var(--EmberInkBrush); }
+.pr-type-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-inline-start: 7px;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pr-number { flex: none; margin-inline-start: 5px; color: var(--TextFillColorSecondaryBrush); font-variant-numeric: tabular-nums; }
+
+/* The count of the pictures left out (392-410): 12 in the tertiary text,
+   8 after the row, centered on the pictures with 26 under it. */
+.pr-more-count { flex: none; align-self: center; margin-block: 0 26px; margin-inline: 8px 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+
+/* More (355-356): CardIconButton (App.xaml 992-995), the quiet reset's
+   32 with the glyph in the secondary text, 6 after the count, at the
+   end's foot. */
+.pr-card-rows > .pr-more { flex: none; align-self: flex-end; margin-inline-start: 6px; color: var(--TextFillColorSecondaryBrush); }
+
+/* UiContextMenu (Wpf.Ui Controls/ContextMenu/ContextMenu.xaml, App.xaml
+   1565-1567), a card's More menu, as pages/pad-macros.css draws the
+   macros' one. Its popup is the menu with 30 around it
+   (EffectThicknessDecorator.cs), which holds the shadow and clips the
+   menu's opening slide. The menu is 140 wide at the least, 3 inside its
+   edge over and under, an edge of 1 in the flyout's stroke with corners
+   of 8, on the pinned menu fill (#141B28, EmberTheme.cs 396), in the
+   primary text in the body face at 12, the size of a popup that inherits
+   none (SystemFonts.MessageFontSize). Its shadow is 20 soft and 10 under
+   it, #202020 at 0.135. It opens with a slide from 90 above over 0.167
+   seconds on a circle's ease out. */
+.pr-menu-popup {
+    position: fixed;
+    z-index: 1000;
+    padding: 30px;
+    overflow: hidden;
+    pointer-events: none;
+}
+.pr-menu {
+    box-sizing: border-box;
+    min-width: 140px;
+    padding: 3px 0;
+    border: var(--Hairline) solid var(--SurfaceStrokeColorFlyout);
+    border-radius: 8px;
+    background: var(--ContextMenuBackground, #141B28);
+    box-shadow: 0 10px 20px rgba(32, 32, 32, 0.135);
+    color: var(--TextFillColorPrimaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 12px;
+    line-height: normal;
+    outline: none;
+    pointer-events: auto;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.pr-menu.opening { animation: pr-menu-open 0.167s cubic-bezier(0, 0.55, 0.45, 1); }
+@keyframes pr-menu-open {
+    from { transform: translateY(-90px); }
+    to { transform: none; }
+}
+/* An item (Wpf.Ui Controls/Menu/MenuItem.xaml 245-345): 4 in from the
+   menu's sides and 1 over and under, corners of 4, its words 8 and 6
+   inside. Highlighted, by the pointer or the keys, it takes the subtle
+   secondary fill, and pressed the subtle tertiary fill (#0AFFFFFF, wpfui
+   Dark.xaml 54) with the secondary text. Disabled, its words take the
+   disabled text color and it takes no pointer. Delete's own Foreground,
+   DangerInkBrush (384), outranks the triggers in every state. */
+.pr-menu-item {
+    margin: 1px 4px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    cursor: default;
+    outline: none;
+}
+.pr-menu-item.current,
+.pr-menu-item:not([aria-disabled]):hover { background: var(--SubtleFillColorSecondary); }
+.pr-menu-item:not([aria-disabled]):active:hover {
+    background: var(--SubtleFillColorTertiary, rgba(255, 255, 255, 0.039));
+    color: var(--TextFillColorSecondaryBrush);
+}
+.pr-menu-item[aria-disabled] { color: var(--TextFillColorDisabledBrush); }
+.pr-menu-item.danger,
+.pr-menu-item.danger:not([aria-disabled]):active:hover { color: var(--DangerInkBrush); }
+/* A menu's Separator (MenuItem.xaml 29-48): a line of 1 in the alt
+   tertiary fill, its border and itself each 1 from what is over and under
+   them, across the menu. */
+.pr-menu-separator {
+    margin: 2px 0;
+    border-top: var(--Hairline) solid var(--ControlAltFillColorTertiary);
+}
+
+/* WaysRow (584-855), 28 under the cards: a TileGridPanel of columns 300
+   wide at the least with 16 between them and between its rows, whose
+   rows share the whole width (FillRows), every card of a row as tall as
+   the row's tallest (Controls/TileGridPanel.cs 76-111), as Home's cards
+   are (pages/home.css, .home-cards). pages/profiles.js sets --cols. */
+/* The starter profiles (ProfilesPage.xaml 530-577): the head 28 under the
+   cards and 12 over the tiles, its parts 12 apart and 6 between lines, the
+   title at 15 in SemiBold, the hint at 13 in the tertiary text from a
+   basis of 260, 2 lower. A tile: corners 12, a line of 1 in the card's
+   stroke, 16,14 inside on the band's fill, the hover fill and the steel
+   line under the pointer, the raised fill pressed. Its name at 14 in
+   SemiBold on lines 20.3 tall and cut short, the output's tag 6 under it,
+   corners 5, padded 7,1, a line of 1 in the pill line, at 12 on lines
+   15.95 tall in the tertiary text, and the description 6 under the tag at
+   13 on lines 18.85 tall in the tertiary text. */
+.pr-starters-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; margin: 28px 0 12px; }
+.pr-section-title { flex: none; color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 15px; font-weight: 600; }
+.pr-starters-hint { flex: 1 1 260px; min-width: 0; margin-top: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* See All (538-548): a LinkButton (App.xaml 968-989) 1 lower, its words
+   at 13 in the hot ember, underlined, on a line of 18.85, in the link's
+   hover color under the pointer. */
+.pr-see-all {
+    flex: none;
+    margin: 1px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--EmberHotBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+    text-decoration: underline;
+    cursor: pointer;
+}
+.pr-see-all:hover { color: var(--LinkHoverBrush); }
+.pr-starters { display: grid; }
+.pr-starter {
+    display: block;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 14px 16px;
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 12px;
+    background: var(--SteelBandBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+.pr-starter:hover { border-color: var(--SteelLineBrush); background: var(--SteelCardHoverBrush); }
+.pr-starter:active { background: var(--SteelRaisedBrush); }
+.pr-starter-name { overflow: hidden; font-size: 14px; font-weight: 600; line-height: 20.3px; white-space: nowrap; text-overflow: ellipsis; }
+.pr-starter-tag {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 1px 7px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 5px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    line-height: 15.95px;
+}
+.pr-starter-description { margin-top: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; overflow-wrap: break-word; }
+.pr-ways { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; }
+.pr-ways > * { flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 16px) / var(--cols, 1) - 0.01px); box-sizing: border-box; min-width: 0; }
+/* A card of the row (637): CardBorder, 20 at its left, 16 over and
+   under, 12 at its right, and no margin. */
+.pad-kit .card-border.pr-way { margin: 0; padding-block: 16px 16px; padding-inline: 20px 12px; }
+/* CardTitle (ControllerIcons.xaml 221-226): 16 SemiBold in the body face. */
+.pr-way-title { color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 16px; font-weight: 600; white-space: nowrap; }
+
+/* External Control's row (834-852): 12 under the title and 36 tall at the
+   least, what Automation allows at 14, wrapping, and 10 before Open
+   Automation, which is 32 tall at the least with 14 at its sides and 8
+   from the row's end. */
+.pr-ext-row { display: flex; align-items: center; min-height: 36px; margin-top: 12px; }
+.pr-ext-line { flex: 1 1 0; min-width: 0; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
+.ui-button.pr-ext-open { flex: none; min-height: 32px; margin-inline-end: 8px; padding: 0 14px; }
+
+/* The Shortcuts card's head (639-657): the title, and Reset All at the
+   head's end, hanging 4 over and under the title's line. */
+.pr-way-head { display: flex; align-items: center; }
+.ui-button.pr-way-end { flex: none; margin-block: -4px -4px; margin-inline: auto 0; }
+
+/* The shortcuts (663-801): 4 under the head, and 5 into the room over Add
+   Shortcut. */
+.pr-sc-rows { display: flex; flex-direction: column; margin: 4px 0 -5px; }
+/* A shortcut's row (691-798): a FlexLinePanel 2 over and under, its parts
+   14 apart on lines 40 tall at the least with none between, each part
+   centered on its line, a part alone on a line narrower than it taking
+   the line's width, and Delete against the end of its line
+   (Controls/FlexLinePanel.cs 131-189, 227-253 and 334-366). A part is a
+   row of its own, each control centered on it. A part narrower than its
+   controls clips them, as WPF clips an element arranged narrower than it
+   asked (wpf FrameworkElement.cs 4597-4607 and 4862-4874). The clip
+   leaves 2 for the focus ring (shell.css 268), which WPF draws in the
+   adorner layer, apart from the part's clip (wpf KeyboardNavigation.cs
+   849-865). */
+.pr-sc-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; margin: 2px 0; }
+.pr-sc-part { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; min-height: 40px; overflow: clip; overflow-clip-margin: 2px; }
+.pr-sc-part.pr-sc-end { margin-inline-start: auto; }
+/* A picker's reset (703, 715 and 791), 4 after it. */
+.ui-button.pr-sc-reset { flex: none; margin-inline-start: 4px; }
+/* ShortcutWord (13-18): 13 in the tertiary text, 8 before what follows. */
+.pr-sc-word { flex: none; margin-inline-end: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+
+/* The keys (727-754): a WrapPanel 420 wide at the most, which clips a key
+   wider than that at 420 (wpf FrameworkElement.cs 4676-4715 and
+   4889-4900). Each key stands 2 over and under, and each after the first
+   stands 6 after the one before it, with a + and 6 before its chip. */
+.pr-sc-keys { flex: none; display: flex; flex-wrap: wrap; align-items: center; max-width: 420px; overflow: clip; }
+.pr-sc-key { display: flex; align-items: center; margin-block: 2px 2px; margin-inline: 6px 0; }
+.pr-sc-key:first-child { margin-inline-start: 0; }
+.pr-sc-plus { margin-inline-end: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+/* ShortcutKey (19-31): 26 tall with corners of 7 and 9 at its sides, a
+   hairline in the steel line on the band's fill, the input's name at 12
+   in the primary text and the device after it in the tertiary, each run
+   keeping its spaces. */
+.pr-sc-chip {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 26px;
+    padding: 0 9px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 7px;
+    background: var(--SteelBandBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 12px;
+    white-space: pre;
+}
+.pr-sc-tail { color: var(--TextFillColorTertiaryBrush); }
+
+/* ComboNote (755-771): 13 in the tertiary text, the ember while the row
+   records, and 8 after the keys while there are any. */
+.pr-sc-note { flex: none; color: var(--TextFillColorTertiaryBrush); font-size: 13px; white-space: nowrap; }
+.pr-sc-note.recording { color: var(--EmberHotBrush); }
+.pr-sc-note.after-keys { margin-inline-start: 8px; }
+
+/* Record (772-774): RecordButton (App.xaml 1083-1110), the plain button
+   32 tall at the least with 12 at its sides, 10 after what stands before
+   it. Its face is RecordFace: the ember dot, 7 across and 8 before the
+   word, a square with corners of 1 while it records. */
+.ui-button.pr-sc-record { flex: none; min-height: 32px; margin-inline-start: 10px; padding: 0 12px; }
+.pr-sc-mark { flex: none; width: 7px; height: 7px; margin-inline-end: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
+.pr-sc-record.stop .pr-sc-mark { border-radius: 1px; }
+
+/* Clear (775-781): CardIconButton (App.xaml 992-995), the quiet reset's
+   32 with its glyph in the primary text the markup sets, 6 after Record. */
+.ui-button.quiet-reset.pr-sc-clear { flex: none; margin-inline-start: 6px; color: var(--TextFillColorPrimaryBrush); }
+
+/* QuietTextButton (App.xaml 1074-1082): the quiet button in the primary
+   text with 14 at its sides, in the disabled text while disabled. */
+.ui-button.pr-quiet-text { padding: 0 14px; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.pr-quiet-text:disabled { color: var(--TextFillColorDisabledBrush); }
+/* Delete (795-797): 32 tall at the least with 10 at its sides. */
+.ui-button.pr-sc-delete { flex: none; min-height: 32px; padding: 0 10px; }
+/* Add Shortcut (805-814): 8 under the shortcuts with 8 at its sides, at
+   the card's left, the plus 8 before its words. */
+.ui-button.pr-sc-add { align-self: flex-start; margin-top: 8px; padding: 0 8px; }
+.pr-sc-plus-icon { flex: none; margin-inline-end: 8px; }
+
+/* The profile's dialog (Views/ProfileDialog.xaml), a DialogWindow
+   (Views/DialogWindow.cs, Resources/Dialogs.xaml). Under it lies a clear
+   ground over the whole page that takes every press, as the main window
+   takes none while its modal dialog is open. */
+.pr-dialog-layer { position: fixed; inset: 0; z-index: 90; }
+/* A window PadForge opens with Show stands beside the page, which stays
+   live: its ground takes no press, and only the window does
+   (pages/profiles.js, mountBeside). */
+.pr-dialog-layer.beside { pointer-events: none; }
+.pr-dialog-layer.beside > .pr-dialog { pointer-events: auto; }
+/* The window (Dialogs.xaml 593-694): 560 wide and as tall as its content,
+   up to the cap pages/profiles.js sets, its parts on the card fill (597)
+   over the window's own ground (595, wpfui FluentWindow.xaml 17), which
+   stands in for the Mica as the page's does (shell/shell.css). The card
+   covers it in the dark theme and is 7 tenths white in the light one
+   (wpfui Light.xaml 95). Its body text is 14 in the body
+   face. Windows rounds a window's corners at 8 (DWMWCP_ROUND, wpfui
+   FluentWindow.cs 32-35 and UnsafeReflection.cs 29) and draws its edge of
+   1 in SteelPillLineBrush over the window's own pixels (DialogWindow.cs
+   175-187). The shadow Windows draws around a window is left out. */
+.pad-kit.pr-dialog {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 560px;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 8px;
+    background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) var(--WindowBackground);
+    color: var(--TextFillColorPrimaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 14px;
+    outline: none;
+}
+.pr-dialog::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 8px;
+    pointer-events: none;
+}
+/* The head (604-630, HeadPadding 22,20,22,0, DialogWindow.cs 35-36): the
+   title 18 SemiBold, which wraps, and 6 under it the line under it at 14
+   in the sub row's text, gone while it is empty (652-657). Where the
+   dialog shows it, the X stands at the head's end and top, 16 after the
+   titles (622-629): DialogIconButton (89-92), the quiet button in the
+   secondary text, its X 16 square drawn 1.2 wide. */
+.pr-dlg-head { flex: none; display: flex; align-items: flex-start; padding: 20px 22px 0; }
+.pr-dlg-titles { flex: 1 1 auto; min-width: 0; }
+.ui-button.quiet-reset.pr-dlg-close { flex: none; margin-inline-start: 16px; }
+.ui-button.quiet-reset.pr-dlg-close:not(:hover):not(:focus-visible) { color: var(--TextFillColorSecondaryBrush); }
+.pr-dlg-title { font-size: 18px; font-weight: 600; overflow-wrap: break-word; }
+.pr-dlg-subtitle { margin-top: 6px; color: var(--SubRowTextBrush); font-size: 14px; overflow-wrap: break-word; }
+/* The body (631-634, BodyPadding 22,14,22,16): it scrolls up and down,
+   never sideways. */
+.pr-dlg-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 14px 22px 16px; }
+/* The foot (635-638, FootPadding 22,14,22,14) over a hairline in the soft
+   steel line: Cancel and Save at its end, 10 apart and 10 between lines
+   (DialogFootPanel, 27-31), each 36 tall at the least with 16 at its
+   sides, corners 6 and its words at 14 (DialogButton and
+   DialogPrimaryButton, 32-49). */
+.pr-dlg-foot {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+.pr-dlg-foot > .pr-dlg-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+/* A Wide dialog (644-648 and 687-692): 680 wide, the head 24 at its sides
+   and 22 over it, the title 20 and the line under it 4 under the title in
+   the secondary text, no padding round the body, whose parts set
+   their own, and the foot 24 at its sides and 16 over and under. */
+.pad-kit.pr-dialog.wide { width: 680px; }
+.pr-dialog.wide .pr-dlg-head { padding: 22px 24px 0; }
+.pr-dialog.wide .pr-dlg-title { font-size: 20px; }
+.pr-dialog.wide .pr-dlg-subtitle { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); }
+.pr-dialog.wide .pr-dlg-body { padding: 0; }
+.pr-dialog.wide .pr-dlg-foot { padding: 16px 24px; }
+/* PadForge's confirm (Views/ConfirmDialog.xaml) in the same frame: the
+   body padded 22,14,22,18 (7), holding the thing at stake when the caller
+   names one, 13 in the secondary text and wrapping (29). */
+.cf-dialog .pr-dlg-body { padding-bottom: 18px; }
+/* A confirm's message is a string, which DialogWindow draws in a wrapping
+   TextBlock (Dialogs.xaml 613-620). A TextBlock keeps the string's line
+   breaks and spaces, as Clone Device 1:1's two paragraphs need
+   (PadPage.xaml.cs 5882). */
+.cf-dialog .pr-dlg-subtitle { white-space: pre-wrap; }
+.cf-detail { color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* Import Profile (Views/ImportConfigDialog.xaml). The line under the
+   title sets the file's name apart in the primary text at the size its
+   run gives (55-71). */
+.pr-imp-file { color: var(--TextFillColorPrimaryBrush); }
+/* The counts (32-63): three tiles of one width 10 apart, 16 under the
+   head and 24 in from the sides, each DialogStatTile (Dialogs.xaml
+   477-483), corners 8 and 14 by 10 inside a line of 1 in the soft steel
+   line on the steel band, or in the wait look DialogStatTileWait
+   (484-487), the wait well inside the wait edge. The number is 20 in the
+   display face with figures of one width, in the color SetTile gives it
+   (ImportConfigDialog.xaml.cs 117-125), and the label is DialogNote
+   (147-151), 13 in the tertiary text, muted gold in the wait look. */
+.pr-imp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 24px 0; }
+.pr-imp-tile {
+    min-width: 0;
+    padding: 10px 14px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelBandBrush);
+}
+.pr-imp-tile.wait { border-color: var(--WaitEdgeBrush); background: var(--WaitWellBrush); }
+.pr-imp-num { font-family: var(--DisplayFontFamily); font-size: 20px; font-variant-numeric: tabular-nums; }
+.pr-imp-tile.wait > .pr-imp-num { color: var(--WaitBrush); }
+.pr-imp-tile.zero > .pr-imp-num { color: var(--TextFillColorTertiaryBrush); }
+.pr-imp-tile.count > .pr-imp-num { color: var(--TextFillColorPrimaryBrush); }
+.pr-imp-label { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.pr-imp-tile.wait > .pr-imp-label { color: var(--WaitMutedBrush); }
+/* The two lists' heads (68-70 and 93-94): DialogHead3 with no margin,
+   the first in the wait color. */
+.pr-dlg-head3.pr-imp-head { margin: 0; }
+.pr-imp-look > .pr-imp-head { color: var(--WaitBrush); }
+/* Needs a Look (67-86), 16 under the counts and 24 in from the sides: a
+   DialogWaitBox (459-466) for each binding, 8 under what is over it, its
+   corners 8 and 14 by 12 inside a line of 1 in the wait edge on the wait
+   well. In it the binding's name SemiBold, the arrow and what it became
+   in the secondary text, all in the primary text at the window's 14, and
+   under it, 2 down, the reason at 13 in the sub row's text. */
+.pr-imp-look { margin: 16px 24px 0; }
+.pr-imp-wait {
+    margin-top: 8px;
+    padding: 12px 14px;
+    border: var(--Hairline) solid var(--WaitEdgeBrush);
+    border-radius: 8px;
+    background: var(--WaitWellBrush);
+    color: var(--WaitTextBrush);
+}
+.pr-imp-line { color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.pr-imp-source { font-weight: 600; }
+.pr-imp-aside { color: var(--TextFillColorSecondaryBrush); }
+.pr-imp-detail { margin-top: 2px; color: var(--SubRowTextBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Imported Cleanly (92-116), 16 under what is over it, 24 in from the
+   sides and 4 over the note: a UniformGrid of two columns 6 under the
+   head, which runs 24 past the block, each cell 5 over and under and 24
+   before the next, so the columns stand 24 apart. Every cell is as tall
+   as the tallest. In a cell the file's name for the binding is 13 in the
+   cold color and 150 wide at the most, and what it became is 13 in the
+   primary text 10 after it, taking the rest. */
+.pr-imp-clean { margin: 16px 24px 4px; }
+.pr-imp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; margin-block: 6px 0; margin-inline: 0 -24px; }
+.pr-imp-cell { display: flex; align-items: flex-start; min-width: 0; margin-block: 5px 5px; margin-inline: 0 24px; }
+.pr-imp-from { flex: none; max-width: 150px; color: var(--ColdBrush); font-size: 13px; overflow-wrap: break-word; }
+.pr-imp-to { flex: 1 1 auto; min-width: 0; margin-inline-start: 10px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* The note (120): DialogNote, 10 under the lists, 24 in from the sides and
+   16 over the foot. */
+.pr-imp-note { margin: 10px 24px 16px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* Copy From (Views/CopyFromDialog.xaml): its body 18 over the foot
+   (BodyPadding 22,14,22,18, 8). */
+.pr-copyfrom .pr-dlg-body { padding-bottom: 18px; }
+/* DialogList (33, Dialogs.xaml 252-258): a line of 1 in the soft steel
+   line, corners 8 and the steel band's fill, clipping what it holds. In
+   it DeviceList (34-37, DialogListBox 261-276) at most 322 tall, its rows
+   in a scroll view of its own that scrolls up and down, never sideways. */
+.pr-cf-list {
+    position: relative;
+    overflow: hidden;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelBandBrush);
+}
+.pr-cf-scroll { max-height: 322px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A row (DialogRadioListItem, 315-343 and 344-366): 46 tall at the least,
+   12 at its sides and 6 over and under, in the primary text, with a line
+   of 1 in the pane line over it but the first, the row-hover fill under
+   the pointer and no picked fill. */
+.pr-cf-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 46px;
+    padding: 6px 12px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: default;
+    outline: none;
+}
+.pr-cf-row:first-child { border-top: 0; }
+.pr-cf-row:hover { background: var(--SteelCardHoverBrush); }
+/* The radio mark (327-330), WPF-UI's RadioButton (RadioButton.xaml 16-104)
+   with no words, which takes no press, so it keeps its rest look under
+   the pointer: a ring 20 across with a line of 1, and checked, the ring
+   filled with the accent around a dot 11 across in the accent's ink. The
+   row's words start 12 after it, the button's empty content margin of 8
+   and its own margin of 4. */
+.pr-cf-mark {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    margin-inline-end: 12px;
+    border: 1px solid var(--ControlStrongStrokeColorDefault);
+    border-radius: 50%;
+    background: var(--ControlAltFillColorSecondary);
+}
+.pr-cf-mark::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 50%;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    margin-block: -5.5px 0; margin-inline: -5.5px 0;
+    border-radius: 50%;
+    background: var(--TextOnAccentFillColorPrimary);
+    opacity: 0;
+}
+.pr-cf-row[aria-selected="true"] > .pr-cf-mark { border-color: var(--AccentFillColorDefaultBrush); background: var(--AccentFillColorDefaultBrush); }
+.pr-cf-row[aria-selected="true"] > .pr-cf-mark::after { opacity: 1; }
+/* The words (CopyFromDialog.xaml 40-57): the Name over the Detail at 13
+   in the tertiary text, each on one line cut short with an ellipsis. */
+.pr-cf-words { flex: 1 1 auto; min-width: 0; }
+.pr-cf-name,
+.pr-cf-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pr-cf-detail { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+/* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
+   2240-2248): a black line, 1 on and 2 off, on a rectangle 2 inside the
+   row, its line over it included, while the keyboard brought the focus
+   there (pages/profiles.js, and Controller Presets' rows,
+   pages/pad-presets.js). */
+.pr-cf-row.kb::after,
+.mp-row.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+.pr-cf-row + .pr-cf-row.kb::after,
+.mp-row + .mp-row.kb::after { top: calc(2px - var(--Hairline)); }
+
+/* DialogLabel (124-130): 150 wide and 10 before what it names, in the
+   middle of its row, its words wrapping. */
+.pr-dialog .pr-dlg-label { flex: none; width: 150px; margin-inline-end: 10px; overflow-wrap: break-word; }
+/* NameBox (ProfileDialog.xaml 37-38): DialogTextBox (164-170), WPF-UI's
+   TextBox 34 tall at the least with 10 at its sides and the text view's 2,
+   corners 6, taking the rest of the row (SettingRow.Fills), as the shared
+   row's data-fills part does, which the kit's text box would hold at its
+   own width. */
+.pad-kit .text-box.pr-dlg-name { flex: 1 1000000000 0px; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+/* DialogHead3 (Resources/Dialogs.xaml 140-146), 13 SemiBold in the
+   secondary text, 12 over it and 8 under it, the Import dialog's heads. */
+.pr-dlg-head3 { margin: 12px 0 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; }
+/* GameLookPanel (ProfileDialog.xaml 61-77), 10 under the name's row. Its
+   line is a FlexLinePanel with its parts 10 apart, its lines 6 apart and
+   each 30 tall at the least: the note, DialogNote (Dialogs.xaml 147-151), 13
+   in the tertiary text and wrapping, then the button, DialogSmallQuietButton
+   (59-71): a QuietPlainButton with no edge and no fill at rest, in the
+   secondary text, 30 tall at the least with 10 at its sides. */
+.pr-look { margin-top: 10px; }
+.pr-look-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 30px; }
+.pr-look-note { min-width: 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.pr-dialog .ui-button.pr-look-get {
+    flex: none;
+    min-height: 30px;
+    padding: 0 10px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.pr-dialog .ui-button.pr-look-get:hover:not(:disabled) { background: var(--ButtonBackgroundPointerOver); }
+.pr-dialog .ui-button.pr-look-get:active:not(:hover):not(:disabled) { background: transparent; }
+.pr-dialog .ui-button.pr-look-get:hover:active:not(:disabled) { background: var(--ButtonBackgroundPressed); color: var(--ButtonForegroundPressed); }
+.pr-look[hidden], .pr-look-line[hidden], .pr-look-get[hidden] { display: none; }
+/* ProfileMore (ProfileDialog.xaml 85-113): DialogMoreRow (Dialogs.xaml
+   538-585), 10 under what stands over it. Its line is DialogMoreToggle
+   (510-535): 42 tall at the least with 12 at its sides, corners 8 inside
+   an edge of 1 in the soft steel line, clear, and the card hover's fill
+   under the pointer, with the hand. In it the chevron, 14 across in the
+   secondary text, 10 before More at 14, and the hint 10 after that, 13 in
+   the tertiary text, cut short with an ellipsis. Open, the chevron turns
+   over and the rest shows 8 under the line. */
+.pr-dlg-more { margin-top: 10px; }
+.pr-dlg-more-toggle {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    margin: 0;
+    padding: 0 12px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    text-align: start;
+    cursor: pointer;
+}
+.pr-dlg-more-toggle:hover { background: var(--SteelCardHoverBrush); }
+.pr-dlg-more-toggle > svg { flex: none; margin-inline-end: 10px; color: var(--TextFillColorSecondaryBrush); }
+.pr-dlg-more.expanded .pr-dlg-more-toggle > svg { transform: rotate(180deg); }
+.pr-dlg-more-header { flex: none; font-size: 14px; }
+.pr-dlg-more-hint {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-inline-start: 10px;
+    overflow: hidden;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pr-dlg-more-site { padding-top: 8px; }
+
+/* The Polling Rate row (ProfileDialog.xaml 88-112), a SettingRow 44 tall
+   at the least with no part that gives way: its parts stand from the left
+   at their own widths and its reset at the row's end (SettingRow.cs
+   387-466). With Custom rate picked the parts run under the reset and on
+   past the body's edge, where the body cuts them off, as they do in
+   PadForge's dialog 560 wide. */
+.setting-row.pr-rate-row { position: relative; width: 100%; }
+.setting-row.pr-rate-row > * { flex: none; }
+.setting-row.pr-rate-row > .quiet-reset { position: absolute; top: 0; inset-inline-end: 0; bottom: 0; margin: auto 0; }
+/* PollingCustomPanel (97-110): 10 after the list, the box, Hz 8 after it
+   and, 8 after that, the time between two passes in the secondary text. */
+.pr-rate-custom { display: inline-flex; align-items: center; margin-inline-start: 10px; white-space: nowrap; }
+.pr-rate-custom > .pr-rate-unit,
+.pr-rate-custom > .pr-rate-interval { margin-inline-start: 8px; }
+.pr-rate-interval { color: var(--TextFillColorSecondaryBrush); }
+/* PollingCustomBox (98-100): WPF-UI's NumberBox (NumberBox.xaml 26-196
+   and 255-292), 86 wide at the least, in the look of WPF-UI's TextBox
+   that pages/pad-kit.css gives .text-box: the field fill inside the
+   elevation line with corners 6, lifted under the pointer, and with the
+   focus the focused fill and the accent line 2 tall along its foot. Its
+   text is 14 inside TextControlThemePadding (10, 8, 10, 7, wpfui
+   Variables.xaml 32) and the text view's 2 at each side. The spin
+   buttons stand inline, 24 square, 5 from its top (NumberBoxButtonMargin,
+   NumberBox.xaml 21). */
+.pr-rate-box {
+    display: inline-flex;
+    align-items: flex-start;
+    box-sizing: border-box;
+    min-width: 86px;
+    border: var(--Hairline) solid var(--TextControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--TextControlBackground);
+}
+.pr-rate-box:hover:not(:focus-within) { background: var(--TextControlBackgroundPointerOver); }
+.pr-rate-box:focus-within {
+    border-bottom-color: var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+    background: var(--TextControlBackgroundFocused);
+    box-shadow: inset 0 calc(var(--Hairline) - 2px) 0 var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+}
+.pr-rate-box.kb:focus-within { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
+.pr-rate-box > input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 12px 7px;
+    border: 0;
+    background: transparent;
+    color: var(--TextControlForeground, #FFFFFF);
+    caret-color: var(--TextControlForeground, #FFFFFF);
+    font-size: 14px;
+    line-height: normal;
+    outline: none;
+    field-sizing: content;
+}
+.pr-rate-box > .ui-spin { margin-top: 5px; }

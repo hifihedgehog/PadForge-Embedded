@@ -1,12 +1,9 @@
 // The box's page server: the page's files, its access code, and one socket
-// per page that carries the model's messages to and from the
-// model host (CoreHost.cs). The admission, the files and the socket's loops
-// are those of tools/box/Box.cs (Admitted, Map,
-// SendFile, Live and CutStalled). The routes of the identity that ran
-// beside PadForge (/api/status, /api/profiles, /api/identity, /api/logs) and
-// the socket's pose and status messages are gone: PadForge's own view models
-// carry that state now. /api/layout stays, answered by PadForge's own
-// handler (WebLayouts.cs).
+// per page that carries the model's messages (Channel.cs) to and from the
+// model host (CoreHost.cs). Admitted checks the access code, Map and SendFile
+// serve the files, and Live and CutStalled run the socket. PadForge's own view
+// models carry the page's state over it. /api/layout is answered by PadForge's
+// own handler (WebLayouts.cs).
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -75,15 +72,22 @@ public sealed class PageServer
         public string SetupSocket = "";
     }
 
-    /// <summary>The box's state file (Box.cs's Saved). Profile is the
-    /// identity the box last presented, kept as it was.</summary>
+    /// <summary>The box's state file, box.json. Profile is no longer used, and
+    /// a file that holds one keeps it.</summary>
     sealed class Saved
     {
         public string Profile { get; set; }
         public string Code { get; set; }
-        /// <summary>True once the code has opened the page. Until then a
-        /// join on the setup view hands the code over (Join).</summary>
+        /// <summary>True once the code has opened the page. Until then every
+        /// join on the setup view hands the code over (HandsOver), and so
+        /// does a visit to the plain address (FirstVisit). A join that hands
+        /// it over on a box just switched on sets this false again
+        /// (OpenFirstVisitAgain).</summary>
         public bool CodeUsed { get; set; }
+        /// <summary>What the page's cookie holds: 32 random bytes in hex
+        /// digits, made once. A browser that sends it is in, however many
+        /// wrong codes others try meanwhile (Handle).</summary>
+        public string Key { get; set; }
         /// <summary>The language of the browser that first opened the page
         /// while none was picked in PadForge's settings, by its tag in
         /// PadForge's table, or null before that (TakeFirstLanguage). The
@@ -93,6 +97,11 @@ public sealed class PageServer
     }
 
     const string Cookie = "bx";
+
+    /// <summary>How long a browser stays in after its last visit to /, in
+    /// seconds: 400 days.</summary>
+    const int CookieSeconds = 400 * 24 * 60 * 60;
+
     const int MaxPageMessage = 64 * 1024;
 
     /// <summary>How long a page whose queue was refused may hold the send in
@@ -174,30 +183,53 @@ public sealed class PageServer
         try
         {
             string path = req.Url?.AbsolutePath ?? "/";
+            // Nobody waits for the rest of a request's body before the code
+            // has let the request in: its answer closes the connection. The
+            // listener would otherwise read the body to its end before the
+            // next request, on a thread of the pool that waits up to a
+            // second for each piece (HttpConnection.cs 595 and FlushInput,
+            // HttpListenerRequest.Managed.cs 250-280 in .NET 10.0.16). With
+            // 100 requests whose bodies trickled, the page's slowest answer
+            // took two seconds.
+            if (req.HasEntityBody) res.KeepAlive = false;
+            // No other page may show this one in a frame, as PadForge's web
+            // controller has it (WebControllerServer.cs 868).
+            res.Headers["X-Frame-Options"] = "DENY";
             // The setup view's routes answer without the access code, and only
-            // on the setup helper's access point while it is up.
-            // Any other
+            // on the setup helper's access point while it is up. Any other
             // request, and these routes anywhere else, go on to the code.
             if (IsSetupRoute(path) && await OnSetupNetwork(req))
             {
                 await Setup(req, res, path);
                 return;
             }
-            if (TooManyFailures())
+            // The limit on wrong tries is for the six digits alone. A cookie
+            // with the key passes before it, since nobody guesses 256 bits,
+            // and a request that gives no code is no try. So a stranger who
+            // sends requests or wrong codes cannot shut the page for a
+            // browser that is in.
+            string given = GivenCode(req);
+            if (given != null && TooManyFailures())
             {
                 await Text(res, 429, "text/plain", PageLanguage.Word("Box_TooManyTries", Language(req)));
                 return;
             }
-            if (!Admitted(req, res))
+            if (!Admitted(req, res, path, given))
             {
                 if (await FirstVisit(req, res, path)) return;
-                Failed();
-                await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode"));
+                if (given != null) Failed();
+                await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", field: true));
                 return;
             }
+            res.KeepAlive = true;
             switch (path)
             {
                 case "/ws" when req.IsWebSocketRequest:
+                    if (!OwnOrigin(req))
+                    {
+                        await Text(res, 403, "text/plain", "This Origin is not the page's own.");
+                        return;
+                    }
                     await Live(ctx);
                     return;
                 case "/":
@@ -212,6 +244,9 @@ public sealed class PageServer
                     return;
                 case "/words.js":
                     await Text(res, 200, "text/javascript", PageWords.Script());
+                    return;
+                case AccessCodePath when req.HttpMethod == "GET":
+                    await SendAccessCode(req, res);
                     return;
             }
             if (path.StartsWith(TransferPath, StringComparison.Ordinal))
@@ -245,6 +280,22 @@ public sealed class PageServer
             _log($"request {req.Url?.AbsolutePath} failed: {e.Message}");
             try { res.StatusCode = 500; res.Close(); } catch (Exception) { }
         }
+    }
+
+    /// <summary>Whether the page itself opens its socket: its Origin names
+    /// the request's own Host, as PadForge asks it of a post to its web
+    /// controller (OwnOrigin, WebAnswer.cs 587-592). A browser lets any page
+    /// open a socket to any address, and it sends the cookie along when that
+    /// page has this address with another port, since a cookie knows no
+    /// port. The scheme is left open for a proxy that adds https. A program
+    /// that is no browser sends no Origin, and its cookie alone lets it
+    /// in.</summary>
+    static bool OwnOrigin(HttpListenerRequest req)
+    {
+        string origin = req.Headers["Origin"];
+        if (string.IsNullOrEmpty(origin)) return true;
+        int at = origin.IndexOf("://", StringComparison.Ordinal);
+        return at > 0 && origin.AsSpan(at + 3).Equals(req.UserHostName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Where a page fetches a file the box handed it, once, by
@@ -494,6 +545,9 @@ public sealed class PageServer
                 {
                     state = Str(a.RootElement, "state"),
                     error = Str(a.RootElement, "error"),
+                    // Whether a join's answer will carry the access code,
+                    // which the view tells its reader before the join.
+                    givesCode = HandsOver(a.RootElement),
                 }));
                 return;
             }
@@ -526,10 +580,9 @@ public sealed class PageServer
     /// helper, which answers before its access point closes, as wifi-connect
     /// answers its connect request (src/server.rs 182-203 at 8c0b37d). An
     /// accepted join's answer carries the address to open once the box is on
-    /// the chosen network, and the access code until the code has opened the
-    /// page once (Plan, item 4). A box that is set up and has reopened its
-    /// open setup network then gives no code to whoever joins it. The
-    /// password goes to the helper alone and into no log.</summary>
+    /// the chosen network, and the access code when
+    /// <see cref="HandsOver"/> says so. The password goes to the helper
+    /// alone and into no log.</summary>
     async Task Join(HttpListenerRequest req, HttpListenerResponse res)
     {
         if (string.IsNullOrEmpty(req.Headers[SetupHeader]))
@@ -595,19 +648,59 @@ public sealed class PageServer
             await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = false, error }));
             return;
         }
-        bool handOver;
-        lock (_saved) handOver = !_saved.CodeUsed;
         string page = $"http://{Environment.MachineName}.local:{_o.Port}/";
-        if (handOver)
+        if (HandsOver(a.RootElement))
         {
             _log("setup: the helper took a join, and its answer carried the access code");
+            OpenFirstVisitAgain();
             string code = _saved.Code;
             await Text(res, 200, "application/json",
                 JsonSerializer.Serialize(new { accepted = true, code, address = page + "?code=" + code }));
             return;
         }
-        _log("setup: the helper took a join, and its answer left out the access code, which has opened the page");
+        _log("setup: the helper took a join, and its answer left out the access code, since the code has opened the page "
+            + "and the box has had a network since it was switched on");
         await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, address = page }));
+    }
+
+    /// <summary>True when a join on the setup view hands the access code
+    /// over: while the code has never opened the page, or while the box has
+    /// had no network since it was switched on, as the helper's answer says
+    /// (had_network, setup_helper.py). Switching the box on takes a person
+    /// who stands at it, so a box carried to another network gives its code
+    /// to whoever sets it up there. A box that ran, lost its network and
+    /// opened its setup network keeps the code back, since a stranger with a
+    /// jammer can bring that about from outside. So does an answer without
+    /// the member, which a helper from before it gives.</summary>
+    bool HandsOver(JsonElement answer)
+    {
+        lock (_saved)
+        {
+            if (!_saved.CodeUsed) return true;
+        }
+        return answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("had_network", out var had)
+            && had.ValueKind == JsonValueKind.False;
+    }
+
+    /// <summary>Counts the code as not used, so that the next visit to the
+    /// page's plain address hands it over as on a new box
+    /// (<see cref="FirstVisit"/>), until a browser that is in opens the page
+    /// (<see cref="MarkCodeUsed"/>). A phone can close the setup view as
+    /// soon as the access point goes, before its reader has the code or the
+    /// address. The box is on a network by then, so neither the setup view
+    /// nor a restart would show the code again. This comes before the join's
+    /// answer, since a power cut can follow it at any moment. A join that
+    /// then fails brings the access point back, in the hands of the person
+    /// who switched the box on.</summary>
+    void OpenFirstVisitAgain()
+    {
+        lock (_saved)
+        {
+            if (!_saved.CodeUsed) return;
+            _saved.CodeUsed = false;
+            try { Save(_o.StateFile, _saved); }
+            catch (Exception e) { _log("could not record that the next visit gets the access code: " + e.Message); }
+        }
     }
 
     /// <summary>Reads a request's body into <paramref name="body"/> and
@@ -649,20 +742,51 @@ public sealed class PageServer
     /// <summary>A refusal: one line of the box's words, which PadForge gives
     /// a refused visitor of its plain address in English alone (RefusePlain,
     /// WebControllerServer.cs 925-958). The ending .local reads left to
-    /// right with its dot in front in every language.</summary>
-    static string Refusal(LanguageInfo language, string key) => $"""
+    /// right with its dot in front in every language. With
+    /// <paramref name="field"/> a visitor who has the code but opened the
+    /// bare address can type it: a plain form sends it to / as the full
+    /// address carries it, so the page needs no script. The field and its
+    /// button have the look of the setup view's (web/setup.html).</summary>
+    static string Refusal(LanguageInfo language, string key, bool field = false) => $"""
         <!DOCTYPE html><html lang="{language.Tag}" dir="{PageLanguage.Direction(language)}"><head><meta charset="utf-8"><title>PadForge Embedded</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="icon" href="data:,"></head>
+        <link rel="icon" href="data:,">{(field ? CodeFieldStyle : "")}</head>
         <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
-        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p></body></html>
+        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p>{(field ? CodeField(language) : "")}</body></html>
+        """;
+
+    static string CodeField(LanguageInfo language) => $"""
+
+        <form action="/" method="get">
+        <label for="code">{WebUtility.HtmlEncode(PageLanguage.Word("Dashboard_WebAccessCode", language))}</label>
+        <div><input id="code" name="code" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" required dir="ltr">
+        <button type="submit">{WebUtility.HtmlEncode(PageLanguage.Word("Box_FirstVisit_Open", language))}</button></div>
+        </form>
+        """;
+
+    // The field's text is 16 px, the size at which Safari on a phone does
+    // not zoom in on a field that takes the focus.
+    const string CodeFieldStyle = """
+
+        <style>
+        label { display: block; margin-bottom: 4px; color: #a9b4c4; font-size: 12px; line-height: 16px }
+        form > div { display: flex; flex-wrap: wrap; gap: 8px; max-width: 400px }
+        input, button { box-sizing: border-box; min-height: 36px; border: 1px solid #2a3546; border-radius: 6px; font-family: inherit }
+        input { flex: 1 1 160px; min-width: 0; padding: 0 10px; background: #0d131d; color: #eef2f7; font-size: 16px }
+        input:hover { border-color: #8693a6; background: #101724 }
+        input:focus { border-color: #7cc7ea; outline: none; background: #0d131d }
+        button { padding: 0 14px; border-color: transparent; background: #ff6b2c; color: #160a03; font-size: 14px; cursor: pointer }
+        button:hover { background: #ff8a57 }
+        button:active { background: #c43d0c; color: #fff }
+        button:focus-visible { outline: 1.5px solid #7cc7ea; outline-offset: 0.5px }
+        </style>
         """;
 
     // The first visit
 
-    /// <summary>The first visit,
-    /// for a box set up through Raspberry Pi Imager or by a
-    /// cable, which never opens the setup network. Until the code has
+    /// <summary>The first visit, for a box set up through Raspberry Pi Imager
+    /// or by a cable, which never opens the setup network, and for a phone
+    /// whose setup view closed with the code on it. Until the code has
     /// opened the page once (CodeUsed), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
     /// and the address that carries it, as the setup view's join answers.
@@ -708,14 +832,30 @@ public sealed class PageServer
                 PageLanguage.Fill(await File.ReadAllTextAsync(view), Language(req), "Box_FirstVisit_"));
             return true;
         }
+        await SendAccessCode(req, res);
+        return true;
+    }
+
+    /// <summary>Where the page reads the access code and the address that
+    /// carries it, for Settings' Access Code row, so that a browser that is
+    /// in can let another device in.</summary>
+    public const string AccessCodePath = "/api/access-code";
+
+    /// <summary>The access code and the page's address with the code. The
+    /// address names the box by the IPv4 address the request reached
+    /// (<see cref="FirstVisit"/>), or by its .local name on the setup
+    /// network, whose address ends with the access point, as the join's
+    /// answer does (<see cref="Join"/>).</summary>
+    async Task SendAccessCode(HttpListenerRequest req, HttpListenerResponse res)
+    {
         string code = _saved.Code;
-        string host = local.AddressFamily == AddressFamily.InterNetwork
+        var local = req.LocalEndPoint?.Address;
+        if (local is { IsIPv4MappedToIPv6: true }) local = local.MapToIPv4();
+        string host = local is { AddressFamily: AddressFamily.InterNetwork } && !local.Equals(SetupAddress)
             ? local.ToString() : Environment.MachineName + ".local";
-        string page = $"http://{host}:{_o.Port}/";
         res.Headers["X-Content-Type-Options"] = "nosniff";
         await Text(res, 200, "application/json",
-            JsonSerializer.Serialize(new { code, address = page + "?code=" + code }));
-        return true;
+            JsonSerializer.Serialize(new { code, address = $"http://{host}:{_o.Port}/?code={code}" }));
     }
 
     /// <summary>True when a request's Host header, its port left out, is
@@ -750,22 +890,53 @@ public sealed class PageServer
             || (name.Length > 6 && name.EndsWith(".local", StringComparison.OrdinalIgnoreCase));
     }
 
-    bool Admitted(HttpListenerRequest req, HttpListenerResponse res)
+    /// <summary>True when a request may have the page: it gives the access
+    /// code, or, with none given (<see cref="GivenCode"/>), its cookie holds
+    /// the key. The code is traded for the cookie, which the page's other
+    /// requests carry, and each visit to / sets the cookie again, so a
+    /// browser in use stays in.</summary>
+    bool Admitted(HttpListenerRequest req, HttpListenerResponse res, string path, string given)
     {
-        string code = _saved.Code;
-        string given = req.QueryString["code"];
-        if (given != null && Same(given, code))
-        {
-            // The cookie carries the code for the page's other requests.
-            res.Headers.Add("Set-Cookie", $"{Cookie}={code}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict");
-            MarkCodeUsed();
-            return true;
-        }
-        var c = req.Cookies[Cookie];
-        if (c == null || !Same(c.Value, code)) return false;
+        if (given == null ? !HoldsKey(req) : !Same(given, _saved.Code)) return false;
+        if (given != null || path == "/")
+            res.Headers.Add("Set-Cookie", $"{Cookie}={_saved.Key}; Path=/; Max-Age={CookieSeconds}; HttpOnly; SameSite=Strict");
         MarkCodeUsed();
         return true;
     }
+
+    /// <summary>The access code a request gives, or null when it gives none
+    /// or its cookie holds the key. The code stands in the address, with
+    /// any spaces a person typed around it left out, or in the cookie of a
+    /// browser that was let in while the cookie still held the code
+    /// itself.</summary>
+    string GivenCode(HttpListenerRequest req)
+    {
+        if (HoldsKey(req)) return null;
+        string given = req.QueryString["code"]?.Trim();
+        if (!string.IsNullOrEmpty(given)) return given;
+        return CookieValues(req).FirstOrDefault(IsCode);
+    }
+
+    bool HoldsKey(HttpListenerRequest req) => CookieValues(req).Any(v => Same(v, _saved.Key));
+
+    /// <summary>The values of the page's cookie in a request's Cookie
+    /// header, read by hand as PadForge reads its web controller's
+    /// (WebControllerAccess.ReadCookie). The listener's own collection
+    /// compares each cookie with every one before it, so one request whose
+    /// header is full of them would keep a processor busy for most of a
+    /// second before any code is asked for.</summary>
+    static IEnumerable<string> CookieValues(HttpListenerRequest req)
+    {
+        foreach (string part in (req.Headers["Cookie"] ?? "").Split(';'))
+        {
+            int eq = part.IndexOf('=');
+            if (eq > 0 && part.AsSpan(0, eq).Trim().SequenceEqual(Cookie)) yield return part[(eq + 1)..].Trim();
+        }
+    }
+
+    static bool IsCode(string s) => s is { Length: 6 } && s.All(char.IsAsciiDigit);
+    static bool IsKey(string s) => s is { Length: 64 } && s.All(char.IsAsciiHexDigitLower);
+    static string NewKey() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
     /// <summary>Records once, in the state file, that the code has opened
     /// the page, so that a join on the setup view stops handing it over
@@ -896,7 +1067,7 @@ public sealed class PageServer
         res.Close();
     }
 
-    /// <summary>One page's socket: the model's messages.
+    /// <summary>One page's socket: the model's messages (Channel.cs).
     ///
     /// The receive loop puts each message back together from its frames, up
     /// to <see cref="MaxPageMessage"/>, and hands it whole to the model,
@@ -1007,9 +1178,9 @@ public sealed class PageServer
     /// each small message written while the socket's last one was still
     /// unacknowledged, and the computer acknowledged 45 to 55 ms later, so
     /// the second and later changes of one flush reached the page that late.
-    /// The socket is the one under the connection's
-    /// stream (HttpConnection.cs 76-82 and 142), which the page's WebSocket
-    /// runs on (HttpWebSocket.Managed.cs 60, NetworkStream.cs 85, Socket.cs
+    /// The socket is the one under the connection's stream (HttpConnection.cs
+    /// 76-82 and 142), which the page's WebSocket runs on
+    /// (HttpWebSocket.Managed.cs 60, NetworkStream.cs 85, Socket.cs
     /// 599-609).</summary>
     void NoDelay(HttpListenerContext ctx)
     {
@@ -1066,12 +1237,18 @@ public sealed class PageServer
                 && !doc.RootElement.TryGetProperty(nameof(Saved.CodeUsed), out _);
         }
         catch (Exception) { s = new Saved(); }
-        if (string.IsNullOrEmpty(s.Code) || s.Code.Length != 6 || !s.Code.All(char.IsAsciiDigit))
+        if (!IsCode(s.Code))
         {
+            // A new code gets a new key, so no cookie of the old one opens
+            // the page.
             s.Code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6", CultureInfo.InvariantCulture);
+            s.Key = NewKey();
             Save(path, s);
+            return s;
         }
-        else if (noRecord)
+        bool noKey = !IsKey(s.Key);
+        if (noKey) s.Key = NewKey();
+        if (noRecord)
         {
             // A state file written before box.json recorded CodeUsed
             // holds a code that already reached the box's owner, read from
@@ -1085,6 +1262,13 @@ public sealed class PageServer
             s.CodeUsed = true;
             try { Save(path, s); }
             catch (Exception e) { log("could not record that the access code was already in use: " + e.Message); }
+        }
+        else if (noKey)
+        {
+            // Without the write the key holds until the program stops, and a
+            // browser that has it then gives the code again.
+            try { Save(path, s); }
+            catch (Exception e) { log("could not save the key of the page's cookie: " + e.Message); }
         }
         return s;
     }

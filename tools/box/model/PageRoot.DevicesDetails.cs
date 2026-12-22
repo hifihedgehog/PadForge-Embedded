@@ -30,12 +30,12 @@ namespace BoxModel
             // Games, the flyout's other switch, is not on the page. No arg.
             Add(gw, typeof(DevicesViewModel), "HidingWarning_Proceed", (o, _, _) => _devicesPage.HidingWarningProceed(false));
             // Copy Details (3020-3022), CopyDossier_Click (1109-1129): the
-            // picked devices' details on the box's clipboard, which tells the
-            // page that made the call. No arg.
+            // picked devices' details on the box's clipboard, which also sends
+            // them to the page that made the call. No arg.
             Add(gw, typeof(DevicesViewModel), "CopyDossier_Click", (o, _, _) => _devicesPage.CopyDossierClick());
             // Submit Device Mapping (3023-3026), SubmitMapping_Click
             // (911-943): PadForge's address for the selected device, which
-            // goes to the page that made the call. No arg.
+            // goes to the page that made the call (PageOpen). No arg.
             Add(gw, typeof(DevicesViewModel), "SubmitMapping_Click", (o, _, _) => _devicesPage.SubmitMappingClick());
         }
     }

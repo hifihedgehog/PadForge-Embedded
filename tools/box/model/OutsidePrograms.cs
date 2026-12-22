@@ -1,8 +1,8 @@
-// Outside programs, scripts and assistants on the box. The box
-// leaves them out: scripts do not apply to a
-// device of its own that a program cannot call. The box holds Automation
-// shut, so its pipes, its network door and its answer page open for nothing a
-// settings file from a PC may hold, and the page draws none of its parts.
+// Outside programs, scripts and assistants on the box. They are left out: the
+// box is a device of its own, which no program on a computer can call. It holds
+// Automation shut, so its pipes, its network door and its answer page open for
+// nothing a settings file from a PC may hold, and the page draws none of its
+// parts.
 //
 // Automation's host is still made. Test Controller and Replay, the two
 // plugins PadForge has inside itself, declare their devices in it

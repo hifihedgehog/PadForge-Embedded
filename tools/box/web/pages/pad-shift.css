@@ -1,0 +1,216 @@
+/* The Shift Layer window (pages/pad-shift.js): PadForge's
+   Views/ShiftActivatorDialog.xaml (bb59658c8) in the dialog frame that
+   pages/profiles.css draws. Its styles are Resources/Dialogs.xaml's. The
+   colors are the shared keys (shell/shell.css). A key they do not carry
+   falls back to PadForge's value, with its source beside it. */
+
+/* An input's picker (122-130, 153-161): a Grid 200 wide holding
+   DialogInputChipCombo (Dialogs.xaml 188-199), which stretches across it.
+   The chip is 30 tall at the least with corners 15, its words 12 in from
+   its start and 8 before the chevron (wpfui ComboBox.xaml 213 and 224),
+   an edge of 1 in the chip's edge (InputChipEdgeBrush, #33506A, App.xaml
+   205) on the raised fill, and its words in the chip's text
+   (InputChipTextBrush, #CFE6F5, 206). The chevron keeps the picker's
+   color (ComboBox.xaml 230). Under the pointer, while the picker does not
+   hold the focus, it takes the picker's hover fill, and disabled the
+   picker's disabled fill, edge and words (ComboBox.xaml 386-398). */
+.sh-dialog .sh-input-holder { flex: none; display: flex; align-items: center; width: 200px; }
+.sh-dialog .ui-combo.sh-input-chip {
+    width: 100%;
+    min-height: 30px;
+    padding-block: 0 0; padding-inline: 12px 0;
+    border-color: var(--InputChipEdgeBrush, #33506A);
+    border-radius: 15px;
+    background: var(--SteelRaisedBrush);
+    color: var(--InputChipTextBrush, #CFE6F5);
+}
+.sh-dialog .ui-combo.sh-input-chip:hover:not(:focus):not(:disabled) { background: var(--ComboBoxBackgroundPointerOver); }
+.sh-dialog .ui-combo.sh-input-chip:disabled {
+    border-color: var(--ComboBoxBorderBrushDisabled);
+    background: var(--ComboBoxBackgroundDisabled);
+    color: var(--ComboBoxForegroundDisabled);
+}
+/* Record (136-138, 167-169): DialogRecordButton (Dialogs.xaml 100-102) on
+   RecordButton (App.xaml 1103-1110), 36 tall at the least with 12 at its
+   sides, 10 after the picker, corners 6. Its mark (1091-1092) is 7 across
+   and 8 before the word, a dot, and while it records a square with corners
+   1 (1096-1097). */
+.sh-dialog .ui-button.sh-record { flex: none; align-self: center; min-height: 36px; margin-inline-start: 10px; padding: 0 12px; border-radius: 6px; }
+.sh-dialog .sh-record-mark { flex: none; width: 7px; height: 7px; margin-inline-end: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
+.sh-dialog .sh-record.stop .sh-record-mark { border-radius: 1px; }
+/* Clear (139-145, 170-176): DialogClearButton (Dialogs.xaml 94-98), the
+   quiet reset look 10 after Record, in the row's flow. */
+.sh-dialog .sh-clear-slot { flex: none; display: flex; align-items: center; margin-inline-start: 10px; }
+
+/* DialogValueEdit (Dialogs.xaml 202-244), which sets what DzValueEdit sets
+   (App.xaml 1393-1433, pages/pad-mappings.css, .dz-value-edit): 13 in the
+   primary text and tabular figures at the right of a box as wide as its
+   words, 20 at the least, 8 after its slider, inside a clear edge 1 wide
+   with corners 4 and 3 in before the words. WPF's text view keeps the
+   words 2 further in at each side. Under the pointer the box takes the
+   raised fill, and with the focus the field's fill and a cold edge. Words
+   that are no number draw WPF's default ErrorTemplate, a square red edge
+   1 wide around the box. */
+.sh-dialog .sh-value-edit {
+    flex: none;
+    box-sizing: border-box;
+    min-width: 20px;
+    margin-block: 0 0; margin-inline: 8px 0;
+    padding-block: 2px 2px; padding-inline: 5px 2px;
+    border: var(--Hairline) solid transparent;
+    border-radius: 4px;
+    outline: none;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    caret-color: var(--TextFillColorPrimaryBrush);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.33;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    field-sizing: content;
+}
+.sh-dialog .sh-value-edit:hover { background: var(--SteelRaisedBrush); }
+.sh-dialog .sh-value-edit:focus { border-color: var(--ColdBrush); background: var(--SteelFieldBrush); }
+.sh-dialog .sh-value-edit.invalid { border-radius: 0; outline: var(--Hairline) solid #ff0000; }
+.sh-dialog .sh-value-edit:disabled { opacity: 0.45; }
+/* DialogUnit (Dialogs.xaml 245-250): 3 after its value, in the primary
+   text. */
+.sh-dialog .sh-unit { flex: none; margin-inline-start: 3px; color: var(--TextFillColorPrimaryBrush); }
+
+/* A check box of the More rows (267-287, 307-317) stands 150 in, where a
+   row's control stands. */
+.sh-dialog .ui-check.sh-check { margin-inline-start: 150px; }
+
+/* A head with a button at its end (290-294, 390-399): a DockPanel whose
+   head, DialogHead3 (Dialogs.xaml 140-146), takes the room the button
+   leaves, each in the middle of its height. */
+.sh-dialog .sh-dock { display: flex; align-items: center; }
+.sh-dialog .sh-dock > .sh-dock-head { flex: 1 1 auto; min-width: 0; }
+.sh-dialog .sh-dock > .ui-button { flex: none; }
+
+/* CycleLayersList (295-305) in DialogList (pages/profiles.css,
+   .pr-cf-list): at most 160 tall, its rows in a scroll view of its own
+   that scrolls up and down, never sideways (DialogListBox, Dialogs.xaml
+   261-276). */
+.sh-dialog .sh-cycle-scroll { max-height: 160px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A row (DialogListItem, Dialogs.xaml 344-352, and its template, 282-295):
+   40 tall at the least, 12 before its box and 6 at its end, in the
+   primary text, with a line of 1 in the pane line over it but the first,
+   and the row-hover fill under the pointer. A picked row has no fill of
+   its own: its box shows the pick. */
+.sh-dialog .sh-cycle-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding-block: 0 0; padding-inline: 12px 6px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: default;
+    outline: none;
+}
+.sh-dialog .sh-cycle-row:first-child { border-top: 0; }
+.sh-dialog .sh-cycle-row:hover { background: var(--SteelCardHoverBrush); }
+/* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
+   2240-2248), which DialogListItem keeps, as pages/profiles.css draws it
+   on the Copy From list: a black line, 1 on and 2 off, on a rectangle 2
+   inside the row, its line over it included, while the keyboard brought
+   the focus there. */
+.sh-dialog .sh-cycle-row.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+.sh-dialog .sh-cycle-row + .sh-cycle-row.kb::after { top: calc(2px - var(--Hairline)); }
+
+/* The color plate (400): at the left, 8 over the hex line. */
+.sh-dialog .ui-color-picker.sh-plate { margin: 0 0 8px; }
+/* The hex line (401-423), 4 over the channel rows: the swatch 48 by 34
+   with corners 6 in an edge of 1 in the steel line on the field's fill,
+   the color inside it at corners 5, then Hex 12 after it and 10 before
+   the box. */
+.sh-dialog .sh-hex-line { display: flex; align-items: center; margin-bottom: 4px; }
+.sh-dialog .sh-swatch {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: 48px;
+    height: 34px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 6px;
+    background: var(--SteelFieldBrush);
+}
+.sh-dialog .sh-swatch-fill { position: absolute; inset: 0; border-radius: 5px; }
+.sh-dialog .sh-hex-label { flex: none; margin-block: 0 0; margin-inline: 12px 10px; }
+/* The hex box (417-422): DialogTextBox (Dialogs.xaml 164-170) 110 wide,
+   34 tall at the least, 10 at its sides and the text view's 2, corners 6,
+   in tabular figures. None, while it is empty, is in the placeholder's
+   color (wpfui TextBox.xaml 168-174). */
+.sh-dialog .text-box.sh-hex {
+    width: 110px;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+}
+.sh-dialog .text-box.sh-hex::placeholder { color: var(--TextControlPlaceholderForeground); opacity: 1; }
+/* A channel's row (424-459): DzLabelTight (26-30), the letter 14 wide in
+   semibold, in the channel's color (EmberTheme.cs 235-237), and
+   DzRgbSlider (31-40), at most 280 wide and 6 after the letter. */
+.sh-dialog .sh-channel { flex: none; width: 14px; font-weight: 600; }
+.sh-dialog .sh-channel.red { color: var(--ChannelRedBrush, #EF5350); }
+.sh-dialog .sh-channel.green { color: var(--ChannelGreenBrush, #66BB6A); }
+.sh-dialog .sh-channel.blue { color: var(--ChannelBlueBrush, #42A5F5); }
+.sh-dialog .setting-row > .ui-slider.sh-rgb-slider { margin-inline-start: 6px; }
+
+/* The foot (70-87): DialogFootPanel (Dialogs.xaml 27-31), whose parts
+   stand in the middle of their line. Delete Layer leads it, and Cancel
+   and Save stand against its end (FlexLinePanel.AtEnd, EndsApart,
+   Controls/FlexLinePanel.cs 227-251). The hint takes the room the buttons
+   leave from a basis of 160, 13 in the wait color, its words wrapping
+   (DialogFootNote and DialogNote, 147-163). */
+.sh-dialog .pr-dlg-foot.sh-foot { align-items: center; }
+.sh-dialog .sh-foot > .sh-hint + .pr-dlg-button { margin-inline-start: auto; }
+.sh-dialog .sh-hint {
+    flex: 1 0 160px;
+    min-width: 0;
+    color: var(--WaitBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+/* Delete Layer: DialogQuietButton (Dialogs.xaml 59-67) on QuietPlainButton
+   (App.xaml 947-958), 36 tall at the least with 16 at its sides, corners
+   6 and its words at 14 in the secondary text, on no fill or line. Under
+   the pointer it takes the button's hover fill, and pressed the pressed
+   fill and words. Disabled, its words take the disabled color on no fill
+   (wpfui Button.xaml 186-206, the style's own transparent brushes at App.xaml
+   948-953). */
+.sh-dialog .ui-button.sh-delete {
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.sh-dialog .ui-button.sh-delete:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.sh-dialog .ui-button.sh-delete:active:not(:hover):not(:disabled) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+}
+.sh-dialog .ui-button.sh-delete:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.sh-dialog .ui-button.sh-delete:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }

@@ -1,7 +1,7 @@
 /* Bridges one HIDMaestro USB/IP device to a USB host through Raw Gadget.
 
-   The device is HIDMaestro's own UsbipEmulatedDevice, run by the box
-   program's identity command (tools/box/Identity.cs) and served on a
+   The device is HIDMaestro's own UsbipEmulatedDevice, made by the box's
+   program (model/shims/BoundaryHidMaestro.cs) and served on a
    Unix stream socket in the USB/IP wire protocol. This program imports it as
    usbip-win2's host controller imports a device on Windows, then hands every
    request the USB host on the cable makes to the device, and the device's
@@ -10,9 +10,9 @@
    headers are usbip-win2's (drivers/ude/proto.cpp and proto_op.h, and the
    field layout HIDMaestro parses in UsbipProtocol.ParseHeader).
 
-   The Raw Gadget side is persona.c's: the init call, the event loop, the
-   endpoint threads, and stopping them with SIGUSR1 before their endpoints
-   are disabled (raw-gadget examples/keyboard.c, usb-proxy proxy.cpp
+   The Raw Gadget side is the init call, the event loop and the
+   endpoint threads, which are stopped with SIGUSR1 before their endpoints are
+   disabled (raw-gadget examples/keyboard.c, usb-proxy proxy.cpp
    terminate_eps). Control requests are handed on as usb-proxy hands them to a
    real device (proxy.cpp ep0_loop). An IN request goes to the device, and the
    answer is written to the host, or the request stalls when the device
@@ -22,8 +22,8 @@
    bMaxPacketSize0 is served as 64, the packet size of dwc2's control
    endpoint, in the device descriptor and the qualifier, as usb-proxy serves
    it. SET_CONFIGURATION goes to the device, then the configuration's alt-0
-   endpoints are enabled as persona.c enables them, and the request is acked
-   once their threads run, as usb-proxy acks it.
+   endpoints are enabled, and the request is acked once their threads run, as
+   usb-proxy acks it.
 
    dwc2 answers SET_ADDRESS, GET_STATUS and the standard feature requests
    itself (drivers/usb/dwc2/gadget.c dwc2_hsotg_process_control), so those
@@ -69,9 +69,9 @@
 
    --trace writes a line to FILE for each report the host takes: the
    CLOCK_BOOTTIME time in nanoseconds when the write returned, the endpoint,
-   the length and the first 16 bytes. padsend.py --log writes its send times
-   on the same clock, so the two pair into the time from a reading to the
-   host's read of the report that carries it.
+   the length and the first 16 bytes. A sender that logs its send times on the
+   same clock gives the other half of the time from a reading to the host's
+   read of the report that carries it.
 
    --probe imports the device and prints its descriptors, strings, HID report
    descriptors and the reports of its interrupt IN endpoints, without Raw
@@ -189,7 +189,7 @@ static struct member members[MAX_MEMBERS];
 static int nmembers;
 static int device_speed; /* the speed the gadget asks the controller for */
 static pthread_t main_thread;
-static volatile sig_atomic_t stop;
+static atomic_int stop; /* set by the signal handler and by the reader threads */
 
 /* A command sent to the device and not yet answered. The table, the
    sequence numbers and link_down are guarded by table_lock. The reader thread
@@ -420,27 +420,30 @@ static void cancel(struct slot *s)
 {
     uint8_t h[HEADER_SIZE];
     struct slot *u;
+    struct member *m;
     memset(h, 0, sizeof h);
     pthread_mutex_lock(&table_lock);
     if (link_down || s->kind != SUBMIT || s->done || !s->dropped || !(u = slot_free_locked())) {
         pthread_mutex_unlock(&table_lock);
         return;
     }
+    /* Once the lock is free the reader may free the slot, and another device
+       of the port may take it, so the device is noted here. */
     u->kind = UNLINK;
-    u->m = s->m;
+    u->m = m = s->m;
     u->seqnum = next_seq++;
     u->victim = s->seqnum;
     u->done = u->dropped = 0;
     put32(h, CMD_UNLINK);
     put32(h + 4, u->seqnum);
-    put32(h + 8, s->m->devid);
+    put32(h + 8, m->devid);
     put32(h + 12, (uint32_t)s->in);
     put32(h + 16, (uint32_t)s->ep);
     put32(h + 20, s->seqnum);
     pthread_mutex_unlock(&table_lock);
-    pthread_mutex_lock(&s->m->send_lock);
-    int r = send_all(s->m, h, sizeof h);
-    pthread_mutex_unlock(&s->m->send_lock);
+    pthread_mutex_lock(&m->send_lock);
+    int r = send_all(m, h, sizeof h);
+    pthread_mutex_unlock(&m->send_lock);
     if (r < 0) {
         pthread_mutex_lock(&table_lock);
         link_lost_locked();
@@ -480,6 +483,8 @@ static void *reader(void *arg)
         int packets = (int32_t)get32(h + 32);
         pthread_mutex_lock(&table_lock);
         struct slot *s = slot_find_locked(seqnum);
+        if (s && s->done)
+            s = NULL; /* answered already, and its waiter may be copying the data */
         pthread_mutex_unlock(&table_lock);
         if (command == RET_SUBMIT) {
             int in = s && s->kind == SUBMIT && s->in;
@@ -539,8 +544,13 @@ static void *reader(void *arg)
     link_lost_locked();
     pthread_mutex_unlock(&table_lock);
     stop = 1;
-    pthread_kill(main_thread, SIGTERM);
-    return NULL;
+    /* A signal that comes just before the main thread blocks is lost, and the
+       port then kept a device that is gone until the host's next request. So
+       it is sent again every 20 ms until the program ends, as join() does. */
+    for (;;) {
+        pthread_kill(main_thread, SIGTERM);
+        usleep(20000);
+    }
 }
 
 /* OP_REQ_IMPORT for BUS, the bus ID HIDMaestro gives the device at its
@@ -679,14 +689,14 @@ static void read_descriptors(struct member *m)
 
 /* gamepad:PATH: an Xbox 360 pad that presents its game controller interface
    alone, the layout the user picks for it beside a retail pad's four
-   interfaces.
+   interfaces: 1 IN and 1 OUT endpoint, where the four take 4 IN and 3 OUT.
    The member's configuration keeps interface 0, with the
    class descriptor and the two endpoints after it, and drops the headset,
    plug-in module and security interfaces: the one-interface layout
-   OGX-Mini presents (Firmware/RP2040/src/Descriptors/XInput.h, which
-   x360-pad.c serves). The device still holds all four, and the host never
-   names the other three. Every copy of the configuration the bridge makes
-   is made from this one, so the port's endpoint count is the layout's. */
+   OGX-Mini presents (Firmware/RP2040/src/Descriptors/XInput.h). The device
+   still holds all four, and the host never names the other three. Every copy
+   of the configuration the bridge makes is made from this one, so the port's
+   endpoint count is the layout's. */
 static void strip_to_gamepad(struct member *m)
 {
     uint8_t out[MAX_XFER];
@@ -745,8 +755,8 @@ static void present_member(struct member *m)
 /* ---- a USB MIDI function ---- */
 
 /* A socket argument midi:PATH,NAME makes a member the bridge serves itself:
-   a USB MIDI 1.0 function, which needs nothing installed on Windows 11 or
-   Linux. Its
+   a USB MIDI 1.0 function, which needs nothing installed on Windows 11
+   (usbmidi2.inf) or Linux (sound/usb/card.c 287-289 at c9052a6). Its
    descriptors are TinyUSB's template for one cable (tinyusb 3af1bec, MIT,
    src/device/usbd.h 326-372): an Audio Control interface whose header names
    the MIDI Streaming interface, the streaming interface with an embedded
@@ -886,14 +896,15 @@ static int midi_next(struct member *m, uint8_t *buf, int cap, const atomic_int *
 
 /* ---- several devices as one ---- */
 
-/* The composite the host gets when the command line names several devices
-   at once: a device of class 00 with
+/* The composite the host gets when the command line names several devices: a
+   device of class 00 with
    member 0's IDs, strings and USB version, and one configuration that holds
    every member's interfaces one after another under new numbers, with their
    endpoints under new numbers, IN and OUT counted apart. Windows takes a
    class 00 device with more than one interface and one configuration as
-   composite and gives each interface a child of its own,
-   and Linux binds a
+   composite and gives each interface a child of its own
+   (learn.microsoft.com, "Enumeration of USB composite devices" and
+   "Enumeration of Interfaces on USB Composite Devices"), and Linux binds a
    driver to each interface. A string index s of member k above 0 is served
    as 0x40 + 16 * (k - 1) + s. The members are of one speed, and each
    interface is HID or audio, as BoxGadget puts them on one port together. A
@@ -910,8 +921,8 @@ static int midi_next(struct member *m, uint8_t *buf, int cap, const atomic_int *
 
    A vendor interface joins a composite only when it is one of a retail
    Xbox 360 pad's four, and only while the bridge plays the composite on
-   the board's own loopback host (on_loopback). A Windows host has not run
-   such a composite yet.
+   the board's own loopback host (on_loopback). No Windows host has been
+   given such a composite, so the bridge refuses it anywhere else.
    A GIP gamepad's vendor interface joins none: Windows 11 25H2
    (OS build 26200.9974) binds its Xbox One driver (dc1-controller.sys) to
    a composite's child that claims the compatible ID XGIP10 through
@@ -919,8 +930,7 @@ static int midi_next(struct member *m, uint8_t *buf, int cap, const atomic_int *
    system with bugcheck 7E, an access violation in
    Wdf01000!FxSystemThread::QueueWorkItem under
    FxPkgPnp::_PowerThreadEnqueue. A composite of two GIP gamepads under the
-   test IDs BEEF:F200 did it on a Windows 11 PC twice, each
-   time as the device arrived.
+   test IDs BEEF:F200 did it both times it was tried, as the device arrived.
 
    An Xbox 360 interface's class descriptor names the interface's own
    endpoints (xusb_interfaces), and the composite writes their new numbers
@@ -934,7 +944,7 @@ static int midi_next(struct member *m, uint8_t *buf, int cap, const atomic_int *
    naming XUSB10 for each game controller interface (xusb_compat). A
    composite under 045E:028E itself carries the inbox hardware ID, which
    Windows matches on the whole device before it reads the sections. */
-#define MAX_PORT_EPS 7 /* dwc2's IN and OUT endpoints beside endpoint 0 on a Pi (usb-endpoint-budgets.md) */
+#define MAX_PORT_EPS 7 /* dwc2's IN and OUT endpoints beside endpoint 0 on a Pi */
 #define STRING_BASE 0x40
 #define STRING_SPAN 16
 
@@ -1221,8 +1231,7 @@ static int configured;
    driver name is the gadget's name (raw_gadget.c 290), and the uevent carries
    that name (udc/core.c 1926). dwc2 names its gadget after its device
    (dwc2/gadget.c 5020), dummy_hcd names it dummy_udc (dummy_hcd.c 59), and
-   the Raw Gadget README lists dwc3 and musb boards where the two differ. As
-   persona.c reads it. */
+   the Raw Gadget README lists dwc3 and musb boards where the two differ. */
 static void read_udc_driver(void)
 {
     char path[300], line[256];
@@ -1262,7 +1271,7 @@ static void outcome(const struct usb_ctrlrequest *c, const char *text)
            s[6], s[7], text);
 }
 
-/* The status stage of a request without a data stage (persona.c ack). */
+/* The status stage of a request without a data stage. */
 static void ack(const struct usb_ctrlrequest *c, const char *what)
 {
     char text[160];
@@ -1288,7 +1297,7 @@ static void stall(const struct usb_ctrlrequest *c, const char *why)
 
 /* The IN data stage from ep0.data, cut to wLength. A shorter answer carries
    the zero flag, so a transfer that fills its last packet ends with a
-   zero-length packet (persona.c answer, inode.c ep0_write). */
+   zero-length packet (inode.c ep0_write). */
 static void answer(const struct usb_ctrlrequest *c, size_t n)
 {
     char text[64];
@@ -1336,10 +1345,10 @@ static int at_high_speed(void)
    (UsbipEmulatedDevice.Pid.cs 57-58 and 229-231), in the layouts of its
    answers (UsbipEmulatedDevice.Pid.cs 245-265). Push and Pop around them
    keep the global state that the items after them were written against (HID
-   1.11's Push and Pop items). Windows takes the patched device: on
-   Windows 11 pid.dll read Pool, made each effect with Create
-   New Effect and a Block Load read on the control pipe, and freed it with
-   Block Free, and the constant forces SDL played reached PadForge.
+   1.11's Push and Pop items). Windows takes the patched device: pid.dll on
+   Windows 11 reads Pool, makes each effect with Create New Effect and a Block
+   Load read on the control pipe, and frees it with Block Free, and the
+   constant forces SDL plays reach PadForge.
    PADFORGE_PID_REPORTS=0 in the environment serves the device's own
    descriptor. */
 static const uint8_t pid_reports[] = {
@@ -1612,7 +1621,7 @@ struct endpoint {
 
 /* How long before the host's next poll an IN endpoint asks the device for
    its report. The device answers a read at once when it has a report, in
-   about 150 microseconds on a Raspberry Pi, so a millisecond leaves room. */
+   about 150 microseconds on a Pi 400, so a millisecond leaves room. */
 #define READ_LEAD_NS 1000000LL
 
 /* The period a host polls an interrupt endpoint at: 2^(bInterval-1)
@@ -1791,16 +1800,23 @@ static void reroute_add(int k)
 }
 
 /* Waits for the rerouted reports, at most a control transfer's timeout and a
-   second. The condition variable keeps its default clock, CLOCK_REALTIME. */
+   second, and no longer than the bridge is to run, which it looks at every
+   100 ms as await() does: a device the box takes away never answers its
+   report. The condition variable keeps its default clock, CLOCK_REALTIME. */
 static void reroute_wait(void)
 {
     struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
-    until.tv_sec += CONTROL_TIMEOUT_MS / 1000 + 1;
     pthread_mutex_lock(&reroute_lock);
-    while (reroutes > 0)
-        if (pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) == ETIMEDOUT)
-            break;
+    for (int looks = CONTROL_TIMEOUT_MS / 100 + 10; reroutes > 0 && !stop && looks > 0; looks--) {
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += 100000000L;
+        if (until.tv_nsec >= 1000000000L) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        while (reroutes > 0 && pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) != ETIMEDOUT)
+            ;
+    }
     pthread_mutex_unlock(&reroute_lock);
 }
 
@@ -2103,6 +2119,7 @@ static void *iso_out_loop(void *arg)
                 break;
         } else if (n > 0) {
             int lost = tally_packet(e, &y, asked, got, n);
+            n -= n % s->frame; /* a part of a frame would move every channel after it */
             pthread_mutex_lock(&s->lock);
             for (int i = 0; i < lost; i++, s->packets++)
                 stream_put(s, silence, n);
@@ -2287,7 +2304,7 @@ static void on_signal(int s)
 }
 
 /* Signals the thread until it exits. A signal sent just before the thread
-   blocks would be missed, so it is sent again every 20 ms (persona.c). */
+   blocks would be missed, so it is sent again every 20 ms. */
 static void join(pthread_t t)
 {
     for (;;) {
@@ -2360,10 +2377,9 @@ static void endpoints_stop(int iface)
 }
 
 /* Enables the endpoints of interface IFACE's alternate setting ALT, or with
-   IFACE -1 those of every interface's first setting, then starts the threads
-   (persona.c endpoints_start). Raw Gadget picks the controller endpoint whose
-   number the descriptor names (raw_ioctl_ep_enable), so the host sees the
-   device's own addresses. */
+   IFACE -1 those of every interface's first setting, then starts the threads.
+   Raw Gadget picks the controller endpoint whose number the descriptor names
+   (raw_ioctl_ep_enable), so the host sees the device's own addresses. */
 static void endpoints_start(int want_iface, int want_alt)
 {
     char text[512] = "";

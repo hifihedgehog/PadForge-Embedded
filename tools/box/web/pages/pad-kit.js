@@ -6,9 +6,8 @@
 // panels port PadForge's own (Controls/SettingRow.cs, TileGridPanel.cs,
 // PartBodyPanel.cs and FoldPart.cs, and the styles of App.xaml,
 // Views/PadPage.xaml and Resources/ControllerIcons.xaml, bb59658c8), over
-// the shared controls where those have a version (controls/,
-// web/README.md). pad-kit.css draws them under a section root that has
-// the class pad-kit.
+// the shared controls where those have a version (controls/). pad-kit.css
+// draws them under a section root that has the class pad-kit.
 //
 // index.html loads this file after pages/pad.js and before the sections,
 // which read it as window.BoxPadKit.
@@ -20,9 +19,9 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Pad_ResetAll: "Reset All" // 2400
-    };
+    });
 
     // Plumbing
 
@@ -63,9 +62,10 @@
         return !(global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }
 
-    // The colors PadForge's code-drawn parts take from its look
-    // (Common/Themes/ThemeLook, App.xaml 66-112). The shared styles carry
-    // no key for them yet, so each falls back to PadForge's value.
+    // A value of the look as the page's sheet holds it (shell/shell.css),
+    // which shell/look.js sets to the box's, or the fallback where the
+    // sheet holds none. A part drawn once in such a value keeps it, so a
+    // color that must follow a new look is read through var() instead.
     function look(name, fallback) {
         var v = getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
         return v || fallback;
@@ -120,6 +120,15 @@
         if (m && obj && !this.closed) m.invoke(obj, command, arg);
     };
 
+    // Asks the box to read a member again, as WPF reads it each time a new
+    // container binds it (data/model.js, reread). For a member PadForge
+    // works out on each read and raises no change for, whose value on the
+    // page is the one that came with its object.
+    Source.prototype.reread = function (obj, prop) {
+        var m = this.model();
+        if (m && obj && obj.$id !== undefined && !this.closed) m.reread(obj, prop);
+    };
+
     Source.prototype.every = function (ms, fn) {
         this.timers.push(global.setInterval(fn, ms));
     };
@@ -170,14 +179,13 @@
     // Rows and panels
     // A row is the shared SettingRow, a card the shared CardBorder, and the
     // parts that fold the shared MoreRow, FoldCard and FoldList
-    // (controls/, web/README.md). PadForge's other panels
-    // (Controls/TileGridPanel.cs and PartBodyPanel.cs) are laid out by
-    // pad-kit.css, with the little each needs in script here, as are the
-    // row parts the section styles draw (PadPage.xaml 277-325 and 455-515,
-    // App.xaml 666-800 and 1294-1363, ControllerIcons.xaml 91-101, 204-261,
-    // 747-765 and 1004-1044). Each takes PadForge's class name, so the
-    // shared one replaces it when it lands in controls/ (web/README.md,
-    // Coming next).
+    // (controls/). PadForge's other panels (Controls/TileGridPanel.cs and
+    // PartBodyPanel.cs) are laid out by pad-kit.css, with the little each
+    // needs in script here, as are the row parts the section styles draw
+    // (PadPage.xaml 277-325 and 455-515, App.xaml 666-800 and 1294-1363,
+    // ControllerIcons.xaml 91-101, 204-261, 747-765 and 1004-1044). Each
+    // takes PadForge's class name, so a shared one in controls/ can take
+    // its place.
 
     // Double.ToString() as a TextBox bound to a double shows it: the
     // shortest text that reads back as the number, in E notation under
@@ -245,10 +253,12 @@
         return (v < 0 || 1 / v < 0 ? "-" : "") + s;
     }
 
-    // What a TextBox's binding reads back from typed text: a double by
-    // NumberStyles.Float, an int by NumberStyles.Integer, in the invariant
-    // form. Undefined for text that is not one, which the binding keeps
-    // out of the source and marks invalid.
+    // What a converter of PadForge's own reads back from typed text: a
+    // double by NumberStyles.Float, as FractionToPercentConverter reads one
+    // (PadPage.xaml.cs 7056-7065), an int by NumberStyles.Integer, in the
+    // en-US form. Undefined for text that is not one, which the binding
+    // keeps out of the source. A box bound with no converter reads typed
+    // text as parseBound does.
     var TYPED_FLOAT = /^[\t\n\v\f\r ]*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[\t\n\v\f\r ]*$/;
     var TYPED_INT = /^[\t\n\v\f\r ]*[+-]?\d+[\t\n\v\f\r ]*$/;
     function parseTyped(text, isInt) {
@@ -261,6 +271,127 @@
         if (!TYPED_FLOAT.test(text)) return undefined;
         var v = Number(t);
         return isFinite(v) ? v : undefined;
+    }
+
+    // What WPF's default converter reads back from text typed into a box
+    // bound to a number with no converter (wpf DefaultValueConverter.cs,
+    // TryParse 194-238 and SystemConvertConverter 452-463): the type's
+    // Parse with NumberStyles.Any in the binding's culture, which on
+    // PadForge writes numbers as en-US does (UiLanguage.cs 24-30, 66-70),
+    // then System.Convert's parse, which takes no text Any refuses. So
+    // "1,600", "$800", "(5)", "5-" and "1.6e3" are numbers, and "1600.5"
+    // is no int. The scan is .NET's (dotnet runtime 591ede8,
+    // Number.Parsing.Common.cs, TryParseNumber 13-278 and
+    // TryStringToNumber 280-299) with en-US's signs, "$", "." and ",", and
+    // an int is made from it as TryNumberBufferToBinaryInteger makes one
+    // (Number.Parsing.cs 116-174): ten digits at most before the point,
+    // only zeros after it, within the int's range, and for an unsigned
+    // type no minus but that of a zero written with no point. A double is
+    // the value scanned, rounded once, as .NET rounds it. .NET also takes
+    // en-US's infinity and NaN words for a double (TryParseFloat 948-1028),
+    // and a double too large to hold is infinity. A page's message carries
+    // neither, so those give no number here. Undefined for text that is no
+    // number, which the binding keeps out of the source and marks invalid.
+    function anyWhite(c) { return c === 0x20 || (c >= 0x09 && c <= 0x0D); }
+    function anyDigit(c) { return c >= 0x30 && c <= 0x39; }
+    function scanAny(text) {
+        var n = text.length, p = 0;
+        function at(i) { return i < n ? text.charCodeAt(i) : 0; }
+        var SIGN = 1, PARENS = 2, DIGITS = 4, NONZERO = 8, POINT = 16, CURRENCY = 32;
+        var state = 0, negative = false, currency = true, c = at(0);
+        // The white before a sign is passed over, and after one only once
+        // "$" has come (NumberNegativePattern 1).
+        for (;;) {
+            if (!anyWhite(c) || ((state & SIGN) && !(state & CURRENCY))) {
+                if (!(state & SIGN) && (c === 0x2B || c === 0x2D)) {
+                    state |= SIGN;
+                    if (c === 0x2D) negative = true;
+                } else if (c === 0x28 && !(state & SIGN)) {
+                    state |= SIGN | PARENS;
+                    negative = true;
+                } else if (currency && c === 0x24) {
+                    state |= CURRENCY;
+                    currency = false;
+                } else break;
+            }
+            c = at(++p);
+        }
+        // The digits from the first that is not 0, and how many of them
+        // stand before the point.
+        var digits = "", scale = 0;
+        for (;;) {
+            if (anyDigit(c)) {
+                state |= DIGITS;
+                if (c !== 0x30 || (state & NONZERO)) {
+                    digits += String.fromCharCode(c);
+                    if (!(state & POINT)) scale++;
+                    state |= NONZERO;
+                } else if (state & POINT) scale--;
+            } else if (!(state & POINT) && c === 0x2E) {
+                state |= POINT;
+            } else if (!((state & DIGITS) && !(state & POINT) && c === 0x2C)) break;
+            c = at(++p);
+        }
+        if (!(state & DIGITS)) return null;
+        if (c === 0x45 || c === 0x65) {
+            var back = p, minus = false;
+            c = at(++p);
+            if (c === 0x2B) c = at(++p);
+            else if (c === 0x2D) { minus = true; c = at(++p); }
+            if (anyDigit(c)) {
+                var exp = 0;
+                do {
+                    if (exp >= 100000000) {
+                        exp = 2147483647;
+                        scale = 0;
+                        while (anyDigit(c)) c = at(++p);
+                        break;
+                    }
+                    exp = exp * 10 + (c - 0x30);
+                    c = at(++p);
+                } while (anyDigit(c));
+                scale += minus ? -exp : exp;
+            } else {
+                p = back;
+                c = at(p);
+            }
+        }
+        for (;;) {
+            if (!anyWhite(c)) {
+                if (!(state & SIGN) && (c === 0x2B || c === 0x2D)) {
+                    state |= SIGN;
+                    if (c === 0x2D) negative = true;
+                } else if (c === 0x29 && (state & PARENS)) {
+                    state &= ~PARENS;
+                } else if (currency && c === 0x24) {
+                    currency = false;
+                } else break;
+            }
+            c = at(++p);
+        }
+        if (state & PARENS) return null;
+        // What is left may only be NUL characters (TrailingZeros 302-307).
+        for (; p < n; p++) if (text.charCodeAt(p) !== 0) return null;
+        return { negative: negative, digits: digits, scale: digits ? scale : 0, point: !!(state & POINT) };
+    }
+    function parseBound(text, isInt, unsigned) {
+        var s = scanAny(String(text));
+        if (!s) return undefined;
+        if (!isInt) {
+            var v = s.digits ? Number((s.negative ? "-" : "") + "0." + s.digits + "e" + s.scale) : (s.negative ? -0 : 0);
+            return isFinite(v) ? v : undefined;
+        }
+        // An int keeps ten digits and fails on any digit past them that
+        // is not 0. A zero written with no point is not negative.
+        var kept = s.digits.slice(0, 10), count = kept.replace(/0+$/, "").length;
+        if (/[1-9]/.test(s.digits.slice(10))) return undefined;
+        var negative = s.negative && (s.digits !== "" || s.point);
+        if (s.scale > 10 || s.scale < count || (unsigned && negative)) return undefined;
+        var whole = kept.slice(0, count);
+        for (var i = count; i < s.scale; i++) whole += "0";
+        var m = count ? Number(whole) : 0;
+        if (negative ? m > 2147483648 : m > 2147483647) return undefined;
+        return negative && m ? -m : m;
     }
 
     // A one-shot timer the section stops on close.
@@ -277,13 +408,33 @@
     // A control that asked the box to write a value shows the box's value
     // again a moment later, as a WPF binding reads its source back after
     // writing it. The box answers every set it applies with the value the
-    // member holds after it, taken, clamped or refused.
-    // A set it cannot apply is logged and dropped with no answer
-    // (Errors), and without this the control would keep a value the box
-    // never took.
-    var SETTLE_MS = 400;
-    Source.prototype.settle = function (obj, prop, fn) {
-        this.later(SETTLE_MS, function () { fn(obj[prop]); });
+    // member holds after it, taken, clamped or refused. A set it cannot
+    // apply is logged and dropped with no answer, and without this the
+    // control would keep a value the box never took. The page's model
+    // changes only when an answer comes (data/model.js, set), so until
+    // then it holds the value the write replaced. A control that keeps
+    // its writes the box has not answered passes them as sent, and settle
+    // waits while any is out, since the control shows nothing for its own
+    // answer when it comes (ours). A box busy with a new controller can
+    // answer a strip's count later than SETTLE_MS, and without the wait
+    // the strip's number box would show the old count while the box holds
+    // the new one. After SETTLE_TRIES checks the writes still out count
+    // as dropped and the held value shows. Only the latest settle on a
+    // list acts, so the wait runs from the last write.
+    var SETTLE_MS = 400, SETTLE_TRIES = 10;
+    Source.prototype.settle = function (obj, prop, fn, sent) {
+        var self = this, tries = 0, round = 0;
+        if (sent) round = sent.settling = (sent.settling || 0) + 1;
+        function check() {
+            if (sent && sent.settling !== round) return;
+            if (sent && sent.length && ++tries < SETTLE_TRIES) {
+                self.later(SETTLE_MS, check);
+                return;
+            }
+            if (sent) sent.length = 0;
+            fn(obj[prop]);
+        }
+        this.later(SETTLE_MS, check);
     };
 
     // Whether the box offers a command on an object: the commands it can
@@ -372,9 +523,520 @@
         return b;
     }
 
-    // The reset buttons are the shared ones (controls/controls.js,
-    // web/README.md "Reset buttons"), which draw the glyph and name the
-    // button for a screen reader once BoxUI.upgrade reaches them.
+    // A Paste of PadForge's, run in the click. The box cannot read this
+    // computer's clipboard. Where the browser offers
+    // navigator.clipboard.readText (a page on https or localhost), the page
+    // reads the text, posts it to /transfer/ with X-PadForge-Paste, and calls
+    // textCommand with the token the box answers. That runs PadForge's paste
+    // of given text (PadViewModel.cs 8867 and 6399). Where readText is
+    // missing, or the browser refuses it, boxCommand runs PadForge's Paste on
+    // the box's clipboard, which holds the box's last copy. A text that does
+    // not reach the box, or that the box refuses, pastes nothing.
+    function pasteFromComputer(obj, textCommand, boxCommand) {
+        var m = global.padforge && global.padforge.model;
+        if (!m || !obj) return;
+        var offered = list(obj.$commands), clip = global.navigator.clipboard;
+        function fromBox() { if (offered.indexOf(boxCommand) >= 0) m.invoke(obj, boxCommand); }
+        if (!global.isSecureContext || !clip || !clip.readText || offered.indexOf(textCommand) < 0) {
+            fromBox();
+            return;
+        }
+        clip.readText().then(function (text) {
+            return fetch("/transfer/", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-PadForge-Paste": "1" },
+                body: text
+            }).then(function (r) {
+                return r.status === 200 ? r.json() : null;
+            }).then(function (answer) {
+                if (answer && typeof answer.token === "string") m.invoke(obj, textCommand, { token: answer.token });
+            }, function () { });
+        }, fromBox);
+    }
+
+    // The package cards' body: Sound Packages (PadPage.xaml 13405-13437) and
+    // Icon Packages (17385-17429). Add Package..., Create Package... and
+    // Remove stand side by side, 6 apart and 8 over what follows. Under them
+    // the line for an empty registry (CardDescription), shown while the
+    // registry is empty (RefreshSoundPackages and RefreshIconPackages,
+    // PadPage.xaml.cs 3088-3093 and 3151-3156), and the registry's ListBox
+    // (SoundPackagesList, 13421, and IconPackagesList, 17416), 170 tall at
+    // the most, its rows EmberSelectListItem (App.xaml
+    // 1154-1177): the glyph 8 before the package's name in SemiBold and its
+    // stored path 10 after in the tertiary color at 12. The list is the
+    // root's o.member, which the box makes again on each change of the
+    // registry (model/PageRoot.Packages.cs).
+    //
+    // A press on a row picks it and gives it the focus, and Up, Down, Home
+    // and End move the pick (ListBox.cs, single selection). The list is one
+    // stop for Tab, at the picked row or the first. A row picked keeps its
+    // pick when the list comes again with it, as a Selector keeps an item
+    // the new items hold. Remove sends the picked package's name, and
+    // nothing while none is picked (PadPage.xaml.cs 3135-3139 and
+    // 3199-3203).
+    //
+    // Add Package... and Create Package... open the computer's own file
+    // picker for several files, which offers the card's kind of file first,
+    // as the dialog's filter does, and post each file to /transfer/ marked
+    // for an open dialog, then send the call with the tokens in the order
+    // the files were picked. The box keeps an added package beside its
+    // program, and hands the page the package Create made, which the shell
+    // saves (shell.js, saveTransfer). WPF's file dialog holds the window
+    // until it closes, so a press waits for the files of the one before it
+    // to reach the box.
+    //
+    // o: { member, add, create, remove (the root's calls), addAccept,
+    // createAccept, words: { add, addTip, create, createTip, remove,
+    // removeTip, empty, label (the list's name for a screen reader, or
+    // none) }, symbol and size (the rows' glyph's stand-in) }.
+    function packageBody(src, o) {
+        var body = h("div", "pkg-body");
+        var root = function () { var m = src.model(); return m ? m.root() : null; };
+        var state = { uploading: false, picked: null, rows: [] };
+        var buttons = el("div", "pkg-buttons", null, body);
+        function post(files, call) {
+            if (state.uploading || !files.length) return;
+            state.uploading = true;
+            var tokens = [];
+            var chain = Promise.resolve();
+            files.forEach(function (file) {
+                chain = chain.then(function () {
+                    return global.fetch("/transfer/", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        cache: "no-store",
+                        headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
+                        body: file
+                    }).then(function (r) {
+                        return r.status === 200 ? r.json() : null;
+                    }).then(function (answer) {
+                        if (answer && typeof answer.token === "string") tokens.push(answer.token);
+                    }, function () { });
+                });
+            });
+            chain.then(function () {
+                var r = root();
+                if (tokens.length && r && src.has(r, call)) src.invoke(r, call, { tokens: tokens });
+            }).then(function () { state.uploading = false; }, function () { state.uploading = false; });
+        }
+        function picker(accept, call) {
+            if (state.uploading) return;
+            var r = root();
+            if (!r || !src.has(r, call)) return;
+            var input = h("input");
+            input.type = "file";
+            input.multiple = true;
+            input.accept = accept;
+            input.addEventListener("change", function () {
+                if (src.closed) return;
+                post(Array.prototype.slice.call(input.files || []), call);
+            });
+            input.click();
+        }
+        function button(words, tip, run) {
+            var b = el("button", "ui-button", words, buttons);
+            b.type = "button";
+            b.title = tip;
+            b.addEventListener("click", run);
+            return b;
+        }
+        var add = button(o.words.add, o.words.addTip, function () { picker(o.addAccept, o.add); });
+        var create = button(o.words.create, o.words.createTip, function () { picker(o.createAccept, o.create); });
+        var remove = button(o.words.remove, o.words.removeTip, function () {
+            var r = root();
+            if (state.picked !== null && r && src.has(r, o.remove)) src.invoke(r, o.remove, { name: state.picked });
+        });
+        var empty = el("div", "card-description pkg-empty", o.words.empty, body);
+        var listBox = el("div", "pkg-list", null, body);
+        listBox.setAttribute("role", "listbox");
+        if (o.words.label) listBox.setAttribute("aria-label", o.words.label);
+        function words(v) { return v == null ? "" : String(v); }
+        function stop() {
+            var at = -1;
+            state.rows.forEach(function (row, i) { if (row.name === state.picked) at = i; });
+            state.rows.forEach(function (row, i) {
+                var on = row.name === state.picked;
+                row.node.classList.toggle("selected", on);
+                row.node.setAttribute("aria-selected", on ? "true" : "false");
+                row.node.tabIndex = i === (at >= 0 ? at : 0) ? 0 : -1;
+            });
+        }
+        function pick(i, focus) {
+            var row = state.rows[i];
+            if (!row) return;
+            state.picked = row.name;
+            stop();
+            if (focus) {
+                row.node.focus({ preventScroll: true });
+                row.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+        }
+        function fill() {
+            var r = root();
+            var items = list(r && r[o.member]).filter(function (p) { return p && typeof p === "object"; });
+            listBox.textContent = "";
+            state.rows = items.map(function (p) {
+                var node = el("div", "pkg-row", null, listBox);
+                node.setAttribute("role", "option");
+                var line = el("div", "pkg-line", null, node);
+                var glyph = el("i", "pkg-glyph", null, line);
+                glyph.setAttribute("data-ui", "SymbolIcon");
+                glyph.setAttribute("data-symbol", o.symbol);
+                glyph.setAttribute("data-size", String(o.size));
+                el("span", "pkg-name", words(p.Name), line);
+                el("span", "pkg-path", words(p.Path), line);
+                keyboardRing(src, node);
+                return { node: node, name: words(p.Name) };
+            });
+            if (!state.rows.some(function (row) { return row.name === state.picked; })) state.picked = null;
+            stop();
+            show(empty, items.length === 0);
+            if (listBox.isConnected && UI && UI.upgrade) UI.upgrade(listBox);
+            var on = r && src.has(r, o.add);
+            add.disabled = !on;
+            create.disabled = !(r && src.has(r, o.create));
+            remove.disabled = !(r && src.has(r, o.remove));
+        }
+        listBox.addEventListener("mousedown", function (e) {
+            if (e.button !== 0) return;
+            var at = -1;
+            state.rows.forEach(function (row, i) { if (row.node.contains(e.target)) at = i; });
+            if (at < 0) return;
+            e.preventDefault();
+            pick(at, true);
+        });
+        listBox.addEventListener("keydown", function (e) {
+            var at = -1;
+            state.rows.forEach(function (row, i) { if (row.node === document.activeElement) at = i; });
+            if (at < 0 || !state.rows.length) return;
+            var to = e.key === "ArrowDown" ? Math.min(state.rows.length - 1, at + 1)
+                : e.key === "ArrowUp" ? Math.max(0, at - 1)
+                : e.key === "Home" ? 0 : e.key === "End" ? state.rows.length - 1 : -1;
+            if (to < 0) return;
+            e.preventDefault();
+            pick(to, true);
+        });
+        fill();
+        var r0 = root();
+        if (r0) src.watch(r0, o.member, fill);
+        return body;
+    }
+
+    // UiContextMenu
+    // Where a menu opens: a More opens its ContextMenu under itself
+    // (MoreMenu_Click, PadPage.xaml.cs 2226-2233), with Placement Bottom.
+    // A right click opens an element's ContextMenu at the pointer
+    // (MousePoint), and Shift+F10 or the Menu key opens it centered on the
+    // element (Center, PopupControlService.cs 1006-1015). WPF-UI's menu
+    // carries 30 around it for its shadow (EffectThicknessDecorator,
+    // wpfui ContextMenu.xaml 29), which WPF leaves out when it lines the
+    // menu up and keeps on the screen when it moves the menu (placePopup).
+    // Here the page's viewport is the screen.
+    //
+    // As WPF's menu does: the focus goes to the menu itself with no item
+    // current (ContextMenu.cs 510-530 and 592-622).
+    // Down then goes to the first item and Up to the last
+    // (ContextMenu.cs 407-440), and Tab and the arrows go round its
+    // enabled items (ContextMenu.xaml 41-43). Enter runs the current item
+    // (MenuItem.cs 1915-1921). Space, Home and End do nothing. The pointer
+    // over an enabled item makes it current, and leaving it lets it go.
+    // Escape closes the menu (MenuBase.cs 438-455). A press of the left or
+    // right button outside it closes it and goes no further, since the
+    // menu holds the mouse (MenuBase.cs 151-180), and so does a release out
+    // there of a press on the menu (holdMouse). The wheel scrolls nothing
+    // under it while it is open. Closed, the focus goes back to where it
+    // was.
+
+    var SEPARATOR = {};
+    var openMenu = null;   // { close } of the menu that is open
+    var swallow = null;    // what ends the rest of the press that closed one
+
+    function endSwallow() {
+        if (!swallow) return;
+        var done = swallow;
+        swallow = null;
+        done();
+    }
+
+    // The rest of a press that ends at a menu or a held popup, taken as
+    // BoxUI.restOfPress takes it. The release and click of a left press
+    // that closed one reach nothing, since the press went to the menu or
+    // popup (MenuBase.cs 151-180, Popup.cs 1102-1132) and a button clicks
+    // only on a release while its own press holds it (ButtonBase.cs 413-471
+    // and 477-497). The right release that picks an item raises no context
+    // menu, as the item handles it (MenuItem.cs 1489-1532). A right press or
+    // release that closes one is not eaten (holdMouse). A press of another
+    // button outside goes to the menu or popup, which keeps the mouse, so
+    // its release and middle click reach nothing either. The eating also
+    // ends when the page part that opened it goes (dropMenuPress). press is
+    // the event that began it, and endSoon is for a mouse's release already
+    // under way.
+    function swallowRest(press, endSoon) {
+        endSwallow();
+        var b = press.button;
+        swallow = UI.restOfPress(b === 0 ? "click" : b === 2 ? "contextmenu" : "auxclick", endSoon, press);
+    }
+
+    // Places a popup as WPF's Popup does (UpdatePosition, Popup.cs
+    // 1999-2217). Each of the placement's corner pairs puts a corner of the
+    // popup's content on a corner of the target (GetPointCombination,
+    // 2495-2589, with Windows' menus dropping right,
+    // SystemParameters.MenuDropAlignment false). The first pair that keeps
+    // the content whole on the screen wins, or else the one that shows the
+    // most of it (2046-2113). The popup then moves inside the screen at
+    // each edge it passes (2123-2206). The content is the popup inside its
+    // margin: WPF lines up the content's own box (GetChildInterestPoints,
+    // 2372-2412) and moves the whole popup, margin and all. mode "bottom"
+    // puts the content under the target, then over it (Bottom). "point"
+    // puts its top left at at.x, at.y, then its top right, bottom left and
+    // bottom right (MousePoint). "center" puts its center on the target's
+    // center (Center). Under a right-to-left line WPF takes a target's
+    // corners through the target's mirrored transform and swaps the
+    // content's where the two lines run differently (2345-2358 and
+    // 2389-2396), so under a target that is an element the target's line
+    // decides, and the content's top right goes on the target's bottom
+    // right. At a point, or under the pointer's box, which is no element,
+    // the corners are the screen's (2300-2327) and the content's own line
+    // decides: its top right goes on the point or the box's bottom left.
+    function placePopup(popup, target, mode, at, margin) {
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        var box = popup.getBoundingClientRect(), W = box.width, H = box.height;
+        var w = Math.max(0, W - 2 * margin), h = Math.max(0, H - 2 * margin);
+        var r = target.getBoundingClientRect(), tries;
+        var element = !!target && target.nodeType === 1;
+        var rtl = getComputedStyle(mode !== "point" && element ? target : popup).direction === "rtl";
+        if (mode === "point") tries = rtl ? [[at.x - w, at.y], [at.x, at.y], [at.x - w, at.y - h], [at.x, at.y - h]]
+            : [[at.x, at.y], [at.x - w, at.y], [at.x, at.y - h], [at.x - w, at.y - h]];
+        else if (mode === "center") tries = [[r.left + (r.width - w) / 2, r.top + (r.height - h) / 2]];
+        else {
+            var x0 = !rtl ? r.left : element ? r.right - w : r.left - w;
+            tries = [[x0, r.bottom], [x0, r.top - h]];
+        }
+        // 0.01 is Popup's tolerance on its arithmetic (Popup.cs 2899).
+        var best = tries[0], shownBest = -1;
+        for (var i = 0; i < tries.length; i++) {
+            var x = tries[i][0], y = tries[i][1];
+            var shown = Math.max(0, Math.min(x + w, vw) - Math.max(x, 0)) * Math.max(0, Math.min(y + h, vh) - Math.max(y, 0));
+            if (shown - shownBest > 0.01) {
+                best = tries[i];
+                shownBest = shown;
+                if (Math.abs(shown - w * h) < 0.01) break;
+            }
+        }
+        var left = best[0] - margin, top = best[1] - margin;
+        if (left + W > vw) left = vw - W;
+        else if (left < 0) left = 0;
+        if (top + H > vh) top = vh - H;
+        else if (top < 0) top = 0;
+        popup.style.left = left + "px";
+        popup.style.top = top + "px";
+    }
+
+    // While a menu, or a popup that does not stay open, is up, it holds the
+    // mouse (MenuBase.cs 806-823, Popup.cs 1134-1177). A press of the left
+    // or right button outside holder closes it with close() and goes no
+    // further (MenuBase.cs 151-180, Popup.cs 1064-1100 and 1102-1132). A
+    // press of another button outside closes nothing and goes no further
+    // either, and the wheel scrolls nothing outside holder.
+    //
+    // A left or right release outside closes it as well, after a press on
+    // it (MenuBase.cs 53-54 and 155-178, Popup.cs 1085-1100), unless a part
+    // of it took the mouse with that press, as a button, a check box, a text
+    // box or a scroll bar's part does with the left one (HOLDS). A release
+    // whose press came before it opened closes nothing, as a menu passes
+    // over the release of the press that opened it (ContextMenu.cs
+    // 518-527).
+    //
+    // The left release that closes it, and the click that comes of it, reach
+    // nothing else. A right press or release that closes it lets the mouse
+    // go first (MenuBase.cs 862-865, Popup.cs 1668-1695), so the release goes
+    // on, and it raises the context menu of what is under the pointer
+    // (PopupControlService.cs 190-210).
+    //
+    // It also closes as the page's window loses the focus, as both close
+    // when the app is deactivated (Popup.cs 1753-1759 and 1790-1801,
+    // ContextMenu.cs 505-508). While a dialog the box raises stands over
+    // holder, holder is turned off (pages/profiles.js, openViews), and the
+    // presses and the wheel are the dialog's. Returns what lets the mouse
+    // go.
+    //
+    // HOLDS are the parts that take the mouse on a left press (ButtonBase.cs
+    // 413-471, TextEditorMouse.cs 105-160, Thumb.cs 212-250, ListBox.cs
+    // 689-699). A disabled one takes nothing, and no part takes a right
+    // press.
+    var HOLDS = "button, input, textarea, select, label, .ui-combo, .ui-scrollbar-line, .ui-scrollbar-track, .ui-scrollbar-thumb";
+    function holdMouse(holder, close) {
+        var ms = new Source(), pressed = null;
+        function takes(e) {
+            var part = e.button === 0 && e.target.closest ? e.target.closest(HOLDS) : null;
+            if (!part || !holder.contains(part)) return false;
+            return !(part.control || part).disabled;
+        }
+        ms.listen(global, "blur", function () { close(); });
+        ms.listen(global, "pointerdown", function (e) {
+            pressed = null;
+            if (holder.closest("[inert]")) return;
+            if (holder.contains(e.target)) {
+                if ((e.button === 0 || e.button === 2) && !takes(e)) pressed = e.pointerId;
+                return;
+            }
+            e.stopPropagation();
+            e.preventDefault();
+            if (e.button === 0 || e.button === 2) close();
+            if (e.button !== 2) swallowRest(e);
+        }, true);
+        // A finger's events go to what it first touched, so what the release
+        // is over is asked of the page.
+        ms.listen(global, "pointerup", function (e) {
+            var mine = pressed === e.pointerId;
+            pressed = null;
+            if (!mine || holder.closest("[inert]") || (e.button !== 0 && e.button !== 2)) return;
+            var under = document.elementFromPoint(e.clientX, e.clientY);
+            if (under && holder.contains(under)) return;
+            if (e.button === 0) {
+                e.stopPropagation();
+                e.preventDefault();
+                swallowRest(e, e.pointerType === "mouse");
+            }
+            close();
+        }, true);
+        ms.listen(global, "pointercancel", function () { pressed = null; }, true);
+        ms.listen(global, "wheel", function (e) {
+            if (!holder.contains(e.target) && !holder.closest("[inert]")) e.preventDefault();
+        }, { capture: true, passive: false });
+        return function () { ms.close(); };
+    }
+
+    // at, when given, opens the menu for a right click at the pointer,
+    // { x, y }, or for the keyboard centered on button, "center". Without
+    // it the menu opens under button, which then says it is expanded.
+    function contextMenu(button, items, at) {
+        if (openMenu) openMenu.close();
+        var ms = new Source(), before = document.activeElement;
+        var popup = h("div", "kit-menu-popup");
+        var menu = el("div", "kit-menu", null, popup);
+        menu.setAttribute("role", "menu");
+        menu.tabIndex = -1;
+        var entries = [], current = null;
+        items.forEach(function (it) {
+            if (it === SEPARATOR) {
+                el("div", "kit-menu-separator", null, menu).setAttribute("role", "separator");
+                return;
+            }
+            if (it.hidden) return;
+            var node = el("div", "kit-menu-item" + (it.danger ? " danger" : ""), null, menu);
+            node.setAttribute("role", "menuitem");
+            node.tabIndex = -1;
+            el("span", null, it.words, node);
+            if (it.tip) node.title = it.tip;
+            if (!it.enabled) node.setAttribute("aria-disabled", "true");
+            entries.push({ node: node, it: it });
+        });
+        document.body.appendChild(popup);
+        placePopup(popup, button, !at ? "bottom" : at === "center" ? "center" : "point", at, 30);
+        if (animationsOn()) menu.classList.add("opening");
+
+        function enabled() { return entries.filter(function (e) { return e.it.enabled; }); }
+
+        function setCurrent(e) {
+            if (current) current.node.classList.remove("current");
+            current = e;
+            if (e) {
+                e.node.classList.add("current");
+                e.node.focus({ preventScroll: true });
+            } else {
+                menu.focus({ preventScroll: true });
+            }
+        }
+
+        function step(by) {
+            var list = enabled();
+            if (!list.length) return;
+            var i = current ? list.indexOf(current) : -1;
+            if (i < 0) setCurrent(by > 0 ? list[0] : list[list.length - 1]);
+            else setCurrent(list[(i + by + list.length) % list.length]);
+        }
+
+        function run(e) {
+            close();
+            e.it.run();
+        }
+
+        function close() {
+            if (openMenu !== api) return;
+            openMenu = null;
+            var had = popup.contains(document.activeElement);
+            ms.close();
+            letGo();
+            popup.remove();
+            if (!at) button.setAttribute("aria-expanded", "false");
+            if (had && before && before.isConnected && typeof before.focus === "function") before.focus({ preventScroll: true });
+        }
+
+        ms.listen(menu, "keydown", function (e) {
+            switch (e.key) {
+                case "ArrowDown": step(1); break;
+                case "ArrowUp": step(-1); break;
+                case "Tab": step(e.shiftKey ? -1 : 1); break;
+                case "Enter": if (current) run(current); break;
+                case "Escape": close(); break;
+                case " ": case "Home": case "End": case "ArrowLeft": case "ArrowRight": case "PageUp": case "PageDown": break;
+                default: return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        // A right press inside the menu, released on an enabled item, runs
+        // it, and the rest of the press then reaches nothing. WPF clicks an
+        // item on the right button's release only inside a ContextMenu
+        // (MenuItem.cs 1455-1463 and 1496-1513, InsideContextMenu
+        // 2225-2240, which ContextMenu.cs 473 sets). Each menu drawn here
+        // stands for a PadForge ContextMenu whose items open no submenu, so
+        // every item takes the right button. WPF opens a context menu on
+        // the right button's release (PopupControlService.cs 190-210), so
+        // the release of the press that opened this menu runs nothing,
+        // where a browser can raise contextmenu on the press. A context
+        // menu asked for inside the menu, by the right button, Shift+F10 or
+        // the Menu key, opens none: its items have none of their own
+        // (PopupControlService.cs 213-247). A press anywhere on the menu,
+        // by any button, moves no focus: an item takes the keyboard as the
+        // pointer enters it (setCurrent), and a Separator, disabled from
+        // the start (Separator.cs 23), takes none.
+        var rightDown = false;
+        entries.forEach(function (e) {
+            ms.listen(e.node, "mouseenter", function () { if (e.it.enabled) setCurrent(e); });
+            ms.listen(e.node, "mouseleave", function () { if (current === e) setCurrent(null); });
+            ms.listen(e.node, "click", function () { if (e.it.enabled) run(e); });
+            ms.listen(e.node, "mouseup", function (ev) {
+                if (ev.button !== 2 || !rightDown) return;
+                rightDown = false;
+                if (!e.it.enabled) return;
+                swallowRest(ev, true);
+                run(e);
+            });
+        });
+        ms.listen(menu, "mousedown", function (ev) {
+            ev.preventDefault();
+            if (ev.button === 2) rightDown = true;
+        });
+        ms.listen(popup, "contextmenu", function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+        });
+        var letGo = holdMouse(menu, close);
+
+        var api = { close: close };
+        openMenu = api;
+        if (!at) button.setAttribute("aria-expanded", "true");
+        menu.focus({ preventScroll: true });
+        return api;
+    }
+
+    // The reset buttons are the shared ones (controls/controls.js), which
+    // draw the glyph and name the button for a screen reader once
+    // BoxUI.upgrade reaches them.
 
     // ResetButton (PadPage.xaml 277-290): its tooltip the markup's, or
     // Common_Reset (280).
@@ -397,9 +1059,11 @@
     }
 
     // ResetAllButton (App.xaml 765-796): Reset All in words, docked at the
-    // end of a card's head (QuietResetButton, 741). setTip changes its
-    // tooltip and the name a screen reader reads from it.
-    function resetAllButton(src, obj, command, tip) {
+    // end of a card's head (QuietResetButton, 741), running command with
+    // arg, as the Settings page's cards run ResetCardCommand with the
+    // card's name. setTip changes its tooltip and the name a screen reader
+    // reads from it.
+    function resetAllButton(src, obj, command, tip, arg) {
         var b = h("button", "ui-button quiet-reset reset-all", SW.Pad_ResetAll);
         b.type = "button";
         b.setAttribute("data-ui", "ResetAllButton");
@@ -409,7 +1073,7 @@
             if (b.boxReset) b.boxReset.sync();
         };
         b.setTip(tip);
-        return commandButton(src, b, obj, command);
+        return commandButton(src, b, obj, command, arg);
     }
 
     // The keyboard's focus visual, on WPF-UI's TextBox (pad-kit.css,
@@ -515,14 +1179,21 @@
 
     // DzValueEdit (PadPage.xaml 5029, FieldValueEdit 468-508)
     // A value typed in place: it writes when it loses focus, and only text
-    // the person changed (UpdateSourceTrigger=LostFocus). Text that is not
-    // a number stays, ringed red, and goes nowhere. A new value from the
-    // box replaces the text. o: { int, lo, hi, format(v), box, cls, label,
-    // tip }: lo and hi the range of an integer type narrower than an int,
-    // as a byte's 0 to 255, past which ByteConverter fails as for text, and
-    // box the look, FieldValueEdit's unless set (text-box is WPF-UI's
-    // TextBox, which DzValueEditTight is based on, PadPage.xaml 315, and
-    // which takes the keyboard's ring).
+    // the person changed (UpdateSourceTrigger=LostFocus), read as WPF's
+    // default converter reads it (parseBound). Text that is not a number
+    // stays, ringed red, and goes nowhere. A new value from the box
+    // replaces the text. o: { int, lo, hi, format(v), convertBack(text),
+    // box, cls, label, tip }: lo and hi the range of an integer type
+    // narrower than an int, as a byte's 0 to 255, past which the type's
+    // Parse fails as it does for text, a least of 0 marking the type
+    // unsigned, and box the look, FieldValueEdit's unless set (text-box is
+    // WPF-UI's TextBox, which DzValueEditTight is based on, PadPage.xaml
+    // 315, and which takes the keyboard's ring). For a box bound through a
+    // converter, format is its Convert and convertBack its ConvertBack: the
+    // value the text goes to the box as, or undefined where the converter
+    // gives Binding.DoNothing, which writes nothing and raises no error, so
+    // the text stays and is not ringed (wpf BindingExpression.cs
+    // 2129-2131).
     function valueEdit(src, obj, prop, o) {
         o = o || {};
         var input = h("input", (o.box || "field-value-edit") + (o.cls ? " " + o.cls : ""));
@@ -549,9 +1220,18 @@
         }
         shown(obj[prop]);
         input.addEventListener("input", function () { dirty = true; });
-        input.addEventListener("blur", function () {
+        function commit() {
             if (!dirty) return;
-            var v = parseTyped(input.value, o.int);
+            if (o.convertBack) {
+                var back = o.convertBack(input.value);
+                if (back === undefined) return;
+                dirty = false;
+                answer = true;
+                src.set(obj, prop, back);
+                src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
+                return;
+            }
+            var v = parseBound(input.value, o.int, o.lo != null && o.lo >= 0);
             if (v !== undefined && ((o.lo != null && v < o.lo) || (o.hi != null && v > o.hi))) v = undefined;
             if (v === undefined) {
                 input.classList.add("invalid");
@@ -564,14 +1244,20 @@
             answer = true;
             src.set(obj, prop, v);
             src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
-        });
+        }
+        input.addEventListener("blur", commit);
         src.watch(obj, prop, shown);
         input.setEnabled = function (on) { input.disabled = !on; };
+        // Writes the typed text now, as the focus leaving does: a window's
+        // default button that Enter presses writes the focused box first
+        // (ShiftActivatorDialog.xaml.cs 899-900, BindingExpression
+        // UpdateSource).
+        input.commit = commit;
         return input;
     }
 
     // Slider
-    // The shared Slider (input.ui-slider, web/README.md), PadForge's
+    // The shared Slider (input.ui-slider, controls/controls.js), PadForge's
     // EmberSlider (App.xaml 1277-1367). Where the slider snaps to its ticks
     // (IsSnapToTickEnabled) its step is the tick, so every value it takes
     // lands on one, counted from its least. A value the person moves it to
@@ -634,6 +1320,146 @@
         return input;
     }
 
+    // RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-108)
+    // Two thumbs on one track, each a Tab stop the keys move. opts: { min,
+    // max, label, toWord, onLower(v), onUpper(v), done(), reflect(v) }:
+    // toWord the words after the label in the upper thumb's name
+    // (Common_To), and reflect, for ends bound through a converter, the
+    // value the binding shows again as soon as it writes one, its
+    // converter's Convert of its ConvertBack: WPF shows the member again
+    // after every write (wpf BindingExpressionBase.cs 1298-1330), so a
+    // dragged end lands there at once.
+
+    var SmallStep = 1, LargeStep = 10;
+
+    function rangeSlider(opts) {
+        var min = opts.min || 0, max = opts.max == null ? 100 : opts.max;
+        var lower = min, upper = max, active = null;
+        var root = h("div", "range-slider");
+        el("div", "range-slider-track", null, root);
+        var fill = el("div", "range-slider-fill", null, root);
+        var thumbs = [false, true].map(function (isUpper) {
+            var t = el("div", "range-thumb", null, root);
+            el("span", "range-thumb-dot", null, t);
+            t.tabIndex = 0;
+            t.setAttribute("role", "slider");
+            t.setAttribute("aria-label", opts.label ? (isUpper ? opts.label + ", " + opts.toWord : opts.label) : "");
+            t.isUpper = isUpper;
+            return t;
+        });
+
+        function usable() { return root.clientWidth - 20; }
+
+        function render() {
+            var w = usable(), range = max - min;
+            if (w <= 0 || range <= 0) return;
+            var lo = (lower - min) / range * w, hi = (upper - min) / range * w;
+            thumbs[0].style.left = lo + "px";
+            thumbs[1].style.left = hi + "px";
+            fill.style.left = (lo + 10) + "px";
+            fill.style.width = Math.max(0, hi - lo) + "px";
+            thumbs.forEach(function (t) {
+                var b = bounds(t.isUpper);
+                t.setAttribute("aria-valuenow", t.isUpper ? upper : lower);
+                t.setAttribute("aria-valuemin", b[0]);
+                t.setAttribute("aria-valuemax", b[1]);
+            });
+        }
+
+        function bounds(isUpper) { return isUpper ? [lower, max] : [min, upper]; }
+
+        // SetEnd (RangeSlider.cs 168-174).
+        function setEnd(isUpper, v) {
+            var b = bounds(isUpper);
+            v = round(clamp(v, b[0], b[1]), 1);
+            if (isUpper ? v === upper : v === lower) return;
+            if (isUpper) upper = v;
+            else lower = v;
+            (isUpper ? opts.onUpper : opts.onLower)(v);
+            if (opts.reflect) {
+                // The coercion runs again on the value shown
+                // (RangeSlider.cs 109-110).
+                var back = opts.reflect(v);
+                if (isUpper) upper = round(clamp(back, lower, max), 1);
+                else lower = round(clamp(back, min, upper), 1);
+            }
+            render();
+        }
+
+        // Nudged (RangeSlider.cs 181-191): the slider reads left to right
+        // in every language, so Left and Down always lower it.
+        function nudged(v, key, least, most) {
+            switch (key) {
+                case "ArrowLeft": case "ArrowDown": return Math.max(least, v - SmallStep);
+                case "ArrowRight": case "ArrowUp": return Math.min(most, v + SmallStep);
+                case "PageDown": return Math.max(least, v - LargeStep);
+                case "PageUp": return Math.min(most, v + LargeStep);
+                case "Home": return least;
+                case "End": return most;
+            }
+            return NaN;
+        }
+
+        thumbs.forEach(function (t) {
+            var grab = 0;
+            t.addEventListener("keydown", function (e) {
+                var b = bounds(t.isUpper), next = nudged(t.isUpper ? upper : lower, e.key, b[0], b[1]);
+                if (isNaN(next)) return;
+                e.preventDefault();
+                setEnd(t.isUpper, next);
+                if (opts.done) opts.done();
+            });
+            // A press takes the keyboard focus to the thumb, as a Thumb's
+            // does (wpf Thumb.cs 214-246), these being Tab stops
+            // (Generic.xaml 29-30). The browser's own press focuses it, and
+            // shows no ring, as WPF draws a focus visual only after the
+            // keyboard (KeyboardNavigation.cs 832-899). A Thumb's DragDelta
+            // is the pointer's distance from where it took the thumb, so
+            // the thumb follows the pointer (wpf Thumb.cs 281-311,
+            // RangeSlider.cs 204-220).
+            t.addEventListener("pointerdown", function (e) {
+                if (e.button !== 0) return;
+                grab = e.clientX - t.getBoundingClientRect().left;
+                active = t;
+                t.classList.add("dragging");
+                t.setPointerCapture(e.pointerId);
+            });
+            t.addEventListener("pointermove", function (e) {
+                if (active !== t) return;
+                var w = usable();
+                if (w <= 0) return;
+                var delta = (e.clientX - t.getBoundingClientRect().left - grab) / w * (max - min);
+                var v = t.isUpper ? upper : lower, b = bounds(t.isUpper);
+                setEnd(t.isUpper, round(clamp(v + delta, b[0], b[1]), 1));
+            });
+            function release() {
+                if (active !== t) return;
+                active = null;
+                t.classList.remove("dragging");
+                if (opts.done) opts.done();
+            }
+            t.addEventListener("pointerup", release);
+            t.addEventListener("lostpointercapture", release);
+        });
+
+        var sizer = new ResizeObserver(render);
+        sizer.observe(root);
+
+        return {
+            el: root,
+            stop: function () { sizer.disconnect(); },
+            // CoerceLowerValue and CoerceUpperValue (RangeSlider.cs
+            // 88-104). The end under the pointer keeps its place while the
+            // box answers.
+            set: function (lo, hi) {
+                var dragLower = active === thumbs[0], dragUpper = active === thumbs[1];
+                if (!dragUpper) upper = round(Math.min(Math.max(hi, dragLower ? lower : Math.max(lo, min)), max), 1);
+                if (!dragLower) lower = round(Math.min(Math.max(lo, min), upper), 1);
+                render();
+            }
+        };
+    }
+
     // SwitchCheckBox (ControllerIcons.xaml 1004-1044)
     // A check box drawn as a switch, 40 by 22. Its words are its name for
     // a screen reader and are not drawn. The keyboard draws the theme's
@@ -665,7 +1491,13 @@
     // ComboBox
     // The shared ComboBox over a select. items: [{ text, value }]. By
     // index the select's value is the item's position, as SelectedIndex
-    // binds it. o: { width, label, byIndex }.
+    // binds it. An item { leftOut: true } draws nothing and keeps its
+    // place, so the items after it keep their positions and a value at
+    // its place shows no item. An item { collapsed: true } is a collapsed
+    // and disabled ComboBoxItem: the open list leaves it out and the keys
+    // step over it, and a value at it still shows its words in the closed
+    // box (the ComboBox's hidden option, controls/controls.js). o: { width,
+    // label, byIndex }.
     function comboBox(src, obj, prop, items, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -673,8 +1505,10 @@
         if (o.minWidth) select.style.minWidth = o.minWidth + "px";
         if (o.label) select.setAttribute("aria-label", o.label);
         items.forEach(function (it, i) {
+            if (it.leftOut) return;
             var opt = el("option", null, it.text, select);
             opt.value = o.byIndex ? String(i) : String(it.value);
+            if (it.collapsed) opt.hidden = opt.disabled = true;
         });
         function pick(v) {
             select.value = v == null ? "" : String(v);
@@ -691,17 +1525,90 @@
         return select;
     }
 
+    // The Polling Rate list (Resources/PollingRateList.xaml), on the
+    // Settings page and in a profile's dialog, as App.xaml and Dialogs.xaml
+    // merge it. pad-kit.css draws its entries.
+
+    // The rates the loop runs at (InputManager.cs 38) and its default (41).
+    var RATE_LEAST = 60, RATE_MOST = 10000, RATE_DEFAULT = 1000;
+
+    function str(v) { return typeof v === "string" ? v : ""; }
+
+    // TypedRate (Converter/PollingRateMsConverter.cs 28-30): the text as
+    // int.TryParse reads an integer with group separators in English, the
+    // page's language: white space around it, a sign, then digits with
+    // commas after the first. Null for text that is no rate the loop runs
+    // at.
+    function typedRate(text) {
+        var s = str(text), a = 0, b = s.length;
+        function white(c) { return c === 32 || (c >= 9 && c <= 13); }
+        while (a < b && white(s.charCodeAt(a))) a++;
+        while (b > a && white(s.charCodeAt(b - 1))) b--;
+        s = s.slice(a, b);
+        var sign = 1;
+        if (s.charAt(0) === "+" || s.charAt(0) === "-") {
+            if (s.charAt(0) === "-") sign = -1;
+            s = s.slice(1);
+        }
+        if (!/^[0-9][0-9,]*$/.test(s)) return null;
+        var hz = sign * parseInt(s.split(",").join(""), 10);
+        return hz >= RATE_LEAST && hz <= RATE_MOST ? hz : null;
+    }
+
+    // HeldRate (32-37): the box's value rounded half to even, as
+    // Math.Round does, and held to the loop's rates.
+    function heldRate(v) {
+        if (typeof v !== "number" || !isFinite(v)) return null;
+        return Math.min(RATE_MOST, Math.max(RATE_LEAST, roundEven(v)));
+    }
+
+    // MsText (Common/Input/PollingRateLevels.cs 54-61): the time between
+    // two passes in ms, two decimals at most from 1 ms up and three below,
+    // and no trailing zero.
+    function msText(hz) {
+        var ms = 1000 / Math.max(1, hz);
+        return String(Number(ms.toFixed(ms >= 1 ? 2 : 3)));
+    }
+
+    // PollingRateMsConverter (18-24) over the custom box's text and value:
+    // the typed rate while it is one, else the box's value, else 1000, as
+    // the time between two passes with ms after it.
+    function rateInterval(text, held, ms) {
+        var hz = typedRate(text);
+        if (hz === null) hz = heldRate(held);
+        if (hz === null) hz = RATE_DEFAULT;
+        return msText(hz) + " " + ms;
+    }
+
+    // PollingRateChoiceTemplate (Resources/PollingRateList.xaml 26-58),
+    // which the list's items and the closed box show: a line across for a
+    // line between groups, else the name with its tag when it has one, then
+    // the rate and the time between two passes.
+    function rateView(choice) {
+        var row = h("div", "pr-rate-view");
+        if (!choice || choice.IsSeparator === true) {
+            row.classList.add("line");
+            return row;
+        }
+        var words = el("span", "pr-rate-words", null, row);
+        el("span", null, str(choice.Name), words);
+        if (choice.Tag !== null && choice.Tag !== undefined) el("span", "pr-rate-tag", str(choice.Tag), words);
+        el("span", "pr-rate-hz", str(choice.HzText), row);
+        el("span", "pr-rate-ms", str(choice.MsText), row);
+        return row;
+    }
+
     // ColorPickerControl (Views/ColorPickerControl.xaml.cs) as the shared
     // control draws it (controls/controls.js), its Red, Green and Blue
     // bound both ways to the members props names, in that order. A byte the
     // person picks goes to the box once a frame while the pointer moves,
     // and only when it changes. The box answers each with the value the
-    // member then holds. An answer that carries a byte
-    // the picker sent moves nothing, as the picker's own writes move
-    // nothing in PadForge (182-196). Any other value moves the marks
-    // (89-97). Once the pointer lets go, the box's values show again a
-    // moment after the last went (settle). A member the box did not send
-    // keeps the picker's own value and is not written.
+    // member then holds. An answer that carries a byte the picker sent
+    // moves nothing, as the picker's own writes move nothing in PadForge
+    // (182-196). Any other value moves the marks (89-97). Once the pointer
+    // lets go, the box's values show again a moment after the last went
+    // (settle). A member the box did not send keeps the picker's own value
+    // and is not written.
     function colorPicker(src, obj, props) {
         var box = h("div", "ui-color-picker");
         box.setAttribute("data-ui", "ColorPickerControl");
@@ -760,11 +1667,14 @@
     function cardBorder() { return h("div", "card-border"); }
 
     // BareGroupBox (PadPage.xaml 401-411): a group that draws nothing, with
-    // one name for a screen reader.
-    function bareGroup(name) {
+    // one name for a screen reader. A group of a stacked section is given
+    // its x:Name as data-name, by which pages/pad.js finds a tab's group
+    // (GroupOfTab, PadPage.xaml.cs 1517-1526).
+    function bareGroup(name, xName) {
         var g = h("div", "bare-group-box");
         g.setAttribute("role", "group");
         g.setAttribute("aria-label", name);
+        if (xName) g.setAttribute("data-name", xName);
         return g;
     }
 
@@ -897,7 +1807,7 @@
     }
 
     // MoreRow, FoldCard and FoldList are the shared controls
-    // (controls/controls.js, web/README.md), which keep their open state in
+    // (controls/controls.js), which keep their open state in
     // BoxUI.CardFoldState. Each is written here as its markup with the
     // settings inside, and BoxUI.upgrade builds it once the section is
     // in the page. The settings go in a column of their own, the
@@ -927,9 +1837,9 @@
     // hint, description, d (a geometry), stroked, symbol (a Fluent name),
     // size, action (its Reset All), sw (its switch) }. size is the height
     // at which the symbol, a stand-in for a Segoe glyph PadForge draws at
-    // 18 (884-894), inks as large as the glyph does (web/README.md, the
-    // stand-ins under SymbolIcon), 18 when not given. setOn lights its
-    // icon, setSummary sets the value its line shows while it is closed.
+    // 18 (884-894), inks as large as the glyph does, 18 when not given.
+    // setOn lights its icon, setSummary sets the value its line shows
+    // while it is closed.
     function foldCard(src, o) {
         var root = h("div", "part-line");
         root.setAttribute("data-ui", "FoldCard");
@@ -983,11 +1893,29 @@
         return r >= 0 && r <= 255 ? r : 0;
     }
 
+    // HexToBrushConverter (Converter/HexToBrushConverter.cs): #RGB, #ARGB,
+    // #RRGGBB or #AARRGGBB, alpha first, or a color's name. Anything else, a
+    // blank included, is #555555.
+    function hexToCss(v) {
+        var s = typeof v === "string" ? v.trim() : "";
+        var m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
+        if (m) {
+            var x = m[1];
+            if (x.length <= 4) x = x.split("").map(function (c) { return c + c; }).join("");
+            var a = x.length === 8 ? parseInt(x.slice(0, 2), 16) / 255 : 1;
+            var rgb = x.slice(-6);
+            return "rgba(" + parseInt(rgb.slice(0, 2), 16) + ", " + parseInt(rgb.slice(2, 4), 16) + ", "
+                + parseInt(rgb.slice(4, 6), 16) + ", " + Math.round(a * 1000) / 1000 + ")";
+        }
+        if (/^[a-z]+$/i.test(s) && global.CSS && CSS.supports && CSS.supports("color", s)) return s;
+        return "#555555";
+    }
+
     // A text typed in place, a TextBox bound to a string with
     // UpdateSourceTrigger=LostFocus: it writes when it loses focus, and
     // only text the person changed. The setter puts the text in its own
     // form or keeps the old value (PadViewModel.cs 5304-5331,
-    // DeviceSlotConfig.cs 2196-2215), and the box's value shows again once
+    // DeviceSlotConfig.cs 2196-2219), and the box's value shows again once
     // the box has answered. o: { cls, label, tip }.
     function textEdit(src, obj, prop, o) {
         var input = keyboardRing(src, h("input", "text-box" + (o.cls ? " " + o.cls : "")));
@@ -1006,15 +1934,18 @@
         }
         shown(obj[prop]);
         input.addEventListener("input", function () { dirty = true; });
-        input.addEventListener("blur", function () {
+        function commit() {
             if (!dirty) return;
             dirty = false;
             answer = true;
             src.set(obj, prop, input.value);
             src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
-        });
+        }
+        input.addEventListener("blur", commit);
         src.watch(obj, prop, shown);
         input.setEnabled = function (on) { input.disabled = !on; };
+        // Writes the typed text now, as valueEdit's commit does.
+        input.commit = commit;
         return input;
     }
 
@@ -1069,19 +2000,27 @@
         svg: svg, el: el, clamp: clamp, roundEven: roundEven, round: round, format: format,
         animationsOn: animationsOn, look: look, Source: Source,
         // Values
-        numText: numText, fixed: fixed, fixedF: fixedF, parseTyped: parseTyped, sent: sent, sentAll: sentAll,
-        isOn: isOn, toByte: toByte, show: show,
+        numText: numText, fixed: fixed, fixedF: fixedF, parseTyped: parseTyped, parseBound: parseBound, sent: sent, sentAll: sentAll,
+        isOn: isOn, toByte: toByte, hexToCss: hexToCss, show: show,
         // The pad and its device
         TYPES: TYPES, outputType: outputType, deviceFacts: deviceFacts, list: list, numberOr: numberOr,
         // Words on a row
         rowLabel: rowLabel, unit: unit, description: description, stack: stack, chipSteel: chipSteel,
         // Buttons
-        commandButton: commandButton, resetButton: resetButton, settingReset: settingReset,
+        commandButton: commandButton, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
+        packageBody: packageBody,
+        // Menus
+        contextMenu: contextMenu, MENU_SEPARATOR: SEPARATOR,
+        closeContextMenu: function () { if (openMenu) openMenu.close(); }, dropMenuPress: endSwallow,
+        placePopup: placePopup, holdMouse: holdMouse,
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
         valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
-        textSelection: textSelection, chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider,
+        textSelection: textSelection, chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider, rangeSlider: rangeSlider,
         switchCheck: switchCheck, comboBox: comboBox, colorPicker: colorPicker,
+        // The Polling Rate list
+        RATE_LEAST: RATE_LEAST, RATE_MOST: RATE_MOST, typedRate: typedRate, heldRate: heldRate,
+        msText: msText, rateInterval: rateInterval, rateView: rateView,
         // Rows and panels
         cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, fillsSlot: fillsSlot,
         tileGrid: tileGrid, partBody: partBody, moreRow: moreRow,

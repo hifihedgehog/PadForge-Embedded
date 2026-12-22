@@ -45,7 +45,7 @@
 #define SERIES 0x0B12
 
 /* PadForge's pads with trigger motors (XboxControllerIdentity.cs at
-   the time of writing) that connect by cable. 02D1 and 02DD are the first Xbox One pad
+   bb59658c8) that connect by cable. 02D1 and 02DD are the first Xbox One pad
    before and after its 2015 firmware, 02E3 the Elite and 02EA the One S. */
 static bool is_pad(int vendor, int product)
 {
@@ -139,9 +139,9 @@ void gip_settle(void)
 
 /* The Elite Series 2 and the Series pad carry their firmware version in the
    device descriptor's release number. xpad picks an Elite Series 2's packet
-   by it (xpad.c 2203-2227), and a Series pad gave 0x0517 there and
-   announced 5.23. No source says so of
-   the older pads, so they answer 0 here. */
+   by it (xpad.c 2203-2227), and a real Series pad gave 0x0517 there and
+   announced 5.23. No source says so of the older pads, so they answer 0
+   here. */
 uint16_t gip_version(SDL_Joystick *joystick)
 {
     uint16_t product = SDL_GetJoystickProduct(joystick);

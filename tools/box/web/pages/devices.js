@@ -8,9 +8,13 @@
 //
 // The list card (761-892) holds the table's head, the line that says no
 // row matches, the main list in its parts, the Not Connected and Hidden
-// folds and the drag hint. The panel (895-905) holds the hint for no pick
-// and the selected device's first card (908-1279). The cards after it are
-// not ported yet.
+// folds and the drag hint. The panel (895-3236) holds the hint for no
+// pick, the selected device's cards and the card for several picked
+// devices (3037-3234). The selected device's cards: who it is (908-1279),
+// Test Inputs (1281-2357), whose readout draws a MIDI device's keys and
+// controllers through midi-preview.js, SDL Mapping
+// (2359-2502), whose dialog pages/devices-sdl.js shows, Settings
+// (2504-2828) and Details (2830-3035).
 //
 // Where the state comes from: Root.Devices, PadForge's DevicesViewModel,
 // with its rows (DeviceRowViewModel) in Devices. The box runs PadForge's
@@ -18,20 +22,27 @@
 // parts, { Name, ItemCount, Items }, in DeviceFilter's order with no part
 // for no rows, and NotConnectedView and HiddenView as rows. The page
 // writes Filter, Connection and SearchText, and asks the box for the
-// pick (SetPicked), a removal (RemoveDevice) and the two commands of the
-// title row. From the selected device's card it asks the box to rumble the
+// pick (SetPicked), a removal (RemoveDevice, or RemoveDevices for several)
+// and the two commands of the title row. From the selected device's card it asks the box to rumble the
 // device (IdentifyDevice), runs the card's commands and opens Add a
-// Controller. Until the graph holds a DevicesViewModel the page shows its
-// title alone.
+// Controller. The SDL Mapping card reads the view model's SdlMapping,
+// PadForge's SdlMappingCard, and asks the box for its Copy, Paste, Find
+// and Guess, its two commands and the controller it reads for. Until the
+// graph holds a DevicesViewModel the page shows its title alone.
 //
 // A row's drag onto a controller in the sidebar (xaml.cs 1159-1287) and
-// the hint that tells of it (887-890) wait for the shell: the hint shows
-// and a drag starts only while BoxShell.takesDeviceDrops says the
-// sidebar takes the drop and the box assigns the device.
+// the hint that tells of it (887-890) follow the shell: the hint shows
+// and a drag starts while BoxShell.takesDeviceDrops says the sidebar
+// takes the drop, which the box's OnSidebarCardDrop assigns
+// (shell/shell.js, takeDeviceDrops). A controller's pill let go over a
+// row assigns the row's device (MainWindow.xaml.cs 5444-5474), which the
+// shell finds through BoxShell.deviceAt.
 //
-// Left out: the lists' type-ahead search (ListBox's IsTextSearchEnabled),
-// Page Up and Page Down in a list, and the card's line that names the
-// plugin that added a device (1082-1087), since the box runs no plugins.
+// Left out: the lists' type-ahead search (ListBox's IsTextSearchEnabled)
+// and Page Up and Page Down in a list.
+// The card also leaves out its two warnings of a program running on the PC
+// (1098-1109), and the game mod's line with Clear Mod Effects (1125-1131),
+// which need a game there. NOTICES gives each reason.
 (function () {
     "use strict";
 
@@ -43,10 +54,13 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var W = {
+    var W = BoxWords({
         Common_Cancel: "Cancel",                                     // 63
         Common_Remove: "Remove",                                     // 66
         Common_Refresh: "Refresh",                                   // 70
+        Common_Copy: "Copy",                                         // 71
+        Common_More: "More",                                         // 79
+        Common_None: "None",                                         // 120
         Home_Offer_Use: "Use It",                                    // 366
         Pad_Battery_Low: "Low",                                      // 394
         Devices_IdentifyTooltip: "Rumbles this device so you can tell which one it is.", // 1050
@@ -55,6 +69,8 @@
         DeviceType_Wheel: "Wheel",                                   // 1533
         DeviceType_Mouse: "Mouse",                                   // 1537
         DeviceType_Keyboard: "Keyboard",                             // 1538
+        Devices_Dossier: "Details",                                  // 1573
+        Devices_BlissBoxPressure: "DualShock 2 Pressure",            // 1596
         Devices_Title: "Devices",                                    // 1754
         Devices_ConnectedCount_Format: "{0} connected",              // 1755
         Devices_SearchPlaceholder: "Search devices",                 // 1756
@@ -65,23 +81,126 @@
         Devices_NoMatch: "No devices match.",                        // 1761
         Devices_UsedBy: "Used By",                                   // 1765
         Devices_UsedBy_New: "New Controller",                        // 1766
+        Devices_SettingsCard: "Settings",                            // 1767
+        Devices_ReadAsICade: "Read as iCade Controller",             // 1576
+        Devices_ReadAsICadeTooltip: "For a pad in iCade mode, which pairs as a Bluetooth keyboard and types a letter for each press and each release. PadForge reads it as a controller, and its letters still reach the program in the foreground.", // 1577
+        Devices_ReadAsKeyboard: "Read as Keyboard",                  // 1578
+        Devices_UsioTekken: "Read as Tekken Sticks",                 // 1579
+        Devices_UsioTaiko: "Read as Taiko Drums",                    // 1580
+        Devices_UsioLayoutTooltip: "Taiko no Tatsujin and Tekken cabinets use this board under one ID, each with its own layout. The board opens again in the layout you pick.", // 1581
+        Nfc_ManageButton: "Register / Manage NFC Tags",              // 4684
+        Voice_ManageButton: "Manage Voice Macros",                   // 5550
+        TwitchChat_ManageButton: "Manage Chat Commands",             // 6257
+        MapKeyLights_ManageButton: "Map Key Lights",                 // 4777
+        Devices_BlissBoxPlayer: "Player Number\u2026",              // 1584
+        Devices_BlissBoxPlayerTooltip: "Sets this port\u2019s player number, 1 to 4. The adapter stores it and reconnects as that player.", // 1585
+        Devices_DreamcastScreen: "Dreamcast Screen\u2026",           // 1586
+        Devices_DreamcastScreenTooltip: "Sets what the Dreamcast pad\u2019s VMU shows: the adapter\u2019s own picture, the active profile\u2019s name, number or picture, the clock, the play time, or a picture you choose.", // 1587
+        Devices_PakBackup: "Back Up Controller Pak\u2026",           // 1590
+        Devices_PakBackupTooltip: "Saves the Controller Pak in this N64 controller to a 32 KB .mpk file, the format N64 emulators read.", // 1591
+        Devices_PakRestore: "Restore Controller Pak\u2026",          // 1592
+        Devices_PakRestoreTooltip: "Writes a 32 KB .mpk file to the Controller Pak in this N64 controller, replacing every save on it.", // 1593
+        BlissBoxPak_FileFilter: "Controller Pak Files (*.mpk)|*.mpk|All Files (*.*)|*.*", // 1671
+        Devices_FlydigiScreen: "Controller Screen\u2026",            // 1588
+        Devices_FlydigiScreenTooltip: "Sends a picture to the controller\u2019s screen: a picture or GIF you choose, or the active profile\u2019s picture, name or number. The controller keeps it until the next one.", // 1589
+        Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
+        Devices_More_ScriptNames: "Its controls by the names scripts use", // 1769
+        Devices_ScriptId: "Script ID",                               // 7138
+        Devices_Details_FoldHint: "IDs, path, capabilities, Force Raw Joystick Mode", // 1771
+        Devices_Details_FoldHintShort: "IDs, path, capabilities",    // 1772
+        Devices_CopyDetails: "Copy Details",                         // 1773
+        Devices_Detail_Product: "Product",                           // 1774
+        Devices_Detail_Type: "Type",                                 // 1775
+        Devices_Detail_Capabilities: "Capabilities",                 // 1776
         Devices_Detail_Link: "Link",                                 // 1779
         Devices_Detail_Battery: "Battery",                           // 1780
+        Devices_Detail_Path: "Path",                                 // 1781
+        Devices_Detail_Serial: "Serial Number",                      // 1782
+        Devices_Detail_AppGuid: "App GUID",                          // 1783
+        Devices_Detail_SdlGuid: "SDL GUID",                          // 1784
+        Devices_Detail_Firmware: "Firmware",                         // 1785
+        Devices_Detail_Revision: "Revision",                         // 1786
         Devices_RemoveTooltip: "Remove this device and its settings", // 1849
         Devices_RemoveConfirmTitle: "Remove Device",                 // 1850
         Devices_RemoveConfirm_Format: "{0} will be removed from the device list and its saved settings forgotten.", // 1851
         Devices_DragAssignHint: "Drag a device onto a controller in the sidebar to assign it.", // 1852
+        Devices_SubmitMapping: "Submit Device Mapping",              // 1853
         Devices_ToggleAssignment: "Assigns this device to this controller, or takes it off.", // 1854
+        Devices_ForceRaw: "Force Raw Joystick Mode (Bypass Gamepad Remapping)", // 1855
+        Devices_ForceRawTooltip: "Read raw HID indices instead of SDL\u2019s gamepad mapping. Use when SDL misidentifies button/axis layout.", // 1856
+        Devices_RawInputState: "Test Inputs",                        // 1862
         Devices_EmptyHint: "Select a device to see its settings and test its inputs.", // 1863
+        Devices_Axes: "Axes",                                        // 1864
+        Devices_Buttons: "Buttons",                                  // 1865
+        Devices_Keyboard: "Keyboard",                                // 1866
+        Devices_AnalogKeys: "Key Depth",                             // 1867
+        Devices_AnalogKeysHint: "Press a key to see how far down it goes.", // 1868
+        Devices_Mouse: "Mouse",                                      // 1869
+        Devices_DPadPOV: "D-Pad / POV",                              // 1870
+        Preview_NoteOutputs: "Note Outputs",                         // 4017
+        Preview_CCOutputs: "CC Outputs",                             // 4016
+        Devices_POV: "POV ",                                         // 1871
+        Devices_Gyroscope: "Gyroscope",                              // 1872
+        Devices_Accelerometer: "Accelerometer",                      // 1873
+        Pad_ResetSection_Format: "Reset {0}",                        // 2087
+        Devices_AccelAux: "Aux Accelerometer",                       // 3170
+        Devices_GyroAux: "Aux Gyroscope",                            // 3171
+        Devices_MouseDpi: "Mouse DPI",                               // 3460
+        Devices_MouseDpi_Tooltip: "The counts this mouse reports for each inch it moves, as its maker\u2019s software sets it.", // 3461
+        Devices_MouseDpi_Note: "With the DPI set, Mouse Travel also shows its travel in centimeters. 0 means not set.", // 3462
+        Devices_IdleDisconnect: "Idle Disconnect",                    // 1571
+        Devices_IdleDisconnectNever: "0 means never",                // 1572
+        Devices_IdleDisconnectTooltip: "Disconnects this Bluetooth controller after this many minutes without input, so it sleeps and saves battery. 0 turns it off. Never fires over USB.", // 1714
+        Common_Min: "min",                                           // 122
+        Devices_QuickCharge: "Disconnect Bluetooth When Plugged In over USB", // 1574
+        Devices_QuickChargeTooltip: "Quick Charge. When this controller reports it is charging while connected over Bluetooth, the Bluetooth link is dropped so it charges without powering the radio. Any USB power source counts, including wall chargers. If you turn Bluetooth back on while the cable stays in, it is left alone until the next unplug.", // 1575
+        Devices_NativeArrows: "Read Arrows One by One",              // 1594
+        Devices_NativeArrowsTooltip: "Asks this PlayStation pad for its directions directly, so left and right, or up and down, register together on a dance mat from the first step. They arrive as the Up, Down, Left, and Right Arrow buttons, which firmware 3.34 also sends on its own once opposite directions have been pressed, and PadForge stops asking then. Until then the adapter skips most of its own reads of the pad.", // 1595
+        Devices_GunCalibration: "Gun Calibration",                   // 1699
+        Devices_GunCalibrate: "Calibrate",                           // 1700
         Pad_TestRumble: "Test Rumble",                               // 3697
+        Btn_LeftTrigger: "Left Trigger",                             // 3815
+        Btn_RightTrigger: "Right Trigger",                           // 3816
+        Stick_LeftThumbstick: "Left Thumbstick",                     // 3817
+        Stick_RightThumbstick: "Right Thumbstick",                   // 3818
+        Pad_Shift_KindButton: "Button",                              // 4094
         Devices_Pair: "Pair a Controller",                           // 4613
-        Devices_ClearModEffects: "Clear Mod Effects",                // 6131
-        Devices_ClearModEffects_Tooltip: "Ends what game mods set on this controller. Its own settings return until a mod sends again.", // 6132
+        Nfc_Title: "NFC Tags",                                       // 4675
+        Handheld_Title: "Hidden Buttons",                            // 4756
+        Handheld_NoneLearned: "No buttons learned yet.",             // 4770
+        Voice_Title: "Voice Macros",                                 // 5548
+        Devices_FalconHandle: "Handle",                              // 6125
+        Falcon_Calibrate: "Calibrate Reach",                         // 6210
+        Falcon_Calibrate_Tooltip: "Measures how far the handle travels. Move it to every edge of its reach for the " +
+            "four seconds the sweep runs. The forces rest meanwhile.", // 6211
+        SdlMapping_Title: "SDL Mapping",                             // 6917
+        SdlMapping_ReadAs: "Read as",                                // 6918
+        SdlMapping_From: "From",                                     // 6919
+        SdlMapping_Id: "ID",                                         // 6920
+        SdlMapping_Copy: "Copy SDL Mapping",                         // 6934
+        SdlMapping_CopyTip: "Puts the device\u2019s mapping on the clipboard as a row of the community database, under the device\u2019s ID with its checksum and version zeroed.", // 6935
+        SdlMapping_Paste: "Paste SDL Mapping\u2026",                 // 6936
+        SdlMapping_PasteTip: "Takes a row for this device, checks it, keeps it as yours and applies it at once.", // 6937
+        SdlMapping_Find: "Find a Mapping\u2026",                     // 6938
+        SdlMapping_FindTip: "Searches every row PadForge carries by name and applies the one you pick to this device, for a clone whose IDs differ.", // 6939
+        SdlMapping_Guess: "Guess a Layout",                          // 6940
+        SdlMapping_GuessTip: "Guesses a gamepad layout from the device\u2019s axes, buttons and hats, for a device no database knows. Check it in Test Inputs.", // 6941
+        SdlMapping_RemoveMine: "Remove Mine",                        // 6942
+        SdlMapping_RemoveMineNote: "Remove Mine puts back the row and the controller rows from before.", // 6943
+        SdlMapping_MapAgain: "Map Again",                            // 6944
+        SdlMapping_MapAgainTip: "Makes the device\u2019s rows on each controller it is on again from SDL\u2019s layout, as assigning it does.", // 6945
+        SdlMapping_CommunityLink: "Community Database Page",         // 6946
+        SdlMapping_Controller: "Controller",                         // 6949
+        SdlMapping_Col_InputNow: "Its input now",                    // 6951
+        SdlMapping_Col_RowSays: "SDL\u2019s row says",               // 6952
+        SdlMapping_TheRow: "The row",                                // 6956
         Devices_HideFromList: "Hide from List",                      // 7272
         Devices_ShowInList: "Show in List",                          // 7273
         Devices_HideFromListTooltip: "Moves to the Hidden fold at the end of the list. A hidden device keeps working for its controllers, macros, scripts and recordings.", // 7274
-        Devices_Group_Hidden: "Hidden"                               // 7275
-    };
+        Devices_Group_Hidden: "Hidden",                              // 7275
+        Devices_RemoveDevices: "Remove Devices",                     // 7276
+        Devices_RemoveDevicesConfirm_Format: "{0} devices will be removed from the device list and their saved settings forgotten." // 7277
+    });
 
     // The link marks (Resources/Shell.xaml 24 and 36-38), on the 24 grid.
     var LINK_MARKS = {
@@ -93,6 +212,11 @@
 
     // The rumble section's line (SectionRumbleGeometry, Resources/Shell.xaml
     // 44), on the 24 grid.
+    // The community database's page on making a row
+    // (ControllerDatabaseController.Devices.cs 118), which Community
+    // Database Page opens (DevicesPage.xaml.cs 979-986).
+    var SDL_COMMUNITY_PAGE = "https://github.com/mdqinc/SDL_GameControllerDB#create-new-mappings";
+
     var RUMBLE_LINE = "M10 5 h4 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 h-4 a2 2 0 0 1 -2 -2 v-10 a2 2 0 0 1 2 -2 z M4.5 9 v6 M2 10.5 v3 M19.5 9 v6 M22 10.5 v3";
 
     // A slot badge's type (VirtualControllerType), sent by its name, and
@@ -157,10 +281,20 @@
     // distance to its reach, in nine stops (Controls/Halo.cs 296-336), drawn
     // as four sides and four corners outside the tile (339-412). The tile
     // is 36 square, the Halo's corner 11, its reach 19.5 and its strength
-    // 0.2. The light is ember (EmberColor). The pieces' shared edges are put
-    // on whole pixels, as Halo.cs's guideline set puts them.
-    var HALO = (function () {
-        var w = 36, corner = 11, reach = 19.5, strength = 0.2, color = "#FF6B2C", steps = 8;
+    // 0.2. The light is the look's EmberColor (Halo.cs 151), so the picture
+    // is made again in it whenever a look is put on (shell/look.js). The
+    // pieces' shared edges are put on whole pixels, as Halo.cs's guideline
+    // set puts them.
+    var halos = {};
+    function emberColor() {
+        return getComputedStyle(document.documentElement).getPropertyValue("--EmberColor").trim() || "#FF6B2C";
+    }
+    function halo(color) {
+        if (!halos[color]) halos[color] = haloPicture(color);
+        return halos[color];
+    }
+    function haloPicture(color) {
+        var w = 36, corner = 11, reach = 19.5, strength = 0.2, steps = 8;
         var radius = corner + reach;
         function stops(start) {
             var out = [];
@@ -203,7 +337,7 @@
             + "<defs>" + defs.join("") + '<clipPath id="c"><path clip-rule="evenodd" d="' + outside + '"/></clipPath></defs>'
             + '<g clip-path="url(#c)">' + parts.join("") + "</g></svg>";
         return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
-    })();
+    }
 
     // The view's own state, kept while another page shows, as PadForge
     // keeps the page for the window's life (MainWindow.xaml 456): where the
@@ -873,6 +1007,11 @@
         if (m.vm && (d.lists || d.pick)) syncListSelection(m);
         if (m.vm && d.useIt) m.rows.forEach(function (v) { m.dirtyRows.add(v); });
         if (m.vm && d.panel) drawPanel(m);
+        if (m.vm && (d.panel || d.test)) drawTest(m);
+        if (m.vm && (d.panel || d.sdl)) drawSdl(m);
+        if (d.panel || d.settings) drawSettings(m);
+        if (d.panel) drawDetails(m);
+        if (d.batch) drawBatch(m);
         m.dirtyRows.forEach(function (v) { if (m.rows.get(v.row.$id) === v) drawRow(m, v); });
         m.dirtyRows.clear();
         measure(m);
@@ -882,6 +1021,7 @@
             m.panelScroll.scrollTop = view.scroll.panel;
             m.body.scrollTop = view.scroll.body;
         }
+        revealPicked(m);
     }
 
     // -- The layout (xaml.cs 37, 121-168) --
@@ -928,6 +1068,7 @@
             }
         }
         if (!m.body.hidden && !m.selected.hidden) fitCard(m);
+        if (!m.body.hidden && !m.batch.el.hidden) fitBatch(m);
         // WPF-UI lays a scroll bar over its padding (wpfui
         // Controls/ScrollViewer/ScrollViewer.xaml 38-54). Here each
         // scroller keeps its bar's gutter, which its padding gives back.
@@ -994,6 +1135,28 @@
             LISTS.forEach(function (k) { if (k !== key) m.sel[k] = new Set(); });
             drawSelection(m);
         }
+        m.reveal = m.stacked === true && added.length > 0 ? picked : null;
+    }
+
+    // The handler's last step (229-233): in the stacked layout a change
+    // that picked a row brings the panel's first card into view, the card
+    // for several devices while several are picked, else the device's own
+    // card, the least way, as focusRow does. ScrollViewer brings it after
+    // the layout that shows the card. Here that waits for the box's
+    // answer: the pick asked for, then the card that shows it. A pick the
+    // box answers otherwise brings nothing.
+    function revealPicked(m) {
+        var want = m.reveal;
+        if (!want || m.picked) return;
+        var have = m.vm ? arr(m.vm.PickedDevices) : [];
+        if (have.length !== want.length || want.some(function (r, i) { return have[i] !== r; })) {
+            m.reveal = null;
+            return;
+        }
+        var card = want.length > 1 ? m.batch.el : m.ident.el;
+        if (!card.getClientRects().length) return;
+        m.reveal = null;
+        card.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
 
     // WPF's ListBox in its Extended mode (wpf ListBox.cs 691-753 and
@@ -1167,6 +1330,7 @@
             if (!m.drops) e.preventDefault();
             return;
         }
+        leavePanel(m);
         view.active[key] = v.row.InstanceGuid;
         pressed(m, key, v.row, e.button, mods);
     }
@@ -1315,6 +1479,21 @@
         m.rows.forEach(function (v) { v.el.draggable = m.drops; });
     }
 
+    // TryAssignDeviceFromSidebarDrop's hit test (MainWindow.xaml.cs
+    // 5452-5473): the device of the row under a point of the window while
+    // this page shows, or null. A row of a list is the only part of the
+    // page whose DataContext is a device (DevicesPage.xaml, its lists'
+    // rows), so a point anywhere else finds none.
+    S.deviceAt = function (x, y) {
+        var m = mounted;
+        if (!m) return null;
+        var hit = document.elementFromPoint(x, y);
+        var rowEl = hit && hit.closest ? hit.closest(".dv-row") : null;
+        if (!rowEl || !m.root.contains(rowEl) || !rowEl.boxRowView) return null;
+        var row = rowEl.boxRowView.row;
+        return row && typeof row === "object" ? row : null;
+    };
+
     // Use It and the X (UseIt_Click 355-360, RemoveDevice_Click 571-588).
     function rowClick(m, e) {
         var rowEl = e.target.closest(".dv-row");
@@ -1328,29 +1507,20 @@
         if (e.target.closest(".dv-x")) confirmRemove(m, row);
     }
 
-    // The shared confirm (Views/ConfirmDialog.xaml 9-23, .cs 47): the
+    // The shared confirm (Views/ConfirmDialog.xaml 9-23, .cs 45): the
     // question as its title, what happens under it, Cancel first with the
     // first focus, so Enter and Esc both land on it. Then RemoveDevice for
     // the row's device. The pairing clears that follow a DualShock 3's or
     // a PS Move's removal (RemoveRows, 622-672) are Windows' own.
     function confirmRemove(m, row) {
         var vm = m.vm;
-        var asked = UI.ContentDialog.show({
+        window.BoxDialogWindow.ask({
             title: W.Devices_RemoveConfirmTitle,
-            content: S.format(W.Devices_RemoveConfirm_Format, str(row.DeviceName)),
-            primaryButtonText: W.Common_Remove,
-            primaryAppearance: "ember-destructive",
-            closeButtonText: W.Common_Cancel
-        });
-        var smokes = document.querySelectorAll(".ui-dialog-smoke");
-        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
-        if (foot && foot.children.length > 1) {
-            var cancel = foot.lastElementChild;
-            foot.insertBefore(cancel, foot.firstElementChild);
-            cancel.focus();
-        }
-        asked.then(function (result) {
-            if (result !== "primary" || mounted !== m || m.vm !== vm || arr(vm.Devices).indexOf(row) < 0) return;
+            subtitle: S.format(W.Devices_RemoveConfirm_Format, str(row.DeviceName)),
+            cancel: W.Common_Cancel,
+            action: W.Common_Remove
+        }).then(function (yes) {
+            if (!yes || mounted !== m || m.vm !== vm || arr(vm.Devices).indexOf(row) < 0) return;
             model().invoke(vm, "RemoveDevice", row);
         });
     }
@@ -1392,7 +1562,7 @@
     // while the device is connected and a controller uses it, the cool
     // light behind the picture (953-960), the picture's box, 206 by 115 in
     // the middle (969-997), and the device's kind at 60 in the middle while
-    // the box says it has no picture (1000-1014).
+    // the stage has no picture and none is on its way (1000-1014).
     function stage(m) {
         var c = m.ident;
         var st = S.h("div", "dv-stage");
@@ -1400,6 +1570,7 @@
         st.appendChild(c.floor);
         st.appendChild(S.h("div", "dv-stage-cool"));
         c.room = S.h("div", "dv-stage-picture");
+        c.room.dir = "ltr";
         st.appendChild(c.room);
         c.kindWrap = S.h("div", "dv-stage-kind");
         c.kind = UI.kindIcon(null, null, 60);
@@ -1487,19 +1658,23 @@
     // stands before it (DeviceNotice, 104-108), or the same in the
     // text-safe ember (DeviceWarning, 109-111). The row's lines, then the
     // view model's three status lines, which a screen reader hears as they
-    // change (Common/LiveText.cs), then the game mod's line and Clear Mod
-    // Effects. A line with its own flag shows by the flag.
+    // change (Common/LiveText.cs). The Razer board's line that asks for
+    // Razer Synapse (1094-1097) stays, since the box reads analog
+    // keyboards. Left out, since each warns of a program running on the
+    // Windows PC: the handheld maker's tool that still reacts to its
+    // buttons (1098-1102), and Flydigi's software on the interface the pad
+    // is read through (1103-1109). Left out, since both need a game on the
+    // PC: the game mod's line (1125-1126) and Clear Mod Effects
+    // (1127-1131), which shows with it.
     var NOTICES = [
         { on: "row", text: "BlissBoxLine" },                                         // 1080-1081
+        { on: "row", text: "PluginAddedBy" },                                        // 1083-1087
         { on: "row", text: "KeyboardScreenLine" },                                   // 1089-1090
         { on: "row", text: "FalconLine" },                                           // 1092-1093
         { on: "row", text: "AnalogKeyboardLine", warning: true },                    // 1096-1097
-        { on: "row", text: "HandheldDaemonWarning", flag: "HasHandheldDaemonWarning", warning: true }, // 1101-1102
-        { on: "row", text: "FlydigiServiceWarning", flag: "HasFlydigiServiceWarning", warning: true }, // 1108-1109
         { on: "vm", text: "HeadTrackerStatus", polite: true },                       // 1116-1117
         { on: "vm", text: "GameTelemetryStatus", polite: true },                     // 1118-1119
-        { on: "vm", text: "TwitchChatStatus", polite: true },                        // 1120-1121
-        { on: "row", text: "GameModLine" }                                           // 1125-1126
+        { on: "vm", text: "TwitchChatStatus", polite: true }                         // 1120-1121
     ];
 
     function notices(m, body) {
@@ -1511,16 +1686,6 @@
             body.appendChild(el);
             return { spec: n, el: el };
         });
-        // Clear Mod Effects (1127-1131): the board's plain button (DeviceButton,
-        // 57-62), 36 tall at least, 14 at its sides, corners 8, 8 under the
-        // line, at the start. It runs ClearModEffects (ClearModEffects_Click,
-        // xaml.cs 1060-1061).
-        c.clearMods = S.h("button", "ui-button dv-clearmods", W.Devices_ClearModEffects);
-        c.clearMods.type = "button";
-        c.clearMods.title = W.Devices_ClearModEffects_Tooltip;
-        c.clearMods.hidden = true;
-        listen(m, c.clearMods, "click", function () { if (m.vm) model().invoke(m.vm, "ClearModEffects"); });
-        body.appendChild(c.clearMods);
     }
 
     // DeviceTiles (1137-1211): two columns of one width, which the tiles
@@ -1621,9 +1786,12 @@
     // after it, 12. Not in use, it is raised steel in the steel line with
     // the sub-row text, lifting under the pointer. In use, it is ember with
     // dark words in SemiBold, a lighter ember under the pointer. Its name
-    // for a screen reader is the controller's.
-    function makeChip(item) {
-        var v = { item: item, checked: item.IsAssigned === true, typeKey: undefined };
+    // for a screen reader is the controller's. command is the one its
+    // click runs: ToggleSlotCommand for the selected device's chips, and
+    // BatchToggleSlotCommand for those of the card for several devices
+    // (batchChips).
+    function makeChip(item, command) {
+        var v = { item: item, command: command, checked: item.IsAssigned === true, typeKey: undefined };
         v.wrap = S.h("div", "dv-chipitem");
         v.wrap.setAttribute("role", "listitem");
         var b = v.button = S.h("button", "dv-chip");
@@ -1653,10 +1821,16 @@
         v.button.setAttribute("aria-label", str(item.Label));
         v.button.classList.toggle("checked", v.checked);
         v.button.setAttribute("aria-pressed", v.checked ? "true" : "false");
-        // The command's CanExecute (HasSelectedDevice, DevicesViewModel.cs
-        // 1328) holds while the card shows. A box that does not take the
-        // command leaves the chip unable to act.
-        v.button.disabled = !hasCommand(m.vm, "ToggleSlotCommand");
+        // A chip of the card for several devices has an ember edge and
+        // words while some of them are on its controller and some are not
+        // (the IsPartly trigger, 3166-3175, which RefreshBatchSlots sets,
+        // Pick.cs 194-199).
+        v.button.classList.toggle("partly", v.command === "BatchToggleSlotCommand" && item.IsPartly === true);
+        // Each command's CanExecute holds while its card shows:
+        // ToggleSlotCommand's HasSelectedDevice (DevicesViewModel.cs 1328)
+        // and BatchToggleSlotCommand's IsBatch (Pick.cs 226). A box that
+        // does not take the command leaves the chip unable to act.
+        v.button.disabled = !hasCommand(m.vm, v.command);
     }
 
     // The chips follow ActiveSlotItems (DevicesViewModel.cs 1316). The
@@ -1670,7 +1844,7 @@
         var entries = items.map(function (item) {
             var v = m.chips.get(item);
             if (!v) {
-                v = makeChip(item);
+                v = makeChip(item, "ToggleSlotCommand");
                 m.chips.set(item, v);
             }
             drawChip(m, v);
@@ -1692,8 +1866,8 @@
 
     // ToggleButton.OnClick: the chip turns before its command runs and
     // shows what it turned to until its item's IsAssigned changes, to which
-    // it is bound one way (1257). The command takes the controller's pad
-    // index (1258-1259).
+    // it is bound one way (1257, 3160). The command takes the controller's
+    // pad index (1258-1259, 3161-3162).
     function chipClick(m, e) {
         var b = e.target.closest(".dv-chip");
         if (!b || b.disabled || !m.vm) return;
@@ -1701,23 +1875,48 @@
         v.checked = !v.checked;
         drawChip(m, v);
         schedule(m);
-        model().invoke(m.vm, "ToggleSlotCommand", v.item.PadIndex);
+        model().invoke(m.vm, v.command, v.item.PadIndex);
     }
 
-    // Listens to each controller's item, once for each list the box sends.
-    function hearSlots(m) {
-        m.slotSubs.forEach(function (stop) { stop(); });
-        m.slotSubs = [];
-        var md = model();
-        arr(m.vm.ActiveSlotItems).forEach(function (item) {
+    // Listens to each controller's item, once for each list the box sends:
+    // ActiveSlotItems for the selected device's chips, and BatchSlotItems
+    // for those of the card for several devices.
+    function hearChipItems(m, items, chipsKey, dirty) {
+        var md = model(), stops = [];
+        arr(items).forEach(function (item) {
             if (!item || typeof item !== "object" || item.$id === undefined) return;
-            m.slotSubs.push(md.on(item, "*", function (value, prop) {
-                var v = m.chips.get(item);
+            stops.push(md.on(item, "*", function (value, prop) {
+                var v = m[chipsKey].get(item);
                 if (v && prop === "IsAssigned") v.checked = item.IsAssigned === true;
-                m.dirty.panel = true;
+                m.dirty[dirty] = true;
                 schedule(m);
             }));
         });
+        return stops;
+    }
+
+    function hearSlots(m) {
+        m.slotSubs.forEach(function (stop) { stop(); });
+        m.slotSubs = hearChipItems(m, m.vm.ActiveSlotItems, "chips", "panel");
+    }
+
+    function hearBatchSlots(m) {
+        m.batchSlotSubs.forEach(function (stop) { stop(); });
+        m.batchSlotSubs = hearChipItems(m, m.vm.BatchSlotItems, "batchChips", "batch");
+    }
+
+    // A KindIcon bound to a row's KindGlyph and KindShape, the shape by the
+    // key the box sends, DeviceTypeKey (controls/controls.js, kindIcon),
+    // drawn again when either changes. v keeps the key it was drawn for.
+    function setKind(v, icon, r) {
+        var key = str(r.KindGlyph) + "|" + str(r.DeviceTypeKey);
+        if (key === v.kindKey) return;
+        v.kindKey = key;
+        if (r.KindGlyph) icon.setAttribute("data-glyph", r.KindGlyph);
+        else icon.removeAttribute("data-glyph");
+        if (r.DeviceTypeKey) icon.setAttribute("data-kind", r.DeviceTypeKey);
+        else icon.removeAttribute("data-kind");
+        UI.refresh(icon);
     }
 
     function drawPanel(m) {
@@ -1732,16 +1931,7 @@
         c.floor.classList.toggle("lit", online && r.IsAssigned === true);
         // StageKind (1000-1014): the row's kind, by its glyph and its
         // shape, secondary, the steel mark while not connected.
-        var kindKey = str(r.KindGlyph) + "|" + str(r.DeviceTypeKey);
-        if (kindKey !== c.kindKey) {
-            c.kindKey = kindKey;
-            if (r.KindGlyph) c.kind.setAttribute("data-glyph", r.KindGlyph);
-            else c.kind.removeAttribute("data-glyph");
-            if (r.DeviceTypeKey) c.kind.setAttribute("data-kind", r.DeviceTypeKey);
-            else c.kind.removeAttribute("data-kind");
-            UI.refresh(c.kind);
-        }
-        c.kindWrap.hidden = vm.ShowSelectedKind !== true;
+        setKind(c, c.kind, r);
         drawPicture(m);
         setText(c.heading, str(r.DeviceName));
         setText(c.type, str(r.DeviceType));
@@ -1750,11 +1940,9 @@
         c.show.hidden = !(vm.CanShowPicked === true && hasCommand(vm, "ShowInListCommand"));
         c.notices.forEach(function (n) {
             var from = n.spec.on === "vm" ? vm : r, text = str(from[n.spec.text]);
-            n.el.hidden = n.spec.flag ? from[n.spec.flag] !== true : text === "";
+            n.el.hidden = text === "";
             setText(n.el, text);
         });
-        // Clear Mod Effects shows with the game mod's line (1131).
-        c.clearMods.hidden = !(str(r.GameModLine) !== "" && hasCommand(vm, "ClearModEffects"));
         drawTiles(c, r);
         drawChips(m);
     }
@@ -1844,14 +2032,14 @@
     // -- The stage's picture (961-997) --
 
     // The picture is the device's own controller where PadForge has art
-    // for it (StagePictures.ForDevice, StagePictures.cs 84-110), whose
-    // folder and family the box sends as SelectedPictureArt. As
-    // UpdateSelectedDevicePicture gives it (InputService.cs 4482-4518), it
-    // is the still of the 3D model while the pad page shows the 3D view,
-    // and the 2D art while it shows the 2D view or the model cannot be
-    // drawn. The page draws it as Home draws a card's (pages/home.js,
-    // pictureChoice and makePicture), and finds the box's files by the
-    // folder's and the family's names in lowercase.
+    // for it (StagePictures.ForDevice, StagePictures.cs 91-113), whose
+    // folder and family the box sends as SelectedPictureArt
+    // (model/DevicesPicture.cs). As UpdateSelectedDevicePicture gives it
+    // (InputService.cs 4486-4519), it is the still of the 3D model while
+    // the pad page shows the 3D view, and the 2D art while it shows the 2D
+    // view or the model cannot be drawn. The page draws the still, whose
+    // model it finds by the family's name in lowercase. The box makes the
+    // 2D art in either view and sends its address as SelectedPicture.
     //
     // It fades in when the stage goes from no picture to one (Appear.When,
     // 971; Controls/Appear.cs), and a picture made once since the page
@@ -1860,30 +2048,36 @@
     // whose picture is made takes the stage from the one before with no
     // fade, and one whose picture is still to be made leaves the stage
     // empty until it is.
-    var noModel = {}, noLayout = {}, layouts = {};
+    var noModel = {}, noArt = {};
     var made = new Set();
 
-    // The 2D/3D choice of the pad page (pages/home.js, pictureMode).
+    // The 2D/3D choice of the pad page, PadForge's Use2DControllerView
+    // (pages/home.js, pictureMode).
     function pictureMode() {
-        try { return localStorage.getItem("padforge.mode") === "2d" ? "2d" : "3d"; } catch (e) { return "3d"; }
+        var md = model(), root = md && md.root ? md.root() : null;
+        var s = root && root.Main && root.Main.Settings;
+        return s && typeof s === "object" && s.Use2DControllerView === true ? "2d" : "3d";
     }
 
     function can3D() { return !!(window.BoxModel3D && BoxModel3D.supported()); }
 
-    function pictureChoice(art) {
+    function pictureChoice(vm) {
+        var art = vm.SelectedPictureArt;
         if (!art || typeof art !== "object") return null;
-        var layout = str(art.Folder).toLowerCase(), family = str(art.Family).toLowerCase();
-        var has2D = !!layout && !noLayout[layout];
-        var has3D = !!family && !noModel[family] && can3D();
-        if (has3D && (pictureMode() !== "2d" || !has2D)) return { kind: "3d", key: family };
-        if (has2D) return { kind: "2d", key: layout };
-        return null;
+        var family = str(art.Family).toLowerCase(), flat = str(vm.SelectedPicture);
+        if (pictureMode() !== "2d" && family && !noModel[family] && can3D()) return { kind: "3d", key: family };
+        return flat && !noArt[flat] ? { kind: "2d", key: flat } : null;
     }
 
     // m.pic is the picture the box's art asks for, m.picShown the one on
     // the stage. They differ while a picture is being made.
     function drawPicture(m) {
-        var choice = pictureChoice(m.vm.SelectedPictureArt);
+        var choice = pictureChoice(m.vm);
+        // The stage shows the device's kind while it has no picture and
+        // none is on its way (ShowSelectedKind, DevicesViewModel.Board.cs
+        // 76-78). The box's own ShowSelectedKind says so of the 2D art, so
+        // the page asks the picture it draws.
+        m.ident.kindWrap.hidden = !!choice;
         var id = choice ? choice.kind + "|" + choice.key : null;
         if (m.pic && m.pic.id === id) return;
         if (m.pic && m.pic !== m.picShown) dropPicture(m.pic);
@@ -1903,60 +2097,26 @@
     }
 
     function makePicture(m, choice, id) {
-        var p = { id: id, el: S.h("div", "dv-picture-art"), img: null, art: null, drawing: null,
-            observer: null, dropped: false, shown: false };
+        var p = { id: id, el: S.h("div", "dv-picture-art"), img: S.h("img", "dv-still"), dropped: false, shown: false };
         // Hidden until it is drawn, so it never shows half made.
         p.el.style.visibility = "hidden";
+        p.img.alt = "";
+        p.img.draggable = false;
+        p.el.appendChild(p.img);
         m.ident.room.appendChild(p.el);
-        if (choice.kind === "3d") {
-            p.img = S.h("img", "dv-still");
-            p.img.alt = "";
-            p.img.draggable = false;
-            p.el.appendChild(p.img);
-            BoxModel3D.still(choice.key, function (s) {
-                if (p.dropped) return;
-                p.img.src = s.url;
-                var decoded = p.img.decode ? p.img.decode().catch(function () { }) : Promise.resolve();
-                decoded.then(function () { if (!p.dropped) arrive(m, p); });
-            }, function () {
-                if (p.dropped) return;
-                noModel[choice.key] = true;
-                pictureFailed(m, p);
-            });
-        } else {
-            p.el.classList.add("flat");
-            p.art = S.h("div");
-            p.el.appendChild(p.art);
-            withLayout(choice.key, function (layout) {
-                if (p.dropped) return;
-                p.drawing = PadForgeLayoutView.draw(p.art, layout);
-                fit2D(p);
-                var waits = Array.prototype.map.call(p.art.querySelectorAll("img"), function (img) {
-                    return img.decode ? img.decode().catch(function () { }) : null;
-                });
-                Promise.all(waits).then(function () { if (!p.dropped) arrive(m, p); });
-            }, function () {
-                if (p.dropped) return;
-                noLayout[choice.key] = true;
-                pictureFailed(m, p);
-            });
-            // The drawing takes the box's size, which it has only while the
-            // card shows.
-            p.observer = new ResizeObserver(function () { if (!p.dropped) fit2D(p); });
-            p.observer.observe(p.el);
+        function show(url) {
+            if (p.dropped) return;
+            p.img.src = url;
+            p.img.decode().then(function () { if (!p.dropped) arrive(m, p); }, failed);
         }
+        function failed() {
+            if (p.dropped) return;
+            (choice.kind === "3d" ? noModel : noArt)[choice.key] = true;
+            pictureFailed(m, p);
+        }
+        if (choice.kind === "3d") BoxModel3D.still(choice.key, function (s) { show(s.url); }, failed);
+        else show(choice.key);
         return p;
-    }
-
-    function withLayout(key, done, failed) {
-        if (layouts[key]) { done(layouts[key]); return; }
-        PadForgeLayoutView.fetchLayout(key, "", function (layout) { layouts[key] = layout; done(layout); }, failed);
-    }
-
-    function fit2D(p) {
-        var w = p.el.clientWidth, hgt = p.el.clientHeight;
-        if (!p.drawing || w <= 0 || hgt <= 0) return;
-        PadForgeLayoutView.fit(p.art, p.drawing.layout, w, hgt);
     }
 
     // A model that cannot be drawn leaves the 2D art, and art that cannot
@@ -1987,7 +2147,6 @@
 
     function dropPicture(p) {
         p.dropped = true;
-        if (p.observer) p.observer.disconnect();
         if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
     }
 
@@ -1997,15 +2156,1979 @@
         m.pic = m.picShown = null;
     }
 
+    // -- Test Inputs (1281-2357) --
+
+    // The lists the card draws, each a list of objects whose own members
+    // change as the device moves.
+    var TEST_LISTS = ["RawAxes", "RawButtons", "RawPovs", "KeyboardKeys", "AnalogKeys", "BlissBoxPressure",
+        "NfcTags", "ConsumerButtons", "HandheldButtons", "VoicePhrases"];
+    // The kinds of device whose readout shows no axes (1477-1511,
+    // 1524-1558) and no numbered buttons (1595-1629, 1637-1671). Each has
+    // a view of its own, or none.
+    var NO_AXES = ["IsKeyboardDevice", "IsMouseDevice", "IsTouchpadDevice", "IsMidiDevice", "IsAnalogKeyboardDevice",
+        "IsNfcDevice", "IsMicrophoneDevice", "IsConsumerDevice", "IsHeadsetMotionDevice", "ShowNamedButtons", "IsSystemMotionDevice"];
+    var NO_BUTTONS = ["IsKeyboardDevice", "IsMouseDevice", "IsMidiDevice", "IsAnalogKeyboardDevice", "IsNfcDevice",
+        "IsMicrophoneDevice", "IsConsumerDevice", "IsHeadsetMotionDevice", "ShowNamedButtons", "IsSystemMotionDevice", "IsHeadTrackerDevice"];
+    // The touchpad dots' fills (2175-2184, 2201-2210), and the Falcon's
+    // (1467). XAML writes the alpha first and CSS last: #CCFF6600 is
+    // #FF6600CC here.
+    var TOUCH_FILLS = ["#FF6600CC", "#0066FFCC", "#4CAF50CC", "#BA68C8CC", "#FFEB3BCC"];
+
+    var SVG_NS = "http://www.w3.org/2000/svg";
+    function svgEl(tag, attrs, parent) {
+        var e = document.createElementNS(SVG_NS, tag);
+        if (attrs) Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+        if (parent) parent.appendChild(e);
+        return e;
+    }
+    function setAttr(e, name, value) {
+        var v = String(value);
+        if (e.getAttribute(name) !== v) e.setAttribute(name, v);
+    }
+    function anyOf(vm, names) { return names.some(function (n) { return vm[n] === true; }); }
+    function num(v) { return typeof v === "number" && isFinite(v) ? v : 0; }
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+    // The standard formats F3 and P0 as .NET writes them in English, from
+    // the kit's F (pages/pad-kit.js, fixedF): P0 is the value's F2 with
+    // its point taken out, as pages/pad-rumble.js writes it.
+    function fixed3(v) {
+        var K = window.BoxPadKit;
+        return typeof v === "number" && isFinite(v) && K ? K.fixedF(v, 3) : "";
+    }
+    function percent(v) {
+        var K = window.BoxPadKit;
+        if (typeof v !== "number" || !isFinite(v) || !K) return "";
+        var n = parseInt(K.fixedF(Math.abs(v), 2).replace(".", ""), 10);
+        return (v < 0 || (v === 0 && 1 / v < 0) ? "-" : "") + n + "%";
+    }
+
+    // ActivityBar (App.xaml 1254-1275) in the cold blue, as the card sets
+    // each one: a track 6 tall on the field fill inside a soft hairline,
+    // corners 3, the indicator 1 in with corners 2. A ProgressBar from 0
+    // to 1: the indicator takes the value's share of the track. name is
+    // the bar's name for a screen reader.
+    function activityBar(name) {
+        var bar = S.h("div", "dv-activity");
+        bar.setAttribute("role", "progressbar");
+        if (name) bar.setAttribute("aria-label", name);
+        bar.setAttribute("aria-valuemin", "0");
+        bar.setAttribute("aria-valuemax", "1");
+        var fill = S.h("div", "dv-activity-fill");
+        bar.appendChild(fill);
+        bar.share = null;
+        bar.draw = function (v) {
+            var t = clamp(num(v), 0, 1);
+            if (bar.share === t) return;
+            bar.share = t;
+            fill.style.setProperty("--share", String(t));
+            bar.setAttribute("aria-valuenow", String(t));
+        };
+        bar.draw(0);
+        return bar;
+    }
+
+    // RawSectionLabel (126-128): DeviceSectionTitle, the board's heading of
+    // the second level, 8 over it and 6 under it.
+    function rawLabel(text) {
+        var e = S.h("h2", "dv-rawlabel", text || "");
+        return e;
+    }
+
+    // TestCard (1293-2357): a CardBorder 12 over the next card, shown while
+    // ShowTestCard holds. Its title at 15 on lines of 21.75, 4 over what
+    // follows, then the gamepad test, the full readout's own place, and
+    // More. The readout stands under More for a device in SDL's gamepad
+    // layout and in its own place for any other (PlaceRawView, xaml.cs
+    // 374-380).
+    function testCard(m) {
+        var t = m.test = { lists: {} };
+        t.el = S.h("div", "card-border dv-test");
+        t.el.appendChild(S.h("div", "dv-test-title", W.Devices_RawInputState));
+        t.el.appendChild(gamepadTest(t));
+        // RawPlainHost (2323).
+        t.plainHost = S.h("div", "dv-rawhost");
+        t.el.appendChild(t.plainHost);
+        t.raw = rawView(t);
+        // TestMore (2328-2355): a gamepad's full readout, which its hint
+        // names (2335-2337), and the device's controls by the names scripts
+        // use (2350-2353, DeviceRowViewModel.ScriptId.cs 20-47), which the
+        // hint names for a device whose readout is the card's body (2333).
+        // One with neither shows no More (2338-2344). The names show only
+        // where the box offers scripts (S.outsidePrograms).
+        t.more = S.h("div");
+        t.more.setAttribute("data-ui", "MoreRow");
+        t.more.setAttribute("data-state-key", "Devices.TestInputs.More");
+        t.more.setAttribute("data-header", W.Common_More);
+        t.more.setAttribute("data-hint", W.Devices_More_TestInputs);
+        var stack = S.h("div", "dv-morestack");
+        // RawMoreHost (2349).
+        t.moreHost = S.h("div", "dv-rawhost");
+        stack.appendChild(t.moreHost);
+        t.names = S.h("div", "dv-scriptnames");
+        stack.appendChild(t.names);
+        t.more.appendChild(stack);
+        t.el.appendChild(t.more);
+        t.plainHost.appendChild(t.raw);
+        t.gamepad = false;
+        return t.el;
+    }
+
+    // GamepadTest (1299-1450): 8 over it, 8 from the end and 4 under it,
+    // shown while ShowGamepadTest holds. A FlexLinePanel (Gap 16, LineGap
+    // 14) holds the two sticks and the triggers, which take 130 at the
+    // least and the rest of the line. Then the buttons held now.
+    function gamepadTest(t) {
+        t.pad = S.h("div", "dv-gamepad");
+        var line = S.h("div", "dv-testline");
+        t.left = stickRing(W.Stick_LeftThumbstick);
+        t.right = stickRing(W.Stick_RightThumbstick);
+        line.appendChild(t.left.el);
+        line.appendChild(t.right.el);
+        var triggers = S.h("div", "dv-triggers");
+        t.lt = triggerRow(W.Btn_LeftTrigger);
+        t.rt = triggerRow(W.Btn_RightTrigger);
+        triggers.appendChild(t.lt.el);
+        triggers.appendChild(t.rt.el);
+        line.appendChild(triggers);
+        t.pad.appendChild(line);
+        // PressedLine (1429-1449): a WrapPanel 14 under the line, the lead
+        // and the tail of its format around the names, each name on a chip,
+        // and None while nothing is held.
+        var pressed = S.h("div", "dv-pressed");
+        t.lead = S.h("div", "dv-devlabel dv-pressed-lead");
+        t.chips = S.h("div", "dv-pressed-chips");
+        t.none = S.h("div", "dv-pressed-none", W.Common_None);
+        t.tail = S.h("div", "dv-devlabel dv-pressed-tail");
+        pressed.appendChild(t.lead);
+        pressed.appendChild(t.chips);
+        pressed.appendChild(t.none);
+        pressed.appendChild(t.tail);
+        t.chipsKey = null;
+        t.pad.appendChild(pressed);
+        return t.pad;
+    }
+
+    // A stick (1311-1337, 1338-1364): a picture named for the stick whose
+    // help text says where the stick is, "X {0:P0}, Y {1:P0}". In a square
+    // of 84, the ring 80 across in the ground's fill inside a line of 1.5,
+    // a cross and a half-way ring at 1 in the soft line, then a line from
+    // the middle to the stick's place, cold at 0.6 on 1.5 with round ends,
+    // and the dot, 12 across in cold. NormToCanvasConverter
+    // (Converter/NormToCanvasConverter.cs) puts the line's end at the
+    // value times 80, held to the square, and the dot's corner at the value
+    // times 80 less 6, held to 0 and 68. WPF draws a shape's line inside
+    // its box, so the ring's circle stands half its line in.
+    function stickRing(name) {
+        var r = { x: null, y: null, help: null };
+        r.el = S.h("div", "dv-stick");
+        // Left to right in any language (1318 and 1342).
+        r.el.dir = "ltr";
+        r.el.setAttribute("role", "img");
+        r.el.setAttribute("aria-label", name);
+        var s = svgEl("svg", { width: 84, height: 84, viewBox: "0 0 84 84", "aria-hidden": "true", focusable: "false" }, r.el);
+        var g = svgEl("g", { transform: "translate(2 2)" }, s);
+        svgEl("circle", { "class": "dv-stick-ring", cx: 40, cy: 40, r: 39.25 }, g);
+        svgEl("path", { "class": "dv-stick-marks", d: "M40,4 V76 M4,40 H76 M60,40 A20,20 0 1 1 20,40 A20,20 0 1 1 60,40" }, g);
+        r.line = svgEl("line", { "class": "dv-stick-line", x1: 40, y1: 40, x2: 0, y2: 0 }, g);
+        r.dot = svgEl("circle", { "class": "dv-stick-dot", cx: 6, cy: 6, r: 6 }, g);
+        return r;
+    }
+
+    function drawStick(r, x, y) {
+        if (r.x === x && r.y === y) return;
+        r.x = x;
+        r.y = y;
+        // The converter answers 0 for a value that is not a number.
+        var nx = typeof x === "number" ? x : NaN, ny = typeof y === "number" ? y : NaN;
+        setAttr(r.line, "x2", isNaN(nx) ? 0 : clamp(nx * 80, 0, 80));
+        setAttr(r.line, "y2", isNaN(ny) ? 0 : clamp(ny * 80, 0, 80));
+        setAttr(r.dot, "cx", (isNaN(nx) ? 0 : clamp(nx * 80 - 6, 0, 68)) + 6);
+        setAttr(r.dot, "cy", (isNaN(ny) ? 0 : clamp(ny * 80 - 6, 0, 68)) + 6);
+        var help = "X " + percent(x) + ", Y " + percent(y);
+        if (r.help !== help) {
+            r.help = help;
+            r.el.setAttribute("aria-description", help);
+        }
+    }
+
+    // A trigger (1368-1425): its name in DeviceLabel, trimmed, and how far
+    // it is pulled as a whole percent at 12 with tabular figures, 8 from
+    // the name, cold while it is pulled at all and tertiary at 0. The bar
+    // spans both, 6 under them. The first trigger stands 12 over the
+    // second.
+    function triggerRow(name) {
+        var r = { value: null };
+        r.el = S.h("div", "dv-trigger");
+        r.name = S.h("div", "dv-devlabel dv-trigger-name", name);
+        r.text = S.h("div", "dv-trigger-value");
+        r.bar = activityBar(name);
+        r.el.appendChild(r.name);
+        r.el.appendChild(r.text);
+        r.el.appendChild(r.bar);
+        return r;
+    }
+
+    function drawTrigger(r, v) {
+        if (r.value === v) return;
+        r.value = v;
+        r.bar.draw(v);
+        setText(r.text, percent(v));
+        r.text.classList.toggle("rest", v === 0);
+    }
+
+    // RawFullView (1454-2321): the readout of every axis, button and
+    // sensor, 6 over it and 8 from the end. Each part shows for the kinds
+    // of device whose readout it is.
+    function rawView(t) {
+        var v = S.h("div", "dv-raw");
+        // The Falcon's handle (1458-1470): a square of 100 on the field fill
+        // inside the line, corners 6, the handle a dot 14 across.
+        t.falcon = S.h("div", "dv-rawpart");
+        t.falcon.appendChild(rawLabel(W.Devices_FalconHandle));
+        t.falconBox = S.h("div", "dv-rawfield dv-falconbox");
+        t.falconDot = touchDot(0);
+        t.falconBox.appendChild(t.falconDot);
+        t.falcon.appendChild(t.falconBox);
+        v.appendChild(t.falcon);
+        // Axes (1473-1585): each axis's name in a column as wide as the
+        // longest, 56 at the least and 160 at the most, then its bar and
+        // its raw value in a column of 52.
+        t.axesLabel = rawLabel(W.Devices_Axes);
+        v.appendChild(t.axesLabel);
+        t.axes = S.h("div", "dv-axes");
+        v.appendChild(t.axes);
+        // Buttons (1591-1700): a round cell 24 across for each, 1 around
+        // it, its number at 12, tipped "Button n".
+        t.buttonsLabel = rawLabel(W.Devices_Buttons);
+        v.appendChild(t.buttonsLabel);
+        t.buttons = S.h("div", "dv-wrap dv-buttons");
+        v.appendChild(t.buttons);
+        // NFC tags (1703-1738).
+        t.nfc = S.h("div", "dv-rawpart");
+        t.nfc.appendChild(rawLabel(W.Nfc_Title));
+        t.nfcRows = S.h("div", "dv-namedrows");
+        t.nfc.appendChild(t.nfcRows);
+        v.appendChild(t.nfc);
+        // Consumer Control (1740-1766): a chip for each named button.
+        t.consumer = S.h("div", "dv-rawpart");
+        t.consumer.appendChild(rawLabel(W.Devices_Buttons));
+        t.consumerChips = S.h("div", "dv-wrap");
+        t.consumer.appendChild(t.consumerChips);
+        v.appendChild(t.consumer);
+        // Key Depth (1771-1810): the hint until a key has been pressed, then
+        // a chip for each key with its depth.
+        t.analog = S.h("div", "dv-rawpart");
+        t.analog.appendChild(rawLabel(W.Devices_AnalogKeys));
+        t.analogHint = S.h("div", "dv-analoghint", W.Devices_AnalogKeysHint);
+        t.analog.appendChild(t.analogHint);
+        t.analogChips = S.h("div", "dv-wrap");
+        t.analog.appendChild(t.analogChips);
+        v.appendChild(t.analog);
+        // DualShock 2 Pressure (1821-1857).
+        t.bliss = S.h("div", "dv-rawpart");
+        t.bliss.appendChild(rawLabel(W.Devices_BlissBoxPressure));
+        t.blissChips = S.h("div", "dv-wrap");
+        t.bliss.appendChild(t.blissChips);
+        v.appendChild(t.bliss);
+        // Keyboard (1859-1909): the layout's keys on a canvas of 556 by 136
+        // in a Viewbox that only shrinks it, at the readout's start.
+        t.keyboardLabel = rawLabel(W.Devices_Keyboard);
+        v.appendChild(t.keyboardLabel);
+        t.keyboard = svgEl("svg", { "class": "dv-keyboard", viewBox: "0 0 556 136", role: "img", "aria-label": W.Devices_Keyboard }, v);
+        t.keyboardKeys = svgEl("g", null, t.keyboard);
+        // Mouse (1911-1941): the mouse's drawing in a Viewbox 280 tall at
+        // the most that only shrinks it, at the readout's start.
+        t.mouseLabel = rawLabel(W.Devices_Mouse);
+        v.appendChild(t.mouseLabel);
+        t.mouse = mousePicture();
+        v.appendChild(t.mouse.el);
+        // The keys and the controllers of a MIDI device (1950-1971), each
+        // picture 230 tall under its own label. drawMidi fills them.
+        t.midi = S.h("div", "dv-rawpart dv-midi");
+        v.appendChild(t.midi);
+        // D-Pad / POV (1973-2033): a compass 36 across for each hat, then
+        // its name, 12 apart.
+        t.povsLabel = rawLabel(W.Devices_DPadPOV);
+        v.appendChild(t.povsLabel);
+        t.povs = S.h("div", "dv-wrap dv-povs");
+        v.appendChild(t.povs);
+        // The motion sensors (2035-2156): X, Y and Z in three columns on the
+        // field fill, each to three places.
+        t.gyro = xyzPart(v, W.Devices_Gyroscope, "Gyro");
+        t.accel = xyzPart(v, W.Devices_Accelerometer, "Accel");
+        t.accelAux = xyzPart(v, W.Devices_AccelAux, "AccelAux");
+        t.gyroAux = xyzPart(v, W.Devices_GyroAux, "GyroAux");
+        // The touchpads (2158-2212): 100 tall on the field fill, a dot for
+        // each finger down.
+        t.pad1 = touchPart(v, "Touchpad");
+        t.pad2 = touchPart(v, "Pad2");
+        // Named buttons (2214-2281): a handheld's learned buttons, and the
+        // named rows of other devices.
+        t.named = S.h("div", "dv-rawpart");
+        t.namedLabel = rawLabel(W.Devices_Buttons);
+        t.named.appendChild(t.namedLabel);
+        t.namedNone = S.h("div", "dv-namednone", W.Handheld_NoneLearned);
+        t.named.appendChild(t.namedNone);
+        t.namedRows = S.h("div", "dv-namedrows dv-handheldrows");
+        t.named.appendChild(t.namedRows);
+        v.appendChild(t.named);
+        // Voice Macros (2283-2320).
+        t.voice = S.h("div", "dv-rawpart");
+        t.voice.appendChild(rawLabel(W.Voice_Title));
+        t.voiceRows = S.h("div", "dv-namedrows");
+        t.voice.appendChild(t.voiceRows);
+        v.appendChild(t.voice);
+        return v;
+    }
+
+    // A dot 14 across, its corner at the value times the box's width or
+    // height less 7 (UpdateTouchpadDots and UpdateFalconDot, xaml.cs
+    // 472-528). The box's line is a hairline, so the width the dot reads
+    // is the padding box's and two hairlines.
+    function touchDot(i) {
+        var d = S.h("div", "dv-touchdot");
+        d.style.background = TOUCH_FILLS[i];
+        d.place = null;
+        return d;
+    }
+
+    function placeDot(d, x, y) {
+        var key = num(x) + "," + num(y);
+        if (d.place === key) return;
+        d.place = key;
+        d.style.setProperty("--x", String(num(x)));
+        d.style.setProperty("--y", String(num(y)));
+    }
+
+    function xyzPart(parent, word, prefix) {
+        var p = { prefix: prefix, values: [] };
+        p.label = rawLabel(word);
+        parent.appendChild(p.label);
+        p.box = S.h("div", "dv-rawfield dv-xyz");
+        ["X", "Y", "Z"].forEach(function (axis) {
+            var col = S.h("div", "dv-xyzcol");
+            col.appendChild(S.h("div", "dv-xyzname", axis));
+            var value = S.h("div", "dv-xyzvalue");
+            col.appendChild(value);
+            p.box.appendChild(col);
+            p.values.push(value);
+        });
+        parent.appendChild(p.box);
+        return p;
+    }
+
+    function drawXyz(vm, p) {
+        var shown = vm["Has" + p.prefix + "Data"] === true;
+        p.label.hidden = !shown;
+        p.box.hidden = !shown;
+        if (!shown) return;
+        ["X", "Y", "Z"].forEach(function (axis, i) { setText(p.values[i], fixed3(vm[p.prefix + axis])); });
+    }
+
+    function touchPart(parent, prefix) {
+        var p = { prefix: prefix, dots: [] };
+        p.label = rawLabel("");
+        parent.appendChild(p.label);
+        p.box = S.h("div", "dv-rawfield dv-touchbox");
+        for (var i = 0; i < 5; i++) {
+            var d = touchDot(i);
+            p.box.appendChild(d);
+            p.dots.push(d);
+        }
+        parent.appendChild(p.box);
+        return p;
+    }
+
+    function drawTouch(vm, p) {
+        var first = p.prefix === "Touchpad";
+        var shown = vm[first ? "HasTouchpadData" : "HasSecondTouchpadData"] === true;
+        p.label.hidden = !shown;
+        p.box.hidden = !shown;
+        if (!shown) return;
+        setText(p.label, str(vm[first ? "TouchpadLabel" : "Touchpad2Label"]));
+        p.dots.forEach(function (d, i) {
+            d.hidden = vm[p.prefix + "Down" + i] !== true;
+            if (!d.hidden) placeDot(d, vm[p.prefix + "X" + i], vm[p.prefix + "Y" + i]);
+        });
+    }
+
+    // Keeps a list's views in the order of its objects, making a view for
+    // an object new to the list and dropping one whose object left it.
+    function syncList(lists, key, box, items, make) {
+        var held = lists[key] || (lists[key] = new Map());
+        var keep = new Set(), views = [];
+        items.forEach(function (item) {
+            if (!item || typeof item !== "object") return;
+            keep.add(item);
+            var v = held.get(item);
+            if (!v) {
+                v = make(item);
+                v.item = item;
+                held.set(item, v);
+            }
+            views.push(v);
+        });
+        held.forEach(function (v, item) {
+            if (keep.has(item)) return;
+            if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
+            held.delete(item);
+        });
+        views.forEach(function (v, i) {
+            if (box.children[i] !== v.el) box.insertBefore(v.el, box.children[i] || null);
+        });
+        return views;
+    }
+
+    // An axis (1561-1583): its name at 13 in the tertiary color, trimmed
+    // and tipped with itself, its bar 4 from each side, and its raw value
+    // at 13 in cold, right-aligned with tabular figures.
+    function axisView(item) {
+        var v = { el: S.h("div", "dv-axis") };
+        v.name = S.h("div", "dv-axisname");
+        v.bar = activityBar("");
+        v.raw = S.h("div", "dv-axisraw");
+        v.el.appendChild(v.name);
+        v.el.appendChild(v.bar);
+        v.el.appendChild(v.raw);
+        return v;
+    }
+
+    function drawAxis(v) {
+        var name = str(v.item.Name);
+        if (v.name.textContent !== name) {
+            v.name.textContent = name;
+            v.name.title = name;
+            v.bar.setAttribute("aria-label", name);
+        }
+        v.bar.draw(v.item.NormalizedValue);
+        setText(v.raw, str(v.item.RawValue));
+    }
+
+    // A raw cell's edge and words turn cold while its button is held
+    // (RawCellBorder and RawCellLabel, 20-53), and a named row's while it
+    // is lit (RawCellBorderActive, 35-44).
+    function buttonView(item) {
+        var v = { el: S.h("div", "dv-rawcell dv-buttoncell") };
+        v.num = S.h("div", "dv-cellword");
+        v.el.appendChild(v.num);
+        return v;
+    }
+
+    function drawButton(v) {
+        var n = str(v.item.DisplayNumber);
+        if (v.num.textContent !== n) {
+            v.num.textContent = n;
+            v.el.title = W.Pad_Shift_KindButton + " " + n;
+        }
+        v.el.classList.toggle("held", v.item.IsPressed === true);
+    }
+
+    // A named row (1711-1734, 2254-2277, 2293-2316): corners 4, 1 over and
+    // under it, 8 and 5 inside, its name at 12, cold while lit, and its
+    // UID at 12 in the tertiary color, 8 from the name. A handheld's UID
+    // is 220 wide at the most.
+    function namedView(item) {
+        var v = { el: S.h("div", "dv-rawcell dv-namedrow") };
+        v.name = S.h("div", "dv-namedname");
+        v.uid = S.h("div", "dv-nameduid");
+        v.el.appendChild(v.name);
+        v.el.appendChild(v.uid);
+        return v;
+    }
+
+    function drawNamed(v) {
+        setText(v.name, str(v.item.Name));
+        setText(v.uid, str(v.item.Uid));
+        v.el.classList.toggle("lit", v.item.IsActive === true);
+    }
+
+    // A Consumer Control chip (1752-1760): corners 4, 2 around it, 8 and 4
+    // inside, its name at 12 in the raw cell's words.
+    function consumerView(item) {
+        var v = { el: S.h("div", "dv-rawcell dv-consumerchip") };
+        v.name = S.h("div", "dv-cellword");
+        v.el.appendChild(v.name);
+        return v;
+    }
+
+    function drawConsumer(v) {
+        setText(v.name, str(v.item.Name));
+        v.el.classList.toggle("held", v.item.IsPressed === true);
+    }
+
+    // A key depth chip (1785-1806): corners 4, 2 around it, 6 and 4
+    // inside, 84 wide at the least, the key's name trimmed beside its
+    // depth, 4 apart, and the bar 3 under them. A DualShock 2 chip
+    // (1833-1853) is 142 wide at the least with its name alone on its
+    // line and the bar beside the depth, 6 apart, 2 under the name.
+    function depthView(bliss) {
+        return function () {
+            var v = { el: S.h("div", "dv-rawcell " + (bliss ? "dv-blisschip" : "dv-depthchip")) };
+            v.name = S.h("div", "dv-cellword dv-depthname");
+            v.depth = S.h("div", "dv-depthtext");
+            v.bar = activityBar("");
+            if (bliss) {
+                v.el.appendChild(v.name);
+                var row = S.h("div", "dv-depthrow");
+                row.appendChild(v.bar);
+                row.appendChild(v.depth);
+                v.el.appendChild(row);
+            } else {
+                var head = S.h("div", "dv-depthrow");
+                head.appendChild(v.name);
+                head.appendChild(v.depth);
+                v.el.appendChild(head);
+                v.el.appendChild(v.bar);
+            }
+            return v;
+        };
+    }
+
+    function drawDepth(v) {
+        var name = str(v.item.Name);
+        if (v.name.textContent !== name) {
+            v.name.textContent = name;
+            v.bar.setAttribute("aria-label", name);
+        }
+        setText(v.depth, str(v.item.DepthText));
+        v.bar.draw(v.item.Depth);
+        v.el.classList.toggle("held", v.item.IsPressed === true);
+    }
+
+    // A hat (1997-2030): a compass 36 across on the field fill inside the
+    // line, a dot 4 across at its middle, and a line of 2.5 in cold from
+    // the middle 13 up with a round end, turned to the hat's angle and
+    // hidden while the hat is centered. Then "POV " and its number at 12
+    // in the tertiary color, 6 from the compass.
+    function povView(item) {
+        var v = { el: S.h("div", "dv-pov") };
+        var s = svgEl("svg", { width: 36, height: 36, viewBox: "0 0 36 36", "aria-hidden": "true", focusable: "false" }, v.el);
+        svgEl("circle", { "class": "dv-pov-ring", cx: 18, cy: 18, r: 17.5 }, s);
+        svgEl("circle", { "class": "dv-pov-middle", cx: 18, cy: 18, r: 2 }, s);
+        // The hand's end is round and its start square: a line with square
+        // ends and a dot of its width at the end.
+        v.hand = svgEl("g", null, s);
+        svgEl("line", { "class": "dv-pov-line", x1: 18, y1: 18, x2: 18, y2: 5 }, v.hand);
+        svgEl("circle", { "class": "dv-pov-end", cx: 18, cy: 5, r: 1.25 }, v.hand);
+        var name = S.h("div", "dv-povname");
+        name.appendChild(document.createTextNode(W.Devices_POV));
+        v.index = document.createTextNode("");
+        name.appendChild(v.index);
+        v.el.appendChild(name);
+        v.angle = null;
+        return v;
+    }
+
+    function drawPov(v) {
+        var i = str(v.item.Index);
+        if (v.index.data !== i) v.index.data = i;
+        var centered = v.item.IsCentered === true;
+        if (centered) v.hand.setAttribute("visibility", "hidden");
+        else v.hand.removeAttribute("visibility");
+        var a = num(v.item.AngleDegrees);
+        if (v.angle !== a) {
+            v.angle = a;
+            v.hand.setAttribute("transform", "rotate(" + a + " 18 18)");
+        }
+    }
+
+    // A key (1897-1906): the key's place and size from the layout, corners
+    // 3, the raw cell's fill and edge, its label at 8 in the middle, tipped
+    // with itself. The edge is a line of 1 inside the key.
+    function keyView(item) {
+        var v = { el: svgEl("g", { "class": "dv-key" }) };
+        v.rect = svgEl("rect", { rx: 2.5, ry: 2.5 }, v.el);
+        v.text = svgEl("text", { "text-anchor": "middle" }, v.el);
+        v.tip = svgEl("title", null, v.el);
+        v.box = null;
+        return v;
+    }
+
+    function drawKey(v) {
+        var it = v.item, x = num(it.X), y = num(it.Y), w = num(it.KeyWidth), hgt = num(it.KeyHeight);
+        var box = x + "," + y + "," + w + "," + hgt;
+        if (v.box !== box) {
+            v.box = box;
+            setAttr(v.rect, "x", x + 0.5);
+            setAttr(v.rect, "y", y + 0.5);
+            setAttr(v.rect, "width", Math.max(0, w - 1));
+            setAttr(v.rect, "height", Math.max(0, hgt - 1));
+            // A TextBlock at 8 in the key's middle: its line is 8 times the
+            // face's line spacing tall, 2724 over 2048, and its baseline the
+            // face's ascent under the line's top, 2210 over 2048.
+            setAttr(v.text, "x", x + w / 2);
+            setAttr(v.text, "y", y + (hgt - 8 * 2724 / 2048) / 2 + 8 * 2210 / 2048);
+        }
+        var label = str(it.Label);
+        if (v.text.textContent !== label) {
+            v.text.textContent = label;
+            v.tip.textContent = label;
+        }
+        v.el.classList.toggle("held", it.IsPressed === true);
+    }
+
+    // MousePreviewControl (MousePreviewControl.xaml.cs): PadForge's one mouse
+    // drawing (mouse-glyph.js) on a canvas of the art's width and its height
+    // and 6. A held control and a moving dot are the cold input color, and
+    // the dot and the arrows carry its glow, blur 8 at 0.45
+    // (ThemeLook.InputGlow), while lit.
+    function mousePicture() {
+        var p = { lit: {} }, glyph = window.BoxMouseGlyph;
+        p.el = S.h("div", "dv-mouse");
+        p.el.setAttribute("role", "img");
+        p.el.setAttribute("aria-label", W.Devices_Mouse);
+        var s = svgEl("svg", { viewBox: "0 0 " + glyph.art.W + " " + (glyph.art.H + 6), "aria-hidden": "true", focusable: "false" }, p.el);
+        var defs = svgEl("defs", null, s);
+        var glow = svgEl("filter", { id: "dv-mouse-glow", x: "-100%", y: "-100%", width: "300%", height: "300%",
+            "color-interpolation-filters": "sRGB" }, defs);
+        svgEl("feGaussianBlur", { "in": "SourceAlpha", stdDeviation: 8 / 3, result: "b" }, glow);
+        svgEl("feFlood", { "class": "dv-mouse-glowcolor", "flood-opacity": 0.45, result: "c" }, glow);
+        svgEl("feComposite", { "in": "c", in2: "b", operator: "in", result: "g" }, glow);
+        var merge = svgEl("feMerge", null, glow);
+        svgEl("feMergeNode", { "in": "g" }, merge);
+        svgEl("feMergeNode", { "in": "SourceGraphic" }, merge);
+        var parts = glyph.build(s, defs, false);
+        Object.keys(parts).forEach(function (k) { p[k] = parts[k]; });
+        p.key = null;
+        return p;
+    }
+
+    // OnRendering (MousePreviewControl.xaml.cs 104-187): the buttons are
+    // the first five raw buttons, left, middle, right, back and forward.
+    // The dot moves 23 from the ring's middle at a full motion, and lights
+    // past 0.01. A scroll lights its arrow at 0.3 and 0.7 of its strength,
+    // grown by 0.4 of it about the arrow.
+    function drawMouse(vm, p) {
+        var b = arr(vm.RawButtons);
+        function held(i) { return !!b[i] && b[i].IsPressed === true; }
+        var mx = num(vm.MouseMotionX), my = num(vm.MouseMotionY), scroll = num(vm.MouseScrollIntensity);
+        var key = [held(0), held(1), held(2), held(3), held(4), mx, my, scroll].join(",");
+        if (p.key === key) return;
+        p.key = key;
+        var cold = "var(--ColdInputBrush)", ART = window.BoxMouseGlyph.art;
+        p.lmb.style.fill = held(0) ? cold : "";
+        p.rmb.style.fill = held(2) ? cold : "";
+        p.wheel.style.fill = held(1) ? cold : "";
+        p.x1.style.fill = held(3) ? cold : "";
+        p.x2.style.fill = held(4) ? cold : "";
+        var deflect = ART.MOVE / 2 - 8;
+        p.dot.setAttribute("cx", ART.CX + mx * deflect);
+        p.dot.setAttribute("cy", ART.CY - my * deflect);
+        var moving = Math.abs(mx) > 0.01 || Math.abs(my) > 0.01;
+        p.dot.style.fill = moving ? cold : "";
+        if (moving) p.dot.setAttribute("filter", "url(#dv-mouse-glow)");
+        else p.dot.removeAttribute("filter");
+        var strength = Math.min(Math.abs(scroll), 1);
+        function arrow(e, lit, y) {
+            if (lit) {
+                e.style.fill = cold;
+                e.setAttribute("opacity", 0.3 + 0.7 * strength);
+                var k = 1 + 0.4 * strength;
+                e.setAttribute("transform", "translate(" + ART.CX + " " + y + ") scale(" + k + ") translate(" + (-ART.CX) + " " + (-y) + ")");
+                e.setAttribute("filter", "url(#dv-mouse-glow)");
+            } else {
+                e.style.fill = "";
+                e.removeAttribute("opacity");
+                e.removeAttribute("transform");
+                e.removeAttribute("filter");
+            }
+        }
+        arrow(p.up, scroll > 0.01, ART.WHEEL_TOP + 9);
+        arrow(p.down, scroll < -0.01, ART.WHEEL_BOTTOM - 9);
+    }
+
+    // Listens to each object of the card's lists, once for each list the
+    // box sends.
+    function hearTest(m) {
+        m.testSubs.forEach(function (stop) { stop(); });
+        m.testSubs = [];
+        var md = model(), vm = m.vm;
+        if (!vm) return;
+        TEST_LISTS.forEach(function (key) {
+            arr(vm[key]).forEach(function (item) {
+                if (!item || typeof item !== "object" || item.$id === undefined) return;
+                m.testSubs.push(md.on(item, "*", function () {
+                    m.dirty.test = true;
+                    schedule(m);
+                }));
+            });
+        });
+    }
+
+    function drawTest(m) {
+        var vm = m.vm, t = m.test, r = selectedRow(m);
+        t.el.hidden = !(r && vm.ShowTestCard === true);
+        if (t.el.hidden) return;
+        var gamepad = vm.ShowGamepadTest === true;
+        // PlaceRawView (xaml.cs 374-380).
+        if (t.gamepad !== gamepad || !t.raw.parentNode) {
+            t.gamepad = gamepad;
+            (gamepad ? t.moreHost : t.plainHost).appendChild(t.raw);
+        }
+        t.pad.hidden = !gamepad;
+        if (gamepad) {
+            drawStick(t.left, vm.TestLeftX, vm.TestLeftY);
+            drawStick(t.right, vm.TestRightX, vm.TestRightY);
+            drawTrigger(t.lt, vm.TestLeftTrigger);
+            drawTrigger(t.rt, vm.TestRightTrigger);
+            setText(t.lead, str(vm.TestPressedLead));
+            setText(t.tail, str(vm.TestPressedTail));
+            t.none.hidden = vm.NothingPressed !== true;
+            var names = arr(vm.TestPressed).map(str);
+            var chipsKey = names.join("\n");
+            if (t.chipsKey !== chipsKey) {
+                t.chipsKey = chipsKey;
+                t.chips.textContent = "";
+                names.forEach(function (n) {
+                    var chip = S.h("div", "dv-pressed-chip");
+                    chip.appendChild(S.h("div", "dv-pressed-word", n));
+                    t.chips.appendChild(chip);
+                });
+            }
+        }
+        drawRaw(m, vm, t);
+        // TestMore (2331-2346).
+        var named = S.outsidePrograms() && r.HasScriptControlNames === true;
+        t.more.hidden = !gamepad && !named;
+        t.names.hidden = !named;
+        setText(t.names, str(r.ScriptControlNames));
+        var hint = gamepad ? W.Devices_More_TestInputs : W.Devices_More_ScriptNames;
+        if (t.more.getAttribute("data-hint") !== hint) {
+            t.more.setAttribute("data-hint", hint);
+            UI.refresh(t.more);
+        }
+    }
+
+    function drawRaw(m, vm, t) {
+        var lists = t.lists;
+        t.falcon.hidden = vm.IsFalconDevice !== true;
+        if (!t.falcon.hidden) placeDot(t.falconDot, vm.FalconDotX, vm.FalconDotY);
+
+        var noAxes = anyOf(vm, NO_AXES), noButtons = anyOf(vm, NO_BUTTONS);
+        t.axesLabel.hidden = vm.HasRawData !== true || noAxes;
+        t.axes.hidden = noAxes;
+        if (!noAxes) syncList(lists, "axes", t.axes, arr(vm.RawAxes), axisView).forEach(drawAxis);
+        t.buttonsLabel.hidden = vm.HasRawData !== true || noButtons;
+        t.buttons.hidden = noButtons;
+        if (!noButtons) syncList(lists, "buttons", t.buttons, arr(vm.RawButtons), buttonView).forEach(drawButton);
+
+        t.nfc.hidden = vm.IsNfcDevice !== true;
+        if (!t.nfc.hidden) syncList(lists, "nfc", t.nfcRows, arr(vm.NfcTags), namedView).forEach(drawNamed);
+        t.consumer.hidden = vm.IsConsumerDevice !== true;
+        if (!t.consumer.hidden) syncList(lists, "consumer", t.consumerChips, arr(vm.ConsumerButtons), consumerView).forEach(drawConsumer);
+        t.analog.hidden = vm.IsAnalogKeyboardDevice !== true;
+        if (!t.analog.hidden) {
+            t.analogHint.hidden = vm.HasAnalogKeys === true;
+            syncList(lists, "analog", t.analogChips, arr(vm.AnalogKeys), depthView(false)).forEach(drawDepth);
+        }
+        t.bliss.hidden = vm.HasBlissBoxPressure !== true;
+        if (!t.bliss.hidden) syncList(lists, "bliss", t.blissChips, arr(vm.BlissBoxPressure), depthView(true)).forEach(drawDepth);
+
+        var keyboard = vm.IsKeyboardDevice === true;
+        t.keyboardLabel.hidden = !keyboard;
+        // An SVG element has no hidden property, and its attribute takes
+        // the page's rule for it (shell.css, [hidden]).
+        if (keyboard) t.keyboard.removeAttribute("hidden");
+        else t.keyboard.setAttribute("hidden", "");
+        if (keyboard) syncList(lists, "keys", t.keyboardKeys, arr(vm.KeyboardKeys), keyView).forEach(drawKey);
+
+        var mouse = vm.IsMouseDevice === true;
+        t.mouseLabel.hidden = !mouse;
+        t.mouse.el.hidden = !mouse;
+        if (mouse) drawMouse(vm, t.mouse);
+
+        drawMidi(vm, t);
+
+        var povs = arr(vm.RawPovs);
+        t.povsLabel.hidden = povs.length === 0;
+        syncList(lists, "povs", t.povs, povs, povView).forEach(drawPov);
+
+        drawXyz(vm, t.gyro);
+        drawXyz(vm, t.accel);
+        drawXyz(vm, t.accelAux);
+        drawXyz(vm, t.gyroAux);
+        drawTouch(vm, t.pad1);
+        drawTouch(vm, t.pad2);
+
+        t.named.hidden = vm.ShowNamedButtons !== true;
+        if (!t.named.hidden) {
+            var handheld = vm.IsHandheldDevice === true, rows = arr(vm.HandheldButtons);
+            setText(t.namedLabel, handheld ? W.Handheld_Title : W.Devices_Buttons);
+            t.namedNone.hidden = !(handheld && rows.length === 0);
+            syncList(lists, "named", t.namedRows, rows, namedView).forEach(drawNamed);
+        }
+        t.voice.hidden = vm.ShowVoicePhrases !== true;
+        if (!t.voice.hidden) syncList(lists, "voice", t.voiceRows, arr(vm.VoicePhrases), namedView).forEach(drawNamed);
+    }
+
+    // The two pictures of a MIDI device, made when the first one is picked,
+    // as BindInput builds them (DevicesPage.xaml.cs 427-441). MidiReadout is
+    // what the box sees each frame of what they read there.
+    function drawMidi(vm, t) {
+        t.midi.hidden = vm.IsMidiDevice !== true;
+        if (t.midi.hidden) return;
+        if (!t.midiParts) {
+            t.midiParts = [["notes", W.Preview_NoteOutputs], ["controls", W.Preview_CCOutputs]].map(function (p) {
+                t.midi.appendChild(rawLabel(p[1]));
+                return BoxMidiPreview.input(t.midi, p[0], p[1]);
+            });
+        }
+        t.midiParts.forEach(function (p) { p.apply(vm.MidiReadout); });
+    }
+
+    // -- SDL Mapping (2359-2502) --
+
+    // The card's view model, the device view model's SdlMapping (the card's
+    // DataContext, 2367), PadForge's SdlMappingCard, or null.
+    function sdlOf(m) {
+        var c = m.vm ? m.vm.SdlMapping : null;
+        return c && typeof c === "object" && c.$id !== undefined ? c : null;
+    }
+
+    // A detail row (DockPanel, Margin 0,5): DetailKey (114-120), then
+    // DetailValue (121-125), which takes the rest of the row.
+    function detailRow(parent, key) {
+        var row = S.h("div", "dv-detail");
+        row.appendChild(S.h("div", "dv-small dv-detail-key", key));
+        var value = S.h("div", "dv-small dv-detail-value");
+        row.appendChild(value);
+        parent.appendChild(row);
+        return { row: row, value: value };
+    }
+
+    // A DeviceButton (57-62) on the card, its tooltip as its title. A click
+    // goes to the card the page shows.
+    function sdlButton(m, line, words, tip, act) {
+        var b = cardButton(m, "dv-devbutton", null, words, tip, function () {
+            var card = sdlOf(m);
+            if (card) act(card);
+        });
+        line.appendChild(b);
+        return b;
+    }
+
+    function sdlCall(card, command) {
+        if (hasCommand(card, command)) model().invoke(card, command);
+    }
+
+    // SdlMappingCard (2366-2502): a CardBorder 20 in at the left, 14 over,
+    // 12 at the right and under, and 12 over the card after it, shown while
+    // ShowCard holds. Its title at 15 on lines of 21.75, 8 over what
+    // follows (2370-2372). Then Read as, From while ShowFrom holds, in the
+    // text-safe ember while the row is the user's own (FromIsYours), and
+    // the ID while ShowId holds (2373-2395). Then the buttons (2396-2421),
+    // the note that Remove Mine puts back the rows from before while the
+    // row is the user's own (2422-2425), the result, which a screen reader
+    // hears as it changes (2426-2429, Common/LiveText.cs), and More
+    // (2430-2500).
+    function sdlCard(m) {
+        var c = m.sdl = { choices: [], choicesKey: null, pickedAt: null, placesKey: null, settle: 0 };
+        c.el = S.h("div", "card-border dv-sdl");
+        c.el.hidden = true;
+        c.el.appendChild(S.h("div", "dv-test-title", W.SdlMapping_Title));
+        c.readAs = detailRow(c.el, W.SdlMapping_ReadAs);
+        c.from = detailRow(c.el, W.SdlMapping_From);
+        // The ID is the same token in every language (2391).
+        c.id = detailRow(c.el, W.SdlMapping_Id);
+
+        // The buttons (FlexLinePanel, Gap 8, LineGap 8, 10 under the rows).
+        // Copy SDL Mapping runs the card's CopyCommand through the box's
+        // Copy, which sends the row to this page's clipboard when the copy
+        // lands. Remove Mine is the card's RemoveMineCommand, and Paste,
+        // Find and Guess open the dialog (DevicesPage.xaml.cs 950-977),
+        // which pages/devices-sdl.js shows.
+        var line = S.h("div", "dv-sdl-line");
+        c.copy = sdlButton(m, line, W.SdlMapping_Copy, W.SdlMapping_CopyTip, function (card) { sdlCall(card, "Copy"); });
+        c.removeMine = sdlButton(m, line, W.SdlMapping_RemoveMine, W.SdlMapping_RemoveMineNote, function (card) {
+            sdlCall(card, "RemoveMineCommand");
+        });
+        c.paste = sdlButton(m, line, W.SdlMapping_Paste, W.SdlMapping_PasteTip, sdlPaste);
+        c.find = sdlButton(m, line, W.SdlMapping_Find, W.SdlMapping_FindTip, function (card) { sdlCall(card, "SdlFind_Click"); });
+        c.guess = sdlButton(m, line, W.SdlMapping_Guess, W.SdlMapping_GuessTip, function (card) { sdlCall(card, "SdlGuess_Click"); });
+        c.el.appendChild(line);
+        c.mineNote = S.h("div", "dv-small dv-sdl-note", W.SdlMapping_RemoveMineNote);
+        c.el.appendChild(c.mineNote);
+        c.result = S.h("div", "dv-small dv-sdl-note dv-sdl-result");
+        c.result.setAttribute("aria-live", "polite");
+        c.el.appendChild(c.result);
+
+        // More (2430-2434), kept open or closed under its StateKey, with
+        // the card's MoreHint as its hint, shown while ShowMore holds. What
+        // it holds stands 4 over and under and 8 from the end (2435).
+        c.more = S.h("div");
+        c.more.setAttribute("data-ui", "MoreRow");
+        c.more.setAttribute("data-state-key", "Devices.SdlMapping.More");
+        c.more.setAttribute("data-header", W.Common_More);
+        c.more.setAttribute("data-hint", "");
+        var stack = S.h("div", "dv-sdl-morestack");
+
+        // The controller the places are read for (2436-2439): a ComboBox of
+        // the controllers the device is on, by their names
+        // (SdlControllerChoice.ToString, SdlMappingCard.cs 28-31), its pick
+        // the card's PickedController, at the left, 160 wide at the least
+        // and 10 over what follows, shown while ShowControllerPicker holds.
+        c.pickerWrap = S.h("div", "dv-sdl-picker");
+        c.picker = S.h("select");
+        c.picker.setAttribute("data-ui", "ComboBox");
+        c.picker.setAttribute("aria-label", W.SdlMapping_Controller);
+        c.picker.style.minWidth = "160px";
+        c.pickerWrap.appendChild(c.picker);
+        stack.appendChild(c.pickerWrap);
+        listen(m, c.picker, "change", function () { sdlPick(m); });
+
+        // The places' head (2440-2451), shown while ShowPlaces holds: three
+        // columns of one width, each a DetailKey as wide as its words.
+        c.head = S.h("div", "dv-sdl-places-head");
+        c.placesHeader = S.h("div", "dv-small dv-detail-key");
+        c.head.appendChild(c.placesHeader);
+        c.head.appendChild(S.h("div", "dv-small dv-detail-key", W.SdlMapping_Col_InputNow));
+        c.head.appendChild(S.h("div", "dv-small dv-detail-key", W.SdlMapping_Col_RowSays));
+        stack.appendChild(c.head);
+        // The places (2452-2478), 4 under the head (drawSdlPlaces).
+        c.places = S.h("div", "dv-sdl-places");
+        stack.appendChild(c.places);
+        // The row's fields no control of SDL's layout takes (2479-2482),
+        // shown while ShowUnused holds: DeviceSmall in the secondary text,
+        // wrapping, 8 under the places.
+        c.unused = S.h("div", "dv-small dv-sdl-unused");
+        stack.appendChild(c.unused);
+        // The row (2483-2487), shown while ShowRow holds: its label, a
+        // DetailKey as wide as its words, 10 over it and 4 under it, then
+        // the row as a DetailValue.
+        c.rowLabel = S.h("div", "dv-small dv-detail-key dv-sdl-rowlabel", W.SdlMapping_TheRow);
+        stack.appendChild(c.rowLabel);
+        c.rowText = S.h("div", "dv-small dv-detail-value");
+        stack.appendChild(c.rowText);
+        // Map Again, the card's MapAgainCommand, shown while ShowMapAgain
+        // holds, and Community Database Page, which opens the community's
+        // page on this computer, where DevicesPage.xaml.cs 979-986 opens it
+        // in the PC's browser (2488-2498).
+        var line2 = S.h("div", "dv-sdl-line");
+        c.mapAgain = sdlButton(m, line2, W.SdlMapping_MapAgain, W.SdlMapping_MapAgainTip, function (card) {
+            sdlCall(card, "MapAgainCommand");
+        });
+        c.community = sdlButton(m, line2, W.SdlMapping_CommunityLink, null, function () {
+            window.open(SDL_COMMUNITY_PAGE, "_blank", "noopener,noreferrer");
+        });
+        stack.appendChild(line2);
+        c.more.appendChild(stack);
+        c.el.appendChild(c.more);
+        return c.el;
+    }
+
+    // Paste SDL Mapping (2407-2411, DevicesPage.xaml.cs 950-956). The
+    // dialog opens with the clipboard's text when that text passes the
+    // check (SdlMappingDialog.xaml.cs 97-105). This computer's clipboard,
+    // where the browser lets the page read it, goes on the box's first
+    // (SetClipboardText), as a paste on Windows reads what another
+    // program copied. Where the browser does not, or the read or its
+    // upload fails, the dialog takes what the box's clipboard holds.
+    function sdlPaste(card) {
+        var md = model(), root = md ? md.root() : null, clip = navigator.clipboard;
+        if (!md || !hasCommand(card, "SdlPaste_Click")) return;
+        function open() { md.invoke(card, "SdlPaste_Click"); }
+        if (!window.isSecureContext || !clip || !clip.readText || !hasCommand(root, "SetClipboardText")) {
+            open();
+            return;
+        }
+        clip.readText().then(function (text) {
+            return fetch("/transfer/", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-PadForge-Paste": "1" },
+                body: text
+            }).then(function (r) {
+                return r.status === 200 ? r.json() : null;
+            }).then(function (answer) {
+                if (answer && typeof answer.token === "string") md.invoke(root, "SetClipboardText", { token: answer.token });
+            });
+        }).then(open, open);
+    }
+
+    // A controller picked in the list: PickedController on the card, as
+    // its TwoWay binding writes it (2436). The list shows the box's pick
+    // again a moment later, as a binding reads its source back after
+    // writing it, since a set the box cannot apply comes back with nothing
+    // (pages/pad-kit.js, Source.settle).
+    function sdlPick(m) {
+        var c = m.sdl, card = sdlOf(m), i = c.picker.selectedIndex;
+        if (!card || i < 0 || i >= c.choices.length) return;
+        model().set(card, "PickedController", c.choices[i]);
+        window.clearTimeout(c.settle);
+        c.settle = window.setTimeout(function () {
+            if (mounted !== m) return;
+            c.pickedAt = null;
+            m.dirty.sdl = true;
+            schedule(m);
+        }, SETTLE_MS);
+    }
+
+    // A button shows while its Visibility binding holds, and takes a click
+    // while the box offers what it runs.
+    function sdlShow(b, shown, offered) {
+        b.hidden = !shown;
+        b.disabled = !offered;
+    }
+
+    function drawSdl(m) {
+        var c = m.sdl, card = sdlOf(m);
+        c.el.hidden = !(card && card.ShowCard === true);
+        if (c.el.hidden) return;
+        setText(c.readAs.value, str(card.ReadAsText));
+        c.from.row.hidden = card.ShowFrom !== true;
+        setText(c.from.value, str(card.FromText));
+        c.from.value.classList.toggle("yours", card.FromIsYours === true);
+        c.id.row.hidden = card.ShowId !== true;
+        setText(c.id.value, str(card.IdText));
+        sdlShow(c.copy, card.ShowCopy === true, hasCommand(card, "Copy"));
+        sdlShow(c.removeMine, card.HasMine === true, hasCommand(card, "RemoveMineCommand"));
+        sdlShow(c.paste, card.ShowPaste === true, hasCommand(card, "SdlPaste_Click"));
+        sdlShow(c.find, true, hasCommand(card, "SdlFind_Click"));
+        sdlShow(c.guess, card.ShowGuess === true, hasCommand(card, "SdlGuess_Click"));
+        c.mineNote.hidden = card.HasMine !== true;
+        c.result.hidden = card.ShowResult !== true;
+        setText(c.result, str(card.Result));
+        c.more.hidden = card.ShowMore !== true;
+        var hint = str(card.MoreHint);
+        if (c.more.getAttribute("data-hint") !== hint) {
+            c.more.setAttribute("data-hint", hint);
+            UI.refresh(c.more);
+        }
+        drawSdlPicker(c, card);
+        var places = card.ShowPlaces === true;
+        c.head.hidden = !places;
+        c.places.hidden = !places;
+        setText(c.placesHeader, str(card.PlacesHeader));
+        drawSdlPlaces(c, arr(card.Places));
+        c.unused.hidden = card.ShowUnused !== true;
+        setText(c.unused, str(card.UnusedText));
+        c.rowLabel.hidden = card.ShowRow !== true;
+        c.rowText.hidden = card.ShowRow !== true;
+        setText(c.rowText, str(card.RowText));
+        sdlShow(c.mapAgain, card.ShowMapAgain === true, hasCommand(card, "MapAgainCommand"));
+    }
+
+    // The list's controllers, made again when they change, and its pick,
+    // the one PickedController names. SdlControllerChoice is a record, so
+    // a choice of the same slot and name is the same choice, as WPF's
+    // Selector finds the item it equals.
+    function drawSdlPicker(c, card) {
+        c.pickerWrap.hidden = card.ShowControllerPicker !== true;
+        var choices = arr(card.Controllers).filter(function (x) { return x && typeof x === "object" && x.$id !== undefined; });
+        var key = choices.map(function (x) { return x.$id + ":" + str(x.Name); }).join("|");
+        if (key !== c.choicesKey) {
+            c.choicesKey = key;
+            c.choices = choices;
+            while (c.picker.firstChild) c.picker.removeChild(c.picker.firstChild);
+            choices.forEach(function (x, i) {
+                var o = S.h("option", null, str(x.Name));
+                o.value = String(i);
+                c.picker.appendChild(o);
+            });
+            c.pickedAt = null;
+        }
+        var picked = card.PickedController, at = choices.indexOf(picked);
+        if (at < 0 && picked && typeof picked === "object") {
+            for (var i = 0; i < choices.length; i++) {
+                if (choices[i].Slot === picked.Slot && choices[i].Name === picked.Name) {
+                    at = i;
+                    break;
+                }
+            }
+        }
+        if (c.pickedAt !== at) {
+            c.pickedAt = at;
+            c.picker.selectedIndex = at;
+            UI.refresh(c.picker);
+        }
+    }
+
+    // The places (2452-2478): for each of the picked controller's rows,
+    // its target, its input now and what SDL's row says, three columns of
+    // one width in DetailValue, the last in WaitBrush where they differ,
+    // each row 3 over and under and read by its ReadName. A place does not
+    // change once made (SdlPlaceRow's members are init-only,
+    // SdlMappingCard.cs 16-25), so the rows are made again only when the
+    // list holds other places.
+    function drawSdlPlaces(c, places) {
+        var rows = places.filter(function (p) { return p && typeof p === "object" && p.$id !== undefined; });
+        var key = rows.map(function (p) { return p.$id; }).join("|");
+        if (key === c.placesKey) return;
+        c.placesKey = key;
+        while (c.places.firstChild) c.places.removeChild(c.places.firstChild);
+        rows.forEach(function (p) {
+            var row = S.h("div", "dv-sdl-place");
+            row.setAttribute("role", "group");
+            row.setAttribute("aria-label", str(p.ReadName));
+            row.appendChild(S.h("div", "dv-small dv-detail-value", str(p.Target)));
+            row.appendChild(S.h("div", "dv-small dv-detail-value", str(p.Input)));
+            var says = S.h("div", "dv-small dv-detail-value", str(p.RowSays));
+            says.classList.toggle("differs", p.Differs === true);
+            row.appendChild(says);
+            c.places.appendChild(row);
+        });
+    }
+
+    // Listens to the card, once for each card the box sends. A place and a
+    // controller do not change once made (drawSdlPicker, drawSdlPlaces), so
+    // a change in either list comes as the card's.
+    function hearSdl(m) {
+        m.sdlSubs.forEach(function (stop) { stop(); });
+        m.sdlSubs = [];
+        var card = sdlOf(m);
+        if (!card) return;
+        m.sdlSubs.push(model().on(card, "*", function () {
+            m.dirty.sdl = true;
+            schedule(m);
+        }));
+    }
+
+    // -- Settings (2504-2828) --
+
+    // SettingsCard (2508-2828): a CardBorder with Padding 20,14,12,10, 12
+    // over the card after it, its parts one under the next with their
+    // margins added (StackPanel, 2510). Its head (2511-2527) is a DockPanel
+    // 4 over what follows: the title, CardTitle at 15 on lines of 21.75,
+    // and Reset All docked right 12 from it (QuietResetButton's Dock,
+    // App.xaml 741), the view model's ResetSettingsCardCommand, shown while
+    // HasResettableSettings holds, its tooltip Reset and the title
+    // (2521-2524).
+    //
+    // Of the card's parts the page draws Mouse DPI (2633-2647), the power
+    // rows (2657-2697), Native Arrows (2701-2712), a light gun's rows
+    // (2721-2736) and the device tools named below. The others are off the
+    // page, each for its reason:
+    // - Consume Mapped Inputs (Hooks) and its line (2568-2590), with the
+    //   warning its switch opens (DevicesPage.xaml.cs 684-744 and 817-909),
+    //   are left out: the box has no screen and runs no game, so nothing on
+    //   it takes a keyboard's or a mouse's input. The box's image keeps
+    //   Linux from acting on their keys (tools/box-install/install.sh).
+    // - Hide from Games and the tablet's line (2535-2567) work through
+    //   HidHide, and the driver switches and the touchpad's line
+    //   (2600-2626) take a device from Windows. Each is Windows only and
+    //   left out, with nothing in its place.
+    // - Of the device tools (2751-2826) these are drawn: Read as iCade
+    //   Controller, Read as Keyboard and the Namco USIO's two layouts
+    //   (2760-2774), Register / Manage NFC Tags (2775-2777), Manage Voice
+    //   Macros (2778-2780), Manage Chat Commands (2781-2783), Map Key Lights
+    //   (2787-2789), a Bliss-Box port's Player Number, Dreamcast Screen,
+    //   Back Up Controller Pak and Restore Controller Pak (2790-2809), a
+    //   keyboard screen's dialog (2810-2812), Controller Screen (2813-2816)
+    //   and a Novint Falcon's Calibrate Reach (2817-2820). On the box no
+    //   other tool's flag can turn true, or the tool would do nothing there.
+    //   The driver switch and its undo (2754, 2757) and Learn / Manage
+    //   Hidden Buttons (2784) are Windows only.
+    // So the card shows while ShowSettingsCard holds and a part it draws
+    // shows.
+    function settingsCard(m) {
+        var c = m.settings = { src: null, vm: null, row: null, commands: null };
+        c.el = S.h("div", "card-border pad-kit dv-settings");
+        c.el.hidden = true;
+        return c.el;
+    }
+
+    // The card is made again for each device and each view model, as the
+    // bindings follow SelectedDevice. Its Source closes first, so a box
+    // that loses the focus as it goes writes nothing to the device it
+    // showed.
+    function settingsDrop(c) {
+        if (c.src) c.src.close();
+        c.src = null;
+        while (c.el.firstChild) c.el.removeChild(c.el.firstChild);
+    }
+
+    function drawSettings(m) {
+        var c = m.settings, vm = m.vm, row = selectedRow(m), K = window.BoxPadKit;
+        var commands = vm ? vm.$commands : null;
+        if (c.vm !== vm || c.row !== row || c.commands !== commands) {
+            settingsDrop(c);
+            c.vm = vm;
+            c.row = row;
+            c.commands = commands;
+        }
+        var dpi = !!row && row.ShowMouseDpi === true;
+        var power = !!row && row.ShowPowerSection === true;
+        var idle = power && row.ShowIdleDisconnect === true, quick = power && row.ShowQuickCharge === true;
+        var arrows = !!row && row.ShowNativeArrows === true;
+        var gun = !!row && row.ShowGunCalibration === true;
+        var iCade = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowReadAsICade === true;
+        var keyboard = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowReadAsKeyboard === true;
+        var tekken = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowUsioTekken === true;
+        var taiko = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowUsioTaiko === true;
+        var readAs = iCade || keyboard || tekken || taiko;
+        var nfc = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowRegisterNfcTag === true;
+        var voice = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageVoicePhrases === true;
+        var chat = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageChatCommands === true;
+        var keyLights = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowMapKeyLights === true;
+        var screen = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowKeyboardScreen === true;
+        var flydigi = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFlydigiScreen === true;
+        var falcon = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFalconCalibrate === true;
+        var player = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowBlissBoxPlayer === true;
+        var dreamcast = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowDreamcastScreen === true;
+        var pak = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowControllerPak === true;
+        var bliss = player || dreamcast || pak;
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || gun || readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi || falcon));
+        if (c.el.hidden || !K) return;
+        if (!c.src) settingsBuild(c, K);
+        c.resetAll.hidden = vm.HasResettableSettings !== true;
+        c.dpi.hidden = !dpi;
+        c.idle.hidden = !idle;
+        c.quick.hidden = !quick;
+        c.arrows.hidden = !arrows;
+        // Calibrate is on while the gun is connected (CanCalibrateGun, 2727)
+        // and the browser gives a page the full screen. Its tooltip and the
+        // line under it are the row's, by the kind of gun.
+        c.gun.hidden = !gun;
+        var Gun = window.BoxGunCalibration;
+        c.gunCalibrate.disabled = !gun || row.CanCalibrateGun !== true || !Gun || !Gun.canOpen();
+        c.gunCalibrate.title = gun ? str(row.GunCalibrateTooltip) : "";
+        var range = gun ? str(row.GunCalibrationStatus) : "";
+        if (c.gunRange.textContent !== range) c.gunRange.textContent = range;
+        c.tools.hidden = !(readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi || falcon);
+        c.iCadeTool.hidden = !iCade;
+        c.keyboardTool.hidden = !keyboard;
+        c.tekkenTool.hidden = !tekken;
+        c.taikoTool.hidden = !taiko;
+        c.nfcTool.hidden = !nfc;
+        c.voiceTool.hidden = !voice;
+        c.chatTool.hidden = !chat;
+        c.keyLightsTool.hidden = !keyLights;
+        c.playerTool.hidden = !player;
+        c.dreamcastTool.hidden = !dreamcast;
+        c.pakBackupTool.hidden = c.pakRestoreTool.hidden = !pak;
+        // Each is on while the port runs no job (BlissBoxIdle, 2792,
+        // 2797, 2802 and 2807), and a restore's file is off to the box.
+        var idlePort = bliss && row.BlissBoxIdle === true;
+        c.playerTool.disabled = c.dreamcastTool.disabled = c.pakBackupTool.disabled = !idlePort;
+        c.pakRestoreTool.disabled = !idlePort || c.pakPosting === true;
+        c.screenTool.hidden = !screen;
+        var screenWords = screen ? str(row.KeyboardScreenButtonText) : "";
+        if (c.screenTool.textContent !== screenWords) c.screenTool.textContent = screenWords;
+        c.flydigiTool.hidden = !flydigi;
+        c.falconTool.hidden = c.falconReach.hidden = !falcon;
+        var reachWords = falcon ? str(row.FalconCalibrationStatus) : "";
+        if (c.falconReach.textContent !== reachWords) c.falconReach.textContent = reachWords;
+    }
+
+    function settingsBuild(c, K) {
+        var src = c.src = new K.Source(), vm = c.vm, row = c.row;
+        var head = S.h("div", "dv-settings-head");
+        head.appendChild(S.h("div", "dv-test-title", W.Devices_SettingsCard));
+        c.resetAll = K.resetAllButton(src, vm, "ResetSettingsCardCommand", K.format(W.Pad_ResetSection_Format, [W.Devices_SettingsCard]));
+        head.appendChild(c.resetAll);
+        c.el.appendChild(head);
+
+        // MouseDpiRows (2633-2647): a SettingRow 44 tall at the least,
+        // tipped Devices_MouseDpi_Tooltip, of the label, which fills
+        // (DeviceRowLabel, 71-80), the box, DeviceNumberBox (81-89) bound
+        // to the row's MouseDpi and written when it loses the focus, and
+        // the row's reset, ResetSelectedDeviceSettingCommand with
+        // MouseDpi. Then the note. The box's LostFocus runs
+        // MouseDpi_LostFocus (DevicesPage.xaml.cs 784-792), which saves
+        // the row: the box's call, after its write.
+        c.dpi = S.h("div", "dv-settings-dpi");
+        var line = K.settingRow({ minHeight: 44 });
+        line.title = W.Devices_MouseDpi_Tooltip;
+        var label = S.h("span", "dv-settings-label", W.Devices_MouseDpi);
+        label.setAttribute("data-fills", "");
+        var box = K.valueEdit(src, row, "MouseDpi", { int: true, box: "text-box", cls: "dv-number", label: W.Devices_MouseDpi });
+        box.addEventListener("blur", function () {
+            if (src.has(vm, "MouseDpi_LostFocus")) src.invoke(vm, "MouseDpi_LostFocus");
+        });
+        line.add(label, box, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", W.Devices_MouseDpi, "MouseDpi"));
+        c.dpi.appendChild(line);
+        c.dpi.appendChild(S.h("div", "dv-small dv-settings-note", W.Devices_MouseDpi_Note));
+        c.el.appendChild(c.dpi);
+
+        // PowerRows (2657-2697), shown with the row's ShowPowerSection.
+        // IdleRow (2663-2680), shown with ShowIdleDisconnect and tipped
+        // Devices_IdleDisconnectTooltip: the label over "0 means never",
+        // which fills, the box bound to the row's IdleDisconnectMinutes and
+        // written when it loses the focus, "min", and the row's reset. The
+        // box's LostFocus runs IdleDisconnect_LostFocus (DevicesPage.xaml.cs
+        // 794-811), which saves the row: the box's call, after its write.
+        c.idle = K.settingRow({ minHeight: 44 });
+        c.idle.title = W.Devices_IdleDisconnectTooltip;
+        var idleWords = S.h("div", "dv-settings-label");
+        idleWords.setAttribute("data-fills", "");
+        idleWords.appendChild(S.h("div", null, W.Devices_IdleDisconnect));
+        idleWords.appendChild(S.h("div", "dv-small", W.Devices_IdleDisconnectNever));
+        var idleBox = K.valueEdit(src, row, "IdleDisconnectMinutes", { int: true, box: "text-box", cls: "dv-number", label: W.Devices_IdleDisconnect });
+        idleBox.addEventListener("blur", function () {
+            if (src.has(vm, "IdleDisconnect_LostFocus")) src.invoke(vm, "IdleDisconnect_LostFocus");
+        });
+        c.idle.add(idleWords, idleBox, S.h("span", "dv-small dv-settings-unit", W.Common_Min),
+            K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", W.Devices_IdleDisconnect, "IdleDisconnectMinutes"));
+        c.el.appendChild(c.idle);
+        // The Quick Charge row (2685-2696), shown with ShowQuickCharge: the
+        // label and the switch, tipped Devices_QuickChargeTooltip, the switch
+        // bound to the row's QuickChargeEnabled, and the reset. Its Click
+        // runs QuickCharge_Click (746-756), which saves the row after the
+        // switch has written it.
+        c.quick = settingsSwitch(src, vm, row, "QuickChargeEnabled", W.Devices_QuickCharge, W.Devices_QuickChargeTooltip, "QuickCharge_Click");
+        c.el.appendChild(c.quick);
+        // The native arrows row (2701-2712), shown with ShowNativeArrows: the
+        // same shape over BlissBoxNativeArrows, whose Click runs
+        // NativeArrows_Click (1046-1047), the Bliss-Box request.
+        c.arrows = settingsSwitch(src, vm, row, "BlissBoxNativeArrows", W.Devices_NativeArrows, W.Devices_NativeArrowsTooltip, "NativeArrows_Click");
+        c.el.appendChild(c.arrows);
+        // GunRows (2721-2736), shown with the row's ShowGunCalibration for a
+        // GunCon 2 and a Wii Remote: a SettingRow 44 tall at the least of the
+        // label, which fills, Calibrate, a button 36 tall at the least with
+        // 14 each side and corners 6, 10 before the reset, and the reset.
+        // Then the range in use, DeviceSmall in the secondary text, wrapping,
+        // 8 over what follows. Calibrate runs GunCalibrate_Click
+        // (DevicesPage.xaml.cs 764-780): the four-target screen, which the
+        // page draws over the screen it is on (pages/devices-gun.js).
+        c.gun = S.h("div", "dv-settings-gun");
+        var gunLine = K.settingRow({ minHeight: 44 });
+        var gunLabel = S.h("span", "dv-settings-label", W.Devices_GunCalibration);
+        gunLabel.setAttribute("data-fills", "");
+        c.gunCalibrate = S.h("button", "ui-button dv-gun-calibrate", W.Devices_GunCalibrate);
+        c.gunCalibrate.type = "button";
+        c.gunCalibrate.addEventListener("click", function () {
+            if (!c.gunCalibrate.disabled && src.has(vm, "GunCalibrate_Click")) window.BoxGunCalibration.open(vm, c.gunCalibrate);
+        });
+        gunLine.add(gunLabel, c.gunCalibrate, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", W.Devices_GunCalibration, "GunCalibration"));
+        c.gun.appendChild(gunLine);
+        c.gunRange = S.h("div", "dv-small dv-settings-note");
+        c.gun.appendChild(c.gunRange);
+        c.el.appendChild(c.gun);
+        // DeviceTools (2751-2826), shown with the view model's
+        // ShowDeviceTools: its tools in a row that wraps, 8 apart either
+        // way, 8 over it and 4 under (FlexLinePanel).
+        c.tools = S.h("div", "dv-tools");
+        function tool(words, tip, name) {
+            var b = S.h("button", "ui-button dv-device-button", words);
+            b.type = "button";
+            if (tip) b.title = tip;
+            if (name) b.addEventListener("click", function () {
+                if (!b.disabled && src.has(vm, name)) src.invoke(vm, name);
+            });
+            c.tools.appendChild(b);
+            return b;
+        }
+        // Read as iCade Controller, for a Bluetooth keyboard that may be a
+        // pad in iCade mode, and Read as Keyboard, for a pad read as one
+        // (2760-2766), then the Namco USIO's two layouts, each for a board
+        // read in the other (2767-2774). They are DeviceButtons shown with
+        // the row's flags (InputService.cs 17965-17983), and their Clicks
+        // (DevicesPage.xaml.cs 1020-1030) ask the main window for the
+        // change (MainWindow.xaml.cs 2952-2997).
+        c.iCadeTool = tool(W.Devices_ReadAsICade, W.Devices_ReadAsICadeTooltip, "ReadAsICade_Click");
+        c.keyboardTool = tool(W.Devices_ReadAsKeyboard, null, "ReadAsKeyboard_Click");
+        c.tekkenTool = tool(W.Devices_UsioTekken, W.Devices_UsioLayoutTooltip, "UsioTekken_Click");
+        c.taikoTool = tool(W.Devices_UsioTaiko, W.Devices_UsioLayoutTooltip, "UsioTaiko_Click");
+        // Register / Manage NFC Tags (2775-2777), shown with the row's
+        // ShowRegisterNfcTag for an NFC reader and for a Switch controller
+        // that reads tags (DeviceRowViewModel.cs 1610-1619), is a
+        // DeviceButton whose Click runs RegisterNfcTag_Click
+        // (DevicesPage.xaml.cs 993-997): the NFC Tags dialog, which the box
+        // holds as the Devices view model's and the page draws in
+        // pages/devices-record.js.
+        c.nfcTool = tool(W.Nfc_ManageButton, null, "RegisterNfcTag_Click");
+        // Manage Voice Macros (2778-2780), shown with the row's
+        // ShowManageVoicePhrases for a microphone and for a Bluetooth pad
+        // with one, is a DeviceButton whose Click runs
+        // ManageVoicePhrases_Click (DevicesPage.xaml.cs 1086-1090): the Voice
+        // Macros dialog, which the box holds as the Devices view model's and
+        // the page draws in pages/devices-record.js.
+        c.voiceTool = tool(W.Voice_ManageButton, null, "ManageVoicePhrases_Click");
+        // Manage Chat Commands (2781-2783), shown for the Twitch Chat row, is
+        // a DeviceButton (57-62), whose Click runs ManageChatCommands_Click
+        // (DevicesPage.xaml.cs 1092-1096): the chat commands dialog, which
+        // the box holds as the Dashboard's and the page shows from there
+        // (pages/extras.js).
+        c.chatTool = tool(W.TwitchChat_ManageButton, null, "ManageChatCommands_Click");
+        // Map Key Lights (2787-2789), shown with the row's ShowMapKeyLights,
+        // is a DeviceButton whose Click runs MapKeyLights_Click
+        // (DevicesPage.xaml.cs 1073-1082): the Map Key Lights dialog for the
+        // selected device, which the box holds as the Devices view model's
+        // and the page draws in pages/devices-keylights.js.
+        c.keyLightsTool = tool(W.MapKeyLights_ManageButton, null, "MapKeyLights_Click");
+        // A Bliss-Box port's four tools (2790-2809), DeviceButtons each
+        // tipped with its own words, shown with the row's
+        // ShowBlissBoxPlayer, ShowDreamcastScreen and ShowControllerPak
+        // (DeviceRowViewModel.cs 1328-1352) and on with its BlissBoxIdle
+        // (1373). Each Click asks the main window for the action
+        // (DevicesPage.xaml.cs 1034-1044, MainWindow.BlissBox.cs 24-168).
+        // Player Number and Dreamcast Screen open their dialogs, which the
+        // box holds as the settings' and the page draws in
+        // pages/devices-bliss.js. Back Up Controller Pak saves the pak
+        // through the save dialog, whose file the box hands the page
+        // once the backup has written it. Restore Controller Pak
+        // opens the computer's file picker for the kinds its open dialog
+        // offers first (BlissBoxPak_FileFilter, MainWindow.BlissBox.cs
+        // 128), posts the file and sends the Click with its token, and
+        // PadForge's lines confirm before they write it (142-145). The
+        // press is for the port selected as it came (26), so it is dropped
+        // when another row is selected by the time the file is posted.
+        c.playerTool = tool(W.Devices_BlissBoxPlayer, W.Devices_BlissBoxPlayerTooltip, "BlissBoxPlayer_Click");
+        c.dreamcastTool = tool(W.Devices_DreamcastScreen, W.Devices_DreamcastScreenTooltip, "DreamcastScreen_Click");
+        c.pakBackupTool = tool(W.Devices_PakBackup, W.Devices_PakBackupTooltip, "PakBackup_Click");
+        var restore = c.pakRestoreTool = tool(W.Devices_PakRestore, W.Devices_PakRestoreTooltip, null);
+        restore.addEventListener("click", function () {
+            var B = window.BoxBlissBox;
+            var row = c.row;
+            if (restore.disabled || !B || !src.has(vm, "PakRestore_Click")) return;
+            B.pickFile(W.BlissBoxPak_FileFilter, false, function (files) {
+                if (!files.length || src.closed || c.row !== row) return;
+                c.pakPosting = true;
+                restore.disabled = true;
+                B.postFiles(files).then(function (tokens) {
+                    c.pakPosting = false;
+                    restore.disabled = !(c.row && c.row.BlissBoxIdle === true);
+                    if (tokens.length && !src.closed && c.row === row && src.has(vm, "PakRestore_Click"))
+                        src.invoke(vm, "PakRestore_Click", { token: tokens[0] });
+                });
+            });
+        });
+        // A keyboard screen's button (2810-2812), shown with the row's
+        // ShowKeyboardScreen, is a DeviceButton that reads the row's
+        // KeyboardScreenButtonText, which names the kind of screen
+        // (DeviceRowViewModel.cs 1391-1396), with no tooltip. Its Click runs
+        // KeyboardScreen_Click (DevicesPage.xaml.cs 1051-1052): the request
+        // the main window answers with the dialog that sets what the screen
+        // shows (MainWindow.KeyboardScreens.cs 63-76), which the page draws
+        // in pages/extras.js.
+        c.screenTool = tool("", null, "KeyboardScreen_Click");
+        // Controller Screen (2813-2816), shown with the row's
+        // ShowFlydigiScreen, is a DeviceButton tipped
+        // Devices_FlydigiScreenTooltip, whose Click runs FlydigiScreen_Click
+        // (DevicesPage.xaml.cs 1054-1055): the request the main window
+        // answers with the pad's Controller Screen dialog
+        // (MainWindow.FlydigiScreen.cs 15-59), which the page draws in
+        // pages/devices-flydigi.js.
+        c.flydigiTool = tool(W.Devices_FlydigiScreen, W.Devices_FlydigiScreenTooltip, "FlydigiScreen_Click");
+        // Calibrate Reach (2817-2820), shown with the row's
+        // ShowFalconCalibrate for an open Novint Falcon, is a DeviceButton
+        // whose Click runs FalconCalibrate_Click (DevicesPage.xaml.cs
+        // 1057-1058): a sweep of four seconds that measures how far the
+        // handle travels (MainWindow.Falcon.cs 58-81). Under the tools, 8
+        // on, stands the row's FalconCalibrationStatus (2822-2825), the
+        // reach in use or how the sweep went, at 13 in the secondary color,
+        // read out politely and shown with the button.
+        c.falconTool = tool(W.Falcon_Calibrate, W.Falcon_Calibrate_Tooltip, "FalconCalibrate_Click");
+        c.el.appendChild(c.tools);
+        c.falconReach = S.h("div", "dv-small dv-falcon-reach");
+        c.falconReach.setAttribute("aria-live", "polite");
+        c.falconReach.hidden = true;
+        c.el.appendChild(c.falconReach);
+        UI.upgrade(c.el);
+    }
+
+    // A Settings card row of a label, a switch bound to the row's PROP and
+    // its reset, both tipped TIP, whose Click runs HANDLER on the box after
+    // the switch has written PROP (the switch's own listener runs first).
+    // With no HANDLER the caller listens. The switch stands 10 before the
+    // reset (Margin 0,0,10,0, 2572 and 2690).
+    function settingsSwitch(src, vm, row, prop, words, tip, handler) {
+        var K = window.BoxPadKit, line = K.settingRow({ minHeight: 44 });
+        var label = S.h("span", "dv-settings-label", words);
+        label.title = tip;
+        label.setAttribute("data-fills", "");
+        var sw = K.switchCheck(src, row, prop, words, tip);
+        sw.classList.add("dv-settings-switch");
+        // The CheckBox's Click runs once its binding has set the value:
+        // WPF's ToggleButton.OnClick toggles IsChecked and then raises Click
+        // (ToggleButton.cs 245-249, dotnet/wpf at 3cff265). So the handler
+        // goes from the box's change, after the switch's own set, and not
+        // from the label's click, which runs before it.
+        if (handler) sw.querySelector("input").addEventListener("change", function () {
+            if (src.has(vm, handler)) src.invoke(vm, handler);
+        });
+        line.add(label, sw, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", words, prop));
+        return line;
+    }
+
+    // The focus leaves the panel, as it does when a row takes it before
+    // the press picks the row (ListBoxItem.cs 267-274): a box in the
+    // panel writes what it holds for its own device first.
+    function leavePanel(m) {
+        var held = document.activeElement;
+        if (held && m.selected && m.selected.contains(held)) held.blur();
+    }
+
+    // -- Details (2830-3035) --
+
+    // The card of a plugin's device (PluginDeviceCard, 2830-2858) is left
+    // out: it holds the settings a plugin declared for its device, and
+    // shows while there are any (2838). The two plugins inside PadForge
+    // declare none for theirs (PluginsController.cs 787-788, 552-555), and
+    // the box starts no other maker's (extras-plugins.js).
+    //
+    // DetailsCard (2863-3034): a FoldList with no gap under it holding one
+    // FoldCard, DetailsFold, named Details and kept open or closed under
+    // its StateKey, Devices.Details. Its hint names Force Raw Joystick
+    // Mode too while the device's ShowInputModeSection holds (2867-2876).
+    // Open, a StackPanel 4 under the line and 2 over the fold's foot
+    // (2877) holds the device's rows (DockPanel, Margin 0,5, detailRow),
+    // Force Raw Joystick Mode and the actions on the record. The values
+    // wrap, a path anywhere (2859-2862). A row bound to a string shows
+    // while it has text (StringToVisibility, StringToVisibilityConverter.cs
+    // 13-18).
+    function detailsCard(m) {
+        var c = m.details = { src: null, vm: null, row: null, commands: null, linkKey: null, batteryKey: null };
+        c.el = S.h("div", "fold-list dv-details");
+        c.fold = S.h("div");
+        c.fold.setAttribute("data-ui", "FoldCard");
+        c.fold.setAttribute("data-state-key", "Devices.Details");
+        c.fold.setAttribute("data-header", W.Devices_Dossier);
+        c.fold.setAttribute("data-hint", W.Devices_Details_FoldHintShort);
+        var stack = S.h("div", "dv-details-stack");
+        // Product, Type and Capabilities (2878-2899). Under the
+        // capabilities, while HasPaddleNote holds, an Xbox Elite's note on
+        // its paddles, 4 under them in the tertiary text.
+        c.product = detailRow(stack, W.Devices_Detail_Product);
+        c.type = detailRow(stack, W.Devices_Detail_Type);
+        c.caps = detailRow(stack, W.Devices_Detail_Capabilities);
+        c.capsText = S.h("div");
+        c.paddle = S.h("div", "dv-details-paddle");
+        c.caps.value.appendChild(c.capsText);
+        c.caps.value.appendChild(c.paddle);
+        // VID:PID while HasVidPid (2900-2909), the same token in every
+        // language.
+        c.vidPid = detailRow(stack, "VID:PID");
+        // Link while HasLink (2910-2921) and Battery while HasBattery
+        // (2922-2934), drawn by drawDetailLink and drawDetailBattery.
+        c.link = detailRow(stack, W.Devices_Detail_Link);
+        c.battery = detailRow(stack, W.Devices_Detail_Battery);
+        // The path HidHide hides, then a bridged device's connection path,
+        // which is empty whenever the first shows (2935-2949).
+        c.path = detailRow(stack, W.Devices_Detail_Path);
+        c.connPath = detailRow(stack, W.Devices_Detail_Path);
+        // Serial Number, Firmware and Revision (2950-2970), App GUID
+        // (2971-2974) and SDL GUID (2975-2979).
+        c.serial = detailRow(stack, W.Devices_Detail_Serial);
+        c.firmware = detailRow(stack, W.Devices_Detail_Firmware);
+        c.revision = detailRow(stack, W.Devices_Detail_Revision);
+        c.appGuid = detailRow(stack, W.Devices_Detail_AppGuid);
+        c.sdlGuid = detailRow(stack, W.Devices_Detail_SdlGuid);
+        // Script ID (2980-2998), the name a script finds the device by, the
+        // same in every run (DeviceRowViewModel.ScriptId.cs 13-16), with
+        // the note Copy leaves after it and Copy at the row's end. It shows
+        // only where the box offers scripts (S.outsidePrograms).
+        c.scriptId = detailRow(stack, W.Devices_ScriptId);
+        c.scriptId.row.classList.add("dv-detail-script");
+        c.scriptIdText = S.h("span");
+        c.scriptId.value.appendChild(c.scriptIdText);
+        c.scriptIdNote = S.h("span", "dv-script-note");
+        c.scriptIdNote.setAttribute("aria-live", "polite");
+        c.scriptId.value.appendChild(c.scriptIdNote);
+        c.scriptCopy = cardButton(m, "dv-devbutton", null, W.Common_Copy, null, function () {
+            var r = selectedRow(m);
+            if (hasCommand(r, "CopyScriptIdCommand")) model().invoke(r, "CopyScriptIdCommand");
+        });
+        c.scriptCopy.setAttribute("aria-description", W.Devices_ScriptId);
+        c.scriptId.row.appendChild(c.scriptCopy);
+        // Force Raw Joystick Mode (2999-3015), drawn for the row it stands
+        // in (detailsBuild).
+        c.raw = S.h("div", "pad-kit dv-details-raw");
+        c.raw.hidden = true;
+        stack.appendChild(c.raw);
+        // The actions (3016-3031). Copy Details runs CopyDossier_Click
+        // (DevicesPage.xaml.cs 1109-1129), which puts the picked devices'
+        // details on the box's clipboard and so on this page's. Submit
+        // Device Mapping, shown while ShowSubmitMapping holds, runs
+        // SubmitMapping_Click (911-943), whose address for the device the
+        // box sends this page to open. Remove Device asks the shared
+        // confirm and removes the selected device (RemoveDevice_Click,
+        // 571-588, confirmRemove), its tooltip Devices_RemoveTooltip.
+        var line = S.h("div", "dv-details-line");
+        c.copy = cardButton(m, "dv-devbutton", null, W.Devices_CopyDetails, null, function () {
+            detailsCall(m, "CopyDossier_Click");
+        });
+        c.submit = cardButton(m, "dv-devbutton", null, W.Devices_SubmitMapping, null, function () {
+            detailsCall(m, "SubmitMapping_Click");
+        });
+        c.remove = cardButton(m, "ember-destructive", null, W.Devices_RemoveConfirmTitle, W.Devices_RemoveTooltip, function () {
+            var r = selectedRow(m);
+            if (r) confirmRemove(m, r);
+        });
+        [c.copy, c.submit, c.remove].forEach(function (b) { line.appendChild(b); });
+        stack.appendChild(line);
+        c.fold.appendChild(stack);
+        c.el.appendChild(c.fold);
+        return c.el;
+    }
+
+    function detailsCall(m, command) {
+        if (m.vm && hasCommand(m.vm, command)) model().invoke(m.vm, command);
+    }
+
+    // Force Raw's row is made again for each device and each view model,
+    // as its bindings follow SelectedDevice.
+    function detailsDrop(c) {
+        if (c.src) c.src.close();
+        c.src = null;
+        while (c.raw.firstChild) c.raw.removeChild(c.raw.firstChild);
+    }
+
+    function drawDetails(m) {
+        var c = m.details, vm = m.vm, r = selectedRow(m), K = window.BoxPadKit;
+        var commands = vm ? vm.$commands : null;
+        if (c.vm !== vm || c.row !== r || c.commands !== commands) {
+            detailsDrop(c);
+            c.vm = vm;
+            c.row = r;
+            c.commands = commands;
+        }
+        if (!r) return;
+        var hint = r.ShowInputModeSection === true ? W.Devices_Details_FoldHint : W.Devices_Details_FoldHintShort;
+        if (c.fold.getAttribute("data-hint") !== hint) {
+            c.fold.setAttribute("data-hint", hint);
+            UI.refresh(c.fold);
+        }
+        setText(c.product.value, str(r.ProductName));
+        setText(c.type.value, str(r.DeviceType));
+        setText(c.capsText, str(r.CapabilitiesSummary));
+        setText(c.paddle, str(r.PaddleNote));
+        c.paddle.hidden = r.HasPaddleNote !== true;
+        c.vidPid.row.hidden = r.HasVidPid !== true;
+        setText(c.vidPid.value, str(r.VendorIdHex) + ":" + str(r.ProductIdHex));
+        c.link.row.hidden = r.HasLink !== true;
+        drawDetailLink(c, r);
+        c.battery.row.hidden = r.HasBattery !== true;
+        drawDetailBattery(c, r);
+        detailText(c.path, r.HidHideInstancePath);
+        detailText(c.connPath, r.DossierConnectionPath);
+        detailText(c.serial, r.SerialNumber);
+        detailText(c.firmware, r.FirmwareVersion);
+        detailText(c.revision, r.ProductRevision);
+        setText(c.appGuid.value, str(r.InstanceGuid));
+        detailText(c.sdlGuid, r.SdlGuid);
+        c.scriptId.row.hidden = !S.outsidePrograms();
+        setText(c.scriptIdText, str(r.ScriptId));
+        setText(c.scriptIdNote, str(r.ScriptIdNote));
+        c.scriptCopy.disabled = !hasCommand(r, "CopyScriptIdCommand");
+        var raw = r.ShowInputModeSection === true;
+        c.raw.hidden = !raw;
+        if (raw && K && vm && !c.src) detailsBuild(c, K);
+        // A button takes a click while the box offers what it runs.
+        c.copy.disabled = !hasCommand(vm, "CopyDossier_Click");
+        c.submit.hidden = r.ShowSubmitMapping !== true;
+        c.submit.disabled = !hasCommand(vm, "SubmitMapping_Click");
+        c.remove.disabled = !hasCommand(vm, "RemoveDevice");
+    }
+
+    function detailText(d, v) {
+        var s = typeof v === "string" ? v : "";
+        d.row.hidden = !s;
+        setText(d.value, s);
+    }
+
+    // The link (2917-2920): LinkMarkText, a Bluetooth link's glyph (U+E702
+    // of Segoe MDL2 Assets, which cannot ship, so Fluent's Bluetooth
+    // stands in at the value's 13, centered on the line) and a space, then
+    // LinkText, the value's name for a screen reader (2918).
+    function drawDetailLink(c, r) {
+        var mark = str(r.LinkMarkText), words = str(r.LinkText), key = mark + "|" + words;
+        if (c.linkKey === key) return;
+        c.linkKey = key;
+        var v = c.link.value;
+        v.textContent = "";
+        if (mark && mark.codePointAt(0) === 0xE702) {
+            var sym = UI.symbol("Bluetooth24", 13);
+            sym.classList.add("dv-details-glyph");
+            v.appendChild(sym);
+            mark = mark.slice(1);
+        }
+        v.appendChild(document.createTextNode(mark + words));
+    }
+
+    // The battery (2928-2933): BatteryGlyph, a glyph of Segoe MDL2 Assets
+    // for the level, for which Fluent's battery stands in (BoxShell's
+    // batterySymbol) at the value's 13, centered on the line, then
+    // BatteryGap, BatteryText in tabular figures and LineTail. A screen
+    // reader reads the words, as BatteryLine names the value (2929).
+    function drawDetailBattery(c, r) {
+        var glyph = str(r.BatteryGlyph), tail = str(r.BatteryGap) + str(r.BatteryText) + str(r.LineTail);
+        var key = glyph + "|" + tail;
+        if (c.batteryKey === key) return;
+        c.batteryKey = key;
+        var v = c.battery.value;
+        v.textContent = "";
+        var sym = S.batterySymbol ? S.batterySymbol(glyph) : null;
+        if (sym) {
+            var pic = UI.symbol(sym, 13);
+            pic.classList.add("dv-details-glyph");
+            v.appendChild(pic);
+        }
+        v.appendChild(document.createTextNode(tail));
+    }
+
+    // Force Raw Joystick Mode (3004-3015): a SettingRow 44 tall at the
+    // least and 6 under the rows, of the label (DeviceRowLabel, 71-80),
+    // which fills and carries the tooltip, the switch (SwitchCheckBox), 10
+    // before the reset, bound to the row's ForceRawJoystickMode with the
+    // same tooltip, and the row's reset, ResetSelectedDeviceSettingCommand
+    // with ForceRawJoystickMode. The switch's Click runs HidingToggle_Click
+    // (DevicesPage.xaml.cs 684-721), which saves the row: the box's call,
+    // after the switch's write, since the switch toggles before it raises
+    // Click (wpf ToggleButton.cs 245-249).
+    function detailsBuild(c, K) {
+        var src = c.src = new K.Source(), vm = c.vm, row = c.row;
+        var line = K.settingRow({ minHeight: 44 });
+        var label = S.h("span", "dv-settings-label", W.Devices_ForceRaw);
+        label.setAttribute("data-fills", "");
+        label.title = W.Devices_ForceRawTooltip;
+        var sw = K.switchCheck(src, row, "ForceRawJoystickMode", W.Devices_ForceRaw, W.Devices_ForceRawTooltip);
+        sw.classList.add("dv-details-switch");
+        sw.querySelector("input").addEventListener("change", function () {
+            if (src.has(vm, "HidingToggle_Click")) src.invoke(vm, "HidingToggle_Click");
+        });
+        line.add(label, sw, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", W.Devices_ForceRaw, "ForceRawJoystickMode"));
+        c.raw.appendChild(line);
+        UI.upgrade(c.raw);
+    }
+
+    // -- Several devices picked (BatchCard, 3037-3234) --
+
+    // BatchCard (3044-3045): a CardBorder with no padding and no margin
+    // that shows while IsBatch holds (DevicesViewModel.Pick.cs 46), after
+    // the selected device's cards, which hide meanwhile since SelectedDevice
+    // is none (Pick.cs 62). The stage, then the body, 20 in at its sides,
+    // 16 over and 18 under (3096): how many devices, their kinds, the first
+    // ones by name, Used By for all of them, then what can be done to all
+    // of them at once.
+    function batchCard(m) {
+        var c = m.batch = { tiles: [], names: [] };
+        c.el = S.h("div", "card-border dv-batch");
+        c.el.hidden = true;
+        // BatchStage (3047-3095): the device's stage (stage) with its cool
+        // light (3051-3058) and the picked devices' tiles in one cell in
+        // its middle (3061-3093), drawn by drawBatchStack.
+        var st = S.h("div", "dv-stage");
+        st.appendChild(S.h("div", "dv-stage-cool"));
+        c.stack = S.h("div", "dv-batch-stack");
+        st.appendChild(c.stack);
+        c.el.appendChild(st);
+        var body = S.h("div", "dv-idbody");
+        // BatchHeading (3097-3102): BatchTitle as the device's name stands
+        // (1025-1030).
+        c.heading = S.h("h2", "dv-heading");
+        body.appendChild(c.heading);
+        // BatchKinds (3103-3105): the board's small text, tertiary,
+        // wrapping.
+        c.kinds = S.h("div", "dv-small dv-batch-kinds");
+        body.appendChild(c.kinds);
+        // The first ones by name and how many more (3106-3132): 10 under
+        // the kinds, the ground's fill inside the pane line, corners 10, 12
+        // in at its sides and 8 over and under. The names, drawn by
+        // drawBatchNames, stand before BatchMore, 22 in and 2 under them,
+        // 13, tertiary, which shows while HasBatchMore holds.
+        c.nameBox = S.h("div", "dv-batch-names");
+        c.more = S.h("div", "dv-batch-more");
+        c.more.hidden = true;
+        c.nameBox.appendChild(c.more);
+        body.appendChild(c.nameBox);
+        body.appendChild(batchChips(m));
+        body.appendChild(batchActions(m));
+        c.el.appendChild(body);
+        return c.el;
+    }
+
+    // BatchUsedByChips (3141-3189): the selected device's Used By list
+    // (usedBy) without New Controller, which takes one device. It shows
+    // while a controller exists (HasBatchSlots, Pick.cs 206). Each chip
+    // puts every picked device on its controller, or takes all of them off
+    // while all are on it (BatchToggleSlotCommand, Pick.cs 217-226).
+    // PadForge numbers only the selected device's chips for a screen
+    // reader (NumberUsedBy, xaml.cs 64-69). This list's chips are numbered
+    // by WPF from the list's items (wpf ItemAutomationPeer.cs 320-332),
+    // the label among them, so the first chip reads as the second. Here
+    // the label is no entry, and the browser numbers the chips alone.
+    function batchChips(m) {
+        var c = m.batch;
+        var list = c.chips = S.h("div", "dv-chips");
+        list.setAttribute("role", "list");
+        list.setAttribute("aria-label", W.Devices_UsedBy);
+        list.hidden = true;
+        var label = c.chipsLabel = S.h("div", "dv-chipslabel", W.Devices_UsedBy);
+        label.setAttribute("aria-hidden", "true");
+        list.appendChild(label);
+        listen(m, list, "click", function (e) { chipClick(m, e); });
+        return list;
+    }
+
+    // What can be done to all of them at once (3190-3231): 18 under Used
+    // By, under a hairline in the pane line with 16 between it and what
+    // follows. Hide from List and Show in List (3197-3217), each its
+    // command, as on the device's own card (typeLine), shown while
+    // CanHidePicked and CanShowPicked hold, each with 8 under it. Then a
+    // line of Copy Details, which runs CopyDossier_Click (xaml.cs
+    // 1109-1129) for every picked device, and Remove Devices
+    // (confirmRemoveAll).
+    function batchActions(m) {
+        var c = m.batch;
+        var box = S.h("div", "dv-batch-actions");
+        c.hide = cardButton(m, "dv-batch-hide", UI.symbol("EyeOff24", 16), W.Devices_HideFromList, W.Devices_HideFromListTooltip, function () {
+            if (m.vm) model().invoke(m.vm, "HideFromListCommand");
+        });
+        box.appendChild(c.hide);
+        c.show = cardButton(m, "dv-batch-show", UI.symbol("Eye24", 16), W.Devices_ShowInList, null, function () {
+            if (m.vm) model().invoke(m.vm, "ShowInListCommand");
+        });
+        box.appendChild(c.show);
+        var line = S.h("div", "dv-batch-line");
+        c.copy = cardButton(m, "dv-devbutton", null, W.Devices_CopyDetails, null, function () {
+            detailsCall(m, "CopyDossier_Click");
+        });
+        c.remove = cardButton(m, "ember-destructive", null, W.Devices_RemoveDevices, null, function () {
+            confirmRemoveAll(m);
+        });
+        line.appendChild(c.copy);
+        line.appendChild(c.remove);
+        box.appendChild(line);
+        return box;
+    }
+
+    // RemoveDevices_Click (xaml.cs 591-603): the shared confirm once for
+    // the devices picked when it opens, with their count, then the box's
+    // RemoveDevices with those devices, which runs RemoveRows once with all
+    // of them as the handler does (PageRoot.cs).
+    function confirmRemoveAll(m) {
+        var vm = m.vm;
+        if (!vm || vm.IsBatch !== true) return;
+        var rows = arr(vm.PickedDevices).slice();
+        window.BoxDialogWindow.ask({
+            title: W.Devices_RemoveDevices,
+            subtitle: S.format(W.Devices_RemoveDevicesConfirm_Format, rows.length),
+            cancel: W.Common_Cancel,
+            action: W.Common_Remove
+        }).then(function (yes) {
+            if (!yes || mounted !== m || m.vm !== vm) return;
+            model().invoke(vm, "RemoveDevices", rows);
+        });
+    }
+
+    function drawBatch(m) {
+        var c = m.batch, vm = m.vm;
+        c.el.hidden = !(vm && vm.IsBatch === true);
+        if (c.el.hidden) return;
+        drawBatchStack(m);
+        setText(c.heading, str(vm.BatchTitle));
+        setText(c.kinds, str(vm.BatchKinds));
+        drawBatchNames(m);
+        c.chips.hidden = vm.HasBatchSlots !== true;
+        drawBatchChips(m);
+        c.hide.hidden = !(vm.CanHidePicked === true && hasCommand(vm, "HideFromListCommand"));
+        c.show.hidden = !(vm.CanShowPicked === true && hasCommand(vm, "ShowInListCommand"));
+        c.copy.disabled = !hasCommand(vm, "CopyDossier_Click");
+        c.remove.disabled = !hasCommand(vm, "RemoveDevices");
+    }
+
+    // BatchStack (Pick.cs 108-120): up to three tiles in one cell, the
+    // first picked in front at the lower left, each moved by its X and Y
+    // and stacked by its Z (3068-3079). A tile (3075-3090): 64 square,
+    // corners 16, the field's fill inside the soft steel line, its row's
+    // kind at 30 in its middle, tertiary. The front one is raised steel
+    // inside the steel line, its kind primary. The box writes the list
+    // anew on each read, its tiles without ids, and each tile's Row is the
+    // row itself.
+    function drawBatchStack(m) {
+        var c = m.batch;
+        var tiles = arr(m.vm.BatchStack).filter(function (t) { return t && typeof t === "object" && t.Row && typeof t.Row === "object"; });
+        while (c.tiles.length > tiles.length) c.stack.removeChild(c.tiles.pop().el);
+        tiles.forEach(function (t, i) {
+            var v = c.tiles[i];
+            if (!v) {
+                v = c.tiles[i] = { el: S.h("div", "dv-batch-tile"), kindKey: null };
+                v.icon = UI.kindIcon(null, null, 30);
+                v.el.appendChild(v.icon);
+                c.stack.appendChild(v.el);
+            }
+            setKind(v, v.icon, t.Row);
+            v.el.classList.toggle("front", t.IsFront === true);
+            v.el.style.transform = "translate(" + num(t.X) + "px, " + num(t.Y) + "px)";
+            v.el.style.zIndex = String(num(t.Z));
+        });
+    }
+
+    // BatchNames (Pick.cs 94), the first picked devices (3110-3127). The
+    // box writes the list anew on each read, its rows as copies without
+    // their ids, so each name is drawn from its row in Devices, found by
+    // its InstanceGuid, as WPF's items are the rows and follow them. A name
+    // (3113-3123): 2 over and under, its row's kind at 14 at the start of
+    // a column of 22, tertiary, then DeviceName at 13, secondary, cut with
+    // an ellipsis, with DeviceName as its tooltip, both in the line's
+    // middle.
+    function drawBatchNames(m) {
+        var c = m.batch, vm = m.vm, devices = arr(vm.Devices);
+        var rows = arr(vm.BatchNames).filter(function (n) { return n && typeof n === "object"; }).map(function (n) {
+            if (n.$id !== undefined) return n;
+            for (var i = 0; i < devices.length; i++) {
+                if (devices[i] && devices[i].InstanceGuid === n.InstanceGuid) return devices[i];
+            }
+            return n;
+        });
+        while (c.names.length > rows.length) c.nameBox.removeChild(c.names.pop().el);
+        rows.forEach(function (r, i) {
+            var v = c.names[i];
+            if (!v) {
+                v = c.names[i] = { el: S.h("div", "dv-batch-name"), kindKey: null };
+                v.icon = UI.kindIcon(null, null, 14);
+                v.text = S.h("span", "dv-batch-nametext");
+                v.el.appendChild(v.icon);
+                v.el.appendChild(v.text);
+                c.nameBox.insertBefore(v.el, c.more);
+            }
+            setKind(v, v.icon, r);
+            var name = str(r.DeviceName);
+            setText(v.text, name);
+            if (v.text.title !== name) v.text.title = name;
+        });
+        c.more.hidden = vm.HasBatchMore !== true;
+        setText(c.more, str(vm.BatchMore));
+    }
+
+    // The chips follow BatchSlotItems (Pick.cs 132), whose items stay while
+    // the controllers stay the same (RefreshBatchSlots, 171-193), so a chip
+    // pressed from the keyboard keeps the focus.
+    function drawBatchChips(m) {
+        var c = m.batch;
+        var items = arr(m.vm.BatchSlotItems).filter(function (item) { return item && typeof item === "object"; });
+        var keep = new Set(items);
+        m.batchChips.forEach(function (v, item) { if (!keep.has(item)) m.batchChips.delete(item); });
+        arrange(c.chips, items.map(function (item) {
+            var v = m.batchChips.get(item);
+            if (!v) {
+                v = makeChip(item, "BatchToggleSlotCommand");
+                m.batchChips.set(item, v);
+            }
+            drawChip(m, v);
+            return v.wrap;
+        }), 1);
+    }
+
+    // The heading and the kinds take whole lines as the device's own card's
+    // do, and the chips' names their rounded widths (fitCard).
+    function fitBatch(m) {
+        var c = m.batch;
+        fitLines(c.heading, 29);
+        fitLines(c.kinds, 18.85);
+        if (c.chips.hidden) return;
+        fitWidth(c.chipsLabel, 10);
+        m.batchChips.forEach(function (v) { fitWidth(v.label, 6, v.checked); });
+    }
+
     // -- The model --
 
     function stopSubs(m) {
         m.subs.forEach(function (stop) { stop(); });
         m.subs = [];
+        m.testSubs.forEach(function (stop) { stop(); });
+        m.testSubs = [];
         m.rowSubs.forEach(function (stops) { stops.forEach(function (stop) { stop(); }); });
         m.rowSubs = new Map();
         m.slotSubs.forEach(function (stop) { stop(); });
         m.slotSubs = [];
+        m.batchSlotSubs.forEach(function (stop) { stop(); });
+        m.batchSlotSubs = [];
+        m.sdlSubs.forEach(function (stop) { stop(); });
+        m.sdlSubs = [];
     }
 
     // Listens to each row and its badges, once.
@@ -2024,6 +4147,13 @@
                 // a list shows the row.
                 if (m.vm && r === m.vm.SelectedDevice) {
                     m.dirty.panel = true;
+                    m.dirty.test = true;
+                    schedule(m);
+                }
+                // The card for several devices draws the picked rows'
+                // kinds and names.
+                if (m.vm && m.vm.IsBatch === true && arr(m.vm.PickedDevices).indexOf(r) >= 0) {
+                    m.dirty.batch = true;
                     schedule(m);
                 }
                 if (v && v.row === r) {
@@ -2054,9 +4184,12 @@
 
     var LIST_PROPS = { MainView: 1, NotConnectedView: 1, HiddenView: 1 };
     // What the selected device's card reads from the view model.
-    var PANEL_PROPS = { HasSelectedDevice: 1, SelectedDevice: 1, ShowSelectedKind: 1, SelectedPictureArt: 1,
+    var PANEL_PROPS = { HasSelectedDevice: 1, SelectedDevice: 1, SelectedPictureArt: 1, SelectedPicture: 1,
         CanHidePicked: 1, CanShowPicked: 1, HeadTrackerStatus: 1, GameTelemetryStatus: 1, TwitchChatStatus: 1,
         ActiveSlotItems: 1, CanAddController: 1, $commands: 1 };
+    // What the card for several devices reads from it (batchCard).
+    var BATCH_PROPS = { IsBatch: 1, BatchTitle: 1, BatchKinds: 1, BatchNames: 1, HasBatchMore: 1, BatchMore: 1,
+        BatchStack: 1, BatchSlotItems: 1, HasBatchSlots: 1, CanHidePicked: 1, CanShowPicked: 1, Devices: 1, $commands: 1 };
 
     function attach(m, root) {
         stopSubs(m);
@@ -2072,9 +4205,12 @@
         m.release = null;
         m.chips.forEach(function (v) { if (v.wrap.parentNode) v.wrap.parentNode.removeChild(v.wrap); });
         m.chips = new Map();
+        m.batchChips.forEach(function (v) { if (v.wrap.parentNode) v.wrap.parentNode.removeChild(v.wrap); });
+        m.batchChips = new Map();
+        m.reveal = null;
         var vm = root && root.Devices && typeof root.Devices === "object" ? root.Devices : null;
         m.vm = vm;
-        m.dirty = { vm: true, lists: true, pick: true, panel: true };
+        m.dirty = { vm: true, lists: true, pick: true, panel: true, test: true, sdl: true, settings: true, batch: true };
         if (vm) {
             m.subs.push(model().on(vm, "*", function (value, prop) {
                 // The box's pick is newer than the one the page asked for.
@@ -2084,12 +4220,33 @@
                 else if (prop === "Devices") hearRows(m);
                 else if (prop === "CanAddController") m.dirty.useIt = true;
                 else if (prop === "ActiveSlotItems") hearSlots(m);
+                else if (prop === "BatchSlotItems") hearBatchSlots(m);
                 if (PANEL_PROPS[prop]) m.dirty.panel = true;
+                if (BATCH_PROPS[prop]) m.dirty.batch = true;
+                if (prop === "ShowSettingsCard" || prop === "HasResettableSettings" || prop === "ShowDeviceTools") m.dirty.settings = true;
+                if (TEST_LISTS.indexOf(prop) >= 0) hearTest(m);
+                if (prop === "SdlMapping") {
+                    hearSdl(m);
+                    m.dirty.sdl = true;
+                }
+                m.dirty.test = true;
                 m.dirty.vm = true;
                 schedule(m);
             }));
             hearRows(m);
             hearSlots(m);
+            hearBatchSlots(m);
+            hearTest(m);
+            hearSdl(m);
+        }
+        // A switch between the 3D view and the 2D one gives the panel the
+        // other picture now (MainWindow.xaml.cs 645-646).
+        var settings = root && root.Main && root.Main.Settings;
+        if (settings && typeof settings === "object" && settings.$id !== undefined) {
+            m.subs.push(model().on(settings, "Use2DControllerView", function () {
+                m.dirty.panel = true;
+                schedule(m);
+            }));
         }
         schedule(m);
     }
@@ -2105,7 +4262,9 @@
             keys: false, release: null, arm: null, picked: null, drag: null,
             drops: S.takesDeviceDrops === true,
             stacked: null, wide: null, searchWidth: null, restored: false,
-            ident: null, chips: new Map(), slotSubs: [], pic: null, picShown: null
+            ident: null, chips: new Map(), slotSubs: [], pic: null, picShown: null,
+            test: null, testSubs: [], sdl: null, sdlSubs: [],
+            batch: null, batchChips: new Map(), batchSlotSubs: [], reveal: null
         };
         mounted = m;
         root.classList.add("dv-page");
@@ -2131,7 +4290,12 @@
         m.selected = S.h("div", "dv-selected");
         m.selected.hidden = true;
         m.selected.appendChild(identityCard(m));
+        m.selected.appendChild(testCard(m));
+        m.selected.appendChild(sdlCard(m));
+        m.selected.appendChild(settingsCard(m));
+        m.selected.appendChild(detailsCard(m));
         panel.appendChild(m.selected);
+        panel.appendChild(batchCard(m));
         m.panelScroll.appendChild(panel);
         m.body.appendChild(m.listScroll);
         m.body.appendChild(m.panelScroll);
@@ -2199,6 +4363,10 @@
         m.frame = 0;
         window.clearTimeout(m.search.timer);
         window.clearTimeout(m.search.caret);
+        window.clearTimeout(m.sdl.settle);
+        leavePanel(m);
+        settingsDrop(m.settings);
+        detailsDrop(m.details);
         endCard(m);
         dropPictures(m);
         stopSubs(m);
@@ -2211,7 +4379,8 @@
 
     S.page("devices", {
         build: function (root) {
-            root.style.setProperty("--dv-halo", HALO);
+            root.style.setProperty("--dv-halo", halo(emberColor()));
+            window.addEventListener("padforge-look-applied", function () { root.style.setProperty("--dv-halo", halo(emberColor())); });
             if (!blank) {
                 blank = new Image();
                 blank.src = BLANK_GIF;

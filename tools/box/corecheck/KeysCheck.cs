@@ -372,6 +372,87 @@ static class KeysCheck
         Text("ok");
         Settle(k);
         Expect("and takes text again once it reads", Typed(k) == "ok", Reports(k));
+        Clear();
+
+        // The computer's keyboard layout (KeyboardLayouts.cs). Which key types
+        // what is printed on each country's board, and is written out here
+        // apart from the box's own tables.
+        string folder = Directory.CreateTempSubdirectory("keyscheck").FullName;
+        Environment.SetEnvironmentVariable(PadForge.Services.SettingsService.BenchSettingsFileVariable, Path.Combine(folder, "PadForge.xml"));
+        string kept = Path.Combine(folder, "keyboard-layout.json");
+        foreach (var (id, name, text, capsLock, reports) in new[]
+        {
+            ("040C040C", "French", "aA1\u00E9\u00EA@!", false,
+                "[14] [] [LeftShift+14] [] [LeftShift+1E] [] [1F] [] [2F] [] [08] [] [RightAlt+27] [] [38] []"),
+            ("040C040C", "French", "a1\u00E9", true,
+                "[LeftShift+14] [] [1E] [] [LeftShift+1F] []"),
+            ("04070407", "German", "zy\u00DF\u20AC\u00E9", false,
+                "[1C] [] [1D] [] [2D] [] [RightAlt+08] [] [2E] [] [08] []"),
+            ("040A040A", "Spanish", "\u00F1\u00BF\u00E1", false,
+                "[33] [] [LeftShift+2E] [] [34] [] [04] []"),
+            ("08090809", "United Kingdom", "\u00A3\"@#\\", false,
+                "[LeftShift+20] [] [LeftShift+1F] [] [LeftShift+34] [] [31] [] [64] []"),
+            ("04190419", "Russian", "\u0434\u0430.", false,
+                "[0F] [] [09] [] [38] []"),
+            ("08070807", "Swiss German", "\u00DC", false,
+                "[30] [] [LeftShift+18] []"),
+            ("08070807", "Swiss German", "\u00DC", true,
+                "[2F] []"),
+        })
+        {
+            KeyboardLayouts.Pick(id);
+            k.SetLeds(capsLock ? HMKeyboardLeds.CapsLock : HMKeyboardLeds.None);
+            Text(text);
+            Settle(k);
+            Expect("a Text Block on the " + name + " layout" + (capsLock ? " with Caps Lock on" : ""), Reports(k) == reports, Reports(k) + " " + Lines());
+            Clear();
+        }
+        k.SetLeds(HMKeyboardLeds.None);
+        KeyboardLayouts.Pick("04190419");
+        Text("\u0434\u00E9\u0430");
+        Settle(k);
+        Expect("a character the picked layout has no key for is left out and told", Reports(k) == "[0F] [] [09] []" && Lines().Contains("U+00E9") && Lines().Contains("Russian"),
+            Reports(k) + " " + Lines());
+        Clear();
+        KeyboardLayouts.Pick("040C040C");
+        typing.Feed(new[] { Key('A', false), Key('A', true), Key('W', false), Key('W', true), Key(0x0D, false), Key(0x0D, true) });
+        Settle(k);
+        Expect("mapped keys on the French layout", Reports(k) == "[14] [] [1D] [] [28] []", Reports(k));
+        Clear();
+        typing.Feed(new[] { Key('A', false) });
+        Settle(k);
+        KeyboardLayouts.Pick("04090409");
+        typing.Feed(new[] { Key('A', true) });
+        Settle(k);
+        Expect("a key held while the layout changes is let go", Reports(k) == "[14] []", Reports(k));
+        Clear();
+        KeyboardLayouts.Pick("040C040C");
+        KeyboardLayouts.Load();
+        Expect("the pick is kept", KeyboardLayouts.Current == 0x040C040C, File.ReadAllText(kept));
+        KeyboardLayouts.Pick("nonsense");
+        Expect("an id that is no layout's changes nothing", KeyboardLayouts.Current == 0x040C040C, KeyboardLayouts.NameOf(KeyboardLayouts.Current));
+        File.WriteAllText(kept, "{ \"Layout\": \"12345678\" }");
+        KeyboardLayouts.Load();
+        uint unknown = KeyboardLayouts.Current;
+        KeyboardLayouts.Pick("040C040C");
+        File.WriteAllText(kept, "no JSON");
+        KeyboardLayouts.Load();
+        Expect("a file with no layout of these leaves the US one", unknown == KeyboardLayouts.Us && KeyboardLayouts.Current == KeyboardLayouts.Us,
+            unknown.ToString("X8") + " " + KeyboardLayouts.Current.ToString("X8"));
+        Text(all);
+        Settle(k);
+        Expect("the US layout again", Typed(k) == all && Lines() == "", Typed(k) + " " + Lines());
+        int apart = 0, keysSeen = 0;
+        foreach (var layout in KeyboardLayouts.All)
+        {
+            KeyboardLayouts.Pick(KeyboardLayouts.IdOf(layout.Handle));
+            if (KeyboardLayouts.Current != layout.Handle) apart++;
+            else if (layout.Handle != KeyboardLayouts.Us && LayoutKeys.Of(layout.Handle).TryGet(' ', false, out var space) && space is [{ Vk: 0x20 }]) keysSeen++;
+        }
+        KeyboardLayouts.Pick(KeyboardLayouts.IdOf(KeyboardLayouts.Us));
+        Expect("the shim takes every layout of the list", apart == 0 && keysSeen == KeyboardLayouts.All.Length - 1, KeyboardLayouts.All.Length + " layouts, " + apart + " refused");
+        Environment.SetEnvironmentVariable(PadForge.Services.SettingsService.BenchSettingsFileVariable, null);
+        Directory.Delete(folder, true);
         typing.Dispose();
         InputManager.SentForTest = null;
         Console.WriteLine(s_failed == 0 ? "RESULT keys: all hold" : "RESULT keys: " + s_failed + " failed");

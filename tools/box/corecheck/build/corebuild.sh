@@ -31,9 +31,9 @@ src="${SOURCES:-$top/../sources}"
 py="$(command -v python || command -v python3)"
 pf="$C/pf"
 . "$top/tools/box/padforge.source"
-# CORE/pf carries PadForge's palette lock fix 04fa34486, cherry-picked onto
-# ac1b8cc8a. A tree without it builds with no error, and
-# the box it makes can deadlock when the palette changes while Color Cycle runs.
+# CORE/pf must hold PadForge's palette lock fix 04fa34486. A tree without it
+# builds with no error, and the box it makes can deadlock when the palette
+# changes while Color Cycle runs.
 if ! grep -q _lightbarPaletteCopy "$pf/PadForge.App/ViewModels/DeviceSlotConfig.cs"; then
     echo "$pf lacks PadForge's palette lock fix 04fa34486"; exit 1
 fi

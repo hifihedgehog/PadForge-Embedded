@@ -306,7 +306,7 @@ public static class Transfers
     /// <summary>The most a pasted text may hold: PadForge's own bound on a
     /// config it reads whole (ForeignConfigReader.cs 31). Copied settings
     /// run to a few hundred KB, past the 64 KB a page's message may hold
-    /// (Box.cs, MaxPageMessage), so a paste comes as an upload.</summary>
+    /// (PageServer.cs, MaxPageMessage), so a paste comes as an upload.</summary>
     public const long MaxPaste = 16L * 1024 * 1024;
 
     /// <summary>The name a pasted text is kept under.</summary>

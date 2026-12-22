@@ -1,0 +1,54 @@
+/* Pick a Sound: PadForge's PickSoundDialog (Views/PickSoundDialog.xaml at
+   bb59658c8), drawn by pages/pad-pick-sound.js in BoxDialogWindow's frame
+   (pages/profiles.css). The list is Copy From's (pr-cf-list and
+   pr-cf-scroll): DialogList (Dialogs.xaml 252-258) round DialogListBox
+   (261-276), at most 322 tall (44). */
+
+/* The body (BodyPadding 22,14,22,18, 9): 18 over the foot. */
+.ps-dialog .pr-dlg-body { padding-bottom: 18px; }
+
+/* A row (SoundRow, 20-27, on DialogPickListItem, Dialogs.xaml 297-314 and
+   361-363): Copy From's row (pr-cf-row), the picked fill on the picked
+   row, which comes after the hover's in the template and so wins under
+   the pointer too, and its words SemiBold. */
+.pr-cf-row.ps-row[aria-selected="true"] { background: var(--EmberCardPickBrush); font-weight: 600; }
+
+/* Play (58-63): DialogIconButton (Dialogs.xaml 89-92), the quiet reset in
+   the secondary text, which takes the text color under the pointer. */
+.ui-button.quiet-reset.ps-play { flex: none; }
+.ui-button.quiet-reset.ps-play:not(:hover):not(:focus-visible) { color: var(--TextFillColorSecondaryBrush); }
+
+/* The Name (64-65), 12 after Play, in the room the Package leaves, cut
+   short with an ellipsis, and the Package (66-68), 12 after it, at 13 in
+   the tertiary text and never bold. */
+.ps-row > .ps-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ps-row > .ps-package { flex: none; margin-inline-start: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-weight: 400; }
+
+/* Browse Files (32-34): DialogQuietButton (Dialogs.xaml 59-67) on
+   QuietPlainButton (App.xaml 947-958), as the SDL mapping dialog's Open
+   a File is drawn (pages/devices-sdl.css): 36 tall at the least with 16
+   at its sides, corners 6 and its words at 14 in the secondary text, on
+   no fill or line. Under the pointer it takes the button's hover fill,
+   and pressed the pressed fill and words. It leads the foot (AtEnd
+   False, Dialogs.xaml 66), where Cancel and Use Sound stand at its end. */
+.ps-dialog .pr-dlg-foot > .ui-button.ps-browse {
+    margin-inline-end: auto;
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.ps-dialog .pr-dlg-foot > .ui-button.ps-browse:hover { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.ps-dialog .pr-dlg-foot > .ui-button.ps-browse:active:not(:hover) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+}
+.ps-dialog .pr-dlg-foot > .ui-button.ps-browse:hover:active {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}

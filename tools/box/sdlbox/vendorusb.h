@@ -1,7 +1,8 @@
 /* What the box's reader of vendor USB devices (vendorusb.c) shares with the
-   files that each know one device: ergodex.c, chmfp.c, tacx.c and trackir.c.
+   files that each know one device: ergodex.c, chmfp.c, tacx.c, trackir.c
+   and p5glove.c, which says why the glove is here.
 
-   On Windows the SDL fork reads these devices through libusb, and its rule
+   On Windows the SDL fork reads the others through libusb, and its rule
    for each is for Windows alone (SDL_VENDORUSB_WINDOWS_ONLY in
    src/hidapi/SDL_hidapi_vendorusb.c 146-191 and 255-259 at a322fcfced), so
    SDL's Linux build reads none of them. Each file here does its driver's
@@ -20,6 +21,9 @@
 #define VENDOR_OUTPUT 16
 #define VENDOR_READS 8
 
+/* In place of an interface's number, the one that has the input endpoint. */
+#define VENDOR_INTERFACE_OF_IN 0xFF
+
 struct vendor_device;
 
 struct vendor_driver
@@ -34,6 +38,7 @@ struct vendor_driver
     uint16_t in_size, out_size; /* their packet sizes, or 0 for any */
     int reads;                 /* reads kept out at once, VENDOR_READS at most */
     int bulk_read;             /* the bytes a read of a bulk endpoint takes, or 0 for one packet */
+    int report;                /* the longest report of an interrupt endpoint, or 0 where a packet holds it */
     uint64_t read_for;         /* a read out this long ends with what it holds, or 0 to wait. With reads 1 alone */
 
     size_t state; /* the size of the driver's own state */
@@ -76,7 +81,7 @@ struct vendor_device
     struct usbdevfs_urb reads[VENDOR_READS], write;
 };
 
-extern const struct vendor_driver vendor_ergodex, vendor_chmfp, vendor_tacx, vendor_trackir;
+extern const struct vendor_driver vendor_ergodex, vendor_chmfp, vendor_tacx, vendor_trackir, vendor_p5glove;
 
 /* Gives SDL a joystick for the device, with no gamepad mapping, or takes it
    away again. */

@@ -1,0 +1,39 @@
+/* PadForge's MIDI picture (midi-preview.js), in the colors of
+   MidiPreviewView.xaml.cs 60-86: the bar, its edge and the key names, the
+   numbers and titles, the two kinds of key and their edge, a set for each
+   ground. The light set is drawn where the look's ground is light
+   (EmberTheme.DarkGround, EmberTheme.cs 33-46). */
+.midi-view {
+    --midi-dim: #606060; --midi-bar: #2D2D2D; --midi-label: #BBBBBB;
+    --midi-white: #F0F0F0; --midi-black: #202020; --midi-edge: #404040;
+    display: block;
+}
+html[data-theme="Light"] .midi-view {
+    --midi-dim: #A0A0A0; --midi-bar: #E0E0E0; --midi-label: #505050;
+    --midi-white: #FFFFFF; --midi-black: #404040; --midi-edge: #B0B0B0;
+}
+.midi-bar { fill: var(--midi-bar); stroke: var(--midi-dim); stroke-width: 1; }
+.midi-fill { fill: var(--EmberBrush); pointer-events: none; }
+/* An encoder's step (79-80). */
+.midi-bar.up, .midi-fill.up { fill: #33C055; }
+.midi-bar.down, .midi-fill.down { fill: #E0882A; }
+.midi-white { fill: var(--midi-white); stroke: var(--midi-edge); stroke-width: 1; }
+.midi-white.on { fill: var(--EmberLightColor); }
+.midi-black { fill: var(--midi-black); stroke: var(--midi-edge); stroke-width: 1; }
+.midi-black.on { fill: var(--EmberDeepColor); }
+.midi-edge { opacity: 0.35; pointer-events: none; }
+.midi-pick { cursor: pointer; }
+/* A stroke of 2 grows inward in WPF, where an SVG stroke grows both ways:
+   half a pixel past the edge here. */
+.midi-pick.hover { stroke: var(--EmberLightColor); stroke-width: 2; }
+.midi-fill.flash, .midi-white.flash, .midi-black.flash { fill: var(--EmberFlashColor); }
+.midi-title, .midi-number, .midi-name {
+    fill: var(--midi-label);
+    font-family: var(--BodyFontFamily);
+    font-variant-numeric: tabular-nums;
+    dominant-baseline: text-before-edge;
+    pointer-events: none;
+}
+.midi-title { font-size: 12px; }
+.midi-number, .midi-name { font-size: 9px; text-anchor: middle; }
+.midi-name { fill: var(--midi-dim); }

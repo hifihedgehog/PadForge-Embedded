@@ -11,9 +11,8 @@
 // is no PC. Its words for that group leave the PC out
 // (BoxWord), in English, and the page's word script carries them too
 // (PageWords). The other words that call the box this PC name it this
-// device, and
-// the words that make it another PC name the PC alone. The box's words in
-// PadForge's other languages are in words/, one file a language, and
+// device, and the words that make it another PC name the PC alone. The box's
+// words in PadForge's other languages are in words/, one file a language, and
 // words/check.py holds each file to the table below.
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -87,7 +86,7 @@ internal static class PlatformWords
     /// 7254, 7258, 7263), How It Was Picked (7259-7260, 7264) and the list's
     /// tooltip (1159). The tooltip also drops its sentence on how often
     /// Windows wakes the engine: the box's timer wakes the engine for each
-    /// pass, measured on a Raspberry Pi at 1,000, 2,000, 3,999 and 7,997 wakes a
+    /// pass, measured on a Pi 400 at 1,000, 2,000, 3,999 and 7,997 wakes a
     /// second for passes due every 1 ms, 500, 250 and 125 microseconds, where
     /// the sentence gives the 1,000 that TimerGrid falls back to
     /// (InputManager.cs 2708-2717). How It Was Picked names the box's
@@ -122,10 +121,9 @@ internal static class PlatformWords
         // (1054, 1066, 4443, 4462, 4477, 4498, 5517, 5520, 5728, 5740, 5745),
         // the recording review's lead and scrub lines and the refused
         // recording (1344, 1388, 1395, 1400-1401) and Pick Sound's subtitle
-        // (4540). The box is this device. The
-        // forward goes back to the PC the packets come from (lines.json
-        // GameTelemetryDevice.cs), and the box cannot read the memory Assetto
-        // Corsa and ACC share on their own PC.
+        // (4540). The box is this device. The forward goes back to the PC the
+        // packets come from (lines.json GameTelemetryDevice.cs), and the box
+        // cannot read the memory Assetto Corsa and ACC share on their own PC.
         // The Motion Server's hint keeps 127.0.0.1, which the page swaps for
         // the address it was opened at (pages/extras.js).
         ["Extras_StatusHint_GameTelemetry"] = "Turn on telemetry output in the game and point it at this device and port.",
@@ -139,9 +137,9 @@ internal static class PlatformWords
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
         ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
         ["Dashboard_WebPlainLocalOnlyHint"] = "For a tunnel or reverse proxy on this device. Other devices cannot open the plain address.",
-        ["Dashboard_RemoteLinkFooter"] = "A paired PC can drive this device\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
+        ["Dashboard_RemoteLinkFooter"] = "A paired device can drive this one\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
             "and macros too.",
-        ["RemoteLink_ConsentWarning"] = "A paired PC can drive this device\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
+        ["RemoteLink_ConsentWarning"] = "A paired device can drive this one\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
             "and macros too.",
         ["RemoteLink_IdentityDescription"] = "How this device\u2019s pairing identity is stored. Choose a portable mode to carry your pairings on a " +
             "thumb drive between machines.",
@@ -152,7 +150,7 @@ internal static class PlatformWords
         ["RemoteLink_SharedFromThisPc"] = "Shared from This Device",
         ["RemoteLink_AssignmentPermissionDescription"] = "Lets this peer assign its shared devices to the existing virtual controllers here. Turning this off " +
             "preserves existing assignments.",
-        ["RemoteLink_AssignmentDenied"] = "On the PC, allow remote assignment changes for this device under Remote Link > Paired PCs.",
+        ["RemoteLink_AssignmentDenied"] = "On the other device, allow remote assignment changes for this one under Remote Link.",
         ["RemoteLink_NatNoPublic"] = "Couldn\u2019t find this device\u2019s public address (the network may block the needed traffic). Direct " +
             "connections won\u2019t work here. Use a VPN, or Connect by Address on the same network.",
         ["Review_Lead"] = "Read what you will share. Turn off a part to leave it out, then save. Nothing leaves this device unless " +
@@ -174,22 +172,39 @@ internal static class PlatformWords
         ["Profile_GameLook_NoPicture"] = "The game\u2019s picture is not on this device.",
         // Remote Link's description, tile, pairing button, steps and title
         // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an
-        // assignment make the box another PC, and name the PC alone. Twitch
+        // assignment call the device it links to another PC. Twitch
         // Chat's note (6255) names This PC Only, and OBS on a PC cannot open
         // the plain address while it is on (WebControllerAccess.cs 95). The
         // note a reWASD import gives a pad sent through an adapter (6516)
         // passes the seam too (ImportConfigDialog.xaml.cs 175).
         ["Dashboard_TwitchChatDisplayOff"] = "The picture needs the Web Controller and its plain HTTP address. Turn on Also Serve Plain HTTP on the " +
             "Web Controller page, under More. For OBS on a PC, leave This Device Only off.",
-        ["Dashboard_RemoteLinkDescription"] = "Drive the virtual controllers on a PC. After a one-time pairing, a trusted PC reconnects " +
-            "automatically.",
-        ["Extras_Tile_RemoteLink"] = "Drive the virtual controllers on a PC.",
-        ["Extras_RemoteLink_PairAnother"] = "Pair a PC",
-        ["Extras_RemoteLink_PairHowTo"] = "Turn Remote Link on in PadForge on the PC. It shows here, and you compare a short code " +
+        ["Dashboard_RemoteLinkDescription"] = "Drive the virtual controllers on another device. After a one-time pairing, a trusted device " +
+            "reconnects automatically.",
+        ["Extras_Tile_RemoteLink"] = "Drive the virtual controllers on another device.",
+        ["Extras_RemoteLink_PairAnother"] = "Pair Another Device",
+        ["Extras_RemoteLink_PairHowTo"] = "Turn Remote Link on in PadForge on the other device. It shows here, and you compare a short code " +
             "on both screens.",
-        ["RemoteLink_PairTitle"] = "Pair with a PC?",
+        ["RemoteLink_PairTitle"] = "Pair with Another Device?",
         ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
-            "this device, and Remote Link sends it to a PC running PadForge.",
+            "this device, and Remote Link sends it to another device running PadForge.",
+        // Remote Link's other words for the device it pairs with (Strings.resx
+        // 514, 516, 1067-1068, 4480, 5737, 5751, 5754, 5760 and 5763). It is a
+        // PC or another box, so all of its words leave open which. The list
+        // of paired devices has another title on a PC, so the refusal of an
+        // assignment names the Remote Link page alone.
+        ["Extras_RemoteLink_NoPaired"] = "No paired devices.",
+        ["Extras_RemoteLink_NoNearby"] = "No unpaired devices nearby.",
+        ["RemoteLink_PairedPeers"] = "Paired Devices",
+        ["RemoteLink_PairedPeersDescription"] = "Devices you have paired with for Remote Link. Revoke one to stop it connecting. It would " +
+            "have to pair again.",
+        ["RemoteLink_DefaultPeerName"] = "Paired Device",
+        ["RemoteLink_AssignmentDescription"] = "Pick a device, then the controllers on the paired device it should drive.",
+        ["RemoteLink_AssignmentStale"] = "Settings changed on the other device. Review the assignments and try again.",
+        ["RemoteLink_AssignmentTimeout"] = "The other device did not answer. Refresh to check whether the change was applied. Both devices " +
+            "need a version that supports remote assignments.",
+        ["RemoteLink_AssignmentNoSlots"] = "Create a virtual controller on the other device, then refresh.",
+        ["RemoteLink_AssignmentBusy"] = "Waiting for the other device\u2026",
         // The note a reWASD import gives a key the file maps without an
         // unmap (Strings.resx, Import_Tr_MappedKeyHeldBack). It names Consume
         // Mapped Inputs, which the box has no use for (ImportNotes.cs).
@@ -221,10 +236,9 @@ internal static class PlatformWords
         // Keyboard Screen's hint (6104). The box draws the screens itself,
         // over HID and through libusb, so these leave out what only runs on
         // Windows: Logitech Gaming Software, WinUSB, Arx Control and the
-        // S.T.R.I.K.E. 7's library. Off's
-        // hint is the Screen Overlay's (6438), said of the screen. Show
-        // Keyboard Screen's hint also leaves out the Screen Overlay, which
-        // the page left out of it before (pages/pad-macro-actions.js).
+        // S.T.R.I.K.E. 7's library. Off's hint is the Screen Overlay's (6438),
+        // said of the screen. Show Keyboard Screen's hint also leaves out the
+        // Screen Overlay, as the page does (pages/pad-macro-actions.js).
         ["Settings_KeyboardScreens_Desc"] = "Draws on the screens built into Logitech\u2019s GamePanel keyboards: the profile, a clock, " +
             "play time, a stopwatch, a picture, or a DualShock 4 or DualSense lightbar\u2019s color. Each screen gets its own row " +
             "on the Devices page, where you set what it shows. The keys beside a screen are its row\u2019s buttons.",
@@ -343,6 +357,8 @@ internal static class PlatformWords
         ["Box_SetUp_Joining_Format"] = "PadForge is joining {0}. Put this phone on {0}, then open this address.",
         ["Box_SetUp_ComesBack_Format"] = "If PadForge cannot join {0}, this network comes back, and this page " +
             "says why.",
+        ["Box_SetUp_NoCode"] = "The access code will not show here until you switch PadForge\u2019s device off " +
+            "and on, then open this page again.",
         ["Box_FirstVisit_Lead"] = "PadForge\u2019s page opens only with this code, and the address below " +
             "includes it.",
         ["Box_FirstVisit_Open"] = "Open Page",
@@ -374,6 +390,17 @@ internal static class PlatformWords
         ["Box_Bluetooth_ShowLine"] = "Type it on the device, then press Enter there.",
         ["Box_Bluetooth_PairAsk_Format"] = "Let {0} pair with this device?",
         ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
+        // The line over the editor of a slot's macros and menus while the box's
+        // USB port has no room for its own keyboard and mouse (shims/BoxInput.cs).
+        // The first is PadForge's own sentence on motion (Strings.resx 6606)
+        // said of keys, text and mouse input.
+        ["Box_KeysHeld_Xbox"] = "An Xbox virtual controller keeps keys, text and mouse input from the computer. Pick a PlayStation or " +
+            "Nintendo controller type to send them.",
+        ["Box_KeysHeld_NoRoom"] = "The virtual controllers leave no room for keys, text and mouse input. Pick another preset or turn a " +
+            "virtual controller off to send them.",
+        ["Box_KeyboardLayout"] = "Keyboard Layout",
+        ["Box_KeyboardLayout_Desc"] = "Choose the layout the connected computer uses, so that mapped keys " +
+            "and macro text come out right.",
         ["Box_Layout"] = "Layout",
         ["Box_Layout_Alone"] = "Gamepad interface alone",
         ["Box_Layout_Four"] = "Four interfaces, as a retail pad",

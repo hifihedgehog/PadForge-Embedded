@@ -1,7 +1,7 @@
 // The problem recorder's second reader of a pad, on the box. The recorder
 // compares PadForge's own reading of a controller with the reports Windows
 // hands out through Raw Input (RecorderReaders.cs 200-278 and 751-790 at
-// the version used here). PadForge's listener registers for every joystick and game pad,
+// bb59658c8). PadForge's listener registers for every joystick and game pad,
 // and RawReportTap keeps the reports of the pads a recording watches
 // (RawInputListener.cs 1869). winshim's Raw Input lists keyboards and mice
 // alone, so on the box that second reader is the pad's own hidraw node, and
