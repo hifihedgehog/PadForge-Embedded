@@ -12,6 +12,10 @@ SUBSYSTEM=="hidraw", GROUP="input", MODE="0660"
 # while a running kernel still has it loaded.
 ACTION=="add", SUBSYSTEM=="hid", ENV{HID_ID}=="*:0000054C:*", RUN+="/usr/lib/padforge-embedded/hid-generic-rebind %k"
 ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="playstation", RUN+="/usr/lib/padforge-embedded/hid-generic-rebind %k"
+# A Wii Remote and a Wii U Pro Controller go the same way, with hid-wiimote
+# kept unloaded, since that driver asks the remote for a data mode of its own.
+ACTION=="add", SUBSYSTEM=="hid", ENV{HID_ID}=="0005:0000057E:00000306|0005:0000057E:00000330", RUN+="/usr/lib/padforge-embedded/hid-generic-rebind %k"
+ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="wiimote", RUN+="/usr/lib/padforge-embedded/hid-generic-rebind %k"
 # Controllers SDL reads as whole USB devices, through libusb, since they are
 # no HID devices or their driver needs more than a hidraw node gives: the
 # GameCube adapter and the Switch 2 controllers, the Xbox 360 Big Button

@@ -18,10 +18,16 @@
 # device another driver holds, such as hid-sony's DualShock 3, stays with
 # it.
 #
-# udev runs this for each Sony HID device that appears and each device
-# hid-playstation binds, with the device's name, such as
-# 0005:054C:0CE6.0005, as its argument (70-padforge-embedded.rules), and
-# install.sh for each it finds bound to hid-playstation.
+# A Wii Remote and a Wii U Pro Controller take the same road. hid-wiimote is
+# kept unloaded for the data mode it sets over SDL's
+# (padforge-embedded-modprobe.conf), and hid-generic refuses the remote for
+# the same mark (hid-quirks.c 583-586 at raspberrypi-linux c9052a6).
+#
+# udev runs this for each Sony HID device and each Wii Remote that appears
+# and each device hid-playstation or hid-wiimote binds, with the device's
+# name, such as 0005:054C:0CE6.0005, as its argument
+# (70-padforge-embedded.rules), and install.sh for each it finds bound to
+# one of the two.
 set -u
 id=$1
 dev=/sys/bus/hid/devices/$id
@@ -29,8 +35,8 @@ p=/sys/module/hid/parameters/ignore_special_drivers
 [ -e "$dev" ] || exit 0
 if [ -e "$dev/driver" ]; then
     drv=$(basename "$(readlink -f "$dev/driver")")
-    [ "$drv" = playstation ] || exit 0
-    echo "$id" > /sys/bus/hid/drivers/playstation/unbind || exit 0
+    case "$drv" in playstation|wiimote) ;; *) exit 0 ;; esac
+    echo "$id" > "/sys/bus/hid/drivers/$drv/unbind" || exit 0
 fi
 echo 1 > "$p"
 echo "$id" > /sys/bus/hid/drivers/hid-generic/bind
