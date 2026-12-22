@@ -47,20 +47,25 @@
         var curve = await B.waitFor(function () { return q("#page-pad .trigger-curve"); }, 8000, "a trigger's curve");
         curve.scrollIntoView({ block: "center" });
         curve.focus();
+        // The run's own browser has no system focus and raises no event.
+        if (!document.hasFocus()) curve.dispatchEvent(new FocusEvent("focus"));
         await B.sleep(300);
         function value() { return curve.getAttribute("aria-valuetext"); }
         check(curve.getAttribute("role") === "slider" && curve.getAttribute("aria-label") === "Sensitivity" && curve.getAttribute("aria-roledescription") === "curve editor", "the curve editor has no name or kind");
-        var start = value(), steps = [start];
+        var start = value(), said = {};
         check(/^Point 1 of \d+, input 0%, output \d+%$/.test(start), "its value is " + JSON.stringify(start));
         check(curve.querySelectorAll(".ce-handle.hot").length === 1 && curve.querySelector(".curve-editor-readout").hidden === false, "the point the keys act on is not marked");
-        ["End", "Down", "Insert", "Delete", "End", "Up", "Home"].forEach(function (k) { press(curve, k); steps.push(k + ": " + value()); });
-        out.notes.push(steps.join("; "));
-        var last = /^Point (\d+) of (\d+)/.exec(steps[1].slice(5));
+        [["end", "End"], ["down", "ArrowDown"], ["insert", "Insert"], ["delete", "Delete"], ["end again", "End"], ["up", "ArrowUp"], ["home", "Home"]].forEach(function (k) {
+            press(curve, k[1]);
+            said[k[0]] = value();
+        });
+        out.notes.push(start + " / " + Object.keys(said).map(function (k) { return k + ": " + said[k]; }).join(" / "));
+        var last = /^Point (\d+) of (\d+)/.exec(said.end);
         check(last && last[1] === last[2], "End did not go to the last point");
-        check(steps[2] !== steps[1].replace("End", "Down"), "Down changed nothing");
-        check(new RegExp(" of " + (Number(last[2]) + 1) + ",").test(steps[3]), "Insert added no point");
-        check(new RegExp(" of " + last[2] + ",").test(steps[4]), "Delete took no point");
-        check(value() === start && steps[6].slice(4) === steps[1].slice(5), "the curve did not come back: " + steps[6]);
+        check(said.down !== said.end, "Down changed nothing");
+        check(said.insert.indexOf(" of " + (Number(last[2]) + 1) + ",") > 0, "Insert added no point");
+        check(said["delete"].indexOf(" of " + last[2] + ",") > 0, "Delete took no point");
+        check(said.up === said.end && said.home === start, "the curve did not come back");
         await B.sleep(500);
         out.records.push({ line: 2539, check: "The state word is read out, the picture and the curve editors have names, and the curve's point is their value after each key" });
         out.ok = true;

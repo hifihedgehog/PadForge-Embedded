@@ -2632,8 +2632,8 @@
         ]));
         body.appendChild(outRow([
             outLabel(MW.Pad_KeepAwake_Deflection_Label, MW.Pad_KeepAwake_Deflection_Tooltip),
-            Kit.uiSlider(src, pad, "KeepAwakeDeflection", { min: 1, max: 90, tick: 1, snap: true, int: true, cls: "pm-awakeslider" }),
-            Kit.valueEdit(src, pad, "KeepAwakeDeflection", { int: true, box: "dz-value-edit" }),
+            Kit.uiSlider(src, pad, "KeepAwakeDeflection", { min: 1, max: 90, tick: 1, snap: true, int: true, cls: "pm-awakeslider", label: MW.Pad_KeepAwake_Deflection_Label }),
+            Kit.valueEdit(src, pad, "KeepAwakeDeflection", { int: true, box: "dz-value-edit", label: MW.Pad_KeepAwake_Deflection_Label }),
             h("span", "dz-percent", "%"),
             Kit.resetButton(src, pad, "ResetKeepAwakeDeflectionCommand", MW.Pad_KeepAwake_Reset_Deflection)
         ]));

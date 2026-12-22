@@ -2457,6 +2457,7 @@
             layer.hidden = true;
             var lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             lines.setAttribute("class", "pv-legend-lines");
+            lines.setAttribute("aria-hidden", "true");
             layer.appendChild(lines);
             var strip = document.createElement("div");
             strip.className = "pv-legend-strip";
