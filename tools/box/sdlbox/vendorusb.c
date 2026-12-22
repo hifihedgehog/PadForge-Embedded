@@ -189,8 +189,10 @@ static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int 
 {
     char folder[96];
     snprintf(folder, sizeof folder, "%s/ep_%02x", path, address);
-    int packet = read_number(folder, "wMaxPacketSize", 16), type = read_number(folder, "bmAttributes", 16);
-    if (packet <= 0 || (size && packet != size) || (type != USB_ENDPOINT_XFER_BULK && type != USB_ENDPOINT_XFER_INT))
+    int packet = read_number(folder, "wMaxPacketSize", 16), attributes = read_number(folder, "bmAttributes", 16);
+    int type = attributes & USB_ENDPOINT_XFERTYPE_MASK;
+    if (packet <= 0 || attributes < 0 || (size && packet != size) ||
+        (type != USB_ENDPOINT_XFER_BULK && type != USB_ENDPOINT_XFER_INT))
         return false;
     if (type == USB_ENDPOINT_XFER_INT || !bulk_read)
         bulk_read = packet;
@@ -201,7 +203,9 @@ static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int 
 }
 
 /* False when the device did not open and still may. Another interface class
-   under the same IDs is another device, and it is left alone. */
+   under the same IDs is another device, and it is left alone. An interface
+   that the kernel's HID driver holds stays with it as well, since SDL's own
+   driver reads that one through hidraw. */
 static bool open_device(const struct vendor_driver *driver, const char *device, uint16_t product, uint64_t now)
 {
     char path[64], node[64];

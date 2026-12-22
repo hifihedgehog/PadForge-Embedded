@@ -138,8 +138,10 @@ static SDL_Joystick *come(const char *device, const char *name, uint16_t vendor,
     plug(device);
     double start = seconds();
     check(UNTIL((id = named(name)) != 0, 3000), "it comes");
-    if (!id)
+    if (!id) {
+        pclose(board);
         return NULL;
+    }
     printf("  came after %.0f ms\n", (seconds() - start) * 1000);
     snprintf(end, sizeof end, interface < 0 ? "hidraw" : ":1.%d", interface);
     const char *path = SDL_GetJoystickPathForID(id);
@@ -273,6 +275,13 @@ static void check_tacx(const char *device, const char *name, uint16_t product, i
     leave(j, name, "SDL_JOYSTICK_HIDAPI_TACX");
 }
 
+/* SDL_Quit forgets the hints. */
+static bool begin(void)
+{
+    SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+    return SDL_Init(0x00002200u);
+}
+
 static bool near(int value, int wanted)
 {
     return abs(value - wanted) <= 1;
@@ -312,6 +321,12 @@ static void check_trackir(const char *device, const char *name, uint16_t product
     SDL_CloseJoystick(j);
     j = SDL_OpenJoystick(named(name));
     check(UNTIL(only(j, 0), 3000), "with the dot");
+    SDL_CloseJoystick(j);
+    SDL_Quit();
+    check(board_says("infrared 0"), "its lights go off as SDL ends");
+    check(begin() && UNTIL(named(name), 3000), "and SDL's next start finds it");
+    j = SDL_OpenJoystick(named(name));
+    check(UNTIL(only(j, 0), 3000), "with the dot again");
     leave(j, name, "SDL_JOYSTICK_HIDAPI_TRACKIR");
 }
 
@@ -356,8 +371,7 @@ static bool wanted(int argc, char **argv, const char *name)
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
-    SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
-    check(SDL_Init(0x00002200u), "SDL_Init");
+    check(begin(), "SDL_Init");
     double start = seconds();
     for (int i = 0; i < 20000; i++)
         SDL_UpdateJoysticks();
@@ -370,10 +384,14 @@ int main(int argc, char **argv)
         check_tacx("tacx1932", "Tacx T1932", 0x1932, 64);
         check_tacx("tacx1904", "Tacx T1904", 0x1904, 64);
         check_tacx("tacx1932 dummy_udc.1 10", "Tacx T1932", 0x1932, 48);
+        printf("on interrupt endpoints, ");
+        check_tacx("tacx1904 dummy_udc.1 0", "Tacx T1904", 0x1904, 48);
     }
     if (wanted(argc, argv, "trackir")) {
         check_trackir("trackir2", "NaturalPoint TrackIR 2", 0x0150, 256, 256);
         check_trackir("trackir3", "NaturalPoint TrackIR 3", 0x0155, 440, 314);
+        printf("on interrupt endpoints, ");
+        check_trackir("trackir2 dummy_udc.1 0", "NaturalPoint TrackIR 2", 0x0150, 256, 256);
     }
     if (wanted(argc, argv, "prodikeys"))
         check_prodikeys();

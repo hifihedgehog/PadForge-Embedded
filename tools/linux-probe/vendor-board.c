@@ -34,7 +34,9 @@
      state               prints what the host has set up
 
    Usage: vendor-board DEVICE [CONTROLLER [SIZE]]     dummy_udc.1 unless
-   given, and SIZE is a bulk endpoint's packet, 40 (64 bytes) unless given.
+   given. SIZE is the packet of a Tacx's or a TrackIR's bulk endpoints, 40
+   (64 bytes) unless given, and 0 makes them interrupt endpoints of 64 bytes,
+   since no source records their type.
 
    Run as root with raw_gadget loaded and dummy_hcd loaded with num=2. The
    program ends when its input does, and the device disconnects. */
@@ -397,9 +399,10 @@ static bool make(const char *name, uint8_t bulk)
         add_endpoint(0x82, USB_ENDPOINT_XFER_INT, 8);
         add_endpoint(0x03, USB_ENDPOINT_XFER_INT, 8);
     } else {
+        uint8_t type = bulk ? USB_ENDPOINT_XFER_BULK : USB_ENDPOINT_XFER_INT, size = bulk ? bulk : 64;
         add_interface(2, USB_CLASS_VENDOR_SPEC, 0, NULL, 0);
-        add_endpoint(0x02, USB_ENDPOINT_XFER_BULK, bulk);
-        add_endpoint(0x82, USB_ENDPOINT_XFER_BULK, bulk);
+        add_endpoint(0x02, type, size);
+        add_endpoint(0x82, type, size);
     }
     configuration[2] = (uint8_t)configured;
     return true;
