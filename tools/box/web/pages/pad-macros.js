@@ -2394,10 +2394,12 @@
 
     // An input of the combination (InputChipPart, PadPage.xaml 156-173):
     // InputChip (App.xaml 1056-1069) with its words, cut short when the
-    // line is too narrow, and its remove (InputChipRemove, 148-155), whose
-    // RemoveCommand runs once the input carries an identity the box can
-    // be asked by and the box offers the command.
-    function inputChip(src, item) {
+    // line is too narrow, and its remove (InputChipRemove, 148-155). The
+    // macro builds the list anew on each read (MacroItem.cs 1556-1611), so
+    // an input has no identity to be asked by. The page names the one it
+    // removes by its place in the list and its words, and the box runs that
+    // input's RemoveCommand (model/PageRoot.Macros.cs).
+    function inputChip(src, macro, item, at) {
         var chip = h("span", "macros-chip");
         el("span", "macros-chip-words", item.Label == null ? "" : String(item.Label), chip);
         var rm = h("button", "ui-button quiet-reset macros-path-button macros-chip-remove");
@@ -2405,10 +2407,7 @@
         rm.title = SW.Macro_RemoveTriggerInput;
         rm.setAttribute("aria-label", SW.Macro_RemoveTriggerInput);
         rm.appendChild(strokeIcon("M 3,3 L 9,9 M 9,3 L 3,9", 1.3, false, 12));
-        var can = item.$id !== undefined && src.has(item, "RemoveCommand");
-        rm.disabled = !can;
-        rm.addEventListener("click", function () { if (can) src.invoke(item, "RemoveCommand"); });
-        chip.appendChild(rm);
+        chip.appendChild(K.commandButton(src, rm, macro, "TriggerInputItems.Remove", { Index: at, Label: item.Label }));
         return chip;
     }
 
@@ -2946,7 +2945,7 @@
             var items = K.list(macro.TriggerInputItems).filter(function (it) { return it && typeof it === "object"; });
             items.forEach(function (it, i) {
                 if (i > 0) lead.push(h("span", "macros-and", SW.Pad_Formula_Status_And));
-                lead.push(inputChip(isrc, it));
+                lead.push(inputChip(isrc, macro, it, i));
                 inputSettings(isrc, it, settings);
             });
             lead.forEach(function (n) { inputs.insertBefore(n, notSet); });
