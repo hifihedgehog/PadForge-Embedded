@@ -55,6 +55,9 @@ public sealed partial class PageRoot
         // id and problem (ManageProfilesDialog.xaml 59-85).
         gw.Only[typeof(ManageProfilesDialog)] = ManageProfilesDialog.PageMembers;
         gw.Only[typeof(ManageProfilesDialog.ImportedProfileRow)] = new[] { "Id", "Name", "Problem" };
+        // A connected device's row: its name and the line under it (28-39).
+        // What HIDMaestro read of the device stays on the box.
+        gw.Only[typeof(ManageProfilesDialog.DeviceRow)] = new[] { "DisplayName", "DetailLine" };
         // Import from File... (104-106) with a file the page posted first,
         // marked for an open dialog (PageServer.cs, OpenHeader), since the
         // dialog offers All Files (ManageProfilesDialog.xaml.cs 190-196).
@@ -87,13 +90,29 @@ public sealed partial class PageRoot
         {
             if (RowOf(a, ids) is { } row) ((ManageProfilesDialog)o).DeleteRow(row);
         });
+        // The connected devices' picker (113-116): its list opening, which
+        // reads the devices again, with no arg, and a pick, with arg
+        // { "$ref": row }.
+        Add(gw, typeof(ManageProfilesDialog), "DeviceList_DropDownOpened", (o, _, _) =>
+            ((ManageProfilesDialog)o).OpenDeviceList());
+        Add(gw, typeof(ManageProfilesDialog), "DeviceList_SelectionChanged", (o, a, ids) =>
+        {
+            if (Referenced(a, ids) is ManageProfilesDialog.DeviceRow row) ((ManageProfilesDialog)o).PickDevice(row);
+        });
+        // Import (117-119), which makes a preset of the picked device. No arg.
+        Add(gw, typeof(ManageProfilesDialog), "ImportButton_Click", (o, _, _) =>
+            ((ManageProfilesDialog)o).ImportDevice());
         // Close, and Escape, since Close is IsCancel (40-42). No arg.
         Add(gw, typeof(ManageProfilesDialog), "CloseButton_Click", (o, _, _) =>
             ((ManageProfilesDialog)o).PressClose());
     }
 
     static ManageProfilesDialog.ImportedProfileRow RowOf(JsonElement a, ObjectIds ids) =>
+        Referenced(a, ids) as ManageProfilesDialog.ImportedProfileRow;
+
+    /// <summary>The object an arg of { "$ref": id } names, or null.</summary>
+    static object Referenced(JsonElement a, ObjectIds ids) =>
         a.ValueKind == JsonValueKind.Object && a.TryGetProperty("$ref", out var r) && r.ValueKind == JsonValueKind.Number
-            ? ids.Find(r.GetInt64()) as ManageProfilesDialog.ImportedProfileRow
+            ? ids.Find(r.GetInt64())
             : null;
 }

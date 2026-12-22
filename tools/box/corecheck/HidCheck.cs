@@ -1,0 +1,75 @@
+extern alias padforge;
+
+// CoreCheck --hid SDL_LIBRARY [FILE...]: the connected HID devices as
+// Controller Presets reads them (model/shims/BoundaryHidExtract.cs), in a
+// process readied as the box readies its own (BoxCore.Prepare). It lists them,
+// makes a preset of each as the dialog's Import does
+// (ManageProfilesDialog.xaml.cs 350-351) and stores none. For each it prints
+// the ids, the usage, the names, the bus, and whether the preset's ids are the
+// kernel's own, whether its descriptor is the kernel's own byte for byte, and
+// what HIDMaestro says of it. A device with several top-level collections has
+// a line for each, whose descriptor is a part of the kernel's. Each FILE is a
+// raw report descriptor, whose top-level collections it prints as their page,
+// usage and bytes. It opens no device.
+using System.Text.Json.Nodes;
+using PadForge.Services;
+using Extractor = padforge::HIDMaestro.HMDeviceExtractor;
+
+static class HidCheck
+{
+    internal static int Run(string[] args)
+    {
+        if (args.Length < 2)
+        {
+            Console.WriteLine("usage: CoreCheck --hid SDL_LIBRARY [FILE...]");
+            return 2;
+        }
+        string sdl = Path.GetFullPath(args[1]);
+        string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
+        BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine);
+        for (int i = 2; i < args.Length; i++)
+        {
+            var parts = Extractor.Collections(File.ReadAllBytes(args[i]));
+            Console.WriteLine("FILE " + args[i] + " collections " + parts.Count);
+            foreach (var p in parts)
+                Console.WriteLine("PART " + p.Page.ToString("x4") + ":" + p.Usage.ToString("x4") + " " + Convert.ToHexString(p.Bytes).ToLowerInvariant());
+        }
+        if (args.Length > 2) return 0;
+
+        int wrong = 0;
+        var devices = Extractor.ListDevices();
+        Console.WriteLine("HID devices " + devices.Count);
+        foreach (var d in devices)
+        {
+            string node = d.DevicePath.Split('&')[0];
+            string folder = "/sys/class/hidraw/" + Path.GetFileName(node) + "/device/";
+            string line = d.DevicePath + " " + d.VendorId.ToString("X4") + ":" + d.ProductId.ToString("X4")
+                + " usage " + d.TopLevelUsagePage.ToString("x4") + ":" + d.TopLevelUsage.ToString("x4")
+                + " product \"" + d.ProductString + "\" maker \"" + d.ManufacturerString + "\"";
+            try
+            {
+                byte[] real = File.ReadAllBytes(folder + "report_descriptor");
+                // HID_ID=bus:vendor:product, in hex (drivers/hid/hid-core.c).
+                var ids = File.ReadAllLines(folder + "uevent").First(l => l.StartsWith("HID_ID=", StringComparison.Ordinal)).Substring(7).Split(':');
+                var prepared = SettingsService.PrepareUserProfile(Extractor.ToJson(Extractor.Extract(d)));
+                var root = JsonNode.Parse(prepared.Json).AsObject();
+                bool idsHold = Hex(root["vid"]) == Convert.ToInt32(ids[1], 16) && Hex(root["pid"]) == Convert.ToInt32(ids[2], 16);
+                byte[] made = Convert.FromHexString(root["descriptor"].GetValue<string>());
+                bool whole = made.AsSpan().SequenceEqual(real);
+                if (!idsHold) wrong++;
+                Console.WriteLine("HID " + line + " bus " + root["connection"] + " | id " + prepared.Id + " type " + root["type"]
+                    + " ids " + (idsHold ? "the kernel's" : "DIFFER") + " descriptor " + made.Length + " of " + real.Length
+                    + (whole ? " bytes, the kernel's own" : " bytes, a part") + " | " + (prepared.Problem ?? "HIDMaestro takes it"));
+            }
+            catch (Exception e)
+            {
+                wrong++;
+                Console.WriteLine("HID " + line + " | " + e.GetType().Name + ": " + e.Message);
+            }
+        }
+        Console.WriteLine("RESULT " + (wrong == 0 ? "each preset's ids are the kernel's" : wrong + " devices went wrong"));
+        return wrong == 0 ? 0 : 1;
+    }
+
+    static int Hex(JsonNode value) => Convert.ToInt32(value.GetValue<string>(), 16);
+}
