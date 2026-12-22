@@ -100,7 +100,11 @@
             check("the foot holds Close alone (38-44)", foot.length === 1 && foot[0].textContent === "Close");
             check("Import from File" + ELLIPSIS + " holds the focus, as Loaded gives it (96)", document.activeElement === importBtn()
                 && importBtn().textContent === "Import from File" + ELLIPSIS);
-            check("no part for a connected controller is drawn (109-120)", !f.querySelector("select, .ui-combo"));
+            var heads = Array.prototype.map.call(f.querySelectorAll(".pr-dlg-head3"), function (x) { return x.textContent; });
+            var picker = f.querySelector(".ui-combo.mp-device"), go = f.querySelector(".mp-device-import");
+            check("the part for a connected controller is drawn: its heading, its picker and Import (109-120)",
+                heads.indexOf("Import from a Connected Device") >= 0 && !!picker && picker.getAttribute("aria-label") === "Import from a Connected Device"
+                && !!go && go.textContent === "Import" && Math.round(go.getBoundingClientRect().left - picker.getBoundingClientRect().right) === 10, heads);
             check("the heading and list show while the box holds a preset (139)", (count0 > 0) === !f.querySelector(".mp-block").hidden);
             check("the page under the dialog takes no press", !!document.querySelector(".pm-ext-card").closest("[inert]"));
             await B.press(importBtn(), "Escape", "Import from File" + ELLIPSIS);

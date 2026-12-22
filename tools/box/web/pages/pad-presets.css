@@ -70,10 +70,22 @@
     color: var(--ButtonForegroundPressed);
 }
 .mp-dialog .ui-button.mp-small:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
-/* Import from File (104-106): DialogButton (Dialogs.xaml 32-39), 36 tall
-   at the least with 16 at its sides, corners 6 and its words at 14. */
+/* Import from File (104-106) and Import (117-119): DialogButton
+   (Dialogs.xaml 32-39), 36 tall at the least with 16 at its sides, corners
+   6 and its words at 14. */
 .mp-dialog .ui-button.mp-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
-/* StatusText (122-123): 8 under Import from File's row, 13 in the
+/* The connected devices' picker (113-116): DialogSelect (Dialogs.xaml
+   180-187), 34 tall at the least with corners 6, which fills the row
+   (SettingRow.Fills), and Import 10 after it (117). */
+.mp-dialog .ui-combo.mp-device { flex: 1 1 auto; min-width: 0; min-height: 34px; border-radius: 6px; }
+.mp-dialog .ui-button.mp-device-import { flex: none; margin-inline-start: 10px; }
+/* A device in the picker's list (DeviceInList, 31-38): its name over the
+   line with its ids, 13 in the tertiary text, each digit as wide as the
+   next, the two 2 in from the item's top and foot, each line on the face's
+   own spacing. */
+.mp-device-look { margin: 2px 0; line-height: normal; }
+.mp-device-detail { color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* StatusText (122-123): 8 under the devices' row, 13 in the
    secondary text and wrapping. An empty TextBlock keeps its line. */
 .mp-status {
     min-height: 1lh;
