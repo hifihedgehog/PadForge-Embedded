@@ -205,6 +205,7 @@
     .join-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .join-row .ui-field { flex: 1 1 160px; min-width: 0; }
     main > #problem { margin-top: 12px; }
+    #no-code { margin-bottom: 16px; }
     /* The hand-over stands right under the title, whose letters reach below
        their line in some scripts. */
     .handover { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
@@ -220,6 +221,10 @@
     <p class="lead" id="lead" data-word="Box_SetUp_Lead">Choose the network PadForge joins.</p>
 
     <section id="pick">
+        <div class="ui-infobar" id="no-code" role="status" hidden>
+            <span id="no-code-icon"></span>
+            <div class="ui-infobar-text" data-word="Box_SetUp_NoCode">The access code will not show here until you switch PadForge&rsquo;s device off and on, then open this page again.</div>
+        </div>
         <div class="net-list" id="networks" role="list"></div>
         <p class="lead" id="none" data-word="Box_SetUp_None" hidden>No Wi-Fi networks found. Move the device PadForge runs on closer to your router and restart it.</p>
         <form class="join" id="join" hidden autocomplete="off">
@@ -245,10 +250,11 @@
             </div>
             <button type="button" class="ui-button" id="copy"></button>
         </div>
-        <div class="ui-card" id="code-card">
+        <div class="ui-card">
             <div class="ui-card-head">
                 <div class="label" data-word="Dashboard_WebAccessCode">Access Code</div>
-                <div class="code"><bdi dir="ltr" id="code"></bdi></div>
+                <div class="code" id="code-line"><bdi dir="ltr" id="code"></bdi></div>
+                <div class="ui-card-header" id="code-none" data-word="Box_SetUp_NoCode" hidden>The access code will not show here until you switch PadForge&rsquo;s device off and on, then open this page again.</div>
             </div>
         </div>
         <p class="lead" id="handover-after"></p>
@@ -325,12 +331,14 @@
     var pick = document.getElementById("pick");
     var lead = document.getElementById("lead");
     var handover = document.getElementById("handover");
+    var noCode = document.getElementById("no-code");
     var picked = null, joined = null, polling = 0;
 
     // InfoBar's severity icons, filled, as the page's controls.js puts
     // them in front (SEVERITY): DismissCircle for an error, Info otherwise.
     document.getElementById("problem-icon").replaceWith(symbol("DismissCircle24", 16));
     document.getElementById("handover-icon").replaceWith(symbol("Info24", 16));
+    document.getElementById("no-code-icon").replaceWith(symbol("Info24", 16));
     reveal.appendChild(symbol("Eye24", 14));
     reveal.setAttribute("aria-label", word("Box_SetUp_ShowPassword", "Show password"));
     password.placeholder = word("RemoteLink_PasswordLabel", "Password");
@@ -429,7 +437,19 @@
         });
     }
 
+    // The state says whether a join's answer will carry the access code
+    // (givesCode). When it will not, the sentence that says how to get the
+    // code stands over the list. It is asked first, so the sentence moves no
+    // row that is already drawn.
     function load() {
+        fetch("/setup/state", { cache: "no-store" }).then(function (r) {
+            return r.ok ? r.json() : null;
+        }).then(function (s) {
+            noCode.hidden = !s || s.givesCode !== false;
+        }).then(loadNetworks, loadNetworks);
+    }
+
+    function loadNetworks() {
         fetch("/setup/networks", { cache: "no-store" }).then(function (r) {
             if (!r.ok) throw new Error(String(r.status));
             return r.json();
@@ -479,9 +499,9 @@
     });
 
     // The join's answer comes before the box leaves this network, so the
-    // code and the address to open next stay on this page from here on.
-    // Once the code has opened the box's page, the answer
-    // carries no code, and the code's card stays hidden.
+    // code and the address to open next stay on this page from here on. An
+    // answer without the code puts the sentence that says how to get it in
+    // the code's place.
     function handOver(net, a) {
         joined = net;
         pick.hidden = true;
@@ -490,7 +510,8 @@
             word("Box_SetUp_Joining_Format", "PadForge is joining {0}. Put this phone on {0}, then open this address."), net.ssid);
         document.getElementById("address").textContent = a.address;
         document.getElementById("code").textContent = a.code || "";
-        document.getElementById("code-card").hidden = !a.code;
+        document.getElementById("code-line").hidden = !a.code;
+        document.getElementById("code-none").hidden = !!a.code;
         tell(document.getElementById("handover-after"),
             word("Box_SetUp_ComesBack_Format", "If PadForge cannot join {0}, this network comes back, and this page says why."), net.ssid);
         handover.hidden = false;
