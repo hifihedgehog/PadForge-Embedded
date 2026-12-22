@@ -45,6 +45,20 @@ SkiaSharp and Skia
   them, are SkiaSharp/THIRD-PARTY-NOTICES.txt beside this file. Both come
   from the package the program was built with.
 
+HarfBuzzSharp and HarfBuzz
+  https://github.com/mono/SkiaSharp
+  https://github.com/harfbuzz/harfbuzz
+  What joins and places the letters of the scripts that need it on a
+  device's screen, unmodified, as HarfBuzzSharp.dll and libHarfBuzzSharp.so
+  in the program's folder. libHarfBuzzSharp.so is HarfBuzz, built for Linux
+  by the SkiaSharp project.
+  Copyright (c) 2015-2016 Xamarin, Inc.
+  Copyright (c) 2017-2018 Microsoft Corporation.
+  Licensed under the MIT License, whose text is HarfBuzzSharp/LICENSE.txt
+  beside this file. HarfBuzz is under the "Old MIT" license, whose text and
+  copyright lines are in HarfBuzzSharp/THIRD-PARTY-NOTICES.txt beside this
+  file. Both come from the package the program was built with.
+
 Selawik
   https://github.com/microsoft/Selawik
   The font the box draws device screen text in where PadForge names Segoe

@@ -40,10 +40,10 @@
 # PadForge.App.csproj), NOTICES, .NET's LICENSE.TXT and
 # THIRD-PARTY-NOTICES.TXT from the runtime pack the build used, and
 # Tmds.DBus.Protocol's COPYING from the clone in ../sources/Tmds.DBus
-# at the release tag of the version the build used, and SkiaSharp's
-# LICENSE.txt and THIRD-PARTY-NOTICES.txt from the package of its native
-# library for Linux the build used. The three versions are read from the
-# build's deps.json. Selawik's LICENSE.txt comes from the clone in
+# at the release tag of the version the build used, and SkiaSharp's and
+# HarfBuzzSharp's LICENSE.txt and THIRD-PARTY-NOTICES.txt from the packages
+# of their native libraries for Linux the build used. The four versions are
+# read from the build's deps.json. Selawik's LICENSE.txt comes from the clone in
 # ../sources/Selawik, for the font the program's folder carries, and
 # FFmpeg's COPYING.LGPLv2.1 from the clone in ../sources/FFmpeg at the
 # commit build-libboxsound.sh builds.
@@ -167,13 +167,17 @@ deps="$C/work-payload/out/CoreCheck.deps.json"
 rt="$(sed -n 's|.*"runtimepack\.Microsoft\.NETCore\.App\.Runtime\.linux-arm64/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
 td="$(sed -n 's|.*"Tmds\.DBus\.Protocol/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
 sk="$(sed -n 's|.*"SkiaSharp\.NativeAssets\.Linux\.NoDependencies/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
-if [ -z "$rt" ] || [ -z "$td" ] || [ -z "$sk" ]; then
-    echo "$deps names no .NET runtime pack, no Tmds.DBus.Protocol or no SkiaSharp, no payload made"; exit 1
+hb="$(sed -n 's|.*"HarfBuzzSharp\.NativeAssets\.Linux/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
+if [ -z "$rt" ] || [ -z "$td" ] || [ -z "$sk" ] || [ -z "$hb" ]; then
+    echo "$deps names no .NET runtime pack, no Tmds.DBus.Protocol, no SkiaSharp or no HarfBuzzSharp, no payload made"; exit 1
 fi
 skia="${NUGET_PACKAGES:-$HOME/.nuget/packages}/skiasharp.nativeassets.linux.nodependencies/$sk"
-if [ ! -f "$skia/LICENSE.txt" ] || [ ! -f "$skia/THIRD-PARTY-NOTICES.txt" ]; then
-    echo "$skia holds no LICENSE.txt or THIRD-PARTY-NOTICES.txt, no payload made"; exit 1
-fi
+harfbuzz="${NUGET_PACKAGES:-$HOME/.nuget/packages}/harfbuzzsharp.nativeassets.linux/$hb"
+for d in "$skia" "$harfbuzz"; do
+    if [ ! -f "$d/LICENSE.txt" ] || [ ! -f "$d/THIRD-PARTY-NOTICES.txt" ]; then
+        echo "$d holds no LICENSE.txt or THIRD-PARTY-NOTICES.txt, no payload made"; exit 1
+    fi
+done
 pack="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.linux-arm64/$rt"
 nettag="$(sed -n 's|.*<DotnetTag>\(.*\)</DotnetTag>.*|\1|p' "$repo/tools/box/httplistener/BoxHttpListener.csproj")"
 netsrc="${SOURCES:-$repo/../sources}/dotnet-dotnet-$nettag"
@@ -190,12 +194,13 @@ fi
 if ! git -C "$tmds" cat-file -e "rel/$td:COPYING" 2> /dev/null; then
     echo "$tmds has no COPYING at rel/$td, no payload made"; exit 1
 fi
-mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/Selawik" "$p/notices/FFmpeg"
+mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/HarfBuzzSharp" "$p/notices/Selawik" "$p/notices/FFmpeg"
 cp "$C/pf/LICENSE" "$p/notices/LICENSE"
 cp "$here/NOTICES" "$p/notices/NOTICES"
 cp "$pack/LICENSE.TXT" "$pack/THIRD-PARTY-NOTICES.TXT" "$p/notices/dotnet/"
 git -C "$tmds" show "rel/$td:COPYING" > "$p/notices/Tmds.DBus/COPYING"
 cp "$skia/LICENSE.txt" "$skia/THIRD-PARTY-NOTICES.txt" "$p/notices/SkiaSharp/"
+cp "$harfbuzz/LICENSE.txt" "$harfbuzz/THIRD-PARTY-NOTICES.txt" "$p/notices/HarfBuzzSharp/"
 cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
 git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv2.1"
 {
@@ -213,6 +218,7 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
     echo "HTTP listener dotnet/dotnet ${netc:0:10}"
     echo "Tmds.DBus.Protocol $td"
     echo "SkiaSharp $sk"
+    echo "HarfBuzzSharp $hb"
     echo "libvosk $(sha256sum "$p/app/libvosk.so" | cut -c1-16)"
     echo "speech model $(sha256sum "$inputs/vosk/$voicepack" | cut -c1-16)"
     echo "libboxsound $(sha256sum "$p/app/libboxsound.so" | cut -c1-16), FFmpeg ${ffc:0:10}"

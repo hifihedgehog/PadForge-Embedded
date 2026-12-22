@@ -10,6 +10,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Media;
@@ -178,6 +179,104 @@ static class PictureFrames
         "Xbox Series X Controller, DualSense Wireless Controller, Pro Controller",
         "Supercalifragilisticexpialidocious", "",
     };
+
+    /// <summary>A short profile name in each script PadForge's languages
+    /// write in (Languages.tsv), as those screens draw it: the words are
+    /// Strings.*.resx's Profiles_New for the language named, and Yoruba's is
+    /// its Common_Start, whose tones are combining marks. PadForge has no
+    /// Hebrew, so that one is the same words in Hebrew. The last ones mix a
+    /// script with Latin, digits and brackets, join with a zero-width
+    /// non-joiner, open and close Japanese quotes, and spell accents as
+    /// combining marks.</summary>
+    internal static readonly (string Name, string Text)[] ScriptSamples =
+    {
+        ("el", "\u039D\u03AD\u03BF \u03C0\u03C1\u03BF\u03C6\u03AF\u03BB"),
+        ("ru", "\u041D\u043E\u0432\u044B\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C"),
+        ("vi", "H\u1ED3 s\u01A1 m\u1EDBi"),
+        ("yo", "B\u1EB9\u0300r\u1EB9\u0300"),
+        ("he", "\u05E4\u05E8\u05D5\u05E4\u05D9\u05DC \u05D7\u05D3\u05E9"),
+        ("hy", "\u0546\u0578\u0580 \u057A\u0580\u0578\u0586\u056B\u056C"),
+        ("ka", "\u10D0\u10EE\u10D0\u10DA\u10D8 \u10DE\u10E0\u10DD\u10E4\u10D8\u10DA\u10D8"),
+        ("am", "\u12A0\u12F2\u1235 \u1218\u1308\u1208\u132B"),
+        ("ar", "\u0645\u0644\u0641 \u062A\u0639\u0631\u064A\u0641 \u062C\u062F\u064A\u062F"),
+        ("fa", "\u067E\u0631\u0648\u0641\u0627\u06CC\u0644 \u062C\u062F\u06CC\u062F"),
+        ("ur", "\u0646\u06CC\u0627 \u067E\u0631\u0648\u0641\u0627\u0626\u0644"),
+        ("ckb", "\u067E\u0631\u06C6\u0641\u0627\u06CC\u0644\u06CC \u0646\u0648\u06CE"),
+        ("hi", "\u0928\u0908 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932"),
+        ("mr", "\u0928\u0935\u0940\u0928 \u092A\u094D\u0930\u094B\u092B\u093E\u0907\u0932"),
+        ("ne", "\u0928\u092F\u093E\u0901 \u092A\u094D\u0930\u094B\u092B\u093E\u0907\u0932"),
+        ("bn", "\u09A8\u09A4\u09C1\u09A8 \u09AA\u09CD\u09B0\u09CB\u09AB\u09BE\u0987\u09B2"),
+        ("gu", "\u0AA8\u0AB5\u0AC0 \u0AAA\u0ACD\u0AB0\u0ACB\u0AAB\u0ABE\u0A87\u0AB2"),
+        ("te", "\u0C15\u0C4A\u0C24\u0C4D\u0C24 \u0C2A\u0C4D\u0C30\u0C4A\u0C2B\u0C48\u0C32\u0C4D"),
+        ("ta", "\u0BAA\u0BC1\u0BA4\u0BBF\u0BAF \u0B9A\u0BC1\u0BAF\u0BB5\u0BBF\u0BB5\u0BB0\u0BAE\u0BCD"),
+        ("kn", "\u0CB9\u0CCA\u0CB8 \u0CAA\u0CCD\u0CB0\u0CCA\u0CAB\u0CC8\u0CB2\u0CCD"),
+        ("ml", "\u0D2A\u0D41\u0D24\u0D3F\u0D2F \u0D2A\u0D4D\u0D30\u0D4A\u0D2B\u0D48\u0D7D"),
+        ("si", "\u0DB1\u0DC0 \u0DB4\u0DD0\u0DAD\u0DD2\u0D9A\u0DA9"),
+        ("th", "\u0E42\u0E1B\u0E23\u0E44\u0E1F\u0E25\u0E4C\u0E43\u0E2B\u0E21\u0E48"),
+        ("lo", "\u0EC2\u0E9B\u0EA3\u0EC4\u0E9F\u0EA5\u0ECC\u0EC3\u0EDD\u0EC8"),
+        ("km", "\u1794\u17D2\u179A\u17BC\u17A0\u17D2\u179C\u17B6\u179B\u17CB\u1790\u17D2\u1798\u17B8"),
+        ("my", "\u1015\u101B\u102D\u102F\u1016\u102D\u102F\u1004\u103A\u1021\u101E\u1005\u103A"),
+        ("ko", "\uC0C8 \uD504\uB85C\uD544"),
+        ("ja", "\u65B0\u898F\u30D7\u30ED\u30D5\u30A1\u30A4\u30EB"),
+        ("zh-Hans", "\u65B0\u5EFA\u914D\u7F6E\u6587\u4EF6"),
+        ("zh-Hant", "\u65B0\u589E\u8A2D\u5B9A\u6A94"),
+        ("fa-default", "\u067E\u06CC\u0634\u200C\u0641\u0631\u0636"),
+        ("mixed-el", "Halo \u03A0\u03C1\u03BF\u03C6\u03AF\u03BB 3"),
+        ("mixed-ar", "Halo \u0645\u0644\u0641 \u0627\u0644\u062A\u0639\u0631\u064A\u0641 12"),
+        ("mixed-he", "DualSense \u05E4\u05E8\u05D5\u05E4\u05D9\u05DC \u05D7\u05D3\u05E9 (2)"),
+        ("mixed-hi", "Halo \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 3"),
+        ("mixed-ja", "Halo \u30D7\u30ED\u30D5\u30A1\u30A4\u30EB 3"),
+        ("quoted-ja", "\u300C\u30D7\u30ED\u30D5\u30A1\u30A4\u30EB\u300D\u3001\u30C7\u30D5\u30A9\u30EB\u30C8\u3002"),
+        ("combining", "Cafe\u0301 Zu\u0308rich"),
+    };
+
+    /// <summary>Names with a number under the languages whose digits WPF
+    /// changes, Arabic's and Persian's after an Arabic letter and Burmese's
+    /// everywhere, and under Khmer, whose digits it leaves alone.</summary>
+    internal static readonly (string Name, string Culture, string Text)[] DigitSamples =
+    {
+        ("digits-ar", "ar", "Halo 3 \u0645\u0644\u0641 12"),
+        ("digits-fa", "fa", "\u067E\u0631\u0648\u0641\u0627\u06CC\u0644 45.6%"),
+        ("digits-my", "my", "Halo 370"),
+        ("digits-km", "km", "Halo 1.5"),
+    };
+
+    /// <summary>The script samples fitted into each screen as Texts fits
+    /// its own, and a line of each at 100 beside "Hg", whose lengths say
+    /// whether a script changes the line's height or baseline.</summary>
+    internal static void Scripts(FontFamily face, string outDir)
+    {
+        var screens = new (string Name, int Width, int Height, bool Mono)[]
+        {
+            ("mono", 160, 43, true), ("color", 320, 240, false), ("arx", 480, 320, false), ("flydigi", 160, 80, false), ("vmu", 48, 32, true),
+        };
+        var language = CultureInfo.CurrentUICulture;
+        foreach (var (name, culture, text) in ScriptSamples.Select(s => (s.Name, language.Name, s.Text)).Concat(DigitSamples))
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            foreach (var s in screens)
+            {
+                byte[] px = ScreenText(text, face, s.Width, s.Height, s.Mono, out FormattedText fitted, out double size);
+                byte field = s.Mono ? (byte)255 : (byte)0;
+                int ink = 0;
+                for (int i = 0; i < px.Length; i += 4) if (px[i] != field || px[i + 1] != field || px[i + 2] != field) ink++;
+                if (outDir != null)
+                {
+                    using var f = File.Create(Path.Combine(outDir, "script-" + name + "-" + s.Name + ".bgra"));
+                    f.Write(BitConverter.GetBytes(s.Width));
+                    f.Write(BitConverter.GetBytes(s.Height));
+                    f.Write(px);
+                }
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"script {name} {s.Name} size {size} w {fitted.Width:F3} h {fitted.Height:F3} min {fitted.MinWidth:F3} base {fitted.Baseline:F3} ink {ink}"));
+            }
+            var line = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                new Typeface(face, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 100, Brushes.Black, 1.0);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"script {name} line at 100: h {line.Height:F3} base {line.Baseline:F3} w {line.Width:F3} min {line.MinWidth:F3}"));
+        }
+        CultureInfo.CurrentUICulture = language;
+    }
 
     /// <summary>KeyboardScreenRenderer.FitText (65-92) with the face given,
     /// and the size it picked.</summary>
