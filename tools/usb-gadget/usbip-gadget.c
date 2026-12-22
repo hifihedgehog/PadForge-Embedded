@@ -1821,6 +1821,38 @@ static void reroute_wait(void)
     pthread_mutex_unlock(&reroute_lock);
 }
 
+/* The lines an OUT endpoint's reports have in the log. A game sends a rumble
+   or a wheel's force up to 1,000 times a second for hours, and the log is
+   kept on the card. So an endpoint has OUT_LINES lines to spend, one on each
+   report, and gets one back each second. The next report with a line tells
+   how many went without. PadForge keeps such reports out of its own
+   diagnostics too, since a rumble pushed out the lines they are kept for
+   (HMaestroVirtualController.cs 1923-1926). */
+#define OUT_LINES 200
+struct out_lines {
+    int left;
+    unsigned untold;
+    long long since;
+};
+
+static void out_line(struct out_lines *l, const char *what, const uint8_t *b, size_t n)
+{
+    long long seconds = (now_ns() - l->since) / 1000000000LL;
+    if (seconds > 0) {
+        l->since += seconds * 1000000000LL;
+        l->left = seconds < OUT_LINES - l->left ? l->left + (int)seconds : OUT_LINES;
+    }
+    if (!l->left) {
+        l->untold++;
+        return;
+    }
+    l->left--;
+    if (l->untold)
+        printf("%.6f %s: %u reports without a line\n", now_s(), what, l->untold);
+    l->untold = 0;
+    hexline(what, b, n);
+}
+
 static void *out_loop(void *arg)
 {
     struct endpoint *e = arg;
@@ -1841,6 +1873,8 @@ static void *out_loop(void *arg)
        numbered report's first byte is its ID (hid-core.c 1891-1892, which
        usbhid's OUT queue fills at usbhid/hid-core.c 545). */
     int as_set_report = pid.iface >= 0 && e->m == pid.m && e->miface == pid.iface && pid.ids;
+    struct out_lines lines = { OUT_LINES, 0, now_ns() };
+    unsigned errors = 0;
     snprintf(what, sizeof what, "out 0x%02x", e->addr);
     if (as_set_report)
         printf("%.6f %s: interface %d's reports go to the device as SET_REPORT(Output)\n", now_s(), what, e->iface);
@@ -1860,7 +1894,7 @@ static void *out_loop(void *arg)
         int status = 0, rerouted = as_set_report && n > 0;
         if (rerouted)
             reroute_add(1);
-        hexline(what, r.data, (size_t)n);
+        out_line(&lines, what, r.data, (size_t)n);
         if (e->m->midi)
             continue; /* what the host sends a MIDI function is dropped */
         /* The four motor levels of a GIP gamepad's rumble command go from 0
@@ -1891,9 +1925,11 @@ static void *out_loop(void *arg)
             reroute_add(-1);
         if (waited < 0)
             break;
-        if (status != 0)
+        if (status != 0 && errors++ < 8)
             printf("%.6f %s: the device answered %d\n", now_s(), what, status);
     }
+    if (lines.untold)
+        printf("%.6f %s: %u reports without a line\n", now_s(), what, lines.untold);
     return NULL;
 }
 
