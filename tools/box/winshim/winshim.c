@@ -1976,7 +1976,8 @@ struct hookcall
     int abandoned; /* its caller stopped waiting, so the hook's thread frees it */
 };
 
-/* One evdev node: a keyboard, a mouse or both. */
+/* One evdev node: a keyboard, a mouse, both, or a precision touchpad. */
+struct pad;
 struct node
 {
     struct node *next;
@@ -1998,6 +1999,7 @@ struct node
     int no_mirror;         /* the copy could not be made, so it is not tried again */
     int grabbed, draining; /* the grab, and the read of what came before it */
     uint8_t mirror_keys[KEY_CNT / 8]; /* the keys the copy has down */
+    struct pad *pad;       /* a precision touchpad's pointer, or NULL */
 };
 
 static pthread_mutex_t ui = PTHREAD_MUTEX_INITIALIZER;
@@ -5814,8 +5816,14 @@ static void resync(struct node *d)
    2433-2451), and 0 its break (event-codes.rst 120-128). A grabbed node's
    copy is given the event unless a hook held it back. Caller holds ui,
    which a hook's call drops. */
+static void pad_event(struct node *d, const struct input_event *ev);
+
 static void node_event(struct node *d, const struct input_event *ev)
 {
+    if (d->pad) {
+        pad_event(d, ev);
+        return;
+    }
     if (d->dropping) {
         if (ev->type == EV_SYN && ev->code == SYN_REPORT) {
             d->dropping = 0;
@@ -6135,6 +6143,7 @@ static WCHAR *device_path(const struct input_id *id, const char *uniq, const cha
 
 static void free_node(struct node *d)
 {
+    free(d->pad);
     free(d->keyboard_path);
     free(d->mouse_path);
     free(d->product);
@@ -6241,7 +6250,13 @@ static int make_mirror(int fd)
     return u;
 }
 
-/* Opens and lists an event node that is a keyboard or a mouse. A node that
+static struct pad *pad_of(int fd, const char *name);
+static void pad_leaves(struct node *d);
+static int pad_wait(void);
+static void pad_ticks(void);
+
+/* Opens and lists an event node that is a keyboard or a mouse, or that is a
+   precision touchpad, which is read for its pointer alone. A node that
    cannot be opened yet is tried again at its next IN_ATTRIB, as SDL waits
    for udev to set its permissions (SDL_sysjoystick.c 718-757). It is opened
    for writing as well when it can be, so the lights the console sets on its
@@ -6277,14 +6292,16 @@ static void add_node(const char *name)
         return;
     }
     classify(fd, d);
-    if (!d->keyboard && !d->mouse) {
+    if (!d->keyboard && !d->mouse)
+        d->pad = pad_of(fd, name);
+    if (!d->keyboard && !d->mouse && !d->pad) {
         close(fd);
         free(d);
         return;
     }
     d->fd = fd;
     d->mirror = -1;
-    d->grabbable = !joystick_like(fd);
+    d->grabbable = !d->pad && !joystick_like(fd);
     strcpy(d->name, name);
     struct input_id id;
     memset(&id, 0, sizeof id);
@@ -6361,6 +6378,8 @@ static void add_node(const char *name)
    ui. */
 static void remove_node(struct node *d)
 {
+    if (d->pad)
+        pad_leaves(d);
     for (unsigned code = 0; code < 256; code++)
         if (d->held_vk[code])
             update_key(d->held_vk[code], 0);
@@ -6578,7 +6597,7 @@ static void *reader(void *arg)
     (void)arg;
     struct epoll_event ready[16];
     for (;;) {
-        int n = epoll_wait(reader_epoll, ready, 16, -1);
+        int n = epoll_wait(reader_epoll, ready, 16, pad_wait());
         if (n < 0) {
             if (errno == EINTR)
                 continue;
@@ -6605,6 +6624,7 @@ static void *reader(void *arg)
                 read_node(id);
             }
         }
+        pad_ticks();
     }
 }
 
@@ -6893,6 +6913,20 @@ static int listed_usage(uint16_t page, uint16_t usage)
     return page != 1 || (usage != 1 && usage != 2 && (usage < 4 || usage > 8));
 }
 
+/* A HID device's report descriptor from sysfs, at most SIZE bytes. Returns
+   its length, or 0. */
+static size_t sysfs_descriptor(const char *path, uint8_t *d, size_t size)
+{
+    size_t n = 0;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return 0;
+    for (ssize_t got; n < size && (got = read(fd, d + n, size - n)) > 0;)
+        n += (size_t)got;
+    close(fd);
+    return n;
+}
+
 /* Lists a hidraw node's collections. A node that cannot be read yet is
    tried again at its next IN_ATTRIB, as an event node is (add_node).
    Called on the reader thread, or by the start before that thread runs. */
@@ -6914,14 +6948,8 @@ static void add_hid_node(const char *name)
     if (hid_sysfs_at(path, &s) != 0)
         return;
     uint8_t whole[HID_MAX_DESCRIPTOR_SIZE], part[HID_MAX_DESCRIPTOR_SIZE];
-    size_t n = 0;
     snprintf(path, sizeof path, "%s/report_descriptor", s.folder);
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0)
-        return;
-    for (ssize_t got; n < sizeof whole && (got = read(fd, whole + n, sizeof whole - n)) > 0;)
-        n += (size_t)got;
-    close(fd);
+    size_t n = sysfs_descriptor(path, whole, sizeof whole);
     struct hid_layout *l = malloc(sizeof *l);
     int several = 0;
     if (!l || parse_layout(whole, n, l) != 0) {
@@ -7122,6 +7150,330 @@ static void read_hid(uint64_t id)
             pthread_mutex_unlock(&ui);
             return;
         }
+    }
+}
+
+/* ---- Raw Input: a precision touchpad's pointer ---- */
+
+/* Windows moves the pointer with a precision touchpad and clicks with its
+   presses and taps, and Raw Input carries that as mouse input with no
+   device (hDevice 0). PadForge turns the touchpad's mouse row to it
+   (InputManager.Step1.UpdateDevices.cs 681-715), so that row is where a
+   mapping finds the touchpad's click. The touchpad's own row has none
+   (MappingDisplayResolver.cs 2070-2077). The box has no such pointer, so
+   this gives its mouse input, read from the kernel's event node for the
+   touchpad.
+
+   The motion, the clicks and their timing are PadForge's, as it works them
+   out for a touchpad it reads alone "as Windows' pointer gave them"
+   (TouchpadPointer.cs, TouchpadMouse.cs and TouchpadMouseDevice.cs 14-22 in
+   the Engine and the app), with Windows' default touchpad settings
+   (TouchpadMouse.cs 14-15). Two-finger scrolling sends nothing: Windows
+   gives it to windows as messages, and thirty scrolls brought no Raw Input
+   wheel event (TouchpadMouse.cs 78-83). */
+#define PAD_SLOTS 16
+#define PAD_LEFT 1
+#define PAD_RIGHT 2
+#define PAD_MIDDLE 4
+/* TouchpadMouse.cs 61-76: the longest touch that is a tap and the most it
+   may move, how long a tap's left click is held for a drag to follow, and a
+   right click's hold. */
+#define PAD_TAP_MS 180
+#define PAD_TAP_MM 1.3
+#define PAD_DRAG_HOLD_MS 230
+#define PAD_CLICK_HOLD_MS 78
+
+struct pad
+{
+    int slot;      /* the one the next events are for */
+    int click_pad; /* its left button is the pad itself */
+    struct
+    {
+        int32_t id, x, y;                /* id is -1 with no finger there */
+        int32_t last_id, last_x, last_y; /* at the last frame */
+        int32_t start_x, start_y;        /* where the finger came down */
+    } touch[PAD_SLOTS];
+    int32_t min_x, min_y;
+    double units_x, units_y; /* touchpad units to a millimeter */
+    double width, height;    /* millimeters */
+    double rest_x, rest_y;   /* motion short of a whole count */
+    int down, sent;          /* its own buttons, and the mouse's as last sent */
+    /* The touch under way, from the first finger down to the last one up. */
+    int touching, pressed, moved, dragging, fingers;
+    int64_t since;
+    int press, tap, tap_may_drag; /* a press's button, a tap's */
+    int64_t tap_until;
+};
+
+static int64_t pad_now(void)
+{
+    return mono_ns() / 1000000;
+}
+
+/* The fingers and buttons the kernel has down now, at the start and after
+   SYN_DROPPED. */
+static void pad_read(int fd, struct pad *p)
+{
+    struct
+    {
+        uint32_t code;
+        int32_t value[PAD_SLOTS];
+    } id, x, y;
+    memset(&id, 0xFF, sizeof id);
+    memset(&x, 0, sizeof x);
+    memset(&y, 0, sizeof y);
+    id.code = ABS_MT_TRACKING_ID;
+    x.code = ABS_MT_POSITION_X;
+    y.code = ABS_MT_POSITION_Y;
+    int ok = ioctl(fd, EVIOCGMTSLOTS(sizeof id), &id) >= 0 && ioctl(fd, EVIOCGMTSLOTS(sizeof x), &x) >= 0 &&
+             ioctl(fd, EVIOCGMTSLOTS(sizeof y), &y) >= 0;
+    struct input_absinfo slot;
+    ok = ok && ioctl(fd, EVIOCGABS(ABS_MT_SLOT), &slot) >= 0;
+    p->slot = ok ? slot.value : 0;
+    for (int i = 0; i < PAD_SLOTS; i++) {
+        p->touch[i].id = ok && i <= slot.maximum ? id.value[i] : -1;
+        p->touch[i].x = x.value[i];
+        p->touch[i].y = y.value[i];
+    }
+    unsigned long keys[LONGS(KEY_CNT)];
+    memset(keys, 0, sizeof keys);
+    ioctl(fd, EVIOCGKEY(sizeof keys), keys);
+    p->down = (TEST_BIT(BTN_LEFT, keys) ? PAD_LEFT : 0) | (TEST_BIT(BTN_RIGHT, keys) ? PAD_RIGHT : 0) |
+              (TEST_BIT(BTN_MIDDLE, keys) ? PAD_MIDDLE : 0);
+}
+
+/* The pointer of an event node, or NULL when the node is not a precision
+   touchpad: a pointing touch surface whose HID device has a touchpad
+   collection (page 0x0D usage 5), the one Windows drives this way. A
+   controller's touchpad has none. The axes' resolution is in units to a
+   millimeter, and an axis with none takes the size PadForge assumes
+   (TouchpadPointer.cs 23-24 and 86-93). */
+static struct pad *pad_of(int fd, const char *name)
+{
+    unsigned long props[LONGS(INPUT_PROP_CNT)], abs[LONGS(ABS_CNT)];
+    memset(props, 0, sizeof props);
+    memset(abs, 0, sizeof abs);
+    ioctl(fd, EVIOCGPROP(sizeof props), props);
+    ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
+    struct input_absinfo x, y;
+    if (!TEST_BIT(INPUT_PROP_POINTER, props) || !TEST_BIT(ABS_MT_SLOT, abs) || !TEST_BIT(ABS_MT_TRACKING_ID, abs) ||
+        ioctl(fd, EVIOCGABS(ABS_MT_POSITION_X), &x) < 0 || ioctl(fd, EVIOCGABS(ABS_MT_POSITION_Y), &y) < 0)
+        return NULL;
+    char path[128];
+    snprintf(path, sizeof path, "/sys/class/input/%s/device/device/report_descriptor", name);
+    uint8_t whole[HID_MAX_DESCRIPTOR_SIZE], part[HID_MAX_DESCRIPTOR_SIZE];
+    size_t n = sysfs_descriptor(path, whole, sizeof whole);
+    struct hid_layout *l = malloc(sizeof *l);
+    int found = 0;
+    for (int number = 1; l && n && !found; number++) {
+        memcpy(part, whole, n);
+        size_t size = cut_collection(part, n, number);
+        if (!size)
+            break;
+        found = !parse_layout(part, size, l) && l->usage_page == 0x0D && l->usage == 0x05;
+    }
+    free(l);
+    struct pad *p = found ? calloc(1, sizeof *p) : NULL;
+    if (!p)
+        return NULL;
+    p->click_pad = (int)TEST_BIT(INPUT_PROP_BUTTONPAD, props);
+    int64_t range_x = (int64_t)x.maximum - x.minimum + 1, range_y = (int64_t)y.maximum - y.minimum + 1;
+    p->min_x = x.minimum;
+    p->min_y = y.minimum;
+    p->units_x = x.resolution > 0 ? x.resolution : range_x / 69 > 1 ? (double)(range_x / 69) : 1;
+    p->units_y = y.resolution > 0 ? y.resolution : range_y / 50 > 1 ? (double)(range_y / 50) : 1;
+    p->width = (double)(range_x - 1) / p->units_x;
+    p->height = (double)(range_y - 1) / p->units_y;
+    pad_read(fd, p);
+    for (int i = 0; i < PAD_SLOTS; i++)
+        p->touch[i].last_id = -1;
+    return p;
+}
+
+/* Which button a click-pad's press is (TouchpadMouse.cs PressButton,
+   Together and InRightButtonArea): right with two fingers together, middle
+   with three, right with one finger in the bottom right area, and left
+   otherwise. */
+static int pad_press(const struct pad *p, int fingers, int first, int second)
+{
+    double x = (p->touch[first].x - p->min_x) / p->units_x, y = (p->touch[first].y - p->min_y) / p->units_y;
+    if (fingers == 2) {
+        double x2 = (p->touch[second].x - p->min_x) / p->units_x, y2 = (p->touch[second].y - p->min_y) / p->units_y;
+        double across = x > x2 ? x - x2 : x2 - x, along = y > y2 ? y - y2 : y2 - y, bottom = p->height - 20;
+        if (across <= 40 && along <= 30 && (along <= 20 || p->height < 50 || (y > bottom) == (y2 > bottom)))
+            return PAD_RIGHT;
+        fingers = 1;
+    }
+    if (fingers >= 3)
+        return PAD_MIDDLE;
+    double top = p->height * 0.15 > 10 ? p->height - 10 : p->height * 0.85;
+    return fingers == 1 && y >= top && x > p->width * 0.5 ? PAD_RIGHT : PAD_LEFT;
+}
+
+/* The end of a touch (TouchpadMouse.cs End and Click): a short one that did
+   not press or move clicks, left with one finger and right with two. */
+static void pad_end(struct pad *p, int64_t now)
+{
+    int tap = !p->pressed && !p->moved && now - p->since <= PAD_TAP_MS, dragged = p->dragging;
+    p->touching = p->dragging = 0;
+    if (dragged)
+        p->tap = 0;
+    if (!tap || p->fingers > 2 || (dragged && p->fingers != 1))
+        return;
+    p->tap = p->fingers == 1 ? PAD_LEFT : PAD_RIGHT;
+    p->tap_may_drag = p->fingers == 1 && !dragged;
+    p->tap_until = now + (p->tap_may_drag ? PAD_DRAG_HOLD_MS : PAD_CLICK_HOLD_MS);
+}
+
+/* The mouse buttons down now (TouchpadMouse.cs Buttons), and a touchpad's
+   own buttons beside the pad (TouchpadPointer.cs MouseButtons), which the
+   kernel gives as left and right (hid-multitouch.c 990-999). */
+static int pad_buttons(const struct pad *p, int64_t now)
+{
+    int buttons = p->press | (p->click_pad ? p->down & ~PAD_LEFT : p->down);
+    if (p->dragging)
+        buttons |= PAD_LEFT;
+    else if (p->tap && now < p->tap_until)
+        buttons |= p->tap;
+    return buttons;
+}
+
+/* Sends the motion's whole counts and the buttons that changed as a mouse's
+   frame, whose record has no device since the node has no mouse handle.
+   Caller holds ui, which a hook's call drops. */
+static void pad_send(struct node *d, int buttons)
+{
+    struct pad *p = d->pad;
+    int changed = buttons ^ p->sent;
+    p->sent = buttons;
+    d->dx = (int32_t)p->rest_x;
+    d->dy = (int32_t)p->rest_y;
+    p->rest_x -= d->dx;
+    p->rest_y -= d->dy;
+    /* PAD_LEFT, PAD_RIGHT and PAD_MIDDLE are the first three of
+       mouse_buttons, a bit each. */
+    for (size_t i = 0; i < 3; i++)
+        if ((changed >> i) & 1)
+            mouse_button(d, i, (buttons >> i) & 1);
+    mouse_frame(d);
+}
+
+/* One frame of touches. One finger moves the pointer by its own motion, and
+   every finger does while the pad is pressed, in counts of a mouse of 1000
+   to the inch (TouchpadPointer.cs FrameMotion and CountsPerUnit). The rest
+   is TouchpadMouse.cs Frame. Caller holds ui. */
+static void pad_frame(struct node *d, int64_t now)
+{
+    struct pad *p = d->pad;
+    int fingers = 0, first = 0, second = 0, pressed = p->click_pad && (p->down & PAD_LEFT);
+    double dx = 0, dy = 0;
+    for (int i = PAD_SLOTS - 1; i >= 0; i--)
+        if (p->touch[i].id >= 0) {
+            second = first;
+            first = i;
+            fingers++;
+        }
+    if (fingers && !p->touching) {
+        p->touching = 1;
+        p->since = now;
+        p->fingers = p->pressed = p->moved = 0;
+        p->dragging = p->tap_may_drag && p->tap == PAD_LEFT && now < p->tap_until;
+    }
+    for (int i = 0; i < PAD_SLOTS; i++) {
+        if (p->touch[i].id >= 0 && p->touch[i].id == p->touch[i].last_id) {
+            double x = (p->touch[i].x - p->touch[i].start_x) / p->units_x;
+            double y = (p->touch[i].y - p->touch[i].start_y) / p->units_y;
+            if (x * x + y * y >= PAD_TAP_MM * PAD_TAP_MM)
+                p->moved = 1;
+            dx += p->touch[i].x - p->touch[i].last_x;
+            dy += p->touch[i].y - p->touch[i].last_y;
+        } else {
+            p->touch[i].start_x = p->touch[i].x;
+            p->touch[i].start_y = p->touch[i].y;
+        }
+        p->touch[i].last_id = p->touch[i].id;
+        p->touch[i].last_x = p->touch[i].x;
+        p->touch[i].last_y = p->touch[i].y;
+    }
+    if (pressed || fingers == 1) {
+        p->rest_x += dx * (1000 / 25.4) / p->units_x;
+        p->rest_y += dy * (1000 / 25.4) / p->units_y;
+    }
+    if (fingers > p->fingers)
+        p->fingers = fingers;
+    if (pressed && !p->press) {
+        p->pressed = 1;
+        p->press = fingers ? pad_press(p, fingers, first, second) : PAD_LEFT;
+    } else if (!pressed) {
+        p->press = 0;
+    }
+    if (!fingers && p->touching)
+        pad_end(p, now);
+    pad_send(d, pad_buttons(p, now));
+}
+
+/* One event of a touchpad's node (Documentation/input/multi-touch-protocol.rst,
+   Protocol Example B). Caller holds ui, which a hook's call drops. */
+static void pad_event(struct node *d, const struct input_event *ev)
+{
+    struct pad *p = d->pad;
+    if (ev->type == EV_SYN && ev->code == SYN_DROPPED) {
+        d->dropping = 1;
+    } else if (ev->type == EV_SYN && ev->code == SYN_REPORT) {
+        if (d->dropping)
+            pad_read(d->fd, p);
+        d->dropping = 0;
+        pad_frame(d, pad_now());
+    } else if (d->dropping) {
+        return;
+    } else if (ev->type == EV_KEY && ev->value != 2) {
+        int bit = ev->code == BTN_LEFT ? PAD_LEFT : ev->code == BTN_RIGHT ? PAD_RIGHT
+                  : ev->code == BTN_MIDDLE                                ? PAD_MIDDLE
+                                                                          : 0;
+        p->down = ev->value ? p->down | bit : p->down & ~bit;
+    } else if (ev->type == EV_ABS && ev->code == ABS_MT_SLOT) {
+        p->slot = ev->value;
+    } else if (ev->type == EV_ABS && p->slot >= 0 && p->slot < PAD_SLOTS) {
+        if (ev->code == ABS_MT_TRACKING_ID)
+            p->touch[p->slot].id = ev->value;
+        else if (ev->code == ABS_MT_POSITION_X)
+            p->touch[p->slot].x = ev->value;
+        else if (ev->code == ABS_MT_POSITION_Y)
+            p->touch[p->slot].y = ev->value;
+    }
+}
+
+/* Caller holds ui. A touchpad that left lets go of its buttons, which no
+   event of it will do now. */
+static void pad_leaves(struct node *d)
+{
+    d->pad->rest_x = d->pad->rest_y = 0;
+    pad_send(d, 0);
+}
+
+/* Reader thread. The time until a tap's click ends, in ms, or -1 when none
+   is held. */
+static int pad_wait(void)
+{
+    int64_t now = pad_now(), least = -1;
+    for (struct node *d = nodes; d; d = d->next)
+        if (d->pad && d->pad->tap && !d->pad->dragging && d->pad->tap_until > now &&
+            (least < 0 || d->pad->tap_until - now < least))
+            least = d->pad->tap_until - now;
+    return (int)least;
+}
+
+/* Reader thread. Ends the clicks whose time is up. */
+static void pad_ticks(void)
+{
+    for (struct node *d = nodes; d; d = d->next) {
+        if (!d->pad)
+            continue;
+        pthread_mutex_lock(&ui);
+        int buttons = pad_buttons(d->pad, pad_now());
+        if (buttons != d->pad->sent)
+            pad_send(d, buttons);
+        pthread_mutex_unlock(&ui);
     }
 }
 

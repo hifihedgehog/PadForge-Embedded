@@ -1420,6 +1420,154 @@ static void check_record(const char *name, const MSG *m, HANDLE device, const ui
     check(!memcmp(data + sizeof h + sizeof of, report, n), "%s: the report's own bytes", name);
 }
 
+/* The next mouse record's motion and buttons, or -1 in flags when none
+   comes. */
+static int next_mouse(int ms, int *dx, int *dy, HANDLE *device)
+{
+    MSG m = message_within(ms);
+    uint8_t data[64];
+    uint32_t size = sizeof data;
+    if (m.message != WM_INPUT ||
+        GetRawInputData((HANDLE)m.lParam, RID_INPUT, data, &size, sizeof(RAWINPUTHEADER)) == (uint32_t)-1)
+        return -1;
+    RAWINPUTHEADER h;
+    RAWMOUSE r;
+    memcpy(&h, data, sizeof h);
+    memcpy(&r, data + sizeof h, sizeof r);
+    device[0] = h.hDevice;
+    dx[0] = r.lLastX;
+    dy[0] = r.lLastY;
+    return h.dwType == RIM_TYPEMOUSE ? r.usButtonFlags : -1;
+}
+
+static void feed(struct node *d, uint16_t type, uint16_t code, int32_t value)
+{
+    struct input_event ev;
+    memset(&ev, 0, sizeof ev);
+    ev.type = type;
+    ev.code = code;
+    ev.value = value;
+    pthread_mutex_lock(&ui);
+    node_event(d, &ev);
+    pthread_mutex_unlock(&ui);
+}
+
+/* A finger in a slot, or its lift with id -1. */
+static void finger(struct node *d, int slot, int id, int x, int y)
+{
+    feed(d, EV_ABS, ABS_MT_SLOT, slot);
+    feed(d, EV_ABS, ABS_MT_TRACKING_ID, id);
+    if (id >= 0) {
+        feed(d, EV_ABS, ABS_MT_POSITION_X, x);
+        feed(d, EV_ABS, ABS_MT_POSITION_Y, y);
+    }
+}
+
+/* A touchpad's pointer, from the kernel's events: a pad of 101 by 57 mm at
+   12 units to a millimeter, with no device behind it. */
+static void pointer_part(void)
+{
+    WNDCLASSEXW c;
+    memset(&c, 0, sizeof c);
+    c.cbSize = sizeof c;
+    c.lpfnWndProc = quiet_proc;
+    static const WCHAR name[] = { 'p', 'a', 'd', 0 };
+    c.lpszClassName = name;
+    RegisterClassExW(&c);
+    HANDLE window = CreateWindowExW(0, name, NULL, 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, NULL, NULL), device = window;
+    check(register_usage(0x01, 0x02, RIDEV_INPUTSINK, window), "pointer: the mouse registers");
+    struct node *d = calloc(1, sizeof *d);
+    struct pad *p = d->pad = calloc(1, sizeof *p);
+    d->fd = d->mirror = -1;
+    p->click_pad = 1;
+    p->units_x = p->units_y = 12;
+    p->width = 1216 / 12.0;
+    p->height = 680 / 12.0;
+    for (int i = 0; i < PAD_SLOTS; i++)
+        p->touch[i].id = p->touch[i].last_id = -1;
+    pthread_mutex_lock(&ui);
+    d->id = next_node++;
+    struct node **tail = &nodes;
+    while (*tail)
+        tail = &(*tail)->next;
+    (*tail) = d;
+    pthread_mutex_unlock(&ui);
+    int dx = 0, dy = 0;
+    finger(d, 0, 1, 300, 200);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(50, &dx, &dy, &device) == -1, "pointer: a finger that lands moves nothing");
+    finger(d, 0, 1, 324, 188);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    int flags = next_mouse(200, &dx, &dy, &device);
+    check(flags == 0 && dx == 78 && dy == -39 && !device, "pointer: 2 mm right and 1 mm up are 78 and -39 counts (%d %d)", dx, dy);
+    feed(d, EV_KEY, BTN_LEFT, 1);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    flags = next_mouse(200, &dx, &dy, &device);
+    check(flags == 1 && !device, "pointer: a press clicks left, from no device (%d)", flags);
+    feed(d, EV_KEY, BTN_LEFT, 0);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(200, &dx, &dy, &device) == 2, "pointer: and its release lets go");
+    finger(d, 1, 2, 500, 240);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    feed(d, EV_KEY, BTN_LEFT, 1);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(200, &dx, &dy, &device) == 4, "pointer: two fingers press right");
+    feed(d, EV_KEY, BTN_LEFT, 0);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(200, &dx, &dy, &device) == 8, "pointer: and let go");
+    finger(d, 0, 1, 336, 200);
+    finger(d, 1, 2, 512, 252);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(50, &dx, &dy, &device) == -1, "pointer: two fingers that slide send nothing");
+    finger(d, 0, -1, 0, 0);
+    finger(d, 1, -1, 0, 0);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(300, &dx, &dy, &device) == -1, "pointer: nor does their lift");
+    finger(d, 0, 3, 1000, 650);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    feed(d, EV_KEY, BTN_LEFT, 1);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(200, &dx, &dy, &device) == 4, "pointer: one finger in the bottom right area presses right");
+    feed(d, EV_KEY, BTN_LEFT, 0);
+    finger(d, 0, -1, 0, 0);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(200, &dx, &dy, &device) == 8 && next_mouse(300, &dx, &dy, &device) == -1,
+          "pointer: and lets go with no tap after it");
+    int64_t before = pad_now();
+    finger(d, 0, 4, 400, 300);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    usleep(40000);
+    finger(d, 0, -1, 0, 0);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    wake_reader();
+    check(next_mouse(200, &dx, &dy, &device) == 1, "pointer: a tap clicks left");
+    flags = next_mouse(600, &dx, &dy, &device);
+    int held = (int)(pad_now() - before) - 40;
+    check(flags == 2 && held >= PAD_DRAG_HOLD_MS && held < PAD_DRAG_HOLD_MS + 60, "pointer: for %d ms", held);
+    for (int k = 0; k < 2; k++)
+        finger(d, k, 5 + k, 400 + 100 * k, 300);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    finger(d, 0, -1, 0, 0);
+    finger(d, 1, -1, 0, 0);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    wake_reader();
+    check(next_mouse(200, &dx, &dy, &device) == 4 && next_mouse(300, &dx, &dy, &device) == 8,
+          "pointer: a tap of two fingers clicks right");
+    usleep(200000);
+    finger(d, 0, 8, 400, 300);
+    feed(d, EV_KEY, BTN_LEFT, 1);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    check(next_mouse(200, &dx, &dy, &device) == 1, "pointer: a press");
+    pthread_mutex_lock(&ui);
+    pad_leaves(d);
+    for (tail = &nodes; *tail != d;)
+        tail = &(*tail)->next;
+    (*tail) = d->next;
+    pthread_mutex_unlock(&ui);
+    check(next_mouse(200, &dx, &dy, &device) == 2, "pointer: that a touchpad which leaves lets go of");
+    register_usage(0x01, 0x02, RIDEV_REMOVE, NULL);
+}
+
 /* The reports press no button and no key, since the board's own programs
    read the devices as well. */
 static void raw_input_part(void)
@@ -1558,6 +1706,7 @@ int main(int argc, char **argv)
     parse_part();
     caps_part();
     cut_part();
+    pointer_part();
     if (argc > 1 && !strcmp(argv[1], "--uhid")) {
         unnumbered_part();
         numbered_part();
