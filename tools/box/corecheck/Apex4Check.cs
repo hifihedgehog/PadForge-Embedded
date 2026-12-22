@@ -3,12 +3,13 @@
 // linux-probe/apex4-pad.c. It needs neither the box nor its page, and it runs
 // as root, since the box's udev rule may not be on the board.
 //
-//   CoreCheck --apex4 NODE png|gif [cancel]   PadForge's session opens on the
-//     pad's hidraw NODE, and PadForge's send writes the picture that
+//   CoreCheck --apex4 LIBS NODE png|gif [cancel]   PadForge's session opens
+//     on the pad's hidraw NODE, and PadForge's send writes the picture that
 //     linux-probe/apex4-picture.py works out from the reference. With cancel
-//     it is stopped once a third of the picture is out.
-//   CoreCheck --apex4 back ID                 the give-back the box runs at
-//     its start, for the pad a cut-off send left.
+//     it is stopped once a third of the picture is out. LIBS is the folder of
+//     libSDL3.so.0 and libwinshim.so.
+//   CoreCheck --apex4 LIBS back ID                 the give-back the box runs
+//     at its start, for the pad a cut-off send left.
 //
 // It prints each step once, what went on the record and off it, and the end.
 using PadForge.Common.Input.Flydigi;
@@ -19,29 +20,30 @@ static class Apex4Check
 {
     internal static int Run(string[] args)
     {
-        SdlDiagLog.Attach((_, l) => Console.WriteLine("DIAG " + l));
-        BoxModel.BoxApex4.Wire();
-        if (args.Length > 2 && args[1] == "back")
+        if (args.Length < 4)
         {
-            bool loose = BoxModel.BoxApex4.IsLoose(args[2]);
-            bool given = BoxModel.BoxApex4.GiveBack(args[2], m => Console.WriteLine("LOG " + m), default);
-            Console.WriteLine("BACK without a driver before " + loose + ", given back " + given + ", without one after "
-                + BoxModel.BoxApex4.IsLoose(args[2]));
-            return given ? 0 : 1;
-        }
-        if (args.Length < 3)
-        {
-            Console.WriteLine("usage: CoreCheck --apex4 NODE png|gif [cancel], or CoreCheck --apex4 back ID");
+            Console.WriteLine("usage: CoreCheck --apex4 LIBS NODE png|gif [cancel], or CoreCheck --apex4 LIBS back ID");
             return 2;
         }
-        using var session = FlydigiApexSession.Open(args[1], FlydigiApexModel.Apex4);
+        string libs = Path.GetFullPath(args[1]);
+        BoxModel.BoxCore.Prepare(Path.Combine(libs, "libSDL3.so.0"), Path.Combine(libs, "libwinshim.so"), Console.WriteLine);
+        BoxModel.BoxApex4.Wire();
+        if (args[2] == "back")
+        {
+            bool loose = BoxModel.BoxApex4.IsLoose(args[3]);
+            bool given = BoxModel.BoxApex4.GiveBack(args[3], m => Console.WriteLine("LOG " + m), default);
+            Console.WriteLine("BACK without a driver before " + loose + ", given back " + given + ", without one after "
+                + BoxModel.BoxApex4.IsLoose(args[3]));
+            return given ? 0 : 1;
+        }
+        using var session = FlydigiApexSession.Open(args[2], FlydigiApexModel.Apex4);
         Console.WriteLine("SESSION " + (session == null ? "none" : session.Identity.Model + " wired " + session.Identity.Wired));
         if (session == null) return 1;
-        var frames = args[2] == "gif"
+        var frames = args[3] == "gif"
             ? new[] { Frame((x, y) => s_colors[1 + ((x >> 4) + (y >> 4)) % 5]), Frame((x, y) => s_colors[1 + ((x >> 3) + (y >> 2) + 2) % 5]) }
             : new[] { Frame((x, y) => (x * 13 + y * 5, x * 3 + y * 29, (x * 7) ^ (y * 11))) };
         using var stop = new CancellationTokenSource();
-        var steps = new Steps { Stop = args.Length > 3 && args[3] == "cancel" ? stop : null };
+        var steps = new Steps { Stop = args.Length > 4 && args[4] == "cancel" ? stop : null };
         var binding = new FlydigiScreenSender.Apex4Binding
         {
             Owe = id => Console.WriteLine("ON THE RECORD " + id),
