@@ -874,9 +874,8 @@ namespace BoxModel
             set => s_keyboardMouseByHand = value;
         }
 
-        /// <summary>The box's rules, checked before anything is taken:
-        /// no Valve identity, since Steam runs on the computer the box plugs
-        /// into, and a keyboard or mouse only when picked by hand. A Keyboard
+        /// <summary>The box's rule, checked before anything is taken: a
+        /// keyboard or mouse only when picked by hand. A Keyboard
         /// + Mouse slot's half is one: PadForge sets both halves to Windows
         /// input until the user picks a device (KbmSlotConfig), and makes the
         /// half's device under the slot's key, which survives a restart
@@ -884,10 +883,6 @@ namespace BoxModel
         internal static void ThrowIfBoxRefuses(HIDMaestro.HMProfile profile, HIDMaestro.HMProfile presented,
             string identityKey = null)
         {
-            const ushort valve = 0x28DE;
-            if (profile.VendorId == valve || presented.VendorId == valve)
-                throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
-                    "the box presents no Valve identity, since Steam runs on the computer it plugs into.");
             if (!KeyboardMouseByHand && !IsKeyboardMouseHalf(identityKey)
                 && (string.Equals(profile.Type, "keyboard", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(profile.Type, "mouse", StringComparison.OrdinalIgnoreCase)))
