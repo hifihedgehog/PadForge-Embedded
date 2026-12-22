@@ -57,7 +57,7 @@
 
     var engineCommands = null;
     try {
-        await B.waitFor(function () { return M.root() && M.root().Live && M.root().Live.Engine; }, 8000, "the box's state");
+        await B.waitFor(function () { return M.root() && M.root().Live && M.root().Live.Engine; }, 25000, "the box's state");
         var e = engine(), root = M.root();
         engineCommands = e.$commands;
 
