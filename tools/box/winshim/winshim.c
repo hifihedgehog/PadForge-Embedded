@@ -100,8 +100,11 @@ typedef uint16_t WCHAR;
 #define CREATE_WAITABLE_TIMER_MANUAL_RESET 1u
 #define CR_SUCCESS 0x00u
 #define CR_INVALID_POINTER 0x03u
+#define CR_INVALID_FLAG 0x04u
 #define CR_NO_SUCH_DEVNODE 0x0Du
+#define CR_FAILURE 0x13u
 #define CR_BUFFER_SMALL 0x1Au
+#define CR_NO_SUCH_DEVICE_INTERFACE 0x37u
 #define WIN_LOCAL_SYSTEM_SID 22
 #define WIN_BUILTIN_ADMINISTRATORS_SID 26
 #define FILETIME_UNIX_EPOCH 116444736000000000LL /* 100 ns units from 1601 to 1970 */
@@ -843,6 +846,31 @@ EXPORT DWORD CM_Get_Device_Interface_ListW(const void *cls, const WCHAR *id, WCH
         return CR_BUFFER_SMALL;
     buffer[0] = 0;
     return CR_SUCCESS;
+}
+
+/* A property of a device interface. The box has no device interface, and a
+   hidraw node's path names none, so each path gets what Windows 11's
+   cfgmgr32 gives for a path that is no interface: CR_NO_SUCH_DEVICE_INTERFACE
+   (0x37, Wine's include/cfgmgr32.h 99) with the size set to 0 and the type
+   left alone. A null path or size is CR_INVALID_POINTER, a flag
+   CR_INVALID_FLAG and a null key CR_FAILURE, in that order, as Windows
+   checks them. PadForge asks it for a HID collection's instance ID when the
+   collection's release number is 0 (HidCollectionRuntime.cs 185-206), for a
+   lamp array's and an audio device's container (LampArrayBackend.cs and
+   AudioPassthroughService.cs), and each takes a failure as no answer. */
+EXPORT DWORD CM_Get_Device_Interface_PropertyW(const WCHAR *path, const void *key, uint32_t *type, uint8_t *buffer,
+                                               uint32_t *size, DWORD flags)
+{
+    (void)type;
+    (void)buffer;
+    if (!path || !size)
+        return CR_INVALID_POINTER;
+    if (flags)
+        return CR_INVALID_FLAG;
+    if (!key)
+        return CR_FAILURE;
+    size[0] = 0;
+    return CR_NO_SUCH_DEVICE_INTERFACE;
 }
 
 /* The poll loop's clock and timer, for PadForge's InputManager
