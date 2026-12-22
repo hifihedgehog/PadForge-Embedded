@@ -8,12 +8,14 @@
 
        The files are those that the framework's project takes for Unix
        (src/runtime/src/libraries/System.Net.HttpListener/src/
-       System.Net.HttpListener.csproj 17-68 and 126-144), read from a clone of
-       dotnet/dotnet at the release of the runtime the build ships. That is
-       the source the shipped library names as its own. dotnet/runtime's tag
-       of the same release is not: at v10.0.16 it lacks the shipped limit on a
-       request's header bytes and the shipped read loop (HttpConnection.cs
-       47-48 and 242-295). MIT, see ../../box-install/NOTICES. -->
+       System.Net.HttpListener.csproj 17-70 and 149-171), but for an attribute
+       about native imports (37-38), of which these files have none. They are
+       read from a clone of dotnet/dotnet at the release of the runtime the
+       payload ships, which is the source the shipped library names as its
+       own. dotnet/runtime's tag of the same release is not: at v10.0.16 it
+       lacks the shipped limit on a request's header bytes and the shipped
+       read loop (HttpConnection.cs 48 and 242-296). MIT, see
+       ../../box-install/NOTICES. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>BoxHttpListener</AssemblyName>
