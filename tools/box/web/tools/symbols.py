@@ -100,6 +100,11 @@ DEFAULT = [
     # (MainWindow.xaml 208, MainWindow.xaml.cs 6852 and 6877), which
     # FullScreenMaximize24 and FullScreenMinimize24 stand in for.
     "FullScreenMaximize24", "FullScreenMinimize24",
+    # Extras: E9F5 Processing, two gears that turn each other, on
+    # Automation's tile and badge (ExtrasPage.xaml 521 and 3132), which
+    # SettingsCogMultiple24 stands in for. The connected mark's E839
+    # Ethernet (MainWindow.xaml 163), which PlugConnected24 stands in for.
+    "SettingsCogMultiple24", "PlugConnected24",
     # Extras: ECF0 WiredUSB, a plug, on Plugins' tile and badge
     # (ExtrasPage.xaml 527 and 3676), which UsbPlug24 stands in for.
     "UsbPlug24",

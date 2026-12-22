@@ -41,6 +41,9 @@
         Profiles_Shortcuts: "Shortcuts",                             // 312
         Profiles_ShortcutsDescription: "Assign button combos to switch profiles from any controller.", // 313
         Profiles_AddShortcut: "Add Shortcut",                        // 314
+        Profiles_ExternalControlTitle: "External Control",           // 3568
+        Profiles_ExternalControlDescription: "A launcher or a script can switch profiles through Automation. A profile switched this way stays until the program releases it or you switch profiles yourself.", // 3569
+        Profiles_OpenAutomation: "Open Automation",                  // 3575
         Profiles_Shortcut_When: "when",                              // 325
         Profiles_Shortcut_On: "on",                                  // 326
         Common_MoreCount_Format: "+{0}",                             // 349
@@ -163,17 +166,15 @@
         run("LoadProfileCommand", item);
     }
 
-    // Left out of the confirms below and of the Profile and Import Profile
-    // dialogs, under the rule that the page leaves out what
-    // cannot apply on a box:
-    // the lines PadForge's question card shows
-    // when an outside program presses Delete or Save Current Setup Here
-    // (MainWindow.xaml.cs 7103 and 7148), Import (7297-7298) or the Profile
-    // dialog's Save (ProfileDialog.xaml.cs 104), naming what the press would
-    // turn on that listens on the network (Reach.Starts). Outside programs
-    // reach PadForge only through Automation's Windows named pipes, which
-    // the box does not serve, so no program can press these buttons on a
-    // box.
+    // PadForge asks on the question card when a program presses Delete or
+    // Save Current Setup Here (MainWindow.xaml.cs 7103 and 7148), Import
+    // (7297-7298) or the Profile dialog's Save (ProfileDialog.xaml.cs 104)
+    // in its window, with what the press would turn on that listens on the
+    // network (Reach.Starts). The box draws no window, so a program has no
+    // such button to press there (model/BoxAssistantCatalog.cs). It
+    // imports a profile with a call of its own, import_profile, whose question
+    // names the same (MainWindow.Assistant.cs 562-602), and
+    // shell/automation.js draws that card.
     //
     // The shared confirm (Views/ConfirmDialog.xaml 9-23, .cs 56-65): the
     // question as its title, what happens under it, and Cancel first with
@@ -2424,7 +2425,7 @@
     // 16 between, whose rows share the whole width (FillRows), every card
     // of a row as tall as the row's tallest (Controls/TileGridPanel.cs
     // 76-111). layout() sets --cols. Shortcuts shows the Settings the cards
-    // above show. The other two cards are left out (followWays). What the
+    // above show. Automatic Switching is left out (followWays). What the
     // card starts goes through one Source, and each shortcut's row has one
     // of its own. All of it stops when the graph or the Settings is
     // replaced.
@@ -2754,6 +2755,24 @@
         if (wraps && right > 0) keys.style.width = Math.ceil(right) + "px";
     }
 
+    // External Control (817-854): what Automation allows a launcher or a
+    // script now, in the row at least 36 tall under the title, and Open
+    // Automation, which shows Automation's page among the extras
+    // (OpenAutomation_Click, MainWindow.xaml.cs 405).
+    function externalCard(Kit, src, engine) {
+        var card = wayCard(Kit);
+        card.appendChild(wayTitle(W.Profiles_ExternalControlTitle, W.Profiles_ExternalControlDescription));
+        var row = el("div", "pr-ext-row", null, card);
+        var line = el("span", "pr-ext-line", null, row);
+        function allows() { line.textContent = str(engine.AutomationAllowsLine); }
+        allows();
+        src.watch(engine, "AutomationAllowsLine", allows);
+        var open = button("pr-ext-open", W.Profiles_OpenAutomation);
+        open.addEventListener("click", function () { S.openAutomation(); });
+        row.appendChild(open);
+        return card;
+    }
+
     // The row's columns for its width (TileGridPanel.cs 76-85), and the
     // shortcuts' keys again, whose fit a page put away could not measure.
     function layoutWays() {
@@ -2771,15 +2790,13 @@
         if (!Kit || !box) return;
         var main = root && root.Main, s = main && main.Settings;
         var src = ways.src = new Kit.Source();
-        // Automatic Switching (585-634) and External Control (828-854) are
-        // left out under the rule that the page leaves out
-        // what cannot apply on a box. The first, with
-        // its In front now line, switches by the game in front on the PC.
-        // The second, with what
-        // Automation allows and Open Automation, works through PadForge's
-        // Windows named pipes, and the box offers no network control
-        // channel yet.
+        // Automatic Switching (585-634), with its In front now line, is left
+        // out under the rule that the page leaves out what
+        // cannot apply on a box: it switches by the game
+        // in front on the PC.
         if (s && s.$id !== undefined) box.appendChild(shortcutsCard(Kit, src, s));
+        var engine = root && root.Live && root.Live.Engine;
+        if (engine && engine.$id !== undefined && engine.AutomationAllowsLine !== undefined) box.appendChild(externalCard(Kit, src, engine));
         if (UI && UI.upgrade) UI.upgrade(box);
         layoutWays();
     }

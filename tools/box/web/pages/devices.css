@@ -1188,6 +1188,16 @@ html[data-theme="Light"] .dv-mouse { --dm-shell-top: #CDCDCD; --dm-shell-foot: #
 /* An Xbox Elite's note on its paddles (2890-2897): a DetailValue in the
    tertiary text, 4 under the capabilities. */
 .dv-details-paddle { margin-top: 4px; color: var(--TextFillColorTertiaryBrush); }
+/* The controls by the names scripts use, under Test Inputs' More
+   (2350-2353): 13 in the secondary text, wrapping, 6 over it, 8 from the
+   end and 4 under it. */
+.dv-scriptnames { margin-block: 6px 4px; margin-inline: 0 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Script ID (2980-2998): the row's parts centered on Copy, which stands 12
+   after the ID, and the note at 13 in the secondary text, 12 after it. */
+.dv-detail.dv-detail-script { align-items: center; }
+.dv-detail-script > .ui-button { flex: none; margin-inline-start: 12px; border-radius: 8px; }
+.dv-script-note { margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); }
+.dv-script-note:empty { display: none; }
 /* Force Raw Joystick Mode (3004-3015): its SettingRow 6 under the rows,
    the switch 10 before the reset. */
 .dv-details-raw { margin-top: 6px; }

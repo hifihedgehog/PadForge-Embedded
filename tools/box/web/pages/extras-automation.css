@@ -1,0 +1,276 @@
+/* Extras' Automation page (Views/ExtrasPage.xaml 3109-3570 at bb59658c8) and
+   the views it hosts, drawn by pages/extras-automation.js over the parts of
+   pages/extras.css. */
+
+/* A line under a row at the control column (ExtraRowNote, 149-152): 272 in,
+   4 into the row over it, 12 at its end and 10 under. */
+#page-extras .au-note {
+    margin-block: -4px 10px;
+    margin-inline: 272px 12px;
+}
+/* A card's hint (3385 and 3459): 12 over it and 4 under. */
+#page-extras .au-hint {
+    margin: 12px 0 4px;
+}
+/* The line for no assistant program (3237): 8 over it and 4 under. */
+#page-extras .au-none {
+    margin: 8px 0 4px;
+}
+/* The lines the rows are made of: a name at 14 SemiBold, cut short, a line
+   at 13 in the secondary color, which wraps. */
+#page-extras .au-name {
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 14px var(--BodyFontFamily);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#page-extras .au-name.au-wrap {
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+#page-extras .au-line {
+    color: var(--TextFillColorSecondaryBrush);
+    font: 400 13px var(--BodyFontFamily);
+    overflow-wrap: anywhere;
+}
+#page-extras .au-line.au-soft {
+    color: var(--TextFillColorTertiaryBrush);
+}
+#page-extras .au-words {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+#page-extras .au-fill {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+#page-extras .au-space {
+    flex: 1 1 0;
+}
+#page-extras .au-clear {
+    visibility: hidden;
+}
+/* A hairline over a part, in the soft steel line. */
+#page-extras .au-rule {
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+
+/* Waiting for You (3191-3223): 8 over and under each question, its words 14
+   before its two answers, which stand at the top, 10 apart. */
+#page-extras .au-wait {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 14px;
+    margin: 8px 0;
+}
+#page-extras .au-from {
+    margin-top: 2px;
+}
+#page-extras .au-detail {
+    margin-top: 6px;
+}
+#page-extras .au-detail > .au-line {
+    margin-bottom: 2px;
+}
+#page-extras .au-answers {
+    display: flex;
+    flex: none;
+    gap: 10px;
+}
+
+/* A row of the Allowed Programs card (3421-3458): a hairline over it, 10 over
+   and under, 44 tall at the least, its words 14 before its parts, which stand
+   14 apart. */
+#page-extras .au-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    min-height: 44px;
+    padding: 10px 0;
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+#page-extras .au-parts {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    max-width: 100%;
+}
+
+/* The switch's row (AssistantsWebSwitch.xaml 43-55): 44 tall at the least with
+   6 over and under, its line 14 before the switch and its reset 14 after. */
+#page-extras .au-reach {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 0;
+    min-height: 44px;
+    padding: 6px 0;
+}
+#page-extras .au-reach > .au-fill {
+    margin-inline-end: 14px;
+}
+#page-extras .au-reach > .switch-check-box {
+    flex: none;
+}
+#page-extras .au-reach > .quiet-reset {
+    margin-inline-start: 14px;
+}
+/* The network's rows (58-188): the label column 272 wide with the 12 after
+   its words, each row 44 tall at the least, and its button 14 after what it
+   follows. */
+#page-extras .au-net-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 0;
+    min-height: 44px;
+}
+#page-extras .au-net-row > .ex-button,
+#page-extras .au-net-row > .au-parts {
+    margin-inline-start: 14px;
+}
+#page-extras .au-net-addresses,
+#page-extras .au-net-keys {
+    padding: 10px 0 4px;
+}
+#page-extras .au-net-port {
+    padding: 10px 0;
+}
+#page-extras .au-net-address,
+#page-extras .au-net-add {
+    margin-bottom: 6px;
+}
+#page-extras .au-net-key {
+    margin-bottom: 10px;
+}
+/* A box that is only read (86-87 and 112-115), a plain TextBox (App.xaml
+   1616-1619): its padding TextControlThemePadding (wpfui Variables.xaml 32:
+   10, 8, 10, 7) and the text view's 2 at each side, 240 wide for an address
+   and 86 for the port, whose figures stand at the right. */
+#page-extras .au-read {
+    padding: 8px 12px 7px;
+}
+#page-extras .au-address {
+    width: 240px;
+    max-width: 100%;
+}
+#page-extras .au-port {
+    width: 86px;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .au-under {
+    margin-block: 6px 0;
+    margin-inline: 272px 12px;
+}
+
+/* Answer From Another Device (AssistantsAnswerRow.xaml 14-63): 10 over its
+   hairline, 8 over and under its row, its words 20 before its button. */
+#page-extras .au-answer {
+    margin-top: 10px;
+}
+#page-extras .au-answer-row,
+#page-extras .au-answer-device {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 0;
+    min-height: 44px;
+}
+#page-extras .au-answer-row {
+    margin: 8px 0;
+}
+#page-extras .au-answer-device {
+    margin-bottom: 8px;
+}
+#page-extras .au-answer-row > .au-words,
+#page-extras .au-answer-device > .au-words {
+    margin-inline-end: 20px;
+}
+
+/* Activity (3464-3567). Export stands 10 before Clear at the head's end. */
+#page-extras .au-ends {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+#page-extras .au-dropped {
+    margin: 8px 0 4px;
+}
+#page-extras .au-calls {
+    max-height: 288px;
+    margin-top: 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+/* A call (3503-3563): the time in 90, the program in 150, what it asked,
+   what came of it and Undo, 12 before the list's bar. Its rows are as tall as
+   what they hold, from the top, and all of them 36 at the least. */
+#page-extras .au-call {
+    display: grid;
+    grid-template-columns: 90px 150px minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    align-items: center;
+    min-height: 36px;
+    margin-inline-end: 12px;
+    font-size: 13px;
+}
+#page-extras .au-call-time {
+    color: var(--TextFillColorSecondaryBrush);
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .au-call-program {
+    margin-inline-end: 12px;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#page-extras .au-call-asked {
+    margin-block: 4px;
+    margin-inline-end: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    overflow-wrap: anywhere;
+}
+#page-extras .au-call-open {
+    margin-inline-start: 6px;
+    text-decoration: none;
+}
+#page-extras .au-call-result {
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .au-call-undo {
+    min-height: 30px;
+    margin-inline-start: 12px;
+    padding: 0 11px;
+}
+#page-extras .au-call-image {
+    grid-column: 2 / 5;
+    grid-row: 2;
+    margin-block: 0 6px;
+    margin-inline-end: 12px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+#page-extras .au-call-times {
+    grid-column: 2 / 5;
+    grid-row: 3;
+    max-height: 160px;
+    margin-block: 0 8px;
+    margin-inline-end: 12px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .au-call-times > div {
+    margin: 1px 0;
+}
