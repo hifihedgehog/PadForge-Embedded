@@ -483,6 +483,8 @@ static void *reader(void *arg)
         int packets = (int32_t)get32(h + 32);
         pthread_mutex_lock(&table_lock);
         struct slot *s = slot_find_locked(seqnum);
+        if (s && s->done)
+            s = NULL; /* answered already, and its waiter may be copying the data */
         pthread_mutex_unlock(&table_lock);
         if (command == RET_SUBMIT) {
             int in = s && s->kind == SUBMIT && s->in;
