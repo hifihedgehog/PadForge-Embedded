@@ -109,12 +109,56 @@ namespace BoxModel
         /// Debian 13 is memory, and the model is 68 MB. The store's root is
         /// set through its one way in, which its tests use (210-224). With no
         /// such folder, as in a check run by hand, PadForge's place
-        /// stands.</summary>
+        /// stands.
+        ///
+        /// <para>The unpack syncs nothing. A file's bytes reach the card up to
+        /// 30 seconds after they are written, and another file's sync puts
+        /// the folder and its names there sooner, so a power cut in that time
+        /// can leave the model with empty files in it. PadForge removes a
+        /// model the speech library refuses (253-275), but the library takes
+        /// some damaged ones as good and then ends the whole program at the
+        /// first microphone, at every start. So a model is marked once all of
+        /// it is on the card, and one with no mark is removed here, which has
+        /// PadForge unpack it again. The mark lies in the model's folder,
+        /// which PadForge removes whole before an unpack (384).</para></summary>
         static void VoiceModelFolder(string cache)
         {
             string folder = cache?.Split(':')[0];
-            if (!string.IsNullOrEmpty(folder))
-                PadForge.Services.VoskModelStore.ResetForTests(System.IO.Path.Combine(folder, "voice-models"));
+            if (string.IsNullOrEmpty(folder)) return;
+            string root = System.IO.Path.Combine(folder, "voice-models");
+            string model = System.IO.Path.Combine(root, VoskModelStore.ModelName);
+            string mark = System.IO.Path.Combine(model, "on-the-card");
+            try
+            {
+                if (System.IO.Directory.Exists(model) && !System.IO.File.Exists(mark))
+                {
+                    s_line("voice macros: the speech model was never marked as whole, so it is removed and unpacked again");
+                    System.IO.Directory.Delete(model, true);
+                }
+            }
+            catch (Exception e) { s_line("voice macros: the speech model could not be removed: " + e.Message); }
+            VoskModelStore.ResetForTests(root);
+            // Its handlers must not block (VoskVoiceEngine.cs 60-64).
+            VoskModelStore.Changed += () =>
+            {
+                if (VoskModelStore.IsReady) ThreadPool.QueueUserWorkItem(_ => MarkVoiceModel(model, mark));
+            };
+        }
+
+        /// <summary>Syncs the unpacked speech model's files to the card, then
+        /// marks it. The mark's own sync comes last, so a mark on the card
+        /// means the files are there.</summary>
+        static void MarkVoiceModel(string model, string mark)
+        {
+            try
+            {
+                foreach (string file in System.IO.Directory.GetFiles(model, "*", System.IO.SearchOption.AllDirectories))
+                    using (var f = System.IO.File.OpenHandle(file, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.ReadWrite))
+                        System.IO.RandomAccess.FlushToDisk(f);
+                using var m = System.IO.File.OpenHandle(mark, System.IO.FileMode.Create, System.IO.FileAccess.Write);
+                System.IO.RandomAccess.FlushToDisk(m);
+            }
+            catch (Exception e) { s_line("voice macros: the speech model could not be marked as whole: " + e.Message); }
         }
 
         /// <summary>Prints one of PadForge's diagnostic lines. The Wii
