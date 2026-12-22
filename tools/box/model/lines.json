@@ -8696,5 +8696,77 @@
     },
     "prefix": "",
     "suffix": "}"
+  },
+  {
+    "name": "XboxGipGuideLedWriter.cs",
+    "source": "PadForge.App/Common/Input/XboxGipGuideLedWriter.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "text": "using System.Globalization;\nusing System.Threading;"
+      },
+      {
+        "first": 6,
+        "last": 9
+      },
+      {
+        "text": "    /// <summary>\n    /// Guide button LED brightness for Xbox One / Elite / Series controllers\n    /// over USB (discussion #209). On Windows xboxgip.sys holds the pad and\n    /// keeps SDL's own lane from it, so PadForge writes the light through\n    /// that driver's \\\\.\\XboxGIP interface (XboxGipGuideLedWriter.cs 10-35).\n    /// On the box SDL's Xbox One driver holds the pad through hidapi's libusb\n    /// back end (sdlbox/gip.c), so the box takes SDL's lane, the\n    /// SDL_JOYSTICK_HIDAPI_XBOX_ONE_HOME_LED hint. SDL sends GIP_CMD_LED 0x0A\n    /// with the payload PadForge's own packet has, sub-command 0x00, mode and\n    /// brightness (the SDL fork's src/joystick/hidapi/SDL_hidapi_xboxone.c\n    /// 190-204 and 267-286), and a pad that connects later gets the light in\n    /// its start-up exchange (391-398).\n    ///\n    /// The hint is one for every such pad in the process, as\n    /// <see cref=\"SteamHomeLedSetter\"/> says of its own. On Windows pads of\n    /// one model share a brightness, and here pads of every model do. The\n    /// last request of a pass wins.\n    /// </summary>"
+      },
+      {
+        "first": 37,
+        "last": 38
+      },
+      {
+        "first": 119,
+        "last": 122
+      },
+      {
+        "first": 128,
+        "last": 129
+      },
+      {
+        "first": 132,
+        "last": 166
+      },
+      {
+        "text": "        /// <summary>True for a first-party GIP pad (One / Elite / Series, the\n        /// Microsoft impulse-trigger PID set) that SDL's own driver holds over\n        /// USB, where PadForge's Windows test asks for SDL's \"XInput#N\" path\n        /// (XboxGipGuideLedWriter.cs 265-282). SDL gives such a pad the path\n        /// hidapi's libusb back end builds, the bus, the ports, the\n        /// configuration and the interface, such as 1-1.2:1.0\n        /// (src/hidapi/libusb/hid.c 669-693). No other path on the box starts\n        /// with a digit: a pad the kernel's xpad driver holds has\n        /// /dev/input/event6 or the like, and xpad gives only Xbox 360 pads a\n        /// light (xpad.c 1770).</summary>\n        internal static bool IsXboxGipPathed(UserDevice ud)\n            => ud?.DevicePath is { Length: > 0 } path\n            && char.IsAsciiDigit(path[0])\n            && PadForge.Engine.XboxControllerIdentity.IsImpulseTriggerDevice(\n                   (ushort)ud.VendorId, (ushort)ud.ProdId);"
+      },
+      {
+        "first": 283,
+        "last": 301
+      },
+      {
+        "text": "        /// <summary>SDL_HINT_JOYSTICK_HIDAPI_XBOX_ONE_HOME_LED\n        /// (SDL_hints.h).</summary>\n        private const string HintName = \"SDL_JOYSTICK_HIDAPI_XBOX_ONE_HOME_LED\";\n\n        /// <summary>How long the first request of a pass waits for the rest.\n        /// ApplyGuideLeds asks for every configured pad in one call\n        /// (InputService.cs 5570-5664), and with one hint for them all two\n        /// pads set to different levels would blink at every pass.</summary>\n        private const int SettleMs = 50;\n\n        private readonly object _sync = new();\n        private readonly Timer _timer;\n        private bool _waiting;\n        private int _percent;\n\n        // Diag dedup only, as in SteamHomeLedSetter.\n        private string _lastLoggedValue;\n\n        private XboxGipGuideLedWriter()\n        {\n            _timer = new Timer(_ => SetHint(), null, Timeout.Infinite, Timeout.Infinite);\n        }\n\n        /// <summary>The hint's value for a mode and an intensity. SDL takes a\n        /// dotted value as a fraction of 50 and drops what is past the point,\n        /// and takes \"0\" as off (SDL_hidapi_xboxone.c 190-204), so the middle\n        /// of PadForge's own step names exactly that step.</summary>\n        internal static string FormatHintValue(byte mode, byte intensity)\n            => mode == LedModeOff ? \"0\"\n                : ((intensity + 0.5) / 50).ToString(\"0.00\", CultureInfo.InvariantCulture);\n\n        /// <summary>Queues a Guide LED brightness for every GIP pad SDL holds.\n        /// Never throws and never blocks on device I/O.</summary>\n        public bool TrySetBrightness(UserDevice ud, int percent0to100)\n        {\n            if (!IsXboxGipPathed(ud)) return false;\n            lock (_sync)\n            {\n                _percent = Math.Clamp(percent0to100, 0, 100);\n                if (_waiting) return true;\n                _waiting = true;\n                _timer.Change(SettleMs, Timeout.Infinite);\n            }\n            return true;\n        }\n\n        /// <summary>Sets the hint on a timer thread. SDL_SetHint is\n        /// thread-safe, does nothing for the value it already holds, and\n        /// forgets its hints in SDL_Quit (SDL.c 764), so the value is handed\n        /// over every time.</summary>\n        private void SetHint()\n        {\n            int percent;\n            lock (_sync)\n            {\n                _waiting = false;\n                percent = _percent;\n            }\n            var (mode, intensity) = FromPercent(percent);\n            string val = FormatHintValue(mode, intensity);\n            try\n            {\n                bool ok = SDL3.SDL.SDL_SetHint(HintName, val);\n                if (!string.Equals(val, _lastLoggedValue, StringComparison.Ordinal))\n                {\n                    _lastLoggedValue = val;\n                    PadForge.Engine.SdlDiagLog.WriteLine(\n                        $\"GUIDELED xbox sethint pct={percent} val=\\\"{val}\\\" ret={ok}\");\n                }\n            }\n            catch (Exception ex)\n            {\n                // SDL not loaded yet. The next apply pass retries.\n                PadForge.Engine.SdlDiagLog.WriteLine(\n                    $\"GUIDELED xbox sethint val=\\\"{val}\\\" EXCEPTION {ex.GetType().Name}\");\n            }\n        }"
+      },
+      {
+        "first": 788,
+        "last": 789
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "6": "using PadForge.Engine.Data;",
+      "8": "namespace PadForge.Common.Input",
+      "37": "internal sealed class XboxGipGuideLedWriter",
+      "121": "internal const int MaxIntensity = 47;",
+      "128": "private const byte LedModeOff = 0x00;",
+      "129": "private const byte LedModeOn = 0x01;",
+      "140": "internal static byte ScaleToIntensity(int percent)",
+      "149": "internal static (byte Mode, byte Intensity) FromPercent(int percent)",
+      "161": "internal static int BatteryToBrightnessPercent(int batteryPercent)",
+      "165": "        }",
+      "278": "internal static bool IsXboxGipPathed(UserDevice ud)",
+      "288": "private static XboxGipGuideLedWriter _instance;",
+      "291": "public static XboxGipGuideLedWriter Instance",
+      "300": "        }",
+      "364": "public bool TrySetBrightness(UserDevice ud, int percent0to100)",
+      "788": "    }",
+      "789": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
