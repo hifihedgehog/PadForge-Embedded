@@ -220,6 +220,15 @@ internal static class PlatformWords
             "PadForge loads this copy in place of any other. A Falcon open on another copy closes and opens again on this one.",
         ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +
             "on aarch64. PadForge loads the copy you choose and ships none of it.",
+        // Gun Calibration (Strings.resx 1701, 1703 and 1704). PadForge puts
+        // its targets on every screen of the PC. The page puts them on the
+        // screen it is shown on (GunCalibration.cs), and the page may be read
+        // later on another screen than the one the gun was calibrated on.
+        ["Devices_GunCalibrateTooltip"] = "Turns this screen white and shows four targets in turn. Aim the gun at each target on its " +
+            "CRT and pull the trigger. The gun has to be connected to this device.",
+        ["Devices_WiiAimCalibrated"] = "Calibrated to a screen.",
+        ["Devices_WiiCalibrateTooltip"] = "Shows four targets on this screen in turn. From where you play, point the Wii Remote at each " +
+            "target and press B. The remote has to be connected to this device.",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services

@@ -173,6 +173,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>PadForge's Pair dialog, whose families the box's Pair dialog
     /// shows after its own (PageRoot.PairDevice.cs).</summary>
     partial void ConfigurePairDevice(GraphWriter gw);
+    /// <summary>A light gun's Calibrate on the Devices page and the screen
+    /// it opens (PageRoot.GunCalibration.cs).</summary>
+    partial void ConfigureGunCalibration(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -455,6 +458,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureMapKeyLights(gw);
         ConfigureAbout(gw);
         ConfigurePairDevice(gw);
+        ConfigureGunCalibration(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
