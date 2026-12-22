@@ -15,9 +15,81 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PadForge.Common;
+using PadForge.Common.Themes;
 
 static class PictureFrames
 {
+    /// <summary>A theme's picture as ThemePicture.Compose makes it, from a
+    /// photo and a logo drawn here by numbers, so that both sides start from
+    /// the same pixels: a wide photo and a tall one, on a dark and on a light
+    /// ground, at the top, the middle and the foot, with and without the
+    /// logo and its shadow.</summary>
+    internal static void Themes(string outDir)
+    {
+        var photos = new (string Name, BitmapSource Picture)[] { ("wide", Photo(1920, 620)), ("large", Photo(3840, 1240)), ("tall", Photo(600, 900)), ("small", Photo(460, 215)) };
+        var logos = new (string Name, BitmapSource Picture)[] { ("none", null), ("mark", Mark(640, 360)), ("flat", Mark(900, 120)) };
+        var clock = new System.Diagnostics.Stopwatch();
+        BitmapSource last = null;
+        int made = 0;
+        foreach (var photo in photos)
+            foreach (var logo in logos)
+                foreach (bool dark in new[] { true, false })
+                    foreach (double focus in new[] { 0, 0.5, 1 })
+                    {
+                        string name = "theme-" + photo.Name + "-" + logo.Name + (dark ? "-dark-" : "-light-") + focus.ToString("0.#", CultureInfo.InvariantCulture);
+                        var ground = dark ? Color.FromRgb(0x10, 0x18, 0x30) : Color.FromRgb(0xF4, 0xF0, 0xE6);
+                        clock.Start();
+                        last = ThemePicture.Compose(photo.Picture, logo.Picture, ground, dark, focus);
+                        clock.Stop();
+                        made++;
+                        Console.WriteLine(name + " " + Describe(last, outDir, name));
+                    }
+        Console.WriteLine("time compose " + clock.ElapsedMilliseconds / made + " ms on average of " + made);
+        clock.Restart();
+        byte[] png = ThemePicture.EncodePng(last);
+        Console.WriteLine("time encode " + clock.ElapsedMilliseconds + " ms, " + png.Length + " bytes");
+        var back = ThemePicture.DecodeSource(png);
+        Console.WriteLine("theme-encoded " + (back != null && back.PixelWidth == ThemePicture.Width && back.PixelHeight == ThemePicture.Height));
+    }
+
+    /// <summary>A photo's stand-in: slow gradients with a few hard edges.</summary>
+    static BitmapSource Photo(int width, int height)
+    {
+        var px = new byte[width * height * 4];
+        for (int y = 0, i = 0; y < height; y++)
+            for (int x = 0; x < width; x++, i += 4)
+            {
+                double u = (double)x / width, v = (double)y / height;
+                bool block = ((int)(u * 12) + (int)(v * 7)) % 5 == 0;
+                px[i] = (byte)(block ? 230 : 40 + 160 * v);
+                px[i + 1] = (byte)(120 + 100 * Math.Sin(u * 9 + v * 4));
+                px[i + 2] = (byte)(block ? 60 : 20 + 200 * u);
+                px[i + 3] = 255;
+            }
+        return BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, px, width * 4);
+    }
+
+    /// <summary>A logo's stand-in: a ring and a bar with soft edges on a
+    /// clear ground.</summary>
+    static BitmapSource Mark(int width, int height)
+    {
+        var px = new byte[width * height * 4];
+        double middle = height / 2.0, radius = height * 0.42;
+        for (int y = 0, i = 0; y < height; y++)
+            for (int x = 0; x < width; x++, i += 4)
+            {
+                double far = Math.Sqrt((x - middle) * (x - middle) + (y - middle) * (y - middle));
+                double ring = Math.Clamp(radius * 0.18 - Math.Abs(far - radius * 0.8) + 0.5, 0, 1);
+                double bar = x > height ? Math.Clamp(height * 0.16 - Math.Abs(y - middle) + 0.5, 0, 1) * Math.Clamp(width * 0.95 - x, 0, 1) : 0;
+                double a = Math.Max(ring, bar);
+                px[i] = (byte)(255 - 200.0 * x / width);
+                px[i + 1] = (byte)(200.0 * y / height);
+                px[i + 2] = 240;
+                px[i + 3] = (byte)Math.Round(255 * a);
+            }
+        return BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, px, width * 4);
+    }
+
     internal static void Run(string path, string outDir)
     {
         byte[] bytes = File.ReadAllBytes(path);

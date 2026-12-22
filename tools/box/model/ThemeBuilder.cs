@@ -16,6 +16,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using BoxModel;
 using PadForge.Common.Themes;
@@ -55,7 +56,11 @@ namespace PadForge.Views
         internal static readonly string[] PageMembers =
         {
             "Title", "Subtitle", "NameBoxText", "NameBoxMaxLength", "SaveButtonEnabled", "BaseBoxItems",
-            "BaseBoxSelectedIndex", "ColorRowsRows", "PickerVisible", "PickerRed", "PickerGreen", "PickerBlue",
+            "BaseBoxSelectedIndex", "NoPictureButtonEnabled", "GamePanelVisible", "LookupOffPanelVisible",
+            "SearchPanelVisible", "GameSearchBoxText", "GameListItems", "GameListSelectedIndex", "GameListVisible",
+            "GameStatusText", "GameStatusVisible", "PictureFrameVisible", "PictureGroundFill", "PictureViewSource",
+            "PositionRowVisible", "PositionSliderValue", "LogoRowVisible", "LogoSwitchChecked", "MatchButtonEnabled",
+            "ColorRowsRows", "PickerVisible", "PickerRed", "PickerGreen", "PickerBlue",
         };
 
         static readonly System.Reflection.PropertyInfo[] PageProps =
@@ -78,7 +83,9 @@ namespace PadForge.Views
 
         /// <summary>Tells the page which of what the dialog's controls hold
         /// changed. It runs after each of the page's sets and calls on the
-        /// dialog, since a handler can change any control, and raises each
+        /// dialog and after each line of the game search's status
+        /// (ThemeBuilderDialog.Values.cs, Status), since a handler can change
+        /// any control, and raises each
         /// member whose value differs from what the page last heard, as WPF
         /// sets a binding's target only when the value differs
         /// (DependencyObject.cs 1512, 3375-3387), as the Shift Layer window
@@ -132,6 +139,92 @@ namespace PadForge.Views
             }
         }
 
+        /// <summary>No Picture and Match the Picture, on while the dialog
+        /// has a picture (ShowPicture, 413-414).</summary>
+        public bool NoPictureButtonEnabled => NoPictureButton.IsEnabled;
+        public bool MatchButtonEnabled => MatchButton.IsEnabled;
+
+        /// <summary>The Steam game search, which From a Steam Game opens
+        /// (FromGame_Click, 435-439): the line that says Community Configs is
+        /// off, or the search itself (ShowLookupState, 441-447).</summary>
+        public bool GamePanelVisible => GamePanel.Visibility == Visibility.Visible;
+        public bool LookupOffPanelVisible => LookupOffPanel.Visibility == Visibility.Visible;
+        public bool SearchPanelVisible => SearchPanel.Visibility == Visibility.Visible;
+
+        /// <summary>The search box's text, which the page sets as it is typed
+        /// in. The search runs 350 ms after the last change
+        /// (GameSearchBox_TextChanged, 456-460).</summary>
+        public string GameSearchBoxText
+        {
+            get => GameSearchBox.Text ?? string.Empty;
+            set { GameSearchBox.Text = value; Changed(); }
+        }
+
+        /// <summary>The games the search found, each by its name, as the list
+        /// reads them (GameHit.ToString, 48-51).</summary>
+        public IList<string> GameListItems =>
+            (GameList.ItemsSource as IEnumerable)?.Cast<object>().Select(g => g.ToString()).ToList() ?? new List<string>();
+
+        public int GameListSelectedIndex => GameList.SelectedIndex;
+        public bool GameListVisible => GameList.Visibility == Visibility.Visible;
+
+        /// <summary>What the search or the picture's fetch is doing, or why it
+        /// gave nothing (Status, 482-486).</summary>
+        public string GameStatusText => GameStatus.Text ?? string.Empty;
+        public bool GameStatusVisible => GameStatus.Visibility == Visibility.Visible;
+
+        /// <summary>The dialog's own view of the picture (ShowPicture,
+        /// 403-415), shown while there is one: the theme's background under
+        /// it, and the picture's address. A picture the edited theme's file
+        /// holds has the address the gallery's tile and the page's backdrop
+        /// give it, so the page fetches it once (ThemePictures). One the
+        /// dialog composed has an address of its own (PagePictures).</summary>
+        public bool PictureFrameVisible => PictureFrame.Visibility == Visibility.Visible;
+        public string PictureGroundFill => PictureGround.Fill is SolidColorBrush { Color: var c } ? LookColor.Css(c) : null;
+        public string PictureViewSource =>
+            PictureView.Source == null ? null
+            : _photo == null && ThemePictures.KeyOf(_keptPicture) is string key ? PageServer.ThemePicturePath + key
+            : PagePictures.UrlOf(PictureView.Source);
+
+        // The position the page set last, until the slider takes it.
+        double? _position;
+
+        /// <summary>The Position slider (100-103), 0 to 100, which the page
+        /// sets as it is dragged. Each new place composes the picture again
+        /// (PositionSlider_ValueChanged, 417-422), and a drag sends places
+        /// faster than the box composes, so the slider takes the last one set
+        /// once the sets that wait have run.</summary>
+        public double PositionSliderValue
+        {
+            get => _position ?? PositionSlider.Value;
+            set
+            {
+                bool waits = _position != null;
+                _position = value;
+                if (!waits) Dispatcher.BeginInvoke(new Action(TakePosition));
+            }
+        }
+
+        void TakePosition()
+        {
+            if (_position is not double at) return;
+            _position = null;
+            PositionSlider.Value = at;
+            Changed();
+        }
+
+        public bool PositionRowVisible => PositionRow.Visibility == Visibility.Visible;
+
+        /// <summary>Show the Game's Logo (108-111), whose change composes the
+        /// picture again (LogoSwitch_Changed, 424-429). Its row shows while
+        /// the picture came with a logo (412).</summary>
+        public bool LogoRowVisible => LogoRow.Visibility == Visibility.Visible;
+        public bool LogoSwitchChecked
+        {
+            get => LogoSwitch.IsChecked == true;
+            set { LogoSwitch.IsChecked = value; Changed(); }
+        }
+
         /// <summary>The four colors' rows, as BuildColorRows makes them
         /// (180-210) and ShowShade and SetShade keep them (212-249): each
         /// row's label and its tip, the swatch's spoken name, its tip and
@@ -172,6 +265,84 @@ namespace PadForge.Views
 
         // The page's calls on the dialog's handlers.
 
+        /// <summary>From a File... (325-347), whose open dialog is armed for
+        /// this call alone to answer with the file the page posted. A file
+        /// that holds no picture gets PadForge's own notice (342). A place
+        /// the slider has not taken yet belongs to the picture before the
+        /// file's, which starts at 50 (375), so the slider takes it
+        /// first.</summary>
+        internal void FromFile(string path)
+        {
+            TakePosition();
+            using (Transfers.ArmOpen(path)) FromFile_Click(FromFileButton, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>No Picture (349-359).</summary>
+        internal void NoPicture()
+        {
+            NoPicture_Click(NoPictureButton, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>Match the Picture (286).</summary>
+        internal void MatchPicture()
+        {
+            Match_Click(MatchButton, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>From a Steam Game... (435-439).</summary>
+        internal void FromGame()
+        {
+            FromGame_Click(FromGameButton, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>Enable Community Configs (450-454), the same setting Get
+        /// Profiles' Community tab turns on.</summary>
+        internal void EnableLookup()
+        {
+            EnableLookup_Click(this, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>Enter in the search box, which searches at once
+        /// (464-470).</summary>
+        internal void SearchNow()
+        {
+            GameSearchBox_KeyDown(GameSearchBox, new KeyEventArgs(Key.Enter));
+            Changed();
+        }
+
+        /// <summary>A game picked in the list, whose picture the dialog then
+        /// gets (GameList_SelectionChanged, 521-556). A search that ended
+        /// since the page drew the list can have put another game in its
+        /// place, so a pick names its game, and one the list does not hold
+        /// there does nothing.</summary>
+        internal void PickGame(int index, string name)
+        {
+            var games = GameListItems;
+            if (index >= 0 && index < games.Count && string.Equals(games[index], name, StringComparison.Ordinal))
+                GameList.SelectedIndex = index;
+            Changed();
+        }
+
+        /// <summary>The resets of Position and Show the Game's Logo
+        /// (DialogSettingResets.cs 55-62).</summary>
+        internal void ResetPosition()
+        {
+            _position = null;
+            ResetPosition_Click(PositionRow, new RoutedEventArgs());
+            Changed();
+        }
+
+        internal void ResetLogo()
+        {
+            ResetLogo_Click(LogoRow, new RoutedEventArgs());
+            Changed();
+        }
+
         /// <summary>A click on a color's swatch, a ToggleButton (190-194),
         /// which toggles it (ToggleButton.cs, OnToggle 323-335), so its
         /// Checked opens the picker on the color and its Unchecked closes it
@@ -207,6 +378,7 @@ namespace PadForge.Views
         /// (Transfers.ArmSaveHere).</summary>
         internal void Save()
         {
+            TakePosition();
             using (Transfers.ArmSaveHere())
                 SaveButton_Click(SaveButton, new RoutedEventArgs());
             Changed();
@@ -216,9 +388,12 @@ namespace PadForge.Views
         /// Cancel is IsCancel (19-20), so WPF's Button runs the window's
         /// cancel command (Button.cs 255-274), which sets DialogResult false
         /// (Window.cs 3577-3583) and so closes the dialog, whose Closed puts
-        /// the look back (129-137).</summary>
+        /// the look back (129-137). A place the slider has not taken yet goes
+        /// with the dialog. Taken after the close, it would put the theme on
+        /// again (QueuePreview, 569-574).</summary>
         internal void Cancel()
         {
+            _position = null;
             DialogResult = false;
             Changed();
         }

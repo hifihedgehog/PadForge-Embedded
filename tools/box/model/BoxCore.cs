@@ -219,6 +219,16 @@ namespace BoxModel
             // (App.xaml.cs 522-528 and 572-580).
             var app = System.Windows.Application.Current == null ? new PadForge.App() : null;
             PadForge.App.CaptureStartupUICulture();
+            // The System look goes on before any settings are read, as
+            // OnStartup puts it on (App.xaml.cs 567-570). The settings put
+            // theirs on once a file is read (SettingsService.cs 2652-2659),
+            // so on a box with no file yet no theme was on, and New Theme
+            // opened on Light (EmberTheme.DarkGround).
+            if (app != null)
+            {
+                Wpf.Ui.Appearance.ApplicationThemeManager.ApplySystemTheme();
+                PadForge.Common.EmberTheme.ApplyAccent();
+            }
             app?.WireCrashNet();
             // The dialog's words that name the rows' platform say Linux
             // (PlatformWords.cs).
