@@ -222,7 +222,6 @@ PadForge.App/ViewModels/DashboardViewModel.Plugins.cs
 PadForge.App/ViewModels/PluginItems.cs
 PadForge.App/ViewModels/PluginSettingItems.cs
 PadForge.App/Common/Reach.cs
-PadForge.App/Search/SearchEntry.cs
 PadForge.App/Search/SearchService.cs
 PadForge.App/Services/Plugins/Replay.cs
 PadForge.App/Search/SearchResult.cs
@@ -691,7 +690,6 @@ PadForge.App/Services/InstanceLock.cs
 PadForge.App/Common/ConfigImport/DirectInputKeys.cs
 PadForge.App/Common/Input/Peripherals/OpenRgbKeys.cs
 PadForge.App/Common/Input/Peripherals/ScreenPicture.cs
-PadForge.App/Search/SearchIndexBuilder.cs
 PadForge.App/Common/Input/Peripherals/PeripheralRouteText.cs
 PadForge.App/Services/DriverStatusLane.cs
 # PadForge.App.csproj 363 links the version file, which BuildIdentity reads
@@ -930,3 +928,16 @@ PadForge.App/ViewModels/DashboardViewModel.Answer.cs
 PadForge.App/ViewModels/DashboardViewModel.Web.cs
 PadForge.App/ViewModels/AnswerAccessViewModel.cs
 PadForge.App/ViewModels/ScriptValueNames.cs
+# The converters a page's markup judges its elements by, for the assistants'
+# catalog (BoxAssistantMarkup.cs).
+PadForge.App/Converter/BoolToVisibilityConverter.cs
+PadForge.App/Converter/StringToVisibilityConverter.cs
+PadForge.App/Converter/IndexLessThanVisibilityConverter.cs
+PadForge.App/Converter/EnumEqualityVisibilityConverter.cs
+PadForge.App/Converter/NullToCollapsedConverter.cs
+PadForge.App/Converter/BracketPartConverter.cs
+PadForge.App/Converter/BytePercentConverter.cs
+PadForge.App/Converter/EnumEqualityConverter.cs
+PadForge.App/Converter/EnumIndexConverter.cs
+PadForge.App/Converter/OneBasedIndexConverter.cs
+PadForge.App/Converter/LogScaleConverter.cs

@@ -9724,5 +9724,71 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "SearchEntry.cs",
+    "source": "PadForge.App/Search/SearchEntry.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 88
+      },
+      {
+        "text": "\n        /// <summary>The element of the markup the entry was read from, which\n        /// the box's catalog judges where the drawn element stands on Windows\n        /// (BoxAssistantMarkup.cs).</summary>\n        public System.Xml.Linq.XElement At { get; init; }"
+      },
+      {
+        "first": 89,
+        "last": 90
+      }
+    ],
+    "check": {
+      "1": "using System.Collections.Generic;",
+      "88": "public string ItemsList { get; init; }",
+      "89": "}",
+      "90": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "SearchIndexBuilder.cs",
+    "source": "PadForge.App/Search/SearchIndexBuilder.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 345
+      },
+      {
+        "text": "                    At = element,"
+      },
+      {
+        "first": 346,
+        "last": 918
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "345": "ItemsList = kind == SearchKind.MenuItem ? ctx.ItemsList : null,",
+      "346": "});",
+      "918": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "PadPage.FractionToPercentConverter.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 7047,
+        "last": 7066
+      }
+    ],
+    "check": {
+      "7047": "/// <summary>Two-way 0..1 fraction (setting units) to 0..100 percent",
+      "7066": "}"
+    },
+    "prefix": "using System;\nusing System.Globalization;\nusing System.Windows.Data;\nnamespace PadForge.Views\n{",
+    "suffix": "}"
   }
 ]

@@ -434,8 +434,12 @@ namespace System.Windows.Threading
 
         static long Ticks(TimeSpan t) => (long)(t.TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
 
+        /// <summary>A running timer keeps its time, as WPF's does
+        /// (DispatcherTimer.cs 161-172, dotnet/wpf at 3cff265). The question
+        /// card starts its clock at every refresh.</summary>
         public void Start()
         {
+            if (_enabled) return;
             _dueAt = System.Diagnostics.Stopwatch.GetTimestamp() + Ticks(_interval);
             _enabled = true;
             _dispatcher.Add(this);
