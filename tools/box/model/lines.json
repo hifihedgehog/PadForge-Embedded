@@ -8125,6 +8125,81 @@
     ]
   },
   {
+    "name": "SpaceMouseService.cs",
+    "source": "PadForge.App/Common/Input/SpaceMouseService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 212
+      },
+      {
+        "text": "            // 213-227: the walk of the HID interfaces through SetupAPI, which\n            // finds none on the box. The box walks its hidraw nodes instead\n            // (shims/BoxHidDevices.cs). A list it could not read leaves another\n            // walk owed, as a walk Windows refuses does (216).\n            var paths = BoxHidDevices.PresentPaths();\n            if (paths == null) return true;\n            {\n                foreach (string path in paths)\n                {"
+      },
+      {
+        "first": 228,
+        "last": 269
+      },
+      {
+        "text": "            // 270-273: the end of the walk through SetupAPI."
+      },
+      {
+        "first": 274,
+        "last": 293
+      },
+      {
+        "text": "        // 294-313: GetInterfacePath, a path of that walk's."
+      },
+      {
+        "first": 314,
+        "last": 603
+      },
+      {
+        "text": "                        // 604: the wait on _readEvent, which no call on the box can\n                        // set. The box waits on the read itself (shims/BoxHidWait.cs).\n                        if (BoxHidWait.Wait(_handle, overlappedPtr, 100)) break;"
+      },
+      {
+        "first": 605,
+        "last": 662
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "9": "namespace PadForge.Common.Input",
+      "209": "private bool Sweep()",
+      "212": "var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);",
+      "213": "SonyHeadsetHid.HidD_GetHidGuid(out Guid hidGuid);",
+      "216": "if (set == IntPtr.Zero || set == new IntPtr(-1)) return true;",
+      "217": "            try",
+      "218": "            {",
+      "223": "for (uint index = 0; SonyHeadsetHid.SetupDiEnumDeviceInterfaces(set, IntPtr.Zero,",
+      "225": "                {",
+      "226": "string path = GetInterfacePath(set, ref iface);",
+      "227": "if (string.IsNullOrEmpty(path)) continue;",
+      "228": "present.Add(path);",
+      "243": "var session = TryOpen(path, out bool retryable);",
+      "268": "                }",
+      "269": "            }",
+      "270": "            finally",
+      "272": "SonyHeadsetHid.SetupDiDestroyDeviceInfoList(set);",
+      "273": "            }",
+      "274": "",
+      "291": "return retry;",
+      "292": "        }",
+      "293": "",
+      "294": "private static string GetInterfacePath(IntPtr set, ref SonyHeadsetHid.SP_DEVICE_INTERFACE_DATA iface)",
+      "312": "        }",
+      "313": "",
+      "314": "/// <summary>",
+      "321": "private Session TryOpen(string path, out bool retryable)",
+      "602": "while (_alive)",
+      "603": "                    {",
+      "604": "if (_readEvent.WaitOne(100)) break;",
+      "605": "                    }",
+      "662": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "PairDeviceDialog.Values.cs",
     "source": "PadForge.App/Views/PairDeviceDialog.xaml.cs",
     "parts": [
