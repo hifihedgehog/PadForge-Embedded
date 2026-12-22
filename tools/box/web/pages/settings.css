@@ -880,6 +880,31 @@
     color: var(--TextFillColorTertiaryBrush);
 }
 
+/* The Access Code row (accessCodeCard, pages/settings.js): the address and
+   Copy Address 10 apart, as the Extras page draws an address and its button
+   (ExtrasPage.xaml 183-189 and 621-627, pages/extras.css). The address is
+   13 in the cold color with tabular figures and wraps, and the button goes
+   under it where the row is too narrow for both. 4 over and under, as the
+   Theme row's line has. */
+#page-settings .st-code-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 10px;
+    margin-block: 4px;
+}
+#page-settings .st-code-address {
+    color: var(--ColdBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+#page-settings .st-code-copy {
+    min-height: 32px;
+    padding: 0 12px;
+}
+
 /* Community Configs (SettingsPage.xaml 1775-1855, pages/settings.js). Show
    Legacy Workshop Configs' label is DzSubLabel (107-110): 16 in, in the sub
    row's color. */

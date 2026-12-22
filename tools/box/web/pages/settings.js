@@ -9,9 +9,10 @@
 // PadForge's bindings do: the group a button opens (SelectedSettingsGroup),
 // what the search box holds (SettingsSearchText) and each setting.
 //
-// General draws the Language card (326-377), the Appearance card with its
-// Theme row and the theme gallery under it (380-415), and the Updates card
-// with its Controller Database row (504-767).
+// General draws the Language card (326-377), the Access Code card, which is
+// the box's own, the Appearance card with its Theme row and the theme
+// gallery under it (380-415), and the Updates card with its Controller
+// Database row (504-767).
 // The Input group is drawn: Input Engine, Assignment Prompts and Battery
 // Alerts (771-1113). Of Data & Privacy (1771-2107) the page draws the
 // Community Configs card, the Settings File card and the Diagnostics card:
@@ -70,6 +71,8 @@
         Common_MinutesZeroNever: "minutes (0 = never)",              // 124
         Common_Hz: "Hz",                                             // 125
         Common_PadForge: "PadForge",                                 // 127
+        Extras_CopyAddress: "Copy Address",                          // 500
+        Dashboard_WebAccessCode: "Access Code",                      // 1047
         Settings_AnalogKeyboards: "Read Analog Keyboards",           // 1029
         Settings_AnalogKeyboardsTooltip: "Reads how far every key is pressed on analog keyboards from Wooting, Razer, SteelSeries, Keychron, NuPhy, DrunkDeer, AULA, and other makers, each as its own device row. The documentation lists every supported model. Razer keyboards need Razer Synapse running. Most of the others are read over the channel their own configurator uses, so close the configurator while this is on.", // 1030
         Settings_BlissBox: "Read Bliss-Box Adapters",                // 1033
@@ -525,7 +528,7 @@
     // -- The General group (322-768) --
 
     function generalGroup(m) {
-        return [languageCard(m), appearanceCard(m), updatesCard(m)];
+        return [languageCard(m), accessCodeCard(m), appearanceCard(m), updatesCard(m)];
     }
 
     // Language (326-377): a card whose head is its title alone, tipped with
@@ -601,6 +604,42 @@
         var english = str(l.EnglishNameIfDifferent);
         if (english) view.appendChild(S.h("span", "st-language-english", english));
         return view;
+    }
+
+    // Access Code, the box's own card, since PadForge's window asks for no
+    // code. Its row holds the page's address with the code in it and Copy
+    // Address, so that a browser that is in can let another device in. It
+    // shows and copies only. The words are PadForge's, and the address and
+    // its button look as they do on the Extras page (ExtrasPage.xaml
+    // 183-189 and 621-627). The box answers with the address, which names it
+    // as this page reached it (SendAccessCode, model/PageServer.cs). The
+    // card goes when no address comes.
+    function accessCodeCard(m) {
+        var c = titleCard(W.Dashboard_WebAccessCode);
+        var item = settingItem();
+        var r = row(m, W.Dashboard_WebAccessCode);
+        var line = S.h("div", "st-code-line");
+        line.setAttribute("data-fills", "");
+        var address = S.h("span", "st-code-address");
+        address.dir = "ltr";
+        var copy = S.h("button", "ui-button st-code-copy", W.Extras_CopyAddress);
+        copy.type = "button";
+        copy.disabled = true;
+        copy.addEventListener("click", function () { S.putOnClipboard({ text: address.textContent }); });
+        line.appendChild(address);
+        line.appendChild(copy);
+        r.add(line);
+        item.appendChild(r);
+        c.appendChild(item);
+        fetch("/api/access-code", { credentials: "same-origin", cache: "no-store" }).then(function (a) {
+            if (!a.ok) throw new Error(String(a.status));
+            return a.json();
+        }).then(function (a) {
+            if (!str(a.address)) throw new Error("no address");
+            address.textContent = a.address;
+            copy.disabled = false;
+        }).then(null, function () { c.remove(); });
+        return c;
     }
 
     // Appearance (380-415): a card whose head is its title alone, and one
@@ -1982,14 +2021,14 @@
     }
 
     // A card whose head is its title alone (1863-1864 and 1894-1895):
-    // CardTitle, tipped with the Terms, 20 in, 10 at its end and 16 over
-    // and under, with no Reset All.
+    // CardTitle, tipped with the Terms where it has some, 20 in, 10 at its
+    // end and 16 over and under, with no Reset All.
     function titleCard(title, terms) {
         var c = S.h("div", "card-border st-card");
         c.setAttribute("data-card", title);
-        c.setAttribute("data-terms", terms);
+        if (terms) c.setAttribute("data-terms", terms);
         var t = S.h("div", "st-card-title st-bare-title", title);
-        t.title = terms;
+        if (terms) t.title = terms;
         c.appendChild(t);
         return c;
     }
