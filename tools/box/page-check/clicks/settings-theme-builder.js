@@ -168,7 +168,9 @@
         if (d.NameBoxMaxLength !== 80 || name.maxLength !== 80) throw new Error("the name box does not hold 80 at most");
         out.notes.push("the name box holds the focus with its name selected: " +
             (document.activeElement === name && name.selectionStart === 0 && name.selectionEnd === name.value.length));
-        var labels = qa(".pr-dlg-label", f).map(function (l) { return l.textContent; });
+        // Position's and Show the Game's Logo's rows are in the page, hidden
+        // while the builder has no picture (settings-theme-picture.js).
+        var labels = qa(".pr-dlg-label", f).filter(function (l) { return l.getClientRects().length > 0; }).map(function (l) { return l.textContent; });
         if (labels.slice(2).join() !== COLORS.join()) throw new Error("the colors' labels are " + JSON.stringify(labels.slice(2)));
         rows(d).forEach(function (r, i) {
             if (r.Label !== COLORS[i] || !/^#[0-9A-F]{6}$/.test(r.HexText) || r.Chip !== r.HexText || boxes[i].value !== r.HexText)

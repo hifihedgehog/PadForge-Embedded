@@ -5,8 +5,10 @@
 // lines, and Main.Settings.ThemeBuilderDialog holds it until it closes,
 // when it goes back to null (model/ThemeBuilder.cs). The page draws the
 // dialog from the members the box sends, sets NameBoxText as the name is
-// typed, BaseBoxSelectedIndex as a base is picked and the picker's three
-// bytes as it is dragged, and sends each other change as a call. The box
+// typed, BaseBoxSelectedIndex as a base is picked, GameSearchBoxText as the
+// Steam search is typed, PositionSliderValue as Position is dragged,
+// LogoSwitchChecked as the logo is switched and the picker's three bytes as
+// it is dragged, and sends each other change as a call. The box
 // answers a set with the member's value, and sends every other member a
 // handler changed after a set or a call (ThemeBuilder.cs, Changed).
 //
@@ -20,10 +22,8 @@
 // set and call outside it, and the
 // page under it takes no press and no focus.
 //
-// Not drawn yet: the picture (46-113), from a Steam game or a file, its
-// view, its position and its logo, and Match the Picture (120-124). Those
-// parts decode and compose a picture through WPF, which the box does not
-// do, so on the box they find no picture.
+// The box composes the picture (ThemePicture.cs, model/shims/BoxPictures.cs)
+// and gives the page its address (model/PagePictures.cs).
 (function (global) {
     "use strict";
 
@@ -40,7 +40,21 @@
         ThemeBuilder_Name: "Name", // 1123
         ThemeBuilder_Base: "Base", // 1125
         ThemeBuilder_BaseTip: "The ground the theme stands on. A dark theme has light text, and a light theme has dark text.", // 1126
-        ThemeBuilder_Colors: "Colors" // 1138
+        ThemeBuilder_Picture: "Picture", // 1127
+        ThemeBuilder_FromGame: "From a Steam Game\u2026", // 1128
+        ThemeBuilder_FromFile: "From a File\u2026", // 1129
+        ThemeBuilder_NoPicture: "No Picture", // 1130
+        ThemeBuilder_Position: "Position", // 1135
+        ThemeBuilder_PositionTip: "Moves the picture up or down in its window.", // 1136
+        ThemeBuilder_ShowLogo: "Show the Game\u2019s Logo", // 1137
+        ThemeBuilder_Colors: "Colors", // 1138
+        ThemeBuilder_MatchPicture: "Match the Picture", // 1139
+        ThemeBuilder_MatchPictureTip: "Takes the four colors from the picture.", // 1140
+        ThemeBuilder_PictureFilter: "Pictures (*.png, *.jpg, *.bmp, *.gif, *.webp)|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|All Files (*.*)|*.*", // 1150
+        Settings_CommunityConfigs_Line: "PadForge connects to Steam\u2019s servers only when you search, open a config, check imported configs for updates or get a game\u2019s picture. No telemetry, no Steam account.", // 4939
+        Workshop_EnableButton: "Enable Community Configs", // 4956
+        Workshop_SearchPlaceholder: "Search Games", // 4957
+        Workshop_Games: "Games" // 4958
     });
 
     function model() { return global.padforge && global.padforge.model; }
@@ -161,6 +175,260 @@
         return row;
     }
 
+    // One of the dialog's calls, while it is the one shown.
+    function call(v, name, arg) {
+        if (shown === v && v.src.has(v.obj, name)) v.src.invoke(v.obj, name, arg);
+    }
+
+    // A head of the body, DialogHead3 (Dialogs.xaml 140-146).
+    function head3(words, cls, parent) {
+        var t = el("div", "pr-dlg-head3 " + cls, words, parent);
+        t.setAttribute("role", "heading");
+        t.setAttribute("aria-level", "2");
+        return t;
+    }
+
+    // Where the picture comes from (47-59): the head, then From a Steam
+    // Game, From a File and No Picture, each DialogSmallQuietButton, in a
+    // line that wraps, 8 between them and between its lines, each line at
+    // least 30 tall. From a File opens the computer's file picker for the
+    // kinds the dialog's file dialog offers first, posts the file and sends
+    // FromFile_Click with its token (325-347), one file at a time. No
+    // Picture is on while the dialog has one (413).
+    function sources(v, stack) {
+        var d = v.obj, src = v.src;
+        head3(W.ThemeBuilder_Picture, "tb-picture-head", stack);
+        var line = el("div", "tb-sources", null, stack);
+        var game = button("tb-small", W.ThemeBuilder_FromGame);
+        game.addEventListener("click", function () {
+            v.toSearch = true;
+            call(v, "FromGame_Click");
+            v.panels();
+        });
+        var file = button("tb-small", W.ThemeBuilder_FromFile);
+        file.addEventListener("click", function () {
+            var files = global.BoxBlissBox;
+            if (v.posting || !files) return;
+            files.pickFile(W.ThemeBuilder_PictureFilter, false, function (picked) {
+                if (!picked.length || shown !== v) return;
+                v.posting = true;
+                files.postFiles(picked).then(function (tokens) {
+                    v.posting = false;
+                    if (tokens.length) call(v, "FromFile_Click", { token: tokens[0] });
+                });
+            });
+        });
+        var none = button("tb-small", W.ThemeBuilder_NoPicture);
+        none.addEventListener("click", function () { call(v, "NoPicture_Click"); });
+        function on() { none.disabled = d.NoPictureButtonEnabled !== true; }
+        on();
+        src.watch(d, "NoPictureButtonEnabled", on);
+        [game, file, none].forEach(function (b) { line.appendChild(b); });
+    }
+
+    // The Steam game search (61-84), 10 under the buttons, which From a
+    // Steam Game opens. With Community Configs off it says so and offers
+    // the switch, 8 under the line. On, it holds the search box,
+    // DialogTextBox as wide as the dialog, the games, and the line that
+    // says what the search or the picture's fetch is doing, DialogNote 8
+    // under them, read out politely. Opening it puts the focus in the
+    // search box (ShowLookupState, 446).
+    function gameSearch(v, Kit, stack) {
+        var d = v.obj, src = v.src;
+        var panel = el("div", "tb-game", null, stack);
+        var off = el("div", "tb-off", null, panel);
+        el("div", "tb-note", W.Settings_CommunityConfigs_Line, off);
+        var enable = button("tb-small", W.Workshop_EnableButton);
+        enable.addEventListener("click", function () {
+            v.toSearch = true;
+            call(v, "EnableLookup_Click");
+        });
+        off.appendChild(enable);
+        var search = el("div", "tb-search-panel", null, panel);
+        var input = v.search = Kit.keyboardRing(src, h("input", "text-box tb-search"));
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.placeholder = W.Workshop_SearchPlaceholder;
+        input.setAttribute("aria-label", W.Workshop_SearchPlaceholder);
+        input.setAttribute("data-accepts-return", "");
+        search.appendChild(input);
+        src.watch(d, "GameSearchBoxText", liveText(src, input, function (t) {
+            if (shown === v) src.set(d, "GameSearchBoxText", t);
+        }, function () { return str(d.GameSearchBoxText); }));
+        // GameSearchBox_KeyDown (464-470): Enter searches now, and Save
+        // never hears it, since the dialog leaves Enter to a part marked
+        // data-accepts-return (pages/profiles.js, dialogKeys).
+        input.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter" || e.isComposing) return;
+            e.preventDefault();
+            e.stopPropagation();
+            call(v, "GameSearchBox_KeyDown");
+        });
+        gameList(v, Kit, search);
+        var status = el("div", "tb-note tb-status", null, search);
+        status.setAttribute("aria-live", "polite");
+        function said() {
+            status.textContent = str(d.GameStatusText);
+            status.hidden = d.GameStatusVisible !== true;
+        }
+        said();
+        src.watch(d, ["GameStatusText", "GameStatusVisible"], said);
+        v.panels = function () {
+            panel.hidden = d.GamePanelVisible !== true;
+            off.hidden = d.LookupOffPanelVisible !== true;
+            search.hidden = d.SearchPanelVisible !== true;
+            if (v.toSearch) src.later(0, function () {
+                if (!v.toSearch || shown !== v || panel.hidden || search.hidden) return;
+                v.toSearch = false;
+                input.focus({ preventScroll: true });
+            });
+        };
+        v.panels();
+        src.watch(d, ["GamePanelVisible", "LookupOffPanelVisible", "SearchPanelVisible"], v.panels);
+    }
+
+    // The games the search found (74-79): DialogListBox at most 176 tall, 8
+    // under the search box, while there are any (505), its rows in a scroll
+    // view of its own that never scrolls sideways. A row is DialogListItem,
+    // the game's name on one line, cut at its room's end (DisplayMemberPath,
+    // 102). A click picks a row, and so does each arrow key, Home and End as
+    // the focus moves with them, as in WPF's ListBox with one row picked at a
+    // time, and Enter picks the row with the focus (472-480), which Save
+    // never hears. The box gets the picture of the game picked (521-556).
+    function gameList(v, Kit, parent) {
+        var d = v.obj, src = v.src, rows = [];
+        var box = el("div", "tb-games", null, parent);
+        box.setAttribute("role", "listbox");
+        box.setAttribute("aria-label", W.Workshop_Games);
+        box.setAttribute("data-ui", "ScrollViewer");
+        box.setAttribute("data-accepts-return", "");
+        function picked() { return typeof d.GameListSelectedIndex === "number" ? d.GameListSelectedIndex : -1; }
+        function pick(i) {
+            if (i !== picked()) call(v, "GameList_SelectionChanged", { Index: i, Name: rows[i].textContent });
+        }
+        function mark() {
+            var at = picked(), stop = at >= 0 && at < rows.length ? at : 0;
+            rows.forEach(function (r, i) {
+                r.setAttribute("aria-selected", i === at ? "true" : "false");
+                r.tabIndex = i === stop ? 0 : -1;
+            });
+        }
+        function fill() {
+            box.textContent = "";
+            rows = list(d.GameListItems).map(function (name, i) {
+                var r = Kit.keyboardRing(src, el("div", "tb-game-row", null, box));
+                el("span", "tb-game-name", str(name), r);
+                r.setAttribute("role", "option");
+                r.addEventListener("click", function () {
+                    r.focus({ preventScroll: true });
+                    pick(i);
+                });
+                return r;
+            });
+            mark();
+        }
+        function visible() { box.hidden = d.GameListVisible !== true; }
+        box.addEventListener("keydown", function (e) {
+            if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            var at = rows.indexOf(document.activeElement);
+            if (at < 0) return;
+            var to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 :
+                e.key === "End" ? rows.length - 1 : e.key === "Enter" ? at : null;
+            if (to === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (to < 0 || to >= rows.length) return;
+            rows[to].focus();
+            pick(to);
+        });
+        fill();
+        visible();
+        src.watch(d, "GameListItems", fill);
+        src.watch(d, "GameListSelectedIndex", mark);
+        src.watch(d, "GameListVisible", visible);
+    }
+
+    // The picture as the theme will draw it (86-98): 1176 by 240 units at
+    // the dialog's width, 12 under what is over it, on the theme's own
+    // background, square inside an edge of 1 in SteelLineBrush with corners
+    // 6, left to right under every language, while there is one. The box
+    // composes it again for each change and writes its PNG when the page
+    // asks, so the page asks for one at a time: a change that comes while one
+    // is on its way waits, and the last one is asked for next. The old
+    // picture stays until the new one is here.
+    function pictureFrame(v, stack) {
+        var d = v.obj, src = v.src, drawn = "", busy = false;
+        var frame = el("div", "tb-frame", null, stack);
+        var ground = el("div", "tb-ground", null, frame);
+        var img = el("img", "tb-picture", null, ground);
+        img.alt = W.ThemeBuilder_Picture;
+        img.draggable = false;
+        function draw() {
+            frame.hidden = d.PictureFrameVisible !== true;
+            ground.style.background = str(d.PictureGroundFill);
+            var url = str(d.PictureViewSource);
+            if (busy || url === drawn) return;
+            drawn = url;
+            if (!url) {
+                img.removeAttribute("src");
+                return;
+            }
+            busy = true;
+            var next = new Image();
+            next.onload = next.onerror = function (e) {
+                busy = false;
+                if (shown !== v) return;
+                if (e.type === "load") img.src = url;
+                draw();
+            };
+            next.src = url;
+        }
+        draw();
+        src.watch(d, ["PictureFrameVisible", "PictureGroundFill", "PictureViewSource"], draw);
+    }
+
+    // Position (99-105), while the picture comes from a file or a game: a
+    // slider from 0 to 100 that fills the row, whose keys move it by 1 and
+    // 10, and its reset. Show the Game's Logo (106-113), while the picture
+    // came with a logo: the switch and its reset.
+    function pictureRows(v, Kit, stack) {
+        var d = v.obj, src = v.src;
+        var place = Kit.settingRow({ minHeight: 44 });
+        var slider = Kit.uiSlider(src, d, "PositionSliderValue", { min: 0, max: 100, small: 1, large: 10, label: W.ThemeBuilder_Position });
+        slider.setAttribute("data-fills", "");
+        place.add(label(W.ThemeBuilder_Position, W.ThemeBuilder_PositionTip), slider,
+            Kit.settingReset(src, d, "ResetPosition_Click", W.ThemeBuilder_Position));
+        var logo = Kit.settingRow({ minHeight: 44 });
+        logo.add(label(W.ThemeBuilder_ShowLogo), Kit.switchCheck(src, d, "LogoSwitchChecked", W.ThemeBuilder_ShowLogo),
+            Kit.settingReset(src, d, "ResetLogo_Click", W.ThemeBuilder_ShowLogo));
+        function rowsShown() {
+            place.hidden = d.PositionRowVisible !== true;
+            logo.hidden = d.LogoRowVisible !== true;
+        }
+        rowsShown();
+        src.watch(d, ["PositionRowVisible", "LogoRowVisible"], rowsShown);
+        stack.appendChild(place);
+        stack.appendChild(logo);
+    }
+
+    // The colors' line (115-125): the head, and at the line's end Match the
+    // Picture, DialogSmallQuietButton, on while the dialog has a picture
+    // (414), which takes the four colors from it (286-300). It goes under
+    // the head where the two do not fit, 6 between them.
+    function colorsLine(v, stack) {
+        var d = v.obj, src = v.src;
+        var line = el("div", "tb-colors-line", null, stack);
+        head3(W.ThemeBuilder_Colors, "tb-head", line);
+        var match = button("tb-small", W.ThemeBuilder_MatchPicture);
+        match.title = W.ThemeBuilder_MatchPictureTip;
+        match.addEventListener("click", function () { call(v, "Match_Click"); });
+        function on() { match.disabled = d.MatchButtonEnabled !== true; }
+        on();
+        src.watch(d, "MatchButtonEnabled", on);
+        line.appendChild(match);
+    }
+
     // One color's row, as BuildColorRows makes it (180-210): a SettingRow
     // at least 44 tall, the color's DialogLabel with its tip, then the
     // swatch and the box, centered. The swatch is a ToggleButton with 4
@@ -218,22 +486,24 @@
         return { row: row, sync: sync };
     }
 
-    // The body (27-128): the name, the base, the head of the colors,
-    // DialogHead3 in a line of its own (117-119), the four colors' rows
-    // (ColorRows, 126), and the picker, ColorPickerControl with 6 over it
-    // and 4 under, at the left, shown while a swatch is down (127,
-    // StartPicking and StopPicking 251-264), drawn as the shared control
-    // draws it (pad-kit.js, colorPicker) and bound both ways to the
-    // picker's three bytes, whose change runs the dialog's watcher on the
-    // picker (126-127, OnPickerChanged 279-284).
+    // The body (27-128): the name, the base, where the picture comes from,
+    // the Steam game search, the picture and its rows, the colors' line,
+    // the four colors' rows (ColorRows, 126), and the picker,
+    // ColorPickerControl with 6 over it and 4 under, at the left, shown
+    // while a swatch is down (127, StartPicking and StopPicking 251-264),
+    // drawn as the shared control draws it (pad-kit.js, colorPicker) and
+    // bound both ways to the picker's three bytes, whose change runs the
+    // dialog's watcher on the picker (126-127, OnPickerChanged 279-284).
     function body(v, Kit) {
         var d = v.obj, src = v.src;
         var stack = h("div", "tb-stack");
         stack.appendChild(nameRow(v, Kit));
         stack.appendChild(baseRow(v, Kit));
-        var head = el("div", "pr-dlg-head3 tb-head", W.ThemeBuilder_Colors, stack);
-        head.setAttribute("role", "heading");
-        head.setAttribute("aria-level", "2");
+        sources(v, stack);
+        gameSearch(v, Kit, stack);
+        pictureFrame(v, stack);
+        pictureRows(v, Kit, stack);
+        colorsLine(v, stack);
         var rows = [0, 1, 2, 3].map(function (i) {
             var r = colorRow(v, Kit, i);
             stack.appendChild(r.row);

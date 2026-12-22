@@ -978,7 +978,7 @@ html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
 .setting-row > .ui-slider { flex: 0 1000000000 var(--MaxWidth, auto); width: var(--MaxWidth, auto); min-width: 0; }
 .setting-row[data-grow] > .ui-slider { flex: 1 1000000000 0px; width: 0; }
 .setting-row > [data-fills] { flex: 1 1000000000 0px; width: var(--MaxWidth, 0px); max-width: var(--MaxWidth, none); min-width: 0; }
-.setting-row:has(> [data-fills]) > .ui-slider { flex: none; }
+.setting-row:has(> [data-fills]) > .ui-slider:not([data-fills]) { flex: none; }
 .setting-row > :is([data-dock="right"], .quiet-reset) { flex: none; order: 3; }
 .setting-row > :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) { order: 2; }
 .setting-row > :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) { order: 1; }
