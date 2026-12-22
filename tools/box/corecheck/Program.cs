@@ -60,6 +60,8 @@
 // --capture runs several captures of one microphone at once (CaptureCheck.cs).
 // --cards prints each endpoint's mute as PadForge reads it, what comes and
 // goes, and what a stream on it does meanwhile (CardsCheck.cs).
+// --hid runs PadForge's readers of a HID descriptor on a hidraw node
+// (HidCheck.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -100,6 +102,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--apex4") return Apex4Check.Run(args);
         if (args.Length > 0 && args[0] == "--capture") return CaptureCheck.Run(args);
         if (args.Length > 0 && args[0] == "--cards") return CardsCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--hid") return HidCheck.Run(args);
         if (args.Length < 1)
         {
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");
