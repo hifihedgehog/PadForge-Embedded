@@ -11,11 +11,13 @@ public sealed partial class PageRoot
     /// (SelectedDeviceCaps.cs). And each section's last tab, raised as it
     /// moves, by which the page's section buttons open a section where it
     /// was left (Sections.cs). And the Centering card's chart lines, which
-    /// the page draws the chart from (CenteringChart.cs).</summary>
+    /// the page draws the chart from (CenteringChart.cs). And the rows a
+    /// Keyboard + Mouse slot's table leaves out (KbmRows.cs).</summary>
     partial void Wire(PadViewModel pad)
     {
         pad.WireSelectedDeviceCaps();
         pad.WireLastTabs();
         pad.WireCenteringChart();
+        pad.WireKbmRows();
     }
 }
