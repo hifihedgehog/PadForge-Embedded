@@ -148,13 +148,12 @@
 #page-extras .au-net-key {
     margin-bottom: 10px;
 }
-/* A box that is only read (IsReadOnly), 240 wide for an address and 86 for
-   the port, whose figures stand at the right. */
+/* A box that is only read (86-87 and 112-115), a plain TextBox (App.xaml
+   1616-1619): its padding TextControlThemePadding (wpfui Variables.xaml 32:
+   10, 8, 10, 7) and the text view's 2 at each side, 240 wide for an address
+   and 86 for the port, whose figures stand at the right. */
 #page-extras .au-read {
-    box-sizing: border-box;
-    min-height: 34px;
-    padding: 0 10px;
-    border-radius: 6px;
+    padding: 8px 12px 7px;
 }
 #page-extras .au-address {
     width: 240px;
