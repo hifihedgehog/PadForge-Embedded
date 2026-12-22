@@ -60,7 +60,8 @@ struct gun
 static struct gun *guns;
 static uint64_t retry_until, retry_at;
 /* usb_changes when guns were last looked for, and 1 while a gun is open or
-   being tried. Written under the lock. */
+   being tried. Written under the lock, but for the first value of seen,
+   which guncon_start sets before any look. */
 static uint32_t seen;
 static int busy;
 
