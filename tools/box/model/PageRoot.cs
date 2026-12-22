@@ -174,6 +174,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// shows after its own (PageRoot.PairDevice.cs).</summary>
     partial void ConfigurePairDevice(GraphWriter gw);
 
+    /// <summary>Automation's page, its question card and dialogs, and the
+    /// title bar's mark (PageRoot.Automation.cs).</summary>
+    partial void ConfigureAutomation(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -214,6 +218,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // So does an Assign Shared Devices window, which the page shows
         // beside the pages (RemoteAssignments.cs).
         PadForge.Views.RemoteAssignmentsDialog.Shows = _main.Dashboard;
+        // Automation's question card and dialogs, and what its page has of its
+        // own there (PageRoot.Automation.cs).
+        StartAutomationPage();
         // Each look that goes on goes to the page whole (PageLook.cs).
         PadForge.Common.Themes.ThemeManager.Applied += (_, _) =>
         {
@@ -252,7 +259,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     public void Configure(GraphWriter gw)
     {
         gw.Only[typeof(MainViewModel)] = MainMembers;
-        gw.Only[typeof(DashboardViewModel)] = AllBut(typeof(DashboardViewModel), "RemoteLink");
+        gw.Only[typeof(DashboardViewModel)] = AllBut(typeof(DashboardViewModel), s_offThePage);
         // A Home card goes out without what lights a picture that does not
         // move (HeldGlow, DashboardViewModel.cs 2419-2430), since the page's
         // cards all move, and without the model, which the box never has.
@@ -455,6 +462,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureMapKeyLights(gw);
         ConfigureAbout(gw);
         ConfigurePairDevice(gw);
+        ConfigureAutomation(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

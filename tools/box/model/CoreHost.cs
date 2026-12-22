@@ -76,6 +76,7 @@ public sealed class CoreHost
             // (RemoteAssignments.cs).
             PadForge.Views.RemoteAssignmentsDialog.CloseAll();
             PadForge.Views.RemoteAssignmentsDialog.Shows = null;
+            PadForge.Views.AutomationOnPage.Shows = null;
             System.Windows.Threading.Dispatcher.ExitAllFrames();
             _root?.StopBluetooth();
         });

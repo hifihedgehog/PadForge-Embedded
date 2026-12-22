@@ -18,7 +18,7 @@ public sealed partial class PageRoot
     {
         if (_home == null)
         {
-            _home = new PadForge.MainWindowHome(_core);
+            _home = _core.Home;
             // MainWindow sets the versions once, as its window loads
             // (OnLoaded, MainWindow.xaml.cs 3469, 3514-3533).
             _home.SetVersion();

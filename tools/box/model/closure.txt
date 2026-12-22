@@ -202,7 +202,6 @@ PadForge.App/Services/Install/AssistantIdentity.cs
 PadForge.App/Services/Plugins/PluginLauncher.cs
 PadForge.App/ViewModels/RemoteLinkNearbyPeer.cs
 PadForge.App/Services/Automation/AutomationClients.cs
-PadForge.App/Services/Automation/AutomationCommands.cs
 PadForge.App/Services/Automation/AutomationSession.cs
 PadForge.App/Services/Automation/AutomationSessions.cs
 PadForge.App/Services/Automation/AutomationTarget.cs
@@ -924,3 +923,10 @@ PadForge.App/Services/WorkshopProfileMaterializer.cs
 # Map Key Lights (DevicesPage.xaml 2787-2789), whose dialog runs by its own
 # lines (lines.json MapKeyLightsDialog.Values.cs, MapKeyLights.cs).
 PadForge.App/ViewModels/MapKeyLightsViewModel.cs
+PadForge.App/Services/Automation/Assistant/AssistantServer.cs
+PadForge.App/Services/Automation/Assistant/AssistantUndoStore.cs
+PadForge.App/Services/Automation/AutomationConsentForPage.cs
+PadForge.App/ViewModels/DashboardViewModel.Answer.cs
+PadForge.App/ViewModels/DashboardViewModel.Web.cs
+PadForge.App/ViewModels/AnswerAccessViewModel.cs
+PadForge.App/ViewModels/ScriptValueNames.cs

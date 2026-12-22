@@ -128,6 +128,12 @@ namespace System.Windows.Threading
         int _frameDepth;
         internal bool _exitAllFrames;
 
+        /// <summary>Whether a frame is pushed: a dialog waits in its
+        /// ShowDialog, which WPF tells as ComponentDispatcher.IsThreadModal
+        /// (Window.cs 5573-5581 and ComponentDispatcher.cs 57, dotnet/wpf at
+        /// 3cff265, MIT).</summary>
+        internal bool WaitsInAFrame => _frameDepth > 0;
+
         public Thread Thread { get; }
         public DispatcherHooks Hooks { get; } = new();
         public bool HasShutdownStarted { get; private set; }

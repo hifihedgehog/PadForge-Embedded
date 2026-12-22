@@ -691,7 +691,7 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The steps of PadForge's MainWindow behind the sidebar's\n    /// power switch and Delete, its drops of devices, the pad page\n    /// header's switch, the type bar and Add a Controller, by MainWindow's\n    /// own lines, for the page's calls on its root (PageRoot.Shell.cs). The\n    /// box makes no window, so the lines that open, close and draw the\n    /// popups stay out. The fields carry MainWindow's names and hold the\n    /// services MainWindowServices made, so the lines compile unchanged.\n    /// The methods the calls run are internal where MainWindow's are\n    /// private (4886, 4954, 5450, 5481, 6286).</summary>\n    internal sealed class MainWindowShell\n    {\n        private readonly BoxModel.BoxCore _core;\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n        private readonly DeviceService _deviceService;\n\n        internal MainWindowShell(BoxModel.BoxCore core)\n        {\n            _core = core;\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            _deviceService = core.Devices;\n        }\n\n        /// <summary>MainWindow's Dispatcher: the model thread's, where the\n        /// services were made and the page's calls run.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher => _core.Dispatcher;\n\n        /// <summary>The pad page header's switch: the handler MainWindow\n        /// gives PadPage.SlotEnabledToggled (MainWindow.xaml.cs 2489-2493),\n        /// with the event's own arguments (PadPage.xaml.cs 59).</summary>\n        internal void SlotEnabledToggled((int SlotIndex, bool IsEnabled) args)\n        {"
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind the sidebar's\n    /// power switch and Delete, its drops of devices, the pad page\n    /// header's switch, the type bar and Add a Controller, by MainWindow's\n    /// own lines, for the page's calls on its root (PageRoot.Shell.cs). The\n    /// box makes no window, so the lines that open, close and draw the\n    /// popups stay out. The fields carry MainWindow's names and hold the\n    /// services MainWindowServices made, so the lines compile unchanged.\n    /// The methods the calls run are internal where MainWindow's are\n    /// private (4886, 4954, 5450, 5481, 6286).</summary>\n    internal sealed partial class MainWindowShell\n    {\n        private readonly BoxModel.BoxCore _core;\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n        private readonly DeviceService _deviceService;\n\n        internal MainWindowShell(BoxModel.BoxCore core)\n        {\n            _core = core;\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            _deviceService = core.Devices;\n        }\n\n        /// <summary>MainWindow's Dispatcher: the model thread's, where the\n        /// services were made and the page's calls run.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher => _core.Dispatcher;\n\n        /// <summary>The pad page header's switch: the handler MainWindow\n        /// gives PadPage.SlotEnabledToggled (MainWindow.xaml.cs 2489-2493),\n        /// with the event's own arguments (PadPage.xaml.cs 59).</summary>\n        internal void SlotEnabledToggled((int SlotIndex, bool IsEnabled) args)\n        {"
       },
       {
         "first": 2491,
@@ -1317,6 +1317,10 @@
         "last": 2684
       },
       {
+        "first": 2689,
+        "last": 2693
+      },
+      {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2698-2714, the engine's start when the\n        /// command line or the Start Engine Automatically setting asks for it.\n        /// The command line's own steps stay out (2703, 2712 and\n        /// 2715-2719): the box's PadForge starts with no switches. Then the\n        /// app's own updates (2740-2743), while the box has an update\n        /// address, and the controller database's controller (2745-2747),\n        /// made and started at the constructor's end as MainWindow makes and\n        /// starts them.</summary>\n        internal void Start()\n        {"
       },
       {
@@ -1383,6 +1387,13 @@
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 3719-3766, the service lines of the\n        /// close (OnClosing, 3650): the settings saved, the SDL pump stopped\n        /// before SDL's teardown, the device service unwired, and the slow\n        /// work run off the dispatcher's thread, which MainWindow awaits. The\n        /// lines between them close views and Windows parts.</summary>\n        internal async System.Threading.Tasks.Task CloseAsync()\n        {"
+      },
+      {
+        "text": "                // Pair a Device's window closes with the main window that owns\n                // it, and its pairing with it (MainWindow.Answer.cs 55).\n                _answerPairing?.Close();"
+      },
+      {
+        "first": 3674,
+        "last": 3677
       },
       {
         "first": 3679,
@@ -1538,53 +1549,73 @@
       "13": "using PadForge.Common.Input;",
       "14": "using PadForge.Engine;",
       "15": "using PadForge.Engine.Data;",
-      "72": "private MappingItem _pendingNegMapping;",
-      "93": "private enum KindRecStage { None, Up, Down }",
-      "95": "private KindRecStage _kindRecordStage;",
-      "96": "private System.Windows.Forms.NotifyIcon _notifyIcon;",
-      "1031": "// Wire test rumble for each pad",
-      "1032": "foreach (var pad in _viewModel.Pads)",
-      "1038": "pad.AssignOfferAccepted += (s, guid) =>",
-      "1414": "foreach (var pad in _viewModel.Pads)",
-      "1433": "pad.PropertyChanged += (s, e) =>",
-      "1690": "pad.ConfigItemDirtyCallback = () => _settingsService.MarkDirty();",
-      "1751": "            }",
-      "1754": "_recorderService.RecordingCompleted += (s, result) =>",
-      "2164": "            };",
-      "2166": "// Wire click-to-record from controller visual elements.",
-      "2167": "PadPageView.ControllerElementRecordRequested += (s, targetName) =>",
-      "2264": "PadPageView.ListCellRecordRequested += (s, cell) =>",
-      "2317": "            };",
-      "7942": "private static bool DescriptorIsAnalogAxis(string descriptor)",
-      "7957": "        }",
-      "2319": "// Wire Map All events for each pad.",
-      "2375": "            }",
-      "2377": "// Wire copy/paste/copy-from for each pad.",
-      "7597": "/// <summary>",
-      "7602": "private void WireMappingItemEvents(MappingItem mapping, PadViewModel capturedPad)",
-      "7935": "        }",
-      "7959": "private void WireMacroRecording(MacroItem macro, int padIndex)",
-      "8050": "        }",
-      "8052": "private void OnThemeChanged(object sender, int themeIndex)",
-      "9104": "/// <summary>Records one keyboard row (#566)",
-      "9113": "private void RecordKeyboardRow(PadViewModel pvm, MenuEditorItem menu, KeyboardInputRow row, bool mapAll = false)",
-      "9150": "        }",
       "16": "using PadForge.Resources.Strings;",
       "17": "using PadForge.Services;",
       "18": "using PadForge.ViewModels;",
       "21": "namespace PadForge",
       "22": "{",
+      "72": "private MappingItem _pendingNegMapping;",
+      "93": "private enum KindRecStage { None, Up, Down }",
+      "95": "private KindRecStage _kindRecordStage;",
+      "96": "private System.Windows.Forms.NotifyIcon _notifyIcon;",
       "336": "// Create root ViewModel.",
       "337": "_viewModel = new MainViewModel();",
       "338": "DataContext = _viewModel;",
+      "346": "HomePageView.DataContext = _viewModel.Dashboard;",
+      "351": "ProfilesPageView.DataContext = _viewModel.Settings;",
       "372": "// Create services.",
       "373": "_settingsService = new SettingsService(_viewModel);",
+      "374": "// A card opened further or folded back (#574) is interface",
+      "378": "CardFoldState.Changed += (_, _) => _settingsService.MarkViewStateDirty();",
       "379": "_inputService = new InputService(_viewModel) { SettingsService = _settingsService };",
-      "351": "ProfilesPageView.DataContext = _viewModel.Settings;",
+      "383": "// Crash / ProcessExit net: quiet all hardware outputs so an",
+      "385": "App.PanicQuiesce = () => _inputService.PanicQuiesceOutputs();",
+      "386": "_recorderService = new RecorderService(_viewModel);",
+      "389": "Views.PadPage.Recorder = _recorderService;",
+      "390": "Views.PadPage.InputService = _inputService;",
       "391": "_deviceService = new DeviceService(_viewModel, _settingsService);",
+      "392": "_inputService.DeviceAssignments = _deviceService;",
+      "398": "InitializeProblemRecorder();",
       "399": "ProfilesPageView.InputService = _inputService;",
       "400": "ProfilesPageView.OnShortcutsChanged = SaveProfileShortcuts;",
-      "392": "_inputService.DeviceAssignments = _deviceService;",
+      "449": "// Bulk VC enable/disable from a profile-shortcut combo (#91). The",
+      "452": "_inputService.ToggleVCsDisabled = () => Dispatcher.Invoke(ToggleAllControllersEnabled);",
+      "476": "// Wire settings commands.",
+      "477": "_viewModel.Settings.SaveRequested += (s, e) =>",
+      "486": "_settingsService.AutoSaved += (s, e) =>",
+      "493": "_viewModel.Settings.ReloadRequested += (s, e) =>",
+      "504": "_viewModel.Settings.ResetRequested += (s, e) =>",
+      "536": "_viewModel.RefreshNavControllerItems();",
+      "537": "            };",
+      "538": "_viewModel.Settings.OpenSettingsFolderRequested += OnOpenSettingsFolder;",
+      "539": "_viewModel.Settings.ThemeChanged += OnThemeChanged;",
+      "543": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => { if (CheckAccess()) UpdateSteelLayer(); };",
+      "545": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => PadForge.Common.Themes.WebThemeSheet.Refresh();",
+      "546": "PadForge.Common.Themes.ThemeManager.ListEdited += (_, _) => _settingsService.MarkDirty();",
+      "561": "// Persist Settings VM changes",
+      "562": "_viewModel.Settings.PropertyChanged += (s, e) =>",
+      "564": "if (e.PropertyName == nameof(SettingsViewModel.StartAtLogin))",
+      "565": "Common.StartupHelper.SetStartupEnabled(_viewModel.Settings.StartAtLogin);",
+      "589": "_inputService?.ReEvaluateHomeOffer();",
+      "590": "// (#439) Always Show in System Tray keeps the tray icon up while",
+      "594": "if (e.PropertyName == nameof(SettingsViewModel.AlwaysShowTrayIcon)",
+      "596": "_notifyIcon.Visible = _viewModel.Settings.AlwaysShowTrayIcon;",
+      "598": "if (e.PropertyName is nameof(SettingsViewModel.SelectedThemeIndex)",
+      "647": "            };",
+      "650": "_viewModel.Settings.ProfileControllersChanged += (_, _) => _inputService?.RefreshProfilePictures();",
+      "652": "// Persist DSU / head tracking / Remote Link / web controller /",
+      "659": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
+      "736": "or nameof(DashboardViewModel.HomeCards)",
+      "745": "_settingsService.MarkDirty();",
+      "750": "            };",
+      "755": "PadForge.Common.TouchController.TouchControllerPads.Changed += _settingsService.MarkDirty;",
+      "814": "// Wire serial controller adds and removes (#33) -> SDL's serial",
+      "817": "_viewModel.Settings.SerialControllersChanged += (s, e) =>",
+      "824": "_viewModel.Settings.DjiRemoteHostsChanged += (s, e) =>",
+      "828": "            };",
+      "945": "WireKeyboardScreens();",
+      "946": "WireFlydigiScreen();",
+      "950": "WireFalcon();",
       "952": "// Wire device service events",
       "953": "_deviceService.WireEvents();",
       "956": "_deviceService.DeviceAssignmentChanged += (s, e) =>",
@@ -1598,21 +1629,52 @@
       "984": "// Wire devices page refresh.",
       "985": "_viewModel.Devices.RefreshRequested += (s, e) =>",
       "989": "};",
+      "994": "_viewModel.Devices.ICadeModeRequested += (s, asPad) => SetICadeMode(asPad);",
+      "995": "_viewModel.Devices.UsioLayoutRequested += (s, layout) => SetUsioLayout(layout);",
       "1018": "// Pump SDL's event queue on the UI thread",
       "1024": "_sdlPumpTimer = new System.Windows.Threading.DispatcherTimer",
       "1028": "_sdlPumpTimer.Tick += (s, e) => _inputService.PumpSdlEvents();",
       "1029": "_sdlPumpTimer.Start();",
+      "1031": "// Wire test rumble for each pad",
+      "1032": "foreach (var pad in _viewModel.Pads)",
+      "1038": "pad.AssignOfferAccepted += (s, guid) =>",
+      "1414": "foreach (var pad in _viewModel.Pads)",
+      "1433": "pad.PropertyChanged += (s, e) =>",
+      "1690": "pad.ConfigItemDirtyCallback = () => _settingsService.MarkDirty();",
+      "1751": "            }",
+      "1754": "_recorderService.RecordingCompleted += (s, result) =>",
+      "2164": "            };",
+      "2166": "// Wire click-to-record from controller visual elements.",
+      "2167": "PadPageView.ControllerElementRecordRequested += (s, targetName) =>",
+      "2264": "PadPageView.ListCellRecordRequested += (s, cell) =>",
+      "2317": "            };",
+      "2319": "// Wire Map All events for each pad.",
+      "2375": "            }",
+      "2377": "// Wire copy/paste/copy-from for each pad.",
+      "2423": "// Home turns back to its first page when the last controller goes:",
+      "2425": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
+      "2428": "_inputService?.ReEvaluateFirstRunDevice();",
+      "2429": "            };",
       "2547": "_settingsService.Initialize();",
-      "2713": "_inputService.Start();",
-      "2740": "// In-app updates (#457).",
-      "2744": "// The Controller Database row of the same card (#600).",
-      "2745": "_controllerDatabaseController = new Services.ControllerDatabaseController(_viewModel, _settingsService.MarkDirty,",
-      "2746": "() => _inputService?.RefreshDeviceList());",
-      "2747": "_controllerDatabaseController.Start();",
-      "2748": "        }",
-      "2751": "private Services.ControllerDatabaseController _controllerDatabaseController;",
-      "3731": "// And a controller database download (#600).",
-      "3732": "_controllerDatabaseController?.Dispose();",
+      "2549": "// Only now does RemoteLink.IdentityProtection hold the persisted",
+      "2551": "_inputService?.SeedIdentityProtectionDisplay();",
+      "2554": "LoadProfileShortcuts();",
+      "2646": "// Status decay (#175 item 7): every StatusText write cancels any",
+      "2649": "_viewModel.PropertyChanged += (s, e) =>",
+      "2651": "if (e.PropertyName == nameof(MainViewModel.StatusText))",
+      "2653": "StatusMessageLine.BeginAnimation(UIElement.OpacityProperty, null);",
+      "2658": "new Action(AnnounceStatus));",
+      "2659": "                }",
+      "2666": "else if (e.PropertyName is nameof(MainViewModel.HasActiveSlots)",
+      "2669": "RefreshAllControllerNavItems();",
+      "2670": "                }",
+      "2675": "else if (e.PropertyName == nameof(MainViewModel.SelectedNavTag))",
+      "2677": "_inputService?.ReEvaluateAssignOffersForNav();",
+      "2679": "            };",
+      "2683": "_viewModel.RefreshNavControllerItems();",
+      "2684": "RefreshDashboardActiveSlots();",
+      "2689": "// Automation (#600). The host is made here, with the settings",
+      "2693": "StartAutomationHost();",
       "2698": "// --engine on or off decides whether the engine starts",
       "2700": "bool startEngine = App.StartupRequest.Engine ?? _viewModel.Settings.AutoStartEngine;",
       "2703": "RunStartSteps(CommandLineSwitches.StartPhase.BeforeEngine);",
@@ -1620,19 +1682,37 @@
       "2706": "_inputService.GiveBackTouchpadsNobodyKept(startEngine);",
       "2708": "if (startEngine)",
       "2712": "_inputService.StepsForTheFirstStart = () => RunStartSteps(",
+      "2713": "_inputService.Start();",
       "2714": "            }",
       "2715": "else",
-      "383": "// Crash / ProcessExit net: quiet all hardware outputs so an",
-      "385": "App.PanicQuiesce = () => _inputService.PanicQuiesceOutputs();",
-      "386": "_recorderService = new RecorderService(_viewModel);",
-      "389": "Views.PadPage.Recorder = _recorderService;",
+      "2740": "// In-app updates (#457).",
+      "2742": "_updateController = new Services.UpdateController(_viewModel, ExitForUpdate);",
+      "2743": "_updateController.Start();",
+      "2744": "// The Controller Database row of the same card (#600).",
+      "2745": "_controllerDatabaseController = new Services.ControllerDatabaseController(_viewModel, _settingsService.MarkDirty,",
+      "2746": "() => _inputService?.RefreshDeviceList());",
+      "2747": "_controllerDatabaseController.Start();",
+      "2748": "        }",
+      "2750": "private Services.UpdateController _updateController;",
+      "2751": "private Services.ControllerDatabaseController _controllerDatabaseController;",
+      "2952": "/// <summary>Marks the selected keyboard as a pad in iCade mode, or",
+      "2958": "private void SetICadeMode(bool asPad)",
+      "2986": "private void SetUsioLayout(string layout)",
+      "2995": "        }",
       "3450": "private void SweepStatusMessage()",
       "3452": "if (!_viewModel.IsStatusDecayDue) return;",
       "3453": "if (!MotionEnabled)",
       "3455": "_viewModel.ClearDecayedStatus();",
+      "3674": "StopWebDoor();",
+      "3677": "_requestCard = null;",
+      "3681": "Services.ProblemRecorder.Instance.Shutdown();",
       "3719": "// Save settings synchronously",
       "3720": "if (_settingsService.IsDirty)",
       "3721": "_settingsService.Save();",
+      "3729": "// And any app update check or download (#457).",
+      "3730": "_updateController?.Dispose();",
+      "3731": "// And a controller database download (#600).",
+      "3732": "_controllerDatabaseController?.Dispose();",
       "3734": "// Stop the SDL event pump BEFORE",
       "3738": "_sdlPumpTimer?.Stop();",
       "3739": "_sdlPumpTimer = null;",
@@ -1644,14 +1724,17 @@
       "3764": "_inputService?.Dispose();",
       "3765": "Common.Input.MidiVirtualController.ShutdownForExit();",
       "3766": "});",
-      "6268": "int newSlot = _deviceService.CreateSlot(type);",
-      "6269": "if (newSlot < 0) return;",
-      "6270": "if (device != Guid.Empty)",
-      "6274": "}",
+      "4835": "/// <summary>Redraws both cards after slots are turned on or off. The",
+      "4841": "private void RefreshSlotPowerViews()",
+      "4845": "        }",
       "6031": "/// <summary>",
       "6034": "private void NavigateToSlot(int slotIndex)",
       "6036": "SelectNavItemByTag($\"Pad{slotIndex + 1}\");",
       "6037": "        }",
+      "6268": "int newSlot = _deviceService.CreateSlot(type);",
+      "6269": "if (newSlot < 0) return;",
+      "6270": "if (device != Guid.Empty)",
+      "6274": "}",
       "6275": "int nav = FindLastSlotOfType(type);",
       "6276": "Dispatcher.BeginInvoke(new Action(() =>",
       "6278": "NavigateToSlot(nav >= 0 ? nav : newSlot);",
@@ -1683,91 +1766,23 @@
       "7014": "_inputService.RefreshAvailableInputsForSlot(padVm);",
       "7015": "PadPageView.DataContext = padVm;",
       "7016": "        }",
-      "374": "// A card opened further or folded back (#574) is interface",
-      "378": "CardFoldState.Changed += (_, _) => _settingsService.MarkViewStateDirty();",
-      "449": "// Bulk VC enable/disable from a profile-shortcut combo (#91). The",
-      "452": "_inputService.ToggleVCsDisabled = () => Dispatcher.Invoke(ToggleAllControllersEnabled);",
-      "476": "// Wire settings commands.",
-      "477": "_viewModel.Settings.SaveRequested += (s, e) =>",
-      "486": "_settingsService.AutoSaved += (s, e) =>",
-      "493": "_viewModel.Settings.ReloadRequested += (s, e) =>",
-      "504": "_viewModel.Settings.ResetRequested += (s, e) =>",
-      "536": "_viewModel.RefreshNavControllerItems();",
-      "537": "            };",
-      "538": "_viewModel.Settings.OpenSettingsFolderRequested += OnOpenSettingsFolder;",
-      "546": "PadForge.Common.Themes.ThemeManager.ListEdited += (_, _) => _settingsService.MarkDirty();",
-      "561": "// Persist Settings VM changes",
-      "562": "_viewModel.Settings.PropertyChanged += (s, e) =>",
-      "564": "if (e.PropertyName == nameof(SettingsViewModel.StartAtLogin))",
-      "565": "Common.StartupHelper.SetStartupEnabled(_viewModel.Settings.StartAtLogin);",
-      "589": "_inputService?.ReEvaluateHomeOffer();",
-      "590": "// (#439) Always Show in System Tray keeps the tray icon up while",
-      "594": "if (e.PropertyName == nameof(SettingsViewModel.AlwaysShowTrayIcon)",
-      "596": "_notifyIcon.Visible = _viewModel.Settings.AlwaysShowTrayIcon;",
-      "598": "if (e.PropertyName is nameof(SettingsViewModel.SelectedThemeIndex)",
-      "647": "            };",
-      "650": "_viewModel.Settings.ProfileControllersChanged += (_, _) => _inputService?.RefreshProfilePictures();",
-      "652": "// Persist DSU / head tracking / Remote Link / web controller /",
-      "659": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
-      "736": "or nameof(DashboardViewModel.HomeCards)",
-      "745": "_settingsService.MarkDirty();",
-      "750": "            };",
-      "755": "PadForge.Common.TouchController.TouchControllerPads.Changed += _settingsService.MarkDirty;",
-      "814": "// Wire serial controller adds and removes (#33) -> SDL's serial",
-      "817": "_viewModel.Settings.SerialControllersChanged += (s, e) =>",
-      "824": "_viewModel.Settings.DjiRemoteHostsChanged += (s, e) =>",
-      "828": "            };",
-      "994": "_viewModel.Devices.ICadeModeRequested += (s, asPad) => SetICadeMode(asPad);",
-      "995": "_viewModel.Devices.UsioLayoutRequested += (s, layout) => SetUsioLayout(layout);",
-      "2423": "// Home turns back to its first page when the last controller goes:",
-      "2425": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
-      "2428": "_inputService?.ReEvaluateFirstRunDevice();",
-      "2429": "            };",
-      "2549": "// Only now does RemoteLink.IdentityProtection hold the persisted",
-      "2551": "_inputService?.SeedIdentityProtectionDisplay();",
-      "2554": "LoadProfileShortcuts();",
-      "2646": "// Status decay (#175 item 7): every StatusText write cancels any",
-      "2649": "_viewModel.PropertyChanged += (s, e) =>",
-      "2651": "if (e.PropertyName == nameof(MainViewModel.StatusText))",
-      "2653": "StatusMessageLine.BeginAnimation(UIElement.OpacityProperty, null);",
-      "2658": "new Action(AnnounceStatus));",
-      "2659": "                }",
-      "2666": "else if (e.PropertyName is nameof(MainViewModel.HasActiveSlots)",
-      "2669": "RefreshAllControllerNavItems();",
-      "2670": "                }",
-      "2675": "else if (e.PropertyName == nameof(MainViewModel.SelectedNavTag))",
-      "2677": "_inputService?.ReEvaluateAssignOffersForNav();",
-      "2679": "            };",
-      "2683": "_viewModel.RefreshNavControllerItems();",
-      "2684": "RefreshDashboardActiveSlots();",
-      "2952": "/// <summary>Marks the selected keyboard as a pad in iCade mode, or",
-      "2958": "private void SetICadeMode(bool asPad)",
-      "2986": "private void SetUsioLayout(string layout)",
-      "2995": "        }",
-      "4835": "/// <summary>Redraws both cards after slots are turned on or off. The",
-      "4841": "private void RefreshSlotPowerViews()",
-      "4845": "        }",
       "7575": "private void LoadProfileShortcuts()",
       "7589": "private void SaveProfileShortcuts()",
+      "7597": "/// <summary>",
+      "7602": "private void WireMappingItemEvents(MappingItem mapping, PadViewModel capturedPad)",
+      "7935": "        }",
+      "7942": "private static bool DescriptorIsAnalogAxis(string descriptor)",
+      "7957": "        }",
+      "7959": "private void WireMacroRecording(MacroItem macro, int padIndex)",
+      "8050": "        }",
+      "8052": "private void OnThemeChanged(object sender, int themeIndex)",
+      "8058": "PadForge.Common.Themes.ThemeManager.Apply(themeIndex, _viewModel.Settings.SelectedThemeId);",
+      "9104": "/// <summary>Records one keyboard row (#566)",
+      "9113": "private void RecordKeyboardRow(PadViewModel pvm, MenuEditorItem menu, KeyboardInputRow row, bool mapAll = false)",
+      "9150": "        }",
       "9382": "/// <summary>",
       "9386": "private void RefreshDashboardActiveSlots()",
-      "9408": "        }",
-      "346": "HomePageView.DataContext = _viewModel.Dashboard;",
-      "398": "InitializeProblemRecorder();",
-      "3681": "Services.ProblemRecorder.Instance.Shutdown();",
-      "945": "WireKeyboardScreens();",
-      "390": "Views.PadPage.InputService = _inputService;",
-      "539": "_viewModel.Settings.ThemeChanged += OnThemeChanged;",
-      "543": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => { if (CheckAccess()) UpdateSteelLayer(); };",
-      "545": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => PadForge.Common.Themes.WebThemeSheet.Refresh();",
-      "8058": "PadForge.Common.Themes.ThemeManager.Apply(themeIndex, _viewModel.Settings.SelectedThemeId);",
-      "946": "WireFlydigiScreen();",
-      "2742": "_updateController = new Services.UpdateController(_viewModel, ExitForUpdate);",
-      "2743": "_updateController.Start();",
-      "2750": "private Services.UpdateController _updateController;",
-      "3729": "// And any app update check or download (#457).",
-      "3730": "_updateController?.Dispose();",
-      "950": "WireFalcon();"
+      "9408": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -5670,7 +5685,8 @@
         "last": 64
       },
       {
-        "text": "            // 65: Automation's activity, which the box leaves out. With no\n            // source the recording's activity part is empty\n            // (ProblemRecorderHost.Facts.cs 564)."
+        "first": 65,
+        "last": 65
       },
       {
         "first": 66,
@@ -5698,7 +5714,8 @@
         "last": 162
       },
       {
-        "text": "        // 163-214 hand Automation's host the recorder, which the box leaves\n        // out.\n"
+        "first": 163,
+        "last": 214
       },
       {
         "first": 215,
@@ -5779,6 +5796,7 @@
       "138": "private void OnProblemRecordingButton(RecorderAsk ask)",
       "146": "bool userHere = IsActive;",
       "161": "        }",
+      "163": "/// <summary>Hands Automation's host the recorder, so the",
       "168": "private void ConnectProblemRecorderToAutomation()",
       "213": "        };",
       "220": "internal static string ProblemRecordingRefusal(RecorderResult result) => result.Refusal switch",
@@ -9014,5 +9032,697 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "MainWindow.AutomationHost.cs",
+    "source": "PadForge.App/MainWindow.Automation.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 6,
+        "last": 12
+      },
+      {
+        "text": "using static PadForge.MainWindow;"
+      },
+      {
+        "first": 14,
+        "last": 15
+      },
+      {
+        "text": "    /// <summary>MainWindow's part in Automation (MainWindow.Automation.cs),\n    /// run by the services the box makes in its place. The host is made once\n    /// the settings are loaded and kept in step with the Automation switch,\n    /// and the command set acts through the calls the page's own controls\n    /// make. The lines for the window and the command line stay out, each\n    /// with a note.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 25,
+        "last": 30
+      },
+      {
+        "text": "\n        // 32-53: where the window first is. The box has no window.\n"
+      },
+      {
+        "first": 55,
+        "last": 58
+      },
+      {
+        "text": "            // 59, with the names the box's pipes have (BoxPipes.NameOf).\n            _automation = new AutomationHost(new AutomationTarget(this), new DispatcherAutomationUi(Dispatcher),\n                BoxModel.BoxPipes.NameOf(ExternalControlService.PipeName),\n                automationPipeName: BoxModel.BoxPipes.NameOf(AutomationPipe.PipeName));"
+      },
+      {
+        "first": 60,
+        "last": 68
+      },
+      {
+        "text": "            // 69: the page says which extra shows (Automation.cs, ShowExtra).\n            ExtraShown += (s, e) => ShowConnectedMark();"
+      },
+      {
+        "first": 70,
+        "last": 76
+      },
+      {
+        "text": "            // 77-78, with no window to stand beside: the page draws the card\n            // over any of its pages (AutomationDialogs.cs).\n            _requestCard = new Views.AutomationRequestCard(_viewModel.Dashboard.AutomationRequests, () => IntPtr.Zero);\n            _viewModel.Dashboard.AutomationRequestCard = _requestCard;"
+      },
+      {
+        "first": 79,
+        "last": 188
+      },
+      {
+        "text": "        // 189-199: JoinNames, MainWindow's own (MainWindow.JoinNames.cs).\n"
+      },
+      {
+        "first": 201,
+        "last": 242
+      },
+      {
+        "text": "            // 243-252: the page the extra shows on is the page's to say, and\n            // the title bar's mark is the page's to draw\n            // (Automation.cs, ConnectedMarkView).\n            var state = ConnectedMarkState(_automation.Clients.Snapshot(), ClientIsFromWeb, _viewModel.SelectedNavTag, CurrentExtra);\n            ConnectedMark.Show(state.Shows, state.Count, state.Web, state.Network, state.Words);"
+      },
+      {
+        "first": 253,
+        "last": 253
+      },
+      {
+        "text": "\n        // 255-266 open Automation's page and run the command line's steps: the\n        // page opens its own, and the box's PadForge starts with no switches.\n"
+      },
+      {
+        "first": 427,
+        "last": 429
+      },
+      {
+        "text": "            private readonly MainWindowServices _window;\n\n            public AutomationTarget(MainWindowServices window) => _window = window;\n"
+      },
+      {
+        "first": 434,
+        "last": 440
+      },
+      {
+        "text": "\n            // 442-457 show, hide, minimize and maximize the window and close\n            // the app. The box has no window, and its PadForge ends with the\n            // box alone. The command set answers not-available before it comes\n            // here (AutomationCommands.cs), and hiding answers it here, as\n            // PadForge does with no icon in the tray (446-448).\n            public void ShowWindow() { }\n\n            public bool HideToTray() => false;\n\n            public void MinimizeWindow() { }\n\n            public void MaximizeWindow() { }\n\n            public void Exit() { }\n"
+      },
+      {
+        "first": 459,
+        "last": 511
+      },
+      {
+        "text": "                    // 512-514: a box with no window is as PadForge is while\n                    // its window is hidden.\n                    Window = AutomationWindowState.Tray,"
+      },
+      {
+        "first": 515,
+        "last": 520
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "4": "using System.Windows;",
+      "6": "using PadForge.Common;",
+      "12": "using PadForge.Engine.Common;",
+      "14": "namespace PadForge",
+      "15": "{",
+      "25": "private AutomationHost _automation;",
+      "30": "internal AutomationHost Automation => _automation;",
+      "55": "/// <summary>Makes the host and puts it in step with the settings just",
+      "58": "{",
+      "60": "_automation.Changed += (s, e) => Dispatcher.BeginInvoke(new Action(ShowAutomationState));",
+      "68": "};",
+      "70": "// An assistant row and its menu join the catalog through the one",
+      "76": "_viewModel.Dashboard.AttachAutomation(_automation, Dispatcher);",
+      "79": "// Nothing can release a profile a program held once the pipe is",
+      "201": "// \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
+      "242": "if (_automation == null) return;",
+      "253": "}",
+      "427": "/// <summary>The app, as the command set acts on it.</summary>",
+      "429": "{",
+      "434": "public string ActivateProfile(string nameOrId) => _window._inputService.ExternalActivate(nameOrId);",
+      "440": "public string QueryProfile() => _window._inputService.ExternalQuery();",
+      "459": "public EngineChange SetEngine(bool on)",
+      "511": "ProfilePinned = SettingsManager.ExternalProfilePinActive,",
+      "515": "Controllers = controllers,",
+      "520": "}"
+    },
+    "prefix": "",
+    "suffix": "}"
+  },
+  {
+    "name": "MainWindow.EngineState.cs",
+    "source": "PadForge.App/MainWindow.Automation.cs",
+    "parts": [
+      {
+        "first": 10,
+        "last": 10
+      },
+      {
+        "first": 14,
+        "last": 15
+      },
+      {
+        "text": "    /// <summary>The engine's state as a program reads it, beside Home's\n    /// engine button (MainWindow.Engine.cs), whose stop it knows of, and that\n    /// button's two steps for a program's engine command.</summary>\n    internal sealed partial class MainWindowHome\n    {"
+      },
+      {
+        "first": 375,
+        "last": 382
+      },
+      {
+        "text": "\n        internal AutomationEngineState EngineState() => ReadEngineState();\n        internal void StartTheEngine() => StartEngine();\n        internal void StopTheEngine() => StopEngine();\n        internal void RebuildTheControllers() => RebuildControllerSection();\n    }\n}"
+      }
+    ],
+    "check": {
+      "10": "using PadForge.Services.Automation;",
+      "14": "namespace PadForge",
+      "15": "{",
+      "375": "/// <summary>The engine's state as the state line gives it. A stop",
+      "382": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "AutomationCommands.cs",
+    "source": "PadForge.App/Services/Automation/AutomationCommands.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 296
+      },
+      {
+        "text": "                // The box: 297-298 and 301-310 show, minimize or maximize the\n                // window, or close the app. The box has no window, and its\n                // PadForge ends with the box alone, so each answers\n                // not-available, as hiding answers with no icon in the tray\n                // (299-300).\n                case AutomationAskKind.ShowWindow:\n                case AutomationAskKind.MinimizeWindow:\n                case AutomationAskKind.MaximizeWindow:\n                case AutomationAskKind.Exit:\n                    return new ExternalControlService.Answer(NotAvailable);"
+      },
+      {
+        "first": 299,
+        "last": 300
+      },
+      {
+        "first": 311,
+        "last": 643
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "297": "case AutomationAskKind.ShowWindow:",
+      "299": "case AutomationAskKind.HideWindow:",
+      "300": "return OnUi(() => _target.HideToTray() ? Ok : NotAvailable, stopping);",
+      "301": "case AutomationAskKind.MinimizeWindow:",
+      "306": "case AutomationAskKind.Exit:",
+      "310": "_target.Exit"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "MainWindow.Assistant.cs",
+    "source": "PadForge.App/MainWindow.Assistant.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 5
+      },
+      {
+        "first": 7,
+        "last": 9
+      },
+      {
+        "first": 11,
+        "last": 21
+      },
+      {
+        "text": "    /// <summary>MainWindow's part in the assistants' tools\n    /// (MainWindow.Assistant.cs), run by the services the box makes in its\n    /// place. The tools act through the calls the pages make. The guided\n    /// pointer and the catalog of what the window draws need the window: the\n    /// box's catalog holds what PadForge reads without one\n    /// (BoxAssistantCatalog.cs).</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 30,
+        "last": 36
+      },
+      {
+        "text": "            // 37-57 make the guided pointer and the catalog that walks the\n            // window's controls. The box draws neither.\n            var catalog = new BoxModel.BoxAssistantCatalog(_viewModel);"
+      },
+      {
+        "first": 58,
+        "last": 79
+      },
+      {
+        "text": "            // 80-82 put Home's cards, which the window draws, in the\n            // catalog.\n"
+      },
+      {
+        "first": 83,
+        "last": 83
+      },
+      {
+        "text": "\n        // 85: the guided pointer.\n"
+      },
+      {
+        "first": 87,
+        "last": 88
+      },
+      {
+        "text": "        /// <summary>DriverRows (89-121) with the rows the box has: the\n        /// maker of the virtual controllers, which is part of the box, and\n        /// SDL. The others are Windows' own drivers and helpers.</summary>\n        internal static List<AssistantDriverState> DriverRows(SettingsViewModel s)\n        {"
+      },
+      {
+        "first": 99,
+        "last": 101
+      },
+      {
+        "text": "                new AssistantDriverState { Name = \"HIDMaestro\", Installed = true, For = \"The virtual controllers games see.\" },"
+      },
+      {
+        "first": 112,
+        "last": 112
+      },
+      {
+        "first": 120,
+        "last": 162
+      },
+      {
+        "text": "        // 163-175: the sidebar's entry the pointer rings, and Windows'\n        // window in front.\n"
+      },
+      {
+        "first": 177,
+        "last": 180
+      },
+      {
+        "text": "            private readonly MainWindowServices _w;\n\n            public WindowAssistantApp(MainWindowServices window) => _w = window;"
+      },
+      {
+        "first": 184,
+        "last": 460
+      },
+      {
+        "text": "            /// <summary>462-463 bring the window forward for a show. The box\n            /// has no window, and its catalog refuses a show.</summary>\n            public void BringForward() { }\n\n            /// <summary>465-471: a box with no window is as PadForge is while\n            /// its window is hidden.</summary>\n            public AssistantWindowPlace WindowPlace() => AssistantWindowPlace.InTray;"
+      },
+      {
+        "first": 472,
+        "last": 660
+      },
+      {
+        "text": "                // 661-665, in the box's words: PadForge's name what Windows\n                // needs, and the box's own reasons are the ones its page reads\n                // (PlatformWords.cs).\n                if (type == VirtualControllerType.Midi && !Vm.Settings.IsMidiAvailable)\n                    throw new AssistantRefusal(\"not-available\", \"This box cannot present a MIDI controller now.\");\n                if (type == VirtualControllerType.Vr && !HMaestroVRController.IsAvailable())\n                    throw new AssistantRefusal(\"not-available\", \"This box cannot present a VR controller.\");"
+      },
+      {
+        "first": 666,
+        "last": 957
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "5": "using System.Linq;",
+      "7": "using System.Text.Json;",
+      "9": "using System.Threading.Tasks;",
+      "11": "using PadForge.Common.Input;",
+      "21": "{",
+      "30": "private AssistantServer _assistants;",
+      "36": "var app = new WindowAssistantApp(this);",
+      "58": "var undo = new AssistantUndo(app.TakeUndoState, app.RestoreUndoState,",
+      "79": "Views.AutomationRequestCard.KindOf = id => _automation.Approvals.KindOf(id);",
+      "83": "}",
+      "87": "private static string Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text;",
+      "99": "bool sdl = s.SdlVersionState == SettingsViewModel.SdlVersionKind.Number;",
+      "101": "{",
+      "112": "new AssistantDriverState { Name = \"SDL\", Installed = sdl, Version = sdl ? Blank(s.SdlVersion) : null",
+      "120": "};",
+      "177": "/// <summary>What the assistants' tools act on: this window, its",
+      "180": "{",
+      "660": "{",
+      "666": "}",
+      "957": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.Web.cs",
+    "source": "PadForge.App/MainWindow.Web.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 5
+      },
+      {
+        "first": 7,
+        "last": 8
+      },
+      {
+        "text": "    /// <summary>MainWindow's part in the web door (MainWindow.Web.cs), run\n    /// by the services the box makes in its place. The box serves the door on\n    /// its own network. The door to the web needs a tunnel's program, of\n    /// which PadForge fetches one, by the name of its Windows file\n    /// (TunnelClient.cs 129-130), so the box keeps that switch off.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 11,
+        "last": 20
+      },
+      {
+        "text": "            // Before the door reads the store, and at every load of the file\n            // from here on: a settings file from a PC may hold the web switch on.\n            WebAccessStore.Shared.Loaded += (s, e) => KeepTheWebSwitchOff();\n            KeepTheWebSwitchOff();\n            // 21, with the box's program as the helper, the pipe's name on this\n            // box, no netsh, the helper's user as the kernel names it, and no\n            // fetch of a tunnel's program (shims/BoxDoor.cs).\n            _webDoor = new WebDoor(_automation, WebAccessStore.Shared, new BoxModel.BoxHelperLauncher(),\n                pipeName: BoxModel.BoxPipes.NameOf(PadForge.Services.Automation.AutomationPipe.PipeName),\n                network: new NetworkDoor(BoxModel.BoxDoor.Netsh))\n            {\n                HelperUserSeam = () => BoxModel.BoxPipes.OwnUser,\n                DownloadSeam = _ => System.Threading.Tasks.Task.FromResult<(string, string)>((null, \"The box fetches no tunnel program.\")),\n                KeptSeam = () => null,\n            };"
+      },
+      {
+        "first": 22,
+        "last": 41
+      },
+      {
+        "text": "                // 42-44: the web switch, which the box keeps off.\n                AskToTurnOn = () => false,"
+      },
+      {
+        "first": 45,
+        "last": 46
+      },
+      {
+        "text": "                // 47-48: ConfirmDialog.Show, which the page shows over any of\n                // its pages, and the box waits for its answer\n                // (ConfirmOnPage.Ask, Confirm.cs).\n                AskToTurnNetworkOn = () => Views.ConfirmOnPage.Ask(_viewModel.Settings, Strings.Instance.Net_Reach_Ask_Title, Strings.Instance.Net_Reach_Ask_Body,\n                    Strings.Instance.Web_Reach_Ask_Confirm, kind: Views.ConfirmKind.Primary),"
+      },
+      {
+        "first": 49,
+        "last": 60
+      },
+      {
+        "text": "            // 61, with the network's switch alone.\n            if (WebAccessStore.Shared.NetworkOn) _webDoor.Start();"
+      },
+      {
+        "first": 62,
+        "last": 70
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "5": "using PadForge.ViewModels;",
+      "7": "namespace PadForge",
+      "8": "{",
+      "11": "private WebDoor _webDoor;",
+      "20": "{",
+      "22": "// A change the user or a sign-in made is kept. A file read in",
+      "41": "Post = action => Dispatcher.BeginInvoke(action),",
+      "45": "// Reach PadForge From This Network (#600 item 53): it asks",
+      "46": "// first too, and its key and port windows are the user's.",
+      "49": "AskNewKey = cap => Views.NetworkAssistantDialog.Ask(this, cap, WebAccessStore.Shared.Keys.Count >= N",
+      "60": "PadForge.Services.Catalog.LiveCatalog.AddProvider(view.CatalogItems);",
+      "62": "}",
+      "70": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "MainWindow.Answer.cs",
+    "source": "PadForge.App/MainWindow.Answer.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "text": "    /// <summary>MainWindow's part in Answer From Another Device\n    /// (MainWindow.Answer.cs), run by the services the box makes in its\n    /// place.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 10,
+        "last": 60
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "4": "using PadForge.ViewModels;",
+      "6": "namespace PadForge",
+      "7": "{",
+      "10": "private Views.AnswerPairDialog _answerPairing;",
+      "60": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "AutomationRequestCard.Values.cs",
+    "source": "PadForge.App/Views/AutomationRequestCard.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 14
+      },
+      {
+        "text": "    /// <summary>The request card by its own lines: the oldest question that\n    /// waits, \"1 of 3\" while several do, the time left and the words of its\n    /// two answers. The page draws it over any of its pages\n    /// (AutomationDialogs.cs), so the lines that make it a small window at the\n    /// corner of a display stay out, each with a note.</summary>\n    public partial class AutomationRequestCard : Window\n    {\n        // The card's named controls these lines set, as\n        // AutomationRequestCard.xaml names them.\n        internal System.Windows.Controls.TextBlock PositionText;\n        internal System.Windows.Controls.TextBlock TimeText;\n        internal System.Windows.Controls.Button DenyButton;\n        internal System.Windows.Controls.Button AllowButton;\n\n        /// <summary>AutomationRequestCard.xaml as WPF loads it, as far as these\n        /// lines set it: the two answers' looks and words\n        /// (108-114).</summary>\n        public void InitializeComponent()\n        {\n            var words = Strings.Instance;\n            PositionText = new System.Windows.Controls.TextBlock { Name = \"PositionText\" };\n            TimeText = new System.Windows.Controls.TextBlock { Name = \"TimeText\" };\n            DenyButton = new System.Windows.Controls.Button { Name = \"DenyButton\", Content = words.Automation_Request_Deny };\n            DenyButton.SetResourceReference(StyleProperty, \"DialogButton\");\n            AllowButton = new System.Windows.Controls.Button { Name = \"AllowButton\", Content = words.Automation_Request_Allow };\n            AllowButton.SetResourceReference(StyleProperty, \"DialogPrimaryButton\");\n        }\n"
+      },
+      {
+        "first": 87,
+        "last": 104
+      },
+      {
+        "text": "            // 105-106: the two button looks, which the page draws by their\n            // names."
+      },
+      {
+        "first": 107,
+        "last": 107
+      },
+      {
+        "text": "            // 108-110 place the card on the display."
+      },
+      {
+        "first": 111,
+        "last": 113
+      },
+      {
+        "text": "            // 114-118 hear a modal dialog open and close. The clock's next\n            // tick sees either on the box (ADialogIsOpen)."
+      },
+      {
+        "first": 119,
+        "last": 123
+      },
+      {
+        "text": "                // 124-128: as 114-118."
+      },
+      {
+        "first": 129,
+        "last": 132
+      },
+      {
+        "text": "        /// <summary>The question on the card (133-134), or null while none\n        /// waits, and while a dialog is open, when PadForge hides the card\n        /// (176-182).</summary>\n        public AutomationRequestItem Shown => _underADialog ? null : DataContext as AutomationRequestItem;\n\n        private bool _underADialog;\n\n        // 136-149: the card's window style and its clicks without the focus.\n"
+      },
+      {
+        "first": 151,
+        "last": 152
+      },
+      {
+        "text": "        // 153: OnThreadModalChanged (114-118).\n"
+      },
+      {
+        "first": 155,
+        "last": 166
+      },
+      {
+        "text": "                // 167 hides the card.\n                Say();"
+      },
+      {
+        "first": 168,
+        "last": 174
+      },
+      {
+        "text": "            // 175-188 show, place and hide the card. The page shows it while\n            // Shown holds a question. While a dialog is open it holds none, the\n            // time runs on, and the card comes back when the dialog closes.\n            _underADialog = ADialogIsOpen();"
+      },
+      {
+        "first": 189,
+        "last": 189
+      },
+      {
+        "text": "            Say();"
+      },
+      {
+        "first": 190,
+        "last": 204
+      },
+      {
+        "text": "            // 205, by the look's name, which the page draws.\n            AllowButton.SetResourceReference(StyleProperty, kind == ApprovalKind.Change ? \"DialogPrimaryButton\" : \"DialogButton\");"
+      },
+      {
+        "first": 206,
+        "last": 219
+      },
+      {
+        "text": "        /// <summary>Whether a modal dialog of PadForge is open (220-228): one\n        /// the box waits in, in a frame of its own, as every ShowDialog of\n        /// PadForge's does on the box.</summary>\n        private bool ADialogIsOpen() => Dispatcher.CurrentDispatcher.WaitsInAFrame;\n    }\n}"
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "14": "{",
+      "87": "private readonly ObservableCollection<AutomationRequestItem> _requests;",
+      "104": "_now = now ?? (() => DateTimeOffset.Now);",
+      "107": "InitializeComponent();",
+      "111": "_clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };",
+      "113": "_requests.CollectionChanged += OnRequestsChanged;",
+      "119": "Closed += (_, _) =>",
+      "123": "_requests.CollectionChanged -= OnRequestsChanged;",
+      "129": "};",
+      "151": "private void OnRequestsChanged(object sender, NotifyCollectionChangedEventArgs e) => Refresh();",
+      "155": "/// <summary>Shows the oldest question, its place in the queue and",
+      "166": "TimeText.Text = string.Empty;",
+      "168": "return;",
+      "174": "TimeText.Text = TimeLeftLine(item.Expires - _now());",
+      "189": "_clock.Start();",
+      "190": "}",
+      "204": "AllowButton.Content = AutomationRequestItem.AllowWordsFor(kind);",
+      "206": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "PickDevicesDialog.Values.cs",
+    "source": "PadForge.App/Views/PickDevicesDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 12
+      },
+      {
+        "text": "    /// <summary>\n    /// Pick Devices\u2026 on an Allowed row or a network key's row, by PadForge's\n    /// own lines, with the box's InitializeComponent for what\n    /// PickDevicesDialog.xaml gives them. The page draws it, and its\n    /// ShowDialog waits for the page's answer (AutomationDialogs.cs).\n    /// </summary>\n    public partial class PickDevicesDialog : Window\n    {\n        internal System.Windows.Controls.ItemsControl DeviceList;\n        internal System.Windows.Controls.TextBlock NoneText;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>PickDevicesDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it (8, 26 and 29).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.Reach_Pick_Title;\n            NoneText = new System.Windows.Controls.TextBlock { Name = \"NoneText\", Visibility = Visibility.Collapsed };\n            DeviceList = new System.Windows.Controls.ItemsControl { Name = \"DeviceList\" };\n        }\n"
+      },
+      {
+        "first": 21,
+        "last": 90
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "12": "{",
+      "21": "/// <summary>One device of the list.</summary>",
+      "90": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "NetworkPortDialog.Values.cs",
+    "source": "PadForge.App/Views/NetworkPortDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 7
+      },
+      {
+        "text": "    /// <summary>Change\u2026 on the network door's Port row, by PadForge's own\n    /// lines, with the box's InitializeComponent for what\n    /// NetworkPortDialog.xaml gives them. The page draws it, and its ShowDialog\n    /// waits for the page's answer (AutomationDialogs.cs).</summary>\n    public partial class NetworkPortDialog : Window\n    {\n        internal System.Windows.Controls.TextBox PortBox;\n        internal System.Windows.Controls.TextBlock ErrorText;\n\n        /// <summary>NetworkPortDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it (8, 27 and 31-32).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.Net_Port_Title;\n            PortBox = new System.Windows.Controls.TextBox { Name = \"PortBox\", MaxLength = 5 };\n            ErrorText = new System.Windows.Controls.TextBlock { Name = \"ErrorText\", Visibility = Visibility.Collapsed };\n        }\n"
+      },
+      {
+        "first": 12,
+        "last": 45
+      }
+    ],
+    "check": {
+      "1": "using System.Globalization;",
+      "7": "{",
+      "12": "private NetworkPortDialog(int port)",
+      "45": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "NetworkAssistantDialog.Values.cs",
+    "source": "PadForge.App/Views/NetworkAssistantDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>\n    /// Add a Network Assistant\u2026, by PadForge's own lines, with the box's\n    /// InitializeComponent for what NetworkAssistantDialog.xaml gives them:\n    /// the name and the level a new key is made with, then the key itself,\n    /// shown once, with the line to paste. The page draws it, and its\n    /// ShowDialog waits for the page's answer (AutomationDialogs.cs).\n    /// </summary>\n    public partial class NetworkAssistantDialog : Window\n    {\n        // The dialog's named controls, as NetworkAssistantDialog.xaml names\n        // them, in its order.\n        internal Button CancelButton;\n        internal Button MakeButton;\n        internal Button DoneButton;\n        internal StackPanel AskPanel;\n        internal TextBox NameBox;\n        internal ComboBox LevelBox;\n        internal TextBlock ErrorText;\n        internal StackPanel KeyPanel;\n        internal TextBox KeyBox;\n        internal ComboBox HostBox;\n        internal TextBox LineBox;\n        internal TextBlock LineHint;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>NetworkAssistantDialog.xaml as WPF loads it, as far as\n        /// these lines read and set it: Done and the key's part start\n        /// collapsed (24 and 50), and so does the error line (46).</summary>\n        public void InitializeComponent()\n        {\n            var words = Strings.Instance;\n            CancelButton = new Button { Name = \"CancelButton\", IsCancel = true, Content = words.Common_Cancel };\n            MakeButton = new Button { Name = \"MakeButton\", IsDefault = true, Content = words.Net_Add_Make };\n            DoneButton = new Button { Name = \"DoneButton\", Content = words.Net_Key_Done, Visibility = Visibility.Collapsed };\n            AskPanel = new StackPanel { Name = \"AskPanel\" };\n            NameBox = new TextBox { Name = \"NameBox\", MaxLength = 40 };\n            LevelBox = new ComboBox { Name = \"LevelBox\" };\n            ErrorText = new TextBlock { Name = \"ErrorText\", Visibility = Visibility.Collapsed };\n            KeyPanel = new StackPanel { Name = \"KeyPanel\", Visibility = Visibility.Collapsed };\n            KeyBox = new TextBox { Name = \"KeyBox\" };\n            HostBox = new ComboBox { Name = \"HostBox\" };\n            HostBox.SelectionChanged += Host_Changed;\n            LineBox = new TextBox { Name = \"LineBox\" };\n            LineHint = new TextBlock { Name = \"LineHint\" };\n        }\n"
+      },
+      {
+        "first": 24,
+        "last": 169
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "13": "{",
+      "24": "private sealed record Choice(string Key, string Name)",
+      "169": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "AnswerPairDialog.Values.cs",
+    "source": "PadForge.App/Views/AnswerPairDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 12
+      },
+      {
+        "text": "    /// <summary>\n    /// Pair a Device\u2026, by PadForge's own lines, with the box's\n    /// InitializeComponent for what AnswerPairDialog.xaml gives them. The page\n    /// draws it over any of its pages (AutomationDialogs.cs). The window\n    /// follows the pairing each second: the address once the listener serves\n    /// it, the time left, and how the pairing ended.\n    /// </summary>\n    public partial class AnswerPairDialog : Window\n    {\n        // The dialog's named controls, as AnswerPairDialog.xaml names them, in\n        // its order.\n        internal System.Windows.Controls.Button CancelButton;\n        internal System.Windows.Controls.StackPanel CodePanel;\n        internal System.Windows.Controls.Image QrImage;\n        internal System.Windows.Controls.StackPanel TypedPanel;\n        internal System.Windows.Controls.TextBlock OpenText;\n        internal System.Windows.Controls.ItemsControl CodeDigits;\n        internal System.Windows.Controls.TextBlock UntilText;\n        internal System.Windows.Controls.TextBlock StateText;\n\n        /// <summary>AnswerPairDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it (8, 19-21 and 26).</summary>\n        public void InitializeComponent()\n        {\n            var words = Strings.Instance;\n            Title = words.Answer_Pair_Title;\n            CancelButton = new System.Windows.Controls.Button { Name = \"CancelButton\", IsCancel = true, IsDefault = true, Content = words.Common_Cancel };\n            CodePanel = new System.Windows.Controls.StackPanel { Name = \"CodePanel\", Visibility = Visibility.Collapsed };\n            QrImage = new System.Windows.Controls.Image { Name = \"QrImage\" };\n            TypedPanel = new System.Windows.Controls.StackPanel { Name = \"TypedPanel\" };\n            OpenText = new System.Windows.Controls.TextBlock { Name = \"OpenText\" };\n            CodeDigits = new System.Windows.Controls.ItemsControl { Name = \"CodeDigits\" };\n            UntilText = new System.Windows.Controls.TextBlock { Name = \"UntilText\" };\n            StateText = new System.Windows.Controls.TextBlock { Name = \"StateText\" };\n        }\n\n        // 24-35: the call that keeps a window out of every screen capture.\n"
+      },
+      {
+        "first": 37,
+        "last": 62
+      },
+      {
+        "text": "        /// <summary>OnSourceInitialized (63-74) as the page shows the window.\n        /// PadForge opens a pairing only in a window Windows keeps out of\n        /// screen captures, so that a program on the same screen cannot read\n        /// the code and answer its own question. The page is a browser's, and\n        /// no page can ask that of a browser. The question itself, with its\n        /// Allow, shows on that same page, so whoever reads the code there\n        /// could press Allow there: the code gives nothing the page did not\n        /// give already.</summary>\n        internal void Opened()\n        {\n            _hidden = true;"
+      },
+      {
+        "first": 68,
+        "last": 160
+      },
+      {
+        "text": "            Say();"
+      },
+      {
+        "first": 161,
+        "last": 162
+      },
+      {
+        "first": 163,
+        "last": 179
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "12": "{",
+      "37": "private readonly WebAnswer _answers;",
+      "68": "if (_hidden)",
+      "160": "StateText.Visibility = state == null ? Visibility.Collapsed : Visibility.Visible;",
+      "161": "}",
+      "163": "private void Cancel_Click(object sender, RoutedEventArgs e) => Close();",
+      "179": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ExtrasPage.Automation.cs",
+    "source": "PadForge.App/Views/ExtrasPage.xaml.cs",
+    "parts": [
+      {
+        "first": 3,
+        "last": 4
+      },
+      {
+        "first": 10,
+        "last": 11
+      },
+      {
+        "text": "    /// <summary>The Extras page's Automation, by the page's own lines: the\n    /// Scripts card's rows, and the file Export Activity writes. The box has no\n    /// Save dialog of its own, so the page's browser saves the file\n    /// (PageRoot.Automation.cs).</summary>\n    public partial class ExtrasPage : UserControl\n    {"
+      },
+      {
+        "first": 71,
+        "last": 72
+      },
+      {
+        "text": "\n        /// <summary>The activity as UTF-8 text with its mark (386-395), as the\n        /// file's bytes.</summary>\n        internal static byte[] ActivityFile(string text)\n        {"
+      },
+      {
+        "first": 391,
+        "last": 392
+      },
+      {
+        "text": "                return [.. mark, .. body];\n        }\n"
+      },
+      {
+        "first": 397,
+        "last": 401
+      }
+    ],
+    "check": {
+      "3": "using System.Windows;",
+      "4": "using System.Windows.Controls;",
+      "10": "namespace PadForge.Views",
+      "11": "{",
+      "71": "/// <summary>The Scripts card's rows (#600 item 26).</summary>",
+      "72": "internal ViewModels.ScriptLibraryRows ScriptsCardModel { get; } = new ViewModels.ScriptLibraryRows()",
+      "391": "var utf8 = new System.Text.UTF8Encoding(true);",
+      "392": "byte[] mark = utf8.GetPreamble(), body = utf8.GetBytes(text ?? string.Empty);",
+      "397": "/// <summary>Export Activity\u2026's name in the Save box, in the user's",
+      "401": "when.ToString(\"yyyy-MM-dd HHmm\", System.Globalization.CultureInfo.InvariantCulture));"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]

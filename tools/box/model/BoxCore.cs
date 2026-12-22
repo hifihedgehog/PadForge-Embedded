@@ -201,7 +201,7 @@ namespace BoxModel
             // PadForge's MIDI output goes to a USB MIDI function on the port
             // (BoxMidiBackend), through PadForge's backend seam.
             PadForge.Common.Input.MidiVirtualController.UseBackendFactoryForTest(() => new BoxMidiBackend());
-            _services = new PadForge.MainWindowServices();
+            _services = new PadForge.MainWindowServices { Core = this };
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
         }
 
@@ -232,6 +232,17 @@ namespace BoxModel
         /// <summary>MainWindow's Home page, x:Name HomePageView, which carries
         /// the waiting recording card (Recorder.cs).</summary>
         internal PadForge.Views.HomePage HomePageView => _services.HomePageView;
+
+        /// <summary>MainWindow's steps for Home and the engine's switch, which
+        /// the page's calls and an outside program's command both run
+        /// (PageRoot.Home.cs, Automation.cs).</summary>
+        internal PadForge.MainWindowHome Home => _home ??= new PadForge.MainWindowHome(this);
+        PadForge.MainWindowHome _home;
+
+        /// <summary>The title bar's mark of the programs connected, and the
+        /// extra whose page shows, which hides it (Automation.cs).</summary>
+        internal ConnectedMarkView ConnectedMark => _services.ConnectedMark;
+        internal void ShowExtra(string key) => _services.ShowExtra(key);
 
         /// <summary>Read Your Recording's close (Recorder.cs).</summary>
         internal void CloseRecordingReview() => _services.CloseReview();
