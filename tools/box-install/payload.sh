@@ -120,7 +120,7 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
     padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
-    padforge-embedded-setup-redirect@.service dnsmasq-setup.conf \
+    padforge-embedded-setup-redirect@.service dnsmasq-setup.conf padforge-embedded-networkmanager.conf \
     update_helper.py padforge-embedded-update.service gamecontrollerdb-box.txt; do
     cp "$here/$f" "$p/"
 done
