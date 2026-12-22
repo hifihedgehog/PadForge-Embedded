@@ -171,6 +171,8 @@ static const char *pad_path(SDL_JoystickID id)
     for (struct pad *p = pads; p && !path; p = p->next)
         if (p->id == id)
             path = p->path;
+    if (!path)
+        path = serial_path(id);
     SDL_UnlockJoysticks();
     return path;
 }
@@ -191,6 +193,7 @@ EXPORT bool SDL_Init(uint32_t flags)
         vendorusb_start();
         djinet_start();
         djirc_start();
+        serial_start();
         __atomic_store_n(&running, 1, __ATOMIC_RELEASE);
     }
     return true;
@@ -207,6 +210,7 @@ EXPORT void SDL_Quit(void)
         vendorusb_stop();
         djinet_stop();
         djirc_stop();
+        serial_stop();
     }
     if (real)
         real();
@@ -220,6 +224,7 @@ static void look(void)
         vendorusb_look();
         djinet_look();
         djirc_look();
+        serial_look();
     }
 }
 

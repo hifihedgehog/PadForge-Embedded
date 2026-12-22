@@ -124,28 +124,21 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
-for f in sdlbox.c sdlbox.h icade.c usio.c djinet.c djirc.c; do
+# The box's layer over SDL with its readers, and the fork's protocol sources
+# they are built around. Three of the headers are included from the folder
+# above their reader's or beside it, as in the fork.
+for f in sdlbox.c sdlbox.h icade.c usio.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
-for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h \
-    dji/SDL_dji_duml.c dji/SDL_dji_duml.h dji/SDL_dji_remote_proto.c dji/SDL_dji_remote_proto.h \
-    dji/SDL_dji_tcp_proto.c dji/SDL_dji_tcp_proto.h serial/SDL_serial_proto.c serial/SDL_serial_proto.h; do
+for f in windows/SDL_icade_proto.{c,h} hidapi/SDL_hidapi_{usio,ergodex,chmfp,tacx,trackir}_proto.{c,h} \
+    dji/SDL_dji_{duml,remote_proto,tcp_proto}.{c,h} SDL_{iforce,train}_proto.{c,h} usb_ids.h \
+    $(git -C "$sdl" ls-tree --name-only "$sdlc:src/joystick/serial" | sed 's|^|serial/|'); do
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
 done
-# SDL_dji_remote_proto.h includes the serial header from the folder beside
-# its own.
 mkdir -p "$p/src/serial"
 cp "$p/src/sdlbox/SDL_serial_proto.h" "$p/src/serial/"
+cp "$p/src/sdlbox/SDL_iforce_proto.h" "$p/src/sdlbox/SDL_train_proto.h" "$p/src/"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
-# The vendor USB devices SDL reads on Windows alone (sdlbox/vendorusb.c).
-for f in vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c; do
-    git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
-done
-for f in ergodex chmfp tacx trackir; do
-    for e in c h; do
-        git -C "$sdl" show "$sdlc:src/joystick/hidapi/SDL_hidapi_${f}_proto.$e" > "$p/src/sdlbox/SDL_hidapi_${f}_proto.$e"
-    done
-done
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
 done

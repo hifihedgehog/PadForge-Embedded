@@ -127,5 +127,11 @@ void djinet_stop(void);
 void djirc_start(void);
 void djirc_look(void);
 void djirc_stop(void);
+/* The serial controllers' (serial.c), which gives SDL its joysticks itself.
+   The caller of serial_path holds SDL's joystick lock. */
+void serial_start(void);
+void serial_look(void);
+void serial_stop(void);
+const char *serial_path(SDL_JoystickID id);
 
 #endif

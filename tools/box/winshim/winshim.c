@@ -46,6 +46,7 @@
    Win32 error codes go in errno, which .NET reads as the last P/Invoke error
    for a call declared SetLastError on Unix. */
 #define _GNU_SOURCE
+#include <asm/termbits.h>
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -739,10 +740,18 @@ EXPORT BOOL ConvertStringSecurityDescriptorToSecurityDescriptorW(const WCHAR *te
     return 1;
 }
 
+/* The owner of an object this library made. A handle that is a descriptor,
+   as .NET's own pipes and files are on Linux, is none of them, so it gets
+   ERROR_INVALID_HANDLE. PadForge asks this of a pipe before it trusts the
+   pipe's server (PipeOwner.cs 82-101), and a handle with no owner read is
+   one it refuses. */
+static int file_fd(HANDLE h);
+
 EXPORT DWORD GetSecurityInfo(HANDLE handle, int type, DWORD info, void **owner, void **group, void **dacl, void **sacl,
                              void **descriptor)
 {
-    (void)handle;
+    if (file_fd(handle) >= 0)
+        return ERROR_INVALID_HANDLE;
     (void)type;
     (void)info;
     static uint8_t acl[8] = { 2, 0, 8, 0, 0, 0, 0, 0 }; /* an empty ACL, revision 2 */
@@ -922,13 +931,15 @@ EXPORT DWORD SetThreadExecutionState(DWORD flags)
    path of a keyboard or mouse that Raw Input lists opens, for the reader's
    HidD_GetAttributes and HidD_GetProductString (open_device_path, below). A
    hidraw node's path, or an input event node's, opens that HID device's
-   hidraw node (open_hid_path, below). A file or folder named by its Linux
-   path opens for reading (open_file_path, below). Every other open fails
+   hidraw node (open_hid_path, below). A COM port's name opens the serial
+   port it stands for (open_port_path, below). A file or folder named by its
+   Linux path opens for reading (open_file_path, below). Every other open fails
    with ERROR_FILE_NOT_FOUND, the answer HidHideController gives for a PC
    with no HidHide, whose control device is not there (lines 419-423). */
 static HANDLE open_device_path(const WCHAR *name);
 static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken);
 static HANDLE open_file_path(const WCHAR *name, DWORD access, DWORD disposition, DWORD flags);
+static HANDLE open_port_path(const WCHAR *name, int *taken);
 
 EXPORT HANDLE CreateFileW(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
                           DWORD flags, HANDLE template_file)
@@ -941,6 +952,9 @@ EXPORT HANDLE CreateFileW(const WCHAR *name, DWORD access, DWORD share, void *se
         return h;
     int taken;
     h = open_hid_path(name, access, &taken);
+    if (taken)
+        return h;
+    h = open_port_path(name, &taken);
     if (taken)
         return h;
     return open_file_path(name, access, disposition, flags);
@@ -1215,7 +1229,8 @@ EXPORT BOOL SetFileInformationByHandle(HANDLE h, int info_class, const void *inf
    Windows device tree: SetupDiGetClassDevsW returns a device set with nothing
    in it, and both enumerations end at once with ERROR_NO_MORE_ITEMS, as
    Windows answers when no device of the class is present. Every such set is
-   the same empty set, so destroying one frees nothing. HidD_GetHidGuid answers
+   the same empty set, so destroying one frees nothing. The serial ports'
+   class is the exception (the serial ports, below). HidD_GetHidGuid answers
    the HID interface class, 4d1e55b2-f16f-11cf-88cb-001111000030
    (HIDMaestro DeviceManager.cs 396).
 
@@ -1282,10 +1297,22 @@ static struct device_set *find_device_set(HANDLE set)
     return d;
 }
 
+/* The sets of the serial ports' class (the serial ports, below). */
+static HANDLE port_set_new(const GUID *class_guid);
+static int port_set_has(HANDLE set);
+static BOOL port_set_enum(HANDLE set, DWORD index, void *device);
+static int port_set_free(HANDLE set);
+static BOOL port_instance_id(HANDLE set, const SP_DEVINFO_DATA *data, WCHAR *id, DWORD size, DWORD *required);
+
 EXPORT HANDLE SetupDiGetClassDevsW(const GUID *class_guid, const WCHAR *enumerator, HANDLE parent, DWORD flags)
 {
     (void)enumerator;
     (void)parent;
+    HANDLE ports = port_set_new(class_guid);
+    if (ports) {
+        errno = 0;
+        return ports;
+    }
     struct device_set *d = NULL;
     if (class_guid && (flags & DIGCF_DEVICEINTERFACE) && !memcmp(class_guid, &hid_interface, sizeof hid_interface))
         d = pen_collections();
@@ -1324,6 +1351,10 @@ static void fill_device(SP_DEVINFO_DATA *device, uint32_t at)
 EXPORT BOOL SetupDiEnumDeviceInterfaces(HANDLE set, void *device, const GUID *interface_guid, DWORD index,
                                         void *interface_data)
 {
+    if (port_set_has(set)) { /* a port is found by its class, and has no interface here */
+        errno = ERROR_NO_MORE_ITEMS;
+        return 0;
+    }
     SP_DEVICE_INTERFACE_DATA *data = interface_data;
     const SP_DEVINFO_DATA *of = device;
     uint32_t at = device_at(set, !of ? index : index ? UINT32_MAX : (uint32_t)of->Reserved - 1);
@@ -1346,6 +1377,8 @@ EXPORT BOOL SetupDiEnumDeviceInterfaces(HANDLE set, void *device, const GUID *in
 
 EXPORT BOOL SetupDiEnumDeviceInfo(HANDLE set, DWORD index, void *device)
 {
+    if (port_set_has(set))
+        return port_set_enum(set, index, device);
     SP_DEVINFO_DATA *data = device;
     uint32_t at = device_at(set, index);
     if (!at)
@@ -1361,7 +1394,7 @@ EXPORT BOOL SetupDiEnumDeviceInfo(HANDLE set, DWORD index, void *device)
 
 EXPORT BOOL SetupDiDestroyDeviceInfoList(HANDLE set)
 {
-    if (set == (HANDLE)&empty_device_set) {
+    if (set == (HANDLE)&empty_device_set || port_set_free(set)) {
         errno = 0;
         return 1;
     }
@@ -1436,10 +1469,12 @@ EXPORT BOOL SetupDiGetDeviceInterfaceDetailW(HANDLE set, const SP_DEVICE_INTERFA
 
 /* A device's instance ID is its interface path less the prefix and the
    interface class, with a backslash for each number sign:
-   HID\VID_x&PID_y\instance. */
+   HID\VID_x&PID_y\instance. A serial port's is its own. */
 EXPORT BOOL SetupDiGetDeviceInstanceIdW(HANDLE set, const SP_DEVINFO_DATA *device, WCHAR *id, DWORD size,
                                         DWORD *required)
 {
+    if (port_set_has(set))
+        return port_instance_id(set, device, id, size, required);
     if (!device || device->cbSize != sizeof *device) {
         errno = ERROR_INVALID_PARAMETER;
         return 0;
@@ -4103,13 +4138,20 @@ static int pending_wait(int fd, OVERLAPPED *ov, DWORD ms)
    thread. With no OVERLAPPED the call waits for a report, and CancelIoEx
    from another thread ends that wait, as the headset jack watch uses it
    (AudioPassthroughService.cs 1086-1103 and 5755-5772). ReadFile serves
-   hidraw nodes only. */
+   hidraw nodes, and the serial ports CreateFileW opened (port_read, below). */
+static int port_fd(HANDLE h);
+static BOOL port_read(int fd, void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov);
+static BOOL port_write(int fd, const void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov);
+
 EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count, OVERLAPPED *ov)
 {
     if (read_count)
         read_count[0] = 0;
     int fd = hid_fd(file);
     if (fd < 0) {
+        fd = port_fd(file);
+        if (fd >= 0)
+            return port_read(fd, buffer, length, read_count, ov);
         errno = ERROR_INVALID_HANDLE;
         return 0;
     }
@@ -4374,13 +4416,17 @@ EXPORT BOOL HidD_FlushQueue(HANDLE file)
    ERROR_INVALID_PARAMETER, the report goes out at its own length, and the
    count is that length. A report with no ID goes to hidraw with 0 in byte
    0, which the kernel does not send (drivers/hid/usbhid/hid-core.c,
-   usbhid_output_report). The write ends within the call. */
+   usbhid_output_report). The write ends within the call. A serial port's
+   write is port_write's (below). */
 EXPORT BOOL WriteFile(HANDLE file, const void *buffer, DWORD length, DWORD *written, OVERLAPPED *ov)
 {
     if (written)
         written[0] = 0;
     int fd = hid_fd(file);
     if (fd < 0) {
+        fd = port_fd(file);
+        if (fd >= 0)
+            return port_write(fd, buffer, length, written, ov);
         errno = ERROR_INVALID_HANDLE;
         return 0;
     }
@@ -8958,6 +9004,971 @@ EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct car
     }
     free(s);
     return result;
+}
+
+/* ---- setupapi, advapi32 and kernel32: the serial ports ---- */
+
+/* PadForge lists the PC's COM ports with SetupDi's port class, and reads
+   each port's name, instance ID and friendly name (SerialControllers.cs
+   176-202 and 204-250). The box answers from /sys/class/tty: the ports of
+   USB adapters and controllers (ttyACM and ttyUSB), and a board's own UART,
+   which Windows lists as a Communications Port. A UART the kernel writes
+   its console to is left out, since the kernel reads and writes it.
+
+   A port's instance ID has Windows' form, from the device's own
+   descriptors:
+   - USB\VID_vvvv&PID_pppp\serial for a USB device of one function. A serial
+     number Windows would refuse, with a comma or a byte below 0x20 or above
+     0x7F, counts as none (windows-driver-docs
+     usbcon/usb-faq--introductory-level.yml 515-517), and a space becomes the
+     character _ (ReactOS's ntoskrnl/io/pnpmgr/devaction.c 187-190). With no
+     serial number the last part names the USB socket the device is in.
+   - USB\VID_vvvv&PID_pppp&MI_nn\... for one function of a composite device,
+     by the rule in usbcon/enumeration-of-the-composite-parent-device.md:
+     device class 0, or EF, 02, 01, with several interfaces and one
+     configuration.
+   The ID so stays with the device through a replug and a restart, and
+   PadForge keeps it as the port's key (SerialControllers.PortKey).
+
+   Windows gives a port its COM number from a database it keeps. The box has
+   none: the number is a sum over the instance ID, from COM3 to COM256, so
+   the same port has the same number after a replug or a restart. Two ports
+   whose sums meet take the next free number in the order of their IDs.
+
+   The descriptive name is the product name the USB device gives itself.
+   Windows shows the name its driver's INF gives, USB Serial Device for one
+   with none of its own, which is the name here for a device that gives no
+   product name. */
+#ifndef SYS_CLASS_TTY
+#define SYS_CLASS_TTY "/sys/class/tty"
+#endif
+#ifndef DEV_FOLDER
+#define DEV_FOLDER "/dev"
+#endif
+#define SERIAL_PORTS_MAX 64
+#define ERROR_INVALID_DATA 13
+#define REG_SZ 1u
+
+struct serial_port
+{
+    char node[32];      /* ttyACM0 */
+    char instance[201]; /* 200 characters, Windows' MAX_DEVICE_ID_LEN */
+    char label[128];    /* its descriptive name, UTF-8 */
+    uint16_t vendor, product;
+    int number;         /* its COM number */
+};
+
+/* A sysfs attribute's first line, or an empty string. */
+static int sys_attr(const char *folder, const char *name, char *text, size_t size)
+{
+    char path[PATH_MAX + 64];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
+    text[0] = 0;
+    FILE *f = fopen(path, "re");
+    if (!f)
+        return 0;
+    if (!fgets(text, (int)size, f))
+        text[0] = 0;
+    fclose(f);
+    text[strcspn(text, "\n")] = 0;
+    return text[0] != 0;
+}
+
+static uint32_t text_sum(const char *s)
+{
+    uint32_t c = 0xFFFFFFFFu;
+    for (; *s; s++) {
+        c ^= (uint8_t)*s;
+        for (int bit = 0; bit < 8; bit++)
+            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return ~c;
+}
+
+/* Takes the last component off a path. */
+static int path_up(char *path)
+{
+    char *slash = strrchr(path, '/');
+    if (!slash || slash == path)
+        return 0;
+    slash[0] = 0;
+    return 1;
+}
+
+/* Fills in a USB port from its interface's folder in sysfs. */
+static int usb_port(const char *interface, struct serial_port *p, int nth)
+{
+    char usb[PATH_MAX], text[256], serial[128], last[160], place[PATH_MAX];
+    snprintf(usb, sizeof usb, "%s", interface);
+    if (!path_up(usb) || !sys_attr(usb, "idVendor", text, sizeof text))
+        return 0;
+    p->vendor = (uint16_t)strtoul(text, NULL, 16);
+    sys_attr(usb, "idProduct", text, sizeof text);
+    p->product = (uint16_t)strtoul(text, NULL, 16);
+
+    /* The socket: its controller's folder with the hubs' ports, and the
+       last port number. A bus number may change at a restart and is left
+       out. */
+    char controller[PATH_MAX], devpath[64];
+    sys_attr(usb, "devpath", devpath, sizeof devpath);
+    snprintf(controller, sizeof controller, "%s", usb);
+    while (path_up(controller)) {
+        const char *name = strrchr(controller, '/');
+        if (name && !strncmp(name, "/usb", 4) && name[4] >= '0' && name[4] <= '9') {
+            path_up(controller);
+            break;
+        }
+    }
+    char *dot = strrchr(devpath, '.');
+    const char *socket = dot ? dot + 1 : devpath;
+    snprintf(place, sizeof place, "%.*s#%.*s", (int)sizeof place - 70, controller, dot ? (int)(dot - devpath) : 0,
+             devpath);
+
+    int valid = sys_attr(usb, "serial", serial, sizeof serial);
+    for (char *s = serial; *s; s++) {
+        if ((uint8_t)*s < 0x20 || (uint8_t)*s > 0x7F || *s == ',')
+            valid = 0;
+        else if (*s == ' ' || *s == '\\')
+            (*s) = '_';
+    }
+    if (valid)
+        snprintf(last, sizeof last, "%s", serial);
+    else
+        snprintf(last, sizeof last, "5&%08X&0&%s", text_sum(place), socket);
+    snprintf(p->instance, sizeof p->instance, "USB\\VID_%04X&PID_%04X\\%s", p->vendor, p->product, last);
+
+    char class[8], subclass[8], protocol[8];
+    sys_attr(usb, "bDeviceClass", class, sizeof class);
+    sys_attr(usb, "bDeviceSubClass", subclass, sizeof subclass);
+    sys_attr(usb, "bDeviceProtocol", protocol, sizeof protocol);
+    sys_attr(usb, "bNumInterfaces", text, sizeof text);
+    int interfaces = atoi(text);
+    sys_attr(usb, "bNumConfigurations", text, sizeof text);
+    int composite = (!strcmp(class, "00")
+                     || (!strcmp(class, "ef") && !strcmp(subclass, "02") && !strcmp(protocol, "01")))
+        && interfaces > 1 && atoi(text) == 1;
+    if (composite) {
+        sys_attr(interface, "bInterfaceNumber", text, sizeof text);
+        unsigned function = (unsigned)strtoul(text, NULL, 16);
+        uint32_t parent = text_sum(p->instance);
+        snprintf(p->instance, sizeof p->instance, "USB\\VID_%04X&PID_%04X&MI_%02X\\6&%08X&0&%04X", p->vendor,
+                 p->product, function, parent, function);
+    }
+    /* An adapter with several ports on one interface. */
+    if (nth) {
+        size_t n = strlen(p->instance);
+        snprintf(p->instance + n, sizeof p->instance - n, "&%04X", (unsigned)nth);
+    }
+    if (!sys_attr(usb, "product", p->label, sizeof p->label))
+        snprintf(p->label, sizeof p->label, "USB Serial Device");
+    return 1;
+}
+
+/* Fills in the port a tty's name stands for. Returns 0 for a tty that is
+   no serial port of the box. */
+static int serial_port_of(const char *node, struct serial_port *p)
+{
+    char link[PATH_MAX + 64], folder[PATH_MAX], text[64];
+    memset(p, 0, sizeof *p);
+    snprintf(p->node, sizeof p->node, "%s", node);
+    snprintf(link, sizeof link, SYS_CLASS_TTY "/%s/device", node);
+    if (!realpath(link, folder))
+        return 0;
+    if (!strncmp(node, "ttyACM", 6) || !strncmp(node, "ttyUSB", 6)) {
+        int nth = sys_attr(folder, "port_number", text, sizeof text) ? atoi(text) : 0;
+        for (int up = 0; up < 3; up++) {
+            if (sys_attr(folder, "bInterfaceNumber", text, sizeof text))
+                return usb_port(folder, p, nth);
+            if (!path_up(folder))
+                break;
+        }
+        return 0;
+    }
+    /* The serial core gives each of its ports a type, 0 for one with no
+       chip behind it. */
+    snprintf(link, sizeof link, SYS_CLASS_TTY "/%s", node);
+    if (!sys_attr(link, "type", text, sizeof text) || atoi(text) == 0)
+        return 0;
+    sys_attr(link, "iomem_base", text, sizeof text);
+    snprintf(p->instance, sizeof p->instance, "ACPI\\PNP0501\\%s", !strncasecmp(text, "0x", 2) ? text + 2 : node);
+    snprintf(p->label, sizeof p->label, "Communications Port");
+    return 1;
+}
+
+static int by_instance(const void *a, const void *b)
+{
+    int c = strcasecmp(((const struct serial_port *)a)->instance, ((const struct serial_port *)b)->instance);
+    return c ? c : strcmp(((const struct serial_port *)a)->node, ((const struct serial_port *)b)->node);
+}
+
+/* The ports present now, in the order of their instance IDs. */
+static int list_serial_ports(struct serial_port *list, int max)
+{
+    char console[256];
+    int n = 0;
+    sys_attr(SYS_CLASS_TTY "/console", "active", console, sizeof console);
+    DIR *d = opendir(SYS_CLASS_TTY);
+    if (!d)
+        return 0;
+    for (struct dirent *e; n < max && (e = readdir(d));) {
+        if (strncmp(e->d_name, "tty", 3) || strlen(e->d_name) >= sizeof list[n].node)
+            continue;
+        int taken = 0;
+        for (const char *c = console; *c && !taken;) {
+            size_t length = strcspn(c, " ");
+            taken = length == strlen(e->d_name) && !strncmp(c, e->d_name, length);
+            c += length;
+            c += strspn(c, " ");
+        }
+        if (!taken && serial_port_of(e->d_name, &list[n]))
+            n++;
+    }
+    closedir(d);
+    qsort(list, (size_t)n, sizeof list[0], by_instance);
+    for (int i = 0; i < n; i++) {
+        char upper[sizeof list[i].instance];
+        size_t c = 0;
+        for (; list[i].instance[c]; c++) {
+            char ch = list[i].instance[c];
+            upper[c] = ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
+        }
+        upper[c] = 0;
+        int number = 3 + (int)(text_sum(upper) % 254);
+        for (int k = 0; k < i; k++) {
+            if (list[k].number == number) {
+                number = number == 256 ? 3 : number + 1;
+                k = -1;
+            }
+        }
+        list[i].number = number;
+    }
+    return n;
+}
+
+/* A port as BoxSerialPorts gives it. sdlbox/serial.c declares the same. */
+struct box_serial_port
+{
+    char com[16];       /* COM57 */
+    char instance[208]; /* its instance ID */
+    char node[48];      /* /dev/ttyACM0 */
+    uint16_t vendor, product;
+};
+
+/* The box's layer over SDL reads the ports here for its serial reader
+   (sdlbox/serial.c), as the SDL fork's driver reads them on Windows from the
+   port class (SDL_serialjoystick.c SERIAL_ReadPortNode, at a322fcfced), so
+   PadForge's list and the reader's are one. Windows has no such call.
+   Returns how many it wrote, at most COUNT. */
+EXPORT uint32_t BoxSerialPorts(struct box_serial_port *list, uint32_t count)
+{
+    struct serial_port *ports = calloc(SERIAL_PORTS_MAX, sizeof *ports);
+    if (!list || !ports) {
+        free(ports);
+        return 0;
+    }
+    uint32_t n = (uint32_t)list_serial_ports(ports, SERIAL_PORTS_MAX);
+    if (n > count)
+        n = count;
+    for (uint32_t i = 0; i < n; i++) {
+        memset(&list[i], 0, sizeof list[i]);
+        snprintf(list[i].com, sizeof list[i].com, "COM%d", ports[i].number);
+        snprintf(list[i].instance, sizeof list[i].instance, "%s", ports[i].instance);
+        snprintf(list[i].node, sizeof list[i].node, DEV_FOLDER "/%s", ports[i].node);
+        list[i].vendor = ports[i].vendor;
+        list[i].product = ports[i].product;
+    }
+    free(ports);
+    return n;
+}
+
+/* The device sets SetupDiGetClassDevsW made of the ports, and the registry
+   keys SetupDiOpenDevRegKey opened on them. A caller's handle is one of
+   these pointers. */
+struct port_set
+{
+    struct port_set *next;
+    int count;
+    struct serial_port ports[];
+};
+
+struct port_key
+{
+    struct port_key *next;
+    int number;
+};
+
+static pthread_mutex_t port_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct port_set *port_sets;
+static struct port_key *port_keys;
+
+/* A set of the ports present now when the class asked for is the serial
+   ports' (GUID_DEVINTERFACE_COMPORT, SerialControllers.cs 253), or NULL. */
+static HANDLE port_set_new(const GUID *class_guid)
+{
+    static const GUID com_port = { 0x86E0D1E0, 0x8089, 0x11D0, { 0x9C, 0xE4, 0x08, 0x00, 0x3E, 0x30, 0x1F, 0x73 } };
+    if (!class_guid || memcmp(class_guid, &com_port, sizeof com_port))
+        return NULL;
+    struct port_set *s = calloc(1, sizeof *s + SERIAL_PORTS_MAX * sizeof s->ports[0]);
+    if (!s)
+        return NULL;
+    s->count = list_serial_ports(s->ports, SERIAL_PORTS_MAX);
+    pthread_mutex_lock(&port_lock);
+    s->next = port_sets;
+    port_sets = s;
+    pthread_mutex_unlock(&port_lock);
+    return s;
+}
+
+static int port_set_has(HANDLE set)
+{
+    pthread_mutex_lock(&port_lock);
+    struct port_set *s = port_sets;
+    while (s && (HANDLE)s != set)
+        s = s->next;
+    pthread_mutex_unlock(&port_lock);
+    return s != NULL;
+}
+
+static int port_set_free(HANDLE set)
+{
+    pthread_mutex_lock(&port_lock);
+    struct port_set **p = &port_sets;
+    while (*p && (HANDLE)*p != set)
+        p = &(*p)->next;
+    struct port_set *s = *p;
+    if (s)
+        (*p) = s->next;
+    pthread_mutex_unlock(&port_lock);
+    free(s);
+    return s != NULL;
+}
+
+static BOOL port_set_enum(HANDLE set, DWORD index, void *device)
+{
+    static const GUID ports_class = { 0x4D36E978, 0xE325, 0x11CE, { 0xBF, 0xC1, 0x08, 0x00, 0x2B, 0xE1, 0x03, 0x18 } };
+    const struct port_set *s = set;
+    SP_DEVINFO_DATA *data = device;
+    if (!data || data->cbSize != sizeof *data) {
+        errno = ERROR_INVALID_USER_BUFFER;
+        return 0;
+    }
+    if (index >= (DWORD)s->count) {
+        errno = ERROR_NO_MORE_ITEMS;
+        return 0;
+    }
+    data->ClassGuid = ports_class;
+    data->DevInst = index + 1;
+    data->Reserved = 0;
+    errno = 0;
+    return 1;
+}
+
+/* The port a set's device data names, or NULL with the error set. */
+static const struct serial_port *port_in_set(HANDLE set, const SP_DEVINFO_DATA *data)
+{
+    const struct port_set *s = set;
+    if (!port_set_has(set)) {
+        errno = ERROR_INVALID_HANDLE;
+        return NULL;
+    }
+    if (!data || data->cbSize != sizeof *data || data->DevInst < 1 || data->DevInst > (DWORD)s->count) {
+        errno = ERROR_INVALID_PARAMETER;
+        return NULL;
+    }
+    return &s->ports[data->DevInst - 1];
+}
+
+static BOOL port_instance_id(HANDLE set, const SP_DEVINFO_DATA *data, WCHAR *id, DWORD size, DWORD *required)
+{
+    const struct serial_port *p = port_in_set(set, data);
+    if (!p)
+        return 0;
+    DWORD need = (DWORD)strlen(p->instance) + 1;
+    if (required)
+        required[0] = need;
+    if (!id || size < need) {
+        errno = ERROR_INSUFFICIENT_BUFFER;
+        return 0;
+    }
+    for (DWORD i = 0; i < need; i++)
+        id[i] = (WCHAR)p->instance[i];
+    errno = 0;
+    return 1;
+}
+
+/* A port's friendly name, the descriptive name with the COM name after it
+   as Windows writes it, and its description. Any other property is one the
+   device does not have (ERROR_INVALID_DATA). */
+EXPORT BOOL SetupDiGetDeviceRegistryPropertyW(HANDLE set, SP_DEVINFO_DATA *data, DWORD property, DWORD *type,
+                                              uint8_t *buffer, DWORD size, DWORD *required)
+{
+    const struct serial_port *p = port_in_set(set, data);
+    if (!p)
+        return 0;
+    char text[sizeof p->label + 16];
+    if (property == 0x0C) /* SPDRP_FRIENDLYNAME */
+        snprintf(text, sizeof text, "%s (COM%d)", p->label, p->number);
+    else if (property == 0x00) /* SPDRP_DEVICEDESC */
+        snprintf(text, sizeof text, "%s", p->label);
+    else {
+        errno = ERROR_INVALID_DATA;
+        return 0;
+    }
+    WCHAR *wide = widen(text);
+    if (!wide) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    DWORD need = (DWORD)((wide_len(wide) + 1) * sizeof(WCHAR));
+    if (type)
+        type[0] = REG_SZ;
+    if (required)
+        required[0] = need;
+    int fits = buffer && size >= need;
+    if (fits)
+        memcpy(buffer, wide, need);
+    free(wide);
+    errno = fits ? 0 : ERROR_INSUFFICIENT_BUFFER;
+    return fits;
+}
+
+/* A port's device key, whose one value is PortName. */
+EXPORT HANDLE SetupDiOpenDevRegKey(HANDLE set, SP_DEVINFO_DATA *data, DWORD scope, DWORD profile, DWORD key_type,
+                                   DWORD access)
+{
+    (void)scope;
+    (void)profile;
+    (void)access;
+    const struct serial_port *p = port_in_set(set, data);
+    if (!p)
+        return (HANDLE)(intptr_t)-1;
+    struct port_key *k = key_type == 1 /* DIREG_DEV */ ? calloc(1, sizeof *k) : NULL;
+    if (!k) {
+        errno = key_type == 1 ? ERROR_NOT_ENOUGH_MEMORY : ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+    k->number = p->number;
+    pthread_mutex_lock(&port_lock);
+    k->next = port_keys;
+    port_keys = k;
+    pthread_mutex_unlock(&port_lock);
+    errno = 0;
+    return k;
+}
+
+/* The registry's calls give their error as the result. */
+EXPORT int32_t RegQueryValueExW(HANDLE key, const WCHAR *name, DWORD *reserved, DWORD *type, uint8_t *data,
+                                DWORD *size)
+{
+    (void)reserved;
+    int number = 0;
+    pthread_mutex_lock(&port_lock);
+    for (const struct port_key *k = port_keys; k; k = k->next)
+        if ((HANDLE)k == key)
+            number = k->number;
+    pthread_mutex_unlock(&port_lock);
+    if (!number)
+        return ERROR_INVALID_HANDLE;
+    const char *want = "PortName";
+    size_t i = 0;
+    while (name && want[i] && (name[i] | 0x20) == (want[i] | 0x20))
+        i++;
+    if (!name || want[i] || name[i])
+        return ERROR_FILE_NOT_FOUND;
+    if (data && !size)
+        return ERROR_INVALID_PARAMETER;
+    char text[16];
+    WCHAR wide[16];
+    DWORD n = (DWORD)snprintf(text, sizeof text, "COM%d", number) + 1;
+    for (DWORD c = 0; c < n; c++)
+        wide[c] = (WCHAR)text[c];
+    if (type)
+        type[0] = REG_SZ;
+    DWORD room = size ? size[0] : 0, need = n * (DWORD)sizeof(WCHAR);
+    if (size)
+        size[0] = need;
+    if (!data)
+        return 0;
+    if (room < need)
+        return 234; /* ERROR_MORE_DATA */
+    memcpy(data, wide, need);
+    return 0;
+}
+
+EXPORT int32_t RegCloseKey(HANDLE key)
+{
+    pthread_mutex_lock(&port_lock);
+    struct port_key **p = &port_keys;
+    while (*p && (HANDLE)*p != key)
+        p = &(*p)->next;
+    struct port_key *k = *p;
+    if (k)
+        (*p) = k->next;
+    pthread_mutex_unlock(&port_lock);
+    free(k);
+    return k ? 0 : ERROR_INVALID_HANDLE;
+}
+
+/* The descriptors CreateFileW opened on a port, with the timeouts
+   SetCommTimeouts gave each. .NET closes such a descriptor itself, so an
+   entry stands until its number is opened as a port again, and the file's
+   device and inode tell whether the number still is that port. */
+struct open_port
+{
+    struct open_port *next;
+    int fd;
+    dev_t device;
+    ino_t inode;
+    DWORD timeouts[5]; /* COMMTIMEOUTS, in its order */
+};
+
+static struct open_port *open_ports;
+
+/* The entry a descriptor's number has now. Called under port_lock. */
+static struct open_port *open_port_of(int fd)
+{
+    struct stat st;
+    struct open_port *o = open_ports;
+    while (o && o->fd != fd)
+        o = o->next;
+    if (!o || fstat(fd, &st) != 0 || !S_ISCHR(st.st_mode) || st.st_rdev != o->device || st.st_ino != o->inode)
+        return NULL;
+    return o;
+}
+
+/* The descriptor a handle holds when it is a port CreateFileW opened, or
+   -1. */
+static int port_fd(HANDLE h)
+{
+    int fd = file_fd(h);
+    if (fd < 0)
+        return -1;
+    pthread_mutex_lock(&port_lock);
+    int is = open_port_of(fd) != NULL;
+    pthread_mutex_unlock(&port_lock);
+    return is ? fd : -1;
+}
+
+/* Windows' error for a port's failed call. A port whose device is gone
+   answers EIO. */
+static DWORD port_error(int e)
+{
+    return e == EIO ? ERROR_DEVICE_NOT_CONNECTED : hid_error(e);
+}
+
+/* Opens the port a COM name stands for, \\.\COM5 or COM5. Windows gives a
+   port to one opener at a time and refuses the next with
+   ERROR_ACCESS_DENIED, which TIOCEXCL does here. A name no port has gives
+   ERROR_FILE_NOT_FOUND. The open waits up to 50 ms for udev to give the node
+   its group, as open_hid_path does. The line passes bytes unchanged from the
+   start: a tty begins with echo on, which would send what a device says
+   back to it. The speed stays as it was until SetCommState sets it. */
+static HANDLE open_port_path(const WCHAR *name, int *taken)
+{
+    static const WCHAR device[] = { '\\', '\\', '.', '\\', 0 };
+    taken[0] = 0;
+    if (!name)
+        return NULL;
+    const WCHAR *w = name;
+    int prefix = 0;
+    while (device[prefix] && w[prefix] == device[prefix])
+        prefix++;
+    if (!device[prefix])
+        w += prefix;
+    if ((w[0] | 0x20) != 'c' || (w[1] | 0x20) != 'o' || (w[2] | 0x20) != 'm' || w[3] < '1' || w[3] > '9')
+        return NULL;
+    int number = 0, digits = 0;
+    for (w += 3; *w >= '0' && *w <= '9' && digits < 5; w++, digits++)
+        number = number * 10 + (*w - '0');
+    if (*w)
+        return NULL;
+    taken[0] = 1;
+
+    struct serial_port *ports = calloc(SERIAL_PORTS_MAX, sizeof *ports);
+    if (!ports) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return (HANDLE)(intptr_t)-1;
+    }
+    char path[64] = "";
+    int n = list_serial_ports(ports, SERIAL_PORTS_MAX);
+    for (int i = 0; i < n; i++)
+        if (ports[i].number == number)
+            snprintf(path, sizeof path, DEV_FOLDER "/%s", ports[i].node);
+    free(ports);
+    if (!path[0]) {
+        errno = ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+
+    struct open_port *entry = calloc(1, sizeof *entry);
+    if (!entry) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return (HANDLE)(intptr_t)-1;
+    }
+    /* The open and its claim on the port are one step for the process. */
+    pthread_mutex_lock(&port_lock);
+    int fd = -1;
+    for (int attempt = 0; attempt < 50; attempt++) {
+        fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
+        if (fd >= 0 || errno != EACCES)
+            break;
+        usleep(1000);
+    }
+    int failed = errno;
+    struct stat st;
+    struct termios2 line;
+    if (fd >= 0 && (fstat(fd, &st) != 0 || ioctl(fd, TIOCEXCL) != 0 || ioctl(fd, TCGETS2, &line) != 0)) {
+        failed = errno;
+        close(fd);
+        fd = -1;
+    }
+    if (fd < 0) {
+        pthread_mutex_unlock(&port_lock);
+        free(entry);
+        errno = failed == EBUSY || failed == EACCES || failed == EPERM ? ERROR_ACCESS_DENIED : ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+    line.c_iflag = IGNBRK;
+    line.c_oflag = 0;
+    line.c_lflag = 0;
+    line.c_cflag |= CREAD | CLOCAL;
+    line.c_cc[VMIN] = 1;
+    line.c_cc[VTIME] = 0;
+    ioctl(fd, TCSETS2, &line);
+
+    struct open_port *o = open_ports;
+    while (o && o->fd != fd)
+        o = o->next;
+    if (o)
+        free(entry);
+    else {
+        o = entry;
+        o->fd = fd;
+        o->next = open_ports;
+        open_ports = o;
+    }
+    o->device = st.st_rdev;
+    o->inode = st.st_ino;
+    memset(o->timeouts, 0, sizeof o->timeouts);
+    pthread_mutex_unlock(&port_lock);
+    errno = 0;
+    return (HANDLE)(intptr_t)fd;
+}
+
+/* DCB (winbase.h), 28 bytes. The bits of flags: 0 binary, 2 CTS holds the
+   output, 4-5 DTR, 8 XON and XOFF hold the output, 9 they hold the input,
+   12-13 RTS. DTR and RTS are 0 off, 1 on and 2 handshake, and RTS alone
+   has 3, on while bytes go out. */
+typedef struct
+{
+    DWORD length, baud, flags;
+    uint16_t reserved, xon_limit, xoff_limit;
+    uint8_t byte_size, parity, stop_bits;
+    char xon, xoff, error, eof, event;
+    uint16_t reserved1;
+} DCB;
+
+/* Raises or drops one of a port's lines. A port with no such lines, as an
+   adapter with only its two data wires has, answers EINVAL or ENOTTY, and
+   Windows' driver takes the request for such a port. */
+static int port_line(int fd, int bit, int on)
+{
+    if (ioctl(fd, on ? TIOCMBIS : TIOCMBIC, &bit) == 0 || errno == EINVAL || errno == ENOTTY)
+        return 1;
+    return 0;
+}
+
+/* The calls that set and read a port's line, for FlydigiScreenSender.cs
+   (SerialOtaLink.Open) and OwnLightingChannels.cs (OpenSerial). Each fails
+   with ERROR_INVALID_HANDLE on a handle that is no open port. What each DCB
+   field becomes follows Wine's dlls/ntdll/unix/serial.c (set_baud_rate,
+   set_line_control and set_handflow, 494-790). A Linux port has no RTS that
+   follows its output by itself, so that setting is refused, as Wine's is
+   (656-658). SetupComm's buffer sizes are the driver's own on Linux. */
+EXPORT BOOL SetupComm(HANDLE file, DWORD in_size, DWORD out_size)
+{
+    (void)in_size;
+    (void)out_size;
+    int fd = port_fd(file);
+    errno = fd < 0 ? ERROR_INVALID_HANDLE : 0;
+    return fd >= 0;
+}
+
+EXPORT BOOL GetCommState(HANDLE file, DCB *dcb)
+{
+    int fd = port_fd(file), lines = 0;
+    struct termios2 t;
+    if (fd < 0 || !dcb) {
+        errno = fd < 0 ? ERROR_INVALID_HANDLE : ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (ioctl(fd, TCGETS2, &t) != 0) {
+        errno = port_error(errno);
+        return 0;
+    }
+    if (ioctl(fd, TIOCMGET, &lines) != 0)
+        lines = TIOCM_DTR | TIOCM_RTS;
+    memset(dcb, 0, sizeof *dcb);
+    dcb->length = sizeof *dcb;
+    dcb->baud = t.c_ospeed;
+    dcb->flags = 1u | (t.c_cflag & CRTSCTS ? 1u << 2 : 0) | (lines & TIOCM_DTR ? 1u << 4 : 0)
+        | (t.c_iflag & IXON ? 1u << 8 : 0) | (t.c_iflag & IXOFF ? 1u << 9 : 0)
+        | (t.c_cflag & CRTSCTS ? 2u << 12 : lines & TIOCM_RTS ? 1u << 12 : 0);
+    dcb->byte_size = (uint8_t)((t.c_cflag & CSIZE) == CS5 ? 5 : (t.c_cflag & CSIZE) == CS6 ? 6
+                               : (t.c_cflag & CSIZE) == CS7 ? 7 : 8);
+    dcb->parity = (uint8_t)(!(t.c_cflag & PARENB) ? 0 : (t.c_cflag & PARODD ? 1 : 2) + (t.c_cflag & CMSPAR ? 2 : 0));
+    dcb->stop_bits = (uint8_t)(!(t.c_cflag & CSTOPB) ? 0 : dcb->byte_size == 5 ? 1 : 2);
+    dcb->xon = (char)t.c_cc[VSTART];
+    dcb->xoff = (char)t.c_cc[VSTOP];
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL SetCommState(HANDLE file, const DCB *dcb)
+{
+    static const tcflag_t sizes[4] = { CS5, CS6, CS7, CS8 };
+    int fd = port_fd(file);
+    struct termios2 t;
+    if (fd < 0 || !dcb) {
+        errno = fd < 0 ? ERROR_INVALID_HANDLE : ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    unsigned dtr = (dcb->flags >> 4) & 3u, rts = (dcb->flags >> 12) & 3u;
+    if (!dcb->baud || dcb->byte_size < 5 || dcb->byte_size > 8 || dcb->parity > 4 || dcb->stop_bits > 2 || dtr == 3
+        || rts == 3) {
+        errno = rts == 3 ? ERROR_NOT_SUPPORTED : ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (ioctl(fd, TCGETS2, &t) != 0) {
+        errno = port_error(errno);
+        return 0;
+    }
+    t.c_iflag = IGNBRK | (dcb->parity ? INPCK : 0) | (dcb->flags & (1u << 8) ? IXON : 0)
+        | (dcb->flags & (1u << 9) ? IXOFF : 0);
+    t.c_oflag = 0;
+    t.c_lflag = 0;
+    t.c_cflag &= ~(tcflag_t)(CBAUD | (CBAUD << IBSHIFT) | CSIZE | CSTOPB | PARENB | PARODD | CMSPAR | CRTSCTS);
+    t.c_cflag |= BOTHER | CREAD | CLOCAL | sizes[dcb->byte_size - 5];
+    if (dcb->stop_bits)
+        t.c_cflag |= CSTOPB;
+    if (dcb->parity)
+        t.c_cflag |= PARENB | (dcb->parity == 1 || dcb->parity == 3 ? PARODD : 0) | (dcb->parity >= 3 ? CMSPAR : 0);
+    if ((dcb->flags & (1u << 2)) || rts == 2)
+        t.c_cflag |= CRTSCTS;
+    t.c_ispeed = t.c_ospeed = dcb->baud;
+    t.c_cc[VMIN] = 1;
+    t.c_cc[VTIME] = 0;
+    t.c_cc[VSTART] = (cc_t)dcb->xon;
+    t.c_cc[VSTOP] = (cc_t)dcb->xoff;
+    if (ioctl(fd, TCSETS2, &t) != 0 || !port_line(fd, TIOCM_DTR, dtr != 0) || !port_line(fd, TIOCM_RTS, rts != 0)) {
+        errno = port_error(errno);
+        return 0;
+    }
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL SetCommTimeouts(HANDLE file, const DWORD *timeouts)
+{
+    int fd = file_fd(file);
+    if (!timeouts) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    pthread_mutex_lock(&port_lock);
+    struct open_port *o = fd < 0 ? NULL : open_port_of(fd);
+    if (o)
+        memcpy(o->timeouts, timeouts, sizeof o->timeouts);
+    pthread_mutex_unlock(&port_lock);
+    errno = o ? 0 : ERROR_INVALID_HANDLE;
+    return o != NULL;
+}
+
+/* SETRTS 3, CLRRTS 4, SETDTR 5, CLRDTR 6, SETBREAK 8 and CLRBREAK 9
+   (winbase.h). */
+EXPORT BOOL EscapeCommFunction(HANDLE file, DWORD function)
+{
+    int fd = port_fd(file), done;
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    switch (function) {
+    case 3: case 4:
+        done = port_line(fd, TIOCM_RTS, function == 3);
+        break;
+    case 5: case 6:
+        done = port_line(fd, TIOCM_DTR, function == 5);
+        break;
+    case 8: case 9:
+        done = ioctl(fd, function == 8 ? TIOCSBRK : TIOCCBRK) == 0;
+        break;
+    default:
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    errno = done ? 0 : port_error(errno);
+    return done;
+}
+
+/* PURGE_TXCLEAR 4 and PURGE_RXCLEAR 8 drop what waits to go out and what
+   came in. PURGE_TXABORT 1 and PURGE_RXABORT 2 end overlapped requests, and
+   a port has none here (port_read, below). */
+EXPORT BOOL PurgeComm(HANDLE file, DWORD flags)
+{
+    int fd = port_fd(file);
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (((flags & 4) && ioctl(fd, TCFLSH, TCOFLUSH) != 0) || ((flags & 8) && ioctl(fd, TCFLSH, TCIFLUSH) != 0)) {
+        errno = port_error(errno);
+        return 0;
+    }
+    errno = 0;
+    return 1;
+}
+
+/* OwnLightingChannels.cs asks this to learn whether the port is still there
+   (SerialConnected). COMSTAT (winbase.h) is the flags, the bytes that came
+   in and the bytes still to go out. Linux keeps no per-handle error bits, so
+   none are reported. */
+EXPORT BOOL ClearCommError(HANDLE file, DWORD *errors, DWORD *status)
+{
+    int fd = port_fd(file), in = 0, out = 0;
+    if (errors)
+        errors[0] = 0;
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (ioctl(fd, FIONREAD, &in) != 0 || ioctl(fd, TIOCOUTQ, &out) != 0) {
+        errno = port_error(errno);
+        return 0;
+    }
+    if (status) {
+        status[0] = 0;
+        status[1] = (DWORD)in;
+        status[2] = (DWORD)out;
+    }
+    errno = 0;
+    return 1;
+}
+
+/* A request's whole time in milliseconds from its two timeouts, or -1 for
+   no limit (Wine's dlls/ntdll/unix/file.c get_io_timeouts, 5863-5885). */
+static int64_t port_limit(DWORD multiplier, DWORD constant, DWORD length)
+{
+    if (!multiplier && !constant)
+        return -1;
+    return (int64_t)constant + (multiplier == 0xFFFFFFFFu ? 0 : (int64_t)multiplier * length);
+}
+
+static void port_timeouts(int fd, DWORD *timeouts)
+{
+    memset(timeouts, 0, 5 * sizeof timeouts[0]);
+    pthread_mutex_lock(&port_lock);
+    const struct open_port *o = open_port_of(fd);
+    if (o)
+        memcpy(timeouts, o->timeouts, sizeof o->timeouts);
+    pthread_mutex_unlock(&port_lock);
+}
+
+/* ReadFile on a port, by COMMTIMEOUTS' rules: the read ends when the buffer
+   is full, when its whole time is over, or when the interval passes after a
+   byte with no other. An interval of MAXDWORD with no other timeout takes
+   what waits, and one of MAXDWORD with a multiplier of MAXDWORD ends at the
+   first bytes. A read whose time ends succeeds with the bytes it has. The
+   request ends within the call, with or without an OVERLAPPED. */
+static BOOL port_read(int fd, void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov)
+{
+    DWORD t[5], got = 0;
+    port_timeouts(fd, t);
+    int64_t limit = port_limit(t[1], t[2], length), interval = t[0] ? (int64_t)t[0] : -1;
+    int first = t[0] == 0xFFFFFFFFu && t[1] == 0xFFFFFFFFu;
+    if (t[0] == 0xFFFFFFFFu && !t[1] && !t[2])
+        limit = 0;
+    int64_t start = mono_ns(), last = start;
+    overlapped_event(ov, 0);
+    if (!buffer && length)
+        return io_done(ov, ERROR_INVALID_PARAMETER, 0);
+    while (got < length) {
+        ssize_t n = read(fd, (uint8_t *)buffer + got, length - got);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n == 0 || (n < 0 && errno != EAGAIN))
+            return io_done(ov, n ? port_error(errno) : ERROR_DEVICE_NOT_CONNECTED, 0);
+        int64_t now = mono_ns();
+        if (n > 0) {
+            got += (DWORD)n;
+            last = now;
+            continue;
+        }
+        if (got && first)
+            break;
+        int64_t wait = -1;
+        if (limit >= 0)
+            wait = limit - (now - start) / 1000000;
+        if (got && interval >= 0) {
+            int64_t gap = interval - (now - last) / 1000000;
+            if (wait < 0 || gap < wait)
+                wait = limit >= 0 && wait <= 0 ? 0 : gap > 0 ? gap : 0;
+            if (gap <= 0)
+                break;
+        }
+        if (limit >= 0 && wait <= 0)
+            break;
+        struct pollfd p = { .fd = fd, .events = POLLIN };
+        poll(&p, 1, wait < 0 ? -1 : wait > INT_MAX ? INT_MAX : (int)wait);
+    }
+    if (count)
+        count[0] = got;
+    return io_done(ov, 0, got);
+}
+
+/* WriteFile on a port. It returns when the bytes have left for the device,
+   as Windows' port driver completes a write, or when its time is over, with
+   the count that went out and the rest dropped. */
+static BOOL port_write(int fd, const void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov)
+{
+    DWORD t[5], put = 0;
+    port_timeouts(fd, t);
+    int64_t limit = port_limit(t[3], t[4], length), start = mono_ns();
+    overlapped_event(ov, 0);
+    if (!buffer && length)
+        return io_done(ov, ERROR_INVALID_PARAMETER, 0);
+    for (;;) {
+        int out = 0;
+        if (put < length) {
+            ssize_t n = write(fd, (const uint8_t *)buffer + put, length - put);
+            if (n < 0 && errno == EINTR)
+                continue;
+            if (n < 0 && errno != EAGAIN)
+                return io_done(ov, port_error(errno), 0);
+            if (n > 0) {
+                put += (DWORD)n;
+                continue;
+            }
+        } else if (ioctl(fd, TIOCOUTQ, &out) != 0)
+            return io_done(ov, port_error(errno), 0);
+        else if (out <= 0)
+            break;
+        int64_t left = limit < 0 ? 1 : limit - (mono_ns() - start) / 1000000;
+        if (left <= 0) {
+            ioctl(fd, TIOCOUTQ, &out);
+            ioctl(fd, TCFLSH, TCOFLUSH);
+            put = out > 0 && (DWORD)out < put ? put - (DWORD)out : out > 0 ? 0 : put;
+            break;
+        }
+        if (put < length) {
+            struct pollfd p = { .fd = fd, .events = POLLOUT };
+            poll(&p, 1, limit < 0 ? 1000 : left > INT_MAX ? INT_MAX : (int)left);
+        } else
+            usleep(500);
+    }
+    if (count)
+        count[0] = put;
+    return io_done(ov, 0, put);
 }
 
 /* .NET binds a call declared with no EntryPoint by its exact name on Linux. On
