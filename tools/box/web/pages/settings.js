@@ -152,10 +152,10 @@
         Settings_DiagnosticsDesc: "Version information, plus engine event logging for troubleshooting.", // 1330
         Settings_DiagnosticsSnapshot: "Save a Snapshot\u2026",         // 1333
         // A snapshot takes the system the box runs on, Linux, where PadForge's
-        // takes Windows, so the two snapshot words say Linux in Windows'
-        // place, as the box's words for the SDL dialog's rows do
-        // (model/PlatformWords.cs).
-        Settings_DiagnosticsSnapshotTooltip: "Takes the app, Linux, your devices and settings as they are now, " +
+        // takes Windows. The box's word script puts Linux in Windows' place in
+        // the two snapshot words, in every language (model/PlatformWords.cs,
+        // s_keys, and data/words.js).
+        Settings_DiagnosticsSnapshotTooltip: "Takes the app, Windows, your devices and settings as they are now, " +
             "with the most recent engine events, and opens them for you to read before you save them. Works " +
             "even when the diagnostics log is off.",                 // 1334
         Settings_RecordProblem: "Record a Problem",                  // 1336
@@ -178,7 +178,7 @@
             "mapping or macro reads, is written as pressed.",        // 1355
         Settings_More_Diagnostics: "What to record, the last 60 seconds, typed letters", // 1356
         Settings_SaveSnapshot: "Save a Snapshot",                    // 1357
-        Settings_SaveSnapshot_Hint: "PadForge, Linux, your devices and settings as they are now, through the " +
+        Settings_SaveSnapshot_Hint: "PadForge, Windows, your devices and settings as they are now, through the " +
             "same review.",                                          // 1358
         Settings_RecordProblem_WhatToRecord: "What to Record",       // 1360
         Settings_RecordProblem_WhatToRecord_Hint: "Every part is on by default. A part turned off is left out of " +
