@@ -9,22 +9,22 @@ namespace BoxModel
     /// computer resets, disconnects or suspends it, and the bridge's
     /// Supervisor stopped the real pad's motors on those lines and on the
     /// bridge's end (Supervisor.cs 196-206 and 413-424). PadForge sets a
-    /// slot's two motor values to zero only when it tears the slot's virtual
-    /// controller down (InputManager.Step5.VirtualDevices.cs 1611-1612,
-    /// 1710-1711, 1780-1781 and 1812-1813), and HIDMaestro returns only its
+    /// slot's four motor values to zero only when it tears the slot's virtual
+    /// controller down (InputManager.Step5.VirtualDevices.cs 4232-4237), and
+    /// HIDMaestro returns only its
     /// ports' outputs to zero on a reset (UsbipEmulatedDevice.Protocol.cs
     /// 81-101, HMPort.cs 358-363), which PadForge's handlers do not read
     /// (HMaestroVirtualController.cs 1703 and 1891). Without this, the slot
     /// keeps the last levels the computer sent, and PadForge keeps sending
     /// them to the real pad.
     ///
-    /// <para>The stop sets exactly the two values the teardown sets, on the
-    /// pad PadForge's own output handlers write: the FeedbackPadIndex of the
-    /// virtual controller presented on the port (HMaestroVirtualController.cs
-    /// 1705 and 1905), which a slot reorder moves with the controller
-    /// (RetargetToPad, 808-811). The trigger motors, the inbound rumble
-    /// pack, force feedback effects and lights keep what the computer sent
-    /// last, as they do at PadForge's teardown.</para></summary>
+    /// <para>The stop sets the four motor values the teardown sets, the two
+    /// main motors and the two trigger motors, on the pad PadForge's own
+    /// output handlers write: the FeedbackPadIndex of the virtual controller
+    /// presented on the port (HMaestroVirtualController.cs 1705 and 1905),
+    /// which a slot reorder moves with the controller (RetargetToPad,
+    /// 808-811). The inbound rumble pack, force feedback effects and lights
+    /// keep what the computer sent last.</para></summary>
     public static class PortLink
     {
         // PadForge's virtual controller keeps its HIDMaestro controller in a
@@ -60,6 +60,8 @@ namespace BoxModel
                 if (pad < 0 || pad >= states.Length || states[pad] == null) return -1;
                 states[pad].LeftMotorSpeed = 0;
                 states[pad].RightMotorSpeed = 0;
+                states[pad].LeftTriggerMotorSpeed = 0;
+                states[pad].RightTriggerMotorSpeed = 0;
                 return pad;
             }
             return -1;
