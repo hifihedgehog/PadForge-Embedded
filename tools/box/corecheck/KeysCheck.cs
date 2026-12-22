@@ -218,6 +218,9 @@ static class KeysCheck
         string all = new(Enumerable.Range(0x20, 95).Select(i => (char)i).ToArray());
         // The pair is there long before a first press.
         Thread.Sleep(1500);
+        Expect("nothing pressed when the pair comes", k.Keyboard.All(r => r.Modifiers == 0 && r.Keys.Length == 0) && m.Mouse.All(r => r.State.Buttons == 0 && r.State.X == 0 && r.State.Y == 0 && r.State.Wheel == 0 && r.State.Pan == 0),
+            Reports(k) + " " + Moves(m));
+        Clear();
         long asked = Stopwatch.GetTimestamp();
         Text(all);
         Settle(k);

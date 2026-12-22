@@ -370,15 +370,28 @@ namespace BoxModel
             }
         }
 
-        /// <summary>Builds the tables and compiles most of the code a first
-        /// key press needs, so that it does not wait for them. An empty
-        /// state sends nothing.</summary>
+        /// <summary>Builds the tables and compiles the code a first key press
+        /// or click needs, so that it does not wait for them. The one report
+        /// each device sends here has nothing down and no movement.</summary>
         private void Warm()
         {
-            UsKeys.TryGet(' ', out _);
-            default(KeySet).With('A', true).Usages();
-            _keyboard.Submit(0, 0, 0, 0, KbmCause.AllOwn);
-            _mouse.AddMotion(0, 0, OutputCause.Own);
+            try
+            {
+                UsKeys.TryGet(' ', out _);
+                Key(0, KeyUp);
+                Type((char)0xD800);
+                _high = default;
+                Put(default);
+                Press(default);
+                _keyboard.Submit(0, 0, 0, 0, KbmCause.AllOwn);
+                _mouse.AddMotion(0, 0, OutputCause.Own);
+                _keys.SubmitKeyboard(HMKeyModifiers.None, Array.Empty<HMKey>());
+                _moves.SubmitMouse(default);
+            }
+            catch (Exception e)
+            {
+                TellOnce("box-input: " + e.GetType().Name + ": " + e.Message);
+            }
         }
 
         private void LetGoOfAll()
