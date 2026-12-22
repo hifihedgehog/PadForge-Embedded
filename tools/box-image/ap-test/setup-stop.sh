@@ -11,18 +11,12 @@
 # name, password or access code.
 L=$D/setup-stop.log
 START=$1
-K=/etc/NetworkManager/system-connections
 U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
 echo "$U" > $D/home-uuid; sync
-helper_files() { find $K -maxdepth 1 -name 'setup-*.nmconnection' | wc -l; }
+profiles_before
 cleanup() {
   systemctl stop setup-stop-helper >/dev/null 2>&1
-  for f in $K/setup-*.nmconnection; do
-    [ -e "$f" ] || continue
-    u=${f##*/setup-}; u=${u%.nmconnection}
-    nmcli connection delete uuid "$u" >/dev/null 2>&1
-    rm -f "$f"
-  done
+  delete_test_profiles
   nmcli --wait 60 connection up uuid "$U" >/dev/null 2>&1
   systemctl start padforge-embedded-setup.service
   sleep 5
@@ -86,7 +80,9 @@ while time.monotonic() - t0 < 20 and "joining the chosen network" not in journal
     time.sleep(0.5)
 say("helper joining after %.1f s" % (time.monotonic() - t0))
 time.sleep(3)
-saved_before = len([f for f in os.listdir(sh.ETC_KEYFILES) if f.startswith("setup-")])
+with open("/var/tmp/aptest/profiles-before", encoding="utf-8") as f:
+    before = [os.path.basename(p) for p in f.read().splitlines()]
+saved_before = len([f for f in os.listdir(sh.ETC_KEYFILES) if f.startswith("setup-") and f not in before])
 say("helper profiles in /etc before the stop %d" % saved_before)
 t0 = time.monotonic()
 subprocess.run(["systemctl", "stop", "setup-stop-helper"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

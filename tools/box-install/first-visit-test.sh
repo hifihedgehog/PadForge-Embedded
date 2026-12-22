@@ -54,16 +54,22 @@ hpid=
 rpid=
 # The stand-in helper answers a join as setup_helper.py's serve answers
 # one it accepts, and any other request as it answers a state request
-# while its access point is up. It logs each request's op and nothing
+# while its access point is up. Both answers carry had_network as the file
+# $t/had gives it in JSON, and leave it out while that file is empty, as a
+# helper from before the member does. It logs each request's op and nothing
 # else.
+printf true > "$t/had"
 cat > "$t/helper.py" <<'EOF'
 import json, socket, sys
-path, log = sys.argv[1:3]
+path, log, had = sys.argv[1:4]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.bind(path)
 s.listen(8)
-state = json.dumps({"state": "hotspot", "address": "10.42.0.1", "networks": []}).encode() + b"\n"
-joined = json.dumps({"accepted": True}).encode() + b"\n"
+def line(answer):
+    text = open(had).read()
+    if text:
+        answer["had_network"] = json.loads(text)
+    return json.dumps(answer).encode() + b"\n"
 while True:
     c, _ = s.accept()
     with c:
@@ -76,7 +82,8 @@ while True:
                     break
                 data += d
             op = json.loads(data).get("op")
-            c.sendall(joined if op == "join" else state)
+            c.sendall(line({"accepted": True} if op == "join" else
+                           {"state": "hotspot", "address": "10.42.0.1", "networks": []}))
         except (OSError, ValueError):
             op = "unreadable"
     with open(log, "a") as f:
@@ -111,7 +118,7 @@ cleanup() {
 }
 trap cleanup EXIT
 : > "$t/helper.log"
-python3 -I "$t/helper.py" "$t/helper.sock" "$t/helper.log" &
+python3 -I "$t/helper.py" "$t/helper.sock" "$t/helper.log" "$t/had" &
 hpid=$!
 for _ in $(seq 1 50); do [ -S "$t/helper.sock" ] && break; sleep 0.1; done
 
@@ -198,8 +205,10 @@ raw() {
     python3 -I "$t/raw.py" "$addr" "$1" "$t"
 }
 hexof() { printf '%s' "$1" | od -An -tx1 | tr -d ' \n'; }
-# The state file's code and CodeUsed, read here and never printed.
+# The state file's code, the key of the page's cookie and CodeUsed, read
+# here and never printed.
 code() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Code"])' "$state"; }
+key() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("Key") or "none")' "$state"; }
 used() { python3 -c 'import json,sys; print("yes" if json.load(open(sys.argv[1])).get("CodeUsed") else "no")' "$state"; }
 # The display language it records (TakeFirstLanguage in PageServer.cs).
 language() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("Language") or "none")' "$state"; }
@@ -217,6 +226,29 @@ words() {
     grep -o -m1 '"tag":"[^"]*"' "$t/body" | cut -d'"' -f4
 }
 header() { grep -i "^$1:" "$t/head" | tr -d '\r' | cut -d' ' -f2-; }
+# cookie: what the last answer's cookie holds, by kind, and its attributes.
+cookie() {
+    python3 -I - "$(header Set-Cookie)" "$(code)" "$(key)" <<'EOF'
+import sys
+sent, code, key = sys.argv[1:]
+if not sent:
+    print("no cookie")
+    sys.exit()
+value = sent.split(";")[0].partition("=")[2]
+rest = sorted(p.strip() for p in sent.split(";")[1:])
+print("a cookie with %s, %s" % ("the key" if value == key and len(key) == 64 else "the code" if value == code else "another value", ", ".join(rest)))
+EOF
+}
+# joins WHAT: the state and a join's answer on the setup view, while the
+# helper says WHAT of the box's network.
+joins() {
+    printf '%s' "$1" > "$t/had"
+    local s1 g s2
+    s1=$(get "10.42.0.1:$port" /setup/state)
+    g=$(grep -o '"givesCode":[a-z]*' "$t/body")
+    s2=$(get "10.42.0.1:$port" /setup/join POST join '{"id":"test","password":"test"}')
+    echo "$s1, $g, a join $s2, accepted $(has '"accepted":true' "$t/body"), code in it $(has "$c" "$t/body"), the bare address $(has "\"address\":\"http://$me.local:$port/\"" "$t/body")"
+}
 # to URL: whether the last answer's Location is URL.
 to() { [ "$(header Location)" = "$1" ] && echo yes || echo no; }
 
@@ -276,6 +308,7 @@ echo "  /setup asked for Arabic: $(asks 'ar-EG,ar;q=0.9,en;q=0.8' "10.42.0.1:$po
 echo "  /setup asked for Japanese: $(asks ja "10.42.0.1:$port" /setup), cache $(header Cache-Control)"
 s=$(get "10.42.0.1:$port" /setup/state)
 echo "  /setup/state: $s, state hotspot $(has '"state":"hotspot"' "$t/body")"
+for h in true false ""; do echo "  code unused, had_network ${h:-left out}: $(joins "$h")"; done
 s=$(get "10.42.0.1:$port" /)
 echo "  /: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
 s=$(get "$me.local:$port" /first-visit)
@@ -361,8 +394,9 @@ echo "the redirect's error output: $(wc -l < "$t/redirect.err") lines"
 
 echo "code used before its first use: $(used)"
 
+echo "the cookie's key in the state file: $(key | grep -cE '^[0-9a-f]{64}$')"
 s=$(get "$local_host" "/?code=$c" GET save "$t/jar")
-echo "/ with the code: $s, the view $(has '<title>Access Code</title>' "$t/body"), cookie set $(grep -qi '^set-cookie: bx=' "$t/head" && echo yes || echo no), code used: $(used)"
+echo "/ with the code: $s, the view $(has '<title>Access Code</title>' "$t/body"), $(cookie), code used: $(used)"
 s=$(get "$local_host" /)
 echo "/ after, no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
 s=$(get "$local_host" /first-visit)
@@ -370,7 +404,84 @@ echo "/first-visit after, no cookie: $s, code in it $(has "$c" "$t/body")"
 s=$(get "evil.example:$port" /)
 echo "/ after, Host evil.example: $s"
 s=$(get "$local_host" / GET send "$t/jar")
-echo "/ after, with the cookie: $s, the view $(has '<title>Access Code</title>' "$t/body")"
+echo "/ after, with the cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), $(cookie)"
+s=$(get "$local_host" /shell/shell.js GET send "$t/jar")
+echo "  a file of the page with it: $s, $(cookie)"
+
+# Settings' Access Code row reads the code and the address here.
+s=$(get "$local_host" /api/access-code)
+echo "/api/access-code, no cookie: $s, code in it $(has "$c" "$t/body")"
+for a in 127.0.0.1 10.42.0.2 10.42.0.1; do
+    addr=$a
+    s=$(get "$a:$port" /api/access-code GET send "$t/jar")
+    echo "  with the cookie on $a: $s, cache $(header Cache-Control), nosniff $(header X-Content-Type-Options), $(address "$([ "$a" = 10.42.0.1 ] && echo "$me.local" || echo "$a")")"
+done
+addr=127.0.0.1
+s=$(get "$local_host" /api/access-code POST send "$t/jar")
+echo "  POST: $s, code in it $(has "$c" "$t/body")"
+
+# The page that asks for the code has a field for it, which a plain form
+# sends to / as the full address carries it.
+s=$(get "$local_host" /)
+echo "the refusal: $s, a form to / $(has '<form action="/" method="get">' "$t/body"), its field named code $(has 'name="code"' "$t/body"), its words $(has '<label for="code">Access Code</label>' "$t/body") and $(has '<button type="submit">Open Page</button>' "$t/body"), a script $(has '<script' "$t/body")"
+echo "  asked for German: $(asks de "$local_host" /), its words $(has '<label for="code">Zugangscode</label>' "$t/body")"
+s=$(get "$local_host" "/?code=+$c+")
+echo "  the code typed with a space on each side: $s, the page $(has '<title>PadForge</title>' "$t/body"), $(cookie)"
+s=$(get "$local_host" "/?code=")
+echo "  an empty field: $s, a form $(has '<form action="/" method="get">' "$t/body")"
+
+# A box whose code has opened the page hands it over on the setup view only
+# while it has had no network since it was switched on. That join also opens
+# the first visit again, for a phone that closed the setup view, and a visit
+# with the code or with the cookie's key ends it.
+# visits: what the plain address then gives a browser with no cookie, on
+# the second address, which stands in for the new network's.
+visits() {
+    local s1 v s2
+    addr=10.42.0.2
+    s1=$(get "10.42.0.2:$port" /)
+    v=$(has '<title>Access Code</title>' "$t/body")
+    s2=$(get "10.42.0.2:$port" /first-visit)
+    echo "  the plain address: $s1, the first-visit view $v, /first-visit $s2, code in it $(has "$c" "$t/body")"
+}
+for h in true "" '"false"'; do
+    addr=10.42.0.1
+    echo "code used, had_network ${h:-left out}: $(joins "$h"), code used: $(used)"
+    visits
+done
+for way in "the code" "the cookie's key"; do
+    addr=10.42.0.1
+    echo "code used, had_network false: $(joins false), code used: $(used), mode $(stat -c %a "$state")"
+    printf true > "$t/had"
+    visits
+    if [ "$way" = "the code" ]; then
+        s=$(get "10.42.0.2:$port" "/?code=$c")
+    else
+        s=$(get "10.42.0.2:$port" / GET send "$t/jar")
+    fi
+    echo "  a visit with $way: $s, the page $(has '<title>PadForge</title>' "$t/body"), code used: $(used)"
+    visits
+done
+addr=10.42.0.1
+echo "code used again, had_network true: $(joins true), code used: $(used)"
+# The window outlasts a power cut between the join and the visit.
+joins false > /dev/null
+kill -KILL "$pid" 2> /dev/null
+wait "$pid" 2> /dev/null
+start || exit 1
+echo "a join with had_network false, then the program killed and started: code used: $(used)"
+visits
+echo "  a visit with the code: $(get "10.42.0.2:$port" "/?code=$c"), code used: $(used)"
+visits
+addr=127.0.0.1
+
+# A browser let in while the cookie still held the code itself.
+echo "bx=$c" > "$t/old"
+echo "bx=$wrong" > "$t/oldwrong"
+s=$(get "$local_host" / GET send "$t/old")
+echo "a cookie that holds the code: $s, the page $(has '<title>PadForge</title>' "$t/body"), $(cookie)"
+s=$(get "$local_host" / GET send "$t/oldwrong")
+echo "  a cookie that holds a wrong code: $s, $(cookie)"
 echo "/ after, no cookie, asked for Urdu: $(asks ur "$local_host" /)"
 echo "the display language after page loads that asked for none: $(language), the page's words $(words)"
 s=$(ASKS='ja,en;q=0.5' get "$local_host" / GET send "$t/jar")
@@ -386,10 +497,60 @@ echo "port 80 after, /: $s, to the root $(to "http://127.0.0.1:$port/")"
 s=$(follow)
 echo "  followed, no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
 
+# The limit on wrong tries is 20 in a minute, and it holds for given codes
+# alone. One has counted above: the cookie with a wrong code. The wrong code
+# in the address before the code's first use got the view and did not count.
+printf 'bx=%064d' 0 > "$t/nokey"
+n401=0
+for _ in $(seq 1 30); do
+    for path in / /shell/shell.js; do
+        [ "$(get "$local_host" "$path")" = 401 ] && n401=$((n401 + 1))
+    done
+    [ "$(get "$local_host" / GET send "$t/nokey")" = 401 ] && n401=$((n401 + 1))
+done
+echo "90 requests with no code or a wrong key: 401 answers $n401, then / with the cookie $(get "$local_host" / GET send "$t/jar")"
+# These go out in one process, so that all fall within the minute.
+echo "25 wrong codes: $(python3 -I - "$addr" "$port" "$local_host" "$wrong" <<'EOF'
+import collections, http.client, sys
+addr, port, host, wrong = sys.argv[1:]
+n = collections.Counter()
+for _ in range(25):
+    c = http.client.HTTPConnection(addr, int(port), timeout=10)
+    c.request("GET", "/?code=" + wrong, headers={"Host": host})
+    r = c.getresponse()
+    r.read()
+    c.close()
+    n[r.status] += 1
+print(", ".join("%d answers %d" % (s, n[s]) for s in sorted(n)))
+EOF
+)"
+echo "  then the right code: $(get "$local_host" "/?code=$c"), a cookie that holds the code: $(get "$local_host" / GET send "$t/old"), no code: $(get "$local_host" /), the cookie with the key: $(get "$local_host" / GET send "$t/jar")"
+# A header full of cookies costs the program little more than one with none.
+python3 -I -c 'print("; ".join("a%d=1" % i for i in range(7000)), end="")' > "$t/many"
+echo "a request with 7,000 cookies: $(python3 -I - "$addr" "$port" "$local_host" "$t/many" <<'EOF'
+import http.client, sys, time
+addr, port, host, many = sys.argv[1:]
+def run(cookies):
+    c = http.client.HTTPConnection(addr, int(port), timeout=10)
+    t0 = time.monotonic()
+    c.request("GET", "/", headers={"Host": host, **({"Cookie": cookies} if cookies else {})})
+    r = c.getresponse()
+    r.read()
+    c.close()
+    return r.status, (time.monotonic() - t0) * 1000
+plain = min(run(None)[1] for _ in range(5))
+status = run(open(many).read())[0]
+full = min(run(open(many).read())[1] for _ in range(5))
+print("%d, less than 100 ms more than one with none: %s" % (status, "yes" if full - plain < 100 else "no, %d ms" % (full - plain)))
+EOF
+)"
+
 stop
 start || exit 1
 s=$(get "$local_host" /)
 echo "after a restart, / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used)"
+s=$(get "$local_host" / GET send "$t/jar")
+echo "  with the cookie: $s, $(cookie)"
 
 echo "  the display language $(language), the page's words $(words)"
 
@@ -414,6 +575,15 @@ echo "  / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/bo
 s=$(get "$local_host" /first-visit)
 echo "  /first-visit: $s, code in it $(has "$c" "$t/body")"
 
+# A state file from before the cookie had a key of its own gets one, and
+# the browsers whose cookie holds the code stay in.
+stop
+k=$(key)
+python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d.pop("Key", None); json.dump(d, open(sys.argv[1], "w"))' "$state"
+start || exit 1
+echo "a state file without the key: a new one $([ "$(key)" != "$k" ] && key | grep -cE '^[0-9a-f]{64}$'), mode $(stat -c %a "$state"), the same code $([ "$(code)" = "$c" ] && echo yes || echo no), code used: $(used)"
+echo "  the old key's cookie: $(get "$local_host" / GET send "$t/jar"), a cookie that holds the code: $(get "$local_host" / GET send "$t/old"), $(cookie)"
+
 # The same file when it cannot be written: a folder in the way of the
 # program's temporary copy (Save in PageServer.cs) makes the write fail even
 # for the namespace's root. The code still counts as used, and the program
@@ -426,5 +596,12 @@ s=$(get "$local_host" /)
 echo "  with the file unwritable, / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body"), CodeUsed in the file: $(python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); print("absent" if "CodeUsed" not in d else ("yes" if d["CodeUsed"] else "no"))' "$state"), the log says it could not record it: $(grep -c 'could not record that the access code was already in use' "$t/serve.log")"
 s=$(get "$local_host" /first-visit)
 echo "  /first-visit: $s, code in it $(has "$c" "$t/body")"
+rmdir "$state.tmp"
+stop
+python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d["CodeUsed"] = True; d.pop("Key", None); json.dump(d, open(sys.argv[1], "w"))' "$state"
+mkdir "$state.tmp"
+start || exit 1
+s=$(get "$local_host" "/?code=$c" GET save "$t/jar2")
+echo "  the same without the key: / with the code $s, then with its cookie $(get "$local_host" / GET send "$t/jar2"), the key in the file: $(key), the log says it could not save it: $(grep -c "could not save the key of the page's cookie" "$t/serve.log")"
 rmdir "$state.tmp"
 echo "log lines naming the code: $(grep -cF -- "$c" "$t/serve.log"), the redirect's error output: $(wc -l < "$t/redirect.err") lines"
