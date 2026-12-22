@@ -271,6 +271,11 @@ static void check_tacx(const char *device, const char *name, uint16_t product, i
     SDL_CloseJoystick(j);
     fprintf(board, "mute 0\n");
     check(UNTIL(named(name), 1500), "and comes back when it answers");
+    fprintf(board, "deaf 1\n");
+    check(UNTIL(!named(name), 2500), "one that takes no frame leaves");
+    check(!UNTIL(named(name), 2500), "and stays away while its frames time out");
+    fprintf(board, "deaf 0\n");
+    check(UNTIL(named(name), 2500), "and comes back when it takes them");
     j = SDL_OpenJoystick(named(name));
     leave(j, name, "SDL_JOYSTICK_HIDAPI_TACX");
 }

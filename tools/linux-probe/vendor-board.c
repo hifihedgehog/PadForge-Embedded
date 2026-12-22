@@ -29,6 +29,7 @@
      set OFFSET BYTE...  changes the data reply of a Tacx
      length N            makes that reply N bytes long
      mute 1              answers nothing, until mute 0
+     deaf 1              takes one more output and then none, until deaf 0
      dot X Y R           the square of 2R + 1 pixels at X, Y that a TrackIR
                          sees, or none with no numbers
      state               prints what the host has set up
@@ -75,10 +76,10 @@ static size_t report_size[2];
 
 /* What a device is told and holds, under the lock. */
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t queued = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t queued = PTHREAD_COND_INITIALIZER, hears = PTHREAD_COND_INITIALIZER;
 static struct { uint8_t data[256]; size_t length; } queue[256];
 static unsigned int first, last;
-static bool mute, ready, video, infrared, versioned;
+static bool mute, deaf, ready, video, infrared, versioned;
 static uint64_t keys_set;
 static int commands;
 static uint8_t reply[64], frame[256];
@@ -229,6 +230,8 @@ static void *take_outputs(void *unused)
             die("output");
         pthread_mutex_lock(&lock);
         take(io.data, n);
+        while (deaf)
+            pthread_cond_wait(&hears, &lock);
         pthread_mutex_unlock(&lock);
     }
     return NULL;
@@ -284,6 +287,10 @@ static void *take_lines(void *unused)
             reply_length = (size_t)numbers[0];
         else if (!strncmp(line, "mute", 4) && n == 1)
             mute = numbers[0];
+        else if (!strncmp(line, "deaf", 4) && n == 1) {
+            deaf = numbers[0];
+            pthread_cond_signal(&hears);
+        }
         else if (!strncmp(line, "dot", 3) && (!n || (n == 3 && numbers[2] <= 16)))
             draw(numbers[0], numbers[1], n ? numbers[2] : -1);
         else if (!strncmp(line, "state", 5))
