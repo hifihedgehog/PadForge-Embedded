@@ -14,7 +14,8 @@
 // That takes the Automatic Switching card with
 // its In front now line, the cards' game line and the Profile dialog's
 // Games That Load It. A profile's games stay in its saved settings, so one
-// brought from PadForge on Windows keeps them.
+// brought from PadForge on Windows keeps them. A shortcut's actions leave
+// out Show or Hide PadForge, since the box has no window.
 (function (global) {
     "use strict";
 
@@ -2517,8 +2518,12 @@
 
         // The action (692-706), named Mode for a screen reader. Each item
         // shows its name cut with an ellipsis, its tooltip the whole name
-        // (697-701).
-        picker(part(), "SwitchMode", { items: "SwitchModes", value: "Mode", minWidth: 200, maxWidth: 280, label: W.Macro_RepeatMode, tips: true });
+        // (697-701). Show or Hide PadForge (ProfileShortcutViewModel.cs
+        // 115) is left out.
+        picker(part(), "SwitchMode", {
+            items: "SwitchModes", value: "Mode", minWidth: 200, maxWidth: 280, label: W.Macro_RepeatMode, tips: true,
+            leftOut: function (it) { return it.Mode === "ToggleWindow"; }
+        });
 
         // The profile, for Specific Profile only (708-718). Its list is
         // made again as it opens (ProfileChoices_DropDownOpened,
@@ -2650,7 +2655,9 @@
     // item shows its name through an ItemTemplate whose tooltip is the
     // name, as the box and the open list show an item through
     // select.boxItemView, controls/controls.js), opened (the call that
-    // makes the list again as it opens, DropDownOpened) }.
+    // makes the list again as it opens, DropDownOpened), leftOut (true for
+    // an item that cannot apply on a box, which the list leaves
+    // out) }.
     function listPicker(Kit, src, obj, prop, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -2674,7 +2681,7 @@
             select.textContent = "";
             values = [];
             Kit.list(obj[o.items]).forEach(function (it) {
-                if (!it || typeof it !== "object") return;
+                if (!it || typeof it !== "object" || (o.leftOut && o.leftOut(it))) return;
                 var opt = el("option", null, str(it.DisplayName), select);
                 opt.value = String(values.length);
                 values.push(it[o.value]);
