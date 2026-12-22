@@ -215,17 +215,21 @@ static class MidiCheck
         {
             if (BoxMidiInput.snd_seq_open(out _seq, "default", 3, BoxMidiInput.NonBlock) < 0) return;
             BoxMidiInput.snd_seq_set_client_name(_seq, name);
-            // SND_SEQ_PORT_TYPE_HARDWARE is 1 << 16 (seq.h 290).
-            _port = BoxMidiInput.snd_seq_create_simple_port(_seq, name + " Bluetooth", BoxMidiInput.CapRead | BoxMidiInput.CapSubsRead
-                | BoxMidiInput.CapWrite | BoxMidiInput.CapSubsWrite | more, BoxMidiInput.TypeMidiGeneric | 1u << 16);
+            _port = AddPort(name + " Bluetooth", more);
             Ready = _port >= 0 && BoxMidiInput.snd_midi_event_new(256, out _parser) >= 0;
         }
+
+        /// <summary>A port, one for each cable of a device. The type is
+        /// SND_SEQ_PORT_TYPE_HARDWARE, 0x10000 (seq.h 290).</summary>
+        internal int AddPort(string name, uint more = 0)
+            => BoxMidiInput.snd_seq_create_simple_port(_seq, name, BoxMidiInput.CapRead | BoxMidiInput.CapSubsRead
+                | BoxMidiInput.CapWrite | BoxMidiInput.CapSubsWrite | more, BoxMidiInput.TypeMidiGeneric | 1u << 16);
 
         /// <summary>Sends to whoever is subscribed, at once: snd_seq_ev_set_source,
         /// set_subs and set_direct (seqmid.h 101-137), with 254 the
         /// subscribers, 253 an unknown port and 253 no queue (seq.h 75-76
         /// and 452).</summary>
-        internal void Play(string hex)
+        internal void Play(string hex, int port = -1)
         {
             byte[] bytes = Convert.FromHexString(hex.Replace(" ", ""));
             for (int at = 0; at < bytes.Length;)
@@ -236,7 +240,7 @@ static class MidiCheck
                 at += (int)took;
                 if (Marshal.ReadByte(_ev) == 255) continue;
                 Marshal.WriteByte(_ev, 3, 253);
-                Marshal.WriteByte(_ev, 13, (byte)_port);
+                Marshal.WriteByte(_ev, 13, (byte)(port < 0 ? _port : port));
                 Marshal.WriteByte(_ev, 14, 254);
                 Marshal.WriteByte(_ev, 15, 253);
                 snd_seq_event_output_direct(_seq, _ev);
@@ -333,9 +337,33 @@ static class MidiCheck
             Want("it opens after that", session.CreateConnection(id, second.OnUmp).Open());
             player.Play("90 4A 64");
             Want("a note is heard after that", Until(() => Note(second, 74)));
+
+            // More messages than the kernel keeps for a held reader. It drops
+            // them all, and a device that came can be among them.
+            held.Reset();
+            go.Reset();
+            busy.Play("90 3C 64");
+            held.Wait(2000);
+            for (int i = 0; i < 2200; i++) busy.Play("B0 07 40");
+            before = Volatile.Read(ref changes);
+            go.Set();
+            Want("messages the kernel dropped ask for the list again", Until(() => Volatile.Read(ref changes) > before));
+            player.Play("90 4B 64");
+            Want("a note is heard after them", Until(() => Note(second, 75)));
             block.Disconnect();
         }
         Until(() => !backend.EnumerateNormalEndpoints().Exists(e => e.Name == "Check Busy"));
+
+        // A device with several cables gets its ports one after another, and
+        // PadForge opens it once.
+        int cable = player.AddPort(Name + " Port 2");
+        Want("a port that comes after the device was opened is heard", cable > 0 && Until(() =>
+        {
+            player.Play("90 4C 64", cable);
+            return Note(second, 76);
+        }));
+        player.Play("90 4E 64");
+        Want("and the first port still is", Until(() => Note(second, 78)));
 
         // A port nobody may connect to, and one that only plays.
         using (var closed = new Player("Check Closed", BoxMidiInput.CapNoExport))
@@ -375,6 +403,10 @@ static class MidiCheck
         /// <summary>How long the bridge takes to wake for a message, as on a
         /// busy board.</summary>
         internal volatile int LateMs;
+
+        /// <summary>How long the computer's program takes to read what came.
+        /// What it has not read when the device goes is lost to it.</summary>
+        internal volatile int BlockMs;
 
         public int Ports => 1;
 
@@ -416,6 +448,8 @@ static class MidiCheck
                 if (!_running) return;
                 int n = _bridge.Receive(bytes);
                 if (n == 0) return;
+                for (long until = Environment.TickCount64 + BlockMs; Environment.TickCount64 < until; Thread.Sleep(1))
+                    if (!_running) return;
                 lock (_heard)
                     for (int i = 0; i + 4 <= n; i += 4) _heard.Add(Convert.ToHexString(bytes, i + 1, 3));
             }
@@ -482,18 +516,25 @@ static class MidiCheck
         Want("a layout edit with a note held lets it go on the channel it was on", computer.Last("903D", "803D") == "803D00");
         Remove(pad);
 
-        int lost = 0;
-        foreach (int late in new[] { 0, 5, 20, 60 })
+        int Lost(Action<int> slow, params int[] times)
         {
-            computer.LateMs = late;
-            pad = Slot();
-            state.Notes[2] = true;
-            Hears(pad, "903E64", "903E", "803E");
-            Remove(pad);
-            if (computer.Last("903E", "803E") != "803E00") lost++;
+            int lost = 0;
+            foreach (int ms in times)
+            {
+                slow(ms);
+                pad = Slot();
+                state.Notes[2] = true;
+                Hears(pad, "903E64", "903E", "803E");
+                Remove(pad);
+                if (computer.Last("903E", "803E") != "803E00") lost++;
+            }
+            slow(0);
+            return lost;
         }
-        computer.LateMs = 0;
-        Want("a slot removed with a note held lets it go, however late the bridge wakes, lost " + lost + " of 4", lost == 0);
+        int late = Lost(ms => computer.LateMs = ms, 0, 5, 20, 60);
+        Want("a slot removed with a note held lets it go, however late the bridge wakes, lost " + late + " of 4", late == 0);
+        int blocks = Lost(ms => computer.BlockMs = ms, 10, 20, 40, 80);
+        Want("and on a program that reads once for each block of sound, lost " + blocks + " of 4", blocks == 0);
 
         pad = Slot(64);
         state.CcValues[0] = 127;
