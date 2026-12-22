@@ -375,15 +375,16 @@ if [ "$live" = yes ]; then
     udevadm trigger --subsystem-match=input --action=change
     systemctl reload systemd-logind.service || say "logind did not reload, so its console settings take effect after a reboot"
     systemctl stop getty@tty1.service
-    # A Sony pad hid-playstation bound before the rule was there goes to
-    # hid-generic now (hid-generic-rebind).
-    for d in /sys/bus/hid/drivers/playstation/*:*; do
+    # A Sony pad hid-playstation bound before the rule was there, and a Wii
+    # Remote hid-wiimote bound, go to hid-generic now (hid-generic-rebind).
+    for d in /sys/bus/hid/drivers/playstation/*:* /sys/bus/hid/drivers/wiimote/*:*; do
         [ -e "$d" ] && "$L/hid-generic-rebind" "${d##*/}"
     done
-    # With no pad left on it, hid-playstation leaves the running kernel as
-    # well, and pn533_usb gives up an NFC reader it holds
+    # With no device left on them, hid-playstation and hid-wiimote leave the
+    # running kernel as well, and pn533_usb gives up an NFC reader it holds
     # (padforge-embedded-modprobe.conf).
     modprobe -r hid_playstation 2> /dev/null || true
+    modprobe -r hid_wiimote 2> /dev/null || true
     modprobe -r pn533_usb 2> /dev/null || true
     if [ "$reboot" = yes ]; then
         say "installed. Reboot to start the box"
