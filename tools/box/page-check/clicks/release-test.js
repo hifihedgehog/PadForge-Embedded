@@ -210,7 +210,7 @@
                 return stopAt !== undefined && at >= stopAt;
             }
             if (seen.most < 0 && s === was) return false;
-            seen.line = s;
+            seen.line = s === null ? "no window" : s;
             return true;
         }, 90000, what);
         seen.seconds = (performance.now() - t0) / 1000;
