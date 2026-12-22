@@ -50,7 +50,9 @@
 // With --pictures as the first argument, the program checks the box's
 // picture decoder under PadForge's own theme code and stops there
 // (PictureCheck.cs). With --art it makes every controller's 2D art as a Home
-// card shows it and stops there (ArtCheck.cs). With --sound, it decodes and
+// card shows it and stops there (ArtCheck.cs). With --languages it reads
+// Accept-Language headers and puts each language into the setup view and the
+// first visit's view, and stops there (LanguageCheck.cs). With --sound, it decodes and
 // plays sounds through
 // PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
@@ -92,6 +94,7 @@ static class CoreCheck
     {
         if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
         if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--languages") return LanguageCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
         if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
         if (args.Length > 0 && args[0] == "--apex4") return Apex4Check.Run(args);
@@ -593,6 +596,8 @@ static class CoreCheck
         BoxModel.PageServer.HeldPort = pagePort;
         string assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets"));
         BoxModel.PageServer.AssetsRoot = assets;
+        string state = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json"));
+        BoxModel.BoxCore.DisplayLanguage = BoxModel.PageServer.RecordedLanguage(state);
         var host = new BoxModel.CoreHost(() =>
         {
             if (gadgetScript == null) return new CheckGadget();
@@ -611,7 +616,7 @@ static class CoreCheck
             Bind = Option(args, "--bind") ?? "*",
             Web = Path.GetFullPath(Option(args, "--web") ?? Path.Combine(AppContext.BaseDirectory, "web")),
             Assets = assets,
-            StateFile = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json")),
+            StateFile = state,
             SetupSocket = Option(args, "--setup-socket") ?? "",
         };
         return new BoxModel.PageServer(o, host, Line).Run();

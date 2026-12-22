@@ -24,6 +24,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PadForge.Resources.Strings;
 using Tmds.DBus.Protocol;
 
 namespace BoxModel;
@@ -71,9 +72,21 @@ public sealed class BluetoothRoot : ObservableObject
 /// Windows draws that part. The page shows these, and PadForge's own where
 /// the two share a part: Controller Family, Found Controllers, Pair, the
 /// paired line and the missing radio's line (WiiPair_*), and Cancel and
-/// Remove (Common_*).</summary>
-public sealed class BluetoothWords
+/// Remove (Common_*). The two questions a device raises are in the
+/// interface's language (PlatformWords.cs), and the rest is English
+/// alone.</summary>
+public sealed class BluetoothWords : ObservableObject
 {
+    /// <summary>Follows the interface's language. Strings holds this weakly
+    /// (Strings.Designer.cs 46, 71), and the page's root holds it.</summary>
+    public BluetoothWords() => Strings.CultureChanged += Reword;
+
+    void Reword()
+    {
+        OnPropertyChanged(nameof(AuthorizeTitleFormat));
+        OnPropertyChanged(nameof(ServiceTitleFormat));
+    }
+
     /// <summary>The family in the dialog's Controller Family list.</summary>
     public string Family => "Bluetooth Controller";
     public string Title => "Pair a Bluetooth Controller";
@@ -94,8 +107,8 @@ public sealed class BluetoothWords
     public string PasskeyTitleFormat => "Type the code {0} shows";
     public string ShowTitleFormat => "Type this code on {0}";
     public string ShowLine => "Type it on the device, then press Enter there.";
-    public string AuthorizeTitleFormat => "Let {0} pair with this box?";
-    public string ServiceTitleFormat => "Let {0} connect to this box?";
+    public string AuthorizeTitleFormat => Strings.Get("Box_Bluetooth_PairAsk_Format");
+    public string ServiceTitleFormat => Strings.Get("Box_Bluetooth_ConnectAsk_Format");
     public string Allow => "Allow";
     public string Reject => "Reject";
 }

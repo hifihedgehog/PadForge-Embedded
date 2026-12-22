@@ -7,8 +7,8 @@
 // for the interface alone, 4 and 3 for the four (BoxGadget.Refusal). The
 // pad header shows the pick in its Preset bar while the slot's profile
 // presents HIDMaestro's wired XUSB function (web/pages/pad.js,
-// renderPreset). Its words are the box's own and stay English in every
-// language, since PadForge's tables carry none for it.
+// renderPreset). Its words are the box's own, in the interface's language
+// (PlatformWords.cs, the keys that start with Box_Layout).
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -16,6 +16,7 @@ using System.Text.Json;
 using HIDMaestro.Internal.Usbip;
 using PadForge.Common.Input;
 using PadForge.Engine;
+using PadForge.Resources.Strings;
 using PadForge.Services;
 using PadForge.ViewModels;
 
@@ -302,13 +303,16 @@ namespace BoxModel
     /// its label, its choices, the pad's pick, and whether it shows.</summary>
     public sealed class Xbox360LayoutBar : INotifyPropertyChanged
     {
-        static readonly Xbox360LayoutChoice[] s_choices =
+        static Xbox360LayoutChoice[] MakeChoices() => new Xbox360LayoutChoice[]
         {
-            new() { Id = Xbox360Layouts.Alone, Name = "Gamepad interface alone" },
-            new() { Id = Xbox360Layouts.Four, Name = "Four interfaces, as a retail pad" },
+            new() { Id = Xbox360Layouts.Alone, Name = Strings.Get("Box_Layout_Alone") },
+            new() { Id = Xbox360Layouts.Four, Name = Strings.Get("Box_Layout_Four") },
         };
 
         readonly PadViewModel _pad;
+        // Kept until the language changes: the page draws the list again
+        // for a new one (web/pages/pad.js, fill).
+        Xbox360LayoutChoice[] _choices = MakeChoices();
         bool _shown;
         string _layout;
 
@@ -320,6 +324,9 @@ namespace BoxModel
             _shown = ComputeShown();
             _layout = Xbox360Layouts.Get(pad.PadIndex);
             Xbox360Layouts.Register(this);
+            // Strings holds the bar weakly (Strings.Designer.cs 46, 71), and
+            // the pad holds the bar.
+            Strings.CultureChanged += Reword;
             pad.PropertyChanged += (_, e) =>
             {
                 // PadForge raises AvailableProfiles when its catalog loads
@@ -335,9 +342,16 @@ namespace BoxModel
             };
         }
 
-        public string Label => "Layout";
+        public string Label => Strings.Get("Box_Layout");
 
-        public IReadOnlyList<Xbox360LayoutChoice> Choices => s_choices;
+        public IReadOnlyList<Xbox360LayoutChoice> Choices => _choices;
+
+        void Reword()
+        {
+            _choices = MakeChoices();
+            Raise(nameof(Label));
+            Raise(nameof(Choices));
+        }
 
         public bool Shown => _shown;
 

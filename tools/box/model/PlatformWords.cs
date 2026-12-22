@@ -258,6 +258,45 @@ internal static class PlatformWords
         ["FlydigiScreen_Step_Binding"] = "Taking the controller from Linux\u2026",
         ["FlydigiScreen_Fail_BindFailed"] = "Linux did not let PadForge take the controller, so nothing was sent. Switch it back to DInput mode " +
             "with its own switch.",
+        // The words of what only the box has: the Wi-Fi
+        // setup view and the first visit's view (web/setup.html and
+        // web/first-visit.html), the page server's two refusals
+        // (PageServer.cs, Refusal), the questions a Bluetooth device raises
+        // (BoxBluetooth.cs) and the Xbox 360 layout pick
+        // (Xbox360Layout.cs). PadForge's tables have none of these keys, so
+        // a language whose file leaves one out reads it in English
+        // (BoxWord). Password, Connect, Copy Address and Access Code in the
+        // two views are PadForge's own (PageLanguage.cs).
+        ["Box_SetUp_Title"] = "Set Up Wi-Fi",
+        ["Box_SetUp_Lead"] = "Choose the network PadForge joins.",
+        ["Box_SetUp_None"] = "No Wi-Fi networks found. Move the device PadForge runs on closer to your router " +
+            "and restart it.",
+        ["Box_SetUp_ShowPassword"] = "Show password",
+        ["Box_SetUp_HidePassword"] = "Hide password",
+        ["Box_SetUp_JoinFailed_Format"] = "PadForge could not join {0}. Check the password and try again.",
+        ["Box_SetUp_SaveFailed_Format"] = "PadForge could not save {0}. Try again.",
+        ["Box_SetUp_PasswordLength"] = "A Wi-Fi password has 8 to 63 characters.",
+        ["Box_SetUp_NetworkGone_Format"] = "PadForge no longer sees {0}. Reload this page.",
+        ["Box_SetUp_Unsupported"] = "PadForge cannot join this kind of network.",
+        ["Box_SetUp_Busy"] = "PadForge is busy. Try again in a moment.",
+        ["Box_SetUp_NoAnswer"] = "PadForge did not answer. Reload this page.",
+        ["Box_SetUp_Joining_Format"] = "PadForge is joining {0}. Put this phone on {0}, then open this address.",
+        ["Box_SetUp_ComesBack_Format"] = "If PadForge cannot join {0}, this network comes back, and this page " +
+            "says why.",
+        ["Box_FirstVisit_Lead"] = "PadForge\u2019s page opens only with this code, and the address below " +
+            "includes it.",
+        ["Box_FirstVisit_Open"] = "Open Page",
+        ["Box_FirstVisit_Keep"] = "The code shows here until it first opens PadForge\u2019s page. Keep the " +
+            "address to open the page on another device.",
+        ["Box_FirstVisit_NoCode"] = "PadForge did not hand over its code. Reload this page.",
+        ["Box_NeedsCode"] = "This page opens only with its access code. Use the full address, code included.",
+        ["Box_WrongAddress"] = "Open this page at PadForge\u2019s address on your network, or at its name ending " +
+            "in .local.",
+        ["Box_Bluetooth_PairAsk_Format"] = "Let {0} pair with this device?",
+        ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
+        ["Box_Layout"] = "Layout",
+        ["Box_Layout_Alone"] = "Gamepad interface alone",
+        ["Box_Layout_Four"] = "Four interfaces, as a retail pad",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services
@@ -286,8 +325,10 @@ internal static class PlatformWords
     /// file for, looked up as a ResourceManager looks a string up (the
     /// culture, then its parents), and in any language that reads the key in
     /// English because it has no translation of it (LanguageCatalog.cs
-    /// 47-51). Null for any other key, and for a key a language's file does
-    /// not have, which then reads PadForge's translation.</summary>
+    /// 47-51), as every language reads a key that only the box has while its
+    /// file leaves the key out. Null for any other key, and for a key of
+    /// PadForge's a language's file does not have, which then reads
+    /// PadForge's translation.</summary>
     internal static string BoxWord(string key, CultureInfo culture)
     {
         if (!s_boxWords.TryGetValue(key, out string words)) return null;
@@ -297,6 +338,11 @@ internal static class PlatformWords
         string padForge = Strings.ResourceManager.GetString(key, culture);
         return padForge == Strings.ResourceManager.GetString(key, CultureInfo.InvariantCulture) ? words : null;
     }
+
+    /// <summary>The keys of the box's words that start with
+    /// <paramref name="prefix"/>.</summary>
+    internal static IEnumerable<string> BoxKeys(string prefix) =>
+        s_boxWords.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal));
 
     /// <summary>The files of words/ read so far, by culture name, null for a
     /// culture without one.</summary>

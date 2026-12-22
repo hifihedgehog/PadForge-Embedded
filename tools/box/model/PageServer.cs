@@ -17,6 +17,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using PadForge.Common;
 
 namespace BoxModel;
 
@@ -83,6 +84,12 @@ public sealed class PageServer
         /// <summary>True once the code has opened the page. Until then a
         /// join on the setup view hands the code over (Join).</summary>
         public bool CodeUsed { get; set; }
+        /// <summary>The language of the browser that first opened the page
+        /// while none was picked in PadForge's settings, by its tag in
+        /// PadForge's table, or null before that (TakeFirstLanguage). The
+        /// box has no display language, and this one stands in for
+        /// Windows'.</summary>
+        public string Language { get; set; }
     }
 
     const string Cookie = "bx";
@@ -178,7 +185,7 @@ public sealed class PageServer
             {
                 if (await FirstVisit(req, res, path)) return;
                 Failed();
-                await Text(res, 401, "text/html", Unauthorized);
+                await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode"));
                 return;
             }
             switch (path)
@@ -187,6 +194,7 @@ public sealed class PageServer
                     await Live(ctx);
                     return;
                 case "/":
+                    await TakeFirstLanguage(req);
                     await SendFile(res, Path.Combine(_o.Web, "index.html"));
                     return;
                 case "/api/layout":
@@ -457,8 +465,13 @@ public sealed class PageServer
         switch (path)
         {
             case "/setup":
-                await SendFile(res, Path.Combine(_o.Web, "setup.html"));
+            {
+                string view = Path.Combine(_o.Web, "setup.html");
+                if (!File.Exists(view)) await Text(res, 404, "text/plain", "Not found.");
+                else await Text(res, 200, "text/html",
+                    PageLanguage.Fill(await File.ReadAllTextAsync(view), Language(req), "Box_SetUp_"), "no-cache");
                 return;
+            }
             case "/setup/state":
             {
                 using var a = await AskHelper(new { op = "state" });
@@ -618,22 +631,21 @@ public sealed class PageServer
         return read;
     }
 
-    // PadForge's refusal on its plain address, in its words for this page
-    // (RefusePlain, WebControllerServer.cs 925-958).
-    const string Unauthorized = """
-        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge Embedded</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="icon" href="data:,"></head>
-        <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
-        <p>This page opens only with its access code. Use the full address, code included.</p></body></html>
-        """;
+    /// <summary>The language of a page that opens without the code
+    /// (PageLanguage.cs).</summary>
+    LanguageInfo Language(HttpListenerRequest req) =>
+        PageLanguage.Of(_host.PickedLanguage, req.Headers["Accept-Language"]);
 
-    const string WrongHost = """
-        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge Embedded</title>
+    /// <summary>A refusal: one line of the box's words, which PadForge gives
+    /// a refused visitor of its plain address in English alone (RefusePlain,
+    /// WebControllerServer.cs 925-958). The ending .local reads left to
+    /// right with its dot in front in every language.</summary>
+    static string Refusal(LanguageInfo language, string key) => $"""
+        <!DOCTYPE html><html lang="{language.Tag}" dir="{PageLanguage.Direction(language)}"><head><meta charset="utf-8"><title>PadForge Embedded</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="icon" href="data:,"></head>
         <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
-        <p>Open this page by the box's address or by its name ending in .local.</p></body></html>
+        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p></body></html>
         """;
 
     // The first visit
@@ -652,7 +664,8 @@ public sealed class PageServer
     /// so a reload, a prefetch or a link checker cannot use up the
     /// hand-over. Neither answer counts as a failed try. Both answer only
     /// a request whose Host names the box (<see cref="NamesThisBox"/>),
-    /// and any other gets <see cref="WrongHost"/>. The address names the
+    /// and any other is told which address opens the page. The view is in
+    /// the browser's language (PageLanguage.cs). The address names the
     /// box by the IPv4 address the visit reached. PadForge's web
     /// controller also names its PC by an IP address, the one its
     /// outbound route uses (GetLocalIpAddress, WebControllerServer.cs
@@ -676,12 +689,13 @@ public sealed class PageServer
         if (!open || !File.Exists(view)) return false;
         if (!NamesThisBox(req.UserHostName))
         {
-            await Text(res, 403, "text/html", WrongHost);
+            await Text(res, 403, "text/html", Refusal(Language(req), "Box_WrongAddress"));
             return true;
         }
         if (path == "/")
         {
-            await Text(res, 200, "text/html", await File.ReadAllTextAsync(view));
+            await Text(res, 200, "text/html",
+                PageLanguage.Fill(await File.ReadAllTextAsync(view), Language(req), "Box_FirstVisit_"));
             return true;
         }
         string code = _saved.Code;
@@ -757,6 +771,41 @@ public sealed class PageServer
         }
     }
 
+    /// <summary>Takes the display language of the first browser that opens
+    /// the page, once. PadForge with no language picked follows Windows'
+    /// display language (App.xaml.cs 278-284), and the box follows this one,
+    /// now and at each start (RecordedLanguage). A browser that asks for no
+    /// language of PadForge's table records English, and a request without
+    /// the header, as a script sends one, records nothing. It comes back
+    /// once the interface is in the language, so the page's words that load
+    /// next are too (PageWords.cs).</summary>
+    async Task TakeFirstLanguage(HttpListenerRequest req)
+    {
+        string header = req.Headers["Accept-Language"];
+        if (req.HttpMethod != "GET" || string.IsNullOrWhiteSpace(header) || !string.IsNullOrEmpty(_host.PickedLanguage)) return;
+        LanguageInfo language;
+        lock (_saved)
+        {
+            if (_saved.Language != null) return;
+            language = PageLanguage.Of(null, header);
+            _saved.Language = language.Tag;
+            try { Save(_o.StateFile, _saved); }
+            catch (Exception e) { _log("could not record the first browser's language: " + e.Message); }
+        }
+        _log("the first browser reads " + language.Tag + ", which the interface follows while no language is picked");
+        await _host.TakeDisplayLanguage(language.Culture);
+    }
+
+    /// <summary>The culture of the language the state file records, or null
+    /// when it records none, for the box's start
+    /// (BoxCore.DisplayLanguage).</summary>
+    public static CultureInfo RecordedLanguage(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try { return LanguageCatalog.Find(JsonSerializer.Deserialize<Saved>(File.ReadAllText(path))?.Language)?.Culture; }
+        catch (Exception) { return null; }
+    }
+
     static bool Same(string a, string b) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
 
@@ -806,12 +855,12 @@ public sealed class PageServer
         _ => null,
     };
 
-    static async Task Text(HttpListenerResponse res, int status, string type, string body)
+    static async Task Text(HttpListenerResponse res, int status, string type, string body, string cache = "no-store")
     {
         byte[] bytes = Encoding.UTF8.GetBytes(body);
         res.StatusCode = status;
         res.ContentType = type + "; charset=utf-8";
-        res.Headers["Cache-Control"] = "no-store";
+        res.Headers["Cache-Control"] = cache;
         res.ContentLength64 = bytes.Length;
         await res.OutputStream.WriteAsync(bytes);
         res.Close();

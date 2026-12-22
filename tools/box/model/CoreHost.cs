@@ -95,6 +95,25 @@ public sealed class CoreHost
 
     internal void Post(Action work) => _core?.Post(work);
 
+    /// <summary>The language picked in PadForge's settings, by its tag, or
+    /// empty while none is picked (SettingsViewModel.cs 174). Any thread may
+    /// read it: it reads one reference.</summary>
+    internal string PickedLanguage => _core?.ViewModel.Settings.LanguageCode;
+
+    /// <summary>Has PadForge follow <paramref name="culture"/> as its
+    /// display language (BoxCore.TakeDisplayLanguage), and comes back once it
+    /// does, or after 2 s while the model's thread is busy.</summary>
+    internal async Task TakeDisplayLanguage(CultureInfo culture)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Post(() =>
+        {
+            try { _core.TakeDisplayLanguage(culture); }
+            finally { done.TrySetResult(); }
+        });
+        await Task.WhenAny(done.Task, Task.Delay(2000));
+    }
+
     void Run()
     {
         try
