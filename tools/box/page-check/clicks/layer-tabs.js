@@ -223,7 +223,7 @@
             if ((dx > 1 && box.left > 0.5 && box.right < vw - 0.5) || (dy > 1 && box.top > 0.5 && box.bottom < vh - 0.5)) throw new Error("the menu after " + what + " does not stand centered on the tab");
         } else {
             atPointer = Math.abs(m.left - at.x) <= 1 && Math.abs(m.top - at.y) <= 1;
-            if (!atPointer && m.right < vw - 1 && m.bottom < vh - 1) throw new Error("the menu after " + what + " does not stand at the pointer");
+            if (!atPointer && m.right < vw - 1 && m.bottom < vh - 1) throw new Error("the menu after " + what + " does not stand at the pointer: " + Math.round(m.left - at.x) + " across and " + Math.round(m.top - at.y) + " down from it");
         }
         var off = menuItems().map(function (n) { return n.getAttribute("aria-disabled") === "true"; });
         var want = [false, false, false, false, false, false];

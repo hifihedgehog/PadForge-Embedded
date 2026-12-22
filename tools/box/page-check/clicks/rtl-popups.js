@@ -85,9 +85,9 @@
         B.step("a combo box's list");
         location.hash = "#/settings";
         // The box that stands farthest right, so its list has room to its
-        // left. A list with no room moves in to 4 from the window's left
-        // edge, as a popup moves back onto the screen (controls.js,
-        // placeSide).
+        // left. The list moves back onto the view with the margin of 30
+        // WPF-UI gives it, from the right edge or else the left
+        // (controls.js, placeList).
         var sel = await B.waitFor(function () {
             var all = document.querySelectorAll("#page-settings select"), best = null, bestRight = -1;
             for (var i = 0; i < all.length; i++) {
@@ -103,7 +103,8 @@
         await B.openList(cb, "the combo box");
         var lp = await B.listAtRest("the combo box");
         var lr = lp.getBoundingClientRect(), br = cb.getBoundingClientRect();
-        var edge = br.right - lr.width < 4, wantRight = edge ? Math.min(4, innerWidth - 4 - lr.width) + lr.width : br.right;
+        var vw = document.documentElement.clientWidth, edge = br.right > vw - 30 || br.right - lr.width < 30;
+        var wantRight = br.right > vw - 30 ? vw - 30 : edge ? 30 + lr.width : br.right;
         out.notes.push("the list is " + Math.round(lr.width) + " wide under a box " + Math.round(br.width) + " wide, moved in at the edge " + edge);
         side("a combo box's list", near(lr.right, wantRight) && lr.width > br.width + 2, lr.right, wantRight);
         await escape(document.activeElement || cb);

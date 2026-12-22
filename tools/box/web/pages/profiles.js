@@ -273,8 +273,10 @@
     // leaving it lets it go. Escape closes the menu (MenuBase.cs 438-455).
     // A press of the left or right button outside it closes it and goes no
     // further, since the menu holds the mouse (MenuBase.cs 151-180), and so
-    // the wheel scrolls nothing under it while it is open. Closed, the
-    // focus goes back to where it was.
+    // does a release out there of a press on the menu. The wheel scrolls
+    // nothing under it while it is open, and it closes as the page's window
+    // loses the focus (pad-kit.js, holdMouse). Closed, the focus goes back
+    // to where it was.
 
     var SEPARATOR = {};
     var openMenu = null;   // { close } of the menu that is open
@@ -293,14 +295,9 @@
     // (MenuBase.cs 151-180) and a button clicks only on a release while its
     // own press holds it (ButtonBase.cs 413-471 and 477-497). The right
     // release that picks an item raises no context menu, as the item
-    // handles it (MenuItem.cs 1489-1532). After a right press outside, WPF
-    // has let the mouse go (MenuBase.cs 862-865), so its release can raise
-    // the context menu of what is under the pointer (PopupControlService.cs
-    // 190-210). The page eats that one as well. A
-    // press of another button outside goes to the menu, which keeps the
-    // mouse (MenuBase.cs 806-823), so its release and middle click reach
-    // nothing either. press is the event that began it, and endSoon is for
-    // a mouse's release already under way.
+    // handles it (MenuItem.cs 1489-1532). press is the event that began it,
+    // and endSoon is for a mouse's release already under way. The rest of a
+    // press outside is the kit's (pad-kit.js, holdMouse).
     function swallowRest(press, endSoon) {
         endSwallow();
         var b = press.button;
@@ -364,6 +361,7 @@
             openMenu = null;
             var had = popup.contains(document.activeElement);
             bag.close();
+            letGo();
             popup.remove();
             anchor.setAttribute("aria-expanded", "false");
             if (had && before && before.isConnected && typeof before.focus === "function") before.focus({ preventScroll: true });
@@ -419,21 +417,7 @@
             ev.preventDefault();
             ev.stopPropagation();
         });
-        bag.listen(global, "pointerdown", function (e) {
-            if (menu.contains(e.target)) return;
-            e.stopPropagation();
-            e.preventDefault();
-            if (e.button === 0 || e.button === 2) close();
-            swallowRest(e);
-        }, true);
-        bag.listen(global, "wheel", function (e) {
-            if (!menu.contains(e.target)) e.preventDefault();
-        }, { capture: true, passive: false });
-        // It closes as the page's window loses the focus, since a
-        // ContextMenu closes when the app is deactivated (Popup.cs
-        // 1753-1759 and 1790-1801, ContextMenu.cs 505-508), as the pad
-        // page's menus do (pad-kit.js, holdMouse).
-        bag.listen(global, "blur", function () { close(); });
+        var letGo = global.BoxPadKit.holdMouse(menu, close);
 
         var api = { close: close };
         openMenu = api;

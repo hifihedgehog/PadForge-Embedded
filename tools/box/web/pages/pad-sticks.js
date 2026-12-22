@@ -733,7 +733,13 @@
             if (addPoint(points, c[0], c[1], signed) >= 0) commit();
         });
 
+        // Whether the last press on the page came to the canvas. One that
+        // closed a menu, a popup or a list went to that instead, and its
+        // release can still raise contextmenu here.
+        var pressedHere = false;
+        src.listen(window, "pointerdown", function () { pressedHere = false; }, true);
         canvas.addEventListener("pointerdown", function (e) {
+            pressedHere = true;
             if (e.button !== 0) return;
             var hit = hitTest(pointerAt(e));
             if (hit < 0) return;
@@ -761,9 +767,12 @@
         // Canvas_LostMouseCapture (550-557).
         canvas.addEventListener("lostpointercapture", function () { endDrag(false); });
 
-        // Canvas_MouseRightButtonDown (590-615): an inner point goes.
+        // Canvas_MouseRightButtonDown (590-615): an inner point goes. It
+        // takes the press, so a release whose press never came here takes no
+        // point.
         canvas.addEventListener("contextmenu", function (e) {
             e.preventDefault();
+            if (!pressedHere) return;
             var hit = hitTest(pointerAt(e));
             if (hit > 0 && hit < points.length - 1) {
                 if (dragging) {

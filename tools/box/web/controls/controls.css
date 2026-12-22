@@ -568,6 +568,10 @@
    that does not scroll. It is as wide as its cells, since a Popup
    measures its content with no limit (PopupRoot.cs 137-200). */
 .ui-combo-list.ui-combo-grid { display: grid; grid-auto-rows: 1fr; width: max-content; max-height: none; overflow: visible; }
+/* A list a short view holds to less than its height (controls.js,
+   placeList) scrolls in it. One in columns does not, and its popup's
+   window cuts off the rest (PopupRoot.cs 137-200). */
+.ui-combo-popup.cut .ui-combo-grid { overflow: hidden; }
 /* PopupAnimation Fade (data-popup-animation): the popup's opacity runs
    from 0 to 1 over 150 as it opens and back to 0 as it closes, straight,
    and it takes no pointer while it closes (wpf Popup.cs 1668-1695,

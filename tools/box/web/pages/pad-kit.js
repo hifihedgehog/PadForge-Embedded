@@ -738,9 +738,10 @@
     // over an enabled item makes it current, and leaving it lets it go.
     // Escape closes the menu (MenuBase.cs 438-455). A press of the left or
     // right button outside it closes it and goes no further, since the
-    // menu holds the mouse (MenuBase.cs 151-180), and so the wheel scrolls
-    // nothing under it while it is open. Closed, the focus goes back to
-    // where it was.
+    // menu holds the mouse (MenuBase.cs 151-180), and so does a release out
+    // there of a press on the menu (holdMouse). The wheel scrolls nothing
+    // under it while it is open. Closed, the focus goes back to where it
+    // was.
 
     var SEPARATOR = {};
     var openMenu = null;   // { close } of the menu that is open
@@ -759,11 +760,8 @@
     // popup (MenuBase.cs 151-180, Popup.cs 1102-1132) and a button clicks
     // only on a release while its own press holds it (ButtonBase.cs 413-471
     // and 477-497). The right release that picks an item raises no context
-    // menu, as the item handles it (MenuItem.cs 1489-1532). After a right
-    // press outside, WPF has let the mouse go (MenuBase.cs 862-865,
-    // Popup.cs 1668-1695), so its release can raise the context menu of
-    // what is under the pointer (PopupControlService.cs 190-210). The page
-    // eats that one as well. A press of another
+    // menu, as the item handles it (MenuItem.cs 1489-1532). A right press or
+    // release that closes one is not eaten (holdMouse). A press of another
     // button outside goes to the menu or popup, which keeps the mouse, so
     // its release and middle click reach nothing either. The eating also
     // ends when the page part that opened it goes (dropMenuPress). press is
@@ -835,22 +833,70 @@
     // or right button outside holder closes it with close() and goes no
     // further (MenuBase.cs 151-180, Popup.cs 1064-1100 and 1102-1132). A
     // press of another button outside closes nothing and goes no further
-    // either, and the wheel scrolls nothing outside holder. It also closes
-    // as the page's window loses the focus, as both close when the app is
-    // deactivated (Popup.cs 1753-1759 and 1790-1801, ContextMenu.cs
-    // 505-508). While a dialog the box raises stands over holder, holder
-    // is turned off (pages/profiles.js, openViews), and the presses and
-    // the wheel are the dialog's. Returns what lets the mouse go.
+    // either, and the wheel scrolls nothing outside holder.
+    //
+    // A left or right release outside closes it as well, after a press on
+    // it (MenuBase.cs 53-54 and 155-178, Popup.cs 1085-1100), unless a part
+    // of it took the mouse with that press, as a button, a check box, a text
+    // box or a scroll bar's part does with the left one (HOLDS). A release
+    // whose press came before it opened closes nothing, as a menu passes
+    // over the release of the press that opened it (ContextMenu.cs
+    // 518-527).
+    //
+    // The left release that closes it, and the click that comes of it, reach
+    // nothing else. A right press or release that closes it lets the mouse
+    // go first (MenuBase.cs 862-865, Popup.cs 1668-1695), so the release goes
+    // on, and it raises the context menu of what is under the pointer
+    // (PopupControlService.cs 190-210).
+    //
+    // It also closes as the page's window loses the focus, as both close
+    // when the app is deactivated (Popup.cs 1753-1759 and 1790-1801,
+    // ContextMenu.cs 505-508). While a dialog the box raises stands over
+    // holder, holder is turned off (pages/profiles.js, openViews), and the
+    // presses and the wheel are the dialog's. Returns what lets the mouse
+    // go.
+    //
+    // HOLDS are the parts that take the mouse on a left press (ButtonBase.cs
+    // 413-471, TextEditorMouse.cs 105-160, Thumb.cs 212-250, ListBox.cs
+    // 689-699). A disabled one takes nothing, and no part takes a right
+    // press.
+    var HOLDS = "button, input, textarea, select, label, .ui-combo, .ui-scrollbar-line, .ui-scrollbar-track, .ui-scrollbar-thumb";
     function holdMouse(holder, close) {
-        var ms = new Source();
+        var ms = new Source(), pressed = null;
+        function takes(e) {
+            var part = e.button === 0 && e.target.closest ? e.target.closest(HOLDS) : null;
+            if (!part || !holder.contains(part)) return false;
+            return !(part.control || part).disabled;
+        }
         ms.listen(global, "blur", function () { close(); });
         ms.listen(global, "pointerdown", function (e) {
-            if (holder.contains(e.target) || holder.closest("[inert]")) return;
+            pressed = null;
+            if (holder.closest("[inert]")) return;
+            if (holder.contains(e.target)) {
+                if ((e.button === 0 || e.button === 2) && !takes(e)) pressed = e.pointerId;
+                return;
+            }
             e.stopPropagation();
             e.preventDefault();
             if (e.button === 0 || e.button === 2) close();
-            swallowRest(e);
+            if (e.button !== 2) swallowRest(e);
         }, true);
+        // A finger's events go to what it first touched, so what the release
+        // is over is asked of the page.
+        ms.listen(global, "pointerup", function (e) {
+            var mine = pressed === e.pointerId;
+            pressed = null;
+            if (!mine || holder.closest("[inert]") || (e.button !== 0 && e.button !== 2)) return;
+            var under = document.elementFromPoint(e.clientX, e.clientY);
+            if (under && holder.contains(under)) return;
+            if (e.button === 0) {
+                e.stopPropagation();
+                e.preventDefault();
+                swallowRest(e, e.pointerType === "mouse");
+            }
+            close();
+        }, true);
+        ms.listen(global, "pointercancel", function () { pressed = null; }, true);
         ms.listen(global, "wheel", function (e) {
             if (!holder.contains(e.target) && !holder.closest("[inert]")) e.preventDefault();
         }, { capture: true, passive: false });
