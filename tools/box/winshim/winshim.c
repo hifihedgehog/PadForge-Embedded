@@ -793,6 +793,40 @@ EXPORT BOOL ConvertSidToStringSidW(const void *sid, WCHAR **text)
     return 1;
 }
 
+/* The wait chain of a thread, for the problem recorder's window watch
+   (PadForge's WindowWatch.cs 234-250), which asks what the window's thread
+   waits on once that thread has not answered for a second. The box knows no
+   such chain, so no session opens: NULL with ERROR_NOT_SUPPORTED, which the
+   watch reads as nothing said (line 238) and leaves out. The recorder's
+   thread makes the call, and any exception there ends the recording with its
+   file unfinished (ProblemRecorder.cs 1019-1029). */
+EXPORT HANDLE OpenThreadWaitChainSession(DWORD flags, void *callback)
+{
+    (void)flags;
+    (void)callback;
+    errno = ERROR_NOT_SUPPORTED;
+    return NULL;
+}
+
+EXPORT void CloseThreadWaitChainSession(HANDLE session)
+{
+    (void)session;
+}
+
+EXPORT BOOL GetThreadWaitChain(HANDLE session, uintptr_t context, DWORD flags, DWORD thread_id, DWORD *count,
+                               void *nodes, BOOL *cycle)
+{
+    (void)session;
+    (void)context;
+    (void)flags;
+    (void)thread_id;
+    (void)count;
+    (void)nodes;
+    (void)cycle;
+    errno = ERROR_NOT_SUPPORTED;
+    return 0;
+}
+
 /* ---- cfgmgr32: no device node exists ---- */
 
 EXPORT DWORD CM_Locate_DevNodeW(DWORD *node, const WCHAR *id, DWORD flags)
