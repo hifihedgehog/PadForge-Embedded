@@ -46,6 +46,10 @@ Restart=on-failure
 RestartSec=3
 KillMode=mixed
 TimeoutStopSec=40
+# The bridge's threads that move a presented sound card's packets run ahead of
+# the ordinary ones, since each packet has a millisecond and one that finds no
+# request is lost (tools/usb-gadget/usbip-gadget.c, run_ahead).
+LimitRTPRIO=20
 
 [Install]
 WantedBy=multi-user.target

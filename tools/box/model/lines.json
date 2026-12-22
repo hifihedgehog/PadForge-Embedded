@@ -9802,5 +9802,29 @@
     },
     "prefix": "using Surface = PadForge.Views.GunCalibrationSurface;",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "RumbleAudioService.cs",
+    "source": "PadForge.App/Common/Input/RumbleAudioService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 340
+      },
+      {
+        "text": "                // The box's own output. Its default multimedia endpoint is what the\n                // computer plays, which nothing plays on (shims/BoxHostSound.cs).\n                using var dd = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console);"
+      },
+      {
+        "first": 342,
+        "last": 563
+      }
+    ],
+    "check": {
+      "337": "using var en = new MMDeviceEnumerator();",
+      "341": "using var dd = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);",
+      "342": "defaultId = dd.ID;"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

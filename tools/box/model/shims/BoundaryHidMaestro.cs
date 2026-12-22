@@ -392,6 +392,7 @@ namespace HIDMaestro
                     throw;
                 }
                 port.Controller = controller;
+                BoxModel.HostSound.Add(controller);
                 lock (_lock) _controllers[slot] = controller;
                 port.Watch();
                 return controller;
@@ -836,7 +837,9 @@ namespace HIDMaestro
             StopWatch();
             lock (s_portLock)
                 if (Index < s_ports.Length && ReferenceEquals(s_ports[Index], this)) s_ports[Index] = null;
-            if (Controller != null) _owner.Forget(_slot, Controller);
+            if (Controller == null) return;
+            BoxModel.HostSound.Remove(Controller);
+            _owner.Forget(_slot, Controller);
         }
 
         /// <summary>The ports whose devices were disposed, detached now, so

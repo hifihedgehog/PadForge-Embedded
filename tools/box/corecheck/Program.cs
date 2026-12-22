@@ -56,6 +56,8 @@
 // first visit's view, and stops there (LanguageCheck.cs). With --sound, it decodes and
 // plays sounds through
 // PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
+// --host-sound counts what a computer plays to the presented DualSense
+// (HostSoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
 // --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
 // --capture runs several captures of one microphone at once (CaptureCheck.cs).
@@ -103,6 +105,7 @@ static class CoreCheck
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--host-sound") return HostSoundCheck.Run(args);
         if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
         if (args.Length > 0 && args[0] == "--languages") return LanguageCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);

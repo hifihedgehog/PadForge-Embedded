@@ -800,12 +800,12 @@ namespace BoxModel
 
         internal static NAudio.Wave.WaveStream OpenStream(Stream stream) => new NAudio.Wave.StreamMediaFoundationReader(stream);
 
-        /// <summary>The ID of the default endpoint in a direction, or null
-        /// with none.</summary>
+        /// <summary>The ID of the box's own default endpoint in a direction, or
+        /// null with none.</summary>
         internal static string DefaultId(bool capture)
         {
             using var en = new MMDeviceEnumerator();
-            try { return en.GetDefaultAudioEndpoint(capture ? DataFlow.Capture : DataFlow.Render, Role.Multimedia).ID; }
+            try { return en.GetDefaultAudioEndpoint(capture ? DataFlow.Capture : DataFlow.Render, Role.Console).ID; }
             catch (COMException) { return null; }
         }
 
