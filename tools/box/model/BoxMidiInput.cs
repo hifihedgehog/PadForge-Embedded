@@ -57,6 +57,7 @@ namespace BoxModel
         private readonly Connection[][] _routes = new Connection[MaxClients][];
         private readonly HashSet<string> _said = new();
         private readonly Dictionary<string, long> _closedSince = new();
+        private readonly Dictionary<int, (string Base, string Id)> _given = new();
         private IntPtr _seq, _coder;
         private int _client = -1, _port = -1, _control = -1;
         private Thread _reader;
@@ -245,7 +246,6 @@ namespace BoxModel
             try
             {
                 if (snd_seq_client_info_malloc(out client) < 0 || snd_seq_port_info_malloc(out port) < 0) return found;
-                var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var closed = new HashSet<string>();
                 snd_seq_client_info_set_client(client, -1);
                 while (snd_seq_query_next_client(_seq, client) >= 0)
@@ -261,18 +261,29 @@ namespace BoxModel
                         Say("own " + name, "leaves out \"" + name + "\", the MIDI device this box presents");
                         continue;
                     }
-                    string id = card >= 0 ? IdOfCard(card) : "seq-" + Short(name), first = id;
-                    if (card >= 0 && Closed(card, id, name))
-                    {
-                        closed.Add(id);
-                        continue;
-                    }
-                    for (int n = 2; !ids.Add(id); n++) id = first + "-" + n;
-                    found.Add(new Device(number, id, name));
+                    string id = card >= 0 ? IdOfCard(card) : "seq-" + Short(name);
+                    if (card >= 0 && Closed(card, id, name)) closed.Add(id);
+                    else found.Add(new Device(number, id, name));
                 }
                 // A card that left while it was closed starts over when it
                 // comes back.
                 foreach (string id in _closedSince.Keys.Except(closed).ToArray()) _closedSince.Remove(id);
+                // Two devices can come to one id: two of one model whose
+                // maker gives each the same serial number, or two Bluetooth
+                // ones of one name. The second gets a number, and each keeps
+                // what it has while it stays, also when the other leaves.
+                foreach (int gone in _given.Keys.Where(n => !found.Exists(d => d.Client == n && d.Id == _given[n].Base)).ToArray()) _given.Remove(gone);
+                for (int i = 0; i < found.Count; i++)
+                {
+                    var (number, first, name) = found[i];
+                    if (!_given.TryGetValue(number, out var given))
+                    {
+                        string id = first;
+                        for (int n = 2; _given.Values.Any(g => SameId(g.Id, id)); n++) id = first + "-" + n;
+                        _given[number] = given = (first, id);
+                    }
+                    found[i] = new Device(number, given.Id, name);
+                }
             }
             finally
             {
@@ -648,7 +659,7 @@ namespace BoxModel
             CapNoExport = 1 << 7, CapInactive = 1 << 8, CapUmpEndpoint = 1 << 9;
         // include/seq.h 267 and 299.
         internal const uint TypeMidiGeneric = 1 << 1, TypeApplication = 1 << 20;
-        // include/seq_event.h 125-135 and 150-155.
+        // include/seq_event.h 125-135 and 169.
         internal const int EventClientStart = 60, EventClientExit = 61, EventPortStart = 63, EventPortChange = 65, EventSysex = 130;
         // include/uapi/asm-generic/errno-base.h 8, 15, 26 and 32.
         internal const int EINTR = 4, EAGAIN = 11, EINVAL = 22, ENOSPC = 28;

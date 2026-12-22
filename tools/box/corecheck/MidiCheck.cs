@@ -311,9 +311,12 @@ static class MidiCheck
         using (var closed = new Player("Check Closed", BoxMidiInput.CapNoExport))
             Want("a port not open to others is not listed", !backend.EnumerateNormalEndpoints().Exists(e => e.Name == "Check Closed"));
         using (var twin = new Player(Name))
-            Want("a second device of the same name has an id of its own", Ids().Distinct().Count() == 2);
-
-        player.Dispose();
+        {
+            string other = Ids().FirstOrDefault(i => i != id);
+            Want("a second device of the same name has an id of its own", Ids().Count == 2 && other != null);
+            player.Dispose();
+            Want("it keeps that id when the first one leaves", Until(() => Ids().SequenceEqual(new[] { other })));
+        }
         Want("it leaves the list", Until(() => Ids().Count == 0));
         session.Dispose();
         backend.Stop(false);
