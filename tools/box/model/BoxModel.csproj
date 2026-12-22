@@ -65,7 +65,9 @@
        name line 264 gives them (ThemeManager.cs 31 and 124-131). -->
   <ItemGroup Condition="'$(PadForgeRoot)' != ''">
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Languages.tsv" LogicalName="PadForge.Languages.tsv" WithCulture="false" />
-    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
+    <!-- PadForge's own controller mappings as the box gives them to SDL,
+         which baseline.py writes beside the extracts and says what differs. -->
+    <EmbeddedResource Include="$(ModelExtractDir)/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
     <!-- The web controller's pages, which WebControllerServer serves from
          the assembly by path (WebControllerServer.cs 1013-1018), under the
          names PadForge.App.csproj 261 gives them: PadForge.WebAssets and the
@@ -82,9 +84,9 @@
          inside its program under this name (PadForge.App.csproj 237). The
          payload carries the same file in notices/ (box-install/NOTICES). -->
     <EmbeddedResource Include="$(PadForgeRoot)/LICENSE" LogicalName="PadForge.ThirdPartyNotices.txt" WithCulture="false" />
-    <!-- PadForge's baseline with each K line read as N, which baseline.py
-         writes beside the extracts: the fork carries the community's rows
-         in its Windows build alone. -->
+    <!-- What the box's SDL carries of the community's mappings, the list
+         gamecontrollerdb_baseline.linux.txt here, which baseline.py checks
+         against PadForge's own and copies beside the extracts. -->
     <EmbeddedResource Include="$(ModelExtractDir)/gamecontrollerdb_baseline.txt" LogicalName="PadForge.gamecontrollerdb_baseline.txt" WithCulture="false" />
     <!-- The speech model behind voice macros, packed as PadForge packs it
          (../../libvosk/pack-model.py), under the name PadForge gives it
