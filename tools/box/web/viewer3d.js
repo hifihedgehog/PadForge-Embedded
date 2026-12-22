@@ -3702,22 +3702,10 @@
         return api;
     }
 
-    // A StagePose from what a card hands over (LiveStage.cs 16-20). The
-    // card hands over the StagePose's own members. The Home page's earlier
-    // pose, { lx, ly, rx, ry, lt, rt, lit }, is read as the same until the
-    // page sends the StagePose. A pose that names none of the StagePose's
-    // members is the earlier one.
-    var STAGE_POSE = ["leftX", "leftY", "rightX", "rightY", "leftPull", "rightPull", "held", "leftTouch", "rightTouch"];
-
+    // A StagePose from what a card hands over (LiveStage.cs 16-20), or its
+    // Rest for nothing.
     function stagePose(p) {
         p = p || {};
-        function raw(v) { return Math.max(-32768, Math.min(32767, Math.round((+v || 0) * 32767))); }
-        if (!STAGE_POSE.some(function (k) { return p[k] !== undefined; })) {
-            return {
-                leftX: raw(p.lx), leftY: raw(p.ly), rightX: raw(p.rx), rightY: raw(p.ry),
-                leftPull: +p.lt || 0, rightPull: +p.rt || 0, held: new Set(p.lit || []), leftTouch: false, rightTouch: false
-            };
-        }
         return {
             leftX: +p.leftX || 0, leftY: +p.leftY || 0, rightX: +p.rightX || 0, rightY: +p.rightY || 0,
             leftPull: +p.leftPull || 0, rightPull: +p.rightPull || 0,

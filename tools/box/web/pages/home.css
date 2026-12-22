@@ -216,7 +216,9 @@
    still hides (238-255). The model's canvas stands in the still's box and
    is clipped to it (CardLiveStage, 269-289; home.js, placeLive). */
 .home-picture-art { position: absolute; inset: 0; }
-.home-picture-art.flat { display: flex; align-items: center; justify-content: center; }
+/* The 2D art's layers, in the box the picture takes (LiveArtStage.cs 62-76). */
+.home-flat { position: absolute; overflow: hidden; }
+.home-flat > img { position: absolute; display: block; }
 .home-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .home-picture-art.moving .home-still { visibility: hidden; }
 .home-live { position: absolute; overflow: hidden; }

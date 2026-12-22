@@ -6,9 +6,7 @@
 //
 // Get Profiles, See All and the drop tile after the cards open the Get
 // Profiles dialog, which pages/profiles-get.js draws. A profile file
-// dropped on the cards imports. Left out: the
-// controllers' pictures, whose place shows the type's symbol, as
-// PadForge's does for a type with no picture.
+// dropped on the cards imports.
 //
 // Left out under the rule that the page leaves out what
 // cannot apply on a box: switching profiles by the
@@ -131,7 +129,7 @@
 
     // The page's state: the Settings model the cards show, a card for each
     // of its ProfileItems in their order, and the listeners on the model.
-    var page = { grid: null, settings: null, cards: [], follows: [] };
+    var page = { grid: null, settings: null, cards: [], follows: [], shown: false };
 
     // -- Running the cards' commands --
 
@@ -507,19 +505,104 @@
     // The icon key of a controller type, which the box sends by its name.
     function typeKey(type) { return S.typeOf(typeof type === "string" ? type : ""); }
 
+    // -- The controllers' pictures --
+
+    // Which picture a controller shows: PictureOf (InputService.cs
+    // 4361-4380), as RefreshProfilePictures asks it for each controller of
+    // each card (4413-4423). While the pad page shows the 3D view it is the
+    // still of the 3D model StillFor names (Common/StagePictures.cs
+    // 141-146), in the finish the controller's own store names, and in the
+    // 2D view, or where the model cannot be drawn, the 2D art. An Xbox and
+    // a PlayStation controller always have a body, a Nintendo and an
+    // Extended one only with art of its own, and the other types none
+    // (HasBody, 130-135). The page draws the still, as Home and Devices do.
+    // The box makes the 2D art in either view and sends its address as
+    // Picture, null for a type with no body.
+    var noModel = {}, noArt = {};
+    var made = new Set();
+
+    function pictureOf(ctl) {
+        var models = global.BoxModel3D, type = str(ctl.Type), art = str(ctl.Picture);
+        if (!(page.settings && page.settings.Use2DControllerView === true) && models && models.supported()) {
+            var folders = models.assetFolders(ctl.PresetId, type);
+            if (type === "Xbox" || type === "PlayStation" || ((type === "Nintendo" || type === "Extended") && folders.dedicated)) {
+                var key = models.colorwayKey(folders.name3D, ctl.Finishes);
+                // The colorways' list, which names the bundle, is on its way.
+                if (key === null) return { kind: "wait", key: "" };
+                if (!noModel[key]) return { kind: "3d", key: key };
+            }
+        }
+        return art && !noArt[art] ? { kind: "2d", key: art } : null;
+    }
+
+    // Draws a controller's picture in its room. The type's symbol shows
+    // while there is no picture and none is on its way (HasPicture,
+    // SettingsViewModel.cs 2890-2893). A picture that arrives in an empty
+    // room fades in (Appear.When, ProfilesPage.xaml 94), and one made since
+    // the page loaded shows at once. None is asked for while another page
+    // shows (IsProfilesPageVisible, InputService.cs 4395-4405).
+    function drawPicture(s) {
+        if (!page.shown) return;
+        var choice = pictureOf(s.ctl), id = choice ? choice.kind + "|" + choice.key : null;
+        s.symbol.hidden = !!choice;
+        if (s.picture && s.picture.id === id) return;
+        dropPicture(s);
+        if (!choice || choice.kind === "wait") return;
+        var p = s.picture = { id: id, el: h("img", "pr-picture"), dropped: false };
+        var fresh = !made.has(id);
+        p.el.alt = "";
+        p.el.draggable = false;
+        // Hidden until it is drawn, so it never shows half made.
+        if (fresh) p.el.style.visibility = "hidden";
+        s.stage.appendChild(p.el);
+        function show(url) {
+            if (p.dropped) return;
+            p.el.src = url;
+            p.el.decode().then(function () {
+                if (p.dropped) return;
+                made.add(id);
+                if (!fresh) return;
+                p.el.style.visibility = "";
+                // Appear (Controls/Appear.cs 31-46): from clear over 200 ms
+                // on QuadraticEase's ease out. Not with motion reduced.
+                if (p.el.isConnected && !global.matchMedia("(prefers-reduced-motion: reduce)").matches)
+                    p.el.animate([{ opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.3333, 0.6667, 0.6667, 1)" });
+            }, failed);
+        }
+        function failed() {
+            if (p.dropped) return;
+            (choice.kind === "3d" ? noModel : noArt)[choice.key] = true;
+            drawPicture(s);
+        }
+        if (choice.kind === "3d") global.BoxModel3D.still(choice.key, function (made3D) { show(made3D.url); }, failed);
+        else show(choice.key);
+    }
+
+    function dropPicture(s) {
+        if (!s.picture) return;
+        s.picture.dropped = true;
+        s.picture.el.remove();
+        s.picture = null;
+    }
+
+    function drawPictures() {
+        page.cards.forEach(function (c) { c.stills.forEach(drawPicture); });
+    }
+
     // One controller of the profile (ProfileStill, 66-157): a stage with
-    // its floor light and its cool light, and the type's symbol at 64 at
-    // the most, kept 6 inside the picture's room of 8 by 6 from the
-    // stage's edge (94-110). Under the stage, 6 down and centered, the
-    // type's symbol on its tile of 20, the type's name, which trims, and
-    // the number, which does not (125-143). On the active profile's card
-    // the stage is lit and opens the controller's page (116-121, 145-156).
+    // its floor light and its cool light, then its picture, fit whole in a
+    // room of 8 by 6 from the stage's edge, or the type's symbol at 64 at
+    // the most, kept 6 inside that room (94-110). Under the stage, 6 down
+    // and centered, the type's symbol on its tile of 20, the type's name,
+    // which trims, and the number, which does not (125-143). On the active
+    // profile's card the stage is lit and opens the controller's page
+    // (116-121, 145-156).
     function still(c, ctl) {
-        var s = { ctl: ctl };
+        var s = { ctl: ctl, picture: null, off: null };
         var node = s.el = h("div", "pr-still");
         node.setAttribute("role", "listitem");
         var box = s.box = el("div", "pr-stage-box", null, node);
-        var stage = el("div", "pr-stage", null, box);
+        var stage = s.stage = el("div", "pr-stage", null, box);
         el("div", "pr-floor", null, stage);
         el("div", "pr-cool", null, stage);
         s.symbol = el("div", "pr-symbol", null, stage);
@@ -557,7 +640,16 @@
         var name = el("span", "pr-type-name", str(ctl.TypeName), label);
         name.title = str(ctl.TypeName);
         el("span", "pr-number", str(ctl.Number), label);
+        var m = model();
+        if (m && ctl.$id !== undefined) s.off = m.on(ctl, "Picture", function () { drawPicture(s); });
+        drawPicture(s);
         return s;
+    }
+
+    function dropStill(s) {
+        if (s.off) s.off();
+        s.off = null;
+        dropPicture(s);
     }
 
     // Sizes the shown pictures to the plan, each stage as tall as its
@@ -606,6 +698,7 @@
     // keeping the focus on the same controller's stage when it had it.
     function fillStills(c) {
         var key = focusKey(c.row);
+        c.stills.forEach(dropStill);
         c.row.textContent = "";
         var list = Array.isArray(c.item.Controllers) ? c.item.Controllers : [];
         c.stills = list.filter(function (ctl) { return ctl && typeof ctl === "object"; }).map(function (ctl) {
@@ -741,6 +834,7 @@
     function dropCard(c) {
         c.offs.forEach(function (off) { off(); });
         c.offs = [];
+        c.stills.forEach(dropStill);
         c.el.remove();
     }
 
@@ -2192,6 +2286,9 @@
             if (s && s.$id !== undefined) {
                 page.settings = s;
                 page.follows.push(m.on(s, "ProfileItems", function () { fill(); }));
+                // The pad page's 2D or 3D view is every picture's
+                // (RefreshPictures, InputService.cs 4468-4475).
+                page.follows.push(m.on(s, "Use2DControllerView", drawPictures));
             }
         }
         fill();
@@ -2860,10 +2957,17 @@
             root.appendChild(column);
             if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutWays);
             if (global.ResizeObserver) new ResizeObserver(layout).observe(page.grid);
+            // The models wait for the colorways' list (pictureOf).
+            if (global.BoxModel3D && global.BoxModel3D.colorways) global.BoxModel3D.colorways().then(drawPictures);
             var m = model();
             if (m && m.onGraph) m.onGraph(follow);
         },
-        show: function () { layout(); }
+        show: function () {
+            page.shown = true;
+            drawPictures();
+            layout();
+        },
+        hide: function () { page.shown = false; }
     });
 
     var start = model();

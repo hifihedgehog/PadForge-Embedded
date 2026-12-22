@@ -6,9 +6,10 @@
 // Each row is picked with the real mouse. Then:
 // - SelectedPictureArt is null, or an object with a Folder and a Family.
 // - With art, the stage shows a picture within 20 s, the still of the 3D
-//   model or the 2D art (pages/devices.js pictureChoice), and the device's
-//   kind is hidden, as ShowSelectedKind is false while the stage has a
-//   picture or one is on its way (DevicesViewModel.Board.cs 76-78).
+//   model, or the 2D art the box makes and sends as SelectedPicture
+//   (pages/devices.js pictureChoice), and the device's kind is hidden, as
+//   ShowSelectedKind is false while the stage has a picture or one is on its
+//   way (DevicesViewModel.Board.cs 76-78).
 // - With none, the kind shows and the stage holds no picture.
 // The run says how many rows had art and how many had none, since a full
 // check needs one of each: the art going from a folder to null and back
@@ -27,16 +28,10 @@
 // no row with art fails.
 //
 // Each row also reads the box's own ShowSelectedKind (DevicesViewModel.Board.cs
-// 78): false while a still is on its way, true once the stage has no
-// picture and none is coming. While Use2DControllerView is false the box
-// asks for a still the first time a family is shown (InputService.cs
-// 4502-4510), the box makes it as nothing (StagePictures.MakeStill,
-// 188-218), and StillMade (4456-4461) gives the stage the 2D art
-// (4517-4518), which on the box is none too, so it must turn true for
-// every row. The run notes each value the box sent during a pick: false
-// then true is a still asked for and made on that pick, and true
-// throughout is a still made before it or one made between two of the
-// box's sends.
+// 78) and SelectedPicture: a row with art has the 2D art's address in either
+// view and ShowSelectedKind false, since the box draws no model
+// (InputService.cs 4502-4518, StagePictures.MakeStill 188-218), and a row
+// with none has no picture and ShowSelectedKind true.
 //
 // The notes give counts, kinds and the art's folder and family, which are
 // PadForge's names for its art, never a device's name.
@@ -92,7 +87,12 @@
         for (var i = 0; i < arts.length; i++) if (arts[i].style.visibility !== "hidden") return arts[i];
         return null;
     }
-    function kindOf(el) { return el.querySelector("img.dv-still") ? "3d" : el.classList.contains("flat") ? "2d" : "unknown"; }
+    // The box's 2D art comes from its picture address, and a still from the
+    // page's own drawing.
+    function kindOf(el) {
+        var img = el.querySelector("img.dv-still"), src = img && img.getAttribute("src");
+        return !src || !img.naturalWidth ? "unknown" : src.indexOf("/picture/") === 0 ? "2d" : "3d";
+    }
     function can3D() { return !!(window.BoxModel3D && BoxModel3D.supported()); }
     // Writes the box's Use2DControllerView and waits for the box to send
     // it back, which is when the page's copy changes (data/model.js set).
@@ -163,23 +163,18 @@
                 if (kind === "unknown") throw new Error("the picture of " + what + " is neither a still nor 2D art");
                 if (args.mode !== undefined && kind !== args.mode && !(args.mode === "3d" && !can3D()))
                     throw new Error("the picture of " + what + " is " + kind + " in mode " + args.mode + " (the model did not draw, or the page did not follow the mode)");
-                try {
-                    await B.waitFor(function () { return vm.ShowSelectedKind === true; }, 8000, "the box's ShowSelectedKind for " + what);
-                } catch (e) {
-                    // Either no still came back, or the box made a real
-                    // picture, which its SelectedPicture would carry.
-                    var sp = vm.SelectedPicture;
-                    throw new Error(String(e && e.message || e) + ", the box's SelectedPicture " + (sp === null ? "null" : sp === undefined ? "not sent" : "set"));
-                }
+                await B.waitFor(function () { return vm.ShowSelectedKind === false && typeof vm.SelectedPicture === "string"; }, 8000,
+                    "the box's 2D art and ShowSelectedKind false for " + what);
                 withArt++;
                 lastArt = { row: row, what: what, kind: kind };
-                results.push(tag + ": " + art.Folder + "/" + art.Family + ", " + kind + ", kind hidden, the box's ShowSelectedKind "
-                    + (seen.indexOf(false) >= 0 ? "false then true" : "true throughout") + " (" + seen.length + " sent)");
+                var im = p.querySelector("img.dv-still");
+                results.push(tag + ": " + art.Folder + "/" + art.Family + ", " + kind + " " + im.naturalWidth + " by " + im.naturalHeight
+                    + ", kind hidden, the box's 2D art there and its ShowSelectedKind false (" + seen.length + " sent)");
             } else {
                 await B.waitFor(function () { return !parts.kind.hidden; }, 4000, "the kind of " + what + " to show");
                 if (arrived(parts.room)) throw new Error("a picture stands on the stage of " + what + ", which has no art");
                 if (!shown(parts.kind)) throw new Error("the kind of " + what + " is not drawn");
-                if (vm.ShowSelectedKind !== true) throw new Error("the box's ShowSelectedKind for " + what + ", which has no art, is not true");
+                if (vm.ShowSelectedKind !== true || vm.SelectedPicture) throw new Error("the box holds a picture for " + what + ", which has no art");
                 without++;
                 prevEl = null;
                 prevKey = null;

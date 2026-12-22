@@ -7,9 +7,10 @@
 // part of the picker and reads each change back on a fresh connection: the
 // tabs, a category, an emoji, Clear and Escape, with a press outside the
 // picker in the notes. A pick, Clear or Escape closes the picker and gives
-// the keyboard back to Choose Icon (IconPicker.xaml.cs 289-303). A box
-// lists no icon package, so the Images tab shows its no-packages line and
-// no image tile is pressed. Last, the Icon row's reset (16983) puts a
+// the keyboard back to Choose Icon (IconPicker.xaml.cs 289-303). With no
+// icon package on the box the Images tab shows its no-packages line, and its
+// tiles and Browse Files are icon-pictures.js's. Last, the Icon row's reset
+// (16983) puts a
 // picked emoji back to no icon. At the end the run closes any picker left
 // open and removes the menu, and the slot if it made it, whatever happened
 // before. The notes name no slot or device: they give counts and indexes
@@ -307,7 +308,6 @@
         await B.waitFor(function () { return c().IconName === iconWas; }, 8000, "IconName back on the page's model");
         await boxReads("after the Icon row's reset", function (f) { if (f.get(cell, "IconName") !== iconWas) return "reads IconName " + text(f.get(cell, "IconName")); });
         record(PAGE, 16983, "the Icon row's reset puts the cell's IconName from a picked emoji back to " + text(iconWas) + ", read on a fresh connection");
-        out.skipped.push({ line: 158, why: "IconPicker.xaml: a box lists no icon package, so the Images tab holds no image tile to press" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

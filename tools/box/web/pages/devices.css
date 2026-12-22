@@ -657,7 +657,6 @@
 .dv-identity.offline .dv-stage-picture { opacity: 0.52; }
 .dv-identity.offline .dv-picture-art { filter: url(#dv-gray-offline); }
 .dv-picture-art { position: absolute; inset: 0; }
-.dv-picture-art.flat { display: flex; align-items: center; justify-content: center; }
 .dv-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .dv-graydefs { position: absolute; width: 0; height: 0; }
 /* StageKind (1000-1014): the device's kind at 60 in the middle, secondary,
