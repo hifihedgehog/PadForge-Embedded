@@ -6,7 +6,7 @@
 // (RawInputListener.cs 1869). winshim's Raw Input lists keyboards and mice
 // alone, so on the box that second reader is the pad's own hidraw node, and
 // the kernel gives every program that has a node open each report of its own
-// (drivers/hid/hidraw.c 575-611 at raspberrypi-linux c9052a6).
+// (drivers/hid/hidraw.c 570-596 at raspberrypi-linux c9052a6).
 // model/lines.json puts Find in place of the walk over Raw Input's devices,
 // PreparsedOf in place of RIDI_PREPARSEDDATA and Read after the tap's Watch.
 // The controls, the plans, the parse and the comparison are PadForge's.
@@ -26,7 +26,10 @@ namespace PadForge.Common.Recording
     internal static class BoxReportReader
     {
         /// <summary>The handle of the pad at a hidraw path, which is the
-        /// node's number and one, with its usage, vendor and product. Zero
+        /// node's number and one, with its usage, vendor and product. The
+        /// kernel makes 64 nodes at most (include/uapi/linux/hidraw.h 54) and
+        /// winshim's Raw Input handles start at 0x10001 (winshim.c,
+        /// next_device), so the tap never takes one for the other. Zero
         /// for any other path and for a collection that is no joystick, game
         /// pad or multi-axis controller, the ones the walk takes
         /// (RecorderReaders.cs 218).</summary>
@@ -123,7 +126,7 @@ namespace PadForge.Common.Recording
         /// <summary>One node's reports, each handed to the tap as the RAWHID
         /// record Raw Input makes of it: the report's size, a count of one and
         /// the report at the collection's input length, its ID first
-        /// (winuser.h, RAWHID).</summary>
+        /// (RawReportTap.cs, Take).</summary>
         static void ReadNode(IntPtr handle, Watch watch)
         {
             IntPtr record = IntPtr.Zero, overlapped = IntPtr.Zero;

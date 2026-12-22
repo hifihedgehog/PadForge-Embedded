@@ -15,8 +15,9 @@
                                 while the device is open, one after another
                                 when there are several
      lamps REQUEST RESPONSE BYTES
-                                a lamp array's two attribute reports (HID
-                                Usage Tables 1.6, 26.8 and 26.9): a write of
+                                a lamp array's two attribute reports
+                                (LampArrayProtocol.cs, TryParseLampDescription
+                                and the request before it): a write of
                                 report REQUEST names a lamp in its bytes 1 and
                                 2, and a read of report RESPONSE gives BYTES
                                 with that lamp's number in bytes 1 and 2 and

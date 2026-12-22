@@ -11,7 +11,8 @@
 //          report the device answers with PadForge's own.
 // pad      RecorderReaders.WindowsReaders makes the layout of a proven pad
 //          read through HIDAPI over USB, watches its reports for two seconds
-//          and prints each compared control the pad gives and its value.
+//          and prints each compared control the pad gives and its value, then
+//          whether the box let the node go once the watch lapsed.
 //
 // tools/linux-probe/uhid-reports.c makes a stand-in for each and prints the
 // feature reports it gets.
@@ -105,7 +106,10 @@ static class HidCheck
             if (reading.Known[c] && (!layout.Plan.Controls[c].IsButton || reading.Values[c] != 0))
                 Console.WriteLine($"PAD {layout.Plan.Controls[c]} value {reading.Values[c]}");
         readers.Watch(null);
-        return 0;
+        Thread.Sleep(2500);
+        int open = Directory.GetFileSystemEntries("/proc/self/fd").Count(f => new FileInfo(f).LinkTarget == path);
+        Console.WriteLine($"PAD the node is open {open} times 2.5 seconds after the watch");
+        return open == 0 ? 0 : 1;
     }
 
     static string Low(ushort v) => $"{v & 0xFF:x2}{v >> 8:x2}";
