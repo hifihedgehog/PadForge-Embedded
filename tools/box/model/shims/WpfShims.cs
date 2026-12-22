@@ -49,6 +49,11 @@ namespace System.Windows.Threading
         readonly TaskCompletionSource<object> _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal Delegate Method;
         internal object[] Args;
+        /// <summary>Whether the task alone tells a failure: InvokeAsync's
+        /// operations keep the exception for whoever waits on them, and
+        /// UnhandledException is not raised for it (WPF's
+        /// DispatcherOperation.cs 519-529).</summary>
+        internal bool TaskTellsFailure;
         public DispatcherOperationStatus Status { get; internal set; }
         public DispatcherPriority Priority { get; internal set; } = DispatcherPriority.Normal;
         public object Result { get; private set; }
@@ -78,7 +83,7 @@ namespace System.Windows.Threading
             {
                 Status = DispatcherOperationStatus.Completed;
                 _done.TrySetException(e.InnerException);
-                Dispatcher.Report(e.InnerException);
+                if (!TaskTellsFailure) Dispatcher.Report(e.InnerException);
             }
             catch (Exception e)
             {
@@ -93,12 +98,21 @@ namespace System.Windows.Threading
     public sealed class DispatcherOperation<T>
     {
         readonly DispatcherOperation _op;
+        Task<T> _task;
         internal DispatcherOperation(DispatcherOperation op) { _op = op; }
         public DispatcherPriority Priority => _op.Priority;
         public DispatcherOperationStatus Status => _op.Status;
         public T Result => _op.Result is T value ? value : default;
         public bool Abort() => _op.Abort();
-        public Task<T> Task => _op.Task.ContinueWith(t => (T)_op.Result, TaskContinuationOptions.ExecuteSynchronously);
+        /// <summary>WPF's operation has this one task (DispatcherOperation.cs
+        /// 721 and 729-735), so the work's exception and a cancel reach
+        /// whoever waits on it (451-475).</summary>
+        public Task<T> Task => _task ??= Of(_op);
+        static async Task<T> Of(DispatcherOperation op)
+        {
+            await op.Task.ConfigureAwait(false);
+            return (T)op.Result;
+        }
         public System.Runtime.CompilerServices.TaskAwaiter<T> GetAwaiter() => Task.GetAwaiter();
     }
 
@@ -185,9 +199,9 @@ namespace System.Windows.Threading
             if (!CheckAccess()) throw new InvalidOperationException("The calling thread cannot access this object because a different thread owns it.");
         }
 
-        DispatcherOperation Queue(Delegate method, object[] args, DispatcherPriority priority = DispatcherPriority.Normal)
+        DispatcherOperation Queue(Delegate method, object[] args, DispatcherPriority priority = DispatcherPriority.Normal, bool taskTellsFailure = false)
         {
-            var op = new DispatcherOperation { Method = method, Args = args, Priority = priority };
+            var op = new DispatcherOperation { Method = method, Args = args, Priority = priority, TaskTellsFailure = taskTellsFailure };
             lock (_queue) _queue.Enqueue(op);
             Wake?.Invoke();
             return op;
@@ -202,8 +216,8 @@ namespace System.Windows.Threading
         public DispatcherOperation InvokeAsync(Action callback) => Queue(callback, null);
         public DispatcherOperation InvokeAsync(Action callback, DispatcherPriority priority) => Queue(callback, null, priority);
         public DispatcherOperation InvokeAsync(Action callback, DispatcherPriority priority, CancellationToken token) => Queue(callback, null, priority);
-        public DispatcherOperation<T> InvokeAsync<T>(Func<T> callback) => new(Queue(callback, null));
-        public DispatcherOperation<T> InvokeAsync<T>(Func<T> callback, DispatcherPriority priority) => new(Queue(callback, null, priority));
+        public DispatcherOperation<T> InvokeAsync<T>(Func<T> callback) => InvokeAsync(callback, DispatcherPriority.Normal);
+        public DispatcherOperation<T> InvokeAsync<T>(Func<T> callback, DispatcherPriority priority) => new(Queue(callback, null, priority, taskTellsFailure: true));
 
         public void Invoke(Action callback)
         {
