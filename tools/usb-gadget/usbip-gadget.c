@@ -551,6 +551,7 @@ static void *reader(void *arg)
         pthread_kill(main_thread, SIGTERM);
         usleep(20000);
     }
+    return NULL;
 }
 
 /* OP_REQ_IMPORT for BUS, the bus ID HIDMaestro gives the device at its
@@ -2462,7 +2463,9 @@ static void endpoints_start(int want_iface, int want_alt)
             e->period_ns = service_period_ns(d, high);
             if (!why) {
                 e->stream = stream_new(format, e->period_ns);
-                if ((d[2] & USB_DIR_IN) && !e->stream->nominal)
+                /* A full ring loses whole frames (stream_put), so a frame has
+                   to fit in a packet. */
+                if (((d[2] & USB_DIR_IN) && !e->stream->nominal) || e->stream->frame > maxp)
                     why = "no sound format";
             }
             if (why) {
