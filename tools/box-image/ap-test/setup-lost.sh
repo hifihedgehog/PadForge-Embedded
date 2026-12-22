@@ -93,7 +93,7 @@ if t is None:
 say("access point up %d s after the home network went down" % (time.monotonic() - t_down))
 with open("/var/lib/padforge-embedded-setup/number", encoding="ascii") as f:
     number = f.read().strip()
-say("its name is box-setup- and the board's number: %s" % ("yes" if st.get("name") == "box-setup-" + number else "no"))
+say("its name is PadForge-Setup- and the board's number: %s" % ("yes" if st.get("name") == "PadForge-Setup-" + number else "no"))
 st_, data, _ = fetch_ok("/setup/networks")
 nets = json.loads(data).get("networks", []) if st_ == 200 else []
 home = dict(sh.Nm().saved_wifi(skip=set())).get(U)

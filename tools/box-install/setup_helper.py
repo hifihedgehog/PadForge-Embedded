@@ -296,7 +296,7 @@ def valid_ap_password(password):
 
 def load_settings(path, state_dir):
     """The access point's name and optional password. The name defaults to
-    box-setup- and a number the board keeps, as comitup keeps its
+    PadForge-Setup- and a number the board keeps, as comitup keeps its
     comitup-NNN (conf/comitup.conf)."""
     name, password = None, None
     try:
@@ -307,7 +307,7 @@ def load_settings(path, state_dir):
     except (OSError, ValueError, AttributeError):
         pass
     if not isinstance(name, str) or not 1 <= len(name.encode("utf-8")) <= 32:
-        name = "box-setup-" + board_number(state_dir)
+        name = "PadForge-Setup-" + board_number(state_dir)
     if not isinstance(password, str) or not valid_ap_password(password):
         password = None
     return name, password

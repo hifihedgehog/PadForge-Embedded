@@ -126,7 +126,7 @@ class Scans(unittest.TestCase):
         self.assertIsNone(sh.classify("WEP"))
 
     def test_parse_scan(self):
-        own = b"box-setup-0001"
+        own = b"PadForge-Setup-0001"
         lines = [
             "%s:40:WPA2:Infra" % b"Home".hex().upper(),
             "%s:70:WPA2:Infra" % b"Home".hex().upper(),
@@ -325,7 +325,7 @@ class HelperCase(unittest.TestCase):
         self.h = self.start()
 
     def start(self):
-        return sh.Helper(self.nm, "box-setup-0001", None, clock=self.clock, sleep=lambda s: None,
+        return sh.Helper(self.nm, "PadForge-Setup-0001", None, clock=self.clock, sleep=lambda s: None,
                          etc_dir=self.tmp.name, hotspot_file=os.path.join(self.tmp.name, "hotspot.nmconnection"),
                          retry_s=180, idle_limit_s=1800, lost_s=120, join_delay_s=0,
                          had_network_file=self.note)
@@ -400,7 +400,7 @@ class States(HelperCase):
 
     def test_retry_joins_a_saved_network_whose_name_is_not_utf8(self):
         raw = b"Caf\xe9"
-        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"box-setup-0001")
+        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"PadForge-Setup-0001")
         # nmcli in C.UTF-8 shows these bytes as ISO-8859-1.
         self.nm.saved = [("cafe", "Caf" + chr(0xE9))]
         self.h.step()
@@ -470,7 +470,7 @@ class States(HelperCase):
 
     def test_join_replaces_an_old_profile_whose_name_has_a_tab(self):
         raw = b"a\tb"
-        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"box-setup-0001")
+        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"PadForge-Setup-0001")
         self.nm.saved = [("old", "a" + chr(9) + "b")]
         self.h.step()
         self.clock.t += 121
@@ -716,9 +716,26 @@ class Settings(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             n1, p1 = sh.load_settings(os.path.join(d, "missing.json"), d)
             n2, p2 = sh.load_settings(os.path.join(d, "missing.json"), d)
-            self.assertRegex(n1, r"^box-setup-\d{4}$")
+            self.assertRegex(n1, r"^PadForge-Setup-\d{4}$")
             self.assertEqual(n1, n2)
             self.assertIsNone(p1)
+
+    def test_a_kept_number_and_its_own_name_left_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "number"), "w", encoding="ascii") as f:
+                f.write("0427\n")
+            name, _ = sh.load_settings(os.path.join(d, "missing.json"), d)
+            self.assertEqual(name, "PadForge-Setup-0427")
+            self.assertLessEqual(len(name.encode("utf-8")), 32)
+            with open(os.path.join(d, "number"), encoding="ascii") as f:
+                self.assertEqual(f.read(), "0427\n")
+            rows = [name.encode("utf-8").hex().upper() + ":100::Infra", b"Home".hex().upper() + ":60:WPA2:Infra"]
+            nm = sh.Nm(lambda args, **kw: (0, "\n".join(rows) + "\n"))
+            h = sh.Helper(nm, name, None, had_network_file=os.path.join(d, "had-network"))
+            h.networks_from(nm.scan(h.name_raw))
+            self.assertEqual([n["ssid"] for n in h.answer({"op": "networks"})["networks"]], ["Home"])
+            others = nm.scan(b"PadForge-Setup-9999")
+            self.assertEqual([n["ssid"] for n in others], [name, "Home"])
 
     def test_settings_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -731,7 +748,7 @@ class Settings(unittest.TestCase):
             with open(p, "w", encoding="utf-8") as f:
                 f.write('{"password": "long enough"}')
             n, pw = sh.load_settings(p, d)
-            self.assertRegex(n, r"^box-setup-\d{4}$")
+            self.assertRegex(n, r"^PadForge-Setup-\d{4}$")
             self.assertEqual(pw, "long enough")
             # A key or a password that a join would take, but that a phone
             # joining the setup network would have to type.
