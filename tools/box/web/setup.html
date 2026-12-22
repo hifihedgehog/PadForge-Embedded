@@ -206,7 +206,7 @@
     .join-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .join-row .ui-field { flex: 1 1 160px; min-width: 0; }
     main > #problem { margin-top: 12px; }
-    #no-code { margin-bottom: 16px; }
+    #no-code, #code-first { margin-bottom: 16px; }
     /* The hand-over stands right under the title, whose letters reach below
        their line in some scripts. */
     .handover { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
@@ -225,6 +225,12 @@
         <div class="ui-infobar" id="no-code" role="status" hidden>
             <span id="no-code-icon"></span>
             <div class="ui-infobar-text" data-word="Box_SetUp_NoCode">The access code will not show here until you switch PadForge&rsquo;s device off and on, then open this page again.</div>
+        </div>
+        <div class="ui-card" id="code-first" hidden>
+            <div class="ui-card-head">
+                <div class="label" data-word="Dashboard_WebAccessCode">Access Code</div>
+                <div class="code"><bdi dir="ltr" id="code-now"></bdi></div>
+            </div>
         </div>
         <div class="net-list" id="networks" role="list"></div>
         <p class="lead" id="none" data-word="Box_SetUp_None" hidden>No Wi-Fi networks found. Move the device PadForge runs on closer to your router and restart it.</p>
@@ -333,6 +339,7 @@
     var lead = document.getElementById("lead");
     var handover = document.getElementById("handover");
     var noCode = document.getElementById("no-code");
+    var codeFirst = document.getElementById("code-first");
     var picked = null, joined = null, polling = 0;
 
     // InfoBar's severity icons, filled, as the page's controls.js puts
@@ -439,14 +446,18 @@
     }
 
     // The state says whether a join's answer will carry the access code
-    // (givesCode). When it will not, the sentence that says how to get the
-    // code stands over the list. It is asked first, so the sentence moves no
-    // row that is already drawn.
+    // (givesCode), and it holds the code when it will. The code then stands
+    // over the list from the start, since a phone can close this view as
+    // soon as the join closes the access point. When no code will come, the
+    // sentence that says how to get it stands there. The state is asked
+    // first, so neither moves a row that is already drawn.
     function load() {
         fetch("/setup/state", { cache: "no-store" }).then(function (r) {
             return r.ok ? r.json() : null;
         }).then(function (s) {
             noCode.hidden = !s || s.givesCode !== false;
+            codeFirst.hidden = !s || !s.code;
+            document.getElementById("code-now").textContent = s && s.code || "";
         }).then(loadNetworks, loadNetworks);
     }
 
