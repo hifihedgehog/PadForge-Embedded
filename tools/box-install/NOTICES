@@ -92,19 +92,25 @@ The HTTP listener
 
 SDL for Linux
   libSDL3.so.0 is the SDL that PadForge uses, built for Linux, under the
-  zlib License, as LICENSE's SDL3 entry gives. libsdlbox.so beside it is
-  the program's own layer over it. It holds sources of the SDL that
-  PadForge uses, unchanged and under the same license, which read an iCade,
-  a Namco USIO, Konami's P3IO and P4IO, an Ergodex DX1, a CH Products
+  zlib License, as LICENSE's SDL3 entry gives. It is an altered build.
+  Its driver for Wii controllers switches a Motion Plus on, which SDL
+  leaves to another driver on Linux, and a Wii Remote with a Nunchuk is
+  taken off its list of joysticks to hide. libsdlbox.so beside it is the
+  program's own layer over it. It holds sources of the SDL that PadForge
+  uses, unchanged and under the same license, which read an iCade, a
+  Namco USIO, Konami's P3IO and P4IO, an Ergodex DX1, a CH Products
   Multi-Function Panel, the Tacx T1904 and T1932, the TrackIR 2 and 3,
-  DJI's remotes and the serial controllers. libsdlble.so beside it holds
+  DJI's remotes, the Rift DK1's head tracker and the serial controllers.
+  The Rift DK1's sensor fusion among them is a port of OpenHMD's,
+  Copyright 2013 Fredrik Hultin and Jakob Bornecrantz, under the Boost
+  Software License 1.0, as LICENSE gives. libsdlble.so beside it holds
   that SDL's drivers for Bluetooth LE controllers with their protocol
   sources and headers, also unchanged and under the same license.
   gamecontrollerdb-box.txt beside it holds rows of SDL_GameControllerDB
-  (https://github.com/mdqinc/SDL_GameControllerDB) at the commit the SDL fork
-  pins, five of its Windows rows with the platform changed and 191 of its
-  Linux rows as written, under the zlib License, and one row of PadForge's
-  own.
+  (https://github.com/mdqinc/SDL_GameControllerDB) at the commit the SDL
+  fork pins, five of its Windows rows with the platform changed and 191
+  of its Linux rows as written, under the zlib License, and one row of
+  PadForge's own.
 
 Vosk for Linux
   https://github.com/alphacep/vosk-api

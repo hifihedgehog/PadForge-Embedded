@@ -4160,6 +4160,13 @@
       },
       {
         "first": 7277,
+        "last": 7287
+      },
+      {
+        "text": "                // 7288, its report settled for the box (ImportNotes.cs).\n                var result = BoxModel.ImportNotes.Settle(PadForge.Common.ConfigImport.ForeignConfigImporter.Translate(filePath));"
+      },
+      {
+        "first": 7289,
         "last": 7298
       },
       {

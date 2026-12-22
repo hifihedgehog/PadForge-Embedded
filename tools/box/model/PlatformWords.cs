@@ -190,6 +190,11 @@ internal static class PlatformWords
         ["RemoteLink_PairTitle"] = "Pair with a PC?",
         ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
             "this device, and Remote Link sends it to a PC running PadForge.",
+        // The note a reWASD import gives a key the file maps without an
+        // unmap (Strings.resx, Import_Tr_MappedKeyHeldBack). It names Consume
+        // Mapped Inputs, which the box has no use for (ImportNotes.cs).
+        ["Import_Tr_MappedKeyHeldBack"] = "In reWASD, {0} still reaches Windows because the file maps it without an unmap. This device " +
+            "sends only what it is mapped to.",
         // The Pair dialog's words that call the machine this PC: the Wii's
         // second step, the Move's and the DualShock 3's paragraph, and the
         // steps that read and write the radio (Strings.resx 4616, 4661,
@@ -285,6 +290,18 @@ internal static class PlatformWords
         // ProgramInputGate holds every press a program feeds.
         ["Automation_Asked_Held"] = "Key and mouse output it feeds is held back, since PadForge cannot see the computer\u2019s windows",
         ["Extras_Automation_Scripts_Hint"] = "A script that loads PadForge\u2019s library reads devices and drives mappings at the level above.",
+        // What a program may do at the first two levels, less what the box has
+        // no part of (Strings.resx, Extras_Automation_LevelLine_): a window to
+        // show or hide, an end of PadForge, a place shown on a screen and
+        // windows that run as administrator. A library goes where the
+        // browser puts it.
+        ["Extras_Automation_LevelLine_Commands"] = "Programs can switch profiles and release them, start and stop the engine, turn " +
+            "virtual controllers on and off, ask what is running, save a diagnostics snapshot, and start, stop and mark a " +
+            "problem recording.",
+        ["Extras_Automation_LevelLine_Read"] = "Everything at Commands, and programs can see devices, virtual controllers, mappings, " +
+            "profiles and settings, and follow the inputs of every device as they happen. A program at Read sees every key " +
+            "pressed on every device.",
+        ["Extras_Automation_LibraryHint"] = "One file for AutoHotkey v2, Python or PowerShell. Your browser saves it.",
         ["Extras_Automation_NoAssistants"] = "This device runs no assistant program. An assistant on a PC reaches PadForge with a key, under " +
             "Reach PadForge From This Network.",
         ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +

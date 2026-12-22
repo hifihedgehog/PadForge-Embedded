@@ -11,9 +11,9 @@
 # PAGECOMMIT (default its HEAD), since the page is ported on its own branch,
 # with PadForge's layout script and styles laid out as the box's web folder lays
 # them out. SDL and the art come from the folder INPUTS (default
-# ../inputs), which holds copies of what the test box ran: SDL is
-# the fork's build from the board's ~/build/sdl
-# and the art is build.sh's from its ~/assets. The models in it
+# ../inputs). SDL is sdl-build.sh's box build of the fork, made from
+# the fork's sources in WSL, and the art is build.sh's from the test box's
+# ~/assets. The models in it
 # were packed again on a PC by pack3d.py from
 # PadForge bb59658c8 (every colorway: 40 bundles, the ten from ~/assets byte
 # for byte, and appearances.json), and assets.sha256 rewritten, its own
@@ -226,7 +226,7 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
     echo "build r$boxbuild"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
-    echo "SDL $(sha256sum "$inputs/sdl/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl, $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16) after sdl-words.py"
+    echo "SDL $(sha256sum "$inputs/sdl/libSDL3.so.0" | cut -c1-16), sdl-build.sh's box build of the fork, altered, $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16) after sdl-words.py"
     echo "SDL's protocol sources and Bluetooth LE drivers for the box's readers $sdlc"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
