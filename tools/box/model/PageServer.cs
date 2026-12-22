@@ -174,6 +174,15 @@ public sealed class PageServer
         try
         {
             string path = req.Url?.AbsolutePath ?? "/";
+            // Nobody waits for the rest of a request's body before the code
+            // has let the request in: its answer closes the connection. The
+            // listener would otherwise read the body to its end before the
+            // next request, on a thread of the pool that waits up to a
+            // second for each piece (HttpConnection.cs 595 and FlushInput,
+            // HttpListenerRequest.Managed.cs 250-280 in .NET 10.0.16). With
+            // 100 requests whose bodies trickled, the page's slowest answer
+            // took two seconds.
+            if (req.HasEntityBody) res.KeepAlive = false;
             // The setup view's routes answer without the access code, and only
             // on the setup helper's access point while it is up.
             // Any other
@@ -195,6 +204,7 @@ public sealed class PageServer
                 await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode"));
                 return;
             }
+            res.KeepAlive = true;
             switch (path)
             {
                 case "/ws" when req.IsWebSocketRequest:
