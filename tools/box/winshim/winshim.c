@@ -6896,7 +6896,9 @@ EXPORT BOOL SystemParametersInfoW(DWORD action, DWORD param, void *value, DWORD 
 #define SCARD_E_NO_MEMORY ((int32_t)0x80100006u)
 #define SCARD_E_INSUFFICIENT_BUFFER ((int32_t)0x80100008u)
 #define SCARD_E_UNKNOWN_READER ((int32_t)0x80100009u)
+#define SCARD_E_TIMEOUT ((int32_t)0x8010000Au)
 #define SCARD_E_NO_SERVICE ((int32_t)0x8010001Du)
+#define SCARD_STATE_CHANGED 2u
 
 typedef long pcsc_long;
 typedef unsigned long pcsc_dword;
@@ -7080,11 +7082,20 @@ EXPORT int32_t SCardTransmit(intptr_t card, const struct card_header *send_heade
    in pcsc-lite (pcsclite.h 280), which waits for it with no end, and
    SCardCancel from another thread ends it (winscard_clnt.c 2127-2160). The
    states come back when the wait ends with success, as NfcReaderService reads
-   them (NfcReaderService.cs 186-198). */
+   them (NfcReaderService.cs 186-198).
+
+   Windows answers at once when an entry's state is not the one passed, and the
+   notice entry's is never 0 (NfcReaderService.cs 89-95), so PadForge's first
+   wait returns and it lists the readers a second time. pcsc-lite compares the
+   notice's count only when the last one was not 0 (winscard_clnt.c 1814-1817)
+   and takes the readers there as known (1826-1829), so a reader that came
+   between PadForge's first list and that wait stayed unseen until another came
+   or went. A notice passed with no count is therefore asked with no wait and
+   answered as changed. */
 EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct card_state *states, DWORD count)
 {
     int32_t result = 0;
-    DWORD i;
+    DWORD i, notice = count;
 
     if (states == NULL && count > 0) return SCARD_E_INVALID_PARAMETER;
     if (!pcsc_ready()) return SCARD_E_NO_SERVICE;
@@ -7094,8 +7105,17 @@ EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct car
         s[i].reader = utf8_path(states[i].reader);
         s[i].current = states[i].current;
         if (s[i].reader == NULL) result = SCARD_E_UNKNOWN_READER;
+        else if (s[i].current >> 16 == 0 && strcasecmp(s[i].reader, "\\\\?PnP?\\Notification") == 0) notice = i;
     }
-    if (result == 0) result = (int32_t)pcsc.wait(context, timeout, s, count);
+    if (result == 0) result = (int32_t)pcsc.wait(context, notice < count ? 0 : timeout, s, count);
+    if (result == SCARD_E_TIMEOUT && notice < count) {
+        if (s[notice].event >> 16 != 0) {
+            s[notice].event |= SCARD_STATE_CHANGED;
+            result = 0;
+        } else if (timeout != 0) {
+            result = (int32_t)pcsc.wait(context, timeout, s, count);
+        }
+    }
     for (i = 0; i < count; i++) {
         if (result == 0) {
             pcsc_dword n = s[i].atr_size < sizeof s[i].atr ? s[i].atr_size : sizeof s[i].atr;

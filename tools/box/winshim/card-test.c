@@ -121,6 +121,19 @@ int main(int argc, char **argv)
     r = connect_(c, none, 2, 3, &card, &protocol);
     check("an unknown reader is refused", r == (int32_t)0x80100009u);
 
+    /* What PadForge's first wait passes when a reader came just after its
+       first list: the notice alone, with no state yet. */
+    memset(s, 0, sizeof s);
+    s[0].reader = pnp;
+    at = now();
+    r = wait_(c, 2000, s, 1);
+    check("the notice alone answers the first wait at once",
+          r == 0 && now() - at < 1 && (s[0].event & 2) != 0 && s[0].event >> 16 != 0);
+    s[0].current = s[0].event & ~2u;
+    at = now();
+    r = wait_(c, 400, s, 1);
+    check("passed back, it waits", r == (int32_t)0x8010000Au && now() - at > 0.35 && now() - at < 1);
+
     memset(s, 0, sizeof s);
     s[0].reader = pnp;
     s[1].reader = names;
