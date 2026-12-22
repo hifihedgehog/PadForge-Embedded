@@ -7,7 +7,8 @@
 // on as its value: Down lowers it by a percent, Insert adds a point, Delete
 // takes it away again and Up puts the first one back (CurveEditor.xaml.cs
 // 696-783), with the point marked and its numbers beside it while the
-// keyboard is there.
+// keyboard is there. A drop-down keeps its name and its pick apart, and
+// its open list points at the item the arrows are on.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -66,8 +67,23 @@
         check(said.insert.indexOf(" of " + (Number(last[2]) + 1) + ",") > 0, "Insert added no point");
         check(said["delete"].indexOf(" of " + last[2] + ",") > 0, "Delete took no point");
         check(said.up === said.end && said.home === start, "the curve did not come back");
+
+        // The Sensitivity drop-down beside it, opened, moved in and left.
+        var box = await B.waitFor(function () { return q('#page-pad .ui-combo[aria-label="Sensitivity"]'); }, 5000, "the Sensitivity drop-down"), pick = box.textContent;
+        function at() { return document.getElementById(box.getAttribute("aria-activedescendant") || "none"); }
+        check(box.getAttribute("role") === "combobox" && pick !== "" && !at(), "the closed drop-down does not read as its name and pick");
+        box.focus();
+        B.click(box, "Sensitivity");
+        var item = await B.waitFor(function () { return box.getAttribute("aria-expanded") === "true" && at(); }, 3000, "the open list's item");
+        check(item.getAttribute("role") === "option" && item.getAttribute("aria-selected") === "true" && item.closest('[role="listbox"]').id === box.getAttribute("aria-controls"), "the open list does not start on its pick");
+        press(box, "ArrowDown");
+        check(at() && at() !== item, "Down moved to no other item");
+        out.notes.push("Sensitivity reads " + pick + ", and Down in its list " + at().textContent);
+        press(box, "Escape");
+        await B.waitFor(function () { return box.getAttribute("aria-expanded") === "false" && !at(); }, 3000, "Escape to close the list");
+        check(!box.hasAttribute("aria-controls") && box.textContent === pick, "Escape changed the pick");
         await B.sleep(500);
-        out.records.push({ line: 2539, check: "The state word is read out, the picture and the curve editors have names, and the curve's point is their value after each key" });
+        out.records.push({ line: 2539, check: "The state word is read out, the picture and the curve editors have names, and the curve's point is their value after each key. A drop-down gives its name, its pick and the item the arrows are on" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e).replace(/[^\x20-\x7e]/g, "?");
