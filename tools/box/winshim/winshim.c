@@ -1657,6 +1657,17 @@ EXPORT BOOL GetCursorPos(POINT *point)
     return 0;
 }
 
+/* A move of the pointer, for the macro step that places it on the screen
+   (CursorControlService.cs 59 and 278-282). The box has no pointer, so the
+   move fails as the read above does, and PadForge asks for no more. */
+EXPORT BOOL SetCursorPos(int x, int y)
+{
+    (void)x;
+    (void)y;
+    errno = ERROR_ACCESS_DENIED;
+    return 0;
+}
+
 /* ---- user32: message-only windows, their queues, and Raw Input ---- */
 
 /* The Engine reads keyboards and mice through Raw Input (RawInputListener.cs
