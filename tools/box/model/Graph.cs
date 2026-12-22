@@ -51,6 +51,10 @@ public sealed class ObjectIds
 
     public long Of(object o)
     {
+        // The table answers a lookup without a lock, and nearly every ask is
+        // for an object that has its id: a list of choices names the same
+        // objects once for each row of a pad's mappings.
+        if (_ids.TryGetValue(o, out var known)) return known.Value;
         lock (_objects)
         {
             if (_ids.TryGetValue(o, out var box)) return box.Value;
@@ -81,11 +85,50 @@ public sealed class ObjectIds
 
 public sealed class Member
 {
-    public string Name;
+    readonly string _name;
+    public string Name
+    {
+        get => _name;
+        init
+        {
+            _name = value;
+            Wire = JsonEncodedText.Encode(value, System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping);
+        }
+    }
+    /// <summary>The name as it goes out, encoded once.</summary>
+    public JsonEncodedText Wire { get; private init; }
     public Type Type;
     public MemberInfo Info;
     public Func<object, object> Get;
     public Action<object, object> Set;   // null when the member cannot be written
+}
+
+/// <summary>Reads a property through a delegate made for its class and type.
+/// PropertyInfo.GetValue compiles a method of its own for each property from
+/// its second read on, and the classes on the page have some 3,400 of them.
+/// Here every property of a reference type shares one compiled method, and
+/// those of each other type share another.</summary>
+static class Getter
+{
+    public static Func<object, object> Of(PropertyInfo p)
+    {
+        var owner = p.DeclaringType;
+        var type = p.PropertyType;
+        // A struct is read by reference, and these types cannot be a class's
+        // type argument.
+        if (owner == null || owner.IsValueType || owner.ContainsGenericParameters || type.IsByRef || type.IsByRefLike || type.IsPointer)
+            return p.GetValue;
+        return ((IRead)Activator.CreateInstance(typeof(Read<,>).MakeGenericType(owner, type), p.GetMethod)).Get;
+    }
+
+    interface IRead { object Get(object o); }
+
+    sealed class Read<TOwner, TValue> : IRead where TOwner : class
+    {
+        readonly Func<TOwner, TValue> _get;
+        public Read(MethodInfo get) { _get = get.CreateDelegate<Func<TOwner, TValue>>(); }
+        public object Get(object o) => _get((TOwner)o);
+    }
 }
 
 public sealed class MemberSet
@@ -213,7 +256,7 @@ public static class Members
             {
                 if (p.GetIndexParameters().Length != 0 || p.GetMethod?.IsPublic != true) continue;
                 type = p.PropertyType;
-                get = p.GetValue;
+                get = Getter.Of(p);
                 if (p.SetMethod?.IsPublic == true) set1 = p.SetValue;
                 if (policy == Policy.Saved && (xmlIgnore || (set1 == null && !IsList(type)))) continue;
                 if (policy == Policy.View && typeof(System.Windows.Input.ICommand).IsAssignableFrom(type))
@@ -327,10 +370,31 @@ public sealed class GraphWriter
                 foreach (var n in calls.Keys) (names ??= new List<string>()).Add(n);
         return names;
     }
+    /// <summary>Where the write stands, for a problem's line: the caller's
+    /// text, and the members and items gone into since. It is put into words
+    /// only when there is a problem (At), since a text for every item of
+    /// every list took a good part of a write's time.</summary>
+    string _from = "";
+    readonly List<(string Name, int Index)> _at = new();
+
+    string At()
+    {
+        var s = new System.Text.StringBuilder(_from);
+        foreach (var (name, index) in _at)
+            if (name == null) s.Append('[').Append(index).Append(']');   // a list's item
+            else if (index < 0) s.Append('.').Append(name);              // a member
+            else s.Append('[').Append(name).Append(']');                 // a dictionary's entry
+        return s.ToString();
+    }
+
+    void Leave() => _at.RemoveAt(_at.Count - 1);
+
+    static readonly JsonEncodedText s_ref = JsonEncodedText.Encode("$ref"), s_id = JsonEncodedText.Encode("$id"),
+        s_type = JsonEncodedText.Encode("$type");
+
     /// <summary>Off: an object reached again is written again in full, and a
     /// cycle is written as null. On: both are written as {"$ref": id}.</summary>
     public bool Refs;
-    public int SharedRefs, CycleRefs;
     /// <summary>With Refs on, the ids of the objects written in full so far.
     /// One writer serves one page connection, across all its messages: an
     /// object goes in full the first time and as {"$ref": id} after.</summary>
@@ -379,6 +443,11 @@ public sealed class GraphWriter
     /// the Only list where the class has one.</summary>
     public IReadOnlyList<Member> ValuesOf(Type t, Policy policy) => CutOf(t, policy).Values;
 
+    /// <summary>The value member of that name written for a class under a
+    /// policy, or null.</summary>
+    public Member ValueOf(Type t, Policy policy, string name) =>
+        name != null && CutOf(t, policy).ByName.TryGetValue(name, out var m) ? m : null;
+
     /// <summary>The commands listed for a class under a policy, cut the same way.</summary>
     public IReadOnlyList<Member> CommandsOf(Type t, Policy policy) => CutOf(t, policy).Commands;
 
@@ -390,6 +459,7 @@ public sealed class GraphWriter
         public string[] Only;
         public IReadOnlyList<Member> Values, Commands;
         public string[] Missing;
+        public readonly Dictionary<string, Member> ByName = new(StringComparer.Ordinal);
     }
 
     readonly Dictionary<(Type, Policy), Cut> _cuts = new();
@@ -422,6 +492,7 @@ public sealed class GraphWriter
             cut.Commands = commands;
             cut.Missing = missing.ToArray();
         }
+        foreach (var m in cut.Values) cut.ByName.TryAdd(m.Name, m);
         _cuts[(t, policy)] = cut;
         return cut;
     }
@@ -433,33 +504,45 @@ public sealed class GraphWriter
     public void WriteMember(Utf8JsonWriter w, object holder, string member, object value, Policy policy, string path,
         bool track = true)
     {
-        track = track && holder != null && !holder.GetType().IsValueType;
-        if (!track)
-        {
-            WriteMemberValue(w, holder, member, value, policy, path, false);
-            return;
-        }
-        long holderId = _ids.Of(holder);
+        _from = path;
+        _at.Clear();
+        if (track && holder != null && !holder.GetType().IsValueType)
+            WriteTracked(w, holder, _ids.Of(holder), member, value, policy);
+        else
+            WriteMemberValue(w, holder, member, value, policy, false);
+    }
+
+    /// <summary>What a member with no mentions reports. Never written to.</summary>
+    static readonly List<long> s_none = new();
+
+    /// <summary>WriteMember for a member of an object with an id.</summary>
+    void WriteTracked(Utf8JsonWriter w, object holder, long holderId, string member, object value, Policy policy)
+    {
         if (Unwritable.Count > 0 && Unwritable.Contains((holderId, member)))
         {
             w.WriteNullValue();
-            MemberWritten?.Invoke(holderId, member, null, new List<long>());
+            MemberWritten?.Invoke(holderId, member, null, s_none);
             return;
         }
-        _collect.Push(new List<long>());
-        List<long> edges;
-        try { WriteMemberValue(w, holder, member, value, policy, path, true); }
+        // Most members are plain values, which mention nothing.
+        var edges = s_none;
+        bool collects = !IsScalar(value);
+        if (collects) _collect.Push(edges = new List<long>());
+        try
+        {
+            if (collects) WriteMemberValue(w, holder, member, value, policy, true);
+            else Write(w, value, policy);
+        }
         catch
         {
             Threw ??= (holderId, member);
             throw;
         }
-        finally { edges = _collect.Pop(); }
+        finally { if (collects) _collect.Pop(); }
         MemberWritten?.Invoke(holderId, member, value, edges);
     }
 
-    void WriteMemberValue(Utf8JsonWriter w, object holder, string member, object value, Policy policy, string path,
-        bool track)
+    void WriteMemberValue(Utf8JsonWriter w, object holder, string member, object value, Policy policy, bool track)
     {
         if (value is IEnumerable list and not string and not byte[] and not IDictionary)
         {
@@ -470,17 +553,18 @@ public sealed class GraphWriter
                 // 88). Its items have no life to keep an id for: they are
                 // written as values, without "$id", and nothing watches them.
                 w.WriteStartArray();
-                var items = Items(list, path);
+                var items = Items(list);
                 try
                 {
-                    for (int i = 0; Next(items, path, i, out var item); i++)
+                    for (int i = 0; Next(items, i, out var item); i++)
                     {
-                        string at = $"{path}[{i}]";
+                        _at.Add((null, i));
                         if (item != null && !item.GetType().IsValueType && item is not string
                             && item is not IEnumerable && item is not Type && item is not Delegate)
-                            WriteObject(w, item, policy, at, asValue: true);
+                            WriteObject(w, item, policy, asValue: true);
                         else
-                            Write(w, item, policy, at);
+                            Write(w, item, policy);
+                        Leave();
                     }
                 }
                 finally { (items as IDisposable)?.Dispose(); }
@@ -496,11 +580,11 @@ public sealed class GraphWriter
             // Reset each time it is made again.
             if (value is System.ComponentModel.ICollectionView { Groups: { } groups })
             {
-                Write(w, groups, policy, path);
+                Write(w, groups, policy);
                 return;
             }
         }
-        Write(w, value, policy, path);
+        Write(w, value, policy);
     }
 
     /// <summary>Per class and member: whether the getter returns a new list
@@ -528,6 +612,35 @@ public sealed class GraphWriter
 
     public void Write(Utf8JsonWriter w, object v, Policy policy, string path)
     {
+        _from = path;
+        _at.Clear();
+        Write(w, v, policy);
+    }
+
+    /// <summary>Per class, whether its values go out as objects and not in
+    /// one of the other forms of Write. The last class asked for is kept
+    /// apart, since a list's items are mostly of one.</summary>
+    readonly Dictionary<Type, bool> _asObject = new();
+    Type _lastType;
+    bool _lastAsObject;
+
+    bool IsObject(object v)
+    {
+        var t = v.GetType();
+        if (ReferenceEquals(t, _lastType)) return _lastAsObject;
+        if (!_asObject.TryGetValue(t, out bool known))
+            _asObject[t] = known = !IsScalar(v) && v is not (IEnumerable or Type or Delegate);
+        _lastType = t;
+        return _lastAsObject = known;
+    }
+
+    void Write(Utf8JsonWriter w, object v, Policy policy)
+    {
+        if (v != null && IsObject(v))
+        {
+            WriteObject(w, v, policy);
+            return;
+        }
         switch (v)
         {
             case null: w.WriteNullValue(); return;
@@ -541,11 +654,11 @@ public sealed class GraphWriter
             case decimal m: w.WriteNumberValue(m); return;
             case float f:
                 if (float.IsFinite(f)) w.WriteNumberValue(f);
-                else { w.WriteNullValue(); Problems.Add($"{path}: {f.ToString(CultureInfo.InvariantCulture)} written as null"); }
+                else { w.WriteNullValue(); Problems.Add($"{At()}: {f.ToString(CultureInfo.InvariantCulture)} written as null"); }
                 return;
             case double d:
                 if (double.IsFinite(d)) w.WriteNumberValue(d);
-                else { w.WriteNullValue(); Problems.Add($"{path}: {d.ToString(CultureInfo.InvariantCulture)} written as null"); }
+                else { w.WriteNullValue(); Problems.Add($"{At()}: {d.ToString(CultureInfo.InvariantCulture)} written as null"); }
                 return;
             case Guid g: w.WriteStringValue(g.ToString("D")); return;
             case DateTime dt: w.WriteStringValue(dt.ToString("o", CultureInfo.InvariantCulture)); return;
@@ -556,42 +669,50 @@ public sealed class GraphWriter
             case UIntPtr up: w.WriteNumberValue(up.ToUInt64()); return;
             case byte[] bytes: w.WriteBase64StringValue(bytes); return;
             case Type or Delegate:
-                w.WriteNullValue(); Problems.Add($"{path}: {v.GetType().Name} written as null"); return;
+                w.WriteNullValue(); Problems.Add($"{At()}: {v.GetType().Name} written as null"); return;
             case IDictionary dict:
-                Problems.Add($"{path}: dictionary {v.GetType().Name} written as an object with no $id");
+                Problems.Add($"{At()}: dictionary {v.GetType().Name} written as an object with no $id");
                 w.WriteStartObject();
                 foreach (DictionaryEntry de in dict)
                 {
-                    w.WritePropertyName(Convert.ToString(de.Key, CultureInfo.InvariantCulture));
-                    Write(w, de.Value, policy, $"{path}[{de.Key}]");
+                    string key = Convert.ToString(de.Key, CultureInfo.InvariantCulture);
+                    w.WritePropertyName(key);
+                    _at.Add((key, 0));
+                    Write(w, de.Value, policy);
+                    Leave();
                 }
                 w.WriteEndObject();
                 return;
             case IEnumerable list:
             {
                 w.WriteStartArray();
-                var items = Items(list, path);
+                var items = Items(list);
                 try
                 {
-                    for (int i = 0; Next(items, path, i, out var item); i++) Write(w, item, policy, $"{path}[{i}]");
+                    for (int i = 0; Next(items, i, out var item); i++)
+                    {
+                        _at.Add((null, i));
+                        Write(w, item, policy);
+                        Leave();
+                    }
                 }
                 finally { (items as IDisposable)?.Dispose(); }
                 w.WriteEndArray();
                 return;
             }
         }
-        WriteObject(w, v, policy, path);
+        WriteObject(w, v, policy);
     }
 
     /// <summary>The list's enumerator, or null, with a problem recorded, when
     /// the list throws instead of giving one. The array is then written
     /// empty.</summary>
-    IEnumerator Items(IEnumerable list, string path)
+    IEnumerator Items(IEnumerable list)
     {
         try { return list.GetEnumerator(); }
         catch (Exception e)
         {
-            Problems.Add($"{path}: the list threw {e.GetType().Name}: {e.Message} (written empty)");
+            Problems.Add($"{At()}: the list threw {e.GetType().Name}: {e.Message} (written empty)");
             return null;
         }
     }
@@ -602,7 +723,7 @@ public sealed class GraphWriter
     /// while it is written throws so. A throw from writing an item is not
     /// caught here: the writer is then inside the item, and the message
     /// cannot be finished (Connection.Send).</summary>
-    bool Next(IEnumerator items, string path, int i, out object item)
+    bool Next(IEnumerator items, int i, out object item)
     {
         item = null;
         if (items == null) return false;
@@ -614,14 +735,14 @@ public sealed class GraphWriter
         }
         catch (Exception e)
         {
-            Problems.Add($"{path}[{i}]: the list threw {e.GetType().Name}: {e.Message} (the list ends there)");
+            Problems.Add($"{At()}[{i}]: the list threw {e.GetType().Name}: {e.Message} (the list ends there)");
             return false;
         }
     }
 
     int _valueDepth;
 
-    void WriteObject(Utf8JsonWriter w, object o, Policy policy, string path, bool asValue = false)
+    void WriteObject(Utf8JsonWriter w, object o, Policy policy, bool asValue = false)
     {
         var t = o.GetType();
         // A struct has no identity to keep an id for: it is written in full
@@ -630,7 +751,7 @@ public sealed class GraphWriter
         bool reference = !t.IsValueType && !asValue;
         if (asValue && _valueDepth >= 4)
         {
-            Problems.Add($"{path}: {TypeName(t)} nested too deep in values built on every read (written as null)");
+            Problems.Add($"{At()}: {TypeName(t)} nested too deep in values built on every read (written as null)");
             w.WriteNullValue();
             return;
         }
@@ -640,67 +761,60 @@ public sealed class GraphWriter
             ValueTypes.Add(t);
         }
         bool full;
-        try { full = WriteObjectBody(w, o, t, policy, path, reference); }
+        try { full = WriteObjectBody(w, o, t, policy, reference); }
         finally { if (asValue) _valueDepth--; }
         if (full && !asValue) ObjectWritten?.Invoke(o, policy);
     }
 
     /// <summary>Writes the object in full and returns true, or writes it as
     /// {"$ref": id} or null and returns false.</summary>
-    bool WriteObjectBody(Utf8JsonWriter w, object o, Type t, Policy policy, string path, bool reference)
+    bool WriteObjectBody(Utf8JsonWriter w, object o, Type t, Policy policy, bool reference)
     {
+        long id = reference ? _ids.Of(o) : 0;
         // A mention of an object with an id, in full or not, is an edge of
         // the member being written.
-        if (reference && _collect.Count > 0) _collect.Peek().Add(_ids.Of(o));
-        if (reference && Refs)
+        if (reference && _collect.Count > 0) _collect.Peek().Add(id);
+        // An object still being written, higher up, is in Sent too.
+        if (reference && Refs && !Sent.Add(id))
         {
-            long id = _ids.Of(o);
-            if (_path.Contains(o) || Sent.Contains(id))
-            {
-                if (_path.Contains(o)) CycleRefs++; else SharedRefs++;
-                w.WriteStartObject();
-                w.WriteNumber("$ref", id);
-                w.WriteEndObject();
-                return false;
-            }
-            Sent.Add(id);
+            w.WriteStartObject();
+            w.WriteNumber(s_ref, id);
+            w.WriteEndObject();
+            return false;
         }
-        if (reference)
+        if (reference && !Refs)
         {
+            // Without Refs, an object reached inside itself goes as null, and
+            // a repeat is written again and reported. With Refs the Sent set
+            // above has caught both, and nothing here holds the object past
+            // the write.
             if (_path.Contains(o))
             {
-                Problems.Add($"{path}: cycle back to {TypeName(t)} #{_ids.Of(o)} (written as null)");
+                Problems.Add($"{At()}: cycle back to {TypeName(t)} #{id} (written as null)");
                 w.WriteNullValue();
                 return false;
             }
-            // Without Refs, a repeat is written again and reported. With Refs
-            // the Sent set above has caught it, and nothing here holds the
-            // object past the write.
-            if (!Refs)
-            {
-                if (_first.TryGetValue(o, out var firstPath))
-                    Problems.Add($"{path}: {TypeName(t)} #{_ids.Of(o)} already written at {firstPath}");
-                else
-                    _first[o] = path;
-            }
+            if (_first.TryGetValue(o, out var firstPath))
+                Problems.Add($"{At()}: {TypeName(t)} #{id} already written at {firstPath}");
+            else
+                _first[o] = At();
             _path.Add(o);
         }
         // The object leaves the path however its body ends. A throw that
-        // left it there would make every later write of it a cycle, a $ref
-        // the page may never have been sent.
+        // left it there would make every later write of it a cycle.
         try
         {
             var cut = CutOf(t, policy);
             foreach (var n in cut.Missing)
-                Problems.Add($"{path}: {TypeName(t)} has no written member {n}");
+                Problems.Add($"{At()}: {TypeName(t)} has no written member {n}");
             w.WriteStartObject();
-            if (reference) w.WriteNumber("$id", _ids.Of(o));
-            w.WriteString("$type", TypeName(t));
+            if (reference) w.WriteNumber(s_id, id);
+            w.WriteString(s_type, TypeName(t));
             var callNames = Calls.Count == 0 ? null : CallNamesOf(t);
             if (cut.Commands.Count > 0 || callNames != null)
             {
                 w.WriteStartArray("$commands");
-                foreach (var c in cut.Commands) w.WriteStringValue(c.Name);
+                foreach (var c in cut.Commands) w.WriteStringValue(c.Wire);
                 if (callNames != null)
                     foreach (var n in callNames) w.WriteStringValue(n);
                 w.WriteEndArray();
@@ -712,17 +826,20 @@ public sealed class GraphWriter
                 catch (Exception e)
                 {
                     var inner = e is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : e;
-                    Problems.Add($"{path}.{m.Name}: getter threw {inner.GetType().Name}: {inner.Message} (written as null)");
+                    Problems.Add($"{At()}.{m.Name}: getter threw {inner.GetType().Name}: {inner.Message} (written as null)");
                     value = null;
                 }
-                w.WritePropertyName(m.Name);
-                WriteMember(w, o, m.Name, value, policy, $"{path}.{m.Name}", track: reference);
+                w.WritePropertyName(m.Wire);
+                _at.Add((m.Name, -1));
+                if (reference) WriteTracked(w, o, id, m.Name, value, policy);
+                else WriteMemberValue(w, o, m.Name, value, policy, false);
+                Leave();
             }
             w.WriteEndObject();
         }
         finally
         {
-            if (reference) _path.Remove(o);
+            if (reference && !Refs) _path.Remove(o);
         }
         return true;
     }

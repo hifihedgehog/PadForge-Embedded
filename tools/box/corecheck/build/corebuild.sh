@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Builds the core check and BoxModel from a model folder, against CORE's
 # PadForge checkout and DLL copies. With RID set, it publishes them for that
-# runtime with .NET's runtime included (dotnet publish --self-contained), as
-# tools/box-install/payload.sh does for an installed box.
+# runtime with .NET's runtime included (dotnet publish --self-contained) and
+# compiled ahead of time (PublishReadyToRun), as tools/box-install/payload.sh
+# does for an installed box. .NET compiles a method the first time it runs, and
+# on a Raspberry Pi 400 that made the first Keyboard + Mouse controller take 8
+# to 15 seconds.
 # BOXBUILD, BOXCOMMIT and BOXSHA, when set, are the build's identity, which
 # BoxModel.csproj stamps (StampBoxBuildIdentity) and payload.sh passes.
 # VOICEMODEL, when set, is the packed speech model the program carries
@@ -11,7 +14,7 @@
 #        [VOICEMODEL=PACK] corebuild.sh MODEL_DIR WORK_DIR LOG
 set -uo pipefail
 model="$1"; work="$2"; log="$3"
-verb=(build); [ -z "${RID:-}" ] || verb=(publish -r "$RID" --self-contained true)
+verb=(build); [ -z "${RID:-}" ] || verb=(publish -r "$RID" --self-contained true -p:PublishReadyToRun=true)
 stamp=()
 if [ -n "${BOXBUILD:-}" ]; then
     stamp=(-p:BoxBuildNumber="$BOXBUILD" -p:BoxCommit="${BOXCOMMIT:?}" -p:BoxCommitSha="${BOXSHA:?}")

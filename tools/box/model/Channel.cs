@@ -47,6 +47,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Input;
 
@@ -100,7 +101,9 @@ public sealed class Connection : IDisposable
     readonly HashSet<(long, string)> _forced = new();
 
     /// <summary>The graph the page holds: per object sent (and the root), per
-    /// member, the ids the member's value mentions.</summary>
+    /// member, the ids the member's value mentions. A member that mentions
+    /// nothing has no entry, and neither has an object all of whose members
+    /// mention nothing.</summary>
     readonly Dictionary<long, Dictionary<string, long[]>> _edges = new();
 
     /// <summary>The same graph read backward: per object, the holders whose
@@ -593,14 +596,12 @@ public sealed class Connection : IDisposable
         if (PostedToOwner(sender, e.PropertyName, () => OnPropertyChanged(sender, e))) return;
         long id = _ids.Of(sender);
         if (!_policy.TryGetValue(id, out var policy)) return;   // not sent since the last graph
-        var values = _gw.ValuesOf(sender.GetType(), policy);
         if (string.IsNullOrEmpty(e.PropertyName))
         {
-            foreach (var m in values) MarkDirty(id, m.Name);
+            foreach (var m in _gw.ValuesOf(sender.GetType(), policy)) MarkDirty(id, m.Name);
             return;
         }
-        foreach (var m in values)
-            if (m.Name == e.PropertyName) { MarkDirty(id, m.Name); return; }
+        if (_gw.ValueOf(sender.GetType(), policy, e.PropertyName) is { } one) MarkDirty(id, one.Name);
     }
 
     void OnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
@@ -644,21 +645,31 @@ public sealed class Connection : IDisposable
 
     void OnMemberWritten(long holderId, string member, object value, List<long> mentions)
     {
-        if (!_edges.TryGetValue(holderId, out var edgesOf)) _edges[holderId] = edgesOf = new();
-        var now = mentions.Count == 0 ? Array.Empty<long>() : mentions.ToArray();
-        // A dropped mention is the only way an object can leave the page's
-        // reach. The sweep starts from every id dropped.
-        if (edgesOf.TryGetValue(member, out var before) && before.Length > 0)
+        long[] before = null;
+        if (_edges.TryGetValue(holderId, out var edgesOf)) edgesOf.TryGetValue(member, out before);
+        // The same mentions as before change nothing in the page's graph.
+        if (!CollectionsMarshal.AsSpan(mentions).SequenceEqual(before))
         {
-            var kept = now.Length > 16 ? new HashSet<long>(now) : null;
-            foreach (var x in before)
+            var now = mentions.ToArray();
+            // A dropped mention is the only way an object can leave the
+            // page's reach. The sweep starts from every id dropped.
+            if (before != null)
             {
-                if (kept != null ? !kept.Contains(x) : Array.IndexOf(now, x) < 0) { _sweepNeeded = true; _dropped.Add(x); }
-                Unlink(x, holderId);
+                var kept = now.Length > 16 ? new HashSet<long>(now) : null;
+                foreach (var x in before)
+                {
+                    if (kept != null ? !kept.Contains(x) : Array.IndexOf(now, x) < 0) { _sweepNeeded = true; _dropped.Add(x); }
+                    Unlink(x, holderId);
+                }
             }
+            foreach (var x in now) Link(x, holderId);
+            if (now.Length > 0)
+            {
+                if (edgesOf == null) _edges[holderId] = edgesOf = new();
+                edgesOf[member] = now;
+            }
+            else if (edgesOf.Remove(member) && edgesOf.Count == 0) _edges.Remove(holderId);
         }
-        foreach (var x in now) Link(x, holderId);
-        edgesOf[member] = now;
         if (!_last.TryGetValue(holderId, out var lastOf)) _last[holderId] = lastOf = new();
         if (GraphWriter.IsScalar(value)) lastOf[member] = value;
         else lastOf.Remove(member);
@@ -682,6 +693,55 @@ public sealed class Connection : IDisposable
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         _sweepNeeded = false;
         Sweeps++;
+        var gone = new List<long>();
+        if (DroppedMentionNothing())
+        {
+            // Then the part below is the dropped objects alone, none of which
+            // holds another, so each stays while anything still mentions it.
+            // The choices of a pad's rows are such objects, dropped once by
+            // each row when the pad's devices change.
+            foreach (var d in _dropped)
+                if (d != _rootId && _policy.ContainsKey(d) && !Mentioned(d)) gone.Add(d);
+            _dropped.Clear();
+        }
+        else SweepPart(gone);
+        if (s_checkSweeps) CheckSweep(gone);
+        foreach (var id in gone)
+        {
+            if (_edges.TryGetValue(id, out var edgesOf))
+                foreach (var ids in edgesOf.Values)
+                    foreach (var x in ids) Unlink(x, id);
+            _policy.Remove(id);
+            _gw.Sent.Remove(id);
+            _edges.Remove(id);
+            _last.Remove(id);
+            _lists.Remove(id);
+        }
+        foreach (var id in gone) _in.Remove(id);
+        Forgotten += gone.Count;
+        SweepMs += System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    }
+
+    bool DroppedMentionNothing()
+    {
+        foreach (var d in _dropped)
+            if (_edges.ContainsKey(d)) return false;
+        return true;
+    }
+
+    /// <summary>Whether the root or an object the page holds mentions this one.</summary>
+    bool Mentioned(long id)
+    {
+        if (_in.TryGetValue(id, out var from))
+            foreach (var h in from.Keys)
+                if (h == _rootId || _policy.ContainsKey(h)) return true;
+        return false;
+    }
+
+    /// <summary>The sweep's walk over what the dropped mentions reach: adds
+    /// the objects the page can no longer reach to <paramref name="gone"/>.</summary>
+    void SweepPart(List<long> gone)
+    {
         var part = new HashSet<long>();
         var stack = new Stack<long>();
         foreach (var d in _dropped)
@@ -706,24 +766,8 @@ public sealed class Connection : IDisposable
                 foreach (var x in ids)
                     if (part.Contains(x) && kept.Add(x)) stack.Push(x);
         }
-        var gone = new List<long>();
         foreach (var id in part)
             if (!kept.Contains(id)) gone.Add(id);
-        if (s_checkSweeps) CheckSweep(gone);
-        foreach (var id in gone)
-        {
-            if (_edges.TryGetValue(id, out var edgesOf))
-                foreach (var ids in edgesOf.Values)
-                    foreach (var x in ids) Unlink(x, id);
-            _policy.Remove(id);
-            _gw.Sent.Remove(id);
-            _edges.Remove(id);
-            _last.Remove(id);
-            _lists.Remove(id);
-        }
-        foreach (var id in gone) _in.Remove(id);
-        Forgotten += gone.Count;
-        SweepMs += System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
     }
 
     void Link(long x, long holder)
@@ -766,12 +810,7 @@ public sealed class Connection : IDisposable
                 + $"{bySweep.Count(i => !byWalk.Contains(i))} only by the sweep, {byWalk.Count(i => !bySweep.Contains(i))} only by the walk");
     }
 
-    Member FindValue(object o, Policy policy, string name)
-    {
-        foreach (var m in _gw.ValuesOf(o.GetType(), policy))
-            if (m.Name == name) return m;
-        return null;
-    }
+    Member FindValue(object o, Policy policy, string name) => _gw.ValueOf(o.GetType(), policy, name);
 
     // ── Values from the page ──
 

@@ -8,6 +8,11 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- .NET would otherwise compile each busy method once more with counters
+         in it before its final form. On a Raspberry Pi 400 that was about a
+         third of the processor time spent on starting the box and making its
+         first two controllers. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <!-- padforge names the model's own HMDeviceExtractor, which has the name of
