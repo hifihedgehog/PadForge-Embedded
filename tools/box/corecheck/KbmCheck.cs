@@ -10,9 +10,10 @@
 // saved picks. A button mapped to Left Shift and a stick on the pointer must
 // show in the reports. Then the slot drives one half alone, then both with
 // one half picked, then the default again. Last, which slots a default slot
-// cannot share the port with (BoxGadget.Refusal). It deletes PadForge.xml
-// beside the program at its start and its end. Returns 0 when all of it
-// holds, else 7.
+// cannot share the port with (BoxGadget.Refusal), and which of them holds
+// the port after the engine starts again. It deletes PadForge.xml beside
+// the program at its start and its end. Returns 0 when all of it holds,
+// else 7.
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
@@ -195,6 +196,25 @@ static class KbmCheck
                 + (port.Refused ?? (port.Plugs > plugs ? "joins them" : "asked for nothing")) + " at " + CoreCheck.Now());
             Expect("the default slot keeps its two devices beside it", port.Says().StartsWith(Keyboard + " " + Mouse), port.Says());
         }
+
+        // The engine started again with the pad unplugged, and the pad
+        // plugged in after it, as a box starts with its stored slots.
+        // PadForge's create pass waits for a slot whose device is there
+        // (Step 5, 1643-1688 and 1939), then walks the slots in their order
+        // (1942), so the lowest slot takes the port and the ones it cannot
+        // share it with are refused. The Keyboard + Mouse slot is the lowest
+        // here.
+        core.Input.Stop();
+        SDL.SDL_DetachVirtualJoystick(id);
+        core.Pump(TimeSpan.FromSeconds(1));
+        core.Start();
+        core.Pump(TimeSpan.FromSeconds(8));
+        Expect("after a start with no pad nothing is on the port", port.Says() == "", "[" + port.Says() + "]");
+        port.Refused = null;
+        SDL.SDL_AttachVirtualJoystick(ref desc);
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length == 2 && port.Refused != null);
+        Expect("with the pad there the lowest slot takes the port", port.Says() == Keyboard + " " + Mouse && port.Refused != null,
+            port.Says() + ", refused: " + (port.Refused ?? "none"));
     }
 
     static UserDevice Pad(MainViewModel vm)
