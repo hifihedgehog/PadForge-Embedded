@@ -228,6 +228,9 @@ public sealed class PageServer
                 case "/words.js":
                     await Text(res, 200, "text/javascript", PageWords.Script());
                     return;
+                case AccessCodePath when req.HttpMethod == "GET":
+                    await SendAccessCode(req, res);
+                    return;
             }
             if (path.StartsWith(TransferPath, StringComparison.Ordinal))
             {
@@ -774,14 +777,30 @@ public sealed class PageServer
                 PageLanguage.Fill(await File.ReadAllTextAsync(view), Language(req), "Box_FirstVisit_"));
             return true;
         }
+        await SendAccessCode(req, res);
+        return true;
+    }
+
+    /// <summary>Where the page reads the access code and the address that
+    /// carries it, for Settings' Access Code row, so that a browser that is
+    /// in can let another device in.</summary>
+    public const string AccessCodePath = "/api/access-code";
+
+    /// <summary>The access code and the page's address with the code. The
+    /// address names the box by the IPv4 address the request reached
+    /// (<see cref="FirstVisit"/>), or by its .local name on the setup
+    /// network, whose address ends with the access point, as the join's
+    /// answer does (<see cref="Join"/>).</summary>
+    async Task SendAccessCode(HttpListenerRequest req, HttpListenerResponse res)
+    {
         string code = _saved.Code;
-        string host = local.AddressFamily == AddressFamily.InterNetwork
+        var local = req.LocalEndPoint?.Address;
+        if (local is { IsIPv4MappedToIPv6: true }) local = local.MapToIPv4();
+        string host = local is { AddressFamily: AddressFamily.InterNetwork } && !local.Equals(SetupAddress)
             ? local.ToString() : Environment.MachineName + ".local";
-        string page = $"http://{host}:{_o.Port}/";
         res.Headers["X-Content-Type-Options"] = "nosniff";
         await Text(res, 200, "application/json",
-            JsonSerializer.Serialize(new { code, address = page + "?code=" + code }));
-        return true;
+            JsonSerializer.Serialize(new { code, address = $"http://{host}:{_o.Port}/?code={code}" }));
     }
 
     /// <summary>True when a request's Host header, its port left out, is
