@@ -69,6 +69,8 @@
 // checks it against the kernel's own ids and descriptor (PresetCheck.cs).
 // With --link, it ends Bluetooth controllers' links through PadForge's own
 // callers against a stand-in for BlueZ and stops there (LinkCheck.cs).
+// --pair pairs with devices of a stand-in for BlueZ that ends a pairing late or
+// not at all (PairCheck.cs).
 // --kbm checks what a Keyboard + Mouse slot with nothing picked presents, on a
 // stand-in port (KbmCheck.cs).
 // --midi reads MIDI bytes as the box reads a MIDI device (MidiCheck.cs).
@@ -123,6 +125,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--hid") return HidCheck.Run(args);
         if (args.Length > 0 && args[0] == "--presets") return PresetCheck.Run(args);
         if (args.Length > 0 && args[0] == "--link") return LinkCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--pair") return PairCheck.Run(args);
         if (args.Length > 0 && args[0] == "--midi") return MidiCheck.Run(args);
         if (args.Length > 0 && args[0] == "--keys") return KeysCheck.Run(args);
         // PadForge's web helper, which its web door starts as this program with
