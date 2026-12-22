@@ -229,11 +229,14 @@ mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
 # beside them.
 gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here"/src/sdlbox/*.c -L"$L" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread
 mv -f "$L/libsdlbox.so.new" "$L/libsdlbox.so"
-# The Bluetooth LE reader, which the layer opens beside itself (sdlble).
-# -l:libsystemd.so.0 is the library every Debian system runs on.
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlble.so.new" -I"$here/src/sdlble" -I"$here/src/sdlble/winrt" \
-    -I"$here/src/sdlble/include" $(find "$here/src/sdlble" -name '*.c') -L"$L" -l:libSDL3.so.0 -l:libsystemd.so.0 \
-    -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
+# The Bluetooth LE reader, which the layer opens beside itself (sdlble), a
+# file on each processor. -l:libsystemd.so.0 is the library every Debian
+# system runs on.
+objects=$(mktemp -d)
+find "$here/src/sdlble" -name '*.c' | xargs -P "$(nproc)" -I{} sh -c 'gcc -O2 -Wall -fvisibility=hidden -fPIC -I"$1" \
+    -I"$1/winrt" -I"$1/include" -c -o "$2/$(basename "$3" .c).o" "$3"' sh "$here/src/sdlble" "$objects" {}
+gcc -shared -o "$L/libsdlble.so.new" "$objects"/*.o -L"$L" -l:libSDL3.so.0 -l:libsystemd.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
+rm -r "$objects"
 mv -f "$L/libsdlble.so.new" "$L/libsdlble.so"
 gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
 mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"
@@ -306,6 +309,14 @@ install -d -m 0755 /etc/systemd/system.conf.d /etc/systemd/logind.conf.d
 install -m 0644 "$here/padforge-embedded-system.conf" /etc/systemd/system.conf.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-logind.conf" /etc/systemd/logind.conf.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-power-switch.rules" /etc/udev/rules.d/70-power-switch.rules
+# bluetoothd's settings for Bluetooth LE controllers (padforge-embedded-bluez.conf).
+bluez=same
+if [ -x /usr/libexec/bluetooth/bluetoothd ] && ! cmp -s "$here/padforge-embedded-bluez.conf" /etc/bluetooth/padforge-embedded.conf; then
+    bluez=new
+    install -d -m 0755 /etc/systemd/system/bluetooth.service.d
+    install -m 0644 "$here/padforge-embedded-bluetooth.conf" /etc/systemd/system/bluetooth.service.d/padforge-embedded.conf
+    install -m 0644 "$here/padforge-embedded-bluez.conf" /etc/bluetooth/padforge-embedded.conf
+fi
 # The box's user may use an NFC reader (padforge-embedded-polkit.rules).
 # polkit watches the folder and reads the file as it arrives.
 install -D -m 0644 "$here/padforge-embedded-polkit.rules" /etc/polkit-1/rules.d/70-padforge-embedded.rules
@@ -370,6 +381,7 @@ install -m 0644 "$here/padforge-embedded.service" /etc/systemd/system/padforge-e
 systemctl enable padforge-embedded.service
 if [ "$live" = yes ]; then
     systemctl daemon-reload
+    [ "$bluez" = same ] || systemctl try-restart bluetooth.service || say "bluetoothd did not take the box's settings, see journalctl -u bluetooth"
     udevadm control --reload
     modprobe raw_gadget 2> /dev/null || say "raw_gadget did not load for the running kernel $(uname -r)"
     modprobe uinput 2> /dev/null || say "uinput did not load for the running kernel $(uname -r)"

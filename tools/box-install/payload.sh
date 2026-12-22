@@ -108,6 +108,7 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
     update_helper.py padforge-embedded-update.service gamecontrollerdb-box.txt; do
     cp "$here/$f" "$p/"
 done
+cp "$here/padforge-embedded-bluez.conf" "$here/padforge-embedded-bluetooth.conf" "$p/"
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
 for f in sdlbox.c sdlbox.h icade.c usio.c ble.c; do
