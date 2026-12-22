@@ -6,7 +6,8 @@
    file, as they do for persona.c, which serves the same file to a USB host.
 
    The device is made with UHID_CREATE2 (include/uapi/linux/uhid.h) on the
-   USB bus with the vendor and product of the file's device descriptor. Its
+   USB bus, or on the Bluetooth bus where the file has a "bus bluetooth"
+   line, with the vendor and product of the file's device descriptor. Its
    version and country code are the HID descriptor's bcdHID and
    bCountryCode, and its name is the manufacturer string, a space and the
    product string, which is what usbhid gives a USB HID device
@@ -118,7 +119,7 @@ static struct counter counters[MAX_COUNTERS];
 static int ncounters;
 static struct reply replies[MAX_REPLIES];
 static int nreplies;
-static int log_whole;
+static int log_whole, bus = BUS_USB;
 
 /* The device as it runs. */
 static int fd = -1;
@@ -301,6 +302,10 @@ static void load(const char *path)
             memcpy(r->prefix, b.b, r->match);
             memcpy(r->report, b.b + r->match, r->size);
             free(b.b);
+        } else if (!strcmp(key, "bus")) {
+            if (strcmp(rest, "bluetooth"))
+                die("bus takes only bluetooth", rest);
+            bus = BUS_BLUETOOTH;
         } else if (!strcmp(key, "log")) {
             if (strcmp(rest, "whole"))
                 die("log takes only whole", rest);
@@ -554,7 +559,7 @@ int main(int argc, char **argv)
                  device.b[8], device.b[11], device.b[10]);
     snprintf((char *)ev.u.create2.phys, sizeof ev.u.create2.phys, "uhid-persona/input0");
     ev.u.create2.rd_size = (uint16_t)report_desc.n;
-    ev.u.create2.bus = BUS_USB;
+    ev.u.create2.bus = (uint16_t)bus;
     ev.u.create2.vendor = device.b[8] | device.b[9] << 8;
     ev.u.create2.product = device.b[10] | device.b[11] << 8;
     ev.u.create2.version = hid_class.b[2] | hid_class.b[3] << 8;

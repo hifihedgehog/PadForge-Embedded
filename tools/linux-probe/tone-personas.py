@@ -2,7 +2,9 @@
 """Writes the stand-ins for the pads whose haptics play tones, from
 HIDMaestro's profile data: the 2015 Steam Controller on its cable
 (28de:1102), the 2026 one on its cable (28de:1302), the Steam Deck's own
-controller (28de:1205) and an SInput pad (2e8a:10c6).
+controller (28de:1205) and an SInput pad (2e8a:10c6). A fifth file is the
+2026 pad on Bluetooth (28de:1303), for uhid-persona.c, with the cable's report
+descriptor, since no capture of the one it gives over Bluetooth is at hand.
 
 The three Valve profiles hold whole USB configurations, so their files go to
 persona.c (tools/usb-gadget) and give a device with the pad's own interface
@@ -82,6 +84,14 @@ def composite(profiles, out, source, name, report_length, counter):
     lines.append("input 0x%02x %d %s %s" % (endpoint, main, "0x%02x" % idle[0] if numbered else "none", spaced(idle)))
     lines.append("counter 0x%02x rolling %d %d" % (endpoint, offset, width))
     write(out / name, "a stand-in for %s, for persona.c only" % d["name"], lines)
+    return d["name"], device, lines
+
+
+def bluetooth(out, name, pad, product):
+    title, device, lines = pad
+    device[10:12] = product.to_bytes(2, "little")
+    lines[1] = "device " + spaced(device)
+    write(out / name, "a stand-in for %s on Bluetooth, for uhid-persona.c only" % title, lines + ["bus bluetooth", "log whole"])
 
 
 def sinput(profiles, out):
@@ -112,7 +122,8 @@ def main():
         sys.exit(__doc__)
     profiles, out = Path(sys.argv[1]), Path(sys.argv[2])
     composite(profiles, out, "valve/steam-controller-composite.json", "steam-2015.persona", 64, (4, 4))
-    composite(profiles, out, "valve/steam-controller-2.json", "steam-2026.persona", 54, (1, 1))
+    pad = composite(profiles, out, "valve/steam-controller-2.json", "steam-2026.persona", 54, (1, 1))
+    bluetooth(out, "steam-2026-bt.persona", pad, 0x1303)
     composite(profiles, out, "valve/steam-deck-composite.json", "steam-deck.persona", 64, (4, 4))
     sinput(profiles, out)
 
