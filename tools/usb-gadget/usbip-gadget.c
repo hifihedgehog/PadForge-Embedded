@@ -512,6 +512,17 @@ static void import_device(struct member *m, const char *path, const char *bus)
     strcpy((char *)req + 8, bus);
     if (send_all(m, req, sizeof req) < 0)
         die("import request", strerror(errno));
+    /* A device that is being unplugged never answers, and the box asks the
+       bridge to stop then. read_all goes on after a signal, so the wait for
+       the answer's first byte is here. */
+    struct pollfd answer = { .fd = m->sock, .events = POLLIN };
+    while (!stop) {
+        int k = poll(&answer, 1, 100);
+        if (k > 0 || (k < 0 && errno != EINTR))
+            break;
+    }
+    if (stop)
+        die("import reply", "stopped before the device answered");
     if (read_all(m, rep, 8) < 0)
         die("import reply", "the connection closed");
     if (get16(rep + 2) != OP_REP_IMPORT || get32(rep + 4) != 0) {
