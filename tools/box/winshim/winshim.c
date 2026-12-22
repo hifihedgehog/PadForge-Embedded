@@ -100,8 +100,11 @@ typedef uint16_t WCHAR;
 #define CREATE_WAITABLE_TIMER_MANUAL_RESET 1u
 #define CR_SUCCESS 0x00u
 #define CR_INVALID_POINTER 0x03u
+#define CR_INVALID_FLAG 0x04u
 #define CR_NO_SUCH_DEVNODE 0x0Du
+#define CR_FAILURE 0x13u
 #define CR_BUFFER_SMALL 0x1Au
+#define CR_NO_SUCH_DEVICE_INTERFACE 0x37u
 #define WIN_LOCAL_SYSTEM_SID 22
 #define WIN_BUILTIN_ADMINISTRATORS_SID 26
 #define FILETIME_UNIX_EPOCH 116444736000000000LL /* 100 ns units from 1601 to 1970 */
@@ -843,6 +846,31 @@ EXPORT DWORD CM_Get_Device_Interface_ListW(const void *cls, const WCHAR *id, WCH
         return CR_BUFFER_SMALL;
     buffer[0] = 0;
     return CR_SUCCESS;
+}
+
+/* A property of a device interface. The box has no device interface, and a
+   hidraw node's path names none, so each path gets what Windows 11's
+   cfgmgr32 gives for a path that is no interface: CR_NO_SUCH_DEVICE_INTERFACE
+   (0x37, Wine's include/cfgmgr32.h 99) with the size set to 0 and the type
+   left alone. A null path or size is CR_INVALID_POINTER, a flag
+   CR_INVALID_FLAG and a null key CR_FAILURE, in that order, as Windows
+   checks them. PadForge asks it for a HID collection's instance ID when the
+   collection's release number is 0 (HidCollectionRuntime.cs 185-206), for a
+   lamp array's and an audio device's container (LampArrayBackend.cs and
+   AudioPassthroughService.cs), and each takes a failure as no answer. */
+EXPORT DWORD CM_Get_Device_Interface_PropertyW(const WCHAR *path, const void *key, uint32_t *type, uint8_t *buffer,
+                                               uint32_t *size, DWORD flags)
+{
+    (void)type;
+    (void)buffer;
+    if (!path || !size)
+        return CR_INVALID_POINTER;
+    if (flags)
+        return CR_INVALID_FLAG;
+    if (!key)
+        return CR_FAILURE;
+    size[0] = 0;
+    return CR_NO_SUCH_DEVICE_INTERFACE;
 }
 
 /* The poll loop's clock and timer, for PadForge's InputManager
@@ -4575,39 +4603,20 @@ EXPORT BOOL DeviceIoControl(HANDLE file, DWORD code, void *in, DWORD in_length, 
 /* HidD_GetPreparsedData, HidP_GetCaps and HidD_FreePreparsedData. The
    preparsed data is the box's own: the caps read from the node's
    descriptor behind Wine's magic (dlls/hidparse.sys/main.c 448), which
-   HidP_GetCaps checks as Wine's does (dlls/hid/hidp.c 176). It holds
-   the descriptor's caps too, which HidP_GetValueCaps and
-   HidP_InitializeReportForID read (below). */
-struct hid_caps;
-static struct hid_caps *read_caps(int fd);
-static void free_caps(struct hid_caps *c);
-
+   HidP_GetCaps checks as Wine's does (dlls/hid/hidp.c 176). It is one
+   block that points at nothing outside itself, as Windows' is, so a copy
+   of its size bytes works as the original does. The descriptor's caps
+   (struct hid_cap below) follow the header, the input ones first, then
+   the output and the feature ones. */
 struct preparsed
 {
     char magic[8];
+    uint32_t size;
     HIDP_CAPS caps;
-    struct hid_caps *all;
+    uint32_t first[3], count[3]; /* each report type's caps */
 };
 
-static void layout_caps(const struct hid_layout *l, HIDP_CAPS *caps)
-{
-    memset(caps, 0, sizeof *caps);
-    caps->Usage = l->usage;
-    caps->UsagePage = l->usage_page;
-    caps->InputReportByteLength = l->longest[HID_IN];
-    caps->OutputReportByteLength = l->longest[HID_OUT];
-    caps->FeatureReportByteLength = l->longest[HID_FEATURE];
-    caps->NumberLinkCollectionNodes = l->collections;
-    caps->NumberInputButtonCaps = l->buttons[HID_IN];
-    caps->NumberInputValueCaps = l->values[HID_IN];
-    caps->NumberInputDataIndices = l->indices[HID_IN];
-    caps->NumberOutputButtonCaps = l->buttons[HID_OUT];
-    caps->NumberOutputValueCaps = l->values[HID_OUT];
-    caps->NumberOutputDataIndices = l->indices[HID_OUT];
-    caps->NumberFeatureButtonCaps = l->buttons[HID_FEATURE];
-    caps->NumberFeatureValueCaps = l->values[HID_FEATURE];
-    caps->NumberFeatureDataIndices = l->indices[HID_FEATURE];
-}
+static struct preparsed *read_preparsed(int fd);
 
 EXPORT BOOL HidD_GetPreparsedData(HANDLE file, void **data)
 {
@@ -4616,32 +4625,9 @@ EXPORT BOOL HidD_GetPreparsedData(HANDLE file, void **data)
         errno = fd < 0 ? ERROR_INVALID_HANDLE : ERROR_NOACCESS;
         return 0;
     }
-    struct hid_layout *l = malloc(sizeof *l);
-    struct preparsed *p = calloc(1, sizeof *p);
-    if (!l || !p) {
-        free(l);
-        free(p);
-        errno = ERROR_NOT_ENOUGH_MEMORY;
+    struct preparsed *p = read_preparsed(fd);
+    if (!p)
         return 0;
-    }
-    if (read_layout(fd, l) != 0) {
-        int e = errno;
-        free(l);
-        free(p);
-        errno = e;
-        return 0;
-    }
-    p->all = read_caps(fd);
-    if (!p->all) {
-        int e = errno;
-        free(l);
-        free(p);
-        errno = e;
-        return 0;
-    }
-    memcpy(p->magic, "HidP KDR", 8);
-    layout_caps(l, &p->caps);
-    free(l);
     data[0] = p;
     errno = 0;
     return 1;
@@ -4664,13 +4650,12 @@ EXPORT BOOL HidD_FreePreparsedData(void *data)
 {
     if (!is_preparsed(data))
         return 0;
-    free_caps(((struct preparsed *)data)->all);
     memset(data, 0, sizeof(struct preparsed));
     free(data);
     return 1;
 }
 
-/* HidP_GetValueCaps and HidP_InitializeReportForID read the caps that
+/* The HidP_ calls read the caps that
    Wine's parser makes from a descriptor (dlls/hidparse.sys/main.c
    331-416). A main item with a report count makes one cap for each usage
    or usage range before it (401-408). In a variable item the last usage
@@ -4688,16 +4673,26 @@ EXPORT BOOL HidD_FreePreparsedData(void *data)
    (527-530), and the string and designator indices are local items as
    the usages are (206-218 and 604-627). A cap with no usage takes no
    data index and is not kept, since no HidP_ call reads one
-   (dlls/hid/hidp.c 86, 197 and 429). The walk is parse_layout's, over
-   the whole descriptor, and fails where that one fails. */
+   (dlls/hid/hidp.c 86, 197 and 429). A usage has its field in its item
+   at its place among the item's usages, and an array's caps all start
+   where the item starts (Windows' own caps in hidapi's
+   windows/test/data/046D_C534_0080_0001.pp_data, with more set on each
+   cap but an item's last). A report's first item starts after the byte
+   of its ID, and an item with no usage takes its room too. A usage whose
+   item has fewer fields than usages has none, and no call reads or sets
+   it. The walk is parse_layout's, over the whole descriptor, and fails
+   where that one fails. */
 struct hid_cap
 {
     uint16_t page, usage_min, usage_max, bit_field, bit_size, report_count;
     uint16_t link, link_page, link_usage;
     uint16_t string_min, string_max, designator_min, designator_max;
     uint16_t index_min, index_max;
+    uint16_t place; /* in an array, the value of a field that names usage_min */
     uint8_t id, button, range, string_range, designator_range;
+    uint8_t array, more; /* an array of fields over one bit, and that the next cap is the same array's */
     int32_t logical_min, logical_max, physical_min, physical_max, unit, unit_exp;
+    uint32_t bit; /* where its first field starts, counted from the report's byte 0 */
 };
 
 /* A descriptor's caps by report type, in the order Wine keeps them. */
@@ -4756,7 +4751,9 @@ static int parse_caps(const uint8_t *d, size_t n, struct hid_caps *c)
     uint16_t page[256], usage_min[256], usage_max[256];
     uint16_t string_min = 0, string_max = 0, designator_min = 0, designator_max = 0;
     uint16_t nodes = 0, data_count[3] = { 0, 0, 0 };
+    uint32_t bits[3][256];
     struct hid_cap made[256];
+    memset(bits, 0, sizeof bits);
     memset(&g, 0, sizeof g);
     errno = ERROR_GEN_FAILURE;
     for (size_t i = 0; i < n;) {
@@ -4783,6 +4780,11 @@ static int parse_caps(const uint8_t *d, size_t n, struct hid_caps *c)
         case 0x90: /* Output */
         case 0xB0: { /* Feature */
             int t = (prefix & 0xF0) == 0x80 ? HID_IN : (prefix & 0xF0) == 0x90 ? HID_OUT : HID_FEATURE;
+            uint32_t start = bits[t][g.id] ? bits[t][g.id] : 8;
+            uint64_t end = start + (uint64_t)g.size * g.count;
+            if (end > 8u * 0xFFFFu)
+                goto done;
+            bits[t][g.id] = (uint32_t)end;
             if (g.count) {
                 int total = usages ? usages : 1, array = !(value & 2);
                 for (int k = 0; k < total; k++) {
@@ -4799,7 +4801,11 @@ static int parse_caps(const uint8_t *d, size_t n, struct hid_caps *c)
                     cap->index_min = data_count[t];
                     cap->index_max = (uint16_t)(cap->index_min + span);
                     data_count[t] = (uint16_t)(cap->index_max + 1);
-                    cap->report_count = array ? (uint16_t)g.count : k ? 1 : (uint16_t)(g.count - (uint32_t)(total - 1));
+                    uint32_t before = array ? 0 : (uint32_t)u < g.count ? (uint32_t)u : g.count;
+                    cap->bit = start + before * g.size;
+                    cap->report_count = (uint16_t)(array || u == total - 1 ? g.count - before : before < g.count);
+                    cap->array = array && g.size > 1;
+                    cap->place = (uint16_t)(range && !cap->usage_min ? 0 : u + 1);
                     cap->bit_field = (uint16_t)value;
                     cap->bit_size = (uint16_t)g.size;
                     cap->id = (uint8_t)g.id;
@@ -4821,9 +4827,14 @@ static int parse_caps(const uint8_t *d, size_t n, struct hid_caps *c)
                     cap->unit = g.unit;
                     cap->unit_exp = g.unit_exp;
                 }
-                for (int k = 0; k < total; k++)
-                    if ((made[k].usage_min || made[k].usage_max) && add_cap(c, t, &made[k]) != 0)
+                for (int k = 0, kept = 0; k < total; k++) {
+                    if (!made[k].usage_min && !made[k].usage_max)
+                        continue;
+                    if (kept++ && made[k].array)
+                        c->cap[t][c->count[t] - 1].more = 1;
+                    if (add_cap(c, t, &made[k]) != 0)
                         goto done;
+                }
                 errno = ERROR_GEN_FAILURE;
             }
             usages = range = string_range = designator_range = 0;
@@ -4956,9 +4967,80 @@ done:
     return result;
 }
 
-/* The node's caps, read and parsed as read_layout reads its layout, or
-   NULL with errno set to a Win32 error. */
-static struct hid_caps *read_caps(int fd)
+/* The preparsed data of a descriptor, or NULL with errno set to a Win32
+   error. */
+static struct preparsed *make_preparsed(const uint8_t *d, size_t n)
+{
+    struct hid_layout *l = malloc(sizeof *l);
+    struct hid_caps *c = calloc(1, sizeof *c);
+    struct preparsed *p = NULL;
+    int e = ERROR_NOT_ENOUGH_MEMORY;
+    if (!l || !c)
+        goto done;
+    if (parse_layout(d, n, l) != 0) {
+        e = ERROR_GEN_FAILURE;
+        goto done;
+    }
+    if (parse_caps(d, n, c) != 0) {
+        e = errno;
+        goto done;
+    }
+    size_t size = sizeof *p + (c->count[0] + c->count[1] + c->count[2]) * sizeof(struct hid_cap);
+    p = calloc(1, size);
+    if (!p)
+        goto done;
+    memcpy(p->magic, "HidP KDR", 8);
+    p->size = (uint32_t)size;
+    p->caps.Usage = l->usage;
+    p->caps.UsagePage = l->usage_page;
+    p->caps.InputReportByteLength = l->longest[HID_IN];
+    p->caps.OutputReportByteLength = l->longest[HID_OUT];
+    p->caps.FeatureReportByteLength = l->longest[HID_FEATURE];
+    p->caps.NumberLinkCollectionNodes = l->collections;
+    p->caps.NumberInputButtonCaps = l->buttons[HID_IN];
+    p->caps.NumberInputValueCaps = l->values[HID_IN];
+    p->caps.NumberInputDataIndices = l->indices[HID_IN];
+    p->caps.NumberOutputButtonCaps = l->buttons[HID_OUT];
+    p->caps.NumberOutputValueCaps = l->values[HID_OUT];
+    p->caps.NumberOutputDataIndices = l->indices[HID_OUT];
+    p->caps.NumberFeatureButtonCaps = l->buttons[HID_FEATURE];
+    p->caps.NumberFeatureValueCaps = l->values[HID_FEATURE];
+    p->caps.NumberFeatureDataIndices = l->indices[HID_FEATURE];
+    struct hid_cap *to = (struct hid_cap *)(p + 1);
+    for (int t = 0; t < 3; t++) {
+        p->first[t] = t ? p->first[t - 1] + p->count[t - 1] : 0;
+        p->count[t] = (uint32_t)c->count[t];
+        if (c->count[t])
+            memcpy(to + p->first[t], c->cap[t], c->count[t] * sizeof *to);
+    }
+done:
+    free(l);
+    free_caps(c);
+    if (!p)
+        errno = e;
+    return p;
+}
+
+_Static_assert(sizeof(struct preparsed) % _Alignof(struct hid_cap) == 0, "the caps after struct preparsed");
+
+/* A report type's caps in the preparsed data. */
+static const struct hid_cap *caps_of(const struct preparsed *p, int type)
+{
+    return (const struct hid_cap *)(p + 1) + p->first[type];
+}
+
+/* A report type's report length, from HidP_GetCaps. */
+static uint16_t caps_length(const struct preparsed *p, int type)
+{
+    return type == HID_IN    ? p->caps.InputReportByteLength
+           : type == HID_OUT ? p->caps.OutputReportByteLength
+                             : p->caps.FeatureReportByteLength;
+}
+
+/* The preparsed data of a node, or of the collection a handle was opened
+   for (opened_collection), its descriptor read as read_layout reads it. NULL
+   with errno set to a Win32 error when it cannot be made. */
+static struct preparsed *read_preparsed(int fd)
 {
     int size = 0;
     if (ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0) {
@@ -4966,31 +5048,21 @@ static struct hid_caps *read_caps(int fd)
         return NULL;
     }
     struct hidraw_report_descriptor *d = malloc(sizeof *d);
-    struct hid_caps *c = calloc(1, sizeof *c);
-    if (!d || !c) {
-        free(d);
-        free(c);
+    if (!d) {
         errno = ERROR_NOT_ENOUGH_MEMORY;
         return NULL;
     }
     d->size = size < 0 ? 0 : size > HID_MAX_DESCRIPTOR_SIZE - 1 ? HID_MAX_DESCRIPTOR_SIZE - 1 : (uint32_t)size;
-    if (ioctl(fd, HIDIOCGRDESC, d) < 0) {
-        int e = errno;
-        free(d);
-        free(c);
-        errno = hid_error(e);
-        return NULL;
-    }
     int number = opened_collection(fd);
-    int bad = parse_caps(d->value, number ? cut_collection(d->value, d->size, number) : d->size, c);
+    struct preparsed *p = NULL;
+    if (ioctl(fd, HIDIOCGRDESC, d) < 0)
+        errno = hid_error(errno);
+    else
+        p = make_preparsed(d->value, number ? cut_collection(d->value, d->size, number) : d->size);
     int e = errno;
     free(d);
-    if (bad) {
-        free_caps(c);
-        errno = e;
-        return NULL;
-    }
-    return c;
+    errno = e;
+    return p;
 }
 
 #define HIDP_STATUS_INVALID_REPORT_TYPE 0xC0110002u
@@ -5018,7 +5090,10 @@ typedef struct
 _Static_assert(sizeof(HIDP_VALUE_CAPS) == 72, "HIDP_VALUE_CAPS");
 
 /* One value cap as Wine's get_value_caps fills it (dlls/hid/hidp.c
-   752-804). The fields Wine leaves as the caller had them are zero. */
+   752-804), and as Windows 11's hid.dll does: the four reserved fields of
+   the NotRange form repeat the usage, the string, the designator and the
+   data index beside them. The fields Wine leaves as the caller had them
+   are zero. */
 static void fill_value_caps(HIDP_VALUE_CAPS *v, const struct hid_cap *c)
 {
     memset(v, 0, sizeof *v);
@@ -5040,19 +5115,15 @@ static void fill_value_caps(HIDP_VALUE_CAPS *v, const struct hid_cap *c)
     v->IsRange = c->range;
     v->ReportCount = c->range ? 1 : c->report_count;
     v->UsageMin = c->usage_min;
+    v->UsageMax = c->usage_max;
     v->DataIndexMin = c->index_min;
-    if (c->range) {
-        v->UsageMax = c->usage_max;
-        v->DataIndexMax = c->index_max;
-    }
+    v->DataIndexMax = c->index_max;
     v->IsStringRange = c->string_range;
     v->StringMin = c->string_min;
-    if (c->string_range)
-        v->StringMax = c->string_max;
+    v->StringMax = c->string_max;
     v->IsDesignatorRange = c->designator_range;
     v->DesignatorMin = c->designator_min;
-    if (c->designator_range)
-        v->DesignatorMax = c->designator_max;
+    v->DesignatorMax = c->designator_max;
 }
 
 /* HidP_GetValueCaps, as Wine's answers it, through
@@ -5069,10 +5140,10 @@ EXPORT uint32_t HidP_GetValueCaps(int type, HIDP_VALUE_CAPS *caps, uint16_t *cou
         return HIDP_STATUS_INVALID_PREPARSED_DATA;
     if (type < HID_IN || type > HID_FEATURE)
         return HIDP_STATUS_INVALID_REPORT_TYPE;
-    const struct hid_caps *all = ((const struct preparsed *)data)->all;
+    const struct preparsed *p = data;
     size_t room = count[0], found = 0;
-    for (size_t k = 0; all && k < all->count[type]; k++) {
-        const struct hid_cap *c = &all->cap[type][k];
+    for (uint32_t k = 0; k < p->count[type]; k++) {
+        const struct hid_cap *c = &caps_of(p, type)[k];
         if (c->button)
             continue;
         if (found < room)
@@ -5102,19 +5173,608 @@ EXPORT uint32_t HidP_InitializeReportForID(int type, uint8_t id, const void *dat
     if (type < HID_IN || type > HID_FEATURE)
         return HIDP_STATUS_INVALID_REPORT_TYPE;
     const struct preparsed *p = data;
-    uint16_t want = type == HID_IN    ? p->caps.InputReportByteLength
-                    : type == HID_OUT ? p->caps.OutputReportByteLength
-                                      : p->caps.FeatureReportByteLength;
-    if (length != want)
+    if (length != caps_length(p, type))
         return HIDP_STATUS_INVALID_REPORT_LENGTH;
-    size_t k = 0;
-    while (p->all && k < p->all->count[type] && p->all->cap[type][k].id != id)
+    uint32_t k = 0;
+    while (k < p->count[type] && caps_of(p, type)[k].id != id)
         k++;
-    if (!p->all || k == p->all->count[type])
+    if (k == p->count[type])
         return HIDP_STATUS_REPORT_DOES_NOT_EXIST;
     memset(report, 0, length);
     report[0] = (char)id;
     return HIDP_STATUS_SUCCESS;
+}
+
+/* The calls below read and write a report's fields. Wine's dlls/hid/hidp.c
+   has the same calls, and Windows 11's hid.dll settled what Wine's leaves
+   open or does otherwise: it was asked the same questions with the same
+   caps, over real descriptors and made ones. They check the preparsed
+   data, then the report type, then the report's length, which must be the
+   type's own (get_value_caps_range, 38-67). A cap's report ID must be the
+   report's byte 0. A byte 0 of 0 fits every cap, and a call that writes
+   puts the ID of the cap it finds there. */
+#define HIDP_STATUS_NULL 0x80110001u
+#define HIDP_STATUS_VALUE_OUT_OF_RANGE 0xC0110005u
+#define HIDP_STATUS_BAD_LOG_PHY_VALUES 0xC0110006u
+#define HIDP_STATUS_INCOMPATIBLE_REPORT_ID 0xC011000Au
+#define HIDP_STATUS_NOT_VALUE_ARRAY 0xC011000Bu
+#define HIDP_STATUS_IS_VALUE_ARRAY 0xC011000Cu
+#define HIDP_STATUS_DATA_INDEX_NOT_FOUND 0xC011000Du
+#define HIDP_STATUS_BUTTON_NOT_PRESSED 0xC011000Fu
+#define HIDP_STATUS_NOT_IMPLEMENTED 0xC0110020u
+
+/* HIDP_BUTTON_CAPS (hidpi.h, Wine's include/ddk/hidpi.h), 72 bytes, its
+   union read as HIDP_VALUE_CAPS's is, and HIDP_DATA, 8 bytes, whose value
+   is a BOOLEAN in its first byte for a button. */
+typedef struct
+{
+    uint16_t UsagePage;
+    uint8_t ReportID, IsAlias;
+    uint16_t BitField, LinkCollection, LinkUsage, LinkUsagePage;
+    uint8_t IsRange, IsStringRange, IsDesignatorRange, IsAbsolute;
+    uint16_t ReportCount, Reserved2;
+    uint32_t Reserved[9];
+    uint16_t UsageMin, UsageMax, StringMin, StringMax, DesignatorMin, DesignatorMax, DataIndexMin, DataIndexMax;
+} HIDP_BUTTON_CAPS;
+
+typedef struct
+{
+    uint16_t DataIndex, Reserved;
+    uint32_t RawValue;
+} HIDP_DATA;
+
+_Static_assert(sizeof(HIDP_BUTTON_CAPS) == 72, "HIDP_BUTTON_CAPS");
+_Static_assert(sizeof(HIDP_DATA) == 8, "HIDP_DATA");
+
+EXPORT uint32_t HidP_GetButtonCaps(int type, HIDP_BUTTON_CAPS *caps, uint16_t *count, const void *data)
+{
+    if (!is_preparsed(data))
+        return HIDP_STATUS_INVALID_PREPARSED_DATA;
+    if (type < HID_IN || type > HID_FEATURE)
+        return HIDP_STATUS_INVALID_REPORT_TYPE;
+    const struct preparsed *p = data;
+    size_t room = count[0], found = 0;
+    for (uint32_t k = 0; k < p->count[type]; k++) {
+        const struct hid_cap *c = &caps_of(p, type)[k];
+        if (!c->button)
+            continue;
+        if (found < room) {
+            HIDP_BUTTON_CAPS *b = &caps[found];
+            memset(b, 0, sizeof *b);
+            b->UsagePage = c->page;
+            b->ReportID = c->id;
+            b->LinkCollection = c->link;
+            b->LinkUsagePage = c->link_page;
+            b->LinkUsage = c->link_usage;
+            b->BitField = c->bit_field;
+            b->IsAbsolute = !(c->bit_field & 0x04);
+            b->ReportCount = c->range ? 1 : c->report_count;
+            b->IsRange = c->range;
+            b->UsageMin = c->usage_min;
+            b->UsageMax = c->usage_max;
+            b->DataIndexMin = c->index_min;
+            b->DataIndexMax = c->index_max;
+            b->IsStringRange = c->string_range;
+            b->StringMin = c->string_min;
+            b->StringMax = c->string_max;
+            b->IsDesignatorRange = c->designator_range;
+            b->DesignatorMin = c->designator_min;
+            b->DesignatorMax = c->designator_max;
+        }
+        found++;
+    }
+    count[0] = (uint16_t)found;
+    if (!found)
+        return HIDP_STATUS_USAGE_NOT_FOUND;
+    return found > room ? HIDP_STATUS_BUFFER_TOO_SMALL : HIDP_STATUS_SUCCESS;
+}
+
+/* A report and its type's caps, as a call has them. */
+struct hid_report
+{
+    const struct hid_cap *cap;
+    uint32_t count;
+    uint8_t *bytes;
+};
+
+static uint32_t open_report(int type, const void *data, const char *report, uint32_t length, struct hid_report *r)
+{
+    if (!is_preparsed(data))
+        return HIDP_STATUS_INVALID_PREPARSED_DATA;
+    if (type < HID_IN || type > HID_FEATURE)
+        return HIDP_STATUS_INVALID_REPORT_TYPE;
+    if (!length || length != caps_length(data, type))
+        return HIDP_STATUS_INVALID_REPORT_LENGTH;
+    r->cap = caps_of(data, type);
+    r->count = ((const struct preparsed *)data)->count[type];
+    r->bytes = (uint8_t *)(uintptr_t)report;
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* A field of a report, least significant bit first, from any bit on (HID
+   1.11, 8.4). A field over 32 bits gives its low 32, and is filled up
+   with zeros. A cap's fields lie within its report, whose length
+   caps_length gives, since both come from one count of the bits. A usage
+   past the fields of its range reads as 0 and is not written. */
+static uint32_t get_field(const uint8_t *report, const struct hid_cap *c, uint32_t field)
+{
+    uint32_t at = c->bit + field * c->bit_size, value = 0;
+    if (field >= c->report_count)
+        return 0;
+    for (uint32_t k = 0; k < c->bit_size && k < 32; k++, at++)
+        value |= (uint32_t)(report[at / 8] >> (at % 8) & 1) << k;
+    return value;
+}
+
+static void set_field(uint8_t *report, const struct hid_cap *c, uint32_t field, uint32_t value)
+{
+    uint32_t at = c->bit + field * c->bit_size;
+    for (uint32_t k = 0; field < c->report_count && k < c->bit_size; k++, at++) {
+        uint8_t bit = (uint8_t)(1u << (at % 8));
+        if (k < 32 && value >> k & 1)
+            report[at / 8] |= bit;
+        else
+            report[at / 8] &= (uint8_t)~bit;
+    }
+}
+
+/* Whether a cap lies in the page and the link collection a call names: 0
+   is any collection, and HIDP_LINK_COLLECTION_ROOT the outermost one. */
+static int cap_in(const struct hid_cap *c, uint16_t page, uint16_t link)
+{
+    return c->page == page && (!link || c->link == (link == 0xFFFF ? 0 : link));
+}
+
+/* Whether a value (button 0) or button (1) cap holds a usage and has a
+   field for it. */
+static int cap_holds(const struct hid_cap *c, int button, uint16_t page, uint16_t link, uint16_t usage)
+{
+    return c->button == button && cap_in(c, page, link) && usage >= c->usage_min && usage <= c->usage_max
+           && c->report_count && c->bit_size;
+}
+
+/* The first value cap that holds a usage under a report ID that fits the
+   report. */
+static const struct hid_cap *find_value(const struct hid_report *r, uint16_t page, uint16_t link, uint16_t usage,
+                                        uint32_t *status)
+{
+    status[0] = HIDP_STATUS_USAGE_NOT_FOUND;
+    for (uint32_t k = 0; k < r->count; k++) {
+        const struct hid_cap *c = &r->cap[k];
+        if (!cap_holds(c, 0, page, link, usage))
+            continue;
+        if (r->bytes[0] && r->bytes[0] != c->id) {
+            status[0] = HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+            continue;
+        }
+        status[0] = HIDP_STATUS_SUCCESS;
+        return c;
+    }
+    return NULL;
+}
+
+/* A value usage's field: a range's own for each usage, and the first one
+   of a usage with several. */
+static uint32_t field_of(const struct hid_cap *c, uint16_t usage)
+{
+    return c->range ? (uint32_t)(usage - c->usage_min) : 0;
+}
+
+EXPORT uint32_t HidP_GetUsageValue(int type, uint16_t page, uint16_t link, uint16_t usage, uint32_t *value,
+                                   const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_value(&r, page, link, usage, &status);
+    if (c)
+        value[0] = get_field(r.bytes, c, field_of(c, usage));
+    return status;
+}
+
+EXPORT uint32_t HidP_SetUsageValue(int type, uint16_t page, uint16_t link, uint16_t usage, uint32_t value,
+                                   const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_value(&r, page, link, usage, &status);
+    if (c) {
+        r.bytes[0] = c->id;
+        set_field(r.bytes, c, field_of(c, usage), value);
+    }
+    return status;
+}
+
+/* The limits a scaled value goes between: the logical ones for both when
+   the physical ones are both 0. */
+static int scale_of(const struct hid_cap *c, int32_t *lo, int32_t *hi)
+{
+    if (!c->physical_min && !c->physical_max) {
+        lo[0] = c->logical_min;
+        hi[0] = c->logical_max;
+        return c->logical_min != c->logical_max;
+    }
+    lo[0] = c->physical_min;
+    hi[0] = c->physical_max;
+    return c->logical_min < c->logical_max && lo[0] < hi[0];
+}
+
+/* A value in its physical units. The field is read signed whatever its
+   logical minimum says, so the upper half of an unsigned field is out of
+   range here. Out of range is HIDP_STATUS_NULL for a field with a null
+   state and HIDP_STATUS_VALUE_OUT_OF_RANGE for another, with a value of
+   0. */
+EXPORT uint32_t HidP_GetScaledUsageValue(int type, uint16_t page, uint16_t link, uint16_t usage, int32_t *value,
+                                         const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_value(&r, page, link, usage, &status);
+    if (!c)
+        return status;
+    uint32_t raw = get_field(r.bytes, c, field_of(c, usage));
+    if (c->bit_size < 32 && raw >> (c->bit_size - 1) & 1)
+        raw |= ~0u << c->bit_size;
+    int32_t lo, hi, field = (int32_t)raw;
+    value[0] = 0;
+    if (!scale_of(c, &lo, &hi))
+        return HIDP_STATUS_BAD_LOG_PHY_VALUES;
+    if (field < c->logical_min || field > c->logical_max)
+        return c->bit_field & 0x40 ? HIDP_STATUS_NULL : HIDP_STATUS_VALUE_OUT_OF_RANGE;
+    int64_t at = (int32_t)(raw - (uint32_t)c->logical_min), span = (int32_t)((uint32_t)hi - (uint32_t)lo);
+    int32_t fields = (int32_t)((uint32_t)c->logical_max - (uint32_t)c->logical_min);
+    value[0] = lo == c->logical_min && hi == c->logical_max
+                   ? field
+                   : (int32_t)((uint32_t)lo + (uint32_t)(at * span / fields));
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* A physical value goes to the field value whose share of the logical
+   steps is its share of the physical ones, in 32 bit arithmetic. Without
+   physical limits the value goes in as it is, the field's top bit being
+   its sign. One out of range sets a field with a null state to its top bit
+   alone and fails for another. */
+EXPORT uint32_t HidP_SetScaledUsageValue(int type, uint16_t page, uint16_t link, uint16_t usage, int32_t value,
+                                         const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_value(&r, page, link, usage, &status);
+    if (!c)
+        return status;
+    int32_t lo, hi;
+    r.bytes[0] = c->id;
+    if (!scale_of(c, &lo, &hi))
+        return HIDP_STATUS_BAD_LOG_PHY_VALUES;
+    uint32_t raw = (uint32_t)value, top = 1u << (c->bit_size < 32 ? c->bit_size - 1 : 31);
+    if (value < lo || value > hi) {
+        if (!(c->bit_field & 0x40))
+            return HIDP_STATUS_VALUE_OUT_OF_RANGE;
+        raw = top;
+    } else if (c->physical_min || c->physical_max) {
+        int32_t steps = (int32_t)((uint32_t)hi - (uint32_t)lo + 1);
+        int32_t part = (int32_t)((raw - (uint32_t)lo) * ((uint32_t)c->logical_max - (uint32_t)c->logical_min + 1));
+        if (!steps)
+            return HIDP_STATUS_BAD_LOG_PHY_VALUES;
+        raw = (uint32_t)c->logical_min + (steps == -1 ? 0u - (uint32_t)part : (uint32_t)(part / steps));
+    } else
+        raw = (raw & (top - 1)) | (value < 0 ? top : 0);
+    set_field(r.bytes, c, field_of(c, usage), raw);
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* The cap of a usage with several fields, for the two calls that carry
+   all of them. A usage of one field or of a range is no value array,
+   whatever the report's ID. */
+static const struct hid_cap *find_array(const struct hid_report *r, uint16_t page, uint16_t link, uint16_t usage,
+                                        uint32_t bytes, int set, uint32_t *status)
+{
+    status[0] = HIDP_STATUS_USAGE_NOT_FOUND;
+    for (uint32_t k = 0; k < r->count; k++) {
+        const struct hid_cap *c = &r->cap[k];
+        if (!cap_holds(c, 0, page, link, usage))
+            continue;
+        status[0] = HIDP_STATUS_NOT_VALUE_ARRAY;
+        if (c->range || c->report_count == 1)
+            return NULL;
+        status[0] = HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+        if (r->bytes[0] && r->bytes[0] != c->id)
+            continue;
+        if (set)
+            r->bytes[0] = c->id;
+        status[0] = bytes * 8 < (uint32_t)c->bit_size * c->report_count ? HIDP_STATUS_BUFFER_TOO_SMALL
+                    : c->bit_size % 8                                   ? HIDP_STATUS_NOT_IMPLEMENTED
+                                                                        : HIDP_STATUS_SUCCESS;
+        return status[0] == HIDP_STATUS_SUCCESS ? c : NULL;
+    }
+    return NULL;
+}
+
+/* Copies a value array's bytes between the report and a buffer. */
+static void copy_array(const struct hid_cap *c, uint8_t *report, uint8_t *value, int set)
+{
+    struct hid_cap byte = *c;
+    uint32_t bytes = (uint32_t)c->bit_size / 8 * c->report_count;
+    byte.bit_size = 8;
+    byte.report_count = (uint16_t)bytes;
+    for (uint32_t k = 0; k < bytes; k++)
+        if (set)
+            set_field(report, &byte, k, value[k]);
+        else
+            value[k] = (uint8_t)get_field(report, &byte, k);
+}
+
+EXPORT uint32_t HidP_GetUsageValueArray(int type, uint16_t page, uint16_t link, uint16_t usage, char *value,
+                                        uint16_t bytes, const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_array(&r, page, link, usage, bytes, 0, &status);
+    if (c)
+        copy_array(c, r.bytes, (uint8_t *)value, 0);
+    return status;
+}
+
+EXPORT uint32_t HidP_SetUsageValueArray(int type, uint16_t page, uint16_t link, uint16_t usage, char *value,
+                                        uint16_t bytes, const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_array(&r, page, link, usage, bytes, 1, &status);
+    if (c)
+        copy_array(c, r.bytes, (uint8_t *)value, 1);
+    return status;
+}
+
+/* One pressed button of a report. */
+struct hid_press
+{
+    const struct hid_cap *cap;
+    uint32_t offset; /* from the cap's usage_min and index_min */
+};
+
+/* Walks the pressed buttons of caps[k], and of the caps chained to it when
+   it starts an array: a set bit is a usage of its cap, and an array's
+   field names one by its value, counted over the array's caps. at is 0 at
+   first and moves on. Returns 0 when no more is pressed. */
+static int next_press(const struct hid_report *r, uint32_t k, uint32_t *at, struct hid_press *press)
+{
+    const struct hid_cap *c = &r->cap[k];
+    while (at[0] < c->report_count) {
+        uint32_t field = at[0]++, value = get_field(r->bytes, c, field);
+        if (!value)
+            continue;
+        press->cap = c;
+        press->offset = c->range ? field : 0;
+        if (!c->array)
+            return 1;
+        for (const struct hid_cap *a = c;; a++) {
+            press->cap = a;
+            press->offset = value - a->place;
+            if (value >= a->place)
+                return 1;
+            if (!a->more)
+                break;
+        }
+    }
+    return 0;
+}
+
+/* Whether caps[k] is an array's second cap or a later one. */
+static int chained(const struct hid_report *r, uint32_t k)
+{
+    return k && r->cap[k - 1].more;
+}
+
+/* HidP_GetUsages: the pressed usages of a page. A value past an array's
+   usages names none, and a bit past a range's usages counts on from them.
+   length comes back as how many there are, with
+   HIDP_STATUS_BUFFER_TOO_SMALL when that is more than it held. */
+EXPORT uint32_t HidP_GetUsages(int type, uint16_t page, uint16_t link, uint16_t *usages, uint32_t *length,
+                               const void *data, char *report, uint32_t bytes)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, bytes, &r), room, found = 0;
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    room = length[0];
+    status = HIDP_STATUS_USAGE_NOT_FOUND;
+    for (uint32_t k = 0; k < r.count; k++) {
+        const struct hid_cap *c = &r.cap[k];
+        int fits = !r.bytes[0] || r.bytes[0] == c->id;
+        if (!c->button)
+            continue;
+        if (cap_in(c, page, link) && status != HIDP_STATUS_SUCCESS)
+            status = fits ? HIDP_STATUS_SUCCESS : HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+        if (!fits || chained(&r, k))
+            continue;
+        struct hid_press press;
+        for (uint32_t at = 0; next_press(&r, k, &at, &press);) {
+            uint32_t usage = press.cap->usage_min + press.offset;
+            if (!cap_in(press.cap, page, link) || (c->array && usage > press.cap->usage_max))
+                continue;
+            if (found < room)
+                usages[found] = (uint16_t)usage;
+            found++;
+        }
+    }
+    length[0] = found;
+    return status == HIDP_STATUS_SUCCESS && found > room ? HIDP_STATUS_BUFFER_TOO_SMALL : status;
+}
+
+/* Presses or releases one button of a cap: its bit, or for an array the
+   field that names it. A press takes the first empty field, and a release
+   moves the fields after its own up by one. */
+static uint32_t set_press(const struct hid_report *r, const struct hid_cap *c, uint32_t offset, int on)
+{
+    if (!c->array) {
+        uint32_t field = c->range ? offset : 0;
+        r->bytes[0] = c->id;
+        if (!on && !get_field(r->bytes, c, field))
+            return HIDP_STATUS_BUTTON_NOT_PRESSED;
+        set_field(r->bytes, c, field, (uint32_t)on);
+        return HIDP_STATUS_SUCCESS;
+    }
+    uint32_t value = c->place + offset;
+    r->bytes[0] = c->id;
+    for (uint32_t k = 0; k < c->report_count; k++) {
+        if (get_field(r->bytes, c, k) != (on ? 0 : value))
+            continue;
+        if (on)
+            set_field(r->bytes, c, k, value);
+        else
+            for (; k < c->report_count; k++)
+                set_field(r->bytes, c, k, get_field(r->bytes, c, k + 1));
+        return HIDP_STATUS_SUCCESS;
+    }
+    return on ? HIDP_STATUS_BUFFER_TOO_SMALL : HIDP_STATUS_BUTTON_NOT_PRESSED;
+}
+
+/* HidP_SetUsages: presses each usage of the list, passing over a 0. When
+   an array is full the next cap that holds the usage is tried. length
+   comes back as the place of the one that failed, and as it was when none
+   did. */
+EXPORT uint32_t HidP_SetUsages(int type, uint16_t page, uint16_t link, uint16_t *usages, uint32_t *length,
+                               const void *data, char *report, uint32_t bytes)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, bytes, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    for (uint32_t n = 0; n < length[0]; n++) {
+        uint16_t usage = usages[n];
+        status = usage ? HIDP_STATUS_USAGE_NOT_FOUND : HIDP_STATUS_SUCCESS;
+        for (uint32_t k = 0; k < r.count && status != HIDP_STATUS_SUCCESS; k++) {
+            const struct hid_cap *c = &r.cap[k];
+            if (!cap_holds(c, 1, page, link, usage))
+                continue;
+            if (r.bytes[0] && r.bytes[0] != c->id) {
+                status = HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+                continue;
+            }
+            uint32_t pressed = set_press(&r, c, (uint32_t)(usage - c->usage_min), 1);
+            if (pressed == HIDP_STATUS_SUCCESS || status != HIDP_STATUS_INCOMPATIBLE_REPORT_ID)
+                status = pressed;
+        }
+        if (status != HIDP_STATUS_SUCCESS) {
+            length[0] = n;
+            return status;
+        }
+    }
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* HidP_GetData: every value of the report and every pressed button, by
+   data index, in the order of the caps. A usage with several fields has no
+   entry, be it a value or a button. length comes back as how many there are, with
+   HIDP_STATUS_BUFFER_TOO_SMALL when that is more than it held. */
+EXPORT uint32_t HidP_GetData(int type, HIDP_DATA *list, uint32_t *length, const void *data, char *report, uint32_t bytes)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, bytes, &r), room, found = 0;
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    room = length[0];
+    for (uint32_t k = 0; k < r.count; k++) {
+        const struct hid_cap *c = &r.cap[k];
+        if ((r.bytes[0] && r.bytes[0] != c->id) || (!c->range && c->report_count > 1) || chained(&r, k))
+            continue;
+        struct hid_press press;
+        for (uint32_t at = 0; c->button ? next_press(&r, k, &at, &press) : at < c->report_count;) {
+            HIDP_DATA entry = { 0, 0, 1 };
+            if (c->button)
+                entry.DataIndex = (uint16_t)(press.cap->index_min + press.offset);
+            else {
+                entry.DataIndex = (uint16_t)(c->index_min + at);
+                entry.RawValue = get_field(r.bytes, c, at++);
+            }
+            if (found < room)
+                list[found] = entry;
+            found++;
+        }
+    }
+    length[0] = found;
+    return found > room ? HIDP_STATUS_BUFFER_TOO_SMALL : HIDP_STATUS_SUCCESS;
+}
+
+/* HidP_SetData: sets each value, and presses or releases each button, that
+   the list names by data index. length comes back as the place of the one
+   that failed. */
+EXPORT uint32_t HidP_SetData(int type, const HIDP_DATA *list, uint32_t *length, const void *data, char *report, uint32_t bytes)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, bytes, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    if (!length[0])
+        return HIDP_STATUS_REPORT_DOES_NOT_EXIST;
+    for (uint32_t n = 0; n < length[0]; n++) {
+        uint16_t index = list[n].DataIndex;
+        status = HIDP_STATUS_DATA_INDEX_NOT_FOUND;
+        for (uint32_t k = 0; k < r.count; k++) {
+            const struct hid_cap *c = &r.cap[k];
+            if (index < c->index_min || index > c->index_max || !c->report_count)
+                continue;
+            if (!c->range && c->report_count > 1)
+                status = HIDP_STATUS_IS_VALUE_ARRAY;
+            else if (r.bytes[0] && r.bytes[0] != c->id)
+                status = HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+            else if (c->button)
+                status = set_press(&r, c, (uint32_t)(index - c->index_min), (list[n].RawValue & 0xFF) != 0);
+            else {
+                r.bytes[0] = c->id;
+                set_field(r.bytes, c, field_of(c, (uint16_t)(c->usage_min + (index - c->index_min))), list[n].RawValue);
+                status = HIDP_STATUS_SUCCESS;
+            }
+            break;
+        }
+        if (status != HIDP_STATUS_SUCCESS) {
+            length[0] = n;
+            return status;
+        }
+    }
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* The most entries HidP_GetData can give for a report type, and the most
+   usages HidP_GetUsages can give for a page, or for any page when it is
+   0. */
+EXPORT uint32_t HidP_MaxDataListLength(int type, const void *data)
+{
+    uint32_t most = 0;
+    if (!is_preparsed(data) || type < HID_IN || type > HID_FEATURE)
+        return 0;
+    const struct preparsed *p = data;
+    for (uint32_t k = 0; k < p->count[type]; k++) {
+        const struct hid_cap *c = &caps_of(p, type)[k];
+        most += c->button || c->range ? c->report_count : 1;
+    }
+    return most;
+}
+
+EXPORT uint32_t HidP_MaxUsageListLength(int type, uint16_t page, const void *data)
+{
+    uint32_t most = 0;
+    if (!is_preparsed(data) || type < HID_IN || type > HID_FEATURE)
+        return 0;
+    const struct preparsed *p = data;
+    for (uint32_t k = 0; k < p->count[type]; k++) {
+        const struct hid_cap *c = &caps_of(p, type)[k];
+        if (c->button && (!page || c->page == page))
+            most += c->report_count;
+    }
+    return most;
 }
 
 /* The sysfs folder of the HID device behind a hidraw node, and its
@@ -6918,8 +7578,7 @@ struct rawhid
     uint16_t page, usage;
     int number;           /* its place in the descriptor, from 1 */
     uint16_t length[256]; /* its input reports' lengths, the ID byte counted */
-    HIDP_CAPS caps;
-    struct hid_caps *all;
+    struct preparsed *preparsed;
 };
 
 struct hidnode
@@ -6969,10 +7628,9 @@ static uint32_t list_collections(RAWINPUTDEVICELIST *list, uint32_t at, uint32_t
 /* Caller holds ui. What GetRawInputDeviceInfoW answers for a collection
    (Wine's rawinput.c 379-449): its name, its ids, version and usage, or its
    preparsed data. Returns the length it takes, and writes it when HAVE is
-   that much. The preparsed data is HidD_GetPreparsedData's in one block:
-   the caller frees the memory it gave and nothing else
-   (RawInputListener.cs 1787-1788, PrecisionTouchpadReader.cs 822-823), so
-   the pointers in it lead to the rest of the block. */
+   that much. The preparsed data is HidD_GetPreparsedData's, one block that
+   the caller frees with the memory it gave (RawInputListener.cs 1787-1788,
+   PrecisionTouchpadReader.cs 822-823). */
 static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uint32_t have)
 {
     struct hidnode *h = NULL;
@@ -6997,27 +7655,9 @@ static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uin
             memcpy(data, &info, sizeof info);
         return sizeof info;
     }
-    size_t len = sizeof(struct preparsed) + sizeof(struct hid_caps);
-    for (int t = 0; t < 3; t++)
-        len += c->all->count[t] * sizeof(struct hid_cap);
-    if (data && len <= have) {
-        struct preparsed *p = data;
-        struct hid_caps *all = (struct hid_caps *)(p + 1);
-        struct hid_cap *cap = (struct hid_cap *)(all + 1);
-        memcpy(p->magic, "HidP KDR", 8);
-        p->caps = c->caps;
-        p->all = all;
-        memset(all, 0, sizeof *all);
-        for (int t = 0; t < 3; t++) {
-            size_t n = c->all->count[t];
-            if (n)
-                memcpy(cap, c->all->cap[t], n * sizeof *cap);
-            all->cap[t] = cap;
-            all->count[t] = all->room[t] = n;
-            cap += n;
-        }
-    }
-    return (uint32_t)len;
+    if (data && c->preparsed->size <= have)
+        memcpy(data, c->preparsed, c->preparsed->size);
+    return c->preparsed->size;
 }
 
 /* Caller holds ui. The hidraw node of the collection a Raw Input name is
@@ -7128,7 +7768,7 @@ static void free_hid_node(struct hidnode *h)
 {
     for (unsigned i = 0; i < h->count; i++) {
         free(h->collection[i].path);
-        free_caps(h->collection[i].all);
+        free(h->collection[i].preparsed);
     }
     free(h);
 }
@@ -7197,17 +7837,13 @@ static void add_hid_node(const char *name)
         if (parse_layout(part, size, l) != 0 || !listed_usage(l->usage_page, l->usage))
             continue;
         struct rawhid *c = &h->collection[h->count];
-        c->all = calloc(1, sizeof *c->all);
-        if (!c->all || parse_caps(part, size, c->all) != 0) {
-            free_caps(c->all);
-            c->all = NULL;
+        c->preparsed = make_preparsed(part, size);
+        if (!c->preparsed)
             continue;
-        }
         c->page = l->usage_page;
         c->usage = l->usage;
         c->number = number;
         memcpy(c->length, l->length[HID_IN], sizeof c->length);
-        layout_caps(l, &c->caps);
         h->count++;
     }
     free(l);
@@ -7343,7 +7979,7 @@ static void hid_report(struct hidnode *h, const uint8_t *data, size_t n)
     size_t skip = h->numbered ? 0 : 1;
     if (!c || n + skip < c->length[id])
         return;
-    size_t size = c->caps.InputReportByteLength;
+    size_t size = c->preparsed->caps.InputReportByteLength;
     struct record *r = calloc(1, sizeof *r + size);
     if (!r)
         return;
