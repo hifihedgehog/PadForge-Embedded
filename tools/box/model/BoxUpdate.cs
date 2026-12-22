@@ -214,8 +214,8 @@ namespace BoxModel
         }
 
         /// <summary>Debian's name for this machine's processor, the name
-        /// payload.sh writes in the payload's arch file and install.sh checks
-        /// (install.sh 70-71).</summary>
+        /// payload.sh writes in the payload's arch file and install.sh
+        /// checks.</summary>
         internal static string MachineArch() => RuntimeInformation.OSArchitecture switch
         {
             Architecture.Arm64 => "arm64",
@@ -632,8 +632,7 @@ namespace PadForge
         /// install (UpdateController.cs 657-670). MainWindow closes
         /// PadForge, since its helper waits for that (MainWindow.xaml.cs
         /// 2756-2760). The box's helper runs install.sh, which stops the
-        /// box and starts it again (install.sh 204-205 and 357-358), so the
-        /// box runs on until then.</summary>
+        /// box and starts it again, so the box runs on until then.</summary>
         private void ExitForUpdate()
         {
         }

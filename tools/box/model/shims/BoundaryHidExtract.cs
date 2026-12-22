@@ -2,7 +2,7 @@ extern alias hmcore;
 
 // HIDMaestro's device extractor, at the box's edge. Controller Presets lists
 // the connected HID devices and makes a preset from one
-// (ManageProfilesDialog.xaml.cs 264 and 351) through
+// (ManageProfilesDialog.xaml.cs 264 and 351 at bb59658c8) through
 // HMDeviceExtractor. On Windows that walks the HID interfaces with SetupAPI,
 // opens each one, and builds a report descriptor back from the preparsed
 // data, since hid.dll hands no program the device's own

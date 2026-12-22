@@ -5,9 +5,9 @@
 // (PairDeviceDialog.xaml 12-20) and leaves every other controller to
 // Windows. The box pairs through BlueZ, Linux's Bluetooth daemon, over D-Bus
 // (bluez doc/org.bluez.Adapter.rst, Device.rst, Agent.rst and
-// AgentManager.rst at tag 5.82, the boards' version), with
-// Tmds.DBus.Protocol 0.95.2 (MIT, tag rel/0.95.2). Its steps follow
-// Batocera's agent for a machine with no screen (batocera.linux 67e23a7,
+// AgentManager.rst at tag 5.82, the box's version), with Tmds.DBus.Protocol
+// 0.95.2 (MIT, tag rel/0.95.2). Its steps follow Batocera's agent for a
+// machine with no screen (batocera.linux 67e23a7,
 // package/batocera/core/batocera-scripts/scripts/bluetooth/
 // batocera-bluetooth-agent 70-181 and 548-700): the adapter powered and
 // pairable, an agent registered as the default one, a device paired, then

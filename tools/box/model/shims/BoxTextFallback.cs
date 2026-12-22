@@ -46,7 +46,7 @@
 // character's class from ICU, with the letters of Thai, Lao, Khmer and
 // Myanmar breaking at spaces alone, as WPF breaks them. Over the 65,319
 // pairs of neighbors in PadForge's Japanese, Chinese and Korean strings this
-// gives the answer WPF gave for each one.
+// gives the answer WPF gives for each one.
 //
 // A simulated bold does not widen a Han, Kana or Hangul glyph's advance,
 // which is the em, as in Yu Gothic Bold and Malgun Gothic Bold.

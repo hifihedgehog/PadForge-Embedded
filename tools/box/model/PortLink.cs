@@ -6,10 +6,10 @@ namespace BoxModel
 {
     /// <summary>The motor stop for a port whose link to the computer went
     /// down (IBoxPortLink.LinkDown). A real pad stops its motors when the
-    /// computer resets, disconnects or suspends it, and the bridge's
-    /// Supervisor stopped the real pad's motors on those lines and on the
-    /// bridge's end (Supervisor.cs 196-206 and 413-424). PadForge clears a
-    /// slot's feedback only when it tears the slot's virtual controller down
+    /// computer resets, disconnects or suspends it, so the box stops the real
+    /// pad's motors then, and when the bridge ends while its port is plugged
+    /// in (BoxGadget.LinkDown). PadForge clears a slot's feedback only when it
+    /// tears the slot's virtual controller down
     /// (InputManager.Step5.VirtualDevices.cs 4228-4254), and HIDMaestro
     /// returns only its ports' outputs to zero on a reset
     /// (UsbipEmulatedDevice.Protocol.cs 81-101, HMPort.cs 358-363), which

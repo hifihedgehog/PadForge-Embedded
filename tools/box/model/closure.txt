@@ -1,9 +1,8 @@
-# PadForge.App files the model compiles whole, relative to the root of a
-# PadForge archive at the commit build.sh is given: what the pad page's
-# leaf items, their settings and PadForge's mapping code need. build.sh
-# turns this list into the props file BoxModel.csproj imports. Two
-# files of partial classes the list holds stay out of it, for the reasons
-# that keep other files off this list.
+# PadForge.App files the model compiles whole, relative to the root of
+# PadForge's source: what the pad page's leaf items, their settings and
+# PadForge's mapping code need. corebuild.sh turns this list into the props
+# file BoxModel.csproj imports. A file that cannot compile whole on the box
+# is in extracts.txt or lines.json instead.
 PadForge.App/Common/SettingsManager.cs
 PadForge.App/Common/Input/InputManager.Step3.UpdateOutputStates.cs
 PadForge.App/Common/Input/InputManager.Step3.MappingSetEval.cs
@@ -134,7 +133,7 @@ PadForge.App/Common/Input/InputManager.MenuRuntime.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenFormats.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenKeys.cs
 PadForge.App/ViewModels/MacroItem.cs
-# MacroAction's three list resets, added by hand: only XAML names their commands (PadPage.xaml 14671, 15295 and 15322).
+# MacroAction's three list resets, which no compile error asks for: only XAML names their commands (PadPage.xaml 14671, 15295 and 15322).
 PadForge.App/ViewModels/MacroAction.ResetCollections.cs
 PadForge.App/ViewModels/SettingResetCommands.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenHost.cs

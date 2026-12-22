@@ -11,9 +11,8 @@
 // is no PC. Its words for that group leave the PC out
 // (BoxWord), in English, and the page's word script carries them too
 // (PageWords). The other words that call the box this PC name it this
-// device, and
-// the words that make it another PC name the PC alone. The box's words in
-// PadForge's other languages are in words/, one file a language, and
+// device, and the words that make it another PC name the PC alone. The box's
+// words in PadForge's other languages are in words/, one file a language, and
 // words/check.py holds each file to the table below.
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -87,7 +86,7 @@ internal static class PlatformWords
     /// 7254, 7258, 7263), How It Was Picked (7259-7260, 7264) and the list's
     /// tooltip (1159). The tooltip also drops its sentence on how often
     /// Windows wakes the engine: the box's timer wakes the engine for each
-    /// pass, measured on a Raspberry Pi at 1,000, 2,000, 3,999 and 7,997 wakes a
+    /// pass, measured on a Pi 400 at 1,000, 2,000, 3,999 and 7,997 wakes a
     /// second for passes due every 1 ms, 500, 250 and 125 microseconds, where
     /// the sentence gives the 1,000 that TimerGrid falls back to
     /// (InputManager.cs 2708-2717). How It Was Picked names the box's
@@ -122,10 +121,9 @@ internal static class PlatformWords
         // (1054, 1066, 4443, 4462, 4477, 4498, 5517, 5520, 5728, 5740, 5745),
         // the recording review's lead and scrub lines and the refused
         // recording (1344, 1388, 1395, 1400-1401) and Pick Sound's subtitle
-        // (4540). The box is this device. The
-        // forward goes back to the PC the packets come from (lines.json
-        // GameTelemetryDevice.cs), and the box cannot read the memory Assetto
-        // Corsa and ACC share on their own PC.
+        // (4540). The box is this device. The forward goes back to the PC the
+        // packets come from (lines.json GameTelemetryDevice.cs), and the box
+        // cannot read the memory Assetto Corsa and ACC share on their own PC.
         // The Motion Server's hint keeps 127.0.0.1, which the page swaps for
         // the address it was opened at (pages/extras.js).
         ["Extras_StatusHint_GameTelemetry"] = "Turn on telemetry output in the game and point it at this device and port.",
@@ -221,10 +219,9 @@ internal static class PlatformWords
         // Keyboard Screen's hint (6104). The box draws the screens itself,
         // over HID and through libusb, so these leave out what only runs on
         // Windows: Logitech Gaming Software, WinUSB, Arx Control and the
-        // S.T.R.I.K.E. 7's library. Off's
-        // hint is the Screen Overlay's (6438), said of the screen. Show
-        // Keyboard Screen's hint also leaves out the Screen Overlay, which
-        // the page left out of it before (pages/pad-macro-actions.js).
+        // S.T.R.I.K.E. 7's library. Off's hint is the Screen Overlay's (6438),
+        // said of the screen. Show Keyboard Screen's hint also leaves out the
+        // Screen Overlay, as the page does (pages/pad-macro-actions.js).
         ["Settings_KeyboardScreens_Desc"] = "Draws on the screens built into Logitech\u2019s GamePanel keyboards: the profile, a clock, " +
             "play time, a stopwatch, a picture, or a DualShock 4 or DualSense lightbar\u2019s color. Each screen gets its own row " +
             "on the Devices page, where you set what it shows. The keys beside a screen are its row\u2019s buttons.",

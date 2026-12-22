@@ -41,10 +41,10 @@ public sealed partial class PageRoot
         // call armed it (Transfers.cs). MainWindow asks it before its first
         // wait (99 and 107), and writes the file once the backup's job ends
         // (115). When the file was written, the page gets { "op":
-        // "transfer", "name": text, "url": text } and fetches the url once,
-        // as Read Your Recording's Save hands its
-        // file (PageRoot.Settings.cs). The button shows and is on as Player
-        // Number's does (2802 and 2804). No arg.
+        // "transfer", "name": text, "url": text } and fetches the url once, as
+        // Read Your Recording's Save hands its file (PageRoot.Settings.cs).
+        // The button shows and is on as Player Number's does (2802 and 2804).
+        // No arg.
         Add(gw, typeof(DevicesViewModel), "PakBackup_Click", async (_, _, _) =>
         {
             if (!BlissBoxTool(r => r.ShowControllerPak)) return;

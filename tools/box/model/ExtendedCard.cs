@@ -15,8 +15,8 @@
 // PadPage.ExtendedClone.cs, whose notices and confirm the page shows
 // (Confirm.cs). Controller Presets... (4438-4441) runs its handler, a
 // lines.json slice PadPage.ExtendedImport.cs, whose dialog the page shows
-// (ManagePresets.cs). The OEM Name Override row (4467-4475) is left out
-// here: Step 5 writes it only
+// (ManagePresets.cs). The OEM Name Override row (4467-4475) is left out,
+// since Step 5 writes it only
 // to DirectInput's label in the registry of the PC that runs PadForge
 // (InputManager.Step5.VirtualDevices.cs 452-453 and 628-629), which a host
 // of the box never reads. Its handler and its reset run as PadForge's.

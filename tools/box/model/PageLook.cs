@@ -5,9 +5,9 @@
 // (DynamicResource) draws again then. The page's sheets take the same keys as
 // CSS variables (web/shell/shell.css), so the box sends the
 // theme and every color the application's resources answer for, and the page
-// sets its variables from them (web/shell/look.js). A look is
-// one value, read when ThemeManager raises Applied, which the root sends as
-// one change (PageRoot.Look): PadForge puts the whole look on as one change
+// sets its variables from them (web/shell/look.js). A look is one value, read
+// when ThemeManager raises Applied, which the root sends as one change
+// (PageRoot.Look): PadForge puts the whole look on as one change
 // (ThemeManager.cs 305-338), and the page draws no step between two looks.
 using System;
 using System.Collections.Generic;
