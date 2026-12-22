@@ -27,9 +27,10 @@
 //
 // Usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH]
 // [--pad-path DEVICE_PATH] [--pad VID:PID] [--owner] [--readback] [--motorstop]
-// [--panic throw|exit] [--pointer]. --pad takes the pad with those IDs in place
+// [--panic throw|exit] [--pointer] [--wheel]. --pad takes the pad with those IDs in place
 // of the Series pad. --pointer checks the box's IR pointer mode (Pointer) in
-// place of the Step 5 sequence. --owner runs
+// place of the Step 5 sequence. --wheel gives the slot's wheel, picked with
+// --pad, its settings and a changing force (WheelCheck.cs). --owner runs
 // the page's rows (OwnerRows) in place of the Step 5 sequence and ends with
 // MainWindow's close. --motorstop runs the box's motor stop at state level
 // (MotorStop) in place of the Step 5 sequence. --panic throw or --panic exit
@@ -50,10 +51,24 @@
 // With --pictures as the first argument, the program checks the box's
 // picture decoder under PadForge's own theme code and stops there
 // (PictureCheck.cs). With --art it makes every controller's 2D art as a Home
-// card shows it and stops there (ArtCheck.cs). With --sound, it decodes and
+// card shows it and stops there (ArtCheck.cs). With --languages it reads
+// Accept-Language headers and puts each language into the setup view and the
+// first visit's view, and stops there (LanguageCheck.cs). With --sound, it decodes and
 // plays sounds through
 // PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
+// --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
+// --capture runs several captures of one microphone at once (CaptureCheck.cs).
+// --cards prints each endpoint's mute as PadForge reads it, what comes and
+// goes, and what a stream on it does meanwhile (CardsCheck.cs).
+// --hid runs PadForge's readers of a HID descriptor on a hidraw node
+// (HidCheck.cs).
+// --presets makes Controller Presets' preset of each connected HID device and
+// checks it against the kernel's own ids and descriptor (PresetCheck.cs).
+// With --link, it ends Bluetooth controllers' links through PadForge's own
+// callers against a stand-in for BlueZ and stops there (LinkCheck.cs).
+// --kbm checks what a Keyboard + Mouse slot with nothing picked presents, on a
+// stand-in port (KbmCheck.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -88,8 +103,18 @@ static class CoreCheck
     {
         if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
         if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--languages") return LanguageCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
+        if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
+        if (args.Length > 3 && args[0] == "--serial") return SerialCheck.Dialog(args);
+        if (args.Length > 0 && args[0] == "--kbm") return KbmCheck.Run(args);
         if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
+        if (args.Length > 0 && args[0] == "--apex4") return Apex4Check.Run(args);
+        if (args.Length > 0 && args[0] == "--capture") return CaptureCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--cards") return CardsCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--hid") return HidCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--presets") return PresetCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--link") return LinkCheck.Run(args);
         if (args.Length < 1)
         {
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");
@@ -245,6 +270,7 @@ static class CoreCheck
             MeasureGraph(core, vm, slot);
             return Finish(verdict, core);
         }
+        if (args.Contains("--wheel")) return Finish(WheelCheck.Run(core, vm, slot, guid), core);
         if (args.Contains("--motorstop") && gadget != null)
             return Finish(verdict != 0 ? verdict : MotorStop(core, vm, gadget, slot, guid), core);
         // The panic run does not hang on Share: a pad of other IDs may map it
@@ -586,6 +612,8 @@ static class CoreCheck
         BoxModel.PageServer.HeldPort = pagePort;
         string assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets"));
         BoxModel.PageServer.AssetsRoot = assets;
+        string state = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json"));
+        BoxModel.BoxCore.DisplayLanguage = BoxModel.PageServer.RecordedLanguage(state);
         var host = new BoxModel.CoreHost(() =>
         {
             if (gadgetScript == null) return new CheckGadget();
@@ -604,7 +632,7 @@ static class CoreCheck
             Bind = Option(args, "--bind") ?? "*",
             Web = Path.GetFullPath(Option(args, "--web") ?? Path.Combine(AppContext.BaseDirectory, "web")),
             Assets = assets,
-            StateFile = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json")),
+            StateFile = state,
             SetupSocket = Option(args, "--setup-socket") ?? "",
         };
         return new BoxModel.PageServer(o, host, Line).Run();
@@ -1340,6 +1368,10 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
                 var (ep, size, interval) = ReadInput(s, devid, ref seq, port);
                 if (ep >= 0 && ReadOn) ReadStick(s, devid, ref seq, ep, size, interval);
             }
+            else
+            {
+                ReadReportDescriptors(s, devid, ref seq, port);
+            }
             var hold = new byte[512];
             while (s.Receive(hold) > 0) { }
             Console.WriteLine("GADGET port " + port + " connection ended after " + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
@@ -1348,6 +1380,30 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
         {
             Console.WriteLine("GADGET port " + port + " " + e.GetType().Name + ": " + e.Message + " after "
                 + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
+        }
+    }
+
+    /// <summary>Each HID interface's report descriptor as a computer asks
+    /// for it: the configuration descriptor's HID descriptor gives the
+    /// length (HID 1.11, 6.2.1), and GET_DESCRIPTOR to the interface the
+    /// bytes (7.1.1). It prints them, to be held against the descriptor of
+    /// the device a preset was made from.</summary>
+    static void ReadReportDescriptors(Socket s, uint devid, ref uint seq, int port)
+    {
+        var head = Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x09, 0x00 }, 9, 0).Data;
+        int total = head.Length == 9 ? head[2] | head[3] << 8 : 0;
+        if (total < 9) return;
+        var config = Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, (byte)total, (byte)(total >> 8) }, total, 0).Data;
+        byte number = 0;
+        for (int i = 0; i + 8 < config.Length && config[i] >= 2; i += config[i])
+        {
+            if (config[i + 1] == 4) number = config[i + 2];
+            if (config[i + 1] != 0x21 || config[i] < 9) continue;
+            int length = config[i + 7] | config[i + 8] << 8;
+            var report = Transfer(s, devid, ref seq, 0, true,
+                new byte[] { 0x81, 0x06, 0x00, 0x22, number, 0x00, (byte)length, (byte)(length >> 8) }, length, 0);
+            Console.WriteLine("REPORT DESCRIPTOR port " + port + " interface " + number + " status " + report.Status + " length "
+                + report.Data.Length + " of " + length + " " + Convert.ToHexString(report.Data).ToLowerInvariant());
         }
     }
 
@@ -1457,13 +1513,13 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
         }
     }
 
-    readonly record struct Ret(uint Command, int Status, byte[] Data);
+    internal readonly record struct Ret(uint Command, int Status, byte[] Data);
 
     /// <summary>One CMD_SUBMIT laid out as submit lays it out
     /// (usbip-gadget.c 248-296), with no OUT data, and its RET_SUBMIT: the
     /// status at offset 20, the actual length at 24, then the IN
     /// data.</summary>
-    static Ret Transfer(Socket s, uint devid, ref uint seq, int ep, bool deviceToHost, byte[] setup, int length, int interval)
+    internal static Ret Transfer(Socket s, uint devid, ref uint seq, int ep, bool deviceToHost, byte[] setup, int length, int interval)
     {
         var h = new byte[48];
         BinaryPrimitives.WriteUInt32BigEndian(h, 1);
@@ -1488,12 +1544,12 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
         return new Ret(command, status, data);
     }
 
-    static void Send(Socket s, ReadOnlySpan<byte> b)
+    internal static void Send(Socket s, ReadOnlySpan<byte> b)
     {
         while (b.Length > 0) b = b[s.Send(b)..];
     }
 
-    static void Read(Socket s, Span<byte> b)
+    internal static void Read(Socket s, Span<byte> b)
     {
         while (b.Length > 0)
         {

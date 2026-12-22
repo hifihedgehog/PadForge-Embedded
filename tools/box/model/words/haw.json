@@ -1,0 +1,19 @@
+{
+  "Settings_PollingPickedTag": "Koho \u02bbia",
+  "Settings_PollingPickedAuto": "Koho \u02bbia ma ke \u02bbano \u02bbakomi.",
+  "Settings_PollingPickedAutoOther_Format": "Koho \u02bbia ma ke \u02bbano \u02bbakomi: {0}.",
+  "Settings_PollingPickedAgain": "Koho hou \u02bbia.",
+  "Settings_PollingPickedAgainOther_Format": "Koho hou \u02bbia: {0}.",
+  "Settings_PollingPickNow": "Koho i k\u0113ia manawa",
+  "Extras_StatusHint_GameTelemetry": "E ho\u02bb\u0101 i ka ho\u02bbopuka telemetry i loko o ka p\u0101\u02bbani a kuhikuhi i\u0101 ia i k\u0113ia h\u0101me\u02bba a me k\u0113ia port.",
+  "Extras_WebController_Step1": "E ho\u02bbokomo i ke kelepona ma ka p\u016bnaewele like me k\u0113ia h\u0101me\u02bba.",
+  "Dashboard_WebPlainLocalOnly": "K\u0113ia h\u0101me\u02bba wale n\u014d",
+  "Dashboard_WebPlainLocalOnlyHint": "No kekahi tunnel a i \u02bbole reverse proxy ma k\u0113ia h\u0101me\u02bba. \u02bbA\u02bbole hiki i n\u0101 h\u0101me\u02bba \u02bb\u0113 a\u02bbe ke wehe i ka helu wahi ma\u02bbamau.",
+  "PickSound_Subtitle": "P\u0101\u02bbani ke kani ma o ka pahu leo o ka controller, a i \u02bbole ko ka h\u0101me\u02bba in\u0101 \u02bba\u02bbohe ona.",
+  "WiiPair_Step2": "E m\u0101lama i ka remote kokoke i k\u0113ia h\u0101me\u02bba i ka w\u0101 e \u02bbimo\u02bbimo ana kona mau kukui.",
+  "Ds3Pair_Step_Radio": "Ke heluhelu nei i ka leki\u014d Bluetooth o k\u0113ia h\u0101me\u02bba\u2026",
+  "Falcon_Status_PickNotLoaded": "\u02bbA\u02bbole i ho\u02bbouka \u02bbia ka waihona \u0101u i koho ai, no laila ho\u02bbohana \u02bbo PadForge i ke kope i k\u0101kau \u02bbia ma luna.",
+  "Falcon_Status_LoadFailed": "Ua loa\u02bba ka waihona o Force Dimension a \u02bba\u02bbole hiki ke ho\u02bbouka i\u0101 ia.",
+  "Falcon_PickLibrary": "Koho i ka SDK\u2026",
+  "Falcon_OpenDownload_Tooltip": "Wehe i ka \u02bbao\u02bbao ho\u02bboiho SDK o Force Dimension ma k\u0101u polokalamu kele p\u016bnaewele. Pono k\u0113ia h\u0101me\u02bba i ka SDK no Linux ma aarch64. Ho\u02bbouka \u02bbo PadForge i ke kope \u0101u e koho ai, \u02bba\u02bbole na\u02bbe ia e h\u0101\u02bbawi i kekahi hapa o ia."
+}

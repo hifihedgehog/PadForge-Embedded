@@ -4,11 +4,14 @@
 // the collections through SetupAPI and AudioPassthroughService reads a
 // container ID through cfgmgr32 (HidCollectionRuntime.cs 156-181 and
 // AudioPassthroughService.cs 5829-5862). winshim lists no
-// device interface and exports no cfgmgr32 property call, so on the box the
-// first found no collection and the second no container. model/lines.json
-// puts PresentPaths in place of the SetupAPI walk, InterfaceNumberOf in place
-// of the "&mi_" read for a hidraw node, and ContainerOf ahead of the cfgmgr32
-// lookup. Everything else in both files is PadForge's.
+// device interface but a pen's, and its CM_Get_Device_Interface_PropertyW
+// knows none, so on the box the first found no collection and the second no
+// container. model/lines.json puts PresentPaths in place of the SetupAPI
+// walk, InterfaceNumberOf in place of the "&mi_" read for a hidraw node, and
+// ContainerOf ahead of the cfgmgr32 lookup. HapticToneService looks for the
+// two halves of a Joy-Con pair with a SetupAPI walk of its own
+// (HapticToneService.cs 1071-1112), and NodePaths takes that one's place.
+// Everything else in the three files is PadForge's.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -57,21 +60,8 @@ namespace PadForge.Common.Input
         /// thread (PeripheralOutputHost.cs 591-618).</para></summary>
         internal static List<string> PresentPaths()
         {
-            var nodes = new List<(int Number, string Name)>();
-            try
-            {
-                if (!Directory.Exists(HidrawClass)) return new List<string>();
-                foreach (string entry in Directory.EnumerateFileSystemEntries(HidrawClass))
-                {
-                    string name = Path.GetFileName(entry);
-                    if (BoundaryHidWrite.IsHidrawPath("/dev/" + name)
-                        && int.TryParse(name.AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out int number))
-                        nodes.Add((number, name));
-                }
-            }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
-            nodes.Sort((a, b) => a.Number.CompareTo(b.Number));
+            var nodes = Nodes();
+            if (nodes == null) return null;
 
             var paths = new List<string>(nodes.Count);
             var here = new HashSet<string>(StringComparer.Ordinal);
@@ -107,8 +97,49 @@ namespace PadForge.Common.Input
                 }
             }
             Forget(mine, here);
-            if (moved) HidCollectionRuntime.InvalidateCache();
+            if (moved)
+            {
+                HidCollectionRuntime.InvalidateCache();
+                // The headset walk keeps a verdict for each path too
+                // (SonyHeadsetHid.cs 586-595).
+                SonyHeadsetMotionRuntime.InvalidateCache();
+            }
             return paths;
+        }
+
+        /// <summary>The same paths with nothing kept between two lists, for a
+        /// caller that keeps nothing by path and asks each node its IDs anew
+        /// at every list, as HapticToneService.FindHidPaths does. PresentPaths
+        /// would leave a reused path out of one of its lists. Empty when the
+        /// list could not be read, as FindHidPaths is when SetupAPI's walk
+        /// fails (1076).</summary>
+        internal static List<string> NodePaths()
+        {
+            var paths = new List<string>();
+            foreach (var (_, name) in Nodes() ?? new List<(int, string)>()) paths.Add("/dev/" + name);
+            return paths;
+        }
+
+        /// <summary>Every hidraw node's number and name in the order of the
+        /// numbers, or null when the class folder could not be read.</summary>
+        static List<(int Number, string Name)> Nodes()
+        {
+            var nodes = new List<(int Number, string Name)>();
+            try
+            {
+                if (!Directory.Exists(HidrawClass)) return nodes;
+                foreach (string entry in Directory.EnumerateFileSystemEntries(HidrawClass))
+                {
+                    string name = Path.GetFileName(entry);
+                    if (BoundaryHidWrite.IsHidrawPath("/dev/" + name)
+                        && int.TryParse(name.AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+                        nodes.Add((number, name));
+                }
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            nodes.Sort((a, b) => a.Number.CompareTo(b.Number));
+            return nodes;
         }
 
         /// <summary>The class link of each node in the last list made on any
@@ -162,10 +193,29 @@ namespace PadForge.Common.Input
             catch (UnauthorizedAccessException) { return -1; }
         }
 
+        /// <summary>The sysfs folder of the USB device above a hidraw node,
+        /// or null for a node with none, such as one uhid makes. A read of
+        /// sysfs that fails throws.</summary>
+        internal static string UsbDeviceOf(string path)
+            => FolderOf(HidrawClass + "/" + path.Substring(5)) is string node ? Above(node, "usb", "usb_device") : null;
+
+        /// <summary>Whether a device of the kernel's bluetooth subsystem is
+        /// above a hidraw node: the link to a device the kernel's own classic
+        /// Bluetooth HID runs (net/bluetooth/hidp/core.c 812 and
+        /// hci_sysfs.c 44 at raspberrypi-linux c9052a6). False when sysfs
+        /// cannot be read.</summary>
+        internal static bool HasBluetoothAbove(string path)
+        {
+            try { return FolderOf(HidrawClass + "/" + path.Substring(5)) is string node && Above(node, "bluetooth", null) != null; }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
         /// <summary>The container ID of the device behind one of the box's
         /// own device paths: a hidraw node, an input event node, or a Raw
         /// Input device's name, which the shim makes up (winshim.c,
-        /// device_path) and maps back to its event node (BoxRawInputNode).
+        /// device_path and collection_path) and maps back to its node
+        /// (BoxRawInputNode).
         /// Null for any other path, for PadForge's own lookup. Guid.Empty when
         /// the device cannot be found, as PadForge's lookup answers.
         ///
@@ -202,8 +252,10 @@ namespace PadForge.Common.Input
             else if (EventName(path) is string eventName) link = InputClass + "/" + eventName;
             else if (path.StartsWith(@"\\?\HID#", StringComparison.OrdinalIgnoreCase))
             {
-                if (EventName(RawInputNodeOf(path)) is not string rawName) return Guid.Empty;
-                link = InputClass + "/" + rawName;
+                string raw = RawInputNodeOf(path);
+                if (BoundaryHidWrite.IsHidrawPath(raw)) link = HidrawClass + "/" + raw.Substring(5);
+                else if (EventName(raw) is string rawName) link = InputClass + "/" + rawName;
+                else return Guid.Empty;
             }
             else return null;
             Guid answer;
@@ -269,9 +321,10 @@ namespace PadForge.Common.Input
         [DllImport("user32.dll", EntryPoint = "BoxRawInputNode", CharSet = CharSet.Unicode)]
         static extern uint BoxRawInputNode(string path, byte[] node, uint size);
 
-        /// <summary>The event node of a Raw Input device's name, as the
-        /// shim's node list gives it, or null when no node has the
-        /// name.</summary>
+        /// <summary>The node of a Raw Input device's name, as the shim's
+        /// lists give it: a mouse's or keyboard's event node, or the hidraw
+        /// node of a touchpad's, pen's or media key's collection. Null when
+        /// no node has the name.</summary>
         static string RawInputNodeOf(string path)
         {
             var node = new byte[64];

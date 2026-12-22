@@ -32,8 +32,12 @@
 // - A default device on no card, such as a sound server's, is an endpoint
 //   outside the list, named by ALSA's own hint for it (control/namehint.c
 //   583-720 at v1.2.14).
-// - A card that comes or goes raises no notification. PadForge's watchers
-//   register and are never called.
+// - A card that comes or goes raises Windows' endpoint notices
+//   (EndpointNotices below), from udev's events for sound cards
+//   (DeviceWatch.cs). On a box with no udev the registration fails, and
+//   PadForge reads its microphones every 4 s in place of waiting for a notice
+//   (InputManager.Step1.UpdateDevices.cs 2950-2956 and 3030-3036). A display
+//   attached to an HDMI port changes no card, so it raises none.
 // - The mix format is 32-bit floats at 48000 Hz, the format PadForge's own
 //   mixer runs at (SoundMacroService.cs 36-37), in the fewest channels the
 //   device takes, two at least. A DualSense's takes four and no fewer, which
@@ -56,10 +60,12 @@
 //   RecordingStopped through the SynchronizationContext it was made on. It
 //   reads and recovers as SDL's driver does (SDL_alsa_audio.c 374-385 and
 //   501-531).
-// - An endpoint's mute throws. PadForge only reads it, inside its catches,
-//   to light a DualSense's mute LED after a device's mute
-//   (AudioMuteService.cs 249-261 and 380-387), and the box reads no card's
-//   switch yet.
+// - An endpoint's mute is its card's own switch, which ALSA's mixer holds
+//   (AlsaMixer below). PadForge reads it to light a DualSense's mute LED after
+//   a device's mute (AudioMuteService.cs 249-261 and 380-387) and never sets
+//   it. Windows mutes an endpoint whose hardware has no switch in its own
+//   mixer. ALSA has none there, so such an endpoint's mute throws, and
+//   PadForge's catches leave it unknown and the LED off.
 // - An endpoint's property store holds one property, its container
 //   (PKEY_Device_ContainerId), which PadForge matches with a pad's HID node's
 //   to find the pad's own speaker (AudioPassthroughService.cs 3865-3914 and
@@ -111,9 +117,11 @@ namespace NAudio.CoreAudioApi
             return d;
         }
 
-        public int RegisterEndpointNotificationCallback([In] [MarshalAs(UnmanagedType.Interface)] IMMNotificationClient client) => 0;
+        public int RegisterEndpointNotificationCallback([In] [MarshalAs(UnmanagedType.Interface)] IMMNotificationClient client)
+            => EndpointNotices.Register(client);
 
-        public int UnregisterEndpointNotificationCallback([In] [MarshalAs(UnmanagedType.Interface)] IMMNotificationClient client) => 0;
+        public int UnregisterEndpointNotificationCallback([In] [MarshalAs(UnmanagedType.Interface)] IMMNotificationClient client)
+            => EndpointNotices.Unregister(client);
 
         public void Dispose() { }
     }
@@ -137,13 +145,14 @@ namespace NAudio.CoreAudioApi
     /// <summary>One ALSA device in one direction, as an endpoint.</summary>
     public class MMDevice : IDisposable
     {
-        internal MMDevice(string id, string name, DataFlow flow, string pcm, int card, int device, string loopbackPcm)
+        internal MMDevice(string id, string name, DataFlow flow, string pcm, int card, string cardId, int device, string loopbackPcm)
         {
             ID = id;
             FriendlyName = name;
             DataFlow = flow;
             Pcm = pcm;
             Card = card;
+            CardId = cardId;
             Device = device;
             LoopbackPcm = loopbackPcm;
         }
@@ -160,7 +169,7 @@ namespace NAudio.CoreAudioApi
         /// (MMDevice.cs 106).</summary>
         public AudioClient AudioClient => new AudioClient(this);
 
-        public AudioEndpointVolume AudioEndpointVolume => new AudioEndpointVolume();
+        public AudioEndpointVolume AudioEndpointVolume => new AudioEndpointVolume(this);
 
         public PropertyStore Properties => new PropertyStore(Card < 0 ? Guid.Empty
             : PadForge.Common.Input.BoxHidDevices.ContainerOfClass("/sys/class/sound/card" + Card));
@@ -172,6 +181,10 @@ namespace NAudio.CoreAudioApi
         /// <summary>The number of the endpoint's card, -1 for a device on no
         /// card, and of its device on the card.</summary>
         internal int Card { get; }
+
+        /// <summary>The card's ID, which it keeps when it comes back under
+        /// another number, or null for a device on no card.</summary>
+        internal string CardId { get; }
 
         internal int Device { get; }
 
@@ -198,14 +211,166 @@ namespace NAudio.CoreAudioApi
     }
 
     /// <summary>The endpoint's mute, which PadForge reads for the mute LED's
-    /// Follow Audio Device (AudioMuteService.cs 253 and 383).</summary>
+    /// Follow Audio Device (AudioMuteService.cs 253 and 383) and never
+    /// sets.</summary>
     public class AudioEndpointVolume
     {
+        private readonly MMDevice _device;
+
+        internal AudioEndpointVolume(MMDevice device) => _device = device;
+
         public bool Mute
         {
-            get => throw new PlatformNotSupportedException("The box reads no endpoint's mute.");
-            set => throw new PlatformNotSupportedException("The box reads no endpoint's mute.");
+            get => AlsaMixer.Muted(_device);
+            set => throw new NotSupportedException("The box sets no endpoint's mute.");
         }
+    }
+
+    /// <summary>An endpoint's mute, read from its card's switches through
+    /// ALSA's simple mixer, which names each one and tells playback from
+    /// capture (alsa-lib src/mixer/simple_none.c 889-958 at v1.2.14), as amixer
+    /// reads them. PulseAudio's rule says which of them mute an endpoint
+    /// (src/modules/alsa/alsa-mixer.c 998-1073 at 5ec2aec): those of the port
+    /// it plays through or captures from, with one channel off counted as
+    /// muted. The mixer is opened for each read and closed again, so the box
+    /// never holds a card that is leaving.</summary>
+    internal static class AlsaMixer
+    {
+        // The switches PulseAudio reads as a port's mute, from its paths for a
+        // card with no profile of its own (src/modules/alsa/mixer/paths). Each
+        // output has the first three (analog-output.conf 24-31 and
+        // analog-output.conf.common 137-138) and then its own, with the ports
+        // in PulseAudio's order of priority (analog-output-speaker.conf 21 and
+        // 123, analog-output-headphones.conf 21, 89 and 103). Its paths read
+        // the channel pairs of a surround card as well, Front to LFE. It turns
+        // those on when it takes the card, and the box only reads, so a pair
+        // that is off by itself is not taken for the endpoint's mute.
+        private static readonly string[] s_everyOutput = { "Hardware Master", "Master", "PCM" };
+        private static readonly string[] s_outputs = { "Speaker", "Headphone", "Headset" };
+
+        // Each input has Capture (analog-input.conf 24-25) and then its own,
+        // again by priority: 89 for the internal microphone down to 70 for a
+        // tuner (the priority line of each analog-input-*.conf).
+        private static readonly string[] s_everyInput = { "Capture" };
+        private static readonly string[] s_inputs =
+        {
+            "Internal Mic", "Int Mic", "Headset Mic", "Headset", "Mic", "Headphone Mic", "Front Mic", "Mic/Line",
+            "Rear Mic", "Line", "Aux", "Dock Mic", "Video", "TV Tuner", "FM",
+        };
+
+        /// <summary>Whether the endpoint's card mutes it. It throws for an
+        /// endpoint on no card, a card that is gone and a card with no such
+        /// switch, where PadForge's catches read no answer.</summary>
+        internal static bool Muted(MMDevice device)
+        {
+            if (device.CardId == null) throw new NotSupportedException(device.FriendlyName + " is on no card.");
+            bool capture = device.DataFlow == DataFlow.Capture, any = false;
+            Check(snd_mixer_open(out IntPtr mixer, 0), device);
+            try
+            {
+                Check(snd_mixer_attach(mixer, "hw:CARD=" + device.CardId), device);
+                Check(snd_mixer_selem_register(mixer, IntPtr.Zero, IntPtr.Zero), device);
+                Check(snd_mixer_load(mixer), device);
+                foreach (IntPtr elem in Port(mixer, capture))
+                {
+                    if (!HasSwitch(elem, capture)) continue;
+                    if (Off(elem, capture)) return true;
+                    any = true;
+                }
+            }
+            finally
+            {
+                snd_mixer_close(mixer);
+            }
+            return any ? false : throw new NotSupportedException(device.FriendlyName + " has no mute switch.");
+        }
+
+        /// <summary>The elements of the port PulseAudio would take first. A
+        /// port is there when the card has its element with a switch or a
+        /// volume in the direction (alsa-mixer.c 1552-1610). A USB
+        /// device may name its switch itself (sound/usb/mixer.c 1785-1804 at
+        /// raspberrypi-linux c9052a6), so with no element of a known name the
+        /// card's only switch in the direction counts. A playback switch on an
+        /// input does not: it turns the microphone's own sound on in the
+        /// headphones, and what plays goes past it.</summary>
+        private static List<IntPtr> Port(IntPtr mixer, bool capture)
+        {
+            var known = new Dictionary<string, IntPtr>(StringComparer.Ordinal);
+            var switches = new List<IntPtr>();
+            for (IntPtr elem = snd_mixer_first_elem(mixer); elem != IntPtr.Zero; elem = snd_mixer_elem_next(elem))
+            {
+                string name = Alsa.Text(snd_mixer_selem_get_name(elem));
+                if (Has(elem, capture) && snd_mixer_selem_get_index(elem) == 0) known.TryAdd(name, elem);
+                if (HasSwitch(elem, capture) && (capture || (!Has(elem, true) && Array.IndexOf(s_inputs, name) < 0))) switches.Add(elem);
+            }
+            var port = new List<IntPtr>();
+            foreach (string name in capture ? s_everyInput : s_everyOutput)
+                if (known.TryGetValue(name, out IntPtr elem)) port.Add(elem);
+            foreach (string name in capture ? s_inputs : s_outputs)
+                if (known.TryGetValue(name, out IntPtr elem))
+                {
+                    port.Add(elem);
+                    break;
+                }
+            return port.Count == 0 && switches.Count == 1 ? switches : port;
+        }
+
+        /// <summary>Whether the element has a switch of its own in the
+        /// direction. A capture switch that picks the card's one source is not
+        /// one (simple_none.c 1625-1648 and 779-783): it is off for each input
+        /// but the one in use, and nothing is muted by it.</summary>
+        private static bool HasSwitch(IntPtr elem, bool capture)
+            => capture ? snd_mixer_selem_has_capture_switch(elem) != 0 && snd_mixer_selem_has_capture_switch_exclusive(elem) == 0
+                : snd_mixer_selem_has_playback_switch(elem) != 0;
+
+        private static bool Has(IntPtr elem, bool capture)
+            => HasSwitch(elem, capture)
+                || (capture ? snd_mixer_selem_has_capture_volume(elem) : snd_mixer_selem_has_playback_volume(elem)) != 0;
+
+        /// <summary>Whether one of the switch's channels is off
+        /// (alsa-mixer.c 1015-1040). A channel that does not read is passed
+        /// over, as there.</summary>
+        private static bool Off(IntPtr elem, bool capture)
+        {
+            for (int channel = 0; channel <= LastChannel; channel++)
+            {
+                int on;
+                if (capture ? snd_mixer_selem_has_capture_channel(elem, channel) != 0
+                            && snd_mixer_selem_get_capture_switch(elem, channel, out on) >= 0 && on == 0
+                        : snd_mixer_selem_has_playback_channel(elem, channel) != 0
+                            && snd_mixer_selem_get_playback_switch(elem, channel, out on) >= 0 && on == 0)
+                    return true;
+            }
+            return false;
+        }
+
+        private static void Check(int err, MMDevice device)
+        {
+            if (err < 0) throw new IOException("ALSA could not read the mixer of " + device.FriendlyName + ": " + Alsa.Error(err));
+        }
+
+        private const string Lib = "libasound.so.2";
+        private const int LastChannel = 31; // SND_MIXER_SCHN_LAST, mixer.h 197
+
+        // mixer.h 102-125, 229-253 and 265-266.
+        [DllImport(Lib)] private static extern int snd_mixer_open(out IntPtr mixer, int mode);
+        [DllImport(Lib)] private static extern int snd_mixer_close(IntPtr mixer);
+        [DllImport(Lib)] private static extern int snd_mixer_attach(IntPtr mixer, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_register(IntPtr mixer, IntPtr options, IntPtr mixerClass);
+        [DllImport(Lib)] private static extern int snd_mixer_load(IntPtr mixer);
+        [DllImport(Lib)] private static extern IntPtr snd_mixer_first_elem(IntPtr mixer);
+        [DllImport(Lib)] private static extern IntPtr snd_mixer_elem_next(IntPtr elem);
+        [DllImport(Lib)] private static extern IntPtr snd_mixer_selem_get_name(IntPtr elem);
+        [DllImport(Lib)] private static extern uint snd_mixer_selem_get_index(IntPtr elem);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_has_playback_volume(IntPtr elem);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_has_capture_volume(IntPtr elem);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_has_playback_switch(IntPtr elem);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_has_capture_switch(IntPtr elem);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_has_capture_switch_exclusive(IntPtr elem);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_has_playback_channel(IntPtr elem, int channel);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_has_capture_channel(IntPtr elem, int channel);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_get_playback_switch(IntPtr elem, int channel, out int on);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_get_capture_switch(IntPtr elem, int channel, out int on);
     }
 
     /// <summary>An endpoint's properties: its container, when the box knows
@@ -448,6 +613,103 @@ namespace NAudio.CoreAudioApi
         }
     }
 
+    /// <summary>Windows' endpoint notices, for the clients PadForge registers:
+    /// the microphone rows (InputManager.Step1.UpdateDevices.cs 2965-3008), the
+    /// kept endpoint names (AudioMuteService.cs 198-205) and the bass detector,
+    /// which starts its capture again on a new default (AudioBassDetector.cs
+    /// 417-442). The device watch says when a card came or went, and the list
+    /// before and after says which endpoints did. Each is a change of state, as
+    /// Windows reports a device it has seen before: to Active, or to NotPresent
+    /// for one whose adapter was removed. A new default is reported for the
+    /// three roles, with no ID when no endpoint is left. The clients are called
+    /// on the watch's thread with no lock held, as Windows calls them on a
+    /// thread of its own.</summary>
+    internal static class EndpointNotices
+    {
+        // S_OK is 0. The failures are those Wine's enumerator gives for no
+        // client and for one it does not hold (dlls/mmdevapi/devenum.c
+        // 1413-1468 at 2df1ee2).
+        private const int EFail = unchecked((int)0x80004005), EPointer = unchecked((int)0x80004003),
+            ENotFound = unchecked((int)0x80070490);
+
+        private static readonly Role[] s_roles = { Role.Console, Role.Multimedia, Role.Communications };
+        private static readonly object s_gate = new();
+        private static readonly List<IMMNotificationClient> s_clients = new();
+        private static bool s_watched;
+
+        // The endpoints and the two defaults as the clients know them. The
+        // watch's thread alone uses them.
+        private static List<MMDevice> s_known = new();
+        private static readonly string[] s_defaults = new string[2];
+
+        /// <summary>Fails while nothing watches the cards, since a client that
+        /// is never called would stop PadForge's own reading.</summary>
+        internal static int Register(IMMNotificationClient client)
+        {
+            if (client == null) return EPointer;
+            lock (s_gate)
+            {
+                if (!s_watched) return EFail;
+                s_clients.Add(client);
+                return 0;
+            }
+        }
+
+        internal static int Unregister(IMMNotificationClient client)
+        {
+            if (client == null) return EPointer;
+            lock (s_gate) return s_clients.Remove(client) ? 0 : ENotFound;
+        }
+
+        /// <summary>The watch hears every card from here on. What is there now
+        /// raises nothing.</summary>
+        internal static void Begin()
+        {
+            s_known = AlsaEndpoints.List();
+            for (int i = 0; i < s_defaults.Length; i++) s_defaults[i] = AlsaEndpoints.Default(i == 1)?.ID;
+            lock (s_gate) s_watched = true;
+        }
+
+        internal static void End()
+        {
+            lock (s_gate) s_watched = false;
+        }
+
+        /// <summary>Raises what changed since the last look.
+        /// <paramref name="removed"/> is the number of a card that went, or -1.
+        /// Its endpoints are reported gone even where the list has them again,
+        /// since a card that came straight back is a new device and what played
+        /// on the old one has ended.</summary>
+        internal static void Look(int removed)
+        {
+            var now = AlsaEndpoints.List();
+            var gone = s_known.FindAll(k => k.Card == removed || !now.Exists(n => n.ID == k.ID));
+            var came = now.FindAll(n => gone.Exists(g => g.ID == n.ID) || !s_known.Exists(k => k.ID == n.ID));
+            s_known = now;
+            foreach (var d in gone) Raise(c => c.OnDeviceStateChanged(d.ID, DeviceState.NotPresent));
+            foreach (var d in came) Raise(c => c.OnDeviceStateChanged(d.ID, DeviceState.Active));
+            for (int i = 0; i < s_defaults.Length; i++)
+            {
+                string id = AlsaEndpoints.Default(i == 1)?.ID;
+                if (id == s_defaults[i] && !gone.Exists(g => g.ID == id)) continue;
+                s_defaults[i] = id;
+                DataFlow flow = i == 1 ? DataFlow.Capture : DataFlow.Render;
+                foreach (Role role in s_roles) Raise(c => c.OnDefaultDeviceChanged(flow, role, id));
+            }
+        }
+
+        private static void Raise(Action<IMMNotificationClient> notice)
+        {
+            IMMNotificationClient[] clients;
+            lock (s_gate) clients = s_clients.ToArray();
+            foreach (var client in clients)
+            {
+                try { notice(client); }
+                catch (Exception e) { PadForge.Engine.SdlDiagLog.WriteLine("AUDIO endpoint notice failed: " + e.GetType().Name); }
+            }
+        }
+    }
+
     /// <summary>ALSA's cards as endpoints.</summary>
     internal static class AlsaEndpoints
     {
@@ -500,7 +762,7 @@ namespace NAudio.CoreAudioApi
                                 bool capture = stream == Alsa.StreamCapture;
                                 string pcm = "plughw:CARD=" + id + ",DEV=" + device;
                                 list.Add(new MMDevice(Id(capture, pcm), name + ":" + Alsa.Text(Alsa.snd_pcm_info_get_name(pcmInfo)),
-                                    capture ? DataFlow.Capture : DataFlow.Render, pcm, card, device,
+                                    capture ? DataFlow.Capture : DataFlow.Render, pcm, card, id, device,
                                     !capture && loopbackCard ? LoopbackTwin(id, device) : null));
                             }
                         }
@@ -574,7 +836,7 @@ namespace NAudio.CoreAudioApi
             {
                 var own = list.Find(d => d.Card == card && d.Device == device)
                     ?? new MMDevice(Id(capture, "default"), DefaultName(), capture ? DataFlow.Capture : DataFlow.Render,
-                        "default", -1, 0, null);
+                        "default", -1, null, 0, null);
                 return new Choice(own, true, cards, long.MaxValue);
             }
             var first = list.Find(d =>
@@ -698,6 +960,19 @@ namespace NAudio.CoreAudioApi
             }
             return s_defaultName = name ?? "default";
         }
+    }
+}
+
+namespace BoxModel
+{
+    /// <summary>The box's endpoint notices, for CoreCheck --cards, which sees
+    /// NAudio's enumerator as well and could not tell the two apart
+    /// (CS0433).</summary>
+    internal static class BoxCards
+    {
+        internal static int Register(IMMNotificationClient client) => new MMDeviceEnumerator().RegisterEndpointNotificationCallback(client);
+
+        internal static int Unregister(IMMNotificationClient client) => new MMDeviceEnumerator().UnregisterEndpointNotificationCallback(client);
     }
 }
 

@@ -12,7 +12,7 @@ Description=PadForge Embedded
 # group, for the sounds PadForge plays (model/shims/BoundaryAudio.cs).
 User=_padforge
 Group=_padforge
-SupplementaryGroups=input audio
+SupplementaryGroups=input audio dialout
 Environment=SDL_VIDEO_DRIVER=dummy
 # The rows SDL reads before it lists the controllers, a Bliss-Box port's
 # among them (gamecontrollerdb-box.txt, which install.sh puts there).

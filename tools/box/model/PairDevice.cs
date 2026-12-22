@@ -3,16 +3,14 @@
 // (MainWindow.xaml.cs 999-1015). The page shows it with the box's family
 // first, Bluetooth Controller, which does the pairing Windows' Bluetooth
 // settings do for PadForge on a PC (BoxBluetooth.cs), then PadForge's Wii,
-// DualShock 3 and Move families. The dialog runs by PadForge's own lines
+// DualShock 3 and Move families, its serial family (PairDevice.Serial.cs)
+// and its DJI family (PairDevice.Dji.cs).
+// The dialog runs by PadForge's own lines
 // (lines.json PairDeviceDialog.Values.cs and
 // DialogSettingResets.PairDevice.cs), and the families' Windows parts are
 // the box's (BoxPairing.cs). This file holds what the dialog's controls hold
 // as the page reads them, the notices the page follows them by, and the
 // page's ways into the dialog's buttons and its family list.
-//
-// The serial and DJI families stay off the page's list until the box reads
-// those controllers: the SDL fork builds its serial and DJI drivers for
-// Windows alone (CMakeLists.txt 2776-2789 at a322fcfced).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -32,9 +30,9 @@ namespace PadForge.Views
         bool _boxFamily = true;
 
         /// <summary>The families the page lists after the box's, by their
-        /// index in the dialog's list (52-60): Wii, DualShock 3, and Move and
-        /// Navigation.</summary>
-        internal const int PageFamilies = 3;
+        /// index in the dialog's list (52-60): Wii, DualShock 3, Move and
+        /// Navigation, Serial Controller, and DJI RC or RC 2.</summary>
+        internal const int PageFamilies = 5;
 
         /// <summary>Each member the page reads, with what it reads. The
         /// controls raise no change of their own on the box, so the page
@@ -56,10 +54,21 @@ namespace PadForge.Views
             ("FlameBrush", d => d.LiveFlame.ResourceKeyOf(System.Windows.Shapes.Shape.FillProperty) as string ?? ""),
             ("FoundShown", d => d.FoundPanel.Visibility == Visibility.Visible),
             ("FoundNames", d => string.Join("\n", d.FoundList.Items.Select(i => i as string ?? ""))),
+            ("SerialPickersShown", d => d.SerialPickersShown),
+            ("SerialPorts", d => d.SerialPorts),
+            ("SerialPort", d => d.SerialPort),
+            ("SerialNames", d => d.SerialNames),
+            ("SerialController", d => d.SerialController),
+            ("SerialAddedShown", d => d.SerialAddedShown),
+            ("SerialAddedNames", d => d.SerialAddedNames),
             ("PairShown", d => d.PairButton.Visibility == Visibility.Visible),
             ("PairEnabled", d => d.PairButton.IsEnabled),
             ("PairContent", d => d.PairButton.Content as string ?? ""),
             ("DismissContent", d => d.DismissButton.Content as string ?? ""),
+            ("DjiPickersShown", d => d.DjiPickersShown),
+            ("DjiAddressText", d => d.DjiAddressText),
+            ("DjiAddedShown", d => d.DjiAddedShown),
+            ("DjiAddedNames", d => d.DjiAddedNames),
         };
 
         /// <summary>The members the page reads, which PageRoot.PairDevice.cs
@@ -73,7 +82,7 @@ namespace PadForge.Views
         public bool BoxFamily => _boxFamily;
 
         /// <summary>The family picked in the dialog's list (52-60): 0 Wii, 1
-        /// DualShock 3, 2 Move and Navigation.</summary>
+        /// DualShock 3, 2 Move and Navigation, 3 Serial Controller.</summary>
         public int Family => FamilyCombo.SelectedIndex;
 
         /// <summary>Whether the list takes a pick: not while a pairing runs
@@ -191,10 +200,11 @@ namespace PadForge.Views
         /// ResetSetting_Click (DialogSettingResets.cs 124-132), which puts the
         /// first family back while the list takes a pick. The page's first
         /// family is the box's. The Temporary row is not on the page
-        /// (BoxWii.Authenticate), and the serial and DJI rows wait for their
-        /// readers.</summary>
+        /// (BoxWii.Authenticate).</summary>
         internal void PressReset(string field)
         {
+            if (field is "SerialPort" or "SerialController") { PressSerialReset(field); return; }
+            if (field == "DjiAddress") { PressDjiReset(); return; }
             if (Shut || field != "Family" || !FamilyCombo.IsEnabled) return;
             ResetSetting_Click(new FrameworkElement { Tag = field }, new RoutedEventArgs());
             _boxFamily = true;

@@ -1,0 +1,13 @@
+{
+  "Settings_PollingPickedTag": "W\u0254apaw",
+  "Settings_PollingPickedAgain": "W\u0254asan apaw.",
+  "Settings_PollingPickedAgainOther_Format": "W\u0254asan apaw: {0}.",
+  "Settings_PollingNoPick": "W\u0254nnya mpaw level biara.",
+  "Settings_PollingPickNow": "Paw seesei",
+  "Extras_WebController_Step1": "Fa phone no to network kor\u0254 no ara a device yi w\u0254 so.",
+  "Dashboard_WebPlainLocalOnly": "Device yi nko ara",
+  "Extras_Tile_RemoteLink": "Fa virtual controllers a \u025bw\u0254 PC bi so di dwuma.",
+  "WiiPair_Step2": "Ma remote no nk\u0254 device yi ho mm\u025bn bere a ne kanea reb\u0254.",
+  "Falcon_Status_PickNotLoaded": "Library a wopaw no any\u025b adwuma, enti PadForge de nea \u025bw\u0254 soro h\u0254 no na \u025bredi dwuma.",
+  "Falcon_PickLibrary": "Paw SDK no\u2026"
+}

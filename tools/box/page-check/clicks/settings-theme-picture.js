@@ -51,7 +51,7 @@
     var HAND = String.fromCharCode(0x2026), APOS = String.fromCharCode(0x2019);
     var ACCENT = "#3366CC", GROUND = "#203040";
     var RED = [208, 48, 48], GREEN = [48, 160, 80], BLUE = [48, 80, 208];
-    // The picture's size (ThemeDefinition.cs, PictureWidth and
+    // The picture's size (ThemeFile.cs, PictureWidth and
     // PictureHeight) and the point the bands are read at, where the photo
     // is whole.
     var WIDTH = 2352, HEIGHT = 480, X = 1742, Y = 200;

@@ -45,6 +45,20 @@ SkiaSharp and Skia
   them, are SkiaSharp/THIRD-PARTY-NOTICES.txt beside this file. Both come
   from the package the program was built with.
 
+HarfBuzzSharp and HarfBuzz
+  https://github.com/mono/SkiaSharp
+  https://github.com/harfbuzz/harfbuzz
+  What joins and places the letters of the scripts that need it on a
+  device's screen, unmodified, as HarfBuzzSharp.dll and libHarfBuzzSharp.so
+  in the program's folder. libHarfBuzzSharp.so is HarfBuzz, built for Linux
+  by the SkiaSharp project.
+  Copyright (c) 2015-2016 Xamarin, Inc.
+  Copyright (c) 2017-2018 Microsoft Corporation.
+  Licensed under the MIT License, whose text is HarfBuzzSharp/LICENSE.txt
+  beside this file. HarfBuzz is under the "Old MIT" license, whose text and
+  copyright lines are in HarfBuzzSharp/THIRD-PARTY-NOTICES.txt beside this
+  file. Both come from the package the program was built with.
+
 Selawik
   https://github.com/microsoft/Selawik
   The font the box draws device screen text in where PadForge names Segoe
@@ -63,15 +77,32 @@ The .NET runtime for Linux
   the runtime pack the program was built with, are dotnet/LICENSE.TXT and
   dotnet/THIRD-PARTY-NOTICES.TXT beside this file.
 
+The HTTP listener
+  https://github.com/dotnet/dotnet
+  BoxHttpListener.dll in the program's folder, which serves the box's page
+  and PadForge's web pages. It is the .NET runtime's System.Net.HttpListener
+  for Linux, built from the source of the runtime above, unchanged but for
+  one file, HttpListener.Certificates.cs, which is the program's own.
+  Copyright (c) .NET Foundation and Contributors
+  Copyright (c) 2005-2009 Novell, Inc. (http://www.novell.com)
+  Copyright (c) 2005 Ximian, Inc (http://www.ximian.com)
+  Copyright (c) 2011-2012 Xamarin, Inc. (http://xamarin.com)
+  Licensed under the MIT License, whose text is dotnet/LICENSE.TXT beside
+  this file.
+
 SDL for Linux
   libSDL3.so.0 is the SDL that PadForge uses, built for Linux, under the
   zlib License, as LICENSE's SDL3 entry gives. libsdlbox.so beside it is
-  the program's own layer over it. It holds two sources of the SDL that
-  PadForge uses, unchanged and under the same license, which read an iCade
-  and a Namco USIO.
-  gamecontrollerdb-box.txt beside it holds five rows of SDL_GameControllerDB
-  (https://github.com/mdqinc/SDL_GameControllerDB), as the SDL fork carries
-  them, under the zlib License.
+  the program's own layer over it. It holds sources of the SDL that
+  PadForge uses, unchanged and under the same license, which read an iCade,
+  a Namco USIO, Konami's P3IO and P4IO, an Ergodex DX1, a CH Products
+  Multi-Function Panel, the Tacx T1904 and T1932, the TrackIR 2 and 3,
+  DJI's remotes and the serial controllers.
+  gamecontrollerdb-box.txt beside it holds rows of SDL_GameControllerDB
+  (https://github.com/mdqinc/SDL_GameControllerDB) at the commit the SDL fork
+  pins, five of its Windows rows with the platform changed and 191 of its
+  Linux rows as written, under the zlib License, and one row of PadForge's
+  own.
 
 Vosk for Linux
   https://github.com/alphacep/vosk-api
@@ -81,6 +112,18 @@ Vosk for Linux
   into it. LICENSE's entries for Vosk and for Kaldi, OpenFst, OpenBLAS and
   CLAPACK give their licenses. The English speech model of LICENSE's Vosk
   entry is packed inside BoxModel.dll.
+
+FFmpeg
+  https://github.com/FFmpeg/FFmpeg
+  The decoders of AAC, M4A and WMA sound files, unmodified, from the
+  project's release 7.1.6, commit bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee.
+  Only the readers and decoders of those kinds are built. They are linked
+  into libboxsound.so in the program's folder, behind a small layer of the
+  program's own, whose source and build script are the program's
+  tools/libboxsound.
+  Copyright (c) 2000-2026 the FFmpeg developers
+  Licensed under the GNU Lesser General Public License, version 2.1 or
+  later, whose text is FFmpeg/COPYING.LGPLv2.1 beside this file.
 
 The page's drawings, models, icons and fonts
   The page's notices (notices.html, with the page) list them with their

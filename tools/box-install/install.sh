@@ -26,8 +26,8 @@
 #     /usr/lib/padforge-embedded, the page and the controller art in
 #     /usr/share/padforge-embedded and the notices of what it ships in
 #     /usr/share/doc/padforge-embedded, all owned by root, with the script
-#     that hands a Sony pad from hid-playstation to hid-generic
-#     (hid-generic-rebind).
+#     that hands a Sony pad from hid-playstation, and a Wii Remote from
+#     hid-wiimote, to hid-generic (hid-generic-rebind).
 #  4. Builds Raw Gadget with DKMS for each installed kernel, loads it at boot
 #     and opens its node to the box's group alone, so the bridge runs as the
 #     box's user and nothing runs under sudo.
@@ -375,16 +375,21 @@ if [ "$live" = yes ]; then
     udevadm trigger --subsystem-match=input --action=change
     systemctl reload systemd-logind.service || say "logind did not reload, so its console settings take effect after a reboot"
     systemctl stop getty@tty1.service
-    # A Sony pad hid-playstation bound before the rule was there goes to
-    # hid-generic now (hid-generic-rebind).
-    for d in /sys/bus/hid/drivers/playstation/*:*; do
+    # A Sony pad hid-playstation bound before the rule was there, and a Wii
+    # Remote hid-wiimote bound, go to hid-generic now (hid-generic-rebind).
+    for d in /sys/bus/hid/drivers/playstation/*:* /sys/bus/hid/drivers/wiimote/*:*; do
         [ -e "$d" ] && "$L/hid-generic-rebind" "${d##*/}"
     done
-    # With no pad left on it, hid-playstation leaves the running kernel as
-    # well, and pn533_usb gives up an NFC reader it holds
+    # With no pad left on them, hid-playstation and hid-wiimote leave the
+    # running kernel as well, and pn533_usb gives up an NFC reader it holds
     # (padforge-embedded-modprobe.conf).
     modprobe -r hid_playstation 2> /dev/null || true
+    modprobe -r hid_wiimote 2> /dev/null || true
     modprobe -r pn533_usb 2> /dev/null || true
+    # A Switch pad hid-nintendo holds goes to hid-generic as the module
+    # leaves, since the HID core probes every device again then
+    # (drivers/hid/hid-core.c 3127-3130 and 3155-3161).
+    modprobe -r hid_nintendo 2> /dev/null || true
     if [ "$reboot" = yes ]; then
         say "installed. Reboot to start the box"
     elif [ "$start" = yes ]; then

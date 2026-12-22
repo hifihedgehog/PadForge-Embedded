@@ -119,9 +119,9 @@ for _ in $(seq 1 50); do [ -S "$t/helper.sock" ] && break; sleep 0.1; done
 # It prints the status (000 when no answer came within 10 seconds) and
 # leaves the body in $t/body and the headers in $t/head. save keeps the
 # answer's cookie in JAR, send sends it, and join sends BODY with the
-# setup view's header.
+# setup view's header. ASKS, when set, goes out as Accept-Language.
 cat > "$t/http.py" <<'EOF'
-import http.client, sys
+import http.client, os, sys
 addr, port, host, path, out, method = sys.argv[1:7]
 jar_op, jar = (sys.argv[7:9] + [None, None])[:2]
 sent_body = jar.encode() if jar_op == "join" else b""
@@ -131,6 +131,8 @@ try:
     c = http.client.HTTPConnection(addr, int(port), timeout=10)
     c.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
     c.putheader("Host", host)
+    if os.environ.get("ASKS"):
+        c.putheader("Accept-Language", os.environ["ASKS"])
     if method == "POST":
         c.putheader("Content-Length", str(len(sent_body)))
     if jar_op == "join":
@@ -199,7 +201,21 @@ hexof() { printf '%s' "$1" | od -An -tx1 | tr -d ' \n'; }
 # The state file's code and CodeUsed, read here and never printed.
 code() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Code"])' "$state"; }
 used() { python3 -c 'import json,sys; print("yes" if json.load(open(sys.argv[1])).get("CodeUsed") else "no")' "$state"; }
+# The display language it records (TakeFirstLanguage in PageServer.cs).
+language() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("Language") or "none")' "$state"; }
 has() { grep -qF -- "$1" "$2" && echo yes || echo no; }
+# asks LANGUAGES HOST PATH [get's rest]: what a browser that asks for
+# LANGUAGES gets: the status and the answer's html element.
+asks() {
+    local s
+    s=$(ASKS="$1" get "${@:2}")
+    echo "$s, $(grep -o -m1 '<html[^>]*>' "$t/body")"
+}
+# words: the language of the page's words (/words.js), with the cookie.
+words() {
+    get "$local_host" /words.js GET send "$t/jar" > /dev/null
+    grep -o -m1 '"tag":"[^"]*"' "$t/body" | cut -d'"' -f4
+}
 header() { grep -i "^$1:" "$t/head" | tr -d '\r' | cut -d' ' -f2-; }
 # to URL: whether the last answer's Location is URL.
 to() { [ "$(header Location)" = "$1" ] && echo yes || echo no; }
@@ -234,6 +250,11 @@ print("code is the state file's: %s, address is http://%s:%s/?code= and the code
 EOF
 }
 echo "  $(address 127.0.0.1)"
+echo "/ asked for German first: $(asks 'en;q=0.5,de-DE' "$local_host" /), PadForge's German in it $(has '"Dashboard_WebAccessCode":"Zugangscode"' "$t/body"), its own title kept $(has '<title>Access Code</title>' "$t/body")"
+echo "/ asked for Taiwan's Chinese: $(asks 'zh-TW,zh;q=0.9' "$local_host" /)"
+echo "/ asked for Hebrew alone: $(asks 'he-IL,he;q=0.9' "$local_host" /)"
+echo "/ asked for a broken list: $(asks 'x<y>;q=9,;;,\"><script>,*,nb-NO;q=0.1' "$local_host" /)"
+echo "/ with Host evil.example, asked for Persian: $(asks fa "evil.example:$port" /)"
 for h in "$me.local:$port" "$me" "$me.local." "127.0.0.1" "localhost:$port" "view.localhost"; do
     s1=$(get "$h" /)
     s2=$(get "$h" /first-visit)
@@ -251,6 +272,8 @@ done
 addr=10.42.0.1
 s=$(get "10.42.0.1:$port" /setup)
 echo "on the access point's address, /setup: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
+echo "  /setup asked for Arabic: $(asks 'ar-EG,ar;q=0.9,en;q=0.8' "10.42.0.1:$port" /setup), PadForge's words in it $(has '"RemoteLink_Connect":"\u0627' "$t/body")"
+echo "  /setup asked for Japanese: $(asks ja "10.42.0.1:$port" /setup), cache $(header Cache-Control)"
 s=$(get "10.42.0.1:$port" /setup/state)
 echo "  /setup/state: $s, state hotspot $(has '"state":"hotspot"' "$t/body")"
 s=$(get "10.42.0.1:$port" /)
@@ -348,6 +371,12 @@ s=$(get "evil.example:$port" /)
 echo "/ after, Host evil.example: $s"
 s=$(get "$local_host" / GET send "$t/jar")
 echo "/ after, with the cookie: $s, the view $(has '<title>Access Code</title>' "$t/body")"
+echo "/ after, no cookie, asked for Urdu: $(asks ur "$local_host" /)"
+echo "the display language after page loads that asked for none: $(language), the page's words $(words)"
+s=$(ASKS='ja,en;q=0.5' get "$local_host" / GET send "$t/jar")
+echo "  after one that asked for Japanese: $s, $(language), the page's words $(words)"
+s=$(ASKS=de get "$local_host" / GET send "$t/jar")
+echo "  after a second browser that asked for German: $s, $(language), the page's words $(words)"
 s=$(get80 "$me.local" "/?code=$c")
 echo "port 80 after, /?code= and the code: $s, the code kept $(to "http://127.0.0.1:$port/?code=$c")"
 s=$(follow)
@@ -361,6 +390,18 @@ stop
 start || exit 1
 s=$(get "$local_host" /)
 echo "after a restart, / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used)"
+
+echo "  the display language $(language), the page's words $(words)"
+
+# A language picked in PadForge's settings comes before the recorded one and
+# the browser's.
+stop
+sed -i -E 's#<Language ?/>|<Language></Language>#<Language>fr</Language>#' "$t/app/PadForge.xml"
+echo "a pick of French in the settings file: $(has '<Language>fr</Language>' "$t/app/PadForge.xml")"
+start || exit 1
+echo "  the display language $(language), the page's words $(words), / with no cookie asked for German: $(asks de "$local_host" /)"
+stop
+sed -i 's#<Language>fr</Language>#<Language />#' "$t/app/PadForge.xml"
 
 # A state file written before box.json recorded CodeUsed holds the
 # profile and the code alone. The program counts that code as used.

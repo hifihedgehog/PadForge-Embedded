@@ -1,10 +1,7 @@
 // http.sys's certificate bindings, which PadForge's WebControllerTls makes
 // and reads through netsh (WebControllerTls.cs 93-117 and 132-142 at
-// bb59658c8), and the listener's use of them. Linux has neither netsh nor
-// http.sys. .NET's HttpListener there is managed code that loads no
-// certificate for an https prefix and closes every connection to one
-// (.NET 10, HttpListener.Certificates.cs 20-24 and HttpEndPointListener.cs
-// 52-60 and 115-119).
+// bb59658c8), and which the box's listener serves. Linux has neither netsh
+// nor http.sys.
 //
 // - Netsh answers the three commands WebControllerTls runs: show, delete and
 //   add sslcert for ipport=0.0.0.0:PORT. The box keeps each port's binding
@@ -14,23 +11,15 @@
 //   are the box's own words for PadForge's log. An add finds its certificate
 //   with its key in the service user's store, where the box's WebControllerTls
 //   keeps it (lines.json WebControllerTls.cs), or fails.
-// - Serve hands the certificate bound to an https prefix's port to the
-//   listener's endpoint for that port, the HttpEndPointListener that
-//   HttpEndPointManager keeps by address and port (HttpEndPointManager.cs 40
-//   and 110-160), and reads it back. The endpoint authenticates each
-//   connection with it (HttpEndPointListener.cs 124, HttpConnection.cs 106).
-//   A missing name or a set that does not hold throws, so the Web Controller
-//   serves plain HTTP with its line for a refused HTTPS
-//   (WebControllerServer.cs 427-437).
-// - Serve also gives the port's listening socket a receive timeout, which
-//   bounds how long one connection's handshake holds the port (Hand).
+// - BoundTo gives the listener the certificate bound to a port when it opens
+//   an https prefix there (../httplistener/HttpListener.Certificates.cs).
+//   With no binding the prefix stands and each connection to it is closed
+//   (HttpEndPointListener.cs 115-119), as no handshake completes on http.sys
+//   without one.
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Net;
-using System.Net.Sockets;
-using System.Reflection;
 using System.Security.Cryptography.X509Certificates;
 
 namespace BoxModel;
@@ -43,10 +32,8 @@ internal static class BoundaryHttpSys
     static readonly Dictionary<int, Binding> s_bound = new();
     static readonly Dictionary<string, X509Certificate2> s_certs = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>How long one read of a TLS handshake on the HTTPS port may
-    /// wait for the client. A whole request over the LAN took 0.07 s on
-    /// a test run.</summary>
-    const int HandshakeReadMs = 10_000;
+    // Runs before the first command, and a port has no binding before one.
+    static BoundaryHttpSys() => HttpListener.BoundCertificate = BoundTo;
 
     /// <summary>netsh's answer to one of WebControllerTls's sslcert
     /// commands. Any other command throws, as a netsh that did not start
@@ -92,69 +79,21 @@ internal static class BoundaryHttpSys
         throw new Win32Exception(2, "netsh.exe");
     }
 
-    /// <summary>Hands an https prefix's port its bound certificate, on a
-    /// listener that has just registered the prefix. A plain prefix is left
-    /// as it is.</summary>
-    internal static void Serve(string prefix)
+    /// <summary>The certificate bound to the port, or null when none is. The
+    /// listener asks each time it opens the port, under its manager's lock,
+    /// which is never taken while s_lock is held. It opens the port once more
+    /// for an instant when it is closed after a stop, as PadForge does
+    /// (HttpListener.Managed.cs 68-93 and 125-156, HttpEndPointManager.cs
+    /// 149-164 and 203-214).</summary>
+    static X509Certificate2 BoundTo(int port)
     {
-        if (!prefix.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return;
-        int port = PortOf(prefix);
         X509Certificate2 cert;
         lock (s_lock)
             cert = s_bound.TryGetValue(port, out Binding b) ? CertificateOf(b.Hash) : null;
-        if (cert == null)
-        {
-            // As http.sys with no binding on the port: the prefix stands and
-            // no handshake on it completes.
-            PadForge.Engine.SdlDiagLog.WriteLine($"WEBTLS port {port} has no bound certificate");
-            return;
-        }
-        string failed = Hand(port, cert);
-        if (failed != null)
-        {
-            PadForge.Engine.SdlDiagLog.WriteLine($"WEBTLS port {port}: {failed}");
-            throw new HttpListenerException(50, $"The box could not hand port {port} its certificate: {failed}");
-        }
-        PadForge.Engine.SdlDiagLog.WriteLine($"WEBTLS port {port} serves its bound certificate");
-    }
-
-    /// <summary>Sets the certificate and the handshake's read timeout on the
-    /// port's endpoint under the manager's own lock (HttpEndPointManager.cs 51
-    /// and 72). Null when both hold, or what was missing.</summary>
-    static string Hand(int port, X509Certificate2 cert)
-    {
-        Type manager = typeof(HttpListener).Assembly.GetType("System.Net.HttpEndPointManager", false);
-        if (manager?.GetField("s_ipEndPoints", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) is not IDictionary table)
-            return "no endpoint table";
-        lock (((ICollection)table).SyncRoot)
-        {
-            // A prefix on + or * listens on IPAddress.Any (HttpEndPointManager.cs 113-116).
-            object endpoint = (table[IPAddress.Any] as IDictionary)?[port];
-            if (endpoint == null) return "no endpoint for the port";
-            const BindingFlags Own = BindingFlags.NonPublic | BindingFlags.Instance;
-            FieldInfo secure = endpoint.GetType().GetField("_secure", Own);
-            FieldInfo held = endpoint.GetType().GetField("_cert", Own);
-            if (secure == null || held == null) return "no certificate field on the endpoint";
-            if (secure.GetValue(endpoint) is not true) return "the endpoint is not a secure one";
-            held.SetValue(endpoint, cert);
-            if (!ReferenceEquals(held.GetValue(endpoint), cert)) return "the certificate did not hold";
-            // The endpoint runs each handshake in its accept callback, before
-            // the next accept (HttpEndPointListener.cs 139-144, HttpConnection.cs
-            // 106), so a connection that sends nothing holds every later one. On
-            // a test run a silent socket held for 8 s kept a request waiting
-            // 8.03 s. Linux copies the listening socket's receive timeout to each
-            // accepted one (net/core/sock.c 2195-2215), which reads its handshake
-            // in blocking mode (pal_networking.c 1720, SocketAsyncContext.Unix.cs
-            // 1351-1354), where a read that times out fails (1440-1442). The
-            // endpoint then closes that connection and accepts the next
-            // (HttpEndPointListener.cs 121-130). The first async read after the
-            // handshake turns the socket non-blocking, where the timeout does not
-            // reach.
-            if (endpoint.GetType().GetField("_socket", Own)?.GetValue(endpoint) is not Socket listening)
-                return "no listening socket on the endpoint";
-            listening.ReceiveTimeout = HandshakeReadMs;
-            return null;
-        }
+        PadForge.Engine.SdlDiagLog.WriteLine(cert != null
+            ? $"WEBTLS the listener opens port {port} with its certificate"
+            : $"WEBTLS the listener opens port {port} with no certificate");
+        return cert;
     }
 
     /// <summary>The certificate with its key under the hash, from the
@@ -176,16 +115,5 @@ internal static class BoundaryHttpSys
         }
         if (found != null) s_certs[hash] = found;
         return found;
-    }
-
-    /// <summary>The port of a prefix such as https://+:8080/, or 443 when it
-    /// names none.</summary>
-    static int PortOf(string prefix)
-    {
-        int start = prefix.IndexOf("://", StringComparison.Ordinal) + 3;
-        int slash = prefix.IndexOf('/', start);
-        string host = slash < 0 ? prefix[start..] : prefix[start..slash];
-        int colon = host.LastIndexOf(':');
-        return colon >= 0 && int.TryParse(host.AsSpan(colon + 1), out int p) ? p : 443;
     }
 }

@@ -128,10 +128,15 @@ namespace PadForge
         /// <summary>App.xaml.cs 34 and 522-528: the UI culture the process
         /// started under, before the saved language applies. The box's host
         /// takes it at the same point, through
-        /// <see cref="CaptureStartupUICulture"/>.</summary>
+        /// <see cref="CaptureStartupUICulture"/>. The box has no display
+        /// language, so this is the first browser's (BoxCore), which
+        /// <see cref="TakeDisplayLanguage"/> sets as that browser opens the
+        /// page.</summary>
         public static System.Globalization.CultureInfo StartupUICulture { get; private set; }
 
         internal static void CaptureStartupUICulture() => StartupUICulture = System.Threading.Thread.CurrentThread.CurrentUICulture;
+
+        internal static void TakeDisplayLanguage(System.Globalization.CultureInfo culture) => StartupUICulture = culture;
 
         /// <summary>The command line's switches (App.xaml.cs 209), which
         /// App reads at its start (359). The box's PadForge starts with

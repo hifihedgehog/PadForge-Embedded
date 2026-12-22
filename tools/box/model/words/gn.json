@@ -1,0 +1,19 @@
+{
+  "Settings_PollingPickedTag": "O\u00f1eporav\u00f3ma",
+  "Settings_PollingPickedAuto": "O\u00f1eporavo ijeheguiete.",
+  "Settings_PollingPickedAutoOther_Format": "O\u00f1eporavo ijeheguiete: {0}.",
+  "Settings_PollingPickedAgain": "O\u00f1eporavo jey.",
+  "Settings_PollingPickedAgainOther_Format": "O\u00f1eporavo jey: {0}.",
+  "Settings_PollingNoPick": "Ndojeiporav\u00f3i gueteri nivel.",
+  "Settings_PollingPickNow": "Eiporavo ko'\u00e1g\u0303a",
+  "Dashboard_WebPlainLocalOnly": "Ko mba'e'oka a\u00f1oite",
+  "Review_Lead": "Emo\u00f1e'\u1ebd mba'\u00e9pa remoheraku\u00e3ta. Embogue pete\u0129 peh\u1ebd renoh\u1ebd hag\u0303ua, up\u00e9i e\u00f1ongatu. Mba'eve nos\u1ebdi ko mba'e'okagui nde remoheraku\u00e3'\u1ef9ramo.",
+  "PickSound_Subtitle": "\u00d1e'\u1ebdpu ipu control altavoz rupi, t\u00e9r\u00e3 ko mba'e'oka mba'e rupi ndorek\u00f3iramo.",
+  "Extras_Tile_RemoteLink": "Emboguata mando virtual ku\u00e9ra pete\u0129 PCpe.",
+  "Extras_RemoteLink_PairAnother": "Embojoaju pete\u0129 PC",
+  "Extras_RemoteLink_PairHowTo": "Emyendy Remote Link PadForge PC pegua rehe. Ojehechauk\u00e1ta ko'\u00e1pe, ha embojoja pete\u0129 c\u00f3digo mbyky mok\u00f5ive pant\u00e1llape.",
+  "WiiPair_Step2": "Ejoko control ko mba'e'oka yp\u00fdpe hesape omimbipa aja.",
+  "Ds3Pair_Step_Radio": "Olee ko mba'e'oka Bluetooth radio\u2026",
+  "Ds3Pair_Step_Write": "Ohai ko mba'e'oka Bluetooth direcci\u00f3n control-pe\u2026",
+  "Falcon_PickLibrary": "Eiporavo SDK\u2026"
+}

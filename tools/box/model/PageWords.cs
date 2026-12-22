@@ -39,7 +39,8 @@ static class PageWords
         // Strings.ChangeCulture sets the default culture, which a thread
         // reads when it has none of its own. A request's thread can carry an
         // older one from the flow that started the server, so the default
-        // comes first. With no language picked the default is unset, and the
+        // comes first. With no language picked and no browser's recorded
+        // (PageServer.cs, TakeFirstLanguage) the default is unset, and the
         // culture is the one the box started under, as the picker's getter
         // reads it (SettingsViewModel.cs 104-113).
         CultureInfo ui = CultureInfo.DefaultThreadCurrentUICulture ?? CultureInfo.CurrentUICulture;
@@ -62,8 +63,8 @@ static class PageWords
             {
                 if (e.Key is not string key || e.Value is not string text) continue;
                 // The box's words for a key stand in for the language's
-                // own where the box has them (PlatformWords.BoxWord).
-                string own = PlatformWords.BoxWord(key, ui) ?? rm.GetString(key, ui);
+                // own where the box has them (PlatformWords.Of).
+                string own = PlatformWords.Of(key, ui) ?? rm.GetString(key, ui);
                 if (own != null && own != text) words[key] = new[] { Mark(text), own };
             }
         }

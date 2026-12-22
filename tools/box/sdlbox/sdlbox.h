@@ -49,8 +49,15 @@ bool SDL_SetJoystickVirtualButton(SDL_Joystick *joystick, int button, bool down)
 bool SDL_SetJoystickVirtualHat(SDL_Joystick *joystick, int hat, uint8_t value);
 SDL_Joystick *SDL_GetJoystickFromID(SDL_JoystickID id);
 SDL_JoystickID SDL_GetJoystickID(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickVendor(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickProduct(SDL_Joystick *joystick);
 void SDL_LockJoysticks(void);
 void SDL_UnlockJoysticks(void);
+
+/* SDL_properties.h 66 and 341, and SDL_joystick.h 793 */
+typedef uint32_t SDL_PropertiesID;
+bool SDL_SetBooleanProperty(SDL_PropertiesID props, const char *name, bool value);
+#define SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN "SDL.joystick.cap.rumble"
 
 /* SDL_guid.h, SDL_gamepad.h 365 and 486, SDL_stdinc.h 1515 and 2568 */
 typedef struct SDL_GUID
@@ -105,14 +112,38 @@ const char *keep_text(const char *text);
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);
 
-/* The readers: the iCade's (icade.c) and the Namco USIO's (usio.c). start
-   follows SDL_Init, look runs before each update of SDL's joysticks, and
-   stop comes before SDL_Quit. */
+/* The readers: the iCade's (icade.c), the Namco USIO's (usio.c), the one of
+   the vendor USB devices (vendorusb.c), and those declared after them. start
+   follows SDL_Init, look runs before each update of SDL's joysticks, and stop
+   comes before SDL_Quit. */
 void icade_start(void);
 void icade_look(void);
 void icade_stop(void);
 void usio_start(void);
 void usio_look(void);
 void usio_stop(void);
+void vendorusb_start(void);
+void vendorusb_look(void);
+void vendorusb_stop(void);
+/* DJI's remotes: over the network (djinet.c) and on USB (djirc.c), and
+   their hints, SDL_hints.h 3304 and 3331. */
+#define SDL_HINT_JOYSTICK_HIDAPI_DJI_REMOTE "SDL_JOYSTICK_HIDAPI_DJI_REMOTE"
+#define SDL_HINT_JOYSTICK_DJI_REMOTE_TCP_HOSTS "SDL_JOYSTICK_DJI_REMOTE_TCP_HOSTS"
+void djinet_start(void);
+void djinet_look(void);
+void djinet_stop(void);
+void djirc_start(void);
+void djirc_look(void);
+void djirc_stop(void);
+/* The serial controllers' (serial.c), which gives SDL its joysticks itself.
+   The caller of serial_path holds SDL's joystick lock. */
+void serial_start(void);
+void serial_look(void);
+void serial_stop(void);
+const char *serial_path(SDL_JoystickID id);
+/* Konami's P3IO and P4IO (konami.c). */
+void konami_start(void);
+void konami_look(void);
+void konami_stop(void);
 
 #endif

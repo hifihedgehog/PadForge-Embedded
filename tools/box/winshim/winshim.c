@@ -46,6 +46,7 @@
    Win32 error codes go in errno, which .NET reads as the last P/Invoke error
    for a call declared SetLastError on Unix. */
 #define _GNU_SOURCE
+#include <asm/termbits.h>
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -100,8 +101,11 @@ typedef uint16_t WCHAR;
 #define CREATE_WAITABLE_TIMER_MANUAL_RESET 1u
 #define CR_SUCCESS 0x00u
 #define CR_INVALID_POINTER 0x03u
+#define CR_INVALID_FLAG 0x04u
 #define CR_NO_SUCH_DEVNODE 0x0Du
+#define CR_FAILURE 0x13u
 #define CR_BUFFER_SMALL 0x1Au
+#define CR_NO_SUCH_DEVICE_INTERFACE 0x37u
 #define WIN_LOCAL_SYSTEM_SID 22
 #define WIN_BUILTIN_ADMINISTRATORS_SID 26
 #define FILETIME_UNIX_EPOCH 116444736000000000LL /* 100 ns units from 1601 to 1970 */
@@ -736,10 +740,18 @@ EXPORT BOOL ConvertStringSecurityDescriptorToSecurityDescriptorW(const WCHAR *te
     return 1;
 }
 
+/* The owner of an object this library made. A handle that is a descriptor,
+   as .NET's own pipes and files are on Linux, is none of them, so it gets
+   ERROR_INVALID_HANDLE. PadForge asks this of a pipe before it trusts the
+   pipe's server (PipeOwner.cs 82-101), and a handle with no owner read is
+   one it refuses. */
+static int file_fd(HANDLE h);
+
 EXPORT DWORD GetSecurityInfo(HANDLE handle, int type, DWORD info, void **owner, void **group, void **dacl, void **sacl,
                              void **descriptor)
 {
-    (void)handle;
+    if (file_fd(handle) >= 0)
+        return ERROR_INVALID_HANDLE;
     (void)type;
     (void)info;
     static uint8_t acl[8] = { 2, 0, 8, 0, 0, 0, 0, 0 }; /* an empty ACL, revision 2 */
@@ -845,6 +857,31 @@ EXPORT DWORD CM_Get_Device_Interface_ListW(const void *cls, const WCHAR *id, WCH
     return CR_SUCCESS;
 }
 
+/* A property of a device interface. The box has no device interface, and a
+   hidraw node's path names none, so each path gets what Windows 11's
+   cfgmgr32 gives for a path that is no interface: CR_NO_SUCH_DEVICE_INTERFACE
+   (0x37, Wine's include/cfgmgr32.h 99) with the size set to 0 and the type
+   left alone. A null path or size is CR_INVALID_POINTER, a flag
+   CR_INVALID_FLAG and a null key CR_FAILURE, in that order, as Windows
+   checks them. PadForge asks it for a HID collection's instance ID when the
+   collection's release number is 0 (HidCollectionRuntime.cs 185-206), for a
+   lamp array's and an audio device's container (LampArrayBackend.cs and
+   AudioPassthroughService.cs), and each takes a failure as no answer. */
+EXPORT DWORD CM_Get_Device_Interface_PropertyW(const WCHAR *path, const void *key, uint32_t *type, uint8_t *buffer,
+                                               uint32_t *size, DWORD flags)
+{
+    (void)type;
+    (void)buffer;
+    if (!path || !size)
+        return CR_INVALID_POINTER;
+    if (flags)
+        return CR_INVALID_FLAG;
+    if (!key)
+        return CR_FAILURE;
+    size[0] = 0;
+    return CR_NO_SUCH_DEVICE_INTERFACE;
+}
+
 /* The poll loop's clock and timer, for PadForge's InputManager
    (InputManager.cs 2306-2325 and 2755-2770). SetWaitableTimerEx arms the timer
    as SetWaitableTimer does. The loop passes no wake context and a tolerable
@@ -894,13 +931,15 @@ EXPORT DWORD SetThreadExecutionState(DWORD flags)
    path of a keyboard or mouse that Raw Input lists opens, for the reader's
    HidD_GetAttributes and HidD_GetProductString (open_device_path, below). A
    hidraw node's path, or an input event node's, opens that HID device's
-   hidraw node (open_hid_path, below). A file or folder named by its Linux
-   path opens for reading (open_file_path, below). Every other open fails
+   hidraw node (open_hid_path, below). A COM port's name opens the serial
+   port it stands for (open_port_path, below). A file or folder named by its
+   Linux path opens for reading (open_file_path, below). Every other open fails
    with ERROR_FILE_NOT_FOUND, the answer HidHideController gives for a PC
    with no HidHide, whose control device is not there (lines 419-423). */
 static HANDLE open_device_path(const WCHAR *name);
 static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken);
 static HANDLE open_file_path(const WCHAR *name, DWORD access, DWORD disposition, DWORD flags);
+static HANDLE open_port_path(const WCHAR *name, int *taken);
 
 EXPORT HANDLE CreateFileW(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
                           DWORD flags, HANDLE template_file)
@@ -913,6 +952,9 @@ EXPORT HANDLE CreateFileW(const WCHAR *name, DWORD access, DWORD share, void *se
         return h;
     int taken;
     h = open_hid_path(name, access, &taken);
+    if (taken)
+        return h;
+    h = open_port_path(name, &taken);
     if (taken)
         return h;
     return open_file_path(name, access, disposition, flags);
@@ -1186,10 +1228,19 @@ EXPORT BOOL SetFileInformationByHandle(HANDLE h, int info_class, const void *inf
    and the others that look for a Windows device interface). The box has no
    Windows device tree: SetupDiGetClassDevsW returns a device set with nothing
    in it, and both enumerations end at once with ERROR_NO_MORE_ITEMS, as
-   Windows answers when no device of the class is present. Every set is the
-   same empty set, so destroying one frees nothing. HidD_GetHidGuid answers
+   Windows answers when no device of the class is present. Every such set is
+   the same empty set, so destroying one frees nothing. The serial ports'
+   class is the exception (the serial ports, below). HidD_GetHidGuid answers
    the HID interface class, 4d1e55b2-f16f-11cf-88cb-001111000030
-   (HIDMaestro DeviceManager.cs 396). */
+   (HIDMaestro DeviceManager.cs 396).
+
+   Pens are the exception. PadForge finds a pen tablet by walking the HID
+   interface class (TabletNative.cs 83-117) and matches Raw Input's name of a
+   report to the path the walk gave (WindowsTabletReader.cs 341-351), so the
+   class's set holds the pens' collections, page 0x0D usages 1 and 2, under
+   their Raw Input names (pen_collections). Everything else on hidraw reaches
+   PadForge another way and stays out: a walk that looks for one device by its
+   ids would find it twice. */
 #define ERROR_NO_MORE_ITEMS 259
 
 typedef struct
@@ -1199,52 +1250,259 @@ typedef struct
     uint8_t data4[8];
 } GUID;
 
+/* SP_DEVICE_INTERFACE_DATA and SP_DEVINFO_DATA (setupapi.h), 32 bytes each.
+   Reserved holds the device's place in its set, from 1. */
+typedef struct
+{
+    uint32_t cbSize;
+    GUID InterfaceClassGuid;
+    uint32_t Flags;
+    uintptr_t Reserved;
+} SP_DEVICE_INTERFACE_DATA;
+
+typedef struct
+{
+    uint32_t cbSize;
+    GUID ClassGuid;
+    uint32_t DevInst;
+    uintptr_t Reserved;
+} SP_DEVINFO_DATA;
+
+#define DIGCF_DEVICEINTERFACE 0x10
+#define SPINT_ACTIVE 1
+#define ERROR_INVALID_USER_BUFFER 1784
+
+struct device_set
+{
+    struct device_set *next;
+    uint32_t count;
+    WCHAR *path[]; /* interface paths */
+};
+
 static const char empty_device_set = 0;
+static const GUID hid_interface = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
+/* The setup class of a HID device (GUID_DEVCLASS_HIDCLASS, devguid.h). */
+static const GUID hid_class = { 0x745a17a0, 0x74d3, 0x11d0, { 0xb6, 0xfe, 0x00, 0xa0, 0xc9, 0x0f, 0x57, 0xda } };
+static struct device_set *device_sets;
+static pthread_mutex_t device_sets_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct device_set *pen_collections(void);
+static size_t wide_len(const WCHAR *s);
+
+/* Caller holds device_sets_lock. */
+static struct device_set *find_device_set(HANDLE set)
+{
+    struct device_set *d = device_sets;
+    while (d && (HANDLE)d != set)
+        d = d->next;
+    return d;
+}
+
+/* The sets of the serial ports' class (the serial ports, below). */
+static HANDLE port_set_new(const GUID *class_guid);
+static int port_set_has(HANDLE set);
+static BOOL port_set_enum(HANDLE set, DWORD index, void *device);
+static int port_set_free(HANDLE set);
+static BOOL port_instance_id(HANDLE set, const SP_DEVINFO_DATA *data, WCHAR *id, DWORD size, DWORD *required);
 
 EXPORT HANDLE SetupDiGetClassDevsW(const GUID *class_guid, const WCHAR *enumerator, HANDLE parent, DWORD flags)
 {
-    (void)class_guid;
     (void)enumerator;
     (void)parent;
-    (void)flags;
+    HANDLE ports = port_set_new(class_guid);
+    if (ports) {
+        errno = 0;
+        return ports;
+    }
+    struct device_set *d = NULL;
+    if (class_guid && (flags & DIGCF_DEVICEINTERFACE) && !memcmp(class_guid, &hid_interface, sizeof hid_interface))
+        d = pen_collections();
+    if (d) {
+        pthread_mutex_lock(&device_sets_lock);
+        d->next = device_sets;
+        device_sets = d;
+        pthread_mutex_unlock(&device_sets_lock);
+    }
     errno = 0;
-    return (HANDLE)&empty_device_set;
+    return d ? (HANDLE)d : (HANDLE)&empty_device_set;
 }
 
+/* The place in SET, from 1, that entry INDEX of an enumeration has, or 0
+   with errno set. */
+static uint32_t device_at(HANDLE set, DWORD index)
+{
+    pthread_mutex_lock(&device_sets_lock);
+    const struct device_set *d = find_device_set(set);
+    uint32_t at = d && index < d->count ? index + 1 : 0;
+    int known = d || set == (HANDLE)&empty_device_set;
+    pthread_mutex_unlock(&device_sets_lock);
+    errno = at ? 0 : known ? ERROR_NO_MORE_ITEMS : ERROR_INVALID_HANDLE;
+    return at;
+}
+
+static void fill_device(SP_DEVINFO_DATA *device, uint32_t at)
+{
+    device->ClassGuid = hid_class;
+    device->DevInst = at;
+    device->Reserved = at;
+}
+
+/* With DEVICE the enumeration is of that device's own interfaces, and each
+   device here has one. */
 EXPORT BOOL SetupDiEnumDeviceInterfaces(HANDLE set, void *device, const GUID *interface_guid, DWORD index,
                                         void *interface_data)
 {
-    (void)device;
-    (void)interface_guid;
-    (void)index;
-    (void)interface_data;
-    errno = set == (HANDLE)&empty_device_set ? ERROR_NO_MORE_ITEMS : ERROR_INVALID_HANDLE;
-    return 0;
-}
-
-EXPORT BOOL SetupDiEnumDeviceInfo(HANDLE set, DWORD index, void *device)
-{
-    (void)index;
-    (void)device;
-    errno = set == (HANDLE)&empty_device_set ? ERROR_NO_MORE_ITEMS : ERROR_INVALID_HANDLE;
-    return 0;
-}
-
-EXPORT BOOL SetupDiDestroyDeviceInfoList(HANDLE set)
-{
-    if (set != (HANDLE)&empty_device_set) {
-        errno = ERROR_INVALID_HANDLE;
+    if (port_set_has(set)) { /* a port is found by its class, and has no interface here */
+        errno = ERROR_NO_MORE_ITEMS;
         return 0;
     }
+    SP_DEVICE_INTERFACE_DATA *data = interface_data;
+    const SP_DEVINFO_DATA *of = device;
+    uint32_t at = device_at(set, !of ? index : index ? UINT32_MAX : (uint32_t)of->Reserved - 1);
+    if (!at)
+        return 0;
+    if (!data || data->cbSize != sizeof *data) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (!interface_guid || memcmp(interface_guid, &hid_interface, sizeof hid_interface)) {
+        errno = ERROR_NO_MORE_ITEMS;
+        return 0;
+    }
+    data->InterfaceClassGuid = hid_interface;
+    data->Flags = SPINT_ACTIVE;
+    data->Reserved = at;
     errno = 0;
     return 1;
 }
 
+EXPORT BOOL SetupDiEnumDeviceInfo(HANDLE set, DWORD index, void *device)
+{
+    if (port_set_has(set))
+        return port_set_enum(set, index, device);
+    SP_DEVINFO_DATA *data = device;
+    uint32_t at = device_at(set, index);
+    if (!at)
+        return 0;
+    if (!data || data->cbSize != sizeof *data) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    fill_device(data, at);
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL SetupDiDestroyDeviceInfoList(HANDLE set)
+{
+    if (set == (HANDLE)&empty_device_set || port_set_free(set)) {
+        errno = 0;
+        return 1;
+    }
+    pthread_mutex_lock(&device_sets_lock);
+    struct device_set *d = find_device_set(set);
+    for (struct device_set **p = &device_sets; d && *p; p = &(*p)->next)
+        if (*p == d) {
+            (*p) = d->next;
+            break;
+        }
+    pthread_mutex_unlock(&device_sets_lock);
+    if (!d) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    for (uint32_t i = 0; i < d->count; i++)
+        free(d->path[i]);
+    free(d);
+    errno = 0;
+    return 1;
+}
+
+/* The path of the interface at place AT of SET, or NULL with errno set. The
+   caller frees it. */
+static WCHAR *device_path_at(HANDLE set, uintptr_t at)
+{
+    pthread_mutex_lock(&device_sets_lock);
+    const struct device_set *d = find_device_set(set);
+    int known = d || set == (HANDLE)&empty_device_set;
+    const WCHAR *path = d && at && at <= d->count ? d->path[at - 1] : NULL;
+    size_t bytes = path ? (wide_len(path) + 1) * sizeof(WCHAR) : 0;
+    WCHAR *copy = path ? malloc(bytes) : NULL;
+    if (copy)
+        memcpy(copy, path, bytes);
+    pthread_mutex_unlock(&device_sets_lock);
+    if (!copy)
+        errno = !known ? ERROR_INVALID_HANDLE : path ? ERROR_NOT_ENOUGH_MEMORY : ERROR_INVALID_PARAMETER;
+    return copy;
+}
+
+/* DETAIL is SP_DEVICE_INTERFACE_DETAIL_DATA_W: its size, which a 64-bit
+   caller sets to 8, then the path at byte 4. A caller asks first with no
+   buffer for the length, which fails with ERROR_INSUFFICIENT_BUFFER and
+   gives it, and names the device in either call (Wine's devinst.c
+   2726-2781). */
+EXPORT BOOL SetupDiGetDeviceInterfaceDetailW(HANDLE set, const SP_DEVICE_INTERFACE_DATA *interface_data,
+                                             void *detail, DWORD size, DWORD *required, SP_DEVINFO_DATA *device)
+{
+    if (!interface_data || interface_data->cbSize != sizeof *interface_data) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (detail ? *(const uint32_t *)detail != 8 : size != 0) {
+        errno = ERROR_INVALID_USER_BUFFER;
+        return 0;
+    }
+    WCHAR *path = device_path_at(set, interface_data->Reserved);
+    if (!path)
+        return 0;
+    DWORD bytes = (DWORD)((wide_len(path) + 1) * sizeof(WCHAR));
+    if (required)
+        required[0] = 4 + bytes;
+    if (device && device->cbSize == sizeof *device)
+        fill_device(device, (uint32_t)interface_data->Reserved);
+    int fits = detail && size >= 4 + bytes;
+    if (fits)
+        memcpy((char *)detail + 4, path, bytes);
+    free(path);
+    errno = fits ? 0 : ERROR_INSUFFICIENT_BUFFER;
+    return fits;
+}
+
+/* A device's instance ID is its interface path less the prefix and the
+   interface class, with a backslash for each number sign:
+   HID\VID_x&PID_y\instance. A serial port's is its own. */
+EXPORT BOOL SetupDiGetDeviceInstanceIdW(HANDLE set, const SP_DEVINFO_DATA *device, WCHAR *id, DWORD size,
+                                        DWORD *required)
+{
+    if (port_set_has(set))
+        return port_instance_id(set, device, id, size, required);
+    if (!device || device->cbSize != sizeof *device) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    WCHAR *path = device_path_at(set, device->Reserved);
+    if (!path)
+        return 0;
+    size_t length = wide_len(path);
+    while (length > 4 && path[length - 1] != '#')
+        length--;
+    length = length > 5 ? length - 5 : 0; /* less the prefix and the last sign */
+    int fits = id && size > length;
+    if (fits) {
+        for (size_t i = 0; i < length; i++)
+            id[i] = path[4 + i] == '#' ? '\\' : path[4 + i];
+        id[length] = 0;
+    }
+    free(path);
+    if (required)
+        required[0] = (DWORD)length + 1;
+    errno = fits ? 0 : ERROR_INSUFFICIENT_BUFFER;
+    return fits;
+}
+
 EXPORT void HidD_GetHidGuid(GUID *guid)
 {
-    static const GUID hid = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
     if (guid)
-        *guid = hid;
+        guid[0] = hid_interface;
 }
 
 /* Modules, for the Engine's raw input readers (RawInputListener.cs 1619-1650,
@@ -1667,14 +1925,13 @@ EXPORT BOOL GetCursorPos(POINT *point)
    TranslateMessage translates nothing, since the box posts no WM_KEYDOWN,
    and DefWindowProcW returns 0.
 
-   Raw Input lists keyboards and mice only. A Consumer Control collection, a
-   touchpad, a pen or a touchscreen needs a HID collection's preparsed data
-   (RIM_TYPEHID), which evdev does not give, so none is listed and the
-   touchpad and tablet readers find nothing. No WM_INPUT_DEVICE_CHANGE is
-   sent: Wine sends it only for a usage registered with RIDEV_DEVNOTIFY
-   (rawinput.c 603-625 and 648, queue.c 2138), the Engine registers its
-   keyboards and mice without it, and no HID collection is listed for the
-   usages that carry it. The Engine reads the lists in full on its first
+   Raw Input lists the keyboards and mice from evdev and the other HID
+   collections, media keys, precision touchpads and pens among them, from
+   hidraw ("Raw Input: the HID collections", below).
+   WM_INPUT_DEVICE_CHANGE goes to a usage registered with RIDEV_DEVNOTIFY,
+   as Wine sends it (rawinput.c 603-625 and 648, queue.c 2138). The Engine
+   registers its keyboards and mice without it and those HID collections
+   with it. The Engine reads the lists in full on its first
    pass and after each device change its main window hears, and otherwise
    reads the handles every 15 s and the lists again when those moved
    (InputManager.Step1.UpdateDevices.cs 128-150, 179-215 and 555-571,
@@ -1687,6 +1944,7 @@ EXPORT BOOL GetCursorPos(POINT *point)
    box grabs its keyboards and mice (SetWindowsHookExW). */
 
 #define WM_QUIT 0x0012u
+#define WM_INPUT_DEVICE_CHANGE 0x00FEu
 #define WM_INPUT 0x00FFu
 #define WM_KEYDOWN 0x0100u
 #define WM_KEYUP 0x0101u
@@ -1719,9 +1977,13 @@ EXPORT BOOL GetCursorPos(POINT *point)
 #define HWND_MESSAGE ((HANDLE)(intptr_t)-3)
 #define RIM_TYPEMOUSE 0u
 #define RIM_TYPEKEYBOARD 1u
+#define RIM_TYPEHID 2u
 #define RIM_INPUTSINK 1
 #define RIDEV_REMOVE 0x1u
 #define RIDEV_INPUTSINK 0x100u
+#define RIDEV_DEVNOTIFY 0x2000u
+#define GIDC_ARRIVAL 1
+#define GIDC_REMOVAL 2
 #define RID_INPUT 0x10000003u
 #define RID_HEADER 0x10000005u
 #define RIDI_PREPARSEDDATA 0x20000005u
@@ -1841,6 +2103,11 @@ typedef struct
             uint32_t dwType, dwSubType, dwKeyboardMode, dwNumberOfFunctionKeys, dwNumberOfIndicators,
                 dwNumberOfKeysTotal;
         } keyboard;
+        struct
+        {
+            uint32_t dwVendorId, dwProductId, dwVersionNumber;
+            uint16_t usUsagePage, usUsage;
+        } hid;
     } u;
 } RID_DEVICE_INFO;
 
@@ -1898,6 +2165,8 @@ struct record
         RAWKEYBOARD keyboard;
         RAWMOUSE mouse;
     } data;
+    uint32_t hid_size; /* a RIM_TYPEHID record's report, which follows */
+    uint8_t hid[];
 };
 
 struct qmsg
@@ -1965,7 +2234,8 @@ struct hookcall
     int abandoned; /* its caller stopped waiting, so the hook's thread frees it */
 };
 
-/* One evdev node: a keyboard, a mouse or both. */
+/* One evdev node: a keyboard, a mouse, both, or a precision touchpad. */
+struct pad;
 struct node
 {
     struct node *next;
@@ -1987,6 +2257,7 @@ struct node
     int no_mirror;         /* the copy could not be made, so it is not tried again */
     int grabbed, draining; /* the grab, and the read of what came before it */
     uint8_t mirror_keys[KEY_CNT / 8]; /* the keys the copy has down */
+    struct pad *pad;       /* a precision touchpad's pointer, or NULL */
 };
 
 static pthread_mutex_t ui = PTHREAD_MUTEX_INITIALIZER;
@@ -1995,6 +2266,16 @@ static struct window *windows;
 static struct queue *queues;
 static struct notice *notices;
 static struct node *nodes; /* in the order they were found */
+/* The hidraw nodes and their collections ("Raw Input: the HID
+   collections", below). */
+struct hidnode;
+struct rawhid;
+static struct hidnode *hidnodes;
+static struct rawhid *find_collection(HANDLE handle, struct hidnode **node);
+static uint32_t list_collections(RAWINPUTDEVICELIST *list, uint32_t at, uint32_t room);
+static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uint32_t have);
+static void announce_collections(const RAWINPUTDEVICE *registration);
+static int collection_node(const WCHAR *path, char *node, size_t size);
 static uintptr_t next_hwnd = 0x100010;
 static uintptr_t next_device = 0x10001;
 static uint64_t next_node = 1;
@@ -2462,8 +2743,9 @@ EXPORT intptr_t DefWindowProcW(HANDLE hwnd, uint32_t message, intptr_t wparam, i
 }
 
 /* RegisterDeviceNotificationW, for the tablet reader (WindowsTabletReader.cs
-   271): a handle that is never notified, since no device interface is ever
-   listed (SetupDiGetClassDevsW's set is empty). */
+   271): a handle that is never notified. The reader registers its usages
+   with RIDEV_DEVNOTIFY too (268 and 381), and hears of a pen that comes or
+   leaves through WM_INPUT_DEVICE_CHANGE (309-322). */
 EXPORT HANDLE RegisterDeviceNotificationW(HANDLE recipient, const void *filter, DWORD flags)
 {
     (void)recipient;
@@ -2819,24 +3101,32 @@ EXPORT BOOL RegisterRawInputDevices(const RAWINPUTDEVICE *devices, uint32_t coun
             errno = ERROR_NOT_ENOUGH_MEMORY;
             return 0;
         }
+        if (devices[i].dwFlags & RIDEV_DEVNOTIFY)
+            announce_collections(&devices[i]);
     }
+    /* The reader opens the hidraw nodes a registration reads (sync_hid). */
+    wake_reader();
     pthread_mutex_unlock(&ui);
     errno = 0;
     return 1;
 }
 
-/* Caller holds ui. Posts the record to the window that usage 6 (keyboard)
-   or 2 (mouse) of page 1 is registered to with RIDEV_INPUTSINK, or frees
-   it. */
-static void deliver(struct record *r, uint16_t usage)
+/* Caller holds ui. The registration of a usage, or NULL. */
+static const RAWINPUTDEVICE *registered(uint16_t page, uint16_t usage)
 {
-    struct window *w = NULL;
     for (unsigned i = 0; i < registration_count; i++)
-        if (registrations[i].usUsagePage == 1 && registrations[i].usUsage == usage) {
-            if (registrations[i].dwFlags & RIDEV_INPUTSINK)
-                w = find_window(registrations[i].hwndTarget);
-            break;
-        }
+        if (registrations[i].usUsagePage == page && registrations[i].usUsage == usage)
+            return &registrations[i];
+    return NULL;
+}
+
+/* Caller holds ui. Posts the record to the window its usage, 6 (keyboard)
+   or 2 (mouse) of page 1 or a HID collection's, is registered to with
+   RIDEV_INPUTSINK, or frees it. */
+static void deliver(struct record *r, uint16_t page, uint16_t usage)
+{
+    const RAWINPUTDEVICE *to = registered(page, usage);
+    struct window *w = to && (to->dwFlags & RIDEV_INPUTSINK) ? find_window(to->hwndTarget) : NULL;
     if (!w) {
         free(r);
         return;
@@ -2852,7 +3142,9 @@ static void deliver(struct record *r, uint16_t usage)
    (rawinput.c 494-566): the header size must be RAWINPUTHEADER's, no buffer
    asks the size, and a short one fails with ERROR_INSUFFICIENT_BUFFER. The
    header's wParam is 0, as Wine's raw records carry it (queue.c 2000 and
-   2044). */
+   2044). A HID collection's body is a RAWHID: the size of one report, the
+   count, which is 1, and the report's bytes (rawinput.c 547-553,
+   dlls/hidclass.sys/device.c 219-295). */
 EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uint32_t *size, uint32_t header_size)
 {
     pthread_mutex_lock(&ui);
@@ -2867,7 +3159,10 @@ EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uin
     else if (!size)
         error = ERROR_NOACCESS;
     else {
-        uint32_t body = r->type == RIM_TYPEKEYBOARD ? sizeof(RAWKEYBOARD) : sizeof(RAWMOUSE);
+        uint32_t rawhid[2] = { r->hid_size, 1 };
+        uint32_t body = r->type == RIM_TYPEKEYBOARD ? sizeof(RAWKEYBOARD)
+                        : r->type == RIM_TYPEMOUSE  ? sizeof(RAWMOUSE)
+                                                    : (uint32_t)sizeof rawhid + r->hid_size;
         uint32_t want = sizeof(RAWINPUTHEADER) + (command == RID_INPUT ? body : 0);
         if (!data) {
             *size = want;
@@ -2876,8 +3171,12 @@ EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uin
         } else {
             RAWINPUTHEADER h = { r->type, sizeof(RAWINPUTHEADER) + body, r->device, 0 };
             memcpy(data, &h, sizeof h);
-            if (command == RID_INPUT)
+            if (command == RID_INPUT && r->type != RIM_TYPEHID) {
                 memcpy((uint8_t *)data + sizeof h, &r->data, body);
+            } else if (command == RID_INPUT) {
+                memcpy((uint8_t *)data + sizeof h, rawhid, sizeof rawhid);
+                memcpy((uint8_t *)data + sizeof h + sizeof rawhid, r->hid, r->hid_size);
+            }
             result = command == RID_INPUT ? h.dwSize : sizeof h;
         }
     }
@@ -2887,8 +3186,8 @@ EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uin
 }
 
 /* GetRawInputDeviceList, as Wine's (rawinput.c 327-371), with the mice
-   before the keyboards, the order Wine finds them in (rawinput.c
-   303-304). */
+   first, then the keyboards, then the other HID collections, the order Wine
+   finds them in (rawinput.c 303-305). */
 EXPORT uint32_t GetRawInputDeviceList(RAWINPUTDEVICELIST *list, uint32_t *count, uint32_t size)
 {
     if (size != sizeof(RAWINPUTDEVICELIST)) {
@@ -2912,6 +3211,7 @@ EXPORT uint32_t GetRawInputDeviceList(RAWINPUTDEVICELIST *list, uint32_t *count,
             }
             n++;
         }
+    n = list_collections(list, n, list ? *count : 0);
     pthread_mutex_unlock(&ui);
     if (!list) {
         *count = n;
@@ -2947,7 +3247,8 @@ static struct node *find_device(HANDLE handle, int *mouse)
 /* GetRawInputDeviceInfoW, as Wine's (rawinput.c 379-449): a name's length
    counts characters and its null, and the device information is Wine's for
    every keyboard and every mouse (rawinput.c 74-75). A keyboard or a mouse
-   has no preparsed data. */
+   has no preparsed data. Another HID collection has its ids and usage and
+   its preparsed data (collection_info). */
 EXPORT uint32_t GetRawInputDeviceInfoW(HANDLE handle, uint32_t command, void *data, uint32_t *size)
 {
     if (!size) {
@@ -2962,13 +3263,16 @@ EXPORT uint32_t GetRawInputDeviceInfoW(HANDLE handle, uint32_t command, void *da
     pthread_mutex_lock(&ui);
     int mouse = 0;
     struct node *d = find_device(handle, &mouse);
-    if (!d) {
+    int collection = !d && find_collection(handle, NULL);
+    if (!d && !collection) {
         pthread_mutex_unlock(&ui);
         errno = ERROR_INVALID_HANDLE;
         return (uint32_t)-1;
     }
     uint32_t have = *size, len = 0;
-    if (command == RIDI_DEVICENAME) {
+    if (collection) {
+        len = collection_info(handle, command, data, have);
+    } else if (command == RIDI_DEVICENAME) {
         const WCHAR *path = mouse ? d->mouse_path : d->keyboard_path;
         len = (uint32_t)wide_len(path) + 1;
         if (data && len <= have)
@@ -3026,7 +3330,8 @@ EXPORT int16_t GetAsyncKeyState(int key)
    shim's own (device_path, below), which only the node list maps back to a
    node. Writes /dev/input/ and the node's name for the keyboard or mouse
    whose path, as GetRawInputDeviceInfoW gives it, equals PATH, found as
-   open_device_path finds it. Returns the length written without its null,
+   open_device_path finds it, or the hidraw node of another HID collection.
+   Returns the length written without its null,
    or 0 when no node has the path (ERROR_FILE_NOT_FOUND) or the name does
    not fit (ERROR_INSUFFICIENT_BUFFER, with nothing written). Windows has no
    such call. */
@@ -3042,6 +3347,8 @@ EXPORT DWORD BoxRawInputNode(const WCHAR *path, char *node, DWORD size)
     for (struct node *d = nodes; d && !found[0]; d = d->next)
         if ((d->keyboard && wide_equal(d->keyboard_path, path)) || (d->mouse && wide_equal(d->mouse_path, path)))
             snprintf(found, sizeof found, "/dev/input/%s", d->name);
+    if (!found[0])
+        collection_node(path, found, sizeof found);
     pthread_mutex_unlock(&ui);
     if (!found[0]) {
         node[0] = 0;
@@ -3476,7 +3783,67 @@ static int parse_layout(const uint8_t *d, size_t n, struct hid_layout *l)
     return 0;
 }
 
-/* The node's report descriptor, read and parsed. HIDIOCGRDESC takes at
+/* The bytes of the item at d with n bytes left, or 0 when it is cut short.
+   A long item has its data's size in its second byte (HID 1.11, Short Items
+   and Long Items in 6.2.2). */
+static size_t item_bytes(const uint8_t *d, size_t n)
+{
+    static const uint8_t data[4] = { 0, 1, 2, 4 };
+    size_t size = d[0] == 0xFE ? (n > 1 ? 3 + (size_t)d[1] : 0) : 1 + (size_t)data[d[0] & 3];
+    return size <= n ? size : 0;
+}
+
+/* Cuts a descriptor down, in place, to its top-level collection NUMBER,
+   from 1: the global items before it, which hold until they are changed
+   (HID 1.11, Global Items in 6.2.2), and then the collection with the
+   usage before it. Windows gives each top-level collection its own device,
+   whose preparsed data and report lengths cover that collection alone
+   (windows-driver-docs, hid/top-level-collections.md), and a hidraw node
+   holds them all. Returns the new length, or 0 when there is no such
+   collection. */
+static size_t cut_collection(uint8_t *d, size_t n, int number)
+{
+    size_t start = 0, out = 0;
+    int open = 0, at = 0;
+    for (size_t i = 0, size; i < n; i += size) {
+        size = item_bytes(d + i, n - i);
+        if (!size)
+            return 0;
+        int tag = d[i] & 0xFC;
+        if (tag == 0xA0)
+            open++;
+        if (tag != 0xC0 || !open || --open)
+            continue;
+        size_t end = i + size;
+        if (++at == number) {
+            memmove(d + out, d + start, end - start);
+            return out + end - start;
+        }
+        for (size_t k = start, item; k < end; k += item) {
+            item = item_bytes(d + k, end - k);
+            if ((d[k] & 0x0C) == 0x04) {
+                memmove(d + out, d + k, item);
+                out += item;
+            }
+        }
+        start = end;
+    }
+    return 0;
+}
+
+/* The top-level collection a hidraw node's handle was opened for by its
+   Raw Input name (open_collection_path), from 1, or 0 for a handle to the
+   whole node. The number is the open file's F_SETSIG signal, which goes with
+   the file and needs no list to keep in step with closes. It is sent only
+   to a file set for O_ASYNC (fcntl(2), F_SETSIG), which none here is. */
+static int opened_collection(int fd)
+{
+    int number = fcntl(fd, F_GETSIG);
+    return number > 0 ? number : 0;
+}
+
+/* The node's report descriptor, or the part of it for the handle's
+   collection, read and parsed. HIDIOCGRDESC takes at
    most HID_MAX_DESCRIPTOR_SIZE - 1 bytes (drivers/hid/hidraw.c 408-426).
    Returns 0, or -1 with errno set to a Win32 error. */
 static int read_layout(int fd, struct hid_layout *l)
@@ -3498,7 +3865,8 @@ static int read_layout(int fd, struct hid_layout *l)
         errno = hid_error(e);
         return -1;
     }
-    int bad = parse_layout(d->value, d->size, l);
+    int number = opened_collection(fd);
+    int bad = parse_layout(d->value, number ? cut_collection(d->value, d->size, number) : d->size, l);
     free(d);
     if (bad) {
         errno = ERROR_GEN_FAILURE;
@@ -3770,13 +4138,20 @@ static int pending_wait(int fd, OVERLAPPED *ov, DWORD ms)
    thread. With no OVERLAPPED the call waits for a report, and CancelIoEx
    from another thread ends that wait, as the headset jack watch uses it
    (AudioPassthroughService.cs 1086-1103 and 5755-5772). ReadFile serves
-   hidraw nodes only. */
+   hidraw nodes, and the serial ports CreateFileW opened (port_read, below). */
+static int port_fd(HANDLE h);
+static BOOL port_read(int fd, void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov);
+static BOOL port_write(int fd, const void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov);
+
 EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count, OVERLAPPED *ov)
 {
     if (read_count)
         read_count[0] = 0;
     int fd = hid_fd(file);
     if (fd < 0) {
+        fd = port_fd(file);
+        if (fd >= 0)
+            return port_read(fd, buffer, length, read_count, ov);
         errno = ERROR_INVALID_HANDLE;
         return 0;
     }
@@ -4041,13 +4416,17 @@ EXPORT BOOL HidD_FlushQueue(HANDLE file)
    ERROR_INVALID_PARAMETER, the report goes out at its own length, and the
    count is that length. A report with no ID goes to hidraw with 0 in byte
    0, which the kernel does not send (drivers/hid/usbhid/hid-core.c,
-   usbhid_output_report). The write ends within the call. */
+   usbhid_output_report). The write ends within the call. A serial port's
+   write is port_write's (below). */
 EXPORT BOOL WriteFile(HANDLE file, const void *buffer, DWORD length, DWORD *written, OVERLAPPED *ov)
 {
     if (written)
         written[0] = 0;
     int fd = hid_fd(file);
     if (fd < 0) {
+        fd = port_fd(file);
+        if (fd >= 0)
+            return port_write(fd, buffer, length, written, ov);
         errno = ERROR_INVALID_HANDLE;
         return 0;
     }
@@ -4270,19 +4649,20 @@ EXPORT BOOL DeviceIoControl(HANDLE file, DWORD code, void *in, DWORD in_length, 
 /* HidD_GetPreparsedData, HidP_GetCaps and HidD_FreePreparsedData. The
    preparsed data is the box's own: the caps read from the node's
    descriptor behind Wine's magic (dlls/hidparse.sys/main.c 448), which
-   HidP_GetCaps checks as Wine's does (dlls/hid/hidp.c 176). It holds
-   the descriptor's caps too, which HidP_GetValueCaps and
-   HidP_InitializeReportForID read (below). */
-struct hid_caps;
-static struct hid_caps *read_caps(int fd);
-static void free_caps(struct hid_caps *c);
-
+   HidP_GetCaps checks as Wine's does (dlls/hid/hidp.c 176). It is one
+   block that points at nothing outside itself, as Windows' is, so a copy
+   of its size bytes works as the original does. The descriptor's caps
+   (struct hid_cap below) follow the header, the input ones first, then
+   the output and the feature ones. */
 struct preparsed
 {
     char magic[8];
+    uint32_t size;
     HIDP_CAPS caps;
-    struct hid_caps *all;
+    uint32_t first[3], count[3]; /* each report type's caps */
 };
+
+static struct preparsed *read_preparsed(int fd);
 
 EXPORT BOOL HidD_GetPreparsedData(HANDLE file, void **data)
 {
@@ -4291,46 +4671,9 @@ EXPORT BOOL HidD_GetPreparsedData(HANDLE file, void **data)
         errno = fd < 0 ? ERROR_INVALID_HANDLE : ERROR_NOACCESS;
         return 0;
     }
-    struct hid_layout *l = malloc(sizeof *l);
-    struct preparsed *p = calloc(1, sizeof *p);
-    if (!l || !p) {
-        free(l);
-        free(p);
-        errno = ERROR_NOT_ENOUGH_MEMORY;
+    struct preparsed *p = read_preparsed(fd);
+    if (!p)
         return 0;
-    }
-    if (read_layout(fd, l) != 0) {
-        int e = errno;
-        free(l);
-        free(p);
-        errno = e;
-        return 0;
-    }
-    p->all = read_caps(fd);
-    if (!p->all) {
-        int e = errno;
-        free(l);
-        free(p);
-        errno = e;
-        return 0;
-    }
-    memcpy(p->magic, "HidP KDR", 8);
-    p->caps.Usage = l->usage;
-    p->caps.UsagePage = l->usage_page;
-    p->caps.InputReportByteLength = l->longest[HID_IN];
-    p->caps.OutputReportByteLength = l->longest[HID_OUT];
-    p->caps.FeatureReportByteLength = l->longest[HID_FEATURE];
-    p->caps.NumberLinkCollectionNodes = l->collections;
-    p->caps.NumberInputButtonCaps = l->buttons[HID_IN];
-    p->caps.NumberInputValueCaps = l->values[HID_IN];
-    p->caps.NumberInputDataIndices = l->indices[HID_IN];
-    p->caps.NumberOutputButtonCaps = l->buttons[HID_OUT];
-    p->caps.NumberOutputValueCaps = l->values[HID_OUT];
-    p->caps.NumberOutputDataIndices = l->indices[HID_OUT];
-    p->caps.NumberFeatureButtonCaps = l->buttons[HID_FEATURE];
-    p->caps.NumberFeatureValueCaps = l->values[HID_FEATURE];
-    p->caps.NumberFeatureDataIndices = l->indices[HID_FEATURE];
-    free(l);
     data[0] = p;
     errno = 0;
     return 1;
@@ -4353,13 +4696,12 @@ EXPORT BOOL HidD_FreePreparsedData(void *data)
 {
     if (!is_preparsed(data))
         return 0;
-    free_caps(((struct preparsed *)data)->all);
     memset(data, 0, sizeof(struct preparsed));
     free(data);
     return 1;
 }
 
-/* HidP_GetValueCaps and HidP_InitializeReportForID read the caps that
+/* The HidP_ calls read the caps that
    Wine's parser makes from a descriptor (dlls/hidparse.sys/main.c
    331-416). A main item with a report count makes one cap for each usage
    or usage range before it (401-408). In a variable item the last usage
@@ -4377,16 +4719,26 @@ EXPORT BOOL HidD_FreePreparsedData(void *data)
    (527-530), and the string and designator indices are local items as
    the usages are (206-218 and 604-627). A cap with no usage takes no
    data index and is not kept, since no HidP_ call reads one
-   (dlls/hid/hidp.c 86, 197 and 429). The walk is parse_layout's, over
-   the whole descriptor, and fails where that one fails. */
+   (dlls/hid/hidp.c 86, 197 and 429). A usage has its field in its item
+   at its place among the item's usages, and an array's caps all start
+   where the item starts (Windows' own caps in hidapi's
+   windows/test/data/046D_C534_0080_0001.pp_data, with more set on each
+   cap but an item's last). A report's first item starts after the byte
+   of its ID, and an item with no usage takes its room too. A usage whose
+   item has fewer fields than usages has none, and no call reads or sets
+   it. The walk is parse_layout's, over the whole descriptor, and fails
+   where that one fails. */
 struct hid_cap
 {
     uint16_t page, usage_min, usage_max, bit_field, bit_size, report_count;
     uint16_t link, link_page, link_usage;
     uint16_t string_min, string_max, designator_min, designator_max;
     uint16_t index_min, index_max;
+    uint16_t place; /* in an array, the value of a field that names usage_min */
     uint8_t id, button, range, string_range, designator_range;
+    uint8_t array, more; /* an array of fields over one bit, and that the next cap is the same array's */
     int32_t logical_min, logical_max, physical_min, physical_max, unit, unit_exp;
+    uint32_t bit; /* where its first field starts, counted from the report's byte 0 */
 };
 
 /* A descriptor's caps by report type, in the order Wine keeps them. */
@@ -4445,7 +4797,9 @@ static int parse_caps(const uint8_t *d, size_t n, struct hid_caps *c)
     uint16_t page[256], usage_min[256], usage_max[256];
     uint16_t string_min = 0, string_max = 0, designator_min = 0, designator_max = 0;
     uint16_t nodes = 0, data_count[3] = { 0, 0, 0 };
+    uint32_t bits[3][256];
     struct hid_cap made[256];
+    memset(bits, 0, sizeof bits);
     memset(&g, 0, sizeof g);
     errno = ERROR_GEN_FAILURE;
     for (size_t i = 0; i < n;) {
@@ -4472,6 +4826,11 @@ static int parse_caps(const uint8_t *d, size_t n, struct hid_caps *c)
         case 0x90: /* Output */
         case 0xB0: { /* Feature */
             int t = (prefix & 0xF0) == 0x80 ? HID_IN : (prefix & 0xF0) == 0x90 ? HID_OUT : HID_FEATURE;
+            uint32_t start = bits[t][g.id] ? bits[t][g.id] : 8;
+            uint64_t end = start + (uint64_t)g.size * g.count;
+            if (end > 8u * 0xFFFFu)
+                goto done;
+            bits[t][g.id] = (uint32_t)end;
             if (g.count) {
                 int total = usages ? usages : 1, array = !(value & 2);
                 for (int k = 0; k < total; k++) {
@@ -4488,7 +4847,11 @@ static int parse_caps(const uint8_t *d, size_t n, struct hid_caps *c)
                     cap->index_min = data_count[t];
                     cap->index_max = (uint16_t)(cap->index_min + span);
                     data_count[t] = (uint16_t)(cap->index_max + 1);
-                    cap->report_count = array ? (uint16_t)g.count : k ? 1 : (uint16_t)(g.count - (uint32_t)(total - 1));
+                    uint32_t before = array ? 0 : (uint32_t)u < g.count ? (uint32_t)u : g.count;
+                    cap->bit = start + before * g.size;
+                    cap->report_count = (uint16_t)(array || u == total - 1 ? g.count - before : before < g.count);
+                    cap->array = array && g.size > 1;
+                    cap->place = (uint16_t)(range && !cap->usage_min ? 0 : u + 1);
                     cap->bit_field = (uint16_t)value;
                     cap->bit_size = (uint16_t)g.size;
                     cap->id = (uint8_t)g.id;
@@ -4510,9 +4873,14 @@ static int parse_caps(const uint8_t *d, size_t n, struct hid_caps *c)
                     cap->unit = g.unit;
                     cap->unit_exp = g.unit_exp;
                 }
-                for (int k = 0; k < total; k++)
-                    if ((made[k].usage_min || made[k].usage_max) && add_cap(c, t, &made[k]) != 0)
+                for (int k = 0, kept = 0; k < total; k++) {
+                    if (!made[k].usage_min && !made[k].usage_max)
+                        continue;
+                    if (kept++ && made[k].array)
+                        c->cap[t][c->count[t] - 1].more = 1;
+                    if (add_cap(c, t, &made[k]) != 0)
                         goto done;
+                }
                 errno = ERROR_GEN_FAILURE;
             }
             usages = range = string_range = designator_range = 0;
@@ -4645,9 +5013,80 @@ done:
     return result;
 }
 
-/* The node's caps, read and parsed as read_layout reads its layout, or
-   NULL with errno set to a Win32 error. */
-static struct hid_caps *read_caps(int fd)
+/* The preparsed data of a descriptor, or NULL with errno set to a Win32
+   error. */
+static struct preparsed *make_preparsed(const uint8_t *d, size_t n)
+{
+    struct hid_layout *l = malloc(sizeof *l);
+    struct hid_caps *c = calloc(1, sizeof *c);
+    struct preparsed *p = NULL;
+    int e = ERROR_NOT_ENOUGH_MEMORY;
+    if (!l || !c)
+        goto done;
+    if (parse_layout(d, n, l) != 0) {
+        e = ERROR_GEN_FAILURE;
+        goto done;
+    }
+    if (parse_caps(d, n, c) != 0) {
+        e = errno;
+        goto done;
+    }
+    size_t size = sizeof *p + (c->count[0] + c->count[1] + c->count[2]) * sizeof(struct hid_cap);
+    p = calloc(1, size);
+    if (!p)
+        goto done;
+    memcpy(p->magic, "HidP KDR", 8);
+    p->size = (uint32_t)size;
+    p->caps.Usage = l->usage;
+    p->caps.UsagePage = l->usage_page;
+    p->caps.InputReportByteLength = l->longest[HID_IN];
+    p->caps.OutputReportByteLength = l->longest[HID_OUT];
+    p->caps.FeatureReportByteLength = l->longest[HID_FEATURE];
+    p->caps.NumberLinkCollectionNodes = l->collections;
+    p->caps.NumberInputButtonCaps = l->buttons[HID_IN];
+    p->caps.NumberInputValueCaps = l->values[HID_IN];
+    p->caps.NumberInputDataIndices = l->indices[HID_IN];
+    p->caps.NumberOutputButtonCaps = l->buttons[HID_OUT];
+    p->caps.NumberOutputValueCaps = l->values[HID_OUT];
+    p->caps.NumberOutputDataIndices = l->indices[HID_OUT];
+    p->caps.NumberFeatureButtonCaps = l->buttons[HID_FEATURE];
+    p->caps.NumberFeatureValueCaps = l->values[HID_FEATURE];
+    p->caps.NumberFeatureDataIndices = l->indices[HID_FEATURE];
+    struct hid_cap *to = (struct hid_cap *)(p + 1);
+    for (int t = 0; t < 3; t++) {
+        p->first[t] = t ? p->first[t - 1] + p->count[t - 1] : 0;
+        p->count[t] = (uint32_t)c->count[t];
+        if (c->count[t])
+            memcpy(to + p->first[t], c->cap[t], c->count[t] * sizeof *to);
+    }
+done:
+    free(l);
+    free_caps(c);
+    if (!p)
+        errno = e;
+    return p;
+}
+
+_Static_assert(sizeof(struct preparsed) % _Alignof(struct hid_cap) == 0, "the caps after struct preparsed");
+
+/* A report type's caps in the preparsed data. */
+static const struct hid_cap *caps_of(const struct preparsed *p, int type)
+{
+    return (const struct hid_cap *)(p + 1) + p->first[type];
+}
+
+/* A report type's report length, from HidP_GetCaps. */
+static uint16_t caps_length(const struct preparsed *p, int type)
+{
+    return type == HID_IN    ? p->caps.InputReportByteLength
+           : type == HID_OUT ? p->caps.OutputReportByteLength
+                             : p->caps.FeatureReportByteLength;
+}
+
+/* The preparsed data of a node, or of the collection a handle was opened
+   for (opened_collection), its descriptor read as read_layout reads it. NULL
+   with errno set to a Win32 error when it cannot be made. */
+static struct preparsed *read_preparsed(int fd)
 {
     int size = 0;
     if (ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0) {
@@ -4655,30 +5094,21 @@ static struct hid_caps *read_caps(int fd)
         return NULL;
     }
     struct hidraw_report_descriptor *d = malloc(sizeof *d);
-    struct hid_caps *c = calloc(1, sizeof *c);
-    if (!d || !c) {
-        free(d);
-        free(c);
+    if (!d) {
         errno = ERROR_NOT_ENOUGH_MEMORY;
         return NULL;
     }
     d->size = size < 0 ? 0 : size > HID_MAX_DESCRIPTOR_SIZE - 1 ? HID_MAX_DESCRIPTOR_SIZE - 1 : (uint32_t)size;
-    if (ioctl(fd, HIDIOCGRDESC, d) < 0) {
-        int e = errno;
-        free(d);
-        free(c);
-        errno = hid_error(e);
-        return NULL;
-    }
-    int bad = parse_caps(d->value, d->size, c);
+    int number = opened_collection(fd);
+    struct preparsed *p = NULL;
+    if (ioctl(fd, HIDIOCGRDESC, d) < 0)
+        errno = hid_error(errno);
+    else
+        p = make_preparsed(d->value, number ? cut_collection(d->value, d->size, number) : d->size);
     int e = errno;
     free(d);
-    if (bad) {
-        free_caps(c);
-        errno = e;
-        return NULL;
-    }
-    return c;
+    errno = e;
+    return p;
 }
 
 #define HIDP_STATUS_INVALID_REPORT_TYPE 0xC0110002u
@@ -4706,7 +5136,10 @@ typedef struct
 _Static_assert(sizeof(HIDP_VALUE_CAPS) == 72, "HIDP_VALUE_CAPS");
 
 /* One value cap as Wine's get_value_caps fills it (dlls/hid/hidp.c
-   752-804). The fields Wine leaves as the caller had them are zero. */
+   752-804), and as Windows 11's hid.dll does: the four reserved fields of
+   the NotRange form repeat the usage, the string, the designator and the
+   data index beside them. The fields Wine leaves as the caller had them
+   are zero. */
 static void fill_value_caps(HIDP_VALUE_CAPS *v, const struct hid_cap *c)
 {
     memset(v, 0, sizeof *v);
@@ -4728,19 +5161,15 @@ static void fill_value_caps(HIDP_VALUE_CAPS *v, const struct hid_cap *c)
     v->IsRange = c->range;
     v->ReportCount = c->range ? 1 : c->report_count;
     v->UsageMin = c->usage_min;
+    v->UsageMax = c->usage_max;
     v->DataIndexMin = c->index_min;
-    if (c->range) {
-        v->UsageMax = c->usage_max;
-        v->DataIndexMax = c->index_max;
-    }
+    v->DataIndexMax = c->index_max;
     v->IsStringRange = c->string_range;
     v->StringMin = c->string_min;
-    if (c->string_range)
-        v->StringMax = c->string_max;
+    v->StringMax = c->string_max;
     v->IsDesignatorRange = c->designator_range;
     v->DesignatorMin = c->designator_min;
-    if (c->designator_range)
-        v->DesignatorMax = c->designator_max;
+    v->DesignatorMax = c->designator_max;
 }
 
 /* HidP_GetValueCaps, as Wine's answers it, through
@@ -4757,10 +5186,10 @@ EXPORT uint32_t HidP_GetValueCaps(int type, HIDP_VALUE_CAPS *caps, uint16_t *cou
         return HIDP_STATUS_INVALID_PREPARSED_DATA;
     if (type < HID_IN || type > HID_FEATURE)
         return HIDP_STATUS_INVALID_REPORT_TYPE;
-    const struct hid_caps *all = ((const struct preparsed *)data)->all;
+    const struct preparsed *p = data;
     size_t room = count[0], found = 0;
-    for (size_t k = 0; all && k < all->count[type]; k++) {
-        const struct hid_cap *c = &all->cap[type][k];
+    for (uint32_t k = 0; k < p->count[type]; k++) {
+        const struct hid_cap *c = &caps_of(p, type)[k];
         if (c->button)
             continue;
         if (found < room)
@@ -4790,29 +5219,621 @@ EXPORT uint32_t HidP_InitializeReportForID(int type, uint8_t id, const void *dat
     if (type < HID_IN || type > HID_FEATURE)
         return HIDP_STATUS_INVALID_REPORT_TYPE;
     const struct preparsed *p = data;
-    uint16_t want = type == HID_IN    ? p->caps.InputReportByteLength
-                    : type == HID_OUT ? p->caps.OutputReportByteLength
-                                      : p->caps.FeatureReportByteLength;
-    if (length != want)
+    if (length != caps_length(p, type))
         return HIDP_STATUS_INVALID_REPORT_LENGTH;
-    size_t k = 0;
-    while (p->all && k < p->all->count[type] && p->all->cap[type][k].id != id)
+    uint32_t k = 0;
+    while (k < p->count[type] && caps_of(p, type)[k].id != id)
         k++;
-    if (!p->all || k == p->all->count[type])
+    if (k == p->count[type])
         return HIDP_STATUS_REPORT_DOES_NOT_EXIST;
     memset(report, 0, length);
     report[0] = (char)id;
     return HIDP_STATUS_SUCCESS;
 }
 
+/* The calls below read and write a report's fields. Wine's dlls/hid/hidp.c
+   has the same calls, and Windows 11's hid.dll settled what Wine's leaves
+   open or does otherwise: it was asked the same questions with the same
+   caps, over real descriptors and made ones. They check the preparsed
+   data, then the report type, then the report's length, which must be the
+   type's own (get_value_caps_range, 38-67). A cap's report ID must be the
+   report's byte 0. A byte 0 of 0 fits every cap, and a call that writes
+   puts the ID of the cap it finds there. */
+#define HIDP_STATUS_NULL 0x80110001u
+#define HIDP_STATUS_VALUE_OUT_OF_RANGE 0xC0110005u
+#define HIDP_STATUS_BAD_LOG_PHY_VALUES 0xC0110006u
+#define HIDP_STATUS_INCOMPATIBLE_REPORT_ID 0xC011000Au
+#define HIDP_STATUS_NOT_VALUE_ARRAY 0xC011000Bu
+#define HIDP_STATUS_IS_VALUE_ARRAY 0xC011000Cu
+#define HIDP_STATUS_DATA_INDEX_NOT_FOUND 0xC011000Du
+#define HIDP_STATUS_BUTTON_NOT_PRESSED 0xC011000Fu
+#define HIDP_STATUS_NOT_IMPLEMENTED 0xC0110020u
+
+/* HIDP_BUTTON_CAPS (hidpi.h, Wine's include/ddk/hidpi.h), 72 bytes, its
+   union read as HIDP_VALUE_CAPS's is, and HIDP_DATA, 8 bytes, whose value
+   is a BOOLEAN in its first byte for a button. */
+typedef struct
+{
+    uint16_t UsagePage;
+    uint8_t ReportID, IsAlias;
+    uint16_t BitField, LinkCollection, LinkUsage, LinkUsagePage;
+    uint8_t IsRange, IsStringRange, IsDesignatorRange, IsAbsolute;
+    uint16_t ReportCount, Reserved2;
+    uint32_t Reserved[9];
+    uint16_t UsageMin, UsageMax, StringMin, StringMax, DesignatorMin, DesignatorMax, DataIndexMin, DataIndexMax;
+} HIDP_BUTTON_CAPS;
+
+typedef struct
+{
+    uint16_t DataIndex, Reserved;
+    uint32_t RawValue;
+} HIDP_DATA;
+
+_Static_assert(sizeof(HIDP_BUTTON_CAPS) == 72, "HIDP_BUTTON_CAPS");
+_Static_assert(sizeof(HIDP_DATA) == 8, "HIDP_DATA");
+
+EXPORT uint32_t HidP_GetButtonCaps(int type, HIDP_BUTTON_CAPS *caps, uint16_t *count, const void *data)
+{
+    if (!is_preparsed(data))
+        return HIDP_STATUS_INVALID_PREPARSED_DATA;
+    if (type < HID_IN || type > HID_FEATURE)
+        return HIDP_STATUS_INVALID_REPORT_TYPE;
+    const struct preparsed *p = data;
+    size_t room = count[0], found = 0;
+    for (uint32_t k = 0; k < p->count[type]; k++) {
+        const struct hid_cap *c = &caps_of(p, type)[k];
+        if (!c->button)
+            continue;
+        if (found < room) {
+            HIDP_BUTTON_CAPS *b = &caps[found];
+            memset(b, 0, sizeof *b);
+            b->UsagePage = c->page;
+            b->ReportID = c->id;
+            b->LinkCollection = c->link;
+            b->LinkUsagePage = c->link_page;
+            b->LinkUsage = c->link_usage;
+            b->BitField = c->bit_field;
+            b->IsAbsolute = !(c->bit_field & 0x04);
+            b->ReportCount = c->range ? 1 : c->report_count;
+            b->IsRange = c->range;
+            b->UsageMin = c->usage_min;
+            b->UsageMax = c->usage_max;
+            b->DataIndexMin = c->index_min;
+            b->DataIndexMax = c->index_max;
+            b->IsStringRange = c->string_range;
+            b->StringMin = c->string_min;
+            b->StringMax = c->string_max;
+            b->IsDesignatorRange = c->designator_range;
+            b->DesignatorMin = c->designator_min;
+            b->DesignatorMax = c->designator_max;
+        }
+        found++;
+    }
+    count[0] = (uint16_t)found;
+    if (!found)
+        return HIDP_STATUS_USAGE_NOT_FOUND;
+    return found > room ? HIDP_STATUS_BUFFER_TOO_SMALL : HIDP_STATUS_SUCCESS;
+}
+
+/* A report and its type's caps, as a call has them. */
+struct hid_report
+{
+    const struct hid_cap *cap;
+    uint32_t count;
+    uint8_t *bytes;
+};
+
+static uint32_t open_report(int type, const void *data, const char *report, uint32_t length, struct hid_report *r)
+{
+    if (!is_preparsed(data))
+        return HIDP_STATUS_INVALID_PREPARSED_DATA;
+    if (type < HID_IN || type > HID_FEATURE)
+        return HIDP_STATUS_INVALID_REPORT_TYPE;
+    if (!length || length != caps_length(data, type))
+        return HIDP_STATUS_INVALID_REPORT_LENGTH;
+    r->cap = caps_of(data, type);
+    r->count = ((const struct preparsed *)data)->count[type];
+    r->bytes = (uint8_t *)(uintptr_t)report;
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* A field of a report, least significant bit first, from any bit on (HID
+   1.11, 8.4). A field over 32 bits gives its low 32, and is filled up
+   with zeros. A cap's fields lie within its report, whose length
+   caps_length gives, since both come from one count of the bits. A usage
+   past the fields of its range reads as 0 and is not written. */
+static uint32_t get_field(const uint8_t *report, const struct hid_cap *c, uint32_t field)
+{
+    uint32_t at = c->bit + field * c->bit_size, value = 0;
+    if (field >= c->report_count)
+        return 0;
+    for (uint32_t k = 0; k < c->bit_size && k < 32; k++, at++)
+        value |= (uint32_t)(report[at / 8] >> (at % 8) & 1) << k;
+    return value;
+}
+
+static void set_field(uint8_t *report, const struct hid_cap *c, uint32_t field, uint32_t value)
+{
+    uint32_t at = c->bit + field * c->bit_size;
+    for (uint32_t k = 0; field < c->report_count && k < c->bit_size; k++, at++) {
+        uint8_t bit = (uint8_t)(1u << (at % 8));
+        if (k < 32 && value >> k & 1)
+            report[at / 8] |= bit;
+        else
+            report[at / 8] &= (uint8_t)~bit;
+    }
+}
+
+/* Whether a cap lies in the page and the link collection a call names: 0
+   is any collection, and HIDP_LINK_COLLECTION_ROOT the outermost one. */
+static int cap_in(const struct hid_cap *c, uint16_t page, uint16_t link)
+{
+    return c->page == page && (!link || c->link == (link == 0xFFFF ? 0 : link));
+}
+
+/* Whether a value (button 0) or button (1) cap holds a usage and has a
+   field for it. */
+static int cap_holds(const struct hid_cap *c, int button, uint16_t page, uint16_t link, uint16_t usage)
+{
+    return c->button == button && cap_in(c, page, link) && usage >= c->usage_min && usage <= c->usage_max
+           && c->report_count && c->bit_size;
+}
+
+/* The first value cap that holds a usage under a report ID that fits the
+   report. */
+static const struct hid_cap *find_value(const struct hid_report *r, uint16_t page, uint16_t link, uint16_t usage,
+                                        uint32_t *status)
+{
+    status[0] = HIDP_STATUS_USAGE_NOT_FOUND;
+    for (uint32_t k = 0; k < r->count; k++) {
+        const struct hid_cap *c = &r->cap[k];
+        if (!cap_holds(c, 0, page, link, usage))
+            continue;
+        if (r->bytes[0] && r->bytes[0] != c->id) {
+            status[0] = HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+            continue;
+        }
+        status[0] = HIDP_STATUS_SUCCESS;
+        return c;
+    }
+    return NULL;
+}
+
+/* A value usage's field: a range's own for each usage, and the first one
+   of a usage with several. */
+static uint32_t field_of(const struct hid_cap *c, uint16_t usage)
+{
+    return c->range ? (uint32_t)(usage - c->usage_min) : 0;
+}
+
+EXPORT uint32_t HidP_GetUsageValue(int type, uint16_t page, uint16_t link, uint16_t usage, uint32_t *value,
+                                   const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_value(&r, page, link, usage, &status);
+    if (c)
+        value[0] = get_field(r.bytes, c, field_of(c, usage));
+    return status;
+}
+
+EXPORT uint32_t HidP_SetUsageValue(int type, uint16_t page, uint16_t link, uint16_t usage, uint32_t value,
+                                   const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_value(&r, page, link, usage, &status);
+    if (c) {
+        r.bytes[0] = c->id;
+        set_field(r.bytes, c, field_of(c, usage), value);
+    }
+    return status;
+}
+
+/* The limits a scaled value goes between: the logical ones for both when
+   the physical ones are both 0. */
+static int scale_of(const struct hid_cap *c, int32_t *lo, int32_t *hi)
+{
+    if (!c->physical_min && !c->physical_max) {
+        lo[0] = c->logical_min;
+        hi[0] = c->logical_max;
+        return c->logical_min != c->logical_max;
+    }
+    lo[0] = c->physical_min;
+    hi[0] = c->physical_max;
+    return c->logical_min < c->logical_max && lo[0] < hi[0];
+}
+
+/* A value in its physical units. The field is read signed whatever its
+   logical minimum says, so the upper half of an unsigned field is out of
+   range here. Out of range is HIDP_STATUS_NULL for a field with a null
+   state and HIDP_STATUS_VALUE_OUT_OF_RANGE for another, with a value of
+   0. */
+EXPORT uint32_t HidP_GetScaledUsageValue(int type, uint16_t page, uint16_t link, uint16_t usage, int32_t *value,
+                                         const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_value(&r, page, link, usage, &status);
+    if (!c)
+        return status;
+    uint32_t raw = get_field(r.bytes, c, field_of(c, usage));
+    if (c->bit_size < 32 && raw >> (c->bit_size - 1) & 1)
+        raw |= ~0u << c->bit_size;
+    int32_t lo, hi, field = (int32_t)raw;
+    value[0] = 0;
+    if (!scale_of(c, &lo, &hi))
+        return HIDP_STATUS_BAD_LOG_PHY_VALUES;
+    if (field < c->logical_min || field > c->logical_max)
+        return c->bit_field & 0x40 ? HIDP_STATUS_NULL : HIDP_STATUS_VALUE_OUT_OF_RANGE;
+    int64_t at = (int32_t)(raw - (uint32_t)c->logical_min), span = (int32_t)((uint32_t)hi - (uint32_t)lo);
+    int32_t fields = (int32_t)((uint32_t)c->logical_max - (uint32_t)c->logical_min);
+    value[0] = lo == c->logical_min && hi == c->logical_max
+                   ? field
+                   : (int32_t)((uint32_t)lo + (uint32_t)(at * span / fields));
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* A physical value goes to the field value whose share of the logical
+   steps is its share of the physical ones, in 32 bit arithmetic. Without
+   physical limits the value goes in as it is, the field's top bit being
+   its sign. One out of range sets a field with a null state to its top bit
+   alone and fails for another. */
+EXPORT uint32_t HidP_SetScaledUsageValue(int type, uint16_t page, uint16_t link, uint16_t usage, int32_t value,
+                                         const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_value(&r, page, link, usage, &status);
+    if (!c)
+        return status;
+    int32_t lo, hi;
+    r.bytes[0] = c->id;
+    if (!scale_of(c, &lo, &hi))
+        return HIDP_STATUS_BAD_LOG_PHY_VALUES;
+    uint32_t raw = (uint32_t)value, top = 1u << (c->bit_size < 32 ? c->bit_size - 1 : 31);
+    if (value < lo || value > hi) {
+        if (!(c->bit_field & 0x40))
+            return HIDP_STATUS_VALUE_OUT_OF_RANGE;
+        raw = top;
+    } else if (c->physical_min || c->physical_max) {
+        int32_t steps = (int32_t)((uint32_t)hi - (uint32_t)lo + 1);
+        int32_t part = (int32_t)((raw - (uint32_t)lo) * ((uint32_t)c->logical_max - (uint32_t)c->logical_min + 1));
+        if (!steps)
+            return HIDP_STATUS_BAD_LOG_PHY_VALUES;
+        raw = (uint32_t)c->logical_min + (steps == -1 ? 0u - (uint32_t)part : (uint32_t)(part / steps));
+    } else
+        raw = (raw & (top - 1)) | (value < 0 ? top : 0);
+    set_field(r.bytes, c, field_of(c, usage), raw);
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* The cap of a usage with several fields, for the two calls that carry
+   all of them. A usage of one field or of a range is no value array,
+   whatever the report's ID. */
+static const struct hid_cap *find_array(const struct hid_report *r, uint16_t page, uint16_t link, uint16_t usage,
+                                        uint32_t bytes, int set, uint32_t *status)
+{
+    status[0] = HIDP_STATUS_USAGE_NOT_FOUND;
+    for (uint32_t k = 0; k < r->count; k++) {
+        const struct hid_cap *c = &r->cap[k];
+        if (!cap_holds(c, 0, page, link, usage))
+            continue;
+        status[0] = HIDP_STATUS_NOT_VALUE_ARRAY;
+        if (c->range || c->report_count == 1)
+            return NULL;
+        status[0] = HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+        if (r->bytes[0] && r->bytes[0] != c->id)
+            continue;
+        if (set)
+            r->bytes[0] = c->id;
+        status[0] = bytes * 8 < (uint32_t)c->bit_size * c->report_count ? HIDP_STATUS_BUFFER_TOO_SMALL
+                    : c->bit_size % 8                                   ? HIDP_STATUS_NOT_IMPLEMENTED
+                                                                        : HIDP_STATUS_SUCCESS;
+        return status[0] == HIDP_STATUS_SUCCESS ? c : NULL;
+    }
+    return NULL;
+}
+
+/* Copies a value array's bytes between the report and a buffer. */
+static void copy_array(const struct hid_cap *c, uint8_t *report, uint8_t *value, int set)
+{
+    struct hid_cap byte = *c;
+    uint32_t bytes = (uint32_t)c->bit_size / 8 * c->report_count;
+    byte.bit_size = 8;
+    byte.report_count = (uint16_t)bytes;
+    for (uint32_t k = 0; k < bytes; k++)
+        if (set)
+            set_field(report, &byte, k, value[k]);
+        else
+            value[k] = (uint8_t)get_field(report, &byte, k);
+}
+
+EXPORT uint32_t HidP_GetUsageValueArray(int type, uint16_t page, uint16_t link, uint16_t usage, char *value,
+                                        uint16_t bytes, const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_array(&r, page, link, usage, bytes, 0, &status);
+    if (c)
+        copy_array(c, r.bytes, (uint8_t *)value, 0);
+    return status;
+}
+
+EXPORT uint32_t HidP_SetUsageValueArray(int type, uint16_t page, uint16_t link, uint16_t usage, char *value,
+                                        uint16_t bytes, const void *data, char *report, uint32_t length)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, length, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    const struct hid_cap *c = find_array(&r, page, link, usage, bytes, 1, &status);
+    if (c)
+        copy_array(c, r.bytes, (uint8_t *)value, 1);
+    return status;
+}
+
+/* One pressed button of a report. */
+struct hid_press
+{
+    const struct hid_cap *cap;
+    uint32_t offset; /* from the cap's usage_min and index_min */
+};
+
+/* Walks the pressed buttons of caps[k], and of the caps chained to it when
+   it starts an array: a set bit is a usage of its cap, and an array's
+   field names one by its value, counted over the array's caps. at is 0 at
+   first and moves on. Returns 0 when no more is pressed. */
+static int next_press(const struct hid_report *r, uint32_t k, uint32_t *at, struct hid_press *press)
+{
+    const struct hid_cap *c = &r->cap[k];
+    while (at[0] < c->report_count) {
+        uint32_t field = at[0]++, value = get_field(r->bytes, c, field);
+        if (!value)
+            continue;
+        press->cap = c;
+        press->offset = c->range ? field : 0;
+        if (!c->array)
+            return 1;
+        for (const struct hid_cap *a = c;; a++) {
+            press->cap = a;
+            press->offset = value - a->place;
+            if (value >= a->place)
+                return 1;
+            if (!a->more)
+                break;
+        }
+    }
+    return 0;
+}
+
+/* Whether caps[k] is an array's second cap or a later one. */
+static int chained(const struct hid_report *r, uint32_t k)
+{
+    return k && r->cap[k - 1].more;
+}
+
+/* HidP_GetUsages: the pressed usages of a page. A value past an array's
+   usages names none, and a bit past a range's usages counts on from them.
+   length comes back as how many there are, with
+   HIDP_STATUS_BUFFER_TOO_SMALL when that is more than it held. */
+EXPORT uint32_t HidP_GetUsages(int type, uint16_t page, uint16_t link, uint16_t *usages, uint32_t *length,
+                               const void *data, char *report, uint32_t bytes)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, bytes, &r), room, found = 0;
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    room = length[0];
+    status = HIDP_STATUS_USAGE_NOT_FOUND;
+    for (uint32_t k = 0; k < r.count; k++) {
+        const struct hid_cap *c = &r.cap[k];
+        int fits = !r.bytes[0] || r.bytes[0] == c->id;
+        if (!c->button)
+            continue;
+        if (cap_in(c, page, link) && status != HIDP_STATUS_SUCCESS)
+            status = fits ? HIDP_STATUS_SUCCESS : HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+        if (!fits || chained(&r, k))
+            continue;
+        struct hid_press press;
+        for (uint32_t at = 0; next_press(&r, k, &at, &press);) {
+            uint32_t usage = press.cap->usage_min + press.offset;
+            if (!cap_in(press.cap, page, link) || (c->array && usage > press.cap->usage_max))
+                continue;
+            if (found < room)
+                usages[found] = (uint16_t)usage;
+            found++;
+        }
+    }
+    length[0] = found;
+    return status == HIDP_STATUS_SUCCESS && found > room ? HIDP_STATUS_BUFFER_TOO_SMALL : status;
+}
+
+/* Presses or releases one button of a cap: its bit, or for an array the
+   field that names it. A press takes the first empty field, and a release
+   moves the fields after its own up by one. */
+static uint32_t set_press(const struct hid_report *r, const struct hid_cap *c, uint32_t offset, int on)
+{
+    if (!c->array) {
+        uint32_t field = c->range ? offset : 0;
+        r->bytes[0] = c->id;
+        if (!on && !get_field(r->bytes, c, field))
+            return HIDP_STATUS_BUTTON_NOT_PRESSED;
+        set_field(r->bytes, c, field, (uint32_t)on);
+        return HIDP_STATUS_SUCCESS;
+    }
+    uint32_t value = c->place + offset;
+    r->bytes[0] = c->id;
+    for (uint32_t k = 0; k < c->report_count; k++) {
+        if (get_field(r->bytes, c, k) != (on ? 0 : value))
+            continue;
+        if (on)
+            set_field(r->bytes, c, k, value);
+        else
+            for (; k < c->report_count; k++)
+                set_field(r->bytes, c, k, get_field(r->bytes, c, k + 1));
+        return HIDP_STATUS_SUCCESS;
+    }
+    return on ? HIDP_STATUS_BUFFER_TOO_SMALL : HIDP_STATUS_BUTTON_NOT_PRESSED;
+}
+
+/* HidP_SetUsages: presses each usage of the list, passing over a 0. When
+   an array is full the next cap that holds the usage is tried. length
+   comes back as the place of the one that failed, and as it was when none
+   did. */
+EXPORT uint32_t HidP_SetUsages(int type, uint16_t page, uint16_t link, uint16_t *usages, uint32_t *length,
+                               const void *data, char *report, uint32_t bytes)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, bytes, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    for (uint32_t n = 0; n < length[0]; n++) {
+        uint16_t usage = usages[n];
+        status = usage ? HIDP_STATUS_USAGE_NOT_FOUND : HIDP_STATUS_SUCCESS;
+        for (uint32_t k = 0; k < r.count && status != HIDP_STATUS_SUCCESS; k++) {
+            const struct hid_cap *c = &r.cap[k];
+            if (!cap_holds(c, 1, page, link, usage))
+                continue;
+            if (r.bytes[0] && r.bytes[0] != c->id) {
+                status = HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+                continue;
+            }
+            uint32_t pressed = set_press(&r, c, (uint32_t)(usage - c->usage_min), 1);
+            if (pressed == HIDP_STATUS_SUCCESS || status != HIDP_STATUS_INCOMPATIBLE_REPORT_ID)
+                status = pressed;
+        }
+        if (status != HIDP_STATUS_SUCCESS) {
+            length[0] = n;
+            return status;
+        }
+    }
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* HidP_GetData: every value of the report and every pressed button, by
+   data index, in the order of the caps. A usage with several fields has no
+   entry, be it a value or a button. length comes back as how many there are, with
+   HIDP_STATUS_BUFFER_TOO_SMALL when that is more than it held. */
+EXPORT uint32_t HidP_GetData(int type, HIDP_DATA *list, uint32_t *length, const void *data, char *report, uint32_t bytes)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, bytes, &r), room, found = 0;
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    room = length[0];
+    for (uint32_t k = 0; k < r.count; k++) {
+        const struct hid_cap *c = &r.cap[k];
+        if ((r.bytes[0] && r.bytes[0] != c->id) || (!c->range && c->report_count > 1) || chained(&r, k))
+            continue;
+        struct hid_press press;
+        for (uint32_t at = 0; c->button ? next_press(&r, k, &at, &press) : at < c->report_count;) {
+            HIDP_DATA entry = { 0, 0, 1 };
+            if (c->button)
+                entry.DataIndex = (uint16_t)(press.cap->index_min + press.offset);
+            else {
+                entry.DataIndex = (uint16_t)(c->index_min + at);
+                entry.RawValue = get_field(r.bytes, c, at++);
+            }
+            if (found < room)
+                list[found] = entry;
+            found++;
+        }
+    }
+    length[0] = found;
+    return found > room ? HIDP_STATUS_BUFFER_TOO_SMALL : HIDP_STATUS_SUCCESS;
+}
+
+/* HidP_SetData: sets each value, and presses or releases each button, that
+   the list names by data index. length comes back as the place of the one
+   that failed. */
+EXPORT uint32_t HidP_SetData(int type, const HIDP_DATA *list, uint32_t *length, const void *data, char *report, uint32_t bytes)
+{
+    struct hid_report r;
+    uint32_t status = open_report(type, data, report, bytes, &r);
+    if (status != HIDP_STATUS_SUCCESS)
+        return status;
+    if (!length[0])
+        return HIDP_STATUS_REPORT_DOES_NOT_EXIST;
+    for (uint32_t n = 0; n < length[0]; n++) {
+        uint16_t index = list[n].DataIndex;
+        status = HIDP_STATUS_DATA_INDEX_NOT_FOUND;
+        for (uint32_t k = 0; k < r.count; k++) {
+            const struct hid_cap *c = &r.cap[k];
+            if (index < c->index_min || index > c->index_max || !c->report_count)
+                continue;
+            if (!c->range && c->report_count > 1)
+                status = HIDP_STATUS_IS_VALUE_ARRAY;
+            else if (r.bytes[0] && r.bytes[0] != c->id)
+                status = HIDP_STATUS_INCOMPATIBLE_REPORT_ID;
+            else if (c->button)
+                status = set_press(&r, c, (uint32_t)(index - c->index_min), (list[n].RawValue & 0xFF) != 0);
+            else {
+                r.bytes[0] = c->id;
+                set_field(r.bytes, c, field_of(c, (uint16_t)(c->usage_min + (index - c->index_min))), list[n].RawValue);
+                status = HIDP_STATUS_SUCCESS;
+            }
+            break;
+        }
+        if (status != HIDP_STATUS_SUCCESS) {
+            length[0] = n;
+            return status;
+        }
+    }
+    return HIDP_STATUS_SUCCESS;
+}
+
+/* The most entries HidP_GetData can give for a report type, and the most
+   usages HidP_GetUsages can give for a page, or for any page when it is
+   0. */
+EXPORT uint32_t HidP_MaxDataListLength(int type, const void *data)
+{
+    uint32_t most = 0;
+    if (!is_preparsed(data) || type < HID_IN || type > HID_FEATURE)
+        return 0;
+    const struct preparsed *p = data;
+    for (uint32_t k = 0; k < p->count[type]; k++) {
+        const struct hid_cap *c = &caps_of(p, type)[k];
+        most += c->button || c->range ? c->report_count : 1;
+    }
+    return most;
+}
+
+EXPORT uint32_t HidP_MaxUsageListLength(int type, uint16_t page, const void *data)
+{
+    uint32_t most = 0;
+    if (!is_preparsed(data) || type < HID_IN || type > HID_FEATURE)
+        return 0;
+    const struct preparsed *p = data;
+    for (uint32_t k = 0; k < p->count[type]; k++) {
+        const struct hid_cap *c = &caps_of(p, type)[k];
+        if (c->button && (!page || c->page == page))
+            most += c->report_count;
+    }
+    return most;
+}
+
 /* The sysfs folder of the HID device behind a hidraw node, and its
-   uevent's bus, name and unique ID (hidapi's parse_uevent_info, hid.c
-   582-640). Returns 0, or -1 when sysfs does not have them. */
+   uevent's bus, ids, name, unique ID and place on its bus (hidapi's
+   parse_uevent_info, hid.c 582-640, and the kernel's hid_uevent,
+   drivers/hid/hid-core.c 2936-2958). Returns 0, or -1 when sysfs does not
+   have them. */
 struct hid_sysfs
 {
     char folder[PATH_MAX];
     unsigned bus;
-    char name[256], uniq[256];
+    uint16_t vid, pid;
+    char name[256], uniq[256], phys[256];
 };
 
 static int read_sysfs_line(const char *folder, const char *file, char *out, size_t size)
@@ -4830,20 +5851,15 @@ static int read_sysfs_line(const char *folder, const char *file, char *out, size
     return (int)n;
 }
 
-static int hid_sysfs_of(int fd, struct hid_sysfs *s)
+static int hid_sysfs_at(const char *link, struct hid_sysfs *s)
 {
-    struct stat st;
-    if (fstat(fd, &st) != 0)
-        return -1;
-    char link[64];
-    snprintf(link, sizeof link, "/sys/dev/char/%u:%u/device", major(st.st_rdev), minor(st.st_rdev));
     if (!realpath(link, s->folder))
         return -1;
     char uevent[4096];
     if (read_sysfs_line(s->folder, "uevent", uevent, sizeof uevent) < 0)
         return -1;
     s->bus = 0;
-    s->name[0] = s->uniq[0] = 0;
+    s->name[0] = s->uniq[0] = s->phys[0] = 0;
     int found = 0;
     char *save = NULL;
     for (char *line = strtok_r(uevent, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
@@ -4852,15 +5868,26 @@ static int hid_sysfs_of(int fd, struct hid_sysfs *s)
             continue;
         value[0] = 0;
         value++;
-        unsigned short vid, pid;
-        if (!strcmp(line, "HID_ID") && sscanf(value, "%x:%hx:%hx", &s->bus, &vid, &pid) == 3)
+        if (!strcmp(line, "HID_ID") && sscanf(value, "%x:%hx:%hx", &s->bus, &s->vid, &s->pid) == 3)
             found = 1;
         else if (!strcmp(line, "HID_NAME"))
             snprintf(s->name, sizeof s->name, "%s", value);
         else if (!strcmp(line, "HID_UNIQ"))
             snprintf(s->uniq, sizeof s->uniq, "%s", value);
+        else if (!strcmp(line, "HID_PHYS"))
+            snprintf(s->phys, sizeof s->phys, "%s", value);
     }
     return found ? 0 : -1;
+}
+
+static int hid_sysfs_of(int fd, struct hid_sysfs *s)
+{
+    struct stat st;
+    if (fstat(fd, &st) != 0)
+        return -1;
+    char link[64];
+    snprintf(link, sizeof link, "/sys/dev/char/%u:%u/device", major(st.st_rdev), minor(st.st_rdev));
+    return hid_sysfs_at(link, s);
 }
 
 /* The USB device above a HID device in sysfs, as udev's
@@ -5001,8 +6028,20 @@ static BOOL hidraw_attributes(int fd, HIDD_ATTRIBUTES *attributes)
     return 1;
 }
 
-/* Opens a hidraw node's path, or an input event node's path at the hidraw
-   node of the same HID device. Sets *taken when the path is one of those,
+/* Whether a path has the form of a Raw Input name (device_path). */
+static int is_device_name(const WCHAR *name)
+{
+    static const char prefix[] = "\\\\?\\HID#";
+    for (size_t i = 0; i < sizeof prefix - 1; i++)
+        if (!name || name[i] != (WCHAR)prefix[i])
+            return 0;
+    return 1;
+}
+
+/* Opens a hidraw node's path, an input event node's path at the hidraw
+   node of the same HID device, or a HID collection's Raw Input name at its
+   node, with the handle kept to that collection (opened_collection). Sets
+   *taken when the path is one of those,
    and returns the descriptor as a handle, or INVALID_HANDLE_VALUE with
    errno set to a Win32 error. Windows' access maps to the open's mode:
    read access, write access, both, or neither, which opens for reading so
@@ -5011,10 +6050,17 @@ static BOOL hidraw_attributes(int fd, HIDD_ATTRIBUTES *attributes)
 static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
 {
     taken[0] = 0;
-    char *path = utf8_path(name);
+    char node[64];
+    int number = 0;
+    if (is_device_name(name)) {
+        start_reader();
+        pthread_mutex_lock(&ui);
+        number = collection_node(name, node, sizeof node);
+        pthread_mutex_unlock(&ui);
+    }
+    char *path = number ? strdup(node) : utf8_path(name);
     if (!path)
         return NULL;
-    char node[64];
     const char *digits = NULL;
     int event = 0;
     if (!strncmp(path, "/dev/hidraw", 11))
@@ -5023,8 +6069,8 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
         digits = path + 16;
         event = 1;
     }
-    int number = digits && *digits && strlen(digits) < 8 && strspn(digits, "0123456789") == strlen(digits);
-    if (!number) {
+    int numeric = digits && *digits && strlen(digits) < 8 && strspn(digits, "0123456789") == strlen(digits);
+    if (!numeric) {
         free(path);
         return NULL;
     }
@@ -5067,7 +6113,8 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
         return (HANDLE)(intptr_t)-1;
     }
     int size = 0;
-    if (ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0 || hid_fd((HANDLE)(intptr_t)fd) != fd) {
+    if (ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0 || hid_fd((HANDLE)(intptr_t)fd) != fd ||
+        (number && fcntl(fd, F_SETSIG, number) < 0)) {
         close(fd);
         errno = ERROR_FILE_NOT_FOUND;
         return (HANDLE)(intptr_t)-1;
@@ -5096,13 +6143,9 @@ static int close_hid_fd(HANDLE handle)
    opened. */
 static HANDLE open_device_path(const WCHAR *name)
 {
-    static const char prefix[] = "\\\\?\\HID#";
     errno = ERROR_FILE_NOT_FOUND;
-    if (!name)
+    if (!is_device_name(name))
         return NULL;
-    for (size_t i = 0; i < sizeof prefix - 1; i++)
-        if (name[i] != (WCHAR)prefix[i])
-            return NULL;
     start_reader();
     struct object init;
     memset(&init, 0, sizeof init);
@@ -5458,7 +6501,7 @@ static int key_event(struct node *d, unsigned code, int down)
             k->VKey = VK_MENU;
         }
         k->Message = message;
-        deliver(r, 6);
+        deliver(r, 1, 6);
     }
     update_key(vk, down);
     return 1;
@@ -5579,7 +6622,7 @@ static void mouse_frame(struct node *d)
                 r->data.mouse.usButtonFlags |= RI_MOUSE_WHEEL;
                 r->data.mouse.usButtonData = (uint16_t)clamp_wheel(d->wheel);
             }
-            deliver(r, 2);
+            deliver(r, 1, 2);
         }
     }
     if (d->hwheel) {
@@ -5587,7 +6630,7 @@ static void mouse_frame(struct node *d)
         if (r) {
             r->data.mouse.usButtonFlags = RI_MOUSE_HORIZONTAL_WHEEL;
             r->data.mouse.usButtonData = (uint16_t)clamp_wheel(d->hwheel);
-            deliver(r, 2);
+            deliver(r, 1, 2);
         }
     }
     for (size_t i = 0; i < MOUSE_BUTTONS; i++)
@@ -5675,8 +6718,14 @@ static void resync(struct node *d)
    2433-2451), and 0 its break (event-codes.rst 120-128). A grabbed node's
    copy is given the event unless a hook held it back. Caller holds ui,
    which a hook's call drops. */
+static void pad_event(struct node *d, const struct input_event *ev);
+
 static void node_event(struct node *d, const struct input_event *ev)
 {
+    if (d->pad) {
+        pad_event(d, ev);
+        return;
+    }
     if (d->dropping) {
         if (ev->type == EV_SYN && ev->code == SYN_REPORT) {
             d->dropping = 0;
@@ -5996,6 +7045,7 @@ static WCHAR *device_path(const struct input_id *id, const char *uniq, const cha
 
 static void free_node(struct node *d)
 {
+    free(d->pad);
     free(d->keyboard_path);
     free(d->mouse_path);
     free(d->product);
@@ -6102,7 +7152,13 @@ static int make_mirror(int fd)
     return u;
 }
 
-/* Opens and lists an event node that is a keyboard or a mouse. A node that
+static struct pad *pad_of(int fd, const char *name);
+static void pad_leaves(struct node *d);
+static int pad_wait(void);
+static void pad_ticks(void);
+
+/* Opens and lists an event node that is a keyboard or a mouse, or that is a
+   precision touchpad, which is read for its pointer alone. A node that
    cannot be opened yet is tried again at its next IN_ATTRIB, as SDL waits
    for udev to set its permissions (SDL_sysjoystick.c 718-757). It is opened
    for writing as well when it can be, so the lights the console sets on its
@@ -6138,14 +7194,16 @@ static void add_node(const char *name)
         return;
     }
     classify(fd, d);
-    if (!d->keyboard && !d->mouse) {
+    if (!d->keyboard && !d->mouse)
+        d->pad = pad_of(fd, name);
+    if (!d->keyboard && !d->mouse && !d->pad) {
         close(fd);
         free(d);
         return;
     }
     d->fd = fd;
     d->mirror = -1;
-    d->grabbable = !joystick_like(fd);
+    d->grabbable = !d->pad && !joystick_like(fd);
     strcpy(d->name, name);
     struct input_id id;
     memset(&id, 0, sizeof id);
@@ -6222,6 +7280,8 @@ static void add_node(const char *name)
    ui. */
 static void remove_node(struct node *d)
 {
+    if (d->pad)
+        pad_leaves(d);
     for (unsigned code = 0; code < 256; code++)
         if (d->held_vk[code])
             update_key(d->held_vk[code], 0);
@@ -6255,9 +7315,14 @@ static struct node *node_by_id(uint64_t id)
     return d;
 }
 
+static void hid_node_changed(const char *name, uint32_t mask);
+static void add_hid_nodes(void);
+static void sync_hid(void);
+static void read_hid(uint64_t id);
+
 /* /dev/input's changes, as SDL reads them (SDL_sysjoystick.c 718-757): a
    node made, moved in or given new permissions is tried, and one deleted or
-   moved away leaves. */
+   moved away leaves. The same for the hidraw nodes in /dev. */
 static void read_watch(void)
 {
     char buffer[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
@@ -6279,14 +7344,17 @@ static void read_watch(void)
                         remove_node(d);
                     pthread_mutex_unlock(&ui);
                 }
+            } else if (e->len) {
+                hid_node_changed(e->name, e->mask);
             }
             p += sizeof *e + e->len;
         }
     }
 }
 
-/* The epoll keys of the reader's wake and of a node's copy. A node's own
-   key is its id, from 1, and the watch's is 0. */
+/* The epoll keys of the reader's wake, of a node's copy and of a hidraw
+   node. An event node's own key is its id, from 1, and the watch's is 0. */
+#define HID_KEY (1ull << 61)
 #define WAKE_KEY (1ull << 62)
 #define MIRROR_KEY (1ull << 63)
 
@@ -6423,15 +7491,15 @@ static void read_mirror(uint64_t id)
     }
 }
 
-/* The reader: every listed node, the nodes' copies, the wake and the
-   /dev/input watch in one epoll set. Once it runs, it alone adds and
+/* The reader: every listed node, the nodes' copies, the hidraw nodes a
+   program reads, the wake and the watch in one epoll set. Once it runs, it alone adds and
    removes nodes, so a node's descriptor stays open while it reads it. */
 static void *reader(void *arg)
 {
     (void)arg;
     struct epoll_event ready[16];
     for (;;) {
-        int n = epoll_wait(reader_epoll, ready, 16, -1);
+        int n = epoll_wait(reader_epoll, ready, 16, pad_wait());
         if (n < 0) {
             if (errno == EINTR)
                 continue;
@@ -6449,19 +7517,24 @@ static void *reader(void *arg)
                     next = d->next;
                     read_node(d->id);
                 }
+                sync_hid();
             } else if (id & MIRROR_KEY) {
                 read_mirror(id & ~MIRROR_KEY);
+            } else if (id & HID_KEY) {
+                read_hid(id & ~HID_KEY);
             } else {
                 read_node(id);
             }
         }
+        pad_ticks();
     }
 }
 
 /* The reader starts at the first Raw Input call. It watches /dev/input
    before it lists the nodes there, as SDL does (SDL_sysjoystick.c
    1035-1056), so no node made between the two is missed, and it runs on a
-   thread of its own from then on. */
+   thread of its own from then on. The hidraw nodes in /dev are watched and
+   listed the same way. */
 static void reader_start(void)
 {
     reader_epoll = epoll_create1(EPOLL_CLOEXEC);
@@ -6475,6 +7548,8 @@ static void reader_start(void)
             epoll_ctl(reader_epoll, EPOLL_CTL_ADD, reader_inotify, &watch) < 0) {
             close(reader_inotify);
             reader_inotify = -1;
+        } else {
+            (void)inotify_add_watch(reader_inotify, "/dev", IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB);
         }
     }
     int wake = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -6496,6 +7571,7 @@ static void reader_start(void)
             add_node(e->d_name);
         closedir(dir);
     }
+    add_hid_nodes();
     pthread_t thread;
     pthread_attr_t attributes;
     pthread_attr_init(&attributes);
@@ -6508,6 +7584,806 @@ static void reader_start(void)
 static void start_reader(void)
 {
     pthread_once(&reader_once, reader_start);
+}
+
+/* ---- Raw Input: the HID collections, read from hidraw ---- */
+
+/* Raw Input gives a program the input reports of any HID collection whose
+   usage it registered, whole and with no driver in between (RIM_TYPEHID).
+   PadForge reads media keys (page 0x0C usage 1, RawInputListener.cs
+   1664-1709), precision touchpads (page 0x0D usage 5,
+   PrecisionTouchpadReader.cs 538-560) and pens (page 0x0D usages 1 and 2,
+   WindowsTabletReader.cs 268) this way, each through the collection's
+   preparsed data and the HidP_ calls. A hidraw node gives the same bytes: a
+   read returns one report, with its ID first when the device numbers its
+   reports (Documentation/hid/hidraw.rst, read()).
+
+   Each top-level collection is a device of its own, as Windows makes one
+   for each (windows-driver-docs, hid/top-level-collections.md 14-18). The
+   mouse and keyboard collections are left to the keyboards and mice, as on
+   Windows, whose mouse and keyboard drivers own them, and the kernel's
+   hid-input gives them event nodes. A game controller's collection (page 1
+   usages 4, 5 and 8) is not listed either. The Engine files the relative
+   values it reads there under the Raw Input name and asks for them by the
+   path SDL opened (RelativeHidAxes.cs 71-74 and 243-262), which on the box
+   is an event or hidraw node's path, so the two never meet.
+
+   A node is listed from sysfs, with nothing opened. It is open for reading
+   only while a usage of its collections is registered with RIDEV_INPUTSINK,
+   so a touchpad is let go while PadForge reads none
+   (PrecisionTouchpadReader.SetListening). A precision touchpad starts out
+   sending its mouse reports until the host sets its Input Mode (Microsoft,
+   touchpad configuration collection). Windows' touchpad driver sets it, and
+   so does the kernel's hid-multitouch: at its probe, and with the surface
+   and button switches each time the device is opened (hid-multitouch.c 1879
+   and 2256-2259, hid-core.c 2489-2490). */
+struct rawhid
+{
+    HANDLE handle;
+    WCHAR *path;
+    uint16_t page, usage;
+    int number;           /* its place in the descriptor, from 1 */
+    uint16_t length[256]; /* its input reports' lengths, the ID byte counted */
+    struct preparsed *preparsed;
+};
+
+struct hidnode
+{
+    struct hidnode *next;
+    uint64_t id;
+    char name[16]; /* "hidrawN" */
+    int fd;        /* open while a program reads one of its collections, or -1 */
+    int numbered;  /* the device numbers its reports */
+    uint16_t vid, pid, version;
+    unsigned count;
+    struct rawhid collection[];
+};
+
+static int is_hid_node(const char *name)
+{
+    size_t digits = strncmp(name, "hidraw", 6) ? 0 : strspn(name + 6, "0123456789");
+    return digits && !name[6 + digits] && strlen(name) < sizeof((struct hidnode *)0)->name;
+}
+
+/* Caller holds ui. */
+static struct rawhid *find_collection(HANDLE handle, struct hidnode **node)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++)
+            if (h->collection[i].handle == handle) {
+                if (node)
+                    node[0] = h;
+                return &h->collection[i];
+            }
+    return NULL;
+}
+
+/* Caller holds ui. Writes the collections from place AT of a list with
+   room for ROOM entries, and returns the place after the last one. */
+static uint32_t list_collections(RAWINPUTDEVICELIST *list, uint32_t at, uint32_t room)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++, at++)
+            if (list && at < room) {
+                list[at].hDevice = h->collection[i].handle;
+                list[at].dwType = RIM_TYPEHID;
+            }
+    return at;
+}
+
+/* Caller holds ui. What GetRawInputDeviceInfoW answers for a collection
+   (Wine's rawinput.c 379-449): its name, its ids, version and usage, or its
+   preparsed data. Returns the length it takes, and writes it when HAVE is
+   that much. The preparsed data is HidD_GetPreparsedData's, one block that
+   the caller frees with the memory it gave (RawInputListener.cs 1787-1788,
+   PrecisionTouchpadReader.cs 822-823). */
+static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uint32_t have)
+{
+    struct hidnode *h = NULL;
+    const struct rawhid *c = find_collection(handle, &h);
+    if (command == RIDI_DEVICENAME) {
+        uint32_t len = (uint32_t)wide_len(c->path) + 1;
+        if (data && len <= have)
+            memcpy(data, c->path, len * sizeof(WCHAR));
+        return len;
+    }
+    if (command == RIDI_DEVICEINFO) {
+        RID_DEVICE_INFO info;
+        memset(&info, 0, sizeof info);
+        info.cbSize = sizeof info;
+        info.dwType = RIM_TYPEHID;
+        info.u.hid.dwVendorId = h->vid;
+        info.u.hid.dwProductId = h->pid;
+        info.u.hid.dwVersionNumber = h->version;
+        info.u.hid.usUsagePage = c->page;
+        info.u.hid.usUsage = c->usage;
+        if (data && sizeof info <= have)
+            memcpy(data, &info, sizeof info);
+        return sizeof info;
+    }
+    if (data && c->preparsed->size <= have)
+        memcpy(data, c->preparsed, c->preparsed->size);
+    return c->preparsed->size;
+}
+
+/* Caller holds ui. The hidraw node of the collection a Raw Input name is
+   for. Returns the collection's number in the node's descriptor, or 0 when
+   no collection has the name. */
+static int collection_node(const WCHAR *path, char *node, size_t size)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++)
+            if (wide_equal(h->collection[i].path, path)) {
+                snprintf(node, size, "/dev/%s", h->name);
+                return h->collection[i].number;
+            }
+    return 0;
+}
+
+/* Caller holds ui. Tells the window a collection's usage is registered to
+   with RIDEV_DEVNOTIFY that the device came or left: the change in wParam
+   and the device's handle in lParam (Wine's queue.c 2157-2161). */
+static void notify_change(const struct rawhid *c, int change)
+{
+    const RAWINPUTDEVICE *to = registered(c->page, c->usage);
+    struct window *w = to && (to->dwFlags & RIDEV_DEVNOTIFY) ? find_window(to->hwndTarget) : NULL;
+    if (w)
+        post(w->queue, w->hwnd, WM_INPUT_DEVICE_CHANGE, change, (intptr_t)c->handle, NULL);
+}
+
+/* Caller holds ui. A usage registered with RIDEV_DEVNOTIFY hears of the
+   devices already there as if they had just come (Wine's rawinput.c 603-625
+   and 648). */
+static void announce_collections(const RAWINPUTDEVICE *registration)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++)
+            if (h->collection[i].page == registration->usUsagePage &&
+                h->collection[i].usage == registration->usUsage)
+                notify_change(&h->collection[i], GIDC_ARRIVAL);
+}
+
+/* Caller holds ui. A collection's Raw Input name, device_path's form with
+   the HID interface class and Windows' &Col and the collection's number,
+   which it adds when a device has more than one top-level collection
+   (windows-driver-docs, hid/hidclass-hardware-ids-for-top-level-collections.md).
+   The instance is a hash of what device_path's is, so the name stays the
+   same across a restart. */
+static WCHAR *collection_path(const struct hid_sysfs *s, int number, int several)
+{
+    const char *place = s->uniq[0] ? s->uniq : s->phys;
+    uint32_t hash = 2166136261u;
+    hash = fnv(hash, &s->bus, sizeof s->bus);
+    hash = fnv(hash, &s->vid, sizeof s->vid);
+    hash = fnv(hash, &s->pid, sizeof s->pid);
+    hash = fnv(hash, place, strlen(place));
+    hash = fnv(hash, s->name, strlen(s->name));
+    hash = fnv(hash, &number, sizeof number);
+    char column[16] = "", text[192], node[64];
+    if (several)
+        snprintf(column, sizeof column, "&Col%02d", number);
+    for (;; hash++) {
+        if (s->bus == BUS_BLUETOOTH)
+            snprintf(text, sizeof text,
+                     "\\\\?\\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&0002%04x_PID&%04x%s#%08x&0&0000#"
+                     "{4d1e55b2-f16f-11cf-88cb-001111000030}",
+                     s->vid, s->pid, column, hash);
+        else
+            snprintf(text, sizeof text,
+                     "\\\\?\\HID#VID_%04X&PID_%04X%s#%08x&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", s->vid,
+                     s->pid, column, hash);
+        WCHAR *path = widen(text);
+        if (!path || !collection_node(path, node, sizeof node))
+            return path;
+        free(path);
+    }
+}
+
+/* The pens' collections as a device set, or NULL when there is none. The
+   tablet reader takes page 0x0D usages 1 and 2 (TabletReportDescriptor.cs
+   89). */
+static struct device_set *pen_collections(void)
+{
+    start_reader();
+    pthread_mutex_lock(&ui);
+    uint32_t count = 0;
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        count += h->count;
+    struct device_set *d = count ? calloc(1, sizeof *d + count * sizeof d->path[0]) : NULL;
+    for (struct hidnode *h = hidnodes; d && h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++) {
+            const struct rawhid *c = &h->collection[i];
+            if (c->page != 0x0D || (c->usage != 1 && c->usage != 2))
+                continue;
+            size_t bytes = (wide_len(c->path) + 1) * sizeof(WCHAR);
+            WCHAR *path = malloc(bytes);
+            if (path) {
+                memcpy(path, c->path, bytes);
+                d->path[d->count++] = path;
+            }
+        }
+    pthread_mutex_unlock(&ui);
+    if (d && !d->count) {
+        free(d);
+        d = NULL;
+    }
+    return d;
+}
+
+static void free_hid_node(struct hidnode *h)
+{
+    for (unsigned i = 0; i < h->count; i++) {
+        free(h->collection[i].path);
+        free(h->collection[i].preparsed);
+    }
+    free(h);
+}
+
+/* Whether a collection is one Raw Input lists as a HID device here (the
+   section's comment). */
+static int listed_usage(uint16_t page, uint16_t usage)
+{
+    return page != 1 || (usage != 1 && usage != 2 && (usage < 4 || usage > 8));
+}
+
+/* A HID device's report descriptor from sysfs, at most SIZE bytes. Returns
+   its length, or 0. */
+static size_t sysfs_descriptor(const char *path, uint8_t *d, size_t size)
+{
+    size_t n = 0;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return 0;
+    for (ssize_t got; n < size && (got = read(fd, d + n, size - n)) > 0;)
+        n += (size_t)got;
+    close(fd);
+    return n;
+}
+
+/* Lists a hidraw node's collections. A node that cannot be read yet is
+   tried again at its next IN_ATTRIB, as an event node is (add_node).
+   Called on the reader thread, or by the start before that thread runs. */
+static void add_hid_node(const char *name)
+{
+    if (!is_hid_node(name))
+        return;
+    pthread_mutex_lock(&ui);
+    struct hidnode *h = hidnodes;
+    while (h && strcmp(h->name, name))
+        h = h->next;
+    pthread_mutex_unlock(&ui);
+    char path[PATH_MAX + 32];
+    snprintf(path, sizeof path, "/dev/%s", name);
+    if (h || access(path, R_OK) != 0)
+        return;
+    struct hid_sysfs s;
+    snprintf(path, sizeof path, "/sys/class/hidraw/%s/device", name);
+    if (hid_sysfs_at(path, &s) != 0)
+        return;
+    uint8_t whole[HID_MAX_DESCRIPTOR_SIZE], part[HID_MAX_DESCRIPTOR_SIZE];
+    snprintf(path, sizeof path, "%s/report_descriptor", s.folder);
+    size_t n = sysfs_descriptor(path, whole, sizeof whole);
+    struct hid_layout *l = malloc(sizeof *l);
+    int several = 0;
+    if (!l || parse_layout(whole, n, l) != 0) {
+        free(l);
+        return;
+    }
+    int numbered = l->numbered;
+    /* F_SETSIG, which carries the number (opened_collection), takes 1 to
+       64. */
+    for (size_t left = n; left && several < 64; several += left != 0) {
+        memcpy(part, whole, n);
+        left = cut_collection(part, n, several + 1);
+    }
+    h = calloc(1, sizeof *h + (size_t)several * sizeof h->collection[0]);
+    for (int number = 1; h && number <= several; number++) {
+        memcpy(part, whole, n);
+        size_t size = cut_collection(part, n, number);
+        if (parse_layout(part, size, l) != 0 || !listed_usage(l->usage_page, l->usage))
+            continue;
+        struct rawhid *c = &h->collection[h->count];
+        c->preparsed = make_preparsed(part, size);
+        if (!c->preparsed)
+            continue;
+        c->page = l->usage_page;
+        c->usage = l->usage;
+        c->number = number;
+        memcpy(c->length, l->length[HID_IN], sizeof c->length);
+        h->count++;
+    }
+    free(l);
+    if (!h || !h->count) {
+        free(h);
+        return;
+    }
+    snprintf(h->name, sizeof h->name, "%s", name);
+    h->fd = -1;
+    h->numbered = numbered;
+    h->vid = s.vid;
+    h->pid = s.pid;
+    /* The version HidD_GetAttributes gives (hidraw_attributes). */
+    char usb[PATH_MAX], bcd[32];
+    if (s.bus == BUS_USB_ID && usb_device_of(s.folder, usb, sizeof usb) == 0 &&
+        read_sysfs_line(usb, "bcdDevice", bcd, sizeof bcd) > 0)
+        h->version = (uint16_t)strtoul(bcd, NULL, 16);
+    pthread_mutex_lock(&ui);
+    int failed = 0;
+    for (unsigned i = 0; i < h->count; i++) {
+        struct rawhid *c = &h->collection[i];
+        c->path = collection_path(&s, c->number, several > 1);
+        c->handle = (HANDLE)next_device;
+        next_device += 4;
+        failed |= !c->path;
+    }
+    if (failed) {
+        pthread_mutex_unlock(&ui);
+        free_hid_node(h);
+        return;
+    }
+    h->id = next_node++;
+    struct hidnode **tail = &hidnodes;
+    while (*tail)
+        tail = &(*tail)->next;
+    (*tail) = h;
+    for (unsigned i = 0; i < h->count; i++)
+        notify_change(&h->collection[i], GIDC_ARRIVAL);
+    pthread_mutex_unlock(&ui);
+}
+
+/* Caller holds ui, on the reader thread. A hidraw node that left. */
+static void remove_hid_node(struct hidnode *h)
+{
+    for (struct hidnode **p = &hidnodes; *p; p = &(*p)->next)
+        if (*p == h) {
+            (*p) = h->next;
+            break;
+        }
+    for (unsigned i = 0; i < h->count; i++)
+        notify_change(&h->collection[i], GIDC_REMOVAL);
+    if (h->fd >= 0)
+        close(h->fd);
+    free_hid_node(h);
+}
+
+/* Reader thread. A change in /dev. */
+static void hid_node_changed(const char *name, uint32_t mask)
+{
+    if (!is_hid_node(name))
+        return;
+    if (mask & (IN_CREATE | IN_MOVED_TO | IN_ATTRIB)) {
+        add_hid_node(name);
+        sync_hid();
+    } else if (mask & (IN_DELETE | IN_MOVED_FROM)) {
+        pthread_mutex_lock(&ui);
+        struct hidnode *h = hidnodes;
+        while (h && strcmp(h->name, name))
+            h = h->next;
+        if (h)
+            remove_hid_node(h);
+        pthread_mutex_unlock(&ui);
+    }
+}
+
+/* The hidraw nodes there when the reader starts. */
+static void add_hid_nodes(void)
+{
+    DIR *dir = opendir("/dev");
+    if (!dir)
+        return;
+    struct dirent *e;
+    while ((e = readdir(dir)))
+        add_hid_node(e->d_name);
+    closedir(dir);
+}
+
+/* Reader thread, which alone changes the list and a node's descriptor.
+   Opens each node with a usage registered with RIDEV_INPUTSINK to a window
+   that is there, and closes the others. */
+static void sync_hid(void)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next) {
+        int want = 0;
+        pthread_mutex_lock(&ui);
+        for (unsigned i = 0; i < h->count && !want; i++) {
+            const RAWINPUTDEVICE *to = registered(h->collection[i].page, h->collection[i].usage);
+            want = to && (to->dwFlags & RIDEV_INPUTSINK) && find_window(to->hwndTarget);
+        }
+        pthread_mutex_unlock(&ui);
+        if (want && h->fd < 0) {
+            char path[32];
+            snprintf(path, sizeof path, "/dev/%s", h->name);
+            h->fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+            struct epoll_event watch = { .events = EPOLLIN };
+            watch.data.u64 = h->id | HID_KEY;
+            if (h->fd >= 0 && epoll_ctl(reader_epoll, EPOLL_CTL_ADD, h->fd, &watch) < 0) {
+                close(h->fd);
+                h->fd = -1;
+            }
+        } else if (!want && h->fd >= 0) {
+            close(h->fd);
+            h->fd = -1;
+        }
+    }
+}
+
+/* Reader thread. One report, given to the collection that has its ID as a
+   record of that collection's input length, as Wine's HID class gives it
+   (dlls/hidclass.sys/device.c 219-295 and 314-371): the ID first, a 0 when
+   the device numbers no reports, and zeros after a shorter report. A report
+   of no listed collection, or shorter than the descriptor makes it, is
+   dropped. */
+static void hid_report(struct hidnode *h, const uint8_t *data, size_t n)
+{
+    if (!n)
+        return;
+    uint8_t id = h->numbered ? data[0] : 0;
+    const struct rawhid *c = NULL;
+    for (unsigned i = 0; i < h->count && !c; i++)
+        if (h->collection[i].length[id])
+            c = &h->collection[i];
+    size_t skip = h->numbered ? 0 : 1;
+    if (!c || n + skip < c->length[id])
+        return;
+    size_t size = c->preparsed->caps.InputReportByteLength;
+    struct record *r = calloc(1, sizeof *r + size);
+    if (!r)
+        return;
+    r->type = RIM_TYPEHID;
+    r->device = c->handle;
+    r->hid_size = (uint32_t)size;
+    memcpy(r->hid + skip, data, n + skip > size ? size - skip : n);
+    pthread_mutex_lock(&ui);
+    deliver(r, c->page, c->usage);
+    pthread_mutex_unlock(&ui);
+}
+
+/* Reader thread. Reads a hidraw node's reports until none is left. A read
+   that fails with anything but EAGAIN or EINTR is a device that left
+   (drivers/hid/hidraw.c 341-352). */
+static void read_hid(uint64_t id)
+{
+    static uint8_t report[16384]; /* the kernel's HID_MAX_BUFFER_SIZE */
+    struct hidnode *h = hidnodes;
+    while (h && h->id != id)
+        h = h->next;
+    while (h && h->fd >= 0) {
+        ssize_t got = read(h->fd, report, sizeof report);
+        if (got >= 0) {
+            hid_report(h, report, (size_t)got);
+        } else if (errno == EAGAIN) {
+            return;
+        } else if (errno != EINTR) {
+            pthread_mutex_lock(&ui);
+            remove_hid_node(h);
+            pthread_mutex_unlock(&ui);
+            return;
+        }
+    }
+}
+
+/* ---- Raw Input: a precision touchpad's pointer ---- */
+
+/* Windows moves the pointer with a precision touchpad and clicks with its
+   presses and taps, and Raw Input carries that as mouse input with no
+   device (hDevice 0). PadForge turns the touchpad's mouse row to it
+   (InputManager.Step1.UpdateDevices.cs 681-715), so that row is where a
+   mapping finds the touchpad's click. The touchpad's own row has none
+   (MappingDisplayResolver.cs 2070-2077). The box has no such pointer, so
+   this gives its mouse input, read from the kernel's event node for the
+   touchpad.
+
+   The motion, the clicks and their timing are PadForge's, as it works them
+   out for a touchpad it reads alone "as Windows' pointer gave them"
+   (TouchpadPointer.cs, TouchpadMouse.cs and TouchpadMouseDevice.cs 14-22 in
+   the Engine and the app), with Windows' default touchpad settings
+   (TouchpadMouse.cs 14-15). Two-finger scrolling sends nothing: Windows
+   gives it to windows as messages, and thirty scrolls brought no Raw Input
+   wheel event (TouchpadMouse.cs 69-75). */
+#define PAD_SLOTS 16
+#define PAD_LEFT 1
+#define PAD_RIGHT 2
+#define PAD_MIDDLE 4
+/* TouchpadMouse.cs 54-67: the longest touch that is a tap and the most it
+   may move, how long a tap's left click is held for a drag to follow, and a
+   right click's hold. */
+#define PAD_TAP_MS 180
+#define PAD_TAP_MM 1.3
+#define PAD_DRAG_HOLD_MS 230
+#define PAD_CLICK_HOLD_MS 78
+
+struct pad
+{
+    int slot;      /* the one the next events are for */
+    int click_pad; /* its left button is the pad itself */
+    struct
+    {
+        int32_t id, x, y;                /* id is -1 with no finger there */
+        int32_t last_id, last_x, last_y; /* at the last frame */
+        int32_t start_x, start_y;        /* where the finger came down */
+    } touch[PAD_SLOTS];
+    int32_t min_x, min_y;
+    double units_x, units_y; /* touchpad units to a millimeter */
+    double width, height;    /* millimeters */
+    double rest_x, rest_y;   /* motion short of a whole count */
+    int down, sent;          /* its own buttons, and the mouse's as last sent */
+    /* The touch under way, from the first finger down to the last one up. */
+    int touching, pressed, moved, dragging, fingers;
+    int64_t since;
+    int press, tap, tap_may_drag; /* a press's button, a tap's */
+    int64_t tap_until;
+};
+
+static int64_t pad_now(void)
+{
+    return mono_ns() / 1000000;
+}
+
+/* The fingers and buttons the kernel has down now, at the start and after
+   SYN_DROPPED. */
+static void pad_read(int fd, struct pad *p)
+{
+    struct
+    {
+        uint32_t code;
+        int32_t value[PAD_SLOTS];
+    } id, x, y;
+    memset(&id, 0xFF, sizeof id);
+    memset(&x, 0, sizeof x);
+    memset(&y, 0, sizeof y);
+    id.code = ABS_MT_TRACKING_ID;
+    x.code = ABS_MT_POSITION_X;
+    y.code = ABS_MT_POSITION_Y;
+    int ok = ioctl(fd, EVIOCGMTSLOTS(sizeof id), &id) >= 0 && ioctl(fd, EVIOCGMTSLOTS(sizeof x), &x) >= 0 &&
+             ioctl(fd, EVIOCGMTSLOTS(sizeof y), &y) >= 0;
+    struct input_absinfo slot;
+    ok = ok && ioctl(fd, EVIOCGABS(ABS_MT_SLOT), &slot) >= 0;
+    p->slot = ok ? slot.value : 0;
+    for (int i = 0; i < PAD_SLOTS; i++) {
+        p->touch[i].id = ok && i <= slot.maximum ? id.value[i] : -1;
+        p->touch[i].x = x.value[i];
+        p->touch[i].y = y.value[i];
+    }
+    unsigned long keys[LONGS(KEY_CNT)];
+    memset(keys, 0, sizeof keys);
+    ioctl(fd, EVIOCGKEY(sizeof keys), keys);
+    p->down = (TEST_BIT(BTN_LEFT, keys) ? PAD_LEFT : 0) | (TEST_BIT(BTN_RIGHT, keys) ? PAD_RIGHT : 0) |
+              (TEST_BIT(BTN_MIDDLE, keys) ? PAD_MIDDLE : 0);
+}
+
+/* The pointer of an event node, or NULL when the node is not a precision
+   touchpad: a pointing touch surface whose HID device has a touchpad
+   collection (page 0x0D usage 5), the one Windows drives this way. A
+   controller's touchpad has none. The axes' resolution is in units to a
+   millimeter, and an axis with none takes the size PadForge assumes
+   (TouchpadPointer.cs 23-24 and 86-93). */
+static struct pad *pad_of(int fd, const char *name)
+{
+    unsigned long props[LONGS(INPUT_PROP_CNT)], abs[LONGS(ABS_CNT)];
+    memset(props, 0, sizeof props);
+    memset(abs, 0, sizeof abs);
+    ioctl(fd, EVIOCGPROP(sizeof props), props);
+    ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
+    struct input_absinfo x, y;
+    if (!TEST_BIT(INPUT_PROP_POINTER, props) || !TEST_BIT(ABS_MT_SLOT, abs) || !TEST_BIT(ABS_MT_TRACKING_ID, abs) ||
+        ioctl(fd, EVIOCGABS(ABS_MT_POSITION_X), &x) < 0 || ioctl(fd, EVIOCGABS(ABS_MT_POSITION_Y), &y) < 0)
+        return NULL;
+    char path[128];
+    snprintf(path, sizeof path, "/sys/class/input/%s/device/device/report_descriptor", name);
+    uint8_t whole[HID_MAX_DESCRIPTOR_SIZE], part[HID_MAX_DESCRIPTOR_SIZE];
+    size_t n = sysfs_descriptor(path, whole, sizeof whole);
+    struct hid_layout *l = malloc(sizeof *l);
+    int found = 0;
+    for (int number = 1; l && n && !found; number++) {
+        memcpy(part, whole, n);
+        size_t size = cut_collection(part, n, number);
+        if (!size)
+            break;
+        found = !parse_layout(part, size, l) && l->usage_page == 0x0D && l->usage == 0x05;
+    }
+    free(l);
+    struct pad *p = found ? calloc(1, sizeof *p) : NULL;
+    if (!p)
+        return NULL;
+    p->click_pad = (int)TEST_BIT(INPUT_PROP_BUTTONPAD, props);
+    int64_t range_x = (int64_t)x.maximum - x.minimum + 1, range_y = (int64_t)y.maximum - y.minimum + 1;
+    p->min_x = x.minimum;
+    p->min_y = y.minimum;
+    p->units_x = x.resolution > 0 ? x.resolution : range_x / 69 > 1 ? (double)(range_x / 69) : 1;
+    p->units_y = y.resolution > 0 ? y.resolution : range_y / 50 > 1 ? (double)(range_y / 50) : 1;
+    p->width = (double)(range_x - 1) / p->units_x;
+    p->height = (double)(range_y - 1) / p->units_y;
+    pad_read(fd, p);
+    for (int i = 0; i < PAD_SLOTS; i++)
+        p->touch[i].last_id = -1;
+    return p;
+}
+
+/* Which button a click-pad's press is (TouchpadMouse.cs PressButton,
+   Together and InRightButtonArea): right with two fingers together, middle
+   with three, right with one finger in the bottom right area, and left
+   otherwise. */
+static int pad_press(const struct pad *p, int fingers, int first, int second)
+{
+    double x = (p->touch[first].x - p->min_x) / p->units_x, y = (p->touch[first].y - p->min_y) / p->units_y;
+    if (fingers == 2) {
+        double x2 = (p->touch[second].x - p->min_x) / p->units_x, y2 = (p->touch[second].y - p->min_y) / p->units_y;
+        double across = x > x2 ? x - x2 : x2 - x, along = y > y2 ? y - y2 : y2 - y, bottom = p->height - 20;
+        if (across <= 40 && along <= 30 && (along <= 20 || p->height < 50 || (y > bottom) == (y2 > bottom)))
+            return PAD_RIGHT;
+        fingers = 1;
+    }
+    if (fingers >= 3)
+        return PAD_MIDDLE;
+    double top = p->height * 0.15 > 10 ? p->height - 10 : p->height * 0.85;
+    return fingers == 1 && y >= top && x > p->width * 0.5 ? PAD_RIGHT : PAD_LEFT;
+}
+
+/* The end of a touch (TouchpadMouse.cs End and Click): a short one that did
+   not press or move clicks, left with one finger and right with two. */
+static void pad_end(struct pad *p, int64_t now)
+{
+    int tap = !p->pressed && !p->moved && now - p->since <= PAD_TAP_MS, dragged = p->dragging;
+    p->touching = p->dragging = 0;
+    if (dragged)
+        p->tap = 0;
+    if (!tap || p->fingers > 2 || (dragged && p->fingers != 1))
+        return;
+    p->tap = p->fingers == 1 ? PAD_LEFT : PAD_RIGHT;
+    p->tap_may_drag = p->fingers == 1 && !dragged;
+    p->tap_until = now + (p->tap_may_drag ? PAD_DRAG_HOLD_MS : PAD_CLICK_HOLD_MS);
+}
+
+/* The mouse buttons down now (TouchpadMouse.cs Buttons), and a touchpad's
+   own buttons beside the pad (TouchpadPointer.cs MouseButtons), which the
+   kernel gives as left and right (hid-multitouch.c 990-999). */
+static int pad_buttons(const struct pad *p, int64_t now)
+{
+    int buttons = p->press | (p->click_pad ? p->down & ~PAD_LEFT : p->down);
+    if (p->dragging)
+        buttons |= PAD_LEFT;
+    else if (p->tap && now < p->tap_until)
+        buttons |= p->tap;
+    return buttons;
+}
+
+/* Sends the motion's whole counts and the buttons that changed as a mouse's
+   frame, whose record has no device since the node has no mouse handle.
+   Caller holds ui, which a hook's call drops. */
+static void pad_send(struct node *d, int buttons)
+{
+    struct pad *p = d->pad;
+    int changed = buttons ^ p->sent;
+    p->sent = buttons;
+    d->dx = (int32_t)p->rest_x;
+    d->dy = (int32_t)p->rest_y;
+    p->rest_x -= d->dx;
+    p->rest_y -= d->dy;
+    /* PAD_LEFT, PAD_RIGHT and PAD_MIDDLE are the first three of
+       mouse_buttons, a bit each. */
+    for (size_t i = 0; i < 3; i++)
+        if ((changed >> i) & 1)
+            mouse_button(d, i, (buttons >> i) & 1);
+    mouse_frame(d);
+}
+
+/* One frame of touches. One finger moves the pointer by its own motion, and
+   every finger does while the pad is pressed, in counts of a mouse of 1000
+   to the inch (TouchpadPointer.cs FrameMotion and CountsPerUnit). The rest
+   is TouchpadMouse.cs Frame. Caller holds ui. */
+static void pad_frame(struct node *d, int64_t now)
+{
+    struct pad *p = d->pad;
+    int fingers = 0, first = 0, second = 0, pressed = p->click_pad && (p->down & PAD_LEFT);
+    double dx = 0, dy = 0;
+    for (int i = PAD_SLOTS - 1; i >= 0; i--)
+        if (p->touch[i].id >= 0) {
+            second = first;
+            first = i;
+            fingers++;
+        }
+    if (fingers && !p->touching) {
+        p->touching = 1;
+        p->since = now;
+        p->fingers = p->pressed = p->moved = 0;
+        p->dragging = p->tap_may_drag && p->tap == PAD_LEFT && now < p->tap_until;
+    }
+    for (int i = 0; i < PAD_SLOTS; i++) {
+        if (p->touch[i].id >= 0 && p->touch[i].id == p->touch[i].last_id) {
+            double x = (p->touch[i].x - p->touch[i].start_x) / p->units_x;
+            double y = (p->touch[i].y - p->touch[i].start_y) / p->units_y;
+            if (x * x + y * y >= PAD_TAP_MM * PAD_TAP_MM)
+                p->moved = 1;
+            dx += p->touch[i].x - p->touch[i].last_x;
+            dy += p->touch[i].y - p->touch[i].last_y;
+        } else {
+            p->touch[i].start_x = p->touch[i].x;
+            p->touch[i].start_y = p->touch[i].y;
+        }
+        p->touch[i].last_id = p->touch[i].id;
+        p->touch[i].last_x = p->touch[i].x;
+        p->touch[i].last_y = p->touch[i].y;
+    }
+    if (pressed || fingers == 1) {
+        p->rest_x += dx * (1000 / 25.4) / p->units_x;
+        p->rest_y += dy * (1000 / 25.4) / p->units_y;
+    }
+    if (fingers > p->fingers)
+        p->fingers = fingers;
+    if (pressed && !p->press) {
+        p->pressed = 1;
+        p->press = fingers ? pad_press(p, fingers, first, second) : PAD_LEFT;
+    } else if (!pressed) {
+        p->press = 0;
+    }
+    if (!fingers && p->touching)
+        pad_end(p, now);
+    pad_send(d, pad_buttons(p, now));
+}
+
+/* One event of a touchpad's node (Documentation/input/multi-touch-protocol.rst,
+   Protocol Example B). Caller holds ui, which a hook's call drops. */
+static void pad_event(struct node *d, const struct input_event *ev)
+{
+    struct pad *p = d->pad;
+    if (ev->type == EV_SYN && ev->code == SYN_DROPPED) {
+        d->dropping = 1;
+    } else if (ev->type == EV_SYN && ev->code == SYN_REPORT) {
+        if (d->dropping)
+            pad_read(d->fd, p);
+        d->dropping = 0;
+        pad_frame(d, pad_now());
+    } else if (d->dropping) {
+        return;
+    } else if (ev->type == EV_KEY && ev->value != 2) {
+        int bit = ev->code == BTN_LEFT ? PAD_LEFT : ev->code == BTN_RIGHT ? PAD_RIGHT
+                  : ev->code == BTN_MIDDLE                                ? PAD_MIDDLE
+                                                                          : 0;
+        p->down = ev->value ? p->down | bit : p->down & ~bit;
+    } else if (ev->type == EV_ABS && ev->code == ABS_MT_SLOT) {
+        p->slot = ev->value;
+    } else if (ev->type == EV_ABS && p->slot >= 0 && p->slot < PAD_SLOTS) {
+        if (ev->code == ABS_MT_TRACKING_ID)
+            p->touch[p->slot].id = ev->value;
+        else if (ev->code == ABS_MT_POSITION_X)
+            p->touch[p->slot].x = ev->value;
+        else if (ev->code == ABS_MT_POSITION_Y)
+            p->touch[p->slot].y = ev->value;
+    }
+}
+
+/* Caller holds ui. A touchpad that left lets go of its buttons, which no
+   event of it will do now. */
+static void pad_leaves(struct node *d)
+{
+    d->pad->rest_x = d->pad->rest_y = 0;
+    pad_send(d, 0);
+}
+
+/* Reader thread. The time until a tap's click ends, in ms, or -1 when none
+   is held. */
+static int pad_wait(void)
+{
+    int64_t now = pad_now(), least = -1;
+    for (struct node *d = nodes; d; d = d->next)
+        if (d->pad && d->pad->tap && !d->pad->dragging && d->pad->tap_until > now &&
+            (least < 0 || d->pad->tap_until - now < least))
+            least = d->pad->tap_until - now;
+    return (int)least;
+}
+
+/* Reader thread. Ends the clicks whose time is up. */
+static void pad_ticks(void)
+{
+    for (struct node *d = nodes; d; d = d->next) {
+        if (!d->pad)
+            continue;
+        pthread_mutex_lock(&ui);
+        int buttons = pad_buttons(d->pad, pad_now());
+        if (buttons != d->pad->sent)
+            pad_send(d, buttons);
+        pthread_mutex_unlock(&ui);
+    }
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
@@ -6896,7 +8772,9 @@ EXPORT BOOL SystemParametersInfoW(DWORD action, DWORD param, void *value, DWORD 
 #define SCARD_E_NO_MEMORY ((int32_t)0x80100006u)
 #define SCARD_E_INSUFFICIENT_BUFFER ((int32_t)0x80100008u)
 #define SCARD_E_UNKNOWN_READER ((int32_t)0x80100009u)
+#define SCARD_E_TIMEOUT ((int32_t)0x8010000Au)
 #define SCARD_E_NO_SERVICE ((int32_t)0x8010001Du)
+#define SCARD_STATE_CHANGED 2u
 
 typedef long pcsc_long;
 typedef unsigned long pcsc_dword;
@@ -7080,11 +8958,21 @@ EXPORT int32_t SCardTransmit(intptr_t card, const struct card_header *send_heade
    in pcsc-lite (pcsclite.h 280), which waits for it with no end, and
    SCardCancel from another thread ends it (winscard_clnt.c 2127-2160). The
    states come back when the wait ends with success, as NfcReaderService reads
-   them (NfcReaderService.cs 186-198). */
+   them (NfcReaderService.cs 186-198).
+
+   Windows answers at once when an entry's state is not the one passed, and the
+   notice entry's is never 0 (NfcReaderService.cs 89-95), so PadForge's first
+   wait returns and it lists the readers a second time. pcsc-lite compares the
+   notice's count only when the last one was not 0 (winscard_clnt.c 1814-1817)
+   and takes the readers there as known (1826-1829). With no reader in the
+   first list, one that came between that list and the wait stayed unseen until
+   another came or went. A reader in the list ends the first wait by itself. A
+   notice passed with no count is therefore asked with no wait and answered as
+   changed. */
 EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct card_state *states, DWORD count)
 {
     int32_t result = 0;
-    DWORD i;
+    DWORD i, notice = count;
 
     if (states == NULL && count > 0) return SCARD_E_INVALID_PARAMETER;
     if (!pcsc_ready()) return SCARD_E_NO_SERVICE;
@@ -7094,8 +8982,17 @@ EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct car
         s[i].reader = utf8_path(states[i].reader);
         s[i].current = states[i].current;
         if (s[i].reader == NULL) result = SCARD_E_UNKNOWN_READER;
+        else if (s[i].current >> 16 == 0 && strcasecmp(s[i].reader, "\\\\?PnP?\\Notification") == 0) notice = i;
     }
-    if (result == 0) result = (int32_t)pcsc.wait(context, timeout, s, count);
+    if (result == 0) result = (int32_t)pcsc.wait(context, notice < count ? 0 : timeout, s, count);
+    if (result == SCARD_E_TIMEOUT && notice < count) {
+        if (s[notice].event >> 16 != 0) {
+            s[notice].event |= SCARD_STATE_CHANGED;
+            result = 0;
+        } else if (timeout != 0) {
+            result = (int32_t)pcsc.wait(context, timeout, s, count);
+        }
+    }
     for (i = 0; i < count; i++) {
         if (result == 0) {
             pcsc_dword n = s[i].atr_size < sizeof s[i].atr ? s[i].atr_size : sizeof s[i].atr;
@@ -7109,19 +9006,990 @@ EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct car
     return result;
 }
 
+/* ---- setupapi, advapi32 and kernel32: the serial ports ---- */
+
+/* PadForge lists the PC's COM ports with SetupDi's port class, and reads
+   each port's name, instance ID and friendly name (SerialControllers.cs
+   176-202 and 204-250). The box answers from /sys/class/tty: the ports of
+   USB adapters and controllers (ttyACM and ttyUSB), and a board's own UART,
+   which Windows lists as a Communications Port. A UART the kernel writes
+   its console to is left out, since the kernel reads and writes it.
+
+   A port's instance ID has Windows' form, from the device's own
+   descriptors:
+   - USB\VID_vvvv&PID_pppp\serial for a USB device of one function. A serial
+     number Windows would refuse, with a comma or a byte below 0x20 or above
+     0x7F, counts as none (windows-driver-docs
+     usbcon/usb-faq--introductory-level.yml 515-517), and a space becomes the
+     character _ (ReactOS's ntoskrnl/io/pnpmgr/devaction.c 187-190). With no
+     serial number the last part names the USB socket the device is in.
+   - USB\VID_vvvv&PID_pppp&MI_nn\... for one function of a composite device,
+     by the rule in usbcon/enumeration-of-the-composite-parent-device.md:
+     device class 0, or EF, 02, 01, with several interfaces and one
+     configuration.
+   The ID so stays with the device through a replug and a restart, and
+   PadForge keeps it as the port's key (SerialControllers.PortKey).
+
+   Windows gives a port its COM number from a database it keeps. The box has
+   none: the number is a sum over the instance ID, from COM3 to COM256, so
+   the same port has the same number after a replug or a restart. Two ports
+   whose sums meet take the next free number in the order of their IDs.
+
+   The descriptive name is the product name the USB device gives itself.
+   Windows shows the name its driver's INF gives, USB Serial Device for one
+   with none of its own, which is the name here for a device that gives no
+   product name. */
+#ifndef SYS_CLASS_TTY
+#define SYS_CLASS_TTY "/sys/class/tty"
+#endif
+#ifndef DEV_FOLDER
+#define DEV_FOLDER "/dev"
+#endif
+#define SERIAL_PORTS_MAX 64
+#define ERROR_INVALID_DATA 13
+#define REG_SZ 1u
+
+struct serial_port
+{
+    char node[32];      /* ttyACM0 */
+    char instance[201]; /* 200 characters, Windows' MAX_DEVICE_ID_LEN */
+    char label[128];    /* its descriptive name, UTF-8 */
+    uint16_t vendor, product;
+    int number;         /* its COM number */
+};
+
+/* A sysfs attribute's first line, or an empty string. */
+static int sys_attr(const char *folder, const char *name, char *text, size_t size)
+{
+    char path[PATH_MAX + 64];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
+    text[0] = 0;
+    FILE *f = fopen(path, "re");
+    if (!f)
+        return 0;
+    if (!fgets(text, (int)size, f))
+        text[0] = 0;
+    fclose(f);
+    text[strcspn(text, "\n")] = 0;
+    return text[0] != 0;
+}
+
+static uint32_t text_sum(const char *s)
+{
+    uint32_t c = 0xFFFFFFFFu;
+    for (; *s; s++) {
+        c ^= (uint8_t)*s;
+        for (int bit = 0; bit < 8; bit++)
+            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return ~c;
+}
+
+/* Takes the last component off a path. */
+static int path_up(char *path)
+{
+    char *slash = strrchr(path, '/');
+    if (!slash || slash == path)
+        return 0;
+    slash[0] = 0;
+    return 1;
+}
+
+/* Fills in a USB port from its interface's folder in sysfs. */
+static int usb_port(const char *interface, struct serial_port *p, int nth)
+{
+    char usb[PATH_MAX], text[256], serial[128], last[160], place[PATH_MAX];
+    snprintf(usb, sizeof usb, "%s", interface);
+    if (!path_up(usb) || !sys_attr(usb, "idVendor", text, sizeof text))
+        return 0;
+    p->vendor = (uint16_t)strtoul(text, NULL, 16);
+    sys_attr(usb, "idProduct", text, sizeof text);
+    p->product = (uint16_t)strtoul(text, NULL, 16);
+
+    /* The socket: its controller's folder with the hubs' ports, and the
+       last port number. A bus number may change at a restart and is left
+       out. */
+    char controller[PATH_MAX], devpath[64];
+    sys_attr(usb, "devpath", devpath, sizeof devpath);
+    snprintf(controller, sizeof controller, "%s", usb);
+    while (path_up(controller)) {
+        const char *name = strrchr(controller, '/');
+        if (name && !strncmp(name, "/usb", 4) && name[4] >= '0' && name[4] <= '9') {
+            path_up(controller);
+            break;
+        }
+    }
+    char *dot = strrchr(devpath, '.');
+    const char *socket = dot ? dot + 1 : devpath;
+    snprintf(place, sizeof place, "%.*s#%.*s", (int)sizeof place - 70, controller, dot ? (int)(dot - devpath) : 0,
+             devpath);
+
+    int valid = sys_attr(usb, "serial", serial, sizeof serial);
+    for (char *s = serial; *s; s++) {
+        if ((uint8_t)*s < 0x20 || (uint8_t)*s > 0x7F || *s == ',')
+            valid = 0;
+        else if (*s == ' ' || *s == '\\')
+            (*s) = '_';
+    }
+    if (valid)
+        snprintf(last, sizeof last, "%s", serial);
+    else
+        snprintf(last, sizeof last, "5&%08X&0&%s", text_sum(place), socket);
+    snprintf(p->instance, sizeof p->instance, "USB\\VID_%04X&PID_%04X\\%s", p->vendor, p->product, last);
+
+    char class[8], subclass[8], protocol[8];
+    sys_attr(usb, "bDeviceClass", class, sizeof class);
+    sys_attr(usb, "bDeviceSubClass", subclass, sizeof subclass);
+    sys_attr(usb, "bDeviceProtocol", protocol, sizeof protocol);
+    sys_attr(usb, "bNumInterfaces", text, sizeof text);
+    int interfaces = atoi(text);
+    sys_attr(usb, "bNumConfigurations", text, sizeof text);
+    int composite = (!strcmp(class, "00")
+                     || (!strcmp(class, "ef") && !strcmp(subclass, "02") && !strcmp(protocol, "01")))
+        && interfaces > 1 && atoi(text) == 1;
+    if (composite) {
+        sys_attr(interface, "bInterfaceNumber", text, sizeof text);
+        unsigned function = (unsigned)strtoul(text, NULL, 16);
+        uint32_t parent = text_sum(p->instance);
+        snprintf(p->instance, sizeof p->instance, "USB\\VID_%04X&PID_%04X&MI_%02X\\6&%08X&0&%04X", p->vendor,
+                 p->product, function, parent, function);
+    }
+    /* An adapter with several ports on one interface. */
+    if (nth) {
+        size_t n = strlen(p->instance);
+        snprintf(p->instance + n, sizeof p->instance - n, "&%04X", (unsigned)nth);
+    }
+    if (!sys_attr(usb, "product", p->label, sizeof p->label))
+        snprintf(p->label, sizeof p->label, "USB Serial Device");
+    return 1;
+}
+
+/* Fills in the port a tty's name stands for. Returns 0 for a tty that is
+   no serial port of the box. */
+static int serial_port_of(const char *node, struct serial_port *p)
+{
+    char link[PATH_MAX + 64], folder[PATH_MAX], text[64];
+    memset(p, 0, sizeof *p);
+    snprintf(p->node, sizeof p->node, "%s", node);
+    snprintf(link, sizeof link, SYS_CLASS_TTY "/%s/device", node);
+    if (!realpath(link, folder))
+        return 0;
+    if (!strncmp(node, "ttyACM", 6) || !strncmp(node, "ttyUSB", 6)) {
+        int nth = sys_attr(folder, "port_number", text, sizeof text) ? atoi(text) : 0;
+        for (int up = 0; up < 3; up++) {
+            if (sys_attr(folder, "bInterfaceNumber", text, sizeof text))
+                return usb_port(folder, p, nth);
+            if (!path_up(folder))
+                break;
+        }
+        return 0;
+    }
+    /* The serial core gives each of its ports a type, 0 for one with no
+       chip behind it. */
+    snprintf(link, sizeof link, SYS_CLASS_TTY "/%s", node);
+    if (!sys_attr(link, "type", text, sizeof text) || atoi(text) == 0)
+        return 0;
+    sys_attr(link, "iomem_base", text, sizeof text);
+    snprintf(p->instance, sizeof p->instance, "ACPI\\PNP0501\\%s", !strncasecmp(text, "0x", 2) ? text + 2 : node);
+    snprintf(p->label, sizeof p->label, "Communications Port");
+    return 1;
+}
+
+static int by_instance(const void *a, const void *b)
+{
+    int c = strcasecmp(((const struct serial_port *)a)->instance, ((const struct serial_port *)b)->instance);
+    return c ? c : strcmp(((const struct serial_port *)a)->node, ((const struct serial_port *)b)->node);
+}
+
+/* The ports present now, in the order of their instance IDs. */
+static int list_serial_ports(struct serial_port *list, int max)
+{
+    char console[256];
+    int n = 0;
+    sys_attr(SYS_CLASS_TTY "/console", "active", console, sizeof console);
+    DIR *d = opendir(SYS_CLASS_TTY);
+    if (!d)
+        return 0;
+    for (struct dirent *e; n < max && (e = readdir(d));) {
+        if (strncmp(e->d_name, "tty", 3) || strlen(e->d_name) >= sizeof list[n].node)
+            continue;
+        int taken = 0;
+        for (const char *c = console; *c && !taken;) {
+            size_t length = strcspn(c, " ");
+            taken = length == strlen(e->d_name) && !strncmp(c, e->d_name, length);
+            c += length;
+            c += strspn(c, " ");
+        }
+        if (!taken && serial_port_of(e->d_name, &list[n]))
+            n++;
+    }
+    closedir(d);
+    qsort(list, (size_t)n, sizeof list[0], by_instance);
+    for (int i = 0; i < n; i++) {
+        char upper[sizeof list[i].instance];
+        size_t c = 0;
+        for (; list[i].instance[c]; c++) {
+            char ch = list[i].instance[c];
+            upper[c] = ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
+        }
+        upper[c] = 0;
+        int number = 3 + (int)(text_sum(upper) % 254);
+        for (int k = 0; k < i; k++) {
+            if (list[k].number == number) {
+                number = number == 256 ? 3 : number + 1;
+                k = -1;
+            }
+        }
+        list[i].number = number;
+    }
+    return n;
+}
+
+/* A port as BoxSerialPorts gives it. sdlbox/serial.c declares the same. */
+struct box_serial_port
+{
+    char com[16];       /* COM57 */
+    char instance[208]; /* its instance ID */
+    char node[48];      /* /dev/ttyACM0 */
+    uint16_t vendor, product;
+};
+
+/* The box's layer over SDL reads the ports here for its serial reader
+   (sdlbox/serial.c), as the SDL fork's driver reads them on Windows from the
+   port class (SDL_serialjoystick.c SERIAL_ReadPortNode, at a322fcfced), so
+   PadForge's list and the reader's are one. Windows has no such call.
+   Returns how many it wrote, at most COUNT. */
+EXPORT uint32_t BoxSerialPorts(struct box_serial_port *list, uint32_t count)
+{
+    struct serial_port *ports = calloc(SERIAL_PORTS_MAX, sizeof *ports);
+    if (!list || !ports) {
+        free(ports);
+        return 0;
+    }
+    uint32_t n = (uint32_t)list_serial_ports(ports, SERIAL_PORTS_MAX);
+    if (n > count)
+        n = count;
+    for (uint32_t i = 0; i < n; i++) {
+        memset(&list[i], 0, sizeof list[i]);
+        snprintf(list[i].com, sizeof list[i].com, "COM%d", ports[i].number);
+        snprintf(list[i].instance, sizeof list[i].instance, "%s", ports[i].instance);
+        snprintf(list[i].node, sizeof list[i].node, DEV_FOLDER "/%s", ports[i].node);
+        list[i].vendor = ports[i].vendor;
+        list[i].product = ports[i].product;
+    }
+    free(ports);
+    return n;
+}
+
+/* The device sets SetupDiGetClassDevsW made of the ports, and the registry
+   keys SetupDiOpenDevRegKey opened on them. A caller's handle is one of
+   these pointers. */
+struct port_set
+{
+    struct port_set *next;
+    int count;
+    struct serial_port ports[];
+};
+
+struct port_key
+{
+    struct port_key *next;
+    int number;
+};
+
+static pthread_mutex_t port_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct port_set *port_sets;
+static struct port_key *port_keys;
+
+/* A set of the ports present now when the class asked for is the serial
+   ports' (GUID_DEVINTERFACE_COMPORT, SerialControllers.cs 253), or NULL. */
+static HANDLE port_set_new(const GUID *class_guid)
+{
+    static const GUID com_port = { 0x86E0D1E0, 0x8089, 0x11D0, { 0x9C, 0xE4, 0x08, 0x00, 0x3E, 0x30, 0x1F, 0x73 } };
+    if (!class_guid || memcmp(class_guid, &com_port, sizeof com_port))
+        return NULL;
+    struct port_set *s = calloc(1, sizeof *s + SERIAL_PORTS_MAX * sizeof s->ports[0]);
+    if (!s)
+        return NULL;
+    s->count = list_serial_ports(s->ports, SERIAL_PORTS_MAX);
+    pthread_mutex_lock(&port_lock);
+    s->next = port_sets;
+    port_sets = s;
+    pthread_mutex_unlock(&port_lock);
+    return s;
+}
+
+static int port_set_has(HANDLE set)
+{
+    pthread_mutex_lock(&port_lock);
+    struct port_set *s = port_sets;
+    while (s && (HANDLE)s != set)
+        s = s->next;
+    pthread_mutex_unlock(&port_lock);
+    return s != NULL;
+}
+
+static int port_set_free(HANDLE set)
+{
+    pthread_mutex_lock(&port_lock);
+    struct port_set **p = &port_sets;
+    while (*p && (HANDLE)*p != set)
+        p = &(*p)->next;
+    struct port_set *s = *p;
+    if (s)
+        (*p) = s->next;
+    pthread_mutex_unlock(&port_lock);
+    free(s);
+    return s != NULL;
+}
+
+static BOOL port_set_enum(HANDLE set, DWORD index, void *device)
+{
+    static const GUID ports_class = { 0x4D36E978, 0xE325, 0x11CE, { 0xBF, 0xC1, 0x08, 0x00, 0x2B, 0xE1, 0x03, 0x18 } };
+    const struct port_set *s = set;
+    SP_DEVINFO_DATA *data = device;
+    if (!data || data->cbSize != sizeof *data) {
+        errno = ERROR_INVALID_USER_BUFFER;
+        return 0;
+    }
+    if (index >= (DWORD)s->count) {
+        errno = ERROR_NO_MORE_ITEMS;
+        return 0;
+    }
+    data->ClassGuid = ports_class;
+    data->DevInst = index + 1;
+    data->Reserved = 0;
+    errno = 0;
+    return 1;
+}
+
+/* The port a set's device data names, or NULL with the error set. */
+static const struct serial_port *port_in_set(HANDLE set, const SP_DEVINFO_DATA *data)
+{
+    const struct port_set *s = set;
+    if (!port_set_has(set)) {
+        errno = ERROR_INVALID_HANDLE;
+        return NULL;
+    }
+    if (!data || data->cbSize != sizeof *data || data->DevInst < 1 || data->DevInst > (DWORD)s->count) {
+        errno = ERROR_INVALID_PARAMETER;
+        return NULL;
+    }
+    return &s->ports[data->DevInst - 1];
+}
+
+static BOOL port_instance_id(HANDLE set, const SP_DEVINFO_DATA *data, WCHAR *id, DWORD size, DWORD *required)
+{
+    const struct serial_port *p = port_in_set(set, data);
+    if (!p)
+        return 0;
+    DWORD need = (DWORD)strlen(p->instance) + 1;
+    if (required)
+        required[0] = need;
+    if (!id || size < need) {
+        errno = ERROR_INSUFFICIENT_BUFFER;
+        return 0;
+    }
+    for (DWORD i = 0; i < need; i++)
+        id[i] = (WCHAR)p->instance[i];
+    errno = 0;
+    return 1;
+}
+
+/* A port's friendly name, the descriptive name with the COM name after it
+   as Windows writes it, and its description. Any other property is one the
+   device does not have (ERROR_INVALID_DATA). */
+EXPORT BOOL SetupDiGetDeviceRegistryPropertyW(HANDLE set, SP_DEVINFO_DATA *data, DWORD property, DWORD *type,
+                                              uint8_t *buffer, DWORD size, DWORD *required)
+{
+    const struct serial_port *p = port_in_set(set, data);
+    if (!p)
+        return 0;
+    char text[sizeof p->label + 16];
+    if (property == 0x0C) /* SPDRP_FRIENDLYNAME */
+        snprintf(text, sizeof text, "%s (COM%d)", p->label, p->number);
+    else if (property == 0x00) /* SPDRP_DEVICEDESC */
+        snprintf(text, sizeof text, "%s", p->label);
+    else {
+        errno = ERROR_INVALID_DATA;
+        return 0;
+    }
+    WCHAR *wide = widen(text);
+    if (!wide) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    DWORD need = (DWORD)((wide_len(wide) + 1) * sizeof(WCHAR));
+    if (type)
+        type[0] = REG_SZ;
+    if (required)
+        required[0] = need;
+    int fits = buffer && size >= need;
+    if (fits)
+        memcpy(buffer, wide, need);
+    free(wide);
+    errno = fits ? 0 : ERROR_INSUFFICIENT_BUFFER;
+    return fits;
+}
+
+/* A port's device key, whose one value is PortName. */
+EXPORT HANDLE SetupDiOpenDevRegKey(HANDLE set, SP_DEVINFO_DATA *data, DWORD scope, DWORD profile, DWORD key_type,
+                                   DWORD access)
+{
+    (void)scope;
+    (void)profile;
+    (void)access;
+    const struct serial_port *p = port_in_set(set, data);
+    if (!p)
+        return (HANDLE)(intptr_t)-1;
+    struct port_key *k = key_type == 1 /* DIREG_DEV */ ? calloc(1, sizeof *k) : NULL;
+    if (!k) {
+        errno = key_type == 1 ? ERROR_NOT_ENOUGH_MEMORY : ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+    k->number = p->number;
+    pthread_mutex_lock(&port_lock);
+    k->next = port_keys;
+    port_keys = k;
+    pthread_mutex_unlock(&port_lock);
+    errno = 0;
+    return k;
+}
+
+/* The registry's calls give their error as the result. */
+EXPORT int32_t RegQueryValueExW(HANDLE key, const WCHAR *name, DWORD *reserved, DWORD *type, uint8_t *data,
+                                DWORD *size)
+{
+    (void)reserved;
+    int number = 0;
+    pthread_mutex_lock(&port_lock);
+    for (const struct port_key *k = port_keys; k; k = k->next)
+        if ((HANDLE)k == key)
+            number = k->number;
+    pthread_mutex_unlock(&port_lock);
+    if (!number)
+        return ERROR_INVALID_HANDLE;
+    const char *want = "PortName";
+    size_t i = 0;
+    while (name && want[i] && (name[i] | 0x20) == (want[i] | 0x20))
+        i++;
+    if (!name || want[i] || name[i])
+        return ERROR_FILE_NOT_FOUND;
+    if (data && !size)
+        return ERROR_INVALID_PARAMETER;
+    char text[16];
+    WCHAR wide[16];
+    DWORD n = (DWORD)snprintf(text, sizeof text, "COM%d", number) + 1;
+    for (DWORD c = 0; c < n; c++)
+        wide[c] = (WCHAR)text[c];
+    if (type)
+        type[0] = REG_SZ;
+    DWORD room = size ? size[0] : 0, need = n * (DWORD)sizeof(WCHAR);
+    if (size)
+        size[0] = need;
+    if (!data)
+        return 0;
+    if (room < need)
+        return 234; /* ERROR_MORE_DATA */
+    memcpy(data, wide, need);
+    return 0;
+}
+
+EXPORT int32_t RegCloseKey(HANDLE key)
+{
+    pthread_mutex_lock(&port_lock);
+    struct port_key **p = &port_keys;
+    while (*p && (HANDLE)*p != key)
+        p = &(*p)->next;
+    struct port_key *k = *p;
+    if (k)
+        (*p) = k->next;
+    pthread_mutex_unlock(&port_lock);
+    free(k);
+    return k ? 0 : ERROR_INVALID_HANDLE;
+}
+
+/* The descriptors CreateFileW opened on a port, with the timeouts
+   SetCommTimeouts gave each. .NET closes such a descriptor itself, so an
+   entry stands until its number is opened as a port again, and the file's
+   device and inode tell whether the number still is that port. */
+struct open_port
+{
+    struct open_port *next;
+    int fd;
+    dev_t device;
+    ino_t inode;
+    DWORD timeouts[5]; /* COMMTIMEOUTS, in its order */
+};
+
+static struct open_port *open_ports;
+
+/* The entry a descriptor's number has now. Called under port_lock. */
+static struct open_port *open_port_of(int fd)
+{
+    struct stat st;
+    struct open_port *o = open_ports;
+    while (o && o->fd != fd)
+        o = o->next;
+    if (!o || fstat(fd, &st) != 0 || !S_ISCHR(st.st_mode) || st.st_rdev != o->device || st.st_ino != o->inode)
+        return NULL;
+    return o;
+}
+
+/* The descriptor a handle holds when it is a port CreateFileW opened, or
+   -1. */
+static int port_fd(HANDLE h)
+{
+    int fd = file_fd(h);
+    if (fd < 0)
+        return -1;
+    pthread_mutex_lock(&port_lock);
+    int is = open_port_of(fd) != NULL;
+    pthread_mutex_unlock(&port_lock);
+    return is ? fd : -1;
+}
+
+/* Windows' error for a port's failed call. A port whose device is gone
+   answers EIO. */
+static DWORD port_error(int e)
+{
+    return e == EIO ? ERROR_DEVICE_NOT_CONNECTED : hid_error(e);
+}
+
+/* Opens the port a COM name stands for, \\.\COM5 or COM5. Windows gives a
+   port to one opener at a time and refuses the next with
+   ERROR_ACCESS_DENIED, which TIOCEXCL does here. A name no port has gives
+   ERROR_FILE_NOT_FOUND. The open waits up to 50 ms for udev to give the node
+   its group, as open_hid_path does. The line passes bytes unchanged from the
+   start: a tty begins with echo on, which would send what a device says
+   back to it. The speed stays as it was until SetCommState sets it. */
+static HANDLE open_port_path(const WCHAR *name, int *taken)
+{
+    static const WCHAR device[] = { '\\', '\\', '.', '\\', 0 };
+    taken[0] = 0;
+    if (!name)
+        return NULL;
+    const WCHAR *w = name;
+    int prefix = 0;
+    while (device[prefix] && w[prefix] == device[prefix])
+        prefix++;
+    if (!device[prefix])
+        w += prefix;
+    if ((w[0] | 0x20) != 'c' || (w[1] | 0x20) != 'o' || (w[2] | 0x20) != 'm' || w[3] < '1' || w[3] > '9')
+        return NULL;
+    int number = 0, digits = 0;
+    for (w += 3; *w >= '0' && *w <= '9' && digits < 5; w++, digits++)
+        number = number * 10 + (*w - '0');
+    if (*w)
+        return NULL;
+    taken[0] = 1;
+
+    struct serial_port *ports = calloc(SERIAL_PORTS_MAX, sizeof *ports);
+    if (!ports) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return (HANDLE)(intptr_t)-1;
+    }
+    char path[64] = "";
+    int n = list_serial_ports(ports, SERIAL_PORTS_MAX);
+    for (int i = 0; i < n; i++)
+        if (ports[i].number == number)
+            snprintf(path, sizeof path, DEV_FOLDER "/%s", ports[i].node);
+    free(ports);
+    if (!path[0]) {
+        errno = ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+
+    struct open_port *entry = calloc(1, sizeof *entry);
+    if (!entry) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return (HANDLE)(intptr_t)-1;
+    }
+    /* The open and its claim on the port are one step for the process. */
+    pthread_mutex_lock(&port_lock);
+    int fd = -1;
+    for (int attempt = 0; attempt < 50; attempt++) {
+        fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
+        if (fd >= 0 || errno != EACCES)
+            break;
+        usleep(1000);
+    }
+    int failed = errno;
+    struct stat st;
+    struct termios2 line;
+    if (fd >= 0 && (fstat(fd, &st) != 0 || ioctl(fd, TIOCEXCL) != 0 || ioctl(fd, TCGETS2, &line) != 0)) {
+        failed = errno;
+        close(fd);
+        fd = -1;
+    }
+    if (fd < 0) {
+        pthread_mutex_unlock(&port_lock);
+        free(entry);
+        errno = failed == EBUSY || failed == EACCES || failed == EPERM ? ERROR_ACCESS_DENIED : ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+    line.c_iflag = IGNBRK;
+    line.c_oflag = 0;
+    line.c_lflag = 0;
+    line.c_cflag |= CREAD | CLOCAL;
+    line.c_cc[VMIN] = 1;
+    line.c_cc[VTIME] = 0;
+    ioctl(fd, TCSETS2, &line);
+
+    struct open_port *o = open_ports;
+    while (o && o->fd != fd)
+        o = o->next;
+    if (o)
+        free(entry);
+    else {
+        o = entry;
+        o->fd = fd;
+        o->next = open_ports;
+        open_ports = o;
+    }
+    o->device = st.st_rdev;
+    o->inode = st.st_ino;
+    memset(o->timeouts, 0, sizeof o->timeouts);
+    pthread_mutex_unlock(&port_lock);
+    errno = 0;
+    return (HANDLE)(intptr_t)fd;
+}
+
+/* DCB (winbase.h), 28 bytes. The bits of flags: 0 binary, 2 CTS holds the
+   output, 4-5 DTR, 8 XON and XOFF hold the output, 9 they hold the input,
+   12-13 RTS. DTR and RTS are 0 off, 1 on and 2 handshake, and RTS alone
+   has 3, on while bytes go out. */
+typedef struct
+{
+    DWORD length, baud, flags;
+    uint16_t reserved, xon_limit, xoff_limit;
+    uint8_t byte_size, parity, stop_bits;
+    char xon, xoff, error, eof, event;
+    uint16_t reserved1;
+} DCB;
+
+/* Raises or drops one of a port's lines. A port with no such lines, as an
+   adapter with only its two data wires has, answers EINVAL or ENOTTY, and
+   Windows' driver takes the request for such a port. */
+static int port_line(int fd, int bit, int on)
+{
+    if (ioctl(fd, on ? TIOCMBIS : TIOCMBIC, &bit) == 0 || errno == EINVAL || errno == ENOTTY)
+        return 1;
+    return 0;
+}
+
+/* The calls that set and read a port's line, for FlydigiScreenSender.cs
+   (SerialOtaLink.Open) and OwnLightingChannels.cs (OpenSerial). Each fails
+   with ERROR_INVALID_HANDLE on a handle that is no open port. What each DCB
+   field becomes follows Wine's dlls/ntdll/unix/serial.c (set_baud_rate,
+   set_line_control and set_handflow, 494-790). A Linux port has no RTS that
+   follows its output by itself, so that setting is refused, as Wine's is
+   (656-658). SetupComm's buffer sizes are the driver's own on Linux. */
+EXPORT BOOL SetupComm(HANDLE file, DWORD in_size, DWORD out_size)
+{
+    (void)in_size;
+    (void)out_size;
+    int fd = port_fd(file);
+    errno = fd < 0 ? ERROR_INVALID_HANDLE : 0;
+    return fd >= 0;
+}
+
+EXPORT BOOL GetCommState(HANDLE file, DCB *dcb)
+{
+    int fd = port_fd(file), lines = 0;
+    struct termios2 t;
+    if (fd < 0 || !dcb) {
+        errno = fd < 0 ? ERROR_INVALID_HANDLE : ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (ioctl(fd, TCGETS2, &t) != 0) {
+        errno = port_error(errno);
+        return 0;
+    }
+    if (ioctl(fd, TIOCMGET, &lines) != 0)
+        lines = TIOCM_DTR | TIOCM_RTS;
+    memset(dcb, 0, sizeof *dcb);
+    dcb->length = sizeof *dcb;
+    dcb->baud = t.c_ospeed;
+    dcb->flags = 1u | (t.c_cflag & CRTSCTS ? 1u << 2 : 0) | (lines & TIOCM_DTR ? 1u << 4 : 0)
+        | (t.c_iflag & IXON ? 1u << 8 : 0) | (t.c_iflag & IXOFF ? 1u << 9 : 0)
+        | (t.c_cflag & CRTSCTS ? 2u << 12 : lines & TIOCM_RTS ? 1u << 12 : 0);
+    dcb->byte_size = (uint8_t)((t.c_cflag & CSIZE) == CS5 ? 5 : (t.c_cflag & CSIZE) == CS6 ? 6
+                               : (t.c_cflag & CSIZE) == CS7 ? 7 : 8);
+    dcb->parity = (uint8_t)(!(t.c_cflag & PARENB) ? 0 : (t.c_cflag & PARODD ? 1 : 2) + (t.c_cflag & CMSPAR ? 2 : 0));
+    dcb->stop_bits = (uint8_t)(!(t.c_cflag & CSTOPB) ? 0 : dcb->byte_size == 5 ? 1 : 2);
+    dcb->xon = (char)t.c_cc[VSTART];
+    dcb->xoff = (char)t.c_cc[VSTOP];
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL SetCommState(HANDLE file, const DCB *dcb)
+{
+    static const tcflag_t sizes[4] = { CS5, CS6, CS7, CS8 };
+    int fd = port_fd(file);
+    struct termios2 t;
+    if (fd < 0 || !dcb) {
+        errno = fd < 0 ? ERROR_INVALID_HANDLE : ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    unsigned dtr = (dcb->flags >> 4) & 3u, rts = (dcb->flags >> 12) & 3u;
+    if (!dcb->baud || dcb->byte_size < 5 || dcb->byte_size > 8 || dcb->parity > 4 || dcb->stop_bits > 2 || dtr == 3
+        || rts == 3) {
+        errno = rts == 3 ? ERROR_NOT_SUPPORTED : ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (ioctl(fd, TCGETS2, &t) != 0) {
+        errno = port_error(errno);
+        return 0;
+    }
+    t.c_iflag = IGNBRK | (dcb->parity ? INPCK : 0) | (dcb->flags & (1u << 8) ? IXON : 0)
+        | (dcb->flags & (1u << 9) ? IXOFF : 0);
+    t.c_oflag = 0;
+    t.c_lflag = 0;
+    t.c_cflag &= ~(tcflag_t)(CBAUD | (CBAUD << IBSHIFT) | CSIZE | CSTOPB | PARENB | PARODD | CMSPAR | CRTSCTS);
+    t.c_cflag |= BOTHER | CREAD | CLOCAL | sizes[dcb->byte_size - 5];
+    if (dcb->stop_bits)
+        t.c_cflag |= CSTOPB;
+    if (dcb->parity)
+        t.c_cflag |= PARENB | (dcb->parity == 1 || dcb->parity == 3 ? PARODD : 0) | (dcb->parity >= 3 ? CMSPAR : 0);
+    if ((dcb->flags & (1u << 2)) || rts == 2)
+        t.c_cflag |= CRTSCTS;
+    t.c_ispeed = t.c_ospeed = dcb->baud;
+    t.c_cc[VMIN] = 1;
+    t.c_cc[VTIME] = 0;
+    t.c_cc[VSTART] = (cc_t)dcb->xon;
+    t.c_cc[VSTOP] = (cc_t)dcb->xoff;
+    if (ioctl(fd, TCSETS2, &t) != 0 || !port_line(fd, TIOCM_DTR, dtr != 0) || !port_line(fd, TIOCM_RTS, rts != 0)) {
+        errno = port_error(errno);
+        return 0;
+    }
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL SetCommTimeouts(HANDLE file, const DWORD *timeouts)
+{
+    int fd = file_fd(file);
+    if (!timeouts) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    pthread_mutex_lock(&port_lock);
+    struct open_port *o = fd < 0 ? NULL : open_port_of(fd);
+    if (o)
+        memcpy(o->timeouts, timeouts, sizeof o->timeouts);
+    pthread_mutex_unlock(&port_lock);
+    errno = o ? 0 : ERROR_INVALID_HANDLE;
+    return o != NULL;
+}
+
+/* SETRTS 3, CLRRTS 4, SETDTR 5, CLRDTR 6, SETBREAK 8 and CLRBREAK 9
+   (winbase.h). */
+EXPORT BOOL EscapeCommFunction(HANDLE file, DWORD function)
+{
+    int fd = port_fd(file), done;
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    switch (function) {
+    case 3: case 4:
+        done = port_line(fd, TIOCM_RTS, function == 3);
+        break;
+    case 5: case 6:
+        done = port_line(fd, TIOCM_DTR, function == 5);
+        break;
+    case 8: case 9:
+        done = ioctl(fd, function == 8 ? TIOCSBRK : TIOCCBRK) == 0;
+        break;
+    default:
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    errno = done ? 0 : port_error(errno);
+    return done;
+}
+
+/* PURGE_TXCLEAR 4 and PURGE_RXCLEAR 8 drop what waits to go out and what
+   came in. PURGE_TXABORT 1 and PURGE_RXABORT 2 end overlapped requests, and
+   a port has none here (port_read, below). */
+EXPORT BOOL PurgeComm(HANDLE file, DWORD flags)
+{
+    int fd = port_fd(file);
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (((flags & 4) && ioctl(fd, TCFLSH, TCOFLUSH) != 0) || ((flags & 8) && ioctl(fd, TCFLSH, TCIFLUSH) != 0)) {
+        errno = port_error(errno);
+        return 0;
+    }
+    errno = 0;
+    return 1;
+}
+
+/* OwnLightingChannels.cs asks this to learn whether the port is still there
+   (SerialConnected). COMSTAT (winbase.h) is the flags, the bytes that came
+   in and the bytes still to go out. Linux keeps no per-handle error bits, so
+   none are reported. */
+EXPORT BOOL ClearCommError(HANDLE file, DWORD *errors, DWORD *status)
+{
+    int fd = port_fd(file), in = 0, out = 0;
+    if (errors)
+        errors[0] = 0;
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (ioctl(fd, FIONREAD, &in) != 0 || ioctl(fd, TIOCOUTQ, &out) != 0) {
+        errno = port_error(errno);
+        return 0;
+    }
+    if (status) {
+        status[0] = 0;
+        status[1] = (DWORD)in;
+        status[2] = (DWORD)out;
+    }
+    errno = 0;
+    return 1;
+}
+
+/* A request's whole time in milliseconds from its two timeouts, or -1 for
+   no limit (Wine's dlls/ntdll/unix/file.c get_io_timeouts, 5863-5885). */
+static int64_t port_limit(DWORD multiplier, DWORD constant, DWORD length)
+{
+    if (!multiplier && !constant)
+        return -1;
+    return (int64_t)constant + (multiplier == 0xFFFFFFFFu ? 0 : (int64_t)multiplier * length);
+}
+
+static void port_timeouts(int fd, DWORD *timeouts)
+{
+    memset(timeouts, 0, 5 * sizeof timeouts[0]);
+    pthread_mutex_lock(&port_lock);
+    const struct open_port *o = open_port_of(fd);
+    if (o)
+        memcpy(timeouts, o->timeouts, sizeof o->timeouts);
+    pthread_mutex_unlock(&port_lock);
+}
+
+/* ReadFile on a port, by COMMTIMEOUTS' rules: the read ends when the buffer
+   is full, when its whole time is over, or when the interval passes after a
+   byte with no other. An interval of MAXDWORD with no other timeout takes
+   what waits, and one of MAXDWORD with a multiplier of MAXDWORD ends at the
+   first bytes. A read whose time ends succeeds with the bytes it has. The
+   request ends within the call, with or without an OVERLAPPED. */
+static BOOL port_read(int fd, void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov)
+{
+    DWORD t[5], got = 0;
+    port_timeouts(fd, t);
+    int64_t limit = port_limit(t[1], t[2], length), interval = t[0] ? (int64_t)t[0] : -1;
+    int first = t[0] == 0xFFFFFFFFu && t[1] == 0xFFFFFFFFu;
+    if (t[0] == 0xFFFFFFFFu && !t[1] && !t[2])
+        limit = 0;
+    int64_t start = mono_ns(), last = start;
+    overlapped_event(ov, 0);
+    if (!buffer && length)
+        return io_done(ov, ERROR_INVALID_PARAMETER, 0);
+    while (got < length) {
+        ssize_t n = read(fd, (uint8_t *)buffer + got, length - got);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n == 0 || (n < 0 && errno != EAGAIN))
+            return io_done(ov, n ? port_error(errno) : ERROR_DEVICE_NOT_CONNECTED, 0);
+        int64_t now = mono_ns();
+        if (n > 0) {
+            got += (DWORD)n;
+            last = now;
+            continue;
+        }
+        if (got && first)
+            break;
+        int64_t wait = -1;
+        if (limit >= 0)
+            wait = limit - (now - start) / 1000000;
+        if (got && interval >= 0) {
+            int64_t gap = interval - (now - last) / 1000000;
+            if (wait < 0 || gap < wait)
+                wait = limit >= 0 && wait <= 0 ? 0 : gap > 0 ? gap : 0;
+            if (gap <= 0)
+                break;
+        }
+        if (limit >= 0 && wait <= 0)
+            break;
+        struct pollfd p = { .fd = fd, .events = POLLIN };
+        poll(&p, 1, wait < 0 ? -1 : wait > INT_MAX ? INT_MAX : (int)wait);
+    }
+    if (count)
+        count[0] = got;
+    return io_done(ov, 0, got);
+}
+
+/* WriteFile on a port. It returns when the bytes have left for the device,
+   as Windows' port driver completes a write, or when its time is over, with
+   the count that went out and the rest dropped. */
+static BOOL port_write(int fd, const void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov)
+{
+    DWORD t[5], put = 0;
+    port_timeouts(fd, t);
+    int64_t limit = port_limit(t[3], t[4], length), start = mono_ns();
+    overlapped_event(ov, 0);
+    if (!buffer && length)
+        return io_done(ov, ERROR_INVALID_PARAMETER, 0);
+    for (;;) {
+        int out = 0;
+        if (put < length) {
+            ssize_t n = write(fd, (const uint8_t *)buffer + put, length - put);
+            if (n < 0 && errno == EINTR)
+                continue;
+            if (n < 0 && errno != EAGAIN)
+                return io_done(ov, port_error(errno), 0);
+            if (n > 0) {
+                put += (DWORD)n;
+                continue;
+            }
+        } else if (ioctl(fd, TIOCOUTQ, &out) != 0)
+            return io_done(ov, port_error(errno), 0);
+        else if (out <= 0)
+            break;
+        int64_t left = limit < 0 ? 1 : limit - (mono_ns() - start) / 1000000;
+        if (left <= 0) {
+            ioctl(fd, TIOCOUTQ, &out);
+            ioctl(fd, TCFLSH, TCOFLUSH);
+            put = out > 0 && (DWORD)out < put ? put - (DWORD)out : out > 0 ? 0 : put;
+            break;
+        }
+        if (put < length) {
+            struct pollfd p = { .fd = fd, .events = POLLOUT };
+            poll(&p, 1, limit < 0 ? 1000 : left > INT_MAX ? INT_MAX : (int)left);
+        } else
+            usleep(500);
+    }
+    if (count)
+        count[0] = put;
+    return io_done(ov, 0, put);
+}
+
 /* .NET binds a call declared with no EntryPoint by its exact name on Linux. On
    Windows it binds a CharSet.Unicode declaration to the W export and a default
    one to the A export, and Windows' libraries export only those. PadForge
    declares these calls by their plain names (CreateFile in Ds3DirectService.cs
-   and five other files, SetupDiGetClassDevs in seven, GetModuleHandle in three,
+   and five other files, SetupDiGetClassDevs in seven,
+   SetupDiGetDeviceInterfaceDetail in five, SetupDiGetDeviceInstanceId in four,
+   GetModuleHandle in three,
    GetMonitorInfo in two, CreateWindowEx and RegisterClassEx in
    OverlayNative.cs, SystemParametersInfo in OskWindows.cs, PostThreadMessage
-   in PrecisionTouchpadReader.cs, MapVirtualKeyEx in DirectInputKeys.cs), so
+   and GetRawInputDeviceInfo in PrecisionTouchpadReader.cs, MapVirtualKeyEx in
+   DirectInputKeys.cs), so
    each plain name answers as its W form. GetMonitorInfo, SystemParametersInfo,
-   PostThreadMessage and MapVirtualKeyEx are declared with the default
-   character set and bind their A forms on Windows. None of those answers
+   PostThreadMessage, GetRawInputDeviceInfo and MapVirtualKeyEx are declared
+   with the default character set and bind their A forms on Windows. None of
+   those answers
    carries text but MapVirtualKeyEx's characters, which are ASCII on the US
-   layout and so the same in both forms. */
+   layout and so the same in both forms, and a Raw Input name, which that
+   reader asks GetRawInputDeviceInfoW for (PrecisionTouchpadReader.cs
+   1710-1722). */
 EXPORT HANDLE CreateFile(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
                          DWORD flags, HANDLE template_file)
 {
@@ -7133,9 +10001,26 @@ EXPORT HANDLE SetupDiGetClassDevs(const GUID *class_guid, const WCHAR *enumerato
     return SetupDiGetClassDevsW(class_guid, enumerator, parent, flags);
 }
 
+EXPORT BOOL SetupDiGetDeviceInterfaceDetail(HANDLE set, const SP_DEVICE_INTERFACE_DATA *interface_data, void *detail,
+                                            DWORD size, DWORD *required, SP_DEVINFO_DATA *device)
+{
+    return SetupDiGetDeviceInterfaceDetailW(set, interface_data, detail, size, required, device);
+}
+
+EXPORT BOOL SetupDiGetDeviceInstanceId(HANDLE set, const SP_DEVINFO_DATA *device, WCHAR *id, DWORD size,
+                                       DWORD *required)
+{
+    return SetupDiGetDeviceInstanceIdW(set, device, id, size, required);
+}
+
 EXPORT DWORD MapVirtualKeyEx(DWORD code, DWORD type, HANDLE layout)
 {
     return MapVirtualKeyExW(code, type, layout);
+}
+
+EXPORT uint32_t GetRawInputDeviceInfo(HANDLE handle, uint32_t command, void *data, uint32_t *size)
+{
+    return GetRawInputDeviceInfoW(handle, command, data, size);
 }
 
 EXPORT HANDLE GetModuleHandle(const WCHAR *name)

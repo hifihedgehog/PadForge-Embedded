@@ -293,10 +293,6 @@ public sealed partial class PageRoot : INotifyPropertyChanged
             var type = Enum.Parse<VirtualControllerType>(a.GetProperty("Type").GetString());
             var device = a.TryGetProperty("Device", out var d) && d.ValueKind == JsonValueKind.String
                 ? Guid.Parse(d.GetString()) : Guid.Empty;
-            // A keyboard and mouse controller made from Add a Controller is
-            // picked by hand, the one way the box presents a keyboard or a
-            // mouse (BoxPorts.ThrowIfBoxRefuses).
-            if (type == VirtualControllerType.KeyboardMouse) BoxPorts.KeyboardMouseByHand = true;
             _core.CreateController(type, device);
         });
         // The pick the Devices page's lists made: DeviceList_SelectionChanged
@@ -554,6 +550,12 @@ public sealed class CatalogRoot
 
     public IReadOnlyList<MacroTypeChoice> Choices =>
         PadForge.ViewModels.MacroTypeCatalog.Choices.Where(c => !PcOnly.Contains(c.Type)).ToList();
+
+    /// <summary>PadForge's whole catalog, in its order. A step can hold a
+    /// type the list above leaves out, as one in settings brought from a PC
+    /// does, and PadForge's picker shows that type's label. The page finds
+    /// the label here and lists the type on that step alone.</summary>
+    public IReadOnlyList<MacroTypeChoice> AllChoices => PadForge.ViewModels.MacroTypeCatalog.Choices;
 }
 
 /// <summary>The Adaptive Trigger Effect step's effects

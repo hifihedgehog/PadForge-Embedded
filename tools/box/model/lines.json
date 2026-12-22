@@ -81,6 +81,13 @@
     "parts": [
       {
         "first": 1,
+        "last": 134
+      },
+      {
+        "text": "            // The box: a pad SDL reads through evdev has no serial on Bluetooth,\n            // so its address is the one the kernel holds for its path, and a Low\n            // Energy pad's device node is BlueZ's device (BoxLink.cs).\n            serial = global::BoxModel.BoxLink.SerialOf(devicePath, serial);\n            if (TryDisconnect(serial))\n                return true;\n            return TryCycleBthDevNodes(global::BoxModel.BoxLink.LowEnergyNodes(serial, bthInstanceIds));"
+      },
+      {
+        "first": 138,
         "last": 438
       },
       {
@@ -88,14 +95,62 @@
       },
       {
         "first": 515,
+        "last": 722
+      },
+      {
+        "text": "            // 723-755: the walk of Windows' Bluetooth radios with\n            // IOCTL_BTH_DISCONNECT_DEVICE. BlueZ ends the link on the box\n            // (BoxLink.cs).\n            return global::BoxModel.BoxLink.Disconnect(address);"
+      },
+      {
+        "first": 756,
+        "last": 757
+      },
+      {
+        "text": "        // 758-778: the imports of that walk, which the box does not make."
+      },
+      {
+        "first": 779,
+        "last": 832
+      },
+      {
+        "text": "        // 833-838: the box has no XInput, so each slot answers as an empty one\n        // does, ERROR_DEVICE_NOT_CONNECTED. An Xbox pad on Bluetooth has its own\n        // path there and ends by its address.\n        private static uint XInputGetCapabilitiesEx(uint reserved, uint userIndex,\n            uint flags, out XINPUT_CAPABILITIES_EX caps)\n        {\n            caps = default;\n            return 1167;\n        }\n\n        private static uint XInputPowerOff(uint userIndex) => 1167;"
+      },
+      {
+        "first": 839,
+        "last": 841
+      },
+      {
+        "text": "        // 842-849: the box's device node for a Low Energy pad (BoxLink.cs).\n        private static int CM_Locate_DevNodeW(out uint devInst, string deviceId, uint flags)\n            => global::BoxModel.BoxLink.LocateNode(out devInst, deviceId);\n\n        private static int CM_Disable_DevNode(uint devInst, uint flags) => global::BoxModel.BoxLink.DisableNode(devInst);\n\n        private static int CM_Enable_DevNode(uint devInst, uint flags) => global::BoxModel.BoxLink.EnableNode(devInst);"
+      },
+      {
+        "first": 850,
         "last": 852
       }
     ],
     "check": {
+      "66": "public static bool TryDisconnectDevice(ushort vendorId, ushort productId,",
+      "134": "",
+      "135": "if (TryDisconnect(serial))",
+      "137": "return TryCycleBthDevNodes(bthInstanceIds);",
+      "138": "        }",
       "421": "private static async System.Threading.Tasks.Task<bool> TrySwitch2PowerOffAsync(string serial)",
       "439": "// Discovery is by CONNECTED LE device",
       "514": "            return any;",
-      "515": "        }"
+      "515": "        }",
+      "722": "",
+      "723": "var findParams = new BLUETOOTH_FIND_RADIO_PARAMS",
+      "755": "return success;",
+      "756": "        }",
+      "758": "[StructLayout(LayoutKind.Sequential)]",
+      "759": "private struct BLUETOOTH_FIND_RADIO_PARAMS",
+      "775": "private static extern bool DeviceIoControl(IntPtr hDevice, uint dwIoControlCode,",
+      "779": "[DllImport(\"kernel32.dll\", SetLastError = true)]",
+      "780": "private static extern bool CloseHandle(IntPtr hObject);",
+      "833": "[DllImport(\"xinput1_4.dll\", EntryPoint = \"#108\")]",
+      "838": "private static extern uint XInputPowerOff(uint userIndex);",
+      "842": "[DllImport(\"cfgmgr32.dll\", CharSet = CharSet.Unicode)]",
+      "849": "private static extern int CM_Enable_DevNode(uint devInst, uint flags);",
+      "850": "",
+      "852": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -3208,17 +3263,10 @@
         "last": 89
       },
       {
-        "text": "            // 90: InitializeComponent, which makes the controls above."
+        "text": "            // 90: InitializeComponent, which makes the controls above and\n            // attaches the picker's SelectionChanged (115 of the XAML).\n            DeviceList.SelectionChanged += DeviceList_SelectionChanged;"
       },
       {
         "first": 91,
-        "last": 94
-      },
-      {
-        "text": "                // 95: the connected devices' count, left out with their\n                // picker until the box lists its HID interfaces\n                // (ManagePresets.cs)."
-      },
-      {
-        "first": 96,
         "last": 126
       },
       {
@@ -3247,6 +3295,20 @@
       },
       {
         "first": 185,
+        "last": 277
+      },
+      {
+        "text": "                // The page hears the devices, the pick and the count.\n                Changed();"
+      },
+      {
+        "first": 278,
+        "last": 283
+      },
+      {
+        "text": "                // The page hears why the listing failed.\n                Changed();"
+      },
+      {
+        "first": 284,
         "last": 379
       }
     ],
@@ -3287,8 +3349,24 @@
       "185": "}",
       "197": "if (dlg.ShowDialog(this) != true) return;",
       "231": "finally { SetBusy(false); }",
+      "257": "internal async Task PopulateDevices(bool sayCount)",
+      "270": "if (_closed || generation != _listGeneration || _busy) return;",
+      "272": "DeviceList.ItemsSource = devices;",
+      "274": "DeviceList.SelectedItem = pick >= 0 ? devices[pick] : null;",
+      "277": "StatusText.Text = Strings.Counted(nameof(Strings.ImportFromDevice_StatusFound_Format), devices.Count);",
+      "278": "}",
+      "279": "catch (Exception ex)",
+      "281": "if (_closed || generation != _listGeneration) return;",
+      "283": "Strings.Instance.ImportFromDevice_StatusEnumFailed_Format, ex.Message);",
+      "284": "}",
+      "285": "}",
+      "315": "private void DeviceList_SelectionChanged(object sender, SelectionChangedEventArgs e)",
+      "321": "private void DeviceList_DropDownOpened(object sender, EventArgs e) => _ = PopulateDevices(sayCount: false);",
+      "323": "private async void ImportButton_Click(object sender, RoutedEventArgs e) => await TryImport();",
       "336": "private void CloseButton_Click(object sender, RoutedEventArgs e)",
       "337": "=> DialogResult = !string.IsNullOrWhiteSpace(ImportedProfileId);",
+      "351": "Services.SettingsService.PrepareUserProfile(HMDeviceExtractor.ToJson(HMDeviceExtractor.Extract(info))));",
+      "360": "DialogResult = true;",
       "368": "finally { SetBusy(false); }",
       "378": "}",
       "379": "}"
@@ -3532,6 +3610,20 @@
     "parts": [
       {
         "first": 1,
+        "last": 1186
+      },
+      {
+        "text": "                // The box presents a model for an empty pick (KbmDefaults.cs).\n                var caps = KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Keyboard(_kbmConfig?.KeyboardDevice));"
+      },
+      {
+        "first": 1188,
+        "last": 1207
+      },
+      {
+        "text": "                var caps = KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Mouse(_kbmConfig?.MouseDevice));"
+      },
+      {
+        "first": 1209,
         "last": 6647
       },
       {
@@ -3565,6 +3657,8 @@
     ],
     "check": {
       "16": "namespace PadForge.ViewModels",
+      "1187": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.KeyboardDevice);",
+      "1208": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.MouseDevice);",
       "6647": "private static bool IsUsbDs4WithAudio(PadForge.Engine.Data.UserDevice ud)",
       "6648": "=> (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) < 0",
       "6649": "&& !PadForge.Common.Input.RemoteLinkOutputRouter.IsPeerPath(ud.DevicePath)",
@@ -3692,7 +3786,7 @@
         "last": 400
       },
       {
-        "text": "        // 401-445: the kernel32 and hid.dll imports. On the box each is a\n        // method of the same name that makes the matching call on a hidraw\n        // node (shims/BoundaryHidWrite.cs), so the code above runs as PadForge\n        // wrote it. A handle is the node's file descriptor. A write or a\n        // feature report is done when its call returns, so no I/O is ever\n        // pending, and CancelIo and WaitForSingleObject, which WriteOnHandle\n        // calls only for a pending write (178-191), never run. Linux keeps no\n        // preparsed data, so the caps query finds none, and each report goes\n        // out at the length its caller built: PadForge's fallback for a device\n        // whose caps cannot be read (ResizeForDevice, SizeForCached and\n        // QueryFeatureLen above), and the length hidapi's Linux backend sends\n        // (the SDL fork's src/hidapi/linux/hid.c 1234-1248 and 1320-1339). On\n        // Windows PadForge pads a report to the collection's longest, so a\n        // writer that builds a shorter report than that sends it short here.\n        private static readonly IntPtr NoEvent = new IntPtr(-2);\n\n        private static IntPtr CreateFileW(\n            string lpFileName, uint dwDesiredAccess, uint dwShareMode,\n            IntPtr lpSecurityAttributes, uint dwCreationDisposition,\n            uint dwFlagsAndAttributes, IntPtr hTemplateFile)\n            => BoundaryHidWrite.OpenHandle(lpFileName);\n\n        // The write's status and byte count go where Windows keeps them for a\n        // finished request, the OVERLAPPED's Internal and InternalHigh, and\n        // GetOverlappedResult reads them there. For a failed write Internal\n        // holds the errno in place of an NTSTATUS.\n        private static bool WriteFile(\n            IntPtr hFile, IntPtr lpBuffer, uint nNumberOfBytesToWrite,\n            IntPtr lpNumberOfBytesWritten, ref OVERLAPPED lpOverlapped)\n        {\n            bool ok = BoundaryHidWrite.WriteHandle(hFile, lpBuffer, nNumberOfBytesToWrite, out uint written);\n            lpOverlapped.Internal = ok ? IntPtr.Zero : new IntPtr(Marshal.GetLastPInvokeError());\n            lpOverlapped.InternalHigh = new IntPtr(written);\n            return ok;\n        }\n\n        private static bool GetOverlappedResult(\n            IntPtr hFile, ref OVERLAPPED lpOverlapped, out uint lpNumberOfBytesTransferred, bool bWait)\n        {\n            lpNumberOfBytesTransferred = (uint)lpOverlapped.InternalHigh;\n            if (lpOverlapped.Internal == IntPtr.Zero) return true;\n            Marshal.SetLastPInvokeError((int)lpOverlapped.Internal);\n            return false;\n        }\n\n        private static bool CancelIo(IntPtr hFile) => true;\n\n        private static uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds) => WAIT_OBJECT_0;\n\n        private static IntPtr CreateEventW(IntPtr lpEventAttributes, bool bManualReset, bool bInitialState, string lpName)\n            => NoEvent;\n\n        private static bool ResetEvent(IntPtr hEvent) => true;\n\n        private static bool CloseHandle(IntPtr hObject)\n            => hObject == NoEvent || BoundaryHidWrite.CloseHandle(hObject);\n\n        private static bool HidD_SetFeature(IntPtr hidDeviceObject, byte[] reportBuffer, uint reportBufferLength)\n            => BoundaryHidWrite.SetFeature(hidDeviceObject, reportBuffer, reportBufferLength);\n\n        private static bool HidD_GetPreparsedData(IntPtr hidDeviceObject, out IntPtr preparsedData)\n        {\n            preparsedData = IntPtr.Zero;\n            return false;\n        }\n\n        private static bool HidD_FreePreparsedData(IntPtr preparsedData) => false;\n\n        // HIDP_STATUS_INVALID_PREPARSED_DATA (the SDL fork's\n        // src/hidapi/windows/hidapi_hidpi.h 66).\n        private static int HidP_GetCaps(IntPtr preparsedData, out HIDP_CAPS capabilities)\n        {\n            capabilities = default;\n            return unchecked((int)0xC0110001);\n        }"
+        "text": "        // 401-445: the kernel32 and hid.dll imports. On the box each is a\n        // method of the same name that makes the matching call on a hidraw\n        // node (shims/BoundaryHidWrite.cs), so the code above runs as PadForge\n        // wrote it. A handle is the node's file descriptor. A write or a\n        // feature report is done when its call returns, so no I/O is ever\n        // pending, and CancelIo and WaitForSingleObject, which WriteOnHandle\n        // calls only for a pending write (178-191), never run. Linux keeps no\n        // preparsed data, so the caps query finds none, and each report goes\n        // out at the length its caller built: PadForge's fallback for a device\n        // whose caps cannot be read (ResizeForDevice, SizeForCached and\n        // QueryFeatureLen above), and the length hidapi's Linux backend sends\n        // (the SDL fork's src/hidapi/linux/hid.c 1234-1248 and 1320-1339). On\n        // Windows PadForge pads a report to the collection's longest, so a\n        // writer that builds a shorter report than that sends it short here. A\n        // Thrustmaster wheel's reports are filled up or cut to the\n        // wheel's length there (ReportLengthOf).\n        private static readonly IntPtr NoEvent = new IntPtr(-2);\n\n        private static IntPtr CreateFileW(\n            string lpFileName, uint dwDesiredAccess, uint dwShareMode,\n            IntPtr lpSecurityAttributes, uint dwCreationDisposition,\n            uint dwFlagsAndAttributes, IntPtr hTemplateFile)\n            => BoundaryHidWrite.OpenHandle(lpFileName);\n\n        // The write's status and byte count go where Windows keeps them for a\n        // finished request, the OVERLAPPED's Internal and InternalHigh, and\n        // GetOverlappedResult reads them there. For a failed write Internal\n        // holds the errno in place of an NTSTATUS.\n        private static bool WriteFile(\n            IntPtr hFile, IntPtr lpBuffer, uint nNumberOfBytesToWrite,\n            IntPtr lpNumberOfBytesWritten, ref OVERLAPPED lpOverlapped)\n        {\n            bool ok = BoundaryHidWrite.WriteHandle(hFile, lpBuffer, nNumberOfBytesToWrite, out uint written);\n            lpOverlapped.Internal = ok ? IntPtr.Zero : new IntPtr(Marshal.GetLastPInvokeError());\n            lpOverlapped.InternalHigh = new IntPtr(written);\n            return ok;\n        }\n\n        private static bool GetOverlappedResult(\n            IntPtr hFile, ref OVERLAPPED lpOverlapped, out uint lpNumberOfBytesTransferred, bool bWait)\n        {\n            lpNumberOfBytesTransferred = (uint)lpOverlapped.InternalHigh;\n            if (lpOverlapped.Internal == IntPtr.Zero) return true;\n            Marshal.SetLastPInvokeError((int)lpOverlapped.Internal);\n            return false;\n        }\n\n        private static bool CancelIo(IntPtr hFile) => true;\n\n        private static uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds) => WAIT_OBJECT_0;\n\n        private static IntPtr CreateEventW(IntPtr lpEventAttributes, bool bManualReset, bool bInitialState, string lpName)\n            => NoEvent;\n\n        private static bool ResetEvent(IntPtr hEvent) => true;\n\n        private static bool CloseHandle(IntPtr hObject)\n            => hObject == NoEvent || BoundaryHidWrite.CloseHandle(hObject);\n\n        private static bool HidD_SetFeature(IntPtr hidDeviceObject, byte[] reportBuffer, uint reportBufferLength)\n            => BoundaryHidWrite.SetFeature(hidDeviceObject, reportBuffer, reportBufferLength);\n\n        private static bool HidD_GetPreparsedData(IntPtr hidDeviceObject, out IntPtr preparsedData)\n        {\n            preparsedData = IntPtr.Zero;\n            return false;\n        }\n\n        private static bool HidD_FreePreparsedData(IntPtr preparsedData) => false;\n\n        // HIDP_STATUS_INVALID_PREPARSED_DATA (the SDL fork's\n        // src/hidapi/windows/hidapi_hidpi.h 66).\n        private static int HidP_GetCaps(IntPtr preparsedData, out HIDP_CAPS capabilities)\n        {\n            capabilities = default;\n            return unchecked((int)0xC0110001);\n        }"
       },
       {
         "first": 446,
@@ -4800,6 +4894,20 @@
       },
       {
         "first": 34,
+        "last": 35
+      },
+      {
+        "text": "        // 36-41 hold the ID of a Windows row, on the USB bus with no version.\n        // SDL's evdev driver writes the controller's bus and version into its\n        // ID (linux/SDL_sysjoystick.c 352 at the fork's a322fcfced), and the\n        // community's Linux rows are written so. SDL compares every part of\n        // an ID but the name checksum, and sets the version aside once no row\n        // has the controller's (SDL_gamepad.c 1560-1643). The name stays,\n        // since other lines read it.\n        /// <summary>A controller's ID on Linux with no name hash: a bus below\n        /// 0x20, the vendor, the product and the version, each followed by\n        /// zeros, and no driver mark (SDL_CreateJoystickGUID,\n        /// SDL_GetJoystickGUIDInfo).</summary>\n        private static readonly Regex UsbGuid = new(@\"\\A[01][0-9a-f]000000[0-9a-f]{4}0000[0-9a-f]{4}0000[0-9a-f]{4}0000\\z\",\n            RegexOptions.CultureInvariant | RegexOptions.Compiled);"
+      },
+      {
+        "first": 42,
+        "last": 220
+      },
+      {
+        "text": "        // 221-248 give the row ID SDL reads a joystick through on Windows,\n        // where no ID has a version and a Bluetooth controller falls back to\n        // the USB bus. SDL compiles that fallback for DirectInput and IOKit\n        // alone (SDL_gamepad.c 1657-1668), so on Linux a joystick reaches the\n        // rows of its own bus and there is no second ID.\n        /// <summary>A joystick's ID as a row for it is written: its name hash\n        /// cleared and its version kept. The lists it is looked up in follow\n        /// SDL from there to a row of another version\n        /// (<see cref=\"ControllerDatabaseBaseline.TryFind\"/>,\n        /// <see cref=\"ControllerDatabaseSection.TryFindNew\"/>).</summary>\n        internal static string LookupId(string joystickGuid, Func<string, bool> hasRow)\n        {\n            string id = LookupId(joystickGuid);\n            return id == null ? null : string.Concat(id.AsSpan(0, 24), joystickGuid.Substring(24, 4).ToLowerInvariant(), id.AsSpan(28));\n        }\n\n        /// <summary>Null: SDL has no such fallback on Linux.</summary>\n        internal static string UsbBusFallback(string joystickGuid) => null;"
+      },
+      {
+        "first": 249,
         "last": 250
       }
     ],
@@ -4808,7 +4916,15 @@
       "31": "/// <summary>What marks a line as a Windows row.</summary>",
       "32": "internal const string WindowsField = \"platform:Windows,\";",
       "33": "private const string WindowsTail = \",platform:Windows,\";",
-      "34": "private const int GuidLength = 32;"
+      "34": "private const int GuidLength = 32;",
+      "36": "/// <summary>A controller's ID on the USB bus with no name hash and no",
+      "40": "private static readonly Regex UsbGuid = new(@\"\\A03000000[0-9a-f]{4}0000[0-9a-f]{4}000000000000\\z\",",
+      "41": "RegexOptions.CultureInvariant | RegexOptions.Compiled);",
+      "221": "/// <summary>",
+      "229": "internal static string LookupId(string joystickGuid, Func<string, bool> hasRow)",
+      "242": "internal static string UsbBusFallback(string joystickGuid)",
+      "248": "}",
+      "249": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -5265,7 +5381,7 @@
         "last": 34
       },
       {
-        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what ThemeBuilderDialog.xaml gives them. The\n    // controls are the WPF and wpfui shims of the types the XAML gives them,\n    // so the lines compile unchanged. DialogWindow (35) is PadForge's frame\n    // for its dialogs, which the page draws, so the dialog is the Window the\n    // frame is. The picture's parts decode and compose a picture through\n    // WPF, which the box does not do (shims/WpfShims.Drawing.cs,\n    // BitmapDecoder), so they find no picture on the box, and the page\n    // offers none of them yet.\n    public partial class ThemeBuilderDialog : Window\n    {\n        // The dialog's named controls, as ThemeBuilderDialog.xaml names\n        // them, in its order.\n        internal Button SaveButton;\n        internal Wpf.Ui.Controls.TextBox NameBox;\n        internal ComboBox BaseBox;\n        internal Button FromGameButton;\n        internal Button FromFileButton;\n        internal Button NoPictureButton;\n        internal StackPanel GamePanel;\n        internal StackPanel LookupOffPanel;\n        internal StackPanel SearchPanel;\n        internal Wpf.Ui.Controls.TextBox GameSearchBox;\n        internal ListBox GameList;\n        internal TextBlock GameStatus;\n        internal Border PictureFrame;\n        internal System.Windows.Shapes.Rectangle PictureGround;\n        internal Image PictureView;\n        internal SettingRow PositionRow;\n        internal Slider PositionSlider;\n        internal SettingRow LogoRow;\n        internal CheckBox LogoSwitch;\n        internal Button MatchButton;\n        internal StackPanel ColorRows;\n        internal ColorPickerControl Picker;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>ThemeBuilderDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the dialog's title and the line under it\n        /// (9-10), and each named control with the values the XAML gives it,\n        /// in the XAML's order, with the handlers it attaches to the changes\n        /// these lines make: the name box's TextChanged (32), the base's\n        /// SelectionChanged (39) with its two items (41-42), the game search's\n        /// TextChanged (72), the game list's SelectionChanged (78) and the\n        /// logo switch's Checked and Unchecked (111). The XAML sets the\n        /// switch and the slider before it attaches them, and the slider's\n        /// ValueChanged (102) and the two KeyDowns (73 and 78) are left off,\n        /// since no line the box runs moves the slider and the page sends no\n        /// key to either list. The page draws the dialog and runs its\n        /// buttons through its calls (ThemeBuilder.cs).</summary>\n        public void InitializeComponent()\n        {\n            var s = Strings.Instance;\n            Title = s.ThemeBuilder_NewTitle;\n            Subtitle = s.ThemeBuilder_Subtitle;\n            SaveButton = new Button { Name = \"SaveButton\", Content = s.Common_Save };\n            NameBox = new Wpf.Ui.Controls.TextBox { Name = \"NameBox\", MaxLength = 80 };\n            NameBox.TextChanged += NameBox_TextChanged;\n            BaseBox = new ComboBox { Name = \"BaseBox\" };\n            BaseBox.SelectionChanged += BaseBox_SelectionChanged;\n            BaseBox.Items.Add(new ComboBoxItem { Content = s.Settings_ThemeDark });\n            BaseBox.Items.Add(new ComboBoxItem { Content = s.Settings_ThemeLight });\n            FromGameButton = new Button { Name = \"FromGameButton\", Content = s.ThemeBuilder_FromGame };\n            FromFileButton = new Button { Name = \"FromFileButton\", Content = s.ThemeBuilder_FromFile };\n            NoPictureButton = new Button { Name = \"NoPictureButton\", Content = s.ThemeBuilder_NoPicture };\n            GamePanel = new StackPanel { Name = \"GamePanel\", Visibility = Visibility.Collapsed };\n            LookupOffPanel = new StackPanel { Name = \"LookupOffPanel\", Visibility = Visibility.Collapsed };\n            SearchPanel = new StackPanel { Name = \"SearchPanel\" };\n            GameSearchBox = new Wpf.Ui.Controls.TextBox { Name = \"GameSearchBox\" };\n            GameSearchBox.TextChanged += GameSearchBox_TextChanged;\n            GameList = new ListBox { Name = \"GameList\", Visibility = Visibility.Collapsed };\n            GameList.SelectionChanged += GameList_SelectionChanged;\n            GameStatus = new TextBlock { Name = \"GameStatus\", Visibility = Visibility.Collapsed };\n            PictureFrame = new Border { Name = \"PictureFrame\", Visibility = Visibility.Collapsed };\n            PictureGround = new System.Windows.Shapes.Rectangle { Name = \"PictureGround\" };\n            PictureView = new Image { Name = \"PictureView\" };\n            PositionRow = new SettingRow { Name = \"PositionRow\", Visibility = Visibility.Collapsed };\n            PositionSlider = new Slider { Name = \"PositionSlider\", Minimum = 0, Maximum = 100, Value = 50 };\n            LogoRow = new SettingRow { Name = \"LogoRow\", Visibility = Visibility.Collapsed };\n            LogoSwitch = new CheckBox { Name = \"LogoSwitch\", IsChecked = true };\n            LogoSwitch.Checked += LogoSwitch_Changed;\n            LogoSwitch.Unchecked += LogoSwitch_Changed;\n            MatchButton = new Button { Name = \"MatchButton\", IsEnabled = false, Content = s.ThemeBuilder_MatchPicture,\n                ToolTip = s.ThemeBuilder_MatchPictureTip };\n            ColorRows = new StackPanel { Name = \"ColorRows\" };\n            Picker = new ColorPickerControl { Name = \"Picker\", Visibility = Visibility.Collapsed };\n        }\n"
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what ThemeBuilderDialog.xaml gives them. The\n    // controls are the WPF and wpfui shims of the types the XAML gives them,\n    // so the lines compile unchanged. DialogWindow (35) is PadForge's frame\n    // for its dialogs, which the page draws, so the dialog is the Window the\n    // frame is. The picture's parts decode and compose a picture through\n    // WPF's stand-ins, whose work the box's picture library does\n    // (shims/BoxPictures.cs).\n    public partial class ThemeBuilderDialog : Window\n    {\n        // The dialog's named controls, as ThemeBuilderDialog.xaml names\n        // them, in its order.\n        internal Button SaveButton;\n        internal Wpf.Ui.Controls.TextBox NameBox;\n        internal ComboBox BaseBox;\n        internal Button FromGameButton;\n        internal Button FromFileButton;\n        internal Button NoPictureButton;\n        internal StackPanel GamePanel;\n        internal StackPanel LookupOffPanel;\n        internal StackPanel SearchPanel;\n        internal Wpf.Ui.Controls.TextBox GameSearchBox;\n        internal ListBox GameList;\n        internal TextBlock GameStatus;\n        internal Border PictureFrame;\n        internal System.Windows.Shapes.Rectangle PictureGround;\n        internal Image PictureView;\n        internal SettingRow PositionRow;\n        internal Slider PositionSlider;\n        internal SettingRow LogoRow;\n        internal CheckBox LogoSwitch;\n        internal Button MatchButton;\n        internal StackPanel ColorRows;\n        internal ColorPickerControl Picker;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>ThemeBuilderDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the dialog's title and the line under it\n        /// (9-10), and each named control with the values the XAML gives it,\n        /// in the XAML's order, with the handlers it attaches to the changes\n        /// these lines make: the name box's TextChanged (32), the base's\n        /// SelectionChanged (39) with its two items (41-42), the game search's\n        /// TextChanged (72), the game list's SelectionChanged (78), the\n        /// slider's ValueChanged (102) and the logo switch's Checked and\n        /// Unchecked (111). The XAML sets the switch and the slider before it\n        /// attaches them. The two KeyDowns (73 and 78) are left off, since the\n        /// page draws the dialog and runs its buttons and its Enter keys\n        /// through its calls (ThemeBuilder.cs).</summary>\n        public void InitializeComponent()\n        {\n            var s = Strings.Instance;\n            Title = s.ThemeBuilder_NewTitle;\n            Subtitle = s.ThemeBuilder_Subtitle;\n            SaveButton = new Button { Name = \"SaveButton\", Content = s.Common_Save };\n            NameBox = new Wpf.Ui.Controls.TextBox { Name = \"NameBox\", MaxLength = 80 };\n            NameBox.TextChanged += NameBox_TextChanged;\n            BaseBox = new ComboBox { Name = \"BaseBox\" };\n            BaseBox.SelectionChanged += BaseBox_SelectionChanged;\n            BaseBox.Items.Add(new ComboBoxItem { Content = s.Settings_ThemeDark });\n            BaseBox.Items.Add(new ComboBoxItem { Content = s.Settings_ThemeLight });\n            FromGameButton = new Button { Name = \"FromGameButton\", Content = s.ThemeBuilder_FromGame };\n            FromFileButton = new Button { Name = \"FromFileButton\", Content = s.ThemeBuilder_FromFile };\n            NoPictureButton = new Button { Name = \"NoPictureButton\", Content = s.ThemeBuilder_NoPicture };\n            GamePanel = new StackPanel { Name = \"GamePanel\", Visibility = Visibility.Collapsed };\n            LookupOffPanel = new StackPanel { Name = \"LookupOffPanel\", Visibility = Visibility.Collapsed };\n            SearchPanel = new StackPanel { Name = \"SearchPanel\" };\n            GameSearchBox = new Wpf.Ui.Controls.TextBox { Name = \"GameSearchBox\" };\n            GameSearchBox.TextChanged += GameSearchBox_TextChanged;\n            GameList = new ListBox { Name = \"GameList\", Visibility = Visibility.Collapsed };\n            GameList.SelectionChanged += GameList_SelectionChanged;\n            GameStatus = new TextBlock { Name = \"GameStatus\", Visibility = Visibility.Collapsed };\n            PictureFrame = new Border { Name = \"PictureFrame\", Visibility = Visibility.Collapsed };\n            PictureGround = new System.Windows.Shapes.Rectangle { Name = \"PictureGround\" };\n            PictureView = new Image { Name = \"PictureView\" };\n            PositionRow = new SettingRow { Name = \"PositionRow\", Visibility = Visibility.Collapsed };\n            PositionSlider = new Slider { Name = \"PositionSlider\", Minimum = 0, Maximum = 100, Value = 50 };\n            PositionSlider.ValueChanged += PositionSlider_ValueChanged;\n            LogoRow = new SettingRow { Name = \"LogoRow\", Visibility = Visibility.Collapsed };\n            LogoSwitch = new CheckBox { Name = \"LogoSwitch\", IsChecked = true };\n            LogoSwitch.Checked += LogoSwitch_Changed;\n            LogoSwitch.Unchecked += LogoSwitch_Changed;\n            MatchButton = new Button { Name = \"MatchButton\", IsEnabled = false, Content = s.ThemeBuilder_MatchPicture,\n                ToolTip = s.ThemeBuilder_MatchPictureTip };\n            ColorRows = new StackPanel { Name = \"ColorRows\" };\n            Picker = new ColorPickerControl { Name = \"Picker\", Visibility = Visibility.Collapsed };\n        }\n"
       },
       {
         "first": 37,
@@ -5297,6 +5413,13 @@
       },
       {
         "first": 343,
+        "last": 485
+      },
+      {
+        "text": "            // The box: a search or a fetch ends after the page's call, so the\n            // page hears what the dialog holds once these lines are done.\n            Dispatcher.BeginInvoke(new Action(Changed));"
+      },
+      {
+        "first": 486,
         "last": 647
       },
       {
@@ -5335,6 +5458,9 @@
       "341": "{",
       "342": "ConfirmDialog.Notice(this, Title, s.ThemeBuilder_PictureFailed);",
       "343": "return;",
+      "482": "private void Status(string text)",
+      "485": "GameStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;",
+      "486": "}",
       "612": "private void ShowPreview() => ThemeManager.SetPreview(BuildTheme(forFile: false));",
       "616": "if (TrySave()) DialogResult = true;",
       "623": "internal bool TrySave()",
@@ -5889,13 +6015,6 @@
       },
       {
         "first": 28,
-        "last": 29
-      },
-      {
-        "text": "            // On Linux the listener loads no certificate for an https prefix and\n            // closes every connection to one (.NET 10, HttpListener.Certificates.cs\n            // 20-24 and HttpEndPointListener.cs 115-119). The box hands it the\n            // certificate bound to the port, as http.sys takes the one netsh bound\n            // (model/shims/BoundaryHttpSys.cs).\n            BoxModel.BoundaryHttpSys.Serve(prefix);"
-      },
-      {
-        "first": 30,
         "last": 36
       },
       {
@@ -5903,13 +6022,6 @@
       },
       {
         "first": 37,
-        "last": 37
-      },
-      {
-        "text": "            // As in Start, for a prefix added while the listener runs.\n            BoxModel.BoundaryHttpSys.Serve(prefix);"
-      },
-      {
-        "first": 38,
         "last": 43
       }
     ],
@@ -6437,13 +6549,13 @@
       },
       {
         "first": 59,
-        "last": 59
+        "last": 73
       },
       {
-        "text": "\n        // 61-82: GiveBackFlydigiScreenBindings, which gives Windows' Xbox\n        // driver back each Apex 4 node a send moved to WinUSB. PadForge\n        // calls it in CheckOptedInDrivers (MainWindow.xaml.cs 3287), a line\n        // the box leaves out. An Apex 4's send on the box moves no node: the\n        // USB enumerator's listing is empty, so the send stops with\n        // NoXboxPad (FlydigiScreenSender.cs 416) before its bind (431)."
+        "text": "                    // 74-75: VendorUsbDriverInstaller's restore, and its test for\n                    // PadForge's driver still on the node. The box asks the kernel for\n                    // the pad's driver again, and reads whether the pad is there without\n                    // one (shims/BoxApex4.cs).\n                    bool restored = BoxModel.BoxApex4.GiveBack(id, log, default);\n                    if (!restored && BoxModel.BoxApex4.IsLoose(id)) continue;"
       },
       {
-        "first": 83,
+        "first": 76,
         "last": 84
       }
     ],
@@ -6464,6 +6576,14 @@
       "58": "if (result.Sent) _viewModel.SetStatus(Strings.Instance.Status_FlydigiScreen_Sent);",
       "59": "}",
       "65": "private void GiveBackFlydigiScreenBindings()",
+      "67": "var owed = _viewModel.Settings.FlydigiScreenBindings.ToList();",
+      "69": "Action<string> log = m => PadForge.Engine.SdlDiagLog.WriteLine(\"FLYDIGI screen: \" + m);",
+      "73": "{",
+      "74": "bool restored = VendorUsbDriverInstaller.Restore(id, log, default);",
+      "75": "if (!restored && VendorUsbDriverInstaller.HasActiveInterface(id)) continue;",
+      "76": "_ = Dispatcher.BeginInvoke(new Action(() =>",
+      "78": "if (_viewModel.Settings.FlydigiScreenBindings.Remove(id)) _settingsService?.Save();",
+      "81": "});",
       "82": "}",
       "83": "}",
       "84": "}"
@@ -7565,6 +7685,59 @@
       "544": "_nodes = VendorUsbDriverInstaller.ListPresentUsbNodes() ??",
       "545": "var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);",
       "582": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "LgsLcdScreens.cs",
+    "source": "PadForge.App/Common/Input/KeyboardScreens/LgsLcdScreens.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 94
+      },
+      {
+        "text": "                // 95: the load, which reads Logitech Gaming Software's\n                // registration from the Windows registry. That software does\n                // not exist for the box, and the Engine reads through .NET's\n                // own registry class, whose keys are null off Windows, so each\n                // try, one every 30 s, threw and caught three exceptions.\n                s_library = null;"
+      },
+      {
+        "first": 96,
+        "last": 219
+      }
+    ],
+    "check": {
+      "89": "private static LogitechLcdLibrary Library(long now)",
+      "94": "s_nextLoad = now + LoadRetryMs;",
+      "95": "s_library = LogitechLcdLibrary.TryLoad(out _);",
+      "96": "return s_library;",
+      "219": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ArxScreen.cs",
+    "source": "PadForge.App/Common/Input/KeyboardScreens/ArxScreen.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 90
+      },
+      {
+        "text": "                // 91: the load of Logitech Arx Control's library, left out\n                // for the reason LgsLcdScreens.cs gives. The reason stays\n                // \"missing\" (51), as the load reports with no registration.\n                s_library = null;"
+      },
+      {
+        "first": 92,
+        "last": 205
+      }
+    ],
+    "check": {
+      "51": "private static string s_reason = \"missing\";",
+      "85": "private static LogitechArxLibrary Library(long now)",
+      "90": "s_nextLoad = now + LoadRetryMs;",
+      "91": "s_library = LogitechArxLibrary.TryLoad(out s_reason);",
+      "92": "return s_library;",
+      "205": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -8696,5 +8869,565 @@
     },
     "prefix": "",
     "suffix": "}"
+  },
+  {
+    "name": "HapticToneService.cs",
+    "source": "PadForge.App/Common/Input/HapticToneService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1073
+      },
+      {
+        "text": "            // The box lists its hidraw nodes, where SetupAPI lists none (shims/BoxHidDevices.cs).\n            try\n            {\n                foreach (string devPath in BoxHidDevices.NodePaths())\n                {"
+      },
+      {
+        "first": 1095,
+        "last": 1104
+      },
+      {
+        "text": "                }"
+      },
+      {
+        "first": 1108,
+        "last": 1109
+      },
+      {
+        "first": 1111,
+        "last": 1723
+      },
+      {
+        "text": "                        // The box reads a hidraw node's own product ID, which its path does\n                        // not name (shims/BoundaryHidWrite.cs).\n                        ushort? node = BoundaryHidWrite.HidIdOf(path)?.Product;\n                        bool usbTriton = node is ushort wired ? wired == 0x1302 : path != null\n                            && path.IndexOf(\"pid_1302\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 1726,
+        "last": 1739
+      },
+      {
+        "text": "                        bool puckTriton = node is ushort puck ? puck is 0x1304 or 0x1305 : path != null\n                            && (path.IndexOf(\"pid_1304\", StringComparison.OrdinalIgnoreCase) >= 0\n                                || path.IndexOf(\"pid_1305\", StringComparison.OrdinalIgnoreCase) >= 0);"
+      },
+      {
+        "first": 1743,
+        "last": 3613
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "1071": "internal static List<string> FindHidPaths(ushort vid, ushort pid)",
+      "1073": "var found = new List<string>();",
+      "1074": "HidD_GetHidGuid(out Guid hidGuid);",
+      "1094": "string devPath = Marshal.PtrToStringUni(detail + 4);",
+      "1095": "if (string.IsNullOrEmpty(devPath)) continue;",
+      "1096": "IntPtr h = CreateFileW(devPath, 0, SHARE_RW, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);",
+      "1104": "finally { CloseHandle(h); }",
+      "1105": "}",
+      "1107": "}",
+      "1108": "}",
+      "1109": "catch { /* enumeration failure -> what we have, sink falls back to failing open */ }",
+      "1110": "finally { SetupDiDestroyDeviceInfoList(set); }",
+      "1111": "return found;",
+      "1700": "if (s.Family == Family.Steam2026)",
+      "1702": "// Transport split by PID, each half owner-verified on",
+      "1723": "// used to make).",
+      "1724": "bool usbTriton = path != null",
+      "1725": "&& path.IndexOf(\"pid_1302\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "1726": "// Proteus/Nereid dongle (0x1304/0x1305): the real puck",
+      "1739": "// refuted). See TritonSerialLane.",
+      "1740": "bool puckTriton = path != null",
+      "1741": "&& (path.IndexOf(\"pid_1304\", StringComparison.OrdinalIgnoreCase) >= 0",
+      "1742": "|| path.IndexOf(\"pid_1305\", StringComparison.OrdinalIgnoreCase) >= 0);",
+      "1743": "s.UseWriteFile = usbTriton || puckTriton;",
+      "1744": "s.TritonPinWriteFile = usbTriton || puckTriton;",
+      "1745": "s.TritonSerialLane = usbTriton || puckTriton;",
+      "1751": "s.PcmCapable = usbTriton || puckTriton;",
+      "1752": "s.PcmMuLaw = puckTriton;",
+      "1755": "}",
+      "3613": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DialogSettingResets.ThemeBuilder.cs",
+    "source": "PadForge.App/Views/DialogSettingResets.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 55,
+        "last": 62
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "3": "namespace PadForge.Views",
+      "4": "{",
+      "55": "public partial class ThemeBuilderDialog",
+      "56": "{",
+      "58": "private void ResetPosition_Click(object sender, RoutedEventArgs e) => PositionSlider.Value = 50;",
+      "61": "private void ResetLogo_Click(object sender, RoutedEventArgs e) => LogoSwitch.IsChecked = true;",
+      "62": "}"
+    },
+    "prefix": "",
+    "suffix": "}"
+  },
+  {
+    "name": "InputManager.Step1.UpdateDevices.cs",
+    "source": "PadForge.App/Common/Input/InputManager.Step1.UpdateDevices.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 412
+      },
+      {
+        "text": "                    // The box's device answers whether a DualShock 4 is on Bluetooth\n                    // (shims/BoxSdlDevice.cs).\n                    var wrapper = new BoxSdlDevice();"
+      },
+      {
+        "first": 414,
+        "last": 5217
+      }
+    ],
+    "check": {
+      "13": "namespace PadForge.Common.Input",
+      "413": "var wrapper = new SdlDeviceWrapper();",
+      "5217": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputManager.BlissBox.cs",
+    "source": "PadForge.App/Common/Input/InputManager.BlissBox.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 201
+      },
+      {
+        "text": "                // The box's device answers whether a DualShock 4 is on Bluetooth\n                // (shims/BoxSdlDevice.cs).\n                var fresh = new BoxSdlDevice();"
+      },
+      {
+        "first": 203,
+        "last": 308
+      }
+    ],
+    "check": {
+      "8": "namespace PadForge.Common.Input",
+      "202": "var fresh = new SdlDeviceWrapper();",
+      "308": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "VoiceMacroService.cs",
+    "source": "PadForge.App/Services/VoiceMacroService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 298
+      },
+      {
+        "text": "                            // A pad's session is made again when a persona's microphone\n                            // lane takes the pad's microphone or gives it up: with the\n                            // lane its tee feeds the session, and without it the pad's\n                            // own lane does (Build). On Windows the session ends and\n                            // starts at those two points (IsPadWithEmbeddedMic).\n                            bool handOff = ses.PadGuid != Guid.Empty\n                                && ses.OwnsBtMicLane == AudioPassthroughService.IsBtMicLaneActive(ses.PadGuid);\n                            if (!still || handOff || ses.Gen != gen)"
+      },
+      {
+        "first": 300,
+        "last": 421
+      },
+      {
+        "text": "               // The box's persona gives its capture endpoint to the computer\n               // the box is plugged into, so no row here holds the phrases and\n               // the pad keeps them while a persona reads its microphone."
+      },
+      {
+        "first": 428,
+        "last": 1067
+      }
+    ],
+    "check": {
+      "10": "namespace PadForge.Services",
+      "299": "if (!still || ses.Gen != gen)",
+      "427": "&& !AudioPassthroughService.IsBtMicLaneActive(ud.InstanceGuid)",
+      "1067": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "RecorderReaders.cs",
+    "source": "PadForge.App/Common/Recording/RecorderReaders.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 210
+      },
+      {
+        "text": "            // 211-225: the walk over Raw Input's devices, whose box list has no\n            // game controller. The pad's hidraw node is the collection\n            // (shims/BoxReportReader.cs).\n            return BoxReportReader.Find(path, out usage, out vendor, out product);"
+      },
+      {
+        "first": 226,
+        "last": 266
+      },
+      {
+        "text": "            // 267-276: the box's copy of the node's preparsed data\n            // (shims/BoxReportReader.cs).\n            return BoxReportReader.PreparsedOf(handle);"
+      },
+      {
+        "first": 277,
+        "last": 787
+      },
+      {
+        "text": "                // The box's tap is filled from the watched nodes, which no\n                // Raw Input record brings (shims/BoxReportReader.cs).\n                BoxReportReader.Read(collections);"
+      },
+      {
+        "first": 788,
+        "last": 826
+      }
+    ],
+    "check": {
+      "12": "namespace PadForge.Common.Recording",
+      "207": "internal static IntPtr FindCollection(string path, out ushort usage, out ushort vendor, out ushort product)",
+      "210": "usage = vendor = product = 0;",
+      "211": "uint count = 0, size = (uint)Marshal.SizeOf<RawDeviceListEntry>();",
+      "225": "return IntPtr.Zero;",
+      "226": "}",
+      "264": "internal static IntPtr PreparsedOf(IntPtr handle)",
+      "266": "if (OffLimitsForTest || handle == IntPtr.Zero) return IntPtr.Zero;",
+      "267": "uint size = 0;",
+      "276": "return data;",
+      "277": "}",
+      "787": "RawReportTap.Watch(collections);",
+      "788": "}",
+      "826": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "SonyHeadsetHid.cs",
+    "source": "PadForge.App/Common/Input/SonyHeadsetHid.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 661
+      },
+      {
+        "text": "            // 662-693: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks its hidraw nodes, null when\n            // they cannot be listed (shims/BoxHidDevices.cs), as the walk\n            // answers null when SetupAPI fails. A node has no instance ID, so\n            // the row takes its name from the node and has no address.\n            var paths = BoxHidDevices.PresentPaths();\n            if (paths == null) return null;\n            foreach (string path in paths)\n            {\n                present.Add(path);\n                Candidate verdict;\n                bool known;\n                lock (_verdicts) known = _verdicts.TryGetValue(path, out verdict);\n                if (!known)\n                {\n                    verdict = Probe(path, null);\n                    lock (_verdicts) _verdicts[path] = verdict;\n                }\n                if (verdict != null) result.Add(verdict);\n            }"
+      },
+      {
+        "first": 694,
+        "last": 847
+      }
+    ],
+    "check": {
+      "7": "namespace PadForge.Common.Input",
+      "658": "internal static List<Candidate> Enumerate()",
+      "662": "SonyHeadsetHid.HidD_GetHidGuid(out Guid hidGuid);",
+      "663": "IntPtr set = SonyHeadsetHid.SetupDiGetClassDevs(ref hidGuid, IntPtr.Zero, IntPtr.Zero,",
+      "684": "verdict = Probe(path, instanceId);",
+      "692": "SonyHeadsetHid.SetupDiDestroyDeviceInfoList(set);",
+      "693": "}",
+      "695": "// Prune vanished paths so re-created nodes are probed fresh.",
+      "847": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "SonyHeadsetMotionDevice.cs",
+    "source": "PadForge.App/Common/Input/SonyHeadsetMotionDevice.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 323
+      },
+      {
+        "text": "                    // 324: the wait on _readEvent, which no call on the box can\n                    // set. The box waits on the read itself (shims/BoxHidWait.cs).\n                    if (BoxHidWait.Wait(_handle, overlappedPtr, 100)) break;"
+      },
+      {
+        "first": 325,
+        "last": 576
+      }
+    ],
+    "check": {
+      "11": "namespace PadForge.Common.Input",
+      "308": "if (!SonyHeadsetHid.ReadFile(_handle, reportPtr,",
+      "324": "if (_readEvent.WaitOne(100)) break;",
+      "331": "if (!SonyHeadsetHid.GetOverlappedResult(_handle, overlappedPtr, out bytes, false))",
+      "576": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "HidppHaptics.cs",
+    "source": "PadForge.App/Common/Input/HidppHaptics.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 195
+      },
+      {
+        "text": "            // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n            => BoundaryHidWrite.BusOf(path) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                : path != null && path.IndexOf(\"00001812-0000-1000-8000-00805f9b34fb\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 197,
+        "last": 774
+      }
+    ],
+    "check": {
+      "6": "namespace PadForge.Common.Input",
+      "195": "public static bool IsBluetoothPath(string path)",
+      "196": "=> path != null && path.IndexOf(\"00001812-0000-1000-8000-00805f9b34fb\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "198": "public static int TimeoutMs(bool bluetooth) => bluetooth ? 700 : 300;",
+      "774": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputManager.Step5.VirtualDevices.cs",
+    "source": "PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 547
+      },
+      {
+        "text": "            // A half with nothing picked takes the box's default model\n            // (KbmDefaults.cs): Windows input reaches no computer from the box.\n            return new KbmBuild(cfg.KeyboardEnabled ? BoxModel.KbmDefaults.Keyboard(cfg.KeyboardDevice) : null,\n                cfg.MouseEnabled ? BoxModel.KbmDefaults.Mouse(cfg.MouseDevice) : null);"
+      },
+      {
+        "first": 550,
+        "last": 4485
+      }
+    ],
+    "check": {
+      "544": "internal KbmBuild DesiredKbmBuild(int padIndex)",
+      "547": "if (cfg == null) return default;",
+      "548": "return new KbmBuild(cfg.KeyboardEnabled ? cfg.KeyboardDevice : null,",
+      "549": "cfg.MouseEnabled ? cfg.MouseDevice : null);",
+      "552": "private KbmBuild CaptureKbmBuild(int padIndex) => DesiredKbmBuild(padIndex);",
+      "4485": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "KbmSlotConfig.cs",
+    "source": "PadForge.App/ViewModels/KbmSlotConfig.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 261
+      },
+      {
+        "text": "        // On the box a half with nothing picked is on the default model\n        // (KbmDefaults.cs), so both always are.\n        public bool UsesDevices => true;"
+      },
+      {
+        "first": 263,
+        "last": 276
+      },
+      {
+        "text": "                var caps = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Keyboard(_keyboardDevice));"
+      },
+      {
+        "first": 278,
+        "last": 286
+      },
+      {
+        "text": "            var mouse = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Mouse(_mouseDevice));"
+      },
+      {
+        "first": 288,
+        "last": 613
+      }
+    ],
+    "check": {
+      "177": "public const string WindowsInput = \"\";",
+      "262": "public bool UsesDevices => _keyboardDevice.Length > 0 || _mouseDevice.Length > 0;",
+      "272": "public bool DeviceCanSend(string settingName)",
+      "277": "var caps = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(_keyboardDevice);",
+      "287": "var mouse = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(_mouseDevice);",
+      "613": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ControllerDatabaseBaseline.Linux.cs",
+    "source": "PadForge.App/Common/Input/ControllerDatabaseBaseline.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 93
+      },
+      {
+        "text": "        // 94-99 find the line of an ID with no version. On Linux an ID has\n        // the controller's, and SDL reads a controller through a row of\n        // another version when no row has its own (SDL_gamepad.c 1631-1643 at\n        // the fork's a322fcfced). So an ID with no line of its own has the\n        // line of its controller, whose lines share one verdict\n        // (linuxrows.py). Its hash is another row's, so a row for a version\n        // the box has none for is a changed one where the box carries the\n        // controller's row, and SDL is given it as it starts.\n        public bool TryFind(string id, out ControllerDatabaseBaselineEntry entry)\n        {\n            if (id != null && _entries.TryGetValue(id, out entry)) return true;\n            entry = default;\n            return ControllerDatabaseRow.TryReadUsbGuid(id, out _, out _)\n                && ByController().TryGetValue(ControllerDatabaseRow.LookupId(id), out entry);\n        }\n\n        private Dictionary<string, ControllerDatabaseBaselineEntry> _byController;\n\n        /// <summary>The first line of each controller, by its ID with the\n        /// version cleared.</summary>\n        private Dictionary<string, ControllerDatabaseBaselineEntry> ByController()\n        {\n            var lines = _byController;\n            if (lines != null) return lines;\n            lines = new Dictionary<string, ControllerDatabaseBaselineEntry>(StringComparer.Ordinal);\n            foreach (var (id, entry) in _entries)\n                if (ControllerDatabaseRow.TryReadUsbGuid(id, out _, out _)) lines.TryAdd(ControllerDatabaseRow.LookupId(id), entry);\n            return _byController = lines;\n        }"
+      },
+      {
+        "first": 100,
+        "last": 102
+      },
+      {
+        "text": "        // 103-106 compare an ID with no version. The IDs of PadForge's own\n        // rows are kept with theirs cleared (ControllerDatabaseUse.OwnIds).\n        /// <summary>Whether PadForge's own embedded file has a row for a\n        /// controller, whatever version the ID has.</summary>\n        public bool HasOwnRow(string id) => id != null && _ownIds.Contains(ControllerDatabaseRow.LookupId(id));"
+      },
+      {
+        "first": 107,
+        "last": 203
+      }
+    ],
+    "check": {
+      "6": "namespace PadForge.Common.Input",
+      "94": "public bool TryFind(string id, out ControllerDatabaseBaselineEntry entry)",
+      "96": "if (id != null) return _entries.TryGetValue(id, out entry);",
+      "99": "}",
+      "101": "private IReadOnlySet<string> _ownIds = new HashSet<string>(StringComparer.Ordinal);",
+      "106": "public bool HasOwnRow(string id) => id != null && _ownIds.Contains(id);",
+      "113": "_ownIds = ControllerDatabaseUse.OwnIds(ownRows ?? Array.Empty<string>()),"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ControllerDatabaseSection.Linux.cs",
+    "source": "PadForge.App/Common/Input/ControllerDatabaseSection.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 98
+      },
+      {
+        "text": "        // 99-105 find a row by an ID with no version. On Linux SDL looks for\n        // a row of the controller's version, then for one of any version\n        // (SDL_gamepad.c 1616-1643 at the fork's a322fcfced), and so does\n        // this.\n        /// <summary>The new row for a controller ID, if the section has one:\n        /// the row of that ID, or the first of the same controller at another\n        /// version.</summary>\n        public bool TryFindNew(string id, out ControllerDatabaseStoredRow row)\n        {\n            row = null;\n            if (id == null) return false;\n            if (_newById.TryGetValue(id, out row)) return true;\n            string controller = ControllerDatabaseRow.LookupId(id);\n            foreach (var stored in Rows)\n            {\n                if (stored.Kind != ControllerDatabaseRowKind.New\n                    || !string.Equals(ControllerDatabaseRow.LookupId(stored.Row.Guid), controller, StringComparison.Ordinal)) continue;\n                row = stored;\n                return true;\n            }\n            return false;\n        }"
+      },
+      {
+        "first": 106,
+        "last": 154
+      },
+      {
+        "text": "                // 155 asks TryFindNew, which on Linux also answers with a row\n                // of another version. The mark is the row's own.\n                bool used = previous != null && previous._newById.TryGetValue(row.Guid, out var before) && before.InUse;"
+      },
+      {
+        "first": 156,
+        "last": 337
+      }
+    ],
+    "check": {
+      "6": "namespace PadForge.Common.Input",
+      "99": "/// <summary>The new row for a controller ID, if the section has one.</summary>",
+      "100": "public bool TryFindNew(string id, out ControllerDatabaseStoredRow row)",
+      "105": "}",
+      "155": "bool used = previous != null && previous.TryFindNew(row.Guid, out var before) && before.InUse;",
+      "308": "if (!TryFindNew(id, out var found) || found.InUse) return this;"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ControllerDatabaseSource.Linux.cs",
+    "source": "PadForge.App/Common/Input/ControllerDatabaseSource.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 75
+      },
+      {
+        "text": "        // 76-83 say whether a row is stored under an ID, for 109-110. On\n        // Linux several rows can be for one controller, each for a version,\n        // so the box asks which of them SDL's lookup reaches.\n        /// <summary>The ID of the row SDL reads a device through, of the\n        /// downloaded rows and the ones the release carries: the one at the\n        /// nearest step of its lookup (<see cref=\"SdlMappingRow.Reach\"/>), a\n        /// downloaded row before the release's own at the same step, since it\n        /// took its place. The device's own ID when none is for it.</summary>\n        private static string RowReached(string deviceGuid, ControllerDatabaseSection section, ControllerDatabaseBaseline baseline)\n        {\n            string reached = null;\n            int nearest = int.MaxValue;\n            void Look(string rowId)\n            {\n                int step = SdlMappingRow.Reach(rowId, deviceGuid);\n                if (step == 0 || step >= nearest) return;\n                nearest = step;\n                reached = rowId;\n            }\n            if (section != null)\n                foreach (var stored in section.Rows) Look(stored.Row.Guid);\n            if (baseline != null)\n                foreach (var line in baseline.Entries) Look(line.Key);\n            return reached ?? ControllerDatabaseRow.LookupId(deviceGuid);\n        }"
+      },
+      {
+        "first": 84,
+        "last": 108
+      },
+      {
+        "text": "            string id = RowReached(deviceGuid, section, baseline);"
+      },
+      {
+        "first": 111,
+        "last": 294
+      },
+      {
+        "text": "            // 295 and 300 clear the version, which on Linux tells one row of\n            // a controller from another.\n            string id = ControllerDatabaseRow.LookupId(rowGuid, null);"
+      },
+      {
+        "first": 296,
+        "last": 299
+      },
+      {
+        "text": "                if (own.Length > 32 && string.Equals(ControllerDatabaseRow.LookupId(own.Substring(0, 32), null), id, StringComparison.Ordinal))"
+      },
+      {
+        "first": 301,
+        "last": 307
+      }
+    ],
+    "check": {
+      "4": "namespace PadForge.Common.Input",
+      "76": "/// <summary>Whether the section stores a row under this ID.</summary>",
+      "83": "}",
+      "109": "string id = ControllerDatabaseRow.LookupId(deviceGuid,",
+      "110": "i => HasStoredRow(section, i) || (baseline != null && baseline.TryFind(i, out _)));",
+      "295": "string id = ControllerDatabaseRow.LookupId(rowGuid);",
+      "300": "if (own.Length > 32 && string.Equals(ControllerDatabaseRow.LookupId(own.Substring(0, 32)), id, StringComparison.Ordinal))"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputManager.ControllerDatabase.Linux.cs",
+    "source": "PadForge.App/Common/Input/InputManager.ControllerDatabase.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 62
+      },
+      {
+        "text": "                // 63 takes a joystick SDL reads as a gamepad for one a row or\n                // a driver reads. On Linux SDL also makes a mapping of its own\n                // for a game pad no row is for, from the kernel's button\n                // codes, and it does so for a row added later to override\n                // (SDL_gamepad.c 2650-2653 at the fork's a322fcfced). SDL\n                // keeps it under the joystick's ID with its version, so only a\n                // row of that version is read in its place (1616-1643). For\n                // such a row the joystick counts as one nothing reads yet.\n                string own = ControllerDatabaseRow.LookupId(guid, null);\n                bool made = section.TryFindNew(own, out var stored) && string.Equals(stored.Row.Guid, own, StringComparison.Ordinal)\n                    && SdlMadeTheMapping(instanceId);\n                var answers = new ControllerDatabaseUse.SdlAnswers(guid, SDL_IsGamepad(instanceId) && !made, SDL_GetJoystickTypeForID(instanceId),"
+      },
+      {
+        "first": 64,
+        "last": 72
+      },
+      {
+        "text": "                // 73 asks whether the joystick is a gamepad now. One SDL made\n                // a mapping for was one before, so the box asks for the row's\n                // bindings.\n                bool reads = added >= 0 && SDL_IsGamepad(instanceId) && (!made || string.Equals(\n                    ControllerDatabaseSource.LayoutOf(ControllerDatabaseEngine.MappingForId(instanceId)),\n                    ControllerDatabaseSource.StoredLayoutOf(row.Text), StringComparison.Ordinal));"
+      },
+      {
+        "first": 74,
+        "last": 84
+      },
+      {
+        "text": "\n        /// <summary>Whether SDL reads a joystick through a mapping it made\n        /// itself. Such a mapping has the joystick's name with its commas\n        /// turned to spaces (SDL_PrivateGenerateAutomaticGamepadMapping), and\n        /// a row has the name its writer gave it.</summary>\n        private static bool SdlMadeTheMapping(uint instanceId)\n        {\n            string[] parts = ControllerDatabaseEngine.MappingForId(instanceId)?.Split(',', 3);\n            return parts != null && parts.Length == 3\n                && string.Equals(parts[1], SDL_GetJoystickNameForID(instanceId).Replace(',', ' '), StringComparison.Ordinal);\n        }"
+      },
+      {
+        "first": 85,
+        "last": 232
+      },
+      {
+        "text": "                    // 233 passes over a device opened as a gamepad. One SDL\n                    // made a mapping for is offered its row here too.\n                    if (OfferControllerDatabaseRow(w.SdlInstanceId) is { } used)"
+      },
+      {
+        "first": 234,
+        "last": 249
+      },
+      {
+        "text": "                // The box's device answers whether a DualShock 4 is on Bluetooth\n                // (shims/BoxSdlDevice.cs).\n                var fresh = new BoxSdlDevice();"
+      },
+      {
+        "first": 251,
+        "last": 767
+      }
+    ],
+    "check": {
+      "9": "namespace PadForge.Common.Input",
+      "47": "private string OfferControllerDatabaseRow(uint instanceId)",
+      "61": "if (ControllerDatabaseMine.Current.ForSdlDevice(guid) != null) return null;",
+      "63": "var answers = new ControllerDatabaseUse.SdlAnswers(guid, SDL_IsGamepad(instanceId), SDL_GetJoystickTypeForID(instanceId),",
+      "72": "int added = SDL_AddGamepadMapping(row.Text);",
+      "73": "bool reads = added >= 0 && SDL_IsGamepad(instanceId);",
+      "84": "}",
+      "232": "foreach (var (_, w, _) in listed)",
+      "233": "if (w.GameController == IntPtr.Zero && OfferControllerDatabaseRow(w.SdlInstanceId) is { } used)",
+      "234": "firstUsed.Add(used);",
+      "250": "var fresh = new SdlDeviceWrapper();"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

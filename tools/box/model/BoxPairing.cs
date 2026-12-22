@@ -159,16 +159,14 @@ internal static class PairBus
             w.WriteVariantBool(value);
         });
 
-    /// <summary>The first adapter, as BoxBluetooth takes it (TakeAsync), with
-    /// its address and whether it is powered, and its devices. Null when
-    /// BlueZ has no adapter.</summary>
-    internal static (string Path, string Address, string Name, bool Powered, List<Device> Devices)? Snapshot()
+    /// <summary>BlueZ's objects by path, each with its interfaces and their
+    /// properties (GetManagedObjects).</summary>
+    static Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>> All()
     {
         var bus = Bus();
-        Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>> all;
         try
         {
-            all = Wait(bus.CallMethodAsync(Call(bus, "/", Objects, "GetManagedObjects"), (m, _) =>
+            return Wait(bus.CallMethodAsync(Call(bus, "/", Objects, "GetManagedObjects"), (m, _) =>
             {
                 var r = m.GetBodyReader();
                 var objects = new Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>>(StringComparer.Ordinal);
@@ -193,10 +191,34 @@ internal static class PairBus
             Drop(bus);
             throw;
         }
-        string adapter = all.Where(o => o.Value.ContainsKey(AdapterIface)).Select(o => o.Key)
-            .OrderBy(p => p, StringComparer.Ordinal).FirstOrDefault();
+    }
+
+    /// <summary>The first adapter, as BoxBluetooth takes it (TakeAsync), with
+    /// its address and whether it is powered, and its devices. Null when
+    /// BlueZ has no adapter.</summary>
+    internal static (string Path, string Address, string Name, bool Powered, List<Device> Devices)? Snapshot()
+    {
+        var all = All();
+        string adapter = AdaptersOf(all).FirstOrDefault();
         if (adapter == null) return null;
         var a = all[adapter][AdapterIface];
+        return (adapter, Text(a, "Address"), Text(a, "Alias") is { Length: > 0 } alias ? alias : Text(a, "Name"), Flag(a, "Powered"),
+            DevicesOf(adapter, all));
+    }
+
+    /// <summary>The devices of every adapter, the first adapter's
+    /// first.</summary>
+    internal static List<Device> AllDevices()
+    {
+        var all = All();
+        return AdaptersOf(all).SelectMany(adapter => DevicesOf(adapter, all)).ToList();
+    }
+
+    static IEnumerable<string> AdaptersOf(Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>> all)
+        => all.Where(o => o.Value.ContainsKey(AdapterIface)).Select(o => o.Key).OrderBy(p => p, StringComparer.Ordinal);
+
+    static List<Device> DevicesOf(string adapter, Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>> all)
+    {
         var devices = new List<Device>();
         foreach (var (path, ifaces) in all)
         {
@@ -205,7 +227,7 @@ internal static class PairBus
                 Text(p, "Name"), Flag(p, "Paired"), Flag(p, "Trusted"), Flag(p, "Connected"),
                 p.TryGetValue("UUIDs", out var u) && u.Type == VariantValueType.Array ? u.GetArray<string>() : Array.Empty<string>()));
         }
-        return (adapter, Text(a, "Address"), Text(a, "Alias") is { Length: > 0 } alias ? alias : Text(a, "Name"), Flag(a, "Powered"), devices);
+        return devices;
     }
 
     static string Text(Dictionary<string, VariantValue> p, string name)

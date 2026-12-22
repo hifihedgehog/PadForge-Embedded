@@ -27,7 +27,7 @@ namespace BoxModel
         /// stand-in library answers (winshim.c). Any other Windows library stays
         /// unresolved, so a call into it fails loudly.</summary>
         static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
-            "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll" };
+            "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll", "advapi32.dll" };
         /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
         /// stand-in library answers, as BoxBridge maps them (Native.cs,
         /// WinShim).</summary>
@@ -109,12 +109,57 @@ namespace BoxModel
         /// Debian 13 is memory, and the model is 68 MB. The store's root is
         /// set through its one way in, which its tests use (210-224). With no
         /// such folder, as in a check run by hand, PadForge's place
-        /// stands.</summary>
+        /// stands.
+        ///
+        /// <para>The unpack syncs nothing. A file's bytes reach the card up to
+        /// 30 seconds after they are written, and another file's sync puts
+        /// the folder and its names there sooner, so a power cut in that time
+        /// can leave the model with empty files in it. PadForge removes a
+        /// model the speech library refuses (253-275), but with some files
+        /// empty the library ends the whole program instead, as it loads the
+        /// model, at the first microphone or at its first sound. So a model
+        /// is marked once all of it is on the card, and one with no mark is
+        /// removed here, which has PadForge unpack it again. The mark lies in
+        /// the model's folder, which PadForge removes whole before an unpack
+        /// (384).</para></summary>
         static void VoiceModelFolder(string cache)
         {
             string folder = cache?.Split(':')[0];
-            if (!string.IsNullOrEmpty(folder))
-                PadForge.Services.VoskModelStore.ResetForTests(System.IO.Path.Combine(folder, "voice-models"));
+            if (string.IsNullOrEmpty(folder)) return;
+            string root = System.IO.Path.Combine(folder, "voice-models");
+            string model = System.IO.Path.Combine(root, VoskModelStore.ModelName);
+            string mark = System.IO.Path.Combine(model, "on-the-card");
+            try
+            {
+                if (System.IO.Directory.Exists(model) && !System.IO.File.Exists(mark))
+                {
+                    s_line("voice macros: the speech model was never marked as whole, so it is removed and unpacked again");
+                    System.IO.Directory.Delete(model, true);
+                }
+            }
+            catch (Exception e) { s_line("voice macros: the speech model could not be removed: " + e.Message); }
+            VoskModelStore.ResetForTests(root);
+            // Its handlers must not block (VoskVoiceEngine.cs 60-64).
+            VoskModelStore.Changed += () =>
+            {
+                if (VoskModelStore.IsReady) ThreadPool.QueueUserWorkItem(_ => MarkVoiceModel(model, mark));
+            };
+        }
+
+        /// <summary>Syncs the unpacked speech model's files to the card, then
+        /// marks it. The mark's own sync comes last, so a mark on the card
+        /// means the files are there.</summary>
+        static void MarkVoiceModel(string model, string mark)
+        {
+            try
+            {
+                foreach (string file in System.IO.Directory.GetFiles(model, "*", System.IO.SearchOption.AllDirectories))
+                    using (var f = System.IO.File.OpenHandle(file, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.ReadWrite))
+                        System.IO.RandomAccess.FlushToDisk(f);
+                using var m = System.IO.File.OpenHandle(mark, System.IO.FileMode.Create, System.IO.FileAccess.Write);
+                System.IO.RandomAccess.FlushToDisk(m);
+            }
+            catch (Exception e) { s_line("voice macros: the speech model could not be marked as whole: " + e.Message); }
         }
 
         /// <summary>Prints one of PadForge's diagnostic lines. The Wii
@@ -125,12 +170,23 @@ namespace BoxModel
         /// they stay out of it. BoxWii prints that pairing's steps. Voice
         /// macros tell how much each microphone gave every 5 s
         /// (VoiceMacroService.cs 928-935), which would write to the card for
-        /// as long as the box listens, so that line stays out too.</summary>
+        /// as long as the box listens, so that line stays out too. The lines
+        /// about ending a pad's Bluetooth link give its serial, which is its
+        /// address (InputManager.Step2.UpdateInputStates.cs 806-833,
+        /// AudioPassthroughService.cs 3768), so the box prints them without
+        /// it.</summary>
         private static void Diagnostic(string line)
         {
-            if (line != null && !line.StartsWith("WIIPAIR ", StringComparison.Ordinal)
-                && !line.StartsWith("VOICE capture stats:", StringComparison.Ordinal))
-                s_line("DIAG " + line.TrimEnd());
+            if (line == null || line.StartsWith("WIIPAIR ", StringComparison.Ordinal)
+                || line.StartsWith("VOICE capture stats:", StringComparison.Ordinal)) return;
+            if (line.StartsWith("QUICKCHARGE ", StringComparison.Ordinal) || line.StartsWith("SINK dual-link ", StringComparison.Ordinal))
+            {
+                const string Mark = "serial=";
+                int at = line.IndexOf(Mark, StringComparison.Ordinal);
+                int end = at < 0 ? -1 : line.IndexOf(' ', at);
+                if (at >= 0) line = line.Substring(0, at) + Mark + "(left out)" + (end < 0 ? "" : line.Substring(end));
+            }
+            s_line("DIAG " + line.TrimEnd());
         }
 
         /// <summary>The native libraries asked for that the box could not
@@ -173,7 +229,25 @@ namespace BoxModel
             // crash net, as OnStartup does before it makes MainWindow
             // (App.xaml.cs 522-528 and 572-580).
             var app = System.Windows.Application.Current == null ? new PadForge.App() : null;
+            // App.xaml.cs 278-284, where Windows' display language is read
+            // through its row of the language table. A saved pick replaces it
+            // as the settings load.
+            if (DisplayLanguage != null)
+            {
+                Thread.CurrentThread.CurrentUICulture = DisplayLanguage;
+                System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = DisplayLanguage;
+            }
             PadForge.App.CaptureStartupUICulture();
+            // The System look goes on before any settings are read, as
+            // OnStartup puts it on (App.xaml.cs 567-570). The settings put
+            // theirs on once a file is read (SettingsService.cs 2652-2659),
+            // so on a box with no file yet no theme was on, and New Theme
+            // opened on Light (EmberTheme.DarkGround).
+            if (app != null)
+            {
+                Wpf.Ui.Appearance.ApplicationThemeManager.ApplySystemTheme();
+                PadForge.Common.EmberTheme.ApplyAccent();
+            }
             app?.WireCrashNet();
             // The dialog's words that name the rows' platform say Linux
             // (PlatformWords.cs).
@@ -194,8 +268,27 @@ namespace BoxModel
             // PadForge's MIDI output goes to a USB MIDI function on the port
             // (BoxMidiBackend), through PadForge's backend seam.
             PadForge.Common.Input.MidiVirtualController.UseBackendFactoryForTest(() => new BoxMidiBackend());
+            // An Apex 4's Controller Screen (shims/BoxApex4.cs), through the
+            // seams PadForge's send has for its USB steps.
+            BoxApex4.Wire();
             _services = new PadForge.MainWindowServices();
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
+        }
+
+        /// <summary>The display language the box starts under, set before
+        /// the box is made: the first browser's, once one is recorded
+        /// (PageServer.RecordedLanguage), or null, which is English.</summary>
+        public static System.Globalization.CultureInfo DisplayLanguage;
+
+        /// <summary>Takes a display language while the box runs, as the
+        /// first browser gives it. With no language picked the interface
+        /// follows it, by PadForge's own way back to the display language
+        /// (SettingsViewModel.cs 181-189). A picked one stays, and its reset
+        /// then goes to this one.</summary>
+        internal void TakeDisplayLanguage(System.Globalization.CultureInfo culture)
+        {
+            PadForge.App.TakeDisplayLanguage(culture);
+            if (ViewModel.Settings.LanguageCode.Length == 0) ViewModel.Settings.ResetLanguageToSystemDefault();
         }
 
         /// <summary>The computer's link to a port's device went down: the
@@ -250,8 +343,14 @@ namespace BoxModel
         /// does first.</summary>
         public void Initialize() => _services.Initialize();
 
-        /// <summary>The engine started.</summary>
-        public void Start() => _services.Start();
+        /// <summary>The engine started, and then the give-back of an Apex 4,
+        /// which MainWindow runs after it (MainWindow.xaml.cs 2704-2721 and
+        /// 3287).</summary>
+        public void Start()
+        {
+            _services.Start();
+            _services.GiveBackApex4();
+        }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
         /// (MainWindow.xaml.cs 6264-6281).</summary>
@@ -342,8 +441,13 @@ namespace BoxModel
             // (DeviceWatch.cs). .NET's loader finds it too.
             if (library == "libudev.so.1") return IntPtr.Zero;
             // ALSA's library and libsndfile, which the box's sound calls
-            // (shims/BoundaryAudio.cs). .NET's loader finds them too.
-            if (library == "libasound.so.2" || library == "libsndfile.so.1") return IntPtr.Zero;
+            // (shims/BoundaryAudio.cs), and the box's own libboxsound beside
+            // the program (shims/BoundaryAudioFiles.cs). .NET's loader finds
+            // them too.
+            if (library == "libasound.so.2" || library == "libsndfile.so.1" || library == "libboxsound.so") return IntPtr.Zero;
+            // libusb, which a G19's screen and an Apex 4's send call
+            // (shims/BoxG19.cs and shims/BoxApex4.cs).
+            if (library == "libusb-1.0.so.0") return IntPtr.Zero;
             if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
                 && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
                 return NativeLibrary.Load(s_winshim);

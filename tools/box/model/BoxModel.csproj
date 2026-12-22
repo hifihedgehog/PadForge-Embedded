@@ -65,7 +65,9 @@
        name line 264 gives them (ThemeManager.cs 31 and 124-131). -->
   <ItemGroup Condition="'$(PadForgeRoot)' != ''">
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Languages.tsv" LogicalName="PadForge.Languages.tsv" WithCulture="false" />
-    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
+    <!-- PadForge's own controller mappings as the box gives them to SDL,
+         which baseline.py writes beside the extracts and says what differs. -->
+    <EmbeddedResource Include="$(ModelExtractDir)/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
     <!-- The web controller's pages, which WebControllerServer serves from
          the assembly by path (WebControllerServer.cs 1013-1018), under the
          names PadForge.App.csproj 261 gives them: PadForge.WebAssets and the
@@ -82,9 +84,9 @@
          inside its program under this name (PadForge.App.csproj 237). The
          payload carries the same file in notices/ (box-install/NOTICES). -->
     <EmbeddedResource Include="$(PadForgeRoot)/LICENSE" LogicalName="PadForge.ThirdPartyNotices.txt" WithCulture="false" />
-    <!-- PadForge's baseline with each K line read as N, which baseline.py
-         writes beside the extracts: the fork carries the community's rows
-         in its Windows build alone. -->
+    <!-- What the box's SDL carries of the community's mappings, the list
+         gamecontrollerdb_baseline.linux.txt here, which baseline.py checks
+         against PadForge's own and copies beside the extracts. -->
     <EmbeddedResource Include="$(ModelExtractDir)/gamecontrollerdb_baseline.txt" LogicalName="PadForge.gamecontrollerdb_baseline.txt" WithCulture="false" />
     <!-- The speech model behind voice macros, packed as PadForge packs it
          (../../libvosk/pack-model.py), under the name PadForge gives it
@@ -132,6 +134,16 @@
          beside it, so no fontconfig. -->
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+    <!-- The shaping of the scripts Selawik lacks (shims/BoxTextFallback.cs):
+         HarfBuzz (Old MIT) under the SkiaSharp project's binding of it
+         (MIT). -->
+    <PackageReference Include="HarfBuzzSharp" Version="15.0.0" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0" />
+  </ItemGroup>
+  <!-- The box's own words in PadForge's other languages, one file for each
+       (PlatformWords.cs). -->
+  <ItemGroup>
+    <EmbeddedResource Include="words/*.json" LogicalName="BoxModel.Words.%(Filename).json" WithCulture="false" />
   </ItemGroup>
   <!-- The fonts the box draws device screen text in (shims/BoxText.cs):
        Selawik Bold from Microsoft's Selawik release 1.01, kept here as
@@ -152,6 +164,18 @@
       <HintPath>$(PfEngineDll)</HintPath>
     </Reference>
   </ItemGroup>
+  <!-- .NET's HttpListener with the box's side of http.sys
+       (../httplistener/BoxHttpListener.csproj), for PadForge's code and the
+       box's own page alike. The framework's own copy leaves the references, so
+       each of the listener's names is the library's. -->
+  <ItemGroup>
+    <ProjectReference Include="../httplistener/BoxHttpListener.csproj" PrivateAssets="compile" />
+  </ItemGroup>
+  <Target Name="DropFrameworkListener" AfterTargets="ResolveTargetingPackAssets">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'System.Net.HttpListener'" />
+    </ItemGroup>
+  </Target>
   <Import Project="$(ModelClosureProps)" Condition="'$(ModelClosureProps)' != ''" />
   <!-- The Vosk package copies its library for the system the build runs on,
        four Windows files here (Vosk.targets), and carries none for the Pi.

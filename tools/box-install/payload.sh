@@ -19,14 +19,20 @@
 # for byte, and appearances.json), and assets.sha256 rewritten, its own
 # SHA-256 starting 846192da37a05d6b. The speech recognizer for voice macros
 # and its packed English model are in INPUTS/vosk, made by tools/libvosk's two
-# scripts. Each file must match the sha256 list beside it,
-# sdl/libSDL3.so.0.sha256, assets.sha256 and the two in vosk/. Raw
-# Gadget's source comes from the clone in ../sources/raw-gadget at
-# RAWGADGET (default 8c6de54), read with git show so its line ends are the
-# repository's. The two protocol sources that the box's readers of the iCade
-# and the Namco USIO are built around (tools/box/sdlbox) come the
-# same way from the SDL fork's clone in ../sources/SDL-hifihedgehog at
-# SDLSOURCE (default a322fcfced, the commit the box's SDL is built from).
+# scripts, and the decoder of AAC, M4A and WMA sound files is in
+# INPUTS/ffmpeg, made by tools/libboxsound's. Each file must match the sha256
+# list beside it, sdl/libSDL3.so.0.sha256, assets.sha256, the two in vosk/ and
+# the one in ffmpeg/. Raw Gadget's source comes from the clone in
+# ../sources/raw-gadget at RAWGADGET (default 8c6de54), read with git show
+# so its line ends are the repository's. The protocol sources that the box's
+# readers in tools/box/sdlbox are built around come the same way from
+# the SDL fork's clone in ../sources/SDL-hifihedgehog at SDLSOURCE
+# (default a322fcfced, the commit the box's SDL is built from).
+# The program's HTTP listener is built from .NET's source in the clone
+# ../sources/dotnet-dotnet-TAG, whose TAG its project names
+# (DotnetTag in tools/box/httplistener/BoxHttpListener.csproj). It
+# must be the release of the runtime the payload ships, at the commit that the
+# runtime pack's own System.Net.HttpListener.dll names.
 #
 # The notices are PadForge's LICENSE from the PadForge source the program is
 # built from, the file PadForge carries inside PadForge.exe (the
@@ -34,11 +40,13 @@
 # PadForge.App.csproj), NOTICES, .NET's LICENSE.TXT and
 # THIRD-PARTY-NOTICES.TXT from the runtime pack the build used, and
 # Tmds.DBus.Protocol's COPYING from the clone in ../sources/Tmds.DBus
-# at the release tag of the version the build used, and SkiaSharp's
-# LICENSE.txt and THIRD-PARTY-NOTICES.txt from the package of its native
-# library for Linux the build used. The three versions are read from the
-# build's deps.json. Selawik's LICENSE.txt comes from the clone in
-# ../sources/Selawik, for the font the program's folder carries.
+# at the release tag of the version the build used, and SkiaSharp's and
+# HarfBuzzSharp's LICENSE.txt and THIRD-PARTY-NOTICES.txt from the packages
+# of their native libraries for Linux the build used. The four versions are
+# read from the build's deps.json. Selawik's LICENSE.txt comes from the clone in
+# ../sources/Selawik, for the font the program's folder carries, and
+# FFmpeg's COPYING.LGPLv2.1 from the clone in ../sources/FFmpeg at the
+# commit build-libboxsound.sh builds.
 #
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...]
 #        [SDLSOURCE=...] [INPUTS=...] payload.sh OUT_DIR
@@ -81,6 +89,11 @@ inputs="${INPUTS:-$repo/../inputs}"
 voicepack=PadForge.VoiceModels.vosk-model-small-en-us-0.15.zipbr
 (cd "$inputs/vosk" && sha256sum -c --quiet libvosk.so.sha256 "$voicepack.sha256") ||
     { echo "the speech recognizer or its model in $inputs/vosk does not match its sha256"; exit 1; }
+(cd "$inputs/ffmpeg" && sha256sum -c --quiet libboxsound.so.sha256) ||
+    { echo "the sound decoder in $inputs/ffmpeg does not match its sha256"; exit 1; }
+ffmpeg="${SOURCES:-$repo/../sources}/FFmpeg"
+ffc="$(sed -n 's/.* checkout -q \([0-9a-f]\{40\}\)$/\1/p' "$repo/tools/libboxsound/build-libboxsound.sh")"
+git -C "$ffmpeg" cat-file -e "$ffc:COPYING.LGPLv2.1" || { echo "$ffmpeg has no COPYING.LGPLv2.1 at $ffc, no payload made"; exit 1; }
 
 mkdir -p "$C/logs"
 BOXBUILD="$boxbuild" BOXCOMMIT="$commit" BOXSHA="$boxsha" VOICEMODEL="$inputs/vosk/$voicepack" \
@@ -98,6 +111,9 @@ cp -r "$C/work-payload/out/." "$p/app/"
 # The speech recognizer beside the program, where .NET looks for the libvosk
 # that Vosk.dll calls.
 cp "$inputs/vosk/libvosk.so" "$p/app/libvosk.so"
+# The decoder of AAC, M4A and WMA sound files, there for the same reason
+# (model/shims/BoundaryAudioFiles.cs).
+cp "$inputs/ffmpeg/libboxsound.so" "$p/app/libboxsound.so"
 for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
@@ -108,12 +124,20 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
-for f in sdlbox.c sdlbox.h icade.c usio.c; do
+# The box's layer over SDL with its readers, and the fork's protocol sources
+# they are built around. Three of the headers are included from the folder
+# above their reader's or beside it, as in the fork.
+for f in sdlbox.c sdlbox.h icade.c usio.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
-for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h; do
+for f in windows/SDL_icade_proto.{c,h} hidapi/SDL_hidapi_{usio,konami_p3io,konami_p4io,ergodex,chmfp,tacx,trackir}_proto.{c,h} \
+    dji/SDL_dji_{duml,remote_proto,tcp_proto}.{c,h} SDL_{iforce,train}_proto.{c,h} usb_ids.h \
+    $(git -C "$sdl" ls-tree --name-only "$sdlc:src/joystick/serial" | sed 's|^|serial/|'); do
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
 done
+mkdir -p "$p/src/serial"
+cp "$p/src/sdlbox/SDL_serial_proto.h" "$p/src/serial/"
+cp "$p/src/sdlbox/SDL_iforce_proto.h" "$p/src/sdlbox/SDL_train_proto.h" "$p/src/"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
@@ -143,14 +167,25 @@ deps="$C/work-payload/out/CoreCheck.deps.json"
 rt="$(sed -n 's|.*"runtimepack\.Microsoft\.NETCore\.App\.Runtime\.linux-arm64/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
 td="$(sed -n 's|.*"Tmds\.DBus\.Protocol/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
 sk="$(sed -n 's|.*"SkiaSharp\.NativeAssets\.Linux\.NoDependencies/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
-if [ -z "$rt" ] || [ -z "$td" ] || [ -z "$sk" ]; then
-    echo "$deps names no .NET runtime pack, no Tmds.DBus.Protocol or no SkiaSharp, no payload made"; exit 1
+hb="$(sed -n 's|.*"HarfBuzzSharp\.NativeAssets\.Linux/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
+if [ -z "$rt" ] || [ -z "$td" ] || [ -z "$sk" ] || [ -z "$hb" ]; then
+    echo "$deps names no .NET runtime pack, no Tmds.DBus.Protocol, no SkiaSharp or no HarfBuzzSharp, no payload made"; exit 1
 fi
 skia="${NUGET_PACKAGES:-$HOME/.nuget/packages}/skiasharp.nativeassets.linux.nodependencies/$sk"
-if [ ! -f "$skia/LICENSE.txt" ] || [ ! -f "$skia/THIRD-PARTY-NOTICES.txt" ]; then
-    echo "$skia holds no LICENSE.txt or THIRD-PARTY-NOTICES.txt, no payload made"; exit 1
-fi
+harfbuzz="${NUGET_PACKAGES:-$HOME/.nuget/packages}/harfbuzzsharp.nativeassets.linux/$hb"
+for d in "$skia" "$harfbuzz"; do
+    if [ ! -f "$d/LICENSE.txt" ] || [ ! -f "$d/THIRD-PARTY-NOTICES.txt" ]; then
+        echo "$d holds no LICENSE.txt or THIRD-PARTY-NOTICES.txt, no payload made"; exit 1
+    fi
+done
 pack="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.linux-arm64/$rt"
+nettag="$(sed -n 's|.*<DotnetTag>\(.*\)</DotnetTag>.*|\1|p' "$repo/tools/box/httplistener/BoxHttpListener.csproj")"
+netsrc="${SOURCES:-$repo/../sources}/dotnet-dotnet-$nettag"
+netc="$(git -C "$netsrc" rev-parse HEAD)"
+if [ "$nettag" != "v$rt" ] || [ -n "$(git -C "$netsrc" status --porcelain)" ] ||
+   ! grep -qa "$netc" "$pack/runtimes/linux-arm64/lib/net10.0/System.Net.HttpListener.dll"; then
+    echo "$netsrc, which DotnetTag in BoxHttpListener.csproj names, is not the unchanged source of the .NET runtime $rt, no payload made"; exit 1
+fi
 tmds="${SOURCES:-$repo/../sources}/Tmds.DBus"
 selawik="${SOURCES:-$repo/../sources}/Selawik"
 if [ ! -f "$selawik/LICENSE.txt" ] || [ ! -f "$p/app/fonts/selawkb.ttf" ]; then
@@ -159,13 +194,15 @@ fi
 if ! git -C "$tmds" cat-file -e "rel/$td:COPYING" 2> /dev/null; then
     echo "$tmds has no COPYING at rel/$td, no payload made"; exit 1
 fi
-mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/Selawik"
+mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/HarfBuzzSharp" "$p/notices/Selawik" "$p/notices/FFmpeg"
 cp "$C/pf/LICENSE" "$p/notices/LICENSE"
 cp "$here/NOTICES" "$p/notices/NOTICES"
 cp "$pack/LICENSE.TXT" "$pack/THIRD-PARTY-NOTICES.TXT" "$p/notices/dotnet/"
 git -C "$tmds" show "rel/$td:COPYING" > "$p/notices/Tmds.DBus/COPYING"
 cp "$skia/LICENSE.txt" "$skia/THIRD-PARTY-NOTICES.txt" "$p/notices/SkiaSharp/"
+cp "$harfbuzz/LICENSE.txt" "$harfbuzz/THIRD-PARTY-NOTICES.txt" "$p/notices/HarfBuzzSharp/"
 cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
+git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv2.1"
 {
     echo "box $commit"
     echo "page $pagecommit"
@@ -173,15 +210,18 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl"
-    echo "SDL's iCade and USIO protocol sources $sdlc"
+    echo "SDL's protocol sources for the box's readers $sdlc"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"
     echo ".NET runtime $rt"
+    echo "HTTP listener dotnet/dotnet ${netc:0:10}"
     echo "Tmds.DBus.Protocol $td"
     echo "SkiaSharp $sk"
+    echo "HarfBuzzSharp $hb"
     echo "libvosk $(sha256sum "$p/app/libvosk.so" | cut -c1-16)"
     echo "speech model $(sha256sum "$inputs/vosk/$voicepack" | cut -c1-16)"
+    echo "libboxsound $(sha256sum "$p/app/libboxsound.so" | cut -c1-16), FFmpeg ${ffc:0:10}"
     echo "Selawik $(sha256sum "$p/app/fonts/selawkb.ttf" | cut -c1-16)"
 } > "$p/VERSIONS"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"

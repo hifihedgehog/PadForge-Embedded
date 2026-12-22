@@ -12,10 +12,13 @@
 // (BoxWord), in English, and the page's word script carries them too
 // (PageWords). The other words that call the box this PC name it this
 // device, and
-// the words that make it another PC name the PC alone. A language with a
-// translation of its own keeps PadForge's, since the box has no
-// translation of its words yet.
+// the words that make it another PC name the PC alone. The box's words in
+// PadForge's other languages are in words/, one file a language, and
+// words/check.py holds each file to the table below.
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.IO;
+using System.Text.Json;
 using PadForge.Resources.Strings;
 
 namespace BoxModel;
@@ -49,6 +52,30 @@ internal static class PlatformWords
         // 1598, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
         // lists the port anew (BlissBox.cs).
         "BlissBoxPlayer_Message",
+        // A snapshot's words on the Settings page, which name the system a
+        // snapshot takes (Strings.resx 1334 and 1358): on the box it is
+        // Linux. The rumble tones' playback device, whose System Default is
+        // the system's own (5305): on the box it is ALSA's default card.
+        // And what the Steam logon sends (4938): SteamKit sends Linux's
+        // version and hashes Linux's machine ID, the adapters' addresses and
+        // the root partition's ID there (HardwareUtils.cs 166-226).
+        "Settings_SaveSnapshot_Hint", "Settings_DiagnosticsSnapshotTooltip",
+        "Pad_RumbleAudio_OutputDevice_Tooltip", "Settings_CommunityConfigsDesc",
+        // The Controller Screen's step that gives an Apex 4 back, and its end
+        // for a pad that did not answer as one (Strings.resx 1648 and 1659):
+        // on the box it is Linux that has the pad back (shims/BoxApex4.cs).
+        "FlydigiScreen_Step_HandingBack", "FlydigiScreen_Fail_NotApex4",
+    };
+
+    /// <summary>Windows as PadForge's translations write it: the name itself,
+    /// and the spellings of the Persian, Central Kurdish and Telugu texts
+    /// that write it in their own script.</summary>
+    static readonly string[] s_windows =
+    {
+        "Windows",
+        "\u0648\u06cc\u0646\u062f\u0648\u0632",
+        "\u0648\u06cc\u0646\u062f\u06c6\u0632",
+        "\u0c35\u0c3f\u0c02\u0c21\u0c4b\u0c38\u0c4d",
     };
 
     /// <summary>The Polling Rate group's words with this PC left out: the
@@ -157,13 +184,20 @@ internal static class PlatformWords
         // second step, the Move's and the DualShock 3's paragraph, and the
         // steps that read and write the radio (Strings.resx 4616, 4661,
         // 4663, 6044 and 6046). They name the box this device, as the
-        // entries above do.
+        // entries above do. So does the DJI family's paragraph (4655).
         ["WiiPair_Step2"] = "Keep the remote near this device while its lights blink.",
         ["MovePair_Instructions"] = "Connect the PlayStation Move or Navigation controller with a USB cable, then click Pair. PadForge writes this " +
             "device into the controller, saves the Move\u2019s motion calibration, and registers it. When it finishes, unplug the controller " +
             "and press its PS button to connect over Bluetooth.",
         ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes this device into the controller " +
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
+        // The serial family's paragraph, which names Windows (Strings.resx
+        // 4647).
+        ["SerialPair_Instructions"] = "This device cannot tell which controller is on a COM port. Pick the port and the controller, then add " +
+            "it. PadForge opens that port from then on.",
+        // The DJI family's, which names this PC (Strings.resx, DjiPair_Instructions).
+        ["DjiPair_Instructions"] = "Put the remote and this device on the same network, then add the remote\u2019s IPv4 address. The remote " +
+            "serves its sticks on port 40007 only on firmware from before DJI closed that port.",
         ["Ds3Pair_Step_Radio"] = "Reading this device\u2019s Bluetooth radio\u2026",
         ["Ds3Pair_Step_Write"] = "Writing this device\u2019s Bluetooth address into the controller\u2026",
         // Drive Keyboard Screens' label and switch (Strings.resx 6014 and
@@ -217,6 +251,76 @@ internal static class PlatformWords
             "PadForge loads this copy in place of any other. A Falcon open on another copy closes and opens again on this one.",
         ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +
             "on aarch64. PadForge loads the copy you choose and ships none of it.",
+        // The Controller Screen's words for an Apex 4 that name WinUSB: its
+        // note, the question before the send, the step that takes the pad and
+        // the end for a pad it could not take (Strings.resx 1639, 1640, 1644
+        // and 1660). The box takes the pad from Linux's Xbox driver and moves
+        // it to no other (shims/BoxApex4.cs).
+        ["FlydigiScreen_Note_Apex4"] = "Connect the controller by cable. For the send, PadForge switches it to Xbox mode and takes it from " +
+            "Linux\u2019s Xbox driver, then puts both back.",
+        ["FlydigiScreen_Apex4Confirm"] = "PadForge will switch the controller to Xbox mode, take it from Linux\u2019s Xbox driver for the send, then " +
+            "give it back and switch it back to DInput mode. Unplug every other Xbox 360 controller first. Send now?",
+        ["FlydigiScreen_Step_Binding"] = "Taking the controller from Linux\u2026",
+        ["FlydigiScreen_Fail_BindFailed"] = "Linux did not let PadForge take the controller, so nothing was sent. Switch it back to DInput mode " +
+            "with its own switch.",
+        // The words of what only the box has: the Wi-Fi
+        // setup view and the first visit's view (web/setup.html and
+        // web/first-visit.html), the page server's two refusals
+        // (PageServer.cs, Refusal), the questions a Bluetooth device raises
+        // (BoxBluetooth.cs) and the Xbox 360 layout pick
+        // (Xbox360Layout.cs). PadForge's tables have none of these keys, so
+        // a language whose file leaves one out reads it in English
+        // (BoxWord). Password, Connect, Copy Address and Access Code in the
+        // two views are PadForge's own (PageLanguage.cs).
+        ["Box_SetUp_Title"] = "Set Up Wi-Fi",
+        ["Box_SetUp_Lead"] = "Choose the network PadForge joins.",
+        ["Box_SetUp_None"] = "No Wi-Fi networks found. Move the device PadForge runs on closer to your router " +
+            "and restart it.",
+        ["Box_SetUp_ShowPassword"] = "Show password",
+        ["Box_SetUp_HidePassword"] = "Hide password",
+        ["Box_SetUp_JoinFailed_Format"] = "PadForge could not join {0}. Check the password and try again.",
+        ["Box_SetUp_SaveFailed_Format"] = "PadForge could not save {0}. Try again.",
+        ["Box_SetUp_PasswordLength"] = "A Wi-Fi password has 8 to 63 characters.",
+        ["Box_SetUp_NetworkGone_Format"] = "PadForge no longer sees {0}. Reload this page.",
+        ["Box_SetUp_Unsupported"] = "PadForge cannot join this kind of network.",
+        ["Box_SetUp_Busy"] = "PadForge is busy. Try again in a moment.",
+        ["Box_SetUp_NoAnswer"] = "PadForge did not answer. Reload this page.",
+        ["Box_SetUp_Joining_Format"] = "PadForge is joining {0}. Put this phone on {0}, then open this address.",
+        ["Box_SetUp_ComesBack_Format"] = "If PadForge cannot join {0}, this network comes back, and this page " +
+            "says why.",
+        ["Box_FirstVisit_Lead"] = "PadForge\u2019s page opens only with this code, and the address below " +
+            "includes it.",
+        ["Box_FirstVisit_Open"] = "Open Page",
+        ["Box_FirstVisit_Keep"] = "The code shows here until it first opens PadForge\u2019s page. Keep the " +
+            "address to open the page on another device.",
+        ["Box_FirstVisit_NoCode"] = "PadForge did not hand over its code. Reload this page.",
+        ["Box_NeedsCode"] = "This page opens only with its access code. Use the full address, code included.",
+        ["Box_WrongAddress"] = "Open this page at PadForge\u2019s address on your network, or at its name ending " +
+            "in .local.",
+        ["Box_Bluetooth_PairAsk_Format"] = "Let {0} pair with this device?",
+        ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
+        ["Box_Layout"] = "Layout",
+        ["Box_Layout_Alone"] = "Gamepad interface alone",
+        ["Box_Layout_Four"] = "Four interfaces, as a retail pad",
+        // The tooltips of a Keyboard + Mouse slot's two device pickers
+        // (Strings.resx 5667-5672). PadForge's compare a model with Windows
+        // input. On the box nothing picked is a model too, the plain one of
+        // KbmDefaults.cs.
+        ["Pad_Kbm_Device_Keyboard_Tooltip"] = "PadForge types each key on a virtual keyboard, which the computer sees as the model you " +
+            "pick here. Default is a plain keyboard. The mapping table hides the keys the model cannot send.",
+        ["Pad_Kbm_Device_Mouse_Tooltip"] = "PadForge moves the pointer with a virtual mouse, which the computer sees as the model you " +
+            "pick here. Default is a plain mouse. The mapping table hides the buttons and wheels the model does not have.",
+    };
+
+    /// <summary>The keys that borrow another key's words, in every language.
+    /// The first choice of a Keyboard + Mouse slot's device pickers is
+    /// Windows Input (Strings.resx 5658-5660, KbmDeviceCatalog.cs 63-79),
+    /// which on the box is the default model (KbmDefaults.cs), so it reads
+    /// Default, PadForge's word for a headset path left to the device
+    /// (5489).</summary>
+    static readonly Dictionary<string, string> s_borrowedWords = new(StringComparer.Ordinal)
+    {
+        ["Pad_Kbm_Device_WindowsInput"] = "Pad_Audio_OutputPath_Auto",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services
@@ -227,20 +331,53 @@ internal static class PlatformWords
     /// <summary>A key's words in the picked language: the box's own where it
     /// has them (BoxWord), Linux in Windows' place for the keys that name
     /// it, or null for any other key.</summary>
-    internal static string Of(string key) => BoxWord(key, CultureInfo.CurrentUICulture)
-        ?? (s_keys.Contains(key)
-            ? Strings.ResourceManager.GetString(key, CultureInfo.CurrentUICulture)?.Replace("Windows", "Linux", StringComparison.Ordinal)
-            : null);
+    internal static string Of(string key) => Of(key, CultureInfo.CurrentUICulture);
+
+    /// <summary>The same for <paramref name="culture"/>, which the page's
+    /// word script asks for (PageWords.cs).</summary>
+    internal static string Of(string key, CultureInfo culture)
+    {
+        string own = BoxWord(key, culture);
+        if (own != null || !s_keys.Contains(key)) return own;
+        own = Strings.ResourceManager.GetString(key, culture);
+        foreach (string windows in s_windows) own = own?.Replace(windows, "Linux", StringComparison.Ordinal);
+        return own;
+    }
 
     /// <summary>The box's words for a key in
-    /// <paramref name="culture"/>: in English, and in any language that
-    /// reads the key in English because it has no translation of it
-    /// (LanguageCatalog.cs 47-51). Null for any other key or language.</summary>
+    /// <paramref name="culture"/>: in English, in each language words/ has a
+    /// file for, looked up as a ResourceManager looks a string up (the
+    /// culture, then its parents), and in any language that reads the key in
+    /// English because it has no translation of it (LanguageCatalog.cs
+    /// 47-51), as every language reads a key that only the box has while its
+    /// file leaves the key out. Null for any other key, and for a key of
+    /// PadForge's a language's file does not have, which then reads
+    /// PadForge's translation. A key that borrows another's words
+    /// (s_borrowedWords) takes them as PadForge has them in that
+    /// culture.</summary>
     internal static string BoxWord(string key, CultureInfo culture)
     {
+        if (s_borrowedWords.TryGetValue(key, out string lender)) return Strings.ResourceManager.GetString(lender, culture);
         if (!s_boxWords.TryGetValue(key, out string words)) return null;
+        for (CultureInfo c = culture; c.Name.Length > 0; c = c.Parent)
+            if (Translated(c.Name)?.TryGetValue(key, out string own) == true) return own;
         if (culture.TwoLetterISOLanguageName == "en") return words;
-        string own = Strings.ResourceManager.GetString(key, culture);
-        return own == Strings.ResourceManager.GetString(key, CultureInfo.InvariantCulture) ? words : null;
+        string padForge = Strings.ResourceManager.GetString(key, culture);
+        return padForge == Strings.ResourceManager.GetString(key, CultureInfo.InvariantCulture) ? words : null;
     }
+
+    /// <summary>The keys of the box's words that start with
+    /// <paramref name="prefix"/>.</summary>
+    internal static IEnumerable<string> BoxKeys(string prefix) =>
+        s_boxWords.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal));
+
+    /// <summary>The files of words/ read so far, by culture name, null for a
+    /// culture without one.</summary>
+    static readonly ConcurrentDictionary<string, Dictionary<string, string>> s_translated = new(StringComparer.Ordinal);
+
+    static Dictionary<string, string> Translated(string culture) => s_translated.GetOrAdd(culture, static name =>
+    {
+        using Stream file = typeof(PlatformWords).Assembly.GetManifestResourceStream("BoxModel.Words." + name + ".json");
+        return file == null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(file);
+    });
 }
