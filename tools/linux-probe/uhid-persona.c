@@ -45,7 +45,11 @@
    since the last report with the same ID (every nonzero byte the first
    time), as offset=value pairs in hex, and REPLY with the reply line's
    number for each answer sent. Feature data and replies are never
-   printed, since a feature answer can carry a device address.
+   printed, since a feature answer can carry a device address. A "log whole"
+   line prints each write as persona.c prints it instead, whole and with the
+   boot clock's time, so a stream of reports can be read back: "out" for an
+   output report and "set 03" or "set 02" for a feature or output report
+   sent by SET_REPORT, byte 0 as uhid passes it.
 
    Usage: uhid-persona FILE SECONDS [pulse OFFSET MASK [HALVES] | stroke OFFSET]
    (needs write access to /dev/uhid). With pulse, MASK's bits in the input
@@ -114,6 +118,7 @@ static struct counter counters[MAX_COUNTERS];
 static int ncounters;
 static struct reply replies[MAX_REPLIES];
 static int nreplies;
+static int log_whole;
 
 /* The device as it runs. */
 static int fd = -1;
@@ -296,6 +301,10 @@ static void load(const char *path)
             memcpy(r->prefix, b.b, r->match);
             memcpy(r->report, b.b + r->match, r->size);
             free(b.b);
+        } else if (!strcmp(key, "log")) {
+            if (strcmp(rest, "whole"))
+                die("log takes only whole", rest);
+            log_whole = 1;
         }
         /* identity, connect, xusb and the msos lines describe the USB side
            only, which a uhid device does not have. */
@@ -448,6 +457,17 @@ static void answer_output(const struct uhid_output_req *o)
     }
 }
 
+/* One write whole, as persona.c's hexline prints it. */
+static void print_whole(const char *what, const uint8_t *b, size_t n)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_BOOTTIME, &t);
+    printf("%lld.%06ld %s", (long long)t.tv_sec, t.tv_nsec / 1000, what);
+    for (size_t i = 0; i < n; i++)
+        printf(" %02x", b[i]);
+    printf("\n");
+}
+
 static void answer_set_report(const struct uhid_set_report_req *q)
 {
     struct uhid_event ev;
@@ -455,7 +475,10 @@ static void answer_set_report(const struct uhid_set_report_req *q)
     ev.type = UHID_SET_REPORT_REPLY;
     ev.u.set_report_reply.id = q->id;
     writes++;
-    printf("SET_REPORT %s 0x%02x %u bytes\n", q->rtype == UHID_FEATURE_REPORT ? "feature" : "output", q->rnum, q->size);
+    if (log_whole)
+        print_whole(q->rtype == UHID_FEATURE_REPORT ? "set 03" : "set 02", q->data, q->size);
+    else
+        printf("SET_REPORT %s 0x%02x %u bytes\n", q->rtype == UHID_FEATURE_REPORT ? "feature" : "output", q->rnum, q->size);
     fflush(stdout);
     send_event(&ev);
 }
@@ -465,6 +488,11 @@ static void log_output(const struct uhid_output_req *o, unsigned dev_flags)
 {
     size_t n = o->size < MAX_REPORT ? o->size : MAX_REPORT;
     int rid = (dev_flags & UHID_DEV_NUMBERED_OUTPUT_REPORTS) && n ? o->data[0] : 0;
+    if (log_whole) {
+        outputs[rid]++;
+        print_whole("out", o->data, n);
+        return;
+    }
     uint8_t *last = last_out[rid];
     int first = outputs[rid]++ == 0, any = 0, resized = n != last_out_len[rid];
     char line[8192]; /* room for every byte of a 992-byte screen frame */
