@@ -10,6 +10,18 @@ ZstdSharp, the MCP C# SDK, the Microsoft.Extensions abstractions, the
 MinGW-w64 runtime and the .NET runtime among them. The full license texts
 follow its list.
 
+Where LICENSE says a library ships inside PadForge.exe, the box ships it as a
+file of its own in the program's folder. The .NET SDK compiled each .NET
+library ahead for ARM64 when the program was built, those below too. That
+adds machine code to the library's file and changes none of its own code.
+
+The box's build changes lines of some of PadForge's files as it compiles
+them, all of them in December 2026. model/lines.json in the program's source
+holds every changed line with the file it is in. Six of those files name
+OpenRGB or HallJoy as a source: HidCollectionRuntime.cs, HidReportChannel.cs,
+HidppHaptics.cs, DirectBackends.cs, PlayStationEffectWriter.cs and
+AnalogKeyboardHid.cs.
+
 The box also ships the parts below, which LICENSE does not name.
 
 Tmds.DBus.Protocol
@@ -136,3 +148,75 @@ FFmpeg
 The page's drawings, models, icons and fonts
   The page's notices (notices.html, with the page) list them with their
   licenses.
+
+The card image
+  An image written to a card also holds Debian 13 and Raspberry Pi's
+  packages for it. /usr/share/doc on the box has a folder for each package,
+  whose file copyright gives its authors and license, and
+  /usr/share/common-licenses has the full texts.
+
+  rpi-preseed, which reads the settings Raspberry Pi Imager leaves on the
+  card, is built from its source, https://github.com/raspberrypi/rpi-preseed
+  at commit 01a35de, unmodified. Copyright 2026 Raspberry Pi Ltd. Licensed
+  under the Apache License 2.0.
+
+  rpi-image-gen (https://github.com/raspberrypi/rpi-image-gen) made the
+  image and leaves scripts and settings of its own in it, under this
+  license:
+
+    Copyright (c) 2015-2024 Raspberry Pi (Trading) Ltd.
+
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are
+    met:
+
+    1. Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+    2. Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+
+    3. Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+    "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+    HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Source code
+  The program, with the scripts that build it and the changes above, is at
+  https://github.com/hifihedgehog/PadForge-Embedded. VERSIONS beside this
+  file names the commit, as box.
+
+  PadForge is at https://github.com/hifihedgehog/PadForge, at the commits
+  VERSIONS names. LICENSE says which of its files are under the GNU General
+  Public License, for OpenRGB and QMK, and the GNU Affero General Public
+  License, for HallJoy.
+
+  Raw Gadget's source is on the box in /usr/src and in the download.
+
+  Each release at https://github.com/hifihedgehog/PadForge-Embedded/releases
+  also has, beside the program and the image:
+
+  FFmpeg's source, ffmpeg-7.1.6-source.tar.gz.
+
+  SteamKit2's source, steamkit2-3.5.0-source.tar.gz, which is
+  https://github.com/SteamRE/SteamKit at commit
+  49387aec55c24104946af7a7b160148358e538b4.
+
+  The source of every Debian and Raspberry Pi package in the image,
+  image-sources-debian.tar and image-sources-raspberrypi.tar.
+  image-sources.txt lists the packages with their versions, and each file
+  with its SHA-256 and the address it came from.
