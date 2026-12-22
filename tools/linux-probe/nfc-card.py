@@ -13,7 +13,7 @@ taken off. Each message is two bytes of length, big endian, then the message
 own: 0 power off, 1 power on, 2 reset, which take no answer, and 4, which asks
 for the card's ATR (vpcd.h 38-43). Any other is a command for the card. The
 one PadForge sends, FF CA 00 00 00, asks for the tag's number (WinScard.cs
-215-220). A tag answers it with the number and 90 00, and any other command
+230-236). A tag answers it with the number and 90 00, and any other command
 with 6A 81, function not supported.
 
 The ATR is the one a contactless reader makes for an NTAG or MIFARE
