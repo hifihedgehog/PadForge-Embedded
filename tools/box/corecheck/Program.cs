@@ -27,9 +27,10 @@
 //
 // Usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH]
 // [--pad-path DEVICE_PATH] [--pad VID:PID] [--owner] [--readback] [--motorstop]
-// [--panic throw|exit] [--pointer]. --pad takes the pad with those IDs in place
+// [--panic throw|exit] [--pointer] [--wheel]. --pad takes the pad with those IDs in place
 // of the Series pad. --pointer checks the box's IR pointer mode (Pointer) in
-// place of the Step 5 sequence. --owner runs
+// place of the Step 5 sequence. --wheel gives the slot's wheel, picked with
+// --pad, its settings and a changing force (WheelCheck.cs). --owner runs
 // the page's rows (OwnerRows) in place of the Step 5 sequence and ends with
 // MainWindow's close. --motorstop runs the box's motor stop at state level
 // (MotorStop) in place of the Step 5 sequence. --panic throw or --panic exit
@@ -245,6 +246,7 @@ static class CoreCheck
             MeasureGraph(core, vm, slot);
             return Finish(verdict, core);
         }
+        if (args.Contains("--wheel")) return Finish(WheelCheck.Run(core, vm, slot, guid), core);
         if (args.Contains("--motorstop") && gadget != null)
             return Finish(verdict != 0 ? verdict : MotorStop(core, vm, gadget, slot, guid), core);
         // The panic run does not hang on Share: a pad of other IDs may map it
