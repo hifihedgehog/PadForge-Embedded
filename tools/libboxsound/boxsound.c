@@ -14,6 +14,7 @@
 // not decode is passed over, and the end of the bytes is the end of the sound.
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/dict.h>
 #include <libavutil/error.h>
 #include <libavutil/log.h>
 #include <libavutil/mathematics.h>
@@ -73,10 +74,12 @@ static int64_t seek_call(void *opaque, int64_t offset, int whence)
 
 // Decodes the sound's next block: 1 with samples in the frame, 0 at the end.
 // A block that fails to decode is passed over, as the ffmpeg program does,
-// and the end of the file, or a cut in it, has the decoder give what it still
-// holds. Each turn of the loop reads on in the file or ends it. PadForge
-// reads a sound at the one format it asked for (SoundMacroService.cs
-// 507-522), so a file that changes its rate or channels ends there.
+// and so is an encrypted one, which the MP4 reader marks (cenc_filter,
+// libavformat/mov.c 8244-8312). The end of the file, or a cut in it, has the
+// decoder give what it still holds. Each turn of the loop reads on in the
+// file or ends it. PadForge reads a sound at the one format it asked for
+// (SoundMacroService.cs 507-522), so a file that changes its rate or channels
+// ends there.
 static int next_block(BoxSound *s)
 {
     s->given = 0;
@@ -93,7 +96,8 @@ static int next_block(BoxSound *s)
             avcodec_send_packet(s->decoder, NULL);
             continue;
         }
-        if (s->packet->stream_index == s->stream) avcodec_send_packet(s->decoder, s->packet);
+        if (s->packet->stream_index == s->stream && !av_packet_get_side_data(s->packet, AV_PKT_DATA_ENCRYPTION_INFO, NULL))
+            avcodec_send_packet(s->decoder, s->packet);
         av_packet_unref(s->packet);
     }
     s->over = 1;
@@ -192,6 +196,15 @@ static int open_sound(BoxSound *s, BoxFormat *format)
         return AVERROR_STREAM_NOT_FOUND;
     }
     AVStream *st = s->input->streams[s->stream];
+    // Windows refuses a protected sound, and its blocks decode to noise. The
+    // ASF reader gives one this tag (libavformat/asfdec_f.c 766-792), and the
+    // MP4 reader keeps the name of its sample entry (mov_codec_id,
+    // libavformat/mov.c).
+    if (av_dict_get(s->input->metadata, "ASF_Protection_Type", NULL, 0) ||
+        st->codecpar->codec_tag == MKTAG('d', 'r', 'm', 's') || st->codecpar->codec_tag == MKTAG('e', 'n', 'c', 'a')) {
+        s->why = "it is protected";
+        return AVERROR_INVALIDDATA;
+    }
     const AVCodec *codec = avcodec_find_decoder(st->codecpar->codec_id);
     if (!codec) return AVERROR_DECODER_NOT_FOUND;
     s->decoder = avcodec_alloc_context3(codec);

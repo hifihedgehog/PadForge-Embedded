@@ -482,7 +482,11 @@ namespace NAudio.Wave
                 if (!BoxSoundFile.Knows(_opened, out _))
                 {
                     var info = new SndFile.Info();
-                    if (Opened(SndFile.sf_open(file, SndFile.ModeRead, ref info), info)) return;
+                    if (Opened(SndFile.sf_open(file, SndFile.ModeRead, ref info), info))
+                    {
+                        _opened.Dispose();
+                        return;
+                    }
                     refused = SndFile.Error();
                 }
                 Opened(new BoxSoundFile(_opened, refused));

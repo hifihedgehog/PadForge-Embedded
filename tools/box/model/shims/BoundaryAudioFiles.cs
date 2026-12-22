@@ -11,7 +11,8 @@
 // - Content decides and the name does not count, there and here. A file of
 //   one kind under another's name, or under no extension, plays.
 // - A file cut short plays up to the cut, and one whose index went with the
-//   cut (an M4A with its moov atom last) is refused, as is one with no audio.
+//   cut (an M4A with its moov atom last) is refused, as is one with no audio
+//   and a protected one.
 // - Windows plays an M4A's encoder delay, about 20 to 50 ms of silence before
 //   the sound. The box starts where the file says the sound does.
 // - Windows reads an HE-AAC file of its own at half rate and without its
