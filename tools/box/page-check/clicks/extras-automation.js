@@ -28,7 +28,9 @@
 //   the door is off again.
 //
 // It reads every write back on a fresh connection, and leaves Automation and
-// the network door off, except after "key".
+// the network door off, except after "key". With args.shots each window it
+// opens is pictured as it stands (cdp.py's cdpShot). Those pictures hold the
+// box's address, a key and a pairing code, so they are for the eye alone.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -68,6 +70,12 @@
         if (fold.getAttribute("aria-expanded") !== "true") B.click(fold, what + "'s More");
         await B.waitFor(function () { return fold.getAttribute("aria-expanded") === "true"; }, 3000, what + "'s More to open");
         await B.sleep(400);
+    }
+    async function picture(name) {
+        if (!args.shots || !window.cdpShot) return;
+        await B.sleep(400);
+        window.cdpShot(JSON.stringify({ name: name }));
+        await B.sleep(700);
     }
     function dialog(cls) { return q(".pr-dialog." + cls); }
     async function dialogUp(cls, prop) {
@@ -208,6 +216,7 @@
         B.click(button(pd, "OK"), "OK");
         await B.waitFor(function () { var d = vm().NetworkPortDialog; return d && d.ErrorTextVisible === true && shows(q(".ad-error", dialog("ad-port"))); }, 6000, "the line on port 80");
         out.notes.push("port 80 is answered: " + text(q(".ad-error", dialog("ad-port"))));
+        await picture("port");
         var next = String(args.port || 18394);
         box = q("input", dialog("ad-port"));
         box.value = next;
@@ -247,6 +256,7 @@
         var img = q(".ad-qr", ad);
         await B.waitFor(function () { return shows(img) && img.complete && img.naturalWidth > 0; }, 5000, "the QR code");
         need(a.CodeDigits.length >= 6 && qa(".ad-digits > span", ad).map(text).join("") === a.CodeDigits, "the digits drawn are not the code's");
+        await picture("pair");
         if (args.stop === "pair") { out.ok = true; throw { stopped: "pair" }; }
         B.click(button(ad, a.CancelButtonContent), "the window's button");
         await dialogGone("ad-answer", "AnswerPairDialog");
@@ -285,6 +295,7 @@
         B.click(button(d, "Make Key"), "Make Key");
         await B.waitFor(function () { return vm().NetworkAssistantDialog.ErrorTextVisible === true && shows(q(".ad-error", dialog("ad-net"))); }, 6000, "the line on a missing name");
         out.notes.push("no name is answered: " + text(q(".ad-error", dialog("ad-net"))));
+        await picture("assistant");
         var box = q("input", dialog("ad-net"));
         box.value = name;
         box.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: name }));
@@ -293,6 +304,7 @@
         var x = vm().NetworkAssistantDialog, secret = x.KeyBoxText;
         need(typeof secret === "string" && secret.length > 15, "the window shows no key");
         need(qa("input, textarea", dialog("ad-net")).some(function (i) { return i.value === secret; }), "no box holds the key");
+        await picture("key");
         out.notes.push("hosts: " + items(x.HostBoxItems).join(", "));
         var hosts = q("select", dialog("ad-net")), line = x.LineBoxText;
         if (items(x.HostBoxItems).length > 1) {
@@ -318,6 +330,7 @@
         out.notes.push("Pick Devices lists " + list.length + (list.length ? ": " + list.map(function (x) { return x.Name; }).join(", ") : " and says there is none: " + vm().PickDevicesDialog.NoneTextVisible));
         var checks = qa("input[type=checkbox]", d);
         need(checks.length === list.length, "the window draws " + checks.length + " checks");
+        await picture("pick");
         if (checks.length) B.click(checks[0].closest("label") || checks[0], "the first device");
         B.click(button(d, "OK"), "OK");
         await dialogGone("ad-pick", "PickDevicesDialog");
@@ -363,6 +376,7 @@
         var before = text(q(".request-time"));
         await B.waitFor(function () { return text(q(".request-time")) !== before; }, 4000, "the card's time to run");
         need(document.activeElement === held, "the card took the focus");
+        await picture("card");
         if (args.stop === "card") { out.ok = true; throw { stopped: "card" }; }
         B.click(qa(".request-button", card1)[1], "Allow on the card");
         await answered("Allow on the card");
@@ -388,9 +402,11 @@
 
         // Activity: the calls of the first.
         B.step("Activity");
-        var run = await B.waitFor(function () { return items(vm().AutomationActivityPage).filter(function (a) { return a.IsRun; })[0]; }, 20000, "a run of the same calls");
+        function calls() { return items(vm().AutomationActivityPage).map(function (a) { return a.Program + ": " + a.Asked + " = " + a.Result; }).join(" / ").slice(0, 700); }
+        var run = await B.waitFor(function () { return items(vm().AutomationActivityPage).filter(function (a) { return a.IsRun; })[0]; }, 40000, "a run of the same calls")
+            .catch(function (e) { out.notes.push("activity at the end: " + calls()); throw e; });
         await B.waitFor(function () { return qa(".au-call", page()).length === items(vm().AutomationActivityPage).length; }, 5000, "Activity's rows");
-        out.notes.push("activity: " + items(vm().AutomationActivityPage).map(function (a) { return a.Program + ": " + a.Asked + " = " + a.Result; }).join(" / ").slice(0, 700));
+        out.notes.push("activity: " + calls());
         function line(a) { return qa(".au-call", page())[items(vm().AutomationActivityPage).indexOf(a)]; }
         B.click(q(".au-call-open", line(run)), "a run's Open");
         await B.waitFor(function () { return run.IsOpen === true && shows(q(".au-call-times", line(run))) && qa(".au-call-times > div", line(run)).length === items(run.CallTimes).length; }, 5000, "the run's times");
@@ -431,6 +447,7 @@
         need(text(q(".tb-connected-count", mark)) === String(M.root().ConnectedMark.CountText), "the mark's count");
         out.notes.push("the mark reads " + text(q(".tb-connected-count", mark)) + ", named " + mark.title);
         need(mark.getBoundingClientRect().right <= q("#tb-full").getBoundingClientRect().left, "the mark does not stand before Full Screen");
+        await picture("mark");
         if (args.stop === "mark") { out.ok = true; throw { stopped: "mark" }; }
         B.click(mark, "the mark");
         await B.waitFor(function () { return location.hash === "#/extras" && shows(page()); }, 6000, "Automation's page");

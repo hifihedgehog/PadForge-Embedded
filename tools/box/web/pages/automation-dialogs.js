@@ -207,6 +207,9 @@
         v.body.appendChild(nameRow);
         var levelRow = Kit.settingRow({ minHeight: 44 });
         var level = choices(d.LevelBoxItems, d.LevelBoxSelectedIndex, W.Net_Add_Level);
+        // The list fills its row up to 260, whatever its words' length
+        // (41, and wpfui's ComboBox.xaml 164 stretches).
+        level.style.width = "260px";
         levelRow.add(label(W.Net_Add_Level), Kit.fillsSlot(level, 260));
         v.body.appendChild(levelRow);
         v.body.appendChild(saidLine(v, "ad-error", "ErrorTextText", "ErrorTextVisible"));
