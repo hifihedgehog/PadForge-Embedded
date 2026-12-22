@@ -291,11 +291,11 @@
     // The games the search found (74-79): DialogListBox at most 176 tall, 8
     // under the search box, while there are any (505), its rows in a scroll
     // view of its own that never scrolls sideways. A row is DialogListItem,
-    // the game's name (DisplayMemberPath, 102). A click picks a row, and so
-    // does each arrow key, Home and End as the focus moves with them, as in
-    // WPF's ListBox with one row picked at a time, and Enter picks the row
-    // with the focus (472-480), which Save never hears. The box gets the
-    // picture of the game picked (521-556).
+    // the game's name on one line, cut at its room's end (DisplayMemberPath,
+    // 102). A click picks a row, and so does each arrow key, Home and End as
+    // the focus moves with them, as in WPF's ListBox with one row picked at a
+    // time, and Enter picks the row with the focus (472-480), which Save
+    // never hears. The box gets the picture of the game picked (521-556).
     function gameList(v, Kit, parent) {
         var d = v.obj, src = v.src, rows = [];
         var box = el("div", "tb-games", null, parent);
@@ -317,7 +317,8 @@
         function fill() {
             box.textContent = "";
             rows = list(d.GameListItems).map(function (name, i) {
-                var r = Kit.keyboardRing(src, el("div", "tb-game-row", str(name), box));
+                var r = Kit.keyboardRing(src, el("div", "tb-game-row", null, box));
+                el("span", "tb-game-name", str(name), r);
                 r.setAttribute("role", "option");
                 r.addEventListener("click", function () {
                     r.focus({ preventScroll: true });
@@ -350,21 +351,22 @@
 
     // The picture as the theme will draw it (86-98): 1176 by 240 units at
     // the dialog's width, 12 under what is over it, on the theme's own
-    // background, in an edge of 1 in SteelLineBrush with corners 6, left to
-    // right under every language, while there is one. The box composes it
-    // again for each change and writes its PNG when the page asks, so the
-    // page asks for one at a time: a change that comes while one is on its
-    // way waits, and the last one is asked for next. The old picture stays
-    // until the new one is here.
+    // background, square inside an edge of 1 in SteelLineBrush with corners
+    // 6, left to right under every language, while there is one. The box
+    // composes it again for each change and writes its PNG when the page
+    // asks, so the page asks for one at a time: a change that comes while one
+    // is on its way waits, and the last one is asked for next. The old
+    // picture stays until the new one is here.
     function pictureFrame(v, stack) {
         var d = v.obj, src = v.src, drawn = "", busy = false;
         var frame = el("div", "tb-frame", null, stack);
-        var img = el("img", "tb-picture", null, frame);
+        var ground = el("div", "tb-ground", null, frame);
+        var img = el("img", "tb-picture", null, ground);
         img.alt = W.ThemeBuilder_Picture;
         img.draggable = false;
         function draw() {
             frame.hidden = d.PictureFrameVisible !== true;
-            frame.style.background = str(d.PictureGroundFill);
+            ground.style.background = str(d.PictureGroundFill);
             var url = str(d.PictureViewSource);
             if (busy || url === drawn) return;
             drawn = url;

@@ -43,7 +43,9 @@
    template, 282-295): 40 tall at the least, 12 before its words and 6
    after them, in the primary text, with a line of 1 in the pane line over
    it but the first, and the row-hover fill under the pointer. A picked row
-   has no fill of its own. */
+   has no fill of its own. The words are a TextBlock that neither wraps nor
+   trims, in a list that never scrolls sideways (269), so a long name stays
+   on one line and is cut at the room's end. */
 .tb-dialog .tb-games { margin-top: 8px; max-height: 176px; overflow-x: hidden; overflow-y: auto; outline: none; }
 .tb-dialog .tb-game-row {
     position: relative;
@@ -58,6 +60,7 @@
     outline: none;
 }
 .tb-dialog .tb-game-row:first-child { border-top: 0; }
+.tb-dialog .tb-game-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
 .tb-dialog .tb-game-row:hover { background: var(--SteelCardHoverBrush); }
 /* The theme's focus visual on a ListBoxItem, as pages/pad-shift.css draws
    it on the cycle's rows. */
@@ -75,17 +78,19 @@
 
 /* The picture (86-98): 12 under what is over it, an edge of 1 in
    SteelLineBrush with corners 6, and in it 1176 by 240 units at the
-   dialog's width. */
+   dialog's width. ClipToBounds clips to the edge's rectangle and not to its
+   corners (wpf UIElement.cs 3322-3332), so the ground and the picture are
+   square and lie over the round corners. */
 .tb-dialog .tb-frame {
     box-sizing: border-box;
     margin-top: 12px;
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 6px;
-    overflow: hidden;
     direction: ltr;
 }
 .tb-dialog .tb-frame[hidden] { display: none; }
 .tb-dialog .tb-picture { display: block; width: 100%; aspect-ratio: 1176 / 240; }
+.tb-dialog .tb-picture:not([src]) { visibility: hidden; }
 
 /* The colors' line (115-125): a FlexLinePanel 4 under what is over it, 12
    between its parts and 6 between its lines, the head at its start and
