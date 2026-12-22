@@ -292,7 +292,8 @@
         if (document.activeElement !== cancel) throw new Error("Cancel does not hold the keyboard after " + what + ": " + where());
         var layer = d.closest(".pr-dialog-layer");
         var live = Array.prototype.filter.call(document.body.children, function (n) {
-            return n !== layer && n.tagName !== "SCRIPT" && !n.hasAttribute("inert");
+            // The spoken line stays on: it is what a screen reader hears under a dialog (pages/profiles.js, mountWindow).
+            return n !== layer && n.tagName !== "SCRIPT" && n.id !== "live-said" && !n.hasAttribute("inert");
         });
         if (live.length || document.body.lastElementChild !== layer) throw new Error("the page under the confirm is not turned off after " + what);
         return { obj: c, el: d, cancel: cancel, act: act };

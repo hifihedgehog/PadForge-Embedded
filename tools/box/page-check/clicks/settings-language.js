@@ -92,6 +92,8 @@
         for (var n = walk.nextNode(); n; n = walk.nextNode()) {
             var t = n.nodeValue.trim(), el = n.parentElement;
             if (!t || !el || !el.getClientRects().length || el.closest("[hidden]")) continue;
+            // A theme's name is the box's own word, in the box's language and not the frame's (ThemeGalleryItem.Name).
+            if (el.closest(".tg-name")) continue;
             seen++;
             var k = own[t] ? null : byMark[window.BoxWords.mark(t)];
             if (k && hits.indexOf(k) < 0) hits.push(k + " in " + where(el));

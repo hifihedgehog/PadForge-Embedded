@@ -152,7 +152,8 @@
         var w = d.getBoundingClientRect().width, room = layer.getBoundingClientRect().width;
         if (Math.abs(w - Math.min(560, room)) > 0.5) throw new Error("the confirm is " + w + " wide after " + what);
         var live = Array.prototype.filter.call(document.body.children, function (n) {
-            return n !== layer && n.tagName !== "SCRIPT" && !n.hasAttribute("inert");
+            // The spoken line stays on: it is what a screen reader hears under a dialog (pages/profiles.js, mountWindow).
+            return n !== layer && n.tagName !== "SCRIPT" && n.id !== "live-said" && !n.hasAttribute("inert");
         });
         if (live.length || document.body.lastElementChild !== layer) throw new Error("the page under the confirm is not turned off after " + what);
         return { el: d, cancel: cancel, act: act };
