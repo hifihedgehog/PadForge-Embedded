@@ -192,7 +192,7 @@ public sealed class PageServer
             {
                 if (await FirstVisit(req, res, path)) return;
                 Failed();
-                await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode"));
+                await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", field: true));
                 return;
             }
             switch (path)
@@ -669,13 +669,44 @@ public sealed class PageServer
     /// <summary>A refusal: one line of the box's words, which PadForge gives
     /// a refused visitor of its plain address in English alone (RefusePlain,
     /// WebControllerServer.cs 925-958). The ending .local reads left to
-    /// right with its dot in front in every language.</summary>
-    static string Refusal(LanguageInfo language, string key) => $"""
+    /// right with its dot in front in every language. With
+    /// <paramref name="field"/> a visitor who has the code but opened the
+    /// bare address can type it: a plain form sends it to / as the full
+    /// address carries it, so the page needs no script. The field and its
+    /// button have the look of the setup view's (web/setup.html).</summary>
+    static string Refusal(LanguageInfo language, string key, bool field = false) => $"""
         <!DOCTYPE html><html lang="{language.Tag}" dir="{PageLanguage.Direction(language)}"><head><meta charset="utf-8"><title>PadForge Embedded</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="icon" href="data:,"></head>
+        <link rel="icon" href="data:,">{(field ? CodeFieldStyle : "")}</head>
         <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
-        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p></body></html>
+        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p>{(field ? CodeField(language) : "")}</body></html>
+        """;
+
+    static string CodeField(LanguageInfo language) => $"""
+
+        <form action="/" method="get">
+        <label for="code">{WebUtility.HtmlEncode(PageLanguage.Word("Dashboard_WebAccessCode", language))}</label>
+        <div><input id="code" name="code" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" required dir="ltr">
+        <button type="submit">{WebUtility.HtmlEncode(PageLanguage.Word("Box_FirstVisit_Open", language))}</button></div>
+        </form>
+        """;
+
+    // The field's text is 16 px, the size at which Safari on a phone does
+    // not zoom in on a field that takes the focus.
+    const string CodeFieldStyle = """
+
+        <style>
+        label { display: block; margin-bottom: 4px; color: #a9b4c4; font-size: 12px; line-height: 16px }
+        form > div { display: flex; flex-wrap: wrap; gap: 8px; max-width: 400px }
+        input, button { box-sizing: border-box; min-height: 36px; border: 1px solid #2a3546; border-radius: 6px; font-family: inherit }
+        input { flex: 1 1 160px; min-width: 0; padding: 0 10px; background: #0d131d; color: #eef2f7; font-size: 16px }
+        input:hover { border-color: #8693a6; background: #101724 }
+        input:focus { border-color: #7cc7ea; outline: none; background: #0d131d }
+        button { padding: 0 14px; border-color: transparent; background: #ff6b2c; color: #160a03; font-size: 14px; cursor: pointer }
+        button:hover { background: #ff8a57 }
+        button:active { background: #c43d0c; color: #fff }
+        button:focus-visible { outline: 1.5px solid #7cc7ea; outline-offset: 0.5px }
+        </style>
         """;
 
     // The first visit
