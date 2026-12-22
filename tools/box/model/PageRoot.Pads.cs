@@ -12,12 +12,14 @@ public sealed partial class PageRoot
     /// moves, by which the page's section buttons open a section where it
     /// was left (Sections.cs). And the Centering card's chart lines, which
     /// the page draws the chart from (CenteringChart.cs). And the rows a
-    /// Keyboard + Mouse slot's table leaves out (KbmRows.cs).</summary>
+    /// Keyboard + Mouse slot's table leaves out (KbmRows.cs), and that slot's
+    /// picture (KbmPicture.cs).</summary>
     partial void Wire(PadViewModel pad)
     {
         pad.WireSelectedDeviceCaps();
         pad.WireLastTabs();
         pad.WireCenteringChart();
         pad.WireKbmRows();
+        pad.WireKbmPicture();
     }
 }

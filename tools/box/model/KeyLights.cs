@@ -2,8 +2,8 @@
 // (KeyLightsView.cs), on a key colors step (PadPage.xaml 14765 and 14873).
 // PadForge builds it in WPF. Its placement, its legends, its names and its
 // pick by pressing are PadForge's own lines (lines.json
-// KeyLightsView.Picture.cs, and KBMPreviewView.ShortLegend.cs for the
-// legends no layout writes). This part works out what Rebuild (276-319) and
+// KeyLightsView.Picture.cs, and KBMPreviewView.Picture.cs for the legends
+// no layout writes). This part works out what Rebuild (276-319) and
 // Refresh (472-523) draw, and pages/key-lights.js on the page draws it: the
 // lights in the order Rebuild adds them, the placed ones then the chips,
 // and how each is painted. The page lays the chips out, since their width is

@@ -67,7 +67,12 @@ namespace PadForge.ViewModels
     public partial class PadViewModel
     {
         /// <summary>Tells this pad's page whether the box's window shows this
-        /// pad (PadPage.ShowOnBox). A pad not wired yet has no page.</summary>
-        internal void ShowPageOnBox(bool shown) => _deviceFactsPage?.ShowOnBox(shown);
+        /// pad (PadPage.ShowOnBox), and its picture of a keyboard and mouse
+        /// (KbmPicture.cs). A pad not wired yet has no page.</summary>
+        internal void ShowPageOnBox(bool shown)
+        {
+            _deviceFactsPage?.ShowOnBox(shown);
+            ShowKbmPicture(shown);
+        }
     }
 }

@@ -125,6 +125,18 @@ static class KbmCheck
         Expect("the rows left out are what the models cannot send", hidden.Count > 0 && hidden.Contains("KbmScrollH")
             && hidden.Contains("KbmKeyAD") && !hidden.Any(t => t.StartsWith("KbmMBtn") || t.StartsWith("KbmMouse") || t == "KbmScroll" || t == "KbmKeyA0"),
             hidden.Count + " of " + vm.Mappings.Count + ": " + string.Join(" ", hidden));
+        // The slot's picture (KbmPicture.cs): the two default models as they
+        // are drawn, and nothing lit.
+        vm.WireKbmPicture();
+        var picture = vm.KbmPicture;
+        picture.Showing(true);
+        var board = picture.Board;
+        var shift = board.Keys.FirstOrDefault(k => k.VKey == 0xA0);
+        Expect("the picture draws the default keyboard whole", board.Keys.Count(k => k.Live) >= 104 && board.Lights.Count == 3 && board.Note == null
+            && shift is { Live: true, Target: "KbmKeyA0" } && board.Keys.All(k => k.X >= 0 && k.Y >= 0 && k.X + k.Width <= board.Width && k.Y + k.Height <= board.Height),
+            board.Keys.Count + " keys, " + board.Keys.Count(k => k.Live) + " that send, " + board.Lights.Count + " lights, " + board.Width + " by " + board.Height);
+        Expect("the picture draws the default mouse", picture.Mouse == new PadForge.Views.KbmMouse(true, true, true, true, true, true, false), picture.Mouse.ToString());
+        Expect("nothing in it is lit", picture.Shown.Keys.Length == 0 && picture.Shown.Buttons == 0 && picture.Shown.X == 0 && picture.Shown.Y == 0, picture.Shown.ToString());
         foreach (string tag in new[] { "en", "de", "ja", "ar", "chk" })
         {
             var culture = CultureInfo.GetCultureInfo(tag);
@@ -146,11 +158,17 @@ static class KbmCheck
         SDL.SDL_SetJoystickVirtualButton(stick, 0, true);
         core.Pump(TimeSpan.FromSeconds(5), () => port.Shift(true));
         bool down = port.Shift(true);
+        core.Pump(TimeSpan.FromSeconds(1), () => picture.Shown.Keys.Length > 0);
+        int[] held = picture.Shown.Keys;
         SDL.SDL_SetJoystickVirtualButton(stick, 0, false);
         core.Pump(TimeSpan.FromSeconds(5), () => port.Shift(false));
         Expect("the button types Left Shift and lets go", down && port.Shift(false), port.Last(Keyboard));
+        core.Pump(TimeSpan.FromSeconds(1), () => picture.Shown.Keys.Length == 0);
+        Expect("the picture lights that key and puts it out", held.SequenceEqual(new[] { 0xA0 }) && picture.Shown.Keys.Length == 0,
+            "[" + string.Join(" ", held) + "], then [" + string.Join(" ", picture.Shown.Keys) + "]");
         SDL.SDL_SetJoystickVirtualAxis(stick, 0, 32000);
         core.Pump(TimeSpan.FromSeconds(1));
+        Expect("the picture's dot stands right of the middle", picture.Shown.X > 0.5 && picture.Shown.Y == 0, picture.Shown.X + ", " + picture.Shown.Y);
         SDL.SDL_SetJoystickVirtualAxis(stick, 0, 0);
         core.Pump(TimeSpan.FromMilliseconds(300));
         var right = port.Moved();
@@ -166,7 +184,9 @@ static class KbmCheck
         Turn(core, port, "the keyboard alone", () => vm.KbmSurfaces = "KeyboardOnly", Keyboard);
         Expect("the mouse's rows are left out", vm.KbmRowsLeftOut.Contains("KbmMouseX") && !vm.KbmRowsLeftOut.Contains("KbmKeyA0"),
             vm.KbmRowsLeftOut.Count + " rows");
+        Expect("the picture draws the keyboard alone", picture.KeyboardShown && !picture.MouseShown, picture.KeyboardShown + ", " + picture.MouseShown);
         Turn(core, port, "the mouse alone", () => vm.KbmSurfaces = "MouseOnly", Mouse);
+        Expect("the picture draws the mouse alone", !picture.KeyboardShown && picture.MouseShown, picture.KeyboardShown + ", " + picture.MouseShown);
         Turn(core, port, "both again", () => vm.KbmSurfaces = KbmSlotConfig.DefaultSurfaces, Keyboard + " " + Mouse);
         Turn(core, port, "a picked mouse beside the default keyboard", () => vm.KbmMouseDevice = "logitech-usb-optical-mouse", Keyboard + " 046d:c077");
         Expect("the default keyboard's pick is still empty", vm.KbmConfig.KeyboardDevice == "", "[" + vm.KbmConfig.KeyboardDevice + "]");

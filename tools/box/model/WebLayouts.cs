@@ -1,4 +1,5 @@
-// The page's layout requests: GET /api/layout, which PadForge's 2D drawing
+// The page's layout requests. GET /api/hits is the box's own (ServeHits).
+// GET /api/layout is PadForge's, which PadForge's 2D drawing
 // asks for a controller's layout (WebAssets/js/layout_view.js 84-103,
 // fetchLayout), answered by PadForge's own ServeLayoutApi
 // (WebControllerServer.cs 2522-2648) as PadForge's web server routes it
@@ -18,6 +19,7 @@ using System.Text.Json;
 using System.Windows;
 using PadForge.Models2D;
 using PadForge.Services;
+using PadForge.Views;
 
 namespace BoxModel;
 
@@ -71,6 +73,40 @@ static class WebLayouts
                     h = o.Height,
                 }),
                 finishes = Array.Empty<string>(),
+            });
+            ctx.Response.ContentType = "application/json; charset=utf-8";
+            ctx.Response.ContentLength64 = json.Length;
+            ctx.Response.OutputStream.Write(json, 0, json.Length);
+            ctx.Response.Close();
+        }
+        catch
+        {
+            try { ctx.Response.Close(); } catch { }
+        }
+    }
+
+    /// <summary>Answers GET /api/hits?type=FOLDER, a route of the box's own:
+    /// where the 2D view's controls take a click, which PadForge's layout
+    /// answer leaves out. The type is the drawing's folder, whose controls
+    /// are the ones BuildCanvas puts on it (ControllerModel2DView.xaml.cs
+    /// 287-349). A control's outline is its HitPath, polygons of points from
+    /// 0 to 1 over its own box (BuildHitGeometry, 727-753), and a control
+    /// without one takes clicks in its whole box. touchpad is the art of a
+    /// one-pad drawing's click (TouchpadClickSprite, 604-613), or null.
+    /// </summary>
+    public static void ServeHits(HttpListenerContext ctx)
+    {
+        try
+        {
+            string folder = ctx.Request.QueryString["type"]?.Trim() ?? "";
+            string sprite = ControllerModel2DView.TouchpadClickSprite(folder);
+            var paths = new Dictionary<string, string>();
+            foreach (var o in ControllerModel2DView.OverlaysOf(folder))
+                if (!string.IsNullOrEmpty(o.HitPath)) paths[o.TargetName] = o.HitPath;
+            var json = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                paths,
+                touchpad = sprite == null ? null : "2DModels/" + folder + "/" + sprite,
             });
             ctx.Response.ContentType = "application/json; charset=utf-8";
             ctx.Response.ContentLength64 = json.Length;
