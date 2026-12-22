@@ -309,6 +309,129 @@ static void caps_part(void)
     check_counts("apex6", d, n);
 }
 
+/* ---- Part 1c: the HidP_ calls that read and write a report ---- */
+
+/* A made device. Input report 1: X, 8 bits signed, 4 bits of padding, Y,
+   12 bits signed with physical limits of -100 and 100, then buttons 1 to 3
+   and 5 bits of padding. Input report 2: 0x40, three fields of 16 bits,
+   then an array of two 8-bit fields over the keyboard usages 4 to 0x32.
+   Output report 1: usages 0x41, 0x42 and 0x43 in one array field of 2
+   bits, then 6 bits that hold a value of 0 to 63 scaled to 10 to 100.
+   Windows' hid.dll gives every answer below for the same caps. */
+static const char fields[] = "05010904a101850109301581257f750895018102750495018103093116"
+                             "00f826ff07359c4564750c9501810235004500050919012903150025017501950381027505950181030501850209401600"
+                             "8026ff7f7510950381020507190429321501252f750895028100850106"
+                             "00ff0941094209431501250375029501910009441500253f350a4564750691"
+                             "02c0";
+
+static void fields_part(void)
+{
+    uint8_t d[512];
+    size_t n = unhex(fields, d, sizeof d);
+    struct preparsed *made = make_preparsed(d, n);
+    check(made && made->caps.InputReportByteLength == 9 && made->caps.OutputReportByteLength == 2,
+          "fields: parses, input length 9, output length 2");
+    if (!made)
+        return;
+    /* The preparsed data stands alone: a copy of its size works as it does. */
+    struct preparsed *p = malloc(made->size);
+    memcpy(p, made, made->size);
+    HidD_FreePreparsedData(made);
+    char one[9] = { 1, (char)0x80, 0x50, (char)0x81, 5, 0, 0, 0, 0 }, two[9] = { 2, 1, 2, 3, 4, 5, 6, 0, 3 }, r[9];
+    uint32_t v = 7, count;
+    int32_t s = 7;
+    uint16_t u[8], some = 8;
+    HIDP_DATA list[16];
+    HIDP_BUTTON_CAPS b[8];
+
+    check(HidP_GetUsageValue(HID_IN, 1, 0, 0x30, &v, p, one, 9) == HIDP_STATUS_SUCCESS && v == 0x80, "X reads 0x80, not signed");
+    check(HidP_GetUsageValue(HID_IN, 1, 0, 0x31, &v, p, one, 9) == HIDP_STATUS_SUCCESS && v == 0x815, "Y reads 0x815 across two bytes");
+    check(HidP_GetScaledUsageValue(HID_IN, 1, 0, 0x30, &s, p, one, 9) == HIDP_STATUS_VALUE_OUT_OF_RANGE && s == 0,
+          "X scaled: -128 is under its minimum of -127");
+    check(HidP_GetScaledUsageValue(HID_IN, 1, 0, 0x31, &s, p, one, 9) == HIDP_STATUS_SUCCESS && s == -99, "Y scaled: -2027 is -99");
+    check(HidP_GetUsageValue(HID_IN, 1, 0, 0x40, &v, p, one, 9) == HIDP_STATUS_INCOMPATIBLE_REPORT_ID
+              && HidP_GetUsageValue(HID_IN, 1, 0, 0x30, &v, p, two, 9) == HIDP_STATUS_INCOMPATIBLE_REPORT_ID,
+          "a usage of another report ID gives INCOMPATIBLE_REPORT_ID");
+    check(HidP_GetUsageValue(HID_IN, 1, 0, 0x32, &v, p, one, 9) == HIDP_STATUS_USAGE_NOT_FOUND
+              && HidP_GetUsageValue(HID_IN, 1, 9, 0x30, &v, p, one, 9) == HIDP_STATUS_USAGE_NOT_FOUND,
+          "a usage of no report, or of another link collection, gives USAGE_NOT_FOUND");
+    check(HidP_GetUsageValue(HID_IN, 1, 0, 0x30, &v, p, one, 8) == HIDP_STATUS_INVALID_REPORT_LENGTH
+              && HidP_GetUsageValue(3, 1, 0, 0x30, &v, p, one, 9) == HIDP_STATUS_INVALID_REPORT_TYPE
+              && HidP_GetUsageValue(HID_IN, 1, 0, 0x30, &v, d, one, 9) == HIDP_STATUS_INVALID_PREPARSED_DATA,
+          "another length, report type 3 and other memory are refused");
+
+    count = 8;
+    check(HidP_GetUsages(HID_IN, 9, 0, u, &count, p, one, 9) == HIDP_STATUS_SUCCESS && count == 2 && u[0] == 1 && u[1] == 3,
+          "buttons 1 and 3 are pressed");
+    count = 1;
+    check(HidP_GetUsages(HID_IN, 9, 0, u, &count, p, one, 9) == HIDP_STATUS_BUFFER_TOO_SMALL && count == 2, "room for one gives the count");
+    count = 8;
+    check(HidP_GetUsages(HID_IN, 7, 0, u, &count, p, two, 9) == HIDP_STATUS_SUCCESS && count == 1 && u[0] == 6,
+          "the array field of 3 is its third usage, and one of 0 is none");
+    count = 8;
+    check(HidP_GetUsages(HID_IN, 7, 0, u, &count, p, one, 9) == HIDP_STATUS_INCOMPATIBLE_REPORT_ID && count == 0,
+          "the array is not in report 1");
+
+    count = 16;
+    check(HidP_GetData(HID_IN, list, &count, p, one, 9) == HIDP_STATUS_SUCCESS && count == 4 && list[0].DataIndex == 0
+              && list[0].RawValue == 0x80 && list[1].DataIndex == 1 && list[1].RawValue == 0x815 && list[2].DataIndex == 2
+              && list[2].RawValue == 1 && list[3].DataIndex == 4,
+          "report 1 as data: X, Y and buttons 1 and 3");
+    count = 16;
+    check(HidP_GetData(HID_IN, list, &count, p, two, 9) == HIDP_STATUS_SUCCESS && count == 1 && list[0].DataIndex == 8,
+          "report 2 as data: no entry for the three fields, and the array's third usage");
+    check(HidP_MaxDataListLength(HID_IN, p) == 8 && HidP_MaxUsageListLength(HID_IN, 9, p) == 3
+              && HidP_MaxUsageListLength(HID_IN, 0, p) == 5 && HidP_MaxUsageListLength(HID_FEATURE, 0, p) == 0,
+          "at most 8 entries, 3 buttons, 5 pressed usages");
+
+    char a[6] = { 0 };
+    check(HidP_GetUsageValueArray(HID_IN, 1, 0, 0x40, a, 6, p, two, 9) == HIDP_STATUS_SUCCESS && !memcmp(a, two + 1, 6),
+          "the three fields of 0x40 come as 6 bytes");
+    check(HidP_GetUsageValueArray(HID_IN, 1, 0, 0x40, a, 5, p, two, 9) == HIDP_STATUS_BUFFER_TOO_SMALL
+              && HidP_GetUsageValueArray(HID_IN, 1, 0, 0x30, a, 6, p, two, 9) == HIDP_STATUS_NOT_VALUE_ARRAY,
+          "5 bytes are too few, and X is no value array");
+
+    memset(r, 0, sizeof r);
+    check(HidP_SetUsageValue(HID_IN, 1, 0, 0x31, 0xFFABC, p, r, 9) == HIDP_STATUS_SUCCESS && r[0] == 1 && (uint8_t)r[2] == 0xC0
+              && (uint8_t)r[3] == 0xAB && !r[1] && !r[4],
+          "Y is set across two bytes, cut to 12 bits, and the report's ID with it");
+    check(HidP_SetScaledUsageValue(HID_IN, 1, 0, 0x31, 100, p, r, 9) == HIDP_STATUS_SUCCESS && (uint8_t)r[2] == 0xB0 && (uint8_t)r[3] == 0x7E
+              && HidP_SetScaledUsageValue(HID_IN, 1, 0, 0x31, 101, p, r, 9) == HIDP_STATUS_VALUE_OUT_OF_RANGE,
+          "Y scaled: 100 is 0x7EB, and 101 is out of range");
+    u[0] = 1, u[1] = 3, u[2] = 9, count = 3;
+    check(HidP_SetUsages(HID_IN, 9, 0, u, &count, p, r, 9) == HIDP_STATUS_USAGE_NOT_FOUND && count == 2 && r[4] == 5,
+          "buttons 1 and 3 are pressed, and the count stops at 9");
+
+    memset(r, 0, sizeof r);
+    check(HidP_SetUsageValueArray(HID_IN, 1, 0, 0x40, "\1\2\3\4\5\6", 6, p, r, 9) == HIDP_STATUS_SUCCESS && !memcmp(r, two, 7),
+          "the three fields of 0x40 are set from 6 bytes");
+    u[0] = 6, u[1] = 0x32, u[2] = 5, count = 3;
+    check(HidP_SetUsages(HID_IN, 7, 0, u, &count, p, r, 9) == HIDP_STATUS_BUFFER_TOO_SMALL && count == 2 && r[7] == 3 && r[8] == 47,
+          "the array takes two usages and has no room for a third");
+
+    memset(r, 0, sizeof r);
+    u[0] = 0x43, count = 1;
+    check(HidP_SetUsages(HID_OUT, 0xFF00, 0, u, &count, p, r, 2) == HIDP_STATUS_SUCCESS
+              && HidP_SetScaledUsageValue(HID_OUT, 0xFF00, 0, 0x44, 55, p, r, 2) == HIDP_STATUS_SUCCESS && r[0] == 1
+              && (uint8_t)r[1] == (31 << 2 | 3),
+          "an array field of 2 bits and a value of 6 share a byte");
+    list[0] = (HIDP_DATA){ 0, 0, 1 }, list[1] = (HIDP_DATA){ 3, 0, 0x2A }, count = 2;
+    memset(r, 0, sizeof r);
+    check(HidP_SetData(HID_OUT, list, &count, p, r, 2) == HIDP_STATUS_SUCCESS && (uint8_t)r[1] == (0x2A << 2 | 1), "both set as data");
+    list[0].RawValue = 0, count = 1;
+    check(HidP_SetData(HID_OUT, list, &count, p, r, 2) == HIDP_STATUS_SUCCESS && (uint8_t)r[1] == 0x2A << 2 && count == 1
+              && HidP_SetData(HID_OUT, list, &count, p, r, 2) == HIDP_STATUS_BUTTON_NOT_PRESSED && count == 0,
+          "the array's usage is released once");
+    list[0].DataIndex = 9, count = 1;
+    check(HidP_SetData(HID_OUT, list, &count, p, r, 2) == HIDP_STATUS_DATA_INDEX_NOT_FOUND, "data index 9 is not found");
+
+    check(HidP_GetButtonCaps(HID_IN, b, &some, p) == HIDP_STATUS_SUCCESS && some == 2 && b[0].UsagePage == 9 && b[0].ReportID == 1
+              && b[0].IsRange && b[0].UsageMin == 1 && b[0].UsageMax == 3 && b[0].DataIndexMin == 2 && b[0].DataIndexMax == 4
+              && b[1].UsagePage == 7 && b[1].ReportID == 2 && b[1].UsageMin == 4 && b[1].UsageMax == 0x32 && b[1].DataIndexMin == 6,
+          "two button caps: buttons 1 to 3, and the keyboard's");
+    check(HidD_FreePreparsedData(p), "fields: freed");
+}
+
 /* ---- Part 2: the calls on uhid devices ---- */
 
 /* A uhid device and the thread that answers for it. The thread records
@@ -1215,6 +1338,7 @@ int main(int argc, char **argv)
 {
     parse_part();
     caps_part();
+    fields_part();
     if (argc > 1 && !strcmp(argv[1], "--uhid")) {
         unnumbered_part();
         numbered_part();
