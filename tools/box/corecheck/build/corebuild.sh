@@ -31,8 +31,14 @@ if ! git -C "$pf" merge-base --is-ancestor 04fa34486 HEAD 2> /dev/null &&
 fi
 mkdir -p "$work"
 # A published build starts from empty folders. MSBuild compiles nothing again
-# for other symbol settings, and payload.sh takes the whole out folder.
-[ -z "${RID:-}" ] || rm -rf "$work/out" "$model/obj" "$model/../corecheck/obj" "$model/../httplistener/obj"
+# for other symbol settings and copies the symbol file an earlier build left
+# beside a library, and payload.sh takes the whole out folder.
+if [ -n "${RID:-}" ]; then
+    rm -rf "$work/out"
+    for p in "$model" "$model/../corecheck" "$model/../httplistener"; do
+        rm -rf "$p/bin" "$p/obj"
+    done
+fi
 rm -rf "$work/model-extracts"
 python -I -B "$model/extract.py" "$pf" "$model/extracts.txt" "$work/model-extracts" > "$work/extract.log" || { echo "extract failed"; cat "$work/extract.log"; exit 1; }
 python -I -B "$model/lines.py" "$pf" ac1b8cc8a "$model/lines.json" "$work/model-extracts" > "$work/lines.log" || { echo "lines failed"; tail "$work/lines.log"; exit 1; }
