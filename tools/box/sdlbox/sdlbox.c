@@ -252,6 +252,49 @@ EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
     return path ? path : real ? real(joystick) : NULL;
 }
 
+/* SDL_joystick.h 128 and 969, and SDL_hints.h 4068 and 6589 */
+#define SDL_JOYSTICK_TYPE_WHEEL 2
+int SDL_GetJoystickType(SDL_Joystick *joystick);
+#define SDL_HINT_JOYSTICK_HAPTIC_AXES "SDL_JOYSTICK_HAPTIC_AXES"
+bool SDL_SetHint(const char *name, const char *value);
+
+/* SDL_OpenHapticFromJoystick (SDL_haptic.h 1112): SDL's own, once a wheel is
+   in SDL's list of devices with a set number of force axes, with one
+   (SDL_hints.h 4048-4068). SDL reads the list as the device opens
+   (src/haptic/SDL_haptic.c 424-433) and takes the first entry of a device,
+   so one that is there already stays.
+
+   Nothing on Linux says how many axes a device's forces act on, and SDL's
+   Linux code answers 2 for every device (src/haptic/linux/SDL_syshaptic.c
+   413). Its Windows code counts the axes the driver lists as actuators
+   (src/haptic/windows/SDL_dinputhaptic.c 217-247). On one axis PadForge puts
+   the side a force pushes to into the sign of its level. On two it sends the
+   game's level with a direction (PadForge.Engine/Common/
+   ForceFeedbackState.cs 778-812), which the kernel's PID driver
+   hands to the wheel as it is (drivers/hid/usbhid/hid-pidff.c 403-418 at
+   c9052a6), so the side rests on firmware that turns one axis. */
+EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
+{
+    static SDL_Haptic *(*real)(SDL_Joystick *);
+    if (!real)
+        real = sdl_call("SDL_OpenHapticFromJoystick");
+    if (!real)
+        return NULL;
+    SDL_LockJoysticks();
+    if (SDL_GetJoystickType(joystick) == SDL_JOYSTICK_TYPE_WHEEL) {
+        char wheel[24], list[4096];
+        const char *set = SDL_GetHint(SDL_HINT_JOYSTICK_HAPTIC_AXES);
+        snprintf(wheel, sizeof wheel, "0x%04x/0x%04x/1", SDL_GetJoystickVendor(joystick), SDL_GetJoystickProduct(joystick));
+        if (!set || !strstr(set, wheel)) {
+            snprintf(list, sizeof list, "%s%s%s", set ? set : "", set && *set ? "," : "", wheel);
+            SDL_SetHint(SDL_HINT_JOYSTICK_HAPTIC_AXES, list);
+        }
+    }
+    SDL_Haptic *haptic = real(joystick);
+    SDL_UnlockJoysticks();
+    return haptic;
+}
+
 /* SDL_GetHapticFeatures (SDL_haptic.h 1171): SDL's own answer less
    left-right beside constant force. SDL answers 0 on a failure, and so does
    this when SDL's function cannot be found. */
