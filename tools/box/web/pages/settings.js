@@ -19,11 +19,10 @@
 // What to Record, Keep the Last 60 Seconds and Write Typed Letters and
 // Numbers as One Key. Of Hardware the page draws the
 // Hardware Support card with its Reset All, its Flydigi Enhanced Protocol
-// row, its Read Analog Keyboards row, its Read Bliss-Box Adapters row and
-// its Drive Keyboard Screens row (1120-1308). The card's other rows are not
-// drawn. Drive Novint Falcon (1265-1306) waits on the box's own Linux layer
-// for its device. Read Logitech G-Keys (1149-1174) and Enable Handheld PC
-// Buttons (1207-1221) cannot apply on a box.
+// row, its Read Analog Keyboards row, its Read Bliss-Box Adapters row, its
+// Drive Keyboard Screens row and its Drive Novint Falcon row (1120-1308).
+// The card's other two rows are not drawn: Read Logitech G-Keys (1149-1174)
+// and Enable Handheld PC Buttons (1207-1221) cannot apply on a box.
 //
 // Left out under the rule that the page
 // leaves out what cannot apply on a box, since the box has no window and
@@ -242,6 +241,22 @@
             "runs, PadForge draws through it. Without it, PadForge writes the monochrome screens over HID and " +
             "binds WinUSB to the G19\u2019s screen interface. Turning this off gives the G19\u2019s screen back " +
             "to Windows.",                                           // 6016
+        Falcon_PickLibrary: "Choose dhd64.dll\u2026",                  // 6153
+        Falcon_PickLibrary_Tooltip: "Loads this copy of Force Dimension\u2019s library in place of any other. A " +
+            "Falcon open on another copy closes and opens again on this one. The copies the SDK installs are found " +
+            "without it.",                                           // 6154
+        Falcon_OpenDownload: "Get Force Dimension\u2019s SDK",         // 6159
+        Falcon_OpenDownload_Tooltip: "Opens Force Dimension\u2019s SDK download page in your browser. " +
+            "PadForge loads the SDK you install and ships none of it.", // 6160
+        Settings_Falcon_Title: "Novint Falcon",                      // 6168
+        Settings_Falcon_Desc: "Plays games with a Novint Falcon through Force Dimension\u2019s SDK, which you " +
+            "install from Force Dimension. The handle is a stick, the grip\u2019s four buttons are buttons, and " +
+            "PadForge puts the game\u2019s rumble and effects on the handle as force. The Novint Falcon card " +
+            "under each controller\u2019s Rumble & Haptics sets how the Falcon feels.", // 6169
+        Settings_Falcon: "Drive Novint Falcon",                      // 6170
+        Settings_FalconTooltip: "Opens each Falcon through Force Dimension\u2019s dhd64.dll. An open Falcon " +
+            "belongs to PadForge alone, so FalconJoyForce and Force Dimension\u2019s tools cannot open it while " +
+            "this is on. Off, PadForge closes every Falcon.",        // 6171
         Settings_More_ControllerDatabase: "Where it downloads from, your own rows", // 7032
         ControllerDatabase_YourRows: "Your Rows",                    // 7033
         ControllerDatabase_YourRowsTip: "Rows you add here, or paste on a device\u2019s SDL Mapping card, win for " +
@@ -1660,14 +1675,15 @@
 
     // Hardware Support (1120-1308): its title and Reset All, which runs
     // ResetCardCommand with Hardware, and of its rows Flydigi Enhanced
-    // Protocol, Read Analog Keyboards, Read Bliss-Box Adapters and Drive
-    // Keyboard Screens.
+    // Protocol, Read Analog Keyboards, Read Bliss-Box Adapters, Drive
+    // Keyboard Screens and Drive Novint Falcon.
     function hardwareCard(m) {
         var c = card(m, W.Settings_HardwareSupport, "", "Hardware");
         c.appendChild(flydigiItem(m));
         c.appendChild(analogKeyboardsItem(m));
         c.appendChild(blissBoxItem(m));
         c.appendChild(keyboardScreensItem(m));
+        c.appendChild(falconItem(m));
         return c;
     }
 
@@ -1773,6 +1789,81 @@
         statusShown();
         r.add(sw, status, reset(m, "KeyboardScreensEnabled", W.Settings_KeyboardScreens));
         item.appendChild(r);
+        item.stSwitch = sw;
+        return item;
+    }
+
+    // Drive Novint Falcon (1270-1306), which the search finds under Novint
+    // Falcon as well, drawn as Drive Keyboard Screens is: the label, tipped,
+    // the switch over NovintFalconEnabled with the same words and its
+    // tooltip, what the switch reports (FalconStatus), read out politely and
+    // shown while it has words, in the wait color while it warns
+    // (FalconStatusIsWarning, 1283), and the reset. The report has a line
+    // for the library in use and one for why no Falcon opened while none is
+    // open (InputService.Falcon.cs 92-138), so it keeps its line breaks.
+    // Each open Falcon's own line is on its Devices row.
+    //
+    // Under the row, while the switch is on, stand the card's buttons
+    // (1293-1305). The first takes the library the user has
+    // (PickFalconLibraryCommand). The box opens Force Dimension's library for
+    // Linux, so the press asks this computer for the SDK as it was
+    // downloaded or for the library in it, posts the file to the box and
+    // hands its token to PickFalconLibrary_Click, which answers PadForge's
+    // file dialog with it. The report says what came
+    // of it. The file picker offers every file, since that library's name
+    // ends in its version, which no list of file kinds matches. A second
+    // press waits for the first file to reach the box, as WPF's file dialog
+    // holds the window until it closes. The last opens Force Dimension's
+    // download page in this browser (OpenFalconDownloadCommand).
+    // Install Falcon Driver (1298-1301) shows for a Falcon Windows has
+    // no driver for (FalconCanInstallDriver) and is not drawn: on the box the
+    // library opens a Falcon itself, with no driver to install.
+    function falconItem(m) {
+        var vm = m.vm;
+        var item = settingItem();
+        item.setAttribute("data-terms", W.Settings_Falcon_Title);
+        var r = m.kit.settingRow({ minHeight: 44 });
+        var label = m.kit.rowLabel("st-label", W.Settings_Falcon);
+        label.title = W.Settings_Falcon_Desc;
+        r.add(label);
+        var sw = m.kit.switchCheck(m.src, vm, "NovintFalconEnabled", W.Settings_Falcon, W.Settings_FalconTooltip);
+        var status = S.h("span", "st-row-status st-row-lines");
+        status.setAttribute("data-fills", "");
+        status.setAttribute("data-aside", "");
+        status.setAttribute("aria-live", "polite");
+        function statusShown() {
+            status.textContent = str(vm.FalconStatus);
+            status.hidden = !str(vm.FalconStatus);
+            status.classList.toggle("st-wait", vm.FalconStatusIsWarning === true);
+        }
+        m.src.watch(vm, ["FalconStatus", "FalconStatusIsWarning"], statusShown);
+        statusShown();
+        r.add(sw, status, reset(m, "NovintFalconEnabled", W.Settings_Falcon));
+        item.appendChild(r);
+
+        var line = S.h("div", "st-under-buttons");
+        var choose = themeButton(W.Falcon_PickLibrary, W.Falcon_PickLibrary_Tooltip), posting = false;
+        choose.disabled = !m.src.has(vm, "PickFalconLibrary_Click");
+        choose.addEventListener("click", function () {
+            var files = window.BoxBlissBox;
+            if (posting || !files || !m.src.has(vm, "PickFalconLibrary_Click")) return;
+            files.pickFile("", false, function (picked) {
+                if (!picked.length || m.src.closed) return;
+                posting = true;
+                files.postFiles(picked).then(function (tokens) {
+                    posting = false;
+                    if (tokens.length && !m.src.closed && m.src.has(vm, "PickFalconLibrary_Click"))
+                        m.src.invoke(vm, "PickFalconLibrary_Click", { token: tokens[0] });
+                });
+            });
+        });
+        line.appendChild(choose);
+        line.appendChild(m.kit.commandButton(m.src, themeButton(W.Falcon_OpenDownload, W.Falcon_OpenDownload_Tooltip),
+            vm, "OpenFalconDownloadCommand"));
+        item.appendChild(line);
+        function buttonsShown() { line.hidden = vm.NovintFalconEnabled !== true; }
+        m.src.watch(vm, "NovintFalconEnabled", buttonsShown);
+        buttonsShown();
         item.stSwitch = sw;
         return item;
     }

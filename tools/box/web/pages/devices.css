@@ -1167,6 +1167,10 @@ html[data-theme="Light"] .dv-mouse { --dm-shell-top: #CDCDCD; --dm-shell-foot: #
 .dv-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .dv-tools[hidden] { display: none; }
 .ui-button.dv-device-button { min-height: 36px; padding: 0 14px; border-radius: 8px; align-self: center; }
+/* A Falcon's reach (2822-2825): 8 under the tools, the 4 under them and 4
+   more, and 4 over what follows, DeviceTools' own margin, in the secondary
+   color, wrapping. */
+.dv-falcon-reach { margin: 4px 0; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
 
 /* DetailsCard (2863-3034): a FoldList with no gap under it (Gap="0") and
    one FoldCard, the shared fold line (ControllerIcons.xaml 526). Open, a

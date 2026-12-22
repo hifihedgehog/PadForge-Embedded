@@ -231,6 +231,27 @@
 #page-settings .st-row-status.st-wait {
     color: var(--WaitBrush);
 }
+/* A report of several lines, which PadForge joins with line breaks
+   (InputService.Falcon.cs 131). */
+#page-settings .st-row-status.st-row-lines {
+    white-space: pre-line;
+}
+/* The buttons under a hardware switch (1293-1305): a WrapPanel 20 in, 2
+   under the row, 10 at its end and 4 under, each button 12 before the next
+   and 8 over the line that follows. */
+#page-settings .st-under-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-block: 2px 4px; margin-inline: 20px 10px;
+}
+#page-settings .st-under-buttons[hidden] {
+    display: none;
+}
+#page-settings .st-under-buttons > .ui-button {
+    flex: none;
+    margin-block: 0 8px; margin-inline: 0 12px;
+}
 
 /* The page's NumberBox (52-72): WPF-UI's NumberBox in the look
    pages/pad-kit.css gives .text-box, 64 wide and 34 tall at the least,

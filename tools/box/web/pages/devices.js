@@ -175,6 +175,9 @@
         Handheld_NoneLearned: "No buttons learned yet.",             // 4770
         Voice_Title: "Voice Macros",                                 // 5548
         Devices_FalconHandle: "Handle",                              // 6125
+        Falcon_Calibrate: "Calibrate Reach",                         // 6210
+        Falcon_Calibrate_Tooltip: "Measures how far the handle travels. Move it to every edge of its reach for the " +
+            "four seconds the sweep runs. The forces rest meanwhile.", // 6211
         SdlMapping_Title: "SDL Mapping",                             // 6917
         SdlMapping_ReadAs: "Read as",                                // 6918
         SdlMapping_From: "From",                                     // 6919
@@ -3434,11 +3437,12 @@
         var keyLights = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowMapKeyLights === true;
         var screen = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowKeyboardScreen === true;
         var flydigi = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFlydigiScreen === true;
+        var falcon = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFalconCalibrate === true;
         var player = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowBlissBoxPlayer === true;
         var dreamcast = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowDreamcastScreen === true;
         var pak = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowControllerPak === true;
         var bliss = player || dreamcast || pak;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi));
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi || falcon));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
@@ -3446,7 +3450,7 @@
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
         c.arrows.hidden = !arrows;
-        c.tools.hidden = !(readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi);
+        c.tools.hidden = !(readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi || falcon);
         c.iCadeTool.hidden = !iCade;
         c.keyboardTool.hidden = !keyboard;
         c.tekkenTool.hidden = !tekken;
@@ -3467,6 +3471,9 @@
         var screenWords = screen ? str(row.KeyboardScreenButtonText) : "";
         if (c.screenTool.textContent !== screenWords) c.screenTool.textContent = screenWords;
         c.flydigiTool.hidden = !flydigi;
+        c.falconTool.hidden = c.falconReach.hidden = !falcon;
+        var reachWords = falcon ? str(row.FalconCalibrationStatus) : "";
+        if (c.falconReach.textContent !== reachWords) c.falconReach.textContent = reachWords;
     }
 
     function settingsBuild(c, K) {
@@ -3637,7 +3644,20 @@
         // (MainWindow.FlydigiScreen.cs 15-59), which the page draws in
         // pages/devices-flydigi.js.
         c.flydigiTool = tool(W.Devices_FlydigiScreen, W.Devices_FlydigiScreenTooltip, "FlydigiScreen_Click");
+        // Calibrate Reach (2817-2820), shown with the row's
+        // ShowFalconCalibrate for an open Novint Falcon, is a DeviceButton
+        // whose Click runs FalconCalibrate_Click (DevicesPage.xaml.cs
+        // 1057-1058): a sweep of four seconds that measures how far the
+        // handle travels (MainWindow.Falcon.cs 58-81). Under the tools, 8
+        // on, stands the row's FalconCalibrationStatus (2822-2825), the
+        // reach in use or how the sweep went, at 13 in the secondary color,
+        // read out politely and shown with the button.
+        c.falconTool = tool(W.Falcon_Calibrate, W.Falcon_Calibrate_Tooltip, "FalconCalibrate_Click");
         c.el.appendChild(c.tools);
+        c.falconReach = S.h("div", "dv-small dv-falcon-reach");
+        c.falconReach.setAttribute("aria-live", "polite");
+        c.falconReach.hidden = true;
+        c.el.appendChild(c.falconReach);
         UI.upgrade(c.el);
     }
 
