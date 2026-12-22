@@ -134,7 +134,8 @@ public sealed partial class PageRoot
     {
         gw.Only[typeof(PairDeviceDialog)] = PairDeviceDialog.PageMembers;
         // A pick in the family list. arg: {"index": -1 for the box's
-        // family, 0 Wii, 1 DualShock 3, 2 Move and Navigation}.
+        // family, 0 Wii, 1 DualShock 3, 2 Move and Navigation, 3 Serial
+        // Controller}.
         Add(gw, typeof(PairDeviceDialog), "PickFamily", (o, a, _) =>
             ((PairDeviceDialog)o).PickFamily(a.ValueKind == System.Text.Json.JsonValueKind.Object
                 && a.TryGetProperty("index", out var i) && i.TryGetInt32(out int n) ? n : int.MinValue));
@@ -142,8 +143,22 @@ public sealed partial class PageRoot
         Add(gw, typeof(PairDeviceDialog), "Pair_Click", (o, _, _) => ((PairDeviceDialog)o).PressPair());
         // Cancel or Done (39-41), and Escape. No arg.
         Add(gw, typeof(PairDeviceDialog), "Dismiss_Click", (o, _, _) => ((PairDeviceDialog)o).PressDismiss());
-        // The family's reset (61). arg: {"tag": "Family"}.
+        // The family's reset (61). arg: {"tag": "Family"}. The serial port's
+        // and its controller's (106 and 114). arg: {"tag": "SerialPort"} or
+        // {"tag": "SerialController"}.
         Add(gw, typeof(PairDeviceDialog), "ResetSetting_Click", (o, a, _) =>
             ((PairDeviceDialog)o).PressReset(StringOf(a, "tag")));
+        // The serial port list opened (104). No arg.
+        Add(gw, typeof(PairDeviceDialog), "PortCombo_DropDownOpened", (o, _, _) => ((PairDeviceDialog)o).OpenPorts());
+        // A pick in it. arg: {"name": a line of SerialPorts}.
+        Add(gw, typeof(PairDeviceDialog), "PickPort", (o, a, _) => ((PairDeviceDialog)o).PickPort(StringOf(a, "name")));
+        // A pick in the controller list. arg: {"index": a line of SerialNames}.
+        Add(gw, typeof(PairDeviceDialog), "PickController", (o, a, _) =>
+            ((PairDeviceDialog)o).PickController(a.ValueKind == System.Text.Json.JsonValueKind.Object
+                && a.TryGetProperty("index", out var i) && i.TryGetInt32(out int n) ? n : -1));
+        // An added serial controller's Remove (183-185). arg: {"tag": its
+        // line of SerialAddedNames}.
+        Add(gw, typeof(PairDeviceDialog), "SerialRemove_Click", (o, a, _) =>
+            ((PairDeviceDialog)o).PressSerialRemove(StringOf(a, "tag")));
     }
 }

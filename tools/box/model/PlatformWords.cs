@@ -164,6 +164,10 @@ internal static class PlatformWords
             "and press its PS button to connect over Bluetooth.",
         ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes this device into the controller " +
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
+        // The serial family's paragraph, which names Windows (Strings.resx
+        // 4647).
+        ["SerialPair_Instructions"] = "This device cannot tell which controller is on a COM port. Pick the port and the controller, then add " +
+            "it. PadForge opens that port from then on.",
         ["Ds3Pair_Step_Radio"] = "Reading this device\u2019s Bluetooth radio\u2026",
         ["Ds3Pair_Step_Write"] = "Writing this device\u2019s Bluetooth address into the controller\u2026",
         // Drive Keyboard Screens' label and switch (Strings.resx 6014 and

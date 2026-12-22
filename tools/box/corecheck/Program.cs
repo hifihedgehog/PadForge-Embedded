@@ -90,6 +90,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
         if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
+        if (args.Length > 3 && args[0] == "--serial") return SerialCheck.Dialog(args);
         if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
         if (args.Length < 1)
         {

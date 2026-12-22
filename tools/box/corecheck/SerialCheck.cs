@@ -6,9 +6,19 @@
 // and uploads a picture of one frame and one of three, printing each one's
 // length and CRC-32. tools/linux-probe/flydigi-screen.py answers at the
 // port's other end and prints the same of what came in.
+//
+// CoreCheck --serial SDL_LIBRARY SECONDS CONTROLLER: a serial controller
+// added through PadForge's Pair dialog, as the page adds one
+// (model/PairDevice.Serial.cs). It picks the family and CONTROLLER, a name of
+// the dialog's list, presses Add on the first port, and hands the list to
+// SDL as MainWindow does (MainWindow.xaml.cs 817-821). Then it reads the
+// controller for SECONDS as PadForge reads a device (SdlDeviceWrapper) and
+// prints each state, presses Remove, and says whether SDL let it go.
 using PadForge.Common.Input;
 using PadForge.Common.Input.Flydigi;
+using PadForge.Engine;
 using PadForge.Engine.Flydigi;
+using SDL3;
 
 static class SerialCheck
 {
@@ -38,6 +48,61 @@ static class SerialCheck
             Console.WriteLine("SENT to " + at.ToString("X8") + " in " + clock.ElapsedMilliseconds + " ms");
         }
         return 0;
+    }
+
+    internal static int Dialog(string[] args)
+    {
+        string sdl = Path.GetFullPath(args[1]), wanted = args[3];
+        double seconds = double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
+        BoxModel.BoxCore.Prepare(sdl, Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so"), Console.WriteLine);
+        if (!SDL.SDL_Init(SDL.SDL_INIT_JOYSTICK | SDL.SDL_INIT_GAMEPAD)) return 1;
+        var settings = new PadForge.ViewModels.SettingsViewModel();
+        settings.SerialControllersChanged += (_, _) => InputManager.ApplySerialControllers(settings.SerialControllers);
+        var dialog = new PadForge.Views.PairDeviceDialog(settings);
+        dialog.PickFamily(3);
+        Console.WriteLine("DIALOG " + dialog.TitleText + " | " + dialog.InstructionsTextText + " | rows " + dialog.SerialPickersShown);
+        Console.WriteLine("PORTS " + dialog.SerialPorts.Replace("\n", " / ") + " | picked " + dialog.SerialPort);
+        Console.WriteLine("CONTROLLERS " + dialog.SerialNames.Split('\n').Length + " | button " + dialog.PairContent + " " + dialog.PairEnabled);
+        dialog.PickController(Array.IndexOf(dialog.SerialNames.Split('\n'), wanted));
+        dialog.PressPair();
+        Console.WriteLine("ADDED " + dialog.StatusTextText + " | " + dialog.SerialAddedShown + " " + dialog.SerialAddedNames);
+        if (settings.SerialControllers.Count != 1) return 1;
+        string key = settings.SerialControllers[0].Port;
+
+        bool Present(out uint id)
+        {
+            SDL.SDL_UpdateJoysticks();
+            id = SDL.SDL_GetJoysticks().FirstOrDefault(j => SDL.SDL_GetJoystickPathForID(j) == key);
+            return id != 0;
+        }
+        SdlDeviceWrapper pad = null;
+        string was = null;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.Elapsed.TotalSeconds < seconds)
+        {
+            bool here = Present(out uint id);
+            if (pad == null && here)
+            {
+                pad = new SdlDeviceWrapper();
+                Console.WriteLine("OPENED " + pad.Open(id) + " " + pad.Name + " | axes " + pad.NumAxes + " buttons " + pad.NumButtons
+                    + " hats " + pad.NumHats + " gamepad " + pad.IsGameController + " | path is the port's key " + (pad.DevicePath == key));
+            }
+            if (pad?.GetCurrentState() is { } state)
+            {
+                string now = "axes " + string.Join(" ", state.Axis.Take(6)) + " buttons "
+                    + string.Join(" ", Enumerable.Range(0, state.Buttons.Length).Where(b => state.Buttons[b]));
+                if (now != was) Console.WriteLine("STATE " + now);
+                was = now;
+            }
+            Thread.Sleep(1);
+        }
+        dialog.PressSerialRemove(dialog.SerialAddedNames);
+        for (int i = 0; i < 100 && Present(out _); i++) Thread.Sleep(10);
+        Console.WriteLine("REMOVED list " + settings.SerialControllers.Count + " | panel " + dialog.SerialAddedShown + " | SDL still has it "
+            + Present(out _));
+        pad?.Dispose();
+        SDL.SDL_Quit();
+        return pad == null ? 1 : 0;
     }
 
     // A frame with every byte value in it, under the screen's four-byte head.
