@@ -67,7 +67,18 @@
         if (!r) throw new Error("no row " + label);
         return r;
     }
+    // A fold that is still opening moves the rows below it, so the click
+    // waits until the part has stood still for 200 ms.
+    async function atRest(el, what) {
+        var was = "", since = 0;
+        await B.waitFor(function () {
+            var r = el.getBoundingClientRect(), now = r.left + "," + r.top;
+            if (now !== was) { was = now; since = Date.now(); }
+            return Date.now() - since > 200;
+        }, 5000, what + " to stop moving");
+    }
     async function realClick(el, what) {
+        await atRest(el, what);
         B.reachable(el, what);
         var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
         await B.mouse("mouseMoved", x, y, 0);
