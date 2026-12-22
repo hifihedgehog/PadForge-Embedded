@@ -2,12 +2,14 @@
 // cdpMouse binding, as list-edges.js does for the stock lists. The menu is
 // the pad page's More menu (pages/pad.js openMore), which holds the mouse
 // while it is open (pad-kit.js holdMouse). A left or right press outside
-// closes it and a middle press closes nothing, and the rest of each press
-// reaches nothing on the page (pad-kit.js swallowRest and
-// BoxUI.restOfPress, after MenuBase.cs 151-180 and 806-823). A right
-// press on an item, released there, runs it, and what comes after that
-// release reaches nothing either. The press after each reaches the page
-// whole. The run makes slot 1 as Add a
+// closes it and a middle press closes nothing, and the rest of a left or a
+// middle press reaches nothing on the page (pad-kit.js swallowRest and
+// BoxUI.restOfPress, after MenuBase.cs 151-180 and 806-823). After a right
+// press the menu has let the mouse go (MenuBase.cs 862-865), so its release
+// reaches the page and raises the context menu of what is under the pointer
+// (PopupControlService.cs 190-210). A right press on an item, released
+// there, runs it, and what comes after that release reaches nothing. The
+// press after each reaches the page whole. The run makes slot 1 as Add a
 // Controller's Xbox tile does when the box lists no slot (MainWindow.xaml.cs
 // 6264-6281), and deletes it at the end, whatever happened before. It
 // writes nothing else to the box. The notes give event kinds, counts and
@@ -133,15 +135,17 @@
         await next(at, "left press");
         out.notes.push("the press after it reached the page whole: " + order.join(" "));
 
-        // A right press outside: the menu closes, and nothing of the press,
-        // its context menu included, reaches the page.
+        // A right press outside: the menu closes. The press reaches nothing,
+        // and its release and the context menu reach the page. The browser
+        // raises no mouseup, since the page canceled the pointerdown.
         B.step("a right press outside");
         await openMenu("for the right press");
         fresh();
         await press(at, "right", 2);
         if (popup() || more().getAttribute("aria-expanded") !== "false") throw new Error("the More menu stayed open after a right press outside it");
-        if (!none()) throw new Error("the right press outside reached the page: " + tally() + ", heard " + order.join(" "));
-        out.notes.push("right press outside: the menu closed, the page heard nothing, the browser raised " + order.join(" "));
+        if (reached.pointerdown || reached.mousedown || reached.click || reached.pointerup !== 1 || reached.contextmenu !== 1)
+            throw new Error("the right press outside, whose release alone should reach the page: " + tally() + ", heard " + order.join(" "));
+        out.notes.push("right press outside: the menu closed, the page heard " + reachedOrder.join(" ") + ", the browser raised " + order.join(" "));
         await next(at, "right press");
         out.notes.push("the press after it reached the page whole: " + order.join(" "));
 

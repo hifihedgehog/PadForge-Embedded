@@ -3485,6 +3485,15 @@
         menu.close();
     }
 
+    // Whether the page's last press or key was a press, which tells the
+    // pointer's context menu from the keyboard's. The window hears each
+    // first, so a press that went to a menu or a popup it closed counts
+    // (pad-kit.js holdMouse). The event does not tell them apart: Edge
+    // names the keyboard's a mouse's too.
+    var pointing = false;
+    global.addEventListener("pointerdown", function () { pointing = true; }, true);
+    global.addEventListener("keydown", function () { pointing = false; }, true);
+
     // A tab's button, the template's RadioButton (PadPage.xaml 3026-3095),
     // made once for its ShiftLayerInfo. fillTab writes what the template
     // binds each time the head is drawn, and the button reads its mask
@@ -3500,17 +3509,10 @@
         // The tab's menu (3066-3094) opens at the pointer when a press
         // raised it, and centered on the tab when the keyboard did, by
         // Shift+F10 or the Menu key, as WPF tells the two apart
-        // (PopupControlService.cs 1006-1015). A press on the tab marks it,
-        // and a key on it clears the mark, since the keyboard raises the
-        // menu on the tab that holds the focus, after a key there.
-        var pressed = false;
-        b.addEventListener("pointerdown", function () { pressed = true; });
-        b.addEventListener("keydown", function () { pressed = false; });
+        // (PopupControlService.cs 1006-1015).
         b.addEventListener("contextmenu", function (e) {
             e.preventDefault();
-            var at = pressed ? { x: e.clientX, y: e.clientY } : "center";
-            pressed = false;
-            layerMenu(b.pmMask, b, at);
+            layerMenu(b.pmMask, b, pointing ? { x: e.clientX, y: e.clientY } : "center");
         });
         // On the page a right press leaves the keyboard with the control that
         // held it, and the menu gives it back there when it goes. PadForge's
