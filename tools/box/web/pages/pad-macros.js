@@ -2679,13 +2679,17 @@
     function variableRow(src, macro, v, i, parent) {
         var row = el("div", "macros-var", null, parent);
         el("span", "macros-var-letter", letter(i), row);
+        // Script Value stands among them only where the box offers scripts
+        // (S.outsidePrograms). A variable that holds it, from a PC's profile,
+        // shows an empty source.
+        var scripts = S.outsidePrograms();
         row.appendChild(itemsCombo(src, v, "Source", [
             { text: SW.Macro_InputDevice, value: "InputDevice" },
             { text: SW.Macro_OutputController, value: "OutputController" },
             { text: SW.Macro_GameTelemetry, value: "GameTelemetry" },
             { text: SW.Macro_ScriptValue, value: "ScriptValue" },
             { text: SW.Macro_DeviceConnection, value: "DeviceConnection" }
-        ], { minWidth: 140, label: SW.Macro_Source, cls: "macros-var-pick" }));
+        ].filter(function (x) { return scripts || x.value !== "ScriptValue"; }), { minWidth: 140, label: SW.Macro_Source, cls: "macros-var-pick" }));
         var parts = [];
         function varReset(member, words) {
             var b = K.settingReset(src, v, "ResetSettingCommand", words, member);
@@ -2708,7 +2712,7 @@
             varReset("TelemetryChannel", SW.Macro_GameTelemetry)
         ]);
         // A value a program sets by name (14145-14156).
-        only("ScriptValue", [
+        if (scripts) only("ScriptValue", [
             scriptValueName(src, v),
             varReset("ScriptValue", SW.Macro_ScriptValue)
         ]);

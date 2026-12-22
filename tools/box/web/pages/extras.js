@@ -318,7 +318,8 @@
     //
     // Automation (520-526 and 3109-3571) and Plugins (527-533 and 3572-3962)
     // each have their page in a file of its own (pages/extras-automation.js
-    // and pages/extras-plugins.js).
+    // and pages/extras-plugins.js). Automation shows only where the box
+    // offers outside programs (S.outsidePrograms).
     //
     // The On Screen group (473-515) is left out whole. The Overlays
     // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
@@ -379,11 +380,14 @@
             key: "Automation", group: "Programs", symbol: "SettingsCogMultiple24", title: W.Extras_Automation_Title,
             line: W.Extras_Tile_Automation, switchLabel: W.Extras_Automation_Switch,
             on: "EnableAutomation", status: "AutomationStatus",
+            offered: function () { return S.outsidePrograms(); },
             page: function (m, x) { return S.automationPage(m, x); }
         }
     ];
-    // Home's Extras in Use tiles read the catalog (home.js, extrasOf).
+    // The extras the box offers, which Home's Extras in Use tiles read too
+    // (home.js, extrasOf). extras-plugins.js joins the catalog as it loads.
     S.extrasCatalog = EXTRAS;
+    S.extrasOffered = function () { return EXTRAS.filter(function (x) { return !x.offered || x.offered(); }); };
     var GROUPS = [
         { key: "Play", words: W.Extras_Group_Play },
         { key: "Send", words: W.Extras_Group_Send },
@@ -432,7 +436,7 @@
         m.catalog = catalog(m);
         m.column.appendChild(m.catalog);
         m.pages = {};
-        EXTRAS.forEach(function (x) {
+        S.extrasOffered().forEach(function (x) {
             var p = x.page(m, x);
             p.hidden = true;
             m.pages[x.key] = p;
@@ -517,9 +521,10 @@
         // counts (home.js, extrasOf), since the box leaves some out. A left
         // out extra whose switch is on, as the Overlays' is by default,
         // counts on neither page.
+        var offered = S.extrasOffered();
         function counted() {
-            var on = String(EXTRAS.filter(function (x) { return m.vm[x.on] === true; }).length);
-            var total = String(EXTRAS.length), f = W.Extras_OnCount_Format, at = f.indexOf("{0}");
+            var on = String(offered.filter(function (x) { return m.vm[x.on] === true; }).length);
+            var total = String(offered.length), f = W.Extras_OnCount_Format, at = f.indexOf("{0}");
             function place(t) { return t.split("{1}").join(total); }
             count.textContent = "";
             count.appendChild(document.createTextNode(place(at < 0 ? f : f.substring(0, at))));
@@ -527,10 +532,10 @@
             count.appendChild(document.createTextNode(place(at < 0 ? "" : f.substring(at + 3))));
             count.setAttribute("aria-label", place(f.split("{0}").join(on)));
         }
-        m.src.watch(m.vm, EXTRAS.map(function (x) { return x.on; }), counted);
+        m.src.watch(m.vm, offered.map(function (x) { return x.on; }), counted);
         counted();
         GROUPS.forEach(function (g) {
-            var extras = EXTRAS.filter(function (x) { return x.group === g.key; });
+            var extras = offered.filter(function (x) { return x.group === g.key; });
             if (!extras.length) return;
             view.appendChild(S.h("h2", "ex-section-title", g.words));
             var grid = S.h("div", "ex-tiles");

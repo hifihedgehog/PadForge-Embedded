@@ -1358,6 +1358,20 @@
     // The connected mark (MainWindow.xaml 132-168) stands between the pill
     // and Full Screen and is shell/automation.js's.
 
+    // Whether the box offers outside programs, scripts and assistants
+    // (OffersOutsidePrograms, model/OutsidePrograms.cs). It does so
+    // for its tests alone: the box otherwise
+    // leaves them out, since scripts do not apply to a device of its own. The
+    // page draws their parts only when it does: Automation among the extras
+    // (extras.js and home.js), Profiles' External Control (profiles.js),
+    // Details' Script ID and the controls' names for scripts (devices.js),
+    // and a macro variable's Script Value (pad-macros.js). The connected mark
+    // and the question card show for a program alone.
+    Shell.outsidePrograms = function () {
+        var r = rootOf();
+        return !!r && r.OffersOutsidePrograms === true;
+    };
+
     // Full Screen (FullScreenBtn, MainWindow.xaml 168-210, and its click,
     // MainWindow.xaml.cs 6840-6882): the title bar's fourth button, 40 by
     // 32, 10 under the bar's top, after the pill. It is clear at rest and

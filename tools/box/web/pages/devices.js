@@ -2261,7 +2261,8 @@
         // names (2335-2337), and the device's controls by the names scripts
         // use (2350-2353, DeviceRowViewModel.ScriptId.cs 20-47), which the
         // hint names for a device whose readout is the card's body (2333).
-        // One with neither shows no More (2338-2344).
+        // One with neither shows no More (2338-2344). The names show only
+        // where the box offers scripts (S.outsidePrograms).
         t.more = S.h("div");
         t.more.setAttribute("data-ui", "MoreRow");
         t.more.setAttribute("data-state-key", "Devices.TestInputs.More");
@@ -2895,7 +2896,7 @@
         }
         drawRaw(m, vm, t);
         // TestMore (2331-2346).
-        var named = r.HasScriptControlNames === true;
+        var named = S.outsidePrograms() && r.HasScriptControlNames === true;
         t.more.hidden = !gamepad && !named;
         t.names.hidden = !named;
         setText(t.names, str(r.ScriptControlNames));
@@ -3719,7 +3720,8 @@
         c.sdlGuid = detailRow(stack, W.Devices_Detail_SdlGuid);
         // Script ID (2980-2998), the name a script finds the device by, the
         // same in every run (DeviceRowViewModel.ScriptId.cs 13-16), with
-        // the note Copy leaves after it and Copy at the row's end.
+        // the note Copy leaves after it and Copy at the row's end. It shows
+        // only where the box offers scripts (S.outsidePrograms).
         c.scriptId = detailRow(stack, W.Devices_ScriptId);
         c.scriptId.row.classList.add("dv-detail-script");
         c.scriptIdText = S.h("span");
@@ -3810,6 +3812,7 @@
         detailText(c.revision, r.ProductRevision);
         setText(c.appGuid.value, str(r.InstanceGuid));
         detailText(c.sdlGuid, r.SdlGuid);
+        c.scriptId.row.hidden = !S.outsidePrograms();
         setText(c.scriptIdText, str(r.ScriptId));
         setText(c.scriptIdNote, str(r.ScriptIdNote));
         c.scriptCopy.disabled = !hasCommand(r, "CopyScriptIdCommand");

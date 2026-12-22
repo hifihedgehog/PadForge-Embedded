@@ -124,11 +124,13 @@
         B.step("the Extras catalog");
         location.hash = "#/extras";
         var catalog = function () { return q("#page-extras .ex-catalog"); };
-        await B.waitFor(function () { return shows(catalog()) && qa("#page-extras .ex-tile").length === 8; }, 20000, "the Extras catalog");
+        // Automation's tile stands only where the box offers outside programs.
+        var PAGES = ["WebController", "HeadTracking", "GameTelemetry", "TwitchChat", "RemoteLink", "MotionServer", "Automation", "Plugins"]
+            .filter(function (k) { return k !== "Automation" || window.BoxShell.outsidePrograms(); });
+        await B.waitFor(function () { return shows(catalog()) && qa("#page-extras .ex-tile").length === PAGES.length; }, 20000, "the Extras catalog");
         await B.sleep(800);
         scan("the Extras catalog", catalog());
         expect("Remote Link's tile reads the box's words", holds(q('#page-extras .ex-tile[data-key="RemoteLink"]'), "Drive the virtual controllers on a PC."));
-        var PAGES = ["WebController", "HeadTracking", "GameTelemetry", "TwitchChat", "RemoteLink", "MotionServer", "Automation", "Plugins"];
         for (var i = 0; i < PAGES.length; i++) {
             var key = PAGES[i];
             B.step(key + "'s page");
@@ -145,7 +147,7 @@
             B.click(q(".ex-crumb-link", page()), key + "'s crumb");
             await B.waitFor(function () { return shows(catalog()) && !shows(page()); }, 8000, "the catalog after " + key + "'s page");
         }
-        out.records.push({ line: 75, check: "the Extras catalog and its eight pages hold no text, tooltip, label or placeholder calling the box a PC, Remote Link's tile and Twitch Chat's note read the box's words, and the Motion Server's hint names the address the page was opened at" });
+        out.records.push({ line: 75, check: "the Extras catalog and its " + PAGES.length + " pages hold no text, tooltip, label or placeholder calling the box a PC, Remote Link's tile and Twitch Chat's note read the box's words, and the Motion Server's hint names the address the page was opened at" });
 
         // -- Settings, then the whole page --
         B.step("Settings");

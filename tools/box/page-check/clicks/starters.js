@@ -32,13 +32,6 @@
     function items() { var s = settings(); return list(s && s.ProfileItems); }
     function words(n) { return n ? n.textContent : null; }
     function tiles() { return Array.prototype.slice.call(document.querySelectorAll(".pr-starters .pr-starter")); }
-    async function realClick(el, what) {
-        B.reachable(el, what);
-        var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-        await B.mouse("mouseMoved", x, y, 0);
-        await B.mouse("mousePressed", x, y, 1);
-        await B.mouse("mouseReleased", x, y, 0);
-    }
 
     // A profile's delete, through its card's menu and the confirm, as
     // clicks/profile-dialog.js deletes its own.
@@ -92,9 +85,15 @@
         // -- A click, and a second within the double-click time --
         B.step("a click");
         var heard = B.asks(["StarterTile_Click"]);
+        // Both clicks go out at once. The new profile's card moves the tiles
+        // down, and a second click sent after that would land on whatever
+        // moved under the pointer.
         var tile = tiles()[0];
-        await realClick(tile, "the first tile");
-        await realClick(tile, "the first tile again");
+        B.reachable(tile, "the first tile");
+        var r = tile.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        await B.mouse("mouseMoved", x, y, 0);
+        await Promise.all([B.mouse("mousePressed", x, y, 1), B.mouse("mouseReleased", x, y, 0),
+            B.mouse("mousePressed", x, y, 1), B.mouse("mouseReleased", x, y, 0)]);
         await B.waitFor(function () { return items().length === before.length + 1; }, 8000, "the starter's profile");
         await B.sleep(1500);
         heard.stop();

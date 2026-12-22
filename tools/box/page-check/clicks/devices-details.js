@@ -184,7 +184,8 @@
         }
         var want = [true, true, true, row.HasVidPid === true, row.HasLink === true, row.HasBattery === true,
             !!text(row.HidHideInstancePath), !!text(row.DossierConnectionPath), !!text(row.SerialNumber),
-            !!text(row.FirmwareVersion), !!text(row.ProductRevision), true, !!text(row.SdlGuid), true];
+            !!text(row.FirmwareVersion), !!text(row.ProductRevision), true, !!text(row.SdlGuid),
+            window.BoxShell.outsidePrograms()]; // Script ID, where the box offers scripts
         for (var j = 0; j < rows.length; j++)
             if (shown(rows[j]) !== want[j]) return "the " + KEYS[j] + " row (" + j + ") is " + (shown(rows[j]) ? "shown" : "hidden");
         var v = rows.map(function (r) { return r.querySelector(".dv-detail-value"); });

@@ -203,7 +203,7 @@
     // extras.js draws none of the
     // seven.
     function extrasOf(engine) {
-        var catalog = S.extrasCatalog || [];
+        var catalog = S.extrasOffered ? S.extrasOffered() : [];
         var on = catalog.filter(function (x) { return engine[x.on] === true; });
         return {
             live: engine.IsEngineOn === true,

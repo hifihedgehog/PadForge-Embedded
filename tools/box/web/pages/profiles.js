@@ -2802,8 +2802,10 @@
         // cannot apply on a box: it switches by the game
         // in front on the PC.
         if (s && s.$id !== undefined) box.appendChild(shortcutsCard(Kit, src, s));
+        // External Control works through Automation, so it shows only where
+        // the box offers outside programs (S.outsidePrograms).
         var engine = root && root.Live && root.Live.Engine;
-        if (engine && engine.$id !== undefined && engine.AutomationAllowsLine !== undefined) box.appendChild(externalCard(Kit, src, engine));
+        if (S.outsidePrograms() && engine && engine.$id !== undefined && engine.AutomationAllowsLine !== undefined) box.appendChild(externalCard(Kit, src, engine));
         if (UI && UI.upgrade) UI.upgrade(box);
         layoutWays();
     }

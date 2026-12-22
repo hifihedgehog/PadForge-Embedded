@@ -128,7 +128,8 @@
         B.step("More");
         var more = card.querySelector(".more-row");
         if (!more) throw new Error("no More row");
-        var hint = more.querySelector(".fold-hint"), scripted = pick.HasScriptControlNames === true;
+        // The names show only where the box offers scripts (shell.js, outsidePrograms).
+        var hint = more.querySelector(".fold-hint"), scripted = window.BoxShell.outsidePrograms() && pick.HasScriptControlNames === true;
         if (!gamepad && !scripted) {
             if (shown(more)) throw new Error("More shows for a device with nothing under it");
         } else {
@@ -202,7 +203,8 @@
             if (!pick.ScriptControlNames || names.textContent !== pick.ScriptControlNames) throw new Error("the names scripts use are not the box's");
             out.records.push({ line: 2350, check: "the device's controls by the names scripts use stand under More as ScriptControlNames" });
         }
-        out.notes.push("the names scripts use are " + (scripted ? "shown" : "hidden, since the device has none"));
+        out.notes.push("the names scripts use are " + (scripted ? "shown"
+            : window.BoxShell.outsidePrograms() ? "hidden, since the device has none" : "hidden, since the box offers no scripts"));
         // The card in view for the run's last picture.
         card.scrollIntoView({ block: "start" });
         await B.sleep(300);
