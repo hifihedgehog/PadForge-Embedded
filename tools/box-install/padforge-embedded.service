@@ -43,6 +43,11 @@ CacheDirectory=padforge-embedded
 # udevadm settle waits for that queue to empty, and a timeout does not
 # stop the box.
 ExecStartPre=-/usr/bin/udevadm settle --timeout=30
+# The processor keeps its full speed. The kernel's usual policy, ondemand,
+# lowers the clock between the input loop's short passes, and on a Raspberry
+# Pi 400 a pass with two controllers then took 290 microseconds in place of
+# 187. A board whose kernel has no such policy starts without it.
+ExecStartPre=+-/bin/sh -c 'echo performance | tee /sys/devices/system/cpu/cpufreq/policy*/scaling_governor > /dev/null'
 # --setup-socket names the setup helper's socket. The page's setup routes
 # ask the helper whether its access point is up, and answer without the
 # access code only then (model/PageServer.cs). With no helper, every route
