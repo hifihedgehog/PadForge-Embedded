@@ -7,10 +7,9 @@
 //
 // Your Plugins (3808-3890), Add a Plugin (3892-3903) and More (3905-3958),
 // which holds the plugin kit and a plugin's log, are left out. A plugin of
-// another maker's is a Windows program that adds its devices over a Windows
-// named pipe (Services/Plugins/PluginLauncher.cs and
-// Services/Automation/AutomationPipe.cs), and the box runs no Windows
-// program and serves no such pipe.
+// another maker's is a program that PadForge starts in a Windows job
+// (Services/Plugins/PluginLauncher.cs), a script's through the interpreter
+// that Windows' registry names (PluginPrograms.cs), and the box starts none.
 //
 // pages/extras.js holds the catalog this extra joins and the parts every
 // extra's page shares (BoxShell.extrasParts).
