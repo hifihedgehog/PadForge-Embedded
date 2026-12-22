@@ -3469,6 +3469,24 @@
     "parts": [
       {
         "first": 1,
+        "last": 1073
+      },
+      {
+        "text": "            // The box lists its hidraw nodes, where SetupAPI lists none (shims/BoxHidDevices.cs).\n            try\n            {\n                foreach (string devPath in BoxHidDevices.NodePaths())\n                {"
+      },
+      {
+        "first": 1095,
+        "last": 1104
+      },
+      {
+        "text": "                }"
+      },
+      {
+        "first": 1108,
+        "last": 1109
+      },
+      {
+        "first": 1111,
         "last": 1723
       },
       {
@@ -3488,6 +3506,19 @@
     ],
     "check": {
       "1": "using System;",
+      "1071": "internal static List<string> FindHidPaths(ushort vid, ushort pid)",
+      "1073": "var found = new List<string>();",
+      "1074": "HidD_GetHidGuid(out Guid hidGuid);",
+      "1094": "string devPath = Marshal.PtrToStringUni(detail + 4);",
+      "1095": "if (string.IsNullOrEmpty(devPath)) continue;",
+      "1096": "IntPtr h = CreateFileW(devPath, 0, SHARE_RW, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);",
+      "1104": "finally { CloseHandle(h); }",
+      "1105": "}",
+      "1107": "}",
+      "1108": "}",
+      "1109": "catch { /* enumeration failure -> what we have, sink falls back to failing open */ }",
+      "1110": "finally { SetupDiDestroyDeviceInfoList(set); }",
+      "1111": "return found;",
       "1700": "if (s.Family == Family.Steam2026)",
       "1702": "// Transport split by PID, each half owner-verified on",
       "1723": "// used to make).",

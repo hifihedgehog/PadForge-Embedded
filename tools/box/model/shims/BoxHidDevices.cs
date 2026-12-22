@@ -8,7 +8,9 @@
 // first found no collection and the second no container. model/lines.json
 // puts PresentPaths in place of the SetupAPI walk, InterfaceNumberOf in place
 // of the "&mi_" read for a hidraw node, and ContainerOf ahead of the cfgmgr32
-// lookup. Everything else in both files is PadForge's.
+// lookup. HapticToneService looks for the two halves of a Joy-Con pair with
+// a SetupAPI walk of its own (HapticToneService.cs 1071-1112), and NodePaths
+// takes that one's place. Everything else in the three files is PadForge's.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -57,21 +59,8 @@ namespace PadForge.Common.Input
         /// thread (PeripheralOutputHost.cs 591-618).</para></summary>
         internal static List<string> PresentPaths()
         {
-            var nodes = new List<(int Number, string Name)>();
-            try
-            {
-                if (!Directory.Exists(HidrawClass)) return new List<string>();
-                foreach (string entry in Directory.EnumerateFileSystemEntries(HidrawClass))
-                {
-                    string name = Path.GetFileName(entry);
-                    if (BoundaryHidWrite.IsHidrawPath("/dev/" + name)
-                        && int.TryParse(name.AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out int number))
-                        nodes.Add((number, name));
-                }
-            }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
-            nodes.Sort((a, b) => a.Number.CompareTo(b.Number));
+            var nodes = Nodes();
+            if (nodes == null) return null;
 
             var paths = new List<string>(nodes.Count);
             var here = new HashSet<string>(StringComparer.Ordinal);
@@ -109,6 +98,41 @@ namespace PadForge.Common.Input
             Forget(mine, here);
             if (moved) HidCollectionRuntime.InvalidateCache();
             return paths;
+        }
+
+        /// <summary>The same paths with nothing kept between two lists, for a
+        /// caller that keeps nothing by path and asks each node its IDs anew
+        /// at every list, as HapticToneService.FindHidPaths does. PresentPaths
+        /// would leave a reused path out of one of its lists. Empty when the
+        /// list could not be read, as FindHidPaths is when SetupAPI's walk
+        /// fails (1076).</summary>
+        internal static List<string> NodePaths()
+        {
+            var paths = new List<string>();
+            foreach (var (_, name) in Nodes() ?? new List<(int, string)>()) paths.Add("/dev/" + name);
+            return paths;
+        }
+
+        /// <summary>Every hidraw node's number and name in the order of the
+        /// numbers, or null when the class folder could not be read.</summary>
+        static List<(int Number, string Name)> Nodes()
+        {
+            var nodes = new List<(int Number, string Name)>();
+            try
+            {
+                if (!Directory.Exists(HidrawClass)) return nodes;
+                foreach (string entry in Directory.EnumerateFileSystemEntries(HidrawClass))
+                {
+                    string name = Path.GetFileName(entry);
+                    if (BoundaryHidWrite.IsHidrawPath("/dev/" + name)
+                        && int.TryParse(name.AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+                        nodes.Add((number, name));
+                }
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            nodes.Sort((a, b) => a.Number.CompareTo(b.Number));
+            return nodes;
         }
 
         /// <summary>The class link of each node in the last list made on any
