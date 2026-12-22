@@ -62,6 +62,7 @@ enum {
     ATT_READ_BY_GROUP = 0x10,
     ATT_WRITE = 0x12,
     ATT_NOTIFICATION = 0x1B,
+    ATT_LAST_RESPONSE = 0x19,
     ATT_INDICATION = 0x1D,
     ATT_CONFIRMATION = 0x1E,
     ATT_WRITE_COMMAND = 0x52,
@@ -180,7 +181,7 @@ static bool send_packet(SDL_BLEGATTDevice *device, unsigned int link, const Uint
     while (device->up && device->link == link) {
         if (send(device->fd, packet, (size_t)length, MSG_DONTWAIT | MSG_NOSIGNAL) == length)
             return true;
-        if ((errno != EAGAIN && errno != EINTR) || SDL_GetTicks() >= end || canceled(cancel))
+        if ((errno != EAGAIN && errno != EINTR) || ble_ticks() >= end || canceled(cancel))
             return false;
         SDL_WaitConditionTimeout(device->changed, device->lock, 2);
     }
@@ -226,7 +227,7 @@ static void take_packet(SDL_BLEGATTDevice *device, int fd, const Uint8 *packet, 
         }
         for (int i = 0; i < count; i++)
             now[i].call(now[i].userdata, now[i].index, &packet[3], (size_t)(length - 3));
-    } else if (kind & 1) {
+    } else if ((kind & 1) && kind <= ATT_LAST_RESPONSE) {
         SDL_LockMutex(device->lock);
         if (device->owed) {
             device->owed = false;
@@ -237,7 +238,7 @@ static void take_packet(SDL_BLEGATTDevice *device, int fd, const Uint8 *packet, 
         }
         SDL_BroadcastCondition(device->changed);
         SDL_UnlockMutex(device->lock);
-    } else if (!(kind & ATT_COMMAND_FLAG) && kind != ATT_CONFIRMATION) {
+    } else if (!(kind & (ATT_COMMAND_FLAG | 1)) && kind != ATT_CONFIRMATION) {
         answer_peer(fd, packet, length);
     }
 }
@@ -272,7 +273,7 @@ static bool given_up(SDL_BLEGATTDevice *device, bool again, SDL_AtomicInt *cance
 static int connect_socket(SDL_BLEGATTDevice *device, bool again, Uint64 end, SDL_AtomicInt *cancel)
 {
     bool asked = false;
-    while (!given_up(device, again, cancel) && SDL_GetTicks() < end) {
+    while (!given_up(device, again, cancel) && ble_ticks() < end) {
         struct ble_peer peer;
         struct sockaddr_l2 from = { AF_BLUETOOTH, 0, { 0 }, SDL_Swap16LE(CID_ATT), BDADDR_LE_PUBLIC };
         struct sockaddr_l2 to = { AF_BLUETOOTH, 0, { 0 }, SDL_Swap16LE(CID_ATT), BDADDR_LE_PUBLIC };
@@ -307,7 +308,7 @@ static int connect_socket(SDL_BLEGATTDevice *device, bool again, Uint64 end, SDL
         while (error == EINPROGRESS || error == EAGAIN || error == EINTR) {
             struct pollfd wait = { fd, POLLOUT, 0 };
             socklen_t size = sizeof(error);
-            if (given_up(device, again, cancel) || SDL_GetTicks() >= end) {
+            if (given_up(device, again, cancel) || ble_ticks() >= end) {
                 close(fd);
                 return -1;
             }
@@ -348,10 +349,10 @@ static bool bring_up(SDL_BLEGATTDevice *device, bool again, Uint64 end, SDL_Atom
         return false;
 
     put16(&ask[1], MTU_ASKED);
-    end = SDL_GetTicks() + REQUEST_MS;
+    end = ble_ticks() + REQUEST_MS;
     if (send(fd, ask, sizeof(ask), MSG_NOSIGNAL) != sizeof(ask))
         length = -1;
-    while (length >= 0 && SDL_GetTicks() < end && !given_up(device, again, cancel)) {
+    while (length >= 0 && ble_ticks() < end && !given_up(device, again, cancel)) {
         length = read_packet(fd, packet, sizeof(packet), SLICE_MS);
         if (length >= 3 && packet[0] == ATT_MTU_RESPONSE) {
             mtu = SDL_clamp(get16(&packet[1]), MTU_DEFAULT, MTU_ASKED);
@@ -472,7 +473,7 @@ static void let_go(SDL_BLEGATTDevice *device)
    out, with *ended set to why. Under the lock. */
 static bool wait_change(SDL_BLEGATTDevice *device, Uint64 end, SDL_AtomicInt *cancel, int *ended)
 {
-    Uint64 now = SDL_GetTicks();
+    Uint64 now = ble_ticks();
     if (canceled(cancel)) {
         (*ended) = LINK_CANCELED;
         return false;
@@ -490,7 +491,7 @@ static bool wait_change(SDL_BLEGATTDevice *device, Uint64 end, SDL_AtomicInt *ca
 static int request(SDL_BLEGATTDevice *device, unsigned int link, const Uint8 *packet, int size, Uint8 *answer, int *length,
                    SDL_AtomicInt *cancel)
 {
-    const Uint64 end = SDL_GetTicks() + REQUEST_MS;
+    const Uint64 end = ble_ticks() + REQUEST_MS;
     int ended = LINK_DOWN;
 
     SDL_LockMutex(device->lock);
@@ -706,7 +707,7 @@ static int write_handle(SDL_BLEGATTDevice *device, unsigned int link, Uint16 han
     if (response)
         return request(device, link, packet, (int)length + 3, NULL, NULL, cancel);
     SDL_LockMutex(device->lock);
-    if (send_packet(device, link, packet, (int)length + 3, SDL_GetTicks() + REQUEST_MS, cancel))
+    if (send_packet(device, link, packet, (int)length + 3, ble_ticks() + REQUEST_MS, cancel))
         ended = 0;
     else if (device->up && device->link == link)
         ended = canceled(cancel) ? LINK_CANCELED : LINK_LATE;
@@ -783,7 +784,7 @@ SDL_BLEGATTDevice *SDL_BLEGATT_OpenDevice(Uint64 address, SDL_AtomicInt *cancel)
     links = device;
     SDL_UnlockSpinlock(&links_lock);
 
-    if (bring_up(device, false, SDL_GetTicks() + OPEN_MS, cancel)) {
+    if (bring_up(device, false, ble_ticks() + OPEN_MS, cancel)) {
         SDL_Thread *thread = SDL_CreateThread(read_link, "BLE link", device);
         if (thread) {
             SDL_DetachThread(thread);
@@ -856,8 +857,8 @@ SDL_BLEGATTService *SDL_BLEGATT_FindService(SDL_BLEGATTDevice3 *device3, const s
 
 /* Windows asks the link for a connection interval of its own here. On the box
    the interval is the one the kernel gives every LE link, which the image
-   sets for controllers (box-install/install.sh), and a program without the
-   right to configure the radio cannot ask for another. */
+   sets for controllers (box-install/padforge-embedded-bluez.conf), and a
+   program without the right to configure the radio cannot ask for another. */
 void SDL_BLEGATT_RequestThroughput(SDL_BLEGATTDevice *device)
 {
     (void)device;

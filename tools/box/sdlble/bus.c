@@ -69,6 +69,12 @@ extern void sd_bus_error_free(sd_bus_error *error);
 
 #define RETRY_MS 2000        /* a bus or a search that failed is tried again */
 #define CALL_MS 5000
+/* The search runs in turns. The radio reports a device that advertises the
+   same thing over and over once in each search, so a controller that comes
+   back is heard at the next one. How much of the radio a search takes is
+   bluetoothd's own setting (box-install/padforge-embedded-bluez.conf). */
+#define SEARCH_MS 3000
+#define REST_MS 1000
 
 struct adapter {
     struct adapter *next;
@@ -105,7 +111,7 @@ static int wake_pipe[2] = { -1, -1 };
 /* The thread's own */
 static sd_bus *bus;
 static char *searching;           /* the adapter whose search runs for the reader */
-static Uint64 next_try;
+static Uint64 turn;               /* when that search ends, or the next one may start */
 
 static void wake(void)
 {
@@ -508,7 +514,7 @@ static int on_owner(sd_bus_message *m, void *userdata, sd_bus_error *error)
         sd_bus_message_read_basic(m, 's', &after) <= 0)
         return 0;
     forget_objects();
-    next_try = 0;
+    turn = 0;
     if (*after)
         read_objects();
     return 0;
@@ -533,12 +539,12 @@ static bool start_search(const char *path)
     return started;
 }
 
-/* Starts and stops the reader's search. The thread runs it after every turn. */
+/* Starts and stops the reader's search. The thread runs it after every wake. */
 static void tend_search(void)
 {
-    Uint64 now = SDL_GetTicks();
+    Uint64 now = ble_ticks();
     char *path = NULL;
-    bool live = false;
+    bool live = false, elsewhere = false;
 
     SDL_LockMutex(lock);
     struct adapter *adapter = powered_adapter();
@@ -547,6 +553,10 @@ static void tend_search(void)
     if (searching) {
         struct adapter *in = adapter_at(searching);
         live = in && in->powered && in->searching;
+    } else {
+        /* A search of another program's, such as the Pair dialog's, brings
+           every device to all that listen */
+        elsewhere = adapter && adapter->searching;
     }
     SDL_UnlockMutex(lock);
 
@@ -554,14 +564,15 @@ static void tend_search(void)
         /* The radio went off, or BlueZ ended the search */
         SDL_free(searching);
         searching = NULL;
+        turn = now + REST_MS;
     }
-    if (searching && (!path || SDL_strcmp(path, searching) != 0)) {
+    if (searching && (!path || SDL_strcmp(path, searching) != 0 || now >= turn)) {
         sd_bus_call_method(bus, BLUEZ, searching, ADAPTER, "StopDiscovery", NULL, NULL, "");
         SDL_free(searching);
         searching = NULL;
-        next_try = 0;
+        turn = path ? now + REST_MS : now;
     }
-    if (!searching && path && now >= next_try) {
+    if (!searching && path && !elsewhere && now >= turn) {
         if (start_search(path)) {
             searching = path;
             path = NULL;
@@ -570,11 +581,19 @@ static void tend_search(void)
             if (in)
                 in->searching = true;
             SDL_UnlockMutex(lock);
+            turn = now + SEARCH_MS;
         } else {
-            next_try = now + RETRY_MS;
+            turn = now + RETRY_MS;
         }
     }
     SDL_free(path);
+}
+
+/* How long the thread may sleep before its search has something to do */
+static int until_turn(void)
+{
+    Uint64 now = ble_ticks();
+    return turn > now ? (int)SDL_min(turn - now, RETRY_MS) : RETRY_MS;
 }
 
 /* A device BlueZ holds connected advertises nothing. That is one the user
@@ -644,12 +663,12 @@ static int SDLCALL run_bus(void *unused)
         wait[1].fd = sd_bus_get_fd(bus);
         wait[1].events = (short)sd_bus_get_events(bus);
         sd_bus_get_timeout(bus, &due);
-        int milliseconds = due == 0 ? 0 : RETRY_MS;
+        int milliseconds = due == 0 ? 0 : until_turn();
         if (due != 0 && due != UINT64_MAX) {
             struct timespec clock;
             clock_gettime(CLOCK_MONOTONIC, &clock);
             uint64_t now = (uint64_t)clock.tv_sec * 1000000 + (uint64_t)clock.tv_nsec / 1000;
-            milliseconds = due <= now ? 0 : (int)SDL_min((due - now) / 1000 + 1, RETRY_MS);
+            milliseconds = due <= now ? 0 : (int)SDL_min((due - now) / 1000 + 1, (uint64_t)milliseconds);
         }
         if (poll(wait, 2, milliseconds) > 0 && wait[0].revents) {
             while (read(wake_pipe[0], bytes, sizeof(bytes)) > 0) {
@@ -778,7 +797,7 @@ static bool call_device(Uint64 address, bool remove, const char *member, int mil
 {
     char *path = NULL, *above = NULL;
     sd_bus *own = NULL;
-    Uint64 end = SDL_GetTicks() + milliseconds;
+    Uint64 end = ble_ticks() + milliseconds;
     SDL_zerop(answer);
     if (!lock)
         return false;
@@ -795,7 +814,7 @@ static bool call_device(Uint64 address, bool remove, const char *member, int mil
         sd_bus_set_method_call_timeout(own, (uint64_t)milliseconds * 1000);
         int sent = remove ? sd_bus_call_method_async(own, NULL, BLUEZ, above, ADAPTER, member, on_answer, answer, "o", path)
                           : sd_bus_call_method_async(own, NULL, BLUEZ, path, DEVICE, member, on_answer, answer, "");
-        while (sent >= 0 && !answer->in && SDL_GetTicks() < end && !(cancel && SDL_GetAtomicInt(cancel))) {
+        while (sent >= 0 && !answer->in && ble_ticks() < end && !(cancel && SDL_GetAtomicInt(cancel))) {
             int done = sd_bus_process(own, NULL);
             if (done < 0)
                 break;

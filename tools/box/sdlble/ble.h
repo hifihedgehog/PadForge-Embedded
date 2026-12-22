@@ -27,6 +27,10 @@ struct ble_peer {
     bool connected;
 };
 
+/* events.c. Milliseconds on the system's clock. SDL's own starts again from 0
+   when PadForge starts SDL again, and these threads run on. */
+Uint64 ble_ticks(void);
+
 /* bus.c */
 bool ble_bus_peer(Uint64 address, struct ble_peer *peer);
 void ble_bus_quiet(bool quiet);   /* no search while a link is being made */
