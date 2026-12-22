@@ -10495,7 +10495,7 @@
         "last": 76
       },
       {
-        "text": "            // 77-78, with no window to stand beside: the page draws the card\n            // over any of its pages (AutomationDialogs.cs).\n            _requestCard = new Views.AutomationRequestCard(_viewModel.Dashboard.AutomationRequests, () => IntPtr.Zero);\n            _viewModel.Dashboard.AutomationRequestCard = _requestCard;"
+        "text": "            // 77-78, with no window to stand beside: the page draws the card\n            // over any of its pages (AutomationDialogs.cs).\n            _requestCard = new Views.AutomationRequestCard(_viewModel.Dashboard.AutomationRequests, () => IntPtr.Zero);\n            _viewModel.Dashboard.AutomationRequestCard = _requestCard;\n            // The switch held off, ahead of the handler at 97-102\n            // (OutsidePrograms.cs).\n            KeepOutsideProgramsOut();"
       },
       {
         "first": 79,
