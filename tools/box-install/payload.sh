@@ -159,7 +159,10 @@ for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
 done
 echo "$rgc" > "$p/src/raw-gadget/VERSION"
+# The page's own files alone: its README and its folder of tools are for
+# working on it, and the box serves neither.
 git -C "$pages" archive "$pagecommit" tools/box/web | tar -x -C "$p" --strip-components=2
+rm -rf "$p/web/README.md" "$p/web/tools"
 cp "$C/pf/PadForge.App/WebAssets/css/padforge.css" "$C/pf/PadForge.App/WebAssets/css/layout_view.css" "$p/web/css/"
 cp "$C/pf/PadForge.App/WebAssets/js/layout_view.js" "$p/web/js/"
 # The Aurebesh font PadForge draws Galactic Basic in (TextFaces.cs,
