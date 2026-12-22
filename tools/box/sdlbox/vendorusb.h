@@ -34,7 +34,7 @@ struct vendor_driver
     uint16_t in_size, out_size; /* their packet sizes, or 0 for any */
     int reads;                 /* reads kept out at once, VENDOR_READS at most */
     int bulk_read;             /* the bytes a read of a bulk endpoint takes, or 0 for one packet */
-    uint64_t read_for;         /* a read out this long ends with what it holds, or 0 to wait */
+    uint64_t read_for;         /* a read out this long ends with what it holds, or 0 to wait. With reads 1 alone */
 
     size_t state; /* the size of the driver's own state */
 
