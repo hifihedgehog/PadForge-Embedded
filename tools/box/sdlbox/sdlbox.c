@@ -8,7 +8,10 @@
    SDL_Init, SDL_Quit, SDL_UpdateJoysticks and SDL_PumpEvents run the
    layer's readers beside SDL (sdlbox.h), and SDL_GetJoystickPath and
    SDL_GetJoystickPathForID give the device path of a reader's pad, since
-   SDL's virtual joystick has none.
+   SDL's virtual joystick has none. SDL_Init and SDL_Quit also hand
+   Microsoft's wired Xbox pads to SDL's own driver and back, and
+   SDL_GetJoystickFirmwareVersion fills in a version that driver did not see
+   (gip.c).
 
    SDL_GetHapticFeatures leaves out SDL_HAPTIC_LEFTRIGHT for a device that
    lists SDL_HAPTIC_CONSTANT. Linux adds rumble to any device that lists
@@ -198,11 +201,17 @@ EXPORT bool SDL_Init(uint32_t flags)
     static bool (*real)(uint32_t);
     if (!real)
         real = sdl_call("SDL_Init");
+    if (!real)
+        return false;
     /* guncon.c reads the GunCon 2, and says why. */
     SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_HIDAPI_GUNCON, "0", SDL_HINT_OVERRIDE);
-    if (!real || !real(flags))
-        return false;
-    if ((flags & (SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) && !__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
+    bool first = (flags & (SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) && !__atomic_load_n(&running, __ATOMIC_ACQUIRE);
+    if (first)
+        gip_start();
+    bool started = real(flags);
+    if (first)
+        gip_settle();
+    if (started && first) {
         icade_start();
         usio_start();
         vendorusb_start();
@@ -213,7 +222,7 @@ EXPORT bool SDL_Init(uint32_t flags)
         guncon_start();
         __atomic_store_n(&running, 1, __ATOMIC_RELEASE);
     }
-    return true;
+    return started;
 }
 
 EXPORT void SDL_Quit(void)
@@ -221,7 +230,8 @@ EXPORT void SDL_Quit(void)
     static void (*real)(void);
     if (!real)
         real = sdl_call("SDL_Quit");
-    if (__atomic_exchange_n(&running, 0, __ATOMIC_ACQ_REL)) {
+    bool ran = __atomic_exchange_n(&running, 0, __ATOMIC_ACQ_REL);
+    if (ran) {
         icade_stop();
         usio_stop();
         vendorusb_stop();
@@ -233,6 +243,8 @@ EXPORT void SDL_Quit(void)
     }
     if (real)
         real();
+    if (ran)
+        gip_settle();
 }
 
 static void look(void)
@@ -285,6 +297,17 @@ EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
         real = sdl_call("SDL_GetJoystickPath");
     const char *path = joystick ? pad_path(SDL_GetJoystickID(joystick)) : NULL;
     return path ? path : real ? real(joystick) : NULL;
+}
+
+/* SDL_GetJoystickFirmwareVersion (SDL_joystick.h 940), or what gip.c knows
+   of a pad that SDL has no version for. */
+EXPORT uint16_t SDL_GetJoystickFirmwareVersion(SDL_Joystick *joystick)
+{
+    static uint16_t (*real)(SDL_Joystick *);
+    if (!real)
+        real = sdl_call("SDL_GetJoystickFirmwareVersion");
+    uint16_t version = real ? real(joystick) : 0;
+    return version ? version : gip_version(joystick);
 }
 
 /* SDL_GetHapticFeatures (SDL_haptic.h 1171): SDL's own answer less

@@ -299,9 +299,10 @@ static class CoreCheck
     /// sample lines first. Then the slot gets motor values as PadForge's
     /// test rumble writes them, into VibrationStates
     /// (InputManager.Step5.VirtualDevices.cs 322-324), and the port reports
-    /// its link down as the bridge's reset line does. The slot's two motor
-    /// values and its final ones must read zero for 4.5 s, with nothing
-    /// plugged out and the slot's virtual controller kept. A second Xbox
+    /// its link down as the bridge's reset line does. The slot's four motor
+    /// values, the triggers' among them, and its final ones must read zero
+    /// for 4.5 s, with nothing plugged out and the slot's virtual controller
+    /// kept. A second Xbox
     /// slot is then added and the two swapped, which moves the port's
     /// controller to the second slot's pad (RerouteVirtualControllersForReorder,
     /// RetargetToPad): the stop must set that pad's values to zero and leave
@@ -434,26 +435,29 @@ static class CoreCheck
     /// <summary>One stop: <paramref name="pad"/>'s motors set (unless
     /// <paramref name="set"/> is false) and <paramref name="other"/>'s set
     /// to other values, the port's link reported down, then 18 reads 250 ms
-    /// apart. Holds when every read finds the pad's two motor values and its
-    /// final ones at zero, the other pad's values kept, no plug or unplug,
-    /// and the pad's virtual controller the same object.</summary>
+    /// apart. Holds when every read finds the pad's four motor values and
+    /// its final ones at zero, the other pad's values kept, no plug or
+    /// unplug, and the pad's virtual controller the same object.</summary>
     static bool StopHolds(BoxModel.BoxCore core, InputManager engine, CheckGadget gadget, int pad, int other,
         string name, bool set = true)
     {
         static string Motors(PadForge.Engine.Vibration v) =>
-            v == null ? "null" : v.LeftMotorSpeed.ToString("X4") + "/" + v.RightMotorSpeed.ToString("X4");
+            v == null ? "null" : v.LeftMotorSpeed.ToString("X4") + "/" + v.RightMotorSpeed.ToString("X4")
+                + " triggers " + v.LeftTriggerMotorSpeed.ToString("X4") + "/" + v.RightTriggerMotorSpeed.ToString("X4");
+        static void Set(PadForge.Engine.Vibration v, ushort left, ushort right, ushort leftTrigger, ushort rightTrigger)
+        {
+            v.LeftMotorSpeed = left;
+            v.RightMotorSpeed = right;
+            v.LeftTriggerMotorSpeed = leftTrigger;
+            v.RightTriggerMotorSpeed = rightTrigger;
+        }
+        static bool Are(PadForge.Engine.Vibration v, ushort left, ushort right, ushort leftTrigger, ushort rightTrigger) =>
+            v.LeftMotorSpeed == left && v.RightMotorSpeed == right
+                && v.LeftTriggerMotorSpeed == leftTrigger && v.RightTriggerMotorSpeed == rightTrigger;
         var raw = engine.VibrationStates;
         var final = engine.FinalVibrationStates;
-        if (set)
-        {
-            raw[pad].LeftMotorSpeed = 0x4040;
-            raw[pad].RightMotorSpeed = 0xC0C0;
-        }
-        if (other >= 0)
-        {
-            raw[other].LeftMotorSpeed = 0x2020;
-            raw[other].RightMotorSpeed = 0x6060;
-        }
+        if (set) Set(raw[pad], 0x4040, 0xC0C0, 0x3030, 0x9090);
+        if (other >= 0) Set(raw[other], 0x2020, 0x6060, 0x1010, 0x5050);
         core.Pump(TimeSpan.FromMilliseconds(600));
         Console.WriteLine("MOTORSTOP " + name + ", before: pad " + pad + " raw " + Motors(raw[pad]) + " final " + Motors(final[pad])
             + (other >= 0 ? " | pad " + other + " raw " + Motors(raw[other]) + " final " + Motors(final[other]) : "") + " at " + Now());
@@ -464,9 +468,8 @@ static class CoreCheck
         for (int i = 0; i < 18; i++)
         {
             core.Pump(TimeSpan.FromMilliseconds(250));
-            bool zero = raw[pad].LeftMotorSpeed == 0 && raw[pad].RightMotorSpeed == 0
-                && final[pad].LeftMotorSpeed == 0 && final[pad].RightMotorSpeed == 0;
-            bool kept = other < 0 || (raw[other].LeftMotorSpeed == 0x2020 && raw[other].RightMotorSpeed == 0x6060);
+            bool zero = Are(raw[pad], 0, 0, 0, 0) && Are(final[pad], 0, 0, 0, 0);
+            bool kept = other < 0 || Are(raw[other], 0x2020, 0x6060, 0x1010, 0x5050);
             if (zero && kept) continue;
             held = false;
             Console.WriteLine("MOTORSTOP " + name + ", read " + (i + 1) + ": pad " + pad + " raw " + Motors(raw[pad]) + " final "
@@ -477,11 +480,7 @@ static class CoreCheck
         Console.WriteLine("MOTORSTOP " + name + ", after 4.5 s: pad " + pad + " raw " + Motors(raw[pad]) + " final " + Motors(final[pad])
             + (other >= 0 ? " | pad " + other + " raw " + Motors(raw[other]) : "") + " | plugs " + gadget.Plugs + " unplugs "
             + gadget.Unplugs + (held && quiet ? "" : " WRONG") + " at " + Now());
-        if (other >= 0)
-        {
-            raw[other].LeftMotorSpeed = 0;
-            raw[other].RightMotorSpeed = 0;
-        }
+        if (other >= 0) Set(raw[other], 0, 0, 0, 0);
         return held && quiet;
     }
 

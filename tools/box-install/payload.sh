@@ -114,7 +114,7 @@ cp "$inputs/vosk/libvosk.so" "$p/app/libvosk.so"
 # The decoder of AAC, M4A and WMA sound files, there for the same reason
 # (model/shims/BoundaryAudioFiles.cs).
 cp "$inputs/ffmpeg/libboxsound.so" "$p/app/libboxsound.so"
-for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
+for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules padforge-embedded-pads.rules dkms.conf \
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
     padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
@@ -127,7 +127,7 @@ git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
 # The box's layer over SDL with its readers, and the fork's protocol sources
 # they are built around. Three of the headers are included from the folder
 # above their reader's or beside it, as in the fork.
-for f in sdlbox.c sdlbox.h icade.c usio.c guncon.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c; do
+for f in sdlbox.c sdlbox.h icade.c usio.c gip.c guncon.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
 for f in windows/SDL_icade_proto.{c,h} hidapi/SDL_hidapi_{usio,guncon,konami_p3io,konami_p4io,ergodex,chmfp,tacx,trackir}_proto.{c,h} \

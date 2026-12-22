@@ -288,6 +288,7 @@ fi
 printf 'raw_gadget\nuinput\n' > /etc/modules-load.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-modprobe.conf" /etc/modprobe.d/padforge-embedded.conf
 install -m 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
+install -m 0644 "$here/padforge-embedded-pads.rules" /etc/udev/rules.d/49-padforge-embedded.rules
 # A keyboard plugged into the box acts on nothing on the box, which has no
 # screen and gives its keys to PadForge alone. SysRq goes off. Ctrl+Alt+Delete
 # starts no reboot: ctrl-alt-del.target is masked, and so is the forced reboot

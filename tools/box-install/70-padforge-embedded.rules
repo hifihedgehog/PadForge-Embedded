@@ -72,6 +72,11 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:584200:
 # dummy_hcd.0. That node stays closed, or SDL would take the box's own Xbox
 # 360 pad from the board that reads it.
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", DEVPATH=="/devices/platform/dummy_hcd.0/*", GROUP:="root", MODE:="0664"
+# Microsoft's wired Xbox One, Elite and Series pads, which SDL's own driver
+# reads through libusb (sdlbox/gip.c). Any other maker's stays with the
+# kernel's xpad, and so does the pad the box presents to itself on a test
+# board's loopback, dummy_hcd.0.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="02d1|02dd|02e3|02ea|0b00|0b12", DEVPATH!="/devices/platform/dummy_hcd.0/*", GROUP="_padforge", MODE="0660"
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
 KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"

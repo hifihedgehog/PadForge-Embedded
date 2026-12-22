@@ -51,6 +51,7 @@ SDL_Joystick *SDL_GetJoystickFromID(SDL_JoystickID id);
 SDL_JoystickID SDL_GetJoystickID(SDL_Joystick *joystick);
 uint16_t SDL_GetJoystickVendor(SDL_Joystick *joystick);
 uint16_t SDL_GetJoystickProduct(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickProductVersion(SDL_Joystick *joystick);
 void SDL_LockJoysticks(void);
 void SDL_UnlockJoysticks(void);
 
@@ -79,8 +80,11 @@ bool SDL_SetHintWithPriority(const char *name, const char *value, int priority);
 #define SDL_HINT_JOYSTICK_HIDAPI_GUNCON "SDL_JOYSTICK_HIDAPI_GUNCON"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO "SDL_JOYSTICK_HIDAPI_USIO"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO_LAYOUT "SDL_JOYSTICK_HIDAPI_USIO_LAYOUT"
+#define SDL_HINT_HIDAPI_LIBUSB_WHITELIST "SDL_HIDAPI_LIBUSB_WHITELIST" /* 1278 */
+#define SDL_HINT_JOYSTICK_HIDAPI_GIP "SDL_JOYSTICK_HIDAPI_GIP"         /* 3824 */
 typedef void (*SDL_HintCallback)(void *userdata, const char *name, const char *old_value, const char *new_value);
 const char *SDL_GetHint(const char *name);
+bool SDL_SetHint(const char *name, const char *value); /* 6589 */
 bool SDL_GetHintBoolean(const char *name, bool default_value);
 bool SDL_AddHintCallback(const char *name, SDL_HintCallback callback, void *userdata);
 
@@ -160,5 +164,12 @@ void konami_stop(void);
 void guncon_start(void);
 void guncon_look(void);
 void guncon_stop(void);
+
+/* Microsoft's wired Xbox pads (gip.c). gip_start runs before SDL_Init, and
+   gip_settle after it and after SDL_Quit. gip_version is the firmware version
+   of a pad that SDL has none for, or 0. */
+void gip_start(void);
+void gip_settle(void);
+uint16_t gip_version(SDL_Joystick *joystick);
 
 #endif
