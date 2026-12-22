@@ -288,6 +288,10 @@ static void check_p5glove(const char *device, int interface)
             snprintf(what, sizeof what, "finger %d bent by %d", finger + 1, bends[i][0]);
             check(UNTIL(axes_are(j, a[0], a[1], a[2], a[3], a[4]) && none(j), 1000), what);
         }
+    /* The last packet of a report whose first ones an earlier reader took. */
+    fprintf(board, "send 55 55 55 55 55 55 55 55\n");
+    send_glove(0, 63, 0);
+    check(UNTIL(axes_are(j, 32767, -32768, -32768, -32768, -32768), 1000), "a report after the end of one that began before");
     for (int button = 0; button < 4; button++) {
         fprintf(board, "send 8");
         for (int i = 1; i < 24; i++)

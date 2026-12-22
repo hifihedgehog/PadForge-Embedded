@@ -20,12 +20,16 @@
    src/usb_hid_libusb.c 112), and the glove's descriptors give the rest. */
 #include "vendorusb.h"
 
+#include <string.h>
+
 #include "SDL_hidapi_p5glove_proto.h"
 
 struct glove
 {
     SDL_P5GloveState now;
     bool reported; /* a report has come */
+    uint8_t report[SDL_P5GLOVE_REPORT_LENGTH];
+    size_t length; /* how much of it is here */
 };
 
 static void glove_open(struct vendor_device *d, uint64_t now)
@@ -34,11 +38,26 @@ static void glove_open(struct vendor_device *d, uint64_t now)
     vendor_joystick(d, "P5 Glove", SDL_P5GLOVE_FINGERS, SDL_P5GLOVE_BUTTONS);
 }
 
+/* A read holds one packet, and a report can take more than one. The glove's
+   three reports are of one length and begin with their ID, 1, 3 or 8
+   (libp5glove, doc/usb-dump.txt 41). A packet that begins with anything else
+   is the rest of a report whose start an earlier reader took. */
 static void glove_read(struct vendor_device *d, const uint8_t *data, size_t length, uint64_t now)
 {
     struct glove *glove = d->state;
     (void)now;
-    if (SDL_P5Glove_DecodeReport(data, length, &glove->now))
+    if (!glove->length && data[0] != 1 && data[0] != 3 && data[0] != 8)
+        return;
+    if (length > sizeof glove->report - glove->length) {
+        glove->length = 0;
+        return;
+    }
+    memcpy(glove->report + glove->length, data, length);
+    glove->length += length;
+    if (glove->length < sizeof glove->report)
+        return;
+    glove->length = 0;
+    if (SDL_P5Glove_DecodeReport(glove->report, sizeof glove->report, &glove->now))
         glove->reported = true;
 }
 
@@ -62,7 +81,6 @@ const struct vendor_driver vendor_p5glove = {
     .interface = VENDOR_INTERFACE_OF_IN,
     .class = 3,
     .in = 0x81,
-    .report = SDL_P5GLOVE_REPORT_LENGTH,
     .reads = VENDOR_READS,
     .state = sizeof(struct glove),
     .open = glove_open,
