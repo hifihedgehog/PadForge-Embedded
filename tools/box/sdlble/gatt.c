@@ -65,6 +65,7 @@ enum {
     ATT_LAST_RESPONSE = 0x19,
     ATT_INDICATION = 0x1D,
     ATT_CONFIRMATION = 0x1E,
+    ATT_NOTIFICATIONS = 0x23,
     ATT_WRITE_COMMAND = 0x52,
     ATT_COMMAND_FLAG = 0x40
 };
@@ -206,27 +207,42 @@ static void answer_peer(int fd, const Uint8 *packet, int length)
     (void)!send(fd, answer, (size_t)size, MSG_DONTWAIT | MSG_NOSIGNAL);
 }
 
+/* Hands a value to those that registered its handle, with no lock held */
+static void take_value(SDL_BLEGATTDevice *device, Uint16 handle, const Uint8 *value, size_t length)
+{
+    struct registration now[4];
+    int count = 0;
+    SDL_LockMutex(device->lock);
+    for (struct registration *to = device->registrations; to && count < (int)SDL_arraysize(now); to = to->next) {
+        if (to->handle == handle && to->link == device->link)
+            now[count++] = *to;
+    }
+    SDL_UnlockMutex(device->lock);
+    for (int i = 0; i < count; i++)
+        now[i].call(now[i].userdata, now[i].index, value, length);
+}
+
 /* A packet that came in, on the thread that reads the link */
 static void take_packet(SDL_BLEGATTDevice *device, int fd, const Uint8 *packet, int length)
 {
     const Uint8 kind = packet[0];
     if (kind == ATT_NOTIFICATION || kind == ATT_INDICATION) {
-        struct registration now[4];
-        int count = 0;
         if (length < 3)
             return;
-        SDL_LockMutex(device->lock);
-        for (struct registration *to = device->registrations; to && count < (int)SDL_arraysize(now); to = to->next) {
-            if (to->handle == get16(&packet[1]) && to->link == device->link)
-                now[count++] = *to;
-        }
-        SDL_UnlockMutex(device->lock);
         if (kind == ATT_INDICATION) {
             const Uint8 confirm = ATT_CONFIRMATION;
             (void)!send(fd, &confirm, 1, MSG_DONTWAIT | MSG_NOSIGNAL);
         }
-        for (int i = 0; i < count; i++)
-            now[i].call(now[i].userdata, now[i].index, &packet[3], (size_t)(length - 3));
+        take_value(device, get16(&packet[1]), &packet[3], (size_t)(length - 3));
+    } else if (kind == ATT_NOTIFICATIONS) {
+        /* Each value with its handle and its length. BlueZ tells a device it
+           pairs with that it takes these (src/shared/gatt-client.c 2135), and
+           a device keeps that with the bond, for this reader's links too. */
+        for (int at = 1; at + 4 <= length;) {
+            const int size = SDL_min((int)get16(&packet[at + 2]), length - at - 4);
+            take_value(device, get16(&packet[at]), &packet[at + 4], (size_t)size);
+            at += 4 + size;
+        }
     } else if ((kind & 1) && kind <= ATT_LAST_RESPONSE) {
         SDL_LockMutex(device->lock);
         if (device->owed) {

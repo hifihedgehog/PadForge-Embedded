@@ -22,6 +22,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "joystick/ble/SDL_ble_devices.h"
 #include "joystick/windows/SDL_ble_gatt.h"
 
 typedef struct sd_bus sd_bus;
@@ -322,6 +323,20 @@ static void read_adapter(sd_bus_message *m, struct adapter *adapter)
     sd_bus_message_exit_container(m);
 }
 
+/* A Daydream answers a bonded host alone (SDL_BLE_PAIR_FIRST). Without a bond
+   the driver connects, ends, and leaves its address alone for 15 s, and for 5
+   minutes in the end (SDL_ble_session.h 45-46), also when the user pairs it
+   meanwhile. BlueZ knows of the bond before any link is made, so such a
+   device is handed on once it has one. The caller holds the lock. */
+static bool lacks_bond(const struct device *device)
+{
+    Uint8 variant;
+    if (device->peer.paired || SDL_GetHintBoolean(SDL_HINT_JOYSTICK_BLE_PAIRING, false))
+        return false;
+    int family = SDL_BLE_Match(SDL_BLE_Families, SDL_BLE_FAMILY_COUNT, NULL, &device->heard, &variant);
+    return family >= 0 && SDL_BLE_Families[family]->pairing == SDL_BLE_PAIR_FIRST;
+}
+
 /* Hands a device's advertisement to every listener, with no lock held */
 static void hand_on(const SDL_BLEAdvertisement *heard)
 {
@@ -368,7 +383,7 @@ static void read_object(sd_bus_message *m, const char *path)
                 device->next = devices;
                 devices = device;
             }
-            packet = device && read_device(m, device, true);
+            packet = device && read_device(m, device, true) && !lacks_bond(device);
             connected = device && device->peer.connected;
             if (device)
                 heard = device->heard;
@@ -452,7 +467,7 @@ static int on_changed(sd_bus_message *m, void *userdata, sd_bus_error *error)
     if (SDL_strcmp(interface, DEVICE) == 0) {
         struct device *device = device_at(path);
         if (device) {
-            packet = read_device(m, device, false) && !device->peer.connected;
+            packet = read_device(m, device, false) && !device->peer.connected && !lacks_bond(device);
             read_gone(m, device);
             heard = device->heard;
         }
@@ -605,7 +620,7 @@ static void hand_on_connected(void)
     bool wanted = wake_connected;
     wake_connected = false;
     for (struct device *device = devices; wanted && device && count < (int)SDL_arraysize(heard); device = device->next) {
-        if (device->peer.connected && !ble_linked(device->peer.address))
+        if (device->peer.connected && !ble_linked(device->peer.address) && !lacks_bond(device))
             heard[count++] = device->heard;
     }
     SDL_UnlockMutex(lock);
