@@ -242,9 +242,9 @@ namespace NAudio.Wave
         /// <summary>The frames kept, a second of sound.</summary>
         private const int KeptFrames = Rate;
 
-        /// <summary>Two of Windows' periods, the shortest buffer a capture
-        /// gets.</summary>
-        private const int LeastBufferMs = 20;
+        /// <summary>The shortest and the longest buffer a capture gets: two of
+        /// Windows' periods, and half of what is kept.</summary>
+        private const int LeastBufferMs = 20, MostBufferMs = 500;
 
         /// <summary>How long a busy device is tried again. The box's own look at
         /// a device opens it for a moment (AlsaEndpoints.Probe and
@@ -448,7 +448,7 @@ namespace NAudio.Wave
                 _rate = format.SampleRate;
                 _sampleBytes = format.BitsPerSample / 8;
                 _frameBytes = _channels * _sampleBytes;
-                BufferMs = Math.Max(bufferMs, LeastBufferMs);
+                BufferMs = Math.Clamp(bufferMs, LeastBufferMs, MostBufferMs);
                 int frames = Math.Max(1, (int)((long)_rate * BufferMs / 1000));
                 BufferBytes = frames * _frameBytes;
                 _taken = new int[((long)frames * Rate / _rate + 1) * input._channels];
