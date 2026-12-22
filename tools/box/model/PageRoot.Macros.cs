@@ -60,6 +60,24 @@ public sealed partial class PageRoot
             actions.Move(from, to);
             macro.SelectedAction = moved;
         });
+        // An input's remove in the trigger's line (InputChipRemove,
+        // PadPage.xaml 148-155), which runs the input's RemoveCommand.
+        // TriggerInputItems makes its items anew on every read
+        // (MacroItem.cs 1556-1611), so one goes to the page without an id
+        // and the page names it by its place in the list it was sent and
+        // its words. The box runs the command of the item that stands there
+        // now, and only while its words are still those, so a list that
+        // changed meanwhile loses nothing it should keep. arg:
+        // { "Index": n, "Label": text }.
+        Add(gw, typeof(MacroItem), "TriggerInputItems.Remove", (o, a, _) =>
+        {
+            if (a.ValueKind != JsonValueKind.Object
+                || !a.TryGetProperty("Index", out var i) || i.ValueKind != JsonValueKind.Number || !i.TryGetInt32(out int at)
+                || !a.TryGetProperty("Label", out var l) || l.ValueKind != JsonValueKind.String || at < 0)
+                return;
+            var item = ((MacroItem)o).TriggerInputItems.ElementAtOrDefault(at);
+            if (item != null && item.Label == l.GetString()) item.RemoveCommand.Execute(null);
+        });
         // Add from List (PadPage.xaml 13723-13754): a pick runs
         // MacroTriggerPick_SelectionChanged (PadPage.xaml.cs 3375-3392), and
         // these are its lines from 3382 on. Its list is the slot's
