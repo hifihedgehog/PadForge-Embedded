@@ -7456,6 +7456,32 @@
     "suffix": ""
   },
   {
+    "name": "DirectBackends.cs",
+    "source": "PadForge.App/Common/Input/Peripherals/DirectBackends.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 60
+      },
+      {
+        "text": "            // 61: the box finds the mice by their hidraw nodes and writes to\n            // those (shims/BoxTouchSense.cs).\n            Add(backends, OutputFamily.TouchSenseUnit, () => new TouchSenseBackend(null, BoxTouchSense.ChannelOf, BoxTouchSense.Find));"
+      },
+      {
+        "first": 62,
+        "last": 82
+      }
+    ],
+    "check": {
+      "4": "namespace PadForge.Common.Input.Peripherals",
+      "60": "// asks nothing of it.",
+      "61": "Add(backends, OutputFamily.TouchSenseUnit, () => new TouchSenseBackend());",
+      "63": "return backends;",
+      "81": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "AnalogKeyboardHid.cs",
     "source": "PadForge.App/Common/Input/AnalogKeyboardHid.cs",
     "parts": [

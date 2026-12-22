@@ -394,7 +394,6 @@ PadForge.App/Common/Input/Peripherals/AuraKeys.g.cs
 PadForge.App/Common/Input/Peripherals/AuraLights.cs
 PadForge.App/Common/Input/Peripherals/AuraSdk.cs
 PadForge.App/Common/Input/Peripherals/ChromaLayouts.cs
-PadForge.App/Common/Input/Peripherals/DirectBackends.cs
 PadForge.App/Common/Input/Peripherals/GameSenseLights.cs
 PadForge.App/Common/Input/Peripherals/HidppKeyMap.cs
 PadForge.App/Common/Input/Peripherals/IcueRoute.cs
