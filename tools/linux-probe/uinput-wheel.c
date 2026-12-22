@@ -334,8 +334,11 @@ static void emit(int type, int code, int value)
         perror("write");
 }
 
-/* What the trace keeps of a millisecond. */
+/* What the trace keeps of a millisecond, and the trace so far. */
 struct row { int ms, x, level; float degrees, speed; int spring, damper; int friction, playing; };
+static struct row *rows;
+static size_t kept;
+static struct timespec wall;
 
 static struct row look(int ms, int x)
 {
@@ -365,17 +368,14 @@ static int same(const struct row *a, const struct row *b)
 
 /* Runs the wheel that turns until the run's end. The clock drives it, so a
    late wake sends X late and leaves the motion right. */
-static void run_turning(int seconds, int most, const char *trace)
+static void run_turning(int seconds, int most, int tracing)
 {
     const int warm = 10000, middle = (most + 1) / 2;
     struct sched_param rt = { .sched_priority = 20 };
     struct pollfd p = { .fd = fd, .events = POLLIN };
-    struct timespec wall;
-    struct row *rows = trace ? malloc((size_t)seconds * 1000 * sizeof *rows) : NULL;
-    size_t kept = 0;
     long long start, next, late = 0;
     int last = middle;
-    if (trace && !rows) perror("no trace");
+    if (tracing && !(rows = malloc((size_t)seconds * 1000 * sizeof *rows))) perror("no trace");
     if (sched_setscheduler(0, SCHED_FIFO, &rt) < 0) perror("no real-time turn");
     clock_gettime(CLOCK_REALTIME, &wall);
     start = next = model_us = now_us();
@@ -410,19 +410,23 @@ static void run_turning(int seconds, int most, const char *trace)
         next += 1000;
     }
     printf("turned for %lld ms, the latest wake %lld us late, X at %d\n", (now_us() - start) / 1000, late, last);
-    if (rows) {
-        FILE *f = fopen(trace, "w");
-        if (!f) perror("trace");
-        else {
-            fprintf(f, "# start %lld ms ms x degrees speed level spring damper friction playing\n",
-                    (long long)wall.tv_sec * 1000 + wall.tv_nsec / 1000000);
-            for (size_t i = 0; i < kept; i++)
-                fprintf(f, "%d %d %.3f %.1f %d %d %d %d %d\n", rows[i].ms, rows[i].x, rows[i].degrees, rows[i].speed,
-                        rows[i].level, rows[i].spring, rows[i].damper, rows[i].friction, rows[i].playing);
-            fclose(f);
-        }
-        free(rows);
+}
+
+/* Written once the device is gone, since the box waits on an upload nobody
+   answers. */
+static void write_trace(const char *path)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) {
+        perror("trace");
+        return;
     }
+    fprintf(f, "# start %lld ms ms x degrees speed level spring damper friction playing\n",
+            (long long)wall.tv_sec * 1000 + wall.tv_nsec / 1000000);
+    for (size_t i = 0; i < kept; i++)
+        fprintf(f, "%d %d %.3f %.1f %d %d %d %d %d\n", rows[i].ms, rows[i].x, rows[i].degrees, rows[i].speed,
+                rows[i].level, rows[i].spring, rows[i].damper, rows[i].friction, rows[i].playing);
+    fclose(f);
 }
 
 int main(int argc, char **argv)
@@ -454,14 +458,15 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    if (seconds < 1 || !(most_torque > 0) || !(inertia > 0) || !(half_range > 0) || (bits && (bits < 8 || bits > 16))) {
+    if (seconds < 1 || !(most_torque > 0) || !(inertia > 0) || !(half_range > 0) || rest_friction < 0 || delay_ms < 0
+        || full_spring < 0 || full_damper < 0 || (bits && (!turns || bits < 8 || bits > 16))) {
         fprintf(stderr, "a number is out of range\n");
         return 2;
     }
     if (hold < -512) hold = -512;
     if (hold > 511) hold = 511;
     if (turns) sweep = hold = 0;
-    top = (1 << (bits ? bits : turns ? 16 : 10)) - 1;
+    top = (1 << (turns ? bits ? bits : 16 : 10)) - 1;
     fd = open("/dev/uinput", O_RDWR | O_NONBLOCK);
     if (fd < 0) {
         perror("open /dev/uinput");
@@ -513,7 +518,7 @@ int main(int argc, char **argv)
                most_torque, reverse ? " reversed" : "", inertia, rest_friction, delay_ms, full_spring, full_damper,
                half_range * 360.0 / M_PI, top);
     fflush(stdout);
-    if (turns) run_turning(seconds, top, trace);
+    if (turns) run_turning(seconds, top, trace != NULL);
     long long next = now_ms();
     for (int i = 0; !turns && i < seconds * 50 && !stop; i++) {
         serve();
@@ -528,6 +533,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < EFFECTS; i++) left_there += held[i].there, left_playing += held[i].playing;
     ioctl(fd, UI_DEV_DESTROY);
     close(fd);
+    if (rows) write_trace(trace);
     printf("down: %u uploads (%u constant, %u spring, %u damper, %u friction), %u erases, "
            "%u other force feedback events; constant level last %d, largest %d; "
            "spring coefficients last %d right, %d left; %d effects held at the end, %d playing\n",
