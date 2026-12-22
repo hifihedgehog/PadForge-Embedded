@@ -1343,6 +1343,10 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
                 var (ep, size, interval) = ReadInput(s, devid, ref seq, port);
                 if (ep >= 0 && ReadOn) ReadStick(s, devid, ref seq, ep, size, interval);
             }
+            else
+            {
+                ReadReportDescriptors(s, devid, ref seq, port);
+            }
             var hold = new byte[512];
             while (s.Receive(hold) > 0) { }
             Console.WriteLine("GADGET port " + port + " connection ended after " + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
@@ -1351,6 +1355,30 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
         {
             Console.WriteLine("GADGET port " + port + " " + e.GetType().Name + ": " + e.Message + " after "
                 + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
+        }
+    }
+
+    /// <summary>Each HID interface's report descriptor as a computer asks
+    /// for it: the configuration descriptor's HID descriptor gives the
+    /// length (HID 1.11, 6.2.1), and GET_DESCRIPTOR to the interface the
+    /// bytes (7.1.1). It prints them, to be held against the descriptor of
+    /// the device a preset was made from.</summary>
+    static void ReadReportDescriptors(Socket s, uint devid, ref uint seq, int port)
+    {
+        var head = Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x09, 0x00 }, 9, 0).Data;
+        int total = head.Length == 9 ? head[2] | head[3] << 8 : 0;
+        if (total < 9) return;
+        var config = Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, (byte)total, (byte)(total >> 8) }, total, 0).Data;
+        byte number = 0;
+        for (int i = 0; i + 8 < config.Length && config[i] >= 2; i += config[i])
+        {
+            if (config[i + 1] == 4) number = config[i + 2];
+            if (config[i + 1] != 0x21 || config[i] < 9) continue;
+            int length = config[i + 7] | config[i + 8] << 8;
+            var report = Transfer(s, devid, ref seq, 0, true,
+                new byte[] { 0x81, 0x06, 0x00, 0x22, number, 0x00, (byte)length, (byte)(length >> 8) }, length, 0);
+            Console.WriteLine("REPORT DESCRIPTOR port " + port + " interface " + number + " status " + report.Status + " length "
+                + report.Data.Length + " of " + length + " " + Convert.ToHexString(report.Data).ToLowerInvariant());
         }
     }
 
