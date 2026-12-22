@@ -6513,6 +6513,8 @@ static void update_key(uint8_t vk, int down)
    record, since the Engine reads a key by its virtual key
    (RawInputListener.cs 1993-2005).
 
+   The virtual key is the picked layout's (key_of).
+
    The keyboard hook decides first (SetWindowsHookExW), and an event it
    holds back sends no record and leaves the key state alone. The node still
    counts the key as held, so its break reaches the hook too. Returns
@@ -6520,11 +6522,47 @@ static void update_key(uint8_t vk, int down)
    drops. */
 static int pass_key(uint8_t vk, uint16_t scan, int down, uint32_t message);
 
+/* The keyboard layouts beside the US one, after ToUnicodeEx. NULL is the US
+   layout. */
+struct layout;
+static const struct layout *layout_picked(void);
+static const struct layout *layout_of(HANDLE handle);
+static HANDLE layout_handle(const struct layout *l);
+static int layout_scan(const struct layout *l, uint32_t scan, uint8_t *vk);
+static DWORD layout_unshifted(const struct layout *l, DWORD vk);
+static int layout_types(const struct layout *l, DWORD vk, const uint8_t *state, WCHAR *buf, int size, DWORD flags);
+
+/* The key a Linux key code is, with the virtual key the picked layout gives
+   it, as Windows gives a keyboard's keys the virtual keys of the layout in
+   use. A key that is down keeps the one it went down as, so a layout picked
+   meanwhile strands none. The US layout names no virtual key for Henkan and
+   Yen, so key_map leaves them out, and the Japanese one does. Their scan
+   codes are the ones SDL's table gives usages 0x8A and 0x89
+   (scancodes_windows.h). The vk is 0 for a code that is no key. */
+static struct key_entry key_of(const struct node *d, unsigned code)
+{
+    struct key_entry e = { 0 };
+    if (code >= 256)
+        return e;
+    e = key_map[code];
+    if (code == KEY_HENKAN)
+        e.scan = 0x79;
+    else if (code == KEY_YEN)
+        e.scan = 0x7D;
+    if (e.numpad)
+        return e;
+    if (d->held_vk[code])
+        e.vk = d->held_vk[code];
+    else
+        layout_scan(layout_picked(), e.scan, &e.vk);
+    return e;
+}
+
 static int key_event(struct node *d, unsigned code, int down)
 {
-    if (!d->keyboard || code >= 256 || !key_map[code].vk)
+    const struct key_entry key = key_of(d, code), *e = &key;
+    if (!d->keyboard || !e->vk)
         return 1;
-    const struct key_entry *e = &key_map[code];
     uint8_t vk = e->vk;
     uint32_t message = down ? WM_KEYDOWN : WM_KEYUP;
     if (vk == VK_LMENU || vk == VK_RMENU) {
@@ -6757,7 +6795,7 @@ static void resync(struct node *d)
         return;
     for (unsigned code = 1; code < 256; code++) {
         int now = (int)TEST_BIT(code, keys);
-        if (d->keyboard && key_map[code].vk && now != (d->held_vk[code] != 0) && key_event(d, code, now))
+        if (d->keyboard && key_of(d, code).vk && now != (d->held_vk[code] != 0) && key_event(d, code, now))
             forward(d, EV_KEY, (uint16_t)code, now);
     }
     if (d->mouse) {
@@ -6780,7 +6818,7 @@ static void resync(struct node *d)
         mouse_frame(d);
     }
     for (unsigned code = 0; code < KEY_CNT; code++) {
-        int hooked = d->keyboard && code < 256 && key_map[code].vk;
+        int hooked = d->keyboard && key_of(d, code).vk;
         for (size_t i = 0; d->mouse && i < MOUSE_BUTTONS && !hooked; i++)
             hooked = code == mouse_buttons[i].code;
         int now = (int)TEST_BIT(code, keys), was = (d->mirror_keys[code / 8] >> (code % 8)) & 1;
@@ -8605,11 +8643,11 @@ EXPORT DWORD GetDoubleClickTime(void)
     return 500;
 }
 
-/* GetKeyboardLayout: the US layout for every thread, 0x04090409, its
-   language in both halves as Wine forms a handle from a locale
-   (get_locale_kbd_layout, MAKELONG(lcid, lcid), dlls/win32u/input.c 1055-1073
-   at 2df1ee2). The box holds the US layout's tables only, so MapVirtualKeyExW
-   and ToUnicodeEx answer as that layout (below), and the handle says so. Wine
+/* GetKeyboardLayout: one layout for every thread, the one the box's user
+   picks for the computer (winshim_keyboard_layout, below), the US one unless
+   they do: 0x04090409, its language in both halves as Wine forms a handle
+   from a locale (get_locale_kbd_layout, MAKELONG(lcid, lcid),
+   dlls/win32u/input.c 1055-1073 at 2df1ee2). Wine
    reads the box's environment, LANG=C.UTF-8 and LANGUAGE=C under
    padforge-embedded.service, as the same language: "C" names no Windows
    locale, so the user locale falls back to English (United States)
@@ -8625,8 +8663,7 @@ EXPORT DWORD GetDoubleClickTime(void)
      477-497), the key picture's and the preview's (KeyLightsView.cs 283 and
      779, KBMPreviewView.xaml.cs 369, MapKeyLightsDialog.xaml.cs 100,
      MapKeyLightsViewModel.cs 124) and DirectInputKeys' import
-     (DirectInputKeys.cs 148-155) hand it to MapVirtualKeyExW, which answers
-     every layout as the US layout, so they answer as before.
+     (DirectInputKeys.cs 148-155) hand it to MapVirtualKeyExW.
    - The On-Screen Keyboard builds its layout from the foreground window's
      once it reads one (InputService.OnScreenKeyboard.cs 102-114,
      InputManager.OnScreenKeyboard.cs 838-840). The box has no foreground
@@ -8635,11 +8672,12 @@ EXPORT DWORD GetDoubleClickTime(void)
 EXPORT HANDLE GetKeyboardLayout(DWORD thread)
 {
     (void)thread;
-    return (HANDLE)(uintptr_t)0x04090409u;
+    return layout_handle(layout_picked());
 }
 
-/* MapVirtualKeyExW: with no input language on the box, every layout answers
-   as the US layout, as Wine answers a layout it has no tables for
+/* MapVirtualKeyExW: the layouts below ToUnicodeEx answer with their own keys
+   and characters, and any other as the US layout, as Wine answers a layout it
+   has no tables for
    (dlls/win32u/input.c 1210-1221 at Wine 11.15, which falls back to
    kbdus_tables, 397-407). The tables hold the facts of Microsoft's US layout
    (Windows-driver-samples 197ba21, input/layout/kbdus/kbdus.c 28-82, 84-129
@@ -8716,9 +8754,16 @@ static uint8_t us_key_at(uint32_t index)
     return index == 0x21D ? 0x13 : 0;
 }
 
+/* The same index on a layout. */
+static uint8_t key_at(const struct layout *l, uint32_t index)
+{
+    uint8_t vk;
+    return layout_scan(l, index, &vk) ? vk : us_key_at(index);
+}
+
 EXPORT DWORD MapVirtualKeyExW(DWORD code, DWORD type, HANDLE layout)
 {
-    (void)layout;
+    const struct layout *l = layout_of(layout);
     switch (type)
     {
     case 0:
@@ -8743,7 +8788,7 @@ EXPORT DWORD MapVirtualKeyExW(DWORD code, DWORD type, HANDLE layout)
         case 0x6E: code = 0x2E; break;
         }
         for (index = 0; index < 0x300; index++)
-            if (us_key_at(index) == code) break;
+            if (key_at(l, index) == code) break;
         if (index >= 0x300) index = 0;
         if (type == 0) return index >= 0x200 ? 0 : (index & 0xFF);
         return index >= 0x100 ? index + 0xDF00 : index;
@@ -8759,7 +8804,7 @@ EXPORT DWORD MapVirtualKeyExW(DWORD code, DWORD type, HANDLE layout)
         if ((code & 0xFF00) == 0xE000) code = 0x100 | (code & 0xFF);
         else if ((code & 0xFF00) == 0xE100) code = 0x200 | (code & 0xFF);
         else if (code > 0xFF) return 0;
-        vk = us_key_at(code);
+        vk = key_at(l, code);
         if (type == 1)
         {
             if (vk == 0xA0 || vk == 0xA1) vk = 0x10;
@@ -8771,15 +8816,15 @@ EXPORT DWORD MapVirtualKeyExW(DWORD code, DWORD type, HANDLE layout)
     case 2:
         if (code >= 0x100) return 0;
         if (code >= 'A' && code <= 'Z') return code;
-        return us_vk_to_char[code];
+        return l ? layout_unshifted(l, code) : us_vk_to_char[code];
     default:
         return 0;
     }
 }
 
 /* MapVirtualKeyW: the calling thread's layout, as Wine's passes it
-   (dlls/user32/input.c 262-265 at Wine 11.15). On the box that is the US
-   layout (GetKeyboardLayout, above). An analog
+   (dlls/user32/input.c 262-265 at Wine 11.15), the picked one on the box
+   (GetKeyboardLayout, above). An analog
    keyboard row asks it for each key's virtual key as it opens
    (AnalogKeyboardDevice.cs 293-297 and 525-530, declared at 592-593), with
    the key's PS/2 set 1 scan code and 0xE0 above an extended key
@@ -8790,8 +8835,8 @@ EXPORT DWORD MapVirtualKeyW(DWORD code, DWORD type)
     return MapVirtualKeyExW(code, type, GetKeyboardLayout(0));
 }
 
-/* ToUnicodeEx: the character a key types on the US layout, the box's one
-   layout (GetKeyboardLayout, above), under the Shift, Ctrl, Alt and Caps Lock
+/* ToUnicodeEx: the character a key types on the US layout, or on one of the
+   layouts below (layout_types), under the Shift, Ctrl, Alt and Caps Lock
    the state holds, as Wine answers from its US tables (NtUserToUnicodeEx,
    kbd_tables_get_mod_num and kbd_tables_vkey_to_wchar, dlls/win32u/input.c
    479-491, 519-556 and 1384-1405 at 2df1ee2). The table holds the characters
@@ -8811,7 +8856,8 @@ EXPORT DWORD MapVirtualKeyW(DWORD code, DWORD type)
      modifier bits and gives none, as does a column the key lacks.
    A character comes back with a terminator after it where there is room, and
    the count 1. The On-Screen Keyboard reads each character key's four levels
-   through it (OskWindows.cs 59-86). The flags and the layout change nothing. */
+   through it (OskWindows.cs 59-86). The flags change nothing, since the US
+   layout has no accents. */
 #define US_WCH_NONE 0xF000
 struct us_key_chars
 {
@@ -8923,17 +8969,1991 @@ static WCHAR us_char_of(DWORD vk, const uint8_t *state)
 
 EXPORT int ToUnicodeEx(DWORD vk, DWORD scan, const uint8_t *state, WCHAR *buf, int size, DWORD flags, HANDLE layout)
 {
+    const struct layout *l = layout_of(layout);
     WCHAR ch;
 
-    (void)flags;
-    (void)layout;
     if (state == NULL || buf == NULL || size <= 0) return 0;
+    if (l && !(scan & 0x8000)) return layout_types(l, vk, state, buf, size, flags);
     ch = (scan & 0x8000) ? 0 : us_char_of(vk, state);
     buf[0] = ch;
     if (size > 1) buf[1] = 0;
     if (ch != US_WCH_NONE) return 1;
     buf[0] = 0;
     return 0;
+}
+
+/* The keyboard layouts beside the US one. A computer reads a USB keyboard's
+   keys through the layout it is set to, and PadForge asks Windows for that
+   layout. The box cannot see it, so its user picks it (winshim_keyboard_layout)
+   and the four calls above answer as Windows does with that layout. With the
+   US layout picked, the default, layout_picked returns NULL and every call
+   answers from the US tables.
+
+   keylayouts.py reads the tables from Windows' own layout files, and
+   keylayouts.py --check compares them with the ones here. Each layout holds
+   what it changes in the US one:
+   - scans: a plain scan code and its virtual key, up to 0xFFFF.
+   - keys: the characters of a virtual key alone, with Shift, with AltGr and
+     with both. NK is none and TX one of texts, a key's two characters. dead
+     has a bit for each of the four that is an accent for the next key. caps
+     holds kbd.h's bits (Windows SDK, um/kbd.h): with Caps Lock on, CAPLOK (1)
+     turns Shift around, CAPLOKALTGR (4) does so under AltGr, and SGCAPS (2)
+     takes the first two characters from the row that follows, marked 0xFF.
+   - dead: an accent, then each letter it changes with what they make. */
+struct layout_key
+{
+    uint8_t vk, caps, dead;
+    WCHAR wch[4];
+};
+
+struct layout_dead
+{
+    WCHAR accent;
+    const WCHAR *pairs;
+};
+
+struct layout_text
+{
+    uint8_t vk, level;
+    const WCHAR *text;
+};
+
+struct layout
+{
+    uint32_t handle;
+    const uint16_t (*scans)[2];
+    const struct layout_key *keys;
+    const struct layout_dead *dead;
+    const struct layout_text *texts;
+};
+
+#define NK US_WCH_NONE
+#define TX 0xF002
+
+static const uint16_t no_scans[][2] = { { 0xFFFF, 0 } };
+static const struct layout_key no_keys[] = { { 0 } };
+static const struct layout_dead no_dead[] = { { 0 } };
+static const struct layout_text no_texts[] = { { 0 } };
+
+/* Made by keylayouts.py, from here to the end of layouts. */
+static const uint16_t layout_al_scans[][2] = {
+    { 0x15, 0x5A }, { 0x2C, 0x59 }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_al_keys[] = {
+    { 0x30, 0, 4, { '0', ')', 0x2DD, NK } }, { 0x31, 0, 0, { '1', '!', '~', NK } },
+    { 0x32, 0, 4, { '2', '"', 0x2C7, NK } }, { 0x33, 0, 4, { '3', '#', '^', NK } },
+    { 0x34, 0, 4, { '4', '$', 0x2D8, NK } }, { 0x35, 0, 4, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 4, { '6', '^', 0x2DB, NK } }, { 0x37, 0, 0, { '7', '&', '`', NK } },
+    { 0x38, 0, 4, { '8', '*', 0x2D9, NK } }, { 0x39, 0, 4, { '9', '(', 0xB4, NK } },
+    { 0x42, 1, 0, { 'b', 'B', '{', NK } }, { 0x44, 1, 0, { 'd', 'D', 0x110, NK } },
+    { 0x46, 1, 0, { 'f', 'F', '[', NK } }, { 0x47, 1, 0, { 'g', 'G', ']', NK } },
+    { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } }, { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xA7, NK } }, { 0x4E, 1, 0, { 'n', 'N', '}', NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '\\', NK } }, { 0x53, 1, 0, { 's', 'S', 0x111, NK } },
+    { 0x56, 1, 0, { 'v', 'V', '@', NK } }, { 0x57, 1, 0, { 'w', 'W', '|', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0xEB, 0xCB, '$', NK } },
+    { 0xBB, 0, 4, { '=', '+', 0xB8, NK } }, { 0xBC, 0, 0, { ',', ';', '<', NK } },
+    { 0xBD, 0, 4, { '-', '_', 0xA8, NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xC0, 0, 0, { '\\', '|', NK, NK } }, { 0xDB, 1, 0, { 0xE7, 0xC7, 0xF7, NK } },
+    { 0xDC, 0, 0, { ']', '}', 0xA4, NK } }, { 0xDD, 0, 0, { '@', '\'', 0xD7, NK } },
+    { 0xDE, 0, 0, { '[', '{', 0xDF, NK } }, { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_al_dead[] = {
+    { '^', u"a\u00E2A\u00C2i\u00EEI\u00CEo\u00F4O\u00D4 ^" },
+    { 0xA8, u"a\u00E4A\u00C4e\u00EBE\u00CBo\u00F6O\u00D6u\u00FCU\u00DC \u00A8" }, { 0xB0, u"u\u016FU\u016E \u00B0" },
+    { 0xB4, u"a\u00E1A\u00C1s\u015BS\u015Ac\u0107C\u0106e\u00E9E\u00C9r\u0155R\u0154i\u00EDI\u00CDo\u00F3O\u00D3u\u00FAU\u00DAy\u00FDY\u00DDl\u013AL\u0139n\u0144N\u0143z\u017AZ\u0179 \u00B4" },
+    { 0xB8, u"c\u00E7C\u00C7s\u015FS\u015Et\u0163T\u0162 \u00B8" },
+    { 0x2C7, u"c\u010DC\u010Cd\u010FD\u010Ee\u011BE\u011Ar\u0159R\u0158l\u013EL\u013Dn\u0148N\u0147s\u0161S\u0160t\u0165T\u0164z\u017EZ\u017D \u02C7" },
+    { 0x2D8, u"a\u0103A\u0102 \u02D8" }, { 0x2D9, u"z\u017CZ\u017B \u02D9" },
+    { 0x2DB, u"a\u0105A\u0104e\u0119E\u0118 \u02DB" }, { 0x2DD, u"o\u0151O\u0150u\u0171U\u0170 \u02DD" }, { 0 }
+};
+static const struct layout_key layout_a1_keys[] = {
+    { 0x30, 0, 0, { '0', '(', NK, NK } }, { 0x39, 0, 0, { '9', ')', NK, NK } },
+    { 0x41, 0, 0, { 0x634, 0x650, NK, NK } }, { 0x42, 0, 0, { TX, TX, NK, NK } },
+    { 0x43, 0, 0, { 0x624, '}', NK, NK } }, { 0x44, 0, 0, { 0x64A, ']', NK, NK } },
+    { 0x45, 0, 0, { 0x62B, 0x64F, NK, NK } }, { 0x46, 0, 0, { 0x628, '[', NK, NK } },
+    { 0x47, 0, 0, { 0x644, TX, NK, NK } }, { 0x48, 0, 0, { 0x627, 0x623, NK, NK } },
+    { 0x49, 0, 0, { 0x647, 0xF7, NK, NK } }, { 0x4A, 0, 0, { 0x62A, 0x640, NK, NK } },
+    { 0x4B, 0, 0, { 0x646, 0x60C, NK, NK } }, { 0x4C, 0, 0, { 0x645, '/', NK, NK } },
+    { 0x4D, 0, 0, { 0x629, 0x2019, NK, NK } }, { 0x4E, 0, 0, { 0x649, 0x622, NK, NK } },
+    { 0x4F, 0, 0, { 0x62E, 0xD7, NK, NK } }, { 0x50, 0, 0, { 0x62D, 0x61B, NK, NK } },
+    { 0x51, 0, 0, { 0x636, 0x64E, NK, NK } }, { 0x52, 0, 0, { 0x642, 0x64C, NK, NK } },
+    { 0x53, 0, 0, { 0x633, 0x64D, 0x20C1, NK } }, { 0x54, 0, 0, { 0x641, TX, NK, NK } },
+    { 0x55, 0, 0, { 0x639, 0x2018, NK, NK } }, { 0x56, 0, 0, { 0x631, '{', NK, NK } },
+    { 0x57, 0, 0, { 0x635, 0x64B, NK, NK } }, { 0x58, 0, 0, { 0x621, 0x652, NK, NK } },
+    { 0x59, 0, 0, { 0x63A, 0x625, NK, NK } }, { 0x5A, 0, 0, { 0x626, '~', NK, NK } },
+    { 0xBA, 0, 0, { 0x643, ':', NK, NK } }, { 0xBC, 0, 0, { 0x648, ',', NK, NK } },
+    { 0xBE, 0, 0, { 0x632, '.', NK, NK } }, { 0xBF, 0, 0, { 0x638, 0x61F, NK, NK } },
+    { 0xC0, 0, 0, { 0x630, 0x651, NK, NK } }, { 0xDB, 0, 0, { 0x62C, '<', NK, NK } },
+    { 0xDD, 0, 0, { 0x62F, '>', NK, NK } }, { 0xDE, 0, 0, { 0x637, '"', NK, NK } }, { 0 }
+};
+static const struct layout_text layout_a1_texts[] = {
+    { 0x42, 0, u"\u0644\u0627" }, { 0x42, 1, u"\u0644\u0622" }, { 0x47, 1, u"\u0644\u0623" },
+    { 0x54, 1, u"\u0644\u0625" }, { 0 }
+};
+static const struct layout_key layout_a2_keys[] = {
+    { 0x30, 0, 0, { '0', '(', NK, NK } }, { 0x34, 0, 0, { '4', '$', 0xA4, 0xA4 } },
+    { 0x39, 0, 0, { '9', ')', NK, NK } }, { 0x41, 0, 0, { 0x634, '\\', NK, NK } }, { 0x42, 0, 0, { TX, TX, NK, NK } },
+    { 0x43, 0, 0, { 0x624, 0x650, TX, TX } }, { 0x44, 0, 0, { 0x64A, ']', NK, NK } },
+    { 0x45, 0, 0, { 0x62B, 0x64F, TX, TX } }, { 0x46, 0, 0, { 0x628, '[', NK, NK } },
+    { 0x47, 0, 0, { 0x644, TX, NK, NK } }, { 0x48, 0, 0, { 0x627, 0x623, NK, NK } },
+    { 0x49, 0, 0, { 0x647, 0xF7, NK, NK } }, { 0x4A, 0, 0, { 0x62A, 0x640, NK, NK } },
+    { 0x4B, 0, 0, { 0x646, 0x60C, NK, NK } }, { 0x4C, 0, 0, { 0x645, '/', NK, NK } },
+    { 0x4D, 0, 0, { 0x629, 0x2019, NK, NK } }, { 0x4E, 0, 0, { 0x649, 0x622, NK, NK } },
+    { 0x4F, 0, 0, { 0x62E, 0xD7, NK, NK } }, { 0x50, 0, 0, { 0x62D, 0x61B, NK, NK } },
+    { 0x51, 0, 0, { 0x636, 0x64E, TX, TX } }, { 0x52, 0, 0, { 0x642, 0x64C, TX, TX } },
+    { 0x53, 0, 0, { 0x633, 0x00, 0x20C1, 0x20C1 } }, { 0x54, 0, 0, { 0x641, TX, NK, NK } },
+    { 0x55, 0, 0, { 0x639, 0x2018, NK, NK } }, { 0x56, 0, 0, { 0x631, 0x64D, TX, TX } },
+    { 0x57, 0, 0, { 0x635, 0x64B, TX, TX } }, { 0x58, 0, 0, { 0x621, 0x652, NK, NK } },
+    { 0x59, 0, 0, { 0x63A, 0x625, NK, NK } }, { 0x5A, 0, 0, { 0x626, '~', NK, NK } },
+    { 0xBA, 0, 0, { 0x643, ':', NK, NK } }, { 0xBC, 0, 0, { 0x648, ',', NK, NK } },
+    { 0xBE, 0, 0, { 0x632, '.', NK, NK } }, { 0xBF, 0, 0, { 0x638, 0x61F, NK, NK } },
+    { 0xC0, 0, 0, { '>', '<', NK, NK } }, { 0xDB, 0, 0, { 0x62C, '}', NK, NK } },
+    { 0xDC, 0, 0, { 0x630, 0x651, NK, NK } }, { 0xDD, 0, 0, { 0x62F, '{', NK, NK } },
+    { 0xDE, 0, 0, { 0x637, '"', NK, NK } }, { 0xE2, 0, 0, { 0x640, '|', NK, NK } }, { 0 }
+};
+static const struct layout_text layout_a2_texts[] = {
+    { 0x42, 0, u"\u0644\u0627" }, { 0x42, 1, u"\u0644\u0622" }, { 0x43, 2, u"\u0651\u0650" },
+    { 0x43, 3, u"\u0651\u0650" }, { 0x45, 2, u"\u0651\u064F" }, { 0x45, 3, u"\u0651\u064F" },
+    { 0x47, 1, u"\u0644\u0623" }, { 0x51, 2, u"\u0651\u064E" }, { 0x51, 3, u"\u0651\u064E" },
+    { 0x52, 2, u"\u0651\u064C" }, { 0x52, 3, u"\u0651\u064C" }, { 0x54, 1, u"\u0644\u0625" },
+    { 0x56, 2, u"\u0651\u064D" }, { 0x56, 3, u"\u0651\u064D" }, { 0x57, 2, u"\u0651\u064B" },
+    { 0x57, 3, u"\u0651\u064B" }, { 0 }
+};
+static const struct layout_key layout_a3_keys[] = {
+    { 0x30, 0, 0, { 0xE0, '0', NK, NK } }, { 0x31, 0, 0, { '&', '1', NK, NK } },
+    { 0x32, 0, 0, { 0xE9, '2', NK, NK } }, { 0x33, 0, 0, { '"', '3', NK, NK } },
+    { 0x34, 0, 0, { '\'', '4', 0xA4, 0xA4 } }, { 0x35, 0, 0, { '(', '5', NK, NK } },
+    { 0x36, 0, 0, { '-', '6', NK, NK } }, { 0x37, 0, 0, { 0xE8, '7', NK, NK } }, { 0x38, 0, 0, { '_', '8', NK, NK } },
+    { 0x39, 0, 0, { 0xE7, '9', NK, NK } }, { 0x41, 0, 0, { 0x634, '\\', NK, NK } },
+    { 0x42, 0, 0, { TX, TX, NK, NK } }, { 0x43, 0, 0, { 0x624, 0x650, TX, TX } },
+    { 0x44, 0, 0, { 0x64A, ']', NK, NK } }, { 0x45, 0, 0, { 0x62B, 0x64F, TX, TX } },
+    { 0x46, 0, 0, { 0x628, '[', NK, NK } }, { 0x47, 0, 0, { 0x644, TX, NK, NK } },
+    { 0x48, 0, 0, { 0x627, 0x623, NK, NK } }, { 0x49, 0, 0, { 0x647, 0xF7, NK, NK } },
+    { 0x4A, 0, 0, { 0x62A, 0x640, NK, NK } }, { 0x4B, 0, 0, { 0x646, 0x60C, NK, NK } },
+    { 0x4C, 0, 0, { 0x645, '/', NK, NK } }, { 0x4D, 0, 0, { 0x629, 0x2019, NK, NK } },
+    { 0x4E, 0, 0, { 0x649, 0x622, NK, NK } }, { 0x4F, 0, 0, { 0x62E, 0xD7, NK, NK } },
+    { 0x50, 0, 0, { 0x62D, 0x61B, NK, NK } }, { 0x51, 0, 0, { 0x636, 0x64E, TX, TX } },
+    { 0x52, 0, 0, { 0x642, 0x64C, TX, TX } }, { 0x53, 0, 0, { 0x633, 0x00, 0x20C1, 0x20C1 } },
+    { 0x54, 0, 0, { 0x641, TX, NK, NK } }, { 0x55, 0, 0, { 0x639, 0x2018, NK, NK } },
+    { 0x56, 0, 0, { 0x631, 0x64D, TX, TX } }, { 0x57, 0, 0, { 0x635, 0x64B, TX, TX } },
+    { 0x58, 0, 0, { 0x621, 0x652, NK, NK } }, { 0x59, 0, 0, { 0x63A, 0x625, NK, NK } },
+    { 0x5A, 0, 0, { 0x626, '~', NK, NK } }, { 0xBA, 0, 0, { 0x643, ':', NK, NK } },
+    { 0xBC, 0, 0, { 0x648, ',', NK, NK } }, { 0xBD, 0, 0, { ')', 0xB0, NK, NK } },
+    { 0xBE, 0, 0, { 0x632, '.', NK, NK } }, { 0xBF, 0, 0, { 0x638, 0x61F, NK, NK } },
+    { 0xC0, 0, 0, { '>', '<', NK, NK } }, { 0xDB, 0, 0, { 0x62C, '}', NK, NK } },
+    { 0xDC, 0, 0, { 0x630, 0x651, NK, NK } }, { 0xDD, 0, 0, { 0x62F, '{', NK, NK } },
+    { 0xDE, 0, 0, { 0x637, '"', NK, NK } }, { 0 }
+};
+static const struct layout_key layout_blr_keys[] = {
+    { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x33, 0, 0, { '3', 0x2116, NK, NK } },
+    { 0x34, 0, 0, { '4', ';', NK, NK } }, { 0x36, 0, 0, { '6', ':', NK, NK } }, { 0x37, 0, 0, { '7', '?', NK, NK } },
+    { 0x41, 1, 0, { 0x444, 0x424, NK, NK } }, { 0x42, 1, 0, { 0x456, 0x406, NK, NK } },
+    { 0x43, 1, 0, { 0x441, 0x421, NK, NK } }, { 0x44, 1, 0, { 0x432, 0x412, NK, NK } },
+    { 0x45, 1, 0, { 0x443, 0x423, NK, NK } }, { 0x46, 1, 0, { 0x430, 0x410, NK, NK } },
+    { 0x47, 1, 0, { 0x43F, 0x41F, NK, NK } }, { 0x48, 1, 0, { 0x440, 0x420, NK, NK } },
+    { 0x49, 1, 0, { 0x448, 0x428, NK, NK } }, { 0x4A, 1, 0, { 0x43E, 0x41E, NK, NK } },
+    { 0x4B, 1, 0, { 0x43B, 0x41B, NK, NK } }, { 0x4C, 1, 0, { 0x434, 0x414, NK, NK } },
+    { 0x4D, 1, 0, { 0x44C, 0x42C, NK, NK } }, { 0x4E, 1, 0, { 0x442, 0x422, NK, NK } },
+    { 0x4F, 1, 0, { 0x45E, 0x40E, NK, NK } }, { 0x50, 1, 0, { 0x437, 0x417, NK, NK } },
+    { 0x51, 1, 0, { 0x439, 0x419, NK, NK } }, { 0x52, 1, 0, { 0x43A, 0x41A, NK, NK } },
+    { 0x53, 1, 0, { 0x44B, 0x42B, NK, NK } }, { 0x54, 1, 0, { 0x435, 0x415, NK, NK } },
+    { 0x55, 1, 0, { 0x433, 0x413, NK, NK } }, { 0x56, 1, 0, { 0x43C, 0x41C, NK, NK } },
+    { 0x57, 1, 0, { 0x446, 0x426, NK, NK } }, { 0x58, 1, 0, { 0x447, 0x427, NK, NK } },
+    { 0x59, 1, 0, { 0x43D, 0x41D, NK, NK } }, { 0x5A, 1, 0, { 0x44F, 0x42F, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x436, 0x416, NK, NK } },
+    { 0xBC, 1, 0, { 0x431, 0x411, NK, NK } }, { 0xBE, 1, 0, { 0x44E, 0x42E, NK, NK } },
+    { 0xBF, 0, 0, { '.', ',', NK, NK } }, { 0xC0, 1, 0, { 0x451, 0x401, NK, NK } },
+    { 0xDB, 1, 0, { 0x445, 0x425, NK, NK } }, { 0xDC, 0, 0, { '\\', '/', NK, NK } },
+    { 0xDD, 1, 0, { '\'', '\'', NK, NK } }, { 0xDE, 1, 0, { 0x44D, 0x42D, NK, NK } },
+    { 0xE2, 0, 0, { '\\', '/', NK, NK } }, { 0 }
+};
+static const uint16_t layout_bene_scans[][2] = {
+    { 0x0C, 0xDB }, { 0x0D, 0xBD }, { 0x10, 0x41 }, { 0x11, 0x5A }, { 0x1A, 0xDD }, { 0x1B, 0xBA }, { 0x1E, 0x51 },
+    { 0x27, 0x4D }, { 0x28, 0xC0 }, { 0x29, 0xDE }, { 0x2C, 0x57 }, { 0x32, 0xBC }, { 0x33, 0xBE }, { 0x34, 0xBF },
+    { 0x35, 0xBB }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_bene_keys[] = {
+    { 0x30, 1, 0, { 0xE0, '0', '}', NK } }, { 0x31, 1, 0, { '&', '1', '|', NK } },
+    { 0x32, 1, 0, { 0xE9, '2', '@', NK } }, { 0x33, 1, 0, { '"', '3', '#', NK } },
+    { 0x34, 1, 0, { '\'', '4', '{', NK } }, { 0x35, 1, 0, { '(', '5', '[', NK } },
+    { 0x36, 1, 0, { 0xA7, '6', '^', NK } }, { 0x37, 1, 0, { 0xE8, '7', NK, NK } },
+    { 0x38, 1, 0, { '!', '8', NK, NK } }, { 0x39, 1, 0, { 0xE7, '9', '{', NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 1, 0, { '$', '*', ']', NK } }, { 0xBB, 1, 12, { '=', '+', '~', '~' } },
+    { 0xBC, 1, 0, { ',', '?', NK, NK } }, { 0xBD, 1, 0, { '-', '_', NK, NK } }, { 0xBE, 1, 0, { ';', '.', NK, NK } },
+    { 0xBF, 1, 0, { ':', '/', NK, NK } }, { 0xC0, 1, 12, { 0xF9, '%', 0xB4, 0xB4 } },
+    { 0xDB, 1, 0, { ')', 0xB0, NK, NK } }, { 0xDC, 1, 12, { 0xB5, 0xA3, '`', '`' } },
+    { 0xDD, 1, 3, { '^', 0xA8, '[', NK } }, { 0xDE, 0, 0, { 0xB2, 0xB3, NK, NK } },
+    { 0xE2, 0, 0, { '<', '>', '\\', NK } }, { 0 }
+};
+static const struct layout_dead layout_bene_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3o\u00F5n\u00F1A\u00C3O\u00D5N\u00D1 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD \u00B4" }, { 0 }
+};
+static const struct layout_key layout_be_keys[] = {
+    { 0x30, 1, 0, { 0xE0, '0', '}', NK } }, { 0x31, 1, 0, { '&', '1', '|', NK } },
+    { 0x32, 1, 0, { 0xE9, '2', '@', NK } }, { 0x33, 1, 0, { '"', '3', '#', NK } },
+    { 0x34, 1, 0, { '\'', '4', '{', NK } }, { 0x35, 1, 0, { '(', '5', '[', NK } },
+    { 0x36, 1, 0, { 0xA7, '6', '^', NK } }, { 0x37, 1, 0, { 0xE8, '7', NK, NK } },
+    { 0x38, 1, 0, { '!', '8', NK, NK } }, { 0x39, 1, 0, { 0xE7, '9', '{', NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0xBA, 1, 0, { '$', '*', ']', NK } },
+    { 0xBB, 1, 12, { '=', '+', '~', '~' } }, { 0xBC, 1, 0, { ',', '?', NK, NK } },
+    { 0xBD, 1, 0, { '-', '_', NK, NK } }, { 0xBE, 1, 0, { ';', '.', NK, NK } }, { 0xBF, 1, 0, { ':', '/', NK, NK } },
+    { 0xC0, 1, 12, { 0xF9, '%', 0xB4, 0xB4 } }, { 0xDB, 1, 0, { ')', 0xB0, NK, NK } },
+    { 0xDC, 1, 12, { 0xB5, 0xA3, '`', '`' } }, { 0xDD, 1, 3, { '^', 0xA8, '[', NK } },
+    { 0xDE, 0, 0, { 0xB2, 0xB3, NK, NK } }, { 0xE2, 0, 0, { '<', '>', '\\', NK } }, { 0 }
+};
+static const uint16_t layout_bulg_scans[][2] = {
+    { 0x0D, 0xBE }, { 0x10, 0xBC }, { 0x33, 0xDF }, { 0x34, 0x51 }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_bulg_keys[] = {
+    { 0x30, 0, 0, { '0', 0x2116, NK, NK } }, { 0x32, 0, 0, { '2', '?', NK, NK } },
+    { 0x33, 0, 0, { '3', '+', NK, NK } }, { 0x34, 0, 0, { '4', '"', NK, NK } }, { 0x36, 0, 0, { '6', '=', NK, NK } },
+    { 0x37, 0, 0, { '7', ':', NK, NK } }, { 0x38, 0, 0, { '8', '/', NK, NK } },
+    { 0x39, 0, 0, { '9', 0x2013, NK, NK } }, { 0x41, 2, 0, { 0x44C, 0x45D, NK, NK } },
+    { 0xFF, 0, 0, { 0x42C, 0x40D, NK, NK } }, { 0x42, 1, 0, { 0x444, 0x424, NK, NK } },
+    { 0x43, 1, 0, { 0x44A, 0x42A, NK, NK } }, { 0x44, 1, 0, { 0x430, 0x410, NK, NK } },
+    { 0x45, 1, 0, { 0x435, 0x415, NK, NK } }, { 0x46, 1, 0, { 0x43E, 0x41E, NK, NK } },
+    { 0x47, 1, 0, { 0x436, 0x416, NK, NK } }, { 0x48, 1, 0, { 0x433, 0x413, NK, NK } },
+    { 0x49, 1, 0, { 0x441, 0x421, NK, NK } }, { 0x4A, 1, 0, { 0x442, 0x422, NK, NK } },
+    { 0x4B, 1, 0, { 0x43D, 0x41D, NK, NK } }, { 0x4C, 1, 0, { 0x432, 0x412, NK, NK } },
+    { 0x4D, 1, 0, { 0x43F, 0x41F, NK, NK } }, { 0x4E, 1, 0, { 0x445, 0x425, NK, NK } },
+    { 0x4F, 1, 0, { 0x434, 0x414, NK, NK } }, { 0x50, 1, 0, { 0x437, 0x417, NK, NK } },
+    { 0x51, 1, 0, { 0x43B, 0x41B, NK, NK } }, { 0x52, 1, 0, { 0x438, 0x418, NK, NK } },
+    { 0x53, 1, 0, { 0x44F, 0x42F, NK, NK } }, { 0x54, 1, 0, { 0x448, 0x428, NK, NK } },
+    { 0x55, 1, 0, { 0x43A, 0x41A, NK, NK } }, { 0x56, 1, 0, { 0x44D, 0x42D, NK, NK } },
+    { 0x57, 1, 0, { 0x443, 0x423, NK, NK } }, { 0x58, 1, 0, { 0x439, 0x419, NK, NK } },
+    { 0x59, 1, 0, { 0x449, 0x429, NK, NK } }, { 0x5A, 1, 0, { 0x44E, 0x42E, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x43C, 0x41C, NK, NK } },
+    { 0xBB, 0, 0, { NK, NK, NK, NK } }, { 0xBC, 2, 0, { ',', 0x44B, NK, NK } },
+    { 0xFF, 0, 0, { ',', 0x42B, NK, NK } }, { 0xBD, 0, 0, { '-', '$', NK, NK } },
+    { 0xBE, 0, 0, { '.', 0x20AC, NK, NK } }, { 0xBF, 1, 0, { 0x431, 0x411, NK, NK } },
+    { 0xC0, 0, 0, { '(', ')', NK, NK } }, { 0xDB, 1, 0, { 0x446, 0x426, NK, NK } },
+    { 0xDC, 0, 0, { 0x201E, 0x201C, NK, NK } }, { 0xDD, 0, 0, { ';', 0xA7, NK, NK } },
+    { 0xDE, 1, 0, { 0x447, 0x427, NK, NK } }, { 0xDF, 1, 0, { 0x440, 0x420, NK, NK } },
+    { 0xE2, 1, 0, { 0x45D, 0x40D, NK, NK } }, { 0 }
+};
+static const struct layout_key layout_bgph1_keys[] = {
+    { 0x33, 0, 0, { '3', 0x2116, NK, NK } }, { 0x36, 0, 0, { '6', 0x20AC, NK, NK } },
+    { 0x37, 0, 0, { '7', 0xA7, NK, NK } }, { 0x41, 1, 0, { 0x430, 0x410, NK, NK } },
+    { 0x42, 1, 0, { 0x431, 0x411, NK, NK } }, { 0x43, 1, 0, { 0x446, 0x426, NK, NK } },
+    { 0x44, 1, 0, { 0x434, 0x414, NK, NK } }, { 0x45, 1, 0, { 0x435, 0x415, NK, NK } },
+    { 0x46, 1, 0, { 0x444, 0x424, NK, NK } }, { 0x47, 1, 0, { 0x433, 0x413, NK, NK } },
+    { 0x48, 1, 0, { 0x445, 0x425, NK, NK } }, { 0x49, 1, 0, { 0x438, 0x418, NK, NK } },
+    { 0x4A, 1, 0, { 0x439, 0x419, NK, NK } }, { 0x4B, 1, 0, { 0x43A, 0x41A, NK, NK } },
+    { 0x4C, 1, 0, { 0x43B, 0x41B, NK, NK } }, { 0x4D, 1, 0, { 0x43C, 0x41C, NK, NK } },
+    { 0x4E, 1, 0, { 0x43D, 0x41D, NK, NK } }, { 0x4F, 1, 0, { 0x43E, 0x41E, NK, NK } },
+    { 0x50, 1, 0, { 0x43F, 0x41F, NK, NK } }, { 0x51, 1, 0, { 0x44F, 0x42F, NK, NK } },
+    { 0x52, 1, 0, { 0x440, 0x420, NK, NK } }, { 0x53, 1, 0, { 0x441, 0x421, NK, NK } },
+    { 0x54, 1, 0, { 0x442, 0x422, NK, NK } }, { 0x55, 1, 0, { 0x443, 0x423, NK, NK } },
+    { 0x56, 1, 0, { 0x436, 0x416, NK, NK } }, { 0x57, 1, 0, { 0x432, 0x412, NK, NK } },
+    { 0x58, 2, 0, { 0x44C, 0x45D, NK, NK } }, { 0xFF, 0, 0, { 0x42C, 0x40D, NK, NK } },
+    { 0x59, 1, 0, { 0x44A, 0x42A, NK, NK } }, { 0x5A, 1, 0, { 0x437, 0x417, NK, NK } },
+    { 0x6E, 0, 0, { ',', '.', NK, NK } }, { 0xC0, 1, 0, { 0x447, 0x427, NK, NK } },
+    { 0xDB, 1, 0, { 0x448, 0x428, NK, 0x42B } }, { 0xDC, 1, 0, { 0x44E, 0x42E, NK, NK } },
+    { 0xDD, 1, 0, { 0x449, 0x429, NK, 0x42D } }, { 0xE2, 1, 0, { 0x44E, 0x42E, NK, NK } }, { 0 }
+};
+static const uint16_t layout_bgph_scans[][2] = {
+    { 0x0C, 0xBF }, { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_bgph_keys[] = {
+    { 0x33, 0, 0, { '3', 0x2116, NK, NK } }, { 0x36, 0, 0, { '6', 0x20AC, NK, NK } },
+    { 0x37, 0, 0, { '7', 0xA7, NK, NK } }, { 0x41, 1, 0, { 0x430, 0x410, NK, NK } },
+    { 0x42, 1, 0, { 0x431, 0x411, NK, NK } }, { 0x43, 1, 0, { 0x446, 0x426, NK, NK } },
+    { 0x44, 1, 0, { 0x434, 0x414, NK, NK } }, { 0x45, 1, 0, { 0x435, 0x415, NK, NK } },
+    { 0x46, 1, 0, { 0x444, 0x424, NK, NK } }, { 0x47, 1, 0, { 0x433, 0x413, NK, NK } },
+    { 0x48, 1, 0, { 0x445, 0x425, NK, NK } }, { 0x49, 1, 0, { 0x438, 0x418, NK, NK } },
+    { 0x4A, 1, 0, { 0x439, 0x419, NK, NK } }, { 0x4B, 1, 0, { 0x43A, 0x41A, NK, NK } },
+    { 0x4C, 1, 0, { 0x43B, 0x41B, NK, NK } }, { 0x4D, 1, 0, { 0x43C, 0x41C, NK, NK } },
+    { 0x4E, 1, 0, { 0x43D, 0x41D, NK, NK } }, { 0x4F, 1, 0, { 0x43E, 0x41E, NK, NK } },
+    { 0x50, 1, 0, { 0x43F, 0x41F, NK, NK } }, { 0x51, 1, 0, { 0x447, 0x427, NK, NK } },
+    { 0x52, 1, 0, { 0x440, 0x420, NK, NK } }, { 0x53, 1, 0, { 0x441, 0x421, NK, NK } },
+    { 0x54, 1, 0, { 0x442, 0x422, NK, NK } }, { 0x55, 1, 0, { 0x443, 0x423, NK, NK } },
+    { 0x56, 1, 0, { 0x432, 0x412, NK, NK } }, { 0x57, 1, 0, { 0x448, 0x428, NK, NK } },
+    { 0x58, 1, 0, { 0x436, 0x416, NK, NK } }, { 0x59, 1, 0, { 0x44A, 0x42A, NK, NK } },
+    { 0x5A, 1, 0, { 0x437, 0x417, NK, NK } }, { 0x6E, 0, 0, { ',', '.', NK, NK } },
+    { 0xBC, 0, 0, { ',', 0x201E, NK, NK } }, { 0xBD, 0, 0, { '/', '?', NK, NK } },
+    { 0xBE, 0, 0, { '.', 0x201C, NK, NK } }, { 0xBF, 0, 0, { '-', 0x2013, NK, NK } },
+    { 0xC0, 1, 0, { 0x44E, 0x42E, NK, NK } }, { 0xDB, 1, 0, { 0x44F, 0x42F, NK, NK } },
+    { 0xDC, 2, 0, { 0x44C, 0x45D, NK, NK } }, { 0xFF, 0, 0, { 0x42C, 0x40D, NK, NK } },
+    { 0xDD, 1, 0, { 0x449, 0x429, NK, NK } }, { 0xE2, 1, 0, { 0x45D, 0x40D, NK, NK } }, { 0 }
+};
+static const struct layout_key layout_bu_keys[] = {
+    { 0x30, 0, 0, { '0', 0x2116, NK, NK } }, { 0x32, 0, 0, { '2', '?', NK, NK } },
+    { 0x33, 0, 0, { '3', '+', NK, NK } }, { 0x34, 0, 0, { '4', '"', NK, NK } }, { 0x36, 0, 0, { '6', '=', NK, NK } },
+    { 0x37, 0, 0, { '7', ':', NK, NK } }, { 0x38, 0, 0, { '8', '/', NK, NK } }, { 0x39, 0, 0, { '9', '_', NK, NK } },
+    { 0x41, 1, 0, { 0x44C, 0x42C, NK, NK } }, { 0x42, 1, 0, { 0x444, 0x424, NK, NK } },
+    { 0x43, 1, 0, { 0x44A, 0x42A, NK, NK } }, { 0x44, 1, 0, { 0x430, 0x410, NK, NK } },
+    { 0x45, 1, 0, { 0x435, 0x415, NK, NK } }, { 0x46, 1, 0, { 0x43E, 0x41E, NK, NK } },
+    { 0x47, 1, 0, { 0x436, 0x416, NK, NK } }, { 0x48, 1, 0, { 0x433, 0x413, NK, NK } },
+    { 0x49, 1, 0, { 0x441, 0x421, NK, NK } }, { 0x4A, 1, 0, { 0x442, 0x422, NK, NK } },
+    { 0x4B, 1, 0, { 0x43D, 0x41D, NK, NK } }, { 0x4C, 1, 0, { 0x432, 0x412, NK, NK } },
+    { 0x4D, 1, 0, { 0x43F, 0x41F, NK, NK } }, { 0x4E, 1, 0, { 0x445, 0x425, NK, NK } },
+    { 0x4F, 1, 0, { 0x434, 0x414, NK, NK } }, { 0x50, 1, 0, { 0x437, 0x417, NK, NK } },
+    { 0x51, 1, 0, { 0x43B, 0x41B, NK, NK } }, { 0x52, 1, 0, { 0x438, 0x418, NK, NK } },
+    { 0x53, 1, 0, { 0x44F, 0x42F, NK, NK } }, { 0x54, 1, 0, { 0x448, 0x428, NK, NK } },
+    { 0x55, 1, 0, { 0x43A, 0x41A, NK, NK } }, { 0x56, 1, 0, { 0x44D, 0x42D, NK, NK } },
+    { 0x57, 1, 0, { 0x443, 0x423, NK, NK } }, { 0x58, 1, 0, { 0x439, 0x419, NK, NK } },
+    { 0x59, 1, 0, { 0x449, 0x429, NK, NK } }, { 0x5A, 1, 0, { 0x44E, 0x42E, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x43C, 0x41C, NK, NK } },
+    { 0xBB, 0, 0, { NK, NK, NK, NK } }, { 0xBC, 0, 0, { ',', 0x44B, NK, NK } },
+    { 0xBD, 0, 0, { '-', 0x406, NK, NK } }, { 0xBE, 0, 0, { '.', 'V', NK, NK } },
+    { 0xBF, 1, 0, { 0x431, 0x411, NK, NK } }, { 0xDB, 1, 0, { 0x446, 0x426, NK, NK } },
+    { 0xDC, 0, 0, { '(', ')', NK, NK } }, { 0xDD, 0, 0, { ';', 0xA7, NK, NK } },
+    { 0xDE, 1, 0, { 0x447, 0x427, NK, NK } }, { 0xDF, 1, 0, { 0x440, 0x420, NK, NK } }, { 0 }
+};
+static const uint16_t layout_ca_scans[][2] = {
+    { 0x28, 0xC0 }, { 0x29, 0xDE }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_ca_keys[] = {
+    { 0x30, 0, 0, { '0', ')', 0xBC, NK } }, { 0x31, 0, 0, { '1', '!', 0xB1, NK } },
+    { 0x32, 0, 0, { '2', '"', '@', NK } }, { 0x33, 0, 0, { '3', '/', 0xA3, NK } },
+    { 0x34, 0, 0, { '4', '$', 0xA2, NK } }, { 0x35, 0, 0, { '5', '%', 0xA4, NK } },
+    { 0x36, 0, 0, { '6', '?', 0xAC, NK } }, { 0x37, 0, 0, { '7', '&', 0xA6, NK } },
+    { 0x38, 0, 0, { '8', '*', 0xB2, NK } }, { 0x39, 0, 0, { '9', '(', 0xB3, NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0x4D, 1, 0, { 'm', 'M', 0xB5, NK } },
+    { 0x4F, 1, 0, { 'o', 'O', 0xA7, NK } }, { 0x50, 1, 0, { 'p', 'P', 0xB6, NK } },
+    { 0xBA, 0, 0, { ';', ':', '~', NK } }, { 0xBB, 0, 0, { '=', '+', 0xBE, NK } },
+    { 0xBC, 0, 0, { ',', '\'', 0xAF, NK } }, { 0xBD, 0, 0, { '-', '_', 0xBD, NK } },
+    { 0xBE, 0, 0, { '.', '.', 0xAD, NK } }, { 0xBF, 1, 4, { 0xE9, 0xC9, 0xB4, NK } },
+    { 0xC0, 0, 3, { '`', '`', '{', NK } }, { 0xDB, 0, 3, { '^', '^', '[', NK } },
+    { 0xDC, 0, 0, { '<', '>', '}', NK } }, { 0xDD, 0, 3, { 0xB8, 0xA8, ']', NK } },
+    { 0xDE, 0, 0, { '#', '|', '\\', NK } }, { 0xE2, 0, 0, { 0xAB, 0xBB, 0xB0, NK } }, { 0 }
+};
+static const struct layout_dead layout_ca_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD \u00B4" },
+    { 0xB8, u"c\u00E7C\u00C7 \u00B8" }, { 0 }
+};
+static const struct layout_key layout_fc_keys[] = {
+    { 0x30, 0, 0, { '0', ')', '}', NK } }, { 0x31, 0, 0, { '1', '!', 0xB9, 0xA1 } },
+    { 0x32, 0, 0, { '2', '"', '@', 0xB2 } }, { 0x33, 0, 0, { '3', '#', 0xB3, 0xA3 } },
+    { 0x34, 0, 0, { '4', '$', 0xBC, 0xA4 } }, { 0x35, 0, 0, { '5', '%', 0xBD, NK } },
+    { 0x36, 0, 0, { '6', '?', 0xBE, NK } }, { 0x37, 0, 0, { '7', '&', '{', NK } },
+    { 0x38, 0, 0, { '8', '*', '[', NK } }, { 0x39, 0, 0, { '9', '(', ']', 0xB1 } },
+    { 0x41, 5, 0, { 'a', 'A', 0xE6, 0xC6 } }, { 0x43, 1, 0, { 'c', 'C', 0xA2, 0xA9 } },
+    { 0x44, 5, 0, { 'd', 'D', 0xF0, 0xD0 } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x46, 1, 0, { 'f', 'F', 0xAA, NK } }, { 0x4D, 1, 0, { 'm', 'M', 0xB5, 0xBA } },
+    { 0x4F, 5, 0, { 'o', 'O', 0xF8, 0xD8 } }, { 0x50, 5, 0, { 'p', 'P', 0xFE, 0xDE } },
+    { 0x52, 1, 0, { 'r', 'R', 0xB6, 0xAE } }, { 0x53, 1, 0, { 's', 'S', 0xDF, 0xA7 } },
+    { 0x58, 1, 0, { 'x', 'X', 0xBB, NK } }, { 0x59, 1, 0, { 'y', 'Y', 0xA5, NK } },
+    { 0x5A, 1, 0, { 'z', 'Z', 0xAB, NK } }, { 0xBA, 0, 12, { ';', ':', 0xB4, 0xB4 } },
+    { 0xBB, 0, 4, { '=', '+', 0xB8, NK } }, { 0xBC, 0, 0, { ',', '\'', '<', NK } },
+    { 0xBD, 0, 0, { '-', '_', '|', 0xBF } }, { 0xBE, 0, 0, { '.', '.', '>', NK } },
+    { 0xBF, 1, 0, { 0xE9, 0xC9, '/', NK } }, { 0xC0, 1, 0, { 0xE8, 0xC8, NK, NK } },
+    { 0xDB, 0, 3, { '^', '^', 0xB0, NK } }, { 0xDC, 1, 12, { 0xE0, 0xC0, '`', '`' } },
+    { 0xDD, 1, 12, { 0xE7, 0xC7, '~', 0xA8 } }, { 0xDE, 0, 0, { 0xB0, 0xB0, 0xAC, NK } },
+    { 0xE2, 1, 0, { 0xF9, 0xD9, '\\', '|' } }, { 0 }
+};
+static const struct layout_dead layout_fc_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3o\u00F5n\u00F1A\u00C3O\u00D5N\u00D1 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD \u00B4" },
+    { 0xB8, u"c\u00E7C\u00C7" }, { 0 }
+};
+static const uint16_t layout_cmk_scans[][2] = {
+    { 0x12, 0x46 }, { 0x13, 0x50 }, { 0x14, 0x47 }, { 0x15, 0x4A }, { 0x16, 0x4C }, { 0x17, 0x55 }, { 0x18, 0x59 },
+    { 0x19, 0xBA }, { 0x1F, 0x52 }, { 0x20, 0x53 }, { 0x21, 0x54 }, { 0x22, 0x44 }, { 0x24, 0x4E }, { 0x25, 0x45 },
+    { 0x26, 0x49 }, { 0x27, 0x4F }, { 0x31, 0x4B }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_cmk_keys[] = {
+    { 0x20, 0, 0, { 0x20, 0x20, 0x20, 0xA0 } }, { 0x30, 0, 0, { '0', ')', 0x2019, 0x201D } },
+    { 0x31, 0, 0, { '1', '!', 0xA1, 0xB9 } }, { 0x32, 0, 0, { '2', '@', 0xBA, 0xB2 } },
+    { 0x33, 0, 0, { '3', '#', 0xAA, 0xB3 } }, { 0x34, 0, 0, { '4', '$', 0xA2, 0xA3 } },
+    { 0x35, 0, 0, { '5', '%', 0x20AC, 0xA5 } }, { 0x36, 4, 0, { '6', '^', 0x127, 0x126 } },
+    { 0x37, 4, 0, { '7', '&', 0xF0, 0xD0 } }, { 0x38, 4, 0, { '8', '*', 0xFE, 0xDE } },
+    { 0x39, 0, 0, { '9', '(', 0x2018, 0x201C } }, { 0x41, 5, 0, { 'a', 'A', 0xE1, 0xC1 } },
+    { 0x42, 1, 4, { 'b', 'B', 0x2D8, NK } }, { 0x43, 5, 0, { 'c', 'C', 0xE7, 0xC7 } },
+    { 0x44, 1, 4, { 'd', 'D', 0xA8, NK } }, { 0x45, 5, 0, { 'e', 'E', 0xE9, 0xC9 } },
+    { 0x46, 5, 0, { 'f', 'F', 0xE3, 0xC3 } }, { 0x47, 1, 4, { 'g', 'G', 0x2DB, NK } },
+    { 0x48, 1, 4, { 'h', 'H', 0x2C7, NK } }, { 0x49, 5, 0, { 'i', 'I', 0xED, 0xCD } },
+    { 0x4A, 5, 0, { 'j', 'J', 0x111, 0x110 } }, { 0x4B, 1, 4, { 'k', 'K', 0x2DA, NK } },
+    { 0x4C, 5, 0, { 'l', 'L', 0x142, 0x141 } }, { 0x4D, 1, 4, { 'm', 'M', 0xAF, NK } },
+    { 0x4E, 5, 0, { 'n', 'N', 0xF1, 0xD1 } }, { 0x4F, 5, 0, { 'o', 'O', 0xF3, 0xD3 } },
+    { 0x50, 5, 0, { 'p', 'P', 0xF8, 0xD8 } }, { 0x51, 5, 0, { 'q', 'Q', 0xE4, 0xC4 } },
+    { 0x52, 1, 4, { 'r', 'R', '`', NK } }, { 0x53, 5, 0, { 's', 'S', 0xDF, 0x1E9E } },
+    { 0x54, 1, 12, { 't', 'T', 0xB4, 0x2DD } }, { 0x55, 5, 0, { 'u', 'U', 0xFA, 0xDA } },
+    { 0x56, 5, 0, { 'v', 'V', 0x153, 0x152 } }, { 0x57, 5, 0, { 'w', 'W', 0xE5, 0xC5 } },
+    { 0x58, 1, 4, { 'x', 'X', '^', NK } }, { 0x59, 5, 0, { 'y', 'Y', 0xFC, 0xDC } },
+    { 0x5A, 5, 0, { 'z', 'Z', 0xE6, 0xC6 } }, { 0xBA, 4, 0, { ';', ':', 0xF6, 0xD6 } },
+    { 0xBB, 0, 0, { '=', '+', 0xD7, 0xF7 } }, { 0xBC, 0, 4, { ',', '<', 0xB8, NK } },
+    { 0xBD, 0, 0, { '-', '_', 0x2013, 0x2014 } }, { 0xBE, 0, 4, { '.', '>', 0x2D9, NK } },
+    { 0xBF, 0, 0, { '/', '?', 0xBF, NK } }, { 0xC0, 0, 4, { '`', '~', '~', NK } },
+    { 0xDB, 0, 0, { '[', '{', 0xAB, 0x2039 } }, { 0xDC, 0, 4, { '\\', '|', '*', NK } },
+    { 0xDD, 0, 0, { ']', '}', 0xBB, 0x203A } }, { 0xDE, 4, 0, { '\'', '"', 0xF5, 0xD5 } },
+    { 0xE2, 0, 0, { '-', '_', 0x2013, 0x2014 } }, { 0 }
+};
+static const struct layout_dead layout_cmk_dead[] = {
+    { '*', u"~\u2248c\u00A9r\u00AEn\u2116d\u00B0t\u2122m\u00B5p\u00B6.\u2026%\u2030+\u00B1<\u2264>\u2265=\u2260|\u00A6s\u00A7 ***" },
+    { '^', u"a\u00E2c\u0109e\u00EAg\u011Dh\u0125i\u00EEj\u0135o\u00F4s\u015Du\u00FBw\u0175y\u0177z\u1E91\u00E1\u1EA5\u00E9\u1EBF\u00F3\u1ED1\u00E3\u1EAB\u00F5\u1ED7A\u00C2C\u0108E\u00CAG\u011CH\u0124I\u00CEJ\u0134O\u00D4S\u015CU\u00DBW\u0174Y\u0176Z\u1E90\u00C1\u1EA4\u00C9\u1EBE\u00D3\u1ED0\u00C3\u1EAA\u00D5\u1ED6 ^^^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECn\u01F9o\u00F2u\u00F9w\u1E81y\u1EF3\u00FC\u01DCA\u00C0E\u00C8I\u00CCN\u01F8O\u00D2U\u00D9W\u1E80Y\u1EF2\u00DC\u01DB ```" },
+    { '~', u"a\u00E3e\u1EBDi\u0129n\u00F1o\u00F5u\u0169v\u1E7Dy\u1EF9\u00F3\u1E4D\u00FA\u1E79\u00F6\u1E4FA\u00C3E\u1EBCI\u0128N\u00D1O\u00D5U\u0168V\u1E7CY\u1EF8\u00D3\u1E4C\u00DA\u1E78\u00D6\u1E4E ~~~" },
+    { 0xA8, u"a\u00E4e\u00EBh\u1E27i\u00EFo\u00F6t\u1E97u\u00FCw\u1E85x\u1E8Dy\u00FF\u00ED\u1E2F\u00FA\u01D8A\u00C4E\u00CBH\u1E26I\u00CFO\u00D6U\u00DCW\u1E84X\u1E8CY\u0178\u00CD\u1E2E\u00DA\u01D7 \u00A8\u00A8\u00A8" },
+    { 0xAF, u"a\u0101\u00E6\u01E3e\u0113g\u1E21i\u012Bo\u014Du\u016By\u0233\u00E9\u1E17\u00F3\u1E53\u00E4\u01DF\u00F6\u022B\u00F5\u022D\u00FC\u01D6A\u0100\u00C6\u01E2E\u0112G\u1E20I\u012AO\u014CU\u016AY\u0232\u00C9\u1E16\u00D3\u1E52\u00C4\u01DE\u00D6\u022A\u00D5\u022C\u00DC\u01D5 \u00AF\u00AF\u00AF" },
+    { 0xB4, u"a\u00E1\u00E6\u01FDc\u0107e\u00E9g\u01F5i\u00EDk\u1E31l\u013Am\u1E3Fn\u0144o\u00F3p\u1E55r\u0155s\u015Bu\u00FAw\u1E83y\u00FDz\u017A\u00E5\u01FB\u00E7\u1E09\u00F8\u01FF\u00F5\u1E4D\u00FC\u01D8A\u00C1\u00C6\u01FCC\u0106E\u00C9G\u01F4I\u00CDK\u1E30L\u0139M\u1E3EN\u0143O\u00D3P\u1E54R\u0154S\u015AU\u00DAW\u1E82Y\u00DDZ\u0179\u00C5\u01FA\u00C7\u1E08\u00D8\u01FE\u00DC\u01D7 \u00B4\u00B4\u00B4" },
+    { 0xB8, u"c\u00E7d\u1E11e\u0229g\u0123h\u1E29k\u0137l\u013Cn\u0146r\u0157s\u015Ft\u0163\u0107\u1E09C\u00C7D\u1E10E\u0228G\u0122H\u1E28K\u0136L\u013BN\u0145R\u0156S\u015ET\u0162\u0106\u1E08 \u00B8\u00B8\u00B8" },
+    { 0x2C7, u"a\u01CEc\u010Dd\u010Fe\u011Bg\u01E7h\u021Fi\u01D0j\u01F0k\u01E9l\u013En\u0148o\u01D2r\u0159s\u0161t\u0165u\u01D4z\u017E\u00FC\u01DAA\u01CDC\u010CD\u010EE\u011AG\u01E6H\u021EI\u01CFK\u01E8L\u013DN\u0147O\u01D1R\u0158S\u0160T\u0164U\u01D3Z\u017D\u00DC\u01D9 \u02C7\u02C7\u02C7" },
+    { 0x2D8, u"a\u0103e\u0115g\u011Fi\u012Do\u014Fu\u016D\u00E1\u1EAF\u00E3\u1EB5A\u0102E\u0114G\u011EI\u012CO\u014EU\u016C\u00C1\u1EAE\u00C3\u1EB4 \u02D8\u02D8\u02D8" },
+    { 0x2D9, u"a\u0227b\u1E03c\u010Bd\u1E0Be\u0117f\u1E1Fg\u0121h\u1E23m\u1E41n\u1E45o\u022Fp\u1E57r\u1E59s\u1E61t\u1E6Bw\u1E87x\u1E8By\u1E8Fz\u017C\u015B\u1E65A\u0226B\u1E02C\u010AD\u1E0AE\u0116F\u1E1EG\u0120H\u1E22I\u0130M\u1E40N\u1E44O\u022EP\u1E56R\u1E58S\u1E60T\u1E6AW\u1E86X\u1E8AY\u1E8EZ\u017B\u015A\u1E64i\u0131l\u0140L\u013F \u02D9\u02D9\u02D9" },
+    { 0x2DA, u"a\u00E5u\u016Fw\u1E98y\u1E99\u00E1\u01FBA\u00C5U\u016E\u00C1\u01FA \u02DA\u02DA\u02DA" },
+    { 0x2DB, u"a\u0105e\u0119i\u012Fo\u01EBu\u0173\u014D\u01EDA\u0104E\u0118I\u012EO\u01EAU\u0172 \u02DB\u02DB\u02DB" },
+    { 0x2DD, u"o\u0151u\u0171O\u0150U\u0170 \u02DD\u02DD\u02DD" }, { 0 }
+};
+static const uint16_t layout_cr_scans[][2] = {
+    { 0x0C, 0xBF }, { 0x15, 0x5A }, { 0x2C, 0x59 }, { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_cr_keys[] = {
+    { 0x30, 0, 4, { '0', '=', 0x2DD, NK } }, { 0x31, 0, 0, { '1', '!', '~', NK } },
+    { 0x32, 0, 4, { '2', '"', 0x2C7, NK } }, { 0x33, 0, 4, { '3', '#', '^', NK } },
+    { 0x34, 0, 4, { '4', '$', 0x2D8, NK } }, { 0x35, 0, 4, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 4, { '6', '&', 0x2DB, NK } }, { 0x37, 0, 0, { '7', '/', '`', NK } },
+    { 0x38, 0, 4, { '8', '(', 0x2D9, NK } }, { 0x39, 0, 4, { '9', ')', 0xB4, NK } },
+    { 0x42, 1, 0, { 'b', 'B', '{', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x46, 1, 0, { 'f', 'F', '[', NK } }, { 0x47, 1, 0, { 'g', 'G', ']', NK } },
+    { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } }, { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xA7, NK } }, { 0x4E, 1, 0, { 'n', 'N', '}', NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '\\', NK } }, { 0x56, 1, 0, { 'v', 'V', '@', NK } },
+    { 0x57, 1, 0, { 'w', 'W', '|', NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 1, 0, { 0x10D, 0x10C, NK, NK } }, { 0xBB, 0, 4, { '+', '*', 0xB8, NK } },
+    { 0xBC, 0, 0, { ',', ';', '<', NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xBF, 0, 4, { '\'', '?', 0xA8, NK } }, { 0xC0, 0, 3, { 0xB8, 0xA8, NK, NK } },
+    { 0xDB, 1, 0, { 0x161, 0x160, 0xF7, NK } }, { 0xDC, 1, 0, { 0x17E, 0x17D, 0xA4, NK } },
+    { 0xDD, 1, 0, { 0x111, 0x110, 0xD7, NK } }, { 0xDE, 1, 0, { 0x107, 0x106, 0xDF, NK } },
+    { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_cr_dead[] = {
+    { '^', u"I\u00CEi\u00EEO\u00D4o\u00F4A\u00C2a\u00E2 ^" },
+    { 0xA8, u"E\u00CBe\u00EBU\u00DCu\u00FCO\u00D6o\u00F6A\u00C4a\u00E4 \u00A8" }, { 0xB0, u"U\u016Eu\u016F \u00B0" },
+    { 0xB4, u"A\u00C1a\u00E1C\u0106c\u0107E\u00C9e\u00E9I\u00CDi\u00EDL\u0139l\u013AN\u0143n\u0144O\u00D3o\u00F3R\u0154r\u0155S\u015As\u015BU\u00DAu\u00FAY\u00DDy\u00FDZ\u0179z\u017A \u00B4" },
+    { 0xB8, u"C\u00C7c\u00E7S\u015Es\u015F \u00B8" },
+    { 0x2C7, u"c\u010DC\u010Cd\u010FD\u010Ee\u011BE\u011Al\u013EL\u013Dn\u0148N\u0147r\u0159R\u0158s\u0161S\u0160t\u0165T\u0164z\u017EZ\u017D \u02C7" },
+    { 0x2D8, u"A\u0102a\u0103 \u02D8" }, { 0x2D9, u"Z\u017Bz\u017C \u02D9" },
+    { 0x2DB, u"E\u0118e\u0119A\u0104a\u0105 \u02DB" }, { 0x2DD, u"U\u0170u\u0171O\u0150o\u0151 \u02DD" }, { 0 }
+};
+static const uint16_t layout_cz_scans[][2] = {
+    { 0x0C, 0xBB }, { 0x0D, 0xBF }, { 0x15, 0x5A }, { 0x2C, 0x59 }, { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_cz_keys[] = {
+    { 0x30, 2, 4, { 0xE9, '0', 0x2DD, NK } }, { 0xFF, 0, 0, { 0xC9, '0', NK, NK } },
+    { 0x31, 0, 0, { '+', '1', '~', NK } }, { 0x32, 2, 4, { 0x11B, '2', 0x2C7, NK } },
+    { 0xFF, 0, 0, { 0x11A, '2', NK, NK } }, { 0x33, 2, 4, { 0x161, '3', '^', NK } },
+    { 0xFF, 0, 0, { 0x160, '3', NK, NK } }, { 0x34, 2, 4, { 0x10D, '4', 0x2D8, NK } },
+    { 0xFF, 0, 0, { 0x10C, '4', NK, NK } }, { 0x35, 2, 4, { 0x159, '5', 0xB0, NK } },
+    { 0xFF, 0, 0, { 0x158, '5', NK, NK } }, { 0x36, 2, 4, { 0x17E, '6', 0x2DB, NK } },
+    { 0xFF, 0, 0, { 0x17D, '6', NK, NK } }, { 0x37, 2, 4, { 0xFD, '7', '`', NK } },
+    { 0xFF, 0, 0, { 0xDD, '7', NK, NK } }, { 0x38, 2, 4, { 0xE1, '8', 0x2D9, NK } },
+    { 0xFF, 0, 0, { 0xC1, '8', NK, NK } }, { 0x39, 2, 4, { 0xED, '9', 0xB4, NK } },
+    { 0xFF, 0, 0, { 0xCD, '9', NK, NK } }, { 0x42, 1, 0, { 'b', 'B', '{', NK } },
+    { 0x43, 1, 0, { 'c', 'C', '&', NK } }, { 0x44, 1, 0, { 'd', 'D', 0x110, NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0x46, 1, 0, { 'f', 'F', '[', NK } },
+    { 0x47, 1, 0, { 'g', 'G', ']', NK } }, { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } },
+    { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } }, { 0x4E, 1, 0, { 'n', 'N', '}', NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '\\', NK } }, { 0x53, 1, 0, { 's', 'S', 0x111, NK } },
+    { 0x56, 1, 0, { 'v', 'V', '@', NK } }, { 0x57, 1, 0, { 'w', 'W', '|', NK } },
+    { 0x58, 1, 0, { 'x', 'X', '#', NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 2, 0, { 0x16F, '"', '$', NK } }, { 0xFF, 0, 0, { 0x16E, '"', NK, NK } },
+    { 0xBB, 0, 4, { '=', '%', 0xA8, NK } }, { 0xBC, 0, 0, { ',', '?', '<', NK } },
+    { 0xBD, 0, 0, { '-', '_', '*', NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xBF, 0, 7, { 0xB4, 0x2C7, 0xB8, NK } }, { 0xC0, 0, 2, { ';', 0xB0, NK, NK } },
+    { 0xDB, 2, 0, { 0xFA, '/', 0xF7, NK } }, { 0xFF, 0, 0, { 0xDA, '/', NK, NK } },
+    { 0xDC, 0, 1, { 0xA8, '\'', 0xA4, NK } }, { 0xDD, 0, 0, { ')', '(', 0xD7, NK } },
+    { 0xDE, 0, 0, { 0xA7, '!', 0xDF, NK } }, { 0 }
+};
+static const struct layout_dead layout_cz_dead[] = {
+    { '^', u"a\u00E2A\u00C2e\u00EAE\u00CAi\u00EEI\u00CEo\u00F4O\u00D4u\u00FBU\u00DB ^" },
+    { '`', u"a\u00E0A\u00C0e\u00E8E\u00C8i\u00ECI\u00CCo\u00F2O\u00D2u\u00F9U\u00D9 `" },
+    { 0xA8, u"a\u00E4A\u00C4e\u00EBE\u00CBi\u00EFI\u00CFo\u00F6O\u00D6u\u00FCU\u00DCy\u00FFY\u0178 \u00A8" },
+    { 0xB0, u"a\u00E5A\u00C5u\u016FU\u016E \u00B0" },
+    { 0xB4, u"a\u00E1A\u00C1c\u0107C\u0106e\u00E9E\u00C9i\u00EDI\u00CDl\u013AL\u0139n\u0144N\u0143o\u00F3O\u00D3r\u0155R\u0154s\u015BS\u015Au\u00FAU\u00DAy\u00FDY\u00DDz\u017AZ\u0179 \u00B4" },
+    { 0xB8, u"c\u00E7C\u00C7g\u0123G\u0122k\u0137K\u0136l\u013CL\u013Bn\u0146N\u0145r\u0157R\u0156s\u015FS\u015Et\u0163T\u0162 \u00B8" },
+    { 0x2C7, u"c\u010DC\u010Cd\u010FD\u010Ee\u011BE\u011Al\u013EL\u013Dn\u0148N\u0147r\u0159R\u0158s\u0161S\u0160t\u0165T\u0164z\u017EZ\u017D \u02C7" },
+    { 0x2D8, u"a\u0103A\u0102g\u011FG\u011E \u02D8" },
+    { 0x2D9, u"e\u0117E\u0116i\u0131I\u0130z\u017CZ\u017B \u00B7" },
+    { 0x2DB, u"a\u0105A\u0104e\u0119E\u0118i\u012FI\u012Eu\u0173U\u0172 \u02DB" },
+    { 0x2DD, u"o\u0151O\u0150u\u0171U\u0170 \u02DD" }, { 0 }
+};
+static const struct layout_key layout_cz1_keys[] = {
+    { 0x30, 2, 0, { 0xE9, '0', ')', NK } }, { 0xFF, 0, 0, { 0xC9, '0', NK, NK } },
+    { 0x31, 0, 0, { '+', '1', '!', NK } }, { 0x32, 2, 0, { 0x11B, '2', '@', NK } },
+    { 0xFF, 0, 0, { 0x11A, '2', NK, NK } }, { 0x33, 2, 0, { 0x161, '3', '#', NK } },
+    { 0xFF, 0, 0, { 0x160, '3', NK, NK } }, { 0x34, 2, 0, { 0x10D, '4', '$', NK } },
+    { 0xFF, 0, 0, { 0x10C, '4', NK, NK } }, { 0x35, 2, 0, { 0x159, '5', '%', NK } },
+    { 0xFF, 0, 0, { 0x158, '5', NK, NK } }, { 0x36, 2, 0, { 0x17E, '6', '^', NK } },
+    { 0xFF, 0, 0, { 0x17D, '6', NK, NK } }, { 0x37, 2, 0, { 0xFD, '7', '&', NK } },
+    { 0xFF, 0, 0, { 0xDD, '7', NK, NK } }, { 0x38, 2, 0, { 0xE1, '8', '*', NK } },
+    { 0xFF, 0, 0, { 0xC1, '8', NK, NK } }, { 0x39, 2, 0, { 0xED, '9', '(', NK } },
+    { 0xFF, 0, 0, { 0xCD, '9', NK, NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 2, 0, { 0x16F, '"', ';', ':' } },
+    { 0xFF, 0, 0, { 0x16E, '"', NK, NK } }, { 0xBB, 0, 3, { 0xB4, 0x2C7, '=', '+' } },
+    { 0xBC, 0, 0, { ',', '?', '<', 0xD7 } }, { 0xBD, 0, 0, { '=', '%', '-', '_' } },
+    { 0xBE, 0, 0, { '.', ':', '>', 0xF7 } }, { 0xBF, 0, 0, { '-', '_', '/', '?' } },
+    { 0xC0, 0, 2, { ';', 0xB0, '`', '~' } }, { 0xDB, 2, 0, { 0xFA, '/', '[', '{' } },
+    { 0xFF, 0, 0, { 0xDA, '/', NK, NK } }, { 0xDC, 0, 1, { 0xA8, '\'', '\\', '|' } },
+    { 0xDD, 0, 0, { ')', '(', ']', '}' } }, { 0xDE, 0, 8, { 0xA7, '!', 0xA4, '^' } },
+    { 0xE2, 0, 8, { '\\', '|', 0xDF, 0x2DD } }, { 0 }
+};
+static const struct layout_dead layout_cz1_dead[] = {
+    { '^', u"a\u00E2A\u00C2e\u00EAE\u00CAi\u00EEI\u00CEo\u00F4O\u00D4u\u00FBU\u00DB ^" },
+    { 0xA8, u"a\u00E4A\u00C4e\u00EBE\u00CBi\u00EFI\u00CFo\u00F6O\u00D6u\u00FCU\u00DCy\u00FFY\u0178 \u00A8" },
+    { 0xB0, u"a\u00E5A\u00C5u\u016FU\u016E \u00B0" },
+    { 0xB4, u"a\u00E1A\u00C1s\u015BS\u015Ac\u0107C\u0106e\u00E9E\u00C9r\u0155R\u0154i\u00EDI\u00CDo\u00F3O\u00D3u\u00FAU\u00DAy\u00FDY\u00DDl\u013AL\u0139n\u0144N\u0143z\u017AZ\u0179 \u00B4" },
+    { 0x2C7, u"c\u010DC\u010Cd\u010FD\u010Ee\u011BE\u011Ar\u0159R\u0158l\u013EL\u013Dn\u0148N\u0147s\u0161S\u0160t\u0165T\u0164z\u017EZ\u017D \u02C7" },
+    { 0x2DD, u"o\u0151O\u0150u\u0171U\u0170 \u02DD" }, { 0 }
+};
+static const uint16_t layout_da_scans[][2] = {
+    { 0x0C, 0xBB }, { 0x0D, 0xDB }, { 0x1A, 0xDD }, { 0x1B, 0xBA }, { 0x27, 0xC0 }, { 0x29, 0xDC }, { 0x2B, 0xBF },
+    { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_da_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', NK } }, { 0x32, 0, 0, { '2', '"', '@', NK } },
+    { 0x33, 0, 0, { '3', '#', 0xA3, NK } }, { 0x34, 0, 0, { '4', 0xA4, '$', NK } },
+    { 0x35, 0, 0, { '5', '%', 0x20AC, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', '{', NK } }, { 0x38, 0, 0, { '8', '(', '[', NK } },
+    { 0x39, 0, 0, { '9', ')', ']', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xB5, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 0, 7, { 0xA8, '^', '~', NK } }, { 0xBB, 0, 0, { '+', '?', NK, NK } },
+    { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } }, { 0xBF, 0, 0, { '\'', '*', NK, NK } },
+    { 0xC0, 1, 0, { 0xE6, 0xC6, NK, NK } }, { 0xDB, 0, 3, { 0xB4, '`', '|', NK } },
+    { 0xDC, 0, 0, { 0xBD, 0xA7, NK, NK } }, { 0xDD, 1, 0, { 0xE5, 0xC5, NK, NK } },
+    { 0xDE, 1, 0, { 0xF8, 0xD8, NK, NK } }, { 0xE2, 0, 0, { '<', '>', '\\', NK } }, { 0 }
+};
+static const uint16_t layout_ne_scans[][2] = {
+    { 0x0C, 0xDB }, { 0x0D, 0xBF }, { 0x1A, 0xDD }, { 0x1B, 0xBA }, { 0x27, 0xBB }, { 0x28, 0xC0 }, { 0x29, 0xDE },
+    { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_ne_keys[] = {
+    { 0x30, 0, 0, { '0', '\'', NK, NK } }, { 0x31, 0, 0, { '1', '!', 0xB9, NK } },
+    { 0x32, 0, 0, { '2', '"', 0xB2, NK } }, { 0x33, 0, 0, { '3', '#', 0xB3, NK } },
+    { 0x34, 0, 0, { '4', '$', 0xBC, NK } }, { 0x35, 0, 0, { '5', '%', 0xBD, NK } },
+    { 0x36, 0, 0, { '6', '&', 0xBE, NK } }, { 0x37, 0, 0, { '7', '_', 0xA3, NK } },
+    { 0x38, 0, 0, { '8', '(', '{', NK } }, { 0x39, 0, 0, { '9', ')', '}', NK } },
+    { 0x43, 1, 0, { 'c', 'C', 0xA2, NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xB5, NK } }, { 0x52, 1, 0, { 'r', 'R', 0xB6, NK } },
+    { 0x53, 1, 0, { 's', 'S', 0xDF, NK } }, { 0x58, 1, 0, { 'x', 'X', 0xBB, NK } },
+    { 0x5A, 1, 0, { 'z', 'Z', 0xAB, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 0, 0, { '*', '|', NK, NK } }, { 0xBB, 0, 0, { '+', 0xB1, NK, NK } }, { 0xBC, 0, 0, { ',', ';', NK, NK } },
+    { 0xBD, 0, 0, { '-', '=', NK, NK } }, { 0xBE, 0, 0, { '.', ':', 0xB7, NK } },
+    { 0xBF, 0, 6, { 0xB0, '~', 0xB8, NK } }, { 0xC0, 0, 3, { 0xB4, '`', NK, NK } },
+    { 0xDB, 0, 0, { '/', '?', '\\', NK } }, { 0xDC, 0, 0, { '<', '>', NK, NK } },
+    { 0xDD, 0, 3, { 0xA8, '^', NK, NK } }, { 0xDE, 0, 0, { '@', 0xA7, 0xAC, NK } },
+    { 0xE2, 0, 0, { ']', '[', 0xA6, NK } }, { 0 }
+};
+static const struct layout_dead layout_ne_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3o\u00F5n\u00F1A\u00C3O\u00D5N\u00D1 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD \u00B4" },
+    { 0xB8, u"c\u00E7C\u00C7 \u00B8" }, { 0 }
+};
+static const uint16_t layout_est_scans[][2] = {
+    { 0x1A, 0xC0 }, { 0x1B, 0xDB }, { 0x28, 0xBF }, { 0x29, 0xDE }, { 0x35, 0xDD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_est_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', '}' } }, { 0x32, 0, 0, { '2', '"', '@', '@' } },
+    { 0x33, 0, 0, { '3', '#', 0xA3, 0xA3 } }, { 0x34, 0, 0, { '4', 0xA4, '$', '$' } },
+    { 0x35, 0, 0, { '5', '%', 0x20AC, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', '{', '{' } }, { 0x38, 0, 0, { '8', '(', '[', '[' } },
+    { 0x39, 0, 0, { '9', ')', ']', ']' } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x53, 5, 0, { 's', 'S', 0x161, 0x160 } }, { 0x5A, 5, 0, { 'z', 'Z', 0x17E, 0x17D } },
+    { 0x6E, 0, 0, { ',', '.', NK, NK } }, { 0xBA, 1, 0, { 0xF6, 0xD6, NK, NK } },
+    { 0xBB, 0, 3, { 0xB4, '`', NK, NK } }, { 0xBC, 0, 0, { ',', ';', NK, NK } },
+    { 0xBD, 0, 0, { '+', '?', '\\', '\\' } }, { 0xBE, 0, 0, { '.', ':', NK, NK } },
+    { 0xBF, 1, 4, { 0xE4, 0xC4, '^', '^' } }, { 0xC0, 1, 0, { 0xFC, 0xDC, NK, NK } },
+    { 0xDB, 1, 0, { 0xF5, 0xD5, 0xA7, 0xA7 } }, { 0xDC, 0, 0, { '\'', '*', 0xBD, 0xBD } },
+    { 0xDD, 0, 0, { '-', '_', NK, NK } }, { 0xDE, 0, 3, { 0x2C7, '~', NK, NK } },
+    { 0xE2, 0, 0, { '<', '>', '|', '|' } }, { 0 }
+};
+static const struct layout_dead layout_est_dead[] = {
+    { '^', u"a\u00E2i\u00EEe\u00EAu\u00FBg\u011DA\u00C2I\u00CEE\u00CAU\u00DBG\u011C ^" },
+    { '`', u"a\u00E0o\u00F2e\u00E8u\u00F9A\u00C0O\u00D2E\u00C8U\u00D9 `" }, { '~', u"o\u00F5O\u00D5 ~" },
+    { 0xB4, u"n\u0144N\u0143c\u0107C\u0106o\u00F3O\u00D3e\u00E9E\u00C9s\u015BS\u015Az\u017AZ\u0179 \u00B4" },
+    { 0x2C7, u"s\u0161S\u0160c\u010DC\u010Cz\u017EZ\u017D \u02C7" }, { 0 }
+};
+static const struct layout_key layout_fi_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', NK } }, { 0x32, 0, 0, { '2', '"', '@', NK } },
+    { 0x33, 0, 0, { '3', '#', 0xA3, NK } }, { 0x34, 0, 0, { '4', 0xA4, '$', NK } },
+    { 0x35, 0, 0, { '5', '%', 0x20AC, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', '{', NK } }, { 0x38, 0, 0, { '8', '(', '[', NK } },
+    { 0x39, 0, 0, { '9', ')', ']', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xB5, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 0, 7, { 0xA8, '^', '~', NK } }, { 0xBB, 0, 0, { '+', '?', '\\', NK } },
+    { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } }, { 0xBF, 0, 0, { '\'', '*', NK, NK } },
+    { 0xC0, 1, 0, { 0xF6, 0xD6, NK, NK } }, { 0xDB, 0, 3, { 0xB4, '`', NK, NK } },
+    { 0xDC, 0, 0, { 0xA7, 0xBD, NK, NK } }, { 0xDD, 1, 0, { 0xE5, 0xC5, NK, NK } },
+    { 0xDE, 1, 0, { 0xE4, 0xC4, NK, NK } }, { 0xE2, 0, 0, { '<', '>', '|', NK } }, { 0 }
+};
+static const uint16_t layout_fr_scans[][2] = {
+    { 0x0C, 0xDB }, { 0x10, 0x41 }, { 0x11, 0x5A }, { 0x1A, 0xDD }, { 0x1B, 0xBA }, { 0x1E, 0x51 }, { 0x27, 0x4D },
+    { 0x28, 0xC0 }, { 0x29, 0xDE }, { 0x2C, 0x57 }, { 0x32, 0xBC }, { 0x33, 0xBE }, { 0x34, 0xBF }, { 0x35, 0xDF },
+    { 0xFFFF, 0 }
+};
+static const struct layout_key layout_fr_keys[] = {
+    { 0x30, 1, 0, { 0xE0, '0', '@', NK } }, { 0x31, 1, 0, { '&', '1', NK, NK } },
+    { 0x32, 1, 4, { 0xE9, '2', '~', NK } }, { 0x33, 1, 0, { '"', '3', '#', NK } },
+    { 0x34, 1, 0, { '\'', '4', '{', NK } }, { 0x35, 1, 0, { '(', '5', '[', NK } },
+    { 0x36, 1, 0, { '-', '6', '|', NK } }, { 0x37, 1, 4, { 0xE8, '7', '`', NK } },
+    { 0x38, 1, 0, { '_', '8', '\\', NK } }, { 0x39, 1, 0, { 0xE7, '9', '^', NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0xBA, 1, 0, { '$', 0xA3, 0xA4, NK } },
+    { 0xBB, 1, 0, { '=', '+', '}', NK } }, { 0xBC, 1, 0, { ',', '?', NK, NK } }, { 0xBD, 0, 0, { NK, NK, NK, NK } },
+    { 0xBE, 1, 0, { ';', '.', NK, NK } }, { 0xBF, 1, 0, { ':', '/', NK, NK } }, { 0xC0, 1, 0, { 0xF9, '%', NK, NK } },
+    { 0xDB, 1, 0, { ')', 0xB0, ']', NK } }, { 0xDC, 1, 0, { '*', 0xB5, NK, NK } },
+    { 0xDD, 1, 3, { '^', 0xA8, NK, NK } }, { 0xDE, 0, 0, { 0xB2, NK, NK, NK } },
+    { 0xDF, 1, 0, { '!', 0xA7, NK, NK } }, { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_fr_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3A\u00C3n\u00F1N\u00D1o\u00F5O\u00D5 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" }, { 0 }
+};
+static const uint16_t layout_frna_scans[][2] = {
+    { 0x0C, 0xDE }, { 0x0D, 0xDD }, { 0x10, 0x41 }, { 0x11, 0x5A }, { 0x1A, 0xBD }, { 0x1B, 0xBB }, { 0x1E, 0x51 },
+    { 0x27, 0x4D }, { 0x28, 0xDB }, { 0x2C, 0x57 }, { 0x32, 0xBE }, { 0x34, 0xBF }, { 0x35, 0xBA }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_frna_keys[] = {
+    { 0x20, 0, 0, { 0x20, 0x20, 0xA0, 0x202F } }, { 0x30, 1, 0, { 0xBB, '0', 0x201D, 0x203A } },
+    { 0x31, 5, 0, { 0xE0, '1', 0xA7, 0xC0 } }, { 0x32, 5, 4, { 0xE9, '2', 0xB4, 0xC9 } },
+    { 0x33, 5, 4, { 0xE8, '3', '`', 0xC8 } }, { 0x34, 5, 0, { 0xEA, '4', '&', 0xCA } },
+    { 0x35, 1, 8, { '(', '5', '[', 0x2DD } }, { 0x36, 1, 8, { ')', '6', ']', 0x2F5 } },
+    { 0x37, 1, 4, { 0x2018, '7', 0xAF, NK } }, { 0x38, 1, 0, { 0x2019, '8', '_', 0x2014 } },
+    { 0x39, 1, 0, { 0xAB, '9', 0x201C, 0x2039 } }, { 0x41, 5, 0, { 'a', 'A', 0xE6, 0xC6 } },
+    { 0x42, 1, 4, { 'b', 'B', '-', NK } }, { 0x43, 5, 0, { 'c', 'C', 0xE7, 0xC7 } },
+    { 0x44, 1, 0, { 'd', 'D', '$', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x46, 1, 4, { 'f', 'F', 0xA4, NK } }, { 0x47, 1, 4, { 'g', 'G', 0xB5, NK } },
+    { 0x48, 1, 12, { 'h', 'H', 0x17F, 0x2CD } }, { 0x49, 1, 12, { 'i', 'I', 0x2D9, '.' } },
+    { 0x4B, 1, 4, { 'k', 'K', '/', NK } }, { 0x4C, 1, 0, { 'l', 'L', '|', NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0x221E, NK } }, { 0x4E, 1, 4, { 'n', 'N', '~', NK } },
+    { 0x4F, 5, 0, { 'o', 'O', 0x153, 0x152 } }, { 0x50, 1, 0, { 'p', 'P', '%', 0x2030 } },
+    { 0x51, 5, 0, { 'q', 'Q', 0x3B8, 0x3F4 } }, { 0x52, 1, 0, { 'r', 'R', 0xAE, NK } },
+    { 0x53, 5, 0, { 's', 'S', 0xDF, 0x1E9E } }, { 0x54, 1, 0, { 't', 'T', '{', 0x2122 } },
+    { 0x55, 5, 0, { 'u', 'U', 0xF9, 0xD9 } }, { 0x56, 1, 12, { 'v', 'V', 0xB8, 0x2DB } },
+    { 0x57, 5, 0, { 'w', 'W', 0x292, 0x1B7 } }, { 0x58, 1, 0, { 'x', 'X', 0xA9, NK } },
+    { 0x59, 1, 0, { 'y', 'Y', '}', NK } }, { 0x5A, 1, 0, { 'z', 'Z', 0xA3, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 0, 0, { ';', '=', 0x2243, 0x2260 } },
+    { 0xBB, 0, 0, { '+', 0xB1, 0x2020, 0x2021 } }, { 0xBC, 0, 8, { ',', '!', 0xA1, ',' } },
+    { 0xBD, 0, 0, { '-', 0x2013, 0x2212, 0x2011 } }, { 0xBE, 0, 0, { '.', '?', 0xBF, NK } },
+    { 0xBF, 0, 0, { ':', 0x2026, 0xB7, NK } }, { 0xC0, 0, 12, { '@', '#', 0x2D8, 0xB0 } },
+    { 0xDB, 0, 0, { '/', '\\', 0xF7, 0x221A } }, { 0xDC, 0, 0, { '*', 0xBD, 0xD7, 0xBC } },
+    { 0xDD, 0, 7, { '^', 0xA8, 0x2C7, NK } }, { 0xDE, 0, 8, { '\'', '"', 0xB0, 0x2DA } },
+    { 0xE2, 0, 0, { '<', '>', 0x2A7D, 0x2A7E } }, { 0 }
+};
+static const struct layout_dead layout_frna_dead[] = {
+    { ',', u"S\u0218T\u021As\u0219t\u021B ,,," },
+    { '-', u"B\u0243D\u0110G\u01E4H\u0126I\u0197J\u0248L\u023DR\u024CT\u0166U\u0244Y\u024EZ\u01B5b\u0180d\u0111g\u01E5h\u0127j\u0249l\u019Ar\u024Dt\u0167y\u024Fz\u01B6 ---" },
+    { '.', u"A\u1EA0B\u1E04D\u1E0CE\u1EB8H\u1E24I\u1ECAK\u1E32L\u1E36M\u1E42N\u1E46O\u1ECCR\u1E5AS\u1E62T\u1E6CU\u1EE4V\u1E7EW\u1E88Y\u1EF4Z\u1E92a\u1EA1b\u1E05d\u1E0De\u1EB9h\u1E25i\u1ECBk\u1E33l\u1E37m\u1E43n\u1E47o\u1ECDr\u1E5Bs\u1E63t\u1E6Du\u1EE5v\u1E7Fw\u1E89y\u1EF5z\u1E93 ..." },
+    { '/', u"A\u023AC\u023BE\u0246L\u0141O\u00D8T\u023Ec\u023Ce\u0247l\u0142o\u00F8\u017F\u1E9C=\u2260\u2243\u2244<\u226E>\u226F\u2A7D\u2270\u2A7E\u2271 ///" },
+    { '^', u"A\u00C2C\u0108E\u00CAG\u011CH\u0124I\u00CEJ\u0134O\u00D4S\u015CU\u00DBW\u0174Y\u0176Z\u1E90a\u00E2c\u0109e\u00EAg\u011Dh\u0125i\u00EEj\u0135o\u00F4s\u015Du\u00FBw\u0175y\u0177z\u1E910\u20701\u00B92\u00B23\u00B34\u20745\u20756\u20767\u20778\u20789\u2079 ^^^" },
+    { '`', u"A\u00C0E\u00C8I\u00CCN\u01F8O\u00D2U\u00D9W\u1E80Y\u1EF2a\u00E0e\u00E8i\u00ECn\u01F9o\u00F2u\u00F9w\u1E81y\u1EF3 ```" },
+    { '~', u"A\u00C3E\u1EBCI\u0128N\u00D1O\u00D5U\u0168V\u1E7CY\u1EF8a\u00E3e\u1EBDi\u0129n\u00F1o\u00F5u\u0169v\u1E7Dy\u1EF9-\u2243=\u2248<\u2272>\u2273 ~~~" },
+    { 0xA4, u"A\u20B3B\u0E3FC\u20B5D\u20AFF\u20A3L\u20A4M\u2133P\u20A7R\u20B9S\u20B7T\u20AEb\u20BFc\u00A2d\u20ABe\u20A0f\u0192g\u20B2h\u20B4k\u20ADl\u20BAm\u20A5n\u20A6p\u20B1r\u20BDs\u20AAt\u20B8w\u20A9y\u00A5|\u20BE%\u20B0\u00AE\u20A8\u00C7\u20A1\u00E7\u20A2\u221E\u20BC \u00A4\u00A4\u00A4" },
+    { 0xA8, u"A\u00C4E\u00CBH\u1E26I\u00CFO\u00D6U\u00DCW\u1E84X\u1E8CY\u0178a\u00E4e\u00EBh\u1E27i\u00EFo\u00F6t\u1E97u\u00FCw\u1E85x\u1E8Dy\u00FF \u00A8\u00A8\u00A8" },
+    { 0xAF, u"A\u0100E\u0112G\u1E20I\u012AO\u014CU\u016AY\u0232a\u0101e\u0113g\u1E21i\u012Bo\u014Du\u016By\u0233\u00C6\u01E2\u00E6\u01E3 \u00AF\u00AF\u00AF" },
+    { 0xB0, u"A\u0202E\u0206I\u020AO\u020ER\u0212U\u0216a\u0203e\u0207i\u020Bo\u020Fr\u0213u\u0217 \u00B0\u00B0\u00B0" },
+    { 0xB4, u"A\u00C1C\u0106E\u00C9G\u01F4I\u00CDK\u1E30L\u0139M\u1E3EN\u0143O\u00D3P\u1E54R\u0154S\u015AU\u00DAW\u1E82Y\u00DDZ\u0179a\u00E1c\u0107e\u00E9g\u01F5i\u00EDk\u1E31l\u013Am\u1E3Fn\u0144o\u00F3p\u1E55r\u0155s\u015Bu\u00FAw\u1E83y\u00FDz\u017A\u00C6\u01FC\u00E6\u01FD \u00B4\u00B4\u00B4" },
+    { 0xB5, u"A\u0391B\u0392C\u03A8D\u0394E\u0395F\u03A6G\u0393H\u0397I\u0399J\u039EK\u039AL\u039BM\u039CN\u039DO\u039FP\u03A0R\u03A1S\u03A3T\u03A4U\u0398V\u03A9X\u03A7Y\u03A5Z\u0396a\u03B1b\u03B2c\u03C8d\u03B4e\u03B5f\u03C6g\u03B3h\u03B7i\u03B9j\u03BEk\u03BAl\u03BBm\u03BCn\u03BDo\u03BFp\u03C0r\u03C1s\u03C3t\u03C4u\u03B8v\u03C9w\u03C2x\u03C7y\u03C5z\u03B6 \u00B5\u00B5\u00B5" },
+    { 0xB8, u"C\u00C7D\u1E10E\u0228G\u0122H\u1E28K\u0136L\u013BN\u0145R\u0156S\u015ET\u0162c\u00E7d\u1E11e\u0229g\u0123h\u1E29k\u0137l\u013Cn\u0146r\u0157s\u015Ft\u0163 \u00B8\u00B8\u00B8" },
+    { 0x17F, u"'\u02BC0\u00AB7\u203A8\u20399\u00BB<\u2264>\u2265D\u00D0E\u018FG\u014AI\u0130J\u0132T\u00DEa\u00AAd\u00F0e\u0259g\u014Bi\u0131j\u0133o\u00BAs\u017Ft\u00FE\u00A0\u2003\u2018\u201A\u2019\u2018\u00AB\u201E\u00BB\u201C \u017F\u017F\u017F" },
+    { 0x2C7, u"A\u01CDC\u010CD\u010EE\u011AG\u01E6H\u021EI\u01CFK\u01E8L\u013DN\u0147O\u01D1R\u0158S\u0160T\u0164U\u01D3Z\u017D\u01B7\u01EEa\u01CEc\u010Dd\u010Fe\u011Bg\u01E7h\u021Fi\u01D0j\u01F0k\u01E9l\u013En\u0148o\u01D2r\u0159s\u0161t\u0165u\u01D4z\u017E\u0292\u01EF0\u20801\u20812\u20823\u20834\u20845\u20856\u20867\u20878\u20889\u2089 \u02C7\u02C7\u02C7" },
+    { 0x2CD, u"B\u1E06D\u1E0EK\u1E34L\u1E3AN\u1E48R\u1E5ET\u1E6EZ\u1E94b\u1E07d\u1E0Fh\u1E96k\u1E35l\u1E3Bn\u1E49r\u1E5Ft\u1E6Fz\u1E95 \u02CD\u02CD\u02CD" },
+    { 0x2D8, u"A\u0102E\u0114G\u011EI\u012CO\u014EU\u016Ca\u0103e\u0115g\u011Fi\u012Do\u014Fu\u016D \u02D8\u02D8\u02D8" },
+    { 0x2D9, u"A\u0226B\u1E02C\u010AD\u1E0AE\u0116F\u1E1EG\u0120H\u1E22I\u0130L\u013FM\u1E40N\u1E44O\u022EP\u1E56R\u1E58S\u1E60T\u1E6AW\u1E86X\u1E8AY\u1E8EZ\u017Ba\u0227b\u1E03c\u010Bd\u1E0Be\u0117f\u1E1Fg\u0121h\u1E23i\u0131l\u0140m\u1E41n\u1E45o\u022Fp\u1E57r\u1E59s\u1E61t\u1E6Bw\u1E87x\u1E8By\u1E8Fz\u017C\u017F\u1E9B \u02D9\u02D9\u02D9" },
+    { 0x2DA, u"A\u00C5U\u016Ea\u00E5u\u016Fw\u1E98y\u1E99 \u02DA\u02DA\u02DA" },
+    { 0x2DB, u"A\u0104E\u0118I\u012EO\u01EAU\u0172a\u0105e\u0119i\u012Fo\u01EBu\u0173 \u02DB\u02DB\u02DB" },
+    { 0x2DD, u"O\u0150U\u0170o\u0151u\u0171 \u02DD\u02DD\u02DD" },
+    { 0x2F5, u"A\u0200E\u0204I\u0208O\u020CR\u0210U\u0214a\u0201e\u0205i\u0209o\u020Dr\u0211u\u0215 \u02F5\u02F5\u02F5" },
+    { 0 }
+};
+static const uint16_t layout_frnb_scans[][2] = {
+    { 0x10, 0x42 }, { 0x11, 0xBA }, { 0x12, 0x50 }, { 0x13, 0x4F }, { 0x14, 0xBF }, { 0x15, 0xDB }, { 0x16, 0x56 },
+    { 0x17, 0x44 }, { 0x18, 0x4C }, { 0x19, 0x4A }, { 0x1A, 0x5A }, { 0x1B, 0x57 }, { 0x1F, 0x55 }, { 0x20, 0x49 },
+    { 0x21, 0x45 }, { 0x22, 0xBC }, { 0x23, 0x43 }, { 0x24, 0x54 }, { 0x25, 0x53 }, { 0x26, 0x52 }, { 0x27, 0x4E },
+    { 0x28, 0x4D }, { 0x29, 0xDE }, { 0x2C, 0xDD }, { 0x2D, 0x59 }, { 0x2E, 0x58 }, { 0x2F, 0xBE }, { 0x30, 0x4B },
+    { 0x31, 0xC0 }, { 0x32, 0x51 }, { 0x33, 0x47 }, { 0x34, 0x48 }, { 0x35, 0x46 }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_frnb_keys[] = {
+    { 0x20, 0, 0, { 0x20, 0x202F, '_', 0xA0 } }, { 0x30, 1, 0, { '*', '0', 0xD7, 0xBE } },
+    { 0x31, 1, 0, { '"', '1', 0x2014, 0x201E } }, { 0x32, 1, 0, { 0xAB, '2', '<', 0x201C } },
+    { 0x33, 1, 0, { 0xBB, '3', '>', 0x201D } }, { 0x34, 1, 0, { '(', '4', '[', 0x2A7D } },
+    { 0x35, 1, 0, { ')', '5', ']', 0x2A7E } }, { 0x36, 1, 0, { '@', '6', '^', NK } },
+    { 0x37, 1, 0, { '+', '7', 0xB1, NK } }, { 0x38, 1, 0, { '-', '8', 0x2212, 0xBC } },
+    { 0x39, 1, 0, { '/', '9', 0xF7, 0xBD } }, { 0x41, 5, 0, { 'a', 'A', 0xE6, 0xC6 } },
+    { 0x42, 1, 0, { 'b', 'B', '|', NK } }, { 0x43, 1, 4, { 'c', 'C', 0xB8, 0xA9 } },
+    { 0x44, 1, 4, { 'd', 'D', 0x221E, NK } }, { 0x45, 1, 8, { 'e', 'E', 0x20AC, 0xA4 } },
+    { 0x46, 1, 4, { 'f', 'F', 0x2DB, NK } }, { 0x47, 1, 4, { 'g', 'G', 0xB5, 0x2020 } },
+    { 0x48, 1, 4, { 'h', 'H', '.', 0x2021 } }, { 0x49, 1, 12, { 'i', 'I', 0xA8, 0x2D9 } },
+    { 0x4B, 1, 0, { 'k', 'K', '~', 0x2011 } }, { 0x4C, 1, 4, { 'l', 'L', '/', 0xA3 } },
+    { 0x4D, 1, 4, { 'm', 'M', 0xAF, NK } }, { 0x4E, 1, 4, { 'n', 'N', '~', NK } },
+    { 0x4F, 5, 0, { 'o', 'O', 0x153, 0x152 } }, { 0x50, 1, 0, { 'p', 'P', '&', 0xA7 } },
+    { 0x51, 1, 4, { 'q', 'Q', 0x2DA, NK } }, { 0x52, 1, 4, { 'r', 'R', 0x2D8, 0xAE } },
+    { 0x53, 1, 4, { 's', 'S', 0xDF, 0x17F } }, { 0x54, 1, 4, { 't', 'T', 0x1D49, 0x2122 } },
+    { 0x55, 5, 0, { 'u', 'U', 0xF9, 0xD9 } }, { 0x56, 1, 4, { 'v', 'V', 0x2C7, NK } },
+    { 0x58, 1, 0, { 'x', 'X', '}', 0x2019 } }, { 0x59, 1, 0, { 'y', 'Y', '{', 0x2018 } },
+    { 0x5A, 1, 4, { 'z', 'Z', '-', NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 1, 4, { 0xE9, 0xC9, 0xB4, NK } }, { 0xBB, 0, 0, { '%', '`', 0x2030, 0x2033 } },
+    { 0xBC, 0, 8, { ',', ';', '\'', ',' } }, { 0xBD, 0, 0, { '=', 0xB0, 0x2260, 0x2032 } },
+    { 0xBE, 0, 0, { '.', ':', 0x2026, 0xB7 } }, { 0xBF, 1, 4, { 0xE8, 0xC8, '`', '`' } },
+    { 0xC0, 0, 0, { 0x2019, '?', 0xBF, NK } }, { 0xDB, 0, 1, { '^', '!', 0xA1, NK } },
+    { 0xDC, 1, 0, { 0xE7, 0xC7, NK, NK } }, { 0xDD, 1, 0, { 0xE0, 0xC0, '\\', NK } },
+    { 0xDE, 0, 0, { '$', '#', 0x2013, 0xB6 } }, { 0xE2, 1, 0, { 0xEA, 0xCA, '/', '^' } }, { 0 }
+};
+static const struct layout_dead layout_frnb_dead[] = {
+    { ',', u"S\u0218T\u021As\u0219t\u021B ," },
+    { '-', u"B\u0243D\u0110G\u01E4H\u0126I\u0197J\u0248L\u023DR\u024CT\u0166U\u0244Y\u024EZ\u01B5b\u0180d\u0111g\u01E5h\u0127j\u0249l\u019Ar\u024Dt\u0167y\u024Fz\u01B6 -" },
+    { '.', u"A\u1EA0B\u1E04D\u1E0CE\u1EB8H\u1E24I\u1ECAK\u1E32L\u1E36M\u1E42N\u1E46O\u1ECCR\u1E5AS\u1E62T\u1E6CU\u1EE4V\u1E7EW\u1E88Y\u1EF4Z\u1E92a\u1EA1b\u1E05d\u1E0De\u1EB9h\u1E25i\u1ECBk\u1E33l\u1E37m\u1E43n\u1E47o\u1ECDr\u1E5Bs\u1E63t\u1E6Du\u1EE5v\u1E7Fw\u1E89y\u1EF5z\u1E93 ." },
+    { '/', u"A\u023AC\u023BE\u0246L\u0141O\u00D8T\u023Ec\u023Ce\u0247l\u0142o\u00F8\u017F\u1E9C=\u2260\u2243\u2244<\u226E>\u226F\u2A7D\u2270\u2A7E\u2271 /" },
+    { '^', u"A\u00C2C\u0108E\u00CAG\u011CH\u0124I\u00CEJ\u0134O\u00D4S\u015CU\u00DBW\u0174Y\u0176Z\u1E90a\u00E2c\u0109e\u00EAg\u011Dh\u0125i\u00EEj\u0135o\u00F4s\u015Du\u00FBw\u0175y\u0177z\u1E91 ^" },
+    { '`', u"A\u00C0E\u00C8I\u00CCN\u01F8O\u00D2U\u00D9W\u1E80Y\u1EF2a\u00E0e\u00E8i\u00ECn\u01F9o\u00F2u\u00F9w\u1E81y\u1EF3 `" },
+    { '~', u"A\u00C3E\u1EBCI\u0128N\u00D1O\u00D5U\u0168V\u1E7CY\u1EF8a\u00E3e\u1EBDi\u0129n\u00F1o\u00F5u\u0169v\u1E7Dy\u1EF9-\u2243=\u2248<\u2272>\u2273 ~" },
+    { 0xA4, u"A\u20B3B\u0E3FC\u20B5D\u20AFF\u20A3L\u20A4M\u2133P\u20A7R\u20B9S\u20B7T\u20AEb\u20BFc\u00A2d\u20ABe\u20A0f\u0192g\u20B2h\u20B4k\u20ADl\u20BAm\u20A5n\u20A6p\u20B1r\u20BDs\u20AAt\u20B8w\u20A9y\u00A5|\u20BE%\u20B0\u00AE\u20A8\u00C7\u20A1\u00E7\u20A2\u221E\u20BC\u00A4\u00A4 \u00A4" },
+    { 0xA8, u"A\u00C4E\u00CBH\u1E26I\u00CFO\u00D6U\u00DCW\u1E84X\u1E8CY\u0178a\u00E4e\u00EBh\u1E27i\u00EFo\u00F6t\u1E97u\u00FCw\u1E85x\u1E8Dy\u00FF \u00A8" },
+    { 0xAF, u"A\u0100E\u0112G\u1E20I\u012AO\u014CU\u016AY\u0232a\u0101e\u0113g\u1E21i\u012Bo\u014Du\u016By\u0233\u00C6\u01E2\u00E6\u01E3 \u00AF" },
+    { 0xB4, u"A\u00C1C\u0106E\u00C9G\u01F4I\u00CDK\u1E30L\u0139M\u1E3EN\u0143O\u00D3P\u1E54R\u0154S\u015AU\u00DAV\u01D7W\u1E82Y\u00DDZ\u0179\u00C6\u01FCa\u00E1c\u0107e\u00E9g\u01F5i\u00EDk\u1E31l\u013Am\u1E3Fn\u0144o\u00F3p\u1E55r\u0155s\u015Bu\u00FAv\u01D8w\u1E83y\u00FDz\u017A\u00E6\u01FD \u00B4" },
+    { 0xB5, u"A\u0391B\u0392C\u03A8D\u0394E\u0395F\u03A6G\u0393H\u0397I\u0399J\u039EK\u039AL\u039BM\u039CN\u039DO\u039FP\u03A0R\u03A1S\u03A3T\u03A4U\u0398V\u03A9X\u03A7Y\u03A5Z\u0396a\u03B1b\u03B2c\u03C8d\u03B4e\u03B5f\u03C6g\u03B3h\u03B7i\u03B9j\u03BEk\u03BAl\u03BBm\u03BCn\u03BDo\u03BFp\u03C0r\u03C1s\u03C3t\u03C4u\u03B8v\u03C9w\u03C2x\u03C7y\u03C5z\u03B6 \u00B5" },
+    { 0xB8, u"C\u00C7D\u1E10E\u0228G\u0122H\u1E28K\u0136L\u013BN\u0145R\u0156S\u015ET\u0162c\u00E7d\u1E11e\u0229g\u0123h\u1E29k\u0137l\u013Cn\u0146r\u0157s\u015Ft\u0163 \u00B8" },
+    { 0xDF, u"\u00AB\u2039\u00BB\u203A-\u00ADd\u00F0D\u00D0j\u0133J\u0132e\u0259E\u018Fc\u03B8C\u03F4t\u00FET\u00DEs\u00DFS\u1E9E\u00DF\u00DF\u017F\u1E9En\u014BN\u014A\u00AF\u00BA\u2018\u02BB\u2019\u02BC\u02DB\u00AA\u202F\u2003 \u00DF" },
+    { 0x2C7, u"A\u01CDC\u010CD\u010EE\u011AG\u01E6H\u021EI\u01CFK\u01E8L\u013DN\u0147O\u01D1R\u0158S\u0160T\u0164U\u01D3Z\u017D\u01B7\u01EEa\u01CEc\u010Dd\u010Fe\u011Bg\u01E7h\u021Fi\u01D0j\u01F0k\u01E9l\u013En\u0148o\u01D2r\u0159s\u0161t\u0165u\u01D4z\u017E\u0292\u01EF \u02C7" },
+    { 0x2D8, u"A\u0102E\u0114G\u011EI\u012CO\u014EU\u016Ca\u0103e\u0115g\u011Fi\u012Do\u014Fu\u016D \u02D8" },
+    { 0x2D9, u"A\u0226B\u1E02C\u010AD\u1E0AE\u0116F\u1E1EG\u0120H\u1E22I\u0130L\u013FM\u1E40N\u1E44O\u022EP\u1E56R\u1E58S\u1E60T\u1E6AW\u1E86X\u1E8AY\u1E8EZ\u017Ba\u0227b\u1E03c\u010Bd\u1E0Be\u0117f\u1E1Fg\u0121h\u1E23i\u0131l\u0140m\u1E41n\u1E45o\u022Fp\u1E57r\u1E59s\u1E61t\u1E6Bw\u1E87x\u1E8By\u1E8Fz\u017C\u017F\u1E9B \u02D9" },
+    { 0x2DA, u"A\u00C5U\u016Ea\u00E5u\u016Fw\u1E98y\u1E99 \u02DA" },
+    { 0x2DB, u"A\u0104E\u0118I\u012EO\u01EAU\u0172a\u0105e\u0119i\u012Fo\u01EBu\u0173 \u02DB" },
+    { 0x1D49, u"0\u20701\u00B92\u00B23\u00B34\u20745\u20756\u20767\u20778\u20789\u2079(\u207D)\u207E+\u207A-\u207B=\u207C \u1D49" },
+    { 0x221E, u"-\u221EV\u221A\u2A7D\u2264\u2A7E\u2265 \u221E" }, { 0 }
+};
+static const uint16_t layout_gr_scans[][2] = {
+    { 0x0C, 0xDB }, { 0x0D, 0xDD }, { 0x15, 0x5A }, { 0x1A, 0xBA }, { 0x1B, 0xBB }, { 0x27, 0xC0 }, { 0x29, 0xDC },
+    { 0x2B, 0xBF }, { 0x2C, 0x59 }, { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_gr_keys[] = {
+    { 0x30, 1, 0, { '0', '=', '}', NK } }, { 0x31, 1, 0, { '1', '!', NK, NK } },
+    { 0x32, 1, 0, { '2', '"', 0xB2, NK } }, { 0x33, 1, 0, { '3', 0xA7, 0xB3, NK } },
+    { 0x34, 1, 0, { '4', '$', NK, NK } }, { 0x35, 1, 0, { '5', '%', NK, NK } }, { 0x36, 1, 0, { '6', '&', NK, NK } },
+    { 0x37, 1, 0, { '7', '/', '{', NK } }, { 0x38, 1, 0, { '8', '(', '[', NK } },
+    { 0x39, 1, 0, { '9', ')', ']', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xB5, NK } }, { 0x51, 1, 0, { 'q', 'Q', '@', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0xFC, 0xDC, NK, NK } },
+    { 0xBB, 1, 0, { '+', '*', '~', NK } }, { 0xBC, 1, 0, { ',', ';', NK, NK } }, { 0xBE, 1, 0, { '.', ':', NK, NK } },
+    { 0xBF, 1, 0, { '#', '\'', NK, NK } }, { 0xC0, 1, 0, { 0xF6, 0xD6, NK, NK } },
+    { 0xDB, 1, 0, { 0xDF, '?', '\\', 0x1E9E } }, { 0xDC, 0, 1, { '^', 0xB0, NK, NK } },
+    { 0xDD, 0, 3, { 0xB4, '`', NK, NK } }, { 0xDE, 1, 0, { 0xE4, 0xC4, NK, NK } },
+    { 0xE2, 0, 0, { '<', '>', '|', NK } }, { 0 }
+};
+static const struct layout_dead layout_gr_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD \u00B4" }, { 0 }
+};
+static const struct layout_key layout_gr1_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', '}' } }, { 0x32, 0, 0, { '2', '"', 0xB2, 0xB2 } },
+    { 0x33, 0, 0, { '3', 0xA7, 0xB3, 0xB3 } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', '{', '{' } }, { 0x38, 0, 0, { '8', '(', '[', '[' } },
+    { 0x39, 0, 0, { '9', ')', ']', ']' } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xB5, 0xB5 } }, { 0x51, 1, 0, { 'q', 'Q', '@', '@' } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0xFC, 0xDC, NK, NK } },
+    { 0xBB, 0, 0, { '+', '*', '~', '~' } }, { 0xBC, 0, 0, { ',', ';', NK, NK } },
+    { 0xBE, 0, 0, { '.', ':', NK, NK } }, { 0xBF, 0, 0, { '#', '\'', NK, NK } },
+    { 0xC0, 1, 0, { 0xF6, 0xD6, NK, NK } }, { 0xDB, 0, 0, { 0xDF, '?', '\\', 0x1E9E } },
+    { 0xDC, 0, 1, { '^', 0xB0, NK, NK } }, { 0xDD, 0, 3, { 0xB4, '`', NK, NK } },
+    { 0xDE, 1, 0, { 0xE4, 0xC4, NK, NK } }, { 0xE2, 0, 0, { '<', '>', '|', '|' } }, { 0 }
+};
+static const struct layout_key layout_he_keys[] = {
+    { 0x30, 0, 0, { '0', ')', 0xB0, NK } }, { 0x32, 0, 0, { '2', '@', 0xB2, NK } },
+    { 0x33, 0, 0, { '3', '#', 0xB3, NK } }, { 0x34, 0, 0, { '4', '$', 0xA3, NK } },
+    { 0x35, 0, 0, { '5', '%', 0xA7, NK } }, { 0x36, 0, 0, { '6', '^', 0xB6, NK } },
+    { 0x38, 0, 0, { '8', '*', 0xA4, NK } }, { 0x39, 0, 0, { '9', '(', 0xA6, NK } },
+    { 0x41, 1, 0, { 0x3B1, 0x391, NK, NK } }, { 0x42, 1, 0, { 0x3B2, 0x392, NK, NK } },
+    { 0x43, 1, 0, { 0x3C8, 0x3A8, 0xA9, NK } }, { 0x44, 1, 0, { 0x3B4, 0x394, NK, NK } },
+    { 0x45, 1, 0, { 0x3B5, 0x395, 0x20AC, NK } }, { 0x46, 1, 0, { 0x3C6, 0x3A6, NK, NK } },
+    { 0x47, 1, 0, { 0x3B3, 0x393, NK, NK } }, { 0x48, 1, 0, { 0x3B7, 0x397, NK, NK } },
+    { 0x49, 1, 0, { 0x3B9, 0x399, NK, NK } }, { 0x4A, 1, 0, { 0x3BE, 0x39E, NK, NK } },
+    { 0x4B, 1, 0, { 0x3BA, 0x39A, NK, NK } }, { 0x4C, 1, 0, { 0x3BB, 0x39B, NK, NK } },
+    { 0x4D, 1, 0, { 0x3BC, 0x39C, NK, NK } }, { 0x4E, 1, 0, { 0x3BD, 0x39D, NK, NK } },
+    { 0x4F, 1, 0, { 0x3BF, 0x39F, NK, NK } }, { 0x50, 1, 0, { 0x3C0, 0x3A0, NK, NK } },
+    { 0x51, 0, 0, { ';', ':', NK, NK } }, { 0x52, 1, 0, { 0x3C1, 0x3A1, 0xAE, NK } },
+    { 0x53, 1, 0, { 0x3C3, 0x3A3, NK, NK } }, { 0x54, 1, 0, { 0x3C4, 0x3A4, NK, NK } },
+    { 0x55, 1, 0, { 0x3B8, 0x398, NK, NK } }, { 0x56, 1, 0, { 0x3C9, 0x3A9, NK, NK } },
+    { 0x57, 0, 2, { 0x3C2, 0x385, NK, NK } }, { 0x58, 1, 0, { 0x3C7, 0x3A7, NK, NK } },
+    { 0x59, 1, 0, { 0x3C5, 0x3A5, 0xA5, NK } }, { 0x5A, 1, 0, { 0x3B6, 0x396, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 0, 7, { 0x384, 0xA8, 0x385, NK } },
+    { 0xBB, 0, 0, { '=', '+', 0xBD, NK } }, { 0xBD, 0, 0, { '-', '_', 0xB1, NK } },
+    { 0xDB, 0, 0, { '[', '{', 0xAB, NK } }, { 0xDC, 0, 0, { '\\', '|', 0xAC, NK } },
+    { 0xDD, 0, 0, { ']', '}', 0xBB, NK } }, { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_he_dead[] = {
+    { 0xA8, u"\u03B9\u03CA\u03C5\u03CB\u0399\u03AA\u03A5\u03AB \u00A8" },
+    { 0x384, u"\u03B1\u03AC\u03B5\u03AD\u03B9\u03AF\u03BF\u03CC\u03C5\u03CD\u03C9\u03CE\u03B7\u03AE\u0391\u0386\u0395\u0388\u0399\u038A\u039F\u038C\u03A5\u038E\u03A9\u038F\u0397\u0389 \u0384" },
+    { 0x385, u"\u03B9\u0390\u03C5\u03B0 \u0385" }, { 0 }
+};
+static const struct layout_key layout_heb_keys[] = {
+    { 0x30, 2, 0, { '0', '(', NK, NK } }, { 0xFF, 0, 0, { '0', 0x5C1, NK, NK } },
+    { 0x31, 2, 0, { '1', '!', NK, NK } }, { 0xFF, 0, 0, { '1', 0x5B1, NK, NK } },
+    { 0x32, 2, 0, { '2', '@', NK, NK } }, { 0xFF, 0, 0, { '2', 0x5B2, NK, NK } },
+    { 0x33, 2, 0, { '3', '#', NK, NK } }, { 0xFF, 0, 0, { '3', 0x5B3, NK, NK } },
+    { 0x34, 2, 0, { '4', '$', 0x20AA, NK } }, { 0xFF, 0, 0, { '4', 0x5B4, NK, NK } },
+    { 0x35, 2, 0, { '5', '%', NK, NK } }, { 0xFF, 0, 0, { '5', 0x5B5, NK, NK } },
+    { 0x36, 2, 0, { '6', '^', NK, NK } }, { 0xFF, 0, 0, { '6', 0x5B6, NK, NK } },
+    { 0x37, 2, 0, { '7', '&', NK, NK } }, { 0xFF, 0, 0, { '7', 0x5B7, NK, NK } },
+    { 0x38, 2, 0, { '8', '*', NK, NK } }, { 0xFF, 0, 0, { '8', 0x5B8, NK, NK } },
+    { 0x39, 2, 0, { '9', ')', NK, NK } }, { 0xFF, 0, 0, { '9', 0x5C2, NK, NK } },
+    { 0x41, 1, 0, { 0x5E9, 'A', NK, NK } }, { 0x42, 1, 0, { 0x5E0, 'B', NK, NK } },
+    { 0x43, 1, 0, { 0x5D1, 'C', NK, NK } }, { 0x44, 1, 0, { 0x5D2, 'D', NK, NK } },
+    { 0x45, 1, 0, { 0x5E7, 'E', 0x20AC, NK } }, { 0x46, 1, 0, { 0x5DB, 'F', NK, NK } },
+    { 0x47, 1, 0, { 0x5E2, 'G', NK, NK } }, { 0x48, 1, 0, { 0x5D9, 'H', 0x5F2, NK } },
+    { 0x49, 1, 0, { 0x5DF, 'I', NK, NK } }, { 0x4A, 1, 0, { 0x5D7, 'J', 0x5F1, NK } },
+    { 0x4B, 1, 0, { 0x5DC, 'K', NK, NK } }, { 0x4C, 1, 0, { 0x5DA, 'L', NK, NK } },
+    { 0x4D, 1, 0, { 0x5E6, 'M', NK, NK } }, { 0x4E, 1, 0, { 0x5DE, 'N', NK, NK } },
+    { 0x4F, 1, 0, { 0x5DD, 'O', NK, NK } }, { 0x50, 1, 0, { 0x5E4, 'P', NK, NK } },
+    { 0x51, 1, 0, { '/', 'Q', NK, NK } }, { 0x52, 1, 0, { 0x5E8, 'R', NK, NK } },
+    { 0x53, 1, 0, { 0x5D3, 'S', NK, NK } }, { 0x54, 1, 0, { 0x5D0, 'T', NK, NK } },
+    { 0x55, 1, 0, { 0x5D5, 'U', 0x5F0, NK } }, { 0x56, 1, 0, { 0x5D4, 'V', NK, NK } },
+    { 0x57, 1, 0, { '\'', 'W', NK, NK } }, { 0x58, 1, 0, { 0x5E1, 'X', NK, NK } },
+    { 0x59, 1, 0, { 0x5D8, 'Y', NK, NK } }, { 0x5A, 1, 0, { 0x5D6, 'Z', NK, NK } },
+    { 0xBA, 2, 0, { 0x5E3, ':', NK, NK } }, { 0xFF, 0, 0, { ';', 0x5E3, NK, NK } },
+    { 0xBB, 2, 0, { '=', '+', NK, NK } }, { 0xFF, 0, 0, { '=', 0x5BC, NK, NK } },
+    { 0xBC, 2, 0, { 0x5EA, '>', NK, NK } }, { 0xFF, 0, 0, { ',', 0x5EA, NK, NK } },
+    { 0xBD, 2, 0, { '-', '_', 0x5BF, NK } }, { 0xFF, 0, 0, { '-', 0x5B9, NK, NK } },
+    { 0xBE, 2, 0, { 0x5E5, '<', NK, NK } }, { 0xFF, 0, 0, { '.', 0x5E5, NK, NK } },
+    { 0xBF, 2, 0, { '.', '?', NK, NK } }, { 0xFF, 0, 0, { '/', '.', NK, NK } }, { 0xC0, 2, 0, { ';', '~', NK, NK } },
+    { 0xFF, 0, 0, { ';', 0x5B0, NK, NK } }, { 0xDB, 2, 0, { ']', '}', NK, NK } },
+    { 0xFF, 0, 0, { '[', ']', NK, NK } }, { 0xDC, 2, 0, { '\\', '|', NK, NK } },
+    { 0xFF, 0, 0, { '\\', 0x5BB, NK, NK } }, { 0xDD, 2, 0, { '[', '{', NK, NK } },
+    { 0xFF, 0, 0, { ']', '[', NK, NK } }, { 0xDE, 2, 0, { ',', '"', NK, NK } }, { 0xFF, 0, 0, { '\'', ',', NK, NK } },
+    { 0 }
+};
+static const struct layout_key layout_hebl3_keys[] = {
+    { 0x30, 0, 0, { '0', '(', 0x200F, NK } }, { 0x33, 0, 0, { '3', '#', 0x20AC, NK } },
+    { 0x34, 0, 0, { '4', '$', 0x20AA, NK } }, { 0x35, 0, 0, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 0, { '6', '^', 0x5AB, NK } }, { 0x37, 0, 0, { '7', '&', 0x5BD, NK } },
+    { 0x38, 0, 0, { '8', '*', 0xD7, NK } }, { 0x39, 0, 0, { '9', ')', 0x200E, NK } },
+    { 0x41, 1, 0, { 0x5E9, 'A', 0x5B0, NK } }, { 0x42, 1, 0, { 0x5E0, 'B', NK, 0x5C6 } },
+    { 0x43, 1, 0, { 0x5D1, 'C', 0x5B1, 0x34F } }, { 0x44, 1, 0, { 0x5D2, 'D', NK, NK } },
+    { 0x45, 1, 0, { 0x5E7, 'E', 0x5B8, NK } }, { 0x46, 1, 0, { 0x5DB, 'F', NK, NK } },
+    { 0x47, 1, 0, { 0x5E2, 'G', 0x5F1, NK } }, { 0x48, 1, 0, { 0x5D9, 'H', 0x5F2, NK } },
+    { 0x49, 1, 0, { 0x5DF, 'I', NK, NK } }, { 0x4A, 1, 0, { 0x5D7, 'J', 0x5B4, 0x200D } },
+    { 0x4B, 1, 0, { 0x5DC, 'K', NK, NK } }, { 0x4C, 1, 0, { 0x5DA, 'L', 0x201D, 0x201C } },
+    { 0x4D, 1, 0, { 0x5E6, 'M', 0x5B5, NK } }, { 0x4E, 1, 0, { 0x5DE, 'N', NK, 0x200C } },
+    { 0x4F, 1, 0, { 0x5DD, 'O', NK, NK } }, { 0x50, 1, 0, { 0x5E4, 'P', 0x5B7, NK } },
+    { 0x51, 1, 0, { '/', 'Q', 0x5C2, NK } }, { 0x52, 1, 0, { 0x5E8, 'R', 0x5B3, NK } },
+    { 0x53, 1, 0, { 0x5D3, 'S', 0x5BC, NK } }, { 0x54, 1, 0, { 0x5D0, 'T', NK, NK } },
+    { 0x55, 1, 0, { 0x5D5, 'U', 0x5B9, 0x5BA } }, { 0x56, 1, 0, { 0x5D4, 'V', NK, NK } },
+    { 0x57, 1, 0, { '\'', 'W', 0x5C1, NK } }, { 0x58, 1, 0, { 0x5E1, 'X', 0x5B6, NK } },
+    { 0x59, 1, 0, { 0x5D8, 'Y', 0x5F0, NK } }, { 0x5A, 1, 0, { 0x5D6, 'Z', NK, NK } },
+    { 0xBA, 2, 0, { 0x5E3, ':', 0x201E, 0x201D } }, { 0xFF, 0, 0, { ';', 0x00, NK, NK } },
+    { 0xBB, 0, 0, { '=', '+', 0x2013, NK } }, { 0xBC, 2, 0, { 0x5EA, '>', 0x2019, 0x2018 } },
+    { 0xFF, 0, 0, { ',', 0x00, NK, NK } }, { 0xBD, 0, 0, { '-', '_', 0x5BE, NK } },
+    { 0xBE, 2, 0, { 0x5E5, '<', 0x201A, 0x2019 } }, { 0xFF, 0, 0, { '.', 0x00, NK, NK } },
+    { 0xBF, 2, 0, { '.', '?', 0xF7, NK } }, { 0xFF, 0, 0, { '/', 0x00, NK, NK } },
+    { 0xC0, 0, 0, { ';', '~', 0x5F3, NK } }, { 0xDB, 0, 0, { ']', '}', 0x5B2, NK } },
+    { 0xDC, 0, 0, { '\\', '|', 0x5BB, NK } }, { 0xDD, 0, 0, { '[', '{', 0x5BF, NK } },
+    { 0xDE, 2, 0, { ',', '"', 0x5F4, NK } }, { 0xFF, 0, 0, { '\'', 0x00, NK, NK } }, { 0 }
+};
+static const uint16_t layout_hu_scans[][2] = {
+    { 0x0B, 0xC0 }, { 0x0C, 0xBF }, { 0x15, 0x5A }, { 0x29, 0x30 }, { 0x2C, 0x59 }, { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_hu_keys[] = {
+    { 0x30, 0, 0, { '0', 0xA7, NK, NK } }, { 0x31, 0, 0, { '1', '\'', '~', NK } },
+    { 0x32, 0, 4, { '2', '"', 0x2C7, NK } }, { 0x33, 0, 4, { '3', '+', '^', NK } },
+    { 0x34, 0, 4, { '4', '!', 0x2D8, NK } }, { 0x35, 0, 4, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 4, { '6', '/', 0x2DB, NK } }, { 0x37, 0, 0, { '7', '=', '`', NK } },
+    { 0x38, 0, 4, { '8', '(', 0x2D9, NK } }, { 0x39, 0, 4, { '9', ')', 0xB4, NK } },
+    { 0x41, 1, 0, { 'a', 'A', 0xE4, NK } }, { 0x42, 1, 0, { 'b', 'B', '{', NK } },
+    { 0x43, 1, 0, { 'c', 'C', '&', NK } }, { 0x44, 1, 0, { 'd', 'D', 0x110, NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0xC4, NK } }, { 0x46, 1, 0, { 'f', 'F', '[', NK } },
+    { 0x47, 1, 0, { 'g', 'G', ']', NK } }, { 0x49, 1, 0, { 'i', 'I', 0xCD, NK } },
+    { 0x4A, 1, 0, { 'j', 'J', 0xED, NK } }, { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } },
+    { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } }, { 0x4D, 1, 0, { 'm', 'M', '<', NK } },
+    { 0x4E, 1, 0, { 'n', 'N', '}', NK } }, { 0x51, 1, 0, { 'q', 'Q', '\\', NK } },
+    { 0x53, 1, 0, { 's', 'S', 0x111, NK } }, { 0x55, 1, 0, { 'u', 'U', 0x20AC, NK } },
+    { 0x56, 1, 0, { 'v', 'V', '@', NK } }, { 0x57, 1, 0, { 'w', 'W', '|', NK } },
+    { 0x58, 1, 0, { 'x', 'X', '#', NK } }, { 0x59, 1, 0, { 'y', 'Y', '>', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0xE9, 0xC9, '$', NK } },
+    { 0xBB, 1, 4, { 0xF3, 0xD3, 0xB8, NK } }, { 0xBC, 0, 0, { ',', '?', ';', NK } },
+    { 0xBD, 0, 0, { '-', '_', '*', NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xBF, 1, 4, { 0xFC, 0xDC, 0xA8, NK } }, { 0xC0, 1, 4, { 0xF6, 0xD6, 0x2DD, NK } },
+    { 0xDB, 1, 0, { 0x151, 0x150, 0xF7, NK } }, { 0xDC, 1, 0, { 0x171, 0x170, 0xA4, NK } },
+    { 0xDD, 1, 0, { 0xFA, 0xDA, 0xD7, NK } }, { 0xDE, 1, 0, { 0xE1, 0xC1, 0xDF, NK } },
+    { 0xE2, 1, 0, { 0xED, 0xCD, '<', NK } }, { 0 }
+};
+static const struct layout_dead layout_hu_dead[] = {
+    { '^', u"A\u00C2I\u00CEO\u00D4a\u00E2i\u00EEo\u00F4 ^" },
+    { 0xA8, u"A\u00C4E\u00CBO\u00D6U\u00DCa\u00E4e\u00EBo\u00F6u\u00FC \u00A8" }, { 0xB0, u"U\u016Eu\u016F \u00B0" },
+    { 0xB4, u"R\u0154A\u00C1L\u0139C\u0106E\u00C9I\u00CDN\u0143O\u00D3U\u00DAY\u00DDS\u015AZ\u0179r\u0155a\u00E1l\u013Ac\u0107e\u00E9i\u00EDn\u0144o\u00F3u\u00FAy\u00FDs\u015Bz\u017A \u00B4" },
+    { 0xB8, u"S\u015EC\u00C7T\u0162s\u015Fc\u00E7t\u0163 \u00B8" },
+    { 0x2C7, u"T\u0164Z\u017DC\u010CE\u011AD\u010ER\u0158S\u0160N\u0147t\u0165z\u017Ec\u010De\u011Bd\u010Fr\u0159s\u0161n\u0148 \u02C7" },
+    { 0x2D8, u"A\u0102a\u0103 \u02D8" }, { 0x2D9, u"z\u017CZ\u017B \u02D9" },
+    { 0x2DB, u"A\u0104E\u0118a\u0105e\u0119 \u02DB" }, { 0x2DD, u"O\u0150U\u0170o\u0151u\u0171 \u02DD" }, { 0 }
+};
+static const uint16_t layout_hu1_scans[][2] = {
+    { 0x0B, 0xC0 }, { 0x29, 0x30 }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_hu1_keys[] = {
+    { 0x30, 1, 0, { 0xED, 0xCD, '0', NK } }, { 0x31, 0, 0, { '1', '\'', '~', NK } },
+    { 0x32, 0, 0, { '2', '"', 0x2C7, NK } }, { 0x33, 0, 0, { '3', '+', '^', NK } },
+    { 0x34, 0, 0, { '4', '!', 0x2D8, NK } }, { 0x35, 0, 0, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 0, { '6', '/', 0x2DB, NK } }, { 0x37, 0, 0, { '7', '=', '`', NK } },
+    { 0x38, 0, 0, { '8', '(', 0x2D9, NK } }, { 0x39, 0, 0, { '9', ')', 0xB4, NK } },
+    { 0x41, 1, 0, { 'a', 'A', 0xE4, NK } }, { 0x42, 1, 0, { 'b', 'B', '{', NK } },
+    { 0x43, 1, 0, { 'c', 'C', '&', NK } }, { 0x44, 1, 0, { 'd', 'D', 0x110, NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0xC4, NK } }, { 0x46, 1, 0, { 'f', 'F', '[', NK } },
+    { 0x47, 1, 0, { 'g', 'G', ']', NK } }, { 0x49, 1, 0, { 'i', 'I', 0xCD, NK } },
+    { 0x4A, 1, 0, { 'j', 'J', 0xED, NK } }, { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } },
+    { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } }, { 0x4D, 1, 0, { 'm', 'M', '<', NK } },
+    { 0x4E, 1, 0, { 'n', 'N', '}', NK } }, { 0x51, 1, 0, { 'q', 'Q', '\\', NK } },
+    { 0x52, 1, 0, { 'r', 'R', 0xA7, NK } }, { 0x53, 1, 0, { 's', 'S', 0x111, NK } },
+    { 0x54, 1, 0, { 't', 'T', 0xA4, NK } }, { 0x55, 1, 0, { 'u', 'U', 0x20AC, NK } },
+    { 0x56, 1, 0, { 'v', 'V', '@', NK } }, { 0x57, 1, 0, { 'w', 'W', '|', NK } },
+    { 0x58, 1, 0, { 'x', 'X', '#', NK } }, { 0x5A, 1, 0, { 'z', 'Z', '>', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0xE9, 0xC9, '$', NK } },
+    { 0xBB, 1, 0, { 0xF3, 0xD3, NK, NK } }, { 0xBC, 0, 0, { ',', '?', ';', NK } },
+    { 0xBD, 1, 0, { 0xFC, 0xDC, NK, NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xBF, 0, 0, { '-', '_', '*', NK } }, { 0xC0, 1, 0, { 0xF6, 0xD6, 0x2DD, NK } },
+    { 0xDB, 1, 0, { 0x151, 0x150, 0xF7, NK } }, { 0xDC, 1, 0, { 0x171, 0x170, '\\', NK } },
+    { 0xDD, 1, 0, { 0xFA, 0xDA, 0xD7, NK } }, { 0xDE, 1, 0, { 0xE1, 0xC1, 0xDF, NK } },
+    { 0xE2, 1, 0, { 0xED, 0xCD, '<', NK } }, { 0 }
+};
+static const struct layout_key layout_ic_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', NK } }, { 0x32, 0, 0, { '2', '"', NK, NK } },
+    { 0x35, 0, 0, { '5', '%', 0x20AC, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', '{', NK } }, { 0x38, 0, 0, { '8', '(', '[', NK } },
+    { 0x39, 0, 0, { '9', ')', ']', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xB5, NK } }, { 0x51, 1, 0, { 'q', 'Q', '@', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 0, 0, { '\'', '?', '~', NK } },
+    { 0xBB, 1, 0, { 0xF6, 0xD6, '\\', NK } }, { 0xBC, 0, 0, { ',', ';', NK, NK } },
+    { 0xBD, 1, 0, { 0xFE, 0xDE, NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } },
+    { 0xBF, 0, 4, { '+', '*', '`', NK } }, { 0xC0, 1, 0, { 0xE6, 0xC6, NK, NK } },
+    { 0xDB, 0, 0, { '-', '_', NK, NK } }, { 0xDC, 0, 3, { 0xB0, 0xA8, 0xB0, NK } },
+    { 0xDD, 1, 0, { 0xF0, 0xD0, NK, NK } }, { 0xDE, 0, 5, { 0xB4, '\'', '^', NK } },
+    { 0xE2, 0, 0, { '<', '>', '|', NK } }, { 0 }
+};
+static const struct layout_dead layout_ic_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB0, u"a\u00E5A\u00C5 \u00B0" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD \u00B4" }, { 0 }
+};
+static const uint16_t layout_it_scans[][2] = {
+    { 0x0C, 0xDB }, { 0x0D, 0xDD }, { 0x1A, 0xBA }, { 0x1B, 0xBB }, { 0x27, 0xC0 }, { 0x29, 0xDC }, { 0x2B, 0xBF },
+    { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_it_keys[] = {
+    { 0x30, 0, 0, { '0', '=', NK, NK } }, { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x33, 0, 0, { '3', 0xA3, NK, NK } },
+    { 0x35, 0, 0, { '5', '%', 0x20AC, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', NK, NK } }, { 0x38, 0, 0, { '8', '(', NK, NK } }, { 0x39, 0, 0, { '9', ')', NK, NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0xBA, 0, 0, { 0xE8, 0xE9, '[', '{' } },
+    { 0xBB, 0, 0, { '+', '*', ']', '}' } }, { 0xBC, 0, 0, { ',', ';', NK, NK } },
+    { 0xBE, 0, 0, { '.', ':', NK, NK } }, { 0xBF, 0, 0, { 0xF9, 0xA7, NK, NK } },
+    { 0xC0, 0, 0, { 0xF2, 0xE7, '@', NK } }, { 0xDB, 0, 0, { '\'', '?', NK, NK } },
+    { 0xDD, 0, 0, { 0xEC, '^', NK, NK } }, { 0xDE, 0, 0, { 0xE0, 0xB0, '#', NK } },
+    { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_key layout_it142_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', NK } }, { 0x32, 0, 0, { '2', '"', NK, NK } },
+    { 0x33, 0, 0, { '3', 0xA3, '#', NK } }, { 0x35, 0, 0, { '5', '%', 0x20AC, NK } },
+    { 0x36, 0, 0, { '6', '&', NK, NK } }, { 0x37, 0, 0, { '7', '/', '{', NK } },
+    { 0x38, 0, 0, { '8', '(', '[', NK } }, { 0x39, 0, 0, { '9', ')', ']', NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0x51, 1, 0, { 'q', 'Q', '@', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 0, 0, { 0xE8, 0xE9, NK, NK } },
+    { 0xBB, 0, 0, { '+', '*', '~', NK } }, { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } },
+    { 0xBF, 0, 0, { 0xF9, 0xA7, '`', NK } }, { 0xC0, 0, 0, { 0xF2, 0xE7, NK, NK } },
+    { 0xDB, 0, 0, { '\'', '?', NK, NK } }, { 0xDD, 0, 0, { 0xEC, '^', NK, NK } },
+    { 0xDE, 0, 0, { 0xE0, 0xB0, NK, NK } }, { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const uint16_t layout_106_scans[][2] = {
+    { 0x0D, 0xDE }, { 0x1A, 0xC0 }, { 0x1B, 0xDB }, { 0x27, 0xBB }, { 0x28, 0xBA }, { 0x29, 0xF3 }, { 0x2B, 0xDD },
+    { 0x56, 0x00 }, { 0x5A, 0xFC }, { 0x5B, 0xFC }, { 0x5C, 0xFC }, { 0x5E, 0x00 }, { 0x5F, 0xFC }, { 0x62, 0x00 },
+    { 0x63, 0x00 }, { 0x6F, 0x00 }, { 0x71, 0x00 }, { 0x73, 0xE2 }, { 0x79, 0x1C }, { 0x7B, 0x1D }, { 0x7D, 0xDC },
+    { 0x7F, 0xEC }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_106_keys[] = {
+    { 0x30, 0, 0, { '0', NK, NK, NK } }, { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '\'', NK, NK } }, { 0x38, 0, 0, { '8', '(', NK, NK } }, { 0x39, 0, 0, { '9', ')', NK, NK } },
+    { 0xBA, 0, 0, { ':', '*', NK, NK } }, { 0xBB, 0, 0, { ';', '+', NK, NK } }, { 0xBD, 0, 0, { '-', '=', NK, NK } },
+    { 0xC0, 0, 0, { '@', '`', NK, NK } }, { 0xDE, 0, 0, { '^', '~', NK, NK } }, { 0xE2, 0, 0, { '\\', '_', NK, NK } },
+    { 0 }
+};
+static const uint16_t layout_101a_scans[][2] = {
+    { 0x61, 0xFB }, { 0x62, 0x2F }, { 0x63, 0x00 }, { 0x7F, 0xEC }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_la_keys[] = {
+    { 0x30, 0, 0, { '0', '=', NK, NK } }, { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', NK, NK } }, { 0x38, 0, 0, { '8', '(', NK, NK } }, { 0x39, 0, 0, { '9', ')', NK, NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '@', NK } }, { 0xBA, 0, 3, { 0xB4, 0xA8, NK, NK } },
+    { 0xBB, 0, 0, { '+', '*', '~', NK } }, { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } },
+    { 0xBF, 0, 4, { '}', ']', '`', NK } }, { 0xC0, 1, 0, { 0xF1, 0xD1, NK, NK } },
+    { 0xDB, 0, 0, { '\'', '?', '\\', NK } }, { 0xDC, 0, 0, { '|', 0xB0, 0xAC, NK } },
+    { 0xDD, 0, 0, { 0xBF, 0xA1, NK, NK } }, { 0xDE, 0, 4, { '{', '[', '^', NK } },
+    { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_la_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DDC\u00C7c\u00E7 \u00B4" },
+    { 0 }
+};
+static const struct layout_key layout_lv1_keys[] = {
+    { 0x31, 0, 0, { '1', '!', 0xA0, NK } }, { 0x32, 0, 0, { '2', '@', 0xAB, NK } },
+    { 0x33, 0, 0, { '3', '#', 0xBB, NK } }, { 0x34, 0, 0, { '4', '$', 0x20AC, 0xA7 } },
+    { 0x35, 0, 0, { '5', '%', NK, 0xB0 } }, { 0x36, 0, 0, { '6', '^', 0x2019, NK } },
+    { 0x37, 0, 0, { '7', '&', NK, 0xB1 } }, { 0x38, 0, 0, { '8', '*', NK, 0xD7 } },
+    { 0x41, 5, 0, { 'a', 'A', 0x101, 0x100 } }, { 0x43, 5, 0, { 'c', 'C', 0x10D, 0x10C } },
+    { 0x45, 5, 0, { 'e', 'E', 0x113, 0x112 } }, { 0x47, 5, 0, { 'g', 'G', 0x123, 0x122 } },
+    { 0x49, 5, 0, { 'i', 'I', 0x12B, 0x12A } }, { 0x4B, 5, 0, { 'k', 'K', 0x137, 0x136 } },
+    { 0x4C, 5, 0, { 'l', 'L', 0x13C, 0x13B } }, { 0x4E, 5, 0, { 'n', 'N', 0x146, 0x145 } },
+    { 0x4F, 5, 0, { 'o', 'O', 0xF5, 0xD5 } }, { 0x52, 5, 0, { 'r', 'R', 0x157, 0x156 } },
+    { 0x53, 5, 0, { 's', 'S', 0x161, 0x160 } }, { 0x55, 5, 0, { 'u', 'U', 0x16B, 0x16A } },
+    { 0x5A, 5, 0, { 'z', 'Z', 0x17E, 0x17D } }, { 0xBD, 0, 0, { '-', '_', 0x2013, 0x2014 } },
+    { 0xC0, 0, 8, { '`', '~', 0xAD, '~' } }, { 0xDC, 0, 4, { '\\', '|', 0xB0, NK } },
+    { 0xDE, 0, 12, { '\'', '"', 0xB4, 0xA8 } }, { 0 }
+};
+static const struct layout_dead layout_lv1_dead[] = {
+    { '~', u"o\u00F5O\u00D5 ~" }, { 0xA8, u"a\u00E4u\u00FCo\u00F6A\u00C4U\u00DCO\u00D6 \u00A8" },
+    { 0xB0, u"a\u00E5A\u00C5e\u0117E\u0116z\u017CZ\u017Bg\u0121 \u00B0" },
+    { 0xB4, u"n\u0144c\u0107o\u00F3e\u00E9s\u015Bz\u017AN\u0143C\u0106O\u00D3E\u00C9S\u015AZ\u0179 \u00B4" }, { 0 }
+};
+static const struct layout_key layout_lvst_keys[] = {
+    { 0x31, 0, 0, { '1', '!', 0xA0, NK } }, { 0x32, 0, 0, { '2', '@', 0xAB, NK } },
+    { 0x33, 0, 0, { '3', '#', 0xBB, NK } }, { 0x34, 0, 0, { '4', '$', 0x20AC, 0xA7 } },
+    { 0x35, 0, 0, { '5', '%', NK, 0xB0 } }, { 0x36, 0, 0, { '6', '^', 0x2019, NK } },
+    { 0x37, 0, 0, { '7', '&', NK, 0xB1 } }, { 0x38, 0, 0, { '8', '*', NK, 0xD7 } },
+    { 0x41, 5, 0, { 'a', 'A', 0x101, 0x100 } }, { 0x43, 5, 0, { 'c', 'C', 0x10D, 0x10C } },
+    { 0x45, 5, 0, { 'e', 'E', 0x113, 0x112 } }, { 0x47, 5, 0, { 'g', 'G', 0x123, 0x122 } },
+    { 0x49, 5, 0, { 'i', 'I', 0x12B, 0x12A } }, { 0x4B, 5, 0, { 'k', 'K', 0x137, 0x136 } },
+    { 0x4C, 5, 0, { 'l', 'L', 0x13C, 0x13B } }, { 0x4E, 5, 0, { 'n', 'N', 0x146, 0x145 } },
+    { 0x4F, 5, 0, { 'o', 'O', 0x14D, 0x14C } }, { 0x52, 5, 0, { 'r', 'R', 0x157, 0x156 } },
+    { 0x53, 5, 0, { 's', 'S', 0x161, 0x160 } }, { 0x55, 5, 0, { 'u', 'U', 0x16B, 0x16A } },
+    { 0x5A, 5, 0, { 'z', 'Z', 0x17E, 0x17D } }, { 0x6E, 0, 0, { ',', ',', '.', '.' } },
+    { 0xBD, 0, 0, { '-', '_', 0x2013, 0x2014 } }, { 0xC0, 0, 0, { '`', '~', 0xAD, NK } },
+    { 0xDE, 0, 15, { '\'', '"', 0xB4, 0xA8 } }, { 0 }
+};
+static const struct layout_dead layout_lvst_dead[] = {
+    { '"', u"a\u0100c\u010Ce\u0112g\u0122i\u012Ak\u0136l\u013Bn\u0145o\u014Cr\u0156s\u0160u\u016Az\u017D4\u00A75\u00B07\u00B18\u00D7-\x2014" u"A\u0100C\u010CE\u0112G\u0122I\u012AK\u0136L\u013BN\u0145O\u014CR\u0156S\u0160U\u016AZ\u017D$\u00A7%\u00B0&\u00B1*\u00D7_\x2014" u" \"" },
+    { '\'', u"a\u0101c\u010De\u0113g\u0123i\u012Bk\u0137l\u013Cn\u0146o\u014Dr\u0157s\u0161u\u016Bz\u017E`\u00AD1\u00A02\u00AB3\u00BB6\u2019-\u2013A\u0100C\u010CE\u0112G\u0122I\u012AK\u0136L\u013BN\u0145O\u014CR\u0156S\u0160U\u016AZ\u017D$\u00A7%\u00B0&\u00B1*\u00D7_\x2014" u" '" },
+    { 0xA8, u"a\u0100c\u010Ce\u0112g\u0122i\u012Ak\u0136l\u013Bn\u0145o\u014Cr\u0156s\u0160u\u016Az\u017D4\u00A75\u00B07\u00B18\u00D7-\x2014" u"A\u0100C\u010CE\u0112G\u0122I\u012AK\u0136L\u013BN\u0145O\u014CR\u0156S\u0160U\u016AZ\u017D$\u00A7%\u00B0&\u00B1*\u00D7_\x2014" u" \u00A8" },
+    { 0xB4, u"a\u0101c\u010De\u0113g\u0123i\u012Bk\u0137l\u013Cn\u0146o\u014Dr\u0157s\u0161u\u016Bz\u017E`\u00AD1\u00A02\u00AB3\u00BB6\u2019-\u2013A\u0100C\u010CE\u0112G\u0122I\u012AK\u0136L\u013BN\u0145O\u014CR\u0156S\u0160U\u016AZ\u017D$\u00A7%\u00B0&\u00B1*\u00D7_\x2014" u" \u00B4" },
+    { 0 }
+};
+static const struct layout_key layout_lt1_keys[] = {
+    { 0x30, 0, 0, { '0', ')', '0', NK } }, { 0x31, 1, 0, { 0x105, 0x104, '1', '!' } },
+    { 0x32, 1, 0, { 0x10D, 0x10C, '2', '@' } }, { 0x33, 1, 0, { 0x119, 0x118, '3', '#' } },
+    { 0x34, 1, 0, { 0x117, 0x116, '4', '$' } }, { 0x35, 1, 0, { 0x12F, 0x12E, '5', '%' } },
+    { 0x36, 1, 0, { 0x161, 0x160, '6', '^' } }, { 0x37, 1, 0, { 0x173, 0x172, '7', '&' } },
+    { 0x38, 1, 0, { 0x16B, 0x16A, '8', '*' } }, { 0x39, 0, 0, { '9', '(', '9', NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBB, 1, 0, { 0x17E, 0x17D, '=', '+' } }, { 0 }
+};
+static const struct layout_key layout_lt_keys[] = {
+    { 0x30, 0, 0, { ')', '0', '}', NK } }, { 0x31, 0, 0, { '!', '1', NK, NK } }, { 0x32, 0, 0, { '"', '2', NK, NK } },
+    { 0x33, 0, 0, { '/', '3', NK, NK } }, { 0x34, 0, 0, { ';', '4', NK, NK } }, { 0x35, 0, 0, { ':', '5', NK, NK } },
+    { 0x36, 0, 0, { ',', '6', NK, NK } }, { 0x37, 0, 0, { '.', '7', '{', NK } },
+    { 0x38, 0, 0, { '?', '8', '[', NK } }, { 0x39, 0, 0, { '(', '9', ']', NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0x51, 1, 0, { 0x105, 0x104, NK, NK } },
+    { 0x57, 1, 0, { 0x17E, 0x17D, NK, NK } }, { 0x58, 1, 0, { 0x16B, 0x16A, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x173, 0x172, NK, NK } },
+    { 0xBB, 0, 0, { '+', '=', NK, NK } }, { 0xBC, 1, 0, { 0x10D, 0x10C, NK, NK } },
+    { 0xBD, 0, 0, { '_', '-', NK, NK } }, { 0xBE, 1, 0, { 0x161, 0x160, NK, NK } },
+    { 0xBF, 1, 0, { 0x119, 0x118, NK, NK } }, { 0xDB, 1, 0, { 0x12F, 0x12E, NK, NK } },
+    { 0xDC, 0, 0, { '|', '\\', NK, NK } }, { 0xDD, 0, 0, { 0x201C, 0x201D, NK, NK } },
+    { 0xDE, 1, 0, { 0x117, 0x116, NK, NK } }, { 0 }
+};
+static const uint16_t layout_sf_scans[][2] = {
+    { 0x0C, 0xDB }, { 0x0D, 0xDD }, { 0x15, 0x5A }, { 0x1A, 0xBA }, { 0x1B, 0xC0 }, { 0x27, 0xDE }, { 0x28, 0xDC },
+    { 0x29, 0xBF }, { 0x2B, 0xDF }, { 0x2C, 0x59 }, { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_sf_keys[] = {
+    { 0x30, 0, 0, { '0', '=', NK, NK } }, { 0x31, 0, 0, { '1', '+', 0xA6, NK } },
+    { 0x32, 0, 0, { '2', '"', '@', NK } }, { 0x33, 0, 0, { '3', '*', '#', NK } },
+    { 0x34, 0, 0, { '4', 0xE7, 0xB0, NK } }, { 0x35, 0, 0, { '5', '%', 0xA7, NK } },
+    { 0x36, 0, 0, { '6', '&', 0xAC, NK } }, { 0x37, 0, 0, { '7', '/', '|', NK } },
+    { 0x38, 0, 0, { '8', '(', 0xA2, NK } }, { 0x39, 0, 0, { '9', ')', NK, NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0xBA, 0, 0, { 0xE8, 0xFC, '[', NK } },
+    { 0xBB, 0, 0, { NK, NK, NK, NK } }, { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } },
+    { 0xBF, 0, 0, { 0xA7, 0xB0, NK, NK } }, { 0xC0, 0, 1, { 0xA8, '!', ']', NK } },
+    { 0xDB, 0, 4, { '\'', '?', 0xB4, NK } }, { 0xDC, 0, 0, { 0xE0, 0xE4, '{', NK } },
+    { 0xDD, 0, 7, { '^', '`', '~', NK } }, { 0xDE, 0, 0, { 0xE9, 0xF6, NK, NK } },
+    { 0xDF, 0, 0, { '$', 0xA3, '}', NK } }, { 0xE2, 0, 0, { '<', '>', '\\', NK } }, { 0 }
+};
+static const struct layout_dead layout_sf_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3o\u00F5n\u00F1A\u00C3O\u00D5N\u00D1 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \"" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD \u00B4" }, { 0 }
+};
+static const struct layout_key layout_mac_keys[] = {
+    { 0x32, 0, 0, { '2', 0x201E, NK, NK } }, { 0x33, 0, 0, { '3', 0x201C, NK, NK } },
+    { 0x34, 0, 0, { '4', 0x2019, NK, NK } }, { 0x36, 0, 0, { '6', 0x2018, NK, NK } },
+    { 0x41, 1, 0, { 0x430, 0x410, NK, NK } }, { 0x42, 1, 0, { 0x431, 0x411, '{', NK } },
+    { 0x43, 1, 0, { 0x446, 0x426, NK, NK } }, { 0x44, 1, 0, { 0x434, 0x414, NK, NK } },
+    { 0x45, 1, 0, { 0x435, 0x415, 0x20AC, NK } }, { 0x46, 1, 0, { 0x444, 0x424, '[', NK } },
+    { 0x47, 1, 0, { 0x433, 0x413, ']', NK } }, { 0x48, 1, 0, { 0x445, 0x425, NK, NK } },
+    { 0x49, 1, 0, { 0x438, 0x418, NK, NK } }, { 0x4A, 1, 0, { 0x458, 0x408, NK, NK } },
+    { 0x4B, 1, 0, { 0x43A, 0x41A, NK, NK } }, { 0x4C, 1, 0, { 0x43B, 0x41B, NK, NK } },
+    { 0x4D, 1, 0, { 0x43C, 0x41C, 0xA7, NK } }, { 0x4E, 1, 0, { 0x43D, 0x41D, '}', NK } },
+    { 0x4F, 1, 0, { 0x43E, 0x41E, NK, NK } }, { 0x50, 1, 0, { 0x43F, 0x41F, NK, NK } },
+    { 0x51, 1, 0, { 0x459, 0x409, NK, NK } }, { 0x52, 1, 0, { 0x440, 0x420, NK, NK } },
+    { 0x53, 1, 0, { 0x441, 0x421, NK, NK } }, { 0x54, 1, 0, { 0x442, 0x422, NK, NK } },
+    { 0x55, 1, 0, { 0x443, 0x423, NK, NK } }, { 0x56, 1, 0, { 0x432, 0x412, '@', NK } },
+    { 0x57, 1, 0, { 0x45A, 0x40A, NK, NK } }, { 0x58, 1, 0, { 0x45F, 0x40F, NK, NK } },
+    { 0x59, 1, 0, { 0x455, 0x405, NK, NK } }, { 0x5A, 1, 0, { 0x437, 0x417, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x447, 0x427, 0x40B, NK } },
+    { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } },
+    { 0xDB, 1, 0, { 0x448, 0x428, 0x402, NK } }, { 0xDC, 1, 0, { 0x436, 0x416, NK, NK } },
+    { 0xDD, 1, 0, { 0x453, 0x403, 0x452, NK } }, { 0xDE, 1, 0, { 0x45C, 0x40C, 0x45B, NK } },
+    { 0xE2, 1, 0, { 0x451, 0x401, NK, NK } }, { 0 }
+};
+static const struct layout_key layout_no_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', NK } }, { 0x32, 0, 0, { '2', '"', '@', NK } },
+    { 0x33, 0, 0, { '3', '#', 0xA3, NK } }, { 0x34, 0, 0, { '4', 0xA4, '$', NK } },
+    { 0x35, 0, 0, { '5', '%', 0x20AC, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', '{', NK } }, { 0x38, 0, 0, { '8', '(', '[', NK } },
+    { 0x39, 0, 0, { '9', ')', ']', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xB5, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 0, 7, { 0xA8, '^', '~', NK } }, { 0xBB, 0, 0, { '+', '?', NK, NK } },
+    { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } }, { 0xBF, 0, 0, { '\'', '*', NK, NK } },
+    { 0xC0, 1, 0, { 0xF8, 0xD8, NK, NK } }, { 0xDB, 0, 6, { '\\', '`', 0xB4, NK } },
+    { 0xDC, 0, 0, { '|', 0xA7, NK, NK } }, { 0xDD, 1, 0, { 0xE5, 0xC5, NK, NK } },
+    { 0xDE, 1, 0, { 0xE6, 0xC6, NK, NK } }, { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_key layout_pl_keys[] = {
+    { 0x30, 0, 4, { '0', '=', 0x2DD, NK } }, { 0x31, 0, 0, { '1', '!', '~', NK } },
+    { 0x32, 0, 4, { '2', '"', 0x2C7, NK } }, { 0x33, 0, 4, { '3', '#', '^', NK } },
+    { 0x34, 0, 4, { '4', 0xA4, 0x2D8, NK } }, { 0x35, 0, 4, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 4, { '6', '&', 0x2DB, NK } }, { 0x37, 0, 0, { '7', '/', '`', NK } },
+    { 0x38, 0, 4, { '8', '(', 0xB7, NK } }, { 0x39, 0, 4, { '9', ')', 0xB4, NK } },
+    { 0x42, 1, 0, { 'b', 'B', '{', NK } }, { 0x44, 1, 0, { 'd', 'D', 0x110, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xA7, NK } }, { 0x4E, 1, 0, { 'n', 'N', '}', NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '\\', NK } }, { 0x53, 1, 0, { 's', 'S', 0x111, NK } },
+    { 0x55, 1, 0, { 'u', 'U', 0x20AC, NK } }, { 0x56, 1, 0, { 'v', 'V', '@', NK } },
+    { 0x57, 1, 0, { 'w', 'W', 0xA6, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 1, 0, { 0x142, 0x141, '$', NK } }, { 0xBB, 0, 4, { '+', '?', 0xA8, NK } },
+    { 0xBC, 0, 0, { ',', ';', '<', NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xBF, 0, 4, { '\'', '*', 0xB8, NK } }, { 0xC0, 0, 3, { 0x2DB, 0xB7, NK, NK } },
+    { 0xDB, 0, 0, { 0x17C, 0x144, 0xF7, NK } }, { 0xDC, 0, 0, { 0xF3, 0x17A, NK, NK } },
+    { 0xDD, 0, 0, { 0x15B, 0x107, 0xD7, NK } }, { 0xDE, 0, 0, { 0x105, 0x119, 0xDF, NK } },
+    { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_pl_dead[] = {
+    { '^', u"A\u00C2I\u00CEO\u00D4a\u00E2i\u00EEo\u00F4 ^" },
+    { 0xA8, u"A\u00C4E\u00CBO\u00D6U\u00DCa\u00E4e\u00EBo\u00F6u\u00FC \u00A8" }, { 0xB0, u"U\u016Eu\u016F \u00B0" },
+    { 0xB4, u"R\u0154A\u00C1L\u0139C\u0106E\u00C9I\u00CDN\u0143O\u00D3U\u00DAY\u00DDS\u015AZ\u0179r\u0155a\u00E1l\u013Ac\u0107e\u00E9i\u00EDn\u0144o\u00F3u\u00FAy\u00FDs\u015Bz\u017A \u00B4" },
+    { 0xB7, u"Z\u017Bz\u017C \u00B7" }, { 0xB8, u"S\u015EC\u00C7T\u0162s\u015Fc\u00E7t\u0163 \u00B8" },
+    { 0x2C7, u"T\u0164Z\u017DC\u010CE\u011AD\u010ER\u0158S\u0160N\u0147t\u0165z\u017Ec\u010De\u011Bd\u010Fr\u0159s\u0161n\u0148 \u02C7" },
+    { 0x2D8, u"A\u0102a\u0103 \u02D8" }, { 0x2DB, u"A\u0104E\u0118a\u0105e\u0119 \u02DB" },
+    { 0x2DD, u"O\u0150U\u0170o\u0151u\u0171 \u02DD" }, { 0 }
+};
+static const struct layout_key layout_pl1_keys[] = {
+    { 0x41, 5, 0, { 'a', 'A', 0x105, 0x104 } }, { 0x43, 5, 0, { 'c', 'C', 0x107, 0x106 } },
+    { 0x45, 5, 0, { 'e', 'E', 0x119, 0x118 } }, { 0x4C, 5, 0, { 'l', 'L', 0x142, 0x141 } },
+    { 0x4E, 5, 0, { 'n', 'N', 0x144, 0x143 } }, { 0x4F, 5, 0, { 'o', 'O', 0xF3, 0xD3 } },
+    { 0x53, 5, 0, { 's', 'S', 0x15B, 0x15A } }, { 0x55, 1, 0, { 'u', 'U', 0x20AC, NK } },
+    { 0x58, 5, 0, { 'x', 'X', 0x17A, 0x179 } }, { 0x5A, 5, 0, { 'z', 'Z', 0x17C, 0x17B } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xC0, 0, 2, { '`', '~', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_pl1_dead[] = {
+    { '~', u"e\u0119o\u00F3a\u0105s\u015Bl\u0142z\u017Cx\u017Ac\u0107n\u0144E\u0118O\u00D3A\u0104S\u015AL\u0141Z\u017BX\u0179C\u0106N\u0143 ~" },
+    { 0 }
+};
+static const uint16_t layout_po_scans[][2] = {
+    { 0x0C, 0xDB }, { 0x0D, 0xDD }, { 0x1A, 0xBB }, { 0x1B, 0xBA }, { 0x27, 0xC0 }, { 0x29, 0xDC }, { 0x2B, 0xBF },
+    { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_po_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', NK } }, { 0x32, 0, 0, { '2', '"', '@', NK } },
+    { 0x33, 0, 0, { '3', '#', 0xA3, NK } }, { 0x34, 0, 0, { '4', '$', 0xA7, NK } },
+    { 0x35, 0, 0, { '5', '%', 0x20AC, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', '{', NK } }, { 0x38, 0, 0, { '8', '(', '[', NK } },
+    { 0x39, 0, 0, { '9', ')', ']', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0xBA, 0, 3, { 0xB4, '`', ']', NK } }, { 0xBB, 0, 4, { '+', '*', 0xA8, NK } },
+    { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } }, { 0xBF, 0, 3, { '~', '^', NK, NK } },
+    { 0xC0, 1, 0, { 0xE7, 0xC7, NK, NK } }, { 0xDB, 0, 0, { '\'', '?', NK, NK } },
+    { 0xDD, 0, 0, { 0xAB, 0xBB, NK, NK } }, { 0xDE, 0, 0, { 0xBA, 0xAA, NK, NK } },
+    { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_key layout_br_keys[] = {
+    { 0x31, 0, 0, { '1', '!', 0xB9, NK } }, { 0x32, 0, 0, { '2', '@', 0xB2, NK } },
+    { 0x33, 0, 0, { '3', '#', 0xB3, NK } }, { 0x34, 0, 0, { '4', '$', 0xA3, NK } },
+    { 0x35, 0, 0, { '5', '%', 0xA2, NK } }, { 0x36, 0, 2, { '6', 0xA8, 0xAC, NK } },
+    { 0x43, 1, 0, { 'c', 'C', 0x20A2, NK } }, { 0x45, 1, 0, { 'e', 'E', 0xB0, NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '/', NK } }, { 0x57, 1, 0, { 'w', 'W', '?', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0xE7, 0xC7, NK, NK } },
+    { 0xBB, 0, 0, { '=', '+', 0xA7, NK } }, { 0xBF, 0, 0, { ';', ':', NK, NK } },
+    { 0xC0, 0, 0, { '\'', '"', NK, NK } }, { 0xC1, 0, 0, { '/', '?', 0xB0, NK } },
+    { 0xC2, 0, 0, { '.', '.', NK, NK } }, { 0xDB, 0, 3, { 0xB4, '`', NK, NK } },
+    { 0xDC, 0, 0, { ']', '}', 0xBA, NK } }, { 0xDD, 0, 0, { '[', '{', 0xAA, NK } },
+    { 0xDE, 0, 3, { '~', '^', NK, NK } }, { 0 }
+};
+static const struct layout_key layout_ro_keys[] = {
+    { 0x20, 0, 0, { 0x20, 0x20, 0x20, NK } }, { 0x30, 0, 4, { '0', '=', 0x2DD, NK } },
+    { 0x31, 0, 0, { '1', '!', '~', NK } }, { 0x32, 0, 4, { '2', '"', 0x2C7, NK } },
+    { 0x33, 0, 4, { '3', '#', '^', NK } }, { 0x34, 0, 4, { '4', 0xA4, 0x2D8, NK } },
+    { 0x35, 0, 4, { '5', '%', 0xB0, NK } }, { 0x36, 0, 4, { '6', '&', 0x2DB, NK } },
+    { 0x37, 0, 0, { '7', '/', '`', NK } }, { 0x38, 0, 4, { '8', '(', 0xB7, NK } },
+    { 0x39, 0, 4, { '9', ')', 0xB4, NK } }, { 0x42, 1, 0, { 'b', 'B', '{', NK } },
+    { 0x44, 1, 0, { 'd', 'D', 0x110, NK } }, { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } },
+    { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } }, { 0x4D, 1, 0, { 'm', 'M', 0xA7, NK } },
+    { 0x4E, 1, 0, { 'n', 'N', '}', NK } }, { 0x51, 1, 0, { 'q', 'Q', '\\', NK } },
+    { 0x53, 1, 0, { 's', 'S', 0x111, NK } }, { 0x56, 1, 0, { 'v', 'V', '@', NK } },
+    { 0x57, 1, 0, { 'w', 'W', '|', NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 1, 0, { 0x15F, 0x15E, '$', NK } }, { 0xBB, 0, 4, { '\'', '*', 0xB8, NK } },
+    { 0xBC, 0, 0, { ',', ';', '<', NK } }, { 0xBD, 0, 4, { '+', '?', 0xA8, NK } },
+    { 0xBE, 0, 0, { '.', ':', '>', NK } }, { 0xBF, 0, 0, { '-', '_', NK, NK } }, { 0xC0, 0, 0, { ']', '[', NK, NK } },
+    { 0xDB, 1, 0, { 0x103, 0x102, 0xF7, NK } }, { 0xDC, 1, 0, { 0xE2, 0xC2, NK, NK } },
+    { 0xDD, 1, 0, { 0xEE, 0xCE, 0xD7, NK } }, { 0xDE, 1, 0, { 0x163, 0x162, 0xDF, NK } },
+    { 0xE2, 0, 0, { '<', '>', 0x1C, NK } }, { 0 }
+};
+static const struct layout_dead layout_ro_dead[] = {
+    { '^', u"a\u00E2i\u00EEo\u00F4A\u00C2I\u00CEO\u00D4 ^" },
+    { 0xA8, u"a\u00E4e\u00EBu\u00FCo\u00F6A\u00C4E\u00CBU\u00DCO\u00D6 \u00A8" }, { 0xB0, u"u\u016FU\u016E \u00B0" },
+    { 0xB4, u"n\u0144c\u0107y\u00FDa\u00E1s\u015Bl\u013Ae\u00E9r\u0155u\u00FAi\u00EDz\u017Ao\u00F3N\u0143C\u0106Y\u00DDA\u00C1S\u015AL\u0139E\u00C9R\u0154U\u00DAI\u00CDZ\u0179O\u00D3 \u00B4" },
+    { 0xB7, u"z\u017CZ\u017B \u00B7" }, { 0xB8, u"c\u00E7s\u0219t\u0163C\u00C7S\u0218T\u0162 \u00B8" },
+    { 0x2C7, u"n\u0148c\u010Dd\u010Fs\u0161l\u013Ee\u011Br\u0159t\u0165z\u017EN\u0147C\u010CD\u010ES\u0160L\u013DE\u011AR\u0158T\u0164Z\u017D \u02C7" },
+    { 0x2D8, u"a\u0103A\u0102 \u02D8" }, { 0x2DB, u"a\u0105e\u0119A\u0104E\u0118 \u02DB" },
+    { 0x2DD, u"u\u0171o\u0151U\u0170O\u0150 \u02DD" }, { 0 }
+};
+static const struct layout_key layout_ropr_keys[] = {
+    { 0x30, 0, 4, { '0', ')', 0x2DD, NK } }, { 0x31, 0, 4, { '1', '!', '~', NK } },
+    { 0x32, 0, 4, { '2', '@', 0x2C7, NK } }, { 0x33, 0, 4, { '3', '#', '^', NK } },
+    { 0x34, 0, 4, { '4', '$', 0x2D8, NK } }, { 0x35, 0, 4, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 4, { '6', '^', 0x2DB, NK } }, { 0x37, 0, 4, { '7', '&', '`', NK } },
+    { 0x38, 0, 4, { '8', '*', 0x2D9, NK } }, { 0x39, 0, 4, { '9', '(', 0xB4, NK } },
+    { 0x41, 5, 0, { 'a', 'A', 0x103, 0x102 } }, { 0x43, 1, 0, { 'c', 'C', 0xA9, NK } },
+    { 0x44, 5, 0, { 'd', 'D', 0x111, 0x110 } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x49, 5, 0, { 'i', 'I', 0xEE, 0xCE } }, { 0x4C, 5, 0, { 'l', 'L', 0x142, 0x141 } },
+    { 0x50, 1, 0, { 'p', 'P', 0xA7, NK } }, { 0x51, 5, 0, { 'q', 'Q', 0xE2, 0xC2 } },
+    { 0x53, 5, 0, { 's', 'S', 0x219, 0x218 } }, { 0x54, 5, 0, { 't', 'T', 0x21B, 0x21A } },
+    { 0x57, 1, 0, { 'w', 'W', 0xDF, NK } }, { 0x6E, 0, 0, { '.', '.', ',', ',' } },
+    { 0xBB, 0, 4, { '=', '+', 0xB8, 0xB1 } }, { 0xBC, 0, 0, { ',', '<', 0xAB, NK } },
+    { 0xBD, 0, 4, { '-', '_', 0xA8, 0x2013 } }, { 0xBE, 0, 0, { '.', '>', 0xBB, NK } },
+    { 0xDB, 0, 0, { '[', '{', 0x201E, NK } }, { 0xDD, 0, 0, { ']', '}', 0x201D, NK } }, { 0 }
+};
+static const struct layout_dead layout_ropr_dead[] = {
+    { '^', u"a\u00E2e\u00EAu\u00FBi\u00EEo\u00F4A\u00C2E\u00CAU\u00DBI\u00CEO\u00D4 ^" },
+    { '`', u"a\u00E0e\u00E8u\u00F9i\u00ECo\u00F2A\u00C0E\u00C8U\u00D9I\u00CCO\u00D2 `" }, { '~', u" ~" },
+    { 0xA8, u"a\u00E4e\u00EBu\u00FCi\u00EFy\u00FFo\u00F6A\u00C4E\u00CBU\u00DCI\u00CFY\u0178O\u00D6 \u00A8" },
+    { 0xB0, u"u\u016FU\u016E \u00B0" },
+    { 0xB4, u"n\u0144c\u0107z\u017Aa\u00E1s\u015Bl\u013Ae\u00E9r\u0155u\u00FAi\u00EDy\u00FDo\u00F3N\u0143C\u0106Z\u0179A\u00C1S\u015AL\u0139E\u00C9R\u0154U\u00DAI\u00CDY\u00DDO\u00D3 \u00B4" },
+    { 0xB8, u"c\u00E7s\u015Ft\u0163C\u00C7S\u015ET\u0162 \u00B8" },
+    { 0x2C7, u"n\u0148c\u010Dz\u017Ed\u010Fs\u0161l\u013Ee\u011Br\u0159t\u0165N\u0147C\u010CZ\u017DD\u010ES\u0160L\u013DE\u011AR\u0158T\u0164 \u02C7" },
+    { 0x2D8, u"a\u0103A\u0102 \u02D8" }, { 0x2D9, u"z\u017CZ\u017B \u00B7" },
+    { 0x2DB, u"a\u0105e\u0119A\u0104E\u0118 \u02DB" }, { 0x2DD, u"u\u0171o\u0151U\u0170O\u0150 \u02DD" }, { 0 }
+};
+static const struct layout_key layout_rost_keys[] = {
+    { 0x30, 0, 4, { '0', ')', 0x2DD, NK } }, { 0x31, 0, 4, { '1', '!', '~', NK } },
+    { 0x32, 0, 4, { '2', '@', 0x2C7, NK } }, { 0x33, 0, 4, { '3', '#', '^', NK } },
+    { 0x34, 0, 4, { '4', '$', 0x2D8, NK } }, { 0x35, 0, 4, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 4, { '6', '^', 0x2DB, NK } }, { 0x37, 0, 4, { '7', '&', '`', NK } },
+    { 0x38, 0, 4, { '8', '*', 0x2D9, NK } }, { 0x39, 0, 4, { '9', '(', 0xB4, NK } },
+    { 0x43, 1, 0, { 'c', 'C', 0xA9, NK } }, { 0x44, 5, 0, { 'd', 'D', 0x111, 0x110 } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0x4C, 5, 0, { 'l', 'L', 0x142, 0x141 } },
+    { 0x50, 1, 0, { 'p', 'P', 0xA7, NK } }, { 0x53, 1, 0, { 's', 'S', 0xDF, NK } },
+    { 0x6E, 0, 0, { ',', ',', '.', '.' } }, { 0xBA, 1, 0, { 0x219, 0x218, ';', ':' } },
+    { 0xBB, 0, 4, { '=', '+', 0xB8, 0xB1 } }, { 0xBC, 0, 0, { ',', ';', '<', 0xAB } },
+    { 0xBD, 0, 4, { '-', '_', 0xA8, 0x2013 } }, { 0xBE, 0, 0, { '.', ':', '>', 0xBB } },
+    { 0xC0, 0, 0, { 0x201E, 0x201D, '`', '~' } }, { 0xDB, 1, 0, { 0x103, 0x102, '[', '{' } },
+    { 0xDC, 1, 0, { 0xE2, 0xC2, '\\', '|' } }, { 0xDD, 1, 0, { 0xEE, 0xCE, ']', '}' } },
+    { 0xDE, 1, 0, { 0x21B, 0x21A, '\'', '"' } }, { 0 }
+};
+static const struct layout_key layout_ru_keys[] = {
+    { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x33, 0, 0, { '3', 0x2116, NK, NK } },
+    { 0x34, 0, 0, { '4', ';', NK, NK } }, { 0x36, 0, 0, { '6', ':', NK, NK } }, { 0x37, 0, 0, { '7', '?', NK, NK } },
+    { 0x38, 0, 0, { '8', '*', 0x20BD, NK } }, { 0x41, 1, 0, { 0x444, 0x424, NK, NK } },
+    { 0x42, 1, 0, { 0x438, 0x418, NK, NK } }, { 0x43, 1, 0, { 0x441, 0x421, NK, NK } },
+    { 0x44, 1, 0, { 0x432, 0x412, NK, NK } }, { 0x45, 1, 0, { 0x443, 0x423, NK, NK } },
+    { 0x46, 1, 0, { 0x430, 0x410, NK, NK } }, { 0x47, 1, 0, { 0x43F, 0x41F, NK, NK } },
+    { 0x48, 1, 0, { 0x440, 0x420, NK, NK } }, { 0x49, 1, 0, { 0x448, 0x428, NK, NK } },
+    { 0x4A, 1, 0, { 0x43E, 0x41E, NK, NK } }, { 0x4B, 1, 0, { 0x43B, 0x41B, NK, NK } },
+    { 0x4C, 1, 0, { 0x434, 0x414, NK, NK } }, { 0x4D, 1, 0, { 0x44C, 0x42C, NK, NK } },
+    { 0x4E, 1, 0, { 0x442, 0x422, NK, NK } }, { 0x4F, 1, 0, { 0x449, 0x429, NK, NK } },
+    { 0x50, 1, 0, { 0x437, 0x417, NK, NK } }, { 0x51, 1, 0, { 0x439, 0x419, NK, NK } },
+    { 0x52, 1, 0, { 0x43A, 0x41A, NK, NK } }, { 0x53, 1, 0, { 0x44B, 0x42B, NK, NK } },
+    { 0x54, 1, 0, { 0x435, 0x415, NK, NK } }, { 0x55, 1, 0, { 0x433, 0x413, NK, NK } },
+    { 0x56, 1, 0, { 0x43C, 0x41C, NK, NK } }, { 0x57, 1, 0, { 0x446, 0x426, NK, NK } },
+    { 0x58, 1, 0, { 0x447, 0x427, NK, NK } }, { 0x59, 1, 0, { 0x43D, 0x41D, NK, NK } },
+    { 0x5A, 1, 0, { 0x44F, 0x42F, NK, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 1, 0, { 0x436, 0x416, NK, NK } }, { 0xBC, 1, 0, { 0x431, 0x411, NK, NK } },
+    { 0xBE, 1, 0, { 0x44E, 0x42E, NK, NK } }, { 0xBF, 0, 0, { '.', ',', NK, NK } },
+    { 0xC0, 1, 0, { 0x451, 0x401, NK, NK } }, { 0xDB, 1, 0, { 0x445, 0x425, NK, NK } },
+    { 0xDC, 0, 0, { '\\', '/', NK, NK } }, { 0xDD, 1, 0, { 0x44A, 0x42A, NK, NK } },
+    { 0xDE, 1, 0, { 0x44D, 0x42D, NK, NK } }, { 0xE2, 0, 0, { '\\', '/', NK, NK } }, { 0 }
+};
+static const struct layout_key layout_ru1_keys[] = {
+    { 0x30, 0, 0, { '%', '0', NK, NK } }, { 0x31, 0, 0, { 0x2116, '1', NK, NK } },
+    { 0x32, 0, 0, { '-', '2', NK, NK } }, { 0x33, 0, 0, { '/', '3', NK, NK } }, { 0x34, 0, 0, { '"', '4', NK, NK } },
+    { 0x35, 0, 0, { ':', '5', NK, NK } }, { 0x36, 0, 0, { ',', '6', NK, NK } }, { 0x37, 0, 0, { '.', '7', NK, NK } },
+    { 0x38, 0, 0, { '_', '8', 0x20BD, NK } }, { 0x39, 0, 0, { '?', '9', NK, NK } },
+    { 0x41, 1, 0, { 0x444, 0x424, NK, NK } }, { 0x42, 1, 0, { 0x438, 0x418, NK, NK } },
+    { 0x43, 1, 0, { 0x441, 0x421, NK, NK } }, { 0x44, 1, 0, { 0x432, 0x412, NK, NK } },
+    { 0x45, 1, 0, { 0x443, 0x423, NK, NK } }, { 0x46, 1, 0, { 0x430, 0x410, NK, NK } },
+    { 0x47, 1, 0, { 0x43F, 0x41F, NK, NK } }, { 0x48, 1, 0, { 0x440, 0x420, NK, NK } },
+    { 0x49, 1, 0, { 0x448, 0x428, NK, NK } }, { 0x4A, 1, 0, { 0x43E, 0x41E, NK, NK } },
+    { 0x4B, 1, 0, { 0x43B, 0x41B, NK, NK } }, { 0x4C, 1, 0, { 0x434, 0x414, NK, NK } },
+    { 0x4D, 1, 0, { 0x44C, 0x42C, NK, NK } }, { 0x4E, 1, 0, { 0x442, 0x422, NK, NK } },
+    { 0x4F, 1, 0, { 0x449, 0x429, NK, NK } }, { 0x50, 1, 0, { 0x437, 0x417, NK, NK } },
+    { 0x51, 1, 0, { 0x439, 0x419, NK, NK } }, { 0x52, 1, 0, { 0x43A, 0x41A, NK, NK } },
+    { 0x53, 1, 0, { 0x44B, 0x42B, NK, NK } }, { 0x54, 1, 0, { 0x435, 0x415, NK, NK } },
+    { 0x55, 1, 0, { 0x433, 0x413, NK, NK } }, { 0x56, 1, 0, { 0x43C, 0x41C, NK, NK } },
+    { 0x57, 1, 0, { 0x446, 0x426, NK, NK } }, { 0x58, 1, 0, { 0x447, 0x427, NK, NK } },
+    { 0x59, 1, 0, { 0x43D, 0x41D, NK, NK } }, { 0x5A, 1, 0, { 0x44F, 0x42F, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x436, 0x416, NK, NK } },
+    { 0xBB, 0, 0, { ';', '\\', NK, NK } }, { 0xBC, 1, 0, { 0x431, 0x411, NK, NK } },
+    { 0xBD, 0, 0, { '!', '=', NK, NK } }, { 0xBE, 1, 0, { 0x44E, 0x42E, NK, NK } },
+    { 0xBF, 1, 0, { 0x451, 0x401, NK, NK } }, { 0xC0, 0, 0, { '|', '+', NK, NK } },
+    { 0xDB, 1, 0, { 0x445, 0x425, NK, NK } }, { 0xDC, 0, 0, { ')', '(', NK, NK } },
+    { 0xDD, 1, 0, { 0x44A, 0x42A, NK, NK } }, { 0xDE, 1, 0, { 0x44D, 0x42D, NK, NK } },
+    { 0xE2, 0, 0, { ')', '(', NK, NK } }, { 0 }
+};
+static const struct layout_key layout_ycc_keys[] = {
+    { 0x30, 0, 0, { '0', '=', NK, NK } }, { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x36, 0, 0, { '6', '&', NK, NK } },
+    { 0x37, 0, 0, { '7', '/', NK, NK } }, { 0x38, 0, 0, { '8', '(', NK, NK } }, { 0x39, 0, 0, { '9', ')', NK, NK } },
+    { 0x41, 1, 0, { 0x430, 0x410, NK, NK } }, { 0x42, 1, 0, { 0x431, 0x411, NK, NK } },
+    { 0x43, 1, 0, { 0x446, 0x426, NK, NK } }, { 0x44, 1, 0, { 0x434, 0x414, NK, NK } },
+    { 0x45, 1, 0, { 0x435, 0x415, 0x20AC, NK } }, { 0x46, 1, 0, { 0x444, 0x424, NK, NK } },
+    { 0x47, 1, 0, { 0x433, 0x413, NK, NK } }, { 0x48, 1, 0, { 0x445, 0x425, NK, NK } },
+    { 0x49, 1, 0, { 0x438, 0x418, NK, NK } }, { 0x4A, 1, 0, { 0x458, 0x408, NK, NK } },
+    { 0x4B, 1, 0, { 0x43A, 0x41A, NK, NK } }, { 0x4C, 1, 0, { 0x43B, 0x41B, NK, NK } },
+    { 0x4D, 1, 0, { 0x43C, 0x41C, NK, NK } }, { 0x4E, 1, 0, { 0x43D, 0x41D, NK, NK } },
+    { 0x4F, 1, 0, { 0x43E, 0x41E, NK, NK } }, { 0x50, 1, 0, { 0x43F, 0x41F, NK, NK } },
+    { 0x51, 1, 0, { 0x459, 0x409, NK, NK } }, { 0x52, 1, 0, { 0x440, 0x420, NK, NK } },
+    { 0x53, 1, 0, { 0x441, 0x421, NK, NK } }, { 0x54, 1, 0, { 0x442, 0x422, NK, NK } },
+    { 0x55, 1, 0, { 0x443, 0x423, NK, NK } }, { 0x56, 1, 0, { 0x432, 0x412, NK, NK } },
+    { 0x57, 1, 0, { 0x45A, 0x40A, NK, NK } }, { 0x58, 1, 0, { 0x45F, 0x40F, NK, NK } },
+    { 0x59, 1, 0, { 0x437, 0x417, NK, NK } }, { 0x5A, 1, 0, { 0x455, 0x405, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x447, 0x427, NK, NK } },
+    { 0xBB, 0, 0, { '+', '*', NK, NK } }, { 0xBC, 0, 0, { ',', ';', '<', NK } },
+    { 0xBD, 0, 1, { '\'', '?', NK, NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xBF, 0, 0, { '-', '_', NK, NK } }, { 0xDB, 1, 0, { 0x448, 0x428, NK, NK } },
+    { 0xDC, 1, 0, { 0x436, 0x416, NK, NK } }, { 0xDD, 1, 0, { 0x452, 0x402, NK, NK } },
+    { 0xDE, 1, 0, { 0x45B, 0x40B, NK, NK } }, { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_ycc_dead[] = {
+    { '\'', u"\u0433\u0453\u043A\u045C\u0413\u0403\u041A\u040C '" }, { 0 }
+};
+static const struct layout_key layout_ycl_keys[] = {
+    { 0x30, 0, 4, { '0', '=', 0x2DD, NK } }, { 0x31, 0, 0, { '1', '!', '~', NK } },
+    { 0x32, 0, 4, { '2', '"', 0x2C7, NK } }, { 0x33, 0, 4, { '3', '#', '^', NK } },
+    { 0x34, 0, 4, { '4', '$', 0x2D8, NK } }, { 0x35, 0, 4, { '5', '%', 0xB0, NK } },
+    { 0x36, 0, 4, { '6', '&', 0x2DB, NK } }, { 0x37, 0, 0, { '7', '/', '`', NK } },
+    { 0x38, 0, 4, { '8', '(', 0x2D9, NK } }, { 0x39, 0, 4, { '9', ')', 0xB4, NK } },
+    { 0x42, 1, 0, { 'b', 'B', '{', NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x46, 1, 0, { 'f', 'F', '[', NK } }, { 0x47, 1, 0, { 'g', 'G', ']', NK } },
+    { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } }, { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xA7, NK } }, { 0x4E, 1, 0, { 'n', 'N', '}', NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '\\', NK } }, { 0x56, 1, 0, { 'v', 'V', '@', NK } },
+    { 0x57, 1, 0, { 'w', 'W', '|', NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 1, 0, { 0x10D, 0x10C, NK, NK } }, { 0xBB, 0, 4, { '+', '*', 0xB8, NK } },
+    { 0xBC, 0, 0, { ',', ';', '<', NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xBF, 0, 4, { '\'', '?', 0xA8, NK } }, { 0xC0, 0, 1, { 0x201A, '~', NK, NK } },
+    { 0xDB, 1, 0, { 0x161, 0x160, 0xF7, NK } }, { 0xDC, 1, 0, { 0x17E, 0x17D, 0xA4, NK } },
+    { 0xDD, 1, 0, { 0x111, 0x110, 0xD7, NK } }, { 0xDE, 1, 0, { 0x107, 0x106, 0xDF, NK } },
+    { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_ycl_dead[] = {
+    { '^', u"a\u00E2i\u00EEo\u00F4A\u00C2I\u00CEO\u00D4 ^" },
+    { 0xA8, u"a\u00E4e\u00EBu\u00FCo\u00F6A\u00C4E\u00CBU\u00DCO\u00D6 \u00A8" }, { 0xB0, u"u\u016FU\u016E \u00B0" },
+    { 0xB4, u"n\u0144c\u0107y\u00FDa\u00E1s\u015Bl\u013Ae\u00E9r\u0155u\u00FAi\u00EDz\u017Ao\u00F3N\u0143C\u0106Y\u00DDA\u00C1S\u015AL\u0139E\u00C9R\u0154U\u00DAI\u00CDZ\u0179O\u00D3 \u00B4" },
+    { 0xB8, u"c\u00E7s\u015FC\u00C7S\u015E \u00B8" },
+    { 0x2C7, u"n\u0148c\u010Dd\u010Fs\u0161l\u013Ee\u011Br\u0159t\u0165z\u017EN\u0147C\u010CD\u010ES\u0160L\u013DE\u011AR\u0158T\u0164Z\u017D \u02C7" },
+    { 0x2D8, u"a\u0103A\u0102 \u02D8" }, { 0x2D9, u"z\u017CZ\u017B \u02D9" },
+    { 0x2DB, u"a\u0105e\u0119A\u0104E\u0118 \u02DB" }, { 0x2DD, u"u\u0171o\u0151U\u0170O\u0150 \u02DD" },
+    { 0x201A, u"c\u00E7s\u015FC\u00C7S\u015E \u201A" }, { 0 }
+};
+static const uint16_t layout_sl_scans[][2] = {
+    { 0x0C, 0xBF }, { 0x0D, 0xDF }, { 0x15, 0x5A }, { 0x2C, 0x59 }, { 0x35, 0xBD }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_sl_keys[] = {
+    { 0x30, 0, 4, { 0xE9, '0', 0x2DD, NK } }, { 0x31, 0, 0, { '+', '1', '~', NK } },
+    { 0x32, 0, 4, { 0x13E, '2', 0x2C7, NK } }, { 0x33, 0, 4, { 0x161, '3', '^', NK } },
+    { 0x34, 0, 4, { 0x10D, '4', 0x2D8, NK } }, { 0x35, 0, 4, { 0x165, '5', 0xB0, NK } },
+    { 0x36, 0, 4, { 0x17E, '6', 0x2DB, NK } }, { 0x37, 0, 0, { 0xFD, '7', '`', NK } },
+    { 0x38, 0, 4, { 0xE1, '8', 0x2D9, NK } }, { 0x39, 0, 4, { 0xED, '9', 0xB4, NK } },
+    { 0x42, 1, 0, { 'b', 'B', '{', NK } }, { 0x43, 1, 0, { 'c', 'C', '&', NK } },
+    { 0x44, 1, 0, { 'd', 'D', 0x110, NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x46, 1, 0, { 'f', 'F', '[', NK } }, { 0x47, 1, 0, { 'g', 'G', ']', NK } },
+    { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } }, { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } },
+    { 0x4E, 1, 0, { 'n', 'N', '}', NK } }, { 0x50, 1, 0, { 'p', 'P', '\'', NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '\\', NK } }, { 0x53, 1, 0, { 's', 'S', 0x111, NK } },
+    { 0x56, 1, 0, { 'v', 'V', '@', NK } }, { 0x57, 1, 0, { 'w', 'W', '|', NK } },
+    { 0x58, 1, 0, { 'x', 'X', '#', NK } }, { 0x59, 1, 0, { 'y', 'Y', '>', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 0, 0, { 0xF4, '"', '$', NK } }, { 0xBB, 0, 0, { NK, NK, NK, NK } },
+    { 0xBC, 0, 0, { ',', '?', '<', NK } }, { 0xBD, 0, 0, { '-', '_', '*', NK } },
+    { 0xBE, 0, 0, { '.', ':', '>', NK } }, { 0xBF, 0, 4, { '=', '%', 0xA8, NK } },
+    { 0xC0, 0, 2, { ';', 0xB0, NK, NK } }, { 0xDB, 0, 0, { 0xFA, '/', 0xF7, NK } },
+    { 0xDC, 0, 0, { 0x148, ')', 0xA4, NK } }, { 0xDD, 0, 0, { 0xE4, '(', 0xD7, NK } },
+    { 0xDE, 0, 0, { 0xA7, '!', 0xDF, NK } }, { 0xDF, 0, 7, { 0xB4, 0x2C7, 0xB8, NK } },
+    { 0xE2, 0, 0, { '&', '*', '<', NK } }, { 0 }
+};
+static const struct layout_dead layout_sl_dead[] = {
+    { '^', u"a\u00E2i\u00EEo\u00F4A\u00C2I\u00CEO\u00D4 ^" },
+    { 0xA8, u"a\u00E4A\u00C4o\u00F6O\u00D6u\u00FCU\u00DC \u00A8" }, { 0xB0, u"u\u016FU\u016E \u00B0" },
+    { 0xB4, u"a\u00E1A\u00C1c\u0107C\u0106e\u00E9E\u00C9i\u00EDI\u00CDl\u013AL\u0139n\u0144N\u0143o\u00F3O\u00D3r\u0155R\u0154s\u015BS\u015Au\u00FAU\u00DAy\u00FDY\u00DDz\u017AZ\u0179 \u00B4" },
+    { 0xB8, u"c\u00E7C\u00C7s\u015FS\u015Et\u0163T\u0162 \u00B8" },
+    { 0x2C7, u"c\u010DC\u010Cd\u010FD\u010Ee\u011BE\u011Al\u013EL\u013Dn\u0148N\u0147r\u0159R\u0158s\u0161S\u0160t\u0165T\u0164z\u017EZ\u017D \u02C7" },
+    { 0x2D8, u"a\u0103A\u0102 \u02D8" }, { 0x2D9, u"z\u017CZ\u017B \u00B7" },
+    { 0x2DB, u"a\u0105A\u0104e\u0119E\u0118 \u02DB" }, { 0x2DD, u"o\u0151O\u0150u\u0171U\u0170 \u02DD" }, { 0 }
+};
+static const struct layout_key layout_sl1_keys[] = {
+    { 0x30, 0, 4, { 0xE9, '0', 0x2DD, NK } }, { 0x31, 0, 0, { '+', '1', '~', NK } },
+    { 0x32, 0, 4, { 0x13E, '2', 0x2C7, NK } }, { 0x33, 0, 4, { 0x161, '3', '^', NK } },
+    { 0x34, 0, 4, { 0x10D, '4', 0x2D8, NK } }, { 0x35, 0, 4, { 0x165, '5', 0xB0, NK } },
+    { 0x36, 0, 4, { 0x17E, '6', 0x2DB, NK } }, { 0x37, 0, 0, { 0xFD, '7', '`', NK } },
+    { 0x38, 0, 4, { 0xE1, '8', 0x2D9, NK } }, { 0x39, 0, 4, { 0xED, '9', 0xB4, NK } },
+    { 0x42, 1, 0, { 'b', 'B', '{', NK } }, { 0x43, 1, 0, { 'c', 'C', '&', NK } },
+    { 0x44, 1, 0, { 'd', 'D', 0x110, NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x46, 1, 0, { 'f', 'F', '[', NK } }, { 0x47, 1, 0, { 'g', 'G', ']', NK } },
+    { 0x4B, 1, 0, { 'k', 'K', 0x142, NK } }, { 0x4C, 1, 0, { 'l', 'L', 0x141, NK } },
+    { 0x4E, 1, 0, { 'n', 'N', '}', NK } }, { 0x50, 1, 0, { 'p', 'P', '\'', NK } },
+    { 0x51, 1, 0, { 'q', 'Q', '\\', NK } }, { 0x53, 1, 0, { 's', 'S', 0x111, NK } },
+    { 0x56, 1, 0, { 'v', 'V', '@', NK } }, { 0x57, 1, 0, { 'w', 'W', '|', NK } },
+    { 0x58, 1, 0, { 'x', 'X', '#', NK } }, { 0x5A, 1, 0, { 'z', 'Z', '>', NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 0, 0, { 0xF4, '"', '$', NK } },
+    { 0xBB, 0, 7, { 0xB4, 0x2C7, 0xB8, NK } }, { 0xBC, 0, 0, { ',', '?', '<', NK } },
+    { 0xBD, 0, 4, { '=', '%', 0xA8, NK } }, { 0xBE, 0, 0, { '.', ':', '>', NK } },
+    { 0xBF, 0, 0, { '-', '_', '*', NK } }, { 0xC0, 0, 2, { ';', 0xB0, NK, NK } },
+    { 0xDB, 0, 0, { 0xFA, '/', 0xF7, NK } }, { 0xDC, 0, 0, { 0x148, ')', 0xA4, NK } },
+    { 0xDD, 0, 0, { 0xE4, '(', 0xD7, NK } }, { 0xDE, 0, 0, { 0xA7, '!', 0xDF, NK } },
+    { 0xE2, 0, 0, { '&', '*', '<', NK } }, { 0 }
+};
+static const struct layout_key layout_sp_keys[] = {
+    { 0x30, 0, 0, { '0', '=', NK, NK } }, { 0x31, 0, 0, { '1', '!', '|', NK } },
+    { 0x32, 0, 0, { '2', '"', '@', NK } }, { 0x33, 0, 0, { '3', 0xB7, '#', NK } },
+    { 0x34, 0, 4, { '4', '$', '~', NK } }, { 0x35, 0, 0, { '5', '%', 0x20AC, NK } },
+    { 0x36, 0, 0, { '6', '&', 0xAC, NK } }, { 0x37, 0, 0, { '7', '/', NK, NK } },
+    { 0x38, 0, 0, { '8', '(', NK, NK } }, { 0x39, 0, 0, { '9', ')', NK, NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0xBA, 0, 3, { '`', '^', '[', NK } },
+    { 0xBB, 0, 0, { '+', '*', ']', NK } }, { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBE, 0, 0, { '.', ':', NK, NK } },
+    { 0xBF, 1, 0, { 0xE7, 0xC7, '}', NK } }, { 0xC0, 1, 0, { 0xF1, 0xD1, NK, NK } },
+    { 0xDB, 0, 0, { '\'', '?', NK, NK } }, { 0xDC, 0, 0, { 0xBA, 0xAA, '\\', NK } },
+    { 0xDD, 0, 0, { 0xA1, 0xBF, NK, NK } }, { 0xDE, 0, 3, { 0xB4, 0xA8, '{', NK } },
+    { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_sp_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3n\u00F1o\u00F5A\u00C3N\u00D1O\u00D5 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD \u00B4" }, { 0 }
+};
+static const uint16_t layout_es_scans[][2] = {
+    { 0x0D, 0xDB }, { 0x1A, 0xDD }, { 0x1B, 0xBA }, { 0x27, 0xC0 }, { 0x29, 0xDC }, { 0x2B, 0xBF }, { 0x35, 0xDF },
+    { 0xFFFF, 0 }
+};
+static const struct layout_key layout_es_keys[] = {
+    { 0x30, 0, 0, { '0', 0x20A7, '\\', NK } }, { 0x31, 0, 0, { '1', 0xAA, '|', NK } },
+    { 0x32, 0, 0, { '2', '"', '@', NK } }, { 0x33, 0, 0, { '3', '/', '#', NK } },
+    { 0x34, 0, 0, { '4', '(', 0xBC, NK } }, { 0x35, 0, 0, { '5', ')', 0xBD, NK } },
+    { 0x36, 0, 0, { '6', 0xA1, 0xAC, NK } }, { 0x37, 0, 0, { '7', '!', '_', NK } },
+    { 0x38, 0, 0, { '8', 0xBF, '#', NK } }, { 0x39, 0, 0, { '9', '?', 0xA7, NK } },
+    { 0x41, 1, 0, { 'a', 'A', '$', NK } }, { 0x44, 1, 0, { 'd', 'D', '@', NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0x46, 1, 0, { 'f', 'F', '[', NK } },
+    { 0x47, 1, 0, { 'g', 'G', ']', NK } }, { 0x48, 1, 0, { 'h', 'H', '|', NK } },
+    { 0x4A, 1, 0, { 'j', 'J', 0xA3, NK } }, { 0x4B, 1, 0, { 'k', 'K', 0xB1, NK } },
+    { 0x53, 1, 0, { 's', 'S', '&', NK } }, { 0xBA, 0, 3, { '`', '`', ']', NK } }, { 0xBB, 0, 0, { NK, NK, NK, NK } },
+    { 0xBC, 0, 0, { ',', ';', NK, NK } }, { 0xBD, 0, 0, { '-', '+', '*', NK } },
+    { 0xBE, 0, 4, { '.', ':', '^', NK } }, { 0xBF, 0, 3, { 0xB4, 0xB4, '}', NK } },
+    { 0xC0, 1, 0, { 0xF1, 0xD1, '~', NK } }, { 0xDB, 0, 7, { 0xA8, 0xA8, '~', NK } },
+    { 0xDC, 0, 0, { '\'', 0xB7, '\\', NK } }, { 0xDD, 1, 0, { 0xF7, 0xD7, '[', NK } },
+    { 0xDE, 1, 0, { 0xE7, 0xC7, '{', NK } }, { 0xDF, 0, 0, { '=', '%', NK, NK } },
+    { 0xE2, 0, 0, { '<', '>', NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_es_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3n\u00F1o\u00F5A\u00C3N\u00D1O\u00D5 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DA \u00B4" }, { 0 }
+};
+static const struct layout_key layout_sg_keys[] = {
+    { 0x30, 0, 0, { '0', '=', NK, NK } }, { 0x31, 0, 0, { '1', '+', 0xA6, NK } },
+    { 0x32, 0, 0, { '2', '"', '@', NK } }, { 0x33, 0, 0, { '3', '*', '#', NK } },
+    { 0x34, 0, 0, { '4', 0xE7, 0xB0, NK } }, { 0x35, 0, 0, { '5', '%', 0xA7, NK } },
+    { 0x36, 0, 0, { '6', '&', 0xAC, NK } }, { 0x37, 0, 0, { '7', '/', '|', NK } },
+    { 0x38, 0, 0, { '8', '(', 0xA2, NK } }, { 0x39, 0, 0, { '9', ')', NK, NK } },
+    { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } }, { 0xBA, 2, 0, { 0xFC, 0xE8, '[', NK } },
+    { 0xFF, 0, 0, { 0xDC, 0xC8, NK, NK } }, { 0xBB, 0, 0, { NK, NK, NK, NK } }, { 0xBC, 0, 0, { ',', ';', NK, NK } },
+    { 0xBE, 0, 0, { '.', ':', NK, NK } }, { 0xBF, 0, 0, { 0xA7, 0xB0, NK, NK } },
+    { 0xC0, 0, 1, { 0xA8, '!', ']', NK } }, { 0xDB, 0, 4, { '\'', '?', 0xB4, NK } },
+    { 0xDC, 2, 0, { 0xE4, 0xE0, '{', NK } }, { 0xFF, 0, 0, { 0xC4, 0xC0, NK, NK } },
+    { 0xDD, 0, 7, { '^', '`', '~', NK } }, { 0xDE, 2, 0, { 0xF6, 0xE9, NK, NK } },
+    { 0xFF, 0, 0, { 0xD6, 0xC9, NK, NK } }, { 0xDF, 0, 0, { '$', 0xA3, '}', NK } },
+    { 0xE2, 0, 0, { '<', '>', '\\', NK } }, { 0 }
+};
+static const struct layout_key layout_th0_keys[] = {
+    { 0x30, 1, 0, { 0xE08, 0xE57, NK, NK } }, { 0x31, 1, 0, { 0xE45, '+', NK, NK } },
+    { 0x32, 1, 0, { '/', 0xE51, NK, NK } }, { 0x33, 1, 0, { '-', 0xE52, NK, NK } },
+    { 0x34, 1, 0, { 0xE20, 0xE53, NK, NK } }, { 0x35, 1, 0, { 0xE16, 0xE54, NK, NK } },
+    { 0x36, 1, 0, { 0xE38, 0xE39, NK, NK } }, { 0x37, 1, 0, { 0xE36, 0xE3F, NK, NK } },
+    { 0x38, 1, 0, { 0xE04, 0xE55, NK, NK } }, { 0x39, 1, 0, { 0xE15, 0xE56, NK, NK } },
+    { 0x41, 1, 0, { 0xE1F, 0xE24, NK, NK } }, { 0x42, 1, 0, { 0xE34, 0xE3A, NK, NK } },
+    { 0x43, 1, 0, { 0xE41, 0xE09, NK, NK } }, { 0x44, 1, 0, { 0xE01, 0xE0F, NK, NK } },
+    { 0x45, 1, 0, { 0xE33, 0xE0E, NK, NK } }, { 0x46, 1, 0, { 0xE14, 0xE42, NK, NK } },
+    { 0x47, 1, 0, { 0xE40, 0xE0C, NK, NK } }, { 0x48, 1, 0, { 0xE49, 0xE47, NK, NK } },
+    { 0x49, 1, 0, { 0xE23, 0xE13, NK, NK } }, { 0x4A, 1, 0, { 0xE48, 0xE4B, NK, NK } },
+    { 0x4B, 1, 0, { 0xE32, 0xE29, NK, NK } }, { 0x4C, 1, 0, { 0xE2A, 0xE28, NK, NK } },
+    { 0x4D, 1, 0, { 0xE17, '?', NK, NK } }, { 0x4E, 1, 0, { 0xE37, 0xE4C, NK, NK } },
+    { 0x4F, 1, 0, { 0xE19, 0xE2F, NK, NK } }, { 0x50, 1, 0, { 0xE22, 0xE0D, NK, NK } },
+    { 0x51, 1, 0, { 0xE46, 0xE50, NK, NK } }, { 0x52, 1, 0, { 0xE1E, 0xE11, NK, NK } },
+    { 0x53, 1, 0, { 0xE2B, 0xE06, NK, NK } }, { 0x54, 1, 0, { 0xE30, 0xE18, NK, NK } },
+    { 0x55, 1, 0, { 0xE35, 0xE4A, NK, NK } }, { 0x56, 1, 0, { 0xE2D, 0xE2E, NK, NK } },
+    { 0x57, 1, 0, { 0xE44, '"', NK, NK } }, { 0x58, 1, 0, { 0xE1B, ')', NK, NK } },
+    { 0x59, 1, 0, { 0xE31, 0xE4D, NK, NK } }, { 0x5A, 1, 0, { 0xE1C, '(', NK, NK } },
+    { 0xBA, 1, 0, { 0xE27, 0xE0B, NK, NK } }, { 0xBB, 1, 0, { 0xE0A, 0xE59, NK, NK } },
+    { 0xBC, 1, 0, { 0xE21, 0xE12, NK, NK } }, { 0xBD, 1, 0, { 0xE02, 0xE58, NK, NK } },
+    { 0xBE, 1, 0, { 0xE43, 0xE2C, NK, NK } }, { 0xBF, 1, 0, { 0xE1D, 0xE26, NK, NK } },
+    { 0xC0, 1, 0, { '_', '%', NK, NK } }, { 0xDB, 1, 0, { 0xE1A, 0xE10, NK, NK } },
+    { 0xDC, 1, 0, { 0xE03, 0xE05, NK, NK } }, { 0xDD, 1, 0, { 0xE25, ',', NK, NK } },
+    { 0xDE, 1, 0, { 0xE07, '.', NK, NK } }, { 0xE2, 1, 0, { 0xE03, 0xE05, NK, NK } }, { 0 }
+};
+static const uint16_t layout_tuf_scans[][2] = {
+    { 0x0C, 0xBB }, { 0x0D, 0xBD }, { 0x10, 0x46 }, { 0x11, 0x47 }, { 0x12, 0xBA }, { 0x13, 0x49 }, { 0x14, 0x4F },
+    { 0x15, 0x44 }, { 0x16, 0x52 }, { 0x17, 0x4E }, { 0x18, 0x48 }, { 0x1A, 0x51 }, { 0x1B, 0x57 }, { 0x1E, 0x55 },
+    { 0x1F, 0xDB }, { 0x20, 0x45 }, { 0x21, 0x41 }, { 0x22, 0xDD }, { 0x23, 0x54 }, { 0x24, 0x4B }, { 0x25, 0x4D },
+    { 0x27, 0x59 }, { 0x2B, 0x58 }, { 0x2C, 0x4A }, { 0x2D, 0xDC }, { 0x2E, 0x56 }, { 0x2F, 0x43 }, { 0x30, 0xBF },
+    { 0x31, 0x5A }, { 0x32, 0x53 }, { 0x33, 0x42 }, { 0x35, 0xBC }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_tuf_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', NK } }, { 0x31, 0, 0, { '1', '!', 0xB9, 0xA1 } },
+    { 0x32, 0, 0, { '2', '"', 0xB2, NK } }, { 0x33, 0, 2, { '3', '^', '#', 0xB3 } },
+    { 0x34, 0, 0, { '4', '$', 0xBC, 0xA4 } }, { 0x35, 0, 0, { '5', '%', 0xBD, NK } },
+    { 0x36, 0, 0, { '6', '&', 0xBE, NK } }, { 0x37, 0, 0, { '7', '\'', '{', NK } },
+    { 0x38, 0, 0, { '8', '(', '[', NK } }, { 0x39, 0, 0, { '9', ')', ']', NK } },
+    { 0x41, 1, 0, { 'a', 'A', NK, 0xAA } }, { 0x42, 1, 0, { 'b', 'B', 0xD7, NK } },
+    { 0x44, 1, 0, { 'd', 'D', 0xA5, NK } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x46, 1, 0, { 'f', 'F', '@', NK } }, { 0x48, 5, 0, { 'h', 'H', 0xF8, 0xD8 } },
+    { 0x49, 1, 0, { 0x131, 'I', 0xB6, 0xAE } }, { 0x4A, 1, 0, { 'j', 'J', 0xAB, '<' } },
+    { 0x50, 1, 0, { 'p', 'P', 0xA3, NK } }, { 0x51, 1, 4, { 'q', 'Q', 0xA8, NK } },
+    { 0x53, 1, 0, { 's', 'S', 0xB5, 0xBA } }, { 0x54, 1, 0, { 't', 'T', 0x20BA, NK } },
+    { 0x55, 5, 0, { 'u', 'U', 0xE6, 0xC6 } }, { 0x56, 1, 0, { 'v', 'V', 0xA2, 0xA9 } },
+    { 0x57, 1, 4, { 'w', 'W', '~', NK } }, { 0x58, 1, 4, { 'x', 'X', '`', NK } },
+    { 0x59, 1, 4, { 'y', 'Y', 0xB4, NK } }, { 0x6E, 0, 0, { ',', ',', NK, NK } },
+    { 0xBA, 1, 0, { 0x11F, 0x11E, NK, NK } }, { 0xBB, 0, 0, { '/', '?', '\\', 0xBF } },
+    { 0xBC, 0, 0, { ',', ';', 0xAD, NK } }, { 0xBD, 0, 0, { '-', '_', '|', NK } },
+    { 0xBE, 0, 0, { '.', ':', 0xF7, NK } }, { 0xBF, 1, 0, { 0xE7, 0xC7, NK, NK } },
+    { 0xC0, 0, 0, { '+', '*', 0xAC, NK } }, { 0xDB, 5, 0, { 'i', 0x130, 0xDF, 0xA7 } },
+    { 0xDC, 1, 0, { 0xF6, 0xD6, 0xBB, '>' } }, { 0xDD, 1, 0, { 0xFC, 0xDC, NK, NK } },
+    { 0xDE, 1, 0, { 0x15F, 0x15E, NK, NK } }, { 0xE2, 0, 0, { '<', '>', '|', 0xA6 } }, { 0 }
+};
+static const struct layout_dead layout_tuf_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EE\u0131\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CE\u0130\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00EC\u0131\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CC\u0130\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3o\u00F5n\u00F1A\u00C3O\u00D5N\u00D1 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EF\u0131\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CF\u0130\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00ED\u0131\u00EDo\u00F3u\u00FAA\u00C1E\u00C9I\u00CD\u0130\u00CDO\u00D3U\u00DA \u00B4" },
+    { 0 }
+};
+static const uint16_t layout_tuq_scans[][2] = {
+    { 0x0C, 0xDF }, { 0x0D, 0xBD }, { 0x2B, 0xBC }, { 0x33, 0xBF }, { 0x34, 0xDC }, { 0x35, 0xBE }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_tuq_keys[] = {
+    { 0x30, 0, 0, { '0', '=', '}', NK } }, { 0x31, 0, 0, { '1', '!', '>', NK } },
+    { 0x32, 0, 0, { '2', '\'', 0xA3, NK } }, { 0x33, 0, 2, { '3', '^', '#', NK } },
+    { 0x34, 0, 0, { '4', '+', '$', NK } }, { 0x35, 0, 0, { '5', '%', 0xBD, NK } },
+    { 0x36, 0, 0, { '6', '&', NK, NK } }, { 0x37, 0, 0, { '7', '/', '{', NK } },
+    { 0x38, 0, 0, { '8', '(', '[', NK } }, { 0x39, 0, 0, { '9', ')', ']', NK } },
+    { 0x41, 5, 0, { 'a', 'A', 0xE6, 0xC6 } }, { 0x45, 1, 0, { 'e', 'E', 0x20AC, NK } },
+    { 0x49, 5, 0, { 0x131, 'I', 'i', 0x130 } }, { 0x51, 1, 0, { 'q', 'Q', '@', NK } },
+    { 0x53, 1, 0, { 's', 'S', 0xDF, NK } }, { 0x54, 1, 0, { 't', 'T', 0x20BA, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 4, { 0x15F, 0x15E, 0xB4, NK } },
+    { 0xBB, 0, 0, { NK, NK, NK, NK } }, { 0xBC, 0, 4, { ',', ';', '`', NK } }, { 0xBD, 0, 0, { '-', '_', '|', NK } },
+    { 0xBE, 0, 0, { '.', ':', NK, NK } }, { 0xBF, 1, 0, { 0xF6, 0xD6, NK, NK } },
+    { 0xC0, 0, 0, { '"', 0xE9, '<', NK } }, { 0xDB, 1, 4, { 0x11F, 0x11E, 0xA8, NK } },
+    { 0xDC, 1, 0, { 0xE7, 0xC7, NK, NK } }, { 0xDD, 1, 4, { 0xFC, 0xDC, '~', NK } },
+    { 0xDE, 1, 0, { 'i', 0x130, NK, NK } }, { 0xDF, 0, 0, { '*', '?', '\\', NK } },
+    { 0xE2, 0, 0, { '<', '>', '|', NK } }, { 0 }
+};
+static const struct layout_dead layout_tuq_dead[] = {
+    { '^', u"a\u00E2e\u00EAi\u00EE\u0131\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CE\u0130\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00EC\u0131\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CC\u0130\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3o\u00F5n\u00F1A\u00C3O\u00D5N\u00D1 ~" },
+    { 0xA8, u"a\u00E4e\u00EBi\u00EF\u0131\u00EFo\u00F6u\u00FCA\u00C4E\u00CBI\u00CF\u0130\u00CFO\u00D6U\u00DC \u00A8" },
+    { 0xB4, u"a\u00E1e\u00E9i\u00ED\u0131\u00EDo\u00F3u\u00FAA\u00C1E\u00C9I\u00CD\u0130\u00CDO\u00D3U\u00DA \u00B4" },
+    { 0 }
+};
+static const struct layout_key layout_ur_keys[] = {
+    { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x33, 0, 0, { '3', 0x2116, NK, NK } },
+    { 0x34, 0, 0, { '4', ';', NK, NK } }, { 0x36, 0, 0, { '6', ':', NK, NK } }, { 0x37, 0, 0, { '7', '?', NK, NK } },
+    { 0x41, 1, 0, { 0x444, 0x424, NK, NK } }, { 0x42, 1, 0, { 0x438, 0x418, NK, NK } },
+    { 0x43, 1, 0, { 0x441, 0x421, NK, NK } }, { 0x44, 1, 0, { 0x432, 0x412, NK, NK } },
+    { 0x45, 1, 0, { 0x443, 0x423, NK, NK } }, { 0x46, 1, 0, { 0x430, 0x410, NK, NK } },
+    { 0x47, 1, 0, { 0x43F, 0x41F, NK, NK } }, { 0x48, 1, 0, { 0x440, 0x420, NK, NK } },
+    { 0x49, 1, 0, { 0x448, 0x428, NK, NK } }, { 0x4A, 1, 0, { 0x43E, 0x41E, NK, NK } },
+    { 0x4B, 1, 0, { 0x43B, 0x41B, NK, NK } }, { 0x4C, 1, 0, { 0x434, 0x414, NK, NK } },
+    { 0x4D, 1, 0, { 0x44C, 0x42C, NK, NK } }, { 0x4E, 1, 0, { 0x442, 0x422, NK, NK } },
+    { 0x4F, 1, 0, { 0x449, 0x429, NK, NK } }, { 0x50, 1, 0, { 0x437, 0x417, NK, NK } },
+    { 0x51, 1, 0, { 0x439, 0x419, NK, NK } }, { 0x52, 1, 0, { 0x43A, 0x41A, NK, NK } },
+    { 0x53, 1, 0, { 0x456, 0x406, NK, NK } }, { 0x54, 1, 0, { 0x435, 0x415, NK, NK } },
+    { 0x55, 5, 0, { 0x433, 0x413, 0x491, 0x490 } }, { 0x56, 1, 0, { 0x43C, 0x41C, NK, NK } },
+    { 0x57, 1, 0, { 0x446, 0x426, NK, NK } }, { 0x58, 1, 0, { 0x447, 0x427, NK, NK } },
+    { 0x59, 1, 0, { 0x43D, 0x41D, NK, NK } }, { 0x5A, 1, 0, { 0x44F, 0x42F, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x436, 0x416, NK, NK } },
+    { 0xBC, 1, 0, { 0x431, 0x411, NK, NK } }, { 0xBE, 1, 0, { 0x44E, 0x42E, NK, NK } },
+    { 0xBF, 0, 0, { '.', ',', NK, NK } }, { 0xC0, 1, 0, { 0x451, 0x401, NK, NK } },
+    { 0xDB, 1, 0, { 0x445, 0x425, NK, NK } }, { 0xDC, 0, 0, { '\\', '/', NK, NK } },
+    { 0xDD, 1, 0, { 0x457, 0x407, NK, NK } }, { 0xDE, 1, 0, { 0x454, 0x404, NK, NK } },
+    { 0xE2, 1, 0, { 0x491, 0x490, NK, NK } }, { 0 }
+};
+static const struct layout_key layout_ur1_keys[] = {
+    { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x33, 0, 0, { '3', 0x2116, NK, NK } },
+    { 0x34, 0, 0, { '4', ';', NK, NK } }, { 0x36, 0, 0, { '6', ':', NK, NK } }, { 0x37, 0, 0, { '7', '?', NK, NK } },
+    { 0x41, 1, 0, { 0x444, 0x424, NK, NK } }, { 0x42, 1, 0, { 0x438, 0x418, NK, NK } },
+    { 0x43, 1, 0, { 0x441, 0x421, NK, NK } }, { 0x44, 1, 0, { 0x432, 0x412, NK, NK } },
+    { 0x45, 1, 0, { 0x443, 0x423, NK, NK } }, { 0x46, 1, 0, { 0x430, 0x410, NK, NK } },
+    { 0x47, 1, 0, { 0x43F, 0x41F, NK, NK } }, { 0x48, 1, 0, { 0x440, 0x420, NK, NK } },
+    { 0x49, 1, 0, { 0x448, 0x428, NK, NK } }, { 0x4A, 1, 0, { 0x43E, 0x41E, NK, NK } },
+    { 0x4B, 1, 0, { 0x43B, 0x41B, NK, NK } }, { 0x4C, 1, 0, { 0x434, 0x414, NK, NK } },
+    { 0x4D, 1, 0, { 0x44C, 0x42C, NK, NK } }, { 0x4E, 1, 0, { 0x442, 0x422, NK, NK } },
+    { 0x4F, 1, 0, { 0x449, 0x429, NK, NK } }, { 0x50, 1, 0, { 0x437, 0x417, NK, NK } },
+    { 0x51, 1, 0, { 0x439, 0x419, NK, NK } }, { 0x52, 1, 0, { 0x43A, 0x41A, NK, NK } },
+    { 0x53, 1, 0, { 0x456, 0x406, NK, NK } }, { 0x54, 1, 0, { 0x435, 0x415, NK, NK } },
+    { 0x55, 1, 0, { 0x433, 0x413, 0x491, 0x490 } }, { 0x56, 1, 0, { 0x43C, 0x41C, NK, NK } },
+    { 0x57, 1, 0, { 0x446, 0x426, NK, NK } }, { 0x58, 1, 0, { 0x447, 0x427, NK, NK } },
+    { 0x59, 1, 0, { 0x43D, 0x41D, NK, NK } }, { 0x5A, 1, 0, { 0x44F, 0x42F, NK, NK } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 1, 0, { 0x436, 0x416, NK, NK } },
+    { 0xBC, 1, 0, { 0x431, 0x411, NK, NK } }, { 0xBE, 1, 0, { 0x44E, 0x42E, NK, NK } },
+    { 0xBF, 0, 0, { '.', ',', NK, NK } }, { 0xC0, 0, 0, { '\'', 0x20B4, NK, NK } },
+    { 0xDB, 1, 0, { 0x445, 0x425, NK, NK } }, { 0xDC, 0, 0, { '\\', '/', NK, NK } },
+    { 0xDD, 1, 0, { 0x457, 0x407, NK, NK } }, { 0xDE, 1, 0, { 0x454, 0x404, NK, NK } },
+    { 0xE2, 1, 0, { 0x491, 0x490, NK, NK } }, { 0 }
+};
+static const uint16_t layout_uk_scans[][2] = {
+    { 0x28, 0xC0 }, { 0x29, 0xDF }, { 0x2B, 0xDE }, { 0x56, 0xDC }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_uk_keys[] = {
+    { 0x32, 0, 0, { '2', '"', NK, NK } }, { 0x33, 0, 0, { '3', 0xA3, NK, NK } },
+    { 0x34, 0, 0, { '4', '$', 0x20AC, NK } }, { 0x41, 5, 0, { 'a', 'A', 0xE1, 0xC1 } },
+    { 0x45, 5, 0, { 'e', 'E', 0xE9, 0xC9 } }, { 0x49, 5, 0, { 'i', 'I', 0xED, 0xCD } },
+    { 0x4F, 5, 0, { 'o', 'O', 0xF3, 0xD3 } }, { 0x55, 5, 0, { 'u', 'U', 0xFA, 0xDA } },
+    { 0xC0, 0, 0, { '\'', '@', NK, NK } }, { 0xDE, 0, 0, { '#', '~', '\\', '|' } },
+    { 0xDF, 0, 0, { '`', 0xAC, 0xA6, NK } }, { 0xE2, 0, 0, { NK, NK, NK, NK } }, { 0 }
+};
+static const struct layout_key layout_ukx_keys[] = {
+    { 0x32, 0, 4, { '2', '"', 0xA8, NK } }, { 0x33, 0, 0, { '3', 0xA3, NK, NK } },
+    { 0x34, 0, 0, { '4', '$', 0x20AC, NK } }, { 0x36, 0, 4, { '6', '^', '^', NK } },
+    { 0x41, 5, 0, { 'a', 'A', 0xE1, 0xC1 } }, { 0x43, 5, 0, { 'c', 'C', 0xE7, 0xC7 } },
+    { 0x45, 5, 0, { 'e', 'E', 0xE9, 0xC9 } }, { 0x49, 5, 0, { 'i', 'I', 0xED, 0xCD } },
+    { 0x4F, 5, 0, { 'o', 'O', 0xF3, 0xD3 } }, { 0x55, 5, 0, { 'u', 'U', 0xFA, 0xDA } },
+    { 0x57, 5, 0, { 'w', 'W', 0x1E83, 0x1E82 } }, { 0x59, 5, 0, { 'y', 'Y', 0xFD, 0xDD } },
+    { 0xC0, 0, 4, { '\'', '@', 0xB4, '`' } }, { 0xDD, 0, 0, { ']', '}', NK, '|' } },
+    { 0xDE, 0, 4, { '#', '~', '~', '\\' } }, { 0xDF, 0, 1, { '`', 0xAC, 0xA6, NK } },
+    { 0xE2, 0, 0, { NK, NK, NK, NK } }, { 0 }
+};
+static const struct layout_dead layout_ukx_dead[] = {
+    { '^', u"a\u00E2A\u00C2e\u00EAE\u00CAi\u00EEI\u00CEo\u00F4O\u00D4u\u00FBU\u00DBw\u0175W\u0174y\u0177Y\u0176 ^" },
+    { '`', u"a\u00E0A\u00C0e\u00E8E\u00C8i\u00ECI\u00CCo\u00F2O\u00D2u\u00F9U\u00D9w\u1E81W\u1E80y\u1EF3Y\u1EF2 `" },
+    { '~', u"a\u00E3A\u00C3n\u00F1N\u00D1o\u00F5O\u00D5 ~" },
+    { 0xA8, u"a\u00E4A\u00C4e\u00EBE\u00CBi\u00EFI\u00CFo\u00F6O\u00D6u\u00FCU\u00DCw\u1E85W\u1E84y\u00FFY\u0178 \u00A8" },
+    { 0xB4, u"a\u00E1A\u00C1e\u00E9E\u00C9i\u00EDI\u00CDo\u00F3O\u00D3u\u00FAU\u00DAw\u1E83W\u1E82y\u00FDY\u00DD \u00B4" },
+    { 0 }
+};
+static const uint16_t layout_dv_scans[][2] = {
+    { 0x0C, 0xDB }, { 0x0D, 0xDD }, { 0x10, 0xDE }, { 0x11, 0xBC }, { 0x12, 0xBE }, { 0x13, 0x50 }, { 0x14, 0x59 },
+    { 0x15, 0x46 }, { 0x16, 0x47 }, { 0x17, 0x43 }, { 0x18, 0x52 }, { 0x19, 0x4C }, { 0x1A, 0xBF }, { 0x1B, 0xBB },
+    { 0x1F, 0x4F }, { 0x20, 0x45 }, { 0x21, 0x55 }, { 0x22, 0x49 }, { 0x23, 0x44 }, { 0x24, 0x48 }, { 0x25, 0x54 },
+    { 0x26, 0x4E }, { 0x27, 0x53 }, { 0x28, 0xBD }, { 0x2C, 0xBA }, { 0x2D, 0x51 }, { 0x2E, 0x4A }, { 0x2F, 0x4B },
+    { 0x30, 0x58 }, { 0x31, 0x42 }, { 0x33, 0x57 }, { 0x34, 0x56 }, { 0x35, 0x5A }, { 0xFFFF, 0 }
+};
+static const struct layout_key layout_usx_keys[] = {
+    { 0x30, 0, 0, { '0', ')', 0x2019, NK } }, { 0x31, 0, 0, { '1', '!', 0xA1, 0xB9 } },
+    { 0x32, 0, 0, { '2', '@', 0xB2, NK } }, { 0x33, 0, 0, { '3', '#', 0xB3, NK } },
+    { 0x34, 0, 0, { '4', '$', 0xA4, 0xA3 } }, { 0x35, 0, 0, { '5', '%', 0x20AC, NK } },
+    { 0x36, 0, 2, { '6', '^', 0xBC, NK } }, { 0x37, 0, 0, { '7', '&', 0xBD, NK } },
+    { 0x38, 0, 0, { '8', '*', 0xBE, NK } }, { 0x39, 0, 0, { '9', '(', 0x2018, NK } },
+    { 0x41, 5, 0, { 'a', 'A', 0xE1, 0xC1 } }, { 0x43, 1, 0, { 'c', 'C', 0xA9, 0xA2 } },
+    { 0x44, 5, 0, { 'd', 'D', 0xF0, 0xD0 } }, { 0x45, 5, 0, { 'e', 'E', 0xE9, 0xC9 } },
+    { 0x49, 5, 0, { 'i', 'I', 0xED, 0xCD } }, { 0x4C, 5, 0, { 'l', 'L', 0xF8, 0xD8 } },
+    { 0x4D, 1, 0, { 'm', 'M', 0xB5, NK } }, { 0x4E, 5, 0, { 'n', 'N', 0xF1, 0xD1 } },
+    { 0x4F, 5, 0, { 'o', 'O', 0xF3, 0xD3 } }, { 0x50, 5, 0, { 'p', 'P', 0xF6, 0xD6 } },
+    { 0x51, 5, 0, { 'q', 'Q', 0xE4, 0xC4 } }, { 0x52, 1, 0, { 'r', 'R', 0xAE, NK } },
+    { 0x53, 1, 0, { 's', 'S', 0xDF, 0xA7 } }, { 0x54, 5, 0, { 't', 'T', 0xFE, 0xDE } },
+    { 0x55, 5, 0, { 'u', 'U', 0xFA, 0xDA } }, { 0x57, 5, 0, { 'w', 'W', 0xE5, 0xC5 } },
+    { 0x59, 5, 0, { 'y', 'Y', 0xFC, 0xDC } }, { 0x5A, 5, 0, { 'z', 'Z', 0xE6, 0xC6 } },
+    { 0xBA, 0, 0, { ';', ':', 0xB6, 0xB0 } }, { 0xBB, 0, 0, { '=', '+', 0xD7, 0xF7 } },
+    { 0xBC, 4, 0, { ',', '<', 0xE7, 0xC7 } }, { 0xBD, 0, 0, { '-', '_', 0xA5, NK } },
+    { 0xBF, 0, 0, { '/', '?', 0xBF, NK } }, { 0xC0, 0, 3, { '`', '~', NK, NK } },
+    { 0xDB, 0, 0, { '[', '{', 0xAB, NK } }, { 0xDC, 0, 0, { '\\', '|', 0xAC, 0xA6 } },
+    { 0xDD, 0, 0, { ']', '}', 0xBB, NK } }, { 0xDE, 0, 3, { '\'', '"', 0xB4, 0xA8 } }, { 0 }
+};
+static const struct layout_dead layout_usx_dead[] = {
+    { '"', u"a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCy\u00FFA\u00C4E\u00CBI\u00CFO\u00D6U\u00DC \"" },
+    { '\'', u"a\u00E1e\u00E9i\u00EDo\u00F3u\u00FAy\u00FDA\u00C1E\u00C9I\u00CDO\u00D3U\u00DAY\u00DD 'c\u00E7C\u00C7" },
+    { '^', u"a\u00E2e\u00EAi\u00EEo\u00F4u\u00FBA\u00C2E\u00CAI\u00CEO\u00D4U\u00DB ^" },
+    { '`', u"a\u00E0e\u00E8i\u00ECo\u00F2u\u00F9A\u00C0E\u00C8I\u00CCO\u00D2U\u00D9 `" },
+    { '~', u"a\u00E3o\u00F5n\u00F1A\u00C3O\u00D5N\u00D1 ~" }, { 0 }
+};
+static const struct layout_key layout_vntc_keys[] = {
+    { 0x30, 1, 0, { 0x111, 0x110, '0', ')' } }, { 0x31, 1, 0, { 0x103, 0x102, '1', '!' } },
+    { 0x32, 1, 0, { 0xE2, 0xC2, '2', '@' } }, { 0x33, 1, 0, { 0xEA, 0xCA, '3', '#' } },
+    { 0x34, 1, 0, { 0xF4, 0xD4, '4', '$' } }, { 0x35, 0, 0, { 0x300, 0x300, '5', '%' } },
+    { 0x36, 0, 0, { 0x309, 0x309, '6', '^' } }, { 0x37, 0, 0, { 0x303, 0x303, '7', '&' } },
+    { 0x38, 1, 0, { 0x301, 0x301, '8', '*' } }, { 0x39, 0, 0, { 0x323, 0x323, '9', '(' } },
+    { 0x41, 5, 0, { 'a', 'A', 'a', 'A' } }, { 0x42, 5, 0, { 'b', 'B', 'b', 'B' } },
+    { 0x43, 5, 0, { 'c', 'C', 'c', 'C' } }, { 0x44, 5, 0, { 'd', 'D', 'd', 'D' } },
+    { 0x45, 5, 0, { 'e', 'E', 'e', 'E' } }, { 0x46, 5, 0, { 'f', 'F', 'f', 'F' } },
+    { 0x47, 5, 0, { 'g', 'G', 'g', 'G' } }, { 0x48, 5, 0, { 'h', 'H', 'h', 'H' } },
+    { 0x49, 5, 0, { 'i', 'I', 'i', 'I' } }, { 0x4A, 5, 0, { 'j', 'J', 'j', 'J' } },
+    { 0x4B, 5, 0, { 'k', 'K', 'k', 'K' } }, { 0x4C, 5, 0, { 'l', 'L', 'l', 'L' } },
+    { 0x4D, 5, 0, { 'm', 'M', 'm', 'M' } }, { 0x4E, 5, 0, { 'n', 'N', 'n', 'N' } },
+    { 0x4F, 5, 0, { 'o', 'O', 'o', 'O' } }, { 0x50, 5, 0, { 'p', 'P', 'p', 'P' } },
+    { 0x51, 5, 0, { 'q', 'Q', 'q', 'Q' } }, { 0x52, 5, 0, { 'r', 'R', 'r', 'R' } },
+    { 0x53, 5, 0, { 's', 'S', 's', 'S' } }, { 0x54, 5, 0, { 't', 'T', 't', 'T' } },
+    { 0x55, 5, 0, { 'u', 'U', 'u', 'U' } }, { 0x56, 5, 0, { 'v', 'V', 'v', 'V' } },
+    { 0x57, 5, 0, { 'w', 'W', 'w', 'W' } }, { 0x58, 5, 0, { 'x', 'X', 'x', 'X' } },
+    { 0x59, 5, 0, { 'y', 'Y', 'y', 'Y' } }, { 0x5A, 5, 0, { 'z', 'Z', 'z', 'Z' } },
+    { 0x6E, 0, 0, { ',', ',', NK, NK } }, { 0xBA, 0, 0, { ';', ':', ';', ':' } },
+    { 0xBB, 0, 0, { 0x20AB, '+', '=', '+' } }, { 0xBC, 0, 0, { ',', '<', ',', '<' } },
+    { 0xBD, 0, 0, { '-', '_', '-', '_' } }, { 0xBE, 0, 0, { '.', '>', '.', '>' } },
+    { 0xBF, 0, 0, { '/', '?', '/', '?' } }, { 0xC0, 0, 0, { '`', '~', '`', '~' } },
+    { 0xDB, 1, 0, { 0x1B0, 0x1AF, '[', '{' } }, { 0xDC, 0, 0, { '\\', '|', '\\', '|' } },
+    { 0xDD, 1, 0, { 0x1A1, 0x1A0, ']', '}' } }, { 0xDE, 0, 0, { '\'', '"', '\'', '"' } },
+    { 0xE2, 0, 0, { '\\', '|', '\\', '|' } }, { 0 }
+};
+static const struct layout layouts[] = {
+    { 0x041C041C, layout_al_scans, layout_al_keys, layout_al_dead, no_texts }, /* 0000041C Albanian */
+    { 0x04010401, no_scans, layout_a1_keys, no_dead, layout_a1_texts }, /* 00000401 Arabic */
+    { 0xF0280401, no_scans, layout_a2_keys, no_dead, layout_a2_texts }, /* 00010401 Arabic */
+    { 0xF0290401, no_scans, layout_a3_keys, no_dead, layout_a2_texts }, /* 00020401 Arabic */
+    { 0x04230423, no_scans, layout_blr_keys, no_dead, no_texts }, /* 00000423 Belarusian */
+    { 0xF01E080C, layout_bene_scans, layout_bene_keys, layout_bene_dead, no_texts }, /* 0001080C Belgian */
+    { 0x08130813, layout_bene_scans, layout_be_keys, layout_bene_dead, no_texts }, /* 00000813 Belgian */
+    { 0x080C080C, layout_bene_scans, layout_be_keys, layout_bene_dead, no_texts }, /* 0000080C Belgian French */
+    { 0xF0AA0402, layout_bulg_scans, layout_bulg_keys, no_dead, no_texts }, /* 00030402 Bulgarian */
+    { 0xF0AF0402, no_scans, layout_bgph1_keys, no_dead, no_texts }, /* 00040402 Bulgarian */
+    { 0xF0A30402, layout_bgph_scans, layout_bgph_keys, no_dead, no_texts }, /* 00020402 Bulgarian */
+    { 0x04020402, layout_bulg_scans, layout_bu_keys, no_dead, no_texts }, /* 00000402 Bulgarian */
+    { 0x10091009, layout_ca_scans, layout_ca_keys, layout_ca_dead, no_texts }, /* 00001009 Canadian French */
+    { 0x0C0C0C0C, layout_ca_scans, layout_fc_keys, layout_fc_dead, no_texts }, /* 00000C0C Canadian French */
+    { 0xF0D30409, layout_cmk_scans, layout_cmk_keys, layout_cmk_dead, no_texts }, /* 00060409 Colemak */
+    { 0x041A041A, layout_cr_scans, layout_cr_keys, layout_cr_dead, no_texts }, /* 0000041A Croatian */
+    { 0x04050405, layout_cz_scans, layout_cz_keys, layout_cz_dead, no_texts }, /* 00000405 Czech */
+    { 0xF0050405, no_scans, layout_cz1_keys, layout_cz1_dead, no_texts }, /* 00010405 Czech */
+    { 0x04060406, layout_da_scans, layout_da_keys, layout_bene_dead, no_texts }, /* 00000406 Danish */
+    { 0x04130413, layout_ne_scans, layout_ne_keys, layout_ne_dead, no_texts }, /* 00000413 Dutch */
+    { 0x04250425, layout_est_scans, layout_est_keys, layout_est_dead, no_texts }, /* 00000425 Estonian */
+    { 0x040B040B, layout_da_scans, layout_fi_keys, layout_bene_dead, no_texts }, /* 0000040B Finnish */
+    { 0x040C040C, layout_fr_scans, layout_fr_keys, layout_fr_dead, no_texts }, /* 0000040C French */
+    { 0xF0CE040C, layout_frna_scans, layout_frna_keys, layout_frna_dead, no_texts }, /* 0001040C French */
+    { 0xF0CF040C, layout_frnb_scans, layout_frnb_keys, layout_frnb_dead, no_texts }, /* 0002040C French */
+    { 0x04070407, layout_gr_scans, layout_gr_keys, layout_gr_dead, no_texts }, /* 00000407 German */
+    { 0xF0120407, layout_gr_scans, layout_gr1_keys, layout_gr_dead, no_texts }, /* 00010407 German */
+    { 0x04080408, no_scans, layout_he_keys, layout_he_dead, no_texts }, /* 00000408 Greek */
+    { 0x040D040D, no_scans, layout_heb_keys, no_dead, no_texts }, /* 0000040D Hebrew */
+    { 0xF03D040D, no_scans, layout_hebl3_keys, no_dead, no_texts }, /* 0002040D Hebrew */
+    { 0x040E040E, layout_hu_scans, layout_hu_keys, layout_hu_dead, no_texts }, /* 0000040E Hungarian */
+    { 0xF006040E, layout_hu1_scans, layout_hu1_keys, no_dead, no_texts }, /* 0001040E Hungarian 101-key */
+    { 0x040F040F, layout_da_scans, layout_ic_keys, layout_ic_dead, no_texts }, /* 0000040F Icelandic */
+    { 0x04100410, layout_it_scans, layout_it_keys, no_dead, no_texts }, /* 00000410 Italian */
+    { 0xF0030410, layout_it_scans, layout_it142_keys, no_dead, no_texts }, /* 00010410 Italian */
+    { 0x04110411, layout_106_scans, layout_106_keys, no_dead, no_texts }, /* 00000411 Japanese */
+    { 0x04120412, layout_101a_scans, no_keys, no_dead, no_texts }, /* 00000412 Korean */
+    { 0x080A080A, layout_it_scans, layout_la_keys, layout_la_dead, no_texts }, /* 0000080A Latin American */
+    { 0xF0150426, no_scans, layout_lv1_keys, layout_lv1_dead, no_texts }, /* 00010426 Latvian */
+    { 0xF0B10426, no_scans, layout_lvst_keys, layout_lvst_dead, no_texts }, /* 00020426 Latvian */
+    { 0xF0270427, no_scans, layout_lt1_keys, no_dead, no_texts }, /* 00010427 Lithuanian */
+    { 0x04270427, no_scans, layout_lt_keys, no_dead, no_texts }, /* 00000427 Lithuanian IBM */
+    { 0x046E046E, layout_sf_scans, layout_sf_keys, layout_sf_dead, no_texts }, /* 0000046E Luxembourgish */
+    { 0x042F042F, no_scans, layout_mac_keys, no_dead, no_texts }, /* 0000042F Macedonian */
+    { 0x04140414, layout_da_scans, layout_no_keys, layout_bene_dead, no_texts }, /* 00000414 Norwegian */
+    { 0xF0070415, layout_cz_scans, layout_pl_keys, layout_pl_dead, no_texts }, /* 00010415 Polish */
+    { 0x04150415, no_scans, layout_pl1_keys, layout_pl1_dead, no_texts }, /* 00000415 Polish */
+    { 0x08160816, layout_po_scans, layout_po_keys, layout_bene_dead, no_texts }, /* 00000816 Portuguese */
+    { 0x04160416, no_scans, layout_br_keys, layout_bene_dead, no_texts }, /* 00000416 Portuguese */
+    { 0xF0100416, no_scans, layout_br_keys, layout_bene_dead, no_texts }, /* 00010416 Portuguese */
+    { 0x04180418, layout_al_scans, layout_ro_keys, layout_ro_dead, no_texts }, /* 00000418 Romanian */
+    { 0xF0A60418, no_scans, layout_ropr_keys, layout_ropr_dead, no_texts }, /* 00020418 Romanian */
+    { 0xF0A50418, no_scans, layout_rost_keys, layout_ropr_dead, no_texts }, /* 00010418 Romanian */
+    { 0x04190419, no_scans, layout_ru_keys, no_dead, no_texts }, /* 00000419 Russian */
+    { 0xF0080419, no_scans, layout_ru1_keys, no_dead, no_texts }, /* 00010419 Russian */
+    { 0x0C1A0C1A, no_scans, layout_ycc_keys, layout_ycc_dead, no_texts }, /* 00000C1A Serbian */
+    { 0x081A081A, layout_cr_scans, layout_ycl_keys, layout_ycl_dead, no_texts }, /* 0000081A Serbian */
+    { 0x041B041B, layout_sl_scans, layout_sl_keys, layout_sl_dead, no_texts }, /* 0000041B Slovak */
+    { 0xF013041B, no_scans, layout_sl1_keys, layout_al_dead, no_texts }, /* 0001041B Slovak */
+    { 0x04240424, layout_cr_scans, layout_cr_keys, layout_cr_dead, no_texts }, /* 00000424 Slovenian */
+    { 0x040A040A, layout_it_scans, layout_sp_keys, layout_sp_dead, no_texts }, /* 0000040A Spanish */
+    { 0xF086040A, layout_es_scans, layout_es_keys, layout_es_dead, no_texts }, /* 0001040A Spanish Variation */
+    { 0x041D041D, layout_da_scans, layout_fi_keys, layout_bene_dead, no_texts }, /* 0000041D Swedish */
+    { 0x100C100C, layout_sf_scans, layout_sf_keys, layout_sf_dead, no_texts }, /* 0000100C Swiss French */
+    { 0x08070807, layout_sf_scans, layout_sg_keys, layout_bene_dead, no_texts }, /* 00000807 Swiss German */
+    { 0x041E041E, no_scans, layout_th0_keys, no_dead, no_texts }, /* 0000041E Thai Kedmanee */
+    { 0xF014041F, layout_tuf_scans, layout_tuf_keys, layout_tuf_dead, no_texts }, /* 0001041F Turkish F */
+    { 0x041F041F, layout_tuq_scans, layout_tuq_keys, layout_tuq_dead, no_texts }, /* 0000041F Turkish Q */
+    { 0x04220422, no_scans, layout_ur_keys, no_dead, no_texts }, /* 00000422 Ukrainian */
+    { 0xF0A80422, no_scans, layout_ur1_keys, no_dead, no_texts }, /* 00020422 Ukrainian */
+    { 0x08090809, layout_uk_scans, layout_uk_keys, no_dead, no_texts }, /* 00000809 United Kingdom */
+    { 0x04520452, layout_uk_scans, layout_ukx_keys, layout_ukx_dead, no_texts }, /* 00000452 United Kingdom Extended */
+    { 0xF0020409, layout_dv_scans, no_keys, no_dead, no_texts }, /* 00010409 United States-Dvorak */
+    { 0xF0010409, no_scans, layout_usx_keys, layout_usx_dead, no_texts }, /* 00020409 United States-International */
+    { 0x042A042A, no_scans, layout_vntc_keys, no_dead, no_texts }, /* 0000042A Vietnamese */
+};
+
+/* The picked layout, NULL for the US one. */
+static const struct layout *picked_layout;
+
+static const struct layout *layout_picked(void)
+{
+    return __atomic_load_n(&picked_layout, __ATOMIC_ACQUIRE);
+}
+
+/* A handle's layout, NULL for the US one. Windows takes no handle as the
+   calling thread's layout, and one it does not know answers here as the US
+   layout. */
+static const struct layout *layout_of(HANDLE handle)
+{
+    uint32_t low = (uint32_t)(uintptr_t)handle;
+    if (low == 0)
+        return layout_picked();
+    for (size_t i = 0; i < sizeof layouts / sizeof layouts[0]; i++)
+        if (layouts[i].handle == low)
+            return &layouts[i];
+    return NULL;
+}
+
+/* Windows hands out a layout's handle with its top bit carried up to 64 bits,
+   as it does any 32-bit handle. */
+static HANDLE layout_handle(const struct layout *l)
+{
+    return (HANDLE)(intptr_t)(int32_t)(l ? l->handle : 0x04090409u);
+}
+
+/* Whether a layout gives a scan code another virtual key than the US one,
+   and which. */
+static int layout_scan(const struct layout *l, uint32_t scan, uint8_t *vk)
+{
+    if (l == NULL || scan > 0x7F)
+        return 0;
+    for (size_t i = 0; l->scans[i][0] != 0xFFFF; i++)
+        if (l->scans[i][0] == scan) {
+            vk[0] = (uint8_t)l->scans[i][1];
+            return 1;
+        }
+    return 0;
+}
+
+/* What a virtual key types at a level: 0 alone, 1 with Shift, 2 with AltGr, 3
+   with both. *dead tells an accent that waits. A key the layout leaves alone
+   types what it types on the US one, which has no AltGr. */
+static WCHAR layout_char(const struct layout *l, DWORD vk, unsigned level, int caps, int *dead)
+{
+    dead[0] = 0;
+    if (vk == 0 || vk >= 0xFF)
+        return NK;
+    for (const struct layout_key *k = l->keys; k->vk; k++) {
+        if (k->vk != vk)
+            continue;
+        if (caps && (k->caps & 2) && level < 2)
+            k++;
+        else if (caps && (k->caps & (level < 2 ? 1 : 4)))
+            level ^= 1;
+        dead[0] = (k->dead >> level) & 1;
+        return k->wch[level];
+    }
+    for (size_t i = 0; level < 2 && i < sizeof us_key_chars / sizeof us_key_chars[0]; i++) {
+        const struct us_key_chars *row = &us_key_chars[i];
+        if (row->vk != vk)
+            continue;
+        if (caps && row->caplok)
+            level ^= 1;
+        return level < row->states ? row->wch[level] : NK;
+    }
+    return NK;
+}
+
+/* MAPVK_VK_TO_CHAR for a key that is no letter: what it types alone, with the
+   top bit set for an accent, or 0. */
+static DWORD layout_unshifted(const struct layout *l, DWORD vk)
+{
+    int dead;
+    WCHAR ch = layout_char(l, vk, 0, 0, &dead);
+    if (ch == NK || ch == TX)
+        return 0;
+    return dead ? 0x80000000u | ch : ch;
+}
+
+/* The accent this thread's last dead key left for the next key. */
+static __thread WCHAR waiting_accent;
+
+/* ToUnicodeEx on a layout other than the US one, as Microsoft's page for the
+   call describes it. Ctrl with Alt is AltGr. Ctrl alone gives a letter's
+   control character and nothing for the other keys, and Alt alone nothing. A
+   dead key writes its accent and returns -1. The next key that types gives
+   the character the two make, or, where they make none, the accent and its
+   own, and then the count is 2. Flag 4 leaves the waiting accent as it was
+   (Windows 10, version 1607). */
+static int layout_types(const struct layout *l, DWORD vk, const uint8_t *state, WCHAR *buf, int size, DWORD flags)
+{
+    int ctrl = state[0x11] & 0x80, alt = state[0x12] & 0x80, dead = 0, count = 0;
+    WCHAR out[4], ch = NK, accent = waiting_accent;
+
+    if (ctrl && !alt) {
+        if (vk >= 'A' && vk <= 'Z')
+            ch = (WCHAR)(vk - 'A' + 1);
+    } else if (!alt || ctrl) {
+        unsigned level = (state[0x10] & 0x80 ? 1 : 0) + (ctrl ? 2 : 0);
+        ch = layout_char(l, vk, level, state[0x14] & 1, &dead);
+        for (const struct layout_text *t = l->texts; ch == TX && t->vk; t++)
+            if (t->vk == vk && t->level == level)
+                while (count < 2 && t->text[count]) {
+                    out[count + 1] = t->text[count];
+                    count++;
+                }
+    }
+    if (ch == NK || (ch == TX && count == 0)) {
+        buf[0] = 0;
+        return 0;
+    }
+    if (dead && !accent) {
+        if (!(flags & 4))
+            waiting_accent = ch;
+        buf[0] = ch;
+        if (size > 1)
+            buf[1] = 0;
+        return -1;
+    }
+    if (count == 0)
+        out[++count] = ch;
+    const WCHAR *from = out + 1;
+    if (accent) {
+        WCHAR made = 0;
+        for (const struct layout_dead *d = l->dead; count == 1 && d->accent; d++)
+            for (const WCHAR *p = d->pairs; d->accent == accent && *p; p += 2)
+                if (p[0] == ch)
+                    made = p[1];
+        if (made) {
+            out[1] = made;
+        } else {
+            out[0] = accent;
+            from = out;
+            count++;
+        }
+        if (!(flags & 4))
+            waiting_accent = 0;
+    }
+    if (count > size)
+        count = size;
+    memcpy(buf, from, (size_t)count * sizeof *buf);
+    if (count < size)
+        buf[count] = 0;
+    return count;
+}
+
+/* The layout the box's user picks for the computer, by Windows' handle,
+   0x04090409 for the US one (model/KeyboardLayouts.cs). A layout that is not
+   among the ones above returns FALSE and changes nothing. */
+EXPORT BOOL winshim_keyboard_layout(DWORD handle)
+{
+    const struct layout *l = handle ? layout_of((HANDLE)(uintptr_t)handle) : NULL;
+    if (l == NULL && handle != 0x04090409u)
+        return 0;
+    __atomic_store_n(&picked_layout, l, __ATOMIC_RELEASE);
+    return 1;
 }
 
 /* SystemParametersInfo: the box has no Windows settings, so it returns FALSE,

@@ -350,6 +350,9 @@ namespace BoxModel
         /// window its WM_DEVICECHANGE (DeviceWatch.cs).</summary>
         public void Create()
         {
+            // The layout the box's user picked for the computer
+            // (KeyboardLayouts.cs), before the services ask for one.
+            KeyboardLayouts.Load();
             _services.Create();
             // MainWindow.xaml.cs 996, the Devices page's Bliss-Box actions,
             // which the lines.json MainWindow.Services.cs entry leaves out of
