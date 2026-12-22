@@ -5,6 +5,15 @@
 # touchpad or light bar. This gives the input group, which already opens
 # every event node, the same access to every hidraw node.
 SUBSYSTEM=="hidraw", GROUP="input", MODE="0660"
+# A pad that the rules below give to hid-generic loses it again when the
+# system loads the driver of some other HID device, such as hid-steam for a
+# Steam Controller. The kernel then looks at each of hid-generic's devices
+# once more, finds these marked as having a driver of their own and leaves
+# them with none (__hid_bus_reprobe_drivers, drivers/hid/hid-core.c
+# 3102-3125 and 3145-3149, and hid-quirks.c 583-586 and 636-645 at
+# raspberrypi-linux c9052a6). This gives such a pad back, and the script
+# leaves one that another driver has taken alone.
+ACTION=="unbind", SUBSYSTEM=="hid", ENV{HID_ID}=="*:0000054C:*|0005:0000057E:00000306|0005:0000057E:00000330", RUN+="/usr/lib/padforge-embedded/hid-generic-rebind %k"
 # A DualShock 4 or DualSense goes to hid-generic as it appears, with
 # hid-playstation kept unloaded (padforge-embedded-modprobe.conf), so no
 # driver of the system's writes to it and SDL drives it as on Windows
