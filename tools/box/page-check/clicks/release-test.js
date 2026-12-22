@@ -25,6 +25,41 @@
 // action of the browser's, so a key's press on a button is the key's
 // events, then the click the browser raises for it.
 //
+// With --set '{"moves":{...}}' the run is made against a test wheel that
+// moves: uinput-wheel with generic and turn, started at least 12 s before
+// the run so its own turn as it is plugged in is over. moves gives the
+// wheel's numbers: torque in N.m, friction in N.m, inertia in kg.m2, and
+// what PadForge's engine finds on its own simulated wheel with the same
+// numbers (ReleaseTest.cs and WheelPlant.cs at bb59658c8), damping in
+// N.m.s/rad and before, the degrees past center of the release before the
+// measurement. The foot and the window's opening are checked as above,
+// with the wheel's torque typed in Wheel Torque's box under More, since the
+// test reads every torque as a share of that figure. Then:
+// - Start pressed with the mouse. The line counts up from Measuring, with
+//   Stop in Start's place, to Done, 2 runs, and the two releases are drawn
+//   as they are recorded. Run Again, Cancel and Apply show, the three
+//   figures show the wheel's friction and inertia and the damping the test
+//   sets, and the sentence tells the swing before and the return now
+//   (ShowDone, 94-103). Each is held against the numbers in moves, within
+//   what PadForge's own tests of the engine allow (ReleaseTestTests.cs).
+// - Run Again pressed with the mouse starts over: Stop alone, no figures
+//   and an empty chart (ShowRunning, 84-92).
+// - Cancel pressed once the line reads 75 percent, while the test turns the
+//   wheel out for its first release (ReleaseTest.cs, stage 18 of 24). The
+//   window closes, no measurement is kept, and the wheel's own trace tells
+//   whether the force ended.
+// - Opened again and started, Stop pressed at 10 percent leaves Stopped
+//   with Start. Enter starts the test once more, and once it is done Enter
+//   presses Apply, the default button. The window closes and the foot reads
+//   Measured, read on a fresh connection.
+// - Spring mode at the end, which lets go of every effect on the wheel.
+// With leave true in moves the run ends at 10 percent of the first test,
+// with the window open and the test running, so the page closes on it. The
+// box then cancels the test (PageRoot.LastPageClosed), and the wheel's own
+// trace tells when its force ended.
+// Nothing is read on a fresh connection while a test runs, since each such
+// read has the box build its whole model.
+//
 // The notes give numbers, booleans and PadForge's words. The run leaves the
 // controller and its settings in place, so restore the board's settings after
 // it.
@@ -50,9 +85,12 @@
         stop: "Stop", // 105
         cancel: "Cancel", // 63
         apply: "Apply", // 4290
-        again: "Run Again" // 4289
+        again: "Run Again", // 4289
+        done: "Done, 2 runs", // 4277
+        more: "More", // 79
+        wheelTorque: "Wheel Torque" // 4263
     };
-    var padId = null;
+    var padId = null, leaving = false;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
@@ -80,11 +118,12 @@
     }
     function record(file, at, check) { out.records.push({ file: file, line: at, check: check }); }
 
-    // The sets and calls the page sends while act runs, in order.
+    // The sets and calls the page sends while act runs, in order, each
+    // with the time by this computer's clock.
     async function heard(act) {
         var ownSet = M.set, ownInvoke = M.invoke, got = [];
-        M.set = function (obj, prop, value) { got.push({ op: "set", id: obj && obj.$id, prop: prop }); return ownSet.apply(this, arguments); };
-        M.invoke = function (obj, command, arg) { got.push({ op: "invoke", id: obj && obj.$id, command: command, arg: arg }); return ownInvoke.apply(this, arguments); };
+        M.set = function (obj, prop, value) { got.push({ op: "set", id: obj && obj.$id, prop: prop, at: Date.now() }); return ownSet.apply(this, arguments); };
+        M.invoke = function (obj, command, arg) { got.push({ op: "invoke", id: obj && obj.$id, command: command, arg: arg, at: Date.now() }); return ownInvoke.apply(this, arguments); };
         try { await act(); } finally { M.set = ownSet; M.invoke = ownInvoke; }
         return got;
     }
@@ -131,32 +170,188 @@
         return [W.start, W.stop, W.again, W.apply].map(function (w) { return visible(button(w)) ? w : null; }).filter(Boolean).join("+");
     }
 
-    try {
+    // Types the wheel's torque in Wheel Torque's box under More (8479-8487).
+    async function wheelTorque(torque) {
+        var more = await B.waitFor(function () { return card().querySelector(".more-row"); }, 4000, "More");
+        if (!more.classList.contains("expanded")) {
+            B.click(more.querySelector(".fold-head"), "More's head");
+            await B.waitFor(function () { return more.classList.contains("expanded"); }, 4000, "More to open");
+        }
+        var label = [].filter.call(more.querySelectorAll(".dz-label, .ends-label"), function (l) { return l.textContent === W.wheelTorque; })[0];
+        var box = label && label.closest(".setting-row").querySelector("input.field-value-edit");
+        await B.typeThenLeave(box, String(torque), "Wheel Torque's box");
+        await B.waitFor(function () { return Math.abs(Number(P().CenteringWheelTorqueNm) - torque) < 1e-6; }, 8000, "Wheel Torque " + torque);
+    }
+
+    // Follows a running test until the line reads something else or the
+    // percent is at least stopAt. Gives back what it saw.
+    async function follow(stopAt, what) {
+        var t0 = performance.now(), seen = { most: -1, lines: 0, back: 0, stop: true, before: -1, after: -1, line: null };
+        await B.waitFor(function () {
+            var s = line(), m = /^Measuring, (\d+)%$/.exec(s || "");
+            if (m) {
+                var at = Number(m[1]);
+                if (at < seen.most) seen.back++;
+                if (at !== seen.most) seen.lines++;
+                seen.most = Math.max(seen.most, at);
+                if (seen.most > 0 && buttons() !== W.stop) seen.stop = false;
+                if (seen.before < 0 && inDlg(".release-before")) seen.before = at;
+                if (seen.after < 0 && inDlg(".release-after")) seen.after = at;
+                return stopAt !== undefined && at >= stopAt;
+            }
+            // The line still reads what it did before the test until the box answers.
+            if (seen.most < 0) return false;
+            seen.line = s;
+            return true;
+        }, 90000, what);
+        seen.seconds = (performance.now() - t0) / 1000;
+        return seen;
+    }
+
+    function near(got, want, most, what) {
+        if (!(Math.abs(got - want) <= most)) throw new Error(what + " reads " + got + ", more than " + most.toFixed(3) + " from the wheel's " + want);
+    }
+
+    // What the window shows once a test is done, held against the wheel's
+    // numbers. first says the release before had no measurement.
+    function measured(moves, first) {
+        var w = win(), texts = [].map.call(inDlg(".release-figures").children, function (c) { return plain(c.textContent); });
+        if (line() !== W.done || w.StatusTextText !== W.done) throw new Error("the state reads " + plain(line()) + ", not Done");
+        if (buttons() !== W.again + "+" + W.apply || !visible(button(W.cancel))) throw new Error("the foot shows " + buttons());
+        if (w.ApplyBtnIsDefault !== true || w.StartBtnIsDefault === true) throw new Error("Enter's button is not Apply");
+        if (getComputedStyle(inDlg(".release-figures")).visibility !== "visible") throw new Error("the figures are hidden");
+        var got = [w.FrictionFigureText, w.InertiaFigureText, w.DampingFigureText];
+        got.forEach(function (t, i) { if (!texts[i] || texts[i].indexOf(t) < 0) throw new Error("figure " + (i + 1) + " shows " + texts[i] + ", not " + t); });
+        var words = inDlg(".release-result").textContent;
+        if (words !== w.ResultTextText) throw new Error("the result line is not the box's");
+        // The words between the numbers are PadForge's (4286-4288).
+        var m = /^Before, the wheel swung (\d+). past center\. Now it (returns with no overshoot|swings (\d+). past center) and rests (\d+). from center\.$/.exec(words);
+        if (!m) throw new Error("the result line reads " + plain(words));
+        var lines = w.ChartLines, trace = { from: lines.Before[0], to: lines.After[0], end: lines.After[lines.After.length - 1] };
+        out.notes.push("Done: friction " + got[0] + " N.m, inertia " + got[1] + " kg.m2, damping " + got[2] + " N.m.s/rad. " + plain(words)
+            + " Let go from " + trace.from.toFixed(1) + " and " + trace.to.toFixed(1) + " degrees, the second ending at " + trace.end.toFixed(1)
+            + ", " + lines.BeforeCount + " and " + lines.AfterCount + " ms recorded");
+        near(Number(got[0]), moves.friction, Math.max(0.03, moves.friction * 0.30) + 0.005, "the friction");
+        near(Number(got[1]), moves.inertia, moves.inertia * 0.15 + 0.0005, "the inertia");
+        near(Number(got[2]), moves.damping, moves.damping * 0.25 + 0.005, "the damping");
+        if (first) near(Number(m[1]), moves.before, 6, "the swing before");
+        if (Number(m[3] || 0) > 1) throw new Error("the measured wheel swung " + m[3] + " degrees past center");
+        if (Number(m[4]) > 8) throw new Error("the measured wheel rests " + m[4] + " degrees from center");
+        [trace.from, trace.to].forEach(function (a) { near(Math.abs(a), 90, 25, "a release's first angle"); });
+        if (!shown(inDlg(".release-before")) || !shown(inDlg(".release-after"))) throw new Error("the chart draws no two releases");
+    }
+
+    // The test against a wheel that moves, from the open window on.
+    async function moving(w, moves, state0) {
+        B.step("Start");
+        var g = await heard(function () { return realClick(button(W.start), "Start"); });
+        one(g, "Start_Click", w.$id, "Start");
+        if (moves.leave) {
+            var l = await follow(10, "the test's 10 percent");
+            if (l.line !== null) throw new Error("the test ended with " + plain(l.line));
+            leaving = true;
+            out.notes.push("left with the test running at " + l.most + "%, at " + Date.now() + " by this computer's clock");
+            return;
+        }
+        var a = await follow(undefined, "the test's end");
+        if (a.line !== W.done) throw new Error("the test ended with " + plain(a.line) + " after " + a.most + "%");
+        await B.waitFor(function () { return buttons() === W.again + "+" + W.apply; }, 3000, "Run Again and Apply");
+        if (a.back || !a.stop || a.before < 0 || a.after < 0)
+            throw new Error("while it ran: " + a.back + " steps back, Stop alone " + a.stop + ", the releases drawn from " + a.before + " and " + a.after + "%");
+        out.notes.push("Start ran the test to its end in " + a.seconds.toFixed(1) + " s, " + a.lines + " percents up to " + a.most
+            + ", the first release drawn from " + a.before + "% and the second from " + a.after + "%");
+        await B.sleep(150);
+        measured(moves, state0 === W.notRun);
+
+        B.step("Run Again");
+        g = await heard(function () { return realClick(button(W.again), "Run Again"); });
+        one(g, "Start_Click", w.$id, "Run Again");
+        await B.waitFor(function () { return buttons() === W.stop; }, 5000, "Stop alone after Run Again");
+        await B.sleep(150);
+        if (getComputedStyle(inDlg(".release-figures")).visibility !== "hidden" || inDlg(".release-result").textContent
+            || inDlg(".release-before") || inDlg(".release-after")) throw new Error("the last run's figures, words or lines stay after Run Again");
+        var b = await follow(75, "the test's 75 percent");
+        if (b.line !== null) throw new Error("the second test ended with " + plain(b.line) + " after " + b.most + "%");
+        g = await heard(function () { return realClick(button(W.cancel), "Cancel"); });
+        one(g, "Cancel", w.$id, "Cancel");
+        out.notes.push("Run Again cleared the window and ran again. Cancel sent at " + b.most + "%, at " + g[0].at + " by this computer's clock");
+        await B.sleep(1500);
+        await closed("Cancel in the middle");
+        if (P().CenteringReleaseStatus !== state0) throw new Error("the foot's state changed with no measurement kept");
+
+        B.step("Stop");
+        g = await heard(function () { return realClick(foot(), "the Release Test"); });
+        one(g, "CenteringReleaseTest_Click", padId, "a press on the foot");
+        var w2 = await opened("a second press on the foot");
+        if (line() !== W.ready || buttons() !== W.start) throw new Error("the window opens again with " + plain(line()) + " and " + buttons());
+        await B.sleep(1500);
+        g = await heard(function () { return realClick(button(W.start), "Start"); });
+        one(g, "Start_Click", w2.$id, "Start");
+        var c = await follow(10, "the test's 10 percent");
+        g = await heard(function () { return realClick(button(W.stop), "Stop"); });
+        one(g, "Stop_Click", w2.$id, "Stop");
+        await B.waitFor(function () { return line() === W.stopped && buttons() === W.start; }, 5000, "Stopped with Start");
+        out.notes.push("Stop sent at " + c.most + "%, at " + g[0].at + ", left Stopped with Start");
+        await B.sleep(1500);
+
+        B.step("Apply");
+        var target = dlg().contains(document.activeElement) ? document.activeElement : document.body;
+        if (target.closest && target.closest("button")) target = document.body;
+        g = await heard(function () { return key(target, "Enter"); });
+        one(g, "Start_Click", w2.$id, "Enter");
+        var d = await follow(undefined, "the last test's end");
+        if (d.line !== W.done) throw new Error("the last test ended with " + plain(d.line) + " after " + d.most + "%");
+        await B.waitFor(function () { return buttons() === W.again + "+" + W.apply; }, 3000, "Run Again and Apply");
+        await B.sleep(150);
+        measured(moves, state0 === W.notRun);
+        g = await heard(function () { return key(document.body, "Enter"); });
+        one(g, "Apply_Click", w2.$id, "Enter on a measurement");
+        await closed("Apply");
+        await B.waitFor(function () { return P().CenteringReleaseStatus === W.measured && foot().querySelector(".foot-state").textContent === W.measured; },
+            5000, "the foot to read Measured");
+        var f = await B.fresh();
+        if (f.get(padId, "CenteringReleaseStatus") !== W.measured) throw new Error("a fresh connection does not read Measured");
+        out.notes.push("Enter pressed Apply, the window closed and the foot reads Measured, read on a fresh connection");
+        // Vehicle mode runs on the measurement for a moment, then Spring
+        // mode lets go of the wheel.
+        await B.sleep(3000);
+        await B.comboPick(card().querySelector('select[data-ui="ComboBox"]'), function (o) { return o.value === "0"; }, "Mode");
+        await B.waitFor(function () { return P().CenteringIsVehicle === false; }, 8000, "Spring mode");
+        await B.sleep(1000);
+        out.notes.push("Spring mode at the end");
+
+        record(WIN, 20, "Run Again shows once a test has measured a wheel that moves, and starts the test over with Stop alone, no figures and an empty chart");
+        record(WIN, 31, "Apply shows once a test has measured a wheel that moves, with the wheel's friction and inertia and the damping it sets. Enter "
+            + "presses it, the window closes and the foot reads Measured, read on a fresh connection");
+    }
+
+    run: try {
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
         B.deadline(args.limitMs || 240000);
         await B.waitFor(function () {
             var r = M.root();
             return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices);
         }, 20000, "the graph's controllers and devices");
-        if (S.navItems().length === 0) {
+        // The controller that holds the wheel, among any others the box has.
+        var holds = function () {
+            return S.navItems().filter(function (n) {
+                var p = S.padOf(n.PadIndex), caps = p && p.SelectedDeviceCaps;
+                return caps && caps.hasGenericWheel === true;
+            })[0];
+        };
+        var item = null;
+        try { item = S.navItems().length > 0 && await B.waitFor(holds, 3000, "a controller holding the wheel"); } catch (e) { item = null; }
+        if (item) out.notes.push("took the controller a run before this one left");
+        else {
             var wheels = list(M.root().Devices.Devices).filter(function (r) {
                 return r && r.IsOnline === true && r.IsHiddenFromList !== true && r.ProductName === "PadForge Test Wheel";
             });
             if (wheels.length !== 1) throw new Error(wheels.length + " connected rows carry the test wheel's name, not 1");
             M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(wheels[0].InstanceGuid) });
-            await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
+            item = await B.waitFor(holds, 20000, "the controller's generic wheel");
             out.notes.push("made a controller holding the test wheel");
-        } else if (S.navItems().length === 1) {
-            out.notes.push("took the controller a run before this one left");
-        } else {
-            throw new Error("the box lists " + S.navItems().length + " controllers");
         }
-        var pi = S.navItems()[0].PadIndex;
-        var pad = await B.waitFor(function () {
-            var p = S.padOf(pi);
-            var caps = p && p.SelectedDeviceCaps;
-            return caps && caps.hasGenericWheel === true && p;
-        }, 15000, "the controller's generic wheel");
+        var pi = item.PadIndex, pad = S.padOf(pi);
         padId = pad.$id;
         // A window an earlier run left open is canceled when the last page
         // closes (model/PageRoot.ReleaseTest.cs).
@@ -188,6 +383,12 @@
             throw new Error("the foot's name and description are not its words");
         out.notes.push("the foot is hidden in Spring mode and shows in Vehicle mode, its state " + plain(state0));
 
+        if (args.moves) {
+            await wheelTorque(args.moves.torque);
+            // The torque's change can move the wheel, so it comes to rest first.
+            await B.sleep(1500);
+        }
+
         // Opened with the mouse.
         B.step("the mouse");
         var g0 = await heard(function () { return realClick(f0, "the Release Test"); });
@@ -215,6 +416,11 @@
         if (focusedStart) throw new Error("Start holds the focus in a window the mouse opened");
         if (!(await B.fresh()).get(padId, "ReleaseTestDialog")) throw new Error("a fresh connection reads no window");
         out.notes.push("opened by the mouse: " + plain(w.Title) + ", Ready, Start with Cancel, the focus on " + where());
+        if (args.moves) {
+            await moving(w, args.moves, state0);
+            out.ok = true;
+            break run;
+        }
 
         // Enter with the focus on no control presses Start.
         B.step("Enter");
@@ -298,15 +504,15 @@
             + "starts, and takes it back as the test stops");
         record(WIN, 23, "Cancel and Escape send Cancel, which closes the window, read on a fresh connection, and the focus goes back "
             + "to the card's foot");
-        out.skipped.push({ line: 20, why: "Run Again shows only after a measurement, which needs a test wheel that moves" });
-        out.skipped.push({ line: 31, why: "Apply shows only after a measurement, which needs a test wheel that moves" });
+        out.skipped.push({ line: 20, why: "Run Again shows only after a measurement, which this script's run with moves makes" });
+        out.skipped.push({ line: 31, why: "Apply shows only after a measurement, which this script's run with moves makes" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
         out.error = plain(e && e.message || e);
     } finally {
         try {
-            var left = padId !== null && win();
+            var left = padId !== null && !leaving && win();
             if (left) {
                 M.invoke(left, "Cancel");
                 await B.waitFor(function () { return !win(); }, 8000, "the window's clean-up");
