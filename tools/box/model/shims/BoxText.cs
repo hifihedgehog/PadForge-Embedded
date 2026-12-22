@@ -18,27 +18,28 @@
 // the period and the letters of PadForge, ABCWMmw), so a text PadForge fits
 // takes the size, the lines and the width it takes on Windows. The glyphs
 // differ in shape, Selawik has no kerning to match Segoe UI's, and it holds
-// Latin alone (352 glyphs), so other scripts draw as missing glyphs where
-// Windows falls back to other fonts. Aurebesh draws in PadForge's own
-// Aurebesh.ttf (fonts/Aurebesh.ttf). A character a face lacks falls to the
-// family's next face, as WPF falls through a family list. Aurebesh has no
-// bold face, so WPF simulates one: each glyph with an outline advances a
-// fiftieth of an em further, 20 of Aurebesh's 1024 units on Windows
-// (measured against WPF with corecheck's text samples. Wine's DirectWrite,
-// dlls/dwrite/freetype.c 227-232, adds it to outlined glyphs alone and
-// rounds it up to 21). The box takes those advances and widens each outline
-// as DirectWrite does. Measured in WPF at 1024 pixels an em, the left and
-// bottom edges of a glyph stay and it grows by that fiftieth to the right
-// and upward.
+// Latin alone (352 glyphs), so other scripts draw in Debian's fonts, where
+// Windows falls back to its own (BoxTextFallback.cs). Aurebesh draws in
+// PadForge's own Aurebesh.ttf (fonts/Aurebesh.ttf). A character a face lacks
+// falls to the family's next face, as WPF falls through a family list, and
+// then to those fonts. Aurebesh has no bold face, so WPF simulates one: each
+// glyph with an outline advances a fiftieth of an em further, 20 of
+// Aurebesh's 1024 units on Windows (measured against WPF with corecheck's
+// text samples. Wine's DirectWrite, dlls/dwrite/freetype.c 227-232, adds it
+// to outlined glyphs alone and rounds it up to 21). The box takes those
+// advances and widens each outline as DirectWrite does. Measured in WPF at
+// 1024 pixels an em, the left and bottom edges of a glyph stay and it grows
+// by that fiftieth to the right and upward.
 //
 // Lines, as FormattedText lays them out (FormattedText.cs 960-1060 and
 // 1342-1358): WrapWithOverflow at MaxTextWidth, or no wrapping when it is
-// 0, with breaks after spaces, tabs, zero-width spaces and hyphens and at
-// line ends. A word wider than its line overflows it and the line is cut
-// with an ellipsis. A line whose next line would pass MaxTextHeight takes
-// the rest of its paragraph unwrapped and is cut with an ellipsis, and a
-// first line taller than MaxTextHeight leaves nothing. With Trimming None
-// WPF breaks a long word (TextWrapping.Wrap), where the box keeps it whole.
+// 0, with breaks after spaces, at line ends and where Unicode's pair table
+// has them (BoxTextFallback.cs). A word wider than its line overflows it and
+// the line is cut with an ellipsis. A line whose next line would pass
+// MaxTextHeight takes the rest of its paragraph unwrapped and is cut with an
+// ellipsis, and a first line taller than MaxTextHeight leaves nothing. With
+// Trimming None WPF breaks a long word (TextWrapping.Wrap), where the box
+// keeps it whole.
 //
 // Metrics. Every line takes its height and baseline from the family list's
 // first face, whatever face its characters fall to (Typeface.cs 273-281,
@@ -62,10 +63,12 @@
 // color screens is within 5 percent of WPF's. TextOptions on a DrawingVisual
 // changes nothing, as in WPF (BoxPictures.Draw).
 // A line starts at its alignment within MaxTextWidth, and at the origin
-// when MaxTextWidth is 0, a case PadForge's screens do not draw. Lines run
-// left to right whatever the flow direction.
+// when MaxTextWidth is 0, a case PadForge's screens do not draw. A paragraph
+// runs left to right whatever the flow direction, with its Hebrew and Arabic
+// words turned (BoxTextFallback.cs).
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -74,19 +77,23 @@ using SkiaSharp;
 
 namespace BoxModel
 {
-    static class BoxText
+    static partial class BoxText
     {
-        /// <summary>A font file the box ships, with the metrics WPF lays
-        /// text out by, in ems.</summary>
+        /// <summary>A font file the box ships or a Debian package brings,
+        /// with the metrics WPF lays text out by, in ems.</summary>
         internal sealed class Face
         {
             internal SKTypeface Typeface;
+            internal string Path;
             internal int UnitsPerEm;
             internal double Baseline, LineSpacing;
-            internal bool Embolden;
+            /// <summary>Drawn as a simulated bold, its advances widened
+            /// too (Embolden) or left as they are (Thicken).</summary>
+            internal bool Embolden, Thicken;
             internal Face Plain;
             readonly Dictionary<int, double> _advances = new();
             SKFont _measure;
+            HarfBuzzSharp.Font _shaper;
 
             // The font advances are measured with: the em's own size,
             // unhinted. Callers hold the lock on _advances.
@@ -95,6 +102,44 @@ namespace BoxModel
             internal bool Has(int codePoint)
             {
                 lock (_advances) return Measure().ContainsGlyph(codePoint);
+            }
+
+            /// <summary>Whether the face draws a whole cluster, a base with
+            /// its marks, as it is spelled or composed. A joiner or another
+            /// character that is never seen needs no glyph.</summary>
+            internal bool HasAll(string cluster)
+            {
+                if (HasEach(cluster)) return true;
+                if (cluster.Length == 1) return false;
+                string composed;
+                try { composed = cluster.Normalize(NormalizationForm.FormC); }
+                catch (ArgumentException) { return false; }
+                return composed != cluster && HasEach(composed);
+            }
+
+            bool HasEach(string text)
+            {
+                foreach (var rune in text.EnumerateRunes())
+                    if (!IsUnseen(rune.Value) && !Has(rune.Value)) return false;
+                return true;
+            }
+
+            /// <summary>Shapes what a buffer holds, in font units.</summary>
+            internal void ShapeInto(HarfBuzzSharp.Buffer buffer)
+            {
+                lock (_advances)
+                {
+                    if (_shaper == null)
+                    {
+                        using var blob = HarfBuzzSharp.Blob.FromFile(Path);
+                        using var face = new HarfBuzzSharp.Face(blob, 0);
+                        var shaper = new HarfBuzzSharp.Font(face);
+                        shaper.SetFunctionsOpenType();
+                        shaper.SetScale(UnitsPerEm, UnitsPerEm);
+                        _shaper = shaper;
+                    }
+                    _shaper.Shape(buffer);
+                }
             }
 
             /// <summary>A character's advance width in ems, at its exact
@@ -125,7 +170,7 @@ namespace BoxModel
             /// DirectWriteForwarder).</summary>
             internal Face Bold() => new()
             {
-                Typeface = Typeface, UnitsPerEm = UnitsPerEm, Baseline = Baseline, LineSpacing = LineSpacing,
+                Typeface = Typeface, Path = Path, UnitsPerEm = UnitsPerEm, Baseline = Baseline, LineSpacing = LineSpacing,
                 Embolden = true, Plain = this,
             };
         }
@@ -158,9 +203,10 @@ namespace BoxModel
         static ushort U16(byte[] t, int at) => (ushort)(t[at] << 8 | t[at + 1]);
         static short S16(byte[] t, int at) => (short)U16(t, at);
 
-        static Face Load(string file)
+        static Face Load(string file) => LoadFile(Path.Combine(Folder, file));
+
+        static Face LoadFile(string path)
         {
-            string path = Path.Combine(Folder, file);
             if (!File.Exists(path)) return null;
             SKTypeface typeface;
             try { typeface = SKTypeface.FromFile(path); }
@@ -186,7 +232,7 @@ namespace BoxModel
             }
             return new Face
             {
-                Typeface = typeface, UnitsPerEm = upm,
+                Typeface = typeface, Path = path, UnitsPerEm = upm,
                 Baseline = (ascent + gap * 0.5) / upm, LineSpacing = (double)(ascent + descent + gap) / upm,
             };
         }
@@ -214,10 +260,12 @@ namespace BoxModel
             return faces;
         }
 
-        /// <summary>A stretch of a line in one face.</summary>
+        /// <summary>A stretch of a line in one face: a text whose glyphs
+        /// are taken one by one, or glyphs HarfBuzz placed.</summary>
         internal sealed class Run
         {
             internal string Text;
+            internal List<Glyph> Glyphs;
             internal Face Face;
             internal double Width;
         }
@@ -225,7 +273,10 @@ namespace BoxModel
         internal sealed class Line
         {
             internal readonly List<Run> Runs = new();
-            internal double Width, WidthWithSpaces, Height, Baseline, Start;
+            /// <summary>Lead is how far the first run starts before the
+            /// line, for a right-to-left line whose trailing space hangs at
+            /// its left.</summary>
+            internal double Width, WidthWithSpaces, Height, Baseline, Start, Lead;
         }
 
         /// <summary>The lines of a FormattedText and the metrics WPF reads
@@ -241,6 +292,7 @@ namespace BoxModel
         internal struct Request
         {
             internal string Text;
+            internal CultureInfo Culture;
             internal FontFamily Family;
             internal FontWeight Weight;
             internal double EmSize, MaxWidth, MaxHeight;
@@ -249,61 +301,93 @@ namespace BoxModel
             internal Brush Foreground;
         }
 
-        // One character of the text: its code point, its face, its width
-        // at the text's size, and what may follow it.
+        // One character of the text, or in a shaped paragraph one cluster, a
+        // base with its marks: its code point, its face, its width at the
+        // text's size, its class for line breaks and what may follow it. A
+        // shaped paragraph adds where the cluster stands in the text, its
+        // script and bidirectional level, whether HarfBuzz draws it, and
+        // whether it has no glyph of its own, joined to the one before it.
         struct Cell
         {
-            internal int CodePoint;
+            internal int CodePoint, At, Length, Class;
             internal Face Face;
             internal double Width;
-            internal bool Space, BreakAfter;
+            internal bool Space, BreakAfter, Shaped, Joined;
+            internal string Script;
+            internal byte Level;
+        }
+
+        /// <summary>A text between two line ends, as cells. Shaped says
+        /// whether its lines go through HarfBuzz (BoxTextFallback.cs), and
+        /// Turned whether any of it runs right to left.</summary>
+        sealed class Paragraph
+        {
+            internal string Text;
+            internal Cell[] Cells;
+            internal bool Shaped, Turned;
         }
 
         static bool IsLineEnd(int c) => c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029;
 
         /// <summary>The paragraphs of a text, split at its line ends, each
         /// as cells.</summary>
-        static List<Cell[]> Paragraphs(in Request r, List<Face> faces)
+        static List<Paragraph> Paragraphs(in Request r, List<Face> faces)
         {
-            var paragraphs = new List<Cell[]>();
-            var cells = new List<Cell>();
+            var paragraphs = new List<Paragraph>();
             string text = r.Text ?? "";
-            bool ended = false;
-            for (int i = 0; i < text.Length;)
+            int from = 0;
+            for (int i = 0; i < text.Length; i++)
             {
-                int c, length = 1;
-                if (char.IsSurrogatePair(text, i)) { c = char.ConvertToUtf32(text[i], text[i + 1]); length = 2; }
-                else c = char.IsSurrogate(text[i]) ? 0xFFFD : text[i];
-                ended = IsLineEnd(c);
-                if (ended)
-                {
-                    paragraphs.Add(cells.ToArray());
-                    cells.Clear();
-                    i += c == '\r' && i + 1 < text.Length && text[i + 1] == '\n' ? 2 : 1;
-                    continue;
-                }
-                Face face = faces[0];
-                foreach (var f in faces) if (f.Has(c)) { face = f; break; }
-                cells.Add(new Cell
-                {
-                    CodePoint = c, Face = face, Width = face.Advance(c) * r.EmSize,
-                    Space = c == ' ' || c == '\t',
-                });
-                i += length;
+                if (!IsLineEnd(text[i])) continue;
+                paragraphs.Add(ParagraphOf(text.Substring(from, i - from), r, faces));
+                if (text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
+                from = i + 1;
             }
             // A text that ends in a line end has no line after it: the end
             // belongs to the line before (FormattedText.cs 1009).
-            if (!ended || paragraphs.Count == 0) paragraphs.Add(cells.ToArray());
-            foreach (var p in paragraphs)
+            if (from < text.Length || paragraphs.Count == 0) paragraphs.Add(ParagraphOf(text.Substring(from), r, faces));
+            return paragraphs;
+        }
+
+        static Paragraph ParagraphOf(string text, in Request r, List<Face> faces)
+        {
+            var culture = r.Culture ?? CultureInfo.InvariantCulture;
+            text = WithDigits(text, culture);
+            var paragraph = new Paragraph { Text = text };
+            Cell[] p = null;
+            if (NeedsShaping(text, faces) && ShapedCells(text, faces, culture) is Cell[] shaped)
+            {
+                p = (Cell[])shaped.Clone();
                 for (int i = 0; i < p.Length; i++)
                 {
-                    int c = p[i].CodePoint;
-                    bool nextSpace = i + 1 < p.Length && p[i + 1].Space;
-                    bool nextDigit = i + 1 < p.Length && p[i + 1].CodePoint is >= '0' and <= '9';
-                    p[i].BreakAfter = i + 1 < p.Length && !nextSpace
-                        && (p[i].Space || c == 0x200B || c == 0x2010 || c == 0x2013 || (c == '-' && !nextDigit));
+                    p[i].Width *= r.EmSize;
+                    paragraph.Turned |= p[i].Level != 0;
                 }
-            return paragraphs;
+                paragraph.Shaped = true;
+            }
+            else
+            {
+                var cells = new List<Cell>();
+                for (int i = 0; i < text.Length;)
+                {
+                    int c, length = 1;
+                    if (char.IsSurrogatePair(text, i)) { c = char.ConvertToUtf32(text[i], text[i + 1]); length = 2; }
+                    else c = char.IsSurrogate(text[i]) ? 0xFFFD : text[i];
+                    Face face = faces[0];
+                    foreach (var f in faces) if (f.Has(c)) { face = f; break; }
+                    cells.Add(new Cell
+                    {
+                        CodePoint = c, Face = face, Width = face.Advance(c) * r.EmSize,
+                        Space = c == ' ' || c == '\t', Class = BreakClass(c),
+                    });
+                    i += length;
+                }
+                p = cells.ToArray();
+            }
+            for (int i = 0; i + 1 < p.Length; i++)
+                p[i].BreakAfter = !p[i + 1].Space && (p[i].Space || MayBreak(p[i].Class, p[i + 1].Class));
+            paragraph.Cells = p;
+            return paragraph;
         }
 
         /// <summary>The width of cells start to end, less their trailing
@@ -343,8 +427,10 @@ namespace BoxModel
             return stop;
         }
 
-        static Line LineOf(Cell[] p, int start, int end, in Request r, List<Face> faces)
+        static Line LineOf(Paragraph paragraph, int start, int end, in Request r, List<Face> faces)
         {
+            if (paragraph.Shaped) return ShapedLine(paragraph, start, end, r, faces);
+            var p = paragraph.Cells;
             var line = new Line();
             Run run = null;
             for (int i = start; i < end; i++)
@@ -371,11 +457,13 @@ namespace BoxModel
         /// <summary>The cells start to end, cut so that they and an ellipsis
         /// fit <paramref name="max"/>: at any character, or at a word's end
         /// for WordEllipsis (TextTrailingCharacterEllipsis and
-        /// TextTrailingWordEllipsis).</summary>
-        static Line Collapse(Cell[] p, int start, int end, in Request r, List<Face> faces, double max)
+        /// TextTrailingWordEllipsis). The ellipsis comes last, at the right,
+        /// from the family's faces.</summary>
+        static Line Collapse(Paragraph paragraph, int start, int end, in Request r, List<Face> faces, double max)
         {
+            var p = paragraph.Cells;
             int keep = end;
-            Face face = end > start ? p[end - 1].Face : faces[0];
+            Face face = end > start && !p[end - 1].Shaped ? p[end - 1].Face : faces[0];
             const int ellipsis = 0x2026;
             if (!face.Has(ellipsis)) foreach (var f in faces) if (f.Has(ellipsis)) { face = f; break; }
             double dots = face.Advance(ellipsis) * r.EmSize;
@@ -386,8 +474,16 @@ namespace BoxModel
                 while (word > start && !p[word - 1].BreakAfter) word--;
                 keep = word;
             }
-            while (keep > start && p[keep - 1].Space) keep--;
-            var line = LineOf(p, start, keep, r, faces);
+            // A cut between two letters drawn as one goes before both, and a
+            // letter that now ends its word may take a wider shape.
+            Line line;
+            while (true)
+            {
+                while (keep > start && (p[keep - 1].Space || (keep < end && p[keep].Joined))) keep--;
+                line = LineOf(paragraph, start, keep, r, faces);
+                if (!paragraph.Shaped || line.Width + dots <= max || keep == start) break;
+                keep--;
+            }
             line.Runs.Add(new Run { Text = "\u2026", Face = face, Width = dots });
             line.Width += dots;
             line.WidthWithSpaces = line.Width;
@@ -413,11 +509,11 @@ namespace BoxModel
                 int start = 0;
                 do
                 {
-                    int end = Wrap(paragraphs[pi], start, r.MaxWidth, out bool overflowed);
+                    int end = Wrap(paragraphs[pi].Cells, start, r.MaxWidth, out bool overflowed);
                     spans.Add((pi, start, end, overflowed));
                     start = end;
                 }
-                while (start < paragraphs[pi].Length);
+                while (start < paragraphs[pi].Cells.Length);
             }
             var request = r;
             Line Make(int k)
@@ -437,8 +533,8 @@ namespace BoxModel
                     {
                         var (pi, s, _, _) = spans[k];
                         var p = paragraphs[pi];
-                        bool over = r.MaxWidth > 0 && Measure(p, s, p.Length).Width > r.MaxWidth;
-                        line = over ? Collapse(p, s, p.Length, r, faces, r.MaxWidth) : LineOf(p, s, p.Length, r, faces);
+                        bool over = r.MaxWidth > 0 && Measure(p.Cells, s, p.Cells.Length).Width > r.MaxWidth;
+                        line = over ? Collapse(p, s, p.Cells.Length, r, faces, r.MaxWidth) : LineOf(p, s, p.Cells.Length, r, faces);
                     }
                     layout.Lines.Add(line);
                     break;
@@ -476,8 +572,9 @@ namespace BoxModel
             var faces = FacesOf(r.Family, r.Weight);
             if (faces.Count == 0 || string.IsNullOrEmpty(r.Text)) return 0;
             double widest = 0;
-            foreach (var p in Paragraphs(r, faces))
+            foreach (var paragraph in Paragraphs(r, faces))
             {
+                var p = paragraph.Cells;
                 int start = 0;
                 for (int i = 0; i < p.Length; i++)
                 {
@@ -501,11 +598,12 @@ namespace BoxModel
             double y = at.Y;
             foreach (var line in layout.Lines)
             {
-                double x = at.X + line.Start, baseline = OnPixel(canvas, y + line.Baseline);
+                double x = at.X + line.Start + line.Lead, baseline = OnPixel(canvas, y + line.Baseline);
                 foreach (var run in line.Runs)
                 {
                     using var font = new SKFont(run.Face.Typeface, (float)layout.EmSize) { Hinting = SKFontHinting.None, LinearMetrics = true };
-                    if (!run.Face.Embolden)
+                    if (run.Glyphs != null) DrawGlyphs(canvas, font, run, x, baseline, layout.EmSize, paint, edge, grown);
+                    else if (!run.Face.Embolden)
                     {
                         using var text = font.GetTextPath(run.Text, new SKPoint((float)x, (float)baseline));
                         if (text != null) canvas.DrawPath(text, paint);

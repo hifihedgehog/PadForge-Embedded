@@ -132,6 +132,11 @@
          beside it, so no fontconfig. -->
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+    <!-- The shaping of the scripts Selawik lacks (shims/BoxTextFallback.cs):
+         HarfBuzz (Old MIT) under the SkiaSharp project's binding of it
+         (MIT). -->
+    <PackageReference Include="HarfBuzzSharp" Version="15.0.0" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0" />
   </ItemGroup>
   <!-- The fonts the box draws device screen text in (shims/BoxText.cs):
        Selawik Bold from Microsoft's Selawik release 1.01, kept here as

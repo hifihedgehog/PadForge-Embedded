@@ -1646,7 +1646,7 @@ namespace System.Windows.Media
     public sealed class NumberSubstitution { }
 
     /// <summary>A text laid out in lines as WPF lays it out, over the fonts
-    /// the box ships: BoxModel.BoxText says how it compares with WPF. The
+    /// the box has: BoxModel.BoxText says how it compares with WPF. The
     /// checks on the arguments and on MaxTextWidth and MaxTextHeight are
     /// WPF's (FormattedText.cs 199-208, 1245-1310), and a change to the
     /// layout's inputs drops the lengths, as InvalidateMetrics does.</summary>
@@ -1661,6 +1661,7 @@ namespace System.Windows.Media
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(emSize);
             Text = textToFormat; Typeface = typeface; EmSize = emSize; Foreground = foreground;
             _weight = typeface.Weight;
+            _culture = culture;
         }
         public FormattedText(string textToFormat, CultureInfo culture, FlowDirection flowDirection, Typeface typeface,
             double emSize, Brush foreground, NumberSubstitution numberSubstitution, double pixelsPerDip)
@@ -1670,6 +1671,7 @@ namespace System.Windows.Media
         public double EmSize { get; }
         public Brush Foreground { get; private set; }
 
+        readonly CultureInfo _culture;
         FontWeight _weight;
         double _maxTextWidth, _maxTextHeight = double.MaxValue, _minWidth = double.MinValue;
         TextAlignment _alignment;
@@ -1678,7 +1680,7 @@ namespace System.Windows.Media
 
         BoxModel.BoxText.Request Request => new()
         {
-            Text = Text, Family = Typeface.FontFamily, Weight = _weight, EmSize = EmSize,
+            Text = Text, Culture = _culture, Family = Typeface.FontFamily, Weight = _weight, EmSize = EmSize,
             MaxWidth = _maxTextWidth, MaxHeight = _maxTextHeight, Alignment = _alignment, Trimming = _trimming,
             Foreground = Foreground,
         };

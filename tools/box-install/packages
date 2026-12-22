@@ -44,6 +44,15 @@ bluez
 # and MP3 readers.
 libasound2t64
 libsndfile1
+# Fonts: what a device's screen draws a text in where the box's own font,
+# Selawik, lacks its script (model/shims/BoxTextFallback.cs). Noto Sans has
+# every script of PadForge's languages but Chinese and Korean, which
+# WenQuanYi Micro Hei draws, and Japanese, which Motoya L Cedar draws.
+# Together they take 51 MB, fonts-noto-mono included, which
+# fonts-noto-core brings.
+fonts-noto-core
+fonts-wqy-microhei
+fonts-motoya-l-cedar
 # NFC tag readers: pcscd, its library and its driver for USB readers do what
 # Windows' Smart Card service and its reader driver do for PadForge
 # (Services/NfcReaderService.cs). The shim loads the library by name

@@ -1,4 +1,4 @@
-// CoreCheck --pictures [FILE...] [--out FOLDER]: the box's picture
+// CoreCheck --pictures [FILE...] [--out FOLDER] [--fonts FOLDER]: the box's picture
 // decoder (model/shims/BoxPictures.cs) under PadForge's own theme code.
 // Each starter theme's picture is decoded by its ThemeDefinition at the
 // theme's bound and the tile's (ThemeFile.cs 75-108) and printed as the
@@ -9,7 +9,13 @@
 // writes each picture's pixels into FOLDER. Then the device screens' texts
 // are fitted and drawn in TextFaces' two screen faces (PictureFrames.Texts),
 // and PadForge's own KeyboardScreenRenderer.RenderText and
-// DreamcastScreenService.RenderText are held against that drawing.
+// DreamcastScreenService.RenderText are held against that drawing. A short
+// name in each script PadForge's languages write in follows
+// (PictureFrames.Scripts), with the glyphs each one misses, and then every
+// string of every PadForge language, laid out as a screen's text, with the
+// characters that have no glyph. It fails when a font file the box names
+// does not load or a character has no glyph. --fonts reads Debian's fonts
+// from a folder other than /usr/share/fonts/truetype.
 using System.Diagnostics;
 using System.Windows.Media;
 using PadForge.Common.Themes;
@@ -31,6 +37,7 @@ static class PictureCheck
         for (int i = 1; i < args.Length; i++)
         {
             if (args[i] == "--out" && i + 1 < args.Length) outDir = args[++i];
+            else if (args[i] == "--fonts" && i + 1 < args.Length) BoxModel.BoxText.DebianFonts = args[++i];
             else files.Add(args[i]);
         }
         if (outDir != null) Directory.CreateDirectory(outDir);
@@ -66,7 +73,53 @@ static class PictureCheck
         PictureFrames.Texts(PadForge.Common.TextFaces.StandardScreen, "segoe", outDir);
         PictureFrames.Texts(aurebesh, "aurebesh", outDir);
         Own(PadForge.Common.TextFaces.StandardScreen);
-        return 0;
+        PictureFrames.Scripts(PadForge.Common.TextFaces.StandardScreen, outDir);
+        var unread = BoxModel.BoxText.FontFiles.Where(f => BoxModel.BoxText.Fallback(f) == null).ToList();
+        Console.WriteLine("font files " + BoxModel.BoxText.FontFiles.Count() + " under " + BoxModel.BoxText.DebianFonts + ", not loaded "
+            + (unread.Count == 0 ? "0" : string.Join(" ", unread)));
+        int missing = unread.Count;
+        foreach (var (name, text) in PictureFrames.ScriptSamples)
+        {
+            var none = new SortedSet<int>();
+            BoxModel.BoxText.Unseen(Screen(text, System.Globalization.CultureInfo.CurrentUICulture).Layout, none);
+            missing += none.Count;
+            Console.WriteLine("script " + name + " glyphs missing " + none.Count + ", drawn by " + BoxModel.BoxText.FontsOf(Screen(text, System.Globalization.CultureInfo.CurrentUICulture).Layout));
+        }
+        missing += Languages();
+        Console.WriteLine("RESULT " + (missing == 0 ? "every script and language has its glyphs" : missing + " fonts or characters are missing"));
+        return missing == 0 ? 0 : 1;
+    }
+
+    static FormattedText Screen(string text, System.Globalization.CultureInfo culture) => new(text, culture, System.Windows.FlowDirection.LeftToRight,
+        new Typeface(PadForge.Common.TextFaces.StandardScreen, System.Windows.FontStyles.Normal, System.Windows.FontWeights.Bold, System.Windows.FontStretches.Normal),
+        20, Brushes.Black, 1.0);
+
+    /// <summary>Every string PadForge has in each of its languages, laid out
+    /// as a screen's text under that language, and the characters no font
+    /// draws.</summary>
+    static int Languages()
+    {
+        var clock = Stopwatch.StartNew();
+        int languages = 0, strings = 0, missing = 0;
+        foreach (var language in PadForge.Common.LanguageCatalog.All)
+        {
+            var culture = language.Culture;
+            var set = PadForge.Resources.Strings.Strings.ResourceManager.GetResourceSet(culture, true, true);
+            if (set == null) { Console.WriteLine("language " + language.Tag + " has no strings"); missing++; continue; }
+            var none = new SortedSet<int>();
+            foreach (System.Collections.DictionaryEntry entry in set)
+            {
+                if (entry.Value is not string text || text.Length == 0) continue;
+                BoxModel.BoxText.Unseen(Screen(text, culture).Layout, none);
+                strings++;
+            }
+            languages++;
+            if (none.Count == 0) continue;
+            missing += none.Count;
+            Console.WriteLine("language " + language.Tag + " has no glyph for " + string.Join(" ", none.Select(c => "U+" + c.ToString("X4"))));
+        }
+        Console.WriteLine("languages " + languages + ", strings " + strings + ", characters with no glyph " + missing + ", " + clock.ElapsedMilliseconds + " ms");
+        return missing;
     }
 
     /// <summary>PadForge's own text drawing for each keyboard screen and the
