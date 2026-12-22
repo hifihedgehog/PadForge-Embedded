@@ -49,10 +49,13 @@
         Review_SaveAndPost: "Save and Post",           // 1407
         Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge"
             + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408
-        ControllerType: {                              // 130-136
-            xbox: "Xbox", playstation: "PlayStation", nintendo: "Nintendo", extended: "Extended",
-            keyboardmouse: "Keyboard + Mouse", midi: "MIDI", vr: "VR"
-        },
+        ControllerType_Xbox: "Xbox",                   // 130-136
+        ControllerType_PlayStation: "PlayStation",
+        ControllerType_Nintendo: "Nintendo",
+        ControllerType_Extended: "Extended",
+        ControllerType_KeyboardMouse: "Keyboard + Mouse",
+        ControllerType_MIDI: "MIDI",
+        ControllerType_VR: "VR",
         Main_AddController: "Add Controller",          // 142
         AddController_Title: "Add a Controller",       // 143
         AddController_Subtitle: "Pick what games should see. The controller is added as soon as you click.", // 144
@@ -96,6 +99,12 @@
         Key_Escape: "Esc",                             // 3910
         Key_Control: "Ctrl"                            // MainWindow.xaml.cs 6132
     });
+
+    // A controller's type by the box's word for it, in the interface's
+    // language (MainWindow.xaml.cs 4399-4405).
+    var TYPE_NAMES = { xbox: W.ControllerType_Xbox, playstation: W.ControllerType_PlayStation,
+        nintendo: W.ControllerType_Nintendo, extended: W.ControllerType_Extended,
+        keyboardmouse: W.ControllerType_KeyboardMouse, midi: W.ControllerType_MIDI, vr: W.ControllerType_VR };
 
     function format(f) {
         var args = arguments;
@@ -569,7 +578,7 @@
     function drawPill(entry, item) {
         var pill = entry.firstElementChild;
         var p = pillOf(item);
-        var typeName = W.ControllerType[p.type] || "";
+        var typeName = TYPE_NAMES[p.type] || "";
         // "#n", unless the label is empty or carries its # (4434-4440).
         var label = item.InstanceLabel == null ? "" : String(item.InstanceLabel);
         var instance = !label || label.indexOf("#") >= 0 ? label : "#" + label;

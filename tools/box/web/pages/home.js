@@ -84,15 +84,22 @@
         Mapping_NoDeviceMapped: "No device mapped",                     // 2828
         Extras_Title: "Extras",                                         // 438
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
-        Line: {                                                         // 150-153, 370
-            Xbox: "The layout most PC games expect.",
-            PlayStation: "For games with PlayStation prompts, touchpad and lightbar."
-        },
-        Type: {                                                         // 130-136
-            Xbox: "Xbox", PlayStation: "PlayStation", Nintendo: "Nintendo", Extended: "Extended",
-            KeyboardMouse: "Keyboard + Mouse", Midi: "MIDI", Vr: "VR"
-        }
+        AddController_Xbox_Line: "The layout most PC games expect.",    // 150
+        AddController_PlayStation_Line: "For games with PlayStation prompts, touchpad and lightbar.", // 151
+        ControllerType_Xbox: "Xbox",                                    // 130-136
+        ControllerType_PlayStation: "PlayStation",
+        ControllerType_Nintendo: "Nintendo",
+        ControllerType_Extended: "Extended",
+        ControllerType_KeyboardMouse: "Keyboard + Mouse",
+        ControllerType_MIDI: "MIDI",
+        ControllerType_VR: "VR"
     });
+
+    // A VirtualControllerType's name in the interface's language
+    // (PadViewModel.cs 684-690).
+    var TYPE_NAMES = { Xbox: W.ControllerType_Xbox, PlayStation: W.ControllerType_PlayStation,
+        Nintendo: W.ControllerType_Nintendo, Extended: W.ControllerType_Extended,
+        KeyboardMouse: W.ControllerType_KeyboardMouse, Midi: W.ControllerType_MIDI, Vr: W.ControllerType_VR };
 
     // VirtualControllerType by name, and the shell's names for the icons.
     var TYPE_KEYS = { Xbox: "xbox", PlayStation: "playstation", Nintendo: "nintendo", Extended: "extended",
@@ -638,13 +645,13 @@
         // ControllerTypeChoice.FirstRunSet: Xbox, PlayStation and
         // Keyboard + Mouse.
         var types = h("div", "home-first-types");
-        [["Xbox", W.Line.Xbox], ["PlayStation", W.Line.PlayStation], ["KeyboardMouse", W.Home_FirstRun_Kbm_Line]].forEach(function (t) {
+        [["Xbox", W.AddController_Xbox_Line], ["PlayStation", W.AddController_PlayStation_Line], ["KeyboardMouse", W.Home_FirstRun_Kbm_Line]].forEach(function (t) {
             var b = h("button", "type-tile available");
             b.type = "button";
             var icon = h("div", "tile-icon");
             icon.appendChild(Icons.type(TYPE_KEYS[t[0]], 30));
             b.appendChild(icon);
-            b.appendChild(h("div", "tile-name", W.Type[t[0]]));
+            b.appendChild(h("div", "tile-name", TYPE_NAMES[t[0]]));
             b.appendChild(h("div", "tile-line", t[1]));
             // FirstRunTile_Click (HomePage.xaml.cs 119-123) raises
             // FirstRunTypeChosen (MainWindow.xaml.cs 2416): the controller
@@ -656,7 +663,7 @@
         });
         panel.appendChild(types);
 
-        var moreFormat = fmt(W.Home_FirstRun_MoreTypes_Format, W.Type.Nintendo, W.Type.Extended, W.Type.Midi, W.Type.Vr);
+        var moreFormat = fmt(W.Home_FirstRun_MoreTypes_Format, TYPE_NAMES.Nintendo, TYPE_NAMES.Extended, TYPE_NAMES.Midi, TYPE_NAMES.Vr);
         var more = h("div", "home-first-more");
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 0)));
         var link = h("button", "home-link", bracketPart(moreFormat, 1));
@@ -1537,7 +1544,7 @@
     function typeTile(slot, card, size, iconSize) {
         var b = h("button", "home-type-tile");
         b.type = "button";
-        b.setAttribute("aria-label", W.Type[slot.type] || slot.type);
+        b.setAttribute("aria-label", TYPE_NAMES[slot.type] || slot.type);
         b.appendChild(Icons.type(TYPE_KEYS[slot.type], iconSize));
         b.addEventListener("click", function (e) {
             e.stopPropagation();
@@ -1549,7 +1556,7 @@
     function nameBlock(slot) {
         var block = h("div", "home-name-block");
         var l = h("div", "home-name-line");
-        l.appendChild(h("span", "home-type-name", W.Type[slot.type] || slot.type));
+        l.appendChild(h("span", "home-type-name", TYPE_NAMES[slot.type] || slot.type));
         l.appendChild(h("span", "home-type-num", "#" + slot.inst));
         block.appendChild(l);
         var preset = h("div", "home-preset");
