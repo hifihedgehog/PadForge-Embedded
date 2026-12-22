@@ -18,7 +18,17 @@
 // exist (src/libudev/libudev-monitor.c 54-60 in systemd 257), so the walk
 // an arrival asks for can open the node it finds. The socket does not
 // block (229-232), so each wake reads events until none is left.
+//
+// Sound cards go to PadForge's endpoint clients and not to its window, as
+// Windows' audio service reports them (EndpointNotices in
+// shims/BoundaryAudioEndpoints.cs). The two events are PulseAudio's
+// (src/modules/module-udev-detect.c 457-482 at 5ec2aec): a card's "change",
+// which udev's rule raises once the card's nodes are made
+// (rules.d/78-sound-card.rules 5-38 in systemd 257), and its "remove", which
+// the kernel sends as it takes the card down, with any stream on it already
+// cut off (sound/core/init.c 506-573 at raspberrypi-linux c9052a6).
 using System.Runtime.InteropServices;
+using NAudio.CoreAudioApi;
 
 namespace BoxModel
 {
@@ -63,6 +73,7 @@ namespace BoxModel
         [DllImport(Udev)] static extern IntPtr udev_monitor_unref(IntPtr monitor);
         [DllImport(Udev)] static extern IntPtr udev_device_get_action(IntPtr device);
         [DllImport(Udev)] static extern IntPtr udev_device_get_subsystem(IntPtr device);
+        [DllImport(Udev)] static extern IntPtr udev_device_get_sysname(IntPtr device);
         [DllImport(Udev)] static extern IntPtr udev_device_unref(IntPtr device);
 
         [DllImport("libc", SetLastError = true)] static extern int poll([In, Out] PollFd[] fds, nuint count, int timeout);
@@ -78,7 +89,10 @@ namespace BoxModel
             ("tty", null, true),
             ("input", null, false),
             ("usb", "usb_device", false),
+            (Sound, null, false),
         };
+
+        const string Sound = "sound";
 
         readonly Action<int> _notice;
         readonly Action<string> _line;
@@ -110,7 +124,7 @@ namespace BoxModel
             }
             watch._thread = new Thread(watch.Run) { IsBackground = true, Name = "device watch" };
             watch._thread.Start();
-            line("device watch: udev on hidraw, tty, input and USB devices");
+            line("device watch: udev on hidraw, tty, input and USB devices and sound cards");
             return watch;
         }
 
@@ -133,8 +147,18 @@ namespace BoxModel
 
         void Run()
         {
+            Cards(EndpointNotices.Begin);
             try { Watch(); }
             catch (Exception e) { _line("device watch: ended on " + e.GetType().Name + ": " + e.Message); }
+            finally { EndpointNotices.End(); }
+        }
+
+        /// <summary>Reads the sound cards. A box with no ALSA library says so,
+        /// and the watch goes on for the other devices.</summary>
+        void Cards(Action read)
+        {
+            try { read(); }
+            catch (Exception e) { _line("device watch: the sound cards did not read: " + e.GetType().Name + ": " + e.Message); }
         }
 
         void Watch()
@@ -167,6 +191,7 @@ namespace BoxModel
                 {
                     _line("device watch: udev's events overran the socket, so the host walks again");
                     Notify(Arrival);
+                    Cards(() => EndpointNotices.Look(-1));
                 }
                 if (revents != 0) Drain();
             }
@@ -183,13 +208,26 @@ namespace BoxModel
             IntPtr device;
             while ((device = udev_monitor_receive_device(_monitor)) != IntPtr.Zero)
             {
-                string action, subsystem;
+                string action, subsystem, name;
                 try
                 {
                     action = Marshal.PtrToStringUTF8(udev_device_get_action(device));
                     subsystem = Marshal.PtrToStringUTF8(udev_device_get_subsystem(device));
+                    name = Marshal.PtrToStringUTF8(udev_device_get_sysname(device));
                 }
                 finally { udev_device_unref(device); }
+                if (subsystem == Sound)
+                {
+                    // The card itself, card0 and up (sound/core/init.c 358),
+                    // and none of its nodes.
+                    if (action is "change" or "remove" && name != null && name.StartsWith("card", StringComparison.Ordinal)
+                        && int.TryParse(name.AsSpan(4), out int card))
+                    {
+                        _line("device watch: " + action + " " + name);
+                        Cards(() => EndpointNotices.Look(action == "remove" ? card : -1));
+                    }
+                    continue;
+                }
                 bool registered = Array.Exists(Watched, w => w.Registered && w.Subsystem == subsystem);
                 int kind = registered && action == "add" ? Arrival
                     : registered && action == "remove" ? Removal

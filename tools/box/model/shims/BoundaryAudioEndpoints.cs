@@ -32,8 +32,12 @@
 // - A default device on no card, such as a sound server's, is an endpoint
 //   outside the list, named by ALSA's own hint for it (control/namehint.c
 //   583-720 at v1.2.14).
-// - A card that comes or goes raises no notification. PadForge's watchers
-//   register and are never called.
+// - A card that comes or goes raises Windows' endpoint notices
+//   (EndpointNotices below), from udev's events for sound cards
+//   (DeviceWatch.cs). On a box with no udev the registration fails, and
+//   PadForge reads its microphones every 4 s in place of waiting for a notice
+//   (InputManager.Step1.UpdateDevices.cs 2950-2956 and 3030-3036). A display
+//   attached to an HDMI port changes no card, so it raises none.
 // - The mix format is 32-bit floats at 48000 Hz, the format PadForge's own
 //   mixer runs at (SoundMacroService.cs 36-37), in the fewest channels the
 //   device takes, two at least. A DualSense's takes four and no fewer, which
@@ -113,9 +117,11 @@ namespace NAudio.CoreAudioApi
             return d;
         }
 
-        public int RegisterEndpointNotificationCallback([In] [MarshalAs(UnmanagedType.Interface)] IMMNotificationClient client) => 0;
+        public int RegisterEndpointNotificationCallback([In] [MarshalAs(UnmanagedType.Interface)] IMMNotificationClient client)
+            => EndpointNotices.Register(client);
 
-        public int UnregisterEndpointNotificationCallback([In] [MarshalAs(UnmanagedType.Interface)] IMMNotificationClient client) => 0;
+        public int UnregisterEndpointNotificationCallback([In] [MarshalAs(UnmanagedType.Interface)] IMMNotificationClient client)
+            => EndpointNotices.Unregister(client);
 
         public void Dispose() { }
     }
@@ -235,7 +241,10 @@ namespace NAudio.CoreAudioApi
         // output has the first three (analog-output.conf 24-31 and
         // analog-output.conf.common 137-138) and then its own, with the ports
         // in PulseAudio's order of priority (analog-output-speaker.conf 21 and
-        // 123, analog-output-headphones.conf 21, 89 and 103).
+        // 123, analog-output-headphones.conf 21, 89 and 103). Its paths read
+        // the channel pairs of a surround card as well, Front to LFE. It turns
+        // those on when it takes the card, and the box only reads, so a pair
+        // that is off by itself is not taken for the endpoint's mute.
         private static readonly string[] s_everyOutput = { "Hardware Master", "Master", "PCM" };
         private static readonly string[] s_outputs = { "Speaker", "Headphone", "Headset" };
 
@@ -598,6 +607,103 @@ namespace NAudio.CoreAudioApi
         }
     }
 
+    /// <summary>Windows' endpoint notices, for the clients PadForge registers:
+    /// the microphone rows (InputManager.Step1.UpdateDevices.cs 2965-3008), the
+    /// kept endpoint names (AudioMuteService.cs 198-205) and the bass detector,
+    /// which starts its capture again on a new default (AudioBassDetector.cs
+    /// 417-442). The device watch says when a card came or went, and the list
+    /// before and after says which endpoints did. Each is a change of state, as
+    /// Windows reports a device it has seen before: to Active, or to NotPresent
+    /// for one whose adapter was removed. A new default is reported for the
+    /// three roles, with no ID when no endpoint is left. The clients are called
+    /// on the watch's thread with no lock held, as Windows calls them on a
+    /// thread of its own.</summary>
+    internal static class EndpointNotices
+    {
+        // S_OK is 0. The failures are those Wine's enumerator gives for no
+        // client and for one it does not hold (dlls/mmdevapi/devenum.c
+        // 1413-1468 at 2df1ee2).
+        private const int EFail = unchecked((int)0x80004005), EPointer = unchecked((int)0x80004003),
+            ENotFound = unchecked((int)0x80070490);
+
+        private static readonly Role[] s_roles = { Role.Console, Role.Multimedia, Role.Communications };
+        private static readonly object s_gate = new();
+        private static readonly List<IMMNotificationClient> s_clients = new();
+        private static bool s_watched;
+
+        // The endpoints and the two defaults as the clients know them. The
+        // watch's thread alone uses them.
+        private static List<MMDevice> s_known = new();
+        private static readonly string[] s_defaults = new string[2];
+
+        /// <summary>Fails while nothing watches the cards, since a client that
+        /// is never called would stop PadForge's own reading.</summary>
+        internal static int Register(IMMNotificationClient client)
+        {
+            if (client == null) return EPointer;
+            lock (s_gate)
+            {
+                if (!s_watched) return EFail;
+                s_clients.Add(client);
+                return 0;
+            }
+        }
+
+        internal static int Unregister(IMMNotificationClient client)
+        {
+            if (client == null) return EPointer;
+            lock (s_gate) return s_clients.Remove(client) ? 0 : ENotFound;
+        }
+
+        /// <summary>The watch hears every card from here on. What is there now
+        /// raises nothing.</summary>
+        internal static void Begin()
+        {
+            s_known = AlsaEndpoints.List();
+            for (int i = 0; i < s_defaults.Length; i++) s_defaults[i] = AlsaEndpoints.Default(i == 1)?.ID;
+            lock (s_gate) s_watched = true;
+        }
+
+        internal static void End()
+        {
+            lock (s_gate) s_watched = false;
+        }
+
+        /// <summary>Raises what changed since the last look.
+        /// <paramref name="removed"/> is the number of a card that went, or -1.
+        /// Its endpoints are reported gone even where the list has them again,
+        /// since a card that came straight back is a new device and what played
+        /// on the old one has ended.</summary>
+        internal static void Look(int removed)
+        {
+            var now = AlsaEndpoints.List();
+            var gone = s_known.FindAll(k => k.Card == removed || !now.Exists(n => n.ID == k.ID));
+            var came = now.FindAll(n => gone.Exists(g => g.ID == n.ID) || !s_known.Exists(k => k.ID == n.ID));
+            s_known = now;
+            foreach (var d in gone) Raise(c => c.OnDeviceStateChanged(d.ID, DeviceState.NotPresent));
+            foreach (var d in came) Raise(c => c.OnDeviceStateChanged(d.ID, DeviceState.Active));
+            for (int i = 0; i < s_defaults.Length; i++)
+            {
+                string id = AlsaEndpoints.Default(i == 1)?.ID;
+                if (id == s_defaults[i] && !gone.Exists(g => g.ID == id)) continue;
+                s_defaults[i] = id;
+                DataFlow flow = i == 1 ? DataFlow.Capture : DataFlow.Render;
+                foreach (Role role in s_roles) Raise(c => c.OnDefaultDeviceChanged(flow, role, id));
+            }
+        }
+
+        private static void Raise(Action<IMMNotificationClient> notice)
+        {
+            IMMNotificationClient[] clients;
+            lock (s_gate) clients = s_clients.ToArray();
+            foreach (var client in clients)
+            {
+                try { notice(client); }
+                catch (Exception e) { PadForge.Engine.SdlDiagLog.WriteLine("AUDIO endpoint notice failed: " + e.GetType().Name); }
+            }
+        }
+    }
+
     /// <summary>ALSA's cards as endpoints.</summary>
     internal static class AlsaEndpoints
     {
@@ -848,6 +954,19 @@ namespace NAudio.CoreAudioApi
             }
             return s_defaultName = name ?? "default";
         }
+    }
+}
+
+namespace BoxModel
+{
+    /// <summary>The box's endpoint notices, for CoreCheck --cards, which sees
+    /// NAudio's enumerator as well and could not tell the two apart
+    /// (CS0433).</summary>
+    internal static class BoxCards
+    {
+        internal static int Register(IMMNotificationClient client) => new MMDeviceEnumerator().RegisterEndpointNotificationCallback(client);
+
+        internal static int Unregister(IMMNotificationClient client) => new MMDeviceEnumerator().UnregisterEndpointNotificationCallback(client);
     }
 }
 
