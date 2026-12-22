@@ -157,13 +157,15 @@ internal static class PlatformWords
         // second step, the Move's and the DualShock 3's paragraph, and the
         // steps that read and write the radio (Strings.resx 4616, 4661,
         // 4663, 6044 and 6046). They name the box this device, as the
-        // entries above do.
+        // entries above do. So does the DJI family's paragraph (4655).
         ["WiiPair_Step2"] = "Keep the remote near this device while its lights blink.",
         ["MovePair_Instructions"] = "Connect the PlayStation Move or Navigation controller with a USB cable, then click Pair. PadForge writes this " +
             "device into the controller, saves the Move\u2019s motion calibration, and registers it. When it finishes, unplug the controller " +
             "and press its PS button to connect over Bluetooth.",
         ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes this device into the controller " +
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
+        ["DjiPair_Instructions"] = "Put the remote and this device on the same network, then add the remote\u2019s IPv4 address. The remote " +
+            "serves its sticks on port 40007 only on firmware from before DJI closed that port.",
         ["Ds3Pair_Step_Radio"] = "Reading this device\u2019s Bluetooth radio\u2026",
         ["Ds3Pair_Step_Write"] = "Writing this device\u2019s Bluetooth address into the controller\u2026",
         // Drive Keyboard Screens' label and switch (Strings.resx 6014 and
