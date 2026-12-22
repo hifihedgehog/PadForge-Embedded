@@ -14,7 +14,9 @@
 
    ./konami-test board runs as root with raw_gadget and dummy_hcd loaded,
    against the stand-ins on the board's own USB host
-   (tools/linux-probe/konami-board.c).
+   (tools/linux-probe/konami-board.c). ./konami-test two connects two boards
+   of a kind at once, which takes tools/linux-probe/konami-vhci.c built as
+   konami-board and vhci_hcd in place of the two modules.
 
    The frames and the reports are those of the fork's own tests
    (test/testkonamip3io.c 97-100 and 203, test/testkonamip4io.c 48-60 at
@@ -1142,6 +1144,52 @@ static void plug(const char *product)
     setvbuf(board, NULL, _IOLBF, 0);
 }
 
+/* Two boards of a kind on one kernel. */
+static void check_two(void)
+{
+    CHECK(start_sdl());
+    int before = count_joysticks();
+    plug("8008");
+    CHECK(UNTIL(both(), 5000));
+    FILE *first = board;
+    SDL_JoystickID a = find(P1, NULL);
+    char path[128];
+    snprintf(path, sizeof path, "%s", SDL_GetJoystickPathForID(a));
+    plug("8008");
+    CHECK(UNTIL(count_joysticks() == before + 4, 5000));
+    int n = 0;
+    SDL_JoystickID b = 0, *all = SDL_GetJoysticks(&n);
+    for (int i = 0; i < n; i++)
+        if (all[i] != a && !strcmp(SDL_GetJoystickNameForID(all[i]), P1))
+            b = all[i];
+    SDL_free(all);
+    CHECK(b && strcmp(SDL_GetJoystickPathForID(b), path));
+    SDL_Joystick *j1 = SDL_OpenJoystick(a), *j2 = SDL_OpenJoystick(b);
+    fprintf(first, "set 80 fe ff ff\n");
+    CHECK(UNTIL(held(j1) == 1, 300) && !held(j2));
+    fprintf(board, "set 80 fd ff ff\n");
+    CHECK(UNTIL(held(j2) == 2, 300) && held(j1) == 1);
+    updates(3000);
+    CHECK(count_joysticks() == before + 4);
+    pclose(first);
+    CHECK(UNTIL(!SDL_JoystickConnected(j1), 500) && SDL_JoystickConnected(j2) && held(j2) == 2);
+    updates(3000);
+    CHECK(count_joysticks() == before + 2);
+    pclose(board);
+    CHECK(UNTIL(count_joysticks() == before, 500));
+    SDL_CloseJoystick(j1);
+    SDL_CloseJoystick(j2);
+    plug("8010");
+    first = board;
+    CHECK(UNTIL(count_joysticks() == before + 1, 5000));
+    plug("8010");
+    CHECK(UNTIL(count_joysticks() == before + 2, 5000));
+    pclose(first);
+    pclose(board);
+    CHECK(UNTIL(count_joysticks() == before, 500));
+    SDL_Quit();
+}
+
 static void check_board(void)
 {
     CHECK(start_sdl());
@@ -1246,8 +1294,10 @@ int main(int argc, char **argv)
         CHECK(system(path) == 0);
     } else if (argc > 1 && !strcmp(argv[1], "board")) {
         check_board();
+    } else if (argc > 1 && !strcmp(argv[1], "two")) {
+        check_two();
     } else {
-        printf("usage: konami-test host|board\n");
+        printf("usage: konami-test host|board|two\n");
         return 2;
     }
     printf("%d passed, %d failed\n", passed, failed);
