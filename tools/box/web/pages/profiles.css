@@ -504,8 +504,11 @@
 .pr-dialog-layer.beside { pointer-events: none; }
 .pr-dialog-layer.beside > .pr-dialog { pointer-events: auto; }
 /* The window (Dialogs.xaml 593-694): 560 wide and as tall as its content,
-   up to the cap pages/profiles.js sets, its parts on the card fill, which
-   covers its Mica in the dark theme. Its body text is 14 in the body
+   up to the cap pages/profiles.js sets, its parts on the card fill (597)
+   over the window's own ground (595, wpfui FluentWindow.xaml 17), which
+   stands in for the Mica as the page's does (shell/shell.css). The card
+   covers it in the dark theme and is 7 tenths white in the light one
+   (wpfui Light.xaml 95). Its body text is 14 in the body
    face. Windows rounds a window's corners at 8 (DWMWCP_ROUND, wpfui
    FluentWindow.cs 32-35 and UnsafeReflection.cs 29) and draws its edge of
    1 in SteelPillLineBrush over the window's own pixels (DialogWindow.cs
@@ -519,7 +522,7 @@
     max-width: 100%;
     overflow: hidden;
     border-radius: 8px;
-    background: var(--CardBackgroundFillColorDefaultBrush);
+    background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) var(--WindowBackground);
     color: var(--TextFillColorPrimaryBrush);
     font-family: var(--BodyFontFamily);
     font-size: 14px;
