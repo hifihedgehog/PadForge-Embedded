@@ -9,7 +9,7 @@
    loads after the kit's, so a rule of the same weight here wins. The
    colors are the shared keys (shell/shell.css). A Border's line is
    var(--Hairline), and the pens of the live views stay as LiveViews.cs
-   draws them, unrounded (README, Hairlines). */
+   draws them, unrounded. */
 
 /* The section's ScrollViewer (8718): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css), and the tiles' 24 over and under
@@ -169,7 +169,8 @@
 .motion-section .fold-switch { display: inline-flex; align-items: center; }
 
 /* WPF-UI's CheckBox as a Gyro On button (9291), the shared CheckBox
-   (web/README.md) with no padding at its left (Padding 0,5,11,6). */
+   (controls/controls.css) with no padding at its left (Padding
+   0,5,11,6). */
 .motion-section .check-list .ui-check { padding-inline-start: 0; }
 
 /* Gyro On Buttons (9242-9298): the label 12 down and the reset 6 down, on

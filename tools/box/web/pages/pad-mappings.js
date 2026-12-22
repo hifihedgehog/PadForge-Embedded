@@ -600,7 +600,7 @@
             else if (view === "model") {
                 // Never ask for a drawing without a layout key: the layout
                 // API answers an unknown or missing key with the Xbox 360
-                // pad's (Box.cs 1094-1095).
+                // pad's.
                 has2D = !!info.layout;
                 has3D = !!info.model && can3D();
                 want = has3D && (mode() === "3d" || !has2D) ? "3d" : has2D ? "2d" : "none";
@@ -792,8 +792,7 @@
     // binds (PadPage.xaml.cs 1665) and the toggle writes back
     // (OnAnnotationsToggled, 1718-1722), on at first (PadViewModel.cs
     // 8665-8675). PadForge also puts the readout in the chip's tooltip,
-    // which waits on a rich tooltip, as the pipeline chips' does (main,
-    // still to come).
+    // which the page does not draw.
     var LEGEND_GLYPH = String.fromCharCode(0xE8EC); // Tag (ControllerModel2DView.xaml 48-49)
 
     function legendKit() { return global.BoxModel3D || null; }
@@ -1514,9 +1513,9 @@
     // foot, the bar under the picture with one plain source, and the output
     // cards folded with an Extended slot's card over them (FoldedSlotCardHeight,
     // 1800-1822), in whole screen pixels and two less than fits, and 200
-    // at least. The foot and a MIDI slot's card are not on this page yet,
-    // so they take no room. The line a recording shows is a row the page
-    // grows by, and takes none.
+    // at least. A MIDI slot's card is not counted (foldedSlotCardHeight).
+    // The line a recording shows is a row the page grows by, and takes no
+    // room.
     var PICTURE_MIN = 200, PAGE_FOOT = 24, PAGE_SIDE = 36;
 
     // PictureBarBaseHeight, _barMeasured and _foldedOutputMeasured
@@ -1562,7 +1561,7 @@
         var bar = steadyFoldedHeight(!els.bar.hidden, plainBarHeight(), "bar");
         // A type has cards when the output group is its (OutputTabVisible),
         // an Extended slot among them. A MIDI slot's own card (ShowMidiCard)
-        // is not on this page yet.
+        // is not counted.
         var folded = steadyFoldedHeight(!!sec.pad && sec.pad.OutputTabVisible === true, foldedOutputHeight(), "folded");
         var ratio = global.devicePixelRatio > 0 ? global.devicePixelRatio : 1;
         var pixels = Math.floor((viewport - around - bar - folded) * ratio + 0.001) - 2;
@@ -2020,10 +2019,7 @@
 
     // A MIDI slot's own card (MidiConfigBar, 4538-4628), drawn after the
     // Extended card (buildMidi).
-    // Its Output Port row (4554-4567) is left out under the rule of
-    // that the page leaves out what cannot apply on a box,
-    // (MIDI Output Port (legacy API),
-    // and MIDI API selection and service recovery): it picks an existing
+    // Its Output Port row (4554-4567) is left out: it picks an existing
     // port under the legacy Windows MIDI API.
     //
     // The output cards (OutputGroup, PadPage.xaml 4630-4977): what shapes
@@ -2063,11 +2059,11 @@
 
     // The lines' glyphs, drawn at 18 in Segoe Fluent Icons
     // (ControllerIcons.xaml 884-889): E8AB, two arrows that swap, and E706,
-    // a sun. Fluent outlines stand in (web/README.md), each drawn at the
-    // height where its ink is as large as the glyph's, measured on pixels
-    // drawn at 400: E8AB inks 0.75 by 1.0 of its em and ArrowSwap24 0.625 by
-    // 0.835 of its box, so 18 by the lesser ratio, 1.1976, is 21.56.
-    // BrightnessHigh24 at 21.63 is the Guide Button LED line's
+    // a sun. Fluent outlines stand in (controls/symbols.js), each drawn at
+    // the height where its ink is as large as the glyph's, measured on
+    // pixels drawn at 400: E8AB inks 0.75 by 1.0 of its em and ArrowSwap24
+    // 0.625 by 0.835 of its box, so 18 by the lesser ratio, 1.1976, is
+    // 21.56. BrightnessHigh24 at 21.63 is the Guide Button LED line's
     // (pad-lights.js).
     var SOCD_ICON = "ArrowSwap24", SOCD_SIZE = 21.56;
     var AWAKE_ICON = "BrightnessHigh24", AWAKE_SIZE = 21.63;
@@ -2143,14 +2139,13 @@
     // (4458-4520). Between the head and Customize, a WrapPanel 4 over and
     // under holds Controller Presets... and Clone Device 1:1 (4436-4446). The
     // box runs PadForge's handlers for them on the pad's page
-    // (model/ExtendedCard.cs on the core branch): the switch and the boxes'
-    // text are the card's members, and a box's LostFocus and Enter and the
-    // buttons are its calls. Clone's notices and confirm show as the pad's
-    // ConfirmDialog (pad-shift.js), and Controller Presets... opens the
-    // dialog pad-presets.js draws. Force Feedback binds the slot's config
-    // (4516). OEM Name Override (4467-4475) is
-    // left out under the rule that what needs the PC stays off the page: it
-    // writes a label in the registry of the PC that runs PadForge
+    // (model/ExtendedCard.cs): the switch and the boxes' text are the card's
+    // members, and a box's LostFocus and Enter and the buttons are its calls.
+    // Clone's notices and confirm show as the pad's ConfirmDialog
+    // (pad-shift.js), and Controller Presets... opens the dialog
+    // pad-presets.js draws. Force Feedback binds the slot's config
+    // (4516). OEM Name Override (4467-4475) is left out: it writes a label
+    // in the registry of the PC that runs PadForge
     // (InputManager.Step5.VirtualDevices.cs 452-453 and 628-629), which a
     // host of the box never reads. The card sizes the picture again when
     // its height changes, as it carries OutputGroup_SizeChanged (4424,
@@ -2282,11 +2277,10 @@
     // (Pad.Buttons.Midi.More, 4583-4626) whose hint names the five settings
     // it holds: CC Count, Start CC, Note Count, Start Note and Velocity
     // (4590-4625). Its boxes have no binding: the box runs PadForge's
-    // handlers for them on the pad's page (model/MidiCard.cs on the core
-    // branch), whose boxes' text are the card's members, and a box's
-    // LostFocus and Enter and the resets are its calls (extBox). The card
-    // sizes the picture again when its height changes, as it carries
-    // OutputGroup_SizeChanged (4539).
+    // handlers for them on the pad's page (model/MidiCard.cs), whose boxes'
+    // text are the card's members, and a box's LostFocus and Enter and the
+    // resets are its calls (extBox). The card sizes the picture again when
+    // its height changes, as it carries OutputGroup_SizeChanged (4539).
     var MIDI_PAD = ["ShowMidiCard", "MidiConfigBar"];
     // Each box's row: its x:Name, its label, the label's tooltip and its
     // reset's Tag (4568-4625), every box CardNumberBox (240-249).
@@ -2448,15 +2442,15 @@
     // A ComboBox over a list the box sends (ItemsSource): each item by the
     // words its DisplayMemberPath or ItemTemplate shows, the pick by its
     // SelectedValuePath. Where the template adds a line under a name in the
-    // open list, the line goes on the item's option for the shared ComboBox
-    // to show (web/README.md, Coming next). A pick writes the item's own
-    // value, and the box's value shows again once it has answered. A value
-    // no item has picks none, as WPF's ComboBox picks none. search is the
-    // text TextSearch reads from each item where it is not the words shown
-    // (web/README.md, ComboBox). o: { list, value, text, describe, search,
-    // minWidth, cls, tip, label }, label the words beside it, which name it
-    // for a screen reader (AccessibleNames.cs, NameInput). Without them its
-    // tooltip does.
+    // open list, the line goes on the item's option as data-description,
+    // which the shared ComboBox draws only on a select with
+    // data-pick-template. A pick writes the item's own value, and the box's
+    // value shows again once it has answered. A value no item has picks
+    // none, as WPF's ComboBox picks none. search is the text TextSearch
+    // reads from each item where it is not the words shown. o: { list,
+    // value, text, describe, search, minWidth, cls, tip, label }, label the
+    // words beside it, which name it for a screen reader
+    // (AccessibleNames.cs, NameInput). Without them its tooltip does.
     function listPicker(src, obj, prop, o) {
         var s = h("select", o.cls || null);
         s.setAttribute("data-ui", "ComboBox");
@@ -4063,12 +4057,12 @@
     }
 
     // The chips' tooltips, run as WPF's tooltip service runs a tooltip
-    // (PopupControlService.cs in the wpf clone at 3cff265, the same file as
+    // (PopupControlService.cs in dotnet/wpf at 3cff265, the same file as
     // on .NET 10's release branch, which PadForge builds on). A chip is a
     // tooltip's owner, known by its kind, since the page draws its chips
     // again at each change where PadForge's stay put. A move onto another
     // element asks for that element's owner (OnMouseMove, 131-159). An ask
-    // for the owner the pointer has not left since its last ask goes no
+    // for an owner the pointer has not left since its last ask goes no
     // further, nor does one for an owner whose tooltip is up or waiting
     // (BeginShowToolTip, 298-319). A tooltip then opens 1000 after the ask
     // (InitialShowDelay, ToolTipService.cs 393-397), at once in the 100
@@ -5001,8 +4995,8 @@
     // A control that asked the box to write shows the box's value again a
     // moment later, as a WPF binding reads its source back. The box answers
     // a set it applies with the value the member then holds, and drops one
-    // it cannot apply with no answer, which would leave the
-    // control at a value the box never took.
+    // it cannot apply with no answer, which would leave the control at a
+    // value the box never took.
     var SETTLE_MS = 400;
 
     // Runs fn that moment later, while the body still stands.
@@ -5119,7 +5113,7 @@
     // item of obj[listProp] by its name, and in the open list the item's
     // line under it where the picker's template shows one. A LinePicker
     // unless it is plain. o.search is the text TextSearch reads from each
-    // item where it is not the name (web/README.md, ComboBox).
+    // item where it is not the name.
     function valuePicker(ed, bag, obj, prop, listProp, o) {
         var s = o.plain ? plainPicker(o.label, o.tip) : linePicker("pm-linepicker", o.label, o.tip);
         if (o.ek) s.setAttribute("data-ek", o.ek);
@@ -5787,12 +5781,10 @@
     // Output where the engine reads it, and the sensitivity, the mouse's
     // and the travel's settings that fit the kind of input.
     //
-    // Left out under the rule that what needs a game or the
-    // PC stays off the page:
-    // the two dials only a Mouse Position source shows,
-    // its Sensitivity (981-992) and Start Where Steering Began (1106-1112).
-    // The page offers no Mouse Position input (padforge.pad.leftOutInput in
-    // pages/pad.js).
+    // Left out: the two dials only a Mouse Position source shows, its
+    // Sensitivity (981-992) and Start Where Steering Began (1106-1112),
+    // since that source reads the PC's cursor. The page offers no Mouse
+    // Position input (padforge.pad.leftOutInput in pages/pad.js).
     var DIALS = [
         { id: "Reset_MappingItem_InvertOutput_5776", flag: "IsInvertOutputApplicable", word: "Pad_InvertOutput", tip: "Pad_InvertOutput_Tooltip",
             sw: { prop: "InvertOutput" }, reset: ["ResetSettingCommand", "InvertOutput"] },

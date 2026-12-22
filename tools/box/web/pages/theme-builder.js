@@ -19,8 +19,8 @@
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, and the section
 // kit (pages/pad-kit.js) its rows. While it is open the box refuses every
-// set and call outside it, and the
-// page under it takes no press and no focus.
+// set and call outside it, and the page under it takes no press and no
+// focus.
 //
 // The box composes the picture (ThemePicture.cs, model/shims/BoxPictures.cs)
 // and gives the page its address (model/PagePictures.cs).

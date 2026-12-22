@@ -121,8 +121,8 @@
     }
 
     // A file goes to the box at /transfer/, and its token comes back.
-    // open marks a file for the Open dialog,
-    // which offers All Files, so the box takes a file of any name.
+    // open marks a file for the Open dialog, which offers All Files, so the
+    // box takes a file of any name.
     function upload(file, open) {
         var head = { "X-PadForge-File": encodeURIComponent(file.name) };
         if (open) head["X-PadForge-Open"] = "1";

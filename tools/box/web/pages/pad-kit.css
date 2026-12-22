@@ -6,10 +6,9 @@
    to PadForge's own value, with its source beside it. The styles of
    PadForge's controls that have no shared version yet (ChipSteel,
    FieldValueEdit, SwitchCheckBox, PartBodyPanel, TileGridPanel, and
-   WPF-UI's TextBox and Separator) keep PadForge's class names here until
-   they land in controls/ (web/README.md, Coming next). index.html loads
-   this file after pages/pad.css and before the sections' own files, so a
-   section's rule of the same weight wins over one here. */
+   WPF-UI's TextBox and Separator) keep PadForge's class names here.
+   index.html loads this file after pages/pad.css and before the sections'
+   own files, so a section's rule of the same weight wins over one here. */
 
 /* Text a section does not size is the window's 13 (MainWindow.xaml 3), on
    its face's own line spacing.

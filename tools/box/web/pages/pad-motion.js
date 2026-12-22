@@ -609,7 +609,7 @@
 
     // WPF-UI's CheckBox (wpfui src/Wpf.Ui/Controls/CheckBox/CheckBox.xaml
     // 29-224, PadForge's implicit style App.xaml 1185-1187), the shared
-    // one (web/README.md, CheckBox). It writes the member as the binding
+    // one (controls/controls.js). It writes the member as the binding
     // does, and a check the box sets is drawn in as a press draws it.
     function checkBox(src, obj, prop, words) {
         var lab = h("label", "ui-check");
@@ -662,9 +662,8 @@
     // o.words(item) gives it (SelectedItem). The pick is the item whose
     // value equals the member's, or none. The list is read again when the
     // box sends another. o.search(item) is the text TextSearch reads from
-    // an item where it is not the words shown (web/README.md, ComboBox).
-    // o: { value, words, search, width, minWidth, maxWidth, name, tip,
-    // fills }.
+    // an item where it is not the words shown. o: { value, words, search,
+    // width, minWidth, maxWidth, name, tip, fills }.
     function listCombo(src, obj, prop, listProp, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -799,16 +798,16 @@
 
     // The glyphs of the section's heads and lines are Segoe icon glyphs,
     // which cannot ship. A head's glyph is drawn by the shared KindIcon
-    // (web/README.md, KindIcon), and a line's by the Fluent symbol from
-    // WPF-UI 4.3.0 that stands in for it (controls/symbols.js, added for
-    // this section in 5945449, picked by drawing each glyph beside its
-    // candidates). A line draws its glyph from Segoe Fluent Icons at 18
-    // (ControllerIcons.xaml 886-889). size is the height at which the
-    // stand-in inks as large as the glyph does: 18 times the lesser of the
-    // two ratios of the glyph's ink to the stand-in's, across and down,
-    // under 18 where the stand-in inks the larger, as controls.js
-    // standInView sizes a KindIcon's stand-in. The glyphs' ink is read
-    // from SegoeIcons.ttf, the stand-ins' from symbols.js.
+    // (controls/controls.js), and a line's by the Fluent symbol from
+    // WPF-UI 4.3.0 that stands in for it (controls/symbols.js), picked by
+    // drawing each glyph beside its candidates. A line draws its glyph
+    // from Segoe Fluent Icons at 18 (ControllerIcons.xaml 886-889). size
+    // is the height at which the stand-in inks as large as the glyph does:
+    // 18 times the lesser of the two ratios of the glyph's ink to the
+    // stand-in's, across and down, under 18 where the stand-in inks the
+    // larger, as controls.js standInView sizes a KindIcon's stand-in. The
+    // glyphs' ink is read from SegoeIcons.ttf, the stand-ins' from
+    // symbols.js.
     var LINE_SYMBOLS = {
         E7AD: { symbol: "ArrowRotateClockwise24", size: 24 },  // Rotate (9552)
         E815: { symbol: "TapSingle24", size: 20.39 },          // Grip (9051)
@@ -1814,9 +1813,8 @@
         return fold;
     }
 
-    // Left out, since it needs the PC's screen: the
-    // Absolute Pointer fold (9999-10059), the part of the PC's screen the
-    // pad places the pointer in.
+    // Left out: the Absolute Pointer fold (9999-10059), which sets the
+    // part of the PC's screen the pad places the pointer in.
 
     // Synthetic Pressure (10072-10111): its two settings are the picked
     // device's own (DeviceSlotConfig.cs 274-296), reached through
@@ -2041,13 +2039,12 @@
         var card = group.appendChild(cardBorder());
         card.appendChild(cardHead(src, pad, "E962", SW.Pad_Pointer_Header, SW.Pad_Pointer_Subtitle, "ResetIrPointerCardCommand",
             format(SW.Pad_ResetSection_Format, [SW.Pad_Pointer_Header])));
-        // The mode (10553-10567). Left out, since they need the PC's screen:
-        // Mouse, 4:3 Border and 16:9 Border (10560,
-        // 10562 and 10563), which place the cursor on the PC's screen.
-        // The box holds FPS Mouse alone,
-        // whatever a setting brought from a PC says, and both resets give it
-        // (the box's slice of PadViewModel.cs 6990 and 6998). The tooltip
-        // keeps PadForge's words.
+        // The mode (10553-10567). Left out: Mouse, 4:3 Border and 16:9
+        // Border (10560, 10562 and 10563), which place the cursor on the
+        // PC's screen. The box holds FPS Mouse alone, whatever a setting
+        // brought from a PC says, and both resets give it (the box's slice
+        // of PadViewModel.cs 6990 and 6998). The tooltip keeps PadForge's
+        // words.
         card.appendChild(pickerRow(src, pad, SW.Pad_TriggerMode, SW.Pad_Pointer_Mode_Tooltip,
             comboBox(src, pad, "PointerMode", [
                 { text: SW.Pad_Pointer_Mode_FpsMouse, value: "FpsMouse" }

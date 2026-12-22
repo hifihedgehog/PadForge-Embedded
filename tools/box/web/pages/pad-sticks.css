@@ -7,7 +7,7 @@
    value, with its source beside it. The styles of PadForge's controls that
    have no shared version yet and only this section draws (FlexLinePanel,
    LabeledShapeIcon and EmberIconButtonHot) keep PadForge's class names
-   here until they land in controls/ (web/README.md, Coming next). */
+   here. */
 
 /* The section's ScrollViewer (4986): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css), and its StackPanel's 20 over and 24
@@ -257,10 +257,11 @@
    columns are the caption, 36 at the least and 12 before the bar, the
    bar, the reading 96 wide and 12 after the bar, and the arc 18 after it.
    The arc spans both Auto rows, and the room it needs beyond theirs goes
-   to each in an equal share, in WPF's Grid (Grid.cs 1591-1600 in the wpf
-   clone) as in a CSS grid: the bars' centers stand 20.7 and 70.0 under
-   the content's top on pad-triggers.jpg, rows of 49 and 41. The raw
-   row's parts stand 8 over the output row's. */
+   to each in an equal share, in WPF's Grid (Grid.cs 1591-1600 in
+   dotnet/wpf) as in a CSS grid: the bars' centers stand 20.7 and 70.0
+   under
+   the content's top on PadForge's screenshot pad-triggers.jpg, rows of 49
+   and 41. The raw row's parts stand 8 over the output row's. */
 .sticks-section .trigger-meter {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -430,12 +431,12 @@ html[dir="rtl"] .sticks-section .both-marks { margin-right: 0; margin-left: 12px
 .sticks-section .check-wrap { display: flex; flex-wrap: wrap; align-items: center; }
 
 /* WPF-UI's CheckBox (CheckBox.xaml 29-224) with the WrapPanel's padding of
-   0,5,11,6 (6503-6507), the shared CheckBox (web/README.md): 2 over and
-   under and 10 before the next, its words in the secondary text, which the
-   markup sets on each box (6508-6530). That is the box's own value, which
-   outranks the template's disabled trigger (CheckBox.xaml 214-219, wpf
-   WindowsBase/System/Windows/EffectiveValueEntry.cs 613-627), so a
-   disabled box keeps the secondary text. */
+   0,5,11,6 (6503-6507), the shared CheckBox (controls/controls.css): 2
+   over and under and 10 before the next, its words in the secondary text,
+   which the markup sets on each box (6508-6530). That is the box's own
+   value, which outranks the template's disabled trigger (CheckBox.xaml
+   214-219, wpf WindowsBase/System/Windows/EffectiveValueEntry.cs 613-627),
+   so a disabled box keeps the secondary text. */
 .sticks-section .check-wrap .ui-check {
     margin-block: 2px 2px; margin-inline: 0 10px;
     padding-inline-start: 0;

@@ -493,8 +493,8 @@
 
     // A card's head (6650-6661, 6784-6797): the part's glyph (PartIconGlyph,
     // ControllerIcons.xaml 747-755) drawn by the shared KindIcon, which
-    // draws a Segoe MDL2 glyph by its stand-in (web/README.md, KindIcon),
-    // the title with the card's paragraph as its tooltip, the device chip
+    // draws a Segoe MDL2 glyph by its stand-in (controls/controls.js), the
+    // title with the card's paragraph as its tooltip, the device chip
     // 10 after it, and Reset All docked at the end (QuietResetButton,
     // App.xaml 741), gap the least room before it (its markup margin).
     // A card whose markup draws its own mark in the glyph's place passes it
@@ -1003,8 +1003,8 @@
     // Record (7256-7260, 7347-7351): EmberIconButtonHot with the box's glyph
     // in ember, Record while it waits and Stop while it records
     // (PadViewModel.cs 4649-4652), the box's words its tooltip. The glyphs
-    // are Segoe MDL2's, drawn by the stand-ins web/README.md names at the
-    // size that gives the same ink: E7C8's is 0.625 of the em and E71A's
+    // are Segoe MDL2's, drawn by their Fluent stand-ins at the size that
+    // gives the same ink: E7C8's is 0.625 of the em and E71A's
     // 0.875 (segmdl2.ttf), each stand-in's 0.832 of its box, at the
     // button's 14.
     var RECORD_GLYPHS = {};
@@ -2335,7 +2335,7 @@
     }
 
     // WPF-UI's CheckBox (wpfui CheckBox.xaml 29-224), the shared one
-    // (web/README.md, CheckBox), as a voice's row sets it (8653-8657): 170
+    // (controls/controls.js), as a voice's row sets it (8653-8657): 170
     // wide, 12 before the slider, its words the voice's Label in the
     // secondary color. It writes Enabled as the binding does.
     function voiceCheck(src, voice) {
@@ -2556,18 +2556,17 @@
     // ReleaseTestDialog.xaml.cs, bb59658c8) as the box holds it open for a
     // pad. The Centering card's foot runs CenteringReleaseTest_Click on the
     // pad (releaseFoot), and the pad's ReleaseTestDialog then holds the
-    // window (model/ReleaseTest.cs) until it closes, when it
-    // goes back to null. The box runs the window: the test, the window's
-    // 50 ms timer, and the three states that set the status line, the
-    // chart, the figures, the sentence on what the measurement changed and
+    // window (model/ReleaseTest.cs) until it closes, when it goes back to
+    // null. The box runs the window: the test, the window's 50 ms timer,
+    // and the three states that set the status line, the chart, the
+    // figures, the sentence on what the measurement changed and
     // the foot's buttons. The page draws the window from those members and
     // sends each button as a call: Start and Run Again Start_Click (20-22
     // and 25-27), Stop Stop_Click (28-30), Apply Apply_Click (31-33), and Cancel and
     // Escape Cancel (23-24). BoxDialogWindow (pages/profiles.js) draws
     // the frame, a DialogWindow 560 wide with no X. While the window is
-    // open the box refuses every set and call outside it,
-    // and the page under it takes no press and no
-    // focus.
+    // open the box refuses every set and call outside it, and the page
+    // under it takes no press and no focus.
 
     // The window drawn now, or null.
     var tested = null;
@@ -2609,9 +2608,9 @@
     // labels' color and the one with the measurement a line 2 wide in
     // ColdBrush, both with round joins (416-421). Left stays left whatever
     // the reading order (41-43). The box sends the angles Trace draws
-    // (ReleaseTraceLines, model/ReleaseTest.cs): the first,
-    // the one every tenth millisecond after it, and the last, with the
-    // count of milliseconds.
+    // (ReleaseTraceLines, model/ReleaseTest.cs): the first, the one every
+    // tenth millisecond after it, and the last, with the count of
+    // milliseconds.
     var RELEASE_HEIGHT = 172, RELEASE_SIDE = 40;
 
     // Trace (427-441): one release as a line through its angle at 0 ms,

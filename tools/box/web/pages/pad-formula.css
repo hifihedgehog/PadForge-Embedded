@@ -47,12 +47,12 @@
    ember, EmberTheme.cs 105). WPF's text view stands 2 inside the padding
    on each side, room for the bidi caret (TextBoxView.cs 35-36,
    CaretElement.cs 1170), so the text starts 8 + 2 in. The line of 1 is a
-   hairline (web/README.md). The foot of 2 is a second Border laid over
-   the line's foot (TextBox.xaml 84-98), and WPF rounds both to whole
-   device pixels (Border.cs 259-263 and 410-412, UIElement.cs 1079-1101).
-   Here the border's own foot takes the accent and a shadow inside it
-   adds the rest of the 2. This is the page's copy of the TextBox until
-   the shared one lands. */
+   hairline (--Hairline, shell/shell.css). The foot of 2 is a second
+   Border laid over the line's foot (TextBox.xaml 84-98), and WPF rounds
+   both to whole device pixels (Border.cs 259-263 and 410-412,
+   UIElement.cs 1079-1101). Here the border's own foot takes the accent
+   and a shadow inside it adds the rest of the 2. This is this page's own
+   copy of the TextBox. */
 .pf-formula .pf-box {
     flex: 1 1 auto;
     min-width: 0;

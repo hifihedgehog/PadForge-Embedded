@@ -10,13 +10,12 @@
 // GitHub_Click, and Release Notes and Check for Updates the Settings view
 // model's commands. The box hands each address it opens to this page, which
 // opens it in a new tab with no opener and no referrer (openOnPage in
-// shell/shell.js). Check for Updates
-// shows while the box has an update address, the root's HasUpdateAddress,
-// since PadForge's update controller runs only then (model BoxUpdate.cs,
-// HasFeed). It takes no press while a check or a download runs, as its
-// command cannot run then (IsUpdateBusy, SettingsViewModel.cs 1219-1230 and
-// 1248-1251). PadForge's mark (79-81) and its Overview card (143-156) are
-// left out.
+// shell/shell.js). Check for Updates shows while the box has an update
+// address, the root's HasUpdateAddress, since PadForge's update controller
+// runs only then (model/BoxUpdate.cs, HasFeed). It takes no press while a
+// check or a download runs, as its command cannot run then (IsUpdateBusy,
+// SettingsViewModel.cs 1219-1230 and 1248-1251). PadForge's mark (79-81)
+// and its Overview card (143-156) are left out.
 //
 // Where the state comes from:
 //   The version is the box's Settings model (data/model.js), as MainWindow
@@ -26,7 +25,7 @@
 //   line, AboutSubLine, and IsUpdateAvailable, which turns it ember
 //   (91-99), come from the same model, and the line is the subtitle alone
 //   until the box has sent it.
-//   The credits are the entries of /notices.html, the page's one record of
+//   The credits are the entries of /notices.html, the box's one record of
 //   them. Each <h2> there is a credit: its text the name, the first <p>
 //   after it the description, and its data-license the chip's words, with
 //   no chip where it has none. The page fetches the file when it shows,
@@ -207,8 +206,8 @@
         return settings && settings.$id !== undefined ? settings : null;
     }
 
-    // Whether the box runs a call or command on the object:
-    // it names each in the object's $commands.
+    // Whether the box runs a call or command on the object: it names each
+    // in the object's $commands.
     function offers(obj, call) {
         return !!obj && Array.isArray(obj.$commands) && obj.$commands.indexOf(call) >= 0;
     }

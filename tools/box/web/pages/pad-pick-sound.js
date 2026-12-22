@@ -2,20 +2,18 @@
 // PickSoundDialog.xaml.cs, bb59658c8) as the box holds it open for a pad,
 // and the computer's file picker behind the Play Sound step's Browse...
 // (PadPage.xaml 15576-15577, PadPage.xaml.cs 2943-3032). The box runs
-// PadForge's handlers (model/PageRoot.PickSound.cs).
-// BrowseSoundFile_Click on the pad opens the window when an added package
-// lists a sound, and the pad's PickSoundDialog then holds it until it
-// closes, when it goes back to null (model/PickSound.cs). The page draws the
-// window from the members the box sends and sends each click as a call
-// with the row the page picked.
+// PadForge's handlers (model/PageRoot.PickSound.cs). BrowseSoundFile_Click
+// on the pad opens the window when an added package lists a sound, and the
+// pad's PickSoundDialog then holds it until it closes, when it goes back to
+// null (model/PickSound.cs). The page draws the window from the members the
+// box sends and sends each click as a call with the row the page picked.
 //
 // Where PadForge opens its file dialog, the page opens the computer's file
 // picker in the same press and posts the file to /transfer/ marked for an
-// open dialog, and the box answers the dialog with it.
-// PadForge closes the window before its file dialog opens. Here
-// the window stays drawn under the picker until the box closes it: Browse
-// Files sends its call once the file has reached the box, or once the
-// picker was closed without one.
+// open dialog, and the box answers the dialog with it. PadForge closes the
+// window before its file dialog opens. Here the window stays drawn under
+// the picker until the box closes it: Browse Files sends its call once the
+// file has reached the box, or once the picker was closed without one.
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, as it draws the
 // profile's dialogs. While the window is open the box refuses every set and

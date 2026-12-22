@@ -98,7 +98,7 @@
    ActivityBarOver (PadPage.xaml 256-268) has no track and lies over
    another bar, its indicator where that bar's is. The line and the
    indicator's margin of 1 are both laid out on whole device pixels, so
-   both are a hairline (web/README.md, Hairlines). */
+   both are a hairline (--Hairline, shell/shell.css). */
 .rumble-section .activity-bar { position: relative; box-sizing: border-box; height: 6px; border-radius: 3px; }
 .rumble-section .activity-bar:not(.over) { border: var(--Hairline) solid var(--SteelLineSoftBrush); background: var(--SteelFieldBrush); }
 .rumble-section .activity-fill {
@@ -124,8 +124,8 @@
    line (#12FFFFFF, 70 and 552), corners 1.5,
    the indicator 1 in with corners 2 in EmberHotBrush. The row stands 4
    under the one over it and has no least height. The track's line and
-   the margins of 1 are laid out on whole device pixels, a hairline each
-   (web/README.md, Hairlines). */
+   the margins of 1 are laid out on whole device pixels, a hairline
+   each. */
 .rumble-section .level-row { margin-top: 4px; }
 .rumble-section .level-bar { position: relative; box-sizing: border-box; height: 10px; --MaxWidth: 280px; }
 .rumble-section .level-bar::before {

@@ -106,7 +106,7 @@
     // VirtualControllerType by name, and the shell's names for the icons.
     var TYPE_KEYS = { Xbox: "xbox", PlayStation: "playstation", Nintendo: "nintendo", Extended: "extended",
         KeyboardMouse: "keyboardmouse", Midi: "midi", Vr: "vr" };
-    // SlotControllerTypes holds the enum's number (vmcheck SHAPES.md).
+    // SlotControllerTypes holds the enum's number.
     var TYPE_BY_NUMBER = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
 
     function typeName(t) {
@@ -191,17 +191,10 @@
     // offers, since the box leaves some of PadForge's fifteen out.
     //
     // The tiles of the seven extras the box's Extras page leaves out are left
-    // out here too, for the same reasons. Game Mods (1498-1503) under the
-    // rule that a feature that needs a game or the PC stays
-    // off the page.
-    // The Crosshair (1526-1530) and the Magnifier (1531-1536) under
-    // the same rule, since both sit over the PC's screen (PadForge's Crosshair and
-    // Magnifier). The Overlays (1504-1508), the Touchpad
-    // Overlay (1509-1514), the Touch Controller (1515-1520) and the Screen
-    // Overlay (1521-1525) under the rule that what draws
-    // over the game on the PC's screen stays off the headless box.
-    // extras.js draws none of the
-    // seven.
+    // out here too, for the reasons extras.js gives at EXTRAS: Game Mods
+    // (1498-1503), the Overlays (1504-1508), the Touchpad Overlay
+    // (1509-1514), the Touch Controller (1515-1520), the Screen Overlay
+    // (1521-1525), the Crosshair (1526-1530) and the Magnifier (1531-1536).
     function extrasOf(engine) {
         var catalog = S.extrasOffered ? S.extrasOffered() : [];
         var on = catalog.filter(function (x) { return engine[x.on] === true; });
@@ -1664,10 +1657,9 @@
 
     // The stage chips (StageChipTemplate). The stick and the trigger are
     // PadForge's Zacksly shapes. Gyro and lighting take PadForge's own line
-    // icons of the controller page's Motion and Lights sections, which the
-    // PadForge font's glyphs name. Touchpad and audio take the Fluent icons
-    // that stand in for their Segoe MDL2 Assets glyphs, EFA5 and E767
-    // (InputService.cs 4698-4705).
+    // icons of the controller page's Motion and Lights sections. Touchpad
+    // and audio take the Fluent icons that stand in for their Segoe MDL2
+    // Assets glyphs, EFA5 and E767 (InputService.cs 4698-4705).
     function chips(slot) {
         var row = h("div", "home-chips");
         slot.stages.forEach(function (st, i) {

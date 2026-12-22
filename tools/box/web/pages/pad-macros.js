@@ -14,11 +14,10 @@
 // (16204-16361) are whenBlock and moreFold. The menus' part ports its
 // list (13549-13591) and the menu editor's head, its Opens and Cells
 // blocks (16456-17086) and its More fold (17156-17373), whose own left-out
-// rows menuMore names. Left out on the box,
-// since the on-screen keyboard is a window on the
-// PC's screen: the menu editor's
-// Keyboard block (17087-17155) and the template of its control rows,
-// KeyboardControlRowTemplate (16393-16433), which only that block uses.
+// rows menuMore names. Left out, since the on-screen keyboard is a window
+// on the PC's screen: the menu editor's Keyboard block (17087-17155) and
+// the template of its control rows, KeyboardControlRowTemplate
+// (16393-16433), which only that block uses.
 //
 // Copy, Paste and Copy From are the list's More (13500-13516), and Copy is
 // in the head's More too (13656). The box runs MainWindow's handlers for
@@ -862,14 +861,11 @@
     // IconPackages: Add Package... takes PadForge's icon packages first
     // (FileDialog_IconPackageFilter_Format, Strings.resx 3638) and Create
     // Package... pictures (KeyboardScreen_PictureFilter, 6089), and a row's
-    // glyph is EB9F at 13, Image24 at 15.16. The box decodes no picture
-    // file, so a package's icons show on no cell yet.
-    // The list stays, as the box keeps,
-    // lists and makes the packages themselves. The description's last
-    // sentence, which tells the user to keep packages next to PadForge.exe
-    // to stay portable (Strings.resx 4425), is left out on the box,
-    // since the box keeps every package
-    // beside its own program itself.
+    // glyph is EB9F at 13, Image24 at 15.16. The box keeps, lists and makes
+    // the packages itself. The description's last sentence, which tells the
+    // user to keep packages next to PadForge.exe to stay portable
+    // (Strings.resx 4425), is left out, since the box keeps every package
+    // beside its own program.
     function iconPackagesBlock(src, pad, column) {
         var block = el("div", "icon-packages-block", null, column);
         var foldList = el("div", "fold-list", null, block);
@@ -1214,8 +1210,9 @@
 
     // A ComboBox whose ComboBoxItems the markup lists, in its order and
     // words, each with its Tag as the value SelectedValue writes, or by
-    // position where SelectedIndex is bound (byIndex). The shared ComboBox
-    // draws no item's tooltip yet, so tip rides on the option alone.
+    // position where SelectedIndex is bound (byIndex). tip goes on the
+    // option, and the shared ComboBox gives it to the item in the open
+    // list.
     function itemsCombo(src, obj, prop, items, o) {
         var select = K.comboBox(src, obj, prop, items, o);
         items.forEach(function (it, i) { if (it.tip) select.options[i].title = it.tip; });
@@ -1480,12 +1477,10 @@
     }
 
     // MenuOpensBlock (16511-16887): an EditorBlock headed Opens, its rows
-    // in the markup's order. Left out on the box,
-    // since the on-screen keyboard is a window on the
-    // PC's screen: the Keyboard style,
-    // and the rows only it shows, Keyboard Layout with its reset and its
-    // description (16540-16559) and Open for Text Boxes with its reset
-    // (16636-16642).
+    // in the markup's order. Left out, since the on-screen keyboard is a
+    // window on the PC's screen: the Keyboard style, and the rows only it
+    // shows, Keyboard Layout with its reset and its description
+    // (16540-16559) and Open for Text Boxes with its reset (16636-16642).
     function menuOpens(es, pad, menu) {
         var block = h("div", "macros-block menus-opens");
         el("div", "macros-block-head", SW.Menu_Opens_Header, block);
@@ -1856,11 +1851,10 @@
         fsrc.watch(cell, "IconName", iconName);
         icon.appendChild(settingResetPart(fsrc, cell, "IconName", SW.Menu_Cell_Icon));
 
-        // Icon Size and its reset (16985-17003) are left out under the
-        // box's rule against windows of the PC: the size scales the
-        // cell's icon on the menu overlay, a window on the PC's screen
-        // (Views/MenuOverlayWindow.xaml.cs 382, 394 and 482, PadForge's
-        // Menu Overlay), and nothing else reads it.
+        // Icon Size and its reset (16985-17003) are left out: the size
+        // scales the cell's icon on the menu overlay, a window on the
+        // PC's screen (Views/MenuOverlayWindow.xaml.cs 382, 394 and 482),
+        // and nothing else reads it.
         return { node: node, src: fsrc };
     }
 
@@ -2265,18 +2259,16 @@
     //
     // Screen Position X and Y, Size and Opacity (17336-17371) and Reset
     // Menu Geometry on Menu Overlay's head (17328), which sets them and
-    // ShowLabels (ViewModels/MenuEditorItem.cs 1433-1441), are left out
-    // on the box, since what draws over the game on the
-    // PC's screen stays off the headless box. PadForge
-    // reads the four only to place, size and fade windows on the PC's
-    // screen, the menu's (Views/MenuOverlayWindow.xaml.cs 80, 144, 225,
-    // 360 and 583) and a keyboard menu's on-screen keyboard
-    // (OnScreenKeyboardWindow.xaml.cs 165, 168 and 751). That undoes item
-    // 10 of the earlier choices. The head's
-    // tooltip is enabled only on a keyboard menu (17326-17327), a style
-    // the page leaves out. Show Labels stays, since it reaches the web
-    // controller's Web Menus (Services/WebMenusService.cs 182), and it
-    // shows on every menu the page draws, since IsCellMenu is !IsKeyboard
+    // ShowLabels (ViewModels/MenuEditorItem.cs 1433-1441), are left out.
+    // PadForge reads the four only to place, size and fade windows on the
+    // PC's screen, the menu's (Views/MenuOverlayWindow.xaml.cs 80, 144,
+    // 225, 360 and 583) and a keyboard menu's on-screen keyboard
+    // (OnScreenKeyboardWindow.xaml.cs 165, 168 and 751), which the box
+    // does not draw. The head's tooltip is enabled only on a keyboard
+    // menu (17326-17327), a style the page leaves out. Show Labels stays,
+    // since it reaches the web controller's Web Menus
+    // (Services/WebMenusService.cs 182), and it shows on every menu the
+    // page draws, since IsCellMenu is !IsKeyboard
     // (MenuEditorItem.Keyboard.cs 57).
     function menuMore(es, pad, menu) {
         var more = K.moreRow("Pad.Menus.More", SW.Common_More, "", true);
@@ -2449,9 +2441,9 @@
     // with the picked choice, so the picker works while the macro lists it
     // among its $commands. On the closed picker Down, Up, Home and End
     // open the list (3349-3362), and no typed character searches, Space
-    // included, as text search is off (13736). The shared ComboBox draws no
-    // group heads yet. The list does not offer the inputs the page leaves
-    // out (padforge.pad.leftOutInput in pages/pad.js).
+    // included, as text search is off (13736). The shared ComboBox draws
+    // each group's name over its items. The list does not offer the inputs
+    // the page leaves out (padforge.pad.leftOutInput in pages/pad.js).
     function addFromList(es, pad, macro, after) {
         var grid = h("span", "macros-addlist");
         var select = el("select", "macros-addlist-combo", null, grid);
@@ -2646,7 +2638,7 @@
 
     // An icon button of a variable's row: EmberIconButtonHot (App.xaml
     // 666-706 and 798-800), 4 before it, its MDL2 glyph in the tertiary
-    // text drawn by the stand-in web/README.md names for it.
+    // text drawn by its Fluent stand-in.
     function iconButton(src, obj, command, arg, tip, symbol, size) {
         var b = h("button", "ui-button icon icon-hot macros-var-icon");
         b.type = "button";
@@ -2706,7 +2698,7 @@
         }
         // Game telemetry (14135-14144): TelemetryChannelOptions.Items is a
         // static list and TelemetryOption a member, neither of which the
-        // box sends yet, so the picker has no items and no pick.
+        // box sends, so the picker has no items and no pick.
         only("GameTelemetry", [
             listCombo(src, v, "TelemetryOption", v, "TelemetryChannelOptions", "Display", "Value", { minWidth: 220, label: SW.Macro_GameTelemetry, cls: "macros-var-pick" }),
             varReset("TelemetryChannel", SW.Macro_GameTelemetry)
@@ -2945,7 +2937,7 @@
         // the macro's RecordTriggerCommand, which turns IsRecordingTrigger
         // over and asks MainWindow's handler to start or stop the
         // recorder (2801-2807, MainWindow.xaml.cs 7959-7970), which the box
-        // runs (lines.json, MainWindow.Services.cs). The
+        // runs (model/lines.json, MainWindow.Services.cs). The
         // recorder takes the inputs the slot's devices make while it runs.
         var record = recordButton(es, macro, macro, "RecordTriggerIcon", "RecordTriggerButtonText", "RecordTriggerCommand");
         record.classList.add("macros-record");

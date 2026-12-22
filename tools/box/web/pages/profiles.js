@@ -8,14 +8,12 @@
 // Profiles dialog, which pages/profiles-get.js draws. A profile file
 // dropped on the cards imports.
 //
-// Left out under the rule that the page leaves out what
-// cannot apply on a box: switching profiles by the
-// game in front on the PC, which a box cannot see.
-// That takes the Automatic Switching card with
-// its In front now line, the cards' game line and the Profile dialog's
-// Games That Load It. A profile's games stay in its saved settings, so one
-// brought from PadForge on Windows keeps them. A shortcut's actions leave
-// out Show or Hide PadForge, since the box has no window.
+// Left out: switching profiles by the game in front on the PC, which a box
+// cannot see. That takes the Automatic Switching card with its In front
+// now line, the cards' game line and the Profile dialog's Games That Load
+// It. A profile's games stay in its saved settings, so one brought from
+// PadForge on Windows keeps them. A shortcut's actions leave out Show or
+// Hide PadForge, since the box has no window.
 (function (global) {
     "use strict";
 
@@ -196,10 +194,8 @@
     // OnDeleteProfile (MainWindow.xaml.cs 7081-7105): the question names
     // the profile. The line under it is the one PadForge gives a profile
     // with no games. The auto-switch rule it names for one with games is
-    // left out under the rule that the page leaves out
-    // what cannot apply on a box.
-    // Then DeleteProfileCommand on the card's
-    // item.
+    // left out, since a box cannot see which game is in front on the PC.
+    // Then DeleteProfileCommand on the card's item.
     function confirmDelete(item) {
         confirm(fmt(W.Profiles_DeleteConfirmTitle_Format, str(item.Name)),
             W.Profiles_DeleteConfirmNoGames,
@@ -212,10 +208,8 @@
     // Here as the question, the profile named in the line under it, and
     // Replace. Then SaveSetupHereCommand on the card's item. The line keeps
     // its first sentence, cut where it ends: "Its name and its games stay."
-    // is left out under the rule that the page leaves out
-    // what cannot apply on a box,
-    // since the page no longer shows a
-    // profile's games. The box still keeps them.
+    // is left out, since the page shows no profile's games. The box still
+    // keeps them.
     function confirmSaveHere(item) {
         confirm(W.Profiles_SaveHere, fmt(firstSentence(W.Profiles_SaveHereConfirm_Format), str(item.Name)),
             W.Profiles_SaveHereConfirm_Action).then(function (yes) {
@@ -438,7 +432,7 @@
     // (ProfileMenu_Click, ProfilesPage.xaml.cs 133-147), and Save Here and
     // Delete ask first (MainWindow.xaml.cs 7081-7151). On the box, Export
     // is the call ExportProfile, which hands the page the file
-    // (PageRoot.Profiles.cs, Transfer).
+    // (model/PageRoot.Profiles.cs).
     function menuItems(item) {
         var edit = item.CanEdit === true;
         return [
@@ -734,8 +728,8 @@
         c.builtIn = el("span", "pr-tag", W.Profiles_BuiltIn, nameLine);
 
         // The game line (447-475), No game set or the games that load the
-        // profile, is left out under the rule that the page
-        // leaves out what cannot apply on a box.
+        // profile, is left out, since the box does not switch profiles by
+        // the game in front.
 
         // No controllers (479-482), where a profile with some shows them at
         // the card's end.
@@ -844,15 +838,13 @@
     // window opens over the whole main window, so the page follows it from
     // the time it loads.
     //
-    // Left out: the custom rate box's clear
-    // button (wpfui NumberBox.xaml 110-126).
+    // Left out: the custom rate box's clear button (wpfui NumberBox.xaml
+    // 110-126).
     //
-    // Left out under the rule that the page leaves out
-    // what cannot apply on a box: Games That Load It
-    // (41-53), the games whose program in front on the PC loads the
-    // profile, with its chips,
-    // Add a Running Game and Browse. Save sends the games the dialog
-    // opened with, so the profile keeps them.
+    // Left out, since a box cannot see the PC's programs: Games That Load
+    // It (41-53), the games whose program in front on the PC loads the
+    // profile, with its chips, Add a Running Game and Browse. Save sends
+    // the games the dialog opened with, so the profile keeps them.
 
     var dlg = null;          // the open dialog's view
     var dlgSettings = null;  // the Settings model it hangs from
@@ -1310,7 +1302,7 @@
     // The windows on the page, bottom to top, what their mounts turned off,
     // and where the focus was on the page as the first one opened. A window
     // the box raises carries the rank of its place in the box's Refuses
-    // (PageRoot.Profiles.cs): Remote Link's pairing dialog 5,
+    // (model/PageRoot.Profiles.cs): Remote Link's pairing dialog 5,
     // its password dialog 4, a Bluetooth request 3 and the Pair dialog 2,
     // over the icon picker's 1 (mountLayer). Every other window is 0.
     // While several are up the box answers only the highest, so that one
@@ -1708,11 +1700,9 @@
 
     // The line under the dialog's title as the box sets it
     // (ProfileDialog.xaml 10, ProfileDialog.xaml.cs 90 and 183), less its
-    // sentence about games in front, which is left out under the rule of
-    // that the page leaves out what cannot apply on a box,
-    // (Auto-switch on app focus). Edit's
-    // line is that sentence alone and goes whole. New's and Save As's keep
-    // their first sentence.
+    // sentence about games in front, which is left out, since a box cannot
+    // see them. Edit's line is that sentence alone and goes whole. New's
+    // and Save As's keep their first sentence.
     function dialogSubtitle(text) {
         if (text === W.ProfileDialog_EditDescription) return "";
         if (text === W.ProfileDialog_NewDescription || text === W.ProfileDialog_SaveAsDescription) return firstSentence(text);
@@ -1921,8 +1911,8 @@
     // line under its title, its rows and the row picked on open
     // (model/CopyFrom.cs). The page picks a row as DeviceList does, and
     // Copy, a double click or Cancel goes to the box with the picked row's
-    // index. The box then closes it. The list
-    // scrolls by pixels, where PadForge's scrolls by whole rows.
+    // index. The box then closes it. The list scrolls by pixels, where
+    // PadForge's scrolls by whole rows.
 
     var cf = null;   // the open Copy From's view
 
@@ -2687,8 +2677,7 @@
     // name, as the box and the open list show an item through
     // select.boxItemView, controls/controls.js), opened (the call that
     // makes the list again as it opens, DropDownOpened), leftOut (true for
-    // an item that cannot apply on a box, which the list leaves
-    // out) }.
+    // an item the list leaves out) }.
     function listPicker(Kit, src, obj, prop, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -2798,9 +2787,8 @@
         var main = root && root.Main, s = main && main.Settings;
         var src = ways.src = new Kit.Source();
         // Automatic Switching (585-634), with its In front now line, is left
-        // out under the rule that the page leaves out what
-        // cannot apply on a box: it switches by the game
-        // in front on the PC.
+        // out: it switches by the game in front on the PC, which a box
+        // cannot see.
         if (s && s.$id !== undefined) box.appendChild(shortcutsCard(Kit, src, s));
         // External Control works through Automation, so it shows only where
         // the box offers outside programs (S.outsidePrograms).
@@ -2912,9 +2900,9 @@
 
     // Hands the box one dropped file: its bytes go to /transfer/ under its
     // name, and the token the box answers with goes to ImportDroppedFiles
-    // on root.ProfilesPage, which runs PadForge's drop lines on it.
-    // A file the box refuses, or one that does
-    // not reach it, is left out with no word, as PadForge has none for it.
+    // on root.ProfilesPage, which runs PadForge's drop lines on it. A file
+    // the box refuses, or one that does not reach it, is left out with no
+    // word, as PadForge has none for it.
     function upload(file) {
         return fetch("/transfer/", {
             method: "POST",

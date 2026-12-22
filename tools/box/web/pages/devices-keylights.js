@@ -3,11 +3,10 @@
 // Devices page opens for a device whose lighting knows its key lights
 // (DevicesPage.xaml 2787-2789, pages/devices.js). The box runs the dialog's
 // own lines and its view model, and holds the dialog as the Devices view
-// model's MapKeyLightsDialog until it closes (model/MapKeyLights.cs on
-// the box). The page draws the dialog from the members the box sends,
-// draws its key picture with pages/key-lights.js, and sends each press as
-// a call. PadForge lights one key light white
-// over black at a time, and the key pressed next names it.
+// model's MapKeyLightsDialog until it closes (model/MapKeyLights.cs). The
+// page draws the dialog from the members the box sends, draws its key picture
+// with pages/key-lights.js, and sends each press as a call. PadForge lights
+// one key light white over black at a time, and the key pressed next names it.
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, 820 wide
 // (MapKeyLightsDialog.xaml 8), with no X.
@@ -150,9 +149,8 @@
     // dialog's kind, PadForge Key Lights files (FileDialog_KeyLightsFilter,
     // Strings.resx 3643), then the file to the box at /transfer/ marked for
     // an open dialog, and its token to ImportButton_Click, which reads it as
-    // the file the picker chose. WPF's file dialog
-    // holds the window until it closes, so a second press waits for the
-    // first file to reach the box.
+    // the file the picker chose. WPF's file dialog holds the window until it
+    // closes, so a second press waits for the first file to reach the box.
     function importFile(v) {
         if (shown !== v || v.uploading || !v.src.has(v.obj, "ImportButton_Click")) return;
         var input = h("input");
