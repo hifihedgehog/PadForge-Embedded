@@ -34,9 +34,12 @@
 // - From a Steam Game with Community Configs off says so and offers the
 //   switch, which turns the setting on and puts the focus in the search box.
 //   Enter there searches and leaves the builder open. With a query in the
-//   run's settings, as --set '{"query": "..."}', the search lists games, Enter
-//   on one leaves the builder open and gets its picture, its name goes into
-//   the name box, and its logo's switch changes the picture's logo alone.
+//   run's settings, as --set '{"query": "..."}', a search for a word of no
+//   game says so, the search lists games, Enter on one leaves the builder
+//   open and gets its picture, its name goes into the name box, and its
+//   logo's switch changes the picture's logo alone. Page Down, Space and Home
+//   pick rows of the list, and of three games picked in a row the last one's
+//   picture and name stand.
 //
 // The clean-up cancels a builder still open, takes the file's tile off the
 // list and puts back the theme, the group and Community Configs. The file
@@ -76,11 +79,13 @@
         ShowLogo: "Show the Game" + APOS + "s Logo", // 1137
         Match: "Match the Picture", // 1139
         MatchTip: "Takes the four colors from the picture.", // 1140
+        Fetching: "Getting the picture from Steam" + HAND, // 1131
         Failed: "PadForge can" + APOS + "t read that file as a picture.", // 1151
         ConfigsLine: "PadForge connects to Steam" + APOS + "s servers only when you search, open a config, check imported configs for updates or get a game" + APOS + "s picture. No telemetry, no Steam account.", // 4939
         Enable: "Enable Community Configs", // 4956
         Search: "Search Games", // 4957
         Games: "Games", // 4958
+        NoGames: "No games found on the Steam store.", // 4959
         Searching: "Searching Steam" + HAND // 4960
     };
 
@@ -623,14 +628,25 @@
         check(heard.got.map(function (h) { return h.command; }).join() === "GameSearchBox_KeyDown", "Enter in the search box sent " + heard.got.map(function (h) { return h.command; }).join());
         out.notes.push("From a Steam Game with Community Configs off showed its line and its switch, the switch turned it on, read on a fresh connection, with the focus in the search box, and Enter there left the builder open");
 
-        var query = str(args.query).trim(), reached = false, logoSeen = false;
+        var query = str(args.query).trim(), reached = false, logoSeen = false, keyed = false, none = false;
+        // What the status shows, each time it changes.
+        var said = [], watcher = new MutationObserver(function () { if (!p.status.hidden) said.push(p.status.textContent); });
+        watcher.observe(p.status, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+        async function searchFor(words) {
+            said.length = 0;
+            p.search.focus();
+            p.search.value = words;
+            p.search.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: words }));
+            await B.waitFor(function () { return said.indexOf(W.Searching) >= 0; }, 5000, "the status of the search under way");
+            await B.waitFor(function () { return d.GameStatusText !== W.Searching; }, 40000, "the search's end");
+        }
         if (query) {
             B.step("the search");
-            p.search.focus();
-            p.search.value = query;
-            p.search.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: query }));
-            await B.waitFor(function () { return d.GameStatusText === W.Searching || d.GameListVisible === true; }, 5000, "the search under way");
-            await B.waitFor(function () { return d.GameStatusText !== W.Searching; }, 40000, "the search's end");
+            await searchFor("zqxjkvzqxjkv");
+            none = d.GameStatusText === W.NoGames;
+            if (none) await until(function () { check(!seen(p.games) && seen(p.status) && p.status.textContent === W.NoGames, "the page says otherwise"); }, 5000, "a search that finds no game");
+            out.notes.push("the search for a word of no game ended with " + JSON.stringify(d.GameStatusText));
+            await searchFor(query);
             var found = list(d.GameListItems).length;
             reached = d.GameListVisible === true && found > 0;
             if (!reached) out.notes.push("the search ended with " + JSON.stringify(d.GameStatusText) + " and " + found + " games");
@@ -646,6 +662,7 @@
             check(rows.every(function (w) { return Math.abs(box(w).height - 40) <= 0.6; }), "a game's row is not 40 tall");
             out.notes.push("the search listed " + found + " games");
             heard.got.length = 0;
+            said.length = 0;
             var picked = -1;
             for (var n = 0; n < rows.length && n < 6 && picked < 0; n++) {
                 await B.press(rows[n], "Enter", "a game's row");
@@ -659,6 +676,7 @@
             check(picked >= 0, "no game listed gave a picture");
             logoSeen = d.LogoRowVisible === true;
             await stands(o, { none: true, match: true, panel: true, frame: true, place: true, logo: logoSeen }, "the game's picture");
+            check(said.indexOf(W.Fetching) >= 0, "the status under the fetch said " + JSON.stringify(said));
             await until(function () { check(d.GameStatusVisible === false && !seen(p.status), "the status still shows"); }, 5000, "the game's picture");
             await until(function () { check(d.NameBoxText === d.GameListItems[picked].slice(0, 80) && p.name.value === d.NameBoxText, "the name is another"); }, 5000, "the game's name");
             var game = await until(function () {
@@ -690,7 +708,30 @@
                 }, 12000, "the picture with its logo again");
                 out.notes.push("the logo's switch changed " + parted.n + " pixels, all inside " + [parted.left, parted.top, parted.right, parted.bottom].join(" ") + ", and its reset put every one back");
             }
+            if (picked === 0 && rows.length > 4) {
+                B.step("the list's keys");
+                rows = qa(".tb-game-row", p.games);
+                await B.press(rows[0], "PageDown", "the first game's row");
+                await B.waitFor(function () { return d.GameListSelectedIndex === 3 && document.activeElement === rows[3]; }, 5000, "Page Down on the first game");
+                rows[1].focus();
+                await B.press(rows[1], " ", "the second game's row");
+                await B.waitFor(function () { return d.GameListSelectedIndex === 1; }, 5000, "Space on the second game");
+                await B.press(rows[1], "Home", "the second game's row");
+                await B.waitFor(function () { return d.GameListSelectedIndex === 0 && document.activeElement === rows[0]; }, 5000, "Home");
+                await until(function () {
+                    check(d.GameStatusVisible === false, "the status says " + JSON.stringify(d.GameStatusText));
+                    check(d.NameBoxText === d.GameListItems[0].slice(0, 80) && p.name.value === d.NameBoxText, "the name is another");
+                    check(p.img.getAttribute("src") === str(d.PictureViewSource) && p.img.complete, "the box's picture is not drawn");
+                    same(pixelsOf(p.img), game.px, "after the keys");
+                }, 60000, "the first game's picture again");
+                await B.sleep(4000);
+                check(d.NameBoxText === d.GameListItems[0].slice(0, 80), "a game picked before the last gave its name");
+                same(pixelsOf(p.img), game.px, "4 s after the keys");
+                keyed = true;
+                out.notes.push("Page Down, Space and Home picked games 4, 2 and 1 one after the other, and the last one's picture and name stood 4 s later");
+            }
         }
+        watcher.disconnect();
         heard.stop();
         B.click(p.cancel, W.Cancel);
         await closed("the builder closed after the game's Cancel");
@@ -700,14 +741,14 @@
         rec(53, "From a File opens the computer's file picker for .png, .jpg, .jpeg, .bmp, .gif and .webp, posts the file and sends FromFile_Click. The box draws a banded PNG of 800 by 1200 as ThemePicture.Compose works it out, read pixel by pixel on the page, takes the theme's colors from it, and the page's backdrop draws the same address. A second file starts at 50 and leaves the colors, and one that holds no picture opens PadForge's notice and leaves the picture");
         rec(56, "No Picture is off with no picture and on with one. It sends NoPicture_Click, which clears the picture, its rows and the backdrop and leaves the colors, read on a fresh connection");
         rec(67, "Enable Community Configs sends EnableLookup_Click, which turns the setting on, read on a fresh connection, and shows the search with the focus in its box");
-        rec(72, "Enter in the search box sends GameSearchBox_KeyDown and leaves the builder open" + (reached ? ". A typed query lists Steam's games 350 ms after the last letter" : ""));
+        rec(72, "Enter in the search box sends GameSearchBox_KeyDown and leaves the builder open" + (reached ? ". A typed query lists Steam's games" : ""));
         rec(92, "The dialog draws the box's picture, 2352 by 480, at its width on the theme's ground, and again for each change. Save writes it with every pixel the dialog showed, the theme's tile draws it, and Edit draws the picture the file keeps");
         rec(101, "Position writes PositionSliderValue: 0 shows the picture's top and 100 its foot, read on a fresh connection, the arrow keys move it by 1 and Page Down by 10, and a drag leaves the picture of its last place. A new place just before Cancel leaves the look as it was");
         rec(104, "Position's reset puts back 50, read on a fresh connection, and every pixel of the first picture");
         rec(120, "Match the Picture is off with no picture and on with one. It sends Match_Click, which puts back the four colors the picture gives after a typed Accent and Background, read on a fresh connection, and takes colors from the picture an edited theme's file keeps");
         if (reached) {
-            rec(76, "The games the search found, " + found + " rows of 40. Enter on a row sends GameList_SelectionChanged and leaves the builder open, and the box gets the game's picture from Steam and puts its name into the name box");
-            rec(80, "The status says what the search and the fetch are doing and hides once the picture is here");
+            rec(76, "The games the search found, " + found + " rows of 40. Enter on a row sends GameList_SelectionChanged and leaves the builder open, and the box gets the game's picture from Steam and puts its name into the name box" + (keyed ? ". Page Down, Space and Home pick a row, and of three games picked one after the other the last one's picture and name stand" : ""));
+            rec(80, "The status says that the search and then the fetch is under way" + (none ? ", says that no game was found after a search that finds none," : "") + " and hides once the picture is here");
         } else {
             [76, 80].forEach(function (l) { out.skipped.push({ line: l, why: query ? "the search listed no game" : "the run was given no query" }); });
         }

@@ -292,10 +292,12 @@
     // under the search box, while there are any (505), its rows in a scroll
     // view of its own that never scrolls sideways. A row is DialogListItem,
     // the game's name on one line, cut at its room's end (DisplayMemberPath,
-    // 102). A click picks a row, and so does each arrow key, Home and End as
-    // the focus moves with them, as in WPF's ListBox with one row picked at a
-    // time, and Enter picks the row with the focus (472-480), which Save
-    // never hears. The box gets the picture of the game picked (521-556).
+    // 102). A click picks a row, and so does each arrow key, Home, End, Page
+    // Up and Page Down as the focus moves with them, as in WPF's ListBox with
+    // one row picked at a time (OnKeyDown, ListBox.cs 305-480). Space picks
+    // the row with the focus, and so does Enter (472-480), which Save never
+    // hears. The box gets the picture of the game picked (521-556). The
+    // list's type-ahead search (wpf TextSearch.cs) is not ported.
     function gameList(v, Kit, parent) {
         var d = v.obj, src = v.src, rows = [];
         var box = el("div", "tb-games", null, parent);
@@ -329,17 +331,54 @@
             mark();
         }
         function visible() { box.hidden = d.GameListVisible !== true; }
+        function bring(i) { rows[i].scrollIntoView({ block: "nearest", inline: "nearest" }); }
+        // The last row whole in the list's view going down, or the first
+        // going up (GetFirstItemOnCurrentPage, wpf ItemsControl.cs
+        // 2747-2853).
+        function edge(down) {
+            var view = box.getBoundingClientRect(), last = -1;
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i].getBoundingClientRect();
+                if (r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) continue;
+                if (!down) return i;
+                last = i;
+            }
+            return last;
+        }
+        // Page Up and Page Down (NavigateByPage, ItemsControl.cs 2193-2321),
+        // as the sound list takes them (pages/pad-pick-sound.js).
+        function page(at, down) {
+            bring(at);
+            var to = edge(down), before = box.scrollTop;
+            if (to === at) {
+                box.scrollTop = before + (down ? box.clientHeight : -box.clientHeight);
+                if (box.scrollTop !== before) to = edge(down);
+            }
+            return to < 0 ? at : to;
+        }
+        function goes(key, at) {
+            switch (key) {
+                case "ArrowUp": return at - 1;
+                case "ArrowDown": return at + 1;
+                case "Home": return 0;
+                case "End": return rows.length - 1;
+                case "PageUp": return page(at, false);
+                case "PageDown": return page(at, true);
+                case "Enter": case " ": return at;
+                default: return null;
+            }
+        }
         box.addEventListener("keydown", function (e) {
             if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
             var at = rows.indexOf(document.activeElement);
             if (at < 0) return;
-            var to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 :
-                e.key === "End" ? rows.length - 1 : e.key === "Enter" ? at : null;
+            var to = goes(e.key, at);
             if (to === null) return;
             e.preventDefault();
             e.stopPropagation();
             if (to < 0 || to >= rows.length) return;
-            rows[to].focus();
+            rows[to].focus({ preventScroll: true });
+            bring(to);
             pick(to);
         });
         fill();
