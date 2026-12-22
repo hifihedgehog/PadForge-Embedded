@@ -355,9 +355,15 @@
         out.notes.push("question " + n + ": " + item.Title + " / " + item.From + " / " + items(item.Detail).join(" | "));
         return item;
     }
-    async function answered(what) {
-        await B.waitFor(function () { return items(vm().AutomationRequests).length === 0 && !shows(q(".request-card")) && !card("Waiting for You"); }, 8000, what);
-        need((await freshList(vm(), "AutomationRequests")).length === 0, what + ": a fresh connection still reads a question");
+    // The question asked is off both places here and off the list on a fresh
+    // connection. The program's next one may stand there already.
+    async function answered(asked, what) {
+        function stands(list) { return items(list).some(function (r) { return r.AllowId === asked.AllowId; }); }
+        need(asked.AllowId, what + ": the question has no id");
+        await B.waitFor(function () {
+            return !stands(vm().AutomationRequests) && (items(vm().AutomationRequests).length > 0 || !shows(q(".request-card")) && !card("Waiting for You"));
+        }, 8000, what);
+        need(!stands(await freshList(vm(), "AutomationRequests")), what + ": a fresh connection still reads the question");
     }
 
     async function programs() {
@@ -369,7 +375,7 @@
         // The first: Allow on the card, which takes no focus.
         B.step("the first question");
         var held = document.activeElement;
-        await question(1);
+        var asked = await question(1);
         var card1 = q(".request-card"), at = card1.getBoundingClientRect();
         need(Math.round(at.width) === 384 && Math.round(innerWidth - at.right) === 18 && Math.round(innerHeight - at.bottom) === 22, "the card stands at " + Math.round(at.left) + ", " + Math.round(at.top) + ", " + Math.round(at.width) + " wide");
         need(/^No answer in \d:\d\d counts as no\.$/.test(text(q(".request-time"))), "the card's time reads " + text(q(".request-time")));
@@ -379,24 +385,24 @@
         await picture("card");
         if (args.stop === "card") { out.ok = true; throw { stopped: "card" }; }
         B.click(qa(".request-button", card1)[1], "Allow on the card");
-        await answered("Allow on the card");
+        await answered(asked, "Allow on the card");
         await B.waitFor(function () { return items(vm().AllowedPrograms).length === 1 && qa(".au-row", card("Allowed Programs")).length === 1; }, 8000, "the program allowed");
         need((await freshList(vm(), "AllowedPrograms")).length === 1, "a fresh connection reads no program allowed");
         out.notes.push("allowed: " + vm().AllowedPrograms[0].Name + " / " + vm().AllowedPrograms[0].Line);
 
         // The second: Don't Allow on the page.
         B.step("the second question");
-        await question(2);
+        asked = await question(2);
         B.click(qa(".au-answers button", page())[0], "Don't Allow on the page");
-        await answered("Don't Allow on the page");
+        await answered(asked, "Don't Allow on the page");
         need((await freshList(vm(), "AllowedPrograms")).length === 1, "Don't Allow let the program in");
         out.records.push({ line: 3213, check: "Don't Allow on Waiting for You answers a program's question, which leaves both places, and the program is not on Allowed Programs, read on a fresh connection" });
 
         // The third: Allow on the page.
         B.step("the third question");
-        await question(3);
+        asked = await question(3);
         B.click(qa(".au-answers button", page())[1], "Allow on the page");
-        await answered("Allow on the page");
+        await answered(asked, "Allow on the page");
         await B.waitFor(function () { return items(vm().AllowedPrograms).length === 2; }, 8000, "the third program allowed");
         out.records.push({ line: 3216, check: "Allow on Waiting for You lets the program in, read on a fresh connection as a second row of Allowed Programs" });
 
@@ -483,18 +489,18 @@
         need(landed(profiles().ProfileItems) === 0, "a profile named PadForge Import is on the list already");
         await level(3);
         await turn(true);
-        await question(1);
+        var asked = await question(1);
         B.click(qa(".request-button", q(".request-card"))[1], "Allow on the card");
-        await answered("the program's question");
+        await answered(asked, "the program's question");
         var words = ["File: PadForge Import.pfprofile", "Turns on Head Tracking" + String.fromCharCode(0x2019) + "s UDP input"];
         for (var i = 0; i < 2; i++) {
             B.step("the import's question, answered " + (i ? "Allow" : "Don't Allow"));
-            await question(i + 2);
+            asked = await question(i + 2);
             var lines = qa(".request-detail .request-line", q(".request-card")).map(text);
             words.forEach(function (w) { need(lines.indexOf(w) >= 0, "the card has no line " + w); });
             if (args.stop === "import") { out.ok = true; throw { stopped: "import" }; }
             B.click(qa(".request-button", q(".request-card"))[i], "the card's answer");
-            await answered("the import's question");
+            await answered(asked, "the import's question");
             if (!i) await B.sleep(1500);
             else await B.waitFor(function () { return landed(profiles().ProfileItems) === 1; }, 10000, "the profile to land");
             var read = landed(await freshList(profiles(), "ProfileItems"));
@@ -582,8 +588,10 @@
         out.notes.push("the phone's line: " + said());
 
         B.step("the phone's answer");
-        await B.waitFor(function () { return items(vm().AllowedPrograms).length === 1; }, args.waitMs || 60000, "the program the phone lets in");
-        await answered("the phone's answer");
+        var asked = null;
+        await B.waitFor(function () { asked = asked || items(vm().AutomationRequests)[0]; return items(vm().AllowedPrograms).length === 1; }, args.waitMs || 60000, "the program the phone lets in");
+        if (asked) await answered(asked, "the phone's answer");
+        else out.notes.push("the phone answered before the page heard the question");
         await B.waitFor(function () { return / Last answered /.test(said() || ""); }, 8000, "the phone's line to say when it answered");
         out.notes.push("once it answered: " + said());
 
