@@ -39,9 +39,8 @@
 // row assigns the row's device (MainWindow.xaml.cs 5444-5474), which the
 // shell finds through BoxShell.deviceAt.
 //
-// Left out: the lists' type-ahead search (ListBox's IsTextSearchEnabled),
-// Page Up and Page Down in a list, and the card's line that names the
-// plugin that added a device (1082-1087), since the box runs no plugins.
+// Left out: the lists' type-ahead search (ListBox's IsTextSearchEnabled)
+// and Page Up and Page Down in a list.
 // Since no PC program runs on a box, the card also leaves
 // out its two warnings of a program running on the PC (1098-1109), and
 // the game mod's line and Clear Mod Effects
@@ -1677,6 +1676,7 @@
     // Mod Effects (1127-1131), which shows with it.
     var NOTICES = [
         { on: "row", text: "BlissBoxLine" },                                         // 1080-1081
+        { on: "row", text: "PluginAddedBy" },                                        // 1083-1087
         { on: "row", text: "KeyboardScreenLine" },                                   // 1089-1090
         { on: "row", text: "FalconLine" },                                           // 1092-1093
         { on: "row", text: "AnalogKeyboardLine", warning: true },                    // 1096-1097
@@ -3659,10 +3659,10 @@
     // -- Details (2830-3035) --
 
     // The card of a plugin's device (PluginDeviceCard, 2830-2858) is left
-    // out, since the page leaves out what
-    // cannot apply on a box: it shows for a device a
-    // plugin added, and Plugins are Windows programs PadForge starts on
-    // the PC, of which the box starts none.
+    // out: it holds the settings a plugin declared for its device, and
+    // shows while there are any (2838). The two plugins inside PadForge
+    // declare none for theirs (PluginsController.cs 787-788, 552-555), and
+    // the box starts no other maker's (extras-plugins.js).
     //
     // DetailsCard (2863-3034): a FoldList with no gap under it holding one
     // FoldCard, DetailsFold, named Details and kept open or closed under
