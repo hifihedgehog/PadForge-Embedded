@@ -85,6 +85,23 @@ namespace BoxModel
         /// dwc2.</summary>
         private const int MaxPorts = 7, MaxEndpoints = 7;
 
+        /// <summary>The two ports past the controllers', for the box's own
+        /// keyboard and mouse (BoxInput). They add no room: a device has one
+        /// IN endpoint at least, so MaxEndpoints bounds the devices of all
+        /// the ports together at the bridge's MAX_MEMBERS.</summary>
+        internal const int PairPorts = 2;
+
+        /// <summary>Called when the box's own keyboard and mouse left the port
+        /// for a controller, outside the port's locks (Plug).</summary>
+        internal Action YieldedPort;
+
+        /// <summary>Whether the devices on the port are high-speed ones. False
+        /// with none on it.</summary>
+        internal bool HighSpeed
+        {
+            get { lock (_lock) return _plugs.Count > 0 && _plugs.Values.First().Device.HighSpeed; }
+        }
+
         /// <summary><paramref name="script"/> is gadget-run.sh's path,
         /// <paramref name="trace"/> the bridge's trace file or null, and
         /// <paramref name="line"/> takes each line the bridge and the script
@@ -140,17 +157,25 @@ namespace BoxModel
         /// bridge starts again with every plugged socket, so the computer
         /// sees the composite plugged in again. A device that does not fit
         /// beside them fails the create as a full port does
-        /// (<see cref="Refusal"/>).</summary>
+        /// (<see cref="Refusal"/>), unless it fits without the box's own
+        /// keyboard and mouse. A controller comes first: those two then leave
+        /// in the same start of the bridge (<see cref="YieldedPort"/>).</summary>
         public void Plug(int port, string socketPath, BoxDeviceInfo device)
         {
-            if (port < 0 || port >= MaxPorts)
+            if (port < 0 || port >= MaxPorts + PairPorts)
                 throw new ArgumentOutOfRangeException(nameof(port), port, $"The box has {MaxPorts} USB device ports.");
+            var left = new List<KeyValuePair<int, (string Socket, BoxDeviceInfo Device)>>();
             lock (_ops)
             {
                 lock (_lock)
                 {
                     if (_plugs.ContainsKey(port)) throw new InvalidOperationException("The box's USB device port is plugged in already.");
                     string refusal = Refusal(device, _plugs.Values.Select(v => v.Device).ToList());
+                    if (refusal != null && !device.Yields && _plugs.Values.Any(v => v.Device.Yields))
+                    {
+                        refusal = Refusal(device, _plugs.Values.Select(v => v.Device).Where(d => !d.Yields).ToList());
+                        if (refusal == null) left.AddRange(_plugs.Where(p => p.Value.Device.Yields));
+                    }
                     if (refusal != null)
                         throw new HIDMaestro.HMResourceInUseException(refusal, "the box's USB device port", null);
                 }
@@ -160,6 +185,7 @@ namespace BoxModel
                 StopBridge();
                 lock (_lock)
                 {
+                    foreach (var p in left) _plugs.Remove(p.Key);
                     _plugs[port] = (socketPath, device);
                     _generation++;
                     try
@@ -170,6 +196,7 @@ namespace BoxModel
                     {
                         // The devices that were on the port come back without it.
                         _plugs.Remove(port);
+                        foreach (var p in left) _plugs[p.Key] = p.Value;
                         if (_plugs.Count > 0)
                         {
                             try { StartLocked(); } catch (Exception e) { _line("box-gadget: the bridge could not start: " + e.Message); }
@@ -178,6 +205,7 @@ namespace BoxModel
                     }
                 }
             }
+            if (left.Count > 0) YieldedPort?.Invoke();
         }
 
         /// <summary>Unplugs a device: the bridge stops, and starts again with
@@ -195,24 +223,47 @@ namespace BoxModel
                     // A relayout still waiting was asked for this device.
                     _wanted.Remove(port);
                 }
-                Report("disconnect");
-                StopBridge();
-                string failure = null;
+                StartLeft();
+            }
+        }
+
+        /// <summary>Unplugs the box's own keyboard and mouse together (BoxInput),
+        /// so the devices left start again once.</summary>
+        internal void UnplugPair()
+        {
+            lock (_ops)
+            {
                 lock (_lock)
                 {
-                    if (_plugs.Count == 0) return;
-                    _generation++;
-                    try
-                    {
-                        StartLocked();
-                    }
-                    catch (Exception e)
-                    {
-                        failure = "box-gadget: the bridge could not start: " + e.Message;
-                    }
+                    var pair = _plugs.Where(p => p.Value.Device.Yields).Select(p => p.Key).ToList();
+                    if (pair.Count == 0) return;
+                    foreach (int port in pair) _plugs.Remove(port);
                 }
-                if (failure != null) _line(failure);
+                StartLeft();
             }
+        }
+
+        /// <summary>The bridge stopped, and started again with the devices
+        /// left. Under _ops.</summary>
+        private void StartLeft()
+        {
+            Report("disconnect");
+            StopBridge();
+            string failure = null;
+            lock (_lock)
+            {
+                if (_plugs.Count == 0) return;
+                _generation++;
+                try
+                {
+                    StartLocked();
+                }
+                catch (Exception e)
+                {
+                    failure = "box-gadget: the bridge could not start: " + e.Message;
+                }
+            }
+            if (failure != null) _line(failure);
         }
 
         /// <summary>Why <paramref name="device"/> cannot share the port with
@@ -241,6 +292,9 @@ namespace BoxModel
             string mixed = $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
             bool loopback = OnLoopback();
             int ins = 0, outs = 0;
+            // The first of the box's own two devices joins only where the
+            // second, with its one IN endpoint, fits too.
+            if (device.Yields && !plugged.Any(d => d.Yields)) ins++;
             foreach (var d in plugged.Append(device))
             {
                 byte[] c = d.GamepadAlone ? GamepadInterfaceAlone(d.Configuration) : d.Configuration;

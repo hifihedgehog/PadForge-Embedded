@@ -51,6 +51,7 @@ namespace BoxModel
         readonly Dispatcher _dispatcher;
         readonly AutoResetEvent _wake = new(false);
         readonly PadForge.MainWindowServices _services;
+        readonly BoxInput _input;
 
         /// <summary>Readies the process for PadForge's code. Call it once,
         /// before anything else. Every exception thrown, caught or not, is
@@ -273,6 +274,7 @@ namespace BoxModel
             BoxApex4.Wire();
             _services = new PadForge.MainWindowServices();
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
+            _input = new BoxInput(() => _services._inputService?.Engine, Line);
         }
 
         /// <summary>The display language the box starts under, set before
@@ -296,6 +298,7 @@ namespace BoxModel
         /// thread that reads the port's bridge.</summary>
         void OnLinkDown(int port, string word)
         {
+            if (_input?.OnLinkDown(port) == true) return;
             int pad = PortLink.StopMotors(_services._inputService?.Engine, port);
             s_line("box-gadget: link down on port " + port + " (" + word + "), "
                 + (pad >= 0 ? "pad " + pad + "'s motors set to zero" : "no controller on it"));
@@ -351,11 +354,13 @@ namespace BoxModel
 
         /// <summary>The engine started, and then the give-back of an Apex 4,
         /// which MainWindow runs after it (MainWindow.xaml.cs 2704-2721 and
-        /// 3287).</summary>
+        /// 3287), and the watch for what types or clicks on the computer the
+        /// box plugs into (BoxInput).</summary>
         public void Start()
         {
             _services.Start();
             _services.GiveBackApex4();
+            _input.Start();
         }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
@@ -398,6 +403,7 @@ namespace BoxModel
                 return e;
             }
             Pump(wait, () => close.IsCompleted);
+            _input.Close();
             if (!close.IsCompleted) return new TimeoutException("The close's work ran past " + wait.TotalSeconds + " s.");
             return close.Exception?.InnerException;
         }

@@ -1902,6 +1902,35 @@ EXPORT BOOL GetCursorPos(POINT *point)
     return 0;
 }
 
+/* The pointer moved to a place on the screen, for the macro step Move Mouse
+   to Screen Position (CursorControlService.cs 49-59 and 278-282). The box
+   has no pointer, and the place is on the screen of the computer it plugs
+   into, whose size the box cannot learn, so the call fails as GetCursorPos
+   does. */
+EXPORT BOOL SetCursorPos(int x, int y)
+{
+    (void)x;
+    (void)y;
+    errno = ERROR_ACCESS_DENIED;
+    return 0;
+}
+
+/* Keys and mouse input for this computer's own desktop
+   (InputManager.Step4b.EvaluateMacros.cs 8139-8160 and InputHookManager.cs
+   70-77). The box has no desktop, so none is taken and the count is 0, as
+   when the input is blocked. What a macro or a menu cell sends goes to the
+   computer the box plugs into, through the box's own keyboard and mouse
+   (model/shims/BoxInput.cs), which reads each batch just before this
+   call. */
+EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
+{
+    (void)count;
+    (void)inputs;
+    (void)size;
+    errno = ERROR_ACCESS_DENIED;
+    return 0;
+}
+
 /* ---- user32: message-only windows, their queues, and Raw Input ---- */
 
 /* The Engine reads keyboards and mice through Raw Input (RawInputListener.cs
@@ -9981,13 +10010,13 @@ static BOOL port_write(int fd, const void *buffer, DWORD length, DWORD *count, O
    GetMonitorInfo in two, CreateWindowEx and RegisterClassEx in
    OverlayNative.cs, SystemParametersInfo in OskWindows.cs, PostThreadMessage
    and GetRawInputDeviceInfo in PrecisionTouchpadReader.cs, MapVirtualKeyEx in
-   DirectInputKeys.cs), so
-   each plain name answers as its W form. GetMonitorInfo, SystemParametersInfo,
-   PostThreadMessage, GetRawInputDeviceInfo and MapVirtualKeyEx are declared
-   with the default character set and bind their A forms on Windows. None of
-   those answers
-   carries text but MapVirtualKeyEx's characters, which are ASCII on the US
-   layout and so the same in both forms, and a Raw Input name, which that
+   DirectInputKeys.cs, MapVirtualKey in InputManager.Step4b.EvaluateMacros.cs),
+   so each plain name answers as its W form. GetMonitorInfo,
+   SystemParametersInfo, PostThreadMessage, GetRawInputDeviceInfo,
+   MapVirtualKeyEx and MapVirtualKey are declared with the default character
+   set and bind their A forms on Windows. None of those answers carries text but
+   the characters of MapVirtualKeyEx and MapVirtualKey, which are ASCII on the
+   US layout and so the same in both forms, and a Raw Input name, which that
    reader asks GetRawInputDeviceInfoW for (PrecisionTouchpadReader.cs
    1710-1722). */
 EXPORT HANDLE CreateFile(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
@@ -10053,6 +10082,14 @@ EXPORT BOOL SystemParametersInfo(DWORD action, DWORD param, void *value, DWORD i
 EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, intptr_t lparam)
 {
     return PostThreadMessageW(thread, message, wparam, lparam);
+}
+
+/* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
+   it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
+   8033-8038 and 8122-8127). */
+EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
+{
+    return MapVirtualKeyW(code, type);
 }
 
 /* ---- shell32 ---- */
