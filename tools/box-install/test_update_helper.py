@@ -73,6 +73,14 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=feed_dir, **k)
 
+    def do_GET(self):
+        if self.path.startswith("/away/"):
+            self.send_response(302)
+            self.send_header("Location", "http://feed.example/f" + self.path[5:])
+            self.end_headers()
+            return
+        super().do_GET()
+
     def log_message(self, *a):
         pass
 
@@ -152,6 +160,20 @@ check("a second prepare drops the first", {"first_gone": not os.path.exists(os.p
 check("discard", h.answer({"op": "discard", "id": b["id"]}), {"ok": True})
 check("discarded folder gone", {"gone": not os.path.exists(os.path.join(state, b["id"]))}, {"gone": True})
 check("no leftovers", {"n": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"n": 0})
+own = "http://127.0.0.1:%d" % srv.server_address[1]
+for feed, taken in (("https://api.github.com/repos/o/r", True), (own + "/f", True), ("http://localhost:8099/feed", True),
+                    ("http://feed.example/f", False), ("http://127.0.0.1.feed.example/f", False),
+                    ("http://127.0.0.1@feed.example/f", False), ("HTTP://feed.example/f", False),
+                    ("ftp://feed.example/f", False), ("file:///etc/hostname", False), ("//feed.example/f", False)):
+    with open(address, "w") as f:
+        json.dump({"feed": feed}, f)
+    check("address %s" % feed.replace(own, "http://127.0.0.1:PORT"), {"taken": uh.read_feed(address) != ""}, {"taken": taken})
+with open(address, "w") as f:
+    json.dump({"feed": "http://feed.example/f"}, f)
+check("a plain address elsewhere installs nothing", req(name, sha), {"error": "this box has no update address"})
+with open(address, "w") as f:
+    json.dump({"feed": own + "/away"}, f)
+check("a redirect to a plain address elsewhere", req(name, sha), {"error": "the update address did not answer: ValueError"})
 os.unlink(address)
 check("no address", req(name, sha), {"error": "this box has no update address"})
 srv.shutdown()
