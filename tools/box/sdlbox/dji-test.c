@@ -440,6 +440,17 @@ static void check_usb(void)
     j = SDL_GetGamepadJoystick(g);
     SDL_UpdateJoysticks();
     check(alone(j, 4, 32767, 0), "a held dial shows after the joystick is opened again");
+    /* As a joystick leaves, SDL puts each axis back to the first value it
+       had (SDL_joystick.c, SDL_PrivateJoystickForceRecentering), so the
+       one that is to end with nothing held is opened at rest. */
+    SDL_CloseGamepad(g);
+    fprintf(rc, "set 4 0\n");
+    updates(100);
+    g = SDL_OpenGamepad(id);
+    j = SDL_GetGamepadJoystick(g);
+    updates(20);
+    fprintf(rc, "set 4 660\n");
+    check(UNTIL(alone(j, 4, 32767, 0), 500), "the dial held again");
     time_updates("with the remote connected");
     updates(4000);
     fprintf(rc, "count\n");
@@ -462,10 +473,12 @@ static void check_usb(void)
     check(count_joysticks() == before && !SDL_JoystickConnected(j), "the driver's hint off");
     SDL_CloseGamepad(g);
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_DJI_REMOTE, "1");
-    fprintf(rc, "old 0\nset 0 -660\n");
+    fprintf(rc, "old 0\n");
     check(UNTIL((id = named("DJI RC (RM330)")) != 0, 2000), "and on");
     g = SDL_OpenGamepad(id);
     j = SDL_GetGamepadJoystick(g);
+    updates(20);
+    fprintf(rc, "set 0 -660\n");
     check(UNTIL(SDL_GetJoystickAxis(j, 2) == -32767, 500), "held as it leaves");
     pclose(rc);
     check(UNTIL(!SDL_JoystickConnected(j), 1000) && !SDL_GetJoystickAxis(j, 2) && count_joysticks() == before,
