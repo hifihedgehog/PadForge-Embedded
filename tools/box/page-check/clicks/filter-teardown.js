@@ -19,6 +19,8 @@
 // controller is deleted at the end, whatever happened before. Run it on
 // a board with the settings copied first and put back after, and the test
 // DualSense running. The notes name no device.
+// --set {"device":"none"} makes the controller with no device in place of
+// the DualSense, for a box that has none.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -84,14 +86,16 @@
             return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices);
         }, 20000, "the graph's controllers and devices");
         if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
-        var devs = list(M.root().Devices.Devices).filter(function (r) {
+        // With --set {"device":"none"} the slot holds no device, and its
+        // filter lists PadForge's one entry for any device.
+        var bare = args.device === "none", devs = bare ? [] : list(M.root().Devices.Devices).filter(function (r) {
             return r && r.IsOnline === true && r.IsHiddenFromList !== true && NAMES.indexOf(r.ProductName) >= 0;
         });
         out.notes.push("connected rows by the test DualSense's names: " + devs.length);
-        if (devs.length !== 1) throw new Error(devs.length + " connected rows carry the test DualSense's names, not 1");
+        if (!bare && devs.length !== 1) throw new Error(devs.length + " connected rows carry the test DualSense's names, not 1");
 
         B.step("making the controller");
-        M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(devs[0].InstanceGuid) });
+        M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: bare ? null : String(devs[0].InstanceGuid) });
         await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
         made = S.navItems().map(function (n) { return n.PadIndex; });
         pi = made[0];
