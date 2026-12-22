@@ -550,6 +550,12 @@ public sealed class CatalogRoot
 
     public IReadOnlyList<MacroTypeChoice> Choices =>
         PadForge.ViewModels.MacroTypeCatalog.Choices.Where(c => !PcOnly.Contains(c.Type)).ToList();
+
+    /// <summary>PadForge's whole catalog, in its order. A step can hold a
+    /// type the list above leaves out, as one in settings brought from a PC
+    /// does, and PadForge's picker shows that type's label. The page finds
+    /// the label here and lists the type on that step alone.</summary>
+    public IReadOnlyList<MacroTypeChoice> AllChoices => PadForge.ViewModels.MacroTypeCatalog.Choices;
 }
 
 /// <summary>The Adaptive Trigger Effect step's effects
