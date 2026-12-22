@@ -52,7 +52,7 @@ namespace PadForge
         /// returns (Window.cs 4391-4395 and 4560). WPF's ShowDialog turns off
         /// the program's other windows, so a second cannot open while one is
         /// up, and the box shows none then. The window is visible while it is
-        /// up (Window.cs 383-387), which a save that waited for the game's
+        /// up (Window.cs 386-390), which a save that waited for the game's
         /// look asks (GetProfilesDialog.xaml.cs, SaveCommunity). The panel's
         /// searches and downloads change its controls after their awaits,
         /// where WPF draws the change at its next layout. The page hears of
