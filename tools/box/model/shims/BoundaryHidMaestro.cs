@@ -850,7 +850,6 @@ namespace BoxModel
     public static class BoxPorts
     {
         private static IBoxGadget s_gadget;
-        private static volatile bool s_keyboardMouseByHand;
 
         internal const string NoPortMessage = "The box's USB device port is not set up.";
 
@@ -866,21 +865,16 @@ namespace BoxModel
         /// <summary>Where the import sockets go.</summary>
         public static string SocketDirectory { get; set; } = "/tmp";
 
-        /// <summary>True while a keyboard or mouse identity was picked by
-        /// hand. The box presents one only then.</summary>
-        public static bool KeyboardMouseByHand
-        {
-            get => s_keyboardMouseByHand;
-            set => s_keyboardMouseByHand = value;
-        }
-
-        /// <summary>The box's rules, checked before anything is taken:
-        /// no Valve identity, since Steam runs on the computer the box plugs
-        /// into, and a keyboard or mouse only when picked by hand. A Keyboard
-        /// + Mouse slot's half is one: PadForge sets both halves to Windows
-        /// input until the user picks a device (KbmSlotConfig), and makes the
-        /// half's device under the slot's key, which survives a restart
-        /// (KeyboardMouseVirtualController.IdentityKeyFor).</summary>
+        /// <summary>The box's rules, checked before anything is taken: no
+        /// Valve identity, since Steam runs on the computer the box plugs
+        /// into, and a keyboard or a mouse only as a Keyboard + Mouse slot's
+        /// half. A half presents the model picked for it, or the box's
+        /// default model while none is picked (KbmDefaults.cs), and PadForge
+        /// makes it under the slot's key
+        /// (KeyboardMouseVirtualController.IdentityKeyFor). A keyboard menu's
+        /// own keyboard is made under its menu's key
+        /// (InputManager.OnScreenKeyboard.Output.cs), and stays
+        /// refused.</summary>
         internal static void ThrowIfBoxRefuses(HIDMaestro.HMProfile profile, HIDMaestro.HMProfile presented,
             string identityKey = null)
         {
@@ -888,11 +882,11 @@ namespace BoxModel
             if (profile.VendorId == valve || presented.VendorId == valve)
                 throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
                     "the box presents no Valve identity, since Steam runs on the computer it plugs into.");
-            if (!KeyboardMouseByHand && !IsKeyboardMouseHalf(identityKey)
+            if (!IsKeyboardMouseHalf(identityKey)
                 && (string.Equals(profile.Type, "keyboard", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(profile.Type, "mouse", StringComparison.OrdinalIgnoreCase)))
                 throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
-                    "the box presents a keyboard or mouse only when one is picked by hand.");
+                    "the box presents a keyboard or mouse only for a Keyboard + Mouse controller.");
         }
 
         /// <summary>Whether <paramref name="identityKey"/> is a Keyboard +

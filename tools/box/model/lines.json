@@ -3532,6 +3532,20 @@
     "parts": [
       {
         "first": 1,
+        "last": 1186
+      },
+      {
+        "text": "                // The box presents a model for an empty pick (KbmDefaults.cs).\n                var caps = KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Keyboard(_kbmConfig?.KeyboardDevice));"
+      },
+      {
+        "first": 1188,
+        "last": 1207
+      },
+      {
+        "text": "                var caps = KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Mouse(_kbmConfig?.MouseDevice));"
+      },
+      {
+        "first": 1209,
         "last": 6647
       },
       {
@@ -3565,6 +3579,8 @@
     ],
     "check": {
       "16": "namespace PadForge.ViewModels",
+      "1187": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.KeyboardDevice);",
+      "1208": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.MouseDevice);",
       "6647": "private static bool IsUsbDs4WithAudio(PadForge.Engine.Data.UserDevice ud)",
       "6648": "=> (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) < 0",
       "6649": "&& !PadForge.Common.Input.RemoteLinkOutputRouter.IsPeerPath(ud.DevicePath)",
@@ -3577,6 +3593,74 @@
       "7063": "_resetPointerModeCommand ??= new RelayCommand(() => PointerMode = \"Mouse\");",
       "7089": "PointerMode = \"Mouse\";",
       "10034": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputManager.Step5.VirtualDevices.cs",
+    "source": "PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 547
+      },
+      {
+        "text": "            // A half with nothing picked takes the box's default model\n            // (KbmDefaults.cs): Windows input reaches no computer from the box.\n            return new KbmBuild(cfg.KeyboardEnabled ? BoxModel.KbmDefaults.Keyboard(cfg.KeyboardDevice) : null,\n                cfg.MouseEnabled ? BoxModel.KbmDefaults.Mouse(cfg.MouseDevice) : null);"
+      },
+      {
+        "first": 550,
+        "last": 4485
+      }
+    ],
+    "check": {
+      "544": "internal KbmBuild DesiredKbmBuild(int padIndex)",
+      "547": "if (cfg == null) return default;",
+      "548": "return new KbmBuild(cfg.KeyboardEnabled ? cfg.KeyboardDevice : null,",
+      "549": "cfg.MouseEnabled ? cfg.MouseDevice : null);",
+      "552": "private KbmBuild CaptureKbmBuild(int padIndex) => DesiredKbmBuild(padIndex);",
+      "4485": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "KbmSlotConfig.cs",
+    "source": "PadForge.App/ViewModels/KbmSlotConfig.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 261
+      },
+      {
+        "text": "        // On the box a half with nothing picked is on the default model\n        // (KbmDefaults.cs), so both always are.\n        public bool UsesDevices => true;"
+      },
+      {
+        "first": 263,
+        "last": 276
+      },
+      {
+        "text": "                var caps = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Keyboard(_keyboardDevice));"
+      },
+      {
+        "first": 278,
+        "last": 286
+      },
+      {
+        "text": "            var mouse = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Mouse(_mouseDevice));"
+      },
+      {
+        "first": 288,
+        "last": 613
+      }
+    ],
+    "check": {
+      "177": "public const string WindowsInput = \"\";",
+      "262": "public bool UsesDevices => _keyboardDevice.Length > 0 || _mouseDevice.Length > 0;",
+      "272": "public bool DeviceCanSend(string settingName)",
+      "277": "var caps = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(_keyboardDevice);",
+      "287": "var mouse = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(_mouseDevice);",
+      "613": "}"
     },
     "prefix": "",
     "suffix": ""

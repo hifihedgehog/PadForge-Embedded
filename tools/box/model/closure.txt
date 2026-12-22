@@ -60,7 +60,6 @@ PadForge.App/Common/Input/InputManager.QuietCount.cs
 PadForge.App/Common/Input/InputManager.Step3.SteeringLockFeedback.cs
 PadForge.App/Common/Input/InputManager.MotionRows.cs
 PadForge.App/Common/Input/InputManager.PressureRows.cs
-PadForge.App/ViewModels/KbmSlotConfig.cs
 PadForge.App/ViewModels/MidiSlotConfig.cs
 PadForge.App/Common/Input/Twitch/ChatGamepadPlacement.cs
 PadForge.App/Common/Input/BlissBoxPort.cs
@@ -104,7 +103,6 @@ PadForge.App/Common/Input/WheelCenteringFacts.cs
 PadForge.App/Common/Input/InputManager.cs
 PadForge.App/Common/Input/InputManager.Step1.UpdateDevices.cs
 PadForge.App/Common/Input/InputManager.Step2.UpdateInputStates.cs
-PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs
 PadForge.App/Common/Input/AudioServiceWatch.cs
 PadForge.App/Common/Input/DeviceScanGate.cs
 PadForge.App/Common/Input/FlydigiReprobePolicy.cs

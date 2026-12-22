@@ -144,15 +144,12 @@ public sealed partial class PageRoot
         });
         // A choice on the type bar: ChangeSlotType (4886-4936), which the
         // choice's click runs when it is not the slot's type (5795-5800).
-        // The page's pick is a pick by hand, so the box may present a
-        // keyboard or mouse identity for it (BoxPorts.ThrowIfBoxRefuses).
         // arg: { "PadIndex": n, "Type": a VirtualControllerType name }.
         Add(gw, typeof(PageRoot), "ChangeSlotType", (_, a, _) =>
         {
             if (!TryPad(a, out int pad) || !a.TryGetProperty("Type", out var t) || t.ValueKind != JsonValueKind.String
                 || !Enum.TryParse(t.GetString(), out VirtualControllerType type) || !Enum.IsDefined(type))
                 return;
-            if (type == VirtualControllerType.KeyboardMouse) BoxPorts.KeyboardMouseByHand = true;
             _shell.ChangeSlotType(pad, type);
         });
         // Devices-page devices dropped on a sidebar card: OnSidebarCardDrop

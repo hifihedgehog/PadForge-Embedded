@@ -220,6 +220,25 @@ internal static class PlatformWords
             "PadForge loads this copy in place of any other. A Falcon open on another copy closes and opens again on this one.",
         ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +
             "on aarch64. PadForge loads the copy you choose and ships none of it.",
+        // The tooltips of a Keyboard + Mouse slot's two device pickers
+        // (Strings.resx 5667-5672). PadForge's compare a model with Windows
+        // input. On the box nothing picked is a model too, the plain one of
+        // KbmDefaults.cs.
+        ["Pad_Kbm_Device_Keyboard_Tooltip"] = "PadForge types each key on a virtual keyboard, which the computer sees as the model you " +
+            "pick here. Default is a plain keyboard. The mapping table hides the keys the model cannot send.",
+        ["Pad_Kbm_Device_Mouse_Tooltip"] = "PadForge moves the pointer with a virtual mouse, which the computer sees as the model you " +
+            "pick here. Default is a plain mouse. The mapping table hides the buttons and wheels the model does not have.",
+    };
+
+    /// <summary>The keys that borrow another key's words, in every language.
+    /// The first choice of a Keyboard + Mouse slot's device pickers is
+    /// Windows Input (Strings.resx 5658-5660, KbmDeviceCatalog.cs 63-79),
+    /// which on the box is the default model (KbmDefaults.cs), so it reads
+    /// Default, PadForge's word for a headset path left to the device
+    /// (5489).</summary>
+    static readonly Dictionary<string, string> s_borrowedWords = new(StringComparer.Ordinal)
+    {
+        ["Pad_Kbm_Device_WindowsInput"] = "Pad_Audio_OutputPath_Auto",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services
@@ -241,9 +260,12 @@ internal static class PlatformWords
     /// culture, then its parents), and in any language that reads the key in
     /// English because it has no translation of it (LanguageCatalog.cs
     /// 47-51). Null for any other key, and for a key a language's file does
-    /// not have, which then reads PadForge's translation.</summary>
+    /// not have, which then reads PadForge's translation. A key that borrows
+    /// another's words (s_borrowedWords) takes them as PadForge has them in
+    /// that culture.</summary>
     internal static string BoxWord(string key, CultureInfo culture)
     {
+        if (s_borrowedWords.TryGetValue(key, out string lender)) return Strings.ResourceManager.GetString(lender, culture);
         if (!s_boxWords.TryGetValue(key, out string words)) return null;
         for (CultureInfo c = culture; c.Name.Length > 0; c = c.Parent)
             if (Translated(c.Name)?.TryGetValue(key, out string own) == true) return own;

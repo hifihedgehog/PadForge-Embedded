@@ -293,10 +293,6 @@ public sealed partial class PageRoot : INotifyPropertyChanged
             var type = Enum.Parse<VirtualControllerType>(a.GetProperty("Type").GetString());
             var device = a.TryGetProperty("Device", out var d) && d.ValueKind == JsonValueKind.String
                 ? Guid.Parse(d.GetString()) : Guid.Empty;
-            // A keyboard and mouse controller made from Add a Controller is
-            // picked by hand, the one way the box presents a keyboard or a
-            // mouse (BoxPorts.ThrowIfBoxRefuses).
-            if (type == VirtualControllerType.KeyboardMouse) BoxPorts.KeyboardMouseByHand = true;
             _core.CreateController(type, device);
         });
         // The pick the Devices page's lists made: DeviceList_SelectionChanged
