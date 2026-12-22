@@ -9506,7 +9506,7 @@
         "last": 4
       },
       {
-        "text": "    /// <summary>MainWindow's part in Plugins (#600), whole. The box makes\n    /// the host these lines take in PluginsHost.cs, and starts and stops the\n    /// two together as MainWindow does.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+        "text": "    /// <summary>MainWindow's part in Plugins (#600), whole. PluginsHost.cs\n    /// starts it once the host these lines take is made, and ends it before\n    /// the host, as MainWindow does.</summary>\n    internal sealed partial class MainWindowServices\n    {"
       },
       {
         "first": 13,
