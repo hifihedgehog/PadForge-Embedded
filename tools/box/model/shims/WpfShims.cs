@@ -19,7 +19,7 @@
 // - CollectionViewSource.GetDefaultView keeps one view for each list, for
 //   each thread, as WPF's ViewManager does. The view filters but does not
 //   group.
-// - WeakEventManager subscribes with a strong reference.
+// - WeakEventManager holds the target of a handler weakly, as WPF's does.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -1384,14 +1384,114 @@ namespace System.Windows
         public Size PreviousSize { get; init; }
     }
 
+    /// <summary>WPF's weak events (WindowsBase/System/Windows/
+    /// WeakEventManagerT.cs and WeakEventManager.cs, dotnet/wpf at 3cff265,
+    /// MIT): a source holds the target of a handler weakly, so an object that
+    /// listens and that nothing else holds is collected. The handler lives as
+    /// long as its target (AddHandlerToCWT, 628-658), and a handler with no
+    /// target, a static method's, stays. WPF drops the entries of targets that
+    /// are gone in a pass its dispatcher runs soon after a handler was added
+    /// (292-293). Here they go when the event is raised, and when their list
+    /// has doubled since they last went. WPF keeps one manager for each
+    /// thread. Here one list serves every thread, and the handlers run on the
+    /// thread that raises the event, as in WPF.</summary>
     [BoxModel.WpfShim]
     public static class WeakEventManager<TEventSource, TEventArgs> where TEventArgs : EventArgs
     {
+        /// <summary>The handlers of one event of one source.</summary>
+        sealed class Listeners
+        {
+            readonly List<WeakReference<EventHandler<TEventArgs>>> _handlers = new();
+            readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, List<EventHandler<TEventArgs>>> _ofTarget = new();
+            int _pruneAt = 64;
+
+            /// <summary>What stands for the target of a handler that has none.</summary>
+            static readonly object s_noTarget = new();
+
+            public void Add(EventHandler<TEventArgs> handler)
+            {
+                lock (_handlers)
+                {
+                    if (_handlers.Count >= _pruneAt) Prune();
+                    _handlers.Add(new WeakReference<EventHandler<TEventArgs>>(handler));
+                    _ofTarget.GetValue(handler.Target ?? s_noTarget, _ => new()).Add(handler);
+                }
+            }
+
+            /// <summary>Removes the handler added last that equals this one
+            /// (RemoveHandler, 660-705). True when none is left.</summary>
+            public bool Remove(EventHandler<TEventArgs> handler)
+            {
+                lock (_handlers)
+                {
+                    for (int i = _handlers.Count - 1; i >= 0; i--)
+                        if (_handlers[i].TryGetTarget(out var h) && h == handler)
+                        {
+                            _handlers.RemoveAt(i);
+                            break;
+                        }
+                    if (_ofTarget.TryGetValue(handler.Target ?? s_noTarget, out var kept)) kept.Remove(handler);
+                    return _handlers.Count == 0;
+                }
+            }
+
+            /// <summary>Takes the event and gives it to each handler, in the
+            /// order they were added (DeliverEvent, 337-366). One added or
+            /// removed meanwhile counts from the next event on.</summary>
+            public void Deliver(object sender, TEventArgs e)
+            {
+                var now = new List<EventHandler<TEventArgs>>();
+                lock (_handlers)
+                {
+                    Prune();
+                    foreach (var r in _handlers)
+                        if (r.TryGetTarget(out var h)) now.Add(h);
+                }
+                foreach (var h in now) h(sender, e);
+            }
+
+            void Prune()
+            {
+                _handlers.RemoveAll(r => !r.TryGetTarget(out _));
+                _pruneAt = Math.Max(64, _handlers.Count * 2);
+            }
+        }
+
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, (Listeners List, Delegate Taken)>> s_sources = new();
+        static readonly object s_noSource = new();
+
+        static System.Reflection.EventInfo EventOf(string eventName) => typeof(TEventSource).GetEvent(eventName)
+            ?? throw new ArgumentException($"'{eventName}' event not found on type '{typeof(TEventSource).FullName}'.");
+
         public static void AddHandler(TEventSource source, string eventName, EventHandler<TEventArgs> handler)
-            => typeof(TEventSource).GetEvent(eventName)?.AddEventHandler(source, handler);
+        {
+            ArgumentNullException.ThrowIfNull(handler);
+            var info = EventOf(eventName);
+            var events = s_sources.GetValue((object)source ?? s_noSource, _ => new());
+            lock (events)
+            {
+                if (!events.TryGetValue(eventName, out var on))
+                {
+                    var list = new Listeners();
+                    events[eventName] = on = (list, Delegate.CreateDelegate(info.EventHandlerType, list, nameof(Listeners.Deliver)));
+                    info.AddEventHandler(source, on.Taken);
+                }
+                on.List.Add(handler);
+            }
+        }
 
         public static void RemoveHandler(TEventSource source, string eventName, EventHandler<TEventArgs> handler)
-            => typeof(TEventSource).GetEvent(eventName)?.RemoveEventHandler(source, handler);
+        {
+            ArgumentNullException.ThrowIfNull(handler);
+            var info = EventOf(eventName);
+            if (!s_sources.TryGetValue((object)source ?? s_noSource, out var events)) return;
+            lock (events)
+            {
+                if (!events.TryGetValue(eventName, out var on) || !on.List.Remove(handler)) return;
+                info.RemoveEventHandler(source, on.Taken);
+                events.Remove(eventName);
+            }
+        }
     }
 }
 
