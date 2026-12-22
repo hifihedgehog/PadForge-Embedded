@@ -68,6 +68,10 @@
 .bp-dialog .bp-pick.picked { background: var(--EmberCardPickBrush); }
 .bp-dialog .bp-link { min-height: 42px; padding-block: 4px 4px; padding-inline: 12px 6px; }
 .bp-dialog .bp-name { flex: 1 1 auto; min-width: 0; margin-inline-end: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* An added DJI remote's address at 13 (PairDeviceDialog.xaml 211-212), and
+   the DJI family's address row 4 under what is over it (122). */
+.bp-dialog .bp-address { font-size: 13px; }
+.bp-dialog .bp-dji { margin-top: 4px; }
 .bp-dialog .bp-tag { flex: none; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 /* Remove (PairDeviceDialog.xaml 184-186): DialogSmallQuietButton, as pages/pad-presets.css ports

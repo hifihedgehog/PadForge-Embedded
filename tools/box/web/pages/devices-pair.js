@@ -6,9 +6,11 @@
 // root.Bluetooth.PairOpen. PadForge's Wii, DualShock 3 and Move families
 // follow the box's in the family list, drawn from PadForge's own dialog,
 // which the box runs while the page's is open (root.PairDevice,
-// model/PairDevice.cs). Its serial and DJI families wait
-// until the box reads those controllers. The box's family's words are the
-// box's (root.Bluetooth.Words), and PadForge's where the two share a part.
+// model/PairDevice.cs). Its DJI family follows them: its
+// remotes are added by address, and the box reads them over the network
+// (sdlbox/djinet.c). Its serial family waits until the box
+// reads those controllers. The box's family's words are the box's
+// (root.Bluetooth.Words), and PadForge's where the two share a part.
 //
 // A Bluetooth request (root.Bluetooth.Prompt) shows over any page, since
 // it comes when the other device asks: a code to compare, a PIN or a
@@ -31,13 +33,17 @@
         WiiPair_SuccessFormat: "Paired {0}. It will show up in your device list.", // 4628
         WiiPair_NoBluetooth: "No Bluetooth radio found. Connect a Bluetooth adapter and try again.", // 4629
         WiiPair_FamilyDs3: "Sony DualShock 3",                       // 4633
-        MovePair_Family: "PlayStation Move / Navigation"             // 4645
+        MovePair_Family: "PlayStation Move / Navigation",            // 4645
+        DjiPair_Family: "DJI RC or RC 2 (Network)",                  // 4654
+        DjiPair_Address: "Address",                                  // 4656
+        DjiPair_Added: "Added Remotes"                               // 4657
     });
 
     // What the page reads of PadForge's dialog (model/PairDevice.cs).
     var OWN = ["BoxFamily", "Family", "FamilyEnabled", "TitleText", "WiiStepsShown", "InstructionsShown",
         "InstructionsTextText", "StatusShown", "StatusTextText", "StatusBrush", "LastStepShown", "LastStepTextText",
-        "FlameBrush", "FoundShown", "FoundNames", "PairShown", "PairEnabled", "PairContent", "DismissContent"];
+        "FlameBrush", "FoundShown", "FoundNames", "PairShown", "PairEnabled", "PairContent", "DismissContent",
+        "DjiPickersShown", "DjiAddedShown", "DjiAddedNames"];
 
     var pairShown = null, promptShown = null;
 
@@ -102,6 +108,7 @@
             select.textContent = "";
             var list = [[-1, str(words.Family)]];
             if (own) list.push([0, W.WiiPair_FamilyWii], [1, W.WiiPair_FamilyDs3], [2, W.MovePair_Family]);
+            if (own) list.push([4, W.DjiPair_Family]);
             list.forEach(function (o) {
                 var opt = S.h("option", null, o[1]);
                 opt.value = String(o[0]);
@@ -163,6 +170,26 @@
         // for its family, and PadForge's InstructionsText for PadForge's.
         var instructions = S.h("div", "bp-instructions", str(words.Instructions));
         v.body.appendChild(instructions);
+
+        // The DJI family's address (119-130), 4 under what is over it: its
+        // label, DialogTextBox taking the row's room, and its reset. The
+        // box holds what is typed once the focus leaves the text box, and
+        // Add sends it first, so a click that moves no focus adds what
+        // shows.
+        var djiSite = S.h("div", "bp-dji"), djiAddress = null;
+        djiSite.hidden = true;
+        v.body.appendChild(djiSite);
+        function makeDji() {
+            djiSite.textContent = "";
+            djiAddress = null;
+            if (!pd) return;
+            var row = Kit.settingRow({ minHeight: 44 });
+            djiAddress = Kit.textEdit(ownSrc, pd, "DjiAddressText", { cls: "pr-dlg-name", label: W.DjiPair_Address });
+            djiAddress.setAttribute("data-fills", "");
+            row.add(S.h("div", "pr-dlg-label", W.DjiPair_Address), djiAddress,
+                Kit.settingReset(ownSrc, pd, "ResetSetting_Click", W.DjiPair_Address, { tag: "DjiAddress" }));
+            djiSite.appendChild(row);
+        }
 
         // The live line (132-153): DialogLiveBox 14 under what is over it,
         // the flame 13 by 16 in the wait color, ember once a controller is
@@ -238,6 +265,43 @@
         pairedPanel.appendChild(pairedFrame);
         v.body.appendChild(pairedPanel);
 
+        // The DJI remotes added so far (194-222): DialogHead3 over
+        // DialogList, at most 168 tall, each row its address at 13 cut
+        // short with an ellipsis 12 before its Remove.
+        var djiPanel = S.h("div", "bp-panel bp-dji-added");
+        var djiHead = S.h("div", "pr-dlg-head3", W.DjiPair_Added);
+        djiHead.setAttribute("role", "heading");
+        djiHead.setAttribute("aria-level", "2");
+        djiPanel.appendChild(djiHead);
+        var djiFrame = S.h("div", "pr-cf-list");
+        var djiList = S.h("div", "bp-scroll bp-paired");
+        djiList.setAttribute("role", "list");
+        djiList.setAttribute("aria-label", W.DjiPair_Added);
+        djiList.setAttribute("data-ui", "ScrollViewer");
+        djiFrame.appendChild(djiList);
+        djiPanel.appendChild(djiFrame);
+        djiPanel.hidden = true;
+        v.body.appendChild(djiPanel);
+        var djiNames = "";
+        function drawDji(on) {
+            djiSite.hidden = !on || pd.DjiPickersShown !== true;
+            djiPanel.hidden = !on || pd.DjiAddedShown !== true;
+            var names = on ? str(pd.DjiAddedNames) : "";
+            if (names === djiNames) return;
+            djiNames = names;
+            djiList.textContent = "";
+            names.split("\n").filter(Boolean).forEach(function (key) {
+                var r = S.h("div", "bp-row bp-link");
+                r.setAttribute("role", "listitem");
+                r.appendChild(S.h("span", "bp-name bp-address", key));
+                var remove = S.h("button", "ui-button pr-dlg-button bp-remove", W.Common_Remove);
+                remove.type = "button";
+                remove.addEventListener("click", function () { call(pd, "DjiRemove_Click", { tag: key }); });
+                r.appendChild(remove);
+                djiList.appendChild(r);
+            });
+        }
+
         // The foot (38-46): Cancel, DialogButton, the cancel, then Pair,
         // DialogPrimaryButton, which shows until a pairing runs and comes
         // back when it ends (ShowWorking, 105-118). In PadForge's families
@@ -251,7 +315,10 @@
         pair.type = "button";
         pair.addEventListener("click", function () {
             if (!own()) pairPicked();
-            else if (!pair.hidden && !pair.disabled) call(pd, "Pair_Click");
+            else if (!pair.hidden && !pair.disabled) {
+                if (djiAddress) djiAddress.commit();
+                call(pd, "Pair_Click");
+            }
         });
         v.foot.appendChild(cancel);
         v.foot.appendChild(pair);
@@ -416,6 +483,7 @@
                 r.appendChild(S.h("span", "bp-name", n));
                 ownFoundList.appendChild(r);
             });
+            drawDji(on);
             drawRows();
             showStatus();
         }
@@ -431,6 +499,7 @@
                 ownSrc = new Kit.Source();
                 ownSrc.watch(pd, OWN, drawOwn);
             }
+            makeDji();
             drawOwn();
         }
 
