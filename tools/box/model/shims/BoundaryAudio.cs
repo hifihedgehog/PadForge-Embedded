@@ -151,7 +151,7 @@ namespace NAudio.Wave
         {
             if (_state == PlaybackState.Stopped) return;
             lock (_reading) _state = PlaybackState.Stopped;
-            if (_output.Remove(this)) Stopped(null);
+            if (_output?.Remove(this) == true) Stopped(null);
         }
 
         public void Pause()
@@ -324,7 +324,13 @@ namespace NAudio.Wave
                 if (--_users > 0) return;
                 if (s_open.TryGetValue(_id, out var output) && output == this) s_open.Remove(_id);
                 Thread thread;
-                lock (_gate) thread = _thread;
+                lock (_gate)
+                {
+                    // A Stop and a Dispose at once can leave their player here,
+                    // and the thread runs while any is.
+                    _playing = Array.Empty<WasapiOut>();
+                    thread = _thread;
+                }
                 thread?.Join();
                 if (_pcm == IntPtr.Zero) return;
                 Alsa.snd_pcm_close(_pcm);
