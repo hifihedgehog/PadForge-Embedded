@@ -252,9 +252,10 @@ EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
     return path ? path : real ? real(joystick) : NULL;
 }
 
-/* SDL_joystick.h 128 and 969, and SDL_hints.h 4068 and 6589 */
+/* SDL_joystick.h 128, 787 and 969, and SDL_hints.h 4068 and 6589 */
 #define SDL_JOYSTICK_TYPE_WHEEL 2
 int SDL_GetJoystickType(SDL_Joystick *joystick);
+SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick);
 #define SDL_HINT_JOYSTICK_HAPTIC_AXES "SDL_JOYSTICK_HAPTIC_AXES"
 bool SDL_SetHint(const char *name, const char *value);
 
@@ -293,6 +294,32 @@ EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
     SDL_Haptic *haptic = real(joystick);
     SDL_UnlockJoysticks();
     return haptic;
+}
+
+/* SDL_OpenJoystick (SDL_joystick.h 410): SDL's own, with rumble set for the
+   pedals PadForge drives with reports of its own, FanatecRawHidWriter.
+   IsFanatecPedal's (PadForge.App/Common/Input/FanatecRawHidWriter.cs 36-51).
+   PadForge gives a device its force feedback state only where SDL says rumble
+   or opens a haptic device (PadForge.Engine/Data/UserDevice.cs 1116-1120),
+   and its pedal writer runs behind that state
+   (InputManager.Step2.UpdateInputStates.cs 1011 and 1666-1670). On the box
+   hid-generic reads the pedals and reports no force feedback, so SDL says
+   none. Whether Fanatec's Windows driver reports it for the pedals is in no
+   source here. PadForge's guide lists their rumble (wheel.md, Fanatec). */
+EXPORT SDL_Joystick *SDL_OpenJoystick(SDL_JoystickID id)
+{
+    static SDL_Joystick *(*real)(SDL_JoystickID);
+    static const uint16_t pedals[] = { 0x183B, 0x6204, 0x6205, 0x6206 };
+    if (!real)
+        real = sdl_call("SDL_OpenJoystick");
+    SDL_Joystick *joystick = real ? real(id) : NULL;
+    if (joystick && SDL_GetJoystickVendor(joystick) == 0x0EB7) {
+        uint16_t product = SDL_GetJoystickProduct(joystick);
+        for (size_t i = 0; i < sizeof pedals / sizeof *pedals; i++)
+            if (pedals[i] == product)
+                SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
+    }
+    return joystick;
 }
 
 /* SDL_GetHapticFeatures (SDL_haptic.h 1171): SDL's own answer less

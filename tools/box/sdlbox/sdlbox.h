@@ -54,6 +54,11 @@ uint16_t SDL_GetJoystickProduct(SDL_Joystick *joystick);
 void SDL_LockJoysticks(void);
 void SDL_UnlockJoysticks(void);
 
+/* SDL_properties.h 66 and 341, and SDL_joystick.h 793 */
+typedef uint32_t SDL_PropertiesID;
+bool SDL_SetBooleanProperty(SDL_PropertiesID props, const char *name, bool value);
+#define SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN "SDL.joystick.cap.rumble"
+
 /* SDL_guid.h, SDL_gamepad.h 365 and 486, SDL_stdinc.h 1515 and 2568 */
 typedef struct SDL_GUID
 {
