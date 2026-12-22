@@ -280,7 +280,6 @@ PadForge.App/ViewModels/MenuEditorItem.cs
 PadForge.App/ViewModels/ScreenOverlayItem.cs
 PadForge.App/ViewModels/SdlMappingCard.cs
 PadForge.App/ViewModels/WebControllerPhone.cs
-PadForge.App/Common/Input/HidppHaptics.cs
 PadForge.App/Common/Input/Peripherals/HidppLightPlan.cs
 PadForge.App/Common/Input/Peripherals/HidppUnits.cs
 PadForge.App/Common/Input/Peripherals/VendorPrograms.cs
