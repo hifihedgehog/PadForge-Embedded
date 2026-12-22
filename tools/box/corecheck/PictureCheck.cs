@@ -6,7 +6,9 @@
 // of its Bgra32 bytes, with ThemeManager.EngineCardAlpha (ThemeManager.cs
 // 412-470) for two fixed sets of colors, and the time each decode took.
 // Each FILE is then printed frame by frame (PictureFrames.cs), and --out
-// writes each picture's pixels into FOLDER. Then the device screens' texts
+// writes each picture's pixels into FOLDER. Then ThemePicture.Compose makes
+// a theme's picture from set photos and logos (PictureFrames.Themes), with
+// the time each took and the time its PNG took. Then the device screens' texts
 // are fitted and drawn in TextFaces' two screen faces (PictureFrames.Texts),
 // and PadForge's own KeyboardScreenRenderer.RenderText and
 // DreamcastScreenService.RenderText are held against that drawing.
@@ -56,6 +58,7 @@ static class PictureCheck
         }
         foreach (string time in times) Console.WriteLine("time " + time);
         foreach (string file in files) PictureFrames.Run(file, outDir);
+        PictureFrames.Themes(outDir);
         FontFamily aurebesh;
         try { aurebesh = PadForge.Common.TextFaces.AurebeshScreen; }
         catch (UriFormatException ex)

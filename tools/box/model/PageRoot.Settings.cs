@@ -87,8 +87,11 @@ public sealed partial class PageRoot
         Add(gw, typeof(SettingsViewModel), "NewTheme_Click", (_, _, _) => _settingsPage.NewTheme());
         // The builder, which the page shows from Settings.ThemeBuilderDialog.
         // The page reads what its controls hold, and sets NameBoxText as the
-        // name box is typed in, BaseBoxSelectedIndex as a base is picked and
-        // PickerRed, PickerGreen and PickerBlue as the picker is dragged.
+        // name box is typed in, BaseBoxSelectedIndex as a base is picked,
+        // GameSearchBoxText as the search box is typed in,
+        // PositionSliderValue as Position is dragged, LogoSwitchChecked as
+        // Show the Game's Logo is switched, and PickerRed, PickerGreen and
+        // PickerBlue as the picker is dragged.
         gw.Only[typeof(ThemeBuilderDialog)] = ThemeBuilderDialog.PageMembers;
         gw.Only[typeof(ThemeBuilderDialog.ShadeRow)] = new[]
         {
@@ -109,6 +112,26 @@ public sealed partial class PageRoot
         {
             if (IndexOf(a) is int i) ((ThemeBuilderDialog)o).HexLostFocus(i);
         });
+        // From a File... arg: { "token": text }, the picture file the page
+        // posted, marked for an open dialog (PageServer.OpenHeader). The
+        // dialog reads it whole within the call (ThemeBuilderDialog.xaml.cs
+        // 334), so it goes again when the call ends.
+        Add(gw, typeof(ThemeBuilderDialog), "FromFile_Click", (o, a, _) => Picked(a, path => ((ThemeBuilderDialog)o).FromFile(path)));
+        // No Picture, Match the Picture, From a Steam Game..., Enable
+        // Community Configs, and Enter in the search box. No arg.
+        Add(gw, typeof(ThemeBuilderDialog), "NoPicture_Click", (o, _, _) => ((ThemeBuilderDialog)o).NoPicture());
+        Add(gw, typeof(ThemeBuilderDialog), "Match_Click", (o, _, _) => ((ThemeBuilderDialog)o).MatchPicture());
+        Add(gw, typeof(ThemeBuilderDialog), "FromGame_Click", (o, _, _) => ((ThemeBuilderDialog)o).FromGame());
+        Add(gw, typeof(ThemeBuilderDialog), "EnableLookup_Click", (o, _, _) => ((ThemeBuilderDialog)o).EnableLookup());
+        Add(gw, typeof(ThemeBuilderDialog), "GameSearchBox_KeyDown", (o, _, _) => ((ThemeBuilderDialog)o).SearchNow());
+        // A game picked in the list. arg: { "Index": n, "Name": text }.
+        Add(gw, typeof(ThemeBuilderDialog), "GameList_SelectionChanged", (o, a, _) =>
+        {
+            if (IndexOf(a) is int i && StringOf(a, "Name") is string name) ((ThemeBuilderDialog)o).PickGame(i, name);
+        });
+        // The resets of Position and Show the Game's Logo. No arg.
+        Add(gw, typeof(ThemeBuilderDialog), "ResetPosition_Click", (o, _, _) => ((ThemeBuilderDialog)o).ResetPosition());
+        Add(gw, typeof(ThemeBuilderDialog), "ResetLogo_Click", (o, _, _) => ((ThemeBuilderDialog)o).ResetLogo());
         // Save, and Enter. No arg.
         Add(gw, typeof(ThemeBuilderDialog), "SaveButton_Click", (o, _, _) => ((ThemeBuilderDialog)o).Save());
         // Cancel, Escape and its close button. No arg.

@@ -31,7 +31,7 @@ public sealed class PageLook
         {
             Theme = ApplicationThemeManager.GetAppTheme().ToString(),
             Colors = Read(),
-            Picture = key == null ? null : PageServer.ThemePicturePath + key,
+            Picture = key != null ? PageServer.ThemePicturePath + key : PagePictures.UrlOf(ThemeManager.Picture),
         };
     }
 
@@ -55,12 +55,12 @@ public sealed class PageLook
     /// (shims/BoxPictures.cs), for Home's engine card, and sends the page no
     /// pixels: the page fetches the bytes from the page server and its
     /// browser decodes them, as it does for the gallery's tiles
-    /// (ThemeGallery.cs, ThemePictures). A picture
-    /// only a decoder of Windows' takes, such as a TIFF, has no address. A
-    /// picture the builder has just composed and not written to a file has
-    /// none either (ThemeBuilderDialog.xaml.cs 591-601, ThemeFile.cs 88-96),
-    /// since the box composes none. A kept game look's picture is read from
-    /// its stored bytes (GameLooks.cs 123-136) and has one.</summary>
+    /// (ThemeGallery.cs, ThemePictures). A picture the builder has just
+    /// composed and not written to a file (ThemeBuilderDialog.xaml.cs
+    /// 591-601, ThemeFile.cs 88-96) goes out as the box composed it
+    /// (PagePictures.cs). A picture only a decoder of Windows' takes, such
+    /// as a TIFF, has no address. A kept game look's picture is read from
+    /// its stored bytes (GameLooks.cs 123-136).</summary>
     public string Picture { get; init; }
 
     static IList<LookColor> Read()
