@@ -11,8 +11,8 @@
 // folds and the drag hint. The panel (895-3236) holds the hint for no
 // pick, the selected device's cards and the card for several picked
 // devices (3037-3234). The selected device's cards: who it is (908-1279),
-// Test Inputs (1281-2357), whose readout draws every kind of device but a
-// MIDI one, since MidiPreviewView is not ported yet, SDL Mapping
+// Test Inputs (1281-2357), whose readout draws a MIDI device's keys and
+// controllers through midi-preview.js, SDL Mapping
 // (2359-2502), whose dialog pages/devices-sdl.js shows, Settings
 // (2504-2828) and Details (2830-3035).
 //
@@ -145,6 +145,8 @@
         Devices_AnalogKeysHint: "Press a key to see how far down it goes.", // 1868
         Devices_Mouse: "Mouse",                                      // 1869
         Devices_DPadPOV: "D-Pad / POV",                              // 1870
+        Preview_NoteOutputs: "Note Outputs",                         // 4017
+        Preview_CCOutputs: "CC Outputs",                             // 4016
         Devices_POV: "POV ",                                         // 1871
         Devices_Gyroscope: "Gyroscope",                              // 1872
         Devices_Accelerometer: "Accelerometer",                      // 1873
@@ -2455,6 +2457,10 @@
         v.appendChild(t.mouseLabel);
         t.mouse = mousePicture();
         v.appendChild(t.mouse.el);
+        // The keys and the controllers of a MIDI device (1950-1971), each
+        // picture 230 tall under its own label. drawMidi fills them.
+        t.midi = S.h("div", "dv-rawpart dv-midi");
+        v.appendChild(t.midi);
         // D-Pad / POV (1973-2033): a compass 36 across for each hat, then
         // its name, 12 apart.
         t.povsLabel = rawLabel(W.Devices_DPadPOV);
@@ -2984,6 +2990,8 @@
         t.mouse.el.hidden = !mouse;
         if (mouse) drawMouse(vm, t.mouse);
 
+        drawMidi(vm, t);
+
         var povs = arr(vm.RawPovs);
         t.povsLabel.hidden = povs.length === 0;
         syncList(lists, "povs", t.povs, povs, povView).forEach(drawPov);
@@ -3004,6 +3012,21 @@
         }
         t.voice.hidden = vm.ShowVoicePhrases !== true;
         if (!t.voice.hidden) syncList(lists, "voice", t.voiceRows, arr(vm.VoicePhrases), namedView).forEach(drawNamed);
+    }
+
+    // The two pictures of a MIDI device, made when the first one is picked,
+    // as BindInput builds them (DevicesPage.xaml.cs 427-441). MidiReadout is
+    // what the box sees each frame of what they read there.
+    function drawMidi(vm, t) {
+        t.midi.hidden = vm.IsMidiDevice !== true;
+        if (t.midi.hidden) return;
+        if (!t.midiParts) {
+            t.midiParts = [["notes", W.Preview_NoteOutputs], ["controls", W.Preview_CCOutputs]].map(function (p) {
+                t.midi.appendChild(rawLabel(p[1]));
+                return BoxMidiPreview.input(t.midi, p[0], p[1]);
+            });
+        }
+        t.midiParts.forEach(function (p) { p.apply(vm.MidiReadout); });
     }
 
     // -- SDL Mapping (2359-2502) --

@@ -230,5 +230,5 @@
         return { svg: outer, apply: apply, width: width, height: height };
     }
 
-    global.BoxSchematic = { create: create };
+    global.BoxSchematic = { create: create, glowFilter: glowFilter };
 })(window);

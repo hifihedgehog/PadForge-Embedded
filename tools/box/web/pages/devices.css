@@ -1049,6 +1049,10 @@
 .dv-mouse { width: min(100%, 196.0321px); margin-bottom: 8px; }
 .dv-mouse > svg { display: block; width: 100%; height: auto; }
 .dv-mouse-glowcolor { flood-color: var(--ColdInputBrush); }
+/* A MIDI device's pictures (1961-1970): 230 tall and as wide as the
+   readout, 12 under the notes. */
+.dv-midi > .midi-view { width: 100%; height: 230px; }
+.dv-midi > .midi-view:not(:last-child) { margin-bottom: 12px; }
 /* The mouse's grays, a set for each ground (MousePreviewControl.xaml.cs
    26-29, MouseGlyph.cs 122-125). PadForge draws the light set where the
    look's ground is light (EmberTheme.DarkGround, EmberTheme.cs 33-46),
