@@ -163,12 +163,15 @@
         run("LoadProfileCommand", item);
     }
 
-    // A program's press of Delete or Save Current Setup Here
-    // (MainWindow.xaml.cs 7103 and 7148), Import (7297-7298) or the Profile
-    // dialog's Save (ProfileDialog.xaml.cs 104) is asked on the question
-    // card, with what the press would turn on that listens on the network
-    // (Reach.Starts). The box writes the card's lines, and
-    // shell/automation.js draws them.
+    // PadForge asks on the question card when a program presses Delete or
+    // Save Current Setup Here (MainWindow.xaml.cs 7103 and 7148), Import
+    // (7297-7298) or the Profile dialog's Save (ProfileDialog.xaml.cs 104)
+    // in its window, with what the press would turn on that listens on the
+    // network (Reach.Starts). The box draws no window, so a program has no
+    // such button to press there (model/BoxAssistantCatalog.cs). It
+    // imports a profile with a call of its own, import_profile, whose question
+    // names the same (MainWindow.Assistant.cs 562-602), and
+    // shell/automation.js draws that card.
     //
     // The shared confirm (Views/ConfirmDialog.xaml 9-23, .cs 56-65): the
     // question as its title, what happens under it, and Cancel first with
