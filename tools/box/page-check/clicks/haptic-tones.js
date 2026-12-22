@@ -1,5 +1,5 @@
 // Plays known tones on a pad whose haptics PadForge plays sound on as tones
-// (HapticToneService.cs FamilyOf, 85-142), on a box with a stand-in for the
+// (HapticToneService.cs FamilyOf, 83-143), on a box with a stand-in for the
 // pad that logs every report it gets. tools/linux-probe/tone-personas.py
 // writes the stand-ins and tone-read.py reads the tones back out of a log.
 // args.vid and args.pid name the pad. The run makes an Xbox controller
@@ -48,11 +48,12 @@
     }
     function pf(line) { return document.querySelector('.macro-actions-step.picked [data-pf="' + line + '"]'); }
     function stamp(what) { out.notes.push(what + " at " + new Date().toISOString().slice(11, 23)); }
-    function online() {
+    function rows() {
         return list(M.root().Devices.Devices).filter(function (r) {
-            return r && r.IsOnline === true && r.IsHiddenFromList !== true && r.VendorId === args.vid && r.ProductId === args.pid;
+            return r && r.IsHiddenFromList !== true && r.VendorId === args.vid && r.ProductId === args.pid;
         });
     }
+    function online() { return rows().filter(function (r) { return r.IsOnline === true; }); }
     async function realClick(el, what) {
         B.reachable(el, what);
         var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -107,6 +108,7 @@
         // A second device by the same IDs would show within a few seconds.
         await B.sleep(3000);
         if (online().length !== 1) throw new Error(online().length + " devices online by the stand-in's IDs");
+        out.notes.push("rows by the pad's IDs " + rows().length + ", online 1");
         var row = online()[0];
 
         B.step("making the controller");
@@ -199,6 +201,7 @@
             stamp("the pad gone");
             await B.waitFor(function () { return online().length === 1; }, 30000, "the pad back");
             stamp("the pad back");
+            out.notes.push("rows by the pad's IDs " + rows().length);
             await B.sleep(2 * pause);
             await trigger("OnPress");
             var p2 = S.padOf(pi);
