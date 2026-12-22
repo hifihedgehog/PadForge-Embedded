@@ -201,10 +201,14 @@
     .ui-infobar-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 
     .join { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .join-row { display: flex; gap: 8px; }
-    .join-row .ui-field { flex: 1 1 auto; min-width: 0; }
+    /* A button's word never breaks, so a long one takes a line of its own
+       before the password's field gets narrower than 160. */
+    .join-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .join-row .ui-field { flex: 1 1 160px; min-width: 0; }
     main > #problem { margin-top: 12px; }
-    .handover { display: flex; flex-direction: column; gap: 12px; }
+    /* The hand-over stands right under the title, whose letters reach below
+       their line in some scripts. */
+    .handover { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
     .handover .ui-card { flex-wrap: wrap; row-gap: 8px; }
     .address { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     .code { font: 600 20px/28px var(--DisplayFontFamily); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
