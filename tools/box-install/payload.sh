@@ -27,6 +27,9 @@
 # and the Namco USIO are built around (tools/box/sdlbox) come the
 # same way from the SDL fork's clone in ../sources/SDL-hifihedgehog at
 # SDLSOURCE (default a322fcfced, the commit the box's SDL is built from).
+# The program's HTTP listener is built from .NET's source in the clone
+# ../sources/dotnet-runtime-TAG, whose TAG its project names
+# (tools/box/httplistener/BoxHttpListener.csproj).
 #
 # The notices are PadForge's LICENSE from the PadForge source the program is
 # built from, the file PadForge carries inside PadForge.exe (the
@@ -69,6 +72,14 @@ rg="${SOURCES:-$repo/../sources}/raw-gadget"
 rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
 sdl="${SOURCES:-$repo/../sources}/SDL-hifihedgehog"
 sdlc="$(git -C "$sdl" rev-parse --short=10 "${SDLSOURCE:-a322fcfced}")"
+net="$(sed -n 's|.*<DotnetTag>\(.*\)</DotnetTag>.*|\1|p' "$repo/tools/box/httplistener/BoxHttpListener.csproj")"
+netsrc="${SOURCES:-$repo/../sources}/dotnet-runtime-$net"
+if [ "$(git -C "$netsrc" describe --tags --exact-match 2> /dev/null)" != "$net" ] || [ -n "$(git -C "$netsrc" status --porcelain)" ]; then
+    echo "$netsrc is not .NET's source at $net, unchanged, no payload made"; exit 1
+fi
+if ! grep -q "$net" "$here/NOTICES"; then
+    echo "NOTICES does not name .NET's source at $net, no payload made"; exit 1
+fi
 pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"
 # The build's identity, which About shows and the update compares
 # (StampBoxBuildIdentity in BoxModel.csproj): the count of the commits the
@@ -178,6 +189,7 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"
     echo ".NET runtime $rt"
+    echo "HTTP listener, .NET's source $net"
     echo "Tmds.DBus.Protocol $td"
     echo "SkiaSharp $sk"
     echo "libvosk $(sha256sum "$p/app/libvosk.so" | cut -c1-16)"

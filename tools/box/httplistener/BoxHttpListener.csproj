@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET's HttpListener as .NET builds it for Linux, compiled here from
+       .NET's own source with one file of the box's in place of .NET's:
+       HttpListener.Certificates.cs beside this file, which says what it
+       changes and why. BoxModel compiles against this library in place of
+       the framework's System.Net.HttpListener, so every listener in the
+       program is this one.
+
+       The files are those that the framework's project takes for Unix
+       (src/libraries/System.Net.HttpListener/src/System.Net.HttpListener.csproj
+       17-68 and 126-144), read from a clone of dotnet/runtime at the release
+       DotnetTag names. They call .NET's public classes, so the library runs on
+       any 10.0 runtime the build takes. MIT, see ../../box-install/NOTICES. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>BoxHttpListener</AssemblyName>
+    <RootNamespace>System.Net</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <!-- payload.sh reads the tag from this line for VERSIONS. -->
+    <DotnetTag>v10.0.16</DotnetTag>
+    <DotnetSource>$(REFERENCES)/dotnet-runtime-$(DotnetTag)</DotnetSource>
+    <Listener>$(DotnetSource)/src/libraries/System.Net.HttpListener/src</Listener>
+    <Common>$(DotnetSource)/src/libraries/Common/src</Common>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BoxModel" />
+    <Compile Include="HttpListener.Certificates.cs" />
+    <Compile Include="$(Listener)/System/Net/*.cs;$(Listener)/System/Net/WebSockets/*.cs;$(Listener)/System/Net/Windows/CookieExtensions.cs" LinkBase="dotnet" />
+    <Compile Include="$(Listener)/System/Net/Managed/**/*.cs" Exclude="$(Listener)/System/Net/Managed/HttpListener.Certificates.cs" LinkBase="dotnet" />
+    <Compile Include="$(Common)/System/Net/Logging/NetEventSource.Common.cs;$(Common)/System/Net/Logging/NetEventSource.Common.Associate.cs;$(Common)/System/Net/Logging/NetEventSource.Common.DumpBuffer.cs" LinkBase="dotnet" />
+    <Compile Include="$(Common)/System/Net/CookieComparer.cs;$(Common)/System/Net/CookieFields.cs;$(Common)/System/Net/CookieParser.cs;$(Common)/System/Net/ExceptionCheck.cs;$(Common)/System/Net/HttpKnownHeaderNames.cs" LinkBase="dotnet" />
+    <Compile Include="$(Common)/System/Net/HttpStatusDescription.cs;$(Common)/System/Net/LazyAsyncResult.cs;$(Common)/System/Net/UriScheme.cs;$(Common)/System/Net/WebHeaderEncoding.cs;$(Common)/System/Net/WebSockets/WebSocketValidate.cs" LinkBase="dotnet" />
+    <Compile Include="$(Common)/System/HexConverter.cs;$(Common)/System/Obsoletions.cs;$(Common)/System/SR.cs" LinkBase="dotnet" />
+    <EmbeddedResource Include="$(Listener)/Resources/Strings.resx" LogicalName="BoxHttpListener.Strings.resources" />
+  </ItemGroup>
+  <!-- The box's file changes the handshake through the one call the listener
+       makes for it. A release that makes another call would ask for a
+       certificate again with no error, so the build stops there. -->
+  <Target Name="CheckListenerSource" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(Listener)/System/Net/Managed/HttpConnection.cs')"
+           Text="$(DotnetSource) holds no source of .NET's HttpListener. Make it with: git clone --depth 1 --branch $(DotnetTag) --filter=blob:none --sparse https://github.com/dotnet/runtime $(DotnetSource) and then: git -C $(DotnetSource) sparse-checkout set src/libraries/System.Net.HttpListener src/libraries/Common" />
+    <PropertyGroup>
+      <_Handshake>_sslStream?.AuthenticateAsServer(_cert, true, (SslProtocols)ServicePointManager.SecurityProtocol, false)</_Handshake>
+      <_MakesTheCall>$([System.IO.File]::ReadAllText('$(Listener)/System/Net/Managed/HttpConnection.cs').Contains('$(_Handshake)'))</_MakesTheCall>
+    </PropertyGroup>
+    <Error Condition="'$(_MakesTheCall)' != 'True'"
+           Text="HttpConnection.cs at $(DotnetTag) no longer runs its handshake as $(_Handshake). Read it and change HttpListener.Certificates.cs to match." />
+  </Target>
+  <!-- The framework's own copy leaves the references, or each of its names
+       would be there twice. -->
+  <Target Name="DropFrameworkListener" AfterTargets="ResolveTargetingPackAssets">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'System.Net.HttpListener'" />
+    </ItemGroup>
+  </Target>
+  <!-- .NET's build writes one property of SR for each string in a project's
+       Strings.resx, over the ResourceManager that SR.cs reads. So does this. -->
+  <Target Name="WriteListenerStrings" BeforeTargets="CoreCompile">
+    <XmlPeek XmlInputPath="$(Listener)/Resources/Strings.resx" Query="/root/data/@name">
+      <Output TaskParameter="Result" ItemName="_ListenerString" />
+    </XmlPeek>
+    <ItemGroup>
+      <_ListenerLine Include="// Generated by WriteListenerStrings in BoxHttpListener.csproj." />
+      <_ListenerLine Include="namespace System { internal static partial class SR {" />
+      <_ListenerLine Include="internal static global::System.Resources.ResourceManager ResourceManager { get%3B } = new(&quot;BoxHttpListener.Strings&quot;, typeof(SR).Assembly)%3B" />
+      <_ListenerLine Include="@(_ListenerString->'internal static string %(Identity) => GetResourceString(&quot;%(Identity)&quot;)%3B')" />
+      <_ListenerLine Include="} }" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)SR.g.cs" Lines="@(_ListenerLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)SR.g.cs" />
+    </ItemGroup>
+  </Target>
+</Project>
