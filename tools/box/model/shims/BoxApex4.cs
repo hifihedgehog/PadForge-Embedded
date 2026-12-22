@@ -30,8 +30,10 @@ internal static class BoxApex4
     /// FlydigiScreenBindings' record under it.</summary>
     const string NodeId = @"USB\VID_045E&PID_028E\";
 
-    /// <summary>How long the send waits for udev to open the node it finds
-    /// to the box, as sdlbox/usio.c waits for a board's.</summary>
+    /// <summary>How long the send asks for a pad it has just found. The
+    /// kernel lists a device before its interface, and udev opens its node to
+    /// the box later still (sdlbox/usio.c waits the same for a
+    /// board's).</summary>
     const int NodeMs = 2000;
 
     /// <summary>How long a give-back asks the kernel again, or waits for the
@@ -127,8 +129,7 @@ internal static class BoxApex4
         {
             int answer = Link.Take(Folder(id), out Link link);
             if (answer == 0) return link;
-            // udev has not opened the node yet, or libusb does not list it.
-            if (answer is not (LIBUSB_ERROR_ACCESS or LIBUSB_ERROR_NO_DEVICE) || waited >= NodeMs)
+            if (waited >= NodeMs)
             {
                 Log($"{id} did not open, libusb answered {answer.ToString(CultureInfo.InvariantCulture)}");
                 return null;
@@ -138,8 +139,7 @@ internal static class BoxApex4
     }
 
     // libusb.h's errors.
-    const int LIBUSB_ERROR_ACCESS = -3, LIBUSB_ERROR_NO_DEVICE = -4, LIBUSB_ERROR_NOT_FOUND = -5, LIBUSB_ERROR_TIMEOUT = -7,
-        LIBUSB_ERROR_NOT_SUPPORTED = -12;
+    const int LIBUSB_ERROR_NO_DEVICE = -4, LIBUSB_ERROR_NOT_FOUND = -5, LIBUSB_ERROR_TIMEOUT = -7, LIBUSB_ERROR_NOT_SUPPORTED = -12;
 
     /// <summary>
     /// The pad's interface 0 through libusb, in WinUsbXboxPipe's place
