@@ -87,11 +87,20 @@ namespace BoxModel
         /// where the computer has stopped reading.</summary>
         private const int LeaveWaitMs = 250;
 
+        /// <summary>How long the device stays on the computer after its last
+        /// message. A program there gets nothing more of a device that has
+        /// gone, what it had not read included (sound/core/init.c 424-428 and
+        /// 527 at raspberrypi-linux c9052a6), and a music program reads once
+        /// for each block of sound it makes, 85 ms for one of 4096
+        /// samples.</summary>
+        private const int ReadWaitMs = 100;
+
         private readonly IBoxGadget _gadget;
         private readonly int _port;
         private readonly object _lock = new();
         private Socket _listener, _client;
         private bool _closed;
+        private long _sentAt;
 
         private BoxMidiEndpoint(IBoxGadget gadget, int port)
         {
@@ -178,7 +187,11 @@ namespace BoxModel
                 try
                 {
                     c.Send(packet, 0, packet.Length, SocketFlags.None, out SocketError error);
-                    if (error == SocketError.Success) return true;
+                    if (error == SocketError.Success)
+                    {
+                        Volatile.Write(ref _sentAt, Environment.TickCount64);
+                        return true;
+                    }
                     if (error == SocketError.WouldBlock)
                     {
                         long left = until - Environment.TickCount64;
@@ -195,17 +208,24 @@ namespace BoxModel
         }
 
         /// <summary>Waits for the bridge to take what the socket still holds,
-        /// so a Note Off sent at the end is on its way to the computer before
-        /// the bridge is stopped. The kernel counts a message against the
-        /// sender until it is read (af_unix.c, unix_outq_len).</summary>
-        private static void LetLeave(Socket client)
+        /// and then for a program on the computer to read it, so a Note Off
+        /// sent at the end is heard before the device goes. The kernel counts
+        /// a message against the sender until it is read (af_unix.c,
+        /// unix_outq_len).</summary>
+        private void LetLeave(Socket client)
         {
+            long last = Volatile.Read(ref _sentAt);
             try
             {
-                for (long until = Environment.TickCount64 + LeaveWaitMs; Environment.TickCount64 < until; Thread.Sleep(1))
-                    if (ioctl(client.SafeHandle, SIOCOUTQ, out int waiting) < 0 || waiting == 0) return;
+                for (long until = Environment.TickCount64 + LeaveWaitMs; Environment.TickCount64 < until; last = Environment.TickCount64)
+                {
+                    if (ioctl(client.SafeHandle, SIOCOUTQ, out int waiting) < 0 || waiting == 0) break;
+                    Thread.Sleep(1);
+                }
             }
-            catch (ObjectDisposedException) { }
+            catch (ObjectDisposedException) { return; }
+            long left = last + ReadWaitMs - Environment.TickCount64;
+            if (left > 0) Thread.Sleep((int)left);
         }
 
         public bool Lost => false;
