@@ -220,6 +220,12 @@ internal static class PlatformWords
             "PadForge loads this copy in place of any other. A Falcon open on another copy closes and opens again on this one.",
         ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +
             "on aarch64. PadForge loads the copy you choose and ships none of it.",
+        // Get Profiles' fault line and the line for a config Steam lists no
+        // file for (Strings.resx 4994 and 4996). The box has no Steam folder
+        // that a subscription could fill.
+        ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
+            "working: they live on this device.",
+        ["Workshop_LegacyBody"] = "Steam lists no file to download for this config.",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services

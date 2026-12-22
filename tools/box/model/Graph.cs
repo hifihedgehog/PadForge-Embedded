@@ -149,13 +149,16 @@ public static class Members
         (typeof(PadForge.ViewModels.MenuCellItem), nameof(PadForge.ViewModels.MenuCellItem.IconImage)),
         (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.SelectedPicture)),
         (typeof(PadForge.ViewModels.ProfileController), nameof(PadForge.ViewModels.ProfileController.Picture)),
+        (typeof(PadForge.Views.WorkshopGameItem), nameof(PadForge.Views.WorkshopGameItem.Portrait)),
     };
 
     /// <summary>What PadForge's own views read of a class through members it
     /// keeps internal, and the page reads in their place: the layers of a
     /// Home card's 2D art (LiveArtStage.cs 63-117, PagePictures.Layers), and
     /// the preset and finishes a profile's controller is drawn with
-    /// (InputService.PictureOf, 4361-4380). None of them changes on its
+    /// (InputService.PictureOf, 4361-4380), and the color of the brush a row
+    /// of What Comes Across has for its dot
+    /// (CommunityConfigsPanel.xaml.cs 2404-2426). None of them changes on its
     /// object.</summary>
     static readonly Dictionary<Type, Member[]> s_internal = new()
     {
@@ -170,6 +173,11 @@ public static class Members
         {
             Internal<PadForge.ViewModels.ProfileController, string>("PresetId", c => c.PresetId),
             Internal<PadForge.ViewModels.ProfileController, string>("Finishes", c => c.Finishes),
+        },
+        [typeof(PadForge.Views.WorkshopManifestRowItem)] = new[]
+        {
+            Internal<PadForge.Views.WorkshopManifestRowItem, string>("DotColor", r =>
+                r.DotBrush is System.Windows.Media.SolidColorBrush { Color: var c } ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : null),
         },
     };
 
