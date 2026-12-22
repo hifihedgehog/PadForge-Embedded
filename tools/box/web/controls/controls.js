@@ -3475,7 +3475,7 @@
     // The arrows in a radiogroup, such as a SegmentTrack: the focus goes to
     // the nearest of its buttons that way and picks nothing, and Space
     // picks, as WPF's directional navigation does for a RadioButton, which
-    // leaves the arrows alone (KeyboardNavigation.cs 1228-1247). WPF goes on
+    // leaves the arrows alone (KeyboardNavigation.cs 1220-1237). WPF goes on
     // past the group's end to what stands beyond. Here the focus stays in
     // the group. A group with arrows of its own takes the key first
     // (pages/settings.js, the theme tiles).

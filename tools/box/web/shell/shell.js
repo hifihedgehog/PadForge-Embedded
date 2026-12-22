@@ -514,10 +514,10 @@
     // One that comes out of hiding with a new text says nothing, since NVDA
     // passes over a live line's own appearance (nvdaHelper/remote, the
     // show event of a region's root, lines 194-226 of its live region
-    // file), where PadForge speaks that text too (LiveText.cs 57-79). So
+    // file), where PadForge speaks that text too (LiveText.cs 60-79). So
     // that text goes to a line of its own, which always stands and shows
     // nothing (index.html, live-said). A line's first text, the one it came
-    // to the page with, is no change (LiveText.cs 59-63), and neither is a
+    // to the page with, is no change (LiveText.cs 62-65), and neither is a
     // page that opens.
     var sayTimer = null;
     function say(text) {
