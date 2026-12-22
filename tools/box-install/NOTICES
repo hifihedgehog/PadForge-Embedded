@@ -97,7 +97,9 @@ SDL for Linux
   PadForge uses, unchanged and under the same license, which read an iCade,
   a Namco USIO, Konami's P3IO and P4IO, an Ergodex DX1, a CH Products
   Multi-Function Panel, the Tacx T1904 and T1932, the TrackIR 2 and 3,
-  DJI's remotes and the serial controllers.
+  DJI's remotes and the serial controllers. libsdlble.so beside it holds
+  that SDL's drivers for Bluetooth LE controllers with their protocol
+  sources and headers, also unchanged and under the same license.
   gamecontrollerdb-box.txt beside it holds rows of SDL_GameControllerDB
   (https://github.com/mdqinc/SDL_GameControllerDB) at the commit the SDL fork
   pins, five of its Windows rows with the platform changed and 191 of its

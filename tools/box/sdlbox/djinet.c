@@ -16,7 +16,6 @@
 #include "sdlbox.h"
 
 #include <arpa/inet.h>
-#include <dlfcn.h>
 #include <errno.h>
 #include <limits.h>
 #include <netinet/in.h>
@@ -43,10 +42,7 @@
 #define NOTES 8         /* lines for the log that wait for the joystick thread */
 #define NOTE_LENGTH 64
 
-/* SDL_gamepad.h 855 and 1077, SDL_power.h 60 */
-typedef struct SDL_Gamepad SDL_Gamepad;
-SDL_JoystickID SDL_GetGamepadID(SDL_Gamepad *gamepad);
-#define SDL_POWERSTATE_UNKNOWN 0
+/* SDL_power.h 51 */
 #define SDL_POWERSTATE_ON_BATTERY 1
 
 struct host
@@ -560,15 +556,11 @@ void djinet_stop(void)
     SDL_UnlockJoysticks();
 }
 
-/* SDL has no battery for a virtual joystick, so a remote's is answered here
-   as the driver gives it: on battery, with the percent the remote told.
-   Until it tells one, and for every other gamepad, the answer is SDL's. */
-EXPORT int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent)
+/* A remote's battery, as the driver gives it: on battery, with the percent the
+   remote told. Until it tells one the answer is SDL's. */
+bool djinet_power(SDL_JoystickID id, int *state, int *percent)
 {
-    static int (*real)(SDL_Gamepad *, int *);
     int battery = -1;
-    SDL_LockJoysticks();
-    SDL_JoystickID id = hosts && gamepad ? SDL_GetGamepadID(gamepad) : 0;
     for (struct host *h = hosts; h && id; h = h->next)
         if (h->pad.id == id) {
             pthread_mutex_lock(&h->lock);
@@ -576,19 +568,9 @@ EXPORT int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent)
             pthread_mutex_unlock(&h->lock);
             break;
         }
-    SDL_UnlockJoysticks();
-    if (battery >= 0) {
-        if (percent)
-            (*percent) = battery;
-        return SDL_POWERSTATE_ON_BATTERY;
-    }
-    if (!real) {
-        void *sdl = dlopen("libSDL3.so.0", RTLD_NOW | RTLD_NOLOAD);
-        real = sdl ? dlsym(sdl, "SDL_GetGamepadPowerInfo") : NULL;
-    }
-    if (real)
-        return real(gamepad, percent);
-    if (percent)
-        (*percent) = -1;
-    return SDL_POWERSTATE_UNKNOWN;
+    if (battery < 0)
+        return false;
+    (*state) = SDL_POWERSTATE_ON_BATTERY;
+    (*percent) = battery;
+    return true;
 }

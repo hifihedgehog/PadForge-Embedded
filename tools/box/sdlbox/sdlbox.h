@@ -147,6 +147,8 @@ void vendorusb_stop(void);
 void djinet_start(void);
 void djinet_look(void);
 void djinet_stop(void);
+/* The battery of a remote's pad, as ble_power below. */
+bool djinet_power(SDL_JoystickID id, int *state, int *percent);
 void djirc_start(void);
 void djirc_look(void);
 void djirc_stop(void);
@@ -171,5 +173,17 @@ void guncon_stop(void);
 void gip_start(void);
 void gip_settle(void);
 uint16_t gip_version(SDL_Joystick *joystick);
+void ble_start(void);
+void ble_look(void);
+void ble_stop(void);
+
+/* The Bluetooth LE reader's pads need more of SDL than struct pad has, so it
+   gives SDL its joysticks itself (sdlble/pads.c). These three answer for
+   them, under SDL's joystick lock: the path and serial of the joystick with
+   ID, or NULL, and its battery, false for a joystick that is not the
+   reader's. */
+const char *ble_path(SDL_JoystickID id);
+const char *ble_serial(SDL_JoystickID id);
+bool ble_power(SDL_JoystickID id, int *state, int *percent);
 
 #endif
