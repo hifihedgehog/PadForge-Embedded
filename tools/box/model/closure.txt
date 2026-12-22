@@ -487,7 +487,6 @@ PadForge.App/Services/RemoteAssignmentService.cs
 PadForge.App/Services/SlotAppearancePersistence.cs
 PadForge.App/Services/TouchController/Overlay/OverlayArt.cs
 PadForge.App/Services/TouchController/Overlay/TouchControllerPressFeedback.cs
-PadForge.App/Services/TouchSenseBinding.cs
 PadForge.App/Services/UiThreadMeter.cs
 PadForge.App/Services/UpdateService.cs
 PadForge.App/Services/UserSave.cs
@@ -623,7 +622,6 @@ PadForge.App/Common/Input/Peripherals/SteelSeriesApexLayouts.cs
 PadForge.App/Common/Input/Peripherals/SteelSeriesDirectBackend.cs
 PadForge.App/Common/Input/Peripherals/TouchSenseWinUsb.cs
 PadForge.App/Common/Input/Peripherals/WootingRgbSdkBackend.cs
-PadForge.App/Common/Input/Touchpads/TouchpadNodes.cs
 PadForge.App/Common/Input/WinUsbKeyboards/WinUsbMouseDevice.cs
 PadForge.App/Common/ProcessIntegrity.cs
 PadForge.App/Common/ProfileTransfer.cs
