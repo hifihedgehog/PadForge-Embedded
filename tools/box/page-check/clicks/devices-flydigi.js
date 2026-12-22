@@ -690,8 +690,13 @@
             var heard = B.tap(o.$id, ["StatusTextText"]), seen = [], t0 = Date.now();
             try {
                 await press(f[1], SEND);
-                await B.waitFor(function () { var t = words(d, ".fs-status"); return t === SENT || (t && t !== "" && f[0].textContent === CLOSE && Date.now() - t0 > 3000); },
-                    120000, "the end of the send");
+                // The line keeps the last send's words until this one starts,
+                // so only a Sent heard since the press ends the wait.
+                await B.waitFor(function () {
+                    var t = words(d, ".fs-status");
+                    return t === SENT ? heard.got.some(function (c) { return c.value === SENT; })
+                        : !!t && f[0].textContent === CLOSE && Date.now() - t0 > 3000;
+                }, 120000, "the end of the send");
             } finally {
                 seen = heard.stop().map(function (c) { return c.value; });
             }
