@@ -737,10 +737,18 @@ EXPORT BOOL ConvertStringSecurityDescriptorToSecurityDescriptorW(const WCHAR *te
     return 1;
 }
 
+/* The owner of an object this library made. A handle that is a descriptor,
+   as .NET's own pipes and files are on Linux, is none of them, so it gets
+   ERROR_INVALID_HANDLE. PadForge asks this of a pipe before it trusts the
+   pipe's server (PipeOwner.cs 82-101), and a handle with no owner read is
+   one it refuses. */
+static int file_fd(HANDLE h);
+
 EXPORT DWORD GetSecurityInfo(HANDLE handle, int type, DWORD info, void **owner, void **group, void **dacl, void **sacl,
                              void **descriptor)
 {
-    (void)handle;
+    if (file_fd(handle) >= 0)
+        return ERROR_INVALID_HANDLE;
     (void)type;
     (void)info;
     static uint8_t acl[8] = { 2, 0, 8, 0, 0, 0, 0, 0 }; /* an empty ACL, revision 2 */

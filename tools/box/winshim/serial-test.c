@@ -212,6 +212,13 @@ int main(void)
     uint32_t bn = BoxSerialPorts(b, 8);
     check(bn == 4 && BoxSerialPorts(b, 2) == 2, "BoxSerialPorts gives the same four, and no more than asked");
 
+    /* PadForge's calls into advapi32 reach this library, so a pipe of .NET's
+       must not read as one that Administrators own (PipeOwner.cs). */
+    void *owner = NULL, *descriptor = NULL;
+    check(GetSecurityInfo((HANDLE)(intptr_t)0, 6, 1, &owner, NULL, NULL, NULL, &descriptor) == ERROR_INVALID_HANDLE
+              && !owner && !descriptor,
+          "a descriptor has no owner");
+
     /* The port itself, as SerialOtaLink.Open sets it. */
     int master = terminal("ttyACM0");
     HANDLE h = open_com(fly->com);
