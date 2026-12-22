@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Scrub check: naa pa ang {0} sa kaugalingong mga value niini nga device sa mga bahin nga imong gitipigan. I-off kana nga mga bahin o i-delete ang recording. Dili magamit ang pag-save hangtod niana.",
   "Review_Scrub_FoundOne": "Scrub check: usa sa kaugalingong mga value niini nga device naa pa sa mga bahin nga imong gitipigan. I-off kana nga mga bahin o i-delete ang recording. Dili magamit ang pag-save hangtod niana.",
   "Settings_RecordProblem_Refused": "Wala nagsugod ang recording. Ang usa ka pagsusi nakakita og pribado nga value niini nga device nga dili mapugngan nga maapil sa file.",
+  "Plugins_Replay_Note": "Ipatokar pag-usab ang usa ka recording sa problema isip ang mga device nga naghimo niini, uban sa ilang orihinal nga timing. Bag-ong mga device sila, gi-map sama sa pag-map nimo o sa usa ka profile.",
   "PickSound_Subtitle": "Ang tingog mogawas sa speaker sa controller, o sa speaker niini nga device kung walay speaker ang controller.",
   "Dashboard_TwitchChatDisplayOff": "Ang hulagway nagkinahanglan sa Web nga controller ug sa plain HTTP address niini. I-on ang \u201cIhatag usab ang yano nga HTTP\u201d sa page sa Web nga controller, ubos sa More. Para sa OBS sa usa ka PC, ipabilin nga naka-off ang Kini nga device lang.",
   "Dashboard_RemoteLinkDescription": "Palihoka ang mga virtual nga controller sa usa ka PC. Human sa usa ka higayon nga pairing, awtomatikong mokonektar pag-usab ang gisaligan nga PC.",

@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Semakan pembersihan: {0} nilai milik peranti ini masih ada dalam bahagian yang anda simpan. Matikan bahagian itu atau padam rakaman. Simpan kekal dimatikan sehingga itu.",
   "Review_Scrub_FoundOne": "Semakan pembersihan: satu nilai milik peranti ini masih ada dalam bahagian yang anda simpan. Matikan bahagian itu atau padam rakaman. Simpan kekal dimatikan sehingga itu.",
   "Settings_RecordProblem_Refused": "Rakaman tidak bermula. Satu semakan mendapati nilai peribadi peranti ini yang tidak akan dikecualikan daripada fail.",
+  "Plugins_Replay_Note": "Memainkan semula rakaman masalah sebagai peranti yang menghasilkannya, dengan masa yang sama. Peranti itu ialah peranti baharu, dipetakan seperti yang anda atau profil petakan.",
   "PickSound_Subtitle": "Bunyi dimainkan melalui pembesar suara pengawal, atau pembesar suara peranti ini jika tiada.",
   "Dashboard_TwitchChatDisplayOff": "Gambar memerlukan Pengawal Web dan alamat HTTP biasanya. Hidupkan Sediakan HTTP Biasa Juga pada halaman Pengawal Web, di bawah Lagi. Untuk OBS pada PC, biarkan Peranti Ini Sahaja dimatikan.",
   "Dashboard_RemoteLinkDescription": "Pacu pengawal maya pada PC. Selepas penggandingan sekali sahaja, PC yang dipercayai bersambung semula secara automatik.",

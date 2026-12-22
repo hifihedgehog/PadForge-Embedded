@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Preverjanje \u010di\u0161\u010denja: v delih, ki jih ohranite, so \u0161e vedno lastne vrednosti te naprave: {0}. Izklopite te dele ali izbri\u0161ite posnetek. Do takrat shranjevanje ostane izklopljeno.",
   "Review_Scrub_FoundOne": "Preverjanje \u010di\u0161\u010denja: v delih, ki jih ohranite, je \u0161e vedno ena lastna vrednost te naprave. Izklopite te dele ali izbri\u0161ite posnetek. Do takrat shranjevanje ostane izklopljeno.",
   "Settings_RecordProblem_Refused": "Snemanje se ni za\u010delo. Preverjanje je odkrilo zasebno vrednost te naprave, ki ne bi bila izklju\u010dena iz datoteke.",
+  "Plugins_Replay_Note": "Predvaja posnetek te\u017eave kot naprave, ki so ga ustvarile, z njihovim \u010dasovnim potekom. So nove naprave, preslikane, kot jih preslikate vi ali profil.",
   "PickSound_Subtitle": "Zvok se predvaja prek zvo\u010dnika krmilnika ali prek zvo\u010dnika te naprave, \u010de ga krmilnik nima.",
   "Dashboard_TwitchChatDisplayOff": "Slika potrebuje Spletni krmilnik in njegov navaden naslov HTTP. Vklopite Stre\u017ei tudi navaden HTTP na strani Spletni krmilnik, pod Ve\u010d. Za OBS na ra\u010dunalniku pustite mo\u017enost Samo ta naprava izklopljeno.",
   "Dashboard_RemoteLinkDescription": "Upravljajte navidezne krmilnike na ra\u010dunalniku. Po enkratnem seznanjanju se zaupanja vreden ra\u010dunalnik samodejno znova pove\u017ee.",

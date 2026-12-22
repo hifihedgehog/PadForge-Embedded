@@ -32,6 +32,7 @@
   "Review_Scrub_Found_Format": "Verifikason di linpeza: valoris propi di es dispozitivu inda sta na partis ki bu ta manti: {0}. Disliga kes partis o apaga gravason. Guarda ta fika dizligadu ti la.",
   "Review_Scrub_FoundOne": "Verifikason di linpeza: un valor propi di es dispozitivu inda sta na partis ki bu ta manti. Disliga kes partis o apaga gravason. Guarda ta fika dizligadu ti la.",
   "Settings_RecordProblem_Refused": "Gravason ka kumesa. Un verifikason atxa un valor privadu di es dispozitivu ki ka ta fikaba fora di fixeru.",
+  "Plugins_Replay_Note": "Ta toka un gravason di prublema di volta suma dispozitivus ki faze-l, ku m\u00e9smu ritmu ki es tenba. Es \u00e9 dispozitivus novu, mapiadu sima bu o un perfil ta mapia-s.",
   "PickSound_Subtitle": "Son ta toka na alto falanti di komandu, o na di es dispozitivu si e ka ten.",
   "Dashboard_TwitchChatDisplayOff": "Imajen presiza di Komandu web i se enderesu HTTP simplis. Liga Serbi tanbe HTTP simples na p\u00e1jina Komandu web, baxu di M\u00e1s. Pa OBS na un PC, dexa S\u00f3 es dispozitivu disligadu.",
   "Dashboard_RemoteLinkDescription": "Kontrola komandus virtual na un PC. Dip\u00f4s di un emparelhamentu di un b\u00eas, un PC di konfiansa ta rikonekta automatikamenti.",

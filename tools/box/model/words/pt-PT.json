@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Verifica\u00e7\u00e3o de limpeza: {0} valores deste dispositivo ainda constam das partes que mant\u00e9m. Desligue essas partes ou elimine a grava\u00e7\u00e3o. Guardar fica desativado at\u00e9 l\u00e1.",
   "Review_Scrub_FoundOne": "Verifica\u00e7\u00e3o de limpeza: um valor deste dispositivo ainda consta das partes que mant\u00e9m. Desligue essas partes ou elimine a grava\u00e7\u00e3o. Guardar fica desativado at\u00e9 l\u00e1.",
   "Settings_RecordProblem_Refused": "A grava\u00e7\u00e3o n\u00e3o come\u00e7ou. Uma verifica\u00e7\u00e3o encontrou um valor privado deste dispositivo que n\u00e3o ficaria fora do ficheiro.",
+  "Plugins_Replay_Note": "Reproduz uma grava\u00e7\u00e3o de problema como os dispositivos que a fizeram, com o ritmo que tinham. S\u00e3o dispositivos novos, mapeados como o utilizador ou um perfil os mapeia.",
   "PickSound_Subtitle": "O som toca no altifalante do comando ou, se n\u00e3o tiver, no do dispositivo.",
   "Dashboard_TwitchChatDisplayOff": "A imagem precisa do Comando web e do respetivo endere\u00e7o HTTP simples. Ative \u201cServir tamb\u00e9m HTTP simples\u201d na p\u00e1gina Comando web, em Mais. Para o OBS num PC, deixe a op\u00e7\u00e3o \u201cApenas este dispositivo\u201d desativada.",
   "Dashboard_RemoteLinkDescription": "Controle os comandos virtuais num PC. Ap\u00f3s um emparelhamento \u00fanico, um PC de confian\u00e7a volta a ligar-se automaticamente.",

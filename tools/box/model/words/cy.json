@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Gwiriad sgwrio: mae {0} o werthoedd y ddyfais hon ei hun yn dal yn y rhannau a gadwch. Diffoddwch y rhannau hynny neu dil\u00ebwch y recordiad. Mae Cadw yn aros i ffwrdd tan hynny.",
   "Review_Scrub_FoundOne": "Gwiriad sgwrio: mae un o werthoedd y ddyfais hon ei hun yn dal yn y rhannau a gadwch. Diffoddwch y rhannau hynny neu dil\u00ebwch y recordiad. Mae Cadw yn aros i ffwrdd tan hynny.",
   "Settings_RecordProblem_Refused": "Ni ddechreuodd y recordio. Canfu gwiriad werth preifat o'r ddyfais hon na fyddai'n cael ei gadw allan o'r ffeil.",
+  "Plugins_Replay_Note": "Yn chwarae recordiad problem yn \u00f4l fel y dyfeisiau a'i gwnaeth, gyda'r amseru a oedd ganddynt. Dyfeisiau newydd ydynt, wedi'u mapio fel y byddwch chi neu broffil yn eu mapio.",
   "PickSound_Subtitle": "Mae'r sain yn chwarae drwy uchelseinydd y rheolydd, neu uchelseinydd y ddyfais hon os nad oes un ganddo.",
   "Dashboard_TwitchChatDisplayOff": "Mae'r llun angen y Rheolydd Gwe a'i gyfeiriad HTTP plaen. Trowch Gweini HTTP Plaen Hefyd ymlaen ar dudalen y Rheolydd Gwe, o dan Mwy. Ar gyfer OBS ar PC, gadewch y dewis Y Ddyfais Hon yn Unig i ffwrdd.",
   "Dashboard_RemoteLinkDescription": "Rheolwch y rheolyddion rhithwir ar PC. Ar \u00f4l paru unwaith, mae PC dibynadwy yn ailgysylltu'n awtomatig.",

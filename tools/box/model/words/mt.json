@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Kontroll tat-tindif: valuri ta' dan l-apparat li g\u0127adhom fil-partijiet li \u017c\u017comm: {0}. Itfi dawk il-partijiet jew \u0127assar ir-re\u0121istrazzjoni. Salva jibqa' mitfi sa dakinhar.",
   "Review_Scrub_FoundOne": "Kontroll tat-tindif: valur wie\u0127ed ta' dan l-apparat g\u0127adu fil-partijiet li \u017c\u017comm. Itfi dawk il-partijiet jew \u0127assar ir-re\u0121istrazzjoni. Salva jibqa' mitfi sa dakinhar.",
   "Settings_RecordProblem_Refused": "Ir-re\u0121istrazzjoni ma bdietx. Kontroll sab valur privat ta' dan l-apparat li ma jin\u017cammx barra mill-fajl.",
+  "Plugins_Replay_Note": "Jer\u0121a' jdoqq re\u0121istrazzjoni ta' problema b\u0127ala l-apparati li g\u0127amluha, bit-timing li kellhom. Huma apparati \u0121odda, immappjati kif immappjahom int jew profil.",
   "PickSound_Subtitle": "Il-\u0127oss jindaqq mill-ispeaker tal-kontrollur, jew minn dak ta' dan l-apparat jekk il-kontrollur m'g\u0127andux.",
   "Dashboard_TwitchChatDisplayOff": "L-istampa te\u0127tie\u0121 il-Web controller u l-indirizz HTTP sempli\u010bi tieg\u0127u. Attiva Servi wkoll HTTP sempli\u010bi fuq il-pa\u0121na tal-Web controller, ta\u0127t Aktar. G\u0127al OBS fuq PC, \u0127alli l-g\u0127a\u017cla Dan l-apparat biss mitfija.",
   "Dashboard_RemoteLinkDescription": "Ikkontrolla l-kontrolluri virtwali fuq PC. Wara ippearjar darba, PC fdat jer\u0121a' jg\u0127aqqad awtomatikament.",

@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Comprobaci\u00f3n de limpieza: {0} de los valores propios de este dispositivo siguen en las partes que conservas. Desactiva esas partes o elimina la grabaci\u00f3n. Guardar sigue desactivado hasta entonces.",
   "Review_Scrub_FoundOne": "Comprobaci\u00f3n de limpieza: uno de los valores propios de este dispositivo sigue en las partes que conservas. Desactiva esas partes o elimina la grabaci\u00f3n. Guardar sigue desactivado hasta entonces.",
   "Settings_RecordProblem_Refused": "La grabaci\u00f3n no se inici\u00f3. Una comprobaci\u00f3n encontr\u00f3 un valor privado de este dispositivo que no quedar\u00eda fuera del archivo.",
+  "Plugins_Replay_Note": "Reproduce una grabaci\u00f3n de problema como los dispositivos que la hicieron, con el mismo ritmo. Son dispositivos nuevos, asignados como t\u00fa o un perfil los asignen.",
   "PickSound_Subtitle": "El sonido se reproduce por el altavoz del control, o por el del dispositivo si no tiene.",
   "Dashboard_TwitchChatDisplayOff": "La imagen necesita el Control web y su direcci\u00f3n HTTP sin cifrar. Activa Servir tambi\u00e9n HTTP sin cifrar en la p\u00e1gina Control web, en M\u00e1s. Para OBS en un PC, deja desactivada la opci\u00f3n Solo este dispositivo.",
   "Dashboard_RemoteLinkDescription": "Maneja los controles virtuales en un PC. Tras un emparejamiento \u00fanico, un PC de confianza se reconecta autom\u00e1ticamente.",

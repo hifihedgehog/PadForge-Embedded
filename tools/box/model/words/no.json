@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Renseskontroll: {0} av denne enhetens egne verdier finnes fortsatt i delene du beholder. Sl\u00e5 av de delene eller slett opptaket. Lagre forblir av til da.",
   "Review_Scrub_FoundOne": "Renseskontroll: \u00e9n av denne enhetens egne verdier finnes fortsatt i delene du beholder. Sl\u00e5 av de delene eller slett opptaket. Lagre forblir av til da.",
   "Settings_RecordProblem_Refused": "Opptaket startet ikke. En kontroll fant en privat verdi fra denne enheten som ikke ville blitt holdt utenfor filen.",
+  "Plugins_Replay_Note": "Spiller av en problemopptaking som enhetene som laget den, med samme timing. De er nye enheter, tilordnet slik du eller en profil tilordner dem.",
   "PickSound_Subtitle": "Lyden spilles av gjennom h\u00f8yttaleren i kontrolleren, eller enhetens hvis den ikke har noen.",
   "Dashboard_TwitchChatDisplayOff": "Bildet krever Nettkontroller og den vanlige HTTP-adressen. Sl\u00e5 p\u00e5 Lever ogs\u00e5 vanlig HTTP p\u00e5 siden Nettkontroller, under Mer. For OBS p\u00e5 en PC lar du Bare denne enheten v\u00e6re av.",
   "Dashboard_RemoteLinkDescription": "Styr de virtuelle kontrollerne p\u00e5 en PC. Etter en f\u00f8rste sammenkobling kobler en klarert PC seg til igjen automatisk.",

@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Scrub check: {0} sang kaugalingon nga mga value sang sini nga device ara pa sa mga bahin nga imo ginatipigan. I-off ina nga mga bahin ukon panasa ang recording. Nagapabilin nga naka-off ang Tipigi tubtob sadto.",
   "Review_Scrub_FoundOne": "Scrub check: isa sang kaugalingon nga mga value sang sini nga device ara pa sa mga bahin nga imo ginatipigan. I-off ina nga mga bahin ukon panasa ang recording. Nagapabilin nga naka-off ang Tipigi tubtob sadto.",
   "Settings_RecordProblem_Refused": "Wala nagsugod ang pag-record. May check nga nakakita sang pribado nga value sang sini nga device nga indi mapugngan nga mag-upod sa file.",
+  "Plugins_Replay_Note": "Ginapadalagan liwat ang problem recording subong mga device nga naghimo sini, sa timing nga ila ginhimo. Bag-o nga mga device sila, naka-map suno sa pag-map mo ukon sang profile.",
   "PickSound_Subtitle": "Ang tunog magatunog paagi sa speaker sang controller, ukon sa speaker sang sini nga device kon wala sing speaker ang controller.",
   "Dashboard_TwitchChatDisplayOff": "Kinahanglan sang litrato ang Web Controller kag ang plain HTTP address sini. I-on ang Iserbisyo man ang plain HTTP sa pahina sang Web Controller, sa idalom sang More. Para sa OBS sa isa ka PC, ibilin nga naka-off ang Sini lang nga device.",
   "Dashboard_RemoteLinkDescription": "Padalagana ang mga virtual controller sa isa ka PC. Pagkatapos sang isa ka beses nga pag-pair, awtomatiko nga magakonektar liwat ang ginasaligan nga PC.",

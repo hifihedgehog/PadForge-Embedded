@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Rensekontrol: Der er stadig {0} egne v\u00e6rdier fra denne enhed i de dele, du beholder. Sl\u00e5 de dele fra, eller slet optagelsen. Gem forbliver sl\u00e5et fra, indtil da.",
   "Review_Scrub_FoundOne": "Rensekontrol: Der er stadig \u00e9n egen v\u00e6rdi fra denne enhed i de dele, du beholder. Sl\u00e5 de dele fra, eller slet optagelsen. Gem forbliver sl\u00e5et fra, indtil da.",
   "Settings_RecordProblem_Refused": "Optagelsen startede ikke. En kontrol fandt en privat v\u00e6rdi fra denne enhed, som ikke ville blive holdt ude af filen.",
+  "Plugins_Replay_Note": "Afspiller en problemoptagelse igen som de enheder, der lavede den, med den timing, de havde. De er nye enheder, tildelt, som du eller en profil tildeler dem.",
   "PickSound_Subtitle": "Lyden afspilles gennem controllerens h\u00f8jttaler eller enhedens, hvis den ikke har nogen.",
   "Dashboard_TwitchChatDisplayOff": "Billedet kr\u00e6ver Webcontroller og dens almindelige HTTP-adresse. Sl\u00e5 Lever ogs\u00e5 almindelig HTTP til p\u00e5 siden Webcontroller under Mere. Til OBS p\u00e5 en pc skal du lade Kun denne enhed v\u00e6re sl\u00e5et fra.",
   "Dashboard_RemoteLinkDescription": "Styr de virtuelle controllere p\u00e5 en pc. Efter en engangsparring opretter en betroet pc automatisk forbindelse igen.",

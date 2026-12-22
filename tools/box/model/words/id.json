@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Pemeriksaan pembersihan: {0} nilai milik perangkat ini masih ada di bagian yang Anda simpan. Matikan bagian itu atau hapus rekaman. Simpan tetap nonaktif sampai saat itu.",
   "Review_Scrub_FoundOne": "Pemeriksaan pembersihan: satu nilai milik perangkat ini masih ada di bagian yang Anda simpan. Matikan bagian itu atau hapus rekaman. Simpan tetap nonaktif sampai saat itu.",
   "Settings_RecordProblem_Refused": "Perekaman tidak dimulai. Pemeriksaan menemukan nilai pribadi perangkat ini yang tidak akan terjaga dari file.",
+  "Plugins_Replay_Note": "Memutar ulang rekaman masalah sebagai perangkat yang membuatnya, dengan waktu yang sama. Perangkat itu adalah perangkat baru, dipetakan seperti yang Anda atau profil petakan.",
   "PickSound_Subtitle": "Suara diputar lewat speaker kontroler, atau speaker perangkat ini jika kontroler tidak punya.",
   "Dashboard_TwitchChatDisplayOff": "Gambar ini memerlukan Kontroler web beserta alamat HTTP biasanya. Aktifkan Sajikan juga HTTP biasa di halaman Kontroler web, di bawah Lainnya. Untuk OBS di PC, biarkan Hanya perangkat ini nonaktif.",
   "Dashboard_RemoteLinkDescription": "Kendalikan kontroler virtual di PC. Setelah penyandingan satu kali, PC tepercaya tersambung kembali secara otomatis.",

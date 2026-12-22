@@ -32,6 +32,7 @@
   "Review_Scrub_Found_Format": "Scrub check: ii device ke apan value me se {0} abhi bhi uu part me hai jon aap rakhe hai. Uu part Off karo ya recording delete karo. Tab tak Save Off rahi.",
   "Review_Scrub_FoundOne": "Scrub check: ii device ke apan value me se ek abhi bhi uu part me hai jon aap rakhe hai. Uu part Off karo ya recording delete karo. Tab tak Save Off rahi.",
   "Settings_RecordProblem_Refused": "Recording shuru nahi bhais. Ek check ii device ke ek private value paais jon file se bahar nai rakha jaae sake.",
+  "Plugins_Replay_Note": "Ek problem recording ke uu device ke rakam fir se chalaawe hai jon ise banais, uu timing se jon unke rahaa. Uu naya device hai, waise map jaise aap ya ek profile map kare hai.",
   "PickSound_Subtitle": "Awaaz controller ke speaker se baje, nahi to ii device ke speaker se jab controller me speaker nai hai.",
   "Dashboard_RemoteLinkDescription": "Ek PC ke virtual controller chalao. Ek baar pair kare ke baad, trusted PC apne aap fir se connect hoe jaawe hai.",
   "Extras_Tile_RemoteLink": "Ek PC pe virtual controller chalao.",

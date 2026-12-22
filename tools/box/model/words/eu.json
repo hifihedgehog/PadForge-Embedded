@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Garbiketa-egiaztapena: gailu honen berezko {0} balio oraindik gordetzen dituzun zatietan daude. Desaktibatu zati horiek edo ezabatu grabaketa. Ordura arte, Gorde desaktibatuta dago.",
   "Review_Scrub_FoundOne": "Garbiketa-egiaztapena: gailu honen berezko balio bat oraindik gordetzen dituzun zatietan dago. Desaktibatu zati horiek edo ezabatu grabaketa. Ordura arte, Gorde desaktibatuta dago.",
   "Settings_RecordProblem_Refused": "Grabaketa ez da hasi. Egiaztapen batek gailu honen balio pribatu bat aurkitu du, fitxategitik kanpo geratuko ez zena.",
+  "Plugins_Replay_Note": "Arazo baten grabaketa berriro erreproduzitzen du, hura egin zuten gailuak balira bezala eta zuten denborarekin. Gailu berriak dira, zuk edo profil batek mapatzen dituen moduan mapatuta.",
   "PickSound_Subtitle": "Soinua kontrolagailuaren bozgorailutik jotzen da, edo gailu honenetik hark ez badu.",
   "Dashboard_TwitchChatDisplayOff": "Irudiak Web-kontrolagailua eta bere HTTP helbide arrunta behar ditu. Aktibatu Zerbitzatu HTTP arrunta ere Web-kontrolagailua orrian, Gehiago atalean. PC bateko OBS aplikaziorako, utzi Gailu honetan soilik aukera desaktibatuta.",
   "Dashboard_RemoteLinkDescription": "Kontrolatu PC bateko kontrolagailu birtualak. Behin parekatu ondoren, PC fidagarri bat automatikoki birkonektatzen da.",

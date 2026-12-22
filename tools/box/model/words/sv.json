@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Rensningskontroll: {0} av den h\u00e4r enhetens egna v\u00e4rden finns kvar i delarna du beh\u00e5ller. St\u00e4ng av de delarna eller ta bort inspelningen. Spara f\u00f6rblir avst\u00e4ngt tills dess.",
   "Review_Scrub_FoundOne": "Rensningskontroll: ett av den h\u00e4r enhetens egna v\u00e4rden finns kvar i delarna du beh\u00e5ller. St\u00e4ng av de delarna eller ta bort inspelningen. Spara f\u00f6rblir avst\u00e4ngt tills dess.",
   "Settings_RecordProblem_Refused": "Inspelningen startade inte. En kontroll fann ett privat v\u00e4rde p\u00e5 den h\u00e4r enheten som inte skulle h\u00e5llas utanf\u00f6r filen.",
+  "Plugins_Replay_Note": "Spelar upp en probleminspelning igen som de enheter som gjorde den, med samma tidpunkter. De \u00e4r nya enheter och mappas som du eller en profil mappar dem.",
   "PickSound_Subtitle": "Ljudet spelas upp i handkontrollens h\u00f6gtalare, eller i enhetens om handkontrollen saknar n\u00e5gon.",
   "Dashboard_TwitchChatDisplayOff": "Bilden kr\u00e4ver Webbhandkontroll och dess vanliga HTTP-adress. Sl\u00e5 p\u00e5 Erbjud \u00e4ven vanlig HTTP p\u00e5 sidan Webbhandkontroll, under Mer. F\u00f6r OBS p\u00e5 en dator l\u00e5ter du Endast den h\u00e4r enheten vara avst\u00e4ngt.",
   "Dashboard_RemoteLinkDescription": "Styr de virtuella handkontrollerna p\u00e5 en dator. Efter en eng\u00e5ngsparkoppling \u00e5teransluter en betrodd dator automatiskt.",

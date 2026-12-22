@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Skoonmaakkontrole: {0} van hierdie toestel se eie waardes is nog in die dele wat jy hou. Skakel daardie dele af of vee die opname uit. Stoor bly af tot dan.",
   "Review_Scrub_FoundOne": "Skoonmaakkontrole: een van hierdie toestel se eie waardes is nog in die dele wat jy hou. Skakel daardie dele af of vee die opname uit. Stoor bly af tot dan.",
   "Settings_RecordProblem_Refused": "Die opname het nie begin nie. 'n Toets het 'n private waarde van hierdie toestel gevind wat nie uit die l\u00eaer gehou sou word nie.",
+  "Plugins_Replay_Note": "Speel 'n probleemopname terug as die toestelle wat dit gemaak het, met die tydsberekening wat hulle gehad het. Hulle is nuwe toestelle, toegewys soos jy of 'n profiel hulle toewys.",
   "PickSound_Subtitle": "Die klank speel deur die controller se luidspreker, of die toestel s'n as dit nie een het nie.",
   "Dashboard_TwitchChatDisplayOff": "Die prent het die Webcontroller en sy gewone HTTP-adres nodig. Skakel Bedien ook gewone HTTP aan op die Webcontroller-bladsy, onder Meer. Laat Slegs hierdie toestel afgeskakel vir OBS op 'n rekenaar.",
   "Dashboard_RemoteLinkDescription": "Beheer die virtuele controllers op 'n rekenaar. Na 'n eenmalige paring koppel 'n vertroude rekenaar outomaties weer.",

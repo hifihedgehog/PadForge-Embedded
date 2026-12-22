@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Bereinigungspr\u00fcfung: {0} eigene Werte dieses Ger\u00e4ts stecken noch in den Teilen, die Sie behalten. Schalten Sie diese Teile aus oder l\u00f6schen Sie die Aufnahme. Bis dahin bleibt Speichern aus.",
   "Review_Scrub_FoundOne": "Bereinigungspr\u00fcfung: Ein eigener Wert dieses Ger\u00e4ts steckt noch in den Teilen, die Sie behalten. Schalten Sie diese Teile aus oder l\u00f6schen Sie die Aufnahme. Bis dahin bleibt Speichern aus.",
   "Settings_RecordProblem_Refused": "Die Aufnahme wurde nicht gestartet. Eine Pr\u00fcfung hat einen privaten Wert dieses Ger\u00e4ts gefunden, der nicht aus der Datei herausgehalten w\u00fcrde.",
+  "Plugins_Replay_Note": "Spielt eine Problemaufnahme als die Ger\u00e4te ab, die sie erzeugt haben, mit deren Timing. Es sind neue Ger\u00e4te, zugeordnet so, wie Sie oder ein Profil sie zuordnen.",
   "PickSound_Subtitle": "Der Ton wird \u00fcber den Lautsprecher des Controllers abgespielt, oder \u00fcber den des Ger\u00e4ts, wenn er keinen hat.",
   "Dashboard_TwitchChatDisplayOff": "Das Bild braucht den Web-Controller und seine unverschl\u00fcsselte HTTP-Adresse. Aktiviere auf der Seite Web-Controller unter Mehr die Option Zus\u00e4tzlich unverschl\u00fcsseltes HTTP bereitstellen. Lass f\u00fcr OBS auf einem PC die Option Nur dieses Ger\u00e4t ausgeschaltet.",
   "Dashboard_RemoteLinkDescription": "Steuere die virtuellen Controller auf einem PC. Nach einer einmaligen Kopplung verbindet sich ein vertrauensw\u00fcrdiger PC automatisch erneut.",

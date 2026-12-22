@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Controllo di pulizia: {0} valori di questo dispositivo sono ancora nelle parti che conservi. Disattiva quelle parti o elimina la registrazione. Salva resta disattivato fino ad allora.",
   "Review_Scrub_FoundOne": "Controllo di pulizia: un valore di questo dispositivo \u00e8 ancora nelle parti che conservi. Disattiva quelle parti o elimina la registrazione. Salva resta disattivato fino ad allora.",
   "Settings_RecordProblem_Refused": "La registrazione non \u00e8 partita. Un controllo ha trovato un valore privato di questo dispositivo che non sarebbe rimasto fuori dal file.",
+  "Plugins_Replay_Note": "Riproduce una registrazione di un problema come i dispositivi che l'hanno prodotta, con gli stessi tempi. Sono nuovi dispositivi, mappati come li mappi tu o un profilo.",
   "PickSound_Subtitle": "Il suono viene riprodotto dall'altoparlante del controller, o da quello del dispositivo se non ne ha.",
   "Dashboard_TwitchChatDisplayOff": "L'immagine richiede il Controller Web e il suo indirizzo HTTP non cifrato. Attiva Servi anche HTTP non cifrato nella pagina Controller Web, sotto Altro. Per OBS su un PC, lascia disattivata l'opzione Solo questo dispositivo.",
   "Dashboard_RemoteLinkDescription": "Pilota i controller virtuali su un PC. Dopo un abbinamento una tantum, un PC attendibile si riconnette automaticamente.",

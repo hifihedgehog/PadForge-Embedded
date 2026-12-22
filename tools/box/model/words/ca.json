@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Comprovaci\u00f3 de neteja: {0} valors propis d'aquest dispositiu encara s\u00f3n a les parts que conserves. Desactiva aquestes parts o elimina la gravaci\u00f3. Desa queda desactivat fins aleshores.",
   "Review_Scrub_FoundOne": "Comprovaci\u00f3 de neteja: un valor propi d'aquest dispositiu encara \u00e9s a les parts que conserves. Desactiva aquestes parts o elimina la gravaci\u00f3. Desa queda desactivat fins aleshores.",
   "Settings_RecordProblem_Refused": "La gravaci\u00f3 no s'ha iniciat. Una comprovaci\u00f3 ha trobat un valor privat d'aquest dispositiu que no quedaria fora del fitxer.",
+  "Plugins_Replay_Note": "Reprodueix una gravaci\u00f3 de problema com els dispositius que la van fer, amb el ritme que tenien. S\u00f3n dispositius nous, assignats com els assignes tu o un perfil.",
   "PickSound_Subtitle": "El so es reprodueix per l'altaveu del comandament, o pel del dispositiu si no en t\u00e9.",
   "Dashboard_TwitchChatDisplayOff": "La imatge necessita el comandament web i la seva adre\u00e7a HTTP simple. Activa Ofereix tamb\u00e9 HTTP sense xifrar a la p\u00e0gina Comandament web, a M\u00e9s. Per a OBS en un PC, deixa desactivada l'opci\u00f3 Nom\u00e9s aquest dispositiu.",
   "Dashboard_RemoteLinkDescription": "Controla els comandaments virtuals d'un PC. Despr\u00e9s d'un \u00fanic aparellament, un PC de confian\u00e7a es torna a connectar autom\u00e0ticament.",

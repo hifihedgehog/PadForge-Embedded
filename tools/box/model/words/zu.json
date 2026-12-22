@@ -32,6 +32,7 @@
   "Review_Scrub_Found_Format": "Ukuhlola ukuhlanzwa: amanani ale divayisi angu-{0} asesezingxenyeni ozigcinayo. Vala lezo zingxenye noma usule okuqoshiwe. Inkinobho yokulondoloza ihlala ivaliwe kuze kube yilapho.",
   "Review_Scrub_FoundOne": "Ukuhlola ukuhlanzwa: elinye lamanani ale divayisi lisesezingxenyeni ozigcinayo. Vala lezo zingxenye noma usule okuqoshiwe. Inkinobho yokulondoloza ihlala ivaliwe kuze kube yilapho.",
   "Settings_RecordProblem_Refused": "Ukuqopha akuzange kuqale. Ukuhlola kuthole inani eliyimfihlo lale divayisi elingeke ligcinwe ngaphandle kwefayela.",
+  "Plugins_Replay_Note": "Idlala futhi okuqoshiwe kwenkinga njengamadivayisi akwenzile, ngesikhathi ayenaso. Angamadivayisi amasha, amephwe njengoba wena noma iphrofayela niwamapha.",
   "PickSound_Subtitle": "Umsindo udlala ngesipikha sesilawuli, noma ngesale divayisi uma isilawuli singenaso.",
   "Dashboard_RemoteLinkDescription": "Lawula izilawuli ezibonakalayo ku-PC. Ngemva kokubhangqa kanye, i-PC ethenjwayo iphinde ixhume ngokuzenzakalelayo.",
   "Extras_Tile_RemoteLink": "Lawula izilawuli ezibonakalayo ku-PC.",

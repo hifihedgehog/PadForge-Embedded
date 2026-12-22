@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Bereinegungskontroll: {0} vun den eegene W\u00e4erter vun d\u00ebsem Apparat sinn nach an den Deeler, d\u00e9i Dir haalt. Schalt d\u00ebs Deeler aus oder l\u00e4scht d'Opnam. \u201eSp\u00e4icheren\u201c bleift bis dohin aus.",
   "Review_Scrub_FoundOne": "Bereinegungskontroll: ee vun den eegene W\u00e4erter vun d\u00ebsem Apparat ass nach an den Deeler, d\u00e9i Dir haalt. Schalt d\u00ebs Deeler aus oder l\u00e4scht d'Opnam. \u201eSp\u00e4icheren\u201c bleift bis dohin aus.",
   "Settings_RecordProblem_Refused": "D'Opnam ass net gestart. Eng Kontroll huet e private W\u00e4ert vun d\u00ebsem Apparat fonnt, deen net aus der Datei erausgehale g\u00e9if ginn.",
+  "Plugins_Replay_Note": "Spillt eng Problemopnam als d\u00e9i Apparater of, d\u00e9i se gemaach hunn, mam selwechten Timing. Si sinn nei Apparater a ginn zougeuerdnet, w\u00e9i Dir oder e Profil se zouuerdnen.",
   "PickSound_Subtitle": "Den Toun spillt iwwer de Lautsprecher vum Controller, oder iwwer dee vum Apparat, wann en keen huet.",
   "Dashboard_TwitchChatDisplayOff": "D'Bild brauch de Web-Controller a seng onverschl\u00ebsselt HTTP-Adress. Schalt \u201eOch onverschl\u00ebsselt HTTP ubidden\u201c op der S\u00e4it Web-Controller \u00ebnner M\u00e9i un. Loosst fir OBS op engem PC \u201eN\u00ebmmen d\u00ebsen Apparat\u201c ausgeschalt.",
   "Dashboard_RemoteLinkDescription": "D\u00e9i virtuell Controller op engem PC steieren. No enger eemoleger Koppelung verb\u00ebnnt sech e vertrauenswierdege PC automatesch nees.",

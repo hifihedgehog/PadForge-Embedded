@@ -34,6 +34,7 @@
   "Review_Scrub_Found_Format": "Scrub check: {0} han kalugaringon nga mga value hini nga device an aada pa ha mga bahin nga imo gintitipig. I-off ito nga mga bahin o paraa an recording. Diri magamit an Tipiga tubtob hito.",
   "Review_Scrub_FoundOne": "Scrub check: usa han kalugaringon nga mga value hini nga device an aada pa ha mga bahin nga imo gintitipig. I-off ito nga mga bahin o paraa an recording. Diri magamit an Tipiga tubtob hito.",
   "Settings_RecordProblem_Refused": "Waray nagsugod an pagrekord. May nakita an check nga pribado nga value hini nga device nga diri makukuha ha file.",
+  "Plugins_Replay_Note": "Ginpapatokar utro an recording han problema sugad han mga device nga naghimo hini, upod an ira timing. Bag-o nga mga device hira, gin-map sugad han pag-map mo o han profile.",
   "PickSound_Subtitle": "Ginpapatokar an tingog pinaagi han speaker han controller, o han speaker hini nga device kun waray speaker an controller.",
   "Dashboard_TwitchChatDisplayOff": "Nagkikinahanglan an litrato han Web Controller ngan han plain HTTP nga address hini. Bukasa an Mag-serve liwat hin plain HTTP ha pahina han Web Controller, ha Dugang pa. Para ha OBS ha usa nga PC, ipabilin nga sarado an Ini la nga device.",
   "Dashboard_RemoteLinkDescription": "Kontrola an mga virtual nga controller ha usa nga PC. Katapos han usa ka beses nga pag-pair, awtomatiko nga nakonek liwat an gintitoohan nga PC.",

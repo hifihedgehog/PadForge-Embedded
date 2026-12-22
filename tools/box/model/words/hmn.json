@@ -23,6 +23,7 @@
   "RemoteLink_NatNoPublic": "Nrhiav tsis tau public address ntawm lub khoom siv no (tej zaum lub network thaiv kev sib txuas uas xav tau). Kev txuas ncaj qha yuav tsis ua haujlwm ntawm no. Siv VPN, lossis Txuas los ntawm qhov chaw nyob hauv tib lub network.",
   "Review_Lead": "Nyeem yam koj yuav qhia. Kaw ib feem kom tshem nws tawm, ces khaws. Tsis muaj dab tsi tawm ntawm lub khoom siv no tshwj tsis yog koj tshaj tawm nws.",
   "Settings_RecordProblem_Refused": "Kev kaw tsis tau pib. Ib qho kev kuaj pom ib tus nqi ntiag tug ntawm lub khoom siv no uas yuav tsis raug tshem tawm ntawm cov ntaub ntawv.",
+  "Plugins_Replay_Note": "Ua ib qho kev kaw teeb meem rov qab ua cov khoom siv uas tsim nws, nrog lawv lub sij hawm. Lawv yog cov khoom siv tshiab, map raws li koj los sis ib lub profile map lawv.",
   "PickSound_Subtitle": "Lub suab nrov los ntawm lub controller lub speaker, lossis lub khoom siv no li thaum nws tsis muaj.",
   "Dashboard_RemoteLinkDescription": "Tswj cov controller virtual ntawm ib lub PC. Tom qab pair ib zaug, lub PC uas ntseeg tau rov txuas nws tus kheej.",
   "Extras_Tile_RemoteLink": "Tswj cov controller virtual ntawm ib lub PC.",

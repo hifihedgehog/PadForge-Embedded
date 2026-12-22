@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Provjera \u010di\u0161\u0107enja: vrijednosti ovog ure\u0111aja koje su jo\u0161 u dijelovima koje zadr\u017eavate: {0}. Isklju\u010dite te dijelove ili izbri\u0161ite snimku. Gumb Spremi ostaje isklju\u010den do tada.",
   "Review_Scrub_FoundOne": "Provjera \u010di\u0161\u0107enja: jedna vrijednost ovog ure\u0111aja jo\u0161 je u dijelovima koje zadr\u017eavate. Isklju\u010dite te dijelove ili izbri\u0161ite snimku. Gumb Spremi ostaje isklju\u010den do tada.",
   "Settings_RecordProblem_Refused": "Snimanje nije zapo\u010delo. Provjera je na\u0161la privatnu vrijednost ovog ure\u0111aja koja ne bi bila izostavljena iz datoteke.",
+  "Plugins_Replay_Note": "Reproducira snimku problema kao ure\u0111aji koji su je stvorili, s istim vremenskim slijedom. To su novi ure\u0111aji, mapirani kako ih mapirate vi ili profil.",
   "PickSound_Subtitle": "Zvuk se reproducira kroz zvu\u010dnik kontrolera ili ovog ure\u0111aja ako ga kontroler nema.",
   "Dashboard_TwitchChatDisplayOff": "Slika zahtijeva Web-kontroler i njegovu obi\u010dnu HTTP adresu. Uklju\u010dite Poslu\u017euj i obi\u010dan HTTP na stranici Web-kontroler, pod Vi\u0161e. Za OBS na ra\u010dunalu ostavite opciju Samo ovaj ure\u0111aj isklju\u010denu.",
   "Dashboard_RemoteLinkDescription": "Upravljajte virtualnim kontrolerima na ra\u010dunalu. Nakon jednokratnog uparivanja pouzdano se ra\u010dunalo automatski ponovno povezuje.",

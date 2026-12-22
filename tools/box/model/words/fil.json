@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Scrub check: {0} sa sariling value ng device na ito ang nasa mga bahaging itinatago mo pa rin. I-off ang mga bahaging iyon o burahin ang recording. Mananatiling naka-off ang I-save hanggang noon.",
   "Review_Scrub_FoundOne": "Scrub check: isa sa sariling value ng device na ito ang nasa mga bahaging itinatago mo pa rin. I-off ang mga bahaging iyon o burahin ang recording. Mananatiling naka-off ang I-save hanggang noon.",
   "Settings_RecordProblem_Refused": "Hindi nagsimula ang pag-record. May nakitang pribadong value ng device na ito na hindi maitatago sa file.",
+  "Plugins_Replay_Note": "Pinapatugtog muli ang recording ng problema bilang mga device na gumawa nito, sa timing na mayroon sila. Mga bagong device ang mga ito, na naka-map ayon sa pag-map mo o ng isang profile.",
   "PickSound_Subtitle": "Pinatutugtog ang tunog sa speaker ng controller, o sa speaker ng device na ito kung wala nito ang controller.",
   "Dashboard_TwitchChatDisplayOff": "Kailangan ng larawan ang Web controller at ang plain HTTP address nito. I-on ang Maghain din ng plain HTTP sa page ng Web controller, sa ilalim ng Higit pa. Para sa OBS sa isang PC, iwanang naka-off ang Sa device na ito lang.",
   "Dashboard_RemoteLinkDescription": "Patakbuhin ang mga virtual controller sa isang PC. Pagkatapos ng minsanang pag-pair, kusang kumokonekta muli ang pinagkakatiwalaang PC.",

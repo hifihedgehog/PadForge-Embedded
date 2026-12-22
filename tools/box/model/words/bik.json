@@ -34,6 +34,7 @@
   "Review_Scrub_Found_Format": "Scrub check: {0} na sadiring value kan device na ini an yaon pa sa mga parte na itinatago mo. I-off an mga parte na iyan o puraon an recording. Naka-off an I-save sagkod kaiyan.",
   "Review_Scrub_FoundOne": "Scrub check: saro sa sadiring mga value kan device na ini an yaon pa sa mga parte na itinatago mo. I-off an mga parte na iyan o puraon an recording. Naka-off an I-save sagkod kaiyan.",
   "Settings_RecordProblem_Refused": "Dai nagpuon an pag-record. May nahanap an sarong check na pribadong value kan device na ini na dai maaarayo sa file.",
+  "Plugins_Replay_Note": "Pinapadalagan giraray an sarong problem recording bilang mga device na naggibo kaini, kaiba an timing na igwa ninda. Mga bagong device sinda, naka-map siring sa pag-map mo o kan sarong profile.",
   "PickSound_Subtitle": "Matanog an tunog sa speaker kan controller, o sa speaker kan device na ini kun mayong speaker an controller.",
   "Dashboard_TwitchChatDisplayOff": "Kaipuhan kan ritrato an Web Controller asin an simpleng HTTP address kaini. Bukasan an Magserbi man nin plain HTTP sa pahina kan Web Controller, sa More. Para sa OBS sa sarong PC, pabayaan na naka-off an Sa device na ini sana.",
   "Dashboard_RemoteLinkDescription": "Paandaron an mga virtual controller sa sarong PC. Pagkatapos nin sarong beses na pag-pair, awtomatikong nagkokonektar giraray an pinagtitiwalaang PC.",

@@ -25,6 +25,7 @@
   "Review_Scrub_Found_Format": "Nlele mkpocha: uru {0} nke ngwa\u1ecdr\u1ee5 a ka d\u1ecb n'ak\u1ee5k\u1ee5 nd\u1ecb \u1ecb na-edebe. Gbany\u1ee5\u1ecd ak\u1ee5k\u1ee5 nd\u1ecb ah\u1ee5 ma \u1ecd b\u1ee5 hichap\u1ee5 ndek\u1ecd ah\u1ee5. Chekwaa na-an\u1ecd gbany\u1ee5r\u1ee5 ruo mgbe ah\u1ee5.",
   "Review_Scrub_FoundOne": "Nlele mkpocha: otu n'ime uru ngwa\u1ecdr\u1ee5 a ka d\u1ecb n'ak\u1ee5k\u1ee5 nd\u1ecb \u1ecb na-edebe. Gbany\u1ee5\u1ecd ak\u1ee5k\u1ee5 nd\u1ecb ah\u1ee5 ma \u1ecd b\u1ee5 hichap\u1ee5 ndek\u1ecd ah\u1ee5. Chekwaa na-an\u1ecd gbany\u1ee5r\u1ee5 ruo mgbe ah\u1ee5.",
   "Settings_RecordProblem_Refused": "Ndek\u1ecd amalitegh\u1ecb. Nlele ch\u1ecdtara uru nzuzo nke ngwa\u1ecdr\u1ee5 a nke a na-agagh\u1ecb ewep\u1ee5 na fa\u1ecbl\u1ee5 ah\u1ee5.",
+  "Plugins_Replay_Note": "Na-egwughachi ndek\u1ecd nsogbu d\u1ecb ka ngwa\u1ecdr\u1ee5 nd\u1ecb mere ya, n'oge ha nwere. Ha b\u1ee5 ngwa\u1ecdr\u1ee5 \u1ecdh\u1ee5r\u1ee5, e hazitere d\u1ecb ka g\u1ecb ma \u1ecd b\u1ee5 profile si ahazi ha.",
   "PickSound_Subtitle": "\u1ee4da ah\u1ee5 na-akp\u1ecd site na speaker nke controller, ma \u1ecd b\u1ee5 nke ngwa\u1ecdr\u1ee5 a mgbe o nwegh\u1ecb nke \u1ecd b\u1ee5la.",
   "Dashboard_RemoteLinkDescription": "Ch\u1ecbkwaa virtual controller d\u1ecb na PC. Mgbe ijik\u1ecdta otu ugboro gachara, PC a t\u1ee5kwas\u1ecbr\u1ecb obi na-ejik\u1ecd \u1ecdz\u1ecd n'onwe ya.",
   "Extras_Tile_RemoteLink": "Ch\u1ecbkwaa virtual controller d\u1ecb na PC.",

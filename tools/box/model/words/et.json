@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Puhastuskontroll: osades, mille te alles hoiate, on veel selle seadme enda v\u00e4\u00e4rtusi: {0}. L\u00fclitage need osad v\u00e4lja v\u00f5i kustutage salvestis. Nupp Salvesta j\u00e4\u00e4b seni v\u00e4lja l\u00fclitatuks.",
   "Review_Scrub_FoundOne": "Puhastuskontroll: osades, mille te alles hoiate, on veel \u00fcks selle seadme enda v\u00e4\u00e4rtus. L\u00fclitage need osad v\u00e4lja v\u00f5i kustutage salvestis. Nupp Salvesta j\u00e4\u00e4b seni v\u00e4lja l\u00fclitatuks.",
   "Settings_RecordProblem_Refused": "Salvestamine ei alanud. Kontroll leidis selle seadme privaatse v\u00e4\u00e4rtuse, mis failist v\u00e4lja ei j\u00e4\u00e4ks.",
+  "Plugins_Replay_Note": "Esitab probleemisalvestise uuesti nende seadmetena, mis selle tegid, sama ajastusega. Need on uued seadmed, mis vastendatakse nii, nagu teie v\u00f5i profiil need vastendab.",
   "PickSound_Subtitle": "Heli esitatakse kontrolleri k\u00f5larist v\u00f5i selle seadme k\u00f5larist, kui kontrolleril seda pole.",
   "Dashboard_TwitchChatDisplayOff": "Pilt vajab Veebikontrollerit ja selle tavalist HTTP aadressi. L\u00fclitage Veebikontrolleri lehel jaotises Rohkem sisse Paku ka tavalist HTTP-d. Arvutis t\u00f6\u00f6tava OBS-i jaoks j\u00e4tke Ainult see seade v\u00e4lja l\u00fclitatuks.",
   "Dashboard_RemoteLinkDescription": "Juhtige virtuaalseid kontrollereid arvutis. P\u00e4rast \u00fchekordset sidumist loob usaldusv\u00e4\u00e4rne arvuti \u00fchenduse automaatselt uuesti.",

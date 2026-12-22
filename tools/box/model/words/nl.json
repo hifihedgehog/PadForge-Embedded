@@ -35,6 +35,7 @@
   "Review_Scrub_Found_Format": "Scrubcontrole: {0} eigen waarden van dit apparaat staan nog in de onderdelen die je bewaart. Zet die onderdelen uit of verwijder de opname. Opslaan blijft tot dan uitgeschakeld.",
   "Review_Scrub_FoundOne": "Scrubcontrole: \u00e9\u00e9n eigen waarde van dit apparaat staat nog in de onderdelen die je bewaart. Zet die onderdelen uit of verwijder de opname. Opslaan blijft tot dan uitgeschakeld.",
   "Settings_RecordProblem_Refused": "De opname is niet gestart. Een controle vond een priv\u00e9waarde van dit apparaat die niet buiten het bestand zou blijven.",
+  "Plugins_Replay_Note": "Speelt een probleemopname af als de apparaten die haar maakten, met dezelfde timing. Het zijn nieuwe apparaten, gekoppeld zoals jij of een profiel ze koppelt.",
   "PickSound_Subtitle": "Het geluid wordt afgespeeld via de speaker van de controller, of die van het apparaat als die er geen heeft.",
   "Dashboard_TwitchChatDisplayOff": "Het beeld heeft de Webcontroller en het onversleutelde HTTP-adres nodig. Zet Ook onversleuteld HTTP aanbieden aan op de pagina Webcontroller, onder Meer. Laat voor OBS op een pc Alleen dit apparaat uitgeschakeld.",
   "Dashboard_RemoteLinkDescription": "Bestuur de virtuele controllers op een pc. Na een eenmalige koppeling maakt een vertrouwde pc automatisch opnieuw verbinding.",
