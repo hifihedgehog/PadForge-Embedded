@@ -207,6 +207,9 @@ public sealed class PageServer
                 case "/api/layout":
                     WebLayouts.Serve(ctx);
                     return;
+                case "/api/hits":
+                    WebLayouts.ServeHits(ctx);
+                    return;
                 case "/words.js":
                     await Text(res, 200, "text/javascript", PageWords.Script());
                     return;

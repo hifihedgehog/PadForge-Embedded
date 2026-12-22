@@ -11,6 +11,49 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "ControllerModel2DView.Overlays.cs",
+    "source": "PadForge.App/Views/ControllerModel2DView.xaml.cs",
+    "parts": [
+      {
+        "text": "        /// <summary>The overlays BuildCanvas puts on the drawing of a model's\n        /// folder.</summary>\n        internal static OverlayElement[] OverlaysOf(string modelName)\n        {\n            double _stickMaxTravel;"
+      },
+      {
+        "first": 283,
+        "last": 285
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 287,
+        "last": 349
+      },
+      {
+        "text": "            _ = (baseW, baseH, basePath, _stickMaxTravel);\n            return overlays;\n        }\n"
+      },
+      {
+        "first": 604,
+        "last": 613
+      }
+    ],
+    "check": {
+      "283": "int baseW, baseH;",
+      "284": "string basePath;",
+      "285": "OverlayElement[] overlays;",
+      "287": "switch (modelName)",
+      "288": "{",
+      "343": "break;",
+      "348": "break;",
+      "350": "string folder = modelName;",
+      "604": "/// <summary>The touchpad-click sprite each 2D asset folder ships, or",
+      "608": "internal static string TouchpadClickSprite(string folder) => folder switch",
+      "612": "_ => null,",
+      "613": "};"
+    },
+    "prefix": "using PadForge.Models2D;\n\nnamespace PadForge.Views\n{\n    public partial class ControllerModel2DView\n    {",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "ControllerModelBase.HasExtraControls.cs",
     "source": "PadForge.App/Models3D/ControllerModelBase.cs",
     "first": 609,
@@ -8023,15 +8066,146 @@
     ]
   },
   {
-    "name": "KBMPreviewView.ShortLegend.cs",
+    "name": "KBMPreviewView.Picture.cs",
     "source": "PadForge.App/Views/KBMPreviewView.xaml.cs",
-    "first": 574,
-    "last": 592,
+    "parts": [
+      {
+        "first": 1,
+        "last": 2
+      },
+      {
+        "first": 4,
+        "last": 4
+      },
+      {
+        "first": 8,
+        "last": 8
+      },
+      {
+        "first": 10,
+        "last": 13
+      },
+      {
+        "first": 15,
+        "last": 16
+      },
+      {
+        "text": "    // 17-66: the class line, which derives from UserControl, and the view's\n    // fields, which hold what it drew. The box's part of the class\n    // (KbmPicture.cs) holds what these lines lay out and read, and the page\n    // draws it.\n    public sealed partial class KBMPreviewView\n    {"
+      },
+      {
+        "first": 67,
+        "last": 69
+      },
+      {
+        "text": "\n        // 70-308: the colors, the frames, the binding and the halves' heights."
+      },
+      {
+        "first": 309,
+        "last": 315
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 320,
+        "last": 325
+      },
+      {
+        "text": "            // The box presents a model for an empty pick (KbmDefaults.cs), so the\n            // picture is that model's.\n            string deviceId = BoxModel.KbmDefaults.Keyboard(_vm?.KbmKeyboardDevice);"
+      },
+      {
+        "first": 327,
+        "last": 402
+      },
+      {
+        "text": "\n            // 404-419: the note under a board drawn as the nearest standard set,\n            // which the page writes in the room it takes.\n            if (family.Approximate)\n            {\n                _note = Strings.Instance.Pad_Kbm_Preview_Approximate;\n                KeyboardCanvas.Height += 18;\n            }"
+      },
+      {
+        "first": 420,
+        "last": 420
+      },
+      {
+        "text": "\n        // 422-546: AddKey and BuildLedStrip, which draw in WPF. The box's own\n        // write down what they draw."
+      },
+      {
+        "first": 547,
+        "last": 547
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 549,
+        "last": 592
+      },
+      {
+        "text": "\n        // 594-791: the mouse, the labels and the record flash, which the page\n        // draws."
+      },
+      {
+        "first": 792,
+        "last": 814
+      },
+      {
+        "text": "\n        /// <summary>The movement dot's place, right and up positive, -1 to 1\n        /// (OnRendering, 991-1019): every lane that moves the pointer, each in\n        /// its own sign.</summary>\n        internal static (double X, double Y) PointerOf(in KbmRawState kbm)\n        {"
+      },
+      {
+        "first": 1013,
+        "last": 1019
+      },
+      {
+        "text": "                return (mx, my);\n        }"
+      }
+    ],
     "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "4": "using System.Linq;",
+      "8": "using System.Windows.Media;",
+      "10": "using PadForge.Common.Input;",
+      "13": "using PadForge.ViewModels;",
+      "15": "namespace PadForge.Views",
+      "16": "{",
+      "17": "public partial class KBMPreviewView : UserControl, IPictureWithPick",
+      "67": "/// <summary>The key each lock light belongs to, in HMKeyboardLeds bit",
+      "69": "internal static readonly int[] LockLightKeys = { 0x90, 0x14, 0x91 };",
+      "309": "/// <summary>The generic keyboard canvas size, which the XAML",
+      "311": "private const double GenericKeyboardWidth = 556, GenericKeyboardHeight = 136;",
+      "315": "private const double KeyUnit = 24, KeyGap = 2;",
+      "320": "/// <summary>The keyboard half: the picked keyboard as its own board",
+      "325": "KeyboardCanvas.Children.Clear();",
+      "326": "string deviceId = _vm?.KbmKeyboardDevice;",
+      "327": "var caps = KbmDeviceCatalog.CapsOf(deviceId);",
+      "331": "}",
+      "333": "private void BuildGenericKeyboard(KbmDeviceCaps caps)",
+      "353": "}",
+      "355": "/// <summary>Whether the picked keyboard sends the key at index",
+      "362": "}",
+      "367": "private void BuildDeviceKeyboard(KeyboardFamilies.Family family, KbmDeviceCaps caps)",
+      "400": "}",
+      "402": "if (leds) BuildLedStrip(width * KeyUnit, caps);",
+      "404": "// A board drawn as the nearest standard set says so under it.",
+      "405": "if (family.Approximate)",
+      "410": "{",
+      "411": "Text = Strings.Instance.Pad_Kbm_Preview_Approximate,",
+      "418": "KeyboardCanvas.Height += 18;",
+      "419": "}",
+      "420": "}",
+      "426": "private void AddKey(int vk, string legend, FontFamily font, double x, double y, double w, double h, bool sendable)",
+      "487": "private void BuildLedStrip(double right, KbmDeviceCaps caps)",
+      "547": "private static readonly FontFamily SymbolFont = new(\"Segoe MDL2 Assets\");",
+      "551": "internal static string MediaGlyph(ushort usage) => usage switch",
+      "572": "};",
       "576": "internal static string ShortLegend(int vk)",
-      "592": "        }"
+      "592": "}",
+      "792": "/// <summary>Only the fields this preview actually draws. Comparing",
+      "802": "internal static bool SamePreviewState(in KbmRawState a, in KbmRawState b)",
+      "814": "&& a.MouseFlickX == b.MouseFlickX;",
+      "1013": "const double RateCountsFullScale = 15.0;",
+      "1014": "double mx = kbm.MouseDeltaX / 32767.0",
+      "1017": "+ (kbm.MouseGyroY - kbm.MouseTouchY) / RateCountsFullScale;",
+      "1019": "my = Math.Clamp(my, -1.0, 1.0);"
     },
-    "prefix": "namespace PadForge.Views\n{\n    internal static partial class KBMPreviewView\n    {",
+    "prefix": "",
     "suffix": "    }\n}"
   },
   {
