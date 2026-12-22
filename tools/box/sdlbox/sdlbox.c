@@ -171,6 +171,8 @@ static const char *pad_path(SDL_JoystickID id)
     for (struct pad *p = pads; p && !path; p = p->next)
         if (p->id == id)
             path = p->path;
+    if (!path)
+        path = serial_path(id);
     SDL_UnlockJoysticks();
     return path;
 }
@@ -188,6 +190,7 @@ EXPORT bool SDL_Init(uint32_t flags)
     if ((flags & (SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) && !__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
         icade_start();
         usio_start();
+        serial_start();
         __atomic_store_n(&running, 1, __ATOMIC_RELEASE);
     }
     return true;
@@ -201,6 +204,7 @@ EXPORT void SDL_Quit(void)
     if (__atomic_exchange_n(&running, 0, __ATOMIC_ACQ_REL)) {
         icade_stop();
         usio_stop();
+        serial_stop();
     }
     if (real)
         real();
@@ -211,6 +215,7 @@ static void look(void)
     if (__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
         icade_look();
         usio_look();
+        serial_look();
     }
 }
 

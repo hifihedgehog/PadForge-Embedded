@@ -114,5 +114,11 @@ void icade_stop(void);
 void usio_start(void);
 void usio_look(void);
 void usio_stop(void);
+/* The serial controllers' (serial.c), which gives SDL its joysticks itself.
+   The caller of serial_path holds SDL's joystick lock. */
+void serial_start(void);
+void serial_look(void);
+void serial_stop(void);
+const char *serial_path(SDL_JoystickID id);
 
 #endif

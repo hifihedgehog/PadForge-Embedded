@@ -108,12 +108,23 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
-for f in sdlbox.c sdlbox.h icade.c usio.c; do
+for f in sdlbox.c sdlbox.h icade.c usio.c serial.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
 for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h; do
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
 done
+# The serial readers' sources, and the three headers they include from the
+# folder above their own.
+mkdir -p "$p/src/serial"
+for f in $(git -C "$sdl" ls-tree --name-only "$sdlc" src/joystick/serial/) src/joystick/dji/SDL_dji_duml.c \
+    src/joystick/dji/SDL_dji_duml.h src/joystick/dji/SDL_dji_remote_proto.c src/joystick/dji/SDL_dji_remote_proto.h \
+    src/joystick/SDL_iforce_proto.c src/joystick/SDL_iforce_proto.h src/joystick/SDL_train_proto.c \
+    src/joystick/SDL_train_proto.h src/joystick/usb_ids.h; do
+    git -C "$sdl" show "$sdlc:$f" > "$p/src/sdlbox/${f##*/}"
+done
+cp "$p/src/sdlbox/SDL_serial_proto.h" "$p/src/serial/"
+cp "$p/src/sdlbox/SDL_iforce_proto.h" "$p/src/sdlbox/SDL_train_proto.h" "$p/src/"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
