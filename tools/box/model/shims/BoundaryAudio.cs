@@ -473,6 +473,12 @@ namespace NAudio.Wave
     /// calls it with a file's path (SoundMacroService.cs 506).</summary>
     public class MediaFoundationReader : WaveStream
     {
+        /// <summary>The highest rate a sound may state, the most a FLAC header
+        /// can hold (20 bits, FFmpeg n7.1.6, libavcodec/flac.c 205). A WAV's
+        /// can hold 32 bits, and NAudio's resampler sizes its buffers by the
+        /// rate.</summary>
+        private const int MaxRate = (1 << 20) - 1;
+
         private readonly FileStream _opened;
         private IntPtr _file;
         private BoxSoundFile _boxSound;
@@ -513,6 +519,11 @@ namespace NAudio.Wave
         private protected bool Opened(IntPtr file, SndFile.Info info)
         {
             if (file == IntPtr.Zero) return false;
+            if (info.SampleRate > MaxRate)
+            {
+                SndFile.sf_close(file);
+                throw new IOException("The sound states a rate of " + info.SampleRate + " Hz.");
+            }
             _file = file;
             _format = WaveFormat.CreateIeeeFloatWaveFormat(info.SampleRate, info.Channels);
             _length = info.Frames * _format.BlockAlign;
@@ -521,6 +532,11 @@ namespace NAudio.Wave
 
         private protected void Opened(BoxSoundFile sound)
         {
+            if (sound.SampleRate > MaxRate)
+            {
+                sound.Dispose();
+                throw new IOException("The sound states a rate of " + sound.SampleRate + " Hz.");
+            }
             _boxSound = sound;
             _format = WaveFormat.CreateIeeeFloatWaveFormat(sound.SampleRate, sound.Channels);
             _length = sound.Frames * _format.BlockAlign;
