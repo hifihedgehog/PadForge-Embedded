@@ -519,7 +519,6 @@ PadForge.App/Services/UiThreadMeter.cs
 PadForge.App/Services/UpdateService.cs
 PadForge.App/Services/UserSave.cs
 PadForge.App/Services/UserVariables.cs
-PadForge.App/Services/VoiceMacroService.cs
 PadForge.App/Services/WebCustomLayoutStore.cs
 PadForge.App/Services/WinUsbKeyboardBinding.cs
 PadForge.App/ViewModels/AutomationItems.cs

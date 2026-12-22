@@ -8768,5 +8768,37 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "VoiceMacroService.cs",
+    "source": "PadForge.App/Services/VoiceMacroService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 298
+      },
+      {
+        "text": "                            // A pad's session is made again when a persona's microphone\n                            // lane takes the pad's microphone or gives it up: with the\n                            // lane its tee feeds the session, and without it the pad's\n                            // own lane does (Build). On Windows the session ends and\n                            // starts at those two points (IsPadWithEmbeddedMic).\n                            bool handOff = ses.PadGuid != Guid.Empty\n                                && ses.OwnsBtMicLane == AudioPassthroughService.IsBtMicLaneActive(ses.PadGuid);\n                            if (!still || handOff || ses.Gen != gen)"
+      },
+      {
+        "first": 300,
+        "last": 421
+      },
+      {
+        "text": "               // The box's persona gives its capture endpoint to the computer\n               // the box is plugged into, so no row here holds the phrases and\n               // the pad keeps them while a persona reads its microphone."
+      },
+      {
+        "first": 428,
+        "last": 1067
+      }
+    ],
+    "check": {
+      "10": "namespace PadForge.Services",
+      "299": "if (!still || ses.Gen != gen)",
+      "427": "&& !AudioPassthroughService.IsBtMicLaneActive(ud.InstanceGuid)",
+      "1067": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
