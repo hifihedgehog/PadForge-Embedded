@@ -8,13 +8,16 @@ on a Unix socket, serves no HTTP and never reads box.json.
 
 Requests are one line of JSON each, and so are the answers:
   {"op": "state"}     the helper's state, the access point's name and
-                      address while it is up, and the last join's failure
+                      address while it is up, the last join's failure, and
+                      had_network: whether the box has had a network since
+                      it was switched on
   {"op": "networks"}  the networks of the last scan
   {"op": "join", "id": HEX, "password": TEXT}
                       join the scanned network whose name's bytes are HEX.
                       The answer comes before the access point closes,
                       as wifi-connect answers its connect request
                       (src/server.rs 182-203, src/network.rs 220-293).
+                      An accepted join's answer has had_network too.
 
 The helper logs no network name and no password.
 """
@@ -41,6 +44,13 @@ ETC_KEYFILES = "/etc/NetworkManager/system-connections"
 RUN_KEYFILES = "/run/NetworkManager/system-connections"
 HOTSPOT_ID = "padforge-embedded-setup"
 HOTSPOT_FILE = RUN_KEYFILES + "/" + HOTSPOT_ID + ".nmconnection"
+# Written at the first connection that is not the access point. The page
+# server hands out the access code on the setup network only while the file is
+# missing, or while the code has never opened the page. /run is in memory, so
+# switching the box off and on takes the file away. It stands outside the
+# helper's own runtime folder, which systemd removes at each stop
+# (RuntimeDirectory=, systemd.exec(5)), so a restart of the helper keeps it.
+HAD_NETWORK_FILE = "/run/padforge-embedded-had-network"
 IFNAME = "wlan0"
 ADDRESS = "10.42.0.1"
 PAGE_USER = "_padforge"
@@ -409,7 +419,8 @@ class Nm:
 class Helper:
     def __init__(self, nm, name, password, clock=time.monotonic, sleep=time.sleep,
                  etc_dir=ETC_KEYFILES, hotspot_file=HOTSPOT_FILE,
-                 retry_s=RETRY_S, idle_limit_s=IDLE_LIMIT_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S):
+                 retry_s=RETRY_S, idle_limit_s=IDLE_LIMIT_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S,
+                 had_network_file=HAD_NETWORK_FILE):
         self.nm = nm
         self.name = name
         self.name_raw = name.encode("utf-8")
@@ -422,6 +433,7 @@ class Helper:
         self.idle_limit_s = idle_limit_s
         self.lost_s = lost_s
         self.join_delay_s = join_delay_s
+        self.had_network_file = had_network_file
         self.lock = threading.Lock()
         self.state = "starting"
         self.error = None
@@ -434,6 +446,9 @@ class Helper:
         self.gave_up = False
         self.join_request = None
         self.stopping = False
+        self.had_network = os.path.exists(had_network_file)
+        self.had_network_written = self.had_network
+        self.had_network_failed = False
 
     # Requests from the page server, on the socket's thread
 
@@ -443,7 +458,8 @@ class Helper:
             if op == "state":
                 up = self.state == "hotspot"
                 return {"state": self.state, "name": self.name if up else None,
-                        "address": ADDRESS if up else None, "error": self.error}
+                        "address": ADDRESS if up else None, "error": self.error,
+                        "had_network": self.had_network}
             if op == "networks":
                 return {"networks": [{"id": n["id"], "ssid": n["ssid"], "signal": n["signal"],
                                       "security": n["key_mgmt"] or "unsupported"} for n in self.networks]}
@@ -466,7 +482,7 @@ class Helper:
             return {"accepted": False, "error": "bad password"}
         self.join_request = (net, password)
         self.state = "joining"
-        return {"accepted": True}
+        return {"accepted": True, "had_network": self.had_network}
 
     # The state machine, on the main thread
 
@@ -488,7 +504,7 @@ class Helper:
             self._join(*req)
             return
         now = self.clock()
-        net = self.nm.network_state(self.hotspot_uuid)
+        net = self._network()
         if state == "hotspot":
             if net == "connected":
                 log("another connection came up, closing the access point")
@@ -525,6 +541,28 @@ class Helper:
         else:
             self._set("connecting")
 
+    def _network(self):
+        net = self.nm.network_state(self.hotspot_uuid)
+        if net == "connected":
+            self._note_network()
+        return net
+
+    def _note_network(self):
+        """Records that the box has had a network. The answers say so from
+        here on even when the file cannot be written, and the next step tries
+        the write again."""
+        with self.lock:
+            self.had_network = True
+        if self.had_network_written:
+            return
+        try:
+            write_atomic(self.had_network_file, "")
+            self.had_network_written = True
+        except OSError as e:
+            if not self.had_network_failed:
+                log("could not record that the box has had a network: %s" % e.strerror)
+            self.had_network_failed = True
+
     def _set(self, state):
         with self.lock:
             if self.state != state:
@@ -541,6 +579,7 @@ class Helper:
             if self.stopping:
                 return
             if shown(ssid) in visible and self.nm.up(conn_uuid, 30):
+                self._note_network()
                 log("a saved network joined")
                 self._set("connected")
                 return
@@ -618,8 +657,7 @@ class Helper:
             error = "could not save"
         if error is None and psk is not None and self.nm.psk(conn_uuid) != psk:
             error = "could not save"
-        if error is None and not (self.nm.up(conn_uuid, 45)
-                                  and self.nm.network_state(self.hotspot_uuid) == "connected"):
+        if error is None and not (self.nm.up(conn_uuid, 45) and self._network() == "connected"):
             error = "could not join"
         with self.lock:
             self.join_request = None
