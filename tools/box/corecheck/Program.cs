@@ -589,6 +589,8 @@ static class CoreCheck
         BoxModel.PageServer.HeldPort = pagePort;
         string assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets"));
         BoxModel.PageServer.AssetsRoot = assets;
+        string state = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json"));
+        BoxModel.BoxCore.DisplayLanguage = BoxModel.PageServer.RecordedLanguage(state);
         var host = new BoxModel.CoreHost(() =>
         {
             if (gadgetScript == null) return new CheckGadget();
@@ -607,7 +609,7 @@ static class CoreCheck
             Bind = Option(args, "--bind") ?? "*",
             Web = Path.GetFullPath(Option(args, "--web") ?? Path.Combine(AppContext.BaseDirectory, "web")),
             Assets = assets,
-            StateFile = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json")),
+            StateFile = state,
             SetupSocket = Option(args, "--setup-socket") ?? "",
         };
         return new BoxModel.PageServer(o, host, Line).Run();

@@ -173,6 +173,14 @@ namespace BoxModel
             // crash net, as OnStartup does before it makes MainWindow
             // (App.xaml.cs 522-528 and 572-580).
             var app = System.Windows.Application.Current == null ? new PadForge.App() : null;
+            // App.xaml.cs 278-284, where Windows' display language is read
+            // through its row of the language table. A saved pick replaces it
+            // as the settings load.
+            if (DisplayLanguage != null)
+            {
+                Thread.CurrentThread.CurrentUICulture = DisplayLanguage;
+                System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = DisplayLanguage;
+            }
             PadForge.App.CaptureStartupUICulture();
             app?.WireCrashNet();
             // The dialog's words that name the rows' platform say Linux
@@ -196,6 +204,22 @@ namespace BoxModel
             PadForge.Common.Input.MidiVirtualController.UseBackendFactoryForTest(() => new BoxMidiBackend());
             _services = new PadForge.MainWindowServices();
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
+        }
+
+        /// <summary>The display language the box starts under, set before
+        /// the box is made: the first browser's, once one is recorded
+        /// (PageServer.RecordedLanguage), or null, which is English.</summary>
+        public static System.Globalization.CultureInfo DisplayLanguage;
+
+        /// <summary>Takes a display language while the box runs, as the
+        /// first browser gives it. With no language picked the interface
+        /// follows it, by PadForge's own way back to the display language
+        /// (SettingsViewModel.cs 181-189). A picked one stays, and its reset
+        /// then goes to this one.</summary>
+        internal void TakeDisplayLanguage(System.Globalization.CultureInfo culture)
+        {
+            PadForge.App.TakeDisplayLanguage(culture);
+            if (ViewModel.Settings.LanguageCode.Length == 0) ViewModel.Settings.ResetLanguageToSystemDefault();
         }
 
         /// <summary>The computer's link to a port's device went down: the

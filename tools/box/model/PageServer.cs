@@ -84,6 +84,12 @@ public sealed class PageServer
         /// <summary>True once the code has opened the page. Until then a
         /// join on the setup view hands the code over (Join).</summary>
         public bool CodeUsed { get; set; }
+        /// <summary>The language of the browser that first opened the page
+        /// while none was picked in PadForge's settings, by its tag in
+        /// PadForge's table, or null before that (TakeFirstLanguage). The
+        /// box has no display language, and this one stands in for
+        /// Windows'.</summary>
+        public string Language { get; set; }
     }
 
     const string Cookie = "bx";
@@ -188,6 +194,7 @@ public sealed class PageServer
                     await Live(ctx);
                     return;
                 case "/":
+                    await TakeFirstLanguage(req);
                     await SendFile(res, Path.Combine(_o.Web, "index.html"));
                     return;
                 case "/api/layout":
@@ -762,6 +769,41 @@ public sealed class PageServer
             try { Save(_o.StateFile, _saved); }
             catch (Exception e) { _log("could not record that the access code has opened the page: " + e.Message); }
         }
+    }
+
+    /// <summary>Takes the display language of the first browser that opens
+    /// the page, once. PadForge with no language picked follows Windows'
+    /// display language (App.xaml.cs 278-284), and the box follows this one,
+    /// now and at each start (RecordedLanguage). A browser that asks for no
+    /// language of PadForge's table records English, and a request without
+    /// the header, as a script sends one, records nothing. It comes back
+    /// once the interface is in the language, so the page's words that load
+    /// next are too (PageWords.cs).</summary>
+    async Task TakeFirstLanguage(HttpListenerRequest req)
+    {
+        string header = req.Headers["Accept-Language"];
+        if (req.HttpMethod != "GET" || string.IsNullOrWhiteSpace(header) || !string.IsNullOrEmpty(_host.PickedLanguage)) return;
+        LanguageInfo language;
+        lock (_saved)
+        {
+            if (_saved.Language != null) return;
+            language = PageLanguage.Of(null, header);
+            _saved.Language = language.Tag;
+            try { Save(_o.StateFile, _saved); }
+            catch (Exception e) { _log("could not record the first browser's language: " + e.Message); }
+        }
+        _log("the first browser reads " + language.Tag + ", which the interface follows while no language is picked");
+        await _host.TakeDisplayLanguage(language.Culture);
+    }
+
+    /// <summary>The culture of the language the state file records, or null
+    /// when it records none, for the box's start
+    /// (BoxCore.DisplayLanguage).</summary>
+    public static CultureInfo RecordedLanguage(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try { return LanguageCatalog.Find(JsonSerializer.Deserialize<Saved>(File.ReadAllText(path))?.Language)?.Culture; }
+        catch (Exception) { return null; }
     }
 
     static bool Same(string a, string b) =>
