@@ -122,7 +122,7 @@ namespace HIDMaestro
             ushort version = 0;
             try
             {
-                descriptor = File.ReadAllBytes(folder + "/report_descriptor");
+                descriptor = Descriptor(folder + "/report_descriptor");
                 string usb = id.Bus == BoundaryHidWrite.BUS_USB ? BoxHidDevices.UsbDeviceOf(path) : null;
                 if (usb != null)
                 {
@@ -155,6 +155,19 @@ namespace HIDMaestro
                     ReconstructedDescriptor = part.Bytes,
                 });
             return found;
+        }
+
+        /// <summary>The report_descriptor attribute's bytes. The size sysfs
+        /// gives it is the most a descriptor may have (BIN_ATTR_RO with
+        /// HID_MAX_DESCRIPTOR_SIZE, drivers/hid/hid-core.c at raspberrypi-linux
+        /// c9052a6), and File.ReadAllBytes throws when a file ends before its
+        /// size, so it is read to its end.</summary>
+        internal static byte[] Descriptor(string file)
+        {
+            using var attribute = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 0);
+            using var bytes = new MemoryStream();
+            attribute.CopyTo(bytes);
+            return bytes.ToArray();
         }
 
         /// <summary>An attribute's text without the line end the kernel

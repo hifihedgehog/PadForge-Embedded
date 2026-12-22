@@ -48,7 +48,7 @@ static class HidCheck
                 + " product \"" + d.ProductString + "\" maker \"" + d.ManufacturerString + "\"";
             try
             {
-                byte[] real = File.ReadAllBytes(folder + "report_descriptor");
+                byte[] real = Extractor.Descriptor(folder + "report_descriptor");
                 // HID_ID=bus:vendor:product, in hex (drivers/hid/hid-core.c).
                 var ids = File.ReadAllLines(folder + "uevent").First(l => l.StartsWith("HID_ID=", StringComparison.Ordinal)).Substring(7).Split(':');
                 var prepared = SettingsService.PrepareUserProfile(Extractor.ToJson(Extractor.Extract(d)));
