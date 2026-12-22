@@ -2742,7 +2742,8 @@
 
     // KbmSurfaceOf (PadViewModel.cs 3510-3520) and the scope's part of
     // RowMatchesSurface (1617-1636). The slot's surface mode and what its
-    // keyboard and mouse can send are the box's to apply.
+    // keyboard and mouse can send are the box's to apply, and it names the
+    // rows they leave out (KbmRows.cs, rowIsLeftOut).
     function kbmSurfaceOf(name) {
         if (typeof name !== "string" || !name) return null;
         if (name.indexOf("KbmKey") === 0) return "Keyboard";
@@ -2756,6 +2757,10 @@
         if (scope === "Keyboard") return kind === "Keyboard";
         if (scope === "Mouse") return kind === "Mouse";
         return true;
+    }
+
+    function rowIsLeftOut(pad, r) {
+        return arr(pad.KbmRowsLeftOut).indexOf(r.TargetSettingName) >= 0;
     }
 
     // The picked control (PadViewModel.Sections.cs 265-627)
@@ -2815,16 +2820,14 @@
 
     // The bar's rows (PickedRowsView, IsBarRow and BarOrder, 522-592): the
     // picked control's own rows in the list's order, then a row that joins
-    // it from another group, as a stick's click joins its axes. The slot's
-    // surface mode, which narrows a Keyboard + Mouse slot's rows (IsBarRow
-    // 573, RowMatchesSurface PadViewModel.cs 1617-1636), is the box's to
-    // apply and is not applied here.
+    // it from another group, as a stick's click joins its axes, without the
+    // rows a Keyboard + Mouse slot leaves out (IsBarRow 573).
     function barRows(pad, picked) {
         if (!picked) return [];
         var target = picked.TargetSettingName, family = familyOf(picked), control = controlOf(picked);
         var own = [], joins = [];
         arr(pad.Mappings).forEach(function (m) {
-            if (!m || !rowMatchesPick(m, target, family, control)) return;
+            if (!m || rowIsLeftOut(pad, m) || !rowMatchesPick(m, target, family, control)) return;
             (!isFamilyCategory(categoryOf(m)) && familyOf(m) !== null ? joins : own).push(m);
         });
         return own.concat(joins);
@@ -4290,7 +4293,9 @@
         var rows = arr(pad.Mappings).filter(Boolean);
         var cols = columnsOf(pad, rows);
         var search = listSearch(pad);
-        var shown = rows.filter(function (r) { return rowMatchesSearch(r, search) && rowMatchesScope(r, st.scope); });
+        var shown = rows.filter(function (r) {
+            return rowMatchesSearch(r, search) && rowMatchesScope(r, st.scope) && !rowIsLeftOut(pad, r);
+        });
         sec.cols = cols;
         sec.rows = shown;
         // A row the search or the scope hides is no longer selected.
@@ -4726,7 +4731,7 @@
     function syncPicked() {
         var st = sec.st;
         var r = rowOfTarget(sec.pad, st.picked);
-        if (!r || !rowMatchesSearch(r, listSearch(sec.pad)) || !rowMatchesScope(r, st.scope)) return false;
+        if (!r || !rowMatchesSearch(r, listSearch(sec.pad)) || !rowMatchesScope(r, st.scope) || rowIsLeftOut(sec.pad, r)) return false;
         var changed = false, cat = categoryOf(r);
         if (hasGamepadRows(sec.type) && st.closed[cat] === true) {
             st.closed[cat] = false;
@@ -6166,6 +6171,10 @@
             sec.type = typeOf(sec.pad);
             schedule("head", "chips", "list", "picked");
             if (prop === "OutputType") followView();
+        } else if (prop === "KbmRowsLeftOut") {
+            // Another surface mode, keyboard or mouse: the table and the bar
+            // follow (NotifyKbmSurfacesChanged, PadViewModel.cs 1115-1140).
+            schedule("head", "list", "picked");
         } else if (VIEW_MEMBERS.indexOf(prop) >= 0 || prop === "ExtendedConfig" || prop === "Model3DAppearances") {
             // What picks the view and what the 3D view draws from, which it
             // follows itself, and the colorway store the 2D view follows
