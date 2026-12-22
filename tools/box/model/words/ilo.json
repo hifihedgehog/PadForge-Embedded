@@ -132,8 +132,8 @@
   "Box_Bluetooth_ShowLine": "I-type daytoy iti device, sa pindoten ti Enter sadiay.",
   "Box_Bluetooth_PairAsk_Format": "Palubosan ti {0} a ma-pair iti daytoy a device?",
   "Box_Bluetooth_ConnectAsk_Format": "Palubosan ti {0} a kumonekta iti daytoy a device?",
-  "Box_KeysHeld_Xbox": "Saan a makadanon iti computer dagiti key, teksto, ken input ti mouse gapu iti Xbox a virtual a controller. Pilim ti kita ti controller a PlayStation wenno Nintendo tapno maipatulod dagitoy.",
-  "Box_KeysHeld_NoRoom": "Awan ti ibati dagiti virtual controller a lugar para kadagiti key, teksto, ken input ti mouse. Pilim ti sabali a preset wenno iddepem ti maysa a virtual controller tapno maipatulod dagitoy.",
+  "Box_KeysHeld_Xbox": "Saan a makadanon iti computer dagiti key, teksto, ken input ti mouse gapu iti Xbox a virtual a controller. Pilien ti kita ti controller a PlayStation wenno Nintendo tapno maipatulod dagitoy.",
+  "Box_KeysHeld_NoRoom": "Awan ti ibati dagiti virtual controller a lugar para kadagiti key, teksto, ken input ti mouse. Pilien ti sabali a preset wenno iddepen ti maysa a virtual controller tapno maipatulod dagitoy.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Gamepad interface laeng",
   "Box_Layout_Four": "Uppat nga interface, kas iti gamepad iti tienda",
@@ -146,5 +146,5 @@
   "Pad_Kbm_Device_Mouse_Tooltip": "Iyakar ti PadForge ti pointer babaen ti virtual a mouse, a makita ti computer kas ti modelo a piliem ditoy. Ti Kasisigud ket gagangay a mouse. Ilemmeng ti mapping table dagiti butones ken pilid nga awan iti modelo.",
   "Box_SetUp_NoCode": "Saan nga agparang ditoy ti kodigo ti access agingga nga iddepem ken isindim manen ti device nga agpaandar iti PadForge, sa lukatam manen daytoy a panid.",
   "Box_KeyboardLayout": "Layout ti keyboard",
-  "Box_KeyboardLayout_Desc": "Pilim ti layout nga us-usaren ti nakakonekta a computer, tapno umiso ti rummuar a na-map a key ken teksto ti macro."
+  "Box_KeyboardLayout_Desc": "Pilien ti layout nga us-usaren ti nakakonekta a computer, tapno umiso ti rummuar a na-map a key ken teksto ti macro."
 }
