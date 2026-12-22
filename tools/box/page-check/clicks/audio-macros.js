@@ -90,7 +90,7 @@
     }
     function strip() { return all(document, ".section-strip-button"); }
     async function toSection(i, what) {
-        B.click(strip()[i], what);
+        await B.section(pi, what);
         await B.waitFor(function () { return strip()[i].getAttribute("aria-checked") === "true"; }, 6000, what + " shown");
     }
     function macroNamed(name) { return list(P().Macros).filter(function (m) { return m && m.Name === name; })[0] || null; }

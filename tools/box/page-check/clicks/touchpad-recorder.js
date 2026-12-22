@@ -197,7 +197,7 @@
 
     function strip() { return [].slice.call(document.querySelectorAll(".section-strip-button")); }
     async function toSection(i, what) {
-        B.click(strip()[i], what);
+        await B.section(made, what);
         await B.waitFor(function () { return strip()[i].getAttribute("aria-checked") === "true"; }, 6000, what + " shown");
     }
     function recordButton() { return fold && fold.querySelector(".record-gesture"); }

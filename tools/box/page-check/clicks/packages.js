@@ -257,7 +257,7 @@
 
         // -- Sound Packages --
         B.step("Sound Packages");
-        B.click(strip()[4], "Lights & Sound");
+        await B.section(pi, "Lights & Sound");
         function soundLine() {
             var c = document.querySelector('#pad-section-host .lights-section [data-name="TabAudio"] .audio-card');
             return c && c.querySelector(':scope > .fold-list.part-tray > .fold-card[data-state-key="Pad.Sound.Packages"]');
