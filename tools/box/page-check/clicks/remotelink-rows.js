@@ -31,6 +31,12 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
     var FILE = "Views/ExtrasPage.xaml";
+    // A word as the box serves it (data/words.js reads /words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var out = B.result(FILE);
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
@@ -40,7 +46,7 @@
         connect: "Pair / Connect", // 1056
         connected: "Connected", // 1059
         offline: "Offline", // 4484
-        noPaired: "No paired PCs." // 514
+        noPaired: served("Extras_RemoteLink_NoPaired", "No paired PCs.") // 514
     };
     function q(sel, root) { return (root || document).querySelector(sel); }
     function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }

@@ -45,8 +45,8 @@
         stopped: "Stopped", // 85
         send: "Send It Elsewhere", // 442
         line: served("Extras_Tile_RemoteLink", "Drive the virtual controllers on another PC."), // 449
-        noPaired: "No paired PCs.", // 514
-        noNearby: "No unpaired PCs nearby.", // 516
+        noPaired: served("Extras_RemoteLink_NoPaired", "No paired PCs."), // 514
+        noNearby: served("Extras_RemoteLink_NoNearby", "No unpaired PCs nearby."), // 516
         port: "Remote Link Port", // 804
         name: "Remote Link", // 1051
         enable: "Enable Remote Link Server", // 1053

@@ -804,6 +804,7 @@
     // (16436-16458).
     function editorCard(src, pad, board) {
         var column = el("div", "macros-editor-column", null, board);
+        keysHeldNote(src, pad, column);
         var card = el("div", "card-border macros-editor-card", null, column);
         var macros = editorPart(src, pad, card, {
             shown: macrosPart, hint: SW.Macro_EmptyHint,
@@ -848,6 +849,26 @@
                 icons.close();
             }
         };
+    }
+
+    // The box's own line over the editor: what keeps the keys, text and
+    // mouse input of the slot's macros and menus from the computer, while
+    // the box's USB port has no room for a keyboard and a mouse beside the
+    // slot's controller (KeysHeldNote, model/shims/BoxInput.cs). PadForge
+    // types on the PC it runs on and has no such line. The box sends the
+    // words, and none while nothing is kept. It is the kit's InfoBar
+    // (controls.js), with the warning's look and no dismiss button.
+    function keysHeldNote(src, pad, column) {
+        var bar = el("div", "ui-infobar warning macros-keys-held", null, column);
+        bar.setAttribute("data-ui", "InfoBar");
+        bar.setAttribute("role", "status");
+        var words = el("div", "ui-infobar-text", null, bar);
+        function sync() {
+            words.textContent = textOf(pad.KeysHeldNote);
+            K.show(bar, !!pad.KeysHeldNote);
+        }
+        src.watch(pad, "KeysHeldNote", sync);
+        sync();
     }
 
     // The Icon Packages block (17379-17433), 16 under the editor's card,
