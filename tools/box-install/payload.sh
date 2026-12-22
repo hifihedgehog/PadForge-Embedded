@@ -26,7 +26,9 @@
 # repository's. The two protocol sources that the box's readers of the iCade
 # and the Namco USIO are built around (tools/box/sdlbox) come the
 # same way from the SDL fork's clone in ../sources/SDL-hifihedgehog at
-# SDLSOURCE (default a322fcfced, the commit the box's SDL is built from).
+# SDLSOURCE (default a322fcfced, the commit the box's SDL is built from), and
+# so do the drivers of its Bluetooth LE reader (tools/box/sdlble),
+# with git archive told to keep the same line ends.
 #
 # The notices are PadForge's LICENSE from the PadForge source the program is
 # built from, the file PadForge carries inside PadForge.exe (the
@@ -108,12 +110,23 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
-for f in sdlbox.c sdlbox.h icade.c usio.c; do
+for f in sdlbox.c sdlbox.h icade.c usio.c ble.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
 for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h; do
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
 done
+# The Bluetooth LE reader: its own files, and the fork's two drivers, their
+# protocol files and the headers they stand on, unchanged, laid out as the
+# drivers include them.
+mkdir -p "$p/src/sdlble/include" "$p/src/sdlble/joystick"
+aslf=(-c core.autocrlf=false -c core.eol=lf)
+git -C "$repo" "${aslf[@]}" archive "HEAD:tools/box/sdlble" | tar -xf - -C "$p/src/sdlble"
+git -C "$sdl" "${aslf[@]}" archive "$sdlc:include" SDL3 | tar -xf - -C "$p/src/sdlble/include"
+rm -f "$p"/src/sdlble/include/SDL3/SDL_{opengl,egl,test}*.h
+git -C "$sdl" "${aslf[@]}" archive "$sdlc:src/joystick" SDL_sysjoystick.h SDL_joystick_c.h usb_ids.h ble \
+    windows/SDL_blegattjoystick.c windows/SDL_ble_switch2joystick.c windows/SDL_ble_gatt.h windows/SDL_forkdetect.c \
+    windows/SDL_forkdetect.h | tar -xf - -C "$p/src/sdlble/joystick"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
@@ -173,7 +186,7 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl"
-    echo "SDL's iCade and USIO protocol sources $sdlc"
+    echo "SDL's iCade and USIO protocol sources and Bluetooth LE drivers $sdlc"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"

@@ -105,14 +105,26 @@ const char *keep_text(const char *text);
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);
 
-/* The readers: the iCade's (icade.c) and the Namco USIO's (usio.c). start
-   follows SDL_Init, look runs before each update of SDL's joysticks, and
-   stop comes before SDL_Quit. */
+/* The readers: the iCade's (icade.c), the Namco USIO's (usio.c) and the
+   Bluetooth LE controllers' (ble.c). start follows SDL_Init, look runs before
+   each update of SDL's joysticks, and stop comes before SDL_Quit. */
 void icade_start(void);
 void icade_look(void);
 void icade_stop(void);
 void usio_start(void);
 void usio_look(void);
 void usio_stop(void);
+void ble_start(void);
+void ble_look(void);
+void ble_stop(void);
+
+/* The Bluetooth LE reader's pads need more of SDL than struct pad has, so it
+   gives SDL its joysticks itself (sdlble/pads.c). These three answer for
+   them, under SDL's joystick lock: the path and serial of the joystick with
+   ID, or NULL, and its battery, false for a joystick that is not the
+   reader's. */
+const char *ble_path(SDL_JoystickID id);
+const char *ble_serial(SDL_JoystickID id);
+bool ble_power(SDL_JoystickID id, int *state, int *percent);
 
 #endif

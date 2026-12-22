@@ -68,7 +68,9 @@ SDL for Linux
   zlib License, as LICENSE's SDL3 entry gives. libsdlbox.so beside it is
   the program's own layer over it. It holds two sources of the SDL that
   PadForge uses, unchanged and under the same license, which read an iCade
-  and a Namco USIO.
+  and a Namco USIO. libsdlble.so beside it holds that SDL's drivers for
+  Bluetooth LE controllers with their protocol sources and headers, also
+  unchanged and under the same license.
   gamecontrollerdb-box.txt beside it holds five rows of SDL_GameControllerDB
   (https://github.com/mdqinc/SDL_GameControllerDB), as the SDL fork carries
   them, under the zlib License.

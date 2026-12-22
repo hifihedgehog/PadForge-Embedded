@@ -6,9 +6,10 @@
    passes on to SDL's, which sdl_call finds.
 
    SDL_Init, SDL_Quit, SDL_UpdateJoysticks and SDL_PumpEvents run the
-   layer's readers beside SDL (sdlbox.h), and SDL_GetJoystickPath and
-   SDL_GetJoystickPathForID give the device path of a reader's pad, since
-   SDL's virtual joystick has none.
+   layer's readers beside SDL (sdlbox.h). SDL_GetJoystickPath,
+   SDL_GetJoystickPathForID, SDL_GetJoystickSerial and
+   SDL_GetGamepadPowerInfo answer for a reader's pad, since SDL's virtual
+   joystick has no path, serial or battery.
 
    SDL_GetHapticFeatures leaves out SDL_HAPTIC_LEFTRIGHT for a device that
    lists SDL_HAPTIC_CONSTANT. Linux adds rumble to any device that lists
@@ -38,6 +39,7 @@
 #define SDL_INIT_GAMEPAD 0x00002000u
 
 typedef struct SDL_Haptic SDL_Haptic;
+typedef struct SDL_Gamepad SDL_Gamepad;
 
 _Static_assert(sizeof(SDL_VirtualJoystickDesc) == 136, "SDL_VirtualJoystickDesc is 136 bytes (SDL_joystick.h 516-518)");
 
@@ -171,6 +173,8 @@ static const char *pad_path(SDL_JoystickID id)
     for (struct pad *p = pads; p && !path; p = p->next)
         if (p->id == id)
             path = p->path;
+    if (!path)
+        path = ble_path(id);
     SDL_UnlockJoysticks();
     return path;
 }
@@ -188,6 +192,7 @@ EXPORT bool SDL_Init(uint32_t flags)
     if ((flags & (SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) && !__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
         icade_start();
         usio_start();
+        ble_start();
         __atomic_store_n(&running, 1, __ATOMIC_RELEASE);
     }
     return true;
@@ -201,6 +206,7 @@ EXPORT void SDL_Quit(void)
     if (__atomic_exchange_n(&running, 0, __ATOMIC_ACQ_REL)) {
         icade_stop();
         usio_stop();
+        ble_stop();
     }
     if (real)
         real();
@@ -211,6 +217,7 @@ static void look(void)
     if (__atomic_load_n(&running, __ATOMIC_ACQUIRE)) {
         icade_look();
         usio_look();
+        ble_look();
     }
 }
 
@@ -250,6 +257,45 @@ EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
         real = sdl_call("SDL_GetJoystickPath");
     const char *path = joystick ? pad_path(SDL_GetJoystickID(joystick)) : NULL;
     return path ? path : real ? real(joystick) : NULL;
+}
+
+/* PadForge knows a controller by its serial (SdlDeviceWrapper.cs 2885), which
+   for a Bluetooth LE pad is its address. */
+EXPORT const char *SDL_GetJoystickSerial(SDL_Joystick *joystick)
+{
+    static const char *(*real)(SDL_Joystick *);
+    if (!real)
+        real = sdl_call("SDL_GetJoystickSerial");
+    const char *serial = NULL;
+    if (joystick) {
+        SDL_LockJoysticks();
+        serial = ble_serial(SDL_GetJoystickID(joystick));
+        SDL_UnlockJoysticks();
+    }
+    return serial ? serial : real ? real(joystick) : NULL;
+}
+
+/* SDL_PowerState is an int, -1 for an error (SDL_power.h 47-55). */
+EXPORT int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent)
+{
+    static int (*real)(SDL_Gamepad *, int *);
+    static SDL_JoystickID (*id_of)(SDL_Gamepad *);
+    if (!real)
+        real = sdl_call("SDL_GetGamepadPowerInfo");
+    if (!id_of)
+        id_of = sdl_call("SDL_GetGamepadID");
+    int state = -1, left = -1;
+    bool ours = false;
+    if (gamepad && id_of) {
+        SDL_LockJoysticks();
+        ours = ble_power(id_of(gamepad), &state, &left);
+        SDL_UnlockJoysticks();
+    }
+    if (!ours)
+        return real ? real(gamepad, percent) : -1;
+    if (percent)
+        (*percent) = left;
+    return state;
 }
 
 /* SDL_GetHapticFeatures (SDL_haptic.h 1171): SDL's own answer less

@@ -229,6 +229,12 @@ mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
 # beside them.
 gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here"/src/sdlbox/*.c -L"$L" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread
 mv -f "$L/libsdlbox.so.new" "$L/libsdlbox.so"
+# The Bluetooth LE reader, which the layer opens beside itself (sdlble).
+# -l:libsystemd.so.0 is the library every Debian system runs on.
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlble.so.new" -I"$here/src/sdlble" -I"$here/src/sdlble/winrt" \
+    -I"$here/src/sdlble/include" $(find "$here/src/sdlble" -name '*.c') -L"$L" -l:libSDL3.so.0 -l:libsystemd.so.0 \
+    -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
+mv -f "$L/libsdlble.so.new" "$L/libsdlble.so"
 gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
 mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"
 install -m 0755 "$here/gadget-run" "$L/gadget-run"
