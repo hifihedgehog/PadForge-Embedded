@@ -95,6 +95,11 @@ public sealed class CoreHost
 
     internal void Post(Action work) => _core?.Post(work);
 
+    /// <summary>The language picked in PadForge's settings, by its tag, or
+    /// empty while none is picked (SettingsViewModel.cs 174). Any thread may
+    /// read it: it reads one reference.</summary>
+    internal string PickedLanguage => _core?.ViewModel.Settings.LanguageCode;
+
     void Run()
     {
         try
