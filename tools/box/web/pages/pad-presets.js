@@ -14,10 +14,10 @@
 // every set and call outside it, and while Delete's confirm is up, every
 // call but the confirm's, which pages/pad-shift.js draws over it.
 //
-// Not drawn: the part for a connected controller (109-120), its heading,
-// its picker and its Import. The box leaves it out until it lists its own
-// HID interfaces (model/ManagePresets.cs). Not ported: the arrow keys in
-// the list. WPF moves the focus by where the rows and their buttons stand
+// The part for a connected controller (109-120) lists the box's own HID
+// devices (model/shims/BoundaryHidExtract.cs on the core branch). Not
+// ported: the arrow keys in the list of presets. WPF moves the focus by
+// where the rows and their buttons stand
 // (ItemsControl.cs 1919-2143, KeyboardNavigation.cs 2595-2954), which can
 // put it on a row's own button, and those moves have not been checked
 // against PadForge running.
@@ -34,9 +34,11 @@
         ManageProfiles_Title: "Controller Presets", // 2254
         ManageProfiles_Description: "Add a preset for a controller PadForge does not ship, from a file or from the controller itself.", // 2255
         ManageProfiles_Imported: "Imported", // 2256
+        ManageProfiles_ImportFromDevice: "Import from a Connected Device", // 2257
         ManageProfiles_Export: "Export\u2026", // 2258
         ManageProfiles_Delete: "Delete", // 2259
         ManageProfiles_ImportFromFile: "Import from File\u2026", // 2266
+        ImportFromDevice_Import: "Import", // 2275
         Common_Close: "Close" // 4674
     });
 
@@ -49,6 +51,7 @@
         if (parent) parent.appendChild(e);
         return e;
     }
+    function refresh(e) { if (global.BoxUI && global.BoxUI.refresh) global.BoxUI.refresh(e); }
     function button(cls, text) {
         var b = h("button", "ui-button " + cls, text);
         b.type = "button";
@@ -227,9 +230,10 @@
         input.click();
     }
 
-    // Import from File takes no click while an import runs (122). The
-    // focus goes back where it was when the import ends, if that part
-    // still takes it (SetBusy, 113-127).
+    // Import from File takes no click while an import runs (122). The box
+    // tells it before the picker and Import (ManagePresets.cs,
+    // PageMembers), so the part with the focus is still on here, and is
+    // kept for the import's end.
     function drawImportButton(v) {
         var on = v.obj.ImportFromFileButtonIsEnabled !== false, b = v.importButton;
         if (b.disabled === !on) return;
@@ -238,20 +242,101 @@
             v.focusBeforeBusy = a && v.frame.contains(a) ? a : null;
         }
         b.disabled = !on;
-        if (on) {
-            var back = v.focusBeforeBusy;
-            v.focusBeforeBusy = null;
-            if (back && back.isConnected && !back.disabled && back !== document.activeElement) back.focus({ preventScroll: true });
+        giveBack(v);
+    }
+
+    // The focus goes back where it was when the import ends, if that part
+    // still takes it (SetBusy, 125-126). Each part comes on in a message
+    // of its own, so this runs after each, until the focus's part is on.
+    function giveBack(v) {
+        var back = v.focusBeforeBusy;
+        if (!back || v.obj.ImportFromFileButtonIsEnabled === false || back.disabled) return;
+        v.focusBeforeBusy = null;
+        if (back.isConnected && back !== document.activeElement) back.focus({ preventScroll: true });
+    }
+
+    // -- Import from a connected device --
+
+    // The connected devices' picker (113-116), DialogSelect (Dialogs.xaml
+    // 180-187) named by its heading's words. The closed box shows the
+    // device's name alone, and the list the name over the line with its ids
+    // (28-39). The list opening has the box read the devices again (115 and
+    // 321), and what it read takes the place of what the open list shows. A
+    // pick goes to the box as its row. The box refuses a row it lists no
+    // more, and the picker then shows the box's own pick again. While an
+    // import runs the picker takes no input (123).
+    function devicePicker(v) {
+        var d = v.obj, src = v.src, rows = [];
+        var select = h("select", "mp-device");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("data-box-words", "");
+        select.setAttribute("aria-label", W.ManageProfiles_ImportFromDevice);
+        select.boxItemView = function (opt) {
+            var look = h("div", "mp-device-look");
+            el("div", "mp-device-name", opt.textContent, look);
+            el("div", "mp-device-detail", opt.getAttribute("data-description"), look);
+            return look;
+        };
+        function pick() {
+            select.selectedIndex = typeof d.DeviceListSelectedIndex === "number" ? d.DeviceListSelectedIndex : -1;
+            refresh(select);
         }
+        function fill() {
+            select.textContent = "";
+            rows = list(d.DeviceListItems);
+            rows.forEach(function (row, i) {
+                var opt = el("option", null, str(row && row.DisplayName), select);
+                opt.value = String(i);
+                opt.setAttribute("data-description", str(row && row.DetailLine));
+            });
+            pick();
+        }
+        function enabled() {
+            select.disabled = d.DeviceListIsEnabled === false;
+            refresh(select);
+            giveBack(v);
+        }
+        select.addEventListener("dropdownopened", function () { call(v, "DeviceList_DropDownOpened"); });
+        select.addEventListener("change", function () {
+            var row = known(rows[select.selectedIndex]);
+            if (row) call(v, "DeviceList_SelectionChanged", row);
+            src.settle(d, "DeviceListSelectedIndex", pick);
+        });
+        fill();
+        enabled();
+        src.watch(d, "DeviceListItems", fill);
+        src.watch(d, "DeviceListSelectedIndex", pick);
+        src.watch(d, "DeviceListIsEnabled", enabled);
+        return select;
+    }
+
+    // Import (117-119), the dialog's default button, which Enter runs where
+    // nothing else takes it (pages/profiles.js, dialogKeys). It takes a
+    // click with a device picked and no import running (124 and 317). The
+    // box makes the preset and closes the dialog with it, and the pad's slot
+    // takes it (344-369).
+    function deviceImport(v) {
+        var b = v.deviceButton = button("mp-button mp-device-import", W.ImportFromDevice_Import);
+        v.enter = function () { if (!b.disabled) call(v, "ImportButton_Click"); };
+        b.addEventListener("click", function () { v.enter(); });
+        function enabled() {
+            b.disabled = v.obj.ImportButtonIsEnabled !== true;
+            giveBack(v);
+        }
+        enabled();
+        v.src.watch(v.obj, "ImportButtonIsEnabled", enabled);
+        return b;
     }
 
     // -- The window --
 
     // The body (46-124): the presets added, with their heading, while
     // there is one at least (139), Import from File in a SettingRow 44 tall
-    // at the least (103-107), and the status line, 8 under it, read out
-    // politely, 13 in the secondary text and wrapping, which keeps its
-    // line when it is empty (122-123).
+    // at the least (103-107), the connected devices' heading over their
+    // picker, which fills its row (SettingRow.Fills), and Import, 10 after
+    // it (109-120), and the status line, 8 under them, read out politely,
+    // 13 in the secondary text and wrapping, which keeps its line when it is
+    // empty (122-123).
     function body(v, Kit) {
         var d = v.obj, src = v.src;
         var block = el("div", "mp-block", null, v.body);
@@ -279,6 +364,13 @@
         drawImportButton(v);
         src.watch(d, "ImportFromFileButtonIsEnabled", function () { drawImportButton(v); });
 
+        var from = el("div", "pr-dlg-head3", W.ManageProfiles_ImportFromDevice, v.body);
+        from.setAttribute("role", "heading");
+        from.setAttribute("aria-level", "2");
+        var devices = Kit.settingRow({ minHeight: 44 });
+        devices.add(devicePicker(v), deviceImport(v));
+        v.body.appendChild(devices);
+
         var status = el("div", "mp-status", null, v.body);
         status.setAttribute("aria-live", "polite");
         function statusShown() { status.textContent = str(d.StatusTextText); }
@@ -289,8 +381,7 @@
     // Close (38-44), DialogButton at the foot's end, which is IsCancel, so
     // Escape does the same. Its handler closes the dialog, with the preset
     // an import added picked on the pad's slot (336-337, PadPage.xaml.cs
-    // 5821-5832). Enter has no default to run: Import, the dialog's
-    // default (117), is in the part not drawn.
+    // 5821-5832).
     function foot(v) {
         var close = button("pr-dlg-button", W.Common_Close);
         close.addEventListener("click", function () { call(v, "CloseButton_Click"); });
