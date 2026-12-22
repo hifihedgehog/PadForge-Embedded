@@ -49,8 +49,6 @@ bool SDL_SetJoystickVirtualButton(SDL_Joystick *joystick, int button, bool down)
 bool SDL_SetJoystickVirtualHat(SDL_Joystick *joystick, int hat, uint8_t value);
 SDL_Joystick *SDL_GetJoystickFromID(SDL_JoystickID id);
 SDL_JoystickID SDL_GetJoystickID(SDL_Joystick *joystick);
-uint16_t SDL_GetJoystickVendor(SDL_Joystick *joystick);
-uint16_t SDL_GetJoystickProduct(SDL_Joystick *joystick);
 void SDL_LockJoysticks(void);
 void SDL_UnlockJoysticks(void);
 

@@ -234,27 +234,11 @@ EXPORT void SDL_PumpEvents(void)
         real();
 }
 
-EXPORT const char *SDL_GetJoystickPathForID(SDL_JoystickID id)
-{
-    static const char *(*real)(SDL_JoystickID);
-    if (!real)
-        real = sdl_call("SDL_GetJoystickPathForID");
-    const char *path = pad_path(id);
-    return path ? path : real ? real(id) : NULL;
-}
-
-EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
-{
-    static const char *(*real)(SDL_Joystick *);
-    if (!real)
-        real = sdl_call("SDL_GetJoystickPath");
-    const char *path = joystick ? pad_path(SDL_GetJoystickID(joystick)) : NULL;
-    return path ? path : real ? real(joystick) : NULL;
-}
-
-/* SDL_joystick.h 128, 787 and 969, and SDL_hints.h 4068 and 6589 */
+/* SDL_joystick.h 128, 787, 893, 909 and 969, and SDL_hints.h 4068 and 6589 */
 #define SDL_JOYSTICK_TYPE_WHEEL 2
 int SDL_GetJoystickType(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickVendor(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickProduct(SDL_Joystick *joystick);
 SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick);
 #define SDL_HINT_JOYSTICK_HAPTIC_AXES "SDL_JOYSTICK_HAPTIC_AXES"
 bool SDL_SetHint(const char *name, const char *value);
@@ -320,6 +304,24 @@ EXPORT SDL_Joystick *SDL_OpenJoystick(SDL_JoystickID id)
                 SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
     }
     return joystick;
+}
+
+EXPORT const char *SDL_GetJoystickPathForID(SDL_JoystickID id)
+{
+    static const char *(*real)(SDL_JoystickID);
+    if (!real)
+        real = sdl_call("SDL_GetJoystickPathForID");
+    const char *path = pad_path(id);
+    return path ? path : real ? real(id) : NULL;
+}
+
+EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
+{
+    static const char *(*real)(SDL_Joystick *);
+    if (!real)
+        real = sdl_call("SDL_GetJoystickPath");
+    const char *path = joystick ? pad_path(SDL_GetJoystickID(joystick)) : NULL;
+    return path ? path : real ? real(joystick) : NULL;
 }
 
 /* SDL_GetHapticFeatures (SDL_haptic.h 1171): SDL's own answer less
