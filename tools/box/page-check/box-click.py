@@ -44,8 +44,7 @@ the press, as Chromium does on macOS and Linux (cdp.py).
 self-signed certificate, as a phone's user takes it past the browser's
 warning (cdp.py).
 --browser runs another Chromium in place of Edge, such as Chromium's
-headless shell, which answers the Web Controller's request for a client
-certificate with none, as a phone that holds no certificate does (cdp.py).
+headless shell (cdp.py).
 
 --limit (240 unless given) is the time the script may start steps in. The
 run itself may take 120 s more, for the script's own clean-up. Nothing

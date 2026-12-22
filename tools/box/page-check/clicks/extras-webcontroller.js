@@ -23,9 +23,8 @@
 //
 // The box serves the main address over HTTPS
 // with PadForge's certificate, and the HTTPS warning is empty. The phone
-// frame loads that address, where .NET's listener asks for a client
-// certificate (webcontroller-slot.js), so run the script with box-click's
-// --browser and Chromium's headless shell, and --ignore-certificate-errors.
+// frame loads that address, so run the script with box-click's
+// --ignore-certificate-errors.
 //
 // The notes give booleans, numbers, ports and PadForge's words, never an
 // address. The script puts back each value it changed. Restore the board's

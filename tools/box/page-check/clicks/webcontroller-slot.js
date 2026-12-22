@@ -16,14 +16,7 @@
 // box-click's --ignore-certificate-errors, which takes the box's
 // self-signed certificate as a phone's user takes it past the warning.
 // Over HTTPS the run loads the phone page from the Web Controller before
-// the socket opens, as a phone does. .NET's listener on Linux asks every
-// client for a certificate (HttpConnection.cs 106), and Chromium cancels a
-// socket that meets that request before a load from the same port has
-// settled the browser's answer to it.
-// Run it with box-click's --browser and Chromium's
-// headless shell, which answers the request with no certificate, as a
-// phone that holds none does. Edge on the PC holds certificates
-// it could send, so it waits on a picker no one answers.
+// the socket opens, as a phone does.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
