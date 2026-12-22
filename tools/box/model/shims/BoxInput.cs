@@ -112,8 +112,9 @@ namespace BoxModel
     internal sealed class WatchedSink : IKbmHidSink
     {
         private readonly IKbmHidSink _inner;
-        private long _reports, _x, _y, _wheel, _tilt, _since;
+        private long _reports, _x, _y, _wheel, _tilt;
         private int _buttons;
+        private volatile bool _underWay;
 
         public WatchedSink(IKbmHidSink inner) => _inner = inner;
 
@@ -125,34 +126,27 @@ namespace BoxModel
         public (long X, long Y, long Wheel, long Tilt) Moved =>
             (Interlocked.Read(ref _x), Interlocked.Read(ref _y), Interlocked.Read(ref _wheel), Interlocked.Read(ref _tilt));
 
-        /// <summary>How long the report under way has been, or 0 with none
-        /// under way.</summary>
-        public double UnderWayMs
-        {
-            get
-            {
-                long since = Volatile.Read(ref _since);
-                return since == 0 ? 0 : Math.Max(0.001, Stopwatch.GetElapsedTime(since).TotalMilliseconds);
-            }
-        }
+        /// <summary>Whether a report is on its way, which waits for the
+        /// computer to read the one before it.</summary>
+        public bool UnderWay => _underWay;
 
         public void SubmitKeyboard(HMKeyModifiers modifiers, HMKey[] keys)
         {
-            Volatile.Write(ref _since, Stopwatch.GetTimestamp());
+            _underWay = true;
             try { _inner.SubmitKeyboard(modifiers, keys); }
             finally { Done(); }
         }
 
         public void SubmitConsumer(ushort[] usages)
         {
-            Volatile.Write(ref _since, Stopwatch.GetTimestamp());
+            _underWay = true;
             try { _inner.SubmitConsumer(usages); }
             finally { Done(); }
         }
 
         public void SubmitMouse(in HMMouseState state)
         {
-            Volatile.Write(ref _since, Stopwatch.GetTimestamp());
+            _underWay = true;
             try { _inner.SubmitMouse(in state); }
             finally
             {
@@ -169,7 +163,7 @@ namespace BoxModel
 
         private void Done()
         {
-            Volatile.Write(ref _since, 0);
+            _underWay = false;
             Interlocked.Increment(ref _reports);
             Sent.Set();
         }
@@ -215,10 +209,16 @@ namespace BoxModel
         private const int VkReturn = 0x0D, NumpadEnter = 0x88, VkLShift = 0xA0;
 
         // A device that has sent nothing for this long has nothing more to
-        // send. A report under way for longer than StallMs waits for a
-        // computer that is not reading: HIDMaestro holds one up to 200 ms
-        // (HMController.AwaitPreviousDelivery).
-        private const int IdleMs = 50, StallMs = 150;
+        // send.
+        private const int IdleMs = 250;
+
+        // HIDMaestro holds a report up to 200 ms for a computer that has not
+        // read the one before it, and holds none after three of those in a
+        // row (HMController.AwaitPreviousDelivery). So three reports in a row
+        // that took longer than SlowMs mean a computer that is not reading.
+        // One alone can be the box's own, as the first is while its code
+        // compiles.
+        private const int SlowMs = 150, SlowInARow = 3;
 
         // The computer reads each device's endpoint apart, once a
         // millisecond, so a click goes out this long after the key before it.
@@ -255,7 +255,8 @@ namespace BoxModel
         private byte _buttons;
         private long _askedWheel, _askedTilt;
         private int _wheelRest, _tiltRest;
-        private bool _typing, _lastWasMouse, _stalled;
+        private bool _typing, _lastWasMouse;
+        private int _slow;
         private long _lastSent;
         private char _high;
         private readonly HashSet<string> _told = new();
@@ -318,7 +319,7 @@ namespace BoxModel
         {
             _rested.Reset();
             LetGo();
-            _rested.Wait(StallMs);
+            _rested.Wait(IdleMs);
             Thread.Sleep(ReadMs);
         }
 
@@ -585,9 +586,9 @@ namespace BoxModel
         }
 
         /// <summary>Waits until <paramref name="sent"/> holds. False when the
-        /// device had nothing more to send, or when the computer does not
-        /// read it, and then what waits is dropped: typed later, it would
-        /// land in whatever is in front by then (KbmHidKeyboard.
+        /// device had nothing more to send. With a computer that is not
+        /// reading, what waits is dropped: typed later, it would land in
+        /// whatever is in front by then (KbmHidKeyboard.
         /// MaxQueuedFrames).</summary>
         private bool Await(WatchedSink sink, Func<bool> sent)
         {
@@ -595,19 +596,13 @@ namespace BoxModel
             while (!sent())
             {
                 if (_stop || Volatile.Read(ref _letGo) != 0) return false;
-                double under = sink.UnderWayMs;
-                if (under > StallMs)
-                {
-                    if (!_stalled) _line("box-input: the computer is not reading the keyboard and mouse, so what waited for them is dropped");
-                    _stalled = true;
-                    Interlocked.Exchange(ref _letGo, 1);
-                    return false;
-                }
-                if (under == 0 && Stopwatch.GetElapsedTime(from).TotalMilliseconds > IdleMs) return false;
+                if (!sink.UnderWay && Stopwatch.GetElapsedTime(from).TotalMilliseconds > IdleMs) return false;
                 sink.Sent.WaitOne(5);
             }
-            _stalled = false;
             _lastSent = Stopwatch.GetTimestamp();
+            _slow = Stopwatch.GetElapsedTime(from).TotalMilliseconds > SlowMs ? _slow + 1 : 0;
+            if (_slow == SlowInARow) _line("box-input: the computer is not reading the keyboard and mouse, so what waited for them is dropped");
+            if (_slow >= SlowInARow) Interlocked.Exchange(ref _letGo, 1);
             return true;
         }
 

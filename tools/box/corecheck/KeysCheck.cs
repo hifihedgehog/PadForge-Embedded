@@ -136,7 +136,17 @@ static class KeysCheck
             return string.Join(" ", r.Mouse.Select(m => $"[{(uint)m.State.Buttons:X} {m.State.X},{m.State.Y} {m.State.Wheel},{m.State.Pan}]"));
     }
 
+    /// <summary>Waits for the first report, then until none has come for a
+    /// quarter of a second. The first of all can take longer than that on a
+    /// busy board, while its code compiles.</summary>
     static void Settle(params Recorder[] recorders)
+    {
+        var clock = Stopwatch.StartNew();
+        while (recorders.Sum(r => r.Count) == 0 && clock.Elapsed < TimeSpan.FromSeconds(3)) Thread.Sleep(5);
+        Rest(recorders);
+    }
+
+    static void Rest(params Recorder[] recorders)
     {
         int before = -1, now = recorders.Sum(r => r.Count);
         var clock = Stopwatch.StartNew();
@@ -194,7 +204,7 @@ static class KeysCheck
         InputManager.SentForTest = typing.Feed;
         void Clear()
         {
-            Settle(k, m);
+            Rest(k, m);
             k.Clear();
             m.Clear();
             lock (s_lines) s_lines.Clear();
@@ -206,10 +216,12 @@ static class KeysCheck
 
         // Text.
         string all = new(Enumerable.Range(0x20, 95).Select(i => (char)i).ToArray());
+        long asked = Stopwatch.GetTimestamp();
         Text(all);
         Settle(k);
         string typed = Typed(k);
-        Expect("the 95 characters of a US keyboard, in order", typed == all, typed);
+        Expect("the 95 characters of a US keyboard, in order", typed == all,
+            typed + (k.Keyboard.Count == 0 ? "" : $", the first after {Stopwatch.GetElapsedTime(asked, k.Keyboard[0].At).TotalMilliseconds:F0} ms") + " " + Lines());
         Expect("each let go before the next", k.Keyboard.Count == 190 && k.Keyboard.Where((_, i) => i % 2 == 1).All(r => r.Modifiers == 0 && r.Keys.Length == 0),
             k.Keyboard.Count + " reports");
         Clear();
@@ -335,9 +347,16 @@ static class KeysCheck
         Expect("a lost link lets go of everything", k.Keyboard[^1].Keys.Length == 0 && m.Mouse[^1].State.Buttons == 0, Reports(k) + " " + Moves(m));
         latched = default;
         Clear();
+        k.HoldMs = 300;
+        Text("one slow report drops nothing");
+        Thread.Sleep(150);
+        k.HoldMs = 0;
+        Settle(k);
+        Expect("one slow report drops nothing", Typed(k) == "one slow report drops nothing" && s_lines.Count == 0, Typed(k) + " " + Lines());
+        Clear();
         k.HoldMs = 400;
         Text("this text waits for a computer that is not reading");
-        Thread.Sleep(1500);
+        Thread.Sleep(2500);
         k.HoldMs = 0;
         Settle(k);
         Expect("a computer that is not reading gets none of what waited", Typed(k).Length <= 2 && k.Keyboard[^1].Keys.Length == 0 && s_lines.Count == 1, Reports(k) + " " + Lines());
