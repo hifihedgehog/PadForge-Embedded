@@ -1,7 +1,8 @@
 // Checks Plugins' tile and page (Views/ExtrasPage.xaml 527 and 3584-3806
 // and Views/PluginSettingsView.xaml at bb59658c8) through the page, on a
 // box whose plugins are off at their defaults. A plugin's device needs no
-// controller, so any box will do.
+// controller, so any box will do. Home's tile shows once the box lists a
+// controller, so with none the run makes one, and deletes it at the end.
 //
 // - The tile under With Other Programs: its words, its switch and its foot.
 //   Its face opens the page, and the crumb goes back.
@@ -12,6 +13,9 @@
 //   names the plugin, each of its settings, each reset, and Reset All. By
 //   Hand's pads dragged with the mouse and moved with the keys, its
 //   triggers and its buttons.
+// - The two other ways to the page, with the Test Controller on: its result
+//   in Search (LiveCatalog.cs 203-208) and Plugins' tile on Home
+//   (HomePage.xaml 1543-1548).
 // - Replay: Open a Recording shows with the switch on. A recording the run
 //   makes on the box opens, plays, stops and repeats, and a file that is no
 //   recording brings PadForge's notice.
@@ -48,6 +52,7 @@
         resetAll: "Reset All" // 2400
     };
     var ownAnchorClick = HTMLAnchorElement.prototype.click, ownInputClick = HTMLInputElement.prototype.click;
+    var made = null;
 
     function q(sel, root) { return (root || document).querySelector(sel); }
     function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -198,10 +203,35 @@
         await B.waitFor(function () { var d = M.root().Devices.SelectedDevice; return d && d === rowsNamed(W.test)[0]; }, 15000, "the box to pick the Test Controller's row");
         await B.waitFor(function () { return qa("#page-devices .dv-notice").filter(shows).map(function (n) { return n.textContent; }).join("|") === W.addedBy; }, 8000, "the card to say what added the device");
         out.records.push({ file: "Views/DevicesPage.xaml", line: 1083, check: "the Test Controller's device, picked with the mouse on the Devices page, says Added by Test Controller. on its card" });
-        location.hash = "#/extras";
-        await B.waitFor(function () { return shows(page()) || shows(catalog()); }, 5000, "Extras again");
-        if (!shows(page())) await realClick(q(".ex-open", tile()), "the tile's face");
-        await B.waitFor(function () { return shows(page()); }, 5000, "Plugins' page again");
+
+        B.step("Search");
+        await realClick(q("#tb-search"), "the title bar's Search");
+        var query = await B.waitFor(function () { return q(".search-query input"); }, 5000, "Search to open");
+        query.value = W.test;
+        query.dispatchEvent(new Event("input", { bubbles: true }));
+        var hit = await B.waitFor(function () {
+            return qa(".search-row").filter(function (r) { return shows(r) && q(".sr-title", r).textContent === W.test && q(".sr-where", r); })[0];
+        }, 5000, "the Test Controller's result with a second line");
+        check(q(".sr-where", hit).textContent === W.name, "the result's second line does not name Plugins");
+        check(hit.previousElementSibling.classList.contains("search-group") && hit.previousElementSibling.textContent === W.name, "the result does not stand under Plugins");
+        await realClick(hit, "the Test Controller's result");
+        await B.waitFor(function () { return shows(page()) && !q(".search-query"); }, 8000, "Plugins' page from Search");
+        out.records.push({ file: "Search/SearchNavigator.cs", line: 94, check: "Search lists the Test Controller under Plugins, with Plugins on its second line, and a press on it with the mouse opens Plugins' page" });
+
+        B.step("Home's tile");
+        location.hash = "#/home";
+        if (!(M.root().Pads || []).length) {
+            M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
+            made = await B.waitFor(function () { var p = (M.root().Pads || [])[0]; return p && { index: p.PadIndex }; }, 15000, "a controller, which Home's extras need");
+        }
+        var homeTile = function () { return qa('#page-home .home-extra-tile[data-key="Plugins"]').filter(shows)[0]; };
+        await B.waitFor(function () {
+            var t = homeTile(), said = t && q(".home-extra-status", t);
+            return said && q(".home-extra-title", t).textContent === W.name && said.textContent && said.textContent === str(e().PluginsStatus);
+        }, 15000, "Plugins' tile on Home with the box's PluginsStatus");
+        await realClick(q(".home-extra-open", homeTile()), "Plugins' tile on Home");
+        await B.waitFor(function () { return shows(page()); }, 8000, "Plugins' page from Home");
+        out.records.push({ file: "Views/HomePage.xaml", line: 1543, check: "while Plugins is on, Home's Extras in Use has its tile with the box's PluginsStatus, and a press on it with the mouse opens Plugins' page" });
         test = card(W.test);
         if (!test.classList.contains("expanded")) await realClick(q(".fold-head", test), "the Test Controller's line");
         await B.waitFor(function () { return shows(q(".ex-pl-settings", test)); }, 3000, "the card open again");
@@ -370,6 +400,7 @@
         try {
             var d = settings() && settings().ConfirmDialog;
             if (d && typeof d === "object") M.invoke(d, "Cancel");
+            if (made) M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: made.index });
             if (e() && e().$id !== undefined) {
                 if (e().TestControllerSettings) M.invoke(e().TestControllerSettings, "ResetAllCommand");
                 ["ReplayRepeat", "ReplayOn", "TestControllerOn", "EnablePlugins"].forEach(function (p) { M.set(e(), p, false); });

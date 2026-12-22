@@ -88,6 +88,8 @@
         Dashboard_Slot: "Slot",                        // 386
         Engine_Forging: "Forging",                     // 427
         Extras_Title: "Extras",                        // 438
+        Extras_Plugins_Title: "Plugins",               // 680
+        Plugins_TestController: "Test Controller",     // 684
         Dashboard_NoDevice: "No device",               // 1085
         Settings_Title: "Settings",                    // 1088
         About_Title: "About",                          // 1429
@@ -1730,10 +1732,12 @@
     // adds in code (AddDynamic, 622-684) that the page has: the pages, each
     // controller by its type and instance (SlotName), Add Controller while a
     // slot is free, and each device row, which opens Devices
-    // (SearchNavigator.cs 72-75), each with no second line. Profiles, macros,
-    // plugins and the docs' line are not on the page.
+    // (SearchNavigator.cs 72-75), each with no second line. The Test
+    // Controller has one that names Plugins, the page it opens, with Plugins
+    // on or off (LiveCatalog.cs 203-208, SearchNavigator.cs 94-97).
+    // Profiles, macros and the docs' line are not on the page.
 
-    var GROUPS = ["pages", "controllers", "devices", "actions"];
+    var GROUPS = ["pages", "controllers", "devices", "actions", "plugins"];
 
     function searchEntries() {
         var out = [];
@@ -1752,12 +1756,18 @@
         ((r && r.Devices && r.Devices.Devices) || []).forEach(function (row) {
             if (row.DeviceName) out.push({ group: "devices", title: row.DeviceName, where: "", open: function () { go("#/devices"); } });
         });
+        if (r && r.Live && r.Live.Engine) out.push({
+            group: "plugins", title: W.Plugins_TestController, where: W.Extras_Plugins_Title, open: function () {
+                Shell.extrasOpenKey = "Plugins";
+                go("#/extras");
+            }
+        });
         return out;
     }
 
     var GROUP_LABEL = {
         pages: W.Search_Group_Pages, controllers: W.Home_Controllers, devices: W.Devices_Title,
-        actions: W.Search_Group_Actions
+        actions: W.Search_Group_Actions, plugins: W.Extras_Plugins_Title
     };
 
     // The words Search had when it last closed, and where its list was
