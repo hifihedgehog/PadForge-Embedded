@@ -293,7 +293,20 @@ static class KeysCheck
         Clear();
         typing.Feed(new[] { Mouse(Wheel, data: 60), Mouse(Wheel, data: 60), Mouse(Wheel, data: -120), Mouse(Tilt, data: 120), Mouse(Tilt, data: -240) });
         Settle(m);
-        Expect("the wheel and the tilt, in whole steps", string.Join(" ", m.Mouse.Select(x => x.State.Wheel + "," + x.State.Pan)) == "1,0 -1,0 0,1 0,-2", Moves(m));
+        Expect("the wheel and the tilt, in whole steps", string.Join(" ", m.Mouse.Select(x => (int)x.State.Wheel).Where(w => w != 0)) == "1 -1"
+            && string.Join(" ", m.Mouse.Select(x => (int)x.State.Pan).Where(p => p != 0)) == "1 -2", Moves(m));
+        Clear();
+        for (int i = 0; i < 200; i++)
+        {
+            typing.Feed(new[] { Mouse(Wheel, data: 120) });
+            typing.Feed(new[] { Mouse(Tilt, data: -120) });
+            Thread.Sleep(1);
+        }
+        long fed = Stopwatch.GetTimestamp();
+        Settle(m);
+        double behind = Stopwatch.GetElapsedTime(fed, m.Mouse[^1].At).TotalMilliseconds;
+        Expect("a wheel that turns both ways a thousand times a second keeps up", m.Mouse.Sum(x => x.State.Wheel) == 200 && m.Mouse.Sum(x => x.State.Pan) == -200 && behind < 50,
+            m.Mouse.Sum(x => x.State.Wheel) + " up and " + m.Mouse.Sum(x => x.State.Pan) + $" across in {m.Mouse.Count} reports, the last {behind:F1} ms after the last turn");
         Clear();
         typing.Feed(new[] { Key(0xA2, false), Mouse(LeftDown), Mouse(LeftUp), Key(0xA2, true) });
         Settle(k, m);

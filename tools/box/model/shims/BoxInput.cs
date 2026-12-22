@@ -399,7 +399,7 @@ namespace BoxModel
             {
                 if ((e.Flags & Move) != 0) MoveBy(e.Dx, e.Dy);
                 if ((e.Flags & ~Move) == 0) return;
-                try { Press(e.Flags, (int)e.Data); }
+                try { Press(e); }
                 finally
                 {
                     // Movement goes straight to the mouse again once the last
@@ -494,8 +494,9 @@ namespace BoxModel
             if (report) Await(_keys, () => _keys.Reports > before);
         }
 
-        private void Press(uint flags, int data)
+        private void Press(in InputManager.InjectedEvent e)
         {
+            uint flags = e.Flags;
             Turn(toMouse: true);
             // What moved before it goes out before it.
             AwaitMoves();
@@ -507,24 +508,41 @@ namespace BoxModel
             if ((flags & MiddleDown) != 0) buttons |= 4;
             if ((flags & MiddleUp) != 0) buttons &= 0xFB;
             // XBUTTON1 is back and XBUTTON2 forward.
-            byte x = (byte)((data & 3) << 3);
+            byte x = (byte)((e.Data & 3) << 3);
             if ((flags & XDown) != 0) buttons |= x;
             if ((flags & XUp) != 0) buttons &= (byte)~x;
             SetButtons(buttons);
-            if ((flags & Wheel) != 0)
+            if ((flags & (Wheel | Tilt)) == 0) return;
+            var (wheel, tilt) = Turns(e);
+            int up = Detents(ref _wheelRest, wheel), right = Detents(ref _tiltRest, tilt);
+            if (_mouseCaps.HasWheel) _askedWheel += up;
+            if (_mouseCaps.HasPan) _askedTilt += right;
+            if (up != 0) _mouse.AddWheel(up, OutputCause.Own);
+            if (right != 0) _mouse.AddPan(right, OutputCause.Own);
+            AwaitMoves();
+        }
+
+        /// <summary>A wheel or tilt turn and the turns the same way that wait
+        /// right behind it. They go out together, so a stick that scrolls
+        /// both ways at once falls no further behind than a report.</summary>
+        private (int Wheel, int Tilt) Turns(InputManager.InjectedEvent e)
+        {
+            int wheel = 0, tilt = 0;
+            void Add(in InputManager.InjectedEvent t)
             {
-                int n = Detents(ref _wheelRest, data);
-                if (_mouseCaps.HasWheel) _askedWheel += n;
-                _mouse.AddWheel(n, OutputCause.Own);
-                AwaitMoves();
+                if ((t.Flags & Wheel) != 0) wheel += (int)t.Data;
+                if ((t.Flags & Tilt) != 0) tilt += (int)t.Data;
             }
-            if ((flags & Tilt) != 0)
-            {
-                int n = Detents(ref _tiltRest, data);
-                if (_mouseCaps.HasPan) _askedTilt += n;
-                _mouse.AddPan(n, OutputCause.Own);
-                AwaitMoves();
-            }
+            bool SameWay(in InputManager.InjectedEvent t) =>
+                t.Flags is Wheel or Tilt && Math.Sign((int)t.Data) * Math.Sign(t.Flags == Wheel ? wheel : tilt) >= 0;
+            Add(e);
+            lock (_gate)
+                while (_queue.TryPeek(out var next) && !next.Orphans && !next.Event.Keyboard && SameWay(next.Event))
+                {
+                    Add(_queue.Dequeue().Event);
+                    _mouseWaiting--;
+                }
+            return (wheel, tilt);
         }
 
         private void SetButtons(byte buttons)
