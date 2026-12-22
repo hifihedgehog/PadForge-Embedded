@@ -92,7 +92,7 @@
     var FORCE_RAW_TIP = "Read raw HID indices instead of SDL" + String.fromCharCode(0x2019) + "s gamepad mapping. Use when SDL misidentifies button/axis layout.";
     var REMOVE_TIP = "Remove this device and its settings";
     var KEYS = ["Product", "Type", "Capabilities", "VID:PID", "Link", "Battery", "Path", "Path",
-        "Serial Number", "Firmware", "Revision", "App GUID", "SDL GUID"];
+        "Serial Number", "Firmware", "Revision", "App GUID", "SDL GUID", "Script ID"];
     var vm = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -184,7 +184,7 @@
         }
         var want = [true, true, true, row.HasVidPid === true, row.HasLink === true, row.HasBattery === true,
             !!text(row.HidHideInstancePath), !!text(row.DossierConnectionPath), !!text(row.SerialNumber),
-            !!text(row.FirmwareVersion), !!text(row.ProductRevision), true, !!text(row.SdlGuid)];
+            !!text(row.FirmwareVersion), !!text(row.ProductRevision), true, !!text(row.SdlGuid), true];
         for (var j = 0; j < rows.length; j++)
             if (shown(rows[j]) !== want[j]) return "the " + KEYS[j] + " row (" + j + ") is " + (shown(rows[j]) ? "shown" : "hidden");
         var v = rows.map(function (r) { return r.querySelector(".dv-detail-value"); });
@@ -205,7 +205,8 @@
             ["Firmware", v[9].textContent === text(row.FirmwareVersion)],
             ["Revision", v[10].textContent === text(row.ProductRevision)],
             ["App GUID", v[11].textContent === text(row.InstanceGuid)],
-            ["SDL GUID", v[12].textContent === text(row.SdlGuid)]
+            ["SDL GUID", v[12].textContent === text(row.SdlGuid)],
+            ["Script ID", !!text(row.ScriptId) && v[13].firstChild.textContent === text(row.ScriptId)]
         ];
         for (var c = 0; c < checks.length; c++) if (!checks[c][1]) return checks[c][0] + " differs from the row's member";
         var raw = f.querySelector(".dv-details-raw");
