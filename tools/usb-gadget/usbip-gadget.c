@@ -1530,6 +1530,7 @@ struct endpoint {
     int addr, handle, maxp, interval, thread_on, iface;
     struct member *m; /* the member it belongs to */
     int maddr, miface; /* its address and its interface's number there */
+    int gip; /* its interface is a GIP gamepad's */
     long long period_ns; /* the host's poll period of an interrupt IN endpoint, 0 for others */
     pthread_t thread;
     unsigned *gaps, *waits; /* microsecond histograms, HIST_US + 1 bins */
@@ -1771,6 +1772,16 @@ static void *out_loop(void *arg)
         hexline(what, r.data, (size_t)n);
         if (e->m->midi)
             continue; /* what the host sends a MIDI function is dropped */
+        /* The four motor levels of a GIP gamepad's rumble command go from 0
+           to 100 (xone, driver/gamepad.c 17 and 133). Linux's xpad driver
+           sends the strength / 512, up to 127 (xpad.c 1604-1605). PadForge
+           multiplies the byte by 655 into 16 bits, so from 101 on a strong
+           rumble came out as a weak one (HMaestroVirtualController.cs
+           2142-2145). SDL sends 100 at most (SDL_hidapi_xboxone.c 665-667). */
+        if (e->gip && n >= 10 && r.data[0] == 0x09 /* rumble */)
+            for (int i = 6; i < 10; i++)
+                if (r.data[i] > 100)
+                    r.data[i] = 100;
         struct slot *s;
         if (rerouted) {
             const uint8_t setup[8] = { USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE, 0x09 /* SET_REPORT */,
@@ -1853,7 +1864,7 @@ static void endpoints_start(void)
 {
     char text[512] = "";
     size_t k = 0;
-    int alt = 0, iface = -1, high = at_high_speed();
+    int alt = 0, iface = -1, gip = 0, high = at_high_speed();
     sigset_t block, old;
     for (int i = config_desc[0]; i + 1 < config_len && config_desc[i] >= 2 && i + config_desc[i] <= config_len;
          i += config_desc[i]) {
@@ -1861,6 +1872,7 @@ static void endpoints_start(void)
         if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
             alt = d[3];
             iface = d[2];
+            gip = d[5] == 0xFF && d[6] == 0x47 && d[7] == 0xD0;
         }
         if (d[1] != USB_DT_ENDPOINT || d[0] < USB_DT_ENDPOINT_SIZE || alt != 0 || neps == MAX_EPS)
             continue;
@@ -1883,6 +1895,7 @@ static void endpoints_start(void)
         e->maxp = (d[4] | d[5] << 8) & 0x7ff;
         e->interval = d[6];
         e->iface = iface;
+        e->gip = gip;
         e->m = ep_map[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f].m;
         e->maddr = ep_map[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f].number;
         e->miface = iface >= 0 ? iface_map[iface].number : -1;
