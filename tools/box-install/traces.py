@@ -105,7 +105,7 @@ def bodies(b):
         elif b[:4] == b"\x28\xb5\x2f\xfd":
             yield subprocess.run(["zstd", "-dcq"], input=b, capture_output=True).stdout
     except (zlib.error, lzma.LZMAError, OSError):
-        pass
+        yield None
     symbols = [b] if b[:4] == b"BSJB" else []
     for m in re.finditer(rb"MPDB(.{4})", b, re.S):
         try:
@@ -129,6 +129,9 @@ def look(job):
             b = f.read()
     found = collections.Counter()
     for x in bodies(b):
+        if x is None:
+            found["a packed file that did not open"] += 1
+            continue
         for y in (x, b"\n".join(m.group(0)[::2] for m in WIDE.finditer(x))):
             for kind, rx in kinds:
                 n = sum(1 for _ in re.finditer(rx, y))

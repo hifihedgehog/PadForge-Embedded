@@ -87,7 +87,9 @@ The .NET runtime for Linux
   The runtime and class libraries for linux-arm64, as files in the
   program's folder. Their license and their own third-party notices, from
   the runtime pack the program was built with, are dotnet/LICENSE.TXT and
-  dotnet/THIRD-PARTY-NOTICES.TXT beside this file.
+  dotnet/THIRD-PARTY-NOTICES.TXT beside this file. System.CodeDom.dll,
+  System.IO.Hashing.dll, System.Management.dll and System.Speech.dll are
+  packages of the same project under the same license.
 
 The HTTP listener
   https://github.com/dotnet/dotnet
@@ -201,9 +203,10 @@ Source code
   file names the commit, as box.
 
   PadForge is at https://github.com/hifihedgehog/PadForge, at the commits
-  VERSIONS names. LICENSE says which of its files are under the GNU General
-  Public License, for OpenRGB and QMK, and the GNU Affero General Public
-  License, for HallJoy.
+  VERSIONS names. LICENSE says which of its code comes from projects under
+  the GNU General Public License (OpenRGB, QMK, ApexSenseBridge), the GNU
+  Affero General Public License (HallJoy) and the GNU Lesser General Public
+  License (x360ce).
 
   Raw Gadget's source is on the box in /usr/src and in the download.
 

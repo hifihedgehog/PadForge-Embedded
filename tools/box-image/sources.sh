@@ -25,6 +25,7 @@ own=rpi-preseed
 root="$(cd "$root" && pwd)"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
+rm -rf "${out:?}/debian" "$out/raspberrypi"
 t="$(mktemp -d)"
 trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/etc/apt.conf.d" "$t/etc/preferences.d" "$t/etc/sources.list.d" "$t/state/lists/partial" "$t/cache/archives/partial"
