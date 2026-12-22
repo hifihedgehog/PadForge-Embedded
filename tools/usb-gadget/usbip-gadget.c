@@ -189,7 +189,7 @@ static struct member members[MAX_MEMBERS];
 static int nmembers;
 static int device_speed; /* the speed the gadget asks the controller for */
 static pthread_t main_thread;
-static volatile sig_atomic_t stop;
+static atomic_int stop; /* set by the signal handler and by the reader threads */
 
 /* A command sent to the device and not yet answered. The table, the
    sequence numbers and link_down are guarded by table_lock. The reader thread
@@ -539,8 +539,13 @@ static void *reader(void *arg)
     link_lost_locked();
     pthread_mutex_unlock(&table_lock);
     stop = 1;
-    pthread_kill(main_thread, SIGTERM);
-    return NULL;
+    /* A signal that comes just before the main thread blocks is lost, and the
+       port then kept a device that is gone until the host's next request. So
+       it is sent again every 20 ms until the program ends, as join() does. */
+    for (;;) {
+        pthread_kill(main_thread, SIGTERM);
+        usleep(20000);
+    }
 }
 
 /* OP_REQ_IMPORT for BUS, the bus ID HIDMaestro gives the device at its
