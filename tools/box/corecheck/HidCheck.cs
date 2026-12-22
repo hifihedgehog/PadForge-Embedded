@@ -6,11 +6,12 @@ extern alias padforge;
 // makes a preset of each as the dialog's Import does
 // (ManageProfilesDialog.xaml.cs 350-351) and stores none. For each it prints
 // the ids, the usage, the names, the bus, and whether the preset's ids are the
-// kernel's own, whether its descriptor is the kernel's own byte for byte, and
-// what HIDMaestro says of it and which picker offers it. A device with several top-level collections has
-// a line for each, whose descriptor is a part of the kernel's. Each FILE is a
-// raw report descriptor, whose top-level collections it prints as their page,
-// usage and bytes. It opens no device.
+// kernel's own, whether its descriptor is the kernel's own byte for byte, what
+// HIDMaestro says of it and which picker offers it. A preset HIDMaestro
+// refuses or no picker offers counts as wrong. A device with several top-level
+// collections has a line for each, whose descriptor is a part of the kernel's.
+// Each FILE is a raw report descriptor, whose top-level collections it prints
+// as their page, usage and bytes. It opens no device.
 using System.Text.Json.Nodes;
 using PadForge.Common.Input;
 using PadForge.Services;
@@ -62,7 +63,7 @@ static class HidCheck
                 string offered = HMaestroProfileCatalog.ExtendedProfiles.Any(p => p.Id == prepared.Id) ? "Extended"
                     : HMaestroProfileCatalog.KeyboardProfiles.Any(p => p.Id == prepared.Id) ? "keyboards"
                     : HMaestroProfileCatalog.MouseProfiles.Any(p => p.Id == prepared.Id) ? "mice" : "no picker";
-                if (!idsHold || (prepared.Problem == null && offered == "no picker")) wrong++;
+                if (!idsHold || prepared.Problem != null || offered == "no picker") wrong++;
                 Console.WriteLine("HID " + line + " bus " + root["connection"] + " | id " + prepared.Id + " type " + root["type"]
                     + " ids " + (idsHold ? "the kernel's" : "DIFFER") + " descriptor " + made.Length + " of " + real.Length
                     + (whole ? " bytes, the kernel's own" : " bytes, a part") + " | " + (prepared.Problem ?? "HIDMaestro takes it") + ", offered in " + offered);
@@ -73,7 +74,7 @@ static class HidCheck
                 Console.WriteLine("HID " + line + " | " + e.GetType().Name + ": " + e.Message);
             }
         }
-        Console.WriteLine("RESULT " + (wrong == 0 ? "each preset's ids are the kernel's" : wrong + " devices went wrong"));
+        Console.WriteLine("RESULT " + (wrong == 0 ? "each preset's ids are the kernel's, and a picker offers it" : wrong + " devices went wrong"));
         return wrong == 0 ? 0 : 1;
     }
 
