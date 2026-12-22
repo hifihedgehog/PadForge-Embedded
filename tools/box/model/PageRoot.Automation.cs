@@ -5,6 +5,7 @@
 using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.Services.Automation;
+using PadForge.Services.Install;
 using PadForge.ViewModels;
 using PadForge.Views;
 
@@ -24,6 +25,10 @@ public sealed partial class PageRoot
     void StartAutomationPage()
     {
         _extrasPage ??= new ExtrasPage { DataContext = _main.Dashboard };
+        // PadForge asks a copy of itself which assistant programs of this
+        // machine it knows (DashboardViewModel.AutomationPage.cs 294-314). The
+        // box runs none, so the answer names none and no copy starts.
+        _main.Dashboard.AssistantInstallSeam = _ => Task.FromResult(new InstallRun(UserInstall.Done, null, string.Empty));
         _main.Dashboard.ScriptsCardModel = _extrasPage.ScriptsCardModel;
         _main.Dashboard.FollowActivityPage();
         AutomationOnPage.Shows = _main.Dashboard;
@@ -45,6 +50,10 @@ public sealed partial class PageRoot
     partial void ConfigureAutomation(GraphWriter gw)
     {
         gw.Only[typeof(WebAccessViewModel)] = s_networkDoor;
+        // The Scripts card without its rows: each installs a library in the
+        // folder its language reads for the user of a PC, and the box has no
+        // such user. Save a Library hands the page the file.
+        gw.Only[typeof(ScriptLibraryRows)] = new[] { "AnyInstalled", "HasNote", "Note" };
         gw.Only[typeof(AutomationRequestCard)] = AutomationRequestCard.PageMembers;
         gw.Only[typeof(PickDevicesDialog)] = PickDevicesDialog.PageMembers;
         gw.Only[typeof(PickDevicesDialog.Row)] = PickDevicesDialog.RowMembers;
@@ -53,17 +62,15 @@ public sealed partial class PageRoot
         gw.Only[typeof(AnswerPairOnPage)] = AnswerPairOnPage.PageMembers;
 
         // The extra whose page shows, or none (ExtrasPage.xaml.cs, ExtraShown):
-        // Automation's page asks for the assistant programs again (405-409) and
-        // the Scripts card for its libraries (64-68), the network row reads
-        // where the door stands (AssistantsWebCard.xaml.cs 43-52), and the mark
-        // hides on it. arg: {"key": text or null}.
+        // Automation's page asks for the assistant programs again (405-409), the
+        // network row reads where the door stands (AssistantsWebCard.xaml.cs
+        // 43-52), and the mark hides on it. arg: {"key": text or null}.
         Add(gw, typeof(PageRoot), "ExtraShown", (_, a, _) =>
         {
             string key = a.ValueKind == JsonValueKind.Object && a.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
             _core.ShowExtra(key);
             if (key != "Automation") return;
             _ = _main.Dashboard.RefreshAssistantRowsAsync();
-            _ = _extrasPage.ScriptsCardModel.RefreshAsync();
             _main.Dashboard.WebAccess?.Refresh();
         });
         // The mark's click opens Automation's page (MainWindow.Automation.cs
@@ -81,7 +88,7 @@ public sealed partial class PageRoot
         {
             var all = AutomationLibraries.All;
             if (!TryInt(a, "index", out int index) || index < 0 || index >= all.Count) return;
-            Hand(all[index].FileName, AutomationLibraries.Read(all[index].Kind));
+            Hand(all[index].FileName, BoxLibraries.Read(all[index].Kind));
         });
 
         Add(gw, typeof(PickDevicesDialog), "Ok_Click", (o, a, _) => ((PickDevicesDialog)o).PressOk(a));

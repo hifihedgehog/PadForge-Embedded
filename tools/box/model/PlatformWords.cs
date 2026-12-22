@@ -52,6 +52,10 @@ internal static class PlatformWords
         // 1598, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
         // lists the port anew (BlissBox.cs).
         "BlissBoxPlayer_Message",
+        // Automation: a pipe the system refused, a program it did not name and
+        // a helper it did not start (Strings.resx, Automation_ and Web_).
+        "Automation_Status_Failed_Format", "Automation_Request_FromUnknown", "Automation_Result_UnnamedProgram",
+        "Web_Helper_Why_NotStarted",
     };
 
     /// <summary>The Polling Rate group's words with this PC left out: the
@@ -218,6 +222,30 @@ internal static class PlatformWords
         ["Falcon_PickLibrary"] = "Choose the SDK\u2026",
         ["Falcon_PickLibrary_Tooltip"] = "Takes Force Dimension\u2019s SDK for Linux on aarch64 as you downloaded it, or the libdhd.so in it. " +
             "PadForge loads this copy in place of any other. A Falcon open on another copy closes and opens again on this one.",
+        // Automation's words that call the box this PC, and the ones that make
+        // it another PC (Strings.resx, Net_, Answer_, Automation_Ask_ and
+        // Extras_Automation_). An assistant on a PC reaches the box over the
+        // network. In the place of a Windows Firewall rule the door takes calls
+        // from private networks alone (shims/BoxDoor.cs), and what a
+        // controller sends as keys goes to the computer it is plugged into.
+        // The Scripts card has no Install on the box (PageRoot.Automation.cs).
+        ["Net_Reach_Hint"] = "An assistant on a PC on this network reaches PadForge with a key you make here, with no tunnel " +
+            "program or outside account. Turning this on asks you first.",
+        ["Net_Reach_Ask_Body"] = "PadForge\u2019s helper runs with the same rights as PadForge and listens on this device\u2019s network " +
+            "addresses. PadForge answers private networks only. An assistant on a PC gets in only with a key you make here. " +
+            "Calls and their key cross the network unencrypted.",
+        ["Net_Note_Rule"] = "Calls and their key cross this network unencrypted. PadForge answers private networks only on this port.",
+        ["Net_Port_NoReservation_Format"] = "Linux refused port {0} to PadForge\u2019s helper. Change the port, or turn this off and on.",
+        ["Net_NoAddress"] = "This device has no address on a private network now.",
+        ["Net_Add_Subtitle"] = "Name the PC or its assistant, and pick what it may do. PadForge makes its key next.",
+        ["Net_Key_RunHint"] = "Run it in a terminal on the PC.",
+        ["Answer_NoPrivateAddress"] = "This device has no address on a private network.",
+        ["Automation_Ask_SendsInput"] = "Makes PadForge send keys or mouse input to the computer.",
+        ["Automation_Ask_KeyboardMouse"] = "Send keyboard and mouse input to the computer",
+        ["Automation_Ask_Network"] = "Listens on the network, so other devices can reach this device.",
+        ["Extras_Automation_Scripts_Hint"] = "A script that loads PadForge\u2019s library reads devices and drives mappings at the level above.",
+        ["Extras_Automation_NoAssistants"] = "This device runs no assistant program. An assistant on a PC reaches PadForge with a key, under " +
+            "Reach PadForge From This Network.",
         ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +
             "on aarch64. PadForge loads the copy you choose and ships none of it.",
     };
