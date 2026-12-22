@@ -1,4 +1,4 @@
-// CoreCheck --sound SDL_LIBRARY [FILE...]: the box's sound
+// CoreCheck --sound SDL_LIBRARY [--out DIR] [FILE...]: the box's sound
 // (model/shims/BoundaryAudio.cs) under PadForge's own sound code, in a
 // process readied as the box readies its own (BoxCore.Prepare), with the
 // stand-in library beside SDL_LIBRARY. Each FILE is decoded through the file
@@ -6,11 +6,14 @@
 // opens for a loose file and a package's sound (SoundMacroService.cs
 // 495-506), and printed: the rate, the channels, the frames, the peak and
 // RMS of the samples, and channel 0's frequency from its rising zero
-// crossings. A file the decoder refuses prints the exception. Then it prints
-// the box's default endpoints and its list
-// (model/shims/BoundaryAudioEndpoints.cs), and the first file that decoded
-// plays through SoundMacroService.Play on slot 0, which with no pad on the
-// slot takes the default output (SoundMacroService.cs 381-405 and 448-473).
+// crossings. A file the decoder refuses prints the exception. With --out,
+// each reader's samples go to DIR as raw floats, for sound-files.py
+// (tools/linux-probe) to hold against the sound the file was made from, and
+// the check stops there. Without it, the check prints the box's default
+// endpoints and its list (model/shims/BoundaryAudioEndpoints.cs), and the
+// first file that decoded plays through SoundMacroService.Play on slot 0,
+// which with no pad on the slot takes the default output
+// (SoundMacroService.cs 381-405 and 448-473).
 // With a second file that decoded, the two play at once after that, on slots
 // 0 and 1, each through its slot's own player. The check waits out each sound
 // and a second more before StopAll. A loopback capture of the default
@@ -37,14 +40,15 @@ static class SoundCheck
     {
         if (args.Length < 2)
         {
-            Console.WriteLine("usage: CoreCheck --sound SDL_LIBRARY [FILE...]");
+            Console.WriteLine("usage: CoreCheck --sound SDL_LIBRARY [--out DIR] [FILE...]");
             return 2;
         }
         string sdl = Path.GetFullPath(args[1]);
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
         BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine);
         var sounds = new List<(string File, double Seconds)>();
-        for (int i = 2; i < args.Length; i++)
+        string into = args.Length > 3 && args[2] == "--out" ? args[3] : null;
+        for (int i = into == null ? 2 : 4; i < args.Length; i++)
         {
             string file = args[i];
             foreach (bool stream in new[] { false, true })
@@ -55,15 +59,16 @@ static class SoundCheck
                     using WaveStream reader = stream
                         ? BoxModel.BoxSound.OpenStream(new MemoryStream(File.ReadAllBytes(file), writable: false))
                         : BoxModel.BoxSound.OpenFile(file);
-                    var (frames, peak, rms, hz) = Measure(reader.ToSampleProvider());
-                    Console.WriteLine("DECODE " + Path.GetExtension(file) + " " + how + " rate " + reader.WaveFormat.SampleRate
+                    using Stream kept = into == null ? null : File.Create(Path.Combine(into, Path.GetFileName(file) + "." + how + ".f32"));
+                    var (frames, peak, rms, hz) = Measure(reader.ToSampleProvider(), kept);
+                    Console.WriteLine("DECODE " + Path.GetFileName(file) + " " + how + " rate " + reader.WaveFormat.SampleRate
                         + " channels " + reader.WaveFormat.Channels + " frames " + frames + " peak " + peak.ToString("F3")
                         + " rms " + rms.ToString("F3") + " hz " + hz.ToString("F1"));
                     if (!stream && frames > 0) sounds.Add((file, (double)frames / reader.WaveFormat.SampleRate));
                 }
                 catch (Exception e)
                 {
-                    Console.WriteLine("DECODE " + Path.GetExtension(file) + " " + how + " refused " + e.GetType().Name + ": " + e.Message);
+                    Console.WriteLine("DECODE " + Path.GetFileName(file) + " " + how + " refused " + e.GetType().Name + ": " + e.Message);
                 }
             }
         }
@@ -71,6 +76,11 @@ static class SoundCheck
         {
             Console.WriteLine("RESULT nothing decoded");
             return 1;
+        }
+        if (into != null)
+        {
+            Console.WriteLine("RESULT decoded");
+            return 0;
         }
         Console.WriteLine("DEFAULT playback " + (BoxModel.BoxSound.DefaultId(false) ?? "none"));
         Console.WriteLine("DEFAULT capture " + (BoxModel.BoxSound.DefaultId(true) ?? "none"));
@@ -166,7 +176,7 @@ static class SoundCheck
         }
     }
 
-    static (long Frames, double Peak, double Rms, double Hz) Measure(ISampleProvider samples)
+    static (long Frames, double Peak, double Rms, double Hz) Measure(ISampleProvider samples, Stream kept = null)
     {
         int channels = samples.WaveFormat.Channels;
         var buffer = new float[4096 * channels];
@@ -176,6 +186,7 @@ static class SoundCheck
         int read;
         while ((read = samples.Read(buffer, 0, buffer.Length)) > 0)
         {
+            kept?.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(buffer.AsSpan(0, read)));
             for (int i = 0; i < read; i++)
             {
                 double v = buffer[i];

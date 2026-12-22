@@ -342,8 +342,10 @@ namespace BoxModel
             // (DeviceWatch.cs). .NET's loader finds it too.
             if (library == "libudev.so.1") return IntPtr.Zero;
             // ALSA's library and libsndfile, which the box's sound calls
-            // (shims/BoundaryAudio.cs). .NET's loader finds them too.
-            if (library == "libasound.so.2" || library == "libsndfile.so.1") return IntPtr.Zero;
+            // (shims/BoundaryAudio.cs), and the box's own libboxsound beside
+            // the program (shims/BoundaryAudioFiles.cs). .NET's loader finds
+            // them too.
+            if (library == "libasound.so.2" || library == "libsndfile.so.1" || library == "libboxsound.so") return IntPtr.Zero;
             if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
                 && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
                 return NativeLibrary.Load(s_winshim);

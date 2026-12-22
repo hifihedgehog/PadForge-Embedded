@@ -82,6 +82,18 @@ Vosk for Linux
   CLAPACK give their licenses. The English speech model of LICENSE's Vosk
   entry is packed inside BoxModel.dll.
 
+FFmpeg
+  https://github.com/FFmpeg/FFmpeg
+  The decoders of AAC, M4A and WMA sound files, unmodified, from the
+  project's release 7.1.6, commit bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee.
+  Only the readers and decoders of those kinds are built. They are linked
+  into libboxsound.so in the program's folder, behind a small layer of the
+  program's own, whose source and build script are the program's
+  tools/libboxsound.
+  Copyright (c) 2000-2026 the FFmpeg developers
+  Licensed under the GNU Lesser General Public License, version 2.1 or
+  later, whose text is FFmpeg/COPYING.LGPLv2.1 beside this file.
+
 The page's drawings, models, icons and fonts
   The page's notices (notices.html, with the page) list them with their
   licenses.
