@@ -213,6 +213,7 @@
         var at = byKey ? await keyMenu(tb, what) : await rightPress(tb, what), r = tb.getBoundingClientRect();
         await B.waitFor(function () { return menuItems().length === 6; }, 3000, "the menu after " + what);
         await B.sleep(250);
+        await B.waitFor(function () { return menuPopup() && menuPopup().getAnimations({ subtree: true }).length === 0; }, 3000, "the slide of the menu after " + what);
         var box = menuPopup().getBoundingClientRect(), m = menuPopup().querySelector(".kit-menu").getBoundingClientRect();
         var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
         var atPointer = false, centered = false;
