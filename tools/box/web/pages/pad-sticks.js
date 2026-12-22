@@ -1422,9 +1422,12 @@
     var DEGREE = String.fromCharCode(0xB0);
 
     // DzDigitEdit (5030-5034): the raw value, a whole number in a box 58
-    // wide, 6 after the percent, Pad_RawAxisValue its tooltip.
-    function digitEdit(src, obj, prop, label) {
-        return valueEdit(src, obj, prop, { int: true, cls: "dz-digit-edit", label: label, tip: SW.Pad_RawAxisValue });
+    // wide, 6 after the percent, Pad_RawAxisValue its tooltip. It is the
+    // row's second box, so it reads the row's label and that tooltip, and
+    // alone in a row it reads the label (AccessibleNames.cs, SetRowName).
+    function digitEdit(src, obj, prop, label, alone) {
+        return valueEdit(src, obj, prop, { int: true, cls: "dz-digit-edit", tip: SW.Pad_RawAxisValue,
+            label: alone ? label : label + ", " + SW.Pad_RawAxisValue });
     }
 
     // A row of a percent and its raw value (5490-5511, 5529-5582,
@@ -2148,7 +2151,7 @@
             digitEdit(src, item, "DeadZoneDigit", label),
             to(),
             digitEdit(src, item, "MaxRangeDigit", upper)));
-        var adz = digitEdit(src, item, "AntiDeadZoneDigit", SW.Pad_AntiDeadZone);
+        var adz = digitEdit(src, item, "AntiDeadZoneDigit", SW.Pad_AntiDeadZone, true);
         adz.classList.add("edit-lead");
         col.appendChild(settingRow({ grow: true, minHeight: 44 }).add(rowLabel("dz-label", SW.Pad_AntiDeadZone), adz));
         body.appendChild(col);
