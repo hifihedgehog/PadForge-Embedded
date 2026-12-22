@@ -102,7 +102,6 @@ PadForge.App/Common/Input/Peripherals/LightMap.cs
 PadForge.App/Common/Input/Peripherals/KeyLightingSettings.cs
 PadForge.App/Common/Input/WheelCenteringFacts.cs
 PadForge.App/Common/Input/InputManager.cs
-PadForge.App/Common/Input/InputManager.Step1.UpdateDevices.cs
 PadForge.App/Common/Input/InputManager.Step2.UpdateInputStates.cs
 PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs
 PadForge.App/Common/Input/AudioServiceWatch.cs
@@ -291,7 +290,6 @@ PadForge.App/Services/ControllerDatabaseController.Devices.cs
 PadForge.App/Services/ControllerDatabaseController.cs
 PadForge.App/Services/GameSenseClient.cs
 PadForge.App/Services/WebControllerBindingPool.cs
-PadForge.App/Common/Input/InputManager.ControllerDatabase.cs
 PadForge.App/Services/ControllerDatabaseUpdater.cs
 PadForge.App/Common/Input/MidiBackendLegacy.cs
 PadForge.App/Common/Input/UserEffectsDispatcher.Flydigi.cs
@@ -357,7 +355,6 @@ PadForge.App/Common/Input/HandheldKeyNames.cs
 PadForge.App/Common/Input/HapticRumbleShaper.cs
 PadForge.App/Common/Input/HeadTrackerMath.cs
 PadForge.App/Common/Input/ICadePads.cs
-PadForge.App/Common/Input/InputManager.BlissBox.cs
 PadForge.App/Common/Input/InputManager.Crosshairs.cs
 PadForge.App/Common/Input/InputManager.GameTelemetry.cs
 PadForge.App/Common/Input/InputManager.GyroSimulation.cs

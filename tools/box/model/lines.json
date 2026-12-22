@@ -8696,5 +8696,77 @@
     },
     "prefix": "",
     "suffix": "}"
+  },
+  {
+    "name": "InputManager.Step1.UpdateDevices.cs",
+    "source": "PadForge.App/Common/Input/InputManager.Step1.UpdateDevices.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 412
+      },
+      {
+        "text": "                    // The box's device answers whether a DualShock 4 is on Bluetooth\n                    // (shims/BoxSdlDevice.cs).\n                    var wrapper = new BoxSdlDevice();"
+      },
+      {
+        "first": 414,
+        "last": 5217
+      }
+    ],
+    "check": {
+      "13": "namespace PadForge.Common.Input",
+      "413": "var wrapper = new SdlDeviceWrapper();",
+      "5217": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputManager.BlissBox.cs",
+    "source": "PadForge.App/Common/Input/InputManager.BlissBox.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 201
+      },
+      {
+        "text": "                // The box's device answers whether a DualShock 4 is on Bluetooth\n                // (shims/BoxSdlDevice.cs).\n                var fresh = new BoxSdlDevice();"
+      },
+      {
+        "first": 203,
+        "last": 308
+      }
+    ],
+    "check": {
+      "8": "namespace PadForge.Common.Input",
+      "202": "var fresh = new SdlDeviceWrapper();",
+      "308": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputManager.ControllerDatabase.cs",
+    "source": "PadForge.App/Common/Input/InputManager.ControllerDatabase.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 249
+      },
+      {
+        "text": "                // The box's device answers whether a DualShock 4 is on Bluetooth\n                // (shims/BoxSdlDevice.cs).\n                var fresh = new BoxSdlDevice();"
+      },
+      {
+        "first": 251,
+        "last": 767
+      }
+    ],
+    "check": {
+      "9": "namespace PadForge.Common.Input",
+      "250": "var fresh = new SdlDeviceWrapper();",
+      "767": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
