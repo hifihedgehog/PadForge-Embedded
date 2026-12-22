@@ -397,6 +397,15 @@ namespace NAudio.Wave
                     }
                     if (room < _periodFrames)
                     {
+                        // An underrun found inside a write empties the buffer,
+                        // and what is left of that write may fill all but a
+                        // part of a period. That starts no device (alsa-lib
+                        // src/pcm/pcm.c 8962-8963), so it is started here.
+                        if (Alsa.snd_pcm_state(_pcm) == Alsa.StatePrepared)
+                        {
+                            int err = Alsa.snd_pcm_start(_pcm);
+                            if (err < 0) Check(Alsa.Recover(_pcm, err));
+                        }
                         Thread.Sleep(pause);
                         continue;
                     }
