@@ -8,7 +8,8 @@
 // Each FILE is then printed frame by frame (PictureFrames.cs), and --out
 // writes each picture's pixels into FOLDER. Then ThemePicture.Compose makes
 // a theme's picture from set photos and logos (PictureFrames.Themes), with
-// the time each took and the time its PNG took. Then the device screens' texts
+// the time each took and the time its PNG took, and the PNG a page gets of
+// one is held against its pixels. Then the device screens' texts
 // are fitted and drawn in TextFaces' two screen faces (PictureFrames.Texts),
 // and PadForge's own KeyboardScreenRenderer.RenderText and
 // DreamcastScreenService.RenderText are held against that drawing.
@@ -59,6 +60,7 @@ static class PictureCheck
         foreach (string time in times) Console.WriteLine("time " + time);
         foreach (string file in files) PictureFrames.Run(file, outDir);
         PictureFrames.Themes(outDir);
+        Paged();
         FontFamily aurebesh;
         try { aurebesh = PadForge.Common.TextFaces.AurebeshScreen; }
         catch (UriFormatException ex)
@@ -70,6 +72,22 @@ static class PictureCheck
         PictureFrames.Texts(aurebesh, "aurebesh", outDir);
         Own(PadForge.Common.TextFaces.StandardScreen);
         return 0;
+    }
+
+    /// <summary>The PNG a page gets of a theme's picture, which
+    /// PagePictures packs for speed, against the picture's own pixels, clear
+    /// and half clear ones with them, and against the PNG a theme's file
+    /// holds.</summary>
+    static void Paged()
+    {
+        var made = ThemePicture.Compose(ThemeManager.Starters.First().Picture, null, C(0x101830), true, 0.5);
+        string key = BoxModel.PagePictures.UrlOf(made).Substring(BoxModel.PageServer.PicturePath.Length);
+        var clock = Stopwatch.StartNew();
+        byte[] png = BoxModel.PagePictures.PngOf(key);
+        Console.WriteLine("time page-encode " + clock.ElapsedMilliseconds + " ms, " + png.Length + " bytes");
+        byte[] page = Pixels(ThemePicture.DecodeSource(png));
+        Console.WriteLine("page-encoded " + (page.AsSpan().SequenceEqual(Pixels(made))
+            && page.AsSpan().SequenceEqual(Pixels(ThemePicture.DecodeSource(ThemePicture.EncodePng(made))))));
     }
 
     /// <summary>PadForge's own text drawing for each keyboard screen and the
@@ -109,13 +127,18 @@ static class PictureCheck
         Console.WriteLine("own VMU " + vmu + " of " + PictureFrames.TextSamples.Length + " equal");
     }
 
-    static string Line(string slug, string what, System.Windows.Media.Imaging.BitmapSource b)
+    static byte[] Pixels(System.Windows.Media.Imaging.BitmapSource b)
     {
-        if (b == null) return slug + " " + what + " null";
         var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0);
         var px = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
         bgra.CopyPixels(px, bgra.PixelWidth * 4, 0);
-        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(px)).Substring(0, 16).ToLowerInvariant();
+        return px;
+    }
+
+    static string Line(string slug, string what, System.Windows.Media.Imaging.BitmapSource b)
+    {
+        if (b == null) return slug + " " + what + " null";
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Pixels(b))).Substring(0, 16).ToLowerInvariant();
         return slug + " " + what + " " + b.PixelWidth + "x" + b.PixelHeight + " bpp " + b.Format.BitsPerPixel + " " + b.Format + " dpi "
             + b.DpiX.ToString("0.##") + "x" + b.DpiY.ToString("0.##") + " " + hash;
     }

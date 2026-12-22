@@ -267,9 +267,13 @@ namespace PadForge.Views
 
         /// <summary>From a File... (325-347), whose open dialog is armed for
         /// this call alone to answer with the file the page posted. A file
-        /// that holds no picture gets PadForge's own notice (342).</summary>
+        /// that holds no picture gets PadForge's own notice (342). A place
+        /// the slider has not taken yet belongs to the picture before the
+        /// file's, which starts at 50 (375), so the slider takes it
+        /// first.</summary>
         internal void FromFile(string path)
         {
+            TakePosition();
             using (Transfers.ArmOpen(path)) FromFile_Click(FromFileButton, new RoutedEventArgs());
             Changed();
         }
@@ -384,9 +388,12 @@ namespace PadForge.Views
         /// Cancel is IsCancel (19-20), so WPF's Button runs the window's
         /// cancel command (Button.cs 255-274), which sets DialogResult false
         /// (Window.cs 3577-3583) and so closes the dialog, whose Closed puts
-        /// the look back (129-137).</summary>
+        /// the look back (129-137). A place the slider has not taken yet goes
+        /// with the dialog. Taken after the close, it would put the theme on
+        /// again (QueuePreview, 569-574).</summary>
         internal void Cancel()
         {
+            _position = null;
             DialogResult = false;
             Changed();
         }

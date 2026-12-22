@@ -390,8 +390,10 @@ namespace BoxModel
         /// one: straight values, with alpha where the picture's format has
         /// it. The file differs in its bytes, since WIC packs it otherwise and
         /// also writes the dots an inch and the color space, which PadForge
-        /// reads back from no picture of its own.</summary>
-        internal static byte[] EncodePng(BitmapSource source)
+        /// reads back from no picture of its own. Options given in place of
+        /// the library's own change the file's size and the time it takes,
+        /// and none of its pixels.</summary>
+        internal static byte[] EncodePng(BitmapSource source, SKPngEncoderOptions? options = null)
         {
             if (!Ready) throw new NotSupportedException("The box has no picture library to write a PNG file with.");
             int width = source.PixelWidth, height = source.PixelHeight;
@@ -400,7 +402,8 @@ namespace BoxModel
             bool alpha = Is(source.Format, PixelFormats.Bgra32) || Is(source.Format, PixelFormats.Pbgra32);
             var info = new SKImageInfo(width, height, SKColorType.Bgra8888, alpha ? SKAlphaType.Unpremul : SKAlphaType.Opaque);
             using var image = SKImage.FromPixelCopy(info, pixels, width * 4);
-            using var png = image?.Encode(SKEncodedImageFormat.Png, 100);
+            using var pixmap = image?.PeekPixels();
+            using var png = options is { } packed ? pixmap?.Encode(packed) : image?.Encode(SKEncodedImageFormat.Png, 100);
             return png?.ToArray() ?? throw new IOException("The PNG file was not written.");
         }
 
