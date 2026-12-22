@@ -146,7 +146,7 @@ public sealed partial class PageRoot
         // address's (128). arg: {"tag": "DjiAddress"}.
         Add(gw, typeof(PairDeviceDialog), "ResetSetting_Click", (o, a, _) =>
             ((PairDeviceDialog)o).PressReset(StringOf(a, "tag")));
-        // An added DJI remote's Remove (213-215). arg: {"tag": its address}.
+        // An added DJI remote's Remove (212-214). arg: {"tag": its address}.
         // The page sets DjiAddressText as the focus leaves the address box.
         Add(gw, typeof(PairDeviceDialog), "DjiRemove_Click", (o, a, _) =>
             ((PairDeviceDialog)o).PressDjiRemove(StringOf(a, "tag")));

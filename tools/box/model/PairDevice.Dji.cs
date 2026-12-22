@@ -12,8 +12,8 @@ namespace PadForge.Views
 {
     public partial class PairDeviceDialog
     {
-        /// <summary>The family's index in the dialog's list (52-60 and
-        /// 57).</summary>
+        /// <summary>The family's index in the dialog's list (59), as
+        /// IsDjiFamily has it (.xaml.cs 57).</summary>
         internal const int DjiFamily = 4;
 
         /// <summary>The row that takes a remote's address (119-130).</summary>
@@ -33,12 +33,12 @@ namespace PadForge.Views
             }
         }
 
-        /// <summary>The remotes added so far (194-222), an address to a
+        /// <summary>The remotes added so far (194-220), an address to a
         /// line.</summary>
         public bool DjiAddedShown => DjiAddedPanel.Visibility == Visibility.Visible;
         public string DjiAddedNames => _settings == null ? "" : string.Join("\n", _settings.DjiRemoteHosts);
 
-        /// <summary>A remote's Remove (213-215), whose Tag is its address:
+        /// <summary>A remote's Remove (212-214), whose Tag is its address:
         /// DjiRemove_Click (378-385), which ends its link.</summary>
         internal void PressDjiRemove(string key)
         {
@@ -48,7 +48,7 @@ namespace PadForge.Views
         }
 
         /// <summary>The address's reset (128), whose Tag names it:
-        /// ResetSetting_Click (DialogSettingResets.cs 132), which empties the
+        /// ResetSetting_Click (DialogSettingResets.cs 131), which empties the
         /// box.</summary>
         internal void PressDjiReset()
         {

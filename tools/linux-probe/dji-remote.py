@@ -4,7 +4,7 @@
 
 The frames are those the public readers of the port take, dji-rc-linux
 (dji_rc_joystick.c 139-236) and dji-rc-joystick (mod/rc/duml.go, info.go
-11-22, profile.go 88-119). Each DUML frame comes in an envelope, 55 CC 30 75
+11-22, profile.go 92-117). Each DUML frame comes in an envelope, 55 CC 30 75
 and its length. 06/AE holds the controls, 06/1E the battery percent in its
 byte 4, and 00/81 the model, rm330 for the DJI RC and rc331 for the DJI RC 2.
 The RC 2 also ends each link after 2.5 seconds and resets one it is sent

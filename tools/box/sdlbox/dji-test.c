@@ -498,7 +498,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IOLBF, 0);
     SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
     if (argc > 2)
-        SDL_SetLogPriorities(3); /* SDL_LOG_PRIORITY_DEBUG, SDL_log.h 121-133 */
+        SDL_SetLogPriorities(3); /* SDL_LOG_PRIORITY_DEBUG, SDL_log.h 130-141 */
     if (argc > 1 && !strcmp(argv[1], "usb"))
         check_usb();
     else

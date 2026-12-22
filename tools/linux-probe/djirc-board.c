@@ -9,7 +9,7 @@
    gregszero (dji_joystick.py 24-25): 2CA3:1023, interface 1 of class FF and
    subclass 43 with bulk OUT 02 and bulk IN 83. The remote's other two
    interfaces, MTP and ADB, are here without endpoints. It answers 06/01 with
-   the 32-byte frame of DJI-RC-Emulator (src/duml.py 277-340) and 06/F5 with
+   the 32-byte frame of DJI-RC-Emulator (src/duml.py 292-360) and 06/F5 with
    the 26-byte one of dji-rc-joystick. Lines on standard input change it:
 
      set INDEX VALUE   the right stick's X and Y, the left stick's Y and X
