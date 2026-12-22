@@ -10,8 +10,10 @@
 // its ICommand properties by name under "$commands" instead of as values.
 // Either policy leaves out a member whose type is a WPF type, or one JSON
 // cannot hold, and records it in Members.LeftOut. The WPF views the page
-// draws (Members.Views) are the exception: each goes out as the list its
-// ListBox or ComboBox shows.
+// draws (Members.Views) are one exception: each goes out as the list its
+// ListBox or ComboBox shows. The pictures it shows (Members.Pictures) are
+// the other: each goes out as an address. A few classes keep internal what
+// PadForge's own views draw them by, which goes out too (Members.s_internal).
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -135,6 +137,45 @@ public static class Members
         (typeof(PadForge.ViewModels.MenuEditorItem), nameof(PadForge.ViewModels.MenuEditorItem.HotbarFireChoicesView)),
     };
 
+    /// <summary>The pictures the page shows, by class and member: a tile of
+    /// the icon picker (IconPicker.xaml 160-161), a menu cell's icon
+    /// (PadPage.xaml 16959-16963), the selected device's 2D art
+    /// (DevicesPage.xaml 971) and a profile's controller's (ProfilesPage.xaml
+    /// 95). Each goes out as the picture's address, or null while it has none
+    /// (PagePictures.cs).</summary>
+    public static readonly HashSet<(Type Class, string Member)> Pictures = new()
+    {
+        (typeof(PadForge.Views.IconPicker.IconChoice), nameof(PadForge.Views.IconPicker.IconChoice.Image)),
+        (typeof(PadForge.ViewModels.MenuCellItem), nameof(PadForge.ViewModels.MenuCellItem.IconImage)),
+        (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.SelectedPicture)),
+        (typeof(PadForge.ViewModels.ProfileController), nameof(PadForge.ViewModels.ProfileController.Picture)),
+    };
+
+    /// <summary>What PadForge's own views read of a class through members it
+    /// keeps internal, and the page reads in their place: the layers of a
+    /// Home card's 2D art (LiveArtStage.cs 63-117, PagePictures.Layers), and
+    /// the preset and finishes a profile's controller is drawn with
+    /// (InputService.PictureOf, 4361-4380). None of them changes on its
+    /// object.</summary>
+    static readonly Dictionary<Type, Member[]> s_internal = new()
+    {
+        [typeof(PadForge.Models2D.LiveArt)] = new[]
+        {
+            Internal<PadForge.Models2D.LiveArt, double>("Width", a => a.Width),
+            Internal<PadForge.Models2D.LiveArt, double>("Height", a => a.Height),
+            Internal<PadForge.Models2D.LiveArt, double>("StickTravel", a => a.StickTravel),
+            Internal<PadForge.Models2D.LiveArt, IReadOnlyList<PageArtLayer>>("Layers", PagePictures.Layers),
+        },
+        [typeof(PadForge.ViewModels.ProfileController)] = new[]
+        {
+            Internal<PadForge.ViewModels.ProfileController, string>("PresetId", c => c.PresetId),
+            Internal<PadForge.ViewModels.ProfileController, string>("Finishes", c => c.Finishes),
+        },
+    };
+
+    static Member Internal<TClass, TValue>(string name, Func<TClass, TValue> get) =>
+        new() { Name = name, Type = typeof(TValue), Get = o => get((TClass)o) };
+
     public static MemberSet Of(Type t, Policy policy) => s_cache.GetOrAdd((t, policy), k => Build(k.Item1, k.Item2));
 
     /// <summary>One line per class met so far: its policy and members.</summary>
@@ -172,6 +213,15 @@ public static class Members
                     set.Commands.Add(new Member { Name = p.Name, Type = type, Info = p, Get = get });
                     continue;
                 }
+                if (Pictures.Contains((t, p.Name)))
+                {
+                    set.Values.Add(new Member
+                    {
+                        Name = p.Name, Type = typeof(string), Info = p,
+                        Get = o => PagePictures.UrlOf(p.GetValue(o) as System.Windows.Media.ImageSource),
+                    });
+                    continue;
+                }
             }
             else
             {
@@ -191,6 +241,7 @@ public static class Members
             }
             set.Values.Add(new Member { Name = m.Name, Type = type, Info = m, Get = get, Set = set1 });
         }
+        if (policy == Policy.View && s_internal.TryGetValue(t, out var kept)) set.Values.AddRange(kept);
         return set;
     }
 

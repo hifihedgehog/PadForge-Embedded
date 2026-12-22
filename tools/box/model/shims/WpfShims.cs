@@ -1292,8 +1292,10 @@ namespace System.Windows
         public object FindName(string name) => null;
         /// <summary>WPF asks the scroller above the element to show it
         /// (FrameworkElement.cs 3274-3281). The box lays nothing out and
-        /// scrolls nothing, so the request goes nowhere.</summary>
-        public void BringIntoView() { }
+        /// scrolls nothing, so the request goes to the part that listens for
+        /// it (ItemContainerGenerator.Containers), or nowhere.</summary>
+        public void BringIntoView() => AskedIntoView?.Invoke();
+        internal Action AskedIntoView;
         public Controls.ContextMenu ContextMenu { get; set; }
         public DependencyObject TemplatedParent => null;
         // A resource reference takes the resource's value now. The box has

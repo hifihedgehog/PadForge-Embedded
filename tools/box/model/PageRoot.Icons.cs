@@ -6,6 +6,7 @@ using System;
 using System.Linq;
 using System.Text.Json;
 using BoxModel.Channel;
+using PadForge.Common;
 using PadForge.ViewModels;
 using PadForge.Views;
 
@@ -17,9 +18,8 @@ public sealed partial class PageRoot
     {
         // The picker: its tabs, its categories and emojis, its packages and
         // its foot (IconPicker.cs), and none of the control's own members.
-        // A package entry's picture is a WPF image, which stays out
-        // (Members.Build). A category goes without its emojis, which the
-        // grid gives for the category shown.
+        // A category goes without its emojis, which the grid gives for the
+        // category shown.
         gw.Only[typeof(IconPicker)] = IconPicker.PageMembers;
         gw.Only[typeof(IconPicker.CategoryChoice)] = new[] { "Category", "IsCurrent" };
         gw.Only[typeof(ShiftActivatorDialog.EmojiCategory)] = new[] { "Name", "DisplayName", "Glyph" };
@@ -64,6 +64,10 @@ public sealed partial class PageRoot
         Add(gw, typeof(IconPicker), "Image_Click", (o, a, _) => Picker(o, p => p.Image(StringOf(a, "reference"))));
         // The foot's clear button (184). No arg.
         Add(gw, typeof(IconPicker), "Clear_Click", (o, _, _) => Picker(o, p => p.Clear()));
+        // The foot's Browse Files (185-186). arg: { "tokens": [text] }, the
+        // file the page posted, or no arg when the person picked none, which
+        // answers the file dialog as canceled.
+        Add(gw, typeof(IconPicker), "Browse_Click", (o, a, _) => Picker(o, p => BrowseIcon(p, a)));
         // A key in the picker (8). arg: {"key": "Escape"}. Another key does
         // nothing, as in PadForge.
         Add(gw, typeof(IconPicker), "Picker_PreviewKeyDown", (o, a, _) =>
@@ -73,6 +77,45 @@ public sealed partial class PageRoot
         // A click outside the picker, which closes it (IconPicker.xaml.cs
         // 286). No arg.
         Add(gw, typeof(IconPicker), "Dismiss", (o, _, _) => Picker(o, p => p.Dismiss()));
+    }
+
+    /// <summary>Runs Browse Files with the file the page posted answering
+    /// its dialog (BrowseFromDisk, IconPicker.xaml.cs 323-348). PadForge
+    /// keeps an image and a package by its path, so the box keeps the file
+    /// beside its program (Keep), as it keeps a package Add Package takes
+    /// (PageRoot.Packages.cs), and the path it stores is from there. The
+    /// dialog offers images and packages alone (Strings.resx 3640), so a file
+    /// that is neither answers it as canceled. A copy PadForge did not take
+    /// goes again: a package it did not register, which it answers with null
+    /// (338-339).</summary>
+    static void BrowseIcon(IconPicker picker, JsonElement a)
+    {
+        string upload = null;
+        try
+        {
+            string path = null;
+            bool made = false, package = false;
+            if (Tokens(a) is { Count: > 0 } tokens && Transfers.TakeUpload(tokens[0], out upload))
+            {
+                package = upload.EndsWith(IconPackageManager.FileExtension, StringComparison.OrdinalIgnoreCase);
+                if (package) path = Keep(upload, IconPackageManager.FileExtension, out made);
+                else if (PictureKind(upload) is string kind) path = Keep(upload, kind, out made);
+            }
+            if (path == null)
+            {
+                picker.Browse();
+                return;
+            }
+            using var open = Transfers.ArmOpen(path);
+            picker.Browse();
+            bool taken = open.Used && (!package || IconPackageManager.Packages.Any(p =>
+                string.Equals(IconPackageManager.ResolvePath(p.Path), path, StringComparison.OrdinalIgnoreCase)));
+            if (made && !taken) TryDelete(path);
+        }
+        finally
+        {
+            if (upload != null) Transfers.Remove(upload);
+        }
     }
 
     /// <summary>Runs a call on a picker whose popup is open, for its pad,

@@ -253,6 +253,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     {
         gw.Only[typeof(MainViewModel)] = MainMembers;
         gw.Only[typeof(DashboardViewModel)] = AllBut(typeof(DashboardViewModel), "RemoteLink");
+        // A Home card goes out without what lights a picture that does not
+        // move (HeldGlow, DashboardViewModel.cs 2419-2430), since the page's
+        // cards all move, and without the model, which the box never has.
+        gw.Only[typeof(SlotSummary)] = AllBut(typeof(SlotSummary), "PictureMarks", "HeldLevels", "LiveModel");
         // The X at a row's end and Remove Device in the Details card, after
         // the page's confirm: RemoveDevice_Click (DevicesPage.xaml.cs
         // 571-588) runs RemoveRows with the row its button stands in, which
