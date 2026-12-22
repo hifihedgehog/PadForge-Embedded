@@ -19,7 +19,7 @@
 // ~/fixture/uinput-series. The run removes the macro, the package and the
 // controller, whatever happened before. The files it posts stay beside the
 // box's program for the run's operator to delete. Run it where the box
-// lists no controller and no sound package.
+// lists no sound package.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -36,6 +36,9 @@
     function pf(line) { return document.querySelector('.macro-actions-step.picked [data-pf="' + line + '"]'); }
     function win() { var w = document.querySelector(".pr-dialog.ps-dialog"); return shown(w) ? w : null; }
     function clock() { return new Date().toISOString().slice(11, 23); }
+    // A name for the notes, with its other letters escaped, since a console
+    // may not print them.
+    function plain(s) { return s.replace(/[^ -~]/g, function (c) { return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); }); }
     async function realClick(el, what) {
         B.reachable(el, what);
         var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -115,7 +118,7 @@
             var r = M.root();
             return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices) && Array.isArray(r.SoundPackages);
         }, 20000, "the graph's controllers, devices and sound packages");
-        if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
+        var before = S.navItems().map(function (n) { return n.PadIndex; });
         if (list(M.root().SoundPackages).length) throw new Error("the box lists a sound package at the start: run this where it lists none");
         var device = null;
         if (args.macro) {
@@ -123,14 +126,14 @@
                 var d = list(M.root().Devices.Devices).filter(function (r) {
                     return r && r.IsOnline === true && r.IsHiddenFromList !== true && /Xbox Series/.test(r.ProductName || "");
                 });
-                return d.length === 1 && d[0];
-            }, 15000, "one Series pad online")).InstanceGuid);
+                return d[0];
+            }, 15000, "a Series pad online")).InstanceGuid);
         }
 
         B.step("making the controller and the sound macro");
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: device });
-        await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
-        made = S.navItems().map(function (n) { return n.PadIndex; });
+        await B.waitFor(function () { return S.navItems().length === before.length + 1; }, 10000, "the controller in the sidebar");
+        made = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (q) { return before.indexOf(q) < 0; });
         padId = (await B.waitFor(function () { var p = S.padOf(made[0]); return p && Array.isArray(p.Macros) && p; }, 15000, "the controller's pad")).$id;
         await B.focusPage(true);
         focused = true;
@@ -149,7 +152,7 @@
             await realClick(pf(15576), "Browse" + HAND);
             await B.waitFor(function () { return String(M.byId(id).SoundFilePath).slice(-name.length - 1) === "/" + name; }, 8000,
                 name + " kept on the box as the step's file");
-            out.notes.push(clock() + " Preview of " + name);
+            out.notes.push(clock() + " Preview of " + plain(name));
             await realClick(pf(15578), "Preview");
             await B.sleep(gap);
             await delay();
@@ -164,7 +167,7 @@
             "Pick a Sound with the package's sounds");
         var rows = Array.prototype.slice.call(win().querySelectorAll(".ps-row"));
         for (var k = 0; k < rows.length; k++) {
-            out.notes.push(clock() + " Play of the package's " + rows[k].querySelector(".ps-name").textContent);
+            out.notes.push(clock() + " Play of the package's " + plain(rows[k].querySelector(".ps-name").textContent));
             await realClick(rows[k].querySelector(".ps-play"), "a row's Play");
             await B.sleep(gap);
         }
@@ -172,7 +175,7 @@
         await realClick(used, "the row to use");
         await realClick(win().querySelector(".pr-dlg-foot > .ember-primary"), "Use Sound");
         await B.waitFor(function () { return !P().PickSoundDialog && /^pfsound:/.test(M.byId(last).SoundFilePath); }, 8000, "the package's sound as the step's");
-        out.notes.push("the last step plays " + M.byId(last).SoundFilePath);
+        out.notes.push("the last step plays " + plain(M.byId(last).SoundFilePath));
         await delay();
 
         if (args.macro) {
