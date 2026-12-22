@@ -10,7 +10,8 @@
      cut    it closes the connection at a random moment, now and then inside
             an answer
      wild   some of its answers carry random lengths, numbers, statuses and
-            commands, or come twice
+            commands, or come twice, and in one session of three its
+            descriptors have wrong bytes
    Every session has to end within a second of the stop, with no report of a
    sanitizer. A session of cut has to end by itself. The computer enumerates
    the device, asks random things, resets, unplugs and goes quiet, and now and
@@ -163,6 +164,21 @@ static void persona_read(const char *path)
         fprintf(stderr, "%s has no configuration for its speed\n", path);
         exit(2);
     }
+}
+
+/* Descriptors with wrong bytes and wrong lengths. */
+static void persona_spoil(struct persona *p)
+{
+    if (p->midi)
+        return;
+    for (int n = 1 + below(8); n > 0; n--) {
+        int iface = below(8);
+        p->config[below(p->config_len)] = (uint8_t)(below(2) ? roll() : below(12));
+        if (p->report_len[iface])
+            p->report[iface][below(p->report_len[iface])] = (uint8_t)roll();
+    }
+    if (below(8) == 0)
+        p->config_len = 9 + below(p->config_len - 8);
 }
 
 /* ---- the device ---- */
@@ -534,6 +550,10 @@ static int rig_ioctl(int fd, unsigned long request, void *arg)
         rig_answered();
         return 0;
     case USB_RAW_IOCTL_EP_ENABLE:
+        if (!usb_endpoint_maxp(arg)) { /* usb_ep_enable refuses it (udc/core.c) */
+            errno = EINVAL;
+            return -1;
+        }
         pthread_mutex_lock(&rig.lock);
         for (h = 0; h < RIG_EPS && rig.used[h]; h++)
             ;
@@ -664,9 +684,11 @@ static int session(uint64_t seed, int length_us)
     pthread_sigmask(SIG_BLOCK, &all, &old);
     if (pipe2(rig.events, O_CLOEXEC) < 0)
         return 2;
-    int only_midi = 1;
+    int only_midi = 1, spoil = how == WILD && below(3) == 0;
     for (int k = 0; k < npersonas; k++) {
         only_midi &= personas[k].midi;
+        if (spoil)
+            persona_spoil(&personas[k]);
         struct sockaddr_un a = { .sun_family = AF_UNIX };
         struct device *d = &devices[k];
         snprintf(a.sun_path, sizeof a.sun_path, "/tmp/bridge-play-%d-%d", getpid(), k);
