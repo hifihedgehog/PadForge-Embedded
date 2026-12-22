@@ -164,10 +164,14 @@
             file.textContent = held ? str(vm.ReplayFileLine) : W.Plugins_Replay_None;
             playback.hidden = repeat.hidden = !held;
             at.textContent = str(vm.ReplayPositionLine);
+            // The two commands' CanExecute (DashboardViewModel.Plugins.cs
+            // 266-272): Play rests while the recording plays, Stop while it
+            // does not, and both while Plugins or Replay is off.
+            var can = held && vm.EnablePlugins === true && vm.ReplayOn === true, playing = vm.IsReplayPlaying === true;
+            play.setEnabled(can && !playing);
+            stop.setEnabled(can && playing);
         }
-        src.watch(vm, ["ReplayOn", "HasReplayFile", "ReplayFileLine", "ReplayPositionLine"], shown);
-        // Play rests while a recording plays, and Stop while none does.
-        src.watch(vm, ["ReplayPlayCommand", "ReplayStopCommand"], function () { play.setEnabled(true); stop.setEnabled(true); });
+        src.watch(vm, ["EnablePlugins", "ReplayOn", "HasReplayFile", "ReplayFileLine", "ReplayPositionLine", "IsReplayPlaying"], shown);
         shown();
         return card;
     }

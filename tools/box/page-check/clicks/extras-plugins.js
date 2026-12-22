@@ -39,6 +39,7 @@
         noFile: "No recording is open.", // 690
         play: "Play", // 693
         repeat: "Repeat", // 694
+        replayed: "Test Controller (Replay)", // 696 with 684
         addedBy: "Added by Test Controller.", // 760 with 684
         replayLine: "Plays a problem recording back as the devices that made it, with their timing.", // 766
         moves: "What Moves", pattern: "Pattern", moveTime: "Move Time", restTime: "Rest Time", press: "Press Buttons",
@@ -194,6 +195,7 @@
         location.hash = "#/devices";
         var dvRow = await B.waitFor(function () { return qa("#page-devices .dv-row").filter(function (r) { return shows(r) && r.boxRowView && r.boxRowView.row === rowsNamed(W.test)[0]; })[0]; }, 8000, "the Test Controller's row on the Devices page");
         await realClick(dvRow, "the Test Controller's row");
+        await B.waitFor(function () { var d = M.root().Devices.SelectedDevice; return d && d === rowsNamed(W.test)[0]; }, 15000, "the box to pick the Test Controller's row");
         await B.waitFor(function () { return qa("#page-devices .dv-notice").filter(shows).map(function (n) { return n.textContent; }).join("|") === W.addedBy; }, 8000, "the card to say what added the device");
         out.records.push({ file: "Views/DevicesPage.xaml", line: 1083, check: "the Test Controller's device, picked with the mouse on the Devices page, says Added by Test Controller. on its card" });
         location.hash = "#/extras";
@@ -335,7 +337,7 @@
         await realClick(open, W.open);
         await B.waitFor(function () { return e().HasReplayFile === true && shows(rows[1]) && shows(rows[2]); }, 15000, "the recording to open");
         await B.waitFor(function () { return q(".ex-pl-said", rows[0]).textContent === str(e().ReplayFileLine) && str(e().ReplayFileLine).indexOf(file.name) === 0; }, 5000, "the recording's name and length");
-        await B.waitFor(function () { return rowsNamed(W.test).length === 1; }, 8000, "the recorded controller's row");
+        await B.waitFor(function () { return rowsNamed(W.replayed).length === 1; }, 8000, "the recorded controller's row");
         out.records.push({ line: 3753, check: "Open a Recording opens the computer's file picker and posts the file. A recording made on the box opens with its name and length, and the device that made it comes online on the Devices page's list. A file that is no recording brings PadForge's notice, which names it" });
         out.notes.push("the recording's line: " + str(e().ReplayFileLine) + ", its position: " + str(e().ReplayPositionLine));
 
@@ -356,8 +358,9 @@
         await B.waitFor(function () { return e().ReplayRepeat === false; }, 8000, "Repeat's reset");
         out.records.push({ line: 3801, check: "Repeat's reset sends ResetSettingCommand with ReplayRepeat: off" });
         await realClick(resetOf(W.replay, rp), "Replay's reset");
-        await B.waitFor(function () { return e().ReplayOn === false && !shows(open) && rowsNamed(W.test).length === 0; }, 8000, "Replay off and its device gone");
-        out.records.push({ line: 3761, check: "the reset beside Replay's switch sends ResetSettingCommand with ReplayOn: off, and its device leaves the list" });
+        await B.waitFor(function () { return e().ReplayOn === false && !shows(open) && rowsNamed(W.replayed).length === 0; }, 8000, "Replay off and its device gone");
+        check(play.disabled && stop.disabled && shows(rows[1]), "with Replay off, Play and Stop do not both rest");
+        out.records.push({ line: 3761, check: "the reset beside Replay's switch sends ResetSettingCommand with ReplayOn: off, its device leaves the list, and Play and Stop both rest" });
         out.ok = true;
     } catch (err) {
         out.error = String(err && err.message || err);
