@@ -64,8 +64,8 @@ SUBSYSTEM=="input", KERNEL=="event*", ATTRS{id/vendor}=="046d", ATTRS{id/product
 # receivers bring Chatpads and uDraw tablets, and an original Xbox device,
 # which is class 58 and subclass 42 whatever its numbers, brings the pressure
 # of its buttons and the whole of a Steel Battalion. SDL takes the device
-# from xpad as it opens it. One whose node stays closed to the box, as every
-# other maker's 360 pad does, stays with xpad.
+# from xpad as it opens it. One whose node stays closed to the box, as that of
+# a 360 pad with another maker's numbers does, stays with xpad.
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="028e|0291|02a9|0719", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:584200:*", GROUP="_padforge", MODE="0660"
 # On a test board the box presents its own device to the same kernel, on
