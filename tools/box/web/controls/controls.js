@@ -854,6 +854,11 @@
         return done;
     }
 
+    // ItemsControl's AutoScrollTimeout: four fifths of the double-click time
+    // (ItemsControl.cs 3306-3316), which is 500 ms unless the person changed
+    // Windows' own. A browser does not tell a page its double-click time.
+    var AUTOSCROLL_MS = 400;
+
     // What the left button's release does while a list is open. Over an
     // item it picks the item and closes the list, wherever the press went
     // down (ComboBoxItem.cs 108-117, ComboBox.cs 1238-1247). A part that
@@ -871,15 +876,45 @@
     // ComboBox.cs 1745-1760, OnMouseMove, 1762-1802, and the reset as the
     // list opens, 208). The release that picks or closes, and the click
     // that comes of it, reach nothing else. Returns what stops the watch.
-    function watchRelease(list, choose, shut, takes) {
-        var entered = false;
+    //
+    // Once the pointer has been over the items, the left button held off the
+    // list scrolls it: on each move (OnMouseMove, 1779-1801) and on a timer
+    // that runs while the ComboBox holds the mouse (1186-1211 and
+    // 1849-1856). line(way) moves the light a line "Up" or "Down" as the
+    // arrow keys do, and says whether it moved: up while the pointer is over
+    // the list's top, down from its foot on, and where that moves nothing
+    // "Left" or "Right" from its sides on (DoAutoScroll, ItemsControl.cs
+    // 3323-3371). A press that a scroll bar's part or an item view's button
+    // took holds the mouse itself, so the ComboBox scrolls nothing (Thumb.cs
+    // 220, ButtonBase.cs 413-471). The press that opens the list comes
+    // before this watch, so the button is read from each move.
+    function watchRelease(list, choose, shut, takes, line) {
+        var entered = false, held = false, taken = false, at = null;
         function overItems(t) { return t !== list && list.contains(t); }
+        function pressed(e) {
+            held = e.button === 0;
+            taken = held && !!e.target.closest && !!list.parentNode && list.parentNode.contains(e.target)
+                && !!e.target.closest(".ui-scrollbar-line, .ui-scrollbar-track, .ui-scrollbar-thumb, [data-own-press]");
+        }
+        function released() { held = taken = false; }
+        function scroll() {
+            if (!entered || !held || taken || !at) return;
+            var r = list.getBoundingClientRect();
+            if (at.y < r.top ? line("Up") : at.y >= r.bottom && line("Down")) return;
+            if (at.x < r.left) line("Left");
+            else if (at.x >= r.right) line("Right");
+        }
         function barTakes(t, e) {
             var part = t.closest(".ui-scrollbar-line, .ui-scrollbar-track, .ui-scrollbar-thumb");
             if (!part || !list.parentNode || !list.parentNode.contains(part)) return false;
             return !part.classList.contains("ui-scrollbar-thumb") || part.hasPointerCapture(e.pointerId);
         }
-        function moved(e) { if (overItems(e.target)) entered = true; }
+        function moved(e) {
+            if (overItems(e.target)) entered = true;
+            held = (e.buttons & 1) !== 0;
+            at = { x: e.clientX, y: e.clientY };
+            scroll();
+        }
         function up(e) {
             var t = e.target;
             if (e.button !== 0 || !t || !t.closest) return;
@@ -900,10 +935,18 @@
                 shut();
             }
         }
+        document.addEventListener("pointerdown", pressed, true);
         document.addEventListener("pointermove", moved, true);
+        document.addEventListener("pointerup", released, true);
+        document.addEventListener("pointercancel", released, true);
         document.addEventListener("pointerup", up, true);
+        var timer = global.setInterval(scroll, AUTOSCROLL_MS);
         return function () {
+            global.clearInterval(timer);
+            document.removeEventListener("pointerdown", pressed, true);
             document.removeEventListener("pointermove", moved, true);
+            document.removeEventListener("pointerup", released, true);
+            document.removeEventListener("pointercancel", released, true);
             document.removeEventListener("pointerup", up, true);
         };
     }
@@ -914,18 +957,68 @@
     // since ReapplyGroup tests IsLoaded and not visibility, takes the
     // group's widest measure, no wider than its own MaxWidth. A member not
     // measured yet counts once it is.
-    // A combo box's list beside its box. Placement Bottom puts the list's
-    // top left on the box's bottom left (wpf Popup.cs 2513-2514), and under
-    // a right-to-left line its top right on the box's bottom right, since
-    // WPF takes the box's corners through its mirrored transform
-    // (2345-2358). A list that would run past the window's edge moves in to
-    // 4 from it, at the right edge and, under right to left, at the left.
-    function placeSide(popup, box, r) {
-        var w = popup.offsetWidth;
-        if (getComputedStyle(box).direction === "rtl") {
-            var left = r.right - w;
-            popup.style.left = (left < 4 ? Math.min(4, window.innerWidth - 4 - w) : left) + "px";
-        } else if (r.left + w > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - w) + "px";
+    // A combo box's open list, placed as WPF places a ComboBox's Popup (wpf
+    // Popup.cs, Placement Bottom), with the page's view for the monitor.
+    // gap is the Popup's VerticalOffset, which moves the box's corners down
+    // first (2298 and 2343). margin is the popup's round the list, at its
+    // sides and foot and not over it: WPF-UI gives its list 30
+    // (LIST_MARGIN), and a template's own popup may have none.
+    //
+    // First the popup, its margin with it, is held to the taller of the
+    // room under the box and the room over it, to the view's width, and to
+    // three quarters of the view's area (GetPopupRootLimits and
+    // RestrictSize, 2222-2263 and 2618-2645, PopupRoot.cs 137-200). The
+    // list then scrolls in what is left. Then the list goes under the box,
+    // its top left on the box's bottom left, or over it, its bottom left on
+    // the box's top left (2513-2514): over it only where more of the list
+    // itself shows there, by more than Popup's tolerance of 0.01
+    // (2046-2113 and 2899). Under a right-to-left line the box's corners
+    // come through its mirrored transform, so the right edges meet
+    // (2345-2358). Last the popup, margin and all, moves onto the view,
+    // from its right edge or else its left, and from its foot or else its
+    // top (2123-2206).
+    //
+    // least is the width the list takes from its box, or 0. A box wider than
+    // the view leaves for the list keeps the list to that room, where WPF
+    // cuts off what is past it.
+    var LIST_MARGIN = 30;
+    function placeList(popup, list, box, gap, margin, least) {
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        var r = box.getBoundingClientRect(), top = r.top + gap, bottom = r.bottom + gap;
+        var room = Math.max(0, vw - 2 * margin);
+        popup.style.maxWidth = room + "px";
+        popup.style.minWidth = least > 0 ? Math.min(least, room) + "px" : "";
+        // The list's own height, from its style's cap or the markup's, kept
+        // while a shorter view holds it to less.
+        var scrolled = list.scrollTop;
+        if (list.boxCap === undefined) list.boxCap = list.style.maxHeight;
+        list.style.maxHeight = list.boxCap;
+        popup.classList.remove("cut");
+        // The browser fits a popup to the room right of its left edge, and
+        // WPF measures it with no limit.
+        popup.style.left = "0px";
+        var size = popup.getBoundingClientRect(), w = size.width, h = size.height;
+        var limit = Math.max(0, Math.min(vh, 0.75 * vw * vh / (w + 2 * margin), Math.max(vh - bottom, top)));
+        if (h + margin - limit > 0.01) {
+            var rest = h - list.getBoundingClientRect().height;
+            list.style.maxHeight = Math.max(0, limit - margin - rest) + "px";
+            popup.classList.add("cut");
+            h = popup.getBoundingClientRect().height;
+            list.scrollTop = scrolled;
+        }
+        var left = getComputedStyle(box).direction === "rtl" ? r.right - w : r.left;
+        function shows(y) {
+            return Math.max(0, Math.min(left + w, vw) - Math.max(left, 0)) * Math.max(0, Math.min(y + h, vh) - Math.max(y, 0));
+        }
+        var above = shows(bottom) < w * h - 0.01 && shows(top - h) - shows(bottom) > 0.01;
+        var y = above ? top - h : bottom;
+        if (left + w + margin > vw) left = vw - w - margin;
+        else if (left - margin < 0) left = margin;
+        if (y + h + margin > vh) y = vh - h - margin;
+        else if (y < 0) y = 0;
+        popup.classList.toggle("above", above);
+        popup.style.left = left + "px";
+        popup.style.top = y + "px";
     }
 
     // WPF places an open popup again each time its content's size changes
@@ -1147,6 +1240,21 @@
             intoView(items[hi]);
         }
 
+        // The light moved a line as a held button off the list moves it
+        // (watchRelease): the first item where nothing is lit
+        // (NavigateByLineInternal, ItemsControl.cs 1928-1935), the next
+        // enabled one that way, or in columns the one the arrow keys take.
+        // A list of one column has none to its sides.
+        function line(way) {
+            var to = hi < 0 ? usable(0, 1)
+                : columns > 0 ? gridLine(hi, way)
+                : way === "Down" ? usable(hi + 1, 1)
+                : way === "Up" ? usable(hi - 1, -1) : -1;
+            if (to < 0 || to === hi) return false;
+            highlight(to);
+            return true;
+        }
+
         // An item scrolled into the open list's view, by the least that
         // shows it whole.
         function intoView(item) {
@@ -1167,30 +1275,16 @@
         }
 
         function place() {
-            var r = box.getBoundingClientRect();
             // The popup's gap below the box: 1, or the markup's
             // VerticalOffset where data-drop-gap gives one.
             var gap = parseFloat(select.getAttribute("data-drop-gap"));
             if (!(gap >= 0)) gap = 1;
             // WPF-UI's list is as wide as the box at the least (wpfui 4.3.0
-            // ComboBox.xaml 279). A template's own popup sets no MinWidth.
-            if (!popupLooks) popup.style.minWidth = r.width + "px";
-            popup.style.left = r.left + "px";
-            // Placement Bottom puts the list's top left on the box's bottom
-            // left, or else its bottom left on the box's top left (wpf
-            // Popup.cs 2513-2514), with the box's corners moved down by the
-            // offset first (2298 and 2343): under the box the list's top
-            // stands gap under the box's bottom, and over it the list's
-            // bottom stands gap under the box's top. WPF lines up the
-            // child's own box inside any margin it has (2372-2412), so the
-            // 30,0,30,30 WPF-UI gives its list (EffectThicknessDecorator.cs
-            // 163-166 and 197-203) moves the list nowhere.
-            var below = window.innerHeight - r.bottom - gap;
-            var tall = popup.offsetHeight;
-            var above = tall > below && r.top > below;
-            popup.classList.toggle("above", above);
-            popup.style.top = (above ? Math.max(4, r.top + gap - tall) : r.bottom + gap) + "px";
-            placeSide(popup, box, r);
+            // ComboBox.xaml 279), in a margin of 30 (LIST_MARGIN). A
+            // template's own popup sets no MinWidth and has no margin, as
+            // the mode picker's (PadPage.xaml 612-617).
+            if (popupLooks) placeList(popup, list, box, gap, 0, 0);
+            else placeList(popup, list, box, gap, LIST_MARGIN, box.getBoundingClientRect().width);
         }
 
         // While its list is open the ComboBox holds the mouse (wpf
@@ -1264,7 +1358,7 @@
                 pick(+it.dataset.index);
             });
             unwatch = watchRelease(list, function (at) { close(); pick(at); }, close,
-                function (t) { return box.contains(t); });
+                function (t) { return box.contains(t); }, line);
             document.body.appendChild(popup);
             UI.upgrade(list);
             place();
@@ -1822,6 +1916,18 @@
             else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 4;
         }
 
+        // The light moved a line by a button held off the list
+        // (watchRelease). It picks nothing, since an editable box picks the
+        // item it moves to for the keyboard alone (FocusItem, ComboBox.cs
+        // 1073-1104).
+        function line(way) {
+            if (way !== "Down" && way !== "Up") return false;
+            var to = hi < 0 ? 0 : hi + (way === "Down" ? 1 : -1);
+            if (to < 0 || to >= items.length) return false;
+            highlight(to);
+            return true;
+        }
+
         // The pick highlighted and brought into view in an open list
         // (NavigateToItem, which OnSelectionChanged runs while the list is
         // open, 552-560).
@@ -1910,18 +2016,10 @@
             marks();
         }
 
+        // As the plain box's list stands, with WPF-UI's VerticalOffset of 1
+        // (wpfui 4.3.0 ComboBox.xaml 272).
         function place() {
-            var r = box.getBoundingClientRect();
-            popup.style.minWidth = r.width + "px";
-            popup.style.left = r.left + "px";
-            // As the plain box's list stands (kinds.ComboBox, place), with
-            // WPF-UI's VerticalOffset of 1 (wpfui 4.3.0 ComboBox.xaml 272).
-            var below = window.innerHeight - r.bottom - 1;
-            var tall = popup.offsetHeight;
-            var above = tall > below && r.top > below;
-            popup.classList.toggle("above", above);
-            popup.style.top = (above ? Math.max(4, r.top + 1 - tall) : r.bottom + 1) + "px";
-            placeSide(popup, box, r);
+            placeList(popup, list, box, 1, LIST_MARGIN, box.getBoundingClientRect().width);
         }
 
         // The list closes as the box leaves the page, stops showing or
@@ -1972,7 +2070,7 @@
                 close();
             });
             unwatch = watchRelease(list, function (at) { pick(at); close(); }, close,
-                function (t) { return box.contains(t) && t !== input; });
+                function (t) { return box.contains(t) && t !== input; }, line);
             document.body.appendChild(popup);
             UI.upgrade(list);
             place();
