@@ -10,7 +10,9 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../model/BoxModel.csproj" />
+    <!-- padforge names the model's own HMDeviceExtractor, which has the name of
+         HIDMaestro.Core's (HidCheck.cs). -->
+    <ProjectReference Include="../model/BoxModel.csproj" Aliases="global,padforge" />
     <!-- BoxModel's direct references do not pass through a project
          reference, so the check names them as BoxModel.csproj 81-86 does. -->
     <Reference Include="HIDMaestro.Core"><HintPath>$(HMCoreDll)</HintPath></Reference>

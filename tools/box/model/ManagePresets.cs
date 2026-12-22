@@ -8,12 +8,8 @@
 // confirm over it.
 //
 // The dialog's part for a connected controller (ManageProfilesDialog.xaml
-// 109-120) is not on the box yet. HIDMaestro lists the devices through
-// Windows' HID set (HMDeviceExtractor.ListDevices, HidDeviceEnumerator.cs
-// 137-164), and the box routes none of HIDMaestro's setupapi and hid calls
-// to its stand-in library (BoxCore.cs, s_hmStandIns), which answers that set
-// empty for PadForge's own calls (winshim.c 858-886). So the page leaves the
-// part out, and the constructor leaves out its first count (95).
+// 109-120) lists the box's own HID devices, which the box's
+// HMDeviceExtractor reads from sysfs (shims/BoundaryHidExtract.cs).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -90,6 +86,7 @@ namespace PadForge.Views
         internal static readonly string[] PageMembers =
         {
             "ImportedListItems", "ImportedBlockVisible", "ImportedListIsEnabled", "ImportFromFileButtonIsEnabled",
+            "DeviceListItems", "DeviceListSelectedIndex", "DeviceListIsEnabled", "ImportButtonIsEnabled",
             "StatusTextText",
         };
 
@@ -114,7 +111,8 @@ namespace PadForge.Views
         /// <summary>Tells the page which of what the dialog's controls hold
         /// changed. It runs after each of the page's calls on the dialog,
         /// after Delete's confirm, and from SetBusy, which ends each import
-        /// after its last await (lines.json ManageProfilesDialog.Values.cs).
+        /// after its last await, and PopulateDevices, once it has read the
+        /// devices (lines.json ManageProfilesDialog.Values.cs).
         /// It raises each member whose value differs from what the page last
         /// heard, as WPF sets a binding's target only when the value differs
         /// (DependencyObject.cs 1512, 3375-3387). A list counts as changed
@@ -153,6 +151,18 @@ namespace PadForge.Views
         /// <summary>Whether Import from File takes a click: not while an
         /// import runs (122).</summary>
         public bool ImportFromFileButtonIsEnabled => ImportFromFileButton.IsEnabled;
+
+        /// <summary>The connected devices' picker (113-116): its rows, each
+        /// with its name and the line under it (28-39), the picked row's
+        /// place, -1 for none, and whether it takes a click, not while an
+        /// import runs (123).</summary>
+        public IEnumerable DeviceListItems => DeviceList.ItemsSource;
+        public int DeviceListSelectedIndex => DeviceList.SelectedIndex;
+        public bool DeviceListIsEnabled => DeviceList.IsEnabled;
+
+        /// <summary>Whether Import takes a click: with a device picked and no
+        /// import running (124 and 317).</summary>
+        public bool ImportButtonIsEnabled => ImportButton.IsEnabled;
 
         /// <summary>The status line (122 of the XAML).</summary>
         public string StatusTextText => StatusText.Text;
@@ -217,6 +227,33 @@ namespace PadForge.Views
         {
             if (_closed || !ImportedList.IsEnabled || !Listed(row)) return;
             DeleteRow_Click(new FrameworkElement { Tag = row }, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>A device picked in the picker (113-116). A row the picker
+        /// lists no more is refused and the pick stays, as in WPF
+        /// (CoerceSelectedItem, Selector.cs 393-408).</summary>
+        internal void PickDevice(DeviceRow row)
+        {
+            if (_closed || !DeviceList.IsEnabled || row == null) return;
+            DeviceList.SelectedItem = row;
+            Changed();
+        }
+
+        /// <summary>The picker's list opening (115), which reads the devices
+        /// again (321).</summary>
+        internal void OpenDeviceList()
+        {
+            if (_closed || !DeviceList.IsEnabled) return;
+            DeviceList_DropDownOpened(DeviceList, EventArgs.Empty);
+        }
+
+        /// <summary>Import (117-119), which makes a preset of the picked
+        /// device and closes the dialog with it (344-369).</summary>
+        internal void ImportDevice()
+        {
+            if (_closed || !ImportButton.IsEnabled) return;
+            ImportButton_Click(ImportButton, new RoutedEventArgs());
             Changed();
         }
 

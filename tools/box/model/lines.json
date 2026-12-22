@@ -3208,17 +3208,10 @@
         "last": 89
       },
       {
-        "text": "            // 90: InitializeComponent, which makes the controls above."
+        "text": "            // 90: InitializeComponent, which makes the controls above and\n            // attaches the picker's SelectionChanged (115 of the XAML).\n            DeviceList.SelectionChanged += DeviceList_SelectionChanged;"
       },
       {
         "first": 91,
-        "last": 94
-      },
-      {
-        "text": "                // 95: the connected devices' count, left out with their\n                // picker until the box lists its HID interfaces\n                // (ManagePresets.cs)."
-      },
-      {
-        "first": 96,
         "last": 126
       },
       {
@@ -3247,6 +3240,20 @@
       },
       {
         "first": 185,
+        "last": 277
+      },
+      {
+        "text": "                // The page hears the devices, the pick and the count.\n                Changed();"
+      },
+      {
+        "first": 278,
+        "last": 283
+      },
+      {
+        "text": "                // The page hears why the listing failed.\n                Changed();"
+      },
+      {
+        "first": 284,
         "last": 379
       }
     ],
@@ -3287,8 +3294,24 @@
       "185": "}",
       "197": "if (dlg.ShowDialog(this) != true) return;",
       "231": "finally { SetBusy(false); }",
+      "257": "internal async Task PopulateDevices(bool sayCount)",
+      "270": "if (_closed || generation != _listGeneration || _busy) return;",
+      "272": "DeviceList.ItemsSource = devices;",
+      "274": "DeviceList.SelectedItem = pick >= 0 ? devices[pick] : null;",
+      "277": "StatusText.Text = Strings.Counted(nameof(Strings.ImportFromDevice_StatusFound_Format), devices.Count);",
+      "278": "}",
+      "279": "catch (Exception ex)",
+      "281": "if (_closed || generation != _listGeneration) return;",
+      "283": "Strings.Instance.ImportFromDevice_StatusEnumFailed_Format, ex.Message);",
+      "284": "}",
+      "285": "}",
+      "315": "private void DeviceList_SelectionChanged(object sender, SelectionChangedEventArgs e)",
+      "321": "private void DeviceList_DropDownOpened(object sender, EventArgs e) => _ = PopulateDevices(sayCount: false);",
+      "323": "private async void ImportButton_Click(object sender, RoutedEventArgs e) => await TryImport();",
       "336": "private void CloseButton_Click(object sender, RoutedEventArgs e)",
       "337": "=> DialogResult = !string.IsNullOrWhiteSpace(ImportedProfileId);",
+      "351": "Services.SettingsService.PrepareUserProfile(HMDeviceExtractor.ToJson(HMDeviceExtractor.Extract(info))));",
+      "360": "DialogResult = true;",
       "368": "finally { SetBusy(false); }",
       "378": "}",
       "379": "}"

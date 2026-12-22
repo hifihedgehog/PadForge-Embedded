@@ -193,6 +193,24 @@ namespace PadForge.Common.Input
             catch (UnauthorizedAccessException) { return -1; }
         }
 
+        /// <summary>The sysfs folder of the USB device above a hidraw node,
+        /// or null for a node with none, such as one uhid makes. A read of
+        /// sysfs that fails throws.</summary>
+        internal static string UsbDeviceOf(string path)
+            => FolderOf(HidrawClass + "/" + path.Substring(5)) is string node ? Above(node, "usb", "usb_device") : null;
+
+        /// <summary>Whether a device of the kernel's bluetooth subsystem is
+        /// above a hidraw node: the link to a device the kernel's own classic
+        /// Bluetooth HID runs (net/bluetooth/hidp/core.c 812 and
+        /// hci_sysfs.c 44 at raspberrypi-linux c9052a6). False when sysfs
+        /// cannot be read.</summary>
+        internal static bool HasBluetoothAbove(string path)
+        {
+            try { return FolderOf(HidrawClass + "/" + path.Substring(5)) is string node && Above(node, "bluetooth", null) != null; }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
         /// <summary>The container ID of the device behind one of the box's
         /// own device paths: a hidraw node, an input event node, or a Raw
         /// Input device's name, which the shim makes up (winshim.c,
