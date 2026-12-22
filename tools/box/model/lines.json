@@ -1227,7 +1227,7 @@
       },
       {
         "first": 544,
-        "last": 546
+        "last": 548
       },
       {
         "first": 561,
@@ -1767,7 +1767,8 @@
       "2750": "private Services.UpdateController _updateController;",
       "3729": "// And any app update check or download (#457).",
       "3730": "_updateController?.Dispose();",
-      "950": "WireFalcon();"
+      "950": "WireFalcon();",
+      "548": "PadForge.Common.Themes.GameLooks.Start(Dispatcher);"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -3754,10 +3755,6 @@
       },
       {
         "first": 5,
-        "last": 5
-      },
-      {
-        "first": 8,
         "last": 8
       },
       {
@@ -3766,10 +3763,6 @@
       },
       {
         "first": 13,
-        "last": 13
-      },
-      {
-        "first": 15,
         "last": 16
       },
       {
@@ -3777,7 +3770,7 @@
         "last": 19
       },
       {
-        "text": "    /// <summary>PadForge's profile dialog, New, Save As and Edit Profile\n    /// (#574), by its own lines: the values its controls hold, the lines\n    /// that set them for each look, the getters MainWindow's handlers read\n    /// after the dialog, and Save's gate (MainWindow.Profiles.cs). The page\n    /// draws the dialog from these values and sends what was typed with\n    /// Save (Profiles.cs, PageRoot.Profiles.cs). The controls are the WPF\n    /// and wpfui shims of the types ProfileDialog.xaml gives them, so the\n    /// lines compile unchanged. The games' chips, Browse, Add a Running\n    /// Game and the game look (187-426) are not here.</summary>\n    public partial class ProfileDialog : Window\n    {\n        // The controls these lines read and set, by their names in\n        // ProfileDialog.xaml: Save (26), the name box (37), More (85), a\n        // MoreRow, which is an Expander (FoldPart.cs 24 and 324), the\n        // polling list (91) and the custom rate's box (98).\n        internal readonly Button SaveButton = new();\n        internal readonly Wpf.Ui.Controls.TextBox NameBox = new();\n        internal readonly Expander ProfileMore = new();\n        internal readonly ComboBox PollingRateBox = new();\n        internal readonly Wpf.Ui.Controls.NumberBox PollingCustomBox = new();\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n"
+        "text": "    /// <summary>PadForge's profile dialog, New, Save As and Edit Profile\n    /// (#574), by its own lines: the values its controls hold, the lines\n    /// that set them for each look, the getters MainWindow's handlers read\n    /// after the dialog, and Save's gate (MainWindow.Profiles.cs). The page\n    /// draws the dialog from these values and sends what was typed with\n    /// Save (Profiles.cs, PageRoot.Profiles.cs). The controls are the WPF\n    /// and wpfui shims of the types ProfileDialog.xaml gives them, so the\n    /// lines compile unchanged. The games' chips, Browse and Add a Running\n    /// Game (187-313) are not here.</summary>\n    public partial class ProfileDialog : Window\n    {\n        // The controls these lines read and set, by their names in\n        // ProfileDialog.xaml: Save (26), the name box (37), More (85), a\n        // MoreRow, which is an Expander (FoldPart.cs 24 and 324), the\n        // polling list (91) and the custom rate's box (98).\n        internal readonly Button SaveButton = new();\n        internal readonly Wpf.Ui.Controls.TextBox NameBox = new();\n        internal readonly Expander ProfileMore = new();\n        internal readonly ComboBox PollingRateBox = new();\n        internal readonly Wpf.Ui.Controls.NumberBox PollingCustomBox = new();\n\n        // The game look's part (61-77): its panel, its switch, a check box,\n        // and the line under it with that line's words and button.\n        internal readonly StackPanel GameLookPanel = new() { Visibility = Visibility.Collapsed };\n        internal readonly CheckBox GameLookSwitch = new();\n        internal readonly Panel GameLookLine = new() { Visibility = Visibility.Collapsed };\n        internal readonly TextBlock GameLookStatus = new();\n        internal readonly Button GameLookGetButton = new() { Visibility = Visibility.Collapsed };\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n"
       },
       {
         "first": 26,
@@ -3791,7 +3784,7 @@
         "last": 72
       },
       {
-        "text": "            // 73: the window's XAML, whose title and subtitle give the Save\n            // As look (ProfileDialog.xaml 9-10). 75: the games' chips, which\n            // the page draws.\n            Title = Strings.Instance.ProfileDialog_SaveAs;\n            Subtitle = Strings.Instance.ProfileDialog_SaveAsDescription;"
+        "text": "            // 73: the window's XAML, whose title and subtitle give the Save\n            // As look (ProfileDialog.xaml 9-10). 75: the games' chips, which\n            // the page draws.\n            Title = Strings.Instance.ProfileDialog_SaveAs;\n            Subtitle = Strings.Instance.ProfileDialog_SaveAsDescription;\n            // 68: each change of the game look's switch runs its handler.\n            GameLookSwitch.Checked += GameLookSwitch_Changed;\n            GameLookSwitch.Unchecked += GameLookSwitch_Changed;"
       },
       {
         "first": 76,
@@ -3805,7 +3798,21 @@
         "last": 186
       },
       {
-        "first": 427,
+        "first": 314,
+        "last": 370
+      },
+      {
+        "text": "            // The page hears the line change (Profiles.cs).\n            Changed();"
+      },
+      {
+        "first": 371,
+        "last": 424
+      },
+      {
+        "text": "                // The page hears Save come back (Profiles.cs).\n                Changed();"
+      },
+      {
+        "first": 425,
         "last": 437
       }
     ],
@@ -3859,12 +3866,25 @@
       "186": "}",
       "190": "internal static string GameName(string path)",
       "199": "private void RebuildGames()",
-      "426": "}",
+      "426": "        }",
       "428": "private void SaveButton_Click(object sender, RoutedEventArgs e)",
       "430": "if (string.IsNullOrWhiteSpace(NameBox.Text))",
       "432": "NameBox.Focus();",
       "436": "DialogResult = true;",
-      "437": "}"
+      "437": "}",
+      "6": "using System.Threading;",
+      "7": "using System.Threading.Tasks;",
+      "14": "using PadForge.Common.Themes;",
+      "319": "private SteamGameArt _lookArt;",
+      "340": "internal void OfferGameLook(int appId, string game, ProfileGameLook current, SteamGameArt art)",
+      "351": "Closed += (_, _) => _lookCancel?.Cancel();",
+      "364": "private void ShowLookState(string status)",
+      "370": "GameLookLine.Visibility = text != null ? Visibility.Visible : Visibility.Collapsed;",
+      "373": "private async void GameLookSwitch_Changed(object sender, RoutedEventArgs e)",
+      "392": "private async Task MakeLookAsync()",
+      "398": "SaveButton.IsEnabled = false;",
+      "423": "SaveButton.IsEnabled = true;",
+      "424": "                }"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -4087,27 +4107,13 @@
       },
       {
         "first": 7495,
-        "last": 7495
+        "last": 7501
       },
       {
-        "text": "            // 7496-7501: the game look offered to a profile that knows its\n            // Steam game (#591) is owed.\n            // 7502: ShowDialog. The lines after it run on the page's Save,\n            // and read the card it edits.\n            this.selected = selected;\n            Open(dialog, EditProfileSaved);\n        }\n\n        /// <summary>OnEditProfile's lines after ShowDialog\n        /// (7504-7515).</summary>\n        private void EditProfileSaved()\n        {"
+        "text": "            // 7502: ShowDialog. The lines after it run on the page's Save,\n            // and read the card it edits.\n            this.selected = selected;\n            Open(dialog, EditProfileSaved);\n        }\n\n        /// <summary>OnEditProfile's lines after ShowDialog\n        /// (7504-7515).</summary>\n        private void EditProfileSaved()\n        {"
       },
       {
         "first": 7504,
-        "last": 7506
-      },
-      {
-        "text": "            // 7507: the game look's answer (#591) is owed with its offer."
-      },
-      {
-        "first": 7508,
-        "last": 7516
-      },
-      {
-        "text": ""
-      },
-      {
-        "first": 7542,
         "last": 7573
       }
     ],
@@ -4241,7 +4247,13 @@
       "7354": "private async void OnCheckWorkshopUpdates(object sender, EventArgs e)",
       "7418": "if (Views.ConfirmDialog.Show(this, Strings.Instance.Workshop_UpdatesTitle,",
       "7422": "ShowGetProfiles(ViewModels.GetProfilesTab.Community);",
-      "7448": "}"
+      "7448": "}",
+      "7499": "int lookAppId = profile.GameLook?.AppId ?? profile.WorkshopSource?.AppId ?? 0;",
+      "7518": "private PadForge.Common.Themes.SteamGameArt _steamArt;",
+      "7523": "=> _steamArt ??= new PadForge.Common.Themes.SteamGameArt(() => _viewModel.Settings.EnableCommunityConfigLookup);",
+      "7530": "private void TakeGameLookChoice(string profileId, Views.ProfileDialog dialog)",
+      "7539": "PadForge.Common.Themes.GameLooks.Refresh();",
+      "7540": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}"

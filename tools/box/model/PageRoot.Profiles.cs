@@ -34,11 +34,8 @@ public sealed partial class PageRoot
         gw.Only[typeof(ProfilesPage)] = new[] { "StarterTilesItems" };
         // The page reads the dialog's title, its subtitle and what its
         // controls hold (Profiles.cs), and none of the window's own members.
-        gw.Only[typeof(ProfileDialog)] = new[]
-        {
-            "Title", "Subtitle", "NameBoxText", "ExecutablePaths", "PollingRateBoxItems",
-            "PollingRateBoxSelectedIndex", "PollingCustomBoxText", "CustomPollingHz", "ProfileMoreIsExpanded",
-        };
+        // It sets GameLookSwitchIsChecked alone, the game look's switch.
+        gw.Only[typeof(ProfileDialog)] = ProfileDialog.PageMembers;
         // Import Profile for another tool's config: what its controls hold
         // (Profiles.cs), its runs' text and size, and none of the window's
         // own members. ImportReportRow's members all go.
@@ -80,6 +77,9 @@ public sealed partial class PageRoot
         });
         // Cancel, and Escape (ProfileDialog.xaml 20-21). No arg.
         Add(gw, typeof(ProfileDialog), "Cancel", (o, _, _) => _profiles.Cancel((ProfileDialog)o));
+        // Get the Picture, the button in the game look's line
+        // (ProfileDialog.xaml 73-75). No arg.
+        Add(gw, typeof(ProfileDialog), "GameLookGet_Click", (o, _, _) => ((ProfileDialog)o).PressGetPicture());
         // A card's Export, the More menu's item (ProfilesPage.xaml.cs
         // 133-151), with the file handed to the page that asked. arg:
         // { "$ref": card }. PadForge's lines run as the command runs them

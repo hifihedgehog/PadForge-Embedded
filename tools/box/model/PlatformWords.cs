@@ -138,6 +138,8 @@ internal static class PlatformWords
         ["Settings_RecordProblem_Refused"] = "Recording did not start. A check found a private value of this device that would not be kept out of the " +
             "file.",
         ["PickSound_Subtitle"] = "The sound plays through the controller\u2019s speaker, or the device\u2019s when it has none.",
+        // A game look with no picture (Strings.resx 3617).
+        ["Profile_GameLook_NoPicture"] = "The game\u2019s picture is not on this device.",
         // Remote Link's description, tile, pairing button, steps and title
         // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an
         // assignment make the box another PC, and name the PC alone. Twitch
