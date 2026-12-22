@@ -473,7 +473,6 @@
     var toldKey = null, toldRoot = null;
     function tellShown(m) {
         var M = model(), r = M && M.root(), key = m && !m.root.hidden ? shownKey : null;
-        if (S.extraShown) S.extraShown(key);
         if (!r || !m || !m.src.has(r, "ExtraShown") || (toldRoot === r && toldKey === key)) return;
         toldRoot = r;
         toldKey = key;

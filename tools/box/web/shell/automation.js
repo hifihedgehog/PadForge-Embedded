@@ -41,10 +41,10 @@
     // (pages/profiles.js, mountWindow), so the card stays on the page from
     // the start, and its style hides it while it is turned off.
     //
-    // Its two buttons refuse no click PadForge itself sent
+    // Its two buttons, and the page's, refuse no click PadForge itself sent
     // (OwnOutputGuard.Refuses, 108 and 112). PadForge knows its own clicks
-    // by the stamp Windows carries on them, and a browser has no such stamp.
-    // The box refuses a program's own presses instead.
+    // by the stamp Windows carries on each message (OwnOutputGuard.cs 8-19),
+    // and a browser's event carries none.
 
     var card = null, itemSrc = null;
 

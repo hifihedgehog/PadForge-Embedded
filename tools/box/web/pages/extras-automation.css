@@ -1,4 +1,4 @@
-/* Extras' Automation page (Views/ExtrasPage.xaml 3109-3571 at bb59658c8) and
+/* Extras' Automation page (Views/ExtrasPage.xaml 3109-3570 at bb59658c8) and
    the views it hosts, drawn by pages/extras-automation.js over the parts of
    pages/extras.css. */
 
@@ -8,12 +8,12 @@
     margin-block: -4px 10px;
     margin-inline: 272px 12px;
 }
-/* A card's hint (3303, 3377 and 3460): 12 over it and 4 under. */
+/* A card's hint (3306, 3385 and 3459): 12 over it and 4 under. */
 #page-extras .au-hint {
     margin: 12px 0 4px;
 }
 /* The lines the rows are made of: a name at 14 SemiBold, cut short, a line
-   at 13 in the secondary color, which wraps, and a text at 14. */
+   at 13 in the secondary color, which wraps. */
 #page-extras .au-name {
     overflow: hidden;
     color: var(--TextFillColorPrimaryBrush);
@@ -32,11 +32,6 @@
 }
 #page-extras .au-line.au-soft {
     color: var(--TextFillColorTertiaryBrush);
-}
-#page-extras .au-text {
-    color: var(--TextFillColorPrimaryBrush);
-    font: 400 14px var(--BodyFontFamily);
-    overflow-wrap: break-word;
 }
 #page-extras .au-words {
     flex: 1 1 200px;
@@ -57,7 +52,7 @@
     border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
 
-/* Waiting for You (3196-3226): 8 over and under each question, its words 14
+/* Waiting for You (3191-3223): 8 over and under each question, its words 14
    before its two answers, which stand at the top, 10 apart. */
 #page-extras .au-wait {
     display: flex;
@@ -81,8 +76,8 @@
     gap: 10px;
 }
 
-/* A row of the Scripts and Allowed Programs cards (3352-3374 and
-   3421-3456): a hairline over it, 10 over and under, 44 tall at the least,
+/* A row of the Scripts and Allowed Programs cards (3357-3384 and
+   3421-3458): a hairline over it, 10 over and under, 44 tall at the least,
    its words 14 before its parts, which stand 14 apart. */
 #page-extras .au-row {
     display: flex;
@@ -102,7 +97,7 @@
     max-width: 100%;
 }
 
-/* A switch's row (AssistantsWebSwitch.xaml 29-61): 44 tall at the least with
+/* The switch's row (AssistantsWebSwitch.xaml 43-55): 44 tall at the least with
    6 over and under, its line 14 before the switch and its reset 14 after. */
 #page-extras .au-reach {
     display: flex;
@@ -121,7 +116,7 @@
 #page-extras .au-reach > .quiet-reset {
     margin-inline-start: 14px;
 }
-/* The network's rows (63-189): the label column 272 wide with the 12 after
+/* The network's rows (58-188): the label column 272 wide with the 12 after
    its words, each row 44 tall at the least, and its button 14 after what it
    follows. */
 #page-extras .au-net-row {
@@ -171,7 +166,7 @@
     margin-inline: 272px 12px;
 }
 
-/* Answer From Another Device (AssistantsAnswerRow.xaml 14-64): 10 over its
+/* Answer From Another Device (AssistantsAnswerRow.xaml 14-63): 10 over its
    hairline, 8 over and under its row, its words 20 before its button. */
 #page-extras .au-answer {
     margin-top: 10px;
@@ -195,7 +190,7 @@
     margin-inline-end: 20px;
 }
 
-/* Activity (3474-3566). Export stands 10 before Clear at the head's end. */
+/* Activity (3464-3567). Export stands 10 before Clear at the head's end. */
 #page-extras .au-ends {
     display: flex;
     align-items: center;
@@ -210,7 +205,7 @@
     overflow-x: hidden;
     overflow-y: auto;
 }
-/* A call (3507-3563): the time in 90, the program in 150, what it asked,
+/* A call (3503-3563): the time in 90, the program in 150, what it asked,
    what came of it and Undo, 36 tall at the least and 12 before the list's
    bar. */
 #page-extras .au-call {

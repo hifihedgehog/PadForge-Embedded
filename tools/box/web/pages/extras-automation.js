@@ -1,4 +1,4 @@
-// Extras' Automation page (Views/ExtrasPage.xaml 3109-3571 at bb59658c8)
+// Extras' Automation page (Views/ExtrasPage.xaml 3109-3570 at bb59658c8)
 // and the views it hosts: Reach PadForge From This Network
 // (AssistantsWebSwitch.xaml) and Answer From Another Device
 // (AssistantsAnswerRow.xaml). extras.js draws its tile and hands it the
@@ -9,14 +9,14 @@
 //
 // Left out, with what each needs that a box cannot have:
 // - The rows for the assistant programs on this PC, the line for none and
-//   the hint on Add (3205-3303). Add writes PadForge's local helper into a
+//   the hint on Add (3237-3307). Add writes PadForge's local helper into a
 //   Windows program on the PC that PadForge runs on, and the box runs no
 //   such program.
 // - Copy Settings and Copy a Message under More, with their lines
-//   (3309-3323). Both name that local helper, PadForge.exe --mcp (parity
+//   (3313-3325). Both name that local helper, PadForge.exe --mcp (parity
 //   list, MCP helper, Windows-only). An assistant on another PC gets its
 //   lines from Add a Network Assistant.
-// - Reach PadForge From the Web (AssistantsWebSwitch.xaml 29-44) and the
+// - Reach PadForge From the Web (AssistantsWebSwitch.xaml 28-40) and the
 //   Assistants on the Web card (AssistantsWebCard.xaml). They reach a
 //   website through a tunnel program on the PC. PadForge fetches one, by the
 //   name of its Windows file (TunnelClient.cs 129-130), and finds the others
@@ -198,7 +198,7 @@
         return words;
     }
 
-    // An item's reach (3441-3449): the two choices by their place, and Pick
+    // An item's reach (3436-3448): the two choices by their place, and Pick
     // Devices while the second holds.
     function reachParts(m, src, item, name) {
         var choices = list(item.ReachChoices).map(function (c, i) { return { text: str(c), value: i }; });
@@ -215,7 +215,7 @@
         page.setAttribute("data-key", x.key);
         page.appendChild(P.crumb(m, W.Extras_Automation_Title));
         page.appendChild(P.pageHead(m, x, W.Extras_Tile_Automation));
-        // Serving or not (3152-3166): the flame is lit while the host
+        // Serving or not (3148-3162): the flame is lit while the host
         // answers programs, and the line names the ones connected.
         page.appendChild(P.statusCard(m, "EnableAutomation", "IsAutomationRunning", "AutomationStatus"));
         page.appendChild(levelCard(m, P));
@@ -229,7 +229,7 @@
         return page;
     };
 
-    // What Programs May Do (3171-3184): the four levels, at most 300 wide,
+    // What Programs May Do (3164-3180): the four levels, at most 300 wide,
     // its reset, and one line on what the level picked allows.
     function levelCard(m, P) {
         var vm = m.vm, kit = m.kit, c = card(W.Extras_Automation_Card_Level);
@@ -242,7 +242,7 @@
         return c;
     }
 
-    // Waiting for You (3192-3230), while a question waits: what it would
+    // Waiting for You (3182-3225), while a question waits: what it would
     // change, who asks, every line of its detail, and its two answers at the
     // top of the row's end, the refusal first. An answer here closes the
     // question on the card that shows over the pages, and an answer there
@@ -260,17 +260,17 @@
             words.appendChild(detail);
             row.appendChild(words);
             var answers = S.h("div", "au-answers");
-            answers.appendChild(press(src, q, "DenyCommand", { prop: "DenyWords" }, str(q.Title)));
-            answers.appendChild(press(src, q, "AllowCommand", { prop: "AllowWords" }, str(q.Title)));
+            answers.appendChild(press(src, q, "DenyCommand", { prop: "DenyWords" }));
+            answers.appendChild(press(src, q, "AllowCommand", { prop: "AllowWords" }));
             row.appendChild(answers);
             return row;
         });
         return whileOn(m.src, vm, "HasAutomationRequests", c);
     }
 
-    // Assistants (3205-3337): what the box can carry of it stands under
-    // More, the web and the network switches with the network's rows, then
-    // Answer From Another Device.
+    // Assistants (3227-3336): what the box can carry of it stands under
+    // More, the network's switch with its rows, then Answer From Another
+    // Device.
     function assistantsCard(m, web, answer) {
         var c = card(W.Extras_Automation_Card_Assistants);
         var more = m.kit.moreRow("Extras.Automation.More", W.Common_More, W.Extras_More_Automation);
@@ -285,9 +285,10 @@
 
     // -- Reach PadForge From This Network (AssistantsWebSwitch.xaml) --
 
-    // A switch's row (29-61): its label, the line on what it does, the
+    // The switch's row (42-56): its label, the line on what it does, the
     // switch with its state and its reset, 44 tall at the least with 6 over
     // and under. Turning it on asks first, in the confirm the box raises.
+    // The web's row over it is left out, and the line between them with it.
     function reachRow(src, web, prop, label, hint) {
         var r = S.h("div", "au-reach");
         r.appendChild(S.h("span", "ex-label", label));
@@ -301,11 +302,11 @@
     // the words, then what it holds.
     function netRow(cls) { return S.h("div", "au-net-row" + (cls ? " " + cls : "")); }
 
-    // The rows under the switch while it is on (63-189): the box's own
+    // The rows under the switch while it is on (58-188): the box's own
     // addresses, the port and the keys.
     function networkRows(m, web) {
         var src = m.src, box = S.h("div", "au-net");
-        // Address (67-101): one line for each private address, the label on
+        // Address (61-97): one line for each private address, the label on
         // the first alone, each with its Copy.
         var addresses = S.h("div", "au-rule au-net-part au-net-addresses");
         var none = netRow();
@@ -325,7 +326,7 @@
         box.appendChild(addresses);
 
         // Port with Change, the line on what crosses the network, or why the
-        // port is not open, and a note while there is one (104-134).
+        // port is not open, and a note while there is one (99-128).
         var port = S.h("div", "au-rule au-net-part au-net-port"), pr = netRow();
         pr.appendChild(S.h("span", "ex-label", W.Net_Port_Label));
         pr.appendChild(readBox(src, web, "NetworkPortText", W.Net_Port_Label, "au-port"));
@@ -336,7 +337,7 @@
         port.appendChild(line(src, web, "NetworkNote", "au-line au-under", { polite: true, when: "HasNetworkNote" }));
         box.appendChild(port);
 
-        // Assistants on This Network (136-188): each key with its reach and
+        // Assistants on This Network (130-187): each key with its reach and
         // Revoke, then the hint and Add a Network Assistant.
         var keys = S.h("div", "au-rule au-net-part au-net-keys"), keyRows = S.h("div");
         keys.appendChild(keyRows);
@@ -373,7 +374,7 @@
         return label;
     }
 
-    // -- Answer From Another Device (AssistantsAnswerRow.xaml 14-64) --
+    // -- Answer From Another Device (AssistantsAnswerRow.xaml 14-63) --
 
     function answerRow(m, answer) {
         var src = m.src, box = S.h("div", "au-rule au-answer");
@@ -399,12 +400,12 @@
         return whileOn(src, answer, "ShowsRow", box);
     }
 
-    // -- Scripts (3346-3408) --
+    // -- Scripts (3345-3412) --
 
     // A row for each library with its state and its button, then under More
     // Save a Library and Remove All. PadForge's Save box offers the
     // libraries as its file types, one for each (ExtrasPage.xaml.cs
-    // 325-362). A browser's has no types, so the button opens those names as
+    // 325-359). A browser's has no types, so the button opens those names as
     // its menu, and the file picked goes to the computer's own downloads.
     function scriptsCard(m, P, scripts) {
         var src = m.src, vm = m.vm, kit = m.kit, c = card(W.Extras_Automation_Card_Scripts);
@@ -449,7 +450,7 @@
         return c;
     }
 
-    // -- Allowed Programs (3413-3463) --
+    // -- Allowed Programs (3414-3462) --
 
     // Each program the user let in at Read or above, with its reach and
     // Remove, while the list holds one.
@@ -469,7 +470,7 @@
         return whileOn(m.src, vm, "HasAllowedPrograms", c);
     }
 
-    // -- Activity (3474-3566) --
+    // -- Activity (3464-3567) --
 
     // The calls programs made, newest first, while there is one: Export
     // writes the record to a file, and Clear empties it. The list grows to
@@ -502,7 +503,7 @@
         return whileOn(src, vm, "HasAutomationActivity", c);
     }
 
-    // A line of it (3507-3563), 36 tall at the least: the time in 90, the
+    // A line of it (3503-3563), 36 tall at the least: the time in 90, the
     // program in 150, what it asked with Open or Close after a run of the
     // same calls, what came of it, and Undo on the newest line of a run of
     // changes. Under the row stands the program's file by its full path and
@@ -527,7 +528,7 @@
         asked.appendChild(whileOn(src, call, "IsRun", open));
         g.appendChild(asked);
         g.appendChild(line(src, call, "Result", "au-call-result"));
-        var undo = press(src, call, "UndoCommand", W.Extras_Automation_Undo, str(call.Asked));
+        var undo = press(src, call, "UndoCommand", W.Extras_Automation_Undo);
         undo.classList.add("au-call-undo");
         g.appendChild(whileOn(src, call, "CanUndo", undo));
         g.appendChild(line(src, call, "ProgramImage", "au-call-image", { when: "HasProgramImage" }));
