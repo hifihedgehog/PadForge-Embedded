@@ -56,6 +56,7 @@ namespace BoxModel
         private readonly Dictionary<int, HashSet<int>> _ports = new();
         private readonly Connection[][] _routes = new Connection[MaxClients][];
         private readonly HashSet<string> _said = new();
+        private readonly Dictionary<string, long> _closedSince = new();
         private IntPtr _seq, _coder;
         private int _client = -1, _port = -1, _control = -1;
         private Thread _reader;
@@ -254,12 +255,13 @@ namespace BoxModel
                     if (number == _client || (kernel && card < 0) || Readable(number, port).Count == 0) continue;
                     string name = Alsa.Text(snd_seq_client_info_get_name(client));
                     if (string.IsNullOrWhiteSpace(name)) name = "MIDI Endpoint";
-                    if (card >= 0 && Barred(card) is string why)
+                    if (card >= 0 && Own(card))
                     {
-                        Say("barred " + number + " " + name + " " + why, "leaves out \"" + name + "\", " + why);
+                        Say("own " + name, "leaves out \"" + name + "\", the MIDI device this box presents");
                         continue;
                     }
                     string id = card >= 0 ? IdOfCard(card) : "seq-" + Short(name), first = id;
+                    if (card >= 0 && Closed(card, id, name)) continue;
                     for (int n = 2; !ids.Add(id); n++) id = first + "-" + n;
                     found.Add(new Device(number, id, name));
                 }
@@ -292,18 +294,33 @@ namespace BoxModel
             return ports;
         }
 
-        /// <summary>Why a card's MIDI is not the box's to read, or null. The
-        /// box's own MIDI device shows up as a card where the box's port is
-        /// wired to the board's own USB host, and reading it would feed the
-        /// box's output back into it. The sequencer opens every card for
-        /// every program that may open the sequencer, so a card whose own
-        /// nodes are closed to this program stays closed here too.</summary>
-        private static string Barred(int card)
+        /// <summary>Whether a card is the box's own MIDI device. It shows up
+        /// as a card where the box's port is wired to the board's own USB
+        /// host, and reading it would feed the box's output back into
+        /// it.</summary>
+        private static bool Own(int card)
+            => BoxGadget.OwnHost is string host && FolderOf(card) is string folder
+               && folder.StartsWith(host + "/", StringComparison.Ordinal);
+
+        /// <summary>Whether a card's nodes are closed to this program. The
+        /// sequencer plays every card to every program that may open the
+        /// sequencer, so a card whose own nodes are not this program's to
+        /// open is left alone here. A card that has just come is closed until
+        /// udev has set its nodes, which nothing on the sequencer announces,
+        /// so the list is asked for again each second for the first
+        /// five.</summary>
+        private bool Closed(int card, string id, string name)
         {
-            string host = BoxGadget.OwnHost;
-            if (host != null && FolderOf(card) is string folder && folder.StartsWith(host + "/", StringComparison.Ordinal))
-                return "the MIDI device this box presents";
-            return access("/dev/snd/controlC" + card, R_OK | W_OK) == 0 ? null : "whose card is not open to this program";
+            if (access("/dev/snd/controlC" + card, R_OK | W_OK) == 0)
+            {
+                _closedSince.Remove(id);
+                return false;
+            }
+            long now = Environment.TickCount64;
+            if (!_closedSince.TryGetValue(id, out long since)) _closedSince[id] = since = now;
+            if (now - since < 5000) Task.Delay(1000).ContinueWith(_ => _changed?.Invoke(), TaskScheduler.Default);
+            else Say("closed " + id, "leaves out \"" + name + "\", whose card is not open to this program");
+            return true;
         }
 
         private static string FolderOf(int card)
