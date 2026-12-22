@@ -359,7 +359,6 @@ PadForge.App/Common/Input/HeadTrackerMath.cs
 PadForge.App/Common/Input/ICadePads.cs
 PadForge.App/Common/Input/InputManager.BlissBox.cs
 PadForge.App/Common/Input/InputManager.Crosshairs.cs
-PadForge.App/Common/Input/InputManager.Falcon.cs
 PadForge.App/Common/Input/InputManager.GameTelemetry.cs
 PadForge.App/Common/Input/InputManager.GyroSimulation.cs
 PadForge.App/Common/Input/InputManager.GyroTilt.cs

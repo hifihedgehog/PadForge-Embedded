@@ -20,7 +20,8 @@ ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="playstation", RUN+="/usr/lib/padforge
 # at the SDL fork's a322fcfced). Debian lets root alone write to a USB
 # device's node, and SDL then opens none of them. The two Namco USIO boards
 # are read by the box itself (sdlbox/usio.c), and so is a Logitech G19's
-# color screen (model/shims/BoxG19.cs).
+# color screen (model/shims/BoxG19.cs). A Novint Falcon is opened by Force
+# Dimension's library in the box's program (model/shims/BoxForceDimension.cs).
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="057e", ATTR{idProduct}=="0337|2066|2067|2069|2073", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="02a0", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="8086", ATTR{idProduct}=="c013", GROUP="_padforge", MODE="0660"
@@ -28,6 +29,7 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0b9a", ATTR{idPro
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0ae4", ATTR{idProduct}=="0004|0005|0007|0101", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1c06", ATTR{idProduct}=="77a7", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{idProduct}=="c229", GROUP="_padforge", MODE="0660"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0403", ATTR{idProduct}=="cb48", GROUP="_padforge", MODE="0660"
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
 KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"

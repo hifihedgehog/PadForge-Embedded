@@ -1257,10 +1257,6 @@
       },
       {
         "first": 944,
-        "last": 946
-      },
-      {
-        "first": 952,
         "last": 957
       },
       {
@@ -1770,7 +1766,8 @@
       "2743": "_updateController.Start();",
       "2750": "private Services.UpdateController _updateController;",
       "3729": "// And any app update check or download (#457).",
-      "3730": "_updateController?.Dispose();"
+      "3730": "_updateController?.Dispose();",
+      "950": "WireFalcon();"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -6261,6 +6258,154 @@
       "112": "if (choice == null) return;",
       "113": "if (profile != null) profile.KeyboardScreenPicture = choice.ProfilePicture;",
       "126": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "ForceDimensionLibrary.cs",
+    "source": "PadForge.Engine/Common/ForceDimension/ForceDimensionLibrary.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 2
+      },
+      {
+        "text": "using PadForge.Engine.Common.ForceDimension;\n\nnamespace PadForge.Common.Input.Falcon\n{\n    /// <summary>PadForge's ForceDimensionLibrary for the box, which loads\n    /// libdhd.so where PadForge loads dhd64.dll (shims/BoxForceDimension.cs).\n    /// It stands in FalconRuntime's own namespace, so FalconRuntime.cs finds it\n    /// ahead of the Engine's, which loads in an x64 process alone. The calls\n    /// are PadForge's lines: off Windows a function has one calling convention,\n    /// whichever its attribute names.</summary>"
+      },
+      {
+        "first": 19,
+        "last": 54
+      },
+      {
+        "text": "        // 55-87: TryLoad, which looks for dhd64.dll in an x64 process.\n        /// <summary>The library on the box, or null with\n        /// <paramref name=\"reason\"/> saying why: \"missing\" with no copy,\n        /// \"platform\" when the last copy tried is for another kind of\n        /// computer, \"load\" when the loader refused it, and \"exports\" when\n        /// it is not this library.</summary>\n        public static ForceDimensionLibrary TryLoad(string picked, out string reason)\n        {\n            reason = \"missing\";\n            foreach (string candidate in BoxForceDimension.Candidates(picked))\n            {\n                reason = BoxForceDimension.Load(candidate, out IntPtr module);\n                if (reason.Length != 0) continue;\n                var lib = new ForceDimensionLibrary { Path = candidate };\n                if (lib.Resolve(module)) return lib;\n                reason = \"exports\";\n            }\n            return null;\n        }"
+      },
+      {
+        "first": 88,
+        "last": 228
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Runtime.InteropServices;",
+      "19": "public sealed class ForceDimensionLibrary : IFalconLink",
+      "53": "private ForceDimensionLibrary() { }",
+      "62": "public static ForceDimensionLibrary TryLoad(string picked, out string reason)",
+      "76": "foreach (string candidate in ForceDimensionCatalog.Candidates(picked))",
+      "87": "        }",
+      "89": "private bool Resolve(IntPtr module)",
+      "228": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputManager.Falcon.cs",
+    "source": "PadForge.App/Common/Input/InputManager.Falcon.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 228
+      },
+      {
+        "text": "            // 229-243: with no Falcon open, PadForge reads each Falcon's\n            // Windows driver to say why. A Falcon needs no driver on the box,\n            // so one that is plugged in counts as on Force Dimension's own,\n            // and the card gives the library's reason for not opening it\n            // (shims/BoxForceDimension.cs).\n            string[] drivers = Array.Empty<string>();\n            int ownDriver = falcons == 0 ? BoxForceDimension.PluggedIn() : 0;"
+      },
+      {
+        "first": 244,
+        "last": 350
+      }
+    ],
+    "check": {
+      "227": "lock (_falconLock) falcons = _falconOpen.Count + _falconPending.Count;",
+      "232": "string[] drivers = Array.Empty<string>();",
+      "234": "if (falcons == 0)",
+      "237": "foreach (var node in DriverInstaller.FalconNodes())",
+      "243": "            }",
+      "256": "FalconRuntime.Status = new FalconSweepStatus(reason, path, version, sdkRoot, inUse, drivers, package,",
+      "350": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "MainWindow.Falcon.cs",
+    "source": "PadForge.App/MainWindow.Falcon.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>MainWindow's Novint Falcon lines (MainWindow.Falcon.cs), which\n    /// MainWindow's constructor wires (MainWindow.xaml.cs 950): the library the\n    /// user chooses, the SDK's download page, and Calibrate Reach. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 16,
+        "last": 19
+      },
+      {
+        "text": "        // 20-26: OpenFalconDownload, which hands the address to Windows' shell,\n        // which opens it in the PC's browser (56, below).\n"
+      },
+      {
+        "first": 28,
+        "last": 45
+      },
+      {
+        "text": "            // 46-54: Install Falcon Driver, which gives a Falcon Force\n            // Dimension's driver for Windows. A Falcon needs none on the box\n            // (shims/BoxForceDimension.cs), and the page draws no button for\n            // it.\n\n            // 56: the box has no browser, so the address goes to the page\n            // whose click asked, which opens it in its own.\n            settings.OpenFalconDownloadRequested += (_, _) => BoxModel.PageOpen.Open(FalconSdkDownloadUrl);"
+      },
+      {
+        "first": 57,
+        "last": 105
+      }
+    ],
+    "check": {
+      "12": "namespace PadForge",
+      "13": "{",
+      "14": "public partial class MainWindow",
+      "18": "internal const string FalconSdkDownloadUrl = \"https://www.forcedimension.com/software/sdk\";",
+      "22": "internal static void OpenFalconDownload(Action<string> setStatus)",
+      "26": "        }",
+      "33": "private void WireFalcon()",
+      "44": "};",
+      "46": "settings.InstallFalconDriverRequested += async (_, _) =>",
+      "54": "};",
+      "56": "settings.OpenFalconDownloadRequested += (_, _) => OpenFalconDownload(text => _viewModel.SetStatus(text));",
+      "67": "private void CalibrateFalcon(DeviceRowViewModel row)",
+      "105": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "DevicesPage.Falcon.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Calibrate Reach, a Novint Falcon's tool,\n    /// which starts a sweep of the handle's reach, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 1057,
+        "last": 1058
+      },
+      {
+        "text": "\n        /// <summary>The button's Click (DevicesPage.xaml 2818), which the page's\n        /// call raises (PageRoot.Falcon.cs).</summary>\n        internal void FalconCalibrate() => FalconCalibrate_Click(this, new RoutedEventArgs());"
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "1057": "private void FalconCalibrate_Click(object sender, RoutedEventArgs e)",
+      "1058": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFalconCalibrate();"
     },
     "prefix": "",
     "suffix": "    }\n}"

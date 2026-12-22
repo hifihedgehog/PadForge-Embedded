@@ -188,6 +188,35 @@ internal static class PlatformWords
         ["MacroAction_ShowKeyboardScreen_Hint"] = "Pictures are fitted to the screen: 160 by 43 black and white pixels on a monochrome " +
             "screen, and 320 by 240 on the G19\u2019s. A tenth of a second is the shortest frame time. A repeat count of 0 keeps " +
             "playing until another Show Keyboard Screen or Keyboard Screen Mode macro.",
+        // The Novint Falcon card (Strings.resx 6139-6143, 6147, 6149, 6153,
+        // 6154, 6160, 6169 and 6171). The box loads libdhd.so from Force Dimension's SDK for
+        // Linux on aarch64, which the user downloads and chooses on the card
+        // (PageRoot.Falcon.cs), where PadForge finds the dhd64.dll the SDK
+        // installed on the PC. A Falcon needs no driver on the box
+        // (shims/BoxForceDimension.cs), so the line of a Falcon that did not
+        // open leaves the driver out. FalconJoyForce and Force Dimension's
+        // tools for Windows do not run here.
+        ["Settings_Falcon_Desc"] = "Plays games with a Novint Falcon through Force Dimension\u2019s SDK, which you download from Force " +
+            "Dimension and choose here. The handle is a stick, the grip\u2019s four buttons are buttons, and PadForge puts the game\u2019s " +
+            "rumble and effects on the handle as force. The Novint Falcon card under each controller\u2019s Rumble & Haptics sets how " +
+            "the Falcon feels.",
+        ["Settings_FalconTooltip"] = "Opens each Falcon through Force Dimension\u2019s library. An open Falcon belongs to PadForge alone, so " +
+            "no other program on this device can open it while this is on. Off, PadForge closes every Falcon.",
+        ["Falcon_Status_PickNotLoaded"] = "The library you chose did not load, so PadForge uses the copy above.",
+        ["Falcon_Status_Arm64"] = "That library is for another kind of computer. Choose Force Dimension\u2019s SDK for Linux on aarch64.",
+        ["Falcon_Status_LoadFailed"] = "Found Force Dimension\u2019s library and could not load it.",
+        ["Falcon_Status_NotLibrary"] = "That file is not the Force Dimension library PadForge expects. Choose Force Dimension\u2019s SDK for " +
+            "Linux on aarch64.",
+        ["Falcon_Status_NoSdk"] = "No Force Dimension library on this device. Get the SDK for Linux on aarch64 from Force Dimension\u2019s " +
+            "download page, then choose the file you downloaded.",
+        ["Falcon_Status_InUse"] = "A Falcon is open in another program on this device. Close it there.",
+        ["Falcon_Status_OwnDriverNotOpen_Format"] = "A Falcon is plugged in, and Force Dimension\u2019s library could not open it: {0}. Check " +
+            "its power and its USB cable.",
+        ["Falcon_PickLibrary"] = "Choose the SDK\u2026",
+        ["Falcon_PickLibrary_Tooltip"] = "Takes Force Dimension\u2019s SDK for Linux on aarch64 as you downloaded it, or the libdhd.so in it. " +
+            "PadForge loads this copy in place of any other. A Falcon open on another copy closes and opens again on this one.",
+        ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +
+            "on aarch64. PadForge loads the copy you choose and ships none of it.",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services

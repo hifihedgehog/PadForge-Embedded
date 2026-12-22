@@ -123,6 +123,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The keyboard screen dialog a Screen Overlay's Choose opens
     /// (PageRoot.KeyboardScreens.cs).</summary>
     partial void ConfigureKeyboardScreens(GraphWriter gw);
+    /// <summary>The Novint Falcon card's library choice and a Falcon row's
+    /// Calibrate Reach (PageRoot.Falcon.cs).</summary>
+    partial void ConfigureFalcon(GraphWriter gw);
     /// <summary>A Flydigi Apex pad's Controller Screen and the dialog it
     /// opens (PageRoot.FlydigiScreen.cs).</summary>
     partial void ConfigureFlydigiScreen(GraphWriter gw);
@@ -431,6 +434,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureChatCommands(gw);
         ConfigureTelemetryFormats(gw);
         ConfigureKeyboardScreens(gw);
+        ConfigureFalcon(gw);
         ConfigureFlydigiScreen(gw);
         ConfigureReadAs(gw);
         ConfigureNfcTags(gw);
