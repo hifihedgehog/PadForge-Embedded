@@ -159,6 +159,11 @@ namespace BoxModel
                 string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 if (UpdateService.IsRateLimited(response, body))
                     return (UpdateCheckOutcome.RateLimited, null, null);
+                // A repository with no development build answers 404 for its
+                // tag, where PadForge's own always holds one. CheckAsync reads
+                // the releases next, so a wrong address is still reported.
+                if (preReleaseChannel && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    return (UpdateCheckOutcome.UpToDate, null, null);
                 if (!response.IsSuccessStatusCode)
                     return (UpdateCheckOutcome.Failed, null, "HTTP " + ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture));
                 var release = JsonSerializer.Deserialize<GitHubRelease>(body);

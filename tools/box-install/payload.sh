@@ -85,8 +85,8 @@ sdlc="$(git -C "$sdl" rev-parse --short=10 "${SDLSOURCE:-a322fcfced}")"
 if [ "$(git -C "$C/pf" write-tree)" != "$PFTREE" ] || [ -n "$(git -C "$C/pf" diff --name-only)" ]; then
     echo "$C/pf is not the PadForge source that tools/box/padforge.source names, run tools/box/build.sh first, no payload made"; exit 1
 fi
-version="$(sed -n 's/.*AssemblyVersion("\([0-9]*\.[0-9]*\.[0-9]*\)[.0-9]*").*/\1/p' "$C/pf/SharedVersion.cs" | head -1)"
-[ -n "$version" ] || { echo "$C/pf/SharedVersion.cs names no AssemblyVersion, no payload made"; exit 1; }
+version="$(sed -n 's/^\[assembly: AssemblyVersion("\([0-9]*\.[0-9]*\.[0-9]*\)\.0")\].*/\1/p' "$repo/tools/box/model/SharedVersion.cs")"
+[ -n "$version" ] || { echo "tools/box/model/SharedVersion.cs names no version, no payload made"; exit 1; }
 # The build's identity, which About shows and the update compares
 # (StampBoxBuildIdentity in BoxModel.csproj): the count of the commits the
 # box and its page are built from together, so a new commit on either branch
