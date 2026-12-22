@@ -298,9 +298,26 @@ internal sealed class BoxAssistantCatalog : IAssistantCatalog
         return new SearchService.Shown(p.Entry, p.Item, null, p.Pad, section == null ? null : SearchLocator.LabelText(section.Label, p.Pad), null);
     }
 
-    /// <summary>WhereOf (537-560).</summary>
+    /// <summary>WhereOf (537-560). A setting its page does not show now has the
+    /// page's name alone (543).</summary>
     private string WhereOf(Place p)
-        => p.Live != null ? p.LiveItem?.Where ?? p.Live.Where ?? string.Empty : _service.WhereFor(ShownOf(p));
+        => p.Live != null ? p.LiveItem?.Where ?? p.Live.Where ?? string.Empty
+            : p.Showing ? _service.WhereFor(ShownOf(p)) : PageName(p.Entry.Page);
+
+    /// <summary>PageName (467-482) for the pages the index holds.</summary>
+    private static string PageName(SearchPage page)
+    {
+        var s = PadForge.Resources.Strings.Strings.Instance;
+        return page switch
+        {
+            SearchPage.Pad => s.Home_Controllers,
+            SearchPage.Settings => s.Settings_Title,
+            SearchPage.Extras => s.Extras_Title,
+            SearchPage.Devices => s.Devices_Title,
+            SearchPage.Profiles => s.Profiles_Title,
+            _ => string.Empty,
+        };
+    }
 
     /// <summary>Describe (572-625), read through the scrubber as there. A place
     /// the user alone reaches gives no value.</summary>
