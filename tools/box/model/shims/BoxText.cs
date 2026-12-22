@@ -317,14 +317,17 @@ namespace BoxModel
             internal byte Level;
         }
 
-        /// <summary>A text between two line ends, as cells. Shaped says
-        /// whether its lines go through HarfBuzz (BoxTextFallback.cs), and
-        /// Turned whether any of it runs right to left.</summary>
+        /// <summary>A text between two line ends, as cells: Source as it
+        /// was given and Text with its digits as they are drawn. Shaped says
+        /// whether its lines go through HarfBuzz (BoxTextFallback.cs),
+        /// Arabic whether the letter before it is an Arabic one, and Anew
+        /// whether each line has to be read as if it began the
+        /// paragraph.</summary>
         sealed class Paragraph
         {
-            internal string Text;
+            internal string Source, Text;
             internal Cell[] Cells;
-            internal bool Shaped, Turned;
+            internal bool Shaped, Arabic, Anew;
         }
 
         static bool IsLineEnd(int c) => c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029;
@@ -349,19 +352,19 @@ namespace BoxModel
             return paragraphs;
         }
 
-        static Paragraph ParagraphOf(string text, in Request r, List<Face> faces)
+        static Paragraph ParagraphOf(string source, in Request r, List<Face> faces, bool arabic = false)
         {
             var culture = r.Culture ?? CultureInfo.InvariantCulture;
-            text = WithDigits(text, culture);
-            var paragraph = new Paragraph { Text = text };
+            string text = WithDigits(source, culture, arabic);
+            var paragraph = new Paragraph { Source = source, Text = text, Arabic = arabic, Anew = text != source };
             Cell[] p = null;
-            if (NeedsShaping(text, faces) && ShapedCells(text, faces, culture) is Cell[] shaped)
+            if (NeedsShaping(text, faces) && ShapedCells(source, text, faces, culture) is Cell[] shaped)
             {
                 p = (Cell[])shaped.Clone();
                 for (int i = 0; i < p.Length; i++)
                 {
                     p[i].Width *= r.EmSize;
-                    paragraph.Turned |= p[i].Level != 0;
+                    paragraph.Anew |= p[i].Level != 0;
                 }
                 paragraph.Shaped = true;
             }
@@ -502,24 +505,26 @@ namespace BoxModel
             var faces = FacesOf(r.Family, r.Weight);
             if (faces.Count == 0 || string.IsNullOrEmpty(r.Text)) return layout;
             bool trim = r.Trimming != TextTrimming.None;
-            var paragraphs = Paragraphs(r, faces);
-            var spans = new List<(int P, int Start, int End, bool Overflowed)>();
-            for (int pi = 0; pi < paragraphs.Count; pi++)
+            var spans = new List<(Paragraph P, int Start, int End, bool Overflowed)>();
+            foreach (var paragraph in Paragraphs(r, faces))
             {
+                var p = paragraph;
                 int start = 0;
                 do
                 {
-                    int end = Wrap(paragraphs[pi].Cells, start, r.MaxWidth, out bool overflowed);
-                    spans.Add((pi, start, end, overflowed));
+                    int end = Wrap(p.Cells, start, r.MaxWidth, out bool overflowed);
+                    spans.Add((p, start, end, overflowed));
                     start = end;
+                    if (!p.Anew || start == p.Cells.Length) continue;
+                    p = Rest(p, start, r, faces);
+                    start = 0;
                 }
-                while (start < paragraphs[pi].Cells.Length);
+                while (start < p.Cells.Length);
             }
             var request = r;
             Line Make(int k)
             {
-                var (pi, s, e, over) = spans[k];
-                var p = paragraphs[pi];
+                var (p, s, e, over) = spans[k];
                 return trim && over ? Collapse(p, s, e, request, faces, request.MaxWidth) : LineOf(p, s, e, request, faces);
             }
             double total = 0;
@@ -531,8 +536,7 @@ namespace BoxModel
                 {
                     if (trim && !spans[k].Overflowed)
                     {
-                        var (pi, s, _, _) = spans[k];
-                        var p = paragraphs[pi];
+                        var (p, s, _, _) = spans[k];
                         bool over = r.MaxWidth > 0 && Measure(p.Cells, s, p.Cells.Length).Width > r.MaxWidth;
                         line = over ? Collapse(p, s, p.Cells.Length, r, faces, r.MaxWidth) : LineOf(p, s, p.Cells.Length, r, faces);
                     }

@@ -31,7 +31,7 @@
 // (KeyboardScreenRenderer.cs 71), and a line is put in visual order from
 // those levels. WPF starts its pass anew at each line, as if the line began
 // the paragraph (TextStore.cs 885 and 2606-2682), and reads on past the
-// line's end, so the box does too. WPF's pass (MS/internal/TextFormatting/
+// line's end, so the box does too (Rest). WPF's pass (MS/internal/TextFormatting/
 // Bidi.cs) is older than Unicode's rule for paired brackets, so the brackets
 // are given to ICU as another neutral character. A line's trailing space
 // that falls inside it, between two directions, counts in its width, and one
@@ -311,7 +311,7 @@ namespace BoxModel
         /// with their percent sign and separators in the same stretch. A
         /// language whose number format asks for its national digits, as
         /// Burmese's does, takes them everywhere.</summary>
-        static string WithDigits(string text, CultureInfo culture)
+        static string WithDigits(string text, CultureInfo culture, bool arabic)
         {
             if (text.AsSpan().IndexOfAnyInRange('0', '9') < 0) return text;
             var rule = RuleFor(culture);
@@ -336,7 +336,6 @@ namespace BoxModel
             // Each stretch of one level, cut where the letter before a
             // number changes from an Arabic one to another or back.
             byte[] levels = Icu.Ready ? Icu.Levels(text) : null;
-            bool arabic = false;
             for (int start = 0; start < text.Length;)
             {
                 int end = start + 1, from = start;
@@ -406,16 +405,17 @@ namespace BoxModel
         /// when HarfBuzz's library does not load. The last few are kept,
         /// since PadForge lays a text out at each size until one fits
         /// (KeyboardScreenRenderer.cs 69-80).</summary>
-        static Cell[] ShapedCells(string text, List<Face> faces, CultureInfo culture)
+        static Cell[] ShapedCells(string source, string text, List<Face> faces, CultureInfo culture)
         {
             if (!_shaping) return null;
             lock (Kept)
             {
                 foreach (var k in Kept)
-                    if (k.Text == text && k.Culture == culture.Name && k.First == faces[0] && k.Count == faces.Count) return k.Cells;
+                    if (k.Source == source && k.Text == text && k.Culture == culture.Name && k.First == faces[0] && k.Count == faces.Count)
+                        return k.Cells;
             }
             Cell[] cells;
-            try { cells = Shape(text, faces, culture); }
+            try { cells = Shape(source, text, faces, culture); }
             catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException or BadImageFormatException or EntryPointNotFoundException)
             {
                 _shaping = false;
@@ -429,14 +429,14 @@ namespace BoxModel
             lock (Kept)
             {
                 if (Kept.Count >= 8) Kept.RemoveAt(0);
-                Kept.Add(new KeptCells { Text = text, Culture = culture.Name, First = faces[0], Count = faces.Count, Cells = cells });
+                Kept.Add(new KeptCells { Source = source, Text = text, Culture = culture.Name, First = faces[0], Count = faces.Count, Cells = cells });
             }
             return cells;
         }
 
         sealed class KeptCells
         {
-            internal string Text, Culture;
+            internal string Source, Text, Culture;
             internal Face First;
             internal int Count;
             internal Cell[] Cells;
@@ -448,7 +448,7 @@ namespace BoxModel
 
         static string TagName(uint tag) => new(new[] { (char)(tag >> 24), (char)(tag >> 16 & 255), (char)(tag >> 8 & 255), (char)(tag & 255) });
 
-        static Cell[] Shape(string text, List<Face> faces, CultureInfo culture)
+        static Cell[] Shape(string source, string text, List<Face> faces, CultureInfo culture)
         {
             var cells = new List<Cell>();
             bool turned = false;
@@ -474,7 +474,7 @@ namespace BoxModel
             // or at the start to the one after it.
             string script = null;
             foreach (var cell in p) if (cell.Script is not ("Zyyy" or "Zinh" or "Zzzz")) { script = cell.Script; break; }
-            byte[] levels = turned && Icu.Ready ? Icu.Levels(text) : null;
+            byte[] levels = turned && Icu.Ready ? Icu.Levels(source) : null;
             for (int i = 0; i < p.Length; i++)
             {
                 bool own = p[i].Script is not ("Zyyy" or "Zinh" or "Zzzz");
@@ -561,6 +561,16 @@ namespace BoxModel
             return glyphs;
         }
 
+        /// <summary>The paragraph from one of its cells on, read anew, as
+        /// WPF reads each line.</summary>
+        static Paragraph Rest(Paragraph p, int start, in Request r, List<Face> faces)
+        {
+            int at = p.Cells[start].At;
+            bool arabic = p.Arabic;
+            for (int i = 0; i < at; i++) if (char.IsLetter(p.Source, i)) arabic = IsArabic(p.Source[i]);
+            return ParagraphOf(p.Source.Substring(at), r, faces, arabic);
+        }
+
         /// <summary>A line whose paragraph was shaped: its segments, shaped
         /// again as they stand on the line, in the order they are seen: the
         /// runs are turned from the highest level down (rule L2 of UAX
@@ -568,17 +578,6 @@ namespace BoxModel
         static Line ShapedLine(Paragraph paragraph, int start, int end, in Request r, List<Face> faces)
         {
             var p = paragraph.Cells;
-            if (start > 0 && start < p.Length && paragraph.Turned)
-            {
-                int at = p[start].At;
-                byte[] levels = Icu.Levels(paragraph.Text.Substring(at));
-                p = (Cell[])p.Clone();
-                for (int i = start; i < end; i++)
-                {
-                    p[i].Level = levels == null ? (byte)0 : levels[p[i].At - at];
-                    p[i].Shaped |= (p[i].Level & 1) != 0;
-                }
-            }
             int last = end;
             while (last > start && p[last - 1].Space) last--;
             var parts = new List<(int Start, int End, int Level)>();
