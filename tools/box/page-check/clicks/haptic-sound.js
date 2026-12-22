@@ -24,7 +24,9 @@
 //   scale, a Delay step of a second after it, and runs it Always for
 //   args.seconds (4 unless given). args.tones gives the file's parts
 //   instead, each [hz, peak, ms], with a peak of 1 at full scale, and
-//   args.delayMs the Delay step's length. The engine plays a slot's macro
+//   args.delayMs the Delay step's length. args.rumbleAt sends the Rumble
+//   section's Test Rumble that many seconds into the run, for a pad whose
+//   rumble and tones share its motors. The engine plays a slot's macro
 //   sounds on the slot's sinks (SoundMacroService.cs 370-437).
 // The notes give each time, for the stand-in's reports to be read against.
 // The macro and the controller are deleted at the end, whatever happened
@@ -216,7 +218,12 @@
         M.set(M.byId(macroId), "TriggerMode", "Always");
         await B.waitFor(function () { return M.byId(macroId).TriggerMode === "Always"; }, 8000, "the macro set to Always");
         stamp("the macro Always");
-        await B.sleep((args.seconds || 4) * 1000);
+        if (args.rumbleAt) {
+            await B.sleep(args.rumbleAt * 1000);
+            M.invoke(P(), "TestRumbleCommand");
+            stamp("Test Rumble");
+        }
+        await B.sleep(((args.seconds || 4) - (args.rumbleAt || 0)) * 1000);
         M.set(M.byId(macroId), "TriggerMode", "OnPress");
         await B.waitFor(function () { return M.byId(macroId).TriggerMode === "OnPress"; }, 8000, "the macro back to On Press");
         stamp("the macro On Press");
