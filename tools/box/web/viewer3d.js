@@ -444,7 +444,7 @@
     // The accent
     // ---------------------------------------------------------------
 
-    // A theme color the shell carries, as [a, r, g, b] bytes, or
+    // A theme color the page's shell carries, as [a, r, g, b] bytes, or
     // null. EmberTheme pins all three accent keys to one color, which the
     // shell names --AccentFillColorDefaultBrush.
     function themeColor(key) {
@@ -2445,7 +2445,7 @@
         // PadPage.xaml.cs 1676), and the toggle tells the host
         // (onAnnotationsToggled, 1718-1722). The chips and the readout are
         // the 2D view's (pages/pad-mappings.js, pad-mappings.css), and the
-        // chip's tooltip waits on a rich tooltip as the 2D chip's does.
+        // chip has no tooltip, as the 2D chip has none.
         var annotationsOn = false, annotationDragHidden = false, annotationTimer = 0;
         var legend = null, legendToggle = null;
         var ANNOTATION_TICK_MS = 150; // _annotationTimer (86-90)
@@ -3911,8 +3911,8 @@
             state = { RawThumbLX: raw(p.lx), RawThumbLY: raw(p.ly), RawThumbRX: raw(p.rx), RawThumbRY: raw(p.ry),
                 LeftTrigger: +p.lt || 0, RightTrigger: +p.rt || 0 };
             ROLES.forEach(function (r) { state[r] = !!lit[r]; });
-            // The box names a pad's click TouchpadClick (Route.cs 628 and
-            // 646), and the view reads it as TouchpadClickPressed
+            // The box names a pad's click TouchpadClick, and the view
+            // reads it as TouchpadClickPressed
             // (ControllerModelView.xaml.cs 525).
             state.TouchpadClickPressed = !!lit.TouchpadClick;
             v._setVm(state);

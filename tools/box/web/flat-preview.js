@@ -7,8 +7,8 @@
 // its click and the fingers on it.
 //
 // Where a control takes a click is its overlay's outline, which the box
-// gives (GET /api/hits, model/WebLayouts.cs in the core branch), or its
-// whole box without one. Everything here is drawn in the drawing's own units.
+// gives (GET /api/hits, model/WebLayouts.cs), or its whole box without one.
+// Everything here is drawn in the drawing's own units.
 (function (global) {
     "use strict";
 
