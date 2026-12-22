@@ -8735,5 +8735,51 @@
     },
     "prefix": "",
     "suffix": "}"
+  },
+  {
+    "name": "HapticToneService.cs",
+    "source": "PadForge.App/Common/Input/HapticToneService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1723
+      },
+      {
+        "text": "                        // The box reads a hidraw node's own product ID, which its path does\n                        // not name (shims/BoundaryHidWrite.cs).\n                        ushort? node = BoundaryHidWrite.HidIdOf(path)?.Product;\n                        bool usbTriton = node is ushort wired ? wired == 0x1302 : path != null\n                            && path.IndexOf(\"pid_1302\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 1726,
+        "last": 1739
+      },
+      {
+        "text": "                        bool puckTriton = node is ushort puck ? puck is 0x1304 or 0x1305 : path != null\n                            && (path.IndexOf(\"pid_1304\", StringComparison.OrdinalIgnoreCase) >= 0\n                                || path.IndexOf(\"pid_1305\", StringComparison.OrdinalIgnoreCase) >= 0);"
+      },
+      {
+        "first": 1743,
+        "last": 3613
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "1700": "if (s.Family == Family.Steam2026)",
+      "1702": "// Transport split by PID, each half owner-verified on",
+      "1723": "// used to make).",
+      "1724": "bool usbTriton = path != null",
+      "1725": "&& path.IndexOf(\"pid_1302\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "1726": "// Proteus/Nereid dongle (0x1304/0x1305): the real puck",
+      "1739": "// refuted). See TritonSerialLane.",
+      "1740": "bool puckTriton = path != null",
+      "1741": "&& (path.IndexOf(\"pid_1304\", StringComparison.OrdinalIgnoreCase) >= 0",
+      "1742": "|| path.IndexOf(\"pid_1305\", StringComparison.OrdinalIgnoreCase) >= 0);",
+      "1743": "s.UseWriteFile = usbTriton || puckTriton;",
+      "1744": "s.TritonPinWriteFile = usbTriton || puckTriton;",
+      "1745": "s.TritonSerialLane = usbTriton || puckTriton;",
+      "1751": "s.PcmCapable = usbTriton || puckTriton;",
+      "1752": "s.PcmMuLaw = puckTriton;",
+      "1755": "}",
+      "3613": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
