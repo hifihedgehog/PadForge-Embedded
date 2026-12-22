@@ -255,7 +255,7 @@ namespace BoxModel
         private byte _buttons;
         private long _askedWheel, _askedTilt;
         private int _wheelRest, _tiltRest;
-        private bool _typing, _lastWasMouse;
+        private bool _typing, _lastWasMouse, _read;
         private int _slow;
         private long _lastSent;
         private char _high;
@@ -347,7 +347,6 @@ namespace BoxModel
 
         private void Loop()
         {
-            SendNothing();
             while (!_stop)
             {
                 if (Interlocked.Exchange(ref _letGo, 0) != 0) LetGoOfAll();
@@ -360,7 +359,7 @@ namespace BoxModel
                     else
                     {
                         EndText();
-                        _wake.WaitOne(1000);
+                        if (!_wake.WaitOne(1000) && !_read && !_stop && _held.IsEmpty && _buttons == 0) _read = Reads();
                     }
                 }
                 catch (Exception e)
@@ -370,20 +369,24 @@ namespace BoxModel
             }
         }
 
-        /// <summary>One report from each device, with nothing down and no
-        /// movement, so that the code that carries a report is compiled.
-        /// </summary>
-        private void SendNothing()
+        /// <summary>Whether the computer reads both devices, asked with
+        /// reports that have nothing down and no movement. HIDMaestro holds a
+        /// report until the one before it was read, for up to 200 ms, and a
+        /// bus reset or a new import drops one that waits
+        /// (UsbipEmulatedDevice.cs, ResetDeviceState and DetachConnection).
+        /// The first key after either would pay for that and go down with
+        /// its release right behind it, so these reports pay for it, once
+        /// the link has been quiet for a second. The second of each device
+        /// goes through at once only when the first was read.</summary>
+        private bool Reads()
         {
-            try
+            long from = Stopwatch.GetTimestamp();
+            for (int i = 0; i < 2; i++)
             {
                 _keys.SubmitKeyboard(HMKeyModifiers.None, Array.Empty<HMKey>());
                 _moves.SubmitMouse(default);
             }
-            catch (Exception e)
-            {
-                TellOnce("box-input: " + e.GetType().Name + ": " + e.Message);
-            }
+            return Stopwatch.GetElapsedTime(from).TotalMilliseconds < SlowMs;
         }
 
         /// <summary>Types, clicks, turns the wheel and moves once into
@@ -428,7 +431,7 @@ namespace BoxModel
                 _queue.Clear();
                 _mouseWaiting = 0;
             }
-            _typing = false;
+            _typing = _read = false;
             _high = default;
             _wheelRest = _tiltRest = 0;
             _held = _down = default;
@@ -908,7 +911,11 @@ namespace BoxModel
                         typing = null;
                         context = null;
                     }
-                if (context == null) _line("box-input: a keyboard and a mouse are on the port for the keys, text and mouse steps of macros and menus");
+                if (context == null)
+                {
+                    WarmQueue();
+                    _line("box-input: a keyboard and a mouse are on the port for the keys, text and mouse steps of macros and menus");
+                }
                 _lastRefusal = null;
             }
             catch (HMResourceInUseException e)
@@ -929,6 +936,17 @@ namespace BoxModel
                 try { context?.Dispose(); } catch { }
                 lock (_lock) _making = false;
             }
+        }
+
+        /// <summary>Sends the release of a key that is not down through
+        /// PadForge's queue, its sending thread and its gate, which changes
+        /// nothing. The code on that way is compiled by it, where the first
+        /// press of a run waited for that and went down late.</summary>
+        private static void WarmQueue()
+        {
+            const ushort noKey = 0xFF;
+            var (vk, scan, flags) = InputManager.MacroKeyEvent(noKey, keyUp: true);
+            InputManager.QueueKeyboardOutput(vk, scan, flags, OutputCause.Own);
         }
 
         /// <summary>One of the pair's models, at the speed of the devices on
