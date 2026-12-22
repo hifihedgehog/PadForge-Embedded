@@ -73,6 +73,9 @@
         ProfileDialog_EditDescription: "A profile loads by itself when one of its games is in front.", // 3609
         ProfileDialog_NewDescription: "Starts with no controllers. It loads by itself when one of its games is in front.", // 3610
         ProfileDialog_MoreHint: "Polling rate while this profile is loaded", // 3614
+        Profile_GameLook: "Wear the Game\u2019s Look",                 // 3615
+        Profile_GameLook_Tip: "While this profile is active, PadForge shows the game\u2019s picture and colors. Your theme returns when another profile is active.", // 3616
+        Profile_GameLook_GetPicture: "Get the Picture",              // 3618
         CopyFrom_Title: "Copy From",                                 // 3622
         Profiles_Export: "Export\u2026",                              // 4392
         Common_Close: "Close",                                       // 4674
@@ -846,15 +849,17 @@
     // the open dialog or null, with its title, the line under it and what
     // its controls held when it opened (model/Profiles.cs). What the page
     // changes in it stays here until Save, which sends all of it at once
-    // (model/PageRoot.Profiles.cs 42-68). The box closes the dialog by setting Settings.ProfileDialog
-    // to null. A new graph brings a new dialog object, so after a reconnect
+    // (model/PageRoot.Profiles.cs 42-68). The game's look is the one part
+    // that goes to the box as it is switched, since the box gets the
+    // picture and the dialog says how that goes. The box closes the dialog
+    // by setting Settings.ProfileDialog to null. A new graph brings a new dialog object, so after a reconnect
     // the dialog is built again from the box's values, and what was typed
     // since it opened is gone. The dialog shows over any page, as the
     // window opens over the whole main window, so the page follows it from
     // the time it loads.
     //
-    // Left out: the game's look (55-78) and
-    // the custom rate box's clear button (wpfui NumberBox.xaml 110-126).
+    // Left out: the custom rate box's clear
+    // button (wpfui NumberBox.xaml 110-126).
     //
     // Left out under the rule that the page leaves out
     // what cannot apply on a box: Games That Load It
@@ -899,9 +904,10 @@
 
     // SaveButton_Click on the box with what the dialog holds now. Save
     // keeps the dialog open with the focus in the name when the name is
-    // blank (428-434), and the box closes it otherwise.
+    // blank (428-434), and the box closes it otherwise. While a game's look
+    // is made Save is off (ProfileDialog.xaml.cs 398), and Enter with it.
     function saveDialog(v) {
-        if (dlg !== v) return;
+        if (dlg !== v || v.obj.SaveButtonIsEnabled === false) return;
         var m = model(), held = v.number.boxNumber ? v.number.boxNumber.value : null;
         if (m && offers(v.obj, "SaveButton_Click")) {
             m.invoke(v.obj, "SaveButton_Click", {
@@ -1141,8 +1147,43 @@
         return { node: more, toggle: toggle, site: site, expand: expand, hint: hint };
     }
 
-    // The body (33-114) in its order: the name, then More with the polling
-    // rate under it.
+    // A Steam profile's look (55-78), for a profile that knows its game: a
+    // row 44 tall at the least with the label, the switch and its reset, and
+    // under it the line that says how the picture goes, with the button that
+    // gets it (ShowLookState, ProfileDialog.xaml.cs 364-371). The box
+    // switches it and tells the dialog what came of it.
+    function gameLook(v, Kit) {
+        var obj = v.obj, src = v.src;
+        var panel = h("div", "pr-look");
+        var row = Kit.settingRow({ minHeight: 44 });
+        var label = h("div", "pr-dlg-label", W.Profile_GameLook);
+        label.title = W.Profile_GameLook_Tip;
+        // ResetGameLook_Click (Views/DialogSettingResets.cs 52): no look.
+        var reset = button("quiet-reset");
+        reset.setAttribute("data-ui", "SettingResetButton");
+        reset.setAttribute("data-setting-label", W.Profile_GameLook);
+        reset.addEventListener("click", function () { src.set(obj, "GameLookSwitchIsChecked", false); });
+        row.add(label, Kit.switchCheck(src, obj, "GameLookSwitchIsChecked", W.Profile_GameLook, W.Profile_GameLook_Tip), reset);
+        panel.appendChild(row);
+
+        var line = el("div", "pr-look-line", null, panel);
+        var note = el("div", "pr-look-note", null, line);
+        note.setAttribute("aria-live", "polite");
+        var get = Kit.commandButton(src, button("pr-look-get", W.Profile_GameLook_GetPicture), obj, "GameLookGet_Click");
+        line.appendChild(get);
+        function shown() {
+            panel.hidden = obj.GameLookPanelVisible !== true;
+            line.hidden = obj.GameLookLineVisible !== true;
+            note.textContent = str(obj.GameLookStatusText);
+            get.hidden = obj.GameLookGetButtonVisible !== true;
+        }
+        shown();
+        src.watch(obj, ["GameLookPanelVisible", "GameLookLineVisible", "GameLookStatusText", "GameLookGetButtonVisible"], shown);
+        return panel;
+    }
+
+    // The body (33-114) in its order: the name, the game's look, then More
+    // with the polling rate under it.
     function dialogBody(v, Kit) {
         var obj = v.obj, src = v.src;
         var stack = h("div", "pr-dlg-stack");
@@ -1163,6 +1204,8 @@
         // The games the dialog opened with, which Save sends back
         // unchanged. Games That Load It is left out (see above).
         v.staged = (Array.isArray(obj.ExecutablePaths) ? obj.ExecutablePaths : []).filter(function (p) { return typeof p === "string"; });
+
+        stack.appendChild(gameLook(v, Kit));
 
         // More (85-87): it opens the polling rate under itself, as the box's
         // dialog has it, and nothing about it is kept.
@@ -1706,6 +1749,9 @@
         var save = button("ember-primary pr-dlg-button", W.Common_Save);
         save.addEventListener("click", function () { saveDialog(v); });
         v.foot.appendChild(save);
+        function saves() { save.disabled = obj.SaveButtonIsEnabled === false; }
+        saves();
+        v.src.watch(obj, "SaveButtonIsEnabled", saves);
 
         mountWindow(v);
         if (typeof obj.CustomPollingHz === "number" && isFinite(obj.CustomPollingHz) && v.number.boxNumber &&

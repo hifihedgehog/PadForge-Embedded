@@ -752,6 +752,29 @@
 /* DialogHead3 (Resources/Dialogs.xaml 140-146), 13 SemiBold in the
    secondary text, 12 over it and 8 under it, the Import dialog's heads. */
 .pr-dlg-head3 { margin: 12px 0 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; }
+/* GameLookPanel (ProfileDialog.xaml 61-77), 10 under the name's row. Its
+   line is a FlexLinePanel with its parts 10 apart, its lines 6 apart and
+   each 30 tall at the least: the note, DialogNote (Dialogs.xaml 147-151), 13
+   in the tertiary text and wrapping, then the button, DialogSmallQuietButton
+   (59-71): a QuietPlainButton with no edge and no fill at rest, in the
+   secondary text, 30 tall at the least with 10 at its sides. */
+.pr-look { margin-top: 10px; }
+.pr-look-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 30px; }
+.pr-look-note { min-width: 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.pr-dialog .ui-button.pr-look-get {
+    flex: none;
+    min-height: 30px;
+    padding: 0 10px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.pr-dialog .ui-button.pr-look-get:hover:not(:disabled) { background: var(--ButtonBackgroundPointerOver); }
+.pr-dialog .ui-button.pr-look-get:active:not(:hover):not(:disabled) { background: transparent; }
+.pr-dialog .ui-button.pr-look-get:hover:active:not(:disabled) { background: var(--ButtonBackgroundPressed); color: var(--ButtonForegroundPressed); }
+.pr-look[hidden], .pr-look-line[hidden], .pr-look-get[hidden] { display: none; }
 /* ProfileMore (ProfileDialog.xaml 85-113): DialogMoreRow (Dialogs.xaml
    538-585), 10 under what stands over it. Its line is DialogMoreToggle
    (510-535): 42 tall at the least with 12 at its sides, corners 8 inside
