@@ -4,7 +4,13 @@ HIDMaestro's profile data: the 2015 Steam Controller on its cable
 (28de:1102), the 2026 one on its cable (28de:1302), the Steam Deck's own
 controller (28de:1205) and an SInput pad (2e8a:10c6). A fifth file is the
 2026 pad on Bluetooth (28de:1303), for uhid-persona.c, with the cable's report
-descriptor, since no capture of the one it gives over Bluetooth is at hand.
+descriptor, since no capture of the one it gives over Bluetooth is at hand. A
+sixth is that pad's wireless adapter (28de:1304), for persona.c, with one of
+its slots and none of its other interfaces: SDL takes interfaces 2 to 5 of an
+adapter and calls a slot connected when a pad's report arrives on it
+(SDL_hidapi_steam_triton.c 457-461 and 532-538). Its report descriptor is the
+cable's as well. OpenPuck's copy of the adapter's own (puck_hid.cpp 51-87)
+holds one report more, the input report 47, and the same output reports.
 
 The three Valve profiles hold whole USB configurations, so their files go to
 persona.c (tools/usb-gadget) and give a device with the pad's own interface
@@ -94,6 +100,23 @@ def bluetooth(out, name, pad, product):
     write(out / name, "a stand-in for %s on Bluetooth, for uhid-persona.c only" % title, lines + ["bus bluetooth", "log whole"])
 
 
+def adapter(out, name, pad, product, slot):
+    title, device, lines = pad
+    device[10:12] = product.to_bytes(2, "little")
+    number = {"fs-config": 12, "hid": 1, "report": 1, "report-ids": 1, "input": 2}
+    kept = []
+    for line in lines:
+        words = line.split(" ")
+        if words[0] == "device":
+            words[1:] = spaced(device).split(" ")
+        elif words[0] in number:
+            assert words[number[words[0]]] in ("0", "00"), line[:40]
+            words[number[words[0]]] = "%02x" % slot if words[0] == "fs-config" else str(slot)
+        if words[0] != "feature":
+            kept.append(" ".join(words))
+    write(out / name, "a stand-in for %s on its wireless adapter, for persona.c only" % title, kept)
+
+
 def sinput(profiles, out):
     d = json.loads((profiles / "handheld-legend/sinput.json").read_text(encoding="utf-8"))
     vid, pid, version = int(d["vid"], 16), int(d["pid"], 16), d["versionNumber"]
@@ -124,6 +147,7 @@ def main():
     composite(profiles, out, "valve/steam-controller-composite.json", "steam-2015.persona", 64, (4, 4))
     pad = composite(profiles, out, "valve/steam-controller-2.json", "steam-2026.persona", 54, (1, 1))
     bluetooth(out, "steam-2026-bt.persona", pad, 0x1303)
+    adapter(out, "steam-2026-puck.persona", pad, 0x1304, 2)
     composite(profiles, out, "valve/steam-deck-composite.json", "steam-deck.persona", 64, (4, 4))
     sinput(profiles, out)
 
