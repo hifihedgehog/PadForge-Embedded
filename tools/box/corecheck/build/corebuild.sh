@@ -30,31 +30,10 @@ if ! git -C "$pf" merge-base --is-ancestor 04fa34486 HEAD 2> /dev/null &&
     echo "$pf lacks PadForge's palette lock fix 04fa34486"; exit 1
 fi
 mkdir -p "$work"
+# A published build starts from empty folders. MSBuild compiles nothing again
+# for other symbol settings, and payload.sh takes the whole out folder.
+[ -z "${RID:-}" ] || rm -rf "$work/out" "$model/obj" "$model/../corecheck/obj" "$model/../httplistener/obj"
 rm -rf "$work/model-extracts"
-# A program that ships names no folder of the machine that built it: the
-# compiler writes each of these as /_ in the assemblies and their symbol
-# files, which the lines of an exception in the log then name, and the symbol
-# files name no address for the sources. The compiler matches a folder as the
-# system writes it. BoxHttpListener.csproj adds the folder of .NET's source.
-# The commit stays out of the version strings: VERSIONS and About name it.
-# The build starts from nothing, since MSBuild compiles no project again for
-# a changed map and payload.sh takes the whole out folder.
-ship=()
-if [ -n "${RID:-}" ]; then
-    native() { if command -v cygpath > /dev/null; then cygpath -aw "$1"; else (cd "$1" && pwd); fi; }
-    {
-        echo '<Project>'
-        echo '  <PropertyGroup>'
-        echo "    <PathMap>$(native "$work")=/_/build,$(native "$pf")=/_/PadForge,$(native "$model/../../..")=/_</PathMap>"
-        echo '    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>'
-        echo '    <EnableSourceLink>false</EnableSourceLink>'
-        echo '    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>'
-        echo '  </PropertyGroup>'
-        echo '</Project>'
-    } > "$work/paths.props"
-    ship=(-p:DirectoryBuildPropsPath="$work/paths.props")
-    rm -rf "$work/out" "$model/obj" "$model/../corecheck/obj" "$model/../httplistener/obj"
-fi
 python -I -B "$model/extract.py" "$pf" "$model/extracts.txt" "$work/model-extracts" > "$work/extract.log" || { echo "extract failed"; cat "$work/extract.log"; exit 1; }
 python -I -B "$model/lines.py" "$pf" ac1b8cc8a "$model/lines.json" "$work/model-extracts" > "$work/lines.log" || { echo "lines failed"; tail "$work/lines.log"; exit 1; }
 python -I -B "$model/baseline.py" "$pf" "$work/model-extracts" > "$work/baseline.log" || { echo "baseline failed"; cat "$work/baseline.log"; exit 1; }
@@ -70,7 +49,7 @@ python -I -B "$model/baseline.py" "$pf" "$work/model-extracts" > "$work/baseline
 dotnet "${verb[@]}" "$model/../corecheck/CoreCheck.csproj" -c Release -nologo -v q --configfile "$model/nuget.config" \
     -p:HMCoreDll="$C/dll/HIDMaestro.Core.dll" -p:PfEngineDll="$C/dll/PadForge.Engine.dll" \
     -p:ModelClosureProps="$work/model-closure.props" -p:ModelExtractDir="$work/model-extracts" \
-    -p:PadForgeRoot="$pf" "${stamp[@]}" "${voice[@]}" "${ship[@]}" -o "$work/out" > "$log" 2>&1
+    -p:PadForgeRoot="$pf" "${stamp[@]}" "${voice[@]}" -o "$work/out" > "$log" 2>&1
 rc=$?
 echo "exit $rc, errors $(grep -c ' error ' "$log"), unique $(grep ' error ' "$log" | sort -u | wc -l)"
 exit $rc

@@ -30,9 +30,6 @@
          this one and name it here. -->
     <DotnetTag>v10.0.16</DotnetTag>
     <DotnetSource>$(REFERENCES)/dotnet-dotnet-$(DotnetTag)</DotnetSource>
-    <!-- A build that ships names this folder as it names its others
-         (corecheck/build/corebuild.sh). -->
-    <PathMap Condition="'$(PathMap)' != ''">$(PathMap),$([System.IO.Path]::GetFullPath('$(DotnetSource)'))=/_/dotnet</PathMap>
     <Listener>$(DotnetSource)/src/runtime/src/libraries/System.Net.HttpListener/src</Listener>
     <Common>$(DotnetSource)/src/runtime/src/libraries/Common/src</Common>
   </PropertyGroup>

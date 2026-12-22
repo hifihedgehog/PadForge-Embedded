@@ -18,12 +18,6 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <DebugType>embedded</DebugType>
-    <!-- The symbols inside the assembly name its sources by their place in
-         the archive, never by the folder of the machine that built it. -->
-    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))=/_/PadForge</PathMap>
-    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
-    <EnableSourceLink>false</EnableSourceLink>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />

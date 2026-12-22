@@ -20,12 +20,6 @@
     <!-- Windows-only calls stay in the assembly and are never reached on
          the box, so the platform analyzer's warnings are noise here. -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
-    <!-- The assembly names its sources by their place in the archive, never
-         by the folder of the machine that built it. -->
-    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))=/_/HIDMaestro</PathMap>
-    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
-    <EnableSourceLink>false</EnableSourceLink>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="BoxBridge" />
