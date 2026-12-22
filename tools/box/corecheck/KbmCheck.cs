@@ -1,0 +1,404 @@
+// CoreCheck --kbm SDL_LIBRARY: what a Keyboard + Mouse slot with nothing
+// picked presents (model/KbmDefaults.cs), on a stand-in port. The pad is a
+// joystick of SDL's own (SDL_AttachVirtualJoystick, as PadForge's
+// SpaceMouseService.cs 479-491 makes one), so the run needs no input device
+// and no USB port, and nothing it presses reaches a console: the stand-in
+// reads the devices' reports off their sockets and drops them.
+//
+// It makes the slot as Add a Controller does, and reads the devices the box
+// plugs in, their endpoints, the words and rows the page shows, and the
+// saved picks. A button mapped to Left Shift and a stick on the pointer must
+// show in the reports. Then the slot drives one half alone, then both with
+// one half picked, then the default again. Last, which slots a default slot
+// cannot share the port with (BoxGadget.Refusal). It deletes PadForge.xml
+// beside the program at its start and its end. Returns 0 when all of it
+// holds, else 7.
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Globalization;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using PadForge.Common.Input;
+using PadForge.Engine;
+using PadForge.Engine.Data;
+using PadForge.Resources.Strings;
+using PadForge.ViewModels;
+using SDL3;
+
+static class KbmCheck
+{
+    const ushort PadVendor = 0x1209, PadProduct = 0x0002;
+    const string Keyboard = "03f0:354a", Mouse = "1af3:0001";
+
+    static int s_failed;
+
+    static void Expect(string what, bool holds, string saw)
+    {
+        if (!holds) s_failed++;
+        Console.WriteLine((holds ? "PASS " : "FAIL ") + what + ": " + saw + " at " + CoreCheck.Now());
+    }
+
+    internal static int Run(string[] args)
+    {
+        if (args.Length < 2)
+        {
+            Console.WriteLine("usage: CoreCheck --kbm SDL_LIBRARY");
+            return 2;
+        }
+        string sdl = Path.GetFullPath(args[1]);
+        string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
+        string settingsFile = Path.Combine(AppContext.BaseDirectory, "PadForge.xml");
+        if (File.Exists(settingsFile)) File.Delete(settingsFile);
+        BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine, _ => { });
+        var port = new KbmPort();
+        var core = new BoxModel.BoxCore(() => port, AppContext.BaseDirectory);
+        try
+        {
+            core.Create();
+            core.Initialize();
+            core.Pump(TimeSpan.FromSeconds(1));
+            core.Start();
+            core.Pump(TimeSpan.FromSeconds(2));
+            Check(core, port);
+        }
+        catch (Exception e)
+        {
+            Expect("the run", false, e.GetType().FullName + ": " + e.Message + "\n" + e.StackTrace);
+        }
+        finally
+        {
+            core.Input.Stop();
+            if (File.Exists(settingsFile)) File.Delete(settingsFile);
+        }
+        Console.WriteLine("RESULT " + (s_failed == 0 ? "all of it holds" : s_failed + " did not hold"));
+        return s_failed == 0 ? 0 : 7;
+    }
+
+    static void Check(BoxModel.BoxCore core, KbmPort port)
+    {
+        IntPtr name = Marshal.StringToCoTaskMemUTF8("Check Pad");
+        var desc = new SDL.SDL_VirtualJoystickDesc
+        {
+            version = (uint)Marshal.SizeOf<SDL.SDL_VirtualJoystickDesc>(),
+            type = (ushort)SDL.SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD,
+            vendor_id = PadVendor,
+            product_id = PadProduct,
+            naxes = 6,
+            nbuttons = 15,
+            name = name,
+        };
+        uint id = SDL.SDL_AttachVirtualJoystick(ref desc);
+        IntPtr stick = id == 0 ? IntPtr.Zero : SDL.SDL_OpenJoystick(id);
+        if (stick == IntPtr.Zero)
+        {
+            Expect("SDL's virtual pad", false, "id " + id + ", " + SDL.SDL_GetError());
+            return;
+        }
+        UserDevice pad = null;
+        core.Pump(TimeSpan.FromSeconds(20), () => (pad = Pad(core.ViewModel)) != null);
+        Expect("the pad reaches the Devices list", pad != null, "id " + id);
+        if (pad == null) return;
+
+        // A new slot, nothing picked.
+        core.CreateController(VirtualControllerType.KeyboardMouse, pad.InstanceGuid);
+        int slot = -1;
+        var found = new UserSetting[16];
+        for (int i = SettingsManager.UserSettings.FindByInstanceGuid(pad.InstanceGuid, found) - 1; i >= 0; i--) slot = found[i].MapTo;
+        var vm = core.ViewModel.Pads[slot];
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length == 2);
+        core.Pump(TimeSpan.FromSeconds(5));
+        Expect("a new slot presents the two default models", port.Says() == Keyboard + " " + Mouse, port.Says());
+        Expect("each once, with none plugged out", port.Plugs == 2 && port.Unplugs == 0, port.Counts());
+        Expect("they take 2 IN and 1 OUT", port.Endpoints() == (2, 1), port.Endpoints().ToString());
+        Expect("the saved picks are empty", vm.KbmConfig.KeyboardDevice == "" && vm.KbmConfig.MouseDevice == "",
+            "[" + vm.KbmConfig.KeyboardDevice + "] [" + vm.KbmConfig.MouseDevice + "]");
+
+        // What the page shows.
+        Expect("the keyboard's chips", string.Join(", ", vm.KbmKeyboardCapabilities) == string.Format(Strings.Instance.Pad_Kbm_Caps_KeysAtOnce_Format, 6)
+            + ", " + Strings.Instance.Pad_Kbm_Caps_LockLights, string.Join(", ", vm.KbmKeyboardCapabilities));
+        Expect("the mouse's chips", string.Join(", ", vm.KbmMouseCapabilities) == string.Format(Strings.Instance.Pad_Kbm_Caps_Buttons_Format, 5)
+            + ", " + Strings.Instance.Pad_Kbm_Caps_Wheel, string.Join(", ", vm.KbmMouseCapabilities));
+        var hidden = vm.KbmRowsLeftOut;
+        Expect("the rows left out are what the models cannot send", hidden.Count > 0 && hidden.Contains("KbmScrollH")
+            && hidden.Contains("KbmKeyAD") && !hidden.Any(t => t.StartsWith("KbmMBtn") || t.StartsWith("KbmMouse") || t == "KbmScroll" || t == "KbmKeyA0"),
+            hidden.Count + " of " + vm.Mappings.Count + ": " + string.Join(" ", hidden));
+        foreach (string tag in new[] { "en", "de", "ja", "ar", "chk" })
+        {
+            var culture = CultureInfo.GetCultureInfo(tag);
+            Strings.ChangeCulture(culture);
+            string word = vm.KbmConfig.AvailableKeyboardDevices[0].Name, other = vm.KbmConfig.AvailableMouseDevices[0].Name;
+            string want = Strings.ResourceManager.GetString("Pad_Audio_OutputPath_Auto", culture);
+            Expect("the first choice reads PadForge's Default in " + tag, word == want && other == want && (tag != "en" || word == "Default"), word);
+        }
+        Strings.ChangeCulture(CultureInfo.GetCultureInfo("en"));
+        Expect("the pickers' tooltips", Strings.Instance.Pad_Kbm_Device_Keyboard_Tooltip.Contains("Default is a plain keyboard.")
+            && Strings.Instance.Pad_Kbm_Device_Mouse_Tooltip.Contains("Default is a plain mouse."), "the box's");
+
+        // A button on Left Shift and the left stick on the pointer.
+        Row(vm, "KbmKeyA0", "Button 0");
+        Row(vm, "KbmMouseX", "Axis 0");
+        Row(vm, "KbmMouseY", "Axis 1");
+        core.Pump(TimeSpan.FromSeconds(2));
+        port.Forget();
+        SDL.SDL_SetJoystickVirtualButton(stick, 0, true);
+        core.Pump(TimeSpan.FromSeconds(5), () => port.Shift(true));
+        bool down = port.Shift(true);
+        SDL.SDL_SetJoystickVirtualButton(stick, 0, false);
+        core.Pump(TimeSpan.FromSeconds(5), () => port.Shift(false));
+        Expect("the button types Left Shift and lets go", down && port.Shift(false), port.Last(Keyboard));
+        SDL.SDL_SetJoystickVirtualAxis(stick, 0, 32000);
+        core.Pump(TimeSpan.FromSeconds(1));
+        SDL.SDL_SetJoystickVirtualAxis(stick, 0, 0);
+        core.Pump(TimeSpan.FromMilliseconds(300));
+        var right = port.Moved();
+        SDL.SDL_SetJoystickVirtualAxis(stick, 1, 32000);
+        core.Pump(TimeSpan.FromSeconds(1));
+        SDL.SDL_SetJoystickVirtualAxis(stick, 1, 0);
+        core.Pump(TimeSpan.FromMilliseconds(300));
+        var both = port.Moved();
+        Expect("the stick moves the pointer", right.X > 0 && right.Y == 0 && Math.Abs(both.Y) > 0 && both.X == right.X,
+            "right " + right + ", then down " + both);
+
+        // One half alone, then a picked model beside a default one.
+        Turn(core, port, "the keyboard alone", () => vm.KbmSurfaces = "KeyboardOnly", Keyboard);
+        Expect("the mouse's rows are left out", vm.KbmRowsLeftOut.Contains("KbmMouseX") && !vm.KbmRowsLeftOut.Contains("KbmKeyA0"),
+            vm.KbmRowsLeftOut.Count + " rows");
+        Turn(core, port, "the mouse alone", () => vm.KbmSurfaces = "MouseOnly", Mouse);
+        Turn(core, port, "both again", () => vm.KbmSurfaces = KbmSlotConfig.DefaultSurfaces, Keyboard + " " + Mouse);
+        Turn(core, port, "a picked mouse beside the default keyboard", () => vm.KbmMouseDevice = "logitech-usb-optical-mouse", Keyboard + " 046d:c077");
+        Expect("the default keyboard's pick is still empty", vm.KbmConfig.KeyboardDevice == "", "[" + vm.KbmConfig.KeyboardDevice + "]");
+        Turn(core, port, "a picked keyboard beside the default mouse", () =>
+        {
+            vm.KbmMouseDevice = "";
+            vm.KbmKeyboardDevice = "microsoft-wired-keyboard-600";
+        }, "045e:0750 " + Mouse);
+        Turn(core, port, "the default again", () => vm.KbmKeyboardDevice = "", Keyboard + " " + Mouse);
+
+        // The saved file.
+        core.Settings.Save();
+        string xml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "PadForge.xml"));
+        Expect("the saved file names neither model", !xml.Contains(BoxModel.KbmDefaults.KeyboardId) && !xml.Contains(BoxModel.KbmDefaults.MouseId),
+            xml.Length + " characters");
+
+        // What shares the port with a default slot. The board's own port
+        // decides an Xbox pad's vendor interface by where it is plugged in
+        // (BoxGadget.OnLoopback), so that line is printed and not judged.
+        foreach (var type in new[] { VirtualControllerType.PlayStation, VirtualControllerType.Xbox })
+        {
+            port.Refused = null;
+            int plugs = port.Plugs;
+            core.CreateController(type, pad.InstanceGuid);
+            core.Pump(TimeSpan.FromSeconds(15), () => port.Refused != null || port.Plugs > plugs);
+            Console.WriteLine("SHARE a new " + type + " slot beside the default keyboard and mouse: "
+                + (port.Refused ?? (port.Plugs > plugs ? "joins them" : "asked for nothing")) + " at " + CoreCheck.Now());
+            Expect("the default slot keeps its two devices beside it", port.Says().StartsWith(Keyboard + " " + Mouse), port.Says());
+        }
+    }
+
+    static UserDevice Pad(MainViewModel vm)
+    {
+        var rows = vm.Devices.Devices.OfType<DeviceRowViewModel>().Select(r => r.InstanceGuid).ToHashSet();
+        lock (SettingsManager.UserDevices.SyncRoot)
+            return SettingsManager.UserDevices.Items.FirstOrDefault(d => d.IsOnline && d.VendorId == PadVendor && d.ProdId == PadProduct
+                && rows.Contains(d.InstanceGuid));
+    }
+
+    /// <summary>One row's source, as the page's picker writes it.</summary>
+    static void Row(PadViewModel vm, string target, string source)
+    {
+        var row = vm.Mappings.First(m => m.TargetSettingName == target);
+        string before = row.SourceDescriptor;
+        row.LoadDescriptor(source);
+        Console.WriteLine("ROW " + target + " [" + before + "] to [" + row.SourceDescriptor + "]");
+    }
+
+    /// <summary>A change to the slot, and the devices the port ends
+    /// with.</summary>
+    static void Turn(BoxModel.BoxCore core, KbmPort port, string what, Action change, string want)
+    {
+        change();
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Says() == want);
+        core.Pump(TimeSpan.FromSeconds(3));
+        Expect(what, port.Says() == want, port.Says() + ", " + port.Counts());
+    }
+}
+
+/// <summary>A stand-in for the box's port that takes seven devices, as
+/// BoxGadget does, and refuses what BoxGadget refuses. Each device is
+/// imported over its socket as the bridge imports it (CheckGadget.Import),
+/// configured, and its first interrupt IN endpoint read until the box ends
+/// the connection.</summary>
+sealed class KbmPort : BoxModel.IBoxGadget
+{
+    sealed class Plugged
+    {
+        public BoxModel.BoxDeviceInfo Device;
+        public string Ids;
+        public byte[] Last = Array.Empty<byte>();
+        public readonly List<byte[]> Reports = new();
+    }
+
+    readonly object _lock = new();
+    readonly SortedDictionary<int, Plugged> _ports = new();
+    public int Plugs, Unplugs;
+    public volatile string Refused;
+
+    public int Ports => 7;
+
+    public void Plug(int port, string socketPath, BoxModel.BoxDeviceInfo device)
+    {
+        var p = new Plugged { Device = device };
+        lock (_lock)
+        {
+            string refusal = BoxModel.BoxGadget.Refusal(device, _ports.Values.Select(v => v.Device).ToList());
+            if (refusal != null)
+            {
+                Refused = refusal;
+                // BoxGadget.Plug's own exception, whose constructor
+                // HIDMaestro keeps to itself (HMResourceInUseException.cs 32).
+                throw (Exception)typeof(HIDMaestro.HMResourceInUseException)
+                    .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single()
+                    .Invoke(new object[] { refusal, "the stand-in port", null });
+            }
+            _ports[port] = p;
+            Plugs++;
+        }
+        Console.WriteLine("PLUG port " + port + " " + device.ProfileId + " " + device.Kind + " bus id " + device.BusId + " at " + CoreCheck.Now());
+        new Thread(() => Import(port, socketPath, device.BusId, p)) { IsBackground = true, Name = "kbm-port" }.Start();
+    }
+
+    public void Unplug(int port)
+    {
+        lock (_lock)
+        {
+            if (!_ports.Remove(port)) return;
+            Unplugs++;
+        }
+        Console.WriteLine("UNPLUG port " + port + " at " + CoreCheck.Now());
+    }
+
+    /// <summary>The imported devices, in the order of their ports.</summary>
+    public string[] Live()
+    {
+        lock (_lock) return _ports.Values.Where(p => p.Ids != null).Select(p => p.Ids).ToArray();
+    }
+
+    public string Says() => string.Join(" ", Live());
+
+    public string Counts() => "plugs " + Plugs + ", unplugs " + Unplugs;
+
+    public List<BoxModel.BoxDeviceInfo> Devices()
+    {
+        lock (_lock) return _ports.Values.Select(p => p.Device).ToList();
+    }
+
+    public (int In, int Out) Endpoints()
+    {
+        int ins = 0, outs = 0;
+        foreach (var d in Devices())
+            for (int i = 0; i + 2 < d.Configuration.Length && d.Configuration[i] >= 2; i += d.Configuration[i])
+                if (d.Configuration[i + 1] == 5)
+                {
+                    if ((d.Configuration[i + 2] & 0x80) != 0) ins++;
+                    else outs++;
+                }
+        return (ins, outs);
+    }
+
+    /// <summary>Forgets the reports read so far.</summary>
+    public void Forget()
+    {
+        lock (_lock)
+            foreach (var p in _ports.Values) p.Reports.Clear();
+    }
+
+    List<byte[]> Reports(string ids)
+    {
+        lock (_lock) return _ports.Values.Where(p => p.Ids == ids).SelectMany(p => p.Reports).ToList();
+    }
+
+    /// <summary>Whether the keyboard has sent Left Shift held (its first
+    /// byte is the modifiers, Left Shift bit 1), or let go after it.</summary>
+    public bool Shift(bool held)
+    {
+        var r = Reports("03f0:354a").Select(b => b.Length == 8 && (b[0] & 0x02) != 0).ToList();
+        int at = r.IndexOf(true);
+        return held ? at >= 0 : at >= 0 && !r[^1];
+    }
+
+    public string Last(string ids)
+    {
+        var r = Reports(ids);
+        return r.Count + " reports: " + string.Join(" ", r.Take(4).Select(Convert.ToHexString)) + (r.Count > 4 ? " .. " + Convert.ToHexString(r[^1]) : "");
+    }
+
+    /// <summary>The pointer's movement since Forget: the mouse's report is
+    /// its buttons, X and Y in 16 bits and the wheel.</summary>
+    public (int X, int Y) Moved()
+    {
+        int x = 0, y = 0;
+        foreach (var b in Reports("1af3:0001").Where(b => b.Length >= 5))
+        {
+            x += BinaryPrimitives.ReadInt16LittleEndian(b.AsSpan(1));
+            y += BinaryPrimitives.ReadInt16LittleEndian(b.AsSpan(3));
+        }
+        return (x, y);
+    }
+
+    void Import(int port, string path, string busId, Plugged p)
+    {
+        try
+        {
+            using var s = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            s.Connect(new UnixDomainSocketEndPoint(path));
+            var req = new byte[8 + 32];
+            BinaryPrimitives.WriteUInt16BigEndian(req, 0x0111);
+            BinaryPrimitives.WriteUInt16BigEndian(req.AsSpan(2), 0x8003);
+            Encoding.ASCII.GetBytes(busId).CopyTo(req, 8);
+            CheckGadget.Send(s, req);
+            var rep = new byte[8 + 312];
+            CheckGadget.Read(s, rep.AsSpan(0, 8));
+            if (BinaryPrimitives.ReadUInt32BigEndian(rep.AsSpan(4)) != 0)
+            {
+                Console.WriteLine("IMPORT port " + port + " refused");
+                return;
+            }
+            CheckGadget.Read(s, rep.AsSpan(8));
+            var d = rep.AsMemory(8);
+            uint devid = BinaryPrimitives.ReadUInt32BigEndian(d.Span[288..]) << 16 | (BinaryPrimitives.ReadUInt32BigEndian(d.Span[292..]) & 0xffff);
+            string ids = BinaryPrimitives.ReadUInt16BigEndian(d.Span[300..]).ToString("x4") + ":" + BinaryPrimitives.ReadUInt16BigEndian(d.Span[302..]).ToString("x4");
+            uint seq = 1;
+            int ep = -1, size = 0, interval = 0;
+            var c = p.Device.Configuration;
+            for (int i = 0; i + 6 < c.Length && c[i] >= 2; i += c[i])
+                if (c[i + 1] == 5 && (c[i + 2] & 0x80) != 0 && (c[i + 3] & 3) == 3)
+                {
+                    ep = c[i + 2] & 0x0F;
+                    size = c[i + 4] | c[i + 5] << 8;
+                    interval = c[i + 6];
+                    break;
+                }
+            CheckGadget.Transfer(s, devid, ref seq, 0, false, new byte[] { 0x00, 0x09, c[5], 0x00, 0x00, 0x00, 0x00, 0x00 }, 0, 0);
+            Console.WriteLine("IMPORT port " + port + " " + ids + ", endpoint 0x8" + ep.ToString("x") + " at " + CoreCheck.Now());
+            lock (_lock) p.Ids = ids;
+            while (true)
+            {
+                var r = CheckGadget.Transfer(s, devid, ref seq, ep, true, null, size, interval);
+                if (r.Status != 0 || r.Data.Length == 0) continue;
+                lock (_lock) p.Reports.Add(r.Data);
+            }
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("ENDED port " + port + " at " + CoreCheck.Now());
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("PORT " + port + " " + e.GetType().Name + ": " + e.Message + " at " + CoreCheck.Now());
+        }
+        // The box ended the connection: this device is no longer there.
+        lock (_lock) p.Ids = null;
+    }
+}

@@ -54,6 +54,8 @@
 // plays sounds through
 // PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
+// --kbm checks what a Keyboard + Mouse slot with nothing picked presents, on a
+// stand-in port (KbmCheck.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -89,6 +91,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
         if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--kbm") return KbmCheck.Run(args);
         if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
         if (args.Length < 1)
         {
@@ -1457,13 +1460,13 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
         }
     }
 
-    readonly record struct Ret(uint Command, int Status, byte[] Data);
+    internal readonly record struct Ret(uint Command, int Status, byte[] Data);
 
     /// <summary>One CMD_SUBMIT laid out as submit lays it out
     /// (usbip-gadget.c 248-296), with no OUT data, and its RET_SUBMIT: the
     /// status at offset 20, the actual length at 24, then the IN
     /// data.</summary>
-    static Ret Transfer(Socket s, uint devid, ref uint seq, int ep, bool deviceToHost, byte[] setup, int length, int interval)
+    internal static Ret Transfer(Socket s, uint devid, ref uint seq, int ep, bool deviceToHost, byte[] setup, int length, int interval)
     {
         var h = new byte[48];
         BinaryPrimitives.WriteUInt32BigEndian(h, 1);
@@ -1488,12 +1491,12 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
         return new Ret(command, status, data);
     }
 
-    static void Send(Socket s, ReadOnlySpan<byte> b)
+    internal static void Send(Socket s, ReadOnlySpan<byte> b)
     {
         while (b.Length > 0) b = b[s.Send(b)..];
     }
 
-    static void Read(Socket s, Span<byte> b)
+    internal static void Read(Socket s, Span<byte> b)
     {
         while (b.Length > 0)
         {
