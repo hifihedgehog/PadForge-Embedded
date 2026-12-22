@@ -33,6 +33,11 @@ id=$1
 dev=/sys/bus/hid/devices/$id
 p=/sys/module/hid/parameters/ignore_special_drivers
 [ -e "$dev" ] || exit 0
+# One at a time, since the mark's switch is the kernel's one switch for every
+# device: two pads that arrive together would each turn it off under the
+# other, and the later one would be left with no driver.
+exec 9< "$0"
+flock -w 10 9
 if [ -e "$dev/driver" ]; then
     drv=$(basename "$(readlink -f "$dev/driver")")
     case "$drv" in playstation|wiimote) ;; *) exit 0 ;; esac
