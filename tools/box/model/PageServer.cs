@@ -81,8 +81,8 @@ public sealed class PageServer
     {
         public string Profile { get; set; }
         public string Code { get; set; }
-        /// <summary>True once the code has opened the page. Until then a
-        /// join on the setup view hands the code over (Join).</summary>
+        /// <summary>True once the code has opened the page. Until then every
+        /// join on the setup view hands the code over (HandsOver).</summary>
         public bool CodeUsed { get; set; }
         /// <summary>The language of the browser that first opened the page
         /// while none was picked in PadForge's settings, by its tag in
@@ -494,6 +494,9 @@ public sealed class PageServer
                 {
                     state = Str(a.RootElement, "state"),
                     error = Str(a.RootElement, "error"),
+                    // Whether a join's answer will carry the access code,
+                    // which the view tells its reader before the join.
+                    givesCode = HandsOver(a.RootElement),
                 }));
                 return;
             }
@@ -526,10 +529,9 @@ public sealed class PageServer
     /// helper, which answers before its access point closes, as wifi-connect
     /// answers its connect request (src/server.rs 182-203 at 8c0b37d). An
     /// accepted join's answer carries the address to open once the box is on
-    /// the chosen network, and the access code until the code has opened the
-    /// page once (Plan, item 4). A box that is set up and has reopened its
-    /// open setup network then gives no code to whoever joins it. The
-    /// password goes to the helper alone and into no log.</summary>
+    /// the chosen network, and the access code when
+    /// <see cref="HandsOver"/> says so. The password goes to the helper
+    /// alone and into no log.</summary>
     async Task Join(HttpListenerRequest req, HttpListenerResponse res)
     {
         if (string.IsNullOrEmpty(req.Headers[SetupHeader]))
@@ -595,10 +597,8 @@ public sealed class PageServer
             await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = false, error }));
             return;
         }
-        bool handOver;
-        lock (_saved) handOver = !_saved.CodeUsed;
         string page = $"http://{Environment.MachineName}.local:{_o.Port}/";
-        if (handOver)
+        if (HandsOver(a.RootElement))
         {
             _log("setup: the helper took a join, and its answer carried the access code");
             string code = _saved.Code;
@@ -606,8 +606,28 @@ public sealed class PageServer
                 JsonSerializer.Serialize(new { accepted = true, code, address = page + "?code=" + code }));
             return;
         }
-        _log("setup: the helper took a join, and its answer left out the access code, which has opened the page");
+        _log("setup: the helper took a join, and its answer left out the access code, since the code has opened the page "
+            + "and the box has had a network since it was switched on");
         await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, address = page }));
+    }
+
+    /// <summary>True when a join on the setup view hands the access code
+    /// over: while the code has never opened the page, or while the box has
+    /// had no network since it was switched on, as the helper's answer says
+    /// (had_network, setup_helper.py). Switching the box on takes a person
+    /// who stands at it, so a box carried to another network gives its code
+    /// to whoever sets it up there. A box that ran, lost its network and
+    /// opened its setup network keeps the code back, since a stranger with a
+    /// jammer can bring that about from outside. So does an answer without
+    /// the member, which a helper from before it gives.</summary>
+    bool HandsOver(JsonElement answer)
+    {
+        lock (_saved)
+        {
+            if (!_saved.CodeUsed) return true;
+        }
+        return answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("had_network", out var had)
+            && had.ValueKind == JsonValueKind.False;
     }
 
     /// <summary>Reads a request's body into <paramref name="body"/> and
