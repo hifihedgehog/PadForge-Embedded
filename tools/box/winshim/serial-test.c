@@ -157,6 +157,14 @@ static HANDLE open_com(const char *com)
 
 #define BAD ((HANDLE)(intptr_t)-1)
 
+/* Pulls a port out a tenth of a second from now, by closing its master. */
+static void *pull(void *master)
+{
+    usleep(100000);
+    close((int)(intptr_t)master);
+    return NULL;
+}
+
 int main(void)
 {
     if (system("rm -rf serial-test.d && mkdir -p serial-test.d/dev") != 0)
@@ -291,6 +299,30 @@ int main(void)
     check(!ClearCommError(h, &errors, NULL), "and ClearCommError (%d)", errno);
     close((int)(intptr_t)h);
     check(!ReadFile(h, buffer, 8, &count, NULL) && errno == ERROR_INVALID_HANDLE, "a closed handle is no port");
+
+    /* A port pulled out while a call waits on it. */
+    static uint8_t much[1 << 20];
+    DWORD slow[5] = { 0, 0, 5000, 0, 5000 };
+    for (int writes = 0; writes < 2; writes++) {
+        pthread_t thread;
+        unlink(DEV_FOLDER "/ttyACM1");
+        master = terminal("ttyACM1");
+        h = open_com(leo->com);
+        SetCommTimeouts(h, slow);
+        if (!writes && write(master, "abc", 3) != 3)
+            return 2;
+        count = 99;
+        start = mono_ns();
+        pthread_create(&thread, NULL, pull, (void *)(intptr_t)master);
+        ok = writes ? WriteFile(h, much, sizeof much, &count, NULL) : ReadFile(h, buffer, 8, &count, NULL);
+        int error = errno;
+        took = (mono_ns() - start) / 1000000;
+        pthread_join(thread, NULL);
+        check(!ok && !count && error == ERROR_DEVICE_NOT_CONNECTED && took >= 90 && took < 1000,
+              "a %s that waits ends when the port is pulled out (%d, %d ms)", writes ? "write" : "read", error,
+              (int)took);
+        close((int)(intptr_t)h);
+    }
     if (system("rm -rf serial-test.d") != 0)
         return 2;
     printf("%d checks, %d failed\n", checks, failures);
