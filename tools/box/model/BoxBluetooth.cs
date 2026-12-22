@@ -72,45 +72,47 @@ public sealed class BluetoothRoot : ObservableObject
 /// Windows draws that part. The page shows these, and PadForge's own where
 /// the two share a part: Controller Family, Found Controllers, Pair, the
 /// paired line and the missing radio's line (WiiPair_*), and Cancel and
-/// Remove (Common_*). The two questions a device raises are in the
-/// interface's language (PlatformWords.cs), and the rest is English
-/// alone.</summary>
+/// Remove (Common_*), Unnamed device, Allow and Reject. All are in the
+/// interface's language, the box's own from its word list
+/// (PlatformWords.cs).</summary>
 public sealed class BluetoothWords : ObservableObject
 {
     /// <summary>Follows the interface's language. Strings holds this weakly
     /// (Strings.Designer.cs 46, 71), and the page's root holds it.</summary>
     public BluetoothWords() => Strings.CultureChanged += Reword;
 
-    void Reword()
-    {
-        OnPropertyChanged(nameof(AuthorizeTitleFormat));
-        OnPropertyChanged(nameof(ServiceTitleFormat));
-    }
+    // Every text changes with the language, and an empty name says so.
+    void Reword() => OnPropertyChanged("");
+
+    static string Of(string name) => Strings.Get("Box_Bluetooth_" + name);
 
     /// <summary>The family in the dialog's Controller Family list.</summary>
-    public string Family => "Bluetooth Controller";
-    public string Title => "Pair a Bluetooth Controller";
-    public string Instructions => "Put the controller in pairing mode. Once it shows under Found Controllers, pick it and press Pair.";
-    public string Searching => "Looking for controllers.";
-    public string NothingYet => "No controllers found yet. Make sure the controller is in pairing mode.";
-    public string PairingFormat => "Pairing {0}\u2026";
-    public string ConnectingFormat => "Connecting {0}\u2026";
-    public string FailedFormat => "{0} did not pair. Put it in pairing mode again and press Pair.";
-    public string NotConnectedFormat => "Paired {0}, but it did not connect. Turn it off and on again to connect it.";
-    public string PairedHead => "Paired Controllers";
-    /// <summary>The name a request gives a device that has sent none.</summary>
-    public string Unnamed => "this device";
-    public string ConfirmTitleFormat => "Pair with {0}?";
-    public string ConfirmLine => "Check that the device shows the same code.";
-    public string PinTitleFormat => "Type the PIN for {0}";
-    public string PinLine => "Its manual gives the PIN. Many use 0000.";
-    public string PasskeyTitleFormat => "Type the code {0} shows";
-    public string ShowTitleFormat => "Type this code on {0}";
-    public string ShowLine => "Type it on the device, then press Enter there.";
-    public string AuthorizeTitleFormat => Strings.Get("Box_Bluetooth_PairAsk_Format");
-    public string ServiceTitleFormat => Strings.Get("Box_Bluetooth_ConnectAsk_Format");
-    public string Allow => "Allow";
-    public string Reject => "Reject";
+    public string Family => Of("Family");
+    public string Title => Of("Title");
+    public string Instructions => Of("Instructions");
+    public string Searching => Of("Searching");
+    public string NothingYet => Of("NothingYet");
+    public string PairingFormat => Of("Pairing_Format");
+    public string ConnectingFormat => Of("Connecting_Format");
+    public string FailedFormat => Of("Failed_Format");
+    public string NotConnectedFormat => Of("NotConnected_Format");
+    public string PairedHead => Of("PairedHead");
+    /// <summary>The name a device that has sent none goes by, PadForge's
+    /// own (Strings.resx, Answer_Device_Unnamed).</summary>
+    public string Unnamed => Strings.Get("Answer_Device_Unnamed");
+    public string ConfirmTitleFormat => Of("Confirm_Format");
+    public string ConfirmLine => Of("ConfirmLine");
+    public string PinTitleFormat => Of("Pin_Format");
+    public string PinLine => Of("PinLine");
+    public string PasskeyTitleFormat => Of("Passkey_Format");
+    public string ShowTitleFormat => Of("Show_Format");
+    public string ShowLine => Of("ShowLine");
+    public string AuthorizeTitleFormat => Of("PairAsk_Format");
+    public string ServiceTitleFormat => Of("ConnectAsk_Format");
+    /// <summary>The two answers, PadForge's own words for them
+    /// (Automation_Request_Allow and RemoteLink_Reject).</summary>
+    public string Allow => Strings.Get("Automation_Request_Allow");
+    public string Reject => Strings.Get("RemoteLink_Reject");
 }
 
 /// <summary>A device BlueZ holds (Device1). Its object path stays on the

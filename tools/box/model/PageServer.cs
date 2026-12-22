@@ -178,7 +178,7 @@ public sealed class PageServer
             }
             if (TooManyFailures())
             {
-                await Text(res, 429, "text/plain", "Too many tries. Wait a minute.");
+                await Text(res, 429, "text/plain", PageLanguage.Word("Box_TooManyTries", Language(req)));
                 return;
             }
             if (!Admitted(req, res))
