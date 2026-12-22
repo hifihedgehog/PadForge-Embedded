@@ -307,6 +307,36 @@ static class MidiCheck
         player.Play("90 48 64");
         Want("a note is heard again", Until(() => Note(second, 72)));
 
+        // The same, with the box behind on its reading: the device comes back
+        // under the same client number and is opened before the box has read
+        // that it left. A message of another device holds the reader.
+        using (var busy = new Player("Check Busy"))
+        using (var held = new ManualResetEventSlim())
+        using (var go = new ManualResetEventSlim())
+        {
+            string busyId = null;
+            Until(() => (busyId = backend.EnumerateNormalEndpoints().Find(e => e.Name == "Check Busy").Id) != null);
+            var block = session.CreateConnection(busyId, (_, _) => { held.Set(); go.Wait(5000); });
+            block.Open();
+            busy.Play("90 3C 64");
+            Want("the reader is held", held.Wait(2000));
+            player.Dispose();
+            player = new Player(Name);
+            third.Detach();
+            third.Disconnect();
+            var early = session.CreateConnection(id, second.OnUmp);
+            Want("it opens before its leaving is read", early.Open());
+            go.Set();
+            Want("it goes off the list once its leaving is read", Until(() => !Ids().Contains(id)));
+            early.Detach();
+            early.Disconnect();
+            Want("it opens after that", session.CreateConnection(id, second.OnUmp).Open());
+            player.Play("90 4A 64");
+            Want("a note is heard after that", Until(() => Note(second, 74)));
+            block.Disconnect();
+        }
+        Until(() => !backend.EnumerateNormalEndpoints().Exists(e => e.Name == "Check Busy"));
+
         // A port nobody may connect to, and one that only plays.
         using (var closed = new Player("Check Closed", BoxMidiInput.CapNoExport))
             Want("a port not open to others is not listed", !backend.EnumerateNormalEndpoints().Exists(e => e.Name == "Check Closed"));

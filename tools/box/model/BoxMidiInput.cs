@@ -417,13 +417,18 @@ namespace BoxModel
         }
 
         /// <summary>Takes a connection off its client, and the box's
-        /// subscriptions to that client with the last one.</summary>
+        /// subscriptions to that client with the last one. A lost connection
+        /// gives them back too. When the box reads late that a client left,
+        /// its number can already be the next client's, whose connection then
+        /// counts as lost while the kernel still holds its subscriptions, and
+        /// it refuses a second one to the same port (seq_ports.c
+        /// 503-508).</summary>
         private void Drop(Connection connection)
         {
             _connections.Remove(connection);
             Route(connection.Client);
             if (_connections.Exists(c => c.Client == connection.Client && !c.Lost)) return;
-            if (_ports.Remove(connection.Client, out var held) && !connection.Lost && _seq != IntPtr.Zero)
+            if (_ports.Remove(connection.Client, out var held) && _seq != IntPtr.Zero)
                 foreach (int port in held) snd_seq_disconnect_from(_seq, _port, connection.Client, port);
         }
 
@@ -573,8 +578,10 @@ namespace BoxModel
                     if (err == -ENOSPC)
                     {
                         // The kernel dropped what was waiting
-                        // (seq_clientmgr.c 410-415).
+                        // (seq_clientmgr.c 410-415), which may have said that
+                        // a device came or went.
                         if (overruns++ % 100 == 0) SdlDiagLog.WriteLine("MIDIINPUT messages came faster than the box read them, " + overruns + " times");
+                        _changed?.Invoke();
                         continue;
                     }
                     if (err == -EINTR || err == -EINVAL) continue;
