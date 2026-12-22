@@ -79,9 +79,12 @@
         });
         return held;
     }
-    // Watches the picked device over two rounds of the stand-in's. Every
-    // control it works shows alone, each is let go, and no other shows.
+    // Watches the picked device over two rounds of the stand-in's, from a
+    // moment at which nothing shows, since the frame of a new pick can still
+    // draw the row before it. Every control it works shows alone, each is
+    // let go, and no other shows.
     async function watch(vm, card, wanted, what) {
+        await B.waitFor(function () { return !sent(vm).length && !drawn(card).length; }, 4000, what + " at rest");
         var box = {}, page = {}, rest = 0, end = performance.now() + 9500;
         while (performance.now() < end) {
             var now = sent(vm), here = drawn(card);
