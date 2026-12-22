@@ -223,24 +223,47 @@ namespace BoxModel
                     // A relayout still waiting was asked for this device.
                     _wanted.Remove(port);
                 }
-                Report("disconnect");
-                StopBridge();
-                string failure = null;
+                StartLeft();
+            }
+        }
+
+        /// <summary>Unplugs the box's own keyboard and mouse together (BoxInput),
+        /// so the devices left start again once.</summary>
+        internal void UnplugPair()
+        {
+            lock (_ops)
+            {
                 lock (_lock)
                 {
-                    if (_plugs.Count == 0) return;
-                    _generation++;
-                    try
-                    {
-                        StartLocked();
-                    }
-                    catch (Exception e)
-                    {
-                        failure = "box-gadget: the bridge could not start: " + e.Message;
-                    }
+                    var pair = _plugs.Where(p => p.Value.Device.Yields).Select(p => p.Key).ToList();
+                    if (pair.Count == 0) return;
+                    foreach (int port in pair) _plugs.Remove(port);
                 }
-                if (failure != null) _line(failure);
+                StartLeft();
             }
+        }
+
+        /// <summary>The bridge stopped, and started again with the devices
+        /// left. Under _ops.</summary>
+        private void StartLeft()
+        {
+            Report("disconnect");
+            StopBridge();
+            string failure = null;
+            lock (_lock)
+            {
+                if (_plugs.Count == 0) return;
+                _generation++;
+                try
+                {
+                    StartLocked();
+                }
+                catch (Exception e)
+                {
+                    failure = "box-gadget: the bridge could not start: " + e.Message;
+                }
+            }
+            if (failure != null) _line(failure);
         }
 
         /// <summary>Why <paramref name="device"/> cannot share the port with

@@ -204,9 +204,9 @@ namespace BoxModel
     internal sealed class BoxTyping : IDisposable
     {
         // KEYEVENTF_EXTENDEDKEY, KEYUP and UNICODE, as Step 4b sends them
-        // (InputManager.Step4b.EvaluateMacros.cs 8131-8134).
+        // (InputManager.Step4b.EvaluateMacros.cs 8132-8134).
         private const uint Extended = 0x0001, KeyUp = 0x0002, Unicode = 0x0004;
-        // MOUSEEVENTF_MOVE to HWHEEL (winuser.h).
+        // MOUSEEVENTF_MOVE to HWHEEL (7513-7523).
         private const uint Move = 0x0001, LeftDown = 0x0002, LeftUp = 0x0004, RightDown = 0x0008, RightUp = 0x0010,
             MiddleDown = 0x0020, MiddleUp = 0x0040, XDown = 0x0080, XUp = 0x0100, Wheel = 0x0800, Tilt = 0x1000;
         private const int WheelDelta = 120;
@@ -224,6 +224,10 @@ namespace BoxModel
         // millisecond, so a click goes out this long after the key before it.
         private const double TurnMs = 3;
 
+        // What LetGoNow gives the senders and the computer for the last
+        // reports.
+        private const int ReadMs = 20;
+
         private readonly record struct Item(InputManager.InjectedEvent Event, bool Orphans);
 
         private readonly WatchedSink _keys, _moves;
@@ -234,6 +238,7 @@ namespace BoxModel
         private readonly Action<string> _line;
         private readonly Thread _thread;
         private readonly AutoResetEvent _wake = new(false);
+        private readonly ManualResetEventSlim _rested = new(false);
         private readonly object _gate = new();
 
         // Under _gate: what waits for the thread, and how many buttons and
@@ -307,10 +312,20 @@ namespace BoxModel
             _wake.Set();
         }
 
+        /// <summary>Lets go of everything while the devices are still on the
+        /// port, and gives the computer the time to read it.</summary>
+        public void LetGoNow()
+        {
+            _rested.Reset();
+            LetGo();
+            _rested.Wait(StallMs);
+            Thread.Sleep(ReadMs);
+        }
+
         /// <summary>A slot went or the profile changed. A macro cut off in the
         /// middle of a timed press leaves its key down until the engine idles
         /// (ReleasePendingPress, InputManager.Step4b.EvaluateMacros.cs
-        /// 1881-1916), so everything PadForge does not still hold is let go,
+        /// 1879-1914), so everything PadForge does not still hold is let go,
         /// after what was sent before.</summary>
         public void LetGoOfOrphans()
         {
@@ -367,6 +382,7 @@ namespace BoxModel
             _buttons = 0;
             _keyboard.ReleaseAll();
             _mouse.SetButtons(0, KbmCause.AllOwn);
+            _rested.Set();
         }
 
         private void Handle(in Item item)
@@ -884,8 +900,16 @@ namespace BoxModel
             if (typing != null) Task.Run(() => End(typing, context));
         }
 
+        /// <summary>Lets go of everything, takes both devices off the port in
+        /// one start of the bridge, then ends them.</summary>
         private static void End(BoxTyping typing, HMContext context)
         {
+            try
+            {
+                typing?.LetGoNow();
+                (BoxPorts.Gadget as BoxGadget)?.UnplugPair();
+            }
+            catch { }
             try { typing?.Dispose(); } catch { }
             try { context?.Dispose(); } catch { }
         }
