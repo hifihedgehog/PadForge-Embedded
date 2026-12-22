@@ -1667,14 +1667,13 @@ EXPORT BOOL GetCursorPos(POINT *point)
    TranslateMessage translates nothing, since the box posts no WM_KEYDOWN,
    and DefWindowProcW returns 0.
 
-   Raw Input lists keyboards and mice only. A Consumer Control collection, a
-   touchpad, a pen or a touchscreen needs a HID collection's preparsed data
-   (RIM_TYPEHID), which evdev does not give, so none is listed and the
-   touchpad and tablet readers find nothing. No WM_INPUT_DEVICE_CHANGE is
-   sent: Wine sends it only for a usage registered with RIDEV_DEVNOTIFY
-   (rawinput.c 603-625 and 648, queue.c 2138), the Engine registers its
-   keyboards and mice without it, and no HID collection is listed for the
-   usages that carry it. The Engine reads the lists in full on its first
+   Raw Input lists the keyboards and mice from evdev and the other HID
+   collections, media keys, precision touchpads and pens among them, from
+   hidraw ("Raw Input: the HID collections", below).
+   WM_INPUT_DEVICE_CHANGE goes to a usage registered with RIDEV_DEVNOTIFY,
+   as Wine sends it (rawinput.c 603-625 and 648, queue.c 2138). The Engine
+   registers its keyboards and mice without it and those HID collections
+   with it. The Engine reads the lists in full on its first
    pass and after each device change its main window hears, and otherwise
    reads the handles every 15 s and the lists again when those moved
    (InputManager.Step1.UpdateDevices.cs 128-150, 179-215 and 555-571,
@@ -1687,6 +1686,7 @@ EXPORT BOOL GetCursorPos(POINT *point)
    box grabs its keyboards and mice (SetWindowsHookExW). */
 
 #define WM_QUIT 0x0012u
+#define WM_INPUT_DEVICE_CHANGE 0x00FEu
 #define WM_INPUT 0x00FFu
 #define WM_KEYDOWN 0x0100u
 #define WM_KEYUP 0x0101u
@@ -1719,9 +1719,13 @@ EXPORT BOOL GetCursorPos(POINT *point)
 #define HWND_MESSAGE ((HANDLE)(intptr_t)-3)
 #define RIM_TYPEMOUSE 0u
 #define RIM_TYPEKEYBOARD 1u
+#define RIM_TYPEHID 2u
 #define RIM_INPUTSINK 1
 #define RIDEV_REMOVE 0x1u
 #define RIDEV_INPUTSINK 0x100u
+#define RIDEV_DEVNOTIFY 0x2000u
+#define GIDC_ARRIVAL 1
+#define GIDC_REMOVAL 2
 #define RID_INPUT 0x10000003u
 #define RID_HEADER 0x10000005u
 #define RIDI_PREPARSEDDATA 0x20000005u
@@ -1841,6 +1845,11 @@ typedef struct
             uint32_t dwType, dwSubType, dwKeyboardMode, dwNumberOfFunctionKeys, dwNumberOfIndicators,
                 dwNumberOfKeysTotal;
         } keyboard;
+        struct
+        {
+            uint32_t dwVendorId, dwProductId, dwVersionNumber;
+            uint16_t usUsagePage, usUsage;
+        } hid;
     } u;
 } RID_DEVICE_INFO;
 
@@ -1898,6 +1907,8 @@ struct record
         RAWKEYBOARD keyboard;
         RAWMOUSE mouse;
     } data;
+    uint32_t hid_size; /* a RIM_TYPEHID record's report, which follows */
+    uint8_t hid[];
 };
 
 struct qmsg
@@ -1995,6 +2006,16 @@ static struct window *windows;
 static struct queue *queues;
 static struct notice *notices;
 static struct node *nodes; /* in the order they were found */
+/* The hidraw nodes and their collections ("Raw Input: the HID
+   collections", below). */
+struct hidnode;
+struct rawhid;
+static struct hidnode *hidnodes;
+static struct rawhid *find_collection(HANDLE handle, struct hidnode **node);
+static uint32_t list_collections(RAWINPUTDEVICELIST *list, uint32_t at, uint32_t room);
+static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uint32_t have);
+static void announce_collections(const RAWINPUTDEVICE *registration);
+static int collection_node(const WCHAR *path, char *node, size_t size);
 static uintptr_t next_hwnd = 0x100010;
 static uintptr_t next_device = 0x10001;
 static uint64_t next_node = 1;
@@ -2819,24 +2840,32 @@ EXPORT BOOL RegisterRawInputDevices(const RAWINPUTDEVICE *devices, uint32_t coun
             errno = ERROR_NOT_ENOUGH_MEMORY;
             return 0;
         }
+        if (devices[i].dwFlags & RIDEV_DEVNOTIFY)
+            announce_collections(&devices[i]);
     }
+    /* The reader opens the hidraw nodes a registration reads (sync_hid). */
+    wake_reader();
     pthread_mutex_unlock(&ui);
     errno = 0;
     return 1;
 }
 
-/* Caller holds ui. Posts the record to the window that usage 6 (keyboard)
-   or 2 (mouse) of page 1 is registered to with RIDEV_INPUTSINK, or frees
-   it. */
-static void deliver(struct record *r, uint16_t usage)
+/* Caller holds ui. The registration of a usage, or NULL. */
+static const RAWINPUTDEVICE *registered(uint16_t page, uint16_t usage)
 {
-    struct window *w = NULL;
     for (unsigned i = 0; i < registration_count; i++)
-        if (registrations[i].usUsagePage == 1 && registrations[i].usUsage == usage) {
-            if (registrations[i].dwFlags & RIDEV_INPUTSINK)
-                w = find_window(registrations[i].hwndTarget);
-            break;
-        }
+        if (registrations[i].usUsagePage == page && registrations[i].usUsage == usage)
+            return &registrations[i];
+    return NULL;
+}
+
+/* Caller holds ui. Posts the record to the window its usage, 6 (keyboard)
+   or 2 (mouse) of page 1 or a HID collection's, is registered to with
+   RIDEV_INPUTSINK, or frees it. */
+static void deliver(struct record *r, uint16_t page, uint16_t usage)
+{
+    const RAWINPUTDEVICE *to = registered(page, usage);
+    struct window *w = to && (to->dwFlags & RIDEV_INPUTSINK) ? find_window(to->hwndTarget) : NULL;
     if (!w) {
         free(r);
         return;
@@ -2852,7 +2881,9 @@ static void deliver(struct record *r, uint16_t usage)
    (rawinput.c 494-566): the header size must be RAWINPUTHEADER's, no buffer
    asks the size, and a short one fails with ERROR_INSUFFICIENT_BUFFER. The
    header's wParam is 0, as Wine's raw records carry it (queue.c 2000 and
-   2044). */
+   2044). A HID collection's body is a RAWHID: the size of one report, the
+   count, which is 1, and the report's bytes (rawinput.c 547-553,
+   dlls/hidclass.sys/device.c 219-295). */
 EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uint32_t *size, uint32_t header_size)
 {
     pthread_mutex_lock(&ui);
@@ -2867,7 +2898,10 @@ EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uin
     else if (!size)
         error = ERROR_NOACCESS;
     else {
-        uint32_t body = r->type == RIM_TYPEKEYBOARD ? sizeof(RAWKEYBOARD) : sizeof(RAWMOUSE);
+        uint32_t rawhid[2] = { r->hid_size, 1 };
+        uint32_t body = r->type == RIM_TYPEKEYBOARD ? sizeof(RAWKEYBOARD)
+                        : r->type == RIM_TYPEMOUSE  ? sizeof(RAWMOUSE)
+                                                    : (uint32_t)sizeof rawhid + r->hid_size;
         uint32_t want = sizeof(RAWINPUTHEADER) + (command == RID_INPUT ? body : 0);
         if (!data) {
             *size = want;
@@ -2876,8 +2910,12 @@ EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uin
         } else {
             RAWINPUTHEADER h = { r->type, sizeof(RAWINPUTHEADER) + body, r->device, 0 };
             memcpy(data, &h, sizeof h);
-            if (command == RID_INPUT)
+            if (command == RID_INPUT && r->type != RIM_TYPEHID) {
                 memcpy((uint8_t *)data + sizeof h, &r->data, body);
+            } else if (command == RID_INPUT) {
+                memcpy((uint8_t *)data + sizeof h, rawhid, sizeof rawhid);
+                memcpy((uint8_t *)data + sizeof h + sizeof rawhid, r->hid, r->hid_size);
+            }
             result = command == RID_INPUT ? h.dwSize : sizeof h;
         }
     }
@@ -2887,8 +2925,8 @@ EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uin
 }
 
 /* GetRawInputDeviceList, as Wine's (rawinput.c 327-371), with the mice
-   before the keyboards, the order Wine finds them in (rawinput.c
-   303-304). */
+   first, then the keyboards, then the other HID collections, the order Wine
+   finds them in (rawinput.c 303-305). */
 EXPORT uint32_t GetRawInputDeviceList(RAWINPUTDEVICELIST *list, uint32_t *count, uint32_t size)
 {
     if (size != sizeof(RAWINPUTDEVICELIST)) {
@@ -2912,6 +2950,7 @@ EXPORT uint32_t GetRawInputDeviceList(RAWINPUTDEVICELIST *list, uint32_t *count,
             }
             n++;
         }
+    n = list_collections(list, n, list ? *count : 0);
     pthread_mutex_unlock(&ui);
     if (!list) {
         *count = n;
@@ -2947,7 +2986,8 @@ static struct node *find_device(HANDLE handle, int *mouse)
 /* GetRawInputDeviceInfoW, as Wine's (rawinput.c 379-449): a name's length
    counts characters and its null, and the device information is Wine's for
    every keyboard and every mouse (rawinput.c 74-75). A keyboard or a mouse
-   has no preparsed data. */
+   has no preparsed data. Another HID collection has its ids and usage and
+   its preparsed data (collection_info). */
 EXPORT uint32_t GetRawInputDeviceInfoW(HANDLE handle, uint32_t command, void *data, uint32_t *size)
 {
     if (!size) {
@@ -2962,13 +3002,16 @@ EXPORT uint32_t GetRawInputDeviceInfoW(HANDLE handle, uint32_t command, void *da
     pthread_mutex_lock(&ui);
     int mouse = 0;
     struct node *d = find_device(handle, &mouse);
-    if (!d) {
+    int collection = !d && find_collection(handle, NULL);
+    if (!d && !collection) {
         pthread_mutex_unlock(&ui);
         errno = ERROR_INVALID_HANDLE;
         return (uint32_t)-1;
     }
     uint32_t have = *size, len = 0;
-    if (command == RIDI_DEVICENAME) {
+    if (collection) {
+        len = collection_info(handle, command, data, have);
+    } else if (command == RIDI_DEVICENAME) {
         const WCHAR *path = mouse ? d->mouse_path : d->keyboard_path;
         len = (uint32_t)wide_len(path) + 1;
         if (data && len <= have)
@@ -3026,7 +3069,8 @@ EXPORT int16_t GetAsyncKeyState(int key)
    shim's own (device_path, below), which only the node list maps back to a
    node. Writes /dev/input/ and the node's name for the keyboard or mouse
    whose path, as GetRawInputDeviceInfoW gives it, equals PATH, found as
-   open_device_path finds it. Returns the length written without its null,
+   open_device_path finds it, or the hidraw node of another HID collection.
+   Returns the length written without its null,
    or 0 when no node has the path (ERROR_FILE_NOT_FOUND) or the name does
    not fit (ERROR_INSUFFICIENT_BUFFER, with nothing written). Windows has no
    such call. */
@@ -3042,6 +3086,8 @@ EXPORT DWORD BoxRawInputNode(const WCHAR *path, char *node, DWORD size)
     for (struct node *d = nodes; d && !found[0]; d = d->next)
         if ((d->keyboard && wide_equal(d->keyboard_path, path)) || (d->mouse && wide_equal(d->mouse_path, path)))
             snprintf(found, sizeof found, "/dev/input/%s", d->name);
+    if (!found[0])
+        collection_node(path, found, sizeof found);
     pthread_mutex_unlock(&ui);
     if (!found[0]) {
         node[0] = 0;
@@ -3476,7 +3522,67 @@ static int parse_layout(const uint8_t *d, size_t n, struct hid_layout *l)
     return 0;
 }
 
-/* The node's report descriptor, read and parsed. HIDIOCGRDESC takes at
+/* The bytes of the item at d with n bytes left, or 0 when it is cut short.
+   A long item has its data's size in its second byte (HID 1.11, Short Items
+   and Long Items in 6.2.2). */
+static size_t item_bytes(const uint8_t *d, size_t n)
+{
+    static const uint8_t data[4] = { 0, 1, 2, 4 };
+    size_t size = d[0] == 0xFE ? (n > 1 ? 3 + (size_t)d[1] : 0) : 1 + (size_t)data[d[0] & 3];
+    return size <= n ? size : 0;
+}
+
+/* Cuts a descriptor down, in place, to its top-level collection NUMBER,
+   from 1: the global items before it, which hold until they are changed
+   (HID 1.11, Global Items in 6.2.2), and then the collection with the
+   usage before it. Windows gives each top-level collection its own device,
+   whose preparsed data and report lengths cover that collection alone
+   (windows-driver-docs, hid/top-level-collections.md), and a hidraw node
+   holds them all. Returns the new length, or 0 when there is no such
+   collection. */
+static size_t cut_collection(uint8_t *d, size_t n, int number)
+{
+    size_t start = 0, out = 0;
+    int open = 0, at = 0;
+    for (size_t i = 0, size; i < n; i += size) {
+        size = item_bytes(d + i, n - i);
+        if (!size)
+            return 0;
+        int tag = d[i] & 0xFC;
+        if (tag == 0xA0)
+            open++;
+        if (tag != 0xC0 || !open || --open)
+            continue;
+        size_t end = i + size;
+        if (++at == number) {
+            memmove(d + out, d + start, end - start);
+            return out + end - start;
+        }
+        for (size_t k = start, item; k < end; k += item) {
+            item = item_bytes(d + k, end - k);
+            if ((d[k] & 0x0C) == 0x04) {
+                memmove(d + out, d + k, item);
+                out += item;
+            }
+        }
+        start = end;
+    }
+    return 0;
+}
+
+/* The top-level collection a hidraw node's handle was opened for by its
+   Raw Input name (open_collection_path), from 1, or 0 for a handle to the
+   whole node. The number is the open file's F_SETSIG signal, which goes with
+   the file and needs no list to keep in step with closes. It is sent only
+   to a file set for O_ASYNC (fcntl(2), F_SETSIG), which none here is. */
+static int opened_collection(int fd)
+{
+    int number = fcntl(fd, F_GETSIG);
+    return number > 0 ? number : 0;
+}
+
+/* The node's report descriptor, or the part of it for the handle's
+   collection, read and parsed. HIDIOCGRDESC takes at
    most HID_MAX_DESCRIPTOR_SIZE - 1 bytes (drivers/hid/hidraw.c 408-426).
    Returns 0, or -1 with errno set to a Win32 error. */
 static int read_layout(int fd, struct hid_layout *l)
@@ -3498,7 +3604,8 @@ static int read_layout(int fd, struct hid_layout *l)
         errno = hid_error(e);
         return -1;
     }
-    int bad = parse_layout(d->value, d->size, l);
+    int number = opened_collection(fd);
+    int bad = parse_layout(d->value, number ? cut_collection(d->value, d->size, number) : d->size, l);
     free(d);
     if (bad) {
         errno = ERROR_GEN_FAILURE;
@@ -4284,6 +4391,26 @@ struct preparsed
     struct hid_caps *all;
 };
 
+static void layout_caps(const struct hid_layout *l, HIDP_CAPS *caps)
+{
+    memset(caps, 0, sizeof *caps);
+    caps->Usage = l->usage;
+    caps->UsagePage = l->usage_page;
+    caps->InputReportByteLength = l->longest[HID_IN];
+    caps->OutputReportByteLength = l->longest[HID_OUT];
+    caps->FeatureReportByteLength = l->longest[HID_FEATURE];
+    caps->NumberLinkCollectionNodes = l->collections;
+    caps->NumberInputButtonCaps = l->buttons[HID_IN];
+    caps->NumberInputValueCaps = l->values[HID_IN];
+    caps->NumberInputDataIndices = l->indices[HID_IN];
+    caps->NumberOutputButtonCaps = l->buttons[HID_OUT];
+    caps->NumberOutputValueCaps = l->values[HID_OUT];
+    caps->NumberOutputDataIndices = l->indices[HID_OUT];
+    caps->NumberFeatureButtonCaps = l->buttons[HID_FEATURE];
+    caps->NumberFeatureValueCaps = l->values[HID_FEATURE];
+    caps->NumberFeatureDataIndices = l->indices[HID_FEATURE];
+}
+
 EXPORT BOOL HidD_GetPreparsedData(HANDLE file, void **data)
 {
     int fd = hid_fd(file);
@@ -4315,21 +4442,7 @@ EXPORT BOOL HidD_GetPreparsedData(HANDLE file, void **data)
         return 0;
     }
     memcpy(p->magic, "HidP KDR", 8);
-    p->caps.Usage = l->usage;
-    p->caps.UsagePage = l->usage_page;
-    p->caps.InputReportByteLength = l->longest[HID_IN];
-    p->caps.OutputReportByteLength = l->longest[HID_OUT];
-    p->caps.FeatureReportByteLength = l->longest[HID_FEATURE];
-    p->caps.NumberLinkCollectionNodes = l->collections;
-    p->caps.NumberInputButtonCaps = l->buttons[HID_IN];
-    p->caps.NumberInputValueCaps = l->values[HID_IN];
-    p->caps.NumberInputDataIndices = l->indices[HID_IN];
-    p->caps.NumberOutputButtonCaps = l->buttons[HID_OUT];
-    p->caps.NumberOutputValueCaps = l->values[HID_OUT];
-    p->caps.NumberOutputDataIndices = l->indices[HID_OUT];
-    p->caps.NumberFeatureButtonCaps = l->buttons[HID_FEATURE];
-    p->caps.NumberFeatureValueCaps = l->values[HID_FEATURE];
-    p->caps.NumberFeatureDataIndices = l->indices[HID_FEATURE];
+    layout_caps(l, &p->caps);
     free(l);
     data[0] = p;
     errno = 0;
@@ -4670,7 +4783,8 @@ static struct hid_caps *read_caps(int fd)
         errno = hid_error(e);
         return NULL;
     }
-    int bad = parse_caps(d->value, d->size, c);
+    int number = opened_collection(fd);
+    int bad = parse_caps(d->value, number ? cut_collection(d->value, d->size, number) : d->size, c);
     int e = errno;
     free(d);
     if (bad) {
@@ -4806,13 +4920,16 @@ EXPORT uint32_t HidP_InitializeReportForID(int type, uint8_t id, const void *dat
 }
 
 /* The sysfs folder of the HID device behind a hidraw node, and its
-   uevent's bus, name and unique ID (hidapi's parse_uevent_info, hid.c
-   582-640). Returns 0, or -1 when sysfs does not have them. */
+   uevent's bus, ids, name, unique ID and place on its bus (hidapi's
+   parse_uevent_info, hid.c 582-640, and the kernel's hid_uevent,
+   drivers/hid/hid-core.c 2936-2958). Returns 0, or -1 when sysfs does not
+   have them. */
 struct hid_sysfs
 {
     char folder[PATH_MAX];
     unsigned bus;
-    char name[256], uniq[256];
+    uint16_t vid, pid;
+    char name[256], uniq[256], phys[256];
 };
 
 static int read_sysfs_line(const char *folder, const char *file, char *out, size_t size)
@@ -4830,20 +4947,15 @@ static int read_sysfs_line(const char *folder, const char *file, char *out, size
     return (int)n;
 }
 
-static int hid_sysfs_of(int fd, struct hid_sysfs *s)
+static int hid_sysfs_at(const char *link, struct hid_sysfs *s)
 {
-    struct stat st;
-    if (fstat(fd, &st) != 0)
-        return -1;
-    char link[64];
-    snprintf(link, sizeof link, "/sys/dev/char/%u:%u/device", major(st.st_rdev), minor(st.st_rdev));
     if (!realpath(link, s->folder))
         return -1;
     char uevent[4096];
     if (read_sysfs_line(s->folder, "uevent", uevent, sizeof uevent) < 0)
         return -1;
     s->bus = 0;
-    s->name[0] = s->uniq[0] = 0;
+    s->name[0] = s->uniq[0] = s->phys[0] = 0;
     int found = 0;
     char *save = NULL;
     for (char *line = strtok_r(uevent, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
@@ -4852,15 +4964,26 @@ static int hid_sysfs_of(int fd, struct hid_sysfs *s)
             continue;
         value[0] = 0;
         value++;
-        unsigned short vid, pid;
-        if (!strcmp(line, "HID_ID") && sscanf(value, "%x:%hx:%hx", &s->bus, &vid, &pid) == 3)
+        if (!strcmp(line, "HID_ID") && sscanf(value, "%x:%hx:%hx", &s->bus, &s->vid, &s->pid) == 3)
             found = 1;
         else if (!strcmp(line, "HID_NAME"))
             snprintf(s->name, sizeof s->name, "%s", value);
         else if (!strcmp(line, "HID_UNIQ"))
             snprintf(s->uniq, sizeof s->uniq, "%s", value);
+        else if (!strcmp(line, "HID_PHYS"))
+            snprintf(s->phys, sizeof s->phys, "%s", value);
     }
     return found ? 0 : -1;
+}
+
+static int hid_sysfs_of(int fd, struct hid_sysfs *s)
+{
+    struct stat st;
+    if (fstat(fd, &st) != 0)
+        return -1;
+    char link[64];
+    snprintf(link, sizeof link, "/sys/dev/char/%u:%u/device", major(st.st_rdev), minor(st.st_rdev));
+    return hid_sysfs_at(link, s);
 }
 
 /* The USB device above a HID device in sysfs, as udev's
@@ -5001,8 +5124,20 @@ static BOOL hidraw_attributes(int fd, HIDD_ATTRIBUTES *attributes)
     return 1;
 }
 
-/* Opens a hidraw node's path, or an input event node's path at the hidraw
-   node of the same HID device. Sets *taken when the path is one of those,
+/* Whether a path has the form of a Raw Input name (device_path). */
+static int is_device_name(const WCHAR *name)
+{
+    static const char prefix[] = "\\\\?\\HID#";
+    for (size_t i = 0; i < sizeof prefix - 1; i++)
+        if (!name || name[i] != (WCHAR)prefix[i])
+            return 0;
+    return 1;
+}
+
+/* Opens a hidraw node's path, an input event node's path at the hidraw
+   node of the same HID device, or a HID collection's Raw Input name at its
+   node, with the handle kept to that collection (opened_collection). Sets
+   *taken when the path is one of those,
    and returns the descriptor as a handle, or INVALID_HANDLE_VALUE with
    errno set to a Win32 error. Windows' access maps to the open's mode:
    read access, write access, both, or neither, which opens for reading so
@@ -5011,10 +5146,17 @@ static BOOL hidraw_attributes(int fd, HIDD_ATTRIBUTES *attributes)
 static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
 {
     taken[0] = 0;
-    char *path = utf8_path(name);
+    char node[64];
+    int number = 0;
+    if (is_device_name(name)) {
+        start_reader();
+        pthread_mutex_lock(&ui);
+        number = collection_node(name, node, sizeof node);
+        pthread_mutex_unlock(&ui);
+    }
+    char *path = number ? strdup(node) : utf8_path(name);
     if (!path)
         return NULL;
-    char node[64];
     const char *digits = NULL;
     int event = 0;
     if (!strncmp(path, "/dev/hidraw", 11))
@@ -5023,8 +5165,8 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
         digits = path + 16;
         event = 1;
     }
-    int number = digits && *digits && strlen(digits) < 8 && strspn(digits, "0123456789") == strlen(digits);
-    if (!number) {
+    int numeric = digits && *digits && strlen(digits) < 8 && strspn(digits, "0123456789") == strlen(digits);
+    if (!numeric) {
         free(path);
         return NULL;
     }
@@ -5067,7 +5209,8 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
         return (HANDLE)(intptr_t)-1;
     }
     int size = 0;
-    if (ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0 || hid_fd((HANDLE)(intptr_t)fd) != fd) {
+    if (ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0 || hid_fd((HANDLE)(intptr_t)fd) != fd ||
+        (number && fcntl(fd, F_SETSIG, number) < 0)) {
         close(fd);
         errno = ERROR_FILE_NOT_FOUND;
         return (HANDLE)(intptr_t)-1;
@@ -5096,13 +5239,9 @@ static int close_hid_fd(HANDLE handle)
    opened. */
 static HANDLE open_device_path(const WCHAR *name)
 {
-    static const char prefix[] = "\\\\?\\HID#";
     errno = ERROR_FILE_NOT_FOUND;
-    if (!name)
+    if (!is_device_name(name))
         return NULL;
-    for (size_t i = 0; i < sizeof prefix - 1; i++)
-        if (name[i] != (WCHAR)prefix[i])
-            return NULL;
     start_reader();
     struct object init;
     memset(&init, 0, sizeof init);
@@ -5458,7 +5597,7 @@ static int key_event(struct node *d, unsigned code, int down)
             k->VKey = VK_MENU;
         }
         k->Message = message;
-        deliver(r, 6);
+        deliver(r, 1, 6);
     }
     update_key(vk, down);
     return 1;
@@ -5579,7 +5718,7 @@ static void mouse_frame(struct node *d)
                 r->data.mouse.usButtonFlags |= RI_MOUSE_WHEEL;
                 r->data.mouse.usButtonData = (uint16_t)clamp_wheel(d->wheel);
             }
-            deliver(r, 2);
+            deliver(r, 1, 2);
         }
     }
     if (d->hwheel) {
@@ -5587,7 +5726,7 @@ static void mouse_frame(struct node *d)
         if (r) {
             r->data.mouse.usButtonFlags = RI_MOUSE_HORIZONTAL_WHEEL;
             r->data.mouse.usButtonData = (uint16_t)clamp_wheel(d->hwheel);
-            deliver(r, 2);
+            deliver(r, 1, 2);
         }
     }
     for (size_t i = 0; i < MOUSE_BUTTONS; i++)
@@ -6255,9 +6394,14 @@ static struct node *node_by_id(uint64_t id)
     return d;
 }
 
+static void hid_node_changed(const char *name, uint32_t mask);
+static void add_hid_nodes(void);
+static void sync_hid(void);
+static void read_hid(uint64_t id);
+
 /* /dev/input's changes, as SDL reads them (SDL_sysjoystick.c 718-757): a
    node made, moved in or given new permissions is tried, and one deleted or
-   moved away leaves. */
+   moved away leaves. The same for the hidraw nodes in /dev. */
 static void read_watch(void)
 {
     char buffer[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
@@ -6279,14 +6423,17 @@ static void read_watch(void)
                         remove_node(d);
                     pthread_mutex_unlock(&ui);
                 }
+            } else if (e->len) {
+                hid_node_changed(e->name, e->mask);
             }
             p += sizeof *e + e->len;
         }
     }
 }
 
-/* The epoll keys of the reader's wake and of a node's copy. A node's own
-   key is its id, from 1, and the watch's is 0. */
+/* The epoll keys of the reader's wake, of a node's copy and of a hidraw
+   node. An event node's own key is its id, from 1, and the watch's is 0. */
+#define HID_KEY (1ull << 61)
 #define WAKE_KEY (1ull << 62)
 #define MIRROR_KEY (1ull << 63)
 
@@ -6423,8 +6570,8 @@ static void read_mirror(uint64_t id)
     }
 }
 
-/* The reader: every listed node, the nodes' copies, the wake and the
-   /dev/input watch in one epoll set. Once it runs, it alone adds and
+/* The reader: every listed node, the nodes' copies, the hidraw nodes a
+   program reads, the wake and the watch in one epoll set. Once it runs, it alone adds and
    removes nodes, so a node's descriptor stays open while it reads it. */
 static void *reader(void *arg)
 {
@@ -6449,8 +6596,11 @@ static void *reader(void *arg)
                     next = d->next;
                     read_node(d->id);
                 }
+                sync_hid();
             } else if (id & MIRROR_KEY) {
                 read_mirror(id & ~MIRROR_KEY);
+            } else if (id & HID_KEY) {
+                read_hid(id & ~HID_KEY);
             } else {
                 read_node(id);
             }
@@ -6461,7 +6611,8 @@ static void *reader(void *arg)
 /* The reader starts at the first Raw Input call. It watches /dev/input
    before it lists the nodes there, as SDL does (SDL_sysjoystick.c
    1035-1056), so no node made between the two is missed, and it runs on a
-   thread of its own from then on. */
+   thread of its own from then on. The hidraw nodes in /dev are watched and
+   listed the same way. */
 static void reader_start(void)
 {
     reader_epoll = epoll_create1(EPOLL_CLOEXEC);
@@ -6475,6 +6626,8 @@ static void reader_start(void)
             epoll_ctl(reader_epoll, EPOLL_CTL_ADD, reader_inotify, &watch) < 0) {
             close(reader_inotify);
             reader_inotify = -1;
+        } else {
+            (void)inotify_add_watch(reader_inotify, "/dev", IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB);
         }
     }
     int wake = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -6496,6 +6649,7 @@ static void reader_start(void)
             add_node(e->d_name);
         closedir(dir);
     }
+    add_hid_nodes();
     pthread_t thread;
     pthread_attr_t attributes;
     pthread_attr_init(&attributes);
@@ -6508,6 +6662,467 @@ static void reader_start(void)
 static void start_reader(void)
 {
     pthread_once(&reader_once, reader_start);
+}
+
+/* ---- Raw Input: the HID collections, read from hidraw ---- */
+
+/* Raw Input gives a program the input reports of any HID collection whose
+   usage it registered, whole and with no driver in between (RIM_TYPEHID).
+   PadForge reads media keys (page 0x0C usage 1, RawInputListener.cs
+   1664-1709), precision touchpads (page 0x0D usage 5,
+   PrecisionTouchpadReader.cs 538-560) and pens (page 0x0D usages 1 and 2,
+   WindowsTabletReader.cs 265) this way, each through the collection's
+   preparsed data and the HidP_ calls. A hidraw node gives the same bytes: a
+   read returns one report, with its ID first when the device numbers its
+   reports (Documentation/hid/hidraw.rst, read()).
+
+   Each top-level collection is a device of its own, as Windows makes one
+   for each (windows-driver-docs, hid/top-level-collections.md 14-18). The
+   mouse and keyboard collections are left to the keyboards and mice, as on
+   Windows, whose mouse and keyboard drivers own them, and the kernel's
+   hid-input gives them event nodes. A game controller's collection (page 1
+   usages 4, 5 and 8) is not listed either. The Engine files the relative
+   values it reads there under the Raw Input name and asks for them by the
+   path SDL opened (RelativeHidAxes.cs 71-74 and 243-262), which on the box
+   is an event or hidraw node's path, so the two never meet.
+
+   A node is listed from sysfs, with nothing opened. It is open for reading
+   only while a usage of its collections is registered with RIDEV_INPUTSINK,
+   so a touchpad is let go while PadForge reads none
+   (PrecisionTouchpadReader.SetListening). A precision touchpad starts out
+   sending its mouse reports until the host sets its Input Mode (Microsoft,
+   touchpad configuration collection). Windows' touchpad driver sets it, and
+   so does the kernel's hid-multitouch: at its probe, and with the surface
+   and button switches each time the device is opened (hid-multitouch.c 1879
+   and 2256-2259, hid-core.c 2489-2490). */
+struct rawhid
+{
+    HANDLE handle;
+    WCHAR *path;
+    uint16_t page, usage;
+    int number;           /* its place in the descriptor, from 1 */
+    uint16_t length[256]; /* its input reports' lengths, the ID byte counted */
+    HIDP_CAPS caps;
+    struct hid_caps *all;
+};
+
+struct hidnode
+{
+    struct hidnode *next;
+    uint64_t id;
+    char name[16]; /* "hidrawN" */
+    int fd;        /* open while a program reads one of its collections, or -1 */
+    int numbered;  /* the device numbers its reports */
+    uint16_t vid, pid, version;
+    unsigned count;
+    struct rawhid collection[];
+};
+
+static int is_hid_node(const char *name)
+{
+    size_t digits = strncmp(name, "hidraw", 6) ? 0 : strspn(name + 6, "0123456789");
+    return digits && !name[6 + digits] && strlen(name) < sizeof((struct hidnode *)0)->name;
+}
+
+/* Caller holds ui. */
+static struct rawhid *find_collection(HANDLE handle, struct hidnode **node)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++)
+            if (h->collection[i].handle == handle) {
+                if (node)
+                    node[0] = h;
+                return &h->collection[i];
+            }
+    return NULL;
+}
+
+/* Caller holds ui. Writes the collections from place AT of a list with
+   room for ROOM entries, and returns the place after the last one. */
+static uint32_t list_collections(RAWINPUTDEVICELIST *list, uint32_t at, uint32_t room)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++, at++)
+            if (list && at < room) {
+                list[at].hDevice = h->collection[i].handle;
+                list[at].dwType = RIM_TYPEHID;
+            }
+    return at;
+}
+
+/* Caller holds ui. What GetRawInputDeviceInfoW answers for a collection
+   (Wine's rawinput.c 379-449): its name, its ids, version and usage, or its
+   preparsed data. Returns the length it takes, and writes it when HAVE is
+   that much. The preparsed data is HidD_GetPreparsedData's in one block:
+   the caller frees the memory it gave and nothing else
+   (RawInputListener.cs 1787-1788, PrecisionTouchpadReader.cs 822-823), so
+   the pointers in it lead to the rest of the block. */
+static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uint32_t have)
+{
+    struct hidnode *h = NULL;
+    const struct rawhid *c = find_collection(handle, &h);
+    if (command == RIDI_DEVICENAME) {
+        uint32_t len = (uint32_t)wide_len(c->path) + 1;
+        if (data && len <= have)
+            memcpy(data, c->path, len * sizeof(WCHAR));
+        return len;
+    }
+    if (command == RIDI_DEVICEINFO) {
+        RID_DEVICE_INFO info;
+        memset(&info, 0, sizeof info);
+        info.cbSize = sizeof info;
+        info.dwType = RIM_TYPEHID;
+        info.u.hid.dwVendorId = h->vid;
+        info.u.hid.dwProductId = h->pid;
+        info.u.hid.dwVersionNumber = h->version;
+        info.u.hid.usUsagePage = c->page;
+        info.u.hid.usUsage = c->usage;
+        if (data && sizeof info <= have)
+            memcpy(data, &info, sizeof info);
+        return sizeof info;
+    }
+    size_t len = sizeof(struct preparsed) + sizeof(struct hid_caps);
+    for (int t = 0; t < 3; t++)
+        len += c->all->count[t] * sizeof(struct hid_cap);
+    if (data && len <= have) {
+        struct preparsed *p = data;
+        struct hid_caps *all = (struct hid_caps *)(p + 1);
+        struct hid_cap *cap = (struct hid_cap *)(all + 1);
+        memcpy(p->magic, "HidP KDR", 8);
+        p->caps = c->caps;
+        p->all = all;
+        memset(all, 0, sizeof *all);
+        for (int t = 0; t < 3; t++) {
+            size_t n = c->all->count[t];
+            if (n)
+                memcpy(cap, c->all->cap[t], n * sizeof *cap);
+            all->cap[t] = cap;
+            all->count[t] = all->room[t] = n;
+            cap += n;
+        }
+    }
+    return (uint32_t)len;
+}
+
+/* Caller holds ui. The hidraw node of the collection a Raw Input name is
+   for. Returns the collection's number in the node's descriptor, or 0 when
+   no collection has the name. */
+static int collection_node(const WCHAR *path, char *node, size_t size)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++)
+            if (wide_equal(h->collection[i].path, path)) {
+                snprintf(node, size, "/dev/%s", h->name);
+                return h->collection[i].number;
+            }
+    return 0;
+}
+
+/* Caller holds ui. Tells the window a collection's usage is registered to
+   with RIDEV_DEVNOTIFY that the device came or left: the change in wParam
+   and the device's handle in lParam (Wine's queue.c 2157-2161). */
+static void notify_change(const struct rawhid *c, int change)
+{
+    const RAWINPUTDEVICE *to = registered(c->page, c->usage);
+    struct window *w = to && (to->dwFlags & RIDEV_DEVNOTIFY) ? find_window(to->hwndTarget) : NULL;
+    if (w)
+        post(w->queue, w->hwnd, WM_INPUT_DEVICE_CHANGE, change, (intptr_t)c->handle, NULL);
+}
+
+/* Caller holds ui. A usage registered with RIDEV_DEVNOTIFY hears of the
+   devices already there as if they had just come (Wine's rawinput.c 603-625
+   and 648). */
+static void announce_collections(const RAWINPUTDEVICE *registration)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++)
+            if (h->collection[i].page == registration->usUsagePage &&
+                h->collection[i].usage == registration->usUsage)
+                notify_change(&h->collection[i], GIDC_ARRIVAL);
+}
+
+/* Caller holds ui. A collection's Raw Input name, device_path's form with
+   the HID interface class and Windows' &Col and the collection's number,
+   which it adds when a device has more than one top-level collection
+   (windows-driver-docs, hid/hidclass-hardware-ids-for-top-level-collections.md).
+   The instance is a hash of what device_path's is, so the name stays the
+   same across a restart. */
+static WCHAR *collection_path(const struct hid_sysfs *s, int number, int several)
+{
+    const char *place = s->uniq[0] ? s->uniq : s->phys;
+    uint32_t hash = 2166136261u;
+    hash = fnv(hash, &s->bus, sizeof s->bus);
+    hash = fnv(hash, &s->vid, sizeof s->vid);
+    hash = fnv(hash, &s->pid, sizeof s->pid);
+    hash = fnv(hash, place, strlen(place));
+    hash = fnv(hash, s->name, strlen(s->name));
+    hash = fnv(hash, &number, sizeof number);
+    char column[16] = "", text[192], node[64];
+    if (several)
+        snprintf(column, sizeof column, "&Col%02d", number);
+    for (;; hash++) {
+        if (s->bus == BUS_BLUETOOTH)
+            snprintf(text, sizeof text,
+                     "\\\\?\\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&0002%04x_PID&%04x%s#%08x&0&0000#"
+                     "{4d1e55b2-f16f-11cf-88cb-001111000030}",
+                     s->vid, s->pid, column, hash);
+        else
+            snprintf(text, sizeof text,
+                     "\\\\?\\HID#VID_%04X&PID_%04X%s#%08x&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", s->vid,
+                     s->pid, column, hash);
+        WCHAR *path = widen(text);
+        if (!path || !collection_node(path, node, sizeof node))
+            return path;
+        free(path);
+    }
+}
+
+static void free_hid_node(struct hidnode *h)
+{
+    for (unsigned i = 0; i < h->count; i++) {
+        free(h->collection[i].path);
+        free_caps(h->collection[i].all);
+    }
+    free(h);
+}
+
+/* Whether a collection is one Raw Input lists as a HID device here (the
+   section's comment). */
+static int listed_usage(uint16_t page, uint16_t usage)
+{
+    return page != 1 || (usage != 1 && usage != 2 && (usage < 4 || usage > 8));
+}
+
+/* Lists a hidraw node's collections. A node that cannot be read yet is
+   tried again at its next IN_ATTRIB, as an event node is (add_node).
+   Called on the reader thread, or by the start before that thread runs. */
+static void add_hid_node(const char *name)
+{
+    if (!is_hid_node(name))
+        return;
+    pthread_mutex_lock(&ui);
+    struct hidnode *h = hidnodes;
+    while (h && strcmp(h->name, name))
+        h = h->next;
+    pthread_mutex_unlock(&ui);
+    char path[PATH_MAX + 32];
+    snprintf(path, sizeof path, "/dev/%s", name);
+    if (h || access(path, R_OK) != 0)
+        return;
+    struct hid_sysfs s;
+    snprintf(path, sizeof path, "/sys/class/hidraw/%s/device", name);
+    if (hid_sysfs_at(path, &s) != 0)
+        return;
+    uint8_t whole[HID_MAX_DESCRIPTOR_SIZE], part[HID_MAX_DESCRIPTOR_SIZE];
+    size_t n = 0;
+    snprintf(path, sizeof path, "%s/report_descriptor", s.folder);
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return;
+    for (ssize_t got; n < sizeof whole && (got = read(fd, whole + n, sizeof whole - n)) > 0;)
+        n += (size_t)got;
+    close(fd);
+    struct hid_layout *l = malloc(sizeof *l);
+    int several = 0;
+    if (!l || parse_layout(whole, n, l) != 0) {
+        free(l);
+        return;
+    }
+    int numbered = l->numbered;
+    /* F_SETSIG, which carries the number (opened_collection), takes 1 to
+       64. */
+    for (size_t left = n; left && several < 64; several += left != 0) {
+        memcpy(part, whole, n);
+        left = cut_collection(part, n, several + 1);
+    }
+    h = calloc(1, sizeof *h + (size_t)several * sizeof h->collection[0]);
+    for (int number = 1; h && number <= several; number++) {
+        memcpy(part, whole, n);
+        size_t size = cut_collection(part, n, number);
+        if (parse_layout(part, size, l) != 0 || !listed_usage(l->usage_page, l->usage))
+            continue;
+        struct rawhid *c = &h->collection[h->count];
+        c->all = calloc(1, sizeof *c->all);
+        if (!c->all || parse_caps(part, size, c->all) != 0) {
+            free_caps(c->all);
+            c->all = NULL;
+            continue;
+        }
+        c->page = l->usage_page;
+        c->usage = l->usage;
+        c->number = number;
+        memcpy(c->length, l->length[HID_IN], sizeof c->length);
+        layout_caps(l, &c->caps);
+        h->count++;
+    }
+    free(l);
+    if (!h || !h->count) {
+        free(h);
+        return;
+    }
+    snprintf(h->name, sizeof h->name, "%s", name);
+    h->fd = -1;
+    h->numbered = numbered;
+    h->vid = s.vid;
+    h->pid = s.pid;
+    /* The version HidD_GetAttributes gives (hidraw_attributes). */
+    char usb[PATH_MAX], bcd[32];
+    if (s.bus == BUS_USB_ID && usb_device_of(s.folder, usb, sizeof usb) == 0 &&
+        read_sysfs_line(usb, "bcdDevice", bcd, sizeof bcd) > 0)
+        h->version = (uint16_t)strtoul(bcd, NULL, 16);
+    pthread_mutex_lock(&ui);
+    int failed = 0;
+    for (unsigned i = 0; i < h->count; i++) {
+        struct rawhid *c = &h->collection[i];
+        c->path = collection_path(&s, c->number, several > 1);
+        c->handle = (HANDLE)next_device;
+        next_device += 4;
+        failed |= !c->path;
+    }
+    if (failed) {
+        pthread_mutex_unlock(&ui);
+        free_hid_node(h);
+        return;
+    }
+    h->id = next_node++;
+    struct hidnode **tail = &hidnodes;
+    while (*tail)
+        tail = &(*tail)->next;
+    (*tail) = h;
+    for (unsigned i = 0; i < h->count; i++)
+        notify_change(&h->collection[i], GIDC_ARRIVAL);
+    pthread_mutex_unlock(&ui);
+}
+
+/* Caller holds ui, on the reader thread. A hidraw node that left. */
+static void remove_hid_node(struct hidnode *h)
+{
+    for (struct hidnode **p = &hidnodes; *p; p = &(*p)->next)
+        if (*p == h) {
+            (*p) = h->next;
+            break;
+        }
+    for (unsigned i = 0; i < h->count; i++)
+        notify_change(&h->collection[i], GIDC_REMOVAL);
+    if (h->fd >= 0)
+        close(h->fd);
+    free_hid_node(h);
+}
+
+/* Reader thread. A change in /dev. */
+static void hid_node_changed(const char *name, uint32_t mask)
+{
+    if (!is_hid_node(name))
+        return;
+    if (mask & (IN_CREATE | IN_MOVED_TO | IN_ATTRIB)) {
+        add_hid_node(name);
+        sync_hid();
+    } else if (mask & (IN_DELETE | IN_MOVED_FROM)) {
+        pthread_mutex_lock(&ui);
+        struct hidnode *h = hidnodes;
+        while (h && strcmp(h->name, name))
+            h = h->next;
+        if (h)
+            remove_hid_node(h);
+        pthread_mutex_unlock(&ui);
+    }
+}
+
+/* The hidraw nodes there when the reader starts. */
+static void add_hid_nodes(void)
+{
+    DIR *dir = opendir("/dev");
+    if (!dir)
+        return;
+    struct dirent *e;
+    while ((e = readdir(dir)))
+        add_hid_node(e->d_name);
+    closedir(dir);
+}
+
+/* Reader thread, which alone changes the list and a node's descriptor.
+   Opens each node with a usage registered with RIDEV_INPUTSINK to a window
+   that is there, and closes the others. */
+static void sync_hid(void)
+{
+    for (struct hidnode *h = hidnodes; h; h = h->next) {
+        int want = 0;
+        pthread_mutex_lock(&ui);
+        for (unsigned i = 0; i < h->count && !want; i++) {
+            const RAWINPUTDEVICE *to = registered(h->collection[i].page, h->collection[i].usage);
+            want = to && (to->dwFlags & RIDEV_INPUTSINK) && find_window(to->hwndTarget);
+        }
+        pthread_mutex_unlock(&ui);
+        if (want && h->fd < 0) {
+            char path[32];
+            snprintf(path, sizeof path, "/dev/%s", h->name);
+            h->fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+            struct epoll_event watch = { .events = EPOLLIN };
+            watch.data.u64 = h->id | HID_KEY;
+            if (h->fd >= 0 && epoll_ctl(reader_epoll, EPOLL_CTL_ADD, h->fd, &watch) < 0) {
+                close(h->fd);
+                h->fd = -1;
+            }
+        } else if (!want && h->fd >= 0) {
+            close(h->fd);
+            h->fd = -1;
+        }
+    }
+}
+
+/* Reader thread. One report, given to the collection that has its ID as a
+   record of that collection's input length, as Wine's HID class gives it
+   (dlls/hidclass.sys/device.c 219-295 and 314-371): the ID first, a 0 when
+   the device numbers no reports, and zeros after a shorter report. A report
+   of no listed collection, or shorter than the descriptor makes it, is
+   dropped. */
+static void hid_report(struct hidnode *h, const uint8_t *data, size_t n)
+{
+    if (!n)
+        return;
+    uint8_t id = h->numbered ? data[0] : 0;
+    const struct rawhid *c = NULL;
+    for (unsigned i = 0; i < h->count && !c; i++)
+        if (h->collection[i].length[id])
+            c = &h->collection[i];
+    size_t skip = h->numbered ? 0 : 1;
+    if (!c || n + skip < c->length[id])
+        return;
+    size_t size = c->caps.InputReportByteLength;
+    struct record *r = calloc(1, sizeof *r + size);
+    if (!r)
+        return;
+    r->type = RIM_TYPEHID;
+    r->device = c->handle;
+    r->hid_size = (uint32_t)size;
+    memcpy(r->hid + skip, data, n + skip > size ? size - skip : n);
+    pthread_mutex_lock(&ui);
+    deliver(r, c->page, c->usage);
+    pthread_mutex_unlock(&ui);
+}
+
+/* Reader thread. Reads a hidraw node's reports until none is left. A read
+   that fails with anything but EAGAIN or EINTR is a device that left
+   (drivers/hid/hidraw.c 341-352). */
+static void read_hid(uint64_t id)
+{
+    static uint8_t report[16384]; /* the kernel's HID_MAX_BUFFER_SIZE */
+    struct hidnode *h = hidnodes;
+    while (h && h->id != id)
+        h = h->next;
+    while (h && h->fd >= 0) {
+        ssize_t got = read(h->fd, report, sizeof report);
+        if (got >= 0) {
+            hid_report(h, report, (size_t)got);
+        } else if (errno == EAGAIN) {
+            return;
+        } else if (errno != EINTR) {
+            pthread_mutex_lock(&ui);
+            remove_hid_node(h);
+            pthread_mutex_unlock(&ui);
+            return;
+        }
+    }
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
@@ -7116,12 +7731,16 @@ EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct car
    and five other files, SetupDiGetClassDevs in seven, GetModuleHandle in three,
    GetMonitorInfo in two, CreateWindowEx and RegisterClassEx in
    OverlayNative.cs, SystemParametersInfo in OskWindows.cs, PostThreadMessage
-   in PrecisionTouchpadReader.cs, MapVirtualKeyEx in DirectInputKeys.cs), so
+   and GetRawInputDeviceInfo in PrecisionTouchpadReader.cs, MapVirtualKeyEx in
+   DirectInputKeys.cs), so
    each plain name answers as its W form. GetMonitorInfo, SystemParametersInfo,
-   PostThreadMessage and MapVirtualKeyEx are declared with the default
-   character set and bind their A forms on Windows. None of those answers
+   PostThreadMessage, GetRawInputDeviceInfo and MapVirtualKeyEx are declared
+   with the default character set and bind their A forms on Windows. None of
+   those answers
    carries text but MapVirtualKeyEx's characters, which are ASCII on the US
-   layout and so the same in both forms. */
+   layout and so the same in both forms, and a Raw Input name, which that
+   reader asks GetRawInputDeviceInfoW for (PrecisionTouchpadReader.cs
+   1710-1722). */
 EXPORT HANDLE CreateFile(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
                          DWORD flags, HANDLE template_file)
 {
@@ -7136,6 +7755,11 @@ EXPORT HANDLE SetupDiGetClassDevs(const GUID *class_guid, const WCHAR *enumerato
 EXPORT DWORD MapVirtualKeyEx(DWORD code, DWORD type, HANDLE layout)
 {
     return MapVirtualKeyExW(code, type, layout);
+}
+
+EXPORT uint32_t GetRawInputDeviceInfo(HANDLE handle, uint32_t command, void *data, uint32_t *size)
+{
+    return GetRawInputDeviceInfoW(handle, command, data, size);
 }
 
 EXPORT HANDLE GetModuleHandle(const WCHAR *name)

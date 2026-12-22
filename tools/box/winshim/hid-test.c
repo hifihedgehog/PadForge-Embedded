@@ -10,8 +10,8 @@
      gcc -O2 -Wall -o hid-test hid-test.c -lpthread
      ./hid-test
 
-   Its second part makes uhid devices 1209:0001 to 1209:0005, one at a
-   time, which no HID driver of the kernel's claims but the generic one,
+   Its second part makes uhid devices 1209:0001 to 1209:0008, one at a
+   time but for the last ones, which no HID driver of the kernel's claims but the generic one,
    opens their hidraw nodes through CreateFileW and makes the calls,
    answering them on the device side. It needs /dev/uhid, which root may open:
 
@@ -1234,16 +1234,337 @@ static void two_collections_part(void)
     side_destroy(&s);
 }
 
+/* ---- Part 3: Raw Input's HID collections ---- */
+
+/* The touchpad of a Dell XPS 13 9360 and an XP-Pen Artist Pro 16 (Gen 2),
+   as hid-tools recorded them (tests_kernel/test_multitouch.py 3094-3130 and
+   tests_kernel/test_tablet.py 2067-2080 at f4a3253). The touchpad has a
+   mouse (report 2), the touchpad (report 3: five contacts of five bytes,
+   then the scan time, the contact count and the button), its configuration
+   and a vendor collection. */
+static const char xps_touchpad[] =
+    "05010902a10185020901a100050919012902150025017501950281029506810105010930"
+    "09311581257f750895028106c0c0050d0905a1018503050d0922a1021500250109470942"
+    "950275018102950175032505095181027501950381030501150026c0047510550e651109"
+    "30350046f5039501810246360226a80209318102c0050d0922a102150025010947094295"
+    "0275018102950175032505095181027501950381030501150026c0047510550e65110930"
+    "350046f5039501810246360226a80209318102c0050d0922a10215002501094709429502"
+    "75018102950175032505095181027501950381030501150026c0047510550e6511093035"
+    "0046f5039501810246360226a80209318102c0050d0922a1021500250109470942950275"
+    "018102950175032505095181027501950381030501150026c0047510550e651109303500"
+    "46f5039501810246360226a80209318102c0050d0922a102150025010947094295027501"
+    "8102950175032505095181027501950381030501150026c0047510550e65110930350046"
+    "f5039501810246360226a80209318102c0050d550c66011047ffff000027ffff00007510"
+    "9501095681020954257f95017508810205090901250175019501810295078103050d8508"
+    "0955095975049502250fb102850d09607501950115002501b1029507b10385070600ff09"
+    "c5150026ff007508960001b102c0050d090ea10185040922a10209521500250a75089501"
+    "b102c00922a100850609570958750195022501b1029506b103c0c00600ff0901a1018509"
+    "0902150026ff00750895149102850a0903150026ff00750895149102850b0904150026ff"
+    "007508953d8102850c0905150026ff007508953d8102850f0906150026ff0075089503b1"
+    "02850e0907150026ff0075089501b102c0";
+static const char xppen_pen[] =
+    "050d0902a10185070920a100094209440945093c15002501750195048102950181030932"
+    "150025019501810295028103751095013500a4050109306513550d46ff3426ff7f810209"
+    "3146202126ff7f8102b40930450026ff3f8142093d1581257f750895018102093e158125"
+    "7f8102c0c0";
+/* A keyboard's media keys alone: hid-tools' ITE keyboard's Consumer Control
+   collection (tests_kernel/test_ite_keyboard.py 61-73) without its Report
+   ID, so the device numbers no reports. */
+static const char media_keys[] = "050c0901a10119002a3c021500263c027510950181" "00c0";
+
+/* Each top-level collection cut from the touchpad's descriptor parses to
+   its own usage and its own reports. */
+static void cut_part(void)
+{
+    static const struct
+    {
+        uint16_t page, usage, input, feature;
+        int report;
+    } want[] = { { 0x01, 0x02, 4, 0, 2 }, { 0x0D, 0x05, 30, 257, 3 }, { 0x0D, 0x0E, 0, 2, 0 }, { 0xFF00, 0x01, 62, 4, 11 } };
+    uint8_t whole[HID_MAX_DESCRIPTOR_SIZE], part[HID_MAX_DESCRIPTOR_SIZE];
+    size_t n = unhex(xps_touchpad, whole, sizeof whole);
+    static struct hid_layout l;
+    for (int k = 0; k < 4; k++) {
+        memcpy(part, whole, n);
+        size_t size = cut_collection(part, n, k + 1);
+        int bad = parse_layout(part, size, &l);
+        check(size && !bad && l.usage_page == want[k].page && l.usage == want[k].usage &&
+                  l.longest[HID_IN] == want[k].input && l.longest[HID_FEATURE] == want[k].feature &&
+                  (!want[k].report || l.length[HID_IN][want[k].report] == want[k].input),
+              "collection %d: page %x usage %x, input %d, feature %d", k + 1, l.usage_page, l.usage, l.longest[HID_IN],
+              l.longest[HID_FEATURE]);
+    }
+    memcpy(part, whole, n);
+    check(!cut_collection(part, n, 5), "there is no fifth collection");
+    memcpy(part, whole, n);
+    check(!cut_collection(part, n / 2, 3), "a descriptor cut short has no third one");
+}
+
+static intptr_t quiet_proc(HANDLE window, uint32_t message, intptr_t wparam, intptr_t lparam)
+{
+    (void)window, (void)message, (void)wparam, (void)lparam;
+    return 0;
+}
+
+/* This thread's next message within MS, or message 0. */
+static MSG message_within(int ms)
+{
+    MSG m;
+    memset(&m, 0, sizeof m);
+    for (int t = 0; t <= ms; t += 5) {
+        pthread_mutex_lock(&ui);
+        struct queue *q = own_queue(1);
+        int waiting = q && q->head;
+        pthread_mutex_unlock(&ui);
+        if (waiting) {
+            GetMessageW(&m, NULL, 0, 0);
+            return m;
+        }
+        usleep(5000);
+    }
+    return m;
+}
+
+static int register_usage(uint16_t page, uint16_t usage, uint32_t flags, HANDLE window)
+{
+    RAWINPUTDEVICE d = { page, usage, flags, window };
+    return RegisterRawInputDevices(&d, 1, sizeof d);
+}
+
+/* The handles of the HID collections on a list with this product, and
+   their usages in the order of the list. */
+static int listed(uint32_t product, HANDLE *handle, uint16_t *page, uint16_t *usage, int max)
+{
+    RAWINPUTDEVICELIST list[256];
+    uint32_t count = 256;
+    uint32_t n = GetRawInputDeviceList(list, &count, sizeof list[0]);
+    int found = 0;
+    for (uint32_t i = 0; n != (uint32_t)-1 && i < n; i++) {
+        RID_DEVICE_INFO info;
+        uint32_t size = sizeof info;
+        info.cbSize = sizeof info;
+        if (list[i].dwType != RIM_TYPEHID ||
+            GetRawInputDeviceInfoW(list[i].hDevice, RIDI_DEVICEINFO, &info, &size) != sizeof info ||
+            info.dwType != RIM_TYPEHID || info.u.hid.dwVendorId != 0x1209 || info.u.hid.dwProductId != product)
+            continue;
+        if (found < max) {
+            handle[found] = list[i].hDevice;
+            page[found] = info.u.hid.usUsagePage;
+            usage[found] = info.u.hid.usUsage;
+        }
+        found++;
+    }
+    return found;
+}
+
+/* Whether the handle's preparsed data says what the one from the path
+   says. */
+static void check_preparsed(const char *name, HANDLE device, uint16_t input, uint16_t feature)
+{
+    uint32_t size = 0;
+    check(GetRawInputDeviceInfo(device, RIDI_PREPARSEDDATA, NULL, &size) == 0 && size > sizeof(struct preparsed),
+          "%s: no buffer asks the preparsed data's size (%u)", name, size);
+    uint32_t less = size - 1;
+    char *data = malloc(size + 16);
+    memset(data + size, 0x5A, 16);
+    check(GetRawInputDeviceInfo(device, RIDI_PREPARSEDDATA, data, &less) == (uint32_t)-1 &&
+              errno == ERROR_INSUFFICIENT_BUFFER,
+          "%s: a short buffer fails", name);
+    check(GetRawInputDeviceInfo(device, RIDI_PREPARSEDDATA, data, &size) == size && all_bytes(data + size, 0x5A, 16),
+          "%s: the preparsed data fits its size", name);
+    HIDP_CAPS caps, other;
+    check(HidP_GetCaps(data, &caps) == HIDP_STATUS_SUCCESS && caps.InputReportByteLength == input &&
+              caps.FeatureReportByteLength == feature,
+          "%s: input length %d, feature length %d", name, caps.InputReportByteLength, caps.FeatureReportByteLength);
+    WCHAR path[256];
+    uint32_t chars = 256;
+    GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, path, &chars);
+    HANDLE file = CreateFileW(path, 0, 3, NULL, 3, 0, NULL);
+    void *again = NULL;
+    check(valid(file) && HidD_GetPreparsedData(file, &again) && HidP_GetCaps(again, &other) == HIDP_STATUS_SUCCESS &&
+              !memcmp(&caps, &other, sizeof caps),
+          "%s: its name opens, with the same caps", name);
+    HIDP_VALUE_CAPS mine[256], theirs[256];
+    uint16_t n = 256, k = 256;
+    memset(mine, 0, sizeof mine);
+    memset(theirs, 0, sizeof theirs);
+    uint32_t a = HidP_GetValueCaps(HID_IN, mine, &n, data), b = again ? HidP_GetValueCaps(HID_IN, theirs, &k, again) : 0;
+    check(a == b && n == k && !memcmp(mine, theirs, sizeof mine), "%s: and the same value caps (%d)", name, n);
+    if (again)
+        HidD_FreePreparsedData(again);
+    HIDD_ATTRIBUTES id;
+    check(valid(file) && HidD_GetAttributes(file, &id) && id.VendorID == 0x1209, "%s: and its ids", name);
+    if (valid(file))
+        CloseHandle(file);
+    free(data);
+}
+
+/* Reads a WM_INPUT message's record and compares its report. */
+static void check_record(const char *name, const MSG *m, HANDLE device, const uint8_t *report, uint32_t n)
+{
+    uint8_t data[512];
+    uint32_t size = 0;
+    int asked = GetRawInputData((HANDLE)m->lParam, RID_INPUT, NULL, &size, sizeof(RAWINPUTHEADER)) == 0;
+    uint32_t want = (uint32_t)sizeof(RAWINPUTHEADER) + 8 + n;
+    check(m->message == WM_INPUT && asked && size == want, "%s: a record of %u bytes (%u)", name, want, size);
+    if (size != want || GetRawInputData((HANDLE)m->lParam, RID_INPUT, data, &size, sizeof(RAWINPUTHEADER)) != want) {
+        check(0, "%s: the record reads", name);
+        return;
+    }
+    RAWINPUTHEADER h;
+    uint32_t of[2];
+    memcpy(&h, data, sizeof h);
+    memcpy(of, data + sizeof h, sizeof of);
+    check(h.dwType == RIM_TYPEHID && h.dwSize == want && h.hDevice == device && of[0] == n && of[1] == 1,
+          "%s: from its device, one report of %u bytes", name, of[0]);
+    check(!memcmp(data + sizeof h + sizeof of, report, n), "%s: the report's own bytes", name);
+}
+
+/* The reports press no button and no key, since the board's own programs
+   read the devices as well. */
+static void raw_input_part(void)
+{
+    WNDCLASSEXW c;
+    memset(&c, 0, sizeof c);
+    c.cbSize = sizeof c;
+    c.lpfnWndProc = quiet_proc;
+    static const WCHAR name[] = { 'r', 'a', 'w', 0 };
+    c.lpszClassName = name;
+    RegisterClassExW(&c);
+    HANDLE window = CreateWindowExW(0, name, NULL, 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, NULL, NULL);
+    check(window != NULL, "a message-only window");
+
+    /* A precision touchpad that is there before anything registers. */
+    struct side pad;
+    char node[64];
+    int made = side_create(&pad, xps_touchpad, 0x0006, "winshim-pad") == 0;
+    /* The kernel's generic driver has the device until hid-multitouch is
+       loaded for it, which makes its nodes again. */
+    if (made)
+        usleep(2000000);
+    if (!made || node_of("winshim-pad", node, sizeof node) != 0) {
+        check(0, "the touchpad's node");
+        return;
+    }
+    check(register_usage(0x0D, 0x05, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, window), "touchpads register");
+    MSG m = message_within(1000);
+    HANDLE handle[8];
+    uint16_t page[8], usage[8];
+    int n = listed(0x0006, handle, page, usage, 8);
+    check(n == 3 && page[0] == 0x0D && usage[0] == 0x05 && page[1] == 0x0D && usage[1] == 0x0E && page[2] == 0xFF00,
+          "the touchpad's collections without its mouse (%d)", n);
+    if (n != 3)
+        return;
+    check(m.message == WM_INPUT_DEVICE_CHANGE && m.wParam == GIDC_ARRIVAL && m.lParam == (intptr_t)handle[0],
+          "a registration hears of the touchpad already there");
+    WCHAR path[256];
+    uint32_t chars = 256;
+    char text[256] = "";
+    GetRawInputDeviceInfoW(handle[0], RIDI_DEVICENAME, path, &chars);
+    for (uint32_t i = 0; i < chars && i < 255; i++)
+        text[i] = (char)path[i];
+    check(!strncmp(text, "\\\\?\\HID#VID_1209&PID_0006&Col02#", 32) &&
+              strstr(text, "#{4d1e55b2-f16f-11cf-88cb-001111000030}"),
+          "its name has Windows' form");
+    char back[64] = "";
+    check(BoxRawInputNode(path, back, sizeof back) && !strcmp(back, node), "its name leads to its hidraw node");
+    check_preparsed("touchpad", handle[0], 30, 257);
+    check_preparsed("configuration", handle[1], 0, 2);
+
+    uint8_t touch[30] = { 3, 0x03, 0x60, 0x02, 0x54, 0x01, 0x07, 0x10, 0x00, 0x20, 0x00 };
+    touch[28] = 2;
+    m.message = 0;
+    for (int tries = 0; tries < 100 && !m.message; tries++) {
+        side_input(&pad, touch, sizeof touch);
+        m = message_within(50);
+    }
+    check_record("touchpad", &m, handle[0], touch, sizeof touch);
+    while (message_within(100).message)
+        ;
+    uint8_t mouse[4] = { 2 }, cut[12] = { 3, 0x03 };
+    side_input(&pad, mouse, sizeof mouse);
+    side_input(&pad, cut, sizeof cut);
+    check(!message_within(150).message, "a mouse report and a cut one bring no record");
+    side_input(&pad, touch, sizeof touch);
+    m = message_within(500);
+    check(m.message == WM_INPUT, "the next touch does");
+
+    /* PadForge lets go of the touchpads it reads no more: DEVNOTIFY alone. */
+    check(register_usage(0x0D, 0x05, RIDEV_DEVNOTIFY, window), "touchpads register for changes alone");
+    m = message_within(500);
+    check(m.message == WM_INPUT_DEVICE_CHANGE && m.wParam == GIDC_ARRIVAL, "that registration hears of it too");
+    usleep(100000);
+    pthread_mutex_lock(&ui);
+    struct hidnode *h = NULL;
+    find_collection(handle[0], &h);
+    int shut = h && h->fd < 0;
+    pthread_mutex_unlock(&ui);
+    check(shut, "its node is let go");
+    side_input(&pad, touch, sizeof touch);
+    check(!message_within(150).message, "and a touch brings no record");
+
+    /* A media keyboard plugged in after its usage registered. */
+    check(register_usage(0x0C, 0x01, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, window), "media keys register");
+    while (message_within(100).message)
+        ;
+    struct side keys;
+    if (side_create(&keys, media_keys, 0x0007, "winshim-keys") != 0) {
+        check(0, "the media keys' device");
+        return;
+    }
+    m = message_within(3000);
+    HANDLE key[2];
+    n = listed(0x0007, key, page, usage, 2);
+    check(n == 1 && m.message == WM_INPUT_DEVICE_CHANGE && m.wParam == GIDC_ARRIVAL && m.lParam == (intptr_t)key[0],
+          "media keys that come are told");
+    check_preparsed("media keys", key[0], 3, 0);
+    uint8_t none[2] = { 0, 0 }, record[3] = { 0, 0, 0 };
+    m.message = 0;
+    for (int tries = 0; tries < 100 && !m.message; tries++) {
+        side_input(&keys, none, sizeof none);
+        m = message_within(50);
+    }
+    check_record("media keys", &m, key[0], record, sizeof record);
+    while (message_within(100).message)
+        ;
+    side_destroy(&keys);
+    m = message_within(2000);
+    check(m.message == WM_INPUT_DEVICE_CHANGE && m.wParam == GIDC_REMOVAL && m.lParam == (intptr_t)key[0],
+          "media keys that leave are told");
+    uint32_t size = 0;
+    check(GetRawInputDeviceInfoW(key[0], RIDI_DEVICENAME, NULL, &size) == (uint32_t)-1 && errno == ERROR_INVALID_HANDLE,
+          "and their handle ends");
+    side_destroy(&pad);
+    m = message_within(2000);
+    check(m.message == WM_INPUT_DEVICE_CHANGE && m.wParam == GIDC_REMOVAL && m.lParam == (intptr_t)handle[0],
+          "the touchpad's leaving is told");
+
+    /* A pen, by its name. */
+    struct side pen;
+    if (side_create(&pen, xppen_pen, 0x0008, "winshim-pen") != 0 || node_of("winshim-pen", node, sizeof node) != 0) {
+        check(0, "the pen's node");
+        return;
+    }
+    check(register_usage(0x0D, 0x02, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, window), "pens register");
+    m = message_within(3000);
+    n = listed(0x0008, key, page, usage, 2);
+    check(n == 1 && page[0] == 0x0D && usage[0] == 0x02 && m.message == WM_INPUT_DEVICE_CHANGE, "a pen is listed");
+    check_preparsed("pen", key[0], 10, 0);
+    side_destroy(&pen);
+}
+
 int main(int argc, char **argv)
 {
     parse_part();
     caps_part();
+    cut_part();
     if (argc > 1 && !strcmp(argv[1], "--uhid")) {
         unnumbered_part();
         numbered_part();
         closed_number_part();
         unnumbered_feature_part();
         two_collections_part();
+        raw_input_part();
     }
     printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
