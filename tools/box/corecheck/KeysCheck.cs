@@ -198,6 +198,9 @@ static class KeysCheck
         Expect("the mouse", mouseCaps is { HasMouse: true, HasWheel: true, HasPan: true, MouseButtonCount: 5 },
             BoxInput.MouseId + ", buttons " + mouseCaps?.MouseButtonCount + ", wheel " + mouseCaps?.HasWheel + ", tilt " + mouseCaps?.HasPan);
 
+        long began = Stopwatch.GetTimestamp();
+        BoxTyping.Rehearse(keyCaps, mouseCaps);
+        Console.WriteLine($"     the rehearsal took {Stopwatch.GetElapsedTime(began).TotalMilliseconds:F0} ms");
         Recorder k = new(), m = new();
         (KeySet Keys, byte Buttons) latched = default;
         var typing = new BoxTyping(k, keyCaps, BoxInput.KeyboardId, m, mouseCaps, BoxInput.MouseId, () => latched, l => { lock (s_lines) s_lines.Add(l); });
