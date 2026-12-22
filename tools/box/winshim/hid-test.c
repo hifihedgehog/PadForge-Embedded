@@ -172,29 +172,6 @@ static void parse_part(void)
 
 /* ---- Part 1b: the caps HidP_GetValueCaps and HidP_InitializeReportForID read ---- */
 
-/* The preparsed data HidD_GetPreparsedData makes, built from a descriptor
-   without a device: the report lengths and counts, and the caps. */
-static struct preparsed *preparsed_from(const uint8_t *d, size_t n)
-{
-    struct hid_layout l;
-    struct preparsed *p = calloc(1, sizeof *p);
-    if (!p || parse_layout(d, n, &l) != 0) {
-        free(p);
-        return NULL;
-    }
-    p->all = calloc(1, sizeof *p->all);
-    if (!p->all || parse_caps(d, n, p->all) != 0) {
-        free_caps(p->all);
-        free(p);
-        return NULL;
-    }
-    memcpy(p->magic, "HidP KDR", 8);
-    p->caps.InputReportByteLength = l.longest[HID_IN];
-    p->caps.OutputReportByteLength = l.longest[HID_OUT];
-    p->caps.FeatureReportByteLength = l.longest[HID_FEATURE];
-    return p;
-}
-
 /* The caps agree with the counts HidP_GetCaps gives from parse_layout:
    value caps, button caps and data indices for each report type. */
 static void check_counts(const char *name, const uint8_t *d, size_t n)
@@ -239,13 +216,13 @@ static void caps_part(void)
     memset(junk, 0x41, sizeof junk);
 
     n = unhex(stream, d, sizeof d);
-    struct preparsed *p = preparsed_from(d, n);
+    struct preparsed *p = make_preparsed(d, n);
     check(p && p->caps.InputReportByteLength == 32, "stream: parses, input length 32");
     if (p) {
         count = 16;
         check(HidP_GetValueCaps(HID_IN, v, &count, p) == HIDP_STATUS_SUCCESS && count == 1, "stream: one input value cap");
         check(v[0].ReportID == 5 && v[0].UsagePage == 0xFFFF && v[0].BitSize == 8 && v[0].ReportCount == 31
-                  && !v[0].IsRange && v[0].UsageMin == 1 && v[0].DataIndexMin == 0 && v[0].UsageMax == 0,
+                  && !v[0].IsRange && v[0].UsageMin == 1 && v[0].DataIndexMin == 0 && v[0].UsageMax == 1,
               "stream: report 5, FFFF:0001, 8 bits, 31 fields, data index 0");
         check(v[0].LogicalMin == 0 && v[0].LogicalMax == 255 && v[0].IsAbsolute && !v[0].HasNull && v[0].BitField == 2,
               "stream: logical 0 to 255, absolute, no null, bit field 2");
@@ -280,7 +257,7 @@ static void caps_part(void)
     }
 
     n = unhex(apex4, d, sizeof d);
-    p = preparsed_from(d, n);
+    p = make_preparsed(d, n);
     check(p != NULL, "apex4: caps parse");
     if (p) {
         count = 16;
@@ -302,7 +279,7 @@ static void caps_part(void)
     check_counts("apex4", d, n);
 
     n = unhex(dualsense, d, sizeof d);
-    p = preparsed_from(d, n);
+    p = make_preparsed(d, n);
     check(p != NULL, "dualsense: caps parse");
     if (p) {
         count = 16;
