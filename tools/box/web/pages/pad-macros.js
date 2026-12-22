@@ -2395,10 +2395,12 @@
 
     // An input of the combination (InputChipPart, PadPage.xaml 156-173):
     // InputChip (App.xaml 1056-1069) with its words, cut short when the
-    // line is too narrow, and its remove (InputChipRemove, 148-155), whose
-    // RemoveCommand runs once the input carries an identity the box can
-    // be asked by and the box offers the command.
-    function inputChip(src, item) {
+    // line is too narrow, and its remove (InputChipRemove, 148-155). The
+    // macro builds the list anew on each read (MacroItem.cs 1556-1611), so
+    // an input has no identity to be asked by. The page names the one it
+    // removes by its place in the list, its words and the list's length, and
+    // the box runs that input's RemoveCommand (model/PageRoot.Macros.cs).
+    function inputChip(src, macro, item, at, count) {
         var chip = h("span", "macros-chip");
         el("span", "macros-chip-words", item.Label == null ? "" : String(item.Label), chip);
         var rm = h("button", "ui-button quiet-reset macros-path-button macros-chip-remove");
@@ -2406,10 +2408,7 @@
         rm.title = SW.Macro_RemoveTriggerInput;
         rm.setAttribute("aria-label", SW.Macro_RemoveTriggerInput);
         rm.appendChild(strokeIcon("M 3,3 L 9,9 M 9,3 L 3,9", 1.3, false, 12));
-        var can = item.$id !== undefined && src.has(item, "RemoveCommand");
-        rm.disabled = !can;
-        rm.addEventListener("click", function () { if (can) src.invoke(item, "RemoveCommand"); });
-        chip.appendChild(rm);
+        chip.appendChild(K.commandButton(src, rm, macro, "TriggerInputItems.Remove", { Index: at, Label: item.Label, Count: count }));
         return chip;
     }
 
@@ -2675,8 +2674,8 @@
 
     // A variable's row (14116-14226): its letter, where it reads from with
     // that setting's reset, then the control of that source with its
-    // reset, the summary of an input device's binding, Clear and Delete.
-    // Record and the live text of a recording wait for the engine.
+    // reset, the summary of an input device's binding, Record, Clear and
+    // Delete.
     function variableRow(src, macro, v, i, parent) {
         var row = el("div", "macros-var", null, parent);
         el("span", "macros-var-letter", letter(i), row);
@@ -2734,11 +2733,26 @@
         sum();
         src.watch(v, "DisplaySummary", sum);
         only("InputDevice", [summary]);
+        // Record (14193-14198), for an input device's next press or move
+        // and for the slot's next output: RecordButton, which reads Stop
+        // while it records (RecordIcon, MacroItem.cs 8553), named and
+        // tipped by RecordTooltip (8556). It runs the variable's
+        // RecordCommand, which the box answers as PadForge's window does
+        // (MainWindow.xaml.cs 8010-8021). DisplaySummary has the recorder's
+        // words while it runs.
+        var record = recordButton(src, v, v, "RecordIcon", "RecordTooltip", "RecordCommand");
+        function recordTip() { record.title = textOf(v.RecordTooltip); }
+        recordTip();
+        src.watch(v, "RecordTooltip", recordTip);
+        row.appendChild(record);
         row.appendChild(iconButton(src, v, "ClearBindingCommand", undefined, SW.Common_Clear, "Eraser24", 14));
         row.appendChild(iconButton(src, macro, "RemoveExpressionVariableCommand", v, SW.Common_Delete, "Delete24", 13.7));
         // EnumEqualityVisibilityConverter: each control shows while Source
         // is its source.
-        function shown() { parts.forEach(function (p) { K.show(p.node, v.Source === p.source); }); }
+        function shown() {
+            parts.forEach(function (p) { K.show(p.node, v.Source === p.source); });
+            K.show(record, v.Source === "InputDevice" || v.Source === "OutputController");
+        }
         shown();
         src.watch(v, "Source", shown);
     }
@@ -2960,7 +2974,7 @@
             var items = K.list(macro.TriggerInputItems).filter(function (it) { return it && typeof it === "object"; });
             items.forEach(function (it, i) {
                 if (i > 0) lead.push(h("span", "macros-and", SW.Pad_Formula_Status_And));
-                lead.push(inputChip(isrc, it));
+                lead.push(inputChip(isrc, macro, it, i, items.length));
                 inputSettings(isrc, it, settings);
             });
             lead.forEach(function (n) { inputs.insertBefore(n, notSet); });
