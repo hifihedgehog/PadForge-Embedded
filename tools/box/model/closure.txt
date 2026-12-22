@@ -24,7 +24,6 @@ PadForge.App/Common/Input/KeyboardMouseVirtualController.cs
 PadForge.App/Common/Input/MidiVirtualController.cs
 PadForge.App/Common/Input/MidiBackend.cs
 PadForge.App/Common/Input/OutputCause.cs
-PadForge.App/Common/Input/ControllerDatabaseSection.cs
 PadForge.App/Common/Input/KbmHidDevices.cs
 PadForge.App/Common/Input/MidiApiSelection.cs
 PadForge.App/Common/Input/MidiRuntimeSwitch.cs
@@ -37,11 +36,9 @@ PadForge.App/Common/Input/SocdCleaner.cs
 PadForge.App/Common/Input/Peripherals/GameLightbarCapture.cs
 PadForge.App/Resources/Strings/Strings.Designer.cs
 PadForge.App/Common/Input/ControllerDatabaseAddress.cs
-PadForge.App/Common/Input/ControllerDatabaseBaseline.cs
 PadForge.App/Common/Input/ControllerDatabaseDownload.cs
 PadForge.App/Common/Input/ControllerDatabaseLayout.cs
 PadForge.App/Common/Input/ControllerDatabaseMine.cs
-PadForge.App/Common/Input/ControllerDatabaseSource.cs
 PadForge.App/Common/Input/ControllerDatabaseStatus.cs
 PadForge.App/Common/Input/ControllerDatabaseUse.cs
 PadForge.App/Common/Input/KbmDeviceCaps.cs
@@ -291,7 +288,6 @@ PadForge.App/Services/ControllerDatabaseController.Devices.cs
 PadForge.App/Services/ControllerDatabaseController.cs
 PadForge.App/Services/GameSenseClient.cs
 PadForge.App/Services/WebControllerBindingPool.cs
-PadForge.App/Common/Input/InputManager.ControllerDatabase.cs
 PadForge.App/Services/ControllerDatabaseUpdater.cs
 PadForge.App/Common/Input/MidiBackendLegacy.cs
 PadForge.App/Common/Input/UserEffectsDispatcher.Flydigi.cs
