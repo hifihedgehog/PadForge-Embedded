@@ -13,9 +13,12 @@
      the page once, and /first-visit answers with the code and the address
      that carries it (model/PageServer.cs, FirstVisit). It is one file, as
      setup.html is, and takes that view's look, its address and code cards
-     and its copy steps. Its words are PadForge's for its web controller's
-     code (Dashboard_WebAccessCode, Dashboard_WebAccessCodeHint and Copy
-     Address in Strings.resx). -->
+     and its copy steps. Access Code and Copy Address are PadForge's words
+     (Dashboard_WebAccessCode and Extras_CopyAddress in Strings.resx), and
+     the lead follows Dashboard_WebAccessCodeHint. The page server puts the
+     words of the browser's language into the element named words below and
+     sets the html element's lang and dir (model/PageLanguage.cs). By itself
+     the file shows the English it holds. -->
 <style>
     /* shell/shell.css, :root: PadForge's dark theme. */
     :root {
@@ -91,11 +94,11 @@
         border-top-color: var(--CardStrokeColorDefaultTop);
         border-radius: var(--ControlCornerRadius);
         background: var(--CardBackgroundFillColorDefaultBrush);
-        text-align: left;
+        text-align: start;
     }
-    .ui-card > .ui-card-icon { flex: none; display: flex; margin-right: 14px; color: var(--TextFillColorPrimaryBrush); }
+    .ui-card > .ui-card-icon { flex: none; display: flex; margin-inline-end: 14px; color: var(--TextFillColorPrimaryBrush); }
     .ui-card > .ui-card-head { flex: 1 1 auto; min-width: 0; }
-    .ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-left: 14px; color: var(--TextFillColorSecondaryBrush); }
+    .ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-inline-start: 14px; color: var(--TextFillColorSecondaryBrush); }
     .ui-card-header { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
     .ui-card-desc { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
 
@@ -117,7 +120,7 @@
         cursor: pointer;
         user-select: none;
     }
-    .ui-button > .ui-symbol { margin-right: 8px; }
+    .ui-button > .ui-symbol { margin-inline-end: 8px; }
     .ui-button:hover { background: var(--ButtonBackgroundPointerOver); }
     .ui-button:active { background: var(--ButtonBackgroundPressed); border-color: var(--ButtonBorderBrushPressed); color: var(--ButtonForegroundPressed); }
     .ui-button:disabled {
@@ -142,7 +145,7 @@
         background: var(--SystemFillColorAttentionBackground);
     }
     .ui-infobar.error { background: var(--SystemFillColorCriticalBackground); }
-    .ui-infobar > .ui-symbol { margin: 2px 14px 0 0; color: var(--AccentFillColorDefaultBrush); }
+    .ui-infobar > .ui-symbol { margin-block: 2px 0; margin-inline: 0 14px; color: var(--AccentFillColorDefaultBrush); }
     .ui-infobar.error > .ui-symbol { color: var(--SystemFillColorCritical); }
     .ui-infobar-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 
@@ -158,23 +161,23 @@
 <body>
 <main>
     <h1>Access Code</h1>
-    <p class="lead">The box's page opens only with this code, and the address below includes it.</p>
+    <p class="lead" data-word="Box_FirstVisit_Lead">PadForge&rsquo;s page opens only with this code, and the address below includes it.</p>
 
     <section class="handover" id="handover" hidden>
         <div class="ui-card">
             <div class="ui-card-head">
-                <div class="ui-card-header address" id="address"></div>
+                <div class="ui-card-header address"><bdi dir="ltr" id="address"></bdi></div>
             </div>
             <button type="button" class="ui-button" id="copy"></button>
         </div>
         <div class="ui-card">
             <div class="ui-card-head">
-                <div class="label">Access Code</div>
-                <div class="code" id="code"></div>
+                <div class="label" data-word="Dashboard_WebAccessCode">Access Code</div>
+                <div class="code"><bdi dir="ltr" id="code"></bdi></div>
             </div>
         </div>
-        <div class="open-row"><a class="ui-button primary" id="open" href="/">Open Page</a></div>
-        <p class="lead">The code shows here until it first opens the box's page. Keep the address to open the page on another device.</p>
+        <div class="open-row"><a class="ui-button primary" id="open" href="/" data-word="Box_FirstVisit_Open">Open Page</a></div>
+        <p class="lead" data-word="Box_FirstVisit_Keep">The code shows here until it first opens PadForge&rsquo;s page. Keep the address to open the page on another device.</p>
     </section>
 
     <div class="ui-infobar error" id="problem" role="alert" hidden>
@@ -182,9 +185,24 @@
         <div class="ui-infobar-text" id="problem-text"></div>
     </div>
 </main>
+<!-- The words of the language this view opens in, which the box puts here. -->
+<script type="application/json" id="words">{}</script>
 <script>
 (function () {
     "use strict";
+
+    // The words the box put into this file, by their keys. A key it left out
+    // keeps the English written here, as every key does in the file by
+    // itself.
+    var W = {};
+    try { W = JSON.parse(document.getElementById("words").textContent) || {}; } catch (e) { W = {}; }
+    function word(key, english) {
+        return typeof W[key] === "string" && W[key] ? W[key] : english;
+    }
+    document.querySelector("h1").textContent = document.title = word("Dashboard_WebAccessCode", document.title);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-word]"), function (el) {
+        el.textContent = word(el.getAttribute("data-word"), el.textContent);
+    });
 
     // Icon outlines from Fluent UI System Icons (MIT, Copyright (c) 2020
     // Microsoft Corporation), as WPF-UI 4.3.0 ships them, written by the
@@ -215,7 +233,7 @@
     document.getElementById("problem-icon").replaceWith(symbol("DismissCircle24", 16));
     var copy = document.getElementById("copy");
     copy.appendChild(symbol("Copy24", 16));
-    copy.appendChild(document.createTextNode("Copy Address"));
+    copy.appendChild(document.createTextNode(word("Extras_CopyAddress", "Copy Address")));
 
     function say(text) {
         document.getElementById("problem-text").textContent = text;
@@ -238,7 +256,7 @@
             say("");
         }, function () {
             document.getElementById("handover").hidden = true;
-            say("The box did not hand over its code. Reload this page.");
+            say(word("Box_FirstVisit_NoCode", "PadForge did not hand over its code. Reload this page."));
         });
     }
 

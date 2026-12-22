@@ -12,7 +12,10 @@
      point while it is up (model/PageServer.cs, OnSetupNetwork), so the view
      is one file: any other file it asked for would need the code. Its look
      is the page's own, copied from shell/shell.css and controls/controls.css,
-     which port PadForge's theme and WPF-UI's controls. -->
+     which port PadForge's theme and WPF-UI's controls. The page server puts
+     the words of the browser's language into the element named words below
+     and sets the html element's lang and dir (model/PageLanguage.cs). By
+     itself the file shows the English it holds. -->
 <style>
     /* shell/shell.css, :root: PadForge's dark theme. */
     :root {
@@ -89,11 +92,11 @@
         border-top-color: var(--CardStrokeColorDefaultTop);
         border-radius: var(--ControlCornerRadius);
         background: var(--CardBackgroundFillColorDefaultBrush);
-        text-align: left;
+        text-align: start;
     }
-    .ui-card > .ui-card-icon { flex: none; display: flex; margin-right: 14px; color: var(--TextFillColorPrimaryBrush); }
+    .ui-card > .ui-card-icon { flex: none; display: flex; margin-inline-end: 14px; color: var(--TextFillColorPrimaryBrush); }
     .ui-card > .ui-card-head { flex: 1 1 auto; min-width: 0; }
-    .ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-left: 14px; color: var(--TextFillColorSecondaryBrush); }
+    .ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-inline-start: 14px; color: var(--TextFillColorSecondaryBrush); }
     .ui-card-header { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
     .ui-card-desc { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
     .net-list { display: flex; flex-direction: column; gap: 4px; }
@@ -122,7 +125,7 @@
         cursor: pointer;
         user-select: none;
     }
-    .ui-button > .ui-symbol { margin-right: 8px; }
+    .ui-button > .ui-symbol { margin-inline-end: 8px; }
     .ui-button:hover { background: var(--ButtonBackgroundPointerOver); }
     .ui-button:active { background: var(--ButtonBackgroundPressed); border-color: var(--ButtonBorderBrushPressed); color: var(--ButtonForegroundPressed); }
     .ui-button:disabled {
@@ -163,6 +166,9 @@
     }
     .ui-field input::placeholder { color: var(--TextControlPlaceholderForeground); }
     .ui-field input:focus-visible { outline: none; }
+    /* A typed password reads left to right, on the side where the page's
+       lines start. */
+    html[dir="rtl"] .ui-field input:not(:placeholder-shown) { direction: ltr; text-align: right; }
     .ui-reveal {
         flex: none;
         display: flex;
@@ -170,7 +176,7 @@
         justify-content: center;
         width: 24px;
         height: 24px;
-        margin-right: 4px;
+        margin-inline-end: 4px;
         padding: 0;
         border: 0;
         border-radius: 4px;
@@ -190,7 +196,7 @@
         background: var(--SystemFillColorAttentionBackground);
     }
     .ui-infobar.error { background: var(--SystemFillColorCriticalBackground); }
-    .ui-infobar > .ui-symbol { margin: 2px 14px 0 0; color: var(--AccentFillColorDefaultBrush); }
+    .ui-infobar > .ui-symbol { margin-block: 2px 0; margin-inline: 0 14px; color: var(--AccentFillColorDefaultBrush); }
     .ui-infobar.error > .ui-symbol { color: var(--SystemFillColorCritical); }
     .ui-infobar-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 
@@ -208,11 +214,11 @@
 <body>
 <main>
     <h1>Set Up Wi-Fi</h1>
-    <p class="lead" id="lead">Choose the network this box joins.</p>
+    <p class="lead" id="lead" data-word="Box_SetUp_Lead">Choose the network PadForge joins.</p>
 
     <section id="pick">
         <div class="net-list" id="networks" role="list"></div>
-        <p class="lead" id="none" hidden>No Wi-Fi networks found. Restart the box near the network it should join.</p>
+        <p class="lead" id="none" data-word="Box_SetUp_None" hidden>No Wi-Fi networks found. Move the device PadForge runs on closer to your router and restart it.</p>
         <form class="join" id="join" hidden autocomplete="off">
             <div class="join-row">
                 <div class="ui-field" id="password-field">
@@ -220,7 +226,7 @@
                            autocomplete="off" autocapitalize="off" spellcheck="false">
                     <button type="button" class="ui-reveal" id="reveal" aria-label="Show password" aria-pressed="false"></button>
                 </div>
-                <button type="submit" class="ui-button primary" id="connect">Connect</button>
+                <button type="submit" class="ui-button primary" id="connect" data-word="RemoteLink_Connect">Connect</button>
             </div>
         </form>
     </section>
@@ -232,14 +238,14 @@
         </div>
         <div class="ui-card">
             <div class="ui-card-head">
-                <div class="ui-card-header address" id="address"></div>
+                <div class="ui-card-header address"><bdi dir="ltr" id="address"></bdi></div>
             </div>
             <button type="button" class="ui-button" id="copy"></button>
         </div>
         <div class="ui-card" id="code-card">
             <div class="ui-card-head">
-                <div class="label">Access Code</div>
-                <div class="code" id="code"></div>
+                <div class="label" data-word="Dashboard_WebAccessCode">Access Code</div>
+                <div class="code"><bdi dir="ltr" id="code"></bdi></div>
             </div>
         </div>
         <p class="lead" id="handover-after"></p>
@@ -250,9 +256,24 @@
         <div class="ui-infobar-text" id="problem-text"></div>
     </div>
 </main>
+<!-- The words of the language this view opens in, which the box puts here. -->
+<script type="application/json" id="words">{}</script>
 <script>
 (function () {
     "use strict";
+
+    // The words the box put into this file, by their keys. A key it left out
+    // keeps the English written here, as every key does in the file by
+    // itself.
+    var W = {};
+    try { W = JSON.parse(document.getElementById("words").textContent) || {}; } catch (e) { W = {}; }
+    function word(key, english) {
+        return typeof W[key] === "string" && W[key] ? W[key] : english;
+    }
+    document.querySelector("h1").textContent = document.title = word("Box_SetUp_Title", document.title);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-word]"), function (el) {
+        el.textContent = word(el.getAttribute("data-word"), el.textContent);
+    });
 
     // Icon outlines from Fluent UI System Icons (MIT, Copyright (c) 2020
     // Microsoft Corporation), as WPF-UI 4.3.0 ships them, written by the
@@ -308,26 +329,40 @@
     document.getElementById("problem-icon").replaceWith(symbol("DismissCircle24", 16));
     document.getElementById("handover-icon").replaceWith(symbol("Info24", 16));
     reveal.appendChild(symbol("Eye24", 14));
+    reveal.setAttribute("aria-label", word("Box_SetUp_ShowPassword", "Show password"));
+    password.placeholder = word("RemoteLink_PasswordLabel", "Password");
+    password.setAttribute("aria-label", password.placeholder);
     var copy = document.getElementById("copy");
     copy.appendChild(symbol("Copy24", 16));
-    copy.appendChild(document.createTextNode("Copy Address"));
+    copy.appendChild(document.createTextNode(word("Extras_CopyAddress", "Copy Address")));
 
-    function say(text) {
-        problemText.textContent = text;
+    // Puts a text into an element with the network's name in its places. The
+    // name stands apart from the text around it, so one written in the other
+    // direction turns neither round.
+    function tell(el, text, name) {
+        el.textContent = "";
+        text.split("{0}").forEach(function (part, i) {
+            if (i) el.appendChild(document.createElement("bdi")).textContent = name;
+            el.appendChild(document.createTextNode(part));
+        });
+    }
+
+    function say(text, name) {
+        tell(problemText, text, name);
         problem.hidden = !text;
     }
 
     // The helper's refusals and failures (tools/box-install/setup_helper.py,
     // _accept_join and _join), in words.
-    function why(error, name) {
+    function why(error) {
         switch (error) {
-            case "could not join": return "The box could not join " + name + ". Check the password and try again.";
-            case "could not save": return "The box could not save " + name + ". Try again.";
-            case "bad password": return "A Wi-Fi password has 8 to 63 characters.";
-            case "unknown network": return "The box no longer sees " + name + ". Reload this page.";
-            case "unsupported network": return "This box cannot join this kind of network.";
-            case "not ready": return "The box is busy. Try again in a moment.";
-            default: return "The box did not answer. Reload this page.";
+            case "could not join": return word("Box_SetUp_JoinFailed_Format", "PadForge could not join {0}. Check the password and try again.");
+            case "could not save": return word("Box_SetUp_SaveFailed_Format", "PadForge could not save {0}. Try again.");
+            case "bad password": return word("Box_SetUp_PasswordLength", "A Wi-Fi password has 8 to 63 characters.");
+            case "unknown network": return word("Box_SetUp_NetworkGone_Format", "PadForge no longer sees {0}. Reload this page.");
+            case "unsupported network": return word("Box_SetUp_Unsupported", "PadForge cannot join this kind of network.");
+            case "not ready": return word("Box_SetUp_Busy", "PadForge is busy. Try again in a moment.");
+            default: return word("Box_SetUp_NoAnswer", "PadForge did not answer. Reload this page.");
         }
     }
 
@@ -370,14 +405,14 @@
             head.className = "ui-card-head";
             var name = document.createElement("div");
             name.className = "ui-card-header";
-            name.textContent = net.ssid;
+            tell(name, "{0}", net.ssid);
             head.appendChild(name);
             row.appendChild(icon);
             row.appendChild(head);
             if (net.security === "unsupported") {
                 var desc = document.createElement("div");
                 desc.className = "ui-card-desc";
-                desc.textContent = "This box cannot join this kind of network.";
+                desc.textContent = why("unsupported network");
                 head.appendChild(desc);
                 row.disabled = true;
             } else if (needsPassword(net)) {
@@ -410,7 +445,7 @@
         reveal.textContent = "";
         reveal.appendChild(symbol(shown ? "EyeOff24" : "Eye24", 14));
         reveal.setAttribute("aria-pressed", shown ? "true" : "false");
-        reveal.setAttribute("aria-label", shown ? "Hide password" : "Show password");
+        reveal.setAttribute("aria-label", shown ? word("Box_SetUp_HidePassword", "Hide password") : word("Box_SetUp_ShowPassword", "Show password"));
         password.focus();
     });
 
@@ -433,7 +468,7 @@
         }).then(function (a) {
             connect.disabled = false;
             if (a.accepted) handOver(net, a);
-            else say(why(a.error, net.ssid));
+            else say(why(a.error), net.ssid);
         }, function () {
             connect.disabled = false;
             say(why(null));
@@ -448,13 +483,13 @@
         joined = net;
         pick.hidden = true;
         lead.hidden = true;
-        document.getElementById("handover-text").textContent =
-            "The box is joining " + net.ssid + ". Put this phone on " + net.ssid + ", then open this address.";
+        tell(document.getElementById("handover-text"),
+            word("Box_SetUp_Joining_Format", "PadForge is joining {0}. Put this phone on {0}, then open this address."), net.ssid);
         document.getElementById("address").textContent = a.address;
         document.getElementById("code").textContent = a.code || "";
         document.getElementById("code-card").hidden = !a.code;
-        document.getElementById("handover-after").textContent =
-            "If the box cannot join " + net.ssid + ", this network comes back, and this page says why.";
+        tell(document.getElementById("handover-after"),
+            word("Box_SetUp_ComesBack_Format", "If PadForge cannot join {0}, this network comes back, and this page says why."), net.ssid);
         handover.hidden = false;
         clearInterval(polling);
         polling = setInterval(watch, 3000);
@@ -477,7 +512,7 @@
             form.hidden = true;
             picked = null;
             load();
-            say(why(s.error || "could not join", net.ssid));
+            say(why(s.error || "could not join"), net.ssid);
         }, function () { });
     }
 
