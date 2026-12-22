@@ -100,6 +100,9 @@ DEFAULT = [
     # (MainWindow.xaml 208, MainWindow.xaml.cs 6852 and 6877), which
     # FullScreenMaximize24 and FullScreenMinimize24 stand in for.
     "FullScreenMaximize24", "FullScreenMinimize24",
+    # Extras: ECF0 WiredUSB, a plug, on Plugins' tile and badge
+    # (ExtrasPage.xaml 527 and 3676), which UsbPlug24 stands in for.
+    "UsbPlug24",
 ]
 
 
