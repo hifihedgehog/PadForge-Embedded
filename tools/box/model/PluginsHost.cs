@@ -29,6 +29,16 @@ namespace PadForge
         {
             StartAutomationHost();
             StartPlugins();
+            // PluginDeviceCard.OnCultureChanged (PluginsController.cs 805-809).
+            Resources.Strings.Strings.CultureChanged += RewordPluginDevices;
+        }
+
+        /// <summary>A change of language words each device's Added By line
+        /// again. Strings holds the handler weakly (Strings.Designer.cs 46,
+        /// 71).</summary>
+        private void RewordPluginDevices()
+        {
+            foreach (var row in _viewModel.Devices.Devices) row.RewordPluginAddedBy();
         }
 
         /// <summary>The plugins' part, then the host, ahead of the rest of
@@ -79,5 +89,23 @@ namespace PadForge
             public string SaveSnapshot() => throw Unreached;
             public AutomationState ReadState() => throw Unreached;
         }
+    }
+}
+
+namespace PadForge.ViewModels
+{
+    public partial class DeviceRowViewModel
+    {
+        /// <summary>The line on a device's card that names the plugin that
+        /// added it (DevicesPage.xaml 1082-1087), and null for any other
+        /// device. The panel makes it from the row's InstanceGuid with
+        /// PluginDeviceCardConverter (PluginsController.cs 819-828), and the
+        /// page reads it on the row. The panel's other part, the card with
+        /// the device's own settings (DevicesPage.xaml 2830-2858), shows
+        /// only settings a plugin declared for its device, and a built-in's
+        /// device has none (PluginsController.cs 787-788).</summary>
+        public string PluginAddedBy => Services.Plugins.PluginsController.Current?.CardFor(InstanceGuid)?.AddedBy;
+
+        internal void RewordPluginAddedBy() => OnPropertyChanged(nameof(PluginAddedBy));
     }
 }
