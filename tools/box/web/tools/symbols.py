@@ -50,8 +50,12 @@ DEFAULT = [
     # Keep Awake (4906), and E781, KindIcon's lighting glyph (6785, 10715).
     "BrightnessHigh24", "LightbulbFilament24",
     # Rumble & Haptics: E72A Forward, a straight arrow, on the Trigger Routing
-    # card (PadPage.xaml 7170).
-    "ArrowRight24",
+    # card (PadPage.xaml 7170), and E7F5, a speaker cabinet with two drivers,
+    # on the Bass Shakers card (8544), which SpeakerBox24 stands in for.
+    "ArrowRight24", "SpeakerBox24",
+    # The controller views' Mapping Annotations button: E8EC Tag
+    # (ControllerModelView.xaml 80, ControllerModel2DView.xaml 49).
+    "Tag24",
     # Lights & Sound: EF31 on Indicator LEDs (11927), a traffic light, which
     # Fluent lacks. E790 and E74D on the Key Colors buttons (12645, 12660),
     # F404 Parametric EQ (13181), EC48 Limiter (13339), EC4F Sound Macros
@@ -80,6 +84,35 @@ DEFAULT = [
     # with a bolt and no level, for the eleven charging glyphs.
     "Battery024", "Battery124", "Battery224", "Battery324", "Battery424", "Battery524",
     "Battery624", "Battery724", "Battery824", "Battery924", "Battery1024", "BatteryCharge24",
+    # The pad page's assignment offer: E8DE, a door with an arrow into it
+    # (PadPage.xaml 2849).
+    "DoorArrowLeft24",
+    # Extras: E969, a device sending, on Remote Link's tile and badge
+    # (ExtrasPage.xaml 450 and 1375), which Router24 stands in for, and
+    # E700, GlobalNavButton, on the Overlays' (476 and 1793), which
+    # Navigation24 stands in for, and E7F4, TVMonitor, on the Screen
+    # Overlay's (496 and 2444), which Tv24 stands in for.
+    "Router24", "Navigation24", "Tv24",
+    # Devices: E7BA Warning on the flyout before input blocking turns on
+    # (DevicesPage.xaml.cs 822-823), which Warning24 stands in for.
+    "Warning24",
+    # The title bar's Full Screen: E740, FullScreen, and E73F, BackToWindow
+    # (MainWindow.xaml 208, MainWindow.xaml.cs 6852 and 6877), which
+    # FullScreenMaximize24 and FullScreenMinimize24 stand in for.
+    "FullScreenMaximize24", "FullScreenMinimize24",
+    # Extras: E9F5 Processing, two gears that turn each other, on
+    # Automation's tile and badge (ExtrasPage.xaml 521 and 3132), which
+    # SettingsCogMultiple24 stands in for. The connected mark's E839
+    # Ethernet (MainWindow.xaml 163), which PlugConnected24 stands in for.
+    "SettingsCogMultiple24", "PlugConnected24",
+    # Extras: ECF0 WiredUSB, a plug, on Plugins' tile and badge
+    # (ExtrasPage.xaml 527 and 3676), which UsbPlug24 stands in for.
+    "UsbPlug24",
+    # The media and browser keys of a keyboard's picture (MediaGlyph,
+    # KBMPreviewView.xaml.cs 551-572): E74F, E993, E768, E71A, E892, E893,
+    # E8EF, E715, E80F and E734. The rest of its glyphs are above.
+    "SpeakerMute24", "Speaker124", "Play24", "Stop24", "Previous24", "Next24",
+    "Calculator24", "Mail24", "Home24", "Star24",
 ]
 
 

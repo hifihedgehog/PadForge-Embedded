@@ -2,7 +2,9 @@
 errors, runs optional scripts, and saves screenshots. No window opens, so
 nothing shows on the screen.
 
-Usage: python cdp.py [--gpu] [--eval-timeout SECONDS] URL OUTPREFIX STEPS...
+Usage: python cdp.py [--gpu] [--eval-timeout SECONDS] [--context-menu-on-press]
+                     [--ignore-certificate-errors] [--browser PATH]
+                     URL OUTPREFIX STEPS...
 A step is one of:
   wait:SECONDS
   eval:JAVASCRIPT          (prints the result, cut at 2000 characters)
@@ -16,8 +18,29 @@ A step is one of:
                             Tab, Enter or Escape, after any of Shift+, Ctrl+,
                             Alt+ and Meta+)
 
+A script can also move and press the mouse as a mouse does, through the
+page's cdpMouse binding (mouse below), carry a drag the page starts to a
+drop, through the cdpDrag binding (dragcall below), and have the page
+act as the focused window, through the cdpFocus binding (focuscall
+below), take another window size, through the cdpView binding
+(viewcall below), and have the window's picture saved while it runs,
+through the cdpShot binding (shotcall below).
+
 An eval that returns a promise is waited for, 30 s at most unless
---eval-timeout gives longer. WebGL draws with SwiftShader, in software,
+--eval-timeout gives longer. --context-menu-on-press has Edge raise a
+right press's contextmenu with the press, as Chromium does on macOS and
+Linux, where on Windows it comes with the release (context_menu_on_mouse_up,
+web_preferences.h 64, read in WebFrameWidgetImpl::HandleMouseDown and
+HandleMouseUp, Chromium 971a7443). --ignore-certificate-errors has Edge
+take a certificate it cannot verify, as a phone's user takes the Web
+Controller's self-signed one past the browser's warning (WebControllerTls.cs
+17-19 at bb59658c8). --browser runs another Chromium in place of Edge,
+such as Chromium's headless shell, which answers a server's request for a
+client certificate with none (HeadlessContentBrowserClient::
+SelectClientCertificate), as a phone that holds no certificate does. Edge
+here holds certificates a server may take, so at a server that asks for
+one it waits on a picker that a headless run never answers. The box's
+servers ask for none. WebGL draws with SwiftShader, in software,
 unless --gpu asks for the machine's GPU through Direct3D 11. The Edge
 profile lives beside OUTPREFIX. Each run lets Edge pick a free DevTools
 port and reads it from the profile's DevToolsActivePort file, so runs
@@ -28,6 +51,7 @@ WebSocket so a step can hold back the live messages and deliver its own.
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -48,13 +72,21 @@ MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
 
 def main():
     args = sys.argv[1:]
-    gpu, eval_timeout = False, 30.0
+    gpu, eval_timeout, blink, certs, browser = False, 30.0, [], [], EDGE
     while args and args[0].startswith("--"):
         flag = args.pop(0)
         if flag == "--gpu":
             gpu = True
+        elif flag == "--context-menu-on-press":
+            # Blink applies --blink-settings after the platform's own
+            # preferences (WebViewImpl::UpdateWebPreferences).
+            blink = ["--blink-settings=showContextMenuOnMouseUp=false"]
+        elif flag == "--ignore-certificate-errors":
+            certs = [flag]
         elif flag == "--eval-timeout":
             eval_timeout = float(args.pop(0))
+        elif flag == "--browser":
+            browser = args.pop(0)
         else:
             print("unknown flag", flag)
             return 2
@@ -70,9 +102,9 @@ def main():
         pass
     angle = ["--use-angle=d3d11", "--ignore-gpu-blocklist"] if gpu else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
     edge = subprocess.Popen([
-        EDGE, "--headless=new", "--remote-debugging-port=0", "--remote-allow-origins=*",
+        browser, "--headless=new", "--remote-debugging-port=0", "--remote-allow-origins=*",
         f"--user-data-dir={profile}", "--window-size=1600,1000", "--no-first-run",
-        "--disable-extensions", *angle, "about:blank",
+        "--disable-extensions", *angle, *blink, *certs, "about:blank",
     ])
     try:
         port = None
@@ -108,8 +140,12 @@ def main():
         ws = websocket.create_connection(target["webSocketDebuggerUrl"], timeout=30)
         ids = [0]
 
+        sent_methods = {}
+        shots = {}
+
         def send(method, params=None):
             ids[0] += 1
+            sent_methods[ids[0]] = method
             ws.send(json.dumps({"id": ids[0], "method": method, "params": params or {}}))
             return ids[0]
 
@@ -128,7 +164,15 @@ def main():
                         return result
                     raise
                 m = msg.get("method")
-                if m == "Runtime.consoleAPICalled":
+                if msg.get("id") in shots:
+                    path = shots.pop(msg["id"])
+                    if "result" in msg:
+                        with open(path, "wb") as f:
+                            f.write(base64.b64decode(msg["result"]["data"]))
+                        print("saved", path)
+                    else:
+                        print("cdpShot: no picture for", path)
+                elif m == "Runtime.consoleAPICalled":
                     p = msg["params"]
                     text = " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", []))
                     print(f"console.{p.get('type')}: {text}")
@@ -139,11 +183,133 @@ def main():
                 elif m == "Log.entryAdded":
                     e = msg["params"]["entry"]
                     print(f"log.{e.get('level')}: {e.get('text')} {e.get('url', '')}")
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpMouse":
+                    mouse(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpDrag":
+                    dragcall(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpFocus":
+                    focuscall(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpView":
+                    viewcall(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpShot":
+                    shotcall(msg["params"].get("payload", ""))
+                elif m == "Input.dragIntercepted":
+                    held["data"] = msg["params"].get("data")
+                elif "error" in msg and msg.get("id") != until_id:
+                    # A reply nobody waits for, such as a mouse or drag
+                    # event's, says only here that the browser refused it.
+                    print(f"cdp error for {sent_methods.get(msg.get('id'), '?')}: {msg['error'].get('message')}")
                 if until_id is not None and msg.get("id") == until_id:
                     return msg
 
+        # A script's real mouse: the page calls cdpMouse with a JSON event,
+        # {"type": "mousePressed", "mouseMoved" or "mouseReleased", "x", "y",
+        # "button": "left" or "none", "buttons", "clickCount" and
+        # "modifiers" (Alt 1, Ctrl 2, Meta 4, Shift 8)}, in the
+        # page's CSS pixels, and the browser gets it as input, as a mouse
+        # gives it. The reply is not waited for, so a script that is itself
+        # being waited for can send them.
+        def mouse(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpMouse: not JSON")
+                return
+            if ev.get("type") not in ("mousePressed", "mouseMoved", "mouseReleased"):
+                print("cdpMouse: unknown type", ev.get("type"))
+                return
+            send("Input.dispatchMouseEvent", {
+                "type": ev["type"], "x": float(ev.get("x", 0)), "y": float(ev.get("y", 0)),
+                "button": ev.get("button", "none"), "buttons": int(ev.get("buttons", 0)),
+                "clickCount": int(ev.get("clickCount", 0)), "modifiers": int(ev.get("modifiers", 0)),
+                "pointerType": "mouse"})
+
+        # A script's drag and drop. A headless browser has no system drag
+        # loop, so a drag the page starts goes nowhere. The page calls
+        # cdpDrag with {"type": "intercept", "enabled"}, and while it is on
+        # the browser hands each drag that starts here, with its data,
+        # instead (Input.setInterceptDrags, Input.dragIntercepted). Then
+        # {"type": "dragEnter", "dragOver", "drop" or "dragCancel", "x",
+        # "y"}, in the page's CSS pixels, gives the browser that event of
+        # the held drag at that place (Input.dispatchDragEvent). A drop or
+        # a cancel ends the drag. The reply is not waited for, as for the
+        # mouse.
+        held = {"data": None}
+
+        def dragcall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpDrag: not JSON")
+                return
+            kind = ev.get("type")
+            if kind == "intercept":
+                send("Input.setInterceptDrags", {"enabled": bool(ev.get("enabled", True))})
+                return
+            if kind not in ("dragEnter", "dragOver", "drop", "dragCancel"):
+                print("cdpDrag: unknown type", kind)
+                return
+            if held["data"] is None:
+                print("cdpDrag: no drag is held")
+                return
+            send("Input.dispatchDragEvent", {
+                "type": kind, "x": float(ev.get("x", 0)), "y": float(ev.get("y", 0)), "data": held["data"]})
+            if kind in ("drop", "dragCancel"):
+                held["data"] = None
+
+        # A headless browser's page is never the focused window, so focus()
+        # and blur() move the focus with no focus or blur event. The page
+        # calls cdpFocus with {"enabled": true} to have the browser act as
+        # if the page were the focused, active window, which raises those
+        # events as a person's browser does, and with false to stop
+        # (Emulation.setFocusEmulationEnabled). The reply is not waited for,
+        # as for the mouse.
+        def focuscall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpFocus: not JSON")
+                return
+            send("Emulation.setFocusEmulationEnabled", {"enabled": bool(ev.get("enabled", True))})
+
+        # The page calls cdpView with {"width": W, "height": H} to take
+        # that window size, as a person's smaller window does, and with
+        # {} to go back to the 1600 by 1000 every run starts at
+        # (Emulation.setDeviceMetricsOverride). The reply is not waited for,
+        # as for the mouse: the page waits for its own resize.
+        def viewcall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpView: not JSON")
+                return
+            send("Emulation.setDeviceMetricsOverride", {
+                "width": int(ev.get("width", 1600)), "height": int(ev.get("height", 1000)),
+                "deviceScaleFactor": 1, "mobile": False})
+
+        # The page calls cdpShot with {"name": N}, a name of up to 40
+        # lower-case letters, digits and dashes, to have the window's
+        # picture saved beside the end one as PREFIX-N.png. The reply is
+        # not waited for, as for the mouse: the page waits a moment itself.
+        def shotcall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpShot: not JSON")
+                return
+            name = str(ev.get("name", ""))
+            if not re.fullmatch(r"[a-z0-9-]{1,40}", name):
+                print("cdpShot: not a name")
+                return
+            shots[send("Page.captureScreenshot", {"format": "png"})] = f"{prefix}-{name}.png"
+
         for method in ("Runtime.enable", "Log.enable", "Page.enable"):
             pump(send(method))
+        pump(send("Runtime.addBinding", {"name": "cdpMouse"}))
+        pump(send("Runtime.addBinding", {"name": "cdpDrag"}))
+        pump(send("Runtime.addBinding", {"name": "cdpFocus"}))
+        pump(send("Runtime.addBinding", {"name": "cdpView"}))
+        pump(send("Runtime.addBinding", {"name": "cdpShot"}))
         pump(send("Emulation.setDeviceMetricsOverride",
                   {"width": 1600, "height": 1000, "deviceScaleFactor": 1, "mobile": False}))
         for step in steps:

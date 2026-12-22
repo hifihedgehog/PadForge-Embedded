@@ -35,7 +35,17 @@
     /* The strengths a glow or a band is drawn at: the two hex digits in a
        name are its alpha (App.xaml 59-90, 109-120). */
     --EmberColor: #FF6B2C;                             /* App.xaml 66 */
+    --EmberDeepColor: #C43D0C;                         /* App.xaml 67 */
+    --EmberLightColor: #FFA24D;                        /* App.xaml 68 */
+    --EmberFlashColor: #FFA500;                        /* App.xaml 70 */
+    --Ember21Color: rgba(255, 107, 44, 0.129);         /* #21FF6B2C, App.xaml 73 */
+    --Ember8CColor: rgba(255, 107, 44, 0.549);         /* #8CFF6B2C, App.xaml 77 */
     --Ember99Color: rgba(255, 107, 44, 0.6);           /* #99FF6B2C, App.xaml 78 */
+    --Ember42Color: rgba(255, 107, 44, 0.259);         /* #42FF6B2C, App.xaml 75 */
+    --Ember61Color: rgba(255, 107, 44, 0.38);          /* #61FF6B2C, App.xaml 76 */
+    --Wait00Color: rgba(242, 184, 75, 0);              /* App.xaml 79 */
+    --Wait47Color: rgba(242, 184, 75, 0.278);          /* #47F2B84B, App.xaml 80 */
+    --Wait4DColor: rgba(242, 184, 75, 0.302);          /* #4DF2B84B, App.xaml 81 */
     --Ember14Brush: rgba(255, 107, 44, 0.078);         /* #14FF6B2C, App.xaml 82 */
     --Ember30Brush: rgba(255, 107, 44, 0.188);         /* #30FF6B2C, App.xaml 84 */
     --Ember48Brush: rgba(255, 107, 44, 0.282);         /* #48FF6B2C, App.xaml 86 */
@@ -44,7 +54,15 @@
     --EmberDeep5ABrush: rgba(196, 61, 12, 0.353);      /* #5AC43D0C, App.xaml 89 */
     --EmberDeep8CBrush: rgba(196, 61, 12, 0.549);      /* #8CC43D0C, App.xaml 90 */
     --EmberTrailColor: #FF8C3C;                        /* App.xaml 109 */
+    --EmberCurveColor: #F2652A;                        /* App.xaml 110 */
+    --EmberCurveHotColor: #FF9D5D;                     /* App.xaml 111 */
     --EmberDotGlowColor: #FF8228;                      /* App.xaml 112 */
+    --EmberCalloutColor: #E87A2E;                      /* App.xaml 113 */
+    /* The title bar's warmth, the accent at 0x66 on Dark and 0x38 on Light
+       to clear (EmberTheme.cs 158 and 635-648): its first stop and its
+       last, as the box sends the brush. */
+    --TitleWarmthTop: rgba(255, 107, 44, 0.4);
+    --TitleWarmthBrush: rgba(255, 107, 44, 0);
     /* An output bar's fill, deep ember to ember to its light (116-120). */
     --EmberBarBrush: linear-gradient(to right, #C43D0C 0%, #FF6B2C 50%, #FFA24D 100%);
 
@@ -59,6 +77,7 @@
     --ColdInputColor: #58B6E4;                         /* App.xaml 103 */
     --ColdInput80Color: rgba(88, 182, 228, 0.502);     /* #8058B6E4, App.xaml 104 */
     --ColdInputBrush: #58B6E4;                         /* App.xaml 105 */
+    --ColdInput14Brush: rgba(88, 182, 228, 0.078);     /* #1458B6E4, App.xaml 106 */
     --ColdInput1ABrush: rgba(88, 182, 228, 0.102);     /* #1A58B6E4, App.xaml 107 */
     --ColdInput59Brush: rgba(88, 182, 228, 0.349);     /* #5958B6E4, App.xaml 108 */
     /* A stick's radar: its outer ring, its inner rings and crosshair, and
@@ -84,6 +103,9 @@
 
     /* Steel (EmberTheme.cs 132-179, App.xaml 133-181). */
     --SteelWindowBrush: #070A10;
+    /* The window's own ground, FluentWindow's Background (FluentWindow.xaml
+       17, lepoco/wpfui, MIT), WindowBackground (Dark.xaml 455). */
+    --WindowBackground: #202020;
     --SteelGroundBrush: #0A0E15;
     --SteelPaneBrush: #0A0E16;
     --SteelPaneLineBrush: #161E2B;
@@ -107,6 +129,11 @@
     --ShellDialogGroundBrush: #06090E;
     --QuietGlyphBrush: #6B7890;
     --SubRowTextBrush: #CFD7E3;
+    --InputChipEdgeBrush: #33506A;                     /* EmberTheme.cs 208 */
+    --InputChipTextBrush: #CFE6F5;                     /* EmberTheme.cs 209 */
+    --ChannelRedBrush: #EF5350;                        /* EmberTheme.cs 235 */
+    --ChannelGreenBrush: #66BB6A;                      /* EmberTheme.cs 236 */
+    --ChannelBlueBrush: #42A5F5;                       /* EmberTheme.cs 237 */
     --SelectedTextBrush: #FFFFFF;
 
     /* The text ramp (EmberTheme.cs 247-250). */
@@ -124,6 +151,8 @@
     --NavigationViewItemBackgroundPointerOver: #121925;
     --NavigationViewItemBackgroundPressed: #141B27;
     --CardBackgroundFillColorDefaultBrush: #121925;
+    /* Home's engine card: the card fill in force (EmberTheme.cs 307-308). */
+    --HomeEngineCardBrush: #121925;
     --CardBackgroundFillColorSecondaryBrush: #18202E;
     /* A card's edge (EmberTheme.cs 611-630): CardStrokeColorDefaultBrush is
        one gradient mapped in pixels, CardEdgeTop at the card's top to
@@ -152,7 +181,14 @@
     --AccentFillColorDefaultBrush: #FF6B2C;
     --AccentFillColorSecondaryBrush: #FF8A57;
     --AccentFillColorTertiaryBrush: #C43D0C;
+    /* The Primary button's words as the end of ApplyAccent holds them:
+       the dark ink where it reads on the fills, and white on the pressed
+       fill, where the dark ink does not (ThemeEngine.cs 216-288). */
     --AccentButtonForeground: #160A03;
+    --AccentButtonForegroundPointerOver: #FFFFFF;
+    --AccentButtonBackground: #FF6B2C;
+    --AccentButtonBackgroundPointerOver: #FF8A57;
+    --AccentButtonBackgroundPressed: #C43D0C;
     --ComboBoxBackground: #18202E;
     --ComboBoxBackgroundFocused: #18202E;
     --ComboBoxBackgroundPointerOver: #212C3D;
@@ -170,6 +206,7 @@
     --ComboBoxForeground: #EEF2F7;
     --ComboBoxForegroundDisabled: #566278;
     --FlyoutBackground: #141B28;
+    --ContextMenuBackground: #141B28;                  /* EmberTheme.cs 396 */
     --TextControlBackground: #0D131D;
     --TextControlBackgroundPointerOver: #101724;
     --TextControlBackgroundFocused: #0D131D;
@@ -178,36 +215,86 @@
     --TextControlPlaceholderForeground: #8693A6;
     --TextControlButtonForeground: #A9B4C4;
     --TextControlElevationBorderBrush: #2A3546;
+    /* Not pinned: WPF-UI's own (wpfui Dark.xaml 610-612), whose focused
+       edge takes SystemAccentColorPrimary, the accent (EmberTheme.cs 105). */
+    --TextControlForeground: #FFFFFF;
+    --TextControlForegroundDisabled: rgba(255, 255, 255, 0.365);
+    --TextControlFocusedBorderBrush: #FF6B2C;
+    --CheckBoxBackground: #0D131D;                     /* EmberTheme.cs 411 */
+    --CheckBoxBorderBrush: #6B7890;                    /* EmberTheme.cs 412 */
+    /* Not pinned: WPF-UI's own, TextFillColorPrimary (#FFFFFF, wpfui
+       Dark.xaml 27, 389 and 560), which PadForge pins only under Windows'
+       high contrast (EmberTheme.cs 557 and 590). */
+    --CheckBoxForeground: #FFFFFF;
+    --RadioButtonForeground: #FFFFFF;
     --ScrollBarThumbFill: #3A4760;
     --ScrollBarTrackFillPointerOver: #121925;          /* EmberTheme.cs 416 */
     --ScrollBarButtonArrowForeground: #A9B4C4;         /* EmberTheme.cs 417 */
-    --ToolTipBackground: #18202E;
+    --ToolTipBackground: #18202E;                      /* EmberTheme.cs 425 */
+    --ToolTipBorderBrush: #2A3546;                     /* EmberTheme.cs 426 */
+    --ToolTipForeground: #EEF2F7;                      /* EmberTheme.cs 427 */
     --SliderTrackFill: #2A3546;                        /* EmberTheme.cs 292 */
     --SliderTrackFillPointerOver: #2A3546;             /* EmberTheme.cs 293 */
     --SliderThumbBackground: #FF6B2C;                  /* EmberTheme.cs 294 */
     --SliderThumbBackgroundPointerOver: #FF8A57;       /* EmberTheme.cs 295 */
 
     /* WPF-UI's own dark values where PadForge pins nothing
-       (wpfui src/Wpf.Ui/Resources/Theme/Dark.xaml 36-583). */
+       (wpfui src/Wpf.Ui/Resources/Theme/Dark.xaml 30-635). */
     --TextOnAccentFillColorPrimary: #000000;
     --ControlAltFillColorSecondary: rgba(0, 0, 0, 0.098);
     --ControlAltFillColorTertiary: rgba(255, 255, 255, 0.043);
     --ControlAltFillColorQuarternary: rgba(255, 255, 255, 0.071);
     --ControlStrongStrokeColorDefault: rgba(255, 255, 255, 0.545);
     --ControlStrongStrokeColorDisabled: rgba(255, 255, 255, 0.157);   /* #28FFFFFF, 84 */
+    --TextFillColorDisabled: rgba(255, 255, 255, 0.365);               /* #5DFFFFFF, 30 */
     --ControlStrongFillColorDefault: rgba(255, 255, 255, 0.545);
     --ControlSolidFillColorDefault: #454545;
     /* The disc behind a range slider's thumb dot (PadForge Themes/Generic.xaml 36-50). */
     --SliderOuterThumbBackground: var(--ControlSolidFillColorDefault);       /* #454545, 50 and 583 */
     --SubtleFillColorSecondary: rgba(255, 255, 255, 0.059);
     --SubtleFillColorSecondaryBrush: var(--SubtleFillColorSecondary);          /* #0FFFFFFF, 53 and 168 */
+    --SubtleFillColorTertiary: rgba(255, 255, 255, 0.039);                    /* #0AFFFFFF, 54 */
+    --SubtleFillColorTertiaryBrush: var(--SubtleFillColorTertiary);           /* 169 */
+    --SeparatorBorderBrush: rgba(255, 255, 255, 0.082);                       /* #15FFFFFF, 90 and 577 */
     --ControlFillColorSecondaryBrush: rgba(255, 255, 255, 0.082);             /* #15FFFFFF, 41 and 156 */
+    --ToggleButtonBackground: rgba(255, 255, 255, 0.059);                     /* #0FFFFFFF, 40 and 634 */
+    --ToggleButtonBackgroundPointerOver: rgba(255, 255, 255, 0.082);          /* #15FFFFFF, 41 and 635 */
+    --ToggleButtonBackgroundPressed: rgba(255, 255, 255, 0.031);              /* #08FFFFFF, 42 and 636 */
+    --ToggleButtonBackgroundDisabled: rgba(255, 255, 255, 0.043);             /* #0BFFFFFF, 43 and 637 */
+    --ToggleButtonBackgroundCheckedDisabled: rgba(255, 255, 255, 0.157);      /* #28FFFFFF, 68 and 641 */
+    --ToggleButtonBorderBrushDisabled: rgba(255, 255, 255, 0.071);            /* #12FFFFFF, 70 and 643 */
+    --ToggleButtonBorderBrushPressed: rgba(255, 255, 255, 0.071);             /* #12FFFFFF, 70 and 644 */
+    --ToggleButtonBorderBrushCheckedPressed: rgba(255, 255, 255, 0);          /* #00FFFFFF, 44 and 645 */
+    --ToggleButtonBorderBrushCheckedDisabled: rgba(255, 255, 255, 0);         /* #00FFFFFF, 44 and 646 */
+    --ToggleButtonForeground: #FFFFFF;                                        /* 27 and 647 */
+    --ToggleButtonForegroundPressed: rgba(255, 255, 255, 0.773);              /* #C5FFFFFF, 28 and 648 */
+    --ToggleButtonForegroundChecked: #000000;                                 /* 36 and 649 */
+    --ToggleButtonForegroundDisabled: rgba(255, 255, 255, 0.365);             /* #5DFFFFFF, 30 and 650 */
+    --ToggleButtonForegroundCheckedPressed: rgba(0, 0, 0, 0.502);             /* #80000000, 37 and 651 */
+    --ToggleButtonForegroundCheckedDisabled: rgba(0, 0, 0, 0.467);            /* #77000000, 38 and 652 */
+    /* A toggle button's fill while on, under the pointer and pressed:
+       SystemAccentColorPrimary, Secondary and Tertiary (638-640), which
+       PadForge pins on Dark to ember, ember and its hot shade (EmberTheme.cs
+       14, 52 and 94-105). */
+    --ToggleButtonBackgroundChecked: #FF6B2C;
+    --ToggleButtonForegroundCheckedPointerOver: #FF6B2C;
+    --ToggleButtonBackgroundCheckedPressed: #FF8A57;
+    /* The edge of a control on the accent (263-271): a gradient 3 high
+       turned over, so its first stop, #23000000 (74), is at the bottom
+       and its last, #14FFFFFF (73), above it. The Top variable holds the
+       first stop, as shell/look.js names it. */
+    --AccentControlElevationBorderBrush: rgba(255, 255, 255, 0.078);
+    --AccentControlElevationBorderTop: rgba(0, 0, 0, 0.137);
+    --ProgressBarBackground: rgba(255, 255, 255, 0.545);                      /* #8BFFFFFF, 83 and 551 */
+    --ProgressBarBorderBrush: rgba(255, 255, 255, 0.071);                     /* #12FFFFFF, 70 and 552 */
     --ControlStrokeColorSecondaryBrush: rgba(255, 255, 255, 0.094);           /* #18FFFFFF, 71 and 186 */
     --SurfaceStrokeColorFlyout: rgba(0, 0, 0, 0.2);
     --SmokeFillColorDefault: rgba(0, 0, 0, 0.302);
     --SystemFillColorSuccess: #6CCB5F;
     --SystemFillColorCaution: #FCE100;
     --SystemFillColorCritical: #FF99A4;
+    --SystemFillColorCautionBrush: #FCE100;                                   /* EmberTheme.cs 232 */
+    --SystemFillColorCriticalBrush: #FF99A4;                                  /* 127 and 233 */
     --SystemFillColorAttentionBackground: rgba(255, 255, 255, 0.031);
     --SystemFillColorSuccessBackground: #393D1B;
     --SystemFillColorCautionBackground: #433519;
@@ -237,6 +324,19 @@
        does, so a line that ports one of those keeps 1px. */
     --Hairline: 1px;
 }
+
+/* Galactic Basic's faces (UiLanguage.cs 144-168): the body and display faces
+   become Aurebesh, with the standard faces after it (TextFaces.cs 45-49).
+   The font is PadForge's own, which the box serves from /fonts
+   (data/words.js marks the page). */
+@font-face {
+    font-family: "Aurebesh";
+    src: url("/fonts/Aurebesh.ttf") format("truetype");
+}
+html.aurebesh {
+    --BodyFontFamily: "Aurebesh", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --DisplayFontFamily: "Aurebesh", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
 @media (resolution: 1.5dppx) { :root { --Hairline: 1.3334px; } }
 @media (resolution: 1.75dppx), (resolution: 3.5dppx) { :root { --Hairline: 1.1429px; } }
 
@@ -250,10 +350,15 @@ html, body {
     color: var(--TextFillColorPrimaryBrush);
     font: 13px/1.33 var(--BodyFontFamily);
 }
+/* On Light PadForge collapses its steel ground (MainWindow.xaml 29-35 and
+   MainWindow.xaml.cs 8061-8068), and the window's own ground shows under the
+   Mica backdrop, which a page cannot draw. */
+html[data-theme="Light"], html[data-theme="Light"] body { background: var(--WindowBackground); }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--ScrollBarThumbFill) transparent; }
-::selection { background: rgba(255, 107, 44, 0.35); }
+/* A selection's fill: the ember at 0.35 (App.xaml 1616-1623). */
+::selection { background: color-mix(in srgb, var(--EmberBrush) 35%, transparent); }
 
 /* The keyboard's focus ring: EmberFocusVisual (App.xaml 1537-1553), drawn
    for keyboard focus only. Its line, 1.5 wide in the hot ember, lies inside
@@ -286,9 +391,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
     position: absolute;
     inset: 0;
     pointer-events: none;
-    /* TitleWarmthBrush (EmberTheme.SetTitleWarmth, alpha 0x66 on dark):
-       center (0.8, -1.5), radii 0.6 by 3.2, ember to clear at 0.64. */
-    background: radial-gradient(60% 320% at 80% -150%, rgba(255, 107, 44, 0.4) 0%, rgba(255, 107, 44, 0) 64%);
+    /* TitleWarmthBrush (EmberTheme.SetTitleWarmth): center (0.8, -1.5),
+       radii 0.6 by 3.2, the accent at its strength to clear at 0.64. */
+    background: radial-gradient(60% 320% at 80% -150%, var(--TitleWarmthTop) 0%, var(--TitleWarmthBrush) 64%);
     opacity: 0;
     transition: opacity var(--HaloFade);
 }
@@ -296,12 +401,128 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #titlebar .tb-head {
     position: relative;
     flex: none;
-    padding: 0 12px 0 16px;
+    display: flex;
+    align-items: center;
+    padding-block: 0 0; padding-inline: 16px 12px;
     font-size: 14px;
     font-weight: 600;
 }
+/* MainWindow.xaml 79-82: the icon fits a box of 24 by 24, as a WPF Image
+   does with its Stretch left Uniform, and the name stands 10 after it. */
+#titlebar .tb-icon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+#titlebar .tb-name {
+    margin-inline-start: 10px;
+}
 #titlebar .tb-center { position: relative; flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
-#titlebar .tb-trail { flex: none; width: 12px; }
+#titlebar .tb-trail {
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding-inline-end: 12px;
+}
+/* The profile pill (ProfilePill.xaml 14-56, MainWindow.xaml 128-131): 34
+   tall, corners 8, a line of 1 in the pill line, padded 12,0,10,0 on the
+   card fill, the raised fill under the pointer, 8 before the bar's trailing
+   end. The word Profile in the tertiary text, 8 before the name, which is
+   at most 180 wide and cut short, both at 14, and the chevron 10 by 6, 8
+   after the name and 1 lower, drawn 1.6 wide with round ends in the
+   tertiary text. */
+.tb-pill {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 34px;
+    margin-inline-end: 8px;
+    padding-block: 0 0; padding-inline: 12px 10px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 8px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.tb-pill:hover { background: var(--SteelRaisedBrush); }
+.tb-pill-label { flex: none; margin-inline-end: 8px; color: var(--TextFillColorTertiaryBrush); }
+.tb-pill-name { max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tb-pill-chevron {
+    flex: none;
+    margin-block: 1px 0; margin-inline: 8px 0;
+    overflow: visible;
+    fill: none;
+    stroke: var(--TextFillColorTertiaryBrush);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+/* Full Screen (MainWindow.xaml 173-176): 40 by 32, 10 under the bar's top
+   and 2 before what follows, clear at rest, the title bar's buttons' fill
+   under the pointer (wpfui TitleBar.xaml 212-218), its glyph in the
+   secondary text (MainWindow.xaml 60). */
+.tb-full {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    box-sizing: border-box;
+    width: 40px;
+    height: 32px;
+    margin-block: 10px 0; margin-inline: 0 2px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    cursor: pointer;
+}
+/* The title bar's buttons' fill under the pointer is #17FFFFFF on Dark
+   and #1A000000 otherwise (wpfui TitleBar.xaml 85-89 and 212-218). */
+.tb-full:hover { background: rgba(255, 255, 255, 0.0902); }
+html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
+/* The profile switcher (MainWindow.xaml.cs 5834-5997): corners 10, a line
+   of 1 in the pill line and 6 inside on the raised fill, its shadow 8 wide
+   at 0.3 and 2 out at the system's angle, as the type bar's. Its list is
+   at most 320 tall and always shows its bar. A row is a plain button
+   padded 8,6 that fills the list, its words at the left: the flame, 11 by
+   13 with 6 after it, lit or a cold outline, and the name, at most 240
+   wide and cut short, in the hot ember on the active row. */
+.pf-switcher {
+    position: fixed;
+    z-index: 40;
+    padding: 6px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 10px;
+    background: var(--SteelRaisedBrush);
+    box-shadow: 1.41px 1.41px 8px rgba(0, 0, 0, 0.3);
+}
+.pf-switcher-list { max-height: 320px; overflow-x: hidden; overflow-y: scroll; }
+.pf-switcher-row {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--ControlCornerRadius);
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    font: inherit;
+    font-size: 14px;
+    text-align: start;
+    cursor: pointer;
+}
+.pf-switcher-row:hover { background: var(--ButtonBackgroundPointerOver); }
+.pf-switcher-row:active { background: var(--ButtonBackgroundPressed); }
+.pf-switcher-flame { flex: none; width: 11px; height: 13px; margin-inline-end: 6px; }
+.pf-switcher-flame > .flame { margin-inline-start: -1px; }
+.pf-switcher-name { max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pf-switcher-row.active .pf-switcher-name { color: var(--EmberHotBrush); }
 
 /* TitleSearchBox (Shell.xaml 80-92, MainWindow.xaml 95-112). */
 .tb-search {
@@ -311,17 +532,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
     max-width: 560px;
     height: 34px;
     margin: 0 16px;
-    padding: 0 10px 0 12px;
+    padding-block: 0 0; padding-inline: 12px 10px;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 8px;
     background: var(--CardBackgroundFillColorDefaultBrush);
     color: var(--TextFillColorTertiaryBrush);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 .tb-search:hover { background: var(--SteelRaisedBrush); }
-.tb-search .stroke-icon { flex: none; margin-right: 10px; }
+.tb-search .stroke-icon { flex: none; margin-inline-end: 10px; }
 .tb-search .tb-search-text {
     flex: 1 1 auto;
     min-width: 0;
@@ -330,7 +551,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.tb-search .key-chip { margin-left: 10px; }
+.tb-search .key-chip { margin-inline-start: 10px; }
 
 /* A key as Search draws it (Shell.xaml 63-74). The style sets no fill, and
    neither does ClickBorder, which Search's Esc chip is (SearchPanel.xaml
@@ -369,7 +590,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     box-sizing: border-box;
     padding: 14px 12px;
     background: var(--SteelPaneBrush);
-    border-right: var(--Hairline) solid var(--SteelPaneLineBrush);
+    border-inline-end: var(--Hairline) solid var(--SteelPaneLineBrush);
 }
 /* The list runs the pane's whole width and keeps the 12 of inset inside
    it, so a pill's light fades out where the pane ends (Shell.xaml 177-185). */
@@ -395,11 +616,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .nav-item:hover { background: var(--NavigationViewItemBackgroundPointerOver); }
 .nav-item:active { background: var(--NavigationViewItemBackgroundPressed); }
-.nav-item .stroke-icon { flex: none; margin-left: 14px; color: var(--TextFillColorTertiaryBrush); }
+.nav-item .stroke-icon { flex: none; margin-inline-start: 14px; color: var(--TextFillColorTertiaryBrush); }
 .nav-item .nav-text { flex: 1 1 auto; min-width: 0; margin: 0 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nav-item .pick-bar {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 50%;
     width: 3px;
     height: 18px;
@@ -437,7 +658,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     align-items: center;
     min-height: 38px;
     margin: 0 0 6px;
-    padding: 0 12px 0 4px;
+    padding-block: 0 0; padding-inline: 4px 12px;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 19px;
@@ -451,10 +672,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .slot-pill.cold { opacity: 0.72; }
 .slot-pill.off { opacity: 0.6; }
 .slot-pill.cooling { border-color: var(--WaitRingBrush); }
-.slot-pill.lit { border-color: var(--EmberRingSoftBrush); background: var(--EmberWashBrush); box-shadow: 0 0 12px rgba(255, 107, 44, 0.14); }
+.slot-pill.lit { border-color: var(--EmberRingSoftBrush); background: var(--EmberWashBrush); box-shadow: 0 0 12px color-mix(in srgb, var(--EmberColor) 14%, transparent); }
 .slot-pill.lit:hover { background: var(--SteelPaneHoverBrush); }
 .slot-pill.picked, .slot-pill.picked:hover { border-color: var(--EmberBrush); background: var(--EmberPickBrush); }
-.slot-pill.picked.lit { box-shadow: 0 0 0 1px rgba(255, 107, 44, 0.35), 0 0 12px rgba(255, 107, 44, 0.36); }
+.slot-pill.picked.lit { box-shadow: 0 0 0 1px color-mix(in srgb, var(--EmberColor) 35%, transparent), 0 0 12px color-mix(in srgb, var(--EmberColor) 36%, transparent); }
 /* The power toggle, a StateToggleButton in PadForge's plain Button style
    (StateToggleButton.cs 15-35, App.xaml 326-329, WPF-UI's
    DefaultButtonStyle): 28 square with no padding, no border and a clear
@@ -482,7 +703,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .slot-num {
     flex: none;
     width: 16px;
-    margin-left: 2px;
+    margin-inline-start: 2px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -498,7 +719,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     justify-content: center;
     width: 20px;
     height: 20px;
-    margin-left: 5px;
+    margin-inline-start: 5px;
     padding: 0;
     border: 0;
     border-radius: 5px;
@@ -520,11 +741,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .slot-delete-host {
     position: absolute;
     top: 0;
-    right: 12px;
+    inset-inline-end: 12px;
     bottom: 0;
     display: flex;
     align-items: center;
-    padding-left: 6px;
+    padding-inline-start: 6px;
     background: var(--SteelPaneBrush);
     opacity: 0;
     pointer-events: none;
@@ -549,6 +770,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .slot-delete:hover { border-color: var(--EmberBrush); background: var(--SteelRaisedBrush); }
 .slot-delete:active { background: var(--SteelPressedBrush); transform: scale(0.94); }
+
+/* A pill's drag (MainWindow.xaml.cs 4984-5440). The pill goes clear while
+   it moves (5096), and the one a drop would swap with takes the accent
+   edge (5238-5258), SystemAccentColorSecondaryBrush, which EmberTheme pins
+   to the accent on dark (Common/EmberTheme.cs 94-96): ember. The copy that
+   follows the pointer is the pill as it stood under the pointer
+   (CaptureCardVisual 5407-5427, CardDragAdorner 5530-5560): the pointer's
+   fill and the X shown, cut to its edges, so a lit pill's light stays
+   behind. The line where a drop inserts is a bar 3 tall in the accent
+   (InsertionLineAdorner 5562-5586). Both stand over the pane, the page and
+   a dialog, as the window's adorners do, and under the type bar. */
+.slot-pill.dragging { opacity: 0; }
+.slot-pill.swap-target, .slot-pill.swap-target:hover { border-color: var(--EmberBrush); }
+.slot-pill.slot-ghost { position: fixed; z-index: 35; margin: 0; pointer-events: none; background: var(--SteelPaneHoverBrush); }
+.slot-pill.slot-ghost, .slot-pill.picked.lit.slot-ghost { box-shadow: none; }
+.slot-pill.picked.slot-ghost { background: var(--EmberPickBrush); }
+.slot-pill.slot-ghost .slot-delete-host { opacity: 1; background: var(--SteelPaneHoverBrush); }
+.slot-pill.picked.slot-ghost .slot-delete-host { background: var(--EmberPickBrush); }
+.slot-insert { position: fixed; z-index: 35; height: 3px; background: var(--EmberBrush); pointer-events: none; }
 
 /* The type bar (MainWindow.xaml.cs 5609-5824): the seven types in a row on
    the raised steel with the pill's edge, corners 10 and 6 inside, under a
@@ -591,12 +831,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .slot-inst {
     flex: none;
     width: 22px;
-    margin-left: 6px;
+    margin-inline-start: 6px;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
-.slot-name { flex: 1 1 auto; min-width: 0; margin-left: 6px; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.slot-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 6px; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 
 /* The flame (FlameOuterGeometry, App.xaml 270): ember while lit, gold while
    cooling, a tertiary outline while cold. Igniting, it flashes from full to
@@ -640,7 +880,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     stroke-width: 1;
     stroke-dasharray: 4 3;
 }
-.add-entry .add-plus { display: flex; margin-right: 8px; }
+.add-entry .add-plus { display: flex; margin-inline-end: 8px; }
 /* A line drawn as a Path with Stretch="Uniform" draws it: fitted to its
    own bounds, a round stroke in pixels. */
 .shape-icon.line-shape { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
@@ -656,7 +896,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     align-items: center;
     min-height: 60px;
     margin-top: 12px;
-    padding: 10px 14px 10px 10px;
+    padding-block: 10px 10px; padding-inline: 10px 14px;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--SteelLineSoftBrush);
     border-radius: 12px;
@@ -673,7 +913,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     opacity: 0;
     transition: opacity var(--HaloFade);
 }
-.engine.running { border-color: var(--EmberRingSoftBrush); box-shadow: 0 0 27.5px rgba(255, 107, 44, 0.12); }
+.engine.running { border-color: var(--EmberRingSoftBrush); box-shadow: 0 0 27.5px color-mix(in srgb, var(--EmberColor) 12%, transparent); }
 .engine.running::before { opacity: 1; }
 .engine-ring {
     position: relative;
@@ -695,14 +935,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
     inset: -2px;
     border-radius: 19px;
     pointer-events: none;
-    box-shadow: 0 0 17.5px rgba(255, 107, 44, 0.55);
+    box-shadow: 0 0 17.5px color-mix(in srgb, var(--EmberColor) 55%, transparent);
     opacity: 0;
     transition: opacity var(--HaloFade);
 }
 .engine.running .engine-ring::after { opacity: 1; animation: engine-breath 2.4s ease-in-out 0.2s infinite alternate; }
 /* A breath falls to 0.62 over 2.4 seconds and rises again (Halo.cs 42-43). */
 @keyframes engine-breath { from { opacity: 1; } to { opacity: 0.62; } }
-.engine-text { position: relative; flex: 1 1 auto; min-width: 0; margin: 0 8px 0 12px; }
+.engine-text { position: relative; flex: 1 1 auto; min-width: 0; margin-block: 0 0; margin-inline: 12px 8px; }
 .engine-state, .engine-live { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .engine-state { font-size: 14px; font-weight: 600; }
 .engine-live { margin-top: 1px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
@@ -715,6 +955,28 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 #content { position: relative; flex: 1 1 auto; min-width: 0; background: var(--NavigationViewContentBackground); }
 #pages, .page { position: absolute; inset: 0; }
+/* ThemeBackdrop (shell/look.js): a theme's picture under every page, at the
+   page area's upper right, as wide as the area up to 1176 and 240 tall at
+   that width, as tall as its box and at the box's right. Away from Home its
+   header strip shows, whole down to 66 and gone at 86.
+   It keeps to the right under a right-to-left language, since ThemeBackdrop
+   pins itself left to right (ThemeBackdrop.cs 72-77). */
+.theme-backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(100%, 1176px);
+    aspect-ratio: 1176 / 240;
+    background-repeat: no-repeat;
+    background-position: right top;
+    background-size: auto 100%;
+    pointer-events: none;
+}
+.theme-backdrop.strip {
+    -webkit-mask-image: linear-gradient(#000 66px, transparent 86px);
+    mask-image: linear-gradient(#000 66px, transparent 86px);
+}
+.theme-backdrop.faint { opacity: 0.6; }
 .page { overflow: auto; }
 
 /* A page's column and title, as every page sets them (HomePage.xaml 575-581,
@@ -756,7 +1018,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
    seconds. One that reports a failure stays until the next. */
 .message-line {
     position: absolute;
-    left: 16px;
+    inset-inline-start: 16px;
     bottom: 12px;
     z-index: 30;
     max-width: 720px;
@@ -801,6 +1063,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 .shell-dialog-frame.search { max-width: 660px; }
+.shell-dialog-frame.review { max-width: 1100px; }
 
 /* Search (Views/SearchPanel.xaml 84-193): the query row, the results under
    their group labels, and a foot of key hints. */
@@ -810,12 +1073,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
     padding: 14px 16px;
     border-bottom: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
-.search-query .stroke-icon { flex: none; margin-right: 12px; color: var(--TextFillColorSecondaryBrush); }
+.search-query .stroke-icon { flex: none; margin-inline-end: 12px; color: var(--TextFillColorSecondaryBrush); }
 .search-query input {
     flex: 1 1 auto;
     min-width: 0;
     height: 32px;
-    padding: 0 0 0 2px;
+    padding-block: 0 0; padding-inline: 2px 0;
     border: 0;
     background: transparent;
     color: var(--TextFillColorPrimaryBrush);
@@ -824,7 +1087,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .search-query input::placeholder { color: var(--TextFillColorTertiaryBrush); }
 .search-query input:focus-visible { outline: none; }
-.search-query .key-chip { margin-left: 12px; cursor: pointer; }
+.search-query .key-chip { margin-inline-start: 12px; cursor: pointer; }
 /* The results list draws no padding: wpfui's ListBox template passes its
    Padding to nothing (ListBox.xaml 33-52), so the 8,4,8,10 that
    SearchPanel.xaml 171 sets is not drawn, as search.jpg shows. Its height
@@ -838,7 +1101,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .search-row {
     display: flex;
     align-items: center;
-    margin-left: 5px;
+    margin-inline-start: 5px;
     min-height: 48px;
     padding: 6px 12px;
     box-sizing: border-box;
@@ -849,15 +1112,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .search-row:hover { background: var(--SteelRaisedBrush); }
 /* While the list's bar shows, a row ends 16 before the list's right edge,
    clear of the bar laid over it (SearchPanel.xaml 37-46). */
-.search-results[data-ui-bar] .search-row { margin-right: 16px; }
+.search-results[data-ui-bar] .search-row { margin-inline-end: 16px; }
 .search-row.selected { background: var(--EmberCardPickBrush); border-color: var(--EmberEdgeBrush); }
 .search-row .sr-text { flex: 1 1 auto; min-width: 0; }
 .search-row .sr-title, .search-row .sr-where { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .search-row .sr-title { font-size: 14px; line-height: 20.3px; }
 .search-row .sr-where { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
-.search-row .sr-value { flex: none; margin-left: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
+.search-row .sr-value { flex: none; margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* The line a screen reader hears the picked result from: 1 square, unseen,
    under the list (SearchPanel.xaml 190-193). */
+.live-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .search-said { width: 1px; height: 1px; overflow: hidden; opacity: 0; white-space: nowrap; }
 .search-foot {
     display: flex;
@@ -869,14 +1133,76 @@ button, input, select, textarea { font: inherit; color: inherit; }
     font-size: 13px;
 }
 .search-foot.bare { border-top: 0; }
-.search-foot .key-chip { margin-right: 4px; }
+.search-foot .key-chip { margin-inline-end: 4px; }
+
+/* Read Your Recording (Views/RecordingReviewView.xaml 66-199). The head:
+   the title at 20 with the span at 14 beside it, 3 up from its foot, the
+   lead at 14 under them, and the X. The body: the parts in a column 330
+   wide and the part shown beside it. The frame ends 22 under the status
+   line, where the footnote the box leaves out ended (197). */
+.rv-head { display: flex; align-items: flex-start; margin: 22px 24px 0; }
+.rv-titles { flex: 1 1 auto; min-width: 0; }
+.rv-titleline { display: flex; flex-wrap: wrap; align-items: flex-end; }
+.rv-title { margin-block: 0 0; margin-inline: 0 14px; color: var(--TextFillColorPrimaryBrush); font-size: 20px; font-weight: 600; line-height: 29px; }
+.rv-span { margin-bottom: 3px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20px; }
+.rv-lead { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
+.rv-head .quiet-close { flex: none; margin-inline-start: 16px; border-radius: 6px; }
+.rv-body { display: flex; align-items: flex-start; margin: 18px 24px 0; }
+.rv-left { flex: none; width: 330px; }
+/* A part's row (24-62): 46 high at least, 10 in at each side, 1 above and
+   below, raised while it is the part shown. */
+.rv-part {
+    display: flex; align-items: center; box-sizing: border-box;
+    min-height: 46px; margin: 1px 0; padding: 0 10px; border-radius: 6px;
+}
+.rv-part.selected { background: var(--SteelRaisedBrush); }
+.rv-show {
+    display: flex; flex: 1 1 auto; align-items: center; min-width: 0; min-height: 40px;
+    margin-inline-start: 14px; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: start;
+}
+.rv-show-name { flex: 1 1 auto; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-size: 15px; }
+.rv-show-size { flex: none; margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rv-sizes { margin-block: 16px 0; margin-inline: 10px 0; color: var(--TextFillColorSecondaryBrush); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.rv-scrub { margin-block: 10px 0; margin-inline: 10px 0; color: var(--TextFillColorSecondaryBrush); font-size: 14px; overflow-wrap: break-word; }
+.rv-scrub.failed { color: var(--DangerInkBrush); }
+/* The part shown (120-166): a card 10 round with a steel line, 16 from the
+   parts, its heading, its sizes and its lines in a list 420 high. */
+.rv-panel {
+    flex: 1 1 auto; min-width: 0; box-sizing: border-box; margin-inline-start: 16px; padding-block: 14px 12px; padding-inline: 18px 10px;
+    border: var(--Hairline) solid var(--SteelLineBrush); border-radius: 10px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+}
+.rv-heading { margin: 0; color: var(--TextFillColorSecondaryBrush); font-size: 14px; font-weight: 400; }
+.rv-partsizes { min-height: 1em; margin: 2px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rv-empty { color: var(--TextFillColorSecondaryBrush); font-size: 14px; }
+.rv-lines { position: relative; height: 420px; overflow: auto; }
+.rv-lines:focus-visible { outline: none; }
+/* The lines drawn past the list's end stay inside it, so the bar's range
+   is the sizer's height alone. */
+.rv-lines-size { position: relative; min-width: 100%; overflow: hidden; }
+.rv-line {
+    position: absolute; inset-inline-start: 0; box-sizing: border-box; height: 19.29px; padding: 1px 0;
+    font-size: 13px; line-height: 17.29px; white-space: pre;
+}
+.rv-line-text { color: var(--TextFillColorPrimaryBrush); }
+.rv-line-percent { margin-inline-start: 14px; color: var(--TextFillColorTertiaryBrush); }
+/* Delete at the start, Copy Summary, Save... and Save and Post at the end
+   (170-191), each 40 high with 18 at each side, then the line on Save and
+   Post (192-193) and the status line (194). */
+.rv-buttons { display: flex; align-items: center; justify-content: space-between; margin: 18px 24px 0; }
+.rv-end { display: flex; align-items: center; }
+.ui-button.rv-button { min-height: 40px; padding: 0 18px; }
+.ui-button.rv-save, .ui-button.rv-post { margin-inline-start: 12px; }
+.rv-post-line { margin: 12px 24px 0; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.rv-status { margin: 10px 24px 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
+.shell-dialog-frame.review { padding-bottom: 22px; }
 
 /* Add a Controller (Views/AddControllerView.xaml 93-181). */
 .addc-head { display: flex; align-items: flex-start; margin: 22px 24px 0; }
 .addc-head .addc-titles { flex: 1 1 auto; min-width: 0; }
 .addc-title { margin: 0; font-size: 20px; font-weight: 600; line-height: 29px; }
 .addc-sub { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
-.addc-head .quiet-close { margin-left: 16px; }
+.addc-head .quiet-close { margin-inline-start: 16px; }
 /* The line when every slot is taken (AddControllerView.xaml 114-117). */
 .addc-full { margin-top: 8px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 20.3px; }
 .addc-section { margin: 20px 24px 0; }
@@ -884,11 +1210,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .section-title { color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; line-height: 18.85px; }
 .addc-driven { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; }
 /* A choice under Driven By (AddControllerView.xaml 14-21): a radio 36 tall
-   at the least, its words 2 after the radio's own 8: the name at 14, then
-   at 13 in the tertiary color how it is linked and its battery, the level
-   with tabular figures and its picture centered on the line. */
+   at the least, its words 2 after the radio's own 8 in the primary text
+   color they set for themselves (20): the name at 14, then at 13 in the
+   tertiary color how it is linked and its battery, the level with tabular
+   figures and its picture centered on the line. */
 .addc-choice { min-height: 36px; }
-.addc-choice-text { margin-left: 2px; font-size: 14px; }
+.addc-choice-text { margin-inline-start: 2px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; }
 .addc-choice-line { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .addc-choice-level { font-variant-numeric: tabular-nums; }
 .addc-choice-glyph > .ui-symbol { vertical-align: -0.125em; }
@@ -909,7 +1236,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     border-radius: 10px;
     background: var(--SteelRaisedBrush);
     color: var(--TextFillColorPrimaryBrush);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 /* TypeTileFocusVisual (ControllerIcons.xaml 1470-1480): EmberFocusVisual's
@@ -962,10 +1289,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
     background: var(--SteelMarkBrush);
     transition: background-color 0.1s, box-shadow var(--HaloFade);
 }
-.device-pill .device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px rgba(255, 107, 44, 0.94); }
-.device-pill .device-name { margin-left: 8px; font-size: 13px; font-weight: 600; }
+.device-pill .device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px color-mix(in srgb, var(--EmberColor) 94%, transparent); }
+.device-pill .device-name { margin-inline-start: 8px; font-size: 13px; font-weight: 600; }
 .device-none { color: var(--QuietGlyphBrush); font-size: 13px; line-height: 34px; }
 
 @media (prefers-reduced-motion: reduce) {
     .flame.flash, .engine.running .engine-ring::after { animation: none; }
 }
+
+/* PadForge draws its pictures and charts left to right in any language
+   (the FlowDirection pins on its Canvas and Path drawings, EqCurveControl.cs
+   251, SteeringCharts.cs 67, LabeledShapeIcon.xaml.cs 114), so a drawing's
+   words keep their order and the side their anchor names. A drawing's own
+   box follows its row, as WPF lays out a pinned drawing's margin in its
+   parent's room. */
+svg * { direction: ltr; }

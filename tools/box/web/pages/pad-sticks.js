@@ -42,7 +42,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Pad_Sticks_Header: "Sticks", // 1975
         Pad_Sticks_Subtitle: "Per-stick deadzones, anti-deadzones, sensitivity curves, and center-offset calibration. Each section below targets one analog stick on the active output. Extended profiles can have up to four sticks. Standard gamepads have two.", // 1976
         Pad_Scope_Device: "This device", // 1981
@@ -240,14 +240,14 @@
         Common_Reset: "Reset", // 4446
         Pad_RawAxisValue: "Raw axis value", // 1920
         Pad_Section_Sticks: "Sticks & Triggers" // 5291
-    };
+    });
 
     // A DropShadowEffect with no offset, drawn as schematic.js draws one: the
     // shape's alpha blurred by a third of the radius, in the color at the
     // opacity, under the shape. The filter covers the whole drawing, so a
     // straight line, whose box has no height, keeps its glow.
     var glowSeq = 0;
-    function glow(root, w, hgt, color, blurRadius, opacity) {
+    function glow(root, w, hgt, key, blurRadius, opacity) {
         var defs = root.querySelector("defs") || root.insertBefore(svg("defs"), root.firstChild);
         var id = "sticks-glow-" + (++glowSeq);
         var f = svg("filter", {
@@ -255,7 +255,7 @@
             "color-interpolation-filters": "sRGB"
         }, defs);
         svg("feGaussianBlur", { "in": "SourceAlpha", stdDeviation: blurRadius / 3, result: "blur" }, f);
-        svg("feFlood", { "flood-color": color, "flood-opacity": opacity }, f);
+        svg("feFlood", { style: "flood-color: var(--" + key + ")", "flood-opacity": opacity }, f);
         svg("feComposite", { in2: "blur", operator: "in", result: "glow" }, f);
         var merge = svg("feMerge", null, f);
         svg("feMergeNode", { "in": "glow" }, merge);
@@ -308,6 +308,17 @@
             if (points[0][0] > 0.001) points.unshift([0, 0]);
             if (points[points.length - 1][0] < 0.999) points.push([1, 1]);
             return points;
+        }
+
+        // IsLinear (87-96): no curve, the old number form under a half, or
+        // the two points of the straight line.
+        function isLinear(s) {
+            if (s == null || s === "" || s === "0") return true;
+            var v = parseNumber(s);
+            if (v !== undefined && Math.abs(v) < 0.5) return true;
+            var pts = parse(s);
+            return pts.length === 2 && Math.abs(pts[0][0]) < 0.001 && Math.abs(pts[0][1]) < 0.001
+                && Math.abs(pts[1][0] - 1) < 0.001 && Math.abs(pts[1][1] - 1) < 0.001;
         }
 
         function serialize(points) {
@@ -404,7 +415,7 @@
         }
 
         return {
-            parse: parse, serialize: serialize, normalize: normalize, getOrBuild: getOrBuild, lookup: lookup,
+            parse: parse, isLinear: isLinear, serialize: serialize, normalize: normalize, getOrBuild: getOrBuild, lookup: lookup,
             findSerializedByDisplayName: findSerializedByDisplayName, presets: presets
         };
     })();
@@ -499,14 +510,19 @@
         Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown", Insert: "Insert", Delete: "Delete" };
 
     // An editor bound to an item: p names its properties { curve, deadZone,
-    // maxRange, maxRangeNeg, live }. opts: { signed, chartHeight }. The
-    // editor is the full-width kind, the only kind this section shows.
+    // maxRange, maxRangeNeg, live }. opts: { signed, chartHeight, label }.
+    // The editor is the full-width kind, the only kind this section shows.
+    // It is named by the caption above it (AccessibleNames.cs 82-86), and
+    // its value is the point the keys act on, read again after each key
+    // (CurveEditorPeer, 829-851). A browser hands on the value of a slider
+    // and not of a group.
     function curveEditor(src, item, p, opts) {
         var signed = opts.signed !== false, chartHeight = opts.chartHeight || 180;
         var root = h("div", "curve-editor");
         root.tabIndex = 0;
-        root.setAttribute("role", "group");
+        root.setAttribute("role", "slider");
         root.setAttribute("aria-roledescription", SW.Common_CurveEditor);
+        root.setAttribute("aria-label", opts.label);
         var border = el("div", "curve-editor-border", null, root);
         var canvas = el("div", "curve-editor-canvas", null, border);
         canvas.style.height = chartHeight + "px";
@@ -582,8 +598,8 @@
             glowsMade = true;
             // ThemeLook.Glow(8, 0.45) in the accent, and the live dot's
             // DotGlow at BlurRadius 8 and Opacity 0.9 (InitVisuals 222-228).
-            handleGlow = glow(plot, 4000, chartHeight, look("EmberColor", "#FF6B2C"), 8, 0.45);
-            dotGlow = glow(plot, 4000, chartHeight, look("EmberDotGlowColor", "#FF8228"), 8, 0.9);
+            handleGlow = glow(plot, 4000, chartHeight, "EmberColor", 8, 0.45);
+            dotGlow = glow(plot, 4000, chartHeight, "EmberDotGlowColor", 8, 0.9);
             liveDot.setAttribute("filter", dotGlow);
         }
 
@@ -630,6 +646,10 @@
         function drawControlPoints() {
             handles.textContent = "";
             keyAt.index = clamp(keyAt.index, 0, Math.max(0, points.length - 1));
+            root.setAttribute("aria-valuemin", "1");
+            root.setAttribute("aria-valuemax", String(points.length));
+            root.setAttribute("aria-valuenow", String(keyAt.index + 1));
+            root.setAttribute("aria-valuetext", pointText());
             var marked = markedIndex();
             points.forEach(function (pt, i) {
                 var px = curveToPixel(pt[0], pt[1]);
@@ -722,7 +742,13 @@
             if (addPoint(points, c[0], c[1], signed) >= 0) commit();
         });
 
+        // Whether the last press on the page came to the canvas. One that
+        // closed a menu, a popup or a list went to that instead, and its
+        // release can still raise contextmenu here.
+        var pressedHere = false;
+        src.listen(window, "pointerdown", function () { pressedHere = false; }, true);
         canvas.addEventListener("pointerdown", function (e) {
+            pressedHere = true;
             if (e.button !== 0) return;
             var hit = hitTest(pointerAt(e));
             if (hit < 0) return;
@@ -750,9 +776,12 @@
         // Canvas_LostMouseCapture (550-557).
         canvas.addEventListener("lostpointercapture", function () { endDrag(false); });
 
-        // Canvas_MouseRightButtonDown (590-615): an inner point goes.
+        // Canvas_MouseRightButtonDown (590-615): an inner point goes. It
+        // takes the press, so a release whose press never came here takes no
+        // point.
         canvas.addEventListener("contextmenu", function (e) {
             e.preventDefault();
+            if (!pressedHere) return;
             var hit = hitTest(pointerAt(e));
             if (hit > 0 && hit < points.length - 1) {
                 if (dragging) {
@@ -778,14 +807,12 @@
             if (result === KEY.Changed) commit();
             else drawControlPoints();
             updateReadout();
-            root.setAttribute("aria-valuetext", pointText());
         });
 
         root.addEventListener("focus", function () {
             if (dragging) return;
             drawControlPoints();
             updateReadout();
-            root.setAttribute("aria-valuetext", pointText());
         });
         root.addEventListener("blur", function () {
             if (dragging) return;
@@ -846,7 +873,7 @@
         var needle = svg("line", { "class": "ta-needle" }, root);
         // A round end cap on the needle's tip alone, as WPF sets one.
         var tip = svg("circle", { r: 0.75, "class": "ta-needle-tip" }, root);
-        sweep.setAttribute("filter", glow(root, g, g, look("EmberColor", "#FF6B2C"), 8, 0.5));
+        sweep.setAttribute("filter", glow(root, g, g, "EmberColor", 8, 0.5));
         base.setAttribute("stroke-dasharray", "0 4.8");
 
         function setLine(l, a, b) {
@@ -870,127 +897,6 @@
                 setLine(needle, at(t, 6), end);
                 tip.setAttribute("cx", end[0]);
                 tip.setAttribute("cy", end[1]);
-            }
-        };
-    }
-
-    // RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-105)
-    // Two thumbs on one track, each a Tab stop the keys move. opts: { min,
-    // max, label, onLower(v), onUpper(v), done() }.
-
-    var SmallStep = 1, LargeStep = 10;
-
-    function rangeSlider(opts) {
-        var min = opts.min || 0, max = opts.max == null ? 100 : opts.max;
-        var lower = min, upper = max, active = null;
-        var root = h("div", "range-slider");
-        el("div", "range-slider-track", null, root);
-        var fill = el("div", "range-slider-fill", null, root);
-        var thumbs = [false, true].map(function (isUpper) {
-            var t = el("div", "range-thumb", null, root);
-            el("span", "range-thumb-dot", null, t);
-            t.tabIndex = 0;
-            t.setAttribute("role", "slider");
-            t.setAttribute("aria-label", opts.label ? (isUpper ? opts.label + ", " + SW.Common_To : opts.label) : "");
-            t.isUpper = isUpper;
-            return t;
-        });
-
-        function usable() { return root.clientWidth - 20; }
-
-        function render() {
-            var w = usable(), range = max - min;
-            if (w <= 0 || range <= 0) return;
-            var lo = (lower - min) / range * w, hi = (upper - min) / range * w;
-            thumbs[0].style.left = lo + "px";
-            thumbs[1].style.left = hi + "px";
-            fill.style.left = (lo + 10) + "px";
-            fill.style.width = Math.max(0, hi - lo) + "px";
-            thumbs.forEach(function (t) {
-                var b = bounds(t.isUpper);
-                t.setAttribute("aria-valuenow", t.isUpper ? upper : lower);
-                t.setAttribute("aria-valuemin", b[0]);
-                t.setAttribute("aria-valuemax", b[1]);
-            });
-        }
-
-        function bounds(isUpper) { return isUpper ? [lower, max] : [min, upper]; }
-
-        // SetEnd (168-174).
-        function setEnd(isUpper, v) {
-            var b = bounds(isUpper);
-            v = round(clamp(v, b[0], b[1]), 1);
-            if (isUpper ? v === upper : v === lower) return;
-            if (isUpper) upper = v;
-            else lower = v;
-            render();
-            (isUpper ? opts.onUpper : opts.onLower)(v);
-        }
-
-        // Nudged (181-191): the slider reads left to right in every
-        // language, so Left and Down always lower it.
-        function nudged(v, key, least, most) {
-            switch (key) {
-                case "ArrowLeft": case "ArrowDown": return Math.max(least, v - SmallStep);
-                case "ArrowRight": case "ArrowUp": return Math.min(most, v + SmallStep);
-                case "PageDown": return Math.max(least, v - LargeStep);
-                case "PageUp": return Math.min(most, v + LargeStep);
-                case "Home": return least;
-                case "End": return most;
-            }
-            return NaN;
-        }
-
-        thumbs.forEach(function (t) {
-            var grab = 0;
-            t.addEventListener("keydown", function (e) {
-                var b = bounds(t.isUpper), next = nudged(t.isUpper ? upper : lower, e.key, b[0], b[1]);
-                if (isNaN(next)) return;
-                e.preventDefault();
-                setEnd(t.isUpper, next);
-                if (opts.done) opts.done();
-            });
-            // A Thumb's DragDelta is the pointer's distance from where it
-            // took the thumb, so the thumb follows the pointer (204-220).
-            t.addEventListener("pointerdown", function (e) {
-                if (e.button !== 0) return;
-                e.preventDefault();
-                grab = e.clientX - t.getBoundingClientRect().left;
-                active = t;
-                t.classList.add("dragging");
-                t.setPointerCapture(e.pointerId);
-            });
-            t.addEventListener("pointermove", function (e) {
-                if (active !== t) return;
-                var w = usable();
-                if (w <= 0) return;
-                var delta = (e.clientX - t.getBoundingClientRect().left - grab) / w * (max - min);
-                var v = t.isUpper ? upper : lower, b = bounds(t.isUpper);
-                setEnd(t.isUpper, round(clamp(v + delta, b[0], b[1]), 1));
-            });
-            function release() {
-                if (active !== t) return;
-                active = null;
-                t.classList.remove("dragging");
-                if (opts.done) opts.done();
-            }
-            t.addEventListener("pointerup", release);
-            t.addEventListener("lostpointercapture", release);
-        });
-
-        var sizer = new ResizeObserver(render);
-        sizer.observe(root);
-
-        return {
-            el: root,
-            stop: function () { sizer.disconnect(); },
-            // CoerceLowerValue and CoerceUpperValue (88-104). The end under
-            // the pointer keeps its place while the box answers.
-            set: function (lo, hi) {
-                var dragLower = active === thumbs[0], dragUpper = active === thumbs[1];
-                if (!dragUpper) upper = round(Math.min(Math.max(hi, dragLower ? lower : Math.max(lo, min)), max), 1);
-                if (!dragLower) lower = round(Math.min(Math.max(lo, min), upper), 1);
-                render();
             }
         };
     }
@@ -1035,8 +941,8 @@
         var trailLayer = svg("g", null, s);
         var raw = svg("circle", { r: 4, "class": "radar-raw" }, s);
         var out = svg("circle", { r: 5, "class": "radar-out" }, s);
-        raw.setAttribute("filter", glow(s, 200, 200, look("ColdInputColor", "#58B6E4"), 9, 0.9));
-        out.setAttribute("filter", glow(s, 200, 200, look("EmberDotGlowColor", "#FF8228"), 12, 0.95));
+        raw.setAttribute("filter", glow(s, 200, 200, "ColdInputColor", 9, 0.9));
+        out.setAttribute("filter", glow(s, 200, 200, "EmberDotGlowColor", 12, 0.95));
 
         function n(prop) { var v = item[prop]; return typeof v === "number" ? v : 0; }
         function shown(e, on) { e.style.display = on ? "" : "none"; }
@@ -1525,9 +1431,12 @@
     var DEGREE = String.fromCharCode(0xB0);
 
     // DzDigitEdit (5030-5034): the raw value, a whole number in a box 58
-    // wide, 6 after the percent, Pad_RawAxisValue its tooltip.
-    function digitEdit(src, obj, prop, label) {
-        return valueEdit(src, obj, prop, { int: true, cls: "dz-digit-edit", label: label, tip: SW.Pad_RawAxisValue });
+    // wide, 6 after the percent, Pad_RawAxisValue its tooltip. It is the
+    // row's second box, so it reads the row's label and that tooltip, and
+    // alone in a row it reads the label (AccessibleNames.cs, SetRowName).
+    function digitEdit(src, obj, prop, label, alone) {
+        return valueEdit(src, obj, prop, { int: true, cls: "dz-digit-edit", tip: SW.Pad_RawAxisValue,
+            label: alone ? label : label + ", " + SW.Pad_RawAxisValue });
     }
 
     // A row of a percent and its raw value (5490-5511, 5529-5582,
@@ -1701,7 +1610,7 @@
             }),
             resetButton(src, item, o.command, o.tip)));
         col.appendChild(h("div", "curve-axis-caption " + o.captionCls, o.caption));
-        var editor = curveEditor(src, item, o.props, { signed: true, chartHeight: 150 });
+        var editor = curveEditor(src, item, o.props, { signed: true, chartHeight: 150, label: o.caption });
         editor.classList.add("stick-curve", o.editorCls);
         col.appendChild(editor);
         return col;
@@ -2031,7 +1940,9 @@
     // over the first, the title, the device chip, and Reset All at the end.
     function bothHead(src, pad) {
         var head = h("div", "card-head");
+        // The pair stands left to right in any language (5863).
         var marks = el("span", "both-marks", null, head);
+        marks.dir = "ltr";
         ["L", "R"].forEach(function (label) {
             el("span", "both-mark", null, marks).appendChild(shapeIcon("stick", label, 24));
         });
@@ -2111,8 +2022,8 @@
             pending[prop] = v;
             src.frame(flush);
         }
-        var slider = rangeSlider({
-            min: 0, max: 100, label: SW.Pad_Range,
+        var slider = K.rangeSlider({
+            min: 0, max: 100, label: SW.Pad_Range, toWord: SW.Common_To,
             onLower: function (v) { queue("DeadZone", v); },
             onUpper: function (v) { queue("MaxRange", v); },
             done: function () { src.settle(item, "DeadZone", draw); }
@@ -2221,7 +2132,7 @@
         el("div", "trigger-curve-caption", SW.Macro_Sensitivity, col);
         var curve = curveEditor(src, item, {
             curve: "SensitivityCurve", deadZone: "DeadZone", maxRange: "MaxRange", live: "LiveInputForCurve"
-        }, { signed: false, chartHeight: 150 });
+        }, { signed: false, chartHeight: 150, label: SW.Macro_Sensitivity });
         curve.classList.add("trigger-curve");
         col.appendChild(curve);
         var hint = description(SW.Pad_SensitivityCurveHintShort);
@@ -2249,7 +2160,7 @@
             digitEdit(src, item, "DeadZoneDigit", label),
             to(),
             digitEdit(src, item, "MaxRangeDigit", upper)));
-        var adz = digitEdit(src, item, "AntiDeadZoneDigit", SW.Pad_AntiDeadZone);
+        var adz = digitEdit(src, item, "AntiDeadZoneDigit", SW.Pad_AntiDeadZone, true);
         adz.classList.add("edit-lead");
         col.appendChild(settingRow({ grow: true, minHeight: 44 }).add(rowLabel("dz-label", SW.Pad_AntiDeadZone), adz));
         body.appendChild(col);
@@ -2288,28 +2199,28 @@
         "SlotAvailableInputs", "MouseGestureCustomEngageRecordButtonIcon", "MouseGestureCustomEngageRecordButtonText"];
 
     // WPF-UI's CheckBox (wpfui CheckBox.xaml 29-224) as the gesture
-    // buttons' WrapPanel sets it (6503-6507): 120 by 32 at the least, its
-    // words 8 after a box 20 square. A stub, with the browser's own box in
-    // the box's place, until the shared CheckBox lands (web/README.md,
-    // Coming next). It writes the member as the binding does.
+    // buttons' WrapPanel sets it (6503-6507), the shared one (web/README.md,
+    // CheckBox). It writes the member as the binding does, and a check the
+    // box sets is drawn in as a press draws it.
     function checkBox(src, obj, prop, words, tip) {
-        var lab = h("label", "check-box-stub");
-        lab.setAttribute("data-stub", "CheckBox");
+        var lab = h("label", "ui-check");
+        lab.setAttribute("data-ui", "CheckBox");
         if (tip) lab.title = tip;
         var input = el("input", null, null, lab);
         input.type = "checkbox";
-        el("span", "check-box-words", words, lab);
-        function shown(v) { input.checked = v === true; }
+        el("span", "ui-check-text", words, lab);
+        if (UI && UI.upgrade) UI.upgrade(lab);
+        function shown(v) {
+            input.checked = v === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
         shown(obj[prop]);
         input.addEventListener("change", function () {
             src.set(obj, prop, input.checked);
             src.settle(obj, prop, shown);
         });
         src.watch(obj, prop, shown);
-        lab.setEnabled = function (on) {
-            input.disabled = !on;
-            lab.classList.toggle("disabled", !on);
-        };
+        lab.setEnabled = function (on) { input.disabled = !on; };
         return lab;
     }
 
@@ -2333,12 +2244,13 @@
     // MouseGestureCustomEngageSelectedInput, which the box finds in the
     // list (PadViewModel.Mouse.cs 142-149) and sends as a mention of that
     // entry. A pick writes the entry, whose descriptor and device the
-    // setter keeps (150-155).
+    // setter keeps (150-155). The picker does not offer the inputs the
+    // page leaves out (padforge.pad.leftOutInput in pages/pad.js).
     function inputPicker(src, pad) {
         var select = h("select", "mouse-input-picker");
         select.setAttribute("data-ui", "ComboBox");
         select.setAttribute("aria-label", SW.Pad_MouseGestures_CustomInput);
-        select.title = SW.Pad_MouseGestures_CustomInput_Tooltip;
+        select.setAttribute("data-tip", SW.Pad_MouseGestures_CustomInput_Tooltip);
         function choose() {
             var c = pad.MouseGestureCustomEngageSelectedInput;
             var want = c && typeof c === "object" && c.$id !== undefined ? String(c.$id) : null, at = -1;
@@ -2351,8 +2263,9 @@
         function fill() {
             select.textContent = "";
             var groups = Object.create(null);
+            var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
             list(pad.SlotAvailableInputs).forEach(function (c) {
-                if (!c || typeof c !== "object" || c.$id === undefined) return;
+                if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
                 var label = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
                 var g = groups[label];
                 if (!g) {
@@ -2563,7 +2476,7 @@
     // box sends none of what the card binds.
     function mouseGroup(src, pad, fact) {
         if (!fact("hasMouse") || !sentAll(pad, MOUSE)) return null;
-        var group = bareGroup(SW.Pad_MouseGestures_Header);
+        var group = bareGroup(SW.Pad_MouseGestures_Header, "TabMouse");
         group.appendChild(mouseCard(src, pad));
         return group;
     }
@@ -2579,7 +2492,7 @@
         var outputOnly = fact("outputOnlyRow");
 
         // The Sticks group (5056-6240).
-        var sticks = bareGroup(SW.Pad_Sticks_Header);
+        var sticks = bareGroup(SW.Pad_Sticks_Header, "TabSticks");
         root.appendChild(sticks);
         show(sticks, !(isMidi || isVr) && !outputOnly);
         // The sticks stand two to a row where each has 600, the left
@@ -2599,7 +2512,7 @@
         var ext = pad.ExtendedConfig;
         var triggerCount = ext && typeof ext === "object" && typeof ext.TriggerCount === "number" ? ext.TriggerCount : 0;
         var rawNoTriggers = (type === "Extended" || type === "Nintendo") && triggerCount === 0;
-        var triggers = bareGroup(SW.Pad_Triggers_Header);
+        var triggers = bareGroup(SW.Pad_Triggers_Header, "TabTriggers");
         root.appendChild(triggers);
         show(triggers, !(isMidi || isKbm || isVr || rawNoTriggers) && !outputOnly);
         // Two to a row, as the sticks stand (6248-6252).

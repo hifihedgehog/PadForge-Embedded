@@ -3,7 +3,14 @@
 // a macro with New Macro and a step with Add Action, picks each part's type
 // through the step's Type picker, writes each field as a person writes it,
 // puts it back with its reset, and reads each value on a fresh connection.
-// The macro is removed at the end, whatever happened before.
+// Where the box lists no slot, the run makes slot 1 as Add a Controller's
+// Xbox tile does (MainWindow.xaml.cs 6264-6281). The macro is removed at
+// the end, and the slot if the run made it, whatever happened before.
+//
+// After the types come two parts of their own, which only names too: LeftOut,
+// a step that holds a type the box's list leaves out, and ReadAgain, the
+// lists PadForge works out on each read, which a step or a variable made
+// again must show anew.
 //
 // window.__boxClick holds the run's settings: slot (the route's slot number,
 // 1 unless given), baseline (how many macros the slot must hold before the
@@ -60,42 +67,6 @@
         { type: "GyroRecenter", flag: "IsGyroRecenterType", note: true },
         { type: "ComboBreak", flag: "IsComboBreakType", note: true },
         { type: "CenterMouseSteering", flag: "IsCenterMouseSteeringType", note: true },
-        // The cursor steps (MacroItem.cs 3237-3252). The box finds no
-        // monitor: the stand-in's MonitorFromPoint returns none (winshim.c
-        // 994-1007). So a value passes the setters' screen clamps, and only
-        // the floor at 0 holds (MacroItem.cs 7075-7107). A fresh step is
-        // seeded at the monitor's center only when one is found
-        // (3094-3111), so the pin and the target must read 0 after the
-        // switch (unseeded). The resets that put back the center do nothing
-        // then (SettingResetCommands.cs 1776-1784 and 1866-1874). Such a
-        // reset (center) is not clicked, and its value is typed back.
-        {
-            type: "MouseRecenter", flag: "IsMouseRecenterType", rows: [
-                { prop: "CursorRecenterMode", pf: 14413, kind: "combo", value: "YOnly", reset: 14421, def: "XAndY" }
-            ]
-        },
-        {
-            type: "MouseFixPosition", flag: "IsMouseFixPositionType", caveat: 14441, unseeded: ["CursorPinX", "CursorPinY"], rows: [
-                { prop: "CursorPinMode", pf: 14429, kind: "combo", value: "XOnly", reset: 14437, def: "XAndY" },
-                { prop: "CursorPinX", pf: 14441, kind: "text", typed: "640", value: 640, shows: "640", reset: 14442, def: 0, defShows: "0", center: true },
-                { prop: "CursorPinY", pf: 14446, kind: "text", typed: "360", value: 360, shows: "360", reset: 14447, def: 0, defShows: "0", center: true }
-            ]
-        },
-        {
-            type: "MouseLimitRegion", flag: "IsMouseLimitRegionType", caveat: 14471, rows: [
-                { prop: "CursorClampMode", pf: 14459, kind: "combo", value: "YOnly", reset: 14467, def: "XAndY" },
-                { prop: "CursorClampInsetX", pf: 14471, kind: "text", typed: "-5", value: 0, shows: "0", reset: 14472, def: 50, defShows: "50" },
-                { prop: "CursorClampInsetY", pf: 14476, kind: "text", typed: "120", value: 120, shows: "120", reset: 14477, def: 50, defShows: "50" },
-                { prop: "CursorClampOffsetX", pf: 14481, kind: "text", typed: "-40", value: -40, shows: "-40", reset: 14482, def: 0, defShows: "0" },
-                { prop: "CursorClampOffsetY", pf: 14486, kind: "text", typed: "25", value: 25, shows: "25", reset: 14487, def: 0, defShows: "0" }
-            ]
-        },
-        {
-            type: "MoveMouseToScreenPosition", flag: "IsMoveMouseToScreenPositionType", caveat: 14499, unseeded: ["MouseX", "MouseY"], rows: [
-                { prop: "MouseX", pf: 14499, kind: "text", typed: "800", value: 800, shows: "800", reset: 14500, def: 0, defShows: "0", center: true },
-                { prop: "MouseY", pf: 14504, kind: "text", typed: "450", value: 450, shows: "450", reset: 14505, def: 0, defShows: "0", center: true }
-            ]
-        },
         {
             type: "MouseNudge", flag: "IsMouseNudgeType", caveat: 14524, rows: [
                 { prop: "NudgeDx", pf: 14524, kind: "text", typed: "-7", value: -7, shows: "-7", reset: 14525, def: 0, defShows: "0" },
@@ -151,22 +122,17 @@
         { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyColors },
         { type: "ClearKeyColors", flag: "IsClearKeyColorsType", run: clearKeyColors },
         // Show Keyboard Screen's kind row (StepFieldsKeyboardScreenKind,
-        // 14945-14958). The Screen Overlay kind brings the overlay row
-        // (StepFieldsScreenOverlayTarget, 14996-15003, MacroItem.cs
-        // 3523-3525), so the kind is written first. The overlay row lists
-        // Every Overlay, 0, and the overlays by number (KeyboardScreenService.cs
-        // 1198-1203). The resets put back Every Overlay and Monochrome Screen
-        // (SettingResetCommands.cs 2078-2092). Profile Shortcut
+        // 14945-14958), written to Color Screen, the last kind the page
+        // draws. The reset puts back Monochrome Screen (SettingResetCommands.cs
+        // 2088-2092). The Screen Overlay kind and the overlay row are left
+        // out on the page (pages/pad-macro-actions.js).
+        // Profile Shortcut
         // (StepFieldsProfileShortcut, 14961-14978) runs its own steps
         // (profileShortcut), since its reset puts back two members. Problem
         // Recording's reset puts back Start or Stop Recording (2071-2073).
         {
             type: "ShowKeyboardScreen", flag: "IsKeyboardScreenKindType", rows: [
-                {
-                    prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 4, reset: 14956, def: 0,
-                    opens: { pf: [14999], refuse: 15001, what: "the Overlay row" }
-                },
-                { prop: "ScreenOverlayNumber", pf: 14999, kind: "pick", list: "ScreenOverlayChoices", value: 3, reset: 15001, def: 0 }
+                { prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 1, reset: 14956, def: 0 }
             ]
         },
         { type: "ProfileShortcut", flag: "IsProfileShortcutType", run: profileShortcut },
@@ -180,8 +146,7 @@
         // 15079-15102). A new step shows Lightbar Color, 8, and the reset
         // puts it back (MacroItem.cs 5379, SettingResetCommands.cs
         // 2108-2112). Stopwatch's reset puts back Start or Pause (2113-2117).
-        // Pan Keyboard Screen Picture names an overlay, a row that runs with
-        // Show Keyboard Screen, and its Step box takes 5000, which the setter
+        // Pan Keyboard Screen Picture's Step box takes 5000, which the setter
         // holds to 2048 (MacroItem.cs 5457, KeyboardScreenRenderer.cs 23).
         // The resets put back Right and 16 (SettingResetCommands.cs
         // 2118-2127).
@@ -214,18 +179,6 @@
             ]
         },
         { type: "LightbarModeCycle", flag: "IsLightbarModeCycleType", run: function () { return modeCycle(LIGHTBAR_CYCLE); } },
-        { type: "PointerModeCycle", flag: "IsPointerModeCycleType", run: function () { return modeCycle(POINTER_CYCLE); } },
-        // Pointer Mode Set (StepFieldsPointerModeSet, 15346-15363):
-        // PointerSetMode is a string, a mode's name (MacroItem.cs
-        // 6404-6418), which the combo writes from each item's Tag. 4:3
-        // Border's name, Mouse43, differs from its words, so the check tells
-        // the one the page sends from the other. A new step holds Mouse, and
-        // the reset puts it back (SettingResetCommands.cs 1886-1890).
-        {
-            type: "PointerModeSet", flag: "IsPointerModeSetType", rows: [
-                { prop: "PointerSetMode", pf: 15353, kind: "combo", value: "Mouse43", reset: 15360, def: "Mouse" }
-            ]
-        },
         { type: "SwitchLayer", flag: "IsSwitchLayerType", run: switchLayer },
         { type: "GuideLedBrightness", flag: "IsGuideLedBrightnessType", run: guideLed },
         { type: "Rumble", flag: "IsAnyRumbleSetType", run: rumble },
@@ -238,6 +191,47 @@
         // catalog's words, so each runs its own steps.
         { type: "TriggerEffect", flag: "IsTriggerEffectType", run: triggerEffect },
         { type: "TriggerEffectStop", flag: "IsTriggerEffectStopType", run: triggerEffectStop },
+        // Stop Sounds (StepFieldsSoundStop, 15599-15605): a note of the
+        // catalog's words (MacroTypeCatalog.cs 160). Play Sound's fields run
+        // in clicks/play-sound.js.
+        { type: "SoundStop", flag: "IsSoundStopType", note: true },
+        // Set Axis (StepFieldsAnyAxisValue, 15610-15662): Axis and Value,
+        // which the view model keeps to -100 through 100. Release Axis
+        // Latches (StepFieldsAxisLatchRelease, 15663-15701): Axis alone.
+        // Hold Axis (StepFieldsAxisYieldCapable, 15704-15711): Yield to
+        // Physical Input. Mouse Wheel Tap (StepFieldsAnyWheelTap,
+        // 15715-15729): the tick count and Scroll Horizontal. The resets put
+        // back None, 0 and off (SettingResetCommands.cs 1746-1766 and
+        // 2143-2146).
+        {
+            type: "AxisSet", flag: "IsAnyAxisValueType", rows: [
+                { prop: "AxisTarget", pf: 15614, kind: "combo", value: "LeftStickY", reset: 15646, def: "None" },
+                { prop: "AxisValuePercent", pf: 15655, kind: "text", typed: "150", value: 100, shows: "100", reset: 15657, def: 0, defShows: "0" }
+            ]
+        },
+        {
+            type: "AxisLatchRelease", flag: "IsAxisLatchReleaseType", rows: [
+                { prop: "AxisTarget", pf: 15666, kind: "combo", value: "RightTrigger", reset: 15699, def: "None" }
+            ]
+        },
+        {
+            type: "AxisHold", flag: "IsAxisYieldCapableType", rows: [
+                { prop: "AxisYieldToPhysical", pf: 15707, kind: "switch", value: true, reset: 15709, def: false }
+            ]
+        },
+        {
+            type: "MouseWheelTap", flag: "IsAnyWheelTapType", rows: [
+                { prop: "AxisValue", pf: 15719, kind: "text", typed: "3", value: 3, shows: "3", reset: 15720, def: 0, defShows: "0" },
+                { prop: "WheelHorizontal", pf: 15724, kind: "switch", value: true, reset: 15726, def: false }
+            ]
+        },
+        // Mouse Button Press (StepFieldsAnyMouseButton, 16011-16027): the
+        // button, reset to Left (SettingResetCommands.cs 1856-1859).
+        {
+            type: "MouseButtonPress", flag: "IsAnyMouseButtonType", rows: [
+                { prop: "MouseButton", pf: 16015, kind: "combo", value: "X2", reset: 16023, def: "Left" }
+            ]
+        },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -278,7 +272,7 @@
         return n && n.boxCombo ? n.boxCombo.box : n;
     }
 
-    var pad = null, macro = null, action = null, fields = null, built = null;
+    var pad = null, macro = null, action = null, fields = null, built = null, madeSlot = false, startHash = location.hash;
 
     async function waitValue(obj, prop, value, what) {
         await B.waitFor(function () { return M.byId(obj.$id) && M.byId(obj.$id)[prop] === value; }, 8000,
@@ -359,21 +353,6 @@
             row.prop + "'s control to show " + text(want) + " after its reset");
     }
 
-    // A center reset is not clicked on a box with no monitor, where it does
-    // nothing: the value is typed back, and the reset is listed as skipped.
-    async function typeBack(row) {
-        var what = row.prop + "'s control (" + row.pf + ")";
-        var node = pf(fields, row.pf);
-        await B.typeThenLeave(node, row.defShows, what);
-        await waitValue(action, row.prop, row.def, row.prop);
-        await B.waitFor(function () { return controlShows(row, node) === row.defShows; }, 4000,
-            what + " to show " + text(row.defShows) + " after it was typed back");
-        out.skipped.push({
-            line: row.reset, why: "not clicked: the box finds no monitor, and ResetSetting puts " + row.prop
-                + " back at the monitor's center only when it finds one (SettingResetCommands.cs 1776-1784 and 1866-1874)"
-        });
-    }
-
     // The rows a row opens: hidden before it is written, shown once it is,
     // with the note of their part under them where the row names the part
     // (part), and hidden again after its reset, when the kit must refuse a
@@ -446,6 +425,12 @@
         out.notes.push("during " + during + ", the page's own connection got: " + said(own) + ". A second connection got: " + said(other));
     }
 
+    // A CheckBox takes a press on its square and its words only: WPF-UI's
+    // template is a BulletDecorator at the control's left, as wide as
+    // the two (wpfui 4.3.0 CheckBox.xaml 49 and 65-69), so the rest of a
+    // box widened by MinWidth takes none. A person presses the square.
+    function square(box) { return box.querySelector(".ui-check-box") || box; }
+
     // The button grid (PadPage.xaml 14673-14686), a box for each of
     // ButtonOptions in its order. A box writes its option's IsChecked, and
     // the setter sets or clears the option's bit of ButtonFlags
@@ -480,7 +465,7 @@
         var clicks = [[0, true], [1, true], [0, false], [1, false]];
         for (var i = 0; i < clicks.length; i++) {
             var at = clicks[i][0], on = clicks[i][1], o = opts[at], what = o.Label + "'s box (14681)";
-            B.click(boxes[at], what);
+            B.click(square(boxes[at]), what);
             flags = on ? flags | o.Flag : flags & ~o.Flag;
             seen.push(flags);
             await waitValue(action, "ButtonFlags", flags, "ButtonFlags");
@@ -501,7 +486,7 @@
             out.skipped.push({ line: 14671, why: "the box does not offer ResetButtonSelectionCommand, so the reset stays disabled" });
             return;
         }
-        B.click(boxes[0], opts[0].Label + "'s box (14681)");
+        B.click(square(boxes[0]), opts[0].Label + "'s box (14681)");
         await waitValue(action, "ButtonFlags", opts[0].Flag, "ButtonFlags");
         await B.waitFor(function () { return checked(0); }, 4000, opts[0].Label + "'s box to show a check");
         B.click(reset, "the grid's reset (14671)");
@@ -578,7 +563,9 @@
     // (6526-6530). Both are picked again, and Clear empties both
     // (MacroItem.cs 6171-6186). Record starts a recording of the device's
     // axes, and no recording has run on a box yet, so it is checked as
-    // drawn and not clicked.
+    // drawn and not clicked. A slot with no device, as the run makes one,
+    // maps no device, so the box lists none (PadPage.xaml.cs 6500-6508):
+    // both pickers must then list nothing, and the picks are passed over.
     var SOURCE_CALLS = ["DeviceAxisPicker_DropDownOpened", "DeviceAxisIndexPicker_DropDownOpened"];
     function onStep(g, c) { return g.command === c && g.id === pad.$id && g.arg && g.arg.$ref === action.$id; }
     async function sourcePickers(L, made) {
@@ -607,49 +594,78 @@
             if (f.get(action.$id, "SourceDeviceGuid") !== guid) throw new Error("a fresh connection reads SourceDeviceGuid " + text(f.get(action.$id, "SourceDeviceGuid")) + after + ", not " + text(guid));
             if (f.get(action.$id, "SourceDeviceAxisIndex") !== index) throw new Error("a fresh connection reads SourceDeviceAxisIndex " + text(f.get(action.$id, "SourceDeviceAxisIndex")) + after + ", not " + index);
         }
+        async function pickBoth() {
+            var heard = B.asks(SOURCE_CALLS), d = devs[0], axs, x;
+            try {
+                await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
+                await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, "");
+                axs = await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes for " + axisWhat);
+                x = axs[0];
+                await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
+                await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, "");
+            } finally {
+                heard.stop();
+            }
+            SOURCE_CALLS.forEach(function (c) {
+                if (!heard.got.some(function (g) { return onStep(g, c); })) throw new Error("opening the list sent no " + c + " on the pad for the step");
+            });
+            out.notes.push("opening the Device and Axis lists sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on the page's own model");
+            await readBoth(d.InstanceGuid, x.InputIndex, "");
+            B.click(pf(fields, L.axisReset), "the Axis reset (" + L.axisReset + ")");
+            await value("SourceDeviceAxisIndex", -1, axis, "", " after its reset");
+            await readBoth(d.InstanceGuid, -1, " after the Axis reset");
+            B.click(pf(fields, L.deviceReset), "the Device reset (" + L.deviceReset + ")");
+            await value("SourceDeviceGuid", EMPTY, dev, "", " after its reset");
+            await B.waitFor(function () { return !held("Axes").length && !axis.options.length; }, 8000, axisWhat + " to list no axis with no device picked");
+            await readBoth(EMPTY, -1, " after the Device reset");
+            await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
+            await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, " the second time");
+            await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes again for " + axisWhat);
+            await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
+            await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, " the second time");
+            B.click(pf(fields, L.clear), "Clear (" + L.clear + ")");
+            await value("SourceDeviceGuid", EMPTY, dev, "", " after Clear");
+            await value("SourceDeviceAxisIndex", -1, axis, "", " after Clear");
+            await readBoth(EMPTY, -1, " after Clear");
+            out.records.push({
+                line: L.device, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.ResolvedName + ", picked from the " + devs.length
+                    + " device(s) the box listed for slot " + slot + " when the part was made, read on a fresh connection, and the picker shows it"
+            });
+            out.records.push({
+                line: L.axis, check: "SourceDeviceAxisIndex -1 to " + x.InputIndex + " (" + x.DisplayName + "), picked from the " + axs.length
+                    + " axes the box listed once the device was picked, read on a fresh connection, and the picker shows it"
+            });
+            out.records.push({ line: L.axisReset, check: "SourceDeviceAxisIndex " + x.InputIndex + " back to -1, read on a fresh connection, and the picker shows none" });
+            out.records.push({ line: L.deviceReset, check: "SourceDeviceGuid back to " + text(EMPTY) + ", read on a fresh connection, the picker shows none, and the box emptied the axis list" });
+            out.records.push({ line: L.clear, check: "SourceDeviceGuid and SourceDeviceAxisIndex back to " + text(EMPTY) + " and -1 together, read on a fresh connection, and both pickers show none" });
+        }
         var a = M.byId(action.$id);
         if (a.SourceDeviceGuid !== EMPTY || a.SourceDeviceAxisIndex !== -1)
             throw new Error("the step starts with SourceDeviceGuid " + text(a.SourceDeviceGuid) + " and SourceDeviceAxisIndex " + text(a.SourceDeviceAxisIndex));
         SOURCE_CALLS.forEach(function (c) {
             if (!made.some(function (g) { return onStep(g, c); })) throw new Error("the page sent no " + c + " on the pad for the step as the part was made");
         });
-        var devs = await listed(dev, "Devices", "ResolvedName", devWhat, "the devices of slot " + slot + " for " + devWhat);
-        if (held("Axes").length || axis.options.length) throw new Error(axisWhat + " lists axes with no device picked");
-        out.notes.push("as the part was made, the page sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on its own model, and "
-            + devWhat + " listed the " + devs.length + " device(s) the box found for slot " + slot + " ("
-            + devs.map(function (d) { return d.ResolvedName; }).join(", ") + ") before any list opened");
-        var heard = B.asks(SOURCE_CALLS), d = devs[0], axs, x;
+        var devs;
         try {
-            await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
-            await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, "");
-            axs = await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes for " + axisWhat);
-            x = axs[0];
-            await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
-            await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, "");
-        } finally {
-            heard.stop();
+            devs = await listed(dev, "Devices", "ResolvedName", devWhat, "the devices of slot " + slot + " for " + devWhat);
+        } catch (e) {
+            if (!madeSlot || held("Devices").length || list(M.byId(pad.$id).MappedDevices).length) throw e;
+            devs = [];
         }
-        SOURCE_CALLS.forEach(function (c) {
-            if (!heard.got.some(function (g) { return onStep(g, c); })) throw new Error("opening the list sent no " + c + " on the pad for the step");
-        });
-        out.notes.push("opening the Device and Axis lists sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on the page's own model");
-        await readBoth(d.InstanceGuid, x.InputIndex, "");
-        B.click(pf(fields, L.axisReset), "the Axis reset (" + L.axisReset + ")");
-        await value("SourceDeviceAxisIndex", -1, axis, "", " after its reset");
-        await readBoth(d.InstanceGuid, -1, " after the Axis reset");
-        B.click(pf(fields, L.deviceReset), "the Device reset (" + L.deviceReset + ")");
-        await value("SourceDeviceGuid", EMPTY, dev, "", " after its reset");
-        await B.waitFor(function () { return !held("Axes").length && !axis.options.length; }, 8000, axisWhat + " to list no axis with no device picked");
-        await readBoth(EMPTY, -1, " after the Device reset");
-        await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
-        await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, " the second time");
-        await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes again for " + axisWhat);
-        await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
-        await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, " the second time");
-        B.click(pf(fields, L.clear), "Clear (" + L.clear + ")");
-        await value("SourceDeviceGuid", EMPTY, dev, "", " after Clear");
-        await value("SourceDeviceAxisIndex", -1, axis, "", " after Clear");
-        await readBoth(EMPTY, -1, " after Clear");
+        if (held("Axes").length || axis.options.length) throw new Error(axisWhat + " lists axes with no device picked");
+        if (!devs.length) {
+            if (dev.options.length) throw new Error(devWhat + " lists " + dev.options.length + " items while the box lists no device");
+            out.notes.push("as the part was made, the page sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on its own model. The slot the run made "
+                + "maps no device, so the box listed none, and " + devWhat + " and " + axisWhat + " list nothing");
+            [L.device, L.axis, L.axisReset, L.deviceReset, L.clear].forEach(function (line) {
+                out.skipped.push({ line: line, why: "the slot the run made maps no device, so the box lists none to pick (PadPage.xaml.cs 6500-6508)" });
+            });
+        } else {
+            out.notes.push("as the part was made, the page sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on its own model, and "
+                + devWhat + " listed the " + devs.length + " device(s) the box found for slot " + slot + " ("
+                + devs.map(function (d) { return d.ResolvedName; }).join(", ") + ") before any list opened");
+        }
+        if (devs.length) await pickBoth();
         var rec = pf(fields, L.record), tip = M.byId(action.$id).SourceRecordTooltip, recWhat = "Record (" + L.record + ")";
         if (!shown(rec)) throw new Error(recWhat + " does not show");
         if (rec.textContent !== "Record") throw new Error(recWhat + " reads " + text(rec.textContent));
@@ -660,17 +676,6 @@
             line: L.record, why: "drawn and not clicked: Record starts a recording of the device's axes (MacroItem.cs 6160-6165), and no recording has run on a box yet. It reads Record, is named "
                 + text(tip) + ", and is " + (offers ? "enabled, as the box offers RecordSourceCommand" : "disabled, as the box does not offer RecordSourceCommand")
         });
-        out.records.push({
-            line: L.device, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.ResolvedName + ", picked from the " + devs.length
-                + " device(s) the box listed for slot " + slot + " when the part was made, read on a fresh connection, and the picker shows it"
-        });
-        out.records.push({
-            line: L.axis, check: "SourceDeviceAxisIndex -1 to " + x.InputIndex + " (" + x.DisplayName + "), picked from the " + axs.length
-                + " axes the box listed once the device was picked, read on a fresh connection, and the picker shows it"
-        });
-        out.records.push({ line: L.axisReset, check: "SourceDeviceAxisIndex " + x.InputIndex + " back to -1, read on a fresh connection, and the picker shows none" });
-        out.records.push({ line: L.deviceReset, check: "SourceDeviceGuid back to " + text(EMPTY) + ", read on a fresh connection, the picker shows none, and the box emptied the axis list" });
-        out.records.push({ line: L.clear, check: "SourceDeviceGuid and SourceDeviceAxisIndex back to " + text(EMPTY) + " and -1 together, read on a fresh connection, and both pickers show none" });
     }
 
     // Mouse Move's Sensitivity Slider (15991-15994), once the rows are
@@ -814,12 +819,48 @@
 
     // The targets the key color steps start from, set through the page's
     // model as a saved setting would bring them (pages/pad-macro-actions.js,
-    // clearPicks): the key with HID usage 0x1E, which the box's picker has
-    // no light for and keeps aside, and the Edge light, which it picks
+    // clearPicks): F13, the key with HID usage 0x68, which the picker's
+    // generic map has no light for and keeps aside, since both full-size
+    // layouts it draws from stop at F12 (KeyboardFamilies.g.cs,
+    // FullsizeAnsi and FullsizeIso), and the Edge light, which it picks
     // (KeyTargetPickerViewModel.cs 179-199, 226-236 and 255-275).
     // KeyColorTargets keeps them as written, since its setter writes back
     // what it reads (MacroItem.cs 4698-4710, MacroKeyColors.cs 29-65).
-    var KEYS_SET = "k1E,gedge";
+    var KEYS_SET = "k68,gedge";
+    // What the group buttons pick (pages/pad-macro-actions.js,
+    // pickButtons): their lists in order (KeyColorsCardViewModel.cs 66-72)
+    // with the keys the map lacks left out, F13 to F24 and the number
+    // pad's 0x67, 0x85 and 0x86, and All Keys every key of the map in its
+    // order (KeyTargetPickerViewModel.cs 78-84 and 263-274). The box
+    // answers the US layout (winshim.c, GetKeyboardLayout), so the map is
+    // FullsizeAnsi's (257-258), whose 104 keys are below in its order,
+    // each one first by its place (KeyboardFamilies.g.cs).
+    var ROW_KEYS = "k1E,k1F,k20,k21,k22,k23,k24,k25,k26,k27";
+    var F_KEYS = "k3A,k3B,k3C,k3D,k3E,k3F,k40,k41,k42,k43,k44,k45";
+    var PAD_KEYS = "k53,k54,k55,k56,k57,k58,k59,k5A,k5B,k5C,k5D,k5E,k5F,k60,k61,k62,k63";
+    var ARROW_KEYS = "k4F,k50,k51,k52";
+    var WASD_KEYS = "k1A,k04,k16,k07";
+    var ALL_KEYS =
+        "k29,k3A,k3B,k3C,k3D,k3E,k3F,k40,k41,k42,k43,k44,k45,k46,k47," +
+        "k48,k35,k1E,k1F,k20,k21,k22,k23,k24,k25,k26,k27,k2D,k2E,k2A," +
+        "k49,k4A,k4B,k53,k54,k55,k56,k2B,k14,k1A,k08,k15,k17,k1C,k18," +
+        "k0C,k12,k13,k2F,k30,k31,k4C,k4D,k4E,k5F,k60,k61,k57,k39,k04," +
+        "k16,k07,k09,k0A,k0B,k0D,k0E,k0F,k33,k34,k28,k5C,k5D,k5E,kE1," +
+        "k1D,k1B,k06,k19,k05,k11,k10,k36,k37,k38,kE5,k52,k59,k5A,k5B," +
+        "k58,kE0,kE3,kE2,k2C,kE6,kE7,k65,kE4,k50,k51,k4F,k62,k63";
+    // Each button of a list pressed in turn, its targets read back.
+    async function groups(picker, list, sw, caution) {
+        for (var i = 0; i < list.length; i++) {
+            var g = list[i], what = g.name + " (" + g.line + ")";
+            if (g.from !== undefined) {
+                M.set(action, "KeyColorTargets", g.from);
+                await keyTargets(picker, g.from, false, " with " + text(g.from) + " set before " + what, sw, caution);
+            }
+            B.click(pf(fields, g.line), what);
+            await keyTargets(picker, g.want, false, " after " + what, sw, caution);
+            out.records.push({ line: g.line, check: "KeyColorTargets to " + g.said + " after " + g.name + ", read on a fresh connection with AllLights false" });
+        }
+    }
     // KeyColorTargets and the picker's AllLights on the page and on a fresh
     // connection. Where the part has Every Light (sw), its check follows
     // AllLights, and the warning (caution) shows while the action names no
@@ -843,13 +884,186 @@
         return { part: part, picker: picker };
     }
 
+    // The key picture of a key color step (14765 and 14873), drawn from
+    // the step's KeyLights.Picture (pages/key-lights.js), the line under it
+    // (14767 and 14875) and Select by Pressing Keys (14785 and 14887). The
+    // box answers the US layout, so the picture is FullsizeAnsi's, whose A,
+    // S and D are 0x04, 0x16 and 0x07. Its 104 keys hold one backslash key,
+    // 0x31, where the ISO board's 105 hold two, 0x32 and 0x64
+    // (KeyboardFamilies.g.cs). With the real mouse, a click on A
+    // picks it, numbered 1 in the step's color, and a second click drops it
+    // (ClickBorder.cs 89-94, KeyLightsView.cs 455-459 and 472-523). With
+    // full, a drag from A to D then adds the three keys the band meets, in
+    // the picture's order (679-692), the right arrow moves the focus from A
+    // to S, and Enter on S picks it and drops it (ClickBorder.cs 96-106).
+    // The switch, pressed with the real mouse, turns PickByPressing on,
+    // shows the line, and the focus goes into the picture, framed in ember
+    // (KeyLightsView.cs 219-227 and 236-242). There S picks S and S again
+    // drops it. With full, a repeat picks nothing, Print Screen picks on its
+    // release alone (747-758), a Left Ctrl at the time of a Right Alt is
+    // AltGr's and picks nothing (738-745), and a Left Ctrl held picks the
+    // Left Ctrl, which Tab with it takes back as the focus moves to the
+    // control after the picture (714-723). Pressed again, the switch turns
+    // picking off and the line hides. The keys are raised by the script,
+    // with the codes a key message's scan key comes from (data/scan-keys.js).
+    // The page has the focus for the run's focus events (B.focusPage). Each
+    // value is read on a fresh connection.
+    async function keyPicture(k, at, sw, caution) {
+        var picker = k.picker, name = "the key picture (" + at.picture + ")", focused = false;
+        try {
+            await B.focusPage(true);
+            focused = true;
+            var pic = await B.waitFor(function () { var n = pf(fields, at.picture); return shown(n) && n; }, 4000, name);
+            var holder = M.byId(action.$id).KeyLights;
+            var view = holder && typeof holder === "object" && holder.Picture && typeof holder.Picture === "object" ? holder.Picture : null;
+            if (!view) throw new Error("the box sent no KeyLights.Picture for the step");
+            var lights = list(view.Lights);
+            var els = await B.waitFor(function () {
+                var n = pic.querySelectorAll(".key-light");
+                return lights.length > 0 && n.length === lights.length && n;
+            }, 4000, name + " to draw as many lights as the box sent");
+            var chips = lights.filter(function (l) { return l && l.Chip === true; }).length;
+            out.notes.push(name + ": " + lights.length + " lights, " + (lights.length - chips) + " placed and " + chips + " chips");
+            if (lights.length - chips !== 104) throw new Error(name + " places " + (lights.length - chips) + " keys, not FullsizeAnsi's 104");
+            var slashes = lights.filter(function (l) { return l && l.Chip !== true && l.Legend === "\\"; }).length;
+            if (slashes !== 1) throw new Error(name + " holds " + slashes + " keys with the legend \\, not 1");
+            function key(legend) {
+                for (var i = 0; i < lights.length; i++) {
+                    if (lights[i] && lights[i].Chip !== true && lights[i].Legend === legend) return { index: lights[i].Index, el: els[i] };
+                }
+                throw new Error(name + " has no placed key with the legend " + text(legend));
+            }
+            var A = key("A"), S = key("S"), D = key("D");
+            function center(el) {
+                var r = el.getBoundingClientRect();
+                return [r.left + r.width / 2, r.top + r.height / 2];
+            }
+            async function mouseClick(el, what) {
+                B.reachable(el, what);
+                var c = center(el);
+                await B.mouse("mouseMoved", c[0], c[1], 0);
+                await B.mouse("mousePressed", c[0], c[1], 1);
+                await B.mouse("mouseReleased", c[0], c[1], 0);
+            }
+            function picked(el) { return el.classList.contains("selected") && el.getAttribute("aria-pressed") === "true"; }
+            async function targets(want, after) { await keyTargets(picker, want, false, after, sw, caution); }
+
+            B.step(name);
+            await mouseClick(A.el, "the A key of " + name);
+            await targets("k04", " after a click on A");
+            await B.waitFor(function () {
+                var order = A.el.querySelector(".key-light-order");
+                return picked(A.el) && A.el.classList.contains("own") && order && !order.hidden && order.textContent === "1";
+            }, 4000, "A to show picked, numbered 1, in the step's color");
+            await mouseClick(A.el, "the A key of " + name);
+            await targets("", " after a second click on A");
+            await B.waitFor(function () { return !picked(A.el); }, 4000, "A to show no pick");
+            var did = "a click on A with the mouse picked \"k04\", numbered 1 in the step's color, and a second dropped it";
+            if (at.full) {
+                B.reachable(D.el, "the D key of " + name);
+                var a = center(A.el), d = center(D.el);
+                await B.mouseDrag([a, [a[0] + 12, a[1]], [(a[0] + d[0]) / 2, a[1]], d]);
+                await targets("k04,k16,k07", " after a drag from A to D");
+                B.click(pf(fields, at.reset), "the Keys reset (" + at.reset + ")");
+                await targets("", " after the Keys reset");
+                if (!(await B.press(A.el, "ArrowRight", "the A key"))) throw new Error("the right arrow on A went to the browser");
+                if (document.activeElement !== S.el) throw new Error("the right arrow on A moved the focus to " + (S.el.contains(document.activeElement) ? "inside S" : "another place, not S"));
+                await B.press(S.el, "Enter", "the S key");
+                await targets("k16", " after Enter on S");
+                await B.press(S.el, "Enter", "the S key");
+                await targets("", " after Enter on S again");
+                did += ", a drag from A to D picked \"k04,k16,k07\", the right arrow moved the focus from A to S, and Enter on S picked \"k16\" and dropped it";
+            }
+            out.records.push({ line: at.picture, check: did + ", each read on a fresh connection, with " + lights.length + " lights drawn" });
+
+            B.step("Select by Pressing Keys (" + at.toggle + ")");
+            var toggle = pf(fields, at.toggle), hint = pf(fields, at.hint);
+            var frame = pic.querySelector(".key-lights-frame");
+            if (!toggle || toggle.getAttribute("aria-pressed") !== "false") throw new Error("Select by Pressing Keys is missing or on as the step starts");
+            if (shown(hint)) throw new Error("the line on picking by pressing keys shows while picking is off");
+            await mouseClick(toggle, "Select by Pressing Keys (" + at.toggle + ")");
+            await waitValue(picker, "PickByPressing", true, "the picker's PickByPressing");
+            await B.waitFor(function () {
+                return toggle.getAttribute("aria-pressed") === "true" && shown(hint) && pic.contains(document.activeElement)
+                    && frame.classList.contains("picking");
+            }, 4000, "the switch to show on, the line to show and the focus to go into the picture, framed");
+            await readsBack(picker.$id, "PickByPressing", true, " after the switch was pressed");
+            function raise(type, code, keyCode, o) {
+                var e = new KeyboardEvent(type, Object.assign({ code: code, key: code, keyCode: keyCode, bubbles: true, cancelable: true, composed: true }, o || {}));
+                if (e.keyCode !== keyCode) throw new Error("the browser's KeyboardEvent carries no key code");
+                document.activeElement.dispatchEvent(e);
+                return e.defaultPrevented;
+            }
+            function tap(code, keyCode) {
+                var took = raise("keydown", code, keyCode);
+                raise("keyup", code, keyCode);
+                if (!took) throw new Error("the picture let " + code + " go to the browser");
+            }
+            tap("KeyS", 83);
+            await targets("k16", " after S was pressed");
+            tap("KeyS", 83);
+            await targets("", " after S was pressed again");
+            var keys = "S picked \"k16\" and S again dropped it";
+            if (at.full) {
+                raise("keydown", "KeyD", 68);
+                raise("keydown", "KeyD", 68, { repeat: true });
+                raise("keyup", "KeyD", 68);
+                await targets("k07", " after D was pressed with a repeat");
+                tap("KeyD", 68);
+                await targets("", " after D was pressed again");
+                raise("keydown", "PrintScreen", 44);
+                await B.sleep(400);
+                if (M.byId(action.$id).KeyColorTargets !== "") throw new Error("Print Screen's press picked " + text(M.byId(action.$id).KeyColorTargets));
+                raise("keyup", "PrintScreen", 44);
+                await targets("k46", " after Print Screen's release");
+                raise("keyup", "PrintScreen", 44);
+                await targets("", " after Print Screen's release again");
+                for (var g = 0; g < 2; g++) {
+                    var ctrl = new KeyboardEvent("keydown", { code: "ControlLeft", key: "Control", keyCode: 17, ctrlKey: true, bubbles: true, cancelable: true, composed: true });
+                    var alt = new KeyboardEvent("keydown", { code: "AltRight", key: "AltGraph", keyCode: 18, ctrlKey: true, altKey: true, bubbles: true, cancelable: true, composed: true });
+                    if (Math.abs(alt.timeStamp - ctrl.timeStamp) >= 1) throw new Error("the run's AltGr came 1 ms or more apart");
+                    document.activeElement.dispatchEvent(ctrl);
+                    document.activeElement.dispatchEvent(alt);
+                    raise("keyup", "AltRight", 18);
+                    raise("keyup", "ControlLeft", 17);
+                    await targets(g === 0 ? "kE6" : "", g === 0 ? " after AltGr" : " after AltGr again");
+                }
+                raise("keydown", "ControlLeft", 17, { key: "Control", ctrlKey: true });
+                await targets("kE0", " with the Left Ctrl held");
+                raise("keydown", "Tab", 9, { key: "Tab", ctrlKey: true });
+                var next = pf(fields, at.next);
+                await B.waitFor(function () { return document.activeElement === next; }, 4000, "Ctrl+Tab to move the focus to the control after the picture (" + at.next + ")");
+                raise("keyup", "Tab", 9, { key: "Tab", ctrlKey: true });
+                raise("keyup", "ControlLeft", 17, { key: "Control" });
+                await targets("", " after Tab with the Left Ctrl held");
+                await B.waitFor(function () { return !frame.classList.contains("picking"); }, 4000, "the frame to clear with the focus outside the picture");
+                keys += ", a repeat picked nothing, Print Screen picked \"k46\" on its release alone, AltGr picked \"kE6\" and no Left Ctrl,"
+                    + " and the Left Ctrl held picked \"kE0\", which Tab with it took back as the focus moved to the control after the picture";
+            }
+            await mouseClick(toggle, "Select by Pressing Keys (" + at.toggle + ")");
+            await waitValue(picker, "PickByPressing", false, "the picker's PickByPressing");
+            await B.waitFor(function () {
+                return toggle.getAttribute("aria-pressed") === "false" && !shown(hint) && !frame.classList.contains("picking");
+            }, 4000, "the switch to show off, the line to hide and the frame to clear");
+            await readsBack(picker.$id, "PickByPressing", false, " after the switch was pressed again");
+            out.records.push({
+                line: at.toggle, check: "PickByPressing false to true by a press with the mouse, read on a fresh connection, the switch shows it, the line under the"
+                    + " picture (" + at.hint + ") showed, the focus went into the picture, framed in ember, " + keys + ", each read on a fresh connection,"
+                    + " then back to false by a second press, which hid the line"
+            });
+        } finally {
+            if (focused) await B.focusPage(false);
+        }
+    }
+
     // Set Key Colors (PadPage.xaml 14757-14864). Every Light on writes
     // "all" alone and drops the picks, and off again writes the key kept
     // aside (KeyTargetPickerViewModel.cs 107-117 and 201-211). Clear
     // Selection drops the picks and keeps that key (84 and 151-160). The
     // Keys reset empties the targets, and the picker reads them again with
     // Every Light off (SettingResetCommands.cs 1950-1954, MacroItem.cs
-    // 4698-4710). Then the color, with the swatch (14798) in it, opening
+    // 4698-4710). Then the six group buttons, WASD over KEYS_SET, and the
+    // reset again. Then the color, with the swatch (14798) in it, opening
     // on white and going back to white through the page's model, as Set
     // Chroma Color's does (chromaColor). Style and Holds write their
     // members and put them back, and the rows after them show while
@@ -875,21 +1089,31 @@
         B.click(sw, light);
         await keyTargets(picker, "all", true, " after Every Light was switched on", sw, caution);
         B.click(sw, light);
-        await keyTargets(picker, "k1E", false, " after Every Light was switched off", sw, caution);
+        await keyTargets(picker, "k68", false, " after Every Light was switched off", sw, caution);
         M.set(action, "KeyColorTargets", KEYS_SET);
         await keyTargets(picker, KEYS_SET, false, " with " + text(KEYS_SET) + " set again", sw, caution);
         B.click(pf(fields, 14783), "Clear Selection (14783)");
-        await keyTargets(picker, "k1E", false, " after Clear Selection", sw, caution);
+        await keyTargets(picker, "k68", false, " after Clear Selection", sw, caution);
         B.click(sw, light);
         await keyTargets(picker, "all", true, " after Every Light was switched on again", sw, caution);
         B.click(pf(fields, 14763), "the Keys reset (14763)");
         await keyTargets(picker, "", false, " after the Keys reset", sw, caution);
+        await groups(picker, [
+            { line: 14771, name: "All Keys", want: ALL_KEYS, said: "the 104 keys of FullsizeAnsi in its order" },
+            { line: 14773, name: "Number Row", want: ROW_KEYS, said: text(ROW_KEYS) },
+            { line: 14775, name: "F Keys", want: F_KEYS, said: text(F_KEYS) },
+            { line: 14777, name: "Number Pad", want: PAD_KEYS, said: text(PAD_KEYS) },
+            { line: 14779, name: "Arrow Keys", want: ARROW_KEYS, said: text(ARROW_KEYS) },
+            { line: 14781, name: "WASD", from: KEYS_SET, want: WASD_KEYS + ",k68", said: text(WASD_KEYS + ",k68") + " from " + text(KEYS_SET) + ", the key the picker has no light for kept after the picks" }
+        ], sw, caution);
+        B.click(pf(fields, 14763), "the Keys reset (14763)");
+        await keyTargets(picker, "", false, " after the Keys reset that ends the groups", sw, caution);
         out.records.push({
-            line: 14761, check: "KeyColorTargets " + text(KEYS_SET) + " to \"all\" and AllLights false to true as Every Light was switched on, then \"k1E\" and false as it was"
-                + " switched off, the key the box has no light for kept, each read on a fresh connection with the picker's AllLights, and the switch shows it"
+            line: 14761, check: "KeyColorTargets " + text(KEYS_SET) + " to \"all\" and AllLights false to true as Every Light was switched on, then \"k68\" and false as it was"
+                + " switched off, the key the picker has no light for kept, each read on a fresh connection with the picker's AllLights, and the switch shows it"
         });
         out.records.push({
-            line: 14783, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k1E\": Clear Selection dropped the Edge light and kept the key the box has no light for,"
+            line: 14783, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k68\": Clear Selection dropped the Edge light and kept the key the picker has no light for,"
                 + " read on a fresh connection, and Every Light shows none"
         });
         out.records.push({
@@ -983,12 +1207,15 @@
         out.records.push({ line: 14850, check: "KeyColorRest \"Color\" back to \"Keep\", read on a fresh connection, the control shows it, and the other lights' color hid" });
         out.notes.push("SetKeyColors: the warning showed while the action named no light, the Holds and Time rows hid and showed with Style and Holds,"
             + " and the kit refused the hidden resets (14828, 14839 and 14858)");
+        await keyPicture(k, { picture: 14765, hint: 14767, toggle: 14785, reset: 14763, next: 14771, full: true }, sw, caution);
     }
 
     // Clear Key Colors (PadPage.xaml 14867-14896): KEYS_SET set through
     // the page's model, then Clear Selection (14885), which drops the Edge
     // light and keeps the key, and the Keys reset (14871), which empties
-    // the targets, each read on a fresh connection.
+    // the targets. Then Number Row, F Keys and Number Pad, the last over
+    // KEYS_SET, and the reset again. Each value is read on a fresh
+    // connection.
     async function clearKeyColors() {
         var clear = await B.waitFor(function () { var n = pf(fields, 14885); return shown(n) && n; }, 4000, "Clear Selection (14885)");
         var picker = keyPart(14885, "Ends the Set Key Colors actions", "Clear Key Colors").picker;
@@ -996,14 +1223,22 @@
         M.set(action, "KeyColorTargets", KEYS_SET);
         await keyTargets(picker, KEYS_SET, false, " with " + text(KEYS_SET) + " set through the page's model");
         B.click(clear, "Clear Selection (14885)");
-        await keyTargets(picker, "k1E", false, " after Clear Selection");
+        await keyTargets(picker, "k68", false, " after Clear Selection");
         B.click(pf(fields, 14871), "the Keys reset (14871)");
         await keyTargets(picker, "", false, " after the Keys reset");
+        await groups(picker, [
+            { line: 14879, name: "Number Row", want: ROW_KEYS, said: text(ROW_KEYS) },
+            { line: 14881, name: "F Keys", want: F_KEYS, said: text(F_KEYS) },
+            { line: 14883, name: "Number Pad", from: KEYS_SET, want: PAD_KEYS + ",k68", said: text(PAD_KEYS + ",k68") + " from " + text(KEYS_SET) + ", the key the picker has no light for kept after the picks" }
+        ]);
+        B.click(pf(fields, 14871), "the Keys reset (14871)");
+        await keyTargets(picker, "", false, " after the Keys reset that ends the groups");
         out.records.push({
-            line: 14885, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k1E\": Clear Selection dropped the Edge light and kept the key the box has no light for,"
+            line: 14885, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k68\": Clear Selection dropped the Edge light and kept the key the picker has no light for,"
                 + " read on a fresh connection"
         });
-        out.records.push({ line: 14871, check: "KeyColorTargets \"k1E\" back to \"\", read on a fresh connection" });
+        out.records.push({ line: 14871, check: "KeyColorTargets \"k68\" back to \"\", read on a fresh connection" });
+        await keyPicture({ picker: picker }, { picture: 14873, hint: 14875, toggle: 14887, reset: 14871, next: 14879, full: false });
     }
 
     // Profile Shortcut (PadPage.xaml 14961-14978). A new step names a
@@ -1019,7 +1254,34 @@
     // out of the run's records, notes and errors. The typed name starts
     // with a sign no profile's name starts with, so typing completes it to
     // none.
+    //
+    // Under a right-to-left language the box is mirrored: its chevron
+    // stands at the left, and its list, wider than the box narrowed for the
+    // look, lines up on the box's right edge, as clicks/rtl-popups.js reads
+    // the page's other popups. Left to right the chevron stands at the right
+    // and the list on the left edge.
     var PROFILE_TYPED = "#page-check profile";
+    async function nameListSide(box, input, what) {
+        var rtl = getComputedStyle(box).direction === "rtl", keep = [box.style.width, box.style.minWidth];
+        function near(a, b) { return Math.abs(a - b) <= 1.5; }
+        box.style.minWidth = "0";
+        box.style.width = "60px";
+        try {
+            await B.pressChevron(input, what);
+            var list = await B.listAtRest(what), l = list.getBoundingClientRect(), b = box.getBoundingClientRect();
+            var c = box.querySelector(".ui-combo-chevron").getBoundingClientRect(), mid = (b.left + b.right) / 2;
+            out.notes.push("ProfileShortcut: read " + (rtl ? "right to left" : "left to right") + ", the box " + Math.round(b.left) + " to " + Math.round(b.right)
+                + ", its chevron " + Math.round(c.left) + " to " + Math.round(c.right) + ", its list " + Math.round(l.left) + " to " + Math.round(l.right));
+            if (l.width <= b.width + 2) throw new Error(what + "'s list is no wider than the box, so its side says nothing");
+            if (rtl ? !near(l.right, b.right) : !near(l.left, b.left)) throw new Error(what + "'s list is not on the box's " + (rtl ? "right" : "left") + " edge");
+            if (rtl ? !(c.right <= mid) : !(c.left >= mid)) throw new Error(what + "'s chevron is not at the box's " + (rtl ? "left" : "right"));
+            await B.pressChevron(input, what);
+            await B.waitFor(function () { return !document.querySelector(".ui-combo-popup:not(.closing)"); }, 3000, what + "'s list to close");
+        } finally {
+            box.style.width = keep[0];
+            box.style.minWidth = keep[1];
+        }
+    }
     async function profileShortcut() {
         var modeWhat = "the mode (14964)", nameWhat = "the name box (14972)";
         var mode = await B.waitFor(function () { var n = pf(fields, 14964); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, modeWhat);
@@ -1055,6 +1317,8 @@
             kept = await B.editComboPick(input, 0, nameWhat);
             if (kept !== choices[0]) throw new Error(nameWhat + "'s first item is not the first name the box sends");
             await holds(0, kept, " after the first name was picked from the list");
+            await nameListSide(box, input, nameWhat);
+            await holds(0, kept, " after its list was opened and closed");
         } else {
             out.notes.push("ProfileShortcut: the box offers no profile's name, so none was picked from the list");
         }
@@ -1256,7 +1520,9 @@
     // checked gives 0,1,2,3,4,11,12,13, Player Number's then adds 16 at the
     // end, and Static's cleared takes out 1. The reset (15295) runs
     // ResetLightbarCycleModesCommand (MacroAction.ResetCollections.cs
-    // 19-25).
+    // 19-25). The page draws no box for Screen Color, left out under the
+    // page's own rules (pages/pad-macro-actions.js), so the boxes are
+    // matched to the options it draws.
     var LIGHTBAR_CYCLE = {
         options: "CycleModeOptions", key: "Mode", csv: "LightbarCycleModesCsv", box: 15308, reset: 15295,
         command: "ResetLightbarCycleModesCommand", orderWords: "the Lighting card's order",
@@ -1266,27 +1532,7 @@
         def: "1,2,3,4,11,12,13",
         defModes: ["Static", "Breathing", "Rainbow", "ColorCycle", "InputReactive", "InputReactiveCycle", "InputReactiveFixed"],
         clicks: [["Off", true, "0,1,2,3,4,11,12,13"], ["PlayerNumber", true, "0,1,2,3,4,11,12,13,16"], ["Static", false, "0,2,3,4,11,12,13,16"]],
-        done: "Off's box and Player Number's were checked and Static's cleared"
-    };
-    // Cycle Pointer Modes (PadPage.xaml 15318-15342), a box for each of
-    // PointerCycleModeOptions, the four PadSetting.PointerMode names in the
-    // order of PointerModeNames (MacroItem.cs 6431-6432 and 6487-6503). A
-    // new step cycles all four (6357). A box writes its option's IsChecked,
-    // whose setter writes PointerCycleModesCsv in that order whatever the
-    // order of the clicks (9183-9198 and 6470-6475): 4:3 Border's box
-    // cleared gives Mouse,FpsMouse,Mouse169, Mouse's then gives
-    // FpsMouse,Mouse169, and 4:3 Border's checked again puts Mouse43 back
-    // between them, where a writer in click order would put it last. The
-    // reset (15322) runs ResetPointerCycleModesCommand
-    // (MacroAction.ResetCollections.cs 27-32).
-    var POINTER_CYCLE = {
-        options: "PointerCycleModeOptions", key: "ModeName", csv: "PointerCycleModesCsv", box: 15335, reset: 15322,
-        command: "ResetPointerCycleModesCommand", orderWords: "the order of PointerModeNames",
-        order: ["Mouse", "FpsMouse", "Mouse43", "Mouse169"],
-        def: "Mouse,FpsMouse,Mouse43,Mouse169",
-        defModes: ["Mouse", "FpsMouse", "Mouse43", "Mouse169"],
-        clicks: [["Mouse43", false, "Mouse,FpsMouse,Mouse169"], ["Mouse", false, "FpsMouse,Mouse169"], ["Mouse43", true, "FpsMouse,Mouse43,Mouse169"]],
-        done: "4:3 Border's box and Mouse's were cleared and 4:3 Border's checked again"
+        done: "Off's box and Player Number's were checked and Static's cleared", leftOut: ["ScreenColor"]
     };
     // A mode cycle step's boxes and its reset, as modeCycle in
     // pages/pad-macro-actions.js draws them. c: { options (the action's
@@ -1295,7 +1541,8 @@
     // reset's), order (the modes in the list's order) and orderWords, def
     // (a new step's CSV) and defModes (the modes it checks), clicks ([mode,
     // checked after, CSV after] for each box clicked) and done (their
-    // words) }. Each box's words are its option's Label. A fresh
+    // words), leftOut (the modes the page draws no box for) }. Each box's
+    // words are its option's Label. A fresh
     // connection reads the CSV and every option's IsChecked as the step
     // starts and after the second and the third box. Then the reset, which
     // runs the command once the box offers it, and must be disabled while
@@ -1304,15 +1551,18 @@
         var opts = list(M.byId(action.$id)[c.options]);
         var order = opts.map(function (o) { return o && o[c.key]; });
         if (text(order) !== text(c.order)) throw new Error(c.options + " holds " + text(order) + ", not " + c.orderWords);
+        var left = c.leftOut || [];
+        var drawn = opts.filter(function (o) { return left.indexOf(o[c.key]) < 0; });
+        var drawnOrder = drawn.map(function (o) { return o[c.key]; });
         var boxes = await B.waitFor(function () {
             var all = fields.querySelectorAll('[data-pf="' + c.box + '"]');
-            return all.length === opts.length && shown(all[0]) && all;
-        }, 4000, "a box for each of the " + opts.length + " " + c.options + " (" + c.box + ")");
-        opts.forEach(function (o, i) {
+            return all.length === drawn.length && shown(all[0]) && all;
+        }, 4000, "a box for each of the " + drawn.length + " " + c.options + " the page draws (" + c.box + ")");
+        drawn.forEach(function (o, i) {
             if (boxes[i].textContent !== o.Label) throw new Error("box " + i + " shows " + text(boxes[i].textContent) + ", not its option's " + text(o.Label));
         });
         function checked(i) { return boxes[i].querySelector("input").checked; }
-        function shows(modes) { return c.order.every(function (m, i) { return checked(i) === (modes.indexOf(m) >= 0); }); }
+        function shows(modes) { return drawnOrder.every(function (m, i) { return checked(i) === (modes.indexOf(m) >= 0); }); }
         async function readBack(csv, modes, when) {
             var f = await B.fresh();
             if (f.get(action.$id, c.csv) !== csv)
@@ -1326,8 +1576,8 @@
         await readBack(c.def, c.defModes, "as the step starts");
         var modes = c.defModes.slice(), seen = [];
         for (var i = 0; i < c.clicks.length; i++) {
-            var mode = c.clicks[i][0], on = c.clicks[i][1], csv = c.clicks[i][2], at = c.order.indexOf(mode), o = opts[at], what = mode + "'s box (" + c.box + ")";
-            B.click(boxes[at], what);
+            var mode = c.clicks[i][0], on = c.clicks[i][1], csv = c.clicks[i][2], at = drawnOrder.indexOf(mode), o = drawn[at], what = mode + "'s box (" + c.box + ")";
+            B.click(square(boxes[at]), what);
             modes = on ? modes.concat([mode]) : modes.filter(function (m) { return m !== mode; });
             seen.push(csv);
             await waitValue(action, c.csv, csv, c.csv);
@@ -1338,6 +1588,7 @@
         out.records.push({
             line: c.box, check: c.csv + " " + text(c.def) + " to " + seen.map(text).join(", then ")
                 + " as " + c.done + ", read on a fresh connection after the second and the third with every option's IsChecked, and the boxes show it"
+                + (left.length ? ". The page draws " + drawn.length + " boxes in " + c.orderWords + ", with none for " + left.join(" or ") + ", which the box lists" : "")
         });
         var reset = pf(fields, c.reset), resetWhat = "the grid's reset (" + c.reset + ")";
         if (!shown(reset)) throw new Error(resetWhat + " does not show");
@@ -1818,20 +2069,246 @@
         out.notes.push("TriggerEffectStop: its note shows the catalog's tooltip");
     }
 
+    // Each type's hints and the Type list's tooltips hold none of the
+    // sentences the page cuts (pages/
+    // pad-macro-actions.js, RULED_OUT and lessRuled): each text drawn
+    // must come back from lessRuled unchanged.
+    var ruledChecked = 0;
+    function ruledClean() {
+        var cut = window.BoxMacroActions && window.BoxMacroActions.lessRuled;
+        if (typeof cut !== "function") throw new Error("the page's lessRuled is missing");
+        var texts = Array.prototype.filter.call(fields.querySelectorAll(".macro-actions-note"), shown)
+            .map(function (n) { return n.textContent; });
+        Array.prototype.forEach.call(pf(fields, 16036).querySelectorAll("option"), function (o) {
+            if (o.title) texts.push(o.title);
+        });
+        return texts.every(function (w) { return cut(w) === w; });
+    }
+
     async function pickType(t, catalog) {
         var choice = list(catalog.Choices).filter(function (c) { return c && c.Type === t.type; })[0];
         if (!choice) throw new Error("the catalog has no " + t.type);
         await B.comboPick(pf(fields, 16036), function (o) { return o.textContent === choice.Label; }, "the Type picker (16036)");
         await waitValue(action, "Type", t.type, "Type");
         await B.waitFor(function () { return M.byId(action.$id)[t.flag] === true; }, 4000, t.flag);
+        await B.waitFor(ruledClean, 2000, t.type + "'s hints and the Type list's tooltips to hold no sentence the page cuts");
+        ruledChecked++;
         return choice;
+    }
+
+    // The step the macro holds at i, picked with a press on its head as a
+    // person picks it (PadPage.xaml 199-206), and its fields, which the page
+    // makes anew as it opens (pages/pad-macro-actions.js, openFields).
+    async function openStep(i) {
+        var step = list(M.byId(macro.$id).Actions)[i], was = document.querySelector(".macro-actions-step.picked .macro-actions-fields");
+        var head = document.querySelectorAll(".macro-actions-step > .macro-actions-step-head")[i];
+        if (!step || !head) throw new Error("the macro shows no step " + (i + 1));
+        B.reachable(head, "step " + (i + 1) + "'s head");
+        var r = head.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        await B.mouse("mouseMoved", x, y, 0);
+        await B.mouse("mousePressed", x, y, 1);
+        await B.mouse("mouseReleased", x, y, 0);
+        return B.waitFor(function () {
+            var f = document.querySelector(".macro-actions-step.picked .macro-actions-fields");
+            return sameObj(M.byId(macro.$id).SelectedAction, step) && f && f !== was && pf(f, 16036) && f;
+        }, 8000, "step " + (i + 1) + "'s fields made anew");
+    }
+
+    // A second step, which the parts below open so the first one closes.
+    async function secondStep() {
+        if (list(M.byId(macro.$id).Actions).length > 1) return;
+        B.click(await B.waitFor(function () { var b = document.querySelector(".macro-actions-add"); return shown(b) && b; }, 8000, "Add Action"), "Add Action");
+        await B.waitFor(function () {
+            var m = M.byId(macro.$id), a = list(m && m.Actions);
+            return a.length === 2 && sameObj(m.SelectedAction, a[1]) && document.querySelectorAll(".macro-actions-step").length === 2;
+        }, 8000, "the second step");
+        fields = await openStep(0);
+    }
+
+    // A step that holds a type the box's list leaves out (model/PageRoot.cs,
+    // CatalogRoot), as one in settings brought from a PC does: the picker
+    // shows PadForge's label for it under its category's head
+    // (MacroTypeCatalog.cs), its list is one longer, and a second step's is
+    // not. A type picked from the list takes it off again, and so does the
+    // reset. The type is set through the page's model, since no list
+    // offers it.
+    async function leftOut(catalog) {
+        B.step("a type the list leaves out");
+        var offered = list(catalog.Choices), has = new Set(offered.map(function (c) { return c.Type; }));
+        var left = list(catalog.AllChoices).filter(function (c) { return c && !has.has(c.Type); });
+        if (!left.length) throw new Error("the box sends no type its list leaves out, of " + list(catalog.AllChoices).length);
+        var labels = new Set(offered.map(function (c) { return c.Label; }));
+        async function listIs(extra, when) {
+            await B.waitFor(function () {
+                var sel = pf(fields, 16036), opts = Array.prototype.slice.call(sel.querySelectorAll("option"));
+                if (opts.length !== offered.length + (extra ? 1 : 0)) return false;
+                if (!extra) return opts.every(function (o) { return labels.has(o.textContent); }) && sel.selectedIndex >= 0;
+                var at = opts[sel.selectedIndex];
+                return !!at && at.textContent === extra.Label && at.parentNode.label === extra.Category && B.comboShows(sel) === extra.Label;
+            }, 4000, "the Type picker (16036) to " + (extra ? "show " + text(extra.Label) + " and hold it beside the list" : "hold the box's list alone") + " " + when);
+        }
+        async function hold(c) {
+            M.set(action, "Type", c.Type);
+            await waitValue(action, "Type", c.Type, "Type");
+            await listIs(c, "with " + c.Type + " on the step");
+        }
+        await listIs(null, "before");
+        for (var i = 0; i < left.length; i++) await hold(left[i]);
+        var first = left[0], f = await B.fresh();
+        await hold(first);
+        f = await B.fresh();
+        if (f.get(action.$id, "Type") !== first.Type) throw new Error("a fresh connection reads Type " + text(f.get(action.$id, "Type")));
+        await secondStep();
+        await listIs(first, "after the step was closed and opened");
+        fields = await openStep(1);
+        await listIs(null, "on the second step");
+        fields = await openStep(0);
+        await listIs(first, "back on the first step");
+        var other = offered.filter(function (c) { return c.Type === "Delay"; })[0];
+        await B.comboPick(pf(fields, 16036), function (o) { return o.textContent === other.Label; }, "the Type picker (16036)");
+        await waitValue(action, "Type", other.Type, "Type");
+        await listIs(null, "with Delay picked");
+        await hold(first);
+        B.click(pf(fields, 16063), "the Type reset (16063)");
+        await waitValue(action, "Type", "ButtonPress", "Type");
+        await listIs(null, "after the reset");
+        f = await B.fresh();
+        if (f.get(action.$id, "Type") !== "ButtonPress") throw new Error("a fresh connection reads Type " + text(f.get(action.$id, "Type")) + " after the reset");
+        out.records.push({
+            line: 16036, check: "a step holding a type the box's list leaves out shows PadForge's label for it under its category, for each of "
+                + left.length + " types from " + text(first.Label) + " on. Its list is one longer than the " + offered.length
+                + " the box offers, a second step's is not, and a type picked from the list takes it off again"
+        });
+        out.records.push({ line: 16063, check: "Type " + text(first.Type) + ", a type the list leaves out, back to \"ButtonPress\", read on a fresh connection" });
+    }
+
+    // The lists PadForge works out on each read and raises no change for,
+    // so the page holds what came with the object until it asks again, as
+    // it does where WPF reads them: a Disconnect Controller step's devices
+    // (MacroItem.cs 5520-5556), a Profile Shortcut step's names (4927-4929)
+    // and a Device Connection variable's devices (8478-8510). Each is
+    // changed on the box first and must still read as it was on the page,
+    // then the step or the variable is made again and must show the change.
+    var PROFILE = "#page-check read again";
+    function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
+    function profileMade() { return list(settings() && settings().ProfileItems).filter(function (p) { return p && p.Name === PROFILE; })[0] || null; }
+    function deviceOf(v, member) { return list(M.byId(v.$id)[member]).filter(function (o) { return o && o.Guid === FAKE; })[0] || null; }
+    async function readAgain(catalog) {
+        B.step("the lists read again");
+        await secondStep();
+        // The devices of Specific Device. The saved one is no known device,
+        // so PadForge lists its ID (5540-5553).
+        await pickType({ type: "DisconnectController", flag: "IsDisconnectControllerType" }, catalog);
+        M.set(action, "DisconnectTarget", "SpecificDevice");
+        await waitValue(action, "IsDisconnectSpecificDevice", true, "Specific Device");
+        M.set(action, "DisconnectDeviceGuid", FAKE);
+        await waitValue(action, "DisconnectDeviceGuid", FAKE, "DisconnectDeviceGuid");
+        await B.sleep(500);
+        var stale = [!deviceOf(action, "DisconnectDeviceOptions")];
+        fields = await openStep(1);
+        fields = await openStep(0);
+        var device = await B.waitFor(function () { return deviceOf(action, "DisconnectDeviceOptions"); }, 4000, "the saved device in the step's list");
+        await B.waitFor(function () { return B.comboShows(pf(fields, 14290)) === device.Name; }, 4000, "the device picker (14290) to show the saved device");
+        B.click(pf(fields, 14294), "the device's reset (14294)");
+        await waitValue(action, "DisconnectDeviceGuid", EMPTY, "DisconnectDeviceGuid");
+        await B.waitFor(function () { return B.comboShows(pf(fields, 14290)) === ""; }, 4000, "the device picker (14290) to show none");
+        await B.comboPick(pf(fields, 14290), function (o) { return o.textContent === device.Name; }, "the device picker (14290)");
+        await waitValue(action, "DisconnectDeviceGuid", FAKE, "DisconnectDeviceGuid");
+        var f = await B.fresh();
+        if (f.get(action.$id, "DisconnectDeviceGuid") !== FAKE) throw new Error("a fresh connection reads DisconnectDeviceGuid " + text(f.get(action.$id, "DisconnectDeviceGuid")));
+        await B.waitFor(function () { return B.comboShows(pf(fields, 14290)) === device.Name; }, 4000, "the device picker (14290) to show the pick");
+        out.records.push({
+            line: 14290, check: "DisconnectDeviceGuid " + text(EMPTY) + " to " + text(FAKE) + ", picked from the step's list and read on a fresh connection. "
+                + "The device is a made-up one the step held, which the list holds once the step is opened again"
+        });
+
+        // A profile's name, made while the step is open.
+        await pickType({ type: "ProfileShortcut", flag: "IsProfileShortcutType" }, catalog);
+        function names() { return list(M.byId(action.$id).ProfileShortcutChoices).map(String); }
+        var before = names();
+        M.invoke(settings(), "NewProfileCommand");
+        var dialog = await B.waitFor(function () { return settings().ProfileDialog; }, 8000, "New Profile");
+        M.invoke(dialog, "SaveButton_Click", { NameBoxText: PROFILE, ExecutablePaths: [], PollingRateBoxSelectedIndex: 0, PollingCustomBoxText: "", CustomPollingHz: null });
+        await B.waitFor(function () { return !settings().ProfileDialog && !document.querySelector(".pr-dialog") && profileMade(); }, 8000, "the run's profile");
+        await B.sleep(500);
+        stale.push(text(names()) === text(before));
+        fields = await openStep(1);
+        fields = await openStep(0);
+        await B.waitFor(function () { return names().indexOf(PROFILE) >= 0; }, 4000, "the run's profile among the step's names");
+        var input = pf(fields, 14972).querySelector("input"), nameWhat = "the name box (14972)";
+        await B.waitFor(function () { return text(list(input.comboItems)) === text(names()); }, 4000, nameWhat + " to offer the names");
+        var kept = await B.editComboPick(input, names().indexOf(PROFILE), nameWhat);
+        if (kept !== PROFILE) throw new Error(nameWhat + " picked another name");
+        await waitValue(action, "ProfileShortcutName", PROFILE, "ProfileShortcutName");
+        f = await B.fresh();
+        if (f.get(action.$id, "ProfileShortcutName") !== PROFILE) throw new Error("a fresh connection reads another ProfileShortcutName");
+        await nameListSide(pf(fields, 14972), input, nameWhat);
+        await waitValue(action, "ProfileShortcutName", PROFILE, "ProfileShortcutName after its list was opened and closed");
+        out.records.push({
+            line: 14972, check: "ProfileShortcutName \"\" to a profile's name, a profile made while the step was open, picked from the box's list once the step was opened again, and read on a fresh connection"
+        });
+        M.invoke(settings(), "DeleteProfileCommand", profileMade());
+        await B.waitFor(function () { return !profileMade(); }, 8000, "the run's profile to go");
+
+        // A variable's devices.
+        var mode = M.byId(macro.$id).TriggerMode;
+        M.set(macro, "TriggerMode", "CustomExpression");
+        await waitValue(macro, "IsCustomExpressionMode", true, "the custom expression");
+        var add = await B.waitFor(function () { var b = document.querySelector(".macros-add-var"); return shown(b) && b; }, 5000, "Add Variable");
+        function vars() { return list(M.byId(macro.$id).TriggerExpressionVariables); }
+        async function addVariable() {
+            var n = vars().length;
+            B.click(add, "Add Variable");
+            await B.waitFor(function () { return vars().length === n + 1 && document.querySelectorAll(".macros-var").length === n + 1; }, 5000, "variable " + (n + 1) + "'s row");
+        }
+        var at = vars().length;
+        await addVariable();
+        var v = vars()[at];
+        M.set(v, "Source", "DeviceConnection");
+        await waitValue(v, "Source", "DeviceConnection", "the variable's source");
+        M.set(v, "DeviceGuid", FAKE);
+        await waitValue(v, "DeviceGuid", FAKE, "the variable's device");
+        await B.sleep(500);
+        stale.push(!deviceOf(v, "ConnectionDeviceOptions"));
+        function devicePick() {
+            var row = document.querySelectorAll(".macros-var")[at];
+            return Array.prototype.filter.call(row.querySelectorAll("select.macros-var-pick"), function (s) { return s.boxCombo && shown(s.boxCombo.box); })[1];
+        }
+        await addVariable();
+        var listed = await B.waitFor(function () { return deviceOf(v, "ConnectionDeviceOptions"); }, 4000, "the saved device in the variable's list");
+        await B.waitFor(function () { return B.comboShows(devicePick()) === listed.Name; }, 4000, "the variable's device picker (14161) to show the saved device");
+        var resets = Array.prototype.filter.call(document.querySelectorAll(".macros-var")[at].querySelectorAll(".macros-var-reset"), shown);
+        B.click(resets[1], "the variable's device reset");
+        await waitValue(v, "DeviceGuid", EMPTY, "the variable's device");
+        await B.comboPick(devicePick(), function (o) { return o.textContent === listed.Name; }, "the variable's device picker (14161)");
+        await waitValue(v, "DeviceGuid", FAKE, "the variable's device");
+        f = await B.fresh();
+        if (f.get(v.$id, "DeviceGuid") !== FAKE) throw new Error("a fresh connection reads DeviceGuid " + text(f.get(v.$id, "DeviceGuid")));
+        out.records.push({
+            line: 14161, check: "DeviceGuid " + text(EMPTY) + " to " + text(FAKE) + ", picked from the variable's list and read on a fresh connection. "
+                + "The device is a made-up one the variable held, which the list holds once its row is made again"
+        });
+        M.set(macro, "TriggerMode", mode);
+        await waitValue(macro, "TriggerMode", mode, "the trigger mode");
+        if (stale.indexOf(false) >= 0) throw new Error("the page held the new list before anything was made again: " + text(stale));
+        out.notes.push("the page held each of the three lists as it was until the step or the variable was made again");
     }
 
     try {
         if (!B || !M) throw new Error("the kit or the page's model is missing");
         B.deadline(args.limitMs || 200000);
-        var root = await B.waitFor(function () { var r = M.root(); return padOf(r) && r; }, 20000, "the graph with slot " + slot);
+        var root = await B.waitFor(function () { return M.root(); }, 20000, "the graph");
         pad = padOf(root);
+        if (!pad) {
+            if (slot !== 1 || list(root.Pads).length) throw new Error("slot " + slot + " is not listed");
+            B.step("slot 1");
+            M.invoke(root, "CreateController", { Type: "Xbox", Device: null });
+            pad = await B.waitFor(function () { return padOf(M.root()); }, 10000, "slot 1 on the graph");
+            madeSlot = true;
+            root = M.root();
+            location.hash = "#/pad/" + slot;
+        }
+        out.notes.push(madeSlot ? "the run made the slot" : "the slot was there");
         var catalog = root.MacroTypeCatalog;
         if (!catalog || !list(catalog.Choices).length) throw new Error("the box sent no MacroTypeCatalog");
         var before = list(pad.Macros);
@@ -1842,7 +2319,11 @@
         // Macros & Menus, the sixth section (pages/pad.js SECTIONS), and the
         // macros' part (pages/pad-macros.js, TabMacros).
         B.step("the section");
-        B.click(document.querySelectorAll(".section-strip-button")[5], "the Macros & Menus section");
+        var strip = await B.waitFor(function () {
+            var b = document.querySelectorAll(".section-strip-button")[5];
+            return shown(b) && b.getBoundingClientRect().width > 0 && b;
+        }, 15000, "the section strip");
+        B.click(strip, "the Macros & Menus section");
         var part = await B.waitFor(function () { var p = document.querySelector(".macros-list-switch"); return shown(p) && p; }, 5000, "the macros' part switch");
         if (part.getAttribute("aria-checked") !== "true") B.click(part, "the macros' part switch");
 
@@ -1873,6 +2354,18 @@
         var startType = start.get(action.$id, "Type");
         out.records.push({ line: 13490, check: "the slot's macros " + baseline + " to " + (baseline + 1) + ", read on a fresh connection" });
         out.records.push({ line: 16192, check: "the new macro's steps 0 to 1, read on a fresh connection" });
+
+        // The check of the cut sentences must catch one: a note planted in
+        // the step's fields with a sentence the page cuts (Strings.resx 6102)
+        // fails it, and leaves with nothing else changed.
+        var plant = document.createElement("div");
+        plant.className = "macro-actions-note";
+        plant.textContent = "Page check. The Screen Overlay takes them from any slot.";
+        fields.appendChild(plant);
+        var caught = !ruledClean();
+        plant.remove();
+        if (!caught) throw new Error("the check of the cut sentences passed a planted note that holds one");
+        out.notes.push("control: a planted note with a cut sentence failed the check of the cut sentences");
 
         var typed = [];
         for (var ti = 0; ti < TYPES.length; ti++) {
@@ -1913,17 +2406,6 @@
                         ? "the box offers no device on a Bluetooth path, so the device list is empty"
                         : "this script does not pick from the device list"
                 });
-            }
-            if (t.unseeded) {
-                // The values a fresh step is seeded with when PadForge finds
-                // a monitor (MacroItem.cs 3094-3111).
-                var seeded = await B.fresh();
-                t.unseeded.forEach(function (prop) {
-                    var got = seeded.get(action.$id, prop);
-                    if (got !== 0) throw new Error("a fresh connection reads " + prop + " " + text(got) + " after the switch to " + t.type
-                        + ", so the box found a monitor, which this script does not expect");
-                });
-                out.notes.push(t.type + ": " + t.unseeded.join(" and ") + " read 0 on a fresh connection after the switch, as PadForge leaves them when it finds no monitor");
             }
             if (t.gate) {
                 // Before the row that shows them is written, the gated
@@ -1985,8 +2467,7 @@
             tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
             for (var rj = t.rows.length - 1; rj >= 0; rj--) {
                 var rr = t.rows[rj];
-                if (rr.center) await typeBack(rr);
-                else await reset(rr);
+                await reset(rr);
                 if (rr.opens) await opensHide(rr);
             }
             if (t.type === "DisconnectController") {
@@ -2015,7 +2496,6 @@
             });
             t.rows.forEach(function (row) {
                 if (row.pf) out.records.push({ line: row.pf, check: row.prop + " " + text(row.def) + " to " + text(row.value) + ", read on a fresh connection, and the control shows it" });
-                if (row.center) return;
                 out.records.push({
                     line: row.reset, check: row.prop + " " + text(row.value) + " back to " + text(row.def) + ", read on a fresh connection"
                         + (row.pf ? ", and the control shows it" : ", the value set through the page's model first")
@@ -2025,7 +2505,11 @@
         }
         if (typed.length) {
             out.records.push({ line: 16036, check: "Type " + text(startType) + " to " + typed.map(text).join(", ") + ", each read on a fresh connection" });
+            out.notes.push("no hint drawn and no tooltip in the Type list held a sentence the page cuts, over " + ruledChecked + " types");
         }
+
+        if (!args.only || args.only.indexOf("LeftOut") >= 0) await leftOut(catalog);
+        if (!args.only || args.only.indexOf("ReadAgain") >= 0) await readAgain(catalog);
 
         // The Type row's reset (16063) puts ButtonPress back.
         B.step("the Type reset");
@@ -2045,6 +2529,13 @@
         // An open ComboBox list closes on a press outside it
         // (controls/controls.js, kinds.ComboBox outside).
         if (document.querySelector(".ui-combo-popup")) document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        if (profileMade()) {
+            M.invoke(settings(), "DeleteProfileCommand", profileMade());
+            await B.waitFor(function () { return !profileMade(); }, 8000, "the run's profile to go").catch(function (e) {
+                out.ok = false;
+                out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+            });
+        }
         if (macro && pad) {
             try {
                 var p = M.byId(pad.$id);
@@ -2057,6 +2548,18 @@
                 var after = await B.fresh();
                 if (list(after.get(pad.$id, "Macros")).length !== baseline) throw new Error("a fresh connection still sees the test macro");
                 out.notes.push("the test macro was removed, and a fresh connection reads " + baseline + " macros on slot " + slot);
+            } catch (e) {
+                out.ok = false;
+                out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+            }
+        }
+        if (madeSlot) {
+            try {
+                M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: slot - 1 });
+                await B.waitFor(function () { return !padOf(M.root()); }, 10000, "the slot's delete");
+                var f3 = await B.fresh();
+                out.notes.push("clean-up: a fresh connection lists " + list((f3.obj(M.root().$id) || {}).Pads).length + " pads");
+                location.hash = startHash;
             } catch (e) {
                 out.ok = false;
                 out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);

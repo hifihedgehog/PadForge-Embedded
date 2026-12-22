@@ -13,12 +13,12 @@
    taken off the right (pages/pad.css), and its StackPanel's 20 over and 24
    under (5051). */
 .sticks-section {
-    padding: 20px calc(36px - var(--pad-gutter)) 24px 36px;
+    padding-block: 20px 24px; padding-inline: 36px calc(36px - var(--pad-gutter));
 }
 
 /* The card's mark (PadPage.xaml 5082-5084): 28 square, 12 before the
    title. */
-.sticks-section .card-head-mark { flex: none; display: flex; width: 28px; height: 28px; margin-right: 12px; }
+.sticks-section .card-head-mark { flex: none; display: flex; width: 28px; height: 28px; margin-inline-end: 12px; }
 
 /* The line of the deadzone's numbers (5093-5100): 12 in tabular figures in
    the tertiary color, 12 after the chip and 3 down, cut short with an
@@ -26,7 +26,7 @@
 .sticks-section .card-head-numbers {
     flex: 1 1 auto;
     min-width: 0;
-    margin: 3px 0 0 12px;
+    margin-block: 3px 0; margin-inline: 12px 0;
     overflow: hidden;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
@@ -34,7 +34,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.sticks-section .card-head-reset { margin-left: 12px; }
+.sticks-section .card-head-reset { margin-inline-start: 12px; }
 
 /* LabeledShapeIcon (Views/Controls/LabeledShapeIcon.xaml): the shape in
    ember and its label as a steel knockout, #0B0E14 in both themes (32-38). */
@@ -47,7 +47,7 @@
 .sticks-section .dz-label {
     box-sizing: border-box;
     width: 150px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     overflow-wrap: break-word;
 }
@@ -59,7 +59,7 @@
 .sticks-section .setting-row > .dz-slider { min-width: 60px; }
 
 /* DzDigitRoom (5039-5042). */
-.sticks-section .dz-digit-room { flex: none; width: 58px; margin-left: 6px; }
+.sticks-section .dz-digit-room { flex: none; width: 58px; margin-inline-start: 6px; }
 
 /* Calibrate Center (5163-5176): the plain button, 14 at its sides. */
 .sticks-section .calibrate-center { flex: none; padding: 0 14px; }
@@ -128,14 +128,14 @@
 .sticks-section .legend-chip {
     display: inline-flex;
     align-items: center;
-    margin-right: 4px;
+    margin-inline-end: 4px;
     padding: 1px 6px;
     border: var(--Hairline) solid transparent;
     border-radius: 8px;
     font-size: 12px;
     white-space: nowrap;
 }
-.sticks-section .legend-mark { flex: none; margin-right: 4px; }
+.sticks-section .legend-mark { flex: none; margin-inline-end: 4px; }
 .sticks-section .legend-chip.raw {
     border-color: var(--ColdInput59Brush);
     background: var(--ColdInput1ABrush);
@@ -144,7 +144,7 @@
 .sticks-section .legend-chip.raw .legend-mark { width: 5px; height: 5px; border-radius: 50%; background: var(--ColdBrush); }
 .sticks-section .legend-chip.out { border-color: var(--Ember66Brush); background: var(--EmberTintBrush); color: var(--EmberHotBrush); }
 .sticks-section .legend-chip.out .legend-mark { width: 5px; height: 5px; border-radius: 50%; background: var(--EmberHotBrush); }
-.sticks-section .legend-chip.dead { margin-right: 0; border-color: var(--SteelLineBrush); background: transparent; color: var(--TextFillColorTertiaryBrush); }
+.sticks-section .legend-chip.dead { margin-inline-end: 0; border-color: var(--SteelLineBrush); background: transparent; color: var(--TextFillColorTertiaryBrush); }
 .sticks-section .legend-chip.dead .legend-mark {
     box-sizing: border-box;
     width: 7px;
@@ -154,7 +154,7 @@
     background: var(--DeadZoneFillBrush);
 }
 .sticks-section .stick-peak { flex: none; display: flex; align-items: center; font-size: 12px; white-space: nowrap; }
-.sticks-section .stick-peak-label { margin-right: 4px; color: var(--TextFillColorTertiaryBrush); }
+.sticks-section .stick-peak-label { margin-inline-end: 4px; color: var(--TextFillColorTertiaryBrush); }
 .sticks-section .stick-peak-value { color: var(--EmberHotBrush); font-variant-numeric: tabular-nums; }
 
 /* The readings' grid (5431-5471): the captions' column as wide as its
@@ -165,11 +165,11 @@
     grid-template-columns: minmax(38px, auto) minmax(100px, 1fr) minmax(100px, 1fr);
     margin-top: 12px;
 }
-.sticks-section .reading-axis { color: var(--TextFillColorTertiaryBrush); font-size: 12px; text-align: right; }
+.sticks-section .reading-axis { color: var(--TextFillColorTertiaryBrush); font-size: 12px; text-align: end; }
 .sticks-section .reading-axis.x { grid-column: 2; }
 .sticks-section .reading-axis.y { grid-column: 3; }
-.sticks-section .reading-caption { grid-column: 1; margin: 5px 8px 0 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
-.sticks-section .reading-value { margin-top: 5px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.sticks-section .reading-caption { grid-column: 1; margin-block: 5px 0; margin-inline: 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.sticks-section .reading-value { margin-top: 5px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 .sticks-section .reading-value.raw { color: var(--ColdBrush); }
 .sticks-section .reading-value.out { color: var(--EmberHotBrush); }
 
@@ -179,14 +179,14 @@
 
 /* DzDigitEdit (5030-5034): the raw value's box, 58 wide, 6 after the
    percent. */
-.sticks-section .field-value-edit.dz-digit-edit { width: 58px; min-width: 58px; margin-left: 6px; field-sizing: fixed; }
+.sticks-section .field-value-edit.dz-digit-edit { width: 58px; min-width: 58px; margin-inline-start: 6px; field-sizing: fixed; }
 
 /* Calibrate boundary (5649-5652): the plain button, 8 at its sides and 4
    over and under. How round the measured boundary is stands 10 after its
    reset, 12 in the tertiary color in tabular figures (5660-5664). */
 .sticks-section .boundary-button { flex: none; padding: 4px 8px; }
 .sticks-section .boundary-circularity {
-    margin-left: 10px;
+    margin-inline-start: 10px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -208,8 +208,9 @@
 .sticks-section .stick-curve { width: 100%; max-width: 560px; align-self: center; }
 .sticks-section .stick-curve.x { margin-bottom: 8px; }
 .sticks-section .curve-editor-border { box-sizing: border-box; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 2px; }
-.sticks-section .curve-editor-canvas { position: relative; margin: 3px; overflow: hidden; }
-.sticks-section .curve-editor-plot { position: absolute; left: 0; top: 0; overflow: visible; }
+/* The chart is drawn left to right in any language (CurveEditor.xaml 13). */
+.sticks-section .curve-editor-canvas { position: relative; margin: 3px; overflow: hidden; direction: ltr; }
+.sticks-section .curve-editor-plot { position: absolute; inset-inline-start: 0; top: 0; overflow: visible; }
 .sticks-section .ce-grid { stroke: var(--ControlStrokeColorSecondaryBrush); stroke-width: 0.5; }
 .sticks-section .ce-dashed { stroke-dasharray: 1 2; }
 .sticks-section .ce-diag { stroke: var(--SteelLineBrush); stroke-width: 1; stroke-dasharray: 4 2; }
@@ -229,64 +230,15 @@
     pointer-events: none;
 }
 
-/* RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-108): 22
-   tall, 60 at the least in a trigger's row (PadPage.xaml 6297), a track 4
-   tall with corners 2, 10 in from each end, the thumb color between the two
-   thumbs, and two thumbs 20 across: the outer thumb fill inside the control
-   line, round, and a dot 12 across in the thumb color, hot under the
-   pointer and while dragged. The thumb the keyboard is on has an ember
-   ring 1.5 wide, 3 outside it. */
-.sticks-section .range-slider { position: relative; box-sizing: border-box; height: 22px; touch-action: none; }
+/* RangeSlider (pad-kit.css): 60 at the least in a trigger's row
+   (PadPage.xaml 6297). */
 .sticks-section .setting-row > .range-slider { min-width: 60px; }
-.sticks-section .range-slider-track {
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    top: 9px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--SliderTrackFill);
-}
-.sticks-section .range-slider:hover > .range-slider-track { background: var(--SliderTrackFillPointerOver); }
-.sticks-section .range-slider-fill {
-    position: absolute;
-    top: 9px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--SliderThumbBackground);
-}
-.sticks-section .range-thumb {
-    position: absolute;
-    top: 1px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 20px;
-    height: 20px;
-    border: var(--Hairline) solid var(--ControlElevationBorderBrush);
-    border-radius: 50%;
-    background: var(--SliderOuterThumbBackground);
-    cursor: ew-resize;
-    outline: none;
-}
-.sticks-section .range-thumb-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--SliderThumbBackground); }
-.sticks-section .range-thumb:hover > .range-thumb-dot,
-.sticks-section .range-thumb.dragging > .range-thumb-dot { background: var(--SliderThumbBackgroundPointerOver); }
-.sticks-section .range-thumb:focus-visible::after {
-    content: "";
-    position: absolute;
-    inset: -4px;
-    box-sizing: border-box;
-    border: 1.5px solid var(--EmberHotBrush);
-    border-radius: 50%;
-}
 
 /* The range's two ends beside its slider (6298-6305): 13 in tabular
    figures in the cold color, 10 after the slider. */
 .sticks-section .range-ends {
     flex: none;
-    margin-left: 10px;
+    margin-inline-start: 10px;
     color: var(--ColdBrush);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
@@ -321,22 +273,22 @@
     border-radius: 8px;
     background: var(--ControlFillColorDefaultBrush);
 }
-.sticks-section .meter-caption { grid-column: 1; min-width: 36px; margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.sticks-section .meter-caption { grid-column: 1; min-width: 36px; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .sticks-section .trigger-meter > .instrument-bar { grid-column: 2; }
 .sticks-section .meter-value {
     grid-column: 3;
     width: 96px;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
     white-space: nowrap;
 }
 .sticks-section .trigger-meter > .raw { grid-row: 1; margin-bottom: 8px; }
 .sticks-section .trigger-meter > .out { grid-row: 2; }
 .sticks-section .meter-value.raw { color: var(--ColdBrush); }
 .sticks-section .meter-value.out { color: var(--EmberHotBrush); }
-.sticks-section .meter-arc { grid-column: 4; grid-row: 1 / span 2; margin-left: 18px; }
+.sticks-section .meter-arc { grid-column: 4; grid-row: 1 / span 2; margin-inline-start: 18px; }
 
 /* InstrumentBarRaw and InstrumentBarOut (App.xaml 1189-1252): 8 tall on
    the steel ground inside the soft line, corners 4, the indicator 1 in
@@ -350,7 +302,7 @@
     border-radius: 4px;
     background: var(--SteelGroundBrush);
 }
-.sticks-section .instrument-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; }
+.sticks-section .instrument-fill { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; }
 .sticks-section .instrument-bar.raw > .instrument-fill { background: var(--ColdDeepBrush); }
 .sticks-section .instrument-bar.out > .instrument-fill {
     background: var(--EmberBarBrush);
@@ -373,15 +325,18 @@
    the box before it, and a row's first box stands at its label's 12
    alone. */
 .sticks-section .trigger-more { width: 100%; max-width: 560px; align-self: flex-start; }
-.sticks-section .range-to { flex: none; margin-left: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
-.sticks-section .field-value-edit.edit-lead { margin-left: 0; }
+.sticks-section .range-to { flex: none; margin-inline-start: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
+.sticks-section .field-value-edit.edit-lead { margin-inline-start: 0; }
 
 /* The Both Sticks card's head (5862-5880): the two sticks' marks, 24
    square, the second 2 over the first and 12 before the title. Reset All
    docks at the head's end (pages/pad-kit.css). */
-.sticks-section .both-marks { flex: none; display: flex; align-items: center; margin-right: 12px; }
+.sticks-section .both-marks { flex: none; display: flex; align-items: center; margin-inline-end: 12px; }
 .sticks-section .both-mark { flex: none; display: flex; width: 24px; height: 24px; }
-.sticks-section .both-mark + .both-mark { margin-left: -2px; }
+.sticks-section .both-mark + .both-mark { margin-inline-start: -2px; }
+/* The pair's margin of 12 lies on its title's side, as its row mirrors
+   under a right-to-left language while the pair does not (5863). */
+html[dir="rtl"] .sticks-section .both-marks { margin-right: 0; margin-left: 12px; }
 
 /* The base color (5966-6028): its caption in the secondary color 4 over
    the box, and the box as wide as what it holds, 10 inside a line in the
@@ -416,7 +371,7 @@
     border: var(--Hairline) solid var(--TextFillColorDisabledBrush);
     border-radius: 4px;
 }
-.sticks-section .hex-label { margin-left: 8px; color: var(--TextFillColorSecondaryBrush); }
+.sticks-section .hex-label { margin-inline-start: 8px; color: var(--TextFillColorSecondaryBrush); }
 .sticks-section .hex-dock { display: flex; align-items: center; justify-self: start; }
 .sticks-section .text-box.hex-edit { width: 100px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
 
@@ -431,8 +386,8 @@
 .sticks-section .dz-label-tight.green { color: var(--ChannelGreenBrush, #66BB6A); }
 .sticks-section .dz-label-tight.blue { color: var(--ChannelBlueBrush, #42A5F5); }
 .sticks-section .ui-slider.dz-rgb-slider,
-.sticks-section .setting-row > .ui-slider.dz-rgb-slider { flex: none; width: 148px; margin-left: 6px; }
-.sticks-section .text-box.dz-value-edit-tight { width: 48px; margin-left: 6px; padding: 1px 4px; text-align: right; }
+.sticks-section .setting-row > .ui-slider.dz-rgb-slider { flex: none; width: 148px; margin-inline-start: 6px; }
+.sticks-section .text-box.dz-value-edit-tight { width: 48px; margin-inline-start: 6px; padding: 1px 4px; text-align: end; }
 
 /* A palette color's RGB rows (6079-6093): a horizontal StackPanel each, 4
    apart. */
@@ -449,7 +404,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    margin: 0 8px 8px 0;
+    margin-block: 0 8px; margin-inline: 0 8px;
     padding: 10px;
     border: var(--Hairline) solid var(--TextFillColorDisabledBrush);
     border-radius: 4px;
@@ -466,7 +421,7 @@
    its glyph's ink 6 before the words. Add24 at 16 has E710's ink at 12
    with 2 to spare at each side. */
 .sticks-section .ui-button.palette-add { align-self: flex-start; padding: 4px 10px; }
-.sticks-section .ui-button.palette-add > .ui-symbol { margin: 0 4px 0 -2px; }
+.sticks-section .ui-button.palette-add > .ui-symbol { margin-block: 0 0; margin-inline: -2px 4px; }
 
 /* The Mouse Gestures card (PadPage.xaml 6474-6596). */
 
@@ -475,35 +430,17 @@
 .sticks-section .check-wrap { display: flex; flex-wrap: wrap; align-items: center; }
 
 /* WPF-UI's CheckBox (CheckBox.xaml 29-224) with the WrapPanel's padding of
-   0,5,11,6 (6503-6507): 120 by 32 at the least, a box 20 square and its
-   words 8 after it, 14 in the secondary color, which the markup sets and
-   the disabled look leaves (6508-6530). A stub until the shared CheckBox
-   lands: the browser draws the box. The words' line is the face's own,
-   which puts their ink where PadForge's is on pad-mouse-gestures.jpg at a
-   real 1.5 scale and emulated, where 1.33 puts it 1 to 2 device pixels
-   high. */
-.sticks-section .check-box-stub {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-width: 120px;
-    min-height: 32px;
-    margin: 2px 10px 2px 0;
-    padding: 5px 11px 6px 0;
+   0,5,11,6 (6503-6507), the shared CheckBox (web/README.md): 2 over and
+   under and 10 before the next, its words in the secondary text, which the
+   markup sets on each box (6508-6530). That is the box's own value, which
+   outranks the template's disabled trigger (CheckBox.xaml 214-219, wpf
+   WindowsBase/System/Windows/EffectiveValueEntry.cs 613-627), so a
+   disabled box keeps the secondary text. */
+.sticks-section .check-wrap .ui-check {
+    margin-block: 2px 2px; margin-inline: 0 10px;
+    padding-inline-start: 0;
     color: var(--TextFillColorSecondaryBrush);
-    font-size: 14px;
-    cursor: pointer;
 }
-.sticks-section .check-box-stub > input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--EmberBrush);
-    cursor: inherit;
-}
-.sticks-section .check-box-words { margin-left: 8px; white-space: nowrap; }
-.sticks-section .check-box-stub.disabled { cursor: default; }
 
 /* The custom input's picker (6544-6555): the shared ComboBox, 260 at the
    least and 4 in (Padding 4,2). Over it while no input is picked, the
@@ -515,11 +452,11 @@
    real 1.5 scale and 1 device pixel high emulated. */
 .sticks-section .picker-grid { flex: none; display: grid; align-items: center; }
 .sticks-section .picker-grid > * { grid-area: 1 / 1; }
-.sticks-section .ui-combo.mouse-input-picker { min-width: 260px; padding: 2px 0 2px 4px; }
+.sticks-section .ui-combo.mouse-input-picker { min-width: 260px; padding-block: 2px 2px; padding-inline: 4px 0; }
 .sticks-section .picker-words {
     position: relative;
     min-width: 0;
-    margin: 0 34px 0 9px;
+    margin-block: 0 0; margin-inline: 9px 34px;
     overflow: hidden;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
@@ -531,14 +468,14 @@
 
 /* Record (6563-6570): EmberIconButtonHot, 4 after the picker, its glyph in
    ember. */
-.sticks-section .ui-button.mouse-record { margin-left: 4px; }
+.sticks-section .ui-button.mouse-record { margin-inline-start: 4px; }
 .sticks-section .mouse-record-glyph { color: var(--EmberBrush); }
 
 /* The picked input's device (6579-6583): 12 in the secondary color, 162
    in and 12 from the end, 4 up into the row over it and 8 over what
    follows, cut short with an ellipsis. */
 .sticks-section .mouse-device-line {
-    margin: -4px 12px 8px 162px;
+    margin-block: -4px 8px; margin-inline: 162px 12px;
     overflow: hidden;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;

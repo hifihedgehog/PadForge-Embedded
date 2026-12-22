@@ -1,12 +1,13 @@
 // Checks how a page connection hears an Adaptive Trigger Effect step's rows
 // on a box (Channel.cs). It records
-// no page-check units. It makes a macro with the model's own calls, sets its step to
-// Adaptive Trigger Effect, and sets the step's TriggerEffectKind to catalog
-// entries as the effect picker will (PadPage.xaml 15492-15493). For each it
-// reads the rows on the page, on a fresh connection, and counts the rows'
-// change messages on the page's own connection (tap) and on a second
-// connection (listen), in the change and over about 1.5 s idle after it.
-// The macro is removed at the end, whatever happened before.
+// no page-check units. It makes a macro with the model's own calls, sets
+// its step to Adaptive Trigger Effect, and sets the step's
+// TriggerEffectKind to catalog entries as the effect picker will
+// (PadPage.xaml 15492-15493). For each it reads the rows on the page, on a
+// fresh connection, and counts the rows' change messages on the page's own
+// connection (tap) and on a second connection (listen), in the change and
+// over about 1.5 s idle after it. The macro is removed at the end, whatever
+// happened before.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;

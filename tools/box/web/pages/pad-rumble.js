@@ -25,12 +25,16 @@
     // key). Where a string names the app, PadForge stands in for PadForge
     // and nothing else changes: Pad_Centering_WheelTorque_Tooltip, Pad_Falcon_Description,
     // Pad_ForceFeedback_Subtitle, Pad_Wheel_SetRotationRangeTooltip.
-    var RW = {
+    var RW = BoxWords({
+        Common_Apply: "Apply", // 4290
+        Common_Cancel: "Cancel", // 63
         Common_Hz: "Hz", // 125
         Common_More: "More", // 79
         Common_None: "None", // 120
         Common_Off: "Off", // 78
         Common_On: "On", // 77
+        Common_Start: "Start", // 106
+        Common_Stop: "Stop", // 105
         Common_To: "to", // 6123
         Common_Unassigned: "Unassigned", // 126
         Instr_Out: "Output", // 431
@@ -293,6 +297,10 @@
         Pad_Wheel_SetRotationRange: "Set Rotation Range", // 4119
         Pad_Wheel_SetRotationRangeTooltip: "Clear this to leave the range to the wheel and its own software. PadForge then sends the wheel no range.", // 4120
         Pad_Wheel_Subtitle: "Steering range and shift lights for force feedback wheels.", // 4208
+        ReleaseTest_After: "After", // 4275
+        ReleaseTest_Before: "Before", // 4274
+        ReleaseTest_Inertia: "Inertia", // 4285
+        ReleaseTest_RunAgain: "Run Again", // 4289
         Settings_AudioRumble: "Audio Rumble", // 4025
         Settings_AudioRumbleDesc: "Drive controller rumble from system audio bass frequencies.", // 4027
         Settings_AudioRumble_Cutoff: "Bass Cutoff (Hz)", // 4030
@@ -310,7 +318,7 @@
         Pad_RumbleAudio_Status_Inactive: "Audio output is not running.", // 5307
         Pad_RumbleAudio_Status_Missing: "The selected output device is unavailable. Audio stays off until it returns.", // 5309
         Pad_RumbleAudio_Status_Active_Format: "Playing to {0}." // 5308
-    };
+    });
     // The section kit (pages/pad-kit.js), each part under its own name.
     // pad-kit.css draws them under the section's root, which has the class
     // pad-kit.
@@ -338,23 +346,34 @@
     // ends, 280 at the most, giving way in a narrow row, every value on a
     // tenth unless the markup sets another tick. A slider bound to an int
     // member writes its value rounded as the binding converts it (int).
-    // o: { min, max, tick, small, large, tip, int }, small and large the
-    // SmallChange and LargeChange the markup sets.
+    // o: { min, max, tick, small, large, tip, int, convert, convertBack },
+    // small and large the SmallChange and LargeChange the markup sets, and
+    // convert and convertBack the binding's converter where it has one.
     function dzSlider(src, obj, prop, words, o) {
         o = o || {};
         return uiSlider(src, obj, prop, {
             min: o.min == null ? 0 : o.min, max: o.max == null ? 100 : o.max,
             tick: o.tick == null ? 0.1 : o.tick, snap: true, int: !!o.int, small: o.small, large: o.large,
-            label: words, tip: o.tip, cls: "dz-slider"
+            label: words, tip: o.tip, cls: "dz-slider", convert: o.convert, convertBack: o.convertBack
         });
     }
 
     // A ComboBox in a row, MinWidth wide at the least (220 or 260 in the
     // markup), its tooltip the markup's. items: [{ text, value }].
-    // o: { minWidth, label, tip, byIndex }.
+    // o: { minWidth, label, tip, byIndex, group }. group is the markup's
+    // ComboBoxWidthBehavior.WidthGroup, which the Trigger Routing pickers
+    // set with SizeToItems (7202): the shared ComboBox sizes the box to its
+    // widest item and gives each member of the group the group's widest
+    // (controls/controls.js, widthGroup).
     function combo(src, obj, prop, items, o) {
         var select = comboBox(src, obj, prop, items, { minWidth: o.minWidth, label: o.label, byIndex: o.byIndex });
-        if (o.tip) select.title = o.tip;
+        // The ComboBox's own ToolTip, which the shared ComboBox shows on its
+        // box (controls/controls.js, data-tip).
+        if (o.tip) select.setAttribute("data-tip", o.tip);
+        if (o.group) {
+            select.setAttribute("data-size-to-items", "");
+            select.setAttribute("data-width-group", o.group);
+        }
         select.setEnabled = function (on) {
             select.disabled = !on;
             if (UI && UI.refresh) UI.refresh(select);
@@ -456,7 +475,7 @@
     // A combo row (SettingRow MinHeight 44).
     function comboRow(src, obj, o) {
         var pick = combo(src, obj, o.prop, o.items, { minWidth: o.minWidth || 220, label: o.label, tip: o.comboTip,
-            byIndex: o.byIndex });
+            byIndex: o.byIndex, group: o.group });
         var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
             : resetButton(src, obj, o.reset, o.resetTip);
         return enabling(settingRow({ minHeight: 44 }).add((o.sub ? subLabel : label)(o.label, o.tip), pick, reset),
@@ -479,7 +498,9 @@
     // 10 after it, and Reset All docked at the end (QuietResetButton,
     // App.xaml 741), gap the least room before it (its markup margin).
     // A card whose markup draws its own mark in the glyph's place passes it
-    // as mark. o: { glyph, mark, title, tip, command, resetTip, gap }.
+    // as mark, and one whose chip names the whole controller passes its
+    // words as scope. o: { glyph, mark, title, tip, scope, command,
+    // resetTip, gap }.
     function cardHead(src, pad, o) {
         var head = h("div", "card-head");
         if (o.mark) head.appendChild(o.mark);
@@ -489,7 +510,7 @@
         }
         var title = el("span", "hero-card-title", o.title, head);
         if (o.tip) title.title = o.tip;
-        var chip = chipSteel(RW.Pad_Scope_Device);
+        var chip = chipSteel(o.scope || RW.Pad_Scope_Device);
         chip.classList.add("card-head-chip");
         head.appendChild(chip);
         var room = el("span", "card-head-room", null, head);
@@ -924,6 +945,8 @@
     // box finds in the list (PadViewModel.cs 4617-4647) and sends as a
     // mention of that entry. A pick writes the entry. Over it while no
     // input is picked, the saved input in words (PickerWords, 434-451).
+    // The picker does not offer the inputs the page leaves out
+    // (padforge.pad.leftOutInput in pages/pad.js).
     function routePicker(src, pad, side) {
         var selected = side + "TriggerRouteActivatorSelectedInput";
         var select = h("select", "route-picker");
@@ -941,8 +964,9 @@
         function fill() {
             select.textContent = "";
             var groups = Object.create(null);
+            var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
             list(pad.SlotAvailableInputs).forEach(function (c) {
-                if (!c || typeof c !== "object" || c.$id === undefined) return;
+                if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
                 var name = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
                 var g = groups[name];
                 if (!g) {
@@ -1020,7 +1044,9 @@
     // A trigger's rows (7194-7280, 7285-7373): a group named for the
     // trigger, its title, then Source, Mode, Scale, the activator with the
     // picked input's device under it, and the activator's mode. The
-    // pickers of names write the item's Tag (SelectedValuePath).
+    // pickers of names write the item's Tag (SelectedValuePath). Both
+    // triggers' six pickers are one width group, TriggerRoutingCombos
+    // (7202, 7215, 7272, 7293, 7306, 7363).
     function routeRows(src, pad, side) {
         var p = side + "TriggerRoute", name = side === "Left" ? RW.Pad_TriggerRouting_LeftTrigger
             : RW.Pad_TriggerRouting_RightTrigger;
@@ -1029,11 +1055,13 @@
         var title = el("div", "card-subsection-title route-title", name, col);
         if (side === "Right") title.classList.add("second");
         col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_Source, prop: p + "Source", minWidth: 260,
+            group: "TriggerRoutingCombos",
             items: tagItems([["Pad_TriggerRouting_Source_None", "None"], ["Pad_TriggerRouting_Source_MainLeft", "MainLeft"],
                 ["Pad_TriggerRouting_Source_MainRight", "MainRight"], ["Pad_TriggerRouting_Source_MaxOfBoth", "MaxOfBoth"],
                 ["Pad_TriggerRouting_Source_SumOfBoth", "SumOfBoth"]]),
             reset: "Reset" + side + "TriggerRouteSourceCommand", resetTip: RW.Pad_ResetTriggerRouteSource }));
         col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_Mode, prop: p + "Mode", minWidth: 260,
+            group: "TriggerRoutingCombos",
             items: tagItems([["Pad_TriggerRouting_Mode_Off", "Off"], ["Pad_TriggerRouting_Mode_Duplicate", "Duplicate"],
                 ["Pad_TriggerRouting_Mode_Redirect", "Redirect"]]),
             reset: "Reset" + side + "TriggerRouteModeCommand", resetTip: RW.Pad_ResetTriggerRouteMode }));
@@ -1059,7 +1087,7 @@
         src.watch(pad, [p + "ActivatorSelectedInput", p + "Activator"], drawWords);
 
         col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_ActivatorMode, prop: p + "ActivatorMode",
-            minWidth: 260, items: tagItems([["Settings_GyroAimEngageMode_Hold", "Hold"],
+            minWidth: 260, group: "TriggerRoutingCombos", items: tagItems([["Settings_GyroAimEngageMode_Hold", "Hold"],
                 ["Settings_GyroAimEngageMode_Toggle", "Toggle"],
                 ["Settings_GyroAimEngageMode_ReleaseToEngage", "ReleaseToEngage"],
                 ["Pad_TriggerRouting_ActivatorMode_AlwaysOn", "AlwaysOn"]]),
@@ -1145,7 +1173,7 @@
     // Force Feedback card.
     function forceGroup(src, pad, fact) {
         if (!fact("hasForceFeedback") || !sentAll(pad, FORCE)) return null;
-        var group = bareGroup(RW.Pad_ForceFeedback_Header);
+        var group = bareGroup(RW.Pad_ForceFeedback_Header, "TabForceFeedback");
         var col = el("div", "stack-panel", null, group);
         var caps = pad.SelectedDeviceCaps, route = caps && typeof caps.peripheralHapticsRoute === "string"
             ? caps.peripheralHapticsRoute : "";
@@ -1331,7 +1359,7 @@
     function impulseGroup(src, pad, fact) {
         if (!fact("hasImpulseTriggers") || !sentAll(pad, IMPULSE)) return null;
         var flydigi = flydigiModel(pad) !== "None";
-        var group = bareGroup(RW.Pad_ImpulseTriggers_Header);
+        var group = bareGroup(RW.Pad_ImpulseTriggers_Header, "TabImpulseTriggers");
         var col = el("div", "stack-panel", null, group);
         if (!flydigi && sent(pad, "GameModImpulseLine")) col.appendChild(gameModLine(src, pad, "GameModImpulseLine"));
         if (flydigi && sent(pad, "GameModTriggersLine")) col.appendChild(gameModLine(src, pad, "GameModTriggersLine"));
@@ -1339,10 +1367,1116 @@
         return group;
     }
 
-    // Groups not yet written: each draws nothing.
-    function adaptiveGroup() { return null; }
-    function wheelGroup() { return null; }
-    function bassGroup() { return null; }
+    // The Adaptive Triggers group (PadPage.xaml 7691-8120)
+
+    // What the group binds on the slot's DeviceConfig, a DeviceSlotConfig
+    // (ViewModels/DeviceSlotConfig.cs 116-206), for each trigger.
+    var ADAPTIVE = ["LeftTriggerMode", "LeftStartPosition", "LeftEndPosition", "LeftStrength", "LeftFrequency",
+        "RightTriggerMode", "RightStartPosition", "RightEndPosition", "RightStrength", "RightFrequency"];
+
+    // The mode cards in the markup's order (PadPage.xaml 7747-7854): each
+    // AdaptiveTriggerMode by name, as the box sends one, and the key of its
+    // words, whose tooltip's key ends in _Tooltip.
+    var AT_MODES = [["Off", "Pad_AT_Off"], ["Feedback", "Pad_AT_Feedback"], ["Weapon", "Pad_AT_Weapon"],
+        ["Vibration", "Pad_AT_Vibration"], ["MultiplePositionFeedback", "Pad_AT_MultiPosFeedback"],
+        ["SlopeFeedback", "Pad_AT_Slope"], ["MultiplePositionVibration", "Pad_AT_MultiPosVibration"]];
+
+    // BytePercentConverter (Converter/BytePercentConverter.cs): a byte, 0
+    // to 255, shown as a whole percent of that range, and a percent slid or
+    // typed back as the nearest byte, held to 0 to 100 first. Math.Round
+    // takes a half to the even neighbor.
+    function toPercent(b) { return roundEven(b * 100 / 255); }
+    function toByte(p) { return isNaN(p) ? 0 : roundEven(clamp(p, 0, 100) * 255 / 100); }
+
+    // The percent typed into a box, as ConvertBack reads it: double.TryParse
+    // with NumberStyles.Float in English (the kit's parseTyped), where a
+    // number too large to hold is infinity, and so are "Infinity",
+    // "+Infinity" and "-Infinity" in either case of their letters, between
+    // any white space String.Trim takes off (dotnet runtime 591ede8,
+    // Number.Parsing.cs 948-1028). Undefined for NaN, which ConvertBack
+    // refuses, and for text that is no number.
+    var FLOAT_SHAPE = /^[\t\n\v\f\r ]*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[\t\n\v\f\r ]*$/;
+    function trimWide(text) {
+        function white(c) {
+            return c === 0x20 || (c >= 0x09 && c <= 0x0D) || c === 0x85 || c === 0xA0 || c === 0x1680 ||
+                (c >= 0x2000 && c <= 0x200A) || c === 0x2028 || c === 0x2029 || c === 0x202F || c === 0x205F ||
+                c === 0x3000;
+        }
+        var a = 0, b = text.length;
+        while (a < b && white(text.charCodeAt(a))) a++;
+        while (b > a && white(text.charCodeAt(b - 1))) b--;
+        return text.slice(a, b);
+    }
+    function typedPercent(text) {
+        var v = parseTyped(text, false);
+        if (v !== undefined) return v;
+        if (FLOAT_SHAPE.test(text)) return Number(text.replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g, ""));
+        var word = trimWide(text).replace(/[a-z]/g, function (c) { return c.toUpperCase(); });
+        if (word === "INFINITY" || word === "+INFINITY") return Infinity;
+        if (word === "-INFINITY") return -Infinity;
+        return undefined;
+    }
+
+    // EntranceFade (App.xaml 1636-1665): as it loads, a part comes in from
+    // nothing and 6 low over 150, CubicEase EaseOut, whether it shows then
+    // or not, as a storyboard runs on the clock.
+    function entranceFade(e) {
+        if (!e.animate) return;
+        e.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+            { duration: 150, easing: "cubic-bezier(0.3333, 1, 0.6667, 1)" });
+    }
+
+    // TriggerEffectGraph (Views/Controls/TriggerEffectGraph.xaml and
+    // TriggerEffectGraph.xaml.cs, whose lines the comments below cite),
+    // compact as every one in the group is: corners 6 and 5 by 4 inside, on
+    // ControlFillColorDefaultBrush in a ControlStrokeColorDefault line,
+    // around a plot of one trigger's effect from let go at the left to
+    // pulled all the way at the right, with no mode label. read() gives
+    // { mode, start, end, strength, frequency, live, marker } as they
+    // stand: the mode by name, the bytes, the trigger's pull from 0 to 1,
+    // and whether its marker shows. draw() draws the plot again, mark() the
+    // marker alone, and the plot is drawn again when its size changes.
+    var graphCount = 0;
+    function triggerGraph(src, read, cls) {
+        var box = h("div", "at-graph" + (cls ? " " + cls : ""));
+        var plot = svg("svg", { "class": "at-graph-plot", "aria-hidden": "true", focusable: "false" }, box);
+        var fillId = "at-graph-fill-" + (++graphCount), marker = null, w = 0, tall = 0, plotH = 0;
+
+        function shape(tag, attrs, cls2) {
+            if (cls2) attrs["class"] = cls2;
+            return svg(tag, attrs, plot);
+        }
+        // DrawFilledRect (326-339): corners 2, in EmberFillBrush.
+        function rect(x0, x1, strH) {
+            if (x1 <= x0) return;
+            shape("rect", { x: x0, y: plotH - strH, width: x1 - x0, height: strH, rx: 2, ry: 2,
+                fill: "url(#" + fillId + ")" }, "at-graph-fill");
+        }
+        // DrawClickMarker (341-355): the click point, 4 over the fill.
+        function click(x, strH) {
+            shape("line", { x1: x, y1: plotH - strH - 4, x2: x, y2: plotH }, "at-graph-click");
+        }
+        // ClampZone (451): the firmware's tenth a byte falls in.
+        function zone(p) { return clamp(Math.floor(p * 10 / 256), 0, 9); }
+        // The zones from the start's to the end's, every other one from the
+        // first (357-375, 406-424).
+        function eachZone(v, fn) {
+            var a = zone(v.start), b = zone(v.end);
+            if (b < a) { var t = a; a = b; b = t; }
+            for (var i = a; i <= b; i++) {
+                if (((i - a) & 1) !== 0) continue;
+                fn(w * i / 10, w * (i + 1) / 10);
+            }
+        }
+        // DrawWave (426-449): 12 points a cycle about the fill's middle.
+        function wave(x0, x1, strH, cycles) {
+            if (x1 <= x0) return;
+            var n = Math.max(2, cycles * 12), midY = plotH - strH / 2, amp = strH / 2, pts = [];
+            for (var s = 0; s <= n; s++) {
+                var t = s / n;
+                pts.push((x0 + t * (x1 - x0)) + "," + (midY - amp * Math.sin(t * cycles * 2 * Math.PI)));
+            }
+            shape("polyline", { points: pts.join(" ") }, "at-graph-wave");
+        }
+        // DrawEffectProfile (232-282).
+        function profile(v) {
+            if (v.mode === "Off" || v.strength === 0) return;
+            if ((v.mode === "Vibration" || v.mode === "MultiplePositionVibration") && v.frequency === 0) return;
+            var startX = v.start / 255 * w, endX = v.end / 255 * w;
+            if (endX < startX) { var t = startX; startX = endX; endX = t; }
+            var strH = Math.max(2, v.strength / 255 * (plotH - 6));
+            switch (v.mode) {
+                case "Feedback":
+                    rect(startX, w, strH);
+                    break;
+                case "Weapon":
+                    rect(startX, endX, strH);
+                    click(endX, strH);
+                    break;
+                case "Vibration":
+                    wave(startX, w, strH, Math.max(4, Math.min(20, 4 + Math.floor(v.frequency / 4))));
+                    break;
+                case "MultiplePositionFeedback":
+                    if (endX > startX) eachZone(v, function (zx0, zx1) { rect(zx0 + 1, zx1 - 1, strH); });
+                    break;
+                case "SlopeFeedback":
+                    // DrawSlopeRamp (377-394): up from the start to the
+                    // end, then held at the top.
+                    if (endX <= startX) endX = Math.min(w, startX + 1);
+                    shape("polygon", { points: startX + "," + plotH + " " + endX + "," + (plotH - strH) + " " +
+                        w + "," + (plotH - strH) + " " + w + "," + plotH, fill: "url(#" + fillId + ")" }, "at-graph-fill");
+                    break;
+                case "MultiplePositionVibration":
+                    var cycles = Math.max(2, Math.min(6, 2 + Math.floor(v.frequency / 8)));
+                    eachZone(v, function (zx0, zx1) { wave(zx0 + 1, zx1 - 1, strH, cycles); });
+                    break;
+            }
+        }
+
+        // Redraw (181-230): the track 2 tall with corners 1 along the foot,
+        // ticks 4 tall at the nine inner tenths, the effect, and the marker
+        // last, over every shape.
+        box.draw = function () {
+            plot.textContent = "";
+            marker = null;
+            var r = plot.getBoundingClientRect();
+            w = r.width;
+            tall = r.height;
+            if (w <= 0 || tall <= 0) return;
+            plotH = Math.max(1, tall);
+            var grad = svg("linearGradient", { id: fillId, x1: 0, y1: 0.5, x2: 1, y2: 0.5 }, svg("defs", null, plot));
+            svg("stop", { offset: 0, "class": "at-fill-deep" }, grad);
+            svg("stop", { offset: 0.5, "class": "at-fill-mid" }, grad);
+            svg("stop", { offset: 1, "class": "at-fill-light" }, grad);
+            shape("rect", { x: 0, y: plotH - 1, width: w, height: 2, rx: 1, ry: 1 }, "at-graph-track");
+            for (var i = 1; i < 10; i++) {
+                var x = w * i / 10;
+                shape("line", { x1: x, y1: plotH - 4, x2: x, y2: plotH }, "at-graph-tick");
+            }
+            profile(read());
+            box.mark();
+        };
+
+        // UpdateLiveMarker (290-320): a cold line 1.5 wide at the trigger's
+        // pull, from 1 down to the foot, while the graph shows it, the pull
+        // is known and the plot has a width and a height.
+        box.mark = function () {
+            var v = read();
+            if (!v.marker || !(v.live >= 0) || w <= 0 || tall <= 0) {
+                if (marker) marker.setAttribute("display", "none");
+                return;
+            }
+            if (!marker) marker = shape("line", {}, "at-graph-live");
+            var x = clamp(v.live, 0, 1) * w;
+            marker.removeAttribute("display");
+            marker.setAttribute("x1", x);
+            marker.setAttribute("x2", x);
+            marker.setAttribute("y1", 1);
+            marker.setAttribute("y2", plotH);
+        };
+
+        var sizer = new ResizeObserver(function () { box.draw(); });
+        sizer.observe(plot);
+        src.offs.push(function () { sizer.disconnect(); });
+        entranceFade(box);
+        return box;
+    }
+
+    // What a trigger's graph shows: its settings, or for a card that binds
+    // none, the graph's own defaults (TriggerEffectGraph.xaml.cs 53-71),
+    // and the trigger's pull (DeviceLeftTrigger, PadViewModel.cs 9209).
+    function graphValues(pad, cfg, side, mode, bound, marker) {
+        return {
+            mode: mode,
+            start: bound ? numberOr(cfg[side + "StartPosition"], 0) : 0,
+            end: bound ? numberOr(cfg[side + "EndPosition"], 255) : 255,
+            strength: bound ? numberOr(cfg[side + "Strength"], 0) : 0,
+            frequency: bound ? numberOr(cfg[side + "Frequency"], 0) : 0,
+            live: numberOr(pad["Device" + side + "Trigger"], -1),
+            marker: marker
+        };
+    }
+
+    // A trigger's mode picker (AtModePicker, PadPage.xaml 562-627, as
+    // 7741-7855 sets it): a box 34 tall, 140 to 220 wide, filling its row,
+    // that names the trigger's effect by the pick's TextSearch.Text, with a
+    // chevron. Open, the seven mode cards stand in three columns on the
+    // flyout surface 4 under the box, each the mode's name over its
+    // effect's graph on the trigger's own settings, the picked card's with
+    // the trigger's pull on it. The cards are made each time the list
+    // opens, and what they watch stops when it closes.
+    function modePicker(src, pad, cfg, side) {
+        var prop = side + "TriggerMode";
+        var select = comboBox(src, cfg, prop, AT_MODES.map(function (m) { return { text: RW[m[1]], value: m[0] }; }),
+            { label: RW["Pad_" + side + "Trigger"] });
+        select.className = "at-mode-picker";
+        select.setAttribute("data-tip", RW.Pad_TriggerMode);
+        select.setAttribute("data-columns", "3");
+        select.setAttribute("data-box-words", "");
+        select.setAttribute("data-popup-class", "at-mode-popup");
+        select.setAttribute("data-popup-animation", "fade");
+        select.setAttribute("data-drop-gap", "4");
+        for (var i = 0; i < select.options.length; i++) {
+            select.options[i].className = "at-mode-card";
+            select.options[i].title = RW[AT_MODES[i][1] + "_Tooltip"];
+        }
+        var cards = null, graphs = [];
+        function stopCards() {
+            if (cards) cards.close();
+            cards = null;
+            graphs = [];
+        }
+        function drawAll() { graphs.forEach(function (g) { g.draw(); }); }
+        function markAll() { graphs.forEach(function (g) { g.mark(); }); }
+        // The card (PadPage.xaml 7751-7757 and the like): AtModeCardName
+        // over the graph, 40 tall and 6 under the name.
+        select.boxItemView = function (o, at) {
+            if (at === 0) {
+                stopCards();
+                cards = new Source();
+                cards.watch(cfg, [side + "StartPosition", side + "EndPosition", side + "Strength", side + "Frequency"],
+                    function () { cards.frame(drawAll); });
+                cards.watch(cfg, prop, function () { cards.frame(markAll); });
+                cards.watch(pad, "Device" + side + "Trigger", function () { cards.frame(markAll); });
+            }
+            var mode = AT_MODES[at][0];
+            var view = h("div", "at-card");
+            el("div", "at-card-name", o.textContent, view);
+            var g = triggerGraph(cards, function () {
+                return graphValues(pad, cfg, side, mode, mode !== "Off", cfg[prop] === mode);
+            }, "at-card-graph");
+            graphs.push(g);
+            view.appendChild(g);
+            return view;
+        };
+        select.addEventListener("dropdownclosed", stopCards);
+        src.offs.push(stopCards);
+        // The template's chevron (PadPage.xaml 606-609), a path on a 10
+        // square, in the place of the shared box's glyph once the page has
+        // made the box.
+        src.frame(function () {
+            var box = select.boxCombo && select.boxCombo.box;
+            var slot = box && box.querySelector(".ui-combo-chevron");
+            if (!slot) return;
+            slot.textContent = "";
+            var mark = svg("svg", { width: 10, height: 10, viewBox: "0 0 10 10", "class": "at-mode-chevron",
+                "aria-hidden": "true", focusable: "false" }, slot);
+            svg("path", { d: "M 1,3 L 5,7 L 9,3" }, mark);
+        });
+        return select;
+    }
+
+    // A trigger's row (PadPage.xaml 7739-7878): its name, its mode picker,
+    // the effect's graph 125 by 36 and 10 after the picker while the
+    // trigger has an effect (AtModeGraph, 630-636), its reset, and GameCube
+    // docked at the end. GameCube fills Range and Strength with a GameCube
+    // trigger's click whatever the mode (DeviceSlotConfig.cs 1710-1726).
+    function triggerRow(src, pad, cfg, side) {
+        var prop = side + "TriggerMode";
+        var beside = triggerGraph(src, function () {
+            return graphValues(pad, cfg, side, cfg[prop], true, true);
+        }, "at-beside-graph");
+        function sync() {
+            show(beside, cfg[prop] !== "Off");
+            beside.draw();
+        }
+        sync();
+        src.watch(cfg, prop, function () { src.frame(sync); });
+        src.watch(cfg, [side + "StartPosition", side + "EndPosition", side + "Strength", side + "Frequency"],
+            function () { src.frame(beside.draw); });
+        src.watch(pad, "Device" + side + "Trigger", function () { src.frame(beside.mark); });
+
+        var gameCube = h("button", "ui-button quiet-plain", "GameCube");
+        gameCube.type = "button";
+        gameCube.setAttribute("data-dock", "right");
+        gameCube.setAttribute("aria-label", "GameCube, " + RW["Pad_" + side + "Trigger"]);
+        gameCube.title = RW.Pad_AT_LoadGameCubePreset_Tooltip;
+        commandButton(src, gameCube, cfg, "Apply" + side + "GameCubePresetCommand");
+
+        return settingRow({ minHeight: 44 }).add(label(RW["Pad_" + side + "Trigger"]),
+            K.fillsSlot(modePicker(src, pad, cfg, side), 220), beside,
+            resetButton(src, cfg, "Reset" + side + "TriggerCommand", RW["Pad_Reset" + side + "Trigger"]), gameCube);
+    }
+
+    // A byte typed as a percent (DzValueEdit with BytePercentConverter,
+    // PadPage.xaml 7898, 7901 and 7911): the box shows the byte's whole
+    // percent, and text it reads as a number goes back as the byte.
+    function byteEdit(src, cfg, prop, name, cls) {
+        return valueEdit(src, cfg, prop, { label: name, cls: cls, format: function (b) { return String(toPercent(b)); },
+            convertBack: function (text) {
+                var p = typedPercent(text);
+                return p === undefined ? undefined : toByte(p);
+            } });
+    }
+
+    // A trigger's settings (PadPage.xaml 7880-7924), under its row while it
+    // has an effect: Range on two thumbs with both ends typed beside it,
+    // Strength and Frequency (Hz). Range and Strength show the bytes as
+    // percents.
+    function triggerSettings(src, cfg, side) {
+        var panel = stack();
+        var start = side + "StartPosition", end = side + "EndPosition";
+
+        // Range (PadPage.xaml 7891-7904). Its thumbs write each end as it
+        // moves, here once a frame, and the box's ends show again a moment
+        // after a drag or a key ends (Source.settle). A dragged end lands
+        // on the whole percent its byte shows as, as the binding shows it
+        // again (reflect).
+        var pending = {};
+        function flush() {
+            var sentNow = pending;
+            pending = {};
+            Object.keys(sentNow).forEach(function (p) { src.set(cfg, p, sentNow[p]); });
+        }
+        function queue(p, v) {
+            pending[p] = v;
+            src.frame(flush);
+        }
+        var range = K.rangeSlider({
+            min: 0, max: 100, label: RW.Pad_AT_Range, toWord: RW.Common_To,
+            onLower: function (v) { queue(start, toByte(v)); },
+            onUpper: function (v) { queue(end, toByte(v)); },
+            done: function () { src.settle(cfg, start, drawRange); },
+            reflect: function (v) { return toPercent(toByte(v)); }
+        });
+        function drawRange() { range.set(toPercent(numberOr(cfg[start], 0)), toPercent(numberOr(cfg[end], 0))); }
+        drawRange();
+        src.offs.push(range.stop);
+        src.watch(cfg, [start, end], function () { src.frame(drawRange); });
+        range.el.classList.add("at-range");
+        var to = h("span", "at-range-to", RW.Common_To);
+        panel.appendChild(settingRow({ minHeight: 44 }).add(subLabel(RW.Pad_AT_Range), range.el,
+            byteEdit(src, cfg, start, RW.Pad_AT_Range), to,
+            byteEdit(src, cfg, end, RW.Pad_AT_Range + ", " + RW.Common_To, "edit-lead"), unit("%"),
+            resetButton(src, cfg, "Reset" + side + "RangeCommand", RW.Pad_ResetRange)));
+
+        // Strength (PadPage.xaml 7906-7914), slid and typed as a percent.
+        panel.appendChild(settingRow({ minHeight: 44 }).add(subLabel(RW.Pad_AT_Strength),
+            dzSlider(src, cfg, side + "Strength", RW.Pad_AT_Strength, { tick: 1, convert: toPercent, convertBack: toByte }),
+            byteEdit(src, cfg, side + "Strength", RW.Pad_AT_Strength), unit("%"),
+            resetButton(src, cfg, "Reset" + side + "StrengthCommand", RW.Pad_ResetStrength)));
+
+        // Frequency (PadPage.xaml 7916-7923), the byte as it is.
+        panel.appendChild(settingRow({ minHeight: 44 }).add(subLabel(RW.Pad_AT_Frequency),
+            dzSlider(src, cfg, side + "Frequency", RW.Pad_AT_Frequency, { max: 255, tick: 1, int: true }),
+            valueEdit(src, cfg, side + "Frequency", { int: true, lo: 0, hi: 255, label: RW.Pad_AT_Frequency }),
+            resetButton(src, cfg, "Reset" + side + "FrequencyCommand", RW.Pad_ResetFrequency)));
+
+        // Collapsed while the trigger is Off (PadPage.xaml 7881-7889).
+        function sync() { show(panel, cfg[side + "TriggerMode"] !== "Off"); }
+        sync();
+        src.watch(cfg, side + "TriggerMode", sync);
+        return panel;
+    }
+
+    // The card (PadPage.xaml 7705-8118): the trigger mark, the title, whose
+    // tooltip says what the card drives (PadPage.xaml.cs 1276-1282), the
+    // device chip and Reset All for both triggers, then each trigger's row
+    // and settings.
+    function adaptiveCard(src, pad, cfg) {
+        var card = cardBorder();
+        card.classList.add("adaptive-card");
+        var model = flydigiModel(pad);
+        card.appendChild(cardHead(src, cfg, {
+            mark: triggerMark(), title: RW.Pad_AdaptiveTriggers_Header,
+            tip: model === "Apex6Pro" ? RW.Pad_AdaptiveTriggers_Subtitle_FlydigiVibration
+                : model !== "None" ? RW.Pad_AdaptiveTriggers_Subtitle_Flydigi : RW.Pad_AdaptiveTriggers_Subtitle,
+            command: "ResetAdaptiveTriggersCommand",
+            resetTip: format(RW.Pad_ResetSection_Format, [RW.Pad_AdaptiveTriggers_Header])
+        }));
+        ["Left", "Right"].forEach(function (side) {
+            card.appendChild(triggerRow(src, pad, cfg, side));
+            card.appendChild(triggerSettings(src, cfg, side));
+        });
+        return card;
+    }
+
+    // The group (PadPage.xaml 7691-8120), shown for a DualSense, a
+    // DualSense Edge or a Flydigi pad (PadPage.xaml.cs 1017, 1159, 1205 and
+    // 1266-1267): a game mod's line (PadPage.xaml 7697-7699) and the card.
+    function adaptiveGroup(src, pad, fact) {
+        var cfg = pad.DeviceConfig;
+        if (!fact("hasAdaptiveTriggers") || !cfg || typeof cfg !== "object" || !sentAll(cfg, ADAPTIVE)) return null;
+        var group = bareGroup(RW.Pad_AdaptiveTriggers_Header, "TabAdaptiveTriggers");
+        var col = el("div", "stack-panel", null, group);
+        if (sent(pad, "GameModTriggersLine")) col.appendChild(gameModLine(src, pad, "GameModTriggersLine"));
+        col.appendChild(adaptiveCard(src, pad, cfg));
+        return group;
+    }
+
+    // The Wheel group (PadPage.xaml 8122-8528)
+
+    // What the Wheel card binds on the entry (8133-8189).
+    var WHEEL = ["WheelRotationRangeEnabled", "WheelRotationRange", "WheelRangeMinimum", "WheelRangeMaximum", "WheelRpmLeds"];
+    // What the Centering card binds (8197-8489). Its chart's lines are the
+    // box's samples of CenteringPreview (model/CenteringChart.cs).
+    var CENTERING = ["CenteringMode", "CenteringModeSpringLabel", "CenteringVehicleAvailable", "CenteringStrengthShown",
+        "WheelAutoCenter", "CenteringIsVehicle", "CenteringVehicleOptions", "CenteringVehicle", "CenteringSpeedSource",
+        "CenteringSpeedText", "CenteringSpeedIsLive", "CenteringSpeedUnit", "CenteringWeight", "CenteringWheelRangeShown",
+        "CenteringWheelRange", "CenteringStatusText", "CenteringHasStatus", "CenteringSpeedLegend",
+        "CenteringReferenceLegend", "CenteringLiveShown", "CenteringAngleText", "CenteringTorqueText", "CenteringLiveAngle",
+        "CenteringLiveTorque", "CenteringChartLines", "CenteringChartName", "CenteringOnCenterFeelText",
+        "CenteringStiffnessText", "CenteringLinearityText", "CenteringPeakText", "CenteringPeakOfText",
+        "CenteringPeakOverLimit", "CenteringMoreHint", "CenteringOnCenter", "CenteringAssist", "CenteringDamping",
+        "CenteringFrictionShown", "CenteringFrictionNm", "CenteringGrip", "CenteringFixedSpeedShown",
+        "CenteringFixedSpeedMost", "CenteringWheelTorqueNm"];
+
+    // A string member's text, or none.
+    function words(v) { return typeof v === "string" ? v : ""; }
+
+    // The two cards' marks (8136-8142, 8200-8206): a path on a 24 square
+    // drawn 26 across (Viewbox), stroked ember 1.8 with round caps, 1 in
+    // and 13 before the title. The Centering card's joins are round too.
+    var WHEEL_MARK = "M2,12 A10,10 0 1 1 22,12 A10,10 0 1 1 2,12 Z M9.4,12 A2.6,2.6 0 1 1 14.6,12 A2.6,2.6 0 1 1 9.4,12 Z " +
+        "M9.4,12 L2.2,12 M14.6,12 L21.8,12 M12,14.6 L12,21.8";
+    var CENTERING_MARK = "M12,3 L12,21 M2,12 L8.5,12 M6,9.5 L8.5,12 L6,14.5 M22,12 L15.5,12 M18,9.5 L15.5,12 L18,14.5";
+
+    function strokeMark(d, roundJoins) {
+        var s = svg("svg", { width: 26, height: 26, viewBox: "0 0 24 24", "class": "stroke-mark" + (roundJoins ? " round-joins" : ""),
+            "aria-hidden": "true", focusable: "false" });
+        svg("path", { d: d }, s);
+        return s;
+    }
+
+    // A Slider whose ends the markup binds (8170, 8472): the member's
+    // values set them, and each change of one sets it again. A value past
+    // a new end shows at the end and is not written.
+    function boundEnds(src, slider, obj, least, most) {
+        function sync() {
+            if (least) slider.min = String(numberOr(obj[least], 0));
+            if (most) slider.max = String(numberOr(obj[most], 100));
+            if (UI && UI.refresh) UI.refresh(slider);
+        }
+        sync();
+        src.watch(obj, [least, most].filter(Boolean), sync);
+    }
+
+    // The Wheel card (8133-8189): Set Rotation Range, the range under it,
+    // which rests while the switch is off, and RPM Shift LEDs.
+    function wheelCard(src, pad) {
+        var card = cardBorder();
+        card.classList.add("wheel-card");
+        card.appendChild(cardHead(src, pad, {
+            mark: strokeMark(WHEEL_MARK, false), title: RW.Pad_Wheel, tip: RW.Pad_Wheel_Subtitle,
+            command: "ResetWheelAllCommand", resetTip: RW.Pad_ResetWheel
+        }));
+        card.appendChild(switchRow(src, pad, { label: RW.Pad_Wheel_SetRotationRange, prop: "WheelRotationRangeEnabled",
+            switchTip: RW.Pad_Wheel_SetRotationRangeTooltip, setting: "WheelRotationRangeEnabled" }));
+        var range = sliderRow(src, pad, { label: RW.Pad_Wheel_RotationRange, prop: "WheelRotationRange", sub: true,
+            min: numberOr(pad.WheelRangeMinimum, 0), max: numberOr(pad.WheelRangeMaximum, 100), int: true, unit: "\u00b0",
+            reset: "ResetWheelRotationRangeCommand", resetTip: RW.Pad_ResetRotationRange });
+        boundEnds(src, range.querySelector(".ui-slider"), pad, "WheelRangeMinimum", "WheelRangeMaximum");
+        function sync() { range.setEnabled(pad.WheelRotationRangeEnabled === true); }
+        sync();
+        src.watch(pad, "WheelRotationRangeEnabled", sync);
+        card.appendChild(range);
+        card.appendChild(switchRow(src, pad, { label: RW.Pad_Wheel_RpmLeds, prop: "WheelRpmLeds",
+            reset: "ResetWheelRpmLedsCommand", resetTip: RW.Pad_ResetRpmLeds }));
+        return card;
+    }
+
+    // SteeringTorqueChart (Controls/SteeringCharts.cs 121-325) on the
+    // charts' base (13-111): the torque at the rim against the wheel's
+    // angle. The plot is the chart less 30 at the left for the torque's
+    // numbers and 18 under it for the angle's, in the plot's fill with its
+    // edge. The grid marks the angle's steps and the torque's, the axes
+    // cross at zero, and the numbers are 12 in the tertiary color. With a
+    // preview, inside the plot: the wheel's limit dashed where it is near
+    // enough to draw, the same car at 25 mph as a line, the car at the speed
+    // in use as an ember band the friction tall, and the live mark where the
+    // wheel stands, then the limit's label. Left stays left whatever the
+    // reading order (41-43). The curves are the box's samples
+    // (model/CenteringChart.cs), angle i at -span + span * i / samples.
+    var CHART_HEIGHT = 132, FOOT_ROOM = 18, SIDE_ROOM = 30, WIDEST_SPAN = 90;
+    var chartClips = 0;
+
+    // NiceStep (82-89).
+    function niceStep(most) {
+        if (!(most > 0)) return 1;
+        var power = Math.pow(10, Math.floor(Math.log10(most / 2)));
+        var times = [1, 2, 5, 10];
+        for (var i = 0; i < times.length; i++) if (most / (times[i] * power) <= 4) return times[i] * power;
+        return 10 * power;
+    }
+
+    // AngleStep (316-322).
+    function angleStep(span) {
+        var third = span / 3, steps = [30, 20, 15, 10, 5, 2, 1];
+        for (var i = 0; i < steps.length; i++) if (steps[i] <= third + 0.01) return steps[i];
+        return 1;
+    }
+
+    // Reach (174-180): a tenth past the band's top, or past the wheel's
+    // limit where it is no more than twice the top.
+    function chartReach(lines) {
+        var top = Math.min(lines.PeakTorque + lines.Friction, lines.WheelTorque);
+        var limitShown = lines.WheelTorque <= 2 * top;
+        var reach = (limitShown ? Math.max(top, lines.WheelTorque) : top) * 1.1;
+        return { reach: reach > 0.01 ? reach : 1, limitShown: limitShown };
+    }
+
+    // Number (92-93): with a real minus sign.
+    function chartNumber(v, digits) { return (v < 0 ? "\u2212" : "") + fixedF(Math.abs(v), digits); }
+
+    // Crisp (77): a one pixel line on a whole pixel, Math.Round's even
+    // rounding.
+    function crisp(v) { return roundEven(v) + 0.5; }
+
+    function steeringChart(src, pad) {
+        var root = svg("svg", { "class": "steering-chart", height: CHART_HEIGHT, role: "img", dir: "ltr" });
+        var clipId = "steering-clip-" + (++chartClips);
+        var width = 0;
+        function path(points) {
+            return points.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(2) + "," + p[1].toFixed(2); }).join(" ");
+        }
+        function text(words, x, y, cls) {
+            var t = svg("text", { x: x, y: y, "class": "sc-label" + (cls ? " " + cls : "") }, root);
+            t.textContent = words;
+            return t;
+        }
+        function draw() {
+            root.textContent = "";
+            root.setAttribute("aria-label", words(pad.CenteringChartName));
+            var w = width, hgt = CHART_HEIGHT;
+            if (w <= SIDE_ROOM + 2 || hgt <= FOOT_ROOM + 2) return;
+            // The plot (73).
+            var left = SIDE_ROOM, top = 0, pw = Math.max(1, w - SIDE_ROOM - 1), ph = Math.max(1, hgt - FOOT_ROOM);
+            var right = left + pw, bottom = top + ph;
+            svg("rect", { x: crisp(left) - 0.5, y: 0.5, width: pw, height: ph - 1, "class": "sc-field" }, root);
+            var lines = pad.CenteringChartLines && typeof pad.CenteringChartLines === "object" ? pad.CenteringChartLines : null;
+            var span = lines ? lines.SpanDegrees : WIDEST_SPAN;
+            var at = lines ? chartReach(lines) : { reach: 1, limitShown: false }, reach = at.reach;
+            function X(degrees) { return left + (degrees + span) / (2 * span) * pw; }
+            function Y(torque) { return top + (0.5 - torque / (2 * reach)) * ph; }
+            // The grid (197-220).
+            var step = angleStep(span), d, s, t;
+            for (d = step; d < span - 0.01; d += step)
+                [-1, 1].forEach(function (side) {
+                    var x = crisp(X(side * d));
+                    svg("line", { x1: x, y1: top, x2: x, y2: bottom, "class": "sc-grid" }, root);
+                });
+            var tStep = niceStep(reach), digits = tStep < 1 ? (tStep < 0.1 ? 2 : 1) : 0;
+            for (t = tStep; t < reach; t += tStep)
+                [-1, 1].forEach(function (side) {
+                    var y = crisp(Y(side * t));
+                    svg("line", { x1: left, y1: y, x2: right, y2: y, "class": "sc-grid" }, root);
+                });
+            svg("line", { x1: crisp(X(0)), y1: top, x2: crisp(X(0)), y2: bottom, "class": "sc-axis" }, root);
+            svg("line", { x1: left, y1: crisp(Y(0)), x2: right, y2: crisp(Y(0)), "class": "sc-axis" }, root);
+            // The numbers up the side, centered on their line, and along the
+            // foot, centered on theirs and held inside the plot (222-235).
+            for (t = -Math.floor(reach / tStep) * tStep; t <= reach; t += tStep) {
+                if (Math.abs(t) < tStep / 2) t = 0;
+                text(chartNumber(t, digits), SIDE_ROOM - 8, Y(t), "side");
+            }
+            for (s = -Math.floor(span / step) * step; s <= span + 0.01; s += step) {
+                if (Math.abs(s) < step / 2) s = 0;
+                var foot = text(chartNumber(s, 0) + "\u00b0", 0, bottom + 2, "foot");
+                var fw = foot.getComputedTextLength();
+                foot.setAttribute("x", clamp(X(s) - fw / 2, left, right - fw));
+            }
+            if (!lines) return;
+            // Inside the plot (239-299), then the limit's label (301-307).
+            var defs = svg("defs", null, root);
+            svg("rect", { x: left, y: top, width: pw, height: ph }, svg("clipPath", { id: clipId }, defs));
+            var inside = svg("g", { "clip-path": "url(#" + clipId + ")" }, root);
+            function held(torque) { return clamp(torque, -lines.WheelTorque, lines.WheelTorque); }
+            if (at.limitShown)
+                [-1, 1].forEach(function (side) {
+                    var y = crisp(Y(side * lines.WheelTorque));
+                    svg("line", { x1: left, y1: y, x2: right, y2: y, "class": "sc-limit" }, inside);
+                });
+            var ref = list(lines.Reference), curve = list(lines.Curve), n = Math.min(ref.length, curve.length);
+            var samples = (n - 1) / 2, upper = [], lower = [], line = [];
+            for (var i = 0; i < n; i++) {
+                var deg = -span + span * i / samples;
+                line.push([X(deg), Y(held(numberOr(ref[i], 0)))]);
+                upper.push([X(deg), Y(held(numberOr(curve[i], 0) + lines.Friction))]);
+                lower.push([X(deg), Y(held(numberOr(curve[i], 0) - lines.Friction))]);
+            }
+            if (n > 1) {
+                svg("path", { d: path(line), "class": "sc-reference" }, inside);
+                svg("path", { d: path(upper.concat(lower.reverse())) + " Z", "class": "sc-band" }, inside);
+            }
+            if (pad.CenteringLiveShown === true) {
+                var cx = X(clamp(numberOr(pad.CenteringLiveAngle, 0), -span, span));
+                var cy = Y(clamp(numberOr(pad.CenteringLiveTorque, 0), -reach, reach));
+                svg("circle", { cx: cx, cy: cy, r: 8, "class": "sc-live-glow" }, inside);
+                svg("circle", { cx: cx, cy: cy, r: 5, "class": "sc-live" }, inside);
+            }
+            if (at.limitShown && RW.Pad_Centering_WheelLimit_Format)
+                text(format(RW.Pad_Centering_WheelLimit_Format, [fixedF(lines.WheelTorque, 1)]), left + 8, Y(lines.WheelTorque) + 2, "foot limit");
+        }
+        var sizer = new ResizeObserver(function (entries) {
+            width = entries[0].contentRect.width;
+            src.frame(draw);
+        });
+        sizer.observe(root);
+        src.offs.push(function () { sizer.disconnect(); });
+        src.watch(pad, ["CenteringChartLines", "CenteringChartName", "CenteringLiveShown", "CenteringLiveAngle", "CenteringLiveTorque"],
+            function () { src.frame(draw); });
+        return root;
+    }
+
+    // A legend pill (ControllerIcons.xaml 771-786) with its mark (8322-8333).
+    function legendPill(src, pad, prop, cls, mark) {
+        var pill = h("span", "legend-pill" + (cls ? " " + cls : ""));
+        el("span", mark, null, pill);
+        var t = el("span", "legend-pill-words", null, pill);
+        function sync() { t.textContent = words(pad[prop]); }
+        sync();
+        src.watch(pad, prop, sync);
+        return pill;
+    }
+
+    // A reading in the well's line (8337-8344): its name, then the figure
+    // in its own color, then its unit.
+    function liveReading(src, pad, name, prop, cls, after) {
+        var line = h("span", "centering-reading");
+        line.appendChild(document.createTextNode(name + " "));
+        var figure = el("span", cls, null, line);
+        line.appendChild(document.createTextNode(after));
+        function sync() { figure.textContent = words(pad[prop]); }
+        sync();
+        src.watch(pad, prop, sync);
+        return line;
+    }
+
+    // A measure under the chart (8357-8405): its name 12 in the tertiary
+    // color, then its figure SemiBold with its unit 12 in the tertiary
+    // color, each cut short with an ellipsis.
+    function measure(src, pad, name, tip, prop, unitWords, unitProp) {
+        var cell = h("div", "centering-measure");
+        if (tip) cell.title = tip;
+        el("div", "centering-measure-name", name, cell);
+        var value = el("div", "centering-measure-value", null, cell);
+        var figure = el("span", "centering-measure-figure", null, value);
+        value.appendChild(document.createTextNode(" "));
+        var u = el("span", "centering-measure-unit", unitWords || "", value);
+        function sync() {
+            figure.textContent = words(pad[prop]);
+            if (unitProp) u.textContent = words(pad[unitProp]);
+        }
+        sync();
+        src.watch(pad, unitProp ? [prop, unitProp] : prop, sync);
+        return cell;
+    }
+
+    // The well (8317-8408): the chart's name, its legends and, while the
+    // wheel runs in Vehicle mode, its angle and torque, then the chart and
+    // the four measures read off the curve.
+    function centeringWell(src, pad) {
+        var well = h("div", "live-well centering-well");
+        var line = el("div", "flex-line-panel centering-line", null, well);
+        el("span", "centering-chart-title", RW.Pad_Centering_Chart, line);
+        line.appendChild(legendPill(src, pad, "CenteringSpeedLegend", "ember", "legend-dot"));
+        line.appendChild(legendPill(src, pad, "CenteringReferenceLegend", null, "legend-dash"));
+        var live = el("span", "centering-live", null, line);
+        live.appendChild(liveReading(src, pad, RW.Pad_Centering_Angle, "CenteringAngleText", "cold-figure", "\u00b0"));
+        live.appendChild(liveReading(src, pad, RW.Pad_Centering_Torque, "CenteringTorqueText", "hot-figure", " N\u00b7m"));
+        showWhile(src, pad, "CenteringLiveShown", live);
+        well.appendChild(steeringChart(src, pad));
+        var grid = el("div", "centering-measures", null, well);
+        grid.appendChild(measure(src, pad, RW.Pad_Centering_OnCenterFeel, RW.Pad_Centering_OnCenterFeel_Tooltip,
+            "CenteringOnCenterFeelText", "N\u00b7m/g"));
+        grid.appendChild(measure(src, pad, RW.Pad_Centering_TorqueStiffness, RW.Pad_Centering_TorqueStiffness_Tooltip,
+            "CenteringStiffnessText", "N\u00b7m/deg"));
+        grid.appendChild(measure(src, pad, RW.Pad_Centering_Linearity, RW.Pad_Centering_Linearity_Tooltip,
+            "CenteringLinearityText", "%"));
+        // Peak Torque, gold with the over-limit tooltip while the car asks
+        // more than the wheel has (8378-8405).
+        var peak = measure(src, pad, RW.Pad_Centering_PeakTorque, null, "CenteringPeakText", null, "CenteringPeakOfText");
+        function over() {
+            var on = pad.CenteringPeakOverLimit === true;
+            peak.classList.toggle("over", on);
+            peak.title = on ? RW.Pad_Centering_PeakOver : RW.Pad_Centering_PeakTorque_Tooltip;
+        }
+        over();
+        src.watch(pad, "CenteringPeakOverLimit", over);
+        grid.appendChild(peak);
+        return well;
+    }
+
+    // The Release Test (8491-8523): the card's foot, a CardFootLink
+    // (ControllerIcons.xaml 801-828) under More. It holds an icon, its name
+    // SemiBold, a line on what it does, cut short with an ellipsis, the
+    // wheel's measurement state, and a chevron along the row, since it
+    // opens a window: CenteringReleaseTest_Click (PadPage.xaml.cs
+    // 2772-2781), which the box runs, opens PadForge's Release Test window
+    // as the pad's ReleaseTestDialog (The Release Test window, below). Its
+    // help text is the line on what it does (8495). Its ItemStatus, the
+    // state (8496), has no ARIA counterpart, so the state follows that
+    // line in the button's description.
+    var releaseFeet = 0;
+    function releaseFoot(src, pad) {
+        var b = h("button", "card-foot-link");
+        b.type = "button";
+        b.setAttribute("aria-label", RW.Pad_Centering_ReleaseTest);
+        var id = "release-foot-" + (++releaseFeet);
+        var icon = svg("svg", { "class": "foot-icon", width: 18, height: 18, viewBox: "0 0 18 18", "aria-hidden": "true" }, b);
+        svg("path", { d: "M3.5,6.5 A6,6 0 1 1 3,9.5 M3,3 L3,6.8 L6.8,6.8 M9,5.5 L9,9 L11.3,10.6" }, icon);
+        el("span", "foot-name", RW.Pad_Centering_ReleaseTest, b);
+        var desc = el("span", "foot-desc", RW.Pad_Centering_ReleaseTest_Desc, b);
+        desc.id = id + "-desc";
+        var state = el("span", "foot-state", null, b);
+        state.id = id + "-state";
+        b.setAttribute("aria-describedby", desc.id + " " + state.id);
+        var chevron = svg("svg", { "class": "foot-chevron", width: 10, height: 10, viewBox: "0 0 10 10", "aria-hidden": "true" }, b);
+        svg("path", { d: "M 3,1 L 7,5 L 3,9" }, chevron);
+        function sync() { state.textContent = words(pad.CenteringReleaseStatus); }
+        sync();
+        src.watch(pad, "CenteringReleaseStatus", sync);
+        b.addEventListener("click", function () { src.invoke(pad, "CenteringReleaseTest_Click"); });
+        return b;
+    }
+
+    // The Centering card (8197-8526): Mode, Spring's strength or Vehicle's
+    // rows, the status line and the well, More, and the Release Test at the
+    // card's foot (releaseFoot).
+    function centeringCard(src, pad) {
+        var card = cardBorder();
+        card.classList.add("centering-card");
+        card.appendChild(cardHead(src, pad, {
+            mark: strokeMark(CENTERING_MARK, true), title: RW.Pad_Centering, tip: RW.Pad_Centering_Subtitle,
+            command: "ResetCenteringAllCommand", resetTip: RW.Pad_ResetCentering
+        }));
+
+        // Mode, for a wheel that can run Vehicle (8218-8229). Its first
+        // choice reads Off on a wheel with no spring.
+        var mode = combo(src, pad, "CenteringMode", [{ text: words(pad.CenteringModeSpringLabel), value: 0 },
+            { text: RW.Pad_Centering_Mode_Vehicle, value: 1 }], { minWidth: 220, label: RW.Pad_Centering_Mode,
+            tip: RW.Pad_Centering_Mode_Tooltip, byIndex: true });
+        src.watch(pad, "CenteringModeSpringLabel", function (v) {
+            mode.options[0].textContent = words(v);
+            if (UI && UI.refresh) UI.refresh(mode);
+        });
+        card.appendChild(showWhile(src, pad, "CenteringVehicleAvailable", settingRow({ minHeight: 44 }).add(
+            label(RW.Pad_Centering_Mode, RW.Pad_Centering_Mode_Tooltip), mode,
+            settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_Mode, "CenteringMode"))));
+
+        // Spring: the wheel's own spring at one strength (8231-8240).
+        card.appendChild(showWhile(src, pad, "CenteringStrengthShown", sliderRow(src, pad, { label: RW.Pad_Wheel_Autocenter,
+            prop: "WheelAutoCenter", tick: 1, int: true, unit: "%", reset: "ResetWheelAutoCenterCommand",
+            resetTip: RW.Pad_ResetAutocenter })));
+
+        // Vehicle (8242-8488).
+        var vehicle = showWhile(src, pad, "CenteringIsVehicle", h("div", "stack-panel"));
+        var cars = combo(src, pad, "CenteringVehicle", list(pad.CenteringVehicleOptions).map(function (o) {
+            return { text: words(o && o.Display), value: o && o.Value };
+        }), { minWidth: 220, label: RW.Pad_Centering_Vehicle, tip: RW.Pad_Centering_Vehicle_Tooltip });
+        vehicle.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_Centering_Vehicle, RW.Pad_Centering_Vehicle_Tooltip),
+            cars, settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_Vehicle, "CenteringVehicle")));
+
+        // Speed: where it comes from, then the speed the car is taken to
+        // drive at now, lit while a game sends it (8255-8282).
+        var speedFrom = combo(src, pad, "CenteringSpeedSource", indexItems(["Pad_Centering_FromGame", "Pad_Centering_Speed_Fixed"]),
+            { minWidth: 220, label: RW.Pad_Centering_Speed, tip: RW.Pad_Centering_Speed_Tooltip, byIndex: true });
+        var speed = h("span", "centering-speed");
+        var speedText = el("span", "centering-speed-text", null, speed);
+        var speedUnit = el("span", "centering-speed-unit", null, speed);
+        function syncSpeed() {
+            speedText.textContent = words(pad.CenteringSpeedText);
+            speedText.classList.toggle("live", pad.CenteringSpeedIsLive === true);
+            speedUnit.textContent = words(pad.CenteringSpeedUnit);
+        }
+        syncSpeed();
+        src.watch(pad, ["CenteringSpeedText", "CenteringSpeedIsLive", "CenteringSpeedUnit"], syncSpeed);
+        vehicle.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_Centering_Speed, RW.Pad_Centering_Speed_Tooltip),
+            speedFrom, speed, settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_Speed, "CenteringSpeedSource")));
+
+        vehicle.appendChild(sliderRow(src, pad, { label: RW.Pad_Centering_Weight, tip: RW.Pad_Centering_Weight_Tooltip,
+            sliderTip: RW.Pad_Centering_Weight_Tooltip, prop: "CenteringWeight", min: 0, max: 200, tick: 1, int: true, unit: "%",
+            setting: "CenteringWeight" }));
+        // Wheel Range, where PadForge does not set the range (8295-8307).
+        vehicle.appendChild(showWhile(src, pad, "CenteringWheelRangeShown", sliderRow(src, pad, {
+            label: RW.Pad_Centering_WheelRange, tip: RW.Pad_Centering_WheelRange_Tooltip,
+            sliderTip: RW.Pad_Centering_WheelRange_Tooltip, prop: "CenteringWheelRange", min: 40, max: 2520, tick: 10, int: true,
+            unit: "\u00b0", setting: "CenteringWheelRange" })));
+
+        // What holds the force back, while something does (8309-8313).
+        var status = el("div", "centering-status", null, vehicle);
+        status.setAttribute("aria-live", "polite");
+        function syncStatus() {
+            status.textContent = words(pad.CenteringStatusText);
+            show(status, pad.CenteringHasStatus === true);
+        }
+        syncStatus();
+        src.watch(pad, ["CenteringStatusText", "CenteringHasStatus"], syncStatus);
+
+        vehicle.appendChild(centeringWell(src, pad));
+
+        // More (8410-8489). The Release Test stands under it as the card's
+        // foot, so More is not the foot (IsFoot False, 8411). A box that
+        // sends no state for the Release Test, or offers no way to open it,
+        // leaves More the foot.
+        var released = sent(pad, "CenteringReleaseStatus") && src.has(pad, "CenteringReleaseTest_Click");
+        var more = moreRow("Pad.Rumble.Centering.More", RW.Common_More, words(pad.CenteringMoreHint), !released);
+        src.watch(pad, "CenteringMoreHint", function (v) {
+            more.setAttribute("data-hint", words(v));
+            if (UI && UI.refresh) UI.refresh(more);
+        });
+        var body = more.body;
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Centering_OnCenterFeel, tip: RW.Pad_Centering_OnCenter_Tooltip,
+            sliderTip: RW.Pad_Centering_OnCenter_Tooltip, prop: "CenteringOnCenter", min: 0, max: 200, tick: 1, int: true,
+            unit: "%", setting: "CenteringOnCenter" }));
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Centering_Assist, tip: RW.Pad_Centering_Assist_Tooltip,
+            sliderTip: RW.Pad_Centering_Assist_Tooltip, prop: "CenteringAssist", min: 0, max: 200, tick: 1, int: true,
+            unit: "%", setting: "CenteringAssist" }));
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Centering_Damping, tip: RW.Pad_Centering_Damping_Tooltip,
+            sliderTip: RW.Pad_Centering_Damping_Tooltip, prop: "CenteringDamping", min: 0, max: 200, tick: 1, int: true,
+            unit: "%", setting: "CenteringDamping" }));
+        body.appendChild(showWhile(src, pad, "CenteringFrictionShown", sliderRow(src, pad, { label: RW.Pad_Centering_Friction,
+            tip: RW.Pad_Centering_Friction_Tooltip, sliderTip: RW.Pad_Centering_Friction_Tooltip, prop: "CenteringFrictionNm",
+            min: 0, max: 1.5, tick: 0.05, format: function (v) { return fixedF(v, 2); }, unit: "N\u00b7m",
+            setting: "CenteringFriction" })));
+        body.appendChild(comboRow(src, pad, { label: RW.Pad_Centering_Grip, tip: RW.Pad_Centering_Grip_Tooltip,
+            comboTip: RW.Pad_Centering_Grip_Tooltip, prop: "CenteringGrip", byIndex: true, setting: "CenteringGrip",
+            items: indexItems(["Pad_Centering_FromGame", "Pad_Centering_Grip_Dry", "Pad_Centering_Grip_Wet",
+                "Pad_Centering_Grip_Snow", "Pad_Centering_Grip_Ice"]) }));
+        // Fixed Speed, in the unit the speed is shown in, up to that unit's
+        // most (8469-8478).
+        var fixed = sliderRow(src, pad, { label: RW.Pad_Centering_FixedSpeed, tip: RW.Pad_Centering_FixedSpeed_Tooltip,
+            sliderTip: RW.Pad_Centering_FixedSpeed_Tooltip, prop: "CenteringFixedSpeedShown", min: 0,
+            max: numberOr(pad.CenteringFixedSpeedMost, 100), tick: 1, int: true, unit: words(pad.CenteringSpeedUnit),
+            setting: "CenteringFixedSpeed" });
+        boundEnds(src, fixed.querySelector(".ui-slider"), pad, null, "CenteringFixedSpeedMost");
+        var fixedUnit = fixed.querySelector(".dz-percent");
+        src.watch(pad, "CenteringSpeedUnit", function (v) { fixedUnit.textContent = words(v); });
+        body.appendChild(fixed);
+        // Wheel Torque, typed (8479-8487).
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_Centering_WheelTorque, RW.Pad_Centering_WheelTorque_Tooltip),
+            valueEdit(src, pad, "CenteringWheelTorqueNm", { format: function (v) { return fixedF(v, 1); },
+                label: RW.Pad_Centering_WheelTorque, tip: RW.Pad_Centering_WheelTorque_Tooltip, cls: "edit-lead" }),
+            unit("N\u00b7m"), settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_WheelTorque, "CenteringWheelTorque")));
+        vehicle.appendChild(more);
+        if (released) vehicle.appendChild(releaseFoot(src, pad));
+        card.appendChild(vehicle);
+        return card;
+    }
+
+    // The group (8128-8528), shown for a wheel that can center
+    // (PadPage.xaml.cs 1361): the Wheel card for a Logitech, a Fanatec or
+    // a Thrustmaster wheel (1365-1366), and the Centering card.
+    function wheelGroup(src, pad, fact) {
+        var native = fact("hasWheel");
+        if (!(native || fact("hasGenericWheel")) || !sentAll(pad, CENTERING)) return null;
+        var group = bareGroup(RW.Pad_Wheel, "TabWheel");
+        var col = el("div", "stack-panel", null, group);
+        if (native && sentAll(pad, WHEEL)) col.appendChild(wheelCard(src, pad));
+        col.appendChild(centeringCard(src, pad));
+        return group;
+    }
+
+    // The Bass Shakers group (8530-8710)
+
+    // What the card binds on the entry (8552-8702).
+    var BASS = ["RumbleAudioEnabled", "RumbleAudioEndpointId", "RumbleAudioEndpointOptions", "RumbleAudioChannelMode",
+        "RumbleAudioMasterGain", "RumbleAudioVoices"];
+
+    // The card's controls bind IsEnabled to the entry's RumbleAudioEnabled
+    // (8598-8702): they rest while rumble goes to no audio output. The
+    // resets and the switch do not.
+    function whileRouted(src, pad, parts) {
+        function sync() {
+            var on = pad.RumbleAudioEnabled === true;
+            parts.forEach(function (p) { if (p && p.setEnabled) p.setEnabled(on); });
+        }
+        sync();
+        src.watch(pad, "RumbleAudioEnabled", sync);
+    }
+
+    // The Output Device picker (8593-8598): the entry's
+    // RumbleAudioEndpointOptions, each its Name, the pick the option whose
+    // Id is RumbleAudioEndpointId (SelectedValuePath Id), 120 to 380 wide.
+    // The box makes the list again in place each time it opens
+    // (RumbleAudioEndpoint_DropDownOpened, PadPage.xaml.cs 2686-2689, which
+    // runs RefreshRumbleAudioEndpoints). An option keeps its object across
+    // a refresh and may take new words (PadViewModel.cs 7784-7791).
+    function endpointPicker(src, pad) {
+        var select = h("select");
+        select.setAttribute("data-ui", "ComboBox");
+        select.style.minWidth = "120px";
+        select.style.maxWidth = "380px";
+        select.setAttribute("aria-label", RW.Pad_RumbleAudio_OutputDevice);
+        select.setAttribute("data-tip", RW.Pad_RumbleAudio_OutputDevice_Tooltip);
+        var ids = [], names = new Source();
+        src.offs.push(function () { names.close(); });
+        function pick(v) {
+            var at = ids.indexOf(v);
+            if (select.selectedIndex !== at) select.selectedIndex = at;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            names.close();
+            names = new Source();
+            select.textContent = "";
+            ids = [];
+            list(pad.RumbleAudioEndpointOptions).forEach(function (o) {
+                if (!o || typeof o !== "object") return;
+                var opt = el("option", null, o.Name == null ? "" : String(o.Name), select);
+                opt.value = String(ids.length);
+                ids.push(o.Id);
+                names.watch(o, "Name", function () { src.frame(fill); });
+            });
+            pick(pad.RumbleAudioEndpointId);
+        }
+        select.addEventListener("change", function () {
+            var i = select.selectedIndex;
+            if (i < 0 || i >= ids.length) return;
+            src.set(pad, "RumbleAudioEndpointId", ids[i]);
+            src.settle(pad, "RumbleAudioEndpointId", pick);
+        });
+        select.addEventListener("dropdownopened", function () {
+            if (src.has(pad, "RefreshRumbleAudioEndpoints")) src.invoke(pad, "RefreshRumbleAudioEndpoints");
+        });
+        src.watch(pad, "RumbleAudioEndpointId", pick);
+        src.watch(pad, "RumbleAudioEndpointOptions", function () { src.frame(fill); });
+        fill();
+        select.setEnabled = function (on) {
+            select.disabled = !on;
+            if (UI && UI.refresh) UI.refresh(select);
+        };
+        return select;
+    }
+
+    // BassShakerStatusText (8604-8606): 12, wrapping, 182 in, 2 over the
+    // hint, in the color the box's meter timer gave it, the secondary text
+    // or the caution fill while the picked device is gone (PadPage.xaml.cs
+    // 2839-2858, model/BassShakers.cs).
+    function bassStatus(src, pad) {
+        var line = h("div", "bass-status");
+        function sync() {
+            line.textContent = typeof pad.BassShakerStatusText === "string" ? pad.BassShakerStatusText : "";
+            line.classList.toggle("caution", pad.BassShakerStatusForeground === "SystemFillColorCautionBrush");
+        }
+        sync();
+        src.watch(pad, ["BassShakerStatusText", "BassShakerStatusForeground"], sync);
+        return line;
+    }
+
+    // WPF-UI's CheckBox (wpfui CheckBox.xaml 29-224), the shared one
+    // (web/README.md, CheckBox), as a voice's row sets it (8653-8657): 170
+    // wide, 12 before the slider, its words the voice's Label in the
+    // secondary color. It writes Enabled as the binding does.
+    function voiceCheck(src, voice) {
+        var lab = h("label", "ui-check bass-voice-check");
+        lab.setAttribute("data-ui", "CheckBox");
+        lab.title = RW.Pad_RumbleAudio_VoiceEnable_Tooltip;
+        var input = el("input", null, null, lab);
+        input.type = "checkbox";
+        var words = el("span", "ui-check-text", null, lab);
+        if (UI && UI.upgrade) UI.upgrade(lab);
+        function shown(v) {
+            input.checked = v === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
+        function label() { words.textContent = typeof voice.Label === "string" ? voice.Label : ""; }
+        shown(voice.Enabled);
+        label();
+        input.addEventListener("change", function () {
+            src.set(voice, "Enabled", input.checked);
+            src.settle(voice, "Enabled", shown);
+        });
+        src.watch(voice, "Enabled", shown);
+        src.watch(voice, "Label", label);
+        lab.setEnabled = function (on) { input.disabled = !on; };
+        return lab;
+    }
+
+    // A voice (8651-8688): its row, the check box, the carrier frequency
+    // from 20 to 120 Hz by 1, typed in place, Test, which plays the voice
+    // for 1.5 s (TestCommand, PadViewModel.cs 8545-8549), and the voice's
+    // reset, which resets it whole (ResetCommand, 8551-8561), its tooltip
+    // the voice's own (ResetTooltip). Then its gain from 0 to 100 by 1 in
+    // a row of its own under it, 16 in, typed in place, with the voice's
+    // meter at its end, 80 wide and 12 after the unit, which the box's
+    // meter timer fills from what the game sends (PadPage.xaml.cs
+    // 2831-2837).
+    function voiceRows(src, pad, voice) {
+        var box = h("div", "stack-panel");
+        var check = voiceCheck(src, voice);
+        var freq = dzSlider(src, voice, "FrequencyHz", RW.Pad_RumbleAudio_Frequency,
+            { min: 20, max: 120, tick: 1, int: true, tip: RW.Pad_RumbleAudio_Frequency_Tooltip });
+        var freqEdit = valueEdit(src, voice, "FrequencyHz", { int: true, label: RW.Pad_RumbleAudio_Frequency,
+            tip: RW.Pad_RumbleAudio_Frequency_Tooltip });
+        var test = h("button", "ui-button quiet-plain bass-test", RW.Pad_RumbleAudio_Test);
+        test.type = "button";
+        test.title = RW.Pad_RumbleAudio_Test_Tooltip;
+        commandButton(src, test, voice, "TestCommand");
+        var reset = resetButton(src, voice, "ResetCommand", typeof voice.ResetTooltip === "string" ? voice.ResetTooltip : "");
+        src.watch(voice, "ResetTooltip", function (v) {
+            if (typeof v === "string") reset.title = v;
+            if (reset.boxReset) reset.boxReset.sync();
+        });
+        box.appendChild(settingRow({ minHeight: 44 }).add(check, freq, freqEdit, unit(RW.Common_Hz), test, reset));
+        var gain = dzSlider(src, voice, "GainPercent", RW.Pad_RumbleAudio_VoiceGain,
+            { min: 0, max: 100, tick: 1, int: true, tip: RW.Pad_RumbleAudio_Gain_Tooltip });
+        var gainEdit = valueEdit(src, voice, "GainPercent", { int: true, label: RW.Pad_RumbleAudio_VoiceGain,
+            tip: RW.Pad_RumbleAudio_Gain_Tooltip });
+        var meter = activityBar(null, RW.Settings_AudioRumble_Level);
+        meter.classList.add("bass-meter");
+        function level(v) { meter.draw(numberOr(v, 0) / 100); }
+        level(voice.MeterLevel);
+        src.watch(voice, "MeterLevel", level);
+        box.appendChild(settingRow({ minHeight: 44 }).add(subLabel(RW.Pad_RumbleAudio_VoiceGain), gain, gainEdit,
+            unit("%"), meter));
+        whileRouted(src, pad, [check, freq, freqEdit, test, gain, gainEdit]);
+        return box;
+    }
+
+    // The card (8541-8708): its head, with the speaker cabinet's glyph,
+    // the title, whose tooltip names the controllers it works with
+    // (BidiText.ToolTip), the whole controller's chip and Reset All, which
+    // puts back every setting but the switch (ResetRumbleAudioAllCommand,
+    // PadViewModel.cs 7883-7896). The switch's row says what routing does
+    // under its words (8559-8572). The rest is under More (8575-8706): the
+    // Output Device row, the status line and the Bluetooth hint, Channel
+    // Mode, Master Gain, the four voices 4 down, and Check the Shakers with
+    // Frequency Sweep, which sweeps the low voice's routing from 20 to
+    // 120 Hz over 8 s, and Stop (RumbleAudioSweepCommand and
+    // RumbleAudioStopTestCommand, 7898-7908).
+    function bassCard(src, pad) {
+        var card = cardBorder();
+        card.classList.add("bass-card");
+        card.appendChild(cardHead(src, pad, {
+            glyph: "E7F5", title: RW.Pad_RumbleAudio_Header, tip: RW.Pad_RumbleAudio_Card_Desc,
+            scope: RW.Pad_Scope_Controller, command: "ResetRumbleAudioAllCommand",
+            resetTip: RW.Pad_RumbleAudio_ResetCard_Tooltip
+        }));
+        var words = h("div", "ends-label bass-enable-words");
+        el("div", null, RW.Pad_RumbleAudio_Enable, words);
+        el("div", "bass-subtitle", RW.Pad_RumbleAudio_Subtitle, words);
+        card.appendChild(settingRow({ ends: true, minHeight: 44 }).add(words,
+            switchCheck(src, pad, "RumbleAudioEnabled", RW.Pad_RumbleAudio_Enable, RW.Pad_RumbleAudio_Enable_Tooltip),
+            resetButton(src, pad, "ResetRumbleAudioEnabledCommand", RW.Pad_RumbleAudio_ResetEnable)));
+
+        var more = moreRow("Pad.Rumble.BassShakers.More", RW.Common_More, RW.Pad_More_BassShakers);
+        var body = more.body;
+        var endpoint = endpointPicker(src, pad);
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_OutputDevice,
+            RW.Pad_RumbleAudio_OutputDevice_Tooltip), endpoint,
+            resetButton(src, pad, "ResetRumbleAudioEndpointCommand", RW.Pad_RumbleAudio_ResetOutputDevice)));
+        body.appendChild(bassStatus(src, pad));
+        body.appendChild(h("div", "bass-hint", RW.Pad_RumbleAudio_BluetoothHint));
+        var mode = combo(src, pad, "RumbleAudioChannelMode",
+            tagItems([["Pad_RumbleAudio_Mode_Mono", ""], ["Pad_RumbleAudio_Mode_Stereo", "Stereo"]]),
+            { minWidth: 120, label: RW.Pad_RumbleAudio_ChannelMode, tip: RW.Pad_RumbleAudio_ChannelMode_Tooltip });
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_ChannelMode,
+            RW.Pad_RumbleAudio_ChannelMode_Tooltip), mode,
+            resetButton(src, pad, "ResetRumbleAudioChannelModeCommand", RW.Pad_RumbleAudio_ResetChannelMode)));
+        var master = dzSlider(src, pad, "RumbleAudioMasterGain", RW.Pad_RumbleAudio_MasterGain,
+            { min: 0, max: 100, tick: 1, int: true });
+        var masterEdit = valueEdit(src, pad, "RumbleAudioMasterGain", { int: true, label: RW.Pad_RumbleAudio_MasterGain });
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_MasterGain,
+            RW.Pad_RumbleAudio_MasterGain_Tooltip), master, masterEdit, unit("%"),
+            resetButton(src, pad, "ResetRumbleAudioMasterGainCommand", RW.Pad_RumbleAudio_ResetMasterGain)));
+        var voices = el("div", "stack-panel bass-voices", null, body);
+        list(pad.RumbleAudioVoices).forEach(function (voice) {
+            if (voice && typeof voice === "object") voices.appendChild(voiceRows(src, pad, voice));
+        });
+        var sweep = h("button", "ui-button bass-sweep", RW.Pad_RumbleAudio_Sweep);
+        sweep.type = "button";
+        sweep.title = RW.Pad_RumbleAudio_Sweep_Tooltip;
+        commandButton(src, sweep, pad, "RumbleAudioSweepCommand");
+        var stop = h("button", "ui-button quiet-plain bass-stop", RW.Pad_RumbleAudio_StopTest);
+        stop.type = "button";
+        stop.title = RW.Pad_RumbleAudio_StopTest_Tooltip;
+        commandButton(src, stop, pad, "RumbleAudioStopTestCommand");
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_CheckShakers), sweep, stop));
+        whileRouted(src, pad, [endpoint, mode, master, masterEdit, sweep, stop]);
+        card.appendChild(more);
+        return card;
+    }
+
+    // The group (8531-8710), shown for a slot whose virtual controller
+    // takes game feedback (RumbleAudioTabVisible, PadViewModel.cs
+    // 7591-7633), once the box has sent what the card binds.
+    function bassGroup(src, pad) {
+        if (pad.RumbleAudioTabVisible !== true || !sentAll(pad, BASS)) return null;
+        var group = bareGroup(RW.Pad_RumbleAudio_Header, "TabBassShakers");
+        el("div", "stack-panel", null, group).appendChild(bassCard(src, pad));
+        return group;
+    }
 
     // The section (PadPage.xaml 6602-8714)
 
@@ -1404,7 +2538,321 @@
         shown.watch.watch(pad, ["SelectedDeviceCaps", "OutputType", "RumbleAudioTabVisible", "RumbleAudioVoices",
             "DeviceConfig"], function () { shown.watch.frame(redraw); });
         redraw();
+        // The box reads the Bass Shakers group's lists again as the section
+        // comes on the page with that group (RefreshBassShakersGroup,
+        // PadViewModel.cs 8653-8660), as PadForge's page asks when the
+        // section opens on another of its groups (PadPage.xaml.cs
+        // 4473-4476) and the slot's tab asks when it is the group's (8627).
+        // A page that loads with the section open has had neither, so the
+        // page asks whatever the tab, as pages/pad-lights.js asks for the
+        // Audio group's.
+        if (pad.RumbleAudioTabVisible === true && shown.watch.has(pad, "RefreshBassShakersGroup"))
+            shown.watch.invoke(pad, "RefreshBassShakersGroup");
     }
+
+    // -- The Release Test window --
+
+    // PadForge's ReleaseTestDialog (Views/ReleaseTestDialog.xaml and
+    // ReleaseTestDialog.xaml.cs, bb59658c8) as the box holds it open for a
+    // pad. The Centering card's foot runs CenteringReleaseTest_Click on the
+    // pad (releaseFoot), and the pad's ReleaseTestDialog then holds the
+    // window (model/ReleaseTest.cs) until it closes, when it
+    // goes back to null. The box runs the window: the test, the window's
+    // 50 ms timer, and the three states that set the status line, the
+    // chart, the figures, the sentence on what the measurement changed and
+    // the foot's buttons. The page draws the window from those members and
+    // sends each button as a call: Start and Run Again Start_Click (20-22
+    // and 25-27), Stop Stop_Click (28-30), Apply Apply_Click (31-33), and Cancel and
+    // Escape Cancel (23-24). BoxDialogWindow (pages/profiles.js) draws
+    // the frame, a DialogWindow 560 wide with no X. While the window is
+    // open the box refuses every set and call outside it,
+    // and the page under it takes no press and no
+    // focus.
+
+    // The window drawn now, or null.
+    var tested = null;
+
+    // Whether a key was the input the page took last, which PadForge reads
+    // as KeyboardPopup.FromKeyboard (Common/KeyboardPopup.cs 27) as the
+    // window loads (ReleaseTestDialog.xaml.cs 57-63): a key going down or
+    // up makes it the keyboard, a mouse button or the wheel the mouse
+    // (KeyboardDevice.cs 730 and 746, MouseDevice.cs 1721, 1757 and 1765).
+    // It is followed from the start, as pages/devices-sdl.js follows it,
+    // since the key that opens the window comes before the window.
+    var keyLast = false;
+    ["keydown", "keyup"].forEach(function (t) {
+        global.addEventListener(t, function () { keyLast = true; }, true);
+    });
+    ["pointerdown", "pointerup", "wheel"].forEach(function (t) {
+        global.addEventListener(t, function () { keyLast = false; }, { capture: true, passive: true });
+    });
+
+    function known(o) { return o && typeof o === "object" && o.$id !== undefined ? o : null; }
+
+    function dialogButton(cls, text) {
+        var b = h("button", "ui-button " + cls, text);
+        b.type = "button";
+        return b;
+    }
+
+    // ReleaseTraceChart (Controls/SteeringCharts.cs 327-446), 172 tall
+    // (ReleaseTestDialog.xaml 42): the wheel's angle over the seconds after
+    // each release. The plot leaves 40 at its left for the angles
+    // (SideRoom, 380) and 18 under it for the times (FootRoom, 19), and
+    // reaches a tenth past the release angle up and down (387-388). The
+    // grid is a line every half second and a line at each release angle,
+    // and the axes are the plot's left edge and its middle line (396-401).
+    // The angles, the release angle, 0 and its negative, end 6 before the
+    // plot, each centered on its line (403-407), and the times stand under
+    // their line and inside the plot, the last with its unit (408-414). In
+    // the plot, the release before the test is a line 1.5 wide in the
+    // labels' color and the one with the measurement a line 2 wide in
+    // ColdBrush, both with round joins (416-421). Left stays left whatever
+    // the reading order (41-43). The box sends the angles Trace draws
+    // (ReleaseTraceLines, model/ReleaseTest.cs): the first,
+    // the one every tenth millisecond after it, and the last, with the
+    // count of milliseconds.
+    var RELEASE_HEIGHT = 172, RELEASE_SIDE = 40;
+
+    // Trace (427-441): one release as a line through its angle at 0 ms,
+    // every 10 ms after, and its last millisecond, turned over when it was
+    // let go on the negative side (Side, 445-446), so both start above the
+    // middle line.
+    function releaseTrace(parent, drawn, count, cls, X, Y) {
+        if (drawn.length < 2 || !(count >= 2)) return;
+        var side = numberOr(drawn[0], 0) < 0 ? -1 : 1, d = "";
+        for (var i = 0; i < drawn.length; i++) {
+            var ms = i === drawn.length - 1 ? count - 1 : 10 * i;
+            d += (i ? "L" : "M") + X(ms / 1000).toFixed(2) + "," + Y(side * numberOr(drawn[i], 0)).toFixed(2);
+        }
+        svg("path", { d: d, "class": cls }, parent);
+    }
+
+    function releaseChart(src, d) {
+        var root = svg("svg", { "class": "release-chart", height: RELEASE_HEIGHT, role: "img", dir: "ltr" });
+        var clipId = "release-clip-" + (++chartClips);
+        var width = 0;
+        function text(words, x, y, cls) {
+            var t = svg("text", { x: x, y: y, "class": "sc-label" + (cls ? " " + cls : "") }, root);
+            t.textContent = words;
+            return t;
+        }
+        function draw() {
+            root.textContent = "";
+            root.setAttribute("aria-label", words(d.ChartName));
+            var w = width, hgt = RELEASE_HEIGHT;
+            if (w <= RELEASE_SIDE + 2 || hgt <= FOOT_ROOM + 2) return;
+            // The plot (SteeringChartBase.Plot, 73).
+            var left = RELEASE_SIDE, top = 0, pw = Math.max(1, w - RELEASE_SIDE - 1), ph = Math.max(1, hgt - FOOT_ROOM);
+            var right = left + pw, bottom = top + ph;
+            var lines = d.ChartLines && typeof d.ChartLines === "object" ? d.ChartLines : null;
+            // The chart's own release angle and span until the box sends
+            // its lines (345-351).
+            var angle = Math.max(1, Math.abs(numberOr(lines && lines.ReleaseAngle, 90)));
+            var reach = angle * 1.1, seconds = Math.max(0.1, numberOr(lines && lines.Seconds, 2.5));
+            function X(time) { return left + time / seconds * pw; }
+            function Y(degrees) { return top + (0.5 - degrees / (2 * reach)) * ph; }
+            var t, x;
+            for (t = 0.5; t < seconds - 0.01; t += 0.5) {
+                x = crisp(X(t));
+                svg("line", { x1: x, y1: top, x2: x, y2: bottom, "class": "sc-grid" }, root);
+            }
+            [-1, 1].forEach(function (side) {
+                var y = crisp(Y(side * angle));
+                svg("line", { x1: left, y1: y, x2: right, y2: y, "class": "sc-grid" }, root);
+            });
+            svg("line", { x1: crisp(left), y1: top, x2: crisp(left), y2: bottom, "class": "sc-axis" }, root);
+            svg("line", { x1: left, y1: crisp(Y(0)), x2: right, y2: crisp(Y(0)), "class": "sc-axis" }, root);
+            [angle, 0, -angle].forEach(function (degrees) {
+                text(chartNumber(degrees, 0) + "\u00b0", RELEASE_SIDE - 6, Y(degrees), "side");
+            });
+            for (t = 0; t <= seconds + 0.01; t += 0.5) {
+                var last = t + 0.5 > seconds + 0.01;
+                var foot = text(fixedF(t, t === 0 ? 0 : 1) + (last ? " s" : ""), 0, bottom + 2, "foot");
+                var fw = foot.getComputedTextLength();
+                foot.setAttribute("x", clamp(X(t) - fw / 2, left, right - fw));
+            }
+            if (!lines) return;
+            var defs = svg("defs", null, root);
+            svg("rect", { x: left, y: top, width: pw, height: ph }, svg("clipPath", { id: clipId }, defs));
+            var inside = svg("g", { "clip-path": "url(#" + clipId + ")" }, root);
+            releaseTrace(inside, list(lines.Before), lines.BeforeCount, "release-before", X, Y);
+            releaseTrace(inside, list(lines.After), lines.AfterCount, "release-after", X, Y);
+        }
+        var sizer = new ResizeObserver(function (entries) {
+            width = entries[0].contentRect.width;
+            src.frame(draw);
+        });
+        sizer.observe(root);
+        src.offs.push(function () { sizer.disconnect(); });
+        src.watch(d, ["ChartLines", "ChartName"], function () { src.frame(draw); });
+        return root;
+    }
+
+    // A legend (50-63): the steel pill with a bar in the labels' color, or
+    // the cold one with a bar in ColdBrush (DialogLegendPill and
+    // DialogLegendPillCold, Dialogs.xaml 446-447), each bar 10 by 2 with
+    // corners 1, 6 before its words.
+    function releaseLegend(cls, label) {
+        var pill = h("span", "legend-pill" + (cls ? " " + cls : ""));
+        el("span", "legend-dash" + (cls ? " " + cls : ""), null, pill);
+        el("span", "legend-pill-words", label, pill);
+        return pill;
+    }
+
+    // The window's body (37-97): the chart in its well, the line with the
+    // test's state and the two legends, the three figures, and the
+    // sentence on what the measurement changed.
+    function releaseBody(v) {
+        var d = v.obj, src = v.src, body = v.body;
+        var well = el("div", "release-well", null, body);
+        well.appendChild(releaseChart(src, d));
+        // The state reads out as it changes (LiveText.Polite, 48).
+        var line = el("div", "release-line", null, body);
+        var status = el("div", "release-status", null, line);
+        status.setAttribute("aria-live", "polite");
+        function syncStatus() { status.textContent = words(d.StatusTextText); }
+        syncStatus();
+        src.watch(d, "StatusTextText", syncStatus);
+        line.appendChild(releaseLegend(null, RW.ReleaseTest_Before));
+        line.appendChild(releaseLegend("cold", RW.ReleaseTest_After));
+        // What the test measured (66-91), each figure a measure's name over
+        // its figure and unit, as the Centering card's measures are drawn.
+        // The three keep their room while there is no measurement
+        // (Visibility Hidden, ShowFigures 123-131).
+        var figures = el("div", "release-figures", null, body);
+        figures.appendChild(measure(src, d, RW.Pad_Centering_Friction, null, "FrictionFigureText", "N\u00b7m"));
+        figures.appendChild(measure(src, d, RW.ReleaseTest_Inertia, null, "InertiaFigureText", "kg\u00b7m\u00b2"));
+        figures.appendChild(measure(src, d, RW.Pad_Centering_Damping, null, "DampingFigureText", "N\u00b7m\u00b7s/rad"));
+        function syncFigures() { figures.style.visibility = d.FiguresVisible === true ? "" : "hidden"; }
+        syncFigures();
+        src.watch(d, "FiguresVisible", syncFigures);
+        // What the measurement changed (93-96), which reads out as it
+        // changes.
+        var result = el("div", "release-result", null, body);
+        result.setAttribute("aria-live", "polite");
+        function syncResult() { result.textContent = words(d.ResultTextText); }
+        syncResult();
+        src.watch(d, "ResultTextText", syncResult);
+    }
+
+    // The foot (18-35): Run Again leads it as a DialogQuietButton, and
+    // Cancel, a DialogButton, then Start, Stop and Apply, each a
+    // DialogPrimaryButton, stand at its end. Each shows while the box says
+    // it is Visible (Buttons, 105-119). A button that leaves while it has
+    // the focus hands it to the one that takes its place, Start, Stop or
+    // Apply (107-118). The box raises the four members one by one, so the
+    // page sets them together at the next frame, and a hand-off whose
+    // button has not come yet waits for it.
+    function releaseFootButtons(v, call) {
+        var d = v.obj, src = v.src;
+        var again = dialogButton("release-again", RW.ReleaseTest_RunAgain);
+        var cancel = dialogButton("pr-dlg-button", RW.Common_Cancel);
+        var start = v.start = dialogButton("ember-primary pr-dlg-button", RW.Common_Start);
+        var stop = dialogButton("ember-primary pr-dlg-button", RW.Common_Stop);
+        var apply = dialogButton("ember-primary pr-dlg-button", RW.Common_Apply);
+        again.addEventListener("click", function () { call("Start_Click"); });
+        cancel.addEventListener("click", function () { v.cancel(); });
+        start.addEventListener("click", function () { call("Start_Click"); });
+        stop.addEventListener("click", function () { call("Stop_Click"); });
+        apply.addEventListener("click", function () { call("Apply_Click"); });
+        [again, cancel, start, stop, apply].forEach(function (b) { v.foot.appendChild(b); });
+        var shownNow = null, handing = false;
+        function sync() {
+            var now = [d.StartBtnVisible === true, d.StopBtnVisible === true, d.RunAgainBtnVisible === true,
+                d.ApplyBtnVisible === true];
+            if (shownNow && now.every(function (on, i) { return on === shownNow[i]; })) return;
+            var had = handing || [start, stop, again, apply].indexOf(document.activeElement) >= 0;
+            shownNow = now;
+            start.hidden = !now[0];
+            stop.hidden = !now[1];
+            again.hidden = !now[2];
+            apply.hidden = !now[3];
+            var to = now[0] ? start : now[1] ? stop : now[3] ? apply : null;
+            handing = had && !to;
+            if (had && to) to.focus({ preventScroll: true });
+        }
+        sync();
+        src.watch(d, ["StartBtnVisible", "StopBtnVisible", "RunAgainBtnVisible", "ApplyBtnVisible"],
+            function () { src.frame(sync); });
+    }
+
+    function openRelease(pad, d, before) {
+        var Win = global.BoxDialogWindow;
+        var v = tested = Win.view(d, before);
+        var src = v.src;
+        v.pad = pad;
+        function call(name) {
+            if (tested === v && src.has(d, name)) src.invoke(d, name);
+        }
+        v.cancel = function () { call("Cancel"); };
+        // Enter presses the default button: Start while the window is
+        // ready, Apply once there is a measurement, and neither while a
+        // test runs (115-117).
+        v.enter = function () {
+            if (d.StartBtnIsDefault === true) call("Start_Click");
+            else if (d.ApplyBtnIsDefault === true) call("Apply_Click");
+        };
+        Win.frame(v, words(d.Title), { id: "rt-dlg", cls: "rt-dialog" });
+        // The line under the title names the angle the wheel is let go
+        // from (44).
+        function subtitle() { Win.subtitle(v, words(d.Subtitle)); }
+        subtitle();
+        src.watch(d, "Subtitle", subtitle);
+        releaseBody(v);
+        releaseFootButtons(v, call);
+        var fromKeyboard = keyLast;
+        Win.mount(v);
+        Win.run(v);
+        // Opened by a key, Start takes the focus. Opened by the mouse,
+        // nothing does (57-63).
+        if (fromKeyboard && !v.start.hidden) v.start.focus({ preventScroll: true });
+    }
+
+    function closeRelease(restore) {
+        var v = tested;
+        if (!v) return;
+        tested = null;
+        global.BoxDialogWindow.unmount(v, restore);
+    }
+
+    // The window of the first pad whose ReleaseTestDialog holds one, from
+    // each graph on, as pages/pad-shift.js follows the Shift Layer window.
+    // The box opens one window at a time, since it refuses every other
+    // call while one is open.
+    function followRelease() {
+        var M = global.padforge && global.padforge.model;
+        if (!M || !M.onGraph) return;
+        var rootSrc = null, padsSrc = null;
+        M.onGraph(function (root) {
+            if (rootSrc) rootSrc.close();
+            if (padsSrc) padsSrc.close();
+            padsSrc = null;
+            closeRelease(false);
+            if (!global.BoxDialogWindow) return;
+            rootSrc = new Source();
+            function sync() {
+                var pad = list(root.Pads).filter(function (p) { return known(p) && known(p.ReleaseTestDialog); })[0];
+                var d = pad ? pad.ReleaseTestDialog : null;
+                if (tested ? tested.obj === d : !d) return;
+                var before = tested ? tested.before : document.activeElement;
+                closeRelease(!d);
+                if (d) openRelease(pad, d, before);
+            }
+            function pads() {
+                if (padsSrc) padsSrc.close();
+                padsSrc = new Source();
+                list(root.Pads).forEach(function (p) {
+                    if (known(p)) padsSrc.watch(p, "ReleaseTestDialog", sync);
+                });
+                sync();
+            }
+            rootSrc.watch(root, "Pads", pads);
+            pads();
+        });
+    }
+
+    followRelease();
 
     global.padforge = global.padforge || {};
     if (global.padforge.pad && global.padforge.pad.section) global.padforge.pad.section(2, { mount: mount, unmount: unmount });

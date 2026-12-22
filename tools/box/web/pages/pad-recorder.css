@@ -1,0 +1,103 @@
+/* The Record a Gesture dialog (pages/pad-recorder.js): PadForge's
+   Views/TouchpadGestureRecorderDialog.xaml (bb59658c8) in the dialog frame
+   that pages/profiles.css draws. Its styles are Resources/Dialogs.xaml's.
+   The colors are the shared keys (shell/shell.css). */
+
+/* The surface (35-54): a Border 220 tall with corners 8 and a line of 1 in
+   the soft steel line on the steel field. The canvas fills it inside the
+   line and clips what it draws to its own box (ClipToBounds, 42), whose
+   corners the Border's rounding does not cut. */
+.rc-dialog .rc-surface {
+    box-sizing: border-box;
+    height: 220px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelFieldBrush);
+}
+.rc-dialog .rc-grid { position: relative; height: 100%; }
+.rc-dialog .rc-canvas { position: absolute; inset: 0; overflow: hidden; }
+.rc-dialog .rc-marks { display: block; width: 100%; height: 100%; }
+/* DeviceLabel (50-52): 10 in from the top and the left, 12 in the
+   tertiary text, wrapping, over the canvas and taking no press. */
+.rc-dialog .rc-device {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    max-width: calc(100% - 20px);
+    margin: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    overflow-wrap: break-word;
+    pointer-events: none;
+}
+
+/* What to do next and the samples taken (57-67), 6 under the surface:
+   StatusText 13 in the secondary text, wrapping, taking the room the
+   samples leave, and SamplesText 12 after it as wide as its words,
+   DialogFigureNote (Dialogs.xaml 147-157), 13 in the tertiary text with
+   each digit as wide as the next, both in the middle of the line. */
+.rc-dialog .rc-status-line { display: flex; align-items: center; margin-top: 6px; }
+.rc-dialog .rc-status {
+    flex: 1 1 0px;
+    min-width: 0;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+.rc-dialog .rc-samples {
+    flex: none;
+    margin-inline-start: 12px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The name row (69-76), 8 under the status line. Its label is
+   DialogLabelNarrow (Dialogs.xaml 135-139) on DialogLabel (124-130): as
+   wide as its word and 60 at the least, on one line, 10 before the box. */
+.rc-dialog .rc-name-row { margin-top: 8px; }
+.rc-dialog .pr-dlg-label.rc-label { width: auto; min-width: 60px; white-space: nowrap; overflow-wrap: normal; }
+/* The name box's placeholder (73): WPF-UI's placeholder text color. */
+.rc-dialog .text-box.rc-name::placeholder { color: var(--TextControlPlaceholderForeground); opacity: 1; }
+/* ValidationText (79-80): 70 in and 2 under the name row, 13 in the wait
+   color, wrapping. */
+.rc-dialog .rc-validation { margin-block: 2px 0; margin-inline: 70px 0; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* The sample count's picker (89-95): DialogSelect (Dialogs.xaml 180-186)
+   with corners 6, which WPF-UI's ComboBox draws its box and its focus line
+   with (ComboBox.xaml 171, 201 and 323, wpfui 153baade). */
+.rc-dialog .rc-picker-slot { display: flex; align-items: center; }
+.rc-dialog .ui-combo.rc-select { border-radius: 6px; }
+/* The note under the row (98-99): DialogNote (Dialogs.xaml 147-151), 13
+   in the tertiary text, wrapping. */
+.rc-dialog .rc-note { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* Clear (21-23): DialogQuietButton (Dialogs.xaml 59-67) on
+   QuietPlainButton (App.xaml 947-958), 36 tall at the least with 16 at its
+   sides, corners 6 and its words at 14 in the secondary text, on no fill
+   or line. Under the pointer it takes the button's hover fill, and pressed
+   the pressed fill and words. Disabled, its words take the disabled color
+   on no fill (wpfui Button.xaml 186-206). It leads the foot (AtEnd False,
+   Dialogs.xaml 66), and Cancel and Save stand at its end. */
+.rc-dialog .pr-dlg-foot > .ui-button.rc-clear {
+    margin-inline-end: auto;
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.rc-dialog .pr-dlg-foot > .ui-button.rc-clear:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.rc-dialog .pr-dlg-foot > .ui-button.rc-clear:active:not(:hover):not(:disabled) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+}
+.rc-dialog .pr-dlg-foot > .ui-button.rc-clear:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.rc-dialog .pr-dlg-foot > .ui-button.rc-clear:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }

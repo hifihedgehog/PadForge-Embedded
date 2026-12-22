@@ -32,10 +32,13 @@
    the leading, floored to the device pixel (measured in headless Edge at
    1, 1.25, 1.5, 1.75 and 2). The rise is how much lower WPF's baseline
    stands, which the text takes back: --dv-rise-name for 14 on 20.3,
-   --dv-rise-small for 13 on 18.85 and --dv-rise-head for the card's
-   name, 20 on 29 in the display face, whose spacing is the same file's.
-   Off the steps the rise is the one without rounding, and the lengths
-   WPF's own. */
+   --dv-rise-small for 13 on 18.85, --dv-rise-head for the card's name,
+   20 on 29 in the display face, whose spacing is the same file's, and
+   --dv-rise-title for Test Inputs' title, 15 on 21.75. Off the steps the
+   rise is the one without rounding, and the lengths WPF's own. The
+   title's rises were measured in headless Edge, where
+   Chrome took the leading from the face's ascent and descent each
+   rounded to the device pixel. */
 #page-devices {
     --dv-row: 63px;
     --dv-line-name: 20.3px;
@@ -43,16 +46,18 @@
     --dv-rise-name: 0.5227px;
     --dv-rise-small: 0.4853px;
     --dv-rise-head: 0.7467px;
+    --dv-line-title: 21.75px;
+    --dv-rise-title: 0.56px;
     --dv-chip: 26px;
     --dv-typemark: 13px;
     --dv-chiptop: 5.02px;
     --dv-chipmark: 1.48px;
 }
-@media (resolution: 1dppx) { #page-devices { --dv-row: 63px; --dv-line-name: 20px; --dv-line-small: 19px; --dv-rise-name: 1.4695px; --dv-rise-small: 1.2931px; --dv-rise-head: 0.5279px; --dv-chip: 26px; --dv-typemark: 13px; --dv-chiptop: 5px; --dv-chipmark: 2px; } }
-@media (resolution: 1.25dppx) { #page-devices { --dv-row: 63.2001px; --dv-line-name: 20px; --dv-line-small: 19.2001px; --dv-rise-name: 0.4695px; --dv-rise-small: 0.8931px; --dv-rise-head: 1.1279px; --dv-chip: 25.6001px; --dv-typemark: 12.8001px; --dv-chiptop: 4.8px; --dv-chipmark: 1.6px; } }
-@media (resolution: 1.5dppx) { #page-devices { --dv-row: 62.6667px; --dv-line-name: 20px; --dv-line-small: 18.6667px; --dv-rise-name: 0.4695px; --dv-rise-small: 0.6265px; --dv-rise-head: 1.5279px; --dv-chip: 26px; --dv-typemark: 13.3334px; --dv-chiptop: 4.6667px; --dv-chipmark: 1.3334px; } }
-@media (resolution: 1.75dppx) { #page-devices { --dv-row: 62.8572px; --dv-line-name: 20.5715px; --dv-line-small: 18.8572px; --dv-rise-name: 1.041px; --dv-rise-small: 1.0074px; --dv-rise-head: 1.2422px; --dv-chip: 26.2858px; --dv-typemark: 13.1429px; --dv-chiptop: 5.1429px; --dv-chipmark: 1.7143px; } }
-@media (resolution: 2dppx) { #page-devices { --dv-row: 63px; --dv-line-name: 20.5px; --dv-line-small: 19px; --dv-rise-name: 0.9695px; --dv-rise-small: 0.7931px; --dv-rise-head: 1.0279px; --dv-chip: 26px; --dv-typemark: 13px; --dv-chiptop: 5px; --dv-chipmark: 1.5px; } }
+@media (resolution: 1dppx) { #page-devices { --dv-row: 63px; --dv-line-name: 20px; --dv-line-small: 19px; --dv-rise-name: 1.4695px; --dv-rise-small: 1.2931px; --dv-rise-head: 0.5279px; --dv-line-title: 22px; --dv-rise-title: 0.6459px; --dv-chip: 26px; --dv-typemark: 13px; --dv-chiptop: 5px; --dv-chipmark: 2px; } }
+@media (resolution: 1.25dppx) { #page-devices { --dv-row: 63.2001px; --dv-line-name: 20px; --dv-line-small: 19.2001px; --dv-rise-name: 0.4695px; --dv-rise-small: 0.8931px; --dv-rise-head: 1.1279px; --dv-line-title: 21.6001px; --dv-rise-title: 0.8459px; --dv-chip: 25.6001px; --dv-typemark: 12.8001px; --dv-chiptop: 4.8px; --dv-chipmark: 1.6px; } }
+@media (resolution: 1.5dppx) { #page-devices { --dv-row: 62.6667px; --dv-line-name: 20px; --dv-line-small: 18.6667px; --dv-rise-name: 0.4695px; --dv-rise-small: 0.6265px; --dv-rise-head: 1.5279px; --dv-line-title: 22px; --dv-rise-title: 0.9792px; --dv-chip: 26px; --dv-typemark: 13.3334px; --dv-chiptop: 4.6667px; --dv-chipmark: 1.3334px; } }
+@media (resolution: 1.75dppx) { #page-devices { --dv-row: 62.8572px; --dv-line-name: 20.5715px; --dv-line-small: 18.8572px; --dv-rise-name: 1.041px; --dv-rise-small: 1.0074px; --dv-rise-head: 1.2422px; --dv-line-title: 21.7144px; --dv-rise-title: 1.0745px; --dv-chip: 26.2858px; --dv-typemark: 13.1429px; --dv-chiptop: 5.1429px; --dv-chipmark: 1.7143px; } }
+@media (resolution: 2dppx) { #page-devices { --dv-row: 63px; --dv-line-name: 20.5px; --dv-line-small: 19px; --dv-rise-name: 0.9695px; --dv-rise-small: 0.7931px; --dv-rise-head: 1.0279px; --dv-line-title: 22px; --dv-rise-title: 0.6459px; --dv-chip: 26px; --dv-typemark: 13px; --dv-chiptop: 5px; --dv-chipmark: 1.5px; } }
 @media (resolution: 2.25dppx) { #page-devices { --dv-row: 63.1112px; --dv-line-name: 20.4445px; --dv-line-small: 18.6667px; --dv-rise-name: 0.914px; --dv-rise-small: 0.6265px; --dv-rise-head: 0.8612px; --dv-chip: 25.7779px; --dv-typemark: 12.8889px; --dv-chiptop: 4.8889px; --dv-chipmark: 1.3334px; } }
 @media (resolution: 2.5dppx) { #page-devices { --dv-row: 63.2001px; --dv-line-name: 20.4001px; --dv-line-small: 18.8001px; --dv-rise-name: 0.8695px; --dv-rise-small: 0.4931px; --dv-rise-head: 1.1279px; --dv-chip: 26px; --dv-typemark: 12.8001px; --dv-chiptop: 4.8px; --dv-chipmark: 1.6px; } }
 @media (resolution: 3dppx) { #page-devices { --dv-row: 63px; --dv-line-name: 20.3334px; --dv-line-small: 19px; --dv-rise-name: 0.8029px; --dv-rise-small: 0.6265px; --dv-rise-head: 0.8612px; --dv-chip: 26px; --dv-typemark: 13px; --dv-chiptop: 5px; --dv-chipmark: 1.3334px; } }
@@ -120,7 +125,7 @@
 .dv-search.focused { background: var(--TextControlBackgroundFocused); }
 /* The icon (668-671, TextBox.xaml 146-154): the search line at 14 on a
    stroke of 2, secondary, 10 in. */
-.dv-search-icon { flex: none; margin-left: 10px; color: var(--TextFillColorSecondaryBrush); }
+.dv-search-icon { flex: none; margin-inline-start: 10px; color: var(--TextFillColorSecondaryBrush); }
 /* The text's column (157-174): 10 at each side (the box's Padding). The
    placeholder stands 1 in (its Padding), in the placeholder color, cut
    at the column's end. The text stands 2 in, where WPF's text view puts
@@ -170,8 +175,9 @@
 }
 /* The clear button (175-204): 24 at least, 4 from the end, Dismiss at 14
    in the text control's button color, corners 6, no edge, the subtle
-   fills under the pointer and pressed (SubtleFillColorTertiary #0AFFFFFF,
-   wpfui Resources/Theme/Dark.xaml 54). The arrow pointer. */
+   fills under the pointer and pressed (SubtleFillColorSecondaryBrush and
+   SubtleFillColorTertiaryBrush, wpfui Controls/TextBox/TextBox.xaml
+   197-199). The arrow pointer. */
 .dv-search-clear {
     display: inline-flex;
     align-items: center;
@@ -179,7 +185,7 @@
     flex: none;
     min-width: 24px;
     min-height: 24px;
-    margin-right: 4px;
+    margin-inline-end: 4px;
     padding: 0;
     box-sizing: border-box;
     border: 0;
@@ -188,8 +194,8 @@
     color: var(--TextControlButtonForeground);
     cursor: default;
 }
-.dv-search-clear:hover { background: var(--SubtleFillColorSecondary); }
-.dv-search-clear:active { background: rgba(255, 255, 255, 0.039); }
+.dv-search-clear:hover { background: var(--SubtleFillColorSecondaryBrush); }
+.dv-search-clear:active { background: var(--SubtleFillColorTertiaryBrush); }
 /* The accent line (207-213, 236-239): a second edge over the box's foot,
    1 in the control line, 2 in the accent while the box has the focus
    (TextControlFocusedBorderBrush, SystemAccentColorPrimary, Dark.xaml
@@ -229,7 +235,7 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     margin-bottom: 36px;
-    padding: 0 calc(16px - var(--dv-gutter-list, 0px)) 0 36px;
+    padding-block: 0 0; padding-inline: 36px calc(16px - var(--dv-gutter-list, 0px));
 }
 .dv-panelscroll {
     min-width: 0;
@@ -238,7 +244,7 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     margin-bottom: 36px;
-    padding: 0 calc(36px - var(--dv-gutter-panel, 0px)) 0 0;
+    padding-block: 0 0; padding-inline: 0 calc(36px - var(--dv-gutter-panel, 0px));
 }
 /* Stacked: the body scrolls whole with 36 at its sides and under, and
    the panel stands 16 under the list. */
@@ -248,7 +254,7 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     margin-bottom: 36px;
-    padding: 0 calc(36px - var(--dv-gutter-body, 0px)) 0 36px;
+    padding-block: 0 0; padding-inline: 36px calc(36px - var(--dv-gutter-body, 0px));
 }
 .dv-stacked .dv-listscroll, .dv-stacked .dv-panelscroll { overflow: visible; scrollbar-gutter: auto; margin-bottom: 0; padding: 0; }
 .dv-stacked .dv-panelscroll { margin-top: 16px; }
@@ -288,16 +294,16 @@
     line-height: normal;
     white-space: nowrap;
 }
-.dv-label-name { grid-column: 3; margin-left: 14px; }
-.dv-label-link { grid-column: 4; margin-left: 14px; min-width: 104px; display: none; }
-.dv-label-battery { grid-column: 5; margin-left: 14px; min-width: 108px; display: none; }
+.dv-label-name { grid-column: 3; margin-inline-start: 14px; }
+.dv-label-link { grid-column: 4; margin-inline-start: 14px; min-width: 104px; display: none; }
+.dv-label-battery { grid-column: 5; margin-inline-start: 14px; min-width: 108px; display: none; }
 .dv-label-link.shown, .dv-label-battery.shown { display: block; }
 .dv-card.narrow .dv-label-link, .dv-card.narrow .dv-label-battery { display: none; }
-.dv-label-usedby { grid-column: 6; margin-left: 14px; min-width: 104px; }
+.dv-label-usedby { grid-column: 6; margin-inline-start: 14px; min-width: 104px; }
 
 /* NoMatchLine (833-836): the board's small text, tertiary, wrapping, 18
    in, 16 from the end and 12 over the rest. */
-.dv-nomatch { margin: 0 16px 12px 18px; color: var(--TextFillColorTertiaryBrush); }
+.dv-nomatch { margin-block: 0 12px; margin-inline: 18px 16px; color: var(--TextFillColorTertiaryBrush); }
 
 /* A part's head (DeviceGroup, 510-553): a hairline over it, 18 at its
    sides, 14 over and 8 under. The name, 14 SemiBold, stands at the top
@@ -312,7 +318,7 @@
 .dv-groupname { color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; line-height: normal; white-space: nowrap; }
 .dv-groupcount {
     align-self: flex-end;
-    margin: 0 0 1px 8px;
+    margin-block: 0 1px; margin-inline: 8px 0;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -334,13 +340,13 @@
     outline: none;
 }
 .dv-row:hover { background-color: var(--SteelCardHoverBrush); }
-.dv-row.selected { background: linear-gradient(to right, rgba(255, 107, 44, 0.129) 0%, var(--Ember00Color) 62%) padding-box; }
+.dv-row.selected { background: linear-gradient(to right, var(--Ember21Color) 0%, var(--Ember00Color) 62%) padding-box; }
 .dv-row.selected::after {
     content: "";
     position: absolute;
     top: 14px;
     bottom: 14px;
-    left: 0;
+    inset-inline-start: 0;
     width: 3px;
     border-radius: 2px;
     background: var(--EmberBrush);
@@ -371,10 +377,10 @@
 .dv-halo {
     position: absolute;
     top: 50%;
-    left: 50%;
+    inset-inline-start: 50%;
     width: 75px;
     height: 75px;
-    margin: -37.5px 0 0 -37.5px;
+    margin-block: -37.5px 0; margin-inline: -37.5px 0;
     background: var(--dv-halo) center / 75px 75px no-repeat;
     opacity: 0;
     transition: opacity var(--HaloFade) cubic-bezier(0.3333, 0.6667, 0.6667, 1);
@@ -405,7 +411,7 @@
    secondary when the device is not connected. The type is the board's
    small text, tertiary, one line. Where the table is narrow, the link and
    the battery stand after the type, 12 apart. */
-.dv-namecell { grid-column: 3; align-self: center; min-width: 0; margin: 8px 0 8px 14px; }
+.dv-namecell { grid-column: 3; align-self: center; min-width: 0; margin-block: 8px 8px; margin-inline: 14px 0; }
 .dv-name {
     position: relative;
     top: var(--dv-rise-name);
@@ -423,12 +429,12 @@
 .dv-type { flex: none; height: var(--dv-line-small); color: var(--TextFillColorTertiaryBrush); white-space: nowrap; }
 .dv-facts { display: none; flex: none; align-items: center; }
 .dv-card.narrow .dv-facts { display: flex; }
-.dv-facts > .dv-fact { margin-left: 12px; }
+.dv-facts > .dv-fact { margin-inline-start: 12px; }
 
 /* LinkCell and BatteryCell (392-398): 14 after the column before, 104
    and 108 wide at least, centered. Narrow, they take no column. */
-.dv-linkcell { grid-column: 4; align-self: center; display: flex; margin-left: 14px; min-width: 104px; }
-.dv-batterycell { grid-column: 5; align-self: center; display: flex; margin-left: 14px; min-width: 108px; }
+.dv-linkcell { grid-column: 4; align-self: center; display: flex; margin-inline-start: 14px; min-width: 104px; }
+.dv-batterycell { grid-column: 5; align-self: center; display: flex; margin-inline-start: 14px; min-width: 108px; }
 .dv-card.narrow .dv-linkcell, .dv-card.narrow .dv-batterycell { display: none; }
 
 /* DeviceLinkFact (248-269): the link's mark 15 square on a stroke of 2,
@@ -437,14 +443,14 @@
    cold, gold while low, then Low 7 after it, 13 SemiBold, gold. */
 .dv-fact { display: inline-flex; align-items: center; white-space: nowrap; }
 .dv-mark { display: inline-flex; flex: none; width: 15px; height: 15px; color: var(--TextFillColorTertiaryBrush); }
-.dv-linkword { margin-left: 7px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; line-height: normal; }
-.dv-batterytext { margin-left: 7px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; line-height: normal; }
+.dv-linkword { margin-inline-start: 7px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; line-height: normal; }
+.dv-batterytext { margin-inline-start: 7px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; line-height: normal; }
 .dv-batterytext.low { color: var(--WaitBrush); }
-.dv-batterylow { margin-left: 7px; color: var(--WaitBrush); font-size: 13px; font-weight: 600; line-height: normal; }
+.dv-batterylow { margin-inline-start: 7px; color: var(--WaitBrush); font-size: 13px; font-weight: 600; line-height: normal; }
 
 /* Used By (399-467): 14 after the column before, 104 wide at least,
    centered. The pills and Use It share the cell, each at its start. */
-.dv-usedby { grid-column: 6; align-self: center; display: grid; align-items: center; margin-left: 14px; min-width: 104px; }
+.dv-usedby { grid-column: 6; align-self: center; display: grid; align-items: center; margin-inline-start: 14px; min-width: 104px; }
 .dv-usedby > * { grid-area: 1 / 1; justify-self: start; }
 /* The pills (406-441): a WrapPanel 260 wide at most. A pill is 26 tall
    at least, 8 before its mark and 10 after its label, corners 13, 2 over
@@ -457,8 +463,8 @@
     align-items: flex-start;
     box-sizing: border-box;
     min-height: var(--dv-chip);
-    margin: 2px 6px 2px 0;
-    padding: calc(var(--dv-chiptop) - var(--Hairline)) 10px 0 8px;
+    margin-block: 2px 2px; margin-inline: 0 6px;
+    padding-block: calc(var(--dv-chiptop) - var(--Hairline)) 0; padding-inline: 8px 10px;
     border: var(--Hairline) solid var(--EmberBrush);
     border-radius: 13px;
     background: var(--EmberBrush);
@@ -470,7 +476,7 @@
 /* A type's geometry stretches to the rounded square (421). A glyph keeps
    its font's size (423-424), so its stand-in keeps the 13 it is drawn at. */
 .dv-pillicon.fills > svg { width: 100%; height: 100%; }
-.dv-pilllabel { margin-left: 6px; font-size: 12px; font-weight: 600; line-height: normal; }
+.dv-pilllabel { margin-inline-start: 6px; font-size: 12px; font-weight: 600; line-height: normal; }
 /* Use It (462-465): the ember outline, 28 tall at least, 14 at its
    sides, 13, corners 8. */
 .dv-usedby > .dv-use { min-height: 28px; padding: 0 14px; border-radius: 8px; font-size: 13px; }
@@ -484,7 +490,7 @@
     align-self: center;
     width: 28px;
     height: 28px;
-    margin-left: 8px;
+    margin-inline-start: 8px;
     border-color: var(--SteelLineBrush);
     background: var(--SteelRaisedBrush);
     opacity: 0;
@@ -497,14 +503,14 @@
    The rows take back the fold's padding (the list's margin, 860), and a
    hairline lies over the top of the line. */
 .dv-fold-wrap { position: relative; }
-.dv-fold { --HeaderMinHeight: 52px; --Padding: 0 16px 0 33px; --ChevronMargin: 0 29px 0 0; }
+.dv-fold { --HeaderMinHeight: 52px; --Padding: 33px 16px; --ChevronMargin: 0 29px; }
 .dv-fold > .fold-line { grid-column: 1 / -1; }
 .dv-fold > .fold-body { padding: 0; }
 .dv-fold-hairline {
     position: absolute;
     top: 0;
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     height: var(--Hairline);
     background: var(--SteelPaneLineBrush);
     pointer-events: none;
@@ -514,7 +520,7 @@
    over and under, and in it the board's small text, tertiary,
    wrapping. */
 .dv-draghint {
-    padding: 12px 16px 12px 18px;
+    padding-block: 12px 12px; padding-inline: 18px 16px;
     border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
     color: var(--TextFillColorTertiaryBrush);
 }
@@ -539,15 +545,15 @@
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 10px;
 }
-.dv-dragback.near { margin: 6px -6px -6px 6px; background: var(--SteelRaisedBrush); }
-.dv-dragback.far { margin: 12px -12px -12px 12px; background: var(--SteelFieldBrush); }
+.dv-dragback.near { margin-block: 6px -6px; margin-inline: 6px -6px; background: var(--SteelRaisedBrush); }
+.dv-dragback.far { margin-block: 12px -12px; margin-inline: 12px -12px; background: var(--SteelFieldBrush); }
 .dv-dragfront {
     display: flex;
     align-items: center;
     box-sizing: border-box;
     min-width: 200px;
     max-width: 280px;
-    padding: 8px 14px 8px 8px;
+    padding-block: 8px 8px; padding-inline: 8px 14px;
     border: var(--Hairline) solid var(--DashLineBrush);
     border-radius: 10px;
     background: var(--SteelLiftBrush);
@@ -568,7 +574,7 @@
 .dv-dragname {
     min-width: 0;
     max-width: 200px;
-    margin-left: 10px;
+    margin-inline-start: 10px;
     overflow: hidden;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
@@ -586,7 +592,7 @@
     box-sizing: border-box;
     min-width: 24px;
     height: 24px;
-    margin: -10px -10px 0 0;
+    margin-block: -10px 0; margin-inline: 0 -10px;
     padding: 0 7px;
     border-radius: 12px;
     background: var(--EmberBrush);
@@ -626,7 +632,7 @@
    of its height, clear at 0.72 of the way out (Ember00Color, 71). It shows
    while the device is connected and a controller uses it. */
 .dv-stage-floor {
-    background: radial-gradient(64% 62% at 50% 108%, rgba(255, 107, 44, 0.3804) 0%, var(--Ember00Color) 72%);
+    background: radial-gradient(64% 62% at 50% 108%, var(--Ember61Color) 0%, var(--Ember00Color) 72%);
     opacity: 0;
 }
 .dv-stage-floor.lit { opacity: 1; }
@@ -641,17 +647,16 @@
 .dv-stage-picture {
     position: absolute;
     top: 50%;
-    left: 50%;
+    inset-inline-start: 50%;
     width: 206px;
     height: 115px;
-    margin: -57.5px 0 0 -103px;
+    margin-block: -57.5px 0; margin-inline: -103px 0;
     direction: ltr;
     pointer-events: none;
 }
 .dv-identity.offline .dv-stage-picture { opacity: 0.52; }
 .dv-identity.offline .dv-picture-art { filter: url(#dv-gray-offline); }
 .dv-picture-art { position: absolute; inset: 0; }
-.dv-picture-art.flat { display: flex; align-items: center; justify-content: center; }
 .dv-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .dv-graydefs { position: absolute; width: 0; height: 0; }
 /* StageKind (1000-1014): the device's kind at 60 in the middle, secondary,
@@ -689,16 +694,13 @@
    the line's middle. */
 .dv-typeline-id { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .dv-idtype { grid-area: 1 / 1; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
-.dv-typeline-id > .ui-button { grid-row: 1; min-height: 30px; margin-left: 10px; padding: 0 11px; border-radius: 8px; font-size: 13px; }
+.dv-typeline-id > .ui-button { grid-row: 1; min-height: 30px; margin-inline-start: 10px; padding: 0 11px; border-radius: 8px; font-size: 13px; }
 .dv-typeline-id > .dv-rumble { grid-column: 2; }
 .dv-typeline-id > .dv-hide, .dv-typeline-id > .dv-show { grid-column: 3; }
 /* DeviceNotice and DeviceWarning (104-111): the small text, wrapping,
    secondary, 8 under what stands before it, or the text-safe ember. */
 .dv-notice { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
 .dv-notice.warning { color: var(--EmberTextBrush); }
-/* Clear Mod Effects (1127-1131), DeviceButton (57-62): 36 tall at least
-   with 14 at its sides, corners 8, 8 under the line, at the start. */
-.dv-idbody > .dv-clearmods { align-self: flex-start; margin-top: 8px; border-radius: 8px; }
 
 /* DeviceTiles (1137): two columns of one width, filled in order by the
    tiles that show, 12 under what stands before them and 5 past the body
@@ -725,11 +727,11 @@
    it and 1 over the foot, 13 SemiBold, gold. */
 .dv-tilefact { display: flex; align-items: center; margin-top: 4px; white-space: nowrap; }
 .dv-tilebatteryrow { align-items: flex-end; }
-.dv-tilemark { display: inline-flex; flex: none; margin-right: 8px; color: var(--ColdBrush); }
+.dv-tilemark { display: inline-flex; flex: none; margin-inline-end: 8px; color: var(--ColdBrush); }
 .dv-tilelink { color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; line-height: normal; }
-.dv-tilebattery { margin-left: 8px; color: var(--ColdBrush); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: normal; }
+.dv-tilebattery { margin-inline-start: 8px; color: var(--ColdBrush); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: normal; }
 .dv-tilebattery.low { color: var(--WaitBrush); }
-.dv-tilelow { margin: 0 0 1px 8px; color: var(--WaitBrush); font-size: 13px; font-weight: 600; line-height: normal; }
+.dv-tilelow { margin-block: 0 1px; margin-inline: 8px 0; color: var(--WaitBrush); font-size: 13px; font-weight: 600; line-height: normal; }
 /* The percentage's name for a screen reader (1192), heard in place of its
    words. */
 .dv-spoken {
@@ -750,7 +752,7 @@
 .dv-chipslabel {
     box-sizing: border-box;
     min-height: var(--dv-chip);
-    margin: 0 10px 8px 0;
+    margin-block: 0 8px; margin-inline: 0 10px;
     padding-top: 5px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
@@ -758,7 +760,7 @@
     line-height: normal;
     white-space: nowrap;
 }
-.dv-chipitem { display: flex; margin: 0 8px 8px 0; }
+.dv-chipitem { display: flex; margin-block: 0 8px; margin-inline: 0 8px; }
 /* UsedByChip (133-169): 26 tall at least, 8 before its mark and 10 after
    its name, round at 13, the raised steel inside the steel line, the sub
    row's text at 12, lifting under the pointer. In use it is ember inside
@@ -772,7 +774,7 @@
     box-sizing: border-box;
     min-height: var(--dv-chip);
     margin: 0;
-    padding: calc(var(--dv-chiptop) - var(--Hairline)) 10px 0 8px;
+    padding-block: calc(var(--dv-chiptop) - var(--Hairline)) 0; padding-inline: 8px 10px;
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 13px;
     background: var(--SteelRaisedBrush) padding-box;
@@ -786,11 +788,19 @@
 .dv-chip:hover:not(:disabled) { background-color: var(--SteelLiftBrush); }
 .dv-chip.checked { border-color: var(--EmberBrush); background-color: var(--EmberBrush); color: var(--EmberInkBrush); font-weight: 600; }
 .dv-chip.checked:hover:not(:disabled) { border-color: var(--EmberLiftBrush); background-color: var(--EmberLiftBrush); }
+/* A chip of the card for several devices while some of them are on its
+   controller and some are not (3166-3175): an ember edge and the
+   text-safe ember for its words and its mark. A style's trigger outranks
+   its template's (WPF's value precedence), so the edge and the words
+   hold over the chip's own looks, and its fill still lifts under the
+   pointer and turns ember when the chip is turned on. */
+.dv-chip.partly,
+.dv-chip.partly.checked:hover:not(:disabled) { border-color: var(--EmberBrush); color: var(--EmberTextBrush); }
 .dv-chip:disabled { cursor: default; }
 .dv-chipicon { display: flex; flex: none; align-items: center; justify-content: center; width: var(--dv-typemark); height: var(--dv-typemark); margin-top: var(--dv-chipmark); }
 /* As a pill's mark (1264-1269). */
 .dv-chipicon.fills > svg { width: 100%; height: 100%; }
-.dv-chipname { margin-left: 6px; }
+.dv-chipname { margin-inline-start: 6px; }
 /* NewControllerChip (174-195): a dashed edge, 4 on and 3 off on a line of
    1 in the dash line, round at 13, a Rectangle's line inside its bounds,
    that fills with the raised steel under the pointer, and the words 11 in
@@ -840,3 +850,436 @@
     pointer-events: none;
 }
 .dv-chip:focus-visible::after { inset: calc(-2px - var(--Hairline)); }
+
+/* TestCard (1293-2357): a CardBorder, 12 over the card after it, its
+   parts one under the next with their margins added, as a StackPanel
+   stacks them (1295), where a block's margins would fold together: the
+   title's 4 and GamepadTest's 8 make 12 (1296, 1299). Its title
+   (1296-1298) is CardTitle at 15 on lines of 21.75, SemiBold in the
+   body face, 4 over what follows, put on its baseline as the page's
+   other set lines are (--dv-rise-title). */
+.dv-test.card-border { display: flex; flex-direction: column; margin: 0 0 12px; }
+.dv-test-title {
+    position: relative;
+    top: var(--dv-rise-title);
+    margin-bottom: 4px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: var(--dv-line-title);
+}
+/* DeviceLabel (556-561): 12, SemiBold, tertiary. */
+.dv-devlabel { color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; line-height: normal; }
+
+/* ActivityBar (App.xaml 1254-1275) in the cold blue: 6 tall, the field
+   fill inside a soft hairline, corners 3, the indicator 1 in with corners
+   2. The line and the indicator's margin are both a hairline. */
+.dv-activity {
+    position: relative;
+    box-sizing: border-box;
+    height: 6px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 3px;
+    background: var(--SteelFieldBrush);
+}
+.dv-activity-fill {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    bottom: 0;
+    width: calc(100% * var(--share, 0));
+    border-radius: 2px;
+    background: var(--ColdBrush);
+}
+
+/* GamepadTest (1299-1450): 8 over, 8 from the end, 4 under. The line of
+   the sticks and the triggers (FlexLinePanel, Gap 16, LineGap 14): each
+   part in the line's middle, the triggers 130 at the least and the rest
+   of the line, and a part alone on a line narrower than its basis as
+   wide as the line (Controls/FlexLinePanel.cs 14-24). */
+.dv-gamepad { margin-block: 8px 4px; margin-inline: 0 8px; }
+.dv-testline { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; }
+.dv-stick { flex: none; width: 84px; height: 84px; }
+.dv-stick > svg { display: block; }
+.dv-stick-ring { fill: var(--SteelGroundBrush); stroke: var(--SteelPillLineBrush); stroke-width: 1.5; }
+.dv-stick-marks { fill: none; stroke: var(--SteelLineSoftBrush); stroke-width: 1; }
+.dv-stick-line { stroke: var(--ColdBrush); stroke-width: 1.5; stroke-linecap: round; opacity: 0.6; }
+.dv-stick-dot { fill: var(--ColdBrush); }
+.dv-triggers { flex: 1 1 130px; min-width: 0; }
+.dv-trigger { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.dv-trigger + .dv-trigger { margin-top: 12px; }
+.dv-trigger-name { grid-area: 1 / 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-trigger-value {
+    grid-area: 1 / 2;
+    margin-inline-start: 8px;
+    color: var(--ColdBrush);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: normal;
+    text-align: end;
+}
+.dv-trigger-value.rest { color: var(--TextFillColorTertiaryBrush); }
+.dv-trigger > .dv-activity { grid-area: 2 / 1 / 3 / 3; margin-top: 6px; }
+/* PressedLine (1429-1449): a WrapPanel 14 under the line. Each part 6
+   from the next and 6 over the next line, the tail 6 over it alone. A
+   chip: 8 and 2 inside a cold muted hairline, corners 6, on the cold
+   tint, its name at 12 in cold. */
+.dv-pressed { display: flex; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.dv-pressed-lead { margin-block: 0 6px; margin-inline: 0 6px; }
+.dv-pressed-chips { display: flex; flex-wrap: wrap; align-self: stretch; min-width: 0; }
+.dv-pressed-chip {
+    margin-block: 0 6px; margin-inline: 0 6px;
+    padding: 2px 8px;
+    border: var(--Hairline) solid var(--ColdMutedBrush);
+    border-radius: 6px;
+    background: var(--ColdTintBrush);
+}
+.dv-pressed-word { color: var(--ColdBrush); font-size: 12px; line-height: normal; }
+.dv-pressed-none { margin-block: 0 6px; margin-inline: 0 6px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: normal; }
+.dv-pressed-tail { margin: 0 0 6px; }
+
+/* RawFullView (1454): 6 over it and 8 from the end, a StackPanel whose
+   parts keep their margins whole, so a part's 8 under it and the next
+   label's 8 over it make 16 (1520 and 127). RawSectionLabel (126-128):
+   DeviceSectionTitle, 13 SemiBold in the secondary color on lines of
+   18.85, 8 over and 6 under. A part in a StackPanel of its own stands 8
+   over the next. */
+.dv-raw { display: flex; flex-direction: column; margin-block: 6px 0; margin-inline: 0 8px; }
+.dv-rawlabel {
+    position: relative;
+    top: var(--dv-rise-small);
+    margin: 8px 0 6px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: var(--dv-line-small);
+}
+.dv-rawpart { display: flex; flex-direction: column; margin-bottom: 8px; }
+.dv-wrap { display: flex; flex-wrap: wrap; }
+/* A raw cell (RawCellBorder, RawCellBorderActive and RawCellLabel,
+   20-53): the field fill inside a hairline, the edge cold while its
+   button is held or its row is lit, and its words tertiary with tabular
+   figures, cold while held. */
+.dv-rawcell { box-sizing: border-box; border: var(--Hairline) solid var(--SteelLineBrush); background: var(--SteelFieldBrush); }
+.dv-rawcell.held, .dv-rawcell.lit { border-color: var(--ColdBrush); }
+.dv-cellword { color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; line-height: normal; }
+.dv-rawcell.held .dv-cellword { color: var(--ColdBrush); }
+/* A field (1462-1464, 2039-2040, 2164-2167): the field fill inside the
+   line, corners 6. The touchpads and the Falcon's square clip what they
+   hold to their bounds (ClipToBounds), square at the corners. */
+.dv-rawfield { box-sizing: border-box; border: var(--Hairline) solid var(--SteelLineBrush); border-radius: 6px; background: var(--SteelFieldBrush); }
+/* What they draw stands left to right in any language (1466, 2168, 2200). */
+.dv-falconbox { position: relative; width: 100px; height: 100px; clip-path: inset(0); direction: ltr; }
+.dv-touchbox { position: relative; height: 100px; margin-bottom: 8px; clip-path: inset(0); direction: ltr; }
+.dv-touchdot {
+    position: absolute;
+    inset-inline-start: calc(var(--x, 0) * (100% + 2 * var(--Hairline)) - 7px);
+    top: calc(var(--y, 0) * (100% + 2 * var(--Hairline)) - 7px);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+}
+/* Axes (1520-1585): 8 under the list, each row 1 over and under, the
+   names in one column 56 to 160 wide, the bar 4 from each side, the raw
+   value in a column of 52. */
+.dv-axes { display: grid; grid-template-columns: auto minmax(0, 1fr) 52px; align-items: center; row-gap: 2px; padding: 1px 0; margin-bottom: 8px; }
+.dv-axis { display: contents; }
+.dv-axisname {
+    min-width: 56px;
+    max-width: 160px;
+    overflow: hidden;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    line-height: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dv-axes .dv-activity { margin: 0 4px; }
+.dv-axisraw { color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; line-height: normal; text-align: end; }
+/* Buttons (1633-1700): round cells 24 across, 1 around each. */
+.dv-buttons { margin-bottom: 8px; }
+.dv-buttoncell { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 1px; border-radius: 12px; }
+/* Named rows (1711-1734, 2254-2277, 2293-2316): corners 4, 1 over and
+   under, 8 and 5 inside, the name at 12, cold while lit, the UID at 12 in
+   the tertiary color, 8 after it. A handheld's UID is 220 at the most. */
+.dv-namedrow { display: flex; align-items: center; margin: 1px 0; padding: 5px 8px; border-radius: 4px; }
+.dv-namedname {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 12px;
+    line-height: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dv-namedrow.lit .dv-namedname { color: var(--ColdBrush); }
+.dv-nameduid { flex: none; margin-inline-start: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; line-height: normal; }
+.dv-handheldrows .dv-nameduid { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-namednone { margin-bottom: 4px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: normal; }
+/* Consumer chips (1752-1760): corners 4, 2 around, 8 and 4 inside. */
+.dv-consumerchip { display: flex; align-items: center; justify-content: center; margin: 2px; padding: 4px 8px; border-radius: 4px; }
+/* Key depth chips (1785-1806): corners 4, 2 around, 6 and 4 inside, 84
+   wide at the least, the depth 4 after the name and the bar 3 under. A
+   DualShock 2 chip (1833-1853): 142 at the least, the name alone on its
+   line, the bar 2 under it and the depth 6 after the bar. The analog
+   keyboard's hint (1775-1777): 13, secondary, wrapping. */
+.dv-depthchip { margin: 2px; padding: 4px 6px; border-radius: 4px; min-width: 84px; }
+.dv-blisschip { margin: 2px; padding: 4px 6px; border-radius: 4px; min-width: 142px; }
+.dv-depthrow { display: flex; align-items: center; }
+.dv-depthname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-depthchip .dv-depthname { flex: 1 1 auto; min-width: 0; }
+.dv-depthtext { flex: none; margin-inline-start: 4px; color: var(--ColdBrush); font-size: 12px; font-variant-numeric: tabular-nums; line-height: normal; }
+.dv-depthchip > .dv-activity { margin-top: 3px; }
+.dv-blisschip > .dv-depthrow { margin-top: 2px; }
+.dv-blisschip .dv-activity { flex: 1 1 auto; }
+.dv-blisschip .dv-depthtext { margin-inline-start: 6px; }
+.dv-analoghint { color: var(--TextFillColorSecondaryBrush); font-size: 13px; line-height: normal; }
+/* The keyboard (1872-1909): the canvas of 556 by 136 at most its own
+   size, at the start, 8 over the next part. A key's edge and its label
+   are a raw cell's, the label at 8. */
+.dv-keyboard { display: block; width: min(100%, 556px); height: auto; aspect-ratio: 556 / 136; margin-bottom: 8px; }
+.dv-key > rect { fill: var(--SteelFieldBrush); stroke: var(--SteelLineBrush); stroke-width: 1; }
+.dv-key.held > rect { stroke: var(--ColdBrush); }
+.dv-key > text { fill: var(--TextFillColorTertiaryBrush); font: 8px var(--BodyFontFamily); font-variant-numeric: tabular-nums; }
+.dv-key.held > text { fill: var(--ColdBrush); }
+/* The mouse (1924-1941): its canvas, 211.67 by 302.33, shrunk to 280
+   tall at the most and to the readout's width, at the start, 8 over the
+   next part. */
+.dv-mouse { width: min(100%, 196.0321px); margin-bottom: 8px; }
+.dv-mouse > svg { display: block; width: 100%; height: auto; }
+.dv-mouse-glowcolor { flood-color: var(--ColdInputBrush); }
+/* A MIDI device's pictures (1961-1970): 230 tall and as wide as the
+   readout, 12 under the notes. */
+.dv-midi > .midi-view { width: 100%; height: 230px; }
+.dv-midi > .midi-view:not(:last-child) { margin-bottom: 12px; }
+/* The hats (1986-2033): 8 under the list, each 12 from the next. The
+   compass on the field fill inside the line, its middle in the line's
+   color, the hand 2.5 wide in cold with a round end. The name 6 after
+   it at 12 in the tertiary color. */
+.dv-povs { margin-bottom: 8px; }
+.dv-pov { display: flex; align-items: center; margin-inline-end: 12px; }
+.dv-pov > svg { display: block; flex: none; }
+.dv-pov-ring { fill: var(--SteelFieldBrush); stroke: var(--SteelLineBrush); stroke-width: 1; }
+.dv-pov-middle { fill: var(--SteelLineBrush); }
+.dv-pov-line { stroke: var(--ColdBrush); stroke-width: 2.5; }
+.dv-pov-end { fill: var(--ColdBrush); }
+.dv-povname { margin-inline-start: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; line-height: normal; }
+/* The motion sensors (2038-2156): 10 and 6 inside, 8 under, three equal
+   columns, each axis's letter at 12 in the tertiary color over its value
+   at 13 in cold with tabular figures, both centered. */
+.dv-xyz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px; padding: 6px 10px; }
+.dv-xyzname { color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: normal; text-align: center; }
+.dv-xyzvalue { color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; line-height: normal; text-align: center; }
+
+/* SDL Mapping (2359-2502): a CardBorder 12 over the card after it, its
+   parts one under the next with their margins added, as a StackPanel
+   stacks them, where a block's margins would fold together. Its title
+   is Test Inputs' at 15 on 21.75, 8 over what follows (2370-2372). */
+.dv-sdl.card-border { display: flex; flex-direction: column; margin: 0 0 12px; }
+.dv-sdl > .dv-test-title { margin-bottom: 8px; }
+/* A detail row (DockPanel, Margin 0,5): DetailKey (114-120), 96 wide and
+   12 before the value, in the tertiary text, wrapping, then DetailValue
+   (121-125), which takes the rest of the row, in the primary text,
+   wrapping, with tabular figures. From is in the text-safe ember while
+   the row is the user's own (2379-2389). */
+.dv-detail { display: flex; align-items: flex-start; margin: 5px 0; }
+.dv-detail-key { flex: none; width: 96px; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
+.dv-detail-value { flex: 1 1 auto; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.dv-detail-value.yours { color: var(--EmberTextBrush); }
+/* The card's lines of buttons (FlexLinePanel, Gap 8, LineGap 8, 10 over
+   them, 2396 and 2488): each DeviceButton (57-62), 36 tall at the least
+   with 14 at its sides and corners 8, in its line's middle. A button
+   alone on a line narrower than it takes the line's width
+   (Controls/FlexLinePanel.cs 14-24). */
+.dv-sdl-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.dv-sdl-line > .ui-button { min-width: 0; max-width: 100%; border-radius: 8px; }
+/* The note under Remove Mine and the result (2422-2429): DeviceSmall in
+   the secondary text, wrapping, 8 from the end, 10 and 8 under what
+   stands over them. */
+.dv-sdl-note { margin-block: 10px 0; margin-inline: 0 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+.dv-sdl-note.dv-sdl-result { margin-top: 8px; }
+/* What More holds (2435-2499): a StackPanel 4 over and under and 8 from
+   the end. The controller list stands at the left, 10 over the places'
+   head (2436-2439). */
+.dv-sdl-morestack { display: flex; flex-direction: column; margin-block: 4px 4px; margin-inline: 0 8px; }
+.dv-sdl-picker { align-self: flex-start; margin-bottom: 10px; }
+/* The places' head and each place (2440-2478): three columns of one
+   width. The head's keys are as wide as their words, each 12 before the
+   next column. The places stand 4 under the head, each 3 over and under,
+   what SDL's row says in WaitBrush where it differs from the input now. */
+.dv-sdl-places-head, .dv-sdl-place { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.dv-sdl-places-head > .dv-detail-key { width: auto; }
+.dv-sdl-places { display: flex; flex-direction: column; margin-top: 4px; }
+.dv-sdl-place { margin: 3px 0; }
+.dv-sdl-place > .differs { color: var(--WaitBrush); }
+/* The fields no control takes (2479-2482): DeviceSmall in the secondary
+   text, wrapping, 8 under the places. The row's label (2483-2485): a
+   DetailKey as wide as its words, 10 over it and 4 under it. */
+.dv-sdl-unused { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+.dv-detail-key.dv-sdl-rowlabel { width: auto; margin: 10px 0 4px; }
+
+/* SettingsCard (2508-2828): a CardBorder with Padding 20,14,12,10, 12
+   over the card after it, its parts one under the next with their
+   margins added (StackPanel, 2510). The kit's TextBox look holds under
+   pad-kit. */
+.dv-settings.card-border { display: flex; flex-direction: column; margin: 0 0 12px; padding-block: 14px 10px; padding-inline: 20px 12px; }
+/* Its head (2511-2527): a DockPanel 4 over the rows, the title docked at
+   the left and centered down it (CardTitle, ControllerIcons.xaml
+   221-226), Reset All docked right, 12 from it (App.xaml 741, 2515). */
+.dv-settings-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.dv-settings-head > .dv-test-title { min-width: 0; margin-bottom: 0; }
+.dv-settings-head > .reset-all { margin-inline-start: auto; }
+/* MouseDpiRows (2633-2647). The label is DeviceRowLabel (71-80): 14 on
+   20.3, wrapping, in the primary text, 12 before the box. The box is
+   DeviceNumberBox (81-89): WPF-UI's TextBox 60 wide and 34 tall at the
+   least, its digits at the right, Padding 8,0 and the text view's 2 at
+   each side, corners 8, 10 before the reset. The note under them is
+   DeviceSmall in the secondary text, wrapping, 8 over what follows. */
+.dv-settings-dpi { display: flex; flex-direction: column; }
+.dv-settings-label {
+    position: relative;
+    top: var(--dv-rise-name);
+    margin-inline-end: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    line-height: var(--dv-line-name);
+    overflow-wrap: break-word;
+}
+.pad-kit .text-box.dv-number { width: 60px; min-height: 34px; margin-inline-end: 10px; padding: 0 10px; border-radius: 8px; text-align: end; }
+.dv-settings-note { margin-bottom: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+/* A light gun's Calibrate (2724-2728): 36 tall at the least, 14 each side,
+   corners 6, 10 before the reset. */
+.ui-button.dv-gun-calibrate { min-height: 36px; margin-inline-end: 10px; padding: 0 14px; border-radius: 6px; }
+/* A switch row's switch, 10 before the reset (2690). */
+.pad-kit .switch-check-box.dv-settings-switch { margin-inline-end: 10px; }
+/* DeviceTools (DevicesPage.xaml 2751-2826): a row that wraps, its tools 8
+   apart either way, 8 over it and 4 under (FlexLinePanel Gap and LineGap).
+   A tool is a DeviceButton (57-62): the app's Button at least 36 tall, 14
+   each side, corners 8, centered on its line. */
+.dv-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.dv-tools[hidden] { display: none; }
+.ui-button.dv-device-button { min-height: 36px; padding: 0 14px; border-radius: 8px; align-self: center; }
+/* A Falcon's reach (2822-2825): 8 under the tools, the 4 under them and 4
+   more, and 4 over what follows, DeviceTools' own margin, in the secondary
+   color, wrapping. */
+.dv-falcon-reach { margin: 4px 0; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+
+/* DetailsCard (2863-3034): a FoldList with no gap under it (Gap="0") and
+   one FoldCard, the shared fold line (ControllerIcons.xaml 526). Open, a
+   StackPanel 4 under the line and 2 over the fold's foot (2877) stacks
+   the rows (.dv-detail), Force Raw Joystick Mode and the actions with
+   their margins added. */
+.fold-list.dv-details { --Gap: 0px; }
+.dv-details-stack { display: flex; flex-direction: column; margin: 4px 0 2px; }
+/* An Xbox Elite's note on its paddles (2890-2897): a DetailValue in the
+   tertiary text, 4 under the capabilities. */
+.dv-details-paddle { margin-top: 4px; color: var(--TextFillColorTertiaryBrush); }
+/* The controls by the names scripts use, under Test Inputs' More
+   (2350-2353): 13 in the secondary text, wrapping, 6 over it, 8 from the
+   end and 4 under it. */
+.dv-scriptnames { margin-block: 6px 4px; margin-inline: 0 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Script ID (2980-2998): the row's parts centered on Copy, which stands 12
+   after the ID, and the note at 13 in the secondary text, 12 after it. */
+.dv-detail.dv-detail-script { align-items: center; }
+.dv-detail-script > .ui-button { flex: none; margin-inline-start: 12px; border-radius: 8px; }
+.dv-script-note { margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); }
+.dv-script-note:empty { display: none; }
+/* Force Raw Joystick Mode (3004-3015): its SettingRow 6 under the rows,
+   the switch 10 before the reset. */
+.dv-details-raw { margin-top: 6px; }
+.pad-kit .switch-check-box.dv-details-switch { margin-inline-end: 10px; }
+/* The actions (FlexLinePanel, Gap 8, LineGap 8, 6 under what stands over
+   them, 3019): DeviceButton and DeviceRemoveButton (57-70), each 36 tall
+   at the least with 14 at its sides and corners 8, in its line's middle.
+   A button alone on a line narrower than it takes the line's width
+   (Controls/FlexLinePanel.cs 14-24). */
+.dv-details-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.dv-details-line > .ui-button { min-width: 0; max-width: 100%; border-radius: 8px; }
+
+/* The card for several devices (BatchCard, 3044-3045): a CardBorder with
+   no padding and no margin. Its stage (3047-3058) and its body (3096) are
+   the device's own card's (.dv-stage, .dv-stage-cool, .dv-idbody). */
+.dv-batch.card-border { margin: 0; padding: 0; }
+/* The tiles' cell (3061-3072) in the stage's middle, 64 square, each tile
+   in it moved by its X and Y and stacked by its Z (drawBatchStack). */
+.dv-batch-stack {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 50%;
+    width: 64px;
+    height: 64px;
+    margin-block: -32px 0; margin-inline: -32px 0;
+    isolation: isolate;
+    pointer-events: none;
+}
+/* A tile (3075-3090): corners 16, the field's fill inside the soft steel
+   line, its kind at 30 in its middle, tertiary. The front one is raised
+   steel inside the steel line, its kind primary. A Border's fill lies
+   inside its edge. */
+.dv-batch-tile {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 16px;
+    background: var(--SteelFieldBrush) padding-box;
+    color: var(--TextFillColorTertiaryBrush);
+}
+.dv-batch-tile.front { border-color: var(--SteelLineBrush); background-color: var(--SteelRaisedBrush); color: var(--TextFillColorPrimaryBrush); }
+/* The kinds (3103-3105): the board's small text, tertiary, wrapping. */
+.dv-batch-kinds { color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
+/* The first ones by name (3107-3132): 10 under the kinds, the ground's
+   fill inside the pane line, corners 10, 12 in at its sides and 8 over
+   and under. A StackPanel adds its items' margins, so the names stand in
+   a column whose margins do not collapse. */
+.dv-batch-names {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border: var(--Hairline) solid var(--SteelPaneLineBrush);
+    border-radius: 10px;
+    background: var(--SteelGroundBrush) padding-box;
+}
+/* A name (3113-3123): 2 over and under, its kind at 14 at the start of a
+   column of 22, tertiary, then the name at 13, secondary, cut with an
+   ellipsis, both in the line's middle. */
+.dv-batch-name { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; margin: 2px 0; }
+.dv-batch-name > .kind-icon { justify-self: start; color: var(--TextFillColorTertiaryBrush); }
+.dv-batch-nametext {
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    line-height: normal;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+/* How many more (3128-3130): 22 in and 2 under the names, 13, tertiary. */
+.dv-batch-more { margin-block: 2px 0; margin-inline: 22px 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: normal; }
+/* What can be done to all of them (3194-3196): 18 under Used By, a
+   hairline in the pane line over it and 16 between that and its buttons.
+   Hide from List and Show in List (3197-3217): WPF-UI's buttons the
+   width of the body, 34 tall at the least with WPF-UI's 11 at their
+   sides and 5 over and 6 under their words (wpfui Button.xaml 16 and
+   227), corners 8, 14, the eye 8 before the words, 8 over what
+   follows. */
+.dv-batch-actions {
+    display: flex;
+    flex-direction: column;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+}
+.dv-batch-actions > .ui-button { min-height: 34px; margin-bottom: 8px; padding: 5px 11px 6px; border-radius: 8px; font-size: 14px; }
+/* Copy Details and Remove Devices (FlexLinePanel, Gap 8, LineGap 8,
+   3222-3229): one line while both fit, each from its own width with what
+   the line has left shared between them, else one under the other, each
+   the line's width (Controls/FlexLinePanel.cs 14-24). DeviceButton and
+   DeviceRemoveButton (57-67): 36 tall at the least with 14 at their
+   sides, corners 8. */
+.dv-batch-line { display: flex; flex-wrap: wrap; gap: 8px; }
+.dv-batch-line > .ui-button { flex: 1 1 auto; min-width: 0; max-width: 100%; border-radius: 8px; }

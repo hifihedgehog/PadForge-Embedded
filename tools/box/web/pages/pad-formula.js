@@ -19,7 +19,7 @@
     "use strict";
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
-    var W = {
+    var W = BoxWords({
         ResetLabel_Formula: "Formula", // 5799
         Pad_Formula_TextBox_Tooltip: "Click chips below to build a formula, or drag chips into the box. a, b, c… stand for this row’s sources in order.", // 2473
         Pad_Formula_Insert: "Insert", // 2474
@@ -99,7 +99,7 @@
         Macro_Expression_Recipe_AButNotB_Tooltip: "Fire when a is active and b is not.", // 2623
         Macro_Expression_Recipe_AxisOverHalf: "Axis past 50%", // 2624
         Macro_Expression_Recipe_AxisOverHalf_Tooltip: "Fire when stick axis a is deflected more than 50% from rest." // 2625
-    };
+    });
 
     // The chips (PadPage.xaml 1856-1996), in their order. face is the
     // chip's words, or faceKey the key of its words. tag is the text it

@@ -26,13 +26,15 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key). Where a line names PadForge, the box's word takes its place.
-    var W = {
+    var W = BoxWords({
         Common_Start: "Start",                                          // 106
-        Common_Stopping: "Stopping…",                                   // 87
+        Common_Stopping: "Stopping\u2026",                                   // 87
         Common_MoreCount_Format: "+{0}",                                // 349
         Main_DeleteVC: "Delete virtual controller",                     // 179
         Main_AddController: "Add Controller",                           // 142
         Main_EngineStopped: "Engine stopped",                           // 186
+        Common_Enabled: "Enabled",                                      // 75
+        Dashboard_InputEngine: "Input Engine",                          // 353
         Home_Title: "Home",                                             // 332
         Home_Hero_Forging: "Games see every controller that is live.",  // 333
         Home_Hero_Idle: "The engine is on and no controller is live.",  // 334
@@ -50,11 +52,17 @@
         Home_Device_Sending: "Sending input now",                       // 350
         Home_Controllers: "Controllers",                                // 354
         Home_OpenExtras: "Open Extras",                                 // 363
+        Home_ExtrasInUse: "Extras in Use",                              // 355
+        Home_ExtraOn_Format: "On. {0}",                                 // 356
+        Home_MoreExtras: "{0} more in [Extras]. An extra is off until you turn it on.", // 362
         Home_Offer_Use: "Use It",                                       // 366
+        Home_RecordingWaiting_Review: "Review",                         // 1420
+        Review_Delete: "Delete",                                        // 1403
         Home_FirstRun_Title: "What should games see?",                  // 367
-        // 368 and 369 open with PadForge's name. The box stands in for it.
-        Home_FirstRun_Body: "The box turns this controller into the one your games expect. Pick one to begin. You can change it later with one click.",
-        Home_FirstRun_BodyNoDevice: "The box turns your controller into the one your games expect. Pick one to begin. You can change it later with one click.",
+        Home_FirstRun_Body: "PadForge turns this controller into the one your games expect. Pick one to begin. " +
+            "You can change it later with one click.",              // 368
+        Home_FirstRun_BodyNoDevice: "PadForge turns your controller into the one your games expect. Pick one to " +
+            "begin. You can change it later with one click.",       // 369
         Home_FirstRun_Kbm_Line: "Play keyboard and mouse games with a pad.", // 370
         Home_FirstRun_MoreTypes_Format: "More types: [{0}, {1}, {2} and {3}]", // 371
         Home_FirstRun_Mapped: "Buttons, sticks and triggers are mapped 1:1 as the controller is made.", // 372
@@ -78,15 +86,22 @@
         Mapping_NoDeviceMapped: "No device mapped",                     // 2828
         Extras_Title: "Extras",                                         // 438
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
-        Line: {                                                         // 150-153, 370
-            Xbox: "The layout most PC games expect.",
-            PlayStation: "For games with PlayStation prompts, touchpad and lightbar."
-        },
-        Type: {                                                         // 130-136
-            Xbox: "Xbox", PlayStation: "PlayStation", Nintendo: "Nintendo", Extended: "Extended",
-            KeyboardMouse: "Keyboard + Mouse", Midi: "MIDI", Vr: "VR"
-        }
-    };
+        AddController_Xbox_Line: "The layout most PC games expect.",    // 150
+        AddController_PlayStation_Line: "For games with PlayStation prompts, touchpad and lightbar.", // 151
+        ControllerType_Xbox: "Xbox",                                    // 130-136
+        ControllerType_PlayStation: "PlayStation",
+        ControllerType_Nintendo: "Nintendo",
+        ControllerType_Extended: "Extended",
+        ControllerType_KeyboardMouse: "Keyboard + Mouse",
+        ControllerType_MIDI: "MIDI",
+        ControllerType_VR: "VR"
+    });
+
+    // A VirtualControllerType's name in the interface's language
+    // (PadViewModel.cs 684-690).
+    var TYPE_NAMES = { Xbox: W.ControllerType_Xbox, PlayStation: W.ControllerType_PlayStation,
+        Nintendo: W.ControllerType_Nintendo, Extended: W.ControllerType_Extended,
+        KeyboardMouse: W.ControllerType_KeyboardMouse, Midi: W.ControllerType_MIDI, Vr: W.ControllerType_VR };
 
     // VirtualControllerType by name, and the shell's names for the icons.
     var TYPE_KEYS = { Xbox: "xbox", PlayStation: "playstation", Nintendo: "nintendo", Extended: "extended",
@@ -169,6 +184,40 @@
         return { lead: f.slice(0, at), number: number, tail: rate > 0 ? f.slice(at + 3) : "" };
     }
 
+    // Extras in Use (HomePage.xaml 1430-1575, DashboardViewModel.Home.cs
+    // 240-300): the extras of the box's Extras page that are on, in its
+    // catalog's order (extras.js EXTRAS), each with its live status, and
+    // how many are off. The page counts the extras its own Extras page
+    // offers, since the box leaves some of PadForge's fifteen out.
+    //
+    // The tiles of the seven extras the box's Extras page leaves out are left
+    // out here too, for the same reasons. Game Mods (1498-1503) under the
+    // rule that a feature that needs a game or the PC stays
+    // off the page.
+    // The Crosshair (1526-1530) and the Magnifier (1531-1536) under
+    // the same rule, since both sit over the PC's screen (PadForge's Crosshair and
+    // Magnifier). The Overlays (1504-1508), the Touchpad
+    // Overlay (1509-1514), the Touch Controller (1515-1520) and the Screen
+    // Overlay (1521-1525) under the rule that what draws
+    // over the game on the PC's screen stays off the headless box.
+    // extras.js draws none of the
+    // seven.
+    function extrasOf(engine) {
+        var catalog = S.extrasOffered ? S.extrasOffered() : [];
+        var on = catalog.filter(function (x) { return engine[x.on] === true; });
+        return {
+            live: engine.IsEngineOn === true,
+            rest: catalog.length - on.length,
+            on: on.map(function (x) {
+                var status = x.statusOf ? x.statusOf(engine) : engine[x.status];
+                return {
+                    key: x.key, symbol: x.symbol, title: x.title, line: x.line, action: x.action || "",
+                    status: status == null ? "" : String(status)
+                };
+            })
+        };
+    }
+
     // The state, read from the graph.
 
     function fromModel(root) {
@@ -184,6 +233,7 @@
         return {
             can: true,
             engineObj: engine,
+            extras: extrasOf(engine),
             engine: {
                 key: key,
                 status: engine.EngineStatus || "",
@@ -200,6 +250,9 @@
             homeCards: engine.HomeCards == null ? HOME_CARDS.Auto : engine.HomeCards,
             offer: engine.HasHomeOffer ? { guid: engine.HomeOfferGuid, lead: engine.HomeOfferLead || "",
                 name: engine.HomeOfferName || "", tail: engine.HomeOfferTail || "" } : null,
+            // The waiting recording (RecordingWaitingCard.xaml 17-43), shown
+            // while HasWaitingRecording.
+            waiting: engine.HasWaitingRecording ? { text: engine.WaitingRecordingText || "" } : null,
             first: firstRunView(key, engine.FirstRunDeviceGuid, engine.FirstRunDeviceName, firstRow)
         };
     }
@@ -240,11 +293,14 @@
         };
     }
 
-    // The 2D/3D choice of the pad page, one for every picture, as PadForge
-    // keeps one Use2DControllerView (PicturesAreStills, InputService.cs
-    // 4346-4350; pages/pad-mappings.js, its mode).
+    // The 2D/3D choice of the pad page, one for every picture: PadForge's
+    // one Use2DControllerView (PicturesAreStills, InputService.cs
+    // 4346-4350), Main.Settings in the box's graph (pages/pad-mappings.js,
+    // mode). PadForge starts in 3D (SettingsViewModel.cs 2373).
     function pictureMode() {
-        try { return localStorage.getItem("padforge.mode") === "2d" ? "2d" : "3d"; } catch (e) { return "3d"; }
+        var root = window.padforge && padforge.model && padforge.model.root ? padforge.model.root() : null;
+        var s = root && root.Main && root.Main.Settings;
+        return s && typeof s === "object" && s.Use2DControllerView === true ? "2d" : "3d";
     }
 
     // The art a card's picture is drawn from, by the slot's pad as
@@ -255,20 +311,23 @@
     // oldest where the preset has no art of its own. A Nintendo and an
     // Extended controller have one only with art of their own
     // (HasDedicatedArt), and the other types none, so the card shows the
-    // type's symbol. The 2D art is the folder PathFor draws from (34-48) and
-    // the model the family StillFor draws (141-146), both by
+    // type's symbol. The 2D art is the box's own, made by PadForge's lines in
+    // the finish the pad's store names (PathFor, 34-48, LiveArt.From), and
+    // comes as the summary's LiveArt. The box draws no model, so it makes the
+    // art in either view, and the card has it where the browser draws no
+    // model. The model is the family StillFor draws (141-146), by
     // ResolveAssetFolders (HMaestroProfileCatalog.cs 900-983, ported as
-    // BoxModel3D.assetFolders). A model goes by its bundle's name, the
-    // family in lower case (viewer3d.js, bundleKey). The box cannot draw
-    // PadForge's own pictures, so the page draws the art itself. While the
-    // slot's pad has not come, the picture waits.
+    // BoxModel3D.assetFolders), in the finish the pad's store names for it
+    // (GetModelAppearance, 4386), whose bundle viewer3d.js names
+    // (colorwayKey). While the slot's pad has not come, the picture waits.
     function artOf(s, pad) {
         var type = typeName(pad ? pad.OutputType : s.OutputType);
         if (type !== "Xbox" && type !== "PlayStation" && type !== "Nintendo" && type !== "Extended") return null;
         if (!pad) return { pending: true };
         var folders = BoxModel3D.assetFolders(pad.ProfileId, type);
         if ((type === "Nintendo" || type === "Extended") && !folders.dedicated) return null;
-        return { layout: folders.name2D, model: folders.name3D.toLowerCase(), mode: pictureMode() };
+        return { flat: s.LiveArt && Array.isArray(s.LiveArt.Layers) ? s.LiveArt.$id : null, model: folders.name3D,
+            appearances: pad.Model3DAppearances, mode: pictureMode() };
     }
 
     // PadViewModel.MappedDeviceInfo (PadViewModel.cs 1225-1402).
@@ -338,6 +397,12 @@
         S.go("#/pad/" + (slot.pad + 1), fromKey);
     }
 
+    // A line PadForge speaks as its text changes (Common/LiveText.cs).
+    function polite(line) {
+        line.setAttribute("aria-live", "polite");
+        return line;
+    }
+
     // The page.
 
     var page = { root: null, view: null, shown: "", runPast: false, drag: null, hover: null };
@@ -348,20 +413,24 @@
     }
 
     // The page draws again when anything it shows changes, except the
-    // polling rate, which changes every second and is set in place.
+    // polling rate, which changes every second and is set in place. The
+    // parts whose own words and state did not change keep their nodes
+    // (draw).
     function refresh() {
         if (!page.root) return;
         var view = current();
         page.view = view;
         var key = JSON.stringify(view, function (k, v) { return k === "engineObj" || k === "rate" ? undefined : v; });
-        if (key === page.shown && !page.dirty) {
+        if (key === page.shown && !page.dirty && !page.whole) {
             if (view && page.rateEl) setRate(page.rateEl, view.engine.rate);
             return;
         }
         if (page.drag) { page.pending = true; return; }
         page.shown = key;
+        var whole = page.whole;
         page.dirty = false;
-        draw(view);
+        page.whole = false;
+        draw(view, whole);
     }
 
     function setRate(el, rate) {
@@ -372,22 +441,72 @@
         el.appendChild(document.createTextNode(runs.tail));
     }
 
-    function draw(view) {
-        var root = page.root;
+    // Home's parts: the engine card, the offer, the waiting recording, the
+    // heading with the Cards choice, each controller's card (fillCards) and
+    // the extras. A part that did not change keeps its nodes. A part whose
+    // words or state changed is drawn again, and its nodes take the new
+    // words and state in place (morph), so a press, the pointer's hover and
+    // the focus on one of its controls go on through a change of that part
+    // as of any other. PadForge's Home binds each control, so a change sets
+    // the bound value and leaves the control (HomePage.xaml).
+    // Everything is drawn anew when the page shows again, since its
+    // pictures go while it is hidden, when the graph is a new one, whose
+    // objects the handlers act on, and when the page turns from the first
+    // page to the cards or back.
+    function draw(view, whole) {
+        var root = page.root, parts = page.parts;
         drawGen++;
-        root.textContent = "";
-        page.rateEl = null;
-        page.grid = null;
+        var shape = !view ? "none" : view.slots.length ? "home" : "first";
+        var engineObj = view ? view.engineObj : null;
+        if (whole || !parts || parts.shape !== shape || parts.engineObj !== engineObj) {
+            root.textContent = "";
+            parts = page.parts = { shape: shape, engineObj: engineObj, regions: {}, cards: { d: {}, c: {} }, column: null, add: null };
+            page.rateEl = null;
+            page.grid = null;
+        }
+        var made = [];
         if (!view) {
             // No state yet: the page's frame and title (575-581).
-            var column = h("div", "page-column wide");
-            column.appendChild(h("h1", "page-title home-title", W.Home_Title));
-            root.appendChild(column);
+            if (!parts.column) {
+                parts.column = h("div", "page-column wide");
+                parts.column.appendChild(h("h1", "page-title home-title", W.Home_Title));
+            }
+            place(root, [parts.column]);
+        } else if (shape === "first") {
+            place(root, part(parts, made, "first", JSON.stringify([view.first, view.can]), function () { return [drawFirstRun(view)]; }));
         } else {
-            root.appendChild(view.slots.length ? drawHome(view) : drawFirstRun(view));
-            UI.upgrade(root);
-            if (view.slots.length) fitCards(view);
+            // HomeContent (575 on).
+            if (!parts.column) {
+                parts.column = h("div", "page-column wide home-content");
+                parts.title = h("h1", "page-title home-title", W.Home_Title);
+                parts.grid = h("div", "home-cards");
+                parts.grid.setAttribute("role", "list");
+                parts.grid.setAttribute("aria-label", W.Home_Controllers);   // 881
+            }
+            page.grid = parts.grid;
+            var nodes = [parts.title];
+            var engineKey = JSON.stringify([view.engine, view.can], function (k, v) { return k === "rate" ? undefined : v; });
+            var engineCard = part(parts, made, "engine", engineKey, function () { return [drawEngine(view)]; });
+            page.rateEl = engineCard[0].querySelector(".home-stat-value.rate");
+            setRate(page.rateEl, view.engine.rate);
+            nodes = nodes.concat(engineCard);
+            // A band that comes while Home shows is spoken as it comes, since
+            // a line put on the page with its words in it is not (S.say).
+            if (view.offer && !parts.regions.offer && parts.drawn) S.say(view.offer.lead + view.offer.name + view.offer.tail);
+            if (view.waiting && !parts.regions.waiting && parts.drawn) S.say(view.waiting.text);
+            if (view.offer) nodes = nodes.concat(part(parts, made, "offer", JSON.stringify(view.offer), function () { return [drawOffer(view)]; }));
+            else delete parts.regions.offer;
+            if (view.waiting) nodes = nodes.concat(part(parts, made, "waiting", JSON.stringify(view.waiting), function () { return [drawWaiting(view)]; }));
+            else delete parts.regions.waiting;
+            parts.drawn = true;
+            nodes = nodes.concat(part(parts, made, "head", JSON.stringify([view.engine.count, view.homeCards, view.can]), function () { return [drawHead(view)]; }));
+            nodes.push(parts.grid);
+            nodes = nodes.concat(part(parts, made, "extras", JSON.stringify(view.extras), function () { return drawExtras(view); }));
+            place(parts.column, nodes);
+            place(root, [parts.column]);
         }
+        made.forEach(function (n) { UI.upgrade(n); });
+        if (view && view.slots.length) fitCards(view);
         sweepPictures(false);
         // A model made while its card was being built had no room to
         // measure. Its card stands on the page now. A picture whose room
@@ -397,7 +516,119 @@
         });
     }
 
-    // FirstRunPanel (475-573).
+    // One of Home's parts: its nodes as they were drawn while key, what it
+    // shows, stays the same. Else build draws it anew, and the nodes on the
+    // page take what the new ones show where each is the same element
+    // (morph), or else the new ones take their place. Either way they go in
+    // made, the nodes to upgrade.
+    function part(parts, made, name, key, build) {
+        var p = parts.regions[name];
+        if (p && p.key === key) return p.nodes;
+        var drawn = build();
+        if (p && p.nodes.length === drawn.length && p.nodes.every(function (n, i) { return sameElement(n, drawn[i]); })) {
+            p.nodes.forEach(function (n, i) { morph(n, drawn[i]); });
+            p.key = key;
+        } else {
+            p = parts.regions[name] = { key: key, nodes: drawn };
+        }
+        made.push.apply(made, p.nodes);
+        return p.nodes;
+    }
+
+    // Puts nodes in parent in that order. What is no longer there goes
+    // first, so a node that stays is never taken out and put back, which
+    // would drop a press, the hover and the focus on it.
+    function place(parent, nodes) {
+        Array.prototype.slice.call(parent.childNodes).forEach(function (n) {
+            if (nodes.indexOf(n) < 0) parent.removeChild(n);
+        });
+        nodes.forEach(function (n, i) {
+            if (parent.childNodes[i] !== n) parent.insertBefore(n, parent.childNodes[i] || null);
+        });
+    }
+
+    // What tells two of Home's elements apart past their tag: a card's
+    // controller and a tile's extra, which their handlers act on, and the
+    // element's part, its first class past the shared looks of the shell's
+    // controls. Two elements that agree on these are one element drawn
+    // again.
+    var IDENTITY = ["data-pad", "data-key"];
+    var SHARED_LOOKS = { "ui-button": true, "state-pill": true, "card-border": true };
+    // The classes the page sets on a drawn element, which a new drawing
+    // does not carry: the preset's slide (slide).
+    var OWN_CLASSES = ["sliding", "slide-ltr", "slide-rtl"];
+
+    function partOf(el) {
+        var list = el.classList;
+        for (var i = 0; list && i < list.length; i++) if (!SHARED_LOOKS[list[i]]) return list[i];
+        return "";
+    }
+
+    function sameElement(a, b) {
+        if (a.nodeType !== b.nodeType) return false;
+        if (a.nodeType !== 1) return true;
+        if (a.namespaceURI !== b.namespaceURI || a.tagName !== b.tagName) return false;
+        for (var i = 0; i < IDENTITY.length; i++) if (a.getAttribute(IDENTITY[i]) !== b.getAttribute(IDENTITY[i])) return false;
+        return partOf(a) === partOf(b);
+    }
+
+    // Makes old, on the page, show what neu, the same element drawn anew,
+    // shows: old's attributes and text become neu's, each child of neu that
+    // is the same element as one of old's, in order, sets that one in
+    // place, and the others take the places of old's. PadForge's bindings
+    // set a changed value on the control that shows it and leave the
+    // control where it is (HomePage.xaml). A picture's box takes neu's
+    // children as they are, since a picture is one element that goes to
+    // its card's box when the card is drawn (stage) and draws itself.
+    function morph(old, neu) {
+        if (old.nodeType !== 1) {
+            if (old.nodeValue !== neu.nodeValue) old.nodeValue = neu.nodeValue;
+            return;
+        }
+        var own = OWN_CLASSES.filter(function (c) { return old.classList.contains(c); });
+        copyAttributes(old, neu);
+        own.forEach(function (c) { old.classList.add(c); });
+        ["boxDevice", "boxStage"].forEach(function (k) {
+            if (k in neu) old[k] = neu[k];
+            else delete old[k];
+        });
+        var kids = Array.prototype.slice.call(neu.childNodes);
+        if (old.classList.contains("home-picture")) {
+            place(old, kids);
+            return;
+        }
+        var olds = Array.prototype.slice.call(old.childNodes), at = 0, keep = [];
+        kids.forEach(function (k) {
+            for (var j = at; j < olds.length; j++) {
+                if (sameElement(olds[j], k)) {
+                    morph(olds[j], k);
+                    keep.push(olds[j]);
+                    at = j + 1;
+                    return;
+                }
+            }
+            keep.push(k);
+        });
+        place(old, keep);
+    }
+
+    // A control's upgrade marks it done (data-ui-done, controls.js), which
+    // a new drawing does not carry, so that mark stays.
+    function copyAttributes(old, neu) {
+        var i, a;
+        for (i = old.attributes.length - 1; i >= 0; i--) {
+            a = old.attributes[i];
+            if (a.name === "data-ui-done") continue;
+            if (!neu.hasAttributeNS(a.namespaceURI, a.localName)) old.removeAttributeNS(a.namespaceURI, a.localName);
+        }
+        for (i = 0; i < neu.attributes.length; i++) {
+            a = neu.attributes[i];
+            if (old.getAttributeNS(a.namespaceURI, a.localName) !== a.value) old.setAttributeNS(a.namespaceURI, a.name, a.value);
+        }
+    }
+
+    // FirstRunPanel (475-573). The handlers read the page's view when they
+    // run, since a part outlives the view it was drawn from.
     function drawFirstRun(view) {
         var f = view.first;
         var panel = h("div", "home-first");
@@ -406,7 +637,7 @@
         tile.appendChild(line("devices", 24, 1.6));
         card.appendChild(tile);
         var text = h("div", "home-first-text");
-        text.appendChild(h("div", "home-first-title", f.title));
+        polite(text.appendChild(h("div", "home-first-title", f.title)));   // 505
         if (f.showsDevice && f.line) text.appendChild(h("div", "home-first-line", f.line));
         if (f.showsNoDevice) text.appendChild(h("div", "home-first-none", W.Home_FirstRun_NoDeviceLine));
         card.appendChild(text);
@@ -415,7 +646,7 @@
             // Start only ever starts (HomePage.xaml.cs 134-138).
             var start = button("quiet home-first-start", W.Common_Start);
             start.title = W.Dashboard_EngineFlame_Stopped;
-            start.addEventListener("click", function () { if (view.first.stopped) send(view, "EngineToggleRequested", null); });
+            start.addEventListener("click", function () { if (page.view && page.view.first.stopped) send(page.view, "EngineToggleRequested", null); });
             card.appendChild(start);
         }
         panel.appendChild(card);
@@ -425,31 +656,34 @@
         // ControllerTypeChoice.FirstRunSet: Xbox, PlayStation and
         // Keyboard + Mouse.
         var types = h("div", "home-first-types");
-        [["Xbox", W.Line.Xbox], ["PlayStation", W.Line.PlayStation], ["KeyboardMouse", W.Home_FirstRun_Kbm_Line]].forEach(function (t) {
+        [["Xbox", W.AddController_Xbox_Line], ["PlayStation", W.AddController_PlayStation_Line], ["KeyboardMouse", W.Home_FirstRun_Kbm_Line]].forEach(function (t) {
             var b = h("button", "type-tile available");
             b.type = "button";
             var icon = h("div", "tile-icon");
             icon.appendChild(Icons.type(TYPE_KEYS[t[0]], 30));
             b.appendChild(icon);
-            b.appendChild(h("div", "tile-name", W.Type[t[0]]));
+            b.appendChild(h("div", "tile-name", TYPE_NAMES[t[0]]));
             b.appendChild(h("div", "tile-line", t[1]));
+            b.setAttribute("aria-label", TYPE_NAMES[t[0]]);   // 440-441
+            b.setAttribute("aria-description", t[1]);
+            // FirstRunTile_Click (HomePage.xaml.cs 119-123) raises
             // FirstRunTypeChosen (MainWindow.xaml.cs 2416): the controller
             // is made with the first page's device.
             b.addEventListener("click", function () {
-                call("CreateController", { Type: t[0], Device: firstDevice(view) });
+                call("CreateController", { Type: t[0], Device: firstDevice(page.view) });
             });
             types.appendChild(b);
         });
         panel.appendChild(types);
 
-        var moreFormat = fmt(W.Home_FirstRun_MoreTypes_Format, W.Type.Nintendo, W.Type.Extended, W.Type.Midi, W.Type.Vr);
+        var moreFormat = fmt(W.Home_FirstRun_MoreTypes_Format, TYPE_NAMES.Nintendo, TYPE_NAMES.Extended, TYPE_NAMES.Midi, TYPE_NAMES.Vr);
         var more = h("div", "home-first-more");
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 0)));
         var link = h("button", "home-link", bracketPart(moreFormat, 1));
         link.type = "button";
         // FirstRunMoreTypesRequested (2417): Add a Controller for the first
         // page's device.
-        link.addEventListener("click", function () { S.openAddController(link, firstDevice(view)); });
+        link.addEventListener("click", function () { S.openAddController(link, firstDevice(page.view)); });
         more.appendChild(link);
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 2)));
         panel.appendChild(more);
@@ -471,14 +705,8 @@
         return panel;
     }
 
-    // HomeContent (575 on).
-    function drawHome(view) {
-        var column = h("div", "page-column wide home-content");
-        column.appendChild(h("h1", "page-title home-title", W.Home_Title));
-        column.appendChild(drawEngine(view));
-        if (view.offer) column.appendChild(drawOffer(view));
-
-        // The heading and the size of the cards (841-879).
+    // The heading and the size of the cards (841-879).
+    function drawHead(view) {
         var head = h("div", "home-heading");
         var title = h("div", "home-heading-title");
         title.appendChild(h("h2", "home-section-title", W.Home_Controllers));
@@ -497,30 +725,94 @@
                 seg.setAttribute("aria-checked", String(view.homeCards === c[0]));
                 if (c[0] === HOME_CARDS.Auto) seg.title = W.Home_Cards_Auto_Tooltip;
                 seg.addEventListener("click", function () {
-                    if (view.engineObj) padforge.model.set(view.engineObj, "HomeCards", c[0]);
+                    var now = page.view;
+                    if (now && now.engineObj) padforge.model.set(now.engineObj, "HomeCards", c[0]);
                 });
                 track.appendChild(seg);
             });
             choice.appendChild(track);
             head.appendChild(choice);
         }
-        column.appendChild(head);
+        return head;
+    }
 
-        var grid = h("div", "home-cards");
-        grid.setAttribute("role", "list");
-        column.appendChild(grid);
-        page.grid = grid;
-
-        // Extras (1446-1575), with no extra on: the heading, the intro line
-        // and Open Extras.
+    // Extras (1430-1575): the extras in use, each as a tile that opens
+    // it, and the line that counts the others, or, with none on, the
+    // heading, the intro line and Open Extras (OpenExtras_Click,
+    // HomePage.xaml.cs 158).
+    function drawExtras(view) {
+        var ex = view.extras, inUse = !!(ex && ex.on.length), nodes = [];
         var extras = h("div", "home-extras-head");
-        extras.appendChild(h("h2", "home-section-title", W.Extras_Title));
-        column.appendChild(extras);
-        column.appendChild(h("div", "home-extras-intro", W.Extras_Subtitle));
-        var open = button("home-extras-open", W.Home_OpenExtras);
-        open.addEventListener("click", function () { S.go("#/extras"); });
-        column.appendChild(open);
-        return column;
+        extras.appendChild(h("h2", "home-section-title", inUse ? W.Home_ExtrasInUse : W.Extras_Title));
+        nodes.push(extras);
+        if (inUse) {
+            var tiles = h("div", "home-extra-tiles");
+            ex.on.forEach(function (x) { tiles.appendChild(homeTile(x, ex.live)); });
+            nodes.push(tiles);
+            if (ex.rest > 0) nodes.push(restLine(ex.rest));
+        } else {
+            nodes.push(h("div", "home-extras-intro", W.Extras_Subtitle));
+            var open = button("home-extras-open", W.Home_OpenExtras);
+            open.addEventListener("click", function () { S.go("#/extras"); });
+            nodes.push(open);
+        }
+        return nodes;
+    }
+
+    // HomeExtraTile (ControllerIcons.xaml 1320-1418): a card whose face
+    // opens the extra (ExtraInUse_OpenRequested, HomePage.xaml.cs 152): its
+    // glyph on a 40 square, its name, and its live status, or "On." and its
+    // line while it reports none, with its action at the end. The card turns
+    // steel while the engine is not live (Heat.IsLive).
+    function homeTile(x, live) {
+        var t = h("div", "card-border home-extra-tile" + (live ? " lit" : ""));
+        t.setAttribute("data-key", x.key);
+        var face = h("button", "home-extra-open");
+        face.type = "button";
+        face.setAttribute("aria-label", x.title);
+        if (x.status) face.setAttribute("aria-description", x.status);
+        var square = h("div", "home-extra-square");
+        square.setAttribute("aria-hidden", "true");
+        square.appendChild(window.BoxIcons.shape(window.BoxSymbols.regular[x.symbol], 18));
+        face.appendChild(square);
+        var words = h("div", "home-extra-words");
+        words.appendChild(h("div", "home-extra-title", x.title));
+        if (x.status) words.appendChild(h("div", "home-extra-status", x.status));
+        else words.appendChild(h("div", "home-extra-online", W.Home_ExtraOn_Format.replace("{0}", x.line)));
+        face.appendChild(words);
+        face.addEventListener("click", function () { openExtra(x.key); });
+        t.appendChild(face);
+        if (x.action) {
+            var act = button("home-extra-action", x.action);
+            act.addEventListener("click", function () { openExtra(x.key); });
+            t.appendChild(act);
+        }
+        return t;
+    }
+
+    function openExtra(key) {
+        S.extrasOpenKey = key;
+        S.go("#/extras");
+    }
+
+    // The line under the tiles (1557-1564): Home_MoreExtras with the count
+    // of extras off, its bracketed word a link that opens Extras
+    // (ExtrasRestLead, ExtrasRestLink and ExtrasRestTail).
+    function restLine(n) {
+        var text = W.Home_MoreExtras.replace("{0}", String(n));
+        var a = text.indexOf("["), b = a < 0 ? -1 : text.indexOf("]", a);
+        var line = h("div", "home-extras-line");
+        if (b < 0) {
+            line.textContent = text;
+            return line;
+        }
+        line.appendChild(document.createTextNode(text.slice(0, a)));
+        var link = h("button", "home-extras-link", text.slice(a + 1, b));
+        link.type = "button";
+        link.addEventListener("click", function () { S.go("#/extras"); });
+        line.appendChild(link);
+        line.appendChild(document.createTextNode(text.slice(b + 1)));
+        return line;
     }
 
     // EngineCard (591-805).
@@ -536,16 +828,20 @@
             flame.type = "button";
             flame.title = e.key === "Running" ? W.Dashboard_EngineFlame_Running : e.key === "Idle" ? W.Dashboard_EngineFlame_Idle
                 : e.key === "Stopping" ? W.Common_Stopping : W.Dashboard_EngineFlame_Stopped;
-            flame.addEventListener("click", function () { send(view, "EngineToggleRequested", null); });
+            flame.addEventListener("click", function () { send(page.view, "EngineToggleRequested", null); });
         }
-        flame.setAttribute("aria-label", e.status);
+        // EngineFlame (651-656): the button's name, and whether the engine
+        // is on, idle and stopping included (IsEngineOn,
+        // DashboardViewModel.cs 208-211).
+        flame.setAttribute("aria-label", W.Dashboard_InputEngine);
+        if (view.can) flame.setAttribute("aria-pressed", String(state !== "stopped"));
         var f = Icons.flame(29, state === "running" ? "lit" : state === "idle" || state === "stopping" ? "cooling" : "cold", 1.6);
         if (state === "stopping") f.classList.add("flash");
         flame.appendChild(f);
         row.appendChild(flame);
 
         var text = h("div", "home-engine-text");
-        text.appendChild(h("div", "home-engine-status", e.status));
+        polite(text.appendChild(h("div", "home-engine-status", e.status)));   // 749
         if (e.hero) text.appendChild(h("div", "home-engine-hero", e.hero));
         row.appendChild(text);
 
@@ -578,7 +874,7 @@
         var o = view.offer;
         var bar = h("div", "home-offer");
         bar.appendChild(line("devices", 20, 1.7));
-        var text = h("div", "home-offer-line");
+        var text = polite(h("div", "home-offer-line"));   // 814
         text.appendChild(document.createTextNode(o.lead));
         text.appendChild(h("b", null, o.name));
         text.appendChild(document.createTextNode(o.tail));
@@ -588,13 +884,37 @@
         // 2415): Add a Controller for the device the offer names while it
         // makes one, with the button taking the focus back.
         use.addEventListener("click", function () {
-            var dash = view.engineObj;
+            var dash = page.view && page.view.engineObj;
             if (dash && dash.HasHomeOffer) S.openAddController(use, dash.HomeOfferGuid);
         });
         bar.appendChild(use);
         var dismiss = button("quiet", W.Pad_AssignOffer_Dismiss);
-        dismiss.addEventListener("click", function () { send(view, "DismissHomeOfferCommand", null); });
+        dismiss.addEventListener("click", function () { send(page.view, "DismissHomeOfferCommand", null); });
         bar.appendChild(dismiss);
+        return bar;
+    }
+
+    // The waiting recording (HomePage.xaml 835, RecordingWaitingCard.xaml
+    // 17-43): the offer's band with the recorder's dot, the line and Review
+    // and Delete. Review opens Read Your Recording and Delete deletes the
+    // recording (RecordingWaitingCard.xaml.cs 22-28, MainWindow.ProblemRecording.cs
+    // 104-115). The box runs the card's own handlers.
+    function drawWaiting(view) {
+        var bar = h("div", "home-offer home-waiting");
+        var dot = h("span", "home-waiting-dot");
+        dot.setAttribute("aria-hidden", "true");
+        bar.appendChild(dot);
+        var text = h("div", "home-offer-line", view.waiting.text);
+        polite(text);
+        bar.appendChild(text);
+        var buttons = h("div", "home-offer-buttons");
+        var review = button("ember-primary", W.Home_RecordingWaiting_Review);
+        review.addEventListener("click", function () { send(page.view, "RecordingReview_Click", null); });
+        buttons.appendChild(review);
+        var del = button("quiet", W.Review_Delete);
+        del.addEventListener("click", function () { send(page.view, "RecordingDelete_Click", null); });
+        buttons.appendChild(del);
+        bar.appendChild(buttons);
         return bar;
     }
 
@@ -606,6 +926,14 @@
         return JSON.stringify([view.slots.map(function (s) { return [s.pad, s.mapped, s.hint]; }), view.homeCards, view.showAdd]);
     }
 
+    // Under Auto the cards are detailed until detailed cards run past the
+    // window, then compact while detailed ones would (ReadCardsFit,
+    // HomePage.Cards.cs 148-174). Detailed cards are measured where they
+    // stand. While the cards are compact, detailed ones are measured off
+    // the page (detailedHeight), so the cards on the page stay. Once
+    // detailed cards ran past at a size of the page and a version of the
+    // cards, they still do until one of them changes, so a measurement a
+    // pixel off cannot switch the cards back and forth (46-51).
     function fitCards(view) {
         var grid = page.grid, root = page.root;
         if (!grid) return;
@@ -614,39 +942,174 @@
             fillCards(view, choice === HOME_CARDS.Compact);
             return;
         }
-        // Once detailed cards ran past at a size of the page and a version
-        // of the cards, they still do until one of them changes, so a
-        // measurement a pixel off cannot switch the cards back and forth
-        // (Cards.cs 46-51, 157-166).
         var now = root.offsetWidth + "x" + root.offsetHeight + "|" + cardsVersion(view);
-        var runPast = page.ranPastAt === now;
-        if (!runPast) {
+        if (!page.runPast) {
             fillCards(view, false);
-            // RunPast (HomeCardSizes): the grid's top on the page plus its
-            // detailed height, against the height the window shows.
-            var top = grid.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
-            runPast = top + grid.offsetHeight > root.clientHeight + 0.5;
-            if (runPast) page.ranPastAt = now;
+            if (!runsPast(grid.offsetHeight)) return;
+            page.ranPastAt = now;
+            page.runPast = true;
+            fillCards(view, true);
+            return;
         }
-        page.runPast = runPast;
-        if (runPast) fillCards(view, true);
+        fillCards(view, true);
+        if (now === page.ranPastAt || runsPast(grid.offsetHeight) || runsPast(detailedHeight(view))) return;
+        page.runPast = false;
+        fillCards(view, false);
+    }
+
+    // RunPast (HomeCardSizes, DashboardViewModel.Cards.cs 25-26): the
+    // grid's top on the page plus a height of the grid, against the height
+    // the window shows.
+    function runsPast(height) {
+        var grid = page.grid, root = page.root;
+        var top = grid.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+        return top + height > root.clientHeight + 0.5;
+    }
+
+    // DetailedCardsHeight (191-217): the height the grid has with detailed
+    // cards at its width. The cards are made in a grid of that width that
+    // shows nothing and takes no room, measured and let go. They take no
+    // picture (stage), and the Add Controller tile is measured at its least
+    // height (AddTileMinHeight, 35).
+    var ADD_TILE_MIN = 132, measuring = false;
+
+    function detailedHeight(view) {
+        var grid = page.grid, width = grid.clientWidth;
+        var hold = h("div");
+        hold.setAttribute("aria-hidden", "true");
+        hold.style.cssText = "position: absolute; left: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; width: " + width + "px";
+        var probe = h("div", "home-cards");
+        probe.style.setProperty("--cols", columnsAt(width, false));
+        measuring = true;
+        try {
+            view.slots.forEach(function (slot) { probe.appendChild(detailedCard(slot)); });
+        } finally {
+            measuring = false;
+        }
+        if (view.showAdd && view.can) {
+            var add = h("div");
+            add.style.minHeight = ADD_TILE_MIN + "px";
+            probe.appendChild(add);
+        }
+        hold.appendChild(probe);
+        grid.parentNode.appendChild(hold);
+        var height = probe.offsetHeight;
+        grid.parentNode.removeChild(hold);
+        return height;
     }
 
     // TileGridPanel.Columns (Controls/TileGridPanel.cs 77-86): as many
     // columns as fit at the cards' least width with 16 between.
     function setColumns(grid, compact) {
-        var min = compact ? COMPACT_MIN : DETAILED_MIN;
-        grid.style.setProperty("--cols", Math.max(1, Math.floor((grid.clientWidth + CARD_GAP) / (min + CARD_GAP))));
+        grid.style.setProperty("--cols", columnsAt(grid.clientWidth, compact));
     }
 
+    function columnsAt(width, compact) {
+        var min = compact ? COMPACT_MIN : DETAILED_MIN;
+        return Math.max(1, Math.floor((width + CARD_GAP) / (min + CARD_GAP)));
+    }
+
+    // The cards in the grid. A card stays while what it is drawn from
+    // stays (cardKey), with its devices' sending lights and its stage
+    // chips' heat set in place (keepLive). When that changed it is drawn
+    // anew and the card on the page takes the new one's words and state in
+    // place (redrawCard). Detailed and compact cards are kept apart, since
+    // Auto turns from one to the other.
     function fillCards(view, compact) {
-        var grid = page.grid;
-        grid.textContent = "";
+        var grid = page.grid, parts = page.parts, size = compact ? "c" : "d";
+        var was = parts.cards[size], now = {}, nodes = [], made = [];
         grid.classList.toggle("compact", compact);
         setColumns(grid, compact);
-        view.slots.forEach(function (slot) { grid.appendChild(compact ? compactCard(slot) : detailedCard(slot)); });
-        if (view.showAdd && view.can) grid.appendChild(addCard(view));
-        UI.upgrade(grid);
+        view.slots.forEach(function (slot) {
+            var key = cardKey(slot), had = was[slot.pad], c;
+            if (had && had.key === key) {
+                c = had.el;
+                keepPicture(c, slot);
+                keepLive(c, slot);
+            } else {
+                var drawn = compact ? compactCard(slot) : detailedCard(slot);
+                if (had && sameElement(had.el, drawn)) {
+                    c = had.el;
+                    redrawCard(c, drawn, slot);
+                } else {
+                    c = drawn;
+                }
+                made.push(c);
+            }
+            now[slot.pad] = { key: key, el: c };
+            nodes.push(c);
+        });
+        parts.cards[size] = now;
+        if (view.showAdd && view.can) {
+            if (!parts.add) {
+                parts.add = addCard(view);
+                made.push(parts.add);
+            }
+            nodes.push(parts.add);
+        }
+        place(grid, nodes);
+        made.forEach(function (n) { UI.upgrade(n); });
+    }
+
+    // What a card is drawn from, less its devices' sending and its stage
+    // chips' heat, which change while input flows, and the picture it
+    // shows (pictureChoice), which also follows what the page has loaded.
+    function cardKey(slot) {
+        var choice = pictureChoice(slot.art);
+        return JSON.stringify(slot, function (k, v) { return k === "sending" || k === "hot" ? undefined : v; })
+            + "|" + (choice ? choice.kind + "|" + choice.key + (choice.colorway ? "|" + choice.colorway.Id : "") : "");
+    }
+
+    // A kept card claims its picture for this draw, as stage does for a new
+    // card, and takes it back when the other size of card held it last.
+    function keepPicture(c, slot) {
+        var rec = pictureFor(slot), room = c.querySelector(".home-picture");
+        if (rec && room && rec.el.parentNode !== room) {
+            rec.room = room;
+            room.appendChild(rec.el);
+        }
+    }
+
+    // A card drawn again, with the card on the page taking its words and
+    // state (morph). The picture, which the new drawing took (stage), goes
+    // back with it, and the picture's box is the kept card's. Each device
+    // line keeps its own light. A preset that slides while the pointer is
+    // on the card slides again over its new words.
+    function redrawCard(c, drawn, slot) {
+        var label = c.querySelector(".home-preset"), words = label ? label.textContent : null;
+        morph(c, drawn);
+        var rec = pictures[slot.pad], room = c.querySelector(".home-picture");
+        if (rec && room && rec.el.parentNode === room) rec.room = room;
+        Array.prototype.forEach.call(c.querySelectorAll(".home-device"), function (r) { r.boxLight = r.querySelector(".home-light"); });
+        label = c.querySelector(".home-preset");
+        if (page.hover === c && label && label.textContent !== words) {
+            still(c);
+            slide(c);
+        }
+    }
+
+    // The slot a card stands for, as the page's view has it now, since a
+    // card outlives the view it was drawn from (redrawCard).
+    function slotNow(pad) {
+        var slots = page.view ? page.view.slots : [];
+        for (var i = 0; i < slots.length; i++) if (slots[i].pad === pad) return slots[i];
+        return null;
+    }
+
+    // The sending lights and the stage chips' heat on a kept card, as
+    // deviceRow and chips draw them.
+    function keepLive(c, slot) {
+        Array.prototype.forEach.call(c.querySelectorAll(".home-device"), function (r) {
+            var d = r.boxDevice === "first" ? slot.first : slot.devices[r.boxDevice];
+            if (!d || !r.boxLight) return;
+            r.boxLight.classList.toggle("sending", d.sending);
+            if (d.sending) r.boxLight.title = W.Home_Device_Sending;
+            else r.boxLight.removeAttribute("title");
+        });
+        Array.prototype.forEach.call(c.querySelectorAll(".home-chip"), function (chip) {
+            var st = slot.stages[chip.boxStage];
+            if (st) chip.classList.toggle("hot", st.hot);
+        });
     }
 
     function heatClass(slot) {
@@ -658,7 +1121,7 @@
         c.setAttribute("role", "listitem");
         c.setAttribute("data-pad", slot.pad);
         c.setAttribute("data-type", slot.type);
-        c.addEventListener("pointerdown", function (e) { pressCard(e, c, slot); });
+        c.addEventListener("pointerdown", function (e) { pressCard(e, c, slotNow(slot.pad) || slot); });
         // The preset slides while the pointer is on the card.
         c.addEventListener("pointerenter", function () { page.hover = c; slide(c); });
         c.addEventListener("pointerleave", function () { if (page.hover === c) page.hover = null; still(c); });
@@ -677,13 +1140,20 @@
         var overflow = label.scrollWidth - label.clientWidth;
         if (overflow < 1) return;
         var run = label.firstChild;
+        // The moving copy stands where its text starts, a Latin name at the
+        // left edge and an Arabic or Hebrew one at the right, in a page of
+        // either direction, and slides toward its end (MarqueeLabel.cs
+        // 122-129).
+        var own = window.BoxPageText.firstStrong(run.textContent);
+        var rtl = own ? own === "rtl" : getComputedStyle(label).direction === "rtl";
+        var to = rtl ? overflow : -overflow;
         var travel = overflow / 40 * 1000, atEnd = 600 + travel, leaveEnd = atEnd + 1500, total = leaveEnd + travel;
-        label.classList.add("sliding");
+        label.classList.add("sliding", rtl ? "slide-rtl" : "slide-ltr");
         label.slide = run.animate([
             { transform: "translateX(0)", offset: 0 },
             { transform: "translateX(0)", offset: 600 / total },
-            { transform: "translateX(" + -overflow + "px)", offset: atEnd / total },
-            { transform: "translateX(" + -overflow + "px)", offset: leaveEnd / total },
+            { transform: "translateX(" + to + "px)", offset: atEnd / total },
+            { transform: "translateX(" + to + "px)", offset: leaveEnd / total },
             { transform: "translateX(0)", offset: 1 }
         ], { duration: total, iterations: Infinity, easing: "linear" });
     }
@@ -692,7 +1162,7 @@
         var label = card && card.querySelector(".home-preset");
         if (!label) return;
         if (label.slide) { label.slide.cancel(); label.slide = null; }
-        label.classList.remove("sliding");
+        label.classList.remove("sliding", "slide-ltr", "slide-rtl");
     }
 
     window.addEventListener("blur", function () { still(page.hover); });
@@ -702,11 +1172,8 @@
     // 1280-1297; DashboardViewModel.cs 2332-2530; InputService.cs
     // 4346-4388): what the controller's own page shows for its preset. That
     // is the model while the page shows the 3D view, and the 2D art while it
-    // shows the 2D view, by the pad page's own choice (pad-mappings.js,
-    // View.prototype.show): the model where it draws and the 2D view is
-    // not chosen or there is no 2D art, else the 2D art. A model that
-    // cannot be drawn leaves the 2D art, and a controller with neither
-    // shows its type's symbol.
+    // shows the 2D view. A model that cannot be drawn leaves the 2D art, and
+    // a controller with neither shows its type's symbol.
     //
     // A model's picture is its still (BoxModel3D.still, after
     // ControllerStill and StagePictures.MakeStill), which holds no graphics
@@ -715,34 +1182,51 @@
     // forging card holds a context. The still shows until the model has
     // drawn, and again if the model is lost.
     //
-    // A picture outlives its card's redraws: the cards are drawn again on
-    // every change, twice under Auto, and a model must load once and leave
-    // no graphics context behind. Each draw claims the pictures it shows and
-    // lets the others go.
+    // A picture outlives its card's redraws: a card is drawn again when what
+    // it is drawn from changes, Auto can draw both sizes of card to measure,
+    // and a model must load once and leave no graphics context behind. Each
+    // draw claims the pictures it shows and lets the others go.
     //
-    // Which art a card shows is worked out here from the slot's pad (artOf),
-    // since the box makes no picture and its summary's HasPicture does not
-    // say which art PadForge would draw.
+    // Which picture a card shows is worked out here from the slot's pad
+    // (artOf), since the box draws no model and its summary's HasPicture
+    // tells of its 2D art alone.
 
     var pictures = {};                  // pad index to the picture on its card
-    var noModel = {}, noLayout = {};    // art that would not draw this page load
-    var layouts = {};                   // the layouts the box served, by key
+    var noModel = {};                   // models that would not draw this page load
     var drawGen = 0;
-    var REST = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, lit: [] };
+
+    // What is held on a slot's controller (StagePose, LiveStage.cs 16-20):
+    // the sticks' raw axes, the triggers' pulls, the names of the buttons
+    // held and a finger on a stick's top. The box sends the buttons as one
+    // bit for each role of ButtonRoles, the first role the lowest
+    // (ControllerModelView.xaml.cs 713-723).
+    var REST = { leftX: 0, leftY: 0, rightX: 0, rightY: 0, leftPull: 0, rightPull: 0, held: [], leftTouch: false, rightTouch: false };
+
+    function poseOf(p) {
+        if (!p || typeof p !== "object") return REST;
+        var bits = +p.Held || 0, held = [];
+        if (bits) BoxModel3D.buttonRoles.forEach(function (role, i) {
+            if (Math.floor(bits / Math.pow(2, i)) % 2 === 1) held.push(role);
+        });
+        return { leftX: +p.LeftX || 0, leftY: +p.LeftY || 0, rightX: +p.RightX || 0, rightY: +p.RightY || 0,
+            leftPull: +p.LeftPull || 0, rightPull: +p.RightPull || 0, held: held,
+            leftTouch: p.LeftTouch === true, rightTouch: p.RightTouch === true };
+    }
 
     function can3D() { return !!(window.BoxModel3D && BoxModel3D.supported()); }
 
-    // Never a drawing without a layout key: the box answers a missing or
-    // unknown one with the Xbox 360 pad's (pad-mappings.js,
-    // View.prototype.show).
+    // PictureOf (InputService.cs 4361-4380): the model's still in the 3D
+    // view, and the 2D art in the 2D view or where the model cannot be
+    // drawn. A model waits for the colorways' list, which names its bundle.
     function pictureChoice(art) {
         if (!art) return null;
         if (art.pending) return { kind: "wait", key: "" };
-        var has2D = !!art.layout && !noLayout[art.layout];
-        var has3D = !!art.model && !noModel[art.model] && can3D();
-        if (has3D && (art.mode !== "2d" || !has2D)) return { kind: "3d", key: art.model };
-        if (has2D) return { kind: "2d", key: art.layout };
-        return null;
+        if (art.mode !== "2d" && can3D()) {
+            var key = BoxModel3D.colorwayKey(art.model, art.appearances);
+            if (key === null) return { kind: "wait", key: "" };
+            if (!noModel[key]) return { kind: "3d", key: key };
+        }
+        return art.flat === null ? null : { kind: "2d", key: String(art.flat), flat: art.flat };
     }
 
     function pictureFor(slot) {
@@ -754,17 +1238,24 @@
         if (!rec) rec = pictures[slot.pad] = makePicture(slot.pad, choice, id);
         rec.gen = drawGen;
         rec.forging = slot.heat === "Forging";
-        // Nothing reads a controller that does not forge (HomePage.xaml
-        // 311-315), so its picture stands at rest.
-        if (!rec.forging) setPose(rec, REST);
+        posePicture(slot.pad);
         live(rec);
         return rec;
+    }
+
+    // The card's picture takes what is held on its controller, which the
+    // box tells as the summary's StagePose while the picture moves
+    // (DashboardViewModel.cs 2475-2526). Nothing reads a controller that
+    // does not forge (HomePage.xaml 311-315), so its picture stands at rest.
+    function posePicture(pad) {
+        var rec = pictures[pad], summary = summaries[pad];
+        if (rec) setPose(rec, rec.forging && summary ? poseOf(summary.StagePose) : REST);
     }
 
     function makePicture(pad, choice, id) {
         var rec = { id: id, pad: pad, kind: choice.kind, key: choice.key, el: h("div", "home-picture-art"),
             still: null, img: null, model: null, clip: null, canvas: null, liveLost: false, forging: false,
-            art: null, drawing: null, scale: 1, pose: REST, shown: false, room: null, observer: null, dropped: false, gen: drawGen };
+            art: null, layers: null, pose: REST, shown: false, room: null, observer: null, dropped: false, gen: drawGen };
         // Hidden until it is drawn, so it never shows half made.
         rec.el.style.visibility = "hidden";
         if (choice.kind === "3d") {
@@ -788,31 +1279,25 @@
                 redraw();
             });
         } else if (choice.kind === "2d") {
-            rec.el.classList.add("flat");
-            rec.art = h("div");
+            var art = padforge.model.byId(choice.flat);
+            rec.art = h("div", "home-flat");
             rec.el.appendChild(rec.art);
-            withLayout(choice.key, function (layout) {
-                if (rec.dropped) return;
-                rec.drawing = PadForgeLayoutView.draw(rec.art, layout);
-                fit2D(rec);
-                var waits = Array.prototype.map.call(rec.art.querySelectorAll("img"), function (img) {
-                    return img.decode ? img.decode().catch(function () { }) : null;
-                });
-                Promise.all(waits).then(function () { if (!rec.dropped) arrive(rec); });
-            }, function () {
-                if (rec.dropped) return;
-                noLayout[choice.key] = true;
-                redraw();
-            });
+            rec.flat = { width: art.Width, height: art.Height, travel: art.StickTravel };
+            rec.layers = art.Layers.map(function (l) { return drawLayer(rec, l); });
+            placeFlat(rec);
+            poseFlat(rec);
+            Promise.all(rec.layers.map(function (l) {
+                return l.img.decode ? l.img.decode().catch(function () { }) : null;
+            })).then(function () { if (!rec.dropped) arrive(rec); });
         }
-        // The model and the drawing follow their box's size, as the pad
-        // page's pictures do (pad-mappings.js, View and its refit). The
-        // still is an image that fits its box itself.
+        // The model and the art follow their box's size, as the pad page's
+        // pictures do (pad-mappings.js, View and its refit). The still is an
+        // image that fits its box itself.
         if (window.ResizeObserver && choice.kind !== "wait") {
             rec.observer = new ResizeObserver(function () {
                 if (rec.dropped) return;
                 if (rec.model) placeLive(rec);
-                else if (rec.drawing) fit2D(rec);
+                else if (rec.flat) placeFlat(rec);
             });
             rec.observer.observe(rec.el);
         }
@@ -899,16 +1384,62 @@
         return { x: (rw - w) / 2, y: (rh - hh) / 2, w: w, h: hh };
     }
 
-    function withLayout(key, done, failed) {
-        if (layouts[key]) { done(layouts[key]); return; }
-        PadForgeLayoutView.fetchLayout(key, "", function (layout) { layouts[key] = layout; done(layout); }, failed);
+    // The 2D art's layers (LiveArtStage.OnRender, Controls/LiveArtStage.cs
+    // 62-119): each layer's own picture at its place on the card's picture,
+    // in the box the picture takes in the room, clipped to it. The art's
+    // places are in the picture's units, so each goes in as a share of its
+    // size. A trigger's art and a button's are drawn from what is held, and
+    // at rest they show nothing.
+    function drawLayer(rec, l) {
+        var img = h("img");
+        img.alt = "";
+        img.draggable = false;
+        if (typeof l.Picture === "string") img.src = l.Picture;
+        img.style.left = 100 * l.X / rec.flat.width + "%";
+        img.style.top = 100 * l.Y / rec.flat.height + "%";
+        img.style.width = 100 * l.Width / rec.flat.width + "%";
+        img.style.height = 100 * l.Height / rec.flat.height + "%";
+        rec.art.appendChild(img);
+        return { img: img, kind: l.Kind, left: l.Left === true, width: l.Width, height: l.Height,
+            role: l.Bit >= 0 ? BoxModel3D.buttonRoles[l.Bit] : null };
     }
 
-    function fit2D(rec) {
-        var w = rec.el.clientWidth, hgt = rec.el.clientHeight;
-        if (!rec.drawing || w <= 0 || hgt <= 0) return;
-        rec.scale = PadForgeLayoutView.fit(rec.art, rec.drawing.layout, w, hgt);
-        applyDrawing(rec.drawing, rec.scale, rec.pose);
+    function placeFlat(rec) {
+        var box = pictureBox(rec.el.clientWidth, rec.el.clientHeight, rec.flat.width, rec.flat.height);
+        if (!box) return;
+        var a = rec.art.style;
+        a.left = box.x + "px";
+        a.top = box.y + "px";
+        a.width = box.w + "px";
+        a.height = box.h + "px";
+    }
+
+    // StickTouchOpacity (ControllerModel2DView.xaml.cs 866).
+    var STICK_TOUCH = 0.4;
+
+    // A stick's art shifts with the stick, up on the stick being up on the
+    // picture. A trigger's fills from the bottom with the pull. A held
+    // button shows its pressed art, and a stick's click art stands where the
+    // stick rests, whole while clicked and faint while a finger is on the
+    // stick's top.
+    function poseFlat(rec) {
+        var p = rec.pose, travel = rec.flat.travel;
+        rec.layers.forEach(function (l) {
+            var st = l.img.style;
+            if (l.kind === "Stick") {
+                var x = (l.left ? p.leftX : p.rightX) / 32767 * travel, y = -(l.left ? p.leftY : p.rightY) / 32767 * travel;
+                st.transform = x || y ? "translate(" + 100 * x / l.width + "%, " + 100 * y / l.height + "%)" : "";
+            } else if (l.kind === "Trigger") {
+                var pull = Math.max(0, Math.min(1, l.left ? p.leftPull : p.rightPull));
+                st.visibility = pull > 0 ? "" : "hidden";
+                st.clipPath = "inset(" + 100 * (1 - pull) + "% 0 0 0)";
+            } else if (l.kind === "Button" || l.kind === "StickClick") {
+                var held = p.held.indexOf(l.role) >= 0;
+                var touched = !held && l.kind === "StickClick" && (l.left ? p.leftTouch : p.rightTouch);
+                st.visibility = held || touched ? "" : "hidden";
+                st.opacity = touched ? String(STICK_TOUCH) : "";
+            }
+        });
     }
 
     // Appear (Controls/Appear.cs): when a card's picture first arrives, the
@@ -933,7 +1464,7 @@
         if (rec.pose === p) return;
         rec.pose = p;
         if (rec.model) rec.model.pose(p);
-        else if (rec.drawing) applyDrawing(rec.drawing, rec.scale, p);
+        else if (rec.flat) poseFlat(rec);
     }
 
     function dropPicture(rec) {
@@ -954,37 +1485,6 @@
     function redraw() {
         page.dirty = true;
         if (page.root && !page.root.hidden) refresh();
-    }
-
-    // The pad page's 2D pose (pages/pad-mappings.js, applyDrawing, after
-    // PadForge's display_client.js): the press art lights, a trigger fills
-    // from the top with its pull, and a stick cap moves its layout's travel,
-    // up positive on the wire. A copy until the shared controls carry it.
-    function applyDrawing(d, scale, s) {
-        var lit = {};
-        (s.lit || []).forEach(function (t) { lit[t] = true; });
-        var overlays = d.overlays;
-        Object.keys(overlays).forEach(function (target) {
-            var img = overlays[target];
-            if (img.classList.contains("pf-press")) img.classList.toggle("active", !!lit[target]);
-        });
-        fill(overlays.LeftTrigger, s.lt);
-        fill(overlays.RightTrigger, s.rt);
-        var travel = d.layout.stickMaxTravel * scale;
-        move(overlays.LeftThumbRing, s.lx, s.ly, travel);
-        move(overlays.LeftThumbButton, s.lx, s.ly, travel);
-        move(overlays.RightThumbRing, s.rx, s.ry, travel);
-        move(overlays.RightThumbButton, s.rx, s.ry, travel);
-    }
-
-    function fill(img, fraction) {
-        if (!img || !img.classList.contains("pf-trigger")) return;
-        img.style.clipPath = "inset(" + ((1 - Math.max(0, Math.min(1, +fraction || 0))) * 100) + "% 0 0 0)";
-    }
-
-    function move(img, x, y, travel) {
-        if (!img) return;
-        img.style.transform = "translate(" + ((x || 0) * travel) + "px, " + (-(y || 0) * travel) + "px)";
     }
 
     // MakeGray (StagePictures.cs 397-421) takes each pixel's brightness by
@@ -1039,7 +1539,9 @@
         // The picture's box holds the picture, or the symbol where there is
         // none to come (HasPicture). While a picture is coming it is empty.
         var room = h("div", "home-picture");
-        var rec = pictureFor(slot);
+        // Left to right in any language (1105 and 1280).
+        room.dir = "ltr";
+        var rec = measuring ? null : pictureFor(slot);
         if (rec) {
             grayFilters();
             rec.room = room;
@@ -1059,11 +1561,11 @@
     function typeTile(slot, card, size, iconSize) {
         var b = h("button", "home-type-tile");
         b.type = "button";
-        b.setAttribute("aria-label", W.Type[slot.type] || slot.type);
+        b.setAttribute("aria-label", TYPE_NAMES[slot.type] || slot.type);
         b.appendChild(Icons.type(TYPE_KEYS[slot.type], iconSize));
         b.addEventListener("click", function (e) {
             e.stopPropagation();
-            S.openTypeBar(card, slot.pad, b, "bottom");
+            S.openTypeBar(b.closest(".home-card") || card, slot.pad, b, "bottom");
         });
         return b;
     }
@@ -1071,11 +1573,19 @@
     function nameBlock(slot) {
         var block = h("div", "home-name-block");
         var l = h("div", "home-name-line");
-        l.appendChild(h("span", "home-type-name", W.Type[slot.type] || slot.type));
+        l.appendChild(h("span", "home-type-name", TYPE_NAMES[slot.type] || slot.type));
         l.appendChild(h("span", "home-type-num", "#" + slot.inst));
         block.appendChild(l);
         var preset = h("div", "home-preset");
         if (slot.preset) preset.title = slot.preset;
+        // The name trims, so under a right-to-left language a name with no
+        // Hebrew or Arabic letter reads left to right in its place, as
+        // TextDirection flips MarqueeLabel's resting copy (TextDirection.cs
+        // 222-228 and 264-283).
+        if (document.documentElement.dir === "rtl" && window.BoxPageText.wouldFlip(slot.preset, true)) {
+            preset.dir = "ltr";
+            preset.style.textAlign = "right";
+        }
         preset.appendChild(h("span", "home-preset-run", slot.preset));
         block.appendChild(preset);
         return block;
@@ -1092,6 +1602,9 @@
             p.type = "button";
             p.title = round ? slot.word : W.Home_Card_Power;
             p.setAttribute("aria-pressed", String(slot.enabled));
+            // Its name and what it says of the state (1014-1015, 1343-1344).
+            p.setAttribute("aria-label", W.Common_Enabled);
+            p.setAttribute("aria-description", slot.word);
             p.addEventListener("click", function (e) {
                 e.stopPropagation();
                 call("SlotEnabledToggled", { PadIndex: slot.pad });
@@ -1102,7 +1615,7 @@
         var f = Icons.flame(round ? 12.5 : 11.5, slot.heat === "Forging" ? "lit" : slot.heat === "Waiting" ? "cooling" : "cold", 1.2);
         if (slot.initializing) f.classList.add("flash");
         p.appendChild(f);
-        if (!round) p.appendChild(h("span", "home-power-word", slot.word));
+        if (!round) p.appendChild(polite(h("span", "home-power-word", slot.word)));   // 1021
         return p;
     }
 
@@ -1126,6 +1639,7 @@
         var light = h("span", "home-light" + (d.online ? "" : " offline") + (d.sending ? " sending" : ""));
         if (d.sending) light.title = W.Home_Device_Sending;
         r.appendChild(light);
+        r.boxLight = light;
         // The compact card's KindIcon at 13, in the quiet text color.
         var kind = compact ? kindIcon(d.glyph, d.kind, 13) : null;
         if (kind) {
@@ -1156,7 +1670,7 @@
     // (InputService.cs 4698-4705).
     function chips(slot) {
         var row = h("div", "home-chips");
-        slot.stages.forEach(function (st) {
+        slot.stages.forEach(function (st, i) {
             var icon = st.kind === "Sticks" ? Icons.shape(Icons.STICK, 14)
                 : st.kind === "Triggers" ? Icons.shape(TRIGGER, 14)
                 : st.kind === "Gyro" ? line("sectionMotion", 14, 1.8)
@@ -1165,6 +1679,7 @@
                 : st.kind === "Audio" ? UI.symbol("Speaker224", 14) : null;
             if (!icon) return;
             var chip = h("span", "home-chip" + (st.hot ? " hot" : ""));
+            chip.boxStage = i;
             if (st.summary) chip.title = st.summary;
             chip.appendChild(icon);
             row.appendChild(chip);
@@ -1187,7 +1702,11 @@
         var driven = h("div", "home-driven");
         driven.appendChild(h("div", "home-stat-label", W.Pad_DrivenBy));
         if (slot.devices.length) {
-            slot.devices.forEach(function (d) { driven.appendChild(deviceRow(d, false)); });
+            slot.devices.forEach(function (d, i) {
+                var r = deviceRow(d, false);
+                r.boxDevice = i;
+                driven.appendChild(r);
+            });
         } else {
             driven.appendChild(h("div", "home-none", W.Mapping_NoDeviceMapped));
             if (slot.can) {
@@ -1203,7 +1722,9 @@
                 driven.appendChild(add);
             }
         }
-        if (slot.hint) driven.appendChild(h("div", "home-wait-hint", slot.hint));
+        var hint = polite(h("div", "home-wait-hint", slot.hint));   // 1165
+        hint.hidden = !slot.hint;
+        driven.appendChild(hint);
         var foot = h("div", "home-card-foot");
         foot.appendChild(chips(slot));
         foot.appendChild(h("span", "home-counts", slot.mapped + W.Dashboard_Mapped + slot.connected + W.Dashboard_Connected));
@@ -1223,7 +1744,11 @@
         head.appendChild(nameBlock(slot));
         head.appendChild(power(slot, true));
         body.appendChild(head);
-        if (slot.first) body.appendChild(deviceRow(slot.first, true, slot.firstNote));
+        if (slot.first) {
+            var first = deviceRow(slot.first, true, slot.firstNote);
+            first.boxDevice = "first";
+            body.appendChild(first);
+        }
         else body.appendChild(h("div", "home-none", W.Mapping_NoDeviceMapped));
         var foot = h("div", "home-card-foot");
         foot.appendChild(chips(slot));
@@ -1443,9 +1968,10 @@
     // page reads changes, follow the objects the page reads again. Of a
     // pad, the page reads only what a card's picture is drawn from (artOf),
     // since the pad's input changes many times a second.
-    var HOLDERS = { Live: 1, Pads: 1, Engine: 1, Slots: 1, Devices: 1, MappedDevices: 1, StageLedger: 1, FirstDevice: 1 };
-    var PICTURE_MEMBERS = ["ProfileId", "OutputType"];
+    var HOLDERS = { Live: 1, Pads: 1, Engine: 1, Slots: 1, Devices: 1, MappedDevices: 1, StageLedger: 1, FirstDevice: 1, Main: 1 };
+    var PICTURE_MEMBERS = ["ProfileId", "OutputType", "Model3DAppearances"];
     var stops = [];
+    var summaries = {};                 // pad index to the slot's summary
     function follow(root) {
         stops.forEach(function (stop) { stop(); });
         stops = [];
@@ -1456,12 +1982,24 @@
             if (!p || p.$id === undefined) return;
             PICTURE_MEMBERS.forEach(function (m) { stops.push(padforge.model.on(p, m, function () { schedule(false); })); });
         });
+        // A switch between the 3D view and the 2D one gives the cards the
+        // other picture now (MainWindow.xaml.cs 645-646).
+        var main = root && root.Main, settings = main && main.Settings;
+        if (main && main.$id !== undefined) stops.push(padforge.model.on(main, "Settings", function () { schedule(true); }));
+        if (settings && settings.$id !== undefined) stops.push(padforge.model.on(settings, "Use2DControllerView", function () { schedule(false); }));
         var live = root && root.Live;
+        summaries = {};
+        ((live && live.Slots) || []).forEach(function (s) { if (s && s.PadIndex >= 0) summaries[s.PadIndex] = s; });
         if (live) {
             var objs = [live, live.Engine].concat(live.Slots || [], live.Devices || []);
             (live.Slots || []).forEach(function (s) { if (s) objs = objs.concat(s.MappedDevices || [], s.StageLedger || [], s.FirstDevice ? [s.FirstDevice] : []); });
             objs.forEach(function (o) {
-                if (o && o.$id !== undefined) stops.push(padforge.model.on(o, "*", function (value, prop) { schedule(prop in HOLDERS); }));
+                if (o && o.$id !== undefined) stops.push(padforge.model.on(o, "*", function (value, prop) {
+                    // What is held moves the card's picture and nothing else
+                    // of the card, many times a second.
+                    if (prop === "StagePose") posePicture(o.PadIndex);
+                    else schedule(prop in HOLDERS || prop === "PadIndex");
+                }));
             });
         }
         schedule(false);
@@ -1485,13 +2023,10 @@
 
     if (window.padforge && padforge.model && padforge.model.onGraph) padforge.model.onGraph(follow);
     S.on("link", function () { schedule(false); });
-
-    // A card's picture moves while its controller forges by the summary's
-    // StagePose (DashboardViewModel.cs 2475-2526), which PadForge sets only
-    // while the picture moves, as a 3D model or as 2D art (PictureMoves).
-    // The box makes neither picture (shims/Boundary.cs ControllerStill and
-    // shims/BoundaryScreens.cs EmbeddedBitmaps give none), so its StagePose
-    // stays at rest, and the card stands at rest.
+    // The models wait for the colorways' list (pictureChoice). Its coming
+    // changes no member the cards' view reads, so the cards are drawn again
+    // as when a model would not draw (redraw).
+    if (window.BoxModel3D && BoxModel3D.colorways) BoxModel3D.colorways().then(function () { redraw(); });
 
     S.page("home", {
         build: function (root) {
@@ -1500,7 +2035,7 @@
             refresh();
         },
         show: function () {
-            page.dirty = true;
+            page.whole = true;
             refresh();
         },
         // The pictures let their models go while another page shows.

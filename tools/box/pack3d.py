@@ -1388,9 +1388,10 @@ def validate(src, first, last, appearance):
     return appearance if appearance in ids else ids[0]
 
 
-def xbox_series(pk, wired):
+def xbox_series(pk, wired, appearance=None):
     s = pk.source("ControllerModelXboxSeries.cs")
-    appearance = appearance_for(pk, "XboxSeries", 763)
+    if appearance is None:
+        appearance = appearance_for(pk, "XboxSeries", 763)
     check(s, 25, "AppearanceIds =")
     valid = validate(s, 27, 32, appearance)
     custom = appearance in s.strings(53, 54, "appearance is")
@@ -1432,13 +1433,14 @@ def xbox_series(pk, wired):
     return m
 
 
-def dualsense(pk, family_line=None, edge=False):
+def dualsense(pk, family_line=None, edge=False, appearance=None):
     s = pk.source("ControllerModelDualSense.cs")
     if edge:
         e = pk.source("ControllerModelDualSenseEdge.cs")
         appearance, family = e.strings(26, 26, ": base(")
     else:
-        appearance = appearance_for(pk, "DualSense", 760)
+        if appearance is None:
+            appearance = appearance_for(pk, "DualSense", 760)
         check(s, 29, "AppearanceIds =")
         appearance = validate(s, 31, 33, appearance)
         family = s.string(50, ": this(Validate(appearance),")
@@ -1544,9 +1546,9 @@ def ds3(pk):
     return m
 
 
-def ds4(pk):
+def ds4(pk, appearance=None):
     s = pk.source("ControllerModelDS4.cs")
-    appearance = validate(s, 23, 23, appearance_for(pk, "DS4", 759))
+    appearance = validate(s, 23, 23, appearance_for(pk, "DS4", 759) if appearance is None else appearance)
     m = Model(pk, s.string(39, ": base($").replace("{Validate(appearance)}", appearance))
     base_constructor(m)
     for k in s.fields(30, 36):
@@ -2288,6 +2290,57 @@ MODELS = {
 }
 WIRED = ("xboxseries", "switch2pro")
 
+# The families whose model lists its finishes, as Appearances names them
+# (ControllerModelBase.cs 739-746): Appearances' line, the class file, the
+# lines of its AppearanceIds and AppearanceNames (the declaration's line,
+# then the first and last line of the values), the key the family's bundle
+# is packed under, Create's line for the family (754-771), and how a finish
+# of it is built. Create builds the Edge one way, with no finish.
+COLORWAYS = [
+    ("XboxSeries", 741, "ControllerModelXboxSeries.cs", (25, 27, 32), (34, 36, 42), "xboxseries", 763,
+     lambda pk, a: xbox_series(pk, True, a)),
+    ("DualSense", 742, "ControllerModelDualSense.cs", (29, 31, 33), (35, 37, 39), "dualsense", 760,
+     lambda pk, a: dualsense(pk, appearance=a)),
+    ("DS4", 743, "ControllerModelDS4.cs", (23, 23, 23), (24, 24, 24), "ds4", 759,
+     lambda pk, a: ds4(pk, a)),
+    ("DualSenseEdge", 744, "ControllerModelDualSenseEdge.cs", (23, 23, 23), (24, 24, 24), "dualsenseedge", None,
+     None),
+]
+
+
+def appearances(pk):
+    """Appearances (ControllerModelBase.cs 739-746): each family's finishes by
+    id and by name, the model class's own lists, and the key of the bundle
+    each is packed under. The finish Create picks when none is (754-771) is
+    the family's bundle. Every other one is packed under the family's key and
+    its id in lower case, a dot between, as PadForge names the model it
+    loads (XboxSeries.Robot)."""
+    b = pk.base
+    check(b, 739, "Appearances(string family) => family switch")
+    check(b, 745, "_ => (null, null),")
+    out = []
+    for family, line, src, ids_at, names_at, key, create_line, build_one in COLORWAYS:
+        check(b, line, '"%s" => (' % family)
+        c = pk.source(src)
+        check(c, ids_at[0], "AppearanceIds =")
+        check(c, names_at[0], "AppearanceNames =")
+        ids = c.strings(ids_at[1], ids_at[2])
+        names = c.strings(names_at[1], names_at[2])
+        if not ids or len(ids) != len(names):
+            c.fail(ids_at[0], "lists %d ids and %d names" % (len(ids), len(names)))
+        if create_line is None:
+            check(b, 761, '"%s" => new ControllerModel%s(),' % (family, family))
+            if len(ids) != 1:
+                c.fail(ids_at[0], "lists more than one finish for a model Create builds one way")
+            default = ids[0]
+        else:
+            default = appearance_for(pk, family, create_line)
+        if default not in ids:
+            c.fail(ids_at[0], "does not list %s, the finish Create picks" % default)
+        keys = [key if i == default else key + "." + i.lower() for i in ids]
+        out.append((family, ids, names, keys, build_one))
+    return out
+
 
 def build(pk, key, **kw):
     m = MODELS[key](pk, **kw)
@@ -2309,8 +2362,22 @@ def main():
             if as_compared(without_extras(header)) != as_compared(bare):
                 sys.exit("%s: the extras change more than their own buttons and clicks" % key)
         files[key] = write_bundle(key, header, blobs, out_dir)
+    # Every other finish of the families that ship several, each built as
+    # Create builds it with that finish.
+    lists = {}
+    for family, ids, names, keys, build_one in appearances(pk):
+        for i, key in zip(ids, keys):
+            if key in files:
+                continue
+            m = build_one(pk, i)
+            m.ensure_highlights()
+            header, blobs = header_of(pk, m, key)
+            files[key] = write_bundle(key, header, blobs, out_dir)
+        lists[family] = {"ids": ids, "names": names, "keys": keys}
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(files, f, indent=1, sort_keys=True)
+    with open(os.path.join(out_dir, "appearances.json"), "w", encoding="utf-8") as f:
+        json.dump(lists, f, indent=1, sort_keys=True)
 
 
 if __name__ == "__main__":

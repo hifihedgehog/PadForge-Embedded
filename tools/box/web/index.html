@@ -5,14 +5,19 @@
     <title>PadForge</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
-    <link rel="icon" href="data:,">
+    <link rel="icon" type="image/png" href="/resources/PadForge-icon.png">
     <link rel="stylesheet" href="/css/layout_view.css">
     <link rel="stylesheet" href="/shell/shell.css">
     <link rel="stylesheet" href="/controls/controls.css">
+    <link rel="stylesheet" href="/midi-preview.css">
+    <link rel="stylesheet" href="/mouse-glyph.css">
+    <link rel="stylesheet" href="/kbm-preview.css">
     <link rel="stylesheet" href="/pages/home.css">
     <link rel="stylesheet" href="/pages/devices.css">
     <link rel="stylesheet" href="/pages/profiles.css">
     <link rel="stylesheet" href="/pages/extras.css">
+    <link rel="stylesheet" href="/pages/extras-automation.css">
+    <link rel="stylesheet" href="/pages/extras-plugins.css">
     <link rel="stylesheet" href="/pages/settings.css">
     <link rel="stylesheet" href="/pages/about.css">
     <link rel="stylesheet" href="/pages/pad.css">
@@ -24,7 +29,23 @@
     <link rel="stylesheet" href="/pages/pad-motion.css">
     <link rel="stylesheet" href="/pages/pad-lights.css">
     <link rel="stylesheet" href="/pages/pad-macros.css">
+    <link rel="stylesheet" href="/pages/key-lights.css">
     <link rel="stylesheet" href="/pages/pad-macro-actions.css">
+    <link rel="stylesheet" href="/pages/pad-shift.css">
+    <link rel="stylesheet" href="/pages/pad-recorder.css">
+    <link rel="stylesheet" href="/pages/pad-pick-sound.css">
+    <link rel="stylesheet" href="/pages/devices-sdl.css">
+    <link rel="stylesheet" href="/pages/devices-pair.css">
+    <link rel="stylesheet" href="/pages/pad-presets.css">
+    <link rel="stylesheet" href="/pages/theme-builder.css">
+    <link rel="stylesheet" href="/pages/devices-flydigi.css">
+    <link rel="stylesheet" href="/pages/devices-bliss.css">
+    <link rel="stylesheet" href="/pages/devices-keylights.css">
+    <link rel="stylesheet" href="/pages/devices-record.css">
+    <link rel="stylesheet" href="/pages/devices-gun.css">
+    <link rel="stylesheet" href="/pages/profiles-get.css">
+    <link rel="stylesheet" href="/pages/automation-dialogs.css">
+    <link rel="stylesheet" href="/shell/automation.css">
 </head>
 <body>
 <!-- PadForge's window (MainWindow.xaml, bb59658c8): the title bar over the
@@ -33,7 +54,11 @@
 <div id="shell">
     <header id="titlebar">
         <div class="tb-warmth"></div>
-        <div class="tb-head">PadForge</div>
+        <!-- MainWindow.xaml 79-82: PadForge's icon in a box of 24 by 24 and its
+             name, which is the window's title too (MainViewModel.cs 140). The
+             payload puts the icon beside the page (tools/box-install/payload.sh
+             of the box's installer). -->
+        <div class="tb-head"><img class="tb-icon" src="/resources/PadForge-icon.png" width="24" height="24" alt=""><span class="tb-name">PadForge</span></div>
         <div class="tb-center">
             <button type="button" id="tb-search" class="tb-search" aria-keyshortcuts="Control+K">
                 <i data-ui="DecorativeStrokeIcon" data-icon="search" data-size="16" data-width="1.8"></i>
@@ -76,19 +101,32 @@
         </main>
     </div>
 </div>
+<div id="live-said" class="live-said" role="status" aria-live="polite"></div>
+<!-- The words of the language the box is in, before every table that
+     takes them (data/words.js). -->
+<script src="/words.js"></script>
+<script src="/data/words.js"></script>
+<script src="/shell/text-direction.js"></script>
 <script src="/js/layout_view.js"></script>
 <script src="/nintendo-map.js"></script>
 <script src="/viewer3d.js"></script>
 <script src="/schematic.js"></script>
+<script src="/flat-preview.js"></script>
+<script src="/midi-preview.js"></script>
+<script src="/mouse-glyph.js"></script>
+<script src="/kbm-preview.js"></script>
 <script src="/controls/symbols.js"></script>
 <script src="/controls/controls.js"></script>
 <script src="/data/model.js"></script>
+<script src="/shell/look.js"></script>
 <script src="/shell/icons.js"></script>
 <script src="/shell/shell.js"></script>
 <script src="/pages/home.js"></script>
 <script src="/pages/devices.js"></script>
 <script src="/pages/profiles.js"></script>
 <script src="/pages/extras.js"></script>
+<script src="/pages/extras-automation.js"></script>
+<script src="/pages/extras-plugins.js"></script>
 <script src="/pages/settings.js"></script>
 <script src="/pages/about.js"></script>
 <script src="/pages/pad.js"></script>
@@ -98,8 +136,26 @@
 <script src="/pages/pad-sticks.js"></script>
 <script src="/pages/pad-rumble.js"></script>
 <script src="/pages/pad-motion.js"></script>
+<script src="/pages/pad-audio.js"></script>
 <script src="/pages/pad-lights.js"></script>
+<script src="/data/scan-keys.js"></script>
+<script src="/pages/key-lights.js"></script>
 <script src="/pages/pad-macro-actions.js"></script>
 <script src="/pages/pad-macros.js"></script>
+<script src="/pages/pad-shift.js"></script>
+<script src="/pages/pad-recorder.js"></script>
+<script src="/pages/pad-pick-sound.js"></script>
+<script src="/pages/devices-sdl.js"></script>
+<script src="/pages/devices-pair.js"></script>
+<script src="/pages/theme-builder.js"></script>
+<script src="/pages/pad-presets.js"></script>
+<script src="/pages/devices-flydigi.js"></script>
+<script src="/pages/devices-bliss.js"></script>
+<script src="/pages/devices-keylights.js"></script>
+<script src="/pages/devices-record.js"></script>
+<script src="/pages/devices-gun.js"></script>
+<script src="/pages/profiles-get.js"></script>
+<script src="/shell/automation.js"></script>
+<script src="/pages/automation-dialogs.js"></script>
 </body>
 </html>

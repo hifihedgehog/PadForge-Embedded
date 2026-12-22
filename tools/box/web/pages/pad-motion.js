@@ -30,7 +30,7 @@
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key): every key the section's markup names, in the order it first
     // names it, and Common_Reset.
-    var SW = {
+    var SW = BoxWords({
         Pad_Section_Motion: "Motion & Touch", // 5293
         Pad_Gyro_Header: "Gyro", // 3214
         Pad_Gyro_Subtitle: "Tune how this pad\u2019s motion sensor drives mouse and stick output. Calibrate on a flat surface to zero at-rest drift, then dial in sensitivity, smoothing, and engage rules to taste.", // 3215
@@ -273,22 +273,6 @@
         Pad_ResetTouchpadStickDPadMode: "Reset D-Pad Mode", // 3057
         Pad_Touchpad_StickDPadActivationThreshold: "D-Pad Activation", // 2976
         Pad_ResetTouchpadStickDPadActivationThreshold: "Reset D-Pad Activation", // 3058
-        Pad_Touchpad_Pointer_Header: "Absolute Pointer", // 3008
-        Pad_AbsolutePointer_FoldHint: "The part of the screen the pad reaches", // 3009
-        Pad_Touchpad_Pointer_Subtitle: "Tunes the Touchpad Pointer X/Y sources, which warp the cursor to your finger\u2019s position on the pad (map them to mouse X/Y on a Keyboard / Mouse virtual controller). Size 1.00 with center 0.50 maps the pad to the whole screen. Shrink the size to confine the cursor to part of the screen, and move the center to place it.", // 3010
-        Pad_ResetTouchpadPointer: "Reset Absolute Pointer", // 3048
-        Pad_Touchpad_PointerRegionSizeX: "Region Width", // 3011
-        Pad_Touchpad_PointerRegionSizeX_Tooltip: "Width of the screen area this pad maps onto, as a fraction of screen width. 1.00 covers the full width. 0.50 confines the cursor to half the screen.", // 3012
-        Pad_ResetTouchpadPointerRegionSizeX: "Reset Region Width", // 3090
-        Pad_Touchpad_PointerRegionSizeY: "Region Height", // 3013
-        Pad_Touchpad_PointerRegionSizeY_Tooltip: "Height of the screen area, as a fraction of screen height.", // 3014
-        Pad_ResetTouchpadPointerRegionSizeY: "Reset Region Height", // 3091
-        Pad_Touchpad_PointerRegionCenterX: "Region Center X", // 3015
-        Pad_Touchpad_PointerRegionCenterX_Tooltip: "Horizontal placement of that area. 0.00 is the left edge, 0.50 the middle, 1.00 the right edge.", // 3016
-        Pad_ResetTouchpadPointerRegionCenterX: "Reset Region Center X", // 3092
-        Pad_Touchpad_PointerRegionCenterY: "Region Center Y", // 3017
-        Pad_Touchpad_PointerRegionCenterY_Tooltip: "Vertical placement. 0.00 is the top edge, 0.50 the middle, 1.00 the bottom edge.", // 3018
-        Pad_ResetTouchpadPointerRegionCenterY: "Reset Region Center Y", // 3093
         Pad_Touchpad_SyntheticPressure_Header: "Synthetic Pressure", // 3035
         Pad_SyntheticPressure_FoldHint: "Pressure for pads that report a touch as full", // 3036
         Pad_Touchpad_SyntheticPressure_Subtitle: "Simulates DualShock 2 / DualShock 3 pressure buttons on pads that report a touch as full pressure (DualShock 4, DualSense, Steam Controller 2015). While enabled, this device\u2019s Pressure mapping sources read no touch as 0%, a resting touch as the Touch Pressure Level, and a pad click as 100%.", // 3037
@@ -407,10 +391,7 @@
         Pad_TriggerMode: "Mode", // 1996
         Pad_Pointer_Mode_Tooltip: "How the aim drives the OS cursor. Mouse points absolutely. FPS Mouse turns the offset from screen center into smooth cursor velocity. The border modes confine the cursor to a 4:3 or 16:9 region and pin it to the border while you aim outside it.", // 4308
         Pad_Pointer_ModeTitle: "Pointer Mode", // 4307
-        Pad_Pointer_Mode_Mouse: "Mouse", // 4309
         Pad_Pointer_Mode_FpsMouse: "FPS Mouse", // 4310
-        Pad_Pointer_Mode_43: "4:3 Border", // 4311
-        Pad_Pointer_Mode_169: "16:9 Border", // 4312
         Pad_ResetPointerMode: "Reset Pointer Mode", // 4316
         Pad_Pointer_FpsSpeed: "FPS Speed", // 4313
         Pad_Pointer_FpsSpeed_Tooltip: "Cursor speed at full deflection. 35 matches the Touchmote-lineage default.", // 4314
@@ -427,7 +408,7 @@
         Pad_Pointer_Smoothing: "Smoothing", // 4306
         Pad_ResetIrSmoothing: "Reset Smoothing", // 4881
         Common_Reset: "Reset" // 4446
-    };
+    });
 
     // Characters the markup writes as they stand: the multiplication sign
     // (PadPage.xaml 8876), the degree sign (9478) and a rate in degrees a
@@ -627,18 +608,20 @@
     }
 
     // WPF-UI's CheckBox (wpfui src/Wpf.Ui/Controls/CheckBox/CheckBox.xaml
-    // 29-224, PadForge's implicit style App.xaml 1185-1187), 120 by 32 at
-    // the least, its words 8 after a box 20 square. A stub, with the
-    // browser's own box in the box's place, until the shared CheckBox
-    // lands (web/README.md, Coming next). It writes the member as the
-    // binding does.
+    // 29-224, PadForge's implicit style App.xaml 1185-1187), the shared
+    // one (web/README.md, CheckBox). It writes the member as the binding
+    // does, and a check the box sets is drawn in as a press draws it.
     function checkBox(src, obj, prop, words) {
-        var lab = h("label", "check-box-stub");
-        lab.setAttribute("data-stub", "CheckBox");
+        var lab = h("label", "ui-check");
+        lab.setAttribute("data-ui", "CheckBox");
         var input = el("input", null, null, lab);
         input.type = "checkbox";
-        el("span", "check-box-words", words, lab);
-        function shown(v) { input.checked = v === true; }
+        el("span", "ui-check-text", words, lab);
+        if (UI && UI.upgrade) UI.upgrade(lab);
+        function shown(v) {
+            input.checked = v === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
         shown(obj[prop]);
         input.addEventListener("change", function () {
             src.set(obj, prop, input.checked);
@@ -662,7 +645,7 @@
     // through the kit's fillsSlot.
     function pickerFits(select, o) {
         if (o.maxWidth) select.style.maxWidth = o.maxWidth + "px";
-        if (o.tip) select.title = o.tip;
+        if (o.tip) select.setAttribute("data-tip", o.tip);
         return o.fills ? fillsSlot(select, o.maxWidth) : select;
     }
 
@@ -678,8 +661,10 @@
     // (o.value and o.words), or the item itself, a number, in the words
     // o.words(item) gives it (SelectedItem). The pick is the item whose
     // value equals the member's, or none. The list is read again when the
-    // box sends another. o: { value, words, width, minWidth, maxWidth, name,
-    // tip, fills }.
+    // box sends another. o.search(item) is the text TextSearch reads from
+    // an item where it is not the words shown (web/README.md, ComboBox).
+    // o: { value, words, search, width, minWidth, maxWidth, name, tip,
+    // fills }.
     function listCombo(src, obj, prop, listProp, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -703,7 +688,9 @@
             values = [];
             list(obj[listProp]).forEach(function (item, i) {
                 values.push(valueOf(item));
-                el("option", null, wordsOf(item), select).value = String(i);
+                var opt = el("option", null, wordsOf(item), select);
+                opt.value = String(i);
+                if (typeof o.search === "function") opt.setAttribute("data-search-text", o.search(item));
             });
             pick();
         }
@@ -830,7 +817,6 @@
         E809: { symbol: "Table24", size: 18.04 },              // Reference Frame (9432)
         E8B4: { symbol: "Orientation24", size: 20.21 },        // Gyro Tilt (9508)
         E774: { symbol: "Globe24", size: 21.63 },              // Compass Yaw (9591)
-        E8B0: { symbol: "Cursor24", size: 17.44 },             // Absolute Pointer (9999)
         EDA4: { symbol: "TapSingle24", size: 23.31 },          // Synthetic Pressure (10072)
         E877: { symbol: "PhoneVibrate24", size: 21.63 },       // Swipe Haptics (10123)
         E7C9: { symbol: "CursorClick24", size: 17.09 },        // Click Haptics (10164)
@@ -1310,12 +1296,15 @@
     // item for it (PickerWords, PadPage.xaml 434-451), Record 4 after it,
     // the reset, and the picked input's device under the row, 182 in. The
     // input picked is GyroAimEngageSelectedInput, which the box sends as a
-    // mention of the list's entry. A pick writes the entry.
+    // mention of the list's entry. A pick writes the entry. The picker does
+    // not offer the inputs the page leaves out (padforge.pad.leftOutInput in
+    // pages/pad.js).
     function engageButtonRows(src, pad) {
         var col = stack();
         var select = h("select", "motion-input-picker");
         select.setAttribute("data-ui", "ComboBox");
-        select.title = SW.Settings_GyroAimEngageButton_Tooltip;
+        select.setAttribute("data-tip", SW.Settings_GyroAimEngageButton_Tooltip);
+        select.setAttribute("aria-label", SW.Settings_GyroAimEngageButton);
         function choose() {
             var c = pad.GyroAimEngageSelectedInput;
             var want = c && typeof c === "object" && c.$id !== undefined ? String(c.$id) : null, at = -1;
@@ -1328,8 +1317,9 @@
         function fill() {
             select.textContent = "";
             var groups = Object.create(null);
+            var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
             list(pad.SlotAvailableInputs).forEach(function (c) {
-                if (!c || typeof c !== "object" || c.$id === undefined) return;
+                if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
                 var label = text(c.DeviceLabel);
                 var g = groups[label];
                 if (!g) {
@@ -1628,7 +1618,7 @@
     // one with a magnetometer (1416-1417).
     function gyroGroup(src, pad, fact) {
         var rate = fact("hasGyroRate");
-        var group = bareGroup(SW.Pad_Gyro_Header);
+        var group = bareGroup(SW.Pad_Gyro_Header, "TabGyro");
         var card = group.appendChild(cardBorder());
         card.appendChild(cardHead(src, pad, "E7AD", SW.Pad_Gyro_Header, SW.Pad_Gyro_Subtitle, "ResetGyroCardCommand",
             format(SW.Pad_ResetSection_Format, [SW.Pad_Gyro_Header])));
@@ -1658,13 +1648,17 @@
 
     // The touchpad picked, on a device with more than one (9656-9676): the
     // label and the pads, 0-based in the box and 1-based on the screen
-    // (OneBasedIndexConverter.cs 16-17).
+    // (OneBasedIndexConverter.cs 16-17). The items are numbers
+    // (PadViewModel.Touchpad.cs 77-80) under a template with no TextPath,
+    // so TextSearch reads each one's ToString, 0-based (wpf TextSearch.cs
+    // 563-600).
     function touchpadPick(src, pad) {
         var line = h("div", "touchpad-pick");
         line.appendChild(rowLabel("touchpad-pick-label", SW.Pad_Touchpad_SelectedTouchpad, SW.Pad_Touchpad_SelectedTouchpad_Tooltip));
         line.appendChild(listCombo(src, pad, "SelectedTouchpadIndex", "TouchpadIndexOptions", {
             width: 120, tip: SW.Pad_Touchpad_SelectedTouchpad_Tooltip,
-            words: function (i) { return String(typeof i === "number" && i % 1 === 0 ? i + 1 : 0); }
+            words: function (i) { return String(typeof i === "number" && i % 1 === 0 ? i + 1 : 0); },
+            search: function (i) { return String(i); }
         }));
         return showWhile(src, pad, "HasMultipleTouchpads", line);
     }
@@ -1820,26 +1814,12 @@
         return fold;
     }
 
-    // Absolute Pointer (9999-10059): the part of the screen the pad reaches.
-    function pointerFold(src, pad) {
-        var fold = glyphCard(src, "E8B0", {
-            key: "Pad.Touch.Pointer", header: SW.Pad_Touchpad_Pointer_Header, hint: SW.Pad_AbsolutePointer_FoldHint,
-            description: SW.Pad_Touchpad_Pointer_Subtitle,
-            action: resetAllButton(src, pad, "ResetTouchpadPointerCardCommand", SW.Pad_ResetTouchpadPointer)
-        });
-        [["SizeX", 0.05, 3, 0.05], ["SizeY", 0.05, 3, 0.05], ["CenterX", 0, 1, 0.01], ["CenterY", 0, 1, 0.01]].forEach(function (r) {
-            var tip = SW["Pad_Touchpad_PointerRegion" + r[0] + "_Tooltip"];
-            fold.body.appendChild(sliderRow(src, pad, pad, {
-                label: SW["Pad_Touchpad_PointerRegion" + r[0]], sliderTip: tip, boxTip: tip, prop: "TouchpadPointerRegion" + r[0],
-                min: r[1], max: r[2], tick: r[3], format: F2, unit: TIMES, command: "ResetTouchpadPointerRegion" + r[0] + "Command",
-                resetTip: SW["Pad_ResetTouchpadPointerRegion" + r[0]]
-            }));
-        });
-        return fold;
-    }
+    // Left out, since it needs the PC's screen: the
+    // Absolute Pointer fold (9999-10059), the part of the PC's screen the
+    // pad places the pointer in.
 
     // Synthetic Pressure (10072-10111): its two settings are the picked
-    // device's own (DeviceSlotConfig.cs 273-294), reached through
+    // device's own (DeviceSlotConfig.cs 274-296), reached through
     // DeviceConfig, and its resets are the entry's.
     function pressureFold(src, pad) {
         var cfg = pad.DeviceConfig && typeof pad.DeviceConfig === "object" ? pad.DeviceConfig : null;
@@ -2035,7 +2015,7 @@
 
     // The group: the Touchpad card (9641-10525).
     function touchpadGroup(src, pad) {
-        var group = bareGroup(SW.Pad_Touchpad_Header);
+        var group = bareGroup(SW.Pad_Touchpad_Header, "TabTouchpad");
         var card = group.appendChild(cardBorder());
         card.appendChild(cardHead(src, pad, "EFA5", SW.Pad_Touchpad_Header, SW.Pad_Touchpad_Subtitle,
             "ResetTouchpadMouseCardCommand", SW.Pad_ResetTouchpadMouse));
@@ -2043,7 +2023,6 @@
         card.appendChild(touchpadMore(src, pad));
         var tray = card.appendChild(foldTray());
         tray.appendChild(stickFold(src, pad));
-        tray.appendChild(pointerFold(src, pad));
         tray.appendChild(pressureFold(src, pad));
         tray.appendChild(hapticsFold(src, pad, { key: "Pad.Touch.SwipeHaptics", name: "SwipeHaptics", glyph: "E877" }));
         tray.appendChild(hapticsFold(src, pad, { key: "Pad.Touch.ClickHaptics", name: "ClickHaptics", glyph: "E7C9" }));
@@ -2058,16 +2037,20 @@
     // The IR Pointer card (10535-10633): the mode, FPS Speed for the FPS
     // mouse, the note and More.
     function pointerGroup(src, pad) {
-        var group = bareGroup(SW.Pad_Pointer_Header);
+        var group = bareGroup(SW.Pad_Pointer_Header, "TabPointer");
         var card = group.appendChild(cardBorder());
         card.appendChild(cardHead(src, pad, "E962", SW.Pad_Pointer_Header, SW.Pad_Pointer_Subtitle, "ResetIrPointerCardCommand",
             format(SW.Pad_ResetSection_Format, [SW.Pad_Pointer_Header])));
+        // The mode (10553-10567). Left out, since they need the PC's screen:
+        // Mouse, 4:3 Border and 16:9 Border (10560,
+        // 10562 and 10563), which place the cursor on the PC's screen.
+        // The box holds FPS Mouse alone,
+        // whatever a setting brought from a PC says, and both resets give it
+        // (the box's slice of PadViewModel.cs 6990 and 6998). The tooltip
+        // keeps PadForge's words.
         card.appendChild(pickerRow(src, pad, SW.Pad_TriggerMode, SW.Pad_Pointer_Mode_Tooltip,
             comboBox(src, pad, "PointerMode", [
-                { text: SW.Pad_Pointer_Mode_Mouse, value: "Mouse" },
-                { text: SW.Pad_Pointer_Mode_FpsMouse, value: "FpsMouse" },
-                { text: SW.Pad_Pointer_Mode_43, value: "Mouse43" },
-                { text: SW.Pad_Pointer_Mode_169, value: "Mouse169" }
+                { text: SW.Pad_Pointer_Mode_FpsMouse, value: "FpsMouse" }
             ], { fills: true, minWidth: 120, maxWidth: 240, name: SW.Pad_Pointer_ModeTitle, tip: SW.Pad_Pointer_Mode_Tooltip }),
             "ResetPointerModeCommand", SW.Pad_ResetPointerMode));
         // Shown for the FPS mouse alone (10569-10588).

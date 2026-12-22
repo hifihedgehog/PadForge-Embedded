@@ -3,18 +3,29 @@
 // a file is named.
 //
 // The page, top to bottom: the app card (71-119), An Invitation (121-141),
-// Built With (157-1782) and License (1784-1794). The app card gives the
-// padforge's name where PadForge gives its own, beside the version (83-86),
-// over the subtitle alone, as AboutSubLine reads before any update
-// check (SettingsViewModel.cs 1188-1202), since the box has no updater.
-// PadForge's mark (80-82), its four buttons (103-117) and its Overview card
-// (143-156) are left out.
+// Built With (157-1782) and License (1784-1794). The app card gives
+// PadForge's name beside the version (83-86), over AboutSubLine, the update
+// line (87-101, SettingsViewModel.cs 1188-1202), and its four buttons
+// (104-117). Documentation and GitHub run the box's Documentation_Click and
+// GitHub_Click, and Release Notes and Check for Updates the Settings view
+// model's commands. The box hands each address it opens to this page, which
+// opens it in a new tab with no opener and no referrer (openOnPage in
+// shell/shell.js). Check for Updates
+// shows while the box has an update address, the root's HasUpdateAddress,
+// since PadForge's update controller runs only then (model BoxUpdate.cs,
+// HasFeed). It takes no press while a check or a download runs, as its
+// command cannot run then (IsUpdateBusy, SettingsViewModel.cs 1219-1230 and
+// 1248-1251). PadForge's mark (79-81) and its Overview card (143-156) are
+// left out.
 //
 // Where the state comes from:
 //   The version is the box's Settings model (data/model.js), as MainWindow
 //   sets it while its window loads (MainWindow.xaml.cs 3514-3515):
 //   VersionNumber beside the name and ApplicationVersion as the name line's
-//   tooltip (85-86). Both are empty until the box has sent them.
+//   tooltip (85-86). Both are empty until the box has sent them. The update
+//   line, AboutSubLine, and IsUpdateAvailable, which turns it ember
+//   (91-99), come from the same model, and the line is the subtitle alone
+//   until the box has sent it.
 //   The credits are the entries of /notices.html, the page's one record of
 //   them. Each <h2> there is a credit: its text the name, the first <p>
 //   after it the description, and its data-license the chip's words, with
@@ -32,10 +43,14 @@
     var Icons = window.BoxIcons;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
-    // key), and the page's where PadForge names itself.
-    var W = {
+    // key).
+    var W = BoxWords({
         About_Title: "About",                                    // 1429
         About_Subtitle: "Controller Mapping Utility",            // 1430
+        About_Documentation: "Documentation",                    // 1433
+        About_GitHub: "GitHub",                                  // 1434
+        About_CheckForUpdates: "Check for Updates",              // 1435
+        Settings_ReleaseNotes: "Release Notes",                  // 1186
         About_BuiltWith: "Built With",                           // 1439
         About_SearchCredits: "Search credits",                   // 1440
         About_ShowAllCredits: "Show All Credits",                // 1441
@@ -47,10 +62,8 @@
         About_TestimonyRef: "2 Nephi 25:26",                     // 1514
         About_TestimonyDoxology: "Glory, honor, and praise to the Lord Jesus Christ, the source of all truth and salvation, forever and ever.", // 1515
         About_TestimonyInvite: "You are warmly invited to visit ComeUntoChrist.org and learn more about Him and The Church of Jesus Christ of Latter-day Saints.", // 1516
-        // Where PadForge names itself (Common_PadForge, 127), the name
-        // index.html gives the page (5, 33).
-        Name: "PadForge"
-    };
+        Common_PadForge: "PadForge"                              // 127
+    });
 
     // AboutPage.xaml.cs 24: the rows the credits show while the list is
     // folded.
@@ -59,6 +72,16 @@
     var INVITE_MARKER = "ComeUntoChrist.org";
     var INVITE_URL = "https://www.comeuntochrist.org";
     var NOTICES = "/notices.html";
+    // The four buttons (105-116): their words and what each runs on the
+    // Settings view model, the page's DataContext (AboutPage.xaml.cs 18-19).
+    // Check for Updates needs the box's update address, and its command
+    // cannot run while IsUpdateBusy.
+    var BUTTONS = [
+        { words: "About_Documentation", call: "Documentation_Click" },
+        { words: "About_GitHub", call: "GitHub_Click" },
+        { words: "Settings_ReleaseNotes", call: "OpenReleaseNotesCommand" },
+        { words: "About_CheckForUpdates", call: "CheckForUpdatesNowCommand", address: true, busy: true }
+    ];
 
     // The view's own state, kept while another page shows.
     var view = { query: "", open: false, scroll: 0 };
@@ -145,36 +168,72 @@
             });
     }
 
-    // The app card (77-101): the name, a space and the version in one line
+    // The app card (77-119): the name, a space and the version in one line
     // 22 SemiBold that wraps, the version 14 Normal in the cold color with
-    // tabular numerals, over the update line 13 in the tertiary color, which
-    // wraps and announces its changes. The name line's tooltip is the full
-    // build line (85).
+    // tabular numerals, over the update line 13 in the tertiary color, ember
+    // while an update waits, which wraps and announces its changes. The name
+    // line's tooltip is the full build line (85). Then the buttons, each
+    // running its call on the Settings model the box sent last.
     function appCard(m) {
         var card = S.h("div", "card-border about-app");
         var text = S.h("div", "about-app-text");
-        m.name = S.h("div", "about-app-name", W.Name + " ");
+        m.name = S.h("div", "about-app-name", W.Common_PadForge + " ");
         m.version = S.h("span", "about-app-version");
         m.name.appendChild(m.version);
-        var sub = S.h("div", "about-app-sub", W.About_Subtitle);
-        sub.setAttribute("aria-live", "polite");
+        m.sub = S.h("div", "about-app-sub", W.About_Subtitle);
+        m.sub.setAttribute("aria-live", "polite");
         text.appendChild(m.name);
-        text.appendChild(sub);
+        text.appendChild(m.sub);
         card.appendChild(text);
+        var row = S.h("div", "about-app-buttons");
+        m.buttons = BUTTONS.map(function (def) {
+            var el = S.h("button", "ui-button about-app-button", W[def.words]);
+            el.type = "button";
+            el.addEventListener("click", function () {
+                var settings = settingsNow();
+                if (offers(settings, def.call)) padforge.model.invoke(settings, def.call);
+            });
+            row.appendChild(el);
+            return { el: el, def: def };
+        });
+        card.appendChild(row);
         showBuild(m);
         return card;
     }
 
-    // The Settings model's version as it stands: VersionNumber as sent, and
-    // ApplicationVersion as the tooltip once it holds a line.
-    function showBuild(m) {
+    function settingsNow() {
         var root = window.padforge && padforge.model && padforge.model.root();
         var settings = root && root.Main && root.Main.Settings;
+        return settings && settings.$id !== undefined ? settings : null;
+    }
+
+    // Whether the box runs a call or command on the object:
+    // it names each in the object's $commands.
+    function offers(obj, call) {
+        return !!obj && Array.isArray(obj.$commands) && obj.$commands.indexOf(call) >= 0;
+    }
+
+    // The Settings model's state as it stands: VersionNumber as sent, and
+    // ApplicationVersion as the tooltip once it holds a line, AboutSubLine
+    // under them, and the buttons the box answers.
+    function showBuild(m) {
+        var root = window.padforge && padforge.model && padforge.model.root();
+        var settings = settingsNow();
         var version = settings && typeof settings.VersionNumber === "string" ? settings.VersionNumber : "";
         var line = settings && typeof settings.ApplicationVersion === "string" ? settings.ApplicationVersion : "";
         m.version.textContent = version;
         if (line) m.name.title = line;
         else m.name.removeAttribute("title");
+        var sub = settings && typeof settings.AboutSubLine === "string" && settings.AboutSubLine
+            ? settings.AboutSubLine : W.About_Subtitle;
+        if (m.sub.textContent !== sub) m.sub.textContent = sub;
+        m.sub.classList.toggle("about-ember", !!settings && settings.IsUpdateAvailable === true);
+        var address = !!root && root.HasUpdateAddress === true;
+        var busy = !!settings && settings.IsUpdateBusy === true;
+        m.buttons.forEach(function (b) {
+            b.el.hidden = !!b.def.address && !address;
+            b.el.disabled = !offers(settings, b.def.call) || (!!b.def.busy && busy);
+        });
     }
 
     // The version follows the Settings model the box sends, and the graph
