@@ -6,13 +6,13 @@
 // These classes take NAudio's names,
 // so PadForge's own lines compile against them in place of NAudio's (the
 // compiler names each in a CS0436 warning), and the box's libraries do the
-// work: libsndfile decodes and ALSA's library plays. Only the members
-// PadForge calls are declared, with the rest of IWavePlayer.
+// work: libsndfile and libboxsound decode and ALSA's library plays. Only the
+// members PadForge calls are declared, with the rest of IWavePlayer.
 //
 // How they compare with Windows:
-// - WAV, FLAC, Ogg and MP3 decode, through libsndfile's own readers. AAC,
-//   M4A and WMA, which Media Foundation decodes, do not. The reader throws
-//   for them, as Media Foundation does for a file it cannot read, and
+// - WAV, FLAC, Ogg and MP3 decode through libsndfile's own readers, and AAC,
+//   M4A and WMA through the box's libboxsound (BoundaryAudioFiles.cs). The
+//   reader throws for a file neither can read, as Media Foundation does, and
 //   PadForge's catch leaves the sound unplayed (SoundMacroService.cs
 //   544-547).
 // - The reader gives 32-bit floats at the file's own rate and channel count.
@@ -459,11 +459,14 @@ namespace NAudio.Wave
         }
     }
 
-    /// <summary>NAudio's Media Foundation file reader, over libsndfile.
-    /// PadForge calls it with a file's path (SoundMacroService.cs 506).</summary>
+    /// <summary>NAudio's Media Foundation file reader, over libsndfile, and
+    /// over libboxsound for AAC, M4A and WMA (BoundaryAudioFiles.cs). PadForge
+    /// calls it with a file's path (SoundMacroService.cs 506).</summary>
     public class MediaFoundationReader : WaveStream
     {
+        private readonly FileStream _opened;
         private IntPtr _file;
+        private BoxSoundFile _boxSound;
         private WaveFormat _format;
         private long _length, _position;
         private float[] _samples;
@@ -472,16 +475,46 @@ namespace NAudio.Wave
 
         public MediaFoundationReader(string file)
         {
-            var info = new SndFile.Info();
-            Opened(SndFile.sf_open(file, SndFile.ModeRead, ref info), info);
+            _opened = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            try
+            {
+                string refused = null;
+                if (!BoxSoundFile.Knows(_opened, out _))
+                {
+                    var info = new SndFile.Info();
+                    if (Opened(SndFile.sf_open(file, SndFile.ModeRead, ref info), info))
+                    {
+                        _opened.Dispose();
+                        return;
+                    }
+                    refused = SndFile.Error();
+                }
+                Opened(new BoxSoundFile(_opened, refused));
+            }
+            catch
+            {
+                _opened.Dispose();
+                throw;
+            }
         }
 
-        private protected void Opened(IntPtr file, SndFile.Info info)
+        /// <summary>Takes the sound libsndfile opened. False when it opened
+        /// none. libboxsound is asked then, which finds an AAC sound that
+        /// starts inside a frame, as Media Foundation does.</summary>
+        private protected bool Opened(IntPtr file, SndFile.Info info)
         {
-            if (file == IntPtr.Zero) throw new InvalidDataException("libsndfile could not read the sound: " + SndFile.Error());
+            if (file == IntPtr.Zero) return false;
             _file = file;
             _format = WaveFormat.CreateIeeeFloatWaveFormat(info.SampleRate, info.Channels);
             _length = info.Frames * _format.BlockAlign;
+            return true;
+        }
+
+        private protected void Opened(BoxSoundFile sound)
+        {
+            _boxSound = sound;
+            _format = WaveFormat.CreateIeeeFloatWaveFormat(sound.SampleRate, sound.Channels);
+            _length = sound.Frames * _format.BlockAlign;
         }
 
         public override WaveFormat WaveFormat => _format;
@@ -493,6 +526,7 @@ namespace NAudio.Wave
             get => _position;
             set
             {
+                if (_boxSound != null) throw new NotSupportedException("libboxsound does not seek, and no PadForge line asks a reader to.");
                 long frame = SndFile.sf_seek(_file, value / _format.BlockAlign, 0);
                 if (frame < 0) throw new IOException("libsndfile could not seek in the sound: " + SndFile.Error());
                 _position = frame * _format.BlockAlign;
@@ -502,10 +536,10 @@ namespace NAudio.Wave
         public override int Read(byte[] buffer, int offset, int count)
         {
             int frames = count / _format.BlockAlign;
-            if (frames <= 0 || _file == IntPtr.Zero) return 0;
+            if (frames <= 0 || (_file == IntPtr.Zero && _boxSound == null)) return 0;
             int needed = frames * _format.Channels;
             if (_samples == null || _samples.Length < needed) _samples = new float[needed];
-            long got = SndFile.sf_readf_float(_file, _samples, frames);
+            long got = _boxSound != null ? _boxSound.Read(_samples, frames) : SndFile.sf_readf_float(_file, _samples, frames);
             if (got <= 0) return 0;
             int bytes = (int)got * _format.BlockAlign;
             Buffer.BlockCopy(_samples, 0, buffer, offset, bytes);
@@ -520,12 +554,15 @@ namespace NAudio.Wave
                 SndFile.sf_close(_file);
                 _file = IntPtr.Zero;
             }
+            _boxSound?.Dispose();
+            _boxSound = null;
+            _opened?.Dispose();
             base.Dispose(disposing);
         }
     }
 
     /// <summary>NAudio's reader of a stream, over libsndfile's virtual
-    /// input. PadForge calls it with a sound package's bytes
+    /// input or libboxsound. PadForge calls it with a sound package's bytes
     /// (SoundMacroService.cs 505). libsndfile copies the table of calls and
     /// calls them until the file closes (sndfile.c 507-509, file_io.c), so
     /// the reader keeps them. None may throw into native code.</summary>
@@ -541,6 +578,12 @@ namespace NAudio.Wave
         public StreamMediaFoundationReader(Stream stream)
         {
             _stream = stream;
+            if (BoxSoundFile.Knows(stream, out _))
+            {
+                Opened(new BoxSoundFile(stream, null));
+                return;
+            }
+            stream.Position = 0;
             _lengthCall = _ => { try { return _stream.Length; } catch { return -1; } };
             _seekCall = (offset, whence, _) =>
             {
@@ -558,7 +601,8 @@ namespace NAudio.Wave
                 Tell = Marshal.GetFunctionPointerForDelegate(_tellCall),
             };
             var info = new SndFile.Info();
-            Opened(SndFile.sf_open_virtual(ref io, SndFile.ModeRead, ref info, IntPtr.Zero), info);
+            if (!Opened(SndFile.sf_open_virtual(ref io, SndFile.ModeRead, ref info, IntPtr.Zero), info))
+                Opened(new BoxSoundFile(stream, SndFile.Error()));
         }
 
         private long ReadInto(IntPtr into, long count, IntPtr user)

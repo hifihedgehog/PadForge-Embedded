@@ -406,8 +406,10 @@ namespace BoxModel
             // (DeviceWatch.cs). .NET's loader finds it too.
             if (library == "libudev.so.1") return IntPtr.Zero;
             // ALSA's library and libsndfile, which the box's sound calls
-            // (shims/BoundaryAudio.cs). .NET's loader finds them too.
-            if (library == "libasound.so.2" || library == "libsndfile.so.1") return IntPtr.Zero;
+            // (shims/BoundaryAudio.cs), and the box's own libboxsound beside
+            // the program (shims/BoundaryAudioFiles.cs). .NET's loader finds
+            // them too.
+            if (library == "libasound.so.2" || library == "libsndfile.so.1" || library == "libboxsound.so") return IntPtr.Zero;
             // libusb, which a G19's screen and an Apex 4's send call
             // (shims/BoxG19.cs and shims/BoxApex4.cs).
             if (library == "libusb-1.0.so.0") return IntPtr.Zero;

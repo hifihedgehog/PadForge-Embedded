@@ -41,7 +41,8 @@ python3
 bluez
 # Sound: ALSA's library plays and libsndfile decodes the sounds PadForge
 # plays (model/shims/BoundaryAudio.cs). libsndfile brings its FLAC, Ogg
-# and MP3 readers.
+# and MP3 readers. The program carries its own decoder of AAC, M4A and WMA
+# (tools/libboxsound).
 libasound2t64
 libsndfile1
 # NFC tag readers: pcscd, its library and its driver for USB readers do what

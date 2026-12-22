@@ -19,14 +19,15 @@
 # for byte, and appearances.json), and assets.sha256 rewritten, its own
 # SHA-256 starting 846192da37a05d6b. The speech recognizer for voice macros
 # and its packed English model are in INPUTS/vosk, made by tools/libvosk's two
-# scripts. Each file must match the sha256 list beside it,
-# sdl/libSDL3.so.0.sha256, assets.sha256 and the two in vosk/. Raw
-# Gadget's source comes from the clone in ../sources/raw-gadget at
-# RAWGADGET (default 8c6de54), read with git show so its line ends are the
-# repository's. The protocol sources that the box's readers in
-# tools/box/sdlbox are built around come the same way from the SDL
-# fork's clone in ../sources/SDL-hifihedgehog at SDLSOURCE (default
-# a322fcfced, the commit the box's SDL is built from).
+# scripts, and the decoder of AAC, M4A and WMA sound files is in
+# INPUTS/ffmpeg, made by tools/libboxsound's. Each file must match the sha256
+# list beside it, sdl/libSDL3.so.0.sha256, assets.sha256, the two in vosk/ and
+# the one in ffmpeg/. Raw Gadget's source comes from the clone in
+# ../sources/raw-gadget at RAWGADGET (default 8c6de54), read with git show
+# so its line ends are the repository's. The protocol sources that the box's
+# readers in tools/box/sdlbox are built around come the same way from
+# the SDL fork's clone in ../sources/SDL-hifihedgehog at SDLSOURCE
+# (default a322fcfced, the commit the box's SDL is built from).
 # The program's HTTP listener is built from .NET's source in the clone
 # ../sources/dotnet-dotnet-TAG, whose TAG its project names
 # (DotnetTag in tools/box/httplistener/BoxHttpListener.csproj). It
@@ -43,7 +44,9 @@
 # LICENSE.txt and THIRD-PARTY-NOTICES.txt from the package of its native
 # library for Linux the build used. The three versions are read from the
 # build's deps.json. Selawik's LICENSE.txt comes from the clone in
-# ../sources/Selawik, for the font the program's folder carries.
+# ../sources/Selawik, for the font the program's folder carries, and
+# FFmpeg's COPYING.LGPLv2.1 from the clone in ../sources/FFmpeg at the
+# commit build-libboxsound.sh builds.
 #
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...]
 #        [SDLSOURCE=...] [INPUTS=...] payload.sh OUT_DIR
@@ -86,6 +89,11 @@ inputs="${INPUTS:-$repo/../inputs}"
 voicepack=PadForge.VoiceModels.vosk-model-small-en-us-0.15.zipbr
 (cd "$inputs/vosk" && sha256sum -c --quiet libvosk.so.sha256 "$voicepack.sha256") ||
     { echo "the speech recognizer or its model in $inputs/vosk does not match its sha256"; exit 1; }
+(cd "$inputs/ffmpeg" && sha256sum -c --quiet libboxsound.so.sha256) ||
+    { echo "the sound decoder in $inputs/ffmpeg does not match its sha256"; exit 1; }
+ffmpeg="${SOURCES:-$repo/../sources}/FFmpeg"
+ffc="$(sed -n 's/.* checkout -q \([0-9a-f]\{40\}\)$/\1/p' "$repo/tools/libboxsound/build-libboxsound.sh")"
+git -C "$ffmpeg" cat-file -e "$ffc:COPYING.LGPLv2.1" || { echo "$ffmpeg has no COPYING.LGPLv2.1 at $ffc, no payload made"; exit 1; }
 
 mkdir -p "$C/logs"
 BOXBUILD="$boxbuild" BOXCOMMIT="$commit" BOXSHA="$boxsha" VOICEMODEL="$inputs/vosk/$voicepack" \
@@ -103,6 +111,9 @@ cp -r "$C/work-payload/out/." "$p/app/"
 # The speech recognizer beside the program, where .NET looks for the libvosk
 # that Vosk.dll calls.
 cp "$inputs/vosk/libvosk.so" "$p/app/libvosk.so"
+# The decoder of AAC, M4A and WMA sound files, there for the same reason
+# (model/shims/BoundaryAudioFiles.cs).
+cp "$inputs/ffmpeg/libboxsound.so" "$p/app/libboxsound.so"
 for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
@@ -186,13 +197,14 @@ fi
 if ! git -C "$tmds" cat-file -e "rel/$td:COPYING" 2> /dev/null; then
     echo "$tmds has no COPYING at rel/$td, no payload made"; exit 1
 fi
-mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/Selawik"
+mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/Selawik" "$p/notices/FFmpeg"
 cp "$C/pf/LICENSE" "$p/notices/LICENSE"
 cp "$here/NOTICES" "$p/notices/NOTICES"
 cp "$pack/LICENSE.TXT" "$pack/THIRD-PARTY-NOTICES.TXT" "$p/notices/dotnet/"
 git -C "$tmds" show "rel/$td:COPYING" > "$p/notices/Tmds.DBus/COPYING"
 cp "$skia/LICENSE.txt" "$skia/THIRD-PARTY-NOTICES.txt" "$p/notices/SkiaSharp/"
 cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
+git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv2.1"
 {
     echo "box $commit"
     echo "page $pagecommit"
@@ -210,6 +222,7 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo "SkiaSharp $sk"
     echo "libvosk $(sha256sum "$p/app/libvosk.so" | cut -c1-16)"
     echo "speech model $(sha256sum "$inputs/vosk/$voicepack" | cut -c1-16)"
+    echo "libboxsound $(sha256sum "$p/app/libboxsound.so" | cut -c1-16), FFmpeg ${ffc:0:10}"
     echo "Selawik $(sha256sum "$p/app/fonts/selawkb.ttf" | cut -c1-16)"
 } > "$p/VERSIONS"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
