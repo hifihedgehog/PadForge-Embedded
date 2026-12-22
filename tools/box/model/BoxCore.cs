@@ -194,6 +194,9 @@ namespace BoxModel
             // PadForge's MIDI output goes to a USB MIDI function on the port
             // (BoxMidiBackend), through PadForge's backend seam.
             PadForge.Common.Input.MidiVirtualController.UseBackendFactoryForTest(() => new BoxMidiBackend());
+            // An Apex 4's Controller Screen (shims/BoxApex4.cs), through the
+            // seams PadForge's send has for its USB steps.
+            BoxApex4.Wire();
             _services = new PadForge.MainWindowServices();
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
         }
