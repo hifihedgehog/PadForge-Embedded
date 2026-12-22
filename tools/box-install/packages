@@ -48,7 +48,7 @@ libsndfile1
 # Selawik, lacks its script (model/shims/BoxTextFallback.cs). Noto Sans has
 # every script of PadForge's languages but Chinese and Korean, which
 # WenQuanYi Micro Hei draws, and Japanese, which Motoya L Cedar draws.
-# Together they take 51 MB, fonts-noto-mono included, which
+# Together they take 52 MB, fonts-noto-mono included, which
 # fonts-noto-core brings.
 fonts-noto-core
 fonts-wqy-microhei
