@@ -207,6 +207,7 @@ EXPORT bool SDL_Init(uint32_t flags)
         djinet_start();
         djirc_start();
         serial_start();
+        konami_start();
         __atomic_store_n(&running, 1, __ATOMIC_RELEASE);
     }
     return true;
@@ -224,6 +225,7 @@ EXPORT void SDL_Quit(void)
         djinet_stop();
         djirc_stop();
         serial_stop();
+        konami_stop();
     }
     if (real)
         real();
@@ -238,6 +240,7 @@ static void look(void)
         djinet_look();
         djirc_look();
         serial_look();
+        konami_look();
     }
 }
 

@@ -112,9 +112,10 @@ const char *keep_text(const char *text);
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);
 
-/* The readers: the iCade's (icade.c), the Namco USIO's (usio.c) and the one
-   of the vendor USB devices (vendorusb.c). start follows SDL_Init, look runs
-   before each update of SDL's joysticks, and stop comes before SDL_Quit. */
+/* The readers: the iCade's (icade.c), the Namco USIO's (usio.c), the one of
+   the vendor USB devices (vendorusb.c), and those declared after them. start
+   follows SDL_Init, look runs before each update of SDL's joysticks, and stop
+   comes before SDL_Quit. */
 void icade_start(void);
 void icade_look(void);
 void icade_stop(void);
@@ -140,5 +141,9 @@ void serial_start(void);
 void serial_look(void);
 void serial_stop(void);
 const char *serial_path(SDL_JoystickID id);
+/* Konami's P3IO and P4IO (konami.c). */
+void konami_start(void);
+void konami_look(void);
+void konami_stop(void);
 
 #endif
