@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Builds the core check and BoxModel from a model folder, against CORE's
 # PadForge checkout and DLL copies. With RID set, it publishes them for that
-# runtime with .NET's runtime included (dotnet publish --self-contained), as
-# tools/box-install/payload.sh does for an installed box.
+# runtime with .NET's runtime included (dotnet publish --self-contained) and
+# compiled ahead of time (PublishReadyToRun), as tools/box-install/payload.sh
+# does for an installed box. .NET compiles a method the first time it runs, and
+# on a Raspberry Pi 400 that made the first Keyboard + Mouse controller take 8
+# to 15 seconds.
 # BOXBUILD, BOXCOMMIT and BOXSHA, when set, are the build's identity, which
 # BoxModel.csproj stamps (StampBoxBuildIdentity) and payload.sh passes.
 # VOICEMODEL, when set, is the packed speech model the program carries
@@ -11,7 +14,7 @@
 #        [VOICEMODEL=PACK] corebuild.sh MODEL_DIR WORK_DIR LOG
 set -uo pipefail
 model="$1"; work="$2"; log="$3"
-verb=(build); [ -z "${RID:-}" ] || verb=(publish -r "$RID" --self-contained true)
+verb=(build); [ -z "${RID:-}" ] || verb=(publish -r "$RID" --self-contained true -p:PublishReadyToRun=true)
 stamp=()
 if [ -n "${BOXBUILD:-}" ]; then
     stamp=(-p:BoxBuildNumber="$BOXBUILD" -p:BoxCommit="${BOXCOMMIT:?}" -p:BoxCommitSha="${BOXSHA:?}")
@@ -19,9 +22,9 @@ fi
 voice=(); [ -z "${VOICEMODEL:-}" ] || voice=(-p:VoiceModelPack="$VOICEMODEL")
 C="${CORE:?CORE must name the core folder, which holds pf and dll}"
 pf="$C/pf"
-# CORE/pf carries PadForge's palette lock fix 04fa34486, cherry-picked onto
-# ac1b8cc8a. A tree without it builds with no error, and
-# the box it makes can deadlock when the palette changes while Color Cycle runs.
+# CORE/pf must hold PadForge's palette lock fix 04fa34486. A tree without it
+# builds with no error, and the box it makes can deadlock when the palette
+# changes while Color Cycle runs.
 if ! git -C "$pf" merge-base --is-ancestor 04fa34486 HEAD 2> /dev/null &&
    ! git -C "$pf" diff --quiet 04fa34486 -- PadForge.App/ViewModels/DeviceSlotConfig.cs 2> /dev/null; then
     echo "$pf lacks PadForge's palette lock fix 04fa34486"; exit 1

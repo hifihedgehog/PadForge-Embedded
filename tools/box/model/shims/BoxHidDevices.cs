@@ -3,7 +3,7 @@
 // on, and which physical device it belongs to. HidCollectionRuntime lists
 // the collections through SetupAPI and AudioPassthroughService reads a
 // container ID through cfgmgr32 (HidCollectionRuntime.cs 156-181 and
-// AudioPassthroughService.cs 5829-5862). winshim lists no
+// AudioPassthroughService.cs 5829-5862 at bb59658c8). winshim lists no
 // device interface but a pen's, and its CM_Get_Device_Interface_PropertyW
 // knows none, so on the box the first found no collection and the second no
 // container. model/lines.json puts PresentPaths in place of the SetupAPI

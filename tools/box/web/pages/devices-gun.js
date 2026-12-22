@@ -2,8 +2,8 @@
 // GunCalibrationScreen.cs, bb59658c8), which Calibrate on a light gun's row
 // opens (DevicesPage.xaml 2724-2728, pages/devices.js). The box runs the
 // screen's own lines: they read the gun's shots, move the target and keep the
-// range (model/GunCalibration.cs).
-// The page draws the screen's window from the members the box sends.
+// range (model/GunCalibration.cs). The page draws the screen's window from
+// the members the box sends.
 //
 // PadForge covers every monitor of the PC, since it cannot tell which one the
 // gun is aimed at (85-91). A page is shown on one screen, and covers that

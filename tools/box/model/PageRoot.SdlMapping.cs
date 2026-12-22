@@ -24,7 +24,7 @@ public sealed partial class PageRoot
         // lands after an await (SdlMappingCard.cs 299-321), when no page's
         // message is being applied, so the box's clipboard tells no page.
         // The copy goes on the box's clipboard as PadForge's does, and to the
-        // page that pressed Copy as the clipboard's answer.
+        // page that pressed Copy as { "op": "clipboard", "text": text }.
         // The command takes one run at a time
         // (CommunityToolkit.Mvvm 8.4.2, AsyncRelayCommandOptions.None: "a
         // command is disabled if there is a pending asynchronous execution
@@ -81,7 +81,7 @@ public sealed partial class PageRoot
             if (Transfers.TakeUpload(StringOf(a, "token"), out string path)) ((SdlMappingDialog)o).OpenFile(path);
         });
         // Text for the search box or the row box that is too long for a
-        // page's message, such as a whole
+        // page's message (PageServer.cs, MaxPageMessage), such as a whole
         // gamecontrollerdb.txt, which Paste takes (Strings.resx,
         // SdlMappingDialog_Refused_Empty). The page posts it to /transfer/
         // as a paste, and the call sets the member as a set does. arg:

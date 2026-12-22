@@ -365,7 +365,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
    a rectangle 2 outside the control (Shapes/Rectangle.cs 163-170), so from
    0.5 to 2 outside it, and PadForge rounds the line's middle at 6 on every
    control (233). An outline follows the box's own corners instead, so its
-   line's middle runs at the box's radius plus 1.25 (pad-kit.css 248-261). */
+   line's middle runs at the box's radius plus 1.25 (pad-kit.css,
+   EmberFocusVisual). */
 :focus { outline: none; }
 :focus-visible { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 
@@ -1090,9 +1091,9 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .search-query .key-chip { margin-inline-start: 12px; cursor: pointer; }
 /* The results list draws no padding: wpfui's ListBox template passes its
    Padding to nothing (ListBox.xaml 33-52), so the 8,4,8,10 that
-   SearchPanel.xaml 171 sets is not drawn, as search.jpg shows. Its height
-   is held as Search opens and when the page area's size changes
-   (shell.js, SearchPanel.xaml.cs 70-77). */
+   SearchPanel.xaml 171 sets is not drawn, as PadForge's screenshot
+   search.jpg shows. Its height is held as Search opens and when the page
+   area's size changes (shell.js, SearchPanel.xaml.cs 70-77). */
 .search-results { overflow-y: auto; }
 .search-none { margin: 14px 20px 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .search-group { margin: 14px 12px 6px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
@@ -1268,8 +1269,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
    (PadPage.xaml 2643-2804): 34 tall, full round, in the pill's hairline,
    filled as the selected device. The light is ember while the device sends
    input and steel while it does not. PadForge keeps 6 after the name for
-   the pill's X, which the page has no use for, so the pill keeps 11 at
-   both ends. */
+   the pill's X. This pill has no X, so it keeps 11 at both ends. */
 .device-pill {
     display: inline-flex;
     align-items: center;

@@ -5,9 +5,9 @@
 // (Views/AnswerPairDialog.xaml). The box holds each on Live.Engine under the
 // window's name while it is open, with what its lines set its parts to, and
 // null while it is not. A press goes back as the call that has its handler's
-// name. BoxDialogWindow (pages/profiles.js)
-// draws the window. A question before a switch turns on is
-// Main.Settings.ConfirmDialog's, which pages/profiles.js draws.
+// name. BoxDialogWindow (pages/profiles.js) draws the window. A question
+// before a switch turns on is Main.Settings.ConfirmDialog's, which
+// pages/profiles.js draws.
 (function () {
     "use strict";
 

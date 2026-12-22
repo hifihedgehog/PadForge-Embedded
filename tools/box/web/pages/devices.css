@@ -36,9 +36,9 @@
    20 on 29 in the display face, whose spacing is the same file's, and
    --dv-rise-title for Test Inputs' title, 15 on 21.75. Off the steps the
    rise is the one without rounding, and the lengths WPF's own. The
-   title's rises were measured in headless Edge, where
-   Chrome took the leading from the face's ascent and descent each
-   rounded to the device pixel. */
+   title's rises were measured in headless Edge, where Chrome took the
+   leading from the face's ascent and descent each rounded to the device
+   pixel. */
 #page-devices {
     --dv-row: 63px;
     --dv-line-name: 20.3px;

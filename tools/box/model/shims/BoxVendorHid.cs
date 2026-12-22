@@ -1,5 +1,5 @@
 // The vendor collections of the box's HID devices. PadForge lists them with a
-// SetupAPI walk of its own (VendorHidRuntime.cs 72-114). winshim's
+// SetupAPI walk of its own (VendorHidRuntime.cs 72-114 at bb59658c8). winshim's
 // SetupAPI knows no HID interface, so on the box the walk came back empty and
 // the HID++ worker, which plays rumble on Logitech's haptic mice and lights
 // its mice, keyboards and receivers, asked no device (HidppBackend.cs 341 and

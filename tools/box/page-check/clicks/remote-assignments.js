@@ -44,7 +44,7 @@
     var W = {
         assign: "Assign Shared Devices", // 5731
         titleStart: "Devices Shared with ", // 5734, before the other PC's name
-        description: "Pick a device, then the controllers on that PC it should drive.", // 5737
+        description: served("RemoteLink_AssignmentDescription", "Pick a device, then the controllers on that PC it should drive."), // 5737
         shared: served("RemoteLink_SharedFromThisPc", "Shared from This PC"), // 5740
         controllersStart: "Controllers on ", // 5741, before the other PC's name
         profileStart: "Active profile: ", // 5742, before the profile's name
@@ -55,11 +55,11 @@
     var STATUS = {
         denied: served("RemoteLink_AssignmentDenied", "On the other PC, allow remote assignment changes for this PC under Remote Link > Paired PCs."), // 5745
         unavailable: "The device or connection is unavailable. Reconnect and reopen this window.", // 5748
-        stale: "Settings changed on the other PC. Review the assignments and try again.", // 5751
-        timeout: "The other PC did not answer. Refresh to check whether the change was applied. Both PCs need a version that supports remote assignments.", // 5754
+        stale: served("RemoteLink_AssignmentStale", "Settings changed on the other PC. Review the assignments and try again."), // 5751
+        timeout: served("RemoteLink_AssignmentTimeout", "The other PC did not answer. Refresh to check whether the change was applied. Both PCs need a version that supports remote assignments."), // 5754
         noDevices: "No local devices are being shared. Connect a controller or open a web controller, then refresh.", // 5757
-        noSlots: "Create a virtual controller on the other PC, then refresh.", // 5760
-        busy: "Waiting for the other PC" + String.fromCharCode(0x2026) // 5763
+        noSlots: served("RemoteLink_AssignmentNoSlots", "Create a virtual controller on the other PC, then refresh."), // 5760
+        busy: served("RemoteLink_AssignmentBusy", "Waiting for the other PC" + String.fromCharCode(0x2026)) // 5763
     };
     var CALLS = ["AssignmentsCommand", "DeviceChanged", "AssignmentClicked", "RefreshClicked", "CloseClicked"];
 

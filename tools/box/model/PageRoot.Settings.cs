@@ -80,6 +80,10 @@ public sealed partial class PageRoot
         {
             if (StringOf(a, "Id") is string id) ((PadForge.Views.Controls.ThemeGallery)o).EditTile(id);
         });
+        // The reset of the computer's keyboard layout (KeyboardLayouts.cs),
+        // whose pick the page sets as Settings.ComputerKeyboard.Layout. No
+        // arg.
+        Add(gw, typeof(KeyboardLayoutPick), "ResetSetting_Click", (o, _, _) => ((KeyboardLayoutPick)o).Reset());
         // New Theme (SettingsPage.xaml 397-399): NewTheme_Click
         // (SettingsPage.xaml.cs 266) opens the builder on the look in force
         // (ThemeGallery.xaml.cs 332), as Settings.ThemeBuilderDialog

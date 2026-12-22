@@ -1,7 +1,8 @@
 /* Reads the USB devices that SDL's Windows build reads through libusb and
-   its Linux build leaves out (vendorusb.h). This file finds them, claims
-   their interface and carries their reads and writes, in place of libusb and
-   of the fork's libusb backend (src/hidapi/libusb/hid.c at a322fcfced).
+   its Linux build leaves out (vendorusb.h), and the P5 glove (p5glove.c).
+   This file finds them, claims their interface and carries their reads and
+   writes, in place of libusb and of the fork's libusb backend
+   (src/hidapi/libusb/hid.c at a322fcfced).
 
    The kernel's own USB calls (linux/usbdevice_fs.h) return at once, so there
    is no thread. Each look takes the transfers the kernel has finished, gives
@@ -34,7 +35,8 @@
 /* A read of the watch costs more than the rest of an idle look. */
 #define WATCH_EVERY (10 * MILLISECOND)
 
-static const struct vendor_driver *const drivers[] = { &vendor_ergodex, &vendor_chmfp, &vendor_tacx, &vendor_trackir };
+static const struct vendor_driver *const drivers[] = { &vendor_ergodex, &vendor_chmfp, &vendor_tacx, &vendor_trackir,
+                                                       &vendor_p5glove };
 #define DRIVERS (sizeof drivers / sizeof drivers[0])
 
 /* Under SDL's joystick lock. */
@@ -168,8 +170,12 @@ static void close_device(struct vendor_device *d, bool there)
 /* Whether the interface at PATH has the driver's endpoint as the fork's rule
    wants it, and a transfer's type and length on it. The packet size is the
    rule's where it names one, and a bulk read holds a whole number of
-   packets (SDL_VendorUSB_SelectEndpoints, SDL_hidapi_vendorusb.c 411-493). */
-static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int bulk_read, struct usbdevfs_urb *urb)
+   packets (SDL_VendorUSB_SelectEndpoints, SDL_hidapi_vendorusb.c 411-493).
+   With a REPORT, a read of an interrupt endpoint holds as many packets as
+   one report takes, as the kernel's HID driver reads one
+   (drivers/hid/usbhid/hid-core.c 1102 and 1159 at raspberrypi-linux
+   c9052a6). */
+static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int bulk_read, int report, struct usbdevfs_urb *urb)
 {
     char folder[96];
     snprintf(folder, sizeof folder, "%s/ep_%02x", path, address);
@@ -178,12 +184,28 @@ static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int 
     if (packet <= 0 || attributes < 0 || (size && packet != size) ||
         (type != USB_ENDPOINT_XFER_BULK && type != USB_ENDPOINT_XFER_INT))
         return false;
-    if (type == USB_ENDPOINT_XFER_INT || !bulk_read)
-        bulk_read = packet;
+    int length = type == USB_ENDPOINT_XFER_BULK ? bulk_read : (report + packet - 1) / packet * packet;
+    if (!length)
+        length = packet;
     urb->type = type == USB_ENDPOINT_XFER_BULK ? USBDEVFS_URB_TYPE_BULK : USBDEVFS_URB_TYPE_INTERRUPT;
     urb->endpoint = address;
-    urb->buffer_length = bulk_read;
-    return bulk_read % packet == 0;
+    urb->buffer_length = length;
+    return length % packet == 0;
+}
+
+/* The number of the interface the driver reads, or -1 while no interface has
+   the driver's input endpoint. */
+static int find_interface(const struct vendor_driver *driver, const char *device, int configuration)
+{
+    char endpoint[96];
+    if (driver->interface != VENDOR_INTERFACE_OF_IN)
+        return driver->interface;
+    for (int i = read_number(device, "bNumInterfaces", 10) - 1; i >= 0; i--) {
+        snprintf(endpoint, sizeof endpoint, "%.40s:%d.%d/ep_%02x", device, configuration, i, driver->in);
+        if (read_number(endpoint, "bEndpointAddress", 16) == driver->in)
+            return i;
+    }
+    return -1;
 }
 
 /* False when the device did not open and still may. Another interface class
@@ -196,18 +218,20 @@ static bool open_device(const struct vendor_driver *driver, const char *device, 
     char path[64], node[64];
     struct usbdevfs_urb in = { 0 }, out = { 0 };
     int bus = read_number(device, "busnum", 10), number = read_number(device, "devnum", 10);
-    snprintf(path, sizeof path, "%.40s:%d.%d", device, read_number(device, "bConfigurationValue", 10), driver->interface);
+    int configuration = read_number(device, "bConfigurationValue", 10), interface = find_interface(driver, device, configuration);
+    if (interface < 0)
+        return false;
+    snprintf(path, sizeof path, "%.40s:%d.%d", device, configuration, interface);
     int class = read_number(path, "bInterfaceClass", 16);
     if (class >= 0 && driver->class >= 0 && class != driver->class)
         return true;
-    if (bus < 0 || number < 0 || class < 0 || !take_endpoint(path, driver->in, driver->in_size, driver->bulk_read, &in) ||
-        (driver->out && !take_endpoint(path, driver->out, driver->out_size, 0, &out)))
+    if (bus < 0 || number < 0 || class < 0 || !take_endpoint(path, driver->in, driver->in_size, driver->bulk_read, driver->report, &in) ||
+        (driver->out && !take_endpoint(path, driver->out, driver->out_size, 0, 0, &out)))
         return false;
     snprintf(node, sizeof node, "/dev/bus/usb/%03d/%03d", bus, number);
     int fd = open(node, O_RDWR | O_CLOEXEC);
     if (fd < 0)
         return false;
-    unsigned int interface = driver->interface;
     size_t length = (size_t)in.buffer_length;
     struct vendor_device *d = ioctl(fd, USBDEVFS_CLAIMINTERFACE, &interface) == 0
                                   ? calloc(1, sizeof *d + driver->state + (size_t)driver->reads * length) : NULL;

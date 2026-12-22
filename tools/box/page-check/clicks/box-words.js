@@ -17,7 +17,7 @@
 // Two controls run beside it. A part the run puts on the page and takes
 // off, with a text, a tooltip, a hint and a label that call the box a PC,
 // must count four. The page's texts that name a PC the box is not, such
-// as Paired PCs, are counted and quoted, and must be more than none.
+// as OBS on a PC, are counted and quoted, and must be more than none.
 //
 // Remote Link's other words come up in another run, with Remote
 // Link on. The notes quote PadForge's words, with any address, link or
@@ -44,7 +44,10 @@
         "Review_Lead", "Review_Scrub_Format", "Review_Scrub_Found_Format", "Review_Scrub_FoundOne",
         "Settings_RecordProblem_Refused", "PickSound_Subtitle", "Dashboard_TwitchChatDisplayOff",
         "Dashboard_RemoteLinkDescription", "Extras_Tile_RemoteLink", "Extras_RemoteLink_PairAnother",
-        "Extras_RemoteLink_PairHowTo", "RemoteLink_PairTitle",
+        "Extras_RemoteLink_PairHowTo", "RemoteLink_PairTitle", "Extras_RemoteLink_NoPaired",
+        "Extras_RemoteLink_NoNearby", "RemoteLink_PairedPeers", "RemoteLink_PairedPeersDescription",
+        "RemoteLink_DefaultPeerName", "RemoteLink_AssignmentDescription", "RemoteLink_AssignmentStale",
+        "RemoteLink_AssignmentTimeout", "RemoteLink_AssignmentNoSlots", "RemoteLink_AssignmentBusy",
         "Import_Tr_RemoteTarget"
     ];
     var R = String.fromCharCode(0x2019);
@@ -130,7 +133,7 @@
         await B.waitFor(function () { return shows(catalog()) && qa("#page-extras .ex-tile").length === PAGES.length; }, 20000, "the Extras catalog");
         await B.sleep(800);
         scan("the Extras catalog", catalog());
-        expect("Remote Link's tile reads the box's words", holds(q('#page-extras .ex-tile[data-key="RemoteLink"]'), "Drive the virtual controllers on a PC."));
+        expect("Remote Link's tile reads the box's words", holds(q('#page-extras .ex-tile[data-key="RemoteLink"]'), "Drive the virtual controllers on another device."));
         for (var i = 0; i < PAGES.length; i++) {
             var key = PAGES[i];
             B.step(key + "'s page");

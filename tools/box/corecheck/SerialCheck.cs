@@ -4,8 +4,8 @@
 // the COM ports PadForge lists (SerialControllers.ListComPorts), then takes
 // the port FlydigiScreenSender finds by its IDs, opens it as the sender does
 // and uploads a picture of one frame and one of three, printing each one's
-// length and CRC-32. tools/linux-probe/flydigi-screen.py answers at the
-// port's other end and prints the same of what came in.
+// length and CRC-32. A stand-in for the screen answers at the port's other end
+// and prints the same of what came in.
 //
 // CoreCheck --serial SDL_LIBRARY SECONDS CONTROLLER: a serial controller
 // added through PadForge's Pair dialog, as the page adds one

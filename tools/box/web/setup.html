@@ -6,16 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
     <link rel="icon" href="data:,">
-<!-- The box's setup view.
-     The page server serves it at
-     /setup without the access code, only on the setup helper's access
-     point while it is up (model/PageServer.cs, OnSetupNetwork), so the view
-     is one file: any other file it asked for would need the code. Its look
-     is the page's own, copied from shell/shell.css and controls/controls.css,
-     which port PadForge's theme and WPF-UI's controls. The page server puts
-     the words of the browser's language into the element named words below
-     and sets the html element's lang and dir (model/PageLanguage.cs). By
-     itself the file shows the English it holds. -->
+<!-- The box's setup view. The page server serves it at /setup without the
+     access code, only on the setup helper's access point while it is up
+     (model/PageServer.cs, OnSetupNetwork), so the view is one file: any other
+     file it asked for would need the code. Its look is the page's own, copied
+     from shell/shell.css and controls/controls.css, which port PadForge's
+     theme and WPF-UI's controls. The page server puts the words of the
+     browser's language into the element named words below and sets the html
+     element's lang and dir (model/PageLanguage.cs). By itself the file shows
+     the English it holds. -->
 <style>
     /* shell/shell.css, :root: PadForge's dark theme. */
     :root {

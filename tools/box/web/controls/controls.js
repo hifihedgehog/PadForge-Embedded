@@ -1,8 +1,7 @@
 // The shared controls: WPF-UI 4.3.0's controls as PadForge's pages use them
 // (PadForge bb59658c8), and PadForge's own (PadForge.App/Controls), each
 // named after its class, so a page can port its XAML element by element.
-// A page writes a control's HTML, which
-// web/README.md gives for each one, and calls BoxUI.upgrade(root) once
+// A page writes a control's HTML and calls BoxUI.upgrade(root) once
 // that HTML is in the document. Button, CardControl, the plain
 // ToggleSwitch, and PadForge's CardBorder, SettingRow and FoldList are CSS
 // alone (controls.css). A Slider takes its fill here. The others take
@@ -758,9 +757,11 @@
     // the closed box its words alone, as PickClosed does. Its words stay
     // its name for a screen reader, as ChoiceOption.ToString gives its Name
     // (ShiftActivatorDialog.xaml.cs 668-678). Without that attribute the
-    // open list shows no description: each of the pad page's described
-    // pickers has a template of its own (PadPage.xaml 761-809, 1607-1628,
-    // 1720-1734, 4676-4687 and 4818-4829), which is not drawn yet.
+    // open list shows no description unless the page sets
+    // select.boxItemView, as it does for the input picker's template
+    // (PadPage.xaml 761-809). The pad page's other described pickers have
+    // templates of their own (1607-1628, 1720-1734, 4676-4687 and
+    // 4818-4829), which are not drawn.
     //
     // A disabled option is a ComboBoxItem whose IsEnabled is false. The
     // keys step over it: Up, Down, Left, Right, Home and End on the closed

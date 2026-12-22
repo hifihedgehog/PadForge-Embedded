@@ -113,7 +113,7 @@ static int list(struct found *f, int max)
     static const WCHAR port_name[] = { 'P', 'o', 'r', 't', 'N', 'a', 'm', 'e', 0 };
     int n = 0;
     HANDLE set = SetupDiGetClassDevsW(&com_ports, NULL, NULL, 0x12);
-    SP_DEVINFO_DATA d = { .size = sizeof d };
+    SP_DEVINFO_DATA d = { .cbSize = sizeof d };
     for (DWORD i = 0; n < max && SetupDiEnumDeviceInfo(set, i, &d); i++) {
         WCHAR text[512];
         DWORD type = 0, size = 64, need = 0;

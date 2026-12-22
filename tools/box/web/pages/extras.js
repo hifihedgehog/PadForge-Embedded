@@ -5,11 +5,10 @@
 // ExtrasPage.xaml.cs 74-115). Its crumb, Alt+Left, the keyboard's Back key
 // and the mouse's back button go back to the catalog (40-54 and 141-160).
 //
-// The extras come to the page one at a time, each with its page.
-// The Web Controller is the first: its tile
-// (416-423) and its page (537-793). The others' tiles stay out until their
-// pages come. The page binds the Dashboard view model, which the box gives
-// as the live root's Engine.
+// Each extra the page carries has a tile and a page of its own, such as
+// the Web Controller's tile (416-423) and page (537-793). EXTRAS lists
+// them and says which of PadForge's extras are left out. The page binds
+// the Dashboard view model, which the box gives as the live root's Engine.
 (function () {
     "use strict";
 
@@ -303,18 +302,14 @@
     // The catalog's extras the page carries, in PadForge's order, with what
     // each tile binds (416-533). Globe24 stands in for MDL2's E774.
     //
-    // Game Mods (464-470 and 1691-1770) is left out, since
-    // a feature that needs a game or the PC stays off the
-    // page: a DSX
-    // mod in a game on the PC sends to 127.0.0.1 port 6969, and PadForge
-    // names each sender by the process that owns its port on that PC
+    // Game Mods (464-470 and 1691-1770) is left out, since it needs a game on
+    // the PC: a DSX mod in that game sends to 127.0.0.1 port 6969, and
+    // PadForge names each sender by the process that owns its port on that PC
     // (GameModServer.cs 1-25), so no mod reaches the box.
     //
     // The Crosshair (502-507 and 2531-2880) and the Magnifier (508-514 and
-    // 2882-3107) are left out:
-    // the Crosshair sits over the game on the PC's
-    // display, and the Magnifier zooms what the PC's display shows (parity
-    // list, Crosshair and Magnifier).
+    // 2882-3107) are left out: the Crosshair sits over the game on the PC's
+    // display, and the Magnifier zooms what the PC's display shows.
     //
     // Automation (520-526 and 3109-3571) and Plugins (527-533 and 3572-3962)
     // each have their page in a file of its own (pages/extras-automation.js
@@ -324,13 +319,9 @@
     // The On Screen group (473-515) is left out whole. The Overlays
     // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
     // 2009-2088), the Touch Controller (489-495 and 2092-2423) and the
-    // Screen Overlay (496-501 and 2424-2530) are left out, since
-    // they draw over the game on the
-    // PC's screen, and the box is headless and runs no game (parity
-    // list, Overlays page, Touchpad Overlay, Touch Controller and Screen
-    // Overlay). An earlier version of the page
-    // kept them for a display attached to the box. The
-    // Crosshair and the Magnifier, the group's other two, were already out.
+    // Screen Overlay (496-501 and 2424-2530) draw over the game on the PC's
+    // screen, and the box runs no game. The Crosshair and the Magnifier
+    // above are the group's other two.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
@@ -682,8 +673,8 @@
         return m.kit.settingReset(m.src, m.vm, command, label);
     }
 
-    // What the page wrote and the box has not answered yet:
-    // an answer to one of the page's own writes moves nothing.
+    // What the page wrote and the box has not answered yet: an answer to
+    // one of the page's own writes moves nothing.
     function ours(sent, v) {
         var at = sent.indexOf(v);
         if (at < 0) {
@@ -997,9 +988,8 @@
     // control column (810-814). The page's switch is on while any of the
     // three inputs is (HeadTrackingAnyEnabled). The FreeTrack and OpenXR
     // inputs, OpenXR's runtime and Set Neutral, which acts on the headset
-    // alone (Strings.resx 4748), are Windows-only,
-    // so the page draws the UDP input, the ranges, the UDP
-    // port and the note.
+    // alone (Strings.resx 4748), are Windows-only, so the page draws the UDP
+    // input, the ranges, the UDP port and the note.
 
     function headTrackingPage(m, x) {
         var vm = m.vm, kit = m.kit;
@@ -1398,9 +1388,9 @@
     // ChatCommandsDialog until it closes (model/ChatCommands.cs). The page
     // draws the dialog from the members the box sends and sends each press
     // as a call, and the box sends what each call changed.
-    // BoxDialogWindow (pages/profiles.js) draws the
-    // window, 560 wide with no X (DialogWindow.cs 29-32). While it is open
-    // the box refuses every set and call outside it.
+    // BoxDialogWindow (pages/profiles.js) draws the window, 560 wide
+    // with no X (DialogWindow.cs 29-32). While it is open the box refuses
+    // every set and call outside it.
     //
     // Not ported: the list's text search, which finds a row by what is
     // typed while the list has the focus (wpf TextSearch.cs), and PageUp
@@ -1408,8 +1398,8 @@
     // ListBox.cs 474-480). The list scrolls by pixels where PadForge's
     // scrolls by whole rows (wpf Aero2.NormalColor.xaml 2531 and
     // ScrollViewer.cs 1342-1356, CanContentScroll). The Devices page's
-    // Twitch Chat row opens the same dialog (DevicesPage.xaml.cs 1092-1096),
-    // and that row is not on the page yet.
+    // Twitch Chat row opens the same dialog (DevicesPage.xaml.cs 1092-1096,
+    // pages/devices.js).
 
     // The dialog drawn now, or null.
     var chatShown = null;
@@ -1833,9 +1823,9 @@
     // that PC is online (ExtrasPage.xaml 1497-1499), a new one for each
     // press (InputService.cs 721-730). The box runs the window's own lines
     // and holds each one up in the Dashboard's RemoteAssignmentsDialogs
-    // until it closes (model/RemoteAssignments.cs). PadForge
-    // shows it with Show, so it stands beside the main window, which stays
-    // live (BoxDialogWindow.beside, pages/profiles.js). A DialogWindow at
+    // until it closes (model/RemoteAssignments.cs). PadForge shows it with
+    // Show, so it stands beside the main window, which stays live
+    // (BoxDialogWindow.beside, pages/profiles.js). A DialogWindow at
     // its defaults: 560 wide, no X, the body padded 22,14,22,16
     // (DialogWindow.cs 31-38). The title names the other PC (.xaml.cs 37),
     // and the line under it says what to do (8). The body (33-78): the
@@ -2266,9 +2256,9 @@
     // until it closes (model/TelemetryFormats.cs). The page draws the dialog
     // from the members the box sends, sets the picked format's members and
     // its fields' as the XAML binds them, and sends each press as a call.
-    // BoxDialogWindow
-    // (pages/profiles.js) draws the window, wide, 1040 by 680 and with no X,
-    // its body still and each column scrolling by itself (10-12 and 22).
+    // BoxDialogWindow (pages/profiles.js) draws the window, wide, 1040 by
+    // 680 and with no X, its body still and each column scrolling by itself
+    // (10-12 and 22).
     //
     // Not ported: PageUp and PageDown in the formats' list, which WPF's
     // ListBox moves by a page (wpf ListBox.cs 474-480), and the list's text
@@ -2715,8 +2705,8 @@
     // runs the dialog's own lines and holds it as the settings'
     // KeyboardScreenDialog until it closes (model/KeyboardScreens.cs). The
     // page draws the dialog from the members the box sends and sends each
-    // press as a call. BoxDialogWindow
-    // (pages/profiles.js) draws the window, 700 wide with no X (10).
+    // press as a call. BoxDialogWindow (pages/profiles.js) draws the
+    // window, 700 wide with no X (10).
     //
     // Not drawn: the overlay's own view in the preview's frame (60-61) and
     // the zoom (108-116), which show for a Screen Overlay alone
@@ -3214,8 +3204,7 @@
     // Under More (1574-1616): Auto-Reconnect, the port, the pairing
     // identity with its hint under it, and connect by address. PadForge's
     // address box shows an example address as its placeholder (1609), which
-    // the page leaves out: no address but the box's own is written into
-    // this repository.
+    // the page leaves out.
     function remoteMore(m, rl, into) {
         var vm = m.vm, kit = m.kit;
         var auto = row(m, W.RemoteLink_AutoReconnect);
@@ -3237,11 +3226,9 @@
         // The hint under the picker (IdentityProtectionHint,
         // SettingsViewModel.cs 597-602). Secure's aside, which says the
         // identity works for every Windows account on the PC
-        // (RemoteLink_IdentityHintSecure, Strings.resx 4477), is left out
-        // since the page leaves out what cannot
-        // apply on a box: the box's key is readable by
-        // the box's own user alone (model/engine-linux/DataProtection.cs on
-        // the box).
+        // (RemoteLink_IdentityHintSecure, Strings.resx 4477), is left out:
+        // the box's key is readable by the box's own user alone
+        // (model/engine-linux/DataProtection.cs).
         var hint = S.h("div", "ex-small ex-row-note");
         into.appendChild(hint);
         function hintShown() {

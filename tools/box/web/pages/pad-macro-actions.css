@@ -88,9 +88,9 @@
 .macro-actions-part { margin-bottom: 6px; }
 
 /* The button grid's WrapPanel (14673-14686), its CheckBoxes the shared
-   CheckBox (web/README.md) as the item's template sets them (14681-14683):
-   70 wide at the least, 8 after and 4 under each, its words in the
-   secondary text. */
+   CheckBox (controls/controls.css) as the item's template sets them
+   (14681-14683): 70 wide at the least, 8 after and 4 under each, its
+   words in the secondary text. */
 .macro-actions-buttons { display: flex; flex-wrap: wrap; align-items: center; }
 .macro-actions-buttons .ui-check {
     min-width: 70px;

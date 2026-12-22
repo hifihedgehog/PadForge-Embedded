@@ -1,5 +1,5 @@
-// The look in force on the box (root.Look, model/PageLook.cs):
-// WPF UI's theme and every color and brush PadForge's resources hold. In
+// The look in force on the box (root.Look, model/PageLook.cs): WPF UI's
+// theme and every color and brush PadForge's resources hold. In
 // PadForge an element takes its colors by key and draws again when
 // ThemeManager puts a look on (ThemeManager.cs 296-347). The page's sheets
 // take the same keys as CSS variables, which their :root rules set to the
@@ -13,7 +13,7 @@
 // element's data-theme names the theme: PadForge shows its steel ground on
 // Dark only (MainWindow.xaml 29-35 and MainWindow.xaml.cs 8061-8068). The box
 // sends each look whole, as one change of the root's Look. Once a look's
-// variables are set, the window gets a padforge-look-applied event, as
+// variables are set, the window gets an event named padforge-look-applied, as
 // ThemeManager raises Applied once it has put a look on (ThemeManager.cs 66
 // and 346), for the parts the page draws in code in the look's colors.
 //

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the box's program for the Pi, from the PC or the Pi.
+# Builds the BoxBridge program for a Raspberry Pi, on a PC or on the Pi.
 #
 # Usage: build.sh HIDMAESTRO_CLONE HM_COMMIT PADFORGE_CLONE PF_COMMIT WORKDIR
 #
@@ -19,8 +19,8 @@
 # art, which goes to WORKDIR/assets/img/2DModels for the Pi's ~/assets/img.
 # All of PadForge's 2D art goes, since the page draws every view PadForge's
 # pad page draws. The mouse drawing is MIT and its folder carries its
-# notice. The VR controller drawings were supplied to PadForge (PadForge
-# commit 50e76e3a4), and no license entry covers them.
+# notice. The VR controller drawings were supplied to PadForge by its author
+# (PadForge commit 50e76e3a4).
 #
 # The pad page's view models (model/, which the box runs with --model) come
 # from the same archive: PadForge.Engine, built for plain net10.0 with
@@ -121,12 +121,12 @@ cp -r "$pf/PadForge.App/2DModels/." "$art/"
 # page draws (pack3d.py). The DualShock 3 and 4, DualSense, DualSense Edge,
 # Xbox Series and Switch 2 Pro models come under CGTrader's Royalty Free
 # license. The Xbox 360, Steam Deck and both Steam Controller models carry
-# CC BY-NC-SA 4.0. Only these folders leave the PadForge clone, with
-# Models3D, the model classes pack3d.py reads each model's numbers from at
-# pack time, so no such number is kept in this repository. A folder already
-# taken is not taken again, and the folder they go to is named for taking
-# every colorway, since the one before held only the first. The bundles are
-# made again when the PadForge commit or the packer changes.
+# CC BY-NC-SA 4.0. Only these folders leave the PadForge clone, with Models3D, the model classes
+# pack3d.py reads each model's numbers from at pack time, so no such number
+# is kept in this repository. A folder already taken is not taken again,
+# and the folder they go to is named for taking every colorway, since the
+# one before held only the first. The bundles are made again when the
+# PadForge commit or the packer changes.
 models="$work/pf3d-$pfcommit-colorways"
 missing=()
 for f in DS3 DS4 DualSense DualSenseEdge XboxSeries Switch2Pro \

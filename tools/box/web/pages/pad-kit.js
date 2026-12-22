@@ -6,9 +6,8 @@
 // panels port PadForge's own (Controls/SettingRow.cs, TileGridPanel.cs,
 // PartBodyPanel.cs and FoldPart.cs, and the styles of App.xaml,
 // Views/PadPage.xaml and Resources/ControllerIcons.xaml, bb59658c8), over
-// the shared controls where those have a version (controls/,
-// web/README.md). pad-kit.css draws them under a section root that has
-// the class pad-kit.
+// the shared controls where those have a version (controls/). pad-kit.css
+// draws them under a section root that has the class pad-kit.
 //
 // index.html loads this file after pages/pad.js and before the sections,
 // which read it as window.BoxPadKit.
@@ -180,14 +179,13 @@
     // Rows and panels
     // A row is the shared SettingRow, a card the shared CardBorder, and the
     // parts that fold the shared MoreRow, FoldCard and FoldList
-    // (controls/, web/README.md). PadForge's other panels
-    // (Controls/TileGridPanel.cs and PartBodyPanel.cs) are laid out by
-    // pad-kit.css, with the little each needs in script here, as are the
-    // row parts the section styles draw (PadPage.xaml 277-325 and 455-515,
-    // App.xaml 666-800 and 1294-1363, ControllerIcons.xaml 91-101, 204-261,
-    // 747-765 and 1004-1044). Each takes PadForge's class name, so the
-    // shared one replaces it when it lands in controls/ (web/README.md,
-    // Coming next).
+    // (controls/). PadForge's other panels (Controls/TileGridPanel.cs and
+    // PartBodyPanel.cs) are laid out by pad-kit.css, with the little each
+    // needs in script here, as are the row parts the section styles draw
+    // (PadPage.xaml 277-325 and 455-515, App.xaml 666-800 and 1294-1363,
+    // ControllerIcons.xaml 91-101, 204-261, 747-765 and 1004-1044). Each
+    // takes PadForge's class name, so a shared one in controls/ can take
+    // its place.
 
     // Double.ToString() as a TextBox bound to a double shows it: the
     // shortest text that reads back as the number, in E notation under
@@ -410,20 +408,19 @@
     // A control that asked the box to write a value shows the box's value
     // again a moment later, as a WPF binding reads its source back after
     // writing it. The box answers every set it applies with the value the
-    // member holds after it, taken, clamped or refused.
-    // A set it cannot apply is logged and dropped with no answer
-    // (Errors), and without this the control would keep a value the box
-    // never took. The page's model changes only when an answer comes
-    // (data/model.js, set), so until then it holds the value the write
-    // replaced. A control that keeps its writes the box has not answered
-    // passes them as sent, and settle waits while any is out, since the
-    // control shows nothing for its own answer when it comes (ours). On
-    // occasion a box busy with a new controller answered a strip's
-    // count later than SETTLE_MS, and the strip's number box showed the
-    // old count while the box held the new one. After SETTLE_TRIES checks
-    // the writes still out count as dropped and the held value shows.
-    // Only the latest settle on a list acts, so the wait runs from the
-    // last write.
+    // member holds after it, taken, clamped or refused. A set it cannot
+    // apply is logged and dropped with no answer, and without this the
+    // control would keep a value the box never took. The page's model
+    // changes only when an answer comes (data/model.js, set), so until
+    // then it holds the value the write replaced. A control that keeps
+    // its writes the box has not answered passes them as sent, and settle
+    // waits while any is out, since the control shows nothing for its own
+    // answer when it comes (ours). A box busy with a new controller can
+    // answer a strip's count later than SETTLE_MS, and without the wait
+    // the strip's number box would show the old count while the box holds
+    // the new one. After SETTLE_TRIES checks the writes still out count
+    // as dropped and the held value shows. Only the latest settle on a
+    // list acts, so the wait runs from the last write.
     var SETTLE_MS = 400, SETTLE_TRIES = 10;
     Source.prototype.settle = function (obj, prop, fn, sent) {
         var self = this, tries = 0, round = 0;
@@ -526,8 +523,8 @@
         return b;
     }
 
-    // A Paste of PadForge's, run in the click. The
-    // box cannot read this computer's clipboard. Where the browser offers
+    // A Paste of PadForge's, run in the click. The box cannot read this
+    // computer's clipboard. Where the browser offers
     // navigator.clipboard.readText (a page on https or localhost), the page
     // reads the text, posts it to /transfer/ with X-PadForge-Paste, and calls
     // textCommand with the token the box answers. That runs PadForge's paste
@@ -584,11 +581,11 @@
     // picker for several files, which offers the card's kind of file first,
     // as the dialog's filter does, and post each file to /transfer/ marked
     // for an open dialog, then send the call with the tokens in the order
-    // the files were picked. The box keeps an added
-    // package beside its program, and hands the page the package Create
-    // made, which the shell saves (shell.js, saveTransfer). WPF's file
-    // dialog holds the window until it closes, so a press waits for the
-    // files of the one before it to reach the box.
+    // the files were picked. The box keeps an added package beside its
+    // program, and hands the page the package Create made, which the shell
+    // saves (shell.js, saveTransfer). WPF's file dialog holds the window
+    // until it closes, so a press waits for the files of the one before it
+    // to reach the box.
     //
     // o: { member, add, create, remove (the root's calls), addAccept,
     // createAccept, words: { add, addTip, create, createTip, remove,
@@ -1037,9 +1034,9 @@
         return api;
     }
 
-    // The reset buttons are the shared ones (controls/controls.js,
-    // web/README.md "Reset buttons"), which draw the glyph and name the
-    // button for a screen reader once BoxUI.upgrade reaches them.
+    // The reset buttons are the shared ones (controls/controls.js), which
+    // draw the glyph and name the button for a screen reader once
+    // BoxUI.upgrade reaches them.
 
     // ResetButton (PadPage.xaml 277-290): its tooltip the markup's, or
     // Common_Reset (280).
@@ -1260,7 +1257,7 @@
     }
 
     // Slider
-    // The shared Slider (input.ui-slider, web/README.md), PadForge's
+    // The shared Slider (input.ui-slider, controls/controls.js), PadForge's
     // EmberSlider (App.xaml 1277-1367). Where the slider snaps to its ticks
     // (IsSnapToTickEnabled) its step is the tick, so every value it takes
     // lands on one, counted from its least. A value the person moves it to
@@ -1606,12 +1603,12 @@
     // bound both ways to the members props names, in that order. A byte the
     // person picks goes to the box once a frame while the pointer moves,
     // and only when it changes. The box answers each with the value the
-    // member then holds. An answer that carries a byte
-    // the picker sent moves nothing, as the picker's own writes move
-    // nothing in PadForge (182-196). Any other value moves the marks
-    // (89-97). Once the pointer lets go, the box's values show again a
-    // moment after the last went (settle). A member the box did not send
-    // keeps the picker's own value and is not written.
+    // member then holds. An answer that carries a byte the picker sent
+    // moves nothing, as the picker's own writes move nothing in PadForge
+    // (182-196). Any other value moves the marks (89-97). Once the pointer
+    // lets go, the box's values show again a moment after the last went
+    // (settle). A member the box did not send keeps the picker's own value
+    // and is not written.
     function colorPicker(src, obj, props) {
         var box = h("div", "ui-color-picker");
         box.setAttribute("data-ui", "ColorPickerControl");
@@ -1810,7 +1807,7 @@
     }
 
     // MoreRow, FoldCard and FoldList are the shared controls
-    // (controls/controls.js, web/README.md), which keep their open state in
+    // (controls/controls.js), which keep their open state in
     // BoxUI.CardFoldState. Each is written here as its markup with the
     // settings inside, and BoxUI.upgrade builds it once the section is
     // in the page. The settings go in a column of their own, the
@@ -1840,9 +1837,9 @@
     // hint, description, d (a geometry), stroked, symbol (a Fluent name),
     // size, action (its Reset All), sw (its switch) }. size is the height
     // at which the symbol, a stand-in for a Segoe glyph PadForge draws at
-    // 18 (884-894), inks as large as the glyph does (web/README.md, the
-    // stand-ins under SymbolIcon), 18 when not given. setOn lights its
-    // icon, setSummary sets the value its line shows while it is closed.
+    // 18 (884-894), inks as large as the glyph does, 18 when not given.
+    // setOn lights its icon, setSummary sets the value its line shows
+    // while it is closed.
     function foldCard(src, o) {
         var root = h("div", "part-line");
         root.setAttribute("data-ui", "FoldCard");

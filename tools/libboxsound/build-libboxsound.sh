@@ -14,8 +14,8 @@
 # the readers of ADTS, MP4 and ASF files and the decoders of the sounds in
 # them are built, with no program, protocol or outside library, and without
 # --enable-gpl, so FFmpeg's part stays under the LGPL, version 2.1 or later.
-# Debian's own packages of the same release weigh 118 MB
-# installed for the libraries and 399 MB for the ffmpeg program.
+# Debian's own packages of the same release weigh 118 MB installed for the
+# libraries and 399 MB for the ffmpeg program.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

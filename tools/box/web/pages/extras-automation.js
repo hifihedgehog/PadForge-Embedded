@@ -11,13 +11,11 @@
 // - The rows for the assistant programs on this PC, the line for a check of
 //   them that failed and the hint on Add (3239-3307). Add writes PadForge's
 //   local helper into a Windows program on the PC that PadForge runs on, and
-//   the box runs no such program.
-// The line for none stands (3237-3238),
+//   the box runs no such program. The line for none stands (3237-3238),
 //   in the box's own words.
 // - Copy Settings and Copy a Message under More, with their lines
-//   (3313-3325). Both name that local helper, PadForge.exe --mcp (parity
-//   list, MCP helper, Windows-only). An assistant on another PC gets its
-//   lines from Add a Network Assistant.
+//   (3313-3325). Both name that local helper, PadForge.exe --mcp. An
+//   assistant on another PC gets its lines from Add a Network Assistant.
 // - Reach PadForge From the Web (AssistantsWebSwitch.xaml 28-40) and the
 //   Assistants on the Web card (AssistantsWebCard.xaml). They reach a
 //   website through a tunnel program on the PC. PadForge fetches one, by the

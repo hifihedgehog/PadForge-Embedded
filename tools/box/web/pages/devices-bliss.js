@@ -6,10 +6,9 @@
 // (MainWindow.BlissBox.cs 35-88). The box runs the dialogs' own lines and
 // holds each as the settings' BlissBoxPlayerDialog or DreamcastScreenDialog
 // until it closes (model/BlissBox.cs). The page draws the dialog from the
-// members the box sends and sends each press as a call.
-// The file picks of the Devices page's Restore Controller Pak
-// and the Dreamcast dialog's two Choose Picture buttons post their files
-// here first (BoxBlissBox).
+// members the box sends and sends each press as a call. The file picks of
+// the Devices page's Restore Controller Pak and the Dreamcast dialog's two
+// Choose Picture buttons post their files here first (BoxBlissBox).
 //
 // BoxDialogWindow (pages/profiles.js) draws each window, 560 wide with
 // no X (Dialogs.xaml 681-683). A picture the Dreamcast dialog cannot read
@@ -80,7 +79,7 @@
     }
 
     // The files posted to the box, which answers each with a token for it
-    // (Transfers.cs), as the macro editor's picture steps post
+    // (model/Transfers.cs), as the macro editor's picture steps post
     // theirs (pages/pad-macro-actions.js). Resolves with the tokens, in the
     // files' order, of the files it took.
     function postFiles(files) {

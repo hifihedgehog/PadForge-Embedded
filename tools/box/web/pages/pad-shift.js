@@ -7,13 +7,12 @@
 // handlers: the page draws the window from the members the box sends, and
 // sends each change as a set and each click as a call. The box answers a
 // set with the member's value, and sends every other member the handler
-// changed after a set or a call.
+// changed after a set or a call (model/ShiftDialog.cs, Changed).
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, as it draws the
 // profile's dialogs, and the section kit (pages/pad-kit.js) its rows. While
-// the window is open the box refuses every set and call outside it,
-// and the page under it takes no
-// press and no focus.
+// the window is open the box refuses every set and call outside it, and the
+// page under it takes no press and no focus.
 //
 // Record beside each input (InputRecordButton and ChordSecondRecordButton,
 // 136-138 and 167-169) runs PadForge's recorder on the box, which hears the
@@ -144,9 +143,8 @@
     // The name row (93-112): its label and the name, DialogTextBox taking
     // the rest of the row (109-111), which writes the window's text as the
     // focus leaves it (pad-kit.js, textEdit). The icon button between them
-    // (96-108) is left out under the rule that what draws
-    // over the game on the PC's screen stays off the headless box.
-    // Its tooltip says what the icon is for, and
+    // (96-108) is left out, since the box does not draw the flyout the
+    // icon is for. Its tooltip says what the icon is for, and
     // PadForge shows a layer's icon only on the Shift Layer flyout
     // (InputService.cs 14995-15001, ShiftLayerFlyout.xaml.cs 204) and on
     // this button (ShowSelectedIcon, ShiftActivatorDialog.xaml.cs
@@ -165,11 +163,11 @@
     // (Dialogs.xaml 188-199) in a Grid 200 wide (122), the window's input
     // choices grouped under each group's name (InputGroupHead, 44-50), each
     // showing its DisplayName. The pick goes to the box as the item itself,
-    // and the box answers with the item it holds. While
-    // nothing is picked the box shows Choose an Input over the picker
-    // (InputPlaceholder, 131-135), which the closed box shows here in the
-    // tertiary color. The device of the pick is the picker's tooltip and
-    // the help a screen reader reads (ShowInputPick, 626-633).
+    // and the box answers with the item it holds. While nothing is picked
+    // the box shows Choose an Input over the picker (InputPlaceholder,
+    // 131-135), which the closed box shows here in the tertiary color. The
+    // device of the pick is the picker's tooltip and the help a screen
+    // reader reads (ShowInputPick, 626-633).
     function inputPicker(v, groups, picked, placeholder, tip) {
         var d = v.obj, src = v.src;
         var select = h("select", "sh-input-chip");
@@ -379,7 +377,7 @@
 
     // A check box row (267-276, 278-287, 307-317): the box where a row's
     // control stands, 150 in, its words its own, and its reset. The box is
-    // the shared CheckBox (controls/, web/README.md).
+    // the shared CheckBox (controls/controls.js).
     function checkRow(v, Kit, prop, words, tip, tag) {
         var d = v.obj, src = v.src;
         var row = Kit.settingRow({ minHeight: 44 });
@@ -718,13 +716,10 @@
             reset: Kit.resetButton(src, d, "ResetAutoCancel_Click", SW.Pad_ResetShiftAutoCancel)
         });
         // The flyout row (366-380), how long the Shift Layer Flyout shows
-        // the layer, is left out under the rule that what
-        // draws over the game on the PC's screen stays off the headless box.
-        // The flyout is a window on the PC's screen
+        // the layer, is left out. The flyout is a window on the PC's screen
         // (Views/ShiftLayerFlyout.xaml.cs 28, fed by InputService.cs
         // 14924) or a line in RivaTuner (ShiftLayerFlyout.xaml.cs 339),
-        // and nothing sends it to the Web Controller. That undoes item 10
-        // of the earlier choices. place()
+        // and nothing sends it to the Web Controller. place()
         // finds no FlyoutRow, so a list of the box's that names it places
         // nothing there.
         rows.ColorBlock = colorBlock(v, Kit);

@@ -42,7 +42,9 @@
 #     view, the redirect on port 80 (setup-redirect), which sends the access
 #     point's visitors to that view and others to the page at port 8088, and
 #     the file that has NetworkManager's dnsmasq answer every name with the
-#     access point's address.
+#     access point's address. A
+#     setting of NetworkManager's keeps the access point's guests out of the
+#     box's other networks (padforge-embedded-networkmanager.conf).
 #  7. Installs the update helper (update_helper.py), which installs an
 #     update the box downloaded, and padforge-embedded.service, and enables
 #     both. On a running system it also starts them and the setup helper,
@@ -354,7 +356,9 @@ fi
 # 6. Setup without a screen. The helper runs nmcli and nm-online, and the
 # access point is NetworkManager's shared mode, so a system whose network
 # another program runs gets none of it and keeps its network as it is. The
-# folder for the dnsmasq file is network-manager's own.
+# folders for the dnsmasq file and the setting are network-manager's own.
+# NetworkManager reads the setting at its start, and nothing restarts it
+# here, since that would take the box off its network.
 setup=no
 if dpkg-query -W -f '${Status}\n' network-manager 2> /dev/null | grep -q 'ok installed'; then
     setup=yes
@@ -367,6 +371,9 @@ if dpkg-query -W -f '${Status}\n' network-manager 2> /dev/null | grep -q 'ok ins
     D=/etc/NetworkManager/dnsmasq-shared.d
     [ -d "$D" ] || install -d -m 0755 "$D"
     install -m 0644 "$here/dnsmasq-setup.conf" "$D/padforge-embedded-setup.conf"
+    D=/etc/NetworkManager/conf.d
+    [ -d "$D" ] || install -d -m 0755 "$D"
+    install -m 0644 "$here/padforge-embedded-networkmanager.conf" "$D/padforge-embedded.conf"
     systemctl enable padforge-embedded-setup.service padforge-embedded-setup-redirect.socket
 else
     say "network-manager is not installed, so the box opens no setup access point"

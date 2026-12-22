@@ -33,10 +33,9 @@
 // tab when the shown section leaves the strip, through Mappings'
 // toFirstTab(pad).
 //
-// Left out under the rule that the page leaves out what
-// cannot apply on a box:
-// SteamVR's state after a VR slot's name (2425-2439), which
-// says whether SteamVR is installed on the PC.
+// Left out, since the box cannot see the PC's programs: SteamVR's state
+// after a VR slot's name (2425-2439), which says whether SteamVR is
+// installed on the PC.
 (function (global) {
     "use strict";
 
@@ -230,13 +229,11 @@
     };
 
     // The inputs no picker of the slot's inputs offers, in any section.
-    // Left out under the rule that what needs a game or the
-    // PC stays off the page:
-    // Mouse Position X and Y, which a mouse lists
-    // (MappingDisplayResolver.cs 2298-2301) and which read the PC's cursor
-    // (IsMouseCursorSource, MappingItem.cs 1596-1597). A source that holds
-    // one keeps it, and its picker shows no pick, as it does for an input
-    // the device filter hides.
+    // Left out, since the box has no cursor to read: Mouse Position X and
+    // Y, which a mouse lists (MappingDisplayResolver.cs 2298-2301) and
+    // which read the PC's cursor (IsMouseCursorSource, MappingItem.cs
+    // 1596-1597). A source that holds one keeps it, and its picker shows
+    // no pick, as it does for an input the device filter hides.
     padforge.pad.leftOutInput = function (c) {
         return !!c && typeof c.Descriptor === "string" && c.Descriptor.indexOf("Mouse Position ") === 0;
     };
@@ -548,11 +545,11 @@
         // The box's Xbox 360 layout pick (model/Xbox360Layout.cs), which
         // PadForge does not have: each pad's game controller interface alone
         // or a retail pad's four, beside the HIDMaestro profile while the
-        // slot's profile presents HIDMaestro's wired XUSB function
-        // to the host. Its label and choices are the box's
-        // words, sent in the pad's Xbox360LayoutBar. The pick is held as
-        // the picker's value, so a pick the box refuses comes back as the
-        // kept one and is shown again.
+        // slot's profile presents HIDMaestro's wired XUSB function. Its
+        // label and choices are the box's words, sent in the pad's
+        // Xbox360LayoutBar. The pick is held as the picker's value, so a
+        // pick the box refuses comes back as the kept one and is shown
+        // again.
         els.layoutLabel = h("span", "pad-preset-label pad-layout-label");
         els.layout = picker("", function (v) {
             var bar = drawn.pad && drawn.pad.Xbox360LayoutBar;
@@ -1133,14 +1130,12 @@
     // 2637-2659): a device with no InstanceGuid is passed over. The question
     // names the device and the controller (UnassignQuestionFor, 2625-2629),
     // and a yes takes the device off the slot (MainWindow.xaml.cs 2497).
-    // The detail PadForge adds under it is left out under the rule of
-    // that the page leaves out what cannot apply on a box,
-    // (Hide from Games (HidHide), and
-    // Consume Mapped Inputs (Hooks)). It says both turn off for a device
-    // that drives no other controller. Hide from Games hides a device from
-    // the PC's games, and Consume Mapped Inputs keeps its mapped keys and
-    // buttons from the PC's programs. The PC never sees a device the box
-    // reads, so neither has anything to do on a box.
+    // The detail PadForge adds under it is left out. It says that Hide from
+    // Games and Consume Mapped Inputs turn off for a device that drives no
+    // other controller. Hide from Games hides a device from the PC's games,
+    // and Consume Mapped Inputs keeps its mapped keys and buttons from the
+    // PC's programs. The PC never sees a device the box reads, so neither has
+    // anything to do on a box.
     function askToUnassign(pad, d) {
         if (!pad || !d || typeof d.InstanceGuid !== "string" || !/[1-9a-f]/i.test(d.InstanceGuid)) return;
         var controller = (pad.OutputTypeDisplayName || "") + " #" + (pad.TypeInstanceLabel == null ? "" : pad.TypeInstanceLabel);

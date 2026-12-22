@@ -5,15 +5,17 @@
 // and no USB port, and nothing it presses reaches a console: the stand-in
 // reads the devices' reports off their sockets and drops them.
 //
-// It makes the slot as Add a Controller does, and reads the devices the box
-// plugs in, their endpoints, the words and rows the page shows, and the
-// saved picks. A button mapped to Left Shift and a stick on the pointer must
-// show in the reports. Then the slot drives one half alone, then both with
-// one half picked, then the default again. Last, which slots a default slot
-// cannot share the port with (BoxGadget.Refusal), and which of them holds
-// the port after the engine starts again. It deletes PadForge.xml beside
-// the program at its start and its end. Returns 0 when all of it holds,
-// else 7.
+// It makes the slot as Add a Controller does, which must bring no device
+// while no row is mapped. A row mapped brings the two, and it reads the
+// devices the box plugs in, their endpoints, the words and rows the page
+// shows, and the saved picks. A button mapped to Left Shift and a stick on
+// the pointer must show in the reports. Then the slot drives one half alone,
+// then both with one half picked, then the default again. Then which slots a
+// default slot cannot share the port with (BoxGadget.Refusal), and which of
+// them holds the port after the engine starts again. Last, the rows cleared:
+// the two leave, and after another start the pad slot has the port. It
+// deletes PadForge.xml beside the program at its start and its end. Returns
+// 0 when all of it holds, else 7.
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
@@ -108,9 +110,20 @@ static class KbmCheck
         var found = new UserSetting[16];
         for (int i = SettingsManager.UserSettings.FindByInstanceGuid(pad.InstanceGuid, found) - 1; i >= 0; i--) slot = found[i].MapTo;
         var vm = core.ViewModel.Pads[slot];
+        core.Pump(TimeSpan.FromSeconds(8), () => port.Plugs > 0);
+        Expect("a new slot with no row mapped presents nothing", port.Plugs == 0 && port.Says() == "", "[" + port.Says() + "]");
+        vm.KbmMouseDevice = "logitech-usb-optical-mouse";
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length > 0);
+        core.Pump(TimeSpan.FromSeconds(2));
+        Expect("a picked mouse is there with no row mapped, alone", port.Says() == "046d:c077", port.Says());
+        vm.KbmMouseDevice = "";
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length == 0);
+        Expect("it leaves with the pick", port.Says() == "", "[" + port.Says() + "]");
+        port.Plugs = port.Unplugs = 0;
+        Row(vm, "KbmKeyA0", "Button 0");
         core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length == 2);
         core.Pump(TimeSpan.FromSeconds(5));
-        Expect("a new slot presents the two default models", port.Says() == Keyboard + " " + Mouse, port.Says());
+        Expect("a row mapped brings the two default models", port.Says() == Keyboard + " " + Mouse, port.Says());
         Expect("each once, with none plugged out", port.Plugs == 2 && port.Unplugs == 0, port.Counts());
         Expect("they take 2 IN and 1 OUT", port.Endpoints() == (2, 1), port.Endpoints().ToString());
         Expect("the saved picks are empty", vm.KbmConfig.KeyboardDevice == "" && vm.KbmConfig.MouseDevice == "",
@@ -150,7 +163,6 @@ static class KbmCheck
             && Strings.Instance.Pad_Kbm_Device_Mouse_Tooltip.Contains("Default is a plain mouse."), "the box's");
 
         // A button on Left Shift and the left stick on the pointer.
-        Row(vm, "KbmKeyA0", "Button 0");
         Row(vm, "KbmMouseX", "Axis 0");
         Row(vm, "KbmMouseY", "Axis 1");
         core.Pump(TimeSpan.FromSeconds(2));
@@ -224,6 +236,23 @@ static class KbmCheck
         // (1942), so the lowest slot takes the port and the ones it cannot
         // share it with are refused. The Keyboard + Mouse slot is the lowest
         // here.
+        id = Again(core, port, id, ref desc, () => port.Live().Length == 2 && port.Refused != null);
+        Expect("with the pad there the lowest slot takes the port", port.Says() == Keyboard + " " + Mouse && port.Refused != null,
+            port.Says() + ", refused: " + (port.Refused ?? "none"));
+
+        // Its rows cleared, the lowest slot leaves the port, and after
+        // another start the first pad slot has it.
+        foreach (string target in new[] { "KbmKeyA0", "KbmMouseX", "KbmMouseY" }) Row(vm, target, "");
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length == 0);
+        Expect("the default slot leaves once its rows are cleared", !port.Says().Contains(Keyboard) && !port.Says().Contains(Mouse), "[" + port.Says() + "]");
+        Again(core, port, id, ref desc, () => port.Live().Length > 0 && port.Refused != null);
+        Expect("with no row mapped the pad slot after it takes the port", port.Says() == "054c:0ce6", port.Says() + ", refused: " + (port.Refused ?? "none"));
+    }
+
+    /// <summary>The engine started again with the pad unplugged, then the pad
+    /// plugged in. Returns the pad's new id.</summary>
+    static uint Again(BoxModel.BoxCore core, KbmPort port, uint id, ref SDL.SDL_VirtualJoystickDesc desc, Func<bool> done)
+    {
         core.Input.Stop();
         SDL.SDL_DetachVirtualJoystick(id);
         core.Pump(TimeSpan.FromSeconds(1));
@@ -231,10 +260,9 @@ static class KbmCheck
         core.Pump(TimeSpan.FromSeconds(8));
         Expect("after a start with no pad nothing is on the port", port.Says() == "", "[" + port.Says() + "]");
         port.Refused = null;
-        SDL.SDL_AttachVirtualJoystick(ref desc);
-        core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length == 2 && port.Refused != null);
-        Expect("with the pad there the lowest slot takes the port", port.Says() == Keyboard + " " + Mouse && port.Refused != null,
-            port.Says() + ", refused: " + (port.Refused ?? "none"));
+        id = SDL.SDL_AttachVirtualJoystick(ref desc);
+        core.Pump(TimeSpan.FromSeconds(20), done);
+        return id;
     }
 
     static UserDevice Pad(MainViewModel vm)

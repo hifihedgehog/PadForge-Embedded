@@ -1891,7 +1891,7 @@
     // The line, on a keyboard and mouse slot, whose output the flick moves
     // (PadPage.xaml.cs 996-997). Null where it does not show. Its icon,
     // E72C at 18 (6139), is the reset glyph's stand-in a third larger, at
-    // 24 (web/README.md, the stand-ins under SymbolIcon).
+    // 24, since its ink is 0.750 of its box and E72C's fills its em.
     function flickStickLine(src, pad, isKbm) {
         if (!isKbm || !sentAll(pad, FLICK)) return null;
         var line = foldCard(src, {
@@ -2199,9 +2199,9 @@
         "SlotAvailableInputs", "MouseGestureCustomEngageRecordButtonIcon", "MouseGestureCustomEngageRecordButtonText"];
 
     // WPF-UI's CheckBox (wpfui CheckBox.xaml 29-224) as the gesture
-    // buttons' WrapPanel sets it (6503-6507), the shared one (web/README.md,
-    // CheckBox). It writes the member as the binding does, and a check the
-    // box sets is drawn in as a press draws it.
+    // buttons' WrapPanel sets it (6503-6507), the shared one
+    // (controls/controls.js). It writes the member as the binding does, and
+    // a check the box sets is drawn in as a press draws it.
     function checkBox(src, obj, prop, words, tip) {
         var lab = h("label", "ui-check");
         lab.setAttribute("data-ui", "CheckBox");
@@ -2239,13 +2239,14 @@
     // The picker of the custom input (6544-6555): the slot's inputs by
     // DisplayName, each device's under its name (SlotAvailableInputsView,
     // grouped on DeviceLabel, PadViewModel.cs 1514-1530), in the order
-    // the devices first come. The shared ComboBox does not draw a group's
-    // name yet (InputGroupHead, PadPage.xaml 811-818). The input picked is
-    // MouseGestureCustomEngageSelectedInput, which the box finds in the
-    // list (PadViewModel.Mouse.cs 142-149) and sends as a mention of that
-    // entry. A pick writes the entry, whose descriptor and device the
-    // setter keeps (150-155). The picker does not offer the inputs the
-    // page leaves out (padforge.pad.leftOutInput in pages/pad.js).
+    // the devices first come. The shared ComboBox draws a group's name
+    // over its items (InputGroupHead, PadPage.xaml 811-818). The input
+    // picked is MouseGestureCustomEngageSelectedInput, which the box
+    // finds in the list (PadViewModel.Mouse.cs 142-149) and sends as a
+    // mention of that entry. A pick writes the entry, whose descriptor
+    // and device the setter keeps (150-155). The picker does not offer
+    // the inputs the page leaves out (padforge.pad.leftOutInput in
+    // pages/pad.js).
     function inputPicker(src, pad) {
         var select = h("select", "mouse-input-picker");
         select.setAttribute("data-ui", "ComboBox");
@@ -2307,7 +2308,7 @@
     // with the box's glyph in ember, Record while it waits and Stop while it
     // records (PadViewModel.Mouse.cs 176), and the box's words for it as
     // its tooltip (177-179). The glyphs are Segoe MDL2's at the button's 14,
-    // drawn by web/README.md's stand-ins at the size that gives the same
+    // drawn by their Fluent stand-ins at the size that gives the same
     // ink: E7C8's is 0.625 of the em and E71A's 0.875 (segmdl2.ttf), each
     // stand-in's 0.832 of its box.
     var RECORD_GLYPHS = {};
@@ -2393,7 +2394,7 @@
     // ControllerIcons.xaml 747-755, E962 at 24), the title with the card's
     // paragraph as its tooltip, the device chip and Reset All at the end.
     // The glyph is drawn by the shared KindIcon, which draws a GlyphText of
-    // a Segoe MDL2 glyph by its stand-in (web/README.md, KindIcon). E962
+    // a Segoe MDL2 glyph by its stand-in (controls/controls.js). E962
     // inks the same box in Segoe Fluent Icons, which PartIconGlyph names
     // first (SegoeIcons.ttf and segmdl2.ttf, 0.688 by 1 of the em).
     function mouseHead(src, pad) {

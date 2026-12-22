@@ -27,8 +27,8 @@ public sealed class Outbox
     /// Extended slot's graph is 647,672 bytes and the box's Xbox 360 slot's
     /// 494,349. In the box's runs a live value's change was at most 80
     /// characters and a change that brought a new object in full 6,299. A
-    /// page took about 540 changes a second, 36 KB, while the stand-in's
-    /// stick moved, so a page that stops reading is cut off after about two
+    /// page took about 540 changes a second, 36 KB, while a controller's stick
+    /// moved, so a page that stops reading is cut off after about two
     /// minutes.</summary>
     public const int MaxChars = 4 * 1024 * 1024;
 

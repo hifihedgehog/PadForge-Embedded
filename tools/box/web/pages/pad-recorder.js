@@ -8,7 +8,7 @@
 // the members the box sends, and sends each change as a set and each click
 // and mouse event as a call. The box answers a set with the member's
 // value, and sends every other member the handler changed after a set or a
-// call.
+// call (model/TouchpadRecorder.cs, Changed).
 //
 // The surface shows what the dialog's canvas holds (Marks): each finger's
 // stroke and, while the finger is down, the mark at its end (BeginFinger,
@@ -25,8 +25,8 @@
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, and the section
 // kit (pages/pad-kit.js) its rows. While the window is open the box
-// refuses every set and call outside it,
-// and the page under it takes no press and no focus.
+// refuses every set and call outside it, and the page under it takes no
+// press and no focus.
 (function (global) {
     "use strict";
 

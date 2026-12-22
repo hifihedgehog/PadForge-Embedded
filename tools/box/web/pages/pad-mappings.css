@@ -1078,12 +1078,12 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 /* LineSlider and LineDeadzoneSlider (721-727): 120 wide. */
 .ui-slider.pm-lineslider { flex: none; width: 120px; }
 
-/* DzValueEdit (App.xaml 1380-1433), the page's copy until the shared one
-   lands: 13 in the primary text and tabular figures at the right of a box
-   as wide as its words, 20 at the least, 8 after its slider, inside a
-   clear edge 1 wide with corners 4 and 3 in before the words. The words
-   stand 3 from the box's end, where WPF's own inset leaves them, the width
-   of a space before the unit. Under the pointer the box takes the raised
+/* DzValueEdit (App.xaml 1380-1433), this page's own copy: 13 in the
+   primary text and tabular figures at the right of a box as wide as its
+   words, 20 at the least, 8 after its slider, inside a clear edge 1 wide
+   with corners 4 and 3 in before the words. The words stand 3 from the
+   box's end, where WPF's own inset leaves them, the width of a space
+   before the unit. Under the pointer the box takes the raised
    fill, and with the focus the field's fill and a cold edge. Words that
    are no number draw WPF's default ErrorTemplate, a square red edge 1
    wide around the box. */

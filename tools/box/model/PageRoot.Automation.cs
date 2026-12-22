@@ -13,6 +13,11 @@ namespace BoxModel;
 
 public sealed partial class PageRoot
 {
+    /// <summary>Whether the box offers outside programs, scripts and
+    /// assistants (OutsidePrograms.cs). The page draws their parts only
+    /// then.</summary>
+    public bool OffersOutsidePrograms => OutsidePrograms.Offered;
+
     /// <summary>The title bar's mark (MainWindow.xaml 141-168).</summary>
     public ConnectedMarkView ConnectedMark => _core.ConnectedMark;
 

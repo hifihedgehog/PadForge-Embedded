@@ -25,32 +25,27 @@
 // The card's other two rows are not drawn: Read Logitech G-Keys (1149-1174)
 // and Enable Handheld PC Buttons (1207-1221) cannot apply on a box.
 //
-// Left out under the rule that the page
-// leaves out what cannot apply on a box, since the box has no window and
-// no Windows drivers: the Input Engine card's row Continue Polling When
-// Window Loses Focus (805-815), and the Drivers group with its button
-// (302-306, 1312-1768). That group holds the rows of HidHide driver
-// management, the HIDMaestro driver row and uninstall, the BthPS3 Bluetooth
-// driver, the Windows MIDI Services runtime install and the SteamVR
-// install, and the fold of HidHide Options (1673-1767), each a parity
-// gap of that name. Under the same rule the Settings File card
-// leaves out Open Folder (1874), which opens the folder that holds the
-// settings file on the PC's desktop through the shell (OnOpenSettingsFolder,
-// MainWindow.xaml.cs 7022-7033). The box keeps that file in its own
-// storage and has no desktop to open a folder on.
-// The Diagnostics card's Keep a Diagnostics Log
-// (1972-1987) is left out under it too: its log is a file beside the
-// program, which its Open Log Folder opens on the PC's desktop
-// (OpenDiagFolder_Click, SettingsPage.xaml.cs 334-347), and nothing on the
-// page reads a file of the box's. A recording's Diagnostics Lines part
-// carries the same lines.
+// Left out, since the box has no window and no Windows drivers: the Input
+// Engine card's row Continue Polling When Window Loses Focus (805-815), and
+// the Drivers group with its button (302-306, 1312-1768). That group holds
+// the rows of HidHide driver management, the HIDMaestro driver row and
+// uninstall, the BthPS3 Bluetooth driver, the Windows MIDI Services runtime
+// install and the SteamVR install, and the fold of HidHide Options
+// (1673-1767). The Settings File card leaves out Open Folder (1874), which
+// opens the folder that holds the settings file on the PC's desktop through
+// the shell (OnOpenSettingsFolder, MainWindow.xaml.cs 7022-7033). The box
+// keeps that file in its own storage and has no desktop to open a folder
+// on. The Diagnostics card's Keep a Diagnostics Log (1972-1987) is left out
+// too: its log is a file beside the program, which its Open Log Folder
+// opens on the PC's desktop (OpenDiagFolder_Click, SettingsPage.xaml.cs
+// 334-347), and nothing on the page reads a file of the box's. A
+// recording's Diagnostics Lines part carries the same lines.
 //
 // The Updates card's rows that update PadForge itself (529-639) run
 // PadForge's own UpdateController on the box, with the box's update address,
 // download and installer in place of PadForge's GitHub releases and the
-// PadForge.exe swap (model BoxUpdate.cs). They show
-// while the box has an update address. Release Notes is left out, and the
-// card's code says why.
+// PadForge.exe swap (model/BoxUpdate.cs). They show while the box has an
+// update address. Release Notes is left out, and the card's code says why.
 //
 // Windows-only: the General group's Window card (417-499): Minimize to
 // Tray, Close to Tray, Always Show Tray Icon, Start Minimized, Start at
@@ -689,12 +684,12 @@
     // 1115). The press asks this computer for a file of that kind, posts it
     // to the box at /transfer/ marked for an open dialog, and hands its
     // token to AddTheme_Click, which keeps it beside the box's program and
-    // answers the dialog with it. A file that holds
-    // no theme gets PadForge's notice, which pages/pad-shift.js shows. The
-    // tip keeps PadForge's words, though the box keeps a copy of the file,
-    // since the page's computer holds the file PadForge would read in
-    // place. WPF's file dialog holds the window until it closes, so a second
-    // press waits for the first file to reach the box.
+    // answers the dialog with it. A file that holds no theme gets PadForge's
+    // notice, which pages/pad-shift.js shows. The tip keeps PadForge's words,
+    // though the box keeps a copy of the file, since the page's computer
+    // holds the file PadForge would read in place. WPF's file dialog holds
+    // the window until it closes, so a second press waits for the first file
+    // to reach the box.
     function addThemeButton(m) {
         var b = themeButton(W.Settings_ThemeAdd, W.Settings_ThemeAddTip), uploading = false;
         function sync() { b.disabled = !m.src.has(m.vm, "AddTheme_Click"); }
@@ -1081,7 +1076,7 @@
     // (SettingResetCommands.cs 29), the update rows (529-639) and the
     // Controller Database row. The update rows show while the box has an
     // update address, the root's HasUpdateAddress: PadForge's update
-    // controller runs only then (model BoxUpdate.cs, HasFeed), and none of
+    // controller runs only then (model/BoxUpdate.cs, HasFeed), and none of
     // its lines says that no address is set. Install Updates Automatically
     // shows while Check for Updates Automatically is on (603-604).
     function updatesCard(m) {
@@ -1131,8 +1126,7 @@
     // Release Notes (588-590) is left out. It shows while an update waits
     // (590) and opens that update's page, and only one in PadForge's
     // repository (UpdateController.cs 677-691). An update from the box's
-    // feed is none of PadForge's releases, and the test feed names no page
-    // (tools/box-install/padforge-feed.py), so the button would
+    // feed is none of PadForge's releases, so the button would
     // open nothing. About's Release Notes is drawn (pages/about.js).
     function updateStatusItem(m) {
         var vm = m.vm, Kit = m.kit;
@@ -1356,10 +1350,10 @@
     // 314-323). The dialog opens with the clipboard's text when that text
     // passes the check (319, SdlMappingDialog.xaml.cs 117-118). This
     // computer's clipboard, where the browser lets the page read it, goes
-    // on the box's first (SetClipboardText), as the
-    // Devices page's Paste SDL Mapping does (pages/devices.js, sdlPaste).
-    // Where the browser does not, or the read or its upload fails, the
-    // dialog takes what the box's clipboard holds.
+    // on the box's first (SetClipboardText), as the Devices page's Paste
+    // SDL Mapping does (pages/devices.js, sdlPaste). Where the browser
+    // does not, or the read or its upload fails, the dialog takes what the
+    // box's clipboard holds.
     function addRows(m) {
         var md = model(), root = md ? md.root() : null, clip = navigator.clipboard, vm = m.vm;
         if (!md || !m.src.has(vm, "AddDatabaseRows_Click")) return;
@@ -1400,6 +1394,7 @@
         timeout.appendChild(tr);
         engine.appendChild(timeout);
         cards.push(engine);
+        if (m.vm.ComputerKeyboard) cards.push(keyboardCard(m, m.vm.ComputerKeyboard));
 
         // Assignment Prompts (953-1003).
         var offers = card(m, W.Settings_AssignOffer, W.Settings_AssignOfferDesc, "AssignmentPrompts");
@@ -1410,6 +1405,51 @@
 
         cards.push(batteryCard(m));
         return cards;
+    }
+
+    // The computer's keyboard layout, the box's own (model/KeyboardLayouts.cs):
+    // on Windows the computer tells PadForge its layout, and the box cannot
+    // see it. Its words come with the pick. A card whose head is its title
+    // alone, tipped with the line of help, and one item, built as the
+    // Language row above: the label, the list of the layouts by Windows'
+    // names, whose pick the box puts in force at once, and the reset, which
+    // goes back to the US one. The line of help stands under the row, as the
+    // Polling Rate's note does.
+    function keyboardCard(m, pick) {
+        var label = str(pick.Label), help = str(pick.Description);
+        var c = titleCard(label, help);
+        var item = settingItem();
+        var r = row(m, label);
+        var fill = S.h("span", "st-language-fill");
+        fill.setAttribute("data-fills", "");
+        fill.style.minWidth = "210px";
+        var select = S.h("select", "st-layout-list");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", label);
+        var layouts = Array.isArray(pick.Choices) ? pick.Choices : [];
+        layouts.forEach(function (l) {
+            var o = S.h("option", null, str(l && l.Name));
+            o.value = str(l && l.Id);
+            select.appendChild(o);
+        });
+        fill.appendChild(select);
+        function shown() {
+            select.value = str(pick.Layout);
+            if (UI && UI.refresh && select.hidden) UI.refresh(select);
+        }
+        select.addEventListener("change", function () {
+            m.src.set(pick, "Layout", select.value);
+            m.src.settle(pick, "Layout", shown);
+        });
+        m.src.watch(pick, "Layout", shown);
+        shown();
+        r.add(fill, m.kit.settingReset(m.src, pick, "ResetSetting_Click", label));
+        item.appendChild(r);
+        var under = S.h("div", "st-pick");
+        under.appendChild(S.h("div", "st-pick-note", help));
+        item.appendChild(under);
+        c.appendChild(item);
+        return c;
     }
 
     // The Polling Rate item (826-930): the row, and under it the note on how
@@ -1732,7 +1772,7 @@
     // (MainWindow.xaml.cs 579-580, InputManager.cs 1647-1674). The SDL
     // fork lists that driver with no platform condition
     // (SDL_hidapijoystick_c.h 52 and SDL_hidapijoystick.c 132-134 at
-    // a322fcfced). No Flydigi pad has been on a box yet.
+    // a322fcfced).
     function flydigiItem(m) {
         return switchItem(m, "FlydigiEnhancedProtocol", W.Settings_FlydigiEnhanced, W.Settings_FlydigiEnhancedTooltip);
     }
@@ -1848,15 +1888,15 @@
     // Linux, so the press asks this computer for the SDK as it was
     // downloaded or for the library in it, posts the file to the box and
     // hands its token to PickFalconLibrary_Click, which answers PadForge's
-    // file dialog with it. The report says what came
-    // of it. The file picker offers every file, since that library's name
-    // ends in its version, which no list of file kinds matches. A second
-    // press waits for the first file to reach the box, as WPF's file dialog
-    // holds the window until it closes. The last opens Force Dimension's
-    // download page in this browser (OpenFalconDownloadCommand).
-    // Install Falcon Driver (1298-1301) shows for a Falcon Windows has
-    // no driver for (FalconCanInstallDriver) and is not drawn: on the box the
-    // library opens a Falcon itself, with no driver to install.
+    // file dialog with it. The report says what came of it. The file picker
+    // offers every file, since that library's name ends in its version, which
+    // no list of file kinds matches. A second press waits for the first file
+    // to reach the box, as WPF's file dialog holds the window until it
+    // closes. The last opens Force Dimension's download page in this browser
+    // (OpenFalconDownloadCommand). Install Falcon Driver (1298-1301) shows
+    // for a Falcon Windows has no driver for (FalconCanInstallDriver) and is
+    // not drawn: on the box the library opens a Falcon itself, with no driver
+    // to install.
     function falconItem(m) {
         var vm = m.vm;
         var item = settingItem();
@@ -2231,10 +2271,9 @@
     // -- The frame (247-325) --
 
     // What the page wrote to the box and the box has not answered yet. The
-    // box answers each write in order with the value it then holds,
-    // so an answer to one of the page's own writes
-    // moves nothing, and any other value is the box's own or another
-    // page's.
+    // box answers each write in order with the value it then holds, so an
+    // answer to one of the page's own writes moves nothing, and any other
+    // value is the box's own or another page's.
     function ours(sent, v) {
         var at = sent.indexOf(v);
         if (at < 0) {

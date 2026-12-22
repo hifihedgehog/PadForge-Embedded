@@ -7,8 +7,8 @@
 // 495-506), and printed: the rate, the channels, the frames, the peak and
 // RMS of the samples, and channel 0's frequency from its rising zero
 // crossings. A file the decoder refuses prints the exception. With --out,
-// each reader's samples go to DIR as raw floats, for sound-files.py
-// (tools/linux-probe) to hold against the sound the file was made from, and
+// each reader's samples go to DIR as raw floats, for
+// another program to hold against the sound the file was made from, and
 // the check stops there. Without it, the check prints the box's default
 // endpoints and its list (model/shims/BoundaryAudioEndpoints.cs), and the
 // first file that decoded plays through SoundMacroService.Play on slot 0,

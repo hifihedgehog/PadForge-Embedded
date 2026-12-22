@@ -117,10 +117,14 @@ namespace PadForge
         private static bool DestinationDeclaresLayer(PadViewModel padVm, string mask) => MainWindowPads.DestinationDeclaresLayer(padVm, mask);
 
         /// <summary>The box takes no tunnel, so the web switch of a settings
-        /// file from a PC goes off as it loads (MainWindow.Web.cs).</summary>
+        /// file from a PC goes off as it loads (MainWindow.Web.cs). So does
+        /// the network's, while the box offers no outside programs
+        /// (OutsidePrograms.cs).</summary>
         private static void KeepTheWebSwitchOff()
         {
-            if (Services.Automation.Web.WebAccessStore.Shared.On) Services.Automation.Web.WebAccessStore.Shared.SetOn(false);
+            var store = Services.Automation.Web.WebAccessStore.Shared;
+            if (store.On) store.SetOn(false);
+            if (!BoxModel.OutsidePrograms.Offered && store.NetworkOn) store.SetNetwork(false);
         }
     }
 

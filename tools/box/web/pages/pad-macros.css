@@ -218,6 +218,9 @@
    over its basis of 480. Its card (13599) is a CardBorder with nothing
    inside its edge. */
 .macros-section .macros-editor-column { flex: 999 1 480px; min-width: 0; }
+/* The box's line on held keys (pad-macros.js, keysHeldNote), as far over
+   the editor's card as the Icon Packages block is under it. */
+.macros-section .macros-keys-held { margin-bottom: 16px; }
 /* The Icon Packages block (PadPage.xaml 17379-17433), 16 under the
    editor's card. Its fold list ends the column, so it keeps no gap under
    it. */
@@ -270,10 +273,10 @@
    heading's 20 SemiBold in the body face and tabular figures, as wide as
    its text and 40 at the least, drawn 5 back into the head's inset with 4
    beside its text and 1 over and under it, and WPF's text view keeps the
-   text 2 further in (pad-kit.css 88-94). A clear edge of 1 with corners
-   of 4: the raised fill under the pointer, and the field's fill with a
-   cold edge while the caret is in it, the later trigger. No focus visual
-   (pad-kit.css 284-296). Disabled, it fades to 0.45. */
+   text 2 further in (pad-kit.css, FieldValueEdit). A clear edge of 1 with
+   corners of 4: the raised fill under the pointer, and the field's fill
+   with a cold edge while the caret is in it, the later trigger. No focus
+   visual (pad-kit.css, EmberFocusVisual). Disabled, it fades to 0.45. */
 .macros-section .macros-name {
     flex: 0 1 auto;
     box-sizing: border-box;

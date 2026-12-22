@@ -1,11 +1,11 @@
 // The Devices page's Pair dialog (Views/PairDeviceDialog.xaml and .xaml.cs
 // at bb59658c8) with the box's family, Bluetooth Controller, which does the
-// pairing Windows' Bluetooth settings do for PadForge on a PC.
-// PadForge's PairCommand opens the dialog (DevicesPage.xaml 633-641,
-// MainWindow.xaml.cs 999-1003), and the box holds it open as
-// root.Bluetooth.PairOpen. PadForge's Wii, DualShock 3 and Move families
-// follow the box's in the family list, drawn from PadForge's own dialog,
-// which the box runs while the page's is open (root.PairDevice,
+// pairing Windows' Bluetooth settings do for PadForge on a PC
+// (model/BoxBluetooth.cs). PadForge's PairCommand opens the dialog
+// (DevicesPage.xaml 633-641, MainWindow.xaml.cs 999-1003), and the box
+// holds it open as root.Bluetooth.PairOpen. PadForge's Wii, DualShock 3 and
+// Move families follow the box's in the family list, drawn from PadForge's
+// own dialog, which the box runs while the page's is open (root.PairDevice,
 // model/PairDevice.cs). Its serial family follows them, whose
 // controllers the box reads on its COM ports (sdlbox/serial.c),
 // and its DJI family, whose remotes are added by address and read over the

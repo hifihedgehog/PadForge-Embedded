@@ -3,11 +3,11 @@
 // ac1b8cc8a), which the Extended card's Controller Presets... opens
 // (PadPage.xaml 4438-4441, PadPage.xaml.cs 5809-5834,
 // pages/pad-mappings.js). Main.Settings.ManageProfilesDialog holds it until
-// it closes, when it goes back to null (model/ManagePresets.cs on the core
-// branch). The box runs the dialog's own handlers: the page draws the
-// dialog from the members the box sends and sends each click as a call,
-// and the box sends each member a handler changed, after the call or after
-// an import's last await.
+// it closes, when it goes back to null (model/ManagePresets.cs). The box
+// runs the dialog's own handlers: the page draws the dialog from the
+// members the box sends and sends each click as a call, and the box sends
+// each member a handler changed, after the call or after an import's last
+// await.
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, not wide and
 // with no X (DialogWindow.cs 29-32). While it is open the box refuses
@@ -15,12 +15,10 @@
 // call but the confirm's, which pages/pad-shift.js draws over it.
 //
 // The part for a connected controller (109-120) lists the box's own HID
-// devices (model/shims/BoundaryHidExtract.cs on the core branch). Not
-// ported: the arrow keys in the list of presets. WPF moves the focus by
-// where the rows and their buttons stand
-// (ItemsControl.cs 1919-2143, KeyboardNavigation.cs 2595-2954), which can
-// put it on a row's own button, and those moves have not been checked
-// against PadForge running.
+// devices (model/shims/BoundaryHidExtract.cs). Not ported: the arrow keys
+// in the list of presets. WPF moves the focus by where the rows and their
+// buttons stand (ItemsControl.cs 1919-2143, KeyboardNavigation.cs
+// 2595-2954), which can put it on a row's own button.
 (function (global) {
     "use strict";
 
@@ -203,9 +201,8 @@
     // dialog's filter does (190-196), then the file to the box at
     // /transfer/ marked for an open dialog, and its token to
     // ImportFromFileButton_Click, which reads it as the file the dialog
-    // picked. WPF's file dialog holds the window
-    // until it closes, so a second press waits for the first file to reach
-    // the box.
+    // picked. WPF's file dialog holds the window until it closes, so a
+    // second press waits for the first file to reach the box.
     function importFromFile(v) {
         if (shown !== v || v.uploading || v.importButton.disabled) return;
         var input = h("input");

@@ -147,8 +147,8 @@
 
     // BuildInputLayout (345-401): every note, an octave of white keys after
     // the other in three rows, or every controller in four. apply takes the
-    // device's MidiReadout ({ Notes, Cc, Up, Down }, model/
-    // PageRoot.MidiReadout.cs in the core branch), or null for no message.
+    // device's MidiReadout ({ Notes, Cc, Up, Down },
+    // model/PageRoot.MidiReadout.cs), or null for no message.
     function input(host, section, name) {
         var c = canvas(host, name), n;
         if (section === "notes") {

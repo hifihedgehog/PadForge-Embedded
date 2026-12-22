@@ -6,8 +6,7 @@
 // does (model/BoxGadget.cs).
 //
 // The computer plays a sound whose first two channels count its frames, the
-// count's low 15 bits in the first and the next 15 in the second
-// (tools/linux-probe/host-sound.py makes it and plays it). A frame whose
+// count's low 15 bits in the first and the next 15 in the second. A frame whose
 // count does not follow the last one is a break. A frame of zeros that breaks
 // the count is the silence the gadget bridge puts in the place of a lost
 // packet, counted apart. The microphone gets a count of the same form for the

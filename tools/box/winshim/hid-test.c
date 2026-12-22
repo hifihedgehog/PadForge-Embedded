@@ -1654,6 +1654,14 @@ static void pointer_part(void)
     check(next_mouse(200, &dx, &dy, &device) == 4 && next_mouse(300, &dx, &dy, &device) == 8,
           "pointer: a tap of two fingers clicks right");
     usleep(200000);
+    pthread_mutex_lock(&ui);
+    p->tap = p->sent = PAD_LEFT;
+    p->tap_until = pad_now() - 1;
+    int late = pad_wait();
+    p->tap = p->sent = 0;
+    int none = pad_wait();
+    pthread_mutex_unlock(&ui);
+    check(late == 0 && none == -1, "pointer: a click whose time ran out is let go at once (%d %d)", late, none);
     finger(d, 0, 8, 400, 300);
     feed(d, EV_KEY, BTN_LEFT, 1);
     feed(d, EV_SYN, SYN_REPORT, 0);

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- HIDMaestro.Core built for plain net10.0, so its profile, descriptor
-       and report code runs on the Pi. tools/box/build.sh copies this
+       and report code runs on Linux. tools/box/build.sh copies this
        file into an archive of a pinned HIDMaestro commit, beside the
        original HIDMaestro.Core.csproj, and builds it there. Nothing is
        written into the HIDMaestro clone.

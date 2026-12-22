@@ -12,14 +12,14 @@
 // the same way (model/DownloadFrom.cs). The box runs the dialog's own
 // handlers: the page draws the dialog from the
 // members the box sends, sets SearchBoxText and RowBoxText as their boxes
-// are typed in, and sends each click as a call.
-// The box answers a set with the member's value, and sends every other
-// member a handler changed after a set or a call (SdlMapping.cs, Changed).
+// are typed in, and sends each click as a call. The box answers a set with
+// the member's value, and sends every other member a handler changed after
+// a set or a call (SdlMapping.cs, Changed).
 //
 // BoxDialogWindow (pages/profiles.js) draws the window: Wide, with no X
 // (IsWide, 9, DialogWindow.cs 29-32). While it is open the box refuses
-// every set and call outside it, and
-// the page under it takes no press and no focus.
+// every set and call outside it, and the page under it takes no press and
+// no focus.
 //
 // In Add Rows the foot leads with Open a File (OpenFileButton, 26-28,
 // SdlMappingDialog.xaml.cs 90-95), which sends a file from this computer
@@ -98,8 +98,8 @@
 
     // -- Sending the boxes' text --
 
-    // The most a page's message may hold, 64 KB,
-    // less room for the set's other fields.
+    // The most a page's message may hold, 64 KB (model/PageServer.cs,
+    // MaxPageMessage), less room for the set's other fields.
     var MESSAGE_MOST = 64 * 1024 - 256;
     var encoder = global.TextEncoder ? new global.TextEncoder() : null;
 
@@ -114,10 +114,9 @@
     // Sends the box a box's text as it is typed, in order: a set, or, for a
     // text too long for one message, such as a whole gamecontrollerdb.txt
     // pasted into the row box, an upload to /transfer/ as a paste, then
-    // SetBoxText with its token.
-    // While an upload is on its way the texts typed after it wait, and only
-    // the last of each box goes. sent runs once the text has gone, or once
-    // the box could not be given it.
+    // SetBoxText with its token. While an upload is on its way the texts
+    // typed after it wait, and only the last of each box goes. sent runs
+    // once the text has gone, or once the box could not be given it.
     function sendText(v, member, text, sent) {
         v.queue = v.queue.filter(function (job) { return job.member !== member; });
         v.queue.push({ member: member, text: text, sent: sent });
@@ -609,9 +608,9 @@
     // (Channel.cs, Set and FlushRound, SdlMapping.cs, PageMembers and
     // Changed). The list takes no pick until the pick's member comes: in
     // the same flush when the search moved the pick, or else as the box's
-    // answer to a reread of it, which comes after the flush.
-    // Once the box would have answered it (pad-kit.js, settle),
-    // the list takes picks again.
+    // answer to a reread of it, which comes after the flush. Once the box
+    // would have answered it (pad-kit.js, settle), the list takes picks
+    // again.
     function searchAnswered(v) {
         var M = model(), round = ++v.listRound;
         v.listWait = true;
@@ -730,11 +729,10 @@
     // does (SdlMappingDialog.xaml.cs 419-423), then the file to the box at
     // /transfer/ marked for an open dialog, and its token to OpenFile_Click,
     // which reads it as the file the picker chose and puts its text in the
-    // row box. The
-    // click waits behind the texts typed before it, as Paste does, so the
-    // file's text is the last the row box takes. WPF's file dialog holds
-    // the window until it closes, so a second press waits for the first
-    // file to reach the box.
+    // row box (model/SdlMapping.cs, OpenFile). The click waits behind the
+    // texts typed before it, as Paste does, so the file's text is the last
+    // the row box takes. WPF's file dialog holds the window until it closes,
+    // so a second press waits for the first file to reach the box.
     function openFile(v) {
         if (shown !== v || v.uploading || !v.src.has(v.obj, "OpenFile_Click")) return;
         var input = h("input");

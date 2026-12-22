@@ -3,8 +3,7 @@
 # as the box's own user (the box's --no-sudo, model/BoxGadget.cs). Raw Gadget
 # is loaded at boot (/etc/modules-load.d/padforge-embedded.conf) and its node
 # is open to the box's group (70-padforge-embedded.rules), so nothing here
-# needs root. tools/usb-gadget/gadget-run.sh does the same as
-# root and loads the module itself.
+# needs root.
 # Usage: gadget-run LOGFILE SOCKET [usbip-gadget options]
 # SOCKET is the device's USB/IP socket. A LOGFILE of - sends the output to
 # standard output, where the box reads it.

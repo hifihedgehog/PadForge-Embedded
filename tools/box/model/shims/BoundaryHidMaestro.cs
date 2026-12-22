@@ -11,7 +11,7 @@ extern alias hmcore;
 // and plugs it into the computer at the other end of the cable through Raw
 // Gadget. So the box's context runs HIDMaestro's create in HIDMaestro's order
 // and leaves out what acts on the Windows machine the device would be plugged
-// into: the driver install, the owner and registry records, the GameInput and
+// into: the driver install, its owner and registry records, the GameInput and
 // joy.cpl entries, the XInput and start waits, and the friendly names. That
 // machine here is another computer, which sees a USB device as it sees a real
 // pad's. The profiles stay a real USB/IP context's, which reads them and
@@ -201,8 +201,7 @@ namespace HIDMaestro
         /// a Bluetooth profile's own form and marks the device's node as
         /// Bluetooth, where hidapi reads the bus (HIDMaestro 0272a989). The
         /// box cannot mark a node on the computer it plugs into. The pairs
-        /// are found by HIDMaestro's ids, as the box's catalog has them
-        /// (Catalog.CableModel, tools/box/Catalog.cs 69-87).</summary>
+        /// are found by HIDMaestro's ids.</summary>
         private HMProfile UsbModel(HMProfile profile)
         {
             if (!profile.Inner.IsBluetooth) return null;
@@ -327,7 +326,7 @@ namespace HIDMaestro
             BoxPorts.ThrowIfBoxRefuses(profile, presented, identityKey);
             // SessionSweepOnce (HMContext.cs 894) clears what ended programs
             // left, and the box keeps nothing past its process. The create
-            // gate (896-910) keeps the exit's cleanup of the owner record
+            // gate (896-910) keeps the exit's cleanup of its owner record
             // away from a create in flight, and the box writes no owner
             // record. The gate's read side lets creates run at once, and the
             // port's lease keeps two of them off one port (PortDevice.Take).
@@ -449,7 +448,7 @@ namespace HIDMaestro
 
     /// <summary>The box's USB/IP server, made once per process as
     /// UsbipServer.GetOrStart makes HIDMaestro's (UsbipServer.cs 64-76),
-    /// without the owner record's port that GetOrStart writes. Its
+    /// without the port that GetOrStart puts in its owner record. Its
     /// constructor opens HIDMaestro's loopback listener as on Windows
     /// (UsbipServer.cs 80-133). An import there must come from Windows' host
     /// controller (IsHostController, 251-262), whose owner lookup answers -1
@@ -514,8 +513,7 @@ namespace HIDMaestro
     internal sealed class PortDevice
     {
         // How long a create waits for the gadget bridge to import its
-        // device: the bound the box gives the bridge's start (Supervisor.cs
-        // 141), scaled as HIDMaestro scales its start waits.
+        // device, scaled as HIDMaestro scales its start waits.
         private const int ImportWaitMs = 15000;
         // How often a presented device is checked for its controller's
         // teardown. HIDMaestro's own polls run at 25 ms (HMContext.cs 1237).
@@ -553,7 +551,7 @@ namespace HIDMaestro
 
         /// <summary>The port, which is also the device's transport index:
         /// its bus id is 1-(index+1) (UsbipEmulatedDevice.BusIdFor), and the
-        /// gadget bridge imports 1-1 (usbip-gadget.c 456-459).</summary>
+        /// gadget bridge imports 1-1 (import_device in usbip-gadget.c).</summary>
         public int Index { get; }
 
         public string SocketPath { get; }
@@ -627,7 +625,7 @@ namespace HIDMaestro
                 // UsbipServer admits an import only from the host controller
                 // (IsHostController, UsbipServer.cs 251-262). The socket
                 // admits this program's user, and root, which runs the gadget
-                // bridge (gadget-run.sh).
+                // bridge (box-install/gadget-run).
                 File.SetUnixFileMode(SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
                 listener.Listen(4);
             }

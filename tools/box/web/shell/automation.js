@@ -2,9 +2,9 @@
 // (Views/AutomationRequestCard.xaml and .xaml.cs at bb59658c8) and the title
 // bar's connected mark (MainWindow.xaml 132-168, ShowConnectedMark and
 // ConnectedMark_Click, MainWindow.Automation.cs 238-256). The box holds what
-// both show: Live.Engine.AutomationRequestCard,
-// whose Shown is the question or null, and the root's ConnectedMark. The
-// Automation page itself is pages/extras-automation.js's.
+// both show: Live.Engine.AutomationRequestCard, whose Shown is the question
+// or null, and the root's ConnectedMark. The Automation page itself is
+// pages/extras-automation.js's.
 (function (global) {
     "use strict";
 

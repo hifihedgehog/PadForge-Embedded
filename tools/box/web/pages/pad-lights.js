@@ -5,12 +5,12 @@
 // vendor row, and Audio (12673-13445), for a device with a speaker or
 // haptic tones.
 //
-// Ported so far: the Lighting group, its game mod line and lighting route
-// line, the Lighting card's head, the mode card's settings but for Screen
-// Color's rows, the Indicator LEDs, Lighting Control and Guide Button LED
-// lines in the card's tray, the LED Strips card and the Key Colors card.
-// The rest of the tray and the picture of the lit lightbar follow. The Audio group is
-// pages/pad-audio.js.
+// This file draws the Lighting group: its game mod line and lighting
+// route line, the Lighting card with its head, the mode card's settings
+// but for Screen Color's rows, and the Indicator LEDs, Lighting Control
+// and Guide Button LED lines in its tray, the LED Strips card and the Key
+// Colors card. The picture of the lit lightbar (11909-11915) is not
+// drawn. The Audio group is pages/pad-audio.js.
 //
 // The section reads PadForge's own objects as the box sends them: the
 // slot's entry in Pads, a PadViewModel, and the entry's DeviceConfig, the
@@ -299,10 +299,9 @@
     // The picker's items in its order (10770-10784), each the LightbarMode
     // its Tag names (DeviceSlotConfig.cs 2232-2262), which SelectedValue
     // binds by name. The legacy values 11 to 13 have no item, so a config
-    // holding one shows none picked. Left out on the box, as it
-    // needs the PC: Screen Color (10778), which reads the
-    // picture on the PC's display, and
-    // the rows that mode shows (10831-10952). A config holding it shows
+    // holding one shows none picked. Left out, since the box cannot see the
+    // PC's display: Screen Color (10778), which reads the picture on it,
+    // and the rows that mode shows (10831-10952). A config holding it shows
     // none picked as well.
     var LIGHTBAR_MODES = [
         ["PlayerNumber", "Pad_Lighting_Mode_PlayerNumber"], ["Off", "Pad_Lighting_Mode_Off"],
@@ -962,9 +961,9 @@
     // 6451-6467) on the pad's page, which makes the list again
     // (DeviceSlotConfig.cs 770-774) and keeps the picked Id. The pad lists
     // the call among its $commands while the box offers it
-    // (model/PageRoot.cs). The box's list is empty:
-    // BuildMicLedDeviceList reads Windows' audio endpoints and gives an
-    // empty list where it cannot (776-793).
+    // (model/PageRoot.cs). The box's list is empty: BuildMicLedDeviceList
+    // reads Windows' audio endpoints and gives an empty list where it
+    // cannot (776-793).
     function audioDevicePicker(src, cfg, pad) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -1536,9 +1535,9 @@
     // (HasSelection), and Remove All Colors, E74D, always. The glyphs are
     // Segoe MDL2 Assets at 12 (12645, 12653 and 12660), which cannot ship.
     // Each stand-in is drawn at the size where its ink fits its glyph's by
-    // the lesser ratio, as web/README.md lists them: Color24 at 14.46 and
-    // Delete24 at 11.75, and Subtract24 at 16 as for E738 at 12 elsewhere
-    // on the page (pad-sticks.js, the steering lock's palette).
+    // the lesser ratio: Color24 at 14.46 and Delete24 at 11.75, and
+    // Subtract24 at 16 as for E738 at 12 elsewhere on the page
+    // (pad-sticks.js, the steering lock's palette).
     function coloringButtons(src, kc) {
         var wrap = h("div", "key-colors-buttons key-colors-coloring");
         var apply = glyphButton(SW.Pad_Lighting_KeyColors_ApplyColor, "Color24", "key-colors-button key-colors-apply", "14.46");
@@ -1780,8 +1779,7 @@
         // tab asks when it is the group's (PadViewModel.cs 8626). A page
         // that loads with the section open has had neither, so the page
         // asks whatever the tab. The pad lists the call among its
-        // $commands while the box offers it (model/PageRoot.cs on
-        // the box).
+        // $commands while the box offers it (model/PageRoot.cs).
         if (deviceFacts(pad)("hasAudio") && shown.watch.has(pad, "RefreshAudioGroup"))
             shown.watch.invoke(pad, "RefreshAudioGroup");
     }

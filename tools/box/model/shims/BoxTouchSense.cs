@@ -1,7 +1,7 @@
 // The iFeel mice of the box. Windows lets no program write to a mouse, so
 // PadForge there takes one from Windows' HID driver for WinUSB, reads its
 // pointer itself and buzzes its motor on the same handle (TouchSenseBinding.cs
-// and TouchSenseChannel.cs). Linux lets one: the kernel's driver
+// and TouchSenseChannel.cs at bb59658c8). Linux lets one: the kernel's driver
 // goes on reading the pointer, and the mouse's hidraw node takes the buzz
 // report beside it, on the interrupt OUT pipe where the mouse has one and as a
 // SET_REPORT on the control pipe where it has none (drivers/hid/hidraw.c

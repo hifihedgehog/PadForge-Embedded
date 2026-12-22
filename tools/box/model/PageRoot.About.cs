@@ -22,15 +22,15 @@ namespace BoxModel
             _aboutPage ??= new AboutPage { DataContext = _main.Settings };
             // Documentation (105-107) and GitHub (108-110), Documentation_Click
             // and GitHub_Click (AboutPage.xaml.cs 82-84), whose address goes
-            // to the page that pressed the button. No arg.
+            // to the page that pressed the button (PageOpen). No arg.
             Add(gw, typeof(SettingsViewModel), "Documentation_Click", (_, _, _) => _aboutPage.DocumentationClick());
             Add(gw, typeof(SettingsViewModel), "GitHub_Click", (_, _, _) => _aboutPage.GitHubClick());
         }
     }
 
     /// <summary>An address PadForge opens in the PC's browser, handed to the
-    /// page whose call opened it as { "op": "open", "url" }.
-    /// Outside a page's call, and for no address, nothing goes
+    /// page whose call opened it as { "op": "open", "url" }, and that page
+    /// opens it. Outside a page's call, and for no address, nothing goes
     /// out.</summary>
     internal static class PageOpen
     {
