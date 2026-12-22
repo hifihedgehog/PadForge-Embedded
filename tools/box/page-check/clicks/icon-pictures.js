@@ -19,17 +19,22 @@
 // - A package with one picture is chosen at once (336-343).
 // - The computer's file picker closed with no file closes the picker and
 //   changes nothing.
-// - A file that is no picture answers the dialog as canceled.
+// - A text file, which PadForge's dialog does not list (Strings.resx 3640),
+//   answers it as canceled.
+// - A text file with a picture's name is stored, since PadForge stores the
+//   file its dialog hands over without reading it (BrowseFromDisk 346), and
+//   the Icon row shows the placeholder in place of a picture.
 // At the end the run removes the menu, the packages from the registry and
 // the slot if it made it. The files the box kept stay beside its program,
-// as PadForge leaves them: delete IconRun*.png and IconRun*.pficons there
-// after the run. Copy the settings first and put them back after.
+// as PadForge leaves them: delete IconRun*.png, IconRun*.pficons and the
+// three Icons*.pficons its Create Package made there after the run. Copy the
+// settings first and put them back after.
 // window.__boxClick: many (pictures in the first package, 300 unless given).
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
-    var PAGE = "Views/PadPage.xaml", PICKER = "Views/IconPicker.xaml";
+    var PICKER = "Views/IconPicker.xaml";
     var out = B.result(PICKER);
     var pad = null, made = false, menu = null, cell = null, choose = null, startHash = location.hash;
     var ownClick = HTMLInputElement.prototype.click, ownAnchorClick = HTMLAnchorElement.prototype.click;
@@ -207,7 +212,7 @@
         var loose = await rowShows([240, 30, 60], "one picture");
         var f = await B.fresh();
         if (f.get(cell, "IconName") !== c().IconName || typeof f.get(cell, "IconImage") !== "string") throw new Error("a fresh connection reads no picture on the cell");
-        record(PAGE, 16960, "after Browse Files with a picture of 200 by 100, the cell's IconName is " + c().IconName + " and the Icon row shows it 16 square, " + loose.naturalWidth + " by " + loose.naturalHeight + " as the box sends it, in its own color, tipped with the IconName. Read on a fresh connection");
+        out.notes.push("after Browse Files with a picture of 200 by 100, the cell's IconName is " + c().IconName + " and the Icon row shows it 16 square, " + loose.naturalWidth + " by " + loose.naturalHeight + " as the box sends it, in its own color, tipped with the IconName, read on a fresh connection");
 
         // The package of many.
         B.step("the package of many");
@@ -234,7 +239,7 @@
         tiles[many - 1].scrollIntoView({ block: "center" });
         await B.waitFor(function () { return loaded(tiles[many - 1].querySelector("img")); }, 8000, "the last tile's picture once in view");
         if (!is(middle(tiles[many - 1].querySelector("img")), colorOf(many - 1), 2)) throw new Error("the last tile is not in its own color");
-        record(PICKER, 164, "Browse Files with a package of " + many + " pictures opens the picker again on the Images tab in " + Math.round(t4 - t3) + " ms: a tile for each, named by its file, a picture of 400 by 100 as 80 by 20, one of 100 by 400 as 20 by 80 and one of 96 square as 80 square, each in its own color. "
+        record(PICKER, 163, "Browse Files with a package of " + many + " pictures opens the picker again on the Images tab in " + Math.round(t4 - t3) + " ms: a tile for each, named by its file, a picture of 400 by 100 as 80 by 20, one of 100 by 400 as 20 by 80 and one of 96 square as 80 square, each in its own color. "
             + "The page fetched " + fetched + " of them for the view, and the last one once it was scrolled to");
         var bigName = head.textContent;
 
@@ -281,10 +286,15 @@
         await closed("no file");
         if (c().IconName !== kept) throw new Error("a canceled Browse Files changed the icon");
         await open("Choose Icon before a text file");
-        await browse([new File(["not a picture"], "IconRunNotes.png")], "a file that is no picture");
-        await closed("a file that is no picture");
-        if (c().IconName !== kept) throw new Error("a file that is no picture changed the icon to " + c().IconName);
-        record(PICKER, 185, "Browse Files sends Browse_Click once with the file the person picked, or with none when the computer's file picker closes with none: the picker closes, and the icon stays. A text file named as a picture changes nothing either");
+        await browse([new File(["not a picture"], "IconRunNotes.txt")], "a text file");
+        await closed("a text file");
+        if (c().IconName !== kept) throw new Error("a text file changed the icon to " + c().IconName);
+        await open("Choose Icon before a text file named as a picture");
+        await browse([new File(["not a picture"], "IconRunNotes.png")], "a text file named as a picture");
+        await closed("a text file named as a picture");
+        await B.waitFor(function () { return /IconRunNotes( \(\d+\))?\.png$/.test(c().IconName) && c().ShowIconGlyph === true && !c().IconImage; }, 8000, "the cell to hold the text file named as a picture");
+        await B.waitFor(function () { var g = choose.closest(".row-option-line").querySelector(".menus-cell-glyph"); return shown(g) && !shown(rowPicture()); }, 3000, "the placeholder on the Icon row");
+        record(PICKER, 185, "Browse Files sends Browse_Click once with the file the person picked, or with none when the computer's file picker closes with none: the picker closes, and the icon stays, as it does for a text file. A text file with a picture's name is stored as the icon, as PadForge stores it, and the Icon row shows the placeholder");
         out.notes.push("the packages read " + packageNames().filter(function (n) { return packagesWas.indexOf(n) < 0; }).length + " new names, the first of them the one of many: " + (packageNames().indexOf(bigName) >= 0));
         out.ok = true;
     } catch (e) {

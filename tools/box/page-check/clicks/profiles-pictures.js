@@ -74,7 +74,7 @@
     }
 
     try {
-        if (!B || !M || !window.BoxModel3D) throw new Error("the kit, the page's model or the 3D viewer is missing");
+        if (!B || !M || !window.BoxModel3D || !window.BoxShell) throw new Error("the kit, the page's model, the 3D viewer or the shell is missing");
         B.deadline(args.limitMs || 200000);
         var root = await B.waitFor(function () { var r = M.root(); return r && Array.isArray(r.Pads) && r.Main && r.Main.Settings && Array.isArray(r.Main.Settings.ProfileItems) && r; }, 20000, "the graph");
         viewWas = settings().Use2DControllerView === true;
@@ -83,9 +83,15 @@
         for (var i = 0; i < types.length; i++) {
             var before = list(M.root().Pads).map(function (p) { return p.PadIndex; });
             if (list(M.root().Pads).some(function (p) { return p.OutputType === types[i]; })) continue;
+            window.BoxShell.expectMove(false);
             M.invoke(root, "CreateController", { Type: types[i], Device: null });
             var pad = await B.waitFor(function () { return list(M.root().Pads).filter(function (p) { return before.indexOf(p.PadIndex) < 0; })[0]; }, 10000, "a " + types[i] + " controller");
             made.push(pad.PadIndex);
+            // The box opens each new controller's page and the page follows,
+            // as after Add a Controller. The box gives the cards their
+            // pictures as Profiles opens (InputService.cs 4395-4405), so
+            // Profiles comes after those moves.
+            await B.waitFor(function () { return location.hash === "#/pad/" + (pad.PadIndex + 1); }, 10000, "the new controller's page");
         }
         location.hash = "#/profiles";
         await B.waitFor(function () { return stills().length >= types.length; }, 15000, "the cards' controllers");
@@ -95,7 +101,7 @@
         await check(true);
         B.step("3D again");
         await check(false);
-        out.records.push({ line: 95, check: "each controller on the profiles' cards shows its picture, whole in a room 8 from its stage's sides and 6 from its top and foot: the still of its 3D model in the 3D view, the box's 2D art in the 2D view, and again the still when the view goes back. The type's symbol shows for a MIDI controller, which has no picture, and for no other" });
+        out.notes.push("each picture stands whole in a room 8 from its stage's sides and 6 from its top and foot, and the type's symbol shows for the MIDI controller alone, which has no picture");
         out.ok = true;
     } catch (e) {
         out.ok = false;

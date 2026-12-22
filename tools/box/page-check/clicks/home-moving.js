@@ -18,7 +18,9 @@
 // the settings first and put them back after, and load the loopback host
 // before it, since the card moves only while its controller is on a host.
 // window.__boxClick: name (the pad's row, by ProductName, else the one
-// connected gamepad), seconds (30 for each view).
+// connected gamepad), seconds (30 for each view), only ("2D" or "3D" for
+// one view alone), force (true to have a browser that draws in software
+// show the moving model too).
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -136,7 +138,8 @@
         return layers.length;
     }
 
-    // The model's canvas as a few numbers, read in the frame it was drawn in.
+    // The model's canvas as a few numbers. Its pixels last only for the
+    // frame it is drawn in.
     function digest(canvas) {
         var c = document.createElement("canvas");
         c.width = 48; c.height = 32;
@@ -153,35 +156,38 @@
 
     async function model() {
         if (!window.BoxModel3D.supported()) { out.notes.push("3D: this browser draws no 3D"); return; }
-        var hardware = window.BoxModel3D.drawsIn3D(), poses = [], canvases = [];
+        var hardware = window.BoxModel3D.drawsIn3D(), poses = [], rest = null, tilted = null;
         ownCreate = window.BoxModel3D.create;
         window.BoxModel3D.create = function (canvas) {
             var m = ownCreate.apply(this, arguments), ownPose = m.pose;
-            canvases.push(canvas);
-            m.pose = function (p) { poses.push(p); return ownPose.apply(m, arguments); };
+            m.pose = function (p) {
+                poses.push(p);
+                var answer = ownPose.apply(m, arguments);
+                // The model draws in the next frame, by a callback asked for
+                // before this one.
+                requestAnimationFrame(function () {
+                    var idle = !p.leftX && !p.leftY && !p.rightX && !p.rightY && !p.leftPull && !p.rightPull && !p.held.length;
+                    if (idle) rest = digest(canvas);
+                    else if (rest && p.leftX > 30000) tilted = apart(rest, digest(canvas));
+                });
+                return answer;
+            };
             return m;
         };
         await setView(false);
         await B.waitFor(function () { var c = card(); var i = c && c.querySelector(".home-still"); return i && i.complete && i.naturalWidth > 0; }, 30000, "the card's still");
         if (!hardware) { out.notes.push("3D: the card shows the model's still, " + "since this browser draws 3D in software (LiveStage.DrawsIn3D)"); return; }
         await B.waitFor(function () { var c = card(); return c && c.querySelector(".home-live canvas") && c.querySelector(".moving"); }, 30000, "the moving model on the card");
-        var canvas = card().querySelector(".home-live canvas"), rest = null, tilted = null;
-        await watch(args.seconds || 30, function () {
-            var p = poses[poses.length - 1], pose = summary().StagePose;
-            if (!p || !pose) return false;
-            var d = digest(canvas);
-            if (!p.leftX && !p.leftY && !p.rightX && !p.rightY && !p.leftPull && !p.rightPull && !p.held.length) rest = d;
-            if (p.leftX > 30000 && rest) { tilted = apart(rest, d); }
-            return tilted > 0;
-        });
+        await watch(args.seconds || 30, function () { return tilted > 0; });
+        var drawn = rest ? rest.filter(function (v, i) { return i % 4 === 3 && v > 0; }).length : 0;
         var told = { sticks: poses.some(function (p) { return p.leftX > 30000; }), pulls: poses.some(function (p) { return p.leftPull === 1; }), held: poses.some(function (p) { return p.held.length > 0; }) };
-        out.notes.push("3D: the model was told " + poses.length + " poses " + JSON.stringify(told) + ", and " + tilted + " of 1536 samples differ between rest and the left stick to the right");
+        out.notes.push("3D: the model was told " + poses.length + " poses " + JSON.stringify(told) + ", and " + tilted + " of 1536 samples differ between rest and the left stick to the right, with " + drawn + " samples of the picture drawn at rest");
         if (!told.sticks) throw new Error("3D: the model was never told the left stick's tilt");
         if (!(tilted > 0)) throw new Error("3D: the model draws the same with the stick to its side");
     }
 
     try {
-        if (!B || !M || !window.BoxModel3D) throw new Error("the kit, the page's model or the 3D viewer is missing");
+        if (!B || !M || !window.BoxModel3D || !window.BoxShell) throw new Error("the kit, the page's model, the 3D viewer or the shell is missing");
         B.deadline(args.limitMs || 170000);
         await B.focusPage(true);
         focused = true;
@@ -196,15 +202,26 @@
         if (pads.length !== 1) throw new Error(pads.length + " connected gamepads, not 1");
         var before = list(root.Pads).map(function (p) { return p.PadIndex; });
         B.step("the controller");
+        window.BoxShell.expectMove(false);
         M.invoke(root, "CreateController", { Type: "Xbox", Device: String(pads[0].InstanceGuid) });
         var pad = await B.waitFor(function () { return list(M.root().Pads).filter(function (p) { return before.indexOf(p.PadIndex) < 0; })[0]; }, 10000, "the new controller");
         made = pad.PadIndex;
+        // The box opens the new controller's page (MainWindow.xaml.cs
+        // 6276-6280) and the page follows, as after Add a Controller. The
+        // box reads what is held for the cards only while it shows Home
+        // (InputService.cs 3101), so Home comes after that move.
+        await B.waitFor(function () { return location.hash === "#/pad/" + (made + 1); }, 10000, "the controller's page");
         location.hash = "#/home";
-        await B.waitFor(function () { return card() && summary(); }, 10000, "the controller's card");
-        B.step("the 2D art");
-        await flat();
-        B.step("the 3D model");
-        await model();
+        await B.waitFor(function () { return M.root().Main.SelectedNavTag === "Home" && card() && summary(); }, 10000, "the controller's card");
+        if (args.force) window.BoxForceLiveModel = true;
+        if (args.only !== "3D") {
+            B.step("the 2D art");
+            await flat();
+        }
+        if (args.only !== "2D") {
+            B.step("the 3D model");
+            await model();
+        }
         out.ok = true;
     } catch (e) {
         out.ok = false;
@@ -212,6 +229,7 @@
     } finally {
         try {
             if (ownCreate) window.BoxModel3D.create = ownCreate;
+            delete window.BoxForceLiveModel;
             if (viewWas !== null) await setView(viewWas);
             if (made !== null) {
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: made });
