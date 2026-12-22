@@ -68,6 +68,9 @@
 .bp-dialog .bp-pick.picked { background: var(--EmberCardPickBrush); }
 .bp-dialog .bp-link { min-height: 42px; padding-block: 4px 4px; padding-inline: 12px 6px; }
 .bp-dialog .bp-name { flex: 1 1 auto; min-width: 0; margin-inline-end: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The serial family's rows 4 under what is over them (PairDeviceDialog.xaml
+   100). */
+.bp-dialog .bp-serial { margin-top: 4px; }
 .bp-dialog .bp-tag { flex: none; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 /* Remove (PairDeviceDialog.xaml 184-186): DialogSmallQuietButton, as pages/pad-presets.css ports
