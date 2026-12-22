@@ -347,7 +347,7 @@ namespace BoxModel
 
         private void Loop()
         {
-            Warm();
+            SendNothing();
             while (!_stop)
             {
                 if (Interlocked.Exchange(ref _letGo, 0) != 0) LetGoOfAll();
@@ -370,21 +370,13 @@ namespace BoxModel
             }
         }
 
-        /// <summary>Builds the tables and compiles the code a first key press
-        /// or click needs, so that it does not wait for them. The one report
-        /// each device sends here has nothing down and no movement.</summary>
-        private void Warm()
+        /// <summary>One report from each device, with nothing down and no
+        /// movement, so that the code that carries a report is compiled.
+        /// </summary>
+        private void SendNothing()
         {
             try
             {
-                UsKeys.TryGet(' ', out _);
-                Key(0, KeyUp);
-                Type((char)0xD800);
-                _high = default;
-                Put(default);
-                Press(default);
-                _keyboard.Submit(0, 0, 0, 0, KbmCause.AllOwn);
-                _mouse.AddMotion(0, 0, OutputCause.Own);
                 _keys.SubmitKeyboard(HMKeyModifiers.None, Array.Empty<HMKey>());
                 _moves.SubmitMouse(default);
             }
@@ -392,6 +384,41 @@ namespace BoxModel
             {
                 TellOnce("box-input: " + e.GetType().Name + ": " + e.Message);
             }
+        }
+
+        /// <summary>Types, clicks, turns the wheel and moves once into
+        /// nowhere, so that the tables are built and the code is compiled
+        /// before the first press. Without it the first key of a run went
+        /// down so late that a 100 ms press was 39 ms long.</summary>
+        public static void Rehearse(KbmDeviceCaps keyCaps, KbmDeviceCaps mouseCaps)
+        {
+            using var done = new ManualResetEventSlim(false);
+            using var typing = new BoxTyping(new Nowhere(), keyCaps, BoxInput.KeyboardId, new Nowhere(), mouseCaps, BoxInput.MouseId,
+                () => { done.Set(); return default; }, _ => { });
+            typing.Feed(new[]
+            {
+                new InputManager.InjectedEvent(true, 'A', 0, 0, 0, 0, 0),
+                new InputManager.InjectedEvent(true, 'A', 0, KeyUp, 0, 0, 0),
+                new InputManager.InjectedEvent(true, 0, 'A', Unicode, 0, 0, 0),
+                new InputManager.InjectedEvent(true, 0, 'A', Unicode | KeyUp, 0, 0, 0),
+                new InputManager.InjectedEvent(false, 0, 0, Move, 1, 1, 0),
+                new InputManager.InjectedEvent(false, 0, 0, LeftDown, 0, 0, 0),
+                new InputManager.InjectedEvent(false, 0, 0, LeftUp, 0, 0, 0),
+                new InputManager.InjectedEvent(false, 0, 0, Wheel, 0, 0, WheelDelta),
+            });
+            typing.LetGoOfOrphans();
+            done.Wait(2000);
+        }
+
+        /// <summary>A device that sends nothing anywhere.</summary>
+        private sealed class Nowhere : IKbmHidSink
+        {
+            public void SubmitKeyboard(HMKeyModifiers modifiers, HMKey[] keys) { }
+            public void SubmitConsumer(ushort[] usages) { }
+            public void SubmitMouse(in HMMouseState state) { }
+            public HMKeyboardLeds? KeyboardLeds => null;
+            public event Action<HMKeyboardLeds> KeyboardLedsChanged { add { } remove { } }
+            public void Dispose() { }
         }
 
         private void LetGoOfAll()
@@ -867,6 +894,7 @@ namespace BoxModel
             {
                 bool high = BoxPorts.Gadget is BoxGadget { HighSpeed: true };
                 HMProfile keys = Model(KeyboardId, high), moves = Model(MouseId, high);
+                BoxTyping.Rehearse(KbmDeviceCaps.For(keys), KbmDeviceCaps.For(moves));
                 context = new HMContext(HMBackend.Usbip);
                 keyboard = context.CreateController(keys, s_keyboardKey);
                 mouse = context.CreateController(moves, s_mouseKey);
