@@ -28,6 +28,11 @@
 # same way from the SDL fork's clone in ../sources/SDL-hifihedgehog at
 # SDLSOURCE (default a322fcfced, the commit the box's SDL is built from), and
 # so do those of its reader of vendor USB devices.
+# The program's HTTP listener is built from .NET's source in the clone
+# ../sources/dotnet-dotnet-TAG, whose TAG its project names
+# (DotnetTag in tools/box/httplistener/BoxHttpListener.csproj). It
+# must be the release of the runtime the payload ships, at the commit that the
+# runtime pack's own System.Net.HttpListener.dll names.
 #
 # The notices are PadForge's LICENSE from the PadForge source the program is
 # built from, the file PadForge carries inside PadForge.exe (the
@@ -161,6 +166,13 @@ if [ ! -f "$skia/LICENSE.txt" ] || [ ! -f "$skia/THIRD-PARTY-NOTICES.txt" ]; the
     echo "$skia holds no LICENSE.txt or THIRD-PARTY-NOTICES.txt, no payload made"; exit 1
 fi
 pack="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.linux-arm64/$rt"
+nettag="$(sed -n 's|.*<DotnetTag>\(.*\)</DotnetTag>.*|\1|p' "$repo/tools/box/httplistener/BoxHttpListener.csproj")"
+netsrc="${SOURCES:-$repo/../sources}/dotnet-dotnet-$nettag"
+netc="$(git -C "$netsrc" rev-parse HEAD)"
+if [ "$nettag" != "v$rt" ] || [ -n "$(git -C "$netsrc" status --porcelain)" ] ||
+   ! grep -qa "$netc" "$pack/runtimes/linux-arm64/lib/net10.0/System.Net.HttpListener.dll"; then
+    echo "$netsrc, which DotnetTag in BoxHttpListener.csproj names, is not the unchanged source of the .NET runtime $rt, no payload made"; exit 1
+fi
 tmds="${SOURCES:-$repo/../sources}/Tmds.DBus"
 selawik="${SOURCES:-$repo/../sources}/Selawik"
 if [ ! -f "$selawik/LICENSE.txt" ] || [ ! -f "$p/app/fonts/selawkb.ttf" ]; then
@@ -188,6 +200,7 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"
     echo ".NET runtime $rt"
+    echo "HTTP listener dotnet/dotnet ${netc:0:10}"
     echo "Tmds.DBus.Protocol $td"
     echo "SkiaSharp $sk"
     echo "libvosk $(sha256sum "$p/app/libvosk.so" | cut -c1-16)"

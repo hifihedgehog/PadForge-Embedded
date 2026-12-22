@@ -63,6 +63,19 @@ The .NET runtime for Linux
   the runtime pack the program was built with, are dotnet/LICENSE.TXT and
   dotnet/THIRD-PARTY-NOTICES.TXT beside this file.
 
+The HTTP listener
+  https://github.com/dotnet/dotnet
+  BoxHttpListener.dll in the program's folder, which serves the box's page
+  and PadForge's web pages. It is the .NET runtime's System.Net.HttpListener
+  for Linux, built from the source of the runtime above, unchanged but for
+  one file, HttpListener.Certificates.cs, which is the program's own.
+  Copyright (c) .NET Foundation and Contributors
+  Copyright (c) 2005-2009 Novell, Inc. (http://www.novell.com)
+  Copyright (c) 2005 Ximian, Inc (http://www.ximian.com)
+  Copyright (c) 2011-2012 Xamarin, Inc. (http://xamarin.com)
+  Licensed under the MIT License, whose text is dotnet/LICENSE.TXT beside
+  this file.
+
 SDL for Linux
   libSDL3.so.0 is the SDL that PadForge uses, built for Linux, under the
   zlib License, as LICENSE's SDL3 entry gives. libsdlbox.so beside it is

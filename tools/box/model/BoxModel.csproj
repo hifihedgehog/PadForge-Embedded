@@ -157,6 +157,18 @@
       <HintPath>$(PfEngineDll)</HintPath>
     </Reference>
   </ItemGroup>
+  <!-- .NET's HttpListener with the box's side of http.sys
+       (../httplistener/BoxHttpListener.csproj), for PadForge's code and the
+       box's own page alike. The framework's own copy leaves the references, so
+       each of the listener's names is the library's. -->
+  <ItemGroup>
+    <ProjectReference Include="../httplistener/BoxHttpListener.csproj" PrivateAssets="compile" />
+  </ItemGroup>
+  <Target Name="DropFrameworkListener" AfterTargets="ResolveTargetingPackAssets">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'System.Net.HttpListener'" />
+    </ItemGroup>
+  </Target>
   <Import Project="$(ModelClosureProps)" Condition="'$(ModelClosureProps)' != ''" />
   <!-- The Vosk package copies its library for the system the build runs on,
        four Windows files here (Vosk.targets), and carries none for the Pi.

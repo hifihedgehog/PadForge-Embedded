@@ -5889,13 +5889,6 @@
       },
       {
         "first": 28,
-        "last": 29
-      },
-      {
-        "text": "            // On Linux the listener loads no certificate for an https prefix and\n            // closes every connection to one (.NET 10, HttpListener.Certificates.cs\n            // 20-24 and HttpEndPointListener.cs 115-119). The box hands it the\n            // certificate bound to the port, as http.sys takes the one netsh bound\n            // (model/shims/BoundaryHttpSys.cs).\n            BoxModel.BoundaryHttpSys.Serve(prefix);"
-      },
-      {
-        "first": 30,
         "last": 36
       },
       {
@@ -5903,13 +5896,6 @@
       },
       {
         "first": 37,
-        "last": 37
-      },
-      {
-        "text": "            // As in Start, for a prefix added while the listener runs.\n            BoxModel.BoundaryHttpSys.Serve(prefix);"
-      },
-      {
-        "first": 38,
         "last": 43
       }
     ],
