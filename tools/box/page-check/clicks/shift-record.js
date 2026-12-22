@@ -54,10 +54,11 @@
         await B.mouse("mousePressed", x, y, 1);
         await B.mouse("mouseReleased", x, y, 0);
     }
-    // Every word the button shows from now on, in order.
-    function words(b) {
+    // Every word the button shows from now on, in order. each runs at every
+    // change, once the page has drawn it whole.
+    function words(b, each) {
         var seen = [];
-        var o = new MutationObserver(function () { var t = b.textContent; if (t && seen[seen.length - 1] !== t) seen.push(t); });
+        var o = new MutationObserver(function () { var t = b.textContent; if (t && seen[seen.length - 1] !== t) seen.push(t); each(); });
         o.observe(b, { childList: true, subtree: true, characterData: true });
         return { seen: seen, stop: function () { o.disconnect(); return seen; } };
     }
@@ -84,14 +85,30 @@
         if (!p.after || !p.after.querySelector("[aria-label=" + W.clear + "]")) throw new Error("Clear does not follow Record");
         if (!p.before || !p.before.contains(p.select)) throw new Error("the picker does not stand before Record");
         if (w[picked]) throw new Error("the picker holds an input before the recording");
-        var calls = B.asks([command]), seen = words(p.button), square = null;
-        await realClick(p.button, "Record " + (at + 1));
-        await B.waitFor(function () {
-            if (square === null && p.button.classList.contains("stop")) square = [radius(p), p.button.getAttribute("aria-label")];
-            return !!win()[picked] && win()[glyph] === DOT && p.button.textContent === W.record;
-        }, 6000, "the pad's A in the picker with Record at rest again");
-        calls.stop();
-        seen.stop();
+        // An input held when a recording starts does not count as pressed
+        // (Services/RecorderService.cs 339 and 1067, the baseline), and the
+        // pad holds A half the time. Then nothing lands, and the run ends
+        // that recording with a second click and starts another.
+        var calls, seen, square, took = false, tries = 0;
+        function mark() { if (!square && p.button.classList.contains("stop")) square = [radius(p), p.button.getAttribute("aria-label")]; }
+        function landed() { return !!win()[picked] && win()[glyph] === DOT && p.button.textContent === W.record; }
+        while (!took && tries < 10) {
+            tries++;
+            calls = B.asks([command]);
+            square = null;
+            seen = words(p.button, mark);
+            await realClick(p.button, "Record " + (at + 1));
+            await B.waitFor(function () { return square; }, 4000, "the button to read Stop");
+            for (var end = Date.now() + 2500; !(took = landed()) && Date.now() < end;) await B.sleep(20);
+            calls.stop();
+            seen.stop();
+            if (took) break;
+            await realClick(p.button, "Stop " + (at + 1));
+            await B.waitFor(function () { return win()[glyph] === DOT; }, 12000, "the recording to end");
+            if (win()[picked]) throw new Error("the pad's A landed later than 2.5 s into a recording");
+        }
+        if (!took) throw new Error("in " + tries + " recordings the pad's A never landed");
+        out.notes.push("Record " + (at + 1) + " took the pad's A on try " + tries);
         if (calls.got.length !== 1 || calls.got[0].id !== w.$id) throw new Error("the page sent " + command + " " + calls.got.length + " times");
         if (seen.seen.join() !== [W.stop, W.record].join()) throw new Error("the button read " + text(seen.seen) + ", not Stop and then Record");
         if (!square || square[0] !== "1px" || square[1] !== W.stop) throw new Error("while it recorded the mark and the name were " + text(square));
