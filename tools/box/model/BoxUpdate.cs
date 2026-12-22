@@ -87,7 +87,7 @@ namespace BoxModel
                     && doc.RootElement.TryGetProperty("feed", out var f) && f.ValueKind == JsonValueKind.String)
                 {
                     string s = (f.GetString() ?? "").Trim().TrimEnd('/');
-                    if (Uri.TryCreate(s, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+                    if (Uri.TryCreate(s, UriKind.Absolute, out var u) && IsSafeAddress(u)
                         && u.Query.Length == 0 && u.Fragment.Length == 0 && u.UserInfo.Length == 0)
                         return s;
                 }
@@ -95,6 +95,15 @@ namespace BoxModel
             catch (Exception) { }
             return "";
         }
+
+        /// <summary>https, or plain http to this box's own loopback address,
+        /// where a test serves its feed. Anyone on the network between could
+        /// answer a plain address in its place, and the answer names what is
+        /// installed as root (update_helper.py, safe_address). An address
+        /// this refuses counts as none, so the page draws no Updates
+        /// card.</summary>
+        static bool IsSafeAddress(Uri u) =>
+            u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.Host is "127.0.0.1" or "localhost");
 
         /// <summary>The controller's replaceable fields, set between its
         /// making and its Start, which reads LaunchArgs (UpdateController.cs

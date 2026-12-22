@@ -88,6 +88,27 @@ def write_atomic(path, text, mode):
     os.replace(tmp, path)
 
 
+def safe_address(url):
+    """Whether what an address answers can be trusted. The digest of the
+    payload that root installs comes from the update address, so anyone who
+    can answer in its place chooses what runs here as root. Over https only
+    the address itself can. Plain http is taken from this box's own loopback
+    address alone, where a test serves its feed."""
+    u = urllib.parse.urlsplit(url)
+    return u.scheme == "https" or (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost"))
+
+
+class SafeRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect as urllib does, but never to an address that
+    safe_address refuses. .NET's HttpClient, with which the box's program
+    reads the same address, follows none from https to http either."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not safe_address(newurl):
+            raise ValueError("a redirect to plain http")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def read_feed(path=ADDRESS_FILE):
     """The update address, by the box program's rule (BoxUpdate.cs,
     ReadFeed), or "" when none is set."""
@@ -99,7 +120,7 @@ def read_feed(path=ADDRESS_FILE):
             return ""
         s = s.strip().rstrip("/")
         u = urllib.parse.urlsplit(s)
-        if u.scheme not in ("http", "https") or not u.netloc or u.query or u.fragment or "@" in u.netloc:
+        if not safe_address(s) or not u.netloc or u.query or u.fragment or "@" in u.netloc:
             return ""
         return s
     except (OSError, ValueError):
@@ -115,7 +136,7 @@ def fetch_release(feed, pre, major):
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "PadForge",
     })
-    with urllib.request.urlopen(req, timeout=FEED_TIMEOUT_S) as r:
+    with urllib.request.build_opener(SafeRedirects).open(req, timeout=FEED_TIMEOUT_S) as r:
         body = r.read(MAX_FEED + 1)
     if len(body) > MAX_FEED:
         raise ValueError("the release record is too long")

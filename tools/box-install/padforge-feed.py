@@ -4,8 +4,9 @@
     python -I -B tools/box-install/padforge-feed.py PAYLOAD FEED OUT
 
 PAYLOAD is a .tar.gz that payload.sh made. FEED is the address the box's
-/etc/padforge-embedded/update.json names, such as http://HOST:8099/feed, and
-OUT is the folder that a web server at HOST:8099 serves from its root.
+/etc/padforge-embedded/update.json names. The box takes plain http from
+itself alone (update_helper.py, safe_address), so a test copies OUT to the
+box, serves it there from its root, and names http://127.0.0.1:8099/feed.
 
 The folder is laid out as GitHub's API answers for a repository's releases,
 which is how the box reads its feed (BoxUpdate.cs, StableEndpoint and
@@ -52,8 +53,9 @@ def main(argv):
     if not m:
         fail("the payload's name is not payload.sh's: " + asset)
     u = urllib.parse.urlsplit(feed)
-    if u.scheme not in ("http", "https") or not u.netloc or u.query or u.fragment or "@" in u.netloc:
-        fail("the feed is not an http or https address with a host")
+    plain = u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost")
+    if not (u.scheme == "https" or plain) or not u.netloc or u.query or u.fragment or "@" in u.netloc:
+        fail("the feed is neither an https address nor http on the box itself")
 
     # The payload's own stamp (payload.sh, VERSIONS).
     folder = asset[:-len(".tar.gz")]
