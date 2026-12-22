@@ -8200,6 +8200,126 @@
     "suffix": ""
   },
   {
+    "name": "GameTelemetryDevice.cs",
+    "source": "PadForge.App/Common/Input/Telemetry/GameTelemetryDevice.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 348
+      },
+      {
+        "text": "                // 349-353 bind the forward socket to loopback, since PadForge\n                // sends the copy to the PC it runs on, where the game runs too.\n                // The box's copy goes back to the PC that sent the packet, so\n                // the socket goes out on the address the row listens on.\n                var forward = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);\n                try { forward.IOControl(SIO_UDP_CONNRESET, new byte[4], null); } catch { }\n                forward.Bind(new IPEndPoint(BindAddress, 0));"
+      },
+      {
+        "first": 354,
+        "last": 406
+      },
+      {
+        "text": "                // 407: the copy goes out once the packet is read, below, since\n                // an address gets no copy before it has sent telemetry."
+      },
+      {
+        "first": 408,
+        "last": 413
+      },
+      {
+        "text": "                // 414: Receive, which on the box answers whether it read the\n                // packet.\n                bool read = false;\n                try { read = Receive(buf.AsSpan(0, n), peer); }"
+      },
+      {
+        "first": 415,
+        "last": 415
+      },
+      {
+        "text": "                Forward(buf, n, ep as IPEndPoint, read);"
+      },
+      {
+        "first": 416,
+        "last": 418
+      },
+      {
+        "text": "        /// <summary>The addresses whose packets have been read as telemetry,\n        /// which the receive thread alone holds. 64 at most.</summary>\n        private readonly System.Collections.Generic.HashSet<IPAddress> _telemetryFrom = new();\n\n        /// <summary>Copies a packet to the forward port of the PC that sent\n        /// it (419-432, which copies to the PC PadForge runs on). An address\n        /// gets a copy from its first packet read as telemetry on, so a\n        /// stranger that sends to the port gets nothing back. No copy goes to\n        /// the port its packet came from, which the game itself holds. A\n        /// forward port equal to the listening port counts as none, as in\n        /// PadForge.</summary>\n        private void Forward(byte[] buf, int n, IPEndPoint from, bool read)\n        {\n            if (from == null) return;\n            if (read && !_telemetryFrom.Contains(from.Address))\n            {\n                if (_telemetryFrom.Count >= 64) _telemetryFrom.Clear();\n                _telemetryFrom.Add(from.Address);\n            }"
+      },
+      {
+        "first": 424,
+        "last": 426
+      },
+      {
+        "text": "            if (port == from.Port || !_telemetryFrom.Contains(from.Address)) return;"
+      },
+      {
+        "first": 427,
+        "last": 427
+      },
+      {
+        "text": "            if (endpoint == null || endpoint.Port != port || !endpoint.Address.Equals(from.Address))\n                _forwardEndpoint = endpoint = new IPEndPoint(from.Address, port);"
+      },
+      {
+        "first": 430,
+        "last": 433
+      },
+      {
+        "text": "        /// <summary>One UDP packet, as the receive thread delivers it. True\n        /// when it was read as telemetry, which the forward asks for.</summary>\n        private bool Receive(ReadOnlySpan<byte> packet, string peer)"
+      },
+      {
+        "first": 436,
+        "last": 444
+      },
+      {
+        "text": "                // 445, which answers as well.\n                if (!_reader.Read(packet, now)) return false;\n                NoteFrame();\n                return true;"
+      },
+      {
+        "first": 446,
+        "last": 566
+      },
+      {
+        "text": "            // 567 and 568, in the order of ReceiveLoop above.\n            bool read = Receive(packet, peer);\n            Forward(packet, packet.Length, peer == null ? null : IPEndPoint.Parse(peer), read);"
+      },
+      {
+        "first": 569,
+        "last": 609
+      }
+    ],
+    "check": {
+      "330": "try",
+      "340": "var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);",
+      "348": "s.Bind(new IPEndPoint(BindAddress, _port));",
+      "349": "// The copy goes out from loopback, so the forward socket",
+      "353": "forward.Bind(new IPEndPoint(IPAddress.Loopback, 0));",
+      "354": "_forward = forward;",
+      "383": "private void ReceiveLoop()",
+      "406": "",
+      "407": "Forward(buf, n);",
+      "408": "string peer = null;",
+      "413": "                }",
+      "414": "try { Receive(buf.AsSpan(0, n), peer); }",
+      "415": "catch { /* a malformed packet: keep listening */ }",
+      "416": "            }",
+      "417": "        }",
+      "418": "",
+      "422": "private void Forward(byte[] buf, int n)",
+      "423": "        {",
+      "424": "int port = GameTelemetryRuntime.ForwardPort;",
+      "426": "if (port <= 0 || port == _port || socket == null) return;",
+      "427": "var endpoint = _forwardEndpoint;",
+      "428": "if (endpoint == null || endpoint.Port != port)",
+      "429": "_forwardEndpoint = endpoint = new IPEndPoint(IPAddress.Loopback, port);",
+      "430": "try { socket.SendTo(buf, 0, n, SocketFlags.None, endpoint); }",
+      "432": "        }",
+      "433": "",
+      "435": "private void Receive(ReadOnlySpan<byte> packet, string peer)",
+      "436": "        {",
+      "444": "                }",
+      "445": "if (_reader.Read(packet, now)) NoteFrame();",
+      "446": "            }",
+      "447": "        }",
+      "565": "internal void InjectUdp(byte[] packet, string peer)",
+      "567": "Forward(packet, packet.Length);",
+      "568": "Receive(packet, peer);",
+      "569": "        }"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "PairDeviceDialog.Values.cs",
     "source": "PadForge.App/Views/PairDeviceDialog.xaml.cs",
     "parts": [
