@@ -247,8 +247,14 @@ namespace BoxModel
         DeviceWatch _deviceWatch;
 
         /// <summary>The settings file read, as MainWindow's Loaded handler
-        /// does first.</summary>
-        public void Initialize() => _services.Initialize();
+        /// does first. Then the plugins' host, which the handler makes with
+        /// the settings loaded and before the engine (2689-2696,
+        /// PluginsHost.cs).</summary>
+        public void Initialize()
+        {
+            _services.Initialize();
+            _services.StartPluginsHost();
+        }
 
         /// <summary>The engine started.</summary>
         public void Start() => _services.Start();
@@ -284,6 +290,8 @@ namespace BoxModel
             System.Threading.Tasks.Task close;
             try
             {
+                // MainWindow.xaml.cs 3672-3675.
+                _services.StopPluginsHost();
                 close = _services.CloseAsync();
             }
             catch (Exception e)

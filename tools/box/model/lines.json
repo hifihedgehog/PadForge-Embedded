@@ -6210,6 +6210,61 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "ExtrasPage.Plugins.cs",
+    "source": "PadForge.App/Views/ExtrasPage.xaml.cs",
+    "parts": [
+      {
+        "first": 3,
+        "last": 4
+      },
+      {
+        "first": 10,
+        "last": 11
+      },
+      {
+        "text": "    /// <summary>Plugins' Replay (#600), whose Open a Recording reads a\n    /// problem recording by the page's own lines. The box makes one page for\n    /// the Dashboard view model (PageRoot.ChatCommands.cs), and the page's\n    /// call answers the file dialog with the file it posted\n    /// (PageRoot.Plugins.cs). The handler returns its task, so the call can\n    /// drop the file when Replay did not take it. Notice waits until its\n    /// window closes, and the page shows the notice instead, as the\n    /// settings' own (Confirm.cs).</summary>\n    public partial class ExtrasPage : UserControl\n    {\n        /// <summary>The settings, which hold the notice the page\n        /// shows.</summary>\n        internal ViewModels.SettingsViewModel NoticeSettings { get; set; }\n"
+      },
+      {
+        "first": 554,
+        "last": 571
+      },
+      {
+        "text": "        internal async System.Threading.Tasks.Task OpenRecording()"
+      },
+      {
+        "first": 573,
+        "last": 586
+      },
+      {
+        "text": "                // 587: ConfirmDialog.Notice.\n                NoticeSettings?.ShowConfirmDialog(ConfirmDialog.OpenNotice(s.Plugins_Replay,\n                    ReplayNotOpenedLine(reason, System.IO.Path.GetFileName(dialog.FileName))), () => { });"
+      },
+      {
+        "first": 588,
+        "last": 605
+      }
+    ],
+    "check": {
+      "3": "using System.Windows;",
+      "4": "using System.Windows.Controls;",
+      "10": "namespace PadForge.Views",
+      "11": "{",
+      "28": "public partial class ExtrasPage : UserControl",
+      "554": "// A recording being read for Replay: a second press waits for it.",
+      "560": "ReadRecordingAsync(ViewModels.IPluginsPageActions actions, string path)",
+      "567": "ReadRecordingOffTheInterfaceThread(ViewModels.IPluginsPageActions actions, string path)",
+      "572": "private async void OpenRecording_Click(object sender, RoutedEventArgs e)",
+      "573": "{",
+      "584": "if (dialog.ShowDialog(owner) != true) return;",
+      "586": "if (actions.OpenRecording(read) is { } reason)",
+      "587": "ConfirmDialog.Notice(owner, s.Plugins_Replay, ReplayNotOpenedLine(reason, System.IO.Path.GetFileName(dialog.FileName)));",
+      "588": "}",
+      "594": "internal static string ReplayNotOpenedLine(string reason, string file)",
+      "605": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "MainWindow.KeyboardScreens.cs",
     "source": "PadForge.App/MainWindow.KeyboardScreens.cs",
     "parts": [
@@ -8333,6 +8388,39 @@
       "199": "}",
       "200": "}",
       "201": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "MainWindow.Plugins.cs",
+    "source": "PadForge.App/MainWindow.Plugins.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "text": "    /// <summary>MainWindow's part in Plugins (#600), whole. The box makes\n    /// the host these lines take in PluginsHost.cs, and starts and stops the\n    /// two together as MainWindow does.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 13,
+        "last": 36
+      }
+    ],
+    "check": {
+      "1": "using PadForge.Services.Plugins;",
+      "3": "namespace PadForge",
+      "4": "{",
+      "11": "public partial class MainWindow",
+      "13": "private PluginsController _plugins;",
+      "16": "internal PluginsController Plugins => _plugins;",
+      "18": "private void StartPlugins()",
+      "21": "_plugins = new PluginsController(_automation, _viewModel.Dashboard, Dispatcher);",
+      "29": "private void StopPlugins()",
+      "34": "}",
+      "35": "}",
+      "36": "}"
     },
     "prefix": "",
     "suffix": ""
