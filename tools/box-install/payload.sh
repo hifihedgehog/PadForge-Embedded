@@ -85,16 +85,14 @@ rg="$src/raw-gadget"
 rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
 sdl="$src/SDL-hifihedgehog"
 sdlc="$(git -C "$sdl" rev-parse --short=10 "${SDLSOURCE:-a322fcfced}")"
-pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"
-# padforge.patch, where the tree has one, must be in the PadForge source
-# (build.sh applies it), and VERSIONS names it beside the commit.
-patch="$repo/tools/box/padforge.patch"
-if [ -f "$patch" ]; then
-    if ! (cd "$C/pf" && git apply --reverse --check --whitespace=nowarn "$patch") 2> /dev/null; then
-        echo "$C/pf does not hold ${patch#"$repo/"}, run tools/box/build.sh first, no payload made"; exit 1
-    fi
-    pfc="$pfc with ${patch#"$repo/"}, $(sha256sum "$patch" | cut -c1-16)"
+# PadForge's source is the tree that padforge.source names, whichever commits
+# the checkout has, and VERSIONS names the two public commits that make it.
+. "$repo/tools/box/padforge.source"
+if [ "$(git -C "$C/pf" write-tree)" != "$PFTREE" ] || [ -n "$(git -C "$C/pf" diff --name-only)" ]; then
+    echo "$C/pf is not the PadForge source that tools/box/padforge.source names, run tools/box/build.sh first, no payload made"; exit 1
 fi
+version="$(sed -n 's/.*AssemblyVersion("\([0-9]*\.[0-9]*\.[0-9]*\)[.0-9]*").*/\1/p' "$C/pf/SharedVersion.cs" | head -1)"
+[ -n "$version" ] || { echo "$C/pf/SharedVersion.cs names no AssemblyVersion, no payload made"; exit 1; }
 # The build's identity, which About shows and the update compares
 # (StampBoxBuildIdentity in BoxModel.csproj): the count of the commits the
 # box and its page are built from together, so a new commit on either branch
@@ -238,8 +236,10 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
 {
     echo "box $commit"
     echo "page $pagecommit"
+    echo "version $version"
     echo "build r$boxbuild"
-    echo "PadForge $pfc"
+    echo "PadForge ${PFCOMMIT:0:9}"
+    echo "PadForge's fix ${PFPICK:0:9}, picked on top of it"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$inputs/sdl/libSDL3.so.0" | cut -c1-16), sdl-build.sh's box build of the fork, altered, $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16) after sdl-words.py"
     echo "SDL's protocol sources and Bluetooth LE drivers for the box's readers $sdlc"

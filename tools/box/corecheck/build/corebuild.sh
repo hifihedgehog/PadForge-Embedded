@@ -20,12 +20,17 @@ if [ -n "${BOXBUILD:-}" ]; then
     stamp=(-p:BoxBuildNumber="$BOXBUILD" -p:BoxCommit="${BOXCOMMIT:?}" -p:BoxCommitSha="${BOXSHA:?}")
 fi
 voice=(); [ -z "${VOICEMODEL:-}" ] || voice=(-p:VoiceModelPack="$VOICEMODEL")
+# What ships names no folder and no repository of the machine that built it, so
+# it comes without symbol files, which hold both, and with plain version strings.
+plain=()
+[ -z "${RID:-}" ] || plain=(-p:DebugType=none -p:DebugSymbols=false -p:EnableSourceLink=false -p:IncludeSourceRevisionInInformationalVersion=false)
 top="$(cd "$(dirname "$0")/../../../.." && pwd)"
 [ ! -f "$top/tools/local.sh" ] || . "$top/tools/local.sh"
 C="${CORE:-$top/../work}"
 src="${SOURCES:-$top/../sources}"
 py="$(command -v python || command -v python3)"
 pf="$C/pf"
+. "$top/tools/box/padforge.source"
 # CORE/pf carries PadForge's palette lock fix 04fa34486, cherry-picked onto
 # ac1b8cc8a. A tree without it builds with no error, and
 # the box it makes can deadlock when the palette changes while Color Cycle runs.
@@ -35,7 +40,7 @@ fi
 mkdir -p "$work"
 rm -rf "$work/model-extracts"
 "$py" -I -B "$model/extract.py" "$pf" "$model/extracts.txt" "$work/model-extracts" > "$work/extract.log" || { echo "extract failed"; cat "$work/extract.log"; exit 1; }
-"$py" -I -B "$model/lines.py" "$pf" "$(git -C "$pf" rev-parse --short=9 HEAD)" "$model/lines.json" "$work/model-extracts" > "$work/lines.log" || { echo "lines failed"; tail "$work/lines.log"; exit 1; }
+"$py" -I -B "$model/lines.py" "$pf" "${PFCOMMIT:0:9}" "$model/lines.json" "$work/model-extracts" > "$work/lines.log" || { echo "lines failed"; tail "$work/lines.log"; exit 1; }
 "$py" -I -B "$model/baseline.py" "$pf" "$work/model-extracts" > "$work/baseline.log" || { echo "baseline failed"; cat "$work/baseline.log"; exit 1; }
 {
     echo '<Project>'
@@ -49,7 +54,7 @@ rm -rf "$work/model-extracts"
 dotnet "${verb[@]}" "$model/../corecheck/CoreCheck.csproj" -c Release -nologo -v q --configfile "$model/nuget.config" \
     -p:HMCoreDll="$C/dll/HIDMaestro.Core.dll" -p:PfEngineDll="$C/dll/PadForge.Engine.dll" \
     -p:ModelClosureProps="$work/model-closure.props" -p:ModelExtractDir="$work/model-extracts" \
-    -p:PadForgeRoot="$pf" -p:SourcesDir="$src" "${stamp[@]}" "${voice[@]}" -o "$work/out" > "$log" 2>&1
+    -p:PadForgeRoot="$pf" -p:SourcesDir="$src" "${plain[@]}" "${stamp[@]}" "${voice[@]}" -o "$work/out" > "$log" 2>&1
 rc=$?
 echo "exit $rc, errors $(grep -c ' error ' "$log"), unique $(grep ' error ' "$log" | sort -u | wc -l)"
 exit $rc
