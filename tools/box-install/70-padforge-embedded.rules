@@ -58,6 +58,20 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="131d", ATTR{idPro
 # numbers are the reader's own list.
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{id/vendor}=="256f", ENV{ID_INPUT_JOYSTICK}=="1", ENV{ID_INPUT_JOYSTICK}="", ENV{ID_CLASS}="spacemouse"
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{id/vendor}=="046d", ATTRS{id/product}=="c603|c605|c606|c621|c623|c625|c626|c627|c628|c629|c62b|c640", ENV{ID_INPUT_JOYSTICK}=="1", ENV{ID_INPUT_JOYSTICK}="", ENV{ID_CLASS}="spacemouse"
+# Xbox devices that SDL's own drivers read better than the kernel's xpad
+# does. SDL reaches them through libusb, which padforge-embedded.service
+# turns on for them. The wired Xbox 360 pad brings its Chatpad, the wireless
+# receivers bring Chatpads and uDraw tablets, and an original Xbox device,
+# which is class 58 and subclass 42 whatever its numbers, brings the pressure
+# of its buttons and the whole of a Steel Battalion. SDL takes the device
+# from xpad as it opens it. One whose node stays closed to the box, as every
+# other maker's 360 pad does, stays with xpad.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="028e|0291|02a9|0719", GROUP="_padforge", MODE="0660"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:584200:*", GROUP="_padforge", MODE="0660"
+# On a test board the box presents its own device to the same kernel, on
+# dummy_hcd.0. That node stays closed, or SDL would take the box's own Xbox
+# 360 pad from the board that reads it.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", DEVPATH=="/devices/platform/dummy_hcd.0/*", GROUP:="root", MODE:="0664"
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
 KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"
