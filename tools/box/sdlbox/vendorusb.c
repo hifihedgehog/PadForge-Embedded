@@ -204,8 +204,9 @@ static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int 
 
 /* False when the device did not open and still may. Another interface class
    under the same IDs is another device, and it is left alone. An interface
-   that the kernel's HID driver holds stays with it as well, since SDL's own
-   driver reads that one through hidraw. */
+   that a kernel driver holds does not open. The fork's backend takes it from
+   the driver first (hid.c 1775-1790), and this does not. It would matter for a
+   Tacx or a TrackIR of the HID class, which no source records. */
 static bool open_device(const struct vendor_driver *driver, const char *device, uint16_t product, uint64_t now)
 {
     char path[64], node[64];
@@ -326,8 +327,9 @@ void vendorusb_start(void)
     vendorusb_look();
 }
 
-/* With no device and nothing new, this is one read of the clock. The hints
-   are read as the drivers' IsEnabled reads them. */
+/* With no device and nothing new, this is one read of the clock, and one of
+   the watch every 10 ms. The hints are read as the drivers' IsEnabled reads
+   them. */
 void vendorusb_look(void)
 {
     char events[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
