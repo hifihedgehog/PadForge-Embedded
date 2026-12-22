@@ -9,10 +9,10 @@
    face's own spacing. In a bare line box "line-height: normal" puts the
    baseline nearer WPF's than the page's 1.33 does, for which Chrome
    floors half the leading. Inside a control the spot also turns on how
-   the control centers the line and rounds it to the device pixel, so each
-   control keeps its line height until its words are measured against
-   PadForge's shots: the fold words measured closer under "normal" and the
-   ComboBox's closed box under 1.33. */
+   the control centers the line and rounds it to the device pixel, so a
+   control keeps the page's line height unless its words stand nearer
+   PadForge's under "normal", as the fold words do. The ComboBox's closed
+   box measured nearer under 1.33. */
 
 /* SymbolIcon: a Fluent glyph at its font size, 16 unless set. */
 .ui-symbol { display: inline-block; flex: none; fill: currentColor; vertical-align: middle; }
@@ -505,9 +505,10 @@
     background: var(--ComboBoxBackground);
     color: var(--ComboBoxForeground);
     font-size: 14px;
-    /* Not "normal" (see the note at the top). Against PadForge's shot of
-       the Sticks section at a 1.5 scale, the word's ink sits on PadForge's
-       rows under 1.33 and one device pixel lower under "normal". */
+    /* Not "normal" (see the note at the top). Against PadForge's
+       screenshot of the Sticks section at a 1.5 scale, the word's ink sits
+       on PadForge's rows under 1.33 and one device pixel lower under
+       "normal". */
     line-height: 1.33;
     text-align: start;
     cursor: pointer;
@@ -897,8 +898,8 @@ html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
    an uneven padding in the segment moves the words by what is left, so the
    chosen fill and the words land on WPF's rows: at 1.5, 6 and 36 under the
    track's top, as the Devices page's filter stands in PadForge's
-   midi-input-mode-devices-page.jpg. Each value is a hair over so that
-   Chrome's 1/64 pixel units land on it. */
+   screenshot midi-input-mode-devices-page.jpg. Each value is a hair over
+   so that Chrome's 1/64 pixel units land on it. */
 @media (resolution: 1dppx) { .segment { padding-top: 0.8398px; } }
 @media (resolution: 1.25dppx) {
     .segment-track { padding-top: 3.2001px; padding-bottom: 2.4001px; }

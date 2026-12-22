@@ -3204,8 +3204,7 @@
     // Under More (1574-1616): Auto-Reconnect, the port, the pairing
     // identity with its hint under it, and connect by address. PadForge's
     // address box shows an example address as its placeholder (1609), which
-    // the page leaves out: no address but the box's own is written into
-    // this repository.
+    // the page leaves out.
     function remoteMore(m, rl, into) {
         var vm = m.vm, kit = m.kit;
         var auto = row(m, W.RemoteLink_AutoReconnect);

@@ -12,7 +12,7 @@
 .rumble-section { padding-block: 20px 24px; padding-inline: 36px calc(36px - var(--pad-gutter)); }
 
 /* The section's own text at 12 sits on the face's own line, as the kit
-   sets its own 12 and 18 (pages/pad-kit.css 23-31). */
+   sets its own 12 and 18 (pages/pad-kit.css, .pad-kit). */
 .rumble-section :is(.stat-label, .route-device-line, .cf-words) { line-height: normal; }
 
 /* The section's rows (6609-6625): DzLabel 170 wide, 12 before the control,
@@ -215,7 +215,7 @@
    with an ellipsis, taking no clicks. Both lie in the Grid's one cell, and
    the words are positioned so they lie over the ComboBox, which is too.
    Their line is the face's own, where the Sticks section measured the same
-   words' ink on PadForge's (pages/pad-sticks.css 530-537). */
+   words' ink on PadForge's (pages/pad-sticks.css, .picker-words). */
 .rumble-section .picker-grid { flex: none; display: grid; align-items: center; }
 .rumble-section .picker-grid > * { grid-area: 1 / 1; }
 .rumble-section .picker-words {

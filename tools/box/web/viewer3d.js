@@ -38,11 +38,11 @@
 //                toggle is clicked, with the legend's new state.
 // The host must be a positioned element. The view fills it with a canvas.
 //
-// BoxModel3D.create(canvas, key, { ready, failed, asStill }) is the
-// earlier interface: it returns { pose(p), resize(), dispose() }. Without
-// asStill it draws the controller page's view of the model key and poses
-// it from p, { lx, ly, rx, ry, lt, rt, lit }, until the Mappings page moves
-// to view(). It takes a left drag or one finger as a turn of the model and
+// BoxModel3D.create(canvas, key, { ready, failed, asStill }) draws one
+// model on a canvas of the caller's and returns { pose(p), resize(),
+// dispose() }. Without asStill it draws the controller page's view of the
+// model key and poses it from p, { lx, ly, rx, ry, lt, rt, lit }, with no
+// pad bound. It takes a left drag or one finger as a turn of the model and
 // no other input. With asStill it draws a Home card's moving model
 // (LiveStage, LiveModelInstance), whose pose(p) takes a StagePose,
 // { leftX, leftY, rightX, rightY, leftPull, rightPull, held, leftTouch,
@@ -88,7 +88,7 @@
 
     // The theme keys EmberTheme pins to its accent: SystemAccentColorPrimary
     // (EmberTheme.cs 105), AccentFillColorDefaultBrush (118) and
-    // AccentButtonBackground (363). The shell carries the accent as
+    // AccentButtonBackground (363). The page's shell carries the accent as
     // --AccentFillColorDefaultBrush (shell/shell.css 152).
     var ACCENT_KEYS = ["SystemAccentColorPrimary", "AccentFillColorDefaultBrush", "AccentButtonBackground"];
 
@@ -1918,7 +1918,7 @@
         var frame = 0, lastClickWasDrag = false;
         // Which input the view takes: "all" of the view's (997-1297), or
         // "turn", a left drag or one finger turning the model, which is all
-        // the earlier create() took.
+        // create() takes.
         var inputs = "all";
 
         function fail(why) {
@@ -3887,7 +3887,7 @@
     }
 
     // ---------------------------------------------------------------
-    // create(): the earlier interface
+    // create(): one model on the caller's canvas
     // ---------------------------------------------------------------
 
     function create(canvas, key, callbacks) {
@@ -3895,13 +3895,13 @@
         if (cb.asStill) return liveView(canvas, key, cb, null);
         var v = pageView(null, canvas, key);
         v._legacy = { ready: cb.ready, failed: cb.failed, sentReady: false, sentFailed: false };
-        // The earlier page takes a left drag or one finger as a turn of the
-        // model and nothing more. The hover, a click's recording, the right
+        // This view takes a left drag or one finger as a turn of the model
+        // and nothing more. The hover, a click's recording, the right
         // drag's pan, the wheel's zoom and two fingers come with view().
         v._inputs("turn");
         v._loadFixed();
         var state = {};
-        // The earlier pose, read as the pad's state: a stick's part of full
+        // The pose, read as the pad's state: a stick's part of full
         // tilt as its raw axis, the triggers' pulls, and the lit roles held.
         function pose(p) {
             p = p || {};

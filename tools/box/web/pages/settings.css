@@ -185,10 +185,10 @@
 }
 /* SettingItem is a StackPanel (Controls/SettingItem.cs 21): its parts one
    under the next, each margin kept whole, as the kit's StackPanel is
-   (pad-kit.css 138-139). A block box joins the 2 under one row and the 2
-   over the next into one 2, which stood the Diagnostics card's version
-   rows 32 apart where PadForge's stand 34 (1896-1915). An item the search
-   leaves out keeps the hidden attribute's display. */
+   (pad-kit.css, .stack-panel). A block box joins the 2 under one row and
+   the 2 over the next into one 2, which stood the Diagnostics card's
+   version rows 32 apart where PadForge's stand 34 (1896-1915). An item
+   the search leaves out keeps the hidden attribute's display. */
 #page-settings .st-item:not([hidden]) {
     display: flex;
     flex-direction: column;

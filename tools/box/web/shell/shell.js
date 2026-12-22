@@ -2322,7 +2322,7 @@
         var body = h("div", "rv-body");
         var left = h("div", "rv-left");
         // pad-kit marks the list the kit's switch styles draw under
-        // (pad-kit.css 160-235).
+        // (pad-kit.css, .switch-check-box).
         var list = h("div", "rv-parts pad-kit");
         list.setAttribute("role", "list");
         list.setAttribute("aria-label", W.Review_Title);

@@ -4,10 +4,11 @@
 
    Line height. The words set no LineHeight, so WPF lays each line on the
    face's own spacing. "normal" is that spacing here. Measured at a real
-   scale of 1.5 against about.jpg, in device pixels: the credit rows stand
-   66, 72, 72, 124 and 72 apart as PadForge's do, and the ink of text 12,
-   13, 14 and 22 starts on PadForge's row in each card and row. The
-   page's 1.33 put text 13 a pixel high and made a row of two lines 71. */
+   scale of 1.5 against PadForge's screenshot about.jpg, in device pixels:
+   the credit rows stand 66, 72, 72, 124 and 72 apart as PadForge's do, and
+   the ink of text 12, 13, 14 and 22 starts on PadForge's row in each card
+   and row. The page's 1.33 put text 13 a pixel high and made a row of two
+   lines 71. */
 #page-about .about-column { line-height: normal; }
 
 /* The cards: CardBorder (shell's .card-border) with About's own padding.

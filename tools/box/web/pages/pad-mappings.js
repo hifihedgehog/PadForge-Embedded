@@ -5610,10 +5610,10 @@
         return el;
     }
 
-    // DzValueEdit (App.xaml 1380-1433), the page's copy until the shared one
-    // lands: the value at the right of a box as wide as its words and 20 at
-    // the least, in tabular figures, on the raised fill under the pointer
-    // and on the field's fill inside a cold edge while it has the focus.
+    // DzValueEdit (App.xaml 1380-1433), this page's own copy: the value at
+    // the right of a box as wide as its words and 20 at the least, in
+    // tabular figures, on the raised fill under the pointer and on the
+    // field's fill inside a cold edge while it has the focus.
     // Its binding writes when it loses the focus after an edit. Words that
     // are no number write nothing and stay, inside the red edge of WPF's
     // default ErrorTemplate, until the box shows a value again. Counts go
