@@ -996,6 +996,10 @@
         box.type = "button";
         for (var i = 0; i < select.classList.length; i++) box.classList.add(select.classList[i]);
         box.style.cssText = select.style.cssText;
+        // A ComboBox gives a screen reader its name and its value apart, the
+        // value its pick's text (ComboBoxAutomationPeer.cs, IValueProvider).
+        // A button named by its label would hide the pick.
+        box.setAttribute("role", "combobox");
         box.setAttribute("aria-haspopup", "listbox");
         box.setAttribute("aria-expanded", "false");
         var label = select.getAttribute("aria-label");
@@ -1144,6 +1148,9 @@
             if (items[hi]) items[hi].classList.remove("highlight");
             hi = index;
             items[hi].classList.add("highlight");
+            // The highlighted item takes the keyboard's focus in WPF, which
+            // reads it out. Here the box keeps the focus and points at it.
+            box.setAttribute("aria-activedescendant", items[hi].id);
             intoView(items[hi]);
         }
 
@@ -1231,6 +1238,8 @@
             if (fades) popup.classList.add("ui-combo-fade");
             list = h("div", "ui-combo-list");
             list.setAttribute("role", "listbox");
+            list.id = "ui-combo-list";
+            box.setAttribute("aria-controls", list.id);
             if (columns > 0) {
                 // A UniformGrid of equal cells, the widest item's width and
                 // the tallest's height, with no scroll view around it.
@@ -1288,6 +1297,7 @@
             list.textContent = "";
             items = [];
             hi = -1;
+            box.removeAttribute("aria-activedescendant");
             // An optgroup is a group of PadForge's GroupStyle: its name in
             // InputGroupHead (PadPage.xaml 812-818) over its items, which
             // WPF's GroupItem sets 5 in (Aero2.NormalColor.xaml 2382-2393).
@@ -1328,6 +1338,7 @@
                 // the option's title is its item's.
                 if (o.title) item.title = o.title;
                 item.setAttribute("role", "option");
+                item.id = "ui-combo-item-" + i;
                 item.dataset.index = i;
                 if (i === select.selectedIndex) {
                     item.classList.add("selected");
@@ -1480,6 +1491,8 @@
             hi = -1;
             box.classList.remove("open");
             box.setAttribute("aria-expanded", "false");
+            box.removeAttribute("aria-controls");
+            box.removeAttribute("aria-activedescendant");
             if (openCombo === api) openCombo = null;
             if (held) {
                 held();
