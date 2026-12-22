@@ -48,9 +48,12 @@
     }
     function pf(line) { return document.querySelector('.macro-actions-step.picked [data-pf="' + line + '"]'); }
     function stamp(what) { out.notes.push(what + " at " + new Date().toISOString().slice(11, 23)); }
+    // The pad's own rows. A Steam controller on a cable is a keyboard and a
+    // mouse as well, which Devices lists by the same IDs.
     function rows() {
         return list(M.root().Devices.Devices).filter(function (r) {
-            return r && r.IsHiddenFromList !== true && r.VendorId === args.vid && r.ProductId === args.pid;
+            return r && r.IsHiddenFromList !== true && r.VendorId === args.vid && r.ProductId === args.pid
+                && r.DeviceType !== "Keyboard" && r.DeviceType !== "Mouse";
         });
     }
     function online() { return rows().filter(function (r) { return r.IsOnline === true; }); }
