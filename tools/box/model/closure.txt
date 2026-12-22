@@ -120,8 +120,6 @@ PadForge.App/Common/Input/OpenVrConsumerService.cs
 PadForge.App/Common/Input/PollRateMeter.cs
 PadForge.App/Common/Input/PsMoveDirectService.cs
 PadForge.App/Common/Input/SerialControllers.cs
-PadForge.App/Common/Input/SonyHeadsetHid.cs
-PadForge.App/Common/Input/SonyHeadsetMotionDevice.cs
 PadForge.App/Common/Input/SpaceMouseService.cs
 PadForge.App/Common/Input/VendorUsbBindingService.cs
 PadForge.App/Common/Telemetry/RpmLedMap.cs
