@@ -135,7 +135,12 @@ namespace BoxModel
             if (line == null || line.StartsWith("WIIPAIR ", StringComparison.Ordinal)
                 || line.StartsWith("VOICE capture stats:", StringComparison.Ordinal)) return;
             if (line.StartsWith("QUICKCHARGE ", StringComparison.Ordinal) || line.StartsWith("SINK dual-link ", StringComparison.Ordinal))
-                line = System.Text.RegularExpressions.Regex.Replace(line, "serial=[^ ]*", "serial=(left out)");
+            {
+                const string Mark = "serial=";
+                int at = line.IndexOf(Mark, StringComparison.Ordinal);
+                int end = at < 0 ? -1 : line.IndexOf(' ', at);
+                if (at >= 0) line = line.Substring(0, at) + Mark + "(left out)" + (end < 0 ? "" : line.Substring(end));
+            }
             s_line("DIAG " + line.TrimEnd());
         }
 
