@@ -10,6 +10,10 @@
 // - New Sound Macro runs AddSoundMacroCommand (PadViewModel.cs 7360-7380):
 //   a macro named Sound Macro and the next number, holding one Play Sound
 //   step, picked, and Macros & Menus opened, which the page shows.
+// - A macro's row shows the files its steps play. PadForge works them out
+//   on each read and raises no change for them (MacroItem.cs 1922-1935), so
+//   a row made before the step had its file still shows none, and the row
+//   made as the section comes on the page again shows it.
 // - A macro whose step stops being Play Sound leaves the list, as the
 //   view model follows each step's type (7230-7284).
 // - A macro's row sends SoundMacroRow_Click with its macro, which picks
@@ -20,6 +24,12 @@
 // The run removes the macros it made and deletes the controller at the
 // end, whatever happened before. Run it with the settings
 // copied first and put back after, and the test DualSense running.
+//
+// With phone in the settings, a port, the run needs no DualSense: it serves
+// the Web Controller on that port, where web-phone.py joins on the box,
+// takes the phone's device, and tells this page alone that the device has a
+// speaker, so the page draws the group. The macros, the calls and the files are the box's all the
+// same. The Web Controller is put back at the end.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -27,6 +37,8 @@
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, made = [], focused = false, padId = null, wasOpen = null, line = null, otherMacros = [];
     var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
+    var phone = typeof args.phone === "number" ? args.phone : 0, web = null;
+    function engine() { var r = M.root(); return r && r.Live && r.Live.Engine; }
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
         header: "Sound Macros", // 4341
@@ -96,10 +108,24 @@
             return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices);
         }, 20000, "the graph's controllers and devices");
         if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
+        // PadForge names a phone's device for its layout and a number, such as
+        // Xbox 360 Web Controller 1.
+        function test(r) { return phone ? / Web Controller \d+$/.test(r.ProductName) : NAMES.indexOf(r.ProductName) >= 0; }
+        if (phone) {
+            var e = engine();
+            web = { port: e.WebControllerPort };
+            if (e.EnableWebController === true) { web = null; throw new Error("the Web Controller is on before the run"); }
+            M.set(e, "WebControllerPort", phone);
+            await B.waitFor(function () { return engine().WebControllerPort === phone; }, 8000, "the run's port");
+            M.set(e, "EnableWebController", true);
+            await B.waitFor(function () {
+                return list(M.root().Devices.Devices).some(function (r) { return r && r.IsOnline === true && test(r); });
+            }, 40000, "a phone on the Web Controller");
+        }
         var devs = list(M.root().Devices.Devices).filter(function (r) {
-            return r && r.IsOnline === true && r.IsHiddenFromList !== true && NAMES.indexOf(r.ProductName) >= 0;
+            return r && r.IsOnline === true && r.IsHiddenFromList !== true && test(r);
         });
-        if (devs.length !== 1) throw new Error(devs.length + " connected rows carry the test DualSense's names, not 1");
+        if (devs.length !== 1) throw new Error(devs.length + " connected rows are the test device's, not 1");
 
         B.step("making the controller");
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(devs[0].InstanceGuid) });
@@ -108,8 +134,10 @@
         var pi = made[0];
         var pad = await B.waitFor(function () {
             var p = S.padOf(pi);
+            if (phone && p && p.SelectedDeviceCaps && typeof p.SelectedDeviceCaps === "object") p.SelectedDeviceCaps.hasAudio = true;
             return p && p.SelectedDeviceCaps && p.SelectedDeviceCaps.hasAudio === true && Array.isArray(p.Macros) && p;
         }, 15000, "the controller's device with the Audio group");
+        if (phone) out.notes.push("the device is a phone's, which this page alone takes for one with a speaker");
         padId = pad.$id;
         if (list(pad.Macros).length) throw new Error("the new slot holds " + list(pad.Macros).length + " macros");
         out.notes.push("made slot " + pi + ", with no macros");
@@ -176,6 +204,24 @@
         await B.waitFor(function () { return shown(card()); }, 6000, "the card a third time");
         line = one(one(card(), ":scope > .fold-list.part-tray", "the fold list"), ':scope > .fold-card[data-state-key="Pad.Sound.Macros"]', "the line");
         await B.waitFor(function () { return line.getAttribute("data-summary") === "2" && rowsShown().length === 2; }, 6000, "two rows");
+        // The first macro's step takes a file while its row stands, once the
+        // lists the section asked for as it came on the page are in
+        // (RefreshAudioGroup, pages/pad-lights.js).
+        await B.sleep(1500);
+        var told = B.tap(m1.$id, ["SoundFilesSummary"]), lists = B.tap(padId, ["SoundMacros"]);
+        M.set(steps1[0], "SoundFilePath", "/page-check/one.wav");
+        await B.waitFor(function () { return M.byId(steps1[0].$id).SoundFileName === "one.wav"; }, 6000, "the first macro's file on the box");
+        await B.sleep(500);
+        var kept = rowsShown()[0] === first + "//" + W.open, why = rowsShown().join("; ") + ", heard " + told.stop().length + " and lists " + lists.stop().length;
+        await toSection(5, "Macros & Menus");
+        await toSection(4, "Lights & Sound");
+        await B.waitFor(function () { return shown(card()); }, 6000, "the card with the file");
+        line = one(one(card(), ":scope > .fold-list.part-tray", "the fold list"), ':scope > .fold-card[data-state-key="Pad.Sound.Macros"]', "the line");
+        await B.waitFor(function () { return rowsShown()[0] === first + "/one.wav/" + W.open; }, 6000, "the first macro's row to show its file");
+        var ff = await B.fresh();
+        if (ff.get(m1.$id, "SoundFilesSummary") !== "one.wav") throw new Error("a fresh connection reads other files for the first macro");
+        if (!kept) throw new Error("the row showed the file before it was made again: " + why);
+        out.notes.push("a row made before its macro's step had a file showed none, and the row made as the section came back showed one.wav, as a fresh connection reads it");
         // The second macro's step made a key press: it leaves the list.
         var m2 = macroNamed(second);
         M.set(list(m2.Actions)[0], "Type", "KeyPress");
@@ -282,6 +328,12 @@
                 var i2 = left[j], count = S.navItems().length;
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: i2 });
                 await B.waitFor(function () { return S.navItems().length === count - 1; }, 10000, "slot " + (i2 + 1) + "'s delete");
+            }
+            if (web) {
+                M.set(engine(), "EnableWebController", false);
+                await B.waitFor(function () { return engine().EnableWebController === false; }, 8000, "the Web Controller off again");
+                M.set(engine(), "WebControllerPort", web.port);
+                await B.waitFor(function () { return engine().WebControllerPort === web.port; }, 8000, "the Web Controller's port put back");
             }
             location.hash = startHash;
             out.notes.push("clean-up: the box lists " + S.navItems().length + " controllers");
