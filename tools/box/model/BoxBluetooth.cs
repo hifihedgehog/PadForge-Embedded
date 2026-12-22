@@ -51,7 +51,7 @@ public sealed class BluetoothRoot : ObservableObject
     /// <summary>The radio is on (Adapter1.Powered).</summary>
     public bool IsPowered { get => _isPowered; internal set => SetProperty(ref _isPowered, value); }
 
-    /// <summary>The radio searches (Adapter1.Discovering).</summary>
+    /// <summary>The page's search runs.</summary>
     public bool IsSearching { get => _isSearching; internal set => SetProperty(ref _isSearching, value); }
 
     /// <summary>The devices BlueZ holds that have a name and are not
@@ -219,7 +219,7 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
     DBusConnection _bus;
     string _adapter;
     int _seen;
-    bool _wanted, _running, _disposed;
+    bool _wanted, _running, _discovering, _disposed;
     int _pauses;
 
     // The three signals of BlueZ's objects, as read off the bus.
@@ -400,8 +400,8 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         if (_root.IsAvailable || _devices.Count > 0) BoxCore.Line("bluetooth: down, " + why);
         else BoxCore.Line("bluetooth: not up, " + why);
         _root.IsAvailable = false;
-        _root.IsSearching = false;
-        _running = false;
+        _running = _discovering = false;
+        ShowSearch();
         Clear();
         Close(Canceled);
     }
@@ -448,8 +448,14 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
     void AdapterChanged(Dictionary<string, VariantValue> props)
     {
         if (props.ContainsKey("Powered")) _root.IsPowered = Bool(props, "Powered");
-        if (props.ContainsKey("Discovering")) _root.IsSearching = Bool(props, "Discovering");
+        if (props.ContainsKey("Discovering")) _discovering = Bool(props, "Discovering");
+        ShowSearch();
     }
+
+    /// <summary>The page shows its own search alone. The radio also searches
+    /// for the Bluetooth LE controllers the box reads itself (sdlble/bus.c),
+    /// and says so in the same property.</summary>
+    void ShowSearch() => _root.IsSearching = _running && _discovering;
 
     /// <summary>A device's properties, all or the ones that changed. RSSI and
     /// the advertising data change often while the radio searches, and none
@@ -548,6 +554,8 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
             BoxCore.Line("bluetooth: discovery, " + Why(e));
             if (want) _running = false;
         }
+        // A search that joins one the radio already runs brings no signal.
+        ShowSearch();
     }
 
     /// <summary>Pair, then trust, then connect (Batocera's connect_device and
