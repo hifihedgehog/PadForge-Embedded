@@ -54,8 +54,8 @@
 // plays sounds through
 // PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
-// --cards prints each endpoint's mute as PadForge reads it, and what comes
-// and goes (CardsCheck.cs).
+// --cards prints each endpoint's mute as PadForge reads it, what comes and
+// goes, and what a stream on it does meanwhile (CardsCheck.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
