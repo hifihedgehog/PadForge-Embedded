@@ -420,17 +420,17 @@ static void cancel(struct slot *s)
 {
     uint8_t h[HEADER_SIZE];
     struct slot *u;
+    struct member *m;
     memset(h, 0, sizeof h);
     pthread_mutex_lock(&table_lock);
     if (link_down || s->kind != SUBMIT || s->done || !s->dropped || !(u = slot_free_locked())) {
         pthread_mutex_unlock(&table_lock);
         return;
     }
-    /* Read before the lock goes: an answer that comes now frees the slot, and
-       another device's thread may take it. */
-    struct member *m = s->m;
+    /* Once the lock is free the reader may free the slot, and another device
+       of the port may take it, so the device is noted here. */
     u->kind = UNLINK;
-    u->m = m;
+    u->m = m = s->m;
     u->seqnum = next_seq++;
     u->victim = s->seqnum;
     u->done = u->dropped = 0;
@@ -2119,6 +2119,7 @@ static void *iso_out_loop(void *arg)
                 break;
         } else if (n > 0) {
             int lost = tally_packet(e, &y, asked, got, n);
+            n -= n % s->frame; /* a part of a frame would move every channel after it */
             pthread_mutex_lock(&s->lock);
             for (int i = 0; i < lost; i++, s->packets++)
                 stream_put(s, silence, n);

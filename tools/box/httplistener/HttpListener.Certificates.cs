@@ -15,9 +15,10 @@
 //   box's returns ServerStream below.
 using System.IO;
 using System.Net.Security;
-using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace System.Net
 {
@@ -35,14 +36,13 @@ namespace System.Net
             new ServerStream(innerStream, ownsStream, callback);
 
         /// <summary>One connection's TLS as http.sys serves PadForge's binding.
-        /// The listener runs its handshake through the one call overridden here
-        /// (HttpConnection.cs 108).</summary>
+        /// The listener runs its handshake through the first call overridden
+        /// here (HttpConnection.cs 108) and reads a request through the two
+        /// after it (264 and 333).</summary>
         private sealed class ServerStream(Stream innerStream, bool leaveInnerStreamOpen, RemoteCertificateValidationCallback callback)
             : SslStream(innerStream, leaveInnerStreamOpen, callback)
         {
-            /// <summary>How long one read of the handshake may wait for the
-            /// client. A whole request over the LAN took 0.07 s.</summary>
-            private const int HandshakeReadMs = 10_000;
+            private Task _handshake = Task.CompletedTask;
 
             /// <summary>Asks the client for no certificate. PadForge's netsh
             /// command sets no clientcertnegotiation (WebControllerTls.cs
@@ -50,20 +50,32 @@ namespace System.Net
             /// The listener passes true, and a browser that holds certificates
             /// then has its user pick one before the page loads.
             ///
-            /// The endpoint runs the handshake in its accept callback, before
-            /// it accepts the next connection (HttpEndPointListener.cs
-            /// 139-144), so a connection that sends nothing holds every later
-            /// one. The read timeout bounds that. A read that times out fails
-            /// the handshake, and the endpoint closes the connection and
-            /// accepts the next (121-130). It is taken off after the handshake,
-            /// where the listener's own timer takes over (HttpConnection.cs
-            /// 191-206 and 252-259).</summary>
-            public override void AuthenticateAsServer(X509Certificate serverCertificate, bool clientCertificateRequired, SslProtocols enabledSslProtocols, bool checkCertificateRevocation)
+            /// The endpoint makes this call in its accept callback and accepts
+            /// the next connection only after it returns
+            /// (HttpEndPointListener.cs 139-144). A client that sent nothing,
+            /// or a byte now and then, would hold every later one. So this
+            /// starts the handshake and returns. The listener's own timer
+            /// closes a connection that has sent no request after 90 seconds
+            /// (HttpConnection.cs 63, 185-189 and 259).</summary>
+            public override void AuthenticateAsServer(X509Certificate serverCertificate, bool clientCertificateRequired, SslProtocols enabledSslProtocols, bool checkCertificateRevocation) =>
+                _handshake = AuthenticateAsServerAsync(serverCertificate, clientCertificateRequired: false, enabledSslProtocols, checkCertificateRevocation);
+
+            /// <summary>The first read waits for the handshake. When that
+            /// fails the read does, and the listener closes the connection
+            /// (HttpConnection.cs 337-348).</summary>
+            public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback? asyncCallback, object? asyncState) =>
+                _handshake.IsCompletedSuccessfully
+                    ? base.BeginRead(buffer, offset, count, asyncCallback, asyncState)
+                    : TaskToAsyncResult.Begin(ReadAfterHandshake(buffer, offset, count), asyncCallback, asyncState);
+
+            /// <summary>SslStream's own throws first when the handshake failed
+            /// and leaves the read's failure unseen.</summary>
+            public override int EndRead(IAsyncResult asyncResult) => TaskToAsyncResult.End<int>(asyncResult);
+
+            private async Task<int> ReadAfterHandshake(byte[] buffer, int offset, int count)
             {
-                Socket socket = ((NetworkStream)InnerStream).Socket;
-                socket.ReceiveTimeout = HandshakeReadMs;
-                base.AuthenticateAsServer(serverCertificate, clientCertificateRequired: false, enabledSslProtocols, checkCertificateRevocation);
-                socket.ReceiveTimeout = 0;
+                await _handshake.ConfigureAwait(false);
+                return await ReadAsync(buffer, offset, count, CancellationToken.None).ConfigureAwait(false);
             }
         }
     }
