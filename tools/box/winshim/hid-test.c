@@ -1869,9 +1869,34 @@ static void raw_input_part(void)
     check(walk_pens(NULL) == 0, "and nothing once it left");
 }
 
+/* UTF-8 names as UTF-16. Bytes that UTF-8 does not allow give U+FFFD, so no
+   name ends early or holds half a character. */
+static void names_part(void)
+{
+    static const struct {
+        const char *what, *text;
+        WCHAR wide[8];
+    } names[] = {
+        { "one to four bytes", "A\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80", { 'A', 0xE9, 0x20AC, 0xD83D, 0xDE00, 0 } },
+        { "an overlong null", "\xC0\x80-", { 0xFFFD, '-', 0 } },
+        { "an overlong letter", "\xE0\x81\x81-", { 0xFFFD, '-', 0 } },
+        { "half a surrogate pair", "\xED\xA0\x80-", { 0xFFFD, '-', 0 } },
+        { "a number past U+10FFFF", "\xF5\x80\x80\x80-", { 0xFFFD, '-', 0 } },
+        { "a character cut short", "-\xE2\x82", { '-', 0xFFFD, 0 } },
+    };
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        WCHAR *w = widen(names[i].text);
+        check(w && wide_len(w) == wide_len(names[i].wide)
+                  && !memcmp(w, names[i].wide, (wide_len(w) + 1) * sizeof *w),
+              "names: %s", names[i].what);
+        free(w);
+    }
+}
+
 int main(int argc, char **argv)
 {
     parse_part();
+    names_part();
     caps_part();
     fields_part();
     cut_part();

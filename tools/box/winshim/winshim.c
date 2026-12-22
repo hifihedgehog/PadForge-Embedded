@@ -7031,6 +7031,7 @@ static void device_strings(const char *node, const struct input_id *id, const ch
 /* UTF-8 to UTF-16, with a bad byte as U+FFFD. */
 static WCHAR *widen(const char *s)
 {
+    static const uint32_t least[4] = { 0, 0x80, 0x800, 0x10000 };
     size_t n = strlen(s);
     WCHAR *w = malloc((2 * n + 1) * sizeof *w), *o = w;
     if (!w)
@@ -7052,7 +7053,7 @@ static WCHAR *widen(const char *s)
             }
             c = c << 6 | (*p++ & 0x3F);
         }
-        if (!ok || c > 0x10FFFF) {
+        if (!ok || c < least[more] || c >> 11 == 0x1B || c > 0x10FFFF) {
             *o++ = 0xFFFD;
         } else if (c >= 0x10000) {
             c -= 0x10000;
