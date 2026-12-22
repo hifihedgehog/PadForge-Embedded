@@ -542,6 +542,11 @@ namespace BoxModel
                 _generation++;
                 _restart?.Dispose();
                 _restart = null;
+                // The devices on the port change, so the bridge has its five
+                // starts anew. A device that goes while the computer sends to
+                // it ends the bridge before its port is unplugged, and that
+                // was counted as well.
+                _restarts.Clear();
                 p = _process;
                 _process = null;
             }
