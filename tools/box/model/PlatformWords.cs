@@ -139,9 +139,9 @@ internal static class PlatformWords
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
         ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
         ["Dashboard_WebPlainLocalOnlyHint"] = "For a tunnel or reverse proxy on this device. Other devices cannot open the plain address.",
-        ["Dashboard_RemoteLinkFooter"] = "A paired PC can drive this device\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
+        ["Dashboard_RemoteLinkFooter"] = "A paired device can drive this one\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
             "and macros too.",
-        ["RemoteLink_ConsentWarning"] = "A paired PC can drive this device\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
+        ["RemoteLink_ConsentWarning"] = "A paired device can drive this one\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
             "and macros too.",
         ["RemoteLink_IdentityDescription"] = "How this device\u2019s pairing identity is stored. Choose a portable mode to carry your pairings on a " +
             "thumb drive between machines.",
@@ -152,7 +152,7 @@ internal static class PlatformWords
         ["RemoteLink_SharedFromThisPc"] = "Shared from This Device",
         ["RemoteLink_AssignmentPermissionDescription"] = "Lets this peer assign its shared devices to the existing virtual controllers here. Turning this off " +
             "preserves existing assignments.",
-        ["RemoteLink_AssignmentDenied"] = "On the PC, allow remote assignment changes for this device under Remote Link > Paired PCs.",
+        ["RemoteLink_AssignmentDenied"] = "On the other device, allow remote assignment changes for this one under Remote Link.",
         ["RemoteLink_NatNoPublic"] = "Couldn\u2019t find this device\u2019s public address (the network may block the needed traffic). Direct " +
             "connections won\u2019t work here. Use a VPN, or Connect by Address on the same network.",
         ["Review_Lead"] = "Read what you will share. Turn off a part to leave it out, then save. Nothing leaves this device unless " +
@@ -174,22 +174,39 @@ internal static class PlatformWords
         ["Profile_GameLook_NoPicture"] = "The game\u2019s picture is not on this device.",
         // Remote Link's description, tile, pairing button, steps and title
         // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an
-        // assignment make the box another PC, and name the PC alone. Twitch
+        // assignment call the device it links to another PC. Twitch
         // Chat's note (6255) names This PC Only, and OBS on a PC cannot open
         // the plain address while it is on (WebControllerAccess.cs 95). The
         // note a reWASD import gives a pad sent through an adapter (6516)
         // passes the seam too (ImportConfigDialog.xaml.cs 175).
         ["Dashboard_TwitchChatDisplayOff"] = "The picture needs the Web Controller and its plain HTTP address. Turn on Also Serve Plain HTTP on the " +
             "Web Controller page, under More. For OBS on a PC, leave This Device Only off.",
-        ["Dashboard_RemoteLinkDescription"] = "Drive the virtual controllers on a PC. After a one-time pairing, a trusted PC reconnects " +
-            "automatically.",
-        ["Extras_Tile_RemoteLink"] = "Drive the virtual controllers on a PC.",
-        ["Extras_RemoteLink_PairAnother"] = "Pair a PC",
-        ["Extras_RemoteLink_PairHowTo"] = "Turn Remote Link on in PadForge on the PC. It shows here, and you compare a short code " +
+        ["Dashboard_RemoteLinkDescription"] = "Drive the virtual controllers on another device. After a one-time pairing, a trusted device " +
+            "reconnects automatically.",
+        ["Extras_Tile_RemoteLink"] = "Drive the virtual controllers on another device.",
+        ["Extras_RemoteLink_PairAnother"] = "Pair Another Device",
+        ["Extras_RemoteLink_PairHowTo"] = "Turn Remote Link on in PadForge on the other device. It shows here, and you compare a short code " +
             "on both screens.",
-        ["RemoteLink_PairTitle"] = "Pair with a PC?",
+        ["RemoteLink_PairTitle"] = "Pair with Another Device?",
         ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
-            "this device, and Remote Link sends it to a PC running PadForge.",
+            "this device, and Remote Link sends it to another device running PadForge.",
+        // Remote Link's other words for the device it pairs with (Strings.resx
+        // 514, 516, 1067-1068, 4480, 5737, 5751, 5754, 5760 and 5763). It is a
+        // PC or another box, so all of its words leave open which. The list
+        // of paired devices has another title on a PC, so the refusal of an
+        // assignment names the Remote Link page alone.
+        ["Extras_RemoteLink_NoPaired"] = "No paired devices.",
+        ["Extras_RemoteLink_NoNearby"] = "No unpaired devices nearby.",
+        ["RemoteLink_PairedPeers"] = "Paired Devices",
+        ["RemoteLink_PairedPeersDescription"] = "Devices you have paired with for Remote Link. Revoke one to stop it connecting. It would " +
+            "have to pair again.",
+        ["RemoteLink_DefaultPeerName"] = "Paired Device",
+        ["RemoteLink_AssignmentDescription"] = "Pick a device, then the controllers on the paired device it should drive.",
+        ["RemoteLink_AssignmentStale"] = "Settings changed on the other device. Review the assignments and try again.",
+        ["RemoteLink_AssignmentTimeout"] = "The other device did not answer. Refresh to check whether the change was applied. Both devices " +
+            "need a version that supports remote assignments.",
+        ["RemoteLink_AssignmentNoSlots"] = "Create a virtual controller on the other device, then refresh.",
+        ["RemoteLink_AssignmentBusy"] = "Waiting for the other device\u2026",
         // The note a reWASD import gives a key the file maps without an
         // unmap (Strings.resx, Import_Tr_MappedKeyHeldBack). It names Consume
         // Mapped Inputs, which the box has no use for (ImportNotes.cs).
