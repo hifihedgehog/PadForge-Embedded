@@ -157,8 +157,6 @@ PadForge.App/ViewModels/KeyTargetPickerViewModel.cs
 PadForge.App/ViewModels/TelemetryChannelOptions.cs
 PadForge.App/Common/Crosshairs/DisplayBounds.cs
 PadForge.App/Common/Input/InputActivity.cs
-PadForge.App/Common/Input/KeyboardScreens/ArxScreen.cs
-PadForge.App/Common/Input/KeyboardScreens/LgsLcdScreens.cs
 PadForge.App/Common/Input/KeyboardScreens/Strike7Screen.cs
 PadForge.App/Common/Input/Telemetry/CustomTelemetryFormat.cs
 PadForge.App/Common/Input/Telemetry/TelemetryFrame.cs

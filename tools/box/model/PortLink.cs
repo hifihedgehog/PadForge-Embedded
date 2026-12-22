@@ -8,23 +8,32 @@ namespace BoxModel
     /// down (IBoxPortLink.LinkDown). A real pad stops its motors when the
     /// computer resets, disconnects or suspends it, and the bridge's
     /// Supervisor stopped the real pad's motors on those lines and on the
-    /// bridge's end (Supervisor.cs 196-206 and 413-424). PadForge sets a
-    /// slot's two motor values to zero only when it tears the slot's virtual
-    /// controller down (InputManager.Step5.VirtualDevices.cs 1611-1612,
-    /// 1710-1711, 1780-1781 and 1812-1813), and HIDMaestro returns only its
-    /// ports' outputs to zero on a reset (UsbipEmulatedDevice.Protocol.cs
-    /// 81-101, HMPort.cs 358-363), which PadForge's handlers do not read
-    /// (HMaestroVirtualController.cs 1703 and 1891). Without this, the slot
-    /// keeps the last levels the computer sent, and PadForge keeps sending
-    /// them to the real pad.
+    /// bridge's end (Supervisor.cs 196-206 and 413-424). PadForge clears a
+    /// slot's feedback only when it tears the slot's virtual controller down
+    /// (InputManager.Step5.VirtualDevices.cs 4228-4254), and HIDMaestro
+    /// returns only its ports' outputs to zero on a reset
+    /// (UsbipEmulatedDevice.Protocol.cs 81-101, HMPort.cs 358-363), which
+    /// PadForge's handlers do not read (HMaestroVirtualController.cs 1703 and
+    /// 1891). Without this, the slot keeps the last levels the computer sent,
+    /// and PadForge keeps sending them to the real pad.
     ///
-    /// <para>The stop sets exactly the two values the teardown sets, on the
-    /// pad PadForge's own output handlers write: the FeedbackPadIndex of the
-    /// virtual controller presented on the port (HMaestroVirtualController.cs
-    /// 1705 and 1905), which a slot reorder moves with the controller
-    /// (RetargetToPad, 808-811). The trigger motors, the inbound rumble
-    /// pack, force feedback effects and lights keep what the computer sent
-    /// last, as they do at PadForge's teardown.</para></summary>
+    /// <para>The stop sets what the teardown sets, on the pad PadForge's own
+    /// output handlers write: the FeedbackPadIndex of the virtual controller
+    /// presented on the port (HMaestroVirtualController.cs 1705 and 1905),
+    /// which a slot reorder moves with the controller (RetargetToPad,
+    /// 808-811). Those are the four motor values and the game's force, whose
+    /// comment there says a slot kept the last constant or spring force on a
+    /// real wheel without it (4238-4245). A Novint Falcon and any other force
+    /// feedback device take that force too.</para>
+    ///
+    /// <para>The virtual controller lives on here, so two more things go that
+    /// the teardown drops with it. The decoder forgets its effects through
+    /// the Device Reset a computer sends (HMaestroFfbDecoder.cs 775-782), or
+    /// the next report would bring the old force back. The last rumble
+    /// packet, which feeds the Rumble Audio lane and the Rumble mapping
+    /// source, reads as none (HMaestroVirtualController.cs 59 and 76, and
+    /// InputManager.Step5.VirtualDevices.cs 157-163). The lights keep what
+    /// the computer sent last.</para></summary>
     public static class PortLink
     {
         // PadForge's virtual controller keeps its HIDMaestro controller in a
@@ -33,18 +42,29 @@ namespace BoxModel
         private static readonly FieldInfo s_controller = typeof(HMaestroVirtualController)
             .GetField("_controller", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        /// <summary>Throws when the field the stop reads is gone or changed
+        // The same for its force feedback decoder (36), null for a profile
+        // without force feedback, and its last rumble packet (59).
+        private static readonly FieldInfo s_decoder = typeof(HMaestroVirtualController)
+            .GetField("_ffbDecoder", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo s_pack = typeof(HMaestroVirtualController)
+            .GetField("_inboundRumblePack", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>Throws when a field the stop reads is gone or changed
         /// its type, so a PadForge pin that renames it stops the box at its
         /// start and not at the first stop.</summary>
         public static void Check()
         {
             if (s_controller == null || s_controller.FieldType != typeof(HMController))
                 throw new MissingFieldException(nameof(HMaestroVirtualController), "_controller");
+            if (s_decoder == null || s_decoder.FieldType != typeof(HMaestroFfbDecoder))
+                throw new MissingFieldException(nameof(HMaestroVirtualController), "_ffbDecoder");
+            if (s_pack == null || s_pack.FieldType != typeof(long))
+                throw new MissingFieldException(nameof(HMaestroVirtualController), "_inboundRumblePack");
         }
 
-        /// <summary>Sets the motor values of the pad presented on
-        /// <paramref name="port"/> to zero. Returns the pad, or -1 when the
-        /// port holds no controller yet or no virtual controller holds
+        /// <summary>Sets the motor values and the force of the pad presented
+        /// on <paramref name="port"/> to zero. Returns the pad, or -1 when
+        /// the port holds no controller yet or no virtual controller holds
         /// it.</summary>
         public static int StopMotors(InputManager engine, int port)
         {
@@ -58,11 +78,43 @@ namespace BoxModel
                 int pad = vc.FeedbackPadIndex;
                 var states = engine.VibrationStates;
                 if (pad < 0 || pad >= states.Length || states[pad] == null) return -1;
-                states[pad].LeftMotorSpeed = 0;
-                states[pad].RightMotorSpeed = 0;
+                Silence((HMaestroFfbDecoder)s_decoder.GetValue(vc), states[pad]);
+                s_pack.SetValue(vc, 0L);
                 return pad;
             }
             return -1;
         }
+
+        /// <summary>Drops a decoder's effects and clears a slot's feedback as
+        /// the teardown does (InputManager.Step5.VirtualDevices.cs 4231-4254).
+        /// The decoder goes first, its report followed by its apply as
+        /// PadForge's handler calls them (HMaestroVirtualController.cs
+        /// 2191-2192). Both take the decoder's lock (HMaestroFfbDecoder.cs 211
+        /// and 299), so a pass that was working out the old force has written
+        /// it by then, and every later one finds none. The apply also brings
+        /// to zero the motor pair the decoder keeps, which PadForge writes to
+        /// the rumble packet on each pass (HMaestroVirtualController.cs
+        /// 992-994). A pass that ran between the reset's mark and its lock
+        /// would otherwise leave that pair at the old levels.</summary>
+        internal static void Silence(HMaestroFfbDecoder decoder, PadForge.Engine.Vibration vib)
+        {
+            decoder?.OnHidOutput(HMaestroFfbDescriptor.OutputReportId.DeviceControl, DeviceReset);
+            decoder?.Apply(vib);
+            vib.LeftMotorSpeed = 0;
+            vib.RightMotorSpeed = 0;
+            vib.LeftTriggerMotorSpeed = 0;
+            vib.RightTriggerMotorSpeed = 0;
+            vib.HasDirectionalData = false;
+            vib.HasConditionData = false;
+            vib.EffectType = 0;
+            vib.SignedMagnitude = 0;
+            vib.Direction = 0;
+            vib.Period = 0;
+            vib.ConditionAxisCount = 0;
+            vib.DeviceGain = 255;
+        }
+
+        // The Device Control report's operation 4 (HMaestroFfbDecoder.cs 751).
+        private static ReadOnlySpan<byte> DeviceReset => [4];
     }
 }

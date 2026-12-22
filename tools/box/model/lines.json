@@ -7570,6 +7570,59 @@
     "suffix": ""
   },
   {
+    "name": "LgsLcdScreens.cs",
+    "source": "PadForge.App/Common/Input/KeyboardScreens/LgsLcdScreens.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 94
+      },
+      {
+        "text": "                // 95: the load, which reads Logitech Gaming Software's\n                // registration from the Windows registry. That software does\n                // not exist for the box, and the Engine reads through .NET's\n                // own registry class, whose keys are null off Windows, so each\n                // try, one every 30 s, threw and caught three exceptions.\n                s_library = null;"
+      },
+      {
+        "first": 96,
+        "last": 219
+      }
+    ],
+    "check": {
+      "89": "private static LogitechLcdLibrary Library(long now)",
+      "94": "s_nextLoad = now + LoadRetryMs;",
+      "95": "s_library = LogitechLcdLibrary.TryLoad(out _);",
+      "96": "return s_library;",
+      "219": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ArxScreen.cs",
+    "source": "PadForge.App/Common/Input/KeyboardScreens/ArxScreen.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 90
+      },
+      {
+        "text": "                // 91: the load of Logitech Arx Control's library, left out\n                // for the reason LgsLcdScreens.cs gives. The reason stays\n                // \"missing\" (51), as the load reports with no registration.\n                s_library = null;"
+      },
+      {
+        "first": 92,
+        "last": 205
+      }
+    ],
+    "check": {
+      "51": "private static string s_reason = \"missing\";",
+      "85": "private static LogitechArxLibrary Library(long now)",
+      "90": "s_nextLoad = now + LoadRetryMs;",
+      "91": "s_library = LogitechArxLibrary.TryLoad(out s_reason);",
+      "92": "return s_library;",
+      "205": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "KeyboardScreenService.cs",
     "source": "PadForge.App/Services/KeyboardScreenService.cs",
     "parts": [
