@@ -67,6 +67,19 @@ static void *sdl_call(const char *name)
     return sdl ? dlsym(sdl, name) : NULL;
 }
 
+/* The same, found once and kept in KEPT. PadForge updates the joysticks on one
+   thread and pumps the events on another (InputManager.cs 1597-1614 and
+   2391), so KEPT is read and written whole. */
+static void *kept_call(void **kept, const char *name)
+{
+    void *call = __atomic_load_n(kept, __ATOMIC_ACQUIRE);
+    if (!call) {
+        call = sdl_call(name);
+        __atomic_store_n(kept, call, __ATOMIC_RELEASE);
+    }
+    return call;
+}
+
 void *open_beside(const char *name)
 {
     Dl_info here;
@@ -204,9 +217,8 @@ static int running;
 
 EXPORT bool SDL_Init(uint32_t flags)
 {
-    static bool (*real)(uint32_t);
-    if (!real)
-        real = sdl_call("SDL_Init");
+    static void *kept;
+    bool (*real)(uint32_t) = kept_call(&kept, "SDL_Init");
     if (!real)
         return false;
     /* guncon.c reads the GunCon 2, and says why. */
@@ -235,9 +247,8 @@ EXPORT bool SDL_Init(uint32_t flags)
 
 EXPORT void SDL_Quit(void)
 {
-    static void (*real)(void);
-    if (!real)
-        real = sdl_call("SDL_Quit");
+    static void *kept;
+    void (*real)(void) = kept_call(&kept, "SDL_Quit");
     bool ran = __atomic_exchange_n(&running, 0, __ATOMIC_ACQ_REL);
     if (ran) {
         riftdk1_stop();
@@ -275,9 +286,8 @@ static void look(void)
 
 EXPORT void SDL_UpdateJoysticks(void)
 {
-    static void (*real)(void);
-    if (!real)
-        real = sdl_call("SDL_UpdateJoysticks");
+    static void *kept;
+    void (*real)(void) = kept_call(&kept, "SDL_UpdateJoysticks");
     look();
     if (real)
         real();
@@ -285,9 +295,8 @@ EXPORT void SDL_UpdateJoysticks(void)
 
 EXPORT void SDL_PumpEvents(void)
 {
-    static void (*real)(void);
-    if (!real)
-        real = sdl_call("SDL_PumpEvents");
+    static void *kept;
+    void (*real)(void) = kept_call(&kept, "SDL_PumpEvents");
     look();
     if (real)
         real();
@@ -301,10 +310,9 @@ EXPORT void SDL_PumpEvents(void)
    the same pad, so its ids join the list. */
 EXPORT bool SDL_SetHint(const char *name, const char *value)
 {
-    static bool (*real)(const char *, const char *);
+    static void *kept;
+    bool (*real)(const char *, const char *) = kept_call(&kept, "SDL_SetHint");
     char list[512];
-    if (!real)
-        real = sdl_call("SDL_SetHint");
     if (!real)
         return false;
     if (name && value && !strcmp(name, "SDL_JOYSTICK_BLACKLIST_DEVICES")
@@ -336,9 +344,8 @@ SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick);
    c9052a6), so the side rests on firmware that turns one axis. */
 EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
 {
-    static SDL_Haptic *(*real)(SDL_Joystick *);
-    if (!real)
-        real = sdl_call("SDL_OpenHapticFromJoystick");
+    static void *kept;
+    SDL_Haptic *(*real)(SDL_Joystick *) = kept_call(&kept, "SDL_OpenHapticFromJoystick");
     if (!real)
         return NULL;
     SDL_LockJoysticks();
@@ -368,10 +375,9 @@ EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
    source here. PadForge's guide lists their rumble (wheel.md, Fanatec). */
 EXPORT SDL_Joystick *SDL_OpenJoystick(SDL_JoystickID id)
 {
-    static SDL_Joystick *(*real)(SDL_JoystickID);
+    static void *kept;
+    SDL_Joystick *(*real)(SDL_JoystickID) = kept_call(&kept, "SDL_OpenJoystick");
     static const uint16_t pedals[] = { 0x183B, 0x6204, 0x6205, 0x6206 };
-    if (!real)
-        real = sdl_call("SDL_OpenJoystick");
     SDL_Joystick *joystick = real ? real(id) : NULL;
     if (joystick && SDL_GetJoystickVendor(joystick) == 0x0EB7) {
         uint16_t product = SDL_GetJoystickProduct(joystick);
@@ -384,18 +390,16 @@ EXPORT SDL_Joystick *SDL_OpenJoystick(SDL_JoystickID id)
 
 EXPORT const char *SDL_GetJoystickPathForID(SDL_JoystickID id)
 {
-    static const char *(*real)(SDL_JoystickID);
-    if (!real)
-        real = sdl_call("SDL_GetJoystickPathForID");
+    static void *kept;
+    const char *(*real)(SDL_JoystickID) = kept_call(&kept, "SDL_GetJoystickPathForID");
     const char *path = pad_path(id);
     return path ? path : real ? real(id) : NULL;
 }
 
 EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
 {
-    static const char *(*real)(SDL_Joystick *);
-    if (!real)
-        real = sdl_call("SDL_GetJoystickPath");
+    static void *kept;
+    const char *(*real)(SDL_Joystick *) = kept_call(&kept, "SDL_GetJoystickPath");
     const char *path = joystick ? pad_path(SDL_GetJoystickID(joystick)) : NULL;
     return path ? path : real ? real(joystick) : NULL;
 }
@@ -404,9 +408,8 @@ EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
    of a pad that SDL has no version for. */
 EXPORT uint16_t SDL_GetJoystickFirmwareVersion(SDL_Joystick *joystick)
 {
-    static uint16_t (*real)(SDL_Joystick *);
-    if (!real)
-        real = sdl_call("SDL_GetJoystickFirmwareVersion");
+    static void *kept;
+    uint16_t (*real)(SDL_Joystick *) = kept_call(&kept, "SDL_GetJoystickFirmwareVersion");
     uint16_t version = real ? real(joystick) : 0;
     return version ? version : gip_version(joystick);
 }
@@ -415,9 +418,8 @@ EXPORT uint16_t SDL_GetJoystickFirmwareVersion(SDL_Joystick *joystick)
    for a Bluetooth LE pad is its address. */
 EXPORT const char *SDL_GetJoystickSerial(SDL_Joystick *joystick)
 {
-    static const char *(*real)(SDL_Joystick *);
-    if (!real)
-        real = sdl_call("SDL_GetJoystickSerial");
+    static void *kept;
+    const char *(*real)(SDL_Joystick *) = kept_call(&kept, "SDL_GetJoystickSerial");
     const char *serial = NULL;
     if (joystick) {
         SDL_LockJoysticks();
@@ -431,12 +433,10 @@ EXPORT const char *SDL_GetJoystickSerial(SDL_Joystick *joystick)
    SDL_PowerState is an int, -1 for an error (SDL_power.h 56-64). */
 EXPORT int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent)
 {
-    static int (*real)(SDL_Gamepad *, int *);
-    static SDL_JoystickID (*id_of)(SDL_Gamepad *);
-    if (!real)
-        real = sdl_call("SDL_GetGamepadPowerInfo");
-    if (!id_of)
-        id_of = sdl_call("SDL_GetGamepadID");
+    static void *kept;
+    int (*real)(SDL_Gamepad *, int *) = kept_call(&kept, "SDL_GetGamepadPowerInfo");
+    static void *kept_id;
+    SDL_JoystickID (*id_of)(SDL_Gamepad *) = kept_call(&kept_id, "SDL_GetGamepadID");
     int state = -1, left = -1;
     bool ours = false;
     if (gamepad && id_of) {
@@ -457,9 +457,8 @@ EXPORT int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent)
    this when SDL's function cannot be found. */
 EXPORT uint32_t SDL_GetHapticFeatures(SDL_Haptic *haptic)
 {
-    static uint32_t (*real)(SDL_Haptic *);
-    if (!real)
-        real = sdl_call("SDL_GetHapticFeatures");
+    static void *kept;
+    uint32_t (*real)(SDL_Haptic *) = kept_call(&kept, "SDL_GetHapticFeatures");
     if (!real)
         return 0;
     uint32_t features = real(haptic);
@@ -495,9 +494,8 @@ static bool own_wheel(uint16_t vendor, uint16_t product)
    again at each call changes nothing. */
 EXPORT SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick)
 {
-    static SDL_PropertiesID (*real)(SDL_Joystick *);
-    if (!real)
-        real = sdl_call("SDL_GetJoystickProperties");
+    static void *kept;
+    SDL_PropertiesID (*real)(SDL_Joystick *) = kept_call(&kept, "SDL_GetJoystickProperties");
     SDL_PropertiesID properties = real ? real(joystick) : 0;
     if (properties && own_wheel(SDL_GetJoystickVendor(joystick), SDL_GetJoystickProduct(joystick)))
         SDL_SetBooleanProperty(properties, SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
