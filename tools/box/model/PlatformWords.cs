@@ -328,6 +328,15 @@ internal static class PlatformWords
         ["Box_Layout"] = "Layout",
         ["Box_Layout_Alone"] = "Gamepad interface alone",
         ["Box_Layout_Four"] = "Four interfaces, as a retail pad",
+        // Gun Calibration (Strings.resx 1701, 1703 and 1704). PadForge puts
+        // its targets on every screen of the PC. The page puts them on the
+        // screen it is shown on (GunCalibration.cs), and the page may be read
+        // later on another screen than the one the gun was calibrated on.
+        ["Devices_GunCalibrateTooltip"] = "Turns this screen white and shows four targets in turn. Aim the gun at each target on its " +
+            "CRT and pull the trigger. The gun has to be connected to this device.",
+        ["Devices_WiiAimCalibrated"] = "Calibrated to a screen.",
+        ["Devices_WiiCalibrateTooltip"] = "Shows four targets on this screen in turn. From where you play, point the Wii Remote at each " +
+            "target and press B. The remote has to be connected to this device.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
         // (Strings.resx 5667-5672). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of

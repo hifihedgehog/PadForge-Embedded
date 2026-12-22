@@ -21,13 +21,13 @@ ACTION=="unbind", SUBSYSTEM=="hid", ENV{HID_ID}=="0005:0000057E:00000306|0005:00
 # Controllers SDL reads as whole USB devices, through libusb, since they are
 # no HID devices or their driver needs more than a hidraw node gives: the
 # GameCube adapter and the Switch 2 controllers, the Xbox 360 Big Button
-# receiver, the Intel Wireless Series base station, the GunCon 2 and the
-# train controllers (SDL_vendorusb_libusb_required in SDL_hidapi_vendorusb.c
-# at the SDL fork's a322fcfced). Debian lets root alone write to a USB
-# device's node, and SDL then opens none of them. The two Namco USIO boards
-# are read by the box itself (sdlbox/usio.c), and so are Konami's P3IO and
-# P4IO (sdlbox/konami.c), a DJI RC (sdlbox/djirc.c) and a Logitech G19's
-# color screen (model/shims/BoxG19.cs). A Novint Falcon is opened by Force
+# receiver, the Intel Wireless Series base station and the train controllers
+# (SDL_vendorusb_libusb_required in SDL_hidapi_vendorusb.c at the SDL fork's
+# a322fcfced). Debian lets root alone write to a USB device's node, and SDL
+# then opens none of them. The two Namco USIO boards and the GunCon 2 are
+# read by the box itself (sdlbox/usio.c and guncon.c), and so are Konami's
+# P3IO and P4IO (sdlbox/konami.c), a DJI RC (sdlbox/djirc.c) and a Logitech
+# G19's color screen (model/shims/BoxG19.cs). A Novint Falcon is opened by Force
 # Dimension's library in the box's program (model/shims/BoxForceDimension.cs).
 # A Flydigi Apex 4 is an Xbox 360 pad while its screen takes a picture, which
 # the box writes itself (model/shims/BoxApex4.cs).

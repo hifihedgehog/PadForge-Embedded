@@ -127,29 +127,6 @@ static int changed;
 /* 1 while a board is open or being tried. Written under the lock. */
 static int busy;
 
-static uint64_t clock_now(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec;
-}
-
-/* A number the kernel gives for a USB device, or -1. */
-static int read_number(const char *device, const char *file, int base)
-{
-    char path[512], text[16];
-    snprintf(path, sizeof path, "/sys/bus/usb/devices/%s/%s", device, file);
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0)
-        return -1;
-    ssize_t n = read(fd, text, sizeof text - 1);
-    close(fd);
-    if (n <= 0)
-        return -1;
-    text[n] = 0;
-    return (int)strtol(text, NULL, base);
-}
-
 /* The endpoints in the order of the board's descriptors, which the kernel
    gives as one file: the device's, then each configuration's. */
 static int read_endpoints(const char *device, struct endpoint list[ENDPOINTS])

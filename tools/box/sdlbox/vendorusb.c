@@ -58,22 +58,6 @@ uint64_t vendor_clock(void)
     return (uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec;
 }
 
-/* A number the kernel gives for a USB device, or -1. */
-static int read_number(const char *folder, const char *file, int base)
-{
-    char path[512], text[16];
-    snprintf(path, sizeof path, "/sys/bus/usb/devices/%s/%s", folder, file);
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0)
-        return -1;
-    ssize_t n = read(fd, text, sizeof text - 1);
-    close(fd);
-    if (n <= 0)
-        return -1;
-    text[n] = 0;
-    return (int)strtol(text, NULL, base);
-}
-
 static void give_controls(struct pad *pad, SDL_Joystick *joystick)
 {
     struct vendor_device *d = (struct vendor_device *)pad;

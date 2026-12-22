@@ -176,6 +176,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The Extras page's Plugins: Replay's Open a Recording and By
     /// Hand's pads (PageRoot.Plugins.cs).</summary>
     partial void ConfigurePlugins(GraphWriter gw);
+    /// <summary>A light gun's Calibrate on the Devices page and the screen
+    /// it opens (PageRoot.GunCalibration.cs).</summary>
+    partial void ConfigureGunCalibration(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -456,6 +459,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureAbout(gw);
         ConfigurePairDevice(gw);
         ConfigurePlugins(gw);
+        ConfigureGunCalibration(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

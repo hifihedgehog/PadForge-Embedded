@@ -9724,5 +9724,83 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "DevicesPage.GunCalibration.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Calibrate, a light gun's, which runs the\n    /// four-target screen and keeps the range it measured, by the page's own\n    /// lines. The box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs). The page that asked shows the screen\n    /// (GunCalibration.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 758,
+        "last": 780
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "758": "/// <summary>Light-gun calibration, the GunCon 2's (hifihedgehog/SDL#33",
+      "764": "private async void GunCalibrate_Click(object sender, RoutedEventArgs e)",
+      "768": "if (dev == null || !dev.CanCalibrateGun) return;",
+      "776": "var calibration = await GunCalibrationScreen.RunAsync(ud, gun, Window.GetWindow(this));",
+      "778": "dev.GunCalibration = wrapper.IsGunCon2 && calibration.IsDefault ? string.Empty : calibration.ToString();",
+      "779": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
+      "780": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "GunCalibrationScreen.Page.cs",
+    "source": "PadForge.App/Views/GunCalibrationScreen.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 136
+      },
+      {
+        "text": "            // 137-139: a window on each of the PC's monitors. The box has no\n            // monitor. The page that asked covers the one it is shown on\n            // (GunCalibration.cs).\n            {\n                var surface = new Surface(owner, _gun.Instruction, _gun.Cancel);"
+      },
+      {
+        "first": 140,
+        "last": 229
+      }
+    ],
+    "check": {
+      "14": "using PadForge.Resources.Strings;",
+      "16": "namespace PadForge.Views",
+      "21": "internal sealed class CalibrationGun",
+      "95": "internal sealed class GunCalibrationScreen",
+      "101": "(0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9),",
+      "132": "private void Start(Window owner)",
+      "135": "_lastPull = _gun.LatestShot().Shot;",
+      "136": "",
+      "137": "foreach (var monitor in System.Windows.Forms.Screen.AllScreens)",
+      "138": "{",
+      "139": "var surface = new Surface(monitor.Bounds, owner, _gun.Instruction, _gun.Cancel);",
+      "140": "surface.Window.KeyDown += (_, e) =>",
+      "145": "surface.Window.Closed += (_, _) => Finish(null);",
+      "147": "}",
+      "154": "private void Poll()",
+      "194": "if (GunCon2Calibration.TryFit(Targets, _shots, out var calibration))",
+      "221": "private void Finish(GunCon2Calibration calibration)",
+      "229": "}",
+      "232": "private sealed class Surface",
+      "409": "}"
+    },
+    "prefix": "using Surface = PadForge.Views.GunCalibrationSurface;",
+    "suffix": "    }\n}"
   }
 ]
