@@ -65,6 +65,11 @@ static int changed;
 /* 1 while a tracker is open or being tried. Written under the lock. */
 static int busy;
 
+static uint64_t milliseconds(void)
+{
+    return clock_now() / 1000000;
+}
+
 static int get_feature(void *userdata, uint8_t *data, size_t length)
 {
     return ioctl(((struct tracker *)userdata)->fd, HIDIOCGFEATURE(length), data);
@@ -251,7 +256,7 @@ void riftdk1_look(void)
 {
     if (watch < 0)
         return;
-    uint64_t now = clock_now();
+    uint64_t now = milliseconds();
     if (now >= __atomic_load_n(&watch_at, __ATOMIC_RELAXED)) {
         __atomic_store_n(&watch_at, now + WATCH_EVERY, __ATOMIC_RELAXED);
         read_watch();
