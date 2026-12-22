@@ -23,11 +23,10 @@
 # sdl/libSDL3.so.0.sha256, assets.sha256 and the two in vosk/. Raw
 # Gadget's source comes from the clone in ../sources/raw-gadget at
 # RAWGADGET (default 8c6de54), read with git show so its line ends are the
-# repository's. The two protocol sources that the box's readers of the iCade
-# and the Namco USIO are built around (tools/box/sdlbox) come the
-# same way from the SDL fork's clone in ../sources/SDL-hifihedgehog at
-# SDLSOURCE (default a322fcfced, the commit the box's SDL is built from), and
-# so do those of its reader of vendor USB devices.
+# repository's. The protocol sources that the box's readers in
+# tools/box/sdlbox are built around come the same way from the SDL
+# fork's clone in ../sources/SDL-hifihedgehog at SDLSOURCE (default
+# a322fcfced, the commit the box's SDL is built from).
 # The program's HTTP listener is built from .NET's source in the clone
 # ../sources/dotnet-dotnet-TAG, whose TAG its project names
 # (DotnetTag in tools/box/httplistener/BoxHttpListener.csproj). It
@@ -114,12 +113,18 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
-for f in sdlbox.c sdlbox.h icade.c usio.c; do
+for f in sdlbox.c sdlbox.h icade.c usio.c djinet.c djirc.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
-for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h; do
+for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h \
+    dji/SDL_dji_duml.c dji/SDL_dji_duml.h dji/SDL_dji_remote_proto.c dji/SDL_dji_remote_proto.h \
+    dji/SDL_dji_tcp_proto.c dji/SDL_dji_tcp_proto.h serial/SDL_serial_proto.c serial/SDL_serial_proto.h; do
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
 done
+# SDL_dji_remote_proto.h includes the serial header from the folder beside
+# its own.
+mkdir -p "$p/src/serial"
+cp "$p/src/sdlbox/SDL_serial_proto.h" "$p/src/serial/"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
 # The vendor USB devices SDL reads on Windows alone (sdlbox/vendorusb.c).
 for f in vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c; do
@@ -195,7 +200,7 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl"
-    echo "SDL's iCade and USIO protocol sources $sdlc"
+    echo "SDL's protocol sources for the box's readers $sdlc"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"

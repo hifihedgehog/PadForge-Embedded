@@ -117,5 +117,15 @@ void usio_stop(void);
 void vendorusb_start(void);
 void vendorusb_look(void);
 void vendorusb_stop(void);
+/* DJI's remotes: over the network (djinet.c) and on USB (djirc.c), and
+   their hints, SDL_hints.h 3304 and 3331. */
+#define SDL_HINT_JOYSTICK_HIDAPI_DJI_REMOTE "SDL_JOYSTICK_HIDAPI_DJI_REMOTE"
+#define SDL_HINT_JOYSTICK_DJI_REMOTE_TCP_HOSTS "SDL_JOYSTICK_DJI_REMOTE_TCP_HOSTS"
+void djinet_start(void);
+void djinet_look(void);
+void djinet_stop(void);
+void djirc_start(void);
+void djirc_look(void);
+void djirc_stop(void);
 
 #endif

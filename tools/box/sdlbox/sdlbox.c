@@ -189,6 +189,8 @@ EXPORT bool SDL_Init(uint32_t flags)
         icade_start();
         usio_start();
         vendorusb_start();
+        djinet_start();
+        djirc_start();
         __atomic_store_n(&running, 1, __ATOMIC_RELEASE);
     }
     return true;
@@ -203,6 +205,8 @@ EXPORT void SDL_Quit(void)
         icade_stop();
         usio_stop();
         vendorusb_stop();
+        djinet_stop();
+        djirc_stop();
     }
     if (real)
         real();
@@ -214,6 +218,8 @@ static void look(void)
         icade_look();
         usio_look();
         vendorusb_look();
+        djinet_look();
+        djirc_look();
     }
 }
 

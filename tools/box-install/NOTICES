@@ -82,7 +82,7 @@ SDL for Linux
   the program's own layer over it. It holds sources of the SDL that
   PadForge uses, unchanged and under the same license, which read an iCade,
   a Namco USIO, an Ergodex DX1, a CH Products Multi-Function Panel, the
-  Tacx T1904 and T1932, and the TrackIR 2 and 3.
+  Tacx T1904 and T1932, the TrackIR 2 and 3 and DJI's remotes.
   gamecontrollerdb-box.txt beside it holds five rows of SDL_GameControllerDB
   (https://github.com/mdqinc/SDL_GameControllerDB), as the SDL fork carries
   them, under the zlib License.
