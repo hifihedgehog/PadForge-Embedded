@@ -22,7 +22,7 @@
     "use strict";
     var B = window.BoxClick, UI = window.BoxUI;
     var args = window.__boxClick || {};
-    var out = B.result("App.xaml"), made = [], sized = false, fails = [];
+    var out = B.result("App.xaml"), made = [], sized = false, fails = [], rootDir = document.documentElement.dir;
 
     function near(a, b) { return Math.abs(a - b) <= 1; }
     function popup() { return document.querySelector(".ui-combo-popup:not(.closing)"); }
@@ -30,9 +30,11 @@
     // A box width wide with its top left at x, y, or with right given, its
     // right edge that far from the view's. kind: "stock", "edit" or "cards",
     // a box whose list takes a template's own popup as the mode picker's.
+    // The page itself turns right to left for rtl, as data/words.js turns it
+    // for the box's language.
     function stand(kind, o) {
+        document.documentElement.dir = o.rtl ? "rtl" : "ltr";
         var host = document.createElement("div");
-        host.dir = o.rtl ? "rtl" : "ltr";
         host.style.cssText = "position:fixed;z-index:60;top:" + o.y + "px;width:" + o.w + "px;"
             + (o.right === undefined ? "left:" + o.x + "px" : "right:" + o.right + "px");
         var words = [];
@@ -66,12 +68,15 @@
     }
 
     // Opens the box's list with the real mouse and reads it once it rests.
+    // The press is near the box's top, since a list moved up over the rest
+    // of its box takes the release there as a pick, as WPF's does
+    // (ComboBoxItem.cs 108-117).
     async function read(api, what) {
         var b = api.box.getBoundingClientRect();
         var chevron = api.box.querySelector(".ui-combo-chevron").getBoundingClientRect();
-        await B.mouse("mouseMoved", chevron.left + chevron.width / 2, b.top + b.height / 2, 0);
-        await B.mouse("mousePressed", chevron.left + chevron.width / 2, b.top + b.height / 2, 1);
-        await B.mouse("mouseReleased", chevron.left + chevron.width / 2, b.top + b.height / 2, 0);
+        await B.mouse("mouseMoved", chevron.left + chevron.width / 2, b.top + 4, 0);
+        await B.mouse("mousePressed", chevron.left + chevron.width / 2, b.top + 4, 1);
+        await B.mouse("mouseReleased", chevron.left + chevron.width / 2, b.top + 4, 0);
         var p = await B.waitFor(popup, 2000, what + "'s list");
         await B.waitFor(function () { return p.getAnimations().length === 0; }, 2000, what + "'s list to come to rest");
         var r = p.getBoundingClientRect(), items = p.querySelectorAll(".ui-combo-item");
@@ -183,6 +188,7 @@
         out.error = String(err && err.message || err);
     } finally {
         clear();
+        document.documentElement.dir = rootDir;
         try {
             if (sized) await B.viewSize();
             await B.focusPage(false);

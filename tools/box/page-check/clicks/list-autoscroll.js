@@ -28,7 +28,7 @@
     "use strict";
     var B = window.BoxClick, UI = window.BoxUI;
     var args = window.__boxClick || {};
-    var out = B.result("App.xaml"), made = [], held = false, last = [0, 0], fails = [];
+    var out = B.result("App.xaml"), made = [], held = false, last = [0, 0], fails = [], rootDir = document.documentElement.dir;
 
     function popup() { return document.querySelector(".ui-combo-popup:not(.closing)"); }
     function lit() { var p = popup(), n = p && p.querySelector(".ui-combo-item.highlight"); return n ? +n.dataset.index : -1; }
@@ -38,9 +38,11 @@
     async function up() { held = false; await B.mouse("mouseReleased", last[0], last[1], 0); }
     function off(what) { fails.push(what); }
 
+    // The page itself turns right to left for rtl, as data/words.js turns it
+    // for the box's language.
     function stand(kind, rtl, o) {
+        document.documentElement.dir = rtl ? "rtl" : "ltr";
         var host = document.createElement("div");
-        host.dir = rtl ? "rtl" : "ltr";
         host.style.cssText = "position:fixed;z-index:60;top:300px;left:600px;width:200px";
         if (kind === "edit") {
             var span = document.createElement("span"), input = document.createElement("input");
@@ -244,6 +246,7 @@
         try {
             if (held) await up();
             clear();
+            document.documentElement.dir = rootDir;
             await B.focusPage(false);
         } catch (err2) {
             out.ok = false;
