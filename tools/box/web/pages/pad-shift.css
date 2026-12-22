@@ -30,8 +30,16 @@
     background: var(--ComboBoxBackgroundDisabled);
     color: var(--ComboBoxForegroundDisabled);
 }
+/* Record (136-138, 167-169): DialogRecordButton (Dialogs.xaml 100-102) on
+   RecordButton (App.xaml 1103-1110), 36 tall at the least with 12 at its
+   sides, 10 after the picker, corners 6. Its mark (1091-1092) is 7 across
+   and 8 before the word, a dot, and while it records a square with corners
+   1 (1096-1097). */
+.sh-dialog .ui-button.sh-record { flex: none; align-self: center; min-height: 36px; margin-inline-start: 10px; padding: 0 12px; border-radius: 6px; }
+.sh-dialog .sh-record-mark { flex: none; width: 7px; height: 7px; margin-inline-end: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
+.sh-dialog .sh-record.stop .sh-record-mark { border-radius: 1px; }
 /* Clear (139-145, 170-176): DialogClearButton (Dialogs.xaml 94-98), the
-   quiet reset look 10 after the picker, in the row's flow. */
+   quiet reset look 10 after Record, in the row's flow. */
 .sh-dialog .sh-clear-slot { flex: none; display: flex; align-items: center; margin-inline-start: 10px; }
 
 /* DialogValueEdit (Dialogs.xaml 202-244), which sets what DzValueEdit sets
