@@ -245,7 +245,7 @@ joins() {
     printf '%s' "$1" > "$t/had"
     local s1 g s2
     s1=$(get "10.42.0.1:$port" /setup/state)
-    g=$(grep -o '"givesCode":[a-z]*' "$t/body")
+    g="$(grep -o '"givesCode":[a-z]*' "$t/body"), the code in it $(has "\"code\":\"$c\"" "$t/body")"
     s2=$(get "10.42.0.1:$port" /setup/join POST join '{"id":"test","password":"test"}')
     echo "$s1, $g, a join $s2, accepted $(has '"accepted":true' "$t/body"), code in it $(has "$c" "$t/body"), the bare address $(has "\"address\":\"http://$me.local:$port/\"" "$t/body")"
 }
@@ -321,9 +321,11 @@ s=$(get "evil.example:$port" /setup)
 echo "  /setup with Host evil.example: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
 s=$(get "evil.example:$port" /setup/join POST join '{"id":"test","password":"test"}')
 echo "  the same join with Host evil.example: $s, code in it $(has "$c" "$t/body")"
+s=$(get "evil.example:$port" /setup/state)
+echo "  /setup/state with Host evil.example: $s, code in it $(has "$c" "$t/body")"
 addr=127.0.0.1
 s=$(get "$local_host" /setup)
-echo "on 127.0.0.1, /setup: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
+echo "on 127.0.0.1, /setup: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body"), /setup/state: $(get "$local_host" /setup/state), code in it $(has "$c" "$t/body")"
 echo "helper requests: $(sort "$t/helper.log" | uniq -c | tr -s ' ' | paste -sd, -)"
 n429=0
 for _ in $(seq 1 15); do
@@ -603,5 +605,11 @@ mkdir "$state.tmp"
 start || exit 1
 s=$(get "$local_host" "/?code=$c" GET save "$t/jar2")
 echo "  the same without the key: / with the code $s, then with its cookie $(get "$local_host" / GET send "$t/jar2"), the key in the file: $(key), the log says it could not save it: $(grep -c "could not save the key of the page's cookie" "$t/serve.log")"
+addr=10.42.0.1
+echo "  a join with had_network false: $(joins false), the log says the file does not have it: $(grep -c 'could not record that the next visit gets the access code' "$t/serve.log")"
+visits
+echo "  a visit with the code: $(get "10.42.0.2:$port" "/?code=$c")"
+visits
+addr=127.0.0.1
 rmdir "$state.tmp"
 echo "log lines naming the code: $(grep -cF -- "$c" "$t/serve.log"), the redirect's error output: $(wc -l < "$t/redirect.err") lines"
