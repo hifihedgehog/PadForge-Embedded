@@ -71,3 +71,6 @@ mmdebstrap:
         printf '{"feed": "%s"}\n' "$f" > "$1/etc/padforge-embedded/update.json"
         chmod 0644 "$1/etc/padforge-embedded/update.json"
       fi
+      # The root holds the name servers of the machine that builds it, since
+      # apt needed them. NetworkManager writes the box's own on each network.
+      [ -L "$1/etc/resolv.conf" ] || : > "$1/etc/resolv.conf"
