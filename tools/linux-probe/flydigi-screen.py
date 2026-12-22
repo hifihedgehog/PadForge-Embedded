@@ -17,9 +17,14 @@ the picture PadForge meant to send. The port then goes, as the pad's does
 when its chip restarts.
 
 Usage: flydigi-screen.py UHID-PERSONA PERSONA UDC SECONDS OUT [--first]
-Needs root, libcomposite and a free software controller (dummy_udc.1). With
---first the port is there from the start, as after a send that was cut off.
+       flydigi-screen.py --pty LINK SECONDS OUT
+The first needs root, libcomposite and a free software controller
+(dummy_udc.1). With --first the port is there from the start, as after a send
+that was cut off. The second is the screen's end alone, on a pseudo terminal
+that LINK names, for CoreCheck --screen with a shim built over a folder of
+its own (serial-test.c shows how).
 """
+import fcntl
 import os
 import select
 import struct
@@ -156,7 +161,31 @@ class Chip:
         return replies, done
 
 
+def alone():
+    """The chip on a pseudo terminal, with no pad and no USB."""
+    link, seconds, out = sys.argv[2:5]
+    end = time.monotonic() + float(seconds)
+    master, port = os.openpty()
+    tty.setraw(port)
+    if os.path.lexists(link):
+        os.unlink(link)
+    os.symlink(os.ttyname(port), link)
+    chip = Chip(out)
+    while time.monotonic() < end:
+        if select.select([master], [], [], 0.2)[0]:
+            replies, done = chip.take(os.read(master, 4096))
+            for r in replies:
+                os.write(master, r)
+            if done:
+                # the port held open here keeps the box's exclusive mark
+                # past the box's own close (TIOCNXCL)
+                fcntl.ioctl(port, 0x540D)
+
+
 def main():
+    if sys.argv[1] == "--pty":
+        alone()
+        return
     persona, pad_file, udc, seconds, out = sys.argv[1:6]
     end = time.monotonic() + float(seconds)
     pad = subprocess.Popen([persona, pad_file, seconds], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
