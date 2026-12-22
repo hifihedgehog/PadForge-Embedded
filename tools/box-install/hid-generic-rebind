@@ -8,9 +8,10 @@
 # toggles a DualSense's mute light and mic at each press of its mute button
 # (1512-1526). hid-wiimote answers each status report of a Wii Remote with a
 # data mode of its own, which ends the steady reports SDL asked for
-# (drivers/hid/hid-wiimote-core.c 1415-1423 at c9052a6), switches the camera
-# off when its event node closes (hid-wiimote-modules.c 726-731), and stops
-# a motor SDL started with each report it sends (hid-wiimote-core.c 124-128).
+# (drivers/hid/hid-wiimote-core.c 1415-1422 at raspberrypi-linux c9052a6),
+# switches the camera off when its event node closes (hid-wiimote-modules.c
+# 726-731), and stops a motor SDL started with each report it sends
+# (hid-wiimote-core.c 124-128).
 # The box keeps both unloaded (padforge-embedded-modprobe.conf), so such a
 # device comes up with no driver: the kernel marks it as having a driver of
 # its own, and hid-generic refuses it (drivers/hid/hid-quirks.c 583-585 and
