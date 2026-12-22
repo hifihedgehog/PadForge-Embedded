@@ -153,11 +153,12 @@
             var still = await watch(900);
             if (still.seen.length !== 1) off(what + ": held over the list");
 
-            // Over the list it goes up.
+            // Over the list it goes up. The timer runs on from the press, so it
+            // can add a step of its own before the move's call is back.
             from = lit();
             await to(mid, box.top - 60);
             var one = lit(), u = await watch(1300);
-            if (one !== from - 1 || !steps(u.seen, -1) || u.seen.length < 3) off(what + ": held over the list's top");
+            if ((one !== from - 1 && one !== from - 2) || !steps(u.seen, -1) || u.seen.length < 3) off(what + ": held over the list's top");
             out.notes.push(what + ", held over its list's top: item " + (from + 1) + ", then " + u.seen.map(function (n) { return n + 1; }).join(" "));
 
             // Let go there: the list closes with nothing picked, and nothing
