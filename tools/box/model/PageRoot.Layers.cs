@@ -78,6 +78,10 @@ public sealed partial class PageRoot
         // after the window then open the confirm (PadPage.xaml.cs 3460-3464).
         // No arg.
         Add(gw, typeof(ShiftActivatorDialog), "DeleteLayerButton_Click", (o, _, _) => ((ShiftActivatorDialog)o).DeleteLayer());
+        // The two pickers' Record buttons (136 and 167). A press starts a
+        // recording and the next one ends it. No arg.
+        Add(gw, typeof(ShiftActivatorDialog), "InputRecord_Click", (o, _, _) => ((ShiftActivatorDialog)o).InputRecord());
+        Add(gw, typeof(ShiftActivatorDialog), "ChordSecondRecord_Click", (o, _, _) => ((ShiftActivatorDialog)o).ChordSecondRecord());
         // The two pickers' Clear buttons (139 and 170). No arg.
         Add(gw, typeof(ShiftActivatorDialog), "InputClear_Click", (o, _, _) => ((ShiftActivatorDialog)o).InputClear());
         Add(gw, typeof(ShiftActivatorDialog), "ChordSecondClear_Click", (o, _, _) => ((ShiftActivatorDialog)o).ChordSecondClear());
