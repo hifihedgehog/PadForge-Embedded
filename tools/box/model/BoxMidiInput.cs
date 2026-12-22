@@ -246,6 +246,7 @@ namespace BoxModel
             {
                 if (snd_seq_client_info_malloc(out client) < 0 || snd_seq_port_info_malloc(out port) < 0) return found;
                 var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var closed = new HashSet<string>();
                 snd_seq_client_info_set_client(client, -1);
                 while (snd_seq_query_next_client(_seq, client) >= 0)
                 {
@@ -261,10 +262,17 @@ namespace BoxModel
                         continue;
                     }
                     string id = card >= 0 ? IdOfCard(card) : "seq-" + Short(name), first = id;
-                    if (card >= 0 && Closed(card, id, name)) continue;
+                    if (card >= 0 && Closed(card, id, name))
+                    {
+                        closed.Add(id);
+                        continue;
+                    }
                     for (int n = 2; !ids.Add(id); n++) id = first + "-" + n;
                     found.Add(new Device(number, id, name));
                 }
+                // A card that left while it was closed starts over when it
+                // comes back.
+                foreach (string id in _closedSince.Keys.Except(closed).ToArray()) _closedSince.Remove(id);
             }
             finally
             {
@@ -311,11 +319,7 @@ namespace BoxModel
         /// five.</summary>
         private bool Closed(int card, string id, string name)
         {
-            if (access("/dev/snd/controlC" + card, R_OK | W_OK) == 0)
-            {
-                _closedSince.Remove(id);
-                return false;
-            }
+            if (access("/dev/snd/controlC" + card, R_OK | W_OK) == 0) return false;
             long now = Environment.TickCount64;
             if (!_closedSince.TryGetValue(id, out long since)) _closedSince[id] = since = now;
             if (now - since < 5000) Task.Delay(1000).ContinueWith(_ => _changed?.Invoke(), TaskScheduler.Default);

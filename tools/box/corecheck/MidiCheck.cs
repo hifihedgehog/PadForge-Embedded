@@ -18,6 +18,14 @@
 // makes, as bluetoothd makes one for a Bluetooth LE device (BlueZ
 // profiles/midi/midi.c 270-420): listed by its name, opened, heard, gone, and
 // back under the same id. It needs the board's sequencer.
+//
+// CoreCheck --midi --out: a MIDI slot's messages on their way to the computer,
+// through PadForge's own controller and the box's endpoint, with a stand-in for
+// the bridge's end of the socket. It removes the slot with a note held, edits
+// its layout with a note held, stops reading, and takes the bridge away, and
+// each time the computer has to end with every note let go.
+using System.IO;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using BoxModel;
 using PadForge.Common.Input;
@@ -37,6 +45,7 @@ static class MidiCheck
         PadForge.Engine.SdlDiagLog.Attach((_, line) => { if (line != null) Console.WriteLine(line); });
         if (args.Contains("--live")) return Live(args);
         if (args.Contains("--loop")) return Loop();
+        if (args.Contains("--out")) return Out();
         Bytes();
         Console.WriteLine("RESULT " + (s_failed == 0 ? "every case passed" : s_failed + " cases failed"));
         return s_failed == 0 ? 0 : 1;
@@ -44,7 +53,7 @@ static class MidiCheck
 
     static void Bytes()
     {
-        Case("a note on and off", "90 3C 64", d => Note(d, 60), "20903C64");
+        Case("a note on", "90 3C 64", d => Note(d, 60), "20903C64");
         Case("a note off by its own status", "90 3C 64 80 3C 40", d => !Note(d, 60), "20903C64 20803C40");
         Case("a note off by velocity 0", "90 3C 64 90 3C 00", d => !Note(d, 60), "20903C64 20903C00");
         Case("another channel's note", "9F 00 01", d => Note(d, 0), "209F0001");
@@ -311,6 +320,200 @@ static class MidiCheck
         Want("a stopped backend lists nothing", backend.EnumerateNormalEndpoints().Count == 0 && !backend.EndpointsWatched);
         Want("it starts again", backend.Start());
         backend.Stop(false);
+        Console.WriteLine("RESULT " + (s_failed == 0 ? "every case passed" : s_failed + " cases failed"));
+        return s_failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>The box's port with a computer on it: the bridge's end of the
+    /// endpoint's socket, which hands on up to 64 bytes at a time
+    /// (usbip-gadget.c, midi_member and midi_next).</summary>
+    sealed class Computer : IBoxGadget
+    {
+        readonly List<string> _heard = new();
+        string _path;
+        Socket _bridge;
+        Thread _reader;
+        volatile bool _running;
+
+        /// <summary>Whether a program on the computer reads the
+        /// device.</summary>
+        internal volatile bool Reads = true;
+
+        /// <summary>How long the bridge takes to wake for a message, as on a
+        /// busy board.</summary>
+        internal volatile int LateMs;
+
+        public int Ports => 1;
+
+        public void Plug(int port, string socketPath, BoxDeviceInfo device)
+        {
+            _path = socketPath["midi:".Length..];
+            Start();
+        }
+
+        public void Unplug(int port) => End();
+
+        internal void Start()
+        {
+            _bridge = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            _bridge.Connect(new UnixDomainSocketEndPoint(_path));
+            _running = true;
+            _reader = new Thread(Serve) { IsBackground = true };
+            _reader.Start();
+        }
+
+        /// <summary>Stops the bridge. What it has not read yet is
+        /// lost.</summary>
+        internal void End()
+        {
+            if (!_running) return;
+            _running = false;
+            _reader.Join();
+            _bridge.Dispose();
+        }
+
+        void Serve()
+        {
+            var bytes = new byte[64];
+            while (_running)
+            {
+                if (!Reads) { Thread.Sleep(2); continue; }
+                if (!_bridge.Poll(20_000, SelectMode.SelectRead)) continue;
+                if (LateMs > 0) Thread.Sleep(LateMs);
+                if (!_running) return;
+                int n = _bridge.Receive(bytes);
+                if (n == 0) return;
+                lock (_heard)
+                    for (int i = 0; i + 4 <= n; i += 4) _heard.Add(Convert.ToHexString(bytes, i + 1, 3));
+            }
+        }
+
+        internal int Count { get { lock (_heard) return _heard.Count; } }
+
+        /// <summary>The last message whose hex starts with one of
+        /// <paramref name="starts"/>.</summary>
+        internal string Last(params string[] starts)
+        {
+            lock (_heard) return _heard.FindLast(m => starts.Any(s => m.StartsWith(s, StringComparison.Ordinal)));
+        }
+    }
+
+    static int Out()
+    {
+        string folder = Directory.CreateTempSubdirectory("midi-check").FullName;
+        var computer = new Computer();
+        BoxPorts.Gadget = computer;
+        BoxPorts.SocketDirectory = folder;
+        MidiVirtualController.UseBackendFactoryForTest(() => new BoxMidiBackend());
+        Want("PadForge has a MIDI API", MidiVirtualController.IsAvailable());
+
+        // Channel 1, controllers 1 and 2, notes 60 to 62, velocity 100.
+        var state = PadForge.Engine.MidiRawState.Create(2, 3);
+        MidiVirtualController Slot(int firstCc = 1)
+        {
+            state.Clear();
+            var slot = new MidiVirtualController(0, 0, 1);
+            slot.ApplyLayout(0, firstCc, 2, 60, 3, 100);
+            slot.Connect();
+            return slot;
+        }
+        // The polling thread submits the state at every pass.
+        void Poll(MidiVirtualController slot, int ms)
+        {
+            for (long until = Environment.TickCount64 + ms; Environment.TickCount64 < until; Thread.Sleep(1)) slot.SubmitMidiRawState(state);
+        }
+        bool Hears(MidiVirtualController slot, string message, params string[] of) => Until(() =>
+        {
+            slot.SubmitMidiRawState(state);
+            return computer.Last(of) == message;
+        });
+        void Remove(MidiVirtualController slot)
+        {
+            slot.MarkClosing();
+            slot.Disconnect();
+            slot.Dispose();
+        }
+
+        var pad = Slot();
+        state.Notes[0] = true;
+        Want("a press is a Note On", Hears(pad, "903C64", "903C", "803C"));
+        state.Notes[0] = false;
+        Want("a release is a Note Off", Hears(pad, "803C00", "903C", "803C"));
+        state.CcValues[0] = 127;
+        Want("an axis is a controller", Hears(pad, "B0017F", "B001"));
+
+        state.Notes[1] = true;
+        Hears(pad, "903D64", "903D", "803D");
+        pad.ApplyLayout(4, 1, 2, 60, 3, 100);
+        Poll(pad, 100);
+        Want("a layout edit with a note held lets it go on the channel it was on", computer.Last("903D", "803D") == "803D00");
+        Remove(pad);
+
+        int lost = 0;
+        foreach (int late in new[] { 0, 5, 20, 60 })
+        {
+            computer.LateMs = late;
+            pad = Slot();
+            state.Notes[2] = true;
+            Hears(pad, "903E64", "903E", "803E");
+            Remove(pad);
+            if (computer.Last("903E", "803E") != "803E00") lost++;
+        }
+        computer.LateMs = 0;
+        Want("a slot removed with a note held lets it go, however late the bridge wakes, lost " + lost + " of 4", lost == 0);
+
+        pad = Slot(64);
+        state.CcValues[0] = 127;
+        Hears(pad, "B0407F", "B040");
+        Remove(pad);
+        Want("a slot removed with the sustain on turns it off", computer.Last("B040") == "B04000");
+
+        // No program on the computer reads the device. The socket fills with
+        // the notes held, and they are let go after that.
+        pad = Slot();
+        Poll(pad, 20);
+        computer.Reads = false;
+        for (int i = 0; i < 700; i++)
+        {
+            state.CcValues[0] = (byte)(i % 128);
+            state.Notes[0] = state.Notes[1] = state.Notes[2] = i > 100;
+            Poll(pad, 1);
+        }
+        state.Clear();
+        state.CcValues[0] = 33;
+        Poll(pad, 2500);
+        computer.Reads = true;
+        Poll(pad, 1500);
+        Want("a computer that reads again hears each note let go, last " + computer.Last("903C", "803C") + " "
+            + computer.Last("903D", "803D") + " " + computer.Last("903E", "803E"),
+            computer.Last("903C", "803C") == "803C00" && computer.Last("903D", "803D") == "803D00" && computer.Last("903E", "803E") == "803E00");
+        Want("and the controller's value as it is, last " + computer.Last("B001"), computer.Last("B001") == "B00121");
+
+        // The bridge starts again when another device joins the port, and a
+        // note is let go while it is away.
+        state.Notes[0] = true;
+        Hears(pad, "903C64", "903C", "803C");
+        computer.End();
+        state.Notes[0] = false;
+        Poll(pad, 1500);
+        computer.Start();
+        Want("a note let go while the bridge is away is let go when it is back", Hears(pad, "803C00", "903C", "803C"));
+
+        // A removal cannot wait for a computer that has stopped reading.
+        state.Notes[0] = true;
+        Hears(pad, "903C64", "903C", "803C");
+        computer.Reads = false;
+        for (int i = 0; i < 400; i++)
+        {
+            state.CcValues[0] = (byte)(i % 128);
+            Poll(pad, 1);
+        }
+        long began = Environment.TickCount64;
+        Remove(pad);
+        long took = Environment.TickCount64 - began;
+        Want("a slot removed while nothing reads is gone in " + took + " ms", took < 5000);
+        MidiVirtualController.UseBackendFactoryForTest(null);
+        Directory.Delete(folder, true);
         Console.WriteLine("RESULT " + (s_failed == 0 ? "every case passed" : s_failed + " cases failed"));
         return s_failed == 0 ? 0 : 1;
     }

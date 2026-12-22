@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using PadForge.Common.Input;
 
 namespace BoxModel
@@ -52,8 +53,7 @@ namespace BoxModel
     /// Send writes one USB-MIDI 1.0 event packet: the code index number,
     /// which for a channel message is its status nibble, then the status
     /// byte and the two data bytes (USB MIDI 1.0, section 4, as TinyUSB's
-    /// tud_midi_stream_write packs them). A packet the computer is not
-    /// reading is dropped, as on a cable nobody listens to.</summary>
+    /// tud_midi_stream_write packs them).</summary>
     internal sealed class BoxMidiEndpoint : IMidiVirtualEndpoint
     {
         /// <summary>The bridge's MIDI configuration descriptor (usbip-gadget.c
@@ -74,6 +74,18 @@ namespace BoxModel
             9, 5, 0x81, 2, 64, 0, 0, 0, 0,
             5, 0x25, 1, 1, 3,
         };
+
+        /// <summary>How long a message waits for the ones before it to leave,
+        /// or for the bridge to come back. A Windows MIDI Services send waits
+        /// as long once its ring is full, and PadForge sends from a thread of
+        /// its own for that reason (MidiVirtualController.cs, "The send
+        /// worker").</summary>
+        private const int RoomWaitMs = 1000;
+
+        /// <summary>How long the close waits for the bridge to take what was
+        /// sent. It takes a message as it comes, so the wait runs out only
+        /// where the computer has stopped reading.</summary>
+        private const int LeaveWaitMs = 250;
 
         private readonly IBoxGadget _gadget;
         private readonly int _port;
@@ -136,28 +148,64 @@ namespace BoxModel
                     if (_closed) { c.Dispose(); return; }
                     old = _client;
                     _client = c;
+                    Monitor.PulseAll(_lock);
                 }
                 old?.Dispose();
             }
         }
 
+        /// <summary>Hands one message to the bridge and says whether it was
+        /// taken, as IMidiVirtualEndpoint.Send has it (MidiBackend.cs). It is
+        /// not while the computer reads nothing and the socket has filled, or
+        /// while no bridge runs. PadForge sends a Note Off or a controller's
+        /// value again after that
+        /// (MidiVirtualController.Refused).</summary>
         public bool Send(Midi1Status status, int channel, int data1, int data2)
         {
             byte code = (byte)status;
             var packet = new[] { code, (byte)((code << 4) | (channel & 0x0F)), (byte)(data1 & 0x7F), (byte)(data2 & 0x7F) };
-            Socket c;
-            lock (_lock) c = _client;
-            if (c == null) return true;
+            long until = Environment.TickCount64 + RoomWaitMs;
+            while (true)
+            {
+                Socket c;
+                lock (_lock)
+                {
+                    for (long left; _client == null && !_closed && (left = until - Environment.TickCount64) > 0;)
+                        Monitor.Wait(_lock, (int)left);
+                    c = _client;
+                }
+                if (c == null) return false;
+                try
+                {
+                    c.Send(packet, 0, packet.Length, SocketFlags.None, out SocketError error);
+                    if (error == SocketError.Success) return true;
+                    if (error == SocketError.WouldBlock)
+                    {
+                        long left = until - Environment.TickCount64;
+                        if (left <= 0) return false;
+                        c.Poll((int)left * 1000, SelectMode.SelectWrite);
+                        continue;
+                    }
+                }
+                catch (Exception e) when (e is SocketException or ObjectDisposedException) { }
+                // The bridge ended. The next one connects again.
+                lock (_lock) if (ReferenceEquals(_client, c)) _client = null;
+                c.Dispose();
+            }
+        }
+
+        /// <summary>Waits for the bridge to take what the socket still holds,
+        /// so a Note Off sent at the end is on its way to the computer before
+        /// the bridge is stopped. The kernel counts a message against the
+        /// sender until it is read (af_unix.c, unix_outq_len).</summary>
+        private static void LetLeave(Socket client)
+        {
             try
             {
-                c.Send(packet);
+                for (long until = Environment.TickCount64 + LeaveWaitMs; Environment.TickCount64 < until; Thread.Sleep(1))
+                    if (ioctl(client.SafeHandle, SIOCOUTQ, out int waiting) < 0 || waiting == 0) return;
             }
-            catch (SocketException e) when (e.SocketErrorCode == SocketError.WouldBlock) { }
-            catch (Exception)
-            {
-                lock (_lock) if (ReferenceEquals(_client, c)) _client = null;
-            }
-            return true;
+            catch (ObjectDisposedException) { }
         }
 
         public bool Lost => false;
@@ -174,11 +222,19 @@ namespace BoxModel
                 listener = _listener;
                 client = _client;
                 _listener = _client = null;
+                Monitor.PulseAll(_lock);
             }
+            if (client != null) LetLeave(client);
             try { _gadget.Unplug(_port); } catch (Exception) { }
             listener?.Dispose();
             client?.Dispose();
             HIDMaestro.PortDevice.ReleaseForBox(_port);
         }
+
+        // include/uapi/linux/sockios.h 27 and asm-generic/ioctls.h 36.
+        private const nuint SIOCOUTQ = 0x5411;
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern int ioctl(SafeSocketHandle socket, nuint request, out int value);
     }
 }
