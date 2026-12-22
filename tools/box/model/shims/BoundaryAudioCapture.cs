@@ -47,6 +47,9 @@
 //   does it.
 // - A device that fails ends each of its captures with the failure in
 //   RecordingStopped. A device another program holds fails StartRecording.
+// - What the computer plays (BoxHostSound.cs) comes from HIDMaestro and from no
+//   ALSA device. Its reader opens nothing and has no thread: it keeps the
+//   frames on the thread that brings them.
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -335,6 +338,13 @@ namespace NAudio.Wave
             _key = key;
             _name = name;
             _channels = channels;
+            if (name == BoxModel.HostSound.Name)
+            {
+                // The computer's sound comes by itself (BoxHostSound.cs).
+                _kept = new int[KeptFrames * channels];
+                BoxModel.HostSound.Listen(Keep);
+                return;
+            }
             IntPtr pcm;
             int err;
             long until = Environment.TickCount64 + BusyMs;
@@ -387,7 +397,7 @@ namespace NAudio.Wave
                     if (got > 0)
                         got = (long)Alsa.snd_pcm_readi(_pcm, ref MemoryMarshal.AsBytes(_read.AsSpan())[0],
                             (nuint)Math.Min(got, _read.Length / _channels));
-                    if (got > 0) Keep((int)got);
+                    if (got > 0) Keep(_read, (int)got);
                     else if (got < 0 && got != -Alsa.EAgain)
                     {
                         int err = Alsa.Recover(_pcm, (int)got);
@@ -407,13 +417,13 @@ namespace NAudio.Wave
             }
         }
 
-        private void Keep(int frames)
+        private void Keep(int[] from, int frames)
         {
             lock (_gate)
             {
                 int at = (int)(_written % KeptFrames), first = Math.Min(frames, KeptFrames - at);
-                Array.Copy(_read, 0, _kept, at * _channels, first * _channels);
-                Array.Copy(_read, first * _channels, _kept, 0, (frames - first) * _channels);
+                Array.Copy(from, 0, _kept, at * _channels, first * _channels);
+                Array.Copy(from, first * _channels, _kept, 0, (frames - first) * _channels);
                 _written += frames;
             }
         }
@@ -429,7 +439,8 @@ namespace NAudio.Wave
                 if (--_readers > 0) return;
                 if (s_open.TryGetValue(_key, out var open) && open == this) s_open.Remove(_key);
                 _ending = true;
-                _thread.Join();
+                if (_thread == null) BoxModel.HostSound.Stop(Keep);
+                else _thread.Join();
                 if (_pcm == IntPtr.Zero) return;
                 Alsa.snd_pcm_close(_pcm);
                 _pcm = IntPtr.Zero;

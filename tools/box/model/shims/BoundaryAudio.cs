@@ -829,7 +829,7 @@ namespace BoxModel
         internal static IDisposable StartLoopback(System.Collections.Generic.List<float> into)
         {
             using var en = new MMDeviceEnumerator();
-            var cap = new PadForge.WasapiLoopbackCapture(en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia));
+            var cap = new PadForge.WasapiLoopbackCapture(en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console));
             var f = cap.WaveFormat;
             int frame = f.BlockAlign;
             cap.DataAvailable += (_, e) =>
