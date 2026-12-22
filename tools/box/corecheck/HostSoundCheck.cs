@@ -1,4 +1,4 @@
-// CoreCheck --host-sound SDL_LIBRARY GADGET_RUN SECONDS [PROFILE]: the sound a
+// CoreCheck --host-sound SDL_LIBRARY GADGET_RUN SECONDS [PROFILE [FILE]]: the sound a
 // computer plays to the presented controller, and the microphone it hears
 // from it, counted frame by frame at HIDMaestro's end (HMUsbAudio.Output and
 // Microphone). The check presents PROFILE, the DualSense with its sound card
@@ -16,7 +16,8 @@
 //
 // The same count is taken a second time from what a loopback capture of the
 // default playback device is given (model/shims/BoxHostSound.cs), and its line
-// starts with HEARD.
+// starts with HEARD. With FILE named, what the computer played is kept in it
+// as it came.
 extern alias padforge;
 
 using System.Buffers.Binary;
@@ -30,6 +31,7 @@ static class HostSoundCheck
     private static readonly Tally s_pump = new(), s_heard = new();
     private static long s_calls;
     private static int s_channels = 4, s_longest;
+    private static FileStream s_file;
 
     /// <summary>A count of frames, and where it broke.</summary>
     private sealed class Tally
@@ -60,7 +62,7 @@ static class HostSoundCheck
     {
         if (args.Length < 4 || !int.TryParse(args[3], out int seconds))
         {
-            Console.WriteLine("usage: CoreCheck --host-sound SDL_LIBRARY GADGET_RUN SECONDS [PROFILE]");
+            Console.WriteLine("usage: CoreCheck --host-sound SDL_LIBRARY GADGET_RUN SECONDS [PROFILE [FILE]]");
             return 2;
         }
         string sdl = Path.GetFullPath(args[1]);
@@ -83,6 +85,7 @@ static class HostSoundCheck
             return 1;
         }
         s_channels = sound.Output.Channels;
+        if (args.Length > 5) s_file = File.Create(args[5]);
         Console.WriteLine("HOSTSOUND playback " + sound.Output.Channels + " channels at " + sound.Output.SampleRateHz
             + ", microphone " + (sound.Microphone == null ? "none" : sound.Microphone.Channels + " channels at " + sound.Microphone.SampleRateHz));
         sound.Output.StreamingChanged += (_, on) => Console.WriteLine("HOSTSOUND playback " + (on ? "starts" : "stops"));
@@ -122,6 +125,8 @@ static class HostSoundCheck
         BoxModel.HostSound.Stop(Heard);
         lock (s_lock)
         {
+            s_file?.Dispose();
+            s_file = null;
             Console.WriteLine("HEARD " + s_heard);
             Console.WriteLine("RESULT " + s_pump);
         }
@@ -142,6 +147,7 @@ static class HostSoundCheck
         lock (s_lock)
         {
             s_calls++;
+            s_file?.Write(data);
             int frames = data.Length / size;
             if (frames > s_longest) s_longest = frames;
             for (int i = 0; i < frames; i++)
