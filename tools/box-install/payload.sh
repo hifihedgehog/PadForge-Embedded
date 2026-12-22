@@ -130,10 +130,12 @@ git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
 # The box's layer over SDL with its readers, and the fork's protocol sources
 # they are built around. Three of the headers are included from the folder
 # above their reader's or beside it, as in the fork.
-for f in sdlbox.c sdlbox.h icade.c usio.c gip.c guncon.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c ble.c; do
+for f in sdlbox.c sdlbox.h icade.c usio.c gip.c guncon.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c ble.c \
+    riftdk1.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
 for f in windows/SDL_icade_proto.{c,h} hidapi/SDL_hidapi_{usio,guncon,konami_p3io,konami_p4io,ergodex,chmfp,tacx,trackir}_proto.{c,h} \
+    hidapi/SDL_hidapi_riftdk1_{proto,fusion}.{c,h} \
     dji/SDL_dji_{duml,remote_proto,tcp_proto}.{c,h} SDL_{iforce,train}_proto.{c,h} usb_ids.h \
     $(git -C "$sdl" ls-tree --name-only "$sdlc:src/joystick/serial" | sed 's|^|serial/|'); do
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
@@ -153,12 +155,6 @@ git -C "$sdl" "${aslf[@]}" archive "$sdlc:src/joystick" SDL_sysjoystick.h SDL_jo
     windows/SDL_blegattjoystick.c windows/SDL_ble_switch2joystick.c windows/SDL_ble_gatt.h windows/SDL_forkdetect.c \
     windows/SDL_forkdetect.h | tar -xf - -C "$p/src/sdlble/joystick"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
-# The reader of the Rift DK1's head tracker, with the fork's protocol and
-# fusion sources.
-git -C "$repo" show "HEAD:tools/box/sdlbox/riftdk1.c" > "$p/src/sdlbox/riftdk1.c"
-for f in proto.c proto.h fusion.c fusion.h; do
-    git -C "$sdl" show "$sdlc:src/joystick/hidapi/SDL_hidapi_riftdk1_$f" > "$p/src/sdlbox/SDL_hidapi_riftdk1_$f"
-done
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
 done

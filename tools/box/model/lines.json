@@ -7554,6 +7554,20 @@
     "parts": [
       {
         "first": 1,
+        "last": 73
+      },
+      {
+        "text": "            // 74-113: the SetupAPI walk, which finds no HID interface on the\n            // box. The box lists the vendor collections of its hidraw nodes\n            // (shims/BoxVendorHid.cs).\n            return BoxVendorHid.Enumerate();"
+      },
+      {
+        "first": 114,
+        "last": 268
+      },
+      {
+        "text": "            // 269: the collection's own length. A node's read takes the\n            // longest report of all its collections (shims/BoxVendorHid.cs).\n            var own = BoxVendorHid.ReportsOf(Collection, out int len);"
+      },
+      {
+        "first": 270,
         "last": 295
       },
       {
@@ -7561,14 +7575,31 @@
       },
       {
         "first": 297,
+        "last": 308
+      },
+      {
+        "text": "                        // 309: a node also gives the other collections' reports, and\n                        // each at the longest one's length. A reader gets its own, at\n                        // their length, as Windows gives them.\n                        if (bytes == 0 || own?.Contains(report[0]) == false) continue;\n                        bytes = Math.Min(bytes, Math.Max(Collection.InputReportLength, (ushort)1));"
+      },
+      {
+        "first": 310,
         "last": 369
       }
     ],
     "check": {
       "7": "namespace PadForge.Common.Input",
+      "72": "internal static List<VendorHidCollection> Enumerate()",
+      "73": "{",
+      "113": "return result;",
+      "114": "}",
+      "268": "{",
+      "269": "int len = Math.Max(Collection.InputReportLength, (ushort)1);",
+      "270": "var report = new byte[len];",
       "287": "if (!SonyHeadsetHid.ReadFile(_handle, reportPin.AddrOfPinnedObject(),",
       "296": "if (_readEvent.WaitOne(100)) break;",
       "303": "if (!SonyHeadsetHid.GetOverlappedResult(_handle, overlappedPtr, out bytes, false))",
+      "308": "ioPending = false;",
+      "309": "if (bytes == 0) continue;",
+      "310": "Interlocked.Increment(ref _reports);",
       "369": "}"
     },
     "prefix": "",
@@ -11012,6 +11043,32 @@
     "check": {
       "1745": "private string FindWinUsbDs3() => FindInterfacePath(DS3_WINUSB_IF, PidPathToken);",
       "1836": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DirectBackends.cs",
+    "source": "PadForge.App/Common/Input/Peripherals/DirectBackends.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 60
+      },
+      {
+        "text": "            // 61: the box finds the mice by their hidraw nodes and writes to\n            // those (shims/BoxTouchSense.cs).\n            Add(backends, OutputFamily.TouchSenseUnit, () => new TouchSenseBackend(null, BoxTouchSense.ChannelOf, BoxTouchSense.Find));"
+      },
+      {
+        "first": 62,
+        "last": 82
+      }
+    ],
+    "check": {
+      "4": "namespace PadForge.Common.Input.Peripherals",
+      "60": "// asks nothing of it.",
+      "61": "Add(backends, OutputFamily.TouchSenseUnit, () => new TouchSenseBackend());",
+      "63": "return backends;",
+      "81": "}"
     },
     "prefix": "",
     "suffix": ""

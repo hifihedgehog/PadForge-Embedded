@@ -24,7 +24,6 @@
 #include <string.h>
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
-#include <time.h>
 #include <unistd.h>
 
 #include "SDL_hidapi_riftdk1_proto.h"
@@ -65,13 +64,6 @@ static uint64_t watch_at;
 static int changed;
 /* 1 while a tracker is open or being tried. Written under the lock. */
 static int busy;
-
-static uint64_t clock_now(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
-}
 
 static int get_feature(void *userdata, uint8_t *data, size_t length)
 {
