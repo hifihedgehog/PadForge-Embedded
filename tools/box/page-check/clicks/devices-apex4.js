@@ -213,6 +213,8 @@
         var heard = B.tap(o.$id, ["StatusTextText"]), seen, t0 = Date.now();
         try {
             await send(d, SEND);
+            // The words of the send before stay until this one starts.
+            await B.waitFor(function () { return stepOf(words(d, ".fs-status")) > 0; }, 8000, "the start of " + what);
             await B.waitFor(function () { return words(d, ".fs-status") === DONE; }, 90000, "the end of " + what);
         } catch (err) {
             throw new Error(String(err && err.message || err) + ", the status line holds " + status(d));
@@ -221,8 +223,10 @@
         }
         var order = seen.filter(function (t) { return t !== DONE; }).map(stepOf);
         check(order.every(function (n, i) { return n >= 0 && (i === 0 || n >= order[i - 1]); }), "the steps of " + what + " came out of PadForge's order");
-        check([1, 2, 3, 5].every(function (n) { return order.indexOf(n) >= 0; }), "a step of " + what + " was not heard");
-        out.notes.push(what + " took " + ((Date.now() - t0) / 1000).toFixed(1) + " s, " + seen.length + " status lines");
+        // A step shorter than the box's flush can pass unheard.
+        check([1, 3].every(function (n) { return order.indexOf(n) >= 0; }), "a long step of " + what + " was not heard");
+        out.notes.push(what + " took " + ((Date.now() - t0) / 1000).toFixed(1) + " s, " + seen.length + " status lines, steps "
+            + order.filter(function (n, i) { return i === 0 || n !== order[i - 1]; }).join(" "));
         await B.waitFor(function () { return foot(d)[0].textContent === CLOSE; }, 4000, "Close after " + what);
         var fr = await B.fresh();
         check(fr.get(o.$id, "StatusTextText") === DONE && fr.get(o.$id, "CloseButtonContent") === CLOSE && fr.get(o.$id, "SendProgressValue") === 1,
@@ -238,7 +242,7 @@
         check(words(d, ".fs-status") === "" && foot(d)[0].textContent === CLOSE, "Cancel on the question started a send");
         await whole(d, o, "the PNG");
         // A pad that left keeps its session for 3 s (FlydigiApexService.cs
-        // 45), so Send can read on for the pad that is on its way back.
+        // 39), so Send can read on for the pad that is on its way back.
         await B.sleep(8000);
         await B.waitFor(function () { return dlg() === o && o.SendButtonIsEnabled === true && foot(d)[1].disabled === false; }, 30000,
             "Send again, once the pad is back in DInput mode");
