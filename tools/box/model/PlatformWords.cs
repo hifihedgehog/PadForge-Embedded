@@ -52,6 +52,26 @@ internal static class PlatformWords
         // 1598, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
         // lists the port anew (BlissBox.cs).
         "BlissBoxPlayer_Message",
+        // A snapshot's words on the Settings page, which name the system a
+        // snapshot takes (Strings.resx 1334 and 1358): on the box it is
+        // Linux. The rumble tones' playback device, whose System Default is
+        // the system's own (5305): on the box it is ALSA's default card.
+        // And what the Steam logon sends (4938): SteamKit sends Linux's
+        // version and hashes Linux's machine ID, the adapters' addresses and
+        // the root partition's ID there (HardwareUtils.cs 166-226).
+        "Settings_SaveSnapshot_Hint", "Settings_DiagnosticsSnapshotTooltip",
+        "Pad_RumbleAudio_OutputDevice_Tooltip", "Settings_CommunityConfigsDesc",
+    };
+
+    /// <summary>Windows as PadForge's translations write it: the name itself,
+    /// and the spellings of the Persian, Central Kurdish and Telugu texts
+    /// that write it in their own script.</summary>
+    static readonly string[] s_windows =
+    {
+        "Windows",
+        "\u0648\u06cc\u0646\u062f\u0648\u0632",
+        "\u0648\u06cc\u0646\u062f\u06c6\u0632",
+        "\u0c35\u0c3f\u0c02\u0c21\u0c4b\u0c38\u0c4d",
     };
 
     /// <summary>The Polling Rate group's words with this PC left out: the
@@ -230,10 +250,18 @@ internal static class PlatformWords
     /// <summary>A key's words in the picked language: the box's own where it
     /// has them (BoxWord), Linux in Windows' place for the keys that name
     /// it, or null for any other key.</summary>
-    internal static string Of(string key) => BoxWord(key, CultureInfo.CurrentUICulture)
-        ?? (s_keys.Contains(key)
-            ? Strings.ResourceManager.GetString(key, CultureInfo.CurrentUICulture)?.Replace("Windows", "Linux", StringComparison.Ordinal)
-            : null);
+    internal static string Of(string key) => Of(key, CultureInfo.CurrentUICulture);
+
+    /// <summary>The same for <paramref name="culture"/>, which the page's
+    /// word script asks for (PageWords.cs).</summary>
+    internal static string Of(string key, CultureInfo culture)
+    {
+        string own = BoxWord(key, culture);
+        if (own != null || !s_keys.Contains(key)) return own;
+        own = Strings.ResourceManager.GetString(key, culture);
+        foreach (string windows in s_windows) own = own?.Replace(windows, "Linux", StringComparison.Ordinal);
+        return own;
+    }
 
     /// <summary>The box's words for a key in
     /// <paramref name="culture"/>: in English, in each language words/ has a

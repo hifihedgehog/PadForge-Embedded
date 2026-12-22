@@ -1,0 +1,98 @@
+"""check.py PADFORGE [TAG...]: holds the box's translated words to its own table.
+
+PADFORGE is PadForge's source tree. Each file here holds the box's words in
+one of PadForge's languages, by the language's culture name, and stands beside
+the English of s_boxWords in ../PlatformWords.cs. Checked for each language
+PadForge has a file for:
+- a key the box words and the language's own file translates is there, and so
+  is a key PadForge has no text for, such as the setup page's (a key PadForge
+  leaves in English there may be left out, and then reads the box's English),
+- no other key is there,
+- the placeholders are the English ones, as often,
+- a text names Windows only where the English does, and is not empty,
+- the file is written as json.dumps(d, indent=2, ensure_ascii=True) and a
+  line end, in the table's order.
+Prints one line per fault and exits 1 if there is any.
+"""
+import collections
+import json
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+
+def text_of(literal):
+    return re.sub(r"\\(u[0-9a-fA-F]{4}|.)",
+                  lambda m: chr(int(m[1][1:], 16)) if m[1][0] == "u" and len(m[1]) == 5 else {"n": "\n", "t": "\t"}.get(m[1], m[1]),
+                  literal)
+
+
+def table():
+    """s_boxWords, in its order: each entry's literals joined."""
+    source = open(os.path.join(HERE, "..", "PlatformWords.cs"), encoding="utf-8").read()
+    body = source.split("s_boxWords = new(StringComparer.Ordinal)", 1)[1].split("\n    };", 1)[0]
+    body = "\n".join(line for line in body.split("\n") if not line.lstrip().startswith("//"))
+    words = {}
+    for entry in re.split(r'\n\s*\[(?=")', body)[1:]:
+        key, value = entry.split("]", 1)
+        words[text_of(key.strip()[1:-1])] = "".join(text_of(t) for t in TOKEN.findall(value))
+    return words
+
+
+def strings(path):
+    return {d.get("name"): d.find("value").text or "" for d in ET.parse(path).getroot().iter("data")}
+
+
+def holes(text):
+    return collections.Counter(re.findall(r"\{\d+(?::[^}]*)?\}", text))
+
+
+def main():
+    root = os.path.join(sys.argv[1], "PadForge.App", "Resources", "Strings")
+    english, box = strings(os.path.join(root, "Strings.resx")), table()
+    tags = sys.argv[2:] or sorted(f[8:-5] for f in os.listdir(root) if re.fullmatch(r"Strings\..+\.resx", f))
+    faults = files = 0
+
+    def fault(tag, key, why):
+        nonlocal faults
+        faults += 1
+        print(tag, key, why)
+
+    for tag in tags:
+        path = os.path.join(HERE, tag + ".json")
+        own = strings(os.path.join(root, "Strings." + tag + ".resx"))
+        need = [k for k in box if k not in english or own.get(k, english[k]) != english[k]]
+        if tag.split("-")[0] == "en":
+            continue
+        if not os.path.exists(path):
+            if need:
+                fault(tag, "-", "has no file, and %d keys need one" % len(need))
+            continue
+        files += 1
+        raw = open(path, "rb").read()
+        words = json.loads(raw)
+        for key in need:
+            if key not in words:
+                fault(tag, key, "is missing")
+        for key, value in words.items():
+            if key not in box:
+                fault(tag, key, "is not one of the box's keys")
+            elif not isinstance(value, str) or value != value.strip() or not value:
+                fault(tag, key, "is empty, or has a space at an end")
+            elif holes(value) != holes(box[key]):
+                fault(tag, key, "has the placeholders %s, not %s" % (sorted(holes(value).elements()), sorted(holes(box[key]).elements())))
+            elif "Windows" in value and "Windows" not in box[key]:
+                fault(tag, key, "names Windows")
+        order = {k: words[k] for k in box if k in words}
+        if raw != (json.dumps(order, indent=2, ensure_ascii=True) + "\n").encode() and not set(words) - set(box):
+            fault(tag, "-", "is not in the table's order or form")
+    print("%d keys, %d files, %d faults" % (len(box), files, faults))
+    return 1 if faults else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

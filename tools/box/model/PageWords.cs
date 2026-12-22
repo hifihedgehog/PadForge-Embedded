@@ -62,8 +62,8 @@ static class PageWords
             {
                 if (e.Key is not string key || e.Value is not string text) continue;
                 // The box's words for a key stand in for the language's
-                // own where the box has them (PlatformWords.BoxWord).
-                string own = PlatformWords.BoxWord(key, ui) ?? rm.GetString(key, ui);
+                // own where the box has them (PlatformWords.Of).
+                string own = PlatformWords.Of(key, ui) ?? rm.GetString(key, ui);
                 if (own != null && own != text) words[key] = new[] { Mark(text), own };
             }
         }
