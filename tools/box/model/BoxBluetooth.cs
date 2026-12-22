@@ -606,7 +606,7 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
             {
                 try
                 {
-                    await _bus.CallMethodAsync(Call(d.Path, DeviceIface, "Pair"));
+                    await PairCallAsync(d);
                 }
                 catch (DBusErrorReplyException e) when (e.ErrorName == "org.bluez.Error.AlreadyExists")
                 {
@@ -622,6 +622,11 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
             d.Problem = Word(e.ErrorName);
             BoxCore.Line("bluetooth: " + (d.IsPaired ? "connect" : "pairing") + " failed, " + e.ErrorName);
         }
+        catch (TimeoutException)
+        {
+            // BlueZ's name for it (src/device.c 3235-3238 at 5.82).
+            d.Problem = "AuthenticationTimeout";
+        }
         catch (Exception e)
         {
             d.Problem = "Failed";
@@ -630,6 +635,57 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         finally
         {
             d.State = "";
+        }
+    }
+
+    // A pairing that moves gives a sign sooner: a link has 20 s to come up
+    // (HCI_LE_CONN_TIMEOUT and HCI_ACL_CONN_TIMEOUT, Linux 7.2-rc2,
+    // include/net/bluetooth/hci.h 487-488) and a Low Energy pairing 30 s for
+    // each step (SMP_TIMEOUT, net/bluetooth/smp.c 55).
+    const int PairQuietMs = 35_000, CancelWaitMs = 5_000;
+
+    /// <summary>Device1's Pair, which BlueZ answers when the pairing has
+    /// ended. The kernel can leave one open for good, and BlueZ then gives it
+    /// up after two minutes (src/adapter.c 80 and 8496-8503 at 5.82). Here it
+    /// ends once <see cref="PairQuietMs"/> have gone by with no answer, no
+    /// link that came or went and no request of the device open on the page.
+    /// The box then cancels it, as the pairing script in BlueZ's test folder
+    /// does after a minute, so another press starts anew.</summary>
+    async Task PairCallAsync(BluetoothDevice d)
+    {
+        var pair = _bus.CallMethodAsync(Call(d.Path, DeviceIface, "Pair"));
+        bool linked = d.IsConnected;
+        long since = Environment.TickCount64;
+        while (await Task.WhenAny(pair, Task.Delay(500)) != pair)
+        {
+            if (d.IsConnected != linked || _root.Prompt?.DevicePath == d.Path)
+            {
+                linked = d.IsConnected;
+                since = Environment.TickCount64;
+            }
+            if (Environment.TickCount64 - since < PairQuietMs) continue;
+            BoxCore.Line("bluetooth: pairing got no answer in " + PairQuietMs / 1000 + " s, canceled");
+            // BlueZ answers the pairing as it takes the cancel
+            // (src/device.c 3261-3281), and a BlueZ that hangs answers
+            // neither.
+            _ = LetGoAsync(pair);
+            _ = LetGoAsync(_bus.CallMethodAsync(Call(d.Path, DeviceIface, "CancelPairing")));
+            await Task.WhenAny(pair, Task.Delay(CancelWaitMs));
+            if (!pair.IsCompletedSuccessfully) throw new TimeoutException();
+        }
+        await pair;
+    }
+
+    /// <summary>Takes a call's error where nobody waits for its
+    /// answer.</summary>
+    static async Task LetGoAsync(Task call)
+    {
+        try
+        {
+            await call;
+        }
+        catch (Exception)
+        {
         }
     }
 
