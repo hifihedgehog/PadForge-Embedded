@@ -469,13 +469,16 @@ static partial class CrossCheck
         }
 
         // One pixel on a canvas of any size.
+        static byte[] Frame(ushort width, ushort height) =>
+            [0x2C, 0, 0, 0, 0, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0, 2, 2, 0x44, 1, 0];
         static byte[] Gif(ushort width, ushort height) =>
         [
             .. "GIF89a"u8, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0x80, 0, 0, 0, 0, 0, 255, 255, 255,
-            0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3B,
+            .. Frame(1, 1), 0x3B,
         ];
         Costs("a GIF", Gif(1, 1), "1x1 000000FF");
         Costs("a GIF whose canvas is too large is no picture", Gif(65535, 65535), "none");
+        Costs("one whose second frame is too large keeps to its canvas", [.. Gif(1, 1)[..^1], .. Frame(65535, 65535), 0x3B], "1x1 000000FF");
 
         // A TIFF of one directory. The data stands behind the header.
         static byte[] Tiff(byte[] data, int entries, Func<int, (int Tag, int Kind, uint Count, uint Value)> entry)
@@ -518,6 +521,16 @@ static partial class CrossCheck
         for (int i = 0; i < strips; i++) BitConverter.TryWriteBytes(starts.AsSpan(100 + 4 * i), 8);
         Costs("a TIFF of many strips without lengths", Of(starts, (256, 4, 1, 1), (257, 4, 1, strips), (258, 3, 1, 8), (259, 3, 1, 8), (262, 3, 1, 1),
             (278, 4, 1, 1), (273, 4, strips, 108)), "1x20000 " + string.Concat(Enumerable.Repeat("000000FF", 7))[..52]);
+
+        // The same with PackBits, whose code 0x80 stands for nothing.
+        var idle = new byte[large];
+        Array.Fill(idle, (byte)0x80);
+        for (int i = 0; i < strips; i++) BitConverter.TryWriteBytes(idle.AsSpan(4 * i), 8 + 4 * strips);
+        Costs("a TIFF of strips that hold nothing is no picture", Of(idle, (256, 4, 1, 1), (257, 4, 1, strips), (258, 3, 1, 8), (259, 3, 1, 32773), (262, 3, 1, 1),
+            (278, 4, 1, 1), (273, 4, strips, 8)), "none");
+        (idle[^2], idle[^1]) = (0, 0);
+        Costs("nor is one whose strips begin after a long nothing", Of(idle, (256, 4, 1, 1), (257, 4, 1, strips), (258, 3, 1, 8), (259, 3, 1, 32773), (262, 3, 1, 1),
+            (278, 4, 1, 1), (273, 4, strips, 8)), "none");
     }
 
     static DateTime s_written = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);

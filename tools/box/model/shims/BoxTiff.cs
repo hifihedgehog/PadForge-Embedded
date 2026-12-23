@@ -164,7 +164,10 @@ namespace BoxModel
                     for (int p = 0; p < planes; p++)
                     {
                         long n = p * across * down + by * across + bx;
-                        block[p] = Unpack(page.Packing, new ArraySegment<byte>(file, (int)page.Starts[n], (int)page.Lengths[n]), checked(row * high));
+                        // No packer needs twice the bytes it was given. A
+                        // block that goes on holds nothing more.
+                        int length = checked(row * high), packed = (int)Math.Min(page.Lengths[n], 2L * length + 1024);
+                        block[p] = Unpack(page.Packing, new ArraySegment<byte>(file, (int)page.Starts[n], packed), length);
                         if (page.Differences) Add(file, block[p], row, high, each, page.Bits);
                     }
                     for (int y = 0; y < high; y++)
