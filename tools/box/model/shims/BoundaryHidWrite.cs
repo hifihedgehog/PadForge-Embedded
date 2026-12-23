@@ -7,7 +7,7 @@
 // RawHidOutput.cs's kernel32 and hid.dll imports are methods of the same
 // names on the box (model/lines.json), which open a hidraw node, write to
 // it, send it feature reports and close it through OpenHandle, WriteHandle,
-// SetFeature and CloseHandle here.
+// WaitWrite, WriteResult, SetFeature and CloseHandle here.
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
@@ -57,7 +57,9 @@ namespace PadForge.Common.Input
     /// (drivers/hid/hidraw.c 113-180, drivers/hid/usbhid/hid-core.c
     /// usbhid_output_report). It waits up to USB_CTRL_SET_TIMEOUT, 5000 ms
     /// (include/linux/usb.h), for the transfer. PadForge's Windows write
-    /// gives up after 1000 ms (PlayStationEffectWriter.cs 391).</para>
+    /// gives up after 1000 ms (PlayStationEffectWriter.cs 391).
+    /// <see cref="Write"/> takes the kernel's time, and RawHidOutput's writes
+    /// end when PadForge gives up on them (<see cref="Held"/>).</para>
     ///
     /// <para>A failure is printed once for each path, step and error
     /// number.</para></summary>
@@ -90,12 +92,15 @@ namespace PadForge.Common.Input
         [DllImport("libc")]
         static extern int close(int fd);
 
-        // include/uapi/asm-generic/errno-base.h 13, 17, 23, 26 and 36.
+        // include/uapi/asm-generic/errno-base.h 13, 17, 20, 23, 26 and 36,
+        // and errno.h 93.
         const int EBADF = 9;
         const int EACCES = 13;
+        const int EBUSY = 16;
         const int ENODEV = 19;
         const int EINVAL = 22;
         const int EPIPE = 32;
+        const int ETIMEDOUT = 110;
 
         /// <summary>HIDIOCSFEATURE(len), _IOC(_IOC_WRITE|_IOC_READ, 'H',
         /// 0x06, len) (include/uapi/linux/hidraw.h 40): direction 3 << 30,
@@ -107,14 +112,11 @@ namespace PadForge.Common.Input
 
         static readonly HashSet<(string Path, string Step, int Error)> s_said = new();
 
-        /// <summary>A node RawHidOutput holds open: the path it was opened
-        /// by, and the length its reports go out at, 0 for the length the
-        /// caller built (<see cref="ReportLengthOf"/>).</summary>
-        readonly record struct Held(string Path, int ReportLength);
-
-        /// <summary>The nodes RawHidOutput holds open, by file
-        /// descriptor.</summary>
-        static readonly ConcurrentDictionary<int, Held> s_handles = new();
+        /// <summary>The nodes RawHidOutput holds open, by handle. A handle is
+        /// a number of its own and never comes again, so one that was closed
+        /// names no node opened later.</summary>
+        static readonly ConcurrentDictionary<nint, Held> s_handles = new();
+        static long s_lastHandle;
 
         // include/uapi/linux/input.h 256, 258 and 269.
         internal const int BUS_USB = 0x03;
@@ -332,20 +334,12 @@ namespace PadForge.Common.Input
         /// refused with EACCES is asked again 1 ms later, 50 times in all,
         /// since udev may still be setting the node's permissions (1198-1207),
         /// and then the size is asked (1213-1219). The file descriptor, or -1
-        /// when either step fails. An input event node's path opens the
-        /// hidraw node of the same HID device (<see cref="HidrawOf"/>), and a
-        /// path that is neither fails first, with ENODEV and unopened (see
-        /// the class's notes).</summary>
-        static int Open(string path)
+        /// when either step fails, with the step and its errno.</summary>
+        static int Open(string node, out string step, out int error)
         {
-            string node = IsHidrawPath(path) ? path : HidrawOf(path);
-            if (node == null)
-            {
-                Fail(path, "hidraw path", ENODEV);
-                Marshal.SetLastPInvokeError(ENODEV);
-                return -1;
-            }
-            int fd = -1, error = 0;
+            step = "open";
+            error = 0;
+            int fd = -1;
             for (int attempt = 1; attempt <= 50; attempt++)
             {
                 fd = open(node, O_RDWR | O_CLOEXEC);
@@ -354,18 +348,30 @@ namespace PadForge.Common.Input
                 if (error != EACCES) break;
                 Thread.Sleep(1);
             }
-            if (fd < 0)
-            {
-                Fail(path, "open", error);
-                return -1;
-            }
+            if (fd < 0) return -1;
+            error = 0;
+            step = "descriptor size";
             if (ioctl(fd, HIDIOCGRDESCSIZE, out _) < 0)
             {
-                Fail(path, "descriptor size", Marshal.GetLastPInvokeError());
+                error = Marshal.GetLastPInvokeError();
                 close(fd);
                 return -1;
             }
             return fd;
+        }
+
+        /// <summary>The hidraw node a path opens: a hidraw node's own, or for
+        /// an input event node's the one of the same HID device
+        /// (<see cref="HidrawOf"/>). A path that is neither fails here, with
+        /// ENODEV and unopened (see the class's notes), and gives
+        /// null.</summary>
+        static string NodeOf(string path)
+        {
+            string node = IsHidrawPath(path) ? path : HidrawOf(path);
+            if (node != null) return node;
+            Fail(path, "hidraw path", ENODEV);
+            Marshal.SetLastPInvokeError(ENODEV);
+            return null;
         }
 
         /// <summary>Writes <paramref name="report"/>, its report ID first, to
@@ -376,8 +382,10 @@ namespace PadForge.Common.Input
         internal static bool Write(string path, byte[] report)
         {
             if (string.IsNullOrEmpty(path) || report == null || report.Length == 0) return false;
-            int fd = Open(path);
-            if (fd < 0) return false;
+            string node = NodeOf(path);
+            if (node == null) return false;
+            int fd = Open(node, out string step, out int error);
+            if (fd < 0) return Fail(path, step, error);
             try
             {
                 if (write(fd, report, report.Length) < 0) return Fail(path, "write", Marshal.GetLastPInvokeError());
@@ -469,10 +477,298 @@ namespace PadForge.Common.Input
             return product is 0xB66E or 0xB66F or 0xB66D ? s_openT300rs : s_openT248;
         }
 
+        /// <summary>How long the caller of <see cref="OpenHandle"/> waits for
+        /// a node to open, and for a wheel's opening reports with it: the time
+        /// PadForge gives a write (RawHidOutput.cs 165).</summary>
+        const uint OpenLimitMs = 1000;
+
+        /// <summary>One node RawHidOutput holds open, and every call on it
+        /// that can wait in the kernel, which a thread of this file makes
+        /// (<see cref="Writers"/>), so PadForge's thread waits no longer than
+        /// it means to.
+        ///
+        /// <para>On Windows PadForge writes with an OVERLAPPED, waits up to a
+        /// second and takes the write back with CancelIo (RawHidOutput.cs
+        /// 165-196). A hidraw write has no such form. hidraw_write sends the
+        /// report before it returns (drivers/hid/hidraw.c 170-181), usbhid
+        /// waits for the transfer up to USB_CTRL_SET_TIMEOUT, 5000 ms
+        /// (drivers/hid/usbhid/hid-core.c 958-960), and no signal ends that
+        /// wait (drivers/usb/core/message.c 66-72). hidraw holds one lock for
+        /// all of its nodes meanwhile, which opening and closing any of them
+        /// needs for itself (hidraw.c 174, 294 and 372). So the open, the
+        /// opening reports, each write and the close are all made on the
+        /// thread.</para>
+        ///
+        /// <para>The thread alone closes the descriptor, after its last call
+        /// has returned, so the kernel cannot give the number to another
+        /// device while a report may still go out on it. A report whose
+        /// handle is closed before the thread began to write it is dropped.
+        /// One that is in the kernel by then cannot be taken back, and goes
+        /// out if the device answers again within the kernel's 5 s. Until it
+        /// has ended the node is in <see cref="s_stuck"/> and is not opened
+        /// again, so nothing passes it and PadForge's thread is not held a
+        /// second time.</para></summary>
+        sealed class Held
+        {
+            readonly object _gate = new();
+            int _fd = -1;
+            string _step;
+            byte[] _report = Array.Empty<byte>();
+            int _reportLength;
+            int _length;
+            int _writes;
+            bool _asked;     // a report waits for the thread
+            bool _calling;   // the thread is in the open or in a write
+            bool _ended;     // the open or the last write has returned
+            bool _late;      // the caller gave up on it before it did
+            bool _closed;    // the caller is done with the node
+            nint _sent;
+            int _error;
+
+            internal Held(string path, string node)
+            {
+                Path = path;
+                Node = node;
+                _calling = true;
+            }
+
+            /// <summary>The path the node was opened by.</summary>
+            internal string Path { get; }
+
+            /// <summary>The hidraw node behind it.</summary>
+            internal string Node { get; }
+
+            internal int Descriptor => _fd;
+
+            /// <summary>The thread's part: opens the node, writes each report
+            /// it is given and closes the node once the caller is done with
+            /// it. It makes the calls and notes how they ended, and the
+            /// caller prints a failure.</summary>
+            internal void Run()
+            {
+                int fd = OpenNode(out int error);
+                nint sent = fd;
+                while (Next(sent, error))
+                {
+                    sent = write(fd, _report, _length);
+                    error = sent < 0 ? Marshal.GetLastPInvokeError() : 0;
+                }
+                if (fd >= 0) close(fd);
+            }
+
+            /// <summary>Notes how the thread's call ended and waits for a
+            /// report to write. False once the caller is done with the node,
+            /// or when it did not open.</summary>
+            bool Next(nint sent, int error)
+            {
+                lock (_gate)
+                {
+                    _sent = sent;
+                    _error = error;
+                    _calling = false;
+                    _ended = true;
+                    lock (s_stuck) s_stuck.Remove(this);
+                    Monitor.PulseAll(_gate);
+                    if (_fd < 0) return false;
+                    while (!_asked && !_closed) Monitor.Wait(_gate);
+                    if (_closed) return false;
+                    _asked = false;
+                    _calling = true;
+                    return true;
+                }
+            }
+
+            /// <summary>Opens the node and sends a wheel its opening reports
+            /// (<see cref="OpeningOf"/>), each at the wheel's length, and no
+            /// further one once the caller is done with the node. The
+            /// descriptor, or -1 with the errno.</summary>
+            int OpenNode(out int error)
+            {
+                int fd = Open(Node, out string step, out error);
+                if (fd >= 0)
+                {
+                    step = "opening report";
+                    var info = new byte[8];
+                    ushort vendor = 0, product = 0;
+                    if (ioctl(fd, HIDIOCGRAWINFO, info) >= 0)
+                    {
+                        vendor = BitConverter.ToUInt16(info, 4);
+                        product = BitConverter.ToUInt16(info, 6);
+                    }
+                    _reportLength = ReportLengthOf(vendor, product);
+                    foreach (byte[] report in OpeningOf(vendor, product) ?? Array.Empty<byte[]>())
+                    {
+                        byte[] sized = report;
+                        if (sized.Length < _reportLength) Array.Resize(ref sized, _reportLength);
+                        lock (_gate) error = _closed ? ETIMEDOUT : 0;
+                        if (error == 0 && write(fd, sized, sized.Length) < 0) error = Marshal.GetLastPInvokeError();
+                        if (error == 0) continue;
+                        close(fd);
+                        fd = -1;
+                        break;
+                    }
+                }
+                lock (_gate)
+                {
+                    _fd = fd;
+                    _step = step;
+                }
+                return fd;
+            }
+
+            /// <summary>Gives the thread a copy of a report, filled up with
+            /// zeroes or cut to the wheel's length. False while it has
+            /// one.</summary>
+            internal bool Ask(ReadOnlySpan<byte> report)
+            {
+                lock (_gate)
+                {
+                    if (_closed || _asked || _calling) return false;
+                    _length = _reportLength > 0 ? _reportLength : report.Length;
+                    if (_report.Length < _length) _report = new byte[_length];
+                    report = report.Slice(0, Math.Min(report.Length, _length));
+                    report.CopyTo(_report);
+                    _report.AsSpan(report.Length, _length - report.Length).Clear();
+                    _writes++;
+                    _asked = true;
+                    _ended = false;
+                    _late = false;
+                    Monitor.PulseAll(_gate);
+                    return true;
+                }
+            }
+
+            /// <summary>Waits up to <paramref name="ms"/> for the open or the
+            /// write to end. False once the time is up, and from then on it
+            /// has failed for the caller, however it ends. A report the thread
+            /// has not begun to write is dropped, and a call that is in the
+            /// kernel keeps the node in <see cref="s_stuck"/> until it
+            /// returns. <paramref name="again"/> says that the report may
+            /// still go out and that the caller will open the node and send it
+            /// again: RawHidOutput.Write does so when a handle it kept fails,
+            /// one that has written before, and not when a new one does
+            /// (68-112).</summary>
+            internal bool Wait(uint ms, out bool again)
+            {
+                again = false;
+                long until = Environment.TickCount64 + ms;
+                lock (_gate)
+                {
+                    while (!_ended)
+                    {
+                        long left = until - Environment.TickCount64;
+                        if (left > 0)
+                        {
+                            Monitor.Wait(_gate, (int)Math.Min(left, int.MaxValue));
+                            continue;
+                        }
+                        _late = true;
+                        _asked = false;
+                        if (!_calling) return false;
+                        lock (s_stuck) s_stuck.Add(this);
+                        again = _writes > 1;
+                        return false;
+                    }
+                    return true;
+                }
+            }
+
+            /// <summary>How the open or the last write ended for the caller: 0
+            /// and what the call answered, or its errno, ETIMEDOUT when
+            /// <see cref="Wait"/> gave up on it.</summary>
+            internal int Result(out nint sent, out string step)
+            {
+                lock (_gate)
+                {
+                    sent = _sent;
+                    step = _writes > 0 ? "write" : _step ?? "open";
+                    return _late ? ETIMEDOUT : _error;
+                }
+            }
+
+            /// <summary>The caller is done with the node. The thread closes it
+            /// once it is out of the kernel, so this never waits.</summary>
+            internal void Close()
+            {
+                lock (_gate)
+                {
+                    _closed = true;
+                    _asked = false;
+                    Monitor.PulseAll(_gate);
+                }
+            }
+        }
+
+        /// <summary>The nodes whose open or write was given up while the
+        /// kernel has it still.</summary>
+        static readonly HashSet<Held> s_stuck = new();
+
+        static bool Stuck(string node)
+        {
+            lock (s_stuck)
+            {
+                foreach (Held held in s_stuck)
+                    if (held.Node == node) return true;
+                return false;
+            }
+        }
+
+        /// <summary>The threads that serve the open nodes, one node each from
+        /// its open to its close. A thread waits a while for another node
+        /// after that, since the DualSense relay opens and closes one for
+        /// each report (RawHidOutput.WriteOnce).</summary>
+        static class Writers
+        {
+            const int IdleMs = 10000;
+            static readonly Queue<Held> s_waiting = new();
+            static int s_free;
+
+            internal static void Serve(Held held)
+            {
+                lock (s_waiting)
+                {
+                    s_waiting.Enqueue(held);
+                    if (s_free >= s_waiting.Count)
+                    {
+                        Monitor.Pulse(s_waiting);
+                        return;
+                    }
+                }
+                new Thread(Work) { IsBackground = true, Name = "HID writer" }.Start();
+            }
+
+            static void Work()
+            {
+                for (;;)
+                {
+                    Held held;
+                    lock (s_waiting)
+                    {
+                        s_free++;
+                        bool time = true;
+                        while (s_waiting.Count == 0 && time) time = Monitor.Wait(s_waiting, IdleMs);
+                        s_free--;
+                        if (s_waiting.Count == 0) return;
+                        held = s_waiting.Dequeue();
+                    }
+                    held.Run();
+                }
+            }
+        }
+
+        /// <summary>The open node whose report this thread has given up or
+        /// waits for, between WriteFile and GetOverlappedResult, which
+        /// WriteOnHandle calls on one thread (RawHidOutput.cs 177-193).</summary>
+        [ThreadStatic] static Held t_write;
+
+        /// <summary>The node whose report this thread gave up on a handle
+        /// PadForge had kept, until the thread opens a node again.</summary>
+        [ThreadStatic] static string t_again;
+
         /// <summary>RawHidOutput's CreateFileW: opens the node at
         /// <paramref name="path"/> as <see cref="Write"/> does, and answers a
-        /// handle that is its file descriptor, or INVALID_HANDLE_VALUE, -1,
-        /// when the open fails or the node is no hidraw node.
+        /// handle, or INVALID_HANDLE_VALUE, -1, when the open fails or the
+        /// node is no hidraw node.
         ///
         /// <para>A Thrustmaster or a Fanatec wheel is opened for force
         /// feedback here, before the first report PadForge writes to it. The
@@ -481,64 +777,95 @@ namespace PadForge.Common.Input
         /// is opened again. An opening report that fails closes the node and
         /// fails the open, and PadForge asks again as it does for a wheel
         /// that is not ready yet
-        /// (InputManager.Step2.UpdateInputStates.cs 1870-1874).</para></summary>
+        /// (InputManager.Step2.UpdateInputStates.cs 1870-1874). So does an
+        /// open that takes longer than <see cref="OpenLimitMs"/>, the opening
+        /// reports counted in.</para>
+        ///
+        /// <para>Two opens are refused at once, with EBUSY. A node whose last
+        /// call was given up stays shut until the kernel lets go of it. And
+        /// the open with which RawHidOutput.Write tries a report again, after
+        /// its kept handle ran out of time (68-102), is refused even when the
+        /// call has just ended: the report may have reached the wheel by
+        /// then, and would go out twice.</para></summary>
         internal static IntPtr OpenHandle(string path)
         {
+            string again = t_again;
+            t_again = null;
             if (string.IsNullOrEmpty(path)) return new IntPtr(-1);
-            int fd = Open(path);
-            if (fd < 0) return new IntPtr(-1);
-            var info = new byte[8];
-            ushort vendor = 0, product = 0;
-            if (ioctl(fd, HIDIOCGRAWINFO, info) >= 0)
+            string node = NodeOf(path);
+            if (node == null) return new IntPtr(-1);
+            if (node == again || Stuck(node))
             {
-                vendor = BitConverter.ToUInt16(info, 4);
-                product = BitConverter.ToUInt16(info, 6);
+                Marshal.SetLastPInvokeError(EBUSY);
+                return new IntPtr(-1);
             }
-            int length = ReportLengthOf(vendor, product);
-            foreach (byte[] report in OpeningOf(vendor, product) ?? Array.Empty<byte[]>())
+            var held = new Held(path, node);
+            Writers.Serve(held);
+            held.Wait(OpenLimitMs, out _);
+            int error = held.Result(out _, out string step);
+            if (error != 0)
             {
-                byte[] sized = report;
-                if (sized.Length < length) Array.Resize(ref sized, length);
-                if (write(fd, sized, sized.Length) >= 0) continue;
-                int error = Marshal.GetLastPInvokeError();
-                Fail(path, "opening report", error);
-                close(fd);
+                held.Close();
+                Fail(path, step, error);
                 Marshal.SetLastPInvokeError(error);
                 return new IntPtr(-1);
             }
-            s_handles[fd] = new Held(path, length);
-            return new IntPtr(fd);
+            nint handle = (nint)Interlocked.Increment(ref s_lastHandle);
+            s_handles[handle] = held;
+            return handle;
         }
 
-        /// <summary>RawHidOutput's WriteFile: writes
+        // Win32's ERROR_IO_PENDING (RawHidOutput.cs 388).
+        const int ERROR_IO_PENDING = 997;
+
+        /// <summary>RawHidOutput's WriteFile: hands the
         /// <paramref name="length"/> bytes at <paramref name="buffer"/>, the
-        /// report ID first, to the node behind <paramref name="handle"/>, as
-        /// hid_write does (1234-1248), and answers the count the kernel took
-        /// in <paramref name="written"/>. The write is done when the call
-        /// returns, so no I/O is ever left pending. A write succeeds whatever
-        /// its count, as hid_write's does (1244-1247) and as WriteOnHandle
-        /// takes any completed write (RawHidOutput.cs 193). On a failure the
-        /// last error is the errno, never ERROR_IO_PENDING, 997, on which
-        /// WriteOnHandle would wait (RawHidOutput.cs 177-181). A report
+        /// report ID first, to the thread that writes to the node behind
+        /// <paramref name="handle"/> as hid_write does (1234-1248). As
+        /// Windows answers an overlapped write that is under way, it is false
+        /// with the last error ERROR_IO_PENDING, on which WriteOnHandle waits
+        /// with <see cref="WaitWrite"/> (RawHidOutput.cs 177-182). The bytes
+        /// are copied, so the caller's buffer is free again at once. A report
         /// shorter than the wheel's reports is filled up with zeroes, and a
         /// longer one is cut (<see cref="ReportLengthOf"/>).</summary>
-        internal static unsafe bool WriteHandle(IntPtr handle, IntPtr buffer, uint length, out uint written)
+        internal static unsafe bool WriteHandle(IntPtr handle, IntPtr buffer, uint length)
+        {
+            if (!s_handles.TryGetValue(handle, out Held held)) return Refuse(EBADF);
+            if (!held.Ask(new ReadOnlySpan<byte>((void*)buffer, (int)length))) return Refuse(EBUSY);
+            t_write = held;
+            return Refuse(ERROR_IO_PENDING);
+        }
+
+        /// <summary>RawHidOutput's WaitForSingleObject, on the write this
+        /// thread began: true once it has ended, and false after
+        /// <paramref name="ms"/>. The write is given up then and there, where
+        /// Windows takes it back in CancelIo (188), so it cannot end well
+        /// between the two calls and be sent again.</summary>
+        internal static bool WaitWrite(uint ms)
+        {
+            Held held = t_write;
+            if (held == null || held.Wait(ms, out bool again)) return true;
+            if (again) t_again = held.Node;
+            return false;
+        }
+
+        /// <summary>RawHidOutput's GetOverlappedResult, on the write this
+        /// thread began: the count the kernel took. A write succeeds whatever
+        /// its count, as hid_write's does (1244-1247) and as WriteOnHandle
+        /// takes any completed write (RawHidOutput.cs 193). A write that
+        /// failed gives its errno as the last error, and one that was given up
+        /// ETIMEDOUT, without waiting for it: the thread has a copy of the
+        /// report, so nothing of the caller's is in use.</summary>
+        internal static bool WriteResult(out uint written)
         {
             written = 0;
-            if (!s_handles.TryGetValue((int)handle, out Held held)) return Refuse(EBADF);
-            nint sent;
-            if (held.ReportLength > 0 && length != (uint)held.ReportLength)
+            Held held = t_write;
+            t_write = null;
+            if (held == null) return Refuse(EBADF);
+            int error = held.Result(out nint sent, out string step);
+            if (error != 0)
             {
-                Span<byte> sized = stackalloc byte[held.ReportLength];
-                sized.Clear();
-                new ReadOnlySpan<byte>((void*)buffer, (int)Math.Min(length, (uint)held.ReportLength)).CopyTo(sized);
-                fixed (byte* first = sized) sent = write((int)handle, (IntPtr)first, sized.Length);
-            }
-            else sent = write((int)handle, buffer, (nint)length);
-            if (sent < 0)
-            {
-                int error = Marshal.GetLastPInvokeError();
-                Fail(held.Path, "write", error);
+                Fail(held.Path, step, error);
                 return Refuse(error);
             }
             written = (uint)sent;
@@ -557,11 +884,11 @@ namespace PadForge.Common.Input
         /// 590).</summary>
         internal static bool SetFeature(IntPtr handle, byte[] report, uint length)
         {
-            if (!s_handles.TryGetValue((int)handle, out Held held)) return Refuse(EBADF);
+            if (!s_handles.TryGetValue(handle, out Held held)) return Refuse(EBADF);
             if (report == null || length > report.Length || length > MaxRequestSize) return Refuse(EINVAL);
             for (int attempt = 1; ; attempt++)
             {
-                if (ioctl((int)handle, HidiocSFeature(length), report) >= 0) return true;
+                if (ioctl(held.Descriptor, HidiocSFeature(length), report) >= 0) return true;
                 int error = Marshal.GetLastPInvokeError();
                 if (error == EPIPE && attempt < 50) continue;
                 Fail(held.Path, "feature report", error);
@@ -570,12 +897,13 @@ namespace PadForge.Common.Input
         }
 
         /// <summary>RawHidOutput's CloseHandle for a node
-        /// <see cref="OpenHandle"/> opened: closes its file descriptor. False
-        /// for any other handle, which this file leaves alone.</summary>
+        /// <see cref="OpenHandle"/> opened. Its thread closes the descriptor
+        /// (<see cref="Held.Close"/>), so a caller never waits here. False for
+        /// any other handle, which this file leaves alone.</summary>
         internal static bool CloseHandle(IntPtr handle)
         {
-            if (!s_handles.TryRemove((int)handle, out _)) return false;
-            close((int)handle);
+            if (!s_handles.TryRemove(handle, out Held held)) return false;
+            held.Close();
             return true;
         }
 
