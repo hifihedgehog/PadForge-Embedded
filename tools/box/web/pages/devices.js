@@ -1352,6 +1352,7 @@
         if (Math.abs(e.clientX - a.x) <= DRAG_DISTANCE && Math.abs(e.clientY - a.y) <= DRAG_DISTANCE) return;
         m.arm = null;
         m.release = null;
+        revealPicked(m);
     }
 
     // DeviceCard_MouseLeave (1186-1198): leaving the row before the drag
