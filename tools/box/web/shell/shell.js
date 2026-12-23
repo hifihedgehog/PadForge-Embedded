@@ -1238,8 +1238,10 @@
     function typeBarChanged() {
         var t = typeBar;
         var r = rootOf(), list = r && r.TypeBar;
-        if (!t || !list || list === t.old) return;
-        t.old = list;
+        // The box answers every page. The first list is this bar's, and one
+        // after it is another page's, for a slot of its own.
+        if (!t || t.filled || !list || list === t.old) return;
+        t.filled = true;
         t.el.textContent = "";
         list.forEach(function (c) {
             var offered = !!(c.available || c.active);
@@ -2285,7 +2287,8 @@
         var d = dialog;
         if (!d || d.kind !== "add") return;
         var r = rootOf(), vm = r && r.AddController;
-        if (!vm || vm === d.old || vm === d.vm) return;
+        // The first is this dialog's. One after it answers another page.
+        if (!vm || d.vm || vm === d.old) return;
         d.vm = vm;
         d.selected = vm.SelectedDevice;
         drawAddController(d, vm);
