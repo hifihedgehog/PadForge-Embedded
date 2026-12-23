@@ -280,16 +280,17 @@ internal sealed partial class ScreenPainter : IDisposable
         var ground = page.Ground == ScreenGround.Full ? _look.Ground : _look.Veil;
         Add(new(0, 0, _width, _height), ground, c => c.DrawColor(ground, SKBlendMode.Src));
         if (page.Keys != null) Keyboard(page);
-        else if (page.Address.Length > 0) First(page);
+        else if (page.Address.Length > 0 || page.Rows.Any(row => row.Wifi.Bars > 0)) First(page);
         else Middle(page, step);
     }
 
     /// <summary>The first page: what can be played at the left, the box's page in
-    /// a browser at the right, and the buttons below.</summary>
+    /// a browser at the right, and the buttons below. A list without that address
+    /// stands in the middle.</summary>
     private void First(ScreenPage page)
     {
-        bool small = _width < U(900);
-        double edge = U(small ? 32 : 48), gap = U(small ? 32 : 64), right = U(small ? 230 : 290);
+        bool small = _width < U(900), alone = page.Address.Length == 0;
+        double edge = U(small ? 32 : 48), gap = alone ? 0 : U(small ? 32 : 64), right = alone ? 0 : U(small ? 230 : 290);
         double left = Math.Min(_width - 2 * U(small ? 40 : 64) - gap - right, U(760));
         double x = (_width - left - gap - right) / 2;
         double bottom = Hints(page, x, _height - edge, left + gap + right, centered: false) - U(24);
@@ -307,7 +308,7 @@ internal sealed partial class ScreenPainter : IDisposable
         if (page.Rows.Count > 0) Rows(page, x, y += U(26), left, fit, U(63), U(9), U(24), centered: false);
         if (note > 0) Text(page.Note, U(19), _look.Quiet, x, y + rows + U(20), left, 2);
 
-        Browser(page.Address, page.Code, x + left + gap, edge, bottom, right);
+        if (!alone) Browser(page.Address, page.Code, x + left + gap, edge, bottom, right);
     }
 
     /// <summary>The box's address as a code for a phone's camera, and as a text
@@ -524,7 +525,9 @@ internal sealed partial class ScreenPainter : IDisposable
         var (fill, edge, thick) = lit ? (look.Ember, look.Ember, 0.0) : (look.Raised, picked ? look.Ember : look.Edge, Math.Max(1, U(picked ? 2.6 : 1.3)));
         var ink = lit ? look.EmberInk : row.Off ? Faint(look.Text, 0.5) : look.Text;
         var second = lit ? look.EmberInk : look.Quiet;
-        double pad = U(18), middle = r.Y + r.Height / 2.0, inner = r.Width - 2 * pad, small = size * 0.86;
+        // A network's bars stand before its name, and its lock at the end.
+        double bars = row.Wifi.Bars > 0 ? U(42) : 0, key = row.Wifi.Locked ? U(34) : 0;
+        double pad = U(18), middle = r.Y + r.Height / 2.0, inner = r.Width - 2 * pad - bars - key, small = size * 0.86;
 
         // The name keeps its place before a choice's value, and a state before a
         // name that somebody gave a PC.
@@ -542,17 +545,24 @@ internal sealed partial class ScreenPainter : IDisposable
             if (row.Value.Length > 0)
             {
                 value = Lay(row.Value, small, second, inner / 2);
-                valueAt = r.X + r.Width - pad - value.Width;
+                valueAt = r.X + r.Width - pad - key - value.Width;
             }
             name = Lay(row.Text, size, ink, inner - (value == null ? 0 : value.Width + U(16)), bold: centered);
         }
-        double nameAt = centered && value == null ? r.X + (r.Width - name.Width) / 2 : r.X + pad;
+        double nameAt = centered && value == null ? r.X + (r.Width - name.Width) / 2 : r.X + pad + bars;
 
         Add(Grown(r), (row, size, picked, live, centered, look), c =>
         {
             Box(c, r, U(14), fill, edge, thick);
             Line(c, name, nameAt, middle);
             if (value != null) Line(c, value, valueAt, middle);
+            if (bars > 0)
+            {
+                // What is missing of the four is faint.
+                Symbol(c, s_wifi[^1], r.X + pad + U(14), middle, U(32), Faint(ink, 0.25));
+                Symbol(c, s_wifi[row.Wifi.Bars - 1], r.X + pad + U(14), middle, U(32), ink);
+            }
+            if (key > 0) Symbol(c, s_lock, r.X + r.Width - pad - U(12), middle, U(26), second);
             if (row.Kind == ScreenRowKind.Choice)
             {
                 Arrow(c, valueAt - U(14), middle, -90, row.Less ? second : Faint(second, 0.3));

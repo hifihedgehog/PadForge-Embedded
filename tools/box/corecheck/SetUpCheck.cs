@@ -2,6 +2,7 @@
 // display before anybody has opened its page. All networks, passwords and codes
 // here are made up.
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using BoxModel;
 using PadForge.Common.Input.OnScreenKeyboard;
 using PadForge.Engine.Menus;
@@ -51,6 +52,7 @@ static class SetUpCheck
         s_failed = 0;
         TheCode();
         TheKeys();
+        TheNetworks();
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -76,6 +78,7 @@ static class SetUpCheck
         typed.Press(KeyboardControlAction.ShiftNextKey);
         typed.Press(KeyboardControlAction.SymbolsPage);
         all.Add(("keys-symbols", Keys("Attic", "Password") with { Labels = OskFamily.Nintendo, Live = false, Hints = ScreenFlow.TakeThem }));
+        all.AddRange(NetworkSamples());
         return all;
     }
 
@@ -91,6 +94,12 @@ static class SetUpCheck
         internal Typist(string text, bool secret, int most)
         {
             Keys = new ScreenKeys(text, secret, most, () => Woken++);
+            Keys.Tick(_state, _now);
+        }
+
+        internal Typist(ScreenKeys keys)
+        {
+            Keys = keys;
             Keys.Tick(_state, _now);
         }
 
@@ -116,6 +125,238 @@ static class SetUpCheck
 
         internal void On(OskSpecial key) => Go(k => k.Special == key);
         internal void Type(string text) => Go(k => k.Kind == OskKeyKind.Special ? k.Special == OskSpecial.Space && text == " " : string.Equals(k.Label, text, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // The networks.
+
+    /// <summary>The setup helper (tools/box-install/setup_helper.py), as the
+    /// display's part hears it.</summary>
+    sealed class Helper
+    {
+        internal string State = "hotspot", Error, Reason, Network, Refuses;
+        internal bool Saved, Scanning, Silent;
+        internal (string Name, int Signal, string Security)[] Nets = [("Attic", 88, "wpa-psk"), ("Cellar", 61, "sae"), ("Cafe", 40, "none"), ("Office", 12, "unsupported")];
+        readonly List<string> _asked = new();
+
+        internal static string Id(string name) => Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(name));
+
+        internal Task<JsonDocument> Ask(object request)
+        {
+            if (Silent) return Task.FromResult<JsonDocument>(null);
+            string line = JsonSerializer.Serialize(request);
+            string op = JsonDocument.Parse(line).RootElement.GetProperty("op").GetString();
+            if (op is "join" or "scan") _asked.Add(line);
+            object answer = op switch
+            {
+                "state" => new { state = State, error = Error, reason = Reason, network = Network, saved = Saved, scanning = Scanning, name = State == "hotspot" ? "PadForge-Setup-1234" : null },
+                "networks" => new { networks = Nets.Select(n => new { id = Id(n.Name), ssid = n.Name, signal = n.Signal, security = n.Security }) },
+                "join" => new { accepted = Refuses == null, error = Refuses },
+                _ => new { accepted = true },
+            };
+            if (op == "join" && Refuses == null) (State, Error, Reason) = ("joining", null, null);
+            return Task.FromResult(JsonDocument.Parse(JsonSerializer.Serialize(answer)));
+        }
+
+        /// <summary>The joins and scans since the last call.</summary>
+        internal string Heard()
+        {
+            string all = string.Join(" ", _asked);
+            _asked.Clear();
+            return all;
+        }
+    }
+
+    /// <summary>The first page with the networks' part, on a made-up
+    /// clock.</summary>
+    sealed class Room
+    {
+        internal readonly Helper Helper = new();
+        internal readonly ScreenFlow Flow;
+        internal ScreenFacts Facts = SetUpCheck.Facts();
+        internal long Now;
+        internal int Woken;
+        readonly ScreenNetwork _part;
+
+        internal Room() => Flow = new ScreenFlow(new NoOrders(), [_part = new ScreenNetwork(Helper.Ask, () => Interlocked.Increment(ref Woken))]);
+
+        /// <summary>The page now. What the helper is asked for it shows in the
+        /// next one.</summary>
+        internal ScreenPage Page
+        {
+            get
+            {
+                var page = Flow.Page(Facts, Now);
+                if (!SpinWait.SpinUntil(() => !_part.Waits, 5000)) Is("the helper answers", false);
+                return page;
+            }
+        }
+
+        /// <summary>The page after the helper was asked once more.</summary>
+        internal ScreenPage Later(int ms = ScreenNetwork.LookMs)
+        {
+            Now += ms;
+            _ = Page;
+            return Page;
+        }
+
+        internal ScreenPage Press(PadKey key)
+        {
+            Now += ScreenFlow.QuietMs;
+            Flow.Press(key, Facts, Now);
+            return Page;
+        }
+
+        /// <summary>Goes to a row and presses it.</summary>
+        internal ScreenPage Pick(string text)
+        {
+            int At(Func<ScreenRow, bool> wanted) => Page.Rows.ToList().FindIndex(r => wanted(r));
+            int to = At(r => r.Text == text);
+            for (int i = 0; i < 20 && At(r => r.Id == Page.Picked) != to; i++) Press(At(r => r.Id == Page.Picked) > to ? PadKey.Up : PadKey.Down);
+            return Press(PadKey.Accept);
+        }
+
+        /// <summary>Types on the page's keyboard, whose Done or Cancel is its
+        /// button.</summary>
+        internal ScreenPage Type(string text, KeyboardControlAction end = KeyboardControlAction.Enter)
+        {
+            var typist = new Typist(Page.Keys.Keys);
+            foreach (char c in text) typist.Type(c.ToString());
+            typist.Press(end);
+            return Page;
+        }
+
+        /// <summary>The page after the helper took the join and then failed
+        /// it.</summary>
+        internal ScreenPage Fails(string error, string reason)
+        {
+            Later();
+            (Helper.Error, Helper.Reason) = (error, reason);
+            return Later();
+        }
+    }
+
+    static string Says(ScreenPage page) => page == null ? "nothing" : page.Title + (page.Line.Length > 0 ? " / " + page.Line : "") + (page.Rows.Count > 0 ? " (" + Rows(page) + ")" : "") + (page.Busy ? " ..." : "");
+
+    static void TheNetworks()
+    {
+        const string All = "Attic, Cellar, Cafe, Office, Other Network, Search Again", Tries = " (>Try Again, Choose Another Network)";
+        var room = new Room();
+        var helper = room.Helper;
+        Is("before the helper answers no row leads there", Rows(room.Page), "");
+        var page = room.Later(ScreenNetwork.GlanceMs);
+        Is("a box without any network lists them by itself", Says(page), "Set Up Wi-Fi / Choose the network PadForge joins. (>" + All + ")");
+        Is("the display is woken for it", room.Woken > 0);
+        Is("each has its bars, and a lock where it takes a password", string.Join(" ", page.Rows.Where(r => r.Wifi.Bars > 0).Select(r => r.Wifi.Bars + (r.Wifi.Locked ? "locked" : ""))), "4locked 3locked 2 1");
+        Is("a phone can do it too", page.Note, "A phone can do this too. Join PadForge-Setup-1234 with it.");
+        room.Flow.Press(PadKey.Accept, room.Facts, room.Now);
+        Is("a press of a moment ago was not meant for it", room.Page.Id, "wifi");
+
+        // One with a password.
+        page = room.Pick("Attic");
+        Is("one with a lock asks for its password", Says(page) + ", " + (page.Keys != null), "Attic / Password, True");
+        helper.Refuses = "bad password";
+        room.Type("short");
+        page = room.Later();
+        Is("Done has the helper join it", helper.Heard(), $$"""{"op":"join","id":"{{Helper.Id("Attic")}}","password":"short","leave":true}""");
+        Is("a password that is too short: the keyboard again, with what was typed", Says(page) + ", " + page.Keys?.Keys.Text, "Attic / A Wi-Fi password has 8 to 63 characters., short");
+        helper.Refuses = null;
+        room.Type("er one");
+        Is("the helper joins", Says(room.Later()) + helper.Heard(), "Joining Attic / This can take a minute. ..." + $$"""{"op":"join","id":"{{Helper.Id("Attic")}}","password":"shorter one","leave":true}""");
+        Is("a wrong password", Says(room.Fails("could not join", "password")), "Wrong Password / Attic did not take the password. If it is the right one, move this device closer to the router." + Tries);
+        Is("another try has what was typed", room.Pick("Try Again").Keys.Keys.Text, "shorter one");
+        room.Type("");
+        room.Later();
+        (helper.State, helper.Network, helper.Saved) = ("connected", "Attic", true);
+        page = room.Later();
+        Is("it worked", Says(page) + " " + page.Address, "Connected / PadForge is on Attic. (>Done) " + Address);
+        Is("the first page has a row for it now", Rows(room.Press(PadKey.Accept)), ">Wi-Fi = Attic");
+
+        // Later, by that row.
+        helper.Heard();
+        helper.Scanning = true;
+        page = room.Press(PadKey.Accept);
+        Is("the row leads to the same list, which looks for networks", Says(page), "Wi-Fi / Choose the network PadForge joins. (>Attic = Connected, Cellar, Cafe, Office, Other Network, Search Again = Searching)");
+        helper.Scanning = false;
+        page = room.Later();
+        Is("by a scan of the helper's", helper.Heard() + Rows(page), """{"op":"scan"}>Attic = Connected, Cellar, Cafe, Office, Other Network, Search Again""");
+        Is("the one the box is on is there already", Says(room.Press(PadKey.Accept)), "Connected / PadForge is on Attic. (>Done)");
+        room.Press(PadKey.Back);
+        Is("one that the box cannot join", Says(room.Pick("Office")), "Could Not Join / PadForge cannot join this kind of network. (>Choose Another Network)");
+        room.Press(PadKey.Back);
+        Is("one without a lock is joined at once. That the box is on another one is no answer", Says(room.Pick("Cafe")), "Joining Cafe / This can take a minute. ...");
+
+        // Each way a join fails.
+        Is("a network that is gone", Says(room.Fails("could not join", "gone")), "Network Not Found / PadForge no longer sees Cafe." + Tries);
+        Is("its join had no password", helper.Heard(), $$"""{"op":"join","id":"{{Helper.Id("Cafe")}}","password":"","leave":true}""");
+        room.Pick("Try Again");
+        Is("no address", Says(room.Fails("could not join", "address")), "No Address / PadForge reached Cafe and got no address from it. Restart the router, or choose another network." + Tries);
+        room.Pick("Try Again");
+        Is("no reason", Says(room.Fails("could not join", null)), "Could Not Join / PadForge could not join Cafe. Try again." + Tries);
+        room.Pick("Try Again");
+        Is("nothing saved", Says(room.Fails("could not save", null)), "Could Not Join / PadForge could not save Cafe. Try again." + Tries);
+        Is("another network", room.Pick("Choose Another Network").Id, "wifi");
+
+        // One that hides its name.
+        Is("one that is not in the list is asked for by its name", Says(room.Pick("Other Network")), "Other Network / Name of the network");
+        Is("an empty name is none", room.Type("").Id, "wifi-name");
+        Is("then the password", Says(room.Type("den")), "den / Password. Leave it empty for a network without one.");
+        helper.Heard();
+        room.Type("12345678");
+        Is("a name that nobody answers to", Says(room.Fails("could not join", "gone")), "Network Not Found / PadForge does not see den. Check the name and try again." + Tries);
+        Is("the helper got the name", helper.Heard(), """{"op":"join","name":"den","password":"12345678","leave":true}""");
+        page = room.Pick("Try Again");
+        Is("another try begins with the name", page.Id + " " + page.Keys.Keys.Text, "wifi-name den");
+        Is("Cancel leads to the list", room.Type("", KeyboardControlAction.Close).Id, "wifi");
+
+        // When the list comes by itself, and when it goes.
+        room = new Room();
+        helper = room.Helper;
+        room.Later(ScreenNetwork.GlanceMs);
+        Is("Back sends it away", room.Press(PadKey.Back).Id + " " + room.Later(ScreenNetwork.GlanceMs).Id, "start start");
+        Is("the row brings it back, and Back sends it away once more", room.Press(PadKey.Accept).Title + " " + room.Press(PadKey.Back).Id + " " + room.Later(ScreenNetwork.GlanceMs).Id, "Wi-Fi start start");
+        (helper.State, helper.Network) = ("connected", "Attic");
+        room.Later(ScreenNetwork.GlanceMs);
+        (helper.State, helper.Network) = ("hotspot", null);
+        Is("it comes again on a box that has had a network since", room.Later(ScreenNetwork.GlanceMs).Id, "wifi");
+        helper.State = "joining";
+        Is("somebody chose a network on a phone", Says(room.Later()), "Joining a Network / This can take a minute. ...");
+        helper.State = "connected";
+        Is("the list is gone once that worked", room.Later().Id, "start");
+        room = new Room();
+        room.Helper.Saved = true;
+        Is("a box that knows a network waits for it", room.Later(ScreenNetwork.GlanceMs).Id, "start");
+        room = new Room { Facts = Facts() with { Holds = false } };
+        Is("nothing comes while others have the controllers", room.Later(ScreenNetwork.GlanceMs).Id, "start");
+        room = new Room();
+        room.Later(ScreenNetwork.GlanceMs);
+        room.Pick("Cafe");
+        room.Later();
+        room.Helper.Silent = true;
+        Is("a helper that is gone gets its time", room.Later().Id, "wifi-joining");
+        Is("and no more", Says(room.Later(ScreenNetwork.LongestMs)), "Could Not Join / PadForge did not answer. Try again." + Tries);
+    }
+
+    static List<(string Name, ScreenPage Page)> NetworkSamples()
+    {
+        var all = new List<(string, ScreenPage)>();
+        var room = new Room();
+        all.Add(("wifi-new", room.Later(ScreenNetwork.GlanceMs)));
+        room.Pick("Cafe");
+        all.Add(("wifi-joining", room.Later()));
+        all.Add(("wifi-failed", room.Fails("could not join", "address")));
+        room.Pick("Try Again");
+        room.Later();
+        (room.Helper.State, room.Helper.Network) = ("connected", "Cafe");
+        room.Facts = room.Facts with { Code = "120987" };
+        all.Add(("wifi-joined", room.Later()));
+        room.Helper.Nets = [.. room.Helper.Nets, .. Enumerable.Range(1, 12).Select(i => ($"Neighbor {i} with a name as long as names can be", 20, "wpa-psk"))];
+        all.Add(("first-wifi", room.Press(PadKey.Accept)));
+        room.Press(PadKey.Accept);
+        room.Later();
+        room.Press(PadKey.Down);
+        all.Add(("wifi", room.Press(PadKey.Down)));
+        all.Add(("wifi-password", room.Pick("Neighbor 3 with a name as long as names can be")));
+        return all;
     }
 
     static string Row(ScreenKeysView keys, int row) => string.Join(" ", keys.Board.Rows[row].Select(k => (k.Kind == OskKeyKind.Special ? ScreenKeys.Label(k, keys.Page) ?? k.Special.ToString() : k.Label) + (k.State > 0 ? "=" + k.State : "")));

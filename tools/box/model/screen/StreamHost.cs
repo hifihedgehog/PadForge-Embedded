@@ -4,6 +4,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
 using PadForge.Engine.RemoteLink;
 using PadForge.Services;
 
@@ -72,17 +74,21 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     /// for a measurement too.</summary>
     internal Func<IScreenPads, IScreenPads> Through = pads => pads;
 
-    /// <summary>The page server's part. It sets both before the display is
+    /// <summary>The page server's part. It sets these before the display is
     /// opened.</summary>
     internal Func<bool> Browsers = () => false;
     internal string Page = "";
     internal Func<(string Code, bool Used)> Code = () => ("", true);
+    /// <summary>One request to the setup helper, which has the box's
+    /// Wi-Fi.</summary>
+    internal Func<object, Task<JsonDocument>> Ask = _ => Task.FromResult<JsonDocument>(null);
 
     public IScreen NewScreen(ScreenWish wish) => new BoxScreen(wish, log) { Flipped = Flipped };
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
     public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) =>
     [
+        new ScreenNetwork(request => Ask(request), wake),
         new ScreenCode(() => Code()),
     ];
     public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [];
