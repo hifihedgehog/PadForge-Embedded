@@ -3,8 +3,9 @@
 // src/libraries/System.Net.HttpListener/src/System/Net/Managed). PadForge's
 // Web Controller serves HTTPS through HttpListener, and on Windows http.sys
 // gives that its certificate and runs its handshakes. This file answers for
-// http.sys in both places where the listener asks. The listener's other files
-// are .NET's, unchanged (BoxHttpListener.csproj).
+// http.sys in both places where the listener asks, and sets up the socket that
+// listens as http.sys has it. The listener's other files are .NET's, unchanged
+// but for the call of Tune (BoxHttpListener.csproj).
 //
 // - LoadCertificateAndKey: .NET's returns null (20-24), and the endpoint then
 //   closes every connection to an https prefix (HttpEndPointListener.cs
@@ -13,8 +14,11 @@
 // - CreateSslStream: .NET's returns a plain SslStream (14-17), on which the
 //   listener asks each client for a certificate (HttpConnection.cs 108). The
 //   box's returns ServerStream below.
+// - Tune: the endpoint's socket passes through it on its way to Listen
+//   (HttpEndPointListener.cs 65).
 using System.IO;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
@@ -34,6 +38,32 @@ namespace System.Net
 
         internal static SslStream CreateSslStream(Stream innerStream, bool ownsStream, RemoteCertificateValidationCallback callback) =>
             new ServerStream(innerStream, ownsStream, callback);
+
+        /// <summary>How long a visitor may take nothing of what was sent, in
+        /// milliseconds.</summary>
+        private const int GoneAfterMs = 20_000;
+
+        /// <summary>Two settings of the socket that listens. Each connection
+        /// it accepts takes them over (inet_csk_clone_lock,
+        /// net/ipv4/inet_connection_sock.c).
+        ///
+        /// Nagle's algorithm is off, as HIDMaestro's USB/IP server has it on
+        /// each socket it accepts (UsbipServer.cs 178). With it on, the kernel
+        /// held each small message written while the last one was still
+        /// unacknowledged. A computer acknowledged 45 to 55 ms later, so the
+        /// second and later changes of one flush reached the page that late.
+        ///
+        /// A visitor who left the network is given up 20 seconds after the
+        /// first thing it did not take (TCP_USER_TIMEOUT, linux/tcp.h). Linux
+        /// by itself goes on for a quarter of an hour (tcp_retries2,
+        /// ip-sysctl.rst), and a phone out of the Wi-Fi's range stayed a
+        /// connected controller for as long.</summary>
+        internal static Socket Tune(Socket listening)
+        {
+            listening.NoDelay = true;
+            if (OperatingSystem.IsLinux()) listening.SetRawSocketOption(6, 18, BitConverter.GetBytes(GoneAfterMs));
+            return listening;
+        }
 
         /// <summary>One connection's TLS as http.sys serves PadForge's binding.
         /// The listener runs its handshake through the first call overridden

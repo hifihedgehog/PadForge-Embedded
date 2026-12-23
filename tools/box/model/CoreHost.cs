@@ -96,6 +96,11 @@ public sealed class CoreHost
 
     internal void Post(Action work) => _core?.Post(work);
 
+    /// <summary>PadForge's input service, or null before it is made. Any
+    /// thread may read it: it stays the same one while the program
+    /// runs.</summary>
+    internal PadForge.Services.InputService Input => _core?.Input;
+
     /// <summary>The language picked in PadForge's settings, by its tag, or
     /// empty while none is picked (SettingsViewModel.cs 174). Any thread may
     /// read it: it reads one reference.</summary>

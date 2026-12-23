@@ -100,6 +100,9 @@ public sealed class PageServer
 
     const string Cookie = "bx";
 
+    /// <summary>The address of a linked PC's screen (BoxPlay.cs).</summary>
+    const string RemotePlayPage = PadForge.Services.RemotePlay.RemotePlayWeb.RoutePath;
+
     /// <summary>How long a browser stays in after its last visit to /, in
     /// seconds: 400 days.</summary>
     const int CookieSeconds = 400 * 24 * 60 * 60;
@@ -120,13 +123,7 @@ public sealed class PageServer
     readonly CancellationTokenSource _stop = new();
     readonly Queue<long> _failures = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
-
-    /// <summary>The listener's connection for a request, which it keeps
-    /// internal (HttpListenerContext.Managed.cs 31 in dotnet/runtime at
-    /// 9596acb). Null where the listener has no such member.</summary>
-    static readonly System.Reflection.PropertyInfo s_connection = typeof(HttpListenerContext)
-        .GetProperty("Connection", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-    int _noDelayLogged;
+    readonly BoxPlay _play;
 
     public PageServer(Options o, CoreHost host, Action<string> log)
     {
@@ -134,6 +131,7 @@ public sealed class PageServer
         _host = host;
         _log = log ?? (_ => { });
         _saved = LoadSaved(o.StateFile, _log);
+        _play = new BoxPlay(() => _host.Input, _stop.Token);
     }
 
     /// <summary>How long a stop waits for PadForge's services: 5 s less than
@@ -225,7 +223,7 @@ public sealed class PageServer
             {
                 if (await FirstVisit(req, res, path)) return;
                 if (given != null) Failed();
-                await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", field: true));
+                await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", path == RemotePlayPage ? BoxPlay.PageAddress(req) : "/"));
                 return;
             }
             res.KeepAlive = true;
@@ -256,6 +254,19 @@ public sealed class PageServer
                 case AccessCodePath when req.HttpMethod == "GET":
                     await SendAccessCode(req, res);
                     return;
+                // The code leaves the address: the page stays open for hours,
+                // and its address is one to pass on. A page does it and not a
+                // redirect, since a browser that came by a link on another
+                // site sends no Strict cookie along with that.
+                case RemotePlayPage when req.QueryString["code"] != null && req.HttpMethod == "GET":
+                    await Text(res, 200, "text/html", $"<!DOCTYPE html><title>PadForge</title><meta http-equiv=\"refresh\" content=\"0;url={BoxPlay.PageAddress(req)}\">");
+                    return;
+            }
+            if (BoxPlay.IsRoute(path))
+            {
+                if (req.IsWebSocketRequest && !OwnOrigin(req)) await Text(res, 403, "text/plain", "This Origin is not the page's own.");
+                else await _play.Serve(ctx, path);
+                return;
             }
             if (path.StartsWith(TransferPath, StringComparison.Ordinal))
             {
@@ -783,21 +794,23 @@ public sealed class PageServer
     /// a refused visitor of its plain address in English alone (RefusePlain,
     /// WebControllerServer.cs 925-958). The ending .local reads left to
     /// right with its dot in front in every language. With
-    /// <paramref name="field"/> a visitor who has the code but opened the
-    /// bare address can type it: a plain form sends it to / as the full
+    /// <paramref name="address"/> a visitor who has the code but opened the
+    /// bare address can type it: a plain form sends it there as the full
     /// address carries it, so the page needs no script. The field and its
     /// button have the look of the setup view's (web/setup.html).</summary>
-    static string Refusal(LanguageInfo language, string key, bool field = false) => $"""
+    static string Refusal(LanguageInfo language, string key, string address = null) => $"""
         <!DOCTYPE html><html lang="{language.Tag}" dir="{PageLanguage.Direction(language)}"><head><meta charset="utf-8"><title>PadForge Embedded</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="icon" href="data:,">{(field ? CodeFieldStyle : "")}</head>
+        <link rel="icon" href="data:,">{(address != null ? CodeFieldStyle : "")}</head>
         <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
-        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p>{(field ? CodeField(language) : "")}</body></html>
+        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p>{(address != null ? CodeField(language, address) : "")}</body></html>
         """;
 
-    static string CodeField(LanguageInfo language) => $"""
+    // A form that is sent by GET drops the query of its own address, so what
+    // stands there goes along in a field of its own.
+    static string CodeField(LanguageInfo language, string address) => $"""
 
-        <form action="/" method="get">
+        <form action="{address.Split('?')[0]}" method="get">{(address.Split("?pc=") is [_, var pc] ? $"<input type=\"hidden\" name=\"pc\" value=\"{pc}\">" : "")}
         <label for="code">{WebUtility.HtmlEncode(PageLanguage.Word("Dashboard_WebAccessCode", language))}</label>
         <div><input id="code" name="code" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" required dir="ltr">
         <button type="submit">{WebUtility.HtmlEncode(PageLanguage.Word("Box_FirstVisit_Open", language))}</button></div>
@@ -1125,7 +1138,6 @@ public sealed class PageServer
     /// a close with 1011.</summary>
     async Task Live(HttpListenerContext ctx)
     {
-        NoDelay(ctx);
         var wsc = await ctx.AcceptWebSocketAsync(subProtocol: null);
         using var ws = wsc.WebSocket;
         using var done = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -1214,35 +1226,6 @@ public sealed class PageServer
             // 1989-1999), whose receive task also reads on that token.
             done.Cancel();
         }
-    }
-
-    /// <summary>Turns Nagle's algorithm off on a page's socket, as
-    /// HIDMaestro's USB/IP server does on each socket it accepts
-    /// (UsbipServer.cs 178). .NET's listener on Linux leaves it on: nothing
-    /// under its System.Net folder sets NoDelay. With it on, the kernel held
-    /// each small message written while the socket's last one was still
-    /// unacknowledged, and the computer acknowledged 45 to 55 ms later, so
-    /// the second and later changes of one flush reached the page that late.
-    /// The socket is the one under the connection's stream (HttpConnection.cs
-    /// 76-82 and 142), which the page's WebSocket runs on
-    /// (HttpWebSocket.Managed.cs 60, NetworkStream.cs 85, Socket.cs
-    /// 599-609).</summary>
-    void NoDelay(HttpListenerContext ctx)
-    {
-        string why;
-        try
-        {
-            object connection = s_connection?.GetValue(ctx);
-            if (connection?.GetType().GetProperty("ConnectedStream")?.GetValue(connection) is System.Net.Sockets.NetworkStream stream)
-            {
-                stream.Socket.NoDelay = true;
-                if (Interlocked.Exchange(ref _noDelayLogged, 1) == 0) _log("page sockets: Nagle's algorithm is off");
-                return;
-            }
-            why = connection == null ? "the listener's connection could not be reached" : "its stream is not a network stream";
-        }
-        catch (Exception e) { why = $"{e.GetType().Name}: {e.Message}"; }
-        if (Interlocked.Exchange(ref _noDelayLogged, 1) == 0) _log("page sockets: Nagle's algorithm stays on, since " + why);
     }
 
     /// <summary>Aborts the socket of a page that stopped reading. When its
