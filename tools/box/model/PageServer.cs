@@ -484,10 +484,23 @@ public sealed class PageServer
             return;
         }
         bool open = !string.IsNullOrEmpty(req.Headers[OpenHeader]);
-        var (token, why) = paste
-            ? await Transfers.ReceivePaste(req.InputStream, req.ContentLength64, _stop.Token)
-            : await Transfers.Receive(Uri.UnescapeDataString(header),
-                open ? _ => true : PadForge.Views.ProfilesPage.IsImportableFile, req.InputStream, req.ContentLength64, _stop.Token);
+        string token;
+        Transfers.Refusal why;
+        try
+        {
+            (token, why) = paste
+                ? await Transfers.ReceivePaste(req.InputStream, req.ContentLength64, _stop.Token)
+                : await Transfers.Receive(Uri.UnescapeDataString(header),
+                    open ? _ => true : PadForge.Views.ProfilesPage.IsImportableFile, req.InputStream, req.ContentLength64, _stop.Token);
+        }
+        catch (TimeoutException)
+        {
+            _log("a page's file stopped coming, and its connection was closed");
+            // As for a join's body that came too late (Join).
+            res.StatusCode = 408;
+            res.Abort();
+            return;
+        }
         switch (why)
         {
             case Transfers.Refusal.None:

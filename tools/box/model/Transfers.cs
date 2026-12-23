@@ -244,6 +244,12 @@ public static class Transfers
     /// together.</summary>
     const long MaxPending = 2 * MaxUpload;
 
+    /// <summary>How long an upload may bring nothing. A phone that left the
+    /// Wi-Fi in the middle of one says nothing more, and what it had sent
+    /// would count against <see cref="MaxPending"/> until the program
+    /// stops.</summary>
+    static readonly TimeSpan Silence = TimeSpan.FromSeconds(30);
+
     sealed record Uploaded(string Path, DateTime At, long Bytes);
     static readonly ConcurrentDictionary<string, Uploaded> s_uploads = new(StringComparer.Ordinal);
     static long s_inFlight;
@@ -257,7 +263,9 @@ public static class Transfers
     /// 249-254, ImportConfigDialog.xaml.cs 61). The name keeps its last
     /// segment over either separator, without control characters, and must
     /// pass <paramref name="takes"/> and fit one Linux file name. The file
-    /// may hold <paramref name="cap"/> bytes.</summary>
+    /// may hold <paramref name="cap"/> bytes. An upload that falls silent
+    /// (<see cref="Silence"/>) throws a TimeoutException while its last read
+    /// still waits, so the caller closes the connection.</summary>
     public static async Task<(string Token, Refusal Why)> Receive(string name, Func<string, bool> takes, Stream body, long declared,
         CancellationToken ct, long cap = MaxUpload)
     {
@@ -278,7 +286,7 @@ public static class Transfers
             using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
             var buffer = new byte[81920];
             int n;
-            while ((n = await body.ReadAsync(buffer, ct)) > 0)
+            while ((n = await Next(body, buffer, ct)) > 0)
             {
                 total += n;
                 Interlocked.Add(ref s_inFlight, n);
@@ -301,6 +309,20 @@ public static class Transfers
         }
         s_uploads[token] = new Uploaded(path, DateTime.UtcNow, total);
         return (token, Refusal.None);
+    }
+
+    /// <summary>The next bytes of an upload. The listener's stream takes no
+    /// token for a read that waits, so the wait ends and not the
+    /// read.</summary>
+    static async Task<int> Next(Stream body, byte[] buffer, CancellationToken ct)
+    {
+        var read = body.ReadAsync(buffer, ct).AsTask();
+        try { return await read.WaitAsync(Silence, ct); }
+        catch (Exception) when (!read.IsCompleted)
+        {
+            _ = read.ContinueWith(r => _ = r.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            throw;
+        }
     }
 
     /// <summary>The most a pasted text may hold: PadForge's own bound on a
