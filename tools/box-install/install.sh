@@ -30,7 +30,7 @@
 #     that hands a Sony pad from hid-playstation, and a Wii Remote from
 #     hid-wiimote, to hid-generic (hid-generic-rebind).
 #  4. Builds Raw Gadget with DKMS for each installed kernel.
-#  5. Stops the box and puts what step 3 made ready in place. Up to here the
+#  5. Stops the box and puts what steps 3 and 4 made ready in place. Up to here the
 #     box that was there runs on, and a full card, a failed build or a cut
 #     leaves it as it was. Raw Gadget loads at boot, and its node is open to
 #     the box's group alone, so the bridge runs as the box's user and nothing
@@ -292,7 +292,8 @@ chown -R root:root "$N.new"
 chmod -R u=rwX,go=rX "$N.new"
 
 # 4. Raw Gadget, built for each kernel whose headers are installed (its
-# build link exists) and that does not carry the module.
+# build link exists) and that does not carry the module. The one that is
+# installed stays until step 5.
 v=$(cat "$here/src/raw-gadget/VERSION")
 need=""
 for k in $kernels; do
@@ -305,9 +306,6 @@ for k in $kernels; do
     fi
 done
 if [ -n "$need" ]; then
-    for old in $(dkms status raw-gadget 2> /dev/null | sed -n 's|^raw-gadget/\([^,:]*\).*|\1|p' | sort -u); do
-        [ "$old" = "$v" ] || dkms remove "raw-gadget/$old" --all
-    done
     # A cut can leave the folder, or DKMS's own, with nothing in it, so the
     # source goes in at every run.
     install -d "/usr/src/raw-gadget-$v"
@@ -322,7 +320,7 @@ if [ -n "$need" ]; then
             say "Raw Gadget $v is already built for kernel $k"
         else
             say "building Raw Gadget for kernel $k"
-            dkms install "raw-gadget/$v" -k "$k"
+            dkms build "raw-gadget/$v" -k "$k"
         fi
     done
 fi
@@ -365,6 +363,14 @@ mv "$N.new" "$N"
 drop_new
 trap - EXIT
 
+if [ -n "$need" ]; then
+    for old in $(dkms status raw-gadget 2> /dev/null | sed -n 's|^raw-gadget/\([^,:]*\).*|\1|p' | sort -u); do
+        [ "$old" = "$v" ] || dkms remove "raw-gadget/$old" --all
+    done
+    for k in $need; do
+        dkms status "raw-gadget/$v" -k "$k" | grep -q ': installed' || dkms install "raw-gadget/$v" -k "$k"
+    done
+fi
 # Raw Gadget and uinput load at boot, so udev gives their nodes to the box's
 # group (70-padforge-embedded.rules).
 printf 'raw_gadget\nuinput\n' > /etc/modules-load.d/padforge-embedded.conf

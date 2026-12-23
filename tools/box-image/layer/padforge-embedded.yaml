@@ -42,7 +42,7 @@ mmdebstrap:
       tar --no-same-owner -xzf "$IGconf_box_payload" -C "$1$d" --strip-components=1
       chroot "$1" "$d/install.sh"
       # install.sh installs the setup helper only where network-manager is
-      # (step 6), and the image needs it for setup without a screen. The
+      # (step 7), and the image needs it for setup without a screen. The
       # enable link's target is absolute, so from outside the root -L, not
       # -e, tells whether it is there.
       if [ ! -L "$1/etc/systemd/system/multi-user.target.wants/padforge-embedded-setup.service" ]; then
