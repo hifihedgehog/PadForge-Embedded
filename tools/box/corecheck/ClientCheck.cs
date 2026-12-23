@@ -24,7 +24,7 @@ using PadForge.Engine.RemoteLink;
 using PadForge.Engine.RemotePlay.Link;
 using PadForge.Engine.RemotePlay.Media;
 
-static class ClientCheck
+static partial class ClientCheck
 {
     /// <summary>What comes within this time counts as come.</summary>
     const double Soon = 5;
@@ -309,6 +309,7 @@ static class ClientCheck
         public IScreenSpeaker NewSpeaker() => Speaker;
         public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [More];
         public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [Mark = new Corner(wake)];
+        public TouchDesk Touch { get; } = new(() => MenuClock.NowMs);
         public bool Decodes => true;
         public LinkServer Link => Own;
         public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
@@ -444,6 +445,7 @@ static class ClientCheck
             TheSound(box, pc);
             TheDisplayGoes(box, pc);
             TheEnds(box, pc);
+            TheFingers(box, pc);
             TheDark(box, pc);
             TheOthers(box, pc);
             TheTroubles(box, pc);

@@ -34,6 +34,12 @@ internal interface IScreenPart : IDisposable
     /// <param name="picked">The row the pick stands on, or null.</param>
     void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now);
 
+    /// <summary>A finger tapped a piece of its page that is neither a row nor a
+    /// hint that a controller has a press for.</summary>
+    /// <param name="what">The hint, or the piece as the page's drawing names it
+    /// (ScreenPainter.Parts).</param>
+    void Tap(object what, ScreenFacts f, long now) { }
+
     /// <summary>Its page is gone by something else: a picture begins, or the
     /// display left.</summary>
     void Close();
@@ -59,6 +65,10 @@ internal interface IScreenLayer : IDisposable
     /// <summary>Where all of it lies on the drawing. Nothing while there is
     /// nothing to see.</summary>
     ScreenRect Place { get; }
+
+    /// <summary>What of its place looks different since the last time, for a
+    /// layer of which a small part changes often.</summary>
+    ScreenRect Changed => Place;
 
     /// <summary>Draws it. The canvas is the whole drawing, cut to the part of
     /// its place that has to be drawn anew, and holds what lies below.</summary>
@@ -90,6 +100,10 @@ internal sealed class ScreenStack : IDisposable
         _places = new ScreenRect[layers.Count];
     }
 
+    /// <summary>The page's pieces and its unit, for a finger on it.</summary>
+    internal IEnumerable<(ScreenRect Place, object What)> Parts => _painter.Parts;
+    internal double Unit => _painter.Unit;
+
     internal IntPtr Pixels => _both?.GetPixels() ?? _painter.Pixels;
     internal int Stride => _both?.RowBytes ?? _painter.Stride;
 
@@ -112,7 +126,8 @@ internal sealed class ScreenStack : IDisposable
         {
             bool differs = _layers[i].Look(stage, now);
             var place = _layers[i].Place.Within(_width, _height);
-            if (differs || place != _places[i]) moved = moved.With(_places[i]).With(place);
+            if (place != _places[i]) moved = moved.With(_places[i]).With(place);
+            else if (differs) moved = moved.With(_layers[i].Changed.Within(_width, _height));
             _places[i] = place;
             all = all.With(place);
         }

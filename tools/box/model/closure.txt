@@ -141,8 +141,6 @@ PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenInfo.cs
 PadForge.App/Common/Input/Telemetry/GameTelemetryRuntime.cs
 PadForge.App/Services/CrosshairData.cs
 PadForge.App/Services/DeviceOverlayDirector.cs
-PadForge.App/Services/TouchController/Overlay/TouchControllerOverlay.cs
-PadForge.App/Services/TouchController/TouchControllerService.cs
 PadForge.App/ViewModels/KeyTargetPickerViewModel.cs
 PadForge.App/ViewModels/TelemetryChannelOptions.cs
 PadForge.App/Common/Crosshairs/DisplayBounds.cs
@@ -158,7 +156,6 @@ PadForge.App/Common/TouchController/PadScene.cs
 PadForge.App/Common/TouchController/TouchControllerPad.cs
 PadForge.App/Common/TouchController/TouchControllerPadSurface.cs
 PadForge.App/Common/TouchController/TouchControllerStarters.cs
-PadForge.App/Services/TouchController/Overlay/OverlayNative.cs
 PadForge.App/Services/TouchController/Overlay/TouchPlay.cs
 PadForge.App/Services/TouchController/TouchControllerHosts.cs
 PadForge.App/Common/Themes/GameLooks.cs

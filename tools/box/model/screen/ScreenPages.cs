@@ -62,6 +62,10 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
     /// <summary>The screen has the controllers, so the picked row is one that
     /// a press would reach.</summary>
     internal bool Live { get; init; }
+    /// <summary>The first row to be seen of a list that is longer than the page,
+    /// once a finger has touched it. The list follows the pick
+    /// otherwise.</summary>
+    internal int? Top { get; init; }
     /// <summary>Under the rows.</summary>
     internal string Note { get; init; } = "";
     /// <summary>The box's page in a browser, which is shown as a code for a
@@ -75,7 +79,7 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
 
     public bool Equals(ScreenPage other)
         => other is not null && Id == other.Id && Ground == other.Ground && Title == other.Title && Line == other.Line && Busy == other.Busy
-            && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Labels == other.Labels
+            && Picked == other.Picked && Live == other.Live && Top == other.Top && Note == other.Note && Address == other.Address && Labels == other.Labels
             && Rows.SequenceEqual(other.Rows) && Hints.SequenceEqual(other.Hints);
 
     public override int GetHashCode() => HashCode.Combine(Id, Title, Line, Picked, Rows.Count);
@@ -137,6 +141,8 @@ internal sealed record ScreenFacts
     internal string Address { get; init; } = "";
     /// <summary>The screen has the controllers.</summary>
     internal bool Holds { get; init; }
+    /// <summary>A finger rests on a row of the page.</summary>
+    internal bool Touched { get; init; }
     /// <summary>Somebody else could have them.</summary>
     internal bool Others { get; init; }
     internal OskFamily Labels { get; init; }
@@ -325,6 +331,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     internal const int SlowMs = 5000;
 
     private readonly Dictionary<string, string> _picks = new();
+    private readonly Dictionary<string, int> _tops = new();
     private string _page = "";
     private long _pageSince;
     private long _asked = -1, _comingSince;
@@ -343,7 +350,28 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         var page = f.Play is { } play ? Playing(f, play, now) : InPart(f, now) ?? Start(f);
         if (page?.Id != _page) (_page, _pageSince) = (page?.Id, now);
         if (page == null) return null;
-        return page with { Picked = Picked(page), Live = f.Holds, Labels = f.Labels };
+        return page with { Picked = Picked(page), Live = f.Holds || f.Touched, Top = _tops.TryGetValue(page.Id, out int top) ? top : null, Labels = f.Labels };
+    }
+
+    /// <summary>A finger landed on a row. The list stays as the finger found
+    /// it.</summary>
+    internal void Point(string row, int top, ScreenFacts f, long now)
+    {
+        if (Page(f, now) is not { } page || page.Rows.All(r => r.Id != row)) return;
+        (_picks[page.Id], _tops[page.Id]) = (row, top);
+    }
+
+    /// <summary>A finger pulled the list to another first row.</summary>
+    internal void Scroll(int top, ScreenFacts f, long now)
+    {
+        if (Page(f, now) is { } page) _tops[page.Id] = top;
+    }
+
+    /// <summary>A finger tapped a piece of a part's page that no button's press
+    /// stands for.</summary>
+    internal void Tap(object what, ScreenFacts f, long now)
+    {
+        if (Page(f, now) is { } page && (!page.Sudden || now - _pageSince >= QuietMs)) _part?.Tap(what, f, now);
     }
 
     /// <summary>A press, while the screen has the controllers.</summary>
@@ -354,6 +382,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         {
             int at = page.Rows.Select(r => r.Id).ToList().IndexOf(page.Picked) + (key == PadKey.Up ? -1 : 1);
             if (at >= 0 && at < page.Rows.Count) _picks[page.Id] = page.Rows[at].Id;
+            _tops.Remove(page.Id);
             return;
         }
         var row = page.Rows.FirstOrDefault(r => r.Id == page.Picked);
@@ -579,6 +608,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     {
         Menu = false;
         _picks.Remove("menu");
+        _tops.Remove("menu");
     }
 
     /// <summary>The display is gone, and what was open on it closes.</summary>

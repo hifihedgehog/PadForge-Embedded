@@ -28,6 +28,12 @@ internal interface IStreamHost
     /// first.</summary>
     IReadOnlyList<IScreenLayer> NewLayers(Action wake);
 
+    /// <summary>The display that is on now, or null when it went.</summary>
+    void Sees(ScreenDisplay on) { }
+
+    /// <summary>Where the fingers on a touch panel come in.</summary>
+    TouchDesk Touch => null;
+
     /// <summary>The board has a decoder for a PC's picture.</summary>
     bool Decodes { get; }
 
@@ -67,6 +73,9 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     /// for a measurement too.</summary>
     internal Func<IScreenPads, IScreenPads> Through = pads => pads;
 
+    /// <summary>The touch panels, and PadForge's overlays for them.</summary>
+    internal readonly BoxTouch Fingers = new(input, log);
+
     /// <summary>The page server's part. It sets both before the display is
     /// opened.</summary>
     internal Func<bool> Browsers = () => false;
@@ -76,7 +85,12 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
     public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [];
-    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [];
+    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) =>
+    [
+        .. Fingers.NewLayers(wake),
+    ];
+    public void Sees(ScreenDisplay on) => Fingers.Sees(on);
+    public TouchDesk Touch => Fingers.Desk;
 
     public bool Decodes => File.Exists(BoxScreen.Decoder);
     public LinkServer Link => input()?.LinkForPlay;

@@ -7349,6 +7349,154 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "OverlayNative.Values.cs",
+    "source": "PadForge.App/Services/TouchController/Overlay/OverlayNative.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 14
+      },
+      {
+        "text": "    internal static unsafe partial class OverlayNative"
+      },
+      {
+        "first": 16,
+        "last": 270
+      },
+      {
+        "text": "        // 271-408: the calls themselves. The box has its own (TouchWindows.cs)."
+      },
+      {
+        "first": 409,
+        "last": 413
+      }
+    ],
+    "check": {
+      "4": "namespace PadForge.Services.TouchController",
+      "15": "internal static class OverlayNative",
+      "18": "internal const int WS_POPUP",
+      "269": "internal delegate IntPtr WndProc(",
+      "271": "[DllImport(\"user32.dll\"",
+      "407": "internal static extern IntPtr GetModuleHandle(string name);",
+      "409": "internal static uint PointerIdOf(IntPtr wParam)",
+      "413": "internal static int HighSigned(IntPtr lParam)"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "TouchControllerOverlay.cs",
+    "source": "PadForge.App/Services/TouchController/Overlay/TouchControllerOverlay.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 199
+      },
+      {
+        "text": "            // 200: Arrange opens on the page in the browser, which the grip's\n            // menu cannot reach, so the menu has no line for it.\n            return new[] { s.TouchController_Grip_Hide, s.TouchController_Grip_SwitchPad };"
+      },
+      {
+        "first": 201,
+        "last": 219
+      },
+      {
+        "text": "                // 220: no apartment for the thread. .NET gives a thread a COM\n                // apartment on Windows alone, and on Linux SetApartmentState\n                // throws PlatformNotSupportedException."
+      },
+      {
+        "first": 221,
+        "last": 1053
+      },
+      {
+        "text": "                // 1054-1055: the menu above has no Arrange.\n                case 1: _commands?.SwitchPad(1); break;"
+      },
+      {
+        "first": 1056,
+        "last": 1560
+      }
+    ],
+    "check": {
+      "199": "var s = PadForge.Resources.Strings.Strings.Instance;",
+      "200": "return new[] { s.TouchController_Grip_Hide, s.Extras_TouchController_Arrange, s.TouchController_Grip_SwitchPad };",
+      "1053": "case 0: _commands?.HideToGrip(); break;",
+      "1054": "case 1: _commands?.Arrange(); break;",
+      "1055": "case 2: _commands?.SwitchPad(1); break;",
+      "219": "var thread = new Thread(Run) { IsBackground = true, Name = \"Touch Controller\" };",
+      "220": "thread.SetApartmentState(ApartmentState.STA);",
+      "221": "thread.Start();",
+      "1560": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "TouchControllerService.cs",
+    "source": "PadForge.App/Services/TouchController/TouchControllerService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 581
+      },
+      {
+        "text": "            // 582: the box has one display, and a touch panel covers all of\n            // it, with the edges beside a PC's picture (TouchWindows.cs).\n            // DisplayBounds is that picture's place, which the crosshairs\n            // follow.\n            var b = BoxModel.TouchWindows.Display;"
+      },
+      {
+        "first": 583,
+        "last": 654
+      }
+    ],
+    "check": {
+      "580": "internal static TouchControllerDisplay DisplayOf(string name)",
+      "582": "var b = DisplayBounds.Of(name ?? string.Empty);",
+      "583": "return new TouchControllerDisplay(name ?? string.Empty, b.X, b.Y, b.Width, b.Height);",
+      "654": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "TouchpadOverlay.xaml.cs",
+    "source": "PadForge.App/Views/TouchpadOverlay.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 84
+      },
+      {
+        "text": "            // 85: the box's display goes from left to right in every language."
+      },
+      {
+        "first": 86,
+        "last": 352
+      },
+      {
+        "text": "        // 353-354: the monitor of a window that Windows knows. The box has one\n        // display (TouchSurface.cs)."
+      },
+      {
+        "first": 355,
+        "last": 373
+      },
+      {
+        "text": "            Lay(); // it looks different (TouchSurface.cs)"
+      },
+      {
+        "first": 374,
+        "last": 585
+      }
+    ],
+    "check": {
+      "85": "PadForge.Common.UiLanguage.KeepLeftToRight(this);",
+      "22": "public partial class TouchpadOverlay : Window",
+      "353": "/// <summary>Re-centers on the requested monitor when no monitor shows the overlay.</summary>",
+      "354": "public void EnsureOnScreen(int preferredMonitor)",
+      "357": "public int GetCurrentMonitor()",
+      "373": "System.Windows.Media.Color.FromArgb(alpha, 255, 255, 255));",
+      "374": "}",
+      "585": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "RemoteLinkPasswordDialog.Values.cs",
     "source": "PadForge.App/Views/RemoteLinkPasswordDialog.xaml.cs",
     "parts": [

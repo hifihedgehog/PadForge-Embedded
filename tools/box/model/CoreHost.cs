@@ -71,6 +71,7 @@ public sealed class CoreHost
     {
         // While Remote Link still runs, so that the PC hears of it.
         Display.Dispose();
+        DisplayHost.Fingers.Dispose();
         _stop = true;
         _core?.Post(() =>
         {
@@ -144,6 +145,8 @@ public sealed class CoreHost
             _core.Initialize();
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
+            // The Touch Controller's windows (MainWindow.xaml.cs 767).
+            DisplayHost.Fingers.Join(_core.Input, _core.ViewModel.Dashboard);
             _root = new PageRoot(_core);
             // The unlock Start could not show without a page
             // (RemoteLinkPassword.cs), once pages are served.
