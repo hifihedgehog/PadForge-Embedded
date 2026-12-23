@@ -330,7 +330,8 @@ fi
 # installation again (update_helper.py, clean).
 #
 # The file system may hold what was written for half a minute, and a new name
-# must not reach the card before what it names.
+# must not reach the card before what it names. The payload goes with it, which
+# the update helper needs whole for a second run.
 sync
 if box_up; then
     say "stopping the running box"
@@ -358,6 +359,8 @@ for d in web assets; do
 done
 rm -rf "$N"
 mv "$N.new" "$N"
+drop_new
+trap - EXIT
 
 # Raw Gadget and uinput load at boot, so udev gives their nodes to the box's
 # group (70-padforge-embedded.rules).

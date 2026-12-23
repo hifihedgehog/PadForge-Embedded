@@ -267,9 +267,6 @@ class Helper:
             if commit and not (payload.group(1).startswith(commit) or commit.startswith(payload.group(1))):
                 return {"wrong_build": True}
             os.unlink(os.path.join(work, "payload.tar.gz"))
-            # The payload must outlast a cut, since the install may have to run
-            # again after one.
-            os.sync()
             record = {"id": uid, "folder": folder, "pre": pre, "build": build, "commit": commit,
                       "display": display, "version": version}
             write_atomic(os.path.join(work, "prepared.json"), json.dumps(record), 0o600)
