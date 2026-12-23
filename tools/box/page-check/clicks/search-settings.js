@@ -175,8 +175,9 @@
         await B.waitFor(function () { return pad().Xbox360LayoutBar && pad().Xbox360LayoutBar.Shown; }, 8000, "the layout's picker");
         await type("layout");
         await go(line(window, "Layout", { title: "Layout", where: /#/ }), "Enter");
-        await landed("Layout");
-        must(document.activeElement.getAttribute("aria-label") === "Layout", "Layout's picker has no focus");
+        L = await landed("Layout");
+        var picker = L.target.querySelector("select[aria-label=Layout]");
+        must(picker && L.target.contains(document.activeElement) && document.activeElement.getClientRects()[0].left > L.label.getBoundingClientRect().left, "Layout's picker has no focus");
         M.set(pad(), "ProfileId", preset0);
         await B.sleep(600);
         out.records.push({ line: 84, check: "\"language\" and \"keyboard layout\" each go to the row of the setting and not to its card's title, and \"use a display\" goes to the switch on Remote Play's page" });
