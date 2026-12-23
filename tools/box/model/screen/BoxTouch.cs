@@ -24,6 +24,7 @@ internal sealed class BoxTouch : IDisposable
     private readonly PadHost _pads;
     private readonly TouchPanels _panels;
     private volatile System.Windows.Threading.Dispatcher _interface;
+    private DashboardViewModel _dashboard;
 
     internal BoxTouch(Func<InputService> input, Action<string> log)
     {
@@ -42,13 +43,15 @@ internal sealed class BoxTouch : IDisposable
     /// thread.</summary>
     internal event Action Changed;
 
-    /// <summary>Gives PadForge's Touch Controller its windows, as MainWindow
-    /// does. On PadForge's interface thread, once.</summary>
-    internal void Join(InputService services, DashboardViewModel dashboard)
+    /// <summary>Gives PadForge's Touch Controller its windows and its Arrange,
+    /// as MainWindow does. On PadForge's interface thread, once.</summary>
+    internal void Join(InputService services, MainViewModel main)
     {
         var own = _interface = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         services.TouchController.OverlayHost = _pads;
-        dashboard.ResetTouchpadOverlayPositionRequested += (_, _) => own.BeginInvoke(TouchpadOverlay.Center);
+        services.TouchController.ArrangeHost = new TouchControllerArrangeHost(main);
+        TouchControllerArrangeWindow.Dashboard = _dashboard = main.Dashboard;
+        _dashboard.ResetTouchpadOverlayPositionRequested += (_, _) => own.BeginInvoke(TouchpadOverlay.Center);
         PanelsChanged();
     }
 
@@ -58,6 +61,7 @@ internal sealed class BoxTouch : IDisposable
         {
             _pads.Panels(Panels > 0);
             TouchpadOverlay.Panel(Panels > 0);
+            _dashboard.HasTouchScreen = Panels > 0;
         });
         Changed?.Invoke();
     }
@@ -79,7 +83,11 @@ internal sealed class BoxTouch : IDisposable
         TouchWindows.Hertz = (on.MilliHertz + 500) / 1000;
         TouchWindows.Display = new ScreenRect(0, 0, on.CanvasWidth, on.CanvasHeight);
         _input()?.TouchController?.ReportDisplayChanged();
-        _interface?.BeginInvoke(TouchpadOverlay.Again);
+        _interface?.BeginInvoke(() =>
+        {
+            TouchpadOverlay.Again();
+            TouchControllerArrangeWindow.DisplayChanged();
+        });
     }
 
     public void Dispose() => _panels.Dispose();

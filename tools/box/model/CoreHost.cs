@@ -146,7 +146,7 @@ public sealed class CoreHost
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
             // The Touch Controller's windows (MainWindow.xaml.cs 767).
-            DisplayHost.Fingers.Join(_core.Input, _core.ViewModel.Dashboard);
+            DisplayHost.Fingers.Join(_core.Input, _core.ViewModel);
             _root = new PageRoot(_core);
             // The unlock Start could not show without a page
             // (RemoteLinkPassword.cs), once pages are served.

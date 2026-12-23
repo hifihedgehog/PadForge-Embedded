@@ -490,6 +490,8 @@ PadForge.App/Services/RemoteAssignmentService.cs
 PadForge.App/Services/SlotAppearancePersistence.cs
 PadForge.App/Services/TouchController/Overlay/OverlayArt.cs
 PadForge.App/Services/TouchController/Overlay/TouchControllerPressFeedback.cs
+PadForge.App/Services/TouchController/TouchControllerArrangeHost.cs
+PadForge.App/Services/TouchController/TouchControllerArrangeSession.cs
 PadForge.App/Services/UiThreadMeter.cs
 PadForge.App/Services/UpdateService.cs
 PadForge.App/Services/UserSave.cs

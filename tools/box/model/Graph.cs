@@ -183,8 +183,9 @@ public static class Members
     /// <summary>The pictures the page shows, by class and member: a tile of
     /// the icon picker (IconPicker.xaml 160-161), a menu cell's icon
     /// (PadPage.xaml 16959-16963), the selected device's 2D art
-    /// (DevicesPage.xaml 971) and a profile's controller's (ProfilesPage.xaml
-    /// 95). Each goes out as the picture's address, or null while it has none
+    /// (DevicesPage.xaml 971), a profile's controller's (ProfilesPage.xaml
+    /// 95), a Touch Controller's pad in its list and each control of a pad in
+    /// Arrange. Each goes out as the picture's address, or null while it has none
     /// (PagePictures.cs).</summary>
     public static readonly HashSet<(Type Class, string Member)> Pictures = new()
     {
@@ -193,6 +194,8 @@ public static class Members
         (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.SelectedPicture)),
         (typeof(PadForge.ViewModels.ProfileController), nameof(PadForge.ViewModels.ProfileController.Picture)),
         (typeof(PadForge.Views.WorkshopGameItem), nameof(PadForge.Views.WorkshopGameItem.Portrait)),
+        (typeof(PadForge.ViewModels.TouchControllerPadRow), nameof(PadForge.ViewModels.TouchControllerPadRow.Picture)),
+        (typeof(PadForge.Views.ArrangedControl), nameof(PadForge.Views.ArrangedControl.Picture)),
     };
 
     /// <summary>What PadForge's own views read of a class through members it

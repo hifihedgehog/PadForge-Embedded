@@ -184,6 +184,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// title bar's mark (PageRoot.Automation.cs).</summary>
     partial void ConfigureAutomation(GraphWriter gw);
 
+    /// <summary>The Touch Controller's Arrange, which the page draws
+    /// (PageRoot.TouchController.cs).</summary>
+    partial void ConfigureTouchController(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -468,6 +472,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigurePlugins(gw);
         ConfigureGunCalibration(gw);
         ConfigureAutomation(gw);
+        ConfigureTouchController(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

@@ -74,6 +74,7 @@ public sealed partial class PageRoot
         {
             string key = a.ValueKind == JsonValueKind.Object && a.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
             _core.ShowExtra(key);
+            FollowTouchController(key);
             if (key != "Automation") return;
             _ = _main.Dashboard.RefreshAssistantRowsAsync();
             _main.Dashboard.WebAccess?.Refresh();
