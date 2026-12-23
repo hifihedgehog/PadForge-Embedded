@@ -348,8 +348,12 @@ namespace BoxModel
         /// thread has asked for it again.</summary>
         public void Show(IScreenSource source)
         {
-            var before = Volatile.Read(ref _source);
+            // The screen's thread writes _source and then reads _wanted. This
+            // one writes _wanted and then reads _source, so at least one of the
+            // two sees what the other wrote.
             _wanted = source;
+            Interlocked.MemoryBarrier();
+            var before = Volatile.Read(ref _source);
             Wake();
             if (before == null || before == source || Thread.CurrentThread == _thread) return;
             while (_thread.IsAlive && Volatile.Read(ref _source) == before && _wanted != before) _swapped.WaitOne(20);

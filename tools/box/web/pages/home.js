@@ -661,9 +661,9 @@
             b.setAttribute("aria-description", t[1]);
             // FirstRunTile_Click (HomePage.xaml.cs 119-123) raises
             // FirstRunTypeChosen (MainWindow.xaml.cs 2416): the controller
-            // is made with the first page's device.
+            // is made with the first page's device, and its page opens.
             b.addEventListener("click", function () {
-                call("CreateController", { Type: t[0], Device: firstDevice(page.view) });
+                if (S.invoke(S.root(), "CreateController", { Type: t[0], Device: firstDevice(page.view) })) S.expectMove(false);
             });
             types.appendChild(b);
         });
