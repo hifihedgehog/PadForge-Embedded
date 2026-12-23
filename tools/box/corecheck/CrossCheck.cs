@@ -5,10 +5,14 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 using BoxModel;
 using PadForge.Common.Crosshairs;
+using PadForge.Common.Input;
 using PadForge.Common.Input.KeyboardScreens;
+using PadForge.Engine;
+using PadForge.Engine.Data;
 using PadForge.Services;
 using PadForge.Views;
 using SkiaSharp;
@@ -451,15 +455,16 @@ static partial class CrossCheck
             Is("the running program", false, "no libSDL3.so.0 on LD_LIBRARY_PATH");
             return;
         }
-        string settings = Path.Combine(AppContext.BaseDirectory, "PadForge.xml"), winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
-        File.Delete(settings);
+        // Settings of its own, since those of a box may lie beside the program.
+        string folder = Directory.CreateTempSubdirectory("crosscheck").FullName, winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
+        Environment.SetEnvironmentVariable(SettingsService.BenchSettingsFileVariable, Path.Combine(folder, "PadForge.xml"));
         // What the program says is shown when something does not hold.
         var said = new List<string>();
         int before = s_failed;
         // SDL wants a video driver, and reads the variable from the C library.
         setenv("SDL_VIDEO_DRIVER", "dummy", 1);
         BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, l => { lock (said) said.Add(l); }, _ => { });
-        var core = new BoxCore(() => null, AppContext.BaseDirectory);
+        var core = new BoxCore(() => null, folder);
         using var tv = new Tv();
         tv.Off();
         string picture = Picture("zoomed.png", 16, 8);
@@ -477,7 +482,8 @@ static partial class CrossCheck
         {
             core.Input.Stop();
             Is("the program stops, and both are gone", tv.Paint().Drawn(), "nothing");
-            File.Delete(settings);
+            Environment.SetEnvironmentVariable(SettingsService.BenchSettingsFileVariable, null);
+            Directory.Delete(folder, true);
             File.Delete(picture);
             lock (said) if (s_failed > before) foreach (string l in said.TakeLast(40)) Console.WriteLine("     | " + l);
         }
@@ -583,6 +589,57 @@ static partial class CrossCheck
         OverlayDesktop.OverlaysPage.Says(false);
         Turn(100);
         Is("and without the page none has", $"{tv.Paint().At(1200, 60):X8} {tv.At(100, 50):X8}", "00000000 FF000000");
+
+        // What else one can show, in the fifth. Each has to look like PadForge's
+        // own drawing of the words, the picture or the color it should have.
+        fifth.Opacity = 1;
+        uint[] before = null;
+        void Reads(string what, KeyboardScreenMode mode, ScreenOverlayContent wanted)
+        {
+            Shows(5, mode);
+            Turn();
+            tv.Paint();
+            Write("mode-" + what.Replace(' ', '-'), tv, new(1200, 700, 200, 120), 3);
+            var view = new ScreenOverlayContentView();
+            view.Show(wanted);
+            var pixels = new uint[200 * 120];
+            OverlayDesktop.Render(view, 200, 120).CopyPixels(pixels, 200 * 4, 0);
+            int apart = Enumerable.Range(0, pixels.Length).Count(i => tv.At(1200 + i % 200, 700 + i / 200) != pixels[i]);
+            Is("an overlay shows " + what, $"{apart} pixels apart, {(before != null && pixels.SequenceEqual(before) ? "as before" : "not as before")}", "0 pixels apart, not as before");
+            before = pixels;
+        }
+        var profile = new ProfileData { Name = "Racing" };
+        SettingsManager.Profiles.Add(profile);
+        SettingsManager.ActiveProfileId = profile.Id;
+        Reads("the profile's name", KeyboardScreenMode.ProfileName, new("Racing"));
+        Reads("the profile's number", KeyboardScreenMode.ProfileNumber, new(SettingsManager.Profiles.Count.ToString()));
+        Reads("the name of a profile without a picture", KeyboardScreenMode.ProfilePicture, new("Racing"));
+        profile.KeyboardScreenPicture = picture;
+        Reads("the profile's picture", KeyboardScreenMode.ProfilePicture, new(Picture: KeyboardScreenRenderer.LoadPicture(picture)));
+        Reads("the play time", KeyboardScreenMode.PlayTime, new("0:00"));
+        Reads("that no device is missing", KeyboardScreenMode.OfflineDevices, new("All connected"));
+        // A wheel that is unplugged, and a pad with a lightbar.
+        const int Slot = 3;
+        var wheel = new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Wheel", DevicePath = "crosscheck-wheel" };
+        var pad = new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Pad", DevicePath = "crosscheck-pad", IsOnline = true };
+        pad.Device = new ProgramDevice(pad.InstanceGuid, Guid.NewGuid(), pad.DevicePath, "Pad", null);
+        lock (SettingsManager.UserDevices.SyncRoot)
+        {
+            SettingsManager.UserDevices.Items.Add(wheel);
+            SettingsManager.UserDevices.Items.Add(pad);
+        }
+        lock (SettingsManager.UserSettings.SyncRoot)
+        {
+            SettingsManager.UserSettings.Items.Add(new UserSetting { InstanceGuid = wheel.InstanceGuid, MapTo = Slot });
+            SettingsManager.UserSettings.Items.Add(new UserSetting { InstanceGuid = pad.InstanceGuid, MapTo = Slot + 1 });
+        }
+        SettingsManager.SlotCreated[Slot] = SettingsManager.SlotEnabled[Slot] = true;
+        Reads("the device that is missing", KeyboardScreenMode.OfflineDevices, new("Wheel"));
+        SettingsManager.SlotCreated[Slot] = false;
+        LightbarColors.Record(Slot + 1, pad.InstanceGuid, 0x20, 0x80, 0xE0);
+        Reads("a lightbar's color", KeyboardScreenMode.Lightbar, new(Fill: Color.FromRgb(0x20, 0x80, 0xE0)));
+        SettingsManager.ActiveProfileId = null;
+        SettingsManager.Profiles.Remove(profile);
 
         // A macro's step names one by its number, or all of them.
         Interlocked.Or(ref core.Input.Engine.ToggleScreenOverlayMask, 1 << 2);
