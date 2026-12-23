@@ -1125,8 +1125,11 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .search-row .sr-text { flex: 1 1 auto; min-width: 0; }
 .search-row .sr-title, .search-row .sr-where { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .search-row .sr-title { font-size: 14px; line-height: 20.3px; }
+.search-row .sr-qualifier { color: var(--TextFillColorSecondaryBrush); }
 .search-row .sr-where { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
 .search-row .sr-value { flex: none; margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* A measured value reads in the cold color, a word such as On as plain text. */
+.search-row .sr-value.number { color: var(--ColdBrush); }
 /* The line a screen reader hears the picked result from: 1 square, unseen,
    under the list (SearchPanel.xaml 190-193). */
 .live-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

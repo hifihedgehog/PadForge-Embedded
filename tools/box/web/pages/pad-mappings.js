@@ -3196,7 +3196,7 @@
 
         // The layer tabs (3012-3099), shown while the slot has layers
         // beyond Base.
-        H.layers = h("div", "segment-track");
+        H.layers = h("div", "segment-track pm-layertabs");
         H.layers.setAttribute("role", "radiogroup");
         H.layers.hidden = true;
         lead.appendChild(H.layers);
@@ -4851,6 +4851,28 @@
         var row = rowOfTarget(sec.pad, sec.st.picked);
         sec.st.open = row ? row.TargetSettingName : null;
     }
+
+    // RowOption (SearchNavigator.cs): the row a row option's result opens,
+    // with its details shown. A row the list hides empties the list's box and
+    // its scope first, and a folded group that holds it opens. The body of the
+    // open row, which holds its options, or null until it is there: Search
+    // asks each frame (shell/landing.js).
+    global.padforge.mappings = {
+        openRow: function (row) {
+            if (!row || !sec || !isList() || !sec.list) return null;
+            var target = row.TargetSettingName;
+            if (!rowOfTarget(sec.pad, target)) return null;
+            if (!rowMatchesSearch(row, listSearch(sec.pad)) || !rowMatchesScope(row, sec.st.scope)) {
+                sec.st.scope = "All";
+                if (listSearch(sec.pad)) write(sec.pad, "MappingInputSearch", "");
+                renderHead();
+                return null;
+            }
+            if (hasGamepadRows(sec.type)) sec.st.closed[categoryOf(row)] = false;
+            if (sec.st.open !== target) setOpen(target);
+            return sec.ed && sec.ed.row === row && sec.ed.el.isConnected ? sec.ed.el : null;
+        }
+    };
 
     // SyncPickedRowSelection (PadPage.xaml.cs 1899-1915) in the list: the
     // picked row opens, and a folded group that holds it opens. A row the

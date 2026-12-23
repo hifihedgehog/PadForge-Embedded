@@ -2943,6 +2943,16 @@
         });
     }
 
+    // ShowProfile (SearchNavigator.cs), for a result of Search: the profile's
+    // card, which the page brings into view (shell/landing.js).
+    global.padforge = global.padforge || {};
+    global.padforge.profiles = {
+        show: function (item) {
+            var c = page.cards.filter(function (card) { return card.item === item; })[0];
+            return c && c.el.isConnected ? c.el : null;
+        }
+    };
+
     S.page("profiles", {
         build: function (root) {
             var column = h("div", "page-column wide pr-page");

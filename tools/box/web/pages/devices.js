@@ -4402,6 +4402,33 @@
         while (m.root.firstChild) m.root.removeChild(m.root.firstChild);
     }
 
+    // ShowDevice (DevicesPage.xaml.cs 283-308), for a result of Search
+    // (shell/landing.js). pick empties the segments and the search box where
+    // they hide the row and makes it the picked device. False while the page
+    // is not drawn. show opens the folded list that holds the row and gives its
+    // line, or null until the box has picked it.
+    window.padforge = window.padforge || {};
+    window.padforge.devices = {
+        pick: function (row) {
+            var m = mounted;
+            if (!m || !m.vm || !m.where) return false;
+            if (!m.where.has(row.$id)) {
+                model().set(m.vm, "SearchText", "");
+                model().set(m.vm, "Filter", "All");
+                model().set(m.vm, "Connection", "All");
+            }
+            askPick(m, [row]);
+            return true;
+        },
+        show: function (row) {
+            var m = mounted, v = m && m.vm && m.rows.get(row.$id);
+            if (!v || !v.el.isConnected || m.vm.SelectedDevice !== row) return null;
+            var fold = v.el.closest(".fold-part");
+            if (fold && fold.boxFold && !fold.boxFold.expanded) fold.boxFold.expand(true);
+            return v.el;
+        }
+    };
+
     S.page("devices", {
         build: function (root) {
             root.style.setProperty("--dv-halo", halo(emberColor()));

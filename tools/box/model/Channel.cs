@@ -266,6 +266,9 @@ public sealed class Connection : IDisposable
 
     bool _closed;
 
+    /// <summary>The page is gone, and nothing more is sent to it.</summary>
+    internal bool Closed => _closed;
+
     /// <summary>Sends each marked member's current value, one change message
     /// per member. Returns the number of messages sent.</summary>
     public int Flush()

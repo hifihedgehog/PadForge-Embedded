@@ -107,6 +107,8 @@
 // --room checks what controllers the port has no room for are told, and that they
 // come once they fit (RoomCheck.cs).
 // --midi reads MIDI bytes as the box reads a MIDI device (MidiCheck.cs).
+// --search checks what the title bar's Search finds, what the box leaves out of
+// it, two pages at once, German, and the time a letter takes (SearchCheck.cs).
 // --keys checks what the box's own keyboard and mouse send for a macro's keys,
 // text and clicks (KeysCheck.cs).
 // With --web it is PadForge's web helper, which serves the network door and
@@ -147,6 +149,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--host-sound") return HostSoundCheck.Run(args);
         if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
         if (args.Length > 0 && args[0] == "--languages") return LanguageCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--search") return SearchCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
         if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
         if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);

@@ -1,0 +1,15 @@
+/* The ring round the place a result of Search opens (SearchLandingAdorner in
+   Search/SearchNavigator.cs): 2 of ember, corners of 8, 4 outside its row or
+   card, whose line runs along the middle of the 2. It holds 1.2 s and fades over
+   0.4 s, and shows the whole 1.6 s where the visitor asked for no motion. */
+.landing-ring {
+    position: fixed;
+    z-index: 40;
+    box-sizing: border-box;
+    border: 2px solid var(--EmberBrush);
+    border-radius: 9px;
+    pointer-events: none;
+    animation: landing-ring 400ms linear 1200ms forwards;
+}
+@keyframes landing-ring { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .landing-ring { animation: none; } }
