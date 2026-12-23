@@ -57,12 +57,17 @@ namespace BoxModel
         static Page Largest(byte[] file)
         {
             Page largest = null;
+            // Each list of a file has bytes of its own, but for a palette or
+            // the like that its pictures share. So the lists together are not
+            // many times as long as the file, unless it is made to keep the
+            // box at work.
+            long left = 16L * file.Length;
             long at = U32(file, 4);
             // A file whose directories run in a ring ends here too.
             for (int pages = 0; at != 0 && pages < 64; pages++)
             {
                 int entries = U16(file, at);
-                var page = Read(file, at + 2, entries);
+                var page = Read(file, at + 2, entries, ref left);
                 if (page != null && (largest == null || (long)page.Width * page.Height > (long)largest.Width * largest.Height)) largest = page;
                 long next = at + 2 + 12L * entries;
                 at = next + 4 <= file.Length ? U32(file, next) : 0;
@@ -70,11 +75,12 @@ namespace BoxModel
             return largest;
         }
 
-        static long[] Values(byte[] file, long entry)
+        static long[] Values(byte[] file, long entry, ref long left)
         {
             int size = U16(file, entry + 2) switch { 1 => 1, 3 => 2, 4 => 4, _ => 0 };
             long count = U32(file, entry + 4);
             if (size == 0 || count * size > file.Length) return [];
+            if ((left -= count * size) < 0) throw new InvalidDataException();
             long at = count * size <= 4 ? entry + 8 : U32(file, entry + 8);
             var values = new long[count];
             for (int i = 0; i < count; i++)
@@ -84,7 +90,7 @@ namespace BoxModel
 
         /// <summary>A directory's picture, or null for one of a kind this does
         /// not read.</summary>
-        static Page Read(byte[] file, long first, int entries)
+        static Page Read(byte[] file, long first, int entries, ref long left)
         {
             var page = new Page { Color = -1, BlockHeight = int.MaxValue };
             int predictor = 1;
@@ -92,7 +98,7 @@ namespace BoxModel
             for (int i = 0; i < entries; i++)
             {
                 long entry = first + 12L * i;
-                var v = Values(file, entry);
+                var v = Values(file, entry, ref left);
                 if (v.Length == 0) continue;
                 int one = (int)Math.Min(int.MaxValue, v[0]);
                 switch (U16(file, entry))
@@ -140,6 +146,8 @@ namespace BoxModel
             int across = (page.Width + page.BlockWidth - 1) / page.BlockWidth, down = (page.Height + page.BlockHeight - 1) / page.BlockHeight;
             int planes = page.Apart ? page.Samples : 1, each = page.Apart ? 1 : page.Samples;
             int row = checked(page.BlockWidth * each * page.Bits + 7) / 8;
+            // A tile may be much larger than the picture it holds.
+            if ((long)page.BlockWidth * Math.Min(page.BlockHeight, page.Height) > BoxPictures.PixelBudget) throw new OverflowException("The tiles are larger than the box decodes.");
             // A palette's values are 16 bits. Some writers put 8 there.
             bool wide = page.Palette != null && Array.Exists(page.Palette, v => v > 255);
             int colors = 1 << page.Bits;
