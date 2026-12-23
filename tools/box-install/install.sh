@@ -22,21 +22,25 @@
 #     box installed before the user had that name gets its account and group
 #     renamed from padforge, and its unit, udev rule and setup helper take
 #     the new name before the new ones replace them.
-#  3. Puts SDL, the shim, the bridge and its script in
+#  3. Makes the new version ready beside the old one, for these places: the
+#     program for that home, SDL, the shim, the bridge and its script for
 #     /usr/lib/padforge-embedded, the page and the controller art in
 #     /usr/share/padforge-embedded and the notices of what it ships in
 #     /usr/share/doc/padforge-embedded, all owned by root, with the script
 #     that hands a Sony pad from hid-playstation, and a Wii Remote from
 #     hid-wiimote, to hid-generic (hid-generic-rebind).
-#  4. Builds Raw Gadget with DKMS for each installed kernel, loads it at boot
-#     and opens its node to the box's group alone, so the bridge runs as the
-#     box's user and nothing runs under sudo.
-#  5. On a Raspberry Pi, turns the USB-C port into a USB device port
+#  4. Builds Raw Gadget with DKMS for each installed kernel.
+#  5. Stops the box and puts what step 3 made ready in place. Up to here the
+#     box that was there runs on, and a full card, a failed build or a cut
+#     leaves it as it was. Raw Gadget loads at boot, and its node is open to
+#     the box's group alone, so the bridge runs as the box's user and nothing
+#     runs under sudo.
+#  6. On a Raspberry Pi, turns the USB-C port into a USB device port
 #     (dtoverlay=dwc2,dr_mode=peripheral in config.txt), which takes effect
 #     after a reboot, and installs padforge-embedded-bootloader.service,
 #     which turns off network install in the bootloader once
 #     (bootloader-settings). --keep-bootloader leaves the bootloader alone.
-#  6. Where network-manager is installed, installs the setup helper
+#  7. Where network-manager is installed, installs the setup helper
 #     (setup_helper.py), which opens a Wi-Fi access point while the box has
 #     no network and joins the network a user picks on the page's setup
 #     view, the redirect on port 80 (setup-redirect), which sends the access
@@ -46,11 +50,11 @@
 #     own, a packet filter of the helper's lets its guests reach these parts
 #     of the box alone. A setting of NetworkManager's keeps them out of the
 #     box's other networks (padforge-embedded-networkmanager.conf).
-#  7. Installs the update helper (update_helper.py), which installs an
+#  8. Installs the update helper (update_helper.py), which installs an
 #     update the box downloaded, and padforge-embedded.service, and enables
 #     both. It writes the address where the box looks for updates, when the
 #     payload brings one and the system has none. On a running system it also
-#     starts the two and the setup helper, unless --no-start or step 5 needs a
+#     starts the two and the setup helper, unless --no-start or step 6 needs a
 #     reboot first.
 #
 # Kernels are taken from /lib/modules, not from the running kernel, so the
@@ -83,14 +87,37 @@ L=/usr/lib/padforge-embedded
 S=/usr/share/padforge-embedded
 H=/var/lib/padforge-embedded
 say() { echo "install.sh: $*"; }
+# Puts a file in place whole. It is written under another name first, so a cut
+# or a full card leaves the file that was there. The name begins with a dot,
+# since NetworkManager's dnsmasq reads every other name in its folder.
+put() {
+    install -m "$1" "$2" "${3%/*}/.${3##*/}.new"
+    mv -f "${3%/*}/.${3##*/}.new" "$3"
+}
+# Whether systemd runs the box or is about to: a box that ended waits as
+# activating until its next start.
+box_up() {
+    [ "$live" = yes ] || return 1
+    case "$(systemctl is-active padforge-embedded.service || true)" in
+        inactive | failed | unknown) return 1 ;;
+    esac
+}
 
 # 1. Packages. A kernel is a folder under /lib/modules that an installed
 # package owns (trixie's packages record /usr/lib/modules), so the leftovers
 # of a removed kernel are passed over. Each kernel that does not carry Raw
 # Gadget needs its headers for DKMS. A root with no kernel, such as a test
 # root, gets no module.
+# A cut while packages were set up leaves dpkg in the middle, and apt then
+# refuses everything until dpkg has finished. Nobody answers a question here,
+# so a settings file its owner changed stays as it is, and another program
+# that installs packages is waited for. An archive that does not answer ends
+# nothing by itself, since the lists that are here may do.
+export DEBIAN_FRONTEND=noninteractive
+dpkg --force-confdef --force-confold --configure -a || say "dpkg could not finish what it had begun"
+apt() { apt-get -q -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
 say "reading the package lists"
-apt-get update -q
+apt update || say "not every package list could be read"
 kernels=""
 for k in $(ls /lib/modules 2> /dev/null || true); do
     if dpkg -S "/usr/lib/modules/$k/kernel" > /dev/null 2>&1 || dpkg -S "/lib/modules/$k/kernel" > /dev/null 2>&1; then
@@ -119,7 +146,10 @@ runtime=$(grep -v '^#' "$here/packages" | grep . | tr '\n' ' ')
 build="gcc libc6-dev make $dkms$headers"
 say "installing packages"
 # shellcheck disable=SC2086
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends $runtime $build
+apt install -y --no-install-recommends $runtime $build || {
+    apt install -y --no-install-recommends --fix-broken
+    apt install -y --no-install-recommends $runtime $build
+}
 
 # 2. The box's user. Debian's adduser lets a system account's name begin
 # with _ and not a person's (SYS_NAME_REGEX and NAME_REGEX in
@@ -153,7 +183,7 @@ if [ -n "$acct" ]; then
 fi
 if [ -n "$acct" ] && { [ "$acct" != "$U" ] || [ "$grp" = padforge ]; }; then
     was=no
-    if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
+    if box_up; then
         say "stopping the running box"
         systemctl stop padforge-embedded.service
         was=yes
@@ -186,7 +216,7 @@ if [ -z "$acct" ]; then
         --comment "PadForge Embedded" "$U"
 fi
 # The unit, the udev rule and the setup helper that an earlier install put
-# in place name the account until steps 4, 6 and 7 replace them, so they
+# in place name the account until steps 5, 7 and 8 replace them, so they
 # take its new name now, as rpi-preseed rewrites the sudoers files that
 # name the first user after its rename.
 for f in /etc/systemd/system/padforge-embedded.service /etc/udev/rules.d/70-padforge-embedded.rules "$L/setup-helper"; do
@@ -198,75 +228,65 @@ for f in /etc/systemd/system/padforge-embedded.service /etc/udev/rules.d/70-padf
 done
 install -d -o "$U" -g "$U" -m 0750 "$H"
 
-# 3. The program and its parts. A program file the old version listed and
-# the new one lacks is removed. The user's files, such as PadForge.xml and
-# box.json, are in no list and stay. The box's user owns its home and can
-# change anything in it, the old list included, so everything done in the
-# home runs as that user, as Debian's man-db builds its cache as its own
-# user (man-db.postinst). A list rewritten to name ../../etc/passwd, or a
-# folder in the home swapped for a link, then reaches only what that user
-# could already delete.
+# 3. The program and its parts. Everything is made ready beside what is there
+# while the box still runs, so a full card or a failed build ends the script
+# with the old box whole.
+#
+# A program file the old version listed and the new one lacks is removed. The
+# user's files, such as PadForge.xml and box.json, are in no list and stay.
+# The box's user owns its home and can change anything in it, the old list
+# included, so everything done in the home runs as that user, as Debian's
+# man-db builds its cache as its own user (man-db.postinst). A list rewritten
+# to name ../../etc/passwd, or a folder in the home swapped for a link, then
+# reaches only what that user could already delete.
 as_box() { setpriv --reuid="$U" --regid="$U" --init-groups -- "$@"; }
-if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
-    say "stopping the running box"
-    systemctl stop padforge-embedded.service
-fi
-( cd "$here/app" && find . -type f | sed 's|^\./||' | sort ) | as_box sh -c 'cat > "$1/.program-files.new"' sh "$H"
-as_box sh -c '
-    cd "$1" || exit 1
-    [ -f .program-files ] || exit 0
-    sort .program-files | comm -23 - .program-files.new | while IFS= read -r f; do
-        rm -f -- "$f" || echo "install.sh: $f, from the old version, could not be removed"
-    done' sh "$H"
-( cd "$here/app" && tar -cf - . ) | as_box tar -xf - -C "$H" --no-overwrite-dir
-as_box chmod 0755 "$H/CoreCheck"
-as_box mv -f "$H/.program-files.new" "$H/.program-files"
-chmod 0750 "$H"
+N=/usr/share/doc/padforge-embedded
 install -d -m 0755 "$L" "$S"
-install -m 0644 "$here/lib/libSDL3.so.0" "$L/libSDL3.so.0.new" && mv -f "$L/libSDL3.so.0.new" "$L/libSDL3.so.0"
+drop_new() {
+    rm -rf "$L/.new" "$S/web.new" "$S/assets.new" "$N.new"
+    as_box rm -rf "$H/.program-new"
+}
+drop_new
+trap drop_new EXIT
+say "making the new version ready"
+as_box mkdir "$H/.program-new"
+( cd "$here/app" && tar -cf - . ) | as_box tar -xf - -C "$H/.program-new"
+as_box chmod 0755 "$H/.program-new/CoreCheck"
+( cd "$here/app" && find . -type f | sed 's|^\./||' | sort ) | as_box sh -c 'cat > "$1/.program-new/.program-files"' sh "$H"
+M=$L/.new
+mkdir "$M"
+install -m 0644 "$here/lib/libSDL3.so.0" "$M/libSDL3.so.0"
 # The rows the box gives SDL before SDL lists the controllers, which the
 # unit names in SDL_GAMECONTROLLERCONFIG_FILE (gamecontrollerdb-box.txt
 # says why).
-install -m 0644 "$here/gamecontrollerdb-box.txt" "$L/gamecontrollerdb-box.txt"
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libwinshim.so.new" "$here/src/winshim.c" -lpthread
-mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
+install -m 0644 "$here/gamecontrollerdb-box.txt" "$M/gamecontrollerdb-box.txt"
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$M/libwinshim.so" "$here/src/winshim.c" -lpthread
 # The box's layer over SDL and its readers (sdlbox.c), which need the SDL
 # beside them.
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here"/src/sdlbox/*.c -L"$L" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
-mv -f "$L/libsdlbox.so.new" "$L/libsdlbox.so"
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$M/libsdlbox.so" "$here"/src/sdlbox/*.c -L"$M" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 # The Bluetooth LE reader, which the layer opens beside itself (sdlble), a
 # file on each processor. -l:libsystemd.so.0 is the library every Debian
 # system runs on.
-objects=$(mktemp -d)
+mkdir "$M/objects"
 find "$here/src/sdlble" -name '*.c' | xargs -P "$(nproc)" -I{} sh -c 'gcc -O2 -Wall -fvisibility=hidden -fPIC -I"$1" \
-    -I"$1/winrt" -I"$1/include" -c -o "$2/$(basename "$3" .c).o" "$3"' sh "$here/src/sdlble" "$objects" {}
-gcc -shared -o "$L/libsdlble.so.new" "$objects"/*.o -L"$L" -l:libSDL3.so.0 -l:libsystemd.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
-rm -r "$objects"
-mv -f "$L/libsdlble.so.new" "$L/libsdlble.so"
+    -I"$1/winrt" -I"$1/include" -c -o "$2/$(basename "$3" .c).o" "$3"' sh "$here/src/sdlble" "$M/objects" {}
+gcc -shared -o "$M/libsdlble.so" "$M/objects"/*.o -L"$M" -l:libSDL3.so.0 -l:libsystemd.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
+rm -r "$M/objects"
 # The board's display and H.264 decoder, for the pictures of a PC's screen
 # (boxscreen.h). It calls the kernel alone, whose headers come with libc6-dev.
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libboxscreen.so.new" "$here"/src/boxscreen/*.c
-mv -f "$L/libboxscreen.so.new" "$L/libboxscreen.so"
-gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
-mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"
-install -m 0755 "$here/gadget-run" "$L/gadget-run"
-install -m 0755 "$here/hid-generic-rebind" "$L/hid-generic-rebind"
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$M/libboxscreen.so" "$here"/src/boxscreen/*.c
+gcc -O2 -Wall -Wextra -pthread -o "$M/usbip-gadget" "$here/src/usbip-gadget.c"
+install -m 0755 "$here/gadget-run" "$M/gadget-run"
+install -m 0755 "$here/hid-generic-rebind" "$M/hid-generic-rebind"
 for d in web assets; do
-    rm -rf "$S/$d.new"
     cp -r "$here/$d" "$S/$d.new"
     chown -R root:root "$S/$d.new"
     chmod -R u=rwX,go=rX "$S/$d.new"
-    rm -rf "$S/$d"
-    mv "$S/$d.new" "$S/$d"
 done
 # The notices (NOTICES), where Debian keeps a package's copyright files.
-N=/usr/share/doc/padforge-embedded
-rm -rf "$N.new"
 cp -r "$here/notices" "$N.new"
 chown -R root:root "$N.new"
 chmod -R u=rwX,go=rX "$N.new"
-rm -rf "$N"
-mv "$N.new" "$N"
 
 # 4. Raw Gadget, built for each kernel whose headers are installed (its
 # build link exists) and that does not carry the module.
@@ -285,12 +305,14 @@ if [ -n "$need" ]; then
     for old in $(dkms status raw-gadget 2> /dev/null | sed -n 's|^raw-gadget/\([^,:]*\).*|\1|p' | sort -u); do
         [ "$old" = "$v" ] || dkms remove "raw-gadget/$old" --all
     done
-    if [ ! -d "/usr/src/raw-gadget-$v" ]; then
-        install -d "/usr/src/raw-gadget-$v"
-        install -m 0644 "$here/src/raw-gadget/raw_gadget.c" "$here/src/raw-gadget/raw_gadget.h" \
-            "$here/src/raw-gadget/Makefile" "/usr/src/raw-gadget-$v/"
-        sed "s/@VERSION@/$v/" "$here/dkms.conf" > "/usr/src/raw-gadget-$v/dkms.conf"
-    fi
+    # A cut can leave the folder, or DKMS's own, with nothing in it, so the
+    # source goes in at every run.
+    install -d "/usr/src/raw-gadget-$v"
+    for f in raw_gadget.c raw_gadget.h Makefile; do put 0644 "$here/src/raw-gadget/$f" "/usr/src/raw-gadget-$v/$f"; done
+    sed "s/@VERSION@/$v/" "$here/dkms.conf" > "$M/dkms.conf"
+    put 0644 "$M/dkms.conf" "/usr/src/raw-gadget-$v/dkms.conf"
+    rm "$M/dkms.conf"
+    [ -e "/var/lib/dkms/raw-gadget/$v/source/dkms.conf" ] || rm -rf "/var/lib/dkms/raw-gadget/$v"
     dkms status "raw-gadget/$v" | grep -q . || dkms add "raw-gadget/$v"
     for k in $need; do
         if dkms status "raw-gadget/$v" -k "$k" | grep -q ': installed'; then
@@ -301,12 +323,48 @@ if [ -n "$need" ]; then
         fi
     done
 fi
+
+# 5. The box stops, and the new files take the old ones' places by their names
+# alone, which needs no room and takes a moment. The mark $L/.installing is
+# there meanwhile. The update helper finds it after a cut and runs the
+# installation again (update_helper.py, clean).
+#
+# The file system may hold what was written for half a minute, and a new name
+# must not reach the card before what it names.
+sync
+if box_up; then
+    say "stopping the running box"
+    systemctl stop padforge-embedded.service
+fi
+: > "$L/.installing"
+sync
+as_box sh -c '
+    cd "$1" || exit 1
+    if [ -f .program-files ]; then
+        sort .program-files | comm -23 - .program-new/.program-files | while IFS= read -r f; do
+            rm -f -- "$f" || echo "install.sh: $f, from the old version, could not be removed"
+        done
+    fi
+    cd .program-new || exit 1
+    find . -type d | sort | while IFS= read -r d; do
+        mkdir -p "$1/$d" && find "$d" -maxdepth 1 -type f ! -name .program-files -exec mv -f -t "$1/$d" -- {} + || exit 1
+    done || exit 1
+    mv -f .program-files "$1/.program-files"' sh "$H"
+chmod 0750 "$H"
+mv -f "$M"/* "$L/"
+for d in web assets; do
+    rm -rf "$S/$d"
+    mv "$S/$d.new" "$S/$d"
+done
+rm -rf "$N"
+mv "$N.new" "$N"
+
 # Raw Gadget and uinput load at boot, so udev gives their nodes to the box's
 # group (70-padforge-embedded.rules).
 printf 'raw_gadget\nuinput\n' > /etc/modules-load.d/padforge-embedded.conf
-install -m 0644 "$here/padforge-embedded-modprobe.conf" /etc/modprobe.d/padforge-embedded.conf
-install -m 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
-install -m 0644 "$here/padforge-embedded-pads.rules" /etc/udev/rules.d/49-padforge-embedded.rules
+put 0644 "$here/padforge-embedded-modprobe.conf" /etc/modprobe.d/padforge-embedded.conf
+put 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
+put 0644 "$here/padforge-embedded-pads.rules" /etc/udev/rules.d/49-padforge-embedded.rules
 # A keyboard plugged into the box acts on nothing in the system. Its keys go to
 # PadForge alone, also while a display at the HDMI port shows PadForge's pages,
 # which a controller or a finger moves. SysRq goes off. Ctrl+Alt+Delete
@@ -315,29 +373,30 @@ install -m 0644 "$here/padforge-embedded-pads.rules" /etc/udev/rules.d/49-padfor
 # getty@tty1 is masked, and logind starts none when the console changes. logind
 # powers off or suspends the box only for a board's own buttons, never for a
 # key of a USB, Bluetooth or virtual keyboard.
-install -m 0644 "$here/padforge-embedded-sysctl.conf" /etc/sysctl.d/70-padforge-embedded.conf
+put 0644 "$here/padforge-embedded-sysctl.conf" /etc/sysctl.d/70-padforge-embedded.conf
 install -d -m 0755 /etc/systemd/system.conf.d /etc/systemd/logind.conf.d
-install -m 0644 "$here/padforge-embedded-system.conf" /etc/systemd/system.conf.d/padforge-embedded.conf
-install -m 0644 "$here/padforge-embedded-logind.conf" /etc/systemd/logind.conf.d/padforge-embedded.conf
-install -m 0644 "$here/padforge-embedded-power-switch.rules" /etc/udev/rules.d/70-power-switch.rules
+put 0644 "$here/padforge-embedded-system.conf" /etc/systemd/system.conf.d/padforge-embedded.conf
+put 0644 "$here/padforge-embedded-logind.conf" /etc/systemd/logind.conf.d/padforge-embedded.conf
+put 0644 "$here/padforge-embedded-power-switch.rules" /etc/udev/rules.d/70-power-switch.rules
 # bluetoothd's settings for Bluetooth LE controllers (padforge-embedded-bluez.conf).
 bluez=same
 if [ -x /usr/libexec/bluetooth/bluetoothd ] && ! cmp -s "$here/padforge-embedded-bluez.conf" /etc/bluetooth/padforge-embedded.conf; then
     bluez=new
     install -d -m 0755 /etc/systemd/system/bluetooth.service.d
-    install -m 0644 "$here/padforge-embedded-bluetooth.conf" /etc/systemd/system/bluetooth.service.d/padforge-embedded.conf
-    install -m 0644 "$here/padforge-embedded-bluez.conf" /etc/bluetooth/padforge-embedded.conf
+    put 0644 "$here/padforge-embedded-bluetooth.conf" /etc/systemd/system/bluetooth.service.d/padforge-embedded.conf
+    put 0644 "$here/padforge-embedded-bluez.conf" /etc/bluetooth/padforge-embedded.conf
 fi
 # The box's user may use an NFC reader (padforge-embedded-polkit.rules).
 # polkit watches the folder and reads the file as it arrives.
 install -D -m 0644 "$here/padforge-embedded-polkit.rules" /etc/polkit-1/rules.d/70-padforge-embedded.rules
 systemctl mask ctrl-alt-del.target getty@tty1.service
 
-# 5. Raspberry Pi: the USB-C port as a USB device port. An image builder
+# 6. Raspberry Pi: the USB-C port as a USB device port. An image builder
 # that writes config.txt after this script has run, as rpi-image-gen does
 # from its layers' fragments (boot-firmware.d/hooks/late/preimage10-configtxt),
 # carries the line in a fragment of its own (tools/box-image).
 reboot=no
+port=no
 C=/boot/firmware/config.txt
 if dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok installed'; then
     if [ ! -f "$C" ]; then
@@ -347,10 +406,12 @@ if dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok
         printf '\n[all]\n# The USB-C port as a USB device port, for PadForge Embedded\ndtoverlay=dwc2,dr_mode=peripheral\n' >> "$C"
         say "set the USB-C port to device mode in $C, which takes effect after a reboot"
         reboot=yes
+    else
+        port=yes
     fi
     if [ "$bootloader" = yes ]; then
-        install -m 0755 "$here/bootloader-settings" "$L/bootloader-settings"
-        install -m 0644 "$here/padforge-embedded-bootloader.service" /etc/systemd/system/padforge-embedded-bootloader.service
+        put 0755 "$here/bootloader-settings" "$L/bootloader-settings"
+        put 0644 "$here/padforge-embedded-bootloader.service" /etc/systemd/system/padforge-embedded-bootloader.service
         systemctl enable padforge-embedded-bootloader.service
         if [ "$live" = yes ]; then
             systemctl daemon-reload
@@ -361,7 +422,7 @@ if dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok
     fi
 fi
 
-# 6. Setup without a screen. The helper runs nmcli and nm-online, and the
+# 7. Setup without a screen. The helper runs nmcli and nm-online, and the
 # access point is NetworkManager's shared mode, so a system whose network
 # another program runs gets none of it and keeps its network as it is. The
 # folders for the dnsmasq file and the setting are network-manager's own.
@@ -370,24 +431,24 @@ fi
 setup=no
 if dpkg-query -W -f '${Status}\n' network-manager 2> /dev/null | grep -q 'ok installed'; then
     setup=yes
-    install -m 0755 "$here/setup_helper.py" "$L/setup-helper"
-    install -m 0755 "$here/setup-redirect" "$L/setup-redirect"
+    put 0755 "$here/setup_helper.py" "$L/setup-helper"
+    put 0755 "$here/setup-redirect" "$L/setup-redirect"
     for u in padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
         padforge-embedded-setup-redirect@.service; do
-        install -m 0644 "$here/$u" "/etc/systemd/system/$u"
+        put 0644 "$here/$u" "/etc/systemd/system/$u"
     done
     D=/etc/NetworkManager/dnsmasq-shared.d
     [ -d "$D" ] || install -d -m 0755 "$D"
-    install -m 0644 "$here/dnsmasq-setup.conf" "$D/padforge-embedded-setup.conf"
+    put 0644 "$here/dnsmasq-setup.conf" "$D/padforge-embedded-setup.conf"
     D=/etc/NetworkManager/conf.d
     [ -d "$D" ] || install -d -m 0755 "$D"
-    install -m 0644 "$here/padforge-embedded-networkmanager.conf" "$D/padforge-embedded.conf"
+    put 0644 "$here/padforge-embedded-networkmanager.conf" "$D/padforge-embedded.conf"
     systemctl enable padforge-embedded-setup.service padforge-embedded-setup-redirect.socket
 else
     say "network-manager is not installed, so the box opens no setup access point"
 fi
 
-# 7. The update helper and the service. The box checks for updates only
+# 8. The update helper and the service. The box checks for updates only
 # while /etc/padforge-embedded/update.json names an address. A released
 # payload brings one (payload.sh, UPDATEFEED). It goes in where the system has
 # none, whether this script runs by hand or builds an image's root. An address
@@ -397,17 +458,21 @@ fi
 A=/etc/padforge-embedded/update.json
 if [ -f "$here/update.json" ] && [ ! -s "$A" ]; then
     [ -d "${A%/*}" ] || install -d -m 0755 "${A%/*}"
-    install -m 0644 "$here/update.json" "$A.new"
-    mv -f "$A.new" "$A"
+    put 0644 "$here/update.json" "$A"
     say "wrote the address for updates to $A"
 elif [ ! -s "$A" ]; then
     say "this payload names no address for updates, so the box does not look for any"
 fi
-install -m 0755 "$here/update_helper.py" "$L/update-helper"
-install -m 0644 "$here/padforge-embedded-update.service" /etc/systemd/system/padforge-embedded-update.service
+put 0755 "$here/update_helper.py" "$L/update-helper"
+put 0644 "$here/padforge-embedded-update.service" /etc/systemd/system/padforge-embedded-update.service
 systemctl enable padforge-embedded-update.service
-install -m 0644 "$here/padforge-embedded.service" /etc/systemd/system/padforge-embedded.service
+put 0644 "$here/padforge-embedded.service" /etc/systemd/system/padforge-embedded.service
 systemctl enable padforge-embedded.service
+# From here on a cut leaves a box that is whole, so the plug can be pulled as
+# soon as this script has ended.
+sync
+rm -f "$L/.installing"
+sync
 if [ "$live" = yes ]; then
     systemctl daemon-reload
     [ "$bluez" = same ] || systemctl try-restart bluetooth.service || say "bluetoothd did not take the box's settings, see journalctl -u bluetooth"
@@ -425,7 +490,7 @@ if [ "$live" = yes ]; then
     # A Sony pad hid-playstation bound before the rule was there, and a Wii
     # Remote hid-wiimote bound, go to hid-generic now (hid-generic-rebind).
     for d in /sys/bus/hid/drivers/playstation/*:* /sys/bus/hid/drivers/wiimote/*:*; do
-        [ -e "$d" ] && "$L/hid-generic-rebind" "${d##*/}"
+        [ ! -e "$d" ] || "$L/hid-generic-rebind" "${d##*/}" || say "${d##*/} did not go to hid-generic"
     done
     # With no pad left on them, hid-playstation and hid-wiimote leave the
     # running kernel as well, and pn533_usb gives up an NFC reader it holds
@@ -452,8 +517,12 @@ if [ "$live" = yes ]; then
         # An install the update helper started runs in a unit of its own,
         # so the helper's restart leaves it running.
         systemctl restart padforge-embedded-update.service
-        systemctl start padforge-embedded.service
+        systemctl restart padforge-embedded.service
         say "installed and started"
+        # A second run before the restart finds the line in config.txt already.
+        if [ "$port" = yes ] && [ -z "$(ls /sys/class/udc 2> /dev/null)" ]; then
+            say "the USB-C port is not in device mode yet. Reboot to use it"
+        fi
     else
         say "installed, not started"
     fi
