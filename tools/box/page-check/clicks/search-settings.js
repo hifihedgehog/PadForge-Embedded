@@ -168,6 +168,17 @@
         await rowOf("language", "Language", /./);
         await rowOf("keyboard layout", "Keyboard Layout", /./);
         await rowOf("use a display", "Use a Display", /^(On|Off)$/);
+        // A wired Xbox 360 controller has a layout, whose picker stands beside
+        // the Preset's.
+        var preset0 = pad().ProfileId;
+        M.set(pad(), "ProfileId", "xbox-360-wired");
+        await B.waitFor(function () { return pad().Xbox360LayoutBar && pad().Xbox360LayoutBar.Shown; }, 8000, "the layout's picker");
+        await type("layout");
+        await go(line(window, "Layout", { title: "Layout", where: /#/ }), "Enter");
+        await landed("Layout");
+        must(document.activeElement.getAttribute("aria-label") === "Layout", "Layout's picker has no focus");
+        M.set(pad(), "ProfileId", preset0);
+        await B.sleep(600);
         out.records.push({ line: 84, check: "\"language\" and \"keyboard layout\" each go to the row of the setting and not to its card's title, and \"use a display\" goes to the switch on Remote Play's page" });
 
         B.step("a card of a controller's page, by the mouse");

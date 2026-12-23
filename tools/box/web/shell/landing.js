@@ -205,13 +205,17 @@
     }
 
     // FocusIn: a card takes no focus, an action's button takes it itself,
-    // and a row gives it to its input.
-    function focusIn(target, go) {
+    // and a row gives it to its input. A controller's Preset and Layout stand
+    // in one row, so there the input after the label takes it.
+    function focusIn(target, go, label) {
         if (go.kind === "Card") return;
-        var input = go.button || go.kind === "MenuItem" ? target : target.matches(INPUT) ? target
-            : Array.prototype.filter.call(target.querySelectorAll(INPUT + ", button"), function (el) {
-                return !el.disabled && !resets(el) && !el.classList.contains("fold-head") && el.getClientRects().length;
-            })[0];
+        var inputs = Array.prototype.filter.call(target.querySelectorAll(INPUT + ", button"), function (el) {
+            return !el.disabled && !resets(el) && !el.classList.contains("fold-head") && el.getClientRects().length;
+        });
+        var after = target.classList.contains("setting-row") ? [] : inputs.filter(function (el) {
+            return el.matches(INPUT) && label.compareDocumentPosition(el) & 4;
+        });
+        var input = go.button || go.kind === "MenuItem" || target.matches(INPUT) ? target : after[0] || inputs[0];
         if (input && input.getAttribute("role") === "radiogroup") input = input.querySelector("[aria-checked=true]") || input.querySelector(BUTTON) || input;
         if (input && !input.disabled) input.focus({ preventScroll: true });
     }
@@ -277,7 +281,7 @@
                 if (mine !== current || !target.isConnected) return;
                 scrollTo(target);
                 ringOn(target);
-                focusIn(target, go);
+                focusIn(target, go, el);
                 S.landed = { go: go, target: target, label: el };
             });
         }, function () {
