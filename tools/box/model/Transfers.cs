@@ -313,38 +313,77 @@ public static class Transfers
         return (token, Refusal.None);
     }
 
-    /// <summary>The most a text in a package may hold once it is unpacked:
-    /// PadForge's own bound on a config it reads whole
+    /// <summary>The most the texts of a package may hold together once they
+    /// are unpacked: PadForge's own bound on a config it reads whole
     /// (ForeignConfigReader.cs 31).</summary>
     const long MaxPackedText = 16L * 1024 * 1024;
 
-    /// <summary>Whether a package holds a text of more than
-    /// <see cref="MaxPackedText"/>. PadForge reads a profile's own from its
-    /// package with no bound (ProfileTransfer.cs, ImportFrom), and a profile of
-    /// 200 KB took two and a half gigabytes, more than some boxes have. The
-    /// size a package states is not trusted. Its sounds and pictures have
-    /// bounds of their own.</summary>
+    /// <summary>How many elements a profile's text may have in all and of one
+    /// name, and how many items its own lists have together. PadForge makes an
+    /// object of each. An empty item of a list has 13 bytes and took 35
+    /// kilobytes once it was imported, and an empty step of a macro 17. A
+    /// profile lists the settings of its devices, with some 250 elements each,
+    /// its slots and its macros, and a macro's step has some 40
+    /// elements.</summary>
+    const int MaxElements = 250_000, MaxOfOneName = 20_000, MaxItems = 3000;
+
+    /// <summary>Whether a package holds more text than
+    /// <see cref="MaxPackedText"/>, or a profile of too many elements. PadForge
+    /// reads a profile's text from its package with no bound
+    /// (ProfileTransfer.cs, ImportFrom), and a profile of 200 KB took two and a
+    /// half gigabytes, more than some boxes have. One of 31 KB took four and a
+    /// half with empty elements (HasTooMany). The size a package states is not
+    /// trusted. Its sounds and pictures have bounds of their own.</summary>
     static bool Swells(string path)
     {
         try
         {
-            using var file = File.OpenRead(path);
-            if (file.ReadByte() != 'P' || file.ReadByte() != 'K') return false;
-            file.Position = 0;
-            using var zip = new ZipArchive(file, ZipArchiveMode.Read);
+            // PadForge opens every file as a package, and finds one that has
+            // other bytes before it.
+            using var zip = ZipFile.OpenRead(path);
             var piece = new byte[81920];
+            long length = 0;
             foreach (var entry in zip.Entries)
             {
                 if (System.IO.Path.GetExtension(entry.Name).ToLowerInvariant() is not (".xml" or ".json" or ".txt")) continue;
-                using var text = entry.Open();
-                long length = 0;
-                for (int n; (n = text.Read(piece)) > 0;)
-                    if ((length += n) > MaxPackedText) return true;
+                // A damaged text says nothing of the ones after it.
+                try
+                {
+                    using var text = entry.Open();
+                    for (int n; (n = text.Read(piece)) > 0;)
+                        if ((length += n) > MaxPackedText) return true;
+                }
+                catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException) { }
+                if (entry.FullName == "profile.xml" && HasTooMany(entry)) return true;
             }
             return false;
         }
         // PadForge says of such a file what is wrong with it.
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException) { return false; }
+    }
+
+    /// <summary>Whether a text has more elements than
+    /// <see cref="MaxElements"/>, than <see cref="MaxOfOneName"/> of one name,
+    /// or than <see cref="MaxItems"/> in the profile's own lists.</summary>
+    static bool HasTooMany(ZipArchiveEntry entry)
+    {
+        try
+        {
+            using var text = entry.Open();
+            using var xml = System.Xml.XmlReader.Create(text);
+            var names = new Dictionary<string, int>(StringComparer.Ordinal);
+            int all = 0, items = 0;
+            while (xml.Read())
+            {
+                if (xml.NodeType != System.Xml.XmlNodeType.Element) continue;
+                names[xml.LocalName] = names.GetValueOrDefault(xml.LocalName) + 1;
+                if (++all > MaxElements || names[xml.LocalName] > MaxOfOneName || (xml.Depth == 2 && ++items > MaxItems)) return true;
+            }
+        }
+        // What came before the fault is counted, and PadForge reads no
+        // further either.
+        catch (Exception e) when (e is System.Xml.XmlException or InvalidDataException or IOException or NotSupportedException) { }
+        return false;
     }
 
     /// <summary>The next bytes of an upload. The listener's stream takes no
