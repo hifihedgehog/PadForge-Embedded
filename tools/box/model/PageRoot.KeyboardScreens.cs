@@ -24,6 +24,7 @@ public sealed partial class PageRoot
             if (_main.Devices is { ShowDeviceTools: true, SelectedDevice.ShowKeyboardScreen: true }) _devicesPage.KeyboardScreen();
         });
         // The dialog, which the page shows from Settings.KeyboardScreenDialog.
+        // A Screen Overlay's Choose What It Shows opens it too.
         // The page reads what its controls hold, and each mode's and slot's
         // Value and Name (KeyboardScreenDialog.xaml.cs 41-44).
         gw.Only[typeof(KeyboardScreenDialog)] = KeyboardScreenDialog.PageMembers;
@@ -46,10 +47,14 @@ public sealed partial class PageRoot
         // The chosen picture's reset (82) and the pan's (131). No arg.
         Add(gw, typeof(KeyboardScreenDialog), "ResetPicture_Click", (o, _, _) => ((KeyboardScreenDialog)o).PressResetPicture());
         Add(gw, typeof(KeyboardScreenDialog), "ResetPan_Click", (o, _, _) => ((KeyboardScreenDialog)o).PressResetPan());
-        // A box of the pan loses the focus (125 and 129). arg: { "x", "y" },
-        // the text each box holds.
+        // The zoom's reset, for an overlay's picture. No arg.
+        Add(gw, typeof(KeyboardScreenDialog), "ResetZoom_Click", (o, _, _) => ((KeyboardScreenDialog)o).PressResetZoom());
+        // A box of the pan loses the focus, or the zoom's box. arg: { "zoom",
+        // "x", "y" }, the text of each box that shows.
         Add(gw, typeof(KeyboardScreenDialog), "PanBox_LostFocus", (o, a, _) =>
-            ((KeyboardScreenDialog)o).PressPan(TypedPan(a, "x"), TypedPan(a, "y")));
+            ((KeyboardScreenDialog)o).PressPan(Typed(a, "zoom"), Typed(a, "x"), Typed(a, "y")));
+        Add(gw, typeof(KeyboardScreenDialog), "ZoomBox_LostFocus", (o, a, _) =>
+            ((KeyboardScreenDialog)o).PressZoom(Typed(a, "zoom"), Typed(a, "x"), Typed(a, "y")));
         // The mode's reset (74), Remove Profile Picture (89-91) and the
         // slot's reset (104). No arg.
         Add(gw, typeof(KeyboardScreenDialog), "ResetMode_Click", (o, _, _) => ((KeyboardScreenDialog)o).PressResetMode());
@@ -57,22 +62,22 @@ public sealed partial class PageRoot
             ((KeyboardScreenDialog)o).PressRemoveProfilePicture());
         Add(gw, typeof(KeyboardScreenDialog), "ResetLightbarSlot_Click", (o, _, _) =>
             ((KeyboardScreenDialog)o).PressResetLightbarSlot());
-        // Save, which Enter sends too (39-40). Enter leaves the box being
-        // typed in focused, so Save reads the pan's boxes itself (286). arg:
-        // none, or { "x", "y" }, the text each box of the pan holds.
+        // Save, which Enter sends too. Enter leaves the box being typed in
+        // focused, so Save reads the boxes itself (ReadBoxes). arg: none, or
+        // { "zoom", "x", "y" }, the text of each box that shows.
         Add(gw, typeof(KeyboardScreenDialog), "SaveButton_Click", (o, a, _) =>
         {
             var d = (KeyboardScreenDialog)o;
-            d.TypePan(TypedPan(a, "x"), TypedPan(a, "y"));
+            d.TypeBoxes(Typed(a, "zoom"), Typed(a, "x"), Typed(a, "y"));
             d.PressSave();
         });
         // Cancel, and Escape, since Cancel is IsCancel (37-38). No arg.
         Add(gw, typeof(KeyboardScreenDialog), "Cancel", (o, _, _) => ((KeyboardScreenDialog)o).PressCancel());
     }
 
-    /// <summary>The text a box of the pan holds, from a call's arg, or null
+    /// <summary>The text a box of the dialog holds, from a call's arg, or null
     /// when the call names none or more than a person types there.</summary>
-    static string TypedPan(JsonElement a, string name)
+    static string Typed(JsonElement a, string name)
         => a.ValueKind == JsonValueKind.Object && a.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
             && v.GetString() is { Length: <= 32 } text ? text : null;
 }

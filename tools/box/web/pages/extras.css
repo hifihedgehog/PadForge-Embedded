@@ -1055,6 +1055,8 @@
 .ks-dialog .ks-pan-axis { flex: none; color: var(--TextFillColorTertiaryBrush); }
 .ks-dialog .ks-pan-x { width: 9px; margin-inline-end: 6px; text-align: end; }
 .ks-dialog .ks-pan-y { margin-inline: 12px 6px; }
+/* The zoom's percent, 6 after its box (DialogUnit). */
+.ks-dialog .ks-unit { flex: none; margin-inline-start: 6px; color: var(--TextFillColorPrimaryBrush); }
 .ks-dialog .text-box.ks-number { flex: none; box-sizing: border-box; width: 72px; min-height: 34px; padding: 0 10px; border-radius: 6px; text-align: end; }
 
 /* Remote Link's pairing dialog (Views/RemoteLinkPairDialog.xaml). The code

@@ -237,8 +237,7 @@ internal static class PlatformWords
         // over HID and through libusb, so these leave out what only runs on
         // Windows: Logitech Gaming Software, WinUSB, Arx Control and the
         // S.T.R.I.K.E. 7's library. Off's hint is the Screen Overlay's (6438),
-        // said of the screen. Show Keyboard Screen's hint also leaves out the
-        // Screen Overlay, as the page does (pages/pad-macro-actions.js).
+        // said of the screen.
         ["Settings_KeyboardScreens_Desc"] = "Draws on the screens built into Logitech\u2019s GamePanel keyboards: the profile, a clock, " +
             "play time, a stopwatch, a picture, or a DualShock 4 or DualSense lightbar\u2019s color. Each screen gets its own row " +
             "on the Devices page, where you set what it shows. The keys beside a screen are its row\u2019s buttons.",
@@ -249,8 +248,29 @@ internal static class PlatformWords
         ["KeyboardScreen_Hint_Picture"] = "The screen shows a picture you choose, at its own size. A picture larger than the screen " +
             "shows a window of the screen\u2019s size, which the Pan Keyboard Screen Picture macro moves.",
         ["MacroAction_ShowKeyboardScreen_Hint"] = "Pictures are fitted to the screen: 160 by 43 black and white pixels on a monochrome " +
-            "screen, and 320 by 240 on the G19\u2019s. A tenth of a second is the shortest frame time. A repeat count of 0 keeps " +
-            "playing until another Show Keyboard Screen or Keyboard Screen Mode macro.",
+            "screen, and 320 by 240 on the G19\u2019s. A Screen Overlay keeps each picture\u2019s own shape, up to 800 pixels on its " +
+            "longer side. A tenth of a second is the shortest frame time. A repeat count of 0 keeps playing until another Show " +
+            "Keyboard Screen or Keyboard Screen Mode macro.",
+        // The Crosshair and the Screen Overlay, which PadForge draws over the
+        // windows of its PC and the box on its own display. A crosshair stands
+        // over a PC's picture there. On Windows a mouse moves and sizes an
+        // overlay and pans its picture. The box's display has no mouse, so the
+        // page draws the display and moves an overlay there
+        // (pages/extras-onscreen.js).
+        ["Extras_Tile_ScreenOverlay"] = "A picture, timer or clock on this device\u2019s own display.",
+        ["Dashboard_ScreenOverlayDescription"] = "A picture, a timer, the time or a lightbar\u2019s color on this device\u2019s own " +
+            "display, with no keyboard screen needed.",
+        ["Extras_ScreenOverlay_Footer"] = "On the picture of the display, drag an overlay to move it and its corner to size it. While " +
+            "this page is open, each overlay shows its outline. A macro can show or hide an overlay by its number.",
+        ["KeyboardScreen_Hint_Picture_Overlay"] = "The overlay shows a picture you choose, scaled to fill its window with its " +
+            "proportions kept. Above 100 percent zoom it shows part of the picture, for a map. The Pan Keyboard Screen " +
+            "Picture macro moves that part.",
+        ["Extras_Crosshair_Description"] = "Crosshairs over a PC\u2019s picture on this device\u2019s own display: a cross, a circle, a dot or " +
+            "a picture of your own.",
+        ["Extras_Crosshair_Footer"] = "Crosshairs show at the center of the PC\u2019s picture. While this page is open, they also show " +
+            "without one. A macro can show or hide a crosshair by its number.",
+        ["Box_Display_Own"] = "This device\u2019s own display",
+        ["Box_Display_None"] = "No display is connected to this device.",
         // The Novint Falcon card (Strings.resx 6139-6143, 6147, 6149, 6153,
         // 6154, 6160, 6169 and 6171). The box loads libdhd.so from Force Dimension's SDK for
         // Linux on aarch64, which the user downloads and chooses on the card

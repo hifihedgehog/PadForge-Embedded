@@ -190,11 +190,11 @@
     // how many are off. The page counts the extras its own Extras page
     // offers, since the box leaves some of PadForge's fifteen out.
     //
-    // The tiles of the seven extras the box's Extras page leaves out are left
+    // The tiles of the five extras the box's Extras page leaves out are left
     // out here too, for the reasons extras.js gives at EXTRAS: Game Mods
     // (1498-1503), the Overlays (1504-1508), the Touchpad Overlay
-    // (1509-1514), the Touch Controller (1515-1520), the Screen Overlay
-    // (1521-1525), the Crosshair (1526-1530) and the Magnifier (1531-1536).
+    // (1509-1514), the Touch Controller (1515-1520) and the Magnifier
+    // (1531-1536).
     function extrasOf(engine) {
         var catalog = S.extrasOffered ? S.extrasOffered() : [];
         var on = catalog.filter(function (x) { return engine[x.on] === true; });
