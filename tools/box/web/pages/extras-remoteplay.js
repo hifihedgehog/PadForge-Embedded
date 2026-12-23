@@ -96,6 +96,7 @@
             made = here;
             card.hidden = pcs.length === 0;
         });
+        m.src.watch(o, "HasDisplay", function () { Object.keys(made).forEach(function (id) { made[id].drawAnew(); }); });
         return card;
     }
 
@@ -141,7 +142,7 @@
             show.disabled = !shown && pc.CanShow !== true;
             says(show, str(pc.ShowText));
         }
-        m.src.watch(o, "HasDisplay", update);
+        row.drawAnew = update;
         follow(m, pc, "*", update);
         return row;
     }

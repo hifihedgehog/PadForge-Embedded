@@ -102,7 +102,8 @@ public sealed class RemotePlayRoot : ObservableObject
         set
         {
             if (!SetProperty(ref _usesDisplay, value) || _display == null) return;
-            _asked = _display.Uses = value;
+            _asked = value;
+            _display.Use(value);
             Ordered?.Invoke();
         }
     }
@@ -146,8 +147,8 @@ public sealed class RemotePlayRoot : ObservableObject
         var ready = Pcs.Where(pc => pc.IsReady).Select(pc => pc.Name).ToList();
         Status = !_linkIsOn() ? "LinkOff" : !_host.EngineRuns ? "EngineStopped" : link == null ? "LinkDown"
             : Pcs.Count == 0 ? "NoPcs" : ready.Count == 0 ? "NoneReady" : "Ready";
-        StatusText = ready.Count > 0 ? string.Format(RemotePlayWords.Of("Ready_Format"), PadForge.MainWindow.JoinNames(ready)) : RemotePlayWords.Of(Status);
-        IsReady = ready.Count > 0;
+        IsReady = Status == "Ready";
+        StatusText = IsReady ? string.Format(RemotePlayWords.Of("Ready_Format"), PadForge.MainWindow.JoinNames(ready)) : RemotePlayWords.Of(Status);
 
         if (_asked == _display.Uses) _asked = null;
         if (_asked == null) SetProperty(ref _usesDisplay, _display.Uses, nameof(UsesDisplay));

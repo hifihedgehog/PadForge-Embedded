@@ -400,7 +400,7 @@ internal static class PlatformWords
         ["Box_RemotePlay_Step2"] = "Pair the PC with this device on the Remote Link page.",
         ["Box_RemotePlay_Step3"] = "Come back to this page and press Watch.",
         ["Box_RemotePlay_UseDisplay"] = "Use a Display",
-        ["Box_RemotePlay_UseDisplay_Tip"] = "Shows PadForge\u2019s pages and a PC\u2019s screen on a display at this device\u2019s HDMI port.",
+        ["Box_RemotePlay_UseDisplay_Tip"] = "Show PadForge and a paired PC\u2019s screen on a display connected to this device.",
         ["Box_RemotePlay_Display_Format"] = "{0}, {1} x {2}, {3} Hz",
         ["Box_RemotePlay_NoDisplay"] = "No display is connected.",
         ["Box_RemotePlay_DisplayOff"] = "While this is off, a desktop or another program can use the display.",
