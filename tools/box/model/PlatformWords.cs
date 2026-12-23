@@ -628,10 +628,10 @@ internal static class PlatformWords
         ["Box_Screen_Set_GoBack"] = "Go Back",
         ["Box_Screen_Set_Keep"] = "Keep It",
         // The line over a picture. {1} is PadForge's Extras_RemotePlay_Control.
-        ["Box_Screen_Note_Controls_Format"] = "Keyboard and mouse control {0}. Ctrl+Alt+Shift+Z stops that.",
-        ["Box_Screen_Note_Stopped_Format"] = "Keyboard and mouse no longer control {0}. Ctrl+Alt+Shift+Z starts that again.",
-        ["Box_Screen_Note_Touch_Format"] = "To use touch here, turn on {1} on PadForge\u2019s Remote Play page on {0}.",
-        ["Box_Screen_Note_Keys_Format"] = "To use keyboard and mouse here, turn on {1} on PadForge\u2019s Remote Play page on {0}.",
+        ["Box_Screen_Note_Controls_Format"] = "Your keyboard and mouse control {0}. Press Ctrl+Alt+Shift+Z to stop.",
+        ["Box_Screen_Note_Stopped_Format"] = "Your keyboard and mouse no longer control {0}. Press Ctrl+Alt+Shift+Z to start again.",
+        ["Box_Screen_Note_Touch_Format"] = "To use touch here, open PadForge on {0} and turn on {1} on its Remote Play page.",
+        ["Box_Screen_Note_Keys_Format"] = "To use the keyboard and mouse here, open PadForge on {0} and turn on {1} on its Remote Play page.",
         // Pairing a Bluetooth controller and a device's questions (BoxBluetooth.cs).
         ["Box_Bluetooth_Family"] = "Bluetooth Controller",
         ["Box_Bluetooth_Title"] = "Pair a Bluetooth Controller",

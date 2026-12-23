@@ -209,13 +209,13 @@ static partial class ClientCheck
         void Tap(int scan) => Do(Key(scan, true), Key(scan, false));
         bool Up() => typeof(KeyDesk).GetField("_stand", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(box.Keys) is TouchStand { Over: true };
         bool Has() => typeof(KeyDesk).GetField("_pc", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(box.Keys) != null;
-        const string OnDesk = " here, turn on Control This PC on PadForge\u2019s Remote Play page on Desk. Press Esc for the menu.";
+        const string OnDesk = " here, open PadForge on Desk and turn on Control This PC on its Remote Play page. Press Esc for the menu.";
 
         Do(new KeyNews(KeyStep.Devices, 0, 0, 0, 1, 1));
         Play(box, pc);
         Until(Up);
         Tap(AKey);
-        Comes("the PC does not allow it, and the display says where to", () => note.Text, "To use keyboard and mouse" + OnDesk);
+        Comes("the PC does not allow it, and the display says where to", () => note.Text, "To use the keyboard and mouse" + OnDesk);
         Comes("over the picture, which stays", () => !box.Screen.Shown.Empty && box.Client.Page == null);
         Volatile.Write(ref s_ahead, Volatile.Read(ref s_ahead) + ScreenNote.StaysMs + 100);
         box.Keys.Wake();
@@ -224,14 +224,14 @@ static partial class ClientCheck
         Stays("and once for each picture", () => note.Text == "" && there.IsUntouched);
         pc.Say("""{"type":"input","on":true}""");
         Comes("somebody there allows it", Has);
-        Comes("and the display says how to stop it", () => note.Text, "Keyboard and mouse control Desk. Ctrl+Alt+Shift+Z stops that.");
+        Comes("and the display says how to stop it", () => note.Text, "Your keyboard and mouse control Desk. Press Ctrl+Alt+Shift+Z to stop.");
         Do(new KeyNews(KeyStep.Motion, 0, 0, 0, 30, -4));
         Tap(AKey);
         Do(new KeyNews(KeyStep.Button, KeyFlags.Down, 2, 0, 0, 0), new KeyNews(KeyStep.Button, 0, 2, 0, 0, 0), new KeyNews(KeyStep.Wheel, 0, 0, 0, 0, -120));
         Is("motion, a key, a button and the wheel arrive in their order", there.Next(6), "m30,-4 d0:1e u0:1e D2 U2 w-120");
         Do(Key(Ctrl, true), Key(AltKey, true), Key(Shift, true), Key(ZKey, true));
         Is("the shortcut ends it", there.Next(6), "d0:1d d0:38 d0:2a u0:1d u0:38 u0:2a");
-        Comes("and the display says how to begin again", () => note.Text, "Keyboard and mouse no longer control Desk. Ctrl+Alt+Shift+Z starts that again. Press Esc for the menu.");
+        Comes("and the display says how to begin again", () => note.Text, "Your keyboard and mouse no longer control Desk. Press Ctrl+Alt+Shift+Z to start again. Press Esc for the menu.");
         Do(Key(ZKey, false), Key(ZKey, true), Key(ZKey, false), Key(Shift, false), Key(AltKey, false), Key(Ctrl, false));
         Tap(AKey);
         Is("which another Z does", there.Next(2), "d0:1e u0:1e");

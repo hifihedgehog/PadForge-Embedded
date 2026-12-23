@@ -97,7 +97,7 @@ static partial class ClientCheck
         Do(Key(Ctrl, true), Key(AltKey, true), Key(Shift, true), Key(ZKey, true), Key(ZKey, false), Key(Shift, false), Key(AltKey, false), Key(Ctrl, false));
         there.Next(6);
         Comes("the shortcut stops it, and the line says how to get to the menu", () => note.Text,
-            "Keyboard and mouse no longer control Desk. Ctrl+Alt+Shift+Z starts that again. Press Esc for the menu.");
+            "Your keyboard and mouse no longer control Desk. Press Ctrl+Alt+Shift+Z to start again. Press Esc for the menu.");
         Tap(DownKey);
         Stays("another key does nothing now", () => there.IsUntouched && box.Client.Page == null);
         Tap(Esc);
