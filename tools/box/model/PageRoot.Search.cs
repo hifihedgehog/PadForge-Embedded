@@ -10,7 +10,6 @@
 // as SearchNavigator does with the drawn elements on Windows.
 using System.ComponentModel;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Windows.Threading;
 using BoxModel.Channel;
@@ -23,7 +22,7 @@ namespace BoxModel;
 
 public sealed partial class PageRoot
 {
-    readonly ConditionalWeakTable<Connection, PageSearch> _searches = new();
+    PageSearches _searches;
 
     /// <summary>Search's calls: SearchOpen as it opens on the words it had,
     /// SearchWords as they change, and SearchClose. arg: { "seq": n,
@@ -35,20 +34,63 @@ public sealed partial class PageRoot
         Add(gw, typeof(PageRoot), "SearchOpen", (_, a, ids) =>
         {
             if (Connection.Current is not { } page) return;
-            var search = _searches.GetValue(page, p => new PageSearch(_core.Dispatcher, _main, ids, (op, write) => p.Tell(op, write)));
-            search.Open(StringOf(a, "words"), SeqOf(a), TryInt(a, "pad", out int pad) ? pad : -1);
+            _searches ??= new PageSearches(tell => new PageSearch(_core.Dispatcher, _main, ids, tell));
+            _searches.For(page).Open(StringOf(a, "words"), SeqOf(a), TryInt(a, "pad", out int pad) ? pad : -1);
         });
         Add(gw, typeof(PageRoot), "SearchWords", (_, a, _) =>
         {
-            if (Connection.Current is { } page && _searches.TryGetValue(page, out var search)) search.Words(StringOf(a, "words"), SeqOf(a));
+            if (Connection.Current is { } page && _searches?.Of(page) is { } search) search.Words(StringOf(a, "words"), SeqOf(a));
         });
         Add(gw, typeof(PageRoot), "SearchClose", (_, _, _) =>
         {
-            if (Connection.Current is { } page && _searches.TryGetValue(page, out var search)) search.Close();
+            if (Connection.Current is { } page && _searches?.Of(page) is { } search) search.Close();
         });
     }
 
     static int SeqOf(JsonElement a) => TryInt(a, "seq", out int seq) ? seq : 0;
+}
+
+/// <summary>The Search of each page that is open. PadForge makes one view model
+/// for its window's life, and that view model listens for a change of language
+/// for as long as the program runs. So a page that has gone hands its Search to
+/// the next page, and there are never more than the pages open at once. The model
+/// thread's own.</summary>
+internal sealed class PageSearches(Func<Action<string, Action<Utf8JsonWriter>>, PageSearch> make)
+{
+    sealed class Place
+    {
+        internal WeakReference<Connection> Page;
+        internal PageSearch Search;
+        internal bool Is(Connection page) => Page.TryGetTarget(out var held) && ReferenceEquals(held, page);
+        internal bool Gone => !Page.TryGetTarget(out var held) || held.Closed;
+        internal void Tell(string op, Action<Utf8JsonWriter> write)
+        {
+            if (Page.TryGetTarget(out var held)) held.Tell(op, write);
+        }
+    }
+
+    readonly List<Place> _places = new();
+
+    internal int Count => _places.Count;
+
+    /// <summary>The page's Search, or null when it has opened none.</summary>
+    internal PageSearch Of(Connection page) => _places.Find(p => p.Is(page))?.Search;
+
+    /// <summary>The page's Search, made or taken over from a page that has
+    /// gone.</summary>
+    internal PageSearch For(Connection page)
+    {
+        if (Of(page) is { } own) return own;
+        var place = _places.Find(p => p.Gone);
+        if (place == null)
+        {
+            _places.Add(place = new Place());
+            place.Search = make(place.Tell);
+        }
+        else place.Search.Close();
+        place.Page = new WeakReference<Connection>(page);
+        return place.Search;
+    }
 }
 
 /// <summary>The index every Search on the box reads, made once.</summary>

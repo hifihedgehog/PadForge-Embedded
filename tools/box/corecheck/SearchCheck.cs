@@ -201,6 +201,22 @@ static class SearchCheck
         page.Search.Words("again", 5000);
         Is("a closed search answers nothing", page.Answers == answered);
 
+        // A page that has gone hands its Search on, and its answers go to the
+        // page that has it now.
+        var searches = new PageSearches(tell => new PageSearch(System.Windows.Threading.Dispatcher.CurrentDispatcher, main, s_ids, tell));
+        var sent = new List<string>();
+        Connection Connect(string name) => new(s_ids, new GraphWriter(s_ids), text => sent.Add(name + " " + text), null);
+        var first = Connect("first");
+        var other = Connect("other");
+        var had = searches.For(first);
+        Is("two open pages have a Search each", !ReferenceEquals(had, searches.For(other)) && ReferenceEquals(had, searches.For(first)) && searches.Count == 2);
+        first.Dispose();
+        var next = Connect("next");
+        Is("a page that has gone hands its Search to the next", ReferenceEquals(had, searches.For(next)) && searches.Of(first) == null && searches.Count == 2);
+        sent.Clear();
+        had.Open("night", 1, 0);
+        Is("the Search answers the page that has it", sent.Count > 0 && sent.All(s => s.StartsWith("next ", StringComparison.Ordinal)));
+
         CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture = new CultureInfo("de-DE");
         page.Open("", 0);
         string language = Strings.Instance.Settings_Language, polling = Strings.Instance.Settings_PollingRate;
