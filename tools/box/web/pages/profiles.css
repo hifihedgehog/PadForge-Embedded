@@ -881,3 +881,12 @@
     field-sizing: content;
 }
 .pr-rate-box > .ui-spin { margin-top: 5px; }
+
+/* A narrow page (shell/shell.css): a dialog's label leaves its control more
+   of the row, and the Polling Rate row's reset stands after its list as
+   every row's does. */
+@media (max-width: 640.98px) {
+    .pr-dialog .pr-dlg-label { width: 110px; }
+    .setting-row.pr-rate-row > .ui-combo { flex: 1 1 96px; }
+    .setting-row.pr-rate-row > .quiet-reset { position: static; margin: 0; }
+}

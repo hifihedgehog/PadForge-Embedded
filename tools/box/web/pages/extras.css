@@ -1192,3 +1192,42 @@
 .ra-dialog .ui-button.ra-quiet:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
 .ra-dialog .pr-dlg-foot { align-items: center; }
 .ra-dialog .pr-dlg-foot > .ra-refresh + .pr-dlg-button { margin-inline-start: auto; }
+
+/* A narrow page (shell/shell.css): a row's label gives way to its control or
+   takes the line over it, and what stood at the control column stands under
+   the row. */
+@media (max-width: 640.98px) {
+    #page-extras .setting-row > .ex-label { flex: 1 1 110px; width: auto !important; min-width: min-content; }
+    #page-extras .ex-ht-note, #page-extras .ex-row-note { margin-inline: 0; }
+    #page-extras .ex-plain-qr { margin-inline: 0; }
+    #page-extras .ex-renew { margin-inline-start: auto; }
+    #page-extras .ex-host { flex: 1 1 120px; width: auto; min-width: 0; max-width: 200px; }
+
+    /* Custom Formats: the formats over the editor, which scroll together,
+       and a field on three lines under heads that stand the same way. */
+    .tf-dialog .tf-body { display: block; min-height: auto; }
+    .pr-dialog.wide.tf-dialog .pr-dlg-body { overflow-y: auto; }
+    .tf-dialog .tf-column { overflow: visible; }
+    .tf-dialog .tf-editor { margin-top: 16px; }
+    .tf-dialog .tf-label { width: 90px; }
+    .tf-dialog .tf-cols { grid-template-columns: repeat(6, minmax(0, 1fr)) 32px; row-gap: 4px; }
+    .tf-dialog .tf-row { margin-top: 14px; }
+    .tf-dialog :is(.tf-c-name, .tf-c-target, .tf-remove) { grid-row: 1; }
+    .tf-dialog :is(.tf-c-offset, .tf-c-type, .tf-c-key) { grid-row: 2; }
+    .tf-dialog :is(.tf-c-scale, .tf-c-min, .tf-c-max) { grid-row: 3; }
+    .tf-dialog .tf-c-name { grid-column: 1 / span 3; }
+    .tf-dialog .tf-c-target { grid-column: 4 / span 3; }
+    .tf-dialog .tf-remove { grid-column: 7; }
+    .tf-dialog .tf-c-offset { grid-column: 1 / span 2; }
+    .tf-dialog .tf-c-type { grid-column: 3 / span 4; }
+    .tf-dialog .tf-c-key { grid-column: 1 / span 6; }
+    .tf-dialog .tf-c-scale { grid-column: 1 / span 2; }
+    .tf-dialog .tf-c-min { grid-column: 3 / span 2; }
+    .tf-dialog .tf-c-max { grid-column: 5 / span 2; }
+
+    /* Choose What It Shows: the preview over the rows. */
+    .ks-dialog .ks-body { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
+    .ks-dialog .ks-preview { max-width: 100%; }
+
+    .cc-dialog .cc-message, .rpw-dialog .rpw-error { margin-inline: 0; }
+}

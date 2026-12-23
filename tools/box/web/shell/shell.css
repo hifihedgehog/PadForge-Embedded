@@ -1365,6 +1365,16 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     .page-column { margin-block: 16px 24px; }
     .shell-dialog { padding: 0 12px; }
     .shell-dialog-frame { margin: 16px auto; }
+    .message-line { box-sizing: border-box; max-width: calc(100% - 32px); white-space: normal; overflow-wrap: break-word; }
+
+    /* Read Your Recording: the parts over the part shown, and the buttons on
+       as many lines as they take. */
+    .rv-head, .rv-body, .rv-buttons, .rv-post-line, .rv-status { margin-inline: 14px; }
+    .rv-body { flex-direction: column; row-gap: 14px; }
+    .rv-left, .rv-panel { width: 100%; }
+    .rv-panel { margin-inline-start: 0; }
+    .rv-buttons, .rv-end { flex-wrap: wrap; gap: 8px; }
+    .ui-button.rv-save, .ui-button.rv-post { margin-inline-start: 0; }
 }
 /* A touch screen has no pointer to rest on a pill, so its X always shows
    there, with the preset's name ending before it. */

@@ -19,6 +19,9 @@
 //   Home, Devices, Profiles, Extras, each group of Settings, About, and each
 //   section of a controller's page with its folds open, Mappings once with a
 //   row of its list open and once with that control picked in the picture.
+//   So do each extra's own page and four windows: New Profile, Get Profiles,
+//   Custom Formats and Chat Commands. No sentence stands in a column so
+//   narrow that it breaks after each word.
 // - The head of a controller's page scrolls away and the sections' line stays,
 //   and a picked section starts at its top with the head where it was.
 // The run makes one Xbox controller and deletes it. The notes give widths,
@@ -113,6 +116,19 @@
         });
         return found;
     }
+    // A sentence whose column is a word wide.
+    function squeezed() {
+        var found = [], seen = {};
+        each(".page:not([hidden]) *, [role=dialog] *", function (el) {
+            if (el.children.length || el.textContent.trim().length < 30 || el.closest("svg, select, [aria-hidden=true]")) return;
+            var r = box(el), s = getComputedStyle(el);
+            if (r.width < 2 || r.width >= 90 || s.visibility === "hidden" || r.height < 5 * (parseFloat(s.lineHeight) || 1.3 * parseFloat(s.fontSize))) return;
+            var n = name(el);
+            if (!seen[n]) found.push(n + " has " + Math.round(r.width) + " pixels");
+            seen[n] = true;
+        });
+        return found;
+    }
     // Opens the page's folds, and those inside them after them.
     async function unfoldParts() {
         for (var turn = 0; turn < 3; turn++) {
@@ -127,10 +143,27 @@
     async function fits(what) {
         await B.sleep(500);
         await unfoldParts();
-        var bad = wide().concat(lost());
+        var bad = wide().concat(lost(), squeezed());
         places++;
         if (bad.length) faults.push(what + " at " + innerWidth + ": " + bad.slice(0, 6).join(", "));
         if (args.shots) { shot(innerWidth + "-" + what.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32)); await B.sleep(400); }
+    }
+
+    // A window by the button that opens it. It fits, and Cancel or Close
+    // leaves no change.
+    async function windowFits(opener, cls, what) {
+        B.click(await B.waitFor(opener, 5000, "the button of " + what), what);
+        var w = await B.waitFor(function () { return document.querySelector(".pr-dialog" + cls); }, 5000, what);
+        await fits(what);
+        var r = box(w);
+        if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) faults.push(what + " runs out of the window at " + innerWidth);
+        B.click(Array.from(w.querySelectorAll(".pr-dlg-foot button")).filter(function (b) { return b.textContent === "Cancel" || b.textContent === "Close"; })[0], "the way out of " + what);
+        await B.waitFor(function () { return !document.querySelector(".pr-dialog" + cls); }, 5000, what + " to close");
+    }
+    function button(root, words) {
+        return function () {
+            return Array.from(document.querySelectorAll(root + " button")).filter(function (b) { return b.getClientRects().length && b.textContent.trim().indexOf(words) === 0; })[0];
+        };
     }
 
     try {
@@ -294,6 +327,19 @@
             for (var page of ["home", "devices", "profiles", "extras", "about"]) {
                 await to("#/" + page);
                 await fits(page);
+            }
+            await to("#/profiles");
+            await windowFits(button("#page-profiles", "New Profile"), "", "New Profile");
+            await windowFits(button("#page-profiles", "Get Profiles"), ".gp-dialog", "Get Profiles");
+            await to("#/extras");
+            for (var extra of Array.from(document.querySelectorAll("#page-extras .ex-tile")).map(function (t) { return t.getAttribute("data-key"); })) {
+                document.querySelector('#page-extras .ex-tile[data-key="' + extra + '"] .ex-open').click();
+                await B.waitFor(function () { return document.querySelector('#page-extras .ex-extra-page[data-key="' + extra + '"]'); }, 5000, "the page of " + extra);
+                await fits("the extra " + extra);
+                if (extra === "GameTelemetry") await windowFits(button("#page-extras", "Custom Formats"), ".tf-dialog", "Custom Formats");
+                if (extra === "TwitchChat") await windowFits(button("#page-extras", "Manage Chat Commands"), ".cc-dialog", "Chat Commands");
+                document.querySelector("#page-extras .ex-link").click();
+                await B.waitFor(function () { return document.querySelector("#page-extras .ex-tile"); }, 5000, "the extras");
             }
             await to("#/settings");
             var groups = await B.waitFor(function () { var g = document.querySelectorAll("#page-settings .st-group-button"); return g.length && Array.from(g); }, 5000, "the groups of Settings");

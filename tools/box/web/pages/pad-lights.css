@@ -422,3 +422,20 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+
+/* A narrow page (shell/shell.css): what stood at the control column comes
+   under its row. A band of the equalizer is on two lines, On, Type and
+   Remove over Frequency, Gain and Q, under heads that stand the same way. */
+@media (max-width: 640.98px) {
+    .lights-section .audio-device-line { margin-inline: 0; }
+    .lights-section .eq-grid-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .lights-section .eq-grid-row > * { grid-column: span 2; }
+    .lights-section .eq-grid-row > :nth-child(2) { grid-column: 3 / span 3; }
+    .lights-section .eq-grid-row > :nth-child(n+3) { grid-row: 2; }
+    .lights-section .eq-band { margin: 8px 0; }
+    .lights-section .eq-band > .ui-button.eq-remove { grid-area: 1 / 6; justify-self: end; }
+    .lights-section .eq-dock > .text-box { padding-inline: 6px; }
+    .lights-section .eq-buttons { flex-wrap: wrap; gap: 6px; }
+    .lights-section .eq-buttons > .ui-button + .ui-button { margin-inline-start: 0; }
+    .lights-section .ui-button.sound-macro-row { flex-wrap: wrap; }
+}
