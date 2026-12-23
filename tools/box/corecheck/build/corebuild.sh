@@ -38,6 +38,15 @@ if ! grep -q _lightbarPaletteCopy "$pf/PadForge.App/ViewModels/DeviceSlotConfig.
     echo "$pf lacks PadForge's palette lock fix 04fa34486"; exit 1
 fi
 mkdir -p "$work"
+# A published build starts from empty folders. MSBuild compiles nothing again
+# for other symbol settings and copies the symbol file an earlier build left
+# beside a library, and payload.sh takes the whole out folder.
+if [ -n "${RID:-}" ]; then
+    rm -rf "$work/out"
+    for p in "$model" "$model/../corecheck" "$model/../httplistener"; do
+        rm -rf "$p/bin" "$p/obj"
+    done
+fi
 rm -rf "$work/model-extracts"
 "$py" -I -B "$model/extract.py" "$pf" "$model/extracts.txt" "$work/model-extracts" > "$work/extract.log" || { echo "extract failed"; cat "$work/extract.log"; exit 1; }
 "$py" -I -B "$model/lines.py" "$pf" "${PFCOMMIT:0:9}" "$model/lines.json" "$work/model-extracts" > "$work/lines.log" || { echo "lines failed"; tail "$work/lines.log"; exit 1; }

@@ -166,7 +166,10 @@ for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
 done
 echo "$rgc" > "$p/src/raw-gadget/VERSION"
+# The page's own files alone: its README and its folder of tools are for
+# working on it, and the box serves neither.
 git -C "$pages" archive "$pagecommit" tools/box/web | tar -x -C "$p" --strip-components=2
+rm -rf "$p/web/README.md" "$p/web/tools"
 cp "$C/pf/PadForge.App/WebAssets/css/padforge.css" "$C/pf/PadForge.App/WebAssets/css/layout_view.css" "$p/web/css/"
 cp "$C/pf/PadForge.App/WebAssets/js/layout_view.js" "$p/web/js/"
 # The Aurebesh font PadForge draws Galactic Basic in (TextFaces.cs,
@@ -250,6 +253,8 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
     echo "libboxsound $(sha256sum "$p/app/libboxsound.so" | cut -c1-16), FFmpeg ${ffc:0:10}"
     echo "Selawik $(sha256sum "$p/app/fonts/selawkb.ttf" | cut -c1-16)"
 } > "$p/VERSIONS"
+# NOTICES says that the commits of the source are beside it.
+cp "$p/VERSIONS" "$p/notices/VERSIONS"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
 echo "made $out/$name.tar.gz, $(du -sh "$out/$name.tar.gz" | cut -f1)"
 cat "$p/VERSIONS"
