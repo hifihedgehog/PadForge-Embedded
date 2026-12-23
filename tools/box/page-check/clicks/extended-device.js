@@ -241,10 +241,11 @@
             await B.waitFor(function () { return document.activeElement === importButton(); }, 3000, "the focus on Import");
             check("the focus is back on Import (125-126)", document.activeElement === importButton());
             check("the dialog stays open and nothing was stored", !!dlg() && pad().ProfileId === before);
-            var old = rowsNow();
             await B.openList(box(), "the devices");
             await B.listAtRest("the devices");
-            await B.waitFor(function () { return rowsNow() !== old; }, 8000, "the box to read the devices again");
+            // The box sends the rows it has as the list opens and the new
+            // ones once it has read the devices.
+            await B.waitFor(function () { return placeOf(args.name, args.detail) < 0; }, 8000, "the box to read the devices again");
             check("the list opened again has lost the device", placeOf(args.name, args.detail) < 0);
             box().click();
             await B.sleep(500);
