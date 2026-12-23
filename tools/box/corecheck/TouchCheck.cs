@@ -570,6 +570,13 @@ static class TouchCheck
         window.PointerUp(PadForge.Views.TouchControllerArrangeWindow.MousePointer);
         var now = window.Session.RectOf(a);
         Is("on the grid, near the pointer", Math.Abs(now.X - box.X + 310) <= window.GridStep && Math.Abs(now.Y - box.Y + 190) <= window.GridStep);
+
+        // A page that goes while two fingers are down on it.
+        window.Press(7, new(now.X + now.W / 2, now.Y + now.H / 2), true, 1);
+        window.Press(8, new(0, 0), true, 1);
+        Is("the first finger has it", window.Session.Drag == ArrangeDrag.Move && window.Session.Picked == a);
+        window.LetGo();
+        Is("a drag whose page is gone ends", window.Session.Drag == ArrangeDrag.None && window.Session.RectOf(a) == now);
         window.SetGrid(false);
         Is("the grid goes", !window.GridOn && !window.Session.Grid);
         window.PressKey(System.Windows.Input.Key.Right, false);

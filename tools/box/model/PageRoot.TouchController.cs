@@ -13,14 +13,18 @@ namespace BoxModel;
 public sealed partial class PageRoot
 {
     /// <summary>ExtrasPage's FollowTouchController: the list of pads and their
-    /// pictures are made while the extra's page is open, and Remove asks with
-    /// PadForge's own confirmation.</summary>
+    /// pictures are made once a page shows the extra, and Remove asks with
+    /// PadForge's own confirmation. A page that shows another extra beside it
+    /// does not stop the list, which ends with the last page.</summary>
     void FollowTouchController(string extra)
     {
+        if (extra != "TouchController") return;
         var page = _main.Dashboard.TouchControllerPage;
         page.ConfirmRemove = ConfirmPadRemove;
-        page.PageShown = extra == "TouchController";
+        page.PageShown = true;
     }
+
+    void NoTouchController() => _main.Dashboard.TouchControllerPage.PageShown = false;
 
     /// <summary>ExtrasPage's ConfirmPadRemove.</summary>
     bool ConfirmPadRemove(string name, IReadOnlyList<string> profiles)
@@ -37,8 +41,14 @@ public sealed partial class PageRoot
         void On(string name, Action<TouchControllerArrangeWindow, JsonElement> call)
             => Add(gw, typeof(TouchControllerArrangeWindow), name, (o, a, _) => call((TouchControllerArrangeWindow)o, a));
 
-        // The page draws the window, said once a second while it does.
-        On("Shown", (w, _) => w.Shown(Environment.TickCount64));
+        // The page draws the window, said once a second while it does. arg: true
+        // as it begins to. It holds no pointer down then, and one that was down
+        // on a page that is gone never lifts.
+        On("Shown", (w, a) =>
+        {
+            w.Shown(Environment.TickCount64);
+            if (a.ValueKind == JsonValueKind.True) w.LetGo();
+        });
         // A pointer on the pad. arg: {"x", "y"} in the display's pixels, "id",
         // the page's number for the pointer, "touch", whether it is a finger,
         // and for Down "scale", the size the page draws one of the display's

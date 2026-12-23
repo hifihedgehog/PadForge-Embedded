@@ -25,6 +25,7 @@ internal sealed class BoxTouch : IDisposable
     private readonly TouchPanels _panels;
     private volatile System.Windows.Threading.Dispatcher _interface;
     private DashboardViewModel _dashboard;
+    private volatile bool _seen; // a display is on
 
     internal BoxTouch(Func<InputService> input, Action<string> log)
     {
@@ -35,13 +36,6 @@ internal sealed class BoxTouch : IDisposable
     }
 
     internal TouchDesk Desk { get; }
-
-    /// <summary>How many touch panels are there. Any thread may ask.</summary>
-    internal int Panels => _panels.Count;
-
-    /// <summary>A panel came or went. It is raised on the panels'
-    /// thread.</summary>
-    internal event Action Changed;
 
     /// <summary>Gives PadForge's Touch Controller its windows and its Arrange,
     /// as MainWindow does. On PadForge's interface thread, once.</summary>
@@ -59,11 +53,11 @@ internal sealed class BoxTouch : IDisposable
     {
         _interface?.BeginInvoke(() =>
         {
-            _pads.Panels(Panels > 0);
-            TouchpadOverlay.Panel(Panels > 0);
-            _dashboard.HasTouchScreen = Panels > 0;
+            bool there = _panels.Count > 0;
+            _pads.Panels(there);
+            TouchpadOverlay.Panel(there);
+            _dashboard.HasTouchScreen = there && _seen;
         });
-        Changed?.Invoke();
     }
 
     /// <summary>The display was opened, so panels are looked for from now
@@ -79,6 +73,8 @@ internal sealed class BoxTouch : IDisposable
     /// the place it had on the last one.</summary>
     internal void Sees(ScreenDisplay on)
     {
+        _seen = on != null;
+        PanelsChanged();
         if (on == null) return;
         TouchWindows.Hertz = (on.MilliHertz + 500) / 1000;
         TouchWindows.Display = new ScreenRect(0, 0, on.CanvasWidth, on.CanvasHeight);

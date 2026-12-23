@@ -191,7 +191,7 @@
         page.appendChild(S.h("div", "ex-small ex-note", W.Extras_TouchController_Footer));
         // Asked now so it listens, for a press of the links by the keyboard.
         m.src.keyboardLast();
-        S.touchArrange(m, page, x.key);
+        S.touchArrange(m, page);
         return page;
     }
 
@@ -235,15 +235,30 @@
         card.appendChild(note(W.Extras_TouchController_PadShownNote));
         var none = S.h("div", "ex-small ex-to-none", W.Extras_TouchController_NoPads);
         card.appendChild(none);
-        var lines = S.h("div", "ex-to-pads");
+        // A pad keeps its line while it is in the list, so a name that is being
+        // typed and the button that was pressed stay as they are.
+        var lines = S.h("div", "ex-to-pads"), kept = new Map();
         card.appendChild(lines);
         function filled() {
-            lines.textContent = "";
-            list(own.Pads).forEach(function (p, i) { lines.appendChild(padLine(m, p, i === 0)); });
+            var now = list(own.Pads);
+            kept.forEach(function (line, p) {
+                if (now.indexOf(p) >= 0) return;
+                line.src.close();
+                line.el.remove();
+                kept.delete(p);
+            });
+            now.forEach(function (p, i) {
+                var line = kept.get(p);
+                if (!line) {
+                    kept.set(p, line = padLine(m, p));
+                    if (UI && UI.upgrade) UI.upgrade(line.el);
+                }
+                if (lines.children[i] !== line.el) lines.insertBefore(line.el, lines.children[i] || null);
+            });
             none.hidden = own.HasNoPads !== true;
-            if (UI && UI.upgrade) UI.upgrade(lines);
         }
         m.src.watch(own, ["Pads", "HasNoPads"], filled);
+        m.src.offs.push(function () { kept.forEach(function (line) { line.src.close(); }); });
         filled();
         return card;
     }
@@ -251,8 +266,8 @@
     // A pad's line: its picture on a well, its name typed over in place with
     // Pad Shown under it while the profile shows it, then Arrange, Duplicate
     // and Remove.
-    function padLine(m, p, first) {
-        var kit = m.kit, line = S.h("div", "ex-to-pad" + (first ? "" : " ex-rule"));
+    function padLine(m, p) {
+        var kit = m.kit, src = new kit.Source(), line = S.h("div", "ex-to-pad");
         var well = S.h("div", "ex-to-well"), picture = S.h("img");
         picture.draggable = false;
         well.appendChild(picture);
@@ -270,12 +285,12 @@
             [W.Common_Remove, "RemoveCommand"]].forEach(function (b) {
             var button = S.h("button", "ui-button ex-button", b[0]);
             button.type = "button";
-            buttons.appendChild(kit.commandButton(m.src, button, p, b[1]));
+            buttons.appendChild(kit.commandButton(src, button, p, b[1]));
         });
         line.appendChild(buttons);
         // The name is written when the focus leaves and on Enter, and Escape
         // brings back the pad's own (PeerName_KeyDown).
-        function commit() { if (name.value !== str(p.Name)) m.src.set(p, "Name", name.value); }
+        function commit() { if (name.value !== str(p.Name)) src.set(p, "Name", name.value); }
         name.addEventListener("blur", commit);
         name.addEventListener("keydown", function (e) {
             if (e.key === "Enter") commit();
@@ -289,13 +304,13 @@
             if (document.activeElement !== name) name.value = str(p.Name);
             picture.alt = str(p.Name);
             chosen.hidden = p.IsChosen !== true;
-            var src = str(p.Picture);
-            picture.hidden = !src;
-            if (src && picture.getAttribute("src") !== src) picture.src = src;
+            var url = str(p.Picture);
+            picture.hidden = !url;
+            if (url && picture.getAttribute("src") !== url) picture.src = url;
         }
-        m.src.watch(p, ["Name", "IsChosen", "Picture"], update);
+        src.watch(p, ["Name", "IsChosen", "Picture"], update);
         update();
-        return line;
+        return { el: line, src: src };
     }
 
     function lookCard(m, own) {

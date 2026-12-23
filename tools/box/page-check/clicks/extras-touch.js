@@ -84,7 +84,8 @@
         return { x: r.left + x * k, y: r.top + y * k };
     }
     function middle(c) { return { x: c.Left + c.Width / 2, y: c.Top + c.Height / 2 }; }
-    async function dragTo(from, to) {
+    // held: runs before the mouse's button is let go.
+    async function dragTo(from, to, held) {
         var a = at(from.x, from.y), b = at(to.x, to.y);
         await B.mouse("mouseMoved", a.x, a.y, 0);
         await B.mouse("mousePressed", a.x, a.y, 1);
@@ -92,6 +93,7 @@
             await B.mouse("mouseMoved", a.x + (b.x - a.x) * i / 8, a.y + (b.y - a.y) * i / 8, 1);
             await B.sleep(20);
         }
+        if (held) await held();
         await B.mouse("mouseReleased", b.x, b.y, 0);
     }
     // A picture of the window, where the run asks for them (shots).
@@ -179,6 +181,17 @@
         var was = win().FirstChoice, other = qa(".arr-picked .segment", view())[was ? 1 : 0];
         await realClick(other, other.textContent);
         await B.waitFor(function () { return win().FirstChoice === !was && other.getAttribute("aria-checked") === "true"; }, 5000, "the other shape");
+        // The handle at the lower right corner sizes it, and its new picture
+        // is there while the mouse still holds it. The picture reaches as far
+        // past the button's box as PadScene.ArrangeBounds has it.
+        var u = 4 * win().MiddleLine, past = Math.max(16, 5.6 * u) / 2 + Math.max(2, 0.5 * u) + Math.max(2, 0.77 * u) + 2;
+        var wide = spot.Width, corner = { x: spot.Left + spot.Width - past, y: spot.Top + spot.Height - past };
+        await dragTo(corner, { x: corner.x + 150, y: corner.y + 150 }, async function () {
+            await B.waitFor(function () {
+                var img = qa(".arr-screen > img", view())[controls().indexOf(spot)];
+                return spot.Width > wide + 60 && img && Math.abs(img.naturalWidth - spot.Width) < 1 && Math.abs(parseFloat(img.style.width) - spot.Width) < 1;
+            }, 5000, "the picture of the button at its new size");
+        });
         await B.typeLive(q(".arr-label", view()), "Jump", "the label");
         await B.waitFor(function () { return win().PickedLabel === "Jump"; }, 5000, "the label at the box");
         var grid = q(".arr-grid", view());
@@ -209,7 +222,7 @@
         await shot("arrange");
         await realClick(named("Done", view()), "Done");
         await B.waitFor(function () { return !win() && !view() && pads().length === 1; }, 10000, "the pad");
-        out.records.push({ line: 2158, check: "in Arrange a button is dragged with the mouse, moved a step by an arrow, given its other shape and a label, the grid is turned off and on, controls are removed and added, the pad is named, and Done keeps it" });
+        out.records.push({ line: 2158, check: "in Arrange a button is dragged with the mouse, moved a step by an arrow, given its other shape, sized by its handle and given a label, the grid is turned off and on, controls are removed and added, the pad is named, and Done keeps it" });
 
         B.step("the pads");
         var line = q(".ex-to-pad", own), picture = q(".ex-to-well > img", line);

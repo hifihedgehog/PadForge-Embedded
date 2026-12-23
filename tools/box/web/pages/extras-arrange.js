@@ -58,11 +58,13 @@
     function known(o) { return o && typeof o === "object" && o.$id !== undefined ? o : null; }
 
     // Draws the Arrange the box has open while the extra's page, page, is the
-    // one that shows. m: the Extras page's own parts (pages/extras.js).
-    S.touchArrange = function (m, page, key) {
+    // one that shows and the box can be reached. m: the Extras page's own parts
+    // (pages/extras.js).
+    S.touchArrange = function (m, page) {
         var view = null;
         function sync() {
-            var win = !page.hidden && !m.root.hidden && page.isConnected ? known(m.vm.TouchControllerArrange) : null;
+            var shows = S.link && !page.hidden && !m.root.hidden && page.isConnected;
+            var win = shows ? known(m.vm.TouchControllerArrange) : null;
             if (view && view.win !== win) {
                 view.close();
                 view = null;
@@ -72,7 +74,9 @@
         m.src.watch(m.vm, "TouchControllerArrange", sync);
         var shown = new MutationObserver(sync);
         [page, m.root].forEach(function (p) { shown.observe(p, { attributes: true, attributeFilter: ["hidden"] }); });
-        m.src.offs.push(function () {
+        // A box that is reached again sends its state anew, and the Extras page
+        // is made again from it.
+        m.src.offs.push(S.on("link", function (up) { if (!up) sync(); }), function () {
             shown.disconnect();
             if (view) view.close();
             view = null;
@@ -234,41 +238,52 @@
             notice.textContent = str(win.NoticeLine);
         }
 
-        // The controls, each a picture at its place. A new picture shows once
-        // it is loaded, with its size and place, so nothing blinks.
-        var marks = [];
+        // The controls, the lowest first, each a picture at its place.
+        var marks = new Map();
         function controls() {
-            marks.forEach(function (c) { c.close(); });
-            marks = list(win.Controls).map(function (c) { return mark(c); });
+            var now = list(win.Controls);
+            marks.forEach(function (one, c) {
+                if (now.indexOf(c) >= 0) return;
+                one.close();
+                marks.delete(c);
+            });
+            now.forEach(function (c) { if (!marks.has(c)) marks.set(c, mark(c)); });
         }
+        // A new picture takes the place of the one before once it is loaded, so
+        // that nothing blinks. One is loaded at a time, since a control that is
+        // being sized has a new one with every step.
         function mark(c) {
-            var own = new kit.Source(), img = h("img"), shown = "", asked = "";
-            img.alt = "";
-            img.draggable = false;
+            var own = new kit.Source(), img = h("img"), shown = "", loads = false;
             img.hidden = true;
             screen.insertBefore(img, grip);
-            function at() { box(img, num(c.Left), num(c.Top), num(c.Width), num(c.Height)); }
+            function place() { return [num(c.Left), num(c.Top), num(c.Width), num(c.Height)]; }
+            function put(at) { box(img, at[0], at[1], at[2], at[3]); }
             function picture() {
                 var url = str(c.Picture);
-                if (url === shown || url === asked) {
-                    if (url === shown) at();
-                    return;
-                }
-                asked = url;
-                if (!url) return;
-                var next = new Image();
-                next.onload = function () {
-                    if (asked !== url) return;
-                    shown = url;
-                    img.src = url;
-                    img.hidden = false;
-                    at();
+                if (url === shown) put(place());
+                if (url === shown || loads || !url) return;
+                var next = h("img"), at = place();
+                loads = true;
+                next.alt = "";
+                next.draggable = false;
+                next.onload = next.onerror = function (e) {
+                    loads = false;
+                    if (!img.isConnected) return;
+                    var last = str(c.Picture) === url;
+                    if (e.type === "load") {
+                        shown = url;
+                        img.replaceWith(next);
+                        img = next;
+                        put(last ? place() : at);
+                    }
+                    // The box lets go of a picture that a newer one replaced.
+                    if (!last) picture();
                 };
-                // The box lets go of a picture that a newer one replaced.
-                next.onerror = function () { if (asked === url) asked = ""; };
                 next.src = url;
             }
-            own.watch(c, ["Left", "Top", "Width", "Height", "Picture"], picture);
+            // The box says a control's place, size and picture one after the
+            // other.
+            own.watch(c, ["Left", "Top", "Width", "Height", "Picture"], function () { own.frame(picture); });
             picture();
             return { close: function () { own.close(); img.remove(); } };
         }
@@ -286,32 +301,33 @@
             Object.keys(moves).forEach(function (id) { ask("Move", moves[id]); });
             moves = Object.create(null);
         }
-        var held = Object.create(null);
+        var held = Object.create(null); // whether each pointer down is a finger
         src.listen(screen, "pointerdown", function (e) {
             if (e.pointerType === "mouse" && e.button !== 0) return;
             e.preventDefault();
             // The keys work on the pad from here on, and not in a text box.
             screen.focus({ preventScroll: true });
             screen.setPointerCapture(e.pointerId);
-            held[e.pointerId] = true;
             var p = point(e);
+            held[e.pointerId] = p.touch;
             p.scale = scale;
             ask("Down", p);
         });
         src.listen(screen, "pointermove", function (e) {
-            if (!held[e.pointerId]) return;
+            if (!(e.pointerId in held)) return;
             moves[e.pointerId] = point(e);
             if (!frame) frame = window.requestAnimationFrame(moved);
         });
-        function let_go(e, how) {
-            if (!held[e.pointerId]) return;
-            delete held[e.pointerId];
+        function lifted(id, how) {
+            if (!(id in held)) return;
+            var touch = held[id];
+            delete held[id];
             moved();
-            ask(how, { id: e.pointerId, touch: e.pointerType === "touch" });
+            ask(how, { id: +id, touch: touch });
         }
-        src.listen(screen, "pointerup", function (e) { let_go(e, "Up"); });
-        src.listen(screen, "pointercancel", function (e) { let_go(e, "Lost"); });
-        src.listen(screen, "lostpointercapture", function (e) { let_go(e, "Lost"); });
+        src.listen(screen, "pointerup", function (e) { lifted(e.pointerId, "Up"); });
+        src.listen(screen, "pointercancel", function (e) { lifted(e.pointerId, "Lost"); });
+        src.listen(screen, "lostpointercapture", function (e) { lifted(e.pointerId, "Lost"); });
         src.listen(screen, "contextmenu", function (e) { e.preventDefault(); });
 
         // The keys, while no text is typed (OnPreviewKeyDown): the arrows move
@@ -351,14 +367,14 @@
         gripped();
         panel();
         controls();
-        ask("Shown");
-        var beat = window.setInterval(function () { ask("Shown"); }, BEAT_MS);
+        ask("Shown", true);
+        src.every(BEAT_MS, function () { ask("Shown"); });
         screen.focus({ preventScroll: true });
 
         return {
             win: win,
             close: function () {
-                window.clearInterval(beat);
+                Object.keys(held).forEach(function (id) { lifted(id, "Lost"); });
                 if (frame) window.cancelAnimationFrame(frame);
                 sized.disconnect();
                 marks.forEach(function (c) { c.close(); });

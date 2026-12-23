@@ -270,8 +270,18 @@ namespace PadForge.Views
         internal void Press(int pointer, Point at, bool touch, double scale)
         {
             if (!touch) _session.SetMouseDragDistance(DragDistance / scale, DragDistance / scale);
-            PointerDown(touch ? Math.Max(0, pointer) : MousePointer, at, touch);
+            pointer = touch ? Math.Max(0, pointer) : MousePointer;
+            if (_session.Drag == ArrangeDrag.None) _pressed = pointer;
+            PointerDown(pointer, at, touch);
         }
+
+        /// <summary>The pointer of the drag in hand, or the last one that had
+        /// one.</summary>
+        private int _pressed = MousePointer;
+
+        /// <summary>Ends a drag whose page is gone, as WPF ends one whose capture
+        /// was lost.</summary>
+        internal void LetGo() => PointerLost(_pressed);
 
         /// <summary>An entry of Add's list, which has the control by its kind
         /// and slot.</summary>
