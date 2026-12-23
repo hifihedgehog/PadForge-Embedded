@@ -2356,6 +2356,10 @@ struct node
     int grabbed, draining; /* the grab, and the read of what came before it */
     uint8_t mirror_keys[KEY_CNT / 8]; /* the keys the copy has down */
     struct pad *pad;       /* a precision touchpad's pointer, or NULL */
+    uint8_t told_keys[32]; /* the keys that are down in the list for a program (struct box_input) */
+    uint8_t told_buttons;  /* and its buttons, a bit for each entry of mouse_buttons */
+    uint8_t clicks[16];    /* this frame's buttons: the entry, and 0x80 for a press */
+    unsigned clicked;
 };
 
 static pthread_mutex_t ui = PTHREAD_MUTEX_INITIALIZER;
@@ -6547,6 +6551,14 @@ static void update_key(uint8_t vk, int down)
    drops. */
 static int pass_key(uint8_t vk, uint16_t scan, int down, uint32_t message);
 
+/* The list for a program that wants all that keyboards and mice do
+   (winshim_input_read, below). */
+static void tell_devices(void);
+static void tell_key(struct node *d, unsigned code, const struct key_entry *e, int down, int again);
+static void tell_click(struct node *d, size_t i, int down);
+static void tell_frame(struct node *d);
+static void tell_ups(struct node *d, const unsigned long *still);
+
 /* The keyboard layouts beside the US one, after ToUnicodeEx. NULL is the US
    layout. */
 struct layout;
@@ -6583,9 +6595,11 @@ static struct key_entry key_of(const struct node *d, unsigned code)
     return e;
 }
 
-static int key_event(struct node *d, unsigned code, int down)
+static int key_event(struct node *d, unsigned code, int down, int again)
 {
     const struct key_entry key = key_of(d, code), *e = &key;
+    if (d->keyboard)
+        tell_key(d, code, e, down, again);
     if (!d->keyboard || !e->vk)
         return 1;
     uint8_t vk = e->vk;
@@ -6694,6 +6708,7 @@ static int mouse_button(struct node *d, size_t i, int down)
         d->held_buttons |= (uint8_t)(1u << i);
     else
         d->held_buttons &= (uint8_t)~(1u << i);
+    tell_click(d, i, down);
     struct hook *h = first_hook(WH_MOUSE_LL);
     if (h) {
         MSLLHOOKSTRUCT m;
@@ -6757,6 +6772,7 @@ static struct record *mouse_record(struct node *d)
    1915-1943). Caller holds ui. */
 static void mouse_frame(struct node *d)
 {
+    tell_frame(d);
     if ((d->absolute ? d->moved : d->dx || d->dy) || d->button_flags || d->wheel) {
         struct record *r = mouse_record(d);
         if (r) {
@@ -6827,9 +6843,10 @@ static void resync(struct node *d)
         return;
     for (unsigned code = 1; code < 256; code++) {
         int now = (int)TEST_BIT(code, keys);
-        if (d->keyboard && key_of(d, code).vk && now != (d->held_vk[code] != 0) && key_event(d, code, now))
+        if (d->keyboard && key_of(d, code).vk && now != (d->held_vk[code] != 0) && key_event(d, code, now, 0))
             forward(d, EV_KEY, (uint16_t)code, now);
     }
+    tell_ups(d, keys);
     if (d->mouse) {
         d->dx = d->dy = d->wheel = d->hwheel = d->moved = 0;
         d->button_flags = 0;
@@ -6884,7 +6901,7 @@ static void node_event(struct node *d, const struct input_event *ev)
     switch (ev->type) {
     case EV_KEY:
         if (ev->code < 256) {
-            pass = key_event(d, ev->code, ev->value != 0);
+            pass = key_event(d, ev->code, ev->value != 0, ev->value == 2);
             break;
         }
         if (!d->mouse || ev->value == 2)
@@ -7422,6 +7439,7 @@ static void add_node(const char *name)
         tail = &(*tail)->next;
     *tail = d;
     __atomic_add_fetch(&node_changes, 1, __ATOMIC_RELEASE);
+    tell_devices();
     pthread_mutex_unlock(&ui);
 }
 
@@ -7435,6 +7453,7 @@ static void remove_node(struct node *d)
 {
     if (d->pad)
         pad_leaves(d);
+    tell_ups(d, NULL);
     for (unsigned code = 0; code < 256; code++)
         if (d->held_vk[code])
             update_key(d->held_vk[code], 0);
@@ -7447,6 +7466,7 @@ static void remove_node(struct node *d)
             break;
         }
     __atomic_add_fetch(&node_changes, 1, __ATOMIC_RELEASE);
+    tell_devices();
     if (d->mirror >= 0) {
         epoll_ctl(reader_epoll, EPOLL_CTL_DEL, d->mirror, NULL);
         ioctl(d->mirror, UI_DEV_DESTROY);
@@ -7752,6 +7772,177 @@ static void reader_start(void)
 static void start_reader(void)
 {
     pthread_once(&reader_once, reader_start);
+}
+
+/* ---- All that keyboards and mice do, in order, for the program itself ---- */
+
+/* Raw Input goes to one window for each usage (deliver), and it leaves out
+   what a hook holds back. While a hook is set the nodes are grabbed, so
+   nobody else can read them either. A program that hands the keyboards and
+   mice on as they are reads this list instead (model/screen/BoxKeys.cs). It
+   is filled before the hooks, and neither the hooks nor Raw Input see less
+   for it. It is filled only while somebody listens.
+
+   A frame's motion comes before its buttons, then its wheels, as Windows
+   takes a mouse's record. Motion that nobody has read yet is added up, so a
+   fast mouse fills no list. The lock is taken inside ui and takes no other
+   one. */
+struct box_input
+{
+    uint16_t step, flags;
+    uint16_t code; /* a key's virtual key, or 0, or a button's number: 1 left, 2 middle, 3 right, 4 and 5 at the side */
+    uint16_t scan; /* as key_map has it, or 0 */
+    int32_t x, y;
+};
+_Static_assert(sizeof(struct box_input) == 16, "box_input");
+
+enum { INPUT_KEY = 1, INPUT_BUTTON, INPUT_MOTION, INPUT_PLACE, INPUT_WHEEL, INPUT_DEVICES, INPUT_LOST };
+#define INPUT_DOWN 1
+#define INPUT_AGAIN 2
+#define INPUT_ROOM 1024
+
+static pthread_mutex_t told_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t told_more = PTHREAD_COND_INITIALIZER;
+static struct box_input told[INPUT_ROOM];
+static unsigned told_first, told_count;
+static int told_wanted;
+
+static void tell(uint16_t step, uint16_t flags, uint16_t code, uint16_t scan, int32_t x, int32_t y)
+{
+    pthread_mutex_lock(&told_lock);
+    if (told_wanted) {
+        struct box_input *last = told_count ? &told[(told_first + told_count - 1) % INPUT_ROOM] : NULL;
+        if (last && last->step == step && step == INPUT_MOTION) {
+            last->x = add_motion(last->x, x);
+            last->y = add_motion(last->y, y);
+        } else if (last && last->step == step && step == INPUT_PLACE) {
+            last->x = x;
+            last->y = y;
+        } else {
+            /* Nobody has read for long, so what is down there now is not
+               known to them. */
+            if (told_count == INPUT_ROOM) {
+                told_count = 1;
+                told[told_first] = (struct box_input){ .step = INPUT_LOST };
+            }
+            told[(told_first + told_count++) % INPUT_ROOM] =
+                (struct box_input){ .step = step, .flags = flags, .code = code, .scan = scan, .x = x, .y = y };
+        }
+        pthread_cond_signal(&told_more);
+    }
+    pthread_mutex_unlock(&told_lock);
+}
+
+/* Caller holds ui. So many keyboards and mice are there. */
+static void tell_devices(void)
+{
+    int keyboards = 0, mice = 0;
+    for (struct node *d = nodes; d; d = d->next) {
+        keyboards += d->keyboard;
+        mice += d->mouse || d->pad;
+    }
+    tell(INPUT_DEVICES, 0, 0, 0, keyboards, mice);
+}
+
+/* Caller holds ui. A key's repeat, and a press of a key that is down, are a
+   press again. */
+static void tell_key(struct node *d, unsigned code, const struct key_entry *e, int down, int again)
+{
+    if (code >= 256 || (!e->scan && !e->vk))
+        return;
+    uint8_t bit = (uint8_t)(1u << (code % 8)), *is = &d->told_keys[code / 8];
+    if (!down && !(*is & bit))
+        return;
+    again = down && (again || *is & bit);
+    if (down)
+        *is |= bit;
+    else
+        *is &= (uint8_t)~bit;
+    tell(INPUT_KEY, (uint16_t)((down ? INPUT_DOWN : 0) | (again ? INPUT_AGAIN : 0)), e->vk, e->scan, 0, 0);
+}
+
+static void tell_button(struct node *d, size_t i, int down)
+{
+    static const uint16_t numbers[MOUSE_BUTTONS] = { 1, 3, 2, 4, 5 };
+    if (((d->told_buttons >> i) & 1) == down)
+        return;
+    d->told_buttons ^= (uint8_t)(1u << i);
+    tell(INPUT_BUTTON, down ? INPUT_DOWN : 0, numbers[i], 0, 0, 0);
+}
+
+/* Caller holds ui. The button waits for the frame's motion. */
+static void tell_click(struct node *d, size_t i, int down)
+{
+    if (d->clicked == sizeof d->clicks)
+        tell_frame(d);
+    d->clicks[d->clicked++] = (uint8_t)(i | (down ? 0x80 : 0));
+}
+
+/* Caller holds ui. */
+static void tell_frame(struct node *d)
+{
+    if (d->absolute) {
+        if (d->moved)
+            tell(INPUT_PLACE, 0, 0, 0, absolute_scale(d->ax, d->ax_min, d->ax_max),
+                 absolute_scale(d->ay, d->ay_min, d->ay_max));
+    } else if (d->dx || d->dy) {
+        tell(INPUT_MOTION, 0, 0, 0, d->dx, d->dy);
+    }
+    unsigned clicked = d->clicked;
+    d->clicked = 0;
+    for (unsigned k = 0; k < clicked; k++)
+        tell_button(d, d->clicks[k] & 0x7F, d->clicks[k] >> 7);
+    if (d->wheel || d->hwheel)
+        tell(INPUT_WHEEL, 0, 0, 0, d->hwheel, d->wheel);
+}
+
+/* Caller holds ui. The keys that are no longer down come up, and with NULL
+   everything of the node does. */
+static void tell_ups(struct node *d, const unsigned long *still)
+{
+    for (unsigned code = 0; code < 256; code++)
+        if ((d->told_keys[code / 8] >> (code % 8)) & 1 && !(still && TEST_BIT(code, still))) {
+            const struct key_entry e = key_of(d, code);
+            tell_key(d, code, &e, 0, 0);
+        }
+    for (size_t i = 0; !still && i < MOUSE_BUTTONS; i++)
+        tell_button(d, i, 0);
+}
+
+/* Begins or ends the list. A new one says first that nothing is known of what
+   is down, and then how many devices there are. */
+EXPORT void winshim_input_listen(int on)
+{
+    if (on)
+        start_reader();
+    pthread_mutex_lock(&ui);
+    pthread_mutex_lock(&told_lock);
+    told_wanted = on;
+    told_first = told_count = 0;
+    pthread_mutex_unlock(&told_lock);
+    for (struct node *d = nodes; on && d; d = d->next) {
+        memset(d->told_keys, 0, sizeof d->told_keys);
+        d->told_buttons = 0;
+    }
+    tell(INPUT_LOST, 0, 0, 0, 0, 0);
+    tell_devices();
+    pthread_mutex_unlock(&ui);
+}
+
+/* Waits until there is something, gives up to room of it and returns how
+   many. */
+EXPORT int winshim_input_read(struct box_input *out, int room)
+{
+    int count = 0;
+    pthread_mutex_lock(&told_lock);
+    while (!told_count)
+        pthread_cond_wait(&told_more, &told_lock);
+    for (; count < room && told_count; told_count--) {
+        out[count++] = told[told_first];
+        told_first = (told_first + 1) % INPUT_ROOM;
+    }
+    pthread_mutex_unlock(&told_lock);
+    return count;
 }
 
 /* ---- Raw Input: the HID collections, read from hidraw ---- */

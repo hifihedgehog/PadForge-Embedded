@@ -12,6 +12,7 @@
 //   ScreenKeys.cs     the on-screen keyboard
 //   ScreenPads.cs     the controllers, and who has them
 //   ScreenTouch.cs    fingers on a page
+//   TouchDesk.cs      fingers on a picture, and KeyDesk.cs keys and mice there
 //   LinkPlay.cs       the PC's pictures and its sound
 //   StreamHost.cs     the rest of the program
 using System.Collections.Concurrent;
@@ -79,6 +80,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenDisplay _on;
     IReadOnlyList<IScreenPart> _parts = [];
     IReadOnlyList<IScreenLayer> _layers = [];
+    readonly ScreenNote _note = new();
     ScreenStack _painter;
     ScreenRect _shown;
     ScreenZoom _zoom;
@@ -104,6 +106,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
     LinkWatchState _state;
     ScreenMonitor[] _monitors = [];
     bool _hasShown, _held;
+    bool _allowed; // the PC lets this box control it
+    bool _warned; // the user knows that it does not
     long _askedAt, _until;
 
     /// <param name="log">Takes each line, on any thread.</param>
@@ -237,6 +241,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         Hear(now);
         Press(now);
         Feel(now);
+        Note(now);
         Change(now);
 
         // A question that comes by itself has to be seen.
@@ -255,7 +260,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (_on == null)
         {
             _pads.Type(null);
-            Touch();
+            Reach();
             return _holds ? HoldMs : _play == null && !_changes && !_settings.Tries ? Timeout.Infinite : LookMs;
         }
 
@@ -272,7 +277,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         }
         _page = page;
         Draw(page, now);
-        Touch();
+        Reach();
         int wait = Math.Min(_holds ? HoldMs : GlanceMs, _painter.Rests(now));
         return page is { Busy: true } ? Math.Min(wait, ScreenPainter.UntilNextStep(MenuClock.NowMs)) : wait;
     }
@@ -295,7 +300,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         };
         _pads ??= _host.NewPads(Wake);
         _speaker ??= _host.NewSpeaker();
-        if (_layers.Count == 0) _layers = _host.NewLayers(Wake);
+        if (_layers.Count == 0) _layers = [.. _host.NewLayers(Wake), _note];
+        if (_host.Keys is { } keys) keys.Wake = Wake;
         _decodes = _host.Decodes;
         _light = new ScreenLight(_goneAt = MenuClock.NowMs);
         lock (_gate) _screen = screen;
@@ -318,7 +324,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _on = null;
         // The display went with its screen, so See does not tell of it.
         _host.Sees(null);
-        Touch();
+        Reach();
         _log("display: the box uses none from now on");
     }
 
@@ -410,9 +416,40 @@ sealed class StreamClient : IScreenOrders, IDisposable
         }
     }
 
-    /// <summary>Tells the touch panels what is on the display now.</summary>
-    void Touch() => _host.Touch?.Stands(new TouchStand(TouchPlane.Of(_on, _settings.Wish),
-        Over: _on != null && _page == null && _light.Lit && _play != null && _hasShown && !_screen.Picture.Empty));
+    /// <summary>Tells the touch panels, the keyboards and the mice what is on the
+    /// display now. While somebody at the PC lets this box control it, what they
+    /// do on its picture is the PC's.</summary>
+    void Reach()
+    {
+        var plane = TouchPlane.Of(_on, _settings.Wish);
+        var picture = _on != null && _page == null && _light.Lit && _play != null && _hasShown ? _screen.Picture : default;
+        TouchStand stand = picture.Empty ? new(plane, Over: false) : new(plane, Over: true, picture, _zoom, _allowed ? _play.Hand : null);
+        _host.Touch?.Stands(stand);
+        _host.Keys?.Stands(stand, _settings.Keys, _allowed);
+    }
+
+    /// <summary>The line over the picture for whoever touches, types or clicks:
+    /// that it controls the PC and how to stop that, or once for each picture
+    /// where the PC allows it.</summary>
+    void Note(long now)
+    {
+        bool taps = _host.Touch?.TakeVain() == true;
+        var sign = _host.Keys?.TakeSign() ?? KeySign.Nothing;
+        string key = null;
+        if (sign == KeySign.Begins) key = "Note_Controls_Format";
+        else if (sign == KeySign.Stopped) key = "Note_Stopped_Format";
+        else if ((taps || sign == KeySign.InVain) && !_allowed && !_warned) (_warned, key) = (true, taps ? "Note_Touch_Format" : "Note_Keys_Format");
+        if (key != null && _play != null) _note.Say(ScreenWords.Own(key, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"), ScreenWords.Of("Extras_RemotePlay_Control")), now);
+    }
+
+    /// <summary>The PC lets this box control it, or no longer. What the line said
+    /// before is not so any more.</summary>
+    void Allow(bool allowed)
+    {
+        if (allowed == _allowed) return;
+        _allowed = allowed;
+        _note.Hide();
+    }
 
     // ----- the controllers -------------------------------------------------
 
@@ -480,7 +517,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (!_picks.TryGetValue(pc, out var picks)) _picks[pc] = picks = new ScreenPicks(_settings.Kept.ViewOf(pc));
         long now = MenuClock.NowMs;
         (_pc, _picked, _name) = (pc, picks, _host.Paired.FirstOrDefault(p => p.Fingerprint.Equals(pc, StringComparison.OrdinalIgnoreCase)).Name ?? "");
-        (_state, _hasShown, _held, _until, _monitors) = (LinkWatchState.Unlinked, false, false, 0, []);
+        (_state, _hasShown, _held, _warned, _until, _monitors) = (LinkWatchState.Unlinked, false, false, false, 0, []);
+        _host.Keys?.Anew();
         // It tells this request from the one before (ScreenPlay.AskedAt).
         _askedAt = Math.Max(now, _askedAt + 1);
         _goneAt = now;
@@ -505,6 +543,10 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _speaker.Play(null, null);
         _screen.Show(null);
         lock (_gate) _play = null;
+        // What is held on the PC goes up while there is a way to say so.
+        _allowed = false;
+        _note.Hide();
+        Reach();
         play.Dispose();
         _log("display: the picture is over");
     }
@@ -552,16 +594,22 @@ sealed class StreamClient : IScreenOrders, IDisposable
         {
             case "waiting" or "allowed":
                 _held = false;
+                Allow(Says(news, "input"));
                 _until = PlayTalk.Text(news, "type") == "waiting" && news["seconds"] is JsonValue s && s.TryGetValue(out int seconds) && seconds > 0 ? now + seconds * 1000L : 0;
                 if (news["displays"] is JsonArray displays) _monitors = displays.Select(Monitor).OfType<ScreenMonitor>().Take(MostMonitors).ToArray();
                 Tell(play, _picked.Hear(news["view"] as JsonObject));
                 KeepView();
                 break;
             case "held":
-                _held = news["on"] is JsonValue on && on.TryGetValue(out bool held) && held;
+                _held = Says(news, "on");
+                break;
+            case "input":
+                Allow(Says(news, "on"));
                 break;
         }
     }
+
+    static bool Says(JsonObject news, string what) => news[what] is JsonValue said && said.TryGetValue(out bool so) && so;
 
     static ScreenMonitor? Monitor(JsonNode node)
         => node is JsonObject d && d["id"] is JsonValue i && i.TryGetValue(out string id) && id.Length is > 0 and <= 64

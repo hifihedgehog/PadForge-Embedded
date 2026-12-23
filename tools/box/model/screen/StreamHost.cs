@@ -35,6 +35,10 @@ internal interface IStreamHost
 
     /// <summary>Where the fingers on a touch panel come in.</summary>
     TouchDesk Touch => null;
+
+    /// <summary>Where the keyboards and the mice come in.</summary>
+    KeyDesk Keys => null;
+
     /// <summary>The board has a decoder for a PC's picture.</summary>
     bool Decodes { get; }
 
@@ -83,6 +87,8 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     /// <summary>The touch panels, and PadForge's overlays for them.</summary>
     internal readonly BoxTouch Fingers = new(input, log);
 
+    private readonly BoxKeys _keys = new(log);
+
     /// <summary>The page server's part. It sets these before the display is
     /// opened.</summary>
     internal Func<bool> Browsers = () => false;
@@ -128,6 +134,7 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
         Fingers.Sees(on);
     }
     public TouchDesk Touch => Fingers.Desk;
+    public KeyDesk Keys => _keys.Desk;
 
     public bool Decodes => File.Exists(BoxScreen.Decoder);
     public LinkServer Link => input()?.LinkForPlay;

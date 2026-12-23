@@ -13,7 +13,8 @@
 // page shows the only linked PC that knows Remote Play. Every request has
 // passed the page's access code (PageServer.cs, Handle), which stands in for
 // the question PadForge asks its user about a browser it does not know.
-// Whether a browser may see the PC's screen is that PC's own question.
+// Whether a browser may see the PC's screen is that PC's own question, and so
+// is whether it may touch, click and type there.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

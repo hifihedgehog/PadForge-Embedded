@@ -14,6 +14,9 @@
 // - The offer says where the browser is (from), so that the PC names the
 //   address that browser can reach.
 // - The pad is the box's own. The page is told the name the box knows it by.
+// - Touch, the mouse and keys are no messages of the talk, where each waits
+//   until the one before it was heard. They go in Remote Link's own way for
+//   them, and only while the PC lets the page control it (PageInput.cs).
 //
 // The page is trusted with nothing but its own talk: each message to the PC
 // is made here from the fields it may have.
@@ -22,11 +25,13 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using PadForge.Engine.RemotePlay;
 using PadForge.Engine.RemotePlay.Link;
 
 namespace BoxModel;
@@ -74,39 +79,63 @@ static class PlayTalk
     internal static async Task RunAsync(WebSocket page, IPAddress browser, PlaySide side, CancellationToken stop, CancellationToken signedOut)
     {
         LinkTalk talk = null;
+        PageInput input = null;
         var telling = Task.CompletedTask;
         // The PC's messages wait here for the page. The link's handler only
         // puts them in: the PC takes a talk for lost whose handler is out for
         // five seconds, and a socket can hold one send for longer.
-        var news = System.Threading.Channels.Channel.CreateBounded<string>(new BoundedChannelOptions(MostWaiting) { SingleReader = true });
+        var news = System.Threading.Channels.Channel.CreateBounded<JsonObject>(new BoundedChannelOptions(MostWaiting) { SingleReader = true });
         using var over = CancellationTokenSource.CreateLinkedTokenSource(stop, signedOut);
         try
         {
             var buffer = new byte[LongestMessage];
             over.CancelAfter(Patience);
-            if (await HearAsync(page, buffer, over.Token).ConfigureAwait(false) is not { } ask || Text(ask, "type") != "ask") return;
-            over.CancelAfter(Timeout.InfiniteTimeSpan);
-            string pad = side.Pad(Text(ask, "pad"), Text(ask, "name"));
-            talk = side.Open();
-            if (talk == null) return;
-            talk.MessageArrived = json => { if (!news.Writer.TryWrite(json)) page.Abort(); };
-            talk.Closed = _ => news.Writer.TryComplete();
-            telling = TellAsync(page, news.Reader, pad, side.Choices, over);
-            if (!talk.Say(Ask(ask, pad, side.Controllers()))) return;
-            while (await HearAsync(page, buffer, over.Token).ConfigureAwait(false) is { } message)
+            using (var first = await HearAsync(page, buffer, over.Token).ConfigureAwait(false))
             {
+                if (first == null || Text(first.RootElement, "type") != "ask") return;
+                over.CancelAfter(Timeout.InfiniteTimeSpan);
+                var ask = first.RootElement;
+                string pad = side.Pad(Text(ask, "pad"), Text(ask, "name"));
+                talk = side.Open();
+                if (talk == null) return;
+                input = new PageInput(talk.InputWay);
+                talk.MessageArrived = json =>
+                {
+                    if (Read(json) is not { } message) return;
+                    Learn(message, input);
+                    if (!news.Writer.TryWrite(message)) page.Abort();
+                };
+                talk.Closed = _ => news.Writer.TryComplete();
+                telling = TellAsync(page, news.Reader, pad, side.Choices, over);
+                if (!talk.Say(Ask(ask, pad, side.Controllers()))) return;
+            }
+            while (true)
+            {
+                using var heard = await HearAsync(page, buffer, over.Token).ConfigureAwait(false);
+                if (heard == null) return;
+                var message = heard.RootElement;
+                // Whatever it says, the page is there.
+                input.Hold();
                 string carried;
                 switch (Text(message, "type"))
                 {
                     case "offer": carried = Offer(message, browser); break;
                     case "view": carried = Only(message, "view"); break;
-                    case "rest": carried = Only(message, "on"); break;
+                    case "rest":
+                        // PadForge takes nothing from a page that nobody looks
+                        // at either (RemotePlaySessions.Rest).
+                        input.Rests = IsTrue(message, "on");
+                        carried = Only(message, "on");
+                        break;
                     case "leave":
+                        input.Dispose();
                         // The talk's last word, so it is repeated until the PC
                         // has heard it, whatever still waited before it.
                         talk.End(Leave);
                         continue;
-                    default: continue;
+                    default:
+                        Do(message, input);
+                        continue;
                 }
                 if (!talk.Say(carried)) return;
             }
@@ -117,6 +146,8 @@ static class PlayTalk
         }
         finally
         {
+            // What is down goes up, whichever end this is.
+            input?.Dispose();
             // The PC keeps the picture's place for a page that comes back. For
             // a browser that is signed out the picture ends at once, as
             // PadForge ends those of an old code (SetPlainAccessCode).
@@ -131,14 +162,13 @@ static class PlayTalk
     /// the end of the talk. Then it closes the socket and gives the page a
     /// moment to do the same. A socket that closes without "ended" is a
     /// dropped line to the page, which asks again.</summary>
-    static async Task TellAsync(WebSocket page, ChannelReader<string> news, string pad, Func<string> choices, CancellationTokenSource over)
+    static async Task TellAsync(WebSocket page, ChannelReader<JsonObject> news, string pad, Func<string> choices, CancellationTokenSource over)
     {
         try
         {
             bool offered = false;
-            await foreach (string json in news.ReadAllAsync(over.Token).ConfigureAwait(false))
+            await foreach (var message in news.ReadAllAsync(over.Token).ConfigureAwait(false))
             {
-                if (Read(json) is not { } message) continue;
                 string type = Text(message, "type");
                 if (type is "waiting" or "allowed")
                 {
@@ -174,6 +204,37 @@ static class PlayTalk
     /// a message holds text that is no text (half of a surrogate pair, which
     /// JSON can spell and .NET refuses to read).</summary>
     static bool IsOver(Exception e) => e is OperationCanceledException or WebSocketException or InvalidOperationException;
+
+    // Touch, mouse and keys
+
+    /// <summary>What the PC says of the right to control it
+    /// (RemotePlayTalk.Words). One that says nothing of it does not give
+    /// it.</summary>
+    static void Learn(JsonObject news, PageInput input)
+    {
+        switch (Text(news, "type"))
+        {
+            case "allowed": input.Allowed = IsTrue(news, "input"); break;
+            case "input": input.Allowed = IsTrue(news, "on"); break;
+            case "waiting" or "ended": input.Allowed = false; break;
+        }
+    }
+
+    /// <summary>What the page did. PadForge's reader leaves out what is none of
+    /// it.</summary>
+    static void Do(JsonElement message, PageInput input)
+    {
+        try { PlayPageInput.Give(message, input); }
+        catch (InvalidOperationException)
+        {
+            // A text with half of a character that UTF-16 writes in two. A
+            // page that cuts one there loses that text and not its talk.
+        }
+    }
+
+    static bool IsTrue(JsonObject message, string name) => message[name] is JsonValue v && v.TryGetValue(out bool on) && on;
+
+    static bool IsTrue(JsonElement message, string name) => message.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     // What the PC hears
 
@@ -224,8 +285,12 @@ static class PlayTalk
 
     /// <summary>The page's next message, or null once it closed or sent more
     /// than a message may hold. What is not a JSON object is
-    /// skipped (RemotePlayWeb.HearAsync).</summary>
-    static async Task<JsonElement?> HearAsync(WebSocket page, byte[] buffer, CancellationToken stop)
+    /// skipped (RemotePlayWeb.HearAsync). The message lies in the buffer, so
+    /// the caller is done with it before it asks for the next one. A mouse
+    /// sends a thousand of them a second, and none of them leaves a copy or a
+    /// task behind.</summary>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    static async ValueTask<JsonDocument> HearAsync(WebSocket page, byte[] buffer, CancellationToken stop)
     {
         while (true)
         {
@@ -240,12 +305,11 @@ static class PlayTalk
             }
             while (!part.EndOfMessage);
             if (part.MessageType != WebSocketMessageType.Text) continue;
-            try
-            {
-                using var message = JsonDocument.Parse(buffer.AsMemory(0, length));
-                if (message.RootElement.ValueKind == JsonValueKind.Object) return message.RootElement.Clone();
-            }
-            catch (JsonException) { }
+            JsonDocument message;
+            try { message = JsonDocument.Parse(buffer.AsMemory(0, length)); }
+            catch (JsonException) { continue; }
+            if (message.RootElement.ValueKind == JsonValueKind.Object) return message;
+            message.Dispose();
         }
     }
 

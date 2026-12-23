@@ -605,6 +605,7 @@ internal static class PlatformWords
         ["Box_Screen_Set_Automatic"] = "Automatic",
         ["Box_Screen_Set_Socket_Format"] = "Switch to {0}",
         ["Box_Screen_Set_On_Format"] = "{0} at {1}",
+        ["Box_Screen_Set_Keys"] = "Keyboard and Mouse",
         ["Box_Screen_Set_Numbers"] = "Numbers over a Picture",
         ["Box_Screen_Set_Off"] = "Turn This Display Off",
         ["Box_Screen_Set_Off_Title"] = "Turn This Display Off?",
@@ -623,6 +624,11 @@ internal static class PlatformWords
         ["Box_Screen_Set_Keep_Socket_Seconds_Format"] = "This device goes back to the display at {0} in {1} seconds.",
         ["Box_Screen_Set_GoBack"] = "Go Back",
         ["Box_Screen_Set_Keep"] = "Keep It",
+        // The line over a picture. {1} is PadForge's Extras_RemotePlay_Control.
+        ["Box_Screen_Note_Controls_Format"] = "Keyboard and mouse control {0}. Ctrl+Alt+Shift+Z stops that.",
+        ["Box_Screen_Note_Stopped_Format"] = "Keyboard and mouse no longer control {0}. Ctrl+Alt+Shift+Z starts that again.",
+        ["Box_Screen_Note_Touch_Format"] = "To use touch here, turn on {1} on PadForge\u2019s Remote Play page on {0}.",
+        ["Box_Screen_Note_Keys_Format"] = "To use keyboard and mouse here, turn on {1} on PadForge\u2019s Remote Play page on {0}.",
         // Pairing a Bluetooth controller and a device's questions (BoxBluetooth.cs).
         ["Box_Bluetooth_Family"] = "Bluetooth Controller",
         ["Box_Bluetooth_Title"] = "Pair a Bluetooth Controller",

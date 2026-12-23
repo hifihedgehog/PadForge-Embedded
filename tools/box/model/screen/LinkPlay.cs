@@ -7,11 +7,49 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using System.Threading;
 using PadForge.Engine.RemoteLink;
+using PadForge.Engine.RemotePlay;
 using PadForge.Engine.RemotePlay.Link;
 using PadForge.Engine.RemotePlay.Media;
 
 namespace BoxModel
 {
+    /// <summary>Takes what is done at the box to the PC whose picture is shown.
+    /// Any thread calls it, and no call waits.</summary>
+    internal interface IPlayHand
+    {
+        /// <summary>What fingers did on the picture, all at one moment. False
+        /// once the PC has not answered for so long that all of it has
+        /// ended.</summary>
+        bool Touch(ReadOnlySpan<PlayTouch> touches);
+
+        /// <summary>A key, a button or a wheel step, with all motion of the mice
+        /// up to it. False as for <see cref="Touch"/>.</summary>
+        bool Event(in PlayInputEvent input, int x, int y);
+
+        /// <summary>All motion of the mice so far, in their own counts. The
+        /// first call, and the first one after everything was let go, only says
+        /// where the count stands.</summary>
+        void Motion(int x, int y);
+
+        /// <summary>The pointer is at a place of the picture, from 0 to 65535
+        /// each way.</summary>
+        void Point(int x, int y);
+
+        /// <summary>How many events the PC has not heard yet.</summary>
+        int Unheard { get; }
+    }
+
+    /// <summary>The way of one stream.</summary>
+    internal sealed class PlayHand(PlayInputSender way) : IPlayHand
+    {
+        internal PlayInputSender Way => way;
+        public bool Touch(ReadOnlySpan<PlayTouch> touches) => way.Touch(touches, MediaClock.Now);
+        public bool Event(in PlayInputEvent input, int x, int y) => way.Event(input, x, y, MediaClock.Now);
+        public void Motion(int x, int y) => way.Motion(x, y, MediaClock.Now);
+        public void Point(int x, int y) => way.Point(x, y, MediaClock.Now);
+        public int Unheard => way.Unheard;
+    }
+
     internal sealed class LinkPlay : IScreenSource, IScreenSound, IDisposable
     {
         /// <summary>A second of pictures. A lost packet holds back all that
@@ -35,6 +73,11 @@ namespace BoxModel
         private long _soundAt; // the sound card's thread
 
         internal LinkWatch Watch { get; }
+
+        /// <summary>The way to the PC, or null while no stream runs. Each stream
+        /// has one of its own. The display's thread alone asks.</summary>
+        internal IPlayHand Hand => Watch.Input is not { } way ? _hand = null : _hand?.Way == way ? _hand : _hand = new PlayHand(way);
+        private PlayHand _hand;
 
         /// <summary>The state changed, or a message waits in
         /// <see cref="TryHear"/>. Called on any thread, so it returns at once.
