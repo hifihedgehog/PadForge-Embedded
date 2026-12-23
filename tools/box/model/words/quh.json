@@ -132,7 +132,7 @@
   "Box_RemotePlay_Display_Format": "{0}, {1} x {2}, {3} Hz",
   "Box_RemotePlay_NoDisplay": "Mana ima pantallapas tinkisqachu.",
   "Box_RemotePlay_DisplayOff": "Kay wa\u00f1uchisqa kachkaptin, huk escritorio utaq wak programa pantallata llamk'achiyta atin.",
-  "Box_RemotePlay_DisplayHint": "Patankunaqa, resolucionninqa, HDMI conectorninpas kikin pantallapi churasqa kanku.",
+  "Box_RemotePlay_DisplayHint": "Patankunaqa, resolucionninqa, HDMI conectorninpas pantallapi PadForge allinchaykunapi churasqa kanku.",
   "Box_Bluetooth_Family": "Bluetooth control",
   "Box_Bluetooth_Title": "Bluetooth controlta emparejay",
   "Box_Bluetooth_Instructions": "Controlta emparejay modoman churay. Tarisqa controlkuna nisqa ukhupi rikhuriptin, akllay, hinaspa Emparejay nisqata \u00f1it'iy.",

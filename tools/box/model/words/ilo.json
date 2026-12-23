@@ -151,7 +151,7 @@
   "Box_RemotePlay_Display_Format": "{0}, {1} x {2}, {3} Hz",
   "Box_RemotePlay_NoDisplay": "Awan ti nakakonekta a display.",
   "Box_RemotePlay_DisplayOff": "Bayat a naiddep daytoy, mabalin nga usaren ti desktop wenno ti sabali a programa ti display.",
-  "Box_RemotePlay_DisplayHint": "Maisaad iti mismo a display dagiti pingir, resolution ken HDMI socket-na.",
+  "Box_RemotePlay_DisplayHint": "Maisaad kadagiti setting ti PadForge iti display dagiti pingir, resolution ken HDMI socket-na.",
   "Box_Bluetooth_Family": "Bluetooth a controller",
   "Box_Bluetooth_Title": "I-pair ti Bluetooth a controller",
   "Box_Bluetooth_Instructions": "Ikabil ti controller iti pairing mode. No agparang daytoy iti baba ti Dagiti nasarakan a controller, pilien daytoy ken pindoten ti I-pair.",

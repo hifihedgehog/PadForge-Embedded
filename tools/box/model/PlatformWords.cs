@@ -279,15 +279,15 @@ internal static class PlatformWords
         ["Extras_Tile_ScreenOverlay"] = "A picture, timer or clock on this device\u2019s own display.",
         ["Dashboard_ScreenOverlayDescription"] = "A picture, a timer, the time or a lightbar\u2019s color on this device\u2019s own " +
             "display, with no keyboard screen needed.",
-        ["Extras_ScreenOverlay_Footer"] = "On the picture of the display, drag an overlay to move it and its corner to size it. While " +
-            "this page is open, each overlay shows its outline. A macro can show or hide an overlay by its number.",
+        ["Extras_ScreenOverlay_Footer"] = "In the drawing of the display on this page, drag an overlay to move it and its corner to size " +
+            "it. While this page is open, each overlay shows its outline. A macro can show or hide an overlay by its number.",
         ["KeyboardScreen_Hint_Picture_Overlay"] = "The overlay shows a picture you choose, scaled to fill its window with its " +
             "proportions kept. Above 100 percent zoom it shows part of the picture, for a map. The Pan Keyboard Screen " +
             "Picture macro moves that part.",
         ["Extras_Crosshair_Description"] = "Crosshairs over a PC\u2019s picture on this device\u2019s own display: a cross, a circle, a dot or " +
             "a picture of your own.",
         ["Extras_Crosshair_Footer"] = "Crosshairs show at the center of the PC\u2019s picture. While this page is open, they also show " +
-            "without one. A macro can show or hide a crosshair by its number.",
+            "without a PC\u2019s picture. A macro can show or hide a crosshair by its number.",
         ["Box_Display_Own"] = "This device\u2019s own display",
         ["Box_Display_None"] = "No display is connected to this device.",
         // The Novint Falcon card (Strings.resx 6139-6143, 6147, 6149, 6153,
@@ -414,7 +414,7 @@ internal static class PlatformWords
         ["Box_RemotePlay_Tile"] = "Watch and play a paired PC\u2019s games here or on this device\u2019s own display.",
         ["Box_RemotePlay_Description"] = "See and hear a paired PC and play its games, in this browser or on a display connected to this device.",
         ["Box_RemotePlay_LinkOff"] = "Remote Link is off, so no PC can be reached.",
-        ["Box_RemotePlay_LinkDown"] = "Remote Link is on but does not run. Its page says why.",
+        ["Box_RemotePlay_LinkDown"] = "Remote Link is turned on, but it is not running. The Remote Link page says why.",
         ["Box_RemotePlay_EngineStopped"] = "The engine is stopped, so no PC can be reached. Start it on the Home page.",
         ["Box_RemotePlay_NoPcs"] = "No PC is paired yet.",
         ["Box_RemotePlay_NoneReady"] = "No paired PC can be watched right now.",
@@ -434,11 +434,11 @@ internal static class PlatformWords
         ["Box_RemotePlay_Step2"] = "Pair the PC with this device on the Remote Link page.",
         ["Box_RemotePlay_Step3"] = "Come back to this page and press Watch.",
         ["Box_RemotePlay_UseDisplay"] = "Use a Display",
-        ["Box_RemotePlay_UseDisplay_Tip"] = "Show PadForge and a paired PC\u2019s screen on a display connected to this device.",
+        ["Box_RemotePlay_UseDisplay_Tip"] = "Shows PadForge and a paired PC\u2019s screen on a display connected to this device.",
         ["Box_RemotePlay_Display_Format"] = "{0}, {1} x {2}, {3} Hz",
         ["Box_RemotePlay_NoDisplay"] = "No display is connected.",
         ["Box_RemotePlay_DisplayOff"] = "While this is off, a desktop or another program can use the display.",
-        ["Box_RemotePlay_DisplayHint"] = "Its edges, resolution and HDMI socket are set on the display itself.",
+        ["Box_RemotePlay_DisplayHint"] = "Set the screen edges, resolution and HDMI socket in PadForge\u2019s settings on the display.",
         ["Box_Bluetooth_Family"] = "Bluetooth Controller",
         ["Box_Bluetooth_Title"] = "Pair a Bluetooth Controller",
         ["Box_Bluetooth_Instructions"] = "Put the controller in pairing mode. Once it shows under Found Controllers, " +
