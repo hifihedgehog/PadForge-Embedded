@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "\u010cak i najsporija razina tro\u0161i vi\u0161e, pa se odabire najsporija.",
   "Extras_StatusHint_GameTelemetry": "U igri uklju\u010dite izlaz telemetrije i usmjerite ga na ovaj ure\u0111aj i ovaj priklju\u010dak.",
   "Dashboard_GameTelemetryFooter": "Uklju\u010di izlaz telemetrije u svakoj igri i usmjeri ga na ovaj ure\u0111aj i priklju\u010dak. F1, igre Codemasters i EA SPORTS WRC koriste 20777 ako se ne promijeni, Project CARS 2 i Automobilista 2 uvijek koriste 5606, a dodatak autora MrHokss za simulatore kamiona koristi 49001. Assetto Corsa i ACC daju svoje podatke putem memorije ra\u010dunala na kojem rade, koju ovaj ure\u0111aj ne mo\u017ee pro\u010ditati.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopira svaki paket na ovaj priklju\u010dak na ovom ure\u0111aju, pa ga drugi program na njemu i dalje prima. Vrijednost 0 ne proslje\u0111uje ni\u0161ta.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopira svaki paket na ovaj priklju\u010dak na ra\u010dunalu koje ga \u0161alje, pa ga drugi program na njemu i dalje prima. Vrijednost 0 ne proslje\u0111uje ni\u0161ta.",
   "Extras_StatusHint_MotionServer": "U emulatoru dodajte izvor pokreta na adresu 127.0.0.1 i ovaj priklju\u010dak.",
   "Extras_Overlays_OutputNote": "Prekrivni prikazi vide se na zaslonu povezanom s ovim ure\u0111ajem, iznad stranica programa PadForge i iznad slike s ra\u010dunala. RivaTuner Statistics Server iscrtava unutar igre na ra\u010dunalu, pa ovdje nije me\u0111u izlazima.",
   "Box_Overlays_NoDisplay": "PadForge se trenuta\u010dno ne prikazuje na zaslonu ovog ure\u0111aja, pa se ne vidi nijedan prekrivni prikaz.",

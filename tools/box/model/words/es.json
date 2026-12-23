@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Incluso el nivel m\u00e1s lento consume m\u00e1s, as\u00ed que elige el m\u00e1s lento.",
   "Extras_StatusHint_GameTelemetry": "Activa la salida de telemetr\u00eda en el juego y ap\u00fantala a este dispositivo y a este puerto.",
   "Dashboard_GameTelemetryFooter": "Activa la salida de telemetr\u00eda en cada juego y ap\u00fantala a este dispositivo y a este puerto. F1, los juegos de Codemasters y EA SPORTS WRC usan 20777 salvo que se cambie, Project CARS 2 y Automobilista 2 usan siempre 5606, y el plugin de MrHokss para los simuladores de camiones usa 49001. Assetto Corsa y ACC entregan sus datos a trav\u00e9s de la memoria del PC en el que se ejecutan, una memoria que este dispositivo no puede leer.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia cada paquete a este puerto de este dispositivo, para que otro programa que se ejecute en \u00e9l siga recibi\u00e9ndolo. Con 0 no se reenv\u00eda nada.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia cada paquete a este puerto del PC que lo env\u00eda, para que otro programa que se ejecute en \u00e9l siga recibi\u00e9ndolo. Con 0 no se reenv\u00eda nada.",
   "Extras_StatusHint_MotionServer": "En un emulador, agrega una fuente de movimiento con la direcci\u00f3n 127.0.0.1 y este puerto.",
   "Extras_Overlays_OutputNote": "Las superposiciones se muestran en el monitor conectado a este dispositivo, sobre las p\u00e1ginas de PadForge y sobre la imagen de un PC. RivaTuner Statistics Server dibuja dentro de un juego en un PC, as\u00ed que aqu\u00ed no es una salida.",
   "Box_Overlays_NoDisplay": "PadForge no est\u00e1 ahora en ning\u00fan monitor, as\u00ed que no se muestra ninguna superposici\u00f3n.",

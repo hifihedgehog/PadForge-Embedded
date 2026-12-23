@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Tahap paling perlahan pun memerlukan lebih banyak, jadi ia memilih yang paling perlahan.",
   "Extras_StatusHint_GameTelemetry": "Hidupkan output telemetri dalam permainan dan halakan ke peranti dan port ini.",
   "Dashboard_GameTelemetryFooter": "Hidupkan output telemetri dalam setiap permainan dan halakannya ke peranti dan port ini. F1, permainan Codemasters dan EA SPORTS WRC menggunakan 20777 melainkan diubah, Project CARS 2 dan Automobilista 2 sentiasa menggunakan 5606, dan pemalam MrHokss untuk simulator trak menggunakan 49001. Assetto Corsa dan ACC memberikan datanya melalui memori pada PC tempat permainan itu berjalan, yang tidak dapat dibaca oleh peranti ini.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Menyalin setiap paket ke port ini pada peranti ini, supaya program lain di sana terus menerimanya. 0 tidak memajukan apa-apa.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Menyalin setiap paket ke port ini pada PC yang menghantarnya, supaya program lain di sana terus menerimanya. 0 tidak memajukan apa-apa.",
   "Extras_StatusHint_MotionServer": "Dalam emulator, tambah sumber gerakan pada 127.0.0.1 dan port ini.",
   "Extras_Overlays_OutputNote": "Tindihan ditunjukkan pada paparan yang disambungkan ke peranti ini, di atas halaman PadForge dan di atas gambar daripada PC. RivaTuner Statistics Server melukis di dalam permainan pada PC, jadi ia bukan output di sini.",
   "Box_Overlays_NoDisplay": "PadForge tidak berada pada mana-mana paparan sekarang, jadi tiada tindihan ditunjukkan.",

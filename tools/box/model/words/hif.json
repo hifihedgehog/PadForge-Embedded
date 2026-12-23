@@ -11,7 +11,7 @@
   "Settings_PollingPickAtStart": "Engine shuru hoe pe PadForge apan pass ke time naape hai.",
   "Extras_StatusHint_GameTelemetry": "Game me telemetry output On karo aur ise ii device aur port pe point karo.",
   "Dashboard_GameTelemetryFooter": "Har game me telemetry output On karo aur ise ii device aur port pe point karo. F1, Codemasters ke game aur EA SPORTS WRC 20777 use kare hai jab tak badla nai jaawe, Project CARS 2 aur Automobilista 2 hamesha 5606 use kare hai, aur truck simulator ke liye MrHokss ke plugin 49001 use kare hai. Assetto Corsa aur ACC apan data uu PC ke memory se de hai jispe uu chale hai, aur ii device uske nai padhe sake.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Har packet ke ii device ke ii port pe copy kare hai, jisse huaan dusra program ke ii milte rahe. 0 kuch forward nai kare hai.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Har packet ke uske bheje waala PC ke ii port pe copy kare hai, jisse huaan dusra program ke ii milte rahe. 0 kuch forward nai kare hai.",
   "Extras_StatusHint_MotionServer": "Ek emulator me, 127.0.0.1 aur ii port pe ek motion source add karo.",
   "Extras_Overlays_OutputNote": "Overlay ii device se connect karaa display pe, PadForge ke page ke upar aur PC ke picture ke upar dikhe hai. RivaTuner Statistics Server overlay ke PC pe game ke bhitar dikhaawe hai, isliye uu yahan output nai hai.",
   "Box_Overlays_NoDisplay": "PadForge abhi koi display pe nai hai, isliye koi overlay nai dikhe hai.",

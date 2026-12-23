@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Asta e nivel di mas lento ta tuma mas, p'esei e ta skohe esun di mas lento.",
   "Extras_StatusHint_GameTelemetry": "Aktiv\u00e1 salida di telemetria den e wega i pon'\u00e9 manda na e aparato i e p\u00f2rt aki.",
   "Dashboard_GameTelemetryFooter": "Aktiv\u00e1 salida di telemetria den kada wega i pon'\u00e9 manda na e aparato i e p\u00f2rt aki. F1, e wenganan di Codemasters i EA SPORTS WRC ta usa 20777 si bo no kambi'\u00e9, Project CARS 2 i Automobilista 2 semper ta usa 5606, i e plugin di MrHokss pa e simulad\u00f3nan di tr\u00f9k ta usa 49001. Assetto Corsa i ACC ta duna nan datonan via memoria di e PC kaminda nan ta kore, i e aparato aki no por les'\u00e9.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ta kopia kada pakete pa e p\u00f2rt aki riba e aparato aki, pa otro programa aya sigui risib\u00ed nan. 0 no ta manda nada.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ta kopia kada pakete pa e p\u00f2rt aki riba e PC ku ta manda nan, pa otro programa aya sigui risib\u00ed nan. 0 no ta manda nada.",
   "Extras_StatusHint_MotionServer": "Den un emulad\u00f3, agreg\u00e1 un fuente di movementu ku e adr\u00e8s 127.0.0.1 i e p\u00f2rt aki.",
   "Extras_Overlays_OutputNote": "E overlaynan ta mustra riba e pantaya konekt\u00e1 na e aparato aki, riba e p\u00e1ginanan di PadForge i riba e im\u00e1gen di un PC. RivaTuner Statistics Server ta pinta den un wega riba un PC, p'esei e no ta un salida aki.",
   "Box_Overlays_NoDisplay": "PadForge no ta riba un pantaya awor, p'esei ningun overlay no ta mustra.",

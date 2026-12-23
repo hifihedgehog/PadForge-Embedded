@@ -11,7 +11,7 @@
   "Settings_PollingPickNoneFits": "Le boemo bo liehang ka ho fetisisa bo nka ho feta moo, kahoo e kgetha bo liehang ka ho fetisisa.",
   "Extras_StatusHint_GameTelemetry": "Bulela telemetry papading mme o e lebise ho sesebediswa sena le port ena.",
   "Dashboard_GameTelemetryFooter": "Bulela output ya telemetry papading ka nngwe mme o e lebise ho sesebediswa sena le port ena. F1, dipapadi tsa Codemasters le EA SPORTS WRC di sebedisa 20777 ntle le ha e fetotswe, Project CARS 2 le Automobilista 2 kamehla di sebedisa 5606, mme plugin ya MrHokss bakeng sa di-simulator tsa literaka e sebedisa 49001. Assetto Corsa le ACC di fana ka data ya tsona ka memori ya PC eo di sebetsang ho yona, mme sesebediswa sena se ke ke sa bala memori eo.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopitsa pakete e nngwe le e nngwe ho port ena sesebedisweng sena, hore lenaneo le leng moo le tswele pele ho e amohela. 0 ha e fetisetse letho.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopitsa pakete e nngwe le e nngwe ho port ena ho PC e e romelang, hore lenaneo le leng moo le tswele pele ho e amohela. 0 ha e fetisetse letho.",
   "Extras_StatusHint_MotionServer": "Ho emulator, eketsa mohloli wa motsamao ho 127.0.0.1 le port ena.",
   "Extras_Overlays_OutputNote": "Di-overlay di bonahala skrineng se hoketsweng sesebedisweng sena, hodima maqephe a PadForge le hodima setshwantsho se tswang ho PC. RivaTuner Statistics Server e taka ka hare ho papadi ho PC, kahoo ha se output mona.",
   "Box_Overlays_NoDisplay": "PadForge ha e yo skrineng hajwale, kahoo ha ho overlay e bonahalang.",

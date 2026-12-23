@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Kahit ang pinakamabagal na level ay mas marami ang kinukuha, kaya pinipili nito ang pinakamabagal.",
   "Extras_StatusHint_GameTelemetry": "I-on ang telemetry output sa laro at ituro ito sa device at port na ito.",
   "Dashboard_GameTelemetryFooter": "I-on ang telemetry output sa bawat game at ituro ito sa device at port na ito. Ang F1, ang mga Codemasters game at EA SPORTS WRC ay gumagamit ng 20777 maliban kung babaguhin, ang Project CARS 2 at Automobilista 2 ay laging gumagamit ng 5606, at ang plugin ni MrHokss para sa mga truck simulator ay gumagamit ng 49001. Ibinibigay ng Assetto Corsa at ACC ang data nila sa pamamagitan ng memory ng PC kung saan tumatakbo ang mga ito, at hindi iyon mababasa ng device na ito.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kinokopya ang bawat packet sa port na ito sa device na ito, para patuloy itong matanggap ng ibang program doon. Walang ifo-forward kapag 0.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kinokopya ang bawat packet sa port na ito sa PC na nagpapadala nito, para patuloy itong matanggap ng ibang program doon. Walang ifo-forward kapag 0.",
   "Extras_StatusHint_MotionServer": "Sa emulator, magdagdag ng motion source sa 127.0.0.1 at sa port na ito.",
   "Extras_Overlays_OutputNote": "Lumalabas ang mga overlay sa display na nakakonekta sa device na ito, sa ibabaw ng mga pahina ng PadForge at ng larawan mula sa PC. Gumuguhit ang RivaTuner Statistics Server sa loob ng laro sa PC, kaya hindi ito output dito.",
   "Box_Overlays_NoDisplay": "Wala sa display ang PadForge ngayon, kaya walang overlay na lumalabas.",

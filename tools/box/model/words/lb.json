@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Souguer de luessten Niveau brauch m\u00e9i, dofir wielt PadForge de luessten.",
   "Extras_StatusHint_GameTelemetry": "Schalt d'Telemetrie-Ausgab am Spill un a riicht se op d\u00ebsen Apparat an d\u00ebse Port.",
   "Dashboard_GameTelemetryFooter": "Schalt den Telemetrie-Output an all Spill un a riicht en op d\u00ebsen Apparat an d\u00ebse Port. F1, d'Codemasters-Spiller an EA SPORTS WRC benotzen 20777, wann et net ge\u00e4nnert g\u00ebtt, Project CARS 2 an Automobilista 2 benotzen \u00ebmmer 5606, an de Plugin vu MrHokss fir d'Camionssimulatoren benotzt 49001. Assetto Corsa an ACC ginn hir Daten iwwer de Sp\u00e4icher vum PC weider, op deem se lafen, an d\u00ebsen Apparat kann dee Sp\u00e4icher net liesen.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kop\u00e9iert all Paket op d\u00ebse Port op d\u00ebsem Apparat, sou datt en anere Programm do se weider kritt. 0 leet n\u00e4ischt weider.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kop\u00e9iert all Paket op d\u00ebse Port op dem PC, deen et sch\u00e9ckt, sou datt en anere Programm do et weider kritt. 0 leet n\u00e4ischt weider.",
   "Extras_StatusHint_MotionServer": "Setzt an engem Emulator eng Beweegungsquell mat der Adress 127.0.0.1 an d\u00ebsem Port derb\u00e4i.",
   "Extras_Overlays_OutputNote": "D'Overlays ginn um Bildschierm ugewisen, deen un d\u00ebsem Apparat ugeschloss ass, iwwer de S\u00e4ite vu PadForge an iwwer dem Bild vun engem PC. RivaTuner Statistics Server zeechent an engem Spill op engem PC an ass dofir hei net als Ausgab disponibel.",
   "Box_Overlays_NoDisplay": "PadForge ass elo op kengem Bildschierm, dofir g\u00ebtt keen Overlay ugewisen.",

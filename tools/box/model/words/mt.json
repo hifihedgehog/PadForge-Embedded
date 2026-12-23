@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Anki l-iktar livell bil-mod jie\u0127u aktar, g\u0127alhekk jag\u0127\u017cel l-iktar bil-mod.",
   "Extras_StatusHint_GameTelemetry": "Ixg\u0127el l-output tat-telemetrija fil-log\u0127ba u ag\u0127\u017cel dan l-apparat u dan il-port.",
   "Dashboard_GameTelemetryFooter": "Ixg\u0127el l-output tat-telemetrija f'kull log\u0127ba u idderi\u0121ih lejn dan l-apparat u l-port. F1, il-log\u0127ob ta' Codemasters u EA SPORTS WRC ju\u017caw 20777 sakemm ma jinbidilx, Project CARS 2 u Automobilista 2 dejjem ju\u017caw 5606, u l-plugin ta' MrHokss g\u0127as-simulaturi tat-trakkijiet ju\u017ca 49001. Assetto Corsa u ACC jag\u0127tu d-data tag\u0127hom permezz tal-memorja fuq il-PC li ja\u0127dmu fuqu, u dan l-apparat ma jistax jaqra dik il-memorja.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Jikkopja kull pakkett lejn dan il-port fuq dan l-apparat, biex programm ie\u0127or hemmhekk ikompli jir\u010bevih. 0 ma jibg\u0127at xejn.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Jikkopja kull pakkett lejn dan il-port fuq il-PC li jibag\u0127tu, biex programm ie\u0127or hemmhekk ikompli jir\u010bevih. 0 ma jibg\u0127at xejn.",
   "Extras_StatusHint_MotionServer": "F'emulatur, \u017cid sors tal-moviment f'127.0.0.1 u dan il-port.",
   "Extras_Overlays_OutputNote": "L-overlays jidhru fuq l-iskrin imqabbad ma' dan l-apparat, fuq il-pa\u0121ni ta' PadForge u fuq l-istampa ta' PC. RivaTuner Statistics Server jpin\u0121ihom \u0121ewwa log\u0127ba fuq PC, g\u0127alhekk hawn mhuwiex output.",
   "Box_Overlays_NoDisplay": "PadForge mhuwiex fuq skrin b\u0127alissa, g\u0127alhekk ma jidher l-ebda overlay.",

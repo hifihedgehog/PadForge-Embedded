@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Ata niveau ya malembe koleka ezwaka mingi koleka, yango wana eponaka oyo ya malembe koleka.",
   "Extras_StatusHint_GameTelemetry": "Fungola bobimisi ya t\u00e9l\u00e9m\u00e9trie na lisano mpe tinda yango na appareil oyo mpe na port oyo.",
   "Dashboard_GameTelemetryFooter": "Pelisa sortie ya t\u00e9l\u00e9m\u00e9trie na lisano moko na moko mpe tinda yango na appareil oyo mpe port oyo. F1, masano ya Codemasters mpe EA SPORTS WRC esalelaka 20777 soki obongoli te, Project CARS 2 mpe Automobilista 2 esalelaka 5606 ntango nyonso, mpe plugin ya MrHokss mpo na ba simulateur ya kamio esalelaka 49001. Assetto Corsa mpe ACC epesaka ba donn\u00e9es na yango na nzela ya m\u00e9moire ya PC oyo ezali kotambola na yango, oyo appareil oyo ekoki kotanga te.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ezali kotinda paquet nyonso na port oyo na appareil oyo, mpo programme mosusu kuna ekoba kozwa yango. 0 etindaka eloko te.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ezali kotinda paquet nyonso na port oyo na PC oyo etindaka yango, mpo logiciel mosusu kuna ekoba kozwa yango. 0 etindaka eloko te.",
   "Extras_StatusHint_MotionServer": "Na \u00e9mulateur moko, bakisa source ya mouvement na 127.0.0.1 mpe port oyo.",
   "Extras_Overlays_OutputNote": "Ba overlay emonanaka na \u00e9cran oyo ekangani na appareil oyo, likolo ya ba lokasa ya PadForge mpe likolo ya elili oyo euti na PC. RivaTuner Statistics Server elakisaka ba overlay kati na lisano na PC, yango wana ezali sortie te awa.",
   "Box_Overlays_NoDisplay": "PadForge ezali na \u00e9cran te sikoyo, yango wana overlay moko te emonanaka.",

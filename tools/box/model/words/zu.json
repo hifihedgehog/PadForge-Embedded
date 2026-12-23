@@ -11,7 +11,7 @@
   "Settings_PollingPickAtStart": "I-PadForge ikala isikhathi sokudlula kwayo lapho injini iqala.",
   "Settings_PollingPickNoneFits": "Ngisho nezinga elihamba kancane kakhulu lithatha okwengeziwe, ngakho ikhetha elihamba kancane kakhulu.",
   "Extras_StatusHint_GameTelemetry": "Vula ukukhipha kwe-telemetry emdlalweni bese ukuqondisa kule divayisi nakule mbobo.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ikopisha iphakethe ngalinye kule mbobo kule divayisi, ukuze olunye uhlelo olulapho luqhubeke lulithola. Uma kungu-0, akukho okudluliselwayo.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ikopisha iphakethe ngalinye kule mbobo ku-PC elithumelayo, ukuze olunye uhlelo olulapho luqhubeke lulithola. Uma kungu-0, akukho okudluliselwayo.",
   "Extras_StatusHint_MotionServer": "Ku-emulator, engeza umthombo wokunyakaza ku-127.0.0.1 nakule mbobo.",
   "Extras_Overlays_OutputNote": "Ama-overlay abonakala esikrinini esixhunywe kule divayisi, phezu kwamakhasi e-PadForge naphezu kwesithombe esivela ku-PC. I-RivaTuner Statistics Server idweba ngaphakathi komdlalo oku-PC, ngakho ayiyona indawo yokubonisa lapha.",
   "Box_Overlays_NoDisplay": "I-PadForge ayikho esikrinini njengamanje, ngakho ayikho i-overlay ebonakalayo.",

@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "M\u00e9smu n\u00edvel m\u00e1s lentu ta toma m\u00e1s, pur isu e ta skodje m\u00e1s lentu.",
   "Extras_StatusHint_GameTelemetry": "Liga sa\u00edda di telemetria na jogu i manda-l pa es dispozitivu i pa es porta.",
   "Dashboard_GameTelemetryFooter": "Liga sa\u00edda di telemetria na kada jogu i aponta-l pa es dispozitivu i es porta. F1, jogus di Codemasters i EA SPORTS WRC ta uza 20777 si bu ka muda-l, Project CARS 2 i Automobilista 2 ta uza s\u00e9npri 5606, i plugin di MrHokss pa simulador di kamion ta uza 49001. Assetto Corsa i ACC ta da ses dadus atravez di mem\u00f3ria di PC undi es ta roda, i es dispozitivu ka pode l\u00e9-l.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ta kopia tudu pakoti pa es porta na es dispozitivu, pa otu programa la kontinua ta risebe-l. 0 ka ta manda nada.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ta kopia tudu pakoti pa es porta na PC ki ta manda-l, pa otu programa la kontinua ta risebe-l. 0 ka ta manda nada.",
   "Extras_StatusHint_MotionServer": "Na un emulador, djunta un fonti di muvimentu na 127.0.0.1 ku es porta.",
   "Extras_Overlays_OutputNote": "Sobreposison ta parse na ekran konektadu na es dispozitivu, riba di p\u00e1jinas di PadForge i riba di imajen di un PC. RivaTuner Statistics Server ta dizenha dentu di un jogu na un PC, pur isu el ka e un saida li.",
   "Box_Overlays_NoDisplay": "PadForge ka sta na nenhun ekran gosi, pur isu nenhun sobreposison ka ta parse.",

@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Selbst die langsamste Stufe beansprucht mehr, daher w\u00e4hlt PadForge die langsamste.",
   "Extras_StatusHint_GameTelemetry": "Telemetrieausgabe im Spiel aktivieren und auf dieses Ger\u00e4t und diesen Port richten.",
   "Dashboard_GameTelemetryFooter": "Telemetrieausgabe in jedem Spiel einschalten und auf dieses Ger\u00e4t und diesen Port richten. F1, die Codemasters-Spiele und EA SPORTS WRC verwenden standardm\u00e4\u00dfig 20777, Project CARS 2 und Automobilista 2 immer 5606, und das Plugin von MrHokss f\u00fcr die Truck-Simulatoren 49001. Assetto Corsa und ACC stellen ihre Daten im Speicher des PCs bereit, auf dem sie laufen, und diesen Speicher kann dieses Ger\u00e4t nicht lesen.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopiert jedes Paket an diesen Port auf diesem Ger\u00e4t, damit es ein anderes Programm dort weiter empf\u00e4ngt. 0 leitet nichts weiter.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopiert jedes Paket an diesen Port auf dem PC, der es sendet, damit es ein anderes Programm dort weiter empf\u00e4ngt. 0 leitet nichts weiter.",
   "Extras_StatusHint_MotionServer": "In einem Emulator eine Bewegungsquelle mit der Adresse 127.0.0.1 und diesem Port hinzuf\u00fcgen.",
   "Extras_Overlays_OutputNote": "Die Overlays erscheinen auf der Anzeige, die mit diesem Ger\u00e4t verbunden ist, \u00fcber den Seiten von PadForge und \u00fcber dem Bild eines PCs. RivaTuner Statistics Server zeichnet in einem Spiel auf einem PC und steht hier daher nicht als Ausgabe zur Verf\u00fcgung.",
   "Box_Overlays_NoDisplay": "PadForge ist gerade auf keiner Anzeige zu sehen, daher erscheint kein Overlay.",

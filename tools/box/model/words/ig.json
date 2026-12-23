@@ -7,7 +7,7 @@
   "Settings_PollingPickNow": "H\u1ecdr\u1ecd ugbu a",
   "Settings_PollingPickAtStart": "PadForge na-at\u1ee5 oge okirikiri ya mgbe engine malitere.",
   "Extras_StatusHint_GameTelemetry": "Gbanye mbup\u1ee5 telemetry n'egwuregwu ah\u1ee5 ma t\u1ee5ghar\u1ecba ya gaa na ngwa\u1ecdr\u1ee5 a na port a.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Na-eziga packet \u1ecd b\u1ee5la na port a na ngwa\u1ecdr\u1ee5 a, ka mmemme \u1ecdz\u1ecd d\u1ecb ebe ah\u1ee5 nwee ike \u1ecbnata ya. 0 anagh\u1ecb eziga ihe \u1ecd b\u1ee5la.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Na-eziga packet \u1ecd b\u1ee5la na port a na PC na-eziga ya, ka mmemme \u1ecdz\u1ecd d\u1ecb ebe ah\u1ee5 nwee ike \u1ecbnata ya. 0 anagh\u1ecb eziga ihe \u1ecd b\u1ee5la.",
   "Extras_StatusHint_MotionServer": "N'ime emulator, tinye motion source na 127.0.0.1 na port a.",
   "Extras_Overlays_OutputNote": "Overlay na-egosi na ihuenyo ejik\u1ecdr\u1ecd na ngwa\u1ecdr\u1ee5 a, n'elu peeji PadForge na n'elu foto si na PC. RivaTuner Statistics Server na-ese n'ime egwuregwu d\u1ecb na PC, ya mere \u1ecd b\u1ee5gh\u1ecb ebe overlay na-egosi ebe a.",
   "Box_Overlays_NoDisplay": "PadForge an\u1ecdgh\u1ecb na ihuenyo ugbu a, ya mere \u1ecd d\u1ecbgh\u1ecb overlay na-egosi.",

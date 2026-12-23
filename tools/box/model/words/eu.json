@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Maila motelenak ere gehiago hartzen du, beraz motelena hautatzen du.",
   "Extras_StatusHint_GameTelemetry": "Aktibatu telemetria-irteera jokoan eta zuzendu gailu honetara eta ataka honetara.",
   "Dashboard_GameTelemetryFooter": "Aktibatu telemetriaren irteera joko bakoitzean eta zuzendu gailu eta ataka honetara. F1, Codemasters jokoek eta EA SPORTS WRC jokoek 20777 erabiltzen dute aldatzen ez bada, Project CARS 2 eta Automobilista 2 jokoek beti 5606 erabiltzen dute, eta MrHokss-en kamioi-simulagailuetarako plugin-ak 49001 erabiltzen du. Assetto Corsa-k eta ACC jokoak beren datuak ematen dituzte exekutatzen diren PCko memoriaren bidez, eta gailu honek ezin du memoria hori irakurri.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Pakete bakoitza gailu honetako ataka honetara kopiatzen du, bertako beste programa batek jasotzen jarrai dezan. 0 jartzen bada, ez da ezer birbidaltzen.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Pakete bakoitza bidaltzen duen PCko ataka honetara kopiatzen du, bertako beste programa batek jasotzen jarrai dezan. 0 jartzen bada, ez da ezer birbidaltzen.",
   "Extras_StatusHint_MotionServer": "Emuladore batean, gehitu mugimendu-iturri bat 127.0.0.1 helbidean eta ataka honetan.",
   "Extras_Overlays_OutputNote": "Gainjartzeak gailu honetara konektatutako pantailan agertzen dira, PadForge-ren orrien eta PC baten irudiaren gainean. RivaTuner Statistics Server-ek PC bateko joko baten barruan marrazten du, beraz hemen ez da irteera bat.",
   "Box_Overlays_NoDisplay": "PadForge ez dago orain inongo pantailatan, beraz ez da gainjartzerik agertzen.",

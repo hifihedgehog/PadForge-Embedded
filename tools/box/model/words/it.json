@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Anche il livello pi\u00f9 lento richiede di pi\u00f9, quindi PadForge sceglie il pi\u00f9 lento.",
   "Extras_StatusHint_GameTelemetry": "Attiva l'output di telemetria nel gioco e puntalo a questo dispositivo e a questa porta.",
   "Dashboard_GameTelemetryFooter": "Attiva l'output della telemetria in ogni gioco e puntalo a questo dispositivo e a questa porta. F1, i giochi Codemasters ed EA SPORTS WRC usano 20777 se non cambiato, Project CARS 2 e Automobilista 2 usano sempre 5606 e il plugin di MrHokss per i simulatori di camion usa 49001. Assetto Corsa e ACC forniscono i loro dati tramite la memoria del PC su cui sono in esecuzione, una memoria che questo dispositivo non pu\u00f2 leggere.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia ogni pacchetto su questa porta di questo dispositivo, cos\u00ec un altro programma in esecuzione su di esso continua a riceverlo. Con 0 non viene inoltrato nulla.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia ogni pacchetto su questa porta del PC che lo invia, cos\u00ec un altro programma in esecuzione su di esso continua a riceverlo. Con 0 non viene inoltrato nulla.",
   "Extras_StatusHint_MotionServer": "In un emulatore, aggiungi una sorgente di movimento a 127.0.0.1 e a questa porta.",
   "Extras_Overlays_OutputNote": "Le sovrapposizioni compaiono sul monitor collegato a questo dispositivo, sopra le pagine di PadForge e sopra l'immagine di un PC. RivaTuner Statistics Server disegna dentro un gioco su un PC, quindi qui non \u00e8 un'uscita.",
   "Box_Overlays_NoDisplay": "PadForge ora non \u00e8 su nessun monitor, quindi non compare nessuna sovrapposizione.",

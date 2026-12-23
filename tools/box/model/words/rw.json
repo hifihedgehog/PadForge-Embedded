@@ -6,7 +6,7 @@
   "Settings_PollingPickedAgainOther_Format": "Byongeye gutoranywa: {0}.",
   "Settings_PollingNoPick": "Nta rwego rwatoranyijwe.",
   "Extras_StatusHint_GameTelemetry": "Fungura isohoka rya telemetry mu mukino maze uryerekeze kuri iki gikoresho n'iyi port.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Yohereza buri paketi kuri iyi port kuri iki gikoresho, kugira ngo indi porogaramu iri aho ikomeze kuyakira. 0 nta cyo yohereza.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Yohereza buri paketi kuri iyi port kuri PC iyohereza, kugira ngo indi porogaramu iri aho ikomeze kuyakira. 0 nta cyo yohereza.",
   "Extras_StatusHint_MotionServer": "Muri emulator, ongeramo inkomoko y'imigendere kuri 127.0.0.1 n'iyi port.",
   "Extras_Overlays_OutputNote": "Overlay zigaragara kuri ecran icometse kuri iki gikoresho, hejuru y'impapuro za PadForge no hejuru y'ishusho iva kuri PC. RivaTuner Statistics Server ishushanya imbere mu mukino uri kuri PC, bityo hano overlay ntizigaragara muri yo.",
   "Box_Overlays_NoDisplay": "PadForge ntiri kuri ecran ubu, bityo nta overlay igaragara.",

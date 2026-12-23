@@ -9,7 +9,7 @@
   "Settings_PollingPickAtStart": "I-PadForge ilinganisa ixesha lemijikelo yayo xa injini iqala.",
   "Settings_PollingPickNoneFits": "Kwanelona nqanaba licothayo lithatha ngaphezulu, ngoko ikhetha elona licothayo.",
   "Extras_StatusHint_GameTelemetry": "Vula ukuphuma kwe-telemetry emdlalweni uze uyalathise kwesi sixhobo nakweli zibuko.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ikopa ipakethi nganye iyise kweli zibuko kwesi sixhobo, ukuze enye inkqubo ekuso iqhubeke iyifumana. Ngo-0 akukho nto idluliselwayo.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ikopa ipakethi nganye iyise kweli zibuko kwi-PC eyithumelayo, ukuze enye inkqubo ekuyo iqhubeke iyifumana. Ngo-0 akukho nto idluliselwayo.",
   "Extras_StatusHint_MotionServer": "Kwi-emulator, yongeza umthombo wentshukumo ku-127.0.0.1 nakweli zibuko.",
   "Extras_Overlays_OutputNote": "Ii-overlay zibonakala kwisikrini esiqhagamshelwe kwesi sixhobo, phezu kwamaphepha e-PadForge naphezu komfanekiso ovela kwi-PC. I-RivaTuner Statistics Server izoba ngaphakathi emdlalweni okwi-PC, ngoko ayisosiphumo apha.",
   "Box_Overlays_NoDisplay": "I-PadForge ayikho kwisikrini ngoku, ngoko akukho overlay ibonakalayo.",

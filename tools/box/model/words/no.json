@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Selv det tregeste niv\u00e5et tar mer, s\u00e5 PadForge velger det tregeste.",
   "Extras_StatusHint_GameTelemetry": "Sl\u00e5 p\u00e5 telemetriutdata i spillet og pek det mot denne enheten og porten.",
   "Dashboard_GameTelemetryFooter": "Sl\u00e5 p\u00e5 telemetriutdata i hvert spill og pek det mot denne enheten og porten. F1, Codemasters-spillene og EA SPORTS WRC bruker 20777 hvis det ikke er endret, Project CARS 2 og Automobilista 2 bruker alltid 5606, og tillegget fra MrHokss for lastebilsimulatorene bruker 49001. Assetto Corsa og ACC leverer dataene sine gjennom minnet p\u00e5 PC-en de kj\u00f8rer p\u00e5, og det minnet kan denne enheten ikke lese.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopierer hver pakke til denne porten p\u00e5 denne enheten, slik at et annet program der fortsatt mottar den. 0 videresender ingenting.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopierer hver pakke til denne porten p\u00e5 PC-en som sender den, slik at et annet program der fortsatt mottar den. 0 videresender ingenting.",
   "Extras_StatusHint_MotionServer": "Legg til en bevegelseskilde i en emulator, med adressen 127.0.0.1 og denne porten.",
   "Extras_Overlays_OutputNote": "Overleggene vises p\u00e5 skjermen som er koblet til denne enheten, over sidene til PadForge og over bildet fra en PC. RivaTuner Statistics Server tegner inne i et spill p\u00e5 en PC, s\u00e5 det kan ikke velges som utdata her.",
   "Box_Overlays_NoDisplay": "PadForge vises ikke p\u00e5 noen skjerm n\u00e5, s\u00e5 ingen overlegg vises.",

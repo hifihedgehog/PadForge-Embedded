@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Bahkan level paling lambat memakai lebih banyak, jadi PadForge memilih yang paling lambat.",
   "Extras_StatusHint_GameTelemetry": "Aktifkan keluaran telemetri di game dan arahkan ke perangkat dan port ini.",
   "Dashboard_GameTelemetryFooter": "Aktifkan keluaran telemetri di setiap game dan arahkan ke perangkat dan port ini. F1, game Codemasters, dan EA SPORTS WRC memakai 20777 kecuali diubah, Project CARS 2 dan Automobilista 2 selalu memakai 5606, dan plugin MrHokss untuk simulator truk memakai 49001. Assetto Corsa dan ACC memberikan datanya melalui memori di PC tempat keduanya berjalan, yang tidak dapat dibaca oleh perangkat ini.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Menyalin setiap paket ke port ini di perangkat ini, sehingga program lain di sana tetap menerimanya. 0 berarti tidak meneruskan apa pun.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Menyalin setiap paket ke port ini di PC yang mengirimnya, sehingga program lain di sana tetap menerimanya. 0 berarti tidak meneruskan apa pun.",
   "Extras_StatusHint_MotionServer": "Di emulator, tambahkan sumber gerak pada 127.0.0.1 dan port ini.",
   "Extras_Overlays_OutputNote": "Overlay tampil di layar yang tersambung ke perangkat ini, di atas halaman PadForge dan di atas gambar dari PC. RivaTuner Statistics Server menggambar di dalam game pada PC, jadi program itu tidak tersedia sebagai keluaran di sini.",
   "Box_Overlays_NoDisplay": "PadForge sedang tidak tampil di layar mana pun, jadi tidak ada overlay yang tampil.",

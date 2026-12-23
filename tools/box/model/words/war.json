@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Bisan an pinakahinay nga lebel nagkukuha hin sobra, salit an pinakahinay an ginpipili.",
   "Extras_StatusHint_GameTelemetry": "Buhata an telemetry output ha dula ngan itudlo ini ha ini nga device ngan port.",
   "Dashboard_GameTelemetryFooter": "Bukasa an telemetry output ha kada dula ngan itudlo ini ngadto hini nga device ngan port. Ginagamit han F1, han mga dula han Codemasters ngan han EA SPORTS WRC an 20777 kun diri bag-uhon, permi ginagamit han Project CARS 2 ngan Automobilista 2 an 5606, ngan ginagamit han plugin ni MrHokss para ha mga truck simulator an 49001. Ginhahatag han Assetto Corsa ngan ACC an ira data pinaagi han memory han PC diin hira nadalagan, ngan diri ito mababasa hini nga device.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ginkokopya an kada packet ngadto hini nga port hini nga device, para padayon nga makakarawat hito an iba nga programa didto. Waray ginpapasa an 0.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ginkokopya an kada packet ngadto hini nga port han PC nga nagpapadara hini, para padayon nga makakarawat hito an iba nga programa didto. Waray ginpapasa an 0.",
   "Extras_StatusHint_MotionServer": "Ha emulator, idugang an motion source ha 127.0.0.1 ngan ini nga port.",
   "Extras_Overlays_OutputNote": "Makikita an mga overlay ha display nga konektado hini nga device, ibabaw han mga pahina han PadForge ngan han litrato tikang ha PC. An RivaTuner Statistics Server nagdidrowing ha sulod han dula ha PC, salit diri ini output dinhi.",
   "Box_Overlays_NoDisplay": "Waray ha display an PadForge yana, salit waray overlay nga makikita.",

@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Mae hyd yn oed y lefel arafaf yn cymryd mwy, felly mae'n dewis yr arafaf.",
   "Extras_StatusHint_GameTelemetry": "Trowch allbwn telemetreg ymlaen yn y g\u00eam a'i bwyntio at y ddyfais hon a'r porth hwn.",
   "Dashboard_GameTelemetryFooter": "Trowch allbwn telemetreg ymlaen ym mhob g\u00eam a'i anelu at y ddyfais hon a'r porth hwn. Mae F1, gemau Codemasters ac EA SPORTS WRC yn defnyddio 20777 oni chaiff ei newid, mae Project CARS 2 ac Automobilista 2 bob amser yn defnyddio 5606, ac mae ategyn MrHokss ar gyfer yr efelychwyr tryciau yn defnyddio 49001. Mae Assetto Corsa ac ACC yn rhoi eu data drwy gof y PC y maent yn rhedeg arno, ac ni all y ddyfais hon ddarllen y cof hwnnw.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Yn cop\u00efo pob pecyn i'r porth hwn ar y ddyfais hon, fel bod rhaglen arall yno'n dal i'w dderbyn. Mae 0 yn anfon dim ymlaen.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Yn cop\u00efo pob pecyn i'r porth hwn ar y PC sy'n ei anfon, fel bod rhaglen arall yno'n dal i'w dderbyn. Mae 0 yn anfon dim ymlaen.",
   "Extras_StatusHint_MotionServer": "Mewn efelychydd, ychwanegwch ffynhonnell symudiad yn 127.0.0.1 a'r porth hwn.",
   "Extras_Overlays_OutputNote": "Mae'r troshaenau yn dangos ar yr arddangosfa sydd wedi'i chysylltu \u00e2'r ddyfais hon, dros dudalennau PadForge a thros lun PC. Mae RivaTuner Statistics Server yn tynnu'r troshaenau y tu mewn i g\u00eam ar PC, felly nid yw'n allbwn yma.",
   "Box_Overlays_NoDisplay": "Nid yw PadForge ar arddangosfa ar hyn o bryd, felly nid oes troshaen yn dangos.",

@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Maski an pinakahinay na lebel mas dakul an kinukua, kaya an pinakahinay an pinipili kaini.",
   "Extras_StatusHint_GameTelemetry": "Buksan an telemetry output sa game asin itudok ini sa device na ini asin sa port na ini.",
   "Dashboard_GameTelemetryFooter": "Bukasan an telemetry output sa kada game asin ipaturo iyan sa device asin port na ini. An F1, an mga game kan Codemasters asin EA SPORTS WRC naggagamit kan 20777 kun dai binago, an Project CARS 2 asin Automobilista 2 pirmeng naggagamit kan 5606, asin an plugin ni MrHokss para sa mga truck simulator naggagamit kan 49001. Itinatao kan Assetto Corsa asin ACC an data ninda paagi sa memory kan PC kun saen sinda nagdadalagan, asin dai iyan mababasa kan device na ini.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kinokopya an kada packet sa port na ini sa device na ini, tanganing padagos na makaresibi an ibang programa duman. Mayong ipinapasa an 0.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kinokopya an kada packet sa port na ini sa PC na nagpapadara kaini, tanganing padagos na makaresibi an ibang programa duman. Mayong ipinapasa an 0.",
   "Extras_StatusHint_MotionServer": "Sa sarong emulator, magdugang nin motion source sa 127.0.0.1 asin sa port na ini.",
   "Extras_Overlays_OutputNote": "Nahihiling an mga overlay sa display na nakakonektar sa device na ini, sa ibabaw kan mga pahina kan PadForge asin kan litrato hale sa PC. Nagguguhit an RivaTuner Statistics Server sa laog kan game sa PC, kaya bako ining output digdi.",
   "Box_Overlays_NoDisplay": "Mayo sa display an PadForge ngunyan, kaya mayong overlay na nahihiling.",

@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Bisan ang pinakamahinay nga level nagakuha sang sobra, gani ginapili sini ang pinakamahinay.",
   "Extras_StatusHint_GameTelemetry": "I-on ang telemetry output sa game kag itudlo ini sa sini nga device kag port.",
   "Dashboard_GameTelemetryFooter": "I-on ang telemetry output sa kada dula kag itudlo ini sa sini nga device kag port. Ang F1, ang mga dula sang Codemasters kag EA SPORTS WRC nagagamit sang 20777 kon wala ginbag-o, ang Project CARS 2 kag Automobilista 2 pirme nagagamit sang 5606, kag ang plugin ni MrHokss para sa mga truck simulator nagagamit sang 49001. Ang Assetto Corsa kag ACC nagahatag sang ila data paagi sa memory sang PC kon diin sila nagadalagan, kag indi ina mabasa sang sini nga device.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ginakopya ang kada packet sa sini nga port sa sini nga device, para padayon nga makabaton sini ang iban nga programa didto. Ang 0 wala sing ginapasa.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Ginakopya ang kada packet sa sini nga port sa PC nga nagapadala sini, para padayon nga makabaton sini ang iban nga programa didto. Ang 0 wala sing ginapasa.",
   "Extras_StatusHint_MotionServer": "Sa emulator, magdugang sang motion source sa 127.0.0.1 kag sini nga port.",
   "Extras_Overlays_OutputNote": "Makita ang mga overlay sa display nga naka-connect sa sini nga device, sa ibabaw sang mga pahina sang PadForge kag sang litrato halin sa PC. Nagadrowing ang RivaTuner Statistics Server sa sulod sang game sa PC, gani indi ini output diri.",
   "Box_Overlays_NoDisplay": "Wala sa display ang PadForge subong, gani wala sing overlay nga makita.",

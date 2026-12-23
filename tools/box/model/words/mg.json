@@ -13,7 +13,7 @@
   "Settings_PollingPickNoneFits": "Na ny ambaratonga miadana indrindra aza mandany bebe kokoa, ka ny miadana indrindra no fidiany.",
   "Extras_StatusHint_GameTelemetry": "Alefaso ao amin'ny lalao ny fandefasana t\u00e9l\u00e9m\u00e9trie ary tondroy amin'ity fitaovana ity sy ity port ity.",
   "Dashboard_GameTelemetryFooter": "Alefaso ny output t\u00e9l\u00e9m\u00e9trie isaky ny lalao ary tondroy any amin'ity fitaovana sy port ity izy. Ny F1, ny lalao Codemasters ary EA SPORTS WRC dia mampiasa 20777 raha tsy ovaina, ny Project CARS 2 sy Automobilista 2 dia mampiasa 5606 foana, ary ny plugin an'ny MrHokss ho an'ny simulateur kamiao dia mampiasa 49001. Ny Assetto Corsa sy ACC dia manome ny angonany amin'ny alalan'ny fahatsiarovan'ny PC andehanany, izay tsy azon'ity fitaovana ity vakina.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Mandika ny paketa rehetra mankany amin'ity port ity amin'ity fitaovana ity, mba hahafahan'ny programa hafa ao mbola mandray azy. Tsy mandefa na inona na inona ny 0.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Mandika ny paketa rehetra mankany amin'ity port ity amin'ny PC mandefa azy, mba hahafahan'ny programa hafa ao mbola mandray azy. Tsy mandefa na inona na inona ny 0.",
   "Extras_StatusHint_MotionServer": "Ao amin'ny \u00e9mulateur iray, ampio loharano fihetsiketsehana ao amin'ny 127.0.0.1 sy ity port ity.",
   "Extras_Overlays_OutputNote": "Miseho eo amin'ny efijery mifandray amin'ity fitaovana ity ny overlay, eo ambonin'ny pejin'ny PadForge sy ny sary avy amin'ny PC. Ao anatin'ny lalao amin'ny PC no manoratra ny RivaTuner Statistics Server, ka tsy anisan'ny fivoahana eto izy.",
   "Box_Overlays_NoDisplay": "Tsy eo amin'ny efijery ny PadForge izao, ka tsy misy overlay miseho.",

@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Selfs die stadigste vlak neem meer, so PadForge kies die stadigste.",
   "Extras_StatusHint_GameTelemetry": "Skakel telemetrie-uitvoer in die speletjie aan en rig dit na hierdie toestel en poort.",
   "Dashboard_GameTelemetryFooter": "Skakel telemetrie-uitvoer in elke speletjie aan en rig dit na hierdie toestel en poort. F1, die Codemasters-speletjies en EA SPORTS WRC gebruik 20777 tensy dit verander is, Project CARS 2 en Automobilista 2 gebruik altyd 5606, en MrHokss se inprop vir die vragmotorsimulators gebruik 49001. Assetto Corsa en ACC gee hul data deur geheue op die rekenaar waarop hulle loop, en hierdie toestel kan dit nie lees nie.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopieer elke pakkie na hierdie poort op hierdie toestel, sodat 'n ander program dit steeds daar ontvang. 0 stuur niks aan nie.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopieer elke pakkie na hierdie poort op die rekenaar wat dit stuur, sodat 'n ander program dit steeds daar ontvang. 0 stuur niks aan nie.",
   "Extras_StatusHint_MotionServer": "Voeg in 'n emulator 'n bewegingsbron by op 127.0.0.1 en hierdie poort.",
   "Extras_Overlays_OutputNote": "Die overlays wys op die skerm wat aan hierdie toestel gekoppel is, oor PadForge se bladsye en oor 'n rekenaar se beeld. RivaTuner Statistics Server teken binne-in 'n speletjie op 'n rekenaar, so dit is nie hier as uitvoer beskikbaar nie.",
   "Box_Overlays_NoDisplay": "PadForge is nou nie op 'n skerm nie, so geen overlay wys nie.",

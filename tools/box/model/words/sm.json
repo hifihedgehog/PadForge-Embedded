@@ -12,7 +12,7 @@
   "Settings_PollingPickAtStart": "E fua e PadForge le taimi o ana ta\u02bbamilosaga pe a amata le enisini.",
   "Settings_PollingPickNoneFits": "E o\u02bbo lava i le tulaga aupito gesegese e tele atu lona fa\u02bbaaog\u0101, o lea e filifilia ai le aupito gesegese.",
   "Extras_StatusHint_GameTelemetry": "Fa\u02bbaola le telemetry output i le ta\u02bbaloga ma fa\u02bbasino atu i lenei masini ma le port.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopi packet uma i lenei port i lenei masini, ina ia maua pea e se isi polokalame iina. O le 0 e le auina atu se mea.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopi packet uma i lenei port i le PC e auina mai ai, ina ia maua pea e se isi polokalame iina. O le 0 e le auina atu se mea.",
   "Extras_Overlays_OutputNote": "E fa\u02bbaali overlay i le lau o lo\u02bbo feso\u02bbota\u02bbi i lenei masini, i luga a\u02bbe o itulau a PadForge ma le ata mai se PC. E tusi RivaTuner Statistics Server i totonu o se ta\u02bbaloga i se PC, o lea e l\u0113 o se mea e alu i ai iinei.",
   "Box_Overlays_NoDisplay": "E l\u0113 o i se lau PadForge i le taimi nei, o lea e leai ai se overlay e fa\u02bbaali.",
   "Extras_WebController_Step1": "Tu\u02bbu le telefoni i le feso\u02bbota\u02bbiga lava e tasi ma lenei masini.",

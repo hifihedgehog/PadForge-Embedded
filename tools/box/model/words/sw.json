@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Hata kiwango cha polepole zaidi huchukua zaidi, kwa hiyo PadForge huchagua cha polepole zaidi.",
   "Extras_StatusHint_GameTelemetry": "Washa towe la telemetria kwenye mchezo na uelekeze kwenye kifaa hiki na mlango huu.",
   "Dashboard_GameTelemetryFooter": "Washa utoaji wa telemetria katika kila mchezo na uuelekeze kwenye kifaa hiki na mlango huu. F1, michezo ya Codemasters na EA SPORTS WRC hutumia 20777 isipobadilishwa, Project CARS 2 na Automobilista 2 hutumia 5606 kila wakati, na programu-jalizi ya MrHokss ya michezo ya malori hutumia 49001. Assetto Corsa na ACC hutoa data yao kupitia kumbukumbu ya PC ambako michezo hiyo inaendeshwa, ambayo kifaa hiki hakiwezi kuisoma.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Hunakili kila pakiti hadi mlango huu kwenye kifaa hiki, ili programu nyingine iliyo humo iendelee kuipokea. 0 haielekezi chochote.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Hunakili kila pakiti hadi mlango huu kwenye PC inayoituma, ili programu nyingine iliyo humo iendelee kuipokea. 0 haielekezi chochote.",
   "Extras_StatusHint_MotionServer": "Kwenye emulator, ongeza chanzo cha mwendo kwenye 127.0.0.1 na mlango huu.",
   "Extras_Overlays_OutputNote": "Overlay huonekana kwenye skrini iliyounganishwa na kifaa hiki, juu ya kurasa za PadForge na juu ya picha kutoka kwenye PC. RivaTuner Statistics Server huchora ndani ya mchezo kwenye PC, kwa hiyo si pato hapa.",
   "Box_Overlays_NoDisplay": "PadForge haipo kwenye skrini kwa sasa, kwa hiyo hakuna overlay inayoonekana.",

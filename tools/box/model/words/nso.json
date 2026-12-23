@@ -8,7 +8,7 @@
   "Settings_PollingPickNow": "Kgetha bjale",
   "Extras_StatusHint_GameTelemetry": "Bula go romela telemetry ka papading gomme o e lebi\u0161e go sediri\u0161wa se le port ye.",
   "Dashboard_GameTelemetryFooter": "Bula t\u0161welet\u0161o ya telemetry ka papading ye nngwe le ye nngwe gomme o e lebi\u0161e go sediri\u0161wa se le port ye. F1, dipapadi t\u0161a Codemasters le EA SPORTS WRC di \u0161omi\u0161a 20777 ge e se ya feto\u0161wa, Project CARS 2 le Automobilista 2 di dula di \u0161omi\u0161a 5606, gomme plagini ya MrHokss bakeng sa di-simulator t\u0161a dilori e \u0161omi\u0161a 49001. Assetto Corsa le ACC di fa tshedimo\u0161o ya t\u0161ona ka memori ya PC yeo di \u0161omago go yona, gomme sediri\u0161wa se ga se kgone go bala memori yeo.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopi\u0161a pakete ye nngwe le ye nngwe go port ye go sediri\u0161wa se, gore lenaneo le lengwe moo le t\u0161wele pele go e amogela. 0 ga e feti\u0161et\u0161e selo.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopi\u0161a pakete ye nngwe le ye nngwe go port ye go PC ye e e romelago, gore lenaneo le lengwe moo le t\u0161wele pele go e amogela. 0 ga e feti\u0161et\u0161e selo.",
   "Extras_Overlays_OutputNote": "Di-overlay di bonagala sekirining seo se kgokagant\u0161wego le sediri\u0161wa se, godimo ga matlakala a PadForge le godimo ga seswant\u0161ho seo se t\u0161wago go PC. RivaTuner Statistics Server e thala ka gare ga papadi go PC, ka gona ga se t\u0161welet\u0161o mo.",
   "Box_Overlays_NoDisplay": "PadForge ga e gona sekirining ga bjale, ka gona ga go overlay yeo e bonagalago.",
   "Extras_WebController_Step1": "Bea founu go neteweke ye tee le sediri\u0161wa se.",

@@ -10,7 +10,7 @@
   "Settings_PollingPickNoneFits": "Maski lewel i isi tru i kisim moa, olsem na em i makim lewel i isi tru.",
   "Extras_StatusHint_GameTelemetry": "Onim telemetry autput insait long gem na salim long dispela masin na pot.",
   "Dashboard_GameTelemetryFooter": "Onim telemetri output long olgeta gem na makim dispela masin na pot. F1, ol gem bilong Codemasters na EA SPORTS WRC i yusim 20777 sapos yu no senisim, Project CARS 2 na Automobilista 2 i yusim 5606 oltaim, na plugin bilong MrHokss bilong ol trak simulator i yusim 49001. Assetto Corsa na ACC i givim data bilong tupela long memori bilong PC we tupela i ran long en, na dispela masin i no inap ritim dispela memori.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "I kopim olgeta paket i go long dispela pot long dispela masin, olsem na narapela program i stap long en i kisim yet. 0 i no salim wanpela samting.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "I kopim olgeta paket i go long dispela pot long PC i salim, olsem na narapela program i stap long en i kisim yet. 0 i no salim wanpela samting.",
   "Extras_StatusHint_MotionServer": "Long emulator, putim wanpela motion source long 127.0.0.1 na dispela pot.",
   "Extras_Overlays_OutputNote": "Ol overlay i kamap long skrin i konek long dispela masin, antap long ol pes bilong PadForge na antap long piksa bilong wanpela PC. RivaTuner Statistics Server i droim ol overlay insait long gem long PC, olsem na hia em i no wanpela ples bilong soim.",
   "Box_Overlays_NoDisplay": "PadForge i no stap long wanpela skrin nau, olsem na i no gat overlay i kamap.",

@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "\u017de najpo\u010dasnej\u0161a raven zahteva ve\u010d, zato izbere najpo\u010dasnej\u0161o.",
   "Extras_StatusHint_GameTelemetry": "V igri vklopite izhod telemetrije in ga usmerite na to napravo in vrata.",
   "Dashboard_GameTelemetryFooter": "V vsaki igri vklopite izhod telemetrije in ga usmerite na to napravo in vrata. F1, igre Codemasters in EA SPORTS WRC privzeto uporabljajo 20777, Project CARS 2 in Automobilista 2 vedno uporabljata 5606, vti\u010dnik MrHokss za simulatorje tovornjakov pa 49001. Assetto Corsa in ACC svoje podatke dajeta prek pomnilnika ra\u010dunalnika, na katerem te\u010deta, tega pomnilnika pa ta naprava ne more brati.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Vsak paket kopira na ta vrata na tej napravi, tako da ga drug program na njej \u0161e naprej prejema. Z 0 se ne posreduje ni\u010d.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Vsak paket kopira na ta vrata na ra\u010dunalniku, ki ga po\u0161ilja, tako da ga drug program na njem \u0161e naprej prejema. Z 0 se ne posreduje ni\u010d.",
   "Extras_StatusHint_MotionServer": "V emulatorju dodajte vir gibanja z naslovom 127.0.0.1 in temi vrati.",
   "Extras_Overlays_OutputNote": "Prekrivni prikazi so vidni na zaslonu, povezanem s to napravo, nad stranmi programa PadForge in nad sliko z ra\u010dunalnika. RivaTuner Statistics Server izrisuje znotraj igre v ra\u010dunalniku, zato ga tukaj ni med izhodi.",
   "Box_Overlays_NoDisplay": "PadForge zdaj ni prikazan na zaslonu te naprave, zato ni viden noben prekrivni prikaz.",

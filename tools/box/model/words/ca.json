@@ -14,7 +14,7 @@
   "Settings_PollingPickNoneFits": "Fins i tot el nivell m\u00e9s lent consumeix m\u00e9s, aix\u00ed que tria el m\u00e9s lent.",
   "Extras_StatusHint_GameTelemetry": "Activa la sortida de telemetria al joc i apunta-la a aquest dispositiu i port.",
   "Dashboard_GameTelemetryFooter": "Activa la sortida de telemetria a cada joc i apunta-la a aquest dispositiu i port. F1, els jocs de Codemasters i EA SPORTS WRC usen el 20777 si no es canvia, Project CARS 2 i Automobilista 2 sempre usen el 5606, i el connector de MrHokss per als simuladors de camions usa el 49001. Assetto Corsa i ACC donen les seves dades a trav\u00e9s de la mem\u00f2ria del PC on s'executen, una mem\u00f2ria que aquest dispositiu no pot llegir.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia cada paquet en aquest port d'aquest dispositiu, de manera que un altre programa que s'hi executi continu\u00ef rebent-lo. Amb 0 no es reenvia res.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia cada paquet en aquest port del PC que l'envia, de manera que un altre programa que s'hi executi continu\u00ef rebent-lo. Amb 0 no es reenvia res.",
   "Extras_StatusHint_MotionServer": "En un emulador, afegeix una font de moviment a 127.0.0.1 i aquest port.",
   "Extras_Overlays_OutputNote": "Les superposicions es mostren a la pantalla connectada a aquest dispositiu, sobre les p\u00e0gines de PadForge i sobre la imatge d'un PC. RivaTuner Statistics Server dibuixa dins d'un joc en un PC, aix\u00ed que aqu\u00ed no \u00e9s una sortida.",
   "Box_Overlays_NoDisplay": "PadForge ara no \u00e9s a cap pantalla, aix\u00ed que no es mostra cap superposici\u00f3.",

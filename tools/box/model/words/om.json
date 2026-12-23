@@ -7,7 +7,7 @@
   "Settings_PollingNoPick": "Sadarkaan tokkollee hin filatamne.",
   "Settings_PollingPickNow": "Amma filadhu",
   "Extras_StatusHint_GameTelemetry": "Tapha keessatti bahiinsa telemeetirii bansiisii gara meeshaa fi poortii kanaatti qajeelchi.",
-  "Dashboard_GameTelemetryForwardPort_Tooltip": "Paakeetii hunda gara poortii kanaatti meeshaa kana irratti kooppii godha, akka sagantaan biraa achi jiru fudhachuu itti fufuuf. 0 homaa hin dabarsu.",
+  "Dashboard_GameTelemetryForwardPort_Tooltip": "Paakeetii hunda gara poortii kanaatti PC isa ergu irratti kooppii godha, akka sagantaan biraa achi jiru fudhachuu itti fufuuf. 0 homaa hin dabarsu.",
   "Extras_Overlays_OutputNote": "Oovarleeyiiwwan iskiriinii meeshaa kana wajjin wal qunname irratti, fuulota PadForge fi suuraa PC irraa dhufu gubbaatti mul'atu. RivaTuner Statistics Server tapha PC irra jiru keessatti agarsiisa, kanaaf asitti bahaa miti.",
   "Box_Overlays_NoDisplay": "PadForge amma iskiriinii irra hin jiru, kanaaf oovarleeyiin hin mul'atu.",
   "Extras_WebController_Step1": "Bilbilicha networkii meeshaan kun irra jiru irratti kaa'i.",
