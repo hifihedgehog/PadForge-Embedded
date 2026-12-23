@@ -464,7 +464,7 @@ static void key(int fd, int code, int value)
 }
 
 enum { KEYS = 1, REL = 2, HIRES = 4, ABSOLUTE = 8, LEDS = 16, STICK = 32, NOBUTTONS = 64, REMOTEKEYS = 128, GAMEPAD = 256,
-       BELL = 512 };
+       BELL = 512, MEDIAKEYS = 1024 };
 
 static int make_device(const char *name, int caps)
 {
@@ -489,6 +489,11 @@ static int make_device(const char *name, int caps)
         static const int remote[] = { KEY_ENTER, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT };
         for (unsigned i = 0; i < sizeof remote / sizeof remote[0]; i++)
             ioctl(fd, UI_SET_KEYBIT, remote[i]);
+    }
+    if (caps & MEDIAKEYS) {
+        static const int media[] = { KEY_MUTE, KEY_VOLUMEDOWN, KEY_VOLUMEUP, KEY_PLAYPAUSE };
+        for (unsigned i = 0; i < sizeof media / sizeof media[0]; i++)
+            ioctl(fd, UI_SET_KEYBIT, media[i]);
     }
     if (caps & STICK)
         ioctl(fd, UI_SET_PROPBIT, INPUT_PROP_POINTING_STICK);
@@ -1189,6 +1194,49 @@ static void the_list(int keyboard, int mouse)
     expect_list("a pointer that says places", "P65535,32768 B1:1 ");
     destroy_device(fd);
     expect_list("a device that goes lets go of what it holds", "B0:1 D ");
+    /* Most keyboards have their media keys on a node of their own. Raw Input
+       and the hooks do not see it, and it is not grabbed. */
+    pthread_mutex_lock(&call_lock);
+    int calls = call_count;
+    pthread_mutex_unlock(&call_lock);
+    pthread_mutex_lock(&log_lock);
+    int records = rec_count;
+    pthread_mutex_unlock(&log_lock);
+    uint32_t listed = 0, still = 0;
+    GetRawInputDeviceList(NULL, &listed, sizeof(RAWINPUTDEVICELIST));
+    fd = make_device("shimtest keyboard Consumer Control", MEDIAKEYS);
+    expect_list("a node of media keys comes", "D ");
+    key(fd, KEY_VOLUMEUP, 1);
+    key(fd, KEY_VOLUMEUP, 2);
+    key(fd, KEY_VOLUMEUP, 0);
+    key(fd, KEY_PLAYPAUSE, 1);
+    key(fd, KEY_PLAYPAUSE, 0);
+    expect_list("its keys", "K1:af:130 K3:af:130 K0:af:130 K1:b3:122 K0:b3:122 ");
+    GetRawInputDeviceList(NULL, &still, sizeof(RAWINPUTDEVICELIST));
+    pthread_mutex_lock(&call_lock);
+    calls = call_count - calls;
+    pthread_mutex_unlock(&call_lock);
+    pthread_mutex_lock(&log_lock);
+    records = rec_count - records;
+    pthread_mutex_unlock(&log_lock);
+    check(!calls && !records && still == listed, "nobody else sees that node", calls + records, 0);
+    key(fd, KEY_MUTE, 1);
+    destroy_device(fd);
+    expect_list("a key of it is down as it goes", "K1:ad:120 K0:ad:120 D ");
+    fd = make_device("shimtest second hook mouse", REL | MEDIAKEYS);
+    key(fd, KEY_MUTE, 1);
+    key(fd, KEY_MUTE, 0);
+    destroy_device(fd);
+    expect_list("a mouse with such keys", "D K1:ad:120 K0:ad:120 D ");
+    fd = make_device("shimtest pad", GAMEPAD | MEDIAKEYS);
+    key(fd, KEY_MUTE, 1);
+    key(fd, KEY_MUTE, 0);
+    destroy_device(fd);
+    fd = make_device("shimtest remote", STICK | REL | NOBUTTONS | REMOTEKEYS);
+    key(fd, KEY_ENTER, 1);
+    key(fd, KEY_ENTER, 0);
+    destroy_device(fd);
+    expect_list("a controller's keys and a remote control's are not a keyboard's", "");
     key(keyboard, KEY_A, 1);
     expect_list("a key is down", "K1:41:1e ");
     winshim_input_listen(0);

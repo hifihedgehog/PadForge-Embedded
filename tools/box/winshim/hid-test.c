@@ -1563,6 +1563,24 @@ static void finger(struct node *d, int slot, int id, int x, int y)
     }
 }
 
+/* The wheel's units in the list for the program itself, and in how many
+   entries. Empties the list, whose reader would wait for one. */
+static int list_wheel(int *turns)
+{
+    int units = 0;
+    *turns = 0;
+    pthread_mutex_lock(&told_lock);
+    for (; told_count; told_count--) {
+        if (told[told_first].step == INPUT_WHEEL) {
+            units += told[told_first].y;
+            ++*turns;
+        }
+        told_first = (told_first + 1) % INPUT_ROOM;
+    }
+    pthread_mutex_unlock(&told_lock);
+    return units;
+}
+
 /* A touchpad's pointer, from the kernel's events: a pad of 101 by 57 mm at
    12 units to a millimeter, with no device behind it. */
 static void pointer_part(void)
@@ -1615,10 +1633,38 @@ static void pointer_part(void)
     feed(d, EV_KEY, BTN_LEFT, 0);
     feed(d, EV_SYN, SYN_REPORT, 0);
     check(next_mouse(200, &dx, &dy, &device) == 8, "pointer: and let go");
+    winshim_input_listen(1);
     finger(d, 0, 1, 336, 200);
     finger(d, 1, 2, 512, 252);
     feed(d, EV_SYN, SYN_REPORT, 0);
     check(next_mouse(50, &dx, &dy, &device) == -1, "pointer: two fingers that slide send nothing");
+    int turns = 0, wheel = list_wheel(&turns);
+    check(wheel == 12 && turns == 1, "list: a slide of 1 mm toward the user turns the wheel by 12 (%d in %d)", wheel, turns);
+    finger(d, 0, 1, 340, 199);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    wheel = list_wheel(&turns);
+    check(!wheel && !turns, "list: half a unit away waits (%d in %d)", wheel, turns);
+    finger(d, 1, 2, 520, 245);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    wheel = list_wheel(&turns);
+    check(wheel == -4 && turns == 1, "list: and is not lost (%d in %d)", wheel, turns);
+    feed(d, EV_KEY, BTN_LEFT, 1);
+    finger(d, 0, 1, 340, 299);
+    finger(d, 1, 2, 520, 345);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    feed(d, EV_KEY, BTN_LEFT, 0);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    finger(d, 1, -1, 0, 0);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    finger(d, 0, 1, 340, 399);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    finger(d, 1, 9, 600, 100);
+    feed(d, EV_SYN, SYN_REPORT, 0);
+    wheel = list_wheel(&turns);
+    check(!wheel && !turns, "list: neither a press, one finger nor one that lands turns it (%d in %d)", wheel, turns);
+    winshim_input_listen(0);
+    while (next_mouse(50, &dx, &dy, &device) != -1) {
+    }
     finger(d, 0, -1, 0, 0);
     finger(d, 1, -1, 0, 0);
     feed(d, EV_SYN, SYN_REPORT, 0);

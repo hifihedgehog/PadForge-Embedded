@@ -2358,6 +2358,7 @@ struct node
     uint8_t told_buttons;  /* and its buttons, a bit for each entry of mouse_buttons */
     uint8_t clicks[16];    /* this frame's buttons: the entry, and 0x80 for a press */
     unsigned clicked;
+    int extra_keys;        /* keys for that list on a node that is no keyboard */
 };
 
 static pthread_mutex_t ui = PTHREAD_MUTEX_INITIALIZER;
@@ -6596,7 +6597,7 @@ static struct key_entry key_of(const struct node *d, unsigned code)
 static int key_event(struct node *d, unsigned code, int down, int again)
 {
     const struct key_entry key = key_of(d, code), *e = &key;
-    if (d->keyboard)
+    if (d->keyboard || d->extra_keys)
         tell_key(d, code, e, down, again);
     if (!d->keyboard || !e->vk)
         return 1;
@@ -7243,6 +7244,28 @@ static int joystick_bits(const unsigned long *key, const unsigned long *abs)
     return TEST_BIT(BTN_1, key) && TEST_BIT(ABS_X, abs) && TEST_BIT(ABS_Y, abs);
 }
 
+/* Whether a node that is no keyboard has keys of one. Most USB keyboards
+   have their media keys on a node of their own, for a consumer control
+   collection, and some mice have keys among their buttons. Raw Input and the
+   hooks leave such a node alone, and it is never grabbed. Only the list for
+   the program itself has its keys (struct box_input). The kernel marks a
+   remote control receiver as a pointing stick (classify), and it is no
+   keyboard's. */
+static int extra_keys(int fd)
+{
+    unsigned long props[LONGS(INPUT_PROP_CNT)], key[LONGS(KEY_CNT)];
+    memset(props, 0, sizeof props);
+    memset(key, 0, sizeof key);
+    ioctl(fd, EVIOCGPROP(sizeof props), props);
+    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof key), key);
+    if (TEST_BIT(INPUT_PROP_POINTING_STICK, props))
+        return 0;
+    for (unsigned code = 1; code < 256; code++)
+        if (TEST_BIT(code, key) && key_map[code].scan)
+            return 1;
+    return 0;
+}
+
 static int joystick_like(int fd)
 {
     unsigned long key[LONGS(KEY_CNT)], abs[LONGS(ABS_CNT)];
@@ -7326,7 +7349,8 @@ static int pad_wait(void);
 static void pad_ticks(void);
 
 /* Opens and lists an event node that is a keyboard or a mouse, or that is a
-   precision touchpad, which is read for its pointer alone. A node that
+   precision touchpad, which is read for its pointer alone, or that has a
+   keyboard's keys (extra_keys). A node that
    cannot be opened yet is tried again at its next IN_ATTRIB, as SDL waits
    for udev to set its permissions (SDL_sysjoystick.c 718-757). It is opened
    for writing as well when it can be, so the lights the console sets on its
@@ -7364,14 +7388,16 @@ static void add_node(const char *name)
     classify(fd, d);
     if (!d->keyboard && !d->mouse)
         d->pad = pad_of(fd, name);
-    if (!d->keyboard && !d->mouse && !d->pad) {
+    int plays = joystick_like(fd);
+    d->extra_keys = !d->keyboard && !d->pad && !plays && extra_keys(fd);
+    if (!d->keyboard && !d->mouse && !d->pad && !d->extra_keys) {
         close(fd);
         free(d);
         return;
     }
     d->fd = fd;
     d->mirror = d->asker = -1;
-    d->grabbable = !d->pad && !joystick_like(fd);
+    d->grabbable = (d->keyboard || d->mouse) && !plays;
     strcpy(d->name, name);
     struct input_id id;
     memset(&id, 0, sizeof id);
@@ -8528,9 +8554,10 @@ static void read_hid(uint64_t id)
    out for a touchpad it reads alone "as Windows' pointer gave them"
    (TouchpadPointer.cs, TouchpadMouse.cs and TouchpadMouseDevice.cs 14-22 in
    the Engine and the app), with Windows' default touchpad settings
-   (TouchpadMouse.cs 14-15). Two-finger scrolling sends nothing: Windows
-   gives it to windows as messages, and thirty scrolls brought no Raw Input
-   wheel event (TouchpadMouse.cs 69-75). */
+   (TouchpadMouse.cs 14-15). Two-finger scrolling brings no Raw Input:
+   Windows gives it to windows as messages, and thirty scrolls brought no Raw
+   Input wheel event (TouchpadMouse.cs 69-75). The list for the program itself
+   has it, in the units PadForge gives a touchpad it reads alone. */
 #define PAD_SLOTS 16
 #define PAD_LEFT 1
 #define PAD_RIGHT 2
@@ -8542,6 +8569,8 @@ static void read_hid(uint64_t id)
 #define PAD_TAP_MM 1.3
 #define PAD_DRAG_HOLD_MS 230
 #define PAD_CLICK_HOLD_MS 78
+/* TouchpadMouse.WheelUnitsPerMm. */
+#define PAD_WHEEL_PER_MM 12
 
 struct pad
 {
@@ -8557,6 +8586,7 @@ struct pad
     double units_x, units_y; /* touchpad units to a millimeter */
     double width, height;    /* millimeters */
     double rest_x, rest_y;   /* motion short of a whole count */
+    double rest_wheel;       /* and a turn short of a whole unit */
     int down, sent;          /* its own buttons, and the mouse's as last sent */
     /* The touch under way, from the first finger down to the last one up. */
     int touching, pressed, moved, dragging, fingers;
@@ -8733,7 +8763,7 @@ static void pad_send(struct node *d, int buttons)
 static void pad_frame(struct node *d, int64_t now)
 {
     struct pad *p = d->pad;
-    int fingers = 0, first = 0, second = 0, pressed = p->click_pad && (p->down & PAD_LEFT);
+    int fingers = 0, first = 0, second = 0, stayed = 0, pressed = p->click_pad && (p->down & PAD_LEFT);
     double dx = 0, dy = 0;
     for (int i = PAD_SLOTS - 1; i >= 0; i--)
         if (p->touch[i].id >= 0) {
@@ -8755,6 +8785,7 @@ static void pad_frame(struct node *d, int64_t now)
                 p->moved = 1;
             dx += (double)p->touch[i].x - p->touch[i].last_x;
             dy += (double)p->touch[i].y - p->touch[i].last_y;
+            stayed++;
         } else {
             p->touch[i].start_x = p->touch[i].x;
             p->touch[i].start_y = p->touch[i].y;
@@ -8767,6 +8798,10 @@ static void pad_frame(struct node *d, int64_t now)
         p->rest_x += dx * (1000 / 25.4) / p->units_x;
         p->rest_y += dy * (1000 / 25.4) / p->units_y;
     }
+    /* Two fingers turn the wheel by their average motion, and toward the user
+       is up (TouchpadMouse.cs Frame, with Windows' default direction). */
+    if (!pressed && fingers == 2 && stayed == 2)
+        p->rest_wheel += dy / 2 * PAD_WHEEL_PER_MM / p->units_y;
     if (fingers > p->fingers)
         p->fingers = fingers;
     if (pressed && !p->press) {
@@ -8778,6 +8813,9 @@ static void pad_frame(struct node *d, int64_t now)
     if (!fingers && p->touching)
         pad_end(p, now);
     pad_send(d, pad_buttons(p, now));
+    int32_t wheel = whole_counts(&p->rest_wheel);
+    if (wheel)
+        tell(INPUT_WHEEL, 0, 0, 0, 0, wheel);
 }
 
 /* One event of a touchpad's node (Documentation/input/multi-touch-protocol.rst,
