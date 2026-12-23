@@ -98,21 +98,26 @@ internal sealed class TouchDesk
     // ----- the display's thread --------------------------------------------
 
     /// <summary>What is on the display now. What a finger held on an overlay is
-    /// let go when that is no longer to be seen.</summary>
+    /// let go when that is no longer to be seen. Without a display no finger is
+    /// for anything.</summary>
     internal void Stands(TouchStand stand)
     {
         lock (_gate)
         {
             bool gone = _stand.Over && !stand.Over;
             _stand = stand;
-            if (!gone) return;
+            if (!gone && !Dark) return;
             foreach (var (number, finger) in _fingers)
             {
                 if (finger.To == Goes.Target) finger.Target.Lose(number);
-                if (finger.To != Goes.Page) finger.To = Goes.Nowhere;
+                else if (finger.To == Goes.Page && Dark) Tell(TouchStep.Lost, new TouchPoint(number, finger.X, finger.Y, false, 0));
+                if (finger.To != Goes.Page || Dark) finger.To = Goes.Nowhere;
             }
         }
     }
+
+    /// <summary>There is no display, though its panel may be there.</summary>
+    private bool Dark => _stand.Plane.Width == 0;
 
     /// <summary>The next thing a finger did on a page.</summary>
     internal bool TryTake(out TouchPress press) => _page.TryDequeue(out press);
@@ -137,7 +142,7 @@ internal sealed class TouchDesk
             if (n.Step == TouchStep.Down)
             {
                 var target = _stand.Over ? _targets.FirstOrDefault(t => t.Takes(x, y)) : null;
-                var goes = target != null ? Goes.Target : n.Palm ? Goes.Nowhere : _stand.Over ? Goes.Free : Goes.Page;
+                var goes = target != null ? Goes.Target : n.Palm || Dark ? Goes.Nowhere : _stand.Over ? Goes.Free : Goes.Page;
                 _fingers[n.Finger] = new Finger { To = goes, Target = target, X = x, Y = y, Since = _clock() };
                 target?.Down(p);
                 if (goes == Goes.Page) Tell(n.Step, p);

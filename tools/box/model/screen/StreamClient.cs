@@ -299,7 +299,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         while (desk.TryTake(out var press))
         {
             // On a black display a finger lights it and does nothing more.
-            if (_on == null || press.Step == TouchStep.Down && _light.Press(both: true, others: false, now)) continue;
+            if (press.Step == TouchStep.Down && (_on == null || _light.Press(both: true, others: false, now))) continue;
             _touch.Take(press, _page, _painter, Facts(), now);
         }
     }
