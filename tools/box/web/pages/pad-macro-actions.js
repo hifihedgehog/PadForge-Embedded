@@ -1879,19 +1879,19 @@
             build: function (src, a) {
                 var row = line();
                 row.appendChild(label(SW.MacroAction_Type_ShowTouchControllerPad));
-                row.appendChild(fixedCombo(src, a, "TouchControllerPadStepIndex", [
+                row.appendChild(tag(fixedCombo(src, a, "TouchControllerPadStepIndex", [
                     { text: SW.MacroAction_ShowTouchControllerPad_Named },
                     { text: SW.MacroAction_ShowTouchControllerPad_Next },
                     { text: SW.MacroAction_ShowTouchControllerPad_Previous }
-                ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ShowTouchControllerPad }));
-                var name = row.appendChild(K.editCombo(src, a, "TouchControllerPadName", {
+                ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ShowTouchControllerPad }), 15020));
+                var name = row.appendChild(tag(K.editCombo(src, a, "TouchControllerPadName", {
                     items: function () { return a.TouchControllerPadChoices; },
                     watch: [a, "TouchControllerPadChoices"],
                     minWidth: 200, label: SW.MacroAction_ShowTouchControllerPad_Named, cls: "macro-actions-profile-name"
-                }));
+                }), 15026));
                 src.reread(a, "TouchControllerPadChoices");
                 showWhile(src, a, "ShowsTouchControllerPadName", name);
-                row.appendChild(settingReset(src, a, "TouchControllerPadStep", SW.MacroAction_Type_ShowTouchControllerPad));
+                row.appendChild(settingReset(src, a, "TouchControllerPadStep", SW.MacroAction_Type_ShowTouchControllerPad, 15030));
                 return row;
             }
         },

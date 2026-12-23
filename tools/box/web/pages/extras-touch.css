@@ -120,12 +120,13 @@
     margin-inline: 4px 10px;
     font-size: 13px;
 }
-.arr-tools .text-box {
+.arr-view .arr-tools .text-box {
     width: 170px;
     min-height: 34px;
-    margin: 0;
+    padding: 0 12px;
+    border-radius: 6px;
 }
-.arr-tools .text-box.arr-label {
+.arr-view .arr-tools .text-box.arr-label {
     width: 130px;
 }
 .arr-tools .arr-end {
