@@ -43,7 +43,7 @@
     gap: 10px 16px;
     padding: 10px 0;
 }
-#page-extras .ex-to-pad.ex-rule {
+#page-extras .ex-to-pad + .ex-to-pad {
     border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
 /* The well 196 by 124 with corners 6 on the field's fill, the picture in it
@@ -65,9 +65,6 @@
     width: 192px;
     height: 120px;
     object-fit: contain;
-}
-#page-extras .ex-to-well > img[hidden] {
-    display: none;
 }
 #page-extras .ex-to-who {
     flex: 1 1 200px;
