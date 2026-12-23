@@ -1,0 +1,916 @@
+// CoreCheck --client: the thread of the box's own display
+// (model/screen/StreamClient.cs), with the link behind it (LinkPlay.cs) and the
+// file it keeps (ScreenSettings.cs).
+//
+// The PC is a second end of Remote Link in this program. It sends made-up
+// pictures and a tone over the loopback address. The display, the controllers,
+// the sound card and the rest of the box have stand-ins. The clock the pages go
+// by can be set ahead, so that ten minutes pass at once.
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using BoxModel;
+using Concentus;
+using Concentus.Enums;
+using PadForge.Common.Input.OnScreenKeyboard;
+using PadForge.Engine.Menus;
+using PadForge.Engine.RemoteLink;
+using PadForge.Engine.RemotePlay.Link;
+using PadForge.Engine.RemotePlay.Media;
+
+static class ClientCheck
+{
+    /// <summary>What comes within this time counts as come.</summary>
+    const double Soon = 5;
+
+    static readonly ScreenDisplay s_tv = new() { Socket = "HDMI-1", Name = "TV", Width = 1920, Height = 1080, MilliHertz = 60000, CanvasWidth = 1920, CanvasHeight = 1080, Turn = 1 };
+
+    static int s_failed;
+    static long s_ahead;
+
+    static void Is(string what, string got, string wanted)
+    {
+        if (got != wanted) s_failed++;
+        Console.WriteLine((got == wanted ? "ok   " : "FAIL ") + what + (got == wanted ? "" : $"\n       is     {got}\n       wanted {wanted}"));
+    }
+
+    static void Is(string what, bool holds) => Is(what, holds ? "so" : "not so", "so");
+
+    static bool Until(Func<bool> so, double seconds = Soon)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!so())
+        {
+            if (clock.Elapsed.TotalSeconds > seconds) return false;
+            Thread.Sleep(5);
+        }
+        return true;
+    }
+
+    /// <summary>Waits for something to become as it should be.</summary>
+    static void Comes(string what, Func<string> got, string wanted)
+    {
+        Until(() => got() == wanted);
+        Is(what, got(), wanted);
+    }
+
+    static void Comes(string what, Func<bool> so) => Is(what, Until(so));
+
+    /// <summary>Looks for a while whether something stays as it is.</summary>
+    static void Stays(string what, Func<bool> so) => Is(what, !Until(() => !so(), 0.4));
+
+    // ----- the stand-ins ---------------------------------------------------
+
+    /// <summary>A display. Its thread turns the source as the real one does and
+    /// takes each picture at once.</summary>
+    sealed class Screen : IScreen
+    {
+        readonly object _gate = new();
+        IScreenSource _source;
+        bool _began, _needsKey;
+        volatile bool _stop;
+        volatile ScreenDisplay _on;
+        byte[] _pixels;
+
+        internal volatile bool Runs, Closed, Stalls, IsGone, Throws;
+        internal volatile int Pictures, Draws;
+        internal int Wakes;
+        /// <summary>The most microseconds between a picture's time and now, to
+        /// either side.</summary>
+        internal long Furthest;
+        internal ScreenRect Shown;
+
+        public ScreenDisplay Display => _on;
+        public event Action Changed;
+        public event Action<IScreenSource> Began;
+
+        public void Start()
+        {
+            Runs = true;
+            new Thread(Run) { IsBackground = true, Name = "display" }.Start();
+        }
+
+        void Run()
+        {
+            while (!_stop)
+            {
+                lock (_gate) Turn();
+                Thread.Sleep(5);
+            }
+        }
+
+        void Turn()
+        {
+            if (_source is not { } source) return;
+            source.Tick();
+            while (!Stalls && source.TryTake(out var unit))
+            {
+                using var owner = unit.Owner;
+                if (_needsKey && !unit.IsKeyFrame)
+                {
+                    source.NeedKeyFrame();
+                    continue;
+                }
+                _needsKey = false;
+                Pictures++;
+                Furthest = Math.Max(Furthest, Math.Abs(BoxScreen.Micros() - unit.Arrived));
+                if (_on == null || _began) continue;
+                _began = true;
+                Began?.Invoke(source);
+            }
+        }
+
+        public void Wake() => Interlocked.Increment(ref Wakes);
+
+        internal int Listeners => Changed.GetInvocationList().Length;
+
+        public void Show(IScreenSource source)
+        {
+            lock (_gate) (_source, _began, _needsKey) = (source, false, true);
+        }
+
+        /// <summary>The source that is shown.</summary>
+        internal IScreenSource Source { get { lock (_gate) return _source; } }
+
+        internal void Plug(ScreenDisplay on)
+        {
+            _pixels = on == null ? null : new byte[on.CanvasWidth * on.CanvasHeight * 4];
+            Shown = default;
+            _on = on;
+            Changed?.Invoke();
+        }
+
+        public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown)
+        {
+            if (Throws)
+            {
+                Throws = false;
+                throw new InvalidOperationException("a made-up fault");
+            }
+            Draws++;
+            if (on != _on || _pixels is not { } mine) return false;
+            for (int y = changed.Y; y < changed.Y + changed.Height; y++)
+                Marshal.Copy(pixels + y * stride + changed.X * 4, mine, (y * on.CanvasWidth + changed.X) * 4, changed.Width * 4);
+            if (IsGone) return false;
+            Shown = shown;
+            return true;
+        }
+
+        /// <summary>Whether a page stands on the display just as it looks when
+        /// nothing else was there before.</summary>
+        internal bool Has(ScreenPage page)
+        {
+            using var alone = new ScreenPainter(_on.CanvasWidth, _on.CanvasHeight);
+            var (_, shown) = alone.Paint(page, 0);
+            if (Shown != shown) return false;
+            var row = new byte[shown.Width * 4];
+            for (int y = shown.Y; y < shown.Y + shown.Height; y++)
+            {
+                Marshal.Copy(alone.Pixels + y * alone.Stride + shown.X * 4, row, 0, row.Length);
+                if (!row.AsSpan().SequenceEqual(_pixels.AsSpan((y * _on.CanvasWidth + shown.X) * 4, row.Length))) return false;
+            }
+            return true;
+        }
+
+        public ScreenNumbers Numbers() => new(Pictures, 0, 0, 0, 0, 0);
+
+        public void Dispose()
+        {
+            _stop = true;
+            Closed = true;
+        }
+    }
+
+    sealed class Pads : IScreenPads
+    {
+        readonly ConcurrentQueue<PadKey> _keys = new();
+        int _glance;
+        internal volatile bool Held, Closed;
+        internal volatile int Settled;
+        internal Action Pressed;
+        public OskFamily Labels => OskFamily.Xbox;
+        public int Count() => 2;
+        public void Hold() => Held = true;
+        public void LetGo() => Held = false;
+        public void Settle() => Settled++;
+        public bool TryTake(out PadKey key)
+        {
+            key = default;
+            return Held && _keys.TryDequeue(out key);
+        }
+        public PadGlance Glance() => (PadGlance)Interlocked.Exchange(ref _glance, 0);
+        public void Dispose() => Closed = true;
+
+        /// <summary>Presses, one after the other, for a screen that has the
+        /// controllers.</summary>
+        internal void Press(params PadKey[] keys)
+        {
+            foreach (var key in keys) _keys.Enqueue(key);
+            Pressed();
+        }
+
+        /// <summary>A press while others have them.</summary>
+        internal void Look(PadGlance what) => Interlocked.Exchange(ref _glance, (int)what);
+    }
+
+    sealed class Speaker : IScreenSpeaker
+    {
+        readonly object _gate = new();
+        IScreenSound _source;
+        ScreenDisplay _display;
+        internal volatile bool Closed;
+
+        public void Play(IScreenSound source, ScreenDisplay display) { lock (_gate) (_source, _display) = (source, display); }
+        public void Dispose() => Closed = true;
+
+        internal string Plays { get { lock (_gate) return _source == null ? "nothing" : "on " + _display?.Name; } }
+
+        /// <summary>Plays 10 ms, and says how loud they are.</summary>
+        internal float Take()
+        {
+            var samples = new float[960];
+            lock (_gate) _source?.Take(samples);
+            return samples.Max(Math.Abs);
+        }
+    }
+
+    /// <summary>A box with its display, and what it said.</summary>
+    sealed class Box : IStreamHost, IDisposable
+    {
+        internal readonly string Folder = Directory.CreateTempSubdirectory("client-check").FullName;
+        internal readonly ConcurrentQueue<string> Lines = new();
+        internal readonly Screen Screen = new();
+        internal readonly Pads Pads = new();
+        internal readonly Speaker Speaker = new();
+        internal readonly StreamClient Client;
+        internal volatile (string, string)[] Pcs = [];
+        internal volatile LinkServer Own;
+        internal volatile bool Cable, Motion, Browser, Engine = true;
+        internal volatile int Opened, Looks;
+
+        internal Box(ScreenKept kept = null, bool desktop = false)
+        {
+            if (kept != null) File.WriteAllText(FilePath, JsonSerializer.Serialize(kept));
+            Client = new StreamClient(this, new ScreenSettings(FilePath, desktop, Lines.Enqueue), Lines.Enqueue);
+        }
+
+        internal string FilePath => Path.Combine(Folder, "screen.json");
+        internal string FileSays => File.Exists(FilePath) ? File.ReadAllText(FilePath).ReplaceLineEndings("").Replace(" ", "") : "no file";
+
+        public IScreen NewScreen(ScreenWish wish) { Opened++; return Screen; }
+        public IScreenPads NewPads(Action pressed) { Pads.Pressed = pressed; return Pads; }
+        public IScreenSpeaker NewSpeaker() => Speaker;
+        public bool Decodes => true;
+        public LinkServer Link => Own;
+        public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
+        public bool EngineRuns => Engine;
+        public bool CableTaken => Cable;
+        public bool MotionIsRead => Motion;
+        public bool BrowserWatches => Browser;
+        public string Address => "http://box.local:8088";
+
+        internal string Shows => ClientCheck.Shows(Client.Page);
+
+        public void Dispose()
+        {
+            Client.Dispose();
+            Directory.Delete(Folder, true);
+        }
+    }
+
+    static string Shows(ScreenPage p) => p == null ? "no page" : p.Title + (p.Line.Length == 0 ? "" : " / " + p.Line)
+        + (p.Rows.Count == 0 ? "" : " (" + string.Join(", ", p.Rows.Select(r => (r.Id == p.Picked ? ">" : "") + r.Text
+            + (r.Kind == ScreenRowKind.Switch ? (r.On ? " on" : " off") : r.Value.Length > 0 ? " " + r.Value : "") + (r.Off ? " waits" : ""))) + ")");
+
+    /// <summary>The PC that is watched: what it hears, and what it
+    /// sends.</summary>
+    sealed class Pc
+    {
+        const int Rate = RtpOpus.SampleRate;
+        static readonly byte[] s_key = [0, 0, 0, 1, 0x67, 1, 2, 3, 0, 0, 0, 1, 0x68, 4, 0, 0, 0, 1, 0x65, .. Enumerable.Repeat((byte)7, 2500)];
+        static readonly byte[] s_other = [0, 0, 0, 1, 0x41, .. Enumerable.Repeat((byte)7, 2500)];
+
+        readonly BlockingCollection<string> _heard = new();
+        volatile LinkTalk _talk;
+        volatile string _ask;
+        internal volatile bool IsLoud, IsStill;
+        internal long LoudAt;
+        internal volatile int KeysWanted;
+
+        internal Pc(LinkServer end) => end.TalkOpened = talk =>
+        {
+            talk.MessageArrived = json =>
+            {
+                if (json.Contains("\"ask\"")) (_talk, _ask) = (talk, json);
+                _heard.Add(json);
+            };
+            talk.Closed = _ => { if (_talk == talk) _talk = null; };
+        };
+
+        /// <summary>The next message, with the numbers and the name that are
+        /// others each time written as N and BOX.</summary>
+        internal string Next()
+            => !_heard.TryTake(out string json, TimeSpan.FromSeconds(Soon)) ? "nothing"
+                : Regex.Replace(json, "\"slot\":\\d+", "\"slot\":N").Replace(JsonSerializer.Serialize(Environment.MachineName), "\"BOX\"");
+
+        internal bool HeardNothing => _heard.Count == 0;
+
+        internal void Say(string json) => _talk?.Say(json);
+        internal void End(string json) => _talk?.End(json);
+
+        /// <summary>Allows it, and sends pictures and sound until the talk is
+        /// over.</summary>
+        internal void Allow(string more = "")
+        {
+            var talk = _talk;
+            var stream = talk.OpenStream(LinkStreamWish.Read(JsonDocument.Parse(_ask).RootElement).Value.Slot);
+            var said = JsonNode.Parse("""{"type":"allowed","pc":"DESK","resume":"r1" """ + more + "}").AsObject();
+            said["stream"] = stream.Terms;
+            talk.Say(said.ToJsonString(), () => new Thread(() => Send(talk, stream)) { IsBackground = true, Name = "pc" }.Start());
+        }
+
+        void Send(LinkTalk talk, LinkStream stream)
+        {
+            bool wantsKey = true;
+            using var sender = new MediaSender(stream, stream.Plan, new RateControl(10_000_000, 10_000_000))
+            {
+                KeyFrameWanted = () => { Volatile.Write(ref wantsKey, true); KeysWanted++; },
+            };
+            stream.RtcpArrived = p => sender.OnRtcp(p);
+            sender.Start();
+            var encoder = OpusCodecFactory.CreateEncoder(Rate, 2, OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY);
+            var tone = new float[960];
+            var packet = new byte[1000];
+            var clock = Stopwatch.StartNew();
+            for (int n = 0; _talk == talk; n++)
+            {
+                bool loud = IsLoud;
+                for (int i = 0; i < 480; i++) tone[2 * i] = tone[2 * i + 1] = loud ? (float)(0.5 * Math.Sin(2 * Math.PI * 500 * i / Rate)) : 0;
+                if (loud && LoudAt == 0) Volatile.Write(ref LoudAt, MediaClock.Now);
+                sender.SendAudio(packet.AsMemory(0, encoder.Encode(tone, 480, packet, packet.Length)), MediaClock.Now);
+                if (n % 3 == 0 && !IsStill) sender.SendVideo(Interlocked.Exchange(ref wantsKey, false) ? s_key : s_other, MediaClock.Now);
+                int ahead = (int)((n + 1) * 10 - clock.ElapsedMilliseconds);
+                if (ahead > 0) Thread.Sleep(ahead);
+            }
+        }
+    }
+
+    // ----- the cases -------------------------------------------------------
+
+    static string s_pcId;
+
+    internal static async Task<int> Run()
+    {
+        long Now() => Environment.TickCount64 + Volatile.Read(ref s_ahead);
+        typeof(MenuClock).GetProperty("Source", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, (Func<long>)Now);
+
+        TheFile();
+        TheRoom();
+        NoDisplayWanted();
+
+        PeerIdentity own = PeerIdentity.Generate(), theirs = PeerIdentity.Generate();
+        LinkServer Make(PeerIdentity mine, PeerIdentity other)
+        {
+            var trust = new PeerTrustStore();
+            trust.Grant(other.PublicKey, "other", "2026-12-01T00:00:00Z", true, false);
+            return new LinkServer(mine, trust, _ => false, new byte[] { 1, 0, 1 });
+        }
+        s_pcId = theirs.FingerprintHex;
+        using var end = Make(own, theirs);
+        using var pcs = Make(theirs, own);
+        var pc = new Pc(pcs);
+        if (!PlayCheck.Start(end) || !PlayCheck.Start(pcs) || !await end.ConnectAsync("127.0.0.1", pcs.Port, Array.Empty<RemotePeerDeviceInfo>()))
+        {
+            Console.WriteLine("RESULT the two ends of Remote Link did not meet");
+            return 1;
+        }
+
+        using (var box = new Box())
+        {
+            box.Client.Start();
+            TheFirstPage(box, end);
+            TheQuestion(box, pc);
+            ThePicture(box, pc);
+            TheMenu(box, pc);
+            TheSound(box, pc);
+            TheDisplayGoes(box, pc);
+            TheEnds(box, pc);
+            TheDark(box, pc);
+            TheOthers(box, pc);
+            TheTroubles(box, pc);
+            TheLast(box, pc);
+        }
+        Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
+        return s_failed == 0 ? 0 : 1;
+    }
+
+    const string Playing = "{\"name\":\"BOX\",\"viewer\":\"display\",\"controllers\":true,\"view\":{\"quality\":\"balanced\",\"sound\":true,\"display\":\"\",\"pointer\":1},\"type\":\"ask\",\"stream\":{\"slot\":N,\"width\":1920,\"height\":1080,\"rate\":60}}";
+    const string Leaves = "{\"type\":\"leave\"}";
+    const string FirstPage = "PadForge / Play a paired PC on this display. (>Desk Connected)";
+    const string Hold = "Hold both for a second to use the controllers here";
+
+    static void TheFile()
+    {
+        var lines = new List<string>();
+        string folder = Directory.CreateTempSubdirectory("client-check").FullName, path = Path.Combine(folder, "screen.json");
+        try
+        {
+            var settings = new ScreenSettings(path, false, lines.Add);
+            Is("no file: the box uses its display", settings.On && settings.Kept == new ScreenKept() && lines.Count == 0);
+            Is("and picks the socket and the mode itself", settings.Wish == new ScreenWish());
+            Is("where a desktop is installed it does not", !new ScreenSettings(path, true, lines.Add).On);
+
+            settings.Keep(settings.Kept with { });
+            Is("nothing changed, so nothing is written", !Until(() => File.Exists(path), 0.2));
+            var kept = new ScreenKept { On = true, Socket = "HDMI-2", Width = 1280, Height = 720, MilliHertz = 50000, Left = 1, Top = 2, Right = 3, Bottom = 4, HadControllers = true, LastPc = "AB" };
+            settings.Keep(kept);
+            Comes("a change is written", () => File.Exists(path));
+            settings.Write();
+            var again = new ScreenSettings(path, true, lines.Add);
+            Is("and read again as it was", again.Kept == kept);
+            Is("the user's choice counts where a desktop is installed", again.On);
+            Is("the wish for the display", again.Wish == new ScreenWish { Socket = "HDMI-2", Width = 1280, Height = 720, MilliHertz = 50000, Left = 1, Top = 2, Right = 3, Bottom = 4 });
+            Is("no second file is left", Directory.GetFiles(folder).Length == 1);
+
+            File.WriteAllText(path, """{"On":false,"More":{"a":1}}""");
+            Is("a file of a later version, and a display that is not wanted", !new ScreenSettings(path, false, lines.Add).On && lines.Count == 0);
+            foreach (string broken in new[] { "", "{", """{"Width":"wide"}""", "null" })
+            {
+                File.WriteAllText(path, broken);
+                Is("a file that says \"" + broken + "\"", new ScreenSettings(path, false, lines.Add).Kept == new ScreenKept());
+            }
+            Is("each broken one is told once", lines.Count == 3 && lines.All(l => l.StartsWith("display: screen.json could not be read")));
+
+            lines.Clear();
+            var nowhere = new ScreenSettings(Path.Combine(folder, "none", "screen.json"), false, lines.Add);
+            nowhere.Keep(nowhere.Kept with { LastPc = "CD" });
+            nowhere.Write();
+            Is("a folder that is not there: told, and the choice still counts", nowhere.Kept.LastPc == "CD" && lines.Count > 0 && lines[0].StartsWith("display: screen.json could not be written"));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    /// <summary>What a PC is asked for on displays of different kinds.</summary>
+    static void TheRoom()
+    {
+        string For(int width, int height, int milliHertz)
+        {
+            var on = s_tv with { Width = width, Height = height, MilliHertz = milliHertz };
+            return FormattableString.Invariant($"{LinkPlay.Room(on)} {LinkPlay.Rate(on):0.###}");
+        }
+        Is("1080p at 60 Hz", For(1920, 1080, 60000), "(1920, 1080) 60");
+        Is("at 59.94", For(1920, 1080, 59940), "(1920, 1080) 59.94");
+        Is("at 50", For(1920, 1080, 50000), "(1920, 1080) 50");
+        Is("at 30", For(1920, 1080, 30000), "(1920, 1080) 30");
+        Is("at 75", For(1920, 1080, 75025), "(1920, 1080) 75.025");
+        Is("a fast one gets each picture twice", For(1920, 1080, 120000), "(1920, 1080) 60");
+        Is("at 144", For(1920, 1080, 144000), "(1920, 1080) 72");
+        Is("at 165", For(2560, 1440, 165000), "(1920, 1080) 55");
+        Is("2160p", For(3840, 2160, 60000), "(1920, 1080) 60");
+        Is("720p", For(1280, 720, 60000), "(1280, 720) 60");
+        Is("a small one", For(800, 480, 60000), "(800, 480) 60");
+        Is("none yet", LinkPlay.Room(null) == (1920, 1080) && LinkPlay.Rate(null) == 60);
+    }
+
+    static void NoDisplayWanted()
+    {
+        using (var box = new Box(new ScreenKept { On = false }))
+        {
+            box.Client.Start();
+            Stays("a display that is not wanted is not opened", () => box.Opened == 0);
+            var clock = Stopwatch.StartNew();
+            box.Client.Dispose();
+            Is("and the box stops at once", clock.ElapsedMilliseconds < 1000);
+        }
+        using (var box = new Box(desktop: true))
+        {
+            box.Client.Start();
+            Stays("and none that belongs to a desktop", () => box.Opened == 0);
+        }
+        using var never = new Box();
+        never.Client.Dispose();
+        Is("a box that never started its display stops all the same", never.Opened == 0);
+    }
+
+    static void TheFirstPage(Box box, LinkServer end)
+    {
+        Comes("the display is opened", () => box.Screen.Runs);
+        Stays("without a display nothing is drawn, and no controller is held", () => box.Screen.Draws == 0 && !box.Pads.Held && box.Client.Page == null && box.Speaker.Plays == "nothing");
+        Is("no stream has numbers", box.Client.Numbers() == null);
+        box.Pads.Look(PadGlance.Both);
+        box.Screen.Plug(null);
+        Stays("nor does anybody take a controller for it", () => box.FileSays == "no file");
+        box.Pads.Look(PadGlance.Nothing);
+
+        box.Screen.Plug(s_tv);
+        Comes("a display comes: the first page", () => box.Shows,
+            "PadForge / Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on under Extras.");
+        Comes("nobody else could have the controllers, so the screen has them", () => box.Pads.Held);
+        Comes("the page is on the display as it is", () => box.Screen.Has(box.Client.Page));
+        Is("with the box's address and its controllers", box.Client.Page.Address + ", " + box.Client.Page.Note, "http://box.local:8088, 2 controllers connected");
+        int draws = box.Screen.Draws, settled = box.Pads.Settled, looks = box.Looks;
+        Stays("a page that stands is not drawn again, and presses on it count", () => box.Screen.Draws == draws && box.Pads.Settled == settled);
+        Thread.Sleep(600);
+        Is("the box looks around twice a second", box.Looks - looks is 2 or 3);
+        Is("nor is the file written", box.FileSays, "no file");
+
+        box.Engine = false;
+        Comes("an engine that is stopped", () => box.Shows, "PadForge / The engine is stopped, so no controller works. Open PadForge in a browser and start it there.");
+        box.Engine = true;
+        box.Own = end;
+        Comes("Remote Link is turned on", () => box.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can be played here then.");
+
+        box.Pcs = [("FF", "Attic")];
+        Comes("a paired PC that is off", () => box.Shows, "PadForge / Play a paired PC on this display. (>Attic Offline)");
+        box.Pcs = [(s_pcId.ToLowerInvariant(), "Desk")];
+        Comes("one that is there", () => box.Shows, FirstPage);
+        Comes("the controllers may play there, so the screen lets them go", () => !box.Pads.Held);
+        Comes("and the page says how to get them", () => box.Client.Page.Hints is [{ Text: Hold }]);
+        box.Pads.Look(PadGlance.Pressed);
+        Stays("a press changes nothing", () => !box.Pads.Held);
+        box.Pads.Look(PadGlance.Both);
+        Comes("View and Menu do", () => box.Pads.Held);
+        Comes("the page says what a press does", () => string.Join(", ", box.Client.Page.Hints.Select(h => h.Button + " " + h.Text)), "South Play, East Give the controllers back");
+        Comes("the file keeps who had them", () => box.FileSays, "{\"HadControllers\":true}");
+        box.Pads.Press(PadKey.Back);
+        Comes("Back gives them back", () => !box.Pads.Held);
+        Comes("which the file keeps too", () => box.FileSays, "{}");
+        box.Pads.Look(PadGlance.Both);
+        Comes("and once more", () => box.Pads.Held);
+    }
+
+    static void TheQuestion(Box box, Pc pc)
+    {
+        box.Pads.Press(PadKey.Accept);
+        Is("a press on the PC asks for its screen", pc.Next(), Playing);
+        Comes("the page waits, and says so when it takes long", () => box.Shows, "Connecting (>Cancel)");
+        Volatile.Write(ref s_ahead, s_ahead + 5000);
+        Comes("after five seconds", () => box.Shows, "No Answer Yet / Desk does not answer. This device keeps trying. (>Cancel)");
+        pc.Say("""{"type":"waiting","pc":"DESK","seconds":60}""");
+        Comes("the card on the PC waits", () => box.Client.Page?.Title, "Allow It on Desk");
+        Is("for a minute", box.Client.Page.Line, "A card on the PC asks whether to show its screen here. It waits 1:00.");
+        Is("the screen keeps the controllers", box.Pads.Held);
+        Is("nothing sounds yet", box.Speaker.Plays, "nothing");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Is("Back takes the question away", pc.Next(), Leaves);
+        Comes("and the first page is back", () => box.Shows, FirstPage);
+        Is("nothing is watched", box.Client.Numbers() == null && box.Screen.Source == null);
+        Comes("the file keeps the PC", () => box.FileSays, "{\"HadControllers\":true,\"LastPc\":\"" + s_pcId.ToLowerInvariant() + "\"}");
+        box.Pads.Press(PadKey.Accept);
+        Is("a press right after that is not for this page", pc.HeardNothing);
+        Thread.Sleep(600);
+        Stays("and is not kept for later", () => pc.HeardNothing);
+
+        box.Client.Watch("EE");
+        Comes("a PC nobody knows", () => box.Shows, "Connecting (>Cancel)");
+        Volatile.Write(ref s_ahead, s_ahead + 5000);
+        Comes("has no name", () => box.Shows, "No Answer Yet / The PC does not answer. This device keeps trying. (>Cancel)");
+        box.Pcs = [("FF", "Attic"), .. box.Pcs];
+        box.Client.Watch("FF");
+        Comes("another one that is off", () => box.Shows, "Connecting (>Cancel)");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Comes("the PC that was asked last is the one to pick", () => box.Shows, "PadForge / Play a paired PC on this display. (>Attic Offline, Desk Connected)");
+        box.Pcs = [box.Pcs[1]];
+        Comes("while there is such a PC", () => box.Shows, FirstPage);
+    }
+
+    /// <summary>Asks for the picture, and it comes.</summary>
+    static void Play(Box box, Pc pc, string ask = Playing, string more = "")
+    {
+        Until(() => box.Client.Page?.Id == "start" && box.Pads.Held);
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Accept);
+        Is("the PC is asked", pc.Next(), ask);
+        pc.Allow(more);
+        Comes("its picture has the display", () => box.Client.Page == null && box.Screen.Shown.Empty && box.Client.Numbers()?.State == LinkWatchState.Watching);
+    }
+
+    static void ThePicture(Box box, Pc pc)
+    {
+        int settled = box.Pads.Settled;
+        Play(box, pc, more: ""","displays":[{"id":"\\\\.\\DISPLAY1","width":2560,"height":1440,"main":true},{"id":"\\\\.\\DISPLAY2","width":1920,"height":1080,"main":false},{"id":7,"width":1,"height":1},{"id":"","width":1,"height":1},5]""");
+        Comes("the PC gets the controllers", () => !box.Pads.Held);
+        Comes("its sound plays on the display", () => box.Speaker.Plays, "on TV");
+        Is("what was down at each new page does not count", box.Pads.Settled > settled);
+        int pictures = box.Screen.Pictures, draws = box.Screen.Draws;
+        Comes("the pictures go on", () => box.Screen.Pictures > pictures + 20);
+        Is("and nothing is drawn meanwhile", box.Screen.Draws == draws);
+        Is("the display was woken for each of them", box.Screen.Wakes >= box.Screen.Pictures);
+        Is($"and knows when it came ({box.Screen.Furthest / 1000.0:0} ms ago at most)", box.Screen.Furthest < 1_000_000);
+        Is("the numbers are those of the stream", box.Client.Numbers() is { Link.Pictures: > 20, Screen.PicturesPerSecond: > 20, Why: null });
+
+        pc.Say("""{"type":"held","on":true}""");
+        Comes("Windows shows something of its own", () => box.Shows,
+            "Waiting for Windows / Desk shows a security prompt or its lock screen, and Windows keeps those private. The picture comes back afterward.");
+        Is("over the picture, and the PC keeps the controllers", box.Client.Page.Ground == ScreenGround.Veil && !box.Pads.Held);
+        pc.Say("""{"type":"held","on":false}""");
+        Comes("and is done", () => box.Client.Page == null && box.Screen.Shown.Empty);
+        pc.Say("""{"type":"held","on":true}""");
+        Comes("once more", () => box.Client.Page?.Id, "away");
+        pc.Say("""{"type":"allowed","pc":"DESK"}""");
+        Comes("a new word that all is well ends it too", () => box.Client.Page == null && box.Screen.Shown.Empty);
+    }
+
+    static void TheMenu(Box box, Pc pc)
+    {
+        box.Pads.Look(PadGlance.Both);
+        Comes("View and Menu open the menu", () => box.Shows,
+            "Desk / Playing (>Keep Playing, Quality Balanced, Display Primary Display, Sound on, Pointer Size 1.0\xD7, Stop)");
+        Comes("the screen has the controllers", () => box.Pads.Held);
+        Comes("the menu is on the display as it is", () => box.Screen.Has(box.Client.Page));
+        int pictures = box.Screen.Pictures;
+        Comes("the pictures go on beside it", () => box.Screen.Pictures > pictures + 5);
+
+        box.Pads.Press(PadKey.Down, PadKey.Right);
+        Is("the best picture", pc.Next(), """{"type":"view","view":{"quality":"best"}}""");
+        box.Pads.Press(PadKey.Down, PadKey.Right, PadKey.Right, PadKey.Right, PadKey.Right);
+        Is("the first display by its name", pc.Next(), """{"type":"view","view":{"display":"\\\\.\\DISPLAY1"}}""");
+        Is("the second", pc.Next(), """{"type":"view","view":{"display":"\\\\.\\DISPLAY2"}}""");
+        Comes("the menu shows both picks", () => box.Shows,
+            "Desk / Playing (Keep Playing, Quality Best Picture, >Display Display 2 (1920 x 1080), Sound on, Pointer Size 1.0\xD7, Stop)");
+        Is("and what else the PC named is no display", pc.HeardNothing);
+        box.Pads.Press(PadKey.Down, PadKey.Accept);
+        Is("no sound", pc.Next(), """{"type":"view","view":{"sound":false}}""");
+        Comes("the sound card is let go", () => box.Speaker.Plays, "nothing");
+        pc.Say("""{"type":"allowed","view":{"quality":"best","sound":false,"display":"","pointer":2}}""");
+        Is("a pick the PC does not have is said again", pc.Next(), """{"type":"view","view":{"display":"\\\\.\\DISPLAY2"}}""");
+        Comes("and what else it has counts", () => box.Shows,
+            "Desk / Playing (Keep Playing, Quality Best Picture, Display Display 2 (1920 x 1080), >Sound off, Pointer Size 2.0\xD7, Stop)");
+        box.Pads.Press(PadKey.Back);
+        Comes("Back closes it", () => box.Client.Page == null && box.Screen.Shown.Empty && !box.Pads.Held);
+
+        box.Pads.Look(PadGlance.Both);
+        Comes("and it opens again", () => box.Pads.Held && box.Client.Page?.Id == "menu");
+        box.Pads.Press(PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Accept);
+        Is("Stop leaves", pc.Next(), Leaves);
+        Comes("the first page is back, and the screen has the controllers", () => box.Shows == FirstPage && box.Pads.Held);
+        Is("the display and the sound card have nothing of it", box.Screen.Source == null && box.Speaker.Plays == "nothing" && box.Client.Numbers() == null);
+        Is("nor does anything wait for the display's news any more", box.Screen.Listeners == 1);
+    }
+
+    static void TheSound(Box box, Pc pc)
+    {
+        Play(box, pc, Playing.Replace("balanced", "best").Replace("\"display\":\"\"", "\"display\":\"\\\\\\\\.\\\\DISPLAY2\"").Replace("true,\"display", "false,\"display").Replace("\"pointer\":1", "\"pointer\":2"),
+            ""","view":{"quality":"balanced","sound":true,"display":"","pointer":1}""");
+        Comes("what the PC keeps for this box counts more than what was picked here", () => box.Speaker.Plays, "on TV");
+
+        // The sound card asks for 10 ms at a time. The result is how long the
+        // PC's tone took to get there, or -1 when it did not.
+        double Tone()
+        {
+            var clock = Stopwatch.StartNew();
+            for (int n = 1; n <= 100; n++) Play10(clock, n);
+            pc.LoudAt = 0;
+            pc.IsLoud = true;
+            double took = -1;
+            for (int n = 101; n <= 200 && took < 0; n++)
+                if (Play10(clock, n) > 0.2) took = (MediaClock.Now - Volatile.Read(ref pc.LoudAt)) / (double)MediaClock.Millisecond;
+            pc.IsLoud = false;
+            return took;
+        }
+        float Play10(Stopwatch clock, int n)
+        {
+            while (clock.ElapsedMilliseconds < n * 10) Thread.Sleep(1);
+            return box.Speaker.Take();
+        }
+        double first = Tone();
+        Is($"the PC's tone is heard ({first:0} ms later)", first is >= 0 and < 100);
+        Thread.Sleep(2500);
+        double later = Tone();
+        Is($"and as soon from a card that was opened anew ({later:0} ms)", later is >= 0 and < 100);
+    }
+
+    static void TheDisplayGoes(Box box, Pc pc)
+    {
+        box.Screen.Plug(null);
+        Comes("the display is unplugged: no sound and no page", () => box.Speaker.Plays == "nothing" && box.Client.Page == null && !box.Pads.Held);
+        int pictures = box.Screen.Pictures;
+        Comes("the PC goes on for a while", () => box.Screen.Pictures > pictures + 10);
+        box.Screen.Plug(s_tv with { Name = "Small", Width = 1280, Height = 720, CanvasWidth = 1280, CanvasHeight = 720, Turn = 2 });
+        Comes("another one comes: the picture is there again", () => box.Speaker.Plays, "on Small");
+        Is("and the PC hears of its size", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720}}""");
+        Is("without another question", box.Client.Page == null && pc.HeardNothing);
+
+        box.Pads.Look(PadGlance.Both);
+        Comes("with the menu open", () => box.Client.Page?.Id == "menu" && box.Pads.Held);
+        box.Screen.Plug(null);
+        Comes("the page goes with the display", () => box.Speaker.Plays == "nothing" && box.Client.Page == null);
+        box.Screen.Plug(s_tv with { Name = "Small", Width = 1280, Height = 720, CanvasWidth = 1280, CanvasHeight = 720, Turn = 3 });
+        Comes("it goes and comes", () => box.Speaker.Plays, "on Small");
+        Is("the PC hears of its size again", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720}}""");
+        Is("the menu is closed, and the PC has the controllers", box.Client.Page == null && !box.Pads.Held);
+
+        box.Screen.Plug(null);
+        Until(() => box.Speaker.Plays == "nothing");
+        Thread.Sleep(1200);
+        Is("that nobody sees a picture is no size", pc.HeardNothing);
+        Volatile.Write(ref s_ahead, s_ahead + 58_000);
+        Stays("after most of a minute it still goes on", () => box.Client.Numbers() != null);
+        Volatile.Write(ref s_ahead, s_ahead + 2_000);
+        Is("after a minute it is over", pc.Next(), Leaves);
+        Comes("for the display too", () => box.Screen.Source == null && box.Client.Numbers() == null);
+        Volatile.Write(ref s_ahead, s_ahead + 100_000);
+        box.Client.Watch(s_pcId.ToLowerInvariant());
+        Is("a picture that is asked for without a display", pc.Next(), Playing);
+        Stays("gets its minute too", () => box.Client.Numbers() != null);
+        Volatile.Write(ref s_ahead, s_ahead + 60_000);
+        Is("and no more", pc.Next(), Leaves);
+        box.Screen.Plug(s_tv);
+        Comes("a display that comes then shows the first page", () => box.Shows, FirstPage);
+        Comes("and the screen has the controllers, as before", () => box.Pads.Held);
+    }
+
+    /// <summary>What the PC has to hear once it kept a view for this
+    /// box.</summary>
+    static void TheEnds(Box box, Pc pc)
+    {
+        Play(box, pc);
+        box.Pads.Look(PadGlance.Both);
+        Until(() => box.Client.Page?.Id == "menu" && box.Pads.Held);
+        box.Pads.Press(PadKey.Down, PadKey.Left);
+        Is("a pick", pc.Next(), """{"type":"view","view":{"quality":"fastest"}}""");
+        pc.End("""{"type":"ended","why":"stopped","seconds":0}""");
+        Comes("the PC stops: its last picture stays behind the page", () => box.Shows, "Stopped on the PC (>Play Again, Back)");
+        Is("over the picture", box.Client.Page.Ground == ScreenGround.Veil && box.Screen.Source != null);
+        Is("with the reason in the log", box.Lines.Last(), "display: Ended, stopped");
+        Comes("it is silent, and the screen has the controllers", () => box.Speaker.Plays == "nothing" && box.Pads.Held);
+        box.Pads.Press(PadKey.Accept);
+        Stays("a press that was meant for the picture does not count", () => pc.HeardNothing);
+        Thread.Sleep(200);
+        box.Pads.Press(PadKey.Accept);
+        Is("another one asks again, and names the pick", pc.Next(), Playing.Replace("balanced", "fastest"));
+        Is("with nothing behind the page", box.Client.Page.Ground == ScreenGround.Full);
+        pc.Say("""{"type":"waiting","pc":"DESK","seconds":60,"view":{"quality":"balanced","sound":true,"display":"","pointer":1}}""");
+        Until(() => box.Client.Page?.Title == "Allow It on Desk");
+        Stays("somebody has picked anew at the PC, and that counts", () => pc.HeardNothing);
+        pc.End("""{"type":"ended","why":"tooSoon","seconds":30}""");
+        Comes("too soon", () => box.Client.Page?.Id, "over tooSoon");
+        Is("with the time that is left", box.Shows, "Not Yet / Desk said no a moment ago. (>Ask Again in 0:30 waits, Back)");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Accept);
+        Stays("which no press shortens", () => pc.HeardNothing);
+        Volatile.Write(ref s_ahead, s_ahead + 30_000);
+        Comes("when it is over", () => box.Shows, "Not Yet / Desk said no a moment ago. (>Ask Again, Back)");
+        box.Pads.Press(PadKey.Accept);
+        Is("the PC is asked again", pc.Next(), Playing);
+        pc.End("""{"type":"ended","why":"a new\nreason","seconds":0}""");
+        Comes("a reason this version does not know", () => box.Shows, "No Picture / Desk could not make the picture. (>Try Again, Back)");
+        Is("is told as one line", box.Lines.Last(), "display: Ended, for a reason that is no word");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Accept);
+        Is("and the PC can be asked again", pc.Next(), Playing);
+        pc.Say("""{"type":"waiting","pc":"DESK","seconds":60}""");
+        Until(() => box.Client.Page?.Title == "Allow It on Desk");
+        pc.End("""{"type":"ended","why":"refused","seconds":0}""");
+        Comes("a no", () => box.Shows, "Not Allowed / The answer on Desk was Don\x2019t Allow. (>Ask Again, Back)");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Comes("Back leads to the first page", () => box.Shows, FirstPage);
+        Is("and says nothing to the PC", pc.HeardNothing && box.Screen.Source == null);
+    }
+
+    static void TheDark(Box box, Pc pc)
+    {
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Accept);
+        Is("a question", pc.Next(), Playing);
+        Volatile.Write(ref s_ahead, s_ahead + 599_000);
+        Stays("the page stands for almost ten minutes", () => box.Client.Page != null && !box.Screen.Shown.Empty);
+        box.Pads.Press(PadKey.Down);
+        Thread.Sleep(200);
+        Volatile.Write(ref s_ahead, s_ahead + 599_000);
+        Stays("and as long again after each press", () => box.Client.Page != null && !box.Screen.Shown.Empty);
+        Volatile.Write(ref s_ahead, s_ahead + 1_000);
+        Comes("after ten the display goes black", () => box.Client.Page == null && box.Screen.Shown.Empty);
+        Is("and the question with it", pc.Next(), Leaves);
+        Comes("the controllers are free", () => !box.Pads.Held);
+        box.Pads.Look(PadGlance.Pressed);
+        Comes("a press lights it", () => box.Shows, FirstPage);
+        Stays("and leaves the controllers to the PC, which somebody may play on by now", () => !box.Pads.Held);
+        Volatile.Write(ref s_ahead, s_ahead + 60_000);
+        Comes("while others have them, it goes black after a minute", () => box.Client.Page == null && box.Screen.Shown.Empty);
+        box.Pads.Look(PadGlance.Both);
+        Comes("View and Menu light it and take them", () => box.Shows == FirstPage && box.Pads.Held);
+        Volatile.Write(ref s_ahead, s_ahead + 600_000);
+        Comes("black again", () => box.Client.Page == null && !box.Pads.Held);
+        box.Screen.Plug(null);
+        Until(() => box.Client.Page == null);
+        Thread.Sleep(100);
+        box.Screen.Plug(s_tv);
+        Comes("a display that is switched off and on is lit, and somebody is in front of it", () => box.Shows == FirstPage && box.Pads.Held);
+        Volatile.Write(ref s_ahead, s_ahead + 600_000);
+        Until(() => box.Client.Page == null);
+        box.Client.Watch(s_pcId.ToLowerInvariant());
+        Is("a question lights it as well", pc.Next(), Playing);
+        Comes("with its page", () => box.Client.Page?.Id, "asking");
+        box.Pads.Look(PadGlance.Both);
+        Until(() => box.Pads.Held);
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Is("which can be taken away", pc.Next(), Leaves);
+
+        Until(() => box.Client.Page?.Id == "start");
+        box.Client.Watch(s_pcId.ToLowerInvariant());
+        Is("a question", pc.Next(), Playing);
+        Volatile.Write(ref s_ahead, s_ahead + 599_000);
+        Thread.Sleep(200);
+        pc.End("""{"type":"ended","why":"noAnswer","seconds":0}""");
+        Comes("that ends after almost ten minutes", () => box.Client.Page?.Id, "over noAnswer");
+        Volatile.Write(ref s_ahead, s_ahead + 599_000);
+        Stays("says so for as long again", () => box.Client.Page != null && !box.Screen.Shown.Empty);
+        box.Pads.Press(PadKey.Back);
+
+        Play(box, pc);
+        Volatile.Write(ref s_ahead, s_ahead + 3_600_000);
+        int pictures = box.Screen.Pictures;
+        Comes("a picture stays for hours", () => box.Screen.Pictures > pictures + 20 && box.Client.Numbers()?.State == LinkWatchState.Watching);
+        pc.End("""{"type":"ended","why":"paused","seconds":7200}""");
+        Comes("a pause of two hours", () => box.Shows, "Remote Play Is Paused / It is back in 2 hours. (>Try Again, Back)");
+        Stays("stands although nobody has pressed anything for an hour", () => box.Client.Page != null);
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Until(() => box.Client.Page?.Id == "start");
+    }
+
+    static void TheOthers(Box box, Pc pc)
+    {
+        box.Motion = true;
+        Comes("an emulator that reads the motion gets the controllers", () => !box.Pads.Held);
+        box.Motion = false;
+        Comes("until it ends", () => box.Pads.Held);
+        box.Cable = true;
+        Comes("a computer on the USB port gets them", () => !box.Pads.Held);
+        box.Pads.Look(PadGlance.Both);
+        Comes("View and Menu take them all the same", () => box.Pads.Held);
+        box.Motion = true;
+        Stays("another reader beside it changes nothing", () => box.Pads.Held);
+        box.Browser = true;
+        Comes("a browser that begins to watch gets them", () => !box.Pads.Held);
+
+        box.Client.Watch(s_pcId);
+        Is("the PC hears that the cable has the controllers", pc.Next(), Playing.Replace("\"controllers\":true", "\"controllers\":false"));
+        pc.Allow();
+        Comes("its picture has the display", () => box.Client.Page == null && box.Client.Numbers()?.State == LinkWatchState.Watching);
+        (box.Cable, box.Motion, box.Browser) = (false, false, false);
+        box.Client.Watch(s_pcId);
+        Is("a second request ends the first", pc.Next(), Leaves);
+        Is("and asks anew", pc.Next(), Playing);
+        pc.Allow();
+        Comes("the picture has the display again", () => box.Client.Page == null && box.Client.Numbers()?.State == LinkWatchState.Watching);
+        box.Pads.Look(PadGlance.Both);
+        Comes("a PC that names no displays offers none", () => box.Shows, "Desk / Playing (>Keep Playing, Quality Balanced, Sound on, Pointer Size 1.0\xD7, Stop)");
+        Until(() => box.Pads.Held);
+        box.Pads.Press(PadKey.Back);
+        Comes("the menu is closed", () => box.Client.Page == null && !box.Pads.Held);
+    }
+
+    static void TheTroubles(Box box, Pc pc)
+    {
+        int wanted = pc.KeysWanted;
+        box.Screen.Stalls = true;
+        Comes("a display that takes no picture: the PC has to begin anew", () => pc.KeysWanted > wanted);
+        box.Screen.Stalls = false;
+        int pictures = box.Screen.Pictures;
+        Comes("and the pictures go on", () => box.Screen.Pictures > pictures + 80);
+        Is("with the same request", pc.HeardNothing && box.Client.Numbers()?.State == LinkWatchState.Watching);
+
+        box.Screen.IsGone = true;
+        box.Pads.Look(PadGlance.Both);
+        Comes("a drawing that does not get through", () => box.Client.Page?.Id == "menu" && box.Pads.Held);
+        int draws = box.Screen.Draws;
+        Comes("is tried again", () => box.Screen.Draws > draws + 1);
+        box.Screen.IsGone = false;
+        Comes("until it is there", () => box.Screen.Has(box.Client.Page));
+
+        int said = box.Lines.Count;
+        box.Screen.Throws = true;
+        box.Pads.Press(PadKey.Down);
+        Comes("a fault is told", () => box.Lines.Skip(said).Any(l => l == "display: InvalidOperationException: a made-up fault"));
+        Comes("and the page comes back", () => box.Client.Page?.Picked == "quality" && box.Screen.Has(box.Client.Page));
+        Is("the picture went on", pc.HeardNothing && box.Client.Numbers()?.State == LinkWatchState.Watching);
+        box.Pads.Press(PadKey.Back);
+        Until(() => box.Client.Page == null);
+
+        pc.IsStill = true;
+        Stays("a screen on which nothing changes is no trouble", () => box.Client.Page == null);
+        pc.IsStill = false;
+    }
+
+    static void TheLast(Box box, Pc pc)
+    {
+        box.Client.Dispose();
+        Is("a box that stops says so to the PC", pc.Next(), Leaves);
+        Is("it lets everything go", box.Pads.Closed && box.Speaker.Closed && box.Screen.Closed && box.Screen.Source == null && box.Speaker.Plays == "nothing");
+        Is("and was opened once", box.Opened == 1);
+        Is("the file has the PC and who had the controllers", box.FileSays, "{\"HadControllers\":true,\"LastPc\":\"" + s_pcId + "\"}");
+        Is("the log has the states and the end", new[] { "Asking", "Waiting", "Watching" }.All(state => box.Lines.Contains("display: " + state)) && box.Lines.Last() == "display: the picture is over");
+    }
+}

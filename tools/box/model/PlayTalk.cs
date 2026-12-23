@@ -245,7 +245,7 @@ static class PlayTalk
     /// <summary>The object that a text holds, or null. An object is opened
     /// here, because one with a name twice throws when it is first
     /// read.</summary>
-    static JsonObject Read(string json)
+    internal static JsonObject Read(string json)
     {
         try
         {
@@ -264,6 +264,6 @@ static class PlayTalk
     static string Text(JsonElement message, string name)
         => message.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    static string Text(JsonObject message, string name)
+    internal static string Text(JsonObject message, string name)
         => message[name] is JsonValue v && v.TryGetValue(out string s) ? s : null;
 }

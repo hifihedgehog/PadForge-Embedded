@@ -132,6 +132,7 @@ public sealed class PageServer
         _log = log ?? (_ => { });
         _saved = LoadSaved(o.StateFile, _log);
         _play = new BoxPlay(() => _host.Input, _stop.Token);
+        (_host.DisplayHost.Browsers, _host.DisplayHost.Page) = (() => _play.IsWatched, PlainAddress);
     }
 
     /// <summary>How long a stop waits for PadForge's services: 5 s less than

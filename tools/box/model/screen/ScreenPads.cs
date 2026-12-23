@@ -202,19 +202,32 @@ namespace BoxModel
         Both,
     }
 
+    /// <summary>The controllers as the screen's thread uses them. The tests of
+    /// that thread have their own.</summary>
+    internal interface IScreenPads : IDisposable
+    {
+        OskFamily Labels { get; }
+        int Count();
+        void Hold();
+        void LetGo();
+        void Settle();
+        bool TryTake(out PadKey key);
+        PadGlance Glance();
+    }
+
     /// <summary>The controllers for the pages of the box's screen. The screen's
     /// thread calls it, and the input loop does the holding and the reading, so
     /// no press is too short to be seen.</summary>
-    internal sealed class ScreenPads : IDisposable
+    internal sealed class ScreenPads : IScreenPads
     {
         /// <summary>How long the input loop holds the controllers after the
         /// last word of the screen's thread, which says it every tenth of a
         /// second.</summary>
         internal const int LeaseMs = 500;
 
-        /// <summary>How often the list of controllers is made anew for
-        /// <see cref="Glance"/>. It takes the list's lock, which each pass of
-        /// the input loop takes too.</summary>
+        /// <summary>How often the list of controllers is made anew. That takes
+        /// the list's lock, which each pass of the input loop takes
+        /// too.</summary>
         private const int ListMs = 1000;
 
         private readonly Func<InputManager> _engine;
@@ -266,12 +279,29 @@ namespace BoxModel
 
         /// <summary>The labels of the controller that was pressed last, or of
         /// the first one that was held.</summary>
-        internal OskFamily Labels => _labels;
+        public OskFamily Labels => _labels;
+
+        /// <summary>How many controllers could move the screen.</summary>
+        public int Count()
+        {
+            int count = 0;
+            foreach (var ud in List(MenuClock.NowMs))
+                if (InputManager.MovesScreen(ud) && !_leaveOut(ud.InstanceGuid)) count++;
+            return count;
+        }
+
+        private UserDevice[] List(long now)
+        {
+            if (_listAt != long.MinValue && now - _listAt < ListMs) return _list;
+            _listAt = now;
+            if (SettingsManager.UserDevices is not { } devices) return _list = Array.Empty<UserDevice>();
+            lock (devices.SyncRoot) return _list = devices.Items.ToArray();
+        }
 
         /// <summary>The screen has the controllers for the next half second. The
         /// screen's thread says so again and again while it needs
         /// them.</summary>
-        internal void Hold()
+        public void Hold()
         {
             if (!_holding)
             {
@@ -286,7 +316,7 @@ namespace BoxModel
         /// <summary>The controllers go back to whoever plays with them, at the
         /// next pass of the input loop. Presses nobody took are
         /// dropped.</summary>
-        internal void LetGo()
+        public void LetGo()
         {
             if (!_holding) return;
             _holding = false;
@@ -296,10 +326,10 @@ namespace BoxModel
 
         /// <summary>What is down now counts for nothing until it is let go: for
         /// a page that has just come up.</summary>
-        internal void Settle() => _settle = true;
+        public void Settle() => _settle = true;
 
         /// <summary>The next press.</summary>
-        internal bool TryTake(out PadKey key)
+        public bool TryTake(out PadKey key)
         {
             key = default;
             return _holding && _presses.TryDequeue(out key);
@@ -308,18 +338,11 @@ namespace BoxModel
         /// <summary>Looks at the controllers while others have them. Called
         /// about every fiftieth of a second. It holds nothing and changes
         /// nothing.</summary>
-        internal PadGlance Glance()
+        public PadGlance Glance()
         {
             long now = MenuClock.NowMs;
-            if (_listAt == long.MinValue || now - _listAt >= ListMs)
-            {
-                _listAt = now;
-                var devices = SettingsManager.UserDevices;
-                if (devices == null) return PadGlance.Nothing;
-                lock (devices.SyncRoot) _list = devices.Items.ToArray();
-            }
             _glance = PadGlance.Nothing;
-            foreach (var ud in _list)
+            foreach (var ud in List(now))
             {
                 // A device nothing reads has no state (InputManager.ReadGate.cs).
                 if (!InputManager.MovesScreen(ud) || _leaveOut(ud.InstanceGuid) || ud.ReadInputState is not { } state)

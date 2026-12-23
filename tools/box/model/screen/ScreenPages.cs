@@ -539,8 +539,9 @@ internal sealed class ScreenFlow(IScreenOrders orders)
         }
     }
 
-    /// <summary>The menu begins at its first row each time.</summary>
-    private void Close()
+    /// <summary>Closes the menu, also when the display is gone. It begins at
+    /// its first row each time.</summary>
+    internal void Close()
     {
         Menu = false;
         _picks.Remove("menu");

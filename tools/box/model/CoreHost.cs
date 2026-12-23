@@ -46,7 +46,8 @@ public sealed class CoreHost
         _port = port ?? throw new ArgumentNullException(nameof(port));
         _socketDirectory = socketDirectory;
         _log = log ?? (_ => { });
-        Display = new StreamClient(() => Input, _log);
+        DisplayHost = new StreamHost(() => Input, _log);
+        Display = new StreamClient(DisplayHost, ScreenSettings.OfTheBox(_log), _log);
     }
 
     /// <summary>Starts the model's thread and returns once PadForge's
@@ -104,8 +105,10 @@ public sealed class CoreHost
     /// runs.</summary>
     internal PadForge.Services.InputService Input => _core?.Input;
 
-    /// <summary>A linked PC's screen on the board's own display.</summary>
+    /// <summary>The board's own display, with the box's pages and a linked PC's
+    /// screen. Program starts it, since the checks have none.</summary>
     internal StreamClient Display { get; }
+    internal StreamHost DisplayHost { get; }
 
     /// <summary>The language picked in PadForge's settings, by its tag, or
     /// empty while none is picked (SettingsViewModel.cs 174). Any thread may

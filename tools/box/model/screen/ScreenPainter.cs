@@ -33,6 +33,9 @@ internal sealed class ScreenPainter : IDisposable
     /// drawn in.</summary>
     internal const int TurnMs = 1100, Steps = 10;
 
+    /// <summary>How many milliseconds until the ring moves on.</summary>
+    internal static int UntilNextStep(long now) => TurnMs / Steps - (int)(now % (TurnMs / Steps));
+
     /// <summary>What stands where. Two pieces with the same place and the same
     /// What look the same.</summary>
     private readonly record struct Piece(ScreenRect Place, object What, Action<SKCanvas> Draw);
@@ -101,7 +104,7 @@ internal sealed class ScreenPainter : IDisposable
             (_look, _dressing) = (LookOf(dressing), dressing);
             (_page, before) = (null, []);
         }
-        int step = (int)(now % TurnMs * Steps / TurnMs);
+        int step = (int)(now % TurnMs / (TurnMs / Steps));
         if (!page.Equals(_page))
         {
             (_pieces, _ring) = ([], -1);

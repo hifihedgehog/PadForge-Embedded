@@ -99,7 +99,7 @@ static class StreamTry
 
     /// <summary>--times FILE: the way of each picture to the
     /// display.</summary>
-    internal static void Times(CoreHost host, string file) => host.Display.Flipped = new TimesFile(file).Add;
+    internal static void Times(CoreHost host, string file) => host.DisplayHost.Flipped = new TimesFile(file).Add;
 
     static int At(int[] counts, int all, double share)
     {

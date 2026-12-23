@@ -1,5 +1,5 @@
 // What Remote Play on the box takes from PadForge's input service, for a
-// browser (BoxPlay.cs) and for the box's own screen (screen/StreamClient.cs):
+// browser (BoxPlay.cs) and for the box's own screen (screen/StreamHost.cs):
 // the running Remote Link, its own way of taking a browser's pad for a device,
 // and whether somebody reads its motion server.
 using System.Collections.Concurrent;
@@ -13,6 +13,10 @@ namespace PadForge.Services
     {
         /// <summary>Remote Link while it runs, or null.</summary>
         internal LinkServer LinkForPlay => _linkServer;
+
+        /// <summary>The PCs that are paired with this box, connected or not, or
+        /// null before the settings are read.</summary>
+        internal PeerTrustStore PairedPcs => _settingsService?.RemoteLink?.Trust;
 
         /// <summary>Whether an emulator somewhere reads the box's controllers
         /// from PadForge's motion server. The server forgets one that has asked

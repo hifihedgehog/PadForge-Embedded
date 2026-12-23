@@ -62,6 +62,12 @@
 // --show plays a saved stream on the box's own screen (ScreenCheck.cs).
 // --pads checks who has the controllers, the box's screen or the PCs and the
 // console they play on (PadsCheck.cs).
+// --display checks the pages of the box's own display, and draws them into a
+// folder that is named (DisplayCheck.cs).
+// --client checks the thread that shows them and a linked PC's screen
+// (ClientCheck.cs).
+// --play checks a browser's talk with a linked PC through the box
+// (PlayCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
 // --wifi checks when a box restarts for its Wi-Fi chip (WifiCheck.cs).
 // --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
@@ -124,6 +130,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);
         if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
         if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();
@@ -676,7 +683,9 @@ static class CoreCheck
         if (Option(args, "--times") is string times) StreamTry.Times(host, times);
         if (Option(args, "--watch") is string pc) StreamTry.Watch(host, pc, Line);
         if (args.Contains("--passes")) StreamTry.Passes(Line);
-        return new BoxModel.PageServer(o, host, Line).Run();
+        var pages = new BoxModel.PageServer(o, host, Line);
+        host.Display.Start();
+        return pages.Run();
     }
 
     static string Option(string[] args, string name)

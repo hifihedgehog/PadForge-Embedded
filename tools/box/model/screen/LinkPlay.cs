@@ -2,16 +2,17 @@
 // asks that PC for its screen, puts its packets together and asks again when
 // the way was lost (PadForge.Engine/RemotePlay/Link). This class gives the
 // pictures to the box's screen (BoxScreen.cs), whose thread also turns
-// LinkWatch.
+// LinkWatch, and the sound to the display's sound card (ScreenSound.cs).
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using System.Threading;
 using PadForge.Engine.RemoteLink;
 using PadForge.Engine.RemotePlay.Link;
 using PadForge.Engine.RemotePlay.Media;
 
 namespace BoxModel
 {
-    internal sealed class LinkPlay : IScreenSource, IDisposable
+    internal sealed class LinkPlay : IScreenSource, IScreenSound, IDisposable
     {
         /// <summary>A second of pictures. A lost packet holds back all that
         /// come after it, and its repair lets them out in one go: 48 at 60
@@ -19,16 +20,32 @@ namespace BoxModel
         /// repair is lost too.</summary>
         private const int MostWaiting = 64;
 
-        private readonly BoxScreen _screen;
+        /// <summary>The PC says a few words a minute. More of them than this
+        /// wait for nobody.</summary>
+        private const int MostWords = 64;
+
+        /// <summary>A sound card that has asked for nothing in so long was
+        /// opened anew.</summary>
+        private const long SoundStops = 250 * MediaClock.Millisecond;
+
+        private readonly IScreen _screen;
         private readonly ConcurrentQueue<LinkPicture> _pictures = new();
+        private readonly ConcurrentQueue<string> _words = new();
+        private volatile SoundQueue _sound = new();
+        private long _soundAt; // the sound card's thread
 
         internal LinkWatch Watch { get; }
 
+        /// <summary>The state changed, or a message waits in
+        /// <see cref="TryHear"/>. Called on any thread, so it returns at once.
+        /// Set before the screen shows this source.</summary>
+        internal Action News = () => { };
+
         /// <param name="link">The link server that runs now, or null.</param>
         /// <param name="fingerprint">The linked PC to watch.</param>
-        /// <param name="ask">The program's own fields of the
-        /// request.</param>
-        internal LinkPlay(BoxScreen screen, Func<LinkServer> link, string fingerprint, Func<JsonObject> ask)
+        /// <param name="ask">The program's own fields of the request. Called on
+        /// the screen's thread.</param>
+        internal LinkPlay(IScreen screen, Func<LinkServer> link, string fingerprint, Func<JsonObject> ask)
         {
             _screen = screen;
             var on = screen.Display;
@@ -37,6 +54,9 @@ namespace BoxModel
             {
                 Ask = ask,
                 PictureReady = OnPicture,
+                SoundReady = OnSound,
+                MessageArrived = OnWords,
+                StateChanged = _ => News(),
             };
             screen.Changed += OnDisplay;
             // The display may have come on since the room was read.
@@ -80,6 +100,22 @@ namespace BoxModel
             _screen.Wake();
         }
 
+        private void OnSound(LinkSound sound)
+        {
+            var (sequence, _, packet) = sound;
+            _sound.Put(sequence, packet, MediaClock.Now);
+        }
+
+        private void OnWords(string json)
+        {
+            if (_words.Count < MostWords) _words.Enqueue(json);
+            News();
+        }
+
+        /// <summary>The PC's next message. LinkWatch has read it
+        /// already.</summary>
+        internal bool TryHear(out string json) => _words.TryDequeue(out json);
+
         public void Tick() => Watch.Tick(MediaClock.Now);
 
         public bool TryTake(out ScreenUnit unit)
@@ -94,6 +130,18 @@ namespace BoxModel
         }
 
         public void NeedKeyFrame() => Watch.NeedKeyFrame();
+
+        /// <summary>The sound card's thread takes its samples. A queue that
+        /// nobody read from for a while would play late from then on
+        /// (SoundQueue), so a card that was opened anew gets a new
+        /// one.</summary>
+        public void Take(Span<float> samples)
+        {
+            long now = MediaClock.Now;
+            if (_soundAt != 0 && now - _soundAt > SoundStops) _sound = new SoundQueue();
+            _soundAt = now;
+            _sound.Take(samples, now);
+        }
 
         /// <summary>Says to the PC that this box stops watching. The screen
         /// lets go of this source first.</summary>

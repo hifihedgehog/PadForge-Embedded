@@ -24,7 +24,14 @@ namespace BoxModel
         void Take(Span<float> samples);
     }
 
-    internal sealed class ScreenSound : ISampleProvider, IDisposable
+    /// <summary>What plays that sound. The tests have one without
+    /// hardware.</summary>
+    internal interface IScreenSpeaker : IDisposable
+    {
+        void Play(IScreenSound source, ScreenDisplay display);
+    }
+
+    internal sealed class ScreenSound : IScreenSpeaker, ISampleProvider
     {
         private const int LookMs = 1000;
 
@@ -63,7 +70,7 @@ namespace BoxModel
         /// sound. The source from before is not called any more once this
         /// returns. The card is opened on another thread, since that can take a
         /// tenth of a second.</summary>
-        internal void Play(IScreenSound source, ScreenDisplay display)
+        public void Play(IScreenSound source, ScreenDisplay display)
         {
             lock (_reading)
             {

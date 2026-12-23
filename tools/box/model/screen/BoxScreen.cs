@@ -160,9 +160,33 @@ namespace BoxModel
     /// three are 0 for a picture that was overtaken.</summary>
     internal readonly record struct ScreenTimes(long Stamp, long Arrived, long Decoded, long Sent, long Shown, uint Refresh);
 
-    internal sealed unsafe class BoxScreen : IDisposable
+    /// <summary>The display as the box's pages and its streams use it. The
+    /// tests have one without hardware.</summary>
+    internal interface IScreen : IDisposable
     {
-        private const string Decoder = "/dev/video10";
+        /// <summary>The display that is on, or null.</summary>
+        ScreenDisplay Display { get; }
+
+        /// <summary>The display came, went or changed. On the screen's thread, so
+        /// a handler returns at once.</summary>
+        event Action Changed;
+
+        /// <summary>The first picture of a source is on the display. On the
+        /// screen's thread as well.</summary>
+        event Action<IScreenSource> Began;
+
+        void Start();
+        void Wake();
+        void Show(IScreenSource source);
+        bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown);
+        ScreenNumbers Numbers();
+    }
+
+    internal sealed unsafe class BoxScreen : IScreen
+    {
+        /// <summary>The H.264 decoder of a Raspberry Pi 4. A board without it
+        /// shows no pictures.</summary>
+        internal const string Decoder = "/dev/video10";
 
         /// <summary>The most a Raspberry Pi 4 decodes, and the most a stream is
         /// asked for.</summary>
@@ -196,8 +220,8 @@ namespace BoxModel
         private IntPtr _decoder;
         private IScreenSource _source;
         private ScreenUnit _unit;
-        private bool _hasUnit, _needKey;
-        private long _stamp, _decoderFrom, _size;
+        private bool _hasUnit, _needKey, _began;
+        private long _stamp, _firstStamp, _decoderFrom, _size;
         private readonly long[] _arrived = new long[Stamps], _decoded = new long[Stamps], _sent = new long[Stamps];
         private ScreenLib.Picture _last;
         private bool _hasLast, _lastFree, _putWaits;
@@ -246,15 +270,19 @@ namespace BoxModel
         internal ScreenState State => _state;
 
         /// <summary>The display that is on, or null.</summary>
-        internal ScreenDisplay Display => _on;
+        public ScreenDisplay Display => _on;
 
         /// <summary><see cref="State"/> or <see cref="Display"/> changed. On the
         /// screen's thread, so a handler returns at once.</summary>
-        internal event Action Changed;
+        public event Action Changed;
 
-        internal void Start() => _thread.Start();
+        /// <summary>The first picture of a source is on the display. On the
+        /// screen's thread.</summary>
+        public event Action<IScreenSource> Began;
 
-        internal void Wake()
+        public void Start() => _thread.Start();
+
+        public void Wake()
         {
             ulong one = 1;
             ScreenLib.write(_wake, &one, 8);
@@ -273,7 +301,7 @@ namespace BoxModel
         /// <summary>Shows a source's pictures, or with null none. The source
         /// from before is not called any more once this returns, unless another
         /// thread has asked for it again.</summary>
-        internal void Show(IScreenSource source)
+        public void Show(IScreenSource source)
         {
             var before = Volatile.Read(ref _source);
             _wanted = source;
@@ -387,7 +415,12 @@ namespace BoxModel
             if (_state == state && _on == on) return;
             _on = on;
             _state = state;
-            try { Changed?.Invoke(); }
+            Raise(() => Changed?.Invoke());
+        }
+
+        private void Raise(Action listeners)
+        {
+            try { listeners(); }
             catch (Exception e) { Say("screen: a listener failed: " + e.GetType().Name + ": " + e.Message); }
         }
 
@@ -686,6 +719,8 @@ namespace BoxModel
         {
             CloseStream();
             _needKey = true;
+            _began = false;
+            _firstStamp = _stamp;
             Volatile.Write(ref _source, _wanted);
             _swapped.Set();
         }
@@ -863,6 +898,9 @@ namespace BoxModel
                     _lastArrived = arrived;
                 }
                 Flipped?.Invoke(new ScreenTimes(flip.Stamp, arrived, _decoded[flip.Stamp % Stamps], _sent[flip.Stamp % Stamps], flip.Micros, flip.Refresh));
+                if (_began || flip.Stamp < _firstStamp || _source is not { } source) continue;
+                _began = true;
+                Raise(() => Began?.Invoke(source));
             }
             if (got < 0) throw new IOException("the display's news: " + ScreenLib.Why(got));
         }
@@ -876,7 +914,7 @@ namespace BoxModel
             => shown > Math.Max(1_000_000_000L / milliHertz, arrived) * 7 / 4;
 
         /// <summary>The numbers since the last call.</summary>
-        internal ScreenNumbers Numbers()
+        public ScreenNumbers Numbers()
         {
             int[] took;
             int count, gaps;
@@ -907,7 +945,7 @@ namespace BoxModel
         /// display's pace. False when that display is no longer on. Another one
         /// starts with nothing, so the first drawing for it is new as a
         /// whole.</summary>
-        internal bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown)
+        public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown)
         {
             lock (_drawing)
             {

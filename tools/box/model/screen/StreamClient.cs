@@ -1,14 +1,24 @@
-// The box as a stream client: a linked PC's screen on the display at the
-// board's HDMI socket. This class owns the display (BoxScreen.cs) and what
-// plays on it (LinkPlay.cs). The controllers need nothing from it. They play
-// on that PC through Remote Link, as they do without a picture.
+// The box's own display: its pages, and a linked PC's screen on it. One thread
+// decides what is to be seen and who has the controllers, draws the pages and
+// speaks with that PC. A picture needs nothing of it. That goes from the link to
+// the display on the screen's own thread (BoxScreen.cs).
 //
-// The display hardware is opened with the first picture that is asked for,
-// so a board that shows none keeps its text console.
-using System;
+// While a PC's picture has the display to itself, the controllers play on that
+// PC through Remote Link, as they do without a picture.
+//
+//   ScreenPages.cs    which page is up, and what a press on it does
+//   ScreenPainter.cs  how it looks
+//   ScreenPads.cs     the controllers, and who has them
+//   LinkPlay.cs       the PC's pictures and its sound
+//   StreamHost.cs     the rest of the program
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
+using PadForge.Engine.Menus;
 using PadForge.Engine.RemotePlay.Link;
-using PadForge.Services;
 
 namespace BoxModel;
 
@@ -16,86 +26,398 @@ namespace BoxModel;
 /// read last.</summary>
 readonly record struct StreamNumbers(LinkWatchState State, string Why, LinkWatchNumbers Link, ScreenNumbers Screen);
 
-sealed class StreamClient : IDisposable
+sealed class StreamClient : IScreenOrders, IDisposable
 {
-    readonly Func<InputService> _input;
+    /// <summary>How often the thread looks at the controllers, in milliseconds:
+    /// while the screen has them, which is also how often it says so, and while
+    /// others do.</summary>
+    const int HoldMs = 100, GlanceMs = 50;
+
+    /// <summary>How often it looks at the rest of the program.</summary>
+    const int LookMs = 500;
+
+    /// <summary>A picture that no display shows ends after so long.</summary>
+    const int NoDisplayMs = 60_000;
+
+    /// <summary>The most displays of a PC that the menu offers.</summary>
+    const int MostMonitors = 16;
+
+    readonly IStreamHost _host;
+    readonly ScreenSettings _settings;
     readonly Action<string> _log;
+    readonly Thread _thread;
+    readonly AutoResetEvent _wake = new(false);
+    readonly ConcurrentQueue<Action> _asked = new();
+    volatile bool _stop;
+    volatile IScreenSource _began; // the source whose first picture was shown last
+    volatile ScreenPage _page;
+
+    // Read by Numbers as well.
     readonly object _gate = new();
-    BoxScreen _screen;
+    IScreen _screen;
     LinkPlay _play;
-    bool _over;
 
-    /// <summary>Each picture that reached the display, for a measurement. Set
-    /// before the first stream.</summary>
-    internal Action<ScreenTimes> Flipped;
+    // From here on the thread's own.
+    IScreenPads _pads;
+    IScreenSpeaker _speaker;
+    readonly PadOwner _owner;
+    readonly ScreenFlow _flow;
+    ScreenLight _light;
+    bool _holds;
+    string _said;
 
-    /// <param name="input">PadForge's input service, or null before it is
-    /// made.</param>
+    // The display, and what is drawn on it.
+    ScreenDisplay _on;
+    ScreenPainter _painter;
+    ScreenRect _shown;
+    bool _owed; // the drawing did not get through
+    long _goneAt;
+
+    // The rest of the program, as it was at the last look.
+    long _lookAt;
+    ScreenPc[] _pcs = [];
+    bool _linkRuns, _engineRuns, _decodes, _hostPlays, _browserPlays;
+    int _controllers;
+
+    // The picture that was asked for.
+    readonly Dictionary<string, ScreenPicks> _picks = new(StringComparer.OrdinalIgnoreCase);
+    ScreenPicks _picked;
+    string _pc = "", _name = "";
+    LinkWatchState _state;
+    ScreenMonitor[] _monitors = [];
+    bool _hasShown, _held;
+    long _askedAt, _until;
+
     /// <param name="log">Takes each line, on any thread.</param>
-    internal StreamClient(Func<InputService> input, Action<string> log) => (_input, _log) = (input, log);
+    internal StreamClient(IStreamHost host, ScreenSettings settings, Action<string> log)
+    {
+        (_host, _settings, _log) = (host, settings, log);
+        _flow = new ScreenFlow(this);
+        _owner = new PadOwner(settings.Kept.HadControllers);
+        _thread = new Thread(Run) { IsBackground = true, Name = "box display" };
+    }
 
-    /// <summary>Asks a linked PC for its screen and shows it. What was shown
-    /// before ends.</summary>
+    /// <summary>Opens the display, unless the settings say that the box uses
+    /// none.</summary>
+    internal void Start() => _thread.Start();
+
+    void Wake() => _wake.Set();
+
+    /// <summary>Asks a linked PC for its screen, as a press on the first page
+    /// does.</summary>
     internal void Watch(string fingerprint)
     {
-        lock (_gate)
-        {
-            if (_over) return;
-            if (_screen == null)
-            {
-                _screen = new BoxScreen(new ScreenWish(), _log) { Flipped = Flipped };
-                _screen.Start();
-            }
-            var play = new LinkPlay(_screen, () => _input()?.LinkForPlay, fingerprint, Ask);
-            play.Watch.StateChanged = state => _log("display: " + Words(state, play.Watch.Why));
-            var before = _play;
-            _play = play;
-            _screen.Show(play);
-            before?.Dispose();
-        }
+        _asked.Enqueue(() => Begin(fingerprint));
+        Wake();
     }
 
-    /// <summary>Stops the stream and tells the PC, and gives the display
-    /// hardware back.</summary>
-    internal void Stop()
-    {
-        lock (_gate)
-        {
-            // The screen's thread calls the source until Show returns.
-            _screen?.Show(null);
-            _play?.Dispose();
-            _play = null;
-            _screen?.Dispose();
-            _screen = null;
-        }
-    }
+    /// <summary>The page that is up, or null while there is none, as when a
+    /// PC's picture has the display to itself. Any thread may ask.</summary>
+    internal ScreenPage Page => _page;
 
     /// <summary>The numbers of the stream that is shown, or null.</summary>
     internal StreamNumbers? Numbers()
     {
-        lock (_gate)
+        lock (_gate) return _play is { } play ? new StreamNumbers(play.Watch.State, play.Watch.Why, play.Watch.Numbers, _screen.Numbers()) : null;
+    }
+
+    /// <summary>Tells the PC that the box stops watching, gives the controllers
+    /// back and closes the display.</summary>
+    public void Dispose()
+    {
+        _stop = true;
+        Wake();
+        if (_thread.IsAlive) _thread.Join(5000);
+    }
+
+    // ----- the thread ------------------------------------------------------
+
+    void Run()
+    {
+        int wait = 0;
+        while (!_stop)
         {
-            return _play is { } play ? new StreamNumbers(play.Watch.State, play.Watch.Why, play.Watch.Numbers, _screen.Numbers()) : null;
+            _wake.WaitOne(wait);
+            if (_stop) break;
+            try { wait = Turn(); }
+            catch (Exception e)
+            {
+                // Nothing here is expected to throw. A fault costs the page a
+                // second, and the controllers go back meanwhile.
+                Say("display: " + e.GetType().Name + ": " + e.Message);
+                NoPainter();
+                _on = null;
+                wait = 0;
+                if (!_stop) Thread.Sleep(1000);
+            }
         }
+        End();
+        _pads?.Dispose();
+        _speaker?.Dispose();
+        _screen?.Dispose();
+        NoPainter();
+        _settings.Write();
+    }
+
+    /// <summary>Looks at everything once and does what is due.</summary>
+    /// <returns>How long there is nothing to do, in milliseconds.</returns>
+    int Turn()
+    {
+        while (_asked.TryDequeue(out var order)) order();
+        if (_screen == null)
+        {
+            if (!_settings.On) return Timeout.Infinite;
+            Open();
+        }
+        long now = MenuClock.NowMs;
+        Look(now);
+        See(now);
+        Hear(now);
+        Press(now);
+
+        // What was asked for ends when nobody is there to see it.
+        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds, Plays, now)) End();
+        _holds = _owner.Decide(Place());
+        if (_holds) _pads.Hold();
+        else _pads.LetGo();
+        _settings.Keep(_settings.Kept with { HadControllers = _owner.Last });
+
+        bool sounds = _play != null && _on != null && (_hasShown || _state is LinkWatchState.Starting or LinkWatchState.Watching)
+            && _state != LinkWatchState.Ended && _picked.View.Sound;
+        _speaker.Play(sounds ? _play : null, sounds ? _on : null);
+        if (_on == null) return _play == null ? Timeout.Infinite : LookMs;
+
+        var page = _light.Lit ? _flow.Page(Facts(), now) : null;
+        // What is down was meant for the page before.
+        if (page?.Id != _page?.Id) _pads.Settle();
+        _page = page;
+        Draw(page, now);
+        int wait = _holds ? HoldMs : GlanceMs;
+        return page is { Busy: true } ? Math.Min(wait, ScreenPainter.UntilNextStep(MenuClock.NowMs)) : wait;
+    }
+
+    void Say(string text)
+    {
+        if (_said == text) return;
+        _said = text;
+        _log(text);
+    }
+
+    void Open()
+    {
+        var screen = _host.NewScreen(_settings.Wish);
+        screen.Changed += Wake;
+        screen.Began += source =>
+        {
+            _began = source;
+            Wake();
+        };
+        _pads ??= _host.NewPads(Wake);
+        _speaker ??= _host.NewSpeaker();
+        _decodes = _host.Decodes;
+        _light = new ScreenLight(_goneAt = MenuClock.NowMs);
+        lock (_gate) _screen = screen;
+        screen.Start();
+    }
+
+    /// <summary>The rest of the program, twice a second.</summary>
+    void Look(long now)
+    {
+        if (now < _lookAt) return;
+        _lookAt = now + LookMs;
+        var link = _host.Link;
+        var there = link?.ConnectedFingerprints() ?? [];
+        _pcs = _host.Paired.Select(pc =>
+        {
+            bool connected = there.Contains(pc.Fingerprint, StringComparer.OrdinalIgnoreCase);
+            return new ScreenPc(pc.Fingerprint, pc.Name, connected, connected && link.KnowsRemotePlay(pc.Fingerprint));
+        }).ToArray();
+        _linkRuns = link != null;
+        _engineRuns = _host.EngineRuns;
+        _hostPlays = _host.CableTaken || _host.MotionIsRead;
+        _browserPlays = _host.BrowserWatches;
+        _controllers = _pads.Count();
+    }
+
+    /// <summary>The display came or went.</summary>
+    void See(long now)
+    {
+        var on = _screen.Display;
+        if (on == _on) return;
+        _on = on;
+        NoPainter();
+        if (on == null)
+        {
+            _goneAt = now;
+            // Its controllers go back, and a display that comes back does not
+            // take them again.
+            _flow.Close();
+            return;
+        }
+        _painter = new ScreenPainter(on.CanvasWidth, on.CanvasHeight);
+        _light.Light(now);
+        _owner.DisplayCame();
+    }
+
+    void NoPainter()
+    {
+        _painter?.Dispose();
+        (_painter, _page, _shown, _owed) = (null, null, default, false);
+    }
+
+    void Draw(ScreenPage page, long now)
+    {
+        var (changed, shown) = _painter.Paint(page, now);
+        if (changed.Empty && shown == _shown && !_owed) return;
+        _shown = shown;
+        _owed = !_screen.Draw(_on, _painter.Pixels, _painter.Stride, changed, shown);
+    }
+
+    // ----- the controllers -------------------------------------------------
+
+    /// <summary>A PC's picture is on the display, or was a moment ago and comes
+    /// back by itself.</summary>
+    bool Plays => _play != null && _hasShown && _state != LinkWatchState.Ended;
+
+    PadPlace Place() => new(Lit: _on != null && _light.Lit, Plays, _flow.Menu, _hostPlays, _browserPlays, HasPc: _pcs.Length > 0, PcConnected: _pcs.Any(pc => pc.Connected));
+
+    void Press(long now)
+    {
+        if (_holds)
+        {
+            while (_pads.TryTake(out var key))
+            {
+                _light.Press(key == PadKey.Both, others: false, now);
+                _flow.Press(key, Facts(), now);
+            }
+            return;
+        }
+        if (_on == null) return;
+        var glance = _pads.Glance();
+        if (glance == PadGlance.Nothing) return;
+        _light.Press(glance == PadGlance.Both, PadOwner.HasOthers(Place()), now);
+        // Whoever holds View and Menu for a second wants the screen, also when
+        // it was black until then.
+        if (glance == PadGlance.Both) _flow.Called(Facts());
+    }
+
+    ScreenFacts Facts() => new()
+    {
+        Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
+        Address = _host.Address, Holds = _holds, Others = PadOwner.HasOthers(Place()), Labels = _pads.Labels,
+        Play = _play == null ? null : new ScreenPlay(_pc, _name)
+        {
+            State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
+        },
+    };
+
+    // ----- the picture -----------------------------------------------------
+
+    void Begin(string pc)
+    {
+        End();
+        if (_screen == null) Open();
+        if (!_picks.TryGetValue(pc, out var picks)) _picks[pc] = picks = new ScreenPicks();
+        long now = MenuClock.NowMs;
+        (_pc, _picked, _name) = (pc, picks, _host.Paired.FirstOrDefault(p => p.Fingerprint.Equals(pc, StringComparison.OrdinalIgnoreCase)).Name ?? "The PC");
+        (_state, _hasShown, _held, _until, _monitors) = (LinkWatchState.Unlinked, false, false, 0, []);
+        // It tells this request from the one before (ScreenPlay.AskedAt).
+        _askedAt = Math.Max(now, _askedAt + 1);
+        _goneAt = now;
+        _light.Light(now);
+        _settings.Keep(_settings.Kept with { LastPc = pc });
+
+        var play = new LinkPlay(_screen, () => _host.Link, pc, () => Ask(picks)) { News = Wake };
+        lock (_gate) _play = play;
+        _screen.Show(play);
+    }
+
+    /// <summary>Stops the picture, or the question for one, and tells the
+    /// PC.</summary>
+    void End()
+    {
+        if (_play is not { } play) return;
+        // What was said before the end still gets there, so the PC has every
+        // pick that a line could carry.
+        _picked.Over(lost: _state != LinkWatchState.Watching);
+        // The sound card's thread and the screen's call the source until these
+        // two return.
+        _speaker.Play(null, null);
+        _screen.Show(null);
+        lock (_gate) _play = null;
+        play.Dispose();
+        _log("display: the picture is over");
     }
 
     /// <summary>The box's own fields of the request: the name the PC's card
-    /// shows, which place at this box asks, and whether that PC gives the
-    /// box's controllers slots of their own
-    /// (BoxPlay.CableTakesControllers).</summary>
-    static JsonObject Ask() => new()
+    /// shows, which place at this box asks, whether that PC gives the box's
+    /// controllers slots of their own (BoxPlay.CableTakesControllers), and the
+    /// view the user picked, for a PC that knows none of this place yet. The
+    /// screen's thread calls it.</summary>
+    JsonObject Ask(ScreenPicks picks) => new()
     {
         ["name"] = Environment.MachineName,
         ["viewer"] = "display",
-        ["controllers"] = !BoxPlay.CableTakesControllers(),
+        ["controllers"] = !_host.CableTaken,
+        ["view"] = picks.Whole(),
     };
 
-    static string Words(LinkWatchState state, string why)
-        => why is null ? state.ToString() : state + ", " + why;
-
-    public void Dispose()
+    void Hear(long now)
     {
-        lock (_gate) _over = true;
-        Stop();
+        if (_play is not { } play) return;
+        while (play.TryHear(out string json)) Hear(play, json, now);
+        if (!_hasShown && _began == play) _hasShown = true;
+        var state = play.Watch.State;
+        if (state == _state) return;
+        _state = state;
+        if (state != LinkWatchState.Ended)
+        {
+            _log("display: " + state);
+            return;
+        }
+        // The word comes from another PC, and a later PadForge has new ones.
+        string why = play.Watch.Why;
+        _log("display: " + state + ", " + (why.Length <= 20 && why.All(char.IsAsciiLetter) ? why : "for a reason that is no word"));
+        _until = play.Watch.Seconds is > 0 and int seconds ? now + seconds * 1000L : 0;
+        _picked.Over(lost: why == "lost");
+        _light.Light(now);
     }
+
+    /// <summary>One message of the PC, as PadForge's own page takes it
+    /// (play_client.js, hear).</summary>
+    void Hear(LinkPlay play, string json, long now)
+    {
+        if (PlayTalk.Read(json) is not { } news) return;
+        switch (PlayTalk.Text(news, "type"))
+        {
+            case "waiting" or "allowed":
+                _held = false;
+                _until = PlayTalk.Text(news, "type") == "waiting" && news["seconds"] is JsonValue s && s.TryGetValue(out int seconds) && seconds > 0 ? now + seconds * 1000L : 0;
+                if (news["displays"] is JsonArray displays) _monitors = displays.Select(Monitor).OfType<ScreenMonitor>().Take(MostMonitors).ToArray();
+                Tell(play, _picked.Hear(news["view"] as JsonObject));
+                break;
+            case "held":
+                _held = news["on"] is JsonValue on && on.TryGetValue(out bool held) && held;
+                break;
+        }
+    }
+
+    static ScreenMonitor? Monitor(JsonNode node)
+        => node is JsonObject d && d["id"] is JsonValue i && i.TryGetValue(out string id) && id.Length is > 0 and <= 64
+            && d["width"] is JsonValue w && w.TryGetValue(out int width) && d["height"] is JsonValue h && h.TryGetValue(out int height) ? new(id, width, height) : null;
+
+    /// <summary>Says another view to the PC. Without a talk the pick waits for
+    /// the next one (ScreenPicks).</summary>
+    static void Tell(LinkPlay play, JsonObject view)
+    {
+        if (view != null) play.Watch.Say(new JsonObject { ["type"] = "view", ["view"] = view }.ToJsonString());
+    }
+
+    // ----- what a press orders ---------------------------------------------
+
+    void IScreenOrders.Watch(string fingerprint) => Begin(fingerprint);
+    void IScreenOrders.Stop() => End();
+    void IScreenOrders.View(ScreenView view) { if (_play is { } play) Tell(play, _picked.Pick(view)); }
+    void IScreenOrders.Take() => _owner.Take();
+    void IScreenOrders.Give() => _owner.Give();
 }

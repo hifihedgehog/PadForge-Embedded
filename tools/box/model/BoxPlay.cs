@@ -50,6 +50,9 @@ sealed class BoxPlay
     LinkServer _padsOf;
     int _talks;
 
+    /// <summary>Whether a browser watches, or asks to.</summary>
+    internal bool IsWatched => Volatile.Read(ref _talks) > 0;
+
     /// <param name="input">PadForge's input service, or null before it is
     /// made.</param>
     internal BoxPlay(Func<InputService> input, CancellationToken stop) => (_input, _stop) = (input, stop);

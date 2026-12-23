@@ -174,7 +174,7 @@ static class PlayCheck
     /// <summary>Starts an end on a port that is free. Remote Link listens on
     /// one number for TCP and UDP, so it cannot leave the pick to the
     /// system.</summary>
-    static bool Start(LinkServer end)
+    internal static bool Start(LinkServer end)
     {
         for (int i = 0; i < 10; i++)
         {
