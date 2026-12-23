@@ -338,7 +338,7 @@ internal sealed class ScreenPicks
 internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart> parts = null)
 {
     private readonly IReadOnlyList<IScreenPart> _parts = parts ?? [];
-    private IScreenPart _part; // whose pages are up
+    private IScreenPart _part, _under; // whose pages are up, and whose were when that one came up by itself
     /// <summary>A page that comes up by itself takes no press for so long. It
     /// was meant for the page before (PadForge's question cards do the same,
     /// RequestCard.Quiet).</summary>
@@ -428,16 +428,21 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     /// itself now.</summary>
     private ScreenPage InPart(ScreenFacts f, long now)
     {
-        if (_part == null && _parts.FirstOrDefault(p => p.Calls(f, now)) is { } calls) (_part = calls).Open("", f, now);
-        var page = _part?.Page(f, now);
-        if (page == null) _part = null;
-        return page;
+        if (_under == null && _parts.FirstOrDefault(p => p != _part && p.Calls(f, now)) is { } calls)
+        {
+            (_part, _under) = (calls, _part);
+            calls.Open("", f, now);
+        }
+        for (; _part != null; (_part, _under) = (_under, null))
+            if (_part.Page(f, now) is { } page) return page;
+        return null;
     }
 
     private void Leave()
     {
         _part?.Close();
-        _part = null;
+        _under?.Close();
+        _part = _under = null;
     }
 
     // The first page.

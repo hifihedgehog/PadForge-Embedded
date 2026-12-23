@@ -20,7 +20,8 @@ using PadForge.Services;
 namespace BoxModel;
 
 /// <summary>A device in the same network that has Remote Link on and is not
-/// paired. All of it is what the device says of itself.</summary>
+/// paired. All of it is what the device says of itself, and anybody can say
+/// so.</summary>
 internal sealed record ScreenPeer(string Fingerprint, string Name, string Host, int Port);
 
 /// <summary>PadForge's question whether to pair, as it stands now.</summary>
@@ -37,7 +38,7 @@ internal sealed record ScreenQuestion(object Dialog, int Number, string Code, st
     /// <summary>When it came, on the pages' clock in milliseconds.</summary>
     internal long Since { get; init; }
 
-    internal bool IsOf(string fingerprint) => fingerprint.StartsWith(Identity.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
+    internal bool IsOf(string fingerprint) => Identity.Length > 0 && fingerprint.StartsWith(Identity.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>How Remote Link stands.</summary>
@@ -81,7 +82,7 @@ internal sealed class ScreenPairing(Func<InputService> input) : IScreenPairing
 {
     /// <summary>How often the list of devices is read, in
     /// milliseconds.</summary>
-    private const int EveryMs = 500;
+    private const int EveryMs = 250;
 
     private ScreenLinkFacts _last = new();
     private long _next = long.MinValue;

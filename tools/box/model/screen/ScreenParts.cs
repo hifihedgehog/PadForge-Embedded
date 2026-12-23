@@ -16,8 +16,10 @@ internal interface IScreenPart : IDisposable
     /// row with the same Id.</summary>
     IEnumerable<ScreenRow> Entries(ScreenFacts f);
 
-    /// <summary>It comes up by itself in place of the first page, as a question
-    /// does that somebody has to answer.</summary>
+    /// <summary>It comes up by itself, as a question does that somebody has to
+    /// answer: over the first page, or over the pages of another part, which come
+    /// back afterward. A second one waits for the first, and all of them wait
+    /// while a PC is played.</summary>
     bool Calls(ScreenFacts f, long now) => false;
 
     /// <summary>One of its rows was picked, or it called, and then the entry is

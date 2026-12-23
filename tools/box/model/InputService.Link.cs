@@ -3,6 +3,7 @@
 // the answer to the question. The web page uses PadForge's own commands, which
 // tell nobody how an attempt ended.
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,13 +29,26 @@ namespace PadForge.Services
             {
                 var paired = trust.Peers.Select(p => p.FingerprintHex).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var p in found.Peers)
-                    if (!paired.Contains(p.FingerprintHex)) near.Add(new(p.FingerprintHex, p.Name, p.Endpoint.Address.ToString(), p.Endpoint.Port));
+                    if (!paired.Contains(p.FingerprintHex)) near.Add(new(p.FingerprintHex, NameOnScreen(p.Name), p.Endpoint.Address.ToString(), p.Endpoint.Port));
             }
             return new ScreenLinkFacts
             {
                 Ready = _settingsService?.RemoteLink != null, On = _mainVm.Dashboard.EnableRemoteLink, Runs = _linkServer != null,
                 Locked = _mainVm.Dashboard.RemoteLinkPasswordDialog != null, Says = _mainVm.Dashboard.RemoteLinkStatus ?? "", Near = near, Question = RemoteLinkPairDialog.Up,
             };
+        }
+
+        /// <summary>A name out of the network on one line. What breaks a line or
+        /// turns its direction is left out, so that no name can look like more
+        /// than a name.</summary>
+        internal static string NameOnScreen(string name)
+        {
+            const int most = 60;
+            string plain = new((name ?? "").Where(c => !char.IsControl(c)
+                && CharUnicodeInfo.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)).ToArray());
+            plain = plain.Trim();
+            if (plain.Length > most) plain = plain[..(char.IsHighSurrogate(plain[most - 1]) ? most - 1 : most)];
+            return plain.Length > 0 ? plain : "Another Device";
         }
 
         internal void TurnLinkOn() => _dispatcher.BeginInvoke(() => _mainVm.Dashboard.EnableRemoteLink = true);

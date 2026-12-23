@@ -477,13 +477,14 @@ namespace BoxModel
             var before = _wishNow;
             var wish = _wish;
             _wishNow = wish;
-            _failed = 0;
+            bool same = before != null && (before.Socket, before.Width, before.Height, before.MilliHertz) == (wish.Socket, wish.Width, wish.Height, wish.MilliHertz);
+            // A display that did not turn on gets another try with another wish.
+            if (!same) _failed = 0;
             if (_on == null) { _nextLook = 0; return; }
             // The mode that is on may be the one that is asked for by its name now,
             // or the box's own choice again.
             var mode = wish.Width > 0 ? new ScreenMode(wish.Width, wish.Height, wish.MilliHertz) : _offer.Modes.FirstOrDefault();
-            if (before != null && (before.Socket, before.Width, before.Height, before.MilliHertz) == (wish.Socket, wish.Width, wish.Height, wish.MilliHertz)
-                || mode == new ScreenMode(_on.Width, _on.Height, _on.MilliHertz) && (wish.Socket ?? _on.Socket) == _on.Socket)
+            if (same || mode == new ScreenMode(_on.Width, _on.Height, _on.MilliHertz) && (wish.Socket ?? _on.Socket) == _on.Socket)
             {
                 SetMargins();
                 return;

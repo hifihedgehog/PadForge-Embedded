@@ -294,7 +294,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         var (wish, before) = (_settings.Wish, _wished);
         if (wish != before)
         {
-            if (_on != null && (wish.Socket, wish.Width, wish.Height, wish.MilliHertz) != (before.Socket, before.Width, before.Height, before.MilliHertz)) (_changes, _changedAt) = (true, now);
+            if (_changes || _on != null && (wish.Socket, wish.Width, wish.Height, wish.MilliHertz) != (before.Socket, before.Width, before.Height, before.MilliHertz)) (_changes, _changedAt) = (true, now);
             _screen.Wish = _wished = wish;
         }
         else if (_changes && now - _changedAt >= ChangeMs)

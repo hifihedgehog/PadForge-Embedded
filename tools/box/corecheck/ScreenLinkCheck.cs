@@ -224,6 +224,12 @@ static class ScreenLinkCheck
         Is("one that goes", room.Shows, "Pair Another Device / No unpaired devices nearby. " + HowTo + " (>Paired Devices = 1)");
         room.Press(PadKey.Back);
         Is("and the first page", room.Page.Title, "PadForge");
+
+        // A name comes from whoever is in the network.
+        string Name(string name) => PadForge.Services.InputService.NameOnScreen(name);
+        Is("a name without what breaks or turns a line", Name(" De" + (char)10 + "s" + (char)0x202E + "k" + (char)0x2028 + " ") + ", " + Name(null) + ", " + Name(new string('a', 59) + char.ConvertFromUtf32(0x1F3AE)).Length,
+            "Desk, Another Device, 59");
+        Is("a question without an identity is nobody's", !new ScreenQuestion(null, 1, "", "").IsOf(Desk));
     }
 
     static void TheCall()
@@ -436,6 +442,17 @@ static class ScreenLinkCheck
         Is("and the code stays on the display", box.Client.Page?.Code ?? "", "123 456");
         link.Reply.SetResult(true);
         Is("until both are linked", Until(() => box.Client.Page?.Title == "PadForge"));
+
+        // Somebody left the settings open.
+        box.Press(PadKey.Down, PadKey.Accept);
+        Is("another page is up", Until(() => box.Client.Page?.Title == "Settings"));
+        link.Ask(2, PadForge.Engine.Menus.MenuClock.NowMs);
+        Is("a question comes over it", Until(() => box.Client.Page?.Id == "question 2"));
+        box.Press(PadKey.Accept);
+        link.Shut();
+        Is("the answer has its page", Until(() => box.Client.Page?.Id == "over"));
+        box.Press(PadKey.Accept);
+        Is("and then the settings are back", Until(() => box.Client.Page?.Title == "Settings"));
     }
 
     // ----- with PadForge itself --------------------------------------------
