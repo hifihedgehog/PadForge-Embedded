@@ -53,6 +53,7 @@ static class SetUpCheck
         TheCode();
         TheKeys();
         TheNetworks();
+        TheKeyboard();
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -475,6 +476,82 @@ static class SetUpCheck
         }
         KeyboardLayouts.Pick(KeyboardLayouts.IdOf(KeyboardLayouts.Us));
     }
+
+    /// <summary>A keyboard at the box and no controller: the network, its password
+    /// with Shift and AltGr, and what the line does with the other keys.</summary>
+    static void TheKeyboard()
+    {
+        const int shift = 0x2A, altGr = 0x138, ctrl = 0x1D, caps = 0x3A, enter = 0x1C, escape = 0x01, back = 0x0E, accent = 0x29, acute = 0x0D, a = 0x1E, e = 0x12, q = 0x10;
+        var german = KeyboardLayouts.All.First(l => ((long)l.Handle & 0xFFFF) == 0x407);
+        KeyboardLayouts.Pick(KeyboardLayouts.IdOf(german.Handle));
+        var pages = new PageKeys(() => MappedKeys.None) { On = true };
+        var desk = new KeyDesk { Pages = pages };
+        var room = new Room();
+        int locks = 0;
+        void Keys(params (int Scan, bool Down)[] all)
+        {
+            foreach (var (scan, down) in all) desk.Take([new KeyNews(KeyStep.Key, down ? KeyFlags.Down : 0, 0, (ushort)scan, 1, locks)]);
+            while (pages.TryTake(out var key)) pages.Press(key, room.Flow, 5, room.Facts, room.Now);
+        }
+        void Tap(params int[] scans) { foreach (int scan in scans) Keys((scan, true), (scan, false)); }
+        void With(int held, params int[] scans)
+        {
+            Keys((held, true));
+            Tap(scans);
+            Keys((held, false));
+        }
+        ScreenKeys Line() => room.Page.Keys.Keys;
+
+        room.Facts = room.Facts with { Controllers = 0 };
+        _ = room.Page;
+        Is("without a controller no page about Wi-Fi comes by itself", room.Later(ScreenNetwork.GlanceMs)?.Id, "start");
+        room.Facts = room.Facts with { Keyboard = true, Keyed = true };
+        var page = room.Later(ScreenNetwork.GlanceMs);
+        Is("with a keyboard it does", page.Id + " " + Hinted(page), "wifi Enter Select, Esc Not now");
+        room.Now += ScreenFlow.QuietMs;
+        Tap(enter);
+        Is("Enter picks the network", room.Page.Title + " " + room.Page.Line + ", " + Hinted(room.Page), "Attic Password, Enter Done, Esc Cancel");
+        Tap(q, 0x15);
+        With(shift, a, 0x03);
+        With(altGr, q, 0x08, 0x0C);
+        Tap(0x0C, 0x39);
+        Is("a password with Shift, AltGr and a space, as the German layout has them", Line().Text, "qzA\"@{\\\xDF ");
+        Tap(accent, a, acute, e, accent, 0x39);
+        Is("an accent waits for the next key", Line().Text, "qzA\"@{\\\xDF \xE2\xE9^");
+        Tap(accent, back);
+        Is("and Backspace takes that back first", Line().Text, "qzA\"@{\\\xDF \xE2\xE9^");
+        Tap(back, 0x147, 0x153, 0x14D, a, 0x14F, 0x14B, 0x3B, 0x0F);
+        Is("Home, Del, Right, End, Left and Backspace", Line().Text + " " + room.Page.Keys.Caret, "zaA\"@{\\\xDF \xE2\xE9 10");
+        With(ctrl, a, e);
+        Is("a shortcut types nothing", Line().Text, "zaA\"@{\\\xDF \xE2\xE9");
+        Tap(caps);
+        locks = 1;
+        Is("Caps Lock shows on the display's keyboard", Row(room.Page.Keys, 2).StartsWith("Caps=1") || Row(room.Page.Keys, 2).Contains(" A S D"));
+        Tap(a);
+        With(shift, a);
+        Tap(caps);
+        locks = 0;
+        Tap(a);
+        locks = 2;
+        Tap(0x47, 0x53);
+        locks = 0;
+        Tap(0x4B, 0x4B, 0x53);
+        Is("Caps Lock turns the letters around, and NumLock makes digits", Line().Text, "zaA\"@{\\\xDF \xE2" + "Aaa,\xE9");
+        for (int i = 0; i < 80; i++) Tap(a);
+        Is("the line takes no more than a password has", System.Text.Encoding.UTF8.GetByteCount(Line().Text) == 64);
+        Tap(escape);
+        Is("Escape cancels", room.Page.Id, "wifi");
+        room.Now += ScreenFlow.QuietMs;
+        Tap(enter);
+        Is("the next line begins empty", Line().Text, "");
+        foreach (int scan in new[] { 0x19, a, 0x1F, 0x1F, 0x11, 0x18, 0x13, accent }) Tap(scan);
+        Tap(enter);
+        room.Later();
+        Is("Enter joins, with the accent that waited", room.Helper.Heard(), $$"""{"op":"join","id":"{{Helper.Id("Attic")}}","password":"passwor^","leave":true}""");
+        KeyboardLayouts.Pick(KeyboardLayouts.IdOf(KeyboardLayouts.Us));
+    }
+
+    static string Hinted(ScreenPage page) => string.Join(", ", page.Hints.Select(h => (h.Key ?? h.Button.ToString()) + " " + h.Text));
 
     /// <summary>The characters from space to ~ that no key types with the
     /// layout that is picked, on both pages, with and without Shift and

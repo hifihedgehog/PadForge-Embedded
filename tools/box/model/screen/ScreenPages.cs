@@ -50,6 +50,9 @@ internal sealed record ScreenRow(string Id, string Text, ScreenRowKind Kind = Sc
 internal readonly record struct ScreenHint(OskInput Button, OskInput With, string Text)
 {
     internal ScreenHint(OskInput button, string text) : this(button, OskInput.None, text) { }
+    /// <summary>The keyboard's key that does it, which stands there in the button's
+    /// place, or null.</summary>
+    internal string Key { get; init; }
 }
 
 /// <summary>A line along the display's edges, for a page on which they are
@@ -179,6 +182,13 @@ internal sealed record ScreenFacts
     internal bool Touched { get; init; }
     /// <summary>A finger was on the display lately.</summary>
     internal bool Fingers { get; init; }
+    /// <summary>A keyboard works the pages now, and its keys were pressed
+    /// last.</summary>
+    internal bool Keyed { get; init; }
+    /// <summary>A keyboard is there.</summary>
+    internal bool Keyboard { get; init; }
+    /// <summary>A press reaches the page.</summary>
+    internal bool Steered => Holds || Keyed;
     /// <summary>Somebody else could have them.</summary>
     internal bool Others { get; init; }
     internal OskFamily Labels { get; init; }
@@ -418,8 +428,9 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         if (page?.Id != _page) (_page, _pageSince) = (page?.Id, now);
         if (page == null) return null;
         // A finger taps the hints, so they stay while one is about.
-        if (_part != null && !f.Holds && !f.Fingers) page = page with { Hints = TakeThem };
-        return page with { Picked = Picked(page), Live = f.Holds || f.Touched, Top = _tops.TryGetValue(page.Id, out int top) ? top : null, Labels = f.Labels };
+        if (_part != null && !f.Steered && !f.Fingers) page = page with { Hints = TakeThem };
+        if (f.Keyed) page = page with { Hints = PageKeys.Hints(page) };
+        return page with { Picked = Picked(page), Live = f.Steered || f.Touched, Top = _tops.TryGetValue(page.Id, out int top) ? top : null, Labels = f.Labels };
     }
 
     /// <summary>A finger landed on a row. The list stays as the finger found
@@ -443,7 +454,8 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         if (Page(f, now) is { } page && (!page.Sudden || now - _pageSince >= QuietMs)) _part?.Tap(what, f, now);
     }
 
-    /// <summary>A press, while the screen has the controllers.</summary>
+    /// <summary>A press, while the screen has the controllers, or of a finger or a
+    /// keyboard.</summary>
     internal void Press(PadKey key, ScreenFacts f, long now)
     {
         if (Page(f, now) is not { } page) return;
@@ -451,15 +463,13 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         if (_part != null && page.Sudden && now - _pageSince < QuietMs) return;
         if (key is PadKey.Up or PadKey.Down && (_part == null || page.Rows.Count > 0))
         {
-            int at = page.Rows.Select(r => r.Id).ToList().IndexOf(page.Picked) + (key == PadKey.Up ? -1 : 1);
-            if (at >= 0 && at < page.Rows.Count) _picks[page.Id] = page.Rows[at].Id;
-            _tops.Remove(page.Id);
+            Move(page, key == PadKey.Up ? -1 : 1);
             return;
         }
         var row = page.Rows.FirstOrDefault(r => r.Id == page.Picked);
         if (_part != null)
         {
-            // A press without the controllers is a finger's. Somebody else may
+            // A press without the controllers is a finger's or a keyboard's. Somebody else may
             // be playing with them.
             if (page.Takes && f.Holds) orders.Take();
             _part.Press(key, row, f, now);
@@ -479,6 +489,21 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         else if (page.Rows.Count == 0) { }
         else if (key == PadKey.Back || key == PadKey.Accept && row?.Id is Cancel or BackId) orders.Stop();
         else if (key == PadKey.Accept && row is { Off: false }) orders.Watch(play.Fingerprint);
+    }
+
+    /// <summary>A keyboard moves the pick by so many rows, as far as there
+    /// are.</summary>
+    internal void Move(int by, ScreenFacts f, long now)
+    {
+        if (Page(f, now) is { } page && (_part == null || !page.Sudden || now - _pageSince >= QuietMs)) Move(page, by);
+    }
+
+    private void Move(ScreenPage page, int by)
+    {
+        if (page.Rows.Count == 0) return;
+        int at = page.Rows.Select(r => r.Id).ToList().IndexOf(page.Picked) + by;
+        _picks[page.Id] = page.Rows[Math.Clamp(at, 0, page.Rows.Count - 1)].Id;
+        _tops.Remove(page.Id);
     }
 
     /// <summary>View and Menu were held while others had the controllers. Over
@@ -548,8 +573,8 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         }
         page = page with { Rows = [.. page.Rows, .. more] };
         if (page.Rows.Count > 0) hints.Add(new(OskInput.South, more.Any(e => e.Id == Picked(page)) ? "Select" : "Play"));
-        if (f.Others) hints.Add(new(OskInput.East, "Give the controllers back"));
-        return page with { Hints = f.Holds ? hints : TakeThem };
+        if (f.Others && f.Holds) hints.Add(new(OskInput.East, "Give the controllers back"));
+        return page with { Hints = f.Steered ? hints : TakeThem };
     }
 
     internal static readonly ScreenHint[] TakeThem = [new(OskInput.View, OskInput.Menu, "Hold both for a second to use the controllers here")];
@@ -564,6 +589,8 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     // A picture that was asked for.
 
     private const string Cancel = "cancel", Again = "again", BackId = "back";
+    /// <summary>The picture comes back by itself.</summary>
+    internal const string AwayId = "away";
 
     private ScreenPage Playing(ScreenFacts f, ScreenPlay play, long now)
     {
@@ -580,7 +607,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         {
             // The PC has the controllers, and its picture comes back by itself.
             if (state == LinkWatchState.Watching && !play.Held) return null;
-            return new ScreenPage("away", ScreenGround.Veil, state == LinkWatchState.Watching ? HeldTitle : "Reconnecting")
+            return new ScreenPage(AwayId, ScreenGround.Veil, state == LinkWatchState.Watching ? HeldTitle : "Reconnecting")
             {
                 Busy = true,
                 Line = ScreenWords.Named(state == LinkWatchState.Watching ? HeldLine : "The connection to {pc} dropped.", pc),
@@ -604,7 +631,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
             Busy = state != LinkWatchState.Unsupported,
             Line = ScreenWords.Named(line, pc),
             Rows = [new(Cancel, "Cancel")],
-            Hints = f.Holds ? [new(OskInput.East, "Cancel")] : TakeThem,
+            Hints = f.Steered ? [new(OskInput.East, "Cancel")] : TakeThem,
         };
     }
 
@@ -619,7 +646,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         {
             Line = ScreenWords.Named(line, play.Name, ScreenWords.When(left)),
             Rows = [new(Again, wait > 0 ? button + " in " + ScreenWords.Clock(wait) : button) { Off = wait > 0 }, new(BackId, "Back")],
-            Hints = f.Holds ? [new(OskInput.South, "Select"), new(OskInput.East, "Back")] : TakeThem,
+            Hints = f.Steered ? [new(OskInput.South, "Select"), new(OskInput.East, "Back")] : TakeThem,
         };
     }
 
@@ -653,7 +680,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         {
             Line = ScreenWords.InShort(state, play.Held),
             Rows = rows,
-            Hints = f.Holds ? [new(OskInput.South, "Select"), new(OskInput.East, "Close")] : TakeThem,
+            Hints = f.Steered ? [new(OskInput.South, "Select"), new(OskInput.East, "Close")] : TakeThem,
         };
     }
 

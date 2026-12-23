@@ -1,4 +1,4 @@
-// Wi-Fi on the box's own display, with a controller alone. A box without a cable
+// Wi-Fi on the box's own display, with a controller or a keyboard alone. A box without a cable
 // and without a network it knows lists the ones it sees by itself, takes the
 // password on the on-screen keyboard (ScreenKeys.cs), joins and says how it
 // went. A row of the first page leads to the same list later.
@@ -155,7 +155,7 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
         if (_word is not { } word) return false;
         if (word.State == "connected") _dismissed = false;
         // The helper has opened its setup network, so there is no other.
-        return !_dismissed && word is { State: "hotspot", Saved: false } && f.EngineRuns && f.Holds && f.Controllers > 0;
+        return !_dismissed && word is { State: "hotspot", Saved: false } && f.EngineRuns && f.Holds && (f.Controllers > 0 || f.Keyboard);
     }
 
     public void Open(string entry, ScreenFacts f, long now)

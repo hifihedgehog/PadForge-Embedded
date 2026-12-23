@@ -102,6 +102,9 @@ internal sealed class ScreenTouch(ScreenFlow flow)
         _pitch = rows.Length > 1 ? rows[1].Place.Y - rows[0].Place.Y : rows[0].Place.Height;
     }
 
+    /// <summary>How many rows of its list the page shows.</summary>
+    internal static int Seen(ScreenStack drawn) => drawn.Parts.Count(p => First(p.What) is ScreenRow);
+
     private static object First(object what) => what is ITuple { Length: > 0 } all ? all[0] : what;
 
     private static ScreenKeySpot? KeyAt(TouchPress press, ScreenStack drawn)

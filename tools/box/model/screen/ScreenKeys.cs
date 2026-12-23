@@ -8,12 +8,14 @@
 // and Win, leave their places to Cancel, Done and the one that shows a
 // password.
 //
-// The input loop's thread types, and the display's thread looks.
+// The input loop's thread types, and the display's thread looks. What a keyboard at
+// the box types, the display's thread puts in (PageKeys.cs).
 // ScreenKeysPainter.cs draws it. What is typed goes into no log.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using PadForge.Common.Input.OnScreenKeyboard;
 using PadForge.Engine;
@@ -220,6 +222,98 @@ namespace BoxModel
                 _told = (_engine.Version, _edits);
             }
             _wake();
+        }
+
+        // A keyboard at the box.
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, [Out] char[] text, int size, uint flags, IntPtr layout);
+
+        /// <summary>The numpad's keys from 7 to the point as NumLock has
+        /// them.</summary>
+        private static ReadOnlySpan<byte> Numpad => [0x67, 0x68, 0x69, 0, 0x64, 0x65, 0x66, 0, 0x61, 0x62, 0x63, 0x60, 0x6E];
+
+        private bool _caps; // of that keyboard
+        private (uint Vk, uint Scan, byte[] State, string Text)? _accent; // a dead key that waits for the next one
+
+        /// <summary>A key went down, or repeats, on one of the box's keyboards. It
+        /// types what it types with this keyboard's layout. The display's thread
+        /// calls it.</summary>
+        internal void Type(in PageKey key)
+        {
+            lock (_gate)
+            {
+                if (_end != ScreenKeysEnd.Open) return;
+                bool caps = key.Mods.HasFlag(KeyMods.Caps) ^ (key is { Scan: 0x3A, Again: false });
+                // The keyboard on the display shows it.
+                if (caps != _caps)
+                {
+                    _layout.SetCaps(_caps = caps);
+                    _edits++;
+                }
+                int low = key.Scan & 0xFF;
+                bool further = key.Scan >> 8 == 1;
+                uint vk = key.Scan == 0 ? 0u : OskWindowsOutput.VirtualKeyOf((ushort)(further ? OskLayoutFrame.Ext | low : low), _layout.Handle);
+                if (!further && low is >= 0x47 and <= 0x53 && low is not (0x4A or 0x4E))
+                {
+                    // As Windows reads them, Shift takes NumLock back.
+                    if (key.Mods.HasFlag(KeyMods.Num) && !key.Mods.HasFlag(KeyMods.Shift)) vk = Numpad[low - 0x47];
+                    else further = true;
+                }
+                switch (further ? OskLayoutFrame.Ext | low : low)
+                {
+                    case 0x1C or OskLayoutFrame.Ext | 0x1C:
+                        if (key.Again) break;
+                        Insert(_accent?.Text);
+                        _end = ScreenKeysEnd.Done;
+                        break;
+                    case 0x01:
+                        if (!key.Again) _end = ScreenKeysEnd.Canceled;
+                        break;
+                    // An accent that waits is on no display, and it goes first.
+                    case 0x0E when _accent != null: break;
+                    case 0x0E or OskLayoutFrame.Ext | 0x53 or OskLayoutFrame.Ext | 0x4B or OskLayoutFrame.Ext | 0x4D:
+                        ((IOskOutput)this).TapKey((ushort)(further ? OskLayoutFrame.Ext | low : low), default);
+                        break;
+                    case OskLayoutFrame.Ext | 0x47: _caret = 0; break;
+                    case OskLayoutFrame.Ext | 0x4F: _caret = _text.Length; break;
+                    default:
+                        Typed(vk, (uint)low, key.Mods);
+                        return;
+                }
+                _accent = null;
+                _edits++;
+            }
+        }
+
+        /// <summary>Puts in what a key types, together with an accent that
+        /// waits.</summary>
+        private void Typed(uint vk, uint scan, KeyMods mods)
+        {
+            var state = new byte[256];
+            if (mods.HasFlag(KeyMods.Shift)) state[0x10] = state[0xA0] = 0x80;
+            // Windows makes AltGr Ctrl with Alt.
+            if ((mods & (KeyMods.Ctrl | KeyMods.AltGr)) != 0) state[0x11] = state[0xA2] = 0x80;
+            if ((mods & (KeyMods.Alt | KeyMods.AltGr)) != 0) state[0x12] = state[0xA4] = 0x80;
+            if (_caps) state[0x14] = 1;
+            var text = new char[8];
+            const uint keep = 4; // no accent stays behind in this thread
+            int count = vk == 0 ? 0 : ToUnicodeEx(vk, scan, state, text, text.Length, keep, _layout.Handle);
+            if (count == 0) return;
+            if (count < 0 && _accent == null)
+            {
+                _accent = (vk, scan, state, text[0].ToString());
+                return;
+            }
+            if (_accent is { } accent)
+            {
+                _accent = null;
+                ToUnicodeEx(accent.Vk, accent.Scan, accent.State, text, text.Length, 0, _layout.Handle);
+                count = ToUnicodeEx(vk, scan, state, text, text.Length, 0, _layout.Handle);
+            }
+            if (count <= 0 || text.AsSpan(0, count).ContainsAnyInRange('\0', '\x1F') || text.AsSpan(0, count).Contains('\x7F')) return;
+            Insert(new string(text, 0, count));
+            _edits++;
         }
 
         /// <summary>What there is to see now.</summary>

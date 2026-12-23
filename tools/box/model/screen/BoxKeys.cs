@@ -6,8 +6,14 @@
 // them.
 //
 //   KeyDesk.cs   says where all of it goes
+//   PageKeys.cs  has what works the display's pages
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using PadForge.Common.Input;
+using PadForge.Engine;
+using PadForge.Engine.Common;
 
 namespace BoxModel;
 
@@ -19,7 +25,7 @@ internal sealed class BoxKeys
     internal BoxKeys(Action<string> log)
     {
         _log = log;
-        Desk = new KeyDesk { Listen = Listen };
+        Desk = new KeyDesk { Listen = Listen, Pages = new PageKeys(Mapped) };
     }
 
     internal KeyDesk Desk { get; }
@@ -51,6 +57,29 @@ internal sealed class BoxKeys
     private void Run()
     {
         var news = new KeyNews[64];
-        while (true) Desk.Take(news.AsSpan(0, winshim_input_read(news, news.Length)));
+        while (true)
+        {
+            Desk.Take(news.AsSpan(0, winshim_input_read(news, news.Length)));
+            // A page needs a mouse's motion only as a sign of somebody. The list
+            // adds it up meanwhile.
+            if (!Desk.HasPc) Thread.Sleep(RestMs);
+        }
+    }
+
+    /// <summary>How long this thread rests after each look while no PC has the
+    /// keyboards and mice.</summary>
+    private const int RestMs = 10;
+
+    /// <summary>The keyboards and mice that are assigned to a virtual
+    /// controller.</summary>
+    private static MappedKeys Mapped()
+    {
+        if (SettingsManager.UserDevices is not { } devices) return MappedKeys.None;
+        (Guid Id, IntPtr Keyboard)[] all;
+        lock (devices.SyncRoot)
+            all = devices.Items.Where(ud => ud.IsOnline && ud.Device is SdlKeyboardWrapper or SdlMouseWrapper)
+                .Select(ud => (ud.InstanceGuid, (ud.Device as SdlKeyboardWrapper)?.RawInputHandle ?? 0)).ToArray();
+        var own = all.Where(d => SettingsManager.GetAssignedSlots(d.Id).Count > 0).ToArray();
+        return new MappedKeys(own.Any(d => d.Keyboard == RawInputListener.AggregateKeyboardHandle), own.Where(d => d.Keyboard != 0).Select(d => (int)d.Keyboard).ToArray(), own.Any(d => d.Keyboard == 0));
     }
 }
