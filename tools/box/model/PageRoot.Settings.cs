@@ -349,6 +349,71 @@ public sealed partial class PageRoot
                 w.WriteEndArray();
             });
         });
+        // The letters typed on that list, which WPF's text search looks up
+        // over every item (TextSearch.cs, FindMatchingPrefix). The page
+        // holds only the lines near the ones it shows, so it keeps the
+        // letters and the box looks. A part of millions of lines takes a
+        // while to go through, so the look runs beside the page's calls and
+        // stops once the part or the review is no longer shown. The answer
+        // goes to the page that asked: { "op": "lineFound", "id": the
+        // review, "shown": the part's row, "ask": n, "at": the line or -1,
+        // "used": whether it starts with Next }.
+        // arg: { "From": n, "Next": letters, "Prior": letters, "Ask": n }.
+        Add(gw, typeof(RecordingReviewModel), "ShownLines_Find", (o, a, ids) =>
+        {
+            var review = (RecordingReviewModel)o;
+            var shown = review.Shown;
+            var page = Connection.Current;
+            if (page == null || shown == null || a.ValueKind != JsonValueKind.Object
+                || !a.TryGetProperty("From", out var f) || f.ValueKind != JsonValueKind.Number || !f.TryGetInt32(out int from)
+                || !a.TryGetProperty("Ask", out var n) || n.ValueKind != JsonValueKind.Number || !n.TryGetInt32(out int ask)
+                || !a.TryGetProperty("Next", out var t) || t.ValueKind != JsonValueKind.String
+                || !a.TryGetProperty("Prior", out var p) || p.ValueKind != JsonValueKind.String)
+                return;
+            string next = t.GetString(), prior = p.GetString();
+            if (next.Length == 0) return;
+            var lines = review.ShownLines;
+            long reviewId = ids.Of(review), shownId = ids.Of(shown);
+            _ = Task.Run(() =>
+            {
+                var (at, used) = FindLine(lines, from, next, prior,
+                    () => ReferenceEquals(_main.RecordingReview, review) && ReferenceEquals(review.Shown, shown));
+                page.Tell("lineFound", w =>
+                {
+                    w.WriteNumber("id", reviewId);
+                    w.WriteNumber("shown", shownId);
+                    w.WriteNumber("ask", ask);
+                    w.WriteNumber("at", at);
+                    w.WriteBoolean("used", used);
+                });
+            });
+        });
+    }
+
+    /// <summary>WPF's look for a typed prefix (TextSearch.cs,
+    /// FindMatchingPrefix): the first line that starts with next in any
+    /// case, from the line from on and round the part, else the first past
+    /// from that starts with prior, when there is one. The box holds no
+    /// language's data, so letters compare by their case alone. A file that
+    /// stops reading finds nothing.</summary>
+    static (int At, bool Used) FindLine(IReadOnlyList<string> lines, int from, string next, string prior, Func<bool> goOn)
+    {
+        int total = lines.Count, fallback = -1;
+        if (from < 0) return (-1, false);
+        try
+        {
+            for (int i = from; i < total;)
+            {
+                if ((i & 1023) == 0 && !goOn()) return (-1, false);
+                string line = lines[i];
+                if (line.StartsWith(next, StringComparison.OrdinalIgnoreCase)) return (i, true);
+                if (prior.Length > 0 && fallback < 0 && i != from && line.StartsWith(prior, StringComparison.OrdinalIgnoreCase)) fallback = i;
+                if (++i >= total) i = 0;
+                if (i == from) break;
+            }
+        }
+        catch (IOException) { return (-1, false); }
+        return (fallback, false);
     }
 
     /// <summary>Add Theme with the file the page posted: kept beside the

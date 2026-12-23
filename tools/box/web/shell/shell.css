@@ -1201,6 +1201,19 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 }
 .rv-line-text { color: var(--TextFillColorPrimaryBrush); }
 .rv-line-percent { margin-inline-start: 14px; color: var(--TextFillColorTertiaryBrush); }
+/* The focus visual the theme gives a ListBoxItem, on the line the text
+   search found: a rectangle 2 inside the line, dashed 1 on and 2 off in the
+   system's own black, as a switch draws it (pad-kit.css, .sw-focus). An
+   item is as wide as its list. */
+.rv-line.found { min-width: 100%; }
+.rv-line-focus {
+    position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+    color-scheme: light; color: ButtonText;
+}
+.rv-line-focus > rect {
+    x: 2.5px; y: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px);
+    fill: none; stroke: currentColor; stroke-width: 1px; stroke-dasharray: 1px 2px;
+}
 /* Delete at the start, Copy Summary, Save... and Save and Post at the end
    (170-191), each 40 high with 18 at each side, then the line on Save and
    Post (192-193) and the status line (194). */

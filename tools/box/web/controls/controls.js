@@ -1132,10 +1132,17 @@
     // content's text, else its ToString, which is the name of its type for
     // an item that has none of its own. An item with no words matches
     // nothing.
-    function textSearch(count, words, go) {
-        var held = false, prefix = "", chars = [], at = -1, timer = 0;
+    //
+    // A list whose items' words the page does not hold gives far(start,
+    // next, prior, done) in place of words. It runs look() where the words
+    // are and calls done(at, used) with what that gives. The keys typed
+    // before the answer wait for it, as they do for WPF's own search.
+    function textSearch(count, words, go, far) {
+        var held = false, prefix = "", chars = [], at = -1, timer = 0, waiting = null, round = 0;
         function reset() {
             clearTimeout(timer);
+            waiting = null;
+            round++;
             held = false;
             prefix = "";
             chars = [];
@@ -1145,37 +1152,30 @@
             clearTimeout(timer);
             timer = setTimeout(reset, 1000);
         }
-        return {
-            // Whether characters are held, when a Space joins them.
-            typing: function () { return prefix !== ""; },
-            // DoSearch (178-252).
-            type: function (ch, e) {
-                var total = count();
-                // A held match past the end of a list made shorter finds
-                // nothing, as FindMatchingPrefix's loop does not run (414).
-                var start = held ? at : 0;
-                var prior = chars[chars.length - 1];
-                var repeated = prior !== undefined && anyCase.compare(prior, ch) === 0;
-                var next = prefix + ch, found = -1, fallback = -1, first = true;
-                for (var i = start; i < total; ) {
-                    var text = words(i);
-                    if (prefixLength(text, next) >= 0) {
-                        found = i;
-                        break;
-                    }
-                    // The fallback skips the item the search starts at.
-                    if (repeated) {
-                        if (!first && prefix !== "") {
-                            if (fallback < 0 && prefixLength(text, prefix) >= 0) fallback = i;
-                        } else {
-                            first = false;
-                        }
-                    }
-                    if (++i >= total) i = 0;
-                    if (i === start) break;
-                }
-                var used = found >= 0;
-                if (!used) found = fallback;
+        // FindMatchingPrefix (367-490): the item whose words start with
+        // next, from start on and round the list, else the first past start
+        // whose words start with prior, which is empty when no character
+        // repeats.
+        function look(start, next, prior) {
+            var total = count(), fallback = -1;
+            for (var i = start; i < total; ) {
+                var text = words(i);
+                if (prefixLength(text, next) >= 0) return { at: i, used: true };
+                if (prior && fallback < 0 && i !== start && prefixLength(text, prior) >= 0) fallback = i;
+                if (++i >= total) i = 0;
+                if (i === start) break;
+            }
+            return { at: fallback, used: false };
+        }
+        // DoSearch (178-252).
+        function type(ch, e) {
+            // A held match past the end of a list made shorter finds
+            // nothing, as FindMatchingPrefix's loop does not run (414).
+            var start = held ? at : 0;
+            var last = chars[chars.length - 1];
+            var repeated = last !== undefined && anyCase.compare(last, ch) === 0;
+            var next = prefix + ch;
+            function take(found, used) {
                 if (found >= 0) {
                     if (!held || found !== start) {
                         go(found, e);
@@ -1188,13 +1188,40 @@
                     held = true;
                 }
                 if (held) hold();
-            },
-            // DeleteLastCharacter (262-283).
-            back: function () {
-                if (!held || !chars.length) return;
-                prefix = prefix.slice(0, prefix.length - chars.pop().length);
-                hold();
             }
+            if (!far) {
+                var r = look(start, next, repeated ? prefix : "");
+                take(r.at, r.used);
+                return;
+            }
+            clearTimeout(timer);
+            waiting = [];
+            var mine = ++round;
+            far(start, next, repeated ? prefix : "", function (found, used) {
+                if (mine !== round) return;
+                var keys = waiting;
+                waiting = null;
+                take(found, used);
+                keys.forEach(function (k) { k(); });
+            });
+        }
+        // DeleteLastCharacter (262-283).
+        function back() {
+            if (!held || !chars.length) return;
+            prefix = prefix.slice(0, prefix.length - chars.pop().length);
+            hold();
+        }
+        // Runs a key now, or after the keys the search still owes.
+        function turn(key) {
+            if (waiting) waiting.push(function () { turn(key); });
+            else key();
+        }
+        return {
+            // Whether characters are held, when a Space joins them.
+            typing: function () { return prefix !== "" || !!waiting; },
+            type: function (ch, e) { turn(function () { type(ch, e); }); },
+            back: function () { turn(back); },
+            reset: reset
         };
     }
 
@@ -3781,6 +3808,7 @@
     // A ListBox's text search, paging, Home and End, for a list a page
     // draws itself.
     UI.listKeys = listKeys;
+    UI.textSearch = textSearch;
     UI.listStop = listStop;
     // Whether a ComboBox's list is open.
     UI.listOpen = function () { return !!openCombo; };
