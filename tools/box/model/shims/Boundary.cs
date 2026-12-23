@@ -207,27 +207,6 @@ namespace PadForge.Common.Input.OnScreenKeyboard
 
 namespace PadForge.Views
 {
-    /// <summary>Views/TouchpadOverlay.xaml.cs, a WPF window: on the box it
-    /// opens nothing.</summary>
-    public partial class TouchpadOverlay : System.Windows.Window
-    {
-        public event Action PositionChanged { add { } remove { } }
-
-        /// <summary>TouchpadOverlay.xaml.cs 354-357, as PadForge places it.</summary>
-        public void EnsureOnScreen(int preferredMonitor) => OverlayPlacement.EnsureOnScreen(this, preferredMonitor);
-
-        public int GetCurrentMonitor() => OverlayPlacement.GetCurrentMonitor(this);
-
-        public void SetSurfaceOpacity(double opacity) { }
-
-        /// <summary>No finger: the box shows no overlay to touch.</summary>
-        public TouchpadInputState GetMultiFingerState(out bool click)
-        {
-            click = false;
-            return default;
-        }
-    }
-
     /// <summary>Views/PadPage.xaml.cs, the pad page's WPF view: on the box
     /// the page is the browser's (web/pages/pad.js).</summary>
     public partial class PadPage : System.Windows.Controls.UserControl

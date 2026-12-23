@@ -77,6 +77,8 @@
 // --screensetup checks the settings of the display on its own pages
 // (ScreenSetupCheck.cs), and --screenlink the pairing there, with PadForge's own
 // when the SDL library is named (ScreenLinkCheck.cs).
+// --touch checks a touch panel on that display and what it is used for, and
+// draws PadForge's touch pads into a folder that is named (TouchCheck.cs).
 // --play checks a browser's talk with a linked PC through the box
 // (PlayCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
@@ -149,6 +151,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--cross") return CrossCheck.Run(args);
         if (args.Length > 0 && args[0] == "--screensetup") return ScreenSetupCheck.Run(args);
         if (args.Length > 0 && args[0] == "--screenlink") return ScreenLinkCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--touch") return TouchCheck.Run(args);
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 0 && args[0] == "--imports") return ImportCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();

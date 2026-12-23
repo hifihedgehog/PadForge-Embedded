@@ -323,6 +323,7 @@ static partial class ClientCheck
         public IScreenSpeaker NewSpeaker() => Speaker;
         public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [More];
         public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [new MagnifierLayer(wake), Mark = new Corner(wake)];
+        public TouchDesk Touch { get; } = new(() => MenuClock.NowMs);
         public bool Decodes => true;
         public LinkServer Link => Own;
         public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
@@ -459,6 +460,7 @@ static partial class ClientCheck
             TheSound(box, pc);
             TheDisplayGoes(box, pc);
             TheEnds(box, pc);
+            TheFingers(box, pc);
             TheDark(box, pc);
             TheOthers(box, pc);
             TheTroubles(box, pc);

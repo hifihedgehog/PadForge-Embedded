@@ -1257,6 +1257,13 @@ namespace System.Windows
         /// the page's, and the box says it held.</summary>
         public bool CaptureMouse() => true;
         public void ReleaseMouseCapture() { }
+        public bool IsMouseCaptured => false;
+
+        /// <summary>WPF's touches (UIElement.cs 3843-3887). The box sends a
+        /// finger to a window of its own display (TouchSurface.cs).</summary>
+        protected virtual void OnTouchDown(Input.TouchEventArgs e) { }
+        protected virtual void OnTouchMove(Input.TouchEventArgs e) { }
+        protected virtual void OnTouchUp(Input.TouchEventArgs e) { }
 
         public bool CaptureTouch(Input.TouchDevice touchDevice)
         {
@@ -1858,9 +1865,8 @@ namespace System.Windows.Media
         public void SetFontWeight(FontWeight weight) { _weight = weight; Invalidate(); }
         public void SetForegroundBrush(Brush brush) { Foreground = brush; Invalidate(); }
 
-        /// <summary>The text's outline. The box makes no glyph outline, so
-        /// the outline is empty.</summary>
-        public Geometry BuildGeometry(Point origin) => new PathGeometry();
+        /// <summary>The text's outline (BoxTextOutline.cs).</summary>
+        public Geometry BuildGeometry(Point origin) => BoxModel.BoxText.OutlineOf(Layout, origin);
     }
 
     [BoxModel.WpfShim]

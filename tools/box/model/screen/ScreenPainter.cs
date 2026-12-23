@@ -264,8 +264,8 @@ internal sealed partial class ScreenPainter : IDisposable
         canvas.DrawRoundRect(all, (float)(radius - thick / 2), (float)(radius - thick / 2), line);
     }
 
-    /// <summary>The pieces of the page that was drawn last, for the
-    /// tests.</summary>
+    /// <summary>The pieces of the page that was drawn last. A row's begins with
+    /// its ScreenRow and a button's with its ScreenHint (ScreenTouch.cs).</summary>
     internal IEnumerable<(ScreenRect Place, object What)> Parts => _pieces.Select(p => (p.Place, p.What));
 
     // The three kinds of a page.
@@ -531,7 +531,7 @@ internal sealed partial class ScreenPainter : IDisposable
 
     private void Rows(ScreenPage page, double x, double y, double width, int fit, double height, double gap, double size, bool centered)
     {
-        int picked = Math.Max(0, page.Rows.ToList().FindIndex(r => r.Id == page.Picked)), first = Math.Clamp(picked - fit / 2, 0, page.Rows.Count - fit);
+        int picked = Math.Max(0, page.Rows.ToList().FindIndex(r => r.Id == page.Picked)), first = Math.Clamp(page.Top ?? picked - fit / 2, 0, page.Rows.Count - fit);
         if (fit < page.Rows.Count)
         {
             if (first > 0) Chevron(x + width / 2, y + U(More / 2 - 2), up: true);
@@ -598,7 +598,7 @@ internal sealed partial class ScreenPainter : IDisposable
         }
         double nameAt = centered && value == null ? r.X + (r.Width - name.Width) / 2 : r.X + pad + bars;
 
-        Add(Grown(r), (row, size, picked, live, centered, look), c =>
+        Add(Grown(r), (row, size, picked, live, centered, look, valueAt), c =>
         {
             Box(c, r, U(14), fill, edge, thick);
             Line(c, name, nameAt, middle);
@@ -633,6 +633,11 @@ internal sealed partial class ScreenPainter : IDisposable
             }
         });
     }
+
+    /// <summary>Where the arrows of a choice stand, for a finger. It is told a
+    /// row's piece.</summary>
+    internal static (double Less, double More) ArrowsOf(ScreenRect place, object what, double unit)
+        => ((double)((System.Runtime.CompilerServices.ITuple)what)[6] - 14 * unit, place.X + place.Width - 1 - 26 * unit);
 
     // The buttons.
 

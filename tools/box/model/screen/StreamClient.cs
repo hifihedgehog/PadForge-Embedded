@@ -11,6 +11,7 @@
 //   ScreenParts.cs    more pages, and drawings that come by themselves
 //   ScreenKeys.cs     the on-screen keyboard
 //   ScreenPads.cs     the controllers, and who has them
+//   ScreenTouch.cs    fingers on a page
 //   LinkPlay.cs       the PC's pictures and its sound
 //   StreamHost.cs     the rest of the program
 using System.Collections.Concurrent;
@@ -69,6 +70,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     IScreenSpeaker _speaker;
     readonly PadOwner _owner = new();
     readonly ScreenFlow _flow;
+    readonly ScreenTouch _touch;
     ScreenLight _light;
     bool _holds;
     string _said;
@@ -110,6 +112,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         (_host, _settings, _log) = (host, settings, log);
         _parts = host.NewParts(settings, Wake);
         _flow = new ScreenFlow(this, _parts);
+        _touch = new ScreenTouch(_flow);
         _thread = new Thread(Run) { IsBackground = true, Name = "box display" };
     }
 
@@ -232,6 +235,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         See(now);
         Hear(now);
         Press(now);
+        Feel(now);
         Change(now);
 
         // A question that comes by itself has to be seen.
@@ -247,7 +251,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
         bool sounds = _play != null && _on != null && (_hasShown || _state is LinkWatchState.Starting or LinkWatchState.Watching)
             && _state != LinkWatchState.Ended && _picked.View.Sound;
         _speaker.Play(sounds ? _play : null, sounds ? _on : null);
-        if (_on == null) return _holds ? HoldMs : _play == null && !_changes && !_settings.Tries ? Timeout.Infinite : LookMs;
+        if (_on == null)
+        {
+            Touch();
+            return _holds ? HoldMs : _play == null && !_changes && !_settings.Tries ? Timeout.Infinite : LookMs;
+        }
 
         var page = _light.Lit ? _flow.Page(Facts(), now) : null;
         // What is down was meant for the page before.
@@ -257,6 +265,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (page?.Keys != _page?.Keys) _light.Light(now);
         _page = page;
         Draw(page, now);
+        Touch();
         int wait = Math.Min(_holds ? HoldMs : GlanceMs, _painter.Rests(now));
         return page is { Busy: true } ? Math.Min(wait, ScreenPainter.UntilNextStep(MenuClock.NowMs)) : wait;
     }
@@ -376,6 +385,24 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _owed = !_screen.Draw(_on, _painter.Pixels, _painter.Stride, changed, shown, zoom);
     }
 
+    /// <summary>What fingers did on a touch panel.</summary>
+    void Feel(long now)
+    {
+        if (_host.Touch is not { } desk) return;
+        if (desk.TakeCall() && _on != null) _flow.Called(Facts());
+        while (desk.TryTake(out var press))
+        {
+            _feltAt = now;
+            // On a black display a finger lights it and does nothing more.
+            if (_on == null || press.Step == TouchStep.Down && _light.Press(both: true, others: false, now)) continue;
+            _touch.Take(press, _page, _painter, Facts(), now);
+        }
+    }
+
+    /// <summary>Tells the touch panels what is on the display now.</summary>
+    void Touch() => _host.Touch?.Stands(new TouchStand(TouchPlane.Of(_on, _settings.Wish),
+        Over: _on != null && _page == null && _light.Lit && _play != null && _hasShown && !_screen.Picture.Empty));
+
     // ----- the controllers -------------------------------------------------
 
     /// <summary>A PC's picture is on the display, or was a moment ago and comes
@@ -385,7 +412,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// <summary>Somebody who pressed something on a page this long ago may be
     /// reading it.</summary>
     const int UsedMs = 60_000;
-    long _usedAt = -UsedMs;
+    long _usedAt = -UsedMs, _feltAt = -UsedMs;
 
     PadPlace Place()
     {
@@ -420,7 +447,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenFacts Facts() => new()
     {
         Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
-        Address = _host.Address, Code = _code, Holds = _holds, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
+        Address = _host.Address, Code = _code, Holds = _holds, Touched = _touch.OnRow, Fingers = MenuClock.NowMs - _feltAt < UsedMs, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
         Play = _play == null ? null : new ScreenPlay(_pc, _name)
         {
             State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
