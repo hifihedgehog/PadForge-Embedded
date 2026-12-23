@@ -96,6 +96,7 @@
   "Box_SetUp_Joining_Format": "E t\u016bhono ana a PadForge ki {0}. Honoa t\u0113nei waea ki {0}, k\u0101tahi ka huaki i t\u0113nei w\u0101hitau.",
   "Box_SetUp_ComesBack_Format": "Ki te kore e taea e PadForge te t\u016bhono ki {0}, ka hoki mai t\u0113nei whatunga, \u0101, ka whakaatu t\u0113nei wh\u0101rangi i te take.",
   "Box_SetUp_NoCode": "K\u0101ore te waehere uru e kitea i konei kia whakawetongia, kia whakak\u0101ngia an\u014d r\u0101 an\u014d te p\u016brere e rere ana a PadForge i runga, \u0101, kia huakina an\u014d t\u0113nei wh\u0101rangi.",
+  "Box_SetUp_CodeElsewhere": "Kimihia te waehere uru i Tautuhinga i t\u0113tahi p\u016btirotiro kua takiuru k\u0113, i t\u0113tahi mata r\u0101nei kua t\u016bhonotia ki te p\u016brere e rere ana a PadForge i runga.",
   "Box_SetUp_CodeAfter_Format": "Kia t\u016bhono a PadForge, huakina {0} i runga i taua whatunga. Ka whakaatu te wh\u0101rangi i reira i te waehere uru.",
   "Box_FirstVisit_Lead": "Ka huaki te wh\u0101rangi o PadForge m\u0101 t\u0113nei waehere anake, \u0101, kei roto te waehere i te w\u0101hitau i raro nei.",
   "Box_FirstVisit_Open": "Huakina te wh\u0101rangi",

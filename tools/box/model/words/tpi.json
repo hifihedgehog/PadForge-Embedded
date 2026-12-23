@@ -122,6 +122,7 @@
   "Box_SetUp_Joining_Format": "PadForge i wok long konek long {0}. Putim dispela fon long {0}, na bihain opim dispela adres.",
   "Box_SetUp_ComesBack_Format": "Sapos PadForge i no inap konek long {0}, dispela netwok bai i kam bek, na dispela pes bai i tok bilong wanem.",
   "Box_SetUp_NoCode": "Kod bilong go insait bai i no kamap hia inap yu ofim na onim gen masin we PadForge i ran long en, na opim gen dispela pes.",
+  "Box_SetUp_CodeElsewhere": "Yu ken painim kod bilong go insait long Ol seting long brausa i sain in pinis, o long skrin i konek long masin we PadForge i ran long en.",
   "Box_SetUp_CodeAfter_Format": "Taim PadForge i konek pinis long netwok, opim {0} long wankain netwok. Pes long hap i soim kod bilong go insait.",
   "Box_FirstVisit_Lead": "Pes bilong PadForge i op tasol wantaim dispela kod, na adres aninit i gat kod.",
   "Box_FirstVisit_Open": "Opim pes",

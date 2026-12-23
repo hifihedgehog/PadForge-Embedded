@@ -126,6 +126,7 @@
   "Box_SetUp_Joining_Format": "PadForge abhi {0} se connect hoe rahaa hai. Ii phone ke {0} se connect karo, fir ii address kholo.",
   "Box_SetUp_ComesBack_Format": "Agar {0} se PadForge connect nai hoe sake, to ii network wapas aai, aur ii page bataai ki kaahe.",
   "Box_SetUp_NoCode": "Access code yahan tab tak nai dikhi jab tak aap PadForge chale waala device ke Off aur fir se On nai karo, aur ii page fir se nai kholo.",
+  "Box_SetUp_CodeElsewhere": "Access code Settings me dekho, ek browser me jon pahile se sign in hai, nahi to jon device pe PadForge chale hai, usse connect karaa display pe.",
   "Box_SetUp_CodeAfter_Format": "PadForge connect hoe ke baad, uu network pe {0} kholo. Huan ke page access code dekhawe hai.",
   "Box_FirstVisit_Lead": "PadForge ke page khaali ii code se khule hai, aur niche wala address me ii code hai.",
   "Box_FirstVisit_Open": "Page kholo",

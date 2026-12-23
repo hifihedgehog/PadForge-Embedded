@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "PadForge sedang menyambung ke {0}. Sambungkan ponsel ini ke {0}, lalu buka alamat ini.",
   "Box_SetUp_ComesBack_Format": "Jika PadForge tidak dapat tersambung ke {0}, jaringan ini akan muncul kembali, dan halaman ini menjelaskan penyebabnya.",
   "Box_SetUp_NoCode": "Kode akses tidak akan muncul di sini sampai Anda mematikan lalu menyalakan lagi perangkat yang menjalankan PadForge, kemudian membuka halaman ini lagi.",
+  "Box_SetUp_CodeElsewhere": "Temukan kode akses di Pengaturan pada browser yang sudah masuk, atau di layar yang tersambung ke perangkat yang menjalankan PadForge.",
   "Box_SetUp_CodeAfter_Format": "Setelah PadForge tersambung, buka {0} di jaringan tersebut. Halaman di sana menampilkan kode akses.",
   "Box_FirstVisit_Lead": "Halaman PadForge hanya terbuka dengan kode ini, dan alamat di bawah sudah menyertakannya.",
   "Box_FirstVisit_Open": "Buka halaman",

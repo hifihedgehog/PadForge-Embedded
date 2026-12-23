@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "PadForge er a\u00f0 tengjast {0}. Tengdu \u00feennan s\u00edma vi\u00f0 {0} og opna\u00f0u svo \u00feetta vistfang.",
   "Box_SetUp_ComesBack_Format": "Ef PadForge getur ekki tengst {0} kemur n\u00faverandi net aftur og \u00feessi s\u00ed\u00f0a segir hvers vegna.",
   "Box_SetUp_NoCode": "A\u00f0gangsk\u00f3\u00f0inn birtist ekki h\u00e9r fyrr en \u00fe\u00fa hefur sl\u00f6kkt og kveikt aftur \u00e1 t\u00e6kinu sem PadForge keyrir \u00e1 og opna\u00f0 \u00feessa s\u00ed\u00f0u aftur.",
+  "Box_SetUp_CodeElsewhere": "\u00de\u00fa finnur a\u00f0gangsk\u00f3\u00f0ann undir Stillingar \u00ed vafra sem er \u00feegar skr\u00e1\u00f0ur inn, e\u00f0a \u00e1 skj\u00e1 sem er tengdur vi\u00f0 t\u00e6ki\u00f0 sem PadForge keyrir \u00e1.",
   "Box_SetUp_CodeAfter_Format": "\u00deegar PadForge hefur tengst skaltu opna {0} \u00e1 \u00fev\u00ed neti. S\u00ed\u00f0an \u00fear s\u00fdnir a\u00f0gangsk\u00f3\u00f0ann.",
   "Box_FirstVisit_Lead": "S\u00ed\u00f0a PadForge opnast a\u00f0eins me\u00f0 \u00feessum k\u00f3\u00f0a og vistfangi\u00f0 h\u00e9r fyrir ne\u00f0an inniheldur hann.",
   "Box_FirstVisit_Open": "Opna s\u00ed\u00f0una",

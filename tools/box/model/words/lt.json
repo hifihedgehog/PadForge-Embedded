@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "\u201ePadForge\u201c jungiasi prie tinklo {0}. Prijunkite \u0161\u012f telefon\u0105 prie tinklo {0}, tada atidarykite \u0161\u012f adres\u0105.",
   "Box_SetUp_ComesBack_Format": "Jei \u201ePadForge\u201c nepavyks prisijungti prie tinklo {0}, sugr\u012f\u0161 dabartinis \u0161io telefono tinklas, o \u0161is puslapis nurodys prie\u017east\u012f.",
   "Box_SetUp_NoCode": "Prieigos kodas \u010dia bus rodomas tik tada, kai i\u0161jungsite ir v\u0117l \u012fjungsite \u012frengin\u012f, kuriame veikia \u201ePadForge\u201c, ir i\u0161 naujo atidarysite \u0161\u012f puslap\u012f.",
+  "Box_SetUp_CodeElsewhere": "Prieigos kod\u0105 rasite skiltyje \u201eNustatymai\u201c nar\u0161ykl\u0117je, kurioje jau esate prisijung\u0119, arba ekrane, prijungtame prie \u012frenginio, kuriame veikia \u201ePadForge\u201c.",
   "Box_SetUp_CodeAfter_Format": "Kai \u201ePadForge\u201c prisijungs prie tinklo, tame pa\u010diame tinkle atidarykite {0}. Ten esantis puslapis rodo prieigos kod\u0105.",
   "Box_FirstVisit_Lead": "\u201ePadForge\u201c puslapis atsidaro tik su \u0161iuo kodu, o \u017eemiau pateiktame adrese kodas jau yra.",
   "Box_FirstVisit_Open": "Atidaryti puslap\u012f",

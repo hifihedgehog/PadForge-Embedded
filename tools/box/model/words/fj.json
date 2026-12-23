@@ -87,6 +87,7 @@
   "Box_SetUp_Joining_Format": "Sa sema tiko na PadForge ki na {0}. Semata na talevoni oqo ki na {0}, qai dolava na address oqo.",
   "Box_SetUp_ComesBack_Format": "Ke sega ni rawa ni sema na PadForge ki na {0}, ena lesu tale mai na network oqo, ka na tukuna na tabana oqo na vuna.",
   "Box_SetUp_NoCode": "Ena sega ni basika eke na access code me yacova ni o vakamatea ka vakacilava tale na iyaya e cakacaka tiko kina na PadForge, ka dolava tale na tabana oqo.",
+  "Box_SetUp_CodeElsewhere": "Raica na access code ena Setting ena dua na browser sa sign in oti, se ena dua na sikirini e semati ki na iyaya e cakacaka tiko kina na PadForge.",
   "Box_SetUp_CodeAfter_Format": "Ni sa sema oti na PadForge, dolava na {0} ena network oya. Na tabana e kea e vakaraitaka na access code.",
   "Box_FirstVisit_Lead": "E dola ga ena code oqo na tabana ni PadForge, ka tiko na code ena address e ra.",
   "Box_FirstVisit_Open": "Dolava na tabana",

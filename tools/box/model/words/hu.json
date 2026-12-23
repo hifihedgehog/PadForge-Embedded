@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "A PadForge csatlakozik a(z) {0} h\u00e1l\u00f3zathoz. Csatlakoztassa ezt a telefont a(z) {0} h\u00e1l\u00f3zathoz, majd nyissa meg ezt a c\u00edmet.",
   "Box_SetUp_ComesBack_Format": "Ha a PadForge nem tud csatlakozni a(z) {0} h\u00e1l\u00f3zathoz, visszat\u00e9r a telefon jelenlegi h\u00e1l\u00f3zata, \u00e9s ez az oldal k\u00f6zli az okot.",
   "Box_SetUp_NoCode": "A hozz\u00e1f\u00e9r\u00e9si k\u00f3d csak akkor jelenik meg itt, ha ki-, majd \u00fajra bekapcsolta azt az eszk\u00f6zt, amelyen a PadForge fut, \u00e9s ism\u00e9t megnyitotta ezt az oldalt.",
+  "Box_SetUp_CodeElsewhere": "A hozz\u00e1f\u00e9r\u00e9si k\u00f3dot a Be\u00e1ll\u00edt\u00e1sok alatt tal\u00e1lja egy olyan b\u00f6ng\u00e9sz\u0151ben, amelyben m\u00e1r bejelentkezett, vagy egy olyan kijelz\u0151n, amely ahhoz az eszk\u00f6zh\u00f6z csatlakozik, amelyen a PadForge fut.",
   "Box_SetUp_CodeAfter_Format": "Miut\u00e1n a PadForge csatlakozott a h\u00e1l\u00f3zathoz, nyissa meg ugyanazon a h\u00e1l\u00f3zaton a {0} c\u00edmet. Az ott megny\u00edl\u00f3 oldal mutatja a hozz\u00e1f\u00e9r\u00e9si k\u00f3dot.",
   "Box_FirstVisit_Lead": "A PadForge oldala csak ezzel a k\u00f3ddal ny\u00edlik meg, \u00e9s az al\u00e1bbi c\u00edm tartalmazza a k\u00f3dot.",
   "Box_FirstVisit_Open": "Oldal megnyit\u00e1sa",

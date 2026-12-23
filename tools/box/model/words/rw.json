@@ -102,6 +102,7 @@
   "Box_SetUp_Joining_Format": "PadForge irimo kwihuza na {0}. Huza iyi telefoni na {0}, hanyuma ufungure iyi aderesi.",
   "Box_SetUp_ComesBack_Format": "Niba PadForge idashoboye kwihuza na {0}, uyu muyoboro uragaruka, kandi uru rupapuro rugaragaza impamvu.",
   "Box_SetUp_NoCode": "Kode yo kwinjira ntizagaragara hano utarazimya ngo wongere ufungure igikoresho PadForge ikoreraho, hanyuma ngo wongere ufungure uru rupapuro.",
+  "Box_SetUp_CodeElsewhere": "Shakira kode yo kwinjira mu Igenamiterere muri mushakisha yamaze kwinjira, cyangwa kuri ecran icometse ku gikoresho PadForge ikoreraho.",
   "Box_SetUp_CodeAfter_Format": "PadForge imaze kwihuza, fungura {0} kuri uwo muyoboro. Urupapuro ruri aho rwerekana kode yo kwinjira.",
   "Box_FirstVisit_Lead": "Urupapuro rwa PadForge rufunguka gusa ukoresheje iyi kode, kandi aderesi iri hasi irayirimo.",
   "Box_FirstVisit_Open": "Fungura urupapuro",

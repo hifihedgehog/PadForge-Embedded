@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "PadForge liittyy verkkoon {0}. Yhdist\u00e4 t\u00e4m\u00e4 puhelin verkkoon {0} ja avaa sitten t\u00e4m\u00e4 osoite.",
   "Box_SetUp_ComesBack_Format": "Jos PadForge ei voi liitty\u00e4 verkkoon {0}, t\u00e4m\u00e4n puhelimen nykyinen verkko palaa k\u00e4ytt\u00f6\u00f6n ja t\u00e4m\u00e4 sivu kertoo syyn.",
   "Box_SetUp_NoCode": "P\u00e4\u00e4sykoodi n\u00e4kyy t\u00e4ss\u00e4 vasta, kun olet katkaissut virran laitteesta, jolla PadForge toimii, kytkenyt sen takaisin ja avannut t\u00e4m\u00e4n sivun uudelleen.",
+  "Box_SetUp_CodeElsewhere": "L\u00f6yd\u00e4t p\u00e4\u00e4sykoodin kohdasta Asetukset selaimessa, jossa olet jo kirjautuneena, tai n\u00e4yt\u00f6lt\u00e4, joka on yhdistetty laitteeseen, jolla PadForge toimii.",
   "Box_SetUp_CodeAfter_Format": "Kun PadForge on liittynyt verkkoon, avaa samassa verkossa osoite {0}. Siell\u00e4 oleva sivu n\u00e4ytt\u00e4\u00e4 p\u00e4\u00e4sykoodin.",
   "Box_FirstVisit_Lead": "PadForgen sivu avautuu vain t\u00e4ll\u00e4 koodilla, ja alla oleva osoite sis\u00e4lt\u00e4\u00e4 sen.",
   "Box_FirstVisit_Open": "Avaa sivu",

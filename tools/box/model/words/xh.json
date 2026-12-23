@@ -111,6 +111,7 @@
   "Box_SetUp_Joining_Format": "I-PadForge iqhagamshela ku-{0}. Qhagamshela le fowuni ku-{0}, uze uvule le dilesi.",
   "Box_SetUp_ComesBack_Format": "Ukuba i-PadForge ayikwazi ukuqhagamshela ku-{0}, le nethiwekhi iya kubuya, kwaye eli phepha liya kuxela isizathu.",
   "Box_SetUp_NoCode": "Ikhowudi yokufikelela ayizukuvela apha ude ucime uphinde uvule isixhobo i-PadForge esebenza kuso, uze uvule eli phepha kwakhona.",
+  "Box_SetUp_CodeElsewhere": "Fumana ikhowudi yokufikelela kwiiSetingi kwisikhangeli esele singenile, okanye kwisikrini esiqhagamshelwe kwisixhobo i-PadForge esebenza kuso.",
   "Box_SetUp_CodeAfter_Format": "Emva kokuba i-PadForge iqhagamshele, vula {0} kuloo nethiwekhi. Iphepha elilapho libonisa ikhowudi yokufikelela.",
   "Box_FirstVisit_Lead": "Iphepha le-PadForge livuleka kuphela ngale khowudi, kwaye idilesi engezantsi iyayiquka.",
   "Box_FirstVisit_Open": "Vula iphepha",

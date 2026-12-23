@@ -99,6 +99,7 @@
   "Box_SetUp_Joining_Format": "PadForge iri kubatana ne{0}. Batanidza foni iyi ne{0}, wozovhura kero iyi.",
   "Box_SetUp_ComesBack_Format": "Kana PadForge ikatadza kubatana ne{0}, netiweki iyi inodzoka, uye peji iri rinotaura chikonzero.",
   "Box_SetUp_NoCode": "Kodhi yekupinda haizoonekwi pano kusvikira wadzima wobatidzazve mudziyo panoshanda PadForge, wobva wavhura peji rino zvakare.",
+  "Box_SetUp_CodeElsewhere": "Tsvaga kodhi yekupinda muMarongero mubrowser yakatopinda kare, kana pachidzitiro chakabatana nemudziyo panoshanda PadForge.",
   "Box_SetUp_CodeAfter_Format": "Kana PadForge yabatana, vhura {0} panetiweki iyoyo. Peji riri ipapo rinoratidza kodhi yekupinda.",
   "Box_FirstVisit_Lead": "Peji re-PadForge rinovhurika nekodhi iyi chete, uye kero iri pazasi inayo.",
   "Box_FirstVisit_Open": "Vhura peji",

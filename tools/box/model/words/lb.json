@@ -134,6 +134,7 @@
   "Box_SetUp_Joining_Format": "PadForge verb\u00ebnnt sech mat {0}. Verbannt d\u00ebsen Handy mat {0} a maacht dann d\u00ebs Adress op.",
   "Box_SetUp_ComesBack_Format": "Wann PadForge sech net mat {0} verbanne kann, k\u00ebnnt dat aktuellt Netzwierk zr\u00e9ck, an d\u00ebs S\u00e4it seet firwat.",
   "Box_SetUp_NoCode": "Den Zougangscode steet hei er\u00e9ischt, wann Dir den Apparat, op deem PadForge leeft, aus- an nees ugeschalt an d\u00ebs S\u00e4it nei opgemaach hutt.",
+  "Box_SetUp_CodeElsewhere": "Dir fannt den Zougangscode \u00ebnner Astellungen an engem Browser, deen schonn ugemellt ass, oder op engem Bildschierm, deen un den Apparat ugeschloss ass, op deem PadForge leeft.",
   "Box_SetUp_CodeAfter_Format": "Wann PadForge verbonnen ass, maacht {0} an deem Netzwierk op. D'S\u00e4it do weist den Zougangscode.",
   "Box_FirstVisit_Lead": "D'S\u00e4it vu PadForge geet n\u00ebmme mat d\u00ebsem Code op, an d'Adress hei \u00ebnnen enth\u00e4lt en.",
   "Box_FirstVisit_Open": "S\u00e4it opmaachen",

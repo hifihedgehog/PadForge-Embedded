@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "PadForge ap konekte sou {0}. Konekte telef\u00f2n sa a sou {0}, apre sa louvri adr\u00e8s sa a.",
   "Box_SetUp_ComesBack_Format": "Si PadForge pa ka konekte sou {0}, rezo akty\u00e8l la ap tounen, epi paj sa a ap di poukisa.",
   "Box_SetUp_NoCode": "K\u00f2d aks\u00e8 a p ap par\u00e8t isit la toutotan ou pa etenn epi limen ank\u00f2 apar\u00e8y kote PadForge ap mache a, epi louvri paj sa a ank\u00f2.",
+  "Box_SetUp_CodeElsewhere": "W ap jwenn k\u00f2d aks\u00e8 a nan Param\u00e8t, nan yon navigat\u00e8 kote sesyon an louvri deja, oswa sou yon ekran ki konekte ak apar\u00e8y kote PadForge ap mache a.",
   "Box_SetUp_CodeAfter_Format": "L\u00e8 PadForge fin konekte sou rezo a, louvri {0} sou menm rezo a. Paj ki la a montre k\u00f2d aks\u00e8 a.",
   "Box_FirstVisit_Lead": "Paj PadForge la louvri s\u00e8lman ak k\u00f2d sa a, epi adr\u00e8s ki anba a gen k\u00f2d la ladan l.",
   "Box_FirstVisit_Open": "Louvri paj la",

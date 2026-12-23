@@ -109,6 +109,7 @@
   "Box_SetUp_Joining_Format": "PadForge e golagana le {0}. Golaganya founu e le {0}, morago o bule aterese e.",
   "Box_SetUp_ComesBack_Format": "Fa PadForge e sa kgone go golagana le {0}, neteweke e e tla boa, mme tsebe e e tla bolela lebaka.",
   "Box_SetUp_NoCode": "Khoutu ya phitlhelelo ga e kitla e bonala fano go fitlhela o tima sedirisiwa se PadForge e dirang mo go sone o bo o se bulela gape, morago o bule tsebe e gape.",
+  "Box_SetUp_CodeElsewhere": "Bona khoutu ya phitlhelelo mo Dithulaganyong mo browser e o setseng o tsene mo go yone, kgotsa mo sekirining se se golagantsweng le sedirisiwa se PadForge e dirang mo go sone.",
   "Box_SetUp_CodeAfter_Format": "Fa PadForge e sena go golagana, bula {0} mo netewekeng eo. Tsebe ya koo e bontsha khoutu ya phitlhelelo.",
   "Box_FirstVisit_Lead": "Tsebe ya PadForge e bulega fela ka khoutu e, mme aterese e e fa tlase e e akaretsa.",
   "Box_FirstVisit_Open": "Bula tsebe",

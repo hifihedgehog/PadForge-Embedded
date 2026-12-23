@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "PadForge verbindet sich mit {0}. Verbinden Sie dieses Smartphone mit {0} und \u00f6ffnen Sie dann diese Adresse.",
   "Box_SetUp_ComesBack_Format": "Falls sich PadForge nicht mit {0} verbinden kann, kommt das jetzige Netzwerk zur\u00fcck, und diese Seite nennt den Grund.",
   "Box_SetUp_NoCode": "Der Zugangscode wird hier erst angezeigt, wenn Sie das Ger\u00e4t, auf dem PadForge l\u00e4uft, aus- und wieder eingeschaltet und diese Seite danach erneut ge\u00f6ffnet haben.",
+  "Box_SetUp_CodeElsewhere": "Sie finden den Zugangscode unter Einstellungen in einem Browser, der bereits angemeldet ist, oder auf einer Anzeige, die mit dem Ger\u00e4t verbunden ist, auf dem PadForge l\u00e4uft.",
   "Box_SetUp_CodeAfter_Format": "Nachdem sich PadForge mit dem Netzwerk verbunden hat, \u00f6ffnen Sie {0} in diesem Netzwerk. Die Seite dort zeigt den Zugangscode.",
   "Box_FirstVisit_Lead": "Die Seite von PadForge \u00f6ffnet sich nur mit diesem Code, und die Adresse unten enth\u00e4lt ihn.",
   "Box_FirstVisit_Open": "Seite \u00f6ffnen",

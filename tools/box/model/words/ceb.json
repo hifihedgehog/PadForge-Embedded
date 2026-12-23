@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "Nagkonektar ang PadForge sa {0}. Ikonektar kini nga telepono sa {0}, unya ablihi kini nga address.",
   "Box_SetUp_ComesBack_Format": "Kung dili makakonektar ang PadForge sa {0}, mobalik kini nga network, ug ipakita niini nga panid ang hinungdan.",
   "Box_SetUp_NoCode": "Dili makita dinhi ang code sa pagsulod hangtod nga imong i-off ug i-on pag-usab ang device nga nagdagan og PadForge, ug ablihan pag-usab kini nga panid.",
+  "Box_SetUp_CodeElsewhere": "Pangitaa ang code sa pagsulod sa Mga setting sa browser nga naka-sign in na, o sa display nga nakakonektar sa device nga nagdagan og PadForge.",
   "Box_SetUp_CodeAfter_Format": "Human makakonektar ang PadForge, ablihi ang {0} sa maong network. Ang panid didto nagpakita sa code sa pagsulod.",
   "Box_FirstVisit_Lead": "Maabli lang ang panid sa PadForge gamit kini nga code, ug apil kini sa address sa ubos.",
   "Box_FirstVisit_Open": "Ablihi ang panid",

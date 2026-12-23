@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "PadForge opretter forbindelse til {0}. Forbind denne telefon til {0}, og \u00e5bn derefter denne adresse.",
   "Box_SetUp_ComesBack_Format": "Hvis PadForge ikke kan oprette forbindelse til {0}, kommer det nuv\u00e6rende netv\u00e6rk tilbage, og denne side viser hvorfor.",
   "Box_SetUp_NoCode": "Adgangskoden vises f\u00f8rst her, n\u00e5r du har slukket og t\u00e6ndt den enhed, PadForge k\u00f8rer p\u00e5, og \u00e5bnet denne side igen.",
+  "Box_SetUp_CodeElsewhere": "Find adgangskoden under Indstillinger i en browser, der allerede er logget ind, eller p\u00e5 en sk\u00e6rm, der er tilsluttet den enhed, PadForge k\u00f8rer p\u00e5.",
   "Box_SetUp_CodeAfter_Format": "\u00c5bn {0} p\u00e5 det netv\u00e6rk, n\u00e5r PadForge har oprettet forbindelse. Siden d\u00e9r viser adgangskoden.",
   "Box_FirstVisit_Lead": "PadForges side kan kun \u00e5bnes med denne kode, og adressen nedenfor indeholder den.",
   "Box_FirstVisit_Open": "\u00c5bn siden",

@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "PadForge se povezuje v omre\u017eje {0}. Pove\u017eite ta telefon v omre\u017eje {0}, nato odprite ta naslov.",
   "Box_SetUp_ComesBack_Format": "\u010ce se PadForge ne more povezati v omre\u017eje {0}, se bo trenutno omre\u017eje znova pojavilo, na tej strani pa bo naveden razlog.",
   "Box_SetUp_NoCode": "Koda za dostop se bo tukaj prikazala \u0161ele, ko napravo, na kateri deluje PadForge, izklopite in znova vklopite ter to stran znova odprete.",
+  "Box_SetUp_CodeElsewhere": "Kodo za dostop najdete v Nastavitvah v brskalniku, v katerem ste \u017ee prijavljeni, ali na zaslonu, povezanem z napravo, na kateri deluje PadForge.",
   "Box_SetUp_CodeAfter_Format": "Ko se PadForge pove\u017ee v omre\u017eje, v istem omre\u017eju odprite {0}. Tamkaj\u0161nja stran poka\u017ee kodo za dostop.",
   "Box_FirstVisit_Lead": "Stran programa PadForge se odpre le s to kodo, ki je vklju\u010dena tudi v spodnji naslov.",
   "Box_FirstVisit_Open": "Odpri stran",

@@ -135,6 +135,7 @@
   "Box_SetUp_Joining_Format": "PadForge s'est\u00e0 connectant a {0}. Connecta aquest tel\u00e8fon a {0} i despr\u00e9s obre aquesta adre\u00e7a.",
   "Box_SetUp_ComesBack_Format": "Si PadForge no es pot connectar a {0}, la xarxa actual torna a apar\u00e8ixer i aquesta p\u00e0gina explica per qu\u00e8.",
   "Box_SetUp_NoCode": "El codi d'acc\u00e9s no es mostrar\u00e0 aqu\u00ed fins que apaguis i tornis a engegar el dispositiu on s'executa PadForge i tornis a obrir aquesta p\u00e0gina.",
+  "Box_SetUp_CodeElsewhere": "Trobar\u00e0s el codi d'acc\u00e9s a Configuraci\u00f3, en un navegador que ja tingui la sessi\u00f3 iniciada, o en una pantalla connectada al dispositiu on s'executa PadForge.",
   "Box_SetUp_CodeAfter_Format": "Quan PadForge s'hagi connectat, obre {0} en aquella xarxa. La p\u00e0gina d'all\u00e0 mostra el codi d'acc\u00e9s.",
   "Box_FirstVisit_Lead": "La p\u00e0gina de PadForge nom\u00e9s s'obre amb aquest codi, i l'adre\u00e7a de sota l'inclou.",
   "Box_FirstVisit_Open": "Obre la p\u00e0gina",
