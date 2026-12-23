@@ -882,10 +882,13 @@
 }
 .pr-rate-box > .ui-spin { margin-top: 5px; }
 
-/* A narrow page (shell/shell.css): a dialog's label leaves its control more
-   of the row, and the Polling Rate row's reset stands after its list as
-   every row's does. */
+/* A narrow page (shell/shell.css): the head's two buttons wrap where a
+   language's words do not fit beside each other, a dialog's label leaves
+   its control more of the row, and the Polling Rate row's reset stands
+   after its list as every row's does. */
 @media (max-width: 640.98px) {
+    .pr-head-buttons { flex-wrap: wrap; gap: 8px 12px; }
+    .pr-new { margin-inline-start: 0; }
     .pr-dialog .pr-dlg-label { width: 110px; }
     .setting-row.pr-rate-row > .ui-combo { flex: 1 1 96px; }
     .setting-row.pr-rate-row > .quiet-reset { position: static; margin: 0; }

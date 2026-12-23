@@ -311,7 +311,12 @@
     .pad-section-host, .pad-section-host.self-scrolled { overflow: visible; scrollbar-gutter: auto; }
     .pad-id { display: contents; }
     .pad-type-tile { width: 36px; height: 36px; margin-inline-end: 10px; border-radius: 10px; }
-    .pad-title { font-size: 22px; line-height: 26px; white-space: normal; overflow-wrap: anywhere; }
+    .pad-title { font-size: 22px; line-height: 26px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
+    /* What the controller waits for takes more lines rather than the title's
+       room, and the pill grows with them. */
+    .state-pill.pad-power { height: auto; min-height: 38px; padding: 3px 10px; font-size: 13px; }
+    .pad-power-flame { margin-inline-end: 6px; }
+    .pad-power-word { max-width: 96px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
     .pad-power-halo { grid-row: 1; grid-column: 2; margin-inline-start: 8px; }
     .ui-button.pad-more { grid-row: 1; grid-column: 3; margin-inline-start: 8px; }
     .pad-preset { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px 0; margin-block: 8px 0; margin-inline: 0; }

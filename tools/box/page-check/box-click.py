@@ -68,6 +68,9 @@ import time
 import urllib.parse
 import urllib.request
 
+# A run in another language names what it found in that language.
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 WEB = "tools/box/web"
