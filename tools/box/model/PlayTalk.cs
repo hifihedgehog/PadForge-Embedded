@@ -59,6 +59,9 @@ static class PlayTalk
     /// far behind is gone.</summary>
     const int MostWaiting = 64;
 
+    /// <summary>The word that ends the picture on the PC too.</summary>
+    const string Leave = """{"type":"leave"}""";
+
     /// <summary>One page's talk, from its request to watch to the end of it.
     /// Without a talk to the PC the page's socket is closed with no word, as a
     /// dropped line is, and the page says that the PC does not answer and
@@ -66,7 +69,9 @@ static class PlayTalk
     /// <param name="page">The page's socket, which stays the caller's to
     /// dispose of.</param>
     /// <param name="browser">Where that socket came from.</param>
-    internal static async Task RunAsync(WebSocket page, IPAddress browser, PlaySide side, CancellationToken stop)
+    /// <param name="signedOut">Canceled when a new access code signs the
+    /// browser out.</param>
+    internal static async Task RunAsync(WebSocket page, IPAddress browser, PlaySide side, CancellationToken stop, CancellationToken signedOut)
     {
         LinkTalk talk = null;
         var telling = Task.CompletedTask;
@@ -74,7 +79,7 @@ static class PlayTalk
         // puts them in: the PC takes a talk for lost whose handler is out for
         // five seconds, and a socket can hold one send for longer.
         var news = System.Threading.Channels.Channel.CreateBounded<string>(new BoundedChannelOptions(MostWaiting) { SingleReader = true });
-        using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(stop, signedOut);
         try
         {
             var buffer = new byte[LongestMessage];
@@ -99,7 +104,7 @@ static class PlayTalk
                     case "leave":
                         // The talk's last word, so it is repeated until the PC
                         // has heard it, whatever still waited before it.
-                        talk.End(new JsonObject { ["type"] = "leave" }.ToJsonString());
+                        talk.End(Leave);
                         continue;
                     default: continue;
                 }
@@ -112,8 +117,10 @@ static class PlayTalk
         }
         finally
         {
-            // The PC keeps the picture's place for a page that comes back.
-            talk?.End();
+            // The PC keeps the picture's place for a page that comes back. For
+            // a browser that is signed out the picture ends at once, as
+            // PadForge ends those of an old code (SetPlainAccessCode).
+            talk?.End(signedOut.IsCancellationRequested ? Leave : null);
             news.Writer.TryComplete();
             over.CancelAfter(Farewell);
             await telling.ConfigureAwait(false);

@@ -7,7 +7,7 @@
 /* The section's ScrollViewer (10643): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css). */
 .lights-section {
-    padding-block: 0 0; padding-inline: 36px calc(36px - var(--pad-gutter));
+    padding-block: 0 0; padding-inline: var(--PageSide) calc(var(--PageSide) - var(--pad-gutter));
 }
 
 /* The tiles (TileGridPanel, 10679): 24 over and under. */

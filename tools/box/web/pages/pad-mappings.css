@@ -11,7 +11,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    margin: 0 36px;
+    margin: 0 var(--PageSide);
     padding: 12px 16px;
     border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
     border-radius: 10px 10px 0 0;
@@ -30,7 +30,7 @@
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-gutter: stable;
-    padding: 0 36px;
+    padding: 0 var(--PageSide);
 }
 .pv-page { margin-bottom: 24px; }
 
@@ -505,7 +505,7 @@
    66-76) at 8 by 2, 6 apart, a hand under the pointer: the cold flame
    (LivenessFlameBase, App.xaml 274-283) 5 before its word, filled and
    glowing while the pipeline is live. */
-.pm-chips { flex: none; margin: 0 36px; border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush); border-width: 0 var(--Hairline); background: var(--CardBackgroundFillColorDefaultBrush); }
+.pm-chips { flex: none; margin: 0 var(--PageSide); border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush); border-width: 0 var(--Hairline); background: var(--CardBackgroundFillColorDefaultBrush); }
 .pm-chips-in { display: flex; flex-wrap: wrap; margin: 10px 16px 0; }
 .pm-chip {
     display: inline-flex;
@@ -1335,3 +1335,14 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 .pm-src-gauge-track, .pm-src-gauge-arc { fill: none; stroke-width: 6; stroke-linecap: round; }
 .pm-src-gauge-track { stroke: var(--SteelLineBrush); }
 .pm-src-gauge-arc { stroke: var(--EmberBrush); }
+
+/* A narrow page (shell/shell.css): what stands on one line wraps where it
+   would run out of its card, and the picture's tools at its corner leave the
+   button at the other corner its place. */
+@media (max-width: 640.98px) {
+    .pv-section { padding-top: 12px; }
+    .pv-card-head { padding: 10px 12px; }
+    .pv-corner-tools, .model-corner-tools { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; max-width: calc(100% - 56px); }
+    .pm-outrow, .pm-pairsrow, .pm-pairwrap { flex-wrap: wrap; row-gap: 6px; }
+    .pm-outrow > *, .pm-pairs { flex: 0 1 auto; max-width: 100%; }
+}

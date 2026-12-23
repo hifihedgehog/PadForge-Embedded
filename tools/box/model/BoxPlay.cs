@@ -79,8 +79,10 @@ sealed class BoxPlay
 
     /// <summary>Answers a request that <see cref="IsRoute"/> takes, with the
     /// rules PadForge has for one that has given an access code
-    /// (RemotePlayWeb.Judge).</summary>
-    internal async Task Serve(HttpListenerContext ctx, string path)
+    /// (RemotePlayWeb.Judge). A new access code cancels
+    /// <paramref name="signedOut"/>, which ends a socket of a browser that
+    /// came in by the old one.</summary>
+    internal async Task Serve(HttpListenerContext ctx, string path, CancellationToken signedOut)
     {
         var req = ctx.Request;
         if (!RemotePlayWeb.IsRoute(path))
@@ -92,8 +94,8 @@ sealed class BoxPlay
             req.IsWebSocketRequest, Secure: false, Plain: true));
         if (status != 200) Refuse(ctx, status);
         else if (path == RemotePlayWeb.RoutePath) WebLayouts.ServePlayPage(ctx);
-        else if (path == RemotePlayWeb.PadPath) await TakePad(ctx);
-        else await Talk(ctx);
+        else if (path == RemotePlayWeb.PadPath) await TakePad(ctx, signedOut);
+        else await Talk(ctx, signedOut);
     }
 
     static void Refuse(HttpListenerContext ctx, int status)
@@ -104,7 +106,7 @@ sealed class BoxPlay
 
     // The talk
 
-    async Task Talk(HttpListenerContext ctx)
+    async Task Talk(HttpListenerContext ctx, CancellationToken signedOut)
     {
         if (Interlocked.Increment(ref _talks) > MostTalks)
         {
@@ -119,7 +121,7 @@ sealed class BoxPlay
             // (WebControllerServer.TalkAsync).
             using var page = (await ctx.AcceptWebSocketAsync(null, TimeSpan.FromSeconds(30))).WebSocket;
             await PlayTalk.RunAsync(page, ctx.Request.RemoteEndPoint?.Address,
-                new PlaySide(() => Open(id), NamePad, () => !CableTakesControllers(), () => WebCustomLayoutStore.Json), _stop);
+                new PlaySide(() => Open(id), NamePad, () => !CableTakesControllers(), () => WebCustomLayoutStore.Json), _stop, signedOut);
         }
         finally { Interlocked.Decrement(ref _talks); }
     }
@@ -177,7 +179,7 @@ sealed class BoxPlay
     /// before it asks to watch. When the box does not know the pad's name yet,
     /// it refuses, and the page tries again half a second later
     /// (play_client.js, dialPad).</summary>
-    async Task TakePad(HttpListenerContext ctx)
+    async Task TakePad(HttpListenerContext ctx, CancellationToken signedOut)
     {
         string id = ctx.Request.QueryString["id"];
         if (!IsPadName(id) || !_names.TryGetValue(id, out string name) || Pads() is not { } pads)
@@ -185,7 +187,8 @@ sealed class BoxPlay
             Refuse(ctx, 403);
             return;
         }
-        await HandleWebSocketAsync(pads, ctx, _stop, pads.Generation, false, null, new RemotePlayPad { Id = id, Name = name });
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(_stop, signedOut);
+        await HandleWebSocketAsync(pads, ctx, over.Token, pads.Generation, false, null, new RemotePlayPad { Id = id, Name = name });
     }
 
     /// <summary>The server that holds the pads, while Remote Link runs. It is

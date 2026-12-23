@@ -434,6 +434,9 @@ internal static class PlatformWords
             "Nintendo controller type to send them.",
         ["Box_KeysHeld_NoRoom"] = "The virtual controllers leave no room for keys, text and mouse input. Pick another preset or turn a " +
             "virtual controller off to send them.",
+        // The line under New Code in Settings' Access Code card, which only the
+        // box has (PageServer.cs, NewCode).
+        ["Box_NewCode_Hint"] = "A new code signs every other browser out.",
         ["Box_KeyboardLayout"] = "Keyboard Layout",
         ["Box_KeyboardLayout_Desc"] = "Choose the layout the connected computer uses, so that mapped keys " +
             "and macro text come out right.",
@@ -455,6 +458,11 @@ internal static class PlatformWords
         ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
             "working: they live on this device.",
         ["Workshop_LegacyBody"] = "Steam lists no file to download for this config.",
+        // The line under Save and Post in Read Your Recording (Strings.resx,
+        // Review_SaveAndPost_Line). PadForge shows the zip in Explorer. The
+        // box hands it to the browser, which downloads it.
+        ["Review_SaveAndPost_Line"] = "Save and Post downloads the zip, copies the summary and opens PadForge\u2019s page " +
+            "where reports go. Paste the summary there and drop the file on it.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
         // (Strings.resx 5667-5672). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of

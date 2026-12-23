@@ -13,7 +13,7 @@
    taken off the right (pages/pad.css), and its StackPanel's 20 over and 24
    under (5051). */
 .sticks-section {
-    padding-block: 20px 24px; padding-inline: 36px calc(36px - var(--pad-gutter));
+    padding-block: 20px 24px; padding-inline: var(--PageSide) calc(var(--PageSide) - var(--pad-gutter));
 }
 
 /* The card's mark (PadPage.xaml 5082-5084): 28 square, 12 before the

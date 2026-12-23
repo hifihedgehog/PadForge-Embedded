@@ -77,6 +77,8 @@ public sealed class PageServer
     sealed class Saved
     {
         public string Profile { get; set; }
+        /// <summary>The access code: six digits, made at the first start and
+        /// again by New Code (NewCode).</summary>
         public string Code { get; set; }
         /// <summary>True once the code has opened the page. Until then the
         /// setup view hands the code over (HandsOver), and so does a visit to
@@ -87,8 +89,8 @@ public sealed class PageServer
         /// visit again (FirstVisit).</summary>
         public string Joined { get; set; }
         /// <summary>What the page's cookie holds: 32 random bytes in hex
-        /// digits, made once. A browser that sends it is in, however many
-        /// wrong codes others try meanwhile (Handle).</summary>
+        /// digits, made with the code. A browser that sends it is in, however
+        /// many wrong codes others try meanwhile (Handle).</summary>
         public string Key { get; set; }
         /// <summary>The language of the browser that first opened the page
         /// while none was picked in PadForge's settings, by its tag in
@@ -96,6 +98,42 @@ public sealed class PageServer
         /// box has no display language, and this one stands in for
         /// Windows'.</summary>
         public string Language { get; set; }
+    }
+
+    /// <summary>The access code and the cookie's key of one moment. New Code
+    /// changes both at once, so a request is judged by one pair to its
+    /// end.</summary>
+    readonly record struct Pass(string Code, string Key);
+
+    Pass Now
+    {
+        get { lock (_saved) return new(_saved.Code, _saved.Key); }
+    }
+
+    /// <summary>What a browser that is in holds open: its page's socket or
+    /// one of Remote Play's two. New Code ends it (NewCode).</summary>
+    sealed class Seat(PageServer server, string page) : IDisposable
+    {
+        readonly CancellationTokenSource _ends = new();
+
+        /// <summary>The page's own name (PageHeader), or null.</summary>
+        internal string Page => page;
+
+        internal CancellationToken Ends => _ends.Token;
+
+        /// <summary>Ends it on a thread of its own, as PadForge does for the
+        /// pages of an old code (SetPlainAccessCode).</summary>
+        internal void End()
+        {
+            try { _ = _ends.CancelAsync(); }
+            catch (ObjectDisposedException) { }
+        }
+
+        public void Dispose()
+        {
+            lock (server._saved) server._seats.Remove(this);
+            _ends.Dispose();
+        }
     }
 
     const string Cookie = "bx";
@@ -124,6 +162,10 @@ public sealed class PageServer
     readonly Queue<long> _failures = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly BoxPlay _play;
+
+    // Both are read and changed under the state's lock.
+    readonly HashSet<Seat> _seats = new();
+    (string Key, string Page) _renewed;
 
     public PageServer(Options o, CoreHost host, Action<string> log)
     {
@@ -211,18 +253,25 @@ public sealed class PageServer
                 await Setup(req, res, path);
                 return;
             }
+            // New Code asks for the cookie itself.
+            if (path == AccessCodePath && req.HttpMethod == "POST")
+            {
+                await NewCode(req, res);
+                return;
+            }
+            Pass pass = Now;
             // The limit on wrong tries is for the six digits alone. A cookie
             // with the key passes before it, since nobody guesses 256 bits,
             // and a request that gives no code is no try. So a stranger who
             // sends requests or wrong codes cannot shut the page for a
             // browser that is in.
-            string given = GivenCode(req);
+            string given = GivenCode(req, pass);
             if (given != null && TooManyFailures())
             {
                 await Text(res, 429, "text/plain", PageLanguage.Word("Box_TooManyTries", Language(req)));
                 return;
             }
-            if (!Admitted(req, res, path, given))
+            if (!Admitted(req, res, path, given, pass))
             {
                 if (await FirstVisit(req, res, path)) return;
                 if (given != null) Failed();
@@ -240,11 +289,16 @@ public sealed class PageServer
                         await Text(res, 403, "text/plain", "This Origin is not the page's own.");
                         return;
                     }
-                    await Live(ctx);
+                    using (var seat = Sit(pass, req.QueryString["page"]))
+                    {
+                        if (seat != null) await Live(ctx, seat.Ends);
+                        else await Text(res, 401, "text/plain", "The access code has changed.");
+                    }
                     return;
                 case "/":
                     await TakeJoin();
                     await TakeFirstLanguage(req);
+                    res.Headers[BuildHeader] = PageWords.Build;
                     await SendFile(res, Path.Combine(_o.Web, "index.html"));
                     return;
                 case "/api/layout":
@@ -257,7 +311,7 @@ public sealed class PageServer
                     await Text(res, 200, "text/javascript", PageWords.Script());
                     return;
                 case AccessCodePath when req.HttpMethod == "GET":
-                    await SendAccessCode(req, res);
+                    await SendAccessCode(req, res, pass.Code);
                     return;
                 // The code leaves the address: the page stays open for hours,
                 // and its address is one to pass on. A page does it and not a
@@ -269,8 +323,14 @@ public sealed class PageServer
             }
             if (BoxPlay.IsRoute(path))
             {
-                if (req.IsWebSocketRequest && !OwnOrigin(req)) await Text(res, 403, "text/plain", "This Origin is not the page's own.");
-                else await _play.Serve(ctx, path);
+                if (req.IsWebSocketRequest && !OwnOrigin(req))
+                {
+                    await Text(res, 403, "text/plain", "This Origin is not the page's own.");
+                    return;
+                }
+                using var seat = Sit(pass, null);
+                if (seat != null) await _play.Serve(ctx, path, seat.Ends);
+                else await Text(res, 401, "text/plain", "The access code has changed.");
                 return;
             }
             if (path.StartsWith(TransferPath, StringComparison.Ordinal))
@@ -370,6 +430,12 @@ public sealed class PageServer
         await res.OutputStream.WriteAsync(bytes);
         res.Close();
     }
+
+    /// <summary>The header of the page's own answer that names the program's
+    /// build. A page whose socket closed asks for that answer before it opens
+    /// another, and loads again when the build is not the one it came from
+    /// (shell/shell.js, comesFromOther).</summary>
+    public const string BuildHeader = "X-PadForge-Build";
 
     /// <summary>The header that names a posted file, percent-encoded. A form
     /// on another site cannot send it, and a script there would need a
@@ -587,7 +653,7 @@ public sealed class PageServer
                     // the code after a join, or, when a join would not bring
                     // that about, says how to get the code.
                     givesCode = gives,
-                    code = gives ? _saved.Code : null,
+                    code = gives ? Now.Code : null,
                     codeAfter = CodeAfter(a.RootElement),
                     address = PlainAddress,
                 }));
@@ -693,7 +759,7 @@ public sealed class PageServer
         if (HandsOver())
         {
             _log("setup: the helper took a join, and its answer carried the access code");
-            string code = _saved.Code;
+            string code = Now.Code;
             await Text(res, 200, "application/json",
                 JsonSerializer.Serialize(new { accepted = true, code, address = PlainAddress + "?code=" + code }));
             return;
@@ -895,30 +961,128 @@ public sealed class PageServer
                 PageLanguage.Fill(await File.ReadAllTextAsync(view), Language(req), "Box_FirstVisit_"));
             return true;
         }
-        await SendAccessCode(req, res);
+        await SendAccessCode(req, res, Now.Code);
         return true;
     }
 
     /// <summary>Where the page reads the access code and the address that
     /// carries it, for Settings' Access Code row, so that a browser that is
-    /// in can let another device in.</summary>
+    /// in can let another device in, and where it asks for a new code by a
+    /// POST (NewCode).</summary>
     public const string AccessCodePath = "/api/access-code";
 
+    /// <summary>The header of a page that asks for a new code. It holds the
+    /// name the page made for itself, which its socket's address carries
+    /// too, so that this socket stays open. Another site cannot send it, as
+    /// with <see cref="FileHeader"/>.</summary>
+    public const string PageHeader = "X-PadForge-Page";
+
+    /// <summary>New Code, as PadForge has it for its web controller's plain
+    /// address (SetPlainAccessCode): another access code, and another key for
+    /// the cookie, so that no browser is in any more but the one that asks,
+    /// whose answer carries the new cookie. The sockets of the others end, and
+    /// their pages ask for the code (shell/shell.js, reconnect). A page whose
+    /// answer was lost on the way asks again with the cookie it still has and
+    /// gets the new one, since nobody would know the code otherwise.</summary>
+    async Task NewCode(HttpListenerRequest req, HttpListenerResponse res)
+    {
+        string page = req.Headers[PageHeader];
+        if (string.IsNullOrEmpty(page) || !OwnOrigin(req))
+        {
+            await Text(res, 403, "text/plain", "This is not the page's own request.");
+            return;
+        }
+        Pass pass;
+        Seat[] others = null;
+        try
+        {
+            // The code changes and the sweep reads the sockets under one lock,
+            // which a new socket registers under too (Sit).
+            lock (_saved)
+            {
+                pass = Now;
+                if (HoldsKey(req, pass.Key))
+                {
+                    _renewed = (pass.Key, page);
+                    pass = Renew(pass);
+                    others = _seats.Where(s => s.Page != page).ToArray();
+                }
+                else if (page != _renewed.Page || !HoldsKey(req, _renewed.Key)) pass = default;
+            }
+        }
+        catch (Exception e)
+        {
+            _log("could not save a new access code, so the old one stays: " + e.Message);
+            await Text(res, 500, "text/plain", e.Message);
+            return;
+        }
+        if (pass.Key == null)
+        {
+            await Text(res, 401, "text/plain", "The access code has changed.");
+            return;
+        }
+        if (others != null)
+        {
+            foreach (var seat in others) seat.End();
+            _log($"a page asked for a new access code. Sockets of other pages closed: {others.Length}");
+        }
+        SetCookie(res, pass);
+        await Text(res, 200, "text/plain", "");
+    }
+
+    /// <summary>Another code and another key, in the state file and in force.
+    /// When the file cannot be written, the old ones stay, and nobody is
+    /// signed out.</summary>
+    Pass Renew(Pass old)
+    {
+        string code;
+        do code = MakeCode();
+        while (code == old.Code);
+        (_saved.Code, _saved.Key) = (code, NewKey());
+        try { Save(_o.StateFile, _saved); }
+        catch (Exception)
+        {
+            (_saved.Code, _saved.Key) = (old.Code, old.Key);
+            // The fault may have come after the file was in its place.
+            try { Save(_o.StateFile, _saved); }
+            catch (Exception) { }
+            throw;
+        }
+        return Now;
+    }
+
+    /// <summary>Keeps a socket of a browser that is in until the socket
+    /// closes. Null when a new code has come since its request was let in,
+    /// since the sweep did not see it (NewCode).</summary>
+    Seat Sit(Pass pass, string page)
+    {
+        var seat = new Seat(this, page);
+        lock (_saved)
+        {
+            if (pass.Key == _saved.Key)
+            {
+                _seats.Add(seat);
+                return seat;
+            }
+        }
+        seat.Dispose();
+        return null;
+    }
     /// <summary>The access code and the page's address with the code. The
     /// address names the box by the IPv4 address the request reached
     /// (<see cref="FirstVisit"/>), or by its .local name on the setup
     /// network, whose address ends with the access point, as the join's
-    /// answer does (<see cref="Join"/>).</summary>
-    async Task SendAccessCode(HttpListenerRequest req, HttpListenerResponse res)
+    /// answer does (<see cref="Join"/>). With them goes the line under New
+    /// Code, in the language of the page's other words.</summary>
+    async Task SendAccessCode(HttpListenerRequest req, HttpListenerResponse res, string code)
     {
-        string code = _saved.Code;
         var local = req.LocalEndPoint?.Address;
         if (local is { IsIPv4MappedToIPv6: true }) local = local.MapToIPv4();
         string host = local is { AddressFamily: AddressFamily.InterNetwork } && !local.Equals(SetupAddress)
             ? local.ToString() : Environment.MachineName + ".local";
         res.Headers["X-Content-Type-Options"] = "nosniff";
         await Text(res, 200, "application/json",
-            JsonSerializer.Serialize(new { code, address = $"http://{host}:{_o.Port}/?code={code}" }));
+            JsonSerializer.Serialize(new { code, address = $"http://{host}:{_o.Port}/?code={code}", hint = PlatformWords.BoxWord("Box_NewCode_Hint", PageWords.Culture) }));
     }
 
     /// <summary>True when a request's Host header, its port left out, is
@@ -958,29 +1122,31 @@ public sealed class PageServer
     /// the key. The code is traded for the cookie, which the page's other
     /// requests carry, and each visit to / sets the cookie again, so a
     /// browser in use stays in.</summary>
-    bool Admitted(HttpListenerRequest req, HttpListenerResponse res, string path, string given)
+    bool Admitted(HttpListenerRequest req, HttpListenerResponse res, string path, string given, Pass pass)
     {
-        if (given == null ? !HoldsKey(req) : !Same(given, _saved.Code)) return false;
-        if (given != null || path == "/")
-            res.Headers.Add("Set-Cookie", $"{Cookie}={_saved.Key}; Path=/; Max-Age={CookieSeconds}; HttpOnly; SameSite=Strict");
+        if (given == null ? !HoldsKey(req, pass.Key) : !Same(given, pass.Code)) return false;
+        if (given != null || path == "/") SetCookie(res, pass);
         MarkCodeUsed();
         return true;
     }
+
+    static void SetCookie(HttpListenerResponse res, Pass pass) =>
+        res.Headers.Add("Set-Cookie", $"{Cookie}={pass.Key}; Path=/; Max-Age={CookieSeconds}; HttpOnly; SameSite=Strict");
 
     /// <summary>The access code a request gives, or null when it gives none
     /// or its cookie holds the key. The code stands in the address, with
     /// any spaces a person typed around it left out, or in the cookie of a
     /// browser that was let in while the cookie still held the code
     /// itself.</summary>
-    string GivenCode(HttpListenerRequest req)
+    static string GivenCode(HttpListenerRequest req, Pass pass)
     {
-        if (HoldsKey(req)) return null;
+        if (HoldsKey(req, pass.Key)) return null;
         string given = req.QueryString["code"]?.Trim();
         if (!string.IsNullOrEmpty(given)) return given;
         return CookieValues(req).FirstOrDefault(IsCode);
     }
 
-    bool HoldsKey(HttpListenerRequest req) => CookieValues(req).Any(v => Same(v, _saved.Key));
+    static bool HoldsKey(HttpListenerRequest req, string key) => CookieValues(req).Any(v => Same(v, key));
 
     /// <summary>The values of the page's cookie in a request's Cookie
     /// header, read by hand as PadForge reads its web controller's
@@ -1000,6 +1166,7 @@ public sealed class PageServer
     static bool IsCode(string s) => s is { Length: 6 } && s.All(char.IsAsciiDigit);
     static bool IsKey(string s) => s is { Length: 64 } && s.All(char.IsAsciiHexDigitLower);
     static string NewKey() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+    static string MakeCode() => RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6", CultureInfo.InvariantCulture);
 
     /// <summary>Records once, in the state file, that the code has opened
     /// the page, so that the setup view stops handing it over
@@ -1140,12 +1307,13 @@ public sealed class PageServer
     /// messages in the order the model queued them (Outbox), as soon as they
     /// come. A page whose queue fills is cut off and reconnects. A page whose
     /// model connection failed gets what was queued before the failure, then
-    /// a close with 1011.</summary>
-    async Task Live(HttpListenerContext ctx)
+    /// a close with 1011. A page that a new code signs out is cut off
+    /// (<paramref name="signedOut"/>).</summary>
+    async Task Live(HttpListenerContext ctx, CancellationToken signedOut)
     {
         var wsc = await ctx.AcceptWebSocketAsync(subProtocol: null);
         using var ws = wsc.WebSocket;
-        using var done = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        using var done = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, signedOut);
         var outbox = new Outbox();
         using var session = _host.Open(outbox.Post);
         var closeStatus = WebSocketCloseStatus.NormalClosure;
@@ -1274,7 +1442,7 @@ public sealed class PageServer
         {
             // A new code gets a new key, so no cookie of the old one opens
             // the page.
-            s.Code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6", CultureInfo.InvariantCulture);
+            s.Code = MakeCode();
             s.Key = NewKey();
             Save(path, s);
             return s;

@@ -1345,3 +1345,26 @@ svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-
     pointer-events: none;
 }
 .ui-color-picker .ui-color-bar { position: absolute; inset-inline-start: -2px; width: 28px; height: 3px; background: #fff; pointer-events: none; }
+
+/* A narrow page (shell/shell.css): a switch with more segments than fit
+   wraps them, and a fold's title gives way before the parts at its line's
+   end do. */
+@media (max-width: 640.98px) {
+    .segment-track { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
+    .fold-header { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
+    /* A row breaks where its parts at their least do not fit: the label at
+       its longest word, a slider at 60, a list and a part that fills at 96.
+       Each grows from there into the room its line leaves, the label last.
+       The pages' own widths for a label are for a wider page. */
+    .setting-row { flex-wrap: wrap; row-gap: 4px; }
+    .setting-row > * { max-width: 100%; }
+    .setting-row > .dz-label { flex: 1 1 58px !important; width: auto !important; max-width: 150px; min-width: min-content; }
+    .setting-row > .ui-slider:not([data-fills]) { flex: 100 1 60px; width: auto; min-width: 60px !important; max-width: var(--MaxWidth, none); }
+    .setting-row > :is([data-fills], .ui-combo) { flex: 100 1 96px; width: auto; min-width: 0 !important; }
+    /* A row whose parts stand at its end keeps them on one line, under its
+       label where one of them fills. */
+    :is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) { justify-content: flex-end; }
+    :is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])):not(:has(> :is([data-fills], .ui-combo):not([hidden]))) { flex-wrap: nowrap; }
+    :is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > :is([data-fills], .ui-combo) { flex: 100 1 96px; width: auto; }
+    :is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])):has(> :is([data-fills], .ui-combo):not([hidden])) > :not([hidden], [data-dock="right"], .quiet-reset):not(:not([hidden], [data-dock="right"], .quiet-reset) ~ *) { flex: 1 1 100%; }
+}

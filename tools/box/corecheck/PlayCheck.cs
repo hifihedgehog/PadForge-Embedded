@@ -72,7 +72,7 @@ static class PlayCheck
         }
 
         internal static async Task<Page> Open(IPAddress from = null, bool controllers = true, Func<LinkTalk> talk = null,
-            bool reads = true, CancellationToken stop = default)
+            bool reads = true, CancellationToken stop = default, CancellationToken signedOut = default)
         {
             using var door = new TcpListener(IPAddress.Loopback, 0);
             door.Start();
@@ -86,7 +86,7 @@ static class PlayCheck
             async Task Run()
             {
                 using (end)
-                using (boxs) await PlayTalk.RunAsync(boxs, from, side, stop);
+                using (boxs) await PlayTalk.RunAsync(boxs, from, side, stop, signedOut);
             }
             return new Page(wire, WebSocket.CreateFromStream(wire.GetStream(), false, null, TimeSpan.Zero), Run(), reads);
         }
@@ -313,6 +313,19 @@ static class PlayCheck
             stop.Cancel();
             Is("a box that stops: the PC hears of it", await pc.End(), "Lost");
             Is("and the box is done with it", await last.Done());
+        }
+
+        using (var signedOut = new CancellationTokenSource())
+        using (var other = await Page.Open(signedOut: signedOut.Token))
+        {
+            await other.Say("""{"type":"ask","name":"Phone","pad":"p1"}""");
+            pc = Opened();
+            pc.Next();
+            signedOut.Cancel();
+            Is("a browser that a new access code signs out leaves, so the picture ends at once", pc.Next(), """{"type":"leave"}""");
+            Is("the PC hears of its end", await pc.End(), "Lost");
+            Is("the line drops", other.Next(), "dropped");
+            Is("and the box is done with it", await other.Done());
         }
 
         // A phone that sleeps takes nothing out of its socket. The PC's

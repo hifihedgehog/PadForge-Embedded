@@ -1516,7 +1516,7 @@
     // at least. A MIDI slot's card is not counted (foldedSlotCardHeight).
     // The line a recording shows is a row the page grows by, and takes no
     // room.
-    var PICTURE_MIN = 200, PAGE_FOOT = 24, PAGE_SIDE = 36;
+    var PICTURE_MIN = 200, PAGE_FOOT = 24;
 
     // PictureBarBaseHeight, _barMeasured and _foldedOutputMeasured
     // (1825-1834): the bar's height with one plain source, 251 until a
@@ -1553,7 +1553,8 @@
         // The bar's gutter comes off the end padding (pad-mappings.css,
         // .pv-scroll), so the page ends where the head ends.
         var gutter = els.scroll.offsetWidth - els.scroll.clientWidth;
-        var right = Math.max(0, PAGE_SIDE - gutter) + "px";
+        var side = parseFloat(getComputedStyle(els.scroll).paddingInlineStart) || 0;
+        var right = Math.max(0, side - gutter) + "px";
         if (els.scroll.style.paddingInlineEnd !== right) els.scroll.style.paddingInlineEnd = right;
         var viewport = els.scroll.clientHeight;
         if (viewport <= 0) return;
