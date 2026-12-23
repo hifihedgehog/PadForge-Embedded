@@ -16,6 +16,8 @@
 //     that thread draws the whole display anew each time.
 //   CoreCheck --show LIBS watch [SECONDS]
 //     What the box sees at its sockets as displays come and go.
+//   CoreCheck --show LIBS sound STREAM [on SOCKET] [seconds S]
+//     A tone on the display's own sound card (ScreenSoundCheck.cs).
 //
 // LIBS is the folder of libboxscreen.so, libSDL3.so.0 and libwinshim.so.
 using System.Collections.Concurrent;
@@ -24,13 +26,13 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using BoxModel;
 
-static class ScreenCheck
+static partial class ScreenCheck
 {
     internal static int Run(string[] args)
     {
-        if (args.Length < 3 || (args[2] == "play" && args.Length < 4))
+        if (args.Length < 3 || (args[2] is "play" or "sound" && args.Length < 4))
         {
-            Console.WriteLine("usage: CoreCheck --show LIBS rules | play STREAM [options] | watch [SECONDS]");
+            Console.WriteLine("usage: CoreCheck --show LIBS rules | play STREAM [options] | watch [SECONDS] | sound STREAM [options]");
             return 2;
         }
         if (args[2] == "rules") return Rules();
@@ -38,6 +40,7 @@ static class ScreenCheck
         BoxCore.Prepare(Path.Combine(libs, "libSDL3.so.0"), Path.Combine(libs, "libwinshim.so"), Console.WriteLine);
         if (!ScreenLib.Present()) { Console.WriteLine("no " + ScreenLib.Lib + " in " + libs); return 1; }
         if (args[2] == "play") return Play(args);
+        if (args[2] == "sound") return Sound(args);
         if (args[2] != "watch") return 2;
         using var screen = new BoxScreen(null, Console.WriteLine);
         screen.Changed += () => Console.WriteLine(BoxScreen.Micros() / 1000 + " " + screen.State + " " + screen.Display);
@@ -99,6 +102,10 @@ static class ScreenCheck
         Is("the display's name", BoxScreen.NameIn(description), "LIVING TV");
         Is("a display without a name", BoxScreen.NameIn(new byte[128]), "");
         Is("a description cut short", BoxScreen.NameIn(new byte[60]), "");
+
+        Is("the first socket's sound card", string.Join(' ', ScreenSound.CardsOf("HDMI-1")), "vc4hdmi0 vc4hdmi");
+        Is("the second socket's", string.Join(' ', ScreenSound.CardsOf("HDMI-2")), "vc4hdmi1");
+        Is("no card of that kind", ScreenSound.CardsOf("DSI-1").Length + ScreenSound.CardsOf(null).Length, 0);
 
         Is("a picture for two refreshes at 60 Hz", BoxScreen.IsGap(33_333, 16_667, 60_000), true);
         Is("one for three refreshes at 120 Hz", BoxScreen.IsGap(25_000, 16_667, 120_000), false);
