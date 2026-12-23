@@ -60,7 +60,7 @@
         Extras_Crosshair_OwnSize: "Picture\u2019s Own Size",
         Extras_Crosshair_PickColor: "Show or hide the color picker",
         Extras_Crosshair_Picture: "Picture",
-        Extras_Crosshair_PictureFilter: "Pictures (*.png;*.gif;*.bmp;*.ico;*.tif;*.tiff;*.jpg;*.jpeg;*.webp)|" +
+        Extras_Crosshair_PictureFilter: "Pictures (*.png, *.gif, *.bmp, *.ico, *.tif, *.jpg, *.webp)|" +
             "*.png;*.gif;*.bmp;*.ico;*.tif;*.tiff;*.jpg;*.jpeg;*.webp|All Files (*.*)|*.*",
         Extras_Crosshair_PictureSize: "Size",
         Extras_Crosshair_Preview: "Preview",
