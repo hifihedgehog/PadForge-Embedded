@@ -254,6 +254,12 @@ internal static class ScreenWords
     /// <summary>Beside the address and its code.</summary>
     internal const string Browser = "Scan with a phone in the same network, or open the address on a PC.";
 
+    /// <summary>The lines over a picture (ScreenNote).</summary>
+    internal const string Controls = "Keyboard and mouse control {pc}. Ctrl+Alt+Shift+Z stops that.";
+    internal const string ControlsNot = "Keyboard and mouse no longer control {pc}. Ctrl+Alt+Shift+Z starts that again.";
+    internal const string NoTouch = "To use touch here, turn on Control This PC on PadForge" + Quote + "s Remote Play page on {pc}.";
+    internal const string NoKeys = "To use keyboard and mouse here, turn on Control This PC on PadForge" + Quote + "s Remote Play page on {pc}.";
+
     internal static readonly (string Value, string Name)[] Qualities = [("fastest", "Least Delay"), ("balanced", "Balanced"), ("best", "Best Picture")];
     internal static readonly double[] Pointers = [1, 1.5, 2, 3, 4, 5];
 

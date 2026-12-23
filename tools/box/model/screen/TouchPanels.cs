@@ -59,6 +59,7 @@ internal sealed class TouchSlots
     private readonly Slot[] _now, _before;
     private readonly Func<int, int[]> _ask;
     private readonly Action<TouchNews> _news;
+    private readonly Action _frame;
     private int _slot;
     private bool _dropped;
 
@@ -67,9 +68,11 @@ internal sealed class TouchSlots
     /// panel, and <paramref name="y"/> down it.</param>
     /// <param name="ask">Gives the value that each slot holds for a code now, and
     /// for ABS_MT_SLOT the slot in use alone, or null.</param>
-    internal TouchSlots(int panel, int slots, (int Least, int Most) x, (int Least, int Most) y, Func<int, int[]> ask, Action<TouchNews> news)
+    /// <param name="frame">Called once <paramref name="news"/> has been told of
+    /// every finger of one moment.</param>
+    internal TouchSlots(int panel, int slots, (int Least, int Most) x, (int Least, int Most) y, Func<int, int[]> ask, Action<TouchNews> news, Action frame = null)
     {
-        (_panel, _left, _right, _top, _bottom, _ask, _news) = (panel, x.Least, x.Most, y.Least, y.Most, ask, news);
+        (_panel, _left, _right, _top, _bottom, _ask, _news, _frame) = (panel, x.Least, x.Most, y.Least, y.Most, ask, news, frame);
         _now = new Slot[Math.Clamp(slots, 1, 64)];
         for (int i = 0; i < _now.Length; i++) _now[i].Id = -1;
         _before = (Slot[])_now.Clone();
@@ -132,6 +135,7 @@ internal sealed class TouchSlots
             if (_before[i].Id >= 0) Say(TouchStep.Lost, _before[i]);
             _before[i].Id = _now[i].Id = -1;
         }
+        _frame?.Invoke();
     }
 
     private void Report()
@@ -150,6 +154,7 @@ internal sealed class TouchSlots
             if (comes || (slot.X, slot.Y, slot.Palm) != (before.X, before.Y, before.Palm)) Say(comes ? TouchStep.Down : TouchStep.Move, slot);
             before = slot;
         }
+        _frame?.Invoke();
     }
 
     /// <summary>A pointer's number has 16 bits in Windows' messages, which
@@ -212,6 +217,7 @@ internal sealed unsafe class TouchPanels : IDisposable
     private readonly Func<long, long> _due;
     private readonly Action _changed;
     private readonly Action<string> _log;
+    private readonly Action _frame;
     private readonly List<Panel> _panels = [];
     private int _wake = -1, _watch = -1, _numbers;
     private Thread _thread;
@@ -225,8 +231,10 @@ internal sealed unsafe class TouchPanels : IDisposable
     /// on the reader's thread.</param>
     /// <param name="changed">A panel came or went.</param>
     /// <param name="log">Takes each line.</param>
-    internal TouchPanels(Action<TouchNews> news, Func<long, long> due, Action changed, Action<string> log)
-        => (_news, _due, _changed, _log) = (news, due, changed, log);
+    /// <param name="frame">Called on the reader's thread once every finger of one
+    /// moment was told.</param>
+    internal TouchPanels(Action<TouchNews> news, Func<long, long> due, Action changed, Action<string> log, Action frame = null)
+        => (_news, _due, _changed, _log, _frame) = (news, due, changed, log, frame);
 
     /// <summary>How many panels are there. Any thread may ask.</summary>
     internal int Count => _count;
@@ -353,7 +361,7 @@ internal sealed unsafe class TouchPanels : IDisposable
         if (fd < 0) return;
         var (slot, x, y) = (RangeOf(fd, TouchSlots.ABS_MT_SLOT), RangeOf(fd, TouchSlots.ABS_MT_POSITION_X), RangeOf(fd, TouchSlots.ABS_MT_POSITION_Y));
         int number = ++_numbers;
-        var slots = new TouchSlots(number, slot.Most + 1, (x.Least, x.Most), (y.Least, y.Most), code => Ask(fd, code, slot.Most + 1), _news);
+        var slots = new TouchSlots(number, slot.Most + 1, (x.Least, x.Most), (y.Least, y.Most), code => Ask(fd, code, slot.Most + 1), _news, _frame);
         _panels.Add(new Panel(fd, node, number, slots));
         _count = _panels.Count;
         _log("touch: " + NameOf(device) + " is a touch panel for " + (slots.Slots == 1 ? "1 finger" : slots.Slots + " fingers"));

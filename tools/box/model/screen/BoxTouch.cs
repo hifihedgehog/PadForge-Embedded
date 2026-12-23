@@ -1,5 +1,6 @@
 // What the box does with a touch panel on its own display: PadForge's Touch
-// Controller and Touchpad Overlay over a PC's picture, and the display's pages.
+// Controller and Touchpad Overlay over a PC's picture, that PC itself, and the
+// display's pages.
 //
 //   TouchPanels.cs   reads the panels
 //   TouchDesk.cs     says what each finger is for
@@ -32,7 +33,7 @@ internal sealed class BoxTouch : IDisposable
         _input = input;
         _pads = new PadHost(() => input()?.Engine);
         Desk = new TouchDesk(() => PadForge.Engine.Menus.MenuClock.NowMs, new TouchPads(), new TouchSurface());
-        _panels = new TouchPanels(Desk.Take, Desk.Due, PanelsChanged, log);
+        _panels = new TouchPanels(Desk.Take, Desk.Due, PanelsChanged, log, Desk.Frame);
     }
 
     internal TouchDesk Desk { get; }

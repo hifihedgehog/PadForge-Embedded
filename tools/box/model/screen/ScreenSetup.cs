@@ -1,8 +1,9 @@
 // The settings of the box's own display, as pages on that display: how far the
 // picture stays away from its edges, the resolution, the socket when both have a
-// display, a line of numbers over a PC's picture, and whether the box uses a
-// display at all. PadForge has none of them, since on a PC they are Windows'
-// matter. ScreenSettings.cs keeps them.
+// display, whether the box's keyboard and mouse go to a PC whose picture is
+// shown, a line of numbers over that picture, and whether the box uses a display
+// at all. PadForge has none of them, since on a PC they are Windows' matter.
+// ScreenSettings.cs keeps them.
 //
 // Another resolution or socket may show nothing, and then nobody can read a page
 // that would undo it. So it is tried first, and the one before comes back by
@@ -29,7 +30,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
 
     private enum Up { None, Menu, Edges, Modes, Tries, Refused, Off }
 
-    private const string EdgesId = "edges", ModesId = "modes", SocketId = "socket", NumbersId = "numbers", OffId = "off", No = "no", Yes = "yes", Automatic = "automatic";
+    private const string EdgesId = "edges", ModesId = "modes", SocketId = "socket", KeysId = "keys", NumbersId = "numbers", OffId = "off", No = "no", Yes = "yes", Automatic = "automatic";
 
     private static readonly ScreenHint[] s_list = [new(OskInput.South, "Select"), new(OskInput.East, "Back")];
 
@@ -94,6 +95,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
             new(ModesId, "Resolution") { Value = Name(ModeOf(on)) },
         };
         if (Other(f, on) is { Socket.Length: > 0 } other) rows.Add(new(SocketId, "Switch to " + other.Socket) { Value = other.Name });
+        rows.Add(new(KeysId, "Keyboard and Mouse", ScreenRowKind.Switch) { On = settings.Keys, Less = settings.Keys, More = !settings.Keys });
         rows.Add(new(NumbersId, "Numbers over a Picture", ScreenRowKind.Switch) { On = kept.Numbers, Less = kept.Numbers, More = !kept.Numbers });
         rows.Add(new(OffId, "Turn This Display Off"));
         return new ScreenPage("setup", ScreenGround.Full, "Settings") { Line = on.Name.Length > 0 ? $"{on.Name} at {on.Socket}" : on.Socket, Rows = rows, Hints = s_list };
@@ -187,6 +189,9 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
                 break;
             case Up.Menu when picked?.Id == NumbersId && key is not (PadKey.Up or PadKey.Down):
                 settings.Keep(settings.Kept with { Numbers = accept ? !settings.Kept.Numbers : by > 0 });
+                break;
+            case Up.Menu when picked?.Id == KeysId && key is not (PadKey.Up or PadKey.Down):
+                settings.Keep(settings.Kept with { Keys = (accept ? !settings.Keys : by > 0) ? null : false });
                 break;
             case Up.Menu when accept:
                 switch (picked?.Id)

@@ -105,7 +105,7 @@ static class ZoomCheck
     /// lens, over the ends of all ranges.</summary>
     static void TheParts()
     {
-        string bad = null;
+        string bad = null, off = null;
         int most = 0, checks = 0;
         foreach (var (w, h) in new[] { (1920, 1080), (1280, 720), (1024, 768), (640, 360), (320, 240) })
             foreach (var (dw, dh, cw, ch) in new[] { (1920, 1080, 1920, 1080), (3840, 2160, 1920, 1080), (1280, 720, 1280, 720), (1366, 768, 1366, 768) })
@@ -123,8 +123,17 @@ static class ZoomCheck
                                     most = Math.Max(most, parts.Count);
                                     checks++;
                                     bad ??= Wrong(parts, w, h, dw, dh, round) is { } why ? $"{w}x{h} on {dw}x{dh}, {zoom} times, {size} pixels, ring {ring}, {(round ? "round" : "square")} at {x}, {y}: {why}" : null;
+                                    // A finger in the middle of each layer.
+                                    foreach (var part in parts)
+                                    {
+                                        var (across, down) = ScreenLens.Under(look, picture, (part.To.X + part.To.Width / 2.0) * cw / dw, (part.To.Y + part.To.Height / 2.0) * ch / dh);
+                                        double sx = (part.From.X + part.From.Width / 2.0) / 65536, sy = (part.From.Y + part.From.Height / 2.0) / 65536;
+                                        if (Math.Abs(across * w - sx) > 1.5 || Math.Abs(down * h - sy) > 1.5)
+                                            off ??= $"{w}x{h} on {dw}x{dh}, {zoom} times, {size} pixels, ring {ring}, {(round ? "round" : "square")} at {x}, {y}: {across * w:0.0}, {down * h:0.0}, and the hardware shows {sx:0.0}, {sy:0.0}";
+                                    }
                                 }
         Is($"the hardware takes all layers of {checks} lenses", bad == null, bad);
+        Is("a finger on one is where the hardware shows it", off == null, off);
         Is("none has more than there are", most, ScreenLens.MostParts);
 
         var whole = new ScreenRect(0, 0, 1920, 1080);
