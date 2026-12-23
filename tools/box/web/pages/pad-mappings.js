@@ -1016,6 +1016,7 @@
         var corner = tools && tools.offsetHeight > 0 ? 8 + tools.offsetHeight : 0;
         kit.legend.layoutColumn(left, true, w, hgt, corner);
         kit.legend.layoutColumn(right, false, w, hgt, corner);
+        kit.legend.needs(lg.layer, Math.max(left.length, right.length), corner);
     };
 
     // UpdateAnnotationChipLights and LightChip (833-851): each chip lit by
@@ -1574,7 +1575,9 @@
         var folded = steadyFoldedHeight(!!sec.pad && sec.pad.OutputTabVisible === true, foldedOutputHeight(), "folded");
         var ratio = global.devicePixelRatio > 0 ? global.devicePixelRatio : 1;
         var pixels = Math.floor((viewport - around - bar - folded) * ratio + 0.001) - 2;
-        els.ground.style.height = Math.max(PICTURE_MIN, pixels / ratio) + "px";
+        // And no lower than its legend needs (viewer3d.js, legendNeeds).
+        var layer = els.ground.querySelector(".pv-legend:not([hidden])");
+        els.ground.style.height = Math.max(PICTURE_MIN, pixels / ratio, layer && layer.boxNeeds || 0) + "px";
     }
 
     // The page under the head scrolls (ButtonsScroll, 3507-3511). The
@@ -1625,6 +1628,7 @@
         // The outer box: the padding sizePicture sets would otherwise
         // resize what is watched inside the same notification.
         els.sizer = new ResizeObserver(sizePicture);
+        els.ground.addEventListener("legendneeds", sizePicture);
         els.sizer.observe(scroll, { box: "border-box" });
         els.sizer.observe(sec.root.closest(".page"));
         // The bar sizes the picture again when its height changes while it

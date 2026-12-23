@@ -21,7 +21,7 @@ internal sealed class ScreenCode(Func<(string Code, bool Used)> access) : IScree
     private long _until;
 
     public IEnumerable<ScreenRow> Entries(ScreenFacts f)
-        => access() is { Used: true, Code.Length: > 0 } ? [new(Entry, "Show the Access Code")] : [];
+        => access() is { Used: true, Code.Length: > 0 } ? [new(Entry, ScreenWords.Own("ShowCode"))] : [];
 
     public void Open(string entry, ScreenFacts f, long now) => _until = now + ShownMs;
 
@@ -30,10 +30,10 @@ internal sealed class ScreenCode(Func<(string Code, bool Used)> access) : IScree
         if (now >= _until || access().Code is not { Length: > 0 } code) return null;
         return new ScreenPage("access-code", ScreenGround.Full, ScreenWords.Code)
         {
-            Line = "It opens PadForge in a browser. This display shows it for " + ScreenWords.Clock((_until - now + 999) / 1000) + ".",
+            Line = ScreenWords.Own("Code_Line_Format", ScreenWords.Clock((_until - now + 999) / 1000)),
             Address = f.Address,
             Code = code,
-            Hints = [new(OskInput.East, "Back")],
+            Hints = [new(OskInput.East, ScreenWords.Back)],
         };
     }
 

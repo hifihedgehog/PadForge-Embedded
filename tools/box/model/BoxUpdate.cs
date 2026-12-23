@@ -52,12 +52,12 @@ namespace BoxModel
         internal const string AttemptFile = "/var/lib/padforge-embedded-update/attempt.json";
 
         /// <summary>The box's home, which holds its program and PadForge's
-        /// settings beside it (install.sh, steps 2 and 3). The update helper
+        /// settings beside it (install.sh, steps 2 and 5). The update helper
         /// reads the downloads from it by the same name.</summary>
         static string Home => Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('/');
 
         /// <summary>Where the box's downloads wait for the helper. install.sh
-        /// lists the program's files and removes only those (step 3), so the
+        /// lists the program's files and removes only those (step 5), so the
         /// folder and the two files below outlast an update.</summary>
         static string Downloads => Path.Combine(Home, "updates");
 
@@ -238,14 +238,22 @@ namespace BoxModel
         /// the box's count and its commit, short and whole.</summary>
         internal sealed record Build(Version Version, int Number, string Commit, string CommitSha);
 
+        /// <summary>A build's number is this and the count of the commits it
+        /// was built from. payload.sh reads it here. The number says by itself
+        /// where a build stands in the history that the feed's releases come
+        /// from. A build with a lower number was made from another history,
+        /// before the first release, and any release is newer.</summary>
+        internal const int BuildStart = 100000;
+
         static Build ThisBuild => new(BuildIdentity.Version, BuildIdentity.BuildNumber, BuildIdentity.Commit, BuildIdentity.CommitSha);
 
         /// <summary>CheckChannelAsync (UpdateService.cs 438-488) for the box's
         /// feed. A release of this build's own version is one of two things: this
         /// build, or another build of that version. The release of a version
-        /// is newer than its development builds, so the box looks for this
-        /// build in the release's history (LookUpReleaseAsync), as PadForge
-        /// does for a release shipped again under its own version.</summary>
+        /// is newer than the development builds before it, so the box places
+        /// this build by the release's history (LookUpReleaseAsync), as
+        /// PadForge does for a release shipped again under its own
+        /// version.</summary>
         internal static async Task<(UpdateCheckOutcome Outcome, UpdateOffer Offer, string Error)> CheckChannelAsync(
             bool preReleaseChannel, bool sameVersionLookup, string feed, Build build,
             Func<string, CancellationToken, Task<UpdateService.ApiAnswer>> ask, CancellationToken ct)
@@ -269,7 +277,7 @@ namespace BoxModel
                     && PayloadCommit(SelectAsset(release.Assets, MachineArch())) is string commit
                     && !build.CommitSha.StartsWith(commit, StringComparison.Ordinal))
                 {
-                    var found = await LookUpReleaseAsync(feed, commit, build.CommitSha, ask, ct).ConfigureAwait(false);
+                    var found = await LookUpReleaseAsync(feed, commit, build, ask, ct).ConfigureAwait(false);
                     if (found.Failure != null) return (found.Failure.Value, null, found.Error);
                     if (found.Place != UpdateService.Ancestry.Ahead) return (UpdateCheckOutcome.UpToDate, null, null);
                     outcome = Evaluate(release, feed, false, build, found.ReleaseCommit, out offer);
@@ -290,22 +298,27 @@ namespace BoxModel
             UpdateService.ParseTag(release?.TagName) is Version v && UpdateService.CompareVersions(v, version) == 0;
 
         /// <summary>How many pages of a release's history the box reads to
-        /// find its own build, 100 commits each. PadForge reads one. A
+        /// place its own build, 100 commits each. PadForge reads one. A
         /// version's work can take many more commits than that.</summary>
         const int HistoryPages = 10;
 
         /// <summary>PadForge's LookUpReplacementAsync for the box: whether a
-        /// release was built from a later commit than this build. PadForge
+        /// release is newer than this build. It is when this build's commit is
+        /// in the release's history, or when PadForge's rule for two numbers
+        /// says so (IsNewerDevBuild). The release's own number is the length of
+        /// its history (BuildStart), so each page read says how high it is at
+        /// least, and a build of another history is placed too. PadForge
         /// asks for the release's tag first, since its zip names no commit.
         /// The box's payload is named by the commit it was built from, so the
         /// box asks for that commit's history alone, and the answer and the
         /// file cannot belong to two releases. This build's commit is looked
         /// for here and never sent. A step that fails ends the lookup with
         /// that answer, never with "up to date".</summary>
-        static async Task<UpdateService.ReplacementLookup> LookUpReleaseAsync(string feed, string commit, string currentCommitSha,
+        static async Task<UpdateService.ReplacementLookup> LookUpReleaseAsync(string feed, string commit, Build current,
             Func<string, CancellationToken, Task<UpdateService.ApiAnswer>> ask, CancellationToken ct)
         {
             string whole = null;
+            int number = BuildStart;
             for (int page = 1; page <= HistoryPages; page++)
             {
                 var answer = await ask(HistoryEndpoint(feed, commit, page), ct).ConfigureAwait(false);
@@ -316,9 +329,11 @@ namespace BoxModel
                     || (page == 1 && (commits.Count == 0 || !commits[0].Sha.StartsWith(commit, StringComparison.OrdinalIgnoreCase))))
                     return new(UpdateCheckOutcome.Failed, "unexpected history data", null, UpdateService.Ancestry.Unknown);
                 whole ??= commits[0].Sha.ToLowerInvariant();
+                number += commits.Count;
                 // The payload's own commit is no match for this build, which
                 // the check asked first, so a match is a later release.
-                if (commits.Any(c => string.Equals(c.Sha, currentCommitSha, StringComparison.OrdinalIgnoreCase)))
+                if (UpdateService.IsNewerDevBuild(number, whole, current.Number, current.Commit)
+                    || commits.Any(c => string.Equals(c.Sha, current.CommitSha, StringComparison.OrdinalIgnoreCase)))
                     return new(null, null, whole, UpdateService.Ancestry.Ahead);
                 if (commits.Count < UpdateService.HistoryDepth) break;
             }
@@ -331,8 +346,8 @@ namespace BoxModel
         /// <summary>Evaluate (UpdateService.cs 634-679) with the box's payload
         /// and the box's feed in place of PadForge's zip and PadForge's
         /// repository. <paramref name="replacementCommit"/> is set only when
-        /// the release has this build's version and was found to be built
-        /// from a later commit (LookUpReleaseAsync).</summary>
+        /// the release has this build's version and was found to be newer
+        /// (LookUpReleaseAsync).</summary>
         static UpdateCheckOutcome Evaluate(GitHubRelease release, string feed, bool preReleaseChannel, Build current,
             string replacementCommit, out UpdateOffer offer)
         {
@@ -545,7 +560,7 @@ namespace BoxModel
         /// record does (DecidePending, 1050-1070), with the preferences read
         /// from the settings file. Returns true when the helper has the
         /// install, and the program then ends: install.sh starts the box
-        /// again when it is done (step 7).</summary>
+        /// again when it is done (step 8).</summary>
         internal static bool TryStartPendingInstall()
         {
             if (!HasFeed) return false;

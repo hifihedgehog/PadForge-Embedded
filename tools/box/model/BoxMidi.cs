@@ -76,6 +76,9 @@ namespace BoxModel
             5, 0x25, 1, 1, 3,
         };
 
+        /// <summary>What the function puts on the port.</summary>
+        internal static readonly BoxDeviceInfo OnCable = new("midi", null, "Midi", 0xBEEF, 0xF100, false, null, Configuration);
+
         /// <summary>How long a message waits for the ones before it to leave,
         /// or for the bridge to come back. A Windows MIDI Services send waits
         /// as long once its ring is full, and PadForge sends from a thread of
@@ -138,8 +141,7 @@ namespace BoxModel
             new Thread(() => AcceptLoop(listener)) { IsBackground = true, Name = "BoxMidiAccept" }.Start();
             // The bridge's argument is midi:PATH,NAME: the socket here, the
             // name in the bus ID's place (BoxGadget.StartLocked).
-            HIDMaestro.PortDevice.PlugForBox(_port, _gadget, "midi:" + path, new BoxDeviceInfo("midi", null, "Midi", 0xBEEF, 0xF100, false,
-                name, Configuration));
+            HIDMaestro.PortDevice.PlugForBox(_port, _gadget, "midi:" + path, OnCable with { BusId = name });
         }
 
         /// <summary>Takes each connection the bridge makes: a bridge that

@@ -285,6 +285,7 @@ namespace BoxModel
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
             _input = new BoxInput(() => _services._inputService?.Engine,
                 i => ViewModel is { } main && i < main.Pads.Count ? main.Pads[i] : null, Line);
+            Xbox360Layouts.Engine = () => _services._inputService?.Engine;
             _room = new CableRoom(() => _services._inputService?.Engine, () => ViewModel, Line);
         }
 
