@@ -52,12 +52,12 @@ namespace BoxModel
         internal const string AttemptFile = "/var/lib/padforge-embedded-update/attempt.json";
 
         /// <summary>The box's home, which holds its program and PadForge's
-        /// settings beside it (install.sh, steps 2 and 3). The update helper
+        /// settings beside it (install.sh, steps 2 and 5). The update helper
         /// reads the downloads from it by the same name.</summary>
         static string Home => Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('/');
 
         /// <summary>Where the box's downloads wait for the helper. install.sh
-        /// lists the program's files and removes only those (step 3), so the
+        /// lists the program's files and removes only those (step 5), so the
         /// folder and the two files below outlast an update.</summary>
         static string Downloads => Path.Combine(Home, "updates");
 
@@ -560,7 +560,7 @@ namespace BoxModel
         /// record does (DecidePending, 1050-1070), with the preferences read
         /// from the settings file. Returns true when the helper has the
         /// install, and the program then ends: install.sh starts the box
-        /// again when it is done (step 7).</summary>
+        /// again when it is done (step 8).</summary>
         internal static bool TryStartPendingInstall()
         {
             if (!HasFeed) return false;
