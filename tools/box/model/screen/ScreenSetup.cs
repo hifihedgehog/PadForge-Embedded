@@ -34,6 +34,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
     private static readonly ScreenHint[] s_list = [new(OskInput.South, "Select"), new(OskInput.East, "Back")];
 
     private Up _up, _from;
+    private int _asks; // each question of its own begins with Cancel
     private ScreenFrame _corner;
     /// <summary>Which rate each size on the page would get.</summary>
     private readonly Dictionary<(int, int), int> _rates = new();
@@ -72,7 +73,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
                 Line = _socket == null ? $"It does not show {Name(_mode)}. The resolution before is back." : $"The display at {_socket} did not turn on.",
                 Rows = [new(No, "Back")], Hints = [new(OskInput.South, "Back")],
             },
-            Up.Off => new ScreenPage("unused", ScreenGround.Full, "Turn This Display Off?")
+            Up.Off => new ScreenPage("unused " + _asks, ScreenGround.Full, "Turn This Display Off?")
             {
                 Line = "This device then shows nothing on a display, and a desktop or another program can use it. "
                     + "To turn it on again, open PadForge in a browser and turn on Use a Display under Extras, Remote Play.",
@@ -200,11 +201,12 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
                         break;
                     case SocketId when Other(f, on) is { Socket.Length: > 0 } other:
                         // Another display has other modes and other edges.
-                        Begin(on, new ScreenWish { Socket = other.Socket }, now);
+                        Begin(on, new ScreenWish { Socket = other.Socket }, now, leaves: on.Socket);
                         (_socket, _before) = (other.Socket, on.Socket);
                         break;
                     case OffId:
                         _up = Up.Off;
+                        _asks++;
                         break;
                 }
                 break;
@@ -260,9 +262,9 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
         (_mode, _socket) = (target, null);
     }
 
-    private void Begin(ScreenDisplay on, ScreenWish wish, long now)
+    private void Begin(ScreenDisplay on, ScreenWish wish, long now, string leaves = null)
     {
-        settings.Try(wish, now + TrialMs);
+        settings.Try(wish, now + TrialMs, leaves);
         (_from, _up, _turn, _came) = (_up, Up.Tries, on.Turn, false);
     }
 

@@ -552,6 +552,12 @@ static class TouchCheck
         target.Move(At(5, 900, 600));
         Is("until the finger leaves it", Fingers(), "");
         target.Up(At(5, 900, 600));
+        byte Bar() { Pump(); return PadForge.Views.TouchpadOverlay.Now.Bar.A; }
+        byte rest = Bar();
+        target.Down(At(5, 900, 650));
+        Is("the bar looks pressed", Bar() != rest);
+        target.Lose(5);
+        Is("a finger that is gone lets go of it", Fingers() == "" && Bar() == rest);
 
         // Three fingers move it, and the corner resizes it.
         foreach (uint finger in (uint[])[6, 7, 8]) target.Down(At(finger, 700 + 20 * finger, 500));
@@ -671,21 +677,36 @@ static class TouchCheck
 
         // The kept pad opened again, and left.
         window = Open(saved);
-        window.PressKey(System.Windows.Input.Key.PageDown, false);
-        window.Remove();
         long from = Environment.TickCount64;
         window.Shown(from);
         window.Look(from + PadForge.Views.TouchControllerArrangeWindow.UnseenMs - 1);
         Is("a page that is loaded again finds it", ReferenceEquals(page.TouchControllerArrange, window));
         window.Look(from + PadForge.Views.TouchControllerArrangeWindow.UnseenMs);
-        Is("one that nobody sees ends as a Cancel", ended.Count == 2 && ended[1] == null && page.TouchControllerArrange == null
-            && TouchControllerPads.Find(saved.Id).Controls.Count == saved.Controls.Count);
+        Is("one that nobody sees and nobody changed ends as a Cancel", ended.Count == 2 && ended[1] == null && page.TouchControllerArrange == null);
+        void Leave(PadForge.Views.TouchControllerArrangeWindow left)
+        {
+            long at = Environment.TickCount64;
+            left.Shown(at);
+            left.Look(at + PadForge.Views.TouchControllerArrangeWindow.UnseenMs);
+        }
+        window = Open(saved);
+        window.PressKey(System.Windows.Input.Key.PageDown, false);
+        window.Remove();
+        Leave(window);
+        Is("one with a change keeps it", ended.Count == 3 && page.TouchControllerArrange == null
+            && ended[2]?.Id == saved.Id && TouchControllerPads.Find(saved.Id).Controls.Count == saved.Controls.Count - 1);
+        saved = ended[2];
         window = Open(saved);
         while (window.Session.Count > 0) { window.PressKey(System.Windows.Input.Key.PageDown, false); window.Remove(); }
         window.Done();
         Is("an empty pad is not kept", window.NoticeLine == PadForge.Resources.Strings.Strings.Instance.TouchController_Arrange_NeedsControl && host.IsArranging);
         window.Cancel();
-        Is("Cancel closes it", ended.Count == 3 && ended[2] == null && page.TouchControllerArrange == null);
+        Is("Cancel closes it", ended.Count == 4 && ended[3] == null && page.TouchControllerArrange == null);
+        window = Open(saved);
+        while (window.Session.Count > 0) { window.PressKey(System.Windows.Input.Key.PageDown, false); window.Remove(); }
+        Leave(window);
+        Is("nor one that nobody sees", ended.Count == 5 && ended[4] == null && page.TouchControllerArrange == null
+            && TouchControllerPads.Find(saved.Id).Controls.Count == saved.Controls.Count);
         TouchControllerPads.Delete(saved.Id);
         PadForge.Views.TouchControllerArrangeWindow.Dashboard = null;
     }

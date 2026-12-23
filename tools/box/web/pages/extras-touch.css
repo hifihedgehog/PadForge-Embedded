@@ -9,6 +9,10 @@
     margin-block: -4px 10px;
     margin-inline: 272px 12px;
 }
+/* A narrow page (shell/shell.css): it starts where its card does. */
+@media (max-width: 640.98px) {
+    #page-extras .ex-to-note { margin-block-start: 0; margin-inline: 0; }
+}
 /* A slider 240 wide at the most, and its number at 12. The number that leads
    its row stands at the control column. */
 #page-extras .ex-to-slider {

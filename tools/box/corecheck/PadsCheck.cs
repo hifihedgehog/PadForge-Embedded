@@ -367,7 +367,10 @@ static class PadsCheck
         s_browsers.Add(browser.InstanceGuid);
         var peer = new RemotePeerDevice(new RemotePeerDeviceInfo { PeerFingerprintHex = new string('a', 64), PeerLocalDeviceId = "pad", NumAxes = 6, NumButtons = 22, NumHats = 1 });
         var remote = Plug(peer);
+        var web = new WebControllerDevice("check-1", "A Phone");
+        var guest = Plug(web);
         Held(5);
+        web.UpdateButton(A, true);
         raw.Down(A);
         phone.Down(A);
         mouse.Down(A);
@@ -376,10 +379,11 @@ static class PadsCheck
         Is("a mouse goes on", Others(pointer), "0");
         Is("the pad of a browser that watches a PC goes on", Others(browser), "0");
         Is("a linked PC's controller goes on", !s_engine.OnScreenKeyboardMasks(remote.InstanceGuid));
+        Is("a browser at the Web Controller goes on", Others(guest).StartsWith('0'));
         Is("none of them moves a page", Heard(), "nothing");
         s_pads.LetGo();
         Pass(2);
-        Unplug(wheel, browser, pointer, remote);
+        Unplug(wheel, browser, pointer, remote, guest);
     }
 
     /// <summary>The on-screen keyboard of the box's display

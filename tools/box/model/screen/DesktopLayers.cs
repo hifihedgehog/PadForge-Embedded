@@ -51,8 +51,10 @@ internal sealed class DesktopLayer : IScreenLayer
         if (_at == 0) OverlayDesktop.SeesPicture(stage.Picture);
         var up = _crosshair ? OverlayDesktop.Crosshairs : OverlayDesktop.Overlays;
         // A crosshair marks the middle of a game. The display's own pages have
-        // none, so there it shows only while somebody sets it up.
-        bool shows = !_crosshair || Page.Open || (!stage.Picture.Empty && stage.Page == null);
+        // none, so there it shows only while somebody sets it up. An overlay may
+        // be a clock for a display that rests at the first page. It makes way for
+        // every other one, whose rows and questions somebody has to read.
+        bool shows = Page.Open || (_crosshair ? !stage.Picture.Empty && stage.Page == null : stage.Page is null or { Id: ScreenFlow.StartId });
         var picture = shows && _at < up.Length ? up[_at] : null;
         if (ReferenceEquals(picture, _seen)) return false;
         _seen = picture;

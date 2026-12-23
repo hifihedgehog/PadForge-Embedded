@@ -141,6 +141,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
     private int _shown, _done; // the number of the question that was seen last, and of the one that has its answer
     private (string Title, string Line) _over;
     private (string Fingerprint, string Name) _revoke;
+    private int _asks; // each question whether to revoke one begins with Cancel
 
     public IEnumerable<ScreenRow> Entries(ScreenFacts f) => pairing.Now.Ready ? [new(Entry, ScreenWords.Of("Extras_RemoteLink_PairAnother"))] : [];
 
@@ -181,7 +182,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
                 Rows = f.Pcs.Select(pc => new ScreenRow(pc.Fingerprint, pc.Name) { Value = ScreenWords.Of(pc.Connected ? "RemoteLink_Connected" : "RemoteLink_Offline") }).ToArray(),
                 Hints = f.Pcs.Count == 0 ? [new(OskInput.East, "Back")] : [new(OskInput.South, ScreenWords.Of("RemoteLink_Revoke")), new(OskInput.East, "Back")],
             },
-            Up.Revoke => new ScreenPage("revoke " + _revoke.Fingerprint, ScreenGround.Full, $"{ScreenWords.Of("RemoteLink_Revoke")} {_revoke.Name}?")
+            Up.Revoke => new ScreenPage("revoke " + _asks, ScreenGround.Full, $"{ScreenWords.Of("RemoteLink_Revoke")} {_revoke.Name}?")
             {
                 Line = "It can no longer connect, and its screen cannot be played here. To use it again, both devices compare a code once more.",
                 Rows = [new(No, "Cancel"), new(Yes, ScreenWords.Of("RemoteLink_Revoke"))], Hints = [new(OskInput.South, "Select"), new(OskInput.East, "Cancel")],
@@ -375,6 +376,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
                 break;
             case Up.Paired when accept:
                 (_up, _revoke) = (Up.Revoke, (picked.Id, picked.Text));
+                _asks++;
                 break;
             case Up.Revoke when back || accept && picked.Id == No:
                 _up = Up.Paired;

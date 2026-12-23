@@ -180,8 +180,10 @@ static partial class ClientCheck
         page.Stop(page.Pcs[0]);
         Is("and stopped", pc.Next(), Leaves);
 
+        Is("the rest of the box knows the display", box.Seen == s_tv);
         box.Client.Use(false);
         Comes("a change made elsewhere moves the switch", () => { page.Look(); return !page.UsesDisplay; });
+        Comes("and the rest of the box knows that there is none", () => box.Seen == null);
         for (int i = 0; i < 20; i++) page.UsesDisplay = i % 2 == 0;
         Comes("the last of many turns counts", () => { page.Look(); return !page.UsesDisplay && !box.Client.Uses && box.Client.Shown.On == null; });
         box.Client.Use(null);

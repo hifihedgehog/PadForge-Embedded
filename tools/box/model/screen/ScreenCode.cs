@@ -33,7 +33,7 @@ internal sealed class ScreenCode(Func<(string Code, bool Used)> access) : IScree
             Line = "It opens PadForge in a browser. This display shows it for " + ScreenWords.Clock((_until - now + 999) / 1000) + ".",
             Address = f.Address,
             Code = code,
-            Hints = f.Holds ? [new(OskInput.East, "Back")] : ScreenFlow.TakeThem,
+            Hints = [new(OskInput.East, "Back")],
         };
     }
 

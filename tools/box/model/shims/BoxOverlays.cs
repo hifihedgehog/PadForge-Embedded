@@ -1,7 +1,8 @@
 // PadForge's crosshairs and Screen Overlays, which are windows over a game on
-// a PC's desktop. The box shows them on its own display, over its pages and
-// over a PC's picture there. PadForge's code decides what shows, where it goes
-// and how it is drawn. These are the windows that code opens.
+// a PC's desktop. The box shows them on its own display, over a PC's picture
+// there, and the overlays over its first page too. PadForge's code decides what
+// shows, where it goes and how it is drawn. These are the windows that code
+// opens.
 //
 // A window draws itself on the dispatcher's thread, and only when something
 // about it changed. The display's thread takes the finished picture and lays it

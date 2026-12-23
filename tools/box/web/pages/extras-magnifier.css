@@ -72,3 +72,10 @@
     margin-block: 4px 12px;
     margin-inline: 260px 0;
 }
+
+/* A narrow page (shell/shell.css): what stood at the control column stands
+   under its row. */
+@media (max-width: 640.98px) {
+    #page-extras .ex-mg-note { margin-block-start: 0; margin-inline: 0; }
+    #page-extras .ex-mg-picker { margin-inline: 0; }
+}

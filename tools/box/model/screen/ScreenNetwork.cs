@@ -71,6 +71,8 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     }
 
     private volatile Word _word;
+    /// <summary>When the last question was asked that has its answer.</summary>
+    private long _heardAt;
     private int _asking;
     /// <summary>The helper has not answered yet.</summary>
     internal bool Waits => Volatile.Read(ref _asking) != 0;
@@ -102,7 +104,11 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
         {
             try { _word = await Hear(request, scan, join); }
             catch (Exception) { _word = null; }
-            finally { Volatile.Write(ref _asking, 0); }
+            finally
+            {
+                Volatile.Write(ref _heardAt, now);
+                Volatile.Write(ref _asking, 0);
+            }
             wake();
         });
     }
@@ -171,9 +177,11 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     public ScreenPage Page(ScreenFacts f, long now)
     {
         Look(now);
+        // In this order, so the word is no older than the time.
+        long heardAt = Volatile.Read(ref _heardAt);
         var word = _word;
         if (_step is Step.Name or Step.Password) Typed(now);
-        else if (_step == Step.Joining) Judge(word, now);
+        else if (_step == Step.Joining) Judge(word, heardAt);
         // A cable, or somebody with a phone, was quicker.
         else if (_step == Step.Choose && _called && word is { State: "connected" }) Close();
         var another = new ScreenRow(List, "Choose Another Network");
@@ -182,32 +190,32 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
             // Somebody chose one on a phone, or here before the page was left.
             Step.Choose when word is { State: "joining", Error: null } => new("wifi-busy", ScreenGround.Full, "Joining a Network")
             {
-                Busy = true, Line = "This can take a minute.", Hints = f.Holds ? [new(OskInput.East, "Back")] : ScreenFlow.TakeThem,
+                Busy = true, Line = "This can take a minute.", Hints = [new(OskInput.East, "Back")],
             },
-            Step.Choose => Networks(word, f),
-            Step.Name => Asks("wifi-name", "Other Network", f),
-            Step.Password => Asks("wifi-password", _net.Name, f),
+            Step.Choose => Networks(word),
+            Step.Name => Asks("wifi-name", "Other Network"),
+            Step.Password => Asks("wifi-password", _net.Name),
             Step.Joining => new("wifi-joining", ScreenGround.Full, "Joining " + _net.Name)
             {
-                Busy = true, Line = "This can take a minute.", Hints = f.Holds ? [new(OskInput.East, "Back")] : ScreenFlow.TakeThem,
+                Busy = true, Line = "This can take a minute.", Hints = [new(OskInput.East, "Back")],
             },
             // Each failure is a page of its own, whose pick begins at the top.
             Step.Failed => new("wifi-failed " + _joins, ScreenGround.Full, _why.Title)
             {
-                Line = _why.Line, Rows = _why.Again ? [new(Retry, "Try Again"), another] : [another], Hints = Select(f, "Back"), Sudden = true,
+                Line = _why.Line, Rows = _why.Again ? [new(Retry, "Try Again"), another] : [another], Hints = Select("Back"), Sudden = true,
             },
             Step.Joined or Step.On => new("wifi-joined", ScreenGround.Full, "Connected")
             {
                 Line = $"PadForge is on {_net.Name}.", Rows = [new(Done, "Done")],
-                Address = f.Address, Code = f.Code, Hints = Select(f, "Back"), Sudden = _step == Step.Joined,
+                Address = f.Address, Code = f.Code, Hints = Select("Back"), Sudden = _step == Step.Joined,
             },
             _ => null,
         };
     }
 
-    private static IReadOnlyList<ScreenHint> Select(ScreenFacts f, string back) => f.Holds ? [new(OskInput.South, "Select"), new(OskInput.East, back)] : ScreenFlow.TakeThem;
+    private static IReadOnlyList<ScreenHint> Select(string back) => [new(OskInput.South, "Select"), new(OskInput.East, back)];
 
-    private ScreenPage Networks(Word word, ScreenFacts f)
+    private ScreenPage Networks(Word word)
     {
         var nets = word?.Nets ?? [];
         bool scans = _scan || word is { Scans: true };
@@ -226,13 +234,13 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
             Lists = true,
             Picked = first,
             Note = word is { State: "hotspot", Phone.Length: > 0 } ? $"A phone can do this too. Join {word.Phone} with it." : "",
-            Hints = Select(f, _called ? "Not now" : "Back"),
+            Hints = Select(_called ? "Not now" : "Back"),
             Sudden = _called,
         };
     }
 
-    private ScreenPage Asks(string id, string title, ScreenFacts f)
-        => new(id, ScreenGround.Full, title) { Line = _line, Keys = _keys.Look(), Hints = f.Holds ? ScreenKeys.Hints : ScreenFlow.TakeThem };
+    private ScreenPage Asks(string id, string title)
+        => new(id, ScreenGround.Full, title) { Line = _line, Keys = _keys.Look(), Hints = ScreenKeys.Hints };
 
     public void Tap(object what, ScreenFacts f, long now)
     {
@@ -318,16 +326,19 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
             : new { op = "join", id = _net.Id, password = _password, leave = true };
     }
 
-    private void Judge(Word word, long now)
+    private void Judge(Word word, long heardAt)
     {
-        if (now - _since >= LongestMs) Fail("");
         // An answer from before this join says nothing about it.
-        else if (word == null || word.Join != _joins) return;
-        else if (word.Refused == "bad password") Type(Step.Password, _password, "A Wi-Fi password has 8 to 63 characters.");
-        else if (word.Refused != null) Fail(word.Refused);
-        else if (word.Error != null) Fail(word.Error, word.Reason);
-        else if (word.State == "connected") (_step, _keys, _password) = (Step.Joined, null, "");
-        else if (word.State != "joining") Fail("could not join");
+        if (word != null && word.Join != _joins) word = null;
+        if (word?.Refused == "bad password") Type(Step.Password, _password, "A Wi-Fi password has 8 to 63 characters.");
+        else if (word?.Refused != null) Fail(word.Refused);
+        else if (word?.Error != null) Fail(word.Error, word.Reason);
+        else if (word?.State == "connected") (_step, _keys, _password) = (Step.Joined, null, "");
+        else if (word != null && word.State != "joining") Fail("could not join");
+        // Another page may have covered this one for minutes, and nothing was
+        // asked then. The time is up once a question that late has brought no
+        // end.
+        else if (heardAt - _since >= LongestMs) Fail("");
     }
 
     /// <summary>What the helper says of a join that failed, in words

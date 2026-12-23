@@ -41,6 +41,7 @@ static partial class CrossCheck
         Looks();
         Places();
         Pictures();
+        Beats();
         Running();
         Console.WriteLine(s_failed == 0 ? "all of it holds" : s_failed + " did not hold");
         return s_failed == 0 ? 0 : 1;
@@ -436,12 +437,35 @@ static partial class CrossCheck
         Is("and of one size the one with the most colors", Read(Icon((4, fewer), (4, more), (2, small))), "4x4 " + All(16, "0000FF80"));
         Is("an icon with an empty alpha goes by its mask", Read(Icon((4, Dib(4, 32, Many(16, 0, 0, 255, 0), true)))),
             "4x4 " + All(4, "0000FF00") + All(12, "0000FFFF"));
+
+        // A picture whose file ends too early fails where it is loaded, so the
+        // card says so, and not where it is drawn.
+        var bmp = new MemoryStream();
+        var b = new BinaryWriter(bmp);
+        b.Write((byte)'B'); b.Write((byte)'M'); b.Write(54 + 48); b.Write(0); b.Write(54);
+        b.Write(40); b.Write(4); b.Write(4); b.Write((short)1); b.Write((short)24); b.Write(0); b.Write(48); b.Write(0L); b.Write(0L);
+        b.Write(Many(16, 0, 255, 0));
+        Is("a bitmap", Read(bmp.ToArray()), "4x4 " + All(16, "00FF00FF"));
+        Is("one that is cut off is no picture", Read(bmp.ToArray()[..^20]), "none");
         File.Delete(file);
     }
 
     static DateTime s_written = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     static void Is(string what, int got, int wanted) => Is(what, got.ToString(), wanted.ToString());
+
+    // ----- the page's word that it is there ----------------------------------
+
+    /// <summary>The page says every few seconds that it shows. That is no
+    /// press, so it neither moves the box to that browser's page nor makes that
+    /// browser the last one somebody used.</summary>
+    static void Beats()
+    {
+        static string Read(string command) => CoreHost.Reads("{\"op\":\"invoke\",\"command\":\"" + command + "\",\"arg\":\"Extras\"}").ToString();
+        Is("a page that shows is no press", Read("Shown") + Read("OverlayPageOpen"), "(, True)(, True)");
+        Is("a page that is picked is one", Read("NavigateToTag"), "(Extras, False)");
+        Is("and any other command", Read("Reset") + CoreHost.Reads("{}") + CoreHost.Reads("no message"), "(, False)(, False)(, False)");
+    }
 
     // ----- the running program ---------------------------------------------
 
@@ -523,6 +547,8 @@ static partial class CrossCheck
         first.Opacity = 1;
         Turn(100);
         Is("a new strength shows at once", tv.Paint().At(801, 421), Black);
+        Is("it stays over the display's first page", tv.Paint(new ScreenPage(ScreenFlow.StartId, ScreenGround.Full, "PadForge")).At(801, 421), Black);
+        Is("and makes way for the others", tv.Paint(new ScreenPage("settings", ScreenGround.Full, "Settings")).At(801, 421) != Black);
 
         (first.Left, first.Top, first.Width, first.Height) = (100, 50, 640, 160);
         Turn(100);

@@ -375,6 +375,8 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
 {
     private readonly IReadOnlyList<IScreenPart> _parts = parts ?? [];
     private IScreenPart _part, _under; // whose pages are up, and whose were when that one came up by itself
+    /// <summary>The first page, with the PCs.</summary>
+    internal const string StartId = "start";
     /// <summary>A page other than the PCs and their picture is up.</summary>
     internal bool Opened => _part != null;
     /// <summary>A page that comes up by itself takes no press for so long. It
@@ -519,7 +521,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
 
     private ScreenPage Start(ScreenFacts f)
     {
-        var page = new ScreenPage("start", ScreenGround.Full, "PadForge") { Address = f.Address, Code = f.Code, Note = Controllers(f.Controllers) };
+        var page = new ScreenPage(StartId, ScreenGround.Full, "PadForge") { Address = f.Address, Code = f.Code, Note = Controllers(f.Controllers) };
         // What keeps everything else from working comes first.
         if (!f.EngineRuns) return page with { Line = "The engine is stopped, so no controller works. Open PadForge in a browser and start it there.", Note = "" };
         var hints = new List<ScreenHint>();

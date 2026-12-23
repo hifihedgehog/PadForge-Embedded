@@ -177,7 +177,7 @@ static class SetUpCheck
         internal int Woken;
         readonly ScreenNetwork _part;
 
-        internal Room() => Flow = new ScreenFlow(new NoOrders(), [_part = new ScreenNetwork(Helper.Ask, () => Interlocked.Increment(ref Woken))]);
+        internal Room(params IScreenPart[] others) => Flow = new ScreenFlow(new NoOrders(), [_part = new ScreenNetwork(Helper.Ask, () => Interlocked.Increment(ref Woken)), .. others]);
 
         /// <summary>The page now. What the helper is asked for it shows in the
         /// next one.</summary>
@@ -336,6 +336,13 @@ static class SetUpCheck
         Is("a box that knows a network waits for it", room.Later(ScreenNetwork.GlanceMs).Id, "start");
         room = new Room { Facts = Facts() with { Holds = false } };
         Is("nothing comes while others have the controllers", room.Later(ScreenNetwork.GlanceMs).Id, "start");
+        // Those play on, and somebody taps the display.
+        room.Facts = room.Facts with { Fingers = true };
+        string Buttons() => string.Join(", ", room.Page.Hints.Select(h => h.Text));
+        room.Pick("Wi-Fi");
+        Is("a finger finds the buttons of the list", Buttons(), "Select, Back");
+        room.Facts = room.Facts with { Fingers = false };
+        Is("a controller has to be called first", Buttons(), "Hold both for a second to use the controllers here");
         room = new Room();
         room.Later(ScreenNetwork.GlanceMs);
         room.Pick("Cafe");
@@ -343,6 +350,35 @@ static class SetUpCheck
         room.Helper.Silent = true;
         Is("a helper that is gone gets its time", room.Later().Id, "wifi-joining");
         Is("and no more", Says(room.Later(ScreenNetwork.LongestMs)), "Could Not Join / PadForge did not answer. Try again." + Tries);
+
+        // Another device's question can cover the page for all of that time.
+        var over = new Cover();
+        room = new Room(over);
+        room.Later(ScreenNetwork.GlanceMs);
+        room.Pick("Cafe");
+        room.Later();
+        over.Up = true;
+        Is("a question covers it", room.Later().Id, "cover");
+        room.Helper.State = "connected";
+        room.Helper.Network = "Cafe";
+        room.Later(ScreenNetwork.LongestMs);
+        over.Up = false;
+        Is("the join that worked meanwhile did work", room.Later().Id, "wifi-joined");
+    }
+
+    /// <summary>A page that comes up by itself over any other.</summary>
+    sealed class Cover : IScreenPart
+    {
+        internal bool Up;
+        bool _open;
+        public IEnumerable<ScreenRow> Entries(ScreenFacts f) => [];
+        public bool Calls(ScreenFacts f, long now) => Up && !_open;
+        public bool Urgent => true;
+        public void Open(string entry, ScreenFacts f, long now) => _open = true;
+        public ScreenPage Page(ScreenFacts f, long now) => Up ? new("cover", ScreenGround.Full, "A Question") : null;
+        public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now) { }
+        public void Close() => _open = false;
+        public void Dispose() { }
     }
 
     static List<(string Name, ScreenPage Page)> NetworkSamples()
@@ -431,6 +467,49 @@ static class SetUpCheck
         Is("a line that is no password has no key to show it", Row(name.Keys.Look(), 4) + ", " + name.Keys.Look().Text + " " + name.Keys.Look().Caret, "Cancel Space Left Right Del, Attic 5");
         name.On(OskSpecial.Esc);
         Is("Cancel by its key", name.Keys.End == ScreenKeysEnd.Canceled);
+        foreach (var layout in KeyboardLayouts.All)
+        {
+            KeyboardLayouts.Pick(KeyboardLayouts.IdOf(layout.Handle));
+            string missing = Untyped();
+            if (missing.Length > 0 || layout.Handle == KeyboardLayouts.Us) Is("every character of a plain password has a key: " + layout.Name, missing, "");
+        }
+        KeyboardLayouts.Pick(KeyboardLayouts.IdOf(KeyboardLayouts.Us));
+    }
+
+    /// <summary>The characters from space to ~ that no key types with the
+    /// layout that is picked, on both pages, with and without Shift and
+    /// AltGr.</summary>
+    static string Untyped()
+    {
+        var typed = new HashSet<string>();
+        for (int way = 0; way < 8; way++)
+        {
+            bool symbols = (way & 1) != 0, shift = (way & 2) != 0, altGr = (way & 4) != 0;
+            var keys = new ScreenKeys("", secret: true, 4000, () => { });
+            ScreenKeySpot? Spot(OskSpecial special)
+            {
+                var rows = keys.Look().Board.Rows;
+                for (int r = 0; r < rows.Length; r++)
+                    for (int k = 0; k < rows[r].Length; k++)
+                        if (rows[r][k].Special == special) return new ScreenKeySpot(r, k);
+                return null;
+            }
+            void On(OskSpecial special) { if (Spot(special) is { } at) keys.Tap(at); }
+            if (altGr && Spot(OskSpecial.AltGr) == null) continue;
+            if (symbols) On(OskSpecial.Page);
+            var board = keys.Look().Board.Rows;
+            for (int r = 0; r < board.Length; r++)
+                for (int k = 0; k < board[r].Length; k++)
+                {
+                    if (board[r][k].Kind == OskKeyKind.Special && board[r][k].Special != OskSpecial.Space) continue;
+                    int before = keys.Text.Length;
+                    if (shift) On(OskSpecial.Shift);
+                    if (altGr) On(OskSpecial.AltGr);
+                    keys.Tap(new ScreenKeySpot(r, k));
+                    if (keys.Text.Length > before) typed.Add(keys.Text[before..]);
+                }
+        }
+        return string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c).Where(c => !typed.Contains(c.ToString())));
     }
 
     static void TheCode()

@@ -231,14 +231,18 @@ public sealed class CoreHost
     /// made after the page's own last message, with no other page acting
     /// between, is the page's own: CreateController opens the new
     /// controller's page through a posted call (6276-6280), and the page
-    /// follows it (shell.js expectMove and followTag).</summary>
+    /// follows it (shell.js expectMove and followTag).
+    ///
+    /// Some pages say every few seconds that they still show a window or an
+    /// extra. Nobody has pressed anything then, so the box stays where it
+    /// is.</summary>
     internal void Apply(CoreSession s, string json)
     {
         if (s.Detached || s.Connection == null) return;
         long started = Stopwatch.GetTimestamp();
-        string sentTag = NavigationTag(json);
+        var (sentTag, beats) = Reads(json);
         string shown = _core.ViewModel.SelectedNavTag;
-        if (sentTag == null && s.Tag != null && s.Tag != shown)
+        if (sentTag == null && !beats && s.Tag != null && s.Tag != shown)
         {
             if (ReferenceEquals(_lastActor, s)) s.Tag = shown;
             else
@@ -249,7 +253,7 @@ public sealed class CoreHost
         }
         long shownAt = Stopwatch.GetTimestamp();
         var own0 = Snap(s);
-        _lastActor = s;
+        if (!beats) _lastActor = s;
         var ownTop = s.Connection.SentByMember = new();
         s.Connection.Receive(json);
         s.Connection.SentByMember = null;
@@ -333,20 +337,25 @@ public sealed class CoreHost
 
     /// <summary>The tag a page's NavigateToTag call names (PageRoot.cs), or
     /// null for any other message.</summary>
-    static string NavigationTag(string json)
+    internal static (string Tag, bool Beats) Reads(string json)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
-            return r.ValueKind == JsonValueKind.Object
-                && r.TryGetProperty("op", out var op) && op.ValueKind == JsonValueKind.String && op.GetString() == "invoke"
-                && r.TryGetProperty("command", out var c) && c.ValueKind == JsonValueKind.String && c.GetString() == "NavigateToTag"
-                && r.TryGetProperty("arg", out var a) && a.ValueKind == JsonValueKind.String
-                ? a.GetString()
-                : null;
+            if (r.ValueKind != JsonValueKind.Object
+                || !r.TryGetProperty("op", out var op) || op.ValueKind != JsonValueKind.String || op.GetString() != "invoke"
+                || !r.TryGetProperty("command", out var c) || c.ValueKind != JsonValueKind.String) return default;
+            return c.GetString() switch
+            {
+                "NavigateToTag" => (r.TryGetProperty("arg", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null, false),
+                // Arrange and the gun's calibration once a second, the Crosshairs
+                // and Screen Overlays pages every five.
+                "Shown" or "OverlayPageOpen" => (null, true),
+                _ => default,
+            };
         }
-        catch (JsonException) { return null; }
+        catch (JsonException) { return default; }
     }
 
     internal void Detach(CoreSession s)

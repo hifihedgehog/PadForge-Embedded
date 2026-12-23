@@ -37,9 +37,11 @@ namespace PadForge.Common.Input
 
         /// <summary>Whether a device moves the pages of the box's screen: one
         /// that reads as a gamepad. A linked PC's does not, since somebody
-        /// plays with it over there.</summary>
+        /// plays with it over there. Nor does a browser at the Web Controller,
+        /// which any device in the network may open without a code: it could
+        /// answer the question whether to pair with a device.</summary>
         internal static bool MovesScreen(UserDevice ud)
-            => ud.IsOnline && ud.Device is not RemotePeerDevice && ReadsAsGamepad(ud);
+            => ud.IsOnline && ud.Device is not (RemotePeerDevice or WebControllerDevice) && ReadsAsGamepad(ud);
 
         /// <summary>Holds a controller at rest for everything but the box's
         /// screen, from the next pass on.</summary>

@@ -45,6 +45,16 @@ namespace PadForge.Services
         [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_subCount")]
         private static extern ref int Readers(DsuMotionServer server);
 
+        /// <summary>Gives the Touchpad Overlay's device what the overlay has
+        /// now. PadForge does so while the overlay shows, so the one that hides
+        /// it under a finger does it once more, and the click and the finger are
+        /// let go.</summary>
+        internal void FeedTouchpadOverlay()
+        {
+            if (_touchpadOverlay is not { } overlay || _touchpadOverlayDevice is not { } device) return;
+            device.UpdateStateMulti(overlay.GetMultiFingerState(out bool click), click);
+        }
+
         // Each pad a browser had since the start. One that comes back is the
         // same device.
         private readonly ConcurrentDictionary<Guid, bool> _playPads = new();

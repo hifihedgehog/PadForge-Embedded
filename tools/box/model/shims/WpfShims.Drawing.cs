@@ -415,11 +415,12 @@ namespace System.Windows.Media.Imaging
     /// <summary>A decoder for a PNG, JPEG, BMP, GIF, WebP, ICO or TIFF file
     /// (BoxModel.BoxPictures), read from the stream's start as WPF reads
     /// it. Its frames take their sizes from the file's header and decode
-    /// when their pixels are first read. Bytes no decoder on the box takes
-    /// give no frame, as BoundedBitmap.FromBytes (40-52) reads a file with
-    /// none, where WPF throws NotSupportedException, which every PadForge
-    /// caller on the box catches. Only a GIF's decoder has metadata
-    /// (BitmapDecoder.cs 618).</summary>
+    /// when their pixels are first read, or here with OnLoad, so that a
+    /// damaged file fails for the caller who loads it and not for whoever
+    /// draws it. A GIF's frames may be many and decode later. Bytes no decoder
+    /// on the box takes give no frame, as BoundedBitmap.FromBytes reads a file
+    /// with none, where WPF throws NotSupportedException, which every PadForge
+    /// caller on the box catches. Only a GIF's decoder has metadata.</summary>
     [BoxModel.WpfShim]
     public class BitmapDecoder
     {
@@ -437,7 +438,14 @@ namespace System.Windows.Media.Imaging
             ArgumentNullException.ThrowIfNull(bitmapStream);
             var picture = BoxModel.BoxPictures.Read(ReadAll(bitmapStream));
             if (picture == null) return new BitmapDecoder();
-            return picture.Kind == BoxModel.BoxPictures.Kind.Gif ? new GifBitmapDecoder(picture) : new BitmapDecoder(picture);
+            if (picture.Kind == BoxModel.BoxPictures.Kind.Gif) return new GifBitmapDecoder(picture);
+            var decoder = new BitmapDecoder(picture);
+            if (cacheOption != BitmapCacheOption.OnLoad || decoder.Frames.Count == 0) return decoder;
+            var first = decoder.Frames[0];
+            if ((long)first.PixelWidth * first.PixelHeight > BoxModel.BoxPictures.PixelBudget)
+                throw new NotSupportedException("The picture is larger than the box decodes.");
+            _ = first.PixelsNow;
+            return decoder;
         }
 
         public IReadOnlyList<BitmapFrame> Frames { get; }

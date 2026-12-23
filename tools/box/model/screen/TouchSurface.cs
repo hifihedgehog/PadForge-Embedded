@@ -90,6 +90,7 @@ namespace PadForge.Views
                 _on.Clear();
                 Visibility = seen ? Visibility.Visible : Visibility.Collapsed;
                 OnIsVisibleChanged(this, default);
+                UpdateClickBarVisual();
             }
             if (seen) EnsureOnScreen(0);
             Lay();
@@ -170,6 +171,7 @@ namespace PadForge.Views
                 // window that was hidden.
                 _on.Clear();
                 ResetTouchTracking();
+                UpdateClickBarVisual();
             }
             else if (step == TouchStep.Down)
             {

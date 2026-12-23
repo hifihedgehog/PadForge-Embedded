@@ -82,6 +82,7 @@ namespace BoxModel
         private readonly Action _wake;
         private readonly OskEngine _engine;
         private readonly OskWindowsLayout _layout;
+        private readonly string _symbols;
         private readonly bool _secret;
         private readonly int _most;
 
@@ -107,6 +108,7 @@ namespace BoxModel
             _engine = new OskEngine(this);
             _engine.ApplySettings(new OskSettings { Suggestions = false }, force: true);
             _engine.SetLayout(_layout = Layout());
+            _symbols = Symbols(_layout);
             (_engine.RepeatDelayMs, _engine.RepeatIntervalMs) = OskWindowsKeyboard.RepeatTiming();
             _engine.Open(null);
         }
@@ -119,6 +121,18 @@ namespace BoxModel
             var picked = new OskWindowsLayout(OskWindowsKeyboard.ForegroundLayout());
             var typed = OskLayoutFrame.CharRows.SelectMany(row => row).Select(scan => picked.Text(scan).Base).ToHashSet();
             return "abcdefghijklmnopqrstuvwxyz".All(letter => typed.Contains(letter.ToString())) ? picked : new OskWindowsLayout((IntPtr)KeyboardLayouts.Us);
+        }
+
+        /// <summary>What the page of symbols has: first the characters of a
+        /// password or a network's name that the layout has on no key, then
+        /// PadForge's.</summary>
+        private static string Symbols(OskWindowsLayout layout)
+        {
+            ushort[] others = [OskLayoutFrame.IsoKey, OskLayoutFrame.JisYen, OskLayoutFrame.JisRo];
+            var typed = OskLayoutFrame.CharRows.SelectMany(row => row).Concat(others).Select(layout.Text)
+                .SelectMany(key => new[] { key.Base, key.Shift, key.AltGr, key.ShiftAltGr }).ToHashSet();
+            var missing = Enumerable.Range('!', '~' - '!' + 1).Select(c => ((char)c).ToString()).Where(c => !typed.Contains(c));
+            return string.Concat(missing) + OskLayoutFrame.DefaultSymbols;
         }
 
         /// <summary>A new keyboard menu, without the button that moves the
@@ -248,7 +262,7 @@ namespace BoxModel
         /// last row is this line's own.</summary>
         private List<OskKey[]> Rows()
         {
-            var rows = OskLayoutFrame.Rows(_layout, _engine.Page == 1 ? OskLayoutFrame.SymbolsOrDefault("") : null, functionRow: false);
+            var rows = OskLayoutFrame.Rows(_layout, _engine.Page == 1 ? _symbols : null, functionRow: false);
             rows[1][0] = Key(OskSpecial.Page, 1);
             bool altGr = _layout.HasAltGr;
             var last = new List<OskKey> { Key(OskSpecial.Esc, 3), Key(OskSpecial.Space, 8 - (altGr ? 1 : 0) - (_secret ? 3 : 0)) };

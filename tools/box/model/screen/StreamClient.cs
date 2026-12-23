@@ -261,8 +261,13 @@ sealed class StreamClient : IScreenOrders, IDisposable
         // What is down was meant for the page before.
         if (page?.Id != _page?.Id) _pads.Settle();
         _pads.Type(page?.Keys?.Keys);
-        // Whoever types looks at the display.
-        if (page?.Keys != _page?.Keys) _light.Light(now);
+        // Whoever types looks at the display and uses its pages.
+        if (page?.Keys != _page?.Keys)
+        {
+            _light.Light(now);
+            // By a finger is no sign of a controller in use.
+            if (_holds && _feltAt != now) _usedAt = now;
+        }
         _page = page;
         Draw(page, now);
         Touch();
@@ -308,6 +313,9 @@ sealed class StreamClient : IScreenOrders, IDisposable
         screen.Dispose();
         NoPainter();
         _on = null;
+        // The display went with its screen, so See does not tell of it.
+        _host.Sees(null);
+        Touch();
         _log("display: the box uses none from now on");
     }
 

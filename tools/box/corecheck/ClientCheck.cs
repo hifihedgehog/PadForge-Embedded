@@ -303,6 +303,7 @@ static partial class ClientCheck
         internal volatile LinkServer Own;
         internal volatile bool Cable, Motion, Browser, Engine = true;
         internal volatile int Opened, Looks;
+        internal volatile ScreenDisplay Seen;
 
         internal Box(ScreenKept kept = null, bool desktop = false)
         {
@@ -323,6 +324,7 @@ static partial class ClientCheck
         public IScreenSpeaker NewSpeaker() => Speaker;
         public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [More];
         public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [new MagnifierLayer(wake), Mark = new Corner(wake)];
+        public void Sees(ScreenDisplay on) => Seen = on;
         public TouchDesk Touch { get; } = new(() => MenuClock.NowMs);
         public bool Decodes => true;
         public LinkServer Link => Own;
@@ -1062,6 +1064,20 @@ static partial class ClientCheck
         Comes("somebody opens another page", () => box.Client.Page?.Id == "shelf");
         box.Own = end;
         Stays("the PC connects, and they stay with the screen", () => box.Pads.Held);
+        // Somebody types there for longer than a press alone would count.
+        box.Own = null;
+        Until(() => box.Client.Page?.Id == "shelf");
+        var keys = box.More.Keys = new ScreenKeys("", false, 9, () => { });
+        Until(() => box.Pads.Typing == keys);
+        Volatile.Write(ref s_ahead, s_ahead + 45_000);
+        Thread.Sleep(200);
+        keys.Tap(new ScreenKeySpot(1, 3));
+        Until(() => box.Client.Page?.Keys?.Text == keys.Text);
+        Volatile.Write(ref s_ahead, s_ahead + 45_000);
+        box.Own = end;
+        Stays("typing counts as a press", () => box.Pads.Held);
+        box.More.Keys = null;
+        Until(() => box.Pads.Typing == null);
         box.Pads.Press(PadKey.Back);
         Comes("back on the PCs' page they still do", () => box.Pads.Held && box.Client.Page?.Id == "start");
         box.More.Stands = false;

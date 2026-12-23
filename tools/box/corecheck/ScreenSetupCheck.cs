@@ -201,6 +201,11 @@ static class ScreenSetupCheck
         Is("and Cancel is what stands first", room.Settings.On);
         room.Press(PadKey.Accept, PadKey.Down, PadKey.Accept);
         Is("Turn Off turns it off", !room.Settings.On && room.FileSays == """{"On":false}""");
+        room.Close();
+        room.Settings.Keep(room.Settings.Kept with { On = true });
+        room.Press(PadKey.Accept);
+        room.PressOn("off");
+        Is("the next time it begins with Cancel again", room.Page.Rows.Single(r => r.Id == room.Page.Picked).Text, "Cancel");
     }
 
     static void TheEdges()
@@ -304,7 +309,15 @@ static class ScreenSetupCheck
         room.Turns(Own, "HDMI-2");
         Is("and asked about", room.Shows, "Use This Display? / This device goes back to the display at HDMI-1 in 15 seconds. (>Go Back, Keep It)");
         room.Press(PadKey.Accept);
-        Is("Go Back", room.Wish, "any 1280x720@60000 10,0,0,0");
+        // No socket is kept yet, and any would be the one that is on now.
+        Is("Go Back", room.Wish, "HDMI-1 1280x720@60000 10,0,0,0");
+        room.Turns(Small);
+        room.Press(PadKey.Accept);
+        room.Turns(Own, "HDMI-2");
+        _ = room.Page;
+        room.Now += ScreenSetup.TrialMs;
+        Is("without an answer it goes back by itself", room.Page.Title + " " + room.Wish, "Settings HDMI-1 1280x720@60000 10,0,0,0");
+        Is("nothing of that is kept", !room.FileSays.Contains("Socket"));
         room.Turns(Small);
         room.Press(PadKey.Accept);
         room.Turns(Own, "HDMI-2");

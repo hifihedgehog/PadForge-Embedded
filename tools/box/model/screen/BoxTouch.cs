@@ -56,6 +56,7 @@ internal sealed class BoxTouch : IDisposable
             bool there = _panels.Count > 0;
             _pads.Panels(there);
             TouchpadOverlay.Panel(there);
+            if (!there) _input()?.FeedTouchpadOverlay();
             _dashboard.HasTouchScreen = there && _seen;
         });
     }

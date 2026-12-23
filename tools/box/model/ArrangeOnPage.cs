@@ -210,9 +210,10 @@ namespace PadForge.Views
 
         /// <summary>How long the window stays open with no page that draws it.
         /// A page is loaded again and a network comes back within that, and the
-        /// pad is as it was. After it the Arrange ends as its Cancel does, or
-        /// the Touch Controller would stay hidden for a window nobody
-        /// sees.</summary>
+        /// pad is as it was. After it the Arrange ends, or the Touch Controller
+        /// would stay hidden for a window nobody sees. A phone whose screen has
+        /// gone dark is no Cancel, so what was done until then is
+        /// kept.</summary>
         internal const int UnseenMs = 90_000;
 
         /// <summary>Whose page shows it.</summary>
@@ -221,9 +222,11 @@ namespace PadForge.Views
         private static TouchControllerArrangeWindow s_open;
         private readonly DispatcherTimer _seen = new() { Interval = TimeSpan.FromSeconds(1) };
         private long _seenAt;
+        private TouchControllerPad _opened; // as it was then
 
         internal void Open()
         {
+            _opened = _session.Result();
             AddList = AddMenu.Items.OfType<MenuItem>().Select(Entry).ToList();
             Draw();
             Closed += (_, _) =>
@@ -251,7 +254,10 @@ namespace PadForge.Views
 
         internal void Look(long now)
         {
-            if (now - _seenAt >= UnseenMs) CancelAsked?.Invoke();
+            if (now - _seenAt < UnseenMs) return;
+            if (!_session.Result().SameAs(_opened)) DoneAsked?.Invoke();
+            // Done has closed it, unless the pad cannot be kept.
+            CancelAsked?.Invoke();
         }
 
         /// <summary>The box's display was changed for another.</summary>

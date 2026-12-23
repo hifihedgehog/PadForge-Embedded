@@ -1,5 +1,5 @@
 // Checks the page at the width of a phone held upright: 360, 390 and 430
-// pixels, and 320 for the pane alone. Below 641 the pane folds as WinUI's
+// pixels, and 320 for the pane alone. Below 900 the pane folds as WinUI's
 // NavigationView does in its Minimal form (setPane, shell/shell.js, and the
 // narrow part of shell/shell.css), and the page has the whole width.
 // - The pane takes no room and no press while it is folded, and its button
@@ -13,7 +13,7 @@
 // - A device dragged from the Devices page opens the pane, and its drop on a
 //   controller assigns it. A controller dragged out of the pane over the
 //   Devices page folds it, and its drop on a device assigns that.
-// - From 641 up the pane stands beside the page, without its button.
+// - From 900 up the pane stands beside the page, without its button.
 // - At each width, each page's controls stand inside the page or inside a
 //   part that scrolls sideways, and no page scrolls sideways as a whole:
 //   Home, Devices, Profiles, Extras, each group of Settings, About, and each
@@ -292,8 +292,8 @@
         B.step("the controller onto a device");
         // The press on the first device picked it, and a pick brings the
         // device's own cards into view, past the rows.
-        var target = Array.prototype.slice.call(document.querySelectorAll("#page-devices .dv-row")).pop();
         await B.sleep(500);
+        var target = Array.prototype.slice.call(document.querySelectorAll("#page-devices .dv-row")).pop();
         target.scrollIntoView({ block: "center" });
         await B.sleep(200);
         B.reachable(target.querySelector(".dv-namecell"), "the last device's row");
@@ -312,13 +312,13 @@
         out.notes.push("a device dropped on the controller and the controller dropped on a device were both sent, with the pane opening and folding for them");
 
         B.step("the wide form");
-        for (var wideAt of [641, 1600]) {
+        for (var wideAt of [900, 1600]) {
             await B.viewSize(wideAt, 740);
             var r = box($("pane")), at = box($("content"));
             if (r.left !== 0 || r.width !== 264 || at.left !== 264 || getComputedStyle($("pane")).visibility !== "visible" || box($("tb-pane")).width) throw new Error("at " + wideAt + " the pane does not stand beside the page");
         }
-        await B.viewSize(640, 740);
-        await folded("640");
+        await B.viewSize(899, 740);
+        await folded("899");
 
         B.step("the pages");
         var widths = args.widths || [360, 390, 430];
@@ -394,7 +394,7 @@
         }
         if (faults.length) throw new Error(faults.join(" || "));
         out.notes.push(places + " places looked at, " + places / widths.length + " at each width");
-        out.records.push({ line: 0, check: "under 641 pixels the pane folds behind its button and each way of closing it works, and at "
+        out.records.push({ line: 0, check: "under 900 pixels the pane folds behind its button and each way of closing it works, and at "
             + widths.join(", ") + " pixels the pages' controls are all in reach" });
         out.ok = true;
     } catch (e) {

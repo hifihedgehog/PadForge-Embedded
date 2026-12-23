@@ -89,7 +89,7 @@ internal sealed class ScreenSettings
     /// what is tried.</summary>
     internal ScreenWish Wish => _tried ?? new()
     {
-        Socket = string.IsNullOrEmpty(_kept.Socket) ? null : _kept.Socket, Width = _kept.Width, Height = _kept.Height, MilliHertz = _kept.MilliHertz,
+        Socket = string.IsNullOrEmpty(_kept.Socket) ? _left : _kept.Socket, Width = _kept.Width, Height = _kept.Height, MilliHertz = _kept.MilliHertz,
         Left = _kept.Left, Top = _kept.Top, Right = _kept.Right, Bottom = _kept.Bottom,
     };
 
@@ -99,6 +99,10 @@ internal sealed class ScreenSettings
     // thread of the display alone tries, and the file knows nothing of it.
     private ScreenWish _tried;
 
+    // The socket that was left for a trial of another one. While none is kept
+    // the display stays where it is, so what brings it back is its name.
+    private string _left;
+
     /// <summary>When the trial ends by itself, on the pages' clock in
     /// milliseconds, or 0 for no such time.</summary>
     internal long Until { get; private set; }
@@ -106,7 +110,8 @@ internal sealed class ScreenSettings
     internal bool Tries => _tried != null;
 
     /// <summary>Asks the display for something without keeping it.</summary>
-    internal void Try(ScreenWish wish, long until = 0) => (_tried, Until) = (wish, until);
+    /// <param name="leaves">For another socket: the one that is on now.</param>
+    internal void Try(ScreenWish wish, long until = 0, string leaves = null) => (_tried, Until, _left) = (wish, until, leaves ?? _left);
 
     /// <summary>What is kept counts again.</summary>
     internal void Drop() => (_tried, Until) = (null, 0);

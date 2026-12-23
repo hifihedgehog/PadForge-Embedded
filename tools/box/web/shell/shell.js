@@ -570,7 +570,8 @@
         }
         render();
         leaveGonePad();
-        tellCurrent();
+        // A page nobody looks at moves the box nowhere when it connects again.
+        if (document.visibilityState === "visible") tellCurrent();
         reviewChanged();
     }
 
@@ -1654,16 +1655,16 @@
 
     // The pane of a narrow page. PadForge's window is never narrower than
     // 900 and keeps its pane open (MainWindow.xaml, MinWidth and
-    // PaneDisplayMode). A phone is narrower than that, so there the pane
-    // folds as WinUI's NavigationView, the model of WPF-UI's, folds its own
-    // below 641 (NavigationView.cpp, UpdateAdaptiveLayout and
-    // CompactModeThresholdWidth): a button in the title bar opens it over
-    // the page. A pick in it closes it, the entry of the page that shows
+    // PaneDisplayMode). A phone or a tablet held upright is narrower than
+    // that, so there the pane folds as WinUI's NavigationView, the model of
+    // WPF-UI's, folds its own at its narrowest (NavigationView.cpp,
+    // UpdateAdaptiveLayout): a button in the title bar opens it over the
+    // page. A pick in it closes it, the entry of the page that shows
     // included (ClosePaneIfNeccessaryAfterItemIsClicked), and so do Escape,
     // a press beside it (AttemptClosePaneLightly) and the focus going
     // elsewhere. Opened from the keyboard it takes the focus, and closed
     // with the focus in it, it gives the focus to its button.
-    var narrow = window.matchMedia("(max-width: 640.98px)");
+    var narrow = window.matchMedia("(max-width: 899.98px)");
     var paneOpen = false;
     function setPane(open) {
         open = open && narrow.matches;

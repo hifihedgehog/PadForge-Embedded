@@ -456,6 +456,10 @@ static class ScreenLinkCheck
         Is("Revoke revokes it", room.Link.Heard, "revoke " + Attic);
         room.Facts = room.Facts with { Pcs = [new(Desk, "Desk", true, true)] };
         Is("and it is gone from the list", room.Shows, Paired + " (>Desk = Connected)");
+        room.Facts = room.Facts with { Pcs = [new(Attic, "Attic", false, false)] };
+        room.Press(PadKey.Accept);
+        Is("paired again, the question begins with Cancel again", room.Shows, Question);
+        room.Press(PadKey.Accept);
         room.Facts = room.Facts with { Pcs = [] };
         Is("none is left", room.Shows, "Paired Devices / No paired devices.");
         room.Press(PadKey.Accept);
