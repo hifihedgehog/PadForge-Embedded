@@ -279,11 +279,6 @@ namespace BoxModel
             // seams PadForge's send has for its USB steps.
             BoxApex4.Wire();
             _services = new PadForge.MainWindowServices { Core = this };
-            // PadForge finds out whether MIDI can be picked from Windows' MIDI
-            // services (MainWindow.xaml.cs 9452-9490). Here the port carries
-            // MIDI, so it can be picked wherever there is a port.
-            if (BoxPorts.Gadget != null)
-                ViewModel.Settings.ActiveMidiApi = PadForge.Common.Input.MidiApiKind.InBox;
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
             _input = new BoxInput(() => _services._inputService?.Engine,
                 i => ViewModel is { } main && i < main.Pads.Count ? main.Pads[i] : null, Line);
@@ -359,6 +354,12 @@ namespace BoxModel
             // (KeyboardLayouts.cs), before the services ask for one.
             KeyboardLayouts.Load();
             _services.Create();
+            // PadForge finds out whether MIDI can be picked from Windows' MIDI
+            // services (MainWindow.xaml.cs 9452-9490). Here the port carries
+            // MIDI, so it can be picked wherever there is a port. The view
+            // model is made in the line above.
+            if (BoxPorts.Gadget != null)
+                ViewModel.Settings.ActiveMidiApi = PadForge.Common.Input.MidiApiKind.InBox;
             // MainWindow.xaml.cs 996, the Devices page's Bliss-Box actions,
             // which the lines.json MainWindow.Services.cs entry leaves out of
             // the constructor lines above (BlissBox.cs, WireBlissBox).
