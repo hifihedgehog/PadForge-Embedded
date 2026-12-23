@@ -154,7 +154,7 @@ namespace PadForge.Search
                     if (entry.RowOptions)
                     {
                         rows ??= pad.RowsOfSlot.ToList();
-                        if (rows.Any(item => entry.ItemGates.All(g => RowPasses(item, g)))) Add(entry, null);
+                        if (view.PageShows(entry.At) && rows.Any(item => entry.ItemGates.All(g => RowPasses(item, g)))) Add(entry, null);
                         continue;
                     }
                     if (entry.ItemsPath != null)

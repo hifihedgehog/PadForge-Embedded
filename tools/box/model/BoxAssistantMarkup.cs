@@ -113,6 +113,17 @@ internal sealed class BoxMarkupView
         return BindingProbe.Passes(data, new SearchGate(path, b.ConverterKey, b.ConverterParameter), Converter);
     }
 
+    /// <summary>Whether the rules that a part of a row's template reads from the
+    /// page around the row hold (Do Not Inherit, which shows on a layer that
+    /// inherits). The rules on the row itself are the entry's own
+    /// (SearchEntry.ItemGates).</summary>
+    internal bool PageShows(XElement e)
+    {
+        for (; e != null; e = e.Parent)
+            if (SearchIndexBuilder.Binding.Parse(Attr(e, "Visibility")) is { Elsewhere: true } && !OwnRule(e)) return false;
+        return true;
+    }
+
     /// <summary>The data a binding on an element reads, and the path on it. A
     /// binding to the data of an element above it (RelativeSource AncestorType
     /// with a path of DataContext) reads that element's. False for one that
