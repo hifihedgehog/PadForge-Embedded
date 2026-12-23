@@ -1302,6 +1302,8 @@
         position: sticky;
         top: 0;
         max-height: calc(100vh - 60px);
+        /* A phone's 100vh counts the strip under its browser's bars. */
+        max-height: calc(100dvh - 60px);
         overflow: hidden auto;
         scrollbar-gutter: stable;
         margin-inline-end: 14px;

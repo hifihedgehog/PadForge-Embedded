@@ -14,6 +14,7 @@
 // - Get Profiles' Community tab scrolls to its last part, under the tabs.
 // - Where the panel of the picked device stands beside the list, it stays in
 //   sight as the last row is picked.
+// - In a page 250 pixels high, the Pair window keeps its foot's buttons on it.
 // The run makes one Xbox controller and deletes it.
 (async function () {
     "use strict";
@@ -146,6 +147,22 @@
             foot[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
             await B.waitFor(function () { return !document.querySelector(".pr-dialog"); }, 5000, "the window gone");
         }
+        // A small phone on its side, whose browser leaves 250 pixels.
+        await B.viewSize(667, 250);
+        location.hash = "#/devices";
+        (await B.waitFor(function () {
+            return Array.from(document.querySelectorAll("#page-devices button")).filter(function (b) {
+                return b.getClientRects().length && b.textContent.trim().indexOf("Pair a Controller") === 0;
+            })[0];
+        }, 5000, "the button that opens the Pair window")).click();
+        var ends = await B.waitFor(function () { var f = document.querySelectorAll(".pr-dialog .pr-dlg-button"); return f.length && f; }, 5000, "the Pair window's buttons");
+        await B.sleep(500);
+        Array.prototype.forEach.call(ends, function (b) {
+            var r = box(b);
+            if (r.width && (r.bottom > innerHeight || r.top < 0)) faults.push("the Pair window at 667 by 250: " + b.textContent.trim() + " stands off the page at " + Math.round(r.top));
+        });
+        ends[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+        await B.waitFor(function () { return !document.querySelector(".pr-dialog"); }, 5000, "the Pair window gone");
         if (faults.length) throw new Error(faults.join(" || "));
         out.records.push({ line: 0, check: places + " places on a phone turned on its side scroll with their page, whose sections' line stays at the top" });
         out.records.push({ line: 0, check: "Get Profiles keeps its buttons on the page as a phone is turned, Community scrolls whole, and the menus close" });

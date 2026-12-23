@@ -936,11 +936,12 @@
     // height changes. It is as tall as its content up to the window's
     // height less 64, past which the body scrolls (147-152). The page also
     // keeps the dialog inside the browser's window, which has no screen
-    // around it to drag the dialog onto.
+    // around it to drag the dialog onto. Where the 64 would leave 200 or
+    // less, as on a small phone on its side, the dialog has all the height.
     function placeDialog(v, center) {
         var f = v.frame, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
         var cap = vh - 64;
-        f.style.maxHeight = cap > 200 ? cap + "px" : "none";
+        f.style.maxHeight = (cap > 200 ? cap : vh) + "px";
         var w = f.offsetWidth, tall = f.offsetHeight;
         if (center) {
             v.left = (vw - w) / 2;
