@@ -13,7 +13,8 @@
 // Linux, in base64 }. The run checks:
 // - The switch off shows no report and no buttons. On, it shows both, with
 //   the words of the box (model/PlatformWords.cs) where PadForge's name
-//   Windows' library, and the report says there is no library.
+//   Windows' library, and the report says there is no library, and still
+//   says so once PadForge has looked for one.
 // - Get Force Dimension's SDK opens the download page's address.
 // - Choose the SDK takes any file. A text file and a Windows library each
 //   get their own words, in the wait color. The .tar.gz loads, and the report
@@ -39,11 +40,13 @@
 // checks that the box opened the Falcon again by itself with the library
 // chosen and the reach measured, and turns the switch off.
 //
-// The switch must be off when the run starts, with no library chosen. It ends
-// off with the page where it started. The library stays in the box's
-// force-dimension folder, its path in the settings and the reach on the
-// Falcon's record, which the settings' restore and a removal of the folder
-// take away.
+// The switch must be off when the run starts, with no library chosen and no
+// force-dimension folder beside the box's program. It ends off with the page
+// where it started. The library stays in that folder, its path in the
+// settings and the reach on the Falcon's record. Fresh settings alone do not
+// take the library away: the box finds it in the folder at its next start,
+// as it should for a user, and a second run then stops at its first step.
+// Remove the folder and start the program again before each run.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -169,6 +172,21 @@
         Array.prototype.forEach.call(range.getClientRects(), function (r) { tops[Math.round(r.top)] = 1; });
         check(Object.keys(tops).length >= want.length, "the report shows " + want.length + " lines in " + Object.keys(tops).length);
     }
+    // The report says there is no library before PadForge has looked for one
+    // (FalconSweepStatus.None) and after a look that found none. PadForge
+    // looks as the switch goes on, or three seconds after its last look
+    // (InputManager.FalconSweep), so words that stand for eight seconds are
+    // the answer of a look.
+    async function noLibrary() {
+        await reports([NONE], true, "the words for no library");
+        for (var until = Date.now() + 8000; Date.now() < until; await B.sleep(100)) {
+            var now = lines();
+            if (text(now) === text([NONE])) continue;
+            throw new Error("the box finds a library before this run chose one, and the report reads " + text(now[0])
+                + ". Remove the force-dimension folder beside the program and start the program again before this run");
+        }
+        await reports([NONE], true, "the words for no library after a look for one");
+    }
     // The copy's path is in the box's own folder, wherever that is.
     function loadedLine() {
         var l = lines()[0];
@@ -220,7 +238,7 @@
         var row = q(".setting-row", item()).getBoundingClientRect(), first = button(CHOOSE).getBoundingClientRect(), second = button(GET).getBoundingClientRect();
         check(Math.abs(first.top - row.bottom - 4) < 1 && Math.abs(second.left - first.right - 12) < 1, "the buttons stand " + (first.top - row.bottom)
             + " under the row and " + (second.left - first.right) + " apart");
-        await reports([NONE], true, "the words for no library");
+        await noLibrary();
     }
 
     // The Falcon's row and its line.
