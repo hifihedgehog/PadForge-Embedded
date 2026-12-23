@@ -232,17 +232,22 @@
         input.addEventListener("change", sync);
         // CheckBox.OnKeyDown (wpf CheckBox.cs 65-85): plus checks the box
         // and minus clears it, from the main keys or the number pad, and
-        // neither goes further. A key pressed with Alt and not Ctrl comes
+        // neither goes further. The keys are the layout's VK_OEM_PLUS,
+        // VK_OEM_MINUS, VK_ADD and VK_SUBTRACT (wpf KeyInterop.cs 355, 363,
+        // 582 and 590), which keyCode gives: 187, 189, 107 and 109, and
+        // Firefox's own numbers for the first two, 61 or 171 and 173. In
+        // other browsers 171 and 173 are the Favorites and the Mute key,
+        // which type no character. No modifier is asked for, so with Ctrl held the box takes the keys
+        // the browser zooms with. A key pressed with Alt and not Ctrl comes
         // as a system key (wine server/queue.c 2401-2409), which WPF names
         // System (wpf KeyboardDevice.cs 920-923), so the box takes neither.
-        // With Ctrl or the Windows key held the box leaves the key alone,
-        // since those are the browser's and the system's zoom keys. A key
-        // that changes the box raises input and then change, as the
-        // browser does for a press.
+        // AltGr is Ctrl and Alt together. A key that changes the box raises
+        // input and then change, as the browser does for a press.
         input.addEventListener("keydown", function (e) {
-            if (e.altKey || e.ctrlKey || e.metaKey) return;
-            var on = e.code === "Equal" || e.code === "NumpadAdd" ? true :
-                e.code === "Minus" || e.code === "NumpadSubtract" ? false : null;
+            if (e.altKey && !e.ctrlKey) return;
+            var types = Array.from(e.key).length === 1;
+            var on = e.keyCode === 187 || e.keyCode === 107 || (types && (e.keyCode === 61 || e.keyCode === 171)) ? true :
+                e.keyCode === 189 || e.keyCode === 109 || (types && e.keyCode === 173) ? false : null;
             if (on === null) return;
             e.preventDefault();
             e.stopPropagation();
@@ -1110,6 +1115,224 @@
         return -1;
     }
 
+    // TextSearch (wpf TextSearch.cs 179-256 and 367-490), which a ComboBox
+    // and a ListBox turn on (ComboBox.cs 45, ListBox.cs 65) and ItemsControl
+    // runs on each character typed (ItemsControl.cs 1640-1658). The search
+    // starts at the last match while one is held, else at the first item,
+    // goes round the list once, and takes the first item whose words start
+    // with what was typed, in any case. A repeated character that matches
+    // nothing longer goes on to the next item that starts with what was
+    // typed before it. A match is held for twice the double-click time
+    // (692-701), 1 s at Windows' default, which a page cannot read.
+    //
+    // count() is how many items there are, words(i) an item's words for the
+    // search, and go(i, e) takes the match, with the event the character
+    // came by. An item's words are what GetPrimaryText reads (563-600): its
+    // TextSearch.Text, its TextPath or DisplayMemberPath member, its
+    // content's text, else its ToString, which is the name of its type for
+    // an item that has none of its own. An item with no words matches
+    // nothing.
+    function textSearch(count, words, go) {
+        var held = false, prefix = "", chars = [], at = -1, timer = 0;
+        function reset() {
+            clearTimeout(timer);
+            held = false;
+            prefix = "";
+            chars = [];
+            at = -1;
+        }
+        function hold() {
+            clearTimeout(timer);
+            timer = setTimeout(reset, 1000);
+        }
+        return {
+            // Whether characters are held, when a Space joins them.
+            typing: function () { return prefix !== ""; },
+            // DoSearch (178-252).
+            type: function (ch, e) {
+                var total = count();
+                // A held match past the end of a list made shorter finds
+                // nothing, as FindMatchingPrefix's loop does not run (414).
+                var start = held ? at : 0;
+                var prior = chars[chars.length - 1];
+                var repeated = prior !== undefined && anyCase.compare(prior, ch) === 0;
+                var next = prefix + ch, found = -1, fallback = -1, first = true;
+                for (var i = start; i < total; ) {
+                    var text = words(i);
+                    if (prefixLength(text, next) >= 0) {
+                        found = i;
+                        break;
+                    }
+                    // The fallback skips the item the search starts at.
+                    if (repeated) {
+                        if (!first && prefix !== "") {
+                            if (fallback < 0 && prefixLength(text, prefix) >= 0) fallback = i;
+                        } else {
+                            first = false;
+                        }
+                    }
+                    if (++i >= total) i = 0;
+                    if (i === start) break;
+                }
+                var used = found >= 0;
+                if (!used) found = fallback;
+                if (found >= 0) {
+                    if (!held || found !== start) {
+                        go(found, e);
+                        at = found;
+                    }
+                    if (used) {
+                        prefix = next;
+                        chars.push(ch);
+                    }
+                    held = true;
+                }
+                if (held) hold();
+            },
+            // DeleteLastCharacter (262-283).
+            back: function () {
+                if (!held || !chars.length) return;
+                prefix = prefix.slice(0, prefix.length - chars.pop().length);
+                hold();
+            }
+        };
+    }
+
+    // Within a thousandth counts as equal, as DoubleUtil's closeness does
+    // for WPF's layout.
+    var CLOSE = 1e-3;
+
+    // ComputeRangeScore (KeyboardNavigation.cs 3094-3130): how much two
+    // spans share, less than nothing by the gap where they part.
+    function spanShare(a0, a1, b0, b1) {
+        if (a0 > b0 + CLOSE) {
+            var t0 = a0, t1 = a1;
+            a0 = b0; a1 = b1; b0 = t0; b1 = t1;
+        }
+        return a1 < b1 - CLOSE ? a1 - b0 : b1 - b0;
+    }
+
+    // GetFirstItemOnCurrentPage with no ScrollViewer (ItemsControl.cs
+    // 2747-2853): FindElementAtViewportEdge (KeyboardNavigation.cs
+    // 2974-3088) takes the item with the highest top for Page Up, or the
+    // lowest foot for Page Down, and of those the one that shares the most
+    // of the span across of the item the key goes from, whose rectangle is
+    // s. all holds the items, each { at, r }, its place and its rectangle.
+    function listEdge(all, s, down) {
+        var best = -1, bestEdge = 0, bestShare = 0;
+        all.forEach(function (c) {
+            var edge = down ? c.r.bottom : -c.r.top;
+            var share = spanShare(s.left, s.right, c.r.left, c.r.right);
+            if (best < 0 || edge > bestEdge + CLOSE ||
+                (Math.abs(edge - bestEdge) <= CLOSE && share > bestShare + CLOSE)) {
+                best = c.at;
+                bestEdge = edge;
+                bestShare = share;
+            }
+        });
+        return best;
+    }
+
+    // The last row whole in the list's view going down, or the first going
+    // up (GetFirstItemOnCurrentPage, ItemsControl.cs 2747-2853).
+    function wholeRow(list, rows, down) {
+        var view = list.getBoundingClientRect(), last = -1;
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i].getBoundingClientRect();
+            if (r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) continue;
+            if (!down) return i;
+            last = i;
+        }
+        return last;
+    }
+
+    // Page Up and Page Down in a list with a scroll view of its own
+    // (NavigateByPage, ItemsControl.cs 2193-2323): from the row the key
+    // comes from, brought into view, to the first or the last row on the
+    // page. When it is there already, the list scrolls a page and the key
+    // goes to the first or the last row on that page.
+    function pageRow(list, rows, at, down) {
+        rows[at].scrollIntoView({ block: "nearest", inline: "nearest" });
+        var to = wholeRow(list, rows, down);
+        if (to === at) {
+            var before = list.scrollTop;
+            list.scrollTop = before + (down ? list.clientHeight : -list.clientHeight);
+            if (list.scrollTop !== before) to = wholeRow(list, rows, down);
+        }
+        return to < 0 ? at : to;
+    }
+
+    // The keys a ListBox takes that a page's list would otherwise write out
+    // for itself (OnKeyDown, wpf ListBox.cs 305-500, and ItemsControl.cs
+    // 1640-1679): the letters of its text search, Backspace, which takes the
+    // last of them off, Home and End, and Page Up and Page Down. The arrows,
+    // Space and the presses are the page's own, and Space is the search's
+    // while letters are held (412-423).
+    //
+    // rows() gives the rows' elements in their order. words(i) is a row's
+    // words for the search (textSearch). go(i, e) moves the focus to a row,
+    // brings it into view and picks it as the list's selection mode does
+    // (FocusItem, 898-932 and 965-976). on() says whether the list takes
+    // keys, when it can be off. whole is true for a list with no scroll view
+    // of its own, whose page is the whole list.
+    //
+    // The keys are taken on their way down, so a row's own handler never
+    // sees one the list has used. A character counts only on a row itself,
+    // since only text from the list or an item's container is searched
+    // (1645-1646). AltGr is Control and Alt together. A key with Alt alone
+    // reaches a ListBox as a system key, which it leaves.
+    //
+    // The row that takes the focus is the list's one tab stop from then on,
+    // picked or not (TabNavigation Once, ListBox.cs 62, and
+    // KeyboardNavigation.cs, GetActiveElement), and is brought into view.
+    function listKeys(list, o) {
+        function go(to, e) {
+            o.go(to, e);
+            var rows = o.rows(), at = rows[to];
+            if (!at || document.activeElement !== at) return;
+            if (at.tabIndex !== 0) rows.forEach(function (r) { r.tabIndex = r === at ? 0 : -1; });
+            at.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+        var search = textSearch(function () { return o.rows().length; }, o.words, go);
+        list.addEventListener("keydown", function (e) {
+            if (e.isComposing || e.metaKey || (e.altKey && !e.ctrlKey) || (o.on && !o.on())) return;
+            var rows = o.rows(), at = -1, k = e.key, to = -1;
+            for (var i = 0; i < rows.length && at < 0; i++) if (rows[i].contains(e.target)) at = i;
+            if (at < 0) return;
+            if (k === "Backspace") {
+                search.back();
+                return;
+            }
+            if (Array.from(k).length === 1) {
+                if (e.target !== rows[at] || e.ctrlKey !== e.altKey) return;
+                if (k === " " && (e.shiftKey || e.ctrlKey || !search.typing())) return;
+                e.preventDefault();
+                e.stopPropagation();
+                search.type(k, e);
+                return;
+            }
+            if (e.altKey) return;
+            if (k === "Home") to = 0;
+            else if (k === "End") to = rows.length - 1;
+            else if (k !== "PageUp" && k !== "PageDown") return;
+            else if (!o.whole) to = pageRow(list, rows, at, k === "PageDown");
+            else to = listEdge(rows.map(function (r, n) { return { at: n, r: r.getBoundingClientRect() }; }),
+                rows[at].getBoundingClientRect(), k === "PageDown");
+            e.preventDefault();
+            e.stopPropagation();
+            go(to, e);
+        }, true);
+    }
+
+    // The place in rows of the one stop Tab makes in a list drawn with row
+    // at picked, or none at -1: the row with the focus, which a key with
+    // Control can have moved off the picked one, else the picked row, else
+    // the first (GetActiveElement, as above).
+    function listStop(rows, at) {
+        var on = rows.indexOf(document.activeElement);
+        return on >= 0 ? on : at >= 0 && at < rows.length ? at : 0;
+    }
+
     kinds.ComboBox = function (select) {
         var box = h("button", "ui-combo");
         box.type = "button";
@@ -1490,9 +1713,7 @@
 
         // The grid's keys (data-columns), on the items' rectangles in the
         // page, enabled and shown items alone, as only an enabled container
-        // takes the focus. Within a thousandth counts as equal, as
-        // DoubleUtil's closeness does for WPF's layout.
-        var CLOSE = 1e-3;
+        // takes the focus.
         function gridRects() {
             var all = [];
             for (var i = 0; i < items.length; i++)
@@ -1546,38 +1767,6 @@
                     best = c.at;
                     bestRect = t;
                     bestScore = score;
-                }
-            });
-            return best;
-        }
-
-        // ComputeRangeScore (KeyboardNavigation.cs 3094-3130): how much two
-        // spans share, less than nothing by the gap where they part.
-        function gridShare(a0, a1, b0, b1) {
-            if (a0 > b0 + CLOSE) {
-                var t0 = a0, t1 = a1;
-                a0 = b0; a1 = b1; b0 = t0; b1 = t1;
-            }
-            return a1 < b1 - CLOSE ? a1 - b0 : b1 - b0;
-        }
-
-        // GetFirstItemOnCurrentPage with no ScrollViewer (ItemsControl.cs
-        // 2747-2853): FindElementAtViewportEdge (KeyboardNavigation.cs
-        // 2974-3088) takes the item with the highest top for Page Up, or
-        // the lowest foot for Page Down, and of those the one that shares
-        // the most of the highlighted item's span across.
-        function gridEdge(from, down) {
-            var s = items[from].getBoundingClientRect();
-            var best = -1, bestEdge = 0, bestShare = 0;
-            gridRects().forEach(function (c) {
-                var t = c.r;
-                var edge = down ? t.bottom : -t.top;
-                var share = gridShare(s.left, s.right, t.left, t.right);
-                if (best < 0 || edge > bestEdge + CLOSE ||
-                    (Math.abs(edge - bestEdge) <= CLOSE && share > bestShare + CLOSE)) {
-                    best = c.at;
-                    bestEdge = edge;
-                    bestShare = share;
                 }
             });
             return best;
@@ -1638,77 +1827,21 @@
             if (popup && !popup.contains(e.target)) close();
         }
 
-        // TextSearch (wpf TextSearch.cs 179-256 and 367-490), which ComboBox
-        // turns on (ComboBox.cs 45) and ItemsControl runs on each character
-        // typed, Space too (ItemsControl.cs 1640-1658). The search starts at
-        // the last match while one is held, else at the first item, goes
-        // round the list once, and takes the first item whose words start
-        // with what was typed, in any case, disabled or not. A repeated
-        // character that matches nothing longer goes on to the next item
-        // that starts with what was typed before it. A match is held for
-        // twice the double-click time (692-701), 1 s at Windows' default.
-        // It picks the item while the list is closed and highlights it while
-        // the list is open (FocusItem, ComboBox.cs 1073-1104). ComboBox
-        // takes Backspace no further than its own keys (1304-1307), so
-        // Backspace leaves the search as it is. An item's words for the
-        // search are what GetPrimaryText reads (TextSearch.cs 563-600): its
-        // TextSearch.Text, its TextPath or DisplayMemberPath member, its
-        // content's text, else its ToString. They are the option's words
-        // unless the option's data-search-text gives others, and an empty
-        // data-search-text matches nothing, as a null member does.
-        var search = { held: false, prefix: "", chars: [], at: -1, timer: 0 };
-        function searchReset() {
-            clearTimeout(search.timer);
-            search.held = false;
-            search.prefix = "";
-            search.chars = [];
-            search.at = -1;
-        }
-        function searchFor(ch) {
-            var count = select.options.length;
-            // A held match past the end of a list made shorter finds
-            // nothing, as FindMatchingPrefix's loop does not run (414).
-            var start = search.held ? search.at : 0;
-            var prior = search.chars[search.chars.length - 1];
-            var repeated = prior !== undefined && anyCase.compare(prior, ch) === 0;
-            var prefix = search.prefix, next = prefix + ch, found = -1, fallback = -1, first = true;
-            for (var i = start; i < count; ) {
-                var o = select.options[i];
-                var words = o.hasAttribute("data-search-text") ? o.getAttribute("data-search-text") : o.textContent;
-                if (prefixLength(words, next) >= 0) {
-                    found = i;
-                    break;
-                }
-                // The fallback skips the item the search starts at.
-                if (repeated) {
-                    if (!first && prefix !== "") {
-                        if (fallback < 0 && prefixLength(words, prefix) >= 0) fallback = i;
-                    } else {
-                        first = false;
-                    }
-                }
-                if (++i >= count) i = 0;
-                if (i === start) break;
-            }
-            var used = found >= 0;
-            if (!used) found = fallback;
-            if (found >= 0) {
-                if (!search.held || found !== start) {
-                    if (popup) highlight(found);
-                    else pick(found);
-                    search.at = found;
-                }
-                if (used) {
-                    search.prefix = next;
-                    search.chars.push(ch);
-                }
-                search.held = true;
-            }
-            if (search.held) {
-                clearTimeout(search.timer);
-                search.timer = setTimeout(searchReset, 1000);
-            }
-        }
+        // The text search (textSearch) goes over every option, disabled or
+        // not. A match picks the item while the list is closed and
+        // highlights it while the list is open (FocusItem, ComboBox.cs
+        // 1073-1104). ComboBox takes Backspace no further than its own keys
+        // (1304-1307), so Backspace leaves the search as it is. An item's
+        // words are the option's unless its data-search-text gives others,
+        // and an empty data-search-text matches nothing, as a null member
+        // does.
+        var search = textSearch(function () { return select.options.length; }, function (i) {
+            var o = select.options[i];
+            return o.hasAttribute("data-search-text") ? o.getAttribute("data-search-text") : o.textContent;
+        }, function (i) {
+            if (popup) highlight(i);
+            else pick(i);
+        });
 
         // A left press on the box opens or closes the list as it goes down,
         // since the box is the ToggleButton that WPF-UI lays over the
@@ -1768,7 +1901,7 @@
                     // its match with the list closed. Space does not press
                     // the box as a button, whether the search is on or off.
                     e.preventDefault();
-                    if (searches) searchFor(k);
+                    if (searches) search.type(k, e);
                 }
                 return;
             }
@@ -1796,7 +1929,7 @@
                 if (k === "Home") go = usable(0, 1);
                 else if (k === "End") go = usable(items.length - 1, -1);
                 else if (hi < 0) go = /^Arrow/.test(k) ? usable(0, 1) : -1;
-                else if (k === "PageUp" || k === "PageDown") go = gridEdge(hi, k === "PageDown");
+                else if (k === "PageUp" || k === "PageDown") go = listEdge(gridRects(), items[hi].getBoundingClientRect(), k === "PageDown");
                 else go = gridLine(hi, k.slice(5));
                 if (go >= 0) highlight(go);
             } else if (/^(ArrowDown|ArrowUp|PageDown|PageUp|Home|End)$/.test(k)) {
@@ -1812,7 +1945,7 @@
             }
             else if (typed && (searches || k === " ")) {
                 e.preventDefault();
-                if (searches) searchFor(k);
+                if (searches) search.type(k, e);
             }
         });
         // OnMouseWheel (ComboBox.cs 1133-1169, registered at 51 to run for
@@ -3645,9 +3778,22 @@
     // String.Trim, for a page that reads typed text as PadForge's code
     // does (pages/pad-lights.js, the hex boxes).
     UI.netTrim = netTrim;
-    // TextSearch's match of typed words at a word's start, in any case, for
-    // a list a page draws itself (pages/pad-pick-sound.js).
-    UI.prefixLength = prefixLength;
+    // A ListBox's text search, paging, Home and End, for a list a page
+    // draws itself.
+    UI.listKeys = listKeys;
+    UI.listStop = listStop;
+    // Whether a ComboBox's list is open.
+    UI.listOpen = function () { return !!openCombo; };
+    // The keyboard's stops under a part, in the page's order. A radio
+    // button that is not checked is no stop while another of its group is,
+    // as Tab takes a group's checked one.
+    UI.tabStops = function (part) {
+        return Array.prototype.filter.call(part.querySelectorAll("button, input, select, textarea, a[href], [tabindex]"), function (x) {
+            if (x.tabIndex < 0 || x.disabled || x.closest("[inert]") || !x.getClientRects().length || getComputedStyle(x).visibility === "hidden") return false;
+            if (x.type !== "radio" || x.checked || !x.name) return true;
+            return !document.querySelector('input[type="radio"][name="' + x.name + '"]:checked');
+        });
+    };
     UI.restOfPress = restOfPress;
     global.BoxUI = UI;
 })(window);

@@ -207,6 +207,7 @@
         }
         var pad = S.padOf(first.PadIndex);
         if (pad) m.src.set(pad, "SelectedConfigTab", MENUS_TAB);
+        if (keys) window.padforge.pad.takeSectionFocus();
         S.go("#/pad/" + (first.PadIndex + 1), keys);
     }
 

@@ -38,9 +38,7 @@
 // row assigns the row's device (MainWindow.xaml.cs 5444-5474), which the
 // shell finds through BoxShell.deviceAt.
 //
-// Left out: the lists' type-ahead search (ListBox's IsTextSearchEnabled)
-// and Page Up and Page Down in a list.
-// The card also leaves out its two warnings of a program running on the PC
+// The card leaves out its two warnings of a program running on the PC
 // (1098-1109), and the game mod's line with Clear Mod Effects (1125-1131),
 // which need a game there. NOTICES gives each reason.
 (function () {
@@ -562,6 +560,22 @@
         el.setAttribute("aria-multiselectable", "true");
         if (name) el.setAttribute("aria-label", name);
         el.boxList = key;
+        // Home, End, Page Up, Page Down and the text search are the shared
+        // list's (controls/controls.js, listKeys). The list has no scroll
+        // view of its own (579-585), so a page is the whole list. The search
+        // reads the row's ToString, its device's name and then its status in
+        // brackets (DeviceRowViewModel.cs, ToString).
+        UI.listKeys(el, {
+            whole: true,
+            on: function () { return !!m.vm; },
+            rows: function () { return m.order[key].map(function (r) { return m.rows.get(r.$id).el; }); },
+            words: function (i) { return str(m.order[key][i].DeviceName) + " [" + str(m.order[key][i].StatusText) + "]"; },
+            go: function (i, e) {
+                var row = m.order[key][i];
+                focusRow(m, row);
+                keyboardPick(m, key, row, modsOf(e));
+            }
+        });
         return el;
     }
 
@@ -1269,8 +1283,6 @@
         switch (e.key) {
             case "ArrowUp": to = order[at - 1]; break;
             case "ArrowDown": to = order[at + 1]; break;
-            case "Home": to = order[0]; break;
-            case "End": to = order[order.length - 1]; break;
             case " ":
                 if (!onRow) return;
                 var before = new Set(m.sel[key]);

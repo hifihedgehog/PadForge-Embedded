@@ -126,6 +126,85 @@
         return f;
     }
 
+    // A ListBox in DialogListBox whose rows are lines of text, each with its
+    // Remove or with none, for FoundList, SerialAddedList and DjiAddedList
+    // (PairDeviceDialog.xaml). The list is one stop for Tab: the row that had
+    // the focus last, the first at the start, and Tab goes from the row to
+    // its Remove and then past the list (TabNavigation Once, wpf ListBox.cs
+    // 62, and Local, ListBoxItem.cs 46). A press of the left or the right
+    // button on a row away from its Remove gives it the focus
+    // (ListBoxItem.cs 241-274), and the arrow keys go from row to row. Home,
+    // End, Page Up, Page Down and the text search on words(line) are the
+    // shared list's (controls/controls.js, listKeys). No pick shows, as the
+    // rows' template draws none (DialogListItemTemplate, Dialogs.xaml).
+    // Gives back show(lines), which draws the lines when they change and
+    // leaves the focus on the line that held it.
+    function lineList(src, box, o) {
+        var Kit = global.BoxPadKit;
+        var rows = [], stop = null, shown = "";
+        function of(t) { return rows.filter(function (r) { return r.node.contains(t); })[0] || null; }
+        function stops() {
+            if (rows.indexOf(stop) < 0) stop = rows[0] || null;
+            rows.forEach(function (r) {
+                r.node.tabIndex = r === stop ? 0 : -1;
+                if (r.remove) r.remove.tabIndex = r.node.tabIndex;
+            });
+        }
+        function row(line) {
+            var node = Kit.keyboardRing(src, S.h("div", "bp-row bp-link")), remove = null;
+            node.setAttribute("role", "listitem");
+            node.setAttribute("aria-label", line);
+            node.appendChild(S.h("span", "bp-name" + (o.cls ? " " + o.cls : ""), line));
+            if (o.remove) {
+                remove = S.h("button", "ui-button pr-dlg-button bp-remove", W.Common_Remove);
+                remove.type = "button";
+                remove.addEventListener("click", function () { o.remove(line); });
+                node.appendChild(remove);
+            }
+            box.appendChild(node);
+            return { node: node, line: line, remove: remove };
+        }
+        box.addEventListener("mousedown", function (e) {
+            var r = e.button === 0 || e.button === 2 ? of(e.target) : null;
+            if (!r || e.target.closest("button")) return;
+            e.preventDefault();
+            r.node.focus({ preventScroll: true });
+        });
+        box.addEventListener("focusin", function (e) {
+            var r = of(e.target);
+            if (!r) return;
+            stop = r;
+            stops();
+            if (e.target === r.node) r.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+        });
+        UI.listKeys(box, {
+            rows: function () { return rows.map(function (r) { return r.node; }); },
+            words: function (i) { return o.words ? o.words(rows[i].line) : rows[i].line; },
+            go: function (i) { rows[i].node.focus({ preventScroll: true }); }
+        });
+        box.addEventListener("keydown", function (e) {
+            if (e.defaultPrevented || e.altKey || e.metaKey) return;
+            var i = rows.indexOf(of(e.target)), to = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : -1;
+            if (i < 0 || !/^Arrow(Up|Down)$/.test(e.key)) return;
+            e.preventDefault();
+            if (rows[to]) rows[to].node.focus({ preventScroll: true });
+        });
+        return function (lines) {
+            if (lines === shown) return;
+            shown = lines;
+            var had = of(document.activeElement);
+            var onRemove = !!had && had.remove === document.activeElement;
+            // Two lines can read alike, so a line keeps its place among them.
+            var was = stop, at = rows.indexOf(was);
+            box.textContent = "";
+            rows = lines.split("\n").filter(Boolean).map(row);
+            stop = was && (rows[at] && rows[at].line === was.line ? rows[at] : rows.filter(function (r) { return r.line === was.line; })[0]) || null;
+            var same = had && stop;
+            stops();
+            if (same) (onRemove ? same.remove : same.node).focus({ preventScroll: true });
+        };
+    }
+
     function openPair(bt, before, root) {
         var Kit = global.BoxPadKit, Win = global.BoxDialogWindow;
         var v = pairShown = Win.view(bt, before);
@@ -249,6 +328,7 @@
         ownFoundList.setAttribute("aria-label", W.WiiPair_Found);
         ownFoundList.setAttribute("data-ui", "ScrollViewer");
         ownFoundFrame.appendChild(ownFoundList);
+        var showFound = lineList(v.src, ownFoundList, {});
         ownFoundPanel.appendChild(ownFoundFrame);
         ownFoundPanel.hidden = true;
         v.body.appendChild(ownFoundPanel);
@@ -308,7 +388,12 @@
         serialPanel.appendChild(serialFrame);
         serialPanel.hidden = true;
         v.body.appendChild(serialPanel);
-        var serialNames = "";
+        // SerialControllerEntry has no words of its own (SerialControllers.cs),
+        // so the search reads the name of its type on every row.
+        var showSerial = lineList(v.src, serialList, {
+            words: function () { return "PadForge.Common.Input.SerialControllerEntry"; },
+            remove: function (line) { call(pd, "SerialRemove_Click", { tag: line }); }
+        });
         function drawSerial(on) {
             serialSite.hidden = !on || pd.SerialPickersShown !== true;
             serialPanel.hidden = !on || pd.SerialAddedShown !== true;
@@ -316,20 +401,7 @@
                 fillSerial(serialPort, str(pd.SerialPorts), pd.SerialPort);
                 fillSerial(serialPad, str(pd.SerialNames), pd.SerialController);
             }
-            var names = on ? str(pd.SerialAddedNames) : "";
-            if (names === serialNames) return;
-            serialNames = names;
-            serialList.textContent = "";
-            names.split("\n").filter(Boolean).forEach(function (line) {
-                var r = S.h("div", "bp-row bp-link");
-                r.setAttribute("role", "listitem");
-                r.appendChild(S.h("span", "bp-name", line));
-                var remove = S.h("button", "ui-button pr-dlg-button bp-remove", W.Common_Remove);
-                remove.type = "button";
-                remove.addEventListener("click", function () { call(pd, "SerialRemove_Click", { tag: line }); });
-                r.appendChild(remove);
-                serialList.appendChild(r);
-            });
+            showSerial(on ? str(pd.SerialAddedNames) : "");
         }
 
         // The paired devices, as the serial family lists the controllers it
@@ -367,24 +439,14 @@
         djiPanel.appendChild(djiFrame);
         djiPanel.hidden = true;
         v.body.appendChild(djiPanel);
-        var djiNames = "";
+        var showDji = lineList(v.src, djiList, {
+            cls: "bp-address",
+            remove: function (key) { call(pd, "DjiRemove_Click", { tag: key }); }
+        });
         function drawDji(on) {
             djiSite.hidden = !on || pd.DjiPickersShown !== true;
             djiPanel.hidden = !on || pd.DjiAddedShown !== true;
-            var names = on ? str(pd.DjiAddedNames) : "";
-            if (names === djiNames) return;
-            djiNames = names;
-            djiList.textContent = "";
-            names.split("\n").filter(Boolean).forEach(function (key) {
-                var r = S.h("div", "bp-row bp-link");
-                r.setAttribute("role", "listitem");
-                r.appendChild(S.h("span", "bp-name bp-address", key));
-                var remove = S.h("button", "ui-button pr-dlg-button bp-remove", W.Common_Remove);
-                remove.type = "button";
-                remove.addEventListener("click", function () { call(pd, "DjiRemove_Click", { tag: key }); });
-                r.appendChild(remove);
-                djiList.appendChild(r);
-            });
+            showDji(on ? str(pd.DjiAddedNames) : "");
         }
 
         // The foot (38-46): Cancel, DialogButton, the cancel, then Pair,
@@ -488,7 +550,7 @@
             r.addEventListener("keydown", function (e) {
                 var rows = Array.prototype.slice.call(foundList.children);
                 var at = rows.indexOf(r);
-                var to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : -2;
+                var to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : -2;
                 if (to === -2) return;
                 e.preventDefault();
                 var found = list(bt.Found).map(known).filter(Boolean);
@@ -496,6 +558,15 @@
             });
             return r;
         }
+
+        // Home, End, Page Up, Page Down and the text search on the names,
+        // which PadForge's list holds as its items (PairDeviceDialog.xaml.cs
+        // 235), are the shared list's (controls/controls.js, listKeys).
+        UI.listKeys(foundList, {
+            rows: function () { return Array.prototype.slice.call(foundList.querySelectorAll(".bp-row")); },
+            words: function (i) { return nameOf(bt, list(bt.Found).map(known).filter(Boolean)[i]); },
+            go: function (i) { pick(list(bt.Found).map(known).filter(Boolean)[i], true); }
+        });
 
         function pick(d, focus) {
             picked = d;
@@ -562,13 +633,7 @@
             instructions.hidden = on && pd.InstructionsShown !== true;
             drawSerial(on);
             ownFoundPanel.hidden = !on || pd.FoundShown !== true;
-            ownFoundList.textContent = "";
-            if (on) str(pd.FoundNames).split("\n").filter(Boolean).forEach(function (n) {
-                var r = S.h("div", "bp-row bp-link");
-                r.setAttribute("role", "listitem");
-                r.appendChild(S.h("span", "bp-name", n));
-                ownFoundList.appendChild(r);
-            });
+            showFound(on ? str(pd.FoundNames) : "");
             drawDji(on);
             drawRows();
             showStatus();

@@ -349,160 +349,32 @@
         if (!ctrl && v.sel !== row.index) pick(v, row.index);
     }
 
-    // The last row whole in the list's view going down, or the first going
-    // up (GetFirstItemOnCurrentPage, ItemsControl.cs 2747-2853).
-    function edgeRow(v, down) {
-        var view = v.list.getBoundingClientRect(), edge = null;
-        for (var i = 0; i < v.rows.length; i++) {
-            var r = v.rows[i].node.getBoundingClientRect();
-            if (r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) continue;
-            if (!down) return v.rows[i];
-            edge = v.rows[i];
-        }
-        return edge;
-    }
-
-    // Page Up and Page Down (NavigateByPage, ItemsControl.cs 2193-2323):
-    // from the row with the focus, brought into view, to the first or the
-    // last row on the page. When the focus is there already, the list
-    // scrolls a page and the focus goes to the first or the last row on
-    // that page.
-    function pageRow(v, row, down) {
-        showRow(row);
-        var edge = edgeRow(v, down);
-        if (edge === row) {
-            var box = v.list, before = box.scrollTop;
-            box.scrollTop = before + (down ? box.clientHeight : -box.clientHeight);
-            if (box.scrollTop !== before) edge = edgeRow(v, down);
-        }
-        return edge || row;
-    }
-
-    // The list's text search (TextSearch.TextPath Name, 50, which a ListBox
-    // runs, ListBox.cs 65): a letter typed on a row goes to the first row,
-    // from the one it matched last, whose Name starts with the letters
-    // typed so far, case aside, and round past the end. The same letter
-    // again goes on to the next row with the letters before it
-    // (DoSearch and FindMatchingPrefix, TextSearch.cs 178-252 and
-    // 367-490). Backspace takes the last letter off (254-277,
-    // ItemsControl.cs 1666-1679), and the letters go after two of the
-    // system's double-click times with no letter (ResetState and TimeOut,
-    // 667-702). The page cannot read that time: 1000 is twice Windows'
-    // default.
-    var SEARCH_RESET_MS = 1000;
-
-    function fold(s) { return s.toLocaleLowerCase(); }
-
-    function resetSearch(t) {
-        t.active = false;
-        t.prefix = "";
-        t.matched = -1;
-        t.chars = [];
-        t.round++;
-    }
-
-    function restartSearchClock(v) {
-        var t = v.search, round = ++t.round;
-        v.src.later(SEARCH_RESET_MS, function () { if (t.round === round) resetSearch(t); });
-    }
-
-    // FindMatchingPrefix (367-490) on the list's rows: the place of the
-    // row matched, or -1, and whether the new letter was used.
-    function findPrefix(rows, prefix, ch, start, fallback) {
-        var count = rows.length, matched = -1, fallbackAt = -1, first = true, used = false;
-        if (!count || start >= count) return { index: -1, used: false };
-        var want = fold(prefix + ch), was = fold(prefix);
-        for (var i = start; i < count;) {
-            var name = fold(str(rows[i].item.Name));
-            if (name.lastIndexOf(want, 0) === 0) {
-                used = true;
-                matched = i;
-                break;
-            }
-            if (fallback) {
-                if (!first && prefix !== "") {
-                    if (fallbackAt === -1 && name.lastIndexOf(was, 0) === 0) fallbackAt = i;
-                } else {
-                    first = false;
-                }
-            }
-            i++;
-            if (i >= count) i = 0;
-            if (i === start) break;
-        }
-        if (matched === -1 && fallbackAt !== -1) matched = fallbackAt;
-        return { index: matched, used: used };
-    }
-
-    // DoSearch (178-252). A match goes to its row as NavigateToItem does,
-    // and picks it unless Control is down (ListBox.cs 898-932).
-    function typeSearch(v, ch, ctrl) {
-        var t = v.search, rows = v.rows;
-        var start = t.active ? t.matched : 0;
-        var repeated = t.chars.length > 0 && fold(t.chars[t.chars.length - 1]) === fold(ch);
-        var found = findPrefix(rows, t.prefix, ch, start, repeated);
-        if (found.index !== -1) {
-            if (!t.active || found.index !== start) {
-                goTo(v, rows[found.index], ctrl);
-                t.matched = found.index;
-            }
-            if (found.used) {
-                t.prefix += ch;
-                t.chars.push(ch);
-            }
-            t.active = true;
-        }
-        if (t.active) restartSearchClock(v);
-    }
-
-    // The letter a key types, or null: one character, with no Control,
-    // Alt or Windows key, or with Control and Alt together, which is AltGr.
-    function typed(e) {
-        if (e.isComposing || e.metaKey || e.ctrlKey !== e.altKey) return null;
-        var k = e.key;
-        return typeof k === "string" && k.length > 0 && Array.from(k).length === 1 ? k : null;
-    }
-
     // FindList's keys (OnKeyDown, ListBox.cs 300-480). Up and Down go a row
     // and stop at the ends, as the list keeps its arrows inside
-    // (KeyboardNavigation.DirectionalNavigation Contained, 61-63). Home and
-    // End go to the first and the last row, and Page Up and Page Down go a
-    // page. Each brings the row with the focus into view first. With
-    // Control the keys move the focus alone. Space picks the row with the
-    // focus, and with Control lets a picked one go (MakeToggleSelection,
-    // 801-808), unless letters of a search have been typed, when a Space
-    // with no other key joins them (412-423). Enter is left to Apply, as
-    // the list does not take it (AcceptsReturn, 392-398). Keys with Alt
-    // alone reach the list as system keys, which it leaves.
+    // (KeyboardNavigation.DirectionalNavigation Contained, 61-63). Each
+    // brings the row with the focus into view first. With Control the keys
+    // move the focus alone. Space picks the row with the focus, and with
+    // Control lets a picked one go (MakeToggleSelection, 801-808). Enter is
+    // left to Apply, as the list does not take it (AcceptsReturn, 392-398).
+    // Keys with Alt alone reach the list as system keys, which it leaves.
+    // Home, End, Page Up, Page Down and the text search on each row's Name
+    // (TextSearch.TextPath, 50) are the shared list's (controls/controls.js,
+    // listKeys).
     function listKeys(v) {
+        UI.listKeys(v.list, {
+            rows: function () { return v.rows.map(function (r) { return r.node; }); },
+            words: function (i) { return str(v.rows[i].item.Name); },
+            go: function (i, e) { goTo(v, v.rows[i], e.ctrlKey); }
+        });
         v.list.addEventListener("keydown", function (e) {
             var row = rowOf(v, e.target);
             if (!row || e.isComposing) return;
-            if (e.key === "Backspace") {
-                var t = v.search;
-                if (t.active && t.chars.length) {
-                    var last = t.chars.pop();
-                    t.prefix = t.prefix.substring(0, t.prefix.length - last.length);
-                    restartSearchClock(v);
-                }
-                return;
-            }
             var rows = v.rows, i = rows.indexOf(row), next = null;
             if (e.key === " ") {
                 if (e.metaKey || (e.altKey && !e.ctrlKey)) return;
                 e.preventDefault();
-                if (!e.ctrlKey && !e.altKey && !e.shiftKey && v.search.prefix !== "") {
-                    typeSearch(v, " ", false);
-                    return;
-                }
                 if (e.ctrlKey) pick(v, v.sel === row.index ? -1 : row.index);
                 else if (v.sel !== row.index) pick(v, row.index);
-                return;
-            }
-            var ch = typed(e);
-            if (ch !== null) {
-                e.preventDefault();
-                typeSearch(v, ch, e.ctrlKey);
                 return;
             }
             if (e.altKey || e.metaKey) return;
@@ -516,10 +388,6 @@
                         return;
                     }
                     break;
-                case "Home": next = rows[0]; break;
-                case "End": next = rows[rows.length - 1]; break;
-                case "PageUp": next = pageRow(v, row, false); break;
-                case "PageDown": next = pageRow(v, row, true); break;
                 default:
                     return;
             }
@@ -803,7 +671,6 @@
         v.stop = null;
         v.pressing = false;
         v.uploading = false;
-        v.search = { active: false, prefix: "", matched: -1, chars: [], round: 0 };
         v.searching = function () { return false; };
         v.listWait = false;
         v.listRound = 0;

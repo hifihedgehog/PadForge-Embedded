@@ -201,14 +201,15 @@
     // OpenFirstControllerMenus: the first controller of the sidebar opens at
     // its menus, or Home where there is none.
     function openMenus(m) {
-        var first = S.navItems()[0];
+        var first = S.navItems()[0], keys = S.keyboardLast();
         if (!first) {
             S.go("#/home");
             return;
         }
         var pad = first.PadIndex >= 0 ? S.padOf(first.PadIndex) : null;
         if (pad) m.src.set(pad, "SelectedConfigTab", MENUS_TAB);
-        S.go("#/pad/" + (first.PadIndex + 1));
+        if (keys) window.padforge.pad.takeSectionFocus();
+        S.go("#/pad/" + (first.PadIndex + 1), keys);
     }
 
     // Pads: New Pad at the head opens the starters, Pad Shown is the profile's

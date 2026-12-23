@@ -16,8 +16,7 @@
 // call outside it.
 //
 // Each list is the chat commands dialog's (pages/extras.js): the same
-// DialogListBox with a Remove in each row, less the text search and the page
-// keys it names as not ported.
+// DialogListBox with a Remove in each row.
 (function (global) {
     "use strict";
 
@@ -122,10 +121,12 @@
     // 62): the row that had the focus last, the first at the start, and Tab
     // goes from the row to its Remove and then past the list (Local,
     // ListBoxItem.cs 46). A press on a row away from its Remove gives it the
-    // focus (ListBoxItem.cs 241-274), and the arrow keys, Home and End move
-    // the focus from row to row (ListBox.cs 342-389). The theme's focus visual
-    // shows on a row the keyboard brought the focus to. o.lit names the
-    // item's member that lights its row while true.
+    // focus (ListBoxItem.cs 241-274), and the arrow keys move the focus from
+    // row to row (ListBox.cs 342-389). Home, End, Page Up, Page Down and the
+    // text search on o.words are the shared list's (controls/controls.js,
+    // listKeys). The theme's focus visual shows on a row the keyboard brought
+    // the focus to. o.lit names the item's member that lights its row while
+    // true.
     function rowList(v, o) {
         var frame = h("div", "pr-cf-list");
         var scroll = h("div", "rd-scroll");
@@ -176,12 +177,16 @@
             stops();
             if (e.target === r.node) r.node.scrollIntoView({ block: "nearest", inline: "nearest" });
         });
+        UI.listKeys(scroll, {
+            rows: function () { return rows.map(function (r) { return r.node; }); },
+            words: function (i) { return o.words(rows[i].item); },
+            go: function (i) { rows[i].node.focus({ preventScroll: true }); }
+        });
         v.src.listen(scroll, "keydown", function (e) {
             if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
             var i = rows.indexOf(of(e.target)), last = rows.length - 1;
             if (i < 0) return;
-            var to = e.key === "ArrowDown" ? Math.min(i + 1, last) : e.key === "ArrowUp" ? Math.max(i - 1, 0)
-                : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
+            var to = e.key === "ArrowDown" ? Math.min(i + 1, last) : e.key === "ArrowUp" ? Math.max(i - 1, 0) : -1;
             if (to < 0) return;
             e.preventDefault();
             rows[to].node.focus({ preventScroll: true });
@@ -275,6 +280,9 @@
             key: function (t) { return str(t.Uid); },
             name: function (t) { return str(t.Name); },
             note: function (t) { return str(t.Uid); },
+            // TagEntry has no words of its own (NfcTagRegistry.cs 24-32), so
+            // the search reads the name of its type on every row.
+            words: function () { return "PadForge.Common.Input.NfcTagRegistry+TagEntry"; },
             remove: function (t) {
                 call("RemoveButton_Click", t);
                 name.focus({ preventScroll: true });
@@ -397,6 +405,9 @@
             key: function (p) { return str(p.Phrase); },
             name: function (p) { return str(p.Phrase); },
             note: function (p) { return str(p.Name); },
+            // The phrase, the row's ToString (RegisterVoicePhraseDialog.xaml.cs
+            // 52).
+            words: function (p) { return str(p.Phrase); },
             lit: "IsActive",
             remove: function (p) {
                 call("RemoveButton_Click", p);

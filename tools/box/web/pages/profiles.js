@@ -364,6 +364,7 @@
             popup.remove();
             anchor.setAttribute("aria-expanded", "false");
             if (had && before && before.isConnected && typeof before.focus === "function") before.focus({ preventScroll: true });
+            if (had) global.BoxShell.keyboardBack();
         }
 
         bag.listen(menu, "keydown", function (e) {
@@ -1430,6 +1431,7 @@
         if (!restore || !wasTop) return;
         if (!(b && b.isConnected) && !openViews.length) b = page;
         if (b && b.isConnected && typeof b.focus === "function") b.focus({ preventScroll: true });
+        if (!openViews.length) global.BoxShell.keyboardBack();
         wakeTop();
     }
 
@@ -1515,6 +1517,7 @@
         }
         var b = onPage(pageLast) ? pageLast : v.before;
         if (b && b.isConnected && typeof b.focus === "function") b.focus({ preventScroll: true });
+        global.BoxShell.keyboardBack();
     }
 
     // Moves a layer before another, its parts scrolled where they were, as
@@ -1564,17 +1567,6 @@
         else if (had && typeof had.blur === "function") had.blur();
     }, true);
 
-    // The keyboard's stops on the page and in every window over it, in the
-    // page's order. A radio button that is not checked is no stop while
-    // another of its group is, as Tab takes a group's checked one.
-    function pageStops() {
-        return Array.prototype.filter.call(document.body.querySelectorAll("button, input, select, textarea, a[href], [tabindex]"), function (x) {
-            if (x.tabIndex < 0 || x.disabled || x.closest("[inert]") || !x.getClientRects().length) return false;
-            if (x.type !== "radio" || x.checked || !x.name) return true;
-            return !document.querySelector('input[type="radio"][name="' + x.name + '"]:checked');
-        });
-    }
-
     // Tab on the page goes round the page's own stops, as the main window's
     // Tab goes round its own (KeyboardNavigation Cycle, Window.cs 62), and
     // never into a window beside the page, which is a window of its own.
@@ -1590,7 +1582,7 @@
         // The stop the browser's Tab takes next: the first after the focus,
         // or the first of all with nothing focused, and Shift+Tab's the
         // last before it, or the last of all.
-        var stops = pageStops(), next = null, none = !at || at === document.body;
+        var stops = UI.tabStops(document.body), next = null, none = !at || at === document.body;
         for (var i = 0; i < stops.length; i++) {
             if (stops[i] === at) continue;
             var after = none || (at.compareDocumentPosition(stops[i]) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
@@ -2000,47 +1992,23 @@
         if (!ctrl) cfPick(v, row);
     }
 
-    // The last row whole in the list's view going down, or the first going
-    // up (GetFirstItemOnCurrentPage, ItemsControl.cs 2747-2853).
-    function cfEdge(v, down) {
-        var view = v.list.getBoundingClientRect(), edge = null;
-        for (var i = 0; i < v.rows.length; i++) {
-            var r = v.rows[i].node.getBoundingClientRect();
-            if (r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) continue;
-            if (!down) return v.rows[i];
-            edge = v.rows[i];
-        }
-        return edge;
-    }
-
-    // Page Up and Page Down (NavigateByPage, ItemsControl.cs 2193-2323):
-    // from the row with the focus, brought into view, to the first or the
-    // last row on the page. When the focus is there already, the list
-    // scrolls a page and the focus goes to the first or the last row on
-    // that page.
-    function cfPage(v, row, down) {
-        cfShow(row);
-        var edge = cfEdge(v, down);
-        if (edge === row) {
-            var list = v.list, before = list.scrollTop;
-            list.scrollTop = before + (down ? list.clientHeight : -list.clientHeight);
-            if (list.scrollTop !== before) edge = cfEdge(v, down);
-        }
-        return edge || row;
-    }
-
     // DeviceList's keys (OnKeyDown, ListBox.cs 300-480). Up and Down go a
     // row and stop at the ends, as the list keeps its arrows inside
-    // (KeyboardNavigation.DirectionalNavigation Contained, 61-63). Home and
-    // End go to the first and the last row, and Page Up and Page Down go a
-    // page. Each brings the row with the focus into view first. With
-    // Control the keys move the focus alone. Space picks the row with the
-    // focus, and with Control lets a picked one go. Enter is left to Copy,
-    // as the list does not take it (AcceptsReturn, 391-398). Keys with Alt
-    // reach the list as system keys, which it leaves. The list's text
-    // search reads each row's type name (TextSearch.cs), which the box
-    // does not send, so the page leaves it out.
+    // (KeyboardNavigation.DirectionalNavigation Contained, 61-63). Each
+    // brings the row with the focus into view first. With Control the keys
+    // move the focus alone. Space picks the row with the focus, and with
+    // Control lets a picked one go. Enter is left to Copy, as the list does
+    // not take it (AcceptsReturn, 391-398). Keys with Alt reach the list as
+    // system keys, which it leaves. Home, End, Page Up, Page Down and the
+    // text search are the shared list's (controls/controls.js, listKeys).
+    // DeviceEntry has no words of its own (CopyFromDialog.xaml.cs 19-42), so
+    // the search reads the name of its type on every row.
     function cfKeys(v) {
+        UI.listKeys(v.list, {
+            rows: function () { return v.rows.map(function (r) { return r.node; }); },
+            words: function () { return "PadForge.Views.CopyFromDialog+DeviceEntry"; },
+            go: function (i, e) { cfGo(v, v.rows[i], e.ctrlKey); }
+        });
         v.list.addEventListener("keydown", function (e) {
             var row = cfRowOf(v, e.target);
             if (!row || e.altKey || e.metaKey || e.isComposing) return;
@@ -2052,10 +2020,6 @@
                     next = rows[e.key === "ArrowUp" ? i - 1 : i + 1] || null;
                     if (!next) return;
                     break;
-                case "Home": next = rows[0]; break;
-                case "End": next = rows[rows.length - 1]; break;
-                case "PageUp": next = cfPage(v, row, false); break;
-                case "PageDown": next = cfPage(v, row, true); break;
                 case " ":
                     e.preventDefault();
                     cfPick(v, e.ctrlKey && v.sel === row.index ? null : row);

@@ -599,8 +599,11 @@
             });
             rows.forEach(function (row, key) { if (keep.get(key) !== row) dropRow(row); });
             rows = keep;
-            order.forEach(function (row) { list.appendChild(row.node); });
-            if (search.matched >= order.length) searchReset();
+            // An item in its place stays there, so it keeps the focus when
+            // another comes or goes.
+            order.forEach(function (row, i) {
+                if (list.children[i] !== row.node) list.insertBefore(row.node, list.children[i] || null);
+            });
             highlight();
         }
 
@@ -643,78 +646,19 @@
             return null;
         }
 
-        // TextSearch (TextSearch.cs 179-290, 360-500 and 640-700), which a
-        // ListBox runs (ListBox.cs 65) on its items' Name (13526, 13571): a typed
-        // character goes to the first item, from the one it matched last
-        // while a search runs, whose name starts with what was typed, in
-        // any case. The same character again goes on to the next item that
-        // starts with what was typed before it. Backspace takes the last
-        // character off. A search ends a second, two double-click times,
-        // after its last key.
-        var search = { prefix: "", chars: [], active: false, matched: -1, round: 0 };
-
-        function searchReset() {
-            search.prefix = "";
-            search.chars = [];
-            search.active = false;
-            search.matched = -1;
-            search.round++;
-        }
-
-        function searchTimeout() {
-            var round = ++search.round;
-            src.later(1000, function () { if (round === search.round) searchReset(); });
-        }
-
-        function lower(s) { return String(s).toLocaleLowerCase(); }
-
-        function doSearch(ch) {
-            var count = order.length;
-            if (!count) return false;
-            var repeated = search.chars.length > 0 && lower(search.chars[search.chars.length - 1]) === lower(ch);
-            var start = search.active ? Math.max(0, search.matched) : 0;
-            var prefix = lower(search.prefix), wanted = lower(search.prefix + ch);
-            var match = -1, fallback = -1, used = false, first = true;
-            for (var i = start; i < count;) {
-                var name = order[i].item.Name, text = typeof name === "string" ? lower(name) : null;
-                if (text !== null && text.indexOf(wanted) === 0) {
-                    used = true;
-                    match = i;
-                    break;
-                }
-                if (repeated) {
-                    if (!first && prefix !== "") {
-                        if (text !== null && fallback < 0 && text.indexOf(prefix) === 0) fallback = i;
-                    } else {
-                        first = false;
-                    }
-                }
-                i++;
-                if (i >= count) i = 0;
-                if (i === start) break;
-            }
-            if (match < 0 && fallback >= 0) match = fallback;
-            if (match >= 0) {
-                if (!search.active || match !== start) {
-                    navigate(order[match], false);
-                    search.matched = match;
-                }
-                if (used) {
-                    search.prefix += ch;
-                    search.chars.push(ch);
-                }
-                search.active = true;
-            }
-            if (search.active) searchTimeout();
-            return match >= 0;
-        }
-
         // The ListBox's keys (OnKeyDown, ListBox.cs 305). Up and Down go a
         // line, and past the first or the last item they go to the page.
-        // Home, End, Page Up and Page Down go to the first or the last, as
-        // the list has no scroll view of its own. Space picks the item with
-        // the focus, or with Control lets a picked one go, unless a search
-        // has typed something. With Control the keys move the focus alone.
+        // Space picks the item with the focus, or with Control lets a picked
+        // one go. With Control the keys move the focus alone. Home, End, Page
+        // Up, Page Down and the text search on the items' Name (13526, 13571)
+        // are the shared list's (controls/controls.js, listKeys). The list
+        // has no scroll view of its own, so a page is the whole list.
+        UI.listKeys(list, {
+            whole: true,
+            rows: function () { return order.map(function (r) { return r.node; }); },
+            words: function (i) { return order[i].item.Name; },
+            go: function (i, e) { navigate(order[i], e.ctrlKey); }
+        });
         list.addEventListener("keydown", function (e) {
             var row = rowOf(e.target);
             if (!row || e.altKey || e.metaKey) return;
@@ -728,31 +672,15 @@
                     if (i >= order.length - 1) return;
                     next = i + 1;
                     break;
-                case "Home": case "PageUp": next = 0; break;
-                case "End": case "PageDown": next = order.length - 1; break;
-                case "Backspace":
-                    if (search.active && search.chars.length) {
-                        var last = search.chars.pop();
-                        search.prefix = search.prefix.slice(0, search.prefix.length - last.length);
-                        searchTimeout();
-                    }
-                    e.preventDefault();
-                    return;
                 case " ":
                     e.preventDefault();
-                    if (search.prefix) {
-                        if (!e.ctrlKey) doSearch(" ");
-                    } else if (e.ctrlKey && same(row.item, pad[o.listed])) {
+                    if (e.ctrlKey && same(row.item, pad[o.listed])) {
                         unpick(row);
                     } else {
                         pick(row);
                     }
                     return;
                 default:
-                    if (e.key.length === 1 && !e.ctrlKey) {
-                        doSearch(e.key);
-                        e.preventDefault();
-                    }
                     return;
             }
             e.preventDefault();
@@ -799,7 +727,6 @@
                 rows.forEach(dropRow);
                 rows.clear();
                 order = [];
-                searchReset();
             }
         };
     }
@@ -907,6 +834,7 @@
         });
         foldList.appendChild(line);
         line.body.appendChild(K.packageBody(src, {
+            type: "PadForge.Common.IconPackageManager+PackageRef",
             member: "IconPackages", add: "IconPackageAdd_Click", create: "IconPackageCreate_Click",
             remove: "IconPackageRemove_Click", addAccept: ".pficons", createAccept: ".png,.jpg,.jpeg,.bmp,.gif",
             words: {

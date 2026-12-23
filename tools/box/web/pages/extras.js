@@ -1414,12 +1414,9 @@
     // with no X (DialogWindow.cs 29-32). While it is open the box refuses
     // every set and call outside it.
     //
-    // Not ported: the list's text search, which finds a row by what is
-    // typed while the list has the focus (wpf TextSearch.cs), and PageUp
-    // and PageDown in the list, which WPF's ListBox moves by a page (wpf
-    // ListBox.cs 474-480). The list scrolls by pixels where PadForge's
-    // scrolls by whole rows (wpf Aero2.NormalColor.xaml 2531 and
-    // ScrollViewer.cs 1342-1356, CanContentScroll). The Devices page's
+    // The list scrolls by pixels where PadForge's scrolls by whole rows (wpf
+    // Aero2.NormalColor.xaml 2531 and ScrollViewer.cs 1342-1356,
+    // CanContentScroll). The Devices page's
     // Twitch Chat row opens the same dialog (DevicesPage.xaml.cs 1092-1096,
     // pages/devices.js).
 
@@ -1487,8 +1484,11 @@
 
     // The presses and keys the list takes: a press on a row away from its
     // Remove gives the row the focus (ListBoxItem.cs 241-274), the row or
-    // the Remove with the focus makes its row the stop, and the arrow keys,
-    // Home and End move the focus from row to row (wpf ListBox.cs 342-389).
+    // the Remove with the focus makes its row the stop, and the arrow keys
+    // move the focus from row to row (wpf ListBox.cs 342-389). Home, End,
+    // Page Up, Page Down and the text search are the shared list's
+    // (controls/controls.js, listKeys). The search reads the word with its
+    // mark, the row's ToString (ChatCommandsDialog.xaml.cs 20-26).
     function chatListInput(v) {
         function rowOf(t) { return v.rows.filter(function (r) { return r.node.contains(t); })[0] || null; }
         v.src.listen(v.scroll, "mousedown", function (e) {
@@ -1507,6 +1507,11 @@
             chatStop(v);
             if (e.target === r.node) r.node.scrollIntoView({ block: "nearest", inline: "nearest" });
         });
+        UI.listKeys(v.scroll, {
+            rows: function () { return v.rows.map(function (r) { return r.node; }); },
+            words: function (i) { return str(v.rows[i].item.Display); },
+            go: function (i) { v.rows[i].node.focus({ preventScroll: true }); }
+        });
         v.src.listen(v.scroll, "keydown", function (e) {
             if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
             var r = rowOf(e.target);
@@ -1514,8 +1519,6 @@
             var i = v.rows.indexOf(r), to = null;
             if (e.key === "ArrowDown") to = v.rows[i + 1] || r;
             else if (e.key === "ArrowUp") to = v.rows[i - 1] || r;
-            else if (e.key === "Home") to = v.rows[0];
-            else if (e.key === "End") to = v.rows[v.rows.length - 1];
             else return;
             e.preventDefault();
             to.node.focus({ preventScroll: true });
@@ -1860,9 +1863,7 @@
     // collapsed while the first refresh waits (34, Common/InitialFocus.cs
     // 34-48).
     //
-    // Not ported: the devices' list's text search (wpf TextSearch.cs), and
-    // Page Up and Page Down in it (wpf ListBox.cs 474-480), as Custom
-    // Formats leaves them out. The devices' list scrolls by pixels, where
+    // The devices' list scrolls by pixels, where
     // PadForge's scrolls by whole rows, since the theme's ListBox sets
     // CanContentScroll and the list's scroll view takes it (wpf
     // Aero2.NormalColor.xaml 2531, ScrollViewer.cs 1342-1356). The
@@ -1919,7 +1920,7 @@
             node.addEventListener("focus", function () { node.classList.toggle("kb", v.src.keyboardLast()); });
             node.addEventListener("blur", function () { node.classList.remove("kb"); });
             v.list.appendChild(node);
-            v.rows.push({ node: node, index: index });
+            v.rows.push({ node: node, index: index, name: name });
         });
         v.stop = null;
         raPicked(v, v.obj.DevicesSelectedIndex);
@@ -1976,9 +1977,11 @@
     // (pages/profiles.js, cfPointer and cfKeys). A press of the left or the
     // right button on a row gives it the focus and picks it, or with
     // Control lets it go when it was picked (wpf ListBoxItem.cs 241-274,
-    // ListBox.cs 691-712). Up and Down go a row and stop at the ends, Home
-    // and End go to the first and the last row, and each picks the row it
-    // goes to unless Control is down. Space picks the row with the focus,
+    // ListBox.cs 691-712). Up and Down go a row and stop at the ends. Home,
+    // End, Page Up, Page Down and the text search on the Name
+    // (DisplayMemberPath, 38) are the shared list's (controls/controls.js,
+    // listKeys). Each picks the row it goes to unless Control is down.
+    // Space picks the row with the focus,
     // and with Control lets a picked one go (ListBox.cs 300-480). A pick
     // turns the list off until the other PC answers, which also ends a
     // press held over the rows (wpf MouseDevice.cs 694-760).
@@ -1996,6 +1999,12 @@
             if (v.obj.DevicesSelectedIndex !== r.index) raPick(v, r.index);
             else if (e.ctrlKey) raPick(v, -1);
         });
+        UI.listKeys(v.list, {
+            on: function () { return v.obj.DevicesBoxIsEnabled === true; },
+            rows: function () { return v.rows.map(function (r) { return r.node; }); },
+            words: function (i) { return v.rows[i].name; },
+            go: function (i, e) { raGo(v, v.rows[i], e.ctrlKey); }
+        });
         v.src.listen(v.list, "keydown", function (e) {
             var r = raRowOf(v, e.target);
             if (!r || e.altKey || e.metaKey || e.isComposing || v.obj.DevicesBoxIsEnabled !== true) return;
@@ -2007,8 +2016,6 @@
                     next = v.rows[e.key === "ArrowUp" ? i - 1 : i + 1] || null;
                     if (!next) return;
                     break;
-                case "Home": next = v.rows[0]; break;
-                case "End": next = v.rows[v.rows.length - 1]; break;
                 case " ":
                     e.preventDefault();
                     if (v.obj.DevicesSelectedIndex !== r.index) raPick(v, r.index);
@@ -2282,11 +2289,8 @@
     // 680 and with no X, its body still and each column scrolling by itself
     // (10-12 and 22).
     //
-    // Not ported: PageUp and PageDown in the formats' list, which WPF's
-    // ListBox moves by a page (wpf ListBox.cs 474-480), and the list's text
-    // search (wpf TextSearch.cs). A Scale, Min or Max that is no number
-    // keeps its text and leaves the field as it was, where WPF also draws
-    // the box's validation error.
+    // A Scale, Min or Max that is no number keeps its text and leaves the
+    // field as it was, where WPF also draws the box's validation error.
 
     // The dialog drawn now, or null.
     var tfShown = null;
@@ -2560,8 +2564,8 @@
     // The list's one stop for Tab (TabNavigation Once, wpf ListBox.cs 62):
     // the picked row, the first while none is picked.
     function tfStop(v) {
-        var at = v.obj.FormatListSelectedIndex;
-        v.rows.forEach(function (r, i) { r.tabIndex = (at >= 0 ? i === at : i === 0) ? 0 : -1; });
+        var stop = UI.listStop(v.rows, v.obj.FormatListSelectedIndex);
+        v.rows.forEach(function (r, i) { r.tabIndex = i === stop ? 0 : -1; });
     }
 
     // Picks the format at a place in the list, as a press or a key picks
@@ -2574,8 +2578,12 @@
 
     // The formats (75-88): PartList's rows, each read by its name and cut
     // short with an ellipsis, 4 apart, the picked one on the ember fill.
-    // A press picks a row, and the arrow keys, Home and End move the pick
-    // (wpf ListBox.cs 342-389).
+    // A press picks a row, and the arrow keys move the pick (wpf ListBox.cs
+    // 342-389). Home, End, Page Up, Page Down and the text search are the
+    // shared list's (controls/controls.js, listKeys). PartList has no scroll
+    // view of its own (App.xaml 998-1010), so a page is the whole list.
+    // TelemetryFormatEdit has no words of its own, so the search reads the
+    // name of its type on every row.
     function tfRows(v) {
         if (v.ls) v.ls.close();
         v.ls = new window.BoxPadKit.Source();
@@ -2614,14 +2622,21 @@
     }
 
     function tfListKeys(v) {
+        UI.listKeys(v.list, {
+            whole: true,
+            rows: function () { return v.rows; },
+            words: function () { return "PadForge.ViewModels.TelemetryFormatEdit"; },
+            go: function (i, e) {
+                if (e.ctrlKey) v.rows[i].focus({ preventScroll: true });
+                else tfPick(v, i);
+            }
+        });
         v.src.listen(v.list, "keydown", function (e) {
             if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
             var i = v.rows.indexOf(e.target), to = -1;
             if (i < 0) return;
             if (e.key === "ArrowDown") to = Math.min(i + 1, v.rows.length - 1);
             else if (e.key === "ArrowUp") to = Math.max(i - 1, 0);
-            else if (e.key === "Home") to = 0;
-            else if (e.key === "End") to = v.rows.length - 1;
             else return;
             e.preventDefault();
             tfPick(v, to);

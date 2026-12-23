@@ -766,8 +766,7 @@
     // the left button down (ListBoxItem.cs 241-274, ListBox.cs
     // NotifyListItemClicked and NotifyListItemMouseDragged). The arrows move
     // to the nearest tile that way and pick it, with Ctrl they move without
-    // picking, Home and End go to the first and the last tile, and Space
-    // picks the tile with the focus (ListBox.cs OnKeyDown, its cases at
+    // picking, and Space picks the tile with the focus (ListBox.cs OnKeyDown, its cases at
     // 342-391 and 424-438, FocusItem and MakeKeyboardSelection, 965-980 and
     // 898-913, and ItemsControl.cs NavigateByLineInternal 1919-2143). The
     // list is one Tab stop, the tile picked or moved to last (TabNavigation
@@ -850,6 +849,18 @@
             v.active = el.boxKey;
             tabStops(v);
         });
+        // Home, End, Page Up, Page Down and the text search are the shared
+        // list's (controls/controls.js, listKeys). The list has no scroll
+        // view (169-175), so Page Up and Page Down go to the first or the
+        // last line's tile over or under this one. The search reads the
+        // tile's SpokenName, its ToString (ThemeGallery.xaml.cs 87).
+        function tilesNow() { return v.order.map(function (k) { return v.els[k]; }); }
+        UI.listKeys(list, {
+            whole: true,
+            rows: tilesNow,
+            words: function (i) { return str(tilesNow()[i].boxTile.SpokenName); },
+            go: function (i, e) { moveTo(tilesNow()[i], e.ctrlKey); }
+        });
         m.src.listen(list, "keydown", function (e) {
             if (e.altKey || e.metaKey) return;
             var els = v.order.map(function (k) { return v.els[k]; });
@@ -859,10 +870,6 @@
             if (key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown") {
                 next = at ? nearest(els, at, key) : els[0];
                 if (!next) return;
-            } else if (key === "Home") {
-                next = els[0];
-            } else if (key === "End") {
-                next = els[els.length - 1];
             } else if (key === " " || key === "Spacebar") {
                 if (!at) return;
                 pick(at);

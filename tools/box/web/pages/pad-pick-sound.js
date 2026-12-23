@@ -245,125 +245,22 @@
         if (!ctrl) pick(v, row);
     }
 
-    // The last row whole in the list's view going down, or the first going
-    // up (GetFirstItemOnCurrentPage, ItemsControl.cs 2747-2853).
-    function edge(v, down) {
-        var view = v.list.getBoundingClientRect(), last = null;
-        for (var i = 0; i < v.rows.length; i++) {
-            var r = v.rows[i].node.getBoundingClientRect();
-            if (r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) continue;
-            if (!down) return v.rows[i];
-            last = v.rows[i];
-        }
-        return last;
-    }
-
-    // Page Up and Page Down (NavigateByPage, ItemsControl.cs 2193-2323).
-    function page(v, row, down) {
-        bring(row);
-        var to = edge(v, down);
-        if (to === row) {
-            var before = v.list.scrollTop;
-            v.list.scrollTop = before + (down ? v.list.clientHeight : -v.list.clientHeight);
-            if (v.list.scrollTop !== before) to = edge(v, down);
-        }
-        return to || row;
-    }
-
-    // TextSearch (wpf TextSearch.cs 179-256 and 367-490), which ListBox
-    // turns on (ListBox.cs 65) and ItemsControl runs on each character
-    // typed on a row (ItemsControl.cs 1640-1658), Space too while a search
-    // is held (ListBox.cs 410-422). The search starts at the last match
-    // while one is held, else at the first row, goes round the list once,
-    // and takes the first row whose words start with what was typed, in any
-    // case. A repeated character that matches nothing longer goes on to the
-    // next row that starts with what was typed before it. A match goes to
-    // its row as a key does, which picks it (NavigateToItem, ListBox.cs
-    // 898-932), and is held for twice the double-click time (692-701), 1 s
-    // at Windows' default. Backspace takes the last character back while a
-    // search is held (ItemsControl.cs 1665-1679, TextSearch.cs 262-283). A
-    // row's words for the search are its item's ToString, the Name
-    // (PickSoundDialog.xaml.cs 36, TextSearch.cs 563-600).
-    // String.Compare with ignoreCase in the current culture (TextSearch.cs
-    // 202), as the shared ComboBox reads a repeated character
-    // (controls/controls.js).
-    var anyCase = new Intl.Collator(undefined, { sensitivity: "accent" });
-
-    function searchReset(s) {
-        global.clearTimeout(s.timer);
-        s.held = false;
-        s.prefix = "";
-        s.chars = [];
-        s.at = -1;
-    }
-    function searchHold(s) {
-        global.clearTimeout(s.timer);
-        s.timer = global.setTimeout(function () { searchReset(s); }, 1000);
-    }
-    function searchFor(v, ch) {
-        var s = v.search, rows = v.rows, count = rows.length, starts = UI && UI.prefixLength;
-        if (!starts || !count) return;
-        var start = s.held ? s.at : 0;
-        var prior = s.chars[s.chars.length - 1];
-        var repeated = prior !== undefined && anyCase.compare(prior, ch) === 0;
-        var prefix = s.prefix, next = prefix + ch, found = -1, fallback = -1, first = true;
-        for (var i = start; i < count; ) {
-            var words = str(rows[i].item.Name);
-            if (starts(words, next) >= 0) {
-                found = i;
-                break;
-            }
-            // The fallback skips the row the search starts at.
-            if (repeated) {
-                if (!first && prefix !== "") {
-                    if (fallback < 0 && starts(words, prefix) >= 0) fallback = i;
-                } else {
-                    first = false;
-                }
-            }
-            if (++i >= count) i = 0;
-            if (i === start) break;
-        }
-        var used = found >= 0;
-        if (!used) found = fallback;
-        if (found >= 0) {
-            if (!s.held || found !== start) {
-                go(v, rows[found], false);
-                s.at = found;
-            }
-            if (used) {
-                s.prefix = next;
-                s.chars.push(ch);
-            }
-            s.held = true;
-        }
-        if (s.held) searchHold(s);
-    }
-
     // SoundList's keys on a row (OnKeyDown, ListBox.cs 300-480), as Copy
     // From's list takes them (pages/profiles.js, cfKeys): Up and Down a
-    // row, Home and End the ends, Page Up and Page Down a page, Space picks
-    // the row with the focus, and Control moves the focus alone. A key on
-    // a row's Play is the button's.
+    // row, Space picks the row with the focus, and Control moves the focus
+    // alone. Home, End, Page Up, Page Down and the text search are the
+    // shared list's (controls/controls.js, listKeys). A row's words for the
+    // search are its item's ToString, the Name (PickSoundDialog.xaml.cs 36,
+    // TextSearch.cs 563-600). A key on a row's Play is the button's.
     function keys(v) {
-        v.search = { held: false, prefix: "", chars: [], at: -1, timer: 0 };
+        UI.listKeys(v.list, {
+            rows: function () { return v.rows.map(function (r) { return r.node; }); },
+            words: function (i) { return str(v.rows[i].item.Name); },
+            go: function (i, e) { go(v, v.rows[i], e.ctrlKey); }
+        });
         v.list.addEventListener("keydown", function (e) {
             var row = rowOf(v, e.target);
             if (!row || e.target !== row.node || e.altKey || e.metaKey || e.isComposing) return;
-            var s = v.search;
-            if (e.key === "Backspace") {
-                if (s.held && s.chars.length) {
-                    var last = s.chars.pop();
-                    s.prefix = s.prefix.substring(0, s.prefix.length - last.length);
-                    searchHold(s);
-                }
-                return;
-            }
-            if (!e.ctrlKey && Array.from(e.key).length === 1 && (e.key !== " " || s.prefix !== "")) {
-                e.preventDefault();
-                searchFor(v, e.key);
-                return;
-            }
             var rows = v.rows, i = rows.indexOf(row), next = null;
             switch (e.key) {
                 case "ArrowUp":
@@ -372,10 +269,6 @@
                     next = rows[e.key === "ArrowUp" ? i - 1 : i + 1] || null;
                     if (!next) return;
                     break;
-                case "Home": next = rows[0]; break;
-                case "End": next = rows[rows.length - 1]; break;
-                case "PageUp": next = page(v, row, false); break;
-                case "PageDown": next = page(v, row, true); break;
                 case " ":
                     e.preventDefault();
                     pick(v, e.ctrlKey && v.sel === row.index ? null : row);
@@ -511,7 +404,6 @@
         var v = shown;
         if (!v) return;
         shown = null;
-        if (v.search) searchReset(v.search);
         if (v.list.boxBar && v.list.boxBar.stop) v.list.boxBar.stop();
         global.BoxDialogWindow.unmount(v, restore);
     }
