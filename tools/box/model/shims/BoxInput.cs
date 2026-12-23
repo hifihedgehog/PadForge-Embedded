@@ -113,18 +113,26 @@ namespace BoxModel
         [DllImport("user32.dll")]
         private static extern uint MapVirtualKeyExW(uint code, uint type, IntPtr layout);
 
-        /// <summary>A character that takes the fewest presses first, and of
-        /// those the one with the fewest modifiers.</summary>
+        /// <summary>The keys that type a character with the fewest presses,
+        /// and of those the ones with the fewest modifiers. Of two keys that
+        /// are equal in both, the letter's is taken: ten of the layouts have
+        /// the euro sign on 5 as well as on E, and Linux has a half sign on
+        /// that 5 for some of them, Italian and Danish among them
+        /// (xkeyboard-config, symbols/latin 10 and 69).</summary>
         private static Dictionary<char, Press[]> Build(IntPtr layout, bool caps)
         {
             var found = new Dictionary<char, Press[]>();
             var accents = new List<(char Accent, Press Press)>();
             var presses = new List<Press>();
             var text = new char[4];
-            for (int level = 0; level < 4; level++)
+            // The four levels, the letters of each and then its other keys.
+            for (int pass = 0; pass < 8; pass++)
                 for (uint scan = 1; scan < 0x80; scan++)
                 {
+                    int level = pass >> 1;
                     uint vk = MapVirtualKeyExW(scan, ScanToKey, layout);
+                    bool letter = vk is >= 'A' and <= 'Z';
+                    if (letter != ((pass & 1) == 0)) continue;
                     // The key PadForge sends for this code has to be this one.
                     // The number pad's have codes of their own (0x47 to 0x53)
                     // and type digits only while Num Lock is on.

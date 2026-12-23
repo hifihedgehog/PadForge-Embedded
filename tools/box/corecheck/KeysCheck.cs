@@ -394,6 +394,8 @@ static class KeysCheck
                 "[LeftShift+20] [] [LeftShift+1F] [] [LeftShift+34] [] [31] [] [64] []"),
             ("04190419", "Russian", "\u0434\u0430.", false,
                 "[0F] [] [09] [] [38] []"),
+            ("04100410", "Italian", "5\u20AC", false,
+                "[22] [] [RightAlt+08] []"),
             ("08070807", "Swiss German", "\u00DC", false,
                 "[30] [] [LeftShift+18] []"),
             ("08070807", "Swiss German", "\u00DC", true,
