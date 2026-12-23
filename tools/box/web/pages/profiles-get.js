@@ -15,10 +15,8 @@
 // browser's window, and a change of tab that changes the size centers the
 // window again (ApplySize, 147-168).
 //
-// Left out: the controller preview over What Comes Across' rows
-// (CommunityConfigsPanel.xaml 637-643, WorkshopControllerPreview), which
-// the box does not send. The window's resize by its edges (ResizeMode, 9)
-// is left out, as the page's other dialogs keep their size.
+// Left out: the window's resize by its edges (ResizeMode, 9), as the
+// page's other dialogs keep their size.
 (function (global) {
     "use strict";
 
@@ -731,10 +729,129 @@
         return group;
     }
 
+    // The controller preview (WorkshopControllerPreview): the pad a config
+    // was made for, its bound controls lit in the callout tone, and beside it
+    // what each of them does. The box's Render picks the body, the lit
+    // controls and the words (ControllerPreviewPicture), and this draws them
+    // and places the words by the frame's size (LayoutCallouts).
+    //
+    // The sizes are PadForge's: the words at 12, a line every 16 where the
+    // frame has the room, a leader's level run of 14 and its tick of 5, the
+    // art's margins of 150, 4, 150 and 8, and the lit art's glow, a
+    // DropShadowEffect with BlurRadius 26, whose deviation is a third of it.
+    var CALLOUT_FONT = 12, CALLOUT_PITCH = 16, LEADER_RUN = 14, TICK = 5;
+    var ART_SIDE = 150, ART_TOP = 4, ART_FOOT = 8;
+    // PadForge's window is 900 wide at the least, where the pad is still
+    // about 66 wide between its margins. The page's can be narrower. The pad
+    // keeps that width there, and the words get what is left.
+    var ART_LEAST = 66;
+    var pictures = 0;
+
+    function svgNode(tag, attrs, parent) {
+        var e = document.createElementNS(NS, tag);
+        for (var k in attrs) e.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(e);
+        return e;
+    }
+
+    // The body and the lit controls in the art's own units. A lit control's
+    // art is the mask over a fill of the callout tone (LoadTinted). The glow
+    // goes round the masked shape, so it is on a group of its own. The
+    // leaders' runs over the pad lie between the two.
+    function previewArt(pic, id, defs, body, lit) {
+        function place(o) { return { x: o.x, y: o.y, width: o.w, height: o.h }; }
+        function image(href, at, parent) {
+            svgNode("image", Object.assign({ href: "/img/" + href, preserveAspectRatio: "none" }, at), parent);
+        }
+        image(pic.Image, place({ x: 0, y: 0, w: pic.Width, h: pic.Height }), body);
+        list(pic.Callouts).forEach(function (c, i) {
+            if (!c || !str(c.Image)) return;
+            var at = place({ x: c.X, y: c.Y, w: c.Width, h: c.Height });
+            var mask = svgNode("mask", Object.assign({ id: id + "-" + i, maskUnits: "userSpaceOnUse" }, at), defs);
+            mask.style.maskType = "alpha";
+            image(c.Image, at, mask);
+            svgNode("rect", Object.assign({ mask: "url(#" + id + "-" + i + ")" }, at), svgNode("g", { "class": "gp-lit" }, lit));
+        });
+    }
+
+    // LayoutCallouts: each callout goes on the side its control is nearest,
+    // level with it, and walks down to clear the one above. A column too long
+    // for the frame is pulled up to end inside it, its lines closer, down to
+    // the words' own size.
+    function layoutCallouts(pic, pad, scale, width, height, lines, over, words) {
+        [true, false].forEach(function (left) {
+            var side = list(pic.Callouts).filter(Boolean).map(function (c) {
+                return { text: str(c.Text), left: pad.x + c.X * scale, right: pad.x + (c.X + c.Width) * scale, middle: pad.y + (c.Y + c.Height / 2) * scale };
+            }).filter(function (p) {
+                return ((p.left + p.right) / 2 < pad.x + pad.w / 2) === left;
+            }).sort(function (a, b) { return a.middle - b.middle; });
+            if (!side.length) return;
+            var pitch = Math.max(CALLOUT_FONT, Math.min(CALLOUT_PITCH, height / side.length)), half = pitch / 2, rows = [], i;
+            for (i = 0; i < side.length; i++) rows[i] = Math.max(side[i].middle, i === 0 ? half : rows[i - 1] + pitch);
+            for (i = side.length - 1; i >= 0; i--) rows[i] = Math.max(half, Math.min(rows[i], i === side.length - 1 ? height - half : rows[i + 1] - pitch));
+            var edge = left ? pad.x : pad.x + pad.w, room = (left ? edge : width - edge) - LEADER_RUN;
+            if (room <= 0) return;
+            side.forEach(function (p, n) {
+                var text = el("span", "gp-callout", p.text, words);
+                text.style.maxWidth = room + "px";
+                text.style.top = rows[n] + "px";
+                if (left) text.style.right = width - edge + LEADER_RUN + "px";
+                else text.style.left = edge + LEADER_RUN + "px";
+                var end = left ? p.left : p.right;
+                svgNode("line", { "class": "gp-leader", x1: left ? edge - LEADER_RUN + 4 : edge + LEADER_RUN - 4, y1: rows[n], x2: edge, y2: rows[n] }, over);
+                svgNode("line", { "class": "gp-leader", x1: edge, y1: rows[n], x2: end, y2: p.middle }, lines);
+                svgNode("circle", { "class": "gp-tick", cx: end, cy: p.middle, r: TICK / 2 }, over);
+            });
+        });
+    }
+
+    // ControllerPreviewFrame: 200 tall, corners 8, 8 in, the card's fill
+    // inside the soft steel line, shown while the preview has a control to
+    // light. The drawing says nothing to a screen reader (DecorativeImage),
+    // which reads its words, and it does not mirror in a language read from
+    // the right (FlowDirection, LeftToRight).
+    function preview(v, panel, parent) {
+        var frame = el("div", "gp-preview", null, parent);
+        var stage = el("div", "gp-preview-stage", null, frame);
+        var svg = svgNode("svg", { "class": "gp-preview-art", "aria-hidden": "true", focusable: "false" }, stage);
+        var defs = svgNode("defs", {}, svg), body = svgNode("g", { "class": "gp-preview-body" }, svg);
+        var lines = svgNode("g", {}, svg), lit = svgNode("g", {}, svg), over = svgNode("g", {}, svg);
+        var words = el("div", null, null, stage), id = "gp-preview-" + (++pictures), pic = null;
+        function place() {
+            lines.textContent = over.textContent = words.textContent = "";
+            var width = stage.clientWidth, height = stage.clientHeight;
+            if (!pic || !width || !height) return;
+            var margin = Math.max(0, Math.min(ART_SIDE, (width - ART_LEAST) / 2));
+            var w = width - 2 * margin, tall = height - ART_TOP - ART_FOOT;
+            var scale = Math.min(1, w / pic.Width, tall / pic.Height);
+            if (!(scale > 0)) return;
+            var pad = { w: pic.Width * scale, h: pic.Height * scale };
+            pad.x = margin + (w - pad.w) / 2;
+            pad.y = ART_TOP + (tall - pad.h) / 2;
+            var at = "translate(" + pad.x + " " + pad.y + ") scale(" + scale + ")";
+            body.setAttribute("transform", at);
+            lit.setAttribute("transform", at);
+            layoutCallouts(pic, pad, scale, width, height, lines, over, words);
+        }
+        function sync() {
+            pic = known(panel.ControllerPreviewPicture);
+            frame.hidden = !pic;
+            defs.textContent = body.textContent = lit.textContent = "";
+            if (pic) previewArt(pic, id, defs, body, lit);
+            place();
+        }
+        sync();
+        v.src.watch(panel, "ControllerPreviewPicture", sync);
+        // A new size of the frame lays it out again, and the pane's first
+        // showing gives it its first size. The watch ends with the frame.
+        if (global.ResizeObserver) new ResizeObserver(place).observe(stage);
+    }
+
     // What Comes Across (556-729): the head with Becomes and the game
     // look's switch and its line, which a screen reader hears, the layers,
     // and one fill: the counts and each binding, the idle line, the
-    // reading, a config with no file to download, or the fault.
+    // reading, a config with no file to download, or the fault. The
+    // controller preview stands over the counts.
     function across(v, panel, parent) {
         var src = v.src, Kit = global.BoxPadKit;
         var pane = el("div", "gp-across", null, parent);
@@ -754,6 +871,7 @@
         var room = el("div", "gp-room", null, pane);
         var result = el("div", "gp-list gp-result", null, room);
         result.setAttribute("data-ui", "ScrollViewer");
+        preview(v, panel, result);
         var stats = el("div", "gp-stats", null, result);
         [["StatCleanNumText", W.Workshop_StatClean], ["StatPartialNumText", W.Workshop_StatPartial], ["StatSkippedNumText", W.Workshop_StatSkipped]].forEach(function (s) {
             var card = el("div", "gp-stat", null, stats);

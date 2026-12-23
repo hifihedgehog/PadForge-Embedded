@@ -9,8 +9,9 @@
 //
 // The Community tab's search, its games and configs, their chips and the
 // pane of what a config becomes run on the panel's own lines, which ask
-// Steam as PadForge does. The controller preview over the pane's rows
-// (WorkshopControllerPreview) is not sent.
+// Steam as PadForge does. The controller preview over the pane's rows runs
+// its own lines too (lines.json WorkshopControllerPreview.Values.cs), and
+// the page draws what they decided.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -375,7 +376,7 @@ namespace PadForge.Views
             "GameLookSwitchIsChecked", "GameLookStatusVisible", "GameLookStatusText", "LayersRowVisible", "PresetChips",
             "ManifestResultPanelVisible", "StatCleanNumText", "StatPartialNumText", "StatSkippedNumText", "ManifestRows",
             "ManifestIdlePanelVisible", "ManifestLoadingPanelVisible", "ManifestLegacyPanelVisible",
-            "ManifestErrorPanelVisible", "ManifestErrorBodyText",
+            "ManifestErrorPanelVisible", "ManifestErrorBodyText", "ControllerPreviewPicture",
         };
 
         // The lists tell the page of their own changes.
@@ -480,6 +481,11 @@ namespace PadForge.Views
         public bool ManifestLegacyPanelVisible => PageHeard.Shows(ManifestLegacyPanel);
         public bool ManifestErrorPanelVisible => PageHeard.Shows(ManifestErrorPanel);
         public string ManifestErrorBodyText => ManifestErrorBody.Text;
+
+        /// <summary>The controller preview over the pane's rows, or null
+        /// while it is collapsed, which its frame follows. Each Render makes a
+        /// picture anew, so the page hears of each.</summary>
+        public WorkshopPreviewPicture ControllerPreviewPicture => ControllerPreview.Picture;
 
         /// <summary>The game look's switch, whose Checked and Unchecked run
         /// GameLookSwitch_Changed.</summary>
@@ -587,5 +593,48 @@ namespace PadForge.Views
             if (!PageHeard.Shows(this) || !PageHeard.Shows(ColdPanel)) return;
             EnableCommunityConfigs_Click(EnableCommunityConfigsButton, new RoutedEventArgs());
         }
+    }
+
+    /// <summary>The picture of the controller a config was made for, as
+    /// WorkshopControllerPreview.Render draws it: the body's size and art, and
+    /// each control that is lit, in the order the pad draws them. The page
+    /// reads it and never sets it.</summary>
+    public sealed class WorkshopPreviewPicture
+    {
+        internal WorkshopPreviewPicture(int width, int height, string image, IReadOnlyList<WorkshopPreviewCallout> callouts)
+        {
+            Width = width;
+            Height = height;
+            Image = image;
+            Callouts = callouts;
+        }
+
+        public int Width { get; }
+        public int Height { get; }
+        public string Image { get; }
+        public IReadOnlyList<WorkshopPreviewCallout> Callouts { get; }
+    }
+
+    /// <summary>One lit control: its art, its place on the body in the body's
+    /// own units, and what the config makes of it. A control the layout gives
+    /// no art has its words alone.</summary>
+    public sealed class WorkshopPreviewCallout
+    {
+        internal WorkshopPreviewCallout(Models2D.OverlayElement element, string folder, string text)
+        {
+            Image = string.IsNullOrEmpty(element.ImageFile) ? null : "2DModels/" + folder + "/" + element.ImageFile;
+            X = element.X;
+            Y = element.Y;
+            Width = element.Width;
+            Height = element.Height;
+            Text = text;
+        }
+
+        public string Image { get; }
+        public double X { get; }
+        public double Y { get; }
+        public double Width { get; }
+        public double Height { get; }
+        public string Text { get; }
     }
 }

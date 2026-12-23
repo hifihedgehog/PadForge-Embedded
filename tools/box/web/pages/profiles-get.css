@@ -176,7 +176,19 @@
 .gp-dialog .gp-layers > .gp-group-words { margin-top: 4px; }
 .gp-dialog .gp-across > .gp-room { margin-top: 12px; }
 .gp-dialog .gp-result[data-ui-bar] { padding-inline-end: 16px; }
-.gp-dialog .gp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+/* The controller preview (ControllerPreviewFrame and
+   WorkshopControllerPreview): the frame, the pad at half strength, the lit
+   controls in the callout tone with their glow, in the art's own units, the
+   leaders, which are the same gray in every theme, and the words. */
+.gp-dialog .gp-preview { box-sizing: border-box; height: 200px; padding: 8px; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 8px; background: var(--CardBackgroundFillColorDefaultBrush); direction: ltr; }
+.gp-dialog .gp-preview-stage { position: relative; height: 100%; overflow: hidden; }
+.gp-dialog .gp-preview-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.gp-dialog .gp-preview-body { opacity: 0.5; }
+.gp-dialog .gp-lit { fill: var(--EmberCalloutColor); filter: drop-shadow(0 0 8.67px color-mix(in srgb, var(--EmberCalloutColor) 80%, transparent)); }
+.gp-dialog .gp-leader { stroke: #6E7A88; stroke-width: 1; }
+.gp-dialog .gp-tick { fill: var(--EmberCalloutColor); }
+.gp-dialog .gp-callout { position: absolute; overflow: hidden; transform: translateY(-50%); color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.gp-dialog .gp-stats { margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .gp-dialog .gp-stat { box-sizing: border-box; min-width: 0; padding: 8px 12px; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 8px; background: var(--SteelBandBrush); }
 .gp-dialog .gp-stat-num { color: var(--TextFillColorPrimaryBrush); font-family: var(--DisplayFontFamily); font-size: 18px; font-variant-numeric: tabular-nums; }
 .gp-dialog .gp-stat-words { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }

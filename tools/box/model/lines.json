@@ -7476,7 +7476,7 @@
         "last": 14
       },
       {
-        "text": "        // 15-56, over the box's files. WPF keeps the art in the program's\n        // resource table. The box keeps it in the folder beside its page,\n        // under img/ by its path, where Application.GetResourceStream finds\n        // it (shims/WpfShims.cs). PadForge holds each decoded picture for the\n        // views that draw it. On the box LiveArt reads them, once for each\n        // picture StagePictures keeps, and copies what it takes at the card's\n        // size (LiveArt.cs, Sized). The other reader is the Community panel's\n        // preview (WorkshopControllerPreview.xaml.cs), whose canvases nothing\n        // on the box shows. The whole set is about 300 MB decoded, so a\n        // picture stays here only while something else holds it.\n        // A path that names no file gives null, as WPF's table does (51), and\n        // so does a box whose picture library did not load.\n        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.WeakReference<BitmapImage>> s_cache\n            = new(System.StringComparer.OrdinalIgnoreCase);\n\n        internal static BitmapImage Load(string resourcePath)\n        {\n            if (resourcePath == null) return null;\n            if (s_cache.TryGetValue(resourcePath, out var cached) && cached.TryGetTarget(out var held)) return held;\n            var loaded = LoadUncached(resourcePath);\n            if (loaded != null) s_cache[resourcePath] = new System.WeakReference<BitmapImage>(loaded);\n            return loaded;\n        }\n\n        private static BitmapImage LoadUncached(string resourcePath)\n        {\n            if (!BoxModel.BoxPictures.Ready) return null;\n            using var stream = System.Windows.Application.GetResourceStream(\n                new System.Uri(resourcePath, System.UriKind.Relative))?.Stream;\n            return stream != null ? FromStream(stream) : null;\n        }\n"
+        "text": "        // 15-56, over the box's files. WPF keeps the art in the program's\n        // resource table. The box keeps it in the folder beside its page,\n        // under img/ by its path, where Application.GetResourceStream finds\n        // it (shims/WpfShims.cs). PadForge holds each decoded picture for the\n        // views that draw it. On the box LiveArt reads them, once for each\n        // picture StagePictures keeps, and copies what it takes at the card's\n        // size (LiveArt.cs, Sized). The whole set is about 300 MB decoded, so a\n        // picture stays here only while something else holds it.\n        // A path that names no file gives null, as WPF's table does (51), and\n        // so does a box whose picture library did not load.\n        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.WeakReference<BitmapImage>> s_cache\n            = new(System.StringComparer.OrdinalIgnoreCase);\n\n        internal static BitmapImage Load(string resourcePath)\n        {\n            if (resourcePath == null) return null;\n            if (s_cache.TryGetValue(resourcePath, out var cached) && cached.TryGetTarget(out var held)) return held;\n            var loaded = LoadUncached(resourcePath);\n            if (loaded != null) s_cache[resourcePath] = new System.WeakReference<BitmapImage>(loaded);\n            return loaded;\n        }\n\n        private static BitmapImage LoadUncached(string resourcePath)\n        {\n            if (!BoxModel.BoxPictures.Ready) return null;\n            using var stream = System.Windows.Application.GetResourceStream(\n                new System.Uri(resourcePath, System.UriKind.Relative))?.Stream;\n            return stream != null ? FromStream(stream) : null;\n        }\n"
       },
       {
         "first": 57,
@@ -8047,18 +8047,72 @@
         "last": 30
       },
       {
-        "text": "        // The box's preview: PadForge's lines, with the box's\n        // InitializeComponent for what WorkshopControllerPreview.xaml gives\n        // them. Nothing on the box shows the canvases these lines fill.\n        internal System.Windows.Controls.Viewbox ArtBox;\n        internal System.Windows.Controls.Canvas ModelCanvas;\n        internal System.Windows.Controls.Canvas CalloutCanvas;\n\n        /// <summary>WorkshopControllerPreview.xaml as WPF loads it: its\n        /// three named parts.</summary>\n        public void InitializeComponent()\n        {\n            ArtBox = new System.Windows.Controls.Viewbox { Name = \"ArtBox\" };\n            ModelCanvas = new System.Windows.Controls.Canvas { Name = \"ModelCanvas\" };\n            CalloutCanvas = new System.Windows.Controls.Canvas { Name = \"CalloutCanvas\" };\n        }\n"
+        "text": "        // The box's preview: PadForge's lines that decide which body is\n        // drawn, which of its controls are lit, what each callout says and\n        // when no picture shows. Render's lines that put the art on WPF's\n        // canvases, and LayoutCallouts, which places the words by their\n        // drawn sizes, run on the page (web/pages/profiles-get.js), which\n        // draws the picture from Picture below.\n\n        /// <summary>What the last Render drew, or null for a config with no\n        /// control to light, whose preview collapses.</summary>\n        internal WorkshopPreviewPicture Picture { get; private set; }\n\n"
       },
       {
-        "first": 31,
+        "first": 52,
+        "last": 55
+      },
+      {
+        "first": 69,
+        "last": 75
+      },
+      {
+        "first": 78,
+        "last": 87
+      },
+      {
+        "text": "\n"
+      },
+      {
+        "first": 99,
+        "last": 110
+      },
+      {
+        "text": "            }\n\n"
+      },
+      {
+        "first": 117,
+        "last": 118
+      },
+      {
+        "text": "            Picture = hits.Count == 0 ? null : new WorkshopPreviewPicture(bodyW, bodyH, basePath, _callouts\n                .Select(c => new WorkshopPreviewCallout(c.Element, folder, c.Text)).ToList());\n        }\n\n"
+      },
+      {
+        "first": 284,
         "last": 367
       }
     ],
     "check": {
       "29": "public partial class WorkshopControllerPreview : UserControl",
       "30": "{",
-      "60": "public WorkshopControllerPreview()",
+      "35": "private const double CalloutFont = 12;",
+      "37": "private const double CalloutPitch = 16;",
+      "39": "private const double LeaderRun = 14;",
+      "40": "private const double TickSize = 5;",
+      "43": "private static readonly Brush Leader = Frozen(0x6E, 0x7A, 0x88);",
+      "54": "private readonly List<(OverlayElement Element, string Text)> _callouts = new();",
+      "72": "public readonly record struct Callout(string ArtAnchor, string Label);",
       "74": "public void Render(string controllerTag, IEnumerable<Callout> callouts)",
+      "76": "ModelCanvas.Children.Clear();",
+      "77": "_leadersOnPad.Clear();",
+      "78": "_callouts.Clear();",
+      "87": "FoldTouchpadAnchors(wanted, overlays);",
+      "88": "ModelCanvas.Width = bodyW;",
+      "94": "body.Opacity = 0.5;",
+      "99": "// Elements that actually have a binding, ordered top-down so the",
+      "110": "_callouts.Add((ov, wanted[ov.TargetName]));",
+      "111": "var lit = LoadTinted($\"2DModels/{folder}/{ov.ImageFile}\", ov.X, ov.Y, ov.Width, ov.Height);",
+      "115": "}",
+      "118": "Visibility = hits.Count == 0 ? Visibility.Collapsed : Visibility.Visible;",
+      "121": "LayoutCallouts();",
+      "123": "}",
+      "165": "double pitch = Math.Max(CalloutFont, Math.Min(CalloutPitch, height / side.Count));",
+      "169": "rows[i] = Math.Max(side[i].At.Top + side[i].At.Height / 2, i == 0 ? half : rows[i - 1] + pitch);",
+      "171": "rows[i] = Math.Max(half, Math.Min(rows[i], i == side.Count - 1 ? height - half : rows[i + 1] - pitch));",
+      "262": "BlurRadius = 26,",
+      "264": "Opacity = 0.8,",
+      "284": "/// <summary>Steam names touchpads by index, so a source resolves to",
       "367": "}"
     },
     "prefix": "",
