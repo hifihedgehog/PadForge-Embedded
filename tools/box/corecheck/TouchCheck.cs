@@ -34,6 +34,7 @@ static class TouchCheck
         TheDesk();
         TheWindows();
         TheSurface();
+        TheArrange();
         ThePages();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
@@ -498,6 +499,101 @@ static class TouchCheck
         Pump();
         Is("hidden, it is gone", layer.Look(over, 0) && layer.Place.Empty && !window.IsVisible && !target.Takes(300, 220));
         PadForge.Views.TouchpadOverlay.Panel(false);
+    }
+
+    // ----- Arrange, which the page draws -------------------------------------
+
+    static void TheArrange()
+    {
+        TouchWindows.Display = new ScreenRect(0, 0, 1920, 1080);
+        var page = new PadForge.ViewModels.DashboardViewModel();
+        PadForge.Views.TouchControllerArrangeWindow.Dashboard = page;
+        var host = new TouchControllerArrangeHost();
+        var ended = new List<TouchControllerPad>();
+        PadForge.Views.TouchControllerArrangeWindow Open(TouchControllerPad pad)
+        {
+            host.Arrange(new TouchControllerArrangeRequest(pad, TouchControllerService.DisplayOf(""), null), ended.Add);
+            return page.TouchControllerArrange;
+        }
+        var window = Open(Starter(TouchControllerStarter.FullGamepad));
+        Is("it opens at the display's size", FormattableString.Invariant($"{window?.ScreenWidth:0}x{window?.ScreenHeight:0}, {window?.Controls.Count} controls"),
+            $"1920x1080, {Starter(TouchControllerStarter.FullGamepad).Controls.Count} controls");
+        if (window == null) return;
+        Is("each with its picture", window.Controls.All(c => c.Picture is { IsFrozen: true } && c.Width == c.Picture.PixelWidth && c.Height == c.Picture.PixelHeight));
+        Is("Add's list", string.Join(" ", window.AddList.Select(e => e.Entries.Count == 0 ? e.Kind : e.Entries.Count.ToString())), "18 2 2 dpad touch");
+        Is("nothing is picked", window.PickedKind == null && window.FirstChoice == null && !window.CanRemove && window.NoticeLine == null);
+
+        // The control A, held in its middle.
+        int a = Enumerable.Range(0, window.Session.Count).First(i => window.Session.Pad.Controls[i] is { Kind: TouchControllerControlKinds.Button, Code: 0 });
+        var control = window.Controls[a];
+        var told = new List<string>();
+        control.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        int others = 0;
+        foreach (var c in window.Controls.Where(c => c != control)) c.PropertyChanged += (_, _) => others++;
+        var box = window.Session.RectOf(a);
+        var middle = new System.Windows.Point(box.X + box.W / 2, box.Y + box.H / 2);
+        System.Windows.Point By(double x, double y) => new(middle.X + x, middle.Y + y);
+        window.Press(1, middle, false, 0.5);
+        Is("a click picks it", $"{window.PickedKind} first {window.FirstChoice} remove {window.CanRemove}", "button first True remove True");
+        told.Clear();
+        window.PointerMove(PadForge.Views.TouchControllerArrangeWindow.MousePointer, By(7, 0));
+        Is("a mouse at half size has 8 pixels for a click", window.Session.RectOf(a) == box && told.Count == 0);
+        window.PointerMove(PadForge.Views.TouchControllerArrangeWindow.MousePointer, By(-300, -200));
+        window.PointerMove(PadForge.Views.TouchControllerArrangeWindow.MousePointer, By(-310, -190));
+        Is("a drag sends its place alone", string.Join(" ", told.Distinct().Order()) + $", others {others}", "Left Top, others 0");
+        window.PointerUp(PadForge.Views.TouchControllerArrangeWindow.MousePointer);
+        var now = window.Session.RectOf(a);
+        Is("on the grid, near the pointer", Math.Abs(now.X - box.X + 310) <= window.GridStep && Math.Abs(now.Y - box.Y + 190) <= window.GridStep);
+        window.SetGrid(false);
+        Is("the grid goes", !window.GridOn && !window.Session.Grid);
+        window.PressKey(System.Windows.Input.Key.Right, false);
+        Is("an arrow moves it", window.Session.RectOf(a).X > now.X);
+        told.Clear();
+        window.Choose(false);
+        Is("Pill", window.FirstChoice == false && window.Session.PickedControl.Choices.Shape == TouchControllerControl.ShapePill && told.Contains("Picture"));
+        window.TypeLabel(new string('W', 99));
+        Is("a label keeps to its length", window.PickedLabel.Length, TouchControllerArrangeSession.LabelMost);
+        int count = window.Controls.Count;
+        window.Add(TouchControllerControlKinds.Button, 11);
+        Is("Add puts one in, picked", window.Controls.Count == count + 1 && window.Session.Picked == count);
+        window.Add(TouchControllerControlKinds.Button, 16);
+        window.Add("window", 0);
+        Is("and nothing its list has not", window.Controls.Count, count + 1);
+        window.Remove();
+        Is("Remove takes it", window.Controls.Count, count);
+        window.TypeName("Mine");
+
+        // Another display while it is open.
+        TouchWindows.Display = new ScreenRect(0, 0, 1280, 720);
+        PadForge.Views.TouchControllerArrangeWindow.DisplayChanged();
+        Is("it follows the display", window.ScreenWidth == 1280 && window.Controls[0].Left < 1280);
+        TouchWindows.Display = new ScreenRect(0, 0, 1920, 1080);
+        PadForge.Views.TouchControllerArrangeWindow.DisplayChanged();
+
+        window.Done();
+        var saved = ended.SingleOrDefault();
+        Is("Done keeps the pad", saved?.Name == "Mine" && TouchControllerPads.Find(saved.Id) != null && page.TouchControllerArrange == null && !host.IsArranging);
+        if (saved == null) return;
+
+        // The kept pad opened again, and left.
+        window = Open(saved);
+        window.PressKey(System.Windows.Input.Key.PageDown, false);
+        window.Remove();
+        long from = Environment.TickCount64;
+        window.Shown(from);
+        window.Look(from + PadForge.Views.TouchControllerArrangeWindow.UnseenMs - 1);
+        Is("a page that is loaded again finds it", ReferenceEquals(page.TouchControllerArrange, window));
+        window.Look(from + PadForge.Views.TouchControllerArrangeWindow.UnseenMs);
+        Is("one that nobody sees ends as a Cancel", ended.Count == 2 && ended[1] == null && page.TouchControllerArrange == null
+            && TouchControllerPads.Find(saved.Id).Controls.Count == saved.Controls.Count);
+        window = Open(saved);
+        while (window.Session.Count > 0) { window.PressKey(System.Windows.Input.Key.PageDown, false); window.Remove(); }
+        window.Done();
+        Is("an empty pad is not kept", window.NoticeLine == PadForge.Resources.Strings.Strings.Instance.TouchController_Arrange_NeedsControl && host.IsArranging);
+        window.Cancel();
+        Is("Cancel closes it", ended.Count == 3 && ended[2] == null && page.TouchControllerArrange == null);
+        TouchControllerPads.Delete(saved.Id);
+        PadForge.Views.TouchControllerArrangeWindow.Dashboard = null;
     }
 
     static int Find(PadScene scene, string kind, int code) => Enumerable.Range(0, scene.Count).First(i => scene.Control(i).Kind == kind && scene.Control(i).Code == code);

@@ -11847,5 +11847,154 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "TouchControllerArrangeWindow.xaml.cs",
+    "source": "PadForge.App/Views/TouchControllerArrangeWindow.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 50
+      },
+      {
+        "text": "        // 51-86: Windows' messages, SetWindowPos and Windows' drag distance. The\n        // page draws the window and says how far its mouse goes before a click\n        // is a drag (ArrangeOnPage.cs)."
+      },
+      {
+        "first": 87,
+        "last": 117
+      },
+      {
+        "text": "        // 118-124: the panel's own drag. On the page the tools stand above the\n        // pad and cover nothing of it."
+      },
+      {
+        "first": 125,
+        "last": 137
+      },
+      {
+        "text": "            // 138-141: the looks of a dialog's buttons are the page's."
+      },
+      {
+        "first": 142,
+        "last": 149
+      },
+      {
+        "text": "            // 150: the page takes the keys as it draws the window."
+      },
+      {
+        "first": 151,
+        "last": 159
+      },
+      {
+        "text": "            // 160-163: the panel's place, the window's keys and its scale are\n            // the page's."
+      },
+      {
+        "first": 164,
+        "last": 183
+      },
+      {
+        "text": "        // 184-250: the window's place on Windows' desktop."
+      },
+      {
+        "first": 251,
+        "last": 259
+      },
+      {
+        "first": 261,
+        "last": 262
+      },
+      {
+        "first": 264,
+        "last": 265
+      },
+      {
+        "text": "        // 266-323: the panel's place."
+      },
+      {
+        "first": 324,
+        "last": 342
+      },
+      {
+        "first": 344,
+        "last": 345
+      },
+      {
+        "text": "        // 346: what the grid was drawn for, which the page keeps."
+      },
+      {
+        "first": 347,
+        "last": 358
+      },
+      {
+        "text": "\n        // 359-405: the grid's dots. The page draws them from GridOrigin and the\n        // session's step."
+      },
+      {
+        "first": 406,
+        "last": 463
+      },
+      {
+        "first": 465,
+        "last": 532
+      },
+      {
+        "text": "            finally { _syncing = false; }\n            // The page reads the window as it stands now.\n            Tell();"
+      },
+      {
+        "first": 534,
+        "last": 553
+      },
+      {
+        "text": "        // 554-634: the mouse, touch and key events, which are the page's calls\n        // (PageRoot.TouchController.cs)."
+      },
+      {
+        "first": 635,
+        "last": 699
+      },
+      {
+        "text": "        // 700-705: the page opens Add's list."
+      },
+      {
+        "first": 706,
+        "last": 749
+      },
+      {
+        "text": "        // 750-820: the drag of the panel."
+      },
+      {
+        "first": 821,
+        "last": 840
+      }
+    ],
+    "check": {
+      "49": "internal const int OffLimitsPlace = -32000;",
+      "88": "/// <summary>The mouse's pointer number. Touches carry their touch",
+      "117": "private bool _closing;",
+      "126": "/// <summary>What a control was last drawn as. A control drawn again",
+      "137": "if (request?.Pad == null) throw new ArgumentNullException(nameof(request));",
+      "141": "Resources.MergedDictionaries.Add(DialogWindow.Looks);",
+      "142": "InitializeComponent();",
+      "150": "ShowActivated = !OffLimitsForTest;",
+      "159": "ThemeTokens.Changed += OnLookChanged;",
+      "163": "DpiChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(ScreenMoved));",
+      "182": "internal int Drawings { get; private set; }",
+      "256": "internal void ScreenMoved()",
+      "260": "Place();",
+      "263": "PlaceTools();",
+      "343": "_gridStep = -1;",
+      "346": "private double _gridStep = -1, _gridWidth, _gridHeight;",
+      "358": "}",
+      "363": "private void DrawGrid()",
+      "411": "private void Draw()",
+      "464": "DrawGrid();",
+      "533": "finally { _syncing = false; }",
+      "552": "internal void PointerLost(int pointer) => _session.Lost(pointer);",
+      "637": "internal bool PressKey(Key key, bool size)",
+      "700": "private void Add_Click(object sender, RoutedEventArgs e)",
+      "706": "private void AddItem_Click(object sender, RoutedEventArgs e)",
+      "748": "private void Cancel_Click(object sender, RoutedEventArgs e) => CancelAsked?.Invoke();",
+      "825": "internal void CloseForHost()",
+      "840": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
