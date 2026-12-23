@@ -32,6 +32,7 @@ Run with --install ID, it is that unit's program.
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -230,7 +231,7 @@ class Helper:
                 return {"mismatch": True}
             try:
                 rel = fetch_release(feed, pre, major)
-            except (OSError, ValueError) as e:
+            except (OSError, ValueError, http.client.HTTPException) as e:
                 return {"error": "the update address did not answer: %s" % type(e).__name__}
             digest = published_digest(rel, asset)
             if digest is None:

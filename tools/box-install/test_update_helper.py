@@ -79,6 +79,15 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
             self.send_header("Location", "http://feed.example/f" + self.path[5:])
             self.end_headers()
             return
+        if self.path.startswith("/cut/"):
+            # The line drops in the middle of an answer sent in pieces.
+            self.protocol_version = "HTTP/1.1"
+            self.send_response(200)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"100\r\n{")
+            self.close_connection = True
+            return
         super().do_GET()
 
     def log_message(self, *a):
@@ -174,6 +183,9 @@ check("a plain address elsewhere installs nothing", req(name, sha), {"error": "t
 with open(address, "w") as f:
     json.dump({"feed": own + "/away"}, f)
 check("a redirect to a plain address elsewhere", req(name, sha), {"error": "the update address did not answer: ValueError"})
+with open(address, "w") as f:
+    json.dump({"feed": own + "/cut"}, f)
+check("an answer that breaks off", req(name, sha), {"error": "the update address did not answer: IncompleteRead"})
 os.unlink(address)
 check("no address", req(name, sha), {"error": "this box has no update address"})
 srv.shutdown()
