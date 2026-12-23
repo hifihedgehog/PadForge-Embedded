@@ -1040,8 +1040,9 @@ class Helper:
                 # is secured in another way or by another password.
                 # NetworkManager tries the one it was on last first, and the
                 # next one when that turns the box down
-                # (nm_settings_connection_cmp_autoconnect_priority and
-                # device_state_changed in src/core/nm-policy.c at 1.52.1).
+                # (nm_settings_connection_cmp_autoconnect_priority in
+                # src/core/settings/nm-settings-connection.c, and
+                # device_state_changed in src/core/nm-policy.c, at 1.52.1).
                 if not guest or self.nm.key_mgmt(old_uuid) == key_mgmt and self.nm.psk(old_uuid) == (psk or ""):
                     self.nm.delete(old_uuid)
             with self.lock:
