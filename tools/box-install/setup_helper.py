@@ -12,8 +12,10 @@ Requests are one line of JSON each, and so are the answers:
   {"op": "state"}     the helper's state, the access point's name and
                       address while it is up, the last join's failure,
                       had_network: whether the box has had a network since
-                      it was switched on, and joined: the mark of the last
-                      join that left one, a UUID, or null
+                      it was switched on, joined: the mark of the last
+                      join that left one, a UUID, or null, and
+                      needs_restart: whether the Wi-Fi chip has stopped
+                      answering and only a restart of the box helps
   {"op": "networks"}  the networks of the last scan
   {"op": "join", "id": HEX, "password": TEXT}
                       join the scanned network whose name's bytes are HEX.
@@ -21,6 +23,10 @@ Requests are one line of JSON each, and so are the answers:
                       as wifi-connect answers its connect request
                       (src/server.rs 182-203, src/network.rs 220-293).
                       An accepted join's answer has had_network too.
+  {"op": "restart"}   restart the box for its Wi-Fi chip, which the helper
+                      does only while needs_restart holds. The page server
+                      asks for it once nobody has used the box for a while
+                      (BoxWifi.cs).
 
 The helper logs no network name and no password.
 """
@@ -28,6 +34,7 @@ The helper logs no network name and no password.
 import argparse
 import json
 import os
+import re
 import secrets
 import signal
 import socket
@@ -64,6 +71,15 @@ LOST_S = 120         # a lost connection gets this long to come back
 JOIN_DELAY_S = 2.0   # lets the page server's answer reach the phone first
 STARTUP_WAIT_S = 120
 MAX_REQUEST = 8192   # wifi-connect's MAX_CONNECT_BODY_LENGTH (src/server.rs)
+HUNG_S = 60          # how long the Wi-Fi chip answers nothing before it counts as hung
+# A box restarts for its Wi-Fi chip only this long after its start, so a
+# broken chip cannot keep it restarting.
+RESTART_AFTER_S = 1800
+# The kernel's word that the Wi-Fi chip of a Raspberry Pi left a question
+# unanswered: a line of the brcmfmac driver that ends on ETIMEDOUT
+# (brcmf_proto_bcdc_query_dcmd, bcdc.c 172, and brcmf_cfg80211_dump_station,
+# cfg80211.c 3366, in drivers/net/wireless/broadcom/brcm80211/brcmfmac).
+UNANSWERED = re.compile(rb"brcmf\w*: .*-110\b")
 
 
 def log(msg):
@@ -343,6 +359,36 @@ def read_joined(path):
         return None
 
 
+class KernelLog:
+    """The kernel's lines from here on. Each read of /dev/kmsg gives one
+    record, and a read with none left ends at once
+    (Documentation/ABI/testing/dev-kmsg)."""
+
+    def __init__(self, path="/dev/kmsg"):
+        self.fd = None
+        try:
+            self.fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            os.lseek(self.fd, 0, os.SEEK_END)
+        except OSError as e:
+            log("could not read the kernel's log: %s" % e.strerror)
+
+    def unanswered(self):
+        """How many lines since the last look say that the Wi-Fi chip left a
+        question unanswered."""
+        count = 0
+        while self.fd is not None:
+            try:
+                record = os.read(self.fd, 8192)
+            except BrokenPipeError:
+                continue  # lines were overwritten, and the next read goes on behind them
+            except OSError:
+                break
+            if not record:
+                break
+            count += UNANSWERED.search(record) is not None
+        return count
+
+
 # NetworkManager
 
 class Nm:
@@ -425,6 +471,12 @@ class Nm:
         code, out = self.run(["iw", "dev", IFNAME, "station", "dump"], timeout=15)
         return sum(1 for line in out.splitlines() if line.startswith("Station "))
 
+    def on_cable(self):
+        return any(kind == "802-3-ethernet" and st == "activated" for _, kind, st in self.active())
+
+    def restart_box(self):
+        return self.run(["systemctl", "reboot"], timeout=30)[0] == 0
+
 
 # The helper
 
@@ -432,8 +484,10 @@ class Helper:
     def __init__(self, nm, name, password, clock=time.monotonic, sleep=time.sleep,
                  etc_dir=ETC_KEYFILES, hotspot_file=HOTSPOT_FILE,
                  retry_s=RETRY_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S,
-                 had_network_file=HAD_NETWORK_FILE, joined_file=os.path.join(STATE_DIR, JOINED_NAME)):
+                 had_network_file=HAD_NETWORK_FILE, joined_file=os.path.join(STATE_DIR, JOINED_NAME),
+                 kernel=None):
         self.nm = nm
+        self.kernel = kernel
         self.name = name
         self.name_raw = name.encode("utf-8")
         self.password = password
@@ -460,6 +514,10 @@ class Helper:
         self.had_network_written = self.had_network
         self.had_network_failed = False
         self.joined = read_joined(joined_file)
+        self.unanswered_since = None
+        self.hung = False
+        self.needs_restart = False
+        self.restart_wanted = False
 
     # Requests from the page server, on the socket's thread
 
@@ -470,12 +528,16 @@ class Helper:
                 up = self.state == "hotspot"
                 return {"state": self.state, "name": self.name if up else None,
                         "address": ADDRESS if up else None, "error": self.error,
-                        "had_network": self.had_network, "joined": self.joined}
+                        "had_network": self.had_network, "joined": self.joined,
+                        "needs_restart": self.needs_restart}
             if op == "networks":
                 return {"networks": [{"id": n["id"], "ssid": n["ssid"], "signal": n["signal"],
                                       "security": n["key_mgmt"] or "unsupported"} for n in self.networks]}
             if op == "join":
                 return self._accept_join(req)
+            if op == "restart":
+                self.restart_wanted = self.needs_restart
+                return {"accepted": self.needs_restart}
         return {"error": "unknown request"}
 
     def _accept_join(self, req):
@@ -511,6 +573,7 @@ class Helper:
         self._remove_hotspot()
 
     def step(self):
+        self._watch_chip()
         with self.lock:
             req, state = self.join_request, self.state
         if req is not None:
@@ -550,6 +613,36 @@ class Helper:
             self._open_hotspot(scan=True)
         else:
             self._set("connecting")
+
+    def _watch_chip(self):
+        """The Wi-Fi chip of a Raspberry Pi can stop answering for good. A
+        reset of its driver and of the chip's power line does not bring it
+        back, and a restart of the box does. NetworkManager may go on as if
+        it were connected. The kernel says so at each question the chip
+        leaves unanswered. After the first such line each step asks the chip
+        for its stations, until it answers."""
+        if self.kernel is None or not self.kernel.unanswered() and self.unanswered_since is None:
+            return
+        self.nm.stations()
+        now = self.clock()
+        if self.kernel.unanswered():
+            if self.unanswered_since is None:
+                self.unanswered_since = now
+            hung = now - self.unanswered_since >= HUNG_S
+        else:
+            self.unanswered_since, hung = None, False
+        if hung != self.hung:
+            log("the Wi-Fi chip has not answered for %d s" % HUNG_S if hung else "the Wi-Fi chip answers again")
+            self.hung = hung
+        needs = hung and now >= RESTART_AFTER_S and not self.nm.on_cable()
+        with self.lock:
+            self.needs_restart = needs
+            self.restart_wanted = self.restart_wanted and needs
+            restart = self.restart_wanted
+        if restart:
+            log("restarting the box for its Wi-Fi chip")
+            if not self.nm.restart_box():
+                log("the restart was refused")
 
     def _network(self):
         net = self.nm.network_state(self.hotspot_uuid)
@@ -786,7 +879,7 @@ def main(argv):
         return 1
     name, password = load_settings(a.settings, a.state_dir)
     helper = Helper(Nm(), name, password, retry_s=a.retry, lost_s=a.lost,
-                    joined_file=os.path.join(a.state_dir, JOINED_NAME))
+                    joined_file=os.path.join(a.state_dir, JOINED_NAME), kernel=KernelLog())
 
     def stop(signum, frame):
         helper.stopping = True

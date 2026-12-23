@@ -154,6 +154,9 @@ public sealed class PageServer
         string where = _o.Bind is "*" or "+" ? Environment.MachineName + ".local" : _o.Bind;
         _log($"serving http://{where}:{_o.Port}/ with the access code in {_o.StateFile}");
         var accept = AcceptLoop();
+        if (!string.IsNullOrEmpty(_o.SetupSocket))
+            _ = new BoxWifi(() => HelperSays("state", "needs_restart"), new BoxUse().Now,
+                () => HelperSays("restart", "accepted")).Run(_log, _stop.Token);
         try { Task.Delay(Timeout.Infinite, _stop.Token).GetAwaiter().GetResult(); }
         catch (OperationCanceledException) { }
         _log("stopping");
@@ -515,6 +518,15 @@ public sealed class PageServer
             return JsonDocument.Parse(answer.ToArray());
         }
         catch (Exception) { return null; }
+    }
+
+    /// <summary>Whether the setup helper's answer to a request has a member
+    /// that says true.</summary>
+    async Task<bool> HelperSays(string op, string member)
+    {
+        using var a = await AskHelper(new { op });
+        return a != null && a.RootElement.ValueKind == JsonValueKind.Object
+            && a.RootElement.TryGetProperty(member, out var v) && v.ValueKind == JsonValueKind.True;
     }
 
     /// <summary>The setup view's routes (Plan, items 3 and 4): the view
