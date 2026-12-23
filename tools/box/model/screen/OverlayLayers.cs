@@ -218,6 +218,9 @@ internal sealed class MenuLayer(Action wake) : IScreenLayer
 
     public ScreenRect Place { get; private set; }
 
+    /// <summary>After another pick, the cells that look different.</summary>
+    public ScreenRect Changed { get; private set; }
+
     /// <summary>PadForge's overlays are for whoever plays, and somebody may play
     /// on another screen.</summary>
     public bool OnBlack => true;
@@ -241,7 +244,7 @@ internal sealed class MenuLayer(Action wake) : IScreenLayer
         // A menu may be drawn four times its size, more than a display holds.
         double scale = Math.Min(OverlayLayers.Scale(stage), Math.Min(stage.Width / picture.Width, stage.Height / picture.Height));
         int width = (int)Math.Ceiling(picture.Width * scale - 1e-6), height = (int)Math.Ceiling(picture.Height * scale - 1e-6);
-        var before = _picture?.Parts;
+        var (before, opacity) = (_picture?.Parts, _picture?.Opacity);
         if (_surface == null || scale != _scale || Place.Width != width || Place.Height != height)
         {
             _surface?.Dispose();
@@ -251,12 +254,21 @@ internal sealed class MenuLayer(Action wake) : IScreenLayer
         (_picture, _stage, _scale) = (picture, stage, scale);
         var (x, y) = FlyoutPlacement.AtInPixels(new(0, 0, stage.Width, stage.Height, scale), width, height, picture.X, picture.Y);
         Place = new ScreenRect(x, y, width, height);
-        if (before?.Count != picture.Parts.Count) Paint(SKRect.Create(width, height));
-        else
-            for (int i = 0; i < before.Count; i++)
-                if (before[i] != picture.Parts[i])
-                    foreach (var place in new[] { before[i].Place, picture.Parts[i].Place }.Distinct())
-                        Paint(OverlayLayers.Around(place, scale));
+        if (before?.Count != picture.Parts.Count)
+        {
+            Paint(new SKRectI(0, 0, width, height));
+            Changed = Place;
+            return true;
+        }
+        Changed = opacity == picture.Opacity ? default : Place;
+        for (int i = 0; i < before.Count; i++)
+            if (before[i] != picture.Parts[i])
+                foreach (var place in new[] { before[i].Place, picture.Parts[i].Place }.Distinct())
+                {
+                    var cell = OverlayLayers.Around(place, scale);
+                    Paint(cell);
+                    Changed = Changed.With(new ScreenRect(x + cell.Left, y + cell.Top, cell.Width, cell.Height));
+                }
         return true;
     }
 
@@ -269,7 +281,7 @@ internal sealed class MenuLayer(Action wake) : IScreenLayer
     }
 
     /// <summary>Draws a part of the menu anew.</summary>
-    private void Paint(SKRect pixels)
+    private void Paint(SKRectI pixels)
     {
         var canvas = _surface.Canvas;
         canvas.Save();

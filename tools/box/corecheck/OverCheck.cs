@@ -325,11 +325,12 @@ static class OverCheck
         {
             var window = new MenuOverlayWindow();
             // The display's thread has looked, so there is one to build it for.
-            var layer = display.Layers[0];
+            var layer = (MenuLayer)display.Layers[0];
             display.Turn();
             int built = 0;
             string wrong = "";
             IReadOnlyList<MenuPart> before = null;
+            byte[] last = null;
             foreach (int pick in picks)
             {
                 window.UpdateFromSnapshot(State(menu, pick));
@@ -349,6 +350,16 @@ static class OverCheck
                 // from one drawn whole.
                 int far = a.Zip(b).Max(p => Math.Abs(p.First - p.Second)), many = a.Zip(b).Count(p => Math.Abs(p.First - p.Second) > 8);
                 if (far > 64 || many > 400) wrong += $" pick {pick}: {many} bytes differ from a menu drawn whole, by {far} at most";
+                // What it names as changed holds every pixel that is new.
+                var c = layer.Changed;
+                if (last == null ? c != layer.Place : c.Empty || c == layer.Place) wrong += $" pick {pick} names {c} of {layer.Place} as changed";
+                for (int at = 0; last != null && at < a.Length; at += 4)
+                    if (!a.AsSpan(at, 4).SequenceEqual(last.AsSpan(at, 4)) && (at / 4 % W < c.X || at / 4 % W >= c.X + c.Width || at / 4 / W < c.Y || at / 4 / W >= c.Y + c.Height))
+                    {
+                        wrong += $" pick {pick} changed {at / 4 % W}, {at / 4 / W} outside of {c}";
+                        break;
+                    }
+                last = a;
                 // Once more, and nothing is new.
                 window.UpdateFromSnapshot(State(menu, pick));
                 s_model.RunPending();
