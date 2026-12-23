@@ -53,8 +53,8 @@ internal sealed partial class ScreenPainter
         var look = _look;
         double size = U(25), pad = U(18), room = r.Width - 2 * pad, middle = r.Y + r.Height / 2.0;
         // A space at the end counts too.
-        double Width(string text) => Lay(text + "|", size, look.Text, int.MaxValue).Width - Lay("|", size, look.Text, int.MaxValue).Width;
-        var all = Lay(keys.Text, size, look.Text, int.MaxValue);
+        double Width(string text) => Lay(text + "|", size, look.Text, int.MaxValue, plain: true).Width - Lay("|", size, look.Text, int.MaxValue, plain: true).Width;
+        var all = Lay(keys.Text, size, look.Text, int.MaxValue, plain: true);
         double at = Width(keys.Text[..keys.Caret]), from = Math.Max(0, at + U(3) - room);
         Add(Grown(r), (keys.Text, keys.Caret, look, live), c =>
         {
@@ -87,8 +87,10 @@ internal sealed partial class ScreenPainter
         // PadForge's sizes, on a key of 42.
         double unit = size / 42, thick = Math.Max(1, unit * (focus ? 2 : 1.2)), letters = unit * (special && text is { Length: > 2 } ? 13 : 19);
         double cx = r.X + r.Width / 2.0, cy = r.Y + r.Height / 2.0;
-        var label = text == null ? null : Lay(text, letters, ink, r.Width - unit * 4);
-        var above = second.Length == 0 ? null : Lay(second, unit * 12, corner, r.Width);
+        // A word in another language may need smaller letters.
+        if (special && text is { Length: > 2 }) letters *= Math.Clamp((r.Width - unit * 4) / Math.Max(1, Wide(text, letters)), 0.6, 1);
+        var label = text == null ? null : Lay(text, letters, ink, r.Width - unit * 4, plain: !special);
+        var above = second.Length == 0 ? null : Lay(second, unit * 12, corner, r.Width, plain: true);
         Add(Grown(r), (at, key.Special, text, second, size, key.State, key.Enabled, focus, live, look), c =>
         {
             Box(c, r, unit * 7, fill, edge, thick);

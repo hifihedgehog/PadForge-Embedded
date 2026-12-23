@@ -127,8 +127,8 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
 
     private const string On = "on", Back = "back", Again = "again", Yes = "yes", No = "no", GamepadOnly = "gamepad", Assignments = "assign", PairedId = "paired", PeerId = "near ";
 
-    private static readonly ScreenHint[] s_list = [new(OskInput.South, "Select"), new(OskInput.East, "Back")];
-    private static readonly ScreenHint[] s_cancel = [new(OskInput.East, "Cancel")];
+    private static ScreenHint[] List => [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Back)];
+    private static ScreenHint[] Cancel => [new(OskInput.East, ScreenWords.Cancel)];
 
     private Up _up;
     private bool _opened; // somebody came here from the first page
@@ -139,7 +139,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
     private CancellationTokenSource _stop = new();
     private ScreenQuestion _question;
     private int _shown, _done; // the number of the question that was seen last, and of the one that has its answer
-    private (string Title, string Line) _over;
+    private (string Title, string Line, string[] With) _over; // the keys of what it says
     private (string Fingerprint, string Name) _revoke;
     private int _asks; // each question whether to revoke one begins with Cancel
 
@@ -180,24 +180,24 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
             {
                 Line = f.Pcs.Count == 0 ? ScreenWords.Of("Extras_RemoteLink_NoPaired") : ScreenWords.Of("RemoteLink_PairedPeersDescription"),
                 Rows = f.Pcs.Select(pc => new ScreenRow(pc.Fingerprint, pc.Name) { Value = ScreenWords.Of(pc.Connected ? "RemoteLink_Connected" : "RemoteLink_Offline") }).ToArray(),
-                Hints = f.Pcs.Count == 0 ? [new(OskInput.East, "Back")] : [new(OskInput.South, ScreenWords.Of("RemoteLink_Revoke")), new(OskInput.East, "Back")],
+                Hints = f.Pcs.Count == 0 ? [new(OskInput.East, ScreenWords.Back)] : [new(OskInput.South, ScreenWords.Of("RemoteLink_Revoke")), new(OskInput.East, ScreenWords.Back)],
             },
-            Up.Revoke => new ScreenPage("revoke " + _asks, ScreenGround.Full, $"{ScreenWords.Of("RemoteLink_Revoke")} {_revoke.Name}?")
+            Up.Revoke => new ScreenPage("revoke " + _asks, ScreenGround.Full, ScreenWords.Own("Pair_Revoke_Format", _revoke.Name))
             {
-                Line = "It can no longer connect, and its screen cannot be played here. To use it again, both devices compare a code once more.",
-                Rows = [new(No, "Cancel"), new(Yes, ScreenWords.Of("RemoteLink_Revoke"))], Hints = [new(OskInput.South, "Select"), new(OskInput.East, "Cancel")],
+                Line = ScreenWords.Own("Pair_Revoke_Line"),
+                Rows = [new(No, ScreenWords.Cancel), new(Yes, ScreenWords.Of("RemoteLink_Revoke"))], Hints = [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Cancel)],
             },
-            Up.Calls => new ScreenPage("calls", ScreenGround.Full, now - _since < ScreenFlow.SlowMs ? "Connecting" : "No Answer Yet")
+            Up.Calls => new ScreenPage("calls", ScreenGround.Full, ScreenWords.Own(now - _since < ScreenFlow.SlowMs ? "Ask_Connecting" : "Ask_NoAnswerYet"))
             {
-                Busy = true, Line = now - _since < ScreenFlow.SlowMs ? $"Asking {_peer.Name} to pair." : Silent, Rows = [new(Back, "Cancel")], Hints = s_cancel,
+                Busy = true, Line = now - _since < ScreenFlow.SlowMs ? ScreenWords.Own("Pair_Asking_Format", _peer.Name) : ScreenWords.Own("Pair_Silent"), Rows = [new(Back, ScreenWords.Cancel)], Hints = Cancel,
             },
             Up.Question => Question(),
-            Up.Waits => new ScreenPage("waits", ScreenGround.Full, "Waiting for " + Name)
+            Up.Waits => new ScreenPage("waits", ScreenGround.Full, _peer == null ? ScreenWords.Own("Pair_WaitingOther") : ScreenWords.Own("Pair_Waiting_Format", _peer.Name))
             {
                 // Whoever has said yes here goes there now and compares.
-                PairCode = _question.Code, Line = "Press Pair there too, when it shows the same code.", Rows = [new(Back, "Cancel")], Hints = s_cancel,
+                PairCode = _question.Code, Line = ScreenWords.Own("Pair_Waiting_Line"), Rows = [new(Back, ScreenWords.Cancel)], Hints = Cancel,
             },
-            Up.Over => new ScreenPage("over", ScreenGround.Full, _over.Title) { Line = _over.Line, Rows = _peer == null ? [new(Back, "Back")] : [new(Again, "Try Again"), new(Back, "Back")], Hints = s_list },
+            Up.Over => new ScreenPage("over", ScreenGround.Full, ScreenWords.Own(_over.Title)) { Line = ScreenWords.Own(_over.Line, _over.With), Rows = _peer == null ? [new(Back, ScreenWords.Back)] : [new(Again, ScreenWords.Own("TryAgain")), new(Back, ScreenWords.Back)], Hints = List },
             _ => null,
         };
     }
@@ -206,29 +206,29 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
     {
         if (!p.On)
         {
-            return new ScreenPage("link off", ScreenGround.Full, "Remote Link Is Off")
+            return new ScreenPage("link off", ScreenGround.Full, ScreenWords.Own("Pair_LinkOff"))
             {
-                Line = "Turn it on to pair with a PC in this network. Its screen can be played here then, and the controllers here play on it.",
-                Rows = [new(On, "Turn On"), new(Back, "Back")], Hints = s_list,
+                Line = ScreenWords.Own("Pair_LinkOff_Line"),
+                Rows = [new(On, ScreenWords.Own("Pair_TurnOn")), new(Back, ScreenWords.Back)], Hints = List,
             };
         }
         if (!p.Runs)
         {
-            var page = new ScreenPage("link stands", ScreenGround.Full, "Turning Remote Link On") { Busy = true, Rows = [new(Back, "Back")], Hints = s_list };
-            if (p.Locked) return page with { Title = "Remote Link Is Locked", Busy = false, Line = "Open PadForge in a browser and type the password there." };
+            var page = new ScreenPage("link stands", ScreenGround.Full, ScreenWords.Own("Pair_Turning")) { Busy = true, Rows = [new(Back, ScreenWords.Back)], Hints = List };
+            if (p.Locked) return page with { Title = ScreenWords.Own("Pair_Locked"), Busy = false, Line = ScreenWords.Own("Pair_Locked_Line") };
             // PadForge says why, a port that is in use for one.
-            return now - _since < StartMs ? page : page with { Title = "Remote Link Did Not Start", Busy = false, Line = p.Says };
+            return now - _since < StartMs ? page : page with { Title = ScreenWords.Own("Pair_NotStarted"), Busy = false, Line = p.Says };
         }
         // One that comes stands below the others, so that nothing moves under a
         // press that is on its way.
         _order.AddRange(p.Near.Select(peer => peer.Fingerprint).Except(_order));
         var rows = p.Near.OrderBy(peer => _order.IndexOf(peer.Fingerprint)).Select(peer => new ScreenRow(PeerId + peer.Fingerprint, peer.Name) { Value = peer.Host }).ToList();
         if (f.Pcs.Count > 0) rows.Add(new(PairedId, ScreenWords.Of("RemoteLink_PairedPeers")) { Value = f.Pcs.Count.ToString(CultureInfo.InvariantCulture) });
-        if (rows.Count == 0) rows.Add(new(Back, "Back"));
+        if (rows.Count == 0) rows.Add(new(Back, ScreenWords.Back));
         return new ScreenPage("near", ScreenGround.Full, ScreenWords.Of("Extras_RemoteLink_PairAnother"))
         {
             Busy = p.Near.Count == 0, Line = (p.Near.Count == 0 ? ScreenWords.Of("Extras_RemoteLink_NoNearby") + " " : "") + ScreenWords.Of("Extras_RemoteLink_PairHowTo"),
-            Rows = rows, Hints = s_list,
+            Rows = rows, Hints = List,
         };
     }
 
@@ -249,16 +249,10 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
                 Switch(GamepadOnly, "RemoteLink_GamepadOnly", q.GamepadOnly), Switch(Assignments, "RemoteLink_AllowAssignments", q.Assignments),
             ],
             // PadForge's dialog begins at this one too.
-            Picked = No, Sudden = true, Takes = true, Hints = [new(OskInput.South, "Select"), new(OskInput.East, ScreenWords.Of("RemoteLink_Reject"))],
+            Picked = No, Sudden = true, Takes = true, Hints = [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Of("RemoteLink_Reject"))],
         };
         static ScreenRow Switch(string id, string word, bool on) => new(id, ScreenWords.Of(word), ScreenRowKind.Switch) { On = on, Less = on, More = !on };
     }
-
-    private const string Silent = "Check that PadForge runs there with Remote Link on, and that its firewall lets PadForge through. Or press Pair there.";
-
-    /// <summary>The device that is meant. One that came by itself has no name
-    /// that counts.</summary>
-    private string Name => _peer?.Name ?? "the Other Device";
 
     /// <summary>Goes on by itself. What stands is read at each turn, so nothing
     /// that happened between two of them is missed.</summary>
@@ -271,13 +265,13 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
             (_up, _question, _shown) = (Up.Question, q, q.Number);
             if (now - q.Since < LimitMs) return;
             Answer(false);
-            Over("No Answer", "Nobody answered within two minutes, so nothing was paired.");
+            Over("End_NoAnswer", "Pair_Over_NoAnswer");
             return;
         }
         // Somebody answered it in a browser.
         if (_up == Up.Question)
         {
-            if (now - _question.Since >= LimitMs) Over("No Answer", "Nobody answered within two minutes, so nothing was paired.");
+            if (now - _question.Since >= LimitMs) Over("End_NoAnswer", "Pair_Over_NoAnswer");
             else if (_call != null) (_up, _answer) = (Up.Waits, _call);
             else Done();
         }
@@ -286,22 +280,22 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
             if (_call.IsCompleted)
             {
                 if (Linked(_call)) Done();
-                else Over("No Connection", _peer.Name + " did not answer. " + Silent);
+                else Over("Pair_NoConnection", "Pair_NoAnswer_Format", _peer.Name);
             }
             else if (now - _since >= CallMs)
             {
                 _stop.Cancel();
-                Over("No Connection", _peer.Name + " did not answer. " + Silent);
+                Over("Pair_NoConnection", "Pair_NoAnswer_Format", _peer.Name);
             }
         }
         if (_up != Up.Waits || !_answer.IsCompleted) return;
         if (Linked(_answer)) Done();
-        else Over("Not Paired", "Pairing needs a yes on both devices. One of them said no, or the other one is gone.");
+        else Over("Pair_NotPaired", "Pair_NotPaired_Line");
     }
 
     private static bool Linked(Task<bool> what) => what.IsCompletedSuccessfully && what.Result;
 
-    private void Over(string title, string line) => (_up, _over) = (Up.Over, (title, line));
+    private void Over(string title, string line, params string[] with) => (_up, _over) = (Up.Over, (title, line, with));
 
     private void Call(ScreenPeer peer, long now)
     {
@@ -335,7 +329,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
         {
             case Up.Question when back || accept && picked.Id == No:
                 Answer(false);
-                Over("Not Paired", "Nothing was paired. Two different codes mean that another device stands between the two. Try again in a network you trust.");
+                Over("Pair_NotPaired", "Pair_Rejected_Line");
                 break;
             case Up.Question when accept && picked.Id == Yes:
                 Answer(true);

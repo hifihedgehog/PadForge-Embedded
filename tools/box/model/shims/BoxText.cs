@@ -95,6 +95,9 @@ namespace BoxModel
             /// <summary>Drawn as a simulated bold, its advances widened
             /// too (Embolden) or left as they are (Thicken).</summary>
             internal bool Embolden, Thicken;
+            /// <summary>A regular face, whose text takes the regular files of the
+            /// other scripts' fonts too.</summary>
+            internal bool Light;
             internal Face Plain;
             readonly Dictionary<int, double> _advances = new();
             SKFont _measure;
@@ -195,7 +198,9 @@ namespace BoxModel
                 _loaded = true;
                 if (!BoxPictures.Ready) return;
                 _selawik = Load("selawkb.ttf");
-                _selawikRegular = Load("selawk.ttf") ?? _selawik;
+                _selawikRegular = Load("selawk.ttf");
+                if (_selawikRegular != null) _selawikRegular.Light = true;
+                else _selawikRegular = _selawik;
                 _aurebesh = Load("Aurebesh.ttf");
                 _aurebeshBold = _aurebesh?.Bold();
                 _emoji = Load("NotoEmoji-Regular.ttf");
@@ -246,8 +251,8 @@ namespace BoxModel
 
         /// <summary>The faces a family list draws in, in its order: Segoe
         /// UI's names in Selawik Bold, "./#Aurebesh" in Aurebesh, Selawik in
-        /// its own two faces, and Selawik Bold where the list names no face
-        /// the box has.</summary>
+        /// its own two faces, Noto Sans in its two, and Selawik Bold where the
+        /// list names no face the box has.</summary>
         internal static List<Face> FacesOf(FontFamily family, FontWeight weight)
         {
             LoadAll();
@@ -263,6 +268,7 @@ namespace BoxModel
                 if (name.Equals("Aurebesh", StringComparison.OrdinalIgnoreCase)) face = bold ? _aurebeshBold : _aurebesh;
                 else if (name.StartsWith("Segoe UI", StringComparison.OrdinalIgnoreCase)) face = _selawik;
                 else if (name.Equals("Selawik", StringComparison.OrdinalIgnoreCase)) face = bold ? _selawik : _selawikRegular;
+                else if (name.Equals("Noto Sans", StringComparison.OrdinalIgnoreCase)) face = Fallback(ScriptFonts["Latn"], light: !bold);
                 if (face != null && !faces.Contains(face)) faces.Add(face);
                 if (name.Equals("Segoe UI Emoji", StringComparison.OrdinalIgnoreCase) && _emoji != null) faces.Add(_emoji);
             }
@@ -287,6 +293,9 @@ namespace BoxModel
             /// line, for a right-to-left line whose trailing space hangs at
             /// its left.</summary>
             internal double Width, WidthWithSpaces, Height, Baseline, Start, Lead;
+            /// <summary>It ends in an ellipsis, since there was no room for all of
+            /// it.</summary>
+            internal bool Cut;
         }
 
         /// <summary>The lines of a FormattedText and the metrics WPF reads
@@ -309,6 +318,13 @@ namespace BoxModel
             internal TextAlignment Alignment;
             internal TextTrimming Trimming;
             internal Brush Foreground;
+            /// <summary>The digits stay 0 to 9 in every language, since the text
+            /// holds an address or a code that somebody types elsewhere.</summary>
+            internal bool KeepDigits;
+            /// <summary>A line may break between two words of Thai, Lao, Khmer
+            /// and Burmese, which are written without spaces. WPF breaks them at
+            /// spaces alone.</summary>
+            internal bool FindWords;
         }
 
         // One character of the text, or in a shaped paragraph one cluster, a
@@ -365,7 +381,7 @@ namespace BoxModel
         static Paragraph ParagraphOf(string source, in Request r, List<Face> faces, bool arabic = false)
         {
             var culture = r.Culture ?? CultureInfo.InvariantCulture;
-            string text = _shaping ? WithDigits(source, culture, arabic) : source;
+            string text = _shaping && !r.KeepDigits ? WithDigits(source, culture, arabic) : source;
             var paragraph = new Paragraph { Source = source, Text = text, Arabic = arabic, Anew = text != source };
             Cell[] p = null;
             if (NeedsShaping(text, faces) && ShapedCells(source, text, faces, culture) is Cell[] shaped)
@@ -400,6 +416,7 @@ namespace BoxModel
             }
             for (int i = 0; i + 1 < p.Length; i++)
                 p[i].BreakAfter = !p[i + 1].Space && (p[i].Space || MayBreak(p[i].Class, p[i + 1].Class));
+            if (r.FindWords && paragraph.Shaped) BreakBetweenWords(text, p, culture);
             paragraph.Cells = p;
             return paragraph;
         }
@@ -499,6 +516,7 @@ namespace BoxModel
                 keep--;
             }
             line.Runs.Add(new Run { Text = "\u2026", Face = face, Width = dots });
+            line.Cut = true;
             line.Width += dots;
             line.WidthWithSpaces = line.Width;
             Size(line, faces, r.EmSize);
