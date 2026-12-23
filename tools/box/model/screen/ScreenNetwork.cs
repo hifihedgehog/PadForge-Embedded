@@ -223,6 +223,7 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
             Line = nets.Length > 0 ? "Choose the network PadForge joins." : scans ? "Looking for networks." : word == null ? "PadForge did not answer. Search again."
                 : "No Wi-Fi networks found. Move this device closer to your router and search again.",
             Rows = rows,
+            Lists = true,
             Picked = first,
             Note = word is { State: "hotspot", Phone.Length: > 0 } ? $"A phone can do this too. Join {word.Phone} with it." : "",
             Hints = Select(f, _called ? "Not now" : "Back"),

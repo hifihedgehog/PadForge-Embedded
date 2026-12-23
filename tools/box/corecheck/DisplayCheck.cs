@@ -638,7 +638,7 @@ static class DisplayCheck
         ScreenPage[] others =
         [
             Page() with { Id = "other" }, Page() with { Ground = ScreenGround.Veil }, Page() with { Title = "other" }, Page() with { Line = "other" }, Page() with { Busy = true },
-            Page() with { Rows = [] }, Page() with { Picked = "" }, Page() with { Live = true }, Page() with { Note = "other" }, Page() with { Address = "other" }, Page() with { Code = "other" }, Page() with { Keys = new ScreenKeys("", false, 9, () => { }).Look() },
+            Page() with { Rows = [] }, Page() with { Picked = "" }, Page() with { Lists = true }, Page() with { Live = true }, Page() with { Note = "other" }, Page() with { Address = "other" }, Page() with { Code = "other" }, Page() with { Keys = new ScreenKeys("", false, 9, () => { }).Look() },
             Page() with { Hints = [new(OskInput.East, "Play")] }, Page() with { Labels = OskFamily.PlayStation },
             Page() with { Rows = [row with { Id = "other" }] }, Page() with { Rows = [row with { Text = "other" }] }, Page() with { Rows = [row with { Kind = ScreenRowKind.Switch }] },
             Page() with { Rows = [row with { Value = "other" }] }, Page() with { Rows = [row with { On = true }] }, Page() with { Rows = [row with { Off = true }] },

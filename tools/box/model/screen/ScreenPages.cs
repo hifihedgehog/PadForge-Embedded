@@ -62,6 +62,9 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
     internal IReadOnlyList<ScreenRow> Rows { get; init; } = [];
     /// <summary>The row the controller stands on, by its Id.</summary>
     internal string Picked { get; init; } = "";
+    /// <summary>The rows are a list and not the answers to a question, so they
+    /// are as wide as the page also where one or two stand in it.</summary>
+    internal bool Lists { get; init; }
     /// <summary>The screen has the controllers, so the picked row is one that
     /// a press would reach.</summary>
     internal bool Live { get; init; }
@@ -84,7 +87,7 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
 
     public bool Equals(ScreenPage other)
         => other is not null && Id == other.Id && Ground == other.Ground && Title == other.Title && Line == other.Line && Busy == other.Busy
-            && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Code == other.Code && Keys == other.Keys && Labels == other.Labels
+            && Picked == other.Picked && Lists == other.Lists && Live == other.Live && Note == other.Note && Address == other.Address && Code == other.Code && Keys == other.Keys && Labels == other.Labels
             && Rows.SequenceEqual(other.Rows) && Hints.SequenceEqual(other.Hints);
 
     public override int GetHashCode() => HashCode.Combine(Id, Title, Line, Picked, Rows.Count);

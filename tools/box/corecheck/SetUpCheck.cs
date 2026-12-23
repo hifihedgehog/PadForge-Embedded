@@ -285,6 +285,15 @@ static class SetUpCheck
         room.Press(PadKey.Back);
         Is("one without a lock is joined at once. That the box is on another one is no answer", Says(room.Pick("Cafe")), "Joining Cafe / This can take a minute. ...");
 
+        // A list that is still empty.
+        var early = new Room();
+        early.Helper.Nets = [];
+        page = early.Later(ScreenNetwork.GlanceMs);
+        Is("no network in sight", Says(page) + " " + page.Note, "Set Up Wi-Fi / No Wi-Fi networks found. Move this device closer to your router and search again. (>Other Network, Search Again) A phone can do this too. Join PadForge-Setup-1234 with it.");
+        early.Pick("Search Again");
+        early.Helper.Scanning = true;
+        Is("another look for them", Says(early.Later()) + early.Helper.Heard(), """Set Up Wi-Fi / Looking for networks. (Other Network, >Search Again = Searching){"op":"scan"}""");
+
         // Each way a join fails.
         Is("a network that is gone", Says(room.Fails("could not join", "gone")), "Network Not Found / PadForge no longer sees Cafe." + Tries);
         Is("its join had no password", helper.Heard(), $$"""{"op":"join","id":"{{Helper.Id("Cafe")}}","password":"","leave":true}""");
@@ -356,6 +365,13 @@ static class SetUpCheck
         room.Press(PadKey.Down);
         all.Add(("wifi", room.Press(PadKey.Down)));
         all.Add(("wifi-password", room.Pick("Neighbor 3 with a name as long as names can be")));
+        room = new Room();
+        room.Helper.Nets = [];
+        all.Add(("wifi-none", room.Later(ScreenNetwork.GlanceMs)));
+        room = new Room();
+        (room.Helper.State, room.Helper.Network, room.Helper.Nets, room.Helper.Scanning) = ("connected", "Attic", [], true);
+        room.Later(ScreenNetwork.GlanceMs);
+        all.Add(("wifi-looking", room.Press(PadKey.Accept)));
         return all;
     }
 
@@ -364,6 +380,7 @@ static class SetUpCheck
     static void TheKeys()
     {
         const string Dot = "\x2022";
+        Is("the program's own library answers for the layout too (BoxCore.Resolve)", typeof(OskWindowsKeyboard).Assembly == typeof(PadForge.ViewModels.MainViewModel).Assembly);
         var typist = new Typist("", secret: true, 16);
         var keys = typist.Keys;
         Is("the keyboard's rows", string.Join(" / ", Enumerable.Range(0, 5).Select(i => Row(keys.Look(), i))),

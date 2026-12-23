@@ -19,9 +19,10 @@ Requests are one line of JSON each, and so are the answers:
                       the box's own display also reason: why the last join
                       failed (password, gone, address or null), network:
                       the name of the Wi-Fi network the box is on, or
-                      null, saved: whether it knows a network to go back
-                      to, and scanning: whether a scan is to come or under
-                      way
+                      null, saved: whether it knew a network to go back to
+                      when its access point opened, or has joined one
+                      since, and scanning: whether a scan is to come or
+                      under way
   {"op": "networks"}  the networks of the last scan
   {"op": "scan"}      scan again. The access point closes for that, so
                       with somebody on it the last scan stays.

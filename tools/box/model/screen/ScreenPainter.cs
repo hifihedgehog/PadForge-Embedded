@@ -280,7 +280,7 @@ internal sealed partial class ScreenPainter : IDisposable
         var ground = page.Ground == ScreenGround.Full ? _look.Ground : _look.Veil;
         Add(new(0, 0, _width, _height), ground, c => c.DrawColor(ground, SKBlendMode.Src));
         if (page.Keys != null) Keyboard(page);
-        else if (page.Address.Length > 0 || page.Rows.Any(row => row.Wifi.Bars > 0)) First(page);
+        else if (page.Address.Length > 0 || page.Lists) First(page);
         else Middle(page, step);
     }
 
