@@ -187,7 +187,7 @@
         if (lr.right > fr.right - 24 + 1 || lr.left < fr.left + 24 - 1) throw new Error("the line runs past the frame's 24 px sides");
         var lines = Math.round(lr.height / parseFloat(ls.lineHeight || "0") || 0);
         out.notes.push("Save and Post read PadForge's words 12 px after Save..., " + Math.round(pr.height) + " px high, and matched Save... and CanSave in all "
-            + sampled + " reads" + (seenOff ? ", off while the scrub check ran" : "") + ". The line under it read PadForge's words at 13 px in the secondary color"
+            + sampled + " reads" + (seenOff ? ", off while the scrub check ran" : "") + ". The line under it read the box's words at 13 px in the secondary color"
             + (lines > 0 ? ", taking " + lines + (lines === 1 ? " line" : " lines") : ""));
 
         // -- Copy Summary, for the summary's length --

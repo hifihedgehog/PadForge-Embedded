@@ -932,8 +932,10 @@
         renderPower(sum);
         renderDevices(pad);
         renderOffer(pad);
-        els.cableText.textContent = pad && typeof pad.CableNote === "string" ? pad.CableNote : "";
-        els.cable.hidden = !els.cableText.textContent;
+        // A screen reader reads the line out each time its text is set.
+        var cable = pad && typeof pad.CableNote === "string" ? pad.CableNote : "";
+        if (els.cableText.textContent !== cable) els.cableText.textContent = cable;
+        els.cable.hidden = !cable;
     }
 
     // Each button is enabled while the box offers its command.

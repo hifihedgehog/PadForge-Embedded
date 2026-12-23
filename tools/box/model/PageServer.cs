@@ -1064,6 +1064,7 @@ public sealed class PageServer
         seat.Dispose();
         return null;
     }
+
     /// <summary>The access code and the page's address with the code. The
     /// address names the box by the IPv4 address the request reached
     /// (<see cref="FirstVisit"/>), or by its .local name on the setup
