@@ -36,7 +36,8 @@ public sealed partial class PageRoot
         // posts Force Dimension's SDK for Linux as it is downloaded, or the
         // library out of it. PadForge loads the copy on its next sweep and
         // says on the card what came of it, for a file that is no library
-        // too. arg: { "token" }, the file the page posted.
+        // too. arg: { "token" }, the file the page posted, null where the
+        // box could not take it.
         Add(gw, typeof(SettingsViewModel), "PickFalconLibrary_Click", async (o, a, _) =>
         {
             var settings = (SettingsViewModel)o;
@@ -44,13 +45,11 @@ public sealed partial class PageRoot
             try
             {
                 if (Transfers.TakeUpload(StringOf(a, "token"), out upload))
-                {
                     kept = await Task.Run(() => KeepLibrary(LibraryIn(upload)));
-                    // A full disk, say. The setting stays as it was, and the
-                    // status line reads PadForge's own words for a file it
-                    // could not save.
-                    if (kept == null) _main.SetStatus(Strings.Instance.Extras_Automation_NotSaved);
-                }
+                // A full disk, say. The setting stays as it was, and the
+                // status line reads PadForge's own words for a file it could
+                // not save.
+                if (kept == null) _main.SetStatus(Strings.Instance.Extras_Automation_NotSaved);
                 using var open = kept == null ? null : Transfers.ArmOpen(kept);
                 settings.PickFalconLibraryCommand.Execute(null);
             }

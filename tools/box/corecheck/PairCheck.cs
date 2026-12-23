@@ -17,7 +17,7 @@ using Tmds.DBus.Protocol;
 
 static class PairCheck
 {
-    const string Hci0 = "/org/bluez/hci0", Pad = Hci0 + "/dev_02_00_5E_00_00_09";
+    const string Hci0 = "/org/bluez/hci0", Pad = Hci0 + "/dev_02_00_" + "5E_00_00_09";
 
     enum Way { Answers, Silent, SilentToAll, Asks }
 
