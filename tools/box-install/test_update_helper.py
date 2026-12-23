@@ -213,6 +213,39 @@ cut(result="failed")
 h.clean()
 check("an install that ended is not run again", left(), {"folders": 0, "started": 0})
 os.unlink(mark)
+
+
+def failed(tries):
+    """An install whose install.sh fails, as the helper's own unit runs it."""
+    uid = cut(tries=tries)
+    root = os.path.join(state, uid, "payload")
+    with open(os.path.join(root, os.listdir(root)[0], "install.sh"), "w") as f:
+        f.write("exit 3\n")
+    uh.BOX_UNIT = "no-such-unit-of-this-check.service"
+    uh.run_install(uid, state, mark)
+    with open(os.path.join(state, "attempt.json")) as f:
+        att = json.load(f)
+    h.clean()
+    return {"result": att.get("result"), "exit": att.get("exit"), **left()}
+
+
+check("one that failed before the files moved", failed(1), {"result": "failed", "exit": 3, "folders": 0, "started": 0})
+open(mark, "w").close()
+check("one that failed while they moved is tried again", failed(1), {"result": None, "exit": None, "folders": 1, "started": 1})
+check("and no more after the third", failed(3), {"result": "failed", "exit": 3, "folders": 0, "started": 0})
+os.unlink(mark)
+
+# What a cut left half made goes, unless an install holds the lock.
+half = [os.path.join(work, n) for n in ("half1", "half2")]
+lock = os.path.join(work, "install.lock")
+for d in half:
+    os.makedirs(os.path.join(d, "x"))
+with open(lock, "w") as f:
+    uh.fcntl.flock(f, uh.fcntl.LOCK_EX)
+    h.clean_half_made(half, lock)
+    check("what an install makes ready stays while it runs", {"n": sum(map(os.path.exists, half))}, {"n": 2})
+h.clean_half_made(half, lock)
+check("what a cut left half made goes", {"n": sum(map(os.path.exists, half))}, {"n": 0})
 own = "http://127.0.0.1:%d" % srv.server_address[1]
 for feed, taken in (("https://api.github.com/repos/o/r", True), (own + "/f", True), ("http://localhost:8099/feed", True),
                     ("http://feed.example/f", False), ("http://127.0.0.1.feed.example/f", False),
