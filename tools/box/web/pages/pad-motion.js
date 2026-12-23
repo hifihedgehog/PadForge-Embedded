@@ -1404,6 +1404,23 @@
         listRows(src, pad, "GyroActivationButtons", items, function (rows, item) {
             items.appendChild(checkBox(rows, item, "IsOn", text(item.DisplayName)));
         });
+        // The keys a ListBox takes from its check boxes (OnKeyDown, wpf
+        // ListBox.cs). Its items take no focus, so Home and End scroll the
+        // list to its ends and the focus stays on its check box
+        // (NavigateToStartInternal, ItemsControl.cs). Page Up and Page Down
+        // look for an item to give the focus to, find none that takes it,
+        // and only bring the check box with the focus into view
+        // (NavigateByPage and FocusItem). Only an item's own letters are
+        // searched for, so the letters do nothing (OnTextInput).
+        box.addEventListener("keydown", function (e) {
+            if (e.altKey || e.metaKey) return;
+            if (e.key === "Home") box.scrollTop = 0;
+            else if (e.key === "End") box.scrollTop = box.scrollHeight;
+            else if (e.key === "PageUp" || e.key === "PageDown") {
+                e.target.closest(".ui-check").scrollIntoView({ block: "nearest", inline: "nearest" });
+            } else return;
+            e.preventDefault();
+        });
         var row = settingRow().add(
             rowLabel("dz-label", SW.Pad_GyroActivation_Buttons, SW.Pad_GyroActivation_Buttons_Tooltip),
             fillsSlot(box, 260),
