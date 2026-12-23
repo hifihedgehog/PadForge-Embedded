@@ -439,7 +439,9 @@ EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
         return NULL;
     SDL_LockJoysticks();
     bool serial = serial_path(SDL_GetJoystickID(joystick)) != NULL;
-    SDL_Haptic *haptic = serial && find_serial_haptics() ? serial_haptics.open(joystick) : NULL;
+    /* None opens once SDL_Quit has begun, which closes those that are open. */
+    bool opens = serial && __atomic_load_n(&running, __ATOMIC_ACQUIRE) && find_serial_haptics();
+    SDL_Haptic *haptic = opens ? serial_haptics.open(joystick) : NULL;
     if (haptic)
         __atomic_store_n(&serial_haptic_open, true, __ATOMIC_RELEASE);
     if (!serial && SDL_GetJoystickType(joystick) == SDL_JOYSTICK_TYPE_WHEEL) {

@@ -6,9 +6,10 @@
    controller of the box is a virtual joystick there.
 
    sdlbox.c sends PadForge's haptic calls for such a controller here, and it
-   holds SDL's joystick lock around each. Two settings of SDL's core are left
+   holds SDL's joystick lock around each. Three settings of SDL's core are left
    out: the list of devices with a set number of axes goes by USB IDs, which a
-   serial controller lacks, and nothing on the box sets SDL_HAPTIC_GAIN_MAX. */
+   serial controller lacks, and nothing on the box sets SDL_HAPTIC_GAIN_MAX or
+   SDL2_COMPAT. */
 #include "SDL_internal.h"
 
 #include "SDL_hidapihaptic_c.h"
