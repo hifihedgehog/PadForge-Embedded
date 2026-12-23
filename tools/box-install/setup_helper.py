@@ -243,14 +243,14 @@ def write_atomic(path, text, mode=0o600):
 
 def filter_text(on):
     """nft's commands that put the setup network's packet filter in place, or
-    take it away. PadForge's servers listen on every address of the box, and
-    so may an SSH server, and as a rule the access point has no password. So
-    a guest gets answers from dnsmasq, which gives out addresses (udp 67) and
-    names (53), from the redirect and from the page. dnsmasq also pings an
-    address before it gives it out, and hears the reply (--no-ping,
-    dnsmasq(8)). Any other port answers as a closed one does, which a phone
-    does not have to wait for. IPv6 is refused as a whole, and nothing goes
-    through the box to another network.
+    take it away. PadForge's servers listen on every address of the box, an
+    SSH server may do so too, and the access point has no password unless
+    setup.json gives it one. With the filter three things answer a guest:
+    dnsmasq, which gives out addresses (udp 67) and names (53), the redirect
+    and the page. dnsmasq also pings an address before it gives it out, and
+    the reply reaches it (--no-ping, dnsmasq(8)). Every other port answers as
+    a closed one does, so a phone that tries one does not wait. IPv6 is
+    refused as a whole, and nothing goes through the box to another network.
 
     The table is the helper's own, and its rules begin at the access point's
     interface, so they change nothing on another. They do not look at
