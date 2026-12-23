@@ -19,10 +19,11 @@
 // under it on Home, each extra's own page with its folds open, and Read
 // Your Recording over a snapshot the run saves and deletes again.
 //
-// The clean-up, which also runs after a failure, deletes that snapshot,
-// puts back the Motion Server, the language, the slot's tab and the
-// settings group the box held, and removes the frame. The notes give
-// counts, PadForge's words and culture names only.
+// The clean-up, which also runs after a failure, removes the frame, puts
+// back the language, the slot's tab, the settings group and the Motion
+// Server the box held, and deletes that snapshot. A part of it that fails
+// keeps none of the others from running. The notes give counts, PadForge's
+// words and culture names only.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -326,7 +327,7 @@
     }
 
     try {
-        B.deadline(600000);
+        B.deadline(args.limitMs || 500000);
         location.hash = "#/settings";
         var s = await B.waitFor(function () { return vm(); }, 20000, "Main.Settings");
         if (review()) throw new Error("a recording's review is open on the box at the start, and it covers every page this run reads");
@@ -502,37 +503,49 @@
     } catch (e) {
         out.error = String(e && e.message || e);
     } finally {
-        try {
-            if (frame) { frame.remove(); frame = null; }
-            var put = [];
-            if (saved && review()) {
-                M.invoke(review(), "Delete_Click", null);
-                await B.waitFor(function () { return !review(); }, 15000, "the snapshot's delete");
-                put.push("the snapshot");
-            }
-            if (dsu0 !== null) {
-                M.set(dash(), "EnableDsuMotionServer", false);
-                await B.waitFor(function () { return dash().EnableDsuMotionServer === false; }, 8000, "the Motion Server off again");
-                M.set(dash(), "DsuMotionServerPort", dsu0);
-                await B.waitFor(function () { return dash().DsuMotionServerPort === dsu0; }, 8000, "its port put back");
-                put.push("the Motion Server");
-            }
-            if (padId != null && tab0 != null) {
-                var pp = M.byId(padId);
-                if (pp && pp.SelectedConfigTab !== tab0) { M.set(pp, "SelectedConfigTab", tab0); put.push("SelectedConfigTab"); }
-            }
-            // American English goes back through the row's reset
-            // (SettingResetCommands.cs 95-99), which leaves the saved
-            // language empty as the box held it, and another start
-            // language is set again.
-            if (s0 && vm() && vm().SelectedLanguage !== s0) {
-                sessionStorage.setItem(TRIED, s0);
-                var english = list(vm().AvailableLanguages).filter(function (l) { return l && l.Tag === "en-US"; })[0];
-                if (english && english.Culture === s0) M.invoke(vm(), "ResetSettingCommand", "SelectedLanguage");
-                else M.set(vm(), "SelectedLanguage", s0);
-                put.push("SelectedLanguage");
-            }
-            if (g0 && vm() && vm().SelectedSettingsGroup !== g0) { M.set(vm(), "SelectedSettingsGroup", g0); put.push("SelectedSettingsGroup"); }
+        var put = [], failed = [];
+        var part = async function (what, back) {
+            try { if (await back()) put.push(what); }
+            catch (e) { failed.push(what + ": " + String(e && e.message || e)); }
+        };
+        if (frame) { frame.remove(); frame = null; }
+        // American English goes back through the row's reset
+        // (SettingResetCommands.cs 95-99), which leaves the saved
+        // language empty as the box held it, and another start
+        // language is set again.
+        await part("SelectedLanguage", function () {
+            if (!s0 || !vm() || vm().SelectedLanguage === s0) return false;
+            sessionStorage.setItem(TRIED, s0);
+            var english = list(vm().AvailableLanguages).filter(function (l) { return l && l.Tag === "en-US"; })[0];
+            if (english && english.Culture === s0) M.invoke(vm(), "ResetSettingCommand", "SelectedLanguage");
+            else M.set(vm(), "SelectedLanguage", s0);
+            return true;
+        });
+        await part("SelectedConfigTab", function () {
+            var pp = padId != null && tab0 != null ? M.byId(padId) : null;
+            if (!pp || pp.SelectedConfigTab === tab0) return false;
+            M.set(pp, "SelectedConfigTab", tab0);
+            return true;
+        });
+        await part("SelectedSettingsGroup", function () {
+            if (!g0 || !vm() || vm().SelectedSettingsGroup === g0) return false;
+            M.set(vm(), "SelectedSettingsGroup", g0);
+            return true;
+        });
+        await part("the Motion Server", async function () {
+            if (dsu0 === null) return false;
+            M.set(dash(), "EnableDsuMotionServer", false);
+            await B.waitFor(function () { return dash().EnableDsuMotionServer === false; }, 8000, "the Motion Server off again");
+            M.set(dash(), "DsuMotionServerPort", dsu0);
+            await B.waitFor(function () { return dash().DsuMotionServerPort === dsu0; }, 8000, "its port put back");
+            return true;
+        });
+        await part("the snapshot", async function () {
+            if (!saved) return false;
+            await B.dropRecording();
+            return true;
+        });
+        await part("the start values", async function () {
             await B.sleep(2000);
             var f3 = await B.fresh(), still = [];
             if (s0 && f3.get(vm().$id, "SelectedLanguage") !== s0) still.push("SelectedLanguage");
@@ -541,10 +554,12 @@
             try { sessionStorage.removeItem(TRIED); } catch (e) { }
             out.notes.push("clean-up: put back " + (put.length ? put.join(", ") : "nothing") + ". A fresh connection reads "
                 + (still.length ? "these still changed: " + still.join(", ") : "every start value"));
-            if (still.length) throw new Error("the clean-up left " + still.join(", ") + " changed");
-        } catch (e) {
+            if (still.length) throw new Error(still.join(", ") + " still changed");
+            return false;
+        });
+        if (failed.length) {
             out.ok = false;
-            out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+            out.error = (out.error ? out.error + "; " : "") + "clean-up: " + failed.join("; ");
         }
     }
     out.records = [];
