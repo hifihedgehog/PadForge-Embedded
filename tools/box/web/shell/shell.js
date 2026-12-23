@@ -1405,6 +1405,8 @@
         var st = settingsOf();
         if (!switcher || !st) return;
         var scroll = switcher.scroll;
+        // A keyboard that is on a row stays on that place in the list.
+        var at = Array.prototype.indexOf.call(scroll.querySelectorAll(".pf-switcher-row"), document.activeElement);
         scroll.textContent = "";
         (Array.isArray(st.ProfileItems) ? st.ProfileItems : []).forEach(function (item) {
             if (!item || typeof item !== "object") return;
@@ -1421,6 +1423,8 @@
             scroll.appendChild(row);
         });
         if (UI && UI.refresh) UI.refresh(scroll);
+        var rows = scroll.querySelectorAll(".pf-switcher-row");
+        if (at >= 0 && rows.length) rows[Math.min(at, rows.length - 1)].focus({ preventScroll: true });
     }
 
     // Placement Bottom on the pill (5852-5853): the popup's corner at the
