@@ -140,6 +140,15 @@ internal static class PlatformWords
         ["Extras_Magnifier_Footer"] = "The magnifier shows over a PC\u2019s picture on this device\u2019s own display. A macro can show or " +
             "hide it, or show it only while held.",
         ["Box_Magnifier_Pointer"] = "This device does not know where the PC\u2019s pointer is, so Pointer is the display\u2019s center.",
+        // The Touchpad Overlay and the Touch Controller are drawn on the box's
+        // own display, over a PC's picture, for fingers. PadForge's words speak
+        // of a mouse at that screen, of its primary display and of a game's
+        // window.
+        ["Extras_TouchpadOverlay_DragHint"] = "Drag it with three fingers to move it, or by its lower right corner to size it.",
+        ["Extras_TouchController_NoPads"] = "No pads yet. New Pad makes one from a starter and opens Arrange.",
+        ["Extras_TouchController_PrimaryDisplay"] = "this device\u2019s display",
+        ["Extras_TouchController_Footer"] = "The pad shows over a PC\u2019s picture on this device\u2019s own display.",
+        ["Box_NoTouchScreen"] = "This shows on a touch screen connected to this device by HDMI and USB, while Use a Display is on.",
         ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
         ["Dashboard_WebPlainLocalOnlyHint"] = "For a tunnel or reverse proxy on this device. Other devices cannot open the plain address.",
         ["Dashboard_RemoteLinkFooter"] = "A paired device can drive this one\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +

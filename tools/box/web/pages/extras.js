@@ -316,12 +316,13 @@
     // and pages/extras-magnifier.js). Automation shows only where the box
     // offers outside programs (S.outsidePrograms).
     //
-    // Of the On Screen group the Screen Overlay, the Crosshair and the
-    // Magnifier are here. The box shows them on its own display, and the pages
-    // of the first two are in pages/extras-onscreen.js. The Overlays (476-481
-    // and 1771-2007), the Touchpad Overlay (482-488 and 2009-2088) and the
-    // Touch Controller (489-495 and 2092-2423) draw over the game on the PC's
-    // screen, and the box runs no game.
+    // Of the On Screen group (473-515), the Touchpad Overlay (482-488 and
+    // 2009-2088), the Touch Controller (489-495 and 2092-2423), the Screen
+    // Overlay, the Crosshair and the Magnifier show on the box's own display,
+    // over a PC's picture. The pages of the first two are in
+    // pages/extras-touch.js and those of the next two in
+    // pages/extras-onscreen.js. The Overlays (476-481 and 1771-2007) draw over
+    // the game on the PC's screen, and the box runs no game.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
@@ -3331,10 +3332,11 @@
 
     // The parts an extra's page shares, for the pages drawn in files of their
     // own (pages/extras-automation.js, pages/extras-plugins.js,
-    // pages/extras-magnifier.js, pages/extras-remoteplay.js and
-    // pages/extras-onscreen.js).
+    // pages/extras-magnifier.js, pages/extras-remoteplay.js,
+    // pages/extras-onscreen.js and pages/extras-touch.js).
     S.extrasParts = {
-        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset, open: open, badge: badge
+        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset, open: open, badge: badge,
+        linkNote: linkNote
     };
 
     S.page("extras", {

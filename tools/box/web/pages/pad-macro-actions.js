@@ -261,6 +261,10 @@
         MacroAction_KeyColors_RestKeep: "Keep Their Colors", // 6424
         MacroAction_SetKeyColors_Hint: "The action lights the same keys on every keyboard this virtual controller lights, over the colors it sets for them under Lights & Sound. The numbers show the order picked. Countdown turns the keys off one at a time, the last one picked first, so pick 1 to 0 for a cooldown on the number row. A keyboard or mouse lights only while its Control This Device’s Lighting is on.", // 6425
         MacroAction_Type_ProfileShortcut: "Profile Shortcut", // 6581
+        MacroAction_Type_ShowTouchControllerPad: "Show Touch Controller Pad",
+        MacroAction_ShowTouchControllerPad_Named: "Pad by Name",
+        MacroAction_ShowTouchControllerPad_Next: "Next Pad",
+        MacroAction_ShowTouchControllerPad_Previous: "Previous Pad",
         MacroAction_Type_ProblemRecording: "Problem Recording", // 6584
         MacroAction_ProblemRecording_Toggle: "Start or Stop Recording", // 6586
         MacroAction_ProblemRecording_Mark: "Mark the Recording" // 6587
@@ -1862,16 +1866,42 @@
                 return row;
             }
         },
-        // Left out, since each names a window PadForge draws over the game
-        // on the PC's screen, and the box runs no game:
+        // StepFieldsTouchControllerPad (PadPage.xaml, for Show Touch
+        // Controller Pad): which pad of the Touch Controller the step shows,
+        // 200 wide at the least, by TouchControllerPadStepIndex in
+        // TouchControllerPadStep's order. While the step names a pad
+        // (ShowsTouchControllerPadName), the pad's name follows 8 after it: an
+        // editable box that offers the pads' names, as the profile's above
+        // does. The reset puts back Next Pad with no name.
+        {
+            flag: "IsTouchControllerPadType",
+            members: ["TouchControllerPadStepIndex", "ShowsTouchControllerPadName", "TouchControllerPadName", "TouchControllerPadChoices"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.MacroAction_Type_ShowTouchControllerPad));
+                row.appendChild(tag(fixedCombo(src, a, "TouchControllerPadStepIndex", [
+                    { text: SW.MacroAction_ShowTouchControllerPad_Named },
+                    { text: SW.MacroAction_ShowTouchControllerPad_Next },
+                    { text: SW.MacroAction_ShowTouchControllerPad_Previous }
+                ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ShowTouchControllerPad }), 15020));
+                var name = row.appendChild(tag(K.editCombo(src, a, "TouchControllerPadName", {
+                    items: function () { return a.TouchControllerPadChoices; },
+                    watch: [a, "TouchControllerPadChoices"],
+                    minWidth: 200, label: SW.MacroAction_ShowTouchControllerPad_Named, cls: "macro-actions-profile-name"
+                }), 15026));
+                src.reread(a, "TouchControllerPadChoices");
+                showWhile(src, a, "ShowsTouchControllerPadName", name);
+                row.appendChild(settingReset(src, a, "TouchControllerPadStep", SW.MacroAction_Type_ShowTouchControllerPad, 15030));
+                return row;
+            }
+        },
+        // Left out, since it names a window PadForge draws over the game on
+        // the PC's screen, and the box runs no game:
         // StepFieldsScreenOverlayTarget (PadPage.xaml 14996-15003), the
         // Screen Overlay that Toggle Screen Overlay, Pan Keyboard Screen
         // Picture and a keyboard screen step of the Screen Overlay kind name
-        // (IsScreenOverlayTargetType, MacroItem.cs 3523-3525), and
-        // StepFieldsTouchControllerPad (15017-15032), for Show Touch
-        // Controller Pad. The box's type list leaves out Toggle Touchpad
-        // Overlay, Toggle Screen Overlay, Toggle Touch Controller, Show Touch
-        // Controller Pad and Touch Controller While Held (model/PageRoot.cs,
+        // (IsScreenOverlayTargetType, MacroItem.cs 3523-3525). The box's type
+        // list leaves out Toggle Screen Overlay (model/PageRoot.cs,
         // CatalogRoot).
         //
         // Left out: StepFieldsCrosshairTarget (PadPage.xaml 15006-15013), for

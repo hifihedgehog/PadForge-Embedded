@@ -726,13 +726,13 @@ static class TouchCheck
             hand.Facts = hand.Facts with { Holds = false, Others = true };
             hand.Show();
             hand.Do(TouchStep.Down, hand.On("Couch"));
-            Is("a finger picks the row it lands on", hand.Rows() + hand.Told(), "Desk to A List, two lit");
+            Is("a finger picks the row it lands on", hand.Rows() + hand.Told(), "Desk to A Name, two lit");
             hand.Do(TouchStep.Down, hand.On("Desk"), finger: 2);
             hand.Do(TouchStep.Up, hand.On("Desk"), finger: 2);
-            Is("a second finger is nothing", hand.Rows() + hand.Told(), "Desk to A List, two lit");
+            Is("a second finger is nothing", hand.Rows() + hand.Told(), "Desk to A Name, two lit");
             hand.Do(TouchStep.Up, hand.On("Couch"));
             Is("it lifts, and that PC is asked", hand.Told(), "watch two");
-            Is("the row stays picked", hand.Rows(), "Desk to A List, two picked");
+            Is("the row stays picked", hand.Rows(), "Desk to A Name, two picked");
             hand.Do(TouchStep.Down, hand.On("Desk"));
             hand.Do(TouchStep.Move, hand.On("Couch"));
             hand.Do(TouchStep.Up, hand.On("Couch"));
