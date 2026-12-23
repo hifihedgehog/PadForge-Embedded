@@ -229,6 +229,7 @@
             <span id="no-code-icon"></span>
             <div class="ui-infobar-text">
                 <div id="no-code-text" data-word="Box_SetUp_NoCode">The access code will not show here until you switch PadForge&rsquo;s device off and on, then open this page again.</div>
+                <div id="code-elsewhere" data-word="Box_SetUp_CodeElsewhere" hidden>You find the access code in Settings, in a browser that is signed in, or on a display at PadForge&rsquo;s device.</div>
                 <div id="code-after" hidden>
                     <div id="code-after-text"></div>
                     <button type="button" class="ui-button" id="copy-first"></button>
@@ -271,6 +272,7 @@
                 <div class="label" data-word="Dashboard_WebAccessCode">Access Code</div>
                 <div class="code" id="code-line"><bdi dir="ltr" id="code"></bdi></div>
                 <div class="ui-card-header" id="code-none" data-word="Box_SetUp_NoCode" hidden>The access code will not show here until you switch PadForge&rsquo;s device off and on, then open this page again.</div>
+                <div class="ui-card-header" id="code-kept" data-word="Box_SetUp_CodeElsewhere" hidden>You find the access code in Settings, in a browser that is signed in, or on a display at PadForge&rsquo;s device.</div>
                 <div class="ui-card-header" id="code-there" hidden></div>
             </div>
         </div>
@@ -474,10 +476,11 @@
     // The state says whether this view hands the access code over
     // (givesCode), and it holds the code when it does. The code then stands
     // over the list from the start, since a phone can close this view as
-    // soon as the join closes the access point. For a box in use one of two
+    // soon as the join closes the access point. For a box in use one of three
     // sentences stands there, for the same reason: the address that shows the
     // code after the join (codeAfter), or, on a box that has had a network
-    // since it was switched on, how to get the code. The state is asked
+    // since it was switched on, how to get the code (codeAfterStart), or, on
+    // one that knows a Wi-Fi network, where the code is. The state is asked
     // first, so none of them moves a row that is already drawn.
     function load() {
         fetch("/setup/state", { cache: "no-store" }).then(function (r) {
@@ -485,7 +488,8 @@
         }).then(function (s) {
             var after = !!(s && s.codeAfter && s.address);
             noCode.hidden = !s || s.givesCode !== false;
-            document.getElementById("no-code-text").hidden = after;
+            document.getElementById("no-code-text").hidden = after || !(s && s.codeAfterStart);
+            document.getElementById("code-elsewhere").hidden = after || !!(s && s.codeAfterStart);
             document.getElementById("code-after").hidden = !after;
             plain = after ? s.address : "";
             tellAddress(document.getElementById("code-after-text"), plain);
@@ -556,7 +560,8 @@
         document.getElementById("address").textContent = a.address;
         document.getElementById("code").textContent = a.code || "";
         document.getElementById("code-line").hidden = !a.code;
-        document.getElementById("code-none").hidden = !!(a.code || a.codeAfter);
+        document.getElementById("code-none").hidden = !!(a.code || a.codeAfter) || !a.codeAfterStart;
+        document.getElementById("code-kept").hidden = !!(a.code || a.codeAfter || a.codeAfterStart);
         document.getElementById("code-there").hidden = !!a.code || !a.codeAfter;
         tellAddress(document.getElementById("code-there"), a.address);
         tell(document.getElementById("handover-after"),

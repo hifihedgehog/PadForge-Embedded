@@ -16,15 +16,15 @@ Requests are one line of JSON each, and so are the answers:
                       address while it is up, the last join's failure,
                       had_network: whether the box has had a network since
                       it was switched on, joined: the mark of the last
-                      join that left one, a UUID, or null, and
+                      join that left one, a UUID, or null, saved: whether
+                      it knew a network to go back to when its access point
+                      opened, or has joined one since, and
                       needs_restart: whether the Wi-Fi chip has stopped
                       answering and only a restart of the box helps. For
                       the box's own display also reason: why the last join
                       failed (password, gone, address or null), network:
                       the name of the Wi-Fi network the box is on, or
-                      null, saved: whether it knew a network to go back to
-                      when its access point opened, or has joined one
-                      since, and scanning: whether a scan is to come or
+                      null, and scanning: whether a scan is to come or
                       under way
   {"op": "networks"}  the networks of the last scan
   {"op": "scan"}      scan again. The access point closes for that, so
@@ -34,7 +34,8 @@ Requests are one line of JSON each, and so are the answers:
                       The answer comes before the access point closes,
                       as wifi-connect answers its connect request
                       (src/server.rs 182-203, src/network.rs 220-293).
-                      An accepted join's answer has had_network too.
+                      An accepted join's answer has had_network and saved
+                      too.
                       A hidden network comes as "name": TEXT in place of
                       its id. The box joins from its access point alone,
                       unless "leave": true says that it may leave the
@@ -584,6 +585,17 @@ class Nm:
         line = out[:-1] if out.endswith("\n") else out
         return split_terse(line)[0] if line else ""
 
+    def key_mgmt(self, conn_uuid):
+        """How a saved network is secured, "none" for an open one, or None
+        when nmcli does not say. NetworkManager has "none" for WEP and
+        nothing for an open network."""
+        code, out = self.run(["nmcli", "-g", "802-11-wireless-security.key-mgmt", "connection", "show",
+                              "uuid", conn_uuid])
+        if code != 0:
+            return None
+        kind = out.strip()
+        return "none" if not kind else "wep" if kind == "none" else kind
+
     def saved_wifi(self, skip):
         """The saved networks' UUIDs and names, as nmcli shows the names."""
         code, out = self.run(["nmcli", "-t", "-f", "UUID,TYPE", "connection", "show"])
@@ -717,10 +729,10 @@ class Helper:
             return {"accepted": False, "error": "bad password"}
         # The join itself gives the box a network, so whether it leaves its
         # mark is settled here, with the answer that says so.
-        self.join_request = (net, password, not self.had_network)
+        self.join_request = (net, password, not self.had_network and not self.saved, req.get("leave") is not True)
         self.state = "joining"
         self.error = self.reason = None
-        return {"accepted": True, "had_network": self.had_network}
+        return {"accepted": True, "had_network": self.had_network, "saved": self.saved}
 
     # The state machine, on the main thread
 
@@ -985,16 +997,17 @@ class Helper:
         else:
             log("could not %s the setup network's packet filter" % ("set" if on else "take away"))
 
-    def _join(self, net, password, marks):
+    def _join(self, net, password, marks, guest):
         self.sleep(self.join_delay_s)
         log("joining the chosen network")
         self._set("joining")
         before = self.nm.network_state(self.hotspot_uuid), self.nm.wifi
         raw = bytes.fromhex(net["id"])
-        # The profile replaces the ones saved for this name before. When one of
-        # them says that the network hides its name, the new one says so too,
-        # so that NetworkManager goes on asking for it.
-        olds = [u for u, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}) if shown(ssid) == display_name(raw)]
+        # The profile replaces the ones saved for this name before, once it has
+        # worked. When one of them says that the network hides its name, the new
+        # one says so too, so that NetworkManager goes on asking for it.
+        saved = self.nm.saved_wifi(skip={self.hotspot_uuid})
+        olds = [u for u, ssid in saved if shown(ssid) == display_name(raw)]
         hidden = "hidden" in net or any(self.nm.hides_name(u) for u in olds)
         self._close_hotspot()
         conn_uuid = str(uuidlib.uuid4())
@@ -1012,14 +1025,26 @@ class Helper:
             error = "could not save"
         if error is None and not (self.nm.up(conn_uuid, 45) and self._network() == "connected"):
             error, reason = "could not join", self.nm.failed
-        if error is None and marks:
+        # The box's own display can ask for a join before the access point has
+        # opened, and self.saved is known from then on only.
+        if error is None and marks and not saved:
             self._note_join(conn_uuid)
         with self.lock:
             self.join_request = None
             self.error, self.reason = error, reason
         if error is None:
             for old_uuid in olds:
-                self.nm.delete(old_uuid)
+                # Anybody near can use the setup network, and could have the
+                # box join a network of their own that has the name of the
+                # owner's. So a join made there leaves a saved network that
+                # is secured in another way or by another password.
+                # NetworkManager tries the one it was on last first, and the
+                # next one when that turns the box down
+                # (nm_settings_connection_cmp_autoconnect_priority in
+                # src/core/settings/nm-settings-connection.c, and
+                # device_state_changed in src/core/nm-policy.c, at 1.52.1).
+                if not guest or self.nm.key_mgmt(old_uuid) == key_mgmt and self.nm.psk(old_uuid) == (psk or ""):
+                    self.nm.delete(old_uuid)
             with self.lock:
                 self.saved = True
             log("joined the chosen network")
@@ -1042,17 +1067,18 @@ class Helper:
         self._set("connecting")
 
     def _note_join(self, conn_uuid):
-        """Leaves the mark of a join that worked on a box that had had no
-        network since it was switched on: the new network's UUID, in the
-        answer to state and in the state folder. The page server shows the
+        """Leaves the mark of a join that worked on a box that knew no network
+        and had had none since it was switched on: the new network's UUID, in
+        the answer to state and in the state folder. The page server shows the
         access code at the page's plain address after a mark it has not seen,
         until a browser opens the page (FirstVisit in model/PageServer.cs).
         Anybody near can use the setup network, and could have the box join a
-        network of their own. Switching the box on takes a person who stands
-        at it, where a stranger with a jammer can take a running box off its
-        network from outside. In a file the mark outlasts a power cut before
-        that visit. A join that fails leaves none, and neither does a saved
-        network that comes back."""
+        network of their own. A box that knows a network opens the setup
+        network after a power cut too, when the router starts more slowly than
+        the box, so there a join leaves no mark. A stranger with a jammer can
+        take a running box off its network from outside. In a file the mark
+        outlasts a power cut before that visit. A join that fails leaves none,
+        and neither does a saved network that comes back."""
         with self.lock:
             self.joined = conn_uuid
         try:

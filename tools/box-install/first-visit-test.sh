@@ -56,22 +56,25 @@ rpid=
 # one it accepts, and any other request as it answers a state request
 # while its access point is up. Both answers carry had_network as the file
 # $t/had gives it in JSON, and leave it out while that file is empty, as a
-# helper from before the member does. The answer to state has joined too, the
+# helper from before the member does, and saved the same way as $t/saved
+# gives it. The answer to state has joined too, the
 # mark of a join, which is the text of the file $t/joined, null while that
 # file is empty, and left out while it is missing. It logs each request's op
 # and nothing else.
 printf true > "$t/had"
+printf false > "$t/saved"
 : > "$t/joined"
 cat > "$t/helper.py" <<'EOF'
 import json, os, socket, sys
-path, log, had, joined = sys.argv[1:5]
+path, log, had, joined, saved = sys.argv[1:6]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.bind(path)
 s.listen(8)
 def line(answer):
-    text = open(had).read()
-    if text:
-        answer["had_network"] = json.loads(text)
+    for name, held in ("had_network", had), ("saved", saved):
+        text = open(held).read()
+        if text:
+            answer[name] = json.loads(text)
     return json.dumps(answer).encode() + b"\n"
 def state():
     a = {"state": "hotspot", "address": "10.42.0.1", "networks": []}
@@ -127,7 +130,7 @@ trap cleanup EXIT
 : > "$t/helper.log"
 helper() {
     rm -f "$t/helper.sock"
-    python3 -I "$t/helper.py" "$t/helper.sock" "$t/helper.log" "$t/had" "$t/joined" &
+    python3 -I "$t/helper.py" "$t/helper.sock" "$t/helper.log" "$t/had" "$t/joined" "$t/saved" &
     hpid=$!
     for _ in $(seq 1 50); do [ -S "$t/helper.sock" ] && break; sleep 0.1; done
 }
@@ -257,9 +260,9 @@ joins() {
     local s1 g s2 bare="\"address\":\"http://$me.local:$port/\""
     addr=10.42.0.1
     s1=$(get "10.42.0.1:$port" /setup/state)
-    g="$(grep -oE '"(givesCode|codeAfter)":[a-z]*' "$t/body" | paste -sd' '), the code in it $(has "$c" "$t/body"), the bare address $(has "$bare" "$t/body")"
+    g="$(grep -oE '"(givesCode|codeAfter|codeAfterStart)":[a-z]*' "$t/body" | paste -sd' '), the code in it $(has "$c" "$t/body"), the bare address $(has "$bare" "$t/body")"
     s2=$(get "10.42.0.1:$port" /setup/join POST join '{"id":"test","password":"test"}')
-    echo "$s1, $g, a join $s2, accepted $(has '"accepted":true' "$t/body"), code in it $(has "$c" "$t/body"), $(grep -o '"codeAfter":[a-z]*' "$t/body" || echo 'no codeAfter'), the bare address $(has "$bare" "$t/body")"
+    echo "$s1, $g, a join $s2, accepted $(has '"accepted":true' "$t/body"), code in it $(has "$c" "$t/body"), $(grep -oE '"(codeAfter|codeAfterStart)":[a-z]*' "$t/body" | paste -sd' '), the bare address $(has "$bare" "$t/body")"
 }
 # worked: the helper's mark of a join that worked on a box just switched on,
 # another one for each.
@@ -451,8 +454,8 @@ s=$(get "$local_host" "/?code=")
 echo "  an empty field: $s, a form $(has '<form action="/" method="get">' "$t/body")"
 
 # A box whose code has opened the page hands it over on the setup network no
-# more. On a box that has had no network since it was switched on, the helper
-# marks a join that worked, and the plain address then shows the code on the
+# more. On a box that knows no network and has had none since it was switched
+# on, the helper marks a join that worked, and the plain address then shows the code on the
 # network the box joined, until a browser that is in opens the page. A box
 # that ran and lost its network gets no mark, whatever its joins do.
 # visits: what the plain address gives a browser with no cookie, on the
@@ -479,6 +482,12 @@ for h in true "" '"false"'; do
     echo "code used, had_network ${h:-left out}, a join: $(joins "$h"), code used: $(used)"
     visits
 done
+for k in true ""; do
+    printf '%s' "$k" > "$t/saved"
+    echo "code used, saved ${k:-left out}, had_network false, a join: $(joins false), code used: $(used)"
+    visits
+done
+printf false > "$t/saved"
 rm -f "$t/joined"
 echo "code used, a helper with no word of marks: $(joins "")"
 visits
