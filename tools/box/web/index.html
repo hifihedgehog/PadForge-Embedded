@@ -54,6 +54,9 @@
 <div id="shell">
     <header id="titlebar">
         <div class="tb-warmth"></div>
+        <!-- The pane's button, on a page too narrow for the pane beside it
+             (shell/shell.js, setPane). -->
+        <button type="button" id="tb-pane" class="tb-pane" aria-controls="pane" aria-expanded="false"></button>
         <!-- MainWindow.xaml 79-82: PadForge's icon in a box of 24 by 24 and its
              name, which is the window's title too (MainViewModel.cs 140). The
              payload puts the icon beside the page
@@ -69,6 +72,7 @@
         <div class="tb-trail"></div>
     </header>
     <div id="frame">
+        <div id="pane-ground"></div>
         <nav id="pane">
             <div class="pane-list">
                 <a class="nav-item" href="#/home" data-page="home"><span class="pick-bar"></span><i data-ui="DecorativeStrokeIcon" data-icon="home"></i><span class="nav-text" data-word="Home_Title"></span></a>

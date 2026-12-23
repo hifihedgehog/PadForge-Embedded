@@ -357,7 +357,7 @@
     function inUse() {
         function shows(el) { return el.getClientRects().length > 0; }
         var at = document.activeElement;
-        return pressed || !!(dialog || typeBar || switcher || pillDrag)
+        return pressed || !!(dialog || typeBar || switcher || pillDrag || paneOpen)
             || (at === typedIn && at instanceof HTMLElement && at.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])"))
             || Array.prototype.some.call(document.querySelectorAll("[role=dialog], [role=menu], body > div:not(#shell, #live-said)"), shows);
     }
@@ -932,7 +932,10 @@
         var cards = pillBounds();
         if (!cards.length) return;
         var colLeft = cards[0].left, colRight = cards[0].left + cards[0].width;
-        if (x < colLeft - 20 || x > colRight + 20) {
+        if (x < colLeft - 20 || x > colRight + 20 || (narrow.matches && !paneOpen)) {
+            // Over the Devices page a narrow page's pane gives way, so that
+            // the rows a drop can meet are seen.
+            if (current === "devices") setPane(false);
             d.swapMode = false;
             d.drop = -1;
             d.swap = -1;
@@ -1119,6 +1122,19 @@
             e.preventDefault();
             invoke(rootOf(), "OnSidebarCardDrop", { PadIndex: at.pad, Devices: rows.map(function (r) { return { $ref: r.$id }; }) });
         });
+        // A device's drag opens a narrow page's pane, whose pills take the
+        // drop, and closes it as it ends. It waits for the drag to have
+        // begun, since a page that changes inside dragstart ends the drag.
+        var opened = false;
+        document.addEventListener("dragstart", function (e) {
+            if (!narrow.matches || paneOpen || !Shell.takesDeviceDrops || !carriesDevice(e)) return;
+            opened = true;
+            setTimeout(function () { if (opened) setPane(true); }, 0);
+        });
+        document.addEventListener("dragend", function () {
+            if (opened) setPane(false);
+            opened = false;
+        });
     }
 
     // A controller's page whose slot is gone, deleted here or on another
@@ -1235,16 +1251,19 @@
         // the centered bar stands where it does.
         var box = t.entry.getBoundingClientRect();
         t.el.hidden = false;
-        if (t.below) {
-            t.el.style.left = Math.round(box.left + (box.width - t.el.offsetWidth) / 2) + "px";
-            t.el.style.top = Math.round(box.bottom + 10) + "px";
-        } else if (getComputedStyle(t.entry).direction === "rtl") {
-            t.el.style.left = Math.round(box.left - 10 - t.el.offsetWidth) + "px";
-            t.el.style.top = Math.round(box.top + 10) + "px";
-        } else {
-            t.el.style.left = Math.round(box.right + 10) + "px";
-            t.el.style.top = Math.round(box.top + 10) + "px";
-        }
+        var wide = t.el.offsetWidth, tall = t.el.offsetHeight;
+        var cw = document.documentElement.clientWidth, ch = document.documentElement.clientHeight;
+        var left, top = box.top + 10;
+        if (t.below) left = box.left + (box.width - wide) / 2;
+        else if (getComputedStyle(t.entry).direction === "rtl") left = box.left - 10 - wide;
+        else left = box.right + 10;
+        // A bar that would run out of the window moves back into it, as a
+        // popup moves back onto the screen. Where a narrow page has no room
+        // beside the entry, the bar goes under it, which keeps the entry in
+        // sight.
+        if (t.below || left < 0 || left + wide > cw) top = box.bottom + 10;
+        t.el.style.left = Math.round(Math.max(0, Math.min(left, cw - wide))) + "px";
+        t.el.style.top = Math.round(Math.max(0, Math.min(top, ch - tall))) + "px";
         if (t.fromKeyboard) {
             var first = t.el.querySelector(".type-bar-choice:not(.unavailable)");
             if (first) first.focus();
@@ -1582,6 +1601,7 @@
         }
         closeDialog(false);
         closeTypeBar(false);
+        setPane(false);
         Object.keys(pages).forEach(function (name) {
             var p = pages[name];
             if (!p.root) return;
@@ -1612,6 +1632,53 @@
         }
         tell(tagOf(r), act);
         leaveGonePad();
+    }
+
+    // The pane of a narrow page. PadForge's window is never narrower than
+    // 900 and keeps its pane open (MainWindow.xaml, MinWidth and
+    // PaneDisplayMode). A phone is narrower than that, so there the pane
+    // folds as WinUI's NavigationView, the model of WPF-UI's, folds its own
+    // below 641 (NavigationView.cpp, UpdateAdaptiveLayout and
+    // CompactModeThresholdWidth): a button in the title bar opens it over
+    // the page. A pick in it closes it, the entry of the page that shows
+    // included (ClosePaneIfNeccessaryAfterItemIsClicked), and so do Escape,
+    // a press beside it (AttemptClosePaneLightly) and the focus going
+    // elsewhere. Opened from the keyboard it takes the focus, and closed
+    // with the focus in it, it gives the focus to its button.
+    var narrow = window.matchMedia("(max-width: 640.98px)");
+    var paneOpen = false;
+    function setPane(open) {
+        open = open && narrow.matches;
+        if (open === paneOpen) return;
+        paneOpen = open;
+        var pane = $("pane"), button = $("tb-pane");
+        $("shell").classList.toggle("pane-open", open);
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+            var first = pane.querySelector("[aria-current]") || pane.querySelector(".nav-item");
+            if (keyLast) first.focus();
+            return;
+        }
+        closeTypeBar(false);
+        if (keyLast && narrow.matches && pane.contains(document.activeElement)) button.focus();
+    }
+
+    function buildPane() {
+        var button = $("tb-pane");
+        button.title = W.Search_Group_Pages;
+        button.setAttribute("aria-label", W.Search_Group_Pages);
+        button.appendChild(UI.symbol("Navigation24", 20));
+        button.addEventListener("click", function () { setPane(!paneOpen); });
+        // The buttons on a controller's entry keep their clicks to
+        // themselves, so the pane stays open for them.
+        document.addEventListener("click", function (e) {
+            if (!paneOpen || !(e.target instanceof Element) || e.target.closest("#tb-pane, .type-bar")) return;
+            if (!e.target.closest("#pane") || e.target.closest(".nav-item, .slot-pill, #add-controller")) setPane(false);
+        });
+        document.addEventListener("focusin", function (e) {
+            if (paneOpen && e.target instanceof Element && !e.target.closest("#pane, #tb-pane, .type-bar")) setPane(false);
+        });
+        narrow.addEventListener("change", function () { setPane(false); });
     }
 
     // The box's name for each page, the tag NavigateToTag takes
@@ -1738,6 +1805,7 @@
 
     function openDialog(kind, label, opener) {
         closeDialog(false);
+        setPane(false);
         var ground = h("div", "shell-dialog");
         var frame = h("div", "shell-dialog-frame " + kind);
         frame.setAttribute("role", "dialog");
@@ -1773,12 +1841,18 @@
         d.ground.remove();
         $("pages").removeAttribute("inert");
         markNav();
-        if (returnFocus && d.opener && d.opener.focus) d.opener.focus();
+        // What opened it can stand in a narrow page's folded pane, whose
+        // button then takes the focus.
+        var to = d.opener && narrow.matches && $("pane").contains(d.opener) ? $("tb-pane") : d.opener;
+        if (returnFocus && to && to.focus) to.focus();
     }
     Shell.closeDialog = closeDialog;
 
     document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && dialog && !e.defaultPrevented) {
+        if (e.key === "Escape" && paneOpen && !e.defaultPrevented) {
+            e.preventDefault();
+            setPane(false);
+        } else if (e.key === "Escape" && dialog && !e.defaultPrevented) {
             e.preventDefault();
             if (dialog.kind === "review") closeReview();
             else closeDialog(true);
@@ -2629,6 +2703,7 @@
         search.setAttribute("aria-label", W.Search_Placeholder);
         // The shortcut in the language's own Ctrl (MainWindow.xaml.cs 6132).
         search.querySelector(".key-chip").textContent = W.Key_Control + " K";
+        buildPane();
         buildPill();
         buildFullScreen();
         // Add Controller's plus: PlusLineGeometry at 12 with a 1.6 stroke
