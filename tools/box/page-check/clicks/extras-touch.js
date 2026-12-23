@@ -274,10 +274,20 @@
         B.step("Devices");
         await realClick(q(".ex-page-switch .ui-toggle, .ex-page-switch label", own), "the page's switch");
         await holds("EnableTouchController", true, "the page's switch");
+        // With a touch screen the page has PadForge's own status. None is
+        // there, so the page is told of one as the box tells it.
+        var card2 = q(".ex-status-card", own), foot = q(".ex-status", tile("TouchController"));
+        var says = function (words) { return function () { return q(".ex-status-text", card2).textContent === words() && foot.textContent === words(); }; };
+        M.receive({ op: "change", id: e().$id, prop: "HasTouchScreen", value: true });
+        await B.waitFor(says(function () { return str(tc().StatusLine) || "a status"; }), 5000, "PadForge's status with a touch screen");
+        check(q(".ex-flame", card2).classList.contains("wait") === (tc().IsShowing !== true), "the flame does not follow the pad");
+        out.notes = (out.notes || []).concat("with a touch screen: " + str(tc().StatusLine));
+        M.receive({ op: "change", id: e().$id, prop: "HasTouchScreen", value: there });
+        if (!there) await B.waitFor(says(function () { return NONE; }), 5000, "the line about a touch screen again");
         var row2 = await B.waitFor(function () {
             return (M.root().Live.Devices || []).filter(function (d) { return d && str(d.DeviceName) === "Touch Controller"; })[0];
         }, 10000, "the Touch Controller among the devices");
-        out.records.push({ line: 2124, check: "the page's switch turns the Touch Controller on, and Devices then has its row, " + (row2.IsOnline ? "connected" : "offline") });
+        out.records.push({ line: 2124, check: "the page's switch turns the Touch Controller on, its status is PadForge's own where a touch screen is there, and Devices then has its row, " + (row2.IsOnline ? "connected" : "offline") });
         await realClick(q(".ex-page-switch .ui-toggle, .ex-page-switch label", own), "the page's switch");
         await holds("EnableTouchController", false, "the page's switch off");
         out.ok = true;
