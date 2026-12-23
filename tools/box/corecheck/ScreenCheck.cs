@@ -5,7 +5,8 @@
 //     The rules that need no board: which mode of a display is taken, where a
 //     picture goes on it, and the name in its description.
 //   CoreCheck --show LIBS play STREAM [memory] [on SOCKET] [size WxH@HZ]
-//             [rate R] [seconds S] [draw N] [margins L,T,R,B]
+//             [rate R] [seconds S] [draw N] [margins L,T,R,B] [jitter MS]
+//             [times FILE]
 //     STREAM is H.264 with start codes. Its access units come R times a second
 //     from a thread of their own, as from a network, over and over. The check
 //     says how many reached the display, how long each took from its arrival to
@@ -13,7 +14,9 @@
 //     takes the display hardware's way into memory, for a board without a
 //     display, `size` is a mode as the user picks it, and `draw` moves a
 //     square of N pixels over the picture from another thread. With N of 0
-//     that thread draws the whole display anew each time.
+//     that thread draws the whole display anew each time. `jitter` lets each
+//     unit come up to MS milliseconds late, and `times` writes the way of each
+//     picture into FILE (TimesFile).
 //   CoreCheck --show LIBS watch [SECONDS]
 //     What the box sees at its sockets as displays come and go.
 //   CoreCheck --show LIBS sound STREAM [on SOCKET] [seconds S]
@@ -112,6 +115,14 @@ static partial class ScreenCheck
         Is("one for four refreshes at 120 Hz", BoxScreen.IsGap(33_333, 16_667, 120_000), true);
         Is("one for two refreshes from 50 a second", BoxScreen.IsGap(33_333, 20_000, 60_000), false);
 
+        string Asked(double hertz) => LinkPlay.Rate(new ScreenDisplay { MilliHertz = (int)Math.Round(hertz * 1000) }).ToString("0.###", CultureInfo.InvariantCulture);
+        Is("pictures a second for displays of 24 to 240 Hz", string.Join(' ', new[] { 24, 50, 59.94, 60, 75, 85, 100, 119.88, 120, 144, 165, 240 }.Select(Asked)),
+            "24 50 59.94 60 75 42.5 50 59.94 60 72 55 60");
+        Is("pictures a second without a display", LinkPlay.Rate(null), 60.0);
+        Is("the room on a 4K display", LinkPlay.Room(new ScreenDisplay { Width = 3840, Height = 2160 }), (1920, 1080));
+        Is("the room on a display of 1920x1200", LinkPlay.Room(new ScreenDisplay { Width = 1920, Height = 1200 }), (1920, 1080));
+        Is("the room on a small TV", LinkPlay.Room(new ScreenDisplay { Width = 1366, Height = 768 }), (1366, 768));
+
         var a = new ScreenRect(10, 10, 20, 20);
         Is("two places together", a.With(new ScreenRect(5, 25, 10, 10)), new ScreenRect(5, 10, 25, 25));
         Is("one place and none", a.With(default), a);
@@ -162,12 +173,13 @@ static partial class ScreenCheck
 
         internal int Units => _key.Count;
 
-        internal void Give(BoxScreen to, double rate, double seconds)
+        internal void Give(BoxScreen to, double rate, double seconds, double jitter = 0)
         {
+            var random = new Random(1);
             long start = BoxScreen.Micros();
             for (int n = 0; n < rate * seconds; n++)
             {
-                long due = start + (long)(n * 1e6 / rate), now;
+                long due = start + (long)(n * 1e6 / rate + random.NextDouble() * jitter * 1000), now;
                 while ((now = BoxScreen.Micros()) < due) Thread.Sleep(TimeSpan.FromMicroseconds(Math.Max(100, due - now)));
                 int u = n % Units;
                 _queue.Enqueue(new ScreenUnit(_data.AsMemory(_at[u], _at[u + 1] - _at[u]), _key[u], now, null));
@@ -183,8 +195,9 @@ static partial class ScreenCheck
 
     static int Play(string[] args)
     {
-        double rate = 60, seconds = 10;
+        double rate = 60, seconds = 10, jitter = 0;
         int square = -1;
+        string times = null;
         bool memory = false;
         var wish = new ScreenWish();
         for (int i = 4; i < args.Length; i++)
@@ -193,6 +206,8 @@ static partial class ScreenCheck
             else if (args[i] == "on") wish = wish with { Socket = args[++i] };
             else if (args[i] == "rate") rate = double.Parse(args[++i], CultureInfo.InvariantCulture);
             else if (args[i] == "seconds") seconds = double.Parse(args[++i], CultureInfo.InvariantCulture);
+            else if (args[i] == "jitter") jitter = double.Parse(args[++i], CultureInfo.InvariantCulture);
+            else if (args[i] == "times") times = args[++i];
             else if (args[i] == "draw") square = int.Parse(args[++i], CultureInfo.InvariantCulture);
             else if (args[i] == "size")
             {
@@ -227,18 +242,20 @@ static partial class ScreenCheck
         long lastFlip = 0;
         int late = 0;
         uint firstRefresh = 0, lastRefresh = 0;
-        screen.Flipped = (flip, arrived) =>
+        using var file = times == null ? null : new TimesFile(times);
+        screen.Flipped = flip =>
         {
-            if (took.Count == most) return;
-            took.Add(flip.Micros - arrived);
+            file?.Add(flip);
+            if (flip.Shown == 0 || took.Count == most) return;
+            took.Add(flip.Shown - flip.Arrived);
             if (firstRefresh == 0) firstRefresh = flip.Refresh;
             lastRefresh = flip.Refresh;
             if (lastFlip != 0)
             {
-                gaps.Add(flip.Micros - lastFlip);
+                gaps.Add(flip.Shown - lastFlip);
                 if (BoxScreen.IsGap(gaps[^1], (long)(1e6 / rate), display.MilliHertz)) late++;
             }
-            lastFlip = flip.Micros;
+            lastFlip = flip.Shown;
         };
 
         bool stop = false;
@@ -250,7 +267,7 @@ static partial class ScreenCheck
         long start = BoxScreen.Micros();
         screen.Show(stream);
         if (square >= 0) painter.Start();
-        stream.Give(screen, rate, seconds);
+        stream.Give(screen, rate, seconds, jitter);
         Thread.Sleep(100);
         double span = (BoxScreen.Micros() - start) / 1e6;
         double used = (Process.GetCurrentProcess().TotalProcessorTime - busy).TotalSeconds / span * 100;

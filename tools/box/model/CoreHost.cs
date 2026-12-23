@@ -46,6 +46,7 @@ public sealed class CoreHost
         _port = port ?? throw new ArgumentNullException(nameof(port));
         _socketDirectory = socketDirectory;
         _log = log ?? (_ => { });
+        Display = new StreamClient(() => Input, _log);
     }
 
     /// <summary>Starts the model's thread and returns once PadForge's
@@ -67,6 +68,8 @@ public sealed class CoreHost
     /// 65), and no dialog waits from then on.</summary>
     public void Stop(TimeSpan wait)
     {
+        // While Remote Link still runs, so that the PC hears of it.
+        Display.Dispose();
         _stop = true;
         _core?.Post(() =>
         {
@@ -100,6 +103,9 @@ public sealed class CoreHost
     /// thread may read it: it stays the same one while the program
     /// runs.</summary>
     internal PadForge.Services.InputService Input => _core?.Input;
+
+    /// <summary>A linked PC's screen on the board's own display.</summary>
+    internal StreamClient Display { get; }
 
     /// <summary>The language picked in PadForge's settings, by its tag, or
     /// empty while none is picked (SettingsViewModel.cs 174). Any thread may

@@ -17,6 +17,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace BoxModel
 {
@@ -153,6 +154,12 @@ namespace BoxModel
     /// picture's time after its turn.</summary>
     internal readonly record struct ScreenNumbers(double PicturesPerSecond, int Gaps, int MedianMicros, int MostMicros, int Width, int Height);
 
+    /// <summary>The way of one picture: its unit was whole, it came out of the
+    /// decoder, it was sent to the display hardware, and the refresh began that
+    /// shows it. All in microseconds of <see cref="BoxScreen.Micros"/>. The last
+    /// three are 0 for a picture that was overtaken.</summary>
+    internal readonly record struct ScreenTimes(long Stamp, long Arrived, long Decoded, long Sent, long Shown, uint Refresh);
+
     internal sealed unsafe class BoxScreen : IDisposable
     {
         private const string Decoder = "/dev/video10";
@@ -165,7 +172,7 @@ namespace BoxModel
         private const int Stamps = 256, MostRefused = 100;
 
         private readonly Action<string> _line;
-        private readonly int _wake;
+        private readonly SafeFileHandle _wake; // closed once nobody can call Wake any more
         private readonly Thread _thread;
         private volatile bool _stop;
 
@@ -191,7 +198,7 @@ namespace BoxModel
         private ScreenUnit _unit;
         private bool _hasUnit, _needKey;
         private long _stamp, _decoderFrom, _size;
-        private readonly long[] _arrived = new long[Stamps];
+        private readonly long[] _arrived = new long[Stamps], _decoded = new long[Stamps], _sent = new long[Stamps];
         private ScreenLib.Picture _last;
         private bool _hasLast, _lastFree, _putWaits;
         private bool _unsent; // something was asked of the display and has not gone out
@@ -214,9 +221,9 @@ namespace BoxModel
         private int _tookCount, _gaps;
         private long _firstFlip, _lastFlip, _lastArrived, _lastStamp = -1;
 
-        /// <summary>Each picture that reached the display, for the tests: when,
-        /// and when its unit had arrived.</summary>
-        internal Action<ScreenLib.Flip, long> Flipped;
+        /// <summary>The pictures in their order, each once it is on the display or
+        /// a later one is, for the tests. On the screen's thread.</summary>
+        internal Action<ScreenTimes> Flipped;
 
         /// <param name="line">Takes the lines for the box's log.</param>
         /// <param name="memory">For the tests: shows into memory, on a board
@@ -226,8 +233,9 @@ namespace BoxModel
             _wish = wish ?? new ScreenWish();
             _line = line ?? (_ => { });
             _memory = memory;
-            _wake = ScreenLib.eventfd(0, ScreenLib.EventFlags);
-            if (_wake < 0) throw new IOException("The kernel gave no event descriptor.");
+            int wake = ScreenLib.eventfd(0, ScreenLib.EventFlags);
+            if (wake < 0) throw new IOException("The kernel gave no event descriptor.");
+            _wake = new SafeFileHandle(wake, true);
             _thread = new Thread(Run) { IsBackground = true, Name = "box screen" };
         }
 
@@ -315,7 +323,7 @@ namespace BoxModel
             if (_on != null) Send();
 
             int* wait = stackalloc int[3];
-            wait[0] = _wake;
+            wait[0] = (int)_wake.DangerousGetHandle();
             wait[1] = _decoder != IntPtr.Zero ? ScreenLib.boxdec_fd(_decoder) : -1;
             wait[2] = _on != null ? ScreenLib.boxdisp_fd(_display) : -1;
             now = Micros();
@@ -362,6 +370,7 @@ namespace BoxModel
             else if (sent != ScreenLib.Waits)
             {
                 if (sent == ScreenLib.Sent) _refused = 0;
+                if (_putWaits) _sent[_last.Stamp % Stamps] = Micros();
                 _unsent = _putWaits = _laidWaits = false;
             }
         }
@@ -786,6 +795,7 @@ namespace BoxModel
                 }
                 if (_hasLast && _lastFree) ScreenLib.boxdec_release(_decoder, _last.Index);
                 _last = picture;
+                _decoded[picture.Stamp % Stamps] = Micros();
                 _hasLast = true;
                 _lastFree = true;
                 Volatile.Write(ref _size, (long)picture.Width << 32 | picture.Height);
@@ -839,6 +849,9 @@ namespace BoxModel
             while ((got = ScreenLib.boxdisp_next(_display, out var flip)) == 1)
             {
                 if (flip.Stamp < 0 || flip.Stamp == _lastStamp) continue;
+                if (Flipped != null)
+                    for (long s = Math.Max(_lastStamp + 1, flip.Stamp - Stamps + 1); s < flip.Stamp; s++)
+                        Flipped(new ScreenTimes(s, _arrived[s % Stamps], _decoded[s % Stamps], 0, 0, 0));
                 _lastStamp = flip.Stamp;
                 long arrived = _arrived[flip.Stamp % Stamps];
                 lock (_counting)
@@ -849,7 +862,7 @@ namespace BoxModel
                     _lastFlip = flip.Micros;
                     _lastArrived = arrived;
                 }
-                Flipped?.Invoke(flip, arrived);
+                Flipped?.Invoke(new ScreenTimes(flip.Stamp, arrived, _decoded[flip.Stamp % Stamps], _sent[flip.Stamp % Stamps], flip.Micros, flip.Refresh));
             }
             if (got < 0) throw new IOException("the display's news: " + ScreenLib.Why(got));
         }

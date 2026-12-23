@@ -665,6 +665,13 @@ static class CoreCheck
             StateFile = state,
             SetupSocket = Option(args, "--setup-socket") ?? "",
         };
+        // Options for measurements (StreamTry.cs): --watch shows the screen of
+        // the linked PC with that ID, or of any, on the board's display from
+        // the start, --times writes the way of each picture into a file, and
+        // --passes the input loop's times into the log.
+        if (Option(args, "--times") is string times) StreamTry.Times(host, times);
+        if (Option(args, "--watch") is string pc) StreamTry.Watch(host, pc, Line);
+        if (args.Contains("--passes")) StreamTry.Passes(Line);
         return new BoxModel.PageServer(o, host, Line).Run();
     }
 

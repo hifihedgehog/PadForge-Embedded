@@ -86,8 +86,8 @@ struct BoxDisplay {
 
     Shown now, sent, next;      // on the display, on the way there, asked for
     int pending, changed;
-    int64_t least, until;       // the shortest wait of a picture lately, and how long the next is held
-    int waits;
+    int waits;                  // pictures in a row that waited for longer than a refresh
+    int64_t until;              // how long the next one is held
     uint32_t frames[MOST_PICTURES]; // the kernel's number for each buffer of the decoder
     uint32_t oldFrames[4];      // frames from before boxdisp_forget, still on the display
     int32_t freed[MOST_PICTURES * 2];
@@ -818,22 +818,27 @@ int32_t boxdisp_commit(BoxDisplay *d)
 
 // A change cannot be replaced once it is sent. When one picture comes late, the
 // next one therefore waits behind it, and so does every one after that: the
-// display stays a whole refresh behind for good. This looks at how long the
-// pictures of the last second have waited. When all of them could have gone out
-// a refresh earlier with time in hand, the one that waits now is held until the
-// next takes its place. That costs one picture and the queue is gone. When the
-// pictures come unevenly the shortest wait is small, and the queue stays, which
-// keeps the motion even.
-#define WAITS 60
-#define IN_HAND 3000
+// display stays a whole refresh behind for good. This looks at how long each
+// picture has waited. When 600 in a row could have gone out a refresh earlier
+// with time in hand, the one that waits now is held until the next takes its
+// place. That costs one picture and the queue is gone. When the pictures come
+// unevenly some wait for a short time only, and the queue stays, which keeps
+// the motion even.
+//
+// So many are needed because the pictures that come late are rare. The decoder
+// of a Raspberry Pi 4 takes 19 ms for most pictures of a stream and up to 26 ms
+// for the largest. A PC's clock and a display's differ by some millionths, so
+// the pictures slide past the refresh over many minutes, and all that time only
+// the largest miss it. With 60 in place of 600 the queue was gone again before
+// the next of those came, and one slide cost some fifty pictures shown twice
+// and as many left out.
+#define WAITS 600
+#define IN_HAND 2000
 
 static void look_at_queue(BoxDisplay *d, int64_t shown)
 {
-    int64_t wait = shown - d->now.since;
-    if (!d->waits || wait < d->least) d->least = wait;
-    if (++d->waits < WAITS) return;
-    if (d->least <= d->period + IN_HAND) { d->waits = 0; return; }
-    if (d->next.index < 0 || d->next.index == d->now.index) return;
+    if (shown - d->now.since <= d->period + IN_HAND) { d->waits = 0; return; }
+    if (++d->waits < WAITS || d->next.index < 0 || d->next.index == d->now.index) return;
     d->until = shown + d->period - IN_HAND;
     d->waits = 0;
 }

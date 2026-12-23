@@ -5,6 +5,7 @@
 // the header's fields in the header's order.
 using System;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace BoxModel
 {
@@ -98,8 +99,8 @@ namespace BoxModel
 
         // Linux's own calls that wake the thread that waits (eventfd(2)).
         [DllImport("libc", SetLastError = true)] internal static extern int eventfd(uint initial, int flags);
-        [DllImport("libc", SetLastError = true)] internal static extern nint read(int fd, ulong* value, nuint count);
-        [DllImport("libc", SetLastError = true)] internal static extern nint write(int fd, ulong* value, nuint count);
+        [DllImport("libc", SetLastError = true)] internal static extern nint read(SafeFileHandle fd, ulong* value, nuint count);
+        [DllImport("libc", SetLastError = true)] internal static extern nint write(SafeFileHandle fd, ulong* value, nuint count);
 
         /// <summary>EFD_NONBLOCK and EFD_CLOEXEC.</summary>
         internal const int EventFlags = 0x800 | 0x80000;
