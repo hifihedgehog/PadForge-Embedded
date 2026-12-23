@@ -232,6 +232,10 @@ int main(void)
     HANDLE h = open_com(fly->com);
     check(h != BAD, "%s opens", fly->com);
     check(open_com(fly->com) == BAD && errno == ERROR_ACCESS_DENIED, "a second open is refused with ERROR_ACCESS_DENIED");
+    check(CloseHandle(h) && fcntl((int)(intptr_t)h, F_GETFD) < 0, "CloseHandle closes the port");
+    check(!CloseHandle(h) && errno == ERROR_INVALID_HANDLE, "and only once");
+    h = open_com(fly->com);
+    check(h != BAD, "the port opens again after it");
     check(open_com("COM999") == BAD && errno == ERROR_FILE_NOT_FOUND, "a port that is not there");
     check(SetupComm(h, 4096, 4096), "SetupComm");
     DCB dcb = { .length = sizeof dcb };

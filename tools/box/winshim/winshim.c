@@ -404,6 +404,7 @@ EXPORT BOOL UnmapViewOfFile(void *addr)
 }
 
 static int close_hid_fd(HANDLE handle);
+static int close_port_fd(HANDLE handle);
 
 EXPORT BOOL CloseHandle(HANDLE handle)
 {
@@ -422,9 +423,10 @@ EXPORT BOOL CloseHandle(HANDLE handle)
         return 1;
     }
     pthread_mutex_unlock(&lock);
-    /* A hidraw node's descriptor, which closes outside lock: its pending
-       reads end first, and ending one sets its event under lock. */
-    if (close_hid_fd(handle)) {
+    /* A hidraw node's descriptor or a port's, which closes outside lock: a
+       node's pending reads end first, and ending one sets its event under
+       lock. */
+    if (close_hid_fd(handle) || close_port_fd(handle)) {
         errno = 0;
         return 1;
     }
@@ -11814,6 +11816,32 @@ static int port_fd(HANDLE h)
     int is = open_port_of(fd) != NULL;
     pthread_mutex_unlock(&port_lock);
     return is ? fd : -1;
+}
+
+/* CloseHandle for a port CreateFileW opened, for the box's reader of serial
+   controllers. A port that stays open keeps its claim, and its next open is
+   refused. A terminal whose other end stays open would keep the claim past
+   the close, so it is given back first. The close can wait for bytes on
+   their way out, so it runs outside port_lock. Returns 1 when the handle was
+   one. */
+static int close_port_fd(HANDLE handle)
+{
+    int fd = file_fd(handle);
+    if (fd < 0)
+        return 0;
+    pthread_mutex_lock(&port_lock);
+    struct open_port *o = open_port_of(fd), **at = &open_ports;
+    while (o && *at != o)
+        at = &(*at)->next;
+    if (o)
+        *at = o->next;
+    pthread_mutex_unlock(&port_lock);
+    if (!o)
+        return 0;
+    free(o);
+    ioctl(fd, TIOCNXCL);
+    close(fd);
+    return 1;
 }
 
 /* Windows' error for a port's failed call. A port whose device is gone

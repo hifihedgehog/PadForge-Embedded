@@ -438,12 +438,19 @@ static void op_close(void *userdata)
     struct port *port = userdata;
     if (port->fd < 0)
         return;
-    shim.close(port->handle);
+    /* Windows cancels a write that is still on its way when its port closes.
+       Here the close would wait for the bytes. */
+    if (port->writing)
+        shim.purge(port->handle, 4); /* PURGE_TXCLEAR */
+    bool closed = shim.close(port->handle);
+    if (!closed)
+        note_error(port, "CloseHandle", errno);
     port->handle = (void *)(intptr_t)-1;
     port->fd = -1;
     port->writing = false;
     port->in_length = 0;
-    note(port, "closed");
+    if (closed)
+        note(port, "closed");
 }
 
 static void op_presence(void *userdata, int sub, uint32_t generation, const SDL_SerialIdentity *identity)
