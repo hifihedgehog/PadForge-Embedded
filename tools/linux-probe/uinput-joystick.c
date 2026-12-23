@@ -73,7 +73,7 @@ int main(int argc, char **argv)
     abs_axis(ABS_HAT0Y, -1, 1);
     if (big) {
         /* Seven more axes, three more hats and 140 more buttons, none of
-           them a gamepad's. */
+           them BTN_GAMEPAD, so SDL still builds no gamepad mapping. */
         static const int more[] = { ABS_Z, ABS_RX, ABS_RY, ABS_RUDDER, ABS_WHEEL, ABS_GAS, ABS_BRAKE };
         for (unsigned i = 0; i < sizeof more / sizeof more[0]; i++)
             abs_axis(more[i], 0, 255);

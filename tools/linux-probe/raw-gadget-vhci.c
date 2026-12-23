@@ -21,9 +21,9 @@
    descriptor, as a host polls it.
 
    What differs from Raw Gadget: the names of the controller and its driver
-   are not looked at. There are no reset, suspend and resume events. The end
-   of a host's transfer ends a read even when its last packet is full.
-   Isochronous endpoints, SuperSpeed and halting are not made.
+   are not looked at. There are no reset, suspend and resume events. A write
+   of either side ends the other side's read even when its last packet is
+   full. Isochronous endpoints, SuperSpeed and halting are not made.
 
    Run as root with vhci-hcd loaded. The device goes when the program ends or
    closes its gadget. */

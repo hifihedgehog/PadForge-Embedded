@@ -19,6 +19,9 @@
    this. The device is on the USB bus even when the program asks for
    Bluetooth, and a line on stderr says so. The kernel polls a USB device
    only while it is open, so an input report sent before that is dropped.
+   A report longer than the read that takes it is cut to the read's length.
+   A close that falls between two reads leaves nothing to see here, so while
+   reports stream, a few closes in a hundred go untold.
 
    usbhid takes a report number of 0 off what it writes and puts it back on
    what it reads (usbhid_output_report, usbhid_set_raw_report and
@@ -76,8 +79,13 @@ struct device
     char name[129], serial[65];
     unsigned flags;
     bool started, open;
-    uint32_t reads[MAX_READS];
+    struct
+    {
+        uint32_t number;
+        int length;
+    } reads[MAX_READS];
     int read_count;
+    uint32_t last_read; /* the read that was answered last */
     struct
     {
         int size;
@@ -203,6 +211,7 @@ static void create(struct device *d, const uint8_t *name, const uint8_t *serial,
     d->flags = numbered(report, size);
     d->started = d->open = false;
     d->read_count = d->input_count = d->asked_count = 0;
+    d->last_read = 0;
     memcpy(d->descriptor,
            (uint8_t[18]){ 18, USB_DT_DEVICE, 0, 2, 0, 0, 0, 64, (uint8_t)vendor, (uint8_t)(vendor >> 8), (uint8_t)product,
                           (uint8_t)(product >> 8), 0, 1, 0, d->name[0] ? 1 : 0, d->serial[0] ? 2 : 0, 1 },
@@ -227,11 +236,14 @@ static void destroy(struct device *d)
     tell_type(d, UHID_STOP);
 }
 
-/* Gives each waiting read the oldest input report. */
+/* Gives each waiting read the oldest input report. The host controller drops
+   the connection at an answer longer than its read (usbip_recv_xbuff). */
 static void feed(struct device *d)
 {
     while (d->read_count && d->input_count) {
-        answer(d, d->reads[0], 0, d->inputs[0].data, d->inputs[0].size, true);
+        int most = d->reads[0].length, size = d->inputs[0].size;
+        d->last_read = d->reads[0].number;
+        answer(d, d->last_read, 0, d->inputs[0].data, size < most ? size : most, true);
         memmove(d->reads, d->reads + 1, (size_t)--d->read_count * sizeof *d->reads);
         memmove(d->inputs, d->inputs + 1, (size_t)--d->input_count * sizeof *d->inputs);
     }
@@ -398,20 +410,28 @@ static void output(struct device *d, const uint8_t *data, int length)
     tell(d, &e);
 }
 
+/* usbhid has ended its reads. */
+static void closed(struct device *d)
+{
+    d->open = false;
+    d->input_count = 0;
+    tell_type(d, UHID_CLOSE);
+}
+
 /* The host controller takes a transfer back. A read taken back is usbhid's
-   close, since it keeps one read out while the device is open. */
+   close, since it keeps one read out while the device is open. So is a read
+   taken back while its answer is on the way, with no new one after it. */
 static void unlink_transfer(struct device *d, uint32_t request, uint32_t number)
 {
     struct header h = { .command = htobe32(4), .number = htobe32(request) };
+    if (d->open && !d->read_count && number == d->last_read)
+        closed(d);
     for (int i = 0; i < d->read_count; i++)
-        if (d->reads[i] == number) {
+        if (d->reads[i].number == number) {
             memmove(d->reads + i, d->reads + i + 1, (size_t)(--d->read_count - i) * sizeof *d->reads);
             h.unlink_status = htobe32((uint32_t)-ECONNRESET);
-            if (!d->read_count) {
-                d->open = false;
-                d->input_count = 0;
-                tell_type(d, UHID_CLOSE);
-            }
+            if (!d->read_count)
+                closed(d);
             break;
         }
     for (int i = 0; i < d->asked_count; i++)
@@ -447,7 +467,8 @@ static bool from_host(struct device *d)
             answer(d, number, -EPIPE, NULL, 0, true);
             return true;
         }
-        d->reads[d->read_count++] = number;
+        d->reads[d->read_count].number = number;
+        d->reads[d->read_count++].length = length;
         if (!d->open) {
             d->open = true;
             tell_type(d, UHID_OPEN);
