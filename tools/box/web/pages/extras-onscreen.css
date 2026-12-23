@@ -156,6 +156,24 @@
     margin-inline: 260px 0;
 }
 
+/* The place's boxes and its button, on two lines where one is too short. */
+#page-extras .ex-os-place {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 4px;
+}
+#page-extras .ex-os-place > .ex-os-after {
+    margin-inline-start: 0;
+}
+#page-extras .ex-os-place > :nth-last-child(2) {
+    margin-inline-end: 12px;
+}
+/* The first box of a size stands at the row's start. */
+#page-extras .ex-os-size input.dz-value-edit:first-of-type {
+    margin-inline-start: 0;
+}
+
 /* The picture of the box's display, 640 wide at the most in the display's own
    shape. Its left stays on the left where the page reads from the right. */
 #page-extras .ex-os-none {

@@ -60,7 +60,7 @@
         Extras_Crosshair_OwnSize: "Picture\u2019s Own Size",
         Extras_Crosshair_PickColor: "Show or hide the color picker",
         Extras_Crosshair_Picture: "Picture",
-        Extras_Crosshair_PictureFilter: "Pictures (*.png;*.gif;*.bmp;*.ico;*.tif;*.tiff;*.jpg;*.jpeg;*.webp)|" +
+        Extras_Crosshair_PictureFilter: "Pictures (*.png, *.gif, *.bmp, *.ico, *.tif, *.jpg, *.webp)|" +
             "*.png;*.gif;*.bmp;*.ico;*.tif;*.tiff;*.jpg;*.jpeg;*.webp|All Files (*.*)|*.*",
         Extras_Crosshair_PictureSize: "Size",
         Extras_Crosshair_Preview: "Preview",
@@ -320,10 +320,13 @@
         };
         here.settle = function () { m.src.settle(stage, "Spots", function () { spot.tell(); }); };
         function box(prop, label) { return numberBox(m, here, spot.at, prop, label); }
-        place.add(letter(W.Pad_ConstantForce_X), box("Left", W.ResetLabel_PositionX), letter(W.Pad_ConstantForce_Y, true),
-            box("Top", W.ResetLabel_PositionY), kit.unit(W.Common_Pixels), back);
-        card.appendChild(place);
+        // The button goes under the boxes where the row has no room for it.
+        var parts = S.h("div", "ex-os-place");
+        [letter(W.Pad_ConstantForce_X), box("Left", W.ResetLabel_PositionX), letter(W.Pad_ConstantForce_Y, true),
+            box("Top", W.ResetLabel_PositionY), kit.unit(W.Common_Pixels), back].forEach(function (part) { parts.appendChild(part); });
+        card.appendChild(place.add(parts));
         var size = P.row(m, W.Extras_Crosshair_PictureSize);
+        size.classList.add("ex-os-size");
         size.add(box("Width", W.Extras_Crosshair_Width), S.h("span", "ex-os-times", "\u00d7"), box("Height", W.Extras_Crosshair_Height),
             kit.unit(W.Common_Pixels), kit.settingReset(m.src, item, "ResetSize", W.Extras_Crosshair_PictureSize));
         card.appendChild(size);
@@ -366,6 +369,7 @@
         var vm = m.vm, card = S.h("div", "card-border ex-extra-card ex-os-map-card");
         var head = S.h("div", "ex-card-head"), title = S.h("h2", "ex-card-title", W.Pad_Lighting_ScreenDisplay);
         var size = S.h("span", "ex-os-status");
+        size.dir = "ltr";
         var titles = S.h("div", "ex-os-titles");
         titles.appendChild(title);
         titles.appendChild(size);
@@ -563,7 +567,9 @@
         put(sliderRow(m, "DotSize", W.Extras_Crosshair_DotSize, { min: 1, max: 100, large: 5, unit: px }), "IsDot");
 
         put(pictureRow(m, item), "IsImage");
-        put(P.row(m, W.Extras_Crosshair_PictureSize).add(
+        var size = P.row(m, W.Extras_Crosshair_PictureSize);
+        size.classList.add("ex-os-size");
+        put(size.add(
             numberBox(m, m.src, item, "ImageWidth", W.Extras_Crosshair_Width), S.h("span", "ex-os-times", "\u00d7"),
             numberBox(m, m.src, item, "ImageHeight", W.Extras_Crosshair_Height), kit.unit(px),
             pressButton(m, W.Extras_Crosshair_OwnSize, item, "OwnSizeCommand", true),

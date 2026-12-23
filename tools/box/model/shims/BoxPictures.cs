@@ -100,7 +100,7 @@ namespace BoxModel
         /// other kind gives no picture. WPF has no such bound.</summary>
         internal const long PixelBudget = 64L << 20;
 
-        internal enum Kind { Png, Jpeg, Bmp, Gif, Webp }
+        internal enum Kind { Png, Jpeg, Bmp, Gif, Webp, Ico, Tiff }
 
         /// <summary>One frame of a file: where it stands on the file's
         /// canvas, and for a GIF its delay in hundredths of a second and its
@@ -125,12 +125,20 @@ namespace BoxModel
         }
 
         /// <summary>The file in <paramref name="bytes"/> by its header, or
-        /// null when Skia opens no picture of a kind WPF decodes from
-        /// them.</summary>
+        /// null when it holds no picture of a kind WPF decodes. An icon or a
+        /// TIFF with several pictures gives its largest alone, the one
+        /// PadForge takes from them (CrosshairPictures.Load).</summary>
         internal static Picture Read(byte[] bytes)
         {
             if (bytes == null || bytes.Length == 0 || !Ready) return null;
             var copy = (byte[])bytes.Clone();
+            if (BoxTiff.Is(copy))
+            {
+                var (wide, high) = BoxTiff.SizeOf(copy);
+                return wide <= 0 ? null
+                    : new Picture { Kind = Kind.Tiff, Width = wide, Height = high, Frames = new[] { new FrameRecord(0, 0, wide, high, 0, 0) }, Bytes = copy };
+            }
+            if (BoxIcons.Is(copy)) copy = BoxIcons.Best(copy);
             using var data = SKData.CreateCopy(copy);
             using var codec = SKCodec.Create(data);
             if (codec == null) return null;
@@ -142,6 +150,7 @@ namespace BoxModel
                 case SKEncodedImageFormat.Bmp: kind = Kind.Bmp; break;
                 case SKEncodedImageFormat.Gif: kind = Kind.Gif; break;
                 case SKEncodedImageFormat.Webp: kind = Kind.Webp; break;
+                case SKEncodedImageFormat.Ico: kind = Kind.Ico; break;
                 default: return null;
             }
             var info = codec.Info;
@@ -238,6 +247,11 @@ namespace BoxModel
         /// gray picture's (BitmapImage.cs 513-523).</summary>
         static byte[] DecodeWhole(Picture picture, out int width, out int height, int atLeastWidth, int atLeastHeight)
         {
+            if (picture.Kind == Kind.Tiff)
+            {
+                (width, height) = (picture.Width, picture.Height);
+                return BoxTiff.Decode(picture.Bytes);
+            }
             using var data = SKData.CreateCopy(picture.Bytes);
             using var codec = SKCodec.Create(data) ?? throw new FileFormatException("The picture no longer decodes.");
             var size = new SKSizeI(picture.Width, picture.Height);
@@ -269,6 +283,7 @@ namespace BoxModel
             try { result = codec.GetPixels(info, handle.AddrOfPinnedObject(), info.RowBytes, new SKCodecOptions(SKZeroInitialized.Yes)); }
             finally { handle.Free(); }
             Settle(result, picture.Kind, pixels);
+            if (picture.Kind == Kind.Ico) BoxIcons.ByMask(picture.Bytes, pixels, width, height);
             return pixels;
         }
 
@@ -318,11 +333,12 @@ namespace BoxModel
         /// with files cut short and files with a byte changed: a PNG, a GIF
         /// or a JPEG keeps what decoded, with the rest clear in the first
         /// two and mid-gray in a JPEG. A BMP or a WebP that breaks off gives
-        /// no picture, and the caller gets FileFormatException.</summary>
+        /// no picture, and the caller gets FileFormatException. An icon, whose
+        /// pictures are BMPs and PNGs, was not measured and gives none.</summary>
         static void Settle(SKCodecResult result, Kind kind, byte[] pixels)
         {
             if (result == SKCodecResult.Success) return;
-            if (result is not (SKCodecResult.IncompleteInput or SKCodecResult.ErrorInInput) || kind is Kind.Bmp or Kind.Webp)
+            if (result is not (SKCodecResult.IncompleteInput or SKCodecResult.ErrorInInput) || kind is Kind.Bmp or Kind.Webp or Kind.Ico)
                 throw new FileFormatException("The picture does not decode: " + result + ".");
             if (kind != Kind.Jpeg) return;
             for (int i = 0; i < pixels.Length; i += 4)

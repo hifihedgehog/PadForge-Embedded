@@ -412,7 +412,7 @@ namespace System.Windows.Media.Imaging
         }
     }
 
-    /// <summary>A decoder for a PNG, JPEG, BMP, GIF or WebP file
+    /// <summary>A decoder for a PNG, JPEG, BMP, GIF, WebP, ICO or TIFF file
     /// (BoxModel.BoxPictures), read from the stream's start as WPF reads
     /// it. Its frames take their sizes from the file's header and decode
     /// when their pixels are first read. Bytes no decoder on the box takes

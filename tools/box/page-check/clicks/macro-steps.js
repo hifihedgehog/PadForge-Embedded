@@ -122,17 +122,33 @@
         { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyColors },
         { type: "ClearKeyColors", flag: "IsClearKeyColorsType", run: clearKeyColors },
         // Show Keyboard Screen's kind row (StepFieldsKeyboardScreenKind,
-        // 14945-14958), written to Color Screen, the last kind the page
-        // draws. The reset puts back Monochrome Screen (SettingResetCommands.cs
-        // 2088-2092). The Screen Overlay kind and the overlay row are left
-        // out on the page (pages/pad-macro-actions.js).
+        // 14945-14958), whose Screen Overlay kind brings the row that names
+        // the overlay (StepFieldsScreenOverlayTarget), so the kind is written
+        // first. That row lists Every Overlay, 0, and the overlays by number.
+        // The resets put back Monochrome Screen and Every Overlay. Toggle
+        // Screen Overlay shows the overlay's row by itself, and Toggle
+        // Crosshair its like for a crosshair (StepFieldsCrosshairTarget).
         // Profile Shortcut
         // (StepFieldsProfileShortcut, 14961-14978) runs its own steps
         // (profileShortcut), since its reset puts back two members. Problem
         // Recording's reset puts back Start or Stop Recording (2071-2073).
         {
             type: "ShowKeyboardScreen", flag: "IsKeyboardScreenKindType", rows: [
-                { prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 1, reset: 14956, def: 0 }
+                {
+                    prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 4, reset: 14956, def: 0,
+                    opens: { pf: [14999], refuse: 15001, what: "the Overlay row" }
+                },
+                { prop: "ScreenOverlayNumber", pf: 14999, kind: "pick", list: "ScreenOverlayChoices", value: 3, reset: 15001, def: 0 }
+            ]
+        },
+        {
+            type: "ToggleScreenOverlay", flag: "IsScreenOverlayTargetType", rows: [
+                { prop: "ScreenOverlayNumber", pf: 14999, kind: "pick", list: "ScreenOverlayChoices", value: 8, reset: 15001, def: 0 }
+            ]
+        },
+        {
+            type: "ToggleCrosshair", flag: "IsCrosshairTargetType", rows: [
+                { prop: "CrosshairNumber", pf: 15009, kind: "pick", list: "CrosshairChoices", value: 10, reset: 15011, def: 0 }
             ]
         },
         { type: "ProfileShortcut", flag: "IsProfileShortcutType", run: profileShortcut },
@@ -153,7 +169,8 @@
         // 15079-15102). A new step shows Lightbar Color, 8, and the reset
         // puts it back (MacroItem.cs 5379, SettingResetCommands.cs
         // 2108-2112). Stopwatch's reset puts back Start or Pause (2113-2117).
-        // Pan Keyboard Screen Picture's Step box takes 5000, which the setter
+        // Pan Keyboard Screen Picture names an overlay in the row that runs
+        // with Show Keyboard Screen. Its Step box takes 5000, which the setter
         // holds to 2048 (MacroItem.cs 5457, KeyboardScreenRenderer.cs 23).
         // The resets put back Right and 16 (SettingResetCommands.cs
         // 2118-2127).
@@ -2077,9 +2094,9 @@
     }
 
     // Each type's hints and the Type list's tooltips hold none of the
-    // sentences the page cuts (pages/
-    // pad-macro-actions.js, RULED_OUT and lessRuled): each text drawn
-    // must come back from lessRuled unchanged.
+    // sentences the page leaves out (pages/pad-macro-actions.js, RULED_OUT
+    // and lessRuled): each text drawn must come back from lessRuled
+    // unchanged.
     var ruledChecked = 0;
     function ruledClean() {
         var cut = window.BoxMacroActions && window.BoxMacroActions.lessRuled;
@@ -2363,11 +2380,11 @@
         out.records.push({ line: 16192, check: "the new macro's steps 0 to 1, read on a fresh connection" });
 
         // The check of the cut sentences must catch one: a note planted in
-        // the step's fields with a sentence the page cuts (Strings.resx 6102)
+        // the step's fields with the sentence the page cuts
         // fails it, and leaves with nothing else changed.
         var plant = document.createElement("div");
         plant.className = "macro-actions-note";
-        plant.textContent = "Page check. The Screen Overlay takes them from any slot.";
+        plant.textContent = "Page check. Keyboard types the keys of the Windows layout in use.";
         fields.appendChild(plant);
         var caught = !ruledClean();
         plant.remove();

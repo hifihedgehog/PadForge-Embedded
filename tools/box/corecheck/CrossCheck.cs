@@ -365,7 +365,77 @@ static partial class CrossCheck
         mark.Show(look);
         Is("without its picture it is down", mark.State, "down");
         mark.Close();
+        Files();
     }
+
+    /// <summary>The kinds of file the picker offers beside a PNG: TIFF files
+    /// from Windows, and icons made here.</summary>
+    static void Files()
+    {
+        string file = Path.Combine(Path.GetTempPath(), "crosscheck-" + Environment.ProcessId + ".pic");
+        string Read(byte[] bytes)
+        {
+            File.WriteAllBytes(file, bytes);
+            // The cache goes by the file's time.
+            File.SetLastWriteTimeUtc(file, s_written = s_written.AddSeconds(5));
+            var picture = CrosshairPictures.Load(file);
+            if (picture == null) return "none";
+            var whole = new System.Windows.Media.Imaging.FormatConvertedBitmap(picture, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+            var pixels = new byte[whole.PixelWidth * whole.PixelHeight * 4];
+            whole.CopyPixels(pixels, whole.PixelWidth * 4, 0);
+            return $"{whole.PixelWidth}x{whole.PixelHeight} {Convert.ToHexString(pixels)}";
+        }
+        foreach (var (kind, tiff, pixels) in s_tiffs)
+            Is("a TIFF reads as on Windows: " + kind, Read(Convert.FromBase64String(tiff)), "5x3 " + pixels);
+        var cut = Convert.FromBase64String(s_tiffs[0].File);
+        Is("a TIFF that is cut off is no picture", Read(cut[..^20]), "none");
+
+        // One pixel of red, green or blue makes a picture's place known.
+        byte[] Dib(int side, short bits, byte[] pixels, bool clear)
+        {
+            var dib = new byte[40 + pixels.Length + 4 * side];
+            BitConverter.TryWriteBytes(dib.AsSpan(0), 40);
+            BitConverter.TryWriteBytes(dib.AsSpan(4), side);
+            BitConverter.TryWriteBytes(dib.AsSpan(8), 2 * side);
+            (dib[12], dib[14]) = (1, (byte)bits);
+            pixels.CopyTo(dib, 40);
+            // The mask: the picture's top row, which is stored last, is clear.
+            if (clear) dib[^4] = 0xFF;
+            return dib;
+        }
+        static byte[] Icon(params (int Side, byte[] Dib)[] of)
+        {
+            var icon = new MemoryStream();
+            var w = new BinaryWriter(icon);
+            w.Write((short)0); w.Write((short)1); w.Write((short)of.Length);
+            int at = 6 + 16 * of.Length;
+            foreach (var (side, dib) in of)
+            {
+                w.Write((byte)side); w.Write((byte)side); w.Write((short)0); w.Write((short)1);
+                w.Write((short)dib[14]); w.Write(dib.Length); w.Write(at);
+                at += dib.Length;
+            }
+            foreach (var (_, dib) in of) w.Write(dib);
+            return icon.ToArray();
+        }
+        static byte[] Many(int count, params byte[] pixel)
+        {
+            var all = new byte[count * pixel.Length];
+            for (int i = 0; i < all.Length; i++) all[i] = pixel[i % pixel.Length];
+            return all;
+        }
+        static string All(int count, string pixel) => string.Concat(Enumerable.Repeat(pixel, count));
+        var small = Dib(2, 32, Many(4, 255, 0, 0, 255), false);
+        var fewer = Dib(4, 24, Many(16, 0, 255, 0), false);
+        var more = Dib(4, 32, Many(16, 0, 0, 255, 128), false);
+        Is("an icon gives its largest picture", Read(Icon((2, small), (4, more))), "4x4 " + All(16, "0000FF80"));
+        Is("and of one size the one with the most colors", Read(Icon((4, fewer), (4, more), (2, small))), "4x4 " + All(16, "0000FF80"));
+        Is("an icon with an empty alpha goes by its mask", Read(Icon((4, Dib(4, 32, Many(16, 0, 0, 255, 0), true)))),
+            "4x4 " + All(4, "0000FF00") + All(12, "0000FFFF"));
+        File.Delete(file);
+    }
+
+    static DateTime s_written = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     static void Is(string what, int got, int wanted) => Is(what, got.ToString(), wanted.ToString());
 

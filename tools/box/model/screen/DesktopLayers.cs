@@ -47,7 +47,8 @@ internal sealed class DesktopLayer : IScreenLayer
 
     public bool Look(ScreenStage stage, long now)
     {
-        OverlayDesktop.SeesPicture(stage.Picture);
+        // One of them tells where the PC's picture lies.
+        if (_at == 0) OverlayDesktop.SeesPicture(stage.Picture);
         var up = _crosshair ? OverlayDesktop.Crosshairs : OverlayDesktop.Overlays;
         // A crosshair marks the middle of a game. The display's own pages have
         // none, so there it shows only while somebody sets it up.

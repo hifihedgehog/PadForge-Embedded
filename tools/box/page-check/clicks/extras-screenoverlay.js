@@ -194,9 +194,9 @@
             select.value = String(at);
             select.dispatchEvent(new Event("change", { bubbles: true }));
         }
-        var img = q(".ks-preview-image", frame());
+        var img = q(".ks-preview-image", frame()), first = d.PreviewPng;
         mode("Clock");
-        await B.waitFor(function () { return !img.hidden && img.naturalWidth > 0; }, 8000, "the clock's preview");
+        await B.waitFor(function () { return d.PreviewPng !== first && !img.hidden && img.naturalWidth > 0; }, 8000, "the clock's preview");
         check(Math.abs(img.naturalWidth - 2 * d.PreviewImageWidth) <= 1 && img.getBoundingClientRect().width > 100, "the preview is not the view's size");
         var clock = d.PreviewPng;
         mode("Picture");
