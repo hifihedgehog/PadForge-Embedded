@@ -678,11 +678,13 @@ static class CoreCheck
         };
         // Options for measurements (StreamTry.cs): --watch shows the screen of
         // the linked PC with that ID, or of any, on the board's display from
-        // the start, --times writes the way of each picture into a file, and
-        // --passes the input loop's times into the log.
+        // the start, --times writes the way of each picture into a file,
+        // --passes the input loop's times into the log, and --presses takes
+        // presses on the display's pages from a pipe.
         if (Option(args, "--times") is string times) StreamTry.Times(host, times);
         if (Option(args, "--watch") is string pc) StreamTry.Watch(host, pc, Line);
         if (args.Contains("--passes")) StreamTry.Passes(Line);
+        if (Option(args, "--presses") is string pipe) StreamTry.Presses(host, pipe);
         var pages = new BoxModel.PageServer(o, host, Line);
         host.Display.Start();
         return pages.Run();

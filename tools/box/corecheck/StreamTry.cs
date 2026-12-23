@@ -10,6 +10,7 @@ using System.Linq;
 using System.Threading;
 using BoxModel;
 using PadForge.Common.Input;
+using PadForge.Common.Input.OnScreenKeyboard;
 
 static class StreamTry
 {
@@ -100,6 +101,44 @@ static class StreamTry
     /// <summary>--times FILE: the way of each picture to the
     /// display.</summary>
     internal static void Times(CoreHost host, string file) => host.DisplayHost.Flipped = new TimesFile(file).Add;
+
+    /// <summary>--presses PIPE: presses on the pages of the board's display
+    /// without a controller. Whoever writes into the named pipe says one word of
+    /// PadKey in each line.</summary>
+    internal static void Presses(CoreHost host, string pipe)
+    {
+        var keys = new ConcurrentQueue<PadKey>();
+        host.DisplayHost.Through = pads => new Pressed(pads, keys);
+        new Thread(() =>
+        {
+            while (true)
+            {
+                // It opens when somebody writes, and ends when they are done.
+                using var from = new StreamReader(pipe);
+                while (from.ReadLine() is string word)
+                    if (Enum.TryParse(word, true, out PadKey key)) keys.Enqueue(key);
+            }
+        }) { IsBackground = true, Name = "presses" }.Start();
+    }
+
+    /// <summary>The controllers, and what came through the pipe.</summary>
+    sealed class Pressed(IScreenPads pads, ConcurrentQueue<PadKey> keys) : IScreenPads
+    {
+        bool _holds;
+        public OskFamily Labels => pads.Labels;
+        public int Count() => pads.Count();
+        public void Hold() { _holds = true; pads.Hold(); }
+        public void LetGo() { _holds = false; pads.LetGo(); }
+        public void Settle() => pads.Settle();
+        public void Dispose() => pads.Dispose();
+        public bool TryTake(out PadKey key) => pads.TryTake(out key) || (_holds && keys.TryDequeue(out key));
+
+        public PadGlance Glance()
+        {
+            var seen = pads.Glance();
+            return !keys.TryDequeue(out var key) ? seen : key == PadKey.Both ? PadGlance.Both : PadGlance.Pressed;
+        }
+    }
 
     static int At(int[] counts, int all, double share)
     {

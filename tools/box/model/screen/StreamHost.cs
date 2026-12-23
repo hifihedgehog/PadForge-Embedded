@@ -54,13 +54,17 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     /// before the display is opened.</summary>
     internal Action<ScreenTimes> Flipped;
 
+    /// <summary>What stands between the controllers and the display's thread,
+    /// for a measurement too.</summary>
+    internal Func<IScreenPads, IScreenPads> Through = pads => pads;
+
     /// <summary>The page server's part. It sets both before the display is
     /// opened.</summary>
     internal Func<bool> Browsers = () => false;
     internal string Page = "";
 
     public IScreen NewScreen(ScreenWish wish) => new BoxScreen(wish, log) { Flipped = Flipped };
-    public IScreenPads NewPads(Action pressed) => new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed);
+    public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
 
     public bool Decodes => File.Exists(BoxScreen.Decoder);
