@@ -105,6 +105,9 @@
             await holds(US, "after the reset");
             out.notes.push("the reset went back to " + nameOf(US));
         }
+        // The line is the record's key (BOX_ONLY).
+        if (!args.keep && !args.kept)
+            out.records.push({ line: 197, check: "the card lists the box's " + names.length + " layouts by their names, and the search finds it by its label. French and then German, each picked in the list, and the row's reset to US are each read on a fresh connection" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
