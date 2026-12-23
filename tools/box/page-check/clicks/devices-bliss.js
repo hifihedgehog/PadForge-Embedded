@@ -448,11 +448,21 @@
                 out.notes.push("the restore's progress line " + (saw ? "showed" : "did not show") + " while it wrote");
                 await idleAgain(row, "after the restore");
             } else {
-                var st = statusText();
-                await press(cf[0], CANCEL);
-                await B.waitFor(function () { return !confirmEl() && !asked(); }, 8000, "Cancel to close the question");
-                await B.sleep(1500);
-                check(statusText() === st && row.BlissBoxIdle === true, "Cancel started a job");
+                // The status line clears its words by itself five seconds or
+                // more after they came, so an empty line is no job.
+                var st = statusText(), job = null, look = setInterval(function () {
+                    var s = statusText();
+                    if (s !== st && s !== "") job = "the status line read " + text(s);
+                    if (row.BlissBoxIdle !== true) job = "the port is busy";
+                }, 20);
+                try {
+                    await press(cf[0], CANCEL);
+                    await B.waitFor(function () { return !confirmEl() && !asked(); }, 8000, "Cancel to close the question");
+                    await B.sleep(1500);
+                } finally {
+                    clearInterval(look);
+                }
+                check(job === null && row.BlissBoxIdle === true, "Cancel started a job: " + (job || "the port is busy"));
             }
         }
         await ask(false);
