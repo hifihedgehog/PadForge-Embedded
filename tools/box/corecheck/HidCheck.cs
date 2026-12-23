@@ -13,6 +13,11 @@
 //          read through HIDAPI over USB, watches its reports for two seconds
 //          and prints each compared control the pad gives and its value, then
 //          whether the box let the node go once the watch lapsed.
+// write    RawHidOutput.Write sends a stand-in wheel COUNT reports of 8 bytes,
+//          10000 when no count is given, with their number in the last four.
+//          The check prints how long a write took, each one that took 100 ms
+//          or more or changed the answer, and the threads and the open nodes
+//          left a second after ResetDevice. Never point it at a real wheel.
 //
 // A device made through /dev/uhid can stand in for each, and shows the feature
 // reports it gets.
@@ -28,7 +33,7 @@ static class HidCheck
     {
         if (args.Length < 4)
         {
-            Console.WriteLine("usage: CoreCheck --hid SDL_LIBRARY headset|lamps|pad PATH");
+            Console.WriteLine("usage: CoreCheck --hid SDL_LIBRARY headset|lamps|pad|write PATH [COUNT]");
             return 2;
         }
         string sdl = Path.GetFullPath(args[1]);
@@ -39,6 +44,7 @@ static class HidCheck
             "headset" => Headset(args[3]),
             "lamps" => Lamps(args[3]),
             "pad" => Pad(args[3]),
+            "write" => Write(args[3], args.Length > 4 && int.TryParse(args[4], out int count) ? count : 10000),
             _ => 2,
         };
     }
@@ -110,6 +116,39 @@ static class HidCheck
         int open = Directory.GetFileSystemEntries("/proc/self/fd").Count(f => new FileInfo(f).LinkTarget == path);
         Console.WriteLine($"PAD the node is open {open} times 2.5 seconds after the watch");
         return open == 0 ? 0 : 1;
+    }
+
+    static int Write(string path, int count)
+    {
+        var report = new byte[] { 0x01, 0xF8, 0x09, 0x01, 0, 0, 0, 0 };
+        var took = new List<double>(count);
+        int refused = 0;
+        bool last = true;
+        for (int n = 1; n <= count; n++)
+        {
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(report.AsSpan(4), n);
+            long from = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool ok = RawHidOutput.Write(path, report);
+            double ms = System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds;
+            if (ms >= 100 || ok != last)
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"WRITE {DateTime.Now:HH:mm:ss.fff} number {n} {(ok ? "taken" : "refused")} after {ms:F1} ms"));
+            last = ok;
+            if (ok) took.Add(ms);
+            else
+            {
+                refused++;
+                Thread.Sleep(1);
+            }
+        }
+        took.Sort();
+        if (took.Count > 0)
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"WRITE {took.Count} taken, {refused} refused, median {took[took.Count / 2]:F4} ms, mean {took.Average():F4}, 99 of 100 under {took[took.Count * 99 / 100]:F4}, longest {took[^1]:F4}"));
+        RawHidOutput.ResetDevice(path);
+        Thread.Sleep(1000);
+        int open = Directory.GetFileSystemEntries("/proc/self/fd").Count(f => new FileInfo(f).LinkTarget?.StartsWith("/dev/hidraw", StringComparison.Ordinal) == true);
+        Console.WriteLine($"WRITE {open} nodes open and {Directory.GetDirectories("/proc/self/task").Length} threads");
+        return took.Count > 0 && open == 0 ? 0 : 1;
     }
 
     static string Low(ushort v) => $"{v & 0xFF:x2}{v >> 8:x2}";
