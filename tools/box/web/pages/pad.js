@@ -863,6 +863,11 @@
     // Checks a section's button, and shows the section while the page
     // shows.
     function choose(index) {
+        // A key on a control of the old section opened this one, as a sound
+        // row's Open Macro does. That control leaves the page with its
+        // section, so the focus goes into the new one
+        // (OnViewModelPropertyChanged's SelectedSection).
+        var follow = visible && index !== picked && keyWasLast() && host.contains(document.activeElement);
         picked = index;
         els.buttons.forEach(function (b, i) { b.setAttribute("aria-checked", i === index ? "true" : "false"); });
         var down = root.scrollTop;
@@ -870,6 +875,27 @@
         showPicked();
         // Another section starts at its top, with the head where it was.
         if (pageScrolls()) root.scrollTop = Math.min(down, sectionTop());
+        if (follow) takeSectionFocus();
+    }
+
+    // Whether the last input was a key (KeyboardWasLast). The page listens
+    // from its first controller on.
+    var inputs = null;
+    function keyWasLast() {
+        if (!inputs && K) inputs = new K.Source();
+        return !!inputs && inputs.keyboardLast();
+    }
+
+    // TakeSectionFocus: the section's first control takes the focus once the
+    // section is laid out, unless the focus is in it already. A section can
+    // draw again in the next frame (scrollGroupToTop), so the page looks in
+    // the frame after it.
+    function takeSectionFocus() {
+        global.requestAnimationFrame(function () {
+            global.requestAnimationFrame(function () {
+                if (visible && !host.contains(document.activeElement)) focusFirst(host);
+            });
+        });
     }
 
     // The strip scrolls sideways on a narrow page (pad.css), so the picked
@@ -895,6 +921,7 @@
         els.kbm.reset.textContent = "";
         K = K || global.BoxPadKit;
         if (!pad || !K) return;
+        keyWasLast();
         drawn.src = new K.Source();
         els.hm.reset.appendChild(K.settingReset(drawn.src, pad, "ResetSettingCommand", PW.Pad_Preset, "ProfileId"));
         els.kbm.reset.appendChild(K.settingReset(drawn.src, pad, "ResetSettingCommand", PW.ResetLabel_InputSurfaces, "KbmSurfaces"));
@@ -1237,7 +1264,7 @@
             K.MENU_SEPARATOR,
             {
                 words: PW.Pad_ClearAll, tip: PW.Pad_ClearMappings, danger: true,
-                enabled: offers(pad, "ClearMappingsCommand"),
+                enabled: offers(pad, "ClearAllMappings_Click"),
                 run: function () { askToClearAll(pad); }
             },
             {
@@ -1258,9 +1285,9 @@
     // ClearAllMappings_Click (PadPage.xaml.cs 4402-4423): ConfirmDialog
     // (Views/ConfirmDialog.xaml 9-29) asks with Clear Mappings as its title,
     // what goes as its line and Clear All on its button, Cancel first with
-    // the focus, and a yes runs ClearMappingsCommand. The handler's Base
-    // layer step for a Bliss-Box port's owed mapping (4416-4421) has no call
-    // on the box.
+    // the focus. A yes runs the rest of the handler on the box:
+    // ClearMappingsCommand, and on the Base layer the cancel of a mapping a
+    // Bliss-Box port still owes the slot.
     function askToClearAll(pad) {
         global.BoxDialogWindow.ask({
             title: PW.Pad_ClearMappings,
@@ -1268,14 +1295,14 @@
             cancel: PW.Common_Cancel,
             action: PW.Pad_ClearAll
         }).then(function (yes) {
-            if (yes && S.padOf(pad.PadIndex) === pad) S.invoke(pad, "ClearMappingsCommand");
+            if (yes && S.padOf(pad.PadIndex) === pad) S.invoke(pad, "ClearAllMappings_Click");
         });
     }
 
-    // TakeFocus (PadPage.xaml.cs 2578-2589): the page's first control that
-    // can take the focus.
+    // TakeFocus (PadPage.xaml.cs 2578-2589): the first control of the page,
+    // or of a section, that can take the focus.
     function focusFirst(page) {
-        var all = page.querySelectorAll("button, select, [tabindex]");
+        var all = page.querySelectorAll("button, select, input, textarea, a[href], [tabindex]");
         for (var i = 0; i < all.length; i++) {
             var el = all[i];
             if (el.disabled || el.tabIndex < 0 || !el.getClientRects().length) continue;

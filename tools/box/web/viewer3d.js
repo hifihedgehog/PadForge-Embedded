@@ -2444,8 +2444,8 @@
         // while the host says (setAnnotationsEnabled, pushed on bind,
         // PadPage.xaml.cs 1676), and the toggle tells the host
         // (onAnnotationsToggled, 1718-1722). The chips and the readout are
-        // the 2D view's (pages/pad-mappings.js, pad-mappings.css), and the
-        // chip has no tooltip, as the 2D chip has none.
+        // the 2D view's (pages/pad-mappings.js, pad-mappings.css), and so is
+        // the chip's tooltip, which reads the chip's row from wiringOf.
         var annotationsOn = false, annotationDragHidden = false, annotationTimer = 0;
         var legend = null, legendToggle = null;
         var ANNOTATION_TICK_MS = 150; // _annotationTimer (86-90)
@@ -2567,6 +2567,7 @@
             var lg = legend;
             var el = document.createElement("div");
             el.className = "pv-legend-chip";
+            el.wiringOf = row;
             el.hidden = true;
             var words = document.createElement("span");
             words.className = "pv-legend-words";

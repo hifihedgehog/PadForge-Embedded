@@ -701,6 +701,26 @@ internal static class PlatformWords
             "pick here. Default is a plain keyboard. The mapping table hides the keys the model cannot send.",
         ["Pad_Kbm_Device_Mouse_Tooltip"] = "PadForge moves the pointer with a virtual mouse, which the computer sees as the model you " +
             "pick here. Default is a plain mouse. The mapping table hides the buttons and wheels the model does not have.",
+        // About's Overview and License. The box makes no VR controller, since
+        // PadForge's VR output needs SteamVR on the PC it runs on. Linux, by
+        // way of evdev and ALSA, has the place of Raw Input and Windows MIDI
+        // Services, and the pages have the place of WPF. HidHide and OpenXInput
+        // do not come with the box. HelixToolkit's lights and meshes do, in the
+        // page's 3D picture (web/viewer3d.js).
+        ["About_Description"] = "PadForge makes any input look like any controller. Gamepads, joysticks, wheels, keyboards, mice, touch " +
+            "screens, MIDI devices and phones drive virtual controllers that games treat as real hardware: Xbox, " +
+            "PlayStation, Nintendo and Steam pads, SInput pads, MIDI output, a keyboard and mouse, or a custom device " +
+            "such as a flight stick or a wheel. HIDMaestro creates the virtual gamepads, SDL3 reads controllers, and " +
+            "Linux reads keyboards and mice and carries MIDI in and out.",
+        ["About_Tagline"] = "Modern fork of x360ce, rebuilt with SDL3 and .NET 10",
+        ["About_LicenseText"] = "This software is licensed under CC BY-NC-SA 4.0 (Creative Commons Attribution-NonCommercial-ShareAlike 4.0 " +
+            "International). Gamepad-Asset-Pack by AL2009man (MIT) supplies the 2D controller assets. GestureSign by " +
+            "TransposonY (GPL-2.0) was read as documentation for the AngularMarginRecognizer, and none of its code " +
+            "ships. Handheld Companion (CC BY-NC-SA 4.0) supplies the Xbox 360 and Steam Deck 3D models PadForge adapts. " +
+            "HelixToolkit, HIDMaestro, and WPF UI are licensed under the MIT License. $Q Recognizer by Magrofuoco, Vatavu, Anthony, and " +
+            "Wobbrock (BSD 3-Clause) is the reference for the touchpad ShapeRecognizer, a C# re-derivation. SDL3 is " +
+            "licensed under the zlib License. x360ce (LGPL-3.0-or-later) is the original codebase PadForge was forked " +
+            "from. Zergatul.Obs.InputOverlay by Igor Budzhak (MIT) supplies the mouse artwork.",
     };
 
     /// <summary>The keys that borrow another key's words, in every language.

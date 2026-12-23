@@ -129,6 +129,8 @@
         await again();
         await B.waitFor(function () { return address() === a.address; }, 8000, "the card back");
         out.notes.push("the card goes when the box gives no address and comes back with one");
+        // The line is the record's key (BOX_ONLY).
+        out.records.push({ file: "tools/box/model/PageServer.cs", line: 882, check: "the Access Code card shows the page's address with the code in it, the one the box answers at /api/access-code. A browser with no cookie gets the page at that address and 401 without the code. Copy Address puts it on the clipboard once, and the search finds the card by the word code" });
         out.ok = true;
     } catch (err) {
         out.error = String(err && err.message || err);

@@ -14,7 +14,8 @@
 // - A's chip lights ember and goes dark again with A, and Left Stick X's
 //   takes more than two steps of ember as the stick sweeps (TagLight.cs).
 // - Hovering a chip shows the wiring strip with the output's name and an
-//   arrow, and leaving it hides the strip.
+//   arrow, and a second later the chip's tooltip with the same wiring.
+//   Leaving it hides both.
 // - Clicking Y's chip picks Y's row and starts no recording.
 // - The toggle turns the legend off and on, and writes the pad's
 //   AnnotationOverlayEnabled each time, read on a fresh connection.
@@ -130,7 +131,12 @@
             throw new Error("the strip reads otherwise");
         var sb = strip.getBoundingClientRect();
         out.notes.push("strip: " + sources + " source lines, " + Math.round(layer.bottom - sb.bottom) + " over the picture's foot");
+        // The chip's tooltip, a second on, with the same wiring.
+        var tipIn = await B.waitFor(function () { return document.querySelector(".pm-tip-popup:not(.closing) .legend-detail"); }, 4000, "the chip's tooltip");
+        if (tipIn.textContent !== strip.querySelector(".legend-detail").textContent) throw new Error("the tooltip and the strip read otherwise");
+        out.notes.push("the chip's tooltip holds the strip's wiring");
         await B.mouse("mouseMoved", layer.left + 4, layer.bottom - 4, 0);
+        await B.waitFor(function () { return !document.querySelector(".pm-tip-popup"); }, 4000, "the chip's tooltip to go");
         await B.waitFor(function () { return document.querySelector(".pv-legend-strip").hidden; }, 4000, "the strip to go");
 
         // The pick.

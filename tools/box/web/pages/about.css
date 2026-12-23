@@ -16,6 +16,7 @@
    column with no margin of its own (1786). */
 #page-about .about-app { margin: 20px 0 16px; padding: 20px; }
 #page-about .about-invitation { padding: 20px; }
+#page-about .about-overview { padding: 20px; }
 #page-about .about-credits { padding: 20px 20px 12px; }
 #page-about .about-license { margin: 0; padding: 20px; }
 
@@ -36,11 +37,13 @@
 #page-about .about-app-sub { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 #page-about .about-app-sub.about-ember { color: var(--EmberTextBrush); }
 
-/* The app card's line (78): the words 240 wide at the least, taking the
+/* The app card's line (78): the mark 60 square (79-81), then the words 20
+   after it, 240 wide at the least, taking the
    line's room (82), and the buttons 20 after them, or on a line of their
    own 16 under on a narrow card. The buttons wrap 8 apart across and down
    (104), each 14 in at each side and 36 tall at the least (105-116). */
 #page-about .about-app { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; row-gap: 16px; }
+#page-about .about-app-mark { flex: none; width: 60px; height: 60px; object-fit: contain; }
 #page-about .about-app-text { flex: 1 1 240px; min-width: 0; }
 #page-about .about-app-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #page-about .ui-button.about-app-button { min-height: 36px; padding: 0 14px; }
@@ -53,6 +56,12 @@
 #page-about .about-verse-ref { margin: 6px 0 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; white-space: nowrap; overflow: hidden; }
 #page-about .about-doxology { margin: 12px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
 #page-about .about-invite { margin: 6px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
+
+/* Overview (143-156): what PadForge does 10 under the heading, 14 in the
+   sub-row color, and the tagline 10 under that, 13 in the tertiary
+   color. */
+#page-about .about-overview-body { margin: 10px 0 0; color: var(--SubRowTextBrush); font-size: 14px; overflow-wrap: break-word; }
+#page-about .about-tagline { margin: 10px 0 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 
 /* The Hyperlink (AboutPage.xaml.cs 53-58): ember, underlined, the hand
    cursor. Its color is its own, so the pointer leaves it as it is. */

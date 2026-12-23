@@ -546,7 +546,8 @@
         // ShowClearButton on each change of the text and of the focus
         // (TextBox.cs 177-244, NumberBox.xaml 224-227). It takes no focus
         // (122). Its click empties the text (OnClearButtonClick, 249-255),
-        // which is read as no value on Enter or when the focus leaves.
+        // which is read as no value on Enter or when the focus leaves. The
+        // input says "input", as it does for a typed change of the text.
         var clear = null;
         function syncClear() {
             if (clear) clear.hidden = !(document.activeElement === input && input.value.length > 0);
@@ -611,7 +612,10 @@
             clear.appendChild(symbol("Dismiss24", 14));
             clear.addEventListener("mousedown", function (e) { e.preventDefault(); });
             clear.addEventListener("click", function () {
-                if (input.value.length > 0) input.value = "";
+                if (input.value.length > 0) {
+                    input.value = "";
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                }
                 syncClear();
             });
             el.appendChild(clear);

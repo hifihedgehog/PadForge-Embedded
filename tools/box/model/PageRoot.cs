@@ -528,6 +528,8 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         var want = new List<PadViewModel>();
         foreach (var nav in _main.NavControllerItems)
             if (nav.PadIndex >= 0 && nav.PadIndex < _main.Pads.Count) want.Add(_main.Pads[nav.PadIndex]);
+        // A slot added, removed or moved can give a pad another player number.
+        foreach (var pad in want) pad.SyncLightbarPlayerColor();
         if (want.SequenceEqual(Pads)) return;
         Pads.Clear();
         foreach (var pad in want)
@@ -545,6 +547,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     {
         var shown = _main.SelectedPad;
         foreach (var pad in _main.Pads) pad.ShowPageOnBox(ReferenceEquals(pad, shown));
+        shown?.SyncLightbarPlayerColor();
     }
 }
 

@@ -35,6 +35,7 @@
         bareGroup = K.bareGroup, settingRow = K.settingRow, tileGrid = K.tileGrid, foldTray = K.foldTray,
         foldCard = K.foldCard, colorPicker = K.colorPicker, toByte = K.toByte, textEdit = K.textEdit,
         switchCheck = K.switchCheck, settingReset = K.settingReset, commandButton = K.commandButton,
+        partBody = K.partBody, animationsOn = K.animationsOn,
         fixedF = K.fixedF, list = K.list, format = K.format, sent = K.sent, keyboardRing = K.keyboardRing;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
@@ -287,10 +288,10 @@
     // LightbarModeCard (10741-11916), the card's body for a device with a
     // lightbar or a lit peripheral (PadPage.xaml.cs 1297-1299): its
     // settings, and the lit lightbar beside or under them
-    // (LightbarPreviewPanel, 11909-11915). The settings are ported but for
-    // Screen Color's. The picture, which PadForge builds in code, is not
-    // ported, and a PartBodyPanel whose live view is collapsed gives the
-    // settings its whole width (PartBodyPanel.cs 128-133, 151-155). Null
+    // (LightbarPreviewPanel, 11909-11915), which shows for a device with a
+    // lightbar alone. The settings are ported but for Screen Color's. A
+    // PartBodyPanel whose live view is collapsed gives the settings its
+    // whole width (PartBodyPanel.cs 128-133, 151-155). Null
     // where it does not show, or where the box has not sent the members the
     // Mode, Period and Brightness rows bind. A later part whose members the
     // box has not sent is not drawn.
@@ -841,10 +842,199 @@
         return line;
     }
 
-    function lightbarModeBody(src, cfg, fact) {
+    // The lit lightbar (BuildLightbarPreview and SyncLightbarPreview,
+    // PadPage.xaml.cs), 240 wide in the middle of a LiveWell
+    // (LightbarPreviewPanel). It is the 2D drawing of the
+    // controller at rest, a DualShock 4's or a DualSense's, with its strips
+    // lit as the mode lights them. The strips keep the places PadForge
+    // measured against the drawing: file, x, y, width and height.
+    var STRIPS = {
+        ds4: ["DS4", [["DS4_Lightbar_Front.png", 510, 228, 446, 5], ["DS4_Lightbar_Rear.png", 495, 111, 474, 28]]],
+        dualsense: ["DualSense", [["DualSense_Lightbar.png", 411, 189, 647, 293]]]
+    };
+    // The members SyncLightbarPreview reads, each of which runs it again
+    // (OnDeviceConfigChanged).
+    var PREVIEW = ["LightbarMode", "LightbarRed", "LightbarGreen", "LightbarBlue", "LightbarPeriodMs", "LightbarRainbowBrightness",
+        "LightbarBatteryLowR", "LightbarBatteryLowG", "LightbarBatteryLowB",
+        "LightbarBatteryHighR", "LightbarBatteryHighG", "LightbarBatteryHighB"];
+    // The cold blue, and the steel Off leaves on the strips.
+    var COLD_BLUE = [0x58, 0xB6, 0xE4], OFF_STEEL = [0x2A, 0x2E, 0x33];
+    // The hue wheel, a full turn a period.
+    var WHEEL = [[255, 0, 0], [255, 255, 0], [0, 255, 0], [0, 255, 255], [0, 0, 255], [255, 0, 255], [255, 0, 0]];
+    var pictures = 0;
+
+    function rgbOf(c) { return "rgb(" + c.join(", ") + ")"; }
+
+    // WPF moves a color between two keyframes in linear light (Color's
+    // operators work on its scRGB values), and a browser on the bytes. So
+    // each leg of the wheel goes in eighths, worked out as WPF does.
+    function inLinear(from, to, t) {
+        return from.map(function (a, i) {
+            function lin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+            var v = lin(a) + (lin(to[i]) - lin(a)) * t;
+            return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
+        });
+    }
+    function wheelFrames(share) {
+        var wheel = WHEEL.map(function (c) { return c.map(function (v) { return Math.round(v * share); }); }), frames = [];
+        for (var i = 0; i < 48; i++) frames.push({ offset: i / 48, color: rgbOf(inLinear(wheel[i >> 3], wheel[(i >> 3) + 1], (i % 8) / 8)) });
+        frames.push({ offset: 1, color: rgbOf(wheel[6]) });
+        return frames;
+    }
+
+    // Breathing: up from 0.15 to 1 and back within a period, each way on a
+    // SineEase in and out.
+    function breathFrames() {
+        var frames = [];
+        for (var i = 0; i <= 32; i++) frames.push({ offset: i / 32, opacity: 0.15 + 0.85 * (1 - Math.cos(2 * Math.PI * i / 32)) / 2 });
+        return frames;
+    }
+
+    function lightbarPicture(src, cfg, pad, isDs4) {
+        var NS = "http://www.w3.org/2000/svg";
+        function node(tag, attrs, parent) {
+            var e = document.createElementNS(NS, tag);
+            for (var k in attrs) e.setAttribute(k, attrs[k]);
+            if (parent) parent.appendChild(e);
+            return e;
+        }
+        var type = isDs4 ? "ds4" : "dualsense", folder = "/img/2DModels/" + STRIPS[type][0] + "/", id = "lightbar-picture-" + (++pictures);
+        var well = h("div", "live-well lightbar-well");
+        // It says nothing to a screen reader, as PadForge's pictures of
+        // decoration do not, and it does not mirror.
+        var svg = node("svg", { "class": "lightbar-picture", "aria-hidden": "true" }, well);
+        var defs = node("defs", {}, svg), under = node("g", {}, svg), body = node("g", {}, svg), over = node("g", {}, svg);
+        // The lit group. Its glow is WPF's DropShadowEffect with no offset,
+        // BlurRadius 48 and Opacity 0.55, in currentColor (pad-lights.css),
+        // and the strips take the same color unless a mode fills them
+        // otherwise. The group's opacity dims the glow with the strips.
+        var lit = node("g", { "class": "lightbar-lit" }, svg);
+        var wash = node("linearGradient", { id: id + "-wash" }, defs);
+        node("stop", { offset: 0, "stop-color": rgbOf(COLD_BLUE) }, wash);
+        var warm = node("stop", { offset: 1 }, wash);
+        STRIPS[type][1].forEach(function (s, i) {
+            var at = { x: s[1], y: s[2], width: s[3], height: s[4] };
+            var mask = node("mask", Object.assign({ id: id + "-" + i, maskUnits: "userSpaceOnUse" }, at), defs);
+            mask.style.maskType = "alpha";
+            node("image", Object.assign({ href: folder + s[0], preserveAspectRatio: "none" }, at), mask);
+            node("rect", Object.assign({ mask: "url(#" + id + "-" + i + ")" }, at), lit);
+        });
+        // The drawing's own parts (AddLightbarRestParts): the triggers under
+        // the body and the stick caps over it.
+        function image(href, x, y, w, hgt, into) {
+            node("image", { href: "/img/" + href, x: x, y: y, width: w, height: hgt, preserveAspectRatio: "none" }, into);
+        }
+        global.PadForgeLayoutView.fetchLayout(type, "", function (layout) {
+            svg.setAttribute("viewBox", "0 0 " + layout.baseWidth + " " + layout.baseHeight);
+            image(layout.basePath, 0, 0, layout.baseWidth, layout.baseHeight, body);
+            list(layout.overlays).forEach(function (o) {
+                if (o.type === "triggerBase") image(o.image, o.x, o.y, o.w, o.h, under);
+                else if (o.type === "stickRing") image(o.image, o.x, o.y, o.w, o.h, over);
+            });
+        });
+
+        function color(names) { return names.map(function (n) { return toByte(cfg[n]); }); }
+        // Battery's share between its low and its high color: the picked
+        // device's percent, and full without one.
+        function charge() {
+            var d = pad.SelectedMappedDevice, text = d && typeof d.BatteryText === "string" ? d.BatteryText : "";
+            var m = /^\s*([+-]?\d+)\s*%/.exec(text);
+            return m ? Math.min(100, Math.max(0, +m[1])) / 100 : 1;
+        }
+        var running = null;
+        function sync() {
+            if (running) running.cancel();
+            running = null;
+            var motion = animationsOn();
+            // The synthesizer's floor: a full cycle a period.
+            var period = Math.max(+cfg.LightbarPeriodMs || 0, 250);
+            var base = color(["LightbarRed", "LightbarGreen", "LightbarBlue"]), shade = base, fill = "currentColor", opacity = 1, frames = null;
+            switch (cfg.LightbarMode) {
+                case "PlayerNumber":
+                    // The box works this color out (LightbarPlayerColor,
+                    // model/SelectedDeviceCaps.cs).
+                    shade = hexColor(pad.LightbarPlayerColor) || COLD_BLUE;
+                    break;
+                case "Off":
+                    shade = OFF_STEEL;
+                    opacity = 0.25;
+                    break;
+                case "Breathing":
+                    if (motion) frames = breathFrames();
+                    else opacity = 0.6;
+                    break;
+                case "Rainbow":
+                case "ColorCycle":
+                case "AudioPulseRainbow":
+                    if (motion) frames = wheelFrames(cfg.LightbarMode === "Rainbow" ? Math.min(100, Math.max(0, +cfg.LightbarRainbowBrightness || 0)) / 100 : 1);
+                    break;
+                case "Strobe":
+                    if (motion) frames = [{ offset: 0, opacity: 1, easing: "steps(1, end)" }, { offset: 0.5, opacity: 0, easing: "steps(1, end)" }, { offset: 1, opacity: 0 }];
+                    break;
+                case "Battery":
+                    var low = color(["LightbarBatteryLowR", "LightbarBatteryLowG", "LightbarBatteryLowB"]), t = charge();
+                    shade = color(["LightbarBatteryHighR", "LightbarBatteryHighG", "LightbarBatteryHighB"]).map(function (v, i) {
+                        return Math.round(low[i] + (v - low[i]) * t);
+                    });
+                    break;
+                case "ScreenColor":
+                    // A cold to warm wash stands for the screen.
+                    warm.setAttribute("stop-color", "#E48A58");
+                    fill = "url(#" + id + "-wash)";
+                    break;
+                case "AudioPulse":
+                case "AudioPulseRandom":
+                case "AudioThresholds":
+                case "AudioGradient":
+                case "AudioCrossFade":
+                    // The page does not have the sound's peak, as PadForge's
+                    // does not: the cold blue to the color.
+                    warm.setAttribute("stop-color", rgbOf(base));
+                    fill = "url(#" + id + "-wash)";
+                    break;
+            }
+            lit.style.color = rgbOf(shade);
+            lit.style.fill = fill;
+            lit.style.opacity = opacity;
+            if (!frames) return;
+            running = lit.animate(frames, { duration: period, iterations: Infinity });
+            // Each loop keeps to the clock, so a slider's drag that runs this
+            // again and again does not hold it at its start.
+            running.startTime = document.timeline.currentTime - Date.now() % 86400000 % period;
+        }
+        sync();
+        src.watch(cfg, PREVIEW, sync);
+        src.watch(pad, "LightbarPlayerColor", function () { if (cfg.LightbarMode === "PlayerNumber") sync(); });
+        // Battery alone reads the device, so another mode's loop does not
+        // start over with each percent (OnSelectedDeviceInfoChanged).
+        var device = null;
+        function follow() {
+            if (device) device.close();
+            device = new Source();
+            if (pad.SelectedMappedDevice && typeof pad.SelectedMappedDevice === "object")
+                device.watch(pad.SelectedMappedDevice, "BatteryText", function () { if (cfg.LightbarMode === "Battery") sync(); });
+        }
+        follow();
+        src.watch(pad, "SelectedMappedDevice", function () { follow(); sync(); });
+        src.offs.push(function () {
+            if (running) running.cancel();
+            device.close();
+        });
+        return well;
+    }
+
+    function lightbarModeBody(src, cfg, pad, fact) {
         if (!(fact("hasLightbar") || fact("hasPeripheralLighting")) || !sentAll(cfg, LIGHTBAR)) return null;
-        var body = h("div", "part-body-panel");
-        var settings = el("div", "stack-panel", null, body);
+        var settings = h("div", "stack-panel"), body;
+        if (fact("hasLightbar")) {
+            // PartBodyPanel's own sizes (Controls/PartBodyPanel.cs).
+            body = partBody(src, settings, lightbarPicture(src, cfg, pad, fact("lightbarIsDs4")), {
+                settingsWidth: function () { return 660; }, liveLeast: function () { return 318; }
+            });
+        } else {
+            body = h("div", "part-body-panel");
+            body.appendChild(settings);
+        }
         // The parts that show for some modes, each with its modes.
         var byMode = [];
         function add(part, modes) {
@@ -1233,7 +1423,7 @@
         var card = cardBorder();
         card.classList.add("lighting-card");
         card.appendChild(lightingHead(src, cfg, fact));
-        var mode = lightbarModeBody(src, cfg, fact);
+        var mode = lightbarModeBody(src, cfg, pad, fact);
         if (mode) card.appendChild(mode);
         var tray = foldTray();
         card.appendChild(tray);

@@ -880,7 +880,7 @@
     outline: none;
     field-sizing: content;
 }
-.pr-rate-box > .ui-spin { margin-top: 5px; }
+.pr-rate-box > :is(.ui-spin, .ui-clear) { margin-top: 5px; }
 
 /* A narrow page (shell/shell.css): the head's two buttons wrap where a
    language's words do not fit beside each other, a dialog's label leaves

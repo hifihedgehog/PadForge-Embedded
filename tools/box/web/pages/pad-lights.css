@@ -292,6 +292,14 @@
 .lights-section .ui-button.lighting-palette-reset { margin-inline-start: 8px; }
 .lights-section .lighting-palette-buttons .ui-button > .ui-symbol { margin-block: 0 0; margin-inline: -2px 4px; }
 
+/* The lit lightbar (LightbarPreviewPanel): 240 wide in the
+   middle of its well, never mirrored. The glow is WPF's DropShadowEffect
+   with BlurRadius 48, whose deviation is a third of it, in the drawing's
+   own units. */
+.lights-section .lightbar-well { direction: ltr; text-align: center; }
+.lights-section .lightbar-picture { display: inline-block; width: 240px; max-width: 100%; height: auto; vertical-align: top; }
+.lights-section .lightbar-lit { filter: drop-shadow(0 0 16px color-mix(in srgb, currentColor 55%, transparent)); }
+
 /* LightbarGamesLine (11888-11890): 13 in the tertiary color, wrapping, 4
    over and under and 8 short of the right. */
 .lights-section .lightbar-games-line {

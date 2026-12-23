@@ -52,6 +52,14 @@ public sealed partial class PageRoot
         Add(gw, typeof(PadViewModel), "ShiftLayer_Delete_Click", (o, a, _) =>
             ((PadViewModel)o).LayersPage?.ShiftLayer_Delete_Click(StringOf(a, "mask")));
 
+        // Clear All in the header's More and in the Mappings card's More:
+        // ClearAllMappings_Click after its confirm, which the page draws
+        // (lines.json PadPage.ClearAll.cs). It clears the active layer's rows,
+        // and on the Base layer it also cancels a mapping that a Bliss-Box
+        // port still owes the slot. No arg.
+        Add(gw, typeof(PadViewModel), "ClearAllMappings_Click", (o, _, _) =>
+            PadPage.ClearAllMappingsConfirmed((PadViewModel)o, _core.Settings));
+
         // PadForge's confirm: its title, its line, the thing at stake and
         // its two buttons (Confirm.cs), and none of the window's own members.
         gw.Only[typeof(ConfirmDialog)] = ConfirmDialog.PageMembers;

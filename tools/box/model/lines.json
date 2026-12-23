@@ -711,6 +711,57 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "PadPage.ClearAll.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 4614,
+        "last": 4619
+      },
+      {
+        "text": "                    // The box's MainWindow is no window, so the page hands on its settings.\n                    settings?.MarkDirty();"
+      }
+    ],
+    "check": {
+      "4601": "private void ClearAllMappings_Click(object sender, RoutedEventArgs e)",
+      "4603": "if (DataContext is not PadViewModel vm) return;",
+      "4612": "if (confirmed)",
+      "4614": "vm.ClearMappingsCommand.Execute(null);",
+      "4618": "if ((string.IsNullOrEmpty(vm.ActiveLayerMask) || vm.ActiveLayerMask == \"Base\")",
+      "4619": "&& PadForge.Services.DeviceService.CancelOwedMappingForSlot(vm.PadIndex))",
+      "4620": "(Application.Current.MainWindow as MainWindow)?.SettingsService?.MarkDirty();",
+      "4621": "}"
+    },
+    "prefix": "using PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>ClearAllMappings_Click once its confirm has said yes.\n        /// The page in the browser draws the confirm (pages/pad.js,\n        /// askToClearAll, and pages/pad-mappings.js, confirmClear), so this\n        /// runs on its yes alone.</summary>\n        internal static void ClearAllMappingsConfirmed(PadViewModel vm, PadForge.Services.SettingsService settings)\n        {",
+    "suffix": "        }\n    }\n}"
+  },
+  {
+    "name": "PadPage.LightbarPlayerColor.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 5429,
+        "last": 5457
+      },
+      {
+        "text": "            return $\"{pc.R:X2}{pc.G:X2}{pc.B:X2}\";"
+      }
+    ],
+    "check": {
+      "5427": "case ViewModels.LightbarMode.PlayerNumber:",
+      "5440": "Guid selGuid = vm.SelectedMappedDevice?.InstanceGuid ?? Guid.Empty;",
+      "5441": "int player = SettingsManager.SlotOrders.GetIdentityPlayerNumber(selGuid);",
+      "5443": "player = SettingsManager.SlotOrders.GetGlobalSlotNumber(vm.PadIndex);",
+      "5449": "player = vm.PadIndex + 1;",
+      "5450": "var (pr, pg, pb) = PlayerIdentityDefaults.ColorFor(player);",
+      "5451": "int peak = Math.Max(pr, Math.Max(pg, pb));",
+      "5457": ": Color.FromRgb(0x58, 0xB6, 0xE4);",
+      "5458": "fill = new SolidColorBrush(pc);"
+    },
+    "prefix": "using System;\nusing System.Windows.Media;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The color SyncLightbarPreview gives the lit lightbar in\n        /// Player Number, as RRGGBB.</summary>\n        internal static string LightbarPlayerColorOf(PadViewModel vm)\n        {",
+    "suffix": "        }\n    }\n}"
+  },
+  {
     "name": "PadPage.LedStripsCard.cs",
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [

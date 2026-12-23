@@ -164,6 +164,28 @@ namespace PadForge.ViewModels
             try { OnPropertyChanged(nameof(SelectedDeviceCaps)); }
             finally { SuppressSettingsDirty = suppress; }
         }
+
+        /// <summary>The color of the picked device's player number, as the
+        /// Lighting card's picture shows it in Player Number (RRGGBB).
+        /// SyncLightbarPreview reads it from the slots' order, which the page
+        /// does not have. It draws every other mode from the config
+        /// (pages/pad-lights.js, lightbarPicture).</summary>
+        public string LightbarPlayerColor { get; private set; } = "";
+
+        /// <summary>Works the color out again, at the times PadPage runs
+        /// SyncLightbarPreview for more than a change of the config, and after
+        /// a change of the slots' order. Display state, raised as the device
+        /// facts are.</summary>
+        internal void SyncLightbarPlayerColor()
+        {
+            string color = PadForge.Views.PadPage.LightbarPlayerColorOf(this);
+            if (color == LightbarPlayerColor) return;
+            LightbarPlayerColor = color;
+            bool suppress = SuppressSettingsDirty;
+            SuppressSettingsDirty = true;
+            try { OnPropertyChanged(nameof(LightbarPlayerColor)); }
+            finally { SuppressSettingsDirty = suppress; }
+        }
     }
 }
 
@@ -247,6 +269,13 @@ namespace PadForge.Views
         /// lines for the device facts and for the method's writes to the pad
         /// (SelectedDeviceCapsOf), and hands the facts to the pad, whose
         /// SelectedDeviceCaps the page reads.</summary>
-        private void SyncTabVisibility() => (DataContext as PadViewModel)?.TakeSelectedDeviceCaps(SelectedDeviceCapsOf());
+        private void SyncTabVisibility()
+        {
+            if (DataContext is not PadViewModel vm) return;
+            vm.TakeSelectedDeviceCaps(SelectedDeviceCapsOf());
+            // SyncTabVisibility ends in SyncLightbarPreview for a device with
+            // a lightbar.
+            vm.SyncLightbarPlayerColor();
+        }
     }
 }

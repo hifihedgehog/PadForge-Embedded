@@ -840,9 +840,6 @@
     // window opens over the whole main window, so the page follows it from
     // the time it loads.
     //
-    // Left out: the custom rate box's clear button (wpfui NumberBox.xaml
-    // 110-126).
-    //
     // Left out, since a box cannot see the PC's programs: Games That Load
     // It (41-53), the games whose program in front on the PC loads the
     // profile, with its chips, Add a Running Game and Browse. Save sends
@@ -1223,6 +1220,7 @@
         number.setAttribute("data-ui", "NumberBox");
         number.setAttribute("data-min", String(Kit.RATE_LEAST));
         number.setAttribute("data-max", String(Kit.RATE_MOST));
+        number.setAttribute("data-clear", "");
         var input = v.input = Kit.keyboardRing(src, el("input", null, null, number), number);
         input.type = "text";
         input.spellcheck = false;
