@@ -565,6 +565,10 @@
         // status is watched from the press, and the save's words stand for
         // the mode's here. The dialog opened again shows that the Save's
         // lines ran.
+        // The line has to be empty before the press. Words it already held,
+        // such as an earlier save's, would come again with no change for the
+        // page to see.
+        await B.waitFor(function () { return statusText() === ""; }, 15000, "the status line to clear before Save");
         var screenWords = fill(ST_SCREEN, MODES[6]), savedWords = fill(ST_SETTINGS, "PadForge.xml"), seen = [], last = statusText();
         var watchStatus = setInterval(function () {
             var s = statusText();
