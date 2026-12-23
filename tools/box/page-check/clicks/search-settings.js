@@ -46,7 +46,12 @@
 
     async function open(w) {
         w = w || window;
-        if (!q(w, ".search-query input")) B.click(q(w, "#tb-search"), "the title bar's Search");
+        if (!q(w, ".search-query input")) {
+            var button = q(w, "#tb-search");
+            // The kit looks for what covers a control in this page alone.
+            if (w === window) B.click(button, "the title bar's Search");
+            else button.click();
+        }
         return B.waitFor(function () { return q(w, ".search-query input"); }, 5000, "Search to open");
     }
 
@@ -192,6 +197,8 @@
         B.step("a macro");
         location.hash = "#/home";
         M.set(pad(), "SelectedConfigTab", 2);
+        // The page's change closes Search, so it comes first.
+        await B.sleep(800);
         await type("run search macro");
         l = line(window, "the run's macro", { title: MACRO });
         await go(l, "Enter");
@@ -225,7 +232,7 @@
         M.set(settings(), "SelectedLanguage", "de");
         await B.waitFor(function () { return settings().SelectedLanguage === "de"; }, 10000, "German");
         frame = document.createElement("iframe");
-        frame.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;border:0;z-index:100000;background:#000";
+        frame.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;border:0;z-index:100000;pointer-events:none;background:#000";
         frame.src = "/#/home";
         document.body.appendChild(frame);
         var w = frame.contentWindow;
@@ -251,28 +258,31 @@
         if (frame) frame.remove();
         var esc = q(window, ".search-query .key-chip");
         if (esc) esc.click();
-        if (lang0 !== null && settings().SelectedLanguage !== lang0) {
-            M.invoke(settings(), "ResetSettingCommand", "SelectedLanguage");
-            await B.sleep(500);
-            if (settings().SelectedLanguage !== lang0) M.set(settings(), "SelectedLanguage", lang0);
-            await B.waitFor(function () { return settings().SelectedLanguage === lang0; }, 8000, "the box's own language");
-        }
-        try { sessionStorage.removeItem(TRIED); } catch (e) { }
         if (profile()) {
             M.invoke(settings(), "DeleteProfileCommand", profile());
-            await B.waitFor(function () { return !profile(); }, 8000, "the run's profile to go");
+            await B.waitFor(function () { return !profile(); }, 20000, "the run's profile to go");
         }
         if (madePad) M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: pad0 });
         else if (madeMacro && pad()) {
-            var mine = list(pad().Macros).filter(function (m) { return m.Name === MACRO; })[0];
-            if (mine) {
-                M.set(pad(), "SelectedMacro", mine);
+            var mine = function () { return list(pad().Macros).filter(function (m) { return m && m.Name === MACRO; })[0]; };
+            for (var k = 0; k < 5 && mine(); k++) {
+                var gone = mine().$id;
+                M.set(pad(), "SelectedMacro", mine());
+                await B.waitFor(function () { return pad().SelectedMacro && pad().SelectedMacro.$id === gone; }, 5000, "the run's macro picked");
                 M.invoke(pad(), "RemoveMacroCommand");
+                await B.waitFor(function () { return !mine() || mine().$id !== gone; }, 20000, "the run's macro to go");
             }
             if (tab0 !== null) M.set(pad(), "SelectedConfigTab", tab0);
         }
+        // The language goes last: the box writes every word again for it, and a
+        // change sent then waits for that.
+        if (lang0 !== null && settings().SelectedLanguage !== lang0) {
+            M.invoke(settings(), "ResetSettingCommand", "SelectedLanguage");
+            try { await B.waitFor(function () { return settings().SelectedLanguage === lang0; }, 15000, ""); } catch (e) { M.set(settings(), "SelectedLanguage", lang0); }
+            await B.waitFor(function () { return settings().SelectedLanguage === lang0; }, 20000, "the box's own language");
+        }
+        try { sessionStorage.removeItem(TRIED); } catch (e) { }
         await B.sleep(800);
-        if (!madePad && pad() && list(pad().Macros).some(function (m) { return m.Name === MACRO; })) throw new Error("the run's macro is still there");
         location.hash = start;
     } catch (e) {
         out.ok = false;

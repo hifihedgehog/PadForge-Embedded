@@ -213,7 +213,7 @@
     // a wheel's turn, a key or another landing ends it.
     var current = 0;
     ["pointerdown", "wheel", "keydown"].forEach(function (t) {
-        global.addEventListener(t, function () { current++; }, { capture: true, passive: true });
+        global.addEventListener(t, function (e) { if (!e.repeat) current++; }, { capture: true, passive: true });
     });
     function whenFound(look, then, missed) {
         var mine = ++current, until = performance.now() + 3000, last = null, still = 0;

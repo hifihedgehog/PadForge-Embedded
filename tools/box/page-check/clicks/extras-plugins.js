@@ -213,7 +213,7 @@
         query.value = W.test;
         query.dispatchEvent(new Event("input", { bubbles: true }));
         var hit = await B.waitFor(function () {
-            return qa(".search-row").filter(function (r) { return shows(r) && q(".sr-title", r).textContent === W.test && q(".sr-where", r); })[0];
+            return qa(".search-row").filter(function (r) { return shows(r) && q(".sr-title", r).textContent === W.test && q(".sr-where", r) && q(".sr-where", r).textContent === W.name; })[0];
         }, 5000, "the Test Controller's result with a second line");
         check(q(".sr-where", hit).textContent === W.name, "the result's second line does not name Plugins");
         check(hit.previousElementSibling.classList.contains("search-group") && hit.previousElementSibling.textContent === W.name, "the result does not stand under Plugins");

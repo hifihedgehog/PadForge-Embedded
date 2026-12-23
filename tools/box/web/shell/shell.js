@@ -87,8 +87,6 @@
         Search_Hint_Open_Format: "{0} to open",        // 169
         Search_Hint_Anywhere_Format: "{0} from anywhere", // 170
         Search_Group_Pages: "Pages",                   // 171
-        Search_Group_Actions: "Actions",               // 172
-        Search_NoResults_Format: "Nothing in PadForge matches \u201C{0}\u201D.", // 177
         Main_DeleteVC: "Delete virtual controller",    // 179
         Main_EngineStopped: "Engine stopped",          // 186
         Main_AwaitingDevices: "Awaiting devices",      // 187
@@ -100,8 +98,6 @@
         Dashboard_Slot: "Slot",                        // 386
         Engine_Forging: "Forging",                     // 427
         Extras_Title: "Extras",                        // 438
-        Extras_Plugins_Title: "Plugins",               // 680
-        Plugins_TestController: "Test Controller",     // 684
         Dashboard_NoDevice: "No device",               // 1085
         Settings_Title: "Settings",                    // 1088
         About_Title: "About",                          // 1429
