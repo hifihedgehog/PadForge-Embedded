@@ -25,7 +25,7 @@ The [guide](https://padforge.org/docs/embedded/) goes through every step and nam
 - A USB-C cable that carries data.
 - A port on the computer that can power the Pi, because power and controllers share that cable. One of the two Raspberry Pi 400 boards it was built on falls below the Pi's voltage limit at times on a laptop's USB-C port. It keeps running, and it runs slower while the voltage is low.
 
-Remote Play needs PadForge 7 on the PC, and a display with HDMI if you want the picture at the Pi.
+Remote Play needs PadForge 7 on the PC. For the picture at the Pi you also need a display with HDMI, and a cable with a micro HDMI plug at the Pi's end.
 
 ## Install
 
@@ -51,6 +51,8 @@ Without a network, the Pi opens a Wi-Fi network of its own, named `PadForge-Setu
 The setup network stays open for as long as the Pi has no network. While no phone is on it, it drops out briefly every three minutes, when the Pi looks for a network it knows.
 
 The setup network has no password, so someone nearby could read what you type on it, or set the Pi up before you do. Give Imager your Wi-Fi in step 3 above if that worries you.
+
+With a display on the Pi's HDMI port you need no phone. A controller picks the Wi-Fi there, types its password and links the Pi with your PC. The display cannot pair a Bluetooth controller, so start with one on a cable.
 
 If you gave Imager your Wi-Fi, the Pi joins it when it starts and opens no network of its own. It is made to take a network cable the same way, which has not been tried with a router yet. Open `http://NAME.local` with the name you gave the Pi. A Pi without a name of yours calls itself `padforge-embedded-` and the last four characters of its serial number, and your router's list of devices shows it. The first browser to visit gets the access code.
 
@@ -92,13 +94,15 @@ Two DualSense and two Switch Pro Controllers have each worked together on Window
 [Link the PC and the Pi](https://padforge.org/docs/embedded/with-padforge-on-a-pc/#remote-link) over Remote Link, and turn on **Enable Remote Play** in PadForge 7 on the PC. In PadForge there, give each of the Pi's controllers a virtual controller once. Then pick where you watch:
 
 - On a display at the Pi's HDMI port, pick the PC with a controller. Hold **View** and **Menu** for a second to change the quality, the sound or the pointer, or to stop.
-- In a browser, open `http://NAME.local/play`. It has a pad for a touchscreen too.
+- In a browser, open **Extras** and then **Remote Play** on the Pi's page, and press **Watch**. It has a pad for a touchscreen too.
 
 The first time, somebody at the PC has to press **Allow**.
 
-The picture is 1920x1080 at 60 pictures a second at most on the Pi's display. It waits 30 to 47 milliseconds in the Pi before a display with 60 Hz shows it, and the PC, the network and the display each add to that. The PC, the Pi and the browser have to be in the same network. You cannot type or move the PC's mouse from the display or the browser yet. A Raspberry Pi 5 has no hardware for this kind of video.
+On its own display the Pi draws PadForge's overlays, crosshairs, magnifier and Screen Overlays over that picture, and the Touch Controller and the Touchpad Overlay on a touch screen. Each has its page under **Extras**. On the screen of the computer at the cable, and in a browser, the Pi draws none of them.
 
-So far a program has stood in for the PC, and the Pi was made to believe that a display was there. Nobody has watched it on a real display, on a phone or from a PC with PadForge 7. The [page on Remote Play](https://padforge.org/docs/embedded/remote-play/) has every step and what each message means.
+The picture is 1920x1080 at most on the Pi's display. A display with 60 or 75 Hz can get a picture for each refresh, and a faster one gets a half or a third of its rate. A picture waits 30 to 47 milliseconds in the Pi before a display with 60 Hz shows it, and the PC, the network and the display each add to that. The PC, the Pi and the browser have to be in the same network. You cannot type or move the PC's mouse from the display or the browser yet. A Raspberry Pi 5 has no hardware for this kind of video.
+
+So far a program has stood in for the PC, and the Pi was made to believe that a display was there. Nobody has watched it on a real display, on a phone or from a PC with PadForge 7, and nobody has used the display's pages on a real display or a real touch screen. The guide has every step: [Remote Play](https://padforge.org/docs/embedded/remote-play/), [the display](https://padforge.org/docs/embedded/on-display/) and [what is drawn on it](https://padforge.org/docs/embedded/on-screen/).
 
 ## Known limits
 
@@ -112,15 +116,9 @@ So far a program has stood in for the PC, and the Pi was made to believe that a 
 - The Pi's Wi-Fi chip can stop answering under heavy use. It happened once in our tests, after less than an hour and a half. Controllers work on, the page is gone, and only a restart brings the chip back, so switch the Pi off and on. PadForge is made to restart the Pi by itself once it has run for half an hour and nobody has touched a controller for 15 minutes, unless a network cable is plugged in. No Pi has had to do that yet.
 - A phone's browser can be a controller, with the Web Controller. Only browsers on a computer have opened it on a Pi so far.
 - Controllers on the Pi can play on a PC that runs PadForge, over Remote Link. Two Pis have been paired this way, and controllers have gone over the link between two copies of PadForge on one Pi. Nobody has linked a Pi with a PC yet.
-- What PadForge does with the programs on a PC needs PadForge on that PC. Loading a profile together with its game, hiding a controller from games and Automation, the way in for scripts and other programs, belong to it.
+- What PadForge does with the screen and the programs of a PC needs PadForge on that PC. Drawing over a game on the PC's own screen, loading a profile together with its game and hiding a controller from games belong to it.
 - More than 340 of PadForge's features have run on a Pi, most of them with a stand-in that sends what the real device is documented to send. An Xbox Series X controller and a DualSense are the real ones that have been on a Pi, so yours may be the first of its kind.
-- The page speaks PadForge's 112 languages. The words that only the Pi's page has were translated without a native speaker's check. The pages on the Pi's own display are in English.
-
-<!-- being built, start: PadForge's overlays, crosshair and magnifier on the Pi's own display -->
-
-PadForge's overlays, its crosshair and its magnifier show on the Pi's own display, over the picture of your PC. On the screen of a computer that has no PadForge the Pi draws nothing.
-
-<!-- being built, end -->
+- The page speaks PadForge's 112 languages. The words that only the Pi's page has were translated without a native speaker's check. Remote Play and the pages on the Pi's own display are in English.
 
 Something not working? Tell us from January 11, 2027, when issues open here.
 
