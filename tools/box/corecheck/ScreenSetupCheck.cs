@@ -435,7 +435,7 @@ static class ScreenSetupCheck
         public void Start() => TurnOn(_wish);
         public void Wake() { }
         public void Show(IScreenSource source) { }
-        public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown) => on == _on;
+        public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown, ScreenZoom zoom) => on == _on;
         public ScreenNumbers Numbers() => default;
         public void Dispose() => Closed = true;
     }
