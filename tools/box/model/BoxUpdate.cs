@@ -164,12 +164,15 @@ namespace BoxModel
             return false;
         }
 
-        /// <summary>One question to the feed. A name that does not resolve yet
-        /// and a connection that does not come about are tried again while the
-        /// box was just switched on.</summary>
+        /// <summary>One question to the feed. A name that does not resolve yet,
+        /// a connection that does not come about and an answer that does not
+        /// come are tried again for five minutes while the box was just
+        /// switched on, since a router's internet line is often up later than
+        /// its network.</summary>
         static async Task<HttpResponseMessage> AskAsync(string address, CancellationToken ct)
         {
-            for (int tries = 1; ; tries++)
+            long from = Environment.TickCount64;
+            while (true)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, address);
                 request.Headers.Accept.ParseAdd("application/vnd.github+json");
@@ -178,7 +181,8 @@ namespace BoxModel
                 {
                     return await Api.Value.SendAsync(request, ct).ConfigureAwait(false);
                 }
-                catch (HttpRequestException) when (JustSwitchedOn && tries < 6) { }
+                catch (Exception e) when (JustSwitchedOn && Environment.TickCount64 - from < 5 * 60_000
+                    && (e is HttpRequestException || e is OperationCanceledException && !ct.IsCancellationRequested)) { }
                 await Task.Delay(5000, ct).ConfigureAwait(false);
             }
         }

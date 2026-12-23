@@ -359,7 +359,8 @@ class HelperCase(unittest.TestCase):
         return sh.Helper(self.nm, "PadForge-Setup-0001", None, clock=self.clock, sleep=lambda s: None,
                          etc_dir=self.tmp.name, hotspot_file=os.path.join(self.tmp.name, "hotspot.nmconnection"),
                          retry_s=180, lost_s=120, join_delay_s=0,
-                         had_network_file=self.note, joined_file=self.mark)
+                         had_network_file=self.note, joined_file=self.mark,
+                         restarts_file=os.path.join(self.tmp.name, "state", "wifi-restarts"))
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -1075,6 +1076,45 @@ class HungChip(HelperCase):
         self.steps(300)
         self.assertTrue(self.needs())
         self.assertNotIn(("restart_box",), self.nm.calls)
+
+    def test_an_order_that_waited_too_long_counts_no_more(self):
+        self.hang()
+        self.steps(120)
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": True})
+        self.clock.t += 116
+        self.h.step()
+        self.steps(60)
+        self.assertNotIn(("restart_box",), self.nm.calls)
+        self.assertTrue(self.needs())
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": True})
+        self.steps(5)
+        self.assertEqual(self.nm.calls.count(("restart_box",)), 1)
+
+    def started_again(self, after):
+        """The box as it is that long after another start."""
+        self.clock.t = after
+        self.kernel.hangs, self.kernel.lines = False, 0
+        self.h = self.start()
+        self.h.kernel = self.kernel
+        self.h.step()
+
+    def test_each_restart_in_a_row_doubles_the_wait(self):
+        for count, wait in enumerate((1800, 3600, 7200)):
+            self.started_again(60.0)
+            self.assertEqual(self.h.restarts, count)
+            self.hang()
+            self.steps(wait - 65)
+            self.assertFalse(self.needs(), wait)
+            self.steps(5)
+            self.assertTrue(self.needs(), wait)
+            self.h.answer({"op": "restart"})
+            self.steps(5)
+        self.assertEqual(self.nm.calls.count(("restart_box",)), 3)
+        self.started_again(60.0)
+        self.steps(86400)
+        self.assertEqual(self.h.restarts, 0)
+        self.started_again(60.0)
+        self.assertEqual(self.h.restarts, 0)
 
     def test_a_restart_that_is_refused_is_tried_again(self):
         self.nm.restart_ok = False

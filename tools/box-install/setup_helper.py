@@ -72,9 +72,16 @@ JOIN_DELAY_S = 2.0   # lets the page server's answer reach the phone first
 STARTUP_WAIT_S = 120
 MAX_REQUEST = 8192   # wifi-connect's MAX_CONNECT_BODY_LENGTH (src/server.rs)
 HUNG_S = 60          # how long the Wi-Fi chip answers nothing before it counts as hung
-# A box restarts for its Wi-Fi chip only this long after its start, so a
-# broken chip cannot keep it restarting.
+# A box restarts for its Wi-Fi chip only this long after its start. Each such
+# restart in a row doubles the time, up to 32 hours, so a chip that hangs after
+# every start does not keep the box restarting. A chip that still answers after
+# a day ends the row.
 RESTART_AFTER_S = 1800
+RESTARTS_NAME = "wifi-restarts"
+RESTARTS_OVER_S = 86400
+# The order for that restart was given because nobody used the box. After this
+# long somebody may, so an older order counts no more.
+ORDER_S = 30
 # The kernel's word that the Wi-Fi chip of a Raspberry Pi left a question
 # unanswered: a line of the brcmfmac driver that ends on ETIMEDOUT
 # (brcmf_proto_bcdc_query_dcmd, bcdc.c 172, and brcmf_cfg80211_dump_station,
@@ -332,6 +339,15 @@ def load_settings(path, state_dir):
     return name, password
 
 
+def read_count(path):
+    """The number a file holds, or 0."""
+    try:
+        with open(path, encoding="ascii") as f:
+            return max(0, int(f.read(20)))
+    except (OSError, ValueError):
+        return 0
+
+
 def board_number(state_dir):
     path = os.path.join(state_dir, "number")
     try:
@@ -485,7 +501,7 @@ class Helper:
                  etc_dir=ETC_KEYFILES, hotspot_file=HOTSPOT_FILE,
                  retry_s=RETRY_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S,
                  had_network_file=HAD_NETWORK_FILE, joined_file=os.path.join(STATE_DIR, JOINED_NAME),
-                 kernel=None):
+                 kernel=None, restarts_file=os.path.join(STATE_DIR, RESTARTS_NAME)):
         self.nm = nm
         self.kernel = kernel
         self.name = name
@@ -517,7 +533,9 @@ class Helper:
         self.unanswered_since = None
         self.hung = False
         self.needs_restart = False
-        self.restart_wanted = False
+        self.restart_asked = None
+        self.restarts_file = restarts_file
+        self.restarts = read_count(restarts_file)
 
     # Requests from the page server, on the socket's thread
 
@@ -536,7 +554,7 @@ class Helper:
             if op == "join":
                 return self._accept_join(req)
             if op == "restart":
-                self.restart_wanted = self.needs_restart
+                self.restart_asked = self.clock() if self.needs_restart else None
                 return {"accepted": self.needs_restart}
         return {"error": "unknown request"}
 
@@ -621,7 +639,11 @@ class Helper:
         it were connected. The kernel says so at each question the chip
         leaves unanswered. After the first such line each step asks the chip
         for its stations, until it answers."""
+        now = self.clock()
         if self.kernel is None or not self.kernel.unanswered() and self.unanswered_since is None:
+            if self.restarts and now >= RESTARTS_OVER_S:
+                self.restarts = 0
+                self._keep_restarts(0)
             return
         self.nm.stations()
         now = self.clock()
@@ -634,15 +656,24 @@ class Helper:
         if hung != self.hung:
             log("the Wi-Fi chip has not answered for %d s" % HUNG_S if hung else "the Wi-Fi chip answers again")
             self.hung = hung
-        needs = hung and now >= RESTART_AFTER_S and not self.nm.on_cable()
+        needs = hung and now >= RESTART_AFTER_S << min(self.restarts, 6) and not self.nm.on_cable()
         with self.lock:
             self.needs_restart = needs
-            self.restart_wanted = self.restart_wanted and needs
-            restart = self.restart_wanted
+            if self.restart_asked is not None and (not needs or now - self.restart_asked > ORDER_S):
+                self.restart_asked = None
+            restart = self.restart_asked is not None
         if restart:
             log("restarting the box for its Wi-Fi chip")
+            self._keep_restarts(self.restarts + 1)
             if not self.nm.restart_box():
                 log("the restart was refused")
+
+    def _keep_restarts(self, count):
+        try:
+            os.makedirs(os.path.dirname(self.restarts_file), mode=0o755, exist_ok=True)
+            write_atomic(self.restarts_file, "%d\n" % count, 0o644)
+        except OSError as e:
+            log("could not record the restart: %s" % e.strerror)
 
     def _network(self):
         net = self.nm.network_state(self.hotspot_uuid)
@@ -879,7 +910,8 @@ def main(argv):
         return 1
     name, password = load_settings(a.settings, a.state_dir)
     helper = Helper(Nm(), name, password, retry_s=a.retry, lost_s=a.lost,
-                    joined_file=os.path.join(a.state_dir, JOINED_NAME), kernel=KernelLog())
+                    joined_file=os.path.join(a.state_dir, JOINED_NAME), kernel=KernelLog(),
+                    restarts_file=os.path.join(a.state_dir, RESTARTS_NAME))
 
     def stop(signum, frame):
         helper.stopping = True
