@@ -54,18 +54,24 @@ hpid=
 rpid=
 # The stand-in helper answers a join as setup_helper.py's serve answers
 # one it accepts, and any other request as it answers a state request
-# while its access point is up. That answer's joined, the mark of the last
-# join that worked, is the text of the file $t/joined, null while that file
-# is empty, and left out while it is missing, as by a helper from before the
-# member. It logs each request's op and nothing else.
+# while its access point is up. Both answers carry had_network as the file
+# $t/had gives it in JSON, and leave it out while that file is empty, as a
+# helper from before the member does. The answer to state has joined too, the
+# mark of a join, which is the text of the file $t/joined, null while that
+# file is empty, and left out while it is missing. It logs each request's op
+# and nothing else.
+printf true > "$t/had"
 : > "$t/joined"
 cat > "$t/helper.py" <<'EOF'
 import json, os, socket, sys
-path, log, joined = sys.argv[1:4]
+path, log, had, joined = sys.argv[1:5]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.bind(path)
 s.listen(8)
 def line(answer):
+    text = open(had).read()
+    if text:
+        answer["had_network"] = json.loads(text)
     return json.dumps(answer).encode() + b"\n"
 def state():
     a = {"state": "hotspot", "address": "10.42.0.1", "networks": []}
@@ -121,7 +127,7 @@ trap cleanup EXIT
 : > "$t/helper.log"
 helper() {
     rm -f "$t/helper.sock"
-    python3 -I "$t/helper.py" "$t/helper.sock" "$t/helper.log" "$t/joined" &
+    python3 -I "$t/helper.py" "$t/helper.sock" "$t/helper.log" "$t/had" "$t/joined" &
     hpid=$!
     for _ in $(seq 1 50); do [ -S "$t/helper.sock" ] && break; sleep 0.1; done
 }
@@ -244,16 +250,19 @@ rest = sorted(p.strip() for p in sent.split(";")[1:])
 print("a cookie with %s, %s" % ("the key" if value == key and len(key) == 64 else "the code" if value == code else "another value", ", ".join(rest)))
 EOF
 }
-# joins: the state and a join's answer on the setup view.
+# joins WHAT: the state and a join's answer on the setup view, while the
+# helper says WHAT of the box's network since it was switched on.
 joins() {
+    printf '%s' "$1" > "$t/had"
     local s1 g s2 bare="\"address\":\"http://$me.local:$port/\""
     addr=10.42.0.1
     s1=$(get "10.42.0.1:$port" /setup/state)
-    g="$(grep -o '"givesCode":[a-z]*' "$t/body"), the code in it $(has "$c" "$t/body"), the bare address $(has "$bare" "$t/body")"
+    g="$(grep -oE '"(givesCode|codeAfter)":[a-z]*' "$t/body" | paste -sd' '), the code in it $(has "$c" "$t/body"), the bare address $(has "$bare" "$t/body")"
     s2=$(get "10.42.0.1:$port" /setup/join POST join '{"id":"test","password":"test"}')
-    echo "$s1, $g, a join $s2, accepted $(has '"accepted":true' "$t/body"), code in it $(has "$c" "$t/body"), the bare address $(has "$bare" "$t/body")"
+    echo "$s1, $g, a join $s2, accepted $(has '"accepted":true' "$t/body"), code in it $(has "$c" "$t/body"), $(grep -o '"codeAfter":[a-z]*' "$t/body" || echo 'no codeAfter'), the bare address $(has "$bare" "$t/body")"
 }
-# worked: the helper's mark of a join that worked, another one for each.
+# worked: the helper's mark of a join that worked on a box just switched on,
+# another one for each.
 worked() { python3 -I -c 'import uuid; print(uuid.uuid4(), end="")' > "$t/joined"; }
 # taken: whether the state file holds the helper's mark.
 taken() { python3 -I -c 'import json,sys; print("yes" if json.load(open(sys.argv[1])).get("Joined") == open(sys.argv[2]).read() else "no")' "$state" "$t/joined"; }
@@ -316,7 +325,7 @@ echo "  /setup asked for Arabic: $(asks 'ar-EG,ar;q=0.9,en;q=0.8' "10.42.0.1:$po
 echo "  /setup asked for Japanese: $(asks ja "10.42.0.1:$port" /setup), cache $(header Cache-Control)"
 s=$(get "10.42.0.1:$port" /setup/state)
 echo "  /setup/state: $s, state hotspot $(has '"state":"hotspot"' "$t/body")"
-echo "  code unused: $(joins)"
+for h in true false ""; do echo "  code unused, had_network ${h:-left out}: $(joins "$h")"; done
 addr=10.42.0.1
 s=$(get "10.42.0.1:$port" /)
 echo "  /: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
@@ -442,9 +451,10 @@ s=$(get "$local_host" "/?code=")
 echo "  an empty field: $s, a form $(has '<form action="/" method="get">' "$t/body")"
 
 # A box whose code has opened the page hands it over on the setup network no
-# more. After a join that worked, which the helper marks, the plain address
-# shows it on the network the box joined, until a browser that is in opens the
-# page.
+# more. On a box that has had no network since it was switched on, the helper
+# marks a join that worked, and the plain address then shows the code on the
+# network the box joined, until a browser that is in opens the page. A box
+# that ran and lost its network gets no mark, whatever its joins do.
 # visits: what the plain address gives a browser with no cookie, on the
 # second address, which stands in for that network's, and on the setup
 # network's.
@@ -465,17 +475,21 @@ killed() {
     wait "$pid" 2> /dev/null
     start || exit 1
 }
-echo "code used, no join before: $(joins), code used: $(used)"
-visits
+for h in true "" '"false"'; do
+    echo "code used, had_network ${h:-left out}, a join: $(joins "$h"), code used: $(used)"
+    visits
+done
 rm -f "$t/joined"
-echo "code used, a helper with no word of joins: $(joins)"
+echo "code used, a helper with no word of marks: $(joins "")"
 visits
 : > "$t/joined"
-echo "code used, a join that failed: $(joins)"
+echo "code used, had_network false, a join that failed: $(joins false)"
 visits
 for way in "the code" "the cookie's key"; do
+    echo "code used, had_network false, a join: $(joins false)"
     worked
-    echo "code used, a join that worked: $(joins), the mark taken $(taken), code used: $(used)"
+    printf true > "$t/had"
+    echo "  the join worked: the mark taken $(taken), code used: $(used)"
     visits
     addr=10.42.0.2
     s=$(get "evil.example:$port" /)
@@ -491,7 +505,7 @@ for way in "the code" "the cookie's key"; do
     fi
     echo "  a visit with $way: $s, the page $(has '<title>PadForge</title>' "$t/body"), the mark taken $(taken), code used: $(used), mode $(stat -c %a "$state")"
     visits
-    echo "  after a join that failed: $(joins)"
+    echo "  the network lost while the box runs, and a join: $(joins true)"
     visits
 done
 # The mark outlasts a start of the program and a power cut before the visit,
@@ -658,7 +672,7 @@ echo "  the same without the key: / with the code $s, then with its cookie $(get
 # record it.
 worked
 restart
-echo "  a join that worked, then a start of the program: $(joins)"
+echo "  a join that worked, then a start of the program: $(joins false)"
 visits
 addr=10.42.0.2
 echo "  a visit with the code: $(get "10.42.0.2:$port" "/?code=$c"), the mark taken $(taken), the log says it could not record it: $(grep -c 'could not record the visit after a join' "$t/serve.log")"

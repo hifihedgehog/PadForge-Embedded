@@ -8,15 +8,17 @@ on a Unix socket, serves no HTTP and never reads box.json.
 
 Requests are one line of JSON each, and so are the answers:
   {"op": "state"}     the helper's state, the access point's name and
-                      address while it is up, the last join's failure, and
-                      joined: a UUID of the last join that worked, another
-                      one for each, or null before the first
+                      address while it is up, the last join's failure,
+                      had_network: whether the box has had a network since
+                      it was switched on, and joined: the mark of the last
+                      join that left one, a UUID, or null
   {"op": "networks"}  the networks of the last scan
   {"op": "join", "id": HEX, "password": TEXT}
                       join the scanned network whose name's bytes are HEX.
                       The answer comes before the access point closes,
                       as wifi-connect answers its connect request
                       (src/server.rs 182-203, src/network.rs 220-293).
+                      An accepted join's answer has had_network too.
 
 The helper logs no network name and no password.
 """
@@ -43,7 +45,13 @@ ETC_KEYFILES = "/etc/NetworkManager/system-connections"
 RUN_KEYFILES = "/run/NetworkManager/system-connections"
 HOTSPOT_ID = "padforge-embedded-setup"
 HOTSPOT_FILE = RUN_KEYFILES + "/" + HOTSPOT_ID + ".nmconnection"
-# The file in the state folder that keeps the last join that worked.
+# Written at the first connection that is not the access point. A join leaves
+# its mark (Helper._note_join) only while the file is missing. /run is in
+# memory, so switching the box off and on takes the file away. It stands
+# outside the helper's own runtime folder, which systemd removes at each stop
+# (RuntimeDirectory=, systemd.exec(5)), so a restart of the helper keeps it.
+HAD_NETWORK_FILE = "/run/padforge-embedded-had-network"
+# The file in the state folder that keeps the mark of a join.
 JOINED_NAME = "joined"
 IFNAME = "wlan0"
 ADDRESS = "10.42.0.1"
@@ -326,7 +334,7 @@ def board_number(state_dir):
 
 
 def read_joined(path):
-    """The UUID of the last join that worked (Helper._note_join), or None."""
+    """The mark of a join (Helper._note_join), or None."""
     try:
         with open(path, encoding="ascii") as f:
             return str(uuidlib.UUID(f.read().strip()))
@@ -423,7 +431,7 @@ class Helper:
     def __init__(self, nm, name, password, clock=time.monotonic, sleep=time.sleep,
                  etc_dir=ETC_KEYFILES, hotspot_file=HOTSPOT_FILE,
                  retry_s=RETRY_S, idle_limit_s=IDLE_LIMIT_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S,
-                 joined_file=os.path.join(STATE_DIR, JOINED_NAME)):
+                 had_network_file=HAD_NETWORK_FILE, joined_file=os.path.join(STATE_DIR, JOINED_NAME)):
         self.nm = nm
         self.name = name
         self.name_raw = name.encode("utf-8")
@@ -436,6 +444,7 @@ class Helper:
         self.idle_limit_s = idle_limit_s
         self.lost_s = lost_s
         self.join_delay_s = join_delay_s
+        self.had_network_file = had_network_file
         self.joined_file = joined_file
         self.lock = threading.Lock()
         self.state = "starting"
@@ -449,6 +458,9 @@ class Helper:
         self.gave_up = False
         self.join_request = None
         self.stopping = False
+        self.had_network = os.path.exists(had_network_file)
+        self.had_network_written = self.had_network
+        self.had_network_failed = False
         self.joined = read_joined(joined_file)
 
     # Requests from the page server, on the socket's thread
@@ -460,7 +472,7 @@ class Helper:
                 up = self.state == "hotspot"
                 return {"state": self.state, "name": self.name if up else None,
                         "address": ADDRESS if up else None, "error": self.error,
-                        "joined": self.joined}
+                        "had_network": self.had_network, "joined": self.joined}
             if op == "networks":
                 return {"networks": [{"id": n["id"], "ssid": n["ssid"], "signal": n["signal"],
                                       "security": n["key_mgmt"] or "unsupported"} for n in self.networks]}
@@ -481,9 +493,11 @@ class Helper:
             return {"accepted": False, "error": "unsupported network"}
         if not valid_password(net["key_mgmt"], password):
             return {"accepted": False, "error": "bad password"}
-        self.join_request = (net, password)
+        # The join itself gives the box a network, so whether it leaves its
+        # mark is settled here, with the answer that says so.
+        self.join_request = (net, password, not self.had_network)
         self.state = "joining"
-        return {"accepted": True}
+        return {"accepted": True, "had_network": self.had_network}
 
     # The state machine, on the main thread
 
@@ -505,7 +519,7 @@ class Helper:
             self._join(*req)
             return
         now = self.clock()
-        net = self.nm.network_state(self.hotspot_uuid)
+        net = self._network()
         if state == "hotspot":
             if net == "connected":
                 log("another connection came up, closing the access point")
@@ -542,6 +556,28 @@ class Helper:
         else:
             self._set("connecting")
 
+    def _network(self):
+        net = self.nm.network_state(self.hotspot_uuid)
+        if net == "connected":
+            self._note_network()
+        return net
+
+    def _note_network(self):
+        """Records that the box has had a network. The answers say so from
+        here on even when the file cannot be written, and the next step tries
+        the write again."""
+        with self.lock:
+            self.had_network = True
+        if self.had_network_written:
+            return
+        try:
+            write_atomic(self.had_network_file, "")
+            self.had_network_written = True
+        except OSError as e:
+            if not self.had_network_failed:
+                log("could not record that the box has had a network: %s" % e.strerror)
+            self.had_network_failed = True
+
     def _set(self, state):
         with self.lock:
             if self.state != state:
@@ -558,6 +594,7 @@ class Helper:
             if self.stopping:
                 return
             if shown(ssid) in visible and self.nm.up(conn_uuid, 30):
+                self._note_network()
                 log("a saved network joined")
                 self._set("connected")
                 return
@@ -617,7 +654,7 @@ class Helper:
         except OSError:
             pass
 
-    def _join(self, net, password):
+    def _join(self, net, password, marks):
         self.sleep(self.join_delay_s)
         log("joining the chosen network")
         self._close_hotspot()
@@ -635,10 +672,9 @@ class Helper:
             error = "could not save"
         if error is None and psk is not None and self.nm.psk(conn_uuid) != psk:
             error = "could not save"
-        if error is None and not (self.nm.up(conn_uuid, 45)
-                                  and self.nm.network_state(self.hotspot_uuid) == "connected"):
+        if error is None and not (self.nm.up(conn_uuid, 45) and self._network() == "connected"):
             error = "could not join"
-        if error is None:
+        if error is None and marks:
             self._note_join(conn_uuid)
         with self.lock:
             self.join_request = None
@@ -662,12 +698,15 @@ class Helper:
         self._open_hotspot(scan=True)
 
     def _note_join(self, conn_uuid):
-        """Leaves the mark of a join that worked, the new network's UUID, in
-        the answers to state and in the state folder. The page server shows
-        the access code at the page's plain address after a mark it has not
-        seen, until a browser opens the page (FirstVisit in
-        model/PageServer.cs): whoever is on that network knows its password,
-        which the person typed here. In a file it outlasts a power cut before
+        """Leaves the mark of a join that worked on a box that had had no
+        network since it was switched on: the new network's UUID, in the
+        answer to state and in the state folder. The page server shows the
+        access code at the page's plain address after a mark it has not seen,
+        until a browser opens the page (FirstVisit in model/PageServer.cs).
+        Anybody near can use the setup network, and could have the box join a
+        network of their own. Switching the box on takes a person who stands
+        at it, where a stranger with a jammer can take a running box off its
+        network from outside. In a file the mark outlasts a power cut before
         that visit. A join that fails leaves none, and neither does a saved
         network that comes back."""
         with self.lock:
