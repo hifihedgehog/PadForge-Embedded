@@ -672,11 +672,9 @@
         var moreFormat = fmt(W.Home_FirstRun_MoreTypes_Format, TYPE_NAMES.Nintendo, TYPE_NAMES.Extended, TYPE_NAMES.Midi, TYPE_NAMES.Vr);
         var more = h("div", "home-first-more");
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 0)));
-        var link = h("button", "home-link", bracketPart(moreFormat, 1));
-        link.type = "button";
         // FirstRunMoreTypesRequested (2417): Add a Controller for the first
         // page's device.
-        link.addEventListener("click", function () { S.openAddController(link, firstDevice(page.view)); });
+        var link = S.inlineLink("home-link", bracketPart(moreFormat, 1), function () { S.openAddController(link, firstDevice(page.view)); });
         more.appendChild(link);
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 2)));
         panel.appendChild(more);
@@ -684,15 +682,11 @@
         var foot = h("div", "home-first-foot");
         if (f.showsDevice) foot.appendChild(h("div", null, W.Home_FirstRun_Mapped));
         if (view.can) {
-            var pair = h("button", "home-link", W.Home_FirstRun_Pair);
-            pair.type = "button";
             // FirstRunPairRequested (2418): the Devices page.
-            pair.addEventListener("click", function () { S.go("#/devices"); });
+            var pair = S.inlineLink("home-link", W.Home_FirstRun_Pair, function () { S.go("#/devices"); });
             foot.appendChild(h("div")).appendChild(pair);
         }
-        var profile = h("button", "home-link", W.Home_FirstRun_Profile);
-        profile.type = "button";
-        profile.addEventListener("click", function () { S.go("#/profiles"); });
+        var profile = S.inlineLink("home-link", W.Home_FirstRun_Profile, function () { S.go("#/profiles"); });
         foot.appendChild(h("div")).appendChild(profile);
         panel.appendChild(foot);
         return panel;
@@ -800,10 +794,7 @@
             return line;
         }
         line.appendChild(document.createTextNode(text.slice(0, a)));
-        var link = h("button", "home-extras-link", text.slice(a + 1, b));
-        link.type = "button";
-        link.addEventListener("click", function () { S.go("#/extras"); });
-        line.appendChild(link);
+        line.appendChild(S.inlineLink("home-extras-link", text.slice(a + 1, b), function () { S.go("#/extras"); }));
         line.appendChild(document.createTextNode(text.slice(b + 1)));
         return line;
     }

@@ -699,7 +699,6 @@
 /* A link in a note (213-222): the link's color, underlined, lighter under
    the pointer, in the note's own words. */
 #page-extras .ex-inline-link {
-    display: inline;
     font: inherit;
 }
 /* Head Tracking (794-1046). ExtraCard (121-123): 16 under what is over

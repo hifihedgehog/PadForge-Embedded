@@ -41,7 +41,8 @@
 .home-first-types .tile-line { margin-top: 8px; }
 .home-first-more { margin-top: 18px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
 /* A Hyperlink keeps WPF's underline. */
-.home-link { padding: 0; border: 0; background: none; color: var(--EmberHotBrush); font: inherit; text-decoration: underline; cursor: pointer; }
+.home-link,
+.home-extras-link { color: var(--EmberHotBrush); text-decoration: underline; cursor: pointer; }
 .home-first-foot {
     display: flex; flex-wrap: wrap; gap: 12px 32px;
     margin-top: 36px; padding-top: 20px;
@@ -375,7 +376,6 @@ button.home-power { margin: 0; }
 .home-extra-online { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .home-extra-action { flex: none; min-height: 36px; margin-inline-end: 16px; padding: 0 14px; }
 .home-extras-line { margin-top: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
-.home-extras-link { margin: 0; padding: 0; border: 0; background: none; color: var(--EmberHotBrush); font: inherit; text-decoration: underline; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
     .home-engine.running .home-engine-flame::after { animation: none; }

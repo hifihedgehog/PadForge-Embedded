@@ -1273,13 +1273,10 @@
             return foot;
         }
         foot.appendChild(document.createTextNode(text.slice(0, a)));
-        var link = S.h("button", "ex-link ex-inline-link", text.slice(a + 1, b));
-        link.type = "button";
-        link.addEventListener("click", function () {
+        foot.appendChild(S.inlineLink("ex-link ex-inline-link", text.slice(a + 1, b), function () {
             if (typeof route === "function") route();
             else S.go(route);
-        });
-        foot.appendChild(link);
+        }));
         foot.appendChild(document.createTextNode(text.slice(b + 1)));
         return foot;
     }
