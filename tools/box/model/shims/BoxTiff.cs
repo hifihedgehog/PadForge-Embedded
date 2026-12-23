@@ -146,8 +146,10 @@ namespace BoxModel
             int across = (page.Width + page.BlockWidth - 1) / page.BlockWidth, down = (page.Height + page.BlockHeight - 1) / page.BlockHeight;
             int planes = page.Apart ? page.Samples : 1, each = page.Apart ? 1 : page.Samples;
             int row = checked(page.BlockWidth * each * page.Bits + 7) / 8;
-            // A tile may be much larger than the picture it holds.
-            if ((long)page.BlockWidth * Math.Min(page.BlockHeight, page.Height) > BoxPictures.PixelBudget) throw new OverflowException("The tiles are larger than the box decodes.");
+            // Tiles reach past the picture's edge, all of one row of them by
+            // less than a tile. Tiles that hold many times the picture come
+            // only from a file made to keep the box at work.
+            if ((long)across * page.BlockWidth * page.Height > 4L * page.Width * page.Height + (4 << 20)) throw new OverflowException("The tiles are larger than the box decodes.");
             // A palette's values are 16 bits. Some writers put 8 there.
             bool wide = page.Palette != null && Array.Exists(page.Palette, v => v > 255);
             int colors = 1 << page.Bits;
@@ -161,7 +163,7 @@ namespace BoxModel
                     for (int p = 0; p < planes; p++)
                     {
                         long n = p * (long)across * down + by * (long)across + bx;
-                        block[p] = Unpack(page.Packing, file.AsSpan((int)page.Starts[n], (int)page.Lengths[n]), checked(row * high));
+                        block[p] = Unpack(page.Packing, file, (int)page.Starts[n], (int)page.Lengths[n], checked(row * high));
                         if (page.Differences) Add(file, block[p], row, high, each, page.Bits);
                     }
                     for (int y = 0; y < high; y++)
@@ -217,8 +219,9 @@ namespace BoxModel
             }
         }
 
-        static byte[] Unpack(int packing, ReadOnlySpan<byte> from, int length)
+        static byte[] Unpack(int packing, byte[] file, int start, int count, int length)
         {
+            var from = file.AsSpan(start, count);
             var to = new byte[length];
             int got;
             switch (packing)
@@ -234,7 +237,7 @@ namespace BoxModel
                     got = PackBits(from, to);
                     break;
                 default:
-                    using (var packed = new ZLibStream(new MemoryStream(from.ToArray()), CompressionMode.Decompress))
+                    using (var packed = new ZLibStream(new MemoryStream(file, start, count), CompressionMode.Decompress))
                         got = packed.ReadAtLeast(to, length, throwOnEndOfStream: false);
                     break;
             }

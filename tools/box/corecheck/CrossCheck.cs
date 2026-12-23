@@ -412,16 +412,31 @@ static partial class CrossCheck
             return tiff;
         }
         const short Bytes = 1, Short = 3, Long = 4;
-        void Cheap(string what, byte[] tiff)
+        // Tiles that all begin at one block, packed by Deflate.
+        static byte[] Tiled(int length, short wide, short high, int tileWide, int tileHigh)
+        {
+            int tiles = (wide + tileWide - 1) / tileWide * ((high + tileHigh - 1) / tileHigh), list = 256, at = list + 4 * tiles;
+            var tiff = Tiff(length, (256, Short, 1, wide), (257, Short, 1, high), (258, Short, 1, 16), (259, Short, 1, 8), (262, Short, 1, 2),
+                (277, Short, 1, 4), (322, Long, 1, tileWide), (323, Long, 1, tileHigh), (324, Long, tiles, tiles == 1 ? at : list));
+            for (int i = 0; i < tiles && tiles > 1; i++) BitConverter.TryWriteBytes(tiff.AsSpan(list + 4 * i), at);
+            var packed = new System.IO.MemoryStream(tiff, at, length - at);
+            using (var pack = new System.IO.Compression.ZLibStream(packed, System.IO.Compression.CompressionLevel.SmallestSize, leaveOpen: true))
+                pack.Write(new byte[tileWide * Math.Min(tileHigh, high) * 8]);
+            return tiff;
+        }
+        void Cheap(string what, byte[] tiff, bool picture = false)
         {
             long before = GC.GetTotalAllocatedBytes();
-            Is(what + " is no picture", Read(tiff), "none");
+            Is(what + (picture ? " is a picture" : " is no picture"), Read(tiff) != "none" == picture);
             long took = GC.GetTotalAllocatedBytes() - before;
             Is(what + " costs little", took < 200 << 20, (took >> 20) + " MB");
         }
         Cheap("a TIFF that lists its bytes 500 times", Tiff(1 << 20, Enumerable.Repeat((Tag: (short)273, Type: Bytes, Count: 1 << 20, Value: 0), 500).ToArray()));
         Cheap("a TIFF of a narrow picture in vast tiles", Tiff(4096, (256, Short, 1, 1), (257, Short, 1, 4000), (258, Short, 1, 16), (262, Short, 1, 2),
             (277, Short, 1, 4), (322, Long, 1, 65536), (323, Long, 1, 65536), (324, Long, 1, 8)));
+        Cheap("a TIFF of a narrow picture in one vast tile", Tiled(1 << 20, 1, 1024, 65536, 65536));
+        Cheap("a TIFF of a narrow picture in many wide tiles", Tiled(1 << 16, 1, 4096, 65536, 16));
+        Cheap("a TIFF of tiles that each run to its end", Tiled(1 << 20, 64, 64, 1, 1), picture: true);
 
         // One pixel of red, green or blue makes a picture's place known.
         byte[] Dib(int side, short bits, byte[] pixels, bool clear)
