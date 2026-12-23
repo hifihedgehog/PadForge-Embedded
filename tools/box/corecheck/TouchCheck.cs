@@ -309,6 +309,20 @@ static class TouchCheck
         Do(TouchStep.Down, 12, 150, 150);
         Do(TouchStep.Down, 13, 800, 800, palm: true);
         Is("nor does one on an overlay, or a palm", desk.Due(now), long.MaxValue);
+
+        // The display goes, and its panel stays.
+        Said();
+        Do(TouchStep.Down, 14, 250, 250);
+        desk.Stands(default);
+        Is("without a display the finger on B is let go", Said().Contains("Bx14"));
+        desk.Stands(new TouchStand(plane, Over: false));
+        Do(TouchStep.Down, 15, 500, 500);
+        desk.Stands(default);
+        Is("and one on a page is lost", Said(), "page+15@500,500 pagex15@500,500");
+        Do(TouchStep.Up, 15, 500, 500);
+        Do(TouchStep.Down, 16, 500, 500);
+        Do(TouchStep.Up, 16, 500, 500);
+        Is("a finger on the dark panel is for nothing", Said(), "");
     }
 
     static void Is(string what, long got, long wanted) => Is(what, got.ToString(), wanted.ToString());
@@ -946,7 +960,24 @@ static partial class ClientCheck
         Do(TouchStep.Up, 5, 960, 540);
         Comes("a finger lights it", () => box.Shows, FirstPage);
         Stays("and does nothing more", () => pc.HeardNothing);
-        box.Pads.Look(PadGlance.Both);
+        // The display goes while a finger rests on its page.
+        Do(TouchStep.Down, 6, 960, 540);
+        Thread.Sleep(200);
+        box.Screen.Plug(null);
+        Comes("the display is unplugged under a finger", () => box.Client.Page == null);
+        Do(TouchStep.Up, 6, 960, 540);
+        Thread.Sleep(200);
+        box.Screen.Plug(s_tv);
+        Comes("it is there again", () => box.Shows, FirstPage);
+        Thread.Sleep(600);
+        Tap("Desk");
+        Comes("and the next finger picks a row", () => box.Client.Page is { Id: not "start" } and not null);
+        Is("whose PC is asked", pc.Next(), Playing);
+        Thread.Sleep(600);
+        Tap("Cancel");
+        Is("Cancel takes the question back", pc.Next(), Leaves);
+        Comes("and the first page is up again", () => box.Shows, FirstPage);
+        if (!box.Pads.Held) box.Pads.Look(PadGlance.Both);
         Until(() => box.Pads.Held);
     }
 }
