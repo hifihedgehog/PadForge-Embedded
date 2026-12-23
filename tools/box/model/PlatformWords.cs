@@ -359,6 +359,8 @@ internal static class PlatformWords
             "says why.",
         ["Box_SetUp_NoCode"] = "The access code will not show here until you switch PadForge\u2019s device off " +
             "and on, then open this page again.",
+        ["Box_SetUp_CodeAfter_Format"] = "After PadForge joins, open {0} on that network. The page there shows " +
+            "the access code.",
         ["Box_FirstVisit_Lead"] = "PadForge\u2019s page opens only with this code, and the address below " +
             "includes it.",
         ["Box_FirstVisit_Open"] = "Open Page",
