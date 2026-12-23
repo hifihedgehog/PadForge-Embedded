@@ -434,13 +434,15 @@
         await B.press(p.slider, "PageDown", W.Position);
         await place(o, 89, "Page Down");
         await freshReads(o, { PositionSliderValue: 89 }, "Page Down");
-        // From the thumb to near the left end in many small moves.
+        // From the thumb to a quarter of the way in many small moves. There
+        // the red band ends inside the picture, so each place has a picture
+        // of its own. Under 17 the red fills it, and all look alike.
         var r = box(p.slider), y = r.top + r.height / 2, x = r.left + 10 + (r.width - 20) * 0.89, path = [];
-        for (var i = 0; i <= 24; i++) path.push([x + (r.left + r.width * 0.12 - x) * i / 24, y]);
+        for (var i = 0; i <= 24; i++) path.push([x + (r.left + r.width * 0.25 - x) * i / 24, y]);
         await B.mouseDrag(path);
         var end = await until(function () {
             var v = +p.slider.value;
-            check(v > 2 && v < 25 && Math.abs(d.PositionSliderValue - v) < 0.001, "the box has " + d.PositionSliderValue + " and the slider " + v);
+            check(v > 20 && v < 30 && Math.abs(d.PositionSliderValue - v) < 0.001, "the box has " + d.PositionSliderValue + " and the slider " + v);
             return v;
         }, 8000, "the drag's end");
         // The box draws a picture for each place the drag passed, and the last
@@ -453,6 +455,13 @@
         }
         check(stays, "the picture kept changing after the drag");
         await backdrop(dragged.url, "the backdrop after the drag");
+        // The same place set by itself draws the same picture, and a place
+        // a drag's step away draws another.
+        await B.slide(p.slider, Math.round(end) + 3, W.Position);
+        var beside = await shows(o, RED, "a place beside the drag's last one", 2, dragged.url);
+        check(differ(beside.px, dragged.px).n > 0, "a place beside the drag's last one has the same picture");
+        await B.slide(p.slider, end, W.Position);
+        same((await shows(o, RED, "the drag's last place set by itself", 2, beside.url)).px, dragged.px, "the picture the drag left, against its last place's");
         out.notes.push("the left arrow moved Position by 1 and Page Down by 10, and a drag of 24 moves left the picture of its last place, " + end.toFixed(1));
 
         B.click(p.placeReset, "Position's reset");
