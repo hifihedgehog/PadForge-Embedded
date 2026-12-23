@@ -149,6 +149,7 @@ public sealed class CoreHost
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
             _root = new PageRoot(_core);
+            _root.StartRemotePlay(DisplayHost, Display);
             // The unlock Start could not show without a page
             // (RemoteLinkPassword.cs), once pages are served.
             _core.Post(() => _core.Input.AskForRemoteLinkPassword());
@@ -176,7 +177,11 @@ public sealed class CoreHost
     void Attach(CoreSession s)
     {
         if (s.Detached || _root == null) return;
-        if (_sessions.Count == 0) Stats();
+        if (_sessions.Count == 0)
+        {
+            Stats();
+            _root.FirstPageOpens();
+        }
         _sessions.Add(s);
         PageIsOpen = true;
         var gw = new GraphWriter(_ids);
@@ -352,7 +357,8 @@ public sealed class CoreHost
                 + "were not sent. {4} sweeps forgot {5} objects in {6:F1} ms. {7}",
                 s.Number, s.Messages, s.Chars, c.SkippedUnchanged, c.Sweeps, c.Forgotten, c.SweepMs, Stats()));
         s.Connection?.Dispose();
-        // A Release Test with no page left to show it stops (PageRoot.ReleaseTest.cs).
+        // A Release Test with no page left to show it stops, and nobody looks
+        // at the paired PCs any more (PageRoot.ReleaseTest.cs).
         if (_sessions.Count == 0) _root?.LastPageClosed();
     }
 

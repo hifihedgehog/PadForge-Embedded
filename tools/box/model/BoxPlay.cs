@@ -69,6 +69,10 @@ sealed class BoxPlay
     internal static string PageAddress(HttpListenerRequest req)
         => RemotePlayWeb.RoutePath + (IdOf(req) is { } id ? "?pc=" + id : "");
 
+    /// <summary>What names a PC in an address.</summary>
+    internal static string IdOf(string fingerprint)
+        => fingerprint.Length > IdLength ? fingerprint[..IdLength].ToLowerInvariant() : fingerprint.ToLowerInvariant();
+
     /// <summary>The PC a request names, or null.</summary>
     internal static string IdOf(HttpListenerRequest req)
         => req.QueryString["pc"] is { Length: IdLength } id && id.All(char.IsAsciiHexDigit) ? id : null;

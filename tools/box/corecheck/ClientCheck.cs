@@ -24,7 +24,7 @@ using PadForge.Engine.RemoteLink;
 using PadForge.Engine.RemotePlay.Link;
 using PadForge.Engine.RemotePlay.Media;
 
-static class ClientCheck
+static partial class ClientCheck
 {
     /// <summary>What comes within this time counts as come.</summary>
     const double Soon = 5;
@@ -288,7 +288,7 @@ static class ClientCheck
     {
         internal readonly string Folder = Directory.CreateTempSubdirectory("client-check").FullName;
         internal readonly ConcurrentQueue<string> Lines = new();
-        internal readonly Screen Screen = new();
+        internal Screen Screen = new();
         internal readonly Pads Pads = new();
         internal readonly Speaker Speaker = new();
         internal readonly Shelf More = new();
@@ -308,7 +308,12 @@ static class ClientCheck
         internal string FilePath => Path.Combine(Folder, "screen.json");
         internal string FileSays => File.Exists(FilePath) ? File.ReadAllText(FilePath).ReplaceLineEndings("").Replace(" ", "") : "no file";
 
-        public IScreen NewScreen(ScreenWish wish) { Opened++; return Screen; }
+        public IScreen NewScreen(ScreenWish wish)
+        {
+            if (Screen.Closed) Screen = new Screen();
+            Opened++;
+            return Screen;
+        }
         public IScreenPads NewPads(Action pressed) { Pads.Pressed = pressed; return Pads; }
         public IScreenSpeaker NewSpeaker() => Speaker;
         public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [More];

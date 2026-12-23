@@ -40,6 +40,7 @@
         Extras_Group_Screen: "On Screen",                            // 443
         Extras_Group_Programs: "With Other Programs",                // 444
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
+        Extras_RemotePlay_Title: "Remote Play",
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
         Extras_Tile_GameTelemetry: "Map speed, pedals and gears from driving games.", // 447
         Extras_Tile_TwitchChat: "Let viewers press buttons by typing in chat.", // 448
@@ -329,6 +330,19 @@
             line: W.Extras_Tile_WebController, switchLabel: W.Dashboard_EnableWeb, action: W.Home_ShowQr,
             on: "EnableWebController", status: "WebControllerStatus", page: webControllerPage
         },
+        // PadForge's Remote Play shows the PC it runs on, and the box is on the
+        // other side: it shows such a PC. So this one is an object of the box's
+        // own (model/PageRoot.RemotePlay.cs). There is nothing to turn on, so
+        // it has no switch and counts neither as on nor as off.
+        // PhoneDesktop24 stands in for MDL2's EA6C. pages/extras-remoteplay.js
+        // draws the page.
+        {
+            key: "RemotePlay", group: "Play", symbol: "PhoneDesktop24", title: W.Extras_RemotePlay_Title,
+            of: remotePlay, on: "IsReady", status: "StatusText",
+            get line() { var o = remotePlay(); return o && o.Words ? str(o.Words.Tile) : ""; },
+            offered: function () { return !!remotePlay(); },
+            page: function (m, x) { return S.remotePlayPage(m, x); }
+        },
         // Person24 stands in for MDL2's E77B, Contact, as for the head
         // tracker's device kind (controls/controls.js, E77B). The switch's
         // reset is ResetHeadTrackingSourcesCommand (842).
@@ -380,6 +394,13 @@
     // (home.js, extrasOf). extras-plugins.js joins the catalog as it loads.
     S.extrasCatalog = EXTRAS;
     S.extrasOffered = function () { return EXTRAS.filter(function (x) { return !x.offered || x.offered(); }); };
+    function remotePlay() {
+        var md = model(), r = md && md.root(), o = r && r.RemotePlay;
+        return o && o.$id !== undefined ? o : null;
+    }
+    // What an extra binds: the Dashboard, or the object that x.of gives, whose
+    // extra has no switch.
+    function boundTo(m, x) { return x.of ? x.of() : m.vm; }
     var GROUPS = [
         { key: "Play", words: W.Extras_Group_Play },
         { key: "Send", words: W.Extras_Group_Send },
@@ -514,10 +535,10 @@
         // counts (home.js, extrasOf), since the box leaves some out. A left
         // out extra whose switch is on, as the Overlays' is by default,
         // counts on neither page.
-        var offered = S.extrasOffered();
+        var offered = S.extrasOffered(), switched = offered.filter(function (x) { return !x.of; });
         function counted() {
-            var on = String(offered.filter(function (x) { return m.vm[x.on] === true; }).length);
-            var total = String(offered.length), f = W.Extras_OnCount_Format, at = f.indexOf("{0}");
+            var on = String(switched.filter(function (x) { return m.vm[x.on] === true; }).length);
+            var total = String(switched.length), f = W.Extras_OnCount_Format, at = f.indexOf("{0}");
             function place(t) { return t.split("{1}").join(total); }
             count.textContent = "";
             count.appendChild(document.createTextNode(place(at < 0 ? f : f.substring(0, at))));
@@ -525,7 +546,7 @@
             count.appendChild(document.createTextNode(place(at < 0 ? "" : f.substring(at + 3))));
             count.setAttribute("aria-label", place(f.split("{0}").join(on)));
         }
-        m.src.watch(m.vm, offered.map(function (x) { return x.on; }), counted);
+        m.src.watch(m.vm, switched.map(function (x) { return x.on; }), counted);
         counted();
         GROUPS.forEach(function (g) {
             var extras = offered.filter(function (x) { return x.group === g.key; });
@@ -544,9 +565,10 @@
     // reports none). The face is one button under the rest that opens the
     // extra's page. Show QR stands at the foot's end while the tile is lit,
     // and opens the page too. A tile is lit while its extra is on and the
-    // engine runs (Heat.IsLive, IsEngineOn, 396).
+    // engine runs (Heat.IsLive, IsEngineOn, 396). One without a switch always
+    // shows its status.
     function tile(m, x) {
-        var vm = m.vm, kit = m.kit;
+        var vm = m.vm, kit = m.kit, of = boundTo(m, x);
         var t = S.h("div", "card-border ex-tile");
         t.setAttribute("data-key", x.key);
         var face = S.h("button", "ex-open");
@@ -560,7 +582,7 @@
         square.appendChild(glyph(x.symbol, 19));
         parts.appendChild(square);
         parts.appendChild(S.h("div", "ex-tile-title", x.title));
-        parts.appendChild(kit.switchCheck(m.src, vm, x.on, x.switchLabel));
+        if (!x.of) parts.appendChild(kit.switchCheck(m.src, vm, x.on, x.switchLabel));
         parts.appendChild(S.h("div", "ex-tile-line", x.line));
         var foot = S.h("div", "ex-foot");
         var dot = S.h("span", "ex-dot");
@@ -580,12 +602,12 @@
         parts.appendChild(foot);
         t.appendChild(parts);
         function update() {
-            var on = vm[x.on] === true, lit = on && vm.IsEngineOn === true;
-            var words = x.statusOf ? str(x.statusOf(vm)) : str(vm[x.status]);
+            var on = of[x.on] === true, lit = on && vm.IsEngineOn === true;
+            var words = x.statusOf ? str(x.statusOf(vm)) : str(of[x.status]);
             t.classList.toggle("on", on);
             t.classList.toggle("lit", lit);
             word.textContent = on ? W.Common_On : W.Common_Off;
-            var says = on && words !== "";
+            var says = (on || !!x.of) && words !== "";
             word.hidden = says;
             status.hidden = !says;
             status.textContent = words;
@@ -594,7 +616,8 @@
             else face.setAttribute("aria-description", x.line);
             if (action) action.hidden = !lit;
         }
-        m.src.watch(vm, [x.on, x.status, "IsEngineOn"], update);
+        m.src.watch(of, [x.on, x.status], update);
+        m.src.watch(vm, "IsEngineOn", update);
         if (x.statusWatch && x.statusWatch.obj(vm)) m.src.watch(x.statusWatch.obj(vm), x.statusWatch.prop, update);
         update();
         return t;
@@ -624,8 +647,10 @@
         var b = S.h("div", "ex-badge");
         b.setAttribute("aria-hidden", "true");
         b.appendChild(glyph(x.symbol, 18));
-        m.src.watch(m.vm, x.on, function () { b.classList.toggle("on", m.vm[x.on] === true); });
-        b.classList.toggle("on", m.vm[x.on] === true);
+        var of = boundTo(m, x);
+        function update() { b.classList.toggle("on", of[x.on] === true); }
+        m.src.watch(of, x.on, update);
+        update();
         return b;
     }
 
@@ -747,7 +772,7 @@
     // An extra's head, as 556-575 draw the Web Controller's: the badge, the
     // title and its line, with a tooltip where PadForge gives one, then the
     // switch with its state and its reset, ResetSettingCommand or the
-    // extra's own command.
+    // extra's own command, unless there is nothing to turn on (x.of).
     function pageHead(m, x, line, lineTip) {
         var vm = m.vm, kit = m.kit;
         var head = S.h("div", "ex-page-head");
@@ -760,6 +785,7 @@
         titles.appendChild(said);
         lead.appendChild(titles);
         head.appendChild(lead);
+        if (x.of) return head;
         var sw = S.h("div", "ex-page-switch");
         var on = kit.switchCheck(m.src, vm, x.on, x.switchLabel);
         // SwitchLook.ShowState (569 and 1382, ControllerIcons.xaml
@@ -3296,11 +3322,11 @@
         return page;
     }
 
-    // The parts an extra's page shares, for the pages drawn in files of
-    // their own (pages/extras-automation.js, pages/extras-plugins.js and
-    // pages/extras-magnifier.js).
+    // The parts an extra's page shares, for the pages drawn in files of their
+    // own (pages/extras-automation.js, pages/extras-plugins.js,
+    // pages/extras-magnifier.js and pages/extras-remoteplay.js).
     S.extrasParts = {
-        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset
+        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset, open: open
     };
 
     S.page("extras", {

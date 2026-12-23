@@ -32,7 +32,8 @@
             await B.waitFor(function () { return S.navItems().length === 1; }, 20000, "the controller");
             made = S.navItems()[0].PadIndex;
         }
-        var all = S.extrasOffered(), some = all.filter(function (x) { return x.key !== "RemoteLink"; });
+        // One with no switch (x.of) has a script of its own (extras-remoteplay.js).
+        var all = S.extrasOffered().filter(function (x) { return !x.of; }), some = all.filter(function (x) { return x.key !== "RemoteLink"; });
         for (var i = 0; i < some.length; i++) {
             was.push([some[i].on, dash()[some[i].on]]);
             await put(some[i].on, false);
