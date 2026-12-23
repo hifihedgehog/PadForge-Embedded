@@ -9,6 +9,7 @@
 //   ScreenPages.cs    which page is up, and what a press on it does
 //   ScreenPainter.cs  how it looks
 //   ScreenParts.cs    more pages, and drawings that come by themselves
+//   ScreenKeys.cs     the on-screen keyboard
 //   ScreenPads.cs     the controllers, and who has them
 //   LinkPlay.cs       the PC's pictures and its sound
 //   StreamHost.cs     the rest of the program
@@ -197,6 +198,9 @@ sealed class StreamClient : IScreenOrders, IDisposable
         var page = _light.Lit ? _flow.Page(Facts(), now) : null;
         // What is down was meant for the page before.
         if (page?.Id != _page?.Id) _pads.Settle();
+        _pads.Type(page?.Keys?.Keys);
+        // Whoever types looks at the display.
+        if (page?.Keys != _page?.Keys) _light.Light(now);
         _page = page;
         Draw(page, now);
         int wait = Math.Min(_holds ? HoldMs : GlanceMs, _light.Lit ? _painter.Rests(now) : int.MaxValue);

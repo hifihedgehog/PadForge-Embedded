@@ -1,0 +1,298 @@
+// The on-screen keyboard of the box's own display, for one line of text such as
+// a Wi-Fi network's password. It is PadForge's On-Screen Keyboard in its Grid
+// layout: PadForge's engine moves the selection, keeps Shift and the symbols
+// page and repeats what is held (OskEngine), its keyboard menu says which
+// button does what (KeyboardMenuDefaults), and its InputManager reads the
+// buttons as it does for that menu (ReadControls). What is typed goes into the
+// line here and not to a PC, so the keys a line has no use for, such as Ctrl
+// and Win, leave their places to Cancel, Done and the one that shows a
+// password.
+//
+// The input loop's thread types, and the display's thread looks.
+// ScreenKeysPainter.cs draws it. What is typed goes into no log.
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
+using PadForge.Common.Input.OnScreenKeyboard;
+using PadForge.Engine;
+using PadForge.Engine.Data;
+using PadForge.Engine.Menus;
+using PadForge.Resources.Strings;
+
+namespace PadForge.Common.Input
+{
+    public partial class InputManager
+    {
+        private OskMenuRecord _screenMenu;
+
+        /// <summary>Reads controllers as the controls of a new keyboard menu.
+        /// The input loop's thread alone calls it, while PadForge's own
+        /// keyboard is closed (HoldForScreen).</summary>
+        internal void ReadForScreen(IReadOnlyList<(UserDevice Device, CustomInputState State)> pads, OskControlState into)
+        {
+            // No slot and no menu has these numbers.
+            var menu = _screenMenu ??= new OskMenuRecord { Slot = -2, MenuId = -2, Def = BoxModel.ScreenKeys.Menu() };
+            menu.Drivers.Clear();
+            menu.Raws.Clear();
+            menu.AnyOk.Clear();
+            foreach (var (device, state) in pads)
+            {
+                menu.Drivers.Add(device);
+                menu.Raws.Add(state);
+                menu.AnyOk.Add(true);
+            }
+            ReadControls(menu, into);
+        }
+    }
+}
+
+namespace BoxModel
+{
+    /// <summary>How the typing ended.</summary>
+    internal enum ScreenKeysEnd { Open, Done, Canceled }
+
+    /// <summary>What there is to see of the keyboard and its line. It never
+    /// changes, and two are the same when they are one.</summary>
+    /// <param name="Text">The line as it is shown, a dot for each character of a
+    /// hidden password.</param>
+    /// <param name="Caret">Before which character of that text the next one
+    /// goes.</param>
+    internal sealed class ScreenKeysView(ScreenKeys keys, OskViewBoard board, int page, string text, int caret)
+    {
+        internal ScreenKeys Keys => keys;
+        internal OskViewBoard Board => board;
+        internal int Page => page;
+        internal string Text => text;
+        internal int Caret => caret;
+    }
+
+    internal sealed class ScreenKeys : IOskOutput
+    {
+        /// <summary>The key that shows and hides a password has the place of a
+        /// function key, which PadForge draws by its own name.</summary>
+        private const ushort Reveal = 0x3B;
+        private const string Dot = "\x2022";
+
+        private readonly object _gate = new();
+        private readonly Action _wake;
+        private readonly OskEngine _engine;
+        private readonly OskWindowsLayout _layout;
+        private readonly bool _secret;
+        private readonly int _most;
+
+        private string _text;
+        private int _caret, _edits;
+        private bool _shown;
+        private bool _settle = true;
+        private ScreenKeysEnd _end;
+        private OskBoard[] _boards;
+        private ScreenKeysView _view;
+        private (int, int) _drawn, _told;
+
+        /// <param name="text">What stands in the line at first.</param>
+        /// <param name="secret">It is a password, which is hidden.</param>
+        /// <param name="most">The most bytes the text may have in
+        /// UTF-8.</param>
+        /// <param name="wake">Called on the input loop's thread when something
+        /// looks different, or the typing has ended. It has to return at
+        /// once.</param>
+        internal ScreenKeys(string text, bool secret, int most, Action wake)
+        {
+            (_text, _caret, _secret, _most, _wake) = (text, text.Length, secret, most, wake);
+            _engine = new OskEngine(this);
+            _engine.ApplySettings(new OskSettings { Suggestions = false }, force: true);
+            _engine.SetLayout(_layout = Layout());
+            (_engine.RepeatDelayMs, _engine.RepeatIntervalMs) = OskWindowsKeyboard.RepeatTiming();
+            _engine.Open(null);
+        }
+
+        /// <summary>The keyboard layout that is picked for the box, or the US one
+        /// when the picked one has other letters than those of a router's
+        /// password.</summary>
+        private static OskWindowsLayout Layout()
+        {
+            var picked = new OskWindowsLayout(OskWindowsKeyboard.ForegroundLayout());
+            var typed = OskLayoutFrame.CharRows.SelectMany(row => row).Select(scan => picked.Text(scan).Base).ToHashSet();
+            return "abcdefghijklmnopqrstuvwxyz".All(letter => typed.Contains(letter.ToString())) ? picked : new OskWindowsLayout((IntPtr)KeyboardLayouts.Us);
+        }
+
+        /// <summary>A new keyboard menu, without the button that moves the
+        /// keyboard about. This one has its place.</summary>
+        internal static MenuDefinitionEntry Menu()
+        {
+            var menu = KeyboardMenuDefaults.Create(0, "");
+            menu.KeyboardControls = [new KeyboardControlEntry { Layout = KeyboardLayout.Grid, Action = KeyboardControlAction.MoveKeyboard }];
+            return menu;
+        }
+
+        /// <summary>What the buttons do, in the order of PadForge's
+        /// keyboard.</summary>
+        internal static readonly IReadOnlyList<ScreenHint> Hints =
+        [
+            new(OskInput.South, Word("Osk_Hint_Type")), new(OskInput.West, Word("Osk_Hint_Backspace")), new(OskInput.North, Word("Osk_Hint_Space")),
+            new(OskInput.Menu, DoneWord), new(OskInput.LeftShoulder, OskInput.RightShoulder, Word("Osk_Hint_Cursor")),
+            new(OskInput.LeftTrigger, Word("Osk_Hint_Shift")), new(OskInput.RightTrigger, Word("Osk_Hint_Symbols")), new(OskInput.East, CancelWord),
+        ];
+
+        private const string DoneWord = "Done", CancelWord = "Cancel";
+
+        /// <summary>PadForge's word, in English as all of the display.</summary>
+        private static string Word(string key) => Strings.ResourceManager.GetString(key, CultureInfo.InvariantCulture);
+
+        /// <summary>What stands on a key, as PadForge's window names it
+        /// (OnScreenKeyboardWindow.SpecialName). Null for one that has a mark in
+        /// place of a word.</summary>
+        internal static string Label(OskViewKey key, int page) => key.Special switch
+        {
+            OskSpecial.CapsLock => Word("Osk_Key_Caps"),
+            OskSpecial.Enter => DoneWord,
+            OskSpecial.Shift => Word("Osk_Key_Shift"),
+            OskSpecial.AltGr => Word("Osk_Key_AltGr"),
+            OskSpecial.Page => Word(page == 0 ? "Osk_Key_Symbols" : "Osk_Key_Letters"),
+            OskSpecial.Space => Word("Osk_Key_Space"),
+            OskSpecial.Esc => CancelWord,
+            OskSpecial.Delete => Word("Osk_Key_Del"),
+            OskSpecial.Backspace or OskSpecial.Left or OskSpecial.Right => null,
+            _ => key.Label ?? "",
+        };
+
+        internal string Text { get { lock (_gate) return _text; } }
+        internal ScreenKeysEnd End { get { lock (_gate) return _end; } }
+
+        /// <summary>What is down now types nothing until it is let go. Called
+        /// each time the keyboard gets the controllers.</summary>
+        internal void Settle() { lock (_gate) _settle = true; }
+
+        /// <summary>The typing goes on where it ended.</summary>
+        internal void Resume() { lock (_gate) (_end, _settle) = (ScreenKeysEnd.Open, true); }
+
+        /// <summary>One pass of the input loop.</summary>
+        internal void Tick(OskControlState controls, long now)
+        {
+            lock (_gate)
+            {
+                if (_end != ScreenKeysEnd.Open) return;
+                if (_settle)
+                {
+                    _settle = false;
+                    _engine.Open(controls);
+                }
+                else
+                {
+                    Lay();
+                    _engine.Tick(controls, now);
+                    if (_engine.CloseRequested) _end = ScreenKeysEnd.Canceled;
+                }
+                if (_end == ScreenKeysEnd.Open && (_engine.Version, _edits) == _told) return;
+                _told = (_engine.Version, _edits);
+            }
+            _wake();
+        }
+
+        /// <summary>What there is to see now.</summary>
+        internal ScreenKeysView Look()
+        {
+            lock (_gate)
+            {
+                Lay();
+                if (_view != null && (_engine.Version, _edits) == _drawn) return _view;
+                var board = OskView.Build(_engine, OskFamily.Xbox, 0).Boards[0];
+                _drawn = (_engine.Version, _edits);
+                string text = _text;
+                int caret = _caret;
+                if (_secret && !_shown)
+                {
+                    caret = _text[.._caret].EnumerateRunes().Count();
+                    text = string.Concat(Enumerable.Repeat(Dot, _text.EnumerateRunes().Count()));
+                }
+                return _view = new ScreenKeysView(this, board, _engine.Page, text, caret);
+            }
+        }
+
+        // The keys.
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_boards")]
+        private static extern ref OskBoard[] BoardsOf(OskEngine engine);
+
+        /// <summary>Puts this keyboard's rows in place of the ones the engine
+        /// makes, which it does anew for another page and at each
+        /// opening.</summary>
+        private void Lay()
+        {
+            ref var there = ref BoardsOf(_engine);
+            if (_boards != null && ReferenceEquals(there, _boards)) return;
+            there = _boards = [OskBoard.Build(Rows(), alignRight: false, suggestionRow: false, null)];
+            _engine.GridFocus.Col = -1;
+        }
+
+        /// <summary>PadForge's rows. The page key stands where Tab was, and the
+        /// last row is this line's own.</summary>
+        private List<OskKey[]> Rows()
+        {
+            var rows = OskLayoutFrame.Rows(_layout, _engine.Page == 1 ? OskLayoutFrame.SymbolsOrDefault("") : null, functionRow: false);
+            rows[1][0] = Key(OskSpecial.Page, 1);
+            bool altGr = _layout.HasAltGr;
+            var last = new List<OskKey> { Key(OskSpecial.Esc, 3), Key(OskSpecial.Space, 8 - (altGr ? 1 : 0) - (_secret ? 3 : 0)) };
+            if (altGr) last.Add(Key(OskSpecial.AltGr, 1));
+            last.AddRange([Key(OskSpecial.Left, 1), Key(OskSpecial.Right, 1), Key(OskSpecial.Delete, 1)]);
+            if (_secret) last.Add(new OskKey { Kind = OskKeyKind.Special, Special = OskSpecial.Function, Scan = Reveal, W = 3, Text = _shown ? "Hide password" : "Show password" });
+            rows[^1] = last.ToArray();
+            return rows;
+        }
+
+        private static OskKey Key(OskSpecial special, float width) => new() { Kind = OskKeyKind.Special, Special = special, Scan = OskEngine.ScanOf(special), W = width };
+
+        // The line.
+
+        void IOskOutput.TapKey(ushort scan, OskMods mods)
+        {
+            switch (scan)
+            {
+                case Reveal:
+                    _shown = !_shown;
+                    _boards = null;
+                    break;
+                case 0x0E when _caret > 0: Cut(Next(_caret, -1), _caret); break;
+                case OskLayoutFrame.Ext | 0x53 when _caret < _text.Length: Cut(_caret, Next(_caret, 1)); break;
+                case OskLayoutFrame.Ext | 0x4B: _caret = Next(_caret, -1); break;
+                case OskLayoutFrame.Ext | 0x4D: _caret = Next(_caret, 1); break;
+                case 0x39: Insert(" "); break;
+                case 0x1C: _end = ScreenKeysEnd.Done; break;
+                case 0x01: _end = ScreenKeysEnd.Canceled; break;
+                case 0x3A: _layout.SetCaps(!_layout.CapsOn); break;
+                // Shift and AltGr still stand as they did at the press.
+                default: Insert(_engine.LevelText(_layout.Text(scan))); break;
+            }
+            _edits++;
+        }
+
+        void IOskOutput.TypeText(string text)
+        {
+            Insert(text);
+            _edits++;
+        }
+
+        private void Insert(string what)
+        {
+            if (string.IsNullOrEmpty(what) || Encoding.UTF8.GetByteCount(_text) + Encoding.UTF8.GetByteCount(what) > _most) return;
+            _text = _text.Insert(_caret, what);
+            _caret += what.Length;
+        }
+
+        private void Cut(int from, int to)
+        {
+            _text = _text.Remove(from, to - from);
+            _caret = from;
+        }
+
+        /// <summary>The place one character further, whose two halves stay
+        /// together.</summary>
+        private int Next(int from, int by)
+        {
+            int to = Math.Clamp(from + by, 0, _text.Length);
+            return to > 0 && to < _text.Length && char.IsLowSurrogate(_text[to]) ? to + by : to;
+        }
+    }
+}

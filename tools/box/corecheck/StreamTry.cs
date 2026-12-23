@@ -130,6 +130,7 @@ static class StreamTry
         public void Hold() { _holds = true; pads.Hold(); }
         public void LetGo() { _holds = false; pads.LetGo(); }
         public void Settle() => pads.Settle();
+        public void Type(ScreenKeys keys) => pads.Type(keys);
         public void Dispose() => pads.Dispose();
         public bool TryTake(out PadKey key) => pads.TryTake(out key) || (_holds && keys.TryDequeue(out key));
 

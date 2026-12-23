@@ -70,6 +70,9 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
     /// <summary>The access code that opens that page, or nothing where it is
     /// kept back. It is in the phone's code too.</summary>
     internal string Code { get; init; } = "";
+    /// <summary>The on-screen keyboard and its line, which then have the
+    /// controllers. The page has no rows.</summary>
+    internal ScreenKeysView Keys { get; init; }
     internal IReadOnlyList<ScreenHint> Hints { get; init; } = [];
     internal OskFamily Labels { get; init; }
     /// <summary>It came up by itself, so a press of a moment ago was meant for
@@ -78,7 +81,7 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
 
     public bool Equals(ScreenPage other)
         => other is not null && Id == other.Id && Ground == other.Ground && Title == other.Title && Line == other.Line && Busy == other.Busy
-            && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Code == other.Code && Labels == other.Labels
+            && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Code == other.Code && Keys == other.Keys && Labels == other.Labels
             && Rows.SequenceEqual(other.Rows) && Hints.SequenceEqual(other.Hints);
 
     public override int GetHashCode() => HashCode.Combine(Id, Title, Line, Picked, Rows.Count);

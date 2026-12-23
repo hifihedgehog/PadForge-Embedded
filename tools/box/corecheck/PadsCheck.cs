@@ -102,6 +102,7 @@ static class PadsCheck
 
     internal static int Run()
     {
+        SetUpCheck.Layouts();
         typeof(MenuClock).GetProperty("Source", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, () => s_now);
         SettingsManager.UserSettings = new SettingsCollection();
         SettingsManager.UserDevices = new DeviceCollection();
@@ -115,6 +116,7 @@ static class PadsCheck
         TheLease();
         LeftAlone();
         TheKeyboard();
+        TheDisplaysKeyboard();
         ANewEngine();
         Watching();
         TheMotionServer();
@@ -378,6 +380,99 @@ static class PadsCheck
         s_pads.LetGo();
         Pass(2);
         Unplug(wheel, browser, pointer, remote);
+    }
+
+    /// <summary>The on-screen keyboard of the box's display
+    /// (ScreenKeys.cs) reads a controller through PadForge's own reading of a
+    /// keyboard menu's controls.</summary>
+    static void TheDisplaysKeyboard()
+    {
+        var pad = new Pad();
+        var ud = Plug(pad);
+        void Tap(params int[] buttons)
+        {
+            pad.Down(buttons);
+            Held(10);
+            pad.Up(buttons);
+            Held(10);
+        }
+        Held(5);
+        pad.Down(A);
+        Held(5);
+        Is("the press that opens a page with a keyboard", Heard(), "Accept");
+        int woken = 0;
+        var keys = new ScreenKeys("", false, 64, () => woken++);
+        s_pads.Type(keys);
+        Held(700);
+        Is("types nothing while it stays down", keys.Text, "");
+        pad.Up(A);
+        Held(10);
+        Tap(A);
+        pad.Hat = 9000;
+        Held(10);
+        pad.Hat = -1;
+        Held(10);
+        Tap(A);
+        pad.Stick(0, 1);
+        Held(10);
+        pad.Stick(0, 0);
+        Held(10);
+        Tap(A);
+        Is("then each press types: first q, one to the right, one down", keys.Text, "qws");
+        Is("the display was woken each time, and everything else sees the controller at rest", woken is > 4 and < 20 && Others(ud) == "rest");
+        Tap(2);
+        Tap(3);
+        Is("the left button wipes, the upper one is a space", keys.Text, "qw ");
+        Tap(4);
+        Tap(2);
+        Tap(5);
+        Is("the shoulders move the caret", keys.Text, "q ");
+        Is("no page hears any of it", Heard(), "nothing");
+        pad.Down(B);
+        Held(10);
+        Is("the right button ends it", keys.End == ScreenKeysEnd.Canceled);
+        s_pads.Type(null);
+        Held(300);
+        Is("and the page after it does not hear that", Heard(), "nothing");
+        pad.Up(B);
+        Held(10);
+        Tap(B);
+        Is("but the next press", Heard(), "Back");
+        keys.Resume();
+        s_pads.Type(keys);
+        Held(10);
+
+        // Others get the controllers for a while, and View and Menu call them
+        // back.
+        s_pads.LetGo();
+        Pass(3);
+        Is("others have the controllers", Others(ud) == "rest" && !s_engine.ScreenHolds);
+        pad.Down(View, Menu);
+        Pass(1000);
+        Held(200);
+        pad.Up(View, Menu);
+        Held(10);
+        Is("what called them back is not Done", keys.End == ScreenKeysEnd.Open && keys.Text == "q ");
+        var second = new Pad();
+        second.Down(A);
+        var late = Plug(second);
+        Held(10);
+        second.Up(A);
+        Held(10);
+        Is("the press that connects another controller types nothing", keys.Text, "q ");
+        second.Down(A);
+        Held(10);
+        second.Up(A);
+        Held(10);
+        Is("its next one does", keys.Text, "q s");
+        Unplug(late);
+        Tap(Menu);
+        Is("Menu is Done", keys.End == ScreenKeysEnd.Done);
+        s_pads.Type(null);
+        s_pads.LetGo();
+        Pass(3);
+        Heard();
+        Unplug(ud);
     }
 
     /// <summary>PadForge's On-Screen Keyboard reads a held controller all the

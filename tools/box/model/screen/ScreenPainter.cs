@@ -27,7 +27,7 @@ using SkiaSharp;
 
 namespace BoxModel;
 
-internal sealed class ScreenPainter : IDisposable
+internal sealed partial class ScreenPainter : IDisposable
 {
     /// <summary>One turn of the ring, as on PadForge's page, and the steps it is
     /// drawn in.</summary>
@@ -279,7 +279,8 @@ internal sealed class ScreenPainter : IDisposable
         }
         var ground = page.Ground == ScreenGround.Full ? _look.Ground : _look.Veil;
         Add(new(0, 0, _width, _height), ground, c => c.DrawColor(ground, SKBlendMode.Src));
-        if (page.Address.Length > 0) First(page);
+        if (page.Keys != null) Keyboard(page);
+        else if (page.Address.Length > 0) First(page);
         else Middle(page, step);
     }
 
