@@ -54,7 +54,7 @@ The setup network stays open for as long as the Pi has no network. While no phon
 
 The setup network has no password, so someone nearby could read what you type on it, or set the Pi up before you do. Give Imager your Wi-Fi in step 3 above if that worries you.
 
-With a display on the Pi's HDMI port you need no phone. A controller picks the Wi-Fi there, types its password and links the Pi with your PC. The display cannot pair a Bluetooth controller, so start with one on a cable.
+With a display on the Pi's HDMI port you need no phone. A controller or a keyboard picks the Wi-Fi there, types its password and links the Pi with your PC. The display cannot pair a Bluetooth controller, so start with one on a cable.
 
 ![The first page on the Pi's display, with two PCs in the list and the rows Pair Another Device, Wi-Fi, Show the Access Code and Settings](https://padforge.org/docs/embedded/images/on-display-first-page.png)
 
