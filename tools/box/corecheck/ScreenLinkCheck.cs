@@ -631,6 +631,26 @@ static class ScreenLinkCheck
             Thread.Sleep(500);
             Is("  and a late yes there changes nothing", Stands(other, false), "False, not linked, 0 paired, no question");
         }
+        using (var other = new Other())
+        {
+            Console.WriteLine("the link drops as soon as it is there");
+            var server = host.Input.LinkForPlay;
+            int drops = 0;
+            void Drop(LinkServer.LinkStatus status)
+            {
+                if (status.Kind == LinkServer.LinkStatusKind.PeerConnected && Interlocked.Increment(ref drops) == 1) server.RevokePeer(other.Fingerprint);
+            }
+            server.StatusChanged += Drop;
+            _ = box.Ask(other.Peer, default);
+            var q = Question(other);
+            other.Says(true);
+            Is("  both have said yes, so it is paired", $"{Ends(box.Answer(q, true, default))}, {drops > 0}, {Paired()} paired", "True, True, 1 paired");
+            Thread.Sleep(500);
+            Is("  and stays so", Paired() == 1);
+            server.StatusChanged -= Drop;
+            box.Revoke(other.Fingerprint);
+            Is("  revoked, it is gone", Until(() => Paired() == 0 && !Linked(other)));
+        }
         Console.WriteLine("nobody is there");
         Is("  a call to a port that nobody listens on ends", Ends(box.Ask(new(Desk, "Nobody", "127.0.0.1", 9), default)) == false);
     }

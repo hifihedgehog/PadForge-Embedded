@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BoxModel;
+using PadForge.Engine.RemoteLink;
 using PadForge.Views;
 
 namespace PadForge.Services
@@ -80,26 +81,42 @@ namespace PadForge.Services
         {
             var (server, trust) = (_linkServer, PairedPcs);
             string Peer() => trust?.Peers.FirstOrDefault(p => question.IsOf(p.FingerprintHex))?.FingerprintHex;
-            bool knew = Peer() != null;
-            await _dispatcher.InvokeAsync(() =>
+            bool knew = Peer() != null, linked = false;
+            // Both sides keep a yes that led to a link, so one that has dropped
+            // again already counts as well. The status has the first eight
+            // characters of the fingerprint.
+            void Hear(LinkServer.LinkStatus status)
             {
-                var dialog = (RemoteLinkPairDialog)question.Dialog;
-                if (yes) dialog.PressPair();
-                else dialog.PressReject();
-            }).Task.ConfigureAwait(false);
-            if (!yes || server == null) return false;
+                if (status.Kind == LinkServer.LinkStatusKind.PeerConnected && question.Identity.Replace(" ", "").StartsWith(status.Peer, StringComparison.OrdinalIgnoreCase))
+                    Volatile.Write(ref linked, true);
+            }
+            if (server != null) server.StatusChanged += Hear;
+            try
+            {
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    var dialog = (RemoteLinkPairDialog)question.Dialog;
+                    if (yes) dialog.PressPair();
+                    else dialog.PressReject();
+                }).Task.ConfigureAwait(false);
+                if (!yes || server == null) return false;
 
-            // The handshake keeps the yes a moment after the dialog has closed.
-            // Without one, nobody was behind the question any more.
-            string peer = Peer();
-            for (int waited = 0; peer == null && waited < GrantMs; waited += LookMs, peer = Peer()) await Task.Delay(LookMs).ConfigureAwait(false);
-            if (peer == null) return false;
-            // A connection is there before its attempt is gone, so this order
-            // leaves no gap between the two.
-            while (server.IsPeerConnecting(peer) && !stop.IsCancellationRequested) await Task.Delay(LookMs).ConfigureAwait(false);
-            if (server.IsPeerConnected(peer)) return true;
-            if (!knew) _ = _dispatcher.BeginInvoke(() => OnPeerRevokeRequested(peer));
-            return false;
+                // The handshake keeps the yes a moment after the dialog has
+                // closed. Without one, nobody was behind the question any more.
+                string peer = Peer();
+                for (int waited = 0; peer == null && waited < GrantMs; waited += LookMs, peer = Peer()) await Task.Delay(LookMs).ConfigureAwait(false);
+                if (peer == null) return false;
+                // A connection is there before its attempt is gone, so this
+                // order leaves no gap between the two.
+                while (server.IsPeerConnecting(peer) && !stop.IsCancellationRequested) await Task.Delay(LookMs).ConfigureAwait(false);
+                if (server.IsPeerConnected(peer) || Volatile.Read(ref linked)) return true;
+                if (!knew) _ = _dispatcher.BeginInvoke(() => OnPeerRevokeRequested(peer));
+                return false;
+            }
+            finally
+            {
+                if (server != null) server.StatusChanged -= Hear;
+            }
         }
 
         internal void ForgetPair(string fingerprint) => _dispatcher.BeginInvoke(() => OnPeerRevokeRequested(fingerprint));
