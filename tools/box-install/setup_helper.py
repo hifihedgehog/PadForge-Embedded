@@ -176,7 +176,7 @@ def shown(text):
     return "".join("?" if ord(c) < 32 or ord(c) == 127 else c for c in text)
 
 
-def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False):
+def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False, hidden=False):
     """A NetworkManager keyfile in the layout rpi-preseed writes
     (src/apply/wlan.sh, _apply_wlan_nm, at 01a35de), for a network the box
     joins or for the setup access point."""
@@ -189,7 +189,7 @@ def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False):
         lines += ["band=bg", "channel=6", "mode=ap"]
     else:
         lines += ["mode=infrastructure"]
-    lines += ["ssid=" + ssid_bytes_value(ssid_raw), ""]
+    lines += ["ssid=" + ssid_bytes_value(ssid_raw)] + ["hidden=true"] * hidden + [""]
     if key_mgmt != "none":
         lines += ["[wifi-security]", "key-mgmt=" + key_mgmt]
         if psk is not None:
@@ -277,6 +277,14 @@ def parse_scan(text, own_raw):
             best[key] = {"id": key, "ssid": display_name(raw), "signal": signal_,
                          "security": f[2], "key_mgmt": classify(f[2])}
     return sorted(best.values(), key=lambda n: (-n["signal"], n["ssid"]))
+
+
+def hides_a_name(text):
+    """Whether the same listing has a network without a name. NetworkManager
+    gives none to a network that hides its own, whether it sends an empty name
+    or one of zeros (nm-supplicant-interface.c 697 at 1.52.1)."""
+    rows = [split_terse(line) for line in text.splitlines()]
+    return any(len(f) >= 4 and f[3] == "Infra" and not f[0] for f in rows)
 
 
 HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
@@ -421,9 +429,11 @@ class Nm:
         return state
 
     def scan(self, own_raw):
+        """The networks in reach, and whether there is one that hides its
+        name."""
         code, out = self.run(["nmcli", "-t", "-f", "SSID-HEX,SIGNAL,SECURITY,MODE", "device", "wifi",
                               "list", "--rescan", "yes", "ifname", IFNAME], timeout=60)
-        return parse_scan(out, own_raw)
+        return parse_scan(out, own_raw), hides_a_name(out)
 
     def load(self, path):
         return self.run(["nmcli", "connection", "load", path])[0] == 0
@@ -466,6 +476,11 @@ class Nm:
             if mode in ("", "infrastructure"):
                 found.append((f[0], ssid))
         return found
+
+    def hides_name(self, conn_uuid):
+        """Whether a network was saved as one that hides its name."""
+        code, out = self.run(["nmcli", "-g", "802-11-wireless.hidden", "connection", "show", "uuid", conn_uuid])
+        return out.strip() == "yes"
 
     def stations(self):
         code, out = self.run(["iw", "dev", IFNAME, "station", "dump"], timeout=15)
@@ -676,12 +691,24 @@ class Helper:
         log("no client for %d s, trying the saved networks" % self.retry_s)
         self._close_hotspot()
         self._set("connecting")
-        self.networks_from(self.nm.scan(self.name_raw))
-        visible = {n["ssid"] for n in self.networks}
-        for conn_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}):
+        nets, nameless = self.nm.scan(self.name_raw)
+        self.networks_from(nets)
+        visible = {n["ssid"] for n in nets}
+        saved = self.nm.saved_wifi(skip={self.hotspot_uuid})
+        tries = [u for u, ssid in saved if shown(ssid) in visible]
+        # A network that hides its name stands in the scan without one, unless
+        # it answered NetworkManager, which asks for the names of saved networks
+        # that hide theirs (_scan_request_ssids_build_hidden, nm-device-wifi.c
+        # 1588-1677 at 1.52.1). Which network it is shows only when the box tries
+        # to join, and for a wrong one that takes up to 30 s with no access
+        # point. So these come last, and only while the scan has a network
+        # without a name.
+        if nameless:
+            tries += [u for u, ssid in saved if shown(ssid) not in visible and self.nm.hides_name(u)]
+        for conn_uuid in tries:
             if self.stopping:
                 return
-            if shown(ssid) in visible and self.nm.up(conn_uuid, 30):
+            if self.nm.up(conn_uuid, 30):
                 self._note_network()
                 log("a saved network joined")
                 self._set("connected")
@@ -708,7 +735,7 @@ class Helper:
         if self.stopping:
             return
         if scan:
-            self.networks_from(self.nm.scan(self.name_raw))
+            self.networks_from(self.nm.scan(self.name_raw)[0])
         key_mgmt = "wpa-psk" if self.password else "none"
         text = keyfile_text(HOTSPOT_ID, self.hotspot_uuid, self.name_raw, key_mgmt, self.password, hotspot=True)
         try:
@@ -747,15 +774,20 @@ class Helper:
     def _join(self, net, password, marks):
         self.sleep(self.join_delay_s)
         log("joining the chosen network")
-        self._close_hotspot()
         raw = bytes.fromhex(net["id"])
+        # The profile replaces the ones saved for this name before. When one of
+        # them says that the network hides its name, the new one says so too,
+        # so that NetworkManager goes on asking for it.
+        olds = [u for u, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}) if shown(ssid) == display_name(raw)]
+        hidden = any(self.nm.hides_name(u) for u in olds)
+        self._close_hotspot()
         conn_uuid = str(uuidlib.uuid4())
         path = os.path.join(self.etc_dir, "setup-%s.nmconnection" % conn_uuid)
         key_mgmt = net["key_mgmt"]
         psk = password if key_mgmt in ("wpa-psk", "sae") else None
         error = None
         try:
-            write_atomic(path, keyfile_text(display_name(raw), conn_uuid, raw, key_mgmt, psk))
+            write_atomic(path, keyfile_text(display_name(raw), conn_uuid, raw, key_mgmt, psk, hidden=hidden))
         except OSError:
             error = "could not save"
         if error is None and not self.nm.load(path):
@@ -769,9 +801,8 @@ class Helper:
         with self.lock:
             self.join_request = None
         if error is None:
-            for old_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid, conn_uuid}):
-                if shown(ssid) == display_name(raw):
-                    self.nm.delete(old_uuid)
+            for old_uuid in olds:
+                self.nm.delete(old_uuid)
             with self.lock:
                 self.error = None
             log("joined the chosen network")

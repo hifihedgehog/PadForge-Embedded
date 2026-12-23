@@ -141,6 +141,20 @@ class Scans(unittest.TestCase):
         self.assertEqual([n["ssid"] for n in nets], ["Home", "Next"])
         self.assertEqual(nets[0]["signal"], 70)
         self.assertEqual(nets[1]["key_mgmt"], "sae")
+        self.assertTrue(sh.hides_a_name("\n".join(lines)))
+        self.assertFalse(sh.hides_a_name("\n".join(l for l in lines if l[0] != ":")))
+        self.assertFalse(sh.hides_a_name(":80::Ad-Hoc\n\n"))
+        self.assertFalse(sh.hides_a_name(""))
+
+    def test_a_saved_network_that_hides_its_name(self):
+        asked = []
+
+        def nmcli(args, **kw):
+            asked.append(args[-1])
+            return {"attic": (0, "yes\n"), "home": (0, "no\n")}.get(args[-1], (10, ""))
+
+        self.assertEqual([sh.Nm(nmcli).hides_name(u) for u in ("attic", "home", "gone")], [True, False, False])
+        self.assertEqual(asked, ["attic", "home", "gone"])
 
     def test_valid_password(self):
         self.assertTrue(sh.valid_password("none", ""))
@@ -233,14 +247,18 @@ class Keyfiles(unittest.TestCase):
 
 
 class FakeNm:
-    """NetworkManager stood in for: connections by UUID, a scan list, the
-    keyfiles the helper wrote, and switches for what fails."""
+    """NetworkManager stood in for: connections by UUID, a scan list and
+    whether the scan has a network without a name beside it, the keyfiles the
+    helper wrote, and switches for what fails. `hiding` has the UUIDs of the
+    networks that were saved as ones that hide their names."""
 
     def __init__(self):
         self.active_rows = []
         self.scan_list = []
+        self.nameless = False
         self.loaded = {}
         self.saved = []
+        self.hiding = set()
         self.station_count = 0
         self.up_ok = {}
         self.calls = []
@@ -263,7 +281,7 @@ class FakeNm:
 
     def scan(self, own_raw):
         self.calls.append(("scan",))
-        return [dict(n) for n in self.scan_list]
+        return [dict(n) for n in self.scan_list], self.nameless
 
     def load(self, path):
         with open(path, encoding="utf-8") as f:
@@ -298,6 +316,9 @@ class FakeNm:
 
     def saved_wifi(self, skip):
         return [s for s in self.saved if s[0] not in skip]
+
+    def hides_name(self, conn_uuid):
+        return conn_uuid in self.hiding
 
     def stations(self):
         self.calls.append(("stations",))
@@ -442,6 +463,54 @@ class States(HelperCase):
         self.h.step()
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("up", "cafe"), self.nm.calls)
+
+    def look(self):
+        """The next look at the saved networks: the UUIDs it tried, in
+        order."""
+        self.assertEqual(self.h.state, "hotspot")
+        before = len(self.nm.calls)
+        self.clock.t += 181
+        self.h.step()
+        return [c[1] for c in self.nm.calls[before:] if c[0] == "up" and c[1] != self.h.hotspot_uuid]
+
+    def test_a_saved_network_that_hides_its_name(self):
+        self.nm.scan_list = [net("Away")]
+        self.nm.saved = [("attic", "Attic"), ("home", "Home")]
+        self.nm.hiding = {"attic"}
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        # No network without a name is in reach, so the box has nothing to try.
+        self.assertEqual(self.look(), [])
+        # One is, and it is not the saved one.
+        self.nm.nameless = True
+        self.nm.up_ok["attic"] = False
+        self.assertEqual(self.look(), ["attic"])
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertEqual(self.look(), ["attic"])
+        self.nm.up_ok["attic"] = True
+        self.assertEqual(self.look(), ["attic"])
+        self.assertEqual(self.h.state, "connected")
+
+    def test_a_network_in_the_list_goes_before_one_that_hides(self):
+        self.nm.scan_list = [net("Home"), net("Shed")]
+        self.nm.nameless = True
+        self.nm.saved = [("attic", "Attic"), ("home", "Home"), ("shed", "Shed"), ("gone", "Gone")]
+        self.nm.hiding = {"attic", "shed"}
+        self.nm.up_ok = {"home": False, "attic": False, "shed": False}
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.look(), ["home", "shed", "attic"])
+        self.nm.up_ok = {}
+        self.assertEqual(self.look(), ["home"])
+        self.assertEqual(self.h.state, "connected")
+
+    def test_a_network_without_a_name_is_not_offered(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.nameless = True
+        self.h.step()
+        self.assertEqual([n["ssid"] for n in self.h.answer({"op": "networks"})["networks"]], ["Home"])
 
     def test_a_client_holds_off_the_retry(self):
         self.nm.scan_list = [net("Home")]
@@ -588,6 +657,25 @@ class States(HelperCase):
         self.h.step()
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("delete", "old"), self.nm.calls)
+
+    def test_a_join_keeps_that_the_network_hides_its_name(self):
+        for hiding, kept in (({"old"}, "true"), ({"other"}, None)):
+            with self.subTest(kept):
+                self.tearDown()
+                self.setUp()
+                self.nm.scan_list = [net("Home")]
+                self.nm.saved = [("old", "Home"), ("other", "Elsewhere")]
+                self.nm.hiding = hiding
+                self.h.step()
+                self.clock.t += 121
+                self.h.step()
+                nid = self.h.networks[0]["id"]
+                self.assertTrue(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"])
+                self.h.step()
+                self.assertEqual(self.h.state, "connected")
+                self.assertEqual([s[0] for s in self.nm.saved], ["other"])
+                made = next(s for u, s in self.nm.loaded.items() if u != self.h.hotspot_uuid)
+                self.assertEqual(made["wifi"].get("hidden"), kept)
 
     def test_join_failure_reopens_with_the_error(self):
         self.nm.scan_list = [net("Home")]
@@ -1166,9 +1254,9 @@ class Settings(unittest.TestCase):
             nm = sh.Nm(lambda args, **kw: (0, "\n".join(rows) + "\n"))
             h = sh.Helper(nm, name, None, had_network_file=os.path.join(d, "had-network"),
                           joined_file=os.path.join(d, "joined"))
-            h.networks_from(nm.scan(h.name_raw))
+            h.networks_from(nm.scan(h.name_raw)[0])
             self.assertEqual([n["ssid"] for n in h.answer({"op": "networks"})["networks"]], ["Home"])
-            others = nm.scan(b"PadForge-Setup-9999")
+            others = nm.scan(b"PadForge-Setup-9999")[0]
             self.assertEqual([n["ssid"] for n in others], [name, "Home"])
 
     def test_settings_file(self):
