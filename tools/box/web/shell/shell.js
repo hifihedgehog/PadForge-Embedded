@@ -48,7 +48,7 @@
         Review_Save: "Save\u2026",                     // 1406
         Review_SaveAndPost: "Save and Post",           // 1407
         Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge"
-            + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408
+            + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408, which the box words its own way
         ControllerType_Xbox: "Xbox",                   // 130-136
         ControllerType_PlayStation: "PlayStation",
         ControllerType_Nintendo: "Nintendo",
@@ -2253,11 +2253,11 @@
     // 428-435). Save and Post (187-189) saves as Save... does, and the box
     // then copies the summary and hands this page PadForge's page where
     // reports go, a new discussion whose address carries no report text,
-    // which opens in a new tab. The line under the buttons (192-193) is
-    // PadForge's, and the file it says Explorer shows arrives as this
-    // browser's download. The footnote (197-198) is left out: it tells of
-    // Windows' save box, Downloads and Explorer, and the box hands the
-    // file to the browser.
+    // which opens in a new tab. The line under the buttons (192-193) comes
+    // in the box's words, since the file arrives as this browser's download
+    // where PadForge shows it in Explorer (PlatformWords.cs). The footnote
+    // (197-198) is left out: it tells of Windows' save box, Downloads and
+    // Explorer, and the box hands the file to the browser.
 
     // A line's height in the part shown: 13 pixel words at Segoe UI's line
     // spacing of 1.33, and 1 above and below (RecordingReviewView.xaml
