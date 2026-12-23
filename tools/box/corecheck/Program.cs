@@ -46,7 +46,8 @@
 // check's port, or with --gadget the board's (model/BoxGadget.cs). It keeps
 // the settings file and serves until SIGTERM, then closes as MainWindow
 // closes. Options: --port, --bind, --web, --assets, --state (the file that
-// holds the page's access code) and --trace (the gadget bridge's trace).
+// holds the page's access code), --trace (the gadget bridge's trace) and
+// --seven, which gives the check's port the board's room for seven devices.
 //
 // With --pictures as the first argument, the program checks the box's
 // picture decoder under PadForge's own theme code and stops there
@@ -64,6 +65,9 @@
 // console they play on (PadsCheck.cs).
 // --display checks the pages of the box's own display, and draws them into a
 // folder that is named (DisplayCheck.cs).
+// --guide draws the pictures that the guide shows of that display
+// (GuidePictures.cs).
+//
 // --over checks PadForge's overlays on that display, and draws them into a
 // folder that is named (OverCheck.cs).
 // --client checks the thread that shows them and a linked PC's screen
@@ -147,6 +151,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
         if (args.Length > 0 && args[0] == "--over") return OverCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--guide") return GuidePictures.Run(args);
         if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
         if (args.Length > 0 && args[0] == "--zoom") return ZoomCheck.Run(args);
         if (args.Length > 0 && args[0] == "--playpage") return ClientCheck.RunPage().GetAwaiter().GetResult();
@@ -681,7 +686,9 @@ static class CoreCheck
         BoxModel.BoxCore.DisplayLanguage = BoxModel.PageServer.RecordedLanguage(state);
         var host = new BoxModel.CoreHost(() =>
         {
-            if (gadgetScript == null) return new CheckGadget();
+            // Without a board, --seven gives the box a port that takes as many
+            // devices as the board's and turns away the same ones (KbmCheck.cs).
+            if (gadgetScript == null) return args.Contains("--seven") ? new KbmPort() : new CheckGadget();
             BoxModel.BoxGadget.ClearLeftovers(asRoot);
             return new BoxModel.BoxGadget(Path.GetFullPath(gadgetScript), Option(args, "--trace"), Line, asRoot);
         }, AppContext.BaseDirectory, Line);
