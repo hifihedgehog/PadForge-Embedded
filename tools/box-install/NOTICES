@@ -105,7 +105,8 @@ SDL for Linux
   The Rift DK1's sensor fusion among them is a port of OpenHMD's,
   Copyright 2013 Fredrik Hultin and Jakob Bornecrantz, under the Boost
   Software License 1.0, as LICENSE gives. libsdlble.so beside it holds
-  that SDL's drivers for Bluetooth LE controllers with their protocol
+  that SDL's drivers for Bluetooth LE controllers and for the force
+  feedback of serial I-Force wheels and joysticks with their protocol
   sources and headers, also unchanged and under the same license.
   gamecontrollerdb-box.txt beside it holds rows of SDL_GameControllerDB
   (https://github.com/mdqinc/SDL_GameControllerDB) at the commit the SDL

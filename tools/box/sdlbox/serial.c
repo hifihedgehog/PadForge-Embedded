@@ -62,7 +62,8 @@
 #define DEV_FOLDER "/dev"
 #endif
 
-/* SDL_hints.h and SDL_joystick.h at a322fcfced, beyond sdlbox.h's */
+/* SDL_hints.h, SDL_joystick.h and SDL_properties.h at a322fcfced, beyond
+   sdlbox.h's */
 #define SDL_HINT_JOYSTICK_SERIAL "SDL_JOYSTICK_SERIAL"
 #define SDL_HINT_JOYSTICK_SERIAL_AUTO "SDL_JOYSTICK_SERIAL_AUTO"
 #define SDL_HINT_JOYSTICK_KONAMI_ACIO "SDL_JOYSTICK_KONAMI_ACIO"
@@ -71,6 +72,8 @@ void SDL_RemoveHintCallback(const char *name, SDL_HintCallback callback, void *u
 SDL_Joystick *SDL_OpenJoystick(SDL_JoystickID id);
 void SDL_CloseJoystick(SDL_Joystick *joystick);
 bool SDL_SetJoystickPlayerIndex(SDL_Joystick *joystick, int player_index);
+SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick);
+bool SDL_SetNumberProperty(SDL_PropertiesID props, const char *name, int64_t value);
 
 #define COUNT(array) (sizeof(array) / sizeof((array)[0]))
 #define LISTED 64
@@ -1122,6 +1125,19 @@ const char *serial_path(SDL_JoystickID id)
 {
     struct sub *s = find_sub(id);
     return s ? s->port->path : NULL;
+}
+
+/* 1717-1725: the joystick's properties carry the answers an I-Force device
+   gave, which its force feedback reads
+   (sdlble/haptic/hidapi/serialhaptic.c). */
+void serial_opened(SDL_Joystick *joystick)
+{
+    struct sub *s = find_sub(SDL_GetJoystickID(joystick));
+    for (int i = 0; s && i < SDL_SERIAL_MAX_PROPERTIES; i++) {
+        const SDL_SerialProperty *property = &s->shown.properties[i];
+        if (property->name)
+            SDL_SetNumberProperty(SDL_GetJoystickProperties(joystick), property->name, property->value);
+    }
 }
 
 /* SDL's virtual joystick opens with no ball (SDL_virtualjoystick.c 486-489),

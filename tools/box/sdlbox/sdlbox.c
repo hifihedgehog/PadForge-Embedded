@@ -26,6 +26,12 @@
    effects from sine or constant force, as on Windows, where SDL lists
    left-right for no device.
 
+   The haptic calls PadForge makes (PadForge.Engine/Common/SDL3Minimal.cs
+   1144-1187) go to the SDL fork's own I-Force driver for a serial I-Force
+   wheel or joystick (serial_haptics). SDL runs that driver for the joysticks
+   of its serial driver, which its Linux build leaves out, and hands it none
+   of its virtual joysticks (src/haptic/hidapi/SDL_hidapihaptic.c 80-97).
+
    SDL_GetJoystickProperties says that a Thrustmaster or Fanatec wheel
    rumbles, for the wheels PadForge drives with reports of its own
    (own_wheel). On Windows the wheel's driver reports force feedback, and
@@ -55,6 +61,7 @@
 #define SDL_INIT_GAMEPAD 0x00002000u
 
 typedef struct SDL_Haptic SDL_Haptic;
+typedef union SDL_HapticEffect SDL_HapticEffect;
 typedef struct SDL_Gamepad SDL_Gamepad;
 
 _Static_assert(sizeof(SDL_VirtualJoystickDesc) == 136, "SDL_VirtualJoystickDesc is 136 bytes (SDL_joystick.h 516-518)");
@@ -212,6 +219,82 @@ static const char *pad_path(SDL_JoystickID id)
     return path;
 }
 
+/* The force feedback of the serial controllers, which lies in the Bluetooth LE
+   reader's library beside this one, with the SDL fork's headers
+   (sdlble/haptic/hidapi/serialhaptic.c). Each call there runs under SDL's
+   joystick lock. */
+static struct
+{
+    SDL_Haptic *(*open)(SDL_Joystick *joystick);
+    bool (*close)(SDL_Haptic *haptic); /* true while another is open */
+    void (*quit)(void);
+    bool (*owns)(const SDL_Haptic *haptic);
+    uint32_t (*features)(SDL_Haptic *haptic);
+    int (*axes)(SDL_Haptic *haptic);
+    int (*create)(SDL_Haptic *haptic, const SDL_HapticEffect *effect);
+    bool (*update)(SDL_Haptic *haptic, int effect, const SDL_HapticEffect *data);
+    bool (*run)(SDL_Haptic *haptic, int effect, uint32_t iterations);
+    bool (*stop)(SDL_Haptic *haptic, int effect);
+    void (*destroy)(SDL_Haptic *haptic, int effect);
+    bool (*gain)(SDL_Haptic *haptic, int gain);
+} serial_haptics;
+
+/* True while a serial controller's haptic device is open. With none, a haptic
+   call of another device costs one read of this. */
+static bool serial_haptic_open;
+
+/* The caller holds SDL's joystick lock. Without the library a serial
+   controller has no force feedback, and the rest runs on. */
+static bool find_serial_haptics(void)
+{
+    static bool tried, found;
+    if (!tried) {
+        tried = true;
+        void *library = open_beside("libsdlble.so");
+        if (library) {
+            serial_haptics.open = dlsym(library, "serialhaptic_open");
+            serial_haptics.close = dlsym(library, "serialhaptic_close");
+            serial_haptics.quit = dlsym(library, "serialhaptic_quit");
+            serial_haptics.owns = dlsym(library, "serialhaptic_owns");
+            serial_haptics.features = dlsym(library, "serialhaptic_features");
+            serial_haptics.axes = dlsym(library, "serialhaptic_axes");
+            serial_haptics.create = dlsym(library, "serialhaptic_create");
+            serial_haptics.update = dlsym(library, "serialhaptic_update");
+            serial_haptics.run = dlsym(library, "serialhaptic_run");
+            serial_haptics.stop = dlsym(library, "serialhaptic_stop");
+            serial_haptics.destroy = dlsym(library, "serialhaptic_destroy");
+            serial_haptics.gain = dlsym(library, "serialhaptic_gain");
+        }
+        found = serial_haptics.open && serial_haptics.close && serial_haptics.quit && serial_haptics.owns
+            && serial_haptics.features && serial_haptics.axes && serial_haptics.create && serial_haptics.update
+            && serial_haptics.run && serial_haptics.stop && serial_haptics.destroy && serial_haptics.gain;
+    }
+    return found;
+}
+
+/* Whether HAPTIC is a serial controller's. If so, SDL's joystick lock is held
+   on return, and the caller lets go of it after its call. */
+static bool serial_haptic(const SDL_Haptic *haptic)
+{
+    if (!__atomic_load_n(&serial_haptic_open, __ATOMIC_ACQUIRE))
+        return false;
+    SDL_LockJoysticks();
+    if (serial_haptics.owns(haptic))
+        return true;
+    SDL_UnlockJoysticks();
+    return false;
+}
+
+/* Before the serial controllers' own stop, since each open haptic device has a
+   thread that sends to its joystick. */
+static void close_serial_haptics(void)
+{
+    SDL_LockJoysticks();
+    if (__atomic_exchange_n(&serial_haptic_open, false, __ATOMIC_ACQ_REL))
+        serial_haptics.quit();
+    SDL_UnlockJoysticks();
+}
+
 /* 1 from the end of SDL_Init to SDL_Quit. */
 static int running;
 
@@ -259,6 +342,7 @@ EXPORT void SDL_Quit(void)
         vendorusb_stop();
         djinet_stop();
         djirc_stop();
+        close_serial_haptics();
         serial_stop();
         konami_stop();
         guncon_stop();
@@ -343,7 +427,10 @@ SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick);
    game's level with a direction (PadForge.Engine/Common/
    ForceFeedbackState.cs 778-812 at bb59658c8), which the kernel's PID driver
    hands to the wheel as it is (drivers/hid/usbhid/hid-pidff.c 403-418 at
-   c9052a6), so the side rests on firmware that turns one axis. */
+   c9052a6), so the side rests on firmware that turns one axis.
+
+   A serial controller goes to the I-Force driver, which knows its axes. If
+   that has no force feedback for it, SDL's own answer, a refusal, stands. */
 EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
 {
     static void *kept;
@@ -351,7 +438,11 @@ EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
     if (!real)
         return NULL;
     SDL_LockJoysticks();
-    if (SDL_GetJoystickType(joystick) == SDL_JOYSTICK_TYPE_WHEEL) {
+    bool serial = serial_path(SDL_GetJoystickID(joystick)) != NULL;
+    SDL_Haptic *haptic = serial && find_serial_haptics() ? serial_haptics.open(joystick) : NULL;
+    if (haptic)
+        __atomic_store_n(&serial_haptic_open, true, __ATOMIC_RELEASE);
+    if (!serial && SDL_GetJoystickType(joystick) == SDL_JOYSTICK_TYPE_WHEEL) {
         char wheel[24], list[4096];
         const char *set = SDL_GetHint(SDL_HINT_JOYSTICK_HAPTIC_AXES);
         snprintf(wheel, sizeof wheel, "0x%04x/0x%04x/1", SDL_GetJoystickVendor(joystick), SDL_GetJoystickProduct(joystick));
@@ -360,9 +451,106 @@ EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
             SDL_SetHint(SDL_HINT_JOYSTICK_HAPTIC_AXES, list);
         }
     }
-    SDL_Haptic *haptic = real(joystick);
+    if (!haptic)
+        haptic = real(joystick);
     SDL_UnlockJoysticks();
     return haptic;
+}
+
+/* SDL_haptic.h 1123, 1185, 1216, 1238, 1262, 1277, 1292 and 1330: the serial
+   controllers', or SDL's own. An effect's ID is an int (460). */
+EXPORT void SDL_CloseHaptic(SDL_Haptic *haptic)
+{
+    static void *kept;
+    void (*real)(SDL_Haptic *) = kept_call(&kept, "SDL_CloseHaptic");
+    if (serial_haptic(haptic)) {
+        __atomic_store_n(&serial_haptic_open, serial_haptics.close(haptic), __ATOMIC_RELEASE);
+        SDL_UnlockJoysticks();
+    } else if (real)
+        real(haptic);
+}
+
+EXPORT int SDL_GetNumHapticAxes(SDL_Haptic *haptic)
+{
+    static void *kept;
+    int (*real)(SDL_Haptic *) = kept_call(&kept, "SDL_GetNumHapticAxes");
+    if (serial_haptic(haptic)) {
+        int axes = serial_haptics.axes(haptic);
+        SDL_UnlockJoysticks();
+        return axes;
+    }
+    return real ? real(haptic) : -1;
+}
+
+EXPORT int SDL_CreateHapticEffect(SDL_Haptic *haptic, const SDL_HapticEffect *effect)
+{
+    static void *kept;
+    int (*real)(SDL_Haptic *, const SDL_HapticEffect *) = kept_call(&kept, "SDL_CreateHapticEffect");
+    if (serial_haptic(haptic)) {
+        int id = serial_haptics.create(haptic, effect);
+        SDL_UnlockJoysticks();
+        return id;
+    }
+    return real ? real(haptic, effect) : -1;
+}
+
+EXPORT bool SDL_UpdateHapticEffect(SDL_Haptic *haptic, int effect, const SDL_HapticEffect *data)
+{
+    static void *kept;
+    bool (*real)(SDL_Haptic *, int, const SDL_HapticEffect *) = kept_call(&kept, "SDL_UpdateHapticEffect");
+    if (serial_haptic(haptic)) {
+        bool updated = serial_haptics.update(haptic, effect, data);
+        SDL_UnlockJoysticks();
+        return updated;
+    }
+    return real && real(haptic, effect, data);
+}
+
+EXPORT bool SDL_RunHapticEffect(SDL_Haptic *haptic, int effect, uint32_t iterations)
+{
+    static void *kept;
+    bool (*real)(SDL_Haptic *, int, uint32_t) = kept_call(&kept, "SDL_RunHapticEffect");
+    if (serial_haptic(haptic)) {
+        bool ran = serial_haptics.run(haptic, effect, iterations);
+        SDL_UnlockJoysticks();
+        return ran;
+    }
+    return real && real(haptic, effect, iterations);
+}
+
+EXPORT bool SDL_StopHapticEffect(SDL_Haptic *haptic, int effect)
+{
+    static void *kept;
+    bool (*real)(SDL_Haptic *, int) = kept_call(&kept, "SDL_StopHapticEffect");
+    if (serial_haptic(haptic)) {
+        bool stopped = serial_haptics.stop(haptic, effect);
+        SDL_UnlockJoysticks();
+        return stopped;
+    }
+    return real && real(haptic, effect);
+}
+
+EXPORT void SDL_DestroyHapticEffect(SDL_Haptic *haptic, int effect)
+{
+    static void *kept;
+    void (*real)(SDL_Haptic *, int) = kept_call(&kept, "SDL_DestroyHapticEffect");
+    if (serial_haptic(haptic)) {
+        serial_haptics.destroy(haptic, effect);
+        SDL_UnlockJoysticks();
+    } else if (real)
+        real(haptic, effect);
+}
+
+EXPORT bool SDL_SetHapticGain(SDL_Haptic *haptic, int gain)
+{
+    static void *kept;
+    bool (*real)(SDL_Haptic *, int) = kept_call(&kept, "SDL_SetHapticGain");
+    if (serial_haptic(haptic)) {
+        bool set = serial_haptics.gain(haptic, gain);
+        SDL_UnlockJoysticks();
+        return set;
+    }
+    return real && real(haptic, gain);
 }
 
 /* SDL_OpenJoystick (SDL_joystick.h 410): SDL's own, with rumble set for the
@@ -374,13 +562,19 @@ EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
    (InputManager.Step2.UpdateInputStates.cs 1011 and 1666-1670). On the box
    hid-generic reads the pedals and reports no force feedback, so SDL says
    none. Whether Fanatec's Windows driver reports it for the pedals is in no
-   source here. PadForge's guide lists their rumble (wheel.md, Fanatec). */
+   source here. PadForge's guide lists their rumble (wheel.md, Fanatec).
+   A serial controller's joystick also gets what its protocol learned of the
+   device. */
 EXPORT SDL_Joystick *SDL_OpenJoystick(SDL_JoystickID id)
 {
     static void *kept;
     SDL_Joystick *(*real)(SDL_JoystickID) = kept_call(&kept, "SDL_OpenJoystick");
     static const uint16_t pedals[] = { 0x183B, 0x6204, 0x6205, 0x6206 };
+    SDL_LockJoysticks();
     SDL_Joystick *joystick = real ? real(id) : NULL;
+    if (joystick)
+        serial_opened(joystick);
+    SDL_UnlockJoysticks();
     if (joystick && SDL_GetJoystickVendor(joystick) == 0x0EB7) {
         uint16_t product = SDL_GetJoystickProduct(joystick);
         for (size_t i = 0; i < sizeof pedals / sizeof *pedals; i++)
@@ -454,13 +648,19 @@ EXPORT int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent)
     return state;
 }
 
-/* SDL_GetHapticFeatures (SDL_haptic.h 1171): SDL's own answer less
-   left-right beside constant force. SDL answers 0 on a failure, and so does
-   this when SDL's function cannot be found. */
+/* SDL_GetHapticFeatures (SDL_haptic.h 1171): the I-Force driver's answer for a
+   serial controller, or SDL's own less left-right beside constant force. SDL
+   answers 0 on a failure, and so does this when SDL's function cannot be
+   found. */
 EXPORT uint32_t SDL_GetHapticFeatures(SDL_Haptic *haptic)
 {
     static void *kept;
     uint32_t (*real)(SDL_Haptic *) = kept_call(&kept, "SDL_GetHapticFeatures");
+    if (serial_haptic(haptic)) {
+        uint32_t serial = serial_haptics.features(haptic);
+        SDL_UnlockJoysticks();
+        return serial;
+    }
     if (!real)
         return 0;
     uint32_t features = real(haptic);
