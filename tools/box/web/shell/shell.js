@@ -25,8 +25,28 @@
         return e;
     }
 
+    // A Hyperlink inside a line of text (HomePage.xaml's four, and the notes
+    // of ExtrasPage.xaml): its words are the line's, so they break where the
+    // line breaks and stand among its other words by the line's direction. A
+    // browser lays a button out as a box of its own whatever its display, so
+    // this is an anchor with no address. A click follows it, and of the keys
+    // Enter alone (WPF's Hyperlink.OnKeyDown).
+    function inlineLink(cls, words, follow) {
+        var a = h("a", cls, words);
+        a.setAttribute("role", "link");
+        a.tabIndex = 0;
+        a.addEventListener("click", follow);
+        a.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            follow(e);
+        });
+        return a;
+    }
+
     Shell.$ = $;
     Shell.h = h;
+    Shell.inlineLink = inlineLink;
 
     // An address may name the extra to open: the page of a PC's screen leads
     // to Remote Play's when it cannot tell which PC is meant

@@ -11,9 +11,15 @@
 //   its reset turns it off. The status card shows the box's
 //   RemoteLinkStatus, its flame lit while the server listens and cold
 //   while it is off.
-// - Paired PCs and Pair Another PC with none: Revoke All hidden. This PC's
-//   Code with Copy, which the script catches. The script never prints the
-//   code.
+// - Paired PCs with none: the line that says so, and Revoke All hidden.
+// - Pair Another PC lists every PadForge PC the box hears on its network,
+//   and this run puts none there. PadForge empties that list when the
+//   server stops (InputService.StopRemoteLink), so the line for no PC
+//   nearby is read then. While the server listens the card must read as
+//   the box's list does: a row for each PC with its name, its address and
+//   Pair, or the line again where nothing is heard.
+// - This PC's Code with Copy, which the script catches. The script never
+//   prints the code.
 // - Under More: Auto-Reconnect and its reset. The port typed, which moves
 //   the server, and its reset. The pairing identity picked as Portable: No
 //   Password, with its hint and PadForge's status, then its reset back to
@@ -21,11 +27,10 @@
 //   Address typed as a closed port on the box itself, and Pair / Connect,
 //   which dials it and says the connect failed.
 //
-// A paired or nearby PC needs a second PadForge on the network, so the
-// rows for one (1415, 1471-1507 and 1538) are not run here. The notes give
-// booleans, numbers and PadForge's words, never the code. The script puts
-// back each value it changed. Restore the board's settings after the run all
-// the same.
+// A paired PC needs a second PadForge that may be paired, so its rows (1415
+// and 1471-1507) and a press of Pair are not run here. The notes give
+// booleans, numbers and PadForge's words, never the code, and of a PC the
+// box hears its count alone. The script puts back each value it changed.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -51,6 +56,7 @@
         name: "Remote Link", // 1051
         enable: "Enable Remote Link Server", // 1053
         connect: "Connect by Address", // 1055
+        pair: "Pair",
         go: "Pair / Connect", // 1056
         identity: "Pairing Identity", // 4440
         secure: served("RemoteLink_IdentityModeSecure", "Secure: This PC Only"), // 4462
@@ -73,8 +79,11 @@
     var copies = [];
     var ownExec = document.execCommand, clip = navigator.clipboard, ownWrite = clip && clip.writeText, ownRead = clip && clip.readText;
     var e0 = null, status = null;
+    // Whether the box has heard a PC on its network while the server ran.
+    var heard = false;
 
     function q(sel, root) { return (root || document).querySelector(sel); }
+    function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
     function e() { var r = M.root(); return r && r.Live && r.Live.Engine; }
     function rl() { var r = M.root(); return r && r.Main && r.Main.Settings; }
     function str(v) { return typeof v === "string" ? v : ""; }
@@ -89,6 +98,24 @@
     function statusText() { return q(".ex-status-card .ex-status-text", page()); }
     function flame() { return q(".ex-status-card .ex-flame", page()); }
     function codeText() { return q(".ex-pair .ex-code", page()); }
+    // Pair Another PC against the box's list of the PCs it hears.
+    function nearReads() {
+        var card = q(".ex-pair", page()), none = q(".ex-none", card), box = q(".ex-nearby", card);
+        var pcs = (rl().NearbyUnpaired || []).filter(Boolean), rows = qa(".ex-near", box);
+        if (rl().HasNearbyUnpaired !== (pcs.length > 0)) return false;
+        if (!pcs.length) return shows(none) && none.textContent === W.noNearby && !shows(box) && !rows.length;
+        return shows(box) && !shows(none) && rows.length === pcs.length && rows.every(function (r, i) {
+            var pc = pcs[i], b = q(".ex-near-button", r);
+            return pc.CanPair === true && shows(r) && q(".ex-near-name", r).textContent === str(pc.DisplayName)
+                && q(".ex-near-host", r).textContent === str(pc.HostPort) && b.textContent === W.pair && !b.disabled;
+        });
+    }
+    // A PC on the network says every two seconds that it is there
+    // (LinkDiscovery), so one that is there is heard within the wait.
+    async function hears(ms) {
+        try { await B.waitFor(function () { return rl().HasNearbyUnpaired === true; }, ms, "a PC nearby"); return true; }
+        catch (err) { return false; }
+    }
     // The status flame's heat (icons.js flame): lit, cooling, or cold,
     // which is the flame with neither.
     function flameIs(heat) {
@@ -117,6 +144,9 @@
             return statusText().textContent === str(e().RemoteLinkStatus) && shows(codeText()) === on
                 && flameIs(on ? "lit" : "cold");
         }, 10000, "the page drawn for the server " + (on ? "listening" : "stopped"));
+        // The row of a PC heard before comes back after each start and moves
+        // what stands under it, so it is waited for as well.
+        if (on && heard) await hears(5000);
         await B.sleep(300);
     }
     async function typePort(box, value) {
@@ -211,19 +241,30 @@
         await B.waitFor(function () { return e().EnableRemoteLink === false; }, 8000, "the reset to turn Remote Link off");
         await running(false);
         if (await fresh(e(), "EnableRemoteLink") !== false) throw new Error("a fresh connection reads Remote Link on after the reset");
-        M.set(e(), "EnableRemoteLink", true);
-        await running(true);
         out.records.push({ line: 1386, check: "the switch's reset sends ResetSettingCommand EnableRemoteLink: false, read on a fresh connection, and the server stops" });
 
-        // -- Paired PCs and Pair Another PC with none --
-        B.step("no PCs");
-        var paired = q(".ex-paired", page()), pair = q(".ex-pair", page());
-        if ((rl().TrustedPeers || []).length !== 0 || rl().HasNearbyUnpaired === true) throw new Error("the box lists a PC, which this run does not expect");
+        // -- Pair Another PC with none nearby, while the server is stopped --
+        B.step("no PC nearby");
+        await B.waitFor(function () { return rl().HasNearbyUnpaired === false && nearReads(); }, 5000,
+            "Pair Another PC to say that no PC is nearby while the server is stopped");
+        M.set(e(), "EnableRemoteLink", true);
+        await running(true);
+
+        // -- Paired PCs with none --
+        B.step("no paired PC");
+        var paired = q(".ex-paired", page());
+        if ((rl().TrustedPeers || []).length !== 0) throw new Error("the box has a PC paired, and this run starts with none");
         if (!shows(q(".ex-none", paired)) || q(".ex-none", paired).textContent !== W.noPaired || shows(q(".reset-all", paired)) || shows(q(".ex-peers", paired)))
             throw new Error("Paired PCs with none differs from PadForge's");
-        if (!shows(q(".ex-none", pair)) || q(".ex-none", pair).textContent !== W.noNearby || shows(q(".ex-nearby", pair)))
-            throw new Error("Pair Another PC with none nearby differs from PadForge's");
         out.notes.push("with no PC paired or nearby, both cards say so and Revoke All is hidden");
+
+        // -- The PCs the box hears on its network --
+        B.step("the PCs nearby");
+        heard = await hears(5000);
+        await B.waitFor(nearReads, 5000, "Pair Another PC to read as the box's list of PCs nearby");
+        var others = (rl().NearbyUnpaired || []).length;
+        out.notes.push("PCs the box hears on its network: " + others);
+        if (others) out.records.push({ line: 1538, check: "each PC the box hears on its network has a row in Pair Another PC with its name, its address and Pair, and the line for none is hidden" });
 
         // -- This PC's Code --
         B.step("this PC's code");
@@ -337,7 +378,7 @@
         out.records.push({ line: 1605, check: "Connect by Address typed sets RemoteLinkConnectHost, read on a fresh connection, and Pair / Connect sends ConnectToPeerCommand: the box dials the typed host and port, and for a closed port on the box itself the status says Connect failed while the server keeps listening" });
         out.skipped.push({ line: 1415, why: "Revoke All shows only while a PC is paired, which needs a second PadForge" });
         out.skipped.push({ line: 1471, why: "a paired PC's row needs a second PadForge" });
-        out.skipped.push({ line: 1538, why: "a nearby PC's Pair button needs a second PadForge on the network" });
+        out.skipped.push({ line: 1538, why: "a press of Pair on a nearby PC's row needs a second PadForge that may be paired" });
         out.ok = true;
     } catch (err) {
         out.error = String(err && err.message || err);

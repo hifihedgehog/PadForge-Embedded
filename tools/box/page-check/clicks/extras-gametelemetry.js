@@ -134,7 +134,7 @@
         B.step("the tile");
         var t = tile(), grid = t.closest(".ex-tiles"), group = grid.previousElementSibling;
         if (!group || group.textContent !== W.play) throw new Error("the tile's group title differs from PadForge's");
-        if (grid.children[2] !== t || grid.children[1].getAttribute("data-key") !== "HeadTracking") throw new Error("the tile does not follow Head Tracking's");
+        if (grid.children[3] !== t || grid.children[2].getAttribute("data-key") !== "HeadTracking") throw new Error("the tile does not follow Head Tracking's");
         if (q(".ex-tile-title", t).textContent !== W.name || q(".ex-tile-line", t).textContent !== W.line) throw new Error("the tile's words differ");
         function tileReads() {
             var on = e().EnableGameTelemetry === true, lit = on && e().IsEngineOn === true, s = str(e().GameTelemetryStatus);

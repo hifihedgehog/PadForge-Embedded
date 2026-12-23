@@ -1188,8 +1188,12 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 /* The lines drawn past the list's end stay inside it, so the bar's range
    is the sizer's height alone. */
 .rv-lines-size { position: relative; min-width: 100%; overflow: hidden; }
+/* A line's words and its share are two texts in a row (157-161), each with
+   a direction of its own, so the row is flex: with both in one line of
+   text, a line that reads left to right would take the row with it to the
+   list's other side under a right-to-left language. */
 .rv-line {
-    position: absolute; inset-inline-start: 0; box-sizing: border-box; height: 19.29px; padding: 1px 0;
+    position: absolute; inset-inline-start: 0; display: flex; box-sizing: border-box; height: 19.29px; padding: 1px 0;
     font-size: 13px; line-height: 17.29px; white-space: pre;
 }
 .rv-line-text { color: var(--TextFillColorPrimaryBrush); }
@@ -1404,3 +1408,8 @@ svg * { direction: ltr; }
 /* A color's hex reads # first in every language, at the side its page's
    text starts from. */
 [dir="rtl"] .text-box:is(.ex-mg-hex, .ex-os-hex, .lighting-entry-hex, .lightbar-hex, .sh-hex, .hex-edit) { direction: ltr; text-align: right; }
+/* A margin follows its element's own direction, so a part pinned left to
+   right names the side its row's room is on. */
+[dir="rtl"] #page-extras .text-box:is(.ex-mg-hex, .ex-os-hex) { margin-inline: 0 12px; }
+[dir="rtl"] .lights-section .text-box.lighting-entry-hex,
+[dir="rtl"] .pm-tag-dir { margin-inline: 0 6px; }

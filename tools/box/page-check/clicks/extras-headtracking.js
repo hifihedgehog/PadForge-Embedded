@@ -4,10 +4,10 @@
 // box's own port 4242 from the box (the caller starts the sender), so the
 // status flame can burn while a pose arrives.
 //
-// - The tile under More Ways to Play: its words, its switch, its foot and
-//   its light read the box's Dashboard. Its switch pressed with the mouse
-//   turns head tracking on, which starts PadForge's starting inputs, and
-//   off.
+// - The tile under More Ways to Play, after Remote Play's: its words, its
+//   switch, its foot and its light read the box's Dashboard. Its switch
+//   pressed with the mouse turns head tracking on, which starts PadForge's
+//   starting inputs, and off.
 // - The tile's face opens the page, and the crumb and Alt+Left go back to
 //   the catalog, the focus on the tile.
 // - The head's line with its tooltip, the page's switch with its state and
@@ -121,7 +121,7 @@
         B.step("the tile");
         var t = tile(), grid = t.closest(".ex-tiles"), group = grid.previousElementSibling;
         if (!group || group.textContent !== W.play) throw new Error("the tile's group title differs from PadForge's");
-        if (grid.children[1] !== t || grid.children[0].getAttribute("data-key") !== "WebController") throw new Error("the tile does not follow the Web Controller's");
+        if (grid.children[2] !== t || grid.children[1].getAttribute("data-key") !== "RemotePlay") throw new Error("the tile does not follow Remote Play's");
         if (q(".ex-tile-title", t).textContent !== W.name || q(".ex-tile-line", t).textContent !== W.line) throw new Error("the tile's words differ");
         function tileReads() {
             var on = e().HeadTrackingAnyEnabled === true, lit = on && e().IsEngineOn === true, s = str(e().HeadTrackingStatus);
@@ -142,7 +142,7 @@
         await B.waitFor(function () { return e().HeadTrackingAnyEnabled === false && e().HeadTrackingEnabled === false; }, 8000, "the tile's switch to turn head tracking off");
         await B.waitFor(tileReads, 8000, "the tile to read head tracking off");
         out.notes.push("the tile's switch started UDP " + started.udp + ", FreeTrack " + started.ft + ", OpenXR " + started.xr + ", and turned them off");
-        out.records.push({ line: 424, check: "the tile under More Ways to Play, after the Web Controller's, shows PadForge's words, its switch and its foot with the box's HeadTrackingStatus. Its switch pressed with the mouse sets HeadTrackingAnyEnabled true, read on a fresh connection, which starts the UDP input, and false" });
+        out.records.push({ line: 424, check: "the tile under More Ways to Play, after Remote Play's, shows PadForge's words, its switch and its foot with the box's HeadTrackingStatus. Its switch pressed with the mouse sets HeadTrackingAnyEnabled true, read on a fresh connection, which starts the UDP input, and false" });
 
         // -- Open and back --
         B.step("open and back");

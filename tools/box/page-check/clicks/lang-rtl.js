@@ -11,7 +11,16 @@
 // in that language. On each page the frame reads the pinned parts'
 // direction, the order of the stick pair and the tile face, the units
 // the rule flips against those it would, and a picture is saved
-// (cdpShot). The clean-up puts back the language, the slot's tab and the
+// (cdpShot). What stands below the first screen is read a screen at a
+// time.
+//
+// Three things are drawn only once something is set, so the run sets
+// them: the Motion Server turned on, which puts Extras in Use and the line
+// under it on Home, each extra's own page with its folds open, and Read
+// Your Recording over a snapshot the run saves and deletes again.
+//
+// The clean-up, which also runs after a failure, deletes that snapshot,
+// puts back the Motion Server, the language, the slot's tab and the
 // settings group the box held, and removes the frame. The notes give
 // counts, PadForge's words and culture names only.
 (async function () {
@@ -22,11 +31,17 @@
     var TAG = typeof args.tag === "string" && args.tag ? args.tag : "ar";
     var TRIED = "padforge-language-load";
     var s0 = null, g0 = null, tab0 = null, frame = null, padId = null;
+    // The Motion Server's port while the run holds it on, and whether the
+    // open review is the run's own.
+    var dsu0 = null, saved = false, PORT = 26790;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function q(sel, root) { return (root || document).querySelector(sel); }
     function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
     function vm() { var r = M.root(); return r && r.Main && r.Main.Settings; }
+    function dash() { var r = M.root(); return r && r.Live && r.Live.Engine; }
+    function review() { var r = M.root(); return (r && r.Main && r.Main.RecordingReview) || null; }
+    function shows(el) { return !!el && !el.closest("[hidden]") && el.getClientRects().length > 0; }
     function pad0() {
         var r = M.root();
         return list(r && r.Pads).filter(function (p) { return p && p.PadIndex === 0; })[0] || null;
@@ -314,6 +329,7 @@
         B.deadline(600000);
         location.hash = "#/settings";
         var s = await B.waitFor(function () { return vm(); }, 20000, "Main.Settings");
+        if (review()) throw new Error("a recording's review is open on the box at the start, and it covers every page this run reads");
         s0 = s.SelectedLanguage;
         if (typeof s0 !== "string" || !s0) throw new Error("SelectedLanguage is not a culture name on the box");
         // The tile face and the combo boxes this reads stand in General.
@@ -346,6 +362,18 @@
             await B.waitFor(function () { return vm().SelectedLanguage === lang.Culture; }, 10000, "SelectedLanguage " + lang.Culture);
         }
 
+        // An extra on puts Extras in Use and the line under it on Home. The
+        // Motion Server takes a port of the run's own, since another copy of
+        // the program may hold the usual one.
+        var engine = dash();
+        if (!SNAP && (!Array.isArray(args.routes) || args.extras === true) && engine.EnableDsuMotionServer !== true) {
+            dsu0 = engine.DsuMotionServerPort;
+            M.set(engine, "DsuMotionServerPort", PORT);
+            await B.waitFor(function () { return dash().DsuMotionServerPort === PORT; }, 8000, "the run's own port");
+            M.set(engine, "EnableDsuMotionServer", true);
+            await B.waitFor(function () { return dash().EnableDsuMotionServer === true; }, 8000, "the Motion Server on");
+        }
+
         frame = document.createElement("iframe");
         frame.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;border:0;z-index:100000;background:#000";
         frame.src = "/#/home";
@@ -359,12 +387,41 @@
         }
         if (!SNAP && frame.contentDocument.documentElement.dir !== "rtl") throw new Error("the frame's page is not right to left");
 
-        var ROUTES = args.routes && Array.isArray(args.routes) ? args.routes : [["home", "#/home"], ["devices", "#/devices"], ["profiles", "#/profiles"], ["settings", "#/settings"],
+        var ALL = [["home", "#/home"], ["devices", "#/devices"], ["profiles", "#/profiles"], ["settings", "#/settings"],
             ["about", "#/about"], ["extras", "#/extras"], ["pad", "#/pad/1"], ["pad-picture", "#/pad/1", 0], ["pad-mappings", "#/pad/1", 2],
             ["pad-output", "#/pad/1", 17], ["pad-sticks", "#/pad/1", 3], ["pad-rumble", "#/pad/1", 5], ["pad-lights", "#/pad/1", 7],
             ["pad-motion", "#/pad/1", 8], ["pad-macros", "#/pad/1", 1]];
+        var ROUTES = Array.isArray(args.routes) ? args.routes : ALL;
+        // The extras' own pages and the review are read with every page, or
+        // with --set's "extras" and "review" beside a list of routes.
+        var EXTRAS = Array.isArray(args.routes) ? args.extras === true : !SNAP;
+        var REVIEW = Array.isArray(args.routes) ? args.review === true : !SNAP;
         var mirrorFails = 0;
         var fails = [];
+
+        // The faults of one read of the mirror, added to the run's.
+        function took(name, mr) {
+            mirrorFails += mr.count;
+            if (!mr.steady) fails.push(name + " moved between its right-to-left reads");
+        }
+        // What stands below the page's first screen, a screen at a time, by
+        // the page's own bar.
+        async function below(name) {
+            var d = frame.contentDocument;
+            var page = qa(".page", d).filter(function (p) { return !p.hidden; })[0], screens = 0;
+            if (!page) return;
+            for (var y = page.clientHeight; y < page.scrollHeight - 2; y += Math.max(200, page.clientHeight - 80)) {
+                page.scrollTop = y - 80;
+                await B.sleep(250);
+                var mr = mirror(d, fw());
+                screens++;
+                if (mr.count || !mr.steady) out.notes.push(name + " " + Math.round(page.scrollTop) + " down: " + JSON.stringify({ parts: mr.parts, steady: mr.steady, count: mr.count, list: mr.list }));
+                took(name + " " + Math.round(page.scrollTop) + " down", mr);
+                if (page.scrollTop + page.clientHeight >= page.scrollHeight - 2) break;
+            }
+            page.scrollTop = 0;
+            if (screens) out.notes.push(name + ": " + screens + " more screens read");
+        }
         for (var ri = 0; ri < ROUTES.length; ri++) {
             var name = ROUTES[ri][0];
             B.step("the frame's " + name);
@@ -380,10 +437,10 @@
             if (SNAP) { out.snap[name] = snapshot(frame.contentDocument, fw()); continue; }
             var mr = mirror(frame.contentDocument, fw());
             out.notes.push(name + " mirror: " + JSON.stringify(mr));
-            mirrorFails += mr.count;
-            if (!mr.steady) fails.push(name + " moved between its right-to-left reads");
+            took(name, mr);
             shot("rtl-" + name);
             await B.sleep(800);
+            await below(name);
             Object.keys(r.pins).forEach(function (sel) {
                 var parts = r.pins[sel].split("/");
                 if (parts[0] !== parts[1]) fails.push(name + " " + sel + " " + r.pins[sel]);
@@ -391,6 +448,53 @@
             if (r.lBeforeR === false) fails.push(name + " the stick pair stands R before L");
             if (r.pillLeft === false || r.dotsInOrder === false) fails.push(name + " the tile face is mirrored");
             if (r.units !== r.flipped) fails.push(name + " " + (r.units - r.flipped) + " of " + r.units + " units not flipped");
+        }
+        if (EXTRAS) {
+            var fd = frame.contentDocument;
+            var catalog = function () { return q("#page-extras .ex-catalog", fd); };
+            B.step("the frame's catalog");
+            fw().location.hash = "#/extras";
+            var keys = await B.waitFor(function () {
+                var t = qa("#page-extras .ex-tile", fd);
+                return shows(catalog()) && t.length > 0 && t.map(function (x) { return x.getAttribute("data-key"); });
+            }, 15000, "the frame's catalog");
+            for (var ki = 0; ki < keys.length; ki++) {
+                var key = keys[ki], page = function () { return q('#page-extras .ex-extra-page[data-key="' + key + '"]', fd); };
+                B.step("the frame's " + key + " page");
+                q('#page-extras .ex-tile[data-key="' + key + '"] .ex-open', fd).click();
+                await B.waitFor(function () { return shows(page()) && !shows(catalog()); }, 10000, key + "'s page in the frame");
+                await B.sleep(500);
+                var folds = qa('.fold-head[aria-expanded="false"]', page()).filter(shows);
+                folds.forEach(function (f) { f.click(); });
+                await B.sleep(700);
+                var er = DIRONLY ? { units: 0, flipped: 0 } : reads(fd, fw()), em = mirror(fd, fw());
+                out.notes.push(key + ": " + JSON.stringify({ units: er.units, flipped: er.flipped, missed: er.missed, folds: folds.length, parts: em.parts, steady: em.steady, count: em.count, list: em.list }));
+                took(key, em);
+                if (er.units !== er.flipped) fails.push(key + " " + (er.units - er.flipped) + " of " + er.units + " units not flipped");
+                shot("rtl-extra-" + key);
+                await B.sleep(500);
+                await below(key);
+                // The browser keeps which folds stand open, so they close again.
+                folds.forEach(function (f) { if (f.isConnected && f.getAttribute("aria-expanded") === "true") f.click(); });
+                q(".ex-crumb-link", page()).click();
+                await B.waitFor(function () { return shows(catalog()); }, 8000, "the frame's catalog after " + key + "'s page");
+            }
+        }
+        if (REVIEW) {
+            B.step("the frame's review");
+            saved = true;
+            M.invoke(vm(), "SaveDiagSnapshot_Click", null);
+            var rows = await B.waitFor(function () {
+                var l = qa(".shell-dialog-frame.review .rv-line", frame.contentDocument);
+                return review() && l.length > 5 && l;
+            }, 20000, "the snapshot's review with its lines in the frame");
+            await B.sleep(1500);
+            var rr = DIRONLY ? { units: 0, flipped: 0 } : reads(frame.contentDocument, fw()), rm = mirror(frame.contentDocument, fw());
+            out.notes.push("review: " + JSON.stringify({ lines: rows.length, units: rr.units, flipped: rr.flipped, missed: rr.missed, parts: rm.parts, steady: rm.steady, count: rm.count, list: rm.list }));
+            took("the review", rm);
+            if (rr.units !== rr.flipped) fails.push("the review " + (rr.units - rr.flipped) + " of " + rr.units + " units not flipped");
+            shot("rtl-review");
+            await B.sleep(500);
         }
         if (mirrorFails) fails.push(mirrorFails + " parts stand where PadForge's mirror would not put them");
         if (fails.length) throw new Error(fails.join("; "));
@@ -401,6 +505,18 @@
         try {
             if (frame) { frame.remove(); frame = null; }
             var put = [];
+            if (saved && review()) {
+                M.invoke(review(), "Delete_Click", null);
+                await B.waitFor(function () { return !review(); }, 15000, "the snapshot's delete");
+                put.push("the snapshot");
+            }
+            if (dsu0 !== null) {
+                M.set(dash(), "EnableDsuMotionServer", false);
+                await B.waitFor(function () { return dash().EnableDsuMotionServer === false; }, 8000, "the Motion Server off again");
+                M.set(dash(), "DsuMotionServerPort", dsu0);
+                await B.waitFor(function () { return dash().DsuMotionServerPort === dsu0; }, 8000, "its port put back");
+                put.push("the Motion Server");
+            }
             if (padId != null && tab0 != null) {
                 var pp = M.byId(padId);
                 if (pp && pp.SelectedConfigTab !== tab0) { M.set(pp, "SelectedConfigTab", tab0); put.push("SelectedConfigTab"); }
