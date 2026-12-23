@@ -3,7 +3,9 @@
 // picture, and the pages of the display. No panel is needed.
 //
 // With a folder's name it writes PadForge's starters, the grip and its menu
-// there as pictures, to be looked at.
+// there as pictures, to be looked at. With "panels" and a number it reads the
+// touch panels that are there for that many seconds, and says what each finger
+// does.
 using BoxModel;
 using PadForge.Common;
 using PadForge.Common.TouchController;
@@ -27,6 +29,7 @@ static class TouchCheck
 
     internal static int Run(string[] args)
     {
+        if (args.Length > 2 && args[1] == "panels") return Read(int.Parse(args[2]));
         if (args.Length > 1) return Write(args[1]);
         TheDrawing();
         TheSlots();
@@ -38,6 +41,28 @@ static class TouchCheck
         ThePages();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>The panels that are there, for some seconds.</summary>
+    static int Read(int seconds)
+    {
+        var moves = new Dictionary<uint, int>();
+        void Took(TouchNews n)
+        {
+            if (n.Step == TouchStep.Move) { moves[n.Finger]++; return; }
+            string at = FormattableString.Invariant($"finger {n.Finger} on panel {n.Panel} at {n.X:0.000} {n.Y:0.000}{(n.Palm ? ", a palm" : "")}");
+            if (n.Step == TouchStep.Down) { moves[n.Finger] = 0; Console.WriteLine("down   " + at); }
+            else Console.WriteLine($"{(n.Step == TouchStep.Up ? "up    " : "lost  ")} {at}, {moves.GetValueOrDefault(n.Finger)} moves");
+        }
+        using var panels = new TouchPanels(Took, _ => long.MaxValue, () => { }, line => Console.WriteLine(line));
+        var process = System.Diagnostics.Process.GetCurrentProcess();
+        panels.Start();
+        Thread.Sleep(500);
+        var before = process.TotalProcessorTime;
+        Thread.Sleep(seconds * 1000);
+        process.Refresh();
+        Console.WriteLine(FormattableString.Invariant($"{panels.Count} panels at the end, {(process.TotalProcessorTime - before).TotalMilliseconds / seconds / 10:0.0} percent of a core"));
+        return 0;
     }
 
     // ----- the drawing -----------------------------------------------------

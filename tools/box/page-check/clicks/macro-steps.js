@@ -141,6 +141,13 @@
                 { prop: "ProblemRecordingModeIndex", pf: 14984, kind: "combo", value: 2, reset: 14990, def: 0 }
             ]
         },
+        // Show Touch Controller Pad (StepFieldsTouchControllerPad). A new step
+        // shows the next pad, and Pad by Name, 0, shows the name's box.
+        {
+            type: "ShowTouchControllerPad", flag: "IsTouchControllerPadType", rows: [
+                { prop: "TouchControllerPadStepIndex", pf: 15020, kind: "combo", value: 0, reset: 15030, def: 1 }
+            ]
+        },
         // Keyboard Screen Mode shares the kind row, which runs with Show
         // Keyboard Screen, and adds Show (StepFieldsKeyboardScreenMode,
         // 15079-15102). A new step shows Lightbar Color, 8, and the reset
