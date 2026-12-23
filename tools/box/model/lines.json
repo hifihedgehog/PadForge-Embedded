@@ -3822,7 +3822,7 @@
       },
       {
         "first": 8005,
-        "last": 23676
+        "last": 23671
       }
     ],
     "check": {
@@ -3853,7 +3853,7 @@
       "8003": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
       "8004": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
       "8005": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "23676": "}"
+      "23671": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -3871,22 +3871,22 @@
       },
       {
         "first": 2953,
-        "last": 6316
+        "last": 6315
       },
       {
         "text": "                    // The box writes no pointer mode. Its PointerMode holds\n                    // FpsMouse alone (PadViewModel.cs 7010), so a setting brought\n                    // from a PC keeps the mode the PC set."
       },
       {
-        "first": 6318,
-        "last": 10051
+        "first": 6317,
+        "last": 10050
       }
     ],
     "check": {
       "1": "using System;",
-      "6316": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(ic);",
-      "6317": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
-      "6318": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "10051": "}",
+      "6315": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(ic);",
+      "6316": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "6317": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "10050": "}",
       "2950": "_protectedAccessCode = (storedAccessCode, appSettings.WebControllerAccessCodeProtected);",
       "2953": "_mainVm.Dashboard.EnableRemoteLink = appSettings.EnableRemoteLink;"
     },
@@ -8643,22 +8643,23 @@
     "parts": [
       {
         "first": 1,
-        "last": 86
+        "last": 97
       },
       {
         "text": "        // HearLinkedPcs is in the box's own InputService.Play.cs."
       },
       {
-        "first": 92,
-        "last": 166
+        "first": 102,
+        "last": 176
       }
     ],
     "check": {
       "1": "using PadForge.Common.Input;",
-      "85": "_mainVm.Dashboard.RemotePlay.ShowAddress(served ? server.Url + RemotePlayWeb.RoutePath : null, why, served && server.IsHttps);",
-      "86": "}",
-      "100": "private readonly HashSet<(int Session, Guid Device)> _playControllers = new();",
-      "166": "}"
+      "86": "_mainVm.Dashboard.RemotePlay.ShowAddress(served ? server.Url + RemotePlayWeb.RoutePath : null, why, served && server.IsHttps);",
+      "91": "private void ShowWhyNoPlayPage()",
+      "96": "}",
+      "110": "private readonly HashSet<(int Session, Guid Device)> _playControllers = new();",
+      "176": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -9603,7 +9604,7 @@
       },
       {
         "first": 550,
-        "last": 4485
+        "last": 4497
       }
     ],
     "check": {
@@ -9612,7 +9613,7 @@
       "548": "return new KbmBuild(cfg.KeyboardEnabled ? cfg.KeyboardDevice : null,",
       "549": "cfg.MouseEnabled ? cfg.MouseDevice : null);",
       "552": "private KbmBuild CaptureKbmBuild(int padIndex) => DesiredKbmBuild(padIndex);",
-      "4485": "}"
+      "4497": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -11480,29 +11481,29 @@
     "parts": [
       {
         "first": 1,
-        "last": 2042
+        "last": 2052
       },
       {
         "text": "                    // The box: HIDMaestro gives the first byte of a report with no\n                    // report ID as ReportId, and the rest as Data\n                    // (HMOutputPacket.cs 21-32 at 9866baf60). The Deck's reports\n                    // have none, so ReportId is the command and not the 0 named\n                    // above. The two are put together again here, and PadForge's\n                    // offsets below, which count from the command, hold.\n                    var whole = new byte[data.Length + 1];\n                    whole[0] = pkt.ReportId;\n                    data.CopyTo(whole.AsSpan(1));\n                    data = whole;"
       },
       {
-        "first": 2043,
-        "last": 2391
+        "first": 2053,
+        "last": 2401
       }
     ],
     "check": {
-      "1942": "var data = pkt.Data.Span;",
-      "2033": "gain at 9). The persona's reports are id-less, so the",
-      "2034": "command byte is data[0] and pkt.ReportId is 0.",
-      "2039": "if (pkt.Source == HMOutputSource.HidFeature",
-      "2040": "&& DecodesDeckFeatureFeedback(_profile.Id)",
-      "2041": "&& data.Length >= 1)",
-      "2042": "                {",
-      "2043": "switch (data[0])",
-      "2045": "case 0xEB when data.Length >= 9:",
-      "2047": "ushort left = (ushort)(data[5] | (data[6] << 8));",
-      "2048": "ushort right = (ushort)(data[7] | (data[8] << 8));",
-      "2391": "}"
+      "1952": "var data = pkt.Data.Span;",
+      "2043": "gain at 9). The persona's reports are id-less, so the",
+      "2044": "command byte is data[0] and pkt.ReportId is 0.",
+      "2049": "if (pkt.Source == HMOutputSource.HidFeature",
+      "2050": "&& DecodesDeckFeatureFeedback(_profile.Id)",
+      "2051": "&& data.Length >= 1)",
+      "2052": "                {",
+      "2053": "switch (data[0])",
+      "2055": "case 0xEB when data.Length >= 9:",
+      "2057": "ushort left = (ushort)(data[5] | (data[6] << 8));",
+      "2058": "ushort right = (ushort)(data[7] | (data[8] << 8));",
+      "2401": "}"
     },
     "prefix": "",
     "suffix": ""
