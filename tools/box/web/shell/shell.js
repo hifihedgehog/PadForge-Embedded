@@ -165,9 +165,7 @@
     // Runs a call or command of the box's on obj while the socket is open.
     // Returns whether it went.
     function invoke(obj, name, arg) {
-        if (!obj || !Shell.link || !toModel) return false;
-        Model.invoke(obj, name, arg);
-        return true;
+        return !!obj && Shell.link && toModel && Model.invoke(obj, name, arg);
     }
     Shell.invoke = invoke;
 
@@ -570,6 +568,12 @@
         }
         render();
         leaveGonePad();
+        // What the shell holds open over the page. The type bar is for a slot
+        // of the state before, the switcher's rows name its profiles, and Add
+        // a Controller asks again when its question had no answer.
+        closeTypeBar(false);
+        drawSwitcher();
+        if (dialog && dialog.kind === "add" && !dialog.vm) askAddController(dialog);
         // A page nobody looks at moves the box nowhere when it connects again.
         if (document.visibilityState === "visible") tellCurrent();
         reviewChanged();
@@ -1238,9 +1242,17 @@
     function typeBarChanged() {
         var t = typeBar;
         var r = rootOf(), list = r && r.TypeBar;
-        // The box answers every page. The first list is this bar's, and one
-        // after it is another page's, for a slot of its own.
         if (!t || t.filled || !list || list === t.old) return;
+        // The box answers every page, and of two that ask in the same moment
+        // each can get the other's list alone. One that does not mark this
+        // slot's type is asked for once more. After the bar has its list, any
+        // other is another page's.
+        var own = list.some(function (c) { return c.active && c.type === outputTypeOf(t.padIndex); });
+        if (!own && !t.again) {
+            t.again = true;
+            t.old = list;
+            if (invoke(r, "ShowTypeBar", { PadIndex: t.padIndex })) return;
+        }
         t.filled = true;
         t.el.textContent = "";
         list.forEach(function (c) {
@@ -2275,12 +2287,16 @@
         d.body = h("div", "addc-body");
         frame.appendChild(d.body);
         frame.appendChild(h("div", "addc-foot", W.AddController_Foot));
-        var r = rootOf();
-        d.old = r ? r.AddController : null;
         close.focus();
-        invoke(r, "OpenAddController", { Device: d.device });
+        askAddController(d);
     }
     Shell.openAddController = openAddController;
+
+    function askAddController(d) {
+        var r = rootOf();
+        d.old = r ? r.AddController : null;
+        invoke(r, "OpenAddController", { Device: d.device });
+    }
 
     // The box's view model for the open dialog.
     function addControllerChanged() {

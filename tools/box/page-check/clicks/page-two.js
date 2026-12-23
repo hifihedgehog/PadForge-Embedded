@@ -3,7 +3,8 @@
 // what Add a Controller shows to every page, and the second page's answer is
 // not the first page's.
 // - The type bar a page opened for its Xbox controller keeps Xbox marked as a
-//   page in a frame opens the bar of a PlayStation controller.
+//   page in a frame opens the bar of a PlayStation controller, after it or in
+//   the same moment.
 // - Add a Controller keeps the tile that has the keyboard as the frame's page
 //   opens its own, so Enter makes the controller that was chosen.
 // The run makes two controllers and deletes them.
@@ -45,6 +46,13 @@
         there().padforge.model.invoke(there().padforge.model.root(), "ShowTypeBar", { PadIndex: made[1] });
         await B.sleep(800);
         if (marked() !== was) faults.push("the Xbox controller's type bar marked " + was + ", and after the other page's it marks " + (marked() || "nothing"));
+        document.querySelector(".type-bar").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        await B.sleep(400);
+        S.openTypeBar(document.querySelector(".addc, #add-controller"), made[0], document.getElementById("add-controller"));
+        there().padforge.model.invoke(there().padforge.model.root(), "ShowTypeBar", { PadIndex: made[1] });
+        await B.waitFor(marked, 5000, "the type bar's mark");
+        await B.sleep(800);
+        if (marked() !== was) faults.push("the type bar opened in the same moment as the other page's marks " + (marked() || "nothing"));
         document.querySelector(".type-bar").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 
         B.step("two Add a Controller");
