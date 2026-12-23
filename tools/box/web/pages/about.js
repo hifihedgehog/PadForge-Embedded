@@ -3,8 +3,9 @@
 // a file is named.
 //
 // The page, top to bottom: the app card (71-119), An Invitation (121-141),
-// Built With (157-1782) and License (1784-1794). The app card gives
-// PadForge's name beside the version (83-86), over AboutSubLine, the update
+// Overview (143-156), Built With (157-1782) and License (1784-1794). The app
+// card gives PadForge's mark (79-81), then its name beside the version
+// (83-86), over AboutSubLine, the update
 // line (87-101, SettingsViewModel.cs 1188-1202), and its four buttons
 // (104-117). Documentation and GitHub run the box's Documentation_Click and
 // GitHub_Click, and Release Notes and Check for Updates the Settings view
@@ -14,8 +15,9 @@
 // address, the root's HasUpdateAddress, since PadForge's update controller
 // runs only then (model/BoxUpdate.cs, HasFeed). It takes no press while a
 // check or a download runs, as its command cannot run then (IsUpdateBusy,
-// SettingsViewModel.cs 1219-1230 and 1248-1251). PadForge's mark (79-81)
-// and its Overview card (143-156) are left out.
+// SettingsViewModel.cs 1219-1230 and 1248-1251). Three of the page's texts
+// name parts of PadForge for Windows that the box does not have, and there
+// the box's words come in PadForge's place (model/PlatformWords.cs).
 //
 // Where the state comes from:
 //   The version is the box's Settings model (data/model.js), as MainWindow
@@ -29,7 +31,7 @@
 //   them. Each <h2> there is a credit: its text the name, the first <p>
 //   after it the description, and its data-license the chip's words, with
 //   no chip where it has none. The page fetches the file when it shows,
-//   until a fetch succeeds, and Built With and License wait for it.
+//   until a fetch succeeds, and Built With and License's link wait for it.
 // The page keeps the view's own state for as long as the window lives, as
 // PadForge keeps its page (MainWindow.xaml 456 makes it once): the search
 // field's text, whether Show All Credits opened the list (AboutPage.xaml.cs
@@ -46,6 +48,9 @@
     var W = BoxWords({
         About_Title: "About",                                    // 1429
         About_Subtitle: "Controller Mapping Utility",            // 1430
+        About_Overview: "Overview",                              // 1431
+        About_Description: "PadForge makes any input look like any controller. Gamepads, joysticks, wheels, keyboards, mice, touch screens, MIDI devices and phones drive virtual controllers that games treat as real hardware: Xbox, PlayStation, Nintendo and Steam pads, SInput pads, VR hand controllers, MIDI output, a keyboard and mouse, or a custom device such as a flight stick or a wheel. HIDMaestro creates the virtual gamepads, SDL3 reads controllers, Windows Raw Input reads keyboards and mice, HidHide hides a device from games, and Windows MIDI Services carries MIDI in and out.",
+        About_Tagline: "Modern fork of x360ce, rebuilt with SDL3, WPF, and .NET 10",
         About_Documentation: "Documentation",                    // 1433
         About_GitHub: "GitHub",                                  // 1434
         About_CheckForUpdates: "Check for Updates",              // 1435
@@ -56,6 +61,7 @@
         About_ShowFewerCredits: "Show Fewer Credits",            // 1442
         About_NoCreditMatch_Format: "No credit matches \u201C{0}\u201D.", // 1443
         About_License: "License",                                // 1468
+        About_LicenseText: "This software is licensed under CC BY-NC-SA 4.0 (Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International). Gamepad-Asset-Pack by AL2009man (MIT) supplies the 2D controller assets. GestureSign by TransposonY (GPL-2.0) was read as documentation for the AngularMarginRecognizer, and none of its code ships. Handheld Companion (CC BY-NC-SA 4.0) supplies the Xbox 360 and Steam Deck 3D models PadForge adapts. HelixToolkit, HidHide, HIDMaestro, Windows MIDI Services, and WPF UI are licensed under the MIT License. OpenXInput ships only an upstream trademark disclaimer and is redistributed as-is under the same terms. $Q Recognizer by Magrofuoco, Vatavu, Anthony, and Wobbrock (BSD 3-Clause) is the reference for the touchpad ShapeRecognizer, a C# re-derivation. SDL3 is licensed under the zlib License. x360ce (LGPL-3.0-or-later) is the original codebase PadForge was forked from. Zergatul.Obs.InputOverlay by Igor Budzhak (MIT) supplies the mouse artwork.",
         About_AurebeshFont: "Aurebesh font",                     // 5837
         About_Testimony: "An Invitation",                        // 1512
         About_TestimonyScripture: "\u201CAnd we talk of Christ, we rejoice in Christ, we preach of Christ, we prophesy of Christ, and we write according to our prophecies, that our children may know to what source they may look for a remission of their sins.\u201D", // 1513
@@ -171,7 +177,8 @@
             });
     }
 
-    // The app card (77-119): the name, a space and the version in one line
+    // The app card (77-119): PadForge's mark, 60 square (79-81), which says
+    // nothing the name beside it does not. The name, a space and the version in one line
     // 22 SemiBold that wraps, the version 14 Normal in the cold color with
     // tabular numerals, over the update line 13 in the tertiary color, ember
     // while an update waits, which wraps and announces its changes. The name
@@ -179,6 +186,10 @@
     // running its call on the Settings model the box sent last.
     function appCard(m) {
         var card = S.h("div", "card-border about-app");
+        var mark = S.h("img", "about-app-mark");
+        mark.src = "/resources/PadForge-icon.png";
+        mark.alt = "";
+        card.appendChild(mark);
         var text = S.h("div", "about-app-text");
         m.name = S.h("div", "about-app-name", W.Common_PadForge + " ");
         m.version = S.h("span", "about-app-version");
@@ -296,6 +307,17 @@
         return card;
     }
 
+    // Overview (143-156): the heading, what PadForge does 14 in the sub-row
+    // color, and the tagline, which credits x360ce, 13 in the tertiary
+    // color, each 10 under what stands over it.
+    function overview() {
+        var card = S.h("div", "card-border about-overview");
+        card.appendChild(S.h("h2", "about-section-title", W.About_Overview));
+        card.appendChild(S.h("p", "about-overview-body", W.About_Description));
+        card.appendChild(S.h("p", "about-tagline", W.About_Tagline));
+        return card;
+    }
+
     // The search field (Controls/SearchField.cs, Resources/Shell.xaml
     // 248-319): the magnifier 8 before an input with no chrome of its own,
     // and the placeholder under the input while it is empty. The input
@@ -383,21 +405,24 @@
         return row;
     }
 
-    // License (1784-1794): the heading over a line that links the notices,
-    // drawn as the invitation's link. Its words are the notices' own
-    // heading.
+    // License (1784-1794): the heading over PadForge's license text, and
+    // under it a line that links the notices, drawn as the invitation's
+    // link. The line is the box's own: PadForge's notices are a file beside
+    // its program, and the box's are a page. Its words are the notices' own
+    // heading, so it waits for them.
     function licenseCard() {
         var card = S.h("div", "card-border about-license");
-        card.hidden = true;
         card.appendChild(S.h("h2", "about-section-title", W.About_License));
+        card.appendChild(S.h("p", "about-license-body", W.About_LicenseText));
         var body = S.h("p", "about-license-body");
+        body.hidden = true;
         var link = S.h("a", "about-link");
         link.href = NOTICES;
         link.target = "_blank";
         link.rel = "noopener";
         body.appendChild(link);
         card.appendChild(body);
-        return { card: card, link: link };
+        return { card: card, line: body, link: link };
     }
 
     // Draws the notices into the cards that wait for them.
@@ -410,7 +435,7 @@
         });
         b.card.hidden = false;
         m.license.link.textContent = notices.title;
-        m.license.card.hidden = false;
+        m.license.line.hidden = false;
         apply(m);
     }
 
@@ -446,6 +471,7 @@
         column.appendChild(S.h("h1", "page-title", W.About_Title));
         column.appendChild(appCard(m));
         column.appendChild(invitation());
+        column.appendChild(overview());
         m.built = builtWith(m);
         column.appendChild(m.built.card);
         m.license = licenseCard();
