@@ -12,9 +12,12 @@
 //
 // With --set '{"screens":true}' two stand-ins are up for the run's whole
 // time: a G15 v2 on uhid (tools/linux-probe/uhid-persona.c, g15v2.persona,
-// "pulse 2 0x02", which holds the first key down half of each second) and a
-// G19 on the loopback controller (tools/linux-probe/g19-board.c, given
-// "key 08" and "key 00" half a second apart, its OK key). For each the run
+// "pulse 2 0x02 3", which holds the first key down for half a second and lets
+// it go for a second) and a G19 on the loopback controller
+// (tools/linux-probe/g19-board.c, given "key 08", then "key 00" half a second
+// later, and the next "key 08" a second after that, its OK key). A round of
+// one second fails on a busy computer: the page then hears of the keys about
+// once a second and meets each round at the same point. For each the run
 // checks:
 // - The row's line says what draws the screen, its button names the kind of
 //   screen, its keys carry PadForge's names, and the key the stand-in presses
