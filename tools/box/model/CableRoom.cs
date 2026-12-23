@@ -237,8 +237,10 @@ namespace BoxModel
         /// <summary>The controllers on the port, without the box's own keyboard
         /// and mouse, which leave for a controller (BoxGadget.Plug). With
         /// <paramref name="coming"/> also those that have a place on it and are
-        /// not there, as while their preset changes or their device is off. A
-        /// controller that is left out must not take that place.
+        /// not there, as while their preset changes. A controller that is left
+        /// out must not take that place. One whose device is off keeps its
+        /// place only as long as PadForge leaves its controller on the port:
+        /// a controller in use comes ahead of an empty place.
         ///
         /// A key names a place in the list, and a controller stays where it is
         /// when its slot moves past one whose device is off
@@ -250,7 +252,6 @@ namespace BoxModel
         {
             var on = PortDevice.OnPorts().Where(p => !p.Device.Yields).ToList();
             var seats = new List<Seat>();
-            var assigned = new UserSetting[1];
             var live = engine.GetVirtualControllers();
             var held = new BoxDeviceInfo[InputManager.MaxPads][];
             for (int slot = 0; slot < InputManager.MaxPads; slot++)
@@ -272,8 +273,7 @@ namespace BoxModel
                     on.RemoveAll(Its);
                 }
                 if (devices.Length == 0 && coming && SettingsManager.SlotEnabled[slot] && !engine.IsVirtualControllerCreateFailed(slot)
-                    && (type == VirtualControllerType.KeyboardMouse
-                        || SettingsManager.UserSettings?.FindByPadIndex(slot, assigned) > 0))
+                    && engine.CreatesNow(slot))
                     devices = Asks(engine, slot, type, preset);
                 if (devices.Length > 0) seats.Add(new Seat(slot, type, preset, devices));
             }

@@ -86,7 +86,7 @@ static class RoomCheck
     static void Check()
     {
         NoGipInAComposite();
-        var (_, pad) = Plug(First, "Room Pad");
+        var (one, pad) = Plug(First, "Room Pad");
         var (other, second) = Plug(Second, "Second Pad");
         if (pad == null || second == null) return;
 
@@ -248,6 +248,40 @@ static class RoomCheck
         Expect("the other comes once its pad is back", s_port.Says() == Ds4Ids && gone.CableNote == "", "[" + s_port.Says() + "] " + gone.CableNote);
         SDL.SDL_DetachVirtualJoystick(other);
         Off(gone);
+        Wait(20, () => s_port.Says() == "");
+
+        // The DualSense's pad is unplugged, and PadForge takes its controller
+        // away after a while. The one left out is in use and has the port
+        // then. Once the pad is back, one of the two has it and the other one
+        // its words.
+        int idle = s_core.ViewModel.Settings.HmInactivityDestroyTimeoutSeconds;
+        s_core.ViewModel.Settings.HmInactivityDestroyTimeoutSeconds = 5;
+        On(loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+        (other, second) = Plug(Second, "Second Pad");
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        On(gone);
+        Wait(20, () => gone.CableNote != "");
+        bool waits = s_port.Says() == LoudIds && gone.CableNote == Told(loud, "DualSense (PS5)");
+        SDL.SDL_DetachVirtualJoystick(one);
+        s_core.Pump(TimeSpan.FromSeconds(3));
+        Expect("one whose pad has just left keeps the port", waits && s_port.Says() == LoudIds && gone.CableNote != "",
+            waits + " [" + s_port.Says() + "] " + gone.CableNote);
+        Wait(20, () => s_port.Says() == Ds4Ids);
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        Expect("and gives it to the one in use after a while", s_port.Says() == Ds4Ids && gone.CableNote == "",
+            "[" + s_port.Says() + "] " + gone.CableNote);
+        (one, pad) = Plug(First, "Room Pad");
+        Wait(20, () => loud.CableNote + gone.CableNote != "");
+        s_core.Pump(TimeSpan.FromSeconds(3));
+        Expect("and one of the two is told so when the pad is back",
+            s_port.Says() == Ds4Ids && gone.CableNote == "" && loud.CableNote.StartsWith(CannotShare)
+            || s_port.Says() == LoudIds && loud.CableNote == "" && gone.CableNote.StartsWith(CannotShare),
+            "[" + s_port.Says() + "] [" + loud.CableNote + "] [" + gone.CableNote + "]");
+        s_core.ViewModel.Settings.HmInactivityDestroyTimeoutSeconds = idle;
+        SDL.SDL_DetachVirtualJoystick(other);
+        Off(gone);
+        Off(loud);
         Wait(20, () => s_port.Says() == "");
 
         // The one left out takes the controller of another in a move.
