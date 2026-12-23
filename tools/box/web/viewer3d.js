@@ -2645,6 +2645,7 @@
             var corner = cornerTools && cornerTools.offsetHeight > 0 ? 8 + cornerTools.offsetHeight : 0;
             legendLayoutColumn(left, true, w, hgt, corner);
             legendLayoutColumn(right, false, w, hgt, corner);
+            legendNeeds(lg.layer, Math.max(left.length, right.length), corner);
         }
 
         // UpdateAnnotationChipLights and LightChip (883-903).
@@ -4105,6 +4106,20 @@
         }
     }
 
+    // The height at which the longer column clears the corners' buttons and
+    // the picture's foot. PadForge's window lets a column run past a low
+    // picture's top, which a phone's picture is with a control picked, so
+    // the page gives the picture this much (pad-mappings.js, sizePicture).
+    // The gap is one over the least, so that a height a little short of it
+    // still counts as enough (legendTops). Its layer keeps the number and
+    // says when it changes.
+    function legendNeeds(layer, count, corner) {
+        var need = count ? Math.ceil(Math.max(LEGEND.edgeMargin, corner + LEGEND.gap) + count * LEGEND.chipHeight + (count - 1) * (LEGEND.leastGap + 1) + LEGEND.edgeMargin) : 0;
+        if (layer.boxNeeds === need) return;
+        layer.boxNeeds = need;
+        layer.dispatchEvent(new CustomEvent("legendneeds", { bubbles: true }));
+    }
+
     // Cross (121-128).
     function legendCross(p1, p2, q1, q2) {
         function side(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
@@ -4362,7 +4377,7 @@
         pictureRoom: pictureRoom, drawWidth: DRAW_W, drawHeight: DRAW_H,
         assetFolders: assetFolders, hasExtraControls: hasExtraControls, modelAppearanceIn: modelAppearanceIn,
         colorways: appearanceList, colorwayKey: colorwayKey,
-        legend: { chipHeight: LEGEND.chipHeight, edgeMargin: LEGEND.edgeMargin, tops: legendTops, order: legendOrder, layoutColumn: legendLayoutColumn },
+        legend: { chipHeight: LEGEND.chipHeight, edgeMargin: LEGEND.edgeMargin, tops: legendTops, order: legendOrder, layoutColumn: legendLayoutColumn, needs: legendNeeds },
         tag: { steps: TAG.steps, analogLevel: tagAnalogLevel, stepOf: tagStepOf, paint: tagPaint },
         annotationWires: annotationWires, annotationDetail: annotationDetail,
         buttonRoles: ROLES.slice(),

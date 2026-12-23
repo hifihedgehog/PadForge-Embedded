@@ -67,17 +67,17 @@ static class SetUpCheck
         all.Add(("code", flow.Page(Facts(), 1000)));
         var typed = new Typist("", secret: true, 64);
         ScreenPage Keys(string title, string line) => new(title, ScreenGround.Full, title) { Line = line, Keys = typed.Keys.Look(), Hints = ScreenKeys.Hints, Live = true };
-        all.Add(("keys", Keys("Attic", "Password")));
+        all.Add(("keys", Keys("Attic", ScreenWords.Of("RemoteLink_PasswordLabel"))));
         foreach (char c in "correct horse") typed.Type(c.ToString());
-        all.Add(("keys-hidden", Keys("Attic", "A Wi-Fi password has 8 to 63 characters.")));
+        all.Add(("keys-hidden", Keys("Attic", ScreenWords.Of("Box_SetUp_PasswordLength"))));
         typed.Press(KeyboardControlAction.ShiftNextKey);
         typed.Press(KeyboardControlAction.ShiftNextKey);
         typed.On(OskSpecial.Function);
         foreach (char c in " battery staple and a line that is longer") typed.Type(c.ToString());
-        all.Add(("keys-shown", Keys("A name of thirty-two letters, all", "Password") with { Labels = OskFamily.PlayStation }));
+        all.Add(("keys-shown", Keys("A name of thirty-two letters, all", ScreenWords.Of("RemoteLink_PasswordLabel")) with { Labels = OskFamily.PlayStation }));
         typed.Press(KeyboardControlAction.ShiftNextKey);
         typed.Press(KeyboardControlAction.SymbolsPage);
-        all.Add(("keys-symbols", Keys("Attic", "Password") with { Labels = OskFamily.Nintendo, Live = false, Hints = ScreenFlow.TakeThem }));
+        all.Add(("keys-symbols", Keys("Attic", ScreenWords.Own("Wifi_PasswordLine")) with { Labels = OskFamily.Nintendo, Live = false, Hints = ScreenFlow.TakeThem }));
         all.AddRange(NetworkSamples());
         return all;
     }

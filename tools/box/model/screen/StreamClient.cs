@@ -111,6 +111,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     {
         (_host, _settings, _log) = (host, settings, log);
         _parts = host.NewParts(settings, Wake);
+        PadForge.Resources.Strings.Strings.CultureChanged += Wake;
         _flow = new ScreenFlow(this, _parts);
         _touch = new ScreenTouch(_flow);
         _thread = new Thread(Run) { IsBackground = true, Name = "box display" };
@@ -253,6 +254,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _speaker.Play(sounds ? _play : null, sounds ? _on : null);
         if (_on == null)
         {
+            _pads.Type(null);
             Touch();
             return _holds ? HoldMs : _play == null && !_changes && !_settings.Tries ? Timeout.Infinite : LookMs;
         }
@@ -309,6 +311,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _settings.Drop();
         _holds = _changes = false;
         _pads.LetGo();
+        _pads.Type(null);
         lock (_gate) _screen = null;
         screen.Dispose();
         NoPainter();
@@ -462,7 +465,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     {
         Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
         Address = _host.Address, Code = _code, Holds = _holds, Touched = _touch.OnRow, Fingers = MenuClock.NowMs - _feltAt < UsedMs, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
-        Play = _play == null ? null : new ScreenPlay(_pc, _name)
+        Play = _play == null ? null : new ScreenPlay(_pc, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"))
         {
             State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
         },
@@ -476,7 +479,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (_screen == null) Open();
         if (!_picks.TryGetValue(pc, out var picks)) _picks[pc] = picks = new ScreenPicks(_settings.Kept.ViewOf(pc));
         long now = MenuClock.NowMs;
-        (_pc, _picked, _name) = (pc, picks, _host.Paired.FirstOrDefault(p => p.Fingerprint.Equals(pc, StringComparison.OrdinalIgnoreCase)).Name ?? "The PC");
+        (_pc, _picked, _name) = (pc, picks, _host.Paired.FirstOrDefault(p => p.Fingerprint.Equals(pc, StringComparison.OrdinalIgnoreCase)).Name ?? "");
         (_state, _hasShown, _held, _until, _monitors) = (LinkWatchState.Unlinked, false, false, 0, []);
         // It tells this request from the one before (ScreenPlay.AskedAt).
         _askedAt = Math.Max(now, _askedAt + 1);

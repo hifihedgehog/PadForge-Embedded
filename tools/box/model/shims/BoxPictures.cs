@@ -17,7 +17,7 @@
 // - WPF keeps a file's own pixel format, Bgr24 for a JPEG for one, and the
 //   box gives Bgra32 for every file. PadForge converts each picture to
 //   Bgra32 or Pbgra32 before it reads a pixel, so its results do not change.
-// - An ICO, a TIFF or an HD Photo, which WIC decodes, gives no frame here.
+// - An HD Photo, which WIC decodes, gives no frame here.
 // - A color profile in the file is converted to sRGB, as WPF converts it.
 //   Skia's converter differs from Windows' by a mean under 1 on a Display P3
 //   picture. A PNG's gAMA and cHRM are not applied, as in WPF.

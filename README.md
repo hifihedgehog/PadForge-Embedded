@@ -48,7 +48,7 @@ Without a network, the Pi opens a Wi-Fi network of its own, named `PadForge-Setu
 2. Pick your own Wi-Fi network and type its password.
 3. The page shows the Pi's address and its access code. Put the phone back on your own network and open the address.
 
-The setup network stays open for as long as the Pi has no network. While no phone is on it, it drops out briefly every three minutes, when the Pi looks for a network it knows.
+The setup network stays open for as long as the Pi has no network. While no phone is on it, it drops out briefly every three minutes, when the Pi looks for a network it knows. A Pi that knows one also looks with a phone on it, every 15 minutes.
 
 The setup network has no password, so someone nearby could read what you type on it, or set the Pi up before you do. Give Imager your Wi-Fi in step 3 above if that worries you.
 
@@ -91,12 +91,12 @@ Two DualSense and two Switch Pro Controllers have each worked together on Window
 
 ## Your PC's screen
 
-[Link the PC and the Pi](https://padforge.org/docs/embedded/with-padforge-on-a-pc/#remote-link) over Remote Link, and turn on **Enable Remote Play** in PadForge 7 on the PC. PadForge there makes an Xbox 360 controller for each of the Pi's controllers. Then pick where you watch:
+[Link the PC and the Pi](https://padforge.org/docs/embedded/with-padforge-on-a-pc/#remote-link) over Remote Link, and turn on **Enable Remote Play** in PadForge 7 on the PC. Then pick where you watch:
 
 - On a display at the Pi's HDMI port, pick the PC with a controller. Hold **View** and **Menu** for a second to change the quality, the sound or the pointer, or to stop.
 - In a browser, open **Extras** and then **Remote Play** on the Pi's page, and press **Watch**. It has a pad for a touchscreen too.
 
-The first time, somebody at the PC has to press **Allow**.
+The first time, somebody at the PC has to press **Allow**. PadForge there then makes an Xbox 360 controller for each of the Pi's controllers by itself, unless a computer or a console has them over the Pi's USB cable.
 
 On its own display the Pi draws PadForge's overlays, crosshairs, magnifier and Screen Overlays over that picture, and the Touch Controller and the Touchpad Overlay on a touch screen. Each has its page under **Extras**. On the screen of the computer at the cable, and in a browser, the Pi draws none of them.
 
@@ -124,7 +124,7 @@ Something not working? Tell us from January 11, 2027, when issues open here.
 
 ## Updates
 
-The page checks this repository's releases and offers a new version in Settings, on the card's system and on one of your own alike. Your settings, profiles and access code stay. An update needs the internet, since the installer also asks Debian's and Raspberry Pi's package servers. Settings can also follow the development builds, which come from the branch `v7-dev`.
+The page checks this repository's releases and offers a new version in Settings, on the card's system and on one of your own alike. Your settings, profiles and access code stay, and a page that is open loads itself again. An update needs the internet, since the installer also asks Debian's and Raspberry Pi's package servers. Settings can also follow the development builds, which come from the branch `v7-dev`.
 
 ## Raspberry Pi OS or Debian
 

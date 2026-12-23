@@ -57,9 +57,9 @@
         Workshop_BackToSearch: "Search Games", // 4980
         Workshop_EmptyTitle: "No Configs for This Game Yet", // 4991
         Workshop_ErrorTitle: "Steam Is Unreachable", // 4993
-        Workshop_ErrorBody: "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep working: they live on this device.", // 4994, in the box's words
+        Workshop_ErrorBody: "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep working: they live on this PC.", // 4994
         Workshop_Retry: "Retry", // 4995
-        Workshop_LegacyBody: "Steam lists no file to download for this config.", // 4996, in the box's words
+        Workshop_LegacyBody: "Steam lists no file to download for this config, and no copy of it is in your Steam folder. Subscribe to it in Steam, and PadForge reads it from there.", // 4996
         Workshop_LegacyOpenButton: "Open in Steam Workshop", // 4997
         Workshop_LegacyTag: "Legacy", // 4998
         Workshop_ManifestIdle: "Pick a config to see what comes across.", // 5056

@@ -60,8 +60,7 @@
         Review_CopySummary: "Copy Summary",            // 1404
         Review_Save: "Save\u2026",                     // 1406
         Review_SaveAndPost: "Save and Post",           // 1407
-        Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge"
-            + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408, which the box words its own way
+        Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge\u2019s page where reports go. Paste the summary there and drop the file on it.", // 1408, which the box words its own way
         ControllerType_Xbox: "Xbox",                   // 130-136
         ControllerType_PlayStation: "PlayStation",
         ControllerType_Nintendo: "Nintendo",
@@ -108,7 +107,7 @@
         About_Title: "About",                          // 1429
         Devices_Title: "Devices",                      // 1754
         Profiles_Title: "Profiles",                    // 3559
-        Dashboard_PollingHz_Format: "{0} Hz",          // 3665, "{0:F0} Hz"
+        Dashboard_PollingHz_Format: "{0:F0} Hz",       // 3665
         Dashboard_PollingDash: "\u2013",               // 3666
         Key_Enter: "Enter",                            // 3904
         Key_Escape: "Esc",                             // 3910

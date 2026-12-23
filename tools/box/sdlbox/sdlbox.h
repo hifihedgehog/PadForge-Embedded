@@ -172,11 +172,13 @@ void djirc_start(void);
 void djirc_look(void);
 void djirc_stop(void);
 /* The serial controllers' (serial.c), which gives SDL its joysticks itself.
-   The caller of serial_path holds SDL's joystick lock. */
+   The caller of the last two holds SDL's joystick lock. serial_opened gives a
+   joystick that was just opened what its protocol learned of the device. */
 void serial_start(void);
 void serial_look(void);
 void serial_stop(void);
 const char *serial_path(SDL_JoystickID id);
+void serial_opened(SDL_Joystick *joystick);
 /* Konami's P3IO and P4IO (konami.c). */
 void konami_start(void);
 void konami_look(void);
