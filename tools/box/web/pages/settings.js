@@ -1749,28 +1749,7 @@
     // -- The Hardware group (1114-1309) --
 
     function hardwareGroup(m) {
-        var cards = [hardwareCard(m)];
-        if (m.vm.BoxDisplay) cards.push(displayCard(m, m.vm.BoxDisplay));
-        return cards;
-    }
-
-    // Whether PadForge shows on a display connected to the box, the box's own
-    // setting (model/screen/ScreenSwitch.cs), whose words come with it. Built
-    // as the keyboard layout's card above: a title, and one item with the
-    // label, the switch, the reset, which goes back to the box's own choice,
-    // and the line of help under the row.
-    function displayCard(m, pick) {
-        var label = str(pick.Label), help = str(pick.Description);
-        var c = titleCard(label, help);
-        var item = settingItem();
-        var r = row(m, label);
-        r.add(m.kit.switchCheck(m.src, pick, "On", label, help), m.kit.settingReset(m.src, pick, "ResetSetting_Click", label));
-        item.appendChild(r);
-        var under = S.h("div", "st-pick");
-        under.appendChild(S.h("div", "st-pick-note", help));
-        item.appendChild(under);
-        c.appendChild(item);
-        return c;
+        return [hardwareCard(m)];
     }
 
     // Hardware Support (1120-1308): its title and Reset All, which runs

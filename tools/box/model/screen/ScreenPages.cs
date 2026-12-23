@@ -74,7 +74,7 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
     /// <summary>A short code that somebody compares with another screen. It
     /// stands in large letters in the mark's place, and the display does not go
     /// black while it is up.</summary>
-    internal string Code { get; init; } = "";
+    internal string PairCode { get; init; } = "";
     internal ScreenFrame Frame { get; init; }
     internal IReadOnlyList<ScreenHint> Hints { get; init; } = [];
     internal OskFamily Labels { get; init; }
@@ -89,7 +89,7 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
     public bool Equals(ScreenPage other)
         => other is not null && Id == other.Id && Ground == other.Ground && Title == other.Title && Line == other.Line && Busy == other.Busy
             && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Labels == other.Labels
-            && Code == other.Code && Frame == other.Frame
+            && PairCode == other.PairCode && Frame == other.Frame
             && Rows.SequenceEqual(other.Rows) && Hints.SequenceEqual(other.Hints);
 
     public override int GetHashCode() => HashCode.Combine(Id, Title, Line, Picked, Rows.Count);

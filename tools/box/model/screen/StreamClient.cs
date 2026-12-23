@@ -80,7 +80,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenRect _shown;
     bool _owed; // the drawing did not get through
     long _goneAt;
-    bool _uses, _tells; // the box uses a display, and somebody waits to hear so
+    bool _uses; // the box uses a display
     ScreenWish _wished; // what the display was asked for last
     bool _changes; // the box turns it off and on again itself
     long _changedAt;
@@ -125,25 +125,17 @@ sealed class StreamClient : IScreenOrders, IDisposable
         Wake();
     }
 
-    /// <summary>Whether the box uses a display. Any thread may ask.</summary>
-    internal bool Uses => _settings.On;
-
-    /// <summary>Has the box use a display, or none, or with null what it takes by
-    /// itself (ScreenKept.On). Any thread may call it.</summary>
-    internal void Use(bool? on)
+    /// <summary>Whether the box uses a display. Any thread may ask, and set
+    /// it.</summary>
+    internal bool Uses
     {
-        _asked.Enqueue(() =>
+        get => _settings.On;
+        set
         {
-            _settings.Keep(_settings.Kept with { On = on });
-            _tells = true;
-        });
-        Wake();
+            _asked.Enqueue(() => _settings.Keep(_settings.Kept with { On = value }));
+            Wake();
+        }
     }
-
-    /// <summary><see cref="Uses"/> may be another one, or what
-    /// <see cref="Use"/> asked for is done. On the display's thread, so a handler
-    /// returns at once.</summary>
-    internal event Action Used;
 
     /// <summary>The page that is up, or null while there is none, as when a
     /// PC's picture has the display to itself. Any thread may ask.</summary>
@@ -203,11 +195,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         // A PC can be asked for its screen while the settings say no, so the
         // change counts here and not the setting.
         if (_uses && !_settings.On) Shut();
-        if (_uses != _settings.On || _tells)
-        {
-            (_uses, _tells) = (_settings.On, false);
-            Used?.Invoke();
-        }
+        _uses = _settings.On;
         if (_screen == null)
         {
             if (!_uses) return Timeout.Infinite;
@@ -225,7 +213,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (calls && !_called) _light.Light(now);
         _called = calls;
         // What was asked for ends when nobody is there to see it.
-        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds, Plays || _page is { Code.Length: > 0 }, now)) End();
+        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds, Plays || _page is { PairCode.Length: > 0 }, now)) End();
         _holds = _owner.Decide(Place());
         if (_holds) _pads.Hold();
         else _pads.LetGo();

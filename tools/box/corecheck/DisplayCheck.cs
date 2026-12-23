@@ -639,7 +639,7 @@ static class DisplayCheck
         [
             Page() with { Id = "other" }, Page() with { Ground = ScreenGround.Veil }, Page() with { Title = "other" }, Page() with { Line = "other" }, Page() with { Busy = true },
             Page() with { Rows = [] }, Page() with { Picked = "" }, Page() with { Live = true }, Page() with { Note = "other" }, Page() with { Address = "other" },
-            Page() with { Hints = [new(OskInput.East, "Play")] }, Page() with { Labels = OskFamily.PlayStation }, Page() with { Code = "123 456" }, Page() with { Frame = ScreenFrame.TopLeft },
+            Page() with { Hints = [new(OskInput.East, "Play")] }, Page() with { Labels = OskFamily.PlayStation }, Page() with { PairCode = "123 456" }, Page() with { Frame = ScreenFrame.TopLeft },
             Page() with { Rows = [row with { Id = "other" }] }, Page() with { Rows = [row with { Text = "other" }] }, Page() with { Rows = [row with { Kind = ScreenRowKind.Switch }] },
             Page() with { Rows = [row with { Value = "other" }] }, Page() with { Rows = [row with { On = true }] }, Page() with { Rows = [row with { Off = true }] },
             Page() with { Rows = [row with { Less = true }] }, Page() with { Rows = [row with { More = true }] },

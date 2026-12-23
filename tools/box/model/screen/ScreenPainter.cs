@@ -377,7 +377,7 @@ internal sealed class ScreenPainter : IDisposable
         double others = mark + U(18) + title + line + (page.Rows.Count > 0 ? U(30) : 0);
         var (fit, rows) = Room(page.Rows.Count, bottom - edge - others, U(63), U(10));
         // A long list needs the mark's place.
-        bool marked = fit == page.Rows.Count || page.Code.Length > 0 || page.Busy;
+        bool marked = fit == page.Rows.Count || page.PairCode.Length > 0 || page.Busy;
         if (!marked)
         {
             others -= mark + U(18);
@@ -386,7 +386,7 @@ internal sealed class ScreenPainter : IDisposable
         double y = Math.Max(edge, (edge + bottom - others - rows) / 2);
 
         var ring = Around((_width - mark) / 2, y, mark, mark);
-        if (page.Code.Length > 0) Code(page.Code, y, mark);
+        if (page.PairCode.Length > 0) PairCode(page.PairCode, y, mark);
         else if (page.Busy)
         {
             _ring = _pieces.Count;
@@ -398,7 +398,7 @@ internal sealed class ScreenPainter : IDisposable
             Add(ring, ("ring", color), c => Circle(c, ring, color));
         }
         // Its corners stay off the ring.
-        if (marked && page.Code.Length == 0) Icon((_width - mark * 0.62) / 2, y + mark * 0.19, mark * 0.62);
+        if (marked && page.PairCode.Length == 0) Icon((_width - mark * 0.62) / 2, y + mark * 0.19, mark * 0.62);
         if (marked) y += mark + U(18);
         y += Text(page.Title, U(33), _look.Text, x, y, width, 2, bold: true, centered: true);
         if (line > 0) Text(page.Line, U(21), _look.Quiet, x, y + U(8), width, 5, centered: true);
@@ -407,7 +407,7 @@ internal sealed class ScreenPainter : IDisposable
 
     /// <summary>A code in a box of its own, as PadForge's dialogs show
     /// one.</summary>
-    private void Code(string code, double y, double height)
+    private void PairCode(string code, double y, double height)
     {
         var look = _look;
         var text = Lay(code, U(62), look.Text, _width, bold: true);

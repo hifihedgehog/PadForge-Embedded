@@ -439,7 +439,7 @@ static class ScreenLinkCheck
         Is("a yes waits", Until(() => box.Client.Page?.Id == "waits"));
         ScreenSetupCheck.Later(ScreenLight.HeldMs);
         Thread.Sleep(250);
-        Is("and the code stays on the display", box.Client.Page?.Code ?? "", "123 456");
+        Is("and the code stays on the display", box.Client.Page?.PairCode ?? "", "123 456");
         link.Reply.SetResult(true);
         Is("until both are linked", Until(() => box.Client.Page?.Title == "PadForge"));
 

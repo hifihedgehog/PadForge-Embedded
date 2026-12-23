@@ -84,10 +84,6 @@ public sealed partial class PageRoot
         // whose pick the page sets as Settings.ComputerKeyboard.Layout. No
         // arg.
         Add(gw, typeof(KeyboardLayoutPick), "ResetSetting_Click", (o, _, _) => ((KeyboardLayoutPick)o).Reset());
-        // The same for the switch of the box's own display
-        // (screen/ScreenSwitch.cs), which the page sets as
-        // Settings.BoxDisplay.On. No arg.
-        Add(gw, typeof(DisplaySwitch), "ResetSetting_Click", (o, _, _) => ((DisplaySwitch)o).Reset());
         // New Theme (SettingsPage.xaml 397-399): NewTheme_Click
         // (SettingsPage.xaml.cs 266) opens the builder on the look in force
         // (ThemeGallery.xaml.cs 332), as Settings.ThemeBuilderDialog

@@ -192,7 +192,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
             Up.Waits => new ScreenPage("waits", ScreenGround.Full, "Waiting for " + Name)
             {
                 // Whoever has said yes here goes there now and compares.
-                Code = _question.Code, Line = "Press Pair there too, when it shows the same code.", Rows = [new(Back, "Cancel")], Hints = s_cancel,
+                PairCode = _question.Code, Line = "Press Pair there too, when it shows the same code.", Rows = [new(Back, "Cancel")], Hints = s_cancel,
             },
             Up.Over => new ScreenPage("over", ScreenGround.Full, _over.Title) { Line = _over.Line, Rows = _peer == null ? [new(Back, "Back")] : [new(Again, "Try Again"), new(Back, "Back")], Hints = s_list },
             _ => null,
@@ -238,7 +238,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
         var q = _question;
         return new ScreenPage("question " + q.Number, ScreenGround.Full, ScreenWords.Of("RemoteLink_PairTitle"))
         {
-            Code = q.Code,
+            PairCode = q.Code,
             Line = $"{ScreenWords.Of("RemoteLink_PairPrompt")} {ScreenWords.Of("RemoteLink_Identity")}: {q.Identity}. {ScreenWords.Of("RemoteLink_ConsentWarning")}",
             Rows =
             [

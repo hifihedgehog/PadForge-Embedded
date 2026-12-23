@@ -75,7 +75,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
             Up.Off => new ScreenPage("unused", ScreenGround.Full, "Turn This Display Off?")
             {
                 Line = "This device then shows nothing on a display, and a desktop or another program can use it. "
-                    + "To turn it on again, open PadForge in a browser and turn on Use a Display under Settings.",
+                    + "To turn it on again, open PadForge in a browser and turn on Use a Display under Extras, Remote Play.",
                 Rows = [new(No, "Cancel"), new(Yes, "Turn Off")], Hints = [new(OskInput.South, "Select"), new(OskInput.East, "Cancel")],
             },
             _ => null,

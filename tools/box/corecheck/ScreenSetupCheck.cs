@@ -38,7 +38,7 @@ static class ScreenSetupCheck
 
     static void Comes(string what, Func<bool> so) => Comes(what, () => so() ? "so" : "not so", "so");
 
-    internal static string Shows(ScreenPage p) => p == null ? "no page" : p.Title + (p.Line.Length == 0 ? "" : " / " + p.Line) + (p.Code.Length == 0 ? "" : " [" + p.Code + "]")
+    internal static string Shows(ScreenPage p) => p == null ? "no page" : p.Title + (p.Line.Length == 0 ? "" : " / " + p.Line) + (p.PairCode.Length == 0 ? "" : " [" + p.PairCode + "]")
         + (p.Rows.Count == 0 ? "" : " (" + string.Join(", ", p.Rows.Select(r => (r.Id == p.Picked ? ">" : "") + r.Text
             + (r.Kind == ScreenRowKind.Switch ? (r.On ? " on" : " off") : r.Value.Length > 0 ? " = " + r.Value : ""))) + ")");
 
@@ -186,7 +186,7 @@ static class ScreenSetupCheck
 
         room.Open(3);
         Is("turning the display off is asked first", room.Shows, "Turn This Display Off? / This device then shows nothing on a display, and a desktop or another program can use it. "
-            + "To turn it on again, open PadForge in a browser and turn on Use a Display under Settings. (>Cancel, Turn Off)");
+            + "To turn it on again, open PadForge in a browser and turn on Use a Display under Extras, Remote Play. (>Cancel, Turn Off)");
         room.Press(PadKey.Accept);
         Is("and Cancel is what stands first", room.Settings.On);
         room.Press(PadKey.Accept, PadKey.Down, PadKey.Accept);
@@ -576,17 +576,12 @@ static class ScreenSetupCheck
         box.Press(PadKey.Down, PadKey.Accept, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Accept, PadKey.Down, PadKey.Accept);
         var first = box.Screen;
         Comes("the display is turned off for good", () => first.Closed && !box.Pads.Held && box.Client.Page == null && !box.Client.Uses);
-        box.Client.Use(true);
+        box.Client.Uses = true;
         Comes("a browser turns it on again", () => box.Client.Uses && box.Opened == 2 && box.Client.Page?.Title == "PadForge" && box.Pads.Held);
-        int told = 0;
-        box.Client.Used += () => Interlocked.Increment(ref told);
-        box.Client.Use(false);
+        box.Client.Uses = false;
         Comes("and off", () => box.Screen.Closed && !box.Pads.Held);
-        Comes("and hears when it is done", () => Volatile.Read(ref told) == 1);
-        box.Client.Use(null);
-        Comes("the box's own choice is a display", () => box.Opened == 3 && box.Client.Page != null && box.Settings.Kept.On == null);
-        box.Client.Use(null);
-        Comes("a page that asks for what is there hears so too", () => Volatile.Read(ref told) == 3);
+        box.Client.Uses = true;
+        Comes("as often as it likes", () => box.Opened == 3 && box.Client.Page != null);
     }
 
     // ----- for the drawing -------------------------------------------------
