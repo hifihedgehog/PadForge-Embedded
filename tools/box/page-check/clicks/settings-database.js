@@ -51,6 +51,7 @@
         ok: "OK", // 67
         appearance: "Appearance", // 1096
         language: "Language", // 1425
+        accessCode: "Access Code", // 1047, the box's own card
         updates: "Updates", // 1176
         database: "Controller Database", // 1187
         updateNow: "Update Now", // 1189
@@ -185,7 +186,7 @@
         B.step("the row");
         var general = qa(".st-groups > section.st-group")[0];
         var titles = qa(".st-card", general).map(function (c) { return c.getAttribute("data-card"); });
-        if (JSON.stringify(titles) !== JSON.stringify([W.language, W.appearance, W.updates])) throw new Error("General holds the cards " + plain(JSON.stringify(titles)));
+        if (JSON.stringify(titles) !== JSON.stringify([W.language, W.accessCode, W.appearance, W.updates])) throw new Error("General holds the cards " + plain(JSON.stringify(titles)));
         var it = item(), row = it && q(".setting-row", it);
         var label = row && q(".st-label", row);
         if (!label || label.textContent !== W.database) throw new Error("the row's label reads " + plain(label && label.textContent));
@@ -210,7 +211,7 @@
                 : drawn !== 0 || items.length !== 1 || qa("button", card()).some(function (b) { return /^(Check Now|Install and Restart|Release Notes)$/.test(b.textContent); }))
             throw new Error("the card holds " + items.length + " items, " + drawn + " of them the update status, with the box's update address "
                 + (address ? "set" : "unset"));
-        out.notes.push("General holds Language, Appearance and Updates, " + (address ? "with the update rows the box's update address calls for"
+        out.notes.push("General holds Language, Access Code, Appearance and Updates, " + (address ? "with the update rows the box's update address calls for"
             : "with no update row, the box having no update address") + ". The row reads " + plain(W.database) + " with " + plain(update.textContent)
             + (update.disabled ? " disabled" : " enabled") + ", the report " + (s.ControllerDatabaseStatus ? "shown" : "empty")
             + " and the line under it " + (s.ControllerDatabaseResult ? "shown" : "empty") + ", as the box holds them");
