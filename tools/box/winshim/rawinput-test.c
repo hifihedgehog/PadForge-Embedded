@@ -1081,6 +1081,127 @@ static long since_ms(const struct timespec *t0)
     return (t.tv_sec - t0->tv_sec) * 1000L + (t.tv_nsec - t0->tv_nsec) / 1000000L;
 }
 
+/* ---- The list for the program itself (winshim_input_listen) ---- */
+
+struct box_input
+{
+    uint16_t step, flags, code, scan;
+    int32_t x, y;
+};
+void winshim_input_listen(int);
+int winshim_input_read(struct box_input *, int);
+
+static pthread_mutex_t list_lock = PTHREAD_MUTEX_INITIALIZER;
+static char list_text[8192];
+
+/* Each entry is one word: K is a key with its flags, virtual key and scan
+   code, B a button, M motion, P a place, W a wheel, D the devices and L that
+   something was missed. */
+static void *list_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        struct box_input all[16];
+        int n = winshim_input_read(all, 16);
+        pthread_mutex_lock(&list_lock);
+        for (int i = 0; i < n; i++) {
+            const struct box_input *e = &all[i];
+            size_t at = strlen(list_text);
+            char *to = list_text + at;
+            size_t room = sizeof list_text - at;
+            if (e->step == 1)
+                snprintf(to, room, "K%d:%x:%x ", e->flags, e->code, e->scan);
+            else if (e->step == 2)
+                snprintf(to, room, "B%d:%d ", e->flags, e->code);
+            else if (e->step == 6)
+                snprintf(to, room, "D ");
+            else if (e->step == 7)
+                snprintf(to, room, "L ");
+            else
+                snprintf(to, room, "%c%d,%d ", e->step == 3 ? 'M' : e->step == 4 ? 'P' : 'W', e->x, e->y);
+        }
+        pthread_mutex_unlock(&list_lock);
+    }
+    return NULL;
+}
+
+/* What the list said since the last call, some time after it last said
+   anything. */
+static void expect_list(const char *what, const char *want)
+{
+    sleep_ms(150);
+    pthread_mutex_lock(&list_lock);
+    int same = !strcmp(list_text, want);
+    if (!same)
+        printf("  the list said \"%s\", and \"%s\" is wanted\n", list_text, want);
+    list_text[0] = 0;
+    pthread_mutex_unlock(&list_lock);
+    check(same, what, same, 1);
+}
+
+/* While the hooks above hold back S and the right button and have the devices
+   grabbed. */
+static void the_list(int keyboard, int mouse)
+{
+    pthread_t thread;
+    pthread_create(&thread, NULL, list_main, NULL);
+    pthread_detach(thread);
+    key(keyboard, KEY_A, 1);
+    key(keyboard, KEY_A, 0);
+    expect_list("the list says nothing before somebody listens", "");
+    winshim_input_listen(1);
+    expect_list("it begins with the devices", "L D ");
+    for (int i = 0; i < 3; i++) {
+        key(keyboard, KEY_A, 1);
+        key(keyboard, KEY_A, 0);
+    }
+    expect_list("three quick taps", "K1:41:1e K0:41:1e K1:41:1e K0:41:1e K1:41:1e K0:41:1e ");
+    key(keyboard, KEY_S, 1);
+    key(keyboard, KEY_S, 0);
+    expect_list("a key the hook holds back", "K1:53:1f K0:53:1f ");
+    key(keyboard, KEY_RIGHTCTRL, 1);
+    key(keyboard, KEY_RIGHTCTRL, 2);
+    key(keyboard, KEY_PAUSE, 1);
+    key(keyboard, KEY_PAUSE, 0);
+    key(keyboard, KEY_RIGHTCTRL, 0);
+    expect_list("the flags of a scan code, and a repeat", "K1:a3:11d K3:a3:11d K1:13:21d K0:13:21d K0:a3:11d ");
+    emit(mouse, EV_KEY, BTN_RIGHT, 1);
+    emit(mouse, EV_REL, REL_X, 7);
+    emit(mouse, EV_REL, REL_Y, -3);
+    emit(mouse, EV_REL, REL_WHEEL, -1);
+    syn(mouse);
+    key(mouse, BTN_RIGHT, 0);
+    expect_list("a frame is motion, then buttons, then the wheel", "M7,-3 B1:3 W0,-120 B0:3 ");
+    for (int i = 0; i < 5; i++) {
+        key(mouse, BTN_SIDE, 1);
+        key(mouse, BTN_SIDE, 0);
+        emit(mouse, EV_REL, REL_HWHEEL, 1);
+        syn(mouse);
+    }
+    expect_list("no click and no step is missed", "B1:4 B0:4 W120,0 B1:4 B0:4 W120,0 B1:4 B0:4 W120,0 B1:4 B0:4 W120,0 "
+                                                 "B1:4 B0:4 W120,0 ");
+    int fd = make_device("shimtest second hook mouse", ABSOLUTE);
+    expect_list("a device comes", "D ");
+    emit(fd, EV_ABS, ABS_X, 32767);
+    emit(fd, EV_ABS, ABS_Y, 16384);
+    emit(fd, EV_KEY, BTN_LEFT, 1);
+    syn(fd);
+    expect_list("a pointer that says places", "P65535,32768 B1:1 ");
+    destroy_device(fd);
+    expect_list("a device that goes lets go of what it holds", "B0:1 D ");
+    key(keyboard, KEY_A, 1);
+    expect_list("a key is down", "K1:41:1e ");
+    winshim_input_listen(0);
+    key(keyboard, KEY_A, 0);
+    expect_list("and nobody listens any more", "");
+    pthread_mutex_lock(&log_lock);
+    rec_read = rec_count;
+    pthread_mutex_unlock(&log_lock);
+    pthread_mutex_lock(&call_lock);
+    call_read = call_count;
+    pthread_mutex_unlock(&call_lock);
+}
+
 static uint32_t idle_tid;
 
 static void *tid_thread(void *arg)
@@ -1713,6 +1834,8 @@ int main(void)
                 check(again == 0, value ? "the bell reaches it once" : "the end reaches it once", again, 0);
             }
         }
+
+        the_list(kfd, hfd);
 
         /* A hook that answers late is waited for 2 s, its event goes on,
            and until it answers the thread's hooks are passed over. */
