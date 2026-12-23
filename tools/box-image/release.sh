@@ -22,7 +22,9 @@
 #
 # REPO is the GitHub repository that holds the release. An installed box asks
 # it for updates, and Imager downloads the image from its release, whose tag
-# is v and PadForge's version in the payload.
+# is v and PadForge's version in the payload. The payload has to carry the
+# repository's address (payload.sh, UPDATEFEED), since a system it is installed
+# on by hand gets the address from nowhere else. The image gets it the same way.
 set -euo pipefail
 REPO=${REPO:-hifihedgehog/PadForge-Embedded}
 [ $# -eq 4 ] || { sed -n '2,/^set/p' "$0" | sed '$d'; exit 2; }
@@ -50,6 +52,10 @@ if [ -z "$box" ] || [ "${head#"$box"}" = "$head" ] || [ "$(value page)" != "$box
     echo "$name is of commit $box, and the checkout at ${head:0:12} differs from it, no release made"; exit 1
 fi
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "$name names no version, no release made"; exit 1; }
+feed=https://api.github.com/repos/$REPO
+if [ "$(tar -xzOf "$payload" "$name/update.json" 2> /dev/null)" != "{\"feed\": \"$feed\"}" ]; then
+    echo "$name does not carry the update address $feed, no release made. Make it with UPDATEFEED=$feed payload.sh"; exit 1
+fi
 
 # A clone on a Windows drive belongs to another user as WSL sees it.
 from() { git -c safe.directory="$sources/$1" -C "$sources/$1" "${@:2}"; }
@@ -67,7 +73,7 @@ from SteamTracking-Protobufs archive --format=tar --prefix="SteamKit-$skv/Resour
 tar -A -f "$work/steamkit.tar" "$work/protobufs.tar"
 gzip -9n < "$work/steamkit.tar" > "$out/steamkit2-$skv-source.tar.gz"
 
-sh "$here/build.sh" "$payload" "$work" "IGconf_box_update_feed=https://api.github.com/repos/$REPO"
+sh "$here/build.sh" "$payload" "$work"
 found=$(find "$work" -mindepth 2 -maxdepth 2 -name "$image.img")
 [ -f "$found" ] || { echo "the builder left no $image.img under $work, no release made"; exit 1; }
 zstd -q -T0 -15 "$found" -o "$out/$image.img.zst"

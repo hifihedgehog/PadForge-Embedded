@@ -174,9 +174,10 @@ def settings(root):
     for line in read("etc/shadow").splitlines():
         if line.split(":")[1:2] and line.split(":")[1].startswith("$"):
             yield "etc/shadow", "a password"
-    feed = read("etc/padforge-embedded/update.json")
-    if feed and not re.match(r"https://[a-z][a-z0-9.-]*\.[a-z]{2,}/", json.loads(feed).get("feed", "")):
-        yield "etc/padforge-embedded/update.json", "an update address that is not a public https one"
+    for p in ("etc/padforge-embedded/update.json", "update.json"):  # an image's root, a payload's folder
+        feed = read(p)
+        if feed and not re.match(r"https://[a-z][a-z0-9.-]*\.[a-z]{2,}/", json.loads(feed).get("feed", "")):
+            yield p, "an update address that is not a public https one"
 
 
 def packaged(root):

@@ -47,8 +47,10 @@
 #     box's other networks (padforge-embedded-networkmanager.conf).
 #  7. Installs the update helper (update_helper.py), which installs an
 #     update the box downloaded, and padforge-embedded.service, and enables
-#     both. On a running system it also starts them and the setup helper,
-#     unless --no-start or step 5 needs a reboot first.
+#     both. It writes the address where the box looks for updates, when the
+#     payload brings one and the system has none. On a running system it also
+#     starts the two and the setup helper, unless --no-start or step 5 needs a
+#     reboot first.
 #
 # Kernels are taken from /lib/modules, not from the running kernel, so the
 # same script builds an image's root, where the running kernel is the build
@@ -384,8 +386,21 @@ else
 fi
 
 # 7. The update helper and the service. The box checks for updates only
-# while /etc/padforge-embedded/update.json names an address, which this
-# script never writes.
+# while /etc/padforge-embedded/update.json names an address. A released
+# payload brings one (payload.sh, UPDATEFEED). It goes in where the system has
+# none, whether this script runs by hand or builds an image's root. An address
+# that is there stays, and so does a file that names none, such as {}, which
+# turns the checks off. An empty file is what a power cut leaves, and it counts
+# as none.
+A=/etc/padforge-embedded/update.json
+if [ -f "$here/update.json" ] && [ ! -s "$A" ]; then
+    [ -d "${A%/*}" ] || install -d -m 0755 "${A%/*}"
+    install -m 0644 "$here/update.json" "$A.new"
+    mv -f "$A.new" "$A"
+    say "wrote the address for updates to $A"
+elif [ ! -s "$A" ]; then
+    say "this payload names no address for updates, so the box does not look for any"
+fi
 install -m 0755 "$here/update_helper.py" "$L/update-helper"
 install -m 0644 "$here/padforge-embedded-update.service" /etc/systemd/system/padforge-embedded-update.service
 systemctl enable padforge-embedded-update.service
