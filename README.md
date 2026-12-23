@@ -91,7 +91,7 @@ Two DualSense and two Switch Pro Controllers have each worked together on Window
 
 ## Your PC's screen
 
-[Link the PC and the Pi](https://padforge.org/docs/embedded/with-padforge-on-a-pc/#remote-link) over Remote Link, and turn on **Enable Remote Play** in PadForge 7 on the PC. In PadForge there, give each of the Pi's controllers a virtual controller once. Then pick where you watch:
+[Link the PC and the Pi](https://padforge.org/docs/embedded/with-padforge-on-a-pc/#remote-link) over Remote Link, and turn on **Enable Remote Play** in PadForge 7 on the PC. PadForge there makes an Xbox 360 controller for each of the Pi's controllers. Then pick where you watch:
 
 - On a display at the Pi's HDMI port, pick the PC with a controller. Hold **View** and **Menu** for a second to change the quality, the sound or the pointer, or to stop.
 - In a browser, open **Extras** and then **Remote Play** on the Pi's page, and press **Watch**. It has a pad for a touchscreen too.
