@@ -839,6 +839,17 @@
         picked = index;
         els.buttons.forEach(function (b, i) { b.setAttribute("aria-checked", i === index ? "true" : "false"); });
         if (visible) mountPicked();
+        showPicked();
+    }
+
+    // The strip scrolls sideways on a narrow page (pad.css), so the picked
+    // section's button comes into it whole, with some of the next one.
+    function showPicked() {
+        var strip = els && els.strip, b = strip && els.buttons[picked];
+        if (!b || strip.scrollWidth <= strip.clientWidth) return;
+        var s = strip.getBoundingClientRect(), r = b.getBoundingClientRect(), room = 40;
+        if (r.left - room < s.left) strip.scrollLeft += r.left - room - s.left;
+        else if (r.right + room > s.right) strip.scrollLeft += r.right + room - s.right;
     }
 
     // A new slot in the header: what was drawn for the last one goes, and

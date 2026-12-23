@@ -6,7 +6,7 @@
 
 /* The section's ScrollViewer (13457): 36 at its sides. pad.css gives the
    scroll bar's gutter as --pad-gutter. */
-.macros-section { padding-block: 0 0; padding-inline: 36px calc(36px - var(--pad-gutter)); }
+.macros-section { padding-block: 0 0; padding-inline: var(--PageSide) calc(var(--PageSide) - var(--pad-gutter)); }
 
 /* A row of a setting in this section (13459-13480), which the editor's
    blocks and its Do part build: a FlexLinePanel (Controls/FlexLinePanel.cs)

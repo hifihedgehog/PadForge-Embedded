@@ -14,8 +14,10 @@
 //   controller assigns it. A controller dragged out of the pane over the
 //   Devices page folds it, and its drop on a device assigns that.
 // - From 641 up the pane stands beside the page, without its button.
-// - At each width, every page's controls stand inside the page or inside a
-//   part that scrolls sideways, and no page scrolls sideways as a whole.
+// - At each width, each page's controls stand inside the page or inside a
+//   part that scrolls sideways, and no page scrolls sideways as a whole:
+//   Home, Devices, Profiles, Extras, each group of Settings, About, and each
+//   section of a controller's page with its folds open.
 // The run makes one Xbox controller and deletes it. The notes give widths,
 // counts and the page's own class names only.
 (async function () {
@@ -27,7 +29,9 @@
 
     function $(id) { return document.getElementById(id); }
     function box(el) { return el.getBoundingClientRect(); }
-    function list(v) { return Array.isArray(v) ? v : []; }
+    function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+    // The parts that scroll a page's own rows. They scroll down only.
+    var ROWS = ".page, .shell-dialog, .pad-section-host, .pv-scroll, .dv-body";
     function shot(name) { if (typeof window.cdpShot === "function") window.cdpShot(JSON.stringify({ name: name })); }
     function open() { return $("tb-pane").getAttribute("aria-expanded") === "true"; }
     function name(el) {
@@ -78,8 +82,7 @@
     // the page's sides, with nothing around it that scrolls sideways.
     function lost() {
         var found = [], seen = {};
-        var all = document.querySelectorAll(".page:not([hidden]) *, .shell-dialog *, #titlebar *, [role=dialog] *");
-        Array.prototype.forEach.call(all, function (el) {
+        each(".page:not([hidden]) *, .shell-dialog *, #titlebar *, [role=dialog] *", function (el) {
             if (!el.matches("button, input, select, textarea, a[href], [tabindex], [role=button], [role=switch], [role=radio], [role=tab]")) return;
             var r = box(el);
             if (r.width < 2 || r.height < 2 || getComputedStyle(el).visibility === "hidden") return;
@@ -87,7 +90,7 @@
             for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
                 var o = getComputedStyle(p).overflowX;
                 if (o === "visible") continue;
-                if ((o === "auto" || o === "scroll") && !p.matches(".page, .shell-dialog")) return;
+                if ((o === "auto" || o === "scroll") && !p.matches(ROWS)) return;
                 var pr = box(p);
                 left = Math.max(left, pr.left);
                 right = Math.min(right, pr.right);
@@ -101,14 +104,28 @@
     }
     // What makes a page scroll sideways as a whole.
     function wide() {
-        return Array.prototype.filter.call(document.querySelectorAll(".page:not([hidden]), .shell-dialog"), function (p) {
-            return p.scrollWidth > p.clientWidth + 1;
-        }).map(function (p) { return name(p) + " is " + p.scrollWidth + " wide in " + p.clientWidth; });
+        var found = [];
+        each(ROWS, function (p) {
+            if (p.getClientRects().length && p.scrollWidth > p.clientWidth + 1) found.push(name(p) + " is " + p.scrollWidth + " wide in " + p.clientWidth);
+        });
+        return found;
     }
-    var faults = [];
+    // Opens the page's folds, and those inside them after them.
+    async function unfoldParts() {
+        for (var turn = 0; turn < 3; turn++) {
+            var shut = [];
+            each(".page:not([hidden]) .fold-part:not(.expanded) > .fold-line > .fold-head", function (h) { if (h.getClientRects().length) shut.push(h); });
+            if (!shut.length) return;
+            shut.forEach(function (h) { h.click(); });
+            await B.sleep(350);
+        }
+    }
+    var faults = [], places = 0;
     async function fits(what) {
-        await B.sleep(700);
+        await B.sleep(500);
+        await unfoldParts();
         var bad = wide().concat(lost());
+        places++;
         if (bad.length) faults.push(what + " at " + innerWidth + ": " + bad.slice(0, 6).join(", "));
         if (args.shots) { shot(innerWidth + "-" + what.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32)); await B.sleep(400); }
     }
@@ -266,13 +283,31 @@
         var widths = args.widths || [360, 390, 430];
         for (var i = 0; i < widths.length; i++) {
             await B.viewSize(widths[i], args.tall || 800);
-            var pages = ["home", "extras"];
-            for (var k = 0; k < pages.length; k++) {
-                await to("#/" + pages[k]);
-                await fits(pages[k]);
+            for (var page of ["home", "devices", "profiles", "extras", "about"]) {
+                await to("#/" + page);
+                await fits(page);
+            }
+            await to("#/settings");
+            var groups = await B.waitFor(function () { var g = document.querySelectorAll("#page-settings .st-group-button"); return g.length && Array.from(g); }, 5000, "the groups of Settings");
+            for (var g of groups) {
+                B.click(g, "a group of Settings");
+                await fits("settings " + g.textContent);
+            }
+            await to("#/pad/" + (made + 1));
+            var sections = await B.waitFor(function () {
+                var s = Array.from(document.querySelectorAll("#page-pad .section-strip-button")).filter(function (b) { return b.getClientRects().length; });
+                return s.length && s;
+            }, 5000, "the controller's sections");
+            for (var s of sections) {
+                s.click();
+                await B.waitFor(function () { return s.getAttribute("aria-checked") === "true"; }, 3000, "a section");
+                var strip = box(s.parentElement), at = box(s);
+                if (at.left < strip.left - 1 || at.right > strip.right + 1) faults.push("the picked section's button is cut off at " + widths[i]);
+                await fits("section " + s.textContent);
             }
         }
         if (faults.length) throw new Error(faults.join(" || "));
+        out.notes.push(places + " places looked at, " + places / widths.length + " at each width");
         out.records.push({ line: 0, check: "under 641 pixels the pane folds behind its button and each way of closing it works, and at "
             + widths.join(", ") + " pixels the pages' controls are all in reach" });
         out.ok = true;
@@ -285,6 +320,8 @@
                 await B.dragHold(false);
             }
             if (asked) asked.stop();
+            // The box keeps the pick for the next page.
+            if (M.root() && M.root().Devices) M.invoke(M.root().Devices, "SetPicked", null);
             if (made >= 0) {
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: made });
                 await B.waitFor(function () { return !S.navItemOf(made); }, 10000, "the controller's delete");

@@ -178,3 +178,12 @@
    words line up with the names. */
 #page-about .about-more-row { align-items: center; min-height: 52px; }
 #page-about .about-more { margin-inline-start: -14px; }
+
+/* A narrow page (shell/shell.css): a credit's words stand under its name and
+   its license. */
+@media (max-width: 640.98px) {
+    #page-about .about-credit-row { flex-wrap: wrap; }
+    #page-about .about-credit-name { flex: 1 1 0; width: auto; }
+    #page-about .about-chip { order: 2; margin-inline-start: 0; }
+    #page-about .about-credit-desc { order: 3; flex: 1 1 100%; margin-top: 4px; }
+}

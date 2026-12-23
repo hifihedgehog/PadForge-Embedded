@@ -240,6 +240,8 @@
                 await B.dragHold(false);
             }
             if (asked) asked.stop();
+            // The box keeps the pick for the next page.
+            if (M.root() && M.root().Devices) M.invoke(M.root().Devices, "SetPicked", null);
             var left = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return made.indexOf(p) >= 0; });
             left.sort(function (a, b) { return b - a; });
             for (var k = 0; k < left.length; k++) {

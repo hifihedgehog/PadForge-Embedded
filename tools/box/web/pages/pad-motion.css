@@ -14,7 +14,7 @@
 /* The section's ScrollViewer (8718): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css), and the tiles' 24 over and under
    (8769). */
-.motion-section { padding-block: 24px 24px; padding-inline: 36px calc(36px - var(--pad-gutter)); }
+.motion-section { padding-block: 24px 24px; padding-inline: var(--PageSide) calc(var(--PageSide) - var(--pad-gutter)); }
 
 /* A panel that rests its parts (IsEnabled) stacks them as the StackPanel
    it stands for, each margin kept whole, and draws nothing of its own. */
