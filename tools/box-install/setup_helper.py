@@ -3,8 +3,10 @@
 
 When the box has no network, it opens a Wi-Fi access point through
 NetworkManager, and it joins the network a user picks on the page's setup
-view. It runs as root, answers a fixed set of requests from the page server
-on a Unix socket, serves no HTTP and never reads box.json.
+view. The access point stays for as long as the box has no network. With
+nobody on it, it closes every RETRY_S for a look at the saved networks and
+opens again. The helper runs as root, answers a fixed set of requests from
+the page server on a Unix socket, serves no HTTP and never reads box.json.
 
 Requests are one line of JSON each, and so are the answers:
   {"op": "state"}     the helper's state, the access point's name and
@@ -58,7 +60,6 @@ ADDRESS = "10.42.0.1"
 PAGE_USER = "_padforge"
 
 RETRY_S = 180        # comitup's hotspot timeout (comitup/states.py 29)
-IDLE_LIMIT_S = 1800  # the access point closes after 30 minutes with no client
 LOST_S = 120         # a lost connection gets this long to come back
 JOIN_DELAY_S = 2.0   # lets the page server's answer reach the phone first
 STARTUP_WAIT_S = 120
@@ -430,7 +431,7 @@ class Nm:
 class Helper:
     def __init__(self, nm, name, password, clock=time.monotonic, sleep=time.sleep,
                  etc_dir=ETC_KEYFILES, hotspot_file=HOTSPOT_FILE,
-                 retry_s=RETRY_S, idle_limit_s=IDLE_LIMIT_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S,
+                 retry_s=RETRY_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S,
                  had_network_file=HAD_NETWORK_FILE, joined_file=os.path.join(STATE_DIR, JOINED_NAME)):
         self.nm = nm
         self.name = name
@@ -441,7 +442,6 @@ class Helper:
         self.etc_dir = etc_dir
         self.hotspot_file = hotspot_file
         self.retry_s = retry_s
-        self.idle_limit_s = idle_limit_s
         self.lost_s = lost_s
         self.join_delay_s = join_delay_s
         self.had_network_file = had_network_file
@@ -452,10 +452,8 @@ class Helper:
         self.networks = []
         self.hotspot_uuid = str(uuidlib.uuid5(uuidlib.NAMESPACE_URL, "padforge-embedded-setup"))
         self.hotspot_since = None
-        self.first_open = None
         self.last_client = None
         self.lost_since = None
-        self.gave_up = False
         self.join_request = None
         self.stopping = False
         self.had_network = os.path.exists(had_network_file)
@@ -536,9 +534,6 @@ class Helper:
             self.lost_since = None
             self._set("connected")
             return
-        if self.gave_up:
-            self._set("off")
-            return
         if net == "activating":
             self.lost_since = self.lost_since or now
             if now - self.lost_since < self.lost_s:
@@ -598,12 +593,12 @@ class Helper:
                 log("a saved network joined")
                 self._set("connected")
                 return
-        last_seen = max(self.first_open, self.last_client or self.first_open)
-        if self.clock() - last_seen >= self.idle_limit_s:
-            log("no client for %d s, the access point stays closed until the next start" % self.idle_limit_s)
-            self.gave_up = True
-            self._set("off")
-            return
+        # However long nobody has been on it, the access point opens again. It
+        # is the only way in to a box with no network, and somebody can come
+        # to set the box up at any time. comitup keeps its hotspot as well
+        # (hotspot_timeout, comitup/states.py 150-164 at ecc71ca), and
+        # wifi-connect's activity timeout is none by default (src/config.rs
+        # 12 at 8c0b37d).
         self._open_hotspot(scan=False)
 
     def networks_from(self, nets):
@@ -627,20 +622,22 @@ class Helper:
             write_atomic(self.hotspot_file, text)
         except OSError as e:
             log("could not write the access point's profile: %s" % e.strerror)
-            self._set("off")
-            self.gave_up = True
+            self._try_again_later()
             return
         if not self.nm.load(self.hotspot_file) or not self.nm.up(self.hotspot_uuid, 40):
             log("the access point did not come up")
-            self._remove_hotspot()
-            self._set("connecting")
-            self.lost_since = self.clock()
+            self._try_again_later()
             return
-        now = self.clock()
-        self.hotspot_since = now
-        self.first_open = self.first_open or now
+        self.hotspot_since = self.clock()
         self._set("hotspot")
         log("access point up")
+
+    def _try_again_later(self):
+        """An access point that failed to start gets its next try after lost_s,
+        as often as it takes (hotspot_fail, comitup/states.py 143-147)."""
+        self._remove_hotspot()
+        self._set("connecting")
+        self.lost_since = self.clock()
 
     def _close_hotspot(self):
         self.nm.down(self.hotspot_uuid)
@@ -776,7 +773,6 @@ def main(argv):
     ap.add_argument("--open-now", action="store_true",
                     help="open the access point at once, even with a connection up (tests)")
     ap.add_argument("--retry", type=int, default=RETRY_S)
-    ap.add_argument("--idle-limit", type=int, default=IDLE_LIMIT_S)
     ap.add_argument("--lost", type=int, default=LOST_S)
     a = ap.parse_args(argv)
     if os.geteuid() != 0:
@@ -789,7 +785,7 @@ def main(argv):
         log("no user " + PAGE_USER)
         return 1
     name, password = load_settings(a.settings, a.state_dir)
-    helper = Helper(Nm(), name, password, retry_s=a.retry, idle_limit_s=a.idle_limit, lost_s=a.lost,
+    helper = Helper(Nm(), name, password, retry_s=a.retry, lost_s=a.lost,
                     joined_file=os.path.join(a.state_dir, JOINED_NAME))
 
     def stop(signum, frame):

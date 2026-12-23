@@ -330,7 +330,7 @@ class HelperCase(unittest.TestCase):
     def start(self):
         return sh.Helper(self.nm, "PadForge-Setup-0001", None, clock=self.clock, sleep=lambda s: None,
                          etc_dir=self.tmp.name, hotspot_file=os.path.join(self.tmp.name, "hotspot.nmconnection"),
-                         retry_s=180, idle_limit_s=1800, lost_s=120, join_delay_s=0,
+                         retry_s=180, lost_s=120, join_delay_s=0,
                          had_network_file=self.note, joined_file=self.mark)
 
     def tearDown(self):
@@ -431,22 +431,98 @@ class States(HelperCase):
         self.assertEqual(self.h.state, "hotspot")
         self.assertNotIn(("up", "home"), self.nm.calls)
 
-    def test_idle_limit_closes_for_good(self):
+    def on_the_air(self):
+        return (self.h.state == "hotspot"
+                and (self.h.hotspot_uuid, "802-11-wireless", "activated") in self.nm.active_rows)
+
+    def a_day_with_nobody_on_it(self):
+        """Steps through a day. The access point has to be up after each step,
+        and closes for a look at the saved networks every 180 seconds."""
+        before = self.nm.calls.count(("down", self.h.hotspot_uuid))
+        for _ in range(24 * 60):
+            self.clock.t += 60
+            self.h.step()
+            self.assertTrue(self.on_the_air(), "%s at %d s" % (self.h.state, self.clock.t))
+        self.assertEqual(self.nm.calls.count(("down", self.h.hotspot_uuid)) - before, 24 * 60 * 60 // 180)
+
+    def test_no_saved_network_keeps_the_access_point(self):
         self.nm.scan_list = [net("Away")]
         self.h.step()
-        for _ in range(10):
-            self.clock.t += 181
-            self.h.step()
-            if self.h.state == "off":
-                break
-        self.assertEqual(self.h.state, "off")
-        self.assertTrue(self.h.gave_up)
-        self.clock.t += 5000
-        self.h.step()
-        self.assertEqual(self.h.state, "off")
-        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.a_day_with_nobody_on_it()
+        self.assertEqual(self.h.answer({"op": "state"})["name"], "PadForge-Setup-0001")
+        self.nm.active_rows.append(("cable", "802-3-ethernet", "activated"))
         self.h.step()
         self.assertEqual(self.h.state, "connected")
+        self.assertEqual([r[0] for r in self.nm.active_rows], ["cable"])
+
+    def test_a_saved_network_out_of_reach_keeps_the_access_point(self):
+        self.nm.scan_list = [net("Away")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.a_day_with_nobody_on_it()
+        self.assertNotIn(("up", "home"), self.nm.calls)
+        self.nm.scan_list = [net("Home"), net("Away")]
+        self.clock.t += 181
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertEqual([r[0] for r in self.nm.active_rows], ["home"])
+
+    def test_a_saved_network_that_refuses_keeps_the_access_point(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("home", "Home")]
+        self.nm.up_ok["home"] = False
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.a_day_with_nobody_on_it()
+        self.assertEqual(self.nm.calls.count(("up", "home")), 480)
+
+    def test_a_network_lost_long_after_the_first_access_point(self):
+        self.nm.scan_list = [net("Away")]
+        self.h.step()
+        self.assertTrue(self.on_the_air())
+        self.nm.saved = [("home", "Home")]
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        for _ in range(120):
+            self.clock.t += 60
+            self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.nm.active_rows = []
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.a_day_with_nobody_on_it()
+
+    def test_an_access_point_that_fails_is_tried_again(self):
+        self.nm.up_ok[self.h.hotspot_uuid] = False
+        self.h.step()
+        for tries in range(1, 100):
+            self.assertEqual(self.h.state, "connecting")
+            self.assertEqual(self.nm.calls.count(("up", self.h.hotspot_uuid)), tries)
+            self.clock.t += 119
+            self.h.step()
+            self.assertEqual(self.nm.calls.count(("up", self.h.hotspot_uuid)), tries)
+            self.clock.t += 2
+            self.h.step()
+        self.nm.up_ok[self.h.hotspot_uuid] = True
+        self.clock.t += 121
+        self.h.step()
+        self.assertTrue(self.on_the_air())
+
+    def test_a_profile_that_cannot_be_written_is_tried_again(self):
+        folder = os.path.join(self.tmp.name, "later")
+        self.h.hotspot_file = os.path.join(folder, "hotspot.nmconnection")
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        os.mkdir(folder)
+        self.clock.t += 119
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.clock.t += 2
+        self.h.step()
+        self.assertTrue(self.on_the_air())
 
     def test_join_saves_checks_and_replaces_the_old_profile(self):
         self.nm.scan_list = [net("Home")]
