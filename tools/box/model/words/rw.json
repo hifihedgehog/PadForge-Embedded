@@ -332,5 +332,6 @@
   "Workshop_ErrorBody": "Ntibyashobotse kugera kuri Steam. Genzura ihuza ryawe. Imyirondoro wamaze kwinjiza ikomeza gukora: iri kuri iki gikoresho.",
   "Review_SaveAndPost_Line": "Bika kandi wohereze imanura zip, ikandukura incamake kandi igafungura urupapuro rwa PadForge raporo zoherezwamo. Omeka incamake aho kandi ushyireho dosiye.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ikanda buri rufunguzo kuri mwandikisho ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni mwandikisho isanzwe. Imbonerahamwe y'amahuza ihisha imfunguzo ubwo bwoko budashobora kohereza.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge yimura akamenyetso ikoresheje imbeba ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni imbeba isanzwe. Imbonerahamwe y'amahuza ihisha buto n'inziga ubwo bwoko budafite."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge yimura akamenyetso ikoresheje imbeba ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni imbeba isanzwe. Imbonerahamwe y'amahuza ihisha buto n'inziga ubwo bwoko budafite.",
+  "About_Tagline": "Fork nshya ya x360ce, yubatswe bundi bushya na SDL3 na .NET 10"
 }

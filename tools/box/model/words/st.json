@@ -344,5 +344,7 @@
   "Workshop_ErrorBody": "Ha ho a kgoneha ho fihla ho Steam. Hlahloba kgokahano ya hao. Diprofaele tseo o seng o di kentse di ntse di sebetsa: di bolokilwe sesebedisweng sena.",
   "Workshop_LegacyBody": "Steam ha e bontshe faele eo o ka e jarollang bakeng sa config ena.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge e thaepa key ka nngwe ho keyboard ya virtual, eo khomphuta e e bonang e le model eo o e kgethang mona. Ya kamehla ke keyboard e tlwaelehileng. Tafole ya mapping e pata di-key tseo model e sa kgoneng ho di romela.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e tsamaisa pointer ka mouse ya virtual, eo khomphuta e e bonang e le model eo o e kgethang mona. Ya kamehla ke mouse e tlwaelehileng. Tafole ya mapping e pata dikonopo le di-wheel tseo model e se nang tsona."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e tsamaisa pointer ka mouse ya virtual, eo khomphuta e e bonang e le model eo o e kgethang mona. Ya kamehla ke mouse e tlwaelehileng. Tafole ya mapping e pata dikonopo le di-wheel tseo model e se nang tsona.",
+  "About_Description": "PadForge e etsa hore input efe kapa efe e shebahale jwalo ka controller efe kapa efe. Di-gamepad, di-joystick, di-wheel, di-keyboard, di-mouse, diskrine tsa ho ama, disebediswa tsa MIDI le difono di laola di-controller tsa virtual tseo dipapadi di di nkang e le hardware ya nnete: di-pad tsa Xbox, PlayStation, Nintendo le Steam, di-pad tsa SInput, output ya MIDI, keyboard le mouse, kapa sesebediswa se iketseditsweng se kang flight stick kapa wheel. HIDMaestro e etsa di-gamepad tsa virtual, SDL3 e bala di-controller, mme Linux e bala di-keyboard le di-mouse hape e tsamaisa MIDI ho kena le ho tswa.",
+  "About_Tagline": "Fork e ntjha ya x360ce, e hahilweng botjha ka SDL3 le .NET 10"
 }

@@ -352,5 +352,6 @@
   "Workshop_ErrorBody": "I no inap kisim Steam. Lukim konekson bilong yu. Ol profail yu kisim pinis i wok yet: ol i stap long dispela masin.",
   "Workshop_LegacyBody": "Steam i no gat fail bilong daunlodim bilong dispela config.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge i taipim olgeta ki long wanpela virtual kibod, we kompiuta i lukim olsem model yu makim hia. Default em i kibod nating. Tebol bilong mapin i haitim ol ki model i no inap salim.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge i muvim pointa long wanpela virtual maus, we kompiuta i lukim olsem model yu makim hia. Default em i maus nating. Tebol bilong mapin i haitim ol baten na wil model i no gat."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge i muvim pointa long wanpela virtual maus, we kompiuta i lukim olsem model yu makim hia. Default em i maus nating. Tebol bilong mapin i haitim ol baten na wil model i no gat.",
+  "About_Description": "PadForge i mekim olgeta input i kamap olsem wanem kontrola. Ol gempet, joistik, stiaring wil, kibod, maus, tas skrin, MIDI masin na fon i bosim ol virtual kontrola we ol gem i ting em i tru hadwea: Xbox, PlayStation, Nintendo na Steam pet, SInput pet, MIDI autput, kibod na maus, o wanpela masin yu yet i stretim olsem flait stik o stiaring wil. HIDMaestro i wokim ol virtual gempet, SDL3 i ritim ol kontrola, na Linux i ritim ol kibod na maus na i karim MIDI i go insait na i go ausait."
 }

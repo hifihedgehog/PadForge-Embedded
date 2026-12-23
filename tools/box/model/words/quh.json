@@ -327,5 +327,6 @@
   "Workshop_ErrorBody": "Steam-man mana chayayta atikurqanchu. Tinkiyniykita qhaway. \u00d1awpaqta importasqa perfilkunaqa llamk'allanpuni: kay dispositivopi kanku.",
   "Workshop_LegacyBody": "Steam kay configuracionpaq mana uraykachina archivota listapi churanchu.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge nisqaqa sapa teclata huk teclado virtualpi qillqan, computadorataq chay tecladota kaypi akllasqayki modelota hina rikun. Predeterminado nisqaqa huk sapsi teclado. Asignaci\u00f3n tablaqa modelopa mana kachayta atisqan teclakunata pakan.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge nisqaqa punterota huk mouse virtualwan kuyuchin, computadorataq chay mouseta kaypi akllasqayki modelota hina rikun. Predeterminado nisqaqa huk sapsi mouse. Asignaci\u00f3n tablaqa modelopa mana kapusqan botonkunata, ruedakunatapas pakan."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge nisqaqa punterota huk mouse virtualwan kuyuchin, computadorataq chay mouseta kaypi akllasqayki modelota hina rikun. Predeterminado nisqaqa huk sapsi mouse. Asignaci\u00f3n tablaqa modelopa mana kapusqan botonkunata, ruedakunatapas pakan.",
+  "About_Tagline": "x360ce-pa musuq fork-nin, SDL3-wan .NET 10-wan wakmanta ruwasqa"
 }
