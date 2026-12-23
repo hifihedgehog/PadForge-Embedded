@@ -6,7 +6,8 @@
 // serves only the files it knows of (BoxPlay.IsRoute) and only those that are
 // built into it (BoxModel.csproj). So this check asks for the page as a
 // browser does, and then for each file that it names, for those that these
-// name, and so on.
+// name, and so on. What the box adds to the page of its own lies in its web
+// folder (PageServer.cs), which stands beside the program or in it.
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
@@ -50,11 +51,21 @@ static partial class PlayCheck
                 if (BoxPlay.IsRoute(path)) await (Task)serve.Invoke(play, [(object)ctx, path, default(CancellationToken)]);
                 else
                 {
-                    ctx.Response.StatusCode = 404;
+                    if (OfTheBox(path) is { } file)
+                    {
+                        if (file.EndsWith(".js", StringComparison.Ordinal)) ctx.Response.ContentType = "text/javascript";
+                        byte[] bytes = File.ReadAllBytes(file);
+                        ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                    }
+                    else ctx.Response.StatusCode = 404;
                     ctx.Response.Close();
                 }
             }
         }
+
+        /// <summary>A file of the box's own pages, or null.</summary>
+        static string OfTheBox(string path)
+            => new[] { "web", "../web" }.Select(folder => Path.Join(AppContext.BaseDirectory, folder, path)).FirstOrDefault(File.Exists);
 
         public void Dispose() => _listener.Close();
     }
