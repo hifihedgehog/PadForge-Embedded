@@ -78,12 +78,14 @@ public sealed class PageServer
     {
         public string Profile { get; set; }
         public string Code { get; set; }
-        /// <summary>True once the code has opened the page. Until then every
-        /// join on the setup view hands the code over (HandsOver), and so
-        /// does a visit to the plain address (FirstVisit). A join that hands
-        /// it over on a box just switched on sets this false again
-        /// (OpenFirstVisitAgain).</summary>
+        /// <summary>True once the code has opened the page. Until then the
+        /// setup view hands the code over (HandsOver), and so does a visit to
+        /// the plain address (FirstVisit).</summary>
         public bool CodeUsed { get; set; }
+        /// <summary>The setup helper's mark of the last join that a browser
+        /// has opened the page after (TakeJoin). A newer mark opens the first
+        /// visit again (FirstVisit).</summary>
+        public string Joined { get; set; }
         /// <summary>What the page's cookie holds: 32 random bytes in hex
         /// digits, made once. A browser that sends it is in, however many
         /// wrong codes others try meanwhile (Handle).</summary>
@@ -233,6 +235,7 @@ public sealed class PageServer
                     await Live(ctx);
                     return;
                 case "/":
+                    await TakeJoin();
                     await TakeFirstLanguage(req);
                     await SendFile(res, Path.Combine(_o.Web, "index.html"));
                     return;
@@ -541,22 +544,20 @@ public sealed class PageServer
                     await Text(res, 503, "text/plain", "The setup helper did not answer.");
                     return;
                 }
-                bool gives = HandsOver(a.RootElement);
+                bool gives = HandsOver();
                 res.Headers["X-Content-Type-Options"] = "nosniff";
                 await Text(res, 200, "application/json", JsonSerializer.Serialize(new
                 {
                     state = Str(a.RootElement, "state"),
                     error = Str(a.RootElement, "error"),
-                    // Whether a join's answer will carry the access code,
-                    // which the view tells its reader before the join, and
-                    // the code itself when it will. Whoever is on the setup
-                    // network can have it then by a join, even one that
-                    // fails. Shown before the join, it can be written down
-                    // before a phone closes the view, and a person who has
-                    // lost the code reads it without joining the box to
-                    // anything.
+                    // Whether the setup view hands the access code over, and
+                    // the code itself when it does. Shown before the join, it
+                    // can be written down before a phone closes the view.
+                    // When it does not, the view names the address that shows
+                    // the code after the join.
                     givesCode = gives,
                     code = gives ? _saved.Code : null,
+                    address = PlainAddress,
                 }));
                 return;
             }
@@ -589,7 +590,7 @@ public sealed class PageServer
     /// helper, which answers before its access point closes, as wifi-connect
     /// answers its connect request (src/server.rs 182-203 at 8c0b37d). An
     /// accepted join's answer carries the address to open once the box is on
-    /// the chosen network, and the access code when
+    /// the chosen network, and the access code while
     /// <see cref="HandsOver"/> says so. The password goes to the helper
     /// alone and into no log.</summary>
     async Task Join(HttpListenerRequest req, HttpListenerResponse res)
@@ -657,58 +658,59 @@ public sealed class PageServer
             await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = false, error }));
             return;
         }
-        string page = $"http://{Environment.MachineName}.local:{_o.Port}/";
-        if (HandsOver(a.RootElement))
+        if (HandsOver())
         {
             _log("setup: the helper took a join, and its answer carried the access code");
-            OpenFirstVisitAgain();
             string code = _saved.Code;
             await Text(res, 200, "application/json",
-                JsonSerializer.Serialize(new { accepted = true, code, address = page + "?code=" + code }));
+                JsonSerializer.Serialize(new { accepted = true, code, address = PlainAddress + "?code=" + code }));
             return;
         }
-        _log("setup: the helper took a join, and its answer left out the access code, since the code has opened the page "
-            + "and the box has had a network since it was switched on");
-        await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, address = page }));
+        _log("setup: the helper took a join, and its answer left out the access code, since the code has opened the page");
+        await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, address = PlainAddress }));
     }
 
-    /// <summary>True when a join on the setup view hands the access code
-    /// over: while the code has never opened the page, or while the box has
-    /// had no network since it was switched on, as the helper's answer says
-    /// (had_network, setup_helper.py). Switching the box on takes a person
-    /// who stands at it, so a box carried to another network gives its code
-    /// to whoever sets it up there. A box that ran, lost its network and
-    /// opened its setup network keeps the code back, since a stranger with a
-    /// jammer can bring that about from outside. So does an answer without
-    /// the member, which a helper from before it gives.</summary>
-    bool HandsOver(JsonElement answer)
+    /// <summary>The page's address without the code, by the box's .local
+    /// name, since the box has no address on the new network before the join
+    /// ends.</summary>
+    string PlainAddress => $"http://{Environment.MachineName}.local:{_o.Port}/";
+
+    /// <summary>True while the setup view hands the access code over: until
+    /// the code has opened the page. Anybody in radio range can join the
+    /// setup network, and a box in use opens it whenever its own network
+    /// stays away, as when the router starts more slowly than the box. So a
+    /// box in use gives its code on the network a join took it to
+    /// (<see cref="FirstVisit"/>).</summary>
+    bool HandsOver()
     {
-        lock (_saved)
-        {
-            if (!_saved.CodeUsed) return true;
-        }
-        return answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("had_network", out var had)
-            && had.ValueKind == JsonValueKind.False;
+        lock (_saved) return !_saved.CodeUsed;
     }
 
-    /// <summary>Counts the code as not used, so that the next visit to the
-    /// page's plain address hands it over as on a new box
-    /// (<see cref="FirstVisit"/>), until a browser that is in opens the page
-    /// (<see cref="MarkCodeUsed"/>). A phone can close the setup view as
-    /// soon as the access point goes, before its reader has the code or the
-    /// address. The box is on a network by then, so neither the setup view
-    /// nor a restart would show the code again. This comes before the join's
-    /// answer, since a power cut can follow it at any moment. A join that
-    /// then fails brings the access point back, in the hands of the person
-    /// who switched the box on.</summary>
-    void OpenFirstVisitAgain()
+    /// <summary>The setup helper's mark of a join that worked and that no
+    /// browser has opened the page after, or null (joined in setup_helper.py's
+    /// answer to state). The helper keeps it in a file, so a start of the
+    /// program or a power cut between the join and the visit does not lose
+    /// it. A helper that does not answer counts as no mark.</summary>
+    async Task<string> NewJoin()
     {
+        using var a = await AskHelper(new { op = "state" });
+        string mark = a == null ? null : Str(a.RootElement, "joined");
+        lock (_saved) return mark == _saved.Joined ? null : mark;
+    }
+
+    /// <summary>Records, as a browser that is in opens the page, the mark of
+    /// the last join, so that the plain address asks for the code again
+    /// (<see cref="FirstVisit"/>). When the state file cannot be written, that
+    /// holds until the program stops.</summary>
+    async Task TakeJoin()
+    {
+        string mark = await NewJoin();
+        if (mark == null) return;
         lock (_saved)
         {
-            if (!_saved.CodeUsed) return;
-            _saved.CodeUsed = false;
+            _saved.Joined = mark;
             try { Save(_o.StateFile, _saved); }
-            catch (Exception e) { _log("could not record that the next visit gets the access code: " + e.Message); }
+            catch (Exception e) { _log("could not record the visit after a join: " + e.Message); }
         }
     }
 
@@ -798,9 +800,13 @@ public sealed class PageServer
     /// whose setup view closed with the code on it. Until the code has
     /// opened the page once (CodeUsed), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
-    /// and the address that carries it, as the setup view's join answers.
-    /// Serving them leaves the window open. Only the code's own use closes
-    /// it (Admitted), as Home Assistant's onboarding closes when its owner
+    /// and the address that carries it, as the setup view's join answers. A
+    /// join that worked opens the window again on a box in use
+    /// (<see cref="NewJoin"/>), for a box carried to another network and for
+    /// a person who lost the code: whoever reaches the box there is on the
+    /// network whose password the join was given.
+    /// Serving them leaves the window open. Only a browser that is in closes
+    /// it (Admitted, TakeJoin), as Home Assistant's onboarding closes when its owner
     /// exists (UserOnboardingView, homeassistant/components/onboarding/
     /// views.py 176-247 at 21a8468) and Jellyfin's setup policy when its
     /// wizard is completed (FirstTimeSetupHandler.cs 28-31 at 645b813),
@@ -827,9 +833,10 @@ public sealed class PageServer
         if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
         if (local.Equals(SetupAddress)) return false;
         string view = Path.Combine(_o.Web, "first-visit.html");
+        if (!File.Exists(view)) return false;
         bool open;
         lock (_saved) open = !_saved.CodeUsed;
-        if (!open || !File.Exists(view)) return false;
+        if (!open && await NewJoin() == null) return false;
         if (!NamesThisBox(req.UserHostName))
         {
             await Text(res, 403, "text/html", Refusal(Language(req), "Box_WrongAddress"));
@@ -948,8 +955,8 @@ public sealed class PageServer
     static string NewKey() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
     /// <summary>Records once, in the state file, that the code has opened
-    /// the page, so that a join on the setup view stops handing it over
-    /// (Join). The page server is the state file's only writer.</summary>
+    /// the page, so that the setup view stops handing it over
+    /// (HandsOver). The page server is the state file's only writer.</summary>
     void MarkCodeUsed()
     {
         lock (_saved)
