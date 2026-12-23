@@ -54,7 +54,7 @@ The setup network has no password, so someone nearby could read what you type on
 
 If you gave Imager your Wi-Fi, the Pi joins it when it starts and opens no network of its own. It is made to take a network cable the same way, which has not been tried with a router yet. Open `http://NAME.local` with the name you gave the Pi. A Pi without a name of yours calls itself `padforge-embedded-` and the last four characters of its serial number, and your router's list of devices shows it. The first browser to visit gets the access code.
 
-The access code keeps other people on your network out. A browser that has used it stays signed in, and Settings shows the address with its code for the next one.
+The access code keeps other people on your network out. A browser that has used it stays signed in, and Settings shows the address with its code for the next one. **New Code** beside it makes another code and signs every other browser out.
 
 A Pi that you carry to another place and switch on there looks for its known networks for two minutes, then opens its setup network again. Once it has joined a network that way, its address shows the code until a browser has opened the page. A Pi that gets its new network by cable asks for the code.
 
