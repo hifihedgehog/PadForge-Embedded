@@ -267,7 +267,7 @@ public sealed class PageServer
             // browser that is in.
             string given = GivenCode(req, pass);
             bool wrong = given != null && !Same(given, pass.Code);
-            long tried = 0;
+            long? tried = null;
             if (given != null && !MayTry(wrong, out tried))
             {
                 await Text(res, 429, "text/plain", PageLanguage.Word("Box_TooManyTries", Language(req)));
@@ -275,13 +275,7 @@ public sealed class PageServer
             }
             if (!Admitted(req, res, path, given, pass))
             {
-                if (await FirstVisit(req, res, path))
-                {
-                    // A page elsewhere that points its own name at the box
-                    // gets no tries of its own.
-                    if (wrong && NamesThisBox(req.UserHostName)) TakeBack(tried);
-                    return;
-                }
+                if (await FirstVisit(req, res, path, tried)) return;
                 await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", path == RemotePlayPage ? BoxPlay.PageAddress(req) : "/"));
                 return;
             }
@@ -953,7 +947,9 @@ public sealed class PageServer
     /// so a reload, a prefetch or a link checker cannot use up the
     /// hand-over. Neither answer counts as a failed try. Both answer only
     /// a request whose Host names the box (<see cref="NamesThisBox"/>),
-    /// and any other is told which address opens the page. The view is in
+    /// and any other is told which address opens the page. A wrong code in
+    /// such a request counts, so a page elsewhere that points its own name
+    /// at the box gets no tries of its own. The view is in
     /// the browser's language (PageLanguage.cs). The address names the
     /// box by the IPv4 address the visit reached. PadForge's web
     /// controller also names its PC by an IP address, the one its
@@ -965,7 +961,7 @@ public sealed class PageServer
     /// address (<see cref="SetupAddress"/>): an address given there ends
     /// when the access point closes, and opening the page there would use
     /// the code before the join could hand it over (Join).</summary>
-    async Task<bool> FirstVisit(HttpListenerRequest req, HttpListenerResponse res, string path)
+    async Task<bool> FirstVisit(HttpListenerRequest req, HttpListenerResponse res, string path, long? tried)
     {
         if (path is not ("/" or "/first-visit") || req.HttpMethod != "GET") return false;
         var local = req.LocalEndPoint?.Address;
@@ -982,6 +978,8 @@ public sealed class PageServer
             await Text(res, 403, "text/html", Refusal(Language(req), "Box_WrongAddress"));
             return true;
         }
+        // Before the answer, which fails when the browser has hung up.
+        if (tried is long at) TakeBack(at);
         if (path == "/")
         {
             await Text(res, 200, "text/html",
@@ -1251,20 +1249,24 @@ public sealed class PageServer
     /// <summary>Whether a code may be tried now: not after twenty wrong ones
     /// within a minute. A wrong one counts here, before its answer. The
     /// answer can wait for the setup helper (<see cref="FirstVisit"/>), and
-    /// tries that all came meanwhile would have been let through.</summary>
-    bool MayTry(bool wrong, out long at)
+    /// tries that all came meanwhile would have been let through. Its time
+    /// comes back with the answer, for <see cref="TakeBack"/>.</summary>
+    bool MayTry(bool wrong, out long? counted)
     {
+        counted = null;
         lock (_failures)
         {
-            long now = at = _clock.ElapsedMilliseconds;
+            long now = _clock.ElapsedMilliseconds;
             _failures.RemoveAll(t => now - t > 60000);
             if (_failures.Count >= 20) return false;
-            if (wrong) _failures.Add(now);
+            if (!wrong) return true;
+            _failures.Add(now);
+            counted = now;
             return true;
         }
     }
 
-    /// <summary>Counts a wrong code no more, since the first visit answered
+    /// <summary>Counts a wrong code no more, since the first visit answers
     /// its request.</summary>
     void TakeBack(long at)
     {
