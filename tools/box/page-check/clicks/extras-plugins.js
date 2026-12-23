@@ -56,8 +56,9 @@
         resetAll: "Reset All" // 2400
     };
     var ownAnchorClick = HTMLAnchorElement.prototype.click, ownInputClick = HTMLInputElement.prototype.click;
-    // The controller the run made, and whether a recording of it is on the box.
-    var made = null, mine = false;
+    // The controller the run made, whether a recording of it can be on the box,
+    // and whether none waited on Home as it was made.
+    var made = null, mine = false, home = false;
 
     function q(sel, root) { return (root || document).querySelector(sel); }
     function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -132,9 +133,10 @@
             if (this.hidden && this.href.indexOf("/transfer/") > 0) link = { url: this.href, name: this.download };
             else ownAnchorClick.apply(this, arguments);
         };
+        home = M.root().Live.Engine.HasWaitingRecording !== true;
+        mine = true;
         M.invoke(s, "RecordProblem_Click");
         await B.waitFor(function () { return settings().IsProblemRecording === true; }, 30000, "the recording to start");
-        mine = true;
         await B.sleep(6000);
         M.invoke(s, "RecordProblem_Click");
         var review = await B.waitFor(function () { var r = M.root().Main.RecordingReview; return r && (r.CanSave === true || r.CheckFailed === true) && r; }, 30000, "the recording's review");
@@ -413,7 +415,7 @@
                 ["ReplayRepeat", "ReplayOn", "TestControllerOn", "EnablePlugins"].forEach(function (p) { M.set(e(), p, false); });
             }
             await B.sleep(500);
-            if (mine) await B.dropRecording();
+            if (mine) await B.dropRecording(home);
         } catch (e2) {
             out.ok = false;
             out.error = (out.error ? out.error + ", and " : "") + "clean-up: " + String(e2 && e2.message || e2);

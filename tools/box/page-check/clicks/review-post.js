@@ -51,7 +51,7 @@
     var ownExec = document.execCommand, ownAnchor = HTMLAnchorElement.prototype.click, ownOpen = window.open;
     var clip = navigator.clipboard, ownWrite = clip && clip.writeText, ownRead = clip && clip.readText;
     var g0 = null, q0 = null;
-    // True while a recording of this run is on the box.
+    // True from the press that makes a recording until it is gone.
     var mine = false;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -138,9 +138,9 @@
         B.step("Start Recording");
         var rb = recordButton();
         if (rb.textContent !== W.start) throw new Error("the record button reads other words than Start Recording");
+        mine = true;
         await oneCall("RecordProblem_Click", vm().$id, "Start Recording", function () { return realClick(rb, "Start Recording"); });
         await B.waitFor(function () { return vm().IsProblemRecording === true; }, 8000, "the box's recorder to start");
-        mine = true;
         await B.waitFor(function () { return recordButton().textContent.indexOf(W.stopLead) === 0; }, 3000, "the button to read Stop Recording");
         await B.sleep(2500);
         B.step("Stop Recording");
@@ -267,7 +267,7 @@
             var s = vm();
             if (s && g0 !== null && s.SelectedSettingsGroup !== g0) M.set(s, "SelectedSettingsGroup", g0);
             if (s && q0) M.set(s, "SettingsSearchText", q0);
-            if (mine) await B.dropRecording();
+            if (mine) await B.dropRecording(true);
         } catch (e2) {
             out.ok = false;
             out.error = (out.error ? out.error + ", and " : "") + "clean-up: " + String(e2 && e2.message || e2);
