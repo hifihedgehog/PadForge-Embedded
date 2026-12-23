@@ -599,7 +599,11 @@
             });
             rows.forEach(function (row, key) { if (keep.get(key) !== row) dropRow(row); });
             rows = keep;
-            order.forEach(function (row) { list.appendChild(row.node); });
+            // An item in its place stays there, so it keeps the focus when
+            // another comes or goes.
+            order.forEach(function (row, i) {
+                if (list.children[i] !== row.node) list.insertBefore(row.node, list.children[i] || null);
+            });
             highlight();
         }
 
