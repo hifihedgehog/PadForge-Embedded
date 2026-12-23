@@ -118,14 +118,18 @@
         return found.length ? found[Math.min(go.nth || 0, found.length - 1)] : null;
     }
 
-    // The button that opens the menu a menu item stands in: the one that
-    // reads the words after the item's, else the menu's own place. The menu is
-    // in the page only while it is open.
+    // What opens the menu a menu item stands in (MenuOwnerOf): the button that
+    // has it, by PadForge's name for the button, and for a menu each item of a
+    // list has of its own, the first item. A menu is in the page only while it
+    // is open.
+    var MENUS = {
+        PadMoreButton: ".pad-more", ListMoreButton: ".pm-more", MacroListMoreButton: ".macros-list-more",
+        MacroMoreButton: ".macros-head-more", MenuMoreButton: ".macros-head-more",
+        ProfileListBox: ".pr-more", ShiftLayerTabStrip: ".pm-layertabs .segment"
+    };
     function menuButton(scope, go) {
-        var all = Array.prototype.filter.call(scope.querySelectorAll("[aria-haspopup=menu]"), function (el) { return stands(el, scope); });
-        var words = clean(go.qualifier);
-        var named = all.filter(function (el) { return words && (clean(el.textContent) === words || clean(el.getAttribute("aria-label")) === words || clean(el.title) === words); });
-        return named[0] || all[0] || null;
+        var name = MENUS[go.list || go.owner];
+        return name && Array.prototype.filter.call(scope.querySelectorAll(name), function (el) { return el.getClientRects().length; })[0] || null;
     }
 
     // -- Landing --
@@ -241,7 +245,13 @@
     }
 
     function land(go, focus) {
+        var opened = false;
         whenFound(function () {
+            // The group opens once, as the page shows (SettingsPage.Reveal).
+            if (go.page === "Settings" && go.group && !opened) {
+                if (document.getElementById("page-settings").hidden) return null;
+                opened = global.padforge.settings.open(go.group);
+            }
             var scope = scopeOf(go);
             if (!scope) return null;
             if (go.option) scope = global.padforge.mappings.openRow(byId(go.row));
@@ -330,8 +340,10 @@
             case "Pad":
                 openPad(go.pad, focus, function (pad) {
                     var P = global.padforge.pad;
-                    if (go.kind === "Section") P.goToSection(pad, go.section);
-                    else if (go.tab !== undefined) P.goToTab(pad, go.tab);
+                    // What names no tab, such as an item of a macro's menu, is
+                    // on the section that shows it.
+                    if (go.tab !== undefined && go.kind !== "Section") P.goToTab(pad, go.tab);
+                    else if (go.section !== undefined) P.goToSection(pad, go.section);
                     if (go.kind === "Section" || go.kind === "Part") {
                         if (focus) P.focusSection();
                         S.landed = { go: go, target: document.getElementById("page-pad") };
@@ -340,7 +352,6 @@
                 return;
             case "Settings":
                 S.go("#/settings");
-                if (go.group) global.padforge.settings.open(go.group);
                 break;
             case "Extras":
                 if (go.extra) S.extrasOpenKey = go.extra;

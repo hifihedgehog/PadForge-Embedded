@@ -76,8 +76,12 @@ internal static class BoxSearch
         "DriversGroup", "HidHideOptions", "WhitelistAdd",
         // Hiding a device from games is HidHide's.
         "HidingRows",
-        // A plugin's device card: the box runs no plugin of its own.
-        "PluginDeviceCard",
+        // Other makers' plugins are programs, and the box starts none.
+        "PluginDeviceCard", "PluginsAddCard", "PluginsMore",
+        // A pointer on the PC's screen, which the box does not have.
+        "TouchpadPointerFoldCard", "TouchControllerDisplayCard",
+        // It switches profiles by the game in front on the PC.
+        "AutoSwitchCard",
     };
 
     internal static readonly HashSet<string> LeftOutIds = new(StringComparer.Ordinal)
@@ -90,6 +94,18 @@ internal static class BoxSearch
         "settings/HardwareGroup/Settings_GKeys", "settings/HardwareGroup/Settings_HandheldEnable",
         "settings.action/HardwareGroup/KeyboardScreens_DownloadStrike7", "settings.action/HardwareGroup/KeyboardScreens_PickStrike7",
         "settings.action/HardwareGroup/KeyboardScreens_InstallVc2008", "settings.action/HardwareGroup/Falcon_InstallDriver",
+        // Windows' name for a virtual controller, and a port of Windows MIDI
+        // Services.
+        "pad/ExtendedCustomRows/Pad_ExtendedOemOverride", "pad/MidiConfigBar/Pad_MidiOutputPort",
+        // Read the cursor of a PC.
+        "pad/Mapping_MouseCursorSensitivity#row", "pad/Mapping_MousePositionAnchor#row",
+        // The colors of a PC's screen.
+        "pad/LightbarModeCard/Pad_Lighting_ScreenDisplay", "pad/LightbarModeCard/Pad_Lighting_ScreenArea",
+        "pad/LightbarModeCard/Pad_Lighting_ScreenLeft", "pad/LightbarModeCard/Pad_Lighting_ScreenTop",
+        "pad/LightbarModeCard/Pad_Lighting_ScreenWidth", "pad/LightbarModeCard/Pad_Lighting_ScreenHeight",
+        "pad/LightbarModeCard/Pad_Lighting_ScreenMethod", "pad/LightbarModeCard/Pad_Lighting_ScreenSaturation",
+        "pad/LightbarModeCard/Pad_Lighting_RainbowBrightness~2", "pad/LightbarModeCard/Pad_Lighting_ScreenSmoothing",
+        "pad/LightbarModeCard/Pad_Lighting_ScreenSpread",
         // A folder of the box, which the visitor's computer cannot open.
         "settings.action/DataGroup/Settings_OpenFolder", "settings.action/DataGroup/Settings_DiagnosticsOpenFolder",
         "settings/DataGroup/Settings_DiagnosticsLogging",
@@ -97,13 +113,13 @@ internal static class BoxSearch
         "extras/HeadTracking/HeadTrackingFreeTrackReset/Dashboard_HeadTrackingFreeTrack",
         "extras/HeadTracking/HeadTrackingOpenXrReset/Dashboard_HeadTrackingOpenXr",
         "extras/HeadTracking/HeadTrackingOpenXrRuntimeReset/Dashboard_HeadTrackingOpenXrRuntime",
-        // The overlays show on the box's own display alone.
-        "extras/Overlays/OverlaysPage/Extras_Overlays_Output",
+        // Sets the headset's own center, which the box does not read.
+        "extras.action/HeadTracking/HeadTrackingPage/Dashboard_HeadTrackingRecenter",
+        // The overlays and the magnifier show on the box's own display alone.
+        "extras/Overlays/OverlaysPage/Extras_Overlays_Output", "extras/Magnifier/MagnifierMainCard/Pad_Lighting_ScreenDisplay",
         "devices.action/IdentityCard/Devices_ClearModEffects",
         "devices.action/DeviceTools/Devices_DriverRestore", "devices.action/DeviceTools/Handheld_ManageButton",
-        // A profile follows the game in front, which the box does not see, and
-        // the box lets no other program switch one.
-        "profiles/AutoSwitchCard/Profiles_AutoSwitch",
+        // The box lets no other program switch a profile.
         "profiles.card/ExternalControlCard/Profiles_ExternalControlTitle", "profiles.action/AutomationStateHost/Profiles_OpenAutomation",
     };
 
@@ -296,17 +312,28 @@ internal sealed class PageSearch
         w.WriteEndObject();
     }
 
+    /// <summary>The tab an entry stands on. The index gives an item of the
+    /// menu on a macro's or a touch menu's own page no tab, though each page is
+    /// one of the section's two tabs.</summary>
+    static int Tab(SearchEntry entry) => entry.Kind != SearchKind.MenuItem || entry.Tab >= 0 ? entry.Tab : SearchService.MenuOwnerOf(entry) switch
+    {
+        "MacroMoreButton" => PadViewModel.MacrosTabIndex,
+        "MenuMoreButton" => PadViewModel.MenusTabIndex,
+        _ => -1,
+    };
+
     internal void WriteEntry(Utf8JsonWriter w, SearchEntry entry, object payload, PadViewModel pad)
     {
         w.WriteString("page", entry.Page.ToString());
         w.WriteString("kind", entry.Kind.ToString());
         if (pad != null) w.WriteNumber("pad", pad.PadIndex);
         if (entry.Section >= 0) w.WriteNumber("section", entry.Section);
-        if (entry.Tab >= 0) w.WriteNumber("tab", entry.Tab);
+        if (Tab(entry) is >= 0 and var tab) w.WriteNumber("tab", tab);
         if (entry.ExtraKey != null) w.WriteString("extra", entry.ExtraKey);
         if (SearchService.GroupOf(entry.At)?.Key is { } group) w.WriteString("group", group);
         if (entry.LabelSource == SearchLabelSource.Button) w.WriteBoolean("button", true);
         if (entry.ItemsList != null) w.WriteString("list", entry.ItemsList);
+        else if (entry.Kind == SearchKind.MenuItem && SearchService.MenuOwnerOf(entry) is { } owner) w.WriteString("owner", owner);
         if (entry.AutomationId != null) w.WriteString("ownId", entry.AutomationId);
         if (entry.TargetAutomationId != null) w.WriteString("inputId", entry.TargetAutomationId);
         int nth;

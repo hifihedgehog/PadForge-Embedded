@@ -189,10 +189,16 @@ namespace PadForge.Search
                 return source is not { IsPlainPath: true }
                     || BindingProbe.Read(view.DataOf(list), source.Path) is IEnumerable items && items.GetEnumerator().MoveNext();
             }
-            var menu = entry.At.Ancestors().FirstOrDefault(e => BoxMarkupView.Local(e).EndsWith(".ContextMenu", StringComparison.Ordinal));
+            var menu = MenuOf(entry);
             // A button of a template no list names is no element of the page.
             return menu?.Parent != null && !menu.Ancestors().Any(e => BoxMarkupView.Local(e) == "DataTemplate") && view.Shows(menu.Parent);
         }
+
+        private static XElement MenuOf(SearchEntry entry)
+            => entry.At.Ancestors().FirstOrDefault(e => BoxMarkupView.Local(e).EndsWith(".ContextMenu", StringComparison.Ordinal));
+
+        /// <summary>The name of the button that has a menu item's menu.</summary>
+        internal static string MenuOwnerOf(SearchEntry entry) => MenuOf(entry)?.Parent is { } button ? BoxMarkupView.NameOf(button) : null;
 
         /// <summary>What a result's label, its qualifier and its card read, on
         /// the data its place is read from.</summary>

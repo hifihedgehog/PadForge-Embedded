@@ -2661,7 +2661,12 @@
     // the group that holds the place Search goes to (shell/landing.js).
     window.padforge = window.padforge || {};
     window.padforge.settings = {
-        open: function (key) { if (mounted && mounted.groups[key]) openGroup(mounted, key); },
+        // True once the page is drawn and has opened it.
+        open: function (key) {
+            if (!mounted || !mounted.vm || !mounted.groups[key]) return false;
+            openGroup(mounted, key);
+            return true;
+        },
         group: function (key) {
             var g = mounted && mounted.groups[key];
             return g && !g.panel.hidden ? g.panel : null;

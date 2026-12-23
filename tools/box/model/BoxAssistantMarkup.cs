@@ -6,8 +6,8 @@
 // and its choices, and the Visibility and IsEnabled rules on the way up to the
 // page. A part of the controller page that PadForge shows and hides in code
 // follows SelectedDeviceCaps, which holds the facts of PadPage.SyncTabVisibility.
-// A rule written in no attribute, such as a style's trigger, is not read, and
-// such a row counts as shown.
+// A rule the markup alone cannot answer, such as one that reads another
+// element's property, is not read, and such a row counts as shown.
 #nullable disable
 using System.Collections;
 using System.Globalization;
@@ -106,12 +106,64 @@ internal sealed class BoxMarkupView
         string rule = Attr(e, "Visibility");
         string name = NameOf(e);
         if (name != null && _data is PadViewModel pad && SetInCode(pad, name) is { } set) return set;
-        if (rule == null) return true;
+        if (rule == null) return StyleRule(e);
         if (!rule.StartsWith('{')) return rule == "Visible" || OneAtATime(e, name);
         var b = SearchIndexBuilder.Binding.Parse(rule);
-        if (b == null || b.Elsewhere) return true;
-        if (b.ConverterKey != null && Converter(b.ConverterKey) == null) return true;
-        return BindingProbe.Passes(DataOf(e), new SearchGate(b.Path, b.ConverterKey, b.ConverterParameter), Converter);
+        if (b == null || (b.ConverterKey != null && Converter(b.ConverterKey) == null) || !SourceOf(e, rule, b, out object data, out string path)) return true;
+        return BindingProbe.Passes(data, new SearchGate(path, b.ConverterKey, b.ConverterParameter), Converter);
+    }
+
+    /// <summary>The data a binding on an element reads, and the path on it. A
+    /// binding to the data of an element above it (RelativeSource AncestorType
+    /// with a path of DataContext) reads that element's. False for one that
+    /// reads another element's own property.</summary>
+    private bool SourceOf(XElement e, string text, SearchIndexBuilder.Binding b, out object data, out string path)
+    {
+        const string context = "DataContext.";
+        (data, path) = (null, b.Path);
+        if (string.IsNullOrEmpty(path) || path.StartsWith('(')) return false;
+        if (!b.Elsewhere)
+        {
+            data = DataOf(e);
+            return true;
+        }
+        var type = s_ancestor.Match(text);
+        if (!type.Success || !path.StartsWith(context, StringComparison.Ordinal)) return false;
+        path = path[context.Length..];
+        var (view, up) = Above(e);
+        while (up != null && Local(up) != type.Groups[1].Value) (view, up) = view.Above(up);
+        if (up == null) return false;
+        data = view.DataOf(up);
+        return true;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex s_ancestor =
+        new(@"AncestorType=(?:\{x:Type\s+)?(?:\w+:)?(\w+)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>The Visibility an element's own style gives it: the style's
+    /// setter, and over it the last data trigger whose values all match.
+    /// Shown when a trigger that sets Visibility cannot be read.</summary>
+    private bool StyleRule(XElement e)
+    {
+        var style = e.Elements().FirstOrDefault(p => Local(p) == Local(e) + ".Style")?.Elements().FirstOrDefault(s => Local(s) == "Style");
+        if (style == null) return true;
+        static XElement Setter(XElement of) => of.Elements().FirstOrDefault(s => Local(s) == "Setter" && Attr(s, "Property") == "Visibility");
+        string shows = Setter(style) is { } own ? Attr(own, "Value") : "Visible";
+        foreach (var trigger in style.Elements().Where(t => Local(t) == "Style.Triggers").Elements())
+        {
+            if (Setter(trigger) is not { } set) continue;
+            var needs = Local(trigger) == "MultiDataTrigger" ? trigger.Descendants().Where(c => Local(c) == "Condition").ToList() : new List<XElement> { trigger };
+            bool all = true;
+            foreach (var need in needs)
+            {
+                if (Attr(need, "Binding") is not { } text || Attr(need, "Value") is not { } wanted || SearchIndexBuilder.Binding.Parse(text) is not { } b) return true;
+                if ((b.ConverterKey != null && Converter(b.ConverterKey) == null) || !SourceOf(e, text, b, out object data, out string path)) return true;
+                string has = Convert.ToString(BindingProbe.Read(data, path, Converter(b.ConverterKey), b.ConverterParameter), CultureInfo.InvariantCulture);
+                all &= wanted == "{x:Null}" ? has.Length == 0 : has == (wanted.StartsWith("{x:Static ", StringComparison.Ordinal) ? wanted[(wanted.LastIndexOf('.') + 1)..^1] : wanted);
+            }
+            if (all) shows = Attr(set, "Value");
+        }
+        return shows is not ("Collapsed" or "Hidden");
     }
 
     /// <summary>A part its page shows one at a time, which hides nothing from

@@ -3195,7 +3195,7 @@
 
         // The layer tabs (3012-3099), shown while the slot has layers
         // beyond Base.
-        H.layers = h("div", "segment-track");
+        H.layers = h("div", "segment-track pm-layertabs");
         H.layers.setAttribute("role", "radiogroup");
         H.layers.hidden = true;
         lead.appendChild(H.layers);
