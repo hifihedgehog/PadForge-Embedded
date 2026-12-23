@@ -17,6 +17,9 @@
 //   once, in PadForge's order (RecordingReviewModel.cs 383-385). The review
 //   closes and nothing waits on Home (399-401).
 //
+// The run starts with no recording on the box, and one that fails deletes
+// its own, so nothing of it stays in the review or on Home.
+//
 // The script catches the page's clipboard writes, window.open and its
 // download links, so the PC's clipboard, browser and folders stay as
 // they were. The notes give numbers, booleans and PadForge's words, never
@@ -48,6 +51,8 @@
     var ownExec = document.execCommand, ownAnchor = HTMLAnchorElement.prototype.click, ownOpen = window.open;
     var clip = navigator.clipboard, ownWrite = clip && clip.writeText, ownRead = clip && clip.readText;
     var g0 = null, q0 = null;
+    // True while a recording of this run is on the box.
+    var mine = false;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function q(sel, root) { return (root || document).querySelector(sel); }
@@ -135,6 +140,7 @@
         if (rb.textContent !== W.start) throw new Error("the record button reads other words than Start Recording");
         await oneCall("RecordProblem_Click", vm().$id, "Start Recording", function () { return realClick(rb, "Start Recording"); });
         await B.waitFor(function () { return vm().IsProblemRecording === true; }, 8000, "the box's recorder to start");
+        mine = true;
         await B.waitFor(function () { return recordButton().textContent.indexOf(W.stopLead) === 0; }, 3000, "the button to read Stop Recording");
         await B.sleep(2500);
         B.step("Stop Recording");
@@ -235,6 +241,7 @@
         var again = await fetch(link.href, { cache: "no-store" });
         if (again.status !== 404) throw new Error("a second fetch answered " + again.status);
         await B.waitFor(function () { return !review(); }, 15000, "the box's RecordingReview null after Save and Post");
+        mine = false;
         await B.waitFor(function () { return !frame(); }, 3000, "the review to go after Save and Post");
         watch.disconnect();
         if (busyWrong) throw new Error("during the save Save and Post's state differed from Save... or CanSave in " + busyWrong + " of " + busyReads + " reads");
@@ -257,11 +264,14 @@
         window.open = ownOpen;
         if (clip) { clip.writeText = ownWrite; clip.readText = ownRead; }
         try {
-            if (review()) M.invoke(review(), "Close_Click", null);
             var s = vm();
             if (s && g0 !== null && s.SelectedSettingsGroup !== g0) M.set(s, "SelectedSettingsGroup", g0);
             if (s && q0) M.set(s, "SettingsSearchText", q0);
-        } catch (e2) { }
+            if (mine) await B.dropRecording();
+        } catch (e2) {
+            out.ok = false;
+            out.error = (out.error ? out.error + ", and " : "") + "clean-up: " + String(e2 && e2.message || e2);
+        }
     }
     return out;
 })()

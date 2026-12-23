@@ -21,8 +21,9 @@
 //   recording waits on Home, where the band shows the box's line while
 //   the box lists a controller.
 // Phase 1 starts with no recording waiting on the box, so phase 1's is
-// the only one when phase 2 starts. With { "wheel": true } a box that lists
-// no controller gets one holding the test wheel, so Home shows the band.
+// the only one when phase 2 starts. A phase that fails deletes the
+// recording it finds or makes. With { "wheel": true } a box that lists no
+// controller gets one holding the test wheel, so Home shows the band.
 // Phase 2, with { "phase": 2 } in --set, after phase 1:
 // - Review on Home's band opens the waiting recording. Save hands the
 //   file to the page as a zip once, and the review closes with the file
@@ -71,7 +72,10 @@
     var copies = [], links = [];
     var ownExec = document.execCommand, ownAnchor = HTMLAnchorElement.prototype.click;
     var clip = navigator.clipboard, ownWrite = clip && clip.writeText, ownRead = clip && clip.readText;
-    var g0 = null, q0 = null;
+    var g0 = null, q0 = null, typed0 = null, keep0 = null;
+    // True while a recording of the run is on the box. Phase 1 leaves its
+    // own for phase 2.
+    var mine = false;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     // A check added to the record of a unit the run already proved, or a
@@ -322,6 +326,7 @@
         await settingsShown();
         if (review()) throw new Error("a review is open as the run starts");
         if (vm().IsProblemRecording === true) throw new Error("a recording runs as the run starts");
+        if (phase === 1 && engine().HasWaitingRecording === true) throw new Error("a recording waits as the run starts");
         // With { "wheel": true } in --set, a box that lists no controller
         // gets one holding the test wheel (tools/linux-probe/uinput-wheel.c on
         // the box), so Home shows the band.
@@ -342,7 +347,7 @@
             if (vm().RecordTiming !== true || !moreSwitch(W.timing) || moreSwitch(W.timing).checked !== true) throw new Error("Timing is not on as the run starts");
             await realClick(moreSwitch(W.timing).closest("label"), "Timing's switch");
             await B.waitFor(function () { return vm().RecordTiming === false && moreSwitch(W.timing).checked === false; }, 5000, "the box's RecordTiming to turn false");
-            var typed0 = vm().ProblemRecordingHideTypedKeys === true;
+            typed0 = vm().ProblemRecordingHideTypedKeys === true;
             await realClick(moreSwitch(W.hideTyped).closest("label"), W.hideTyped);
             await B.waitFor(function () { return vm().ProblemRecordingHideTypedKeys === !typed0 && moreSwitch(W.hideTyped).checked === !typed0; }, 5000,
                 "the box's ProblemRecordingHideTypedKeys to turn");
@@ -366,6 +371,7 @@
             if (!more()) throw new Error("no More row on the Diagnostics card");
             await oneCall("RecordProblem_Click", vm().$id, "Start Recording", function () { return realClick(rb, "Start Recording"); });
             await B.waitFor(function () { return vm().IsProblemRecording === true; }, 8000, "the box's recorder to start");
+            mine = true;
             await B.waitFor(function () { return recordButton().textContent.indexOf(W.stopLead) === 0; }, 3000, "the button to read Stop Recording");
             var e1 = vm().ProblemRecordingElapsed;
             if (recordButton().textContent !== W.stopLead + e1 + ")") throw new Error("the button's time differs from the box's ProblemRecordingElapsed");
@@ -484,6 +490,7 @@
         } else {
             // -- Phase 2: Review and Save --
             if (engine().HasWaitingRecording !== true) throw new Error("no recording waits: run phase 1 first");
+            mine = true;
             B.step("Review");
             if (slots()) {
                 location.hash = "#/home";
@@ -512,6 +519,7 @@
             if (again.status !== 404) throw new Error("a second fetch answered " + again.status);
             await reviewClosed("Save");
             await B.waitFor(function () { return engine().HasWaitingRecording !== true; }, 8000, "the saved recording to leave Home");
+            mine = false;
             out.notes.push("Save handed the page a zip of " + bytes.length + " bytes once, closed the review and left nothing waiting");
             if (slots()) out.records.push({ file: CARD, line: 31, check: "the band's Review sends RecordingReview_Click once on the Dashboard, and the review opens" });
             out.records.push({ file: RV, line: 184, check: "Save sends Save_Click once: the page gets the recording as a zip through one hidden link to /transfer/, served once, the review closes and nothing waits on Home" });
@@ -520,6 +528,7 @@
             await settingsShown();
             B.step("Save a Snapshot");
             await oneCall("SaveDiagSnapshot_Click", vm().$id, "Save a Snapshot", function () { return realClick(buttonIn(card(), W.snapshot), "Save a Snapshot"); });
+            mine = true;
             var r3 = await reviewOpened("Save a Snapshot");
             var fr3 = frame(), dl = buttonIn(frame(), W.del), top0 = dl.getBoundingClientRect().top;
             await B.waitFor(function () { return review().CanSave === true || review().CheckFailed === true; }, 15000, "the snapshot's scrub check to answer");
@@ -530,6 +539,7 @@
             await reviewClosed("Delete");
             await B.sleep(500);
             if (engine().HasWaitingRecording === true) throw new Error("a deleted snapshot still waits");
+            mine = false;
             out.notes.push("Save a Snapshot opened the review of a snapshot, and Delete closed it with nothing waiting");
             out.records.push({ line: 1960, check: "Save a Snapshot sends SaveDiagSnapshot_Click once, and the review opens on the snapshot" });
             out.records.push({ file: RV, line: 176, check: "Delete sends Delete_Click once, and the review closes with nothing waiting" });
@@ -544,7 +554,7 @@
             var keepSwitch = q('input[aria-label="' + W.keepLast + '"]', more());
             var saveLast = buttonIn(more(), W.saveLast);
             if (!keepSwitch || !saveLast) throw new Error("no Keep the Last 60 Seconds switch or its Save");
-            var wasOn = vm().ProblemRecordingKeepLastMinute === true;
+            var wasOn = keep0 = vm().ProblemRecordingKeepLastMinute === true;
             if (shows(saveLast) !== wasOn) throw new Error("Save the Last 60 Seconds shows against the switch");
             if (!wasOn) {
                 await realClick(keepSwitch.closest("label"), "Keep the Last 60 Seconds");
@@ -552,6 +562,7 @@
             }
             await B.sleep(3000);
             await oneCall("SaveLastMinute_Click", vm().$id, "Save the Last 60 Seconds", function () { return realClick(saveLast, "Save the Last 60 Seconds"); });
+            mine = true;
             var r4 = await reviewOpened("Save the Last 60 Seconds");
             var x = q(".quiet-close", frame());
             await oneCall("Close_Click", r4.$id, "the X", function () { return realClick(x, "the X"); });
@@ -566,6 +577,7 @@
                 M.invoke(engine(), "RecordingDelete_Click", null);
             }
             await B.waitFor(function () { return engine().HasWaitingRecording !== true; }, 8000, "the last minute to be deleted");
+            mine = false;
             if (slots() && band()) throw new Error("the band stays after its Delete");
             await settingsShown();
             if (!wasOn) {
@@ -590,12 +602,17 @@
         HTMLAnchorElement.prototype.click = ownAnchor;
         if (clip) { clip.writeText = ownWrite; clip.readText = ownRead; }
         try {
-            if (review()) M.invoke(review(), "Close_Click", null);
             var s = vm();
             if (s && s.RecordTiming === false) M.set(s, "RecordTiming", true);
+            if (s && !out.ok && typed0 !== null && s.ProblemRecordingHideTypedKeys !== typed0) M.set(s, "ProblemRecordingHideTypedKeys", typed0);
+            if (s && keep0 !== null && s.ProblemRecordingKeepLastMinute !== keep0) M.set(s, "ProblemRecordingKeepLastMinute", keep0);
             if (s && g0 !== null && s.SelectedSettingsGroup !== g0) M.set(s, "SelectedSettingsGroup", g0);
             if (s && q0) M.set(s, "SettingsSearchText", q0);
-        } catch (e2) { }
+            if (mine && !(phase === 1 && out.ok)) await B.dropRecording(true);
+        } catch (e2) {
+            out.ok = false;
+            out.error = (out.error ? out.error + ", and " : "") + "clean-up: " + String(e2 && e2.message || e2);
+        }
     }
     return out;
 })()

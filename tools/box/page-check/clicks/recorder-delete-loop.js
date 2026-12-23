@@ -22,6 +22,8 @@
     var GROUPS = ["General", "Input", "Hardware", "Data"];
     var RUNS = typeof args.runs === "number" && args.runs > 0 ? args.runs : 12;
     var g0 = null, q0 = null;
+    // True while a snapshot of the run is on the box.
+    var mine = false;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function q(sel, root) { return (root || document).querySelector(sel); }
@@ -124,12 +126,14 @@
     try {
         B.deadline(60000 + RUNS * 25000);
         if (review()) throw new Error("a review is open on the box at the start");
+        if (engine().HasWaitingRecording === true) throw new Error("a recording waits on the box at the start");
         await settingsShown();
         for (var i = 0; i < RUNS; i++) {
             B.step("round " + (i + 1));
             var a1 = B.asks(["SaveDiagSnapshot_Click"]);
             try { await pressAt(buttonIn(card(), W.snapshot)); } finally { a1.stop(); }
             await B.waitFor(function () { return a1.got.length > 0; }, 3000, "Save a Snapshot to send its call");
+            mine = true;
             await B.waitFor(function () { return review() && shows(frame()) && buttonIn(frame(), W.del); }, 15000, "the snapshot's review");
             var fr = frame(), dl0 = buttonIn(fr, W.del), top0 = dl0.getBoundingClientRect().top;
             // The timeline: each frame until 2 s after the check answers,
@@ -163,6 +167,7 @@
             }
             await closed();
             if (engine().HasWaitingRecording === true) throw new Error("a deleted snapshot still waits after round " + (i + 1));
+            mine = false;
         }
         out.ok = true;
     } catch (e) {
@@ -170,10 +175,7 @@
     } finally {
         try {
             out.notes.push(rounds.length + " rounds: " + JSON.stringify(rounds));
-            if (review()) {
-                var dl2 = buttonIn(frame(), W.del);
-                if (dl2) { B.click(dl2, "Delete in the clean-up"); await B.sleep(2000); }
-            }
+            if (mine) await B.dropRecording(true);
             var s = vm();
             if (s && g0 !== null && s.SelectedSettingsGroup !== g0) M.set(s, "SelectedSettingsGroup", g0);
             if (s && q0 && s.SettingsSearchText !== q0) M.set(s, "SettingsSearchText", q0);

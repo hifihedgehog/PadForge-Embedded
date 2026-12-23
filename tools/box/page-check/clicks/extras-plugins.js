@@ -23,7 +23,8 @@
 // A record names a unit of the page's list of parts. What the run proves
 // of a line that is no unit there is a note.
 //
-// The script puts the switches and the Test Controller's settings back.
+// The script puts the switches and the Test Controller's settings back, and
+// a run that fails deletes the recording it made.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -55,7 +56,8 @@
         resetAll: "Reset All" // 2400
     };
     var ownAnchorClick = HTMLAnchorElement.prototype.click, ownInputClick = HTMLInputElement.prototype.click;
-    var made = null;
+    // The controller the run made, and whether a recording of it is on the box.
+    var made = null, mine = false;
 
     function q(sel, root) { return (root || document).querySelector(sel); }
     function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -132,9 +134,11 @@
         };
         M.invoke(s, "RecordProblem_Click");
         await B.waitFor(function () { return settings().IsProblemRecording === true; }, 30000, "the recording to start");
+        mine = true;
         await B.sleep(6000);
         M.invoke(s, "RecordProblem_Click");
-        var review = await B.waitFor(function () { var r = M.root().Main.RecordingReview; return r && r.CanSave === true && r; }, 30000, "the recording's review");
+        var review = await B.waitFor(function () { var r = M.root().Main.RecordingReview; return r && (r.CanSave === true || r.CheckFailed === true) && r; }, 30000, "the recording's review");
+        check(review.CheckFailed !== true, "the scrub check found the box's own values in the recording, so it cannot be saved");
         M.invoke(review, "Save_Click");
         await B.waitFor(function () { return link; }, 15000, "the saved recording");
         HTMLAnchorElement.prototype.click = ownAnchorClick;
@@ -142,6 +146,7 @@
         check(r.status === 200, "the recording's file came with " + r.status);
         var bytes = await r.blob();
         await B.waitFor(function () { return !M.root().Main.RecordingReview; }, 8000, "the review to close");
+        mine = false;
         return new File([bytes], link.name, { type: "application/zip" });
     }
 
@@ -151,6 +156,7 @@
         await B.waitFor(function () { return e() && e().$id !== undefined && e().TestControllerSettings && tile(); }, 20000, "the box's Dashboard and the tile");
         check(e().EnablePlugins === false && e().TestControllerOn === false && e().ReplayOn === false && e().ReplayRepeat === false
             && setting("moves").IsChanged === false && setting("by-hand").IsOn === false, "the run starts with Plugins off at its defaults");
+        check(!M.root().Main.RecordingReview && settings().IsProblemRecording !== true, "a review is open or a recording runs as the run starts");
 
         // -- The tile --
         B.step("the tile");
@@ -407,7 +413,11 @@
                 ["ReplayRepeat", "ReplayOn", "TestControllerOn", "EnablePlugins"].forEach(function (p) { M.set(e(), p, false); });
             }
             await B.sleep(500);
-        } catch (e2) { }
+            if (mine) await B.dropRecording();
+        } catch (e2) {
+            out.ok = false;
+            out.error = (out.error ? out.error + ", and " : "") + "clean-up: " + String(e2 && e2.message || e2);
+        }
     }
     return out;
 })()
