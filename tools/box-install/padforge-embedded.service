@@ -27,6 +27,13 @@ Environment=SDL_GAMECONTROLLERCONFIG_FILE=/usr/lib/padforge-embedded/gamecontrol
 # that 70-padforge-embedded.rules opens decide which of them it can take, and
 # the kernel's xpad keeps the rest.
 Environment=SDL_HIDAPI_LIBUSB_WHITELIST=0
+# glibc gives a thread that finds no arena free a new one, up to eight for
+# each processor core (malloc/arena.c 866-911 and malloc.c 1933 at glibc
+# 2.34), and an arena keeps much of what is freed in it. The program has some
+# sixty threads. On a Raspberry Pi 400 the memory outside .NET's own heap came
+# to 114 MB after 36 minutes of controllers made and deleted, and to 34 MB
+# with two arenas for all threads, at the same processor time.
+Environment=MALLOC_ARENA_MAX=2
 # PadForge keeps its settings and other files beside its program
 # (App.xaml.cs 531, SettingsService.cs 251), so the box's program lives in
 # its user's home, which the user owns.
