@@ -179,7 +179,7 @@
     // (DashboardViewModel.Home.cs): the words before the number, the number,
     // and the words after it. The dash stands in while there is no rate.
     function pollingRuns(rate) {
-        var f = S.words.Dashboard_PollingHz_Format, at = f.indexOf("{0}");
+        var f = S.words.Dashboard_PollingHz_Format.replace("{0:F0}", "{0}"), at = f.indexOf("{0}");
         var number = rate > 0 ? String(Math.round(rate)) : S.words.Dashboard_PollingDash;
         return { lead: f.slice(0, at), number: number, tail: rate > 0 ? f.slice(at + 3) : "" };
     }

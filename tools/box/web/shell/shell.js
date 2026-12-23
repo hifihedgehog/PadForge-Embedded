@@ -60,8 +60,7 @@
         Review_CopySummary: "Copy Summary",            // 1404
         Review_Save: "Save\u2026",                     // 1406
         Review_SaveAndPost: "Save and Post",           // 1407
-        Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge"
-            + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408, which the box words its own way
+        Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge\u2019s page where reports go. Paste the summary there and drop the file on it.", // 1408, which the box words its own way
         ControllerType_Xbox: "Xbox",                   // 130-136
         ControllerType_PlayStation: "PlayStation",
         ControllerType_Nintendo: "Nintendo",
@@ -108,7 +107,7 @@
         About_Title: "About",                          // 1429
         Devices_Title: "Devices",                      // 1754
         Profiles_Title: "Profiles",                    // 3559
-        Dashboard_PollingHz_Format: "{0} Hz",          // 3665, "{0:F0} Hz"
+        Dashboard_PollingHz_Format: "{0:F0} Hz",       // 3665
         Dashboard_PollingDash: "\u2013",               // 3666
         Key_Enter: "Enter",                            // 3904
         Key_Escape: "Esc",                             // 3910
@@ -1238,8 +1237,10 @@
     function typeBarChanged() {
         var t = typeBar;
         var r = rootOf(), list = r && r.TypeBar;
-        if (!t || !list || list === t.old) return;
-        t.old = list;
+        // The box answers every page. The first list is this bar's, and one
+        // after it is another page's, for a slot of its own.
+        if (!t || t.filled || !list || list === t.old) return;
+        t.filled = true;
         t.el.textContent = "";
         list.forEach(function (c) {
             var offered = !!(c.available || c.active);
@@ -2285,7 +2286,8 @@
         var d = dialog;
         if (!d || d.kind !== "add") return;
         var r = rootOf(), vm = r && r.AddController;
-        if (!vm || vm === d.old || vm === d.vm) return;
+        // The first is this dialog's. One after it answers another page.
+        if (!vm || d.vm || vm === d.old) return;
         d.vm = vm;
         d.selected = vm.SelectedDevice;
         drawAddController(d, vm);

@@ -81,15 +81,21 @@ namespace BoxModel
             if (main == null) return;
             var engine = _engine();
             bool runs = engine is { IsRunning: true } && BoxPorts.Gadget != null;
+            var live = runs ? engine.GetVirtualControllers() : null;
             List<Seat> on = null;
-            for (int slot = 0; slot < InputManager.MaxPads && slot < main.Pads.Count; slot++)
+            // A slot whose device is there comes ahead of one whose device is
+            // off, as in PadForge's create pass (IsSlotActive in Pass 2).
+            var slots = Enumerable.Range(0, Math.Min(InputManager.MaxPads, main.Pads.Count));
+            foreach (int slot in runs ? slots.OrderBy(s => engine.HasDeviceOn(s) ? 0 : 1) : slots)
             {
                 string words = "";
-                if (runs && SettingsManager.SlotCreated[slot] && SettingsManager.SlotEnabled[slot]
+                // A slot that took another one's controller in a swap has it
+                // and keeps the mark of its own failed create.
+                if (runs && live[slot] == null && SettingsManager.SlotCreated[slot] && SettingsManager.SlotEnabled[slot]
                     && engine.IsVirtualControllerCreateFailed(slot))
                 {
                     on ??= Seats(engine, coming: true);
-                    if (LeftOut(engine, slot, on) is { } seat) words = Look(engine, seat, on);
+                    if (LeftOut(engine, slot) is { } seat) words = Look(engine, seat, on);
                 }
                 main.Pads[slot].TakeCableNote(words);
                 Say(main, slot, words);
@@ -145,17 +151,18 @@ namespace BoxModel
 
         /// <summary>The message line beside it. PadForge writes there that the
         /// controller could not be created, and the words go under it, change
-        /// with it and leave with it. Another message stays as it
-        /// is.</summary>
+        /// with it and leave with it. For a MIDI slot PadForge names Windows
+        /// MIDI Services (RaiseCreateError), and the line reads as any other
+        /// slot's here. Another message stays as it is.</summary>
         private void Say(MainViewModel main, int slot, string words)
         {
             string line = "";
             if (words.Length > 0)
             {
-                string failed = string.Format(Strings.Instance.Status_Error_Format,
-                    string.Format(Strings.Instance.Status_SlotCreateFailed_Format, Label(slot)));
+                string Failed(string format) => string.Format(Strings.Instance.Status_Error_Format, string.Format(format, Label(slot)));
+                string failed = Failed(Strings.Instance.Status_SlotCreateFailed_Format);
                 line = failed + "\n" + words;
-                if (main.StatusText == failed)
+                if (main.StatusText == failed || main.StatusText == Failed(Strings.Instance.Status_MidiCreateFailed_Format))
                 {
                     _said[slot] = line;
                     main.SetStatus(line, persist: true);
@@ -195,43 +202,69 @@ namespace BoxModel
         /// <summary>The controller a slot asks for while the port has turned it
         /// away, with every device it needs, or null when its create failed for
         /// another reason. A device of a slot's own layout is known from the
-        /// create that was turned away.</summary>
-        private static Seat LeftOut(InputManager engine, int slot, List<Seat> on)
+        /// create that was turned away. Seven devices fill the port, and an
+        /// eighth is turned away before it is made
+        /// (PortDevice.Take).</summary>
+        private static Seat LeftOut(InputManager engine, int slot)
         {
+            if (!PortDevice.Refused(slot, out var refused)) return null;
             var type = engine.SlotControllerTypes[slot];
-            var keys = Keys(slot, type);
-            var refused = keys.Select(PortDevice.RefusedFor).FirstOrDefault(d => d != null);
-            // Seven devices fill the port, and an eighth is turned away before
-            // it is made (PortDevice.Take).
-            if (refused == null && on.Sum(s => s.Devices.Count) < BoxPorts.Gadget.Ports) return null;
             string preset = Preset(engine, slot, type);
-            var devices = type == VirtualControllerType.KeyboardMouse ? Halves(engine, slot)
-                : (refused ?? Form(preset)) is { } device ? new[] { device } : Array.Empty<BoxDeviceInfo>();
+            var devices = Asks(engine, slot, type, preset, refused);
             return devices.Length == 0 ? null : new Seat(slot, type, preset, devices);
         }
+
+        /// <summary>The devices a slot asks the port for: a keyboard and a
+        /// mouse, the MIDI function, or <paramref name="known"/>, else its
+        /// preset's form.</summary>
+        private static BoxDeviceInfo[] Asks(InputManager engine, int slot, VirtualControllerType type, string preset, BoxDeviceInfo known = null) =>
+            type switch
+            {
+                VirtualControllerType.KeyboardMouse => Halves(engine, slot),
+                VirtualControllerType.Midi => new[] { BoxMidiEndpoint.OnCable },
+                _ => (known ?? Form(preset)) is { } device ? new[] { device } : Array.Empty<BoxDeviceInfo>(),
+            };
 
         /// <summary>The controllers on the port, without the box's own keyboard
         /// and mouse, which leave for a controller (BoxGadget.Plug). With
         /// <paramref name="coming"/> also those that have a place on it and are
         /// not there, as while their preset changes or their device is off. A
-        /// controller that is left out must not take that place.</summary>
+        /// controller that is left out must not take that place.
+        ///
+        /// A key names a place in the list, and a controller stays where it is
+        /// when its slot moves past one whose device is off
+        /// (InputManager.RerouteVirtualControllersForReorder). So each slot
+        /// first takes the device of the controller it holds, and the keys tell
+        /// whose the others are.</summary>
         private static List<Seat> Seats(InputManager engine, bool coming)
         {
             var on = PortDevice.OnPorts().Where(p => !p.Device.Yields).ToList();
             var seats = new List<Seat>();
             var assigned = new UserSetting[1];
+            var live = engine.GetVirtualControllers();
+            var held = new BoxDeviceInfo[InputManager.MaxPads][];
+            for (int slot = 0; slot < InputManager.MaxPads; slot++)
+            {
+                if (live[slot] is not HMaestroVirtualController vc || PortLink.ControllerOf(vc) is not { } controller) continue;
+                held[slot] = on.Where(p => ReferenceEquals(p.Controller, controller)).Select(p => p.Device).ToArray();
+                on.RemoveAll(p => ReferenceEquals(p.Controller, controller));
+            }
             for (int slot = 0; slot < InputManager.MaxPads; slot++)
             {
                 if (!SettingsManager.SlotCreated[slot]) continue;
                 var type = engine.SlotControllerTypes[slot];
-                var keys = Keys(slot, type);
                 string preset = Preset(engine, slot, type);
-                var devices = on.Where(p => keys.Contains(p.Key)).Select(p => p.Device).ToArray();
-                on.RemoveAll(p => keys.Contains(p.Key));
-                if (devices.Length == 0 && coming && SettingsManager.SlotEnabled[slot] && !engine.IsVirtualControllerCreateFailed(slot))
-                    devices = type == VirtualControllerType.KeyboardMouse ? Halves(engine, slot)
-                        : Form(preset) is { } form && SettingsManager.UserSettings?.FindByPadIndex(slot, assigned) > 0 ? new[] { form }
-                        : devices;
+                var devices = held[slot] ?? Array.Empty<BoxDeviceInfo>();
+                if (devices.Length == 0)
+                {
+                    var keys = Keys(slot, type);
+                    devices = on.Where(p => keys.Contains(p.Key)).Select(p => p.Device).ToArray();
+                    on.RemoveAll(p => keys.Contains(p.Key));
+                }
+                if (devices.Length == 0 && coming && SettingsManager.SlotEnabled[slot] && !engine.IsVirtualControllerCreateFailed(slot)
+                    && (type == VirtualControllerType.KeyboardMouse
+                        || SettingsManager.UserSettings?.FindByPadIndex(slot, assigned) > 0))
+                    devices = Asks(engine, slot, type, preset);
                 if (devices.Length > 0) seats.Add(new Seat(slot, type, preset, devices));
             }
             if (on.Count > 0) seats.Add(new Seat(-1, VirtualControllerType.Midi, null, on.Select(p => p.Device).ToArray()));
@@ -340,6 +373,12 @@ namespace PadForge.Common.Input
 {
     public partial class InputManager
     {
+        private readonly UserSetting[] _cableRoomScratch = new UserSetting[64];
+
+        /// <summary>Whether a device of the slot is there. The model thread's,
+        /// with a buffer of its own (IsSlotActive).</summary>
+        internal bool HasDeviceOn(int padIndex) => IsSlotActive(padIndex, _cableRoomScratch);
+
         /// <summary>Lets a slot whose create failed try it again on the next
         /// pass, as a change to the slot does (CreateFailedClearReason). On
         /// Windows nothing on another slot decides whether a create goes

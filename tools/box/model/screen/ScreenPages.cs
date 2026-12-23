@@ -4,8 +4,8 @@
 // or a PC, so CoreCheck --display goes through all of it.
 //
 // Where PadForge's own Remote Play page says the same thing, the words are its
-// words (WebAssets/js/play_client.js and play.html). That page is English in
-// every language, and so are these.
+// words (WebAssets/js/play_client.js and play.html), in the language that is
+// picked for the box (ScreenWords.cs).
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using PadForge.Common.Input.OnScreenKeyboard;
@@ -204,87 +204,6 @@ internal interface IScreenOrders
     void Give();
 }
 
-/// <summary>The words.</summary>
-internal static class ScreenWords
-{
-    /// <summary>Why a picture is over: the title, the line and the button, by
-    /// the PC's word for it.</summary>
-    internal static readonly IReadOnlyDictionary<string, (string Title, string Line, string Button)> Ends = new Dictionary<string, (string, string, string)>
-    {
-        ["refused"] = ("Not Allowed", "The answer on {pc} was Don" + Quote + "t Allow.", "Ask Again"),
-        ["noAnswer"] = ("No Answer", "Nobody answered the card on {pc}.", "Ask Again"),
-        ["blocked"] = ("Not Allowed", "{pc} does not show its screen to this device. Its Remote Play page can change that.", "Try Again"),
-        ["tooSoon"] = ("Not Yet", "{pc} said no a moment ago.", "Ask Again"),
-        ["unreachable"] = ("No Picture", "The picture does not get here from {pc}. Its firewall may hold it back, or this device is on another network.", "Try Again"),
-        ["noScreen"] = ("No Display", "{pc} has no display attached.", "Try Again"),
-        ["paused"] = ("Remote Play Is Paused", "It is back {when}.", "Try Again"),
-        ["full"] = ("Four Devices Are Watching", "{pc} shows its screen to four devices at most.", "Try Again"),
-        ["busy"] = ("Other Devices Are Asking", "Answer the cards on {pc} first.", "Ask Again"),
-        ["stopped"] = ("Stopped on the PC", "", "Play Again"),
-        ["lost"] = ("Connection Lost", "{pc} did not come back.", "Try Again"),
-        ["replaced"] = ("Playing on Another Page", "This device shows {pc} on another page.", "Play Here"),
-        ["off"] = ("Remote Play Is Off", "Turn it on in PadForge on {pc}.", "Try Again"),
-        ["failed"] = ("No Picture", "{pc} could not make the picture.", "Try Again"),
-    };
-
-    private const string Quote = "\x2019";
-
-    /// <summary>The words for an end. A later PadForge may have reasons this
-    /// one does not know.</summary>
-    internal static (string Title, string Line, string Button) End(string why)
-        => Ends.TryGetValue(why ?? "", out var end) ? end : Ends["failed"];
-
-    /// <summary>The stream's state in a word or two, for the menu.</summary>
-    internal static string InShort(LinkWatchState state, bool held) => state switch
-    {
-        LinkWatchState.Waiting => "Waiting for an answer",
-        LinkWatchState.Watching => held ? "Waiting for Windows" : "Playing",
-        _ => "Reconnecting",
-    };
-
-    /// <summary>Beside the access code, as PadForge's own page calls
-    /// it.</summary>
-    internal const string Code = "Access Code";
-    /// <summary>PadForge's English words for a key, as the box has
-    /// them.</summary>
-    internal static string Of(string key)
-        => PlatformWords.BoxWord(key, System.Globalization.CultureInfo.GetCultureInfo("en"))
-            ?? PadForge.Resources.Strings.Strings.ResourceManager.GetString(key, System.Globalization.CultureInfo.InvariantCulture) ?? key;
-
-    /// <summary>Beside the address and its code.</summary>
-    internal const string Browser = "Scan with a phone in the same network, or open the address on a PC.";
-
-    internal static readonly (string Value, string Name)[] Qualities = [("fastest", "Least Delay"), ("balanced", "Balanced"), ("best", "Best Picture")];
-    internal static readonly double[] Pointers = [1, 1.5, 2, 3, 4, 5];
-
-    /// <summary>A PC's name in a sentence, which may begin with it.</summary>
-    internal static string Named(string text, string pc, string when = "")
-    {
-        text = text.Replace("{pc}", pc).Replace("{when}", when);
-        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
-    }
-
-    /// <summary>Minutes and seconds.</summary>
-    internal static string Clock(long seconds) => $"{seconds / 60}:{seconds % 60:00}";
-
-    /// <summary>How long a pause lasts. PadForge's page says the time of day,
-    /// which would be wrong on a box whose time zone nobody has set.</summary>
-    internal static string When(long seconds)
-    {
-        if (seconds <= 0) return "later";
-        long minutes = (seconds + 59) / 60;
-        if (minutes == 1) return "in a minute";
-        if (minutes <= 90) return $"in {minutes} minutes";
-        return $"in {(minutes + 30) / 60} hours";
-    }
-
-    internal static string Display(ScreenMonitor m)
-    {
-        int digit = m.Id.AsSpan().IndexOfAnyInRange('0', '9');
-        return $"Display {(digit < 0 ? "" : m.Id[digit..])} ({m.Width} x {m.Height})";
-    }
-}
-
 /// <summary>What was picked for the picture of one PC, until that PC says that
 /// it has it. A pick that was made while no line could carry it, or that went
 /// out just before the line died, is said once more
@@ -406,6 +325,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     /// is up.</summary>
     internal ScreenPage Page(ScreenFacts f, long now)
     {
+        ScreenWords.Follow();
         if (f.Play is not { Shown: true }) Close();
         if (f.Play != null) Leave();
         var page = f.Play is { } play ? Playing(f, play, now) : InPart(f, now) ?? Start(f);
@@ -523,36 +443,36 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     {
         var page = new ScreenPage(StartId, ScreenGround.Full, "PadForge") { Address = f.Address, Code = f.Code, Note = Controllers(f.Controllers) };
         // What keeps everything else from working comes first.
-        if (!f.EngineRuns) return page with { Line = "The engine is stopped, so no controller works. Open PadForge in a browser and start it there.", Note = "" };
+        if (!f.EngineRuns) return page with { Line = ScreenWords.Own("First_EngineStopped"), Note = "" };
         var hints = new List<ScreenHint>();
         var more = _parts.SelectMany(p => p.Entries(f)).ToArray();
         bool pairs = more.Any(e => e.Id == ScreenLink.Entry);
-        if (!f.Decodes) page = page with { Line = "This device has no H.264 decoder, so it cannot show the screen of a PC." };
-        else if (!f.LinkRuns) page = page with { Line = "Remote Link is off, so no PC can be reached. " + (pairs ? "Turn it on here, or in a browser under Extras." : "Open PadForge in a browser and turn it on under Extras.") };
-        else if (f.Pcs.Count == 0) page = page with { Line = "No paired PCs. " + (pairs ? "Pair one here, or in a browser under Extras." : "Open PadForge in a browser and pair one under Extras.") + " Its screen can be played here then." };
+        if (!f.Decodes) page = page with { Line = ScreenWords.Own("First_NoDecoder") };
+        else if (!f.LinkRuns) page = page with { Line = ScreenWords.Own(pairs ? "First_LinkOff" : "First_LinkOffBrowser") };
+        else if (f.Pcs.Count == 0) page = page with { Line = ScreenWords.Own(pairs ? "First_NoPcs" : "First_NoPcsBrowser") };
         else
         {
             page = page with
             {
-                Line = "Play a paired PC on this display.",
-                Rows = f.Pcs.Select(pc => new ScreenRow(pc.Fingerprint, pc.Name) { Value = !pc.Connected ? "Offline" : pc.KnowsPlay ? "Connected" : "Needs PadForge 7" }).ToArray(),
+                Line = ScreenWords.Own("First_Line"),
+                Rows = f.Pcs.Select(pc => new ScreenRow(pc.Fingerprint, pc.Name) { Value = !pc.Connected ? ScreenWords.Of("RemoteLink_Offline") : pc.KnowsPlay ? ScreenWords.Of("RemoteLink_Connected") : ScreenWords.Own("First_OldPadForge") }).ToArray(),
                 // The PC that was watched last, or the first one that is there.
                 Picked = f.Pcs.Any(pc => pc.Fingerprint == f.LastPc) ? f.LastPc : f.Pcs.FirstOrDefault(pc => pc.Connected).Fingerprint ?? "",
             };
         }
         page = page with { Rows = [.. page.Rows, .. more] };
-        if (page.Rows.Count > 0) hints.Add(new(OskInput.South, more.Any(e => e.Id == Picked(page)) ? "Select" : "Play"));
-        if (f.Others) hints.Add(new(OskInput.East, "Give the controllers back"));
+        if (page.Rows.Count > 0) hints.Add(new(OskInput.South, more.Any(e => e.Id == Picked(page)) ? ScreenWords.Select : ScreenWords.Own("Hint_Play")));
+        if (f.Others) hints.Add(new(OskInput.East, ScreenWords.Own("Hint_Give")));
         return page with { Hints = f.Holds ? hints : TakeThem };
     }
 
-    internal static readonly ScreenHint[] TakeThem = [new(OskInput.View, OskInput.Menu, "Hold both for a second to use the controllers here")];
+    internal static ScreenHint[] TakeThem => [new(OskInput.View, OskInput.Menu, ScreenWords.Own("Hint_Take"))];
 
     private static string Controllers(int count) => count switch
     {
-        0 => "No controller connected. Connect one with a cable or over Bluetooth.",
-        1 => "1 controller connected",
-        _ => $"{count} controllers connected",
+        0 => ScreenWords.Own("First_NoController"),
+        1 => ScreenWords.Own("First_OneController"),
+        _ => ScreenWords.Own("First_Controllers_Format", count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
     };
 
     // A picture that was asked for.
@@ -574,46 +494,44 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         {
             // The PC has the controllers, and its picture comes back by itself.
             if (state == LinkWatchState.Watching && !play.Held) return null;
-            return new ScreenPage("away", ScreenGround.Veil, state == LinkWatchState.Watching ? HeldTitle : "Reconnecting")
+            return new ScreenPage("away", ScreenGround.Veil, ScreenWords.Own(state == LinkWatchState.Watching ? "Ask_Held" : "Ask_Reconnecting"))
             {
                 Busy = true,
-                Line = ScreenWords.Named(state == LinkWatchState.Watching ? HeldLine : "The connection to {pc} dropped.", pc),
-                Hints = [new(OskInput.View, OskInput.Menu, "Hold both for a second for the menu")],
+                Line = ScreenWords.OfPc(state == LinkWatchState.Watching ? "Ask_Held_Line_Format" : "Ask_Reconnecting_Line_Format", pc),
+                Hints = [new(OskInput.View, OskInput.Menu, ScreenWords.Own("Hint_Menu"))],
             };
         }
 
         long left = Left(play, now);
+        string Own(string key) => ScreenWords.OfPc(key, pc);
         var (title, line) = state switch
         {
-            LinkWatchState.Waiting => ("Allow It on " + pc, "A card on the PC asks whether to show its screen here. It waits " + ScreenWords.Clock(left) + "."),
-            LinkWatchState.Starting or LinkWatchState.Watching => play.Held ? (HeldTitle, HeldLine) : ("Starting the Picture", ""),
-            LinkWatchState.Searching => ("Connecting", "Looking for a direct connection to {pc}."),
-            LinkWatchState.NoPath => ("No Direct Connection", "{pc} can be reached through a relay alone, and that is too slow for a picture. This device keeps looking for another way."),
-            LinkWatchState.Unsupported => ("PadForge 7 Is Needed", "{pc} has an older PadForge, which cannot show its screen. Update it there."),
-            LinkWatchState.Interrupted => ("Reconnecting", "The connection to {pc} dropped."),
-            _ => now - play.AskedAt < SlowMs ? ("Connecting", "") : ("No Answer Yet", "{pc} does not answer. This device keeps trying."),
+            LinkWatchState.Waiting => (Own("Ask_Allow_Format"), ScreenWords.Own("Ask_Allow_Line_Format", ScreenWords.Clock(left))),
+            LinkWatchState.Starting or LinkWatchState.Watching => play.Held ? (Own("Ask_Held"), Own("Ask_Held_Line_Format")) : (Own("Ask_Starting"), ""),
+            LinkWatchState.Searching => (Own("Ask_Connecting"), Own("Ask_Searching_Format")),
+            LinkWatchState.NoPath => (Own("Ask_NoPath"), Own("Ask_NoPath_Line_Format")),
+            LinkWatchState.Unsupported => (Own("Ask_Old"), Own("Ask_Old_Line_Format")),
+            LinkWatchState.Interrupted => (Own("Ask_Reconnecting"), Own("Ask_Reconnecting_Line_Format")),
+            _ => now - play.AskedAt < SlowMs ? (Own("Ask_Connecting"), "") : (Own("Ask_NoAnswerYet"), Own("Ask_NoAnswerYet_Line_Format")),
         };
         return new ScreenPage("asking", play.Shown ? ScreenGround.Veil : ScreenGround.Full, title)
         {
             Busy = state != LinkWatchState.Unsupported,
-            Line = ScreenWords.Named(line, pc),
-            Rows = [new(Cancel, "Cancel")],
-            Hints = f.Holds ? [new(OskInput.East, "Cancel")] : TakeThem,
+            Line = line,
+            Rows = [new(Cancel, ScreenWords.Cancel)],
+            Hints = f.Holds ? [new(OskInput.East, ScreenWords.Cancel)] : TakeThem,
         };
     }
 
-    private const string HeldTitle = "Waiting for Windows";
-    private const string HeldLine = "{pc} shows a security prompt or its lock screen, and Windows keeps those private. The picture comes back afterward.";
-
     private ScreenPage Over(ScreenFacts f, ScreenPlay play, long now)
     {
-        var (title, line, button) = ScreenWords.End(play.Why);
         long left = Left(play, now), wait = play.Why == "paused" ? 0 : left;
+        var (title, line, button) = ScreenWords.End(play.Why, play.Name, left, wait);
         return new ScreenPage("over " + play.Why, play.Shown ? ScreenGround.Veil : ScreenGround.Full, title)
         {
-            Line = ScreenWords.Named(line, play.Name, ScreenWords.When(left)),
-            Rows = [new(Again, wait > 0 ? button + " in " + ScreenWords.Clock(wait) : button) { Off = wait > 0 }, new(BackId, "Back")],
-            Hints = f.Holds ? [new(OskInput.South, "Select"), new(OskInput.East, "Back")] : TakeThem,
+            Line = line,
+            Rows = [new(Again, button) { Off = wait > 0 }, new(BackId, ScreenWords.Back)],
+            Hints = f.Holds ? [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Back)] : TakeThem,
         };
     }
 
@@ -638,16 +556,16 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     private static ScreenPage InMenu(ScreenFacts f, ScreenPlay play, LinkWatchState state)
     {
         var view = play.View;
-        var rows = new List<ScreenRow> { new(Go, "Keep Playing"), Choice(Quality, "Quality", ScreenWords.Qualities, view.Quality) };
-        if (play.Monitors.Count > 1) rows.Add(Choice(Display, "Display", Displays(play), view.Display));
-        rows.Add(new(Sound, "Sound", ScreenRowKind.Switch) { On = view.Sound, Less = view.Sound, More = !view.Sound });
-        rows.Add(Choice(Pointer, "Pointer Size", Pointers(view), view.Pointer));
-        rows.Add(new(StopId, "Stop"));
+        var rows = new List<ScreenRow> { new(Go, ScreenWords.Own("Menu_Go")), Choice(Quality, ScreenWords.Own("Menu_Quality"), ScreenWords.Qualities, view.Quality) };
+        if (play.Monitors.Count > 1) rows.Add(Choice(Display, ScreenWords.Of("Pad_Lighting_ScreenDisplay"), Displays(play), view.Display));
+        rows.Add(new(Sound, ScreenWords.Own("Menu_Sound"), ScreenRowKind.Switch) { On = view.Sound, Less = view.Sound, More = !view.Sound });
+        rows.Add(Choice(Pointer, ScreenWords.Own("Menu_Pointer"), Pointers(view), view.Pointer));
+        rows.Add(new(StopId, ScreenWords.Of("Common_Stop")));
         return new ScreenPage("menu", ScreenGround.Beside, play.Name)
         {
             Line = ScreenWords.InShort(state, play.Held),
             Rows = rows,
-            Hints = f.Holds ? [new(OskInput.South, "Select"), new(OskInput.East, "Close")] : TakeThem,
+            Hints = f.Holds ? [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Of("Common_Close"))] : TakeThem,
         };
     }
 
@@ -704,7 +622,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     }
 
     private static (string, string)[] Displays(ScreenPlay play)
-        => [("", "Primary Display"), .. play.Monitors.Select(m => (m.Id, ScreenWords.Display(m)))];
+        => [("", ScreenWords.Of("Pad_Lighting_ScreenDisplayPrimary")), .. play.Monitors.Select(m => (m.Id, ScreenWords.Display(m)))];
 
     /// <summary>The sizes to pick from, and the one a phone's slider left the PC
     /// with.</summary>

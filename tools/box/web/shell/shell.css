@@ -1400,3 +1400,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
    box follows its row, as WPF lays out a pinned drawing's margin in its
    parent's room. */
 svg * { direction: ltr; }
+
+/* A color's hex reads # first in every language, at the side its page's
+   text starts from. */
+[dir="rtl"] .text-box:is(.ex-mg-hex, .ex-os-hex, .lighting-entry-hex, .lightbar-hex, .sh-hex, .hex-edit) { direction: ltr; text-align: right; }

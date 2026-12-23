@@ -133,7 +133,7 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     public LinkServer Link => input()?.LinkForPlay;
 
     public IEnumerable<(string Fingerprint, string Name)> Paired
-        => (input()?.PairedPcs?.Peers ?? []).Select(pc => (pc.FingerprintHex, pc.Name is { Length: > 0 } own ? own : pc.HostName is { Length: > 0 } learned ? learned : "Paired PC"));
+        => (input()?.PairedPcs?.Peers ?? []).Select(pc => (pc.FingerprintHex, pc.Name is { Length: > 0 } own ? own : pc.HostName is { Length: > 0 } learned ? learned : ScreenWords.Of("RemoteLink_DefaultPeerName")));
 
     public bool EngineRuns => input()?.Engine?.IsRunning == true;
     public bool CableTaken => BoxPlay.CableTakesControllers();
