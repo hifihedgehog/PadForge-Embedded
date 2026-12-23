@@ -211,6 +211,10 @@
     .handover { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
     .handover .ui-card { flex-wrap: wrap; row-gap: 8px; }
     .address { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    /* An address inside a sentence stands out from it, and one tap or click
+       marks all of it. */
+    .ui-infobar-text .address, #code-none .address { color: var(--ColdBrush); font-weight: 600; user-select: all; -webkit-user-select: all; }
+    .ui-infobar-text .ui-button { margin-top: 8px; }
     .code { font: 600 20px/28px var(--DisplayFontFamily); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
     .label { color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
 </style>
@@ -223,7 +227,10 @@
     <section id="pick">
         <div class="ui-infobar" id="no-code" role="status" hidden>
             <span id="no-code-icon"></span>
-            <div class="ui-infobar-text" data-word="Box_SetUp_NoCode">The access code will not show here until you switch PadForge&rsquo;s device off and on, then open this page again.</div>
+            <div class="ui-infobar-text">
+                <div id="no-code-text"></div>
+                <button type="button" class="ui-button" id="copy-first"></button>
+            </div>
         </div>
         <div class="ui-card" id="code-first" hidden>
             <div class="ui-card-head">
@@ -260,7 +267,7 @@
             <div class="ui-card-head">
                 <div class="label" data-word="Dashboard_WebAccessCode">Access Code</div>
                 <div class="code" id="code-line"><bdi dir="ltr" id="code"></bdi></div>
-                <div class="ui-card-header" id="code-none" data-word="Box_SetUp_NoCode" hidden>The access code will not show here until you switch PadForge&rsquo;s device off and on, then open this page again.</div>
+                <div class="ui-card-header" id="code-none" hidden></div>
             </div>
         </div>
         <p class="lead" id="handover-after"></p>
@@ -339,7 +346,7 @@
     var handover = document.getElementById("handover");
     var noCode = document.getElementById("no-code");
     var codeFirst = document.getElementById("code-first");
-    var picked = null, joined = null, polling = 0;
+    var picked = null, joined = null, polling = 0, plain = "";
 
     // InfoBar's severity icons, filled, as the page's controls.js puts
     // them in front (SEVERITY): DismissCircle for an error, Info otherwise.
@@ -350,9 +357,14 @@
     reveal.setAttribute("aria-label", word("Box_SetUp_ShowPassword", "Show password"));
     password.placeholder = word("RemoteLink_PasswordLabel", "Password");
     password.setAttribute("aria-label", password.placeholder);
-    var copy = document.getElementById("copy");
-    copy.appendChild(symbol("Copy24", 16));
-    copy.appendChild(document.createTextNode(word("Extras_CopyAddress", "Copy Address")));
+    // Copy Address, in the hand-over and beside the sentence that names the
+    // address before the join.
+    function copyButton(id, address) {
+        var button = document.getElementById(id);
+        button.appendChild(symbol("Copy24", 16));
+        button.appendChild(document.createTextNode(word("Extras_CopyAddress", "Copy Address")));
+        button.addEventListener("click", function () { copyText(address()); });
+    }
 
     // Puts a text into an element with the network's name in its places. The
     // name stands apart from the text around it, so one written in the other
@@ -362,6 +374,17 @@
         text.split("{0}").forEach(function (part, i) {
             if (i) el.appendChild(document.createElement("bdi")).textContent = name;
             el.appendChild(document.createTextNode(part));
+        });
+    }
+
+    // For a box in use: the page's address, which shows the access code on
+    // the network the box joins. An address reads left to right in every
+    // language.
+    function tellAddress(el, address) {
+        tell(el, word("Box_SetUp_CodeAfter_Format", "After PadForge joins, open {0} on that network. The page there shows the access code."), address);
+        Array.prototype.forEach.call(el.querySelectorAll("bdi"), function (b) {
+            b.className = "address";
+            b.dir = "ltr";
         });
     }
 
@@ -444,17 +467,20 @@
         });
     }
 
-    // The state says whether a join's answer will carry the access code
-    // (givesCode), and it holds the code when it will. The code then stands
+    // The state says whether this view hands the access code over
+    // (givesCode), and it holds the code when it does. The code then stands
     // over the list from the start, since a phone can close this view as
-    // soon as the join closes the access point. When no code will come, the
-    // sentence that says how to get it stands there. The state is asked
-    // first, so neither moves a row that is already drawn.
+    // soon as the join closes the access point. For a box in use the sentence
+    // that names the address to open after the join stands there, for the
+    // same reason. The state is asked first, so neither moves a row that is
+    // already drawn.
     function load() {
         fetch("/setup/state", { cache: "no-store" }).then(function (r) {
             return r.ok ? r.json() : null;
         }).then(function (s) {
-            noCode.hidden = !s || s.givesCode !== false;
+            noCode.hidden = !s || s.givesCode !== false || !s.address;
+            plain = s && s.address || "";
+            tellAddress(document.getElementById("no-code-text"), plain);
             codeFirst.hidden = !s || !s.code;
             document.getElementById("code-now").textContent = s && s.code || "";
         }).then(loadNetworks, loadNetworks);
@@ -511,8 +537,8 @@
 
     // The join's answer comes before the box leaves this network, so the
     // code and the address to open next stay on this page from here on. An
-    // answer without the code puts the sentence that says how to get it in
-    // the code's place.
+    // answer without the code puts the sentence that names the address which
+    // shows it in the code's place.
     function handOver(net, a) {
         joined = net;
         pick.hidden = true;
@@ -523,6 +549,7 @@
         document.getElementById("code").textContent = a.code || "";
         document.getElementById("code-line").hidden = !a.code;
         document.getElementById("code-none").hidden = !!a.code;
+        tellAddress(document.getElementById("code-none"), a.address);
         tell(document.getElementById("handover-after"),
             word("Box_SetUp_ComesBack_Format", "If PadForge cannot join {0}, this network comes back, and this page says why."), net.ssid);
         handover.hidden = false;
@@ -597,10 +624,8 @@
         return done;
     }
 
-    copy.addEventListener("click", function () {
-        copyText(document.getElementById("address").textContent);
-    });
-
+    copyButton("copy", function () { return document.getElementById("address").textContent; });
+    copyButton("copy-first", function () { return plain; });
     load();
 })();
 </script>
