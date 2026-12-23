@@ -15,9 +15,13 @@
 //          whether the box let the node go once the watch lapsed.
 // write    RawHidOutput.Write sends a stand-in wheel COUNT reports of 8 bytes,
 //          10000 when no count is given, with their number in the last four.
-//          The check prints how long a write took, each one that took 100 ms
-//          or more or changed the answer, and the threads and the open nodes
-//          left a second after ResetDevice. Never point it at a real wheel.
+//          PATH may name several nodes with commas between them, and each is
+//          written to by a thread of its own at the same time. The check
+//          prints how long a write took, each one that took 100 ms or more or
+//          changed the answer, and the threads and the open nodes left a
+//          second after ResetDevice. It writes with the priority the input
+//          loop has, and as an ordinary thread where the process may not run
+//          ahead of others. Never point it at a real wheel.
 //
 // A device made through /dev/uhid can stand in for each, and shows the feature
 // reports it gets.
@@ -29,6 +33,8 @@ using PadForge.Common.Recording;
 
 static class HidCheck
 {
+    static string s_winshim;
+
     internal static int Run(string[] args)
     {
         if (args.Length < 4)
@@ -38,7 +44,8 @@ static class HidCheck
         }
         string sdl = Path.GetFullPath(args[1]);
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
-        BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine);
+        s_winshim = File.Exists(winshim) ? winshim : null;
+        BoxModel.BoxCore.Prepare(sdl, s_winshim, Console.WriteLine);
         return args[2] switch
         {
             "headset" => Headset(args[3]),
@@ -118,8 +125,22 @@ static class HidCheck
         return open == 0 ? 0 : 1;
     }
 
-    static int Write(string path, int count)
+    static int Write(string paths, int count)
     {
+        bool taken = true;
+        var writers = paths.Split(',').Select(path => new Thread(() => { if (!WriteTo(path, count)) taken = false; })).ToArray();
+        foreach (Thread writer in writers) writer.Start();
+        foreach (Thread writer in writers) writer.Join();
+        Thread.Sleep(1000);
+        int open = Directory.GetFileSystemEntries("/proc/self/fd").Count(f => new FileInfo(f).LinkTarget?.StartsWith("/dev/hidraw", StringComparison.Ordinal) == true);
+        Console.WriteLine($"WRITE {open} nodes open and {Directory.GetDirectories("/proc/self/task").Length} threads");
+        return taken && open == 0 ? 0 : 1;
+    }
+
+    static bool WriteTo(string path, int count)
+    {
+        TakeLoopsTurn();
+        string name = Path.GetFileName(path);
         var report = new byte[] { 0x01, 0xF8, 0x09, 0x01, 0, 0, 0, 0 };
         var took = new List<double>(count);
         int refused = 0;
@@ -131,7 +152,7 @@ static class HidCheck
             // plugged in, which these reports are not for.
             if (DeviceOf(path) is string now && now != device)
             {
-                Console.WriteLine($"WRITE {path} is another device since number {n}, which is not sent");
+                Console.WriteLine($"WRITE {name} is another device since number {n}, which is not sent");
                 break;
             }
             System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(report.AsSpan(4), n);
@@ -139,7 +160,7 @@ static class HidCheck
             bool ok = RawHidOutput.Write(path, report);
             double ms = System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds;
             if (ms >= 100 || ok != last)
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"WRITE {DateTime.Now:HH:mm:ss.fff} number {n} {(ok ? "taken" : "refused")} after {ms:F1} ms"));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"WRITE {DateTime.Now:HH:mm:ss.fff} {name} number {n} {(ok ? "taken" : "refused")} after {ms:F1} ms"));
             last = ok;
             if (ok) took.Add(ms);
             else
@@ -151,13 +172,21 @@ static class HidCheck
         took.Sort();
         if (took.Count > 0)
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"WRITE {took.Count} taken, {refused} refused, median {took[took.Count / 2]:F4} ms, mean {took.Average():F4}, 99 of 100 under {took[took.Count * 99 / 100]:F4}, longest {took[^1]:F4}"));
+                $"WRITE {name} {took.Count} taken, {refused} refused, median {took[took.Count / 2]:F4} ms, mean {took.Average():F4}, 99 of 100 under {took[took.Count * 99 / 100]:F4}, longest {took[^1]:F4}"));
         RawHidOutput.ResetDevice(path);
-        Thread.Sleep(1000);
-        int open = Directory.GetFileSystemEntries("/proc/self/fd").Count(f => new FileInfo(f).LinkTarget?.StartsWith("/dev/hidraw", StringComparison.Ordinal) == true);
-        Console.WriteLine($"WRITE {open} nodes open and {Directory.GetDirectories("/proc/self/task").Length} threads");
-        return took.Count > 0 && open == 0 ? 0 : 1;
+        return took.Count > 0;
     }
+
+    /// <summary>Gives this thread the input loop's turn, by the call the loop
+    /// makes at its start (InputManager.PollingLoop).</summary>
+    static void TakeLoopsTurn()
+    {
+        if (s_winshim == null) return;
+        IntPtr begin = NativeLibrary.GetExport(NativeLibrary.Load(s_winshim), "timeBeginPeriod");
+        Marshal.GetDelegateForFunctionPointer<TimeBeginPeriod>(begin)(1);
+    }
+
+    delegate uint TimeBeginPeriod(uint ms);
 
     /// <summary>The kernel's name for the HID device behind a hidraw node,
     /// whose last part counts up with each device plugged in

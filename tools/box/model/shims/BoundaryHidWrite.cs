@@ -716,9 +716,19 @@ namespace PadForge.Common.Input
         /// <summary>The threads that serve the open nodes, one node each from
         /// its open to its close. A thread waits a while for another node
         /// after that, since the DualSense relay opens and closes one for
-        /// each report (RawHidOutput.WriteOnce).</summary>
+        /// each report (RawHidOutput.WriteOnce). The input loop and the threads
+        /// that pace sound and vibration run ahead of the ordinary ones, and
+        /// they wait here for a write to end. So these threads run ahead too,
+        /// or on a busy processor the caller would wait behind every ordinary
+        /// thread, which it did not when it made the write itself.</summary>
         static class Writers
         {
+            /// <summary>The call by which PadForge's own loops ask for their
+            /// turn, answered by timeBeginPeriod in winshim.c. The thread ends
+            /// ahead, so the request is never taken back.</summary>
+            [DllImport("winmm.dll")]
+            static extern uint timeBeginPeriod(uint uPeriod);
+
             const int IdleMs = 10000;
             static readonly Queue<Held> s_waiting = new();
             static int s_free;
@@ -739,6 +749,10 @@ namespace PadForge.Common.Input
 
             static void Work()
             {
+                // Without the stand-in for Windows' libraries no thread runs
+                // ahead, the caller's included.
+                try { timeBeginPeriod(1); }
+                catch (DllNotFoundException) { }
                 for (;;)
                 {
                     Held held;
