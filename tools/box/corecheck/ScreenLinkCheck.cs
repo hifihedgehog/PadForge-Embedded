@@ -47,6 +47,7 @@ static class ScreenLinkCheck
         TheCall();
         TheAnswer();
         TheVisitor();
+        OverOthers();
         InABrowser();
         ThePaired();
         TheThread();
@@ -122,7 +123,7 @@ static class ScreenLinkCheck
         internal long Now = 100_000;
         internal ScreenFacts Facts = new() { LinkRuns = true, EngineRuns = true, Decodes = true, Controllers = 1, Holds = true };
 
-        internal Room() => _flow = new ScreenFlow(Orders, [new ScreenLink(Link)]);
+        internal Room(params IScreenPart[] others) => _flow = new ScreenFlow(Orders, [new ScreenLink(Link), .. others]);
 
         internal ScreenPage Page => _flow.Page(Facts, Now);
         internal string Shows => ScreenSetupCheck.Shows(Page);
@@ -363,6 +364,46 @@ static class ScreenLinkCheck
         room.Facts = room.Facts with { Holds = false };
         room.Asks(10);
         Is("while others have the controllers it says how to get them", room.Page.Hints[0].Text, "Hold both for a second to use the controllers here");
+        room.Press(PadKey.Accept);
+        Is("and an answer without them leaves them where they are", room.Orders.Taken + " " + room.Link.Heard, "0 no to 10");
+    }
+
+    /// <summary>A part that comes up by itself too, and has time.</summary>
+    sealed class Guest : IScreenPart
+    {
+        internal bool Wants, Up;
+        public IEnumerable<ScreenRow> Entries(ScreenFacts f) => [new("guest", "A Guest")];
+        public bool Calls(ScreenFacts f, long now) => Wants;
+        public void Open(string entry, ScreenFacts f, long now) => Up = true;
+        public ScreenPage Page(ScreenFacts f, long now) => Up ? new("guest", ScreenGround.Full, "A Guest") { Rows = [new("one", "One")] } : null;
+        public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now) => Close();
+        public void Close() => Wants = Up = false;
+        public void Dispose() { }
+    }
+
+    static void OverOthers()
+    {
+        var guest = new Guest();
+        var room = new Room(guest);
+        guest.Wants = true;
+        Is("another part comes up by itself", room.Page.Title, "A Guest");
+        room.Asks(1);
+        Is("a question comes over it", room.Shows, Asked());
+        room.Press(PadKey.Accept);
+        room.Link.Shut();
+        room.Press(PadKey.Accept);
+        Is("and then it is back", room.Page.Title + " " + guest.Up, "A Guest True");
+        room.Press(PadKey.Back);
+        Is("until somebody closes it", room.Page.Title, "PadForge");
+        room.Press(PadKey.Accept);
+        guest.Wants = true;
+        Is("over the list of devices it does not come", room.Page.Id, "near");
+        room.Press(PadKey.Back);
+        Is("but after it", room.Page.Title, "A Guest");
+        room.Asks(2);
+        _ = room.Page;
+        room.Gone();
+        Is("a display that goes closes both", !guest.Up && room.Shows == Asked());
     }
 
     /// <summary>The page in a browser shows the same question.</summary>

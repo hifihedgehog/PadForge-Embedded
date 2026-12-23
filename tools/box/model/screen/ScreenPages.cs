@@ -389,7 +389,9 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         var row = page.Rows.FirstOrDefault(r => r.Id == page.Picked);
         if (_part != null)
         {
-            if (page.Takes) orders.Take();
+            // A press without the controllers is a finger's. Somebody else may
+            // be playing with them.
+            if (page.Takes && f.Holds) orders.Take();
             _part.Press(key, row, f, now);
             return;
         }
@@ -428,13 +430,19 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     /// itself now.</summary>
     private ScreenPage InPart(ScreenFacts f, long now)
     {
-        if (_under == null && _parts.FirstOrDefault(p => p != _part && p.Calls(f, now)) is { } calls)
+        // One that is done leaves its place to the one below it, or to another
+        // one that calls.
+        for (int i = 0; i <= _parts.Count; i++)
         {
-            (_part, _under) = (calls, _part);
-            calls.Open("", f, now);
-        }
-        for (; _part != null; (_part, _under) = (_under, null))
+            if (_under == null && _parts.FirstOrDefault(p => p != _part && (_part == null || p.Urgent) && p.Calls(f, now)) is { } calls)
+            {
+                (_part, _under) = (calls, _part);
+                calls.Open("", f, now);
+            }
+            if (_part == null) return null;
             if (_part.Page(f, now) is { } page) return page;
+            (_part, _under) = (_under, null);
+        }
         return null;
     }
 

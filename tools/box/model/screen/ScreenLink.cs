@@ -146,6 +146,8 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
 
     public bool Calls(ScreenFacts f, long now) => pairing.Now.Question is { } q && q.Number != _shown && q.Number != _done && now - q.Since < LimitMs;
 
+    public bool Urgent => true;
+
     public void Open(string entry, ScreenFacts f, long now)
     {
         _opened = entry.Length > 0;
