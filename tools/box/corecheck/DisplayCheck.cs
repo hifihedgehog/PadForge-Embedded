@@ -121,6 +121,7 @@ static class DisplayCheck
         Add("menu", Facts(two), menu: true);
         Add("menu-one", Facts(Play(LinkWatchState.Watching, shown: true) with { View = new ScreenView { Sound = false } }) with { Labels = OskFamily.PlayStation }, menu: true);
         Add("menu-off", Facts(two) with { Holds = false }, menu: true);
+        all.AddRange(SetUpCheck.Samples());
         return all;
     }
 
@@ -636,7 +637,7 @@ static class DisplayCheck
         ScreenPage[] others =
         [
             Page() with { Id = "other" }, Page() with { Ground = ScreenGround.Veil }, Page() with { Title = "other" }, Page() with { Line = "other" }, Page() with { Busy = true },
-            Page() with { Rows = [] }, Page() with { Picked = "" }, Page() with { Live = true }, Page() with { Note = "other" }, Page() with { Address = "other" },
+            Page() with { Rows = [] }, Page() with { Picked = "" }, Page() with { Live = true }, Page() with { Note = "other" }, Page() with { Address = "other" }, Page() with { Code = "other" },
             Page() with { Hints = [new(OskInput.East, "Play")] }, Page() with { Labels = OskFamily.PlayStation },
             Page() with { Rows = [row with { Id = "other" }] }, Page() with { Rows = [row with { Text = "other" }] }, Page() with { Rows = [row with { Kind = ScreenRowKind.Switch }] },
             Page() with { Rows = [row with { Value = "other" }] }, Page() with { Rows = [row with { On = true }] }, Page() with { Rows = [row with { Off = true }] },

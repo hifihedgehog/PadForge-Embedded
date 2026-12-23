@@ -69,7 +69,8 @@
 // --play checks a browser's talk with a linked PC through the box
 // (PlayCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
-// --wifi checks when a box restarts for its Wi-Fi chip (WifiCheck.cs).
+// --wifi checks when a box restarts for its Wi-Fi chip (WifiCheck.cs), and what
+// a new box needs on its own display (SetUpCheck.cs).
 // --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
 // --capture runs several captures of one microphone at once (CaptureCheck.cs).
 // --cards prints each endpoint's mute as PadForge reads it, what comes and

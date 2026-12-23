@@ -81,6 +81,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenPc[] _pcs = [];
     bool _linkRuns, _engineRuns, _decodes, _hostPlays, _browserPlays;
     int _controllers;
+    string _code = "";
 
     // The picture that was asked for.
     readonly Dictionary<string, ScreenPicks> _picks = new(StringComparer.OrdinalIgnoreCase);
@@ -244,6 +245,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _hostPlays = _host.CableTaken || _host.MotionIsRead;
         _browserPlays = _host.BrowserWatches;
         _controllers = _pads.Count();
+        _code = _host.Access is { Used: false } unused ? unused.Code : "";
     }
 
     /// <summary>The display came or went.</summary>
@@ -312,7 +314,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenFacts Facts() => new()
     {
         Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
-        Address = _host.Address, Holds = _holds, Others = PadOwner.HasOthers(Place()), Labels = _pads.Labels,
+        Address = _host.Address, Code = _code, Holds = _holds, Others = PadOwner.HasOthers(Place()), Labels = _pads.Labels,
         Play = _play == null ? null : new ScreenPlay(_pc, _name)
         {
             State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
