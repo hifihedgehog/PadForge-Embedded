@@ -736,6 +736,32 @@
     "suffix": "        }\n    }\n}"
   },
   {
+    "name": "PadPage.LightbarPlayerColor.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 5429,
+        "last": 5457
+      },
+      {
+        "text": "            return $\"{pc.R:X2}{pc.G:X2}{pc.B:X2}\";"
+      }
+    ],
+    "check": {
+      "5427": "case ViewModels.LightbarMode.PlayerNumber:",
+      "5440": "Guid selGuid = vm.SelectedMappedDevice?.InstanceGuid ?? Guid.Empty;",
+      "5441": "int player = SettingsManager.SlotOrders.GetIdentityPlayerNumber(selGuid);",
+      "5443": "player = SettingsManager.SlotOrders.GetGlobalSlotNumber(vm.PadIndex);",
+      "5449": "player = vm.PadIndex + 1;",
+      "5450": "var (pr, pg, pb) = PlayerIdentityDefaults.ColorFor(player);",
+      "5451": "int peak = Math.Max(pr, Math.Max(pg, pb));",
+      "5457": ": Color.FromRgb(0x58, 0xB6, 0xE4);",
+      "5458": "fill = new SolidColorBrush(pc);"
+    },
+    "prefix": "using System;\nusing System.Windows.Media;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The color SyncLightbarPreview gives the lit lightbar in\n        /// Player Number, as RRGGBB.</summary>\n        internal static string LightbarPlayerColorOf(PadViewModel vm)\n        {",
+    "suffix": "        }\n    }\n}"
+  },
+  {
     "name": "PadPage.LedStripsCard.cs",
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
