@@ -2111,7 +2111,9 @@
                 if (e.where) text.appendChild(h("div", "sr-where", e.where));
                 row.appendChild(text);
                 if (e.value) row.appendChild(h("div", "sr-value" + (e.number ? " number" : ""), e.value));
-                var index = shown.length, key = JSON.stringify(e.go);
+                // A dialog and the button that opens it go to one place,
+                // so a line is known by its words as well.
+                var index = shown.length, key = JSON.stringify([e.group, e.title, e.qualifier, e.where, e.go]);
                 // A row opens on the left button's release over it, and
                 // the pointer picks nothing (SearchPanel.xaml 18,
                 // SearchPanel.xaml.cs 55-58).
