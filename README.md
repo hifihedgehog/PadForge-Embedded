@@ -138,7 +138,7 @@ It changes the system, and there is no uninstaller:
 - A display at the Pi no longer shows a text login. On a Pi without a desktop it shows PadForge's pages, so turn SSH on first.
 - Linux's own drivers for PlayStation, Switch and Wii controllers stay off, since PadForge drives those controllers itself.
 
-The [guide](https://padforge.org/docs/embedded/install/#raspberry-pi-os-or-debian) names every change. The installer has set up clean Debian systems and the image for the card. It has not run on a Raspberry Pi OS that somebody had been using.
+The [guide](https://padforge.org/docs/embedded/install/#raspberry-pi-os-or-debian) lists the rest. The installer has set up clean Debian systems and the image for the card. It has not run on a Raspberry Pi OS that somebody had been using.
 
 ## Build it
 
