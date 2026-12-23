@@ -7,8 +7,8 @@
 // display and without one, that a slide's end hides nothing that came after it,
 // what a menu draws and what a new pick draws anew, that nobody builds a menu
 // for a dark display, that a battery's notices take their turn, and that every
-// glyph has a stand-in. With a folder's name it writes pictures there, to be
-// looked at.
+// glyph and every kind of icon has its drawing. With a folder's name it writes
+// pictures there, to be looked at.
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -81,6 +81,7 @@ static class OverCheck
         AClose();
         ABattery();
         AMenu();
+        AnIcon();
         TheGlyphs();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
@@ -387,6 +388,43 @@ static class OverCheck
         big.Close();
     }
 
+    // ----- an icon ------------------------------------------------------------
+
+    /// <summary>PadForge's own picture as a file.</summary>
+    static string PictureFile(string folder)
+    {
+        string path = Path.Combine(folder, "over-check-icon.png");
+        using var from = typeof(OverlayLayers).Assembly.GetManifestResourceStream("PadForge.Resource.Resources/PadForge-icon.png");
+        using var to = File.Create(path);
+        from.CopyTo(to);
+        return path;
+    }
+
+    /// <summary>A picture that is a file, one out of a package of icons, and one
+    /// that is gone, on a menu's cells and before a layer's name.</summary>
+    static void AnIcon()
+    {
+        string folder = Directory.CreateTempSubdirectory("over-check").FullName, file = PictureFile(folder), package = Path.Combine(folder, "Check" + IconPackageManager.FileExtension);
+        IconPackageManager.ExportPackage(package, "Check", [file]);
+        string name = IconPackageManager.Register(package), entry = IconPackageManager.MakeRef(name, IconPackageManager.ListIcons(name).FirstOrDefault());
+        foreach (var (what, icon, there) in new[] { ("a file", file, true), ("a package's entry", entry, true), ("a file that is gone", Path.Combine(folder, "gone.png"), false) })
+        {
+            Overlays.Menu.Look(null, Now);
+            var menu = new MenuOverlayWindow();
+            menu.UpdateFromSnapshot(State(Bar(icon), 0));
+            var layer = new ShiftLayerFlyout();
+            layer.ShowLayer("Combat", "", icon);
+            s_model.RunPending();
+            var sign = Overlays.Layer.Look(null, Now)?.Face.Icon;
+            Is($"{what} as an icon", $"{Overlays.Menu.Look(null, Now)?.Parts.OfType<MenuIcon>().Count()} on the menu, {(sign?.Picture != null ? "a picture" : sign?.Emoji)} on the flyout",
+                there ? "2 on the menu, a picture on the flyout" : $"0 on the menu, {(char)0x21E7} on the flyout");
+            menu.Close();
+            layer.Close();
+        }
+        IconPackageManager.Unregister(name);
+        Directory.Delete(folder, true);
+    }
+
     // ----- the glyphs -----------------------------------------------------------
 
     static void TheGlyphs()
@@ -434,9 +472,7 @@ static class OverCheck
     static int Pictures(string folder)
     {
         Directory.CreateDirectory(folder);
-        string icon = Path.Combine(Path.GetTempPath(), "over-check-icon.png");
-        using (var file = typeof(OverlayLayers).Assembly.GetManifestResourceStream("PadForge.Resource.Resources/PadForge-icon.png"))
-        using (var to = File.Create(icon)) file.CopyTo(to);
+        string icon = PictureFile(Path.GetTempPath());
 
         void Write(string name, int width, int height, ScreenPage page, Action show, int wait = 420)
         {
