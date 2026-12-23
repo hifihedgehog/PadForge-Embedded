@@ -64,14 +64,27 @@
             await look(at + "Devices");
             var rows = document.querySelectorAll("#page-devices .dv-row"), last = rows[rows.length - 1];
             if (last && !document.querySelector("#page-devices.dv-stacked")) {
-                last.scrollIntoView({ block: "center" });
-                await B.sleep(200);
-                var hit = box(last.querySelector(".dv-namecell"));
-                ["mousePressed", "mouseReleased"].forEach(function (t) {
-                    window.cdpMouse(JSON.stringify({ type: t, x: hit.left + 15, y: hit.top + hit.height / 2, button: "left", buttons: t === "mousePressed" ? 1 : 0, clickCount: 1 }));
-                });
-                // The box can send the list anew meanwhile.
-                await B.waitFor(function () { return Array.from(document.querySelectorAll("#page-devices .dv-row")).pop().classList.contains("selected"); }, 5000, "the last row picked");
+                // The box can send the list anew meanwhile, and a press that
+                // comes at that moment may meet another row or none. So the
+                // press is made once more, and the result says so.
+                var picked = function () { return Array.from(document.querySelectorAll("#page-devices .dv-row")).pop().classList.contains("selected"); };
+                for (var press = 0; press < 2 && !picked(); press++) {
+                    last = Array.from(document.querySelectorAll("#page-devices .dv-row")).pop();
+                    last.scrollIntoView({ block: "center" });
+                    await B.sleep(200);
+                    var hit = box(last.querySelector(".dv-namecell")), under = document.elementFromPoint(hit.left + 15, hit.top + hit.height / 2);
+                    ["mousePressed", "mouseReleased"].forEach(function (t) {
+                        window.cdpMouse(JSON.stringify({ type: t, x: hit.left + 15, y: hit.top + hit.height / 2, button: "left", buttons: t === "mousePressed" ? 1 : 0, clickCount: 1 }));
+                    });
+                    try { await B.waitFor(picked, 3000, "the last row picked"); }
+                    catch (e) {
+                        var now = Array.from(document.querySelectorAll("#page-devices .dv-row"));
+                        var line = at + "a press on row " + rows.length + " of " + rows.length + " met " + (under ? name(under) : "nothing") + ", and afterward row " +
+                            (now.findIndex(function (r) { return r.classList.contains("selected"); }) + 1) + " of " + now.length + " was picked, the pressed one " + (last.isConnected ? "row " + (now.indexOf(last) + 1) : "gone");
+                        if (press) throw new Error(line);
+                        out.notes.push(line);
+                    }
+                }
                 await B.sleep(700);
                 var above = box(document.getElementById("page-devices")).top - box(document.querySelector("#page-devices .dv-panelscroll")).top;
                 if (above > 20) faults.push(at + "the last device's panel starts " + Math.round(above) + " pixels over the page");
@@ -126,7 +139,7 @@
                 })[0];
             }, 5000, "Get Profiles");
             open.click();
-            var foot = await B.waitFor(function () { var f = document.querySelectorAll(".pr-dialog .pr-dlg-button"); return f.length && f; }, 5000, "the window's buttons");
+            var foot = await B.waitFor(function () { var f = document.querySelectorAll(".pr-dialog .pr-dlg-foot .pr-dlg-button"); return f.length && f; }, 5000, "the window's buttons");
             await B.viewSize(turn[1][0], turn[1][1]);
             await B.sleep(700);
             Array.prototype.forEach.call(foot, function (b) {
@@ -158,7 +171,7 @@
                 return b.getClientRects().length && b.textContent.trim().indexOf("Pair a Controller") === 0;
             })[0];
         }, 5000, "the button that opens the Pair window")).click();
-        var ends = await B.waitFor(function () { var f = document.querySelectorAll(".pr-dialog .pr-dlg-button"); return f.length && f; }, 5000, "the Pair window's buttons");
+        var ends = await B.waitFor(function () { var f = document.querySelectorAll(".pr-dialog .pr-dlg-foot .pr-dlg-button"); return f.length && f; }, 5000, "the Pair window's buttons");
         await B.sleep(500);
         Array.prototype.forEach.call(ends, function (b) {
             var r = box(b);
