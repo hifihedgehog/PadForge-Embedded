@@ -14,7 +14,8 @@ static partial class ClientCheck
 {
     /// <summary>The PC's side of it. Each act is one word, with places in
     /// thousandths of the picture: + a finger lands, > it moves, - it lifts, x it
-    /// is canceled.</summary>
+    /// is canceled, p is the pointer's place and m a motion. The others are
+    /// Word's.</summary>
     sealed class Desktop : IPlayInputOutput
     {
         readonly BlockingCollection<string> _acts = new();
@@ -26,9 +27,9 @@ static partial class ClientCheck
             _acts.Add(act);
         }
 
-        public void Move(int x, int y) { }
-        public void Point(int x, int y) { }
-        public void Apply(in PlayInputEvent input) { }
+        public void Move(int x, int y) => Add($"m{x},{y}");
+        public void Point(int x, int y) => Add($"p{x / 65.535:0},{y / 65.535:0}");
+        public void Apply(in PlayInputEvent input) => Add(Word(input));
         public void Touch(ReadOnlySpan<PlayTouch> touches)
         {
             foreach (var t in touches) Add($"{"+>-x"[(int)t.Phase]}{t.Finger}@{t.X / 65.535:0},{t.Y / 65.535:0}");

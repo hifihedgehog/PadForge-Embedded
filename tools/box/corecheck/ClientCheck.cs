@@ -328,6 +328,7 @@ static partial class ClientCheck
         public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [new MagnifierLayer(wake), Mark = new Corner(wake)];
         public void Sees(ScreenDisplay on) => Seen = on;
         public TouchDesk Touch { get; } = new(() => MenuClock.NowMs);
+        public KeyDesk Keys { get; } = new();
         public bool Decodes => true;
         public LinkServer Link => Own;
         public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
@@ -442,6 +443,7 @@ static partial class ClientCheck
         TheFile();
         TheRoom();
         NoDisplayWanted();
+        TheKeys();
 
         PeerIdentity own = PeerIdentity.Generate(), theirs = PeerIdentity.Generate();
         LinkServer Make(PeerIdentity mine, PeerIdentity other)
@@ -472,6 +474,7 @@ static partial class ClientCheck
             TheEnds(box, pc);
             TheFingers(box, pc);
             ThePcsFingers(box, pc);
+            ThePcsKeys(box, pc);
             TheDark(box, pc);
             TheOthers(box, pc);
             TheTroubles(box, pc);

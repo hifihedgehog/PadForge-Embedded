@@ -379,6 +379,10 @@ static class TouchCheck
             said.Add(name + "[" + string.Join(" ", all) + "]");
             return !Gone;
         }
+        public bool Event(in PlayInputEvent input, int x, int y) => throw new NotSupportedException();
+        public void Motion(int x, int y) => throw new NotSupportedException();
+        public void Point(int x, int y) => throw new NotSupportedException();
+        public int Unheard => 0;
     }
 
     static void ThePcsFingers()
@@ -404,7 +408,27 @@ static class TouchCheck
 
         Over(null);
         Do(TouchStep.Down, 1, 500, 500);
+        Do(TouchStep.Up, 1, 500, 500);
         Is("the PC takes no fingers", Said(), "");
+        Is("and somebody tapped its picture in vain", desk.TakeVain() && !desk.TakeVain());
+        Do(TouchStep.Down, 1, 500, 100);
+        Do(TouchStep.Up, 1, 500, 100);
+        Is("on a bar that is no tap of the picture", !desk.TakeVain());
+        Do(TouchStep.Down, 1, 500, 500);
+        now += 400;
+        Do(TouchStep.Up, 1, 500, 500);
+        Is("nor is a finger that stays", !desk.TakeVain());
+        Do(TouchStep.Down, 1, 500, 500);
+        Do(TouchStep.Move, 1, 600, 500);
+        Do(TouchStep.Up, 1, 600, 500);
+        Is("or one that goes somewhere", !desk.TakeVain());
+        Do(TouchStep.Down, 2, 150, 250);
+        Do(TouchStep.Down, 1, 500, 500);
+        Do(TouchStep.Up, 1, 500, 500);
+        Is("or one beside a finger on an overlay", !desk.TakeVain());
+        Do(TouchStep.Up, 2, 150, 250);
+        Said();
+        Do(TouchStep.Down, 1, 500, 500);
         Over(pc);
         Do(TouchStep.Move, 1, 510, 500);
         Do(TouchStep.Up, 1, 510, 500);

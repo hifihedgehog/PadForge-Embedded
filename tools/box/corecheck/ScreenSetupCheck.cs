@@ -59,6 +59,7 @@ static class ScreenSetupCheck
         TheEdges();
         TheTrial();
         TheSocket();
+        TheKeys();
         TheNumbers();
         TheThread();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
@@ -169,7 +170,7 @@ static class ScreenSetupCheck
         }
     }
 
-    const string Menu = "Settings / TV at HDMI-1 ({0}Screen Edges, {1}Resolution = 1920 x 1080, 60 Hz, {2}Numbers over a Picture off, Turn This Display Off)";
+    const string Menu = "Settings / TV at HDMI-1 ({0}Screen Edges, {1}Resolution = 1920 x 1080, 60 Hz, Keyboard and Mouse on, {2}Numbers over a Picture off, Turn This Display Off)";
     static readonly string s_atEdges = string.Format(Menu, ">", "", ""), s_atModes = string.Format(Menu, "", ">", "");
     const string Unmoved = "any 0x0@0 0,0,0,0";
 
@@ -194,7 +195,7 @@ static class ScreenSetupCheck
         room.Press(PadKey.Back);
         Is("Back leads to the first page", room.Page.Title, "PadForge");
 
-        room.Open(3);
+        room.Open(4);
         Is("turning the display off is asked first", room.Shows, "Turn This Display Off? / This device then shows nothing on a display, and a desktop or another program can use it. "
             + "To turn it on again, open PadForge in a browser and turn on Use a Display under Extras, Remote Play. (>Cancel, Turn Off)");
         room.Press(PadKey.Accept);
@@ -334,10 +335,23 @@ static class ScreenSetupCheck
     static StreamNumbers N(long bytes, long packets, long lost, long way = 41_000, int micros = 9_600, double rate = 59.7)
         => new(LinkWatchState.Watching, "", new(way, packets, bytes, 0, lost, 0, 0), new(rate, 0, micros, 0, 1920, 1080));
 
+    static void TheKeys()
+    {
+        using var room = new Room();
+        Is("keyboard and mouse go to the PC at first", room.Settings.Keys && room.FileSays == "no file");
+        room.Open(2);
+        Is("a press keeps them here", !room.Settings.Keys && room.FileSays == """{"Keys":false}""");
+        Is("and the row says so", room.Page.Rows[2] is { Text: "Keyboard and Mouse", On: false, Less: false, More: true });
+        room.Press(PadKey.Right);
+        Is("Right turns them on", room.Settings.Keys);
+        room.Press(PadKey.Left);
+        Is("and Left off", !room.Settings.Keys);
+    }
+
     static void TheNumbers()
     {
         using var room = new Room();
-        room.Open(2);
+        room.Open(3);
         Is("a press turns them on", room.Settings.Kept.Numbers && room.FileSays == """{"Numbers":true}""");
         room.Press(PadKey.Left);
         Is("Left turns them off", !room.Settings.Kept.Numbers);

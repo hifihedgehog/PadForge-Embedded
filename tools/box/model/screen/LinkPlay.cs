@@ -21,6 +21,22 @@ namespace BoxModel
         /// once the PC has not answered for so long that all of it has
         /// ended.</summary>
         bool Touch(ReadOnlySpan<PlayTouch> touches);
+
+        /// <summary>A key, a button or a wheel step, with all motion of the mice
+        /// up to it. False as for <see cref="Touch"/>.</summary>
+        bool Event(in PlayInputEvent input, int x, int y);
+
+        /// <summary>All motion of the mice so far, in their own counts. The
+        /// first call, and the first one after everything was let go, only says
+        /// where the count stands.</summary>
+        void Motion(int x, int y);
+
+        /// <summary>The pointer is at a place of the picture, from 0 to 65535
+        /// each way.</summary>
+        void Point(int x, int y);
+
+        /// <summary>How many events the PC has not heard yet.</summary>
+        int Unheard { get; }
     }
 
     /// <summary>The way of one stream.</summary>
@@ -28,6 +44,10 @@ namespace BoxModel
     {
         internal PlayInputSender Way => way;
         public bool Touch(ReadOnlySpan<PlayTouch> touches) => way.Touch(touches, MediaClock.Now);
+        public bool Event(in PlayInputEvent input, int x, int y) => way.Event(input, x, y, MediaClock.Now);
+        public void Motion(int x, int y) => way.Motion(x, y, MediaClock.Now);
+        public void Point(int x, int y) => way.Point(x, y, MediaClock.Now);
+        public int Unheard => way.Unheard;
     }
 
     internal sealed class LinkPlay : IScreenSource, IScreenSound, IDisposable

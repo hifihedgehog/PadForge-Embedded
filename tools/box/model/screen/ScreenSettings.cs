@@ -40,6 +40,11 @@ internal sealed record ScreenKept
     /// <summary>A line of numbers stands over a PC's picture
     /// (ScreenGauge).</summary>
     public bool Numbers { get; init; }
+
+    /// <summary>Whether the box's keyboards and mice go to the PC whose picture
+    /// is shown, where that PC allows it. Null is the box's own choice: they
+    /// do.</summary>
+    public bool? Keys { get; init; }
 }
 
 /// <summary>Reads the file once and writes it when something changed. One
@@ -84,6 +89,9 @@ internal sealed class ScreenSettings
 
     /// <summary>Whether the box uses a display.</summary>
     internal bool On => _kept.On ?? !_desktop;
+
+    /// <summary>Whether keyboards and mice are for the PC.</summary>
+    internal bool Keys => _kept.Keys ?? true;
 
     /// <summary>What the display is asked for: what is kept, or in its place
     /// what is tried.</summary>

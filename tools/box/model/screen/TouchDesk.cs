@@ -76,6 +76,8 @@ internal sealed class TouchDesk
     /// <summary>A resting finger moves less than this, in hundredths of the
     /// drawing's shorter side.</summary>
     private const double Rest = 6;
+    /// <summary>A tap is shorter than this (play_input.js, TAP_MS).</summary>
+    private const int TapMs = 400;
 
     private enum Goes { Target, Page, Pc, Free, Nowhere }
 
@@ -86,6 +88,7 @@ internal sealed class TouchDesk
         internal double X, Y;
         internal long Since;
         internal bool Rests = true;
+        internal bool Taps; // it landed on the picture, and the PC takes no fingers
         // What the PC knows it by, from 0 to 9, and where it saw it last.
         internal PlayTouch There;
     }
@@ -98,7 +101,7 @@ internal sealed class TouchDesk
     // What the PC's fingers did since the last frame.
     private readonly List<PlayTouch> _there = [];
     private TouchStand _stand;
-    private volatile bool _called;
+    private volatile bool _called, _vain;
 
     /// <param name="targets">The highest first.</param>
     internal TouchDesk(Func<long> clock, params ITouchTarget[] targets) => (_clock, _targets) = (clock, targets);
@@ -119,6 +122,7 @@ internal sealed class TouchDesk
             bool gone = _stand.Over && !stand.Over;
             // The PC that has the fingers is told, and not the one after it.
             if (gone || stand.Pc != _stand.Pc) Cancel();
+            if (gone) _vain = false;
             _stand = stand;
             if (!gone && !Dark) return;
             foreach (var (number, finger) in _fingers)
@@ -142,6 +146,15 @@ internal sealed class TouchDesk
     {
         if (!_called) return false;
         _called = false;
+        return true;
+    }
+
+    /// <summary>Whether somebody tapped the picture since the last question while
+    /// the PC took no fingers.</summary>
+    internal bool TakeVain()
+    {
+        if (!_vain) return false;
+        _vain = false;
         return true;
     }
 
@@ -188,6 +201,11 @@ internal sealed class TouchDesk
                 case Goes.Free when !finger.Rests:
                     finger.To = Goes.Nowhere;
                     break;
+                // Whoever has a finger on an overlay plays, and missed it.
+                case Goes.Free when finger.Taps && n.Step == TouchStep.Up && _stand.Pc == null && _clock() - finger.Since < TapMs && _fingers.Values.All(f => f.To != Goes.Target):
+                    _vain = true;
+                    Wake();
+                    break;
             }
         }
     }
@@ -206,9 +224,14 @@ internal sealed class TouchDesk
     /// is one finger more than the PC can tell apart.</summary>
     private void Land(Finger finger)
     {
-        if (_stand.Pc == null) return;
+        if (_stand.Picture.Empty) return;
         var (across, down) = ScreenLens.Under(_stand.Zoom, _stand.Picture, finger.X, finger.Y);
         if (across is not (>= 0 and <= 1) || down is not (>= 0 and <= 1)) return;
+        if (_stand.Pc == null)
+        {
+            finger.Taps = true;
+            return;
+        }
         int number = Enumerable.Range(0, PlayTouch.MostFingers + 1).First(n => !_fingers.Values.Any(f => f.To == Goes.Pc && f.There.Finger == n));
         if (number == PlayTouch.MostFingers) return;
         finger.To = Goes.Pc;
@@ -218,7 +241,7 @@ internal sealed class TouchDesk
 
     /// <summary>A part of the picture's width or height as the PC counts it. A
     /// finger that slid off the picture is at its edge.</summary>
-    private static int Place(double part) => (int)Math.Round(Math.Clamp(part, 0, 1) * 65535);
+    internal static int Place(double part) => (int)Math.Round(Math.Clamp(part, 0, 1) * 65535);
 
     private void Tell(Finger finger, PlayTouchPhase phase) => _there.Add(finger.There with { Phase = phase });
 
