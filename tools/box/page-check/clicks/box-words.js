@@ -74,7 +74,7 @@
     // the paired one whose row the words stand on.
     var OF_ANOTHER = [
         "Watch and play a paired PC" + R + "s games here or on this device" + R + "s own display.",
-        "Show PadForge and a paired PC" + R + "s screen on a display connected to this device.",
+        "Shows PadForge and a paired PC" + R + "s screen on a display connected to this device.",
         "This PC is not connected. Start PadForge there and check that Remote Link is on.",
         "Opens this PC" + R + "s screen in a new tab.",
         "Shows this PC" + R + "s screen on the display connected to this device.",
@@ -85,7 +85,7 @@
         "Crosshairs over a PC" + R + "s picture on this device" + R +
             "s own display: a cross, a circle, a dot or a picture of your own.",
         "Crosshairs show at the center of the PC" + R + "s picture. While this page is open, they also show without " +
-            "one. A macro can show or hide a crosshair by its number.",
+            "a PC" + R + "s picture. A macro can show or hide a crosshair by its number.",
         "The magnifier shows over a PC" + R + "s picture on this device" + R +
             "s own display. A macro can show or hide it, or show it only while held.",
         "This device does not know where the PC" + R + "s pointer is, so Pointer is the display" + R + "s center."
