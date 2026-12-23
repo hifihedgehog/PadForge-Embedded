@@ -863,6 +863,11 @@
     // Checks a section's button, and shows the section while the page
     // shows.
     function choose(index) {
+        // A key on a control of the old section opened this one, as a sound
+        // row's Open Macro does. That control leaves the page with its
+        // section, so the focus goes into the new one
+        // (OnViewModelPropertyChanged's SelectedSection).
+        var follow = visible && index !== picked && keyWasLast() && host.contains(document.activeElement);
         picked = index;
         els.buttons.forEach(function (b, i) { b.setAttribute("aria-checked", i === index ? "true" : "false"); });
         var down = root.scrollTop;
@@ -870,6 +875,27 @@
         showPicked();
         // Another section starts at its top, with the head where it was.
         if (pageScrolls()) root.scrollTop = Math.min(down, sectionTop());
+        if (follow) takeSectionFocus();
+    }
+
+    // Whether the last input was a key (KeyboardWasLast). The page listens
+    // from its first controller on.
+    var inputs = null;
+    function keyWasLast() {
+        if (!inputs && K) inputs = new K.Source();
+        return !!inputs && inputs.keyboardLast();
+    }
+
+    // TakeSectionFocus: the section's first control takes the focus once the
+    // section is laid out, unless the focus is in it already. A section can
+    // draw again in the next frame (scrollGroupToTop), so the page looks in
+    // the frame after it.
+    function takeSectionFocus() {
+        global.requestAnimationFrame(function () {
+            global.requestAnimationFrame(function () {
+                if (visible && !host.contains(document.activeElement)) focusFirst(host);
+            });
+        });
     }
 
     // The strip scrolls sideways on a narrow page (pad.css), so the picked
@@ -895,6 +921,7 @@
         els.kbm.reset.textContent = "";
         K = K || global.BoxPadKit;
         if (!pad || !K) return;
+        keyWasLast();
         drawn.src = new K.Source();
         els.hm.reset.appendChild(K.settingReset(drawn.src, pad, "ResetSettingCommand", PW.Pad_Preset, "ProfileId"));
         els.kbm.reset.appendChild(K.settingReset(drawn.src, pad, "ResetSettingCommand", PW.ResetLabel_InputSurfaces, "KbmSurfaces"));
@@ -1272,10 +1299,10 @@
         });
     }
 
-    // TakeFocus (PadPage.xaml.cs 2578-2589): the page's first control that
-    // can take the focus.
+    // TakeFocus (PadPage.xaml.cs 2578-2589): the first control of the page,
+    // or of a section, that can take the focus.
     function focusFirst(page) {
-        var all = page.querySelectorAll("button, select, [tabindex]");
+        var all = page.querySelectorAll("button, select, input, textarea, a[href], [tabindex]");
         for (var i = 0; i < all.length; i++) {
             var el = all[i];
             if (el.disabled || el.tabIndex < 0 || !el.getClientRects().length) continue;

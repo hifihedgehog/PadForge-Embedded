@@ -36,7 +36,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, made = [], focused = false, padId = null, wasOpen = null, line = null, otherMacros = [];
-    var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
+    var NAMES = ["DualSense Wireless Controller", "PadForge Test pad", "PadForge Test Joystick"];
     var phone = typeof args.phone === "number" ? args.phone : 0, web = null;
     function engine() { var r = M.root(); return r && r.Live && r.Live.Engine; }
     // PadForge's words (Strings.resx at bb59658c8, line by key).
@@ -289,6 +289,34 @@
         rec(13385, "a sound macro's row, with another macro picked, sends SoundMacroRow_Click once with its macro, which picks "
             + "it and opens Macros & Menus, which the page shows. The rows list the pad's macros that play a sound, with the "
             + "line's summary their number. Read on a fresh connection");
+
+        // -- The keyboard's focus --
+        // The row was pressed by the pointer, so the focus stays out of the
+        // section it opened. Pressed by a key, its first control takes it.
+        B.step("the keyboard's focus");
+        var host = document.getElementById("pad-section-host");
+        await B.sleep(300);
+        if (host.contains(document.activeElement)) throw new Error("the pointer's press put the focus in the section it opened");
+        await toSection(4, "Lights & Sound");
+        await B.waitFor(function () { return shown(card()); }, 6000, "the card for the key");
+        line = one(one(card(), ":scope > .fold-list.part-tray", "the fold list"), ':scope > .fold-card[data-state-key="Pad.Sound.Macros"]', "the line");
+        await B.waitFor(function () { return rowsShown().length === 1; }, 6000, "the one row for the key");
+        // The section asks the box to read its lists again as it opens, and
+        // the answer draws the rows once more.
+        await B.sleep(1000);
+        rowButton = one(line, ".sound-macro-rows > button", "the first row");
+        rowButton.focus();
+        ["keydown", "keyup"].forEach(function (type) { rowButton.dispatchEvent(new KeyboardEvent(type, { key: "Enter", bubbles: true })); });
+        rowButton.click();
+        await B.waitFor(function () { return strip()[5].getAttribute("aria-checked") === "true"; }, 6000, "Macros & Menus opened by the key");
+        await B.waitFor(function () { return host.contains(document.activeElement); }, 3000, "the focus in Macros & Menus");
+        await B.sleep(500);
+        if (!host.contains(document.activeElement)) throw new Error("the section dropped the focus it took");
+        var first = Array.prototype.filter.call(host.querySelectorAll("button, select, input, textarea, a[href], [tabindex]"), function (e) {
+            return !e.disabled && e.tabIndex >= 0 && e.getClientRects().length;
+        })[0];
+        if (document.activeElement !== first) throw new Error("the focus is not on the section's first control");
+        out.notes.push("pressed by a key, the row's section took the focus on its first control, " + first.tagName.toLowerCase() + " " + JSON.stringify((first.getAttribute("aria-label") || first.textContent).trim().slice(0, 40)) + ", and pressed by the pointer it did not");
         out.ok = true;
     } catch (e) {
         out.ok = false;
