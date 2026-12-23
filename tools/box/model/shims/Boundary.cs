@@ -300,26 +300,6 @@ namespace PadForge.Views
     {
     }
 
-    /// <summary>Views/ScreenOverlay.xaml.cs, a WPF window that shows a
-    /// keyboard screen on the PC's desktop: on the box it opens nothing,
-    /// so no window of the box's is ever above another (191-222).</summary>
-    public partial class ScreenOverlay : System.Windows.Window
-    {
-        public event Action PositionChanged { add { } remove { } }
-        public event Action<System.Windows.Vector, bool> PanDragged { add { } remove { } }
-
-        internal void ShowContent(PadForge.Services.ScreenOverlayContent content) { }
-        internal void SetContentOpacity(double opacity) { }
-        internal bool InGesture => false;
-        internal void SetArranging(bool arranging) { }
-        internal void KeepOnTop() { }
-        internal void KeepOnTop(Func<IntPtr, bool> isOurs) { }
-
-        internal static bool IsOurWindow(IntPtr hwnd) => false;
-
-        internal static void KeepAboveOthers(IntPtr hwnd, Func<IntPtr, bool> isOurs) { }
-    }
-
     /// <summary>Views/OnScreenKeyboardWindow.xaml.cs, a WPF window: on the
     /// box it opens nothing. Its scale range and its marks for a controller's
     /// buttons are copied from it (lines.json).</summary>

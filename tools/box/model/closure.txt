@@ -470,7 +470,6 @@ PadForge.App/Services/InputService.DeviceOverlays.cs
 PadForge.App/Services/InputService.Falcon.cs
 PadForge.App/Services/InputService.GameMods.cs
 PadForge.App/Services/InputService.GameTelemetry.cs
-PadForge.App/Services/InputService.KeyboardScreens.cs
 PadForge.App/Services/InputService.OnScreenKeyboard.cs
 PadForge.App/Services/InputService.ProblemRecording.cs
 PadForge.App/Services/InputService.Tablets.cs
@@ -572,6 +571,9 @@ PadForge.App/Common/Recording/RecorderReaderPlan.cs
 PadForge.App/Services/Automation/Assistant/AssistantMirror.cs
 PadForge.App/Services/Automation/IAutomationLibraries.cs
 PadForge.App/Common/Crosshairs/CrosshairShape.cs
+PadForge.App/Common/Crosshairs/CrosshairPlace.cs
+PadForge.App/Controls/CrosshairView.cs
+PadForge.App/Views/ScreenOverlayContentView.cs
 PadForge.App/ViewModels/DeviceSlotConfig.cs
 PadForge.App/Common/Input/SlotButtonSocd.cs
 PadForge.App/Common/Input/Falcon/FalconDevice.cs

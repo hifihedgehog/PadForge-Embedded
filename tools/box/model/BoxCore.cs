@@ -269,6 +269,8 @@ namespace BoxModel
             // page sizes and places its windows in the browser's own view
             // (pages/profiles-get.js, sizeFor).
             PadForge.Views.FlyoutPlacement.MonitorSeam = _ => new PadForge.Views.FlyoutPlacement.WorkArea(0, 0, 0, 0, 1.0);
+            // The crosshairs go to the box's own display (BoxOverlays.cs).
+            OverlayDesktop.Wire();
             PortLink.Check();
             BoxPorts.Gadget = port();
             BoxPorts.SocketDirectory = socketDirectory;
@@ -364,6 +366,9 @@ namespace BoxModel
             // which the lines.json MainWindow.Services.cs entry leaves out of
             // the constructor lines above (BlissBox.cs, WireBlissBox).
             _services.WireBlissBox();
+            // PadForge looks where its Screen Overlays stand when one changes.
+            // The box's display comes and goes as well.
+            OverlayDesktop.Changed += () => Dispatcher.BeginInvoke(Input.ScheduleScreenOverlaySync);
             _deviceWatch = DeviceWatch.Start(kind => Post(() => _services.DeviceChange(kind)), s_line);
         }
 

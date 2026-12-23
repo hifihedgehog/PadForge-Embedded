@@ -28,6 +28,9 @@ internal interface IStreamHost
     /// first.</summary>
     IReadOnlyList<IScreenLayer> NewLayers(Action wake);
 
+    /// <summary>The display that is on now, or null when it went.</summary>
+    void Sees(ScreenDisplay on) { }
+
     /// <summary>The board has a decoder for a PC's picture.</summary>
     bool Decodes { get; }
 
@@ -76,7 +79,12 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
     public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [];
-    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [];
+    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) =>
+    [
+        .. DesktopLayer.Overlays(wake),
+        .. DesktopLayer.Crosshairs(wake),
+    ];
+    public void Sees(ScreenDisplay on) => OverlayDesktop.SeesDisplay(on?.CanvasWidth ?? 0, on?.CanvasHeight ?? 0);
 
     public bool Decodes => File.Exists(BoxScreen.Decoder);
     public LinkServer Link => input()?.LinkForPlay;
