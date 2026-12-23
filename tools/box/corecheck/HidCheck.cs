@@ -124,8 +124,16 @@ static class HidCheck
         var took = new List<double>(count);
         int refused = 0;
         bool last = true;
+        string device = DeviceOf(path);
         for (int n = 1; n <= count; n++)
         {
+            // An unplugged device's node number goes to the next device
+            // plugged in, which these reports are not for.
+            if (DeviceOf(path) is string now && now != device)
+            {
+                Console.WriteLine($"WRITE {path} is another device since number {n}, which is not sent");
+                break;
+            }
             System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(report.AsSpan(4), n);
             long from = System.Diagnostics.Stopwatch.GetTimestamp();
             bool ok = RawHidOutput.Write(path, report);
@@ -150,6 +158,12 @@ static class HidCheck
         Console.WriteLine($"WRITE {open} nodes open and {Directory.GetDirectories("/proc/self/task").Length} threads");
         return took.Count > 0 && open == 0 ? 0 : 1;
     }
+
+    /// <summary>The kernel's name for the HID device behind a hidraw node,
+    /// whose last part counts up with each device plugged in
+    /// (drivers/hid/hid-core.c, hid_add_device), or null when the node is
+    /// gone.</summary>
+    static string DeviceOf(string path) => Path.GetFileName(new DirectoryInfo($"/sys/class/hidraw/{Path.GetFileName(path)}/device").LinkTarget);
 
     static string Low(ushort v) => $"{v & 0xFF:x2}{v >> 8:x2}";
 
