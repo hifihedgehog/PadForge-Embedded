@@ -5,8 +5,9 @@ When the box has no network, it opens a Wi-Fi access point through
 NetworkManager, and it joins the network a user picks on the page's setup
 view. The access point stays for as long as the box has no network. With
 nobody on it, it closes every RETRY_S for a look at the saved networks and
-opens again. Without a password of its own, its guests reach what the setup
-needs and nothing else on the box (filter_text). The helper runs as root, answers a fixed set of
+opens again. With somebody on it, it does so every GUEST_S. Without a
+password of its own, its guests reach what the setup needs and nothing else
+on the box (filter_text). The helper runs as root, answers a fixed set of
 requests from the page server on a Unix socket, serves no HTTP and never
 reads box.json.
 
@@ -87,6 +88,7 @@ FILTER = "inet padforge_embedded_setup"
 PAGE_USER = "_padforge"
 
 RETRY_S = 180        # comitup's hotspot timeout (comitup/states.py 29)
+GUEST_S = 900        # the longest a guest keeps the box from its saved networks
 LOST_S = 120         # a lost connection gets this long to come back
 JOIN_DELAY_S = 2.0   # lets the page server's answer reach the phone first
 STARTUP_WAIT_S = 120
@@ -756,7 +758,10 @@ class Helper:
             if self.nm.stations() > 0:
                 self.last_client = now
             quiet_since = max(self.hotspot_since, self.last_client or self.hotspot_since)
-            if now - quiet_since >= self.retry_s:
+            # A phone that joins the open access point by itself, or a
+            # neighbor's, would keep the box off its own network for as long
+            # as it stays.
+            if now - quiet_since >= self.retry_s or self.saved and now - self.hotspot_since >= GUEST_S:
                 self._retry_saved(now)
             return
         if net == "connected":
@@ -869,7 +874,7 @@ class Helper:
             self.state = state
 
     def _retry_saved(self, now):
-        log("no client for %d s, trying the saved networks" % self.retry_s)
+        log("trying the saved networks")
         self._close_hotspot()
         self._set("connecting")
         nets, nameless = self.nm.scan(self.name_raw)

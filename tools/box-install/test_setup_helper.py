@@ -505,6 +505,33 @@ class States(HelperCase):
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("up", "home"), self.nm.calls)
 
+    def test_a_guest_who_stays_does_not_hold_the_box(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.nm.station_count = 1
+        for _ in range(29):
+            self.clock.t += 30
+            self.h.step()
+            self.assertEqual(self.h.state, "hotspot")
+        self.clock.t += 31
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIn(("up", "home"), self.nm.calls)
+
+    def test_a_guest_stays_on_a_box_with_no_saved_network(self):
+        self.nm.scan_list = [net("Home")]
+        self.h.step()
+        self.nm.station_count = 1
+        for _ in range(100):
+            self.clock.t += 30
+            self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertEqual([c for c in self.nm.calls if c[0] == "up"], [("up", self.h.hotspot_uuid)])
+
     def test_retry_joins_a_saved_network_whose_name_is_not_utf8(self):
         raw = b"Caf\xe9"
         self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"PadForge-Setup-0001")
