@@ -308,7 +308,13 @@
                 return;
             case "Device":
                 S.go("#/devices");
-                whenFound(function () { return byId(go.id) && global.padforge.devices.show(byId(go.id)); }, function (row) {
+                var picked = false;
+                whenFound(function () {
+                    var device = byId(go.id), shown = document.getElementById("page-devices");
+                    if (!device || !shown || shown.hidden) return null;
+                    picked = picked || global.padforge.devices.pick(device);
+                    return picked ? global.padforge.devices.show(device) : null;
+                }, function (row) {
                     row.scrollIntoView({ block: "nearest" });
                     S.landed = { go: go, target: row };
                 });

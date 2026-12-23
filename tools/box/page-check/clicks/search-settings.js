@@ -2,7 +2,8 @@
 // Search/SearchNavigator.cs), typed and opened as a person does.
 //
 // - Words find a setting on Settings, a card and a folded setting of a
-//   controller's page, a dialog, an extra, a profile and a macro. Each line is
+//   controller's page, a dialog, an extra, a profile, a macro, a device, a
+//   controller, a section and a part of its page, a page and Add Controller. Each line is
 //   read under its group with its second line and value, then opened, by Enter
 //   or by the mouse. The page goes to the place, the group, section or fold
 //   over it opens, the ring stands round it, and what is there keeps its value.
@@ -20,7 +21,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, args = window.__boxClick || {};
     var out = B.result("Views/SearchPanel.xaml"), PROFILE = "Run Search Profile", MACRO = "Run Search Macro", TRIED = "padforge-language-load";
-    var start = location.hash, frame = null, madePad = false, madeMacro = false, lang0 = null, pad0 = -1, tab0 = null;
+    var start = location.hash, frame = null, madePad = false, madeMacro = false, lang0 = null, pad0 = -1, tab0 = null, plugins0 = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
@@ -207,6 +208,44 @@
         }, 6000, "the macro on its controller's page");
         out.records.push({ line: 130, check: "a profile and a macro are found by their names. The profile's card comes into view and the macro's page opens with it picked" });
 
+        B.step("a device that the Devices page hides");
+        var E = M.root().Live.Engine, D = M.root().Devices, TEST = "Test Controller";
+        plugins0 = { EnablePlugins: E.EnablePlugins, TestControllerOn: E.TestControllerOn };
+        must(plugins0.TestControllerOn !== true, "the Test Controller is on before the run");
+        M.set(E, "EnablePlugins", true);
+        M.set(E, "TestControllerOn", true);
+        var row = await B.waitFor(function () { return list(D.Devices).filter(function (r) { return r && r.Name === TEST; })[0] || list(D.Devices).filter(function (r) { return r && r.ProductName === TEST; })[0]; }, 15000, "the Test Controller's row");
+        location.hash = "#/devices";
+        await B.sleep(1200);
+        M.set(D, "SearchText", "zzqqxx");
+        M.set(D, "SelectedDevice", null);
+        await B.sleep(1000);
+        await type("test controller");
+        l = line(window, "the device", { title: TEST, group: "Devices" });
+        var asks = B.asks(["SetPicked"]);
+        await go(l, "Enter");
+        await B.waitFor(function () { return BoxShell.landed; }, 6000, "the device to be landed on");
+        await B.sleep(500);
+        var picks = asks.stop().length;
+        must(location.hash === "#/devices" && BoxShell.landed.target && BoxShell.landed.target.getClientRects().length === 1, "the device's row does not show");
+        must(D.SelectedDevice === row && D.SearchText === "" && picks === 1, "the device is not picked once: " + picks + " picks");
+        out.records.push({ line: 130, check: "a device that the Devices page's own search hides is found by its name, and Enter empties that search and picks the device, once" });
+
+        B.step("a controller, a section, a part, a page and Add Controller");
+        async function opens(words, what, want, shows) {
+            await type(words);
+            await go(line(window, what, want), "Enter");
+            await B.waitFor(shows, 6000, what + " to show");
+        }
+        var here = "#/pad/" + (pad0 + 1), P = window.padforge.pad;
+        await opens("macros", "Macros & Menus", { title: /^Macros & Menus$/, where: /#/ }, function () { return location.hash === here && P.picked === 5; });
+        await opens("list", "the List part", { title: "List" }, function () { return location.hash === here && pad().SelectedConfigTab === 2; });
+        await opens("profiles", "the Profiles page", { title: "Profiles", group: "Pages" }, function () { return location.hash === "#/profiles"; });
+        var name = pad().OutputTypeDisplayName + " #" + pad().TypeInstanceLabel;
+        await opens(name, "the controller", { group: "Controllers" }, function () { return location.hash === here; });
+        await opens("add controller", "Add Controller", { title: "Add Controller" }, function () { return q(window, ".add-dialog, .dialog-frame, [role=dialog]") && !q(window, ".search-query"); });
+        BoxShell.closeDialog(true);
+
         B.step("words that find nothing");
         await type("zzqqxx");
         var none = q(window, ".search-none"), rows = lines(window);
@@ -262,6 +301,7 @@
             M.invoke(settings(), "DeleteProfileCommand", profile());
             await B.waitFor(function () { return !profile(); }, 20000, "the run's profile to go");
         }
+        if (plugins0) ["TestControllerOn", "EnablePlugins"].forEach(function (p) { M.set(M.root().Live.Engine, p, plugins0[p]); });
         if (madePad) M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: pad0 });
         else if (madeMacro && pad()) {
             var mine = function () { return list(pad().Macros).filter(function (m) { return m && m.Name === MACRO; })[0]; };
