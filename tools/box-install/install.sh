@@ -30,11 +30,11 @@
 #     that hands a Sony pad from hid-playstation, and a Wii Remote from
 #     hid-wiimote, to hid-generic (hid-generic-rebind).
 #  4. Builds Raw Gadget with DKMS for each installed kernel.
-#  5. Stops the box and puts what steps 3 and 4 made ready in place. Up to here the
-#     box that was there runs on, and a full card, a failed build or a cut
-#     leaves it as it was. Raw Gadget loads at boot, and its node is open to
-#     the box's group alone, so the bridge runs as the box's user and nothing
-#     runs under sudo.
+#  5. Stops the box and puts what steps 3 and 4 made ready in place. Up to
+#     here the box that was there runs on, unless step 2 renames its account,
+#     and a full card, a failed build or a cut leaves it as it was. Raw Gadget
+#     loads at boot, and its node is open to the box's group alone, so the
+#     bridge runs as the box's user and nothing runs under sudo.
 #  6. On a Raspberry Pi, turns the USB-C port into a USB device port
 #     (dtoverlay=dwc2,dr_mode=peripheral in config.txt), which takes effect
 #     after a reboot, and installs padforge-embedded-bootloader.service,
@@ -86,7 +86,8 @@ if [ -d /run/systemd/system ]; then live=yes; else live=no; fi
 L=/usr/lib/padforge-embedded
 S=/usr/share/padforge-embedded
 H=/var/lib/padforge-embedded
-say() { echo "install.sh: $*"; }
+# A terminal that went away takes no more lines, which ends nothing.
+say() { echo "install.sh: $*" || true; }
 # Two at once, one from the page and one by hand, would take each other's files.
 exec 9> /run/padforge-embedded-install.lock
 flock -n 9 || { say "waiting for another installation to end"; flock 9; }
@@ -120,7 +121,19 @@ export DEBIAN_FRONTEND=noninteractive
 dpkg --force-confdef --force-confold --configure -a || say "dpkg could not finish what it had begun"
 apt() { apt-get -q -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
 say "reading the package lists"
-apt update || say "not every package list could be read"
+# apt does not wait for the lock on the package lists, which the system itself
+# holds for a while after its first start.
+for i in $(seq 60); do
+    lists=$(apt update 2>&1) && break
+    case "$lists" in
+        *"/lists/lock"*) sleep 5 ;;
+        *)
+            say "not every package list could be read"
+            break
+            ;;
+    esac
+done
+echo "$lists"
 kernels=""
 for k in $(ls /lib/modules 2> /dev/null || true); do
     if dpkg -S "/usr/lib/modules/$k/kernel" > /dev/null 2>&1 || dpkg -S "/lib/modules/$k/kernel" > /dev/null 2>&1; then
@@ -147,10 +160,18 @@ for m in $(dpkg-query -W -f '${Package} ${Status}\n' 'linux-image-*' 2> /dev/nul
 done
 runtime=$(grep -v '^#' "$here/packages" | grep . | tr '\n' ' ')
 build="gcc libc6-dev make $dkms$headers"
+# A cut while a package was unpacked leaves it in part, and apt then calls it
+# the newest version and passes over it.
+half=$(dpkg-query -W -f '${db:Status-Eflag} ${Package}:${Architecture}\n' | awk '$1 == "reinstreq" { print $2 }')
+if [ -n "$half" ]; then
+    say "installing again what was cut short: $(echo $half)"
+    # shellcheck disable=SC2086
+    apt install -y --no-install-recommends --no-remove --reinstall $half || say "not everything that was cut short could be installed again"
+fi
 say "installing packages"
 # shellcheck disable=SC2086
 apt install -y --no-install-recommends $runtime $build || {
-    apt install -y --no-install-recommends --fix-broken
+    apt install -y --no-install-recommends --no-remove --fix-broken
     apt install -y --no-install-recommends $runtime $build
 }
 
@@ -251,6 +272,7 @@ drop_new() {
 }
 drop_new
 trap drop_new EXIT
+trap 'exit 1' HUP INT TERM PIPE
 say "making the new version ready"
 as_box mkdir "$H/.program-new"
 ( cd "$here/app" && tar -cf - . ) | as_box tar -xf - -C "$H/.program-new"
@@ -315,6 +337,26 @@ if [ -n "$need" ]; then
     rm "$M/dkms.conf"
     [ -e "/var/lib/dkms/raw-gadget/$v/source/dkms.conf" ] || rm -rf "/var/lib/dkms/raw-gadget/$v"
     dkms status "raw-gadget/$v" | grep -q . || dkms add "raw-gadget/$v"
+    # A cut can also leave a module that DKMS counts as built or installed and
+    # that is empty or not there. modinfo reads neither.
+    for k in $need; do
+        state=$(dkms status "raw-gadget/$v" -k "$k")
+        case "$state" in
+            *": built"* | *": installed"*) ;;
+            *) continue ;;
+        esac
+        ok=yes
+        modinfo "/var/lib/dkms/raw-gadget/$v/$k"/*/module/raw_gadget.ko* > /dev/null 2>&1 || ok=no
+        for m in "/lib/modules/$k/updates/dkms"/raw_gadget.ko*; do
+            if [ ! -e "$m" ] && [ "${state#*: installed}" = "$state" ]; then continue; fi
+            modinfo "$m" > /dev/null 2>&1 || ok=no
+        done
+        if [ "$ok" = no ]; then
+            say "Raw Gadget for kernel $k cannot be read, so it is built again"
+            dkms remove "raw-gadget/$v" -k "$k" || rm -rf "/var/lib/dkms/raw-gadget/$v"
+            dkms status "raw-gadget/$v" | grep -q . || dkms add "raw-gadget/$v"
+        fi
+    done
     for k in $need; do
         if dkms status "raw-gadget/$v" -k "$k" | grep -q ': installed'; then
             say "Raw Gadget $v is already built for kernel $k"
@@ -332,23 +374,38 @@ fi
 #
 # The file system may hold what was written for half a minute, and a new name
 # must not reach the card before what it names. The payload goes with it, which
-# the update helper needs whole for a second run.
+# the update helper needs whole for a second run. The helper goes first, since
+# the one that was there may know nothing of the mark. From here on a terminal
+# that goes away ends nothing, since the box would stay stopped, and a system
+# that shuts down waits for a while.
+put 0755 "$here/update_helper.py" "$L/update-helper"
+sync
+trap '' HUP INT TERM PIPE
+: > "$L/.installing"
 sync
 if box_up; then
     say "stopping the running box"
     systemctl stop padforge-embedded.service
 fi
-: > "$L/.installing"
-sync
+# A folder of the old program can be a file in the new one, or a file a folder.
+# What the user has in the way of either stays, under a name with .old after it.
 as_box sh -c '
     cd "$1" || exit 1
+    aside() {
+        mv -T --backup=numbered -- "$1" "$1.old" || return 1
+        echo "install.sh: $1 was in the way of the new program and is $1.old now" || true
+    }
     if [ -f .program-files ]; then
         sort .program-files | comm -23 - .program-new/.program-files | while IFS= read -r f; do
             rm -f -- "$f" || echo "install.sh: $f, from the old version, could not be removed"
         done
     fi
+    while IFS= read -r f; do
+        if [ -d "$f" ] && [ ! -L "$f" ]; then rmdir -- "$f" 2> /dev/null || aside "$f" || exit 1; fi
+    done < .program-new/.program-files
     cd .program-new || exit 1
     find . -type d | sort | while IFS= read -r d; do
+        [ -d "$1/$d" ] || { [ ! -e "$1/$d" ] && [ ! -L "$1/$d" ]; } || aside "$1/$d" || exit 1
         mkdir -p "$1/$d" && find "$d" -maxdepth 1 -type f ! -name .program-files -exec mv -f -t "$1/$d" -- {} + || exit 1
     done || exit 1
     mv -f .program-files "$1/.program-files"' sh "$H"
@@ -365,7 +422,9 @@ trap - EXIT
 
 if [ -n "$need" ]; then
     for old in $(dkms status raw-gadget 2> /dev/null | sed -n 's|^raw-gadget/\([^,:]*\).*|\1|p' | sort -u); do
-        [ "$old" = "$v" ] || dkms remove "raw-gadget/$old" --all
+        [ "$old" = "$v" ] && continue
+        # DKMS refuses to remove a version whose source is gone.
+        dkms remove "raw-gadget/$old" --all || rm -rf "/var/lib/dkms/raw-gadget/$old"
     done
     for k in $need; do
         dkms status "raw-gadget/$v" -k "$k" | grep -q ': installed' || dkms install "raw-gadget/$v" -k "$k"
@@ -460,7 +519,7 @@ else
     say "network-manager is not installed, so the box opens no setup access point"
 fi
 
-# 8. The update helper and the service. The box checks for updates only
+# 8. The update helper's unit and the service. The box checks for updates only
 # while /etc/padforge-embedded/update.json names an address. A released
 # payload brings one (payload.sh, UPDATEFEED). It goes in where the system has
 # none, whether this script runs by hand or builds an image's root. An address
@@ -475,7 +534,6 @@ if [ -f "$here/update.json" ] && [ ! -s "$A" ]; then
 elif [ ! -s "$A" ]; then
     say "this payload names no address for updates, so the box does not look for any"
 fi
-put 0755 "$here/update_helper.py" "$L/update-helper"
 put 0644 "$here/padforge-embedded-update.service" /etc/systemd/system/padforge-embedded-update.service
 systemctl enable padforge-embedded-update.service
 put 0644 "$here/padforge-embedded.service" /etc/systemd/system/padforge-embedded.service

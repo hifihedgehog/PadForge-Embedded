@@ -34,6 +34,7 @@ its next start (clean).
 
 import argparse
 import errno
+import fcntl
 import hashlib
 import http.client
 import json
@@ -61,6 +62,11 @@ INSTALL_UNIT = "padforge-embedded-install-"
 SELF = "/usr/lib/padforge-embedded/update-helper"
 # The mark install.sh leaves while its new files take the old ones' places.
 INSTALLING = "/usr/lib/padforge-embedded/.installing"
+# What install.sh makes ready beside the old version, and the lock it holds.
+HALF_MADE = ("/var/lib/padforge-embedded/.program-new", "/usr/lib/padforge-embedded/.new",
+             "/usr/share/padforge-embedded/web.new", "/usr/share/padforge-embedded/assets.new",
+             "/usr/share/doc/padforge-embedded.new")
+INSTALL_LOCK = "/run/padforge-embedded-install.lock"
 MAX_TRIES = 3
 MAX_REQUEST = 8192
 MAX_PAYLOAD = 1 << 30
@@ -396,6 +402,19 @@ class Helper:
                 continue
             shutil.rmtree(work, ignore_errors=True)
 
+    def clean_half_made(self, folders=HALF_MADE, lock=INSTALL_LOCK):
+        """At the helper's start: what an install that a cut ended had made
+        ready goes, since it takes as much room as the program and the next
+        download needs that room. It stays while an install runs. rmtree
+        follows no link, so the box's user can lead it nowhere else."""
+        try:
+            with open(lock, "w", encoding="utf-8") as f:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                for folder in folders:
+                    shutil.rmtree(folder, ignore_errors=True)
+        except OSError:
+            pass
+
     def _again(self, attempt, work, path):
         tries = attempt.get("tries", 1)
         if "result" in attempt or not isinstance(tries, int) or tries >= MAX_TRIES \
@@ -412,11 +431,13 @@ class Helper:
         return True
 
 
-def run_install(uid, state_dir=STATE_DIR):
+def run_install(uid, state_dir=STATE_DIR, installing=INSTALLING):
     """The install unit's program: install.sh from the prepared payload, its
     output in last-install.log, its result in attempt.json, and the box
     started again when install.sh failed, since install.sh may have stopped
-    it (step 5)."""
+    it (step 5). One that failed while the new files took the old ones' places
+    keeps its payload and has no result, so the helper's next start tries
+    again (clean)."""
     if not ID.match(uid or ""):
         return 2
     work = os.path.join(state_dir, uid)
@@ -433,21 +454,24 @@ def run_install(uid, state_dir=STATE_DIR):
         rc = subprocess.run(["sh", os.path.join(root, "install.sh")], stdout=out, stderr=subprocess.STDOUT,
                             cwd=root, stdin=subprocess.DEVNULL).returncode
     os.sync()
+    again = False
     try:
         with open(os.path.join(state_dir, "attempt.json"), encoding="utf-8") as f:
             attempt = json.load(f)
-        if attempt.get("id") == uid:
+        again = rc != 0 and os.path.exists(installing) and attempt.get("id") == uid and attempt.get("tries", 1) < MAX_TRIES
+        if attempt.get("id") == uid and not again:
             attempt["result"] = "installed" if rc == 0 else "failed"
             attempt["exit"] = rc
             write_atomic(os.path.join(state_dir, "attempt.json"), json.dumps(attempt), 0o644)
-    except (OSError, ValueError):
+    except (OSError, ValueError, TypeError, AttributeError):
         pass
     if rc != 0:
         log("install.sh exited %d, starting the box again" % rc)
         subprocess.run(["systemctl", "restart", BOX_UNIT])
     else:
         log("installed %s" % uid)
-    shutil.rmtree(work, ignore_errors=True)
+    if not again:
+        shutil.rmtree(work, ignore_errors=True)
     return 0 if rc == 0 else 1
 
 
@@ -519,6 +543,7 @@ def main(argv):
     os.makedirs(STATE_DIR, mode=0o755, exist_ok=True)
     helper = Helper()
     helper.clean()
+    helper.clean_half_made()
     os.makedirs(os.path.dirname(a.socket), mode=0o755, exist_ok=True)
     log("update helper started")
     serve(helper, a.socket, pw.pw_uid, pw.pw_gid)
