@@ -44,6 +44,10 @@ namespace BoxModel
             catch (Exception e) when (Broken(e)) { throw new FileFormatException("The TIFF does not decode: " + e.GetType().Name + "."); }
         }
 
+        // What a file's lists may hold beyond the file's own size: directories
+        // may share a palette.
+        const int SharedLists = 1 << 17;
+
         static bool Broken(Exception e) =>
             e is IndexOutOfRangeException or ArgumentException or OverflowException or InvalidDataException or IOException;
 
@@ -57,12 +61,12 @@ namespace BoxModel
         static Page Largest(byte[] file)
         {
             Page largest = null;
-            long at = U32(file, 4);
+            long at = U32(file, 4), left = (long)file.Length + SharedLists;
             // A file whose directories run in a ring ends here too.
             for (int pages = 0; at != 0 && pages < 64; pages++)
             {
                 int entries = U16(file, at);
-                var page = Read(file, at + 2, entries);
+                var page = Read(file, at + 2, entries, ref left);
                 if (page != null && (largest == null || (long)page.Width * page.Height > (long)largest.Width * largest.Height)) largest = page;
                 long next = at + 2 + 12L * entries;
                 at = next + 4 <= file.Length ? U32(file, next) : 0;
@@ -70,11 +74,15 @@ namespace BoxModel
             return largest;
         }
 
-        static long[] Values(byte[] file, long entry)
+        /// <summary>An entry's list. The file's lists together hold no more
+        /// than <paramref name="left"/> bytes, so a file whose entries name the
+        /// same bytes over and over ends soon.</summary>
+        static long[] Values(byte[] file, long entry, ref long left)
         {
             int size = U16(file, entry + 2) switch { 1 => 1, 3 => 2, 4 => 4, _ => 0 };
             long count = U32(file, entry + 4);
             if (size == 0 || count * size > file.Length) return [];
+            if ((left -= count * size) < 0) throw new InvalidDataException();
             long at = count * size <= 4 ? entry + 8 : U32(file, entry + 8);
             var values = new long[count];
             for (int i = 0; i < count; i++)
@@ -84,7 +92,7 @@ namespace BoxModel
 
         /// <summary>A directory's picture, or null for one of a kind this does
         /// not read.</summary>
-        static Page Read(byte[] file, long first, int entries)
+        static Page Read(byte[] file, long first, int entries, ref long left)
         {
             var page = new Page { Color = -1, BlockHeight = int.MaxValue };
             int predictor = 1;
@@ -92,7 +100,7 @@ namespace BoxModel
             for (int i = 0; i < entries; i++)
             {
                 long entry = first + 12L * i;
-                var v = Values(file, entry);
+                var v = Values(file, entry, ref left);
                 if (v.Length == 0) continue;
                 int one = (int)Math.Min(int.MaxValue, v[0]);
                 switch (U16(file, entry))
@@ -136,8 +144,11 @@ namespace BoxModel
         static byte[] Pixels(byte[] file, Page page)
         {
             if ((long)page.Width * page.Height > BoxPictures.PixelBudget) throw new OverflowException("The picture is larger than the box decodes.");
+            long across = ((long)page.Width + page.BlockWidth - 1) / page.BlockWidth, down = ((long)page.Height + page.BlockHeight - 1) / page.BlockHeight;
+            // Tiles reach past the picture's edges, and each is unpacked whole.
+            if (across * page.BlockWidth * down * Math.Min(page.BlockHeight, page.Height) > BoxPictures.PixelBudget)
+                throw new OverflowException("The picture's tiles are larger than the box decodes.");
             var o = new byte[checked(page.Width * page.Height * 4)];
-            int across = (page.Width + page.BlockWidth - 1) / page.BlockWidth, down = (page.Height + page.BlockHeight - 1) / page.BlockHeight;
             int planes = page.Apart ? page.Samples : 1, each = page.Apart ? 1 : page.Samples;
             int row = checked(page.BlockWidth * each * page.Bits + 7) / 8;
             // A palette's values are 16 bits. Some writers put 8 there.
@@ -152,8 +163,8 @@ namespace BoxModel
                     int high = Math.Min(page.BlockHeight, page.Height - top), wideHere = Math.Min(page.BlockWidth, page.Width - left);
                     for (int p = 0; p < planes; p++)
                     {
-                        long n = p * (long)across * down + by * (long)across + bx;
-                        block[p] = Unpack(page.Packing, file.AsSpan((int)page.Starts[n], (int)page.Lengths[n]), checked(row * high));
+                        long n = p * across * down + by * across + bx;
+                        block[p] = Unpack(page.Packing, new ArraySegment<byte>(file, (int)page.Starts[n], (int)page.Lengths[n]), checked(row * high));
                         if (page.Differences) Add(file, block[p], row, high, each, page.Bits);
                     }
                     for (int y = 0; y < high; y++)
@@ -209,14 +220,14 @@ namespace BoxModel
             }
         }
 
-        static byte[] Unpack(int packing, ReadOnlySpan<byte> from, int length)
+        static byte[] Unpack(int packing, ArraySegment<byte> from, int length)
         {
             var to = new byte[length];
             int got;
             switch (packing)
             {
                 case 1:
-                    from[..length].CopyTo(to);
+                    from[..length].CopyTo(to, 0);
                     got = length;
                     break;
                 case 5:
@@ -226,7 +237,7 @@ namespace BoxModel
                     got = PackBits(from, to);
                     break;
                 default:
-                    using (var packed = new ZLibStream(new MemoryStream(from.ToArray()), CompressionMode.Decompress))
+                    using (var packed = new ZLibStream(new MemoryStream(from.Array, from.Offset, from.Count), CompressionMode.Decompress))
                         got = packed.ReadAtLeast(to, length, throwOnEndOfStream: false);
                     break;
             }
