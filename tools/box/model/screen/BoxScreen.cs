@@ -649,7 +649,9 @@ namespace BoxModel
         /// then takes 1024x768 without sound. It asks only when the plug's
         /// signal changes, so the box has it ask again: every five seconds for
         /// a minute, then once a minute while no picture runs, since asking can
-        /// take a tenth of a second.</summary>
+        /// take a tenth of a second. Somebody who has just switched the display
+        /// on may pick a PC between two of those, so Swap asks once more before
+        /// a picture starts.</summary>
         private void Compare(long now)
         {
             var description = Description(_output);
@@ -864,6 +866,11 @@ namespace BoxModel
 
         private void Swap()
         {
+            if (_wanted != null && _on != null && _source == null)
+            {
+                _nextAsk = 0;
+                Compare(Micros());
+            }
             CloseStream();
             _needKey = true;
             _began = false;

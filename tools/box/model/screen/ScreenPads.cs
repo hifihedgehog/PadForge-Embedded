@@ -497,8 +497,9 @@ namespace BoxModel
     /// <param name="HasPc">The box is linked with a PC, connected or
     /// not.</param>
     /// <param name="PcConnected">One of them is connected now.</param>
-    /// <param name="Used">Somebody uses the display's pages: a press on them was
-    /// a moment ago, or a PC was asked for its picture there.</param>
+    /// <param name="Used">Somebody uses the display's pages: a press on another
+    /// page than the PCs' was a moment ago, or a PC was asked for its picture
+    /// there.</param>
     /// <param name="At">The time, in milliseconds.</param>
     internal readonly record struct PadPlace(bool Lit, bool Plays, bool Menu, bool Host, bool Browser, bool HasPc, bool PcConnected, bool Used, long At);
 

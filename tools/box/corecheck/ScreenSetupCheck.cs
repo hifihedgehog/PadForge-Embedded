@@ -156,7 +156,17 @@ static class ScreenSetupCheck
         }
 
         internal void Close() => _flow.Gone();
-        public void Dispose() => Directory.Delete(_folder, true);
+        public void Dispose() => Clear(_folder);
+    }
+
+    /// <summary>Removes a folder the settings may still be written to.</summary>
+    static void Clear(string folder)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { Directory.Delete(folder, true); return; }
+            catch (IOException) when (i < 50) { Thread.Sleep(20); }
+        }
     }
 
     const string Menu = "Settings / TV at HDMI-1 ({0}Screen Edges, {1}Resolution = 1920 x 1080, 60 Hz, {2}Numbers over a Picture off, Turn This Display Off)";
@@ -531,7 +541,7 @@ static class ScreenSetupCheck
         public void Dispose()
         {
             Client.Dispose();
-            Directory.Delete(_folder, true);
+            Clear(_folder);
         }
     }
 

@@ -410,7 +410,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
     bool Plays => _play != null && _hasShown && _state != LinkWatchState.Ended;
 
     /// <summary>Somebody who pressed something on a page this long ago may be
-    /// reading it.</summary>
+    /// reading it. A press on the PCs' page is no sign of that: it may be meant
+    /// for a game on one that is just starting.</summary>
     const int UsedMs = 60_000;
     long _usedAt = -UsedMs, _feltAt = -UsedMs;
 
@@ -429,9 +430,10 @@ sealed class StreamClient : IScreenOrders, IDisposable
             {
                 // Nobody can see what that would do.
                 if (_on == null) continue;
-                _usedAt = now;
                 _light.Press(key == PadKey.Both, others: false, now);
+                bool opened = _flow.Opened;
                 _flow.Press(key, Facts(), now);
+                if (opened || _flow.Opened) _usedAt = now;
             }
             return;
         }

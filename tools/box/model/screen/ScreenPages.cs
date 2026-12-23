@@ -375,6 +375,8 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
 {
     private readonly IReadOnlyList<IScreenPart> _parts = parts ?? [];
     private IScreenPart _part, _under; // whose pages are up, and whose were when that one came up by itself
+    /// <summary>A page other than the PCs and their picture is up.</summary>
+    internal bool Opened => _part != null;
     /// <summary>A page that comes up by itself takes no press for so long. It
     /// was meant for the page before (PadForge's question cards do the same,
     /// RequestCard.Quiet).</summary>
