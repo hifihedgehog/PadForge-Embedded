@@ -118,7 +118,7 @@ So far a program has stood in for the PC, and the Pi was made to believe that a 
 - Controllers on the Pi can play on a PC that runs PadForge, over Remote Link. Two Pis have been paired this way, and controllers have gone over the link between two copies of PadForge on one Pi. Nobody has linked a Pi with a PC yet.
 - What PadForge does with the screen and the programs of a PC needs PadForge on that PC. Drawing over a game on the PC's own screen, loading a profile together with its game and hiding a controller from games belong to it.
 - More than 340 of PadForge's features have run on a Pi, most of them with a stand-in that sends what the real device is documented to send. An Xbox Series X controller and a DualSense are the real ones that have been on a Pi, so yours may be the first of its kind.
-- The page speaks PadForge's 112 languages. The words that only the Pi's page has were translated without a native speaker's check. The page with a PC's picture and the pages on the Pi's own display are in English.
+- The page speaks PadForge's 112 languages. The words that only the Pi's page has were translated without a native speaker's check. The pages on the Pi's own display follow the same language. The page with a PC's picture is in English.
 
 Something not working? Tell us from January 11, 2027, when issues open here.
 
