@@ -106,8 +106,9 @@ The HTTP listener
   BoxHttpListener.dll in the program's folder, which serves the box's page
   and PadForge's web pages. It is the .NET runtime's System.Net.HttpListener
   for Linux, built from the source of the runtime above, unchanged but for
-  one file, HttpListener.Certificates.cs, which is the program's own, and one
-  call of it in HttpEndPointListener.cs.
+  one file, HttpListener.Certificates.cs, which is the program's own, for
+  another of its own beside it, HttpListener.Visits.cs, and for the calls of
+  the two in five files, which BoxHttpListener.csproj lists.
   Copyright (c) .NET Foundation and Contributors
   Copyright (c) 2005-2009 Novell, Inc. (http://www.novell.com)
   Copyright (c) 2005 Ximian, Inc (http://www.ximian.com)

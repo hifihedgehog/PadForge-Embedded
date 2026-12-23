@@ -17,6 +17,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -302,6 +303,7 @@ public static class Transfers
             throw;
         }
         Interlocked.Add(ref s_inFlight, -total);
+        if (why == Refusal.None && Swells(path)) why = Refusal.Size;
         if (why != Refusal.None)
         {
             Remove(path);
@@ -309,6 +311,40 @@ public static class Transfers
         }
         s_uploads[token] = new Uploaded(path, DateTime.UtcNow, total);
         return (token, Refusal.None);
+    }
+
+    /// <summary>The most a text in a package may hold once it is unpacked:
+    /// PadForge's own bound on a config it reads whole
+    /// (ForeignConfigReader.cs 31).</summary>
+    const long MaxPackedText = 16L * 1024 * 1024;
+
+    /// <summary>Whether a package holds a text of more than
+    /// <see cref="MaxPackedText"/>. PadForge reads a profile's own from its
+    /// package with no bound (ProfileTransfer.cs, ImportFrom), and a profile of
+    /// 200 KB took two and a half gigabytes, more than some boxes have. The
+    /// size a package states is not trusted. Its sounds and pictures have
+    /// bounds of their own.</summary>
+    static bool Swells(string path)
+    {
+        try
+        {
+            using var file = File.OpenRead(path);
+            if (file.ReadByte() != 'P' || file.ReadByte() != 'K') return false;
+            file.Position = 0;
+            using var zip = new ZipArchive(file, ZipArchiveMode.Read);
+            var piece = new byte[81920];
+            foreach (var entry in zip.Entries)
+            {
+                if (System.IO.Path.GetExtension(entry.Name).ToLowerInvariant() is not (".xml" or ".json" or ".txt")) continue;
+                using var text = entry.Open();
+                long length = 0;
+                for (int n; (n = text.Read(piece)) > 0;)
+                    if ((length += n) > MaxPackedText) return true;
+            }
+            return false;
+        }
+        // PadForge says of such a file what is wrong with it.
+        catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException) { return false; }
     }
 
     /// <summary>The next bytes of an upload. The listener's stream takes no

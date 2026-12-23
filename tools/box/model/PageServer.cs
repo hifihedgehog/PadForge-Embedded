@@ -193,6 +193,9 @@ public sealed class PageServer
         using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; _stop.Cancel(); });
         using var intr = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => { c.Cancel = true; _stop.Cancel(); });
         _listener.Prefixes.Add($"http://{_o.Bind}:{_o.Port}/");
+        // Every body here is read without a thread that waits, and in its own
+        // time (Transfers.Receive, ReadBody).
+        _listener.HandsOverAtOnce = true;
         _listener.Start();
         string where = _o.Bind is "*" or "+" ? Environment.MachineName + ".local" : _o.Bind;
         _log($"serving http://{where}:{_o.Port}/ with the access code in {_o.StateFile}");

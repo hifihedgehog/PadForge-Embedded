@@ -6,9 +6,11 @@
 // into Windows' code (model/shims/WpfShims.Drawing.cs). The two tables below
 // are what KeyInterop answers on Windows 11, read there for every key and for
 // every code. The DSX files are in the shape PadForge's own tests write them
-// (DsxImportTests.cs). Returns 0 when all of it holds, else 1.
+// (DsxImportTests.cs). A profile's Run Program step, which starts a program on a
+// PC, starts none on the box (model/shims/BoundaryShellLaunch.cs). Returns 0 when all of it holds, else 1.
 using System.Text;
 using System.Windows.Input;
+using BoxModel;
 using PadForge.Common.ConfigImport;
 
 static class ImportCheck
@@ -74,6 +76,49 @@ static class ImportCheck
         return string.Join(", ", rows.OrderBy(text => text, StringComparer.Ordinal).Concat(held));
     }
 
+    /// <summary>Packages as a page posts them, one of which unpacks to a text
+    /// that no box has the memory for.</summary>
+    static void Packages()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "import-check-folder-" + Environment.ProcessId);
+        Transfers.Start(folder);
+        string Post(string entry, int length)
+        {
+            var package = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(package, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            using (var text = zip.CreateEntry(entry).Open())
+                for (int i = 0; i < length; i++) text.Write(new byte[1 << 20]);
+            package.Position = 0;
+            return Transfers.Receive("a.pfprofile", _ => true, package, package.Length, default).GetAwaiter().GetResult().Why.ToString();
+        }
+        Is("a package with a text of 10 MB", Post("profile.xml", 10), "None");
+        Is("one with a text of 17 MB", Post("profile.xml", 17), "Size");
+        Is("one with a sound of 17 MB", Post("sounds/a.wav", 17), "None");
+        Is("a file that only begins as a package", Transfers.Receive("a.pfprofile", _ => true, new MemoryStream(Encoding.ASCII.GetBytes("PK and no more")), 14, default)
+            .GetAwaiter().GetResult().Why.ToString(), "None");
+        Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>A profile that somebody sent can hold a Run Program step, and
+    /// the box must not run it. .NET itself runs the same program when it is
+    /// asked to, which shows that the step names one that starts.</summary>
+    static void RunProgram()
+    {
+        string mark = Path.Combine(Path.GetTempPath(), "import-check-" + Environment.ProcessId);
+        string Made()
+        {
+            for (int i = 0; i < 20 && !File.Exists(mark); i++) Thread.Sleep(100);
+            bool made = File.Exists(mark);
+            File.Delete(mark);
+            return made ? "it ran" : "nothing ran";
+        }
+        using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = "/bin/touch", Arguments = mark, UseShellExecute = true })) { }
+        Is("a program that .NET starts", Made(), "it ran");
+        typeof(PadForge.Common.Input.InputManager).GetMethod("ExecuteRunProgramAction", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(null, new object[] { new PadForge.ViewModels.MacroAction { Type = PadForge.ViewModels.MacroActionType.RunProgram, ProgramPath = "/bin/touch", ProgramArgs = mark } });
+        Is("the same program in a Run Program step", Made(), "nothing ran");
+    }
+
     internal static int Run()
     {
         Is("the code of every key", Row(CodeOfKey.Length / 2, i => KeyInterop.VirtualKeyFromKey((Key)i)), CodeOfKey);
@@ -100,6 +145,8 @@ static class ImportCheck
         Is("a key that a macro holds", Import(HotKey("up", "None", "VolumeUp")), "macro AF On, macro AF Off");
         Is("a name that is no key", Import(HotKey("up", "None", "Banana")), "");
         Console.WriteLine(report);
+        Packages();
+        if (OperatingSystem.IsLinux()) RunProgram();
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
     }

@@ -425,7 +425,6 @@ PadForge.App/Common/Input/WinScard.cs
 PadForge.App/Common/MenuIconResolver.cs
 PadForge.App/Common/Recording/RecordingCapture.cs
 PadForge.App/Common/Recording/RecordingTaps.cs
-PadForge.App/Common/ShellLaunch.cs
 PadForge.App/Common/SoundPackageManager.cs
 PadForge.App/Common/Telemetry/AssettoCorsaTelemetrySource.cs
 PadForge.App/Common/Telemetry/CodemastersUdpTelemetrySource.cs
