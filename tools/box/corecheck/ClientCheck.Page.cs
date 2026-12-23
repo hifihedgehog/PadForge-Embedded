@@ -10,6 +10,7 @@ static partial class ClientCheck
 {
     internal static async Task<int> RunPage()
     {
+        SetUpCheck.Layouts();
         PeerIdentity own = PeerIdentity.Generate(), theirs = PeerIdentity.Generate(), olds = PeerIdentity.Generate();
         LinkServer Make(PeerIdentity mine, byte[] knows, params PeerIdentity[] others)
         {
