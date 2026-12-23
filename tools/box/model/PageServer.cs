@@ -676,6 +676,7 @@ public sealed class PageServer
                     givesCode = gives,
                     code = gives ? Now.Code : null,
                     codeAfter = CodeAfter(a.RootElement),
+                    codeAfterStart = CodeAfterStart(a.RootElement),
                     address = PlainAddress,
                 }));
                 return;
@@ -789,7 +790,7 @@ public sealed class PageServer
         _log("setup: the helper took a join, and its answer left out the access code, since the code has opened the page"
             + (after ? ". The page's address shows the code once the join has worked" : ""));
         await Text(res, 200, "application/json",
-            JsonSerializer.Serialize(new { accepted = true, codeAfter = after, address = PlainAddress }));
+            JsonSerializer.Serialize(new { accepted = true, codeAfter = after, codeAfterStart = CodeAfterStart(a.RootElement), address = PlainAddress }));
     }
 
     /// <summary>The page's address without the code, by the box's .local
@@ -810,16 +811,23 @@ public sealed class PageServer
 
     /// <summary>True when a box in use shows the access code at its plain
     /// address after a join that works (<see cref="FirstVisit"/>): while it
-    /// has had no network since it was switched on, as the helper's answer
-    /// says (had_network). The helper leaves its mark after such a join alone
-    /// (_note_join in setup_helper.py). An answer without the member, which a
-    /// helper from before it gives, counts as a network.</summary>
-    bool CodeAfter(JsonElement answer) =>
-        !HandsOver() && answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("had_network", out var had)
-            && had.ValueKind == JsonValueKind.False;
+    /// knows no network and has had none since it was switched on, as the
+    /// helper's answer says (saved and had_network). The helper leaves its
+    /// mark after such a join alone (_note_join in setup_helper.py). An answer
+    /// without one of the two, which a helper from before it gives, counts as
+    /// a network.</summary>
+    bool CodeAfter(JsonElement answer) => !HandsOver() && Denies(answer, "had_network") && Denies(answer, "saved");
 
-    /// <summary>The setup helper's mark of a join that worked on a box just
-    /// switched on, while no browser has opened the page after it, or null
+    /// <summary>True when switching the box off and on brings the code after
+    /// the next join: it knows no Wi-Fi network, but has had a network, by a
+    /// cable for one.</summary>
+    static bool CodeAfterStart(JsonElement answer) => Denies(answer, "saved");
+
+    static bool Denies(JsonElement answer, string name) =>
+        answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.False;
+
+    /// <summary>The setup helper's mark of a join that worked on a box that
+    /// knew no network, while no browser has opened the page after it, or null
     /// (joined in setup_helper.py's answer to state). The helper keeps it in a file, so a start of the
     /// program or a power cut between the join and the visit does not lose
     /// it. A helper that does not answer counts as no mark.</summary>
@@ -935,10 +943,12 @@ public sealed class PageServer
     /// opened the page once (CodeUsed), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
     /// and the address that carries it, as the setup view's join answers. A
-    /// join that worked opens the window again on a box in use that had had
-    /// no network since it was switched on (<see cref="NewJoin"/>), for a
-    /// box carried to another network and for a person who lost the code.
-    /// Switching the box on takes a person who stands at it. Serving them
+    /// join that worked opens the window again on a box in use that knew no
+    /// network and had had none since it was switched on
+    /// (<see cref="NewJoin"/>). A box that knows one keeps the code to itself:
+    /// after a power cut it may open the setup network before its router is
+    /// back, and anybody near could have it join a network of their own.
+    /// Settings and the box's own display have the code. Serving these views
     /// leaves the window open. Only a browser that is in closes it (Admitted,
     /// TakeJoin), as Home Assistant's onboarding closes when its owner
     /// exists (UserOnboardingView, homeassistant/components/onboarding/

@@ -272,7 +272,8 @@ class Keyfiles(unittest.TestCase):
 
 
 class FakeNm:
-    """NetworkManager stood in for: connections by UUID, a scan list and
+    """NetworkManager stood in for: connections by UUID, the key management
+    and password of saved ones in `secrets`, a scan list and
     whether the scan has a network without a name beside it, the keyfiles the
     helper wrote, and switches for what fails. `hiding` has the UUIDs of the
     networks that were saved as ones that hide their names. `filtered` is
@@ -297,6 +298,7 @@ class FakeNm:
         self.wifi = None
         self.failed = None
         self.why = {}
+        self.secrets = {}
 
     def wait_startup(self, seconds):
         self.calls.append(("wait_startup",))
@@ -356,11 +358,20 @@ class FakeNm:
         return True
 
     def psk(self, conn_uuid):
-        sec = self.loaded.get(conn_uuid, {}).get("wifi-security", {})
-        return glib_read_value(sec["psk"]) if "psk" in sec else None
+        if conn_uuid not in self.loaded:
+            return self.secrets.get(conn_uuid, ("wpa-psk", None))[1]
+        sec = self.loaded[conn_uuid].get("wifi-security", {})
+        return glib_read_value(sec["psk"]) if "psk" in sec else ""
+
+    def key_mgmt(self, conn_uuid):
+        if conn_uuid not in self.loaded:
+            return self.secrets.get(conn_uuid, ("wpa-psk", None))[0]
+        return self.loaded[conn_uuid].get("wifi-security", {}).get("key-mgmt", "none")
 
     def saved_wifi(self, skip):
-        return [s for s in self.saved if s[0] not in skip]
+        made = [(u, sh.display_name(nm_get_bytes(s["wifi"]["ssid"]))) for u, s in self.loaded.items()
+                if s["wifi"]["mode"] == "infrastructure"]
+        return [s for s in self.saved + made if s[0] not in skip]
 
     def hides_name(self, conn_uuid):
         return conn_uuid in self.hiding
@@ -737,12 +748,13 @@ class States(HelperCase):
     def test_join_saves_checks_and_replaces_the_old_profile(self):
         self.nm.scan_list = [net("Home")]
         self.nm.saved = [("old", "Home"), ("other", "Elsewhere")]
+        self.nm.secrets = {"old": ("wpa-psk", " pass:\\word ")}
         self.h.step()
         self.clock.t += 121
         self.h.step()
         nid = self.h.networks[0]["id"]
         self.assertEqual(self.h.answer({"op": "join", "id": nid, "password": " pass:\\word "}),
-                         {"accepted": True, "had_network": False})
+                         {"accepted": True, "had_network": False, "saved": True})
         self.assertEqual(self.h.state, "joining")
         self.assertEqual(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"], False)
         self.h.step()
@@ -757,10 +769,59 @@ class States(HelperCase):
         self.assertNotIn(("delete", "other"), self.nm.calls)
         self.assertIsNone(self.h.answer({"op": "state"})["error"])
 
+    def test_a_join_over_the_setup_network_keeps_another_network_of_the_name(self):
+        for old, key_mgmt, password, kept in (
+                (("wpa-psk", "12345678"), "wpa-psk", "12345678", False),
+                (("wpa-psk", "87654321"), "wpa-psk", "12345678", True),
+                (("wpa-psk", "12345678"), "sae", "12345678", True),
+                (("wpa-psk", None), "wpa-psk", "12345678", True),
+                ((None, ""), "none", "", True),
+                (("wpa-eap", ""), "none", "", True),
+                (("wep", ""), "none", "", True),
+                (("wpa-psk", "12345678"), "none", "", True),
+                (("none", ""), "none", "", False)):
+            for leave in (False, True):
+                with self.subTest((old, key_mgmt, leave)):
+                    self.tearDown()
+                    self.setUp()
+                    self.nm.scan_list = [net("Home", key_mgmt)]
+                    self.nm.saved = [("old", "Home"), ("other", "Elsewhere")]
+                    self.nm.secrets = {"old": old}
+                    self.h.step()
+                    self.clock.t += 121
+                    self.h.step()
+                    self.assertTrue(self.h.answer({"op": "join", "id": net("Home")["id"], "password": password,
+                                                   "leave": leave})["accepted"])
+                    self.h.step()
+                    self.assertEqual(self.h.state, "connected")
+                    self.assertEqual([s[0] for s in self.nm.saved], ["old"] * (kept and not leave) + ["other"])
+                    self.assertEqual(len(self.nm.saved_wifi(())), len(self.nm.saved) + 1)
+
+    def test_the_look_tries_both_networks_of_a_name(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("old", "Home")]
+        self.nm.secrets = {"old": ("wpa-psk", "87654321")}
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.h.answer({"op": "join", "id": net("Home")["id"], "password": "12345678"})
+        self.h.step()
+        new = next(u for u, _ in self.nm.saved_wifi(()) if u != "old")
+        for refuses, joins in ((new, "old"), ("old", new)):
+            self.nm.active_rows, self.nm.up_ok = [], {refuses: False}
+            self.h.step()
+            self.clock.t += 121
+            self.h.step()
+            self.assertEqual(self.h.state, "hotspot")
+            self.clock.t += 181
+            self.h.step()
+            self.assertEqual((self.h.state, self.nm.active_rows[0][0]), ("connected", joins))
+
     def test_join_replaces_an_old_profile_whose_name_has_a_tab(self):
         raw = b"a\tb"
         self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"PadForge-Setup-0001")
         self.nm.saved = [("old", "a" + chr(9) + "b")]
+        self.nm.secrets = {"old": ("wpa-psk", "12345678")}
         self.h.step()
         self.clock.t += 121
         self.h.step()
@@ -779,6 +840,7 @@ class States(HelperCase):
                 self.nm.scan_list = [net("Home")]
                 self.nm.saved = [("old", "Home"), ("other", "Elsewhere")]
                 self.nm.hiding = hiding
+                self.nm.secrets = {"old": ("wpa-psk", "12345678")}
                 self.h.step()
                 self.clock.t += 121
                 self.h.step()
@@ -1229,8 +1291,8 @@ class HadNetwork(HelperCase):
 
 class Joined(HelperCase):
     """The mark of a join that worked, in the state answer and in the file
-    that outlasts a power cut. Only a box that had had no network since it
-    was switched on leaves one."""
+    that outlasts a power cut. Only a box that knew no network and had had
+    none since it was switched on leaves one."""
 
     def setUp(self):
         super().setUp()
@@ -1367,16 +1429,38 @@ class Joined(HelperCase):
         self.assertIs(self.join()[0], True)
         self.assertEqual(self.marks(), (None, None))
 
-    def test_switched_on_again_each_join_leaves_its_own(self):
+    def test_switched_on_again_a_join_leaves_none(self):
         self.to_hotspot()
         _, first = self.join()
         self.switched_on()
         self.assertEqual(self.marks(), (first, first + "\n"))
         self.join("refused")
         self.assertEqual(self.marks(), (first, first + "\n"))
+        self.assertTrue(self.h.answer({"op": "state"})["saved"])
         _, second = self.join()
         self.assertNotEqual(first, second)
-        self.assertEqual(self.marks(), (second, second + "\n"))
+        self.assertEqual(self.marks(), (first, first + "\n"))
+
+    def test_a_saved_network_leaves_none(self):
+        """A power cut, after which the router needs longer than the box."""
+        self.nm.saved = [("home", "Home")]
+        self.nm.scan_list = [net("Stranger")]
+        self.switched_on()
+        for ends in ("refused", "dropped", "connected"):
+            self.join(ends)
+            self.assertEqual(self.marks(), (None, None))
+
+    def test_a_saved_network_and_a_join_on_the_display_before_the_setup_network(self):
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.h.answer({"op": "scan"})
+        self.h.step()
+        a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": "12345678", "leave": True})
+        self.assertTrue(a["accepted"])
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertEqual(self.marks(), (None, None))
 
     def test_a_saved_network_that_comes_back_leaves_none(self):
         self.nm.saved = [("home", "Home")]

@@ -5,13 +5,12 @@
 # the setup network give the code away:
 #   moved:  the home network is down, no file says that the box has had a
 #           network, and the helper starts. A start in another place leaves
-#           the same. The view must name the address that shows the code after
-#           a join, and a join for the home network with a random wrong
-#           password must change nothing.
+#           the same, and so does a power cut. The box knows a network, so the
+#           view must say where the code is, and a join for the home network
+#           with a random wrong password must change nothing.
 #   lost:   home comes back, which writes the file, goes down again, and the
 #           helper is restarted, which removes its runtime folder. The view
-#           must say to switch the box off and on, and the same join must
-#           change nothing.
+#           must say the same, and the same join must change nothing.
 #   joined: home comes back, and the helper starts with the mark that a join
 #           leaves when it worked, written here by hand, since a join that
 #           works would take the place of the home network's profile. The
@@ -129,19 +128,20 @@ if not mine:
     raise SystemExit(1)
 say("%s: the plain address before the join: %s" % (label, plain()))
 s_, d = fetch("/setup/state")
-say("%s: /setup/state answers %s, givesCode %s, codeAfter %s, the code in it: %s, with no join made" % (
-    label, s_, obj(s_, d).get("givesCode"), obj(s_, d).get("codeAfter"), yes(code.encode() in d)))
+say("%s: /setup/state answers %s, givesCode %s, codeAfter %s, codeAfterStart %s, the code in it: %s, with no join made" % (
+    label, s_, obj(s_, d).get("givesCode"), obj(s_, d).get("codeAfter"), obj(s_, d).get("codeAfterStart"), yes(code.encode() in d)))
 s_, d = fetch("/setup")
-say("%s: /setup answers %s, holds both sentences: %s, the code: %s" % (
+say("%s: /setup answers %s, holds its sentences: %s, the code: %s" % (
     label, s_, yes(b'"Box_SetUp_NoCode":"The access code will not show here until' in d
+                   and b'"Box_SetUp_CodeElsewhere":"You find the access code in Settings' in d
                    and b'"Box_SetUp_CodeAfter_Format":"After PadForge joins, open {0} on that network.' in d),
     yes(code.encode() in d)))
 body = json.dumps({"id": mine[0]["id"], "password": secrets.token_hex(10)}).encode("utf-8")
 s_, d = fetch("/setup/join", "POST", body, {"Content-Type": "application/json", "X-PadForge-Setup": "1"})
 r = obj(s_, d)
 page = "http://%s.local:8088/" % socket.gethostname().split(".")[0]
-say("%s: the join answers %s, accepted %s, codeAfter %s, carries the code: %s, the address: %s" % (
-    label, s_, r.get("accepted"), r.get("codeAfter"), yes(code.encode() in d),
+say("%s: the join answers %s, accepted %s, codeAfter %s, codeAfterStart %s, carries the code: %s, the address: %s" % (
+    label, s_, r.get("accepted"), r.get("codeAfter"), r.get("codeAfterStart"), yes(code.encode() in d),
     "with the code" if r.get("address") == page + "?code=" + code else "without it" if r.get("address") == page else "other"))
 t0 = time.monotonic()
 while time.monotonic() - t0 < 100:
