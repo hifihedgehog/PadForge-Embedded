@@ -91,9 +91,10 @@ address = os.path.join(work, "update.json")
 with open(address, "w") as f:
     json.dump({"feed": "http://127.0.0.1:%d/f" % srv.server_address[1]}, f)
 
-started = []
+started, running = [], set()
+mark = os.path.join(work, "installing")
 h = uh.Helper(state_dir=state, downloads=downloads, address_file=address, arch=lambda: "arm64",
-              starter=lambda uid: started.append(uid))
+              starter=lambda uid: started.append(uid), installing=mark, active=lambda uid: uid in running)
 results = []
 
 
@@ -160,6 +161,47 @@ check("a second prepare drops the first", {"first_gone": not os.path.exists(os.p
 check("discard", h.answer({"op": "discard", "id": b["id"]}), {"ok": True})
 check("discarded folder gone", {"gone": not os.path.exists(os.path.join(state, b["id"]))}, {"gone": True})
 check("no leftovers", {"n": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"n": 0})
+
+
+# The power goes while an install runs.
+def left():
+    return {"folders": len([d for d in os.listdir(state) if uh.ID.match(d)]), "started": len(started)}
+
+
+def cut(**extra):
+    """A box as a cut leaves it, with `extra` in the attempt's record."""
+    started.clear()
+    uid = req(name, sha)["id"]
+    h.answer({"op": "install", "id": uid})
+    path = os.path.join(state, "attempt.json")
+    with open(path) as f:
+        att = json.load(f)
+    att.update(extra)
+    with open(path, "w") as f:
+        json.dump(att, f)
+    started.clear()
+    return uid
+
+
+uid = cut()
+h.clean()
+check("a cut before the files moved installs nothing", left(), {"folders": 0, "started": 0})
+open(mark, "w").close()
+uid = cut()
+running.add(uid)
+h.clean()
+check("an install that runs is left alone", left(), {"folders": 1, "started": 0})
+running.clear()
+h.clean()
+check("a cut while the files moved installs again", left(), {"folders": 1, "started": 1})
+h.clean()
+check("a second cut does so again", left(), {"folders": 1, "started": 2})
+h.clean()
+check("a third gives up", left(), {"folders": 0, "started": 2})
+cut(result="failed")
+h.clean()
+check("an install that ended is not run again", left(), {"folders": 0, "started": 0})
+os.unlink(mark)
 own = "http://127.0.0.1:%d" % srv.server_address[1]
 for feed, taken in (("https://api.github.com/repos/o/r", True), (own + "/f", True), ("http://localhost:8099/feed", True),
                     ("http://feed.example/f", False), ("http://127.0.0.1.feed.example/f", False),

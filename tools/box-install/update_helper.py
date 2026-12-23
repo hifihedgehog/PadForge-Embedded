@@ -27,10 +27,13 @@ Requests are one line of JSON each, and so are the answers:
   {"op": "discard", "id": ID}
       drops a prepared payload.
 
-Run with --install ID, it is that unit's program.
+Run with --install ID, it is that unit's program. When the power goes while
+install.sh puts the new files in place, the helper runs that install again at
+its next start (clean).
 """
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -55,6 +58,9 @@ PAGE_USER = "_padforge"
 BOX_UNIT = "padforge-embedded.service"
 INSTALL_UNIT = "padforge-embedded-install-"
 SELF = "/usr/lib/padforge-embedded/update-helper"
+# The mark install.sh leaves while its new files take the old ones' places.
+INSTALLING = "/usr/lib/padforge-embedded/.installing"
+MAX_TRIES = 3
 MAX_REQUEST = 8192
 MAX_PAYLOAD = 1 << 30
 MAX_FEED = 4 << 20
@@ -76,12 +82,25 @@ def log(msg):
     print(msg, flush=True)
 
 
+def write_all(fd, data):
+    """os.write can stop short, on a full card among others."""
+    view = memoryview(data)
+    while view:
+        view = view[os.write(fd, view):]
+
+
+def reason(e):
+    if e.errno == errno.ENOSPC:
+        return "the card is full"
+    return e.strerror or type(e).__name__
+
+
 def write_atomic(path, text, mode):
     tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
     try:
         os.fchmod(fd, mode)
-        os.write(fd, text.encode("utf-8"))
+        write_all(fd, text.encode("utf-8"))
         os.fsync(fd)
     finally:
         os.close(fd)
@@ -177,12 +196,14 @@ def dpkg_arch():
 
 class Helper:
     def __init__(self, state_dir=STATE_DIR, downloads=DOWNLOADS, address_file=ADDRESS_FILE,
-                 arch=dpkg_arch, starter=None):
+                 arch=dpkg_arch, starter=None, installing=INSTALLING, active=None):
         self.state_dir = state_dir
         self.downloads = downloads
         self.address_file = address_file
         self.arch = arch
         self.starter = starter or self._start_install
+        self.installing = installing
+        self.active = active or self._active
         self.prepared = {}
 
     # Requests
@@ -246,6 +267,9 @@ class Helper:
             if commit and not (payload.group(1).startswith(commit) or commit.startswith(payload.group(1))):
                 return {"wrong_build": True}
             os.unlink(os.path.join(work, "payload.tar.gz"))
+            # The payload must outlast a cut, since the install may have to run
+            # again after one.
+            os.sync()
             record = {"id": uid, "folder": folder, "pre": pre, "build": build, "commit": commit,
                       "display": display, "version": version}
             write_atomic(os.path.join(work, "prepared.json"), json.dumps(record), 0o600)
@@ -254,7 +278,7 @@ class Helper:
             log("prepared %s, %s" % (uid, folder))
             return {"ok": True, "id": uid}
         except OSError as e:
-            return {"error": "the update could not be prepared: %s" % (e.strerror or type(e).__name__)}
+            return {"error": "the update could not be prepared: %s" % reason(e)}
         finally:
             if not ok:
                 shutil.rmtree(work, ignore_errors=True)
@@ -283,7 +307,7 @@ class Helper:
                     if total > MAX_PAYLOAD:
                         raise OSError(0, "the download is not a payload")
                     h.update(chunk)
-                    os.write(out, chunk)
+                    write_all(out, chunk)
             finally:
                 os.close(out)
         finally:
@@ -299,7 +323,11 @@ class Helper:
                     if top != folder:
                         return {"wrong_build": True}
                 t.extractall(dest, filter="data")
-        except (tarfile.TarError, EOFError, OSError):
+        except OSError as e:
+            if e.errno == errno.ENOSPC:
+                raise
+            return {"error": "the download is not a payload"}
+        except (tarfile.TarError, EOFError):
             return {"error": "the download is not a payload"}
         root = os.path.join(dest, folder)
         installer = os.path.join(root, "install.sh")
@@ -347,23 +375,50 @@ class Helper:
             del self.prepared[uid]
             shutil.rmtree(os.path.join(self.state_dir, uid), ignore_errors=True)
 
+    def _active(self, uid):
+        return subprocess.run(["systemctl", "is-active", "--quiet", INSTALL_UNIT + uid + ".service"]).returncode == 0
+
     def clean(self):
         """At the helper's start: every prepared payload whose install is not
-        running goes, since nothing can commit it any more."""
+        running goes, since nothing can commit it any more. One whose install
+        the power cut short while the new files took the old ones' places
+        (install.sh, step 5) is installed again, since the program is then
+        part old and part new. A cut before that left the old one whole."""
+        path = os.path.join(self.state_dir, "attempt.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                attempt = json.load(f)
+        except (OSError, ValueError):
+            attempt = None
         for name in os.listdir(self.state_dir):
-            path = os.path.join(self.state_dir, name)
-            if not ID.match(name) or not os.path.isdir(path) or os.path.islink(path):
+            work = os.path.join(self.state_dir, name)
+            if not ID.match(name) or not os.path.isdir(work) or os.path.islink(work) or self.active(name):
                 continue
-            r = subprocess.run(["systemctl", "is-active", "--quiet", INSTALL_UNIT + name + ".service"])
-            if r.returncode != 0:
-                shutil.rmtree(path, ignore_errors=True)
+            if isinstance(attempt, dict) and attempt.get("id") == name and self._again(attempt, work, path):
+                continue
+            shutil.rmtree(work, ignore_errors=True)
+
+    def _again(self, attempt, work, path):
+        tries = attempt.get("tries", 1)
+        if "result" in attempt or not isinstance(tries, int) or tries >= MAX_TRIES \
+                or not os.path.exists(self.installing) or not os.path.exists(os.path.join(work, "prepared.json")):
+            return False
+        attempt["tries"] = tries + 1
+        try:
+            write_atomic(path, json.dumps(attempt), 0o644)
+            self.starter(attempt["id"])
+        except (OSError, subprocess.SubprocessError) as e:
+            log("the install that was cut short did not start again: %s" % type(e).__name__)
+            return False
+        log("installing %s again, since it was cut short" % attempt["id"])
+        return True
 
 
 def run_install(uid, state_dir=STATE_DIR):
     """The install unit's program: install.sh from the prepared payload, its
     output in last-install.log, its result in attempt.json, and the box
     started again when install.sh failed, since install.sh may have stopped
-    it (step 3)."""
+    it (step 5)."""
     if not ID.match(uid or ""):
         return 2
     work = os.path.join(state_dir, uid)
@@ -379,6 +434,7 @@ def run_install(uid, state_dir=STATE_DIR):
     with os.fdopen(fd, "w") as out:
         rc = subprocess.run(["sh", os.path.join(root, "install.sh")], stdout=out, stderr=subprocess.STDOUT,
                             cwd=root, stdin=subprocess.DEVNULL).returncode
+    os.sync()
     try:
         with open(os.path.join(state_dir, "attempt.json"), encoding="utf-8") as f:
             attempt = json.load(f)
