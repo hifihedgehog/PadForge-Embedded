@@ -64,6 +64,8 @@
 // console they play on (PadsCheck.cs).
 // --display checks the pages of the box's own display, and draws them into a
 // folder that is named (DisplayCheck.cs).
+// --over checks PadForge's overlays on that display, and draws them into a
+// folder that is named (OverCheck.cs).
 // --client checks the thread that shows them and a linked PC's screen
 // (ClientCheck.cs).
 // --play checks a browser's talk with a linked PC through the box
@@ -130,6 +132,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);
         if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--over") return OverCheck.Run(args);
         if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();

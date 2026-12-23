@@ -83,6 +83,15 @@ Selawik
   Licensed under the SIL Open Font License, Version 1.1, whose text is
   Selawik/LICENSE.txt beside this file.
 
+Noto Emoji
+  https://fonts.google.com/noto/specimen/Noto+Emoji
+  The font the box draws the emoji of menus and shift layers in on its own
+  display, version 3.006, unmodified, as fonts/NotoEmoji-Regular.ttf in the
+  program's folder.
+  Copyright 2013-2026 Google LLC
+  Licensed under the SIL Open Font License, Version 1.1, whose text is
+  NotoEmoji/OFL.txt beside this file.
+
 The .NET runtime for Linux
   https://github.com/dotnet/runtime
   The runtime and class libraries for linux-arm64, as files in the

@@ -228,55 +228,6 @@ namespace PadForge.Views
         }
     }
 
-    /// <summary>Views/ShiftLayerFlyout.xaml.cs, a WPF window: on the box it
-    /// opens nothing.</summary>
-    public partial class ShiftLayerFlyout : System.Windows.Window
-    {
-        /// <summary>ShiftLayerFlyout.xaml.cs 68-72.</summary>
-        internal PadForge.Services.OverlayOutput Output { get; set; } = PadForge.Services.OverlayOutput.Window;
-        internal PadForge.Services.RtssLines Rtss { get; set; }
-
-        public void ShowLayer(string layerName, string colorHex, string icon) { }
-
-        /// <summary>False: no flyout is up on the box.</summary>
-        public bool KeepAlive() => false;
-
-        public void HideFlyout() { }
-
-        internal void FollowOutput(PadForge.Services.OverlayOutput output) { }
-    }
-
-    /// <summary>Views/MenuOverlayWindow.xaml.cs, a WPF window: on the box it
-    /// opens nothing.</summary>
-    public partial class MenuOverlayWindow : System.Windows.Window
-    {
-        public void UpdateFromSnapshot(PadForge.Common.Input.InputManager.MenuOverlayState snap) { }
-    }
-
-    /// <summary>Views/ProfileSwitchOverlay.xaml.cs, a WPF window: on the box
-    /// it opens nothing.</summary>
-    public partial class ProfileSwitchOverlay : System.Windows.Window
-    {
-        /// <summary>ProfileSwitchOverlay.xaml.cs 56-67.</summary>
-        internal TimeSpan Duration { get; set; } = TimeSpan.FromSeconds(PadForge.ViewModels.DashboardViewModel.OverlayDurationStart);
-        internal PadForge.Services.OverlayOutput Output { get; set; } = PadForge.Services.OverlayOutput.Window;
-        internal PadForge.Services.RtssLines Rtss { get; set; }
-
-        /// <summary>Nothing is up on the box (99-102).</summary>
-        public bool IsUp => false;
-        public bool IsShowingDeviceOverlay => false;
-
-        public Func<bool> CheckAnyOffline { get; set; }
-        public Func<(bool anyInitializing, bool allReady)> CheckInitState { get; set; }
-
-        public void StopTimers() { }
-        internal void FollowOutput(PadForge.Services.OverlayOutput output) { }
-        public void ShowVCsToggle(bool enabled) { }
-        public void ShowDeviceOverlay(string text, bool connected, string kindGlyph = null, System.Windows.Media.Geometry kindShape = null) { }
-        public void UpdateDeviceOverlay(string text, bool connected, bool restartTime) { }
-        public void ShowProfileName(string profileName) { }
-    }
-
     /// <summary>Views/PadPage.xaml.cs, the pad page's WPF view: on the box
     /// the page is the browser's (web/pages/pad.js).</summary>
     public partial class PadPage : System.Windows.Controls.UserControl

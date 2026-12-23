@@ -40,9 +40,10 @@
 # HarfBuzzSharp's LICENSE.txt and THIRD-PARTY-NOTICES.txt from the packages
 # of their native libraries for Linux the build used. The four versions are
 # read from the build's deps.json. Selawik's LICENSE.txt comes from a clone of
-# Selawik, for the font the program's folder carries, and FFmpeg's
-# COPYING.LGPLv2.1 from a clone of FFmpeg at the commit build-libboxsound.sh
-# builds.
+# Selawik, for the font the program's folder carries. Noto Emoji is under the
+# same license, so its OFL.txt is the font's own copyright line with the
+# license's text from there. FFmpeg's COPYING.LGPLv2.1 comes from a clone of
+# FFmpeg at the commit build-libboxsound.sh builds.
 #
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...]
 #        [SDLSOURCE=...] [INPUTS=...] payload.sh OUT_DIR
@@ -223,10 +224,14 @@ selawik="$src/Selawik"
 if [ ! -f "$selawik/LICENSE.txt" ] || [ ! -f "$p/app/fonts/selawk.ttf" ] || [ ! -f "$p/app/fonts/selawkb.ttf" ]; then
     echo "$selawik has no LICENSE.txt or the build has no fonts/selawk.ttf and fonts/selawkb.ttf, no payload made"; exit 1
 fi
+ofl="$(sed -n '/^This Font Software is licensed under the SIL Open Font License, Version 1\.1\./,$p' "$selawik/LICENSE.txt")"
+if [ -z "$ofl" ] || [ ! -f "$p/app/fonts/NotoEmoji-Regular.ttf" ]; then
+    echo "$selawik/LICENSE.txt is not the SIL Open Font License 1.1 or the build has no fonts/NotoEmoji-Regular.ttf, no payload made"; exit 1
+fi
 if ! git -C "$tmds" cat-file -e "rel/$td:COPYING" 2> /dev/null; then
     echo "$tmds has no COPYING at rel/$td, no payload made"; exit 1
 fi
-mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/HarfBuzzSharp" "$p/notices/Selawik" "$p/notices/FFmpeg"
+mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/HarfBuzzSharp" "$p/notices/Selawik" "$p/notices/NotoEmoji" "$p/notices/FFmpeg"
 cp "$C/pf/LICENSE" "$p/notices/LICENSE"
 cp "$here/NOTICES" "$p/notices/NOTICES"
 cp "$pack/LICENSE.TXT" "$pack/THIRD-PARTY-NOTICES.TXT" "$p/notices/dotnet/"
@@ -234,6 +239,7 @@ git -C "$tmds" show "rel/$td:COPYING" > "$p/notices/Tmds.DBus/COPYING"
 cp "$skia/LICENSE.txt" "$skia/THIRD-PARTY-NOTICES.txt" "$p/notices/SkiaSharp/"
 cp "$harfbuzz/LICENSE.txt" "$harfbuzz/THIRD-PARTY-NOTICES.txt" "$p/notices/HarfBuzzSharp/"
 cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
+printf 'Copyright 2013-2026 Google LLC\n\n%s\n' "$ofl" > "$p/notices/NotoEmoji/OFL.txt"
 git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv2.1"
 {
     echo "box $commit"

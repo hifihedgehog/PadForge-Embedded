@@ -11502,5 +11502,155 @@
     },
     "prefix": "namespace PadForge.Services.RemotePlay\n{",
     "suffix": "}"
+  },
+  {
+    "name": "ProfileSwitchOverlay.cs",
+    "source": "PadForge.App/Views/ProfileSwitchOverlay.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 12
+      },
+      {
+        "text": "    public partial class ProfileSwitchOverlay"
+      },
+      {
+        "first": 14,
+        "last": 68
+      },
+      {
+        "text": "        // RivaTuner draws inside a game on a PC. Here the box's display is the\n        // one place, whatever Output a profile from a PC brings.\n        private bool UsesWindow => true;"
+      },
+      {
+        "first": 70,
+        "last": 70
+      },
+      {
+        "text": "        private bool UsesRivaTuner => false;"
+      },
+      {
+        "first": 72,
+        "last": 339
+      },
+      {
+        "text": "            // The line changed where it stands.\n            Changed();"
+      },
+      {
+        "first": 340,
+        "last": 594
+      }
+    ],
+    "check": {
+      "9": "using PadForge.Services;",
+      "11": "namespace PadForge.Views",
+      "13": "public partial class ProfileSwitchOverlay : Window",
+      "69": "private bool UsesWindow => Output != OverlayOutput.RivaTuner;",
+      "71": "private bool UsesRivaTuner => Output != OverlayOutput.Window;",
+      "338": "StatusText.Text = text;",
+      "339": "Mirror(text, color);",
+      "340": "if (!restartTime) return;",
+      "594": "}"
+    },
+    "prefix": "// The slide goes to the box's display (screen/OverlayWindows.cs).\nusing TranslateTransform = BoxModel.OverlaySlide;",
+    "suffix": ""
+  },
+  {
+    "name": "ShiftLayerFlyout.cs",
+    "source": "PadForge.App/Views/ShiftLayerFlyout.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 27
+      },
+      {
+        "text": "    public partial class ShiftLayerFlyout"
+      },
+      {
+        "first": 29,
+        "last": 73
+      },
+      {
+        "text": "        // RivaTuner draws inside a game on a PC. Here the box's display is the\n        // one place, whatever Output a profile from a PC brings.\n        private bool UsesWindow => true;"
+      },
+      {
+        "first": 75,
+        "last": 75
+      },
+      {
+        "text": "        private bool UsesRivaTuner => false;"
+      },
+      {
+        "first": 77,
+        "last": 242
+      },
+      {
+        "text": "            // The line may have changed where it stands.\n            Changed();"
+      },
+      {
+        "first": 243,
+        "last": 388
+      }
+    ],
+    "check": {
+      "9": "using PadForge.Services;",
+      "28": "public partial class ShiftLayerFlyout : Window",
+      "74": "private bool UsesWindow => Output != OverlayOutput.RivaTuner;",
+      "76": "private bool UsesRivaTuner => Output != OverlayOutput.Window;",
+      "241": "_autoDismissTimer.Stop();",
+      "242": "_autoDismissTimer.Start();",
+      "243": "}",
+      "388": "}"
+    },
+    "prefix": "// The slide goes to the box's display (screen/OverlayWindows.cs).\nusing TranslateTransform = BoxModel.OverlaySlide;",
+    "suffix": ""
+  },
+  {
+    "name": "MenuOverlayWindow.cs",
+    "source": "PadForge.App/Views/MenuOverlayWindow.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 24
+      },
+      {
+        "text": "    public partial class MenuOverlayWindow"
+      },
+      {
+        "first": 26,
+        "last": 72
+      },
+      {
+        "first": 76,
+        "last": 102
+      },
+      {
+        "text": "            // Nothing is built while no display is lit that would show it.\n            if (!BoxModel.Overlays.Menu.IsWatched) snap = null;"
+      },
+      {
+        "first": 103,
+        "last": 551
+      },
+      {
+        "text": "            Changed();"
+      },
+      {
+        "first": 552,
+        "last": 586
+      }
+    ],
+    "check": {
+      "9": "using PadForge.Engine.Menus;",
+      "25": "public partial class MenuOverlayWindow : Window",
+      "73": "// A menu is drawn where its designer placed each cell and wedge,",
+      "75": "PadForge.Common.UiLanguage.KeepLeftToRight(this);",
+      "76": "Loaded += OnLoaded;",
+      "101": "public void UpdateFromSnapshot(Common.Input.InputManager.MenuOverlayState snap)",
+      "102": "{",
+      "103": "if (snap?.Menu == null)",
+      "551": "if (hovered == _hovered) return;",
+      "586": "}"
+    },
+    "prefix": "// Its texts are measured and drawn by the box (screen/OverlayWindows.cs).\nusing TextBlock = BoxModel.OverlayLabel;",
+    "suffix": ""
   }
 ]

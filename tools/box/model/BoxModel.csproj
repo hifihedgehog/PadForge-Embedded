@@ -158,11 +158,16 @@
   <ItemGroup>
     <EmbeddedResource Include="words/*.json" LogicalName="BoxModel.Words.%(Filename).json" WithCulture="false" />
   </ItemGroup>
-  <!-- The fonts the box draws text in (shims/BoxText.cs): Selawik and
-       Selawik Bold from Microsoft's Selawik release 1.01, kept here as
-       released, and PadForge's own Aurebesh. -->
+  <!-- The page's icon outlines, for the box's own display
+       (screen/OverlayLayers.cs). -->
   <ItemGroup>
-    <None Include="fonts/selawk.ttf;fonts/selawkb.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../web/controls/symbols.js" LogicalName="BoxModel.symbols.js" WithCulture="false" />
+  </ItemGroup>
+  <!-- The fonts the box draws text in (shims/BoxText.cs): Selawik and
+       Selawik Bold from Microsoft's Selawik release 1.01 and Noto Emoji from
+       Google Fonts, kept here as released, and PadForge's own Aurebesh. -->
+  <ItemGroup>
+    <None Include="fonts/selawk.ttf;fonts/selawkb.ttf;fonts/NotoEmoji-Regular.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PadForgeRoot)/PadForge.App/Resources/Fonts/Aurebesh.ttf" Link="fonts/Aurebesh.ttf"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(PadForgeRoot)' != ''" />
   </ItemGroup>
