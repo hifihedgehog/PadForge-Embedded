@@ -1811,9 +1811,11 @@
     // hands its token to PickFalconLibrary_Click, which answers PadForge's
     // file dialog with it. The report says what came
     // of it. The file picker offers every file, since that library's name
-    // ends in its version, which no list of file kinds matches. A second
-    // press waits for the first file to reach the box, as WPF's file dialog
-    // holds the window until it closes. The last opens Force Dimension's
+    // ends in its version, which no list of file kinds matches. A file the
+    // box could not take, on a full disk say, leaves no token, and the call
+    // without one has the box say so in the status bar. A second press waits
+    // for the first file to reach the box, as WPF's file dialog holds the
+    // window until it closes. The last opens Force Dimension's
     // download page in this browser (OpenFalconDownloadCommand).
     // Install Falcon Driver (1298-1301) shows for a Falcon Windows has
     // no driver for (FalconCanInstallDriver) and is not drawn: on the box the
@@ -1852,8 +1854,8 @@
                 posting = true;
                 files.postFiles(picked).then(function (tokens) {
                     posting = false;
-                    if (tokens.length && !m.src.closed && m.src.has(vm, "PickFalconLibrary_Click"))
-                        m.src.invoke(vm, "PickFalconLibrary_Click", { token: tokens[0] });
+                    if (!m.src.closed && m.src.has(vm, "PickFalconLibrary_Click"))
+                        m.src.invoke(vm, "PickFalconLibrary_Click", { token: tokens.length ? tokens[0] : null });
                 });
             });
         });
