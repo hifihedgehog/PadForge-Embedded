@@ -492,6 +492,7 @@
             else if (m.op === "clipboard") putOnClipboard(m);
             else if (m.op === "open") openOnPage(m);
             else if (m.op === "lines" && dialog && dialog.kind === "review" && dialog.review) dialog.review.lines(m);
+            else if (m.op === "lineFound" && dialog && dialog.kind === "review" && dialog.review) dialog.review.found(m);
         };
         // When a connection's graph fails, the box closes it with 1011, and
         // the page then waits 30 s before it asks again. After any other
@@ -2706,6 +2707,8 @@
         // list shows them: PadForge's list asks the review's line list only
         // for the lines it shows (RecordingReview.cs 334-335).
         var lines = { shown: null, total: 0, read: {}, asked: null, widest: 0, top: 0, setAt: 0 };
+        // The line the text search found, or none at -1.
+        var foundLine = -1;
         function shownId() { return vm.Shown && vm.Shown.$id !== undefined ? vm.Shown.$id : null; }
         // The whole lines the list shows, the last line that can stand at
         // its top, and the bar's range in pixels.
@@ -2724,6 +2727,24 @@
             scroller.scrollTop = last > 0 ? lines.top / last * room : 0;
             lines.setAt = scroller.scrollTop;
             drawLines();
+        }
+        // The theme's focus visual on the line the search found (wpf
+        // Aero2.NormalColor.xaml, ListBoxItem's FocusVisualStyle).
+        function focusMark() {
+            var ns = "http://www.w3.org/2000/svg";
+            var mark = document.createElementNS(ns, "svg");
+            mark.setAttribute("class", "rv-line-focus");
+            mark.setAttribute("aria-hidden", "true");
+            mark.appendChild(document.createElementNS(ns, "rect"));
+            return mark;
+        }
+        function dropFound() {
+            if (foundLine < 0) return;
+            foundLine = -1;
+            var row = sizer.querySelector(".rv-line.found");
+            if (!row) return;
+            row.classList.remove("found");
+            row.removeChild(row.querySelector(".rv-line-focus"));
         }
         function want() {
             var first = lines.top;
@@ -2756,6 +2777,10 @@
                 if (l[1]) row.appendChild(h("span", "rv-line-percent", l[1]));
                 sizer.appendChild(row);
                 lines.widest = Math.max(lines.widest, row.offsetWidth);
+                if (i === foundLine) {
+                    row.classList.add("found");
+                    row.appendChild(focusMark());
+                }
             }
             // The list's width is its widest line drawn so far, as a
             // virtualizing panel measures only the lines it shows.
@@ -2767,6 +2792,9 @@
             var id = shownId();
             if (id === lines.shown) return;
             lines = { shown: id, total: 0, read: {}, asked: null, widest: 0, top: 0, setAt: 0 };
+            search.reset();
+            answered = null;
+            foundLine = -1;
             scroller.scrollTop = 0;
             scroller.scrollLeft = 0;
             sizer.textContent = "";
@@ -2800,6 +2828,31 @@
             wheelLeft -= step;
             toLine(lines.top + step);
         }, { passive: false });
+        // The letters typed find a line, as a ListBox's text search does
+        // (controls.js, textSearch). The page holds only the lines near the
+        // ones it shows, so the box looks through the part. A line in view
+        // stays where it is. One over the view comes to its top and one
+        // under it to its foot (wpf VirtualizingStackPanel.cs,
+        // MakeVisibleLogicalHelper).
+        var answered = null, finds = 0;
+        var search = UI.textSearch(null, null, function (at) {
+            foundLine = at;
+            toLine(at < lines.top ? at : Math.max(lines.top, at - fits() + 1));
+        }, function (start, next, prior, done) {
+            answered = done;
+            invoke(vm, "ShownLines_Find", { From: start, Next: next, Prior: prior, Ask: ++finds });
+        });
+        scroller.addEventListener("blur", dropFound);
+        scroller.addEventListener("keydown", function (e) {
+            if (e.isComposing || e.metaKey || !lines.total || e.target !== scroller || e.ctrlKey !== e.altKey) return;
+            if (e.key === "Backspace") {
+                search.back();
+                return;
+            }
+            if (Array.from(e.key).length !== 1 || (e.key === " " && (e.shiftKey || e.ctrlKey || !search.typing()))) return;
+            e.preventDefault();
+            search.type(e.key, e);
+        });
         // The keys move the lines as a ListBox's do: a line, a page, the
         // first and the last.
         scroller.addEventListener("keydown", function (e) {
@@ -2809,6 +2862,7 @@
                 : e.key === "Home" ? 0 : e.key === "End" ? lastTop() : null;
             if (to === null) return;
             e.preventDefault();
+            dropFound();
             toLine(to);
         });
         d.review = {
@@ -2818,6 +2872,12 @@
                 (m.lines || []).forEach(function (l, i) { lines.read[(m.from | 0) + i] = l; });
                 lines.asked = null;
                 drawLines();
+            },
+            found: function (m) {
+                if (m.id !== vm.$id || m.shown !== lines.shown || m.ask !== finds || !answered) return;
+                var done = answered;
+                answered = null;
+                done(m.at, m.used === true);
             }
         };
 
