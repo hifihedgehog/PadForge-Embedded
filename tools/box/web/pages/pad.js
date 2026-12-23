@@ -169,6 +169,8 @@
     }
 
     padforge.pad = {
+        takeSectionFocus: takeSectionFocus,
+
         // Registers the section at index. A section that registers while
         // it shows is mounted at once.
         section: function (index, section) {
@@ -620,6 +622,12 @@
         els.list = h("div", "pad-device-list");
         els.list.setAttribute("role", "listbox");
         els.list.setAttribute("aria-labelledby", label.id);
+        UI.listKeys(els.list, {
+            whole: true,
+            rows: function () { return drawn.pills.map(function (p) { return p.el; }); },
+            words: function (i) { return drawn.pills[i].d.Name; },
+            go: function (i, e) { toPill(i, e.ctrlKey); }
+        });
         els.list.addEventListener("keydown", listKey);
         els.flow.appendChild(els.list);
         // Add Device (2806-2823): a QuietButton 34 tall at the least, its
@@ -863,13 +871,40 @@
     // Checks a section's button, and shows the section while the page
     // shows.
     function choose(index) {
+        // A key on a control of the old section opened this one, as a sound
+        // row's Open Macro does. That control leaves the page with its
+        // section, so the focus goes into the new one (PadPage.xaml.cs,
+        // OnPadVmPropertyChanged on SelectedSection).
+        var follows = index !== picked && visible && S.keyboardLast() && host.contains(document.activeElement);
         picked = index;
         els.buttons.forEach(function (b, i) { b.setAttribute("aria-checked", i === index ? "true" : "false"); });
         var down = root.scrollTop;
         if (visible) mountPicked();
+        if (follows) takeSectionFocus();
         showPicked();
         // Another section starts at its top, with the head where it was.
         if (pageScrolls()) root.scrollTop = Math.min(down, sectionTop());
+    }
+
+    // TakeSectionFocus (PadPage.xaml.cs): puts the focus on the shown
+    // section's first control once it is laid out, unless it is in the
+    // section already. A section can draw again in the next animation frame,
+    // so the page looks in the frame after. A section asked for before the
+    // page shows takes the focus as the page does (focusFirst).
+    var sectionFocus = { owed: false, frame: 0 };
+    function takeSectionFocus() {
+        sectionFocus.owed = true;
+        if (sectionFocus.frame) return;
+        sectionFocus.frame = global.requestAnimationFrame(function () {
+            sectionFocus.frame = global.requestAnimationFrame(function () {
+                sectionFocus.frame = 0;
+                if (!visible || !host) return;
+                sectionFocus.owed = false;
+                if (host.contains(document.activeElement)) return;
+                var first = UI.tabStops(host)[0];
+                if (first) first.focus();
+            });
+        });
     }
 
     // The strip scrolls sideways on a narrow page (pad.css), so the picked
@@ -1150,9 +1185,11 @@
     }
 
     // The ListBox's keys (wpf ListBox.cs 305-391): the arrows move to the
-    // pill before or after, Home and End to the first and the last, each
-    // picking the pill it moves to, and Space picks the pill that has the
-    // focus. The pills stand in one line or wrap, and Up and Down take the
+    // pill before or after and pick it, and Space picks the pill that has
+    // the focus. Home, End, Page Up, Page Down and the text search are the
+    // shared list's (controls/controls.js, listKeys). The search reads the
+    // device's name, the pill's ToString (PadViewModel.cs,
+    // MappedDeviceInfo). The pills stand in one line or wrap, and Up and Down take the
     // pill before and after, as they do in a single line.
     function listKey(e) {
         if (e.altKey || e.ctrlKey || e.metaKey || !drawn.pills.length) return;
@@ -1162,13 +1199,17 @@
         var last = drawn.pills.length - 1;
         var to = e.key === "ArrowLeft" || e.key === "ArrowUp" ? Math.max(0, at - 1)
             : e.key === "ArrowRight" || e.key === "ArrowDown" ? Math.min(last, at + 1)
-                : e.key === "Home" ? 0 : e.key === "End" ? last : e.key === " " ? at : -1;
+                : e.key === " " ? at : -1;
         if (to < 0) return;
         e.preventDefault();
-        var p = drawn.pills[to];
+        toPill(to, false);
+    }
+
+    function toPill(at, ctrl) {
+        var p = drawn.pills[at];
         drawn.pills.forEach(function (q) { q.el.tabIndex = q === p ? 0 : -1; });
         p.el.focus();
-        choosePill(p);
+        if (!ctrl) choosePill(p);
     }
 
     // The X on a pill (UnassignDevice_Click and AskToUnassign, PadPage.xaml.cs
@@ -1275,6 +1316,10 @@
     // TakeFocus (PadPage.xaml.cs 2578-2589): the page's first control that
     // can take the focus.
     function focusFirst(page) {
+        if (sectionFocus.owed) {
+            takeSectionFocus();
+            return;
+        }
         var all = page.querySelectorAll("button, select, [tabindex]");
         for (var i = 0; i < all.length; i++) {
             var el = all[i];

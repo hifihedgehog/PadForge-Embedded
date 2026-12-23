@@ -3624,20 +3624,11 @@
             e.preventDefault();
             layerMenu(b.pmMask, b, pointing ? { x: e.clientX, y: e.clientY } : "center");
         });
-        // On the page a right press leaves the keyboard with the control that
-        // held it, and the menu gives it back there when it goes. PadForge's
-        // window clears the keyboard on a press outside a ComboBox, a text
-        // box, a PasswordBox or a ListBox (MainWindow.xaml.cs 182-208, wired
-        // at 274). A RadioButton takes it back on the left button only
-        // (ButtonBase.cs 412-422, RadioButton.cs 253-258), and neither the
-        // tab's template and style (PadPage.xaml 3026-3031,
-        // ControllerIcons.xaml 400-430) nor PadPage.xaml.cs adds a
-        // right-press handler. Once the menu has gone, the window hands the
-        // keyboard to the control that held it last, while that control is in
-        // the window (KeyboardDevice.cs 636-643, FrameworkElement.cs
-        // 5321-5340, FocusManager.cs 128-151). The browser gives a button the
-        // focus on a right press, unless its mousedown is canceled.
-        b.addEventListener("mousedown", function (e) { if (e.button === 2) e.preventDefault(); });
+        // A right press leaves no keyboard on the tab: the window clears it on
+        // the press (shell/shell.js, clearKeyboard), and a RadioButton takes
+        // it on the left button only (ButtonBase.cs 412-422, RadioButton.cs
+        // 253-258). Once the menu has gone, the window hands the keyboard to
+        // the control that held it last (Shell.keyboardBack).
         return b;
     }
 

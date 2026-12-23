@@ -1536,6 +1536,7 @@
             description: BoxWords.withoutSentence(SW.Pad_Audio_Packages_Desc, "PadForge.exe"), symbol: "Folder24", size: 21
         });
         line.body.appendChild(K.packageBody(src, {
+            type: "PadForge.Common.SoundPackageManager+PackageRef",
             member: "SoundPackages", add: "PackageAdd_Click", create: "PackageCreate_Click", remove: "PackageRemove_Click",
             addAccept: ".pfsounds", createAccept: ".wav,.mp3,.m4a,.aac,.wma,.flac,.ogg",
             words: {

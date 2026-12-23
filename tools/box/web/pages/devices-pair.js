@@ -488,7 +488,7 @@
             r.addEventListener("keydown", function (e) {
                 var rows = Array.prototype.slice.call(foundList.children);
                 var at = rows.indexOf(r);
-                var to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : -2;
+                var to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : -2;
                 if (to === -2) return;
                 e.preventDefault();
                 var found = list(bt.Found).map(known).filter(Boolean);
@@ -496,6 +496,15 @@
             });
             return r;
         }
+
+        // Home, End, Page Up, Page Down and the text search on the names,
+        // which PadForge's list holds as its items (PairDeviceDialog.xaml.cs
+        // 235), are the shared list's (controls/controls.js, listKeys).
+        UI.listKeys(foundList, {
+            rows: function () { return Array.prototype.slice.call(foundList.querySelectorAll(".bp-row")); },
+            words: function (i) { return nameOf(bt, list(bt.Found).map(known).filter(Boolean)[i]); },
+            go: function (i) { pick(list(bt.Found).map(known).filter(Boolean)[i], true); }
+        });
 
         function pick(d, focus) {
             picked = d;

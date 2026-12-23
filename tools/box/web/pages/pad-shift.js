@@ -453,9 +453,12 @@
     // The list is one stop for Tab (TabNavigation Once, ListBox.cs 62-63):
     // Tab comes to the row that had the focus last, the first at the
     // start, and goes on past the list. Up and Down move the focus from
-    // row to row, Home and End to the ends, Left and Right do nothing in a
-    // list that runs down, and Space toggles the row that has the focus
-    // (341-470). The rows' boxes take no Tab.
+    // row to row, Left and Right do nothing in a list that runs down, and
+    // Space toggles the row that has the focus (341-470). Home, End, Page Up,
+    // Page Down and the text search are the shared list's
+    // (controls/controls.js, listKeys). The search reads the layer's name,
+    // the row's ToString (ShiftActivatorDialog.xaml.cs 1065). The rows' boxes
+    // take no Tab.
     function cycleList(v, Kit) {
         var d = v.obj, src = v.src;
         var frame = h("div", "pr-cf-list sh-cycle-list");
@@ -525,6 +528,15 @@
             sync();
             if (v.live) UI.upgrade(scroll);
         }
+        UI.listKeys(scroll, {
+            rows: function () { return rows.map(function (r) { return r.node; }); },
+            words: function (i) { return str(rows[i].item.DisplayName); },
+            go: function (i) { reached(rows[i]); }
+        });
+        function reached(r) {
+            focusRow(r);
+            r.node.classList.add("kb");
+        }
         scroll.addEventListener("keydown", function (e) {
             if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
             var r = rows.filter(function (x) { return x.node.contains(e.target); })[0];
@@ -532,16 +544,13 @@
             var i = rows.indexOf(r), to = null;
             if (e.key === "ArrowDown") to = rows[i + 1] || r;
             else if (e.key === "ArrowUp") to = rows[i - 1] || r;
-            else if (e.key === "Home") to = rows[0];
-            else if (e.key === "End") to = rows[rows.length - 1];
             else if (e.key === " " && e.target === r.node) {
                 e.preventDefault();
                 toggle(r.item);
                 return;
             } else return;
             e.preventDefault();
-            focusRow(to);
-            to.node.classList.add("kb");
+            reached(to);
         });
         fill();
         src.watch(d, "CycleLayersListItems", fill);

@@ -569,8 +569,11 @@
     // root's o.member, which the box makes again on each change of the
     // registry (model/PageRoot.Packages.cs).
     //
-    // A press on a row picks it and gives it the focus, and Up, Down, Home
-    // and End move the pick (ListBox.cs, single selection). The list is one
+    // A press on a row picks it and gives it the focus, and Up and Down move
+    // the pick (ListBox.cs, single selection). Home, End, Page Up, Page Down
+    // and the text search are the shared list's (controls/controls.js,
+    // listKeys). PackageRef has no words of its own, so the search reads the
+    // name of its type, o.type, on every row. The list is one
     // stop for Tab, at the picked row or the first. A row picked keeps its
     // pick when the list comes again with it, as a Selector keeps an item
     // the new items hold. Remove sends the picked package's name, and
@@ -590,7 +593,8 @@
     // o: { member, add, create, remove (the root's calls), addAccept,
     // createAccept, words: { add, addTip, create, createTip, remove,
     // removeTip, empty, label (the list's name for a screen reader, or
-    // none) }, symbol and size (the rows' glyph's stand-in) }.
+    // none) }, symbol and size (the rows' glyph's stand-in), type (the name
+    // of the rows' class) }.
     function packageBody(src, o) {
         var body = h("div", "pkg-body");
         var root = function () { var m = src.model(); return m ? m.root() : null; };
@@ -707,13 +711,20 @@
             e.preventDefault();
             pick(at, true);
         });
+        UI.listKeys(listBox, {
+            rows: function () { return state.rows.map(function (row) { return row.node; }); },
+            words: function () { return o.type; },
+            go: function (i, e) {
+                if (e.ctrlKey) state.rows[i].node.focus();
+                else pick(i, true);
+            }
+        });
         listBox.addEventListener("keydown", function (e) {
             var at = -1;
             state.rows.forEach(function (row, i) { if (row.node === document.activeElement) at = i; });
             if (at < 0 || !state.rows.length) return;
             var to = e.key === "ArrowDown" ? Math.min(state.rows.length - 1, at + 1)
-                : e.key === "ArrowUp" ? Math.max(0, at - 1)
-                : e.key === "Home" ? 0 : e.key === "End" ? state.rows.length - 1 : -1;
+                : e.key === "ArrowUp" ? Math.max(0, at - 1) : -1;
             if (to < 0) return;
             e.preventDefault();
             pick(to, true);
@@ -973,6 +984,7 @@
             popup.remove();
             if (!at) button.setAttribute("aria-expanded", "false");
             if (had && before && before.isConnected && typeof before.focus === "function") before.focus({ preventScroll: true });
+            if (had) S.keyboardBack();
         }
 
         ms.listen(menu, "keydown", function (e) {

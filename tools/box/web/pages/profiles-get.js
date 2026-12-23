@@ -190,8 +190,11 @@
     // A click picks the row (StarterListSelectedIndex, which the box takes
     // as the list's pick and SelectionChanged runs UpdateFoot, 197). A
     // double click on a row sends StarterList_MouseDoubleClick with its
-    // place, and the box saves it (199-204). The arrows, Home and End move
-    // the pick (ListBox.cs 342-387, wpf at 3cff265), Space picks the row
+    // place, and the box saves it (199-204). The arrows move the pick
+    // (ListBox.cs 342-387, wpf at 3cff265). Home, End, Page Up, Page Down and
+    // the text search are the shared list's (controls/controls.js,
+    // listKeys). StarterProfileInfo has no words of its own, so the search
+    // reads the name of its type on every row. Space picks the row
     // with the focus (389-440), and Enter sends StarterList_KeyDown, which
     // saves the picked row (206-211).
     function starters(v, parent) {
@@ -239,6 +242,14 @@
             mark();
             if (box.boxBar && box.boxBar.update) box.boxBar.update();
         }
+        global.BoxUI.listKeys(box, {
+            rows: function () { return rows; },
+            words: function () { return "PadForge.Services.StarterProfileInfo"; },
+            go: function (i, e) {
+                if (e.ctrlKey) rows[i].focus();
+                else pick(i);
+            }
+        });
         box.addEventListener("keydown", function (e) {
             if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
             var at = rows.indexOf(document.activeElement), now = picked();
@@ -246,8 +257,6 @@
             switch (e.key) {
                 case "ArrowUp": pick(Math.max(0, from - 1)); break;
                 case "ArrowDown": pick(Math.min(rows.length - 1, from + 1)); break;
-                case "Home": pick(0); break;
-                case "End": pick(rows.length - 1); break;
                 case " ": if (at >= 0) pick(at); break;
                 case "Enter": call(v, d, "StarterList_KeyDown", { key: "Enter" }); break;
                 default: return;
@@ -462,8 +471,12 @@
     // The rows of the games or of the configs (PickRow, 142-193), a list
     // box with one row picked at a time. A row is kept while its item stays
     // in the list, so its focus and the scroll hold while more come. The
-    // arrows, Home and End move the pick with the focus (ListBox.cs
-    // 342-387), and Space picks the row with the focus.
+    // arrows move the pick with the focus (ListBox.cs 342-387), and Space
+    // picks the row with the focus. Home, End, Page Up, Page Down and the
+    // text search are the shared list's (controls/controls.js, listKeys). The
+    // items have no words of their own (CommunityConfigsPanel.xaml.cs, their
+    // classes), so the search reads the name of their type, o.type, on every
+    // row.
     function pickList(v, panel, o, parent) {
         var src = v.src, Kit = global.BoxPadKit, rows = [];
         var box = el("div", "gp-list " + o.cls, null, parent);
@@ -511,6 +524,14 @@
             mark();
             if (o.changed) o.changed(box);
         }
+        global.BoxUI.listKeys(box, {
+            rows: function () { return rows.map(function (r) { return r.el; }); },
+            words: function () { return o.type; },
+            go: function (i, e) {
+                if (e.ctrlKey) rows[i].el.focus();
+                else pick(i);
+            }
+        });
         box.addEventListener("keydown", function (e) {
             if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
             var at = rows.map(function (r) { return r.el; }).indexOf(document.activeElement);
@@ -518,8 +539,6 @@
             switch (e.key) {
                 case "ArrowUp": pick(at - 1); break;
                 case "ArrowDown": pick(at + 1); break;
-                case "Home": pick(0); break;
-                case "End": pick(rows.length - 1); break;
                 case " ": pick(at); break;
                 case "Enter": if (!o.enter) return; o.enter(); break;
                 default: return;
@@ -547,7 +566,7 @@
         textOf(v, panel, "GamesCountTextText", el("span", null, null, head));
         var room = el("div", "gp-room", null, column);
         var games = pickList(v, panel, {
-            cls: "gp-games", row: "gp-game", label: W.Workshop_Games, items: "Games", index: "ShelfListSelectedIndex",
+            cls: "gp-games", row: "gp-game", type: "PadForge.Views.WorkshopGameItem", label: W.Workshop_Games, items: "Games", index: "ShelfListSelectedIndex",
             click: function (game) { call(v, panel, "ShelfList_MouseLeftButtonUp", game); },
             enter: function () { call(v, panel, "ShelfList_KeyDown", { key: "Enter" }); },
             draw: function (r) {
@@ -649,7 +668,7 @@
             call(v, panel, "ConfigList_ScrollChanged", { offset: Math.max(0, box.scrollTop), extent: box.scrollHeight, viewport: box.clientHeight });
         }
         box = pickList(v, panel, {
-            cls: "gp-configs", row: "gp-config", label: W.GetProfiles_Community, items: "Configs", index: "ConfigListSelectedIndex",
+            cls: "gp-configs", row: "gp-config", type: "PadForge.Views.WorkshopConfigItem", label: W.GetProfiles_Community, items: "Configs", index: "ConfigListSelectedIndex",
             changed: function () { src.frame(scrolled); },
             draw: function (r) {
                 var c = r.item;

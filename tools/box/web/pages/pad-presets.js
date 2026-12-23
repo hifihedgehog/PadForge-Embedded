@@ -164,12 +164,22 @@
         drawStop(v);
     }
 
+    // Home, End, Page Up, Page Down and the text search are the shared list's
+    // (controls/controls.js, listKeys). The search reads the preset's name,
+    // the row's ToString (ManageProfilesDialog.xaml.cs 30).
+    //
     // The keys and presses the rows take: a press on a row away from its
     // buttons gives the row the focus (ListBoxItem.cs 241-274), and the row
     // or the button with the focus makes its row the stop. The theme's
     // focus visual shows on a row the keyboard brought the focus to
     // (Aero2.NormalColor.xaml 2240-2248, pages/profiles.css).
     function listInput(v) {
+        global.BoxUI.listKeys(v.scroll, {
+            on: function () { return v.enabled; },
+            rows: function () { return v.rows.map(function (r) { return r.node; }); },
+            words: function (i) { return str(v.rows[i].item.Name); },
+            go: function (i) { v.rows[i].node.focus({ preventScroll: true }); }
+        });
         v.scroll.addEventListener("mousedown", function (e) {
             if (e.button !== 0 && e.button !== 2) return;
             var r = rowOf(v, e.target);

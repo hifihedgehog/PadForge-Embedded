@@ -292,9 +292,12 @@
     // under the search box, while there are any (505), its rows in a scroll
     // view of its own that never scrolls sideways. A row is DialogListItem,
     // the game's name on one line, cut at its room's end (DisplayMemberPath,
-    // 102). A click picks a row, and so does each arrow key, Home and End as
-    // the focus moves with them, as in WPF's ListBox with one row picked at a
-    // time, and Enter picks the row with the focus (472-480), which Save
+    // 102). A click picks a row, and so does each arrow key as the focus moves
+    // with it, as in WPF's ListBox with one row picked at a time. Home, End,
+    // Page Up, Page Down and the text search on the Name (GameHit,
+    // ThemeBuilderDialog.xaml.cs 48-51) are the shared list's
+    // (controls/controls.js, listKeys). Space (wpf ListBox.cs 391-440) and
+    // Enter pick the row with the focus (472-480), and Save
     // never hears. The box gets the picture of the game picked (521-556).
     function gameList(v, Kit, parent) {
         var d = v.obj, src = v.src, rows = [];
@@ -329,12 +332,20 @@
             mark();
         }
         function visible() { box.hidden = d.GameListVisible !== true; }
+        window.BoxUI.listKeys(box, {
+            rows: function () { return rows; },
+            words: function (i) { return rows[i].textContent; },
+            go: function (i, e) {
+                rows[i].focus();
+                if (!e.ctrlKey) pick(i);
+            }
+        });
         box.addEventListener("keydown", function (e) {
             if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
             var at = rows.indexOf(document.activeElement);
             if (at < 0) return;
-            var to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 :
-                e.key === "End" ? rows.length - 1 : e.key === "Enter" ? at : null;
+            var to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 :
+                e.key === "Enter" || e.key === " " ? at : null;
             if (to === null) return;
             e.preventDefault();
             e.stopPropagation();

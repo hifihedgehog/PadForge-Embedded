@@ -1571,6 +1571,88 @@
         window.addEventListener(t, function () { keyLast = false; }, { capture: true, passive: true });
     });
 
+    Shell.keyboardLast = function () { return keyLast; };
+
+    // -- The window's keyboard --
+    //
+    // MainWindow_PreviewMouseDown_ClearFocus (MainWindow.xaml.cs, wired in
+    // its constructor): a press of any button in the window clears the
+    // keyboard before the part under it hears the press, unless that part
+    // is in a ComboBox, a text box, a PasswordBox or a ListBox
+    // (ClickTargetPreservesFocus). The part then takes the keyboard itself
+    // where a press of that button gives it. A NumberBox is a TextBox, and
+    // Search's query box is one with its icon and its clear button inside.
+    //
+    // The windows over this one are windows of their own. An open ComboBox
+    // or menu holds the mouse, so a press that closes it is its own and
+    // clears nothing (wpf ComboBox.cs 1688-1709, MenuBase.cs 151-180).
+    var KEEPS = "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=file]), textarea, " +
+        "[contenteditable], [role=combobox], [role=listbox], .ui-combo, .text-box, [data-ui=NumberBox], [data-ui=EditableComboBox], " +
+        ".dv-search, .pm-search, [data-clear], .check-list";
+    function clearsKeyboard(e) {
+        var t = e.target;
+        if (!(t instanceof Element) || !$("shell").contains(t) || t.closest(KEEPS)) return false;
+        return !UI.listOpen() && !document.querySelector("[role=menu]");
+    }
+    function clearKeyboard() {
+        var at = document.activeElement;
+        if (!at || at === document.body || !$("shell").contains(at)) return;
+        held = at;
+        at.blur();
+    }
+    // A finger's press can turn into a scroll, which is no press of the
+    // mouse, so its clear waits for the mousedown of a tap. A part that has
+    // taken the keyboard since the finger came down keeps it.
+    var fingerHeld = null;
+    window.addEventListener("pointerdown", function (e) {
+        fingerHeld = null;
+        if (!clearsKeyboard(e)) return;
+        if (e.pointerType === "touch") fingerHeld = document.activeElement;
+        else clearKeyboard();
+    }, true);
+    window.addEventListener("mousedown", function (e) {
+        if (fingerHeld && fingerHeld === document.activeElement) clearKeyboard();
+        fingerHeld = null;
+        // A browser gives a button the focus on a right press. No part of
+        // the window outside those above takes the keyboard on one.
+        if (e.button === 2 && clearsKeyboard(e)) e.preventDefault();
+    }, true);
+
+    // The control the window keeps, the one that held its keyboard last
+    // (wpf KeyboardNavigation.cs 907-912, UpdateFocusedElement). A cleared
+    // keyboard leaves it (KeyboardDevice.cs 99-102). When the window takes
+    // the keyboard again, that control gets it if it is still in the window
+    // and can take it (FrameworkElement.cs 5321-5340, FocusManager.cs
+    // 128-151): when a menu or a window over it closes, and when the
+    // browser's window or tab comes back.
+    var held = null;
+    document.addEventListener("focusin", function (e) {
+        if (e.target instanceof HTMLElement && $("shell").contains(e.target)) held = e.target;
+    }, true);
+    Shell.keyboardBack = function () {
+        var at = document.activeElement;
+        if (at && at !== document.body) return;
+        if (!held || !$("shell").contains(held) || held.disabled || held.closest("[inert]") || !held.getClientRects().length) return;
+        held.focus({ preventScroll: true });
+    };
+    window.addEventListener("focus", function (e) { if (e.target === window) Shell.keyboardBack(); });
+
+    // Tab while no control holds the keyboard goes from the window to its
+    // first tab stop (wpf KeyboardNavigation.cs 983-986 and 2063-2067),
+    // where a browser goes on from the place of the last press or of a part
+    // that has gone. Shift+Tab goes nowhere in WPF (2254-2345) and is left
+    // to the browser. While a dialog is open the window is off and the
+    // dialog takes Tab.
+    window.addEventListener("keydown", function (e) {
+        if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || e.isComposing) return;
+        var at = document.activeElement;
+        if (at && at !== document.body) return;
+        var first = UI.tabStops($("shell"))[0];
+        if (!first) return;
+        e.preventDefault();
+        first.focus();
+    });
+
     // With focus true, the page takes the focus once it shows (takeFocus).
     var focusNext = false;
     // A move the page makes for a person, by a controller's entry, a
