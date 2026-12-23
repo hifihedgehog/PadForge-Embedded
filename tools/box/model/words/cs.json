@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge neodpov\u011bd\u011bl. Na\u010dt\u011bte tuto str\u00e1nku znovu.",
   "Box_SetUp_Joining_Format": "PadForge se p\u0159ipojuje k s\u00edti {0}. P\u0159ipojte tento telefon k s\u00edti {0} a pak otev\u0159ete tuto adresu.",
   "Box_SetUp_ComesBack_Format": "Pokud se PadForge k s\u00edti {0} nedok\u00e1\u017ee p\u0159ipojit, vr\u00e1t\u00ed se sou\u010dasn\u00e1 s\u00ed\u0165 tohoto telefonu a tato str\u00e1nka uvede d\u016fvod.",
+  "Box_SetUp_NoCode": "P\u0159\u00edstupov\u00fd k\u00f3d se tu zobraz\u00ed, a\u017e za\u0159\u00edzen\u00ed, na kter\u00e9m b\u011b\u017e\u00ed PadForge, vypnete a zapnete a tuto str\u00e1nku znovu otev\u0159ete.",
   "Box_FirstVisit_Lead": "Str\u00e1nka programu PadForge se otev\u0159e jen s t\u00edmto k\u00f3dem a adresa n\u00ed\u017ee ho obsahuje.",
   "Box_FirstVisit_Open": "Otev\u0159\u00edt str\u00e1nku",
   "Box_FirstVisit_Keep": "K\u00f3d se tu zobrazuje, dokud se j\u00edm poprv\u00e9 neotev\u0159e str\u00e1nka programu PadForge. Adresu si uschovejte, abyste mohli str\u00e1nku otev\u0159\u00edt na jin\u00e9m za\u0159\u00edzen\u00ed.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Povolit ovlada\u010di {0} p\u0159ipojit se k tomuto za\u0159\u00edzen\u00ed?",
   "Box_KeysHeld_Xbox": "Virtu\u00e1ln\u00ed ovlada\u010d Xbox nepropust\u00ed kl\u00e1vesy, text ani vstup my\u0161i do po\u010d\u00edta\u010de. Chcete-li je odes\u00edlat, vyberte typ ovlada\u010de PlayStation nebo Nintendo.",
   "Box_KeysHeld_NoRoom": "Virtu\u00e1ln\u00ed ovlada\u010de nenech\u00e1vaj\u00ed m\u00edsto pro kl\u00e1vesy, text a vstup my\u0161i. Chcete-li je odes\u00edlat, vyberte jinou p\u0159edvolbu nebo n\u011bkter\u00fd virtu\u00e1ln\u00ed ovlada\u010d vypn\u011bte.",
+  "Box_KeyboardLayout": "Rozlo\u017een\u00ed kl\u00e1vesnice",
+  "Box_KeyboardLayout_Desc": "Vyberte rozlo\u017een\u00ed, kter\u00e9 pou\u017e\u00edv\u00e1 p\u0159ipojen\u00fd po\u010d\u00edta\u010d, aby namapovan\u00e9 kl\u00e1vesy a text z maker vych\u00e1zely spr\u00e1vn\u011b.",
   "Box_Layout": "Rozlo\u017een\u00ed",
   "Box_Layout_Alone": "Jen rozhran\u00ed gamepadu",
   "Box_Layout_Four": "\u010cty\u0159i rozhran\u00ed jako u ovlada\u010de z obchodu",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Ke Steamu se nepoda\u0159ilo p\u0159ipojit. Zkontrolujte p\u0159ipojen\u00ed. U\u017e importovan\u00e9 profily funguj\u00ed d\u00e1l: jsou ulo\u017een\u00e9 na tomto za\u0159\u00edzen\u00ed.",
   "Workshop_LegacyBody": "Steam pro tuto konfiguraci nenab\u00edz\u00ed \u017e\u00e1dn\u00fd soubor ke sta\u017een\u00ed.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge p\u00ed\u0161e ka\u017edou kl\u00e1vesu na virtu\u00e1ln\u00ed kl\u00e1vesnici, kterou po\u010d\u00edta\u010d vid\u00ed jako zde vybran\u00fd model. Volba V\u00fdchoz\u00ed je oby\u010dejn\u00e1 kl\u00e1vesnice. Tabulka mapov\u00e1n\u00ed skryje kl\u00e1vesy, kter\u00e9 model neum\u00ed odeslat.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge pohybuje kurzorem pomoc\u00ed virtu\u00e1ln\u00ed my\u0161i, kterou po\u010d\u00edta\u010d vid\u00ed jako zde vybran\u00fd model. Volba V\u00fdchoz\u00ed je oby\u010dejn\u00e1 my\u0161. Tabulka mapov\u00e1n\u00ed skryje tla\u010d\u00edtka a kole\u010dka, kter\u00e1 model nem\u00e1.",
-  "Box_SetUp_NoCode": "P\u0159\u00edstupov\u00fd k\u00f3d se tu zobraz\u00ed, a\u017e za\u0159\u00edzen\u00ed, na kter\u00e9m b\u011b\u017e\u00ed PadForge, vypnete a zapnete a tuto str\u00e1nku znovu otev\u0159ete.",
-  "Box_KeyboardLayout": "Rozlo\u017een\u00ed kl\u00e1vesnice",
-  "Box_KeyboardLayout_Desc": "Vyberte rozlo\u017een\u00ed, kter\u00e9 pou\u017e\u00edv\u00e1 p\u0159ipojen\u00fd po\u010d\u00edta\u010d, aby namapovan\u00e9 kl\u00e1vesy a text z maker vych\u00e1zely spr\u00e1vn\u011b."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge pohybuje kurzorem pomoc\u00ed virtu\u00e1ln\u00ed my\u0161i, kterou po\u010d\u00edta\u010d vid\u00ed jako zde vybran\u00fd model. Volba V\u00fdchoz\u00ed je oby\u010dejn\u00e1 my\u0161. Tabulka mapov\u00e1n\u00ed skryje tla\u010d\u00edtka a kole\u010dka, kter\u00e1 model nem\u00e1."
 }

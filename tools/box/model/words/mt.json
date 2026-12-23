@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge ma we\u0121ibx. Er\u0121a' g\u0127abbi din il-pa\u0121na.",
   "Box_SetUp_Joining_Format": "PadForge qed jikkonnettja ma' {0}. Qabbad dan it-telefon ma' {0}, imbag\u0127ad ifta\u0127 dan l-indirizz.",
   "Box_SetUp_ComesBack_Format": "Jekk PadForge ma jistax jikkonnettja ma' {0}, dan in-netwerk jer\u0121a' lura, u din il-pa\u0121na tg\u0127id g\u0127aliex.",
+  "Box_SetUp_NoCode": "Il-kodi\u010bi ta' a\u010b\u010bess mhux se jidher hawn qabel ma titfi u ter\u0121a' tixg\u0127el l-apparat li ja\u0127dem fuqu PadForge, u mbag\u0127ad ter\u0121a' tifta\u0127 din il-pa\u0121na.",
   "Box_FirstVisit_Lead": "Il-pa\u0121na ta' PadForge tinfeta\u0127 biss b'dan il-kodi\u010bi, u l-indirizz hawn ta\u0127t jinkludih.",
   "Box_FirstVisit_Open": "Ifta\u0127 il-pa\u0121na",
   "Box_FirstVisit_Keep": "Il-kodi\u010bi jidher hawn sakemm jifta\u0127 il-pa\u0121na ta' PadForge g\u0127all-ewwel darba. \u017bomm l-indirizz biex tifta\u0127 il-pa\u0121na fuq apparat ie\u0127or.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "T\u0127alli lil {0} jikkonnettja ma' dan l-apparat?",
   "Box_KeysHeld_Xbox": "Kontrollur virtwali Xbox ma j\u0127allix \u010bwievet, test u input tal-maws jaslu g\u0127and il-kompjuter. Ag\u0127\u017cel tip ta' kontrollur PlayStation jew Nintendo biex tibg\u0127athom.",
   "Box_KeysHeld_NoRoom": "Il-kontrolluri virtwali ma j\u0127allux post g\u0127al \u010bwievet, test u input tal-maws. Ag\u0127\u017cel preset ie\u0127or jew itfi kontrollur virtwali biex tibg\u0127athom.",
+  "Box_KeyboardLayout": "Tqassim tat-tastiera",
+  "Box_KeyboardLayout_Desc": "Ag\u0127\u017cel it-tqassim li ju\u017ca l-kompjuter imqabbad, biex i\u010b-\u010bwievet immappjati u t-test tal-makros jo\u0127or\u0121u sew.",
   "Box_Layout": "Tqassim",
   "Box_Layout_Alone": "L-interfa\u010b\u010ba tal-gamepad biss",
   "Box_Layout_Four": "Erba' interfa\u010b\u010bi, b\u0127al kontrollur mill-\u0127anut",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Ma setax isir kuntatt ma' Steam. I\u010b\u010bekkja l-konnessjoni tieg\u0127ek. Il-profili li di\u0121\u00e0 importajt jibqg\u0127u ja\u0127dmu: jinsabu fuq dan l-apparat.",
   "Workshop_LegacyBody": "Steam ma jelenka l-ebda fajl biex jitni\u017c\u017cel g\u0127al din il-konfigurazzjoni.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge jittajpja kull tast fuq tastiera virtwali, li l-kompjuter jaraha b\u0127ala l-mudell li tag\u0127\u017cel hawn. Default hija tastiera ordinarja. It-tabella tal-mappjar ta\u0127bi t-tasti li l-mudell ma jistax jibg\u0127at.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge i\u010baqlaq il-kursur b'maws virtwali, li l-kompjuter jarah b\u0127ala l-mudell li tag\u0127\u017cel hawn. Default huwa maws ordinarju. It-tabella tal-mappjar ta\u0127bi l-buttuni u r-roti li l-mudell m'g\u0127andux.",
-  "Box_SetUp_NoCode": "Il-kodi\u010bi ta' a\u010b\u010bess mhux se jidher hawn qabel ma titfi u ter\u0121a' tixg\u0127el l-apparat li ja\u0127dem fuqu PadForge, u mbag\u0127ad ter\u0121a' tifta\u0127 din il-pa\u0121na.",
-  "Box_KeyboardLayout": "Tqassim tat-tastiera",
-  "Box_KeyboardLayout_Desc": "Ag\u0127\u017cel it-tqassim li ju\u017ca l-kompjuter imqabbad, biex i\u010b-\u010bwievet immappjati u t-test tal-makros jo\u0127or\u0121u sew."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge i\u010baqlaq il-kursur b'maws virtwali, li l-kompjuter jarah b\u0127ala l-mudell li tag\u0127\u017cel hawn. Default huwa maws ordinarju. It-tabella tal-mappjar ta\u0127bi l-buttuni u r-roti li l-mudell m'g\u0127andux."
 }

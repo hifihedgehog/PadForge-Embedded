@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge ei vastanud. Laadige see leht uuesti.",
   "Box_SetUp_Joining_Format": "PadForge loob \u00fchendust v\u00f5rguga {0}. \u00dchendage see telefon v\u00f5rguga {0} ja avage siis see aadress.",
   "Box_SetUp_ComesBack_Format": "Kui PadForge ei saa v\u00f5rguga {0} \u00fchendust, tuleb tagasi v\u00f5rk, milles see telefon praegu on, ja see leht \u00fctleb p\u00f5hjuse.",
+  "Box_SetUp_NoCode": "P\u00e4\u00e4sukoodi pole siin n\u00e4ha enne, kui l\u00fclitate seadme, milles PadForge t\u00f6\u00f6tab, v\u00e4lja ja uuesti sisse ning avate selle lehe uuesti.",
   "Box_FirstVisit_Lead": "PadForge'i leht avaneb ainult selle koodiga ja allolev aadress sisaldab seda.",
   "Box_FirstVisit_Open": "Ava leht",
   "Box_FirstVisit_Keep": "Kood on siin n\u00e4ha, kuni PadForge'i leht sellega esimest korda avatakse. J\u00e4tke aadress alles, et avada leht teises seadmes.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Kas lubada kontrolleril {0} selle seadmega \u00fchendust luua?",
   "Box_KeysHeld_Xbox": "Xboxi virtuaalne kontroller ei lase klahve, teksti ja hiiresisendit arvutisse. Nende saatmiseks valige PlayStation v\u00f5i Nintendo kontrolleri t\u00fc\u00fcp.",
   "Box_KeysHeld_NoRoom": "Virtuaalsed kontrollerid ei j\u00e4ta ruumi klahvidele, tekstile ja hiiresisendile. Nende saatmiseks valige teine eelseadistus v\u00f5i l\u00fclitage m\u00f5ni virtuaalne kontroller v\u00e4lja.",
+  "Box_KeyboardLayout": "Klaviatuuripaigutus",
+  "Box_KeyboardLayout_Desc": "Valige paigutus, mida \u00fchendatud arvuti kasutab, et vastendatud klahvid ja makrode tekst tuleksid v\u00e4lja \u00f5igesti.",
   "Box_Layout": "Paigutus",
   "Box_Layout_Alone": "Ainult m\u00e4ngupuldi liides",
   "Box_Layout_Four": "Neli liidest nagu poest ostetud kontrolleril",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Steamiga ei \u00f5nnestunud \u00fchendust saada. Kontrollige \u00fchendust. Juba imporditud profiilid t\u00f6\u00f6tavad edasi, sest need asuvad selles seadmes.",
   "Workshop_LegacyBody": "Steam ei paku selle konfiguratsiooni jaoks allalaaditavat faili.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge sisestab iga klahvi virtuaalsel klaviatuuril, mida arvuti n\u00e4eb siin valitud mudelina. Valik Vaikimisi on tavaline klaviatuur. Vastenduste tabel peidab klahvid, mida mudel saata ei saa.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge liigutab kursorit virtuaalse hiirega, mida arvuti n\u00e4eb siin valitud mudelina. Valik Vaikimisi on tavaline hiir. Vastenduste tabel peidab nupud ja rattad, mida mudelil pole.",
-  "Box_SetUp_NoCode": "P\u00e4\u00e4sukoodi pole siin n\u00e4ha enne, kui l\u00fclitate seadme, milles PadForge t\u00f6\u00f6tab, v\u00e4lja ja uuesti sisse ning avate selle lehe uuesti.",
-  "Box_KeyboardLayout": "Klaviatuuripaigutus",
-  "Box_KeyboardLayout_Desc": "Valige paigutus, mida \u00fchendatud arvuti kasutab, et vastendatud klahvid ja makrode tekst tuleksid v\u00e4lja \u00f5igesti."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge liigutab kursorit virtuaalse hiirega, mida arvuti n\u00e4eb siin valitud mudelina. Valik Vaikimisi on tavaline hiir. Vastenduste tabel peidab nupud ja rattad, mida mudelil pole."
 }

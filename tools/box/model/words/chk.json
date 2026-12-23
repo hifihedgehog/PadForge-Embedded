@@ -59,6 +59,7 @@
   "Box_SetUp_NoAnswer": "PadForge ese p\u00e9l\u00faweni. Suuki sef\u00e1l ei page.",
   "Box_SetUp_Joining_Format": "PadForge a riri ngeni {0}. Connect ei phone ngeni {0}, mwirin suuki ei address.",
   "Box_SetUp_ComesBack_Format": "Ika PadForge ese tongeni riri ngeni {0}, ei network epwe liwiniti, me ei page epwe apasa popun.",
+  "Box_SetUp_NoCode": "Ewe access code esapw pw\u00e1 ikei tori om a\u00fak\u00fa me kawora sef\u00e1l ewe device PadForge a angang won, me suuki sef\u00e1l ei page.",
   "Box_FirstVisit_Lead": "Ewe page an PadForge a suuk ch\u00e9k ren ei code, me ei code a n\u00f3m l\u00f3n ewe address me fan.",
   "Box_FirstVisit_Open": "Suuki ewe page",
   "Box_FirstVisit_Keep": "Ewe code a pw\u00e1 ikei tori an epwe akkomw suuki ewe page an PadForge. Is\u00f3ni ewe address pwe kopwe tongeni suuki ewe page won pwal eu device.",
@@ -87,12 +88,11 @@
   "Box_Bluetooth_ConnectAsk_Format": "Mw\u00fat\u00e1t\u00e1 {0} epwe riri ngeni ei device?",
   "Box_KeysHeld_Xbox": "E\u00fa Xbox virtual controller a pinei key, mak me mouse input seni ar repwe tori ewe computer. Filata e\u00fa s\u00f3kkun controller PlayStation are Nintendo pwe epwe tinal\u00f3.",
   "Box_KeysHeld_NoRoom": "Ekkewe virtual controller rese likital\u00f3 leenien key, mak me mouse input. Filata pwal e\u00fa preset are a\u00fak\u00fa e\u00fa virtual controller pwe epwe tinal\u00f3.",
+  "Box_KeyboardLayout": "Keyboard Layout",
+  "Box_KeyboardLayout_Desc": "Filata ewe layout ewe computer mi riri a aea, pwe ekkewe key mi map me mak an macro repwe pw\u00fang.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Gamepad interface ch\u00e9k",
   "Box_Layout_Four": "R\u00fa\u00e1n\u00fa interface, usun eu controller seni ewe store",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge a taipa iteiten key won eu virtual keyboard, nge ewe computer a k\u00fana usun ewe model ka filata ikei. Default eu keyboard ch\u00e9k. Ewe mapping table ese pw\u00e1ri ekkewe key ewe model ese tongeni tiinn\u00f3\u00f3.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge a mw\u00e9k\u00fat\u00fak\u00fa ewe pointer ren eu virtual mouse, nge ewe computer a k\u00fana usun ewe model ka filata ikei. Default eu mouse ch\u00e9k. Ewe mapping table ese pw\u00e1ri ekkewe button me wheel esor won ewe model.",
-  "Box_SetUp_NoCode": "Ewe access code esapw pw\u00e1 ikei tori om a\u00fak\u00fa me kawora sef\u00e1l ewe device PadForge a angang won, me suuki sef\u00e1l ei page.",
-  "Box_KeyboardLayout": "Keyboard Layout",
-  "Box_KeyboardLayout_Desc": "Filata ewe layout ewe computer mi riri a aea, pwe ekkewe key mi map me mak an macro repwe pw\u00fang."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge a mw\u00e9k\u00fat\u00fak\u00fa ewe pointer ren eu virtual mouse, nge ewe computer a k\u00fana usun ewe model ka filata ikei. Default eu mouse ch\u00e9k. Ewe mapping table ese pw\u00e1ri ekkewe button me wheel esor won ewe model."
 }

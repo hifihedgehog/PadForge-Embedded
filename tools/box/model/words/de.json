@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge hat nicht geantwortet. Laden Sie diese Seite neu.",
   "Box_SetUp_Joining_Format": "PadForge verbindet sich mit {0}. Verbinden Sie dieses Smartphone mit {0} und \u00f6ffnen Sie dann diese Adresse.",
   "Box_SetUp_ComesBack_Format": "Falls sich PadForge nicht mit {0} verbinden kann, kommt das jetzige Netzwerk zur\u00fcck, und diese Seite nennt den Grund.",
+  "Box_SetUp_NoCode": "Der Zugangscode wird hier erst angezeigt, wenn Sie das Ger\u00e4t, auf dem PadForge l\u00e4uft, aus- und wieder eingeschaltet und diese Seite danach erneut ge\u00f6ffnet haben.",
   "Box_FirstVisit_Lead": "Die Seite von PadForge \u00f6ffnet sich nur mit diesem Code, und die Adresse unten enth\u00e4lt ihn.",
   "Box_FirstVisit_Open": "Seite \u00f6ffnen",
   "Box_FirstVisit_Keep": "Der Code wird hier angezeigt, bis die Seite von PadForge zum ersten Mal damit ge\u00f6ffnet wurde. Bewahren Sie die Adresse auf, um die Seite auf einem anderen Ger\u00e4t zu \u00f6ffnen.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Darf sich {0} mit diesem Ger\u00e4t verbinden?",
   "Box_KeysHeld_Xbox": "Ein virtueller Xbox-Controller l\u00e4sst Tasten, Text und Mauseingaben nicht zum Computer durch. W\u00e4hlen Sie einen PlayStation- oder Nintendo-Controllertyp, um sie zu senden.",
   "Box_KeysHeld_NoRoom": "Die virtuellen Controller lassen keinen Platz f\u00fcr Tasten, Text und Mauseingaben. W\u00e4hlen Sie eine andere Voreinstellung oder schalten Sie einen virtuellen Controller aus, um sie zu senden.",
+  "Box_KeyboardLayout": "Tastaturlayout",
+  "Box_KeyboardLayout_Desc": "W\u00e4hlen Sie das Layout, das der verbundene Computer verwendet, damit zugeordnete Tasten und Makrotext richtig ankommen.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Nur Gamepad-Schnittstelle",
   "Box_Layout_Four": "Vier Schnittstellen, wie ein handels\u00fcbliches Gamepad",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Steam konnte nicht erreicht werden. Pr\u00fcfen Sie Ihre Verbindung. Bereits importierte Profile funktionieren weiter: Sie liegen auf diesem Ger\u00e4t.",
   "Workshop_LegacyBody": "Steam bietet f\u00fcr diese Konfiguration keine Datei zum Herunterladen an.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge tippt jede Taste auf einer virtuellen Tastatur, die der Computer als das Modell sieht, das Sie hier ausw\u00e4hlen. Standard ist eine einfache Tastatur. Die Zuordnungstabelle blendet die Tasten aus, die das Modell nicht senden kann.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge bewegt den Mauszeiger mit einer virtuellen Maus, die der Computer als das Modell sieht, das Sie hier ausw\u00e4hlen. Standard ist eine einfache Maus. Die Zuordnungstabelle blendet die Tasten und R\u00e4der aus, die das Modell nicht hat.",
-  "Box_SetUp_NoCode": "Der Zugangscode wird hier erst angezeigt, wenn Sie das Ger\u00e4t, auf dem PadForge l\u00e4uft, aus- und wieder eingeschaltet und diese Seite danach erneut ge\u00f6ffnet haben.",
-  "Box_KeyboardLayout": "Tastaturlayout",
-  "Box_KeyboardLayout_Desc": "W\u00e4hlen Sie das Layout, das der verbundene Computer verwendet, damit zugeordnete Tasten und Makrotext richtig ankommen."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge bewegt den Mauszeiger mit einer virtuellen Maus, die der Computer als das Modell sieht, das Sie hier ausw\u00e4hlen. Standard ist eine einfache Maus. Die Zuordnungstabelle blendet die Tasten und R\u00e4der aus, die das Modell nicht hat."
 }

@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "A PadForge nem v\u00e1laszolt. T\u00f6ltse be \u00fajra ezt az oldalt.",
   "Box_SetUp_Joining_Format": "A PadForge csatlakozik a(z) {0} h\u00e1l\u00f3zathoz. Csatlakoztassa ezt a telefont a(z) {0} h\u00e1l\u00f3zathoz, majd nyissa meg ezt a c\u00edmet.",
   "Box_SetUp_ComesBack_Format": "Ha a PadForge nem tud csatlakozni a(z) {0} h\u00e1l\u00f3zathoz, visszat\u00e9r a telefon jelenlegi h\u00e1l\u00f3zata, \u00e9s ez az oldal k\u00f6zli az okot.",
+  "Box_SetUp_NoCode": "A hozz\u00e1f\u00e9r\u00e9si k\u00f3d csak akkor jelenik meg itt, ha ki-, majd \u00fajra bekapcsolta azt az eszk\u00f6zt, amelyen a PadForge fut, \u00e9s ism\u00e9t megnyitotta ezt az oldalt.",
   "Box_FirstVisit_Lead": "A PadForge oldala csak ezzel a k\u00f3ddal ny\u00edlik meg, \u00e9s az al\u00e1bbi c\u00edm tartalmazza a k\u00f3dot.",
   "Box_FirstVisit_Open": "Oldal megnyit\u00e1sa",
   "Box_FirstVisit_Keep": "A k\u00f3d addig l\u00e1that\u00f3 itt, am\u00edg el\u0151sz\u00f6r meg nem nyitj\u00e1k vele a PadForge oldal\u00e1t. \u0150rizze meg a c\u00edmet, hogy egy m\u00e1sik eszk\u00f6z\u00f6n is megnyithassa az oldalt.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Enged\u00e9lyezi, hogy a(z) {0} kontroller csatlakozzon ehhez az eszk\u00f6zh\u00f6z?",
   "Box_KeysHeld_Xbox": "Az Xbox virtu\u00e1lis vez\u00e9rl\u0151 nem engedi \u00e1t a billenty\u0171ket, a sz\u00f6veget \u00e9s az eg\u00e9rbemenetet a sz\u00e1m\u00edt\u00f3g\u00e9pre. A k\u00fcld\u00e9s\u00fckh\u00f6z v\u00e1lasszon PlayStation vagy Nintendo vez\u00e9rl\u0151t\u00edpust.",
   "Box_KeysHeld_NoRoom": "A virtu\u00e1lis kontrollerek nem hagynak helyet a billenty\u0171knek, a sz\u00f6vegnek \u00e9s az eg\u00e9rbemenetnek. A k\u00fcld\u00e9s\u00fckh\u00f6z v\u00e1lasszon m\u00e1sik el\u0151be\u00e1ll\u00edt\u00e1st, vagy kapcsoljon ki egy virtu\u00e1lis kontrollert.",
+  "Box_KeyboardLayout": "Billenty\u0171zetkioszt\u00e1s",
+  "Box_KeyboardLayout_Desc": "V\u00e1lassza ki a csatlakoztatott sz\u00e1m\u00edt\u00f3g\u00e9p kioszt\u00e1s\u00e1t, hogy a hozz\u00e1rendelt billenty\u0171k \u00e9s a makr\u00f3k sz\u00f6vege helyesen jelenjen meg.",
   "Box_Layout": "Fel\u00e9p\u00edt\u00e9s",
   "Box_Layout_Alone": "Csak a gamepad-interf\u00e9sz",
   "Box_Layout_Four": "N\u00e9gy interf\u00e9sz, mint egy bolti kontrollerben",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Nem siker\u00fclt el\u00e9rni a Steamet. Ellen\u0151rizze a kapcsolatot. A m\u00e1r import\u00e1lt profiljai tov\u00e1bbra is m\u0171k\u00f6dnek, mert ezen az eszk\u00f6z\u00f6n vannak.",
   "Workshop_LegacyBody": "A Steam nem ad let\u00f6lthet\u0151 f\u00e1jlt ehhez a konfigur\u00e1ci\u00f3hoz.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "A PadForge az egyes billenty\u0171ket egy virtu\u00e1lis billenty\u0171zeten g\u00e9peli be, amelyet a sz\u00e1m\u00edt\u00f3g\u00e9p az itt kiv\u00e1lasztott modellnek l\u00e1t. Az Alap\u00e9rtelmezett lehet\u0151s\u00e9g egy egyszer\u0171 billenty\u0171zet. A hozz\u00e1rendel\u00e9si t\u00e1bl\u00e1zat elrejti azokat a billenty\u0171ket, amelyeket a modell nem tud k\u00fcldeni.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "A PadForge a mutat\u00f3t egy virtu\u00e1lis eg\u00e9rrel mozgatja, amelyet a sz\u00e1m\u00edt\u00f3g\u00e9p az itt kiv\u00e1lasztott modellnek l\u00e1t. Az Alap\u00e9rtelmezett lehet\u0151s\u00e9g egy egyszer\u0171 eg\u00e9r. A hozz\u00e1rendel\u00e9si t\u00e1bl\u00e1zat elrejti azokat a gombokat \u00e9s g\u00f6rg\u0151ket, amelyekkel a modell nem rendelkezik.",
-  "Box_SetUp_NoCode": "A hozz\u00e1f\u00e9r\u00e9si k\u00f3d csak akkor jelenik meg itt, ha ki-, majd \u00fajra bekapcsolta azt az eszk\u00f6zt, amelyen a PadForge fut, \u00e9s ism\u00e9t megnyitotta ezt az oldalt.",
-  "Box_KeyboardLayout": "Billenty\u0171zetkioszt\u00e1s",
-  "Box_KeyboardLayout_Desc": "V\u00e1lassza ki a csatlakoztatott sz\u00e1m\u00edt\u00f3g\u00e9p kioszt\u00e1s\u00e1t, hogy a hozz\u00e1rendelt billenty\u0171k \u00e9s a makr\u00f3k sz\u00f6vege helyesen jelenjen meg."
+  "Pad_Kbm_Device_Mouse_Tooltip": "A PadForge a mutat\u00f3t egy virtu\u00e1lis eg\u00e9rrel mozgatja, amelyet a sz\u00e1m\u00edt\u00f3g\u00e9p az itt kiv\u00e1lasztott modellnek l\u00e1t. Az Alap\u00e9rtelmezett lehet\u0151s\u00e9g egy egyszer\u0171 eg\u00e9r. A hozz\u00e1rendel\u00e9si t\u00e1bl\u00e1zat elrejti azokat a gombokat \u00e9s g\u00f6rg\u0151ket, amelyekkel a modell nem rendelkezik."
 }

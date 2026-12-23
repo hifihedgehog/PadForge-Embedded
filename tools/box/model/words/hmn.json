@@ -94,6 +94,7 @@
   "Box_SetUp_NoAnswer": "PadForge tsis teb. Thauj nplooj no dua.",
   "Box_SetUp_Joining_Format": "PadForge tab tom txuas rau {0}. Txuas lub xov tooj no rau {0}, ces qhib qhov chaw nyob no.",
   "Box_SetUp_ComesBack_Format": "Yog PadForge txuas tsis tau rau {0}, lub network no yuav rov los, thiab nplooj no yuav qhia vim li cas.",
+  "Box_SetUp_NoCode": "Tus code nkag yuav tsis tshwm ntawm no kom txog thaum koj kaw thiab qhib dua lub khoom siv uas khiav PadForge, ces qhib nplooj no dua.",
   "Box_FirstVisit_Lead": "PadForge nplooj tsuas qhib nrog tus code no xwb, thiab qhov chaw nyob hauv qab no muaj tus code ntawd.",
   "Box_FirstVisit_Open": "Qhib nplooj",
   "Box_FirstVisit_Keep": "Tus code qhia ntawm no kom txog thaum nws qhib PadForge nplooj thawj zaug. Khaws qhov chaw nyob kom qhib tau nplooj ntawd ntawm lwm lub khoom siv.",
@@ -122,6 +123,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Tso cai rau {0} txuas rau lub khoom siv no?",
   "Box_KeysHeld_Xbox": "Ib lub Xbox virtual controller tsis cia cov key, ntawv thiab mouse input mus txog lub computer. Xaiv ib hom controller PlayStation los yog Nintendo kom xa tau lawv.",
   "Box_KeysHeld_NoRoom": "Cov virtual controller tsis tseg chaw rau cov key, ntawv thiab mouse input. Xaiv lwm lub preset los yog kaw ib lub virtual controller kom xa tau lawv.",
+  "Box_KeyboardLayout": "Qauv Keyboard",
+  "Box_KeyboardLayout_Desc": "Xaiv tus qauv uas lub computer txuas lawm siv, kom cov key uas map lawm thiab cov ntawv macro tawm raug.",
   "Box_Layout": "Qauv",
   "Box_Layout_Alone": "Gamepad interface xwb",
   "Box_Layout_Four": "Plaub lub interface, ib yam li lub gamepad hauv khw",
@@ -131,8 +134,5 @@
   "Workshop_ErrorBody": "Txuas tsis tau rau Steam. Kuaj koj kev txuas. Cov profile uas koj twb import lawm tseem ua haujlwm: lawv nyob ntawm lub khoom siv no.",
   "Workshop_LegacyBody": "Steam tsis teev file rub rau config no.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ntaus txhua tus yuam sij rau ntawm ib lub virtual keyboard, uas lub computer pom zoo li tus qauv uas koj xaiv ntawm no. Neej ntawd yog ib lub keyboard ib txwm. Lub rooj mapping zais cov yuam sij uas tus qauv xa tsis tau.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge txav tus pointer nrog ib lub virtual mouse, uas lub computer pom zoo li tus qauv uas koj xaiv ntawm no. Neej ntawd yog ib lub mouse ib txwm. Lub rooj mapping zais cov khawm thiab cov log uas tus qauv tsis muaj.",
-  "Box_SetUp_NoCode": "Tus code nkag yuav tsis tshwm ntawm no kom txog thaum koj kaw thiab qhib dua lub khoom siv uas khiav PadForge, ces qhib nplooj no dua.",
-  "Box_KeyboardLayout": "Qauv Keyboard",
-  "Box_KeyboardLayout_Desc": "Xaiv tus qauv uas lub computer txuas lawm siv, kom cov key uas map lawm thiab cov ntawv macro tawm raug."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge txav tus pointer nrog ib lub virtual mouse, uas lub computer pom zoo li tus qauv uas koj xaiv ntawm no. Neej ntawd yog ib lub mouse ib txwm. Lub rooj mapping zais cov khawm thiab cov log uas tus qauv tsis muaj."
 }

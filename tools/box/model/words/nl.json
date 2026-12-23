@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge antwoordde niet. Laad deze pagina opnieuw.",
   "Box_SetUp_Joining_Format": "PadForge maakt verbinding met {0}. Verbind deze telefoon met {0} en open dan dit adres.",
   "Box_SetUp_ComesBack_Format": "Als PadForge geen verbinding kan maken met {0}, komt het huidige netwerk terug en staat op deze pagina waarom.",
+  "Box_SetUp_NoCode": "De toegangscode verschijnt hier pas nadat je het apparaat waarop PadForge draait uit en weer aan hebt gezet en deze pagina opnieuw hebt geopend.",
   "Box_FirstVisit_Lead": "De pagina van PadForge opent alleen met deze code, en het adres hieronder bevat hem.",
   "Box_FirstVisit_Open": "Pagina openen",
   "Box_FirstVisit_Keep": "De code staat hier tot de pagina van PadForge er voor het eerst mee is geopend. Bewaar het adres om de pagina op een ander apparaat te openen.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Toestaan dat {0} verbinding maakt met dit apparaat?",
   "Box_KeysHeld_Xbox": "Een virtuele Xbox-controller houdt toetsen, tekst en muisinvoer tegen, zodat ze de computer niet bereiken. Kies een PlayStation- of Nintendo-controllertype om ze te sturen.",
   "Box_KeysHeld_NoRoom": "De virtuele controllers laten geen ruimte voor toetsen, tekst en muisinvoer. Kies een andere voorinstelling of zet een virtuele controller uit om ze te sturen.",
+  "Box_KeyboardLayout": "Toetsenbordindeling",
+  "Box_KeyboardLayout_Desc": "Kies de indeling die de verbonden computer gebruikt, zodat toegewezen toetsen en macrotekst goed aankomen.",
   "Box_Layout": "Indeling",
   "Box_Layout_Alone": "Alleen gamepad-interface",
   "Box_Layout_Four": "Vier interfaces, zoals bij een controller uit de winkel",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Kon Steam niet bereiken. Controleer uw verbinding. Al ge\u00efmporteerde profielen blijven werken: ze staan op dit apparaat.",
   "Workshop_LegacyBody": "Steam biedt voor deze configuratie geen bestand om te downloaden.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge typt elke toets op een virtueel toetsenbord, dat de computer ziet als het model dat je hier kiest. Standaard is een gewoon toetsenbord. De toewijzingstabel verbergt de toetsen die het model niet kan verzenden.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge beweegt de aanwijzer met een virtuele muis, die de computer ziet als het model dat je hier kiest. Standaard is een gewone muis. De toewijzingstabel verbergt de knoppen en wielen die het model niet heeft.",
-  "Box_SetUp_NoCode": "De toegangscode verschijnt hier pas nadat je het apparaat waarop PadForge draait uit en weer aan hebt gezet en deze pagina opnieuw hebt geopend.",
-  "Box_KeyboardLayout": "Toetsenbordindeling",
-  "Box_KeyboardLayout_Desc": "Kies de indeling die de verbonden computer gebruikt, zodat toegewezen toetsen en macrotekst goed aankomen."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge beweegt de aanwijzer met een virtuele muis, die de computer ziet als het model dat je hier kiest. Standaard is een gewone muis. De toewijzingstabel verbergt de knoppen en wielen die het model niet heeft."
 }

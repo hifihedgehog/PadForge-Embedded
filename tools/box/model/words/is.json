@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge svara\u00f0i ekki. Endurhladdu \u00feessa s\u00ed\u00f0u.",
   "Box_SetUp_Joining_Format": "PadForge er a\u00f0 tengjast {0}. Tengdu \u00feennan s\u00edma vi\u00f0 {0} og opna\u00f0u svo \u00feetta vistfang.",
   "Box_SetUp_ComesBack_Format": "Ef PadForge getur ekki tengst {0} kemur n\u00faverandi net aftur og \u00feessi s\u00ed\u00f0a segir hvers vegna.",
+  "Box_SetUp_NoCode": "A\u00f0gangsk\u00f3\u00f0inn birtist ekki h\u00e9r fyrr en \u00fe\u00fa hefur sl\u00f6kkt og kveikt aftur \u00e1 t\u00e6kinu sem PadForge keyrir \u00e1 og opna\u00f0 \u00feessa s\u00ed\u00f0u aftur.",
   "Box_FirstVisit_Lead": "S\u00ed\u00f0a PadForge opnast a\u00f0eins me\u00f0 \u00feessum k\u00f3\u00f0a og vistfangi\u00f0 h\u00e9r fyrir ne\u00f0an inniheldur hann.",
   "Box_FirstVisit_Open": "Opna s\u00ed\u00f0una",
   "Box_FirstVisit_Keep": "K\u00f3\u00f0inn birtist h\u00e9r \u00fear til s\u00ed\u00f0a PadForge hefur veri\u00f0 opnu\u00f0 me\u00f0 honum \u00ed fyrsta sinn. Geymdu vistfangi\u00f0 til a\u00f0 geta opna\u00f0 s\u00ed\u00f0una \u00ed \u00f6\u00f0ru t\u00e6ki.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Leyfa {0} a\u00f0 tengjast \u00feessu t\u00e6ki?",
   "Box_KeysHeld_Xbox": "Xbox-s\u00fdndarst\u00fdripinni hleypir hvorki lyklabor\u00f0sinntaki, texta n\u00e9 m\u00fasainntaki til t\u00f6lvunnar. Veldu PlayStation- e\u00f0a Nintendo-ger\u00f0 st\u00fdripinna til a\u00f0 senda \u00fea\u00f0.",
   "Box_KeysHeld_NoRoom": "S\u00fdndarst\u00fdringarnar skilja ekki eftir pl\u00e1ss fyrir lyklabor\u00f0sinntak, texta og m\u00fasainntak. Veldu a\u00f0ra forstillingu e\u00f0a sl\u00f6kktu \u00e1 s\u00fdndarst\u00fdringu til a\u00f0 senda \u00fea\u00f0.",
+  "Box_KeyboardLayout": "Lyklabor\u00f0suppsetning",
+  "Box_KeyboardLayout_Desc": "Veldu uppsetninguna sem tengda t\u00f6lvan notar svo varpa\u00f0ir lyklar og texti \u00far fj\u00f6lvum skili s\u00e9r r\u00e9tt.",
   "Box_Layout": "Uppsetning",
   "Box_Layout_Alone": "A\u00f0eins vi\u00f0m\u00f3t leikjast\u00fdringar",
   "Box_Layout_Four": "Fj\u00f6gur vi\u00f0m\u00f3t, eins og \u00ed leikjast\u00fdringu \u00far b\u00fa\u00f0",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Ekki n\u00e1\u00f0ist \u00ed Steam. Athuga\u00f0u tenginguna. Sni\u00f0 sem \u00fe\u00fa hefur \u00feegar flutt inn virka \u00e1fram: \u00feau eru geymd \u00e1 \u00feessu t\u00e6ki.",
   "Workshop_LegacyBody": "Steam b\u00fd\u00f0ur enga skr\u00e1 til ni\u00f0urhals fyrir \u00feessa stillingu.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge sl\u00e6r hvern lykil inn \u00e1 s\u00fdndarlyklabor\u00f0i, sem t\u00f6lvan s\u00e9r sem ger\u00f0ina sem \u00fe\u00fa velur h\u00e9r. Sj\u00e1lfgefi\u00f0 er venjulegt lyklabor\u00f0. V\u00f6rpunartaflan felur lyklana sem ger\u00f0in getur ekki sent.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge hreyfir bendilinn me\u00f0 s\u00fdndarm\u00fas, sem t\u00f6lvan s\u00e9r sem ger\u00f0ina sem \u00fe\u00fa velur h\u00e9r. Sj\u00e1lfgefi\u00f0 er venjuleg m\u00fas. V\u00f6rpunartaflan felur hnappana og hj\u00f3lin sem ger\u00f0in hefur ekki.",
-  "Box_SetUp_NoCode": "A\u00f0gangsk\u00f3\u00f0inn birtist ekki h\u00e9r fyrr en \u00fe\u00fa hefur sl\u00f6kkt og kveikt aftur \u00e1 t\u00e6kinu sem PadForge keyrir \u00e1 og opna\u00f0 \u00feessa s\u00ed\u00f0u aftur.",
-  "Box_KeyboardLayout": "Lyklabor\u00f0suppsetning",
-  "Box_KeyboardLayout_Desc": "Veldu uppsetninguna sem tengda t\u00f6lvan notar svo varpa\u00f0ir lyklar og texti \u00far fj\u00f6lvum skili s\u00e9r r\u00e9tt."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge hreyfir bendilinn me\u00f0 s\u00fdndarm\u00fas, sem t\u00f6lvan s\u00e9r sem ger\u00f0ina sem \u00fe\u00fa velur h\u00e9r. Sj\u00e1lfgefi\u00f0 er venjuleg m\u00fas. V\u00f6rpunartaflan felur hnappana og hj\u00f3lin sem ger\u00f0in hefur ekki."
 }

@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge non ha risposto. Ricarica questa pagina.",
   "Box_SetUp_Joining_Format": "PadForge si sta connettendo a {0}. Connetti questo telefono a {0}, poi apri questo indirizzo.",
   "Box_SetUp_ComesBack_Format": "Se PadForge non riesce a connettersi a {0}, la rete attuale riappare e questa pagina spiega il motivo.",
+  "Box_SetUp_NoCode": "Il codice di accesso non comparir\u00e0 qui finch\u00e9 non spegni e riaccendi il dispositivo su cui \u00e8 in esecuzione PadForge e riapri questa pagina.",
   "Box_FirstVisit_Lead": "La pagina di PadForge si apre solo con questo codice, e l'indirizzo qui sotto lo include.",
   "Box_FirstVisit_Open": "Apri pagina",
   "Box_FirstVisit_Keep": "Il codice compare qui finch\u00e9 non viene usato per la prima volta per aprire la pagina di PadForge. Conserva l'indirizzo per aprire la pagina su un altro dispositivo.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Consentire a {0} di connettersi a questo dispositivo?",
   "Box_KeysHeld_Xbox": "Un controller virtuale Xbox impedisce a tasti, testo e input del mouse di arrivare al computer. Scegli un tipo di controller PlayStation o Nintendo per inviarli.",
   "Box_KeysHeld_NoRoom": "I controller virtuali non lasciano spazio a tasti, testo e input del mouse. Scegli un altro preset o disattiva un controller virtuale per inviarli.",
+  "Box_KeyboardLayout": "Layout della tastiera",
+  "Box_KeyboardLayout_Desc": "Scegli il layout usato dal computer collegato, cos\u00ec i tasti mappati e il testo delle macro risultano corretti.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Solo l'interfaccia gamepad",
   "Box_Layout_Four": "Quattro interfacce, come un controller in commercio",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Impossibile raggiungere Steam. Controlla la connessione. I profili gi\u00e0 importati continuano a funzionare: risiedono su questo dispositivo.",
   "Workshop_LegacyBody": "Steam non offre alcun file da scaricare per questa configurazione.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge digita ogni tasto su una tastiera virtuale, che il computer vede come il modello scelto qui. L'opzione Predefinito \u00e8 una normale tastiera. La tabella delle mappature nasconde i tasti che il modello non pu\u00f2 inviare.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge sposta il puntatore con un mouse virtuale, che il computer vede come il modello scelto qui. L'opzione Predefinito \u00e8 un normale mouse. La tabella delle mappature nasconde i pulsanti e le rotelle che il modello non ha.",
-  "Box_SetUp_NoCode": "Il codice di accesso non comparir\u00e0 qui finch\u00e9 non spegni e riaccendi il dispositivo su cui \u00e8 in esecuzione PadForge e riapri questa pagina.",
-  "Box_KeyboardLayout": "Layout della tastiera",
-  "Box_KeyboardLayout_Desc": "Scegli il layout usato dal computer collegato, cos\u00ec i tasti mappati e il testo delle macro risultano corretti."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge sposta il puntatore con un mouse virtuale, che il computer vede come il modello scelto qui. L'opzione Predefinito \u00e8 un normale mouse. La tabella delle mappature nasconde i pulsanti e le rotelle che il modello non ha."
 }

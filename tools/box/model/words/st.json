@@ -102,6 +102,7 @@
   "Box_SetUp_NoAnswer": "PadForge ha e a araba. Bula leqephe lena hape.",
   "Box_SetUp_Joining_Format": "PadForge e hokahana le {0}. Hokela fono ena ho {0}, ebe o bula aterese ena.",
   "Box_SetUp_ComesBack_Format": "Haeba PadForge e sa kgone ho hokahana le {0}, netweke ena e tla kgutla, mme leqephe lena le tla bolela lebaka.",
+  "Box_SetUp_NoCode": "Khoutu ya phihlello e ke ke ya hlaha mona ho fihlela o tima sesebediswa seo PadForge e sebetsang ho sona mme o se bulela hape, ebe o bula leqephe lena hape.",
   "Box_FirstVisit_Lead": "Leqephe la PadForge le buleha feela ka khoutu ena, mme aterese e ka tlase e na le yona.",
   "Box_FirstVisit_Open": "Bula leqephe",
   "Box_FirstVisit_Keep": "Khoutu e hlaha mona ho fihlela e bula leqephe la PadForge ka lekgetlo la pele. Boloka aterese hore o bule leqephe sesebedisweng se seng.",
@@ -130,6 +131,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Dumella {0} ho hokelwa sesebedisweng sena?",
   "Box_KeysHeld_Xbox": "Controller ya virtual ya Xbox e thibela dinotlolo, mongolo le ditaelo tsa mouse ho fihla khomphuteng. Kgetha mofuta wa controller wa PlayStation kapa Nintendo ho di romela.",
   "Box_KeysHeld_NoRoom": "Di-controller tsa virtual ha di siye sebaka sa dinotlolo, mongolo le ditaelo tsa mouse. Kgetha preset e nngwe kapa o time controller ya virtual e le nngwe ho di romela.",
+  "Box_KeyboardLayout": "Moralo wa Keyboard",
+  "Box_KeyboardLayout_Desc": "Kgetha moralo o sebediswang ke khomphuta e hoketsweng, e le hore dinotlolo tse kgokahantsweng le mongolo wa di-macro di tswe hantle.",
   "Box_Layout": "Moralo",
   "Box_Layout_Alone": "Interface ya gamepad feela",
   "Box_Layout_Four": "Di-interface tse nne, jwalo ka pad ya lebenkeleng",
@@ -139,8 +142,5 @@
   "Workshop_ErrorBody": "Ha ho a kgoneha ho fihla ho Steam. Hlahloba kgokahano ya hao. Diprofaele tseo o seng o di kentse di ntse di sebetsa: di bolokilwe sesebedisweng sena.",
   "Workshop_LegacyBody": "Steam ha e bontshe faele eo o ka e jarollang bakeng sa config ena.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge e thaepa key ka nngwe ho keyboard ya virtual, eo khomphuta e e bonang e le model eo o e kgethang mona. Ya kamehla ke keyboard e tlwaelehileng. Tafole ya mapping e pata di-key tseo model e sa kgoneng ho di romela.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e tsamaisa pointer ka mouse ya virtual, eo khomphuta e e bonang e le model eo o e kgethang mona. Ya kamehla ke mouse e tlwaelehileng. Tafole ya mapping e pata dikonopo le di-wheel tseo model e se nang tsona.",
-  "Box_SetUp_NoCode": "Khoutu ya phihlello e ke ke ya hlaha mona ho fihlela o tima sesebediswa seo PadForge e sebetsang ho sona mme o se bulela hape, ebe o bula leqephe lena hape.",
-  "Box_KeyboardLayout": "Moralo wa Keyboard",
-  "Box_KeyboardLayout_Desc": "Kgetha moralo o sebediswang ke khomphuta e hoketsweng, e le hore dinotlolo tse kgokahantsweng le mongolo wa di-macro di tswe hantle."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e tsamaisa pointer ka mouse ya virtual, eo khomphuta e e bonang e le model eo o e kgethang mona. Ya kamehla ke mouse e tlwaelehileng. Tafole ya mapping e pata dikonopo le di-wheel tseo model e se nang tsona."
 }

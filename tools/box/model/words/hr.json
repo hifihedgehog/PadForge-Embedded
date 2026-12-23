@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge nije odgovorio. Ponovno u\u010ditajte ovu stranicu.",
   "Box_SetUp_Joining_Format": "PadForge se povezuje na mre\u017eu {0}. Pove\u017eite ovaj telefon na mre\u017eu {0}, a zatim otvorite ovu adresu.",
   "Box_SetUp_ComesBack_Format": "Ako se PadForge ne mo\u017ee povezati na mre\u017eu {0}, trenuta\u010dna \u0107e se mre\u017ea ponovno pojaviti, a na ovoj \u0107e stranici biti naveden razlog.",
+  "Box_SetUp_NoCode": "Pristupni k\u00f4d prikazat \u0107e se ovdje tek kada isklju\u010dite i ponovno uklju\u010dite ure\u0111aj na kojem radi PadForge te ponovno otvorite ovu stranicu.",
   "Box_FirstVisit_Lead": "Stranica programa PadForge otvara se samo s ovim k\u00f4dom, a adresa u nastavku ga sadr\u017ei.",
   "Box_FirstVisit_Open": "Otvori stranicu",
   "Box_FirstVisit_Keep": "K\u00f4d se ovdje prikazuje dok se njime prvi put ne otvori stranica programa PadForge. Spremite adresu da biste otvorili stranicu na drugom ure\u0111aju.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "\u017delite li dopustiti da se {0} pove\u017ee s ovim ure\u0111ajem?",
   "Box_KeysHeld_Xbox": "Virtualni Xbox kontroler ne propu\u0161ta tipke, tekst i unos mi\u0161em do ra\u010dunala. Za njihovo slanje odaberite vrstu kontrolera PlayStation ili Nintendo.",
   "Box_KeysHeld_NoRoom": "Virtualni kontroleri ne ostavljaju mjesta za tipke, tekst i unos mi\u0161em. Za njihovo slanje odaberite drugi predlo\u017eak ili isklju\u010dite neki virtualni kontroler.",
+  "Box_KeyboardLayout": "Raspored tipkovnice",
+  "Box_KeyboardLayout_Desc": "Odaberite raspored koji koristi povezano ra\u010dunalo kako bi mapirane tipke i tekst makroa bili ispravni.",
   "Box_Layout": "Struktura",
   "Box_Layout_Alone": "Samo su\u010delje gamepada",
   "Box_Layout_Four": "\u010cetiri su\u010delja, kao kod gamepada iz trgovine",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Nije mogu\u0107e pristupiti Steamu. Provjerite vezu. Profili koje ste ve\u0107 uvezli i dalje rade jer se nalaze na ovom ure\u0111aju.",
   "Workshop_LegacyBody": "Steam ne navodi datoteku za preuzimanje ove konfiguracije.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge upisuje svaku tipku na virtualnoj tipkovnici koju ra\u010dunalo vidi kao model koji ovdje odaberete. Zadano je obi\u010dna tipkovnica. Tablica mapiranja skriva tipke koje model ne mo\u017ee poslati.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge pomi\u010de pokaziva\u010d virtualnim mi\u0161em koji ra\u010dunalo vidi kao model koji ovdje odaberete. Zadano je obi\u010dan mi\u0161. Tablica mapiranja skriva gumbe i kota\u010di\u0107e koje model nema.",
-  "Box_SetUp_NoCode": "Pristupni k\u00f4d prikazat \u0107e se ovdje tek kada isklju\u010dite i ponovno uklju\u010dite ure\u0111aj na kojem radi PadForge te ponovno otvorite ovu stranicu.",
-  "Box_KeyboardLayout": "Raspored tipkovnice",
-  "Box_KeyboardLayout_Desc": "Odaberite raspored koji koristi povezano ra\u010dunalo kako bi mapirane tipke i tekst makroa bili ispravni."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge pomi\u010de pokaziva\u010d virtualnim mi\u0161em koji ra\u010dunalo vidi kao model koji ovdje odaberete. Zadano je obi\u010dan mi\u0161. Tablica mapiranja skriva gumbe i kota\u010di\u0107e koje model nema."
 }

@@ -68,6 +68,7 @@
   "Box_SetUp_NoAnswer": "\u02bbA\u02bbole i pane mai \u02bbo PadForge. E ho\u02bbouka hou i k\u0113ia \u02bbao\u02bbao.",
   "Box_SetUp_Joining_Format": "Ke ho\u02bbopili nei \u02bbo PadForge me {0}. E ho\u02bbopili i k\u0113ia kelepona me {0}, a laila e wehe i k\u0113ia helu wahi.",
   "Box_SetUp_ComesBack_Format": "In\u0101 \u02bba\u02bbole hiki i\u0101 PadForge ke ho\u02bbopili me {0}, ho\u02bbi hou mai k\u0113ia p\u016bnaewele, a ha\u02bbi k\u0113ia \u02bbao\u02bbao i ke kumu.",
+  "Box_SetUp_NoCode": "\u02bbA\u02bbole e h\u014d\u02bbike \u02bbia ka code komo ma \u02bbane\u02bbi a hiki i kou ho\u02bbopio \u02bbana a ho\u02bb\u0101 hou i ka h\u0101me\u02bba kahi e holo nei \u02bbo PadForge, a wehe hou i k\u0113ia \u02bbao\u02bbao.",
   "Box_FirstVisit_Lead": "Wehe \u02bbia ka \u02bbao\u02bbao o PadForge me k\u0113ia code wale n\u014d, a aia ia i loko o ka helu wahi ma lalo.",
   "Box_FirstVisit_Open": "Wehe i ka \u02bbao\u02bbao",
   "Box_FirstVisit_Keep": "H\u014d\u02bbike \u02bbia ka code ma \u02bbane\u02bbi a hiki i kona wehe mua \u02bbana i ka \u02bbao\u02bbao o PadForge. E m\u0101lama i ka helu wahi e wehe ai i ka \u02bbao\u02bbao ma kekahi h\u0101me\u02bba \u02bb\u0113 a\u02bbe.",
@@ -96,12 +97,11 @@
   "Box_Bluetooth_ConnectAsk_Format": "E \u02bbae i ka pilina o {0} i k\u0113ia h\u0101me\u02bba?",
   "Box_KeysHeld_Xbox": "\u0100lai ka controller kikoho\u02bbe Xbox i n\u0101 k\u012b, ke kikokikona a me ka ho\u02bbokomo \u02bbiole mai ka hiki \u02bbana i ke kamepiula. E koho i ke \u02bbano controller PlayStation a i \u02bbole Nintendo e ho\u02bbouna ai i\u0101 l\u0101kou.",
   "Box_KeysHeld_NoRoom": "\u02bbA\u02bbole waiho n\u0101 controller kikoho\u02bbe i wahi no n\u0101 k\u012b, ke kikokikona a me ka ho\u02bbokomo \u02bbiole. E koho i kekahi preset \u02bb\u0113 a\u02bbe a i \u02bbole e ho\u02bbopio i ho\u02bbokahi controller kikoho\u02bbe e ho\u02bbouna ai i\u0101 l\u0101kou.",
+  "Box_KeyboardLayout": "Ho\u02bbonohonoho papa pihi",
+  "Box_KeyboardLayout_Desc": "E koho i ka ho\u02bbonohonoho a ke kamepiula i pili mai e ho\u02bbohana nei, i puka pololei n\u0101 k\u012b i map \u02bbia a me ke kikokikona macro.",
   "Box_Layout": "Ho\u02bbonohonoho",
   "Box_Layout_Alone": "Interface gamepad wale n\u014d",
   "Box_Layout_Four": "\u02bbEh\u0101 interface, e like me ka controller mai ka hale k\u016b\u02bbai",
   "Pad_Kbm_Device_Keyboard_Tooltip": "Kikokiko \u02bbo PadForge i k\u0113l\u0101 me k\u0113ia pihi ma ka papa pihi kikoho\u02bbe, a \u02bbike ke kamepiula i\u0101 ia he h\u0101me\u02bba o ke \u02bbano \u0101u e koho ai ma \u02bbane\u02bbi. He papa pihi ma\u02bbamau \u02bbo Pa\u02bbamau. H\u016bn\u0101 ka papa mapping i n\u0101 pihi hiki \u02bbole i k\u0113l\u0101 \u02bbano ke ho\u02bbouna.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "Ho\u02bbone\u02bbe \u02bbo PadForge i ke kuhi me ka \u02bbiole kikoho\u02bbe, a \u02bbike ke kamepiula i\u0101 ia he h\u0101me\u02bba o ke \u02bbano \u0101u e koho ai ma \u02bbane\u02bbi. He \u02bbiole ma\u02bbamau \u02bbo Pa\u02bbamau. H\u016bn\u0101 ka papa mapping i n\u0101 pihi a me n\u0101 huila i loa\u02bba \u02bbole i k\u0113l\u0101 \u02bbano.",
-  "Box_SetUp_NoCode": "\u02bbA\u02bbole e h\u014d\u02bbike \u02bbia ka code komo ma \u02bbane\u02bbi a hiki i kou ho\u02bbopio \u02bbana a ho\u02bb\u0101 hou i ka h\u0101me\u02bba kahi e holo nei \u02bbo PadForge, a wehe hou i k\u0113ia \u02bbao\u02bbao.",
-  "Box_KeyboardLayout": "Ho\u02bbonohonoho papa pihi",
-  "Box_KeyboardLayout_Desc": "E koho i ka ho\u02bbonohonoho a ke kamepiula i pili mai e ho\u02bbohana nei, i puka pololei n\u0101 k\u012b i map \u02bbia a me ke kikokikona macro."
+  "Pad_Kbm_Device_Mouse_Tooltip": "Ho\u02bbone\u02bbe \u02bbo PadForge i ke kuhi me ka \u02bbiole kikoho\u02bbe, a \u02bbike ke kamepiula i\u0101 ia he h\u0101me\u02bba o ke \u02bbano \u0101u e koho ai ma \u02bbane\u02bbi. He \u02bbiole ma\u02bbamau \u02bbo Pa\u02bbamau. H\u016bn\u0101 ka papa mapping i n\u0101 pihi a me n\u0101 huila i loa\u02bba \u02bbole i k\u0113l\u0101 \u02bbano."
 }

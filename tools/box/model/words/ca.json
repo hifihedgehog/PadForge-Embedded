@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge no ha respost. Torna a carregar aquesta p\u00e0gina.",
   "Box_SetUp_Joining_Format": "PadForge s'est\u00e0 connectant a {0}. Connecta aquest tel\u00e8fon a {0} i despr\u00e9s obre aquesta adre\u00e7a.",
   "Box_SetUp_ComesBack_Format": "Si PadForge no es pot connectar a {0}, la xarxa actual torna a apar\u00e8ixer i aquesta p\u00e0gina explica per qu\u00e8.",
+  "Box_SetUp_NoCode": "El codi d'acc\u00e9s no es mostrar\u00e0 aqu\u00ed fins que apaguis i tornis a engegar el dispositiu on s'executa PadForge i tornis a obrir aquesta p\u00e0gina.",
   "Box_FirstVisit_Lead": "La p\u00e0gina de PadForge nom\u00e9s s'obre amb aquest codi, i l'adre\u00e7a de sota l'inclou.",
   "Box_FirstVisit_Open": "Obre la p\u00e0gina",
   "Box_FirstVisit_Keep": "El codi es mostra aqu\u00ed fins que es faci servir per primera vegada per obrir la p\u00e0gina de PadForge. Guarda l'adre\u00e7a per obrir la p\u00e0gina en un altre dispositiu.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Vols permetre que {0} es connecti a aquest dispositiu?",
   "Box_KeysHeld_Xbox": "Un comandament virtual Xbox impedeix que les tecles, el text i l'entrada de ratol\u00ed arribin a l'ordinador. Tria un tipus de comandament PlayStation o Nintendo per enviar-los.",
   "Box_KeysHeld_NoRoom": "Els comandaments virtuals no deixen lloc per a les tecles, el text i l'entrada de ratol\u00ed. Tria un altre predefinit o desactiva un comandament virtual per enviar-los.",
+  "Box_KeyboardLayout": "Disposici\u00f3 del teclat",
+  "Box_KeyboardLayout_Desc": "Tria la disposici\u00f3 que fa servir l'ordinador connectat perqu\u00e8 les tecles assignades i el text de les macros surtin b\u00e9.",
   "Box_Layout": "Disposici\u00f3",
   "Box_Layout_Alone": "Nom\u00e9s la interf\u00edcie del comandament",
   "Box_Layout_Four": "Quatre interf\u00edcies, com un comandament comercial",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "No s'ha pogut accedir a Steam. Comprova la connexi\u00f3. Els perfils que ja has importat continuen funcionant: s\u00f3n en aquest dispositiu.",
   "Workshop_LegacyBody": "Steam no ofereix cap fitxer per baixar d'aquesta configuraci\u00f3.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge escriu cada tecla en un teclat virtual, que l'ordinador veu com el model que tries aqu\u00ed. L'opci\u00f3 Per defecte \u00e9s un teclat normal. La taula d'assignacions amaga les tecles que el model no pot enviar.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge mou el punter amb un ratol\u00ed virtual, que l'ordinador veu com el model que tries aqu\u00ed. L'opci\u00f3 Per defecte \u00e9s un ratol\u00ed normal. La taula d'assignacions amaga els botons i les rodes que el model no t\u00e9.",
-  "Box_SetUp_NoCode": "El codi d'acc\u00e9s no es mostrar\u00e0 aqu\u00ed fins que apaguis i tornis a engegar el dispositiu on s'executa PadForge i tornis a obrir aquesta p\u00e0gina.",
-  "Box_KeyboardLayout": "Disposici\u00f3 del teclat",
-  "Box_KeyboardLayout_Desc": "Tria la disposici\u00f3 que fa servir l'ordinador connectat perqu\u00e8 les tecles assignades i el text de les macros surtin b\u00e9."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge mou el punter amb un ratol\u00ed virtual, que l'ordinador veu com el model que tries aqu\u00ed. L'opci\u00f3 Per defecte \u00e9s un ratol\u00ed normal. La taula d'assignacions amaga els botons i les rodes que el model no t\u00e9."
 }

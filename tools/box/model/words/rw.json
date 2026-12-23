@@ -88,6 +88,7 @@
   "Box_SetUp_NoAnswer": "PadForge ntiyasubije. Ongera ufungure uru rupapuro.",
   "Box_SetUp_Joining_Format": "PadForge irimo kwihuza na {0}. Huza iyi telefoni na {0}, hanyuma ufungure iyi aderesi.",
   "Box_SetUp_ComesBack_Format": "Niba PadForge idashoboye kwihuza na {0}, uyu muyoboro uragaruka, kandi uru rupapuro rugaragaza impamvu.",
+  "Box_SetUp_NoCode": "Kode yo kwinjira ntizagaragara hano utarazimya ngo wongere ufungure igikoresho PadForge ikoreraho, hanyuma ngo wongere ufungure uru rupapuro.",
   "Box_FirstVisit_Lead": "Urupapuro rwa PadForge rufunguka gusa ukoresheje iyi kode, kandi aderesi iri hasi irayirimo.",
   "Box_FirstVisit_Open": "Fungura urupapuro",
   "Box_FirstVisit_Keep": "Kode igaragara hano kugeza ifunguye urupapuro rwa PadForge bwa mbere. Bika aderesi kugira ngo ufungure urwo rupapuro ku kindi gikoresho.",
@@ -116,6 +117,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Wemera ko {0} yihuza n'iki gikoresho?",
   "Box_KeysHeld_Xbox": "Kontorola y'ikoranabuhanga ya Xbox ibuza buto, inyandiko n'ibyinjizwa by'imbeba kugera kuri mudasobwa. Hitamo ubwoko bwa kontorola bwa PlayStation cyangwa Nintendo kugira ngo ubyohereze.",
   "Box_KeysHeld_NoRoom": "Kontorola z'ikoranabuhanga ntizisiga umwanya wa buto, inyandiko n'ibyinjizwa by'imbeba. Hitamo indi preset cyangwa uzimye kontorola y'ikoranabuhanga imwe kugira ngo ubyohereze.",
+  "Box_KeyboardLayout": "Imiterere ya mwandikisho",
+  "Box_KeyboardLayout_Desc": "Hitamo imiterere mudasobwa ihujwe ikoresha, kugira ngo buto zihujwe n'inyandiko za macro bisohoke neza.",
   "Box_Layout": "Imiterere",
   "Box_Layout_Alone": "Interface ya gamepad yonyine",
   "Box_Layout_Four": "Interface enye, nka kontorola igurwa mu iduka",
@@ -124,8 +127,5 @@
   "Devices_WiiCalibrateTooltip": "Igaragaza intego enye zikurikirana kuri iyi ecran. Uhereye aho ukinira, tunga Wii Remote kuri buri ntego maze ukande B. Remote igomba kuba ihujwe n'iki gikoresho.",
   "Workshop_ErrorBody": "Ntibyashobotse kugera kuri Steam. Genzura ihuza ryawe. Imyirondoro wamaze kwinjiza ikomeza gukora: iri kuri iki gikoresho.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ikanda buri rufunguzo kuri mwandikisho ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni mwandikisho isanzwe. Imbonerahamwe y'amahuza ihisha imfunguzo ubwo bwoko budashobora kohereza.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge yimura akamenyetso ikoresheje imbeba ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni imbeba isanzwe. Imbonerahamwe y'amahuza ihisha buto n'inziga ubwo bwoko budafite.",
-  "Box_SetUp_NoCode": "Kode yo kwinjira ntizagaragara hano utarazimya ngo wongere ufungure igikoresho PadForge ikoreraho, hanyuma ngo wongere ufungure uru rupapuro.",
-  "Box_KeyboardLayout": "Imiterere ya mwandikisho",
-  "Box_KeyboardLayout_Desc": "Hitamo imiterere mudasobwa ihujwe ikoresha, kugira ngo buto zihujwe n'inyandiko za macro bisohoke neza."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge yimura akamenyetso ikoresheje imbeba ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni imbeba isanzwe. Imbonerahamwe y'amahuza ihisha buto n'inziga ubwo bwoko budafite."
 }

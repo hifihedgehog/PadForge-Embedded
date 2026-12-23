@@ -72,6 +72,7 @@
   "Box_SetUp_NoAnswer": "E sega ni sauma na PadForge. Dolava tale na tabana oqo.",
   "Box_SetUp_Joining_Format": "Sa sema tiko na PadForge ki na {0}. Semata na talevoni oqo ki na {0}, qai dolava na address oqo.",
   "Box_SetUp_ComesBack_Format": "Ke sega ni rawa ni sema na PadForge ki na {0}, ena lesu tale mai na network oqo, ka na tukuna na tabana oqo na vuna.",
+  "Box_SetUp_NoCode": "Ena sega ni basika eke na access code me yacova ni o vakamatea ka vakacilava tale na iyaya e cakacaka tiko kina na PadForge, ka dolava tale na tabana oqo.",
   "Box_FirstVisit_Lead": "E dola ga ena code oqo na tabana ni PadForge, ka tiko na code ena address e ra.",
   "Box_FirstVisit_Open": "Dolava na tabana",
   "Box_FirstVisit_Keep": "E basika eke na code me yacova na imatai ni gauna e dolava kina na tabana ni PadForge. Maroroya na address mo dolava kina na tabana ena dua tale na iyaya.",
@@ -100,13 +101,12 @@
   "Box_Bluetooth_ConnectAsk_Format": "Vakatara na {0} me sema ki na iyaya oqo?",
   "Box_KeysHeld_Xbox": "Na controller vakaivakarau ni Xbox e tarova na key, volavola kei na input ni mouse mera kakua ni yaco ki na kompiuta. Digitaka na mataqali controller ni PlayStation se Nintendo mera vakauta kina.",
   "Box_KeysHeld_NoRoom": "Era sega ni biuta na controller vakaivakarau e dua na vanua ni key, volavola kei na input ni mouse. Digitaka e dua tale na preset se vakamatea e dua na controller vakaivakarau mera vakauta kina.",
+  "Box_KeyboardLayout": "Ituvatuva ni Keyboard",
+  "Box_KeyboardLayout_Desc": "Digitaka na ituvatuva e vakayagataka na kompiuta e semati, mera basika vakadodonu kina na key e map kei na volavola ni macro.",
   "Box_Layout": "Ituvatuva",
   "Box_Layout_Alone": "Interface ni gamepad ga",
   "Box_Layout_Four": "Va na interface, me vaka na controller mai na sitoa",
   "Workshop_ErrorBody": "E sega ni rawa ni sotavi na Steam. Raica na nomu ivakasemati. Ena cakacaka tiko ga na profile o sa vakacuruma oti: era tiko ena iyaya qo.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "E taipitaka na PadForge na key yadua ena dua na keyboard vakaivakarau, ka raica na kompiuta me vaka na mataqali o digitaka eke. Na Default e dua na keyboard wale ga. E vunitaka na teveli ni mapping na key e sega ni rawa ni vakauta na mataqali oya.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "E vakatosoya na PadForge na pointer ena dua na mouse vakaivakarau, ka raica na kompiuta me vaka na mataqali o digitaka eke. Na Default e dua na mouse wale ga. E vunitaka na teveli ni mapping na button kei na wheel e sega ni tu ena mataqali oya.",
-  "Box_SetUp_NoCode": "Ena sega ni basika eke na access code me yacova ni o vakamatea ka vakacilava tale na iyaya e cakacaka tiko kina na PadForge, ka dolava tale na tabana oqo.",
-  "Box_KeyboardLayout": "Ituvatuva ni Keyboard",
-  "Box_KeyboardLayout_Desc": "Digitaka na ituvatuva e vakayagataka na kompiuta e semati, mera basika vakadodonu kina na key e map kei na volavola ni macro."
+  "Pad_Kbm_Device_Mouse_Tooltip": "E vakatosoya na PadForge na pointer ena dua na mouse vakaivakarau, ka raica na kompiuta me vaka na mataqali o digitaka eke. Na Default e dua na mouse wale ga. E vunitaka na teveli ni mapping na button kei na wheel e sega ni tu ena mataqali oya."
 }

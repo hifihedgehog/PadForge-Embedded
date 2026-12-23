@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge no a kontest\u00e1. Karga e p\u00e1gina aki di nobo.",
   "Box_SetUp_Joining_Format": "PadForge ta konektando ku {0}. Konekt\u00e1 e telef\u00f2n aki ku {0}, despues habri e adr\u00e8s aki.",
   "Box_SetUp_ComesBack_Format": "Si PadForge no por konekt\u00e1 ku {0}, e red aki ta bolbe, i e p\u00e1gina aki ta bisa pakiko.",
+  "Box_SetUp_NoCode": "E k\u00f3digo di akseso lo no mustra aki te ora bo paga e aparato kaminda PadForge ta kore i sende e atrobe, i habri e p\u00e1gina aki di nobo.",
   "Box_FirstVisit_Lead": "E p\u00e1gina di PadForge ta habri solamente ku e k\u00f3digo aki, i e adr\u00e8s aki bou ta inklu\u00ed e k\u00f3digo.",
   "Box_FirstVisit_Open": "Habri p\u00e1gina",
   "Box_FirstVisit_Keep": "E k\u00f3digo ta mustra aki te ora e habri e p\u00e1gina di PadForge pa prom\u00e9 biaha. Warda e adr\u00e8s pa habri e p\u00e1gina riba un otro aparato.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Permit\u00ed {0} konekt\u00e1 ku e aparato aki?",
   "Box_KeysHeld_Xbox": "Un kontrol virtual di Xbox no ta laga tekla, teksto i input di mouse yega na e k\u00f2mpiuter. Skohe un tipo di kontrol PlayStation \u00f2f Nintendo pa manda nan.",
   "Box_KeysHeld_NoRoom": "E kontrolnan virtual no ta laga lug\u00e1 pa tekla, teksto i input di mouse. Skohe un otro preset \u00f2f paga un kontrol virtual pa manda nan.",
+  "Box_KeyboardLayout": "Distribushon di teklado",
+  "Box_KeyboardLayout_Desc": "Skohe e distribushon ku e k\u00f2mpiuter konekt\u00e1 ta usa, pa e teklanan asign\u00e1 i e teksto di makro sali korekto.",
   "Box_Layout": "Distribushon",
   "Box_Layout_Alone": "Solamente e interfas di gamepad",
   "Box_Layout_Four": "Kuater interfas, manera un kontrol di tienda",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "No por a konekt\u00e1 ku Steam. Kontrol\u00e1 bo konekshon. E perfilnan ku bo a import\u00e1 kaba ta sigui funshon\u00e1: nan ta riba e aparato aki.",
   "Workshop_LegacyBody": "Steam no ta mustra ningun archivo pa baha pa e konfigurashon aki.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ta skirbi kada tekla riba un teklado virtual, ku e k\u00f2mpiuter ta mira komo e modelo ku bo skohe aki. Standard ta un teklado simpel. E tabel di asignashon ta skonde e teklanan ku e modelo no por manda.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge ta move e puntero ku un mouse virtual, ku e k\u00f2mpiuter ta mira komo e modelo ku bo skohe aki. Standard ta un mouse simpel. E tabel di asignashon ta skonde e bot\u00f2nnan i ruedanan ku e modelo no tin.",
-  "Box_SetUp_NoCode": "E k\u00f3digo di akseso lo no mustra aki te ora bo paga e aparato kaminda PadForge ta kore i sende e atrobe, i habri e p\u00e1gina aki di nobo.",
-  "Box_KeyboardLayout": "Distribushon di teklado",
-  "Box_KeyboardLayout_Desc": "Skohe e distribushon ku e k\u00f2mpiuter konekt\u00e1 ta usa, pa e teklanan asign\u00e1 i e teksto di makro sali korekto."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge ta move e puntero ku un mouse virtual, ku e k\u00f2mpiuter ta mira komo e modelo ku bo skohe aki. Standard ta un mouse simpel. E tabel di asignashon ta skonde e bot\u00f2nnan i ruedanan ku e modelo no tin."
 }

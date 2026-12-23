@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge kh\u00f4ng tr\u1ea3 l\u1eddi. H\u00e3y t\u1ea3i l\u1ea1i trang n\u00e0y.",
   "Box_SetUp_Joining_Format": "PadForge \u0111ang k\u1ebft n\u1ed1i v\u1edbi {0}. H\u00e3y k\u1ebft n\u1ed1i \u0111i\u1ec7n tho\u1ea1i n\u00e0y v\u1edbi {0}, r\u1ed3i m\u1edf \u0111\u1ecba ch\u1ec9 n\u00e0y.",
   "Box_SetUp_ComesBack_Format": "N\u1ebfu PadForge kh\u00f4ng k\u1ebft n\u1ed1i \u0111\u01b0\u1ee3c v\u1edbi {0}, m\u1ea1ng hi\u1ec7n t\u1ea1i s\u1ebd xu\u1ea5t hi\u1ec7n tr\u1edf l\u1ea1i, v\u00e0 trang n\u00e0y s\u1ebd cho bi\u1ebft l\u00fd do.",
+  "Box_SetUp_NoCode": "M\u00e3 truy c\u1eadp s\u1ebd kh\u00f4ng hi\u1ec7n \u1edf \u0111\u00e2y cho \u0111\u1ebfn khi b\u1ea1n t\u1eaft r\u1ed3i b\u1eadt l\u1ea1i thi\u1ebft b\u1ecb \u0111ang ch\u1ea1y PadForge, sau \u0111\u00f3 m\u1edf l\u1ea1i trang n\u00e0y.",
   "Box_FirstVisit_Lead": "Trang c\u1ee7a PadForge ch\u1ec9 m\u1edf \u0111\u01b0\u1ee3c b\u1eb1ng m\u00e3 n\u00e0y, v\u00e0 \u0111\u1ecba ch\u1ec9 b\u00ean d\u01b0\u1edbi \u0111\u00e3 c\u00f3 m\u00e3 n\u00e0y.",
   "Box_FirstVisit_Open": "M\u1edf trang",
   "Box_FirstVisit_Keep": "M\u00e3 hi\u1ec7n \u1edf \u0111\u00e2y cho \u0111\u1ebfn khi \u0111\u01b0\u1ee3c d\u00f9ng l\u1ea7n \u0111\u1ea7u \u0111\u1ec3 m\u1edf trang c\u1ee7a PadForge. H\u00e3y gi\u1eef l\u1ea1i \u0111\u1ecba ch\u1ec9 \u0111\u1ec3 m\u1edf trang \u0111\u00f3 tr\u00ean thi\u1ebft b\u1ecb kh\u00e1c.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Cho ph\u00e9p {0} k\u1ebft n\u1ed1i v\u1edbi thi\u1ebft b\u1ecb n\u00e0y?",
   "Box_KeysHeld_Xbox": "Tay c\u1ea7m \u1ea3o Xbox kh\u00f4ng cho ph\u00edm, v\u0103n b\u1ea3n v\u00e0 thao t\u00e1c chu\u1ed9t t\u1edbi m\u00e1y t\u00ednh. H\u00e3y ch\u1ecdn lo\u1ea1i tay c\u1ea7m PlayStation ho\u1eb7c Nintendo \u0111\u1ec3 g\u1eedi ch\u00fang.",
   "Box_KeysHeld_NoRoom": "C\u00e1c tay c\u1ea7m \u1ea3o kh\u00f4ng c\u00f2n ch\u1eeba ch\u1ed7 cho ph\u00edm, v\u0103n b\u1ea3n v\u00e0 thao t\u00e1c chu\u1ed9t. H\u00e3y ch\u1ecdn thi\u1ebft l\u1eadp s\u1eb5n kh\u00e1c ho\u1eb7c t\u1eaft m\u1ed9t tay c\u1ea7m \u1ea3o \u0111\u1ec3 g\u1eedi ch\u00fang.",
+  "Box_KeyboardLayout": "B\u1ed1 c\u1ee5c b\u00e0n ph\u00edm",
+  "Box_KeyboardLayout_Desc": "H\u00e3y ch\u1ecdn b\u1ed1 c\u1ee5c m\u00e0 m\u00e1y t\u00ednh \u0111\u01b0\u1ee3c k\u1ebft n\u1ed1i \u0111ang d\u00f9ng, \u0111\u1ec3 c\u00e1c ph\u00edm \u0111\u00e3 \u00e1nh x\u1ea1 v\u00e0 v\u0103n b\u1ea3n macro ra \u0111\u00fang.",
   "Box_Layout": "B\u1ed1 c\u1ee5c",
   "Box_Layout_Alone": "Ch\u1ec9 giao di\u1ec7n tay c\u1ea7m",
   "Box_Layout_Four": "B\u1ed1n giao di\u1ec7n, nh\u01b0 tay c\u1ea7m b\u00e1n tr\u00ean th\u1ecb tr\u01b0\u1eddng",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Kh\u00f4ng k\u1ebft n\u1ed1i \u0111\u01b0\u1ee3c \u0111\u1ebfn Steam. H\u00e3y ki\u1ec3m tra k\u1ebft n\u1ed1i c\u1ee7a b\u1ea1n. C\u00e1c h\u1ed3 s\u01a1 b\u1ea1n \u0111\u00e3 nh\u1eadp v\u1eabn ho\u1ea1t \u0111\u1ed9ng: ch\u00fang n\u1eb1m tr\u00ean thi\u1ebft b\u1ecb n\u00e0y.",
   "Workshop_LegacyBody": "Steam kh\u00f4ng li\u1ec7t k\u00ea t\u1ec7p n\u00e0o \u0111\u1ec3 t\u1ea3i xu\u1ed1ng cho c\u1ea5u h\u00ecnh n\u00e0y.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge g\u00f5 t\u1eebng ph\u00edm tr\u00ean b\u00e0n ph\u00edm \u1ea3o, m\u00e0 m\u00e1y t\u00ednh th\u1ea5y nh\u01b0 m\u1eabu b\u1ea1n ch\u1ecdn \u1edf \u0111\u00e2y. M\u1eb7c \u0111\u1ecbnh l\u00e0 b\u00e0n ph\u00edm th\u01b0\u1eddng. B\u1ea3ng \u00e1nh x\u1ea1 \u1ea9n nh\u1eefng ph\u00edm m\u00e0 m\u1eabu n\u00e0y kh\u00f4ng th\u1ec3 g\u1eedi.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge di chuy\u1ec3n con tr\u1ecf b\u1eb1ng chu\u1ed9t \u1ea3o, m\u00e0 m\u00e1y t\u00ednh th\u1ea5y nh\u01b0 m\u1eabu b\u1ea1n ch\u1ecdn \u1edf \u0111\u00e2y. M\u1eb7c \u0111\u1ecbnh l\u00e0 chu\u1ed9t th\u01b0\u1eddng. B\u1ea3ng \u00e1nh x\u1ea1 \u1ea9n nh\u1eefng n\u00fat v\u00e0 con l\u0103n m\u00e0 m\u1eabu n\u00e0y kh\u00f4ng c\u00f3.",
-  "Box_SetUp_NoCode": "M\u00e3 truy c\u1eadp s\u1ebd kh\u00f4ng hi\u1ec7n \u1edf \u0111\u00e2y cho \u0111\u1ebfn khi b\u1ea1n t\u1eaft r\u1ed3i b\u1eadt l\u1ea1i thi\u1ebft b\u1ecb \u0111ang ch\u1ea1y PadForge, sau \u0111\u00f3 m\u1edf l\u1ea1i trang n\u00e0y.",
-  "Box_KeyboardLayout": "B\u1ed1 c\u1ee5c b\u00e0n ph\u00edm",
-  "Box_KeyboardLayout_Desc": "H\u00e3y ch\u1ecdn b\u1ed1 c\u1ee5c m\u00e0 m\u00e1y t\u00ednh \u0111\u01b0\u1ee3c k\u1ebft n\u1ed1i \u0111ang d\u00f9ng, \u0111\u1ec3 c\u00e1c ph\u00edm \u0111\u00e3 \u00e1nh x\u1ea1 v\u00e0 v\u0103n b\u1ea3n macro ra \u0111\u00fang."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge di chuy\u1ec3n con tr\u1ecf b\u1eb1ng chu\u1ed9t \u1ea3o, m\u00e0 m\u00e1y t\u00ednh th\u1ea5y nh\u01b0 m\u1eabu b\u1ea1n ch\u1ecdn \u1edf \u0111\u00e2y. M\u1eb7c \u0111\u1ecbnh l\u00e0 chu\u1ed9t th\u01b0\u1eddng. B\u1ea3ng \u00e1nh x\u1ea1 \u1ea9n nh\u1eefng n\u00fat v\u00e0 con l\u0103n m\u00e0 m\u1eabu n\u00e0y kh\u00f4ng c\u00f3."
 }

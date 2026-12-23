@@ -87,6 +87,7 @@
   "Box_SetUp_NoAnswer": "PadForge ga se ya araba. Bula letlakala le gape.",
   "Box_SetUp_Joining_Format": "PadForge e kgokagana le {0}. Kgokaganya founu ye le {0}, ke moka o bule aterese ye.",
   "Box_SetUp_ComesBack_Format": "Ge PadForge e sa kgone go kgokagana le {0}, neteweke ye e tla boa, gomme letlakala le le tla bolela lebaka.",
+  "Box_SetUp_NoCode": "Khoutu ya phihlelelo e ka se bonagale mo go fihlela o tima sediri\u0161wa seo PadForge e \u0161omago go sona gomme o se t\u0161huma gape, ke moka wa bula letlakala le gape.",
   "Box_FirstVisit_Lead": "Letlakala la PadForge le bulega ka khoutu ye fela, gomme aterese ye e lego ka fase e na le yona.",
   "Box_FirstVisit_Open": "Bula letlakala",
   "Box_FirstVisit_Keep": "Khoutu e bonagala mo go fihlela e bula letlakala la PadForge ka lekga la mathomo. Boloka aterese gore o bule letlakala go sediri\u0161wa se sengwe.",
@@ -115,6 +116,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Dumelela {0} go kgokagana le sediri\u0161wa se?",
   "Box_KeysHeld_Xbox": "Khontroulara ya virtual ya Xbox e thibela dikhii, sengwalwa le tshedimo\u0161o ya mouse go fihla khomphutheng. Kgetha mohuta wa khontroulara wa PlayStation goba Nintendo go di romela.",
   "Box_KeysHeld_NoRoom": "Dikhontroulara t\u0161a virtual ga di tlogele sekgoba sa dikhii, sengwalwa le tshedimo\u0161o ya mouse. Kgetha peakanyo ye nngwe goba o time khontroulara ya virtual e tee go di romela.",
+  "Box_KeyboardLayout": "Sebopego sa Khiibote",
+  "Box_KeyboardLayout_Desc": "Kgetha sebopego seo se \u0161omi\u0161wago ke khomphutha ye e kgokagant\u0161wego, gore dikhii t\u0161eo di mapilwego le sengwalwa sa dimakro di t\u0161we gabotse.",
   "Box_Layout": "Sebopego",
   "Box_Layout_Alone": "Interface ya gamepad fela",
   "Box_Layout_Four": "Di-interface t\u0161e nne, bjalo ka phedi ya lebenkeleng",
@@ -123,8 +126,5 @@
   "Devices_WiiCalibrateTooltip": "E bont\u0161ha dinepo t\u0161e nne go sekirini se ka go latelana. Go t\u0161wa moo o bapalago gona, \u0161upa Wii Remote go nepo ye nngwe le ye nngwe gomme o tobet\u0161e B. Remote e swanet\u0161e go kgokaganywa le sediri\u0161wa se.",
   "Workshop_ErrorBody": "Steam e ka se fihlelelwe. Lekola kgokagano ya gago. Diprofaele t\u0161e o \u0161et\u0161ego o di tsent\u0161hit\u0161e di t\u0161wela pele go \u0161oma: di bolokilwe go sediri\u0161wa se.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge e ngwala khii ye nngwe le ye nngwe go khiipoto ya virtual, yeo khomphutha e e bonago bjalo ka mohuta wo o o kgethago mo. Tlwaelo ke khiipoto ye e tlwaelegilego. Tafola ya mmapo e uta dikhii t\u0161eo mohuta woo o sa kgonego go di romela.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e \u0161uthi\u0161a pointer ka mause ya virtual, yeo khomphutha e e bonago bjalo ka mohuta wo o o kgethago mo. Tlwaelo ke mause ye e tlwaelegilego. Tafola ya mmapo e uta dikonope le di-scroll wheel t\u0161eo mohuta woo o se nago t\u0161ona.",
-  "Box_SetUp_NoCode": "Khoutu ya phihlelelo e ka se bonagale mo go fihlela o tima sediri\u0161wa seo PadForge e \u0161omago go sona gomme o se t\u0161huma gape, ke moka wa bula letlakala le gape.",
-  "Box_KeyboardLayout": "Sebopego sa Khiibote",
-  "Box_KeyboardLayout_Desc": "Kgetha sebopego seo se \u0161omi\u0161wago ke khomphutha ye e kgokagant\u0161wego, gore dikhii t\u0161eo di mapilwego le sengwalwa sa dimakro di t\u0161we gabotse."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e \u0161uthi\u0161a pointer ka mause ya virtual, yeo khomphutha e e bonago bjalo ka mohuta wo o o kgethago mo. Tlwaelo ke mause ye e tlwaelegilego. Tafola ya mmapo e uta dikonope le di-scroll wheel t\u0161eo mohuta woo o se nago t\u0161ona."
 }

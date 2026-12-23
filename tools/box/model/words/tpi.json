@@ -108,6 +108,7 @@
   "Box_SetUp_NoAnswer": "PadForge i no bekim. Lodim gen dispela pes.",
   "Box_SetUp_Joining_Format": "PadForge i wok long konek long {0}. Putim dispela fon long {0}, na bihain opim dispela adres.",
   "Box_SetUp_ComesBack_Format": "Sapos PadForge i no inap konek long {0}, dispela netwok bai i kam bek, na dispela pes bai i tok bilong wanem.",
+  "Box_SetUp_NoCode": "Kod bilong go insait bai i no kamap hia inap yu ofim na onim gen masin we PadForge i ran long en, na opim gen dispela pes.",
   "Box_FirstVisit_Lead": "Pes bilong PadForge i op tasol wantaim dispela kod, na adres aninit i gat kod.",
   "Box_FirstVisit_Open": "Opim pes",
   "Box_FirstVisit_Keep": "Kod i stap hia inap em i opim pes bilong PadForge namba wan taim. Holim adres bilong opim pes long narapela masin.",
@@ -136,6 +137,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Larim {0} i konek long dispela masin?",
   "Box_KeysHeld_Xbox": "Virtual kontrola bilong Xbox i pasim ol ki, tekst na input bilong maus, na ol i no kamap long kompiuta. Makim PlayStation o Nintendo kontrola bilong salim ol.",
   "Box_KeysHeld_NoRoom": "Ol virtual kontrola i no larim spes bilong ol ki, tekst na input bilong maus. Makim narapela preset o ofim wanpela virtual kontrola bilong salim ol.",
+  "Box_KeyboardLayout": "Leaut bilong kibod",
+  "Box_KeyboardLayout_Desc": "Makim leaut we kompiuta i konek i yusim, bai ol ki yu mapim na tekst bilong ol makro i kamap stret.",
   "Box_Layout": "Leaut",
   "Box_Layout_Alone": "Interface bilong gempet tasol",
   "Box_Layout_Four": "Fopela interface, olsem kontrola bilong stoa",
@@ -145,8 +148,5 @@
   "Workshop_ErrorBody": "I no inap kisim Steam. Lukim konekson bilong yu. Ol profail yu kisim pinis i wok yet: ol i stap long dispela masin.",
   "Workshop_LegacyBody": "Steam i no gat fail bilong daunlodim bilong dispela config.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge i taipim olgeta ki long wanpela virtual kibod, we kompiuta i lukim olsem model yu makim hia. Default em i kibod nating. Tebol bilong mapin i haitim ol ki model i no inap salim.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge i muvim pointa long wanpela virtual maus, we kompiuta i lukim olsem model yu makim hia. Default em i maus nating. Tebol bilong mapin i haitim ol baten na wil model i no gat.",
-  "Box_SetUp_NoCode": "Kod bilong go insait bai i no kamap hia inap yu ofim na onim gen masin we PadForge i ran long en, na opim gen dispela pes.",
-  "Box_KeyboardLayout": "Leaut bilong kibod",
-  "Box_KeyboardLayout_Desc": "Makim leaut we kompiuta i konek i yusim, bai ol ki yu mapim na tekst bilong ol makro i kamap stret."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge i muvim pointa long wanpela virtual maus, we kompiuta i lukim olsem model yu makim hia. Default em i maus nating. Tebol bilong mapin i haitim ol baten na wil model i no gat."
 }

@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge tidak menjawab. Muat ulang halaman ini.",
   "Box_SetUp_Joining_Format": "PadForge sedang menyambung ke {0}. Sambungkan ponsel ini ke {0}, lalu buka alamat ini.",
   "Box_SetUp_ComesBack_Format": "Jika PadForge tidak dapat tersambung ke {0}, jaringan ini akan muncul kembali, dan halaman ini menjelaskan penyebabnya.",
+  "Box_SetUp_NoCode": "Kode akses tidak akan muncul di sini sampai Anda mematikan lalu menyalakan lagi perangkat yang menjalankan PadForge, kemudian membuka halaman ini lagi.",
   "Box_FirstVisit_Lead": "Halaman PadForge hanya terbuka dengan kode ini, dan alamat di bawah sudah menyertakannya.",
   "Box_FirstVisit_Open": "Buka halaman",
   "Box_FirstVisit_Keep": "Kode ini ditampilkan di sini sampai pertama kali dipakai untuk membuka halaman PadForge. Simpan alamatnya untuk membuka halaman itu di perangkat lain.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Izinkan {0} tersambung ke perangkat ini?",
   "Box_KeysHeld_Xbox": "Kontroler virtual Xbox membuat tombol, teks, dan input mouse tidak sampai ke komputer. Pilih tipe kontroler PlayStation atau Nintendo untuk mengirimnya.",
   "Box_KeysHeld_NoRoom": "Kontroler virtual tidak menyisakan ruang untuk tombol, teks, dan input mouse. Pilih preset lain atau matikan satu kontroler virtual untuk mengirimnya.",
+  "Box_KeyboardLayout": "Tata letak keyboard",
+  "Box_KeyboardLayout_Desc": "Pilih tata letak yang digunakan komputer yang tersambung, agar tombol yang dipetakan dan teks makro keluar dengan benar.",
   "Box_Layout": "Tata letak",
   "Box_Layout_Alone": "Antarmuka gamepad saja",
   "Box_Layout_Four": "Empat antarmuka, seperti kontroler di toko",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Tidak dapat menjangkau Steam. Periksa koneksi Anda. Profil yang sudah Anda impor tetap berfungsi: profil itu tersimpan di perangkat ini.",
   "Workshop_LegacyBody": "Steam tidak menyediakan file untuk diunduh bagi konfigurasi ini.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge mengetik setiap tombol pada keyboard virtual, yang dilihat komputer sebagai model yang Anda pilih di sini. Default adalah keyboard biasa. Tabel pemetaan menyembunyikan tombol yang tidak dapat dikirim oleh model itu.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge menggerakkan kursor dengan mouse virtual, yang dilihat komputer sebagai model yang Anda pilih di sini. Default adalah mouse biasa. Tabel pemetaan menyembunyikan tombol dan roda yang tidak dimiliki model itu.",
-  "Box_SetUp_NoCode": "Kode akses tidak akan muncul di sini sampai Anda mematikan lalu menyalakan lagi perangkat yang menjalankan PadForge, kemudian membuka halaman ini lagi.",
-  "Box_KeyboardLayout": "Tata letak keyboard",
-  "Box_KeyboardLayout_Desc": "Pilih tata letak yang digunakan komputer yang tersambung, agar tombol yang dipetakan dan teks makro keluar dengan benar."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge menggerakkan kursor dengan mouse virtual, yang dilihat komputer sebagai model yang Anda pilih di sini. Default adalah mouse biasa. Tabel pemetaan menyembunyikan tombol dan roda yang tidak dimiliki model itu."
 }

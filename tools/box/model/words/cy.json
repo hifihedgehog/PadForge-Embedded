@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "Ni atebodd PadForge. Ail-lwythwch y dudalen hon.",
   "Box_SetUp_Joining_Format": "Mae PadForge yn ymuno \u00e2 rhwydwaith {0}. Cysylltwch y ff\u00f4n hwn \u00e2 rhwydwaith {0}, yna agorwch y cyfeiriad hwn.",
   "Box_SetUp_ComesBack_Format": "Os na all PadForge ymuno \u00e2 rhwydwaith {0}, bydd y rhwydwaith hwn yn dod yn \u00f4l, a bydd y dudalen hon yn dweud pam.",
+  "Box_SetUp_NoCode": "Ni fydd y cod mynediad yn ymddangos yma nes i chi ddiffodd y ddyfais y mae PadForge yn rhedeg arni a'i throi ymlaen eto, yna agor y dudalen hon eto.",
   "Box_FirstVisit_Lead": "Dim ond gyda'r cod hwn y mae tudalen PadForge yn agor, ac mae'r cyfeiriad isod yn ei gynnwys.",
   "Box_FirstVisit_Open": "Agor y Dudalen",
   "Box_FirstVisit_Keep": "Mae'r cod yn ymddangos yma nes iddo agor tudalen PadForge am y tro cyntaf. Cadwch y cyfeiriad i agor y dudalen ar ddyfais arall.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Gadael i {0} gysylltu \u00e2'r ddyfais hon?",
   "Box_KeysHeld_Xbox": "Mae rheolydd Xbox rhithwir yn atal bysellau, testun a mewnbwn llygoden rhag cyrraedd y cyfrifiadur. Dewiswch fath rheolydd PlayStation neu Nintendo i'w hanfon.",
   "Box_KeysHeld_NoRoom": "Nid yw'r rheolyddion rhithwir yn gadael lle i fysellau, testun a mewnbwn llygoden. Dewiswch ragosodiad parod arall neu trowch reolydd rhithwir i ffwrdd i'w hanfon.",
+  "Box_KeyboardLayout": "Cynllun Bysellfwrdd",
+  "Box_KeyboardLayout_Desc": "Dewiswch y cynllun mae'r cyfrifiadur cysylltiedig yn ei ddefnyddio, fel bod bysellau wedi'u mapio a thestun macros yn dod allan yn gywir.",
   "Box_Layout": "Cynllun",
   "Box_Layout_Alone": "Rhyngwyneb gamepad yn unig",
   "Box_Layout_Four": "Pedwar rhyngwyneb, fel rheolydd o siop",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Methu cyrraedd Steam. Gwiriwch eich cysylltiad. Mae proffiliau rydych eisoes wedi'u mewnforio yn dal i weithio: maen nhw'n byw ar y ddyfais hon.",
   "Workshop_LegacyBody": "Nid yw Steam yn rhestru unrhyw ffeil i'w lawrlwytho ar gyfer y ffurfweddiad hwn.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "Mae PadForge yn teipio pob bysell ar fysellfwrdd rhithwir, y mae'r cyfrifiadur yn ei weld fel y model rydych chi'n ei ddewis yma. Bysellfwrdd cyffredin yw Rhagosodedig. Mae'r tabl mapio yn cuddio'r bysellau na all y model eu hanfon.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "Mae PadForge yn symud y pwyntydd gyda llygoden rithwir, y mae'r cyfrifiadur yn ei gweld fel y model rydych chi'n ei ddewis yma. Llygoden gyffredin yw Rhagosodedig. Mae'r tabl mapio yn cuddio'r botymau a'r olwynion nad oes gan y model.",
-  "Box_SetUp_NoCode": "Ni fydd y cod mynediad yn ymddangos yma nes i chi ddiffodd y ddyfais y mae PadForge yn rhedeg arni a'i throi ymlaen eto, yna agor y dudalen hon eto.",
-  "Box_KeyboardLayout": "Cynllun Bysellfwrdd",
-  "Box_KeyboardLayout_Desc": "Dewiswch y cynllun mae'r cyfrifiadur cysylltiedig yn ei ddefnyddio, fel bod bysellau wedi'u mapio a thestun macros yn dod allan yn gywir."
+  "Pad_Kbm_Device_Mouse_Tooltip": "Mae PadForge yn symud y pwyntydd gyda llygoden rithwir, y mae'r cyfrifiadur yn ei gweld fel y model rydych chi'n ei ddewis yma. Llygoden gyffredin yw Rhagosodedig. Mae'r tabl mapio yn cuddio'r botymau a'r olwynion nad oes gan y model."
 }

@@ -112,6 +112,7 @@
   "Box_SetUp_NoAnswer": "I-PadForge ayiphendulanga. Layisha kabusha leli khasi.",
   "Box_SetUp_Joining_Format": "I-PadForge ixhuma ku-{0}. Xhuma le foni ku-{0}, bese uvula leli kheli.",
   "Box_SetUp_ComesBack_Format": "Uma i-PadForge ingakwazi ukuxhuma ku-{0}, le nethiwekhi izobuya, futhi leli khasi lizosho ukuthi kungani.",
+  "Box_SetUp_NoCode": "Ikhodi yokungena ngeke ivele lapha uze ucishe bese uvula futhi idivayisi i-PadForge esebenza kuyo, bese uvula leli khasi futhi.",
   "Box_FirstVisit_Lead": "Ikhasi le-PadForge livuleka kuphela ngale khodi, futhi ikheli elingezansi liyayifaka.",
   "Box_FirstVisit_Open": "Vula ikhasi",
   "Box_FirstVisit_Keep": "Ikhodi ivela lapha kuze kube yilapho ivula ikhasi le-PadForge okokuqala. Gcina ikheli ukuze uvule ikhasi kwenye idivayisi.",
@@ -140,6 +141,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Vumela {0} ukuthi ixhume kule divayisi?",
   "Box_KeysHeld_Xbox": "Isilawuli esibonakalayo se-Xbox sivimba okhiye, umbhalo nokufakwayo kwegundane ukuthi kufinyelele kukhompyutha. Khetha uhlobo lwesilawuli lwe-PlayStation noma lwe-Nintendo ukuze ukuthumele.",
   "Box_KeysHeld_NoRoom": "Izilawuli ezibonakalayo azishiyi ndawo yokhiye, umbhalo nokufakwayo kwegundane. Khetha okunye okusethwe ngaphambili noma uvale isilawuli esibonakalayo esisodwa ukuze ukuthumele.",
+  "Box_KeyboardLayout": "Isakhiwo sekhibhodi",
+  "Box_KeyboardLayout_Desc": "Khetha isakhiwo esisetshenziswa ikhompyutha exhunyiwe, ukuze okhiye abamephiwe nombhalo wama-macro kuphume kahle.",
   "Box_Layout": "Isakhiwo",
   "Box_Layout_Alone": "I-interface ye-gamepad kuphela",
   "Box_Layout_Four": "Ama-interface amane, njengephedi yasesitolo",
@@ -149,8 +152,5 @@
   "Workshop_ErrorBody": "Akukwazekanga ukufinyelela ku-Steam. Hlola ukuxhumana kwakho. Amaphrofayela osuwangenisile ayaqhubeka esebenza: agcinwe kule divayisi.",
   "Workshop_LegacyBody": "I-Steam ayibonisi fayela lokulanda lalezi zilungiselelo.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "I-PadForge ithayipha ukhiye ngamunye ekhibhodini ebonakalayo, ikhompyutha eyibona njengemodeli oyikhetha lapha. Okuzenzakalelayo yikhibhodi evamile. Ithebula lokumepha lifihla okhiye imodeli engakwazi ukubathumela.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "I-PadForge ihambisa ikhesa ngegundane elibonakalayo, ikhompyutha elibona njengemodeli oyikhetha lapha. Okuzenzakalelayo yigundane elivamile. Ithebula lokumepha lifihla izinkinobho namasondo okungekho kule modeli.",
-  "Box_SetUp_NoCode": "Ikhodi yokungena ngeke ivele lapha uze ucishe bese uvula futhi idivayisi i-PadForge esebenza kuyo, bese uvula leli khasi futhi.",
-  "Box_KeyboardLayout": "Isakhiwo sekhibhodi",
-  "Box_KeyboardLayout_Desc": "Khetha isakhiwo esisetshenziswa ikhompyutha exhunyiwe, ukuze okhiye abamephiwe nombhalo wama-macro kuphume kahle."
+  "Pad_Kbm_Device_Mouse_Tooltip": "I-PadForge ihambisa ikhesa ngegundane elibonakalayo, ikhompyutha elibona njengemodeli oyikhetha lapha. Okuzenzakalelayo yigundane elivamile. Ithebula lokumepha lifihla izinkinobho namasondo okungekho kule modeli."
 }

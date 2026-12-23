@@ -81,6 +81,7 @@
   "Box_SetUp_NoAnswer": "PadForge teyaddamu. Ddamu otikke olupapula luno.",
   "Box_SetUp_Joining_Format": "PadForge yeeyunga ku {0}. Yunga essimu eno ku {0}, olwo oggulewo endagiriro eno.",
   "Box_SetUp_ComesBack_Format": "PadForge bw'etasobola kweyunga ku {0}, omutimbagano guno gukomawo, era olupapula luno lulaga ensonga.",
+  "Box_SetUp_NoCode": "Koodi ey'okuyingira tejja kulabikira wano okutuusa lw'onoggyako ekyuma PadForge kw'ekolera n'oddamu okukissaako, n'oggulawo olupapula luno nate.",
   "Box_FirstVisit_Lead": "Olupapula lwa PadForge luggulwa na koodi eno yokka, era endagiriro eri wansi erimu koodi eyo.",
   "Box_FirstVisit_Open": "Ggulawo olupapula",
   "Box_FirstVisit_Keep": "Koodi erabikira wano okutuusa lw'esooka okuggulawo olupapula lwa PadForge. Kuuma endagiriro osobole okuggulawo olupapula olwo ku kyuma ekirala.",
@@ -109,14 +110,13 @@
   "Box_Bluetooth_ConnectAsk_Format": "Okkiriza {0} okuyungibwa ku kyuma kino?",
   "Box_KeysHeld_Xbox": "Virtual controller ya Xbox eremesa kiizi, ebiwandiiko n'ebikolwa bya mawusu okutuuka ku kompyuta. Londa ekika kya controller ekya PlayStation oba Nintendo okubisindika.",
   "Box_KeysHeld_NoRoom": "Virtual controller tezireka kifo kya kiizi, ebiwandiiko n'ebikolwa bya mawusu. Londa preset endala oba oggyeko virtual controller emu okubisindika.",
+  "Box_KeyboardLayout": "Enteekateeka ya Kiibodi",
+  "Box_KeyboardLayout_Desc": "Londa enteekateeka kompyuta eyungiddwa gy'ekozesa, kiizi eziteekeddwako n'ebiwandiiko bya macro bisobole okuvaayo obulungi.",
   "Box_Layout": "Enteekateeka",
   "Box_Layout_Alone": "Interface ya gamepad yokka",
   "Box_Layout_Four": "Interface nnya, nga controller eguliddwa mu dduuka",
   "Devices_WiiAimCalibrated": "Kitereezeddwa ku ssirini emu.",
   "Workshop_ErrorBody": "Tetusobodde kutuuka ku Steam. Kebera okuyunga kwo. Profile z'omaze okuyingiza zikyakola: ziri ku kyuma kino.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge enyiga buli kiizi ku kiibodi ya virtual, kompyuta gy'eraba nga model gy'olonze wano. Default ye kiibodi eya bulijjo. Table ya mappings ekweka kiizi model eyo z'etasobola kusindika.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge etambuza akasonga ne maawusi ya virtual, kompyuta gy'eraba nga model gy'olonze wano. Default ye maawusi eya bulijjo. Table ya mappings ekweka amapeesa ne nnamuziga model eyo by'etalina.",
-  "Box_SetUp_NoCode": "Koodi ey'okuyingira tejja kulabikira wano okutuusa lw'onoggyako ekyuma PadForge kw'ekolera n'oddamu okukissaako, n'oggulawo olupapula luno nate.",
-  "Box_KeyboardLayout": "Enteekateeka ya Kiibodi",
-  "Box_KeyboardLayout_Desc": "Londa enteekateeka kompyuta eyungiddwa gy'ekozesa, kiizi eziteekeddwako n'ebiwandiiko bya macro bisobole okuvaayo obulungi."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge etambuza akasonga ne maawusi ya virtual, kompyuta gy'eraba nga model gy'olonze wano. Default ye maawusi eya bulijjo. Table ya mappings ekweka amapeesa ne nnamuziga model eyo by'etalina."
 }

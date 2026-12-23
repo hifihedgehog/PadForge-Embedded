@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge pa reponn. Rechaje paj sa a.",
   "Box_SetUp_Joining_Format": "PadForge ap konekte sou {0}. Konekte telef\u00f2n sa a sou {0}, apre sa louvri adr\u00e8s sa a.",
   "Box_SetUp_ComesBack_Format": "Si PadForge pa ka konekte sou {0}, rezo akty\u00e8l la ap tounen, epi paj sa a ap di poukisa.",
+  "Box_SetUp_NoCode": "K\u00f2d aks\u00e8 a p ap par\u00e8t isit la toutotan ou pa etenn epi limen ank\u00f2 apar\u00e8y kote PadForge ap mache a, epi louvri paj sa a ank\u00f2.",
   "Box_FirstVisit_Lead": "Paj PadForge la louvri s\u00e8lman ak k\u00f2d sa a, epi adr\u00e8s ki anba a gen k\u00f2d la ladan l.",
   "Box_FirstVisit_Open": "Louvri paj la",
   "Box_FirstVisit_Keep": "K\u00f2d la par\u00e8t isit la jiskaske li louvri paj PadForge la pou premye fwa. Kenbe adr\u00e8s la pou louvri paj la sou yon l\u00f2t apar\u00e8y.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Kite {0} konekte ak apar\u00e8y sa a?",
   "Box_KeysHeld_Xbox": "Yon kontwol\u00e8 vity\u00e8l Xbox anpeche touch, t\u00e8ks ak antre sourit rive nan \u00f2dinat\u00e8 a. Chwazi yon kalite kontwol\u00e8 PlayStation oswa Nintendo pou voye yo.",
   "Box_KeysHeld_NoRoom": "Kontwol\u00e8 vity\u00e8l yo pa kite plas pou touch, t\u00e8ks ak antre sourit. Chwazi yon l\u00f2t prereglaj oswa dezaktive yon kontwol\u00e8 vity\u00e8l pou voye yo.",
+  "Box_KeyboardLayout": "Dispozisyon klavye",
+  "Box_KeyboardLayout_Desc": "Chwazi dispozisyon \u00f2dinat\u00e8 ki konekte a itilize a, pou touch ki asiyen yo ak t\u00e8ks makwo yo soti k\u00f2r\u00e8kteman.",
   "Box_Layout": "Dispozisyon",
   "Box_Layout_Alone": "Ent\u00e8fas kontwol\u00e8 a s\u00e8lman",
   "Box_Layout_Four": "Kat ent\u00e8fas, tankou yon kontwol\u00e8 nan magazen",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Pa t kapab rive jwenn Steam. Tcheke koneksyon ou. Pwofil ou deja enp\u00f2te yo ap kontinye mache: yo sou apar\u00e8y sa a.",
   "Workshop_LegacyBody": "Steam pa bay okenn fichye pou telechaje pou konfigirasyon sa a.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge tape chak touch sou yon klavye vity\u00e8l \u00f2dinat\u00e8 a w\u00e8 tankou mod\u00e8l ou chwazi isit la. Opsyon Pa defo a se yon klavye \u00f2din\u00e8. Tablo asiyasyon an kache touch mod\u00e8l la pa ka voye yo.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge deplase kis\u00e8 a av\u00e8k yon sourit vity\u00e8l \u00f2dinat\u00e8 a w\u00e8 tankou mod\u00e8l ou chwazi isit la. Opsyon Pa defo a se yon sourit \u00f2din\u00e8. Tablo asiyasyon an kache bouton ak wou mod\u00e8l la pa genyen yo.",
-  "Box_SetUp_NoCode": "K\u00f2d aks\u00e8 a p ap par\u00e8t isit la toutotan ou pa etenn epi limen ank\u00f2 apar\u00e8y kote PadForge ap mache a, epi louvri paj sa a ank\u00f2.",
-  "Box_KeyboardLayout": "Dispozisyon klavye",
-  "Box_KeyboardLayout_Desc": "Chwazi dispozisyon \u00f2dinat\u00e8 ki konekte a itilize a, pou touch ki asiyen yo ak t\u00e8ks makwo yo soti k\u00f2r\u00e8kteman."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge deplase kis\u00e8 a av\u00e8k yon sourit vity\u00e8l \u00f2dinat\u00e8 a w\u00e8 tankou mod\u00e8l ou chwazi isit la. Opsyon Pa defo a se yon sourit \u00f2din\u00e8. Tablo asiyasyon an kache bouton ak wou mod\u00e8l la pa genyen yo."
 }

@@ -116,6 +116,7 @@
   "Box_SetUp_NoAnswer": "Waray tumubag an PadForge. I-reload ini nga pahina.",
   "Box_SetUp_Joining_Format": "Nagkokonek an PadForge ha {0}. Ikonek ini nga telepono ha {0}, katapos buksi ini nga adres.",
   "Box_SetUp_ComesBack_Format": "Kun diri makakonek an PadForge ha {0}, mabalik ini nga network, ngan ipapakita hini nga pahina an rason.",
+  "Box_SetUp_NoCode": "Diri makikita dinhi an code han pagsulod tubtob nga i-off mo ngan i-on utro an device nga nagpapadalagan han PadForge, ngan buksan utro ini nga pahina.",
   "Box_FirstVisit_Lead": "Nabubuksan la an pahina han PadForge gamit ini nga code, ngan upod ini ha adres ha ubos.",
   "Box_FirstVisit_Open": "Buksi an pahina",
   "Box_FirstVisit_Keep": "Makikita dinhi an code tubtob han siyahan nga pagbukas hini han pahina han PadForge. Tipigi an adres para mabuksan an pahina ha iba nga device.",
@@ -144,6 +145,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Tugotan an {0} nga magkonek hini nga device?",
   "Box_KeysHeld_Xbox": "Diri nakakaabot ha computer an mga key, teksto, ngan input han mouse tungod han Xbox nga virtual controller. Pilia an PlayStation o Nintendo nga klase han controller para maipadara ini.",
   "Box_KeysHeld_NoRoom": "Waray ginbibilin nga lugar an mga virtual nga controller para han mga key, teksto, ngan input han mouse. Pilia an iba nga preset o i-off an usa nga virtual controller para maipadara ini.",
+  "Box_KeyboardLayout": "Layout han keyboard",
+  "Box_KeyboardLayout_Desc": "Pilia an layout nga gingagamit han nakakonek nga computer, para husto an magawas nga mga key nga may mapping ngan teksto han macro.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Gamepad interface la",
   "Box_Layout_Four": "Upat nga interface, sugad han gamepad ha tindahan",
@@ -153,8 +156,5 @@
   "Workshop_ErrorBody": "Diri naabot an Steam. Kitaa an imo koneksyon. An mga profile nga imo na gin-import nagagana pa: aada hira hini nga device.",
   "Workshop_LegacyBody": "Waray file nga ma-download nga ginlilista han Steam para hini nga config.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "An PadForge nagtatype han kada key ha virtual nga keyboard, nga nakikita han computer komo an modelo nga imo ginpipili dinhi. An Default usa nga ordinaryo nga keyboard. Gintatago han mapping table an mga key nga diri mapadara han modelo.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "An PadForge nagpapalihok han pointer gamit an virtual nga mouse, nga nakikita han computer komo an modelo nga imo ginpipili dinhi. An Default usa nga ordinaryo nga mouse. Gintatago han mapping table an mga button ngan wheel nga waray ha modelo.",
-  "Box_SetUp_NoCode": "Diri makikita dinhi an code han pagsulod tubtob nga i-off mo ngan i-on utro an device nga nagpapadalagan han PadForge, ngan buksan utro ini nga pahina.",
-  "Box_KeyboardLayout": "Layout han keyboard",
-  "Box_KeyboardLayout_Desc": "Pilia an layout nga gingagamit han nakakonek nga computer, para husto an magawas nga mga key nga may mapping ngan teksto han macro."
+  "Pad_Kbm_Device_Mouse_Tooltip": "An PadForge nagpapalihok han pointer gamit an virtual nga mouse, nga nakikita han computer komo an modelo nga imo ginpipili dinhi. An Default usa nga ordinaryo nga mouse. Gintatago han mapping table an mga button ngan wheel nga waray ha modelo."
 }

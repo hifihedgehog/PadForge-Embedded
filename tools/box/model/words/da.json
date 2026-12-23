@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge svarede ikke. Genindl\u00e6s denne side.",
   "Box_SetUp_Joining_Format": "PadForge opretter forbindelse til {0}. Forbind denne telefon til {0}, og \u00e5bn derefter denne adresse.",
   "Box_SetUp_ComesBack_Format": "Hvis PadForge ikke kan oprette forbindelse til {0}, kommer det nuv\u00e6rende netv\u00e6rk tilbage, og denne side viser hvorfor.",
+  "Box_SetUp_NoCode": "Adgangskoden vises f\u00f8rst her, n\u00e5r du har slukket og t\u00e6ndt den enhed, PadForge k\u00f8rer p\u00e5, og \u00e5bnet denne side igen.",
   "Box_FirstVisit_Lead": "PadForges side kan kun \u00e5bnes med denne kode, og adressen nedenfor indeholder den.",
   "Box_FirstVisit_Open": "\u00c5bn siden",
   "Box_FirstVisit_Keep": "Koden vises her, indtil PadForges side er blevet \u00e5bnet med den for f\u00f8rste gang. Gem adressen for at kunne \u00e5bne siden p\u00e5 en anden enhed.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Tillad {0} at oprette forbindelse til denne enhed?",
   "Box_KeysHeld_Xbox": "En virtuel Xbox-controller holder taster, tekst og musinput v\u00e6k fra computeren. V\u00e6lg en PlayStation- eller Nintendo-controllertype for at sende dem.",
   "Box_KeysHeld_NoRoom": "De virtuelle controllere efterlader ikke plads til taster, tekst og musinput. V\u00e6lg en anden forudindstilling, eller sl\u00e5 en virtuel controller fra for at sende dem.",
+  "Box_KeyboardLayout": "Tastaturlayout",
+  "Box_KeyboardLayout_Desc": "V\u00e6lg det layout, som den tilsluttede computer bruger, s\u00e5 tildelte taster og makrotekst bliver rigtige.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Kun gamepad-gr\u00e6nseflade",
   "Box_Layout_Four": "Fire gr\u00e6nseflader, som hos en controller fra butikken",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Kunne ikke n\u00e5 Steam. Tjek din forbindelse. Profiler, du allerede har importeret, virker fortsat: de ligger p\u00e5 denne enhed.",
   "Workshop_LegacyBody": "Steam viser ingen fil at downloade til denne konfiguration.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge skriver hver tast p\u00e5 et virtuelt tastatur, som computeren ser som den model, du v\u00e6lger her. Standard er et almindeligt tastatur. Tildelingstabellen skjuler de taster, modellen ikke kan sende.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge flytter mark\u00f8ren med en virtuel mus, som computeren ser som den model, du v\u00e6lger her. Standard er en almindelig mus. Tildelingstabellen skjuler de knapper og hjul, modellen ikke har.",
-  "Box_SetUp_NoCode": "Adgangskoden vises f\u00f8rst her, n\u00e5r du har slukket og t\u00e6ndt den enhed, PadForge k\u00f8rer p\u00e5, og \u00e5bnet denne side igen.",
-  "Box_KeyboardLayout": "Tastaturlayout",
-  "Box_KeyboardLayout_Desc": "V\u00e6lg det layout, som den tilsluttede computer bruger, s\u00e5 tildelte taster og makrotekst bliver rigtige."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge flytter mark\u00f8ren med en virtuel mus, som computeren ser som den model, du v\u00e6lger her. Standard er en almindelig mus. Tildelingstabellen skjuler de knapper og hjul, modellen ikke har."
 }

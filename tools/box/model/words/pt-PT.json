@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "O PadForge n\u00e3o respondeu. Recarregue esta p\u00e1gina.",
   "Box_SetUp_Joining_Format": "O PadForge est\u00e1 a ligar-se a {0}. Ligue este telem\u00f3vel a {0} e depois abra este endere\u00e7o.",
   "Box_SetUp_ComesBack_Format": "Se o PadForge n\u00e3o conseguir ligar-se a {0}, a rede atual volta a aparecer e esta p\u00e1gina explica porqu\u00ea.",
+  "Box_SetUp_NoCode": "O c\u00f3digo de acesso s\u00f3 aparecer\u00e1 aqui depois de desligar e voltar a ligar o dispositivo em que o PadForge est\u00e1 em execu\u00e7\u00e3o e de abrir novamente esta p\u00e1gina.",
   "Box_FirstVisit_Lead": "A p\u00e1gina do PadForge s\u00f3 abre com este c\u00f3digo, e o endere\u00e7o abaixo inclui-o.",
   "Box_FirstVisit_Open": "Abrir p\u00e1gina",
   "Box_FirstVisit_Keep": "O c\u00f3digo aparece aqui at\u00e9 ser usado pela primeira vez para abrir a p\u00e1gina do PadForge. Guarde o endere\u00e7o para abrir a p\u00e1gina noutro dispositivo.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Permitir que {0} se ligue a este dispositivo?",
   "Box_KeysHeld_Xbox": "Um comando virtual Xbox impede que as teclas, o texto e a entrada do rato cheguem ao computador. Escolha um tipo de comando PlayStation ou Nintendo para os enviar.",
   "Box_KeysHeld_NoRoom": "Os comandos virtuais n\u00e3o deixam espa\u00e7o para teclas, texto e entrada do rato. Escolha outra predefini\u00e7\u00e3o ou desligue um comando virtual para os enviar.",
+  "Box_KeyboardLayout": "Disposi\u00e7\u00e3o do teclado",
+  "Box_KeyboardLayout_Desc": "Escolha a disposi\u00e7\u00e3o que o computador ligado usa, para que as teclas mapeadas e o texto das macros saiam corretos.",
   "Box_Layout": "Disposi\u00e7\u00e3o",
   "Box_Layout_Alone": "Apenas a interface de gamepad",
   "Box_Layout_Four": "Quatro interfaces, como um comando de loja",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "N\u00e3o foi poss\u00edvel contactar o Steam. Verifique a sua liga\u00e7\u00e3o. Os perfis que j\u00e1 importou continuam a funcionar: est\u00e3o guardados neste dispositivo.",
   "Workshop_LegacyBody": "O Steam n\u00e3o indica nenhum ficheiro para transferir desta configura\u00e7\u00e3o.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "O PadForge escreve cada tecla num teclado virtual, que o computador v\u00ea como o modelo escolhido aqui. A op\u00e7\u00e3o \u201cPredefinido\u201d \u00e9 um teclado comum. A tabela de mapeamento oculta as teclas que o modelo n\u00e3o consegue enviar.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "O PadForge move o ponteiro com um rato virtual, que o computador v\u00ea como o modelo escolhido aqui. A op\u00e7\u00e3o \u201cPredefinido\u201d \u00e9 um rato comum. A tabela de mapeamento oculta os bot\u00f5es e as rodas que o modelo n\u00e3o tem.",
-  "Box_SetUp_NoCode": "O c\u00f3digo de acesso s\u00f3 aparecer\u00e1 aqui depois de desligar e voltar a ligar o dispositivo em que o PadForge est\u00e1 em execu\u00e7\u00e3o e de abrir novamente esta p\u00e1gina.",
-  "Box_KeyboardLayout": "Disposi\u00e7\u00e3o do teclado",
-  "Box_KeyboardLayout_Desc": "Escolha a disposi\u00e7\u00e3o que o computador ligado usa, para que as teclas mapeadas e o texto das macros saiam corretos."
+  "Pad_Kbm_Device_Mouse_Tooltip": "O PadForge move o ponteiro com um rato virtual, que o computador v\u00ea como o modelo escolhido aqui. A op\u00e7\u00e3o \u201cPredefinido\u201d \u00e9 um rato comum. A tabela de mapeamento oculta os bot\u00f5es e as rodas que o modelo n\u00e3o tem."
 }

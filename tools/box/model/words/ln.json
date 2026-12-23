@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge eyanoli te. Fungola lisusu lokasa oyo.",
   "Box_SetUp_Joining_Format": "PadForge ezali kokangana na {0}. Kangisa telefone oyo na {0}, sima fungola adresse oyo.",
   "Box_SetUp_ComesBack_Format": "Soki PadForge ekoki kokangana na {0} te, r\u00e9seau oyo ekozonga, mpe lokasa oyo ekoloba ntina.",
+  "Box_SetUp_NoCode": "Code ya kokota ekomonana awa te kino okozimisa mpe okopelisa lisusu appareil oyo PadForge etambolaka na yango, mpe okofungola lokasa oyo lisusu.",
   "Box_FirstVisit_Lead": "Lokasa ya PadForge efungwamaka kaka na code oyo, mpe adresse oyo ezali na nse ezali na yango.",
   "Box_FirstVisit_Open": "Kofungola lokasa",
   "Box_FirstVisit_Keep": "Code emonanaka awa tii ntango ekofungola lokasa ya PadForge mbala ya liboso. Batela adresse mpo na kofungola lokasa yango na appareil mosusu.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Ondimi ete {0} ekangana na appareil oyo?",
   "Box_KeysHeld_Xbox": "Manette virtuelle Xbox epekisaka ba touche, makomi mpe ba mouvement ya souris ekoma na ordinateur. Pona type ya manette PlayStation to Nintendo mpo na kotinda yango.",
   "Box_KeysHeld_NoRoom": "Ba manette virtuelle etikaka esika te mpo na ba touche, makomi mpe ba mouvement ya souris. Pona pr\u00e9r\u00e9glage mosusu to zimisa manette virtuelle moko mpo na kotinda yango.",
+  "Box_KeyboardLayout": "Disposition ya Clavier",
+  "Box_KeyboardLayout_Desc": "Pona disposition oyo ordinateur oyo ekangani esalelaka, mpo ba touche oyo ezali na assignation mpe makomi ya ba macro ebima malamu.",
   "Box_Layout": "Disposition",
   "Box_Layout_Alone": "Interface ya gamepad kaka",
   "Box_Layout_Four": "Ba interface minei, lokola manette ya magasin",
@@ -153,8 +156,5 @@
   "Devices_WiiCalibrateTooltip": "Emonisaka ba cible minei moko na moko na \u00e9cran oyo. Uta esika ozali kosakana, tala na Wii Remote epai ya cible moko moko mpe fin\u00e1 B. Wii Remote esengeli ekangana na appareil oyo.",
   "Workshop_ErrorBody": "Ekokaki kokoma na Steam te. Tala connexion na yo. Ba profil oyo osili kokotisa ekobi kosala: ezali na appareil oyo.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ekomaka touche moko na moko na clavier virtuel, oyo ordinateur emonaka lokola mod\u00e8le oyo oponi awa. Par d\u00e9faut ezali clavier ya pamba. Tableau ya assignation elimwisaka ba touche oyo mod\u00e8le ekoki kotinda te.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge etambwisaka pointeur na souris virtuelle, oyo ordinateur emonaka lokola mod\u00e8le oyo oponi awa. Par d\u00e9faut ezali souris ya pamba. Tableau ya assignation elimwisaka ba bouton mpe ba molette oyo mod\u00e8le ezali na yango te.",
-  "Box_SetUp_NoCode": "Code ya kokota ekomonana awa te kino okozimisa mpe okopelisa lisusu appareil oyo PadForge etambolaka na yango, mpe okofungola lokasa oyo lisusu.",
-  "Box_KeyboardLayout": "Disposition ya Clavier",
-  "Box_KeyboardLayout_Desc": "Pona disposition oyo ordinateur oyo ekangani esalelaka, mpo ba touche oyo ezali na assignation mpe makomi ya ba macro ebima malamu."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge etambwisaka pointeur na souris virtuelle, oyo ordinateur emonaka lokola mod\u00e8le oyo oponi awa. Par d\u00e9faut ezali souris ya pamba. Tableau ya assignation elimwisaka ba bouton mpe ba molette oyo mod\u00e8le ezali na yango te."
 }

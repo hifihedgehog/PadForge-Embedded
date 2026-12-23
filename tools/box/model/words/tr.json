@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge yan\u0131t vermedi. Bu sayfay\u0131 yeniden y\u00fckleyin.",
   "Box_SetUp_Joining_Format": "PadForge {0} a\u011f\u0131na ba\u011flan\u0131yor. Bu telefonu {0} a\u011f\u0131na ba\u011flay\u0131n, ard\u0131ndan bu adresi a\u00e7\u0131n.",
   "Box_SetUp_ComesBack_Format": "PadForge {0} a\u011f\u0131na ba\u011flanamazsa \u015fu anki a\u011f geri gelir ve bu sayfa nedenini s\u00f6yler.",
+  "Box_SetUp_NoCode": "PadForge'un \u00e7al\u0131\u015ft\u0131\u011f\u0131 cihaz\u0131 kapat\u0131p yeniden a\u00e7madan ve bu sayfay\u0131 yeniden a\u00e7madan eri\u015fim kodu burada g\u00f6r\u00fcnmez.",
   "Box_FirstVisit_Lead": "PadForge'un sayfas\u0131 yaln\u0131zca bu kodla a\u00e7\u0131l\u0131r ve a\u015fa\u011f\u0131daki adres bu kodu i\u00e7erir.",
   "Box_FirstVisit_Open": "Sayfay\u0131 a\u00e7",
   "Box_FirstVisit_Keep": "Kod, PadForge'un sayfas\u0131 onunla ilk kez a\u00e7\u0131lana kadar burada g\u00f6r\u00fcn\u00fcr. Sayfay\u0131 ba\u015fka bir cihazda a\u00e7mak i\u00e7in adresi saklay\u0131n.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "{0} bu cihaza ba\u011flans\u0131n m\u0131?",
   "Box_KeysHeld_Xbox": "Xbox sanal denetleyicisi tu\u015flar\u0131n, metnin ve fare giri\u015finin bilgisayara ula\u015fmas\u0131n\u0131 engeller. Bunlar\u0131 g\u00f6ndermek i\u00e7in bir PlayStation veya Nintendo denetleyici t\u00fcr\u00fc se\u00e7in.",
   "Box_KeysHeld_NoRoom": "Sanal kontrolc\u00fcler tu\u015flara, metne ve fare giri\u015fine yer b\u0131rakm\u0131yor. Bunlar\u0131 g\u00f6ndermek i\u00e7in ba\u015fka bir \u00f6n ayar se\u00e7in veya bir sanal kontrolc\u00fcy\u00fc kapat\u0131n.",
+  "Box_KeyboardLayout": "Klavye d\u00fczeni",
+  "Box_KeyboardLayout_Desc": "E\u015flenen tu\u015flar ve makro metni do\u011fru \u00e7\u0131ks\u0131n diye ba\u011fl\u0131 bilgisayar\u0131n kulland\u0131\u011f\u0131 d\u00fczeni se\u00e7in.",
   "Box_Layout": "D\u00fczen",
   "Box_Layout_Alone": "Yaln\u0131zca oyun kumandas\u0131 aray\u00fcz\u00fc",
   "Box_Layout_Four": "D\u00f6rt aray\u00fcz, ma\u011fazada sat\u0131lan kontrolc\u00fcdeki gibi",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Steam'e ula\u015f\u0131lamad\u0131. Ba\u011flant\u0131n\u0131z\u0131 denetleyin. Daha \u00f6nce i\u00e7e aktard\u0131\u011f\u0131n\u0131z profiller \u00e7al\u0131\u015fmaya devam eder: bu cihazda saklan\u0131rlar.",
   "Workshop_LegacyBody": "Steam bu yap\u0131land\u0131rma i\u00e7in indirilecek bir dosya listelemiyor.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge her tu\u015fu, bilgisayar\u0131n burada se\u00e7ti\u011finiz model olarak g\u00f6rd\u00fc\u011f\u00fc sanal bir klavyeden yazar. Varsay\u0131lan, s\u0131radan bir klavyedir. E\u015fleme tablosu, modelin g\u00f6nderemedi\u011fi tu\u015flar\u0131 gizler.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge imleci, bilgisayar\u0131n burada se\u00e7ti\u011finiz model olarak g\u00f6rd\u00fc\u011f\u00fc sanal bir fareyle hareket ettirir. Varsay\u0131lan, s\u0131radan bir faredir. E\u015fleme tablosu, modelde olmayan d\u00fc\u011fmeleri ve tekerlekleri gizler.",
-  "Box_SetUp_NoCode": "PadForge'un \u00e7al\u0131\u015ft\u0131\u011f\u0131 cihaz\u0131 kapat\u0131p yeniden a\u00e7madan ve bu sayfay\u0131 yeniden a\u00e7madan eri\u015fim kodu burada g\u00f6r\u00fcnmez.",
-  "Box_KeyboardLayout": "Klavye d\u00fczeni",
-  "Box_KeyboardLayout_Desc": "E\u015flenen tu\u015flar ve makro metni do\u011fru \u00e7\u0131ks\u0131n diye ba\u011fl\u0131 bilgisayar\u0131n kulland\u0131\u011f\u0131 d\u00fczeni se\u00e7in."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge imleci, bilgisayar\u0131n burada se\u00e7ti\u011finiz model olarak g\u00f6rd\u00fc\u011f\u00fc sanal bir fareyle hareket ettirir. Varsay\u0131lan, s\u0131radan bir faredir. E\u015fleme tablosu, modelde olmayan d\u00fc\u011fmeleri ve tekerlekleri gizler."
 }

@@ -86,6 +86,7 @@
   "Box_SetUp_NoAnswer": "K\u0101ore a PadForge i whakautu. Utaina an\u014d t\u0113nei wh\u0101rangi.",
   "Box_SetUp_Joining_Format": "E t\u016bhono ana a PadForge ki {0}. Honoa t\u0113nei waea ki {0}, k\u0101tahi ka huaki i t\u0113nei w\u0101hitau.",
   "Box_SetUp_ComesBack_Format": "Ki te kore e taea e PadForge te t\u016bhono ki {0}, ka hoki mai t\u0113nei whatunga, \u0101, ka whakaatu t\u0113nei wh\u0101rangi i te take.",
+  "Box_SetUp_NoCode": "K\u0101ore te waehere uru e kitea i konei kia whakawetongia, kia whakak\u0101ngia an\u014d r\u0101 an\u014d te p\u016brere e rere ana a PadForge i runga, \u0101, kia huakina an\u014d t\u0113nei wh\u0101rangi.",
   "Box_FirstVisit_Lead": "Ka huaki te wh\u0101rangi o PadForge m\u0101 t\u0113nei waehere anake, \u0101, kei roto te waehere i te w\u0101hitau i raro nei.",
   "Box_FirstVisit_Open": "Huakina te wh\u0101rangi",
   "Box_FirstVisit_Keep": "Ka kitea te waehere i konei kia huakina r\u0101 an\u014d e ia te wh\u0101rangi o PadForge m\u014d te w\u0101 tuatahi. Puritia te w\u0101hitau hei huaki i te wh\u0101rangi i t\u0113tahi atu p\u016brere.",
@@ -114,13 +115,12 @@
   "Box_Bluetooth_ConnectAsk_Format": "Whakaaetia a {0} kia t\u016bhono ki t\u0113nei p\u016brere?",
   "Box_KeysHeld_Xbox": "Ka \u0101rai te controller mariko Xbox i ng\u0101 k\u012b, te kuputuhi me te t\u0101uru kiore kia kore e tae ki te rorohiko. K\u014dwhiria t\u0113tahi momo controller PlayStation, Nintendo r\u0101nei hei tuku i \u0113r\u0101.",
   "Box_KeysHeld_NoRoom": "K\u0101ore ng\u0101 controller mariko e waiho w\u0101hi m\u014d ng\u0101 k\u012b, te kuputuhi me te t\u0101uru kiore. K\u014dwhiria t\u0113tahi atu tautuhinga, whakawetongia r\u0101nei t\u0113tahi controller mariko hei tuku i \u0113r\u0101.",
+  "Box_KeyboardLayout": "Whakatakotoranga papap\u0101tuhi",
+  "Box_KeyboardLayout_Desc": "K\u014dwhiria te whakatakotoranga e whakamahia ana e te rorohiko kua t\u016bhono, kia tika ai te putanga o ng\u0101 k\u012b kua maheretia me te kuputuhi m\u0101koro.",
   "Box_Layout": "Whakatakotoranga",
   "Box_Layout_Alone": "Atanga gamepad anake",
   "Box_Layout_Four": "E wh\u0101 ng\u0101 atanga, p\u0113r\u0101 i te controller n\u014d te toa",
   "Workshop_ErrorBody": "K\u0101ore i taea te toro atu ki Steam. Tirohia t\u014d hononga. Ka mahi tonu ng\u0101 k\u014dtaha kua kawemaitia k\u0113 e koe: kei t\u0113nei p\u016brere r\u0101tou.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "Ka patopato a PadForge i ia p\u0101tuhi ki t\u0113tahi papap\u0101tuhi mariko, e kitea ana e te rorohiko p\u0113r\u0101 i te tauira ka k\u014dwhiria e koe i konei. He papap\u0101tuhi noa a Taunoa. Ka huna e te ripanga mapping ng\u0101 p\u0101tuhi k\u0101ore e taea e te tauira te tuku.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "Ka neke a PadForge i te pehu m\u0101 t\u0113tahi kiore mariko, e kitea ana e te rorohiko p\u0113r\u0101 i te tauira ka k\u014dwhiria e koe i konei. He kiore noa a Taunoa. Ka huna e te ripanga mapping ng\u0101 p\u0101tene me ng\u0101 w\u012bra k\u0101ore i te tauira.",
-  "Box_SetUp_NoCode": "K\u0101ore te waehere uru e kitea i konei kia whakawetongia, kia whakak\u0101ngia an\u014d r\u0101 an\u014d te p\u016brere e rere ana a PadForge i runga, \u0101, kia huakina an\u014d t\u0113nei wh\u0101rangi.",
-  "Box_KeyboardLayout": "Whakatakotoranga papap\u0101tuhi",
-  "Box_KeyboardLayout_Desc": "K\u014dwhiria te whakatakotoranga e whakamahia ana e te rorohiko kua t\u016bhono, kia tika ai te putanga o ng\u0101 k\u012b kua maheretia me te kuputuhi m\u0101koro."
+  "Pad_Kbm_Device_Mouse_Tooltip": "Ka neke a PadForge i te pehu m\u0101 t\u0113tahi kiore mariko, e kitea ana e te rorohiko p\u0113r\u0101 i te tauira ka k\u014dwhiria e koe i konei. He kiore noa a Taunoa. Ka huna e te ripanga mapping ng\u0101 p\u0101tene me ng\u0101 w\u012bra k\u0101ore i te tauira."
 }

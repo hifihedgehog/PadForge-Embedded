@@ -110,6 +110,7 @@
   "Box_SetUp_NoAnswer": "PadForge jawaab nai dees. Ii page ke fir se load karo.",
   "Box_SetUp_Joining_Format": "PadForge abhi {0} se connect hoe rahaa hai. Ii phone ke {0} se connect karo, fir ii address kholo.",
   "Box_SetUp_ComesBack_Format": "Agar {0} se PadForge connect nai hoe sake, to ii network wapas aai, aur ii page bataai ki kaahe.",
+  "Box_SetUp_NoCode": "Access code yahan tab tak nai dikhi jab tak aap PadForge chale waala device ke Off aur fir se On nai karo, aur ii page fir se nai kholo.",
   "Box_FirstVisit_Lead": "PadForge ke page khaali ii code se khule hai, aur niche wala address me ii code hai.",
   "Box_FirstVisit_Open": "Page kholo",
   "Box_FirstVisit_Keep": "Jab tak ii code pahila baar PadForge ke page nai khole, tab tak ii yahan dikhe hai. Dusra device pe page khole ke liye address apan paas rakho.",
@@ -138,6 +139,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "{0} ke ii device se connect hoe do?",
   "Box_KeysHeld_Xbox": "Xbox virtual controller key, text aur mouse input ke computer tak nai pahunche de hai. Uu sab bheje ke liye PlayStation ya Nintendo controller type chuno.",
   "Box_KeysHeld_NoRoom": "Virtual controller key, text aur mouse input ke liye jagha nai chhore hai. Uu sab bheje ke liye dusra preset chuno ya ek virtual controller Off karo.",
+  "Box_KeyboardLayout": "Keyboard Layout",
+  "Box_KeyboardLayout_Desc": "Uu layout chuno jon connected computer use kare hai, taaki mapping wala key aur macro ke text thik se aawe.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Khaali gamepad interface",
   "Box_Layout_Four": "Chaar interface, jaise dukaan wala controller me hai",
@@ -147,8 +150,5 @@
   "Workshop_ErrorBody": "Steam tak nahi pahunch sakaa. Apan connection check karo. Jon profile tum pahile se import karis uu kaam kare hai: uu ii device pe hai.",
   "Workshop_LegacyBody": "Steam ii config ke liye koi download file nahi dikhaawe hai.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge har key ek virtual keyboard pe type kare hai, jon ke computer uu model jaisa dekhe hai jon aap yahan chuno. Default ek normal keyboard hai. Mapping table uu key chhupaawe hai jon model nai bheje sake.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge pointer ke ek virtual mouse se chalaawe hai, jon ke computer uu model jaisa dekhe hai jon aap yahan chuno. Default ek normal mouse hai. Mapping table uu button aur wheel chhupaawe hai jon model me nai hai.",
-  "Box_SetUp_NoCode": "Access code yahan tab tak nai dikhi jab tak aap PadForge chale waala device ke Off aur fir se On nai karo, aur ii page fir se nai kholo.",
-  "Box_KeyboardLayout": "Keyboard Layout",
-  "Box_KeyboardLayout_Desc": "Uu layout chuno jon connected computer use kare hai, taaki mapping wala key aur macro ke text thik se aawe."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge pointer ke ek virtual mouse se chalaawe hai, jon ke computer uu model jaisa dekhe hai jon aap yahan chuno. Default ek normal mouse hai. Mapping table uu button aur wheel chhupaawe hai jon model me nai hai."
 }

@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge \u00fa-dambedant. Henno nui i balt hen.",
   "Box_SetUp_Joining_Format": "PadForge ianna na {0}. Ianno i garf palan hen na {0}, a ab sen edro i sad hen.",
   "Box_SetUp_ComesBack_Format": "Ce PadForge \u00fa-pol ianna na {0}, i raew hen dandol, a i balt hen ped i gaeth.",
+  "Box_SetUp_NoCode": "I t\u00eaw minnad \u00fa-dana s\u00ed nan lortho a echuido nui i garf i PadForge cuia bo hon, a edro i balt hen nui.",
   "Box_FirstVisit_Lead": "I balt PadForge edra ero adh i t\u00eaw hen, a i sad nu gar hon.",
   "Box_FirstVisit_Open": "Edro palt",
   "Box_FirstVisit_Keep": "I t\u00eaw tana s\u00ed naden edra i balt PadForge i l\u00fb minui. Hebo i sad an edra i balt bo carf egel.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Davo {0} ianna na garf hen?",
   "Box_KeysHeld_Xbox": "Maethas nem Xbox \u00fa-dava ledil, peth a minnad nigol na i garf nediad. Cilo n\u00fbr maethas PlayStation egor Nintendo an menna hain.",
   "Box_KeysHeld_NoRoom": "I maethais nem \u00fa-hebar sad an ledil, peth a minnad nigol. Cilo pan ferui egel egor lortho maethas nem min an menna hain.",
+  "Box_KeyboardLayout": "Pan i Phan Ledil",
+  "Box_KeyboardLayout_Desc": "Cilo i ban i maetha i garf nediad iannannen, an ledil sestannen a peth i charthas tolar vaer.",
   "Box_Layout": "Pan",
   "Box_Layout_Alone": "Ero fen maethas telias",
   "Box_Layout_Four": "Canad fen, sui maethas naed",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "\u00da pol iannad na Steam. Cetho i iannad l\u00edn. Panui gedannen eno tolar: hebir bo carf hen.",
   "Workshop_LegacyBody": "Steam \u00fa tana parlas an gedad an panu hen.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge teitha p\u00e2n ledil mi pan ledil nem, a i garf nediad cena hon sui i nos i gilil s\u00ed. Senu: pan ledil plant. I narth theinas tobla i ledil i nos \u00fa pol menna.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge menna i till gu nigol nem, a i garf nediad cena hon sui i nos i gilil s\u00ed. Senu: nigol plant. I narth theinas tobla i sarn a rind i nos \u00fa sava.",
-  "Box_SetUp_NoCode": "I t\u00eaw minnad \u00fa-dana s\u00ed nan lortho a echuido nui i garf i PadForge cuia bo hon, a edro i balt hen nui.",
-  "Box_KeyboardLayout": "Pan i Phan Ledil",
-  "Box_KeyboardLayout_Desc": "Cilo i ban i maetha i garf nediad iannannen, an ledil sestannen a peth i charthas tolar vaer."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge menna i till gu nigol nem, a i garf nediad cena hon sui i nos i gilil s\u00ed. Senu: nigol plant. I narth theinas tobla i sarn a rind i nos \u00fa sava."
 }

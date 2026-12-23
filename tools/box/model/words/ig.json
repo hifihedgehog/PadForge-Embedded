@@ -97,6 +97,7 @@
   "Box_SetUp_NoAnswer": "PadForge azagh\u1ecb. Bulite peeji a \u1ecdz\u1ecd.",
   "Box_SetUp_Joining_Format": "PadForge na-ejik\u1ecd na {0}. Jik\u1ecd\u1ecd ekwent\u1ecb a na {0}, wee mepee adrees\u1ecb a.",
   "Box_SetUp_ComesBack_Format": "\u1ecc b\u1ee5r\u1ee5 na PadForge enwegh\u1ecb ike ijik\u1ecd na {0}, netw\u1ecdk a ga-al\u1ecdghachi, peeji a ga-ekwukwa ihe kpatara ya.",
+  "Box_SetUp_NoCode": "Koodu nnweta agagh\u1ecb egosi ebe a ruo mgbe \u1ecb gbany\u1ee5r\u1ee5 ngwa\u1ecdr\u1ee5 PadForge na-agba na ya ma gbanye ya \u1ecdz\u1ecd, wee mepee peeji a \u1ecdz\u1ecd.",
   "Box_FirstVisit_Lead": "Peeji PadForge na-emepe naan\u1ecb na koodu a, adrees\u1ecb d\u1ecb n'okpuru nwekwara ya.",
   "Box_FirstVisit_Open": "Mepee peeji",
   "Box_FirstVisit_Keep": "Koodu ah\u1ee5 na-egosi ebe a ruo mgbe mb\u1ee5 \u1ecd ga-emepe peeji PadForge. Debe adrees\u1ecb ah\u1ee5 iji mepee peeji ah\u1ee5 na ngwa\u1ecdr\u1ee5 \u1ecdz\u1ecd.",
@@ -125,6 +126,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Kwe ka {0} jik\u1ecd\u1ecd na ngwa\u1ecdr\u1ee5 a?",
   "Box_KeysHeld_Xbox": "Controller virtual Xbox anagh\u1ecb ekwe ka igodo, ederede na ntinye mouse ruo na k\u1ecdmputa ah\u1ee5. H\u1ecdr\u1ecd \u1ee5d\u1ecb controller PlayStation ma \u1ecd b\u1ee5 Nintendo iji zipu ha.",
   "Box_KeysHeld_NoRoom": "Virtual controller ahap\u1ee5gh\u1ecb oghere maka igodo, ederede na ntinye mouse. H\u1ecdr\u1ecd preset \u1ecdz\u1ecd ma \u1ecd b\u1ee5 gbany\u1ee5\u1ecd otu virtual controller iji zipu ha.",
+  "Box_KeyboardLayout": "Nhazi Keyboard",
+  "Box_KeyboardLayout_Desc": "H\u1ecdr\u1ecd nhazi k\u1ecdmputa ejik\u1ecdr\u1ecd na-eji, ka igodo e kenyere na ederede macro p\u1ee5ta nke \u1ecdma.",
   "Box_Layout": "Nhazi",
   "Box_Layout_Alone": "Naan\u1ecb interface gamepad",
   "Box_Layout_Four": "Interface an\u1ecd, d\u1ecb ka controller a z\u1ee5r\u1ee5 n'\u1ee5l\u1ecd ah\u1ecba",
@@ -134,8 +137,5 @@
   "Workshop_ErrorBody": "Enwegh\u1ecb ike iru Steam. Lelee njik\u1ecd g\u1ecb. Profile nd\u1ecb i bubatarala na-ar\u1ee5 \u1ecdr\u1ee5: ha d\u1ecb na ngwa\u1ecdr\u1ee5 a.",
   "Workshop_LegacyBody": "Steam edep\u1ee5tagh\u1ecb fa\u1ecbl\u1ee5 \u1ecd b\u1ee5la a ga-ebudata maka config a.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge na-ede key \u1ecd b\u1ee5la na keyboard virtual, nke k\u1ecdmputa na-ah\u1ee5 d\u1ecb ka model \u1ecb h\u1ecd\u1ecdr\u1ecd ebe a. Ndabara b\u1ee5 keyboard nk\u1ecbt\u1ecb. Teb\u1ee5l mapping na-ezo key nd\u1ecb model ah\u1ee5 na-enwegh\u1ecb ike izipu.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge na-ebughar\u1ecb pointer site na mouse virtual, nke k\u1ecdmputa na-ah\u1ee5 d\u1ecb ka model \u1ecb h\u1ecd\u1ecdr\u1ecd ebe a. Ndabara b\u1ee5 mouse nk\u1ecbt\u1ecb. Teb\u1ee5l mapping na-ezo b\u1ecdt\u1ecbn na wheel nd\u1ecb model ah\u1ee5 na-enwegh\u1ecb.",
-  "Box_SetUp_NoCode": "Koodu nnweta agagh\u1ecb egosi ebe a ruo mgbe \u1ecb gbany\u1ee5r\u1ee5 ngwa\u1ecdr\u1ee5 PadForge na-agba na ya ma gbanye ya \u1ecdz\u1ecd, wee mepee peeji a \u1ecdz\u1ecd.",
-  "Box_KeyboardLayout": "Nhazi Keyboard",
-  "Box_KeyboardLayout_Desc": "H\u1ecdr\u1ecd nhazi k\u1ecdmputa ejik\u1ecdr\u1ecd na-eji, ka igodo e kenyere na ederede macro p\u1ee5ta nke \u1ecdma."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge na-ebughar\u1ecb pointer site na mouse virtual, nke k\u1ecdmputa na-ah\u1ee5 d\u1ecb ka model \u1ecb h\u1ecd\u1ecdr\u1ecd ebe a. Ndabara b\u1ee5 mouse nk\u1ecbt\u1ecb. Teb\u1ee5l mapping na-ezo b\u1ecdt\u1ecbn na wheel nd\u1ecb model ah\u1ee5 na-enwegh\u1ecb."
 }

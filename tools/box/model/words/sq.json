@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge nuk u p\u00ebrgjigj. Ringarko k\u00ebt\u00eb faqe.",
   "Box_SetUp_Joining_Format": "PadForge po lidhet me rrjetin {0}. Lidhe k\u00ebt\u00eb telefon me rrjetin {0}, pastaj hap k\u00ebt\u00eb adres\u00eb.",
   "Box_SetUp_ComesBack_Format": "N\u00ebse PadForge nuk mund t\u00eb lidhet me rrjetin {0}, rrjeti aktual kthehet dhe kjo faqe tregon arsyen.",
+  "Box_SetUp_NoCode": "Kodi i qasjes nuk do t\u00eb shfaqet k\u00ebtu derisa ta fik\u00ebsh dhe ta ndez\u00ebsh pajisjen ku ekzekutohet PadForge dhe ta hap\u00ebsh p\u00ebrs\u00ebri k\u00ebt\u00eb faqe.",
   "Box_FirstVisit_Lead": "Faqja e PadForge hapet vet\u00ebm me k\u00ebt\u00eb kod, dhe adresa m\u00eb posht\u00eb e p\u00ebrmban at\u00eb.",
   "Box_FirstVisit_Open": "Hap faqen",
   "Box_FirstVisit_Keep": "Kodi shfaqet k\u00ebtu derisa faqja e PadForge t\u00eb hapet me t\u00eb p\u00ebr her\u00eb t\u00eb par\u00eb. Ruaje adres\u00ebn p\u00ebr ta hapur faqen n\u00eb nj\u00eb pajisje tjet\u00ebr.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "T'i lejosh {0} t\u00eb lidhet me k\u00ebt\u00eb pajisje?",
   "Box_KeysHeld_Xbox": "Nj\u00eb kontrollues virtual Xbox nuk i l\u00eb tastet, tekstin dhe hyrjen e mausit t\u00eb shkojn\u00eb te kompjuteri. Zgjidh nj\u00eb lloj kontrolluesi PlayStation ose Nintendo p\u00ebr t'i d\u00ebrguar.",
   "Box_KeysHeld_NoRoom": "Kontrolluesit virtual\u00eb nuk l\u00ebn\u00eb vend p\u00ebr tastet, tekstin dhe hyrjen e mausit. Zgjidh nj\u00eb paravendosje tjet\u00ebr ose fik nj\u00eb kontrollues virtual p\u00ebr t'i d\u00ebrguar.",
+  "Box_KeyboardLayout": "Paraqitja e tastier\u00ebs",
+  "Box_KeyboardLayout_Desc": "Zgjidh paraqitjen q\u00eb p\u00ebrdor kompjuteri i lidhur, q\u00eb tastet e hart\u00ebzuara dhe teksti i makrove t\u00eb dalin sakt\u00eb.",
   "Box_Layout": "Paraqitja",
   "Box_Layout_Alone": "Vet\u00ebm nd\u00ebrfaqja e gamepad-it",
   "Box_Layout_Four": "Kat\u00ebr nd\u00ebrfaqe, si nj\u00eb kontrollues i bler\u00eb n\u00eb dyqan",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Nuk u arrit Steam. Kontrollo lidhjen. Profilet q\u00eb ke importuar tashm\u00eb vazhdojn\u00eb t\u00eb punojn\u00eb: ndodhen n\u00eb k\u00ebt\u00eb pajisje.",
   "Workshop_LegacyBody": "Steam nuk ofron asnj\u00eb skedar p\u00ebr t'u shkarkuar p\u00ebr k\u00ebt\u00eb konfigurim.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge i shtyp tastet n\u00eb nj\u00eb tastier\u00eb virtuale, t\u00eb cil\u00ebn kompjuteri e sheh si modelin q\u00eb zgjedh k\u00ebtu. Parazgjedhje \u00ebsht\u00eb nj\u00eb tastier\u00eb e zakonshme. Tabela e hart\u00ebzimeve fsheh tastet q\u00eb modeli nuk mund t'i d\u00ebrgoj\u00eb.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e l\u00ebviz kursorin me nj\u00eb maus virtual, t\u00eb cilin kompjuteri e sheh si modelin q\u00eb zgjedh k\u00ebtu. Parazgjedhje \u00ebsht\u00eb nj\u00eb maus i zakonsh\u00ebm. Tabela e hart\u00ebzimeve fsheh butonat dhe rrotat q\u00eb modeli nuk i ka.",
-  "Box_SetUp_NoCode": "Kodi i qasjes nuk do t\u00eb shfaqet k\u00ebtu derisa ta fik\u00ebsh dhe ta ndez\u00ebsh pajisjen ku ekzekutohet PadForge dhe ta hap\u00ebsh p\u00ebrs\u00ebri k\u00ebt\u00eb faqe.",
-  "Box_KeyboardLayout": "Paraqitja e tastier\u00ebs",
-  "Box_KeyboardLayout_Desc": "Zgjidh paraqitjen q\u00eb p\u00ebrdor kompjuteri i lidhur, q\u00eb tastet e hart\u00ebzuara dhe teksti i makrove t\u00eb dalin sakt\u00eb."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e l\u00ebviz kursorin me nj\u00eb maus virtual, t\u00eb cilin kompjuteri e sheh si modelin q\u00eb zgjedh k\u00ebtu. Parazgjedhje \u00ebsht\u00eb nj\u00eb maus i zakonsh\u00ebm. Tabela e hart\u00ebzimeve fsheh butonat dhe rrotat q\u00eb modeli nuk i ka."
 }

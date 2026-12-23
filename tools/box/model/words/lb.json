@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge huet net ge\u00e4ntwert. Luet d\u00ebs S\u00e4it nei.",
   "Box_SetUp_Joining_Format": "PadForge verb\u00ebnnt sech mat {0}. Verbannt d\u00ebsen Handy mat {0} a maacht dann d\u00ebs Adress op.",
   "Box_SetUp_ComesBack_Format": "Wann PadForge sech net mat {0} verbanne kann, k\u00ebnnt dat aktuellt Netzwierk zr\u00e9ck, an d\u00ebs S\u00e4it seet firwat.",
+  "Box_SetUp_NoCode": "Den Zougangscode steet hei er\u00e9ischt, wann Dir den Apparat, op deem PadForge leeft, aus- an nees ugeschalt an d\u00ebs S\u00e4it nei opgemaach hutt.",
   "Box_FirstVisit_Lead": "D'S\u00e4it vu PadForge geet n\u00ebmme mat d\u00ebsem Code op, an d'Adress hei \u00ebnnen enth\u00e4lt en.",
   "Box_FirstVisit_Open": "S\u00e4it opmaachen",
   "Box_FirstVisit_Keep": "De Code steet hei, bis d'S\u00e4it vu PadForge d\u00e9i \u00e9ischte K\u00e9ier domat opgemaach gouf. Behaalt d'Adress, fir d'S\u00e4it op engem aneren Apparat opzemaachen.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "{0} erlaben, sech mat d\u00ebsem Apparat ze verbannen?",
   "Box_KeysHeld_Xbox": "E virtuellen Xbox-Controller l\u00e9isst Tasten, Text a Mausagaben net bei de Computer. Wielt e PlayStation- oder Nintendo-Controllertyp, fir se ze sch\u00e9cken.",
   "Box_KeysHeld_NoRoom": "D\u00e9i virtuell Controller loosse keng Plaz fir Tasten, Text a Mausagaben. Wielt eng aner Virastellung oder schalt e virtuelle Controller aus, fir se ze sch\u00e9cken.",
+  "Box_KeyboardLayout": "Tastaturlayout",
+  "Box_KeyboardLayout_Desc": "Wielt de Layout, deen de verbonnene Computer benotzt, fir datt zougeuerdent Tasten a Makrotext richteg ukommen.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "N\u00ebmme Gamepad-Interface",
   "Box_Layout_Four": "V\u00e9ier Interfacen, w\u00e9i e Controller aus dem Buttek",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Steam konnt net erreecht ginn. Iwwerpr\u00e9ift \u00c4r Verbindung. Profiler, d\u00e9i Dir schonn import\u00e9iert hutt, funktion\u00e9iere weider: si sinn op d\u00ebsem Apparat gesp\u00e4ichert.",
   "Workshop_LegacyBody": "Steam weist fir d\u00ebs Konfiguratioun kee Fichier zum Eroflueden.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge tippt all Tast op enger virtueller Tastatur, d\u00e9i de Computer als dee Modell ges\u00e4it, deen Dir hei wielt. Standard ass eng einfach Tastatur. D'Zouuerdnungstabell verstoppt d'Tasten, d\u00e9i de Modell net sch\u00e9cke kann.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge beweegt de Mauszeiger mat enger virtueller Maus, d\u00e9i de Computer als dee Modell ges\u00e4it, deen Dir hei wielt. Standard ass eng einfach Maus. D'Zouuerdnungstabell verstoppt d'Kn\u00e4ppercher an d'Rieder, d\u00e9i de Modell net huet.",
-  "Box_SetUp_NoCode": "Den Zougangscode steet hei er\u00e9ischt, wann Dir den Apparat, op deem PadForge leeft, aus- an nees ugeschalt an d\u00ebs S\u00e4it nei opgemaach hutt.",
-  "Box_KeyboardLayout": "Tastaturlayout",
-  "Box_KeyboardLayout_Desc": "Wielt de Layout, deen de verbonnene Computer benotzt, fir datt zougeuerdent Tasten a Makrotext richteg ukommen."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge beweegt de Mauszeiger mat enger virtueller Maus, d\u00e9i de Computer als dee Modell ges\u00e4it, deen Dir hei wielt. Standard ass eng einfach Maus. D'Zouuerdnungstabell verstoppt d'Kn\u00e4ppercher an d'Rieder, d\u00e9i de Modell net huet."
 }

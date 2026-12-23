@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge se ni odzval. Znova nalo\u017eite to stran.",
   "Box_SetUp_Joining_Format": "PadForge se povezuje v omre\u017eje {0}. Pove\u017eite ta telefon v omre\u017eje {0}, nato odprite ta naslov.",
   "Box_SetUp_ComesBack_Format": "\u010ce se PadForge ne more povezati v omre\u017eje {0}, se bo trenutno omre\u017eje znova pojavilo, na tej strani pa bo naveden razlog.",
+  "Box_SetUp_NoCode": "Koda za dostop se bo tukaj prikazala \u0161ele, ko napravo, na kateri deluje PadForge, izklopite in znova vklopite ter to stran znova odprete.",
   "Box_FirstVisit_Lead": "Stran programa PadForge se odpre le s to kodo, ki je vklju\u010dena tudi v spodnji naslov.",
   "Box_FirstVisit_Open": "Odpri stran",
   "Box_FirstVisit_Keep": "Koda je prikazana tukaj, dokler se z njo prvi\u010d ne odpre stran programa PadForge. Shranite naslov, da boste lahko stran odprli na drugi napravi.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Ali dovolite, da se {0} pove\u017ee s to napravo?",
   "Box_KeysHeld_Xbox": "Virtualni krmilnik Xbox ne prepu\u0161\u010da tipk, besedila in vnosa mi\u0161ke do ra\u010dunalnika. Za njihovo po\u0161iljanje izberite vrsto krmilnika PlayStation ali Nintendo.",
   "Box_KeysHeld_NoRoom": "Navidezni krmilniki ne pu\u0161\u010dajo prostora za tipke, besedilo in vnos mi\u0161ke. Za njihovo po\u0161iljanje izberite drugo prednastavitev ali izklopite navidezni krmilnik.",
+  "Box_KeyboardLayout": "Razporeditev tipkovnice",
+  "Box_KeyboardLayout_Desc": "Izberite razporeditev, ki jo uporablja povezani ra\u010dunalnik, da bodo preslikane tipke in besedilo makrov pravilni.",
   "Box_Layout": "Razporeditev",
   "Box_Layout_Alone": "Samo vmesnik igralnega krmilnika",
   "Box_Layout_Four": "\u0160tirje vmesniki, kot pri igralnem krmilniku iz trgovine",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Storitve Steam ni bilo mogo\u010de dose\u010di. Preverite povezavo. Profili, ki ste jih \u017ee uvozili, delujejo naprej, saj so shranjeni na tej napravi.",
   "Workshop_LegacyBody": "Steam za to konfiguracijo ne navaja datoteke za prenos.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge vsako tipko vtipka na navidezni tipkovnici, ki jo ra\u010dunalnik vidi kot tukaj izbrani model. Privzeto je navadna tipkovnica. Tabela preslikav skrije tipke, ki jih model ne more poslati.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge premika kazalec z navidezno mi\u0161ko, ki jo ra\u010dunalnik vidi kot tukaj izbrani model. Privzeto je navadna mi\u0161ka. Tabela preslikav skrije gumbe in kolesca, ki jih model nima.",
-  "Box_SetUp_NoCode": "Koda za dostop se bo tukaj prikazala \u0161ele, ko napravo, na kateri deluje PadForge, izklopite in znova vklopite ter to stran znova odprete.",
-  "Box_KeyboardLayout": "Razporeditev tipkovnice",
-  "Box_KeyboardLayout_Desc": "Izberite razporeditev, ki jo uporablja povezani ra\u010dunalnik, da bodo preslikane tipke in besedilo makrov pravilni."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge premika kazalec z navidezno mi\u0161ko, ki jo ra\u010dunalnik vidi kot tukaj izbrani model. Privzeto je navadna mi\u0161ka. Tabela preslikav skrije gumbe in kolesca, ki jih model nima."
 }

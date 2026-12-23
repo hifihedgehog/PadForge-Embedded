@@ -89,6 +89,7 @@
   "Box_SetUp_NoAnswer": "PadForge deebii hin kennine. Fuula kana irra deebi'ii fe'i.",
   "Box_SetUp_Joining_Format": "PadForge {0} wajjin wal qunnamaa jira. Bilbila kana {0} wajjin walqunnamsiisi, achiis teessoo kana bani.",
   "Box_SetUp_ComesBack_Format": "Yoo PadForge {0} wajjin wal qunnamuu hin dandeenye, networkiin kun ni deebi'a, fuulli kun immoo sababa isaa ni ibsa.",
+  "Box_SetUp_NoCode": "Koodiin seensaa hanga ati meeshaa PadForge irratti hojjetu cuftee deebistee bantuu fi fuula kana irra deebitee bantutti asitti hin mul'atu.",
   "Box_FirstVisit_Lead": "Fuulli PadForge koodii kanaan qofa banama, teessoon armaan gadii immoo isa qaba.",
   "Box_FirstVisit_Open": "Fuula bani",
   "Box_FirstVisit_Keep": "Koodiin hanga yeroo jalqabaaf fuula PadForge banutti asitti mul'ata. Fuula sana meeshaa biraa irratti banuuf teessoo sana olkaa'i.",
@@ -117,13 +118,12 @@
   "Box_Bluetooth_ConnectAsk_Format": "{0} meeshaa kana wajjin akka wal qunnamu hayyamtaa?",
   "Box_KeysHeld_Xbox": "Kontirolaan fakkeessaan Xbox furtuuwwan, barruu fi galteen maawusii kompiitara akka hin geenye godha. Isaan erguuf gosa kontirolaa PlayStation ykn Nintendo filadhu.",
   "Box_KeysHeld_NoRoom": "Kontirolaawwan fakkeessaan furtuuwwan, barruu fi galtee maawusiitiif bakka hin hambisan. Isaan erguuf qindaa'ina dursee biraa filadhu ykn kontirolaa fakkeessaa tokko cufi.",
+  "Box_KeyboardLayout": "Qindoomina kiibordii",
+  "Box_KeyboardLayout_Desc": "Qindoomina kompiitarri walqabate itti fayyadamu filadhu, akka furtuuwwan walqabsiifamanii fi barruun maakroo sirriitti ba'aniif.",
   "Box_Layout": "Qindoomina",
   "Box_Layout_Alone": "Intarfeesii gamepad qofa",
   "Box_Layout_Four": "Intarfeesii afur, akka kontirolaa gabaa irraa bitamu",
   "Workshop_ErrorBody": "Steam qaqqabuun hin danda'amne. Walqunnamtii kee ilaali. Piroofaayiliiwwan duraan galchite hojjechuu itti fufu: meeshaa kana irra jiru.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge furtuu hunda kiiboordii fakkeessaa irratti tuqa, kompiitarri immoo kiiboordicha akka moodeela ati asitti filattuutti arga. Durtiin kiiboordii salphaa dha. Gabateen ramaddii furtuuwwan moodeelli sun erguu hin dandeenye dhoksa.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge akeekaa maawusii fakkeessaatiin sochoosa, kompiitarri immoo maawusicha akka moodeela ati asitti filattuutti arga. Durtiin maawusii salphaa dha. Gabateen ramaddii qabduuwwan fi geengoowwan moodeelli sun hin qabne dhoksa.",
-  "Box_SetUp_NoCode": "Koodiin seensaa hanga ati meeshaa PadForge irratti hojjetu cuftee deebistee bantuu fi fuula kana irra deebitee bantutti asitti hin mul'atu.",
-  "Box_KeyboardLayout": "Qindoomina kiibordii",
-  "Box_KeyboardLayout_Desc": "Qindoomina kompiitarri walqabate itti fayyadamu filadhu, akka furtuuwwan walqabsiifamanii fi barruun maakroo sirriitti ba'aniif."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge akeekaa maawusii fakkeessaatiin sochoosa, kompiitarri immoo maawusicha akka moodeela ati asitti filattuutti arga. Durtiin maawusii salphaa dha. Gabateen ramaddii qabduuwwan fi geengoowwan moodeelli sun hin qabne dhoksa."
 }

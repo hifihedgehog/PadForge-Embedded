@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge no respondi\u00f3. Recarga esta p\u00e1gina.",
   "Box_SetUp_Joining_Format": "PadForge se est\u00e1 conectando a {0}. Conecta este tel\u00e9fono a {0} y luego abre esta direcci\u00f3n.",
   "Box_SetUp_ComesBack_Format": "Si PadForge no puede conectarse a {0}, la red actual vuelve a aparecer y esta p\u00e1gina explica por qu\u00e9.",
+  "Box_SetUp_NoCode": "El c\u00f3digo de acceso no aparecer\u00e1 aqu\u00ed hasta que apagues y vuelvas a encender el dispositivo en el que se ejecuta PadForge y abras de nuevo esta p\u00e1gina.",
   "Box_FirstVisit_Lead": "La p\u00e1gina de PadForge solo se abre con este c\u00f3digo, y la direcci\u00f3n de abajo lo incluye.",
   "Box_FirstVisit_Open": "Abrir p\u00e1gina",
   "Box_FirstVisit_Keep": "El c\u00f3digo se muestra aqu\u00ed hasta que se use por primera vez para abrir la p\u00e1gina de PadForge. Guarda la direcci\u00f3n para abrir la p\u00e1gina en otro dispositivo.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "\u00bfPermitir que {0} se conecte a este dispositivo?",
   "Box_KeysHeld_Xbox": "Un mando virtual Xbox impide que las teclas, el texto y la entrada de rat\u00f3n lleguen al ordenador. Elige un tipo de mando PlayStation o Nintendo para enviarlos.",
   "Box_KeysHeld_NoRoom": "Los mandos virtuales no dejan sitio para las teclas, el texto y la entrada de rat\u00f3n. Elige otro preajuste o apaga un mando virtual para enviarlos.",
+  "Box_KeyboardLayout": "Distribuci\u00f3n del teclado",
+  "Box_KeyboardLayout_Desc": "Elige la distribuci\u00f3n que usa el ordenador conectado para que las teclas asignadas y el texto de las macros salgan bien.",
   "Box_Layout": "Distribuci\u00f3n",
   "Box_Layout_Alone": "Solo la interfaz del mando",
   "Box_Layout_Four": "Cuatro interfaces, como un mando comercial",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "No se pudo conectar con Steam. Compruebe su conexi\u00f3n. Los perfiles que ya import\u00f3 siguen funcionando: residen en este dispositivo.",
   "Workshop_LegacyBody": "Steam no ofrece ning\u00fan archivo para descargar de esta configuraci\u00f3n.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge escribe cada tecla en un teclado virtual, que el ordenador ve como el modelo que eliges aqu\u00ed. La opci\u00f3n Predeterminado es un teclado normal. La tabla de asignaciones oculta las teclas que el modelo no puede enviar.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge mueve el puntero con un rat\u00f3n virtual, que el ordenador ve como el modelo que eliges aqu\u00ed. La opci\u00f3n Predeterminado es un rat\u00f3n normal. La tabla de asignaciones oculta los botones y las ruedas que el modelo no tiene.",
-  "Box_SetUp_NoCode": "El c\u00f3digo de acceso no aparecer\u00e1 aqu\u00ed hasta que apagues y vuelvas a encender el dispositivo en el que se ejecuta PadForge y abras de nuevo esta p\u00e1gina.",
-  "Box_KeyboardLayout": "Distribuci\u00f3n del teclado",
-  "Box_KeyboardLayout_Desc": "Elige la distribuci\u00f3n que usa el ordenador conectado para que las teclas asignadas y el texto de las macros salgan bien."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge mueve el puntero con un rat\u00f3n virtual, que el ordenador ve como el modelo que eliges aqu\u00ed. La opci\u00f3n Predeterminado es un rat\u00f3n normal. La tabla de asignaciones oculta los botones y las ruedas que el modelo no tiene."
 }

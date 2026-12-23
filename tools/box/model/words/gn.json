@@ -66,6 +66,7 @@
   "Box_SetUp_NoAnswer": "PadForge nombohov\u00e1iri. Egueru jey ko kuatiarogue.",
   "Box_SetUp_Joining_Format": "PadForge ojoajuh\u00edna {0} rehe. Embojoaju ko pumbyry {0} rehe, up\u00e9i embojuruja ko direcci\u00f3n.",
   "Box_SetUp_ComesBack_Format": "PadForge ndaikat\u00fairamo ojoaju {0} rehe, ko red ou je\u00fdta, ha ko kuatiarogue he'\u00edta mba'\u00e9repa.",
+  "Box_SetUp_NoCode": "Jeike c\u00f3digo ndojehechaukamo'\u00e3i ko'\u00e1pe embogue ha emyendy jey peve mba'e'oka PadForge omba'apoha, ha embojuruja jey peve ko kuatiarogue.",
   "Box_FirstVisit_Lead": "PadForge kuatiarogue o\u00f1embojuruja ko c\u00f3digo reheve a\u00f1oite, ha direcci\u00f3n igu\u00fdpe o\u0129va oguereko upe c\u00f3digo.",
   "Box_FirstVisit_Open": "Embojuruja kuatiarogue",
   "Box_FirstVisit_Keep": "C\u00f3digo ojehechauka ko'\u00e1pe ombojuruja peve PadForge kuatiarogue pete\u0129ha jey. E\u00f1ongatu direcci\u00f3n rembojuruja hag\u0303ua kuatiarogue ambue mba'e'ok\u00e1pe.",
@@ -94,12 +95,11 @@
   "Box_Bluetooth_ConnectAsk_Format": "Remone\u0129pa {0} ojoaju ko mba'e'oka rehe?",
   "Box_KeysHeld_Xbox": "Pete\u0129 control virtual Xbox ojoko tecla, mo\u00f1e'\u1ebdr\u00e3 ha mouse jeporu ani hag\u0303ua og\u0303uah\u1ebd computadora peve. Eiporavo control PlayStation t\u00e9r\u00e3 Nintendo remondo hag\u0303ua um\u00edva.",
   "Box_KeysHeld_NoRoom": "Mando virtual ku\u00e9ra ndohej\u00e1i tenda tecla, mo\u00f1e'\u1ebdr\u00e3 ha mouse jepor\u00fape g\u0303uar\u00e3. Eiporavo ambue preajuste t\u00e9r\u00e3 embogue pete\u0129 mando virtual remondo hag\u0303ua um\u00edva.",
+  "Box_KeyboardLayout": "Teclado \u00f1emohenda",
+  "Box_KeyboardLayout_Desc": "Eiporavo \u00f1emohenda oipur\u00fava computadora ojoaj\u00fava, os\u1ebd por\u00e3 hag\u0303ua tecla mapeado ha macro mo\u00f1e'\u1ebdr\u00e3.",
   "Box_Layout": "\u00d1emohenda",
   "Box_Layout_Alone": "Gamepad interfaz a\u00f1oite",
   "Box_Layout_Four": "Irundy interfaz, pete\u0129 mando tiendagua ramo",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ohai pete\u0129te\u0129 tecla pete\u0129 teclado virtual rupive, ha computadora ohecha upe teclado modelo reiporav\u00f3va ko'\u00e1pe ramo. Predeterminado ha'e pete\u0129 teclado jepivegua. Mapeo tabla o\u00f1omi umi tecla modelo ndaikat\u00faiva omondo.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge omongu'e puntero pete\u0129 mouse virtual rupive, ha computadora ohecha upe mouse modelo reiporav\u00f3va ko'\u00e1pe ramo. Predeterminado ha'e pete\u0129 mouse jepivegua. Mapeo tabla o\u00f1omi umi vot\u00f5 ha rueda modelo ndoguerek\u00f3iva.",
-  "Box_SetUp_NoCode": "Jeike c\u00f3digo ndojehechaukamo'\u00e3i ko'\u00e1pe embogue ha emyendy jey peve mba'e'oka PadForge omba'apoha, ha embojuruja jey peve ko kuatiarogue.",
-  "Box_KeyboardLayout": "Teclado \u00f1emohenda",
-  "Box_KeyboardLayout_Desc": "Eiporavo \u00f1emohenda oipur\u00fava computadora ojoaj\u00fava, os\u1ebd por\u00e3 hag\u0303ua tecla mapeado ha macro mo\u00f1e'\u1ebdr\u00e3."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge omongu'e puntero pete\u0129 mouse virtual rupive, ha computadora ohecha upe mouse modelo reiporav\u00f3va ko'\u00e1pe ramo. Predeterminado ha'e pete\u0129 mouse jepivegua. Mapeo tabla o\u00f1omi umi vot\u00f5 ha rueda modelo ndoguerek\u00f3iva."
 }

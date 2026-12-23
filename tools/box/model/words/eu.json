@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge-k ez du erantzun. Birkargatu orri hau.",
   "Box_SetUp_Joining_Format": "PadForge {0} sarera konektatzen ari da. Konektatu telefono hau {0} sarera, eta gero ireki helbide hau.",
   "Box_SetUp_ComesBack_Format": "PadForge ezin bada {0} sarera konektatu, sare hau itzuliko da, eta orri honek zergatia esango du.",
+  "Box_SetUp_NoCode": "Sarbide-kodea ez da hemen agertuko PadForge exekutatzen duen gailua itzali eta berriro piztu eta orri hau berriro ireki arte.",
   "Box_FirstVisit_Lead": "PadForge-ren orria kode honekin bakarrik irekitzen da, eta beheko helbideak barne hartzen du.",
   "Box_FirstVisit_Open": "Ireki orria",
   "Box_FirstVisit_Keep": "Kodea hemen agertzen da, harekin PadForge-ren orria lehen aldiz ireki arte. Gorde helbidea orria beste gailu batean irekitzeko.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "{0} kontrolagailua gailu honetara konektatzen utzi?",
   "Box_KeysHeld_Xbox": "Xbox kontrolagailu birtual batek ez die uzten teklei, testuari eta sagu-sarrerari ordenagailura iristen. Aukeratu PlayStation edo Nintendo kontrolagailu mota bat haiek bidaltzeko.",
   "Box_KeysHeld_NoRoom": "Kontrolagailu birtualek ez dute lekurik uzten teklentzat, testuarentzat eta sagu-sarrerarentzat. Aukeratu beste aurrezarpen bat edo desgaitu kontrolagailu birtual bat haiek bidaltzeko.",
+  "Box_KeyboardLayout": "Teklatuaren diseinua",
+  "Box_KeyboardLayout_Desc": "Aukeratu konektatutako ordenagailuak erabiltzen duen diseinua, esleitutako teklak eta makroen testua ondo atera daitezen.",
   "Box_Layout": "Antolaketa",
   "Box_Layout_Alone": "Gamepad interfazea soilik",
   "Box_Layout_Four": "Lau interfaze, dendako kontrolagailu batek bezala",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Ezin izan da Steam-era iritsi. Egiaztatu zure konexioa. Dagoeneko inportatu dituzun profilek funtzionatzen jarraitzen dute: gailu honetan daude.",
   "Workshop_LegacyBody": "Steam-ek ez du konfigurazio honetarako deskargatzeko fitxategirik zerrendatzen.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge-k tekla bakoitza teklatu birtual batean idazten du, ordenagailuak zuk hemen hautatutako modeloa bezala ikusten duena. Lehenetsia teklatu arrunt bat da. Esleipen-taulak modeloak bidali ezin dituen teklak ezkutatzen ditu.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge-k erakuslea sagu birtual batekin mugitzen du, ordenagailuak zuk hemen hautatutako modeloa bezala ikusten duena. Lehenetsia sagu arrunt bat da. Esleipen-taulak modeloak ez dituen botoiak eta gurpilak ezkutatzen ditu.",
-  "Box_SetUp_NoCode": "Sarbide-kodea ez da hemen agertuko PadForge exekutatzen duen gailua itzali eta berriro piztu eta orri hau berriro ireki arte.",
-  "Box_KeyboardLayout": "Teklatuaren diseinua",
-  "Box_KeyboardLayout_Desc": "Aukeratu konektatutako ordenagailuak erabiltzen duen diseinua, esleitutako teklak eta makroen testua ondo atera daitezen."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge-k erakuslea sagu birtual batekin mugitzen du, ordenagailuak zuk hemen hautatutako modeloa bezala ikusten duena. Lehenetsia sagu arrunt bat da. Esleipen-taulak modeloak ez dituen botoiak eta gurpilak ezkutatzen ditu."
 }

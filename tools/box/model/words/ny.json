@@ -105,6 +105,7 @@
   "Box_SetUp_NoAnswer": "PadForge sinayankhe. Tsegulaninso tsamba ili.",
   "Box_SetUp_Joining_Format": "PadForge ikulumikizana ndi {0}. Lumikizani foni iyi ku {0}, kenako tsegulani adilesi iyi.",
   "Box_SetUp_ComesBack_Format": "Ngati PadForge singathe kulumikizana ndi {0}, netiweki iyi ibwerera, ndipo tsamba ili linena chifukwa chake.",
+  "Box_SetUp_NoCode": "Khodi yolowera sidzaonekera pano mpaka mutazimitsa ndi kuyatsanso chipangizo chomwe PadForge imayendapo, kenako mutsegulenso tsamba ili.",
   "Box_FirstVisit_Lead": "Tsamba la PadForge limatseguka ndi khodi iyi yokha, ndipo adilesi yomwe ili pansipa ili nayo.",
   "Box_FirstVisit_Open": "Tsegulani tsamba",
   "Box_FirstVisit_Keep": "Khodi imaonekera pano mpaka itatsegula tsamba la PadForge koyamba. Sungani adilesi kuti mutsegule tsamba pa chipangizo china.",
@@ -133,6 +134,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Lolani {0} kulumikizana ndi chipangizo ichi?",
   "Box_KeysHeld_Xbox": "Kontrola ya pakompyuta ya Xbox imaletsa makiyi, mawu ndi zochita za mbewa kufika ku kompyuta. Sankhani mtundu wa kontrola wa PlayStation kapena Nintendo kuti muzitumize.",
   "Box_KeysHeld_NoRoom": "Makontrola a pakompyuta sasiya malo a makiyi, mawu ndi zochita za mbewa. Sankhani preset ina kapena zimitsani kontrola ya pakompyuta imodzi kuti muzitumize.",
+  "Box_KeyboardLayout": "Kapangidwe ka Kiyibodi",
+  "Box_KeyboardLayout_Desc": "Sankhani kapangidwe komwe kompyuta yolumikizidwa imagwiritsa ntchito, kuti makiyi okhala ndi mapu ndi mawu a ma macro atuluke bwino.",
   "Box_Layout": "Kapangidwe",
   "Box_Layout_Alone": "Interface ya gamepad yokha",
   "Box_Layout_Four": "Ma interface anayi, ngati pad ya ku sitolo",
@@ -142,8 +145,5 @@
   "Workshop_ErrorBody": "Sizinatheke kufika ku Steam. Onani kulumikizana kwanu. Mbiri zomwe mwalowetsa kale zikupitiriza kugwira ntchito: zili pa chipangizo ichi.",
   "Workshop_LegacyBody": "Steam ilibe fayilo yotsitsa ya config iyi.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge imalemba kiyi iliyonse pa kiibodi ya virtual, yomwe kompyuta imaiona ngati mtundu womwe mwasankha pano. Zokhazikika ndi kiibodi wamba. Tebulo la mapping limabisa makiyi omwe mtunduwo sungathe kutumiza.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge imasuntha cholozera ndi mbewa ya virtual, yomwe kompyuta imaiona ngati mtundu womwe mwasankha pano. Zokhazikika ndi mbewa wamba. Tebulo la mapping limabisa mabatani ndi magudumu omwe mtunduwo ulibe.",
-  "Box_SetUp_NoCode": "Khodi yolowera sidzaonekera pano mpaka mutazimitsa ndi kuyatsanso chipangizo chomwe PadForge imayendapo, kenako mutsegulenso tsamba ili.",
-  "Box_KeyboardLayout": "Kapangidwe ka Kiyibodi",
-  "Box_KeyboardLayout_Desc": "Sankhani kapangidwe komwe kompyuta yolumikizidwa imagwiritsa ntchito, kuti makiyi okhala ndi mapu ndi mawu a ma macro atuluke bwino."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge imasuntha cholozera ndi mbewa ya virtual, yomwe kompyuta imaiona ngati mtundu womwe mwasankha pano. Zokhazikika ndi mbewa wamba. Tebulo la mapping limabisa mabatani ndi magudumu omwe mtunduwo ulibe."
 }

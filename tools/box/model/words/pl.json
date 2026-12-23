@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge nie odpowiedzia\u0142. Wczytaj t\u0119 stron\u0119 ponownie.",
   "Box_SetUp_Joining_Format": "PadForge \u0142\u0105czy si\u0119 z sieci\u0105 {0}. Po\u0142\u0105cz ten telefon z sieci\u0105 {0}, a potem otw\u00f3rz ten adres.",
   "Box_SetUp_ComesBack_Format": "Je\u015bli PadForge nie zdo\u0142a po\u0142\u0105czy\u0107 si\u0119 z sieci\u0105 {0}, wr\u00f3ci obecna sie\u0107 tego telefonu, a ta strona poda przyczyn\u0119.",
+  "Box_SetUp_NoCode": "Kod dost\u0119pu pojawi si\u0119 tutaj dopiero wtedy, gdy wy\u0142\u0105czysz i w\u0142\u0105czysz urz\u0105dzenie, na kt\u00f3rym dzia\u0142a PadForge, i ponownie otworzysz t\u0119 stron\u0119.",
   "Box_FirstVisit_Lead": "Strona programu PadForge otwiera si\u0119 tylko z tym kodem, a poni\u017cszy adres go zawiera.",
   "Box_FirstVisit_Open": "Otw\u00f3rz stron\u0119",
   "Box_FirstVisit_Keep": "Kod jest tu widoczny, dop\u00f3ki nie pos\u0142u\u017cy po raz pierwszy do otwarcia strony programu PadForge. Zachowaj adres, aby otworzy\u0107 stron\u0119 na innym urz\u0105dzeniu.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Zezwoli\u0107 kontrolerowi {0} na po\u0142\u0105czenie z tym urz\u0105dzeniem?",
   "Box_KeysHeld_Xbox": "Wirtualny kontroler Xbox nie przepuszcza klawiszy, tekstu ani wej\u015bcia myszy do komputera. Wybierz typ kontrolera PlayStation lub Nintendo, aby je wysy\u0142a\u0107.",
   "Box_KeysHeld_NoRoom": "Wirtualne kontrolery nie zostawiaj\u0105 miejsca na klawisze, tekst i wej\u015bcie myszy. Wybierz inny preset lub wy\u0142\u0105cz wirtualny kontroler, aby je wysy\u0142a\u0107.",
+  "Box_KeyboardLayout": "Uk\u0142ad klawiatury",
+  "Box_KeyboardLayout_Desc": "Wybierz uk\u0142ad, kt\u00f3rego u\u017cywa pod\u0142\u0105czony komputer, aby zmapowane klawisze i tekst z makr by\u0142y poprawne.",
   "Box_Layout": "Uk\u0142ad",
   "Box_Layout_Alone": "Tylko interfejs gamepada",
   "Box_Layout_Four": "Cztery interfejsy, jak w kontrolerze ze sklepu",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Nie uda\u0142o si\u0119 po\u0142\u0105czy\u0107 ze Steam. Sprawd\u017a po\u0142\u0105czenie. Zaimportowane ju\u017c profile dzia\u0142aj\u0105 dalej: s\u0105 zapisane na tym urz\u0105dzeniu.",
   "Workshop_LegacyBody": "Steam nie podaje pliku do pobrania dla tej konfiguracji.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge wpisuje ka\u017cdy klawisz na wirtualnej klawiaturze, kt\u00f3r\u0105 komputer widzi jako wybrany tutaj model. Opcja Domy\u015blna to zwyk\u0142a klawiatura. Tabela mapowa\u0144 ukrywa klawisze, kt\u00f3rych model nie mo\u017ce wys\u0142a\u0107.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge przesuwa wska\u017anik za pomoc\u0105 wirtualnej myszy, kt\u00f3r\u0105 komputer widzi jako wybrany tutaj model. Opcja Domy\u015blna to zwyk\u0142a mysz. Tabela mapowa\u0144 ukrywa przyciski i k\u00f3\u0142ka, kt\u00f3rych model nie ma.",
-  "Box_SetUp_NoCode": "Kod dost\u0119pu pojawi si\u0119 tutaj dopiero wtedy, gdy wy\u0142\u0105czysz i w\u0142\u0105czysz urz\u0105dzenie, na kt\u00f3rym dzia\u0142a PadForge, i ponownie otworzysz t\u0119 stron\u0119.",
-  "Box_KeyboardLayout": "Uk\u0142ad klawiatury",
-  "Box_KeyboardLayout_Desc": "Wybierz uk\u0142ad, kt\u00f3rego u\u017cywa pod\u0142\u0105czony komputer, aby zmapowane klawisze i tekst z makr by\u0142y poprawne."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge przesuwa wska\u017anik za pomoc\u0105 wirtualnej myszy, kt\u00f3r\u0105 komputer widzi jako wybrany tutaj model. Opcja Domy\u015blna to zwyk\u0142a mysz. Tabela mapowa\u0144 ukrywa przyciski i k\u00f3\u0142ka, kt\u00f3rych model nie ma."
 }

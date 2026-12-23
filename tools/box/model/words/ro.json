@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge nu a r\u0103spuns. Re\u00eenc\u0103rca\u021bi aceast\u0103 pagin\u0103.",
   "Box_SetUp_Joining_Format": "PadForge se conecteaz\u0103 la {0}. Conecta\u021bi acest telefon la {0}, apoi deschide\u021bi aceast\u0103 adres\u0103.",
   "Box_SetUp_ComesBack_Format": "Dac\u0103 PadForge nu se poate conecta la {0}, re\u021beaua actual\u0103 reapare, iar aceast\u0103 pagin\u0103 explic\u0103 de ce.",
+  "Box_SetUp_NoCode": "Codul de acces nu va ap\u0103rea aici p\u00e2n\u0103 c\u00e2nd nu opri\u021bi \u0219i porni\u021bi din nou dispozitivul pe care ruleaz\u0103 PadForge \u0219i nu redeschide\u021bi aceast\u0103 pagin\u0103.",
   "Box_FirstVisit_Lead": "Pagina PadForge se deschide doar cu acest cod, iar adresa de mai jos \u00eel include.",
   "Box_FirstVisit_Open": "Deschidere pagin\u0103",
   "Box_FirstVisit_Keep": "Codul apare aici p\u00e2n\u0103 c\u00e2nd este folosit prima dat\u0103 pentru a deschide pagina PadForge. P\u0103stra\u021bi adresa pentru a deschide pagina pe alt dispozitiv.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Permite\u021bi ca {0} s\u0103 se conecteze la acest dispozitiv?",
   "Box_KeysHeld_Xbox": "Un controller virtual Xbox nu las\u0103 tastele, textul \u0219i intr\u0103rile de mouse s\u0103 ajung\u0103 la computer. Alege\u021bi un tip de controller PlayStation sau Nintendo pentru a le trimite.",
   "Box_KeysHeld_NoRoom": "Controlerele virtuale nu las\u0103 loc pentru taste, text \u0219i intr\u0103ri de mouse. Alege\u021bi alt\u0103 presetare sau dezactiva\u021bi un controler virtual pentru a le trimite.",
+  "Box_KeyboardLayout": "Aspectul tastaturii",
+  "Box_KeyboardLayout_Desc": "Alege\u021bi aspectul folosit de computerul conectat, pentru ca tastele mapate \u0219i textul din macrocomenzi s\u0103 ias\u0103 corect.",
   "Box_Layout": "Aranjament",
   "Box_Layout_Alone": "Doar interfa\u021ba gamepad",
   "Box_Layout_Four": "Patru interfe\u021be, ca la un controler din comer\u021b",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Steam nu a putut fi accesat. Verifica\u021bi conexiunea. Profilurile pe care le-a\u021bi importat deja func\u021bioneaz\u0103 \u00een continuare: sunt stocate pe acest dispozitiv.",
   "Workshop_LegacyBody": "Steam nu listeaz\u0103 niciun fi\u0219ier de desc\u0103rcat pentru aceast\u0103 configura\u021bie.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge tasteaz\u0103 fiecare tast\u0103 pe o tastatur\u0103 virtual\u0103, pe care computerul o vede drept modelul ales aici. Op\u021biunea Implicit este o tastatur\u0103 obi\u0219nuit\u0103. Tabelul de map\u0103ri ascunde tastele pe care modelul nu le poate trimite.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge mut\u0103 cursorul cu un mouse virtual, pe care computerul \u00eel vede drept modelul ales aici. Op\u021biunea Implicit este un mouse obi\u0219nuit. Tabelul de map\u0103ri ascunde butoanele \u0219i roti\u021bele pe care modelul nu le are.",
-  "Box_SetUp_NoCode": "Codul de acces nu va ap\u0103rea aici p\u00e2n\u0103 c\u00e2nd nu opri\u021bi \u0219i porni\u021bi din nou dispozitivul pe care ruleaz\u0103 PadForge \u0219i nu redeschide\u021bi aceast\u0103 pagin\u0103.",
-  "Box_KeyboardLayout": "Aspectul tastaturii",
-  "Box_KeyboardLayout_Desc": "Alege\u021bi aspectul folosit de computerul conectat, pentru ca tastele mapate \u0219i textul din macrocomenzi s\u0103 ias\u0103 corect."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge mut\u0103 cursorul cu un mouse virtual, pe care computerul \u00eel vede drept modelul ales aici. Op\u021biunea Implicit este un mouse obi\u0219nuit. Tabelul de map\u0103ri ascunde butoanele \u0219i roti\u021bele pe care modelul nu le are."
 }

@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "\u201ePadForge\u201c neatsak\u0117. \u012ekelkite \u0161\u012f puslap\u012f i\u0161 naujo.",
   "Box_SetUp_Joining_Format": "\u201ePadForge\u201c jungiasi prie tinklo {0}. Prijunkite \u0161\u012f telefon\u0105 prie tinklo {0}, tada atidarykite \u0161\u012f adres\u0105.",
   "Box_SetUp_ComesBack_Format": "Jei \u201ePadForge\u201c nepavyks prisijungti prie tinklo {0}, sugr\u012f\u0161 dabartinis \u0161io telefono tinklas, o \u0161is puslapis nurodys prie\u017east\u012f.",
+  "Box_SetUp_NoCode": "Prieigos kodas \u010dia bus rodomas tik tada, kai i\u0161jungsite ir v\u0117l \u012fjungsite \u012frengin\u012f, kuriame veikia \u201ePadForge\u201c, ir i\u0161 naujo atidarysite \u0161\u012f puslap\u012f.",
   "Box_FirstVisit_Lead": "\u201ePadForge\u201c puslapis atsidaro tik su \u0161iuo kodu, o \u017eemiau pateiktame adrese kodas jau yra.",
   "Box_FirstVisit_Open": "Atidaryti puslap\u012f",
   "Box_FirstVisit_Keep": "Kodas \u010dia rodomas, kol juo pirm\u0105 kart\u0105 bus atidarytas \u201ePadForge\u201c puslapis. I\u0161saugokite adres\u0105, kad gal\u0117tum\u0117te atidaryti puslap\u012f kitame \u012frenginyje.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Leisti valdikliui {0} prisijungti prie \u0161io \u012frenginio?",
   "Box_KeysHeld_Xbox": "\u201eXbox\u201c virtualus valdiklis nepraleid\u017eia klavi\u0161\u0173, teksto ir pel\u0117s \u012fvesties \u012f kompiuter\u012f. Pasirinkite \u201ePlayStation\u201c arba \u201eNintendo\u201c valdiklio tip\u0105, kad juos si\u0173stum\u0117te.",
   "Box_KeysHeld_NoRoom": "Virtual\u016bs valdikliai nepalieka vietos klavi\u0161ams, tekstui ir pel\u0117s \u012fves\u010diai. Pasirinkite kit\u0105 \u0161ablon\u0105 arba i\u0161junkite virtual\u0173 valdikl\u012f, kad juos si\u0173stum\u0117te.",
+  "Box_KeyboardLayout": "Klaviat\u016bros i\u0161d\u0117stymas",
+  "Box_KeyboardLayout_Desc": "Pasirinkite i\u0161d\u0117stym\u0105, kur\u012f naudoja prijungtas kompiuteris, kad priskirti klavi\u0161ai ir makrokomand\u0173 tekstas b\u016bt\u0173 teisingi.",
   "Box_Layout": "I\u0161d\u0117stymas",
   "Box_Layout_Alone": "Tik \u017eaidim\u0173 pulto s\u0105saja",
   "Box_Layout_Four": "Keturios s\u0105sajos, kaip parduotuv\u0117je pirkto valdiklio",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Nepavyko pasiekti \u201eSteam\u201c. Patikrinkite ry\u0161\u012f. Jau importuoti profiliai veikia toliau: jie saugomi \u0161iame \u012frenginyje.",
   "Workshop_LegacyBody": "\u201eSteam\u201c nepateikia \u0161ios konfig\u016bracijos failo atsisiuntimui.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "\u201ePadForge\u201c renka kiekvien\u0105 klavi\u0161\u0105 virtualioje klaviat\u016broje, kuri\u0105 kompiuteris mato kaip \u010dia pasirinkt\u0105 model\u012f. Parinktis \u201eNumatytasis\u201c yra paprasta klaviat\u016bra. Priskyrim\u0173 lentel\u0117 paslepia klavi\u0161us, kuri\u0173 modelis negali si\u0173sti.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "\u201ePadForge\u201c judina \u017eymekl\u012f virtualia pele, kuri\u0105 kompiuteris mato kaip \u010dia pasirinkt\u0105 model\u012f. Parinktis \u201eNumatytasis\u201c yra paprasta pel\u0117. Priskyrim\u0173 lentel\u0117 paslepia mygtukus ir ratukus, kuri\u0173 modelis neturi.",
-  "Box_SetUp_NoCode": "Prieigos kodas \u010dia bus rodomas tik tada, kai i\u0161jungsite ir v\u0117l \u012fjungsite \u012frengin\u012f, kuriame veikia \u201ePadForge\u201c, ir i\u0161 naujo atidarysite \u0161\u012f puslap\u012f.",
-  "Box_KeyboardLayout": "Klaviat\u016bros i\u0161d\u0117stymas",
-  "Box_KeyboardLayout_Desc": "Pasirinkite i\u0161d\u0117stym\u0105, kur\u012f naudoja prijungtas kompiuteris, kad priskirti klavi\u0161ai ir makrokomand\u0173 tekstas b\u016bt\u0173 teisingi."
+  "Pad_Kbm_Device_Mouse_Tooltip": "\u201ePadForge\u201c judina \u017eymekl\u012f virtualia pele, kuri\u0105 kompiuteris mato kaip \u010dia pasirinkt\u0105 model\u012f. Parinktis \u201eNumatytasis\u201c yra paprasta pel\u0117. Priskyrim\u0173 lentel\u0117 paslepia mygtukus ir ratukus, kuri\u0173 modelis neturi."
 }

@@ -114,6 +114,7 @@
   "Box_SetUp_NoAnswer": "PadForge ka respondi. Karega es p\u00e1jina di novu.",
   "Box_SetUp_Joining_Format": "PadForge sta ta konekta na {0}. Konekta es telem\u00f3vel na {0}, dip\u00f4s abri es enderesu.",
   "Box_SetUp_ComesBack_Format": "Si PadForge ka konsigi konekta na {0}, es redi ta volta, i es p\u00e1jina ta fla pamodi.",
+  "Box_SetUp_NoCode": "K\u00f3digu di asesu ka ta parse li ti ki bu disliga i torna liga dispozitivu undi PadForge ta roda, i abri es p\u00e1jina otu b\u00eas.",
   "Box_FirstVisit_Lead": "P\u00e1jina di PadForge ta abri s\u00f3 ku es k\u00f3digu, i enderesu li baxu ta inklui-l.",
   "Box_FirstVisit_Open": "Abri p\u00e1jina",
   "Box_FirstVisit_Keep": "K\u00f3digu ta parse li ti ki e abri p\u00e1jina di PadForge pa primeru b\u00eas. Guarda enderesu pa abri p\u00e1jina na otu dispozitivu.",
@@ -142,6 +143,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Dexa {0} konekta ku es dispozitivu?",
   "Box_KeysHeld_Xbox": "Un komandu virtual Xbox ka ta dexa teklas, testu i entrada di mouse txiga na konputador. Skodje un tipu di komandu PlayStation o Nintendo pa manda-s.",
   "Box_KeysHeld_NoRoom": "Komandus virtual ka ta dexa lugar pa teklas, testu i entrada di mouse. Skodje otu preset o disliga un komandu virtual pa manda-s.",
+  "Box_KeyboardLayout": "Disposison di tekladu",
+  "Box_KeyboardLayout_Desc": "Skodje disposison ki konputador konetadu ta uza, pa teklas mapiadu i testu di makrus sai dretu.",
   "Box_Layout": "Disposison",
   "Box_Layout_Alone": "S\u00f3 interfasi di gamepad",
   "Box_Layout_Four": "Kuatu interfasi, suma un komandu di loja",
@@ -150,8 +153,5 @@
   "Devices_WiiCalibrateTooltip": "Ta mostra kuatu alvu na es ekran un dip\u00f4s di otu. Di undi bu ta joga, aponta Wii Remote pa kada alvu i karga B. Remote ten ki sta ligadu na es dispozitivu.",
   "Workshop_ErrorBody": "Ka konsigi kontata Steam. Verifika bu konekson. Perfil ki bu dja inporta ta kontinua ta funsiona: es sta na es dispozitivu.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ta digita kada tekla na un tekladu virtual, ki konputador ta odja suma modelu ki bu ta skodje li. Padron \u00e9 un tekladu simples. Tabela di mapeamentu ta skondi t\u00e9klas ki modelu ka pode manda.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge ta muvi ponteru ku un mouse virtual, ki konputador ta odja suma modelu ki bu ta skodje li. Padron \u00e9 un mouse simples. Tabela di mapeamentu ta skondi bot\u00e3us i rodas ki modelu ka ten.",
-  "Box_SetUp_NoCode": "K\u00f3digu di asesu ka ta parse li ti ki bu disliga i torna liga dispozitivu undi PadForge ta roda, i abri es p\u00e1jina otu b\u00eas.",
-  "Box_KeyboardLayout": "Disposison di tekladu",
-  "Box_KeyboardLayout_Desc": "Skodje disposison ki konputador konetadu ta uza, pa teklas mapiadu i testu di makrus sai dretu."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge ta muvi ponteru ku un mouse virtual, ki konputador ta odja suma modelu ki bu ta skodje li. Padron \u00e9 un mouse simples. Tabela di mapeamentu ta skondi bot\u00e3us i rodas ki modelu ka ten."
 }

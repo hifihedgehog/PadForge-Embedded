@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "jangpu'be' PadForge. tenwalvam yIlaDqa'.",
   "Box_SetUp_Joining_Format": "{0} rartaH PadForge. {0} SIr'o'Daq QumwI'vam yIrar, ghIq SIr'o' Daqvam yIpoSmoH.",
   "Box_SetUp_ComesBack_Format": "{0} rarlaHbe'chugh PadForge, chegh SIr'o'vam, 'ej meq ja' tenwalvam.",
+  "Box_SetUp_NoCode": "PadForge QapmoHbogh jan Dachu'Ha'pa' 'ej Dachu'qa'pa' 'ej tenwalvam DapoSmoHqa'pa', naDev 'elmeH ngoq 'anglu'be'.",
   "Box_FirstVisit_Lead": "ngoqvam lo'lu'DI' neH poSchoH PadForge tenwal, 'ej ngoqvam ngaS bIngDaq SIr'o' Daq.",
   "Box_FirstVisit_Open": "tenwal yIpoSmoH",
   "Box_FirstVisit_Keep": "wa'DIch PadForge tenwal poSmoHpa' ngoq, naDev 'anglu'. latlh janDaq tenwal DapoSmoHmeH, SIr'o' Daq yIpol.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "janvam rar {0} 'e' Dachaw''a'?",
   "Box_KeysHeld_Xbox": "De'wI'vo' nItlh leQmey ghItlh 'eQway' 'elmoHghach je bot Xbox SeHjan velqa'. bIH DangeHmeH, PlayStation Nintendo joq SeHjan Segh yIwIv.",
   "Box_KeysHeld_NoRoom": "nItlh leQmeyvaD ghItlhvaD 'eQway' 'elmoHghachvaD je Daq chuvmoHbe' SeHjan velqa'mey. bIH DangeHmeH, latlh vey ghuS yIwIv pagh wa' SeHjan velqa' yIchu'Ha'.",
+  "Box_KeyboardLayout": "nItlh 'echlet Qur",
+  "Box_KeyboardLayout_Desc": "Qur lo'bogh De'wI' rarlu'pu'bogh yIwIv, vaj lugh leQmey nellu'pu'bogh mIwmey ghItlh je.",
   "Box_Layout": "Qur",
   "Box_Layout_Alone": "Quj SeHjan rarwI' neH",
   "Box_Layout_Four": "loS rarwI', ngevwI' SeHjan rur",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Steam rarlaHbe' PadForge. SIr'o' yI'ol. tu'qommey Daqempu'bogh QaptaH: janvamDaq ngaS.",
   "Workshop_LegacyBody": "nabvamvaD Suqlu'meH 'a'baqa' 'angbe' Steam.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "nItlh 'echlet velqa'Daq Hoch nItlh leQ 'uy PadForge, 'ej naDev DawIvbogh ghantoH rur 'e' legh De'wI'. nItlh 'echlet nIt 'oH motlh'e'. nItlh leQmey'e' ngeHlaHbe'bogh ghantoH So' neltaHghach tetlh.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "'eQway' velqa' lo'taHvIS ghaSwI' vIHmoH PadForge, 'ej naDev DawIvbogh ghantoH rur 'e' legh De'wI'. 'eQway' nIt 'oH motlh'e'. leQmey'e' rutlhHommey'e' je ghajbe'bogh ghantoH So' neltaHghach tetlh.",
-  "Box_SetUp_NoCode": "PadForge QapmoHbogh jan Dachu'Ha'pa' 'ej Dachu'qa'pa' 'ej tenwalvam DapoSmoHqa'pa', naDev 'elmeH ngoq 'anglu'be'.",
-  "Box_KeyboardLayout": "nItlh 'echlet Qur",
-  "Box_KeyboardLayout_Desc": "Qur lo'bogh De'wI' rarlu'pu'bogh yIwIv, vaj lugh leQmey nellu'pu'bogh mIwmey ghItlh je."
+  "Pad_Kbm_Device_Mouse_Tooltip": "'eQway' velqa' lo'taHvIS ghaSwI' vIHmoH PadForge, 'ej naDev DawIvbogh ghantoH rur 'e' legh De'wI'. 'eQway' nIt 'oH motlh'e'. leQmey'e' rutlhHommey'e' je ghajbe'bogh ghantoH So' neltaHghach tetlh."
 }

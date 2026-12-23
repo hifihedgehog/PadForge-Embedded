@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge neatbild\u0113ja. Iel\u0101d\u0113jiet \u0161o lapu atk\u0101rtoti.",
   "Box_SetUp_Joining_Format": "PadForge pievienojas t\u012bklam {0}. Pievienojiet \u0161o t\u0101lruni t\u012bklam {0} un p\u0113c tam atveriet \u0161o adresi.",
   "Box_SetUp_ComesBack_Format": "Ja PadForge nevar\u0113s pievienoties t\u012bklam {0}, atgriez\u012bsies pa\u0161reiz\u0113jais \u0161\u012b t\u0101lru\u0146a t\u012bkls, un \u0161aj\u0101 lap\u0101 b\u016bs nor\u0101d\u012bts iemesls.",
+  "Box_SetUp_NoCode": "Piek\u013cuves kods \u0161eit nepar\u0101d\u012bsies, kam\u0113r neizsl\u0113gsiet un atkal neiesl\u0113gsiet ier\u012bci, kur\u0101 darbojas PadForge, un v\u0113lreiz neatv\u0113rsiet \u0161o lapu.",
   "Box_FirstVisit_Lead": "PadForge lapa atveras tikai ar \u0161o kodu, un t\u0101l\u0101k nor\u0101d\u012btaj\u0101 adres\u0113 tas ir iek\u013cauts.",
   "Box_FirstVisit_Open": "Atv\u0113rt lapu",
   "Box_FirstVisit_Keep": "Kods \u0161eit ir redzams, l\u012bdz PadForge lapa pirmo reizi tiek atv\u0113rta ar \u0161o kodu. Saglab\u0101jiet adresi, lai atv\u0113rtu lapu cit\u0101 ier\u012bc\u0113.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Vai at\u013caut kontrollerim {0} izveidot savienojumu ar \u0161o ier\u012bci?",
   "Box_KeysHeld_Xbox": "Xbox virtu\u0101lais kontrolieris nelai\u017e tausti\u0146us, tekstu un peles ievadi uz datoru. Lai tos s\u016bt\u012btu, izv\u0113lieties PlayStation vai Nintendo kontroliera tipu.",
   "Box_KeysHeld_NoRoom": "Virtu\u0101lie kontrolleri neatst\u0101j vietu tausti\u0146iem, tekstam un peles ievadei. Lai tos s\u016bt\u012btu, izv\u0113lieties citu sagatavi vai izsl\u0113dziet k\u0101du virtu\u0101lo kontrolleri.",
+  "Box_KeyboardLayout": "Tastat\u016bras izk\u0101rtojums",
+  "Box_KeyboardLayout_Desc": "Izv\u0113lieties izk\u0101rtojumu, ko izmanto savienotais dators, lai piesaist\u012btie tausti\u0146i un makrosu teksts b\u016btu pareizi.",
   "Box_Layout": "Izk\u0101rtojums",
   "Box_Layout_Alone": "Tikai sp\u0113\u013cu pults saskarne",
   "Box_Layout_Four": "\u010cetras saskarnes, k\u0101 veikal\u0101 pirktam kontrollerim",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Nevar\u0113ja sasniegt Steam. P\u0101rbaudiet savienojumu. Jau import\u0113tie profili turpina darboties, jo tie atrodas \u0161aj\u0101 ier\u012bc\u0113.",
   "Workshop_LegacyBody": "Steam nesniedz failu, ko lejupiel\u0101d\u0113t \u0161ai konfigur\u0101cijai.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge raksta katru tausti\u0146u virtu\u0101l\u0101 tastat\u016br\u0101, ko dators redz k\u0101 \u0161eit izv\u0113l\u0113to modeli. Noklus\u0113jums ir parasta tastat\u016bra. Piesaistes tabula pasl\u0113pj tausti\u0146us, ko modelis nevar nos\u016bt\u012bt.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge p\u0101rvieto kursoru ar virtu\u0101lo peli, ko dators redz k\u0101 \u0161eit izv\u0113l\u0113to modeli. Noklus\u0113jums ir parasta pele. Piesaistes tabula pasl\u0113pj pogas un riten\u012b\u0161us, kuru modelim nav.",
-  "Box_SetUp_NoCode": "Piek\u013cuves kods \u0161eit nepar\u0101d\u012bsies, kam\u0113r neizsl\u0113gsiet un atkal neiesl\u0113gsiet ier\u012bci, kur\u0101 darbojas PadForge, un v\u0113lreiz neatv\u0113rsiet \u0161o lapu.",
-  "Box_KeyboardLayout": "Tastat\u016bras izk\u0101rtojums",
-  "Box_KeyboardLayout_Desc": "Izv\u0113lieties izk\u0101rtojumu, ko izmanto savienotais dators, lai piesaist\u012btie tausti\u0146i un makrosu teksts b\u016btu pareizi."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge p\u0101rvieto kursoru ar virtu\u0101lo peli, ko dators redz k\u0101 \u0161eit izv\u0113l\u0113to modeli. Noklus\u0113jums ir parasta pele. Piesaistes tabula pasl\u0113pj pogas un riten\u012b\u0161us, kuru modelim nav."
 }

@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge haikujibu. Pakia upya ukurasa huu.",
   "Box_SetUp_Joining_Format": "PadForge inajiunga na {0}. Unganisha simu hii kwenye {0}, kisha fungua anwani hii.",
   "Box_SetUp_ComesBack_Format": "PadForge isipoweza kujiunga na {0}, mtandao huu utarudi, na ukurasa huu utasema sababu.",
+  "Box_SetUp_NoCode": "Msimbo wa ufikiaji hautaonekana hapa hadi utakapozima na kuwasha tena kifaa kinachoendesha PadForge, kisha ufungue ukurasa huu tena.",
   "Box_FirstVisit_Lead": "Ukurasa wa PadForge hufunguka tu kwa msimbo huu, na anwani iliyo hapa chini inaujumuisha.",
   "Box_FirstVisit_Open": "Fungua Ukurasa",
   "Box_FirstVisit_Keep": "Msimbo huonekana hapa hadi utakapofungua ukurasa wa PadForge kwa mara ya kwanza. Hifadhi anwani ili kufungua ukurasa kwenye kifaa kingine.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Ruhusu {0} iunganishwe na kifaa hiki?",
   "Box_KeysHeld_Xbox": "Kidhibiti pepe cha Xbox huzuia vitufe, maandishi na ingizo la kipanya yasifike kwenye kompyuta. Chagua aina ya kidhibiti cha PlayStation au Nintendo ili kuvituma.",
   "Box_KeysHeld_NoRoom": "Vidhibiti pepe haviachi nafasi ya vitufe, maandishi na ingizo la kipanya. Chagua mipangilio mingine iliyowekwa tayari au uzime kidhibiti pepe kimoja ili kuvituma.",
+  "Box_KeyboardLayout": "Mpangilio wa Kibodi",
+  "Box_KeyboardLayout_Desc": "Chagua mpangilio unaotumiwa na kompyuta iliyounganishwa, ili vitufe vilivyoramaniwa na maandishi ya makro vitokee sawasawa.",
   "Box_Layout": "Mpangilio",
   "Box_Layout_Alone": "Kiolesura cha gamepad pekee",
   "Box_Layout_Four": "Violesura vinne, kama padi ya dukani",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Haikuweza kufikia Steam. Angalia muunganisho wako. Wasifu ulioleta tayari unaendelea kufanya kazi: uko kwenye kifaa hiki.",
   "Workshop_LegacyBody": "Steam haionyeshi faili ya kupakua kwa usanidi huu.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge huandika kila kitufe kwenye kibodi pepe, ambayo kompyuta huiona kama modeli unayochagua hapa. Chaguomsingi ni kibodi ya kawaida. Jedwali la ramani huficha vitufe ambavyo modeli haiwezi kutuma.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge husogeza kielekezi kwa kipanya pepe, ambacho kompyuta hukiona kama modeli unayochagua hapa. Chaguomsingi ni kipanya cha kawaida. Jedwali la ramani huficha vitufe na magurudumu ambayo modeli haina.",
-  "Box_SetUp_NoCode": "Msimbo wa ufikiaji hautaonekana hapa hadi utakapozima na kuwasha tena kifaa kinachoendesha PadForge, kisha ufungue ukurasa huu tena.",
-  "Box_KeyboardLayout": "Mpangilio wa Kibodi",
-  "Box_KeyboardLayout_Desc": "Chagua mpangilio unaotumiwa na kompyuta iliyounganishwa, ili vitufe vilivyoramaniwa na maandishi ya makro vitokee sawasawa."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge husogeza kielekezi kwa kipanya pepe, ambacho kompyuta hukiona kama modeli unayochagua hapa. Chaguomsingi ni kipanya cha kawaida. Jedwali la ramani huficha vitufe na magurudumu ambayo modeli haina."
 }

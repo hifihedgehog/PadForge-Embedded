@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "PadForge ei vastannut. Lataa t\u00e4m\u00e4 sivu uudelleen.",
   "Box_SetUp_Joining_Format": "PadForge liittyy verkkoon {0}. Yhdist\u00e4 t\u00e4m\u00e4 puhelin verkkoon {0} ja avaa sitten t\u00e4m\u00e4 osoite.",
   "Box_SetUp_ComesBack_Format": "Jos PadForge ei voi liitty\u00e4 verkkoon {0}, t\u00e4m\u00e4n puhelimen nykyinen verkko palaa k\u00e4ytt\u00f6\u00f6n ja t\u00e4m\u00e4 sivu kertoo syyn.",
+  "Box_SetUp_NoCode": "P\u00e4\u00e4sykoodi n\u00e4kyy t\u00e4ss\u00e4 vasta, kun olet katkaissut virran laitteesta, jolla PadForge toimii, kytkenyt sen takaisin ja avannut t\u00e4m\u00e4n sivun uudelleen.",
   "Box_FirstVisit_Lead": "PadForgen sivu avautuu vain t\u00e4ll\u00e4 koodilla, ja alla oleva osoite sis\u00e4lt\u00e4\u00e4 sen.",
   "Box_FirstVisit_Open": "Avaa sivu",
   "Box_FirstVisit_Keep": "Koodi n\u00e4kyy t\u00e4ss\u00e4, kunnes PadForgen sivu avataan sill\u00e4 ensimm\u00e4isen kerran. S\u00e4ilyt\u00e4 osoite, jotta voit avata sivun toisella laitteella.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Sallitaanko, ett\u00e4 ohjain {0} yhdist\u00e4\u00e4 t\u00e4h\u00e4n laitteeseen?",
   "Box_KeysHeld_Xbox": "Xbox-virtuaaliohjain est\u00e4\u00e4 n\u00e4pp\u00e4inten, tekstin ja hiirisy\u00f6tteiden p\u00e4\u00e4syn tietokoneelle. Valitse PlayStation- tai Nintendo-ohjaintyyppi, jotta ne l\u00e4hetet\u00e4\u00e4n.",
   "Box_KeysHeld_NoRoom": "Virtuaaliohjaimet eiv\u00e4t j\u00e4t\u00e4 tilaa n\u00e4pp\u00e4imille, tekstille ja hiirisy\u00f6tteille. Valitse toinen esiasetus tai kytke virtuaaliohjain pois p\u00e4\u00e4lt\u00e4, jotta ne l\u00e4hetet\u00e4\u00e4n.",
+  "Box_KeyboardLayout": "N\u00e4pp\u00e4imist\u00f6asettelu",
+  "Box_KeyboardLayout_Desc": "Valitse asettelu, jota yhdistetty tietokone k\u00e4ytt\u00e4\u00e4, jotta m\u00e4\u00e4ritetyt n\u00e4pp\u00e4imet ja makrojen teksti tulevat oikein.",
   "Box_Layout": "Asettelu",
   "Box_Layout_Alone": "Vain peliohjaimen liit\u00e4nt\u00e4",
   "Box_Layout_Four": "Nelj\u00e4 liit\u00e4nt\u00e4\u00e4, kuten kaupasta ostetussa ohjaimessa",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Steamiin ei saatu yhteytt\u00e4. Tarkista yhteytesi. Jo tuomasi profiilit toimivat edelleen, koska ne on tallennettu t\u00e4h\u00e4n laitteeseen.",
   "Workshop_LegacyBody": "Steam ei listaa t\u00e4lle m\u00e4\u00e4ritykselle ladattavaa tiedostoa.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge kirjoittaa jokaisen n\u00e4pp\u00e4imen virtuaalin\u00e4pp\u00e4imist\u00f6ll\u00e4, jonka tietokone n\u00e4kee t\u00e4ss\u00e4 valitsemanasi mallina. Oletus on tavallinen n\u00e4pp\u00e4imist\u00f6. M\u00e4\u00e4ritystaulukko piilottaa n\u00e4pp\u00e4imet, joita malli ei voi l\u00e4hett\u00e4\u00e4.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge siirt\u00e4\u00e4 osoitinta virtuaalihiirell\u00e4, jonka tietokone n\u00e4kee t\u00e4ss\u00e4 valitsemanasi mallina. Oletus on tavallinen hiiri. M\u00e4\u00e4ritystaulukko piilottaa painikkeet ja py\u00f6r\u00e4t, joita mallilla ei ole.",
-  "Box_SetUp_NoCode": "P\u00e4\u00e4sykoodi n\u00e4kyy t\u00e4ss\u00e4 vasta, kun olet katkaissut virran laitteesta, jolla PadForge toimii, kytkenyt sen takaisin ja avannut t\u00e4m\u00e4n sivun uudelleen.",
-  "Box_KeyboardLayout": "N\u00e4pp\u00e4imist\u00f6asettelu",
-  "Box_KeyboardLayout_Desc": "Valitse asettelu, jota yhdistetty tietokone k\u00e4ytt\u00e4\u00e4, jotta m\u00e4\u00e4ritetyt n\u00e4pp\u00e4imet ja makrojen teksti tulevat oikein."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge siirt\u00e4\u00e4 osoitinta virtuaalihiirell\u00e4, jonka tietokone n\u00e4kee t\u00e4ss\u00e4 valitsemanasi mallina. Oletus on tavallinen hiiri. M\u00e4\u00e4ritystaulukko piilottaa painikkeet ja py\u00f6r\u00e4t, joita mallilla ei ole."
 }

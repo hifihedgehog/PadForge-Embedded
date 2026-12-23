@@ -117,6 +117,7 @@
   "Box_SetUp_NoAnswer": "Hindi sumagot ang PadForge. I-reload ang pahinang ito.",
   "Box_SetUp_Joining_Format": "Kumokonekta ang PadForge sa {0}. Ikonekta ang teleponong ito sa {0}, saka buksan ang address na ito.",
   "Box_SetUp_ComesBack_Format": "Kung hindi makakonekta ang PadForge sa {0}, babalik ang network na ito, at sasabihin ng pahinang ito kung bakit.",
+  "Box_SetUp_NoCode": "Lalabas lang dito ang access code kapag na-off at na-on mo na ulit ang device kung saan tumatakbo ang PadForge, at nabuksan muli ang pahinang ito.",
   "Box_FirstVisit_Lead": "Nabubuksan lang ang pahina ng PadForge gamit ang code na ito, at kasama ito sa address sa ibaba.",
   "Box_FirstVisit_Open": "Buksan ang Pahina",
   "Box_FirstVisit_Keep": "Ipinapakita rito ang code hanggang sa una nitong mabuksan ang pahina ng PadForge. Itago ang address para mabuksan ang pahina sa ibang device.",
@@ -145,6 +146,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Payagan ang {0} na kumonekta sa device na ito?",
   "Box_KeysHeld_Xbox": "Hindi hinahayaan ng Xbox virtual controller na makarating sa computer ang mga key, text, at input ng mouse. Pumili ng uri ng PlayStation o Nintendo controller para maipadala ang mga ito.",
   "Box_KeysHeld_NoRoom": "Walang iniiwang puwang ang mga virtual controller para sa mga key, text, at input ng mouse. Pumili ng ibang preset o i-off ang isang virtual controller para maipadala ang mga ito.",
+  "Box_KeyboardLayout": "Layout ng Keyboard",
+  "Box_KeyboardLayout_Desc": "Piliin ang layout na ginagamit ng nakakonektang computer, para tama ang lumabas na mga naka-map na key at text ng macro.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Gamepad interface lang",
   "Box_Layout_Four": "Apat na interface, gaya ng gamepad sa tindahan",
@@ -154,8 +157,5 @@
   "Workshop_ErrorBody": "Hindi maabot ang Steam. Suriin ang koneksyon mo. Patuloy na gumagana ang mga profile na na-import mo na: nasa device na ito ang mga ito.",
   "Workshop_LegacyBody": "Walang inililistang file na made-download ang Steam para sa config na ito.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "Tina-type ng PadForge ang bawat key sa isang virtual keyboard, na nakikita ng computer bilang ang modelong pipiliin mo rito. Karaniwang keyboard ang Default. Itinatago ng mapping table ang mga key na hindi kayang ipadala ng modelo.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "Ginagalaw ng PadForge ang pointer gamit ang isang virtual mouse, na nakikita ng computer bilang ang modelong pipiliin mo rito. Karaniwang mouse ang Default. Itinatago ng mapping table ang mga button at wheel na wala sa modelo.",
-  "Box_SetUp_NoCode": "Lalabas lang dito ang access code kapag na-off at na-on mo na ulit ang device kung saan tumatakbo ang PadForge, at nabuksan muli ang pahinang ito.",
-  "Box_KeyboardLayout": "Layout ng Keyboard",
-  "Box_KeyboardLayout_Desc": "Piliin ang layout na ginagamit ng nakakonektang computer, para tama ang lumabas na mga naka-map na key at text ng macro."
+  "Pad_Kbm_Device_Mouse_Tooltip": "Ginagalaw ng PadForge ang pointer gamit ang isang virtual mouse, na nakikita ng computer bilang ang modelong pipiliin mo rito. Karaniwang mouse ang Default. Itinatago ng mapping table ang mga button at wheel na wala sa modelo."
 }

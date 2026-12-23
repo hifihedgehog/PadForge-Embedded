@@ -87,6 +87,7 @@
   "Box_SetUp_NoAnswer": "PadForge nisqaqa mana kutichirqanchu. Kay paginata yapamanta cargay.",
   "Box_SetUp_Joining_Format": "PadForge nisqaqa {0} nisqaman tinkikuchkan. Kay celularta {0} nisqaman tinkichiy, chaymanta kay direcci\u00f3nta kichay.",
   "Box_SetUp_ComesBack_Format": "PadForge mana {0} nisqaman tinkikuyta atiptinqa, kay red kutimunqa, kay paginataq imarayku kasqanta willanqa.",
+  "Box_SetUp_NoCode": "Yaykuna c\u00f3digoqa mana kaypi rikukunqachu, PadForge llamk'asqan dispositivota wa\u00f1uchispa watiqmanta hap'ichinaykikama, kay paginata watiqmanta kichanaykikamapas.",
   "Box_FirstVisit_Lead": "PadForge-pa paginanqa kay c\u00f3digollawan kichakun, uraypi kaq direcci\u00f3ntaq chay c\u00f3digoyuq.",
   "Box_FirstVisit_Open": "Paginata kichay",
   "Box_FirstVisit_Keep": "C\u00f3digoqa kaypi rikukun, PadForge-pa paginanta \u00f1awpaq kutita kichanankama. Direcci\u00f3nta waqaychay, paginata wak dispositivopi kichanaykipaq.",
@@ -115,6 +116,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "{0} kay dispositivoman tinkikunanta saqinkichu?",
   "Box_KeysHeld_Xbox": "Xbox control virtualqa teclakunata, qillqata, mouse kuyuykunatapas computadoraman chayananta hark'an. Chaykunata kachanaykipaq PlayStation utaq Nintendo laya controlta akllay.",
   "Box_KeysHeld_NoRoom": "Control virtualkunaqa mana kitita saqinkuchu teclakunapaq, qillqapaq, mouse kuyuykunapaqpas. Chaykunata kachanaykipaq huk preajusteta akllay utaq huk control virtualta wa\u00f1uchiy.",
+  "Box_KeyboardLayout": "Teclado dise\u00f1o",
+  "Box_KeyboardLayout_Desc": "Tinkisqa computadorapa llamk'achisqan dise\u00f1ota akllay, asignasqa teclakunapas macropa qillqanpas allinta lluqsinanpaq.",
   "Box_Layout": "Dise\u00f1o",
   "Box_Layout_Alone": "Gamepad interfazlla",
   "Box_Layout_Four": "Tawa interfaz, tiendamanta control hina",
@@ -124,8 +127,5 @@
   "Workshop_ErrorBody": "Steam-man mana chayayta atikurqanchu. Tinkiyniykita qhaway. \u00d1awpaqta importasqa perfilkunaqa llamk'allanpuni: kay dispositivopi kanku.",
   "Workshop_LegacyBody": "Steam kay configuracionpaq mana uraykachina archivota listapi churanchu.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge nisqaqa sapa teclata huk teclado virtualpi qillqan, computadorataq chay tecladota kaypi akllasqayki modelota hina rikun. Predeterminado nisqaqa huk sapsi teclado. Asignaci\u00f3n tablaqa modelopa mana kachayta atisqan teclakunata pakan.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge nisqaqa punterota huk mouse virtualwan kuyuchin, computadorataq chay mouseta kaypi akllasqayki modelota hina rikun. Predeterminado nisqaqa huk sapsi mouse. Asignaci\u00f3n tablaqa modelopa mana kapusqan botonkunata, ruedakunatapas pakan.",
-  "Box_SetUp_NoCode": "Yaykuna c\u00f3digoqa mana kaypi rikukunqachu, PadForge llamk'asqan dispositivota wa\u00f1uchispa watiqmanta hap'ichinaykikama, kay paginata watiqmanta kichanaykikamapas.",
-  "Box_KeyboardLayout": "Teclado dise\u00f1o",
-  "Box_KeyboardLayout_Desc": "Tinkisqa computadorapa llamk'achisqan dise\u00f1ota akllay, asignasqa teclakunapas macropa qillqanpas allinta lluqsinanpaq."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge nisqaqa punterota huk mouse virtualwan kuyuchin, computadorataq chay mouseta kaypi akllasqayki modelota hina rikun. Predeterminado nisqaqa huk sapsi mouse. Asignaci\u00f3n tablaqa modelopa mana kapusqan botonkunata, ruedakunatapas pakan."
 }

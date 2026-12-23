@@ -108,6 +108,7 @@
   "Box_SetUp_NoAnswer": "Tsy namaly ny PadForge. Sokafy indray ity pejy ity.",
   "Box_SetUp_Joining_Format": "Eo am-pifandraisana amin'ny {0} ny PadForge. Ampifandraiso amin'ny {0} ity finday ity, avy eo sokafy ity adiresy ity.",
   "Box_SetUp_ComesBack_Format": "Raha tsy afaka mifandray amin'ny {0} ny PadForge, dia hiverina ity tambajotra ity, ary holazain'ity pejy ity ny antony.",
+  "Box_SetUp_NoCode": "Tsy hiseho eto ny kaody fidirana raha tsy vonoinao ary ampandehaninao indray ny fitaovana andehanan'ny PadForge, ary sokafanao indray ity pejy ity.",
   "Box_FirstVisit_Lead": "Ity kaody ity ihany no manokatra ny pejin'ny PadForge, ary ao anatin'ny adiresy etsy ambany izy.",
   "Box_FirstVisit_Open": "Sokafy ny pejy",
   "Box_FirstVisit_Keep": "Miseho eto ny kaody mandra-panokafany voalohany ny pejin'ny PadForge. Tehirizo ny adiresy hanokafana ilay pejy amin'ny fitaovana hafa.",
@@ -136,6 +137,8 @@
   "Box_Bluetooth_ConnectAsk_Format": "Avela hifandray amin'ity fitaovana ity ve ny {0}?",
   "Box_KeysHeld_Xbox": "Manakana ny kitendry, ny soratra ary ny fidirana totozy tsy ho tonga any amin'ny ordinatera ny controller virtoaly Xbox. Fidio karazana controller PlayStation na Nintendo raha handefa azy ireo.",
   "Box_KeysHeld_NoRoom": "Tsy mamela toerana ho an'ny kitendry, ny soratra ary ny fidirana totozy ny contr\u00f4leur virtoaly. Misafidiana preset hafa na vonoy ny contr\u00f4leur virtoaly iray raha handefa azy ireo.",
+  "Box_KeyboardLayout": "Layout an'ny fitendry",
+  "Box_KeyboardLayout_Desc": "Fidio ny layout ampiasain'ny ordinatera mifandray, mba hivoaka tsara ny kitendry misy mapping sy ny soratry ny macro.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Interface gamepad ihany",
   "Box_Layout_Four": "Interface efatra, toy ny contr\u00f4leur amidy",
@@ -145,8 +148,5 @@
   "Workshop_ErrorBody": "Tsy tratra ny Steam. Hamarino ny fifandraisanao. Mbola mandeha ny profil efa nampidirinao: eo amin'ity fitaovana ity izy ireo.",
   "Workshop_LegacyBody": "Tsy misy rakitra azo alaina ho an'ity config ity ao amin'ny Steam.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "Manoratra ny bokotra tsirairay amin'ny fitendry virtoaly ny PadForge, ary hitan'ny ordinatera ho toy ny modely fidinao eto ilay fitendry. Fitendry tsotra ny Par d\u00e9faut. Afenin'ny tabilaon'ny fanendrena ireo bokotra tsy azon'ilay modely alefa.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "Mamindra ny tondro amin'ny totozy virtoaly ny PadForge, ary hitan'ny ordinatera ho toy ny modely fidinao eto ilay totozy. Totozy tsotra ny Par d\u00e9faut. Afenin'ny tabilaon'ny fanendrena ireo bokotra sy kodiarana tsy ananan'ilay modely.",
-  "Box_SetUp_NoCode": "Tsy hiseho eto ny kaody fidirana raha tsy vonoinao ary ampandehaninao indray ny fitaovana andehanan'ny PadForge, ary sokafanao indray ity pejy ity.",
-  "Box_KeyboardLayout": "Layout an'ny fitendry",
-  "Box_KeyboardLayout_Desc": "Fidio ny layout ampiasain'ny ordinatera mifandray, mba hivoaka tsara ny kitendry misy mapping sy ny soratry ny macro."
+  "Pad_Kbm_Device_Mouse_Tooltip": "Mamindra ny tondro amin'ny totozy virtoaly ny PadForge, ary hitan'ny ordinatera ho toy ny modely fidinao eto ilay totozy. Totozy tsotra ny Par d\u00e9faut. Afenin'ny tabilaon'ny fanendrena ireo bokotra sy kodiarana tsy ananan'ilay modely."
 }
