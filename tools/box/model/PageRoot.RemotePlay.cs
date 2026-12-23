@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Windows.Threading;
 using BoxModel.Channel;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -72,9 +73,9 @@ public sealed class RemotePlayRoot : ObservableObject
     Func<bool> _linkIsOn;
     string _status = "", _statusText = "", _displayText = "";
     bool _isReady, _usesDisplay, _hasDisplay;
-    // What the user asked of the switch and the display's thread has not heard
-    // yet.
-    bool? _asked;
+    // How often the user moved the switch, and how many of those the display's
+    // thread has taken. That thread counts the second.
+    int _asked, _taken;
 
     /// <summary>An order went to the display's thread.</summary>
     internal event Action Ordered;
@@ -95,15 +96,16 @@ public sealed class RemotePlayRoot : ObservableObject
     public ObservableCollection<RemotePlayPc> Pcs { get; } = new();
 
     /// <summary>Whether the box uses a display. The display's thread keeps the
-    /// choice (StreamClient.Uses). Until it has, this holds the user's.</summary>
+    /// choice (StreamClient.Uses). Until it has taken the user's, this holds
+    /// it.</summary>
     public bool UsesDisplay
     {
         get => _usesDisplay;
         set
         {
             if (!SetProperty(ref _usesDisplay, value) || _display == null) return;
-            _asked = value;
-            _display.Use(value);
+            _asked++;
+            _display.Use(value, () => Interlocked.Increment(ref _taken));
             Ordered?.Invoke();
         }
     }
@@ -150,8 +152,7 @@ public sealed class RemotePlayRoot : ObservableObject
         IsReady = Status == "Ready";
         StatusText = IsReady ? string.Format(RemotePlayWords.Of("Ready_Format"), PadForge.MainWindow.JoinNames(ready)) : RemotePlayWords.Of(Status);
 
-        if (_asked == _display.Uses) _asked = null;
-        if (_asked == null) SetProperty(ref _usesDisplay, _display.Uses, nameof(UsesDisplay));
+        if (Volatile.Read(ref _taken) == _asked) SetProperty(ref _usesDisplay, _display.Uses, nameof(UsesDisplay));
         HasDisplay = on != null;
         DisplayText = on != null
             ? string.Format(CultureInfo.CurrentCulture, RemotePlayWords.Of("Display_Format"), on.Name is { Length: > 0 } own ? own : on.Socket, on.Width, on.Height, (on.MilliHertz / 1000.0).ToString("0.##", CultureInfo.CurrentCulture))
