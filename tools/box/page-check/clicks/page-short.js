@@ -10,7 +10,10 @@
 // - A taller window keeps the head in its place.
 // - Get Profiles, opened on a phone held upright and then turned, and the
 //   other way round, keeps its foot's buttons on the page.
-// - A controller's More menu closes as the phone is turned.
+// - A controller's More menu and a profile's close as the phone is turned.
+// - Get Profiles' Community tab scrolls to its last part, under the tabs.
+// - Where the panel of the picked device stands beside the list, it stays in
+//   sight as the last row is picked.
 // The run makes one Xbox controller and deletes it.
 (async function () {
     "use strict";
@@ -51,11 +54,24 @@
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
         await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the pane");
         made = S.navItems()[0].PadIndex;
-        for (var v of args.views || [[844, 330], [932, 380], [1024, 480]]) {
+        for (var v of args.views || [[667, 330], [844, 330], [932, 380], [1024, 480], [1300, 480]]) {
             var at = v.join(" by ") + ", ";
             await B.viewSize(v[0], v[1]);
             location.hash = "#/devices";
             await look(at + "Devices");
+            var rows = document.querySelectorAll("#page-devices .dv-row"), last = rows[rows.length - 1];
+            if (last && !document.querySelector("#page-devices.dv-stacked")) {
+                last.scrollIntoView({ block: "center" });
+                await B.sleep(200);
+                var hit = box(last.querySelector(".dv-namecell"));
+                ["mousePressed", "mouseReleased"].forEach(function (t) {
+                    window.cdpMouse(JSON.stringify({ type: t, x: hit.left + 15, y: hit.top + hit.height / 2, button: "left", buttons: t === "mousePressed" ? 1 : 0, clickCount: 1 }));
+                });
+                await B.waitFor(function () { return last.classList.contains("selected"); }, 5000, "the last row picked");
+                await B.sleep(700);
+                var above = box(document.getElementById("page-devices")).top - box(document.querySelector("#page-devices .dv-panelscroll")).top;
+                if (above > 20) faults.push(at + "the last device's panel starts " + Math.round(above) + " pixels over the page");
+            }
             location.hash = "#/pad/" + (made + 1);
             var sections = await B.waitFor(function () {
                 var s = Array.from(document.querySelectorAll("#page-pad .section-strip-button")).filter(function (b) { return b.getClientRects().length; });
@@ -90,6 +106,13 @@
         await B.viewSize(390, 700);
         await B.sleep(500);
         if (document.querySelector(".kit-menu")) faults.push("the More menu stayed open where the wide window had it");
+        await B.viewSize(1100, 700);
+        location.hash = "#/profiles";
+        (await B.waitFor(function () { return document.querySelector("#page-profiles [aria-haspopup=menu]"); }, 5000, "a profile's More button")).click();
+        await B.waitFor(function () { return document.querySelector(".pr-menu"); }, 3000, "a profile's menu");
+        await B.viewSize(390, 700);
+        await B.sleep(500);
+        if (document.querySelector(".pr-menu")) faults.push("a profile's menu stayed open where the wide window had it");
         for (var turn of [[[390, 760], [760, 330]], [[844, 330], [390, 700]]]) {
             await B.viewSize(turn[0][0], turn[0][1]);
             location.hash = "#/profiles";
@@ -107,12 +130,25 @@
                 if (r.width && (r.bottom > innerHeight || r.right > innerWidth || r.left < 0 || r.top < 0))
                     faults.push("Get Profiles turned to " + turn[1].join(" by ") + ": " + b.textContent.trim() + " stands off the page at " + Math.round(r.left) + ", " + Math.round(r.top));
             });
+            var tabs = document.querySelectorAll(".gp-tabs .segment");
+            tabs[1].click();
+            var pane = document.querySelector(".gp-community");
+            await B.waitFor(function () { return pane.getClientRects().length; }, 5000, "Community");
+            await B.sleep(500);
+            var top = box(pane.firstElementChild).top, over = box(tabs[1].parentNode).bottom;
+            if (top < over) faults.push("Get Profiles turned to " + turn[1].join(" by ") + ": Community starts " + Math.round(over - top) + " pixels over the tabs' lower edge");
+            var end = pane.querySelector(".gp-enable") || pane.lastElementChild, body = document.querySelector(".gp-dialog .pr-dlg-body");
+            end.scrollIntoView({ block: "nearest" });
+            await B.sleep(100);
+            if (box(end).bottom > box(body).bottom + 1) faults.push("Get Profiles turned to " + turn[1].join(" by ") + ": Community's last part stays under the foot");
+            tabs[0].click();
+            await B.sleep(500);
             foot[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
             await B.waitFor(function () { return !document.querySelector(".pr-dialog"); }, 5000, "the window gone");
         }
         if (faults.length) throw new Error(faults.join(" || "));
         out.records.push({ line: 0, check: places + " places on a phone turned on its side scroll with their page, whose sections' line stays at the top" });
-        out.records.push({ line: 0, check: "Get Profiles keeps its buttons on the page as a phone is turned, and a menu closes" });
+        out.records.push({ line: 0, check: "Get Profiles keeps its buttons on the page as a phone is turned, Community scrolls whole, and the menus close" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

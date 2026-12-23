@@ -3814,6 +3814,8 @@
         });
         r.letGo = Kit.holdMouse(el, cancelRename);
         placeRename();
+        // A phone that is turned moves the tab it stands under.
+        r.src.listen(global, "resize", placeRename);
         // Focus and SelectAll once the popup is laid out (3680-3686).
         input.focus({ preventScroll: true });
         input.select();

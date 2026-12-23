@@ -503,6 +503,17 @@
         B.step("Cancel");
         leftPress(tabButton(maskA), "the first layer's tab");
         var r2 = await openRename(maskA, NAMES[2], "a second right press on the layer's tab");
+        // A phone that is turned: the popup keeps its text and stays on the page.
+        var turned = [];
+        for (var size of [[1100, 600], [390, 700], [667, 330]]) {
+            await B.viewSize(size[0], size[1]);
+            await B.sleep(400);
+            var pr = r2.el.getBoundingClientRect();
+            if (!r2.el.isConnected || pr.left < 0 || pr.right > innerWidth || pr.top < 0 || pr.bottom > innerHeight) turned.push(size.join(" by ") + ": " + [pr.left, pr.top, pr.right, pr.bottom].map(Math.round).join(", "));
+        }
+        await B.viewSize();
+        await B.sleep(300);
+        if (turned.length) throw new Error("the rename popup stands off the page at " + turned.join(" and "));
         typeInto(r2.input, NAMES[3], "the popup's box");
         var hc = B.asks(["RenameLayerCancel_Click", "RenameLayerSave_Click"]);
         try { B.click(r2.el.querySelector(".pm-rename-cancel"), "Cancel"); } finally { var gc = hc.stop(); }

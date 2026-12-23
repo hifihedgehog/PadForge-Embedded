@@ -416,6 +416,8 @@
             ev.preventDefault();
             ev.stopPropagation();
         });
+        // Its place was for the window's old size.
+        bag.listen(global, "resize", close);
         var letGo = global.BoxPadKit.holdMouse(menu, close);
 
         var api = { close: close };
