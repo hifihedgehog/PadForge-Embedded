@@ -131,6 +131,14 @@ static partial class ClientCheck
         Button(1, true);
         Button(1, false);
         Is("and come before the next click", pc.Take(), "w135 D1 U1");
+        for (int i = 0; i < 3; i++) Wheel(-30, 15);
+        Over(pc);
+        Is("they wait as long as the way is slow", pc.Take(), "");
+        pc.Unheard = 0;
+        Over(pc);
+        Is("and go when it is not, though the wheel stands still", pc.Take(), "w45 s-90");
+        Over(pc);
+        Is("one time", pc.Take(), "");
         pc.Unheard = 0;
 
         Do(new KeyNews(KeyStep.Place, 0, 0, 0, 65535 / 2, 65535 / 2));

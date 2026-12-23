@@ -25,10 +25,16 @@ sealed class PageInput : IPlayPageInput, IDisposable
     /// gone, and what is down goes up (RemotePlayInput.Silence).</summary>
     static readonly TimeSpan Silence = TimeSpan.FromSeconds(1);
 
+    /// <summary>How often a wheel that goes on turning is told. The browser's
+    /// network can hold its steps back and give them all at once, and with 63
+    /// events that the PC has not heard the link lets go of everything
+    /// (PlayInputSender.Event).</summary>
+    static readonly TimeSpan BetweenTurns = TimeSpan.FromMilliseconds(15);
+
     readonly object _gate = new();
     readonly IPlayInputOutput _way;
     readonly TimeProvider _time;
-    readonly ITimer _clock;
+    readonly ITimer _clock, _turner;
     /// <summary>The keys and the buttons that are down, as they went
     /// down.</summary>
     readonly HashSet<PlayInputEvent> _held = new();
@@ -37,6 +43,12 @@ sealed class PageInput : IPlayPageInput, IDisposable
     /// <summary>When the page last spoke.</summary>
     long _heard;
     bool _allowed, _rests, _runs, _over;
+    /// <summary>What a wheel turned since it was last told, in its units, and
+    /// whether that was a moment ago.</summary>
+    int _away, _across;
+    bool _turns;
+    /// <summary>Text went to the PC, and may wait in the link.</summary>
+    bool _typed;
 
     /// <param name="way">Where it goes. It takes a call from any thread and
     /// never makes it wait.</param>
@@ -46,26 +58,40 @@ sealed class PageInput : IPlayPageInput, IDisposable
         _way = way;
         _time = time ?? TimeProvider.System;
         _clock = _time.CreateTimer(_ => Listen(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _turner = _time.CreateTimer(_ => Turned(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Whether the PC lets the page control it. It says so itself, and
-    /// until then it does not.</summary>
-    internal bool Allowed { set => Set(ref _allowed, value); }
+    /// until then it does not. Text that is still on its way when the PC takes
+    /// the right back must not be typed when it gives it again, so then the end is
+    /// said though nothing is down.</summary>
+    internal bool Allowed
+    {
+        set
+        {
+            lock (_gate)
+            {
+                _allowed = value;
+                if (!Counts) ReleaseAll(_typed && !value);
+            }
+        }
+    }
 
     /// <summary>Whether nobody looks at the page.</summary>
-    internal bool Rests { set => Set(ref _rests, value); }
+    internal bool Rests
+    {
+        set
+        {
+            lock (_gate)
+            {
+                _rests = value;
+                if (!Counts) ReleaseAll();
+            }
+        }
+    }
 
     bool Counts => _allowed && !_rests && !_over;
     bool Holds => _fingers != 0 || _held.Count > 0;
-
-    void Set(ref bool what, bool value)
-    {
-        lock (_gate)
-        {
-            what = value;
-            if (!Counts) ReleaseAll();
-        }
-    }
 
     public void Move(int x, int y)
     {
@@ -93,6 +119,7 @@ sealed class PageInput : IPlayPageInput, IDisposable
                 if (touch.Phase == PlayTouchPhase.Down) _fingers |= finger;
                 else if (touch.Phase != PlayTouchPhase.Move) _fingers &= ~finger;
             }
+            Turn();
             _way.Touch(touches);
             Heard();
         }
@@ -105,6 +132,15 @@ sealed class PageInput : IPlayPageInput, IDisposable
             if (!Counts) return;
             switch (input.Kind)
             {
+                case PlayInputKind.Wheel or PlayInputKind.WheelSideways:
+                    if (input.Kind == PlayInputKind.Wheel) _away += (short)input.Code;
+                    else _across += (short)input.Code;
+                    if (!_turns) Turned();
+                    Heard();
+                    return;
+                case PlayInputKind.Character:
+                    _typed = true;
+                    break;
                 case PlayInputKind.KeyDown or PlayInputKind.ButtonDown:
                     _held.Add(input);
                     break;
@@ -112,10 +148,36 @@ sealed class PageInput : IPlayPageInput, IDisposable
                 case PlayInputKind.ButtonUp when !_held.Remove(input with { Kind = PlayInputKind.ButtonDown }):
                     return;
             }
+            Turn();
             _way.Apply(input);
             Heard();
         }
     }
+
+    /// <summary>Tells what the wheel turned. The next steps are added up for a
+    /// moment, and when none came the wheel stands still.</summary>
+    void Turned()
+    {
+        lock (_gate)
+        {
+            _turns = _away != 0 || _across != 0;
+            if (!_turns) return;
+            Turn();
+            _turner.Change(BetweenTurns, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>Called before anything else goes, so that it stays behind the
+    /// wheel. The mouse's motion alone does not wait for it: a hand that moves
+    /// while it turns the wheel would send every step by itself.</summary>
+    void Turn()
+    {
+        if (_away != 0) _way.Apply(new PlayInputEvent(PlayInputKind.Wheel, false, Units(_away), 0));
+        if (_across != 0) _way.Apply(new PlayInputEvent(PlayInputKind.WheelSideways, false, Units(_across), 0));
+        _away = _across = 0;
+    }
+
+    static ushort Units(int units) => unchecked((ushort)(short)Math.Clamp(units, short.MinValue, short.MaxValue));
 
     /// <summary>The page spoke, whatever it said.</summary>
     public void Hold()
@@ -125,7 +187,11 @@ sealed class PageInput : IPlayPageInput, IDisposable
 
     public void LetGo()
     {
-        lock (_gate) ReleaseAll();
+        lock (_gate)
+        {
+            Turn();
+            ReleaseAll();
+        }
     }
 
     /// <summary>The clock runs while something is down. A word of the page only
@@ -155,9 +221,12 @@ sealed class PageInput : IPlayPageInput, IDisposable
         }
     }
 
-    void ReleaseAll()
+    /// <param name="always">Also when nothing is down.</param>
+    void ReleaseAll(bool always = false)
     {
-        if (!Holds) return;
+        _away = _across = 0;
+        if (!Holds && !always) return;
+        _typed = false;
         _fingers = 0;
         _held.Clear();
         _way.Apply(new PlayInputEvent(PlayInputKind.ReleaseAll, false, 0, 0));
@@ -177,5 +246,6 @@ sealed class PageInput : IPlayPageInput, IDisposable
             ReleaseAll();
         }
         _clock.Dispose();
+        _turner.Dispose();
     }
 }
