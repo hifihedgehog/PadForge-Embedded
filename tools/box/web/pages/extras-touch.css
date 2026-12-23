@@ -1,0 +1,185 @@
+/* The Extras page's Touchpad Overlay and Touch Controller (PadForge's
+   Views/ExtrasPage.xaml, TouchpadOverlayPage and TouchControllerPage), drawn
+   by pages/extras-touch.js over the parts of pages/extras.css, and the Touch
+   Controller's Arrange, drawn by pages/extras-arrange.js. */
+
+/* A row's note at the control column (ExtraRowNote): 272 in, 4 into the row
+   over it, 12 at its end and 10 under. */
+#page-extras .ex-to-note {
+    margin-block: -4px 10px;
+    margin-inline: 272px 12px;
+}
+/* A slider 240 wide at the most, and its number at 12. The number that leads
+   its row stands at the control column. */
+#page-extras .ex-to-slider {
+    --MaxWidth: 240px;
+}
+#page-extras .ex-to-edit {
+    font-size: 12px;
+}
+#page-extras .dz-value-edit.ex-to-first {
+    margin-inline-start: 0;
+}
+/* The second of two notes under the cards, 4 under the first. */
+#page-extras .ex-note.ex-to-next {
+    margin-top: 4px;
+}
+
+/* The pads: New Pad's plus before its words, No pads yet 6 over and under. A
+   pad's line 10 over and under, its well, its name and its buttons 16 apart on
+   lines 10 apart, a hairline over each line but the first. */
+#page-extras .ex-to-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+#page-extras .ex-to-none {
+    margin: 6px 0;
+}
+#page-extras .ex-to-pad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 10px 0;
+}
+#page-extras .ex-to-pad.ex-rule {
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+/* The well 196 by 124 with corners 6 on the field's fill, the picture in it
+   192 by 120 at the most in its own shape. */
+#page-extras .ex-to-well {
+    flex: none;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 196px;
+    height: 124px;
+    overflow: hidden;
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 6px;
+    background: var(--SteelFieldBrush);
+}
+#page-extras .ex-to-well > img {
+    display: block;
+    width: 192px;
+    height: 120px;
+    object-fit: contain;
+}
+#page-extras .ex-to-well > img[hidden] {
+    display: none;
+}
+#page-extras .ex-to-who {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+#page-extras .ex-to-chosen {
+    margin-top: 6px;
+    color: var(--EmberHotBrush);
+    font-size: 13px;
+}
+#page-extras .ex-to-buttons {
+    display: flex;
+    align-items: center;
+}
+#page-extras .ex-to-buttons > .ex-button:not(:last-child) {
+    margin-inline-end: 10px;
+}
+
+/* Arrange: over the whole page, on the look's ground. The tools stand in lines
+   over the pad (TouchControllerArrangeWindow.xaml, ToolRow, PickedRow and
+   NoticeText), where PadForge has them in a panel on it. */
+.arr-view {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: 12px;
+    background: var(--SteelGroundBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    outline: none;
+}
+.arr-tools {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+}
+.arr-tools .pr-dlg-button {
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+.arr-tools .arr-grid {
+    margin-inline: 4px 10px;
+    font-size: 13px;
+}
+.arr-tools .text-box {
+    width: 170px;
+    min-height: 34px;
+    margin: 0;
+}
+.arr-tools .text-box.arr-label {
+    width: 130px;
+}
+.arr-tools .arr-end {
+    margin-inline-start: auto;
+    display: flex;
+    gap: 6px;
+}
+.arr-tools .segment-track {
+    margin-inline-end: 2px;
+}
+.arr-notice {
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+/* The room the pad is drawn in, and the display in it, scaled to fit. Its
+   units are the display's pixels, from left to right in every language. */
+.arr-room {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    direction: ltr;
+}
+.arr-screen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background-color: var(--SteelBandBrush);
+    outline: none;
+    touch-action: none;
+    user-select: none;
+    cursor: default;
+}
+.arr-screen > * {
+    position: absolute;
+    pointer-events: none;
+}
+.arr-screen > .arr-middle {
+    background: var(--SteelLineBrush);
+}
+.arr-grip {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    border-style: solid;
+    border-color: var(--SteelLineBrush);
+    background: var(--SteelRaisedBrush);
+}
+.arr-grip.lit {
+    border-color: var(--EmberBrush);
+}
+.arr-grip > svg {
+    display: block;
+    width: 36%;
+    fill: var(--TextFillColorSecondaryBrush);
+}

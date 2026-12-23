@@ -554,18 +554,16 @@ public sealed class CatalogRoot
     // Crosshair sits over the game on the PC's display and the Magnifier
     // must see that display. The Recenter, Fix Position, Limit Region and Move
     // to Screen Position steps place the pointer on the PC's screen, and
-    // Pointer Mode Set and Cycle switch to modes that do. The Touchpad
-    // Overlay, the Screen Overlay and the Touch Controller draw over the game
-    // on the PC's screen, and the box is headless. The others go out in
-    // PadForge's order.
+    // Pointer Mode Set and Cycle switch to modes that do. The Screen Overlay
+    // draws over the game on the PC's screen. The others go out in PadForge's
+    // order.
     static readonly HashSet<MacroActionType> PcOnly = new()
     {
         MacroActionType.RunProgram, MacroActionType.SystemVolume, MacroActionType.AppVolume,
         MacroActionType.ToggleCrosshair, MacroActionType.ToggleMagnifier, MacroActionType.MagnifierWhileHeld,
         MacroActionType.MouseRecenter, MacroActionType.MouseFixPosition, MacroActionType.MouseLimitRegion,
         MacroActionType.MoveMouseToScreenPosition, MacroActionType.PointerModeSet, MacroActionType.PointerModeCycle,
-        MacroActionType.ToggleTouchpadOverlay, MacroActionType.ToggleScreenOverlay, MacroActionType.ToggleTouchController,
-        MacroActionType.ShowTouchControllerPad, MacroActionType.TouchControllerWhileHeld,
+        MacroActionType.ToggleScreenOverlay,
     };
 
     public IReadOnlyList<MacroTypeChoice> Choices =>
