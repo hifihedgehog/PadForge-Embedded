@@ -11273,6 +11273,100 @@
     "suffix": ""
   },
   {
+    "name": "SearchService.cs",
+    "source": "PadForge.App/Search/SearchService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 23
+      },
+      {
+        "text": "    internal sealed partial class SearchService"
+      },
+      {
+        "first": 25,
+        "last": 180
+      },
+      {
+        "first": 185,
+        "last": 187
+      },
+      {
+        "first": 216,
+        "last": 242
+      },
+      {
+        "first": 244,
+        "last": 261
+      },
+      {
+        "first": 303,
+        "last": 317
+      },
+      {
+        "first": 453,
+        "last": 685
+      },
+      {
+        "first": 727,
+        "last": 728
+      }
+    ],
+    "check": {
+      "24": "internal sealed class SearchService",
+      "181": "private PadPage Pad => _pageOf(SearchPage.Pad) as PadPage;",
+      "183": "private PadViewModel BoundPad => Pad?.DataContext as PadViewModel;",
+      "185": "private static bool IsMade(PadViewModel pad)",
+      "186": "=> pad != null && pad.PadIndex >= 0 && pad.PadIndex < InputManager.MaxPads && SettingsManager.SlotCreated[pad.PadIndex];",
+      "216": "/// <summary>Reads which entries show now: on each controller made",
+      "243": "if (Pad == null) return;",
+      "244": "_readBound = BoundPad;",
+      "260": "private bool _othersToRead;",
+      "262": "/// <summary>Reads every controller made but the bound one, which",
+      "269": "internal void ReadOtherControllers()",
+      "303": "/// <summary>Reads the other controllers at Background priority, once",
+      "316": "}",
+      "318": "/// <summary>Reads the entries <paramref name=\"which\"/> picks as their",
+      "453": "/// <summary>The results for a query, grouped and ranked: each group's",
+      "684": "}",
+      "690": "private string ValueOf(SearchEntry entry, object payload)",
+      "727": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "SearchLocator.cs",
+    "source": "PadForge.App/Search/SearchLocator.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 117
+      },
+      {
+        "text": "            // Kept for the language, so a letter typed asks for no word twice.\n            if (label.Key != null) return BoxModel.BoxSearch.Word(label.Key);"
+      },
+      {
+        "first": 119,
+        "last": 123
+      },
+      {
+        "text": "        /// <summary>A label's English words as the box has them, so a word\n        /// the box does not use is not found in any language\n        /// (PlatformWords.cs).</summary>\n        internal static string EnglishText(SearchLabel label)\n            => label?.Key == null ? null : BoxModel.BoxSearch.EnglishWord(label.Key);"
+      },
+      {
+        "first": 126,
+        "last": 320
+      }
+    ],
+    "check": {
+      "124": "internal static string EnglishText(SearchLabel label)",
+      "125": "=> label?.Key == null ? null : Strings.ResourceManager.GetString(label.Key, CultureInfo.InvariantCulture);",
+      "118": "if (label.Key != null) return Strings.Get(label.Key);"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "PadPage.FractionToPercentConverter.cs",
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [

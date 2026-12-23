@@ -212,7 +212,6 @@ PadForge.App/ViewModels/RemotePlayPage.cs
 PadForge.App/ViewModels/PluginItems.cs
 PadForge.App/ViewModels/PluginSettingItems.cs
 PadForge.App/Common/Reach.cs
-PadForge.App/Search/SearchService.cs
 PadForge.App/Services/Plugins/Replay.cs
 PadForge.App/Search/SearchResult.cs
 PadForge.App/Services/Plugins/FeederClock.cs
@@ -615,7 +614,6 @@ PadForge.SteamWorkshop/Translation/XInputTargetTable.cs
 PadForge.SteamWorkshop/Vdf/VdfNode.cs
 PadForge.SteamWorkshop/Vdf/VdfParser.cs
 PadForge.SteamWorkshop/Vdf/VdfSyntaxException.cs
-PadForge.App/Search/SearchLocator.cs
 PadForge.App/Common/BatteryGlyphs.cs
 PadForge.App/Common/CommandLineSwitches.cs
 PadForge.App/Common/ConfigImport/ForeignConfigImporter.cs
@@ -924,3 +922,4 @@ PadForge.App/Converter/EnumEqualityConverter.cs
 PadForge.App/Converter/EnumIndexConverter.cs
 PadForge.App/Converter/OneBasedIndexConverter.cs
 PadForge.App/Converter/LogScaleConverter.cs
+PadForge.App/ViewModels/SearchViewModel.cs

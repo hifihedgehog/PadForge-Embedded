@@ -62,7 +62,7 @@ internal sealed class BoxMarkupView
 
     internal static string Attr(XElement e, string name) => e.Attributes().FirstOrDefault(a => a.Name.LocalName == name && a.Name.Namespace != X)?.Value;
 
-    private static string NameOf(XElement e) => (string)e.Attribute(X + "Name") ?? Attr(e, "Name");
+    internal static string NameOf(XElement e) => (string)e.Attribute(X + "Name") ?? Attr(e, "Name");
 
     /// <summary>The view and the element above one: a card's template hands
     /// over to the list that draws it, on the page's own data.</summary>
@@ -124,7 +124,7 @@ internal sealed class BoxMarkupView
     /// <summary>The parts of the controller page PadForge shows and hides in
     /// code, by PadPage.SyncTabVisibility's own lines (PadPage.xaml.cs 969-1016
     /// and 1242-1435). Null for a part it leaves alone.</summary>
-    private static bool? SetInCode(PadViewModel pad, string name)
+    internal static bool? SetInCode(PadViewModel pad, string name)
     {
         var c = pad.SelectedDeviceCaps;
         var type = pad.OutputType;

@@ -141,6 +141,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--host-sound") return HostSoundCheck.Run(args);
         if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
         if (args.Length > 0 && args[0] == "--languages") return LanguageCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--search") return SearchCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
         if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
         if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);

@@ -198,6 +198,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// (PageRoot.TouchController.cs).</summary>
     partial void ConfigureTouchController(GraphWriter gw);
 
+    /// <summary>Search in the title bar: its words, its results and the
+    /// index they come from (PageRoot.Search.cs).</summary>
+    partial void ConfigureSearch(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -486,6 +490,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureRemotePlay(gw);
         ConfigureOverlays(gw);
         ConfigureTouchController(gw);
+        ConfigureSearch(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
