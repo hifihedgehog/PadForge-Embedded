@@ -170,12 +170,8 @@ static void close_device(struct vendor_device *d, bool there)
 /* Whether the interface at PATH has the driver's endpoint as the fork's rule
    wants it, and a transfer's type and length on it. The packet size is the
    rule's where it names one, and a bulk read holds a whole number of
-   packets (SDL_VendorUSB_SelectEndpoints, SDL_hidapi_vendorusb.c 411-493).
-   With a REPORT, a read of an interrupt endpoint holds as many packets as
-   one report takes, as the kernel's HID driver reads one
-   (drivers/hid/usbhid/hid-core.c 1102 and 1159 at raspberrypi-linux
-   c9052a6). */
-static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int bulk_read, int report, struct usbdevfs_urb *urb)
+   packets (SDL_VendorUSB_SelectEndpoints, SDL_hidapi_vendorusb.c 411-493). */
+static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int bulk_read, struct usbdevfs_urb *urb)
 {
     char folder[96];
     snprintf(folder, sizeof folder, "%s/ep_%02x", path, address);
@@ -184,13 +180,12 @@ static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int 
     if (packet <= 0 || attributes < 0 || (size && packet != size) ||
         (type != USB_ENDPOINT_XFER_BULK && type != USB_ENDPOINT_XFER_INT))
         return false;
-    int length = type == USB_ENDPOINT_XFER_BULK ? bulk_read : (report + packet - 1) / packet * packet;
-    if (!length)
-        length = packet;
+    if (type == USB_ENDPOINT_XFER_INT || !bulk_read)
+        bulk_read = packet;
     urb->type = type == USB_ENDPOINT_XFER_BULK ? USBDEVFS_URB_TYPE_BULK : USBDEVFS_URB_TYPE_INTERRUPT;
     urb->endpoint = address;
-    urb->buffer_length = length;
-    return length % packet == 0;
+    urb->buffer_length = bulk_read;
+    return bulk_read % packet == 0;
 }
 
 /* The number of the interface the driver reads, or -1 while no interface has
@@ -225,8 +220,8 @@ static bool open_device(const struct vendor_driver *driver, const char *device, 
     int class = read_number(path, "bInterfaceClass", 16);
     if (class >= 0 && driver->class >= 0 && class != driver->class)
         return true;
-    if (bus < 0 || number < 0 || class < 0 || !take_endpoint(path, driver->in, driver->in_size, driver->bulk_read, driver->report, &in) ||
-        (driver->out && !take_endpoint(path, driver->out, driver->out_size, 0, 0, &out)))
+    if (bus < 0 || number < 0 || class < 0 || !take_endpoint(path, driver->in, driver->in_size, driver->bulk_read, &in) ||
+        (driver->out && !take_endpoint(path, driver->out, driver->out_size, 0, &out)))
         return false;
     snprintf(node, sizeof node, "/dev/bus/usb/%03d/%03d", bus, number);
     int fd = open(node, O_RDWR | O_CLOEXEC);
