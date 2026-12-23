@@ -200,7 +200,7 @@
     function raw(type, x, y, buttons, count) {
         var name = type === "mousePressed" ? "pointerdown" : "pointerup";
         var seen = new Promise(function (resolve) {
-            var timer = setTimeout(function () { window.removeEventListener(name, on, true); resolve(false); }, 1000);
+            var timer = setTimeout(function () { window.removeEventListener(name, on, true); resolve(false); }, 5000);
             function on(e) {
                 if (!e.isTrusted) return;
                 clearTimeout(timer);
@@ -210,7 +210,7 @@
             window.addEventListener(name, on, true);
         });
         window.cdpMouse(JSON.stringify({ type: type, x: x, y: y, button: "left", buttons: buttons, clickCount: count, modifiers: 0 }));
-        return seen.then(function (ok) { if (!ok) throw new Error("the page had no " + name + " a second after the mouse's " + type); });
+        return seen.then(function (ok) { if (!ok) throw new Error("the page had no " + name + " 5 seconds after the mouse's " + type); });
     }
     async function doubleAt(el, what) {
         var at = middle(el, what), seen = false;

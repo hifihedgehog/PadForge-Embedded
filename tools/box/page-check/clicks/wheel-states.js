@@ -18,7 +18,10 @@
 // force feedback facts and whether the group shows. It makes a controller
 // holding the wheel, or takes the one a run before it left. --set
 // '{"seconds":S}' reads the live torque for S seconds, 3 by default, and
-// '{"rangeOff":true}' turns Set Rotation Range off first. It hands back
+// '{"rangeOff":true}' turns Set Rotation Range off first. wants says which
+// wheel the run is for, and the run fails on any other: "native" for the
+// G29, "generic", "nospring", or "none" for a wheel with no constant force,
+// which shows no Wheel group. Without wants it reports alone. It hands back
 // booleans and numbers, and leaves the controller in place, so restore
 // the board's settings after it.
 (async function () {
@@ -52,6 +55,22 @@
         return null;
     }
     function rowShown(words) { return shown(rowBy(words)); }
+
+    // What the page shows for the wheel wants names, against what was read.
+    var WANTS = {
+        native: { native: true, generic: false, group: true, first: "Spring", live: true },
+        generic: { native: false, generic: true, group: true, first: "Spring", live: true },
+        nospring: { native: false, generic: true, group: true, first: "Off", live: true },
+        none: { native: false, generic: false, group: false }
+    };
+    function same(got) {
+        if (args.wants === undefined) return;
+        var want = WANTS[args.wants];
+        if (!want) throw new Error("no such wheel to want: " + args.wants);
+        Object.keys(want).forEach(function (k) {
+            if (got[k] !== want[k]) throw new Error("for the wheel " + args.wants + ", " + k + " reads " + got[k] + " and not " + want[k]);
+        });
+    }
 
     try {
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
@@ -91,6 +110,7 @@
             await B.section(pi, "Rumble & Haptics");
             await B.sleep(1500);
             note("Wheel group shown " + shown(group()));
+            same({ native: false, generic: false, group: shown(group()) });
             out.ok = true;
             out.notes = out.notes.map(plain);
             return out;
@@ -121,8 +141,9 @@
         }
         await B.sleep(400);
         var first = picker && picker.options[0] ? picker.options[0].textContent : null;
+        var firstRead = first === W.spring ? "Spring" : first === W.off ? "Off" : "something else", liveMoves = false;
         note("in the first mode: Mode shown " + shown(modeRow) + ", its first choice reads "
-            + (first === W.spring ? "Spring" : first === W.off ? "Off" : "something else") + ", Auto Centering Strength shown "
+            + firstRead + ", Auto Centering Strength shown "
             + rowShown(W.strength) + " (CenteringStrengthShown " + (P().CenteringStrengthShown === true) + ")");
 
         if (!shown(modeRow)) {
@@ -151,11 +172,13 @@
             }
             var live = samples.filter(function (s) { return s.shown; });
             var moving = live.filter(function (s) { return isFinite(s.torque) && Math.abs(s.torque) > 0.0005; });
+            liveMoves = live.length > 0 && moving.length > 0;
             var last = live.length ? live[live.length - 1] : null;
             note("live view shown in " + live.length + " of " + samples.length + " readings over " + seconds + " s; torque other than 0 in "
                 + moving.length + ", first at " + (moving.length ? Math.round(moving[0].t) : -1) + " ms; last torque "
                 + (last ? round(last.torque, 3) : "none") + " N.m at " + (last ? round(last.angle, 1) : "none") + " degrees");
         }
+        same({ native: shown(wheelCard()), generic: caps.hasGenericWheel === true, group: shown(group()), first: firstRead, live: liveMoves });
         out.ok = true;
     } catch (e) {
         out.ok = false;
