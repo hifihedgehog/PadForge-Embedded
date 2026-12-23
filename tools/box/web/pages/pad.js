@@ -104,6 +104,7 @@
     var picked = 0;       // the checked section
     var mounted = null;   // { index, section, pad } while one is mounted
     var visible = false;  // the page shows
+    var shownSlot = null; // the slot it shows, by its PadIndex
 
     // The slot's PadViewModel, or null while the page does not show or the
     // box has not sent it.
@@ -828,9 +829,20 @@
                 if (!column || !group.getClientRects().length || !host.contains(column)) return;
                 var edge = column.getBoundingClientRect().top + column.clientTop
                     + parseFloat(global.getComputedStyle(column).paddingTop);
-                host.scrollTop = Math.max(0, group.getBoundingClientRect().top - edge);
+                var down = Math.max(0, group.getBoundingClientRect().top - edge);
+                if (pageScrolls()) root.scrollTop = sectionTop() + down;
+                else host.scrollTop = down;
             });
         });
+    }
+
+    // On a narrow page the page scrolls as a whole, its head too (pad.css).
+    // A section's top is then where the head has gone up and the sections'
+    // line stands over it.
+    function pageScrolls() { return !!host && global.getComputedStyle(host).overflowY === "visible"; }
+    function sectionTop() {
+        var at = host.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+        return Math.max(0, at - els.strip.parentNode.offsetHeight);
     }
 
     // Checks a section's button, and shows the section while the page
@@ -838,8 +850,11 @@
     function choose(index) {
         picked = index;
         els.buttons.forEach(function (b, i) { b.setAttribute("aria-checked", i === index ? "true" : "false"); });
+        var down = root.scrollTop;
         if (visible) mountPicked();
         showPicked();
+        // Another section starts at its top, with the head where it was.
+        if (pageScrolls()) root.scrollTop = Math.min(down, sectionTop());
     }
 
     // The strip scrolls sideways on a narrow page (pad.css), so the picked
@@ -1265,9 +1280,13 @@
             visible = true;
             render();
             if (!was || !mounted || mounted.pad !== padEntry() || mounted.index !== picked) mountPicked();
+            // Another controller's page starts at its top.
+            if (shownSlot !== slotKey(padEntry())) root.scrollTop = 0;
+            shownSlot = slotKey(padEntry());
         },
         hide: function () {
             visible = false;
+            shownSlot = null;
             closeMore();
             if (K) K.dropMenuPress();
             unmountShown();

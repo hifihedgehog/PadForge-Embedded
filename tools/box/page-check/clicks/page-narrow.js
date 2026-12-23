@@ -17,7 +17,10 @@
 // - At each width, each page's controls stand inside the page or inside a
 //   part that scrolls sideways, and no page scrolls sideways as a whole:
 //   Home, Devices, Profiles, Extras, each group of Settings, About, and each
-//   section of a controller's page with its folds open.
+//   section of a controller's page with its folds open, Mappings once with a
+//   row of its list open and once with that control picked in the picture.
+// - The head of a controller's page scrolls away and the sections' line stays,
+//   and a picked section starts at its top with the head where it was.
 // The run makes one Xbox controller and deletes it. The notes give widths,
 // counts and the page's own class names only.
 (async function () {
@@ -310,6 +313,38 @@
                 if (at.left < strip.left - 1 || at.right > strip.right + 1) faults.push("the picked section's button is cut off at " + widths[i]);
                 await fits("section " + s.textContent);
             }
+            var page = $("page-pad"), band = page.querySelector(".section-band"), host = $("pad-section-host");
+            sections[1].click();
+            await B.sleep(500);
+            page.scrollTop = 2000;
+            await B.sleep(100);
+            if (!page.scrollTop || Math.abs(box(band).top - box(page).top) > 1)
+                throw new Error("at " + widths[i] + " the page scrolled by " + page.scrollTop + " and the sections' line stands " + Math.round(box(band).top - box(page).top) + " under its top");
+            sections[0].click();
+            await B.sleep(500);
+            if (Math.abs(box(band).top - box(page).top) > 1 || Math.abs(box(host).top - box(band).bottom) > 1)
+                throw new Error("the picked section does not start under the sections' line at " + widths[i]);
+            var view = function (words) { return Array.from(page.querySelectorAll(".pv-card-head .segment")).filter(function (v) { return v.textContent === words; })[0]; };
+            var words = Array.from(page.querySelectorAll(".pv-card-head .segment")).map(function (v) { return v.textContent; });
+            view(words[1]).click();
+            var row = await B.waitFor(function () { return page.querySelector(".pm-row"); }, 3000, "the mapping list");
+            if (!row.classList.contains("open")) row.querySelector(".pm-chevron").click();
+            await B.waitFor(function () { return page.querySelector(".pm-row.open .pm-details"); }, 3000, "the open row");
+            await fits("the list");
+            var cells = page.querySelector(".pm-row .pm-cells");
+            if (cells.firstElementChild.children.length && box(cells).width < 180) faults.push("the list's cells have " + Math.round(box(cells).width) + " pixels at " + widths[i]);
+            view(words[0]).click();
+            await B.waitFor(function () { return page.querySelector(".pv-bar .pm-details"); }, 3000, "the picked control's bar");
+            await fits("the picture");
+            // The page opens at its top each time.
+            page.scrollTop = 200;
+            var back = location.hash;
+            location.hash = "#/home";
+            await B.waitFor(function () { return !page.getClientRects().length; }, 3000, "Home");
+            location.hash = back;
+            await B.waitFor(function () { return page.getClientRects().length && host.firstElementChild; }, 3000, "the controller's page");
+            await B.sleep(300);
+            if (page.scrollTop) faults.push("the controller's page opened " + Math.round(page.scrollTop) + " down at " + widths[i]);
         }
         if (faults.length) throw new Error(faults.join(" || "));
         out.notes.push(places + " places looked at, " + places / widths.length + " at each width");

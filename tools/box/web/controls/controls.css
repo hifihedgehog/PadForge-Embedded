@@ -1352,6 +1352,8 @@ svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-
 @media (max-width: 640.98px) {
     .segment-track { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
     .fold-header { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
+    .ui-check { max-width: 100%; }
+    .ui-check-bullet, .ui-check-text { min-width: 0; white-space: normal; overflow-wrap: break-word; }
     /* A row breaks where its parts at their least do not fit: the label at
        its longest word, a slider at 60, a list and a part that fills at 96.
        Each grows from there into the room its line leaves, the label last.

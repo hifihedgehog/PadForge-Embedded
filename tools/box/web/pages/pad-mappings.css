@@ -639,7 +639,7 @@
 /* The list (3828-4318). In the list the page does not scroll: the card's
    body fills what is left, 36 from the sides and 24 over the page's foot,
    and the table scrolls its own rows (SyncButtonsLayout). */
-.pm-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0 36px 24px; }
+.pm-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0 var(--PageSide) 24px; }
 .pm-card {
     flex: 1 1 auto;
     min-height: 0;
@@ -869,6 +869,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
    under the cells, 2 over the card's foot. */
 .pm-hscroll { position: absolute; bottom: 1px; height: 12px; overflow-x: scroll; overflow-y: hidden; }
 .pm-hscroll > div { height: 1px; }
+.pm-card.hscroll .pm-cells { touch-action: pan-y; }
 
 /* An open row's body (4272-4284): under its line, 16 in from the row's
    start, 12 clear of the end and the foot, 2 under the line. */
@@ -1015,7 +1016,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 .sl-invert { grid-column: invert; }
 .sl-half { grid-column: half; }
 .sl-either { grid-column: either; }
-.sl-switchname { display: none; }
+.sl-switchname, .sl-partname { display: none; }
 .pm-srcbox.narrow .sl-switches { grid-column: mode / end; grid-row: 3; display: flex; align-items: center; column-gap: 24px; min-height: 40px; }
 .pm-srcbox.narrow .sl-switch { flex: none; grid-column: auto; grid-row: auto; }
 .pm-srcbox.narrow .sl-switchname { display: inline; }
@@ -1340,9 +1341,65 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
    would run out of its card, and the picture's tools at its corner leave the
    button at the other corner its place. */
 @media (max-width: 640.98px) {
-    .pv-section { padding-top: 12px; }
+    .pv-section { height: auto; padding-top: 12px; }
+    .pv-scroll { overflow: visible; scrollbar-gutter: auto; }
     .pv-card-head { padding: 10px 12px; }
     .pv-corner-tools, .model-corner-tools { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; max-width: calc(100% - 56px); }
     .pm-outrow, .pm-pairsrow, .pm-pairwrap { flex-wrap: wrap; row-gap: 6px; }
     .pm-outrow > *, .pm-pairs { flex: 0 1 auto; max-width: 100%; }
+    .pm-pairs { flex: 1 1 200px; }
+    .pm-pairwrap { width: 100%; column-gap: 8px; }
+    .pm-pair { max-width: 100%; margin-inline-end: 0; }
+    .pm-pairhalves { flex: 0 1 auto; min-width: 0; }
+    .pm-pairhalves > .ui-combo { flex: 0 1 auto; min-width: 72px !important; }
+    .pv-kbm-half, .pv-kbm-chips { flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
+    .ui-button.pm-mapall { margin-inline-start: 0; }
+    .ui-button.pm-more { margin-inline-start: 8px; }
+    .pm-tools { flex: 1 1 160px; min-width: 0; margin-inline-end: 8px; }
+    .pm-tools:has(> .pm-scope:not([hidden])) { flex-basis: 100%; margin-inline-end: 0; }
+    .ui-field.pm-search { flex: 1 1 120px; width: auto; min-width: 0; }
+
+    /* The list: a row's cells stand under its name and its end with the
+       row's whole width, and the columns' heads under theirs. The page
+       scrolls its rows (pad.css), with the heads under the sections' line
+       and the sideways bar at the window's foot. */
+    .pm-page { margin-bottom: 12px; }
+    .pm-card { overflow: clip; }
+    .pm-page, .pm-card, .pm-tablewrap, .pm-table { flex: none; }
+    .pm-table { overflow: visible; }
+    .pm-listhead { position: sticky; top: 42px; z-index: 4; background: var(--SteelGroundBrush); }
+    .pm-row, .pm-band { scroll-margin-block: 130px 20px; }
+    .pm-hscroll { position: sticky; bottom: 0; margin-inline: 16px 8px; }
+    .pm-card.hscroll .pm-table { margin-bottom: 0; }
+    .pm-line { grid-template-columns: minmax(0, 1fr) auto; }
+    .pm-line > .pm-cells { grid-area: 2 / 1 / auto / -1; }
+    .pm-row .pm-line { grid-template-rows: minmax(38px, auto); }
+    .pm-name { white-space: normal; overflow-wrap: anywhere; }
+
+    /* An open row and the bar under the picture: the parts of a source
+       stand under each other, Mode and Source each under its own name and
+       Remove beside the device. */
+    .pm-details { padding-inline: 8px; }
+    .pv-pickedhead { flex-wrap: wrap; padding-inline-start: 12px; }
+    .pv-pickedfill { min-width: 60px; }
+    .pv-pickedtrack { margin-inline-start: 0; }
+    .pv-pickedlines { padding: 12px 8px; }
+    .pm-srcbox.narrow .pm-sl { grid-template-columns: [letter] var(--sl-letter) [device] minmax(0, 1fr) [remove] auto [end]; }
+    .pm-srcbox.narrow .sl-head:not(.hd-device) { display: none; }
+    .sl-partname { display: block; flex: 1 1 100%; margin-block: 2px 4px; margin-inline: 0; }
+    .pm-srcbox.narrow :is(.sl-mode, .sl-source, .sl-switches, .sl-under) { grid-column: device / end; flex-wrap: wrap; min-height: 0; margin-block: 0 8px; margin-inline: 12px; }
+    .pm-srcbox.narrow .sl-mode { grid-row: 2; }
+    .pm-srcbox.narrow .sl-source { grid-row: 3; }
+    .pm-srcbox.narrow .sl-switches { grid-row: 4; column-gap: 20px; margin-block: 0; }
+    .pm-srcbox.narrow .sl-under { grid-row: 5; }
+    .sl-mode > .ui-combo { flex-basis: 96px; }
+    .sl-own { flex-wrap: wrap; row-gap: 6px; }
+    .sl-own > .ui-combo { flex-basis: 96px; min-width: 96px; }
+    .sl-under .pm-linegroup, .pm-outflex > .pm-linegroup { flex-wrap: wrap; overflow: visible; }
+    .pm-addrow { flex-wrap: wrap; }
+    .pm-linegroup { max-width: calc(100% - 12px); margin-inline-end: 12px; }
+    .ui-slider.pm-lineslider { flex: 1 1 60px; width: auto; max-width: 160px; }
+    .pm-linegroup > .ui-combo { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+    .pm-valuepart { flex: 1 1 auto; margin-inline-start: 0; }
+    .pm-bar.pm-valuebar { flex: 1 1 60px; width: auto; }
 }

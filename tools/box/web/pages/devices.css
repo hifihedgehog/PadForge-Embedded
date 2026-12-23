@@ -1284,9 +1284,12 @@
 .dv-batch-line { display: flex; flex-wrap: wrap; gap: 8px; }
 .dv-batch-line > .ui-button { flex: 1 1 auto; min-width: 0; max-width: 100%; border-radius: 8px; }
 
-/* A narrow page (shell/shell.css): a row's pills stand under its name, which
-   takes the row's width. */
+/* A narrow page (shell/shell.css): it scrolls as a whole, its title row and
+   its filter row too, and a row's pills stand under its name, which takes
+   the row's width. */
 @media (max-width: 640.98px) {
+    #page-devices { display: block; overflow-x: hidden; overflow-y: auto; }
+    .dv-stacked .dv-body { overflow: visible; scrollbar-gutter: auto; }
     .dv-headrow { margin-top: 16px; }
     .dv-filters { margin-block: 12px; }
     .dv-stacked .dv-body { margin-bottom: 12px; }
