@@ -90,6 +90,25 @@ internal static class ScreenLens
 
     private static double Keep(double at, double start, double size, double part) => Math.Max(start, Math.Min(at, start + size - part));
 
+    /// <summary>What of the picture is to be seen at a place of the drawing, as
+    /// a part of its width and one of its height. It lies beside the picture
+    /// with one that is below 0 or above 1.</summary>
+    /// <param name="picture">Where the picture lies on the drawing, not
+    /// enlarged.</param>
+    internal static (double Across, double Down) Under(in ScreenZoom zoom, ScreenRect picture, double x, double y)
+    {
+        var (from, to) = (zoom.From, zoom.To);
+        if (!to.Empty)
+        {
+            // From the lens's center to its edge is 1 both ways.
+            double across = (x - to.X) / to.Width * 2 - 1, down = (y - to.Y) / to.Height * 2 - 1;
+            if (zoom.Round ? across * across + down * down <= 1 : Math.Abs(across) <= 1 && Math.Abs(down) <= 1)
+                (x, y) = (from.X + (across + 1) / 2 * from.Width, from.Y + (down + 1) / 2 * from.Height);
+        }
+        var all = zoom.Whole.Empty ? picture : zoom.Whole;
+        return ((x - all.X) / all.Width, (y - all.Y) / all.Height);
+    }
+
     /// <summary>The same place on a display with more pixels than the drawing
     /// has.</summary>
     internal static ScreenRect Scaled(ScreenRect r, double across, double down)

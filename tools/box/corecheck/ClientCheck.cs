@@ -90,7 +90,9 @@ static partial class ClientCheck
         public ScreenDisplay Display => _on;
         public ScreenOffer Offer { get; internal set; } = ScreenOffer.None;
         public ScreenWish Wish { get; set; }
-        public ScreenRect Picture => Pictures > 0 && _on is { } on ? new(0, 0, on.CanvasWidth, on.CanvasHeight) : default;
+        public ScreenRect Picture => Pictures == 0 || _on is not { } on ? default : Place.Empty ? new(0, 0, on.CanvasWidth, on.CanvasHeight) : Place;
+        /// <summary>Where the picture lies when it has bars beside it.</summary>
+        internal ScreenRect Place;
         public event Action Changed;
         public event Action<IScreenSource> Began;
 
@@ -357,6 +359,8 @@ static partial class ClientCheck
         static readonly byte[] s_other = [0, 0, 0, 1, 0x41, .. Enumerable.Repeat((byte)7, 2500)];
 
         readonly BlockingCollection<string> _heard = new();
+        /// <summary>What the box does on this PC.</summary>
+        internal readonly Desktop Desktop = new();
         volatile LinkTalk _talk;
         volatile string _ask;
         internal volatile bool IsLoud, IsStill;
@@ -367,6 +371,7 @@ static partial class ClientCheck
         {
             talk.MessageArrived = json =>
             {
+                Desktop.Hears(json);
                 if (json.Contains("\"ask\"")) (_talk, _ask) = (talk, json);
                 _heard.Add(json);
             };
@@ -390,6 +395,9 @@ static partial class ClientCheck
         {
             var talk = _talk;
             var stream = talk.OpenStream(LinkStreamWish.Read(JsonDocument.Parse(_ask).RootElement).Value.Slot);
+            // A real PC hears nothing before it allows that. This one does, so
+            // that nobody can send it something unseen.
+            stream.Input = Desktop;
             var said = JsonNode.Parse("""{"type":"allowed","pc":"DESK","resume":"r1" """ + more + "}").AsObject();
             said["stream"] = stream.Terms;
             talk.Say(said.ToJsonString(), () => new Thread(() => Send(talk, stream)) { IsBackground = true, Name = "pc" }.Start());
@@ -463,6 +471,7 @@ static partial class ClientCheck
             TheDisplayGoes(box, pc);
             TheEnds(box, pc);
             TheFingers(box, pc);
+            ThePcsFingers(box, pc);
             TheDark(box, pc);
             TheOthers(box, pc);
             TheTroubles(box, pc);

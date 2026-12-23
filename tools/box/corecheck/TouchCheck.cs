@@ -12,6 +12,7 @@ using BoxModel;
 using PadForge.Common;
 using PadForge.Common.TouchController;
 using PadForge.Engine.Menus;
+using PadForge.Engine.RemotePlay;
 using PadForge.Engine.RemotePlay.Link;
 using PadForge.Services;
 using PadForge.Services.TouchController;
@@ -40,6 +41,7 @@ static class TouchCheck
         TheReader();
         ThePlane();
         TheDesk();
+        ThePcsFingers();
         TheWindows();
         TheSurface();
         TheArrange();
@@ -140,12 +142,16 @@ static class TouchCheck
         readonly List<uint> _fingers = [];
         internal readonly Dictionary<int, int[]> Now = [];
         internal readonly TouchSlots Slots;
+        /// <summary>How many words were said when a frame ended, for each since
+        /// the last question.</summary>
+        internal string Ends { get { string all = string.Join(" ", _ends); _ends.Clear(); return all; } }
+        readonly List<int> _ends = [];
 
         internal Panel(int slots) => Slots = new TouchSlots(1, slots, (0, 1000), (100, 300), code => Now.GetValueOrDefault(code), n =>
         {
             if (n.Step == TouchStep.Down) _fingers.Add(n.Finger);
             _said.Add($"{"+>-x"[(int)n.Step]}{(char)('a' + _fingers.LastIndexOf(n.Finger))}{n.X * 100:0},{n.Y * 100:0}{(n.Palm ? "~" : "")}");
-        });
+        }, () => _ends.Add(_said.Count));
 
         /// <summary>Feeds a frame. "3=5" is slot 3 with the id 5, "x100" and
         /// "y200" its place, "palm" and "finger" the tool, and "lost" is
@@ -188,7 +194,9 @@ static class TouchCheck
         var p = new Panel(5);
         Is("a finger lands", p.Frame("0=40 x250 y200"), "+a25,50");
         Is("it stays, and the frame says so", p.Frame(""), "");
+        _ = p.Ends;
         Is("a second lands while the first moves", p.Frame("0= x300 1=41 x1000 y100"), ">a30,50 +b100,0");
+        Is("the frame ends once both were told", p.Ends, "2");
         Is("one frame lifts the first and has a third in its slot", p.Frame("0=42 x500"), "-a30,50 +c50,50");
         Is("a place beyond the panel is its edge", p.Frame("1= x2000 y0"), ">b100,0");
         Is("the side of a hand", p.Frame("0= palm"), ">c50,50~");
@@ -203,7 +211,9 @@ static class TouchCheck
         p.Now[TouchSlots.ABS_MT_SLOT] = [1];
         Is("after lost events the panel is asked", p.Frame("0= x900 lost 2=50 x1 y101"), "-d0,100 +e70,50");
         Is("and its slot in use counts on", p.Frame("x800"), ">e80,50");
+        _ = p.Ends;
         p.Slots.Lose();
+        Is("and so it ends for a panel that goes", p.Ends, "1");
         Is("an unplugged panel loses its fingers", p.Said(), "xe80,50");
         p.Slots.Lose();
         Is("once", p.Said(), "");
@@ -354,6 +364,187 @@ static class TouchCheck
         Do(TouchStep.Down, 16, 500, 500);
         Do(TouchStep.Up, 16, 500, 500);
         Is("a finger on the dark panel is for nothing", Said(), "");
+    }
+
+    /// <summary>The way to a PC. Each call is in brackets: + a finger lands, > it
+    /// moves, - it lifts, x it is canceled, then its place in thousandths of the
+    /// picture.</summary>
+    sealed class Way(List<string> said, string name = "") : IPlayHand
+    {
+        internal bool Gone;
+        public bool Touch(ReadOnlySpan<PlayTouch> touches)
+        {
+            var all = new List<string>();
+            foreach (var t in touches) all.Add($"{"+>-x"[(int)t.Phase]}{t.Finger}@{t.X / 65.535:0},{t.Y / 65.535:0}");
+            said.Add(name + "[" + string.Join(" ", all) + "]");
+            return !Gone;
+        }
+    }
+
+    static void ThePcsFingers()
+    {
+        var said = new List<string>();
+        long now = 5000;
+        var desk = new TouchDesk(() => now, new Target("A", new ScreenRect(100, 200, 100, 100), said));
+        var plane = new TouchPlane(1000, 1000, 0, 0, 0, 0, 1000, 1000);
+        // A bar of 200 above it and one below, and one of 100 at each side.
+        var picture = new ScreenRect(100, 200, 800, 600);
+        Way pc = new(said), other = new(said, "other");
+        void Do(TouchStep step, uint finger, double x, double y, bool palm = false) => desk.Take(new TouchNews(step, finger, x / 1000, y / 1000, palm, 1));
+        void Over(IPlayHand way, ScreenZoom zoom = default) => desk.Stands(new TouchStand(plane, Over: true, picture, zoom, way));
+        string Said(bool frame = true)
+        {
+            if (frame) desk.Frame();
+            while (desk.TryTake(out var press)) said.Add($"page{"+>-x"[(int)press.Step]}{press.Finger}");
+            if (desk.TakeCall()) said.Add("menu");
+            string all = string.Join(" ", said);
+            said.Clear();
+            return all;
+        }
+
+        Over(null);
+        Do(TouchStep.Down, 1, 500, 500);
+        Is("the PC takes no fingers", Said(), "");
+        Over(pc);
+        Do(TouchStep.Move, 1, 510, 500);
+        Do(TouchStep.Up, 1, 510, 500);
+        Is("one that is down when it begins to counts for nothing", Said(), "");
+        Do(TouchStep.Down, 2, 500, 500);
+        Do(TouchStep.Down, 3, 300, 350);
+        Is("nothing is sent before a moment is over", Said(frame: false), "");
+        Is("two fingers of one moment go in one piece, each at its place in the picture", Said(), "[+0@500,500 +1@250,250]");
+        Is("a moment without news", Said(), "");
+        Do(TouchStep.Move, 2, 900, 800);
+        Do(TouchStep.Move, 3, 100, 200);
+        Is("they move, to two corners", Said(), "[>0@1000,1000 >1@0,0]");
+        Do(TouchStep.Move, 3, 40, 100);
+        Is("on the bars a finger of the picture is at its edge", Said(), "[>1@0,0]");
+        Do(TouchStep.Up, 3, 40, 900);
+        Is("and lifts there", Said(), "[-1@0,1000]");
+        Do(TouchStep.Up, 2, 500, 500);
+        Do(TouchStep.Down, 4, 700, 500);
+        Is("one lifts and one lands in the same moment", Said(), "[-0@500,500 +0@750,500]");
+        Do(TouchStep.Up, 4, 700, 500);
+        Said();
+
+        Do(TouchStep.Down, 5, 500, 199);
+        Do(TouchStep.Down, 6, 99, 500);
+        Is("the bars are nobody's", Said(), "");
+        Do(TouchStep.Move, 5, 500, 230);
+        Do(TouchStep.Move, 5, 500, 500);
+        Do(TouchStep.Up, 5, 500, 500);
+        Do(TouchStep.Up, 6, 99, 500);
+        Is("nor is a finger that came from there", Said(), "");
+
+        Do(TouchStep.Down, 7, 150, 250);
+        Do(TouchStep.Down, 8, 500, 500);
+        Is("one on an overlay and one on the picture", Said(), "A+7 [+0@500,500]");
+        Do(TouchStep.Move, 7, 500, 500);
+        Do(TouchStep.Move, 8, 150, 250);
+        Is("each stays with what it landed on", Said(), "A>7@500,500 [>0@63,83]");
+        Do(TouchStep.Up, 7, 500, 500);
+        Do(TouchStep.Lost, 8, 150, 250);
+        Is("the panel lost the second", Said(), "A-7 [x0@63,83]");
+
+        Do(TouchStep.Down, 9, 500, 500, palm: true);
+        Do(TouchStep.Move, 9, 510, 500, palm: true);
+        Do(TouchStep.Up, 9, 510, 500, palm: true);
+        Is("a palm touches nothing", Said(), "");
+        Do(TouchStep.Down, 10, 500, 500);
+        Said();
+        Do(TouchStep.Move, 10, 700, 500, palm: true);
+        Is("a finger that turns out to be one", Said(), "[x0@500,500]");
+        Do(TouchStep.Move, 10, 720, 500);
+        Do(TouchStep.Up, 10, 720, 500);
+        Is("is dead until it lifts", Said(), "");
+
+        for (uint finger = 20; finger < 31; finger++) Do(TouchStep.Down, finger, 200 + 50 * (finger - 20), 700);
+        Is("ten fingers", Said().Split(' ').Length, 10);
+        Do(TouchStep.Move, 30, 700, 600);
+        Is("an eleventh is one too many", Said(), "");
+        for (uint finger = 20; finger < 31; finger++) Do(TouchStep.Move, finger, 200 + 50 * (finger - 20), 500);
+        Do(TouchStep.Up, 23, 350, 500);
+        Do(TouchStep.Down, 31, 500, 500);
+        Is("until another lifts", Said().EndsWith(" -3@313,500 +3@500,500]"));
+        for (uint finger = 20; finger < 32; finger++) Do(TouchStep.Up, finger, 500, 500);
+        Said();
+
+        // Three fingers for a second.
+        Do(TouchStep.Down, 40, 300, 500);
+        Do(TouchStep.Down, 41, 400, 500);
+        Do(TouchStep.Down, 42, 500, 500);
+        Do(TouchStep.Down, 43, 600, 500);
+        Said();
+        Do(TouchStep.Move, 43, 600, 700);
+        Is("the PC has them, and one moves away", Said(), "[>3@625,833]");
+        now += 999;
+        Is("three rest for almost a second", desk.Due(now), now + 1);
+        Is("and the PC still has them", Said(), "");
+        now++;
+        desk.Due(now);
+        // In whatever order.
+        Is("then the menu is called, and all are canceled there", string.Join(" ", Said(frame: false).Split(' ', '[', ']').Where(w => w.Length > 0).Order(StringComparer.Ordinal)),
+            "menu x0@250,500 x1@375,500 x2@500,500 x3@625,833");
+        for (uint finger = 40; finger < 44; finger++) Do(TouchStep.Up, finger, 500, 500);
+        Is("they lift unheard", Said(), "");
+
+        Do(TouchStep.Down, 50, 300, 500);
+        Said();
+        Do(TouchStep.Move, 50, 500, 500);
+        desk.Stands(new TouchStand(plane, Over: false));
+        Is("a page comes up: what was done until then, and the cancel", Said(frame: false), "[>0@500,500 x0@500,500]");
+        Do(TouchStep.Move, 50, 600, 500);
+        Over(pc);
+        Do(TouchStep.Move, 50, 700, 500);
+        Do(TouchStep.Up, 50, 700, 500);
+        Is("and nothing more of that finger, although the page goes again", Said(), "");
+        Do(TouchStep.Down, 51, 300, 500);
+        Is("the next one is the PC's", Said(), "[+0@250,500]");
+        Over(null);
+        Is("the PC takes them no longer", Said(frame: false), "[x0@250,500]");
+        Do(TouchStep.Up, 51, 300, 500);
+        Over(pc);
+        Do(TouchStep.Down, 52, 300, 500);
+        Said();
+        Over(other);
+        Is("another stream begins: the one before is told", Said(frame: false), "[x0@250,500]");
+        Do(TouchStep.Move, 52, 400, 500);
+        Is("and the new one hears nothing of that finger", Said(), "");
+        Do(TouchStep.Down, 53, 300, 500);
+        Is("but of the next", Said(), "other[+0@250,500]");
+        other.Gone = true;
+        Do(TouchStep.Move, 53, 400, 500);
+        Is("a PC that has not answered for too long", Said(), "other[>0@375,500]");
+        Do(TouchStep.Move, 53, 500, 500);
+        Is("is told nothing more", Said(), "");
+        other.Gone = false;
+        Do(TouchStep.Down, 54, 300, 500);
+        Is("until a finger lands", Said(), "other[+0@250,500]");
+        desk.Stands(default);
+        Is("the display goes", Said(frame: false), "other[x0@250,500]");
+        Do(TouchStep.Up, 53, 500, 500);
+        Do(TouchStep.Up, 54, 500, 500);
+
+        // Enlarged.
+        string At(double x, double y)
+        {
+            Do(TouchStep.Down, 60, x, y);
+            string at = Said();
+            Do(TouchStep.Up, 60, x, y);
+            Said();
+            return at;
+        }
+        Over(pc, new ScreenZoom(new ScreenRect(-300, -100, 1600, 1200), default, default, false, 0));
+        Is("all of it twice as large: the middle stays", At(500, 500), "[+0@500,500]");
+        Is("and a finger on what was a bar is on the picture", At(0, 0), "[+0@188,83]");
+        var lens = new ScreenRect(400, 400, 200, 200);
+        Over(pc, new ScreenZoom(default, new ScreenPart(450, 450, 100, 100), lens, true, 4));
+        Is("in the middle of a lens", At(500, 500), "[+0@500,500]");
+        Is("at its side, what the lens shows there", At(590, 500), "[+0@556,500]");
+        Is("beside it, what lies there", At(610, 500), "[+0@638,500]");
+        Is("a round one has no corners", At(410, 410), "[+0@388,350]");
+        Over(pc, new ScreenZoom(default, new ScreenPart(450, 450, 100, 100), lens, false, 4));
+        Is("a square one has", At(410, 410), "[+0@444,425]");
     }
 
     static void Is(string what, long got, long wanted) => Is(what, got.ToString(), wanted.ToString());

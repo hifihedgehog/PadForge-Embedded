@@ -7,11 +7,29 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using System.Threading;
 using PadForge.Engine.RemoteLink;
+using PadForge.Engine.RemotePlay;
 using PadForge.Engine.RemotePlay.Link;
 using PadForge.Engine.RemotePlay.Media;
 
 namespace BoxModel
 {
+    /// <summary>Takes what is done at the box to the PC whose picture is shown.
+    /// Any thread calls it, and no call waits.</summary>
+    internal interface IPlayHand
+    {
+        /// <summary>What fingers did on the picture, all at one moment. False
+        /// once the PC has not answered for so long that all of it has
+        /// ended.</summary>
+        bool Touch(ReadOnlySpan<PlayTouch> touches);
+    }
+
+    /// <summary>The way of one stream.</summary>
+    internal sealed class PlayHand(PlayInputSender way) : IPlayHand
+    {
+        internal PlayInputSender Way => way;
+        public bool Touch(ReadOnlySpan<PlayTouch> touches) => way.Touch(touches, MediaClock.Now);
+    }
+
     internal sealed class LinkPlay : IScreenSource, IScreenSound, IDisposable
     {
         /// <summary>A second of pictures. A lost packet holds back all that
@@ -35,6 +53,11 @@ namespace BoxModel
         private long _soundAt; // the sound card's thread
 
         internal LinkWatch Watch { get; }
+
+        /// <summary>The way to the PC, or null while no stream runs. Each stream
+        /// has one of its own. The display's thread alone asks.</summary>
+        internal IPlayHand Hand => Watch.Input is not { } way ? _hand = null : _hand?.Way == way ? _hand : _hand = new PlayHand(way);
+        private PlayHand _hand;
 
         /// <summary>The state changed, or a message waits in
         /// <see cref="TryHear"/>. Called on any thread, so it returns at once.

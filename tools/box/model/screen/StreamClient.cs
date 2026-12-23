@@ -104,6 +104,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     LinkWatchState _state;
     ScreenMonitor[] _monitors = [];
     bool _hasShown, _held;
+    bool _allowed; // the PC lets this box control it
     long _askedAt, _until;
 
     /// <param name="log">Takes each line, on any thread.</param>
@@ -407,9 +408,16 @@ sealed class StreamClient : IScreenOrders, IDisposable
         }
     }
 
-    /// <summary>Tells the touch panels what is on the display now.</summary>
-    void Touch() => _host.Touch?.Stands(new TouchStand(TouchPlane.Of(_on, _settings.Wish),
-        Over: _on != null && _page == null && _light.Lit && _play != null && _hasShown && !_screen.Picture.Empty));
+    /// <summary>Tells the touch panels what is on the display now. Fingers on the
+    /// picture are the PC's while somebody there lets this box control
+    /// it.</summary>
+    void Touch()
+    {
+        if (_host.Touch is not { } desk) return;
+        var plane = TouchPlane.Of(_on, _settings.Wish);
+        var picture = _on != null && _page == null && _light.Lit && _play != null && _hasShown ? _screen.Picture : default;
+        desk.Stands(picture.Empty ? new(plane, Over: false) : new(plane, Over: true, picture, _zoom, _allowed ? _play.Hand : null));
+    }
 
     // ----- the controllers -------------------------------------------------
 
@@ -477,7 +485,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (!_picks.TryGetValue(pc, out var picks)) _picks[pc] = picks = new ScreenPicks(_settings.Kept.ViewOf(pc));
         long now = MenuClock.NowMs;
         (_pc, _picked, _name) = (pc, picks, _host.Paired.FirstOrDefault(p => p.Fingerprint.Equals(pc, StringComparison.OrdinalIgnoreCase)).Name ?? "The PC");
-        (_state, _hasShown, _held, _until, _monitors) = (LinkWatchState.Unlinked, false, false, 0, []);
+        (_state, _hasShown, _held, _allowed, _until, _monitors) = (LinkWatchState.Unlinked, false, false, false, 0, []);
         // It tells this request from the one before (ScreenPlay.AskedAt).
         _askedAt = Math.Max(now, _askedAt + 1);
         _goneAt = now;
@@ -502,6 +510,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _speaker.Play(null, null);
         _screen.Show(null);
         lock (_gate) _play = null;
+        // What fingers hold on the PC goes up while there is a way to say so.
+        Touch();
         play.Dispose();
         _log("display: the picture is over");
     }
@@ -549,16 +559,22 @@ sealed class StreamClient : IScreenOrders, IDisposable
         {
             case "waiting" or "allowed":
                 _held = false;
+                _allowed = Says(news, "input");
                 _until = PlayTalk.Text(news, "type") == "waiting" && news["seconds"] is JsonValue s && s.TryGetValue(out int seconds) && seconds > 0 ? now + seconds * 1000L : 0;
                 if (news["displays"] is JsonArray displays) _monitors = displays.Select(Monitor).OfType<ScreenMonitor>().Take(MostMonitors).ToArray();
                 Tell(play, _picked.Hear(news["view"] as JsonObject));
                 KeepView();
                 break;
             case "held":
-                _held = news["on"] is JsonValue on && on.TryGetValue(out bool held) && held;
+                _held = Says(news, "on");
+                break;
+            case "input":
+                _allowed = Says(news, "on");
                 break;
         }
     }
+
+    static bool Says(JsonObject news, string what) => news[what] is JsonValue said && said.TryGetValue(out bool so) && so;
 
     static ScreenMonitor? Monitor(JsonNode node)
         => node is JsonObject d && d["id"] is JsonValue i && i.TryGetValue(out string id) && id.Length is > 0 and <= 64
