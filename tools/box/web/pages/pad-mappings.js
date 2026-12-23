@@ -791,8 +791,8 @@
     // AnnotationOverlayEnabled is, which PadForge gives the view when it
     // binds (PadPage.xaml.cs 1665) and the toggle writes back
     // (OnAnnotationsToggled, 1718-1722), on at first (PadViewModel.cs
-    // 8665-8675). PadForge also puts the readout in the chip's tooltip,
-    // which the page does not draw.
+    // 8665-8675). The chip's tooltip holds the same readout, shown as the
+    // pipeline's chips show theirs.
     var LEGEND_GLYPH = String.fromCharCode(0xE8EC); // Tag (ControllerModel2DView.xaml 48-49)
 
     function legendKit() { return global.BoxModel3D || null; }
@@ -948,6 +948,7 @@
     View.prototype.legendChip = function (row, anchor) {
         var lg = this.legend, self = this;
         var el = h("div", "pv-legend-chip");
+        el.wiringOf = row; // for its tooltip (tipOwnerAt)
         var words = el.appendChild(h("span", "pv-legend-words", String(row.TargetLabel || "").trim()));
         var leader = document.createElementNS(NS, "line");
         leader.setAttribute("class", "pv-legend-leader");
@@ -4090,7 +4091,10 @@
     // ToolTipService.cs 360-364). A press or a release anywhere closes it,
     // as does a move with a button held (44-50, 117-120 and 190-192), and so
     // does the pointer's leaving the window, which also forgets the last
-    // owner (87-100). A chip holds no focus, so no key opens one.
+    // owner (87-100). A chip holds no focus, so no key opens one. The chips
+    // of the picture's legend, 2D and 3D, have their tooltips here too, each
+    // known by its element, and it holds the row's wiring as the legend's
+    // strip does (BuildAnnotationDetailContent), up to 480 wide.
     var TIP_DELAY = 1000, TIP_BETWEEN = 100, TIP_SHORT = 73, TIP_FADE = 150, TIP_MARGIN = 15;
     // The tooltip goes under the pointer's box (Popup.cs 2697-2715), which
     // runs from 1 pixel over the pointer to 1 pixel past the cursor's foot,
@@ -4105,11 +4109,14 @@
     var tip = { over: null, owner: null, pending: null, current: null, closing: null, quick: false, quickTimer: 0, seen: false, x: 0, y: 0 };
 
     function tipOwnerAt(node) {
+        var wired = node && node.closest ? node.closest(".pv-legend-chip") : null;
+        if (wired) return wired.wiringOf && sec && legendKit() ? wired : null;
         var chip = node && node.closest ? node.closest(".pm-chip") : null;
         return chip && sec && sec.chips && sec.chips.inner.contains(chip) ? chip.getAttribute("data-kind") : null;
     }
 
     function chipEl(kind) {
+        if (typeof kind !== "string") return kind && kind.isConnected ? kind : null;
         return sec && sec.chips ? sec.chips.inner.querySelector('.pm-chip[data-kind="' + kind + '"]') : null;
     }
 
@@ -4119,7 +4126,7 @@
         tip.seen = true;
         tip.x = e.clientX;
         tip.y = e.clientY;
-        if (tip.current && !inHull(tip.current.hull, tip.x, tip.y)) tipDismissCurrent();
+        if (tip.current && (!chipEl(tip.current.owner) || !inHull(tip.current.hull, tip.x, tip.y))) tipDismissCurrent();
         if (e.target !== tip.over) {
             tip.over = e.target;
             tipBegin(tipOwnerAt(e.target));
@@ -4163,18 +4170,18 @@
         tipForceClose();
         var chip = null, el = chipEl(o);
         CHIPS.forEach(function (c) { if (c.kind === o) chip = c; });
-        if (!chip || !el || !sec.pad) return;
+        if ((!chip && typeof o === "string") || !el || !sec.pad) return;
         var popup = h("div", "pm-tip-popup"), box = h("div", "pm-tip"), inner = h("div", "pm-tip-in");
         popup.appendChild(box);
         box.appendChild(inner);
-        inner.appendChild(chipTipContent(sec.pad, chip));
+        inner.appendChild(chip ? chipTipContent(sec.pad, chip) : legendKit().annotationDetail(o.wiringOf, sec.pad, 480));
         document.body.appendChild(popup);
         var at = { left: tip.x, top: tip.y - 1 / (global.devicePixelRatio || 1), right: tip.x, bottom: tip.y + TIP_UNDER };
         var target = { getBoundingClientRect: function () { return at; } };
         Kit.placePopup(popup, target, "bottom", null, TIP_MARGIN);
         if (Kit.animationsOn()) popup.classList.add("opening");
         tip.current = {
-            owner: o, chip: chip, popup: popup, inner: inner, target: target, key: chipTipKey(sec.pad, o),
+            owner: o, chip: chip, popup: popup, inner: inner, target: target, key: chip ? chipTipKey(sec.pad, o) : "",
             size: sizeOf(popup), hull: hullOf([el.getBoundingClientRect(), popup.getBoundingClientRect()])
         };
     }
@@ -4252,7 +4259,7 @@
     // 862-866, through Synchronize, 872-910).
     function tipFollow() {
         var c = tip.current;
-        if (c && sec.pad) {
+        if (c && c.chip && sec.pad) {
             var key = chipTipKey(sec.pad, c.owner);
             if (key !== c.key) {
                 c.key = key;

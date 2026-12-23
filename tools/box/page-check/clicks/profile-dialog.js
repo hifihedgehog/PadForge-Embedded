@@ -170,6 +170,23 @@
         await B.comboPick(select, function (o) { return o.textContent === "Custom rate"; }, "the polling list");
         await B.waitFor(function () { return shown(custom); }, 2000, "the custom panel");
         var input = part(".pr-rate-box input", "custom box");
+        // The clear button, which shows while the box has the keyboard and
+        // holds text, empties it, and the interval goes with the text.
+        var clear = part(".pr-rate-box .ui-clear", "clear button");
+        input.focus();
+        input.value = "777";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        if (!shown(clear)) throw new Error("the custom box holds text and the keyboard and shows no clear button");
+        if (words(part(".pr-rate-interval", "interval")) !== "1.29 ms") throw new Error("the interval does not follow the typed text");
+        // The row's reset stands over most of the button, as in PadForge's
+        // dialog 560 wide (pages/profiles.css), so the press is made on the
+        // button itself.
+        clear.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+        clear.click();
+        if (input.value !== "" || shown(clear) || document.activeElement !== input) throw new Error("the clear button did not empty the custom box, or took the keyboard");
+        var none = words(part(".pr-rate-interval", "interval"));
+        out.notes.push("the custom box's clear button emptied it, and the interval then read " + JSON.stringify(none));
+        if (none === "1.29 ms") throw new Error("the interval still reads the cleared rate");
         await B.typeThenLeave(input, String(RATE), "the custom box");
         var ms = words(part(".pr-rate-interval", "interval"));
         if (ms !== "0.667 ms") throw new Error("the interval reads " + ms + " for " + RATE);
