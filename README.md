@@ -25,7 +25,7 @@ The [guide](https://padforge.org/docs/embedded/) goes through every step and nam
 - A USB-C cable that carries data.
 - A port on the computer that can power the Pi, because power and controllers share that cable. One of the two Raspberry Pi 400 boards it was built on falls below the Pi's voltage limit at times on a laptop's USB-C port. It keeps running, and it runs slower while the voltage is low.
 
-Remote Play needs PadForge 7 on the PC, and a display with HDMI if you want the picture at the Pi.
+Remote Play needs PadForge 7 on the PC. For the picture at the Pi you also need a display with HDMI, and a cable with a micro HDMI plug at the Pi's end.
 
 ## Install
 
