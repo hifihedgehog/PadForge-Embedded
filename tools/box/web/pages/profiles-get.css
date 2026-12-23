@@ -235,3 +235,15 @@
    text and wrapping, and the buttons against its end. */
 .gp-dialog .pr-dlg-foot { align-items: center; }
 .gp-dialog .gp-foot-note { flex: 1 0 160px; min-width: 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* A narrow page (shell/shell.css): the games or a game's configs stand over
+   What Comes Across, each with a list of its own, and the panel scrolls
+   where it is too low for both. */
+@media (max-width: 640.98px) {
+    .gp-dialog .gp-head, .gp-dialog .gp-community, .gp-dialog .gp-file { margin-inline: 14px; }
+    .gp-dialog .gp-workshop { flex-direction: column; overflow-x: hidden; overflow-y: auto; }
+    .gp-dialog .gp-column { flex: 1 0 220px; }
+    .gp-dialog .gp-across { flex: 1 0 320px; padding: 12px; }
+    .gp-dialog .gp-binding { flex-wrap: wrap; }
+    .gp-dialog .gp-binding > span:not(.gp-dot) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}

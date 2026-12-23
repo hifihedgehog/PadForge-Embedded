@@ -28,9 +28,22 @@
     Shell.$ = $;
     Shell.h = h;
 
+    // An address may name the extra to open: the page of a PC's screen leads
+    // to Remote Play's when it cannot tell which PC is meant
+    // (model/PageServer.cs).
+    var extra = /[?&]extra=(\w+)/.exec(location.search);
+    if (extra) Shell.extrasOpenKey = extra[1];
+
     // The box set its cookie when the page loaded with ?code=, so the code
     // leaves the address bar. The hash stays.
-    if (/[?&]code=/.test(location.search)) history.replaceState(null, "", "/" + location.hash);
+    if (/[?&](code|extra)=/.test(location.search)) history.replaceState(null, "", "/" + location.hash);
+
+    // The page's own name for itself, made as it loads. Its socket's address
+    // carries it, and so does its request for a new access code, which
+    // closes every socket but this page's (model/PageServer.cs, NewCode).
+    Shell.ownName = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (b) {
+        return (b + 256).toString(16).slice(1);
+    }).join("");
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key). Where a word names the app, PadForge stands in for PadForge.
@@ -48,7 +61,7 @@
         Review_Save: "Save\u2026",                     // 1406
         Review_SaveAndPost: "Save and Post",           // 1407
         Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge"
-            + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408
+            + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408, which the box words its own way
         ControllerType_Xbox: "Xbox",                   // 130-136
         ControllerType_PlayStation: "PlayStation",
         ControllerType_Nintendo: "Nintendo",
@@ -295,12 +308,64 @@
 
     // A socket the box refuses closes with no reason the page can read, so
     // the page asks for its own page again before it opens one, which the
-    // box answers with 401 or 429 when it refuses. A box that does not
-    // answer is asked again in 2 s.
+    // box answers with 401 or 429 when it refuses, and else with its build.
+    // A box that does not answer is asked again in 2 s.
     function reconnect() {
         fetch("/", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
-            if (!refused(r, reconnect)) connect();
+            if (refused(r, reconnect)) return;
+            comesFromOther(r.headers.get("X-PadForge-Build"));
+            if (!loadWhenFree()) connect();
         }, function () { setTimeout(reconnect, 2000); });
+    }
+
+    // After an update the program that answers is another build than the one
+    // this page came from (words.build), and a page with the old scripts
+    // would show it wrong. So the page loads again, at the next moment when
+    // nothing it holds would be lost: no window, menu or list is open,
+    // nothing is dragged, and no text is being typed. Until then it goes on
+    // as it is. A page that a load has not made the program's own does not load a
+    // second time for the same build, and one that cannot keep that note
+    // does not load again at all, as with the language (languageChanged).
+    var BUILD_LOAD = "padforge-build-load", otherBuild = "", freeTimer = null;
+    function comesFromOther(build) {
+        var own = window.BoxWords && window.BoxWords.build;
+        otherBuild = own && build && build !== own ? build : "";
+        try { if (sessionStorage.getItem(BUILD_LOAD) === otherBuild) otherBuild = ""; } catch (e) { otherBuild = ""; }
+    }
+
+    // Loads the page again once it is free, and says whether it does so now.
+    // While the page waits, it looks twice a second. It does not load while
+    // the box is away, since the browser would then show its own error page.
+    function loadWhenFree() {
+        clearTimeout(freeTimer);
+        if (!otherBuild) return false;
+        if (inUse()) {
+            freeTimer = setTimeout(function again() {
+                if (Shell.link) loadWhenFree();
+                else freeTimer = setTimeout(again, 500);
+            }, 500);
+            return false;
+        }
+        try { sessionStorage.setItem(BUILD_LOAD, otherBuild); } catch (e) { return false; }
+        location.reload();
+        return true;
+    }
+
+    // Whether somebody is in the middle of something. The page puts its
+    // windows, menus and lists in the body beside its own two parts, or marks
+    // them as dialogs.
+    var pressed = false, typedIn = null;
+    window.addEventListener("pointerdown", function () { pressed = true; }, true);
+    ["pointerup", "pointercancel"].forEach(function (t) {
+        window.addEventListener(t, function () { pressed = false; }, true);
+    });
+    window.addEventListener("input", function (e) { typedIn = e.target; }, true);
+    function inUse() {
+        function shows(el) { return el.getClientRects().length > 0; }
+        var at = document.activeElement;
+        return pressed || !!(dialog || typeBar || switcher || pillDrag || paneOpen)
+            || (at === typedIn && at instanceof HTMLElement && at.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])"))
+            || Array.prototype.some.call(document.querySelectorAll("[role=dialog], [role=menu], body > div:not(#shell, #live-said)"), shows);
     }
 
     // A file the box wrote inside this page's call, such as an exported
@@ -383,9 +448,21 @@
         return done;
     }
 
+    // The box gives up a connection that has stood still for 20 seconds and can
+    // tell nobody, since nothing gets there. A page that only listens would go
+    // on showing old values. Whatever it sends draws the answer that the
+    // connection is gone, and the page connects again. It speaks up when it
+    // comes into view, when the network is back, and every ten seconds while
+    // it shows. An empty message says nothing to the box's model, for which any
+    // other one makes this the page that acted last (model/CoreHost.cs, Apply).
+    var line = null;
+    function speak() {
+        if (line && line.readyState === 1 && document.visibilityState === "visible") line.send(new Uint8Array(0));
+    }
+
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
-        var ws = new WebSocket(proto + "//" + location.host + "/ws");
+        var ws = line = new WebSocket(proto + "//" + location.host + "/ws?page=" + Shell.ownName);
         ws.onopen = function () {
             if (toModel) Model.connect(function (msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); });
             setLink(true);
@@ -493,7 +570,8 @@
         }
         render();
         leaveGonePad();
-        tellCurrent();
+        // A page nobody looks at moves the box nowhere when it connects again.
+        if (document.visibilityState === "visible") tellCurrent();
         reviewChanged();
     }
 
@@ -508,6 +586,7 @@
         clearTimeout(msgTimer);
         if (text) {
             m.classList.remove("fading");
+            m.classList.toggle("two", text.indexOf("\n") >= 0);
             m.textContent = text;
             m.hidden = false;
         } else if (!m.hidden) {
@@ -873,7 +952,10 @@
         var cards = pillBounds();
         if (!cards.length) return;
         var colLeft = cards[0].left, colRight = cards[0].left + cards[0].width;
-        if (x < colLeft - 20 || x > colRight + 20) {
+        if (x < colLeft - 20 || x > colRight + 20 || (narrow.matches && !paneOpen)) {
+            // Over the Devices page a narrow page's pane gives way, so that
+            // the rows a drop can meet are seen.
+            if (current === "devices") setPane(false);
             d.swapMode = false;
             d.drop = -1;
             d.swap = -1;
@@ -1060,6 +1142,19 @@
             e.preventDefault();
             invoke(rootOf(), "OnSidebarCardDrop", { PadIndex: at.pad, Devices: rows.map(function (r) { return { $ref: r.$id }; }) });
         });
+        // A device's drag opens a narrow page's pane, whose pills take the
+        // drop, and closes it as it ends. It waits for the drag to have
+        // begun, since a page that changes inside dragstart ends the drag.
+        var opened = false;
+        document.addEventListener("dragstart", function (e) {
+            if (!narrow.matches || paneOpen || !Shell.takesDeviceDrops || !carriesDevice(e)) return;
+            opened = true;
+            setTimeout(function () { if (opened) setPane(true); }, 0);
+        });
+        document.addEventListener("dragend", function () {
+            if (opened) setPane(false);
+            opened = false;
+        });
     }
 
     // A controller's page whose slot is gone, deleted here or on another
@@ -1176,16 +1271,19 @@
         // the centered bar stands where it does.
         var box = t.entry.getBoundingClientRect();
         t.el.hidden = false;
-        if (t.below) {
-            t.el.style.left = Math.round(box.left + (box.width - t.el.offsetWidth) / 2) + "px";
-            t.el.style.top = Math.round(box.bottom + 10) + "px";
-        } else if (getComputedStyle(t.entry).direction === "rtl") {
-            t.el.style.left = Math.round(box.left - 10 - t.el.offsetWidth) + "px";
-            t.el.style.top = Math.round(box.top + 10) + "px";
-        } else {
-            t.el.style.left = Math.round(box.right + 10) + "px";
-            t.el.style.top = Math.round(box.top + 10) + "px";
-        }
+        var wide = t.el.offsetWidth, tall = t.el.offsetHeight;
+        var cw = document.documentElement.clientWidth, ch = document.documentElement.clientHeight;
+        var left, top = box.top + 10;
+        if (t.below) left = box.left + (box.width - wide) / 2;
+        else if (getComputedStyle(t.entry).direction === "rtl") left = box.left - 10 - wide;
+        else left = box.right + 10;
+        // A bar that would run out of the window moves back into it, as a
+        // popup moves back onto the screen. Where a narrow page has no room
+        // beside the entry, the bar goes under it, which keeps the entry in
+        // sight.
+        if (t.below || left < 0 || left + wide > cw) top = box.bottom + 10;
+        t.el.style.left = Math.round(Math.max(0, Math.min(left, cw - wide))) + "px";
+        t.el.style.top = Math.round(Math.max(0, Math.min(top, ch - tall))) + "px";
         if (t.fromKeyboard) {
             var first = t.el.querySelector(".type-bar-choice:not(.unavailable)");
             if (first) first.focus();
@@ -1523,6 +1621,7 @@
         }
         closeDialog(false);
         closeTypeBar(false);
+        setPane(false);
         Object.keys(pages).forEach(function (name) {
             var p = pages[name];
             if (!p.root) return;
@@ -1553,6 +1652,53 @@
         }
         tell(tagOf(r), act);
         leaveGonePad();
+    }
+
+    // The pane of a narrow page. PadForge's window is never narrower than
+    // 900 and keeps its pane open (MainWindow.xaml, MinWidth and
+    // PaneDisplayMode). A phone or a tablet held upright is narrower than
+    // that, so there the pane folds as WinUI's NavigationView, the model of
+    // WPF-UI's, folds its own at its narrowest (NavigationView.cpp,
+    // UpdateAdaptiveLayout): a button in the title bar opens it over the
+    // page. A pick in it closes it, the entry of the page that shows
+    // included (ClosePaneIfNeccessaryAfterItemIsClicked), and so do Escape,
+    // a press beside it (AttemptClosePaneLightly) and the focus going
+    // elsewhere. Opened from the keyboard it takes the focus, and closed
+    // with the focus in it, it gives the focus to its button.
+    var narrow = window.matchMedia("(max-width: 899.98px)");
+    var paneOpen = false;
+    function setPane(open) {
+        open = open && narrow.matches;
+        if (open === paneOpen) return;
+        paneOpen = open;
+        var pane = $("pane"), button = $("tb-pane");
+        $("shell").classList.toggle("pane-open", open);
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+            var first = pane.querySelector("[aria-current]") || pane.querySelector(".nav-item");
+            if (keyLast) first.focus();
+            return;
+        }
+        closeTypeBar(false);
+        if (keyLast && narrow.matches && pane.contains(document.activeElement)) button.focus();
+    }
+
+    function buildPane() {
+        var button = $("tb-pane");
+        button.title = W.Search_Group_Pages;
+        button.setAttribute("aria-label", W.Search_Group_Pages);
+        button.appendChild(UI.symbol("Navigation24", 20));
+        button.addEventListener("click", function () { setPane(!paneOpen); });
+        // The buttons on a controller's entry keep their clicks to
+        // themselves, so the pane stays open for them.
+        document.addEventListener("click", function (e) {
+            if (!paneOpen || !(e.target instanceof Element) || e.target.closest("#tb-pane, .type-bar")) return;
+            if (!e.target.closest("#pane") || e.target.closest(".nav-item, .slot-pill, #add-controller")) setPane(false);
+        });
+        document.addEventListener("focusin", function (e) {
+            if (paneOpen && e.target instanceof Element && !e.target.closest("#pane, #tb-pane, .type-bar")) setPane(false);
+        });
+        narrow.addEventListener("change", function () { setPane(false); });
     }
 
     // The box's name for each page, the tag NavigateToTag takes
@@ -1679,6 +1825,7 @@
 
     function openDialog(kind, label, opener) {
         closeDialog(false);
+        setPane(false);
         var ground = h("div", "shell-dialog");
         var frame = h("div", "shell-dialog-frame " + kind);
         frame.setAttribute("role", "dialog");
@@ -1714,12 +1861,18 @@
         d.ground.remove();
         $("pages").removeAttribute("inert");
         markNav();
-        if (returnFocus && d.opener && d.opener.focus) d.opener.focus();
+        // What opened it can stand in a narrow page's folded pane, whose
+        // button then takes the focus.
+        var to = d.opener && narrow.matches && $("pane").contains(d.opener) ? $("tb-pane") : d.opener;
+        if (returnFocus && to && to.focus) to.focus();
     }
     Shell.closeDialog = closeDialog;
 
     document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && dialog && !e.defaultPrevented) {
+        if (e.key === "Escape" && paneOpen && !e.defaultPrevented) {
+            e.preventDefault();
+            setPane(false);
+        } else if (e.key === "Escape" && dialog && !e.defaultPrevented) {
             e.preventDefault();
             if (dialog.kind === "review") closeReview();
             else closeDialog(true);
@@ -2253,11 +2406,11 @@
     // 428-435). Save and Post (187-189) saves as Save... does, and the box
     // then copies the summary and hands this page PadForge's page where
     // reports go, a new discussion whose address carries no report text,
-    // which opens in a new tab. The line under the buttons (192-193) is
-    // PadForge's, and the file it says Explorer shows arrives as this
-    // browser's download. The footnote (197-198) is left out: it tells of
-    // Windows' save box, Downloads and Explorer, and the box hands the
-    // file to the browser.
+    // which opens in a new tab. The line under the buttons (192-193) comes
+    // in the box's words, since the file arrives as this browser's download
+    // where PadForge shows it in Explorer (PlatformWords.cs). The footnote
+    // (197-198) is left out: it tells of Windows' save box, Downloads and
+    // Explorer, and the box hands the file to the browser.
 
     // A line's height in the part shown: 13 pixel words at Segoe UI's line
     // spacing of 1.33, and 1 above and below (RecordingReviewView.xaml
@@ -2570,6 +2723,7 @@
         search.setAttribute("aria-label", W.Search_Placeholder);
         // The shortcut in the language's own Ctrl (MainWindow.xaml.cs 6132).
         search.querySelector(".key-chip").textContent = W.Key_Control + " K";
+        buildPane();
         buildPill();
         buildFullScreen();
         // Add Controller's plus: PlusLineGeometry at 12 with a 1.6 stroke
@@ -2606,7 +2760,10 @@
         window.addEventListener("focus", tellCurrent);
         document.addEventListener("visibilitychange", function () {
             if (document.visibilityState === "visible") tellCurrent();
+            speak();
         });
+        ["focus", "pageshow", "online"].forEach(function (name) { window.addEventListener(name, speak); });
+        setInterval(speak, 10000);
         watchLive();
         render();
         route();

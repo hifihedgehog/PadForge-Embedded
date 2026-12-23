@@ -315,16 +315,19 @@ namespace System.Windows.Media.Animation
         public Duration Duration { get; set; }
         public FillBehavior FillBehavior { get; set; }
         public TimeSpan? BeginTime { get; set; } = TimeSpan.Zero;
-#pragma warning disable CS0067
+        public bool AutoReverse { get; set; }
+        public RepeatBehavior RepeatBehavior { get; set; }
         public event EventHandler Completed;
-#pragma warning restore CS0067
+        /// <summary>For what plays the timeline, at its end.</summary>
+        internal void RaiseCompleted() => Completed?.Invoke(this, EventArgs.Empty);
     }
 
     [BoxModel.WpfShim]
     public abstract class AnimationTimeline : Timeline { }
 
     /// <summary>The box draws nothing, so no animation runs: the property
-    /// keeps its value.</summary>
+    /// keeps its value. PadForge's overlay windows, which the box's display
+    /// draws, play theirs (screen/OverlayWindows.cs).</summary>
     [BoxModel.WpfShim]
     public class DoubleAnimation : AnimationTimeline
     {

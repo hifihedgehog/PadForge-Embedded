@@ -57,6 +57,22 @@ namespace PadForge.Views
         /// after does nothing, as a closed window takes no click.</summary>
         internal bool Shut;
 
+        /// <summary>The newest question as the box's own display shows it, or
+        /// null while none is up. The model's thread sets it, and any thread may
+        /// read it.</summary>
+        internal static volatile BoxModel.ScreenQuestion Up;
+
+        static int s_count;
+        readonly int _number = ++s_count;
+        readonly long _since = PadForge.Engine.Menus.MenuClock.NowMs;
+
+        static void Tell() => Up = s_up.Count == 0 ? null : s_up[^1].Asked();
+
+        BoxModel.ScreenQuestion Asked() => new(this, _number, SasTextText, IdentityTextText)
+        {
+            GamepadOnly = GamepadOnlyChecked, Assignments = AssignmentsChecked, Since = _since,
+        };
+
         /// <summary>WPF's ShowDialog (Window.cs 268-471) for this dialog. The
         /// window shows, so its Loaded line runs (RemoteLinkPairDialog.xaml.cs
         /// 21), the page shows it from the Dashboard, and the dispatcher runs
@@ -71,18 +87,30 @@ namespace PadForge.Views
         {
             var vm = Shows;
             if (vm == null) return DialogResult ?? false;
+            // A second attempt of the same device ends the first one
+            // (LinkAdmissionCoordinator), whose code is void then.
+            foreach (var older in s_up.FindAll(d => d.IdentityTextText == IdentityTextText)) older.PressReject();
             var frame = new System.Windows.Threading.DispatcherFrame();
+            // ApprovePairing gives up after two minutes and leaves the dialog
+            // open. No answer reaches anybody then, and while a dialog is open
+            // the pages can change nothing, so it closes.
+            var late = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(BoxModel.ScreenLink.LimitMs) };
+            late.Tick += (_, _) => PressReject();
             Closed += (_, _) =>
             {
+                late.Stop();
                 Shut = true;
                 frame.Continue = false;
                 s_up.Remove(this);
                 vm.RemoteLinkPairDialog = s_up.Count > 0 ? s_up[^1] : null;
+                Tell();
             };
             ShowAsDialog();
             Heard();
             s_up.Add(this);
             vm.RemoteLinkPairDialog = this;
+            Tell();
+            late.Start();
             System.Windows.Threading.Dispatcher.PushFrame(frame);
             if (ShowsAsDialog) Close();
             return DialogResult ?? false;
@@ -164,6 +192,7 @@ namespace PadForge.Views
                 _heardAssignments = AssignmentsChecked;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AssignmentsChecked)));
             }
+            Tell();
         }
 
         // The page's calls on the dialog's buttons.

@@ -18,6 +18,11 @@
     <link rel="stylesheet" href="/pages/extras.css">
     <link rel="stylesheet" href="/pages/extras-automation.css">
     <link rel="stylesheet" href="/pages/extras-plugins.css">
+    <link rel="stylesheet" href="/pages/extras-magnifier.css">
+    <link rel="stylesheet" href="/pages/extras-remoteplay.css">
+    <link rel="stylesheet" href="/pages/extras-onscreen.css">
+    <link rel="stylesheet" href="/pages/extras-touch.css">
+    <link rel="stylesheet" href="/pages/extras-overlays.css">
     <link rel="stylesheet" href="/pages/settings.css">
     <link rel="stylesheet" href="/pages/about.css">
     <link rel="stylesheet" href="/pages/pad.css">
@@ -54,6 +59,9 @@
 <div id="shell">
     <header id="titlebar">
         <div class="tb-warmth"></div>
+        <!-- The pane's button, on a page too narrow for the pane beside it
+             (shell/shell.js, setPane). -->
+        <button type="button" id="tb-pane" class="tb-pane" aria-controls="pane" aria-expanded="false"></button>
         <!-- MainWindow.xaml 79-82: PadForge's icon in a box of 24 by 24 and its
              name, which is the window's title too (MainViewModel.cs 140). The
              payload puts the icon beside the page
@@ -69,6 +77,7 @@
         <div class="tb-trail"></div>
     </header>
     <div id="frame">
+        <div id="pane-ground"></div>
         <nav id="pane">
             <div class="pane-list">
                 <a class="nav-item" href="#/home" data-page="home"><span class="pick-bar"></span><i data-ui="DecorativeStrokeIcon" data-icon="home"></i><span class="nav-text" data-word="Home_Title"></span></a>
@@ -127,6 +136,12 @@
 <script src="/pages/extras.js"></script>
 <script src="/pages/extras-automation.js"></script>
 <script src="/pages/extras-plugins.js"></script>
+<script src="/pages/extras-magnifier.js"></script>
+<script src="/pages/extras-remoteplay.js"></script>
+<script src="/pages/extras-onscreen.js"></script>
+<script src="/pages/extras-touch.js"></script>
+<script src="/pages/extras-arrange.js"></script>
+<script src="/pages/extras-overlays.js"></script>
 <script src="/pages/settings.js"></script>
 <script src="/pages/about.js"></script>
 <script src="/pages/pad.js"></script>

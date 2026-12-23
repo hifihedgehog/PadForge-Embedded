@@ -7,7 +7,8 @@ using System.Windows;
 namespace PadForge.Views
 {
     /// <summary>PixelOverlay.cs 27: a click-through window over the desktop.
-    /// It never shows on the box, so its IsVisible stays false.</summary>
+    /// A crosshair is one (BoxOverlays.cs). Any other never shows on the box,
+    /// so its IsVisible stays false.</summary>
     internal class PixelOverlay : Window
     {
         internal IntPtr Handle => IntPtr.Zero;
@@ -15,17 +16,6 @@ namespace PadForge.Views
         internal void Raise() { }
 
         internal void KeepOnTop() { }
-    }
-
-    /// <summary>PixelOverlay.cs 149-189. InputService reads a crosshair that
-    /// does not show as off its display (InputService.Crosshairs.cs 102-105).</summary>
-    internal sealed class CrosshairOverlay : PixelOverlay
-    {
-        public CrosshairOverlay(string title) => Title = title;
-
-        internal event Action ShownOrHiddenByDisplays { add { } remove { } }
-
-        internal void ShowLook(PadForge.Services.CrosshairData look) { }
     }
 
     /// <summary>SettingsPage.xaml.cs 15, a page. The box makes one, for the
@@ -42,41 +32,6 @@ namespace PadForge.Views
         internal bool ShowsByItsRules(DependencyObject part) => throw new NotSupportedException(NoPage);
 
         private const string NoPage = "The box makes no Settings page.";
-    }
-}
-
-namespace PadForge.Services
-{
-    /// <summary>MagnifierService.cs 32 drives Windows' Magnification API
-    /// through MagnifierNative. The box has none, so Show ends as PadForge's
-    /// does when MagInitialize fails (114-124 and Fail).</summary>
-    internal sealed class MagnifierService
-    {
-        private readonly Action<string> _log;
-
-        public MagnifierService(Action<string> log) => _log = log;
-
-        public string Failure { get; private set; }
-
-        public bool IsShowing => false;
-
-        public Func<IntPtr[]> CrosshairWindows { get; set; }
-
-        public Func<(string Display, double OffsetX, double OffsetY)?> FirstCrosshair { get; set; }
-
-        public void Show(MagnifierData look)
-        {
-            _log?.Invoke("Magnifier: MagInitialize failed, the box has no Windows Magnification API");
-            Failure = PadForge.Resources.Strings.Strings.Instance.Extras_Magnifier_Failed;
-        }
-
-        public void Hide() { }
-
-        public void Close() { }
-
-        public void Tend() { }
-
-        public void RefreshLeftOut() { }
     }
 }
 
@@ -155,12 +110,14 @@ namespace PadForge
     /// <summary>MainWindow.xaml.cs, PadForge's window, a view. The box makes
     /// one with no view, as Application.Current.MainWindow, whose DataContext
     /// is the view model, as MainWindow.xaml.cs 338 sets it
-    /// (MainWindow.Services.cs). No tray balloon shows (MainWindow.xaml.cs
-    /// 104). JoinNames is PadForge's own, copied from MainWindow.Automation.cs
-    /// (lines.json).</summary>
+    /// (MainWindow.Services.cs). JoinNames is PadForge's own, copied from
+    /// MainWindow.Automation.cs (lines.json).</summary>
     public partial class MainWindow : Window
     {
-        public void ShowTrayBalloon(string title, string text) { }
+        /// <summary>PadForge's tray balloon, which tells of a battery alone. The
+        /// box has no tray and shows it on its display.</summary>
+        public void ShowTrayBalloon(string title, string text)
+            => Services?._inputService?.ShowBatteryNotice(text, full: title == PadForge.Resources.Strings.Strings.Instance.Battery_FullTitle);
 
         /// <summary>The services the box makes and wires in MainWindow's
         /// place, which make this window (MainWindow.Services.cs).</summary>

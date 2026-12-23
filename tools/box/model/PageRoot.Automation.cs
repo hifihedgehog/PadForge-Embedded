@@ -59,7 +59,7 @@ public sealed partial class PageRoot
         // folder its language reads for the user of a PC, and the box has no
         // such user. Save a Library hands the page the file.
         gw.Only[typeof(ScriptLibraryRows)] = new[] { "AnyInstalled", "HasNote", "Note" };
-        gw.Only[typeof(AutomationRequestCard)] = AutomationRequestCard.PageMembers;
+        gw.Only[typeof(RequestCard)] = RequestCard.PageMembers;
         gw.Only[typeof(PickDevicesDialog)] = PickDevicesDialog.PageMembers;
         gw.Only[typeof(PickDevicesDialog.Row)] = PickDevicesDialog.RowMembers;
         gw.Only[typeof(NetworkAssistantDialog)] = NetworkAssistantDialog.PageMembers;
@@ -74,6 +74,7 @@ public sealed partial class PageRoot
         {
             string key = a.ValueKind == JsonValueKind.Object && a.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
             _core.ShowExtra(key);
+            FollowTouchController(key);
             if (key != "Automation") return;
             _ = _main.Dashboard.RefreshAssistantRowsAsync();
             _main.Dashboard.WebAccess?.Refresh();

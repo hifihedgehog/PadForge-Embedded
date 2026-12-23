@@ -51,6 +51,7 @@ namespace BoxModel
         readonly AutoResetEvent _wake = new(false);
         readonly PadForge.MainWindowServices _services;
         readonly BoxInput _input;
+        readonly CableRoom _room;
 
         /// <summary>Readies the process for PadForge's code. Call it once,
         /// before anything else. Every exception thrown, caught or not, is
@@ -269,6 +270,8 @@ namespace BoxModel
             // page sizes and places its windows in the browser's own view
             // (pages/profiles-get.js, sizeFor).
             PadForge.Views.FlyoutPlacement.MonitorSeam = _ => new PadForge.Views.FlyoutPlacement.WorkArea(0, 0, 0, 0, 1.0);
+            // The crosshairs go to the box's own display (BoxOverlays.cs).
+            OverlayDesktop.Wire();
             PortLink.Check();
             BoxPorts.Gadget = port();
             BoxPorts.SocketDirectory = socketDirectory;
@@ -282,6 +285,7 @@ namespace BoxModel
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
             _input = new BoxInput(() => _services._inputService?.Engine,
                 i => ViewModel is { } main && i < main.Pads.Count ? main.Pads[i] : null, Line);
+            _room = new CableRoom(() => _services._inputService?.Engine, () => ViewModel, Line);
         }
 
         /// <summary>The display language the box starts under, set before
@@ -354,10 +358,19 @@ namespace BoxModel
             // (KeyboardLayouts.cs), before the services ask for one.
             KeyboardLayouts.Load();
             _services.Create();
+            // PadForge finds out whether MIDI can be picked from Windows' MIDI
+            // services (MainWindow.xaml.cs 9452-9490). Here the port carries
+            // MIDI, so it can be picked wherever there is a port. The view
+            // model is made in the line above.
+            if (BoxPorts.Gadget != null)
+                ViewModel.Settings.ActiveMidiApi = PadForge.Common.Input.MidiApiKind.InBox;
             // MainWindow.xaml.cs 996, the Devices page's Bliss-Box actions,
             // which the lines.json MainWindow.Services.cs entry leaves out of
             // the constructor lines above (BlissBox.cs, WireBlissBox).
             _services.WireBlissBox();
+            // PadForge looks where its Screen Overlays stand when one changes.
+            // The box's display comes and goes as well.
+            OverlayDesktop.Changed += () => Dispatcher.BeginInvoke(Input.ScheduleScreenOverlaySync);
             _deviceWatch = DeviceWatch.Start(kind => Post(() => _services.DeviceChange(kind)), s_line);
         }
 
@@ -375,13 +388,15 @@ namespace BoxModel
 
         /// <summary>The engine started, and then the give-back of an Apex 4,
         /// which MainWindow runs after it (MainWindow.xaml.cs 2704-2721 and
-        /// 3287), and the watch for what types or clicks on the computer the
-        /// box plugs into (BoxInput).</summary>
+        /// 3287), the watch for what types or clicks on the computer the
+        /// box plugs into (BoxInput), and the watch for controllers its USB
+        /// port left out (CableRoom).</summary>
         public void Start()
         {
             _services.Start();
             _services.GiveBackApex4();
             _input.Start();
+            _room.Start();
         }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
@@ -425,6 +440,7 @@ namespace BoxModel
             }
             Pump(wait, () => close.IsCompleted);
             _input.Close();
+            _room.Close();
             if (!close.IsCompleted) return new TimeoutException("The close's work ran past " + wait.TotalSeconds + " s.");
             return close.Exception?.InnerException;
         }
@@ -483,6 +499,14 @@ namespace BoxModel
             // libusb, which a G19's screen and an Apex 4's send call
             // (shims/BoxG19.cs and shims/BoxApex4.cs).
             if (library == "libusb-1.0.so.0") return IntPtr.Zero;
+            // The box's own library for its display (screen/ScreenLib.cs),
+            // which the installer builds beside SDL's. A board whose
+            // installation is from before it has none.
+            if (library == ScreenLib.Lib)
+            {
+                string at = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(s_sdl)) ?? ".", library);
+                return System.IO.File.Exists(at) ? NativeLibrary.Load(at) : IntPtr.Zero;
+            }
             if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
                 && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
                 return NativeLibrary.Load(s_winshim);

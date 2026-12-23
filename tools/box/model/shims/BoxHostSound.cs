@@ -56,6 +56,11 @@ namespace BoxModel
         private static readonly int[] s_out = new int[MixFrames * Channels];
         private static long s_given;
         private static volatile Action<int[], int> s_ear;
+        private static long s_heard = long.MinValue / 2;
+
+        /// <summary>Whether the computer has sent sound to a presented
+        /// controller in the last second.</summary>
+        internal static bool Plays(long now) => now - System.Threading.Volatile.Read(ref s_heard) <= 1000;
 
         /// <summary>Takes in a controller the box presents. One without a sound
         /// card is passed over.</summary>
@@ -172,6 +177,7 @@ namespace BoxModel
             /// behind, joins where the others are.</summary>
             internal void Take(HMAudioOutput from, ReadOnlyMemory<byte> pcm)
             {
+                System.Threading.Volatile.Write(ref s_heard, Environment.TickCount64);
                 if (s_ear == null) return;
                 lock (s_gate)
                 {

@@ -1,0 +1,60 @@
+/* Extras' Remote Play on the box, drawn by pages/extras-remoteplay.js in the
+   look of PadForge's page of that name. The cards, the steps and the rows of
+   the paired PCs are pages/extras.css's. */
+
+/* The status, with its button at the end, which goes under it where the two
+   do not fit side by side. */
+#page-extras .ex-rp-status {
+    flex-wrap: wrap;
+    row-gap: 10px;
+}
+#page-extras .ex-rp-status > .ex-status-text {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+#page-extras .ex-rp-link {
+    padding: 0 14px;
+}
+
+/* Each card 16 under the one before. */
+#page-extras .ex-rp-card {
+    margin-top: 16px;
+}
+#page-extras .ex-rp-step-list {
+    margin-top: 14px;
+}
+#page-extras .ex-rp-step-list .ui-button {
+    display: flex;
+    margin-top: 8px;
+}
+
+/* A PC: 44 tall at the least, 10 over and under it, its name at 14 SemiBold
+   cut short, its state under it, and its buttons at the end, 10 apart. They go
+   under the name together where the line is short. */
+#page-extras .ex-rp-pc .ex-peer-line {
+    min-height: 44px;
+    margin: 10px 0;
+}
+#page-extras .ex-peer.ex-rp-pc:last-child .ex-peer-line {
+    margin-bottom: 0;
+}
+#page-extras .ex-rp-name {
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#page-extras .ex-rp-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+}
+
+/* The display that is on, and where its own settings are. */
+#page-extras .ex-rp-on {
+    margin-top: 6px;
+}
+#page-extras .ex-rp-hint {
+    margin-top: 4px;
+}

@@ -119,6 +119,17 @@ static class WebLayouts
         }
     }
 
+    /// <summary>Answers a request for a file of PadForge's web pages as its
+    /// server does (WebControllerServer.ServeStaticFile): the scripts, the
+    /// style sheets in the theme's colors, and the mark beside the pages'
+    /// names.</summary>
+    public static void ServeFile(HttpListenerContext ctx) => ServeStaticFile(s_server.Value, ctx);
+
+    /// <summary>Answers with PadForge's Remote Play page, as its server does
+    /// (WriteOwnPage). It has no cookie: PadForge knows a browser by one, and
+    /// the box by its own (PageServer.cs).</summary>
+    public static void ServePlayPage(HttpListenerContext ctx) => WriteOwnPage(null, ctx, "play.html", null);
+
     static WebControllerServer Make()
     {
         // The constructor starts nothing (WebControllerServer.cs 86-105).
@@ -135,6 +146,13 @@ static class WebLayouts
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ServeLayoutApi")]
     static extern void ServeLayoutApi(WebControllerServer server, HttpListenerContext ctx);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ServeStaticFile")]
+    static extern void ServeStaticFile(WebControllerServer server, HttpListenerContext ctx);
+
+    // A static member: the first argument names its type and is not read.
+    [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "WriteOwnPage")]
+    static extern void WriteOwnPage(WebControllerServer type, HttpListenerContext ctx, string file, string setCookie);
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_imageCache")]
     static extern ref Dictionary<string, byte[]> ImageCache(WebControllerServer server);

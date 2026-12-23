@@ -13,6 +13,7 @@ import random
 import sys
 import tempfile
 import unittest
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import setup_helper as sh  # noqa: E402
@@ -140,6 +141,20 @@ class Scans(unittest.TestCase):
         self.assertEqual([n["ssid"] for n in nets], ["Home", "Next"])
         self.assertEqual(nets[0]["signal"], 70)
         self.assertEqual(nets[1]["key_mgmt"], "sae")
+        self.assertTrue(sh.hides_a_name("\n".join(lines)))
+        self.assertFalse(sh.hides_a_name("\n".join(l for l in lines if l[0] != ":")))
+        self.assertFalse(sh.hides_a_name(":80::Ad-Hoc\n\n"))
+        self.assertFalse(sh.hides_a_name(""))
+
+    def test_a_saved_network_that_hides_its_name(self):
+        asked = []
+
+        def nmcli(args, **kw):
+            asked.append(args[-1])
+            return {"attic": (0, "yes\n"), "home": (0, "no\n")}.get(args[-1], (10, ""))
+
+        self.assertEqual([sh.Nm(nmcli).hides_name(u) for u in ("attic", "home", "gone")], [True, False, False])
+        self.assertEqual(asked, ["attic", "home", "gone"])
 
     def test_valid_password(self):
         self.assertTrue(sh.valid_password("none", ""))
@@ -191,6 +206,31 @@ class Scans(unittest.TestCase):
         self.assertEqual(seen["LC_ALL"], "C.UTF-8")
 
 
+class Reasons(unittest.TestCase):
+    """nmcli's words for a connection that does not come up."""
+
+    def why(self, code, text, device=""):
+        def run(args, timeout=90, errors=False):
+            if args[1] == "-g":
+                return 0, device
+            self.assertTrue(errors)
+            return code, text
+        nm = sh.Nm(run)
+        self.assertEqual(nm.up("u", 45), code == 0)
+        return nm.failed
+
+    def test_the_words(self):
+        failed = "Error: Connection activation failed: "
+        self.assertEqual(self.why(4, failed + "Secrets were required, but not provided\nHint: use 'journalctl'\n"), "password")
+        self.assertEqual(self.why(4, failed + "The Wi-Fi network could not be found\n"), "gone")
+        self.assertEqual(self.why(4, failed + "IP configuration could not be reserved (no available address, timeout, etc.)\n"), "address")
+        self.assertEqual(self.why(4, failed + "DHCP client failed\n"), "address")
+        self.assertEqual(self.why(3, "Error: Timeout expired (45 seconds)\n", "70 (connecting (getting IP configuration))\n"), "address")
+        self.assertIsNone(self.why(3, "Error: Timeout expired (45 seconds)\n", "50 (connecting (configuring))\n"))
+        self.assertIsNone(self.why(4, failed + "The base network connection was interrupted\n"))
+        self.assertIsNone(self.why(0, "Connection successfully activated\n"))
+
+
 class Keyfiles(unittest.TestCase):
     def test_hotspot_open(self):
         s = keyfile_sections(sh.keyfile_text("padforge-embedded-setup", "u", b"box", "none", None, hotspot=True))
@@ -232,23 +272,39 @@ class Keyfiles(unittest.TestCase):
 
 
 class FakeNm:
-    """NetworkManager stood in for: connections by UUID, a scan list, the
-    keyfiles the helper wrote, and switches for what fails."""
+    """NetworkManager stood in for: connections by UUID, a scan list and
+    whether the scan has a network without a name beside it, the keyfiles the
+    helper wrote, and switches for what fails. `hiding` has the UUIDs of the
+    networks that were saved as ones that hide their names. `filtered` is
+    whether the setup network's packet filter is in place, which has to hold
+    whenever an access point without a password comes up and never when another
+    network does."""
 
     def __init__(self):
         self.active_rows = []
         self.scan_list = []
+        self.nameless = False
         self.loaded = {}
         self.saved = []
+        self.hiding = set()
         self.station_count = 0
         self.up_ok = {}
         self.calls = []
+        self.kernel = None
+        self.restart_ok = True
+        self.filtered = False
+        self.filter_ok = True
+        self.wifi = None
+        self.failed = None
+        self.why = {}
 
     def wait_startup(self, seconds):
         self.calls.append(("wait_startup",))
 
     def network_state(self, hotspot_uuid):
         st = "none"
+        self.wifi = next((u for u, kind, state in self.active_rows if u != hotspot_uuid
+                          and kind == "802-11-wireless" and state == "activated"), None)
         for u, kind, state in self.active_rows:
             if u == hotspot_uuid or kind == "loopback":
                 continue
@@ -260,7 +316,7 @@ class FakeNm:
 
     def scan(self, own_raw):
         self.calls.append(("scan",))
-        return [dict(n) for n in self.scan_list]
+        return [dict(n) for n in self.scan_list], self.nameless
 
     def load(self, path):
         with open(path, encoding="utf-8") as f:
@@ -271,12 +327,22 @@ class FakeNm:
 
     def up(self, conn_uuid, wait):
         self.calls.append(("up", conn_uuid))
+        if self.filter_ok:
+            its = self.loaded.get(conn_uuid, {})
+            ap = its.get("wifi", {}).get("mode") == "ap"
+            assert self.filtered == (ap and "wifi-security" not in its), "%s came up, packet filter in place: %s" % (
+                "the access point" if ap else "a network", self.filtered)
         ok = self.up_ok.get(conn_uuid, True)
         if ok:
             kind = "802-11-wireless"
             self.active_rows = [r for r in self.active_rows if r[1] != kind]
             self.active_rows.append((conn_uuid, kind, "activated"))
+        self.failed = None if ok else self.why.get(conn_uuid)
         return ok
+
+    def name_of(self, conn_uuid):
+        self.calls.append(("name_of", conn_uuid))
+        return dict(self.saved).get(conn_uuid, "") or self.loaded.get(conn_uuid, {}).get("connection", {}).get("id", "")
 
     def down(self, conn_uuid):
         self.calls.append(("down", conn_uuid))
@@ -296,8 +362,43 @@ class FakeNm:
     def saved_wifi(self, skip):
         return [s for s in self.saved if s[0] not in skip]
 
+    def hides_name(self, conn_uuid):
+        return conn_uuid in self.hiding
+
     def stations(self):
+        self.calls.append(("stations",))
+        if self.kernel is not None:
+            self.kernel.asked()
         return self.station_count
+
+    def on_cable(self):
+        return any(kind == "802-3-ethernet" and state == "activated" for _, kind, state in self.active_rows)
+
+    def restart_box(self):
+        self.calls.append(("restart_box",))
+        return self.restart_ok
+
+    def set_filter(self, on):
+        self.calls.append(("set_filter", on))
+        if self.filter_ok:
+            self.filtered = on
+        return self.filter_ok
+
+
+class FakeKernel:
+    """The kernel's log, with a Wi-Fi chip that leaves each question
+    unanswered while it hangs."""
+
+    def __init__(self):
+        self.hangs = False
+        self.lines = 0
+
+    def asked(self):
+        self.lines += self.hangs
+
+    def unanswered(self):
+        n, self.lines = self.lines, 0
+        return n
 
 
 class Clock:
@@ -315,11 +416,13 @@ def net(name, key_mgmt="wpa-psk", signal_=50):
 
 class HelperCase(unittest.TestCase):
     """A helper on the stood-in NetworkManager, with its files in a folder of
-    its own. A box just switched on has no had-network file."""
+    its own. A box just switched on has no had-network file, and a new one no
+    mark of a join."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.note = os.path.join(self.tmp.name, "had-network")
+        self.mark = os.path.join(self.tmp.name, "state", "joined")
         self.nm = FakeNm()
         self.clock = Clock()
         self.h = self.start()
@@ -327,11 +430,15 @@ class HelperCase(unittest.TestCase):
     def start(self):
         return sh.Helper(self.nm, "PadForge-Setup-0001", None, clock=self.clock, sleep=lambda s: None,
                          etc_dir=self.tmp.name, hotspot_file=os.path.join(self.tmp.name, "hotspot.nmconnection"),
-                         retry_s=180, idle_limit_s=1800, lost_s=120, join_delay_s=0,
-                         had_network_file=self.note)
+                         retry_s=180, lost_s=120, join_delay_s=0,
+                         had_network_file=self.note, joined_file=self.mark,
+                         restarts_file=os.path.join(self.tmp.name, "state", "wifi-restarts"))
 
     def tearDown(self):
         self.tmp.cleanup()
+        if self.nm.filter_ok:
+            up = any(r[0] == self.h.hotspot_uuid for r in self.nm.active_rows)
+            self.assertEqual(self.nm.filtered, up and self.h.password is None)
 
 
 class States(HelperCase):
@@ -412,6 +519,54 @@ class States(HelperCase):
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("up", "cafe"), self.nm.calls)
 
+    def look(self):
+        """The next look at the saved networks: the UUIDs it tried, in
+        order."""
+        self.assertEqual(self.h.state, "hotspot")
+        before = len(self.nm.calls)
+        self.clock.t += 181
+        self.h.step()
+        return [c[1] for c in self.nm.calls[before:] if c[0] == "up" and c[1] != self.h.hotspot_uuid]
+
+    def test_a_saved_network_that_hides_its_name(self):
+        self.nm.scan_list = [net("Away")]
+        self.nm.saved = [("attic", "Attic"), ("home", "Home")]
+        self.nm.hiding = {"attic"}
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        # No network without a name is in reach, so the box has nothing to try.
+        self.assertEqual(self.look(), [])
+        # One is, and it is not the saved one.
+        self.nm.nameless = True
+        self.nm.up_ok["attic"] = False
+        self.assertEqual(self.look(), ["attic"])
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertEqual(self.look(), ["attic"])
+        self.nm.up_ok["attic"] = True
+        self.assertEqual(self.look(), ["attic"])
+        self.assertEqual(self.h.state, "connected")
+
+    def test_a_network_in_the_list_goes_before_one_that_hides(self):
+        self.nm.scan_list = [net("Home"), net("Shed")]
+        self.nm.nameless = True
+        self.nm.saved = [("attic", "Attic"), ("home", "Home"), ("shed", "Shed"), ("gone", "Gone")]
+        self.nm.hiding = {"attic", "shed"}
+        self.nm.up_ok = {"home": False, "attic": False, "shed": False}
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.look(), ["home", "shed", "attic"])
+        self.nm.up_ok = {}
+        self.assertEqual(self.look(), ["home"])
+        self.assertEqual(self.h.state, "connected")
+
+    def test_a_network_without_a_name_is_not_offered(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.nameless = True
+        self.h.step()
+        self.assertEqual([n["ssid"] for n in self.h.answer({"op": "networks"})["networks"]], ["Home"])
+
     def test_a_client_holds_off_the_retry(self):
         self.nm.scan_list = [net("Home")]
         self.nm.saved = [("home", "Home")]
@@ -428,22 +583,98 @@ class States(HelperCase):
         self.assertEqual(self.h.state, "hotspot")
         self.assertNotIn(("up", "home"), self.nm.calls)
 
-    def test_idle_limit_closes_for_good(self):
+    def on_the_air(self):
+        return (self.h.state == "hotspot"
+                and (self.h.hotspot_uuid, "802-11-wireless", "activated") in self.nm.active_rows)
+
+    def a_day_with_nobody_on_it(self):
+        """Steps through a day. The access point has to be up after each step,
+        and closes for a look at the saved networks every 180 seconds."""
+        before = self.nm.calls.count(("down", self.h.hotspot_uuid))
+        for _ in range(24 * 60):
+            self.clock.t += 60
+            self.h.step()
+            self.assertTrue(self.on_the_air(), "%s at %d s" % (self.h.state, self.clock.t))
+        self.assertEqual(self.nm.calls.count(("down", self.h.hotspot_uuid)) - before, 24 * 60 * 60 // 180)
+
+    def test_no_saved_network_keeps_the_access_point(self):
         self.nm.scan_list = [net("Away")]
         self.h.step()
-        for _ in range(10):
-            self.clock.t += 181
-            self.h.step()
-            if self.h.state == "off":
-                break
-        self.assertEqual(self.h.state, "off")
-        self.assertTrue(self.h.gave_up)
-        self.clock.t += 5000
-        self.h.step()
-        self.assertEqual(self.h.state, "off")
-        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.a_day_with_nobody_on_it()
+        self.assertEqual(self.h.answer({"op": "state"})["name"], "PadForge-Setup-0001")
+        self.nm.active_rows.append(("cable", "802-3-ethernet", "activated"))
         self.h.step()
         self.assertEqual(self.h.state, "connected")
+        self.assertEqual([r[0] for r in self.nm.active_rows], ["cable"])
+
+    def test_a_saved_network_out_of_reach_keeps_the_access_point(self):
+        self.nm.scan_list = [net("Away")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.a_day_with_nobody_on_it()
+        self.assertNotIn(("up", "home"), self.nm.calls)
+        self.nm.scan_list = [net("Home"), net("Away")]
+        self.clock.t += 181
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertEqual([r[0] for r in self.nm.active_rows], ["home"])
+
+    def test_a_saved_network_that_refuses_keeps_the_access_point(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("home", "Home")]
+        self.nm.up_ok["home"] = False
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.a_day_with_nobody_on_it()
+        self.assertEqual(self.nm.calls.count(("up", "home")), 480)
+
+    def test_a_network_lost_long_after_the_first_access_point(self):
+        self.nm.scan_list = [net("Away")]
+        self.h.step()
+        self.assertTrue(self.on_the_air())
+        self.nm.saved = [("home", "Home")]
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        for _ in range(120):
+            self.clock.t += 60
+            self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.nm.active_rows = []
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.a_day_with_nobody_on_it()
+
+    def test_an_access_point_that_fails_is_tried_again(self):
+        self.nm.up_ok[self.h.hotspot_uuid] = False
+        self.h.step()
+        for tries in range(1, 100):
+            self.assertEqual(self.h.state, "connecting")
+            self.assertEqual(self.nm.calls.count(("up", self.h.hotspot_uuid)), tries)
+            self.clock.t += 119
+            self.h.step()
+            self.assertEqual(self.nm.calls.count(("up", self.h.hotspot_uuid)), tries)
+            self.clock.t += 2
+            self.h.step()
+        self.nm.up_ok[self.h.hotspot_uuid] = True
+        self.clock.t += 121
+        self.h.step()
+        self.assertTrue(self.on_the_air())
+
+    def test_a_profile_that_cannot_be_written_is_tried_again(self):
+        folder = os.path.join(self.tmp.name, "later")
+        self.h.hotspot_file = os.path.join(folder, "hotspot.nmconnection")
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        os.mkdir(folder)
+        self.clock.t += 119
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.clock.t += 2
+        self.h.step()
+        self.assertTrue(self.on_the_air())
 
     def test_join_saves_checks_and_replaces_the_old_profile(self):
         self.nm.scan_list = [net("Home")]
@@ -481,6 +712,25 @@ class States(HelperCase):
         self.h.step()
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("delete", "old"), self.nm.calls)
+
+    def test_a_join_keeps_that_the_network_hides_its_name(self):
+        for hiding, kept in (({"old"}, "true"), ({"other"}, None)):
+            with self.subTest(kept):
+                self.tearDown()
+                self.setUp()
+                self.nm.scan_list = [net("Home")]
+                self.nm.saved = [("old", "Home"), ("other", "Elsewhere")]
+                self.nm.hiding = hiding
+                self.h.step()
+                self.clock.t += 121
+                self.h.step()
+                nid = self.h.networks[0]["id"]
+                self.assertTrue(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"])
+                self.h.step()
+                self.assertEqual(self.h.state, "connected")
+                self.assertEqual([s[0] for s in self.nm.saved], ["other"])
+                made = next(s for u, s in self.nm.loaded.items() if u != self.h.hotspot_uuid)
+                self.assertEqual(made["wifi"].get("hidden"), kept)
 
     def test_join_failure_reopens_with_the_error(self):
         self.nm.scan_list = [net("Home")]
@@ -549,6 +799,129 @@ class States(HelperCase):
         after = self.nm.calls[before:]
         self.assertEqual([c for c in after if c[0] == "up"], [("up", "home")])
 
+    def on_display(self, **what):
+        """What the box's own display asks for, and the helper's next step."""
+        answer = self.h.answer(dict(what, op="join", leave=True))
+        self.h.step()
+        return answer
+
+    def refusing(self, why):
+        """Only the networks that are saved already can be joined."""
+        def up(conn_uuid, wait):
+            self.nm.calls.append(("up", conn_uuid))
+            ok = conn_uuid == self.h.hotspot_uuid or conn_uuid in dict(self.nm.saved)
+            self.nm.failed = None if ok else why
+            if ok:
+                self.nm.active_rows = [r for r in self.nm.active_rows if r[1] != "802-11-wireless"]
+                self.nm.active_rows.append((conn_uuid, "802-11-wireless", "activated"))
+            return ok
+        self.nm.up = up
+
+    def test_a_join_from_the_network_the_box_is_on(self):
+        self.nm.scan_list = [net("Home"), net("Attic")]
+        self.nm.saved = [("home", "Home")]
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["network"], state["scanning"]), ("connected", "Home", False))
+        self.assertEqual(self.h.answer({"op": "networks"})["networks"], [])
+        self.h.answer({"op": "scan"})
+        self.assertTrue(self.h.answer({"op": "state"})["scanning"])
+        self.h.step()
+        self.assertFalse(self.h.answer({"op": "state"})["scanning"])
+        self.assertNotIn(("down", self.h.hotspot_uuid), self.nm.calls)
+        self.assertEqual(len(self.h.answer({"op": "networks"})["networks"]), 2)
+        attic = net("Attic")["id"]
+        self.assertEqual(self.h.answer({"op": "join", "id": attic, "password": "12345678"})["error"], "not ready")
+        self.assertTrue(self.h.answer({"op": "join", "id": attic, "password": "12345678", "leave": True})["accepted"])
+        self.assertEqual(self.h.answer({"op": "state"})["state"], "joining")
+        self.h.step()
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["network"], state["error"]), ("connected", "Attic", None))
+        self.assertNotIn(("up", self.h.hotspot_uuid), self.nm.calls)
+
+    def test_a_join_that_fails_there_brings_the_network_back(self):
+        self.nm.scan_list = [net("Attic")]
+        self.nm.saved = [("home", "Home")]
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.refusing("password")
+        self.h.step()
+        self.h.networks_from(self.nm.scan_list)
+        self.assertTrue(self.on_display(id=net("Attic")["id"], password="12345678")["accepted"])
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["error"], state["reason"]), ("connecting", "could not join", "password"))
+        self.assertEqual([c for c in self.nm.calls if c[0] == "up"][-1], ("up", "home"))
+        self.assertNotIn(("up", self.h.hotspot_uuid), self.nm.calls)
+        self.h.step()
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["network"], state["error"]), ("connected", "Home", "could not join"))
+        self.assertFalse([f for f in os.listdir(self.tmp.name) if f.startswith("setup-")])
+        self.h.answer({"op": "join", "id": net("Attic")["id"], "password": "123456789", "leave": True})
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["error"], state["reason"]), ("joining", None, None))
+
+    def test_a_join_that_fails_without_a_network_opens_the_access_point(self):
+        self.nm.scan_list = [net("Home")]
+        self.refusing("address")
+        self.h.step()
+        self.assertFalse(self.h.answer({"op": "state"})["saved"])
+        self.on_display(id=net("Home")["id"], password="12345678")
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["error"], state["reason"]), ("hotspot", "could not join", "address"))
+
+    def test_a_join_during_a_retry_is_not_lost(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("away", "Away")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertTrue(self.h.answer({"op": "state"})["saved"])
+        self.clock.t += 181
+        scan = self.nm.scan
+
+        def asked_meanwhile(own_raw):
+            self.assertEqual(self.h.state, "connecting")
+            self.h.answer({"op": "join", "id": net("Home")["id"], "password": "12345678", "leave": True})
+            return scan(own_raw)
+        self.nm.scan = asked_meanwhile
+        self.h.step()
+        self.nm.scan = scan
+        self.assertEqual((self.h.state, self.h.answer({"op": "state"})["state"]), ("hotspot", "joining"))
+        self.h.step()
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["network"]), ("connected", "Home"))
+
+    def test_a_hidden_network(self):
+        self.h.step()
+        for name in ("", "x" * 33, "PadForge-Setup-0001"):
+            self.assertEqual(self.h.answer({"op": "join", "name": name, "password": ""})["error"], "unknown network")
+        self.assertEqual(self.h.answer({"op": "join", "name": "Den", "password": "1234567"})["error"], "bad password")
+        for bad in ({"name": "Den", "password": 7}, {"name": 7}, {"id": 7, "name": "Den"}, {}):
+            self.assertEqual(self.h.answer(dict(bad, op="join"))["error"], "bad request")
+        self.assertTrue(self.on_display(name="Den", password="12345678")["accepted"])
+        s = next(s for s in self.nm.loaded.values() if s["connection"]["id"] == "Den")
+        self.assertEqual((s["wifi"]["hidden"], s["wifi-security"]["key-mgmt"]), ("true", "wpa-psk"))
+        self.assertTrue(self.on_display(name="Yard", password="")["accepted"])
+        s = next(s for s in self.nm.loaded.values() if s["connection"]["id"] == "Yard")
+        self.assertEqual((s["wifi"]["hidden"], "wifi-security" in s), ("true", False))
+
+    def test_a_scan_with_the_access_point_up(self):
+        self.h.step()
+        self.nm.station_count = 1
+        self.nm.scan_list = [net("New")]
+        downs = self.nm.calls.count(("down", self.h.hotspot_uuid))
+        self.h.answer({"op": "scan"})
+        self.h.step()
+        self.assertEqual(self.nm.calls.count(("down", self.h.hotspot_uuid)), downs)
+        self.assertEqual(self.h.answer({"op": "networks"})["networks"], [])
+        self.nm.station_count = 0
+        self.h.answer({"op": "scan"})
+        self.h.step()
+        self.assertEqual(self.nm.calls.count(("down", self.h.hotspot_uuid)), downs + 1)
+        self.assertEqual(self.h.answer({"op": "networks"})["networks"][0]["ssid"], "New")
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["scanning"]), ("hotspot", False))
+
     def test_join_refusals(self):
         self.assertEqual(self.h.answer({"op": "join", "id": "41", "password": ""})["error"], "not ready")
         self.nm.scan_list = [net("Home"), net("Open", "none"), net("Work", None)]
@@ -572,6 +945,91 @@ class States(HelperCase):
         self.h.step()
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("down", self.h.hotspot_uuid), self.nm.calls)
+
+
+class Filter(HelperCase):
+    """The setup network's packet filter. setup-network-test.py sends packets
+    at the real one."""
+
+    def lines_of(self, act):
+        lines, real = [], sh.log
+        sh.log = lines.append
+        try:
+            act()
+        finally:
+            sh.log = real
+        return lines
+
+    def test_the_ports_are_the_ones_in_use(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "setup-redirect"), encoding="utf-8") as f:
+            redirect = f.read()
+        with open(os.path.join(here, "padforge-embedded-setup-redirect.socket"), encoding="utf-8") as f:
+            unit = f.read()
+        self.assertIn("\nPAGE_PORT = %d\n" % sh.PAGE_PORT, redirect)
+        self.assertIn('\nSETUP_ADDRESS = "%s"\n' % sh.ADDRESS, redirect)
+        self.assertIn("\nListenStream=0.0.0.0:%d\n" % sh.REDIRECT_PORT, unit)
+
+    def test_nft_gets_the_filter_and_takes_it_away(self):
+        asked, code = [], 0
+
+        def runner(args, timeout=90):
+            asked.append(args)
+            return code, ""
+
+        nm = sh.Nm(runner)
+        self.assertTrue(nm.set_filter(True))
+        self.assertTrue(nm.set_filter(False))
+        code = 1
+        self.assertFalse(nm.set_filter(True))
+        self.assertEqual([a[0] for a in asked], ["nft"] * 3)
+        self.assertEqual([len(a) for a in asked], [2] * 3)
+        clear = "add table %s\ndelete table %s\n" % (sh.FILTER, sh.FILTER)
+        self.assertTrue(asked[0][1].startswith(clear))
+        self.assertIn('iifname "wlan0"', asked[0][1])
+        self.assertEqual(asked[1][1], clear)
+
+    def test_a_network_with_a_password_goes_without(self):
+        self.h.password = "12345678"
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertNotIn(("set_filter", True), self.nm.calls)
+
+    def test_a_stop_takes_it_away(self):
+        self.h.sleep = lambda s: setattr(self.h, "stopping", self.h.state == "hotspot")
+        self.h.run()
+        self.assertIn(("set_filter", True), self.nm.calls)
+        self.assertFalse(self.nm.filtered)
+
+    def test_the_next_start_takes_away_what_a_killed_helper_left(self):
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.nm.filtered = True
+        self.h.sleep = lambda s: setattr(self.h, "stopping", True)
+        self.h.run()
+        self.assertEqual(self.h.state, "connected")
+        self.assertFalse(self.nm.filtered)
+
+    def test_the_access_point_opens_without_it(self):
+        self.nm.filter_ok = False
+        lines = self.lines_of(self.h.step)
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertEqual(len([x for x in lines if "filter" in x]), 1, lines)
+
+    def test_one_that_stays_is_taken_away_later(self):
+        self.h.step()
+        self.assertTrue(self.nm.filtered)
+        self.nm.filter_ok = False
+        self.nm.active_rows.append(("wired", "802-3-ethernet", "activated"))
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.h.step()
+        self.assertTrue(self.nm.filtered)
+        self.nm.filter_ok = True
+        self.h.step()
+        self.assertFalse(self.nm.filtered)
+        before = len(self.nm.calls)
+        self.h.step()
+        self.assertNotIn(("set_filter", False), self.nm.calls[before:])
 
 
 class HadNetwork(HelperCase):
@@ -711,6 +1169,371 @@ class HadNetwork(HelperCase):
             sh.log = real_log
 
 
+class Joined(HelperCase):
+    """The mark of a join that worked, in the state answer and in the file
+    that outlasts a power cut. Only a box that had had no network since it
+    was switched on leaves one."""
+
+    def setUp(self):
+        super().setUp()
+        self.nm.scan_list = [net("Home")]
+
+    def marks(self):
+        """The mark in the state answer and the one in the file."""
+        kept = None
+        if os.path.exists(self.mark):
+            with open(self.mark, encoding="ascii") as f:
+                kept = f.read()
+        return self.h.answer({"op": "state"})["joined"], kept
+
+    def to_hotspot(self):
+        """Steps until the access point is up, past the wait for a saved or
+        lost network."""
+        self.nm.active_rows = [r for r in self.nm.active_rows if r[0] == self.h.hotspot_uuid]
+        self.h.step()
+        if self.h.state != "hotspot":
+            self.clock.t += 121
+            self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+
+    def switched_on(self):
+        """The box after it was switched off and on, up to its access
+        point."""
+        if os.path.exists(self.note):
+            os.unlink(self.note)
+        self.nm.active_rows = []
+        self.h = self.start()
+        self.to_hotspot()
+
+    def had_a_network(self):
+        """The box had a network by itself and lost it."""
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.to_hotspot()
+
+    def join(self, ends="connected"):
+        """A join of the first network of the scan, up to its end:
+        "connected", "refused" by the network, or "dropped" right after the
+        connection came up. Returns its answer's had_network and the UUID of
+        the profile it made."""
+        real_up = self.nm.up
+        tried = []
+
+        def up(conn_uuid, wait):
+            if conn_uuid == self.h.hotspot_uuid:
+                return real_up(conn_uuid, wait)
+            tried.append(conn_uuid)
+            if ends == "refused":
+                return False
+            real_up(conn_uuid, wait)
+            if ends == "dropped":
+                self.nm.active_rows = []
+            return True
+
+        self.nm.up = up
+        before = self.marks()
+        try:
+            a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": "12345678"})
+            self.assertTrue(a["accepted"])
+            self.h.step()
+        finally:
+            self.nm.up = real_up
+        self.assertEqual(self.h.state, "connected" if ends == "connected" else "hotspot")
+        self.assertEqual(len(tried), 1)
+        if ends != "connected":
+            self.assertEqual(self.marks(), before)
+        return a["had_network"], tried[0]
+
+    def test_the_file_is_in_the_folder_that_stays(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        self.assertEqual(os.path.dirname(sh.STATE_DIR), "/var/lib")
+        with open(os.path.join(here, "padforge-embedded-setup.service"), encoding="utf-8") as f:
+            self.assertIn("\nStateDirectory=%s\n" % os.path.basename(sh.STATE_DIR), f.read())
+
+    def test_a_new_box_has_none(self):
+        self.assertEqual(self.marks(), (None, None))
+        self.to_hotspot()
+        self.assertEqual(self.marks(), (None, None))
+
+    def test_switched_on_with_no_network(self):
+        self.to_hotspot()
+        had, made = self.join()
+        self.assertIs(had, False)
+        self.assertEqual(self.marks(), (made, made + "\n"))
+        self.assertEqual(str(uuid.UUID(made)), made)
+
+    def test_a_network_since_then(self):
+        self.had_a_network()
+        had, _ = self.join()
+        self.assertIs(had, True)
+        self.assertEqual(self.marks(), (None, None))
+
+    def test_a_join_since_then(self):
+        self.to_hotspot()
+        _, made = self.join()
+        self.to_hotspot()
+        had, second = self.join()
+        self.assertIs(had, True)
+        self.assertNotEqual(made, second)
+        self.assertEqual(self.marks(), (made, made + "\n"))
+
+    def test_a_join_that_failed_before_the_one_that_worked(self):
+        for ends in ("refused", "dropped"):
+            with self.subTest(ends):
+                self.tearDown()
+                self.setUp()
+                self.to_hotspot()
+                self.assertIs(self.join(ends)[0], False)
+                self.assertEqual(self.h.answer({"op": "state"})["error"], "could not join")
+                had, made = self.join()
+                self.assertIs(had, False)
+                self.assertEqual(self.marks(), (made, made + "\n"))
+
+    def test_the_helper_restarted_in_between(self):
+        self.to_hotspot()
+        self.h = self.start()
+        self.to_hotspot()
+        had, made = self.join()
+        self.assertIs(had, False)
+        self.h = self.start()
+        self.assertEqual(self.marks(), (made, made + "\n"))
+        self.to_hotspot()
+        self.assertIs(self.join()[0], True)
+        self.assertEqual(self.marks(), (made, made + "\n"))
+
+    def test_the_helper_restarted_after_a_network(self):
+        self.had_a_network()
+        self.h = self.start()
+        self.to_hotspot()
+        self.assertIs(self.join()[0], True)
+        self.assertEqual(self.marks(), (None, None))
+
+    def test_switched_on_again_each_join_leaves_its_own(self):
+        self.to_hotspot()
+        _, first = self.join()
+        self.switched_on()
+        self.assertEqual(self.marks(), (first, first + "\n"))
+        self.join("refused")
+        self.assertEqual(self.marks(), (first, first + "\n"))
+        _, second = self.join()
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.marks(), (second, second + "\n"))
+
+    def test_a_saved_network_that_comes_back_leaves_none(self):
+        self.nm.saved = [("home", "Home")]
+        self.to_hotspot()
+        self.clock.t += 181
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertEqual(self.marks(), (None, None))
+
+    def test_a_connection_during_the_join_changes_nothing(self):
+        self.to_hotspot()
+        a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": "12345678"})
+        self.assertIs(a["had_network"], False)
+        with self.h.lock:
+            self.h.had_network = True
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIsNotNone(self.marks()[0])
+
+    def test_a_file_with_anything_else_is_none(self):
+        os.makedirs(os.path.dirname(self.mark))
+        for held in (b"", b"joined\n", bytes(range(256))):
+            with self.subTest(held[:8]):
+                with open(self.mark, "wb") as f:
+                    f.write(held)
+                self.h = self.start()
+                self.assertIsNone(self.h.answer({"op": "state"})["joined"])
+
+    def test_a_mark_that_cannot_be_written_stands_in_the_answer(self):
+        with open(os.path.dirname(self.mark), "w", encoding="ascii"):
+            pass
+        self.to_hotspot()
+        lines = []
+        real_log, sh.log = sh.log, lines.append
+        try:
+            _, made = self.join()
+        finally:
+            sh.log = real_log
+        self.assertEqual(self.marks(), (made, None))
+        self.assertEqual(len([m for m in lines if m.startswith("could not record")]), 1)
+
+
+class HungChip(HelperCase):
+    """The Wi-Fi chip that stops answering."""
+
+    def setUp(self):
+        super().setUp()
+        self.kernel = self.nm.kernel = self.h.kernel = FakeKernel()
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.clock.t = 7200.0
+        self.h.step()
+
+    def steps(self, seconds):
+        for _ in range(seconds // 5):
+            self.clock.t += 5
+            self.h.step()
+
+    def needs(self):
+        return self.h.answer({"op": "state"})["needs_restart"]
+
+    def hang(self):
+        """The chip hangs, and somebody else's question to it fails first."""
+        self.kernel.hangs = True
+        self.kernel.asked()
+
+    def test_a_chip_that_answers_is_asked_nothing(self):
+        self.steps(3600)
+        self.assertNotIn(("stations",), self.nm.calls)
+        self.assertFalse(self.needs())
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": False})
+        self.steps(10)
+        self.assertNotIn(("restart_box",), self.nm.calls)
+
+    def test_a_question_that_failed_once_is_asked_again(self):
+        self.kernel.lines = 1
+        self.steps(5)
+        self.assertEqual(self.nm.calls.count(("stations",)), 1)
+        self.assertIsNone(self.h.unanswered_since)
+        self.steps(600)
+        self.assertEqual(self.nm.calls.count(("stations",)), 1)
+        self.assertFalse(self.needs())
+
+    def test_a_chip_that_hangs_for_a_minute(self):
+        self.hang()
+        self.steps(60)
+        self.assertFalse(self.needs())
+        self.steps(5)
+        self.assertTrue(self.needs())
+        self.steps(3600)
+        self.assertTrue(self.needs())
+        self.assertNotIn(("restart_box",), self.nm.calls)
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": True})
+        self.steps(5)
+        self.assertEqual(self.nm.calls.count(("restart_box",)), 1)
+
+    def test_a_chip_that_answers_again(self):
+        self.hang()
+        self.steps(120)
+        self.assertTrue(self.needs())
+        self.kernel.hangs = False
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": True})
+        self.steps(5)
+        self.assertFalse(self.needs())
+        self.hang()
+        self.steps(300)
+        self.assertTrue(self.needs())
+        self.assertNotIn(("restart_box",), self.nm.calls)
+
+    def test_an_order_that_waited_too_long_counts_no_more(self):
+        self.hang()
+        self.steps(120)
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": True})
+        self.clock.t += 116
+        self.h.step()
+        self.steps(60)
+        self.assertNotIn(("restart_box",), self.nm.calls)
+        self.assertTrue(self.needs())
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": True})
+        self.steps(5)
+        self.assertEqual(self.nm.calls.count(("restart_box",)), 1)
+
+    def started_again(self, after):
+        """The box as it is that long after another start."""
+        self.clock.t = after
+        self.kernel.hangs, self.kernel.lines = False, 0
+        self.h = self.start()
+        self.h.kernel = self.kernel
+        self.h.step()
+
+    def test_each_restart_in_a_row_doubles_the_wait(self):
+        for count, wait in enumerate((1800, 3600, 7200)):
+            self.started_again(60.0)
+            self.assertEqual(self.h.restarts, count)
+            self.hang()
+            self.steps(wait - 65)
+            self.assertFalse(self.needs(), wait)
+            self.steps(5)
+            self.assertTrue(self.needs(), wait)
+            self.h.answer({"op": "restart"})
+            self.steps(5)
+        self.assertEqual(self.nm.calls.count(("restart_box",)), 3)
+        self.started_again(60.0)
+        self.steps(86400)
+        self.assertEqual(self.h.restarts, 0)
+        self.started_again(60.0)
+        self.assertEqual(self.h.restarts, 0)
+
+    def test_a_restart_that_is_refused_is_tried_again(self):
+        self.nm.restart_ok = False
+        self.hang()
+        self.steps(120)
+        self.h.answer({"op": "restart"})
+        self.steps(15)
+        self.assertEqual(self.nm.calls.count(("restart_box",)), 3)
+
+    def test_a_box_on_a_cable_keeps_running(self):
+        self.nm.active_rows.append(("cable", "802-3-ethernet", "activated"))
+        self.hang()
+        self.steps(600)
+        self.assertFalse(self.needs())
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": False})
+        self.nm.active_rows.pop()
+        self.steps(5)
+        self.assertTrue(self.needs())
+
+    def test_a_box_just_switched_on_waits(self):
+        self.clock.t = 100.0
+        self.hang()
+        self.steps(1695)
+        self.assertFalse(self.needs())
+        self.steps(5)
+        self.assertTrue(self.needs())
+
+    def test_the_setup_access_point_hangs_too(self):
+        self.nm.active_rows = []
+        self.steps(125)
+        self.assertEqual(self.h.state, "hotspot")
+        self.hang()
+        self.steps(65)
+        self.assertTrue(self.needs())
+
+    def test_the_kernels_lines(self):
+        for line, says in (
+                (b"3,2101,4951804412,-;ieee80211 phy0: brcmf_proto_bcdc_query_dcmd: brcmf_proto_bcdc_msg failed "
+                 b"w/status -110\n SUBSYSTEM=ieee80211\n DEVICE=+ieee80211:phy0\n", True),
+                (b"3,2102,4951804431,-;ieee80211 phy0: brcmf_cfg80211_dump_station: BRCMF_C_GET_ASSOCLIST failed, "
+                 b"err=-110\n", True),
+                (b"3,2100,4951290022,-;brcmfmac: mmc_submit_one: CMD53 sg block write failed -110\n", True),
+                (b"3,2100,4951290022,-;brcmfmac: brcmf_sdio_bus_rxctl: resumed on timeout\n", False),
+                (b"3,900,80992000000,-;ieee80211 phy0: brcmf_psm_watchdog_notify: PSM's watchdog has fired!\n", False),
+                (b"3,901,80992000000,-;brcmfmac: brcmf_sdio_checkdied: failed -1100\n", False),
+                (b"3,902,80992000000,-;mmc0: tried to HW reset card, got error -110\n", False)):
+            with self.subTest(line):
+                self.assertEqual(sh.UNANSWERED.search(line) is not None, says)
+
+    @unittest.skipUnless(os.path.exists("/dev/kmsg") and hasattr(os, "geteuid") and os.geteuid() == 0,
+                         "writes to the kernel's log")
+    def test_the_kernels_own_log(self):
+        log = sh.KernelLog()
+        self.assertEqual(log.unanswered(), 0)
+        # The kernel keeps a line without its end back, since more of it could
+        # come. The driver's lines have theirs.
+        with open("/dev/kmsg", "wb", buffering=0) as f:
+            f.write(b"<7>test: brcmf_test: nothing failed\n")
+            f.write(b"<7>test: brcmf_test: failed, err=-110\n")
+            f.write(b"<7>test: brcmf_test: failed w/status -110\n")
+        self.assertEqual(log.unanswered(), 2)
+        self.assertEqual(log.unanswered(), 0)
+
+    def test_no_log_to_read(self):
+        if not hasattr(os, "O_NONBLOCK"):
+            self.skipTest("Windows cannot open a file this way")
+        self.assertEqual(sh.KernelLog("/nonexistent/kmsg").unanswered(), 0)
+
+
 class Settings(unittest.TestCase):
     def test_defaults_and_number_kept(self):
         with tempfile.TemporaryDirectory() as d:
@@ -731,10 +1554,11 @@ class Settings(unittest.TestCase):
                 self.assertEqual(f.read(), "0427\n")
             rows = [name.encode("utf-8").hex().upper() + ":100::Infra", b"Home".hex().upper() + ":60:WPA2:Infra"]
             nm = sh.Nm(lambda args, **kw: (0, "\n".join(rows) + "\n"))
-            h = sh.Helper(nm, name, None, had_network_file=os.path.join(d, "had-network"))
-            h.networks_from(nm.scan(h.name_raw))
+            h = sh.Helper(nm, name, None, had_network_file=os.path.join(d, "had-network"),
+                          joined_file=os.path.join(d, "joined"))
+            h.networks_from(nm.scan(h.name_raw)[0])
             self.assertEqual([n["ssid"] for n in h.answer({"op": "networks"})["networks"]], ["Home"])
-            others = nm.scan(b"PadForge-Setup-9999")
+            others = nm.scan(b"PadForge-Setup-9999")[0]
             self.assertEqual([n["ssid"] for n in others], [name, "Home"])
 
     def test_settings_file(self):

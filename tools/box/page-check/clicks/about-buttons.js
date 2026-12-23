@@ -9,9 +9,9 @@
 // - Documentation, GitHub and Release Notes, pressed with the mouse, each
 //   send their one call, and the page opens the box's address in a new tab
 //   with no opener and no referrer while the press's activation holds:
-//   PadForge's documentation, its repository and its releases page while
-//   no update waits. With an update waiting, Release Notes opens nothing,
-//   since the box's updates have no page in PadForge's repository.
+//   PadForge's documentation, its repository and the releases page of the
+//   box's own update address, or the page of the update that waits. A box
+//   without an address opens PadForge's releases page.
 // - With an address, Check for Updates sends its command once, takes no
 //   press while the box's IsUpdateBusy is true, and the line under the name
 //   then reads the box's new AboutSubLine.
@@ -32,10 +32,11 @@
         notes: "Release Notes" // 1186, Settings_ReleaseNotes
     };
     // The addresses PadForge opens: AboutPage.xaml.cs 26 and 84,
-    // UpdateService.cs 296 and UpdateController.cs 679.
+    // UpdateService.cs 296 and UpdateController.cs 679. The box's address of
+    // the last is BoxUpdates.NotesPage.
     var DOCS = "https://padforge.org/docs/";
     var REPO = "https://github.com/hifihedgehog/PadForge";
-    var RELEASES = REPO + "/releases";
+    var RELEASES = /^https:\/\/github\.com\/[^\/]+\/[^\/]+\/releases(\/|$)/;
     var opens = [];
     var ownOpen = window.open;
 
@@ -78,7 +79,7 @@
         var o = await B.waitFor(function () { return opens[n] || null; }, 5000, words + " to open its page");
         await B.sleep(300);
         if (opens.length !== n + 1) throw new Error(words + " opened " + (opens.length - n) + " pages");
-        if (o.url !== url) throw new Error(words + " opened another address than PadForge's");
+        if (url instanceof RegExp ? !url.test(o.url) : o.url !== url) throw new Error(words + " opened another address than PadForge's");
         if (o.target !== "_blank" || o.features !== "noopener,noreferrer") throw new Error(words + " opened without a new tab, or with an opener or referrer");
         if (o.active !== true) throw new Error(words + "'s open came after the press's activation");
         return Math.round(o.at - at);
@@ -135,17 +136,9 @@
         var t2 = await opensPage(W.github, "GitHub_Click", REPO);
         out.records.push({ line: 108, check: "GitHub, pressed with the mouse, sends GitHub_Click once on the Settings view model, and the page opens PadForge's repository in a new tab with no opener and no referrer, " + t2 + " ms after the press while its activation held" });
         B.step("Release Notes");
-        if (vm().IsUpdateAvailable !== true) {
-            var t3 = await opensPage(W.notes, "OpenReleaseNotesCommand", RELEASES);
-            out.records.push({ line: 111, check: "Release Notes, pressed with the mouse while no update waits, sends OpenReleaseNotesCommand once, and the page opens PadForge's releases page in a new tab with no opener and no referrer, " + t3 + " ms after the press, "
-                + (address ? "from the box's update controller" : "from the box's own listener, since a box with no update address runs no controller") });
-        } else {
-            var n = opens.length;
-            await oneCall("OpenReleaseNotesCommand", vm().$id, W.notes, function () { return realClick(byWords(W.notes), W.notes); });
-            await B.sleep(1500);
-            if (opens.length !== n) throw new Error("Release Notes opened a page while an update from the box's feed waits");
-            out.records.push({ line: 111, check: "Release Notes, pressed with the mouse while an update from the box's feed waits, sends OpenReleaseNotesCommand once and opens nothing, since that update has no page in PadForge's repository, where the same run's Documentation and GitHub opened theirs" });
-        }
+        var t3 = await opensPage(W.notes, "OpenReleaseNotesCommand", address ? RELEASES : REPO + "/releases");
+        out.records.push({ line: 111, check: "Release Notes, pressed with the mouse while " + (vm().IsUpdateAvailable === true ? "an" : "no") + " update waits, sends OpenReleaseNotesCommand once, and the page opens the releases page in a new tab with no opener and no referrer, " + t3 + " ms after the press, "
+            + (address ? "from the box's update controller" : "from the box's own listener, since a box with no update address runs no controller") });
 
         // -- Check for Updates --
         if (address) {

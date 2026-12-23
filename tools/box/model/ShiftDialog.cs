@@ -72,7 +72,7 @@ namespace PadForge.Views
         internal static readonly string[] PageMembers =
         {
             "Title", "Subtitle", "DeleteLayerButtonVisible", "HintTextText", "HintTextVisible",
-            "IconPickerGlyphText", "IconPickerGlyphVisible", "IconPickerImageVisible", "LayerNameBoxText",
+            "IconPickerGlyphText", "IconPickerGlyphVisible", "IconPickerImageVisible", "IconPickerImageUrl", "LayerNameBoxText",
             "InputRowVisible", "InputLabelText", "InputComboGroups", "InputComboSelectedItem", "InputComboToolTip",
             "InputPlaceholderVisible", "InputRecordButtonContent", "ChordSecondRowVisible", "ChordLabelText",
             "ChordSecondComboGroups", "ChordSecondComboSelectedItem", "ChordSecondComboToolTip",
@@ -149,6 +149,10 @@ namespace PadForge.Views
         public string IconPickerGlyphText => IconPickerGlyph.Text;
         public bool IconPickerGlyphVisible => Shows(IconPickerGlyph);
         public bool IconPickerImageVisible => Shows(IconPickerImage);
+
+        /// <summary>The picture's address on the page, or null for
+        /// none.</summary>
+        public string IconPickerImageUrl => BoxModel.PagePictures.UrlOf(IconPickerImage.Source);
 
         /// <summary>The name box's text. The page sets it as the box is
         /// typed in.</summary>

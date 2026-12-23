@@ -10,14 +10,14 @@ way (RedirectMiddleware, src/server.rs 90-106 at 8c0b37d).
 
 On any other address the redirect keeps the request's path and query, as
 Syncthing's redirect from HTTP to HTTPS does (redirectToHTTPSMiddleware,
-lib/api/api.go 594-605 at f685b98). Syncthing takes the host from the
-request's Host header. This takes the address the connection reached, as
-the page's first visit does (FirstVisit in model/PageServer.cs). Nothing in
-the request then chooses where the redirect goes, and the browser stays on
-the box that answered even when two boxes share a name ending in .local, as
-every card of one image does until a settings file names the board. A
-target that is not a path with an optional query, in the characters RFC
-3986 allows there, goes to the page's root.
+lib/api/api.go 594-605 at f685b98). A request to the box's own name goes on
+to that name, since a browser keeps the page's sign-in by name and would be
+asked for the access code again at the address. Any other request goes on to
+the address the connection reached, as the page's first visit does
+(FirstVisit in model/PageServer.cs). The name in the redirect is the
+system's, so nothing in the request chooses where it goes. A target that is
+not a path with an optional query, in the characters RFC 3986 allows there,
+goes to the page's root.
 
 systemd starts one copy for each connection, with the connection on
 standard input (padforge-embedded-setup-redirect.socket, Accept=yes). It
@@ -36,6 +36,8 @@ MAX_HEAD = 8192
 MAX_TARGET = 2048
 # RFC 3986's pchar, "/" and "?": a path and an optional query.
 ORIGIN_FORM = re.compile(rb"/[A-Za-z0-9\-._~%!$&'()*+,;=:@/?]*")
+# One label of a host name (RFC 1123, 2.1).
+NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 
 
 def target_of(head):
@@ -43,6 +45,23 @@ def target_of(head):
     if len(parts) == 3 and len(parts[1]) <= MAX_TARGET and ORIGIN_FORM.fullmatch(parts[1]):
         return parts[1].decode("ascii")
     return "/"
+
+
+def host_of(head, name):
+    """The box's own name when the request was made to it, else None. `name`
+    is the system's, and other machines find it with .local behind it
+    (avahi-daemon.conf(5), domain-name)."""
+    own = name.split(".")[0].lower()
+    if not NAME.fullmatch(own):
+        return None
+    for line in head.split(b"\n")[1:]:
+        key, colon, value = line.partition(b":")
+        if colon and key.strip().lower() == b"host":
+            asked = value.strip().lower()
+            if asked.endswith(b":80"):
+                asked = asked[:-3]
+            return next((h for h in (own, own + ".local") if asked == h.encode("ascii")), None)
+    return None
 
 
 def main():
@@ -65,7 +84,8 @@ def main():
     if local == SETUP_ADDRESS:
         location, title = TARGET, "Setup"
     else:
-        location, title = "http://%s:%d%s" % (local, PAGE_PORT, target_of(head)), "PadForge Embedded"
+        host = host_of(head, socket.gethostname()) or local
+        location, title = "http://%s:%d%s" % (host, PAGE_PORT, target_of(head)), "PadForge Embedded"
     link = html.escape(location)
     body = ('<!DOCTYPE html><html><head><meta charset="utf-8"><title>%s</title></head>'
             '<body><a href="%s">%s</a></body></html>' % (title, link, link)).encode("utf-8")

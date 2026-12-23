@@ -6,7 +6,7 @@
 
 /* The section's ScrollViewer (13457): 36 at its sides. pad.css gives the
    scroll bar's gutter as --pad-gutter. */
-.macros-section { padding-block: 0 0; padding-inline: 36px calc(36px - var(--pad-gutter)); }
+.macros-section { padding-block: 0 0; padding-inline: var(--PageSide) calc(var(--PageSide) - var(--pad-gutter)); }
 
 /* A row of a setting in this section (13459-13480), which the editor's
    blocks and its Do part build: a FlexLinePanel (Controls/FlexLinePanel.cs)
@@ -650,6 +650,17 @@
 .macros-section .menus-cell-none { flex: none; margin-inline-end: 10px; color: var(--TextFillColorTertiaryBrush); }
 /* Choose Icon (16979-16982): a button of WPF-UI's, centered down the line. */
 .macros-section .menus-cell-choose { flex: none; align-self: center; }
+/* Icon Size (16985-17003): the slider 160 wide and its percent 42 wide,
+   at its end, 13 in tabular figures in the secondary text. */
+.macros-section .ui-slider.menus-icon-scale { flex: none; width: 160px; }
+.macros-section .menus-icon-percent {
+    flex: none;
+    width: 42px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+}
 
 /* Add Cell at the start of its line and the reset of the count at its
    end, 2 down and centered (17067-17084). */
@@ -684,6 +695,7 @@
     position: fixed;
     box-sizing: border-box;
     width: 420px;
+    max-width: 100vw;
     overflow: hidden;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 12px;
@@ -776,3 +788,21 @@
 .icon-picker-foot > .icon-picker-clear, .icon-picker-foot > .icon-picker-browse { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
 /* Browse Files stands at the foot's end (DialogButton, 32-40). */
 .icon-picker-foot > .icon-picker-browse { margin-inline-start: auto; }
+
+/* A narrow page (shell/shell.css): a row's label gives way to its control or
+   takes the line over it, and what stood beside the labels' column comes
+   under it. */
+@media (max-width: 640.98px) {
+    .macros-section .macros-list-card { max-width: none; }
+    .macros-section .row-option-label { flex: 1 1 100px; width: auto; min-width: 0; }
+    .macros-section .row-option-line > * { max-width: 100%; }
+    .macros-section .menus-input-stack { flex: 1 1 200px; }
+    .macros-section .menus-input-pick { flex-wrap: wrap; row-gap: 6px; }
+    .macros-section .menus-input-pick > .ui-combo { flex: 1 1 120px; width: auto !important; min-width: 0 !important; }
+    .macros-section .ui-slider:is(.macros-dz-slider, .macros-threshold-slider) { flex: 1 1 80px; width: auto; }
+    .macros-section .menus-fire-caption { margin-inline-start: 0; }
+    .macros-section .macros-var { flex-wrap: wrap; row-gap: 4px; }
+    .macros-section .macros-var > * { max-width: 100%; }
+    .pad-kit .text-box.menus-cell-label { flex: 1 1 140px; width: auto; min-width: 0; }
+    .icon-picker { max-width: calc(100vw - 16px); }
+}

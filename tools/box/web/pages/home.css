@@ -13,7 +13,7 @@
 /* The first page (FirstRunPanel, 475-573): at most 720 wide, centered in
    what is left inside 36 at each side, as WPF centers a stretched panel
    held under its MaxWidth. */
-.home-first { box-sizing: border-box; width: calc(100% - 72px); max-width: 720px; margin: 56px auto 40px; }
+.home-first { box-sizing: border-box; width: calc(100% - 2 * var(--PageSide)); max-width: 720px; margin: 56px auto 40px; }
 .home-first-card { display: flex; align-items: center; padding: 14px 18px; }
 .home-first-tile {
     flex: none;

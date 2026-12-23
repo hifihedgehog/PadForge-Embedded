@@ -1,6 +1,7 @@
 // Checks the Settings page's Access Code card (accessCodeCard,
 // pages/settings.js), the box's own: its title and its row's label, the
-// page's address with the code in it, Copy Address, and nothing else. The
+// page's address with the code in it, Copy Address, New Code with its line,
+// and nothing else. settings-new-code.js presses New Code. The
 // address is the one the box answers at /api/access-code. A browser with no
 // cookie gets the page at that address and is asked for the code without
 // it. The search finds the card by the word code and leaves it out for
@@ -17,6 +18,7 @@
     var W = {
         Copy: "Copy Address",   // 500
         Code: "Access Code",    // 1047
+        Renew: "New Code",      // 1049
         Language: "Language"    // 1425
     };
     var GROUPS = ["General", "Input", "Hardware", "Data"];
@@ -79,10 +81,12 @@
             throw new Error("the address is not the page's with the code");
         if (q(".st-code-address", c).dir !== "ltr") throw new Error("the address does not read left to right");
         var buttons = qa("button, input, select", c);
-        if (buttons.length !== 1 || buttons[0].textContent !== W.Copy) throw new Error("the card has another control than " + W.Copy);
+        if (buttons.map(function (b) { return b.textContent; }).join() !== W.Copy + "," + W.Renew)
+            throw new Error("the card's controls are not " + W.Copy + " and " + W.Renew);
+        if (!a.hint || q(".st-pick-note", c).textContent !== a.hint) throw new Error("the line under New Code is not the box's");
         var ids = qa("#page-settings .st-group .st-card").map(function (x) { return x.getAttribute("data-card"); });
         if (ids[ids.indexOf(W.Code) - 1] !== W.Language) throw new Error("the card does not follow Language");
-        out.notes.push("the card follows Language and holds the address the box answers, port " + u.port + ", the code in it, and Copy Address alone");
+        out.notes.push("the card follows Language and holds the address the box answers, port " + u.port + ", the code in it, Copy Address, and New Code with its line");
 
         // -- Copy Address --
         B.step("Copy Address");

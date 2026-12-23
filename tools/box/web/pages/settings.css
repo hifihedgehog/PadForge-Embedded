@@ -1072,3 +1072,17 @@
     border-radius: 2px;
     background: var(--EmberBrush);
 }
+
+/* A narrow page (shell/shell.css): a line's words and buttons stand under
+   its label. */
+@media (max-width: 640.98px) {
+    #page-settings .st-db-grid { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+    #page-settings .st-db-label { align-self: start; }
+    #page-settings .st-db-col { margin-inline-start: 0; }
+    #page-settings .st-db-address { overflow-wrap: anywhere; }
+    #page-settings .st-diag-label { flex: 1 1 150px; width: auto; margin-inline-end: 12px; }
+    #page-settings .st-diag-side { flex: 1 1 100%; margin-inline-end: 0; }
+    #page-settings .st-diag-top > .st-diag-label { flex-basis: 100%; }
+    #page-settings .st-diag-parts { flex: 1 1 200px; }
+    #page-settings .st-part { margin-inline-end: 6px; }
+}

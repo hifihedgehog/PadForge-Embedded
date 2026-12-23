@@ -1516,7 +1516,7 @@
     // at least. A MIDI slot's card is not counted (foldedSlotCardHeight).
     // The line a recording shows is a row the page grows by, and takes no
     // room.
-    var PICTURE_MIN = 200, PAGE_FOOT = 24, PAGE_SIDE = 36;
+    var PICTURE_MIN = 200, PAGE_FOOT = 24;
 
     // PictureBarBaseHeight, _barMeasured and _foldedOutputMeasured
     // (1825-1834): the bar's height with one plain source, 251 until a
@@ -1553,9 +1553,18 @@
         // The bar's gutter comes off the end padding (pad-mappings.css,
         // .pv-scroll), so the page ends where the head ends.
         var gutter = els.scroll.offsetWidth - els.scroll.clientWidth;
-        var right = Math.max(0, PAGE_SIDE - gutter) + "px";
+        var side = parseFloat(getComputedStyle(els.scroll).paddingInlineStart) || 0;
+        var right = Math.max(0, side - gutter) + "px";
         if (els.scroll.style.paddingInlineEnd !== right) els.scroll.style.paddingInlineEnd = right;
         var viewport = els.scroll.clientHeight;
+        // On a narrow page the page scrolls and not this part of it
+        // (pad.css), so the picture has what the page shows under the
+        // sections' line and the card's head.
+        if (getComputedStyle(els.scroll).overflowY === "visible") {
+            var page = sec.root.closest(".page");
+            viewport = page.clientHeight;
+            [page.querySelector(".section-band"), sec.root.querySelector(".pv-card-head")].forEach(function (el) { if (el) viewport -= el.offsetHeight; });
+        }
         if (viewport <= 0) return;
         var around = PAGE_FOOT + kbmFootHeight();
         var bar = steadyFoldedHeight(!els.bar.hidden, plainBarHeight(), "bar");
@@ -1617,6 +1626,7 @@
         // resize what is watched inside the same notification.
         els.sizer = new ResizeObserver(sizePicture);
         els.sizer.observe(scroll, { box: "border-box" });
+        els.sizer.observe(sec.root.closest(".page"));
         // The bar sizes the picture again when its height changes while it
         // shows (PictureBar_SizeChanged, 2035-2038).
         els.barSizer = new ResizeObserver(function () {
@@ -4331,6 +4341,7 @@
             sec.st.offset = v;
             L.card.style.setProperty("--pm-off", v + "px");
         });
+        swipeCells(L);
         L.table.addEventListener("mousedown", onTableDown);
         L.table.addEventListener("mouseup", onTableUp);
         L.table.addEventListener("click", onTableClick);
@@ -4346,6 +4357,20 @@
         L.sizer = new ResizeObserver(function () { schedule("layout"); });
         L.sizer.observe(L.table);
         sec.list = L;
+    }
+
+    // A finger drawn sideways over the cells moves them as the bar does. A
+    // touch screen draws that bar only while it moves.
+    function swipeCells(L) {
+        var from = null;
+        L.card.addEventListener("pointerdown", function (e) {
+            from = e.pointerType === "touch" && !L.hscroll.hidden && e.target.closest(".pm-cells")
+                ? { id: e.pointerId, x: e.clientX, left: L.hscroll.scrollLeft } : null;
+        });
+        L.card.addEventListener("pointermove", function (e) {
+            if (from && e.pointerId === from.id) L.hscroll.scrollLeft = from.left + from.x - e.clientX;
+        });
+        ["pointerup", "pointercancel"].forEach(function (t) { L.card.addEventListener(t, function () { from = null; }); });
     }
 
     function dropList() {
@@ -4409,8 +4434,6 @@
                 end = Math.max(end, 88 + 26 + textWidth(r.CombineModeDisplayName || "", "12px " + family));
             }
         });
-        L.nameWidth = name;
-        L.endWidth = end;
         L.card.style.setProperty("--pm-name", name + "px");
         L.card.style.setProperty("--pm-end", end + "px");
 
@@ -4724,11 +4747,16 @@
         L.card.classList.toggle("hscroll", scrolls);
         L.hscroll.hidden = !scrolls;
         if (scrolls) {
-            L.hscroll.style.insetInlineStart = (16 + L.nameWidth) + "px";
-            L.hscroll.style.insetInlineEnd = (8 + inset + L.endWidth) + "px";
+            // The bar stands under the cells, whose heads show whenever a
+            // column does.
+            var rtl = getComputedStyle(L.hscroll).direction === "rtl";
+            var over = L.wrap.getBoundingClientRect(), cells = L.headCells.getBoundingClientRect();
+            var before = cells.left - over.left, after = over.right - cells.right;
+            L.hscroll.style.insetInlineStart = (rtl ? after : before) + "px";
+            L.hscroll.style.insetInlineEnd = (rtl ? before : after) + "px";
             L.hinner.style.width = (room + max) + "px";
             // A right-to-left bar counts its offset down from 0.
-            var sign = getComputedStyle(L.hscroll).direction === "rtl" ? -1 : 1;
+            var sign = rtl ? -1 : 1;
             if (Math.abs(L.hscroll.scrollLeft - sign * st.offset) > 0.5) L.hscroll.scrollLeft = sign * st.offset;
         }
         L.card.style.setProperty("--pm-off", st.offset + "px");
@@ -5422,12 +5450,18 @@
         return dev;
     }
 
+    // On a narrow page the parts of a source stand under each other, each
+    // under its own name, where the head over the columns has it otherwise
+    // (pad-mappings.css).
+    function partName(word) { return h("span", "pm-linelabel sl-partname", word); }
+
     // Mode and its reset (1328-1343), from where the source keeps its mode.
     // The modes are the source's own list.
     function modeCell(ed, hold) {
         var bag = ed.lines;
         var cell = h("div", "sl-mode");
         if (!hold) return cell;
+        cell.appendChild(partName(MW.Pad_Row_Mode));
         cell.appendChild(valuePicker(ed, bag, hold, "Kind", "ModeChoices",
             { label: MW.Pad_Row_Mode, tip: MW.Pad_Mapping_Kind_Tooltip, ek: "mode" }));
         cell.appendChild(resetButton(bag, hold, "ResetSettingCommand", "Kind", MW.Pad_Row_Mode));
@@ -5456,6 +5490,7 @@
     function sourceCell(ed, line, hold) {
         var bag = ed.lines, r = ed.row;
         var cell = h("div", "sl-source");
+        cell.appendChild(partName(MW.Pad_HeaderSource));
         var own = h("div", "sl-own");
         own.appendChild(inputPicker(ed, line, "SelectedInput", function () { return r.AvailableInputs; },
             { label: MW.Pad_HeaderSource, tip: MW.Pad_Mapping_ExtraSourcePickerTooltip, ek: "input", describe: true, source: true }));

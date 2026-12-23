@@ -1,0 +1,377 @@
+// What would let a controller onto the box's one USB cable when the devices on
+// it leave it out. HIDMaestro gives each controller on Windows a port of its
+// own, so PadForge has no such state: a create that fails there says that the
+// controller could not be created, and it is tried again once something about
+// that controller changes. The box's port holds several devices only as one
+// composite (BoxGadget.Refusal). An Xbox pad, or a DualSense with its audio,
+// keeps a Keyboard + Mouse controller's two devices off it, and a DualShock 4
+// does not. So the box looks for one change of preset that gives every device
+// room, says it on the controller's page and in the message line, and makes
+// the controller once it has room.
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Windows.Threading;
+using HIDMaestro;
+using PadForge.Common;
+using PadForge.Common.Input;
+using PadForge.Engine;
+using PadForge.Engine.Data;
+using PadForge.Resources.Strings;
+using PadForge.ViewModels;
+
+namespace BoxModel
+{
+    /// <summary>Looks at the controllers the port left out twice a second, on
+    /// the model thread.</summary>
+    internal sealed class CableRoom
+    {
+        private const int ScanMs = 500;
+
+        /// <summary>A controller and the devices it has on the port, or asks
+        /// it for. One that is no slot's has the slot -1.</summary>
+        internal sealed record Seat(int Slot, VirtualControllerType Type, string Preset, IReadOnlyList<BoxDeviceInfo> Devices);
+
+        /// <summary>The preset that gives every device room, on the slot that
+        /// would take it.</summary>
+        internal sealed record Change(int Slot, VirtualControllerType Type, string Preset);
+
+        /// <summary>A PlayStation pad of one HID interface with 1 IN and 1 OUT
+        /// endpoint, the least a pad takes, which any computer reads.</summary>
+        private const string Plain = "dualshock-4-v2";
+
+        // What each preset puts on the port, kept with the catalog's profile,
+        // which a reload of the catalog replaces.
+        private sealed record Held(BoxDeviceInfo Device);
+        private static readonly ConditionalWeakTable<HMProfile, Held> s_forms = new();
+
+        private readonly Func<InputManager> _engine;
+        private readonly Func<MainViewModel> _main;
+        private readonly Action<string> _line;
+        private readonly DispatcherTimer _scan;
+
+        // By slot, the model thread's own: what the last look at a controller
+        // left out saw, the change it found, whether a create was tried for
+        // it, and the message line as this wrote it.
+        private readonly int[] _seen = new int[InputManager.MaxPads];
+        private readonly Change[] _found = new Change[InputManager.MaxPads];
+        private readonly bool[] _tried = new bool[InputManager.MaxPads];
+        private readonly string[] _said = new string[InputManager.MaxPads];
+
+        public CableRoom(Func<InputManager> engine, Func<MainViewModel> main, Action<string> line)
+        {
+            _engine = engine;
+            _main = main;
+            _line = line;
+            _scan = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ScanMs) };
+            _scan.Tick += (_, _) => Look();
+        }
+
+        public void Start() => _scan.Start();
+
+        public void Close() => _scan.Stop();
+
+        /// <summary>The key a MIDI slot's device takes its port under, in the
+        /// form of a Keyboard + Mouse slot's
+        /// (KeyboardMouseVirtualController.IdentityKeyFor).</summary>
+        internal static string MidiKey(int slot) => "padforge:pad" + slot.ToString(CultureInfo.InvariantCulture) + ":Midi";
+
+        private void Look()
+        {
+            var main = _main();
+            if (main == null) return;
+            var engine = _engine();
+            bool runs = engine is { IsRunning: true } && BoxPorts.Gadget != null;
+            List<Seat> on = null;
+            for (int slot = 0; slot < InputManager.MaxPads && slot < main.Pads.Count; slot++)
+            {
+                string words = "";
+                if (runs && SettingsManager.SlotCreated[slot] && SettingsManager.SlotEnabled[slot]
+                    && engine.IsVirtualControllerCreateFailed(slot))
+                {
+                    on ??= Seats(engine, coming: true);
+                    if (LeftOut(engine, slot, on) is { } seat) words = Look(engine, seat, on);
+                }
+                main.Pads[slot].TakeCableNote(words);
+                Say(main, slot, words);
+            }
+        }
+
+        /// <summary>The words for a controller the port left out, or none once
+        /// it fits. It is then made at the second look that finds it so, and
+        /// counts as there for the ones left out after it. One that fails again
+        /// is left until something about the others changes.</summary>
+        private string Look(InputManager engine, Seat seat, List<Seat> on)
+        {
+            var hash = new HashCode();
+            hash.Add(seat.Type);
+            hash.Add(seat.Preset);
+            foreach (var device in seat.Devices) Add(ref hash, device);
+            foreach (var other in on)
+            {
+                hash.Add(other.Slot);
+                foreach (var device in other.Devices) Add(ref hash, device);
+            }
+            int now = hash.ToHashCode() | 1;
+            bool first = _seen[seat.Slot] != now;
+            bool fits = Takes(on.SelectMany(s => s.Devices), seat);
+            if (first)
+            {
+                _seen[seat.Slot] = now;
+                _tried[seat.Slot] = false;
+                _found[seat.Slot] = fits ? null : Find(seat, on);
+            }
+            if (!fits) return Words(seat.Slot, _found[seat.Slot]);
+            on.Add(seat);
+            if (!first && !_tried[seat.Slot])
+            {
+                _tried[seat.Slot] = true;
+                _line("cable-room: slot " + seat.Slot + " has room now, and its controller is made again");
+                engine.CreateAgain(seat.Slot);
+            }
+            return "";
+        }
+
+        /// <summary>A device as the port's rule reads it (BoxGadget.Refusal),
+        /// by the bytes of its descriptors. Each create that is turned away
+        /// makes them anew, and that is no change.</summary>
+        private static void Add(ref HashCode hash, BoxDeviceInfo device)
+        {
+            hash.Add(device.ProfileId);
+            hash.Add(device.FormId);
+            hash.Add(device.HighSpeed);
+            hash.Add(device.GamepadAlone);
+            hash.AddBytes(device.Configuration);
+        }
+
+        /// <summary>The message line beside it. PadForge writes there that the
+        /// controller could not be created, and the words go under it, change
+        /// with it and leave with it. Another message stays as it
+        /// is.</summary>
+        private void Say(MainViewModel main, int slot, string words)
+        {
+            string line = "";
+            if (words.Length > 0)
+            {
+                string failed = string.Format(Strings.Instance.Status_Error_Format,
+                    string.Format(Strings.Instance.Status_SlotCreateFailed_Format, Label(slot)));
+                line = failed + "\n" + words;
+                if (main.StatusText == failed)
+                {
+                    _said[slot] = line;
+                    main.SetStatus(line, persist: true);
+                    return;
+                }
+            }
+            string said = _said[slot];
+            if (said == null || said == line) return;
+            _said[slot] = line.Length > 0 && main.StatusText == said ? line : null;
+            if (main.StatusText == said) main.SetStatus(line, persist: line.Length > 0);
+        }
+
+        /// <summary>The words over a controller's page: that it cannot share
+        /// the cable, and the change that would let it.</summary>
+        internal static string Words(int slot, Change change) =>
+            change == null ? Strings.Get("Box_CableRoom_None")
+            : change.Slot == slot ? string.Format(Strings.Get("Box_CableRoom_Own_Format"), Name(change))
+            : string.Format(Strings.Get("Box_CableRoom_Other_Format"), Label(change.Slot), Name(change));
+
+        /// <summary>A slot's name as PadForge's message line gives it
+        /// (InputManager.SlotLabel).</summary>
+        internal static string Label(int slot)
+        {
+            int shown = SettingsManager.SlotOrders.GetGlobalSlotNumber(slot);
+            return string.Format(Strings.Instance.Main_VirtualController_Format, shown > 0 ? shown : slot + 1);
+        }
+
+        /// <summary>The preset's name in the Preset list, after the type to
+        /// pick first where the controller has another.</summary>
+        internal static string Name(Change change)
+        {
+            string name = HMaestroProfileCatalog.DisplayName(HMaestroProfileCatalog.GetProfileById(change.Preset));
+            return change.Preset == Plain && change.Type != VirtualControllerType.PlayStation
+                ? Strings.Instance.ControllerType_PlayStation + ", " + name : name;
+        }
+
+        /// <summary>The controller a slot asks for while the port has turned it
+        /// away, with every device it needs, or null when its create failed for
+        /// another reason. A device of a slot's own layout is known from the
+        /// create that was turned away.</summary>
+        private static Seat LeftOut(InputManager engine, int slot, List<Seat> on)
+        {
+            var type = engine.SlotControllerTypes[slot];
+            var keys = Keys(slot, type);
+            var refused = keys.Select(PortDevice.RefusedFor).FirstOrDefault(d => d != null);
+            // Seven devices fill the port, and an eighth is turned away before
+            // it is made (PortDevice.Take).
+            if (refused == null && on.Sum(s => s.Devices.Count) < BoxPorts.Gadget.Ports) return null;
+            string preset = Preset(engine, slot, type);
+            var devices = type == VirtualControllerType.KeyboardMouse ? Halves(engine, slot)
+                : (refused ?? Form(preset)) is { } device ? new[] { device } : Array.Empty<BoxDeviceInfo>();
+            return devices.Length == 0 ? null : new Seat(slot, type, preset, devices);
+        }
+
+        /// <summary>The controllers on the port, without the box's own keyboard
+        /// and mouse, which leave for a controller (BoxGadget.Plug). With
+        /// <paramref name="coming"/> also those that have a place on it and are
+        /// not there, as while their preset changes or their device is off. A
+        /// controller that is left out must not take that place.</summary>
+        private static List<Seat> Seats(InputManager engine, bool coming)
+        {
+            var on = PortDevice.OnPorts().Where(p => !p.Device.Yields).ToList();
+            var seats = new List<Seat>();
+            var assigned = new UserSetting[1];
+            for (int slot = 0; slot < InputManager.MaxPads; slot++)
+            {
+                if (!SettingsManager.SlotCreated[slot]) continue;
+                var type = engine.SlotControllerTypes[slot];
+                var keys = Keys(slot, type);
+                string preset = Preset(engine, slot, type);
+                var devices = on.Where(p => keys.Contains(p.Key)).Select(p => p.Device).ToArray();
+                on.RemoveAll(p => keys.Contains(p.Key));
+                if (devices.Length == 0 && coming && SettingsManager.SlotEnabled[slot] && !engine.IsVirtualControllerCreateFailed(slot))
+                    devices = type == VirtualControllerType.KeyboardMouse ? Halves(engine, slot)
+                        : Form(preset) is { } form && SettingsManager.UserSettings?.FindByPadIndex(slot, assigned) > 0 ? new[] { form }
+                        : devices;
+                if (devices.Length > 0) seats.Add(new Seat(slot, type, preset, devices));
+            }
+            if (on.Count > 0) seats.Add(new Seat(-1, VirtualControllerType.Midi, null, on.Select(p => p.Device).ToArray()));
+            return seats;
+        }
+
+        /// <summary>The keyboard and the mouse a Keyboard + Mouse slot asks for
+        /// now, or none while it has nothing to send (KbmDefaults).</summary>
+        private static BoxDeviceInfo[] Halves(InputManager engine, int slot)
+        {
+            var build = engine.DesiredKbmBuild(slot);
+            return new[] { Form(build.Keyboard), Form(build.Mouse) }.Where(d => d != null).ToArray();
+        }
+
+        private static string Preset(InputManager engine, int slot, VirtualControllerType type) =>
+            engine.SlotProfileIds[slot] is { Length: > 0 } id ? id : InputManager.GetDefaultProfileId(type);
+
+        /// <summary>The keys the slot's devices are made under.</summary>
+        private static string[] Keys(int slot, VirtualControllerType type) => type switch
+        {
+            VirtualControllerType.KeyboardMouse => new[]
+            {
+                KeyboardMouseVirtualController.IdentityKeyFor(slot, keyboard: true),
+                KeyboardMouseVirtualController.IdentityKeyFor(slot, keyboard: false),
+            },
+            VirtualControllerType.Midi => new[] { MidiKey(slot) },
+            _ => new[]
+            {
+                HMaestroVirtualController.IdentityKeyForPad(slot, type, SettingsManager.SlotOrders.GetOrderSnapshotFor(type)),
+            },
+        };
+
+        /// <summary>The one change of preset that gives every device room, or
+        /// null when none does: on the controller left out first, then on each
+        /// one on the port.</summary>
+        internal static Change Find(Seat leftOut, IReadOnlyList<Seat> on)
+        {
+            foreach (string preset in Tries(leftOut))
+                if (Form(preset) is { } form && Takes(on.SelectMany(s => s.Devices), leftOut with { Devices = new[] { form } }))
+                    return new Change(leftOut.Slot, leftOut.Type, preset);
+            foreach (var seat in on)
+                foreach (string preset in Tries(seat))
+                    if (Form(preset) is { } form
+                        && Takes(on.Where(s => s != seat).SelectMany(s => s.Devices).Append(form), leftOut))
+                        return new Change(seat.Slot, seat.Type, preset);
+            return null;
+        }
+
+        /// <summary>The presets to try on a controller, the nearest to its own
+        /// first: a DualSense without its audio for any DualSense, a retail
+        /// Xbox 360 pad, which shares the board's own loopback host alone, or
+        /// the first Switch's Pro Controller, and then a DualShock 4 for any.
+        /// An Xbox One S pad's Bluetooth form would fit too and is not named,
+        /// since over a cable a computer reads it as a plain HID pad
+        /// (HMContext.CableModel). A Keyboard + Mouse or MIDI controller has no
+        /// preset.</summary>
+        private static IEnumerable<string> Tries(Seat seat)
+        {
+            if (seat.Slot < 0 || InputManager.GetDefaultProfileId(seat.Type) == null) yield break;
+            string own = seat.Preset ?? "";
+            string near = seat.Type switch
+            {
+                VirtualControllerType.PlayStation when own.StartsWith("dualsense-edge", StringComparison.Ordinal) => "dualsense-edge",
+                VirtualControllerType.PlayStation when own.StartsWith("dualsense", StringComparison.Ordinal) => "dualsense",
+                VirtualControllerType.Xbox => "xbox-360-wired",
+                VirtualControllerType.Nintendo => InputManager.DefaultNintendoProfileId,
+                _ => null,
+            };
+            if (near != null && near != own) yield return near;
+            if (Plain != own && Plain != near) yield return Plain;
+        }
+
+        /// <summary>Whether the port takes <paramref name="seat"/>'s devices
+        /// beside <paramref name="others"/>. The box's own keyboard and mouse
+        /// take the speed of the devices they join (BoxInput.Model).</summary>
+        private static bool Takes(IEnumerable<BoxDeviceInfo> others, Seat seat)
+        {
+            var on = others.ToList();
+            foreach (var device in seat.Devices)
+            {
+                var one = device.Yields && on.Count > 0 ? device with { HighSpeed = on[0].HighSpeed } : device;
+                if (BoxGadget.Refusal(one, on) != null) return false;
+                on.Add(one);
+            }
+            return true;
+        }
+
+        /// <summary>What a preset, a keyboard or a mouse of the catalog puts on
+        /// the port, or null for one the box cannot present.</summary>
+        internal static BoxDeviceInfo Form(string id) =>
+            HMaestroProfileCatalog.GetProfileById(id) is { } profile
+                ? s_forms.GetValue(profile, static p => new Held(HMContext.OnCable(p))).Device : null;
+
+        /// <summary>The change of preset that would let the box's own keyboard
+        /// and mouse onto the port, or null when none would.</summary>
+        internal static Change ForKeys(InputManager engine)
+        {
+            if (engine == null || Form(BoxInput.KeyboardId) is not { } keyboard || Form(BoxInput.MouseId) is not { } mouse) return null;
+            return Find(new Seat(-1, VirtualControllerType.KeyboardMouse, null,
+                new[] { keyboard with { Yields = true }, mouse with { Yields = true } }), Seats(engine, coming: false));
+        }
+    }
+}
+
+namespace PadForge.Common.Input
+{
+    public partial class InputManager
+    {
+        /// <summary>Lets a slot whose create failed try it again on the next
+        /// pass, as a change to the slot does (CreateFailedClearReason). On
+        /// Windows nothing on another slot decides whether a create goes
+        /// through.</summary>
+        internal void CreateAgain(int padIndex)
+        {
+            lock (_vcLifecycleLock)
+                if (_virtualControllers[padIndex] == null) _createFailed[padIndex] = false;
+        }
+    }
+}
+
+namespace PadForge.ViewModels
+{
+    public partial class PadViewModel
+    {
+        /// <summary>Why the box's USB port left the slot's controller out and
+        /// which change of preset would let it on, in the interface's
+        /// language, or empty while it is not left out (CableRoom). The page
+        /// shows it at the head of the controller's page.</summary>
+        public string CableNote { get; private set; } = "";
+
+        /// <summary>Takes the line and raises the change, as display state and
+        /// not a setting (TakeKeysHeldNote).</summary>
+        internal void TakeCableNote(string words)
+        {
+            if (string.Equals(CableNote, words, StringComparison.Ordinal)) return;
+            CableNote = words;
+            bool suppress = SuppressSettingsDirty;
+            SuppressSettingsDirty = true;
+            try { OnPropertyChanged(nameof(CableNote)); }
+            finally { SuppressSettingsDirty = suppress; }
+        }
+    }
+}

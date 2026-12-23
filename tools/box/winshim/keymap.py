@@ -316,9 +316,13 @@ def render(rows, vk_names):
     return "\n".join(out) + "\n"
 
 
+# The folder of clones beside the repository, as the build scripts take it.
+SOURCES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 4, "sources"))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--refs", default="refs")
+    ap.add_argument("--refs", default=os.environ.get("SOURCES", SOURCES), help="the folder of clones, %s or SOURCES unless given" % SOURCES)
     ap.add_argument("--sdl", required=True, help="an SDL 3 source tree")
     ap.add_argument("--check")
     ap.add_argument("--diff", action="store_true")

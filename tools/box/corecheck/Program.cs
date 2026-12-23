@@ -59,6 +59,31 @@
 // --host-sound counts what a computer plays to the presented DualSense
 // (HostSoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
+// --show plays a saved stream on the box's own screen (ScreenCheck.cs).
+// --pads checks who has the controllers, the box's screen or the PCs and the
+// console they play on (PadsCheck.cs).
+// --display checks the pages of the box's own display, and draws them into a
+// folder that is named (DisplayCheck.cs).
+// --over checks PadForge's overlays on that display, and draws them into a
+// folder that is named (OverCheck.cs).
+// --client checks the thread that shows them and a linked PC's screen
+// (ClientCheck.cs).
+// --zoom checks the magnifier over that screen, and draws it into a folder
+// that is named (ZoomCheck.cs).
+// --playpage checks Extras' Remote Play page: the paired PCs, and what it asks
+// of that display (ClientCheck.Page.cs).
+// --cross checks PadForge's crosshairs and Screen Overlays on that display, and
+// draws them into a folder that is named (CrossCheck.cs).
+// --screensetup checks the settings of the display on its own pages
+// (ScreenSetupCheck.cs), and --screenlink the pairing there, with PadForge's own
+// when the SDL library is named (ScreenLinkCheck.cs).
+// --touch checks a touch panel on that display and what it is used for, and
+// draws PadForge's touch pads into a folder that is named (TouchCheck.cs).
+// --play checks a browser's talk with a linked PC through the box
+// (PlayCheck.cs).
+// --updates checks when the update check waits for the network (UpdateCheck.cs).
+// --wifi checks when a box restarts for its Wi-Fi chip (WifiCheck.cs), and what
+// a new box needs on its own display (SetUpCheck.cs).
 // --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
 // --capture runs several captures of one microphone at once (CaptureCheck.cs).
 // --cards prints each endpoint's mute as PadForge reads it, what comes and
@@ -116,6 +141,21 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--languages") return LanguageCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
         if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
+        if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
+        if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--over") return OverCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
+        if (args.Length > 0 && args[0] == "--zoom") return ZoomCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--playpage") return ClientCheck.RunPage().GetAwaiter().GetResult();
+        if (args.Length > 0 && args[0] == "--cross") return CrossCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--screensetup") return ScreenSetupCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--screenlink") return ScreenLinkCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--touch") return TouchCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
+        if (args.Length > 0 && args[0] == "--imports") return ImportCheck.Run();
+        if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
+        if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();
         if (args.Length > 3 && args[0] == "--serial") return SerialCheck.Dialog(args);
         if (args.Length > 0 && args[0] == "--kbm") return KbmCheck.Run(args);
         if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
@@ -133,7 +173,7 @@ static class CoreCheck
         // cannot do on its error stream.
         if (args.Length > 0 && args[0] == "--web") return PadForge.Services.Automation.Web.WebHelper.Run();
         // No other switch comes first: PadForge's own (--install, --mcp,
-        // --send) belong to Windows, and the check below deletes the settings.
+        // --send) belong to Windows.
         if (args.Length > 0 && args[0].StartsWith('-'))
         {
             Console.Error.WriteLine("The box has no " + args[0] + ".");
@@ -162,8 +202,7 @@ static class CoreCheck
             }
         }
         string gadgetScript = Option(args, "--gadget"), padPath = Option(args, "--pad-path");
-        string settingsFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PadForge.xml");
-        if (!keep && File.Exists(settingsFile)) File.Delete(settingsFile);
+        if (!keep) SettingsOfItsOwn();
 
         // The exceptions, the native libraries and PadForge's own diagnostic
         // lines (BoxCore.Prepare).
@@ -658,7 +697,30 @@ static class CoreCheck
             StateFile = state,
             SetupSocket = Option(args, "--setup-socket") ?? "",
         };
-        return new BoxModel.PageServer(o, host, Line).Run();
+        // Options for measurements (StreamTry.cs): --watch shows the screen of
+        // the linked PC with that ID, or of any, on the board's display from
+        // the start, --times writes the way of each picture into a file,
+        // --passes the input loop's times into the log, and --presses takes
+        // presses on the display's pages from a pipe.
+        if (Option(args, "--times") is string times) StreamTry.Times(host, times);
+        if (Option(args, "--watch") is string pc) StreamTry.Watch(host, pc, Line);
+        if (args.Contains("--passes")) StreamTry.Passes(Line);
+        if (Option(args, "--presses") is string pipe) StreamTry.Presses(host, pipe);
+        var pages = new BoxModel.PageServer(o, host, Line);
+        host.Display.Start();
+        return pages.Run();
+    }
+
+    /// <summary>A check begins without settings, and those beside an installed
+    /// program are its user's. So it has a file of its own, unless whoever
+    /// started it named one.</summary>
+    internal static string SettingsOfItsOwn()
+    {
+        const string named = PadForge.Services.SettingsService.BenchSettingsFileVariable;
+        string file = Environment.GetEnvironmentVariable(named);
+        if (string.IsNullOrEmpty(file))
+            Environment.SetEnvironmentVariable(named, file = Path.Combine(Directory.CreateTempSubdirectory("corecheck").FullName, "PadForge.xml"));
+        return file;
     }
 
     static string Option(string[] args, string name)

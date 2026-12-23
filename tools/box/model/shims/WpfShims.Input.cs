@@ -190,9 +190,14 @@ namespace System.Windows.Shapes
     [BoxModel.WpfShim]
     public sealed class Ellipse : Shape { }
 
-    /// <summary>A rectangle in its Width and Height (Rectangle.cs 21).</summary>
+    /// <summary>A rectangle in its Width and Height (Rectangle.cs 21), with
+    /// its corners' radii (48-88).</summary>
     [BoxModel.WpfShim]
-    public sealed class Rectangle : Shape { }
+    public sealed class Rectangle : Shape
+    {
+        public double RadiusX { get; set; }
+        public double RadiusY { get; set; }
+    }
 
     /// <summary>A shape drawn from its geometry, Data (Path.cs 20 and
     /// 51-61). The page draws it.</summary>

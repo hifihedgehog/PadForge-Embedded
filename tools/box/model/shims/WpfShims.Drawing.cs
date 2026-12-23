@@ -412,14 +412,15 @@ namespace System.Windows.Media.Imaging
         }
     }
 
-    /// <summary>A decoder for a PNG, JPEG, BMP, GIF or WebP file
+    /// <summary>A decoder for a PNG, JPEG, BMP, GIF, WebP, ICO or TIFF file
     /// (BoxModel.BoxPictures), read from the stream's start as WPF reads
     /// it. Its frames take their sizes from the file's header and decode
-    /// when their pixels are first read. Bytes no decoder on the box takes
-    /// give no frame, as BoundedBitmap.FromBytes (40-52) reads a file with
-    /// none, where WPF throws NotSupportedException, which every PadForge
-    /// caller on the box catches. Only a GIF's decoder has metadata
-    /// (BitmapDecoder.cs 618).</summary>
+    /// when their pixels are first read, or here with OnLoad, so that a
+    /// damaged file fails for the caller who loads it and not for whoever
+    /// draws it. A GIF's frames may be many and decode later. Bytes no decoder
+    /// on the box takes give no frame, as BoundedBitmap.FromBytes reads a file
+    /// with none, where WPF throws NotSupportedException, which every PadForge
+    /// caller on the box catches. Only a GIF's decoder has metadata.</summary>
     [BoxModel.WpfShim]
     public class BitmapDecoder
     {
@@ -437,7 +438,14 @@ namespace System.Windows.Media.Imaging
             ArgumentNullException.ThrowIfNull(bitmapStream);
             var picture = BoxModel.BoxPictures.Read(ReadAll(bitmapStream));
             if (picture == null) return new BitmapDecoder();
-            return picture.Kind == BoxModel.BoxPictures.Kind.Gif ? new GifBitmapDecoder(picture) : new BitmapDecoder(picture);
+            if (picture.Kind == BoxModel.BoxPictures.Kind.Gif) return new GifBitmapDecoder(picture);
+            var decoder = new BitmapDecoder(picture);
+            if (cacheOption != BitmapCacheOption.OnLoad || decoder.Frames.Count == 0) return decoder;
+            var first = decoder.Frames[0];
+            if ((long)first.PixelWidth * first.PixelHeight > BoxModel.BoxPictures.PixelBudget)
+                throw new NotSupportedException("The picture is larger than the box decodes.");
+            _ = first.PixelsNow;
+            return decoder;
         }
 
         public IReadOnlyList<BitmapFrame> Frames { get; }
@@ -784,12 +792,50 @@ namespace System.Windows.Input
         DeadCharProcessed,
     }
 
-    /// <summary>WPF's key and Windows virtual-key table. The table is not on
-    /// the box yet, so a lookup fails loudly rather than answering 0.</summary>
+    /// <summary>WPF's table of its keys and Windows' virtual-key codes
+    /// (WindowsBase, KeyInterop.cs, MIT license). The table is fixed and asks
+    /// no keyboard layout, so a key's name reads here as the code it is on
+    /// Windows.</summary>
     [BoxModel.WpfShim]
     public static class KeyInterop
     {
-        public static int VirtualKeyFromKey(Key key) => throw new NotSupportedException("The virtual-key table is not on the box yet.");
-        public static Key KeyFromVirtualKey(int virtualKey) => throw new NotSupportedException("The virtual-key table is not on the box yet.");
+        // WPF's table names its keys one by one. Its keys and Windows' codes
+        // run side by side for long stretches, so a row here is one stretch:
+        // the first key, its code and how many keys follow on. WPF gives no
+        // code to None, LineFeed, System and DeadCharProcessed.
+        private static readonly (Key First, int Code, int Count)[] s_stretches =
+        {
+            (Key.Cancel, 0x03, 1),
+            (Key.Back, 0x08, 2),          // to Tab
+            (Key.Clear, 0x0C, 2),         // to Return
+            (Key.Pause, 0x13, 3),         // to KanaMode
+            (Key.JunjaMode, 0x17, 3),     // to HanjaMode
+            (Key.Escape, 0x1B, 31),       // to D9
+            (Key.A, 0x41, 29),            // to Apps
+            (Key.Sleep, 0x5F, 41),        // to F24
+            (Key.NumLock, 0x90, 2),       // to Scroll
+            (Key.LeftShift, 0xA0, 24),    // to LaunchApplication2
+            (Key.Oem1, 0xBA, 9),          // to AbntC2
+            (Key.Oem4, 0xDB, 5),          // to Oem8
+            (Key.Oem102, 0xE2, 1),
+            (Key.ImeProcessed, 0xE5, 1),
+            (Key.OemAttn, 0xF0, 15),      // to OemClear
+        };
+
+        public static int VirtualKeyFromKey(Key key)
+        {
+            foreach (var (first, code, count) in s_stretches)
+                if (key >= first && key < first + count) return code + (key - first);
+            return 0;
+        }
+
+        public static Key KeyFromVirtualKey(int virtualKey)
+        {
+            // Shift, Ctrl and Alt of no given side are WPF's left ones.
+            virtualKey = virtualKey switch { 0x10 => 0xA0, 0x11 => 0xA2, 0x12 => 0xA4, _ => virtualKey };
+            foreach (var (first, code, count) in s_stretches)
+                if (virtualKey >= code && virtualKey < code + count) return first + (virtualKey - code);
+            return Key.None;
+        }
     }
 }

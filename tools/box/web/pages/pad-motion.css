@@ -14,7 +14,7 @@
 /* The section's ScrollViewer (8718): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css), and the tiles' 24 over and under
    (8769). */
-.motion-section { padding-block: 24px 24px; padding-inline: 36px calc(36px - var(--pad-gutter)); }
+.motion-section { padding-block: 24px 24px; padding-inline: var(--PageSide) calc(var(--PageSide) - var(--pad-gutter)); }
 
 /* A panel that rests its parts (IsEnabled) stacks them as the StackPanel
    it stands for, each margin kept whole, and draws nothing of its own. */
@@ -256,3 +256,9 @@
 .motion-section .custom-gesture-summary { margin: 0 12px; color: var(--TextFillColorSecondaryBrush); }
 .motion-section .ui-button.custom-gesture-remove { padding: 2px 8px; }
 .motion-section .ui-button.record-gesture { align-self: flex-start; padding: 4px 10px; }
+
+/* A narrow page (shell/shell.css): what stood at the control column comes
+   under its row. */
+@media (max-width: 640.98px) {
+    .motion-section .calibration-line, .motion-section .device-line { margin-inline: 0; }
+}

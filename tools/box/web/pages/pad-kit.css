@@ -475,3 +475,14 @@
 .pad-kit .pkg-glyph { flex: none; margin-inline-end: 8px; }
 .pad-kit .pkg-name { font-weight: 600; }
 .pad-kit .pkg-path { margin-inline-start: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }
+
+/* A narrow page (shell/shell.css): a card's head wraps, its Reset All at the
+   end of its own line. */
+@media (max-width: 640.98px) {
+    .pad-kit .card-head { flex-wrap: wrap; row-gap: 6px; }
+    .pad-kit .hero-card-title { flex: 0 1 auto; white-space: normal; }
+    .pad-kit .card-head > .reset-all:last-child { margin-inline-start: auto; }
+    .pad-kit .card-head-room { display: none; }
+    .pad-kit .pkg-buttons { flex-wrap: wrap; gap: 6px; }
+    .pad-kit .pkg-buttons > .ui-button + .ui-button { margin-inline-start: 0; }
+}

@@ -211,6 +211,7 @@
         ResetLabel_HoldMode: "Hold Mode", // 5806
         KeyboardScreens_Kind_Monochrome: "Monochrome Screen", // 6027
         KeyboardScreens_Kind_Color: "Color Screen", // 6028
+        KeyboardScreens_Kind_Overlay: "Screen Overlay",
         KeyboardScreens_Mode_Off: "Off", // 6031
         KeyboardScreens_Mode_Stopwatch: "Stopwatch", // 6032
         KeyboardScreens_Mode_Lightbar: "Lightbar Color", // 6033
@@ -221,6 +222,8 @@
         MacroAction_Stopwatch_Hint: "Reset stops the stopwatch and sets it back to zero. Every keyboard screen and Screen Overlay in Stopwatch mode shows the same stopwatch.", // 6113
         MacroAction_PanKeyboardScreen_Hint: "Moves each screen that feeds this slot and shows a chosen picture larger than itself. The window stops at the picture’s edges. A Screen Overlay moves when its zoom is above 100 percent, whichever slot runs the macro. A macro that names one overlay moves that overlay alone.", // 6117
         Macro_KeyboardScreen_Kind: "Screen", // 6118
+        Macro_KeyboardScreen_Overlay: "Overlay",
+        Macro_Crosshair: "Crosshair",
         Macro_Stopwatch_Action: "Action", // 6119
         Macro_Pan_Direction: "Direction", // 6120
         Macro_Pan_Step: "Step", // 6121
@@ -261,30 +264,21 @@
         MacroAction_KeyColors_RestKeep: "Keep Their Colors", // 6424
         MacroAction_SetKeyColors_Hint: "The action lights the same keys on every keyboard this virtual controller lights, over the colors it sets for them under Lights & Sound. The numbers show the order picked. Countdown turns the keys off one at a time, the last one picked first, so pick 1 to 0 for a cooldown on the number row. A keyboard or mouse lights only while its Control This Device’s Lighting is on.", // 6425
         MacroAction_Type_ProfileShortcut: "Profile Shortcut", // 6581
+        MacroAction_Type_ShowTouchControllerPad: "Show Touch Controller Pad",
+        MacroAction_ShowTouchControllerPad_Named: "Pad by Name",
+        MacroAction_ShowTouchControllerPad_Next: "Next Pad",
+        MacroAction_ShowTouchControllerPad_Previous: "Previous Pad",
         MacroAction_Type_ProblemRecording: "Problem Recording", // 6584
         MacroAction_ProblemRecording_Toggle: "Start or Stop Recording", // 6586
         MacroAction_ProblemRecording_Mark: "Mark the Recording" // 6587
     });
 
-    // Whole sentences of PadForge's that the page leaves out. The first
-    // leaves the tooltip of a menu's Style (lessRuled, pad-macros.js
-    // menuOpens), since it speaks only of the menus' Keyboard style, the
-    // on-screen keyboard, a window on the PC's screen.
-    //
-    // The other five leave the hints and the type list's tooltips the same
-    // way, since each speaks only of the Screen Overlay, a window PadForge
-    // draws over the game on the PC's screen. The
-    // Stopwatch's tooltip and hint (Strings.resx 6110, 6113) stay whole,
-    // since each names the Screen Overlay in a sentence about keyboard
-    // screens, and so does Set Chroma Color's hint (4850).
+    // Whole sentences of PadForge's that the page leaves out: the one in the
+    // tooltip of a menu's Style (lessRuled, pad-macros.js menuOpens), since
+    // it speaks only of the menus' Keyboard style, the on-screen keyboard, a
+    // window on the PC's screen.
     var RULED_OUT = [
-        "Keyboard types the keys of the Windows layout in use.", // 6753
-        "A Screen Overlay moves when its zoom is above 100 percent, whichever slot runs the macro. " +
-            "A macro that names one overlay moves that overlay alone.", // 6117
-        "A Screen Overlay moves the same way when its zoom is above 100 percent.", // 6115
-        "The Screen Overlay takes them from any slot.", // 6102
-        "The Screen Overlay takes it from any slot.", // 6106
-        "A Screen Overlay keeps each picture" + String.fromCharCode(0x2019) + "s own shape, up to 800 pixels on its longer side." // 6104
+        "Keyboard types the keys of the Windows layout in use." // 6753
     ];
 
     // A line of PadForge's less the RULED_OUT sentences it holds, each
@@ -1312,6 +1306,19 @@
     // ShownPart.cs). A part's members are listed beside it, and it is
     // built once the box sends every one of them and, where the part has
     // ready, once ready finds what the part reads from the page's root.
+    // The row that names one Screen Overlay or one crosshair by its number,
+    // or every one of them, by the list the box sends in choices.
+    function targetRow(src, a, member, choices, words, pf, reset) {
+        var row = line();
+        row.appendChild(label(words));
+        row.appendChild(tag(picker(src, a, member, {
+            items: function () { return a[choices]; }, watch: [a, choices],
+            minWidth: 180, sizeToItems: true, label: words
+        }), pf));
+        row.appendChild(settingReset(src, a, member, words, reset));
+        return row;
+    }
+
     var PARTS = [
         // StepFieldsDisconnectController (14273-14300), 6 under
         // it: the target, the device while the target is one device, and
@@ -1780,10 +1787,6 @@
         // own: Arx Control and S.T.R.I.K.E. 7 (PadPage.xaml 14952-14953),
         // which PadForge reaches only through their makers' software on the
         // PC. A step that holds one of them shows no kind.
-        //
-        // Left out: Screen Overlay (14954), the last kind, a window PadForge
-        // draws over the game on the PC's screen. A step that holds it shows
-        // no kind.
         {
             flag: "IsKeyboardScreenKindType",
             members: ["ScreenKindIndex"],
@@ -1795,7 +1798,7 @@
                     { text: SW.KeyboardScreens_Kind_Color },
                     { leftOut: true },
                     { leftOut: true },
-                    { leftOut: true }
+                    { text: SW.KeyboardScreens_Kind_Overlay }
                 ], { byIndex: true, minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Kind }), 14948));
                 row.appendChild(settingReset(src, a, "ScreenKind", SW.Macro_KeyboardScreen_Kind, 14956));
                 return row;
@@ -1862,22 +1865,58 @@
                 return row;
             }
         },
-        // Left out, since each names a window PadForge draws over the game
-        // on the PC's screen, and the box runs no game:
-        // StepFieldsScreenOverlayTarget (PadPage.xaml 14996-15003), the
-        // Screen Overlay that Toggle Screen Overlay, Pan Keyboard Screen
-        // Picture and a keyboard screen step of the Screen Overlay kind name
-        // (IsScreenOverlayTargetType, MacroItem.cs 3523-3525), and
-        // StepFieldsTouchControllerPad (15017-15032), for Show Touch
-        // Controller Pad. The box's type list leaves out Toggle Touchpad
-        // Overlay, Toggle Screen Overlay, Toggle Touch Controller, Show Touch
-        // Controller Pad and Touch Controller While Held (model/PageRoot.cs,
-        // CatalogRoot).
-        //
-        // Left out: StepFieldsCrosshairTarget (PadPage.xaml 15006-15013), for
-        // Toggle
-        // Crosshair, since a crosshair sits over the game on the PC's
-        // display.
+        // StepFieldsScreenOverlayTarget, for Toggle Screen Overlay, Pan
+        // Keyboard Screen Picture and the two keyboard screen types with the
+        // Screen Overlay kind (IsScreenOverlayTargetType): Every Overlay and
+        // the overlays by number (KeyboardScreenService.OverlayChoices), 180
+        // wide at the least and sized to its items. The language changing
+        // makes the list again. The reset puts back Every Overlay.
+        {
+            flag: "IsScreenOverlayTargetType",
+            members: ["ScreenOverlayChoices", "ScreenOverlayNumber"],
+            build: function (src, a) {
+                return targetRow(src, a, "ScreenOverlayNumber", "ScreenOverlayChoices", SW.Macro_KeyboardScreen_Overlay, 14999, 15001);
+            }
+        },
+        // StepFieldsCrosshairTarget, the row above for Toggle Crosshair
+        // (IsCrosshairTargetType): Every Crosshair and the crosshairs by
+        // number (CrosshairChoice.All).
+        {
+            flag: "IsCrosshairTargetType",
+            members: ["CrosshairChoices", "CrosshairNumber"],
+            build: function (src, a) {
+                return targetRow(src, a, "CrosshairNumber", "CrosshairChoices", SW.Macro_Crosshair, 15009, 15011);
+            }
+        },
+        // StepFieldsTouchControllerPad (PadPage.xaml, for Show Touch
+        // Controller Pad): which pad of the Touch Controller the step shows,
+        // 200 wide at the least, by TouchControllerPadStepIndex in
+        // TouchControllerPadStep's order. While the step names a pad
+        // (ShowsTouchControllerPadName), the pad's name follows 8 after it: an
+        // editable box that offers the pads' names, as the profile's above
+        // does. The reset puts back Next Pad with no name.
+        {
+            flag: "IsTouchControllerPadType",
+            members: ["TouchControllerPadStepIndex", "ShowsTouchControllerPadName", "TouchControllerPadName", "TouchControllerPadChoices"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.MacroAction_Type_ShowTouchControllerPad));
+                row.appendChild(tag(fixedCombo(src, a, "TouchControllerPadStepIndex", [
+                    { text: SW.MacroAction_ShowTouchControllerPad_Named },
+                    { text: SW.MacroAction_ShowTouchControllerPad_Next },
+                    { text: SW.MacroAction_ShowTouchControllerPad_Previous }
+                ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ShowTouchControllerPad }), 15020));
+                var name = row.appendChild(tag(K.editCombo(src, a, "TouchControllerPadName", {
+                    items: function () { return a.TouchControllerPadChoices; },
+                    watch: [a, "TouchControllerPadChoices"],
+                    minWidth: 200, label: SW.MacroAction_ShowTouchControllerPad_Named, cls: "macro-actions-profile-name"
+                }), 15026));
+                src.reread(a, "TouchControllerPadChoices");
+                showWhile(src, a, "ShowsTouchControllerPadName", name);
+                row.appendChild(settingReset(src, a, "TouchControllerPadStep", SW.MacroAction_Type_ShowTouchControllerPad, 15030));
+                return row;
+            }
+        },
 
         // StepFieldsShowDreamcastScreen (14901-14940), for the
         // ShowDreamcastScreen type (IsShowDreamcastScreenType, MacroItem.cs

@@ -2,9 +2,10 @@
   <!-- .NET's HttpListener as .NET builds it for Linux, compiled here from
        .NET's own source with one file of the box's in place of .NET's:
        HttpListener.Certificates.cs beside this file, which says what it
-       changes and why. BoxModel compiles against this library in place of
-       the framework's System.Net.HttpListener, so every listener in the
-       program is this one.
+       changes and why. Lines of two other files call into it
+       (TuneListeningSocket and SpareListeners). BoxModel compiles against
+       this library in place of the framework's System.Net.HttpListener, so
+       every listener in the program is this one.
 
        The files are those that the framework's project takes for Unix
        (src/runtime/src/libraries/System.Net.HttpListener/src/
@@ -29,7 +30,9 @@
          an SDK update moves the runtime past it: clone the new release beside
          this one and name it here. -->
     <DotnetTag>v10.0.16</DotnetTag>
-    <DotnetSource>$(REFERENCES)/dotnet-dotnet-$(DotnetTag)</DotnetSource>
+    <!-- The folder of clones, which corebuild.sh passes. -->
+    <SourcesDir Condition="'$(SourcesDir)' == ''">$(MSBuildThisFileDirectory)../../../../sources</SourcesDir>
+    <DotnetSource>$(SourcesDir)/dotnet-dotnet-$(DotnetTag)</DotnetSource>
     <Listener>$(DotnetSource)/src/runtime/src/libraries/System.Net.HttpListener/src</Listener>
     <Common>$(DotnetSource)/src/runtime/src/libraries/Common/src</Common>
   </PropertyGroup>
@@ -37,7 +40,7 @@
     <InternalsVisibleTo Include="BoxModel" />
     <Compile Include="HttpListener.Certificates.cs" />
     <Compile Include="$(Listener)/System/Net/*.cs;$(Listener)/System/Net/WebSockets/*.cs;$(Listener)/System/Net/Windows/CookieExtensions.cs" LinkBase="dotnet" />
-    <Compile Include="$(Listener)/System/Net/Managed/**/*.cs" Exclude="$(Listener)/System/Net/Managed/HttpListener.Certificates.cs" LinkBase="dotnet" />
+    <Compile Include="$(Listener)/System/Net/Managed/**/*.cs" Exclude="$(Listener)/System/Net/Managed/HttpListener.Certificates.cs;$(Listener)/System/Net/Managed/HttpEndPointListener.cs;$(Listener)/System/Net/Managed/HttpListenerContext.Managed.cs" LinkBase="dotnet" />
     <Compile Include="$(Common)/System/Net/Logging/NetEventSource.Common.cs;$(Common)/System/Net/Logging/NetEventSource.Common.Associate.cs;$(Common)/System/Net/Logging/NetEventSource.Common.DumpBuffer.cs" LinkBase="dotnet" />
     <Compile Include="$(Common)/System/Net/CookieComparer.cs;$(Common)/System/Net/CookieFields.cs;$(Common)/System/Net/CookieParser.cs;$(Common)/System/Net/ExceptionCheck.cs;$(Common)/System/Net/HttpKnownHeaderNames.cs" LinkBase="dotnet" />
     <Compile Include="$(Common)/System/Net/HttpStatusDescription.cs;$(Common)/System/Net/LazyAsyncResult.cs;$(Common)/System/Net/UriScheme.cs;$(Common)/System/Net/WebHeaderEncoding.cs;$(Common)/System/Net/WebSockets/WebSocketValidate.cs" LinkBase="dotnet" />
@@ -56,6 +59,34 @@
     </PropertyGroup>
     <Error Condition="'$(_MakesTheCall)' != 'True'"
            Text="HttpConnection.cs at $(DotnetTag) no longer runs its handshake as $(_Handshake). Read it and change HttpListener.Certificates.cs to match." />
+  </Target>
+  <!-- The socket that listens goes through the box's Tune before it does
+       (HttpListener.Certificates.cs). -->
+  <Target Name="TuneListeningSocket" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_EndPoint>$([System.IO.File]::ReadAllText('$(Listener)/System/Net/Managed/HttpEndPointListener.cs'))</_EndPoint>
+      <_Tuned>$(_EndPoint.Replace('_socket.Listen(500)', 'HttpListener.Tune(_socket).Listen(500)'))</_Tuned>
+    </PropertyGroup>
+    <Error Condition="'$(_Tuned)' == '$(_EndPoint)'"
+           Text="HttpEndPointListener.cs at $(DotnetTag) no longer calls _socket.Listen(500). Read it and change TuneListeningSocket to match." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)HttpEndPointListener.cs" Lines="$([MSBuild]::Escape($(_Tuned)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)HttpEndPointListener.cs" />
+    </ItemGroup>
+  </Target>
+  <!-- A request that becomes a web socket goes through the box's Spare
+       (HttpListener.Certificates.cs). -->
+  <Target Name="SpareListeners" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_Context>$([System.IO.File]::ReadAllText('$(Listener)/System/Net/Managed/HttpListenerContext.Managed.cs'))</_Context>
+      <_Spared>$(_Context.Replace('HttpWebSocket.AcceptWebSocketAsyncCore(this,', 'HttpWebSocket.AcceptWebSocketAsyncCore(HttpListener.Spare(this),'))</_Spared>
+    </PropertyGroup>
+    <Error Condition="'$(_Spared)' == '$(_Context)'"
+           Text="HttpListenerContext.Managed.cs at $(DotnetTag) no longer calls HttpWebSocket.AcceptWebSocketAsyncCore(this, ...). Read it and change SpareListeners to match." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)HttpListenerContext.Managed.cs" Lines="$([MSBuild]::Escape($(_Spared)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)HttpListenerContext.Managed.cs" />
+    </ItemGroup>
   </Target>
   <!-- The framework's own copy leaves the references, or each of its names
        would be there twice. -->

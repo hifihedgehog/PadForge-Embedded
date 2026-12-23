@@ -1,0 +1,106 @@
+// CoreCheck --imports: files of other mapping programs that the box imports
+// with PadForge's own translators (Common/ConfigImport), where the box stands
+// in for a call of Windows' they make.
+//
+// A DSX profile names its keys as WPF does, and WPF's KeyInterop turns a name
+// into Windows' code (model/shims/WpfShims.Drawing.cs). The two tables below
+// are what KeyInterop answers on Windows 11, read there for every key and for
+// every code. The DSX files are in the shape PadForge's own tests write them
+// (DsxImportTests.cs). Returns 0 when all of it holds, else 1.
+using System.Text;
+using System.Windows.Input;
+using PadForge.Common.ConfigImport;
+
+static class ImportCheck
+{
+    /// <summary>KeyInterop.VirtualKeyFromKey on Windows: the code of the key
+    /// at each value, from None on, two digits each.</summary>
+    const string CodeOfKey =
+        "00030809000C0D1314151718191B1C1D1E1F202122232425262728292A2B2C2D2E2F3031323334353637383941424344" +
+        "45464748494A4B4C4D4E4F505152535455565758595A5B5C5D5F606162636465666768696A6B6C6D6E6F707172737475" +
+        "767778797A7B7C7D7E7F80818283848586879091A0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7BABBBCBD" +
+        "BEBFC0C1C2DBDCDDDEDFE2E500F0F1F2F3F4F5F6F7F8F9FAFBFCFDFE00";
+
+    /// <summary>KeyInterop.KeyFromVirtualKey on Windows: the key's value for
+    /// each code from 0 to 255, two digits each.</summary>
+    const string KeyOfCode =
+        "00000001000000000203000005060000747678070809000A0B0C000D0E0F101112131415161718191A1B1C1D1E1F2021" +
+        "22232425262728292A2B000000000000002C2D2E2F303132333435363738393A3B3C3D3E3F4041424344454647480049" +
+        "4A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F70710000000000000000" +
+        "727300000000000000000000000000007475767778797A7B7C7D7E7F808182838485868788898A8B00008C8D8E8F9091" +
+        "929394000000000000000000000000000000000000000000000000959697989900009A00009B00000000000000000000" +
+        "9D9E9FA0A1A2A3A4A5A6A7A8A9AAAB00";
+
+    static int s_failed;
+
+    static void Is(string what, string got, string wanted)
+    {
+        if (got != wanted) s_failed++;
+        Console.WriteLine((got == wanted ? "ok   " : "FAIL ") + what + (got == wanted ? "" : ": " + got + ", not " + wanted));
+    }
+
+    static string Row(int count, Func<int, int> answer)
+    {
+        var line = new StringBuilder();
+        for (int i = 0; i < count; i++) line.Append(answer(i).ToString("X2"));
+        return line.ToString();
+    }
+
+    /// <summary>A DSX profile whose left stick presses keys of its own, one
+    /// for each direction <paramref name="directions"/> writes.</summary>
+    static ForeignImportResult Dsx(string directions) => ForeignConfigImporter.Translate(Encoding.UTF8.GetBytes(
+        "{\"profile_type\":\"CONTROLLER\",\"name\":\"Keys\",\"controller_general\":{\"ActiveVirtualDevice\":\"XBOX_360\"}," +
+        "\"controller_sticks\":{\"ls_mode_updated\":\"STICK_TO_WASD\",\"ls_stick_to_wasd_control_scheme\":\"CUSTOM\"," + directions + "}}"), "Keys.dsx");
+
+    static string Direction(string way, string type, string fields) =>
+        "\"left_stick_to_keyboard_custom_" + way + "_direction\":{\"KeyboardMappingType\":\"" + type + "\"," + fields + "}";
+
+    static string HotKey(string way, string modifier, string key) =>
+        Direction(way, "HOTKEY", "\"ModifierKey\":\"" + modifier + "\",\"HotKey\":\"" + key + "\"");
+
+    /// <summary>The keys the profile presses, by Windows' code: each row's
+    /// with the half of the stick that presses it, then those that a macro
+    /// holds. PadForge's rows know the left and the right Shift, Ctrl and Alt
+    /// but not the ones of no side, which a DSX file names, and no media key
+    /// (SteamInputVkTable.IsRowKey).</summary>
+    static string Keys(ForeignImportResult r)
+    {
+        if (r.Refused) return "refused: " + r.RefusedKey;
+        var rows = r.Profile.SlotMappingSets.Where(set => set?.Rows != null).SelectMany(set => set.Rows)
+            .Where(row => row.Target?.StartsWith("KbmKey", StringComparison.Ordinal) == true)
+            .Select(row => row.Target + "=" + string.Join(" ", row.Sources.Select(s => s.Descriptor + (s.Invert ? "-" : "+"))));
+        var held = (r.Profile.Macros ?? Array.Empty<PadForge.Services.MacroData>()).SelectMany(m => m.Actions ?? Array.Empty<PadForge.Services.ActionData>())
+            .Where(a => a.KeyCode != 0).Select(a => "macro " + a.KeyCode.ToString("X2") + " " + a.LatchDirection);
+        return string.Join(", ", rows.OrderBy(text => text, StringComparer.Ordinal).Concat(held));
+    }
+
+    internal static int Run()
+    {
+        Is("the code of every key", Row(CodeOfKey.Length / 2, i => KeyInterop.VirtualKeyFromKey((Key)i)), CodeOfKey);
+        Is("the key of every code", Row(KeyOfCode.Length / 2, i => (int)KeyInterop.KeyFromVirtualKey(i)), KeyOfCode);
+        Is("codes past the table", KeyInterop.KeyFromVirtualKey(-1) + " " + KeyInterop.KeyFromVirtualKey(256) + " " +
+            KeyInterop.VirtualKeyFromKey((Key)(-1)) + " " + KeyInterop.VirtualKeyFromKey((Key)173), "None None 0 0");
+
+        string report = "";
+        string Import(string directions)
+        {
+            try
+            {
+                var r = Dsx(directions);
+                report = string.Join(", ", r.Report.Entries.Where(e => e.ReasonKey != null).Select(e => e.SourcePath + ": " + e.Binding).Distinct());
+                return Keys(r);
+            }
+            catch (Exception e) { return "threw " + e.GetType().Name; }
+        }
+        Is("a letter, an arrow by its older name, a digit and a sign", Import(
+            HotKey("up", "None", "F") + "," + HotKey("down", "None", "Prior") + "," + HotKey("left", "None", "D7") + "," + HotKey("right", "None", "OemComma")), "KbmKey21=Gamepad LeftStickY+, KbmKey37=Gamepad LeftStickX-, KbmKey46=Gamepad LeftStickY-, KbmKeyBC=Gamepad LeftStickX+");
+        Is("a key with Ctrl and Shift", Import(HotKey("up", "Control, Shift", "F5")), "KbmKey74=Gamepad LeftStickY-, macro 11 On, macro 10 On, macro 10 Off, macro 11 Off");
+        Is("three keys of a mix", Import(Direction("up", "MIX_MATCH", "\"MixMatchModifierKeys\":\"Alt\",\"MixMatchHotKey1\":\"Return\"," +
+            "\"MixMatchHotKey2\":\"NumPad4\",\"MixMatchHotKey3\":\"None\"")), "KbmKey0D=Gamepad LeftStickY-, KbmKey64=Gamepad LeftStickY-, macro 12 On, macro 12 Off");
+        Is("a key that a macro holds", Import(HotKey("up", "None", "VolumeUp")), "macro AF On, macro AF Off");
+        Is("a name that is no key", Import(HotKey("up", "None", "Banana")), "");
+        Console.WriteLine(report);
+        Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
+        return s_failed == 0 ? 0 : 1;
+    }
+}

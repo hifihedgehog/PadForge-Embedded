@@ -46,6 +46,9 @@ public sealed class CoreHost
         _port = port ?? throw new ArgumentNullException(nameof(port));
         _socketDirectory = socketDirectory;
         _log = log ?? (_ => { });
+        DisplayHost = new StreamHost(() => Input, _log);
+        Display = new StreamClient(DisplayHost, ScreenSettings.OfTheBox(_log), _log);
+        DisplayHost.Numbers = Display.Numbers;
     }
 
     /// <summary>Starts the model's thread and returns once PadForge's
@@ -67,6 +70,9 @@ public sealed class CoreHost
     /// 65), and no dialog waits from then on.</summary>
     public void Stop(TimeSpan wait)
     {
+        // While Remote Link still runs, so that the PC hears of it.
+        Display.Dispose();
+        DisplayHost.Fingers.Dispose();
         _stop = true;
         _core?.Post(() =>
         {
@@ -95,6 +101,20 @@ public sealed class CoreHost
     }
 
     internal void Post(Action work) => _core?.Post(work);
+
+    /// <summary>PadForge's input service, or null before it is made. Any
+    /// thread may read it: it stays the same one while the program
+    /// runs.</summary>
+    internal PadForge.Services.InputService Input => _core?.Input;
+
+    /// <summary>The board's own display, with the box's pages and a linked PC's
+    /// screen. Program starts it, since the checks have none.</summary>
+    internal StreamClient Display { get; }
+    internal StreamHost DisplayHost { get; }
+
+    /// <summary>A browser has the box's page open.</summary>
+    internal bool PageIsOpen { get => _pageIsOpen; private set => _pageIsOpen = value; }
+    volatile bool _pageIsOpen;
 
     /// <summary>The language picked in PadForge's settings, by its tag, or
     /// empty while none is picked (SettingsViewModel.cs 174). Any thread may
@@ -130,7 +150,10 @@ public sealed class CoreHost
             _core.Initialize();
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
+            // The Touch Controller's windows (MainWindow.xaml.cs 767).
+            DisplayHost.Fingers.Join(_core.Input, _core.ViewModel);
             _root = new PageRoot(_core);
+            _root.StartRemotePlay(DisplayHost, Display);
             // The unlock Start could not show without a page
             // (RemoteLinkPassword.cs), once pages are served.
             _core.Post(() => _core.Input.AskForRemoteLinkPassword());
@@ -158,8 +181,13 @@ public sealed class CoreHost
     void Attach(CoreSession s)
     {
         if (s.Detached || _root == null) return;
-        if (_sessions.Count == 0) Stats();
+        if (_sessions.Count == 0)
+        {
+            Stats();
+            _root.FirstPageOpens();
+        }
         _sessions.Add(s);
+        PageIsOpen = true;
         var gw = new GraphWriter(_ids);
         _root.Configure(gw);
         s.Connection = new Connection(_ids, gw, text => Send(s, text), m => _log($"model: page {s.Number}: {m}"), Post);
@@ -203,14 +231,18 @@ public sealed class CoreHost
     /// made after the page's own last message, with no other page acting
     /// between, is the page's own: CreateController opens the new
     /// controller's page through a posted call (6276-6280), and the page
-    /// follows it (shell.js expectMove and followTag).</summary>
+    /// follows it (shell.js expectMove and followTag).
+    ///
+    /// Some pages say every few seconds that they still show a window or an
+    /// extra. Nobody has pressed anything then, so the box stays where it
+    /// is.</summary>
     internal void Apply(CoreSession s, string json)
     {
         if (s.Detached || s.Connection == null) return;
         long started = Stopwatch.GetTimestamp();
-        string sentTag = NavigationTag(json);
+        var (sentTag, beats) = Reads(json);
         string shown = _core.ViewModel.SelectedNavTag;
-        if (sentTag == null && s.Tag != null && s.Tag != shown)
+        if (sentTag == null && !beats && s.Tag != null && s.Tag != shown)
         {
             if (ReferenceEquals(_lastActor, s)) s.Tag = shown;
             else
@@ -221,7 +253,7 @@ public sealed class CoreHost
         }
         long shownAt = Stopwatch.GetTimestamp();
         var own0 = Snap(s);
-        _lastActor = s;
+        if (!beats) _lastActor = s;
         var ownTop = s.Connection.SentByMember = new();
         s.Connection.Receive(json);
         s.Connection.SentByMember = null;
@@ -305,33 +337,41 @@ public sealed class CoreHost
 
     /// <summary>The tag a page's NavigateToTag call names (PageRoot.cs), or
     /// null for any other message.</summary>
-    static string NavigationTag(string json)
+    internal static (string Tag, bool Beats) Reads(string json)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
-            return r.ValueKind == JsonValueKind.Object
-                && r.TryGetProperty("op", out var op) && op.ValueKind == JsonValueKind.String && op.GetString() == "invoke"
-                && r.TryGetProperty("command", out var c) && c.ValueKind == JsonValueKind.String && c.GetString() == "NavigateToTag"
-                && r.TryGetProperty("arg", out var a) && a.ValueKind == JsonValueKind.String
-                ? a.GetString()
-                : null;
+            if (r.ValueKind != JsonValueKind.Object
+                || !r.TryGetProperty("op", out var op) || op.ValueKind != JsonValueKind.String || op.GetString() != "invoke"
+                || !r.TryGetProperty("command", out var c) || c.ValueKind != JsonValueKind.String) return default;
+            return c.GetString() switch
+            {
+                "NavigateToTag" => (r.TryGetProperty("arg", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null, false),
+                // Arrange and the gun's calibration once a second, the Crosshairs
+                // and Screen Overlays pages every five.
+                "Shown" or "OverlayPageOpen" => (null, true),
+                _ => default,
+            };
         }
-        catch (JsonException) { return null; }
+        catch (JsonException) { return default; }
     }
 
     internal void Detach(CoreSession s)
     {
         if (s.Detached) return;
         s.Detached = true;
-        if (_sessions.Remove(s) && s.Connection is { } c)
+        bool held = _sessions.Remove(s);
+        PageIsOpen = _sessions.Count > 0;
+        if (held && s.Connection is { } c)
             _log(string.Format(CultureInfo.InvariantCulture,
                 "model: page {0} closed after {1} messages, {2:N0} characters. {3} changes the page already held "
                 + "were not sent. {4} sweeps forgot {5} objects in {6:F1} ms. {7}",
                 s.Number, s.Messages, s.Chars, c.SkippedUnchanged, c.Sweeps, c.Forgotten, c.SweepMs, Stats()));
         s.Connection?.Dispose();
-        // A Release Test with no page left to show it stops (PageRoot.ReleaseTest.cs).
+        // A Release Test with no page left to show it stops, and nobody looks
+        // at the paired PCs any more (PageRoot.ReleaseTest.cs).
         if (_sessions.Count == 0) _root?.LastPageClosed();
     }
 

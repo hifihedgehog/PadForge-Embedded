@@ -104,6 +104,7 @@
     var picked = 0;       // the checked section
     var mounted = null;   // { index, section, pad } while one is mounted
     var visible = false;  // the page shows
+    var shownSlot = null; // the slot it shows, by its PadIndex
 
     // The slot's PadViewModel, or null while the page does not show or the
     // box has not sent it.
@@ -662,6 +663,21 @@
         els.offer.appendChild(els.offerDismiss);
         head.appendChild(els.offer);
 
+        // The box's own line while its one USB cable has no room for this
+        // controller beside the others, with the change of preset that would
+        // let it on (CableNote, model/CableRoom.cs). PadForge gives each
+        // controller a port of its own and has no such line. The box sends the
+        // words, and none while the controller fits. It is the kit's InfoBar
+        // with the warning's look, as the line over the macros' editor is
+        // (pad-macros.js, keysHeldNote).
+        els.cable = h("div", "ui-infobar warning pad-cable-note");
+        els.cable.setAttribute("data-ui", "InfoBar");
+        els.cable.setAttribute("role", "status");
+        els.cableText = h("div", "ui-infobar-text");
+        els.cable.appendChild(els.cableText);
+        els.cable.hidden = true;
+        head.appendChild(els.cable);
+
         // The sections (PadPage.xaml 2868-2927).
         var band = h("div", "section-band");
         els.strip = h("div", "section-strip");
@@ -828,9 +844,20 @@
                 if (!column || !group.getClientRects().length || !host.contains(column)) return;
                 var edge = column.getBoundingClientRect().top + column.clientTop
                     + parseFloat(global.getComputedStyle(column).paddingTop);
-                host.scrollTop = Math.max(0, group.getBoundingClientRect().top - edge);
+                var down = Math.max(0, group.getBoundingClientRect().top - edge);
+                if (pageScrolls()) root.scrollTop = sectionTop() + down;
+                else host.scrollTop = down;
             });
         });
+    }
+
+    // On a narrow page the page scrolls as a whole, its head too (pad.css).
+    // A section's top is then where the head has gone up and the sections'
+    // line stands over it.
+    function pageScrolls() { return !!host && global.getComputedStyle(host).overflowY === "visible"; }
+    function sectionTop() {
+        var at = host.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+        return Math.max(0, at - els.strip.parentNode.offsetHeight);
     }
 
     // Checks a section's button, and shows the section while the page
@@ -838,7 +865,21 @@
     function choose(index) {
         picked = index;
         els.buttons.forEach(function (b, i) { b.setAttribute("aria-checked", i === index ? "true" : "false"); });
+        var down = root.scrollTop;
         if (visible) mountPicked();
+        showPicked();
+        // Another section starts at its top, with the head where it was.
+        if (pageScrolls()) root.scrollTop = Math.min(down, sectionTop());
+    }
+
+    // The strip scrolls sideways on a narrow page (pad.css), so the picked
+    // section's button comes into it whole, with some of the next one.
+    function showPicked() {
+        var strip = els && els.strip, b = strip && els.buttons[picked];
+        if (!b || strip.scrollWidth <= strip.clientWidth) return;
+        var s = strip.getBoundingClientRect(), r = b.getBoundingClientRect(), room = 40;
+        if (r.left - room < s.left) strip.scrollLeft += r.left - room - s.left;
+        else if (r.right + room > s.right) strip.scrollLeft += r.right + room - s.right;
     }
 
     // A new slot in the header: what was drawn for the last one goes, and
@@ -891,6 +932,10 @@
         renderPower(sum);
         renderDevices(pad);
         renderOffer(pad);
+        // A screen reader reads the line out each time its text is set.
+        var cable = pad && typeof pad.CableNote === "string" ? pad.CableNote : "";
+        if (els.cableText.textContent !== cable) els.cableText.textContent = cable;
+        els.cable.hidden = !cable;
     }
 
     // Each button is enabled while the box offers its command.
@@ -1254,9 +1299,13 @@
             visible = true;
             render();
             if (!was || !mounted || mounted.pad !== padEntry() || mounted.index !== picked) mountPicked();
+            // Another controller's page starts at its top.
+            if (shownSlot !== slotKey(padEntry())) root.scrollTop = 0;
+            shownSlot = slotKey(padEntry());
         },
         hide: function () {
             visible = false;
+            shownSlot = null;
             closeMore();
             if (K) K.dropMenuPress();
             unmountShown();

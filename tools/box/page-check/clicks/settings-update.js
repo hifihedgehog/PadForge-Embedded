@@ -37,6 +37,7 @@
         pre: "Include Pre-Releases", // 1182
         checkNow: "Check Now", // 1184
         install: "Install and Restart", // 1185
+        notes: "Release Notes", // 1186
         upToDate: function (d) { return "PadForge " + d + " is up to date."; }, // 1192
         preAvailable: function (d) { return "Pre-release " + d + " is available."; }, // 1194
         updated: function (d) { return "PadForge was updated to " + d + "."; }, // 1215
@@ -118,7 +119,7 @@
         var items = qa(".st-item", card()).filter(function (i) { return !i.hidden; });
         if (items[0] !== statusItem()) throw new Error("the status row is not the card's first item");
         if (!buttonIn(statusItem(), W.checkNow)) throw new Error("the status row has no Check Now");
-        if (shows(buttonIn(statusItem(), W.install))) throw new Error("Install and Restart shows with no offer");
+        if (shows(buttonIn(statusItem(), W.install)) || shows(buttonIn(statusItem(), W.notes))) throw new Error("Install and Restart or Release Notes shows with no offer");
         [W.checkAuto, W.installAuto, W.pre].forEach(function (w) { if (!switchOf(w)) throw new Error("no switch " + w); });
         if (!shows(itemOf(W.installAuto))) throw new Error(W.installAuto + " is hidden while " + W.checkAuto + " is on");
         out.notes.push("start: build " + plain(before) + ", status " + JSON.stringify(plain(statusText())) + ", switches " + JSON.stringify(start));
@@ -150,6 +151,7 @@
         await B.waitFor(function () { return vm().UpdateStatusText === offerText && statusText() === offerText && shows(buttonIn(statusItem(), W.install)); }, 8000,
             "the status to read " + plain(offerText) + " with Install and Restart");
         if (!q(".st-update-mark.st-update-ember", statusItem())) throw new Error("the mark is not the ember arrow while an update waits");
+        if (!shows(buttonIn(statusItem(), W.notes))) throw new Error("Release Notes does not show while an update waits");
         out.records.push({ line: 630, check: "Include Pre-Releases set IncludePreReleaseUpdates false to true, read on a fresh connection, "
             + "and the box checked its dev channel: " + plain(offerText) + ", the ember arrow and Install and Restart shown" });
 
