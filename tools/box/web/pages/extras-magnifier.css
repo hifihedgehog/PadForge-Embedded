@@ -10,7 +10,7 @@
 }
 /* The slider 240 wide at the most, and its number at 12. */
 #page-extras .ex-mg-slider {
-    max-width: 240px;
+    --MaxWidth: 240px;
 }
 #page-extras .ex-mg-edit {
     font-size: 12px;
