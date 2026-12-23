@@ -296,6 +296,10 @@
         await sleep(0);
     }
 
+    // How long the browser may take to hand the page an event of the mouse or
+    // of a drag. A busy computer took longer than a second.
+    var HEARD_MS = 5000;
+
     // The real mouse, through cdp.py's cdpMouse binding: the browser takes
     // each event as input, as a mouse gives it, so pointer capture, the
     // click a release raises and the pointer's hover all run as they do
@@ -309,7 +313,7 @@
         if (typeof global.cdpMouse !== "function") throw new Error("cdp.py's mouse binding is not on the page");
         var name = type === "mousePressed" ? "pointerdown" : type === "mouseReleased" ? "pointerup" : "pointermove";
         var seen = new Promise(function (resolve) {
-            var timer = setTimeout(function () { global.removeEventListener(name, on, true); resolve(false); }, 1000);
+            var timer = setTimeout(function () { global.removeEventListener(name, on, true); resolve(false); }, HEARD_MS);
             function on(e) {
                 if (!e.isTrusted) return;
                 clearTimeout(timer);
@@ -322,7 +326,7 @@
             type: type, x: x, y: y, button: type === "mouseMoved" && !buttons ? "none" : which || "left",
             buttons: buttons, clickCount: type === "mouseMoved" ? 0 : 1, modifiers: modifiers || 0
         }));
-        if (!(await seen)) throw new Error("the page had no " + name + " a second after the mouse's " + type);
+        if (!(await seen)) throw new Error("the page had no " + name + " " + HEARD_MS / 1000 + " seconds after the mouse's " + type);
         await sleep(16);
     }
 
@@ -364,16 +368,16 @@
         var names = type === "dragOver" ? [name, "dragenter"] : [name];
         var got = await dragSend(type, x, y, names);
         if (got === "dragenter" && type === "dragOver") got = await dragSend(type, x, y, [name]);
-        if (!got) throw new Error("the page had no " + name + " a second after the drag's " + type + " at " + Math.round(x) + "," + Math.round(y)
+        if (!got) throw new Error("the page had no " + name + " " + HEARD_MS / 1000 + " seconds after the drag's " + type + " at " + Math.round(x) + "," + Math.round(y)
             + " over " + describe(document.elementFromPoint(x, y)));
         await sleep(16);
     }
 
     // Sends one drag event and resolves to the name of the first of names
-    // the page gets from the browser within a second, or null.
+    // the page gets from the browser within HEARD_MS, or null.
     function dragSend(type, x, y, names) {
         var seen = new Promise(function (resolve) {
-            var timer = setTimeout(function () { stop(); resolve(null); }, 1000);
+            var timer = setTimeout(function () { stop(); resolve(null); }, HEARD_MS);
             function on(e) {
                 if (!e.isTrusted) return;
                 clearTimeout(timer);
