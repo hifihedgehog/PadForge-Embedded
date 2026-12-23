@@ -430,12 +430,17 @@
             if (screens) out.notes.push(name + ": " + screens + " more screens read");
         }
         // Whether the slot's strip offers the section that holds a tab
-        // (pages/pad.js, SECTION_TABS and tabShows).
+        // (pages/pad.js, SECTION_TABS and tabShows). A strip that is not
+        // drawn yet is waited for, and one that never comes fails the run.
         var SECTIONS = [[0, 2, 17], [3, 4, 14], [5, 9, 6, 11, 16], [8, 10, 13], [7, 12], [1, 15]], unread = [];
-        function offered(fp, tab) {
+        async function offered(fp, tab) {
+            var strip = await B.waitFor(function () {
+                var b = qa("#page-pad .section-strip-button", frame.contentDocument);
+                return b.length === SECTIONS.length && b;
+            }, 15000, "the strip with its " + SECTIONS.length + " sections");
             var at = SECTIONS.findIndex(function (tabs) { return tabs.indexOf(tab) >= 0; });
-            var b = qa("#page-pad .section-strip-button", frame.contentDocument)[at];
-            return !!b && !b.hidden && (tab !== 17 || fp.OutputTabVisible !== false);
+            if (at < 0) throw new Error("no section holds the tab " + tab);
+            return !strip[at].hidden && (tab !== 17 || fp.OutputTabVisible !== false);
         }
         for (var ri = 0; ri < ROUTES.length; ri++) {
             var name = ROUTES[ri][0];
@@ -444,7 +449,7 @@
             if (ROUTES[ri].length > 2 && padId != null) {
                 await B.sleep(1500);
                 var fm = fw().padforge && fw().padforge.model, fp = fm && fm.byId(padId);
-                if (fp && !offered(fp, ROUTES[ri][2])) { unread.push(name); continue; }
+                if (fp && !await offered(fp, ROUTES[ri][2])) { unread.push(name); continue; }
                 if (fp) fm.set(fp, "SelectedConfigTab", ROUTES[ri][2]);
             }
             await B.sleep(3000);
