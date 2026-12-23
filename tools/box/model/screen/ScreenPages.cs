@@ -1,0 +1,628 @@
+// The pages of the box's own display, as data: what each page says, what can
+// be picked on it and what a press does. ScreenPainter.cs draws them, and
+// StreamClient.cs knows the facts. Nothing here knows a display, a controller
+// or a PC, so CoreCheck --display goes through all of it.
+//
+// Where PadForge's own Remote Play page says the same thing, the words are its
+// words (WebAssets/js/play_client.js and play.html). That page is English in
+// every language, and so are these.
+using System.Text.Json.Nodes;
+using PadForge.Common.Input.OnScreenKeyboard;
+using PadForge.Engine.RemotePlay.Link;
+
+namespace BoxModel;
+
+/// <summary>What lies behind a page.</summary>
+internal enum ScreenGround
+{
+    /// <summary>Nothing. The page has the display to itself.</summary>
+    Full,
+    /// <summary>The PC's last picture, darkened.</summary>
+    Veil,
+    /// <summary>The picture as it runs. The page is a card at its right edge,
+    /// so that one sees what a change does.</summary>
+    Beside,
+}
+
+internal enum ScreenRowKind { Action, Choice, Switch }
+
+/// <summary>A line of a page that can be picked.</summary>
+/// <param name="Id">What a press on it means. The pick is kept by it, since
+/// rows come and go.</param>
+internal sealed record ScreenRow(string Id, string Text, ScreenRowKind Kind = ScreenRowKind.Action)
+{
+    /// <summary>At the right: a state, or what a choice stands at.</summary>
+    internal string Value { get; init; } = "";
+    /// <summary>What a switch stands at.</summary>
+    internal bool On { get; init; }
+    /// <summary>A press does nothing yet.</summary>
+    internal bool Off { get; init; }
+    /// <summary>Whether Left and Right have somewhere to go.</summary>
+    internal bool Less { get; init; }
+    internal bool More { get; init; }
+}
+
+/// <summary>What a button does here, or two that are held together.</summary>
+internal readonly record struct ScreenHint(OskInput Button, OskInput With, string Text)
+{
+    internal ScreenHint(OskInput button, string text) : this(button, OskInput.None, text) { }
+}
+
+/// <summary>One page. Two are equal when they look the same.</summary>
+/// <param name="Id">Another one means that a press would do something
+/// else.</param>
+internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
+{
+    internal string Line { get; init; } = "";
+    /// <summary>The box waits for something. A ring turns.</summary>
+    internal bool Busy { get; init; }
+    internal IReadOnlyList<ScreenRow> Rows { get; init; } = [];
+    /// <summary>The row the controller stands on, by its Id.</summary>
+    internal string Picked { get; init; } = "";
+    /// <summary>The screen has the controllers, so the picked row is one that
+    /// a press would reach.</summary>
+    internal bool Live { get; init; }
+    /// <summary>Under the rows.</summary>
+    internal string Note { get; init; } = "";
+    /// <summary>The box's page in a browser, which is shown as a code for a
+    /// phone's camera too.</summary>
+    internal string Address { get; init; } = "";
+    internal IReadOnlyList<ScreenHint> Hints { get; init; } = [];
+    internal OskFamily Labels { get; init; }
+
+    public bool Equals(ScreenPage other)
+        => other is not null && Id == other.Id && Ground == other.Ground && Title == other.Title && Line == other.Line && Busy == other.Busy
+            && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Labels == other.Labels
+            && Rows.SequenceEqual(other.Rows) && Hints.SequenceEqual(other.Hints);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Title, Line, Picked, Rows.Count);
+}
+
+/// <summary>A linked PC.</summary>
+/// <param name="KnowsPlay">Its PadForge knows Remote Play. That is known while
+/// it is connected.</param>
+internal readonly record struct ScreenPc(string Fingerprint, string Name, bool Connected, bool KnowsPlay);
+
+/// <summary>A display of the PC that is watched, by Windows' name for
+/// it.</summary>
+internal readonly record struct ScreenMonitor(string Id, int Width, int Height);
+
+/// <summary>What was picked for a picture, in the PC's own words for it. The PC
+/// keeps it for this box, and its copy counts (RemotePlayData.cs).</summary>
+internal sealed record ScreenView
+{
+    internal string Quality { get; init; } = "balanced";
+    internal bool Sound { get; init; } = true;
+    /// <summary>Nothing is the PC's main display.</summary>
+    internal string Display { get; init; } = "";
+    /// <summary>The pointer's size, 1 to 5.</summary>
+    internal double Pointer { get; init; } = 1;
+}
+
+/// <summary>The picture that was asked for.</summary>
+internal sealed record ScreenPlay(string Fingerprint, string Name)
+{
+    internal LinkWatchState State { get; init; }
+    /// <summary>Why it is over, in the PC's word (RemotePlayEnd).</summary>
+    internal string Why { get; init; } = "";
+    /// <summary>When it was asked for, on the pages' clock in
+    /// milliseconds.</summary>
+    internal long AskedAt { get; init; }
+    /// <summary>When the card on the PC closes, or when the PC may be asked
+    /// again. 0 for no such time.</summary>
+    internal long Until { get; init; }
+    /// <summary>Windows shows something that no program may see.</summary>
+    internal bool Held { get; init; }
+    /// <summary>A picture has been on the display.</summary>
+    internal bool Shown { get; init; }
+    internal ScreenView View { get; init; } = new();
+    internal IReadOnlyList<ScreenMonitor> Monitors { get; init; } = [];
+}
+
+/// <summary>What the pages tell of.</summary>
+internal sealed record ScreenFacts
+{
+    internal IReadOnlyList<ScreenPc> Pcs { get; init; } = [];
+    /// <summary>The PC that was watched last.</summary>
+    internal string LastPc { get; init; } = "";
+    /// <summary>Remote Link is on.</summary>
+    internal bool LinkRuns { get; init; }
+    internal bool EngineRuns { get; init; }
+    /// <summary>The board has a decoder for the picture.</summary>
+    internal bool Decodes { get; init; }
+    internal int Controllers { get; init; }
+    internal string Address { get; init; } = "";
+    /// <summary>The screen has the controllers.</summary>
+    internal bool Holds { get; init; }
+    /// <summary>Somebody else could have them.</summary>
+    internal bool Others { get; init; }
+    internal OskFamily Labels { get; init; }
+    internal ScreenPlay Play { get; init; }
+}
+
+/// <summary>What a press on a page makes the program do.</summary>
+internal interface IScreenOrders
+{
+    /// <summary>Asks a PC for its screen.</summary>
+    void Watch(string fingerprint);
+    /// <summary>Ends the picture, or the question for one.</summary>
+    void Stop();
+    /// <summary>Another view of the PC's screen.</summary>
+    void View(ScreenView view);
+    /// <summary>The screen wants the controllers.</summary>
+    void Take();
+    /// <summary>The controllers go back to whoever plays with them.</summary>
+    void Give();
+}
+
+/// <summary>The words.</summary>
+internal static class ScreenWords
+{
+    /// <summary>Why a picture is over: the title, the line and the button, by
+    /// the PC's word for it.</summary>
+    internal static readonly IReadOnlyDictionary<string, (string Title, string Line, string Button)> Ends = new Dictionary<string, (string, string, string)>
+    {
+        ["refused"] = ("Not Allowed", "The answer on {pc} was Don" + Quote + "t Allow.", "Ask Again"),
+        ["noAnswer"] = ("No Answer", "Nobody answered the card on {pc}.", "Ask Again"),
+        ["blocked"] = ("Not Allowed", "{pc} does not show its screen to this device. Its Remote Play page can change that.", "Try Again"),
+        ["tooSoon"] = ("Not Yet", "{pc} said no a moment ago.", "Ask Again"),
+        ["unreachable"] = ("No Picture", "The picture does not get here from {pc}. Its firewall may hold it back, or this device is on another network.", "Try Again"),
+        ["noScreen"] = ("No Display", "{pc} has no display attached.", "Try Again"),
+        ["paused"] = ("Remote Play Is Paused", "It is back {when}.", "Try Again"),
+        ["full"] = ("Four Devices Are Watching", "{pc} shows its screen to four devices at most.", "Try Again"),
+        ["busy"] = ("Other Devices Are Asking", "Answer the cards on {pc} first.", "Ask Again"),
+        ["stopped"] = ("Stopped on the PC", "", "Play Again"),
+        ["lost"] = ("Connection Lost", "{pc} did not come back.", "Try Again"),
+        ["replaced"] = ("Playing on Another Page", "This device shows {pc} on another page.", "Play Here"),
+        ["off"] = ("Remote Play Is Off", "Turn it on in PadForge on {pc}.", "Try Again"),
+        ["failed"] = ("No Picture", "{pc} could not make the picture.", "Try Again"),
+    };
+
+    private const string Quote = "\x2019";
+
+    /// <summary>The words for an end. A later PadForge may have reasons this
+    /// one does not know.</summary>
+    internal static (string Title, string Line, string Button) End(string why)
+        => Ends.TryGetValue(why ?? "", out var end) ? end : Ends["failed"];
+
+    /// <summary>The stream's state in a word or two, for the menu.</summary>
+    internal static string InShort(LinkWatchState state, bool held) => state switch
+    {
+        LinkWatchState.Waiting => "Waiting for an answer",
+        LinkWatchState.Watching => held ? "Waiting for Windows" : "Playing",
+        _ => "Reconnecting",
+    };
+
+    internal static readonly (string Value, string Name)[] Qualities = [("fastest", "Least Delay"), ("balanced", "Balanced"), ("best", "Best Picture")];
+    internal static readonly double[] Pointers = [1, 1.5, 2, 3, 4, 5];
+
+    /// <summary>A PC's name in a sentence, which may begin with it.</summary>
+    internal static string Named(string text, string pc, string when = "")
+    {
+        text = text.Replace("{pc}", pc).Replace("{when}", when);
+        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+    }
+
+    /// <summary>Minutes and seconds.</summary>
+    internal static string Clock(long seconds) => $"{seconds / 60}:{seconds % 60:00}";
+
+    /// <summary>How long a pause lasts. PadForge's page says the time of day,
+    /// which would be wrong on a box whose time zone nobody has set.</summary>
+    internal static string When(long seconds)
+    {
+        if (seconds <= 0) return "later";
+        long minutes = (seconds + 59) / 60;
+        if (minutes == 1) return "in a minute";
+        if (minutes <= 90) return $"in {minutes} minutes";
+        return $"in {(minutes + 30) / 60} hours";
+    }
+
+    internal static string Display(ScreenMonitor m)
+    {
+        int digit = m.Id.AsSpan().IndexOfAnyInRange('0', '9');
+        return $"Display {(digit < 0 ? "" : m.Id[digit..])} ({m.Width} x {m.Height})";
+    }
+}
+
+/// <summary>What was picked for the picture of one PC, until that PC says that
+/// it has it. A pick that was made while no line could carry it, or that went
+/// out just before the line died, is said once more
+/// (play_client.js, pick and hear).</summary>
+internal sealed class ScreenPicks
+{
+    private readonly Dictionary<string, JsonNode> _open = new();
+
+    internal ScreenView View { get; private set; } = new();
+
+    /// <summary>Takes a pick. The result is what the PC has to hear, or null
+    /// when nothing changed.</summary>
+    internal JsonObject Pick(ScreenView to)
+    {
+        var (before, after) = (Json(View), Json(to));
+        var change = new JsonObject();
+        foreach (var (name, value) in after)
+        {
+            if (JsonNode.DeepEquals(value, before[name])) continue;
+            change[name] = value.DeepClone();
+            _open[name] = value.DeepClone();
+        }
+        View = to;
+        return change.Count == 0 ? null : change;
+    }
+
+    /// <summary>The PC says what it has. The result is what it has to hear once
+    /// more, or null.</summary>
+    internal JsonObject Hear(JsonObject view)
+    {
+        Take(view);
+        var again = new JsonObject();
+        foreach (var (name, value) in _open.ToArray())
+        {
+            if (view != null && JsonNode.DeepEquals(view[name], value)) _open.Remove(name);
+            else again[name] = value.DeepClone();
+        }
+        if (again.Count == 0) return null;
+        Take(again);
+        return again;
+    }
+
+    /// <summary>The picture is over. When its line was up to the end, the PC has
+    /// every pick, or somebody else's is newer.</summary>
+    internal void Over(bool lost)
+    {
+        if (!lost) _open.Clear();
+    }
+
+    /// <summary>The whole of it, for a PC that has nothing of this box
+    /// yet.</summary>
+    internal JsonObject Whole() => Json(View);
+
+    private static JsonObject Json(ScreenView v) => new()
+    {
+        ["quality"] = v.Quality,
+        ["sound"] = v.Sound,
+        ["display"] = v.Display,
+        ["pointer"] = v.Pointer,
+    };
+
+    /// <summary>The bytes come from another PC, so only what is of its kind
+    /// counts.</summary>
+    private void Take(JsonObject from)
+    {
+        if (from == null) return;
+        View = new ScreenView
+        {
+            Quality = Text(from["quality"], View.Quality),
+            Display = Text(from["display"], View.Display),
+            Sound = from["sound"] is JsonValue s && s.TryGetValue(out bool sound) ? sound : View.Sound,
+            Pointer = from["pointer"] is JsonValue p && p.TryGetValue(out double pointer) && pointer is >= 1 and <= 5 ? pointer : View.Pointer,
+        };
+    }
+
+    private static string Text(JsonNode node, string before) => node is JsonValue v && v.TryGetValue(out string text) ? text : before;
+}
+
+/// <summary>Which page is up, where the pick stands and what a press does. One
+/// thread calls it.</summary>
+internal sealed class ScreenFlow(IScreenOrders orders)
+{
+    /// <summary>A page that comes up by itself takes no press for so long. It
+    /// was meant for the page before (PadForge's question cards do the same,
+    /// RequestCard.Quiet).</summary>
+    internal const int QuietMs = 500;
+    /// <summary>A state that is over sooner is not shown.</summary>
+    internal const int FlashMs = 120;
+    /// <summary>The page says so when the PC takes longer to answer.</summary>
+    internal const int SlowMs = 5000;
+
+    private readonly Dictionary<string, string> _picks = new();
+    private string _page = "";
+    private long _pageSince;
+    private long _asked = -1, _comingSince;
+    private LinkWatchState _seen, _coming;
+
+    /// <summary>The menu is open over the picture.</summary>
+    internal bool Menu { get; private set; }
+
+    /// <summary>The page to show, or null while the picture has the display to
+    /// itself. Called at least every tenth of a second while a page that waits
+    /// is up.</summary>
+    internal ScreenPage Page(ScreenFacts f, long now)
+    {
+        if (f.Play is not { Shown: true }) Menu = false;
+        var page = f.Play is { } play ? Playing(f, play, now) : Start(f);
+        if (page?.Id != _page) (_page, _pageSince) = (page?.Id, now);
+        if (page == null) return null;
+        return page with { Picked = Picked(page), Live = f.Holds, Labels = f.Labels };
+    }
+
+    /// <summary>A press, while the screen has the controllers.</summary>
+    internal void Press(PadKey key, ScreenFacts f, long now)
+    {
+        if (Page(f, now) is not { } page) return;
+        if (key is PadKey.Up or PadKey.Down)
+        {
+            int at = page.Rows.Select(r => r.Id).ToList().IndexOf(page.Picked) + (key == PadKey.Up ? -1 : 1);
+            if (at >= 0 && at < page.Rows.Count) _picks[page.Id] = page.Rows[at].Id;
+            return;
+        }
+        if (now - _pageSince < QuietMs && !Menu) return;
+        var row = page.Rows.FirstOrDefault(r => r.Id == page.Picked);
+        if (Menu) PressInMenu(key, row, f.Play);
+        else if (f.Play is not { } play)
+        {
+            if (key == PadKey.Accept && row is { Off: false }) orders.Watch(row.Id);
+            else if (key is PadKey.Back or PadKey.Both && f.Others) orders.Give();
+        }
+        else if (page.Rows.Count == 0) { }
+        else if (key == PadKey.Back || key == PadKey.Accept && row?.Id is Cancel or BackId) orders.Stop();
+        else if (key == PadKey.Accept && row is { Off: false }) orders.Watch(play.Fingerprint);
+    }
+
+    /// <summary>View and Menu were held while others had the controllers. Over
+    /// a picture that opens the menu.</summary>
+    internal void Called(ScreenFacts f)
+    {
+        if (f.Play is { Shown: true, State: not LinkWatchState.Ended }) Menu = true;
+        else orders.Take();
+    }
+
+    private string Picked(ScreenPage page)
+    {
+        if (page.Rows.Count == 0) return "";
+        if (_picks.TryGetValue(page.Id, out var id) && page.Rows.Any(r => r.Id == id)) return id;
+        return page.Picked is { Length: > 0 } first ? first : page.Rows[0].Id;
+    }
+
+    // The first page.
+
+    private static ScreenPage Start(ScreenFacts f)
+    {
+        var page = new ScreenPage("start", ScreenGround.Full, "PadForge") { Address = f.Address, Note = Controllers(f.Controllers) };
+        // What keeps everything else from working comes first.
+        if (!f.EngineRuns) return page with { Line = "The engine is stopped, so no controller works. Start it on the page below.", Note = "" };
+        var hints = new List<ScreenHint>();
+        if (!f.Decodes) page = page with { Line = "This device has no H.264 decoder, so it cannot show the screen of a PC." };
+        else if (!f.LinkRuns) page = page with { Line = "Remote Link is off, so no PC can be reached. Turn it on on the page below, under Extras." };
+        else if (f.Pcs.Count == 0) page = page with { Line = "No paired PCs. Pair one on the page below, under Extras, and its screen can be played here." };
+        else
+        {
+            page = page with
+            {
+                Line = "Play a paired PC on this display.",
+                Rows = f.Pcs.Select(pc => new ScreenRow(pc.Fingerprint, pc.Name) { Value = !pc.Connected ? "Offline" : pc.KnowsPlay ? "Connected" : "Needs PadForge 7" }).ToArray(),
+                // The PC that was watched last, or the first one that is there.
+                Picked = f.Pcs.Any(pc => pc.Fingerprint == f.LastPc) ? f.LastPc : f.Pcs.FirstOrDefault(pc => pc.Connected).Fingerprint ?? "",
+            };
+            hints.Add(new(OskInput.South, "Play"));
+        }
+        if (f.Others) hints.Add(new(OskInput.East, "Give the controllers back"));
+        return page with { Hints = f.Holds ? hints : TakeThem };
+    }
+
+    private static readonly ScreenHint[] TakeThem = [new(OskInput.View, OskInput.Menu, "Hold both for a second to use the controllers here")];
+
+    private static string Controllers(int count) => count switch
+    {
+        0 => "No controller connected. Connect one with a cable or over Bluetooth.",
+        1 => "1 controller connected",
+        _ => $"{count} controllers connected",
+    };
+
+    // A picture that was asked for.
+
+    private const string Cancel = "cancel", Again = "again", BackId = "back";
+
+    private ScreenPage Playing(ScreenFacts f, ScreenPlay play, long now)
+    {
+        var state = Seen(play, now);
+        if (state == LinkWatchState.Ended)
+        {
+            Menu = false;
+            return Over(f, play, now);
+        }
+        if (Menu) return InMenu(f, play, state);
+
+        string pc = play.Name;
+        if (play.Shown && state != LinkWatchState.Waiting)
+        {
+            // The PC has the controllers, and its picture comes back by itself.
+            if (state == LinkWatchState.Watching && !play.Held) return null;
+            return new ScreenPage("away", ScreenGround.Veil, state == LinkWatchState.Watching ? HeldTitle : "Reconnecting")
+            {
+                Busy = true,
+                Line = ScreenWords.Named(state == LinkWatchState.Watching ? HeldLine : "The connection to {pc} dropped.", pc),
+                Hints = [new(OskInput.View, OskInput.Menu, "Hold both for a second for the menu")],
+            };
+        }
+
+        long left = Left(play, now);
+        var (title, line) = state switch
+        {
+            LinkWatchState.Waiting => ("Allow It on " + pc, "A card on the PC asks whether to show its screen here. It waits " + ScreenWords.Clock(left) + "."),
+            LinkWatchState.Starting or LinkWatchState.Watching => play.Held ? (HeldTitle, HeldLine) : ("Starting the Picture", ""),
+            LinkWatchState.Searching => ("Connecting", "Looking for a direct connection to {pc}."),
+            LinkWatchState.NoPath => ("No Direct Connection", "{pc} can be reached through a relay alone, and that is too slow for a picture. This device keeps looking for another way."),
+            LinkWatchState.Unsupported => ("PadForge 7 Is Needed", "{pc} has an older PadForge, which cannot show its screen. Update it there."),
+            LinkWatchState.Interrupted => ("Reconnecting", "The connection to {pc} dropped."),
+            _ => now - play.AskedAt < SlowMs ? ("Connecting", "") : ("No Answer Yet", "{pc} does not answer. This device keeps trying."),
+        };
+        return new ScreenPage("asking", play.Shown ? ScreenGround.Veil : ScreenGround.Full, title)
+        {
+            Busy = state != LinkWatchState.Unsupported,
+            Line = ScreenWords.Named(line, pc),
+            Rows = [new(Cancel, "Cancel")],
+            Hints = f.Holds ? [new(OskInput.East, "Cancel")] : TakeThem,
+        };
+    }
+
+    private const string HeldTitle = "Waiting for Windows";
+    private const string HeldLine = "{pc} shows a security prompt or its lock screen, and Windows keeps those private. The picture comes back afterward.";
+
+    private ScreenPage Over(ScreenFacts f, ScreenPlay play, long now)
+    {
+        var (title, line, button) = ScreenWords.End(play.Why);
+        long left = Left(play, now), wait = play.Why == "paused" ? 0 : left;
+        return new ScreenPage("over " + play.Why, play.Shown ? ScreenGround.Veil : ScreenGround.Full, title)
+        {
+            Line = ScreenWords.Named(line, play.Name, ScreenWords.When(left)),
+            Rows = [new(Again, wait > 0 ? button + " in " + ScreenWords.Clock(wait) : button) { Off = wait > 0 }, new(BackId, "Back")],
+            Hints = f.Holds ? [new(OskInput.South, "Select"), new(OskInput.East, "Back")] : TakeThem,
+        };
+    }
+
+    private static long Left(ScreenPlay play, long now) => play.Until <= now ? 0 : (play.Until - now + 999) / 1000;
+
+    /// <summary>The state to show. Each request begins a new talk, so between
+    /// the user's yes and the picture the state is Asking once more, for six
+    /// milliseconds.</summary>
+    private LinkWatchState Seen(ScreenPlay play, long now)
+    {
+        if (play.AskedAt != _asked) (_asked, _seen, _coming) = (play.AskedAt, play.State, play.State);
+        if (play.State != _coming) (_coming, _comingSince) = (play.State, now);
+        bool passes = _coming is LinkWatchState.Unlinked or LinkWatchState.Searching or LinkWatchState.Asking or LinkWatchState.Starting;
+        if (!passes || now - _comingSince >= FlashMs) _seen = _coming;
+        return _seen;
+    }
+
+    // The menu over the picture.
+
+    private const string Go = "go", Quality = "quality", Display = "display", Sound = "sound", Pointer = "pointer", StopId = "stop";
+
+    private static ScreenPage InMenu(ScreenFacts f, ScreenPlay play, LinkWatchState state)
+    {
+        var view = play.View;
+        var rows = new List<ScreenRow> { new(Go, "Keep Playing"), Choice(Quality, "Quality", ScreenWords.Qualities, view.Quality) };
+        if (play.Monitors.Count > 1) rows.Add(Choice(Display, "Display", Displays(play), view.Display));
+        rows.Add(new(Sound, "Sound", ScreenRowKind.Switch) { On = view.Sound, Less = view.Sound, More = !view.Sound });
+        rows.Add(Choice(Pointer, "Pointer Size", Pointers(view), view.Pointer));
+        rows.Add(new(StopId, "Stop"));
+        return new ScreenPage("menu", ScreenGround.Beside, play.Name)
+        {
+            Line = ScreenWords.InShort(state, play.Held),
+            Rows = rows,
+            Hints = f.Holds ? [new(OskInput.South, "Select"), new(OskInput.East, "Close")] : TakeThem,
+        };
+    }
+
+    private void PressInMenu(PadKey key, ScreenRow row, ScreenPlay play)
+    {
+        if (key is PadKey.Back or PadKey.Both || key == PadKey.Accept && row?.Id == Go)
+        {
+            Close();
+            return;
+        }
+        // Accept goes on to the next choice and begins again after the last.
+        int by = key == PadKey.Left ? -1 : key == PadKey.Right ? 1 : 0;
+        var view = play.View;
+        switch (row?.Id)
+        {
+            case StopId when key == PadKey.Accept:
+                Close();
+                orders.Stop();
+                break;
+            case Quality:
+                Say(view, view with { Quality = Next(ScreenWords.Qualities, view.Quality, by) });
+                break;
+            case Display:
+                Say(view, view with { Display = Next(Displays(play), view.Display, by) });
+                break;
+            case Pointer:
+                Say(view, view with { Pointer = Next(Pointers(view), view.Pointer, by) });
+                break;
+            case Sound:
+                Say(view, view with { Sound = by == 0 ? !view.Sound : by > 0 });
+                break;
+        }
+    }
+
+    /// <summary>The menu begins at its first row each time.</summary>
+    private void Close()
+    {
+        Menu = false;
+        _picks.Remove("menu");
+    }
+
+    private void Say(ScreenView before, ScreenView after)
+    {
+        if (after != before) orders.View(after);
+    }
+
+    private static (string, string)[] Displays(ScreenPlay play)
+        => [("", "Primary Display"), .. play.Monitors.Select(m => (m.Id, ScreenWords.Display(m)))];
+
+    /// <summary>The sizes to pick from, and the one a phone's slider left the PC
+    /// with.</summary>
+    private static (double, string)[] Pointers(ScreenView view)
+        => ScreenWords.Pointers.Append(view.Pointer).Distinct().Order().Select(size => (size, size.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "\xD7")).ToArray();
+
+    private static ScreenRow Choice<T>(string id, string text, (T Value, string Name)[] all, T picked)
+    {
+        int at = At(all, picked);
+        return new(id, text, ScreenRowKind.Choice) { Value = all[at].Name, Less = at > 0, More = at < all.Length - 1 };
+    }
+
+    /// <summary>Where the pick stands. One that is not among them shows as the
+    /// first, as on PadForge's page.</summary>
+    private static int At<T>((T Value, string Name)[] all, T picked)
+        => Math.Max(0, Array.FindIndex(all, a => EqualityComparer<T>.Default.Equals(a.Value, picked)));
+
+    private static T Next<T>((T Value, string Name)[] all, T picked, int by)
+    {
+        int at = At(all, picked);
+        return all[by == 0 ? (at + 1) % all.Length : Math.Clamp(at + by, 0, all.Length - 1)].Value;
+    }
+}
+
+/// <summary>When the display goes black, and what lights it. A page that stands
+/// for hours burns into some displays, and the box runs all day.</summary>
+internal sealed class ScreenLight
+{
+    /// <summary>So long without a press the display stays lit while the screen
+    /// has the controllers, and while others have them.</summary>
+    internal const int HeldMs = 10 * 60_000, OthersMs = 60_000;
+    /// <summary>While others have the controllers, somebody plays with them on
+    /// a PC. A press lights the display only after so long without
+    /// one.</summary>
+    internal const int RestMs = 60_000;
+
+    private long _pressed, _lit;
+    private bool _dark;
+
+    internal ScreenLight(long now) => (_pressed, _lit) = (now, now);
+
+    internal bool Lit => !_dark;
+
+    /// <summary>Looks at the time. The result is whether the display is
+    /// lit.</summary>
+    /// <param name="plays">A PC's picture is on it, or a page over one.</param>
+    internal bool Look(bool holds, bool plays, long now)
+    {
+        if (plays) _lit = now;
+        else if (now - _lit >= (holds ? HeldMs : OthersMs)) _dark = true;
+        return Lit;
+    }
+
+    /// <summary>Somebody pressed something. True when that only lit the
+    /// display, so the press is not for the page.</summary>
+    /// <param name="both">View and Menu, which are held to call the
+    /// screen.</param>
+    /// <param name="others">Somebody else has the controllers.</param>
+    internal bool Press(bool both, bool others, long now)
+    {
+        bool rested = now - _pressed >= RestMs;
+        _pressed = now;
+        if (!_dark)
+        {
+            // A player's presses are no sign that somebody looks at this page.
+            if (!others || both) _lit = now;
+            return false;
+        }
+        if (others && !both && !rested) return false;
+        Light(now);
+        return true;
+    }
+
+    /// <summary>A display was plugged in, or a stream began or ended.</summary>
+    internal void Light(long now) => (_dark, _lit) = (false, now);
+}

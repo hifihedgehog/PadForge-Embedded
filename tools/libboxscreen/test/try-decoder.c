@@ -24,9 +24,9 @@ static uint64_t sum(const BoxPicture *p, const uint8_t *from, uint8_t *row, FILE
         read_row(p, from, y, row);
         for (uint32_t x = 0; x < p->width; x++)
             if (row[x] < 16) row[x] = 0;
-        for (uint32_t x = 0; x + 8 <= p->width; x += 8) {
-            uint64_t w;
-            memcpy(&w, row + x, 8);
+        for (uint32_t x = 0; x < p->width; x += 8) {
+            uint64_t w = 0;
+            memcpy(&w, row + x, p->width - x < 8 ? p->width - x : 8);
             h = (h ^ w) * 1099511628211ull;
         }
         if (keep) fwrite(row, 1, p->width, keep);
