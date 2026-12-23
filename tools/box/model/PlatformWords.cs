@@ -400,6 +400,9 @@ internal static class PlatformWords
             "Nintendo controller type to send them.",
         ["Box_KeysHeld_NoRoom"] = "The virtual controllers leave no room for keys, text and mouse input. Pick another preset or turn a " +
             "virtual controller off to send them.",
+        // The line under New Code in Settings' Access Code card, which only the
+        // box has (PageServer.cs, NewCode).
+        ["Box_NewCode_Hint"] = "A new code signs every other browser out.",
         ["Box_KeyboardLayout"] = "Keyboard Layout",
         ["Box_KeyboardLayout_Desc"] = "Choose the layout the connected computer uses, so that mapped keys " +
             "and macro text come out right.",

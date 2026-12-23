@@ -32,6 +32,13 @@
     // leaves the address bar. The hash stays.
     if (/[?&]code=/.test(location.search)) history.replaceState(null, "", "/" + location.hash);
 
+    // The page's own name for itself, made as it loads. Its socket's address
+    // carries it, and so does its request for a new access code, which
+    // closes every socket but this page's (model/PageServer.cs, NewCode).
+    Shell.ownName = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (b) {
+        return (b + 256).toString(16).slice(1);
+    }).join("");
+
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key). Where a word names the app, PadForge stands in for PadForge.
     var W = Shell.words = BoxWords({
@@ -385,7 +392,7 @@
 
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
-        var ws = new WebSocket(proto + "//" + location.host + "/ws");
+        var ws = new WebSocket(proto + "//" + location.host + "/ws?page=" + Shell.ownName);
         ws.onopen = function () {
             if (toModel) Model.connect(function (msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); });
             setLink(true);
