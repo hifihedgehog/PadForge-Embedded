@@ -998,7 +998,7 @@ namespace BoxModel
 
         /// <summary>A picture's pixels as Skia's image, made once for each
         /// picture a render draws.</summary>
-        static SKImage ImageOf(ImageSource source, Dictionary<ImageSource, SKImage> images)
+        internal static SKImage ImageOf(ImageSource source, Dictionary<ImageSource, SKImage> images)
         {
             if (source is not BitmapSource bitmap) return null;
             if (images.TryGetValue(bitmap, out var known)) return known;

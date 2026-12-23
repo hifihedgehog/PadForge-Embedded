@@ -196,7 +196,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (page?.Id != _page?.Id) _pads.Settle();
         _page = page;
         Draw(page, now);
-        int wait = Math.Min(_holds ? HoldMs : GlanceMs, _light.Lit ? _painter.Rests(now) : int.MaxValue);
+        int wait = Math.Min(_holds ? HoldMs : GlanceMs, _painter.Rests(now));
         return page is { Busy: true } ? Math.Min(wait, ScreenPainter.UntilNextStep(MenuClock.NowMs)) : wait;
     }
 
@@ -269,8 +269,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
     void Draw(ScreenPage page, long now)
     {
-        // A black display shows no layer either.
-        var (changed, shown) = _light.Lit ? _painter.Paint(page, _play != null && _hasShown ? _screen.Picture : default, now) : default;
+        var (changed, shown) = _painter.Paint(page, _play != null && _hasShown ? _screen.Picture : default, now, black: !_light.Lit);
         if (changed.Empty && shown == _shown && !_owed) return;
         _shown = shown;
         _owed = !_screen.Draw(_on, _painter.Pixels, _painter.Stride, changed, shown);

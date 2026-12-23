@@ -21,7 +21,10 @@
 // takes the size, the lines and the width it takes on Windows. The glyphs
 // differ in shape, Selawik has no kerning to match Segoe UI's, and it holds
 // Latin alone (352 glyphs), so other scripts draw in Debian's fonts, where
-// Windows falls back to its own (BoxTextFallback.cs). Aurebesh draws in
+// Windows falls back to its own (BoxTextFallback.cs). An emoji a user picked
+// as an icon (TextFaces.Emoji) draws in Noto Emoji, whose outlines take the
+// text's color as WPF's do, on Selawik's line, whose measures are Segoe UI
+// Emoji's (fonts/NotoEmoji-Regular.ttf, version 3.006). Aurebesh draws in
 // PadForge's own Aurebesh.ttf (fonts/Aurebesh.ttf). A character a face lacks
 // falls to the family's next face, as WPF falls through a family list, and
 // then to those fonts. Aurebesh has no bold face, so WPF simulates one: each
@@ -179,7 +182,7 @@ namespace BoxModel
 
         static readonly object Gate = new();
         static bool _loaded, _warned;
-        static Face _selawik, _selawikRegular, _aurebesh, _aurebeshBold;
+        static Face _selawik, _selawikRegular, _aurebesh, _aurebeshBold, _emoji;
 
         /// <summary>The fonts the box ships, beside the program.</summary>
         internal static string Folder => Path.Combine(AppContext.BaseDirectory, "fonts");
@@ -195,6 +198,7 @@ namespace BoxModel
                 _selawikRegular = Load("selawk.ttf") ?? _selawik;
                 _aurebesh = Load("Aurebesh.ttf");
                 _aurebeshBold = _aurebesh?.Bold();
+                _emoji = Load("NotoEmoji-Regular.ttf");
                 if (_selawik == null && !_warned)
                 {
                     _warned = true;
@@ -260,6 +264,7 @@ namespace BoxModel
                 else if (name.StartsWith("Segoe UI", StringComparison.OrdinalIgnoreCase)) face = _selawik;
                 else if (name.Equals("Selawik", StringComparison.OrdinalIgnoreCase)) face = bold ? _selawik : _selawikRegular;
                 if (face != null && !faces.Contains(face)) faces.Add(face);
+                if (name.Equals("Segoe UI Emoji", StringComparison.OrdinalIgnoreCase) && _emoji != null) faces.Add(_emoji);
             }
             if (faces.Count == 0) faces.Add(_selawik);
             return faces;

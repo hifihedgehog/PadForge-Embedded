@@ -113,6 +113,10 @@ DEFAULT = [
     # E8EF, E715, E80F and E734. The rest of its glyphs are above.
     "SpeakerMute24", "Speaker124", "Play24", "Stop24", "Previous24", "Next24",
     "Calculator24", "Mail24", "Home24", "Star24",
+    # The profile overlay on the box's own display: E8F1, E895 and E73E
+    # (ProfileSwitchOverlay.xaml.cs), which model/screen/OverlayLayers.cs
+    # draws with these outlines.
+    "Library24", "ArrowSync24", "Checkmark24",
 ]
 
 
