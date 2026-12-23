@@ -11,7 +11,9 @@
 # attach_store: port, descriptor, device ID and speed) and answers the USB/IP
 # messages on the other (Documentation/usb/usbip_protocol.rst, USBIP_CMD_SUBMIT
 # and USBIP_CMD_UNLINK). Sound sent to the speaker is counted and dropped, and
-# the microphone gives silence. Each isochronous transfer is answered once its
+# the microphone gives silence. A program can keep the speaker running and send
+# it silence, so a sound is told by samples other than zero: "sound begins",
+# and "sound ends" once 200 ms of silence followed it. Each isochronous transfer is answered once its
 # time has passed, a packet a millisecond.
 #
 # Usage: usb-sound-card.py SECONDS (as root, with vhci_hcd loaded). It prints
@@ -91,6 +93,7 @@ class Card:
         self.waiting = collections.deque()
         self.free_at = {0x01: 0.0, 0x82: 0.0}
         self.played = 0
+        self.loud = None  # when the last sample other than zero came, while a sound lasts
 
     def control(self, setup, data):
         """The answer to a control request, or None to stall it."""
@@ -171,6 +174,10 @@ class Card:
             return
         packets = [PACKET.unpack(self.read(16)) for _ in range(count)] if 0 < count < 1024 else []
         address = endpoint | (0x80 if into else 0)
+        if address == 0x01 and any(data):
+            if self.loud is None:
+                say("sound begins")
+            self.loud = time.monotonic()
         due = max(self.free_at[address], time.monotonic()) + len(packets) / 1000
         self.free_at[address] = due
         self.waiting.append((due, seq, into, frame, packets))
@@ -190,6 +197,9 @@ class Card:
         while time.monotonic() < end:
             now = time.monotonic()
             self.complete(now)
+            if self.loud is not None and now - self.loud > 0.2:
+                self.loud = None
+                say("sound ends")
             wait = min([w[0] for w in self.waiting] + [now + 0.5, end]) - now
             self.sock.settimeout(max(0.0005, wait))
             try:
