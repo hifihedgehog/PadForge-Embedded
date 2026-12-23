@@ -6,16 +6,21 @@
 // What each window says and in which order, that a flyout ends by itself with a
 // display and without one, that a slide's end hides nothing that came after it,
 // what a menu draws and what a new pick draws anew, that nobody builds a menu
-// for a dark display, and that every glyph has a stand-in. With a folder's name
-// it writes pictures there, to be looked at.
+// for a dark display, that a battery's notices take their turn, and that every
+// glyph has a stand-in. With a folder's name it writes pictures there, to be
+// looked at.
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using BoxModel;
 using PadForge.Common;
 using PadForge.Common.Input;
 using PadForge.Engine;
 using PadForge.Engine.Menus;
 using PadForge.Services;
+using PadForge.ViewModels;
 using PadForge.Views;
 using SkiaSharp;
 using System.Windows.Threading;
@@ -74,6 +79,7 @@ static class OverCheck
         ADevice();
         ALayer();
         AClose();
+        ABattery();
         AMenu();
         TheGlyphs();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
@@ -217,6 +223,61 @@ static class OverCheck
         Is("and the end of its slide leaves the next one alone", Text(Overlays.Switch.Look(null, Now)), "Virtual Controllers Enabled");
         young.StopTimers();
         young.Close();
+    }
+
+    /// <summary>A battery's notices, by the calls PadForge makes for its tray
+    /// balloon: the settings page's test, then a full one while that is
+    /// up.</summary>
+    static void ABattery()
+    {
+        // The input service asks Windows for its displays as it is made.
+        if (!NativeLibrary.TryLoad("libwinshim.so", out var windows))
+        {
+            Console.WriteLine("note a battery's notices are not checked: libwinshim.so is not in LD_LIBRARY_PATH");
+            return;
+        }
+        AssemblyLoadContext.Default.ResolvingUnmanagedDll += (_, name) => name.EndsWith(".dll") ? windows : IntPtr.Zero;
+        using var display = new Watch(Overlays.Switch);
+        var main = new MainViewModel();
+        main.Dashboard.OverlayDurationSeconds = 1;
+        var input = new InputService(main);
+        var services = (PadForge.MainWindowServices)RuntimeHelpers.GetUninitializedObject(typeof(PadForge.MainWindowServices));
+        services._inputService = input;
+        var window = new PadForge.MainWindow { Services = services };
+        System.Windows.Application.Current.MainWindow = window;
+        var words = PadForge.Resources.Strings.Strings.Instance;
+        string low = string.Format(words.Battery_LowText_Format, words.Battery_UnnamedController, main.Settings.BatteryNotifyThreshold);
+        var inks = new List<string>();
+        var stayed = new List<long>();
+        string was = null;
+        long since = 0;
+        void Look()
+        {
+            display.Turn();
+            var face = Overlays.Switch.Look(null, Now)?.Face;
+            if (face?.Text == was) return;
+            if (was != null) stayed.Add(Now - since);
+            if (face != null) inks.Add($"{(int)face.Icon.Glyph[0]:X} {face.Icon.Ink}");
+            (was, since) = (face?.Text, Now);
+        }
+        input.TestBatteryNotification();
+        input.TestBatteryNotification();
+        window.ShowTrayBalloon(words.Battery_FullTitle, string.Format(words.Battery_FullText_Format, "DualSense"));
+        Until(() => display.Seen.Count == 2 && was == null, 9000, Look);
+        Is("a low battery shows once, and a full one after it", string.Join(", ", display.Seen), low + ", DualSense: fully charged");
+        Is("the low one with the amber sign, the full one with the check", string.Join(", ", inks), "E7BA #ffffb900, E73E #ff37c852");
+        Is("the low one stays twice as long", stayed.Count == 2 && Math.Abs(stayed[0] - 2250) < 400 && Math.Abs(stayed[1] - 1250) < 400, string.Join(", ", stayed));
+        // One that comes while something else has the flyout waits for it.
+        window.ShowTrayBalloon(words.Battery_LowTitle, "one");
+        Until(() => was == "one", 2000, Look);
+        window.ShowTrayBalloon(words.Battery_LowTitle, "two");
+        Run(700, Look);
+        Is("another waits until the flyout is free", was, "one");
+        Is("and shows then", Until(() => was == "two", 4000, Look));
+        System.Windows.Application.Current.MainWindow = null;
+        input.Dispose();
+        Run(20, Look);
+        Is("it leaves with the service", was, null);
     }
 
     // ----- the menu -----------------------------------------------------------

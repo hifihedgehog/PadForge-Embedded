@@ -134,6 +134,11 @@ internal static class PlatformWords
         ["Dashboard_GameTelemetryForwardPort_Tooltip"] = "Copies every packet to this port on the PC that sends it, so another program such as SimHub keeps " +
             "receiving it. 0 forwards nothing.",
         ["Extras_StatusHint_MotionServer"] = "In an emulator, add a motion source at 127.0.0.1 and this port.",
+        // The box draws the overlays on its own display, where PadForge draws
+        // them on the desktop or through RivaTuner Statistics Server.
+        ["Extras_Overlays_OutputNote"] = "The overlays show on the display connected to this device, over PadForge\u2019s pages and over " +
+            "a PC\u2019s picture. RivaTuner Statistics Server draws inside a game on a PC, so it is not an output here.",
+        ["Box_Overlays_NoDisplay"] = "PadForge is not on a display now, so no overlay shows.",
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
         // The Magnifier enlarges a PC's picture on the box's own display. The
         // box is not told where the PC's pointer stands.

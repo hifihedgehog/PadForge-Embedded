@@ -192,9 +192,8 @@
     // nothing to turn on (x.of, extras.js) shows while it can be used, and is
     // never among those that are off.
     //
-    // The tiles of the two extras the box's Extras page leaves out are left
-    // out here too, for the reasons extras.js gives at EXTRAS: Game Mods
-    // (1498-1503) and the Overlays (1504-1508).
+    // The tile of Game Mods (1498-1503), which the box's Extras page leaves
+    // out, is left out here too, for the reason extras.js gives at EXTRAS.
     function extrasOf(engine) {
         var catalog = S.extrasOffered ? S.extrasOffered() : [];
         function boundTo(x) { return x.of ? x.of() : engine; }

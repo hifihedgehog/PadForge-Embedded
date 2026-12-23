@@ -316,13 +316,12 @@
     // and pages/extras-magnifier.js). Automation shows only where the box
     // offers outside programs (S.outsidePrograms).
     //
-    // Of the On Screen group (473-515), the Touchpad Overlay (482-488 and
-    // 2009-2088), the Touch Controller (489-495 and 2092-2423), the Screen
-    // Overlay, the Crosshair and the Magnifier show on the box's own display,
-    // over a PC's picture. The pages of the first two are in
-    // pages/extras-touch.js and those of the next two in
-    // pages/extras-onscreen.js. The Overlays (476-481 and 1771-2007) draw over
-    // the game on the PC's screen, and the box runs no game.
+    // The On Screen group (473-515) shows on the box's own display, over a
+    // PC's picture. The page of the Overlays (476-481 and 1771-2007) is in
+    // pages/extras-overlays.js, those of the Touchpad Overlay (482-488 and
+    // 2009-2088) and the Touch Controller (489-495 and 2092-2423) are in
+    // pages/extras-touch.js, and those of the Screen Overlay and the
+    // Crosshair are in pages/extras-onscreen.js.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
@@ -532,8 +531,7 @@
         // splits it (SettingsViewModel.cs 2363-2371). The number and the
         // total are the catalog's, in place of PadForge's fifteen, as Home
         // counts (home.js, extrasOf), since the box leaves some out. A left
-        // out extra whose switch is on, as the Overlays' is by default,
-        // counts on neither page.
+        // out extra whose switch is on counts on neither page.
         var offered = S.extrasOffered(), switched = offered.filter(function (x) { return !x.of; });
         function counted() {
             var on = String(switched.filter(function (x) { return m.vm[x.on] === true; }).length);
@@ -3333,10 +3331,11 @@
     // The parts an extra's page shares, for the pages drawn in files of their
     // own (pages/extras-automation.js, pages/extras-plugins.js,
     // pages/extras-magnifier.js, pages/extras-remoteplay.js,
-    // pages/extras-onscreen.js and pages/extras-touch.js).
+    // pages/extras-onscreen.js, pages/extras-touch.js and
+    // pages/extras-overlays.js).
     S.extrasParts = {
         crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset, open: open, badge: badge,
-        linkNote: linkNote
+        linkNote: linkNote, checkBox: checkBox
     };
 
     S.page("extras", {

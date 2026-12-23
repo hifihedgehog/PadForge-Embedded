@@ -650,6 +650,17 @@
 .macros-section .menus-cell-none { flex: none; margin-inline-end: 10px; color: var(--TextFillColorTertiaryBrush); }
 /* Choose Icon (16979-16982): a button of WPF-UI's, centered down the line. */
 .macros-section .menus-cell-choose { flex: none; align-self: center; }
+/* Icon Size (16985-17003): the slider 160 wide and its percent 42 wide,
+   at its end, 13 in tabular figures in the secondary text. */
+.macros-section .ui-slider.menus-icon-scale { flex: none; width: 160px; }
+.macros-section .menus-icon-percent {
+    flex: none;
+    width: 42px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+}
 
 /* Add Cell at the start of its line and the reset of the count at its
    end, 2 down and centered (17067-17084). */

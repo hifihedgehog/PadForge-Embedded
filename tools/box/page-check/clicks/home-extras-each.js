@@ -1,7 +1,8 @@
 // Checks Home's Extras in Use strip (HomePage.xaml 1430-1575 at bb59658c8)
 // with each extra by turns on a box: off, it has no tile. On, it has one
 // with its live status, the text its page shows, which follows the extra's
-// port as it changes, and a press on the tile opens the extra's page
+// port as it changes, or its own line where it has no status, and a press on
+// the tile opens the extra's page
 // (ExtraInUse_OpenRequested, HomePage.xaml.cs 152). The line under the tiles
 // counts the extras that are off. Twitch Chat is turned on with no channel,
 // so it asks for one and connects to nothing. Remote Link is not turned on,
@@ -54,15 +55,17 @@
             check(tiles().length === i + 1, tiles().length + " tiles with " + (i + 1) + " extras on");
             var line = document.querySelector("#page-home .home-extras-line"), off = all.length - i - 1;
             check(!!line && line.textContent.indexOf(String(off)) === 0, "the line under the tiles does not count " + off);
-            // The status, live.
-            var shown = function () { var s = tile(x.key) && tile(x.key).querySelector(".home-extra-status"); return s ? s.textContent : ""; };
-            await B.waitFor(function () { return dash()[x.status] && shown() === dash()[x.status]; }, 12000, x.key + "'s status on its tile");
-            check(tile(x.key).querySelector(".home-extra-open").getAttribute("aria-description") === shown(), x.key + "'s status is not read out with its tile");
+            // The status, live, or the extra's own line for one with none.
+            var says = function () { return x.statusOf ? x.statusOf(dash()) : x.status ? dash()[x.status] : "On. " + x.line; };
+            var shown = function () { var s = tile(x.key) && tile(x.key).querySelector(".home-extra-status, .home-extra-online"); return s ? s.textContent : ""; };
+            await B.waitFor(function () { return says() && shown() === says(); }, 12000, x.key + "'s status on its tile");
+            var read = tile(x.key).querySelector(".home-extra-open").getAttribute("aria-description");
+            check(read === (x.status || x.statusOf ? shown() : null), x.key + "'s status is not read out with its tile");
             var first = shown();
             if (p) {
                 await B.waitFor(function () { return shown().indexOf(String(p[1])) >= 0; }, 12000, x.key + "'s port in its status, " + plain(first));
                 M.set(dash(), p[0], p[2]);
-                await B.waitFor(function () { return shown().indexOf(String(p[2])) >= 0 && shown() === dash()[x.status]; }, 15000, x.key + "'s new port in its status");
+                await B.waitFor(function () { return shown().indexOf(String(p[2])) >= 0 && shown() === says(); }, 15000, x.key + "'s new port in its status");
             }
             out.notes.push(x.key + ": " + plain(first) + (p ? " / then: " + plain(shown()) : ""));
             // The page behind the tile.

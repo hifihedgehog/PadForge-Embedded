@@ -110,12 +110,14 @@ namespace PadForge
     /// <summary>MainWindow.xaml.cs, PadForge's window, a view. The box makes
     /// one with no view, as Application.Current.MainWindow, whose DataContext
     /// is the view model, as MainWindow.xaml.cs 338 sets it
-    /// (MainWindow.Services.cs). No tray balloon shows (MainWindow.xaml.cs
-    /// 104). JoinNames is PadForge's own, copied from MainWindow.Automation.cs
-    /// (lines.json).</summary>
+    /// (MainWindow.Services.cs). JoinNames is PadForge's own, copied from
+    /// MainWindow.Automation.cs (lines.json).</summary>
     public partial class MainWindow : Window
     {
-        public void ShowTrayBalloon(string title, string text) { }
+        /// <summary>PadForge's tray balloon, which tells of a battery alone. The
+        /// box has no tray and shows it on its display.</summary>
+        public void ShowTrayBalloon(string title, string text)
+            => Services?._inputService?.ShowBatteryNotice(text, full: title == PadForge.Resources.Strings.Strings.Instance.Battery_FullTitle);
 
         /// <summary>The services the box makes and wires in MainWindow's
         /// place, which make this window (MainWindow.Services.cs).</summary>
