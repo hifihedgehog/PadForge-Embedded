@@ -13,13 +13,13 @@
 // - "away", a copy with a paired PC that is not connected. Its row says so,
 //   Watch is dimmed and says why, and Home has no tile.
 // - "ready", with that PC connected. The status line names it, Watch opens
-//   /play for it in a new tab, and Home has a tile that opens the page. With
-//   args.leaves the run then waits for the PC to go, and the row, the status
-//   line and Home follow with no reload.
+//   /play for it in a new tab, which the box answers, and Home has a tile
+//   that opens the page. With args.comes the PC is not there yet when the run
+//   starts, and with args.leaves it goes before the run is over. Home, the
+//   row and the status line follow both with no reload.
 // - "display", for what a copy without a display cannot have. The page's own
 //   copy of the state says that a display is on, that it shows the PC and that
-//   the box has no decoder. The buttons follow. With args.stay the page stays
-//   like that for the picture at the end of the run.
+//   the box has no decoder. The buttons follow.
 //
 // With args.keep Remote Link stays on, for the run after it.
 (async function () {
@@ -146,6 +146,11 @@
 
     async function ready() {
         await named();
+        if (args.comes) {
+            await home(false);
+            await soon(function () { return shows(homeTile()); }, "the PC to come", args.waitMs || 30000);
+            record(1468, "Home gets the tile once the PC has come");
+        }
         await openPage();
         await soon(function () { return play().Status === "Ready" && status() === "Ready to watch: " + PC + "."; }, "the status line with the PC", args.waitMs || 30000);
         var row = rows()[0], watch = q(".ex-rp-watch", row);
@@ -154,6 +159,8 @@
         B.click(watch, "Watch");
         window.open = ownOpen;
         check(opened.length === 1 && /^\/play\?pc=[0-9a-f]{16}$/.test(opened[0][0]) && opened[0][0].slice(9) === pcs()[0].Id && opened[0][1] === "_blank", "Watch opens another address");
+        var answer = await fetch(opened[0][0]);
+        check(answer.ok && (await answer.text()).indexOf('id="picture"') > 0, "the box does not answer that address with the page that plays");
         record(812, "A PC that is connected has Watch, which opens /play for it in a new tab, and the status line names it");
         await toCatalog();
         check(tile().classList.contains("on") && q(".ex-status", tile()).textContent === status(), "the tile does not name the PC");

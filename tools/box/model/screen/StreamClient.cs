@@ -116,16 +116,15 @@ sealed class StreamClient : IScreenOrders, IDisposable
         Wake();
     }
 
-    /// <summary>Whether the box uses a display. Any thread may ask, and set
-    /// it.</summary>
-    internal bool Uses
+    /// <summary>Whether the box uses a display. Any thread may ask.</summary>
+    internal bool Uses => _settings.On;
+
+    /// <summary>Has the box use a display, or none, or with null what it takes by
+    /// itself (ScreenKept.On). Any thread may call it.</summary>
+    internal void Use(bool? on)
     {
-        get => _settings.On;
-        set
-        {
-            _asked.Enqueue(() => _settings.Keep(_settings.Kept with { On = value }));
-            Wake();
-        }
+        _asked.Enqueue(() => _settings.Keep(_settings.Kept with { On = on }));
+        Wake();
     }
 
     /// <summary>The page that is up, or null while there is none, as when a
