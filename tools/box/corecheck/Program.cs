@@ -46,7 +46,8 @@
 // check's port, or with --gadget the board's (model/BoxGadget.cs). It keeps
 // the settings file and serves until SIGTERM, then closes as MainWindow
 // closes. Options: --port, --bind, --web, --assets, --state (the file that
-// holds the page's access code) and --trace (the gadget bridge's trace).
+// holds the page's access code), --trace (the gadget bridge's trace) and
+// --seven, which gives the check's port the board's room for seven devices.
 //
 // With --pictures as the first argument, the program checks the box's
 // picture decoder under PadForge's own theme code and stops there
@@ -681,7 +682,9 @@ static class CoreCheck
         BoxModel.BoxCore.DisplayLanguage = BoxModel.PageServer.RecordedLanguage(state);
         var host = new BoxModel.CoreHost(() =>
         {
-            if (gadgetScript == null) return new CheckGadget();
+            // Without a board, --seven gives the box a port that takes as many
+            // devices as the board's and turns away the same ones (KbmCheck.cs).
+            if (gadgetScript == null) return args.Contains("--seven") ? new KbmPort() : new CheckGadget();
             BoxModel.BoxGadget.ClearLeftovers(asRoot);
             return new BoxModel.BoxGadget(Path.GetFullPath(gadgetScript), Option(args, "--trace"), Line, asRoot);
         }, AppContext.BaseDirectory, Line);
