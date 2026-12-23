@@ -451,14 +451,14 @@ internal static class PlatformWords
         ["Box_Screen_First_LinkOff"] = "Remote Link is off, so no PC can be reached. Turn it on here, or in a browser under Extras.",
         ["Box_Screen_First_LinkOffBrowser"] = "Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on " +
             "under Extras.",
-        ["Box_Screen_First_NoPcs"] = "No paired PCs. Pair one here, or in a browser under Extras. Its screen can be played here then.",
-        ["Box_Screen_First_NoPcsBrowser"] = "No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can be " +
-            "played here then.",
+        ["Box_Screen_First_NoPcs"] = "No paired PCs. Pair one here, or in a browser under Extras. Its screen can then be played here.",
+        ["Box_Screen_First_NoPcsBrowser"] = "No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can " +
+            "then be played here.",
         ["Box_Screen_First_OldPadForge"] = "Needs PadForge 7",
         ["Box_Screen_First_NoController"] = "No controller connected. Connect one with a cable or over Bluetooth.",
         ["Box_Screen_First_OneController"] = "1 controller connected",
         ["Box_Screen_First_Controllers_Format"] = "{0} controllers connected",
-        ["Box_Screen_First_Scan"] = "Scan with a phone in the same network, or open the address on a PC.",
+        ["Box_Screen_First_Scan"] = "Scan with a phone on the same network, or open the address on a PC.",
         ["Box_Screen_ShowCode"] = "Show the Access Code",
         ["Box_Screen_Code_Line_Format"] = "It opens PadForge in a browser. This display shows it for {0}.",
         // What a controller's buttons do, at the lower edge of a page.
@@ -482,7 +482,7 @@ internal static class PlatformWords
         ["Box_Screen_Ask_Held_Line_Format"] = "{0} shows a security prompt or its lock screen, and Windows keeps those private. The " +
             "picture comes back afterward.",
         ["Box_Screen_Ask_NoPath"] = "No Direct Connection",
-        ["Box_Screen_Ask_NoPath_Line_Format"] = "{0} can be reached through a relay alone, and that is too slow for a picture. This device " +
+        ["Box_Screen_Ask_NoPath_Line_Format"] = "{0} can only be reached through a relay, and that is too slow for a picture. This device " +
             "keeps looking for another way.",
         ["Box_Screen_Ask_Old"] = "PadForge 7 Is Needed",
         ["Box_Screen_Ask_Old_Line_Format"] = "{0} has an older PadForge, which cannot show its screen. Update it there.",
@@ -548,9 +548,9 @@ internal static class PlatformWords
             "firewall lets PadForge through. Or press Pair there.",
         ["Box_Screen_Pair_Waiting_Format"] = "Waiting for {0}",
         ["Box_Screen_Pair_WaitingOther"] = "Waiting for the Other Device",
-        ["Box_Screen_Pair_Waiting_Line"] = "Press Pair there too, when it shows the same code.",
+        ["Box_Screen_Pair_Waiting_Line"] = "Press Pair there too if it shows the same code.",
         ["Box_Screen_Pair_LinkOff"] = "Remote Link Is Off",
-        ["Box_Screen_Pair_LinkOff_Line"] = "Turn it on to pair with a PC in this network. Its screen can be played here then, and the " +
+        ["Box_Screen_Pair_LinkOff_Line"] = "Turn it on to pair with a PC on this network. Its screen can then be played here, and the " +
             "controllers here play on it.",
         ["Box_Screen_Pair_TurnOn"] = "Turn On",
         ["Box_Screen_Pair_Turning"] = "Turning Remote Link On",
@@ -562,7 +562,7 @@ internal static class PlatformWords
         ["Box_Screen_Pair_NotPaired"] = "Not Paired",
         ["Box_Screen_Pair_NotPaired_Line"] = "Pairing needs a yes on both devices. One of them said no, or the other one is gone.",
         ["Box_Screen_Pair_Rejected_Line"] = "Nothing was paired. Two different codes mean that another device stands between the two. " +
-            "Try again in a network you trust.",
+            "Try again on a network you trust.",
         // Wi-Fi.
         ["Box_Screen_Wifi"] = "Wi-Fi",
         ["Box_Screen_Wifi_Another"] = "Choose Another Network",
@@ -611,11 +611,11 @@ internal static class PlatformWords
         ["Box_Screen_Set_Off_Yes"] = "Turn Off",
         ["Box_Screen_Set_Changing"] = "Changing the Display",
         ["Box_Screen_Set_Refused"] = "The Display Did Not Take It",
-        ["Box_Screen_Set_Refused_Mode_Format"] = "It does not show {0}. The resolution before is back.",
+        ["Box_Screen_Set_Refused_Mode_Format"] = "It does not show {0}. The previous resolution is back.",
         ["Box_Screen_Set_Refused_Socket_Format"] = "The display at {0} did not turn on.",
         ["Box_Screen_Set_Keep_Mode"] = "Keep This Resolution?",
-        ["Box_Screen_Set_Keep_Mode_Second_Format"] = "{0}. The one before comes back in 1 second.",
-        ["Box_Screen_Set_Keep_Mode_Seconds_Format"] = "{0}. The one before comes back in {1} seconds.",
+        ["Box_Screen_Set_Keep_Mode_Second_Format"] = "{0}. The previous one comes back in 1 second.",
+        ["Box_Screen_Set_Keep_Mode_Seconds_Format"] = "{0}. The previous one comes back in {1} seconds.",
         ["Box_Screen_Set_Keep_Socket"] = "Use This Display?",
         ["Box_Screen_Set_Keep_Socket_Second_Format"] = "This device goes back to the display at {0} in 1 second.",
         ["Box_Screen_Set_Keep_Socket_Seconds_Format"] = "This device goes back to the display at {0} in {1} seconds.",

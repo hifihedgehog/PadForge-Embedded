@@ -188,7 +188,7 @@ static class ScreenSetupCheck
     static void TheMenu()
     {
         using var room = new Room();
-        Is("the first page leads there", room.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can be played here then. (>Settings)");
+        Is("the first page leads there", room.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can then be played here. (>Settings)");
         room.Press(PadKey.Accept);
         Is("the page", room.Shows, s_atEdges);
         room.Press(PadKey.Back);
@@ -246,7 +246,7 @@ static class ScreenSetupCheck
         room.Press(PadKey.Accept);
         Is("the one that is on needs no question", room.Shows + " " + room.Wish, s_atModes + " " + Unmoved);
 
-        const string Asked = "any 1280x720@50000 0,0,0,0", Keep = "Keep This Resolution? / 1280 x 720, 50 Hz. The one before comes back in {0}. (>Go Back, Keep It)";
+        const string Asked = "any 1280x720@50000 0,0,0,0", Keep = "Keep This Resolution? / 1280 x 720, 50 Hz. The previous one comes back in {0}. (>Go Back, Keep It)";
         void Try(ScreenMode takes, string row, string says, params PadKey[] first)
         {
             room.PressOn("modes").PressOn(row, first);
@@ -282,7 +282,7 @@ static class ScreenSetupCheck
         // A display can refuse a mode that it names itself. The box then takes
         // the next best one, and that is no answer to the question.
         Try(Own, "640x480", "any 640x480@59940 0,0,0,0");
-        Is("a display that refuses", room.Shows + " " + room.Wish, "The Display Did Not Take It / It does not show 640 x 480, 59.94 Hz. The resolution before is back. (>Back) " + Asked);
+        Is("a display that refuses", room.Shows + " " + room.Wish, "The Display Did Not Take It / It does not show 640 x 480, 59.94 Hz. The previous resolution is back. (>Back) " + Asked);
         room.Press(PadKey.Accept);
         Is("leads back to the list", room.Page.Title, "Resolution");
         room.Turns(Other);

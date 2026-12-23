@@ -10,7 +10,8 @@ PadForge has a file for:
 - no other key is there,
 - the placeholders are the English ones, as often,
 - a text names Windows only where the English does, and is not empty,
-- a number of the English is in the text, in the language's own digits or not,
+- a number of the English is in the text, in the language's own digits or not
+  (the number 1 may be a word, as in "one controller"),
 - a text whose English names Remote Play keeps that name while PadForge's own
   title of the page is English in the language, and has another name once
   PadForge translates the title,
@@ -97,8 +98,8 @@ def main():
                 fault(tag, key, "has the placeholders %s, not %s" % (sorted(holes(value).elements()), sorted(holes(box[key]).elements())))
             elif "Windows" in value and "Windows" not in box[key]:
                 fault(tag, key, "names Windows")
-            elif numbers(box[key]) - numbers(value):
-                fault(tag, key, "lacks the number %s" % sorted(numbers(box[key]) - numbers(value)))
+            elif numbers(box[key]) - numbers(value) - {1}:
+                fault(tag, key, "lacks the number %s" % sorted(numbers(box[key]) - numbers(value) - {1}))
             elif PLAY in box[key] and (PLAY in value) != (own.get(PLAY_TITLE, PLAY) == PLAY):
                 fault(tag, key, "does not name Remote Play as PadForge does")
         order = {k: words[k] for k in box if k in words}

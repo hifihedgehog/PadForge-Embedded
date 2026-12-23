@@ -170,12 +170,12 @@ static class ScreenLinkCheck
         internal void Gone() => _flow.Gone();
     }
 
-    const string First = "PadForge / No paired PCs. Pair one here, or in a browser under Extras. Its screen can be played here then. (>Pair Another Device)";
+    const string First = "PadForge / No paired PCs. Pair one here, or in a browser under Extras. Its screen can then be played here. (>Pair Another Device)";
     const string HowTo = "Turn Remote Link on in PadForge on the other device. It shows here, and you compare a short code on both screens.";
     const string TheList1 = "Pair Another Device / " + HowTo + " (>Desk = 10.42.0.7)";
     const string Ways = "Check that PadForge runs there with Remote Link on, and that its firewall lets PadForge through. Or press Pair there.";
     const string OneNo = "Not Paired / Pairing needs a yes on both devices. One of them said no, or the other one is gone.";
-    const string OwnNo = "Not Paired / Nothing was paired. Two different codes mean that another device stands between the two. Try again in a network you trust.";
+    const string OwnNo = "Not Paired / Nothing was paired. Two different codes mean that another device stands between the two. Try again on a network you trust.";
     const string Late = "No Answer / Nobody answered within two minutes, so nothing was paired.";
 
     static string Asked(string picked = "Reject", string only = "off", string changes = "off")
@@ -195,7 +195,7 @@ static class ScreenLinkCheck
         Is("the first page says that it is off", room.Shows, "PadForge / Remote Link is off, so no PC can be reached. Turn it on here, or in a browser under Extras. (>Pair Another Device)");
         room.Press(PadKey.Accept);
         Is("so does the page behind it", room.Shows,
-            "Remote Link Is Off / Turn it on to pair with a PC in this network. Its screen can be played here then, and the controllers here play on it. (>Turn On, Back)");
+            "Remote Link Is Off / Turn it on to pair with a PC on this network. Its screen can then be played here, and the controllers here play on it. (>Turn On, Back)");
         room.Press(PadKey.Accept);
         Is("a press turns it on", room.Link.Heard, "on");
         room.Link.Facts = room.Link.Facts with { On = true, Says = "Port 27500 is in use." };
@@ -274,7 +274,7 @@ static class ScreenLinkCheck
         room.Press(PadKey.Left, PadKey.Down, PadKey.Right);
         Is("the other one, with Left and Right", room.Shows + " " + room.Link.Heard, Asked("Allow Remote Assignment Changes", changes: "on") + " limit 1, limit 1, limit 1");
         room.Press(PadKey.Up, PadKey.Up, PadKey.Up, PadKey.Accept);
-        const string Waits = "Waiting for Desk / Press Pair there too, when it shows the same code. [123 456] (>Cancel)";
+        const string Waits = "Waiting for Desk / Press Pair there too if it shows the same code. [123 456] (>Cancel)";
         Is("Pair waits for the other side, with the code", room.Shows + " " + room.Link.Heard, Waits + " yes to 1");
         room.Link.Shut();
         room.Now += 30_000;

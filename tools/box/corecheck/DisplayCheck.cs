@@ -141,7 +141,7 @@ static class DisplayCheck
         First(LinkWatchState.Asking, "Full: Connecting (>Cancel)", now: 5999);
         First(LinkWatchState.Asking, "Full: No Answer Yet / Desk does not answer. This device keeps trying. (>Cancel)", now: 6000);
         First(LinkWatchState.Searching, "Full: Connecting / Looking for a direct connection to desk. (>Cancel)");
-        First(LinkWatchState.NoPath, "Full: No Direct Connection / Desk can be reached through a relay alone, and that is too slow for a picture. This device keeps looking for another way. (>Cancel)");
+        First(LinkWatchState.NoPath, "Full: No Direct Connection / Desk can only be reached through a relay, and that is too slow for a picture. This device keeps looking for another way. (>Cancel)");
         First(LinkWatchState.Unsupported, "Full: PadForge 7 Is Needed / Desk has an older PadForge, which cannot show its screen. Update it there. (>Cancel)");
         First(LinkWatchState.Waiting, "Full: Allow It on desk / A card on the PC asks whether to show its screen here. It waits 1:00. (>Cancel)", until: 61_100);
         First(LinkWatchState.Waiting, "Full: Allow It on desk / A card on the PC asks whether to show its screen here. It waits 0:09. (>Cancel)", until: 9200, now: 1000);
@@ -241,7 +241,7 @@ static class DisplayCheck
         Is("the PC of the last time is picked, connected or not", Shows(New(Facts() with { LastPc = Attic }, 0)), "Full: PadForge / Play a paired PC on this display. (>Attic, Desk, Old)");
         Is("one that is no longer paired is not", New(Facts() with { LastPc = "gone" }, 0).Picked, Desk);
         Is("none is connected", New(Facts() with { Pcs = [new(Attic, "Attic", false, false), new(Old, "Old", false, false)] }, 0).Picked, Attic);
-        Is("no PC", Shows(New(Facts() with { Pcs = [] }, 0)), "Full: PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can be played here then.");
+        Is("no PC", Shows(New(Facts() with { Pcs = [] }, 0)), "Full: PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can then be played here.");
         Is("Remote Link is off", Shows(New(Facts() with { LinkRuns = false }, 0)), "Full: PadForge / Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on under Extras.");
         Is("no decoder", Shows(New(Facts() with { Decodes = false }, 0)), "Full: PadForge / This device has no H.264 decoder, so it cannot show the screen of a PC.");
         var stopped = New(Facts() with { EngineRuns = false, Holds = false }, 0);

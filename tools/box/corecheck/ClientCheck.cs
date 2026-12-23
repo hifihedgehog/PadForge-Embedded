@@ -589,7 +589,7 @@ static partial class ClientCheck
         Comes("an engine that is stopped", () => box.Shows, "PadForge / The engine is stopped, so no controller works. Open PadForge in a browser and start it there.");
         box.Engine = true;
         box.Own = end;
-        Comes("Remote Link is turned on", () => box.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can be played here then.");
+        Comes("Remote Link is turned on", () => box.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can then be played here.");
 
         box.Pcs = [("FF", "Attic")];
         Comes("a paired PC that is off", () => box.Shows, "PadForge / Play a paired PC on this display. (>Attic Offline)");
