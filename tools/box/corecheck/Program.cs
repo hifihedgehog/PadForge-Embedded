@@ -173,7 +173,7 @@ static class CoreCheck
         // cannot do on its error stream.
         if (args.Length > 0 && args[0] == "--web") return PadForge.Services.Automation.Web.WebHelper.Run();
         // No other switch comes first: PadForge's own (--install, --mcp,
-        // --send) belong to Windows, and the check below deletes the settings.
+        // --send) belong to Windows.
         if (args.Length > 0 && args[0].StartsWith('-'))
         {
             Console.Error.WriteLine("The box has no " + args[0] + ".");
@@ -202,8 +202,7 @@ static class CoreCheck
             }
         }
         string gadgetScript = Option(args, "--gadget"), padPath = Option(args, "--pad-path");
-        string settingsFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PadForge.xml");
-        if (!keep && File.Exists(settingsFile)) File.Delete(settingsFile);
+        if (!keep) SettingsOfItsOwn();
 
         // The exceptions, the native libraries and PadForge's own diagnostic
         // lines (BoxCore.Prepare).
@@ -710,6 +709,18 @@ static class CoreCheck
         var pages = new BoxModel.PageServer(o, host, Line);
         host.Display.Start();
         return pages.Run();
+    }
+
+    /// <summary>A check begins without settings, and those beside an installed
+    /// program are its user's. So it has a file of its own, unless whoever
+    /// started it named one.</summary>
+    internal static string SettingsOfItsOwn()
+    {
+        const string named = PadForge.Services.SettingsService.BenchSettingsFileVariable;
+        string file = Environment.GetEnvironmentVariable(named);
+        if (string.IsNullOrEmpty(file))
+            Environment.SetEnvironmentVariable(named, file = Path.Combine(Directory.CreateTempSubdirectory("corecheck").FullName, "PadForge.xml"));
+        return file;
     }
 
     static string Option(string[] args, string name)

@@ -13,8 +13,7 @@
 // then both with one half picked, then the default again. Then which slots a
 // default slot cannot share the port with (BoxGadget.Refusal), and which of
 // them holds the port after the engine starts again. Last, the rows cleared:
-// the two leave, and after another start the pad slot has the port. It
-// deletes PadForge.xml beside the program at its start and its end. Returns
+// the two leave, and after another start the pad slot has the port. Returns
 // 0 when all of it holds, else 7.
 using System.Buffers.Binary;
 using System.Diagnostics;
@@ -36,6 +35,7 @@ static class KbmCheck
     const string Keyboard = "03f0:354a", Mouse = "1af3:0001";
 
     static int s_failed;
+    static string s_settings;
 
     static void Expect(string what, bool holds, string saw)
     {
@@ -52,8 +52,7 @@ static class KbmCheck
         }
         string sdl = Path.GetFullPath(args[1]);
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
-        string settingsFile = Path.Combine(AppContext.BaseDirectory, "PadForge.xml");
-        if (File.Exists(settingsFile)) File.Delete(settingsFile);
+        s_settings = CoreCheck.SettingsOfItsOwn();
         BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine, _ => { });
         var port = new KbmPort();
         var core = new BoxModel.BoxCore(() => port, AppContext.BaseDirectory);
@@ -73,7 +72,6 @@ static class KbmCheck
         finally
         {
             core.Input.Stop();
-            if (File.Exists(settingsFile)) File.Delete(settingsFile);
         }
         Console.WriteLine("RESULT " + (s_failed == 0 ? "all of it holds" : s_failed + " did not hold"));
         return s_failed == 0 ? 0 : 7;
@@ -211,7 +209,7 @@ static class KbmCheck
 
         // The saved file.
         core.Settings.Save();
-        string xml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "PadForge.xml"));
+        string xml = File.ReadAllText(s_settings);
         Expect("the saved file names neither model", !xml.Contains(BoxModel.KbmDefaults.KeyboardId) && !xml.Contains(BoxModel.KbmDefaults.MouseId),
             xml.Length + " characters");
 

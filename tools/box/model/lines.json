@@ -8406,6 +8406,13 @@
     "parts": [
       {
         "first": 1,
+        "last": 672
+      },
+      {
+        "text": "        /// <summary>673-683, which know PadForge's own repository alone. The\n        /// box's releases are in the one it takes its updates\n        /// from.</summary>\n        internal static string ReleaseNotesUrl(UpdateOffer offer) => BoxModel.BoxUpdates.NotesPage(BoxModel.BoxUpdates.Feed, offer?.ReleasePageUrl);\n"
+      },
+      {
+        "first": 684,
         "last": 688
       },
       {
@@ -8418,6 +8425,9 @@
     ],
     "check": {
       "12": "namespace PadForge.Services",
+      "673": "/// <summary>The page Release Notes opens: the offered update's, or",
+      "677": "internal static string ReleaseNotesUrl(UpdateOffer offer)",
+      "683": "}",
       "685": "private void OpenReleaseNotes()",
       "687": "string url = ReleaseNotesUrl(_offer);",
       "688": "if (url == null) return;",

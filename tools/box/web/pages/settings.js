@@ -45,7 +45,7 @@
 // PadForge's own UpdateController on the box, with the box's update address,
 // download and installer in place of PadForge's GitHub releases and the
 // PadForge.exe swap (model/BoxUpdate.cs). They show while the box has an
-// update address. Release Notes is left out, and the card's code says why.
+// update address.
 //
 // Windows-only: the General group's Window card (417-499): Minimize to
 // Tray, Close to Tray, Always Show Tray Icon, Start Minimized, Start at
@@ -132,6 +132,7 @@
             "there is one. The dev build gets fixes and features first and has had less testing.", // 1183
         Settings_CheckNow: "Check Now",                              // 1184
         Settings_InstallAndRestart: "Install and Restart",           // 1185
+        Settings_ReleaseNotes: "Release Notes",                      // 1186
         Settings_ControllerDatabase: "Controller Database",          // 1187
         Settings_ControllerDatabaseDesc: "Update Now downloads the community controller database " +
             "(SDL_GameControllerDB) from GitHub, or from the address set under More, and keeps, in the settings " +
@@ -1158,11 +1159,8 @@
     // (SettingsViewModel.cs 1219-1230 and 1247-1257). Under them the
     // progress bar, 4 tall, 20 in at each side and 12 over the item's foot,
     // shows while an update downloads.
-    // Release Notes (588-590) is left out. It shows while an update waits
-    // (590) and opens that update's page, and only one in PadForge's
-    // repository (UpdateController.cs 677-691). An update from the box's
-    // feed is none of PadForge's releases, so the button would
-    // open nothing. About's Release Notes is drawn (pages/about.js).
+    // Release Notes stands between the two while an update waits, and opens
+    // that update's page in a new tab.
     function updateStatusItem(m) {
         var vm = m.vm, Kit = m.kit;
         var item = settingItem();
@@ -1190,7 +1188,11 @@
         var install = S.h("button", "ui-button ember-primary st-update-install", W.Settings_InstallAndRestart);
         install.type = "button";
         Kit.commandButton(m.src, install, vm, "InstallUpdateCommand");
+        var notes = S.h("button", "ui-button", W.Settings_ReleaseNotes);
+        notes.type = "button";
+        Kit.commandButton(m.src, notes, vm, "OpenReleaseNotesCommand");
         buttons.appendChild(check);
+        buttons.appendChild(notes);
         buttons.appendChild(install);
         r.add(line, buttons);
         item.appendChild(r);
@@ -1220,6 +1222,7 @@
             status.hidden = text === "";
             status.classList.toggle("st-update-ember", available);
             install.hidden = !available;
+            notes.hidden = !available;
             var busy = vm.IsUpdateBusy === true;
             check.setEnabled(!busy);
             install.setEnabled(!busy);

@@ -481,8 +481,10 @@ static class ScreenLinkCheck
         ScreenSetupCheck.Later(ScreenLight.HeldMs);
         Thread.Sleep(250);
         Is("and the code stays on the display", box.Client.Page?.PairCode ?? "", "123 456");
+        Is("a PC that connects now leaves the controllers here", box.Client.Place().Used);
         link.Reply.SetResult(true);
         Is("until both are linked", Until(() => box.Client.Page?.Title == "PadForge"));
+        Is("one that connects later has them", !box.Client.Place().Used);
 
         // Somebody left the settings open.
         box.Press(PadKey.Down, PadKey.Accept);

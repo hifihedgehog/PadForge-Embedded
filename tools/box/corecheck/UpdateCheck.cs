@@ -33,6 +33,11 @@ static class UpdateCheck
         Is("half of everything", BoxUpdates.HasWayOut(Head + Line("tun0", "00000000", "01002A0A", "0003", "00000080")), false);
         Is("no table to read", BoxUpdates.HasWayOut(null), true);
         Is("a table cut short", BoxUpdates.HasWayOut(Head + "wlan0\t00000000\t01002A0A"), false);
+        const string Feed = "https://api.github.com/repos/somebody/something", Page = "https://github.com/somebody/something/releases";
+        Is("the notes of a release on offer", BoxUpdates.NotesPage(Feed, Page + "/tag/v7.0.1") == Page + "/tag/v7.0.1", true);
+        Is("none on offer", BoxUpdates.NotesPage(Feed, null) == Page, true);
+        Is("an offer that names another repository's page", BoxUpdates.NotesPage(Feed, "https://github.com/somebody/something-else/releases/tag/v7.0.1") == Page, true);
+        Is("a box without an address", BoxUpdates.NotesPage("", null) == "https://github.com/" + PadForge.Services.UpdateService.Repo + "/releases", true);
         failed += Offers();
         Console.WriteLine(failed == 0 ? "all hold" : failed + " failed");
         return failed == 0 ? 0 : 1;

@@ -79,6 +79,17 @@ namespace BoxModel
         /// that no address is set.</summary>
         internal static bool HasFeed => Feed.Length > 0;
 
+        /// <summary>The page that Release Notes opens: the offered release's, or
+        /// the list of them while none is offered. An address outside the
+        /// feed's repository counts as none. A box without a feed is a
+        /// development build, whose notes are PadForge's.</summary>
+        internal static string NotesPage(string feed, string offered)
+        {
+            const string api = "https://api.github.com/repos/";
+            string page = "https://github.com/" + (feed.StartsWith(api, StringComparison.OrdinalIgnoreCase) ? feed[api.Length..] : UpdateService.Repo);
+            return offered != null && offered.StartsWith(page + "/", StringComparison.OrdinalIgnoreCase) ? offered : page + "/releases";
+        }
+
         static string ReadFeed()
         {
             try

@@ -243,7 +243,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (calls && !_called) _light.Light(now);
         _called = calls;
         // What was asked for ends when nobody is there to see it.
-        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds, Plays || _page is { PairCode.Length: > 0 }, now)) End();
+        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds, Plays || Pairs, now)) End();
         _holds = _owner.Decide(Place());
         if (_holds) _pads.Hold();
         else _pads.LetGo();
@@ -415,11 +415,15 @@ sealed class StreamClient : IScreenOrders, IDisposable
     const int UsedMs = 60_000;
     long _usedAt = -UsedMs, _feltAt = -UsedMs;
 
-    PadPlace Place()
+    /// <summary>Two devices compare their code. Somebody may be on the way from
+    /// this one to the other, which takes no press here for two minutes.</summary>
+    bool Pairs => _page is { PairCode.Length: > 0 };
+
+    internal PadPlace Place()
     {
         long now = MenuClock.NowMs;
         return new(Lit: (_on != null || _changes) && _light.Lit, Plays, _flow.Menu, _hostPlays, _browserPlays, HasPc: _pcs.Length > 0, PcConnected: _pcs.Any(pc => pc.Connected),
-            Used: _play != null || now - _usedAt < UsedMs, At: now);
+            Used: _play != null || now - _usedAt < UsedMs || Pairs, At: now);
     }
 
     void Press(long now)
