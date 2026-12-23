@@ -5,7 +5,7 @@
 // With a folder's name it writes PadForge's starters, the grip and its menu
 // there as pictures, to be looked at. With "panels" and a number it reads the
 // touch panels that are there for that many seconds, and says what each finger
-// does.
+// does. With "show" it puts a pad on a display (TouchShow.cs).
 using BoxModel;
 using PadForge.Common;
 using PadForge.Common.TouchController;
@@ -30,6 +30,7 @@ static class TouchCheck
     internal static int Run(string[] args)
     {
         if (args.Length > 2 && args[1] == "panels") return Read(int.Parse(args[2]));
+        if (args.Length > 3 && args[1] == "show") return ScreenCheck.ShowTouch(args);
         if (args.Length > 1) return Write(args[1]);
         TheDrawing();
         TheSlots();
@@ -80,7 +81,7 @@ static class TouchCheck
         return scene;
     }
 
-    static TouchControllerPad Starter(TouchControllerStarter which) => TouchControllerStarters.Make(which, null, TouchControllerData.StickModeOf(default), 8);
+    internal static TouchControllerPad Starter(TouchControllerStarter which) => TouchControllerStarters.Make(which, null, TouchControllerData.StickModeOf(default), 8);
 
     static byte[] Draw(PadScene scene, bool fill = false)
     {
@@ -313,7 +314,7 @@ static class TouchCheck
 
     // ----- the Touch Controller's windows ----------------------------------
 
-    sealed class Commands : ITouchControllerCommands
+    internal sealed class Commands : ITouchControllerCommands
     {
         internal readonly System.Collections.Concurrent.ConcurrentQueue<string> Calls = new();
         public void HideToGrip() => Calls.Enqueue("hide");
@@ -325,7 +326,7 @@ static class TouchCheck
         public void ReportDisplayChanged() => Calls.Enqueue("display");
     }
 
-    static readonly TouchControllerLook s_look = new(1, 0, false, 1, TouchControllerLabels.AsWritten, TouchControllerNewStick.Floating, 8, true, false, false, "", false);
+    internal static readonly TouchControllerLook s_look = new(1, 0, false, 1, TouchControllerLabels.AsWritten, TouchControllerNewStick.Floating, 8, true, false, false, "", false);
 
     static void TheWindows()
     {
@@ -628,7 +629,7 @@ static class TouchCheck
         PadForge.Views.TouchControllerArrangeWindow.Dashboard = null;
     }
 
-    static int Find(PadScene scene, string kind, int code) => Enumerable.Range(0, scene.Count).First(i => scene.Control(i).Kind == kind && scene.Control(i).Code == code);
+    internal static int Find(PadScene scene, string kind, int code) => Enumerable.Range(0, scene.Count).First(i => scene.Control(i).Kind == kind && scene.Control(i).Code == code);
 
     static bool Until(Func<bool> so, double seconds = 3)
     {
