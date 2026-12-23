@@ -29,12 +29,14 @@ internal sealed record ScreenKept
     public int Right { get; init; }
     public int Bottom { get; init; }
 
-    /// <summary>With a linked PC, the display had the controllers last
-    /// (PadOwner.Last).</summary>
-    public bool HadControllers { get; init; }
-
     /// <summary>The PC that was watched last, by its fingerprint.</summary>
     public string LastPc { get; init; }
+
+    /// <summary>What was picked for each PC's picture, by the PC's fingerprint.
+    /// A PC keeps no picks of a display (RemotePlaySessions.cs).</summary>
+    public IReadOnlyDictionary<string, ScreenView> Views { get; init; }
+
+    internal ScreenView ViewOf(string pc) => Views?.FirstOrDefault(v => v.Key.Equals(pc, StringComparison.OrdinalIgnoreCase)).Value;
 }
 
 /// <summary>Reads the file once and writes it when something changed. One

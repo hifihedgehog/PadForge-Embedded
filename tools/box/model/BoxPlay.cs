@@ -192,7 +192,9 @@ sealed class BoxPlay
     WebControllerServer Pads()
     {
         var input = _input();
-        if (input?.LinkForPlay is not { } link) return null;
+        // PadForge hands out a link a moment before it runs. One that is taken
+        // then would count as stopped for good.
+        if (input?.LinkForPlay is not { IsRunning: true } link) return null;
         lock (_gate)
         {
             if (ReferenceEquals(_padsOf, link)) return _pads;

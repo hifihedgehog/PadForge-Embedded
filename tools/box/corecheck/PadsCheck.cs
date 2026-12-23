@@ -466,6 +466,17 @@ static class PadsCheck
     /// the controllers.</summary>
     static void Watching()
     {
+        foreach (var (maker, labels) in new[] { ((ushort)0x054C, OskFamily.PlayStation), ((ushort)0x057E, OskFamily.Nintendo), ((ushort)0x045E, OskFamily.Xbox) })
+        {
+            var others = new ScreenPads(() => s_engine, s_browsers.Contains, () => { });
+            var its = Plug(new Pad());
+            its.VendorId = maker;
+            Pass(5);
+            others.Glance();
+            Is($"nobody has had the screen yet, and the page names the buttons of maker {maker:X4}", others.Labels == labels);
+            Unplug(its);
+        }
+
         var pad = new Pad();
         var ud = Plug(pad);
         // One look every 50 ms, for so long. The most that was seen.
@@ -537,62 +548,67 @@ static class PadsCheck
 
     static void WhoHasThem()
     {
-        PadPlace alone = new(Lit: true, Plays: false, Menu: false, Host: false, Browser: false, HasPc: false, PcConnected: false);
+        const int Back = PadOwner.BackMs;
+        PadPlace alone = new(Lit: true, Plays: false, Menu: false, Host: false, Browser: false, HasPc: false, PcConnected: false, Used: false, At: 1_000_000);
         PadPlace linked = alone with { HasPc = true, PcConnected = true };
 
-        static PadOwner New(bool last = false)
-        {
-            // The program starts before its display is known.
-            var owner = new PadOwner(last);
-            owner.Decide(default);
-            owner.DisplayCame();
-            return owner;
-        }
+        Is("a display and nobody else: the screen", new PadOwner().Decide(alone));
+        Is("no display: never", !new PadOwner().Decide(alone with { Lit = false }));
+        Is("a host: not by itself", !new PadOwner().Decide(alone with { Host = true }));
+        Is("a browser with the box's page open: not by itself", !new PadOwner().Decide(alone with { Browser = true }));
+        Is("a linked PC that is connected: the PC", !new PadOwner().Decide(linked));
 
-        Is("a display and nobody else: the screen", New().Decide(alone));
-        Is("no display: never", !New(true).Decide(alone with { Lit = false }));
-        Is("a host: not by itself", !New(true).Decide(alone with { Host = true }));
-        Is("a browser with the box's page open: not by itself", !New(true).Decide(alone with { Browser = true }));
-        Is("a linked PC, the first time: the PC", !New().Decide(linked));
-        Is("the same while that PC is off", !New().Decide(linked with { PcConnected = false }));
-        Is("a linked PC, and the screen had them last: the screen", New(true).Decide(linked));
-
-        var owner = New();
+        var owner = new PadOwner();
         owner.Take();
-        Is("View and Menu: the screen", owner.Decide(linked) && owner.Last);
+        Is("View and Menu: the screen", owner.Decide(linked));
         Is("a picture plays: the PC", !owner.Decide(linked with { Plays = true }));
         Is("the menu over it: the screen", owner.Decide(linked with { Plays = true, Menu = true }));
         Is("the picture is over: the screen again", owner.Decide(linked));
         owner.Give();
-        Is("Back on the first page: the PC", !owner.Decide(linked) && !owner.Last);
+        Is("Back on the first page: the PC", !owner.Decide(linked));
+        owner.Take();
+        owner.Decide(linked with { Lit = false });
+        Is("black for a while: the PC", !owner.Decide(linked));
 
-        owner = New();
+        owner = new PadOwner();
         owner.Take();
         Is("taken before a host came: the host has them", !owner.Decide(alone with { Host = true }));
         owner.Take();
         Is("taken while the host is there: the screen", owner.Decide(alone with { Host = true }));
         owner.Decide(alone);
         Is("the host goes and comes again: the host", !owner.Decide(alone with { Host = true }));
+        Is("and the screen once it has gone", owner.Decide(alone));
 
-        owner = New(true);
-        owner.Decide(linked with { Lit = false });
-        Is("black for a while, and the PC is connected: the PC keeps them", !owner.Decide(linked));
-        Is("the PC is off: the screen", owner.Decide(linked with { PcConnected = false }));
-        owner.DisplayCame();
-        Is("a display that was switched on: not in its first seconds", !owner.Decide(linked with { Came = true }));
-        Is("with nobody else to play for: at once", owner.Decide(alone with { Came = true }));
-        Is("then the screen", owner.Decide(linked));
-        owner.DisplayCame();
-        owner.WasInUse();
-        Is("unless somebody played in them: the PC keeps them", !owner.Decide(linked with { Came = true }) && !owner.Decide(linked));
-        owner.DisplayCame();
-        owner.Decide(linked with { Lit = false });
-        owner.Take();
-        Is("View and Menu after black: the screen", owner.Decide(linked));
-        owner.Decide(linked with { Host = true });
-        Is("and again once a host that came has gone", owner.Decide(linked));
-        Is("Back is offered only when somebody else could have them", !PadOwner.HasOthers(alone) && PadOwner.HasOthers(linked)
-            && PadOwner.HasOthers(alone with { Host = true }) && PadOwner.HasOthers(alone with { Browser = true }));
+        owner = new PadOwner();
+        PadPlace off = linked with { PcConnected = false };
+        Is("the box has started, and its PC is not there yet: not the screen", !owner.Decide(off) && !owner.Decide(off with { At = off.At + Back - 1, Used = true }));
+        Is("the PC does not come in two minutes: the screen", owner.Decide(off with { At = off.At + Back }));
+        owner = new PadOwner();
+        owner.Decide(alone with { Used = true });
+        Is("a PC that is paired at the display right after the start: the screen", owner.Decide(linked with { Used = true }));
+
+        owner = new PadOwner();
+        owner.Decide(alone);
+        Is("a linked PC comes: the PC", !owner.Decide(linked));
+        Is("its link breaks: still the PC, whose player goes on pressing", !owner.Decide(alone with { At = linked.At + Back - 1 }));
+        Is("it is back: the PC", !owner.Decide(linked with { At = linked.At + Back, Used = true }));
+        Is("it is off for two minutes: the screen", owner.Decide(alone with { At = linked.At + 2 * Back }));
+        Is("and it comes again: the PC", !owner.Decide(linked with { At = linked.At + 3 * Back }));
+
+        owner = new PadOwner();
+        owner.Decide(alone with { Used = true });
+        Is("a linked PC comes while somebody uses the display's pages: the screen", owner.Decide(linked with { Used = true }));
+        Is("and it keeps them when that was a while ago", owner.Decide(linked));
+        Is("a host that comes gets them all the same", !owner.Decide(linked with { Host = true, Used = true }));
+        owner = new PadOwner();
+        owner.Decide(alone with { Host = true, Used = true });
+        Is("a linked PC comes while a host has them: not the screen", !owner.Decide(linked with { Host = true, Used = true }) && !owner.Decide(linked with { Used = true }));
+
+        owner = new PadOwner();
+        Is("Back is offered only when somebody else could have them", !owner.HasOthers(alone) && owner.HasOthers(linked)
+            && owner.HasOthers(alone with { Host = true }) && owner.HasOthers(alone with { Browser = true }));
+        owner.Decide(linked);
+        Is("which a PC could that was here a moment ago", owner.HasOthers(alone) && !owner.HasOthers(alone with { At = linked.At + Back }));
     }
 
     sealed class NoKeys : IOskOutput

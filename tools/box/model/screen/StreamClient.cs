@@ -61,7 +61,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     // From here on the thread's own.
     IScreenPads _pads;
     IScreenSpeaker _speaker;
-    readonly PadOwner _owner;
+    readonly PadOwner _owner = new();
     readonly ScreenFlow _flow;
     ScreenLight _light;
     bool _holds;
@@ -74,7 +74,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenStack _painter;
     ScreenRect _shown;
     bool _owed; // the drawing did not get through
-    long _goneAt, _cameAt = long.MinValue / 2;
+    long _goneAt;
 
     // The rest of the program, as it was at the last look.
     long _lookAt;
@@ -97,7 +97,6 @@ sealed class StreamClient : IScreenOrders, IDisposable
         (_host, _settings, _log) = (host, settings, log);
         _parts = host.NewParts(settings, Wake);
         _flow = new ScreenFlow(this, _parts);
-        _owner = new PadOwner(settings.Kept.HadControllers);
         _thread = new Thread(Run) { IsBackground = true, Name = "box display" };
     }
 
@@ -186,7 +185,6 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _holds = _owner.Decide(Place());
         if (_holds) _pads.Hold();
         else _pads.LetGo();
-        _settings.Keep(_settings.Kept with { HadControllers = _owner.Last });
 
         bool sounds = _play != null && _on != null && (_hasShown || _state is LinkWatchState.Starting or LinkWatchState.Watching)
             && _state != LinkWatchState.Ended && _picked.View.Sound;
@@ -256,15 +254,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (on == null)
         {
             _goneAt = now;
-            // Its controllers go back, and a display that comes back does not
-            // take them again.
             _flow.Gone();
             return;
         }
         _painter = new ScreenStack(on.CanvasWidth, on.CanvasHeight, _layers);
         _light.Light(now);
-        _cameAt = now;
-        _owner.DisplayCame();
     }
 
     void NoPainter()
@@ -288,12 +282,17 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// back by itself.</summary>
     bool Plays => _play != null && _hasShown && _state != LinkWatchState.Ended;
 
-    PadPlace Place() => new(Lit: _on != null && _light.Lit, Plays, _flow.Menu, _hostPlays, _browserPlays, HasPc: _pcs.Length > 0, PcConnected: _pcs.Any(pc => pc.Connected), Came: Came);
+    /// <summary>Somebody who pressed something on a page this long ago may be
+    /// reading it.</summary>
+    const int UsedMs = 60_000;
+    long _usedAt = -UsedMs;
 
-    /// <summary>A television takes longer than this to show its first picture,
-    /// so who presses a button before is not in front of it.</summary>
-    const int CameMs = 5000;
-    bool Came => MenuClock.NowMs - _cameAt < CameMs;
+    PadPlace Place()
+    {
+        long now = MenuClock.NowMs;
+        return new(Lit: _on != null && _light.Lit, Plays, _flow.Menu, _hostPlays, _browserPlays, HasPc: _pcs.Length > 0, PcConnected: _pcs.Any(pc => pc.Connected),
+            Used: _play != null || now - _usedAt < UsedMs, At: now);
+    }
 
     void Press(long now)
     {
@@ -301,6 +300,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         {
             while (_pads.TryTake(out var key))
             {
+                _usedAt = now;
                 _light.Press(key == PadKey.Both, others: false, now);
                 _flow.Press(key, Facts(), now);
             }
@@ -309,8 +309,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (_on == null) return;
         var glance = _pads.Glance();
         if (glance == PadGlance.Nothing) return;
-        if (glance == PadGlance.Pressed && Came) _owner.WasInUse();
-        _light.Press(glance == PadGlance.Both, PadOwner.HasOthers(Place()), now);
+        _light.Press(glance == PadGlance.Both, _owner.HasOthers(Place()), now);
         // Whoever holds View and Menu for a second wants the screen, also when
         // it was black until then.
         if (glance == PadGlance.Both) _flow.Called(Facts());
@@ -319,7 +318,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenFacts Facts() => new()
     {
         Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
-        Address = _host.Address, Holds = _holds, Others = PadOwner.HasOthers(Place()), Labels = _pads.Labels,
+        Address = _host.Address, Holds = _holds, Others = _owner.HasOthers(Place()), Labels = _pads.Labels,
         Play = _play == null ? null : new ScreenPlay(_pc, _name)
         {
             State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
@@ -332,7 +331,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     {
         End();
         if (_screen == null) Open();
-        if (!_picks.TryGetValue(pc, out var picks)) _picks[pc] = picks = new ScreenPicks();
+        if (!_picks.TryGetValue(pc, out var picks)) _picks[pc] = picks = new ScreenPicks(_settings.Kept.ViewOf(pc));
         long now = MenuClock.NowMs;
         (_pc, _picked, _name) = (pc, picks, _host.Paired.FirstOrDefault(p => p.Fingerprint.Equals(pc, StringComparison.OrdinalIgnoreCase)).Name ?? "The PC");
         (_state, _hasShown, _held, _until, _monitors) = (LinkWatchState.Unlinked, false, false, 0, []);
@@ -410,6 +409,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
                 _until = PlayTalk.Text(news, "type") == "waiting" && news["seconds"] is JsonValue s && s.TryGetValue(out int seconds) && seconds > 0 ? now + seconds * 1000L : 0;
                 if (news["displays"] is JsonArray displays) _monitors = displays.Select(Monitor).OfType<ScreenMonitor>().Take(MostMonitors).ToArray();
                 Tell(play, _picked.Hear(news["view"] as JsonObject));
+                KeepView();
                 break;
             case "held":
                 _held = news["on"] is JsonValue on && on.TryGetValue(out bool held) && held;
@@ -428,11 +428,30 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (view != null) play.Watch.Say(new JsonObject { ["type"] = "view", ["view"] = view }.ToJsonString());
     }
 
+    /// <summary>Keeps what was picked for this PC's picture, for the next start
+    /// of the box. A PC that is no longer paired leaves the file.</summary>
+    void KeepView()
+    {
+        var (kept, view) = (_settings.Kept, _picked.View);
+        if ((kept.ViewOf(_pc) ?? new ScreenView()) == view) return;
+        var views = new Dictionary<string, ScreenView>();
+        foreach (var (pc, _) in _host.Paired)
+        {
+            if ((pc.Equals(_pc, StringComparison.OrdinalIgnoreCase) ? view : kept.ViewOf(pc)) is { } its) views[pc] = its;
+        }
+        _settings.Keep(kept with { Views = views });
+    }
+
     // ----- what a press orders ---------------------------------------------
 
     void IScreenOrders.Watch(string fingerprint) => Begin(fingerprint);
     void IScreenOrders.Stop() => End();
-    void IScreenOrders.View(ScreenView view) { if (_play is { } play) Tell(play, _picked.Pick(view)); }
+    void IScreenOrders.View(ScreenView view)
+    {
+        if (_play is not { } play) return;
+        Tell(play, _picked.Pick(view));
+        KeepView();
+    }
     void IScreenOrders.Take() => _owner.Take();
     void IScreenOrders.Give() => _owner.Give();
 }

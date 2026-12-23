@@ -196,7 +196,7 @@ namespace BoxModel
         /// asked for.</summary>
         internal const int MostWidth = 1920, MostHeight = 1080;
 
-        private const int LookMicros = 500_000, AgainMicros = 5_000_000, GoneMicros = 10_000_000, StreamMicros = 5_000, UnsentMicros = 20_000, PlayingMicros = 100_000;
+        private const int LookMicros = 500_000, AgainMicros = 5_000_000, GoneMicros = 10_000_000, MinuteMicros = 60_000_000, StreamMicros = 5_000, UnsentMicros = 20_000, PlayingMicros = 100_000;
         private const int Stamps = 256, MostRefused = 100;
 
         private readonly Action<string> _line;
@@ -521,7 +521,11 @@ namespace BoxModel
                 {
                     if (sockets[i].Id != _output) continue;
                     if (sockets[i].Connected == 0) break;
-                    if (_goneSince != 0) CameBack();
+                    _goneSince = 0;
+                    _beside.Clear();
+                    for (int n = 0; n < count; n++)
+                        if (Usable(sockets[n])) _beside.Add(sockets[n].Id);
+                    Compare(now);
                     return;
                 }
                 // A display that was unplugged, switched off or is changing its
@@ -529,13 +533,15 @@ namespace BoxModel
                 if (_goneSince == 0) _goneSince = now;
             }
 
+            // The wait for it is over at once when its cable is in another
+            // socket. A display that has been at one all along has to wait.
+            bool waits = _on != null && now - _goneSince < GoneMicros;
             int found = -1;
             for (int i = 0; i < count && found < 0; i++)
-                if (Usable(sockets[i])) found = i;
+                if (Usable(sockets[i]) && !(waits && _beside.Contains(sockets[i].Id))) found = i;
             if (_on != null)
             {
-                // The wait is over at once when the cable is in the other socket.
-                if (found < 0 && now - _goneSince < GoneMicros) return;
+                if (found < 0 && waits) return;
                 TurnOff();
             }
             if (found < 0)
@@ -547,15 +553,32 @@ namespace BoxModel
             TurnOn(sockets[found].Id);
         }
 
-        /// <summary>The display is there again after it was gone. It may be
-        /// another one.</summary>
-        private void CameBack()
+        // The usable sockets that were connected while the display was there.
+        private readonly HashSet<int> _beside = new();
+        private long _onAt, _nextAsk;
+
+        /// <summary>Looks at the description of the display that is on. Another
+        /// one means another display, and it is started anew. Some displays have
+        /// none to give while they start or show another input, and the kernel
+        /// then takes 1024x768 without sound. It asks only when the plug's
+        /// signal changes, so the box has it ask again: every five seconds for
+        /// a minute, then once a minute while no picture runs, since asking can
+        /// take a tenth of a second.</summary>
+        private void Compare(long now)
         {
-            _goneSince = 0;
-            const int most = 16;
-            var sockets = stackalloc ScreenLib.Output[most];
-            ScreenLib.boxdisp_outputs(_display, sockets, most, 1);
-            if (Description(_output).AsSpan().SequenceEqual(_description)) return;
+            var description = Description(_output);
+            if (description.Length == 0)
+            {
+                bool first = now - _onAt < MinuteMicros;
+                if (_memory || now < _nextAsk || (!first && _source != null)) return;
+                const int most = 16;
+                var sockets = stackalloc ScreenLib.Output[most];
+                ScreenLib.boxdisp_outputs(_display, sockets, most, 1);
+                description = Description(_output);
+                _nextAsk = Micros() + (first ? AgainMicros : MinuteMicros);
+                if (description.Length == 0) return;
+            }
+            if (description.AsSpan().SequenceEqual(_description)) return;
             int output = _output;
             TurnOff();
             TurnOn(output);
@@ -591,6 +614,7 @@ namespace BoxModel
                 _output = output;
                 _goneSince = 0;
                 _description = Description(output);
+                _nextAsk = (_onAt = Micros()) + AgainMicros;
                 SetMargins();
                 bool large = m.Width > 1920 || m.Height > 1200;
                 double part = large ? Math.Min(1920.0 / m.Width, 1080.0 / m.Height) : 1;
@@ -756,6 +780,13 @@ namespace BoxModel
 
         private void Feed()
         {
+            // The rest after a failure is over. A PC on whose screen nothing
+            // moves sends nothing by itself, so it is asked.
+            if (_decoderFrom != 0 && Micros() >= _decoderFrom)
+            {
+                _decoderFrom = 0;
+                _source.NeedKeyFrame();
+            }
             while (true)
             {
                 if (!_hasUnit)

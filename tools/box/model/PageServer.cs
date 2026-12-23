@@ -228,6 +228,8 @@ public sealed class PageServer
                 return;
             }
             res.KeepAlive = true;
+            // A visit to this page is a visit to the box as well.
+            if (path == RemotePlayPage) await TakeJoin();
             switch (path)
             {
                 case "/ws" when req.IsWebSocketRequest:

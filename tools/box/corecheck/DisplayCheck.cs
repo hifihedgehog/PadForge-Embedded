@@ -593,6 +593,14 @@ static class DisplayCheck
         bool open = flow.Menu;
         flow.Press(PadKey.Accept, Facts(), 9600);
         Is("a picture that is gone takes its menu along", open && !flow.Menu && orders.Heard() == "nothing");
+        ScreenFacts running = f with { Play = play };
+        flow.Called(running);
+        flow.Press(PadKey.Down, running, 9700);
+        string low = flow.Page(running, 9700).Picked;
+        flow.Page(f, 9800);
+        flow.Called(running);
+        Is("a menu that the PC's end closed begins at the top as well", low == "quality" && flow.Page(running, 9900).Picked == "go");
+        flow.Press(PadKey.Back, running, 9900);
         Is("one display is no choice", !new[] { flow }.Any(_ =>
         {
             var one = Facts(Play(LinkWatchState.Watching, shown: true) with { Monitors = [new("1", 1, 1)] });
@@ -605,6 +613,8 @@ static class DisplayCheck
     {
         static JsonObject From(string json) => JsonNode.Parse(json).AsObject();
         static string Text(JsonObject o) => o?.ToJsonString() ?? "nothing";
+        Is("what the box kept", Text(new ScreenPicks(new ScreenView { Quality = "best", Sound = false, Display = "D3", Pointer = 4 }).Whole()), """{"quality":"best","sound":false,"display":"D3","pointer":4}""");
+        Is("a part of it that is no use", Text(new ScreenPicks(new ScreenView { Quality = null, Display = null, Pointer = 99 }).Whole()), """{"quality":"balanced","sound":true,"display":"","pointer":1}""");
         var picks = new ScreenPicks();
         Is("the whole of it", Text(picks.Whole()), """{"quality":"balanced","sound":true,"display":"","pointer":1}""");
         const string theirs = """nothing {"quality":"best","sound":false,"display":"D2","pointer":2.5}""";

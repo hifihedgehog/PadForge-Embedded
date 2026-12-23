@@ -383,9 +383,20 @@
         return done;
     }
 
+    // The box gives up a connection that has stood still for 20 seconds and can
+    // tell nobody, since nothing gets there. A page that only listens would go
+    // on showing old values. Whatever it sends draws the answer that the
+    // connection is gone, and the page connects again. It speaks up when it
+    // comes into view, when the network is back, and every ten seconds while
+    // it shows.
+    var line = null;
+    function speak() {
+        if (line && line.readyState === 1 && document.visibilityState === "visible") line.send(JSON.stringify({ op: "here" }));
+    }
+
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
-        var ws = new WebSocket(proto + "//" + location.host + "/ws");
+        var ws = line = new WebSocket(proto + "//" + location.host + "/ws");
         ws.onopen = function () {
             if (toModel) Model.connect(function (msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); });
             setLink(true);
@@ -2606,7 +2617,10 @@
         window.addEventListener("focus", tellCurrent);
         document.addEventListener("visibilitychange", function () {
             if (document.visibilityState === "visible") tellCurrent();
+            speak();
         });
+        ["focus", "pageshow", "online"].forEach(function (name) { window.addEventListener(name, speak); });
+        setInterval(speak, 10000);
         watchLive();
         render();
         route();

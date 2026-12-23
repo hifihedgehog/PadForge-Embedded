@@ -342,6 +342,7 @@ namespace BoxModel
         {
             long now = MenuClock.NowMs;
             _glance = PadGlance.Nothing;
+            bool named = false;
             foreach (var ud in List(now))
             {
                 // A device nothing reads has no state (InputManager.ReadGate.cs).
@@ -352,6 +353,13 @@ namespace BoxModel
                 }
                 if (!_watched.TryGetValue(ud.InstanceGuid, out var steer)) _watched[ud.InstanceGuid] = steer = new PadSteer();
                 steer.Read(state, now, Note);
+                // Until the screen has had a controller, the first one names
+                // the buttons by its maker, as PadForge does for a controller
+                // SDL says nothing of (InputManager.LabelsOf). SDL itself is
+                // asked on the input loop's thread alone.
+                if (_labelsOf != Guid.Empty || named) continue;
+                named = true;
+                _labels = ud.VendorId switch { 0x054C => OskFamily.PlayStation, 0x057E => OskFamily.Nintendo, _ => OskFamily.Xbox };
             }
             return _glance;
         }
@@ -459,66 +467,59 @@ namespace BoxModel
     /// <param name="HasPc">The box is linked with a PC, connected or
     /// not.</param>
     /// <param name="PcConnected">One of them is connected now.</param>
-    /// <param name="Came">The display was switched on a moment ago, and it is
-    /// still being seen whether somebody plays.</param>
-    internal readonly record struct PadPlace(bool Lit, bool Plays, bool Menu, bool Host, bool Browser, bool HasPc, bool PcConnected, bool Came = false);
+    /// <param name="Used">Somebody uses the display's pages: a press on them was
+    /// a moment ago, or a PC was asked for its picture there.</param>
+    /// <param name="At">The time, in milliseconds.</param>
+    internal readonly record struct PadPlace(bool Lit, bool Plays, bool Menu, bool Host, bool Browser, bool HasPc, bool PcConnected, bool Used, long At);
 
     /// <summary>Who has the controllers: the box's screen, or the PCs and the
     /// console they play on.
     ///
     /// A display that is only plugged in must never silence a controller
-    /// somebody plays with. By itself the screen has them only when there is
+    /// somebody plays with. By itself the screen has them only while there is
     /// nobody else. View and Menu held for a second give them to the screen,
-    /// and Back on its first page gives them back. With a linked PC that choice
-    /// is kept.</summary>
+    /// and Back on its first page gives them back.</summary>
     internal sealed class PadOwner
     {
-        private bool _taken, _dark, _host, _browser;
+        /// <summary>A PC whose link broke counts as there for this long, and so
+        /// does one that was linked when the box started. Its player goes on
+        /// pressing buttons, and those are no orders to the display's
+        /// pages.</summary>
+        internal const int BackMs = 120_000;
 
-        /// <summary>With a linked PC, the screen had the controllers last. Kept
-        /// in the settings of the screen.</summary>
-        internal bool Last { get; private set; }
-
-        internal PadOwner(bool last) => Last = last;
+        private bool _begun, _taken, _has, _host, _browser;
+        private long? _pcAt;
 
         /// <summary>Whether the screen has the controllers now. Called with
         /// each change, since what came and went counts too.</summary>
         internal bool Decide(in PadPlace now)
         {
+            if (!_begun && now.HasPc) _pcAt = now.At;
+            _begun = true;
             // Who comes to play now has them, whatever was chosen before.
             if ((now.Host && !_host) || (now.Browser && !_browser)) _taken = false;
             (_host, _browser) = (now.Host, now.Browser);
-            if (!now.Lit)
+            // A linked PC connects by itself, with a player or without one. It
+            // leaves them to somebody who uses the display's pages just then.
+            if (now.PcConnected)
             {
-                (_taken, _dark) = (false, true);
-                return false;
+                if (_has && now.Used && !PcIsThere(now with { PcConnected = false })) _taken = true;
+                _pcAt = now.At;
             }
-            if (now.Menu) return true;
-            if (now.Plays) return false;
-            if (_taken) return true;
-            if (now.Host || now.Browser) return false;
-            if (!now.HasPc) return true;
-            // Somebody may play on that PC, or have played on it while the
-            // display was black.
-            return Last && !((_dark || now.Came) && now.PcConnected);
+            if (!now.Lit) _taken = false;
+            return _has = now.Lit && (now.Menu || (!now.Plays && (_taken || !HasOthers(now))));
         }
 
         /// <summary>Whether somebody else could have the controllers, so that
         /// the page offers to give them back.</summary>
-        internal static bool HasOthers(in PadPlace now) => now.Host || now.Browser || now.HasPc;
+        internal bool HasOthers(in PadPlace now) => now.Host || now.Browser || PcIsThere(now);
+
+        private bool PcIsThere(in PadPlace now) => now.PcConnected || (_pcAt is { } at && now.At - at < BackMs);
 
         /// <summary>View and Menu were held: the screen has them.</summary>
-        internal void Take() => (_taken, _dark, Last) = (true, false, true);
+        internal void Take() => _taken = true;
 
         /// <summary>Back on the first page: the others have them.</summary>
-        internal void Give() => (_taken, Last) = (false, false);
-
-        /// <summary>A display was plugged in or switched on, so somebody is in
-        /// front of it.</summary>
-        internal void DisplayCame() => _dark = false;
-
-        /// <summary>A controller was used right after the display came. That is
-        /// somebody who played before.</summary>
-        internal void WasInUse() => _dark = true;
+        internal void Give() => _taken = false;
     }
 }

@@ -7,6 +7,7 @@
 // words (WebAssets/js/play_client.js and play.html). That page is English in
 // every language, and so are these.
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using PadForge.Common.Input.OnScreenKeyboard;
 using PadForge.Engine.RemotePlay.Link;
 
@@ -90,16 +91,20 @@ internal readonly record struct ScreenPc(string Fingerprint, string Name, bool C
 /// it.</summary>
 internal readonly record struct ScreenMonitor(string Id, int Width, int Height);
 
-/// <summary>What was picked for a picture, in the PC's own words for it. The PC
-/// keeps it for this box, and its copy counts (RemotePlayData.cs).</summary>
+/// <summary>What was picked for a picture, in the PC's own words for it. The box
+/// keeps it for each PC (ScreenKept.Views). While a picture plays, the PC's copy
+/// counts (RemotePlayData.cs).</summary>
 internal sealed record ScreenView
 {
-    internal string Quality { get; init; } = "balanced";
-    internal bool Sound { get; init; } = true;
+    public string Quality { get; init; } = "balanced";
+    // The file leaves out what is the kind's own nothing, and off is no such
+    // thing here.
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public bool Sound { get; init; } = true;
     /// <summary>Nothing is the PC's main display.</summary>
-    internal string Display { get; init; } = "";
+    public string Display { get; init; } = "";
     /// <summary>The pointer's size, 1 to 5.</summary>
-    internal double Pointer { get; init; } = 1;
+    public double Pointer { get; init; } = 1;
 }
 
 /// <summary>The picture that was asked for.</summary>
@@ -238,7 +243,12 @@ internal sealed class ScreenPicks
 {
     private readonly Dictionary<string, JsonNode> _open = new();
 
-    internal ScreenView View { get; private set; } = new();
+    internal ScreenView View { get; private set; }
+
+    /// <param name="kept">What the box kept of that PC, or null. It comes from a
+    /// file, so it may lack a part.</param>
+    internal ScreenPicks(ScreenView kept = null)
+        => View = kept == null ? new() : kept with { Quality = kept.Quality ?? "balanced", Display = kept.Display ?? "", Pointer = kept.Pointer is >= 1 and <= 5 ? kept.Pointer : 1 };
 
     /// <summary>Takes a pick. The result is what the PC has to hear, or null
     /// when nothing changed.</summary>
@@ -338,7 +348,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     /// is up.</summary>
     internal ScreenPage Page(ScreenFacts f, long now)
     {
-        if (f.Play is not { Shown: true }) Menu = false;
+        if (f.Play is not { Shown: true }) Close();
         if (f.Play != null) Leave();
         var page = f.Play is { } play ? Playing(f, play, now) : InPart(f, now) ?? Start(f);
         if (page?.Id != _page) (_page, _pageSince) = (page?.Id, now);
@@ -455,7 +465,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         var state = Seen(play, now);
         if (state == LinkWatchState.Ended)
         {
-            Menu = false;
+            Close();
             return Over(f, play, now);
         }
         if (Menu) return InMenu(f, play, state);

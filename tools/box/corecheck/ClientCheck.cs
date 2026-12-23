@@ -449,6 +449,7 @@ static class ClientCheck
             TheTroubles(box, pc);
             TheLast(box, pc);
         }
+        TheNextStart(end, pc);
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -471,12 +472,14 @@ static class ClientCheck
 
             settings.Keep(settings.Kept with { });
             Is("nothing changed, so nothing is written", !Until(() => File.Exists(path), 0.2));
-            var kept = new ScreenKept { On = true, Socket = "HDMI-2", Width = 1280, Height = 720, MilliHertz = 50000, Left = 1, Top = 2, Right = 3, Bottom = 4, HadControllers = true, LastPc = "AB" };
+            var kept = new ScreenKept { On = true, Socket = "HDMI-2", Width = 1280, Height = 720, MilliHertz = 50000, Left = 1, Top = 2, Right = 3, Bottom = 4, LastPc = "AB",
+                Views = new Dictionary<string, ScreenView> { ["AB"] = new() { Quality = "best", Sound = false, Display = "D2", Pointer = 2.5 }, ["CD"] = new() } };
             settings.Keep(kept);
             Comes("a change is written", () => File.Exists(path));
             settings.Write();
             var again = new ScreenSettings(path, true, lines.Add);
-            Is("and read again as it was", again.Kept == kept);
+            Is("and read again as it was", again.Kept with { Views = null } == kept with { Views = null } && again.Kept.Views.Count == 2);
+            Is("with what was picked for each PC", again.Kept.ViewOf("ab") == kept.ViewOf("AB") && again.Kept.ViewOf("CD") == new ScreenView() && again.Kept.ViewOf("EF") == null);
             Is("the user's choice counts where a desktop is installed", again.On);
             Is("the wish for the display", again.Wish == new ScreenWish { Socket = "HDMI-2", Width = 1280, Height = 720, MilliHertz = 50000, Left = 1, Top = 2, Right = 3, Bottom = 4 });
             Is("no second file is left", Directory.GetFiles(folder).Length == 1);
@@ -571,6 +574,7 @@ static class ClientCheck
 
         box.Pcs = [("FF", "Attic")];
         Comes("a paired PC that is off", () => box.Shows, "PadForge / Play a paired PC on this display. (>Attic Offline)");
+        Is("can have no controllers, so the screen keeps them", box.Pads.Held);
         box.Pcs = [(s_pcId.ToLowerInvariant(), "Desk")];
         Comes("one that is there", () => box.Shows, FirstPage);
         Comes("the controllers may play there, so the screen lets them go", () => !box.Pads.Held);
@@ -580,10 +584,9 @@ static class ClientCheck
         box.Pads.Look(PadGlance.Both);
         Comes("View and Menu do", () => box.Pads.Held);
         Comes("the page says what a press does", () => string.Join(", ", box.Client.Page.Hints.Select(h => h.Button + " " + h.Text)), "South Play, East Give the controllers back");
-        Comes("the file keeps who had them", () => box.FileSays, "{\"HadControllers\":true}");
         box.Pads.Press(PadKey.Back);
         Comes("Back gives them back", () => !box.Pads.Held);
-        Comes("which the file keeps too", () => box.FileSays, "{}");
+        Stays("for good, and the file knows nothing of it", () => !box.Pads.Held && box.FileSays == "no file");
         box.Pads.Look(PadGlance.Both);
         Comes("and once more", () => box.Pads.Held);
 
@@ -620,7 +623,7 @@ static class ClientCheck
         Is("Back takes the question away", pc.Next(), Leaves);
         Comes("and the first page is back", () => box.Shows, FirstPage);
         Is("nothing is watched", box.Client.Numbers() == null && box.Screen.Source == null);
-        Comes("the file keeps the PC", () => box.FileSays, "{\"HadControllers\":true,\"LastPc\":\"" + s_pcId.ToLowerInvariant() + "\"}");
+        Comes("the file keeps the PC", () => box.FileSays, "{\"LastPc\":\"" + s_pcId.ToLowerInvariant() + "\"}");
         box.Pads.Press(PadKey.Accept);
         Is("a press right after that is not for this page", pc.HeardNothing);
         Thread.Sleep(600);
@@ -706,6 +709,8 @@ static class ClientCheck
         Is("a pick the PC does not have is said again", pc.Next(), """{"type":"view","view":{"display":"\\\\.\\DISPLAY2"}}""");
         Comes("and what else it has counts", () => box.Shows,
             "Desk / Playing (Keep Playing, Quality Best Picture, Display Display 2 (1920 x 1080), >Sound off, Pointer Size 2.0\xD7, Stop)");
+        Comes("the file keeps them for this PC", () => box.FileSays, "{\"LastPc\":\"" + s_pcId.ToLowerInvariant() + "\",\"Views\":{\"" + s_pcId.ToLowerInvariant()
+            + "\":{\"Quality\":\"best\",\"Sound\":false,\"Display\":\"\\\\\\\\.\\\\DISPLAY2\",\"Pointer\":2}}}");
         box.Pads.Press(PadKey.Back);
         Comes("Back closes it", () => box.Client.Page == null && box.Screen.Shown.Empty && !box.Pads.Held);
 
@@ -787,17 +792,7 @@ static class ClientCheck
         Is("and no more", pc.Next(), Leaves);
         box.Screen.Plug(s_tv);
         Comes("a display that comes then shows the first page", () => box.Shows, FirstPage);
-        Stays("for a few seconds it leaves the controllers to the PC, where somebody may play", () => !box.Pads.Held);
-        Volatile.Write(ref s_ahead, s_ahead + 5_000);
-        Comes("nobody did, and the screen has them, as before", () => box.Pads.Held);
-        box.Screen.Plug(null);
-        Until(() => box.Client.Page == null);
-        box.Screen.Plug(s_tv);
-        Until(() => box.Client.Page != null);
-        box.Pads.Look(PadGlance.Pressed);
-        Thread.Sleep(200);
-        Volatile.Write(ref s_ahead, s_ahead + 5_000);
-        Stays("a press in those seconds is somebody who plays, and the PC keeps them", () => !box.Pads.Held);
+        Stays("and leaves the controllers to the PC, where somebody may play", () => !box.Pads.Held);
         box.Pads.Look(PadGlance.Both);
         Comes("until View and Menu are held", () => box.Pads.Held);
     }
@@ -880,8 +875,7 @@ static class ClientCheck
         Thread.Sleep(100);
         box.Screen.Plug(s_tv);
         Comes("a display that is switched off and on is lit", () => box.Shows, FirstPage);
-        Volatile.Write(ref s_ahead, s_ahead + 5_000);
-        Comes("and somebody is in front of it, when nobody plays", () => box.Pads.Held);
+        Stays("and the PC keeps the controllers", () => !box.Pads.Held);
         Volatile.Write(ref s_ahead, s_ahead + 600_000);
         Until(() => box.Client.Page == null);
         box.Client.Watch(s_pcId.ToLowerInvariant());
@@ -921,7 +915,10 @@ static class ClientCheck
         box.Motion = true;
         Comes("an emulator that reads the motion gets the controllers", () => !box.Pads.Held);
         box.Motion = false;
-        Comes("until it ends", () => box.Pads.Held);
+        Stays("when it ends, they are the linked PC's", () => !box.Pads.Held);
+        Thread.Sleep(600);
+        box.Pads.Look(PadGlance.Both);
+        Until(() => box.Pads.Held);
         box.Cable = true;
         Comes("a computer on the USB port gets them", () => !box.Pads.Held);
         box.Pads.Look(PadGlance.Both);
@@ -980,13 +977,52 @@ static class ClientCheck
         pc.IsStill = false;
     }
 
+    /// <summary>The box starts anew: what was picked is there, and a PC that
+    /// connects late finds who has the controllers.</summary>
+    static void TheNextStart(LinkServer end, Pc pc)
+    {
+        string own = s_pcId.ToLowerInvariant();
+        using var box = new Box(new ScreenKept { LastPc = own, Views = new Dictionary<string, ScreenView> { [s_pcId] = new() { Quality = "best", Sound = false, Pointer = 3 } } });
+        box.Pcs = [(own, "Desk")];
+        box.Screen.Plug(s_tv);
+        box.Client.Start();
+        Comes("the box starts anew, and its PC is not there yet", () => box.Client.Page?.Id, "start");
+        box.Pads.Look(PadGlance.Pressed);
+        Stays("the controllers wait for it, whatever is pressed", () => !box.Pads.Held);
+        Volatile.Write(ref s_ahead, s_ahead + PadOwner.BackMs);
+        box.Pads.Look(PadGlance.Pressed);
+        Comes("after two minutes the screen has them", () => box.Pads.Held);
+        Thread.Sleep(600);
+        box.Own = end;
+        Comes("the PC connects, and somebody may play there: it has them", () => !box.Pads.Held && box.Shows == FirstPage);
+        box.Own = null;
+        Until(() => box.Shows != FirstPage);
+        Stays("its link breaks for a moment, and they stay its own", () => !box.Pads.Held);
+        Volatile.Write(ref s_ahead, s_ahead + PadOwner.BackMs);
+        box.Pads.Look(PadGlance.Pressed);
+        Comes("two minutes later the screen has them", () => box.Pads.Held);
+        Until(() => box.Client.Page?.Id == "start");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Down);
+        Thread.Sleep(200);
+        box.Own = end;
+        Comes("the PC connects while somebody uses the page", () => box.Shows, FirstPage);
+        Stays("which keeps them", () => box.Pads.Held);
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Accept);
+        Is("the PC is asked with what was picked before", pc.Next(), Playing.Replace("balanced", "best").Replace("true,\"display", "false,\"display").Replace("\"pointer\":1", "\"pointer\":3"));
+        box.Client.Dispose();
+        Is("and the box leaves", pc.Next(), Leaves);
+    }
+
     static void TheLast(Box box, Pc pc)
     {
         box.Client.Dispose();
         Is("a box that stops says so to the PC", pc.Next(), Leaves);
         Is("it lets everything go", box.Pads.Closed && box.Speaker.Closed && box.More.Closed && box.Mark.Closed && box.Screen.Closed && box.Screen.Source == null && box.Speaker.Plays == "nothing");
         Is("and was opened once", box.Opened == 1);
-        Is("the file has the PC and who had the controllers", box.FileSays, "{\"HadControllers\":true,\"LastPc\":\"" + s_pcId + "\"}");
+        Is("the file has the PC and what was picked for it", box.FileSays, "{\"LastPc\":\"" + s_pcId + "\",\"Views\":{\"" + s_pcId.ToLowerInvariant()
+            + "\":{\"Quality\":\"balanced\",\"Sound\":true,\"Display\":\"\",\"Pointer\":1}}}");
         Is("the log has the states and the end", new[] { "Asking", "Waiting", "Watching" }.All(state => box.Lines.Contains("display: " + state)) && box.Lines.Last() == "display: the picture is over");
     }
 }
