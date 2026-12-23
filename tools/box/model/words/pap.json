@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge ta konektando ku {0}. Konekt\u00e1 e telef\u00f2n aki ku {0}, despues habri e adr\u00e8s aki.",
   "Box_SetUp_ComesBack_Format": "Si PadForge no por konekt\u00e1 ku {0}, e red aki ta bolbe, i e p\u00e1gina aki ta bisa pakiko.",
   "Box_SetUp_NoCode": "E k\u00f3digo di akseso lo no mustra aki te ora bo paga e aparato kaminda PadForge ta kore i sende e atrobe, i habri e p\u00e1gina aki di nobo.",
+  "Box_SetUp_CodeAfter_Format": "Despues ku PadForge konekt\u00e1, habri {0} riba e red ei. E p\u00e1gina einan ta mustra e k\u00f3digo di akseso.",
   "Box_FirstVisit_Lead": "E p\u00e1gina di PadForge ta habri solamente ku e k\u00f3digo aki, i e adr\u00e8s aki bou ta inklu\u00ed e k\u00f3digo.",
   "Box_FirstVisit_Open": "Habri p\u00e1gina",
   "Box_FirstVisit_Keep": "E k\u00f3digo ta mustra aki te ora e habri e p\u00e1gina di PadForge pa prom\u00e9 biaha. Warda e adr\u00e8s pa habri e p\u00e1gina riba un otro aparato.",

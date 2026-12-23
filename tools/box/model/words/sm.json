@@ -98,6 +98,7 @@
   "Box_SetUp_Joining_Format": "O lo\u02bbo feso\u02bbota\u02bbi PadForge i {0}. Fa\u02bbafeso\u02bbota\u02bbi lenei telefoni i {0}, ona tatala lea o lenei tuatusi.",
   "Box_SetUp_ComesBack_Format": "Afai e le mafai e PadForge ona feso\u02bbota\u02bbi i {0}, e toe fo\u02bbi mai lenei feso\u02bbota\u02bbiga, ma ta\u02bbua e lenei itulau le mafua\u02bbaga.",
   "Box_SetUp_NoCode": "O le a l\u0113 fa\u02bbaalia iinei le code e ulufale ai se\u02bbia e tape ma toe ki le masini o lo\u02bbo galue ai PadForge, ma toe tatala lenei itulau.",
+  "Box_SetUp_CodeAfter_Format": "A uma ona feso\u02bbota\u02bbi PadForge, tatala le {0} i lena feso\u02bbota\u02bbiga. O le itulau iina e fa\u02bbaalia ai le code e ulufale ai.",
   "Box_FirstVisit_Lead": "E na\u02bbo lenei code e tatala ai le itulau a PadForge, ma o lo\u02bbo aofia i le tuatusi i lalo.",
   "Box_FirstVisit_Open": "Tatala le Itulau",
   "Box_FirstVisit_Keep": "E fa\u02bbaali le code iinei se\u02bbia o\u02bbo ina tatala ai mo le taimi muamua le itulau a PadForge. Teu le tuatusi e tatala ai le itulau i se isi masini.",

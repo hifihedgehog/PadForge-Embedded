@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge po lidhet me rrjetin {0}. Lidhe k\u00ebt\u00eb telefon me rrjetin {0}, pastaj hap k\u00ebt\u00eb adres\u00eb.",
   "Box_SetUp_ComesBack_Format": "N\u00ebse PadForge nuk mund t\u00eb lidhet me rrjetin {0}, rrjeti aktual kthehet dhe kjo faqe tregon arsyen.",
   "Box_SetUp_NoCode": "Kodi i qasjes nuk do t\u00eb shfaqet k\u00ebtu derisa ta fik\u00ebsh dhe ta ndez\u00ebsh pajisjen ku ekzekutohet PadForge dhe ta hap\u00ebsh p\u00ebrs\u00ebri k\u00ebt\u00eb faqe.",
+  "Box_SetUp_CodeAfter_Format": "Pasi t\u00eb lidhet PadForge, hap {0} n\u00eb at\u00eb rrjet. Faqja atje tregon kodin e qasjes.",
   "Box_FirstVisit_Lead": "Faqja e PadForge hapet vet\u00ebm me k\u00ebt\u00eb kod, dhe adresa m\u00eb posht\u00eb e p\u00ebrmban at\u00eb.",
   "Box_FirstVisit_Open": "Hap faqen",
   "Box_FirstVisit_Keep": "Kodi shfaqet k\u00ebtu derisa faqja e PadForge t\u00eb hapet me t\u00eb p\u00ebr her\u00eb t\u00eb par\u00eb. Ruaje adres\u00ebn p\u00ebr ta hapur faqen n\u00eb nj\u00eb pajisje tjet\u00ebr.",

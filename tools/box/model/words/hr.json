@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge se povezuje na mre\u017eu {0}. Pove\u017eite ovaj telefon na mre\u017eu {0}, a zatim otvorite ovu adresu.",
   "Box_SetUp_ComesBack_Format": "Ako se PadForge ne mo\u017ee povezati na mre\u017eu {0}, trenuta\u010dna \u0107e se mre\u017ea ponovno pojaviti, a na ovoj \u0107e stranici biti naveden razlog.",
   "Box_SetUp_NoCode": "Pristupni k\u00f4d prikazat \u0107e se ovdje tek kada isklju\u010dite i ponovno uklju\u010dite ure\u0111aj na kojem radi PadForge te ponovno otvorite ovu stranicu.",
+  "Box_SetUp_CodeAfter_Format": "Kada se PadForge pove\u017ee, otvorite {0} na toj mre\u017ei. Stranica ondje prikazuje pristupni k\u00f4d.",
   "Box_FirstVisit_Lead": "Stranica programa PadForge otvara se samo s ovim k\u00f4dom, a adresa u nastavku ga sadr\u017ei.",
   "Box_FirstVisit_Open": "Otvori stranicu",
   "Box_FirstVisit_Keep": "K\u00f4d se ovdje prikazuje dok se njime prvi put ne otvori stranica programa PadForge. Spremite adresu da biste otvorili stranicu na drugom ure\u0111aju.",

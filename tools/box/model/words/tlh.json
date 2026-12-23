@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "{0} rartaH PadForge. {0} SIr'o'Daq QumwI'vam yIrar, ghIq SIr'o' Daqvam yIpoSmoH.",
   "Box_SetUp_ComesBack_Format": "{0} rarlaHbe'chugh PadForge, chegh SIr'o'vam, 'ej meq ja' tenwalvam.",
   "Box_SetUp_NoCode": "PadForge QapmoHbogh jan Dachu'Ha'pa' 'ej Dachu'qa'pa' 'ej tenwalvam DapoSmoHqa'pa', naDev 'elmeH ngoq 'anglu'be'.",
+  "Box_SetUp_CodeAfter_Format": "rarta'DI' PadForge, SIr'o'vetlhDaq {0} yIpoSmoH. 'elmeH ngoq 'ang pa' tenwal.",
   "Box_FirstVisit_Lead": "ngoqvam lo'lu'DI' neH poSchoH PadForge tenwal, 'ej ngoqvam ngaS bIngDaq SIr'o' Daq.",
   "Box_FirstVisit_Open": "tenwal yIpoSmoH",
   "Box_FirstVisit_Keep": "wa'DIch PadForge tenwal poSmoHpa' ngoq, naDev 'anglu'. latlh janDaq tenwal DapoSmoHmeH, SIr'o' Daq yIpol.",

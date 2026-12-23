@@ -115,6 +115,7 @@
   "Box_SetUp_Joining_Format": "PadForge sta ta konekta na {0}. Konekta es telem\u00f3vel na {0}, dip\u00f4s abri es enderesu.",
   "Box_SetUp_ComesBack_Format": "Si PadForge ka konsigi konekta na {0}, es redi ta volta, i es p\u00e1jina ta fla pamodi.",
   "Box_SetUp_NoCode": "K\u00f3digu di asesu ka ta parse li ti ki bu disliga i torna liga dispozitivu undi PadForge ta roda, i abri es p\u00e1jina otu b\u00eas.",
+  "Box_SetUp_CodeAfter_Format": "Dip\u00f4s ki PadForge konekta, abri {0} na kel redi. P\u00e1jina la ta mostra k\u00f3digu di asesu.",
   "Box_FirstVisit_Lead": "P\u00e1jina di PadForge ta abri s\u00f3 ku es k\u00f3digu, i enderesu li baxu ta inklui-l.",
   "Box_FirstVisit_Open": "Abri p\u00e1jina",
   "Box_FirstVisit_Keep": "K\u00f3digu ta parse li ti ki e abri p\u00e1jina di PadForge pa primeru b\u00eas. Guarda enderesu pa abri p\u00e1jina na otu dispozitivu.",

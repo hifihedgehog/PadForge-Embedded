@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge si sta connettendo a {0}. Connetti questo telefono a {0}, poi apri questo indirizzo.",
   "Box_SetUp_ComesBack_Format": "Se PadForge non riesce a connettersi a {0}, la rete attuale riappare e questa pagina spiega il motivo.",
   "Box_SetUp_NoCode": "Il codice di accesso non comparir\u00e0 qui finch\u00e9 non spegni e riaccendi il dispositivo su cui \u00e8 in esecuzione PadForge e riapri questa pagina.",
+  "Box_SetUp_CodeAfter_Format": "Dopo che PadForge si \u00e8 connesso, apri {0} su quella rete. La pagina che si apre mostra il codice di accesso.",
   "Box_FirstVisit_Lead": "La pagina di PadForge si apre solo con questo codice, e l'indirizzo qui sotto lo include.",
   "Box_FirstVisit_Open": "Apri pagina",
   "Box_FirstVisit_Keep": "Il codice compare qui finch\u00e9 non viene usato per la prima volta per aprire la pagina di PadForge. Conserva l'indirizzo per aprire la pagina su un altro dispositivo.",

@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge sa prip\u00e1ja do siete {0}. Pripojte tento telef\u00f3n do siete {0} a potom otvorte t\u00fato adresu.",
   "Box_SetUp_ComesBack_Format": "Ak sa PadForge nedok\u00e1\u017ee pripoji\u0165 do siete {0}, vr\u00e1ti sa s\u00fa\u010dasn\u00e1 sie\u0165 tohto telef\u00f3nu a t\u00e1to str\u00e1nka uvedie d\u00f4vod.",
   "Box_SetUp_NoCode": "Pr\u00edstupov\u00fd k\u00f3d sa tu zobraz\u00ed, a\u017e ke\u010f zariadenie, na ktorom be\u017e\u00ed PadForge, vypnete a znova zapnete a t\u00fato str\u00e1nku otvor\u00edte e\u0161te raz.",
+  "Box_SetUp_CodeAfter_Format": "Ke\u010f sa PadForge pripoj\u00ed do siete, otvorte v tej istej sieti adresu {0}. Str\u00e1nka na tejto adrese zobraz\u00ed pr\u00edstupov\u00fd k\u00f3d.",
   "Box_FirstVisit_Lead": "Str\u00e1nka programu PadForge sa otvor\u00ed iba s t\u00fdmto k\u00f3dom a adresa ni\u017e\u0161ie ho obsahuje.",
   "Box_FirstVisit_Open": "Otvori\u0165 str\u00e1nku",
   "Box_FirstVisit_Keep": "K\u00f3d sa tu zobrazuje, k\u00fdm sa n\u00edm prv\u00fdkr\u00e1t neotvor\u00ed str\u00e1nka programu PadForge. Adresu si uschovajte, aby ste mohli str\u00e1nku otvori\u0165 na inom zariaden\u00ed.",

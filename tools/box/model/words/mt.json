@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge qed jikkonnettja ma' {0}. Qabbad dan it-telefon ma' {0}, imbag\u0127ad ifta\u0127 dan l-indirizz.",
   "Box_SetUp_ComesBack_Format": "Jekk PadForge ma jistax jikkonnettja ma' {0}, dan in-netwerk jer\u0121a' lura, u din il-pa\u0121na tg\u0127id g\u0127aliex.",
   "Box_SetUp_NoCode": "Il-kodi\u010bi ta' a\u010b\u010bess mhux se jidher hawn qabel ma titfi u ter\u0121a' tixg\u0127el l-apparat li ja\u0127dem fuqu PadForge, u mbag\u0127ad ter\u0121a' tifta\u0127 din il-pa\u0121na.",
+  "Box_SetUp_CodeAfter_Format": "Wara li PadForge jikkonnettja, ifta\u0127 {0} fuq dak in-netwerk. Il-pa\u0121na hemmhekk turi l-kodi\u010bi ta' a\u010b\u010bess.",
   "Box_FirstVisit_Lead": "Il-pa\u0121na ta' PadForge tinfeta\u0127 biss b'dan il-kodi\u010bi, u l-indirizz hawn ta\u0127t jinkludih.",
   "Box_FirstVisit_Open": "Ifta\u0127 il-pa\u0121na",
   "Box_FirstVisit_Keep": "Il-kodi\u010bi jidher hawn sakemm jifta\u0127 il-pa\u0121na ta' PadForge g\u0127all-ewwel darba. \u017bomm l-indirizz biex tifta\u0127 il-pa\u0121na fuq apparat ie\u0127or.",

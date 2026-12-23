@@ -43,6 +43,12 @@ WorkingDirectory=/var/lib/padforge-embedded
 # voice macros into the temp folder, 68 MB of it, and the temp folder here is
 # memory (model/BoxCore.cs, VoiceModelFolder).
 CacheDirectory=padforge-embedded
+# From the boot on, the USB port tells the computer that a device is there,
+# and Windows would list an unknown device some 20 seconds later. This
+# quiets the port until the box presents a controller (usbip-gadget.c,
+# rest). It stands first, before anything that waits, and runs as root,
+# since udev may not have opened /dev/raw-gadget to the box's group yet.
+ExecStartPre=+-/usr/lib/padforge-embedded/gadget-run --rest
 # Started this early, the box could reach SDL while udev still has the
 # boot's device events queued, before 70-padforge-embedded.rules has opened
 # a pad's hidraw node to the input group. SDL could then read the pad

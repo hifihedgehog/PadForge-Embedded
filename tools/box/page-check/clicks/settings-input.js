@@ -29,6 +29,7 @@
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
         InputEngine: "Input Engine",                                       // 1153
+        KeyboardLayout: "Keyboard Layout",                                 // the box's own card
         AssignOffer: "Assignment Prompts",                                 // 5536
         BatteryNotify: "Battery Alerts",                                   // 5524
         AutoStart: "Auto-Start Engine on Launch",                          // 1156
@@ -232,7 +233,7 @@
         });
         var testOffered = commands.indexOf("TestBatteryNotify_Click") >= 0;
         var titles = qa(".st-card", panel("Input")).map(function (c) { return c.getAttribute("data-card"); });
-        if (JSON.stringify(titles) !== JSON.stringify([W.InputEngine, W.AssignOffer, W.BatteryNotify]))
+        if (JSON.stringify(titles) !== JSON.stringify([W.InputEngine, W.KeyboardLayout, W.AssignOffer, W.BatteryNotify]))
             throw new Error("the Input group's cards are " + JSON.stringify(titles));
         var g0 = typeof s.SelectedSettingsGroup === "string" ? s.SelectedSettingsGroup : "";
         var q0 = typeof s.SettingsSearchText === "string" ? s.SettingsSearchText : "";

@@ -448,11 +448,21 @@
                 out.notes.push("the restore's progress line " + (saw ? "showed" : "did not show") + " while it wrote");
                 await idleAgain(row, "after the restore");
             } else {
-                var st = statusText();
-                await press(cf[0], CANCEL);
-                await B.waitFor(function () { return !confirmEl() && !asked(); }, 8000, "Cancel to close the question");
-                await B.sleep(1500);
-                check(statusText() === st && row.BlissBoxIdle === true, "Cancel started a job");
+                // The status line clears its words by itself five seconds or
+                // more after they came, so an empty line is no job.
+                var st = statusText(), job = null, look = setInterval(function () {
+                    var s = statusText();
+                    if (s !== st && s !== "") job = "the status line read " + text(s);
+                    if (row.BlissBoxIdle !== true) job = "the port is busy";
+                }, 20);
+                try {
+                    await press(cf[0], CANCEL);
+                    await B.waitFor(function () { return !confirmEl() && !asked(); }, 8000, "Cancel to close the question");
+                    await B.sleep(1500);
+                } finally {
+                    clearInterval(look);
+                }
+                check(job === null && row.BlissBoxIdle === true, "Cancel started a job: " + (job || "the port is busy"));
             }
         }
         await ask(false);
@@ -555,6 +565,10 @@
         // status is watched from the press, and the save's words stand for
         // the mode's here. The dialog opened again shows that the Save's
         // lines ran.
+        // The line has to be empty before the press. Words it already held,
+        // such as an earlier save's, would come again with no change for the
+        // page to see.
+        await B.waitFor(function () { return statusText() === ""; }, 15000, "the status line to clear before Save");
         var screenWords = fill(ST_SCREEN, MODES[6]), savedWords = fill(ST_SETTINGS, "PadForge.xml"), seen = [], last = statusText();
         var watchStatus = setInterval(function () {
             var s = statusText();

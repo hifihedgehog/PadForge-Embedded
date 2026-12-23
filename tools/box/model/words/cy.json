@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "Mae PadForge yn ymuno \u00e2 rhwydwaith {0}. Cysylltwch y ff\u00f4n hwn \u00e2 rhwydwaith {0}, yna agorwch y cyfeiriad hwn.",
   "Box_SetUp_ComesBack_Format": "Os na all PadForge ymuno \u00e2 rhwydwaith {0}, bydd y rhwydwaith hwn yn dod yn \u00f4l, a bydd y dudalen hon yn dweud pam.",
   "Box_SetUp_NoCode": "Ni fydd y cod mynediad yn ymddangos yma nes i chi ddiffodd y ddyfais y mae PadForge yn rhedeg arni a'i throi ymlaen eto, yna agor y dudalen hon eto.",
+  "Box_SetUp_CodeAfter_Format": "Ar \u00f4l i PadForge ymuno \u00e2'r rhwydwaith, agorwch {0} ar y rhwydwaith hwnnw. Mae'r dudalen yno yn dangos y cod mynediad.",
   "Box_FirstVisit_Lead": "Dim ond gyda'r cod hwn y mae tudalen PadForge yn agor, ac mae'r cyfeiriad isod yn ei gynnwys.",
   "Box_FirstVisit_Open": "Agor y Dudalen",
   "Box_FirstVisit_Keep": "Mae'r cod yn ymddangos yma nes iddo agor tudalen PadForge am y tro cyntaf. Cadwch y cyfeiriad i agor y dudalen ar ddyfais arall.",

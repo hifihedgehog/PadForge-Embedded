@@ -117,6 +117,7 @@
   "Box_SetUp_Joining_Format": "Nagkokonek an PadForge ha {0}. Ikonek ini nga telepono ha {0}, katapos buksi ini nga adres.",
   "Box_SetUp_ComesBack_Format": "Kun diri makakonek an PadForge ha {0}, mabalik ini nga network, ngan ipapakita hini nga pahina an rason.",
   "Box_SetUp_NoCode": "Diri makikita dinhi an code han pagsulod tubtob nga i-off mo ngan i-on utro an device nga nagpapadalagan han PadForge, ngan buksan utro ini nga pahina.",
+  "Box_SetUp_CodeAfter_Format": "Kon makakonek na an PadForge, buksi an {0} hito nga network. An pahina didto nagpapakita han code han pagsulod.",
   "Box_FirstVisit_Lead": "Nabubuksan la an pahina han PadForge gamit ini nga code, ngan upod ini ha adres ha ubos.",
   "Box_FirstVisit_Open": "Buksi an pahina",
   "Box_FirstVisit_Keep": "Makikita dinhi an code tubtob han siyahan nga pagbukas hini han pahina han PadForge. Tipigi an adres para mabuksan an pahina ha iba nga device.",

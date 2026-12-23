@@ -103,6 +103,7 @@
   "Box_SetUp_Joining_Format": "PadForge e hokahana le {0}. Hokela fono ena ho {0}, ebe o bula aterese ena.",
   "Box_SetUp_ComesBack_Format": "Haeba PadForge e sa kgone ho hokahana le {0}, netweke ena e tla kgutla, mme leqephe lena le tla bolela lebaka.",
   "Box_SetUp_NoCode": "Khoutu ya phihlello e ke ke ya hlaha mona ho fihlela o tima sesebediswa seo PadForge e sebetsang ho sona mme o se bulela hape, ebe o bula leqephe lena hape.",
+  "Box_SetUp_CodeAfter_Format": "Ha PadForge e se e hokahane, bula {0} netwekeng eo. Leqephe la moo le bontsha khoutu ya phihlello.",
   "Box_FirstVisit_Lead": "Leqephe la PadForge le buleha feela ka khoutu ena, mme aterese e ka tlase e na le yona.",
   "Box_FirstVisit_Open": "Bula leqephe",
   "Box_FirstVisit_Keep": "Khoutu e hlaha mona ho fihlela e bula leqephe la PadForge ka lekgetlo la pele. Boloka aterese hore o bule leqephe sesebedisweng se seng.",

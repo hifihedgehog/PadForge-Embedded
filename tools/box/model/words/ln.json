@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge ezali kokangana na {0}. Kangisa telefone oyo na {0}, sima fungola adresse oyo.",
   "Box_SetUp_ComesBack_Format": "Soki PadForge ekoki kokangana na {0} te, r\u00e9seau oyo ekozonga, mpe lokasa oyo ekoloba ntina.",
   "Box_SetUp_NoCode": "Code ya kokota ekomonana awa te kino okozimisa mpe okopelisa lisusu appareil oyo PadForge etambolaka na yango, mpe okofungola lokasa oyo lisusu.",
+  "Box_SetUp_CodeAfter_Format": "Ntango PadForge esili kokangana, fungola {0} na r\u00e9seau wana. Lokasa ya kuna elakisaka code ya kokota.",
   "Box_FirstVisit_Lead": "Lokasa ya PadForge efungwamaka kaka na code oyo, mpe adresse oyo ezali na nse ezali na yango.",
   "Box_FirstVisit_Open": "Kofungola lokasa",
   "Box_FirstVisit_Keep": "Code emonanaka awa tii ntango ekofungola lokasa ya PadForge mbala ya liboso. Batela adresse mpo na kofungola lokasa yango na appareil mosusu.",

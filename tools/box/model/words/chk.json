@@ -60,6 +60,7 @@
   "Box_SetUp_Joining_Format": "PadForge a riri ngeni {0}. Connect ei phone ngeni {0}, mwirin suuki ei address.",
   "Box_SetUp_ComesBack_Format": "Ika PadForge ese tongeni riri ngeni {0}, ei network epwe liwiniti, me ei page epwe apasa popun.",
   "Box_SetUp_NoCode": "Ewe access code esapw pw\u00e1 ikei tori om a\u00fak\u00fa me kawora sef\u00e1l ewe device PadForge a angang won, me suuki sef\u00e1l ei page.",
+  "Box_SetUp_CodeAfter_Format": "Mwirin PadForge a riri, suuki {0} won ena network. Ewe page ikena a pw\u00e1r\u00e1t\u00e1 ewe access code.",
   "Box_FirstVisit_Lead": "Ewe page an PadForge a suuk ch\u00e9k ren ei code, me ei code a n\u00f3m l\u00f3n ewe address me fan.",
   "Box_FirstVisit_Open": "Suuki ewe page",
   "Box_FirstVisit_Keep": "Ewe code a pw\u00e1 ikei tori an epwe akkomw suuki ewe page an PadForge. Is\u00f3ni ewe address pwe kopwe tongeni suuki ewe page won pwal eu device.",

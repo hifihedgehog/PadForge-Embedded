@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge se conecteaz\u0103 la {0}. Conecta\u021bi acest telefon la {0}, apoi deschide\u021bi aceast\u0103 adres\u0103.",
   "Box_SetUp_ComesBack_Format": "Dac\u0103 PadForge nu se poate conecta la {0}, re\u021beaua actual\u0103 reapare, iar aceast\u0103 pagin\u0103 explic\u0103 de ce.",
   "Box_SetUp_NoCode": "Codul de acces nu va ap\u0103rea aici p\u00e2n\u0103 c\u00e2nd nu opri\u021bi \u0219i porni\u021bi din nou dispozitivul pe care ruleaz\u0103 PadForge \u0219i nu redeschide\u021bi aceast\u0103 pagin\u0103.",
+  "Box_SetUp_CodeAfter_Format": "Dup\u0103 ce PadForge se conecteaz\u0103, deschide\u021bi {0} \u00een acea re\u021bea. Pagina de acolo arat\u0103 codul de acces.",
   "Box_FirstVisit_Lead": "Pagina PadForge se deschide doar cu acest cod, iar adresa de mai jos \u00eel include.",
   "Box_FirstVisit_Open": "Deschidere pagin\u0103",
   "Box_FirstVisit_Keep": "Codul apare aici p\u00e2n\u0103 c\u00e2nd este folosit prima dat\u0103 pentru a deschide pagina PadForge. P\u0103stra\u021bi adresa pentru a deschide pagina pe alt dispozitiv.",

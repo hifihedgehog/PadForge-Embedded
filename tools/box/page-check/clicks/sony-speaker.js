@@ -76,7 +76,9 @@
 
         B.step("the mirror");
         M.set(M.byId(cfgId), "AudioPassthroughEnabled", true);
-        await B.waitFor(function () { return M.byId(cfgId).AudioPassthroughEnabled === true; }, 8000, "the mirror on");
+        // The new controller's own values come first, 3.7 MB of them, which
+        // takes a Wi-Fi link several seconds.
+        await B.waitFor(function () { return M.byId(cfgId).AudioPassthroughEnabled === true; }, 30000, "the mirror on");
         out.notes.push("mirror on at " + new Date().toISOString());
         await B.sleep(3000);
         for (var t = 0; t < (args.tests === undefined ? 2 : args.tests); t++) {

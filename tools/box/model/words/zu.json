@@ -113,6 +113,7 @@
   "Box_SetUp_Joining_Format": "I-PadForge ixhuma ku-{0}. Xhuma le foni ku-{0}, bese uvula leli kheli.",
   "Box_SetUp_ComesBack_Format": "Uma i-PadForge ingakwazi ukuxhuma ku-{0}, le nethiwekhi izobuya, futhi leli khasi lizosho ukuthi kungani.",
   "Box_SetUp_NoCode": "Ikhodi yokungena ngeke ivele lapha uze ucishe bese uvula futhi idivayisi i-PadForge esebenza kuyo, bese uvula leli khasi futhi.",
+  "Box_SetUp_CodeAfter_Format": "Ngemva kokuba i-PadForge isixhumile, vula {0} kuleyo nethiwekhi. Ikhasi elikhona libonisa ikhodi yokungena.",
   "Box_FirstVisit_Lead": "Ikhasi le-PadForge livuleka kuphela ngale khodi, futhi ikheli elingezansi liyayifaka.",
   "Box_FirstVisit_Open": "Vula ikhasi",
   "Box_FirstVisit_Keep": "Ikhodi ivela lapha kuze kube yilapho ivula ikhasi le-PadForge okokuqala. Gcina ikheli ukuze uvule ikhasi kwenye idivayisi.",

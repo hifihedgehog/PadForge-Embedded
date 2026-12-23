@@ -194,9 +194,11 @@ public sealed class PageServer
             // 100 requests whose bodies trickled, the page's slowest answer
             // took two seconds.
             if (req.HasEntityBody) res.KeepAlive = false;
-            // No other page may show this one in a frame, as PadForge's web
-            // controller has it (WebControllerServer.cs 868).
-            res.Headers["X-Frame-Options"] = "DENY";
+            // No page of another origin may show this one in a frame.
+            // PadForge's web controller refuses every frame
+            // (WebControllerServer.cs 868). This page may open a second view
+            // of itself in one.
+            res.Headers["X-Frame-Options"] = "SAMEORIGIN";
             // The setup view's routes answer without the access code, and only
             // on the setup helper's access point while it is up. Any other
             // request, and these routes anywhere else, go on to the code.

@@ -5,12 +5,19 @@
 # is open to the box's group (70-padforge-embedded.rules), so nothing here
 # needs root.
 # Usage: gadget-run LOGFILE SOCKET [usbip-gadget options]
+#        gadget-run --rest
 # SOCKET is the device's USB/IP socket. A LOGFILE of - sends the output to
-# standard output, where the box reads it.
+# standard output, where the box reads it. --rest quiets the port after a boot,
+# before the box has a device for it (usbip-gadget.c, rest).
+G=/usr/lib/padforge-embedded/usbip-gadget
+if [ "$1" = --rest ]; then
+    U=$(ls /sys/class/udc 2> /dev/null | head -1)
+    [ -n "$U" ] && [ -e /dev/raw-gadget ] && exec "$G" --rest "$U"
+    exit 0
+fi
 L=${1:?log file, or -}
 S=${2:?socket}
 shift 2
-G=/usr/lib/padforge-embedded/usbip-gadget
 run() {
     echo "gadget-run: $S, uptime $(cut -d' ' -f1 /proc/uptime)"
     if [ ! -e /dev/raw-gadget ]; then

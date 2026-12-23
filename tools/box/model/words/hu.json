@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "A PadForge csatlakozik a(z) {0} h\u00e1l\u00f3zathoz. Csatlakoztassa ezt a telefont a(z) {0} h\u00e1l\u00f3zathoz, majd nyissa meg ezt a c\u00edmet.",
   "Box_SetUp_ComesBack_Format": "Ha a PadForge nem tud csatlakozni a(z) {0} h\u00e1l\u00f3zathoz, visszat\u00e9r a telefon jelenlegi h\u00e1l\u00f3zata, \u00e9s ez az oldal k\u00f6zli az okot.",
   "Box_SetUp_NoCode": "A hozz\u00e1f\u00e9r\u00e9si k\u00f3d csak akkor jelenik meg itt, ha ki-, majd \u00fajra bekapcsolta azt az eszk\u00f6zt, amelyen a PadForge fut, \u00e9s ism\u00e9t megnyitotta ezt az oldalt.",
+  "Box_SetUp_CodeAfter_Format": "Miut\u00e1n a PadForge csatlakozott a h\u00e1l\u00f3zathoz, nyissa meg ugyanazon a h\u00e1l\u00f3zaton a {0} c\u00edmet. Az ott megny\u00edl\u00f3 oldal mutatja a hozz\u00e1f\u00e9r\u00e9si k\u00f3dot.",
   "Box_FirstVisit_Lead": "A PadForge oldala csak ezzel a k\u00f3ddal ny\u00edlik meg, \u00e9s az al\u00e1bbi c\u00edm tartalmazza a k\u00f3dot.",
   "Box_FirstVisit_Open": "Oldal megnyit\u00e1sa",
   "Box_FirstVisit_Keep": "A k\u00f3d addig l\u00e1that\u00f3 itt, am\u00edg el\u0151sz\u00f6r meg nem nyitj\u00e1k vele a PadForge oldal\u00e1t. \u0150rizze meg a c\u00edmet, hogy egy m\u00e1sik eszk\u00f6z\u00f6n is megnyithassa az oldalt.",

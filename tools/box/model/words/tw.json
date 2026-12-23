@@ -59,6 +59,7 @@
   "Box_SetUp_Joining_Format": "PadForge reka {0} ho. Fa phone yi ka {0} ho, na afei bue address yi.",
   "Box_SetUp_ComesBack_Format": "S\u025b PadForge antumi anka {0} ho a, network yi b\u025bsan aba, na page yi b\u025bkyer\u025b nea enti a \u025bbaa saa.",
   "Box_SetUp_NoCode": "Access code no renna adi w\u0254 ha kosi s\u025b wob\u025bdum device a PadForge y\u025b adwuma w\u0254 so no na woasan as\u0254 no, na afei woabue page yi bio.",
+  "Box_SetUp_CodeAfter_Format": "S\u025b PadForge ka ho wie a, bue {0} w\u0254 saa network no so. Page a \u025bw\u0254 h\u0254 no kyer\u025b access code no.",
   "Box_FirstVisit_Lead": "Code yi nko ara na \u025bbue PadForge page no, na address a \u025bw\u0254 ase ha no kura code no.",
   "Box_FirstVisit_Open": "Bue page",
   "Box_FirstVisit_Keep": "Code no da adi w\u0254 ha kosi bere a edi kan a \u025bb\u025bbue PadForge page no. Kora address no na fa bue page no w\u0254 device foforo so.",
