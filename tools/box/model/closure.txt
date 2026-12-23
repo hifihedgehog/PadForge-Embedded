@@ -297,6 +297,7 @@ PadForge.App/Common/Input/MirrorDsp.cs
 PadForge.App/Common/Input/TritonPcmSupport.cs
 PadForge.App/Common/Input/ScreenColor/ScreenColorSource.cs
 PadForge.App/Common/Input/ScreenColor/ScreenCaptureWorker.cs
+PadForge.App/Common/Input/ScreenColor/StreamedScreen.cs
 PadForge.App/Common/Input/ScreenColor/ScreenColorMath.cs
 PadForge.App/Common/AmbientMotionProbe.cs
 PadForge.App/Common/BidiText.cs
