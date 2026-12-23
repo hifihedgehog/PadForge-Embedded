@@ -10,11 +10,9 @@ at a322fcfced): the host writes " E5E5", the pad answers 0D 0A
 right, left, up and down, then presses A, B, X, Y and Start one at a time,
 each for 400 ms, and starts over.
 """
-import fcntl
 import os
 import select
 import sys
-import termios
 import time
 import tty
 
@@ -54,10 +52,6 @@ def main():
                 heard, enabled, at, step = b"", True, time.monotonic() + 0.4, 0
                 print("ENABLED", flush=True)
                 os.write(port, REPLY)
-                if held is not None:
-                    # A real port forgets TIOCEXCL at its last close. This one stays open here, so the flag goes now and
-                    # a program that starts again can open it.
-                    fcntl.ioctl(held, termios.TIOCNXCL)
         if enabled and time.monotonic() >= at:
             name, x, y, first, last = STATES[step % len(STATES)]
             print("SENT", name, flush=True)
