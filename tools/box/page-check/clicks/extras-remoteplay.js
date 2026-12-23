@@ -26,7 +26,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {}, out = B.result("Views/ExtrasPage.xaml");
-    var PC = "Living Room PC", back = [], opened = [], ownOpen = window.open;
+    var PC = "Living Room PC", back = [], opened = [], ownOpen = window.open, made = -1;
 
     function q(sel, root) { return (root || document).querySelector(sel); }
     function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -70,9 +70,16 @@
         await soon(function () { return shows(tile()); }, "the catalog");
         await openPage();
     }
+    // Home has its extras only with a controller, so the run makes one where
+    // the copy has none, and takes it away at the end.
     async function home(there) {
+        if (S.navItems().length === 0) {
+            M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
+            await soon(function () { return S.navItems().length === 1; }, "the controller", 20000);
+            made = S.navItems()[0].PadIndex;
+        }
         location.hash = "#/home";
-        await soon(function () { return shows(q("#page-home")) && !!homeTile() === there; }, "Home " + (there ? "with" : "without") + " its tile");
+        await soon(function () { return shows(q("#page-home .home-extras-head")) && !!homeTile() === there; }, "Home " + (there ? "with" : "without") + " its tile");
     }
 
     async function alone() {
@@ -210,6 +217,10 @@
     }
     window.open = ownOpen;
     try {
+        if (made >= 0) {
+            M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: made });
+            await soon(function () { return S.navItems().length === 0; }, "the controller's delete", 20000);
+        }
         if (back.length && !args.keep) await put(dash, "EnableRemoteLink", back[0]);
     } catch (e2) { out.ok = false; out.error = (out.error || "") + " clean-up: " + String(e2 && e2.message || e2); }
     return out;
