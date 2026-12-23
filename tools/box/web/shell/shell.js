@@ -2294,7 +2294,7 @@
     function askAddController(d) {
         var r = rootOf();
         d.old = r ? r.AddController : null;
-        invoke(r, "OpenAddController", { Device: d.device });
+        return invoke(r, "OpenAddController", { Device: d.device });
     }
 
     // The box's view model for the open dialog.
@@ -2302,8 +2302,17 @@
         var d = dialog;
         if (!d || d.kind !== "add") return;
         var r = rootOf(), vm = r && r.AddController;
-        // The first is this dialog's. One after it answers another page.
         if (!vm || d.vm || vm === d.old) return;
+        // As with the type bar, the first can be another page's, asked for in
+        // the same moment. One for a device lists that device alone, before
+        // Choose Later. A list without this dialog's device, and a list of one
+        // where it asked for all, is asked for once more. After the dialog
+        // has its list, any other is another page's.
+        var own = d.device ? String(vm.SelectedDevice).toLowerCase() === d.device.toLowerCase() : (vm.Devices || []).length !== 2;
+        if (!own && !d.again) {
+            d.again = true;
+            if (askAddController(d)) return;
+        }
         d.vm = vm;
         d.selected = vm.SelectedDevice;
         drawAddController(d, vm);
