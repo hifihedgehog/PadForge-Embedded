@@ -119,7 +119,8 @@ static partial class PlayCheck
             "finger 0 Up 10,20 | finger 1 Cancel 65535,65535");
         await Does("the pointer goes to a place", """{"type":"mouse","x":32768,"y":16384}""", "points 32768,16384");
         await Does("a button goes down there", """{"type":"button","button":0,"on":true}""", "points 32768,16384 | ButtonDown 1");
-        await Does("and up", """{"type":"button","button":0,"on":false}""", "ButtonUp 1");
+        await page.Say("""{"type":"button","button":0,"on":false}""");
+        Is("and up, where a newer link says the place once more", hands.Until("ButtonUp 1") is "ButtonUp 1" or "points 32768,16384 | ButtonUp 1");
         await Does("the mouse moves by its own counts", """{"type":"mouse","dx":7,"dy":-5}""", "moves 7,-5");
         await Does("its wheel turns away from the user", """{"type":"wheel","x":0,"y":120}""", "Wheel 120");
         await Does("and to the left", """{"type":"wheel","x":-240,"y":0}""", "WheelSideways -240");
@@ -148,6 +149,19 @@ static partial class PlayCheck
         int[] places = path.Select(l => int.TryParse(l.Split(' ')[^1].Split(',')[0], out int x) ? x : -1).ToArray();
         Is($"a finger that is drawn along 240 places ends at the last one and never goes back ({path.Length} lines)",
             path[0] == "finger 0 Down 0,9" && path[^1] == "finger 0 Up 24000,9" && places.Zip(places.Skip(1)).All(p => p.First <= p.Second));
+
+        // A phone's network can hold the page's messages back and then give them
+        // all at once.
+        await page.Say("""{"type":"key","code":"ControlLeft","on":true}""");
+        hands.Until("KeyDown 1D");
+        for (int i = 0; i < 200; i++) await page.Say("""{"type":"wheel","x":0,"y":12}""");
+        await page.Say("""{"type":"button","button":0,"on":true}""");
+        await page.Say("""{"type":"button","button":0,"on":false}""");
+        await page.Say("""{"type":"key","code":"ControlLeft","on":false}""");
+        string[] turned = hands.Until("KeyUp 1D").Split(" | ");
+        int steps = turned.TakeWhile(l => l.StartsWith("Wheel ")).Count();
+        Is($"200 steps of a wheel in one go, with Ctrl down and a click behind them ({steps} came, {turned.Take(steps).Sum(l => int.Parse(l[6..]))} units)",
+            turned.Take(steps).Sum(l => int.Parse(l[6..])) == 2400 && string.Join(" | ", turned.Skip(steps)) == "ButtonDown 1 | ButtonUp 1 | KeyUp 1D");
 
         // A PC that is still at the page's last message.
         var busy = new ManualResetEventSlim();
@@ -472,6 +486,50 @@ static partial class PlayCheck
         input.Rests = true;
         input.Rests = false;
         Is("and nothing goes up that is not down", Said(), "nothing");
+
+        PlayInputEvent Wheel(int units, bool sideways = false)
+            => new(sideways ? PlayInputKind.WheelSideways : PlayInputKind.Wheel, false, unchecked((ushort)(short)units), 0);
+        input.Apply(Wheel(120));
+        Is("a wheel's first step goes at once", Said(), "Wheel 120");
+        for (int i = 0; i < 5; i++) input.Apply(Wheel(-12));
+        input.Apply(Wheel(30, sideways: true));
+        Is("those right behind it wait", Said(), "nothing");
+        clock.Pass(15);
+        Is("and are added up", Said(), "Wheel -60 | WheelSideways 30");
+        input.Apply(Wheel(7));
+        clock.Pass(15);
+        Is("again and again", Said(), "Wheel 7");
+        clock.Pass(15);
+        input.Apply(Wheel(120));
+        input.Apply(Wheel(120));
+        input.Apply(key);
+        input.Apply(Wheel(24));
+        input.Touch([new PlayTouch(4, PlayTouchPhase.Down, 1, 2)]);
+        input.Apply(Wheel(36));
+        input.LetGo();
+        Is("a key, a finger and the end of what is held come behind them", Said(),
+            "Wheel 120 | Wheel 120 | KeyDown 1E | Wheel 24 | finger 4 Down 1,2 | Wheel 36 | " + everything);
+        for (int i = 0; i < 3; i++) input.Apply(Wheel(30000));
+        clock.Pass(15);
+        Is("more than one step can say is as much as it can", Said(), "Wheel 32767");
+        input.Apply(Wheel(1));
+        input.Allowed = false;
+        input.Allowed = true;
+        clock.Pass(1000);
+        Is("what waits when the right is taken back is dropped, and no clock runs", (Said(), clock.Alarms) == ("nothing", 0));
+
+        var letter = new PlayInputEvent(PlayInputKind.Character, false, 'a', 0);
+        input.Apply(letter);
+        input.LetGo();
+        input.Rests = true;
+        input.Rests = false;
+        Is("a page that lets go types its text to the end", Said(), "types a");
+        input.Allowed = false;
+        input.Allowed = true;
+        Is("a right that is taken back ends it, though nothing is down", Said(), everything);
+        input.Allowed = false;
+        input.Allowed = true;
+        Is("once", Said(), "nothing");
 
         input.Touch([new PlayTouch(4, PlayTouchPhase.Down, 1, 2)]);
         clock.Pass(500);
