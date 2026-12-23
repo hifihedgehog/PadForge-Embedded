@@ -249,7 +249,8 @@
         whenFound(function () {
             // The group opens once, as the page shows (SettingsPage.Reveal).
             if (go.page === "Settings" && go.group && !opened) {
-                if (document.getElementById("page-settings").hidden) return null;
+                var shown = document.getElementById("page-settings");
+                if (!shown || shown.hidden) return null;
                 opened = global.padforge.settings.open(go.group);
             }
             var scope = scopeOf(go);
