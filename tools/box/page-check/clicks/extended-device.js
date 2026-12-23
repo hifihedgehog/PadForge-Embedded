@@ -241,6 +241,7 @@
             await B.waitFor(function () { return document.activeElement === importButton(); }, 3000, "the focus on Import");
             check("the focus is back on Import (125-126)", document.activeElement === importButton());
             check("the dialog stays open and nothing was stored", !!dlg() && pad().ProfileId === before);
+            check("the list keeps the device until it is opened again", placeOf(args.name, args.detail) >= 0);
             await B.openList(box(), "the devices");
             await B.listAtRest("the devices");
             // The box sends the rows it has as the list opens and the new
