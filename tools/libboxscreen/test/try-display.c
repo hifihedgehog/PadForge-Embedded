@@ -4,7 +4,7 @@
 //   try-display colors STREAM [OUT]
 //   try-display zoom STREAM [OUT]
 //   try-display play STREAM [columns|linear] [on SOCKET WxH@HZ] [rate R] [seconds S]
-//                    [draw N] [load N] [lens N] [zoom Z]
+//                    [draw N] [load N] [lens N] [zoom Z] [pile N] [hold S]
 //
 // `colors` needs no display. It sends decoded pictures through the display
 // hardware into memory and holds the result against the same pictures turned
@@ -19,9 +19,18 @@
 // picture, and `load` keeps N other processes busy meanwhile. `lens N` shows a
 // round lens of N pixels over it, Z times as large, and without `lens` all of it
 // is Z times as large.
+// `hold` keeps the last picture on for S seconds with no change, and says whether
+// the hardware ran out of pixels meanwhile. The kernel clears its mark for that
+// after each change (vc4_hvs.c, vc4_hvs_irq_handler), so it is read at rest.
+// `pile` lays all of the picture on N more layers over it. Six of them on
+// 1920x1080 at 120 Hz need a clock of 1045 MHz by the driver's own numbers
+// (vc4_plane_calc_load, and vc4_kms.c, vc4_core_clock_atomic_check). A Raspberry
+// Pi 4 has about 500, so the mark has to be there after such a run. When it is
+// not, it says nothing about the other runs.
 #include "common.h"
 
 #include <errno.h>
+#include <glob.h>
 #include <math.h>
 #include <signal.h>
 #include <sys/wait.h>
@@ -416,10 +425,41 @@ static int zoom(const char *file, const char *keep)
 
 // ----- play ----------------------------------------------------------------
 
+// A number out of what the display driver tells in debugfs: the first line of
+// `file` that `format` fits. Only root can read it.
+static int driver_says(const char *file, const char *format, unsigned long *value)
+{
+    char path[100], line[256];
+    glob_t found = { 0 };
+    int told = 0;
+    snprintf(path, sizeof path, "/sys/kernel/debug/dri/*/%s", file);
+    if (!glob(path, 0, NULL, &found))
+        for (size_t i = 0; i < found.gl_pathc && !told; i++) {
+            FILE *f = fopen(found.gl_pathv[i], "r");
+            if (!f) continue;
+            while (!told && fgets(line, sizeof line, f)) told = sscanf(line, format, value) == 1;
+            fclose(f);
+        }
+    globfree(&found);
+    return told;
+}
+
+// Waits while nothing changes, and says how the hardware did.
+static void hold_still(double seconds)
+{
+    unsigned long status = 0, wanted = 0;
+    usleep((useconds_t)(seconds * 1e6));
+    int told = driver_says("hvs_regs", " SCALER_DISPSTAT = %lx", &status);
+    driver_says("state", " Core Clock Rate: %lu", &wanted);
+    // SCALER_DISPSTAT_EUFLOW in vc4_regs.h, for each of the three displays it can feed.
+    printf("  %.1f seconds with no change: the hardware %s, the driver wants a clock of %.0f MHz\n", seconds,
+           !told ? "does not say how it did" : status & 0x2020200 ? "ran out of pixels" : "kept up", (double)wanted / 1e6);
+}
+
 static int play(int argc, char **argv)
 {
-    int layout = BOX_LINEAR, width = 1920, height = 1080, square = 0, load = 0, lens = 0;
-    double hertz = 60, rate = 60, seconds = 10, times = 0;
+    int layout = BOX_LINEAR, width = 1920, height = 1080, square = 0, load = 0, lens = 0, pile = 0;
+    double hertz = 60, rate = 60, seconds = 10, times = 0, hold = 0;
     const char *socket = "HDMI-A-1";
     for (int i = 3; i < argc; i++) {
         if (!strcmp(argv[i], "columns")) layout = BOX_COLUMNS;
@@ -431,7 +471,10 @@ static int play(int argc, char **argv)
         else if (!strcmp(argv[i], "load") && i + 1 < argc) load = atoi(argv[++i]);
         else if (!strcmp(argv[i], "lens") && i + 1 < argc) lens = atoi(argv[++i]);
         else if (!strcmp(argv[i], "zoom") && i + 1 < argc) times = atof(argv[++i]);
+        else if (!strcmp(argv[i], "pile") && i + 1 < argc) pile = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "hold") && i + 1 < argc) hold = atof(argv[++i]);
     }
+    if (pile > MOST_PARTS) pile = MOST_PARTS;
     if (times < 1) times = lens ? 2 : 1;
     static Stream s;
     if (read_stream(argv[2], &s)) return 1;
@@ -496,6 +539,14 @@ static int play(int argc, char **argv)
                     break;
                 }
             }
+            if (pile > 0 && came == 1) {
+                BoxRect from[MOST_PARTS], parts[MOST_PARTS];
+                for (int i = 0; i < pile; i++) {
+                    from[i] = (BoxRect){ 0, 0, (int32_t)p.width << 16, (int32_t)p.height << 16 };
+                    parts[i] = to;
+                }
+                printf("  the picture on %d more layers: %s\n", pile, boxdisp_lens(d, from, parts, pile) < 0 ? "no" : "yes");
+            }
             int w = boxdisp_picture(d, &p, &to);
             if (w < 0) { printf("picture: %s\n", strerror(-w)); return 1; }
             if (square) {
@@ -504,7 +555,7 @@ static int play(int argc, char **argv)
                 int64_t b = now();
                 w = boxdisp_canvas(d, width, height, &canvas, &stride);
                 if (w >= 0) {
-                    static int32_t last[2] = { -1, -1 };
+                    static int32_t last[3] = { -1, -1, -1 }; // where the square is on each canvas
                     int32_t at = (int32_t)((p.stamp * 8) % (width - square));
                     for (int y = 0; y < square; y++) {
                         uint8_t *line = (uint8_t *)canvas + (size_t)(y + 100) * (size_t)stride;
@@ -542,6 +593,7 @@ static int play(int argc, char **argv)
     }
     double used = 100 * (busy() - before) / ((double)(now() - start) / 1e6);
     for (int i = 0; i < load && i < 16; i++) { kill(others[i], SIGKILL); waitpid(others[i], NULL, 0); }
+    if (hold > 0) hold_still(hold);
     printf("  %d given at %.2f a second, %d decoded, %d shown, %d changes in %u refreshes, sizes told %d, input full %d, refused %d\n",
            given, rate, came, shown, changes, lastRefresh - firstRefresh + 1, sizes, full, refused);
     if (shown > 1) {
