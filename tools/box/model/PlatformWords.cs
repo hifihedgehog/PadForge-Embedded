@@ -533,7 +533,6 @@ internal static class PlatformWords
         ["Box_Screen_Menu_Quality_Fastest"] = "Least Delay",
         ["Box_Screen_Menu_Quality_Balanced"] = "Balanced",
         ["Box_Screen_Menu_Quality_Best"] = "Best Picture",
-        ["Box_Screen_Menu_Display_Format"] = "Display {0} ({1} x {2})",
         ["Box_Screen_Menu_Sound"] = "Sound",
         ["Box_Screen_Menu_Pointer"] = "Pointer Size",
         ["Box_Screen_Numbers_Format"] = "{0} fps    {1} ms    {2} Mbit/s    {3}% lost",

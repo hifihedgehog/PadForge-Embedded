@@ -237,8 +237,9 @@ namespace BoxModel
             internal static int BreakClass(int codePoint) => Property(codePoint, LineBreak);
 
             /// <summary>Each character's bidirectional level in a paragraph
-            /// that runs left to right, or null when ICU refuses.</summary>
-            internal static byte[] Levels(string text)
+            /// that runs left to right, or the other way, or null when ICU
+            /// refuses.</summary>
+            internal static byte[] Levels(string text, bool rightToLeft = false)
             {
                 char[] plain = text.ToCharArray();
                 for (int i = 0; i < plain.Length; i++) if (Property(plain[i], BracketType) != 0) plain[i] = '!';
@@ -250,7 +251,7 @@ namespace BoxModel
                     var levels = new byte[plain.Length];
                     fixed (char* p = plain)
                     {
-                        SetPara(bidi, p, plain.Length, 0, null, &error);
+                        SetPara(bidi, p, plain.Length, (byte)(rightToLeft ? 1 : 0), null, &error);
                         if (error > 0) return null;
                         byte* l = GetLevels(bidi, &error);
                         if (error > 0 || l == null) return null;
@@ -464,23 +465,30 @@ namespace BoxModel
             return false;
         }
 
+        static bool HasRightToLeft(string text)
+        {
+            foreach (var rune in (text ?? "").EnumerateRunes())
+                if (IsRightToLeft(rune.Value) && Rune.IsLetter(rune)) return true;
+            return false;
+        }
+
         static volatile bool _shaping = true;
 
         /// <summary>A paragraph's cells with their widths in ems, or null
         /// when HarfBuzz's library does not load. The last few are kept,
         /// since PadForge lays a text out at each size until one fits
         /// (KeyboardScreenRenderer.cs 69-80).</summary>
-        static Cell[] ShapedCells(string source, string text, List<Face> faces, CultureInfo culture)
+        static Cell[] ShapedCells(string source, string text, List<Face> faces, CultureInfo culture, bool rightToLeft)
         {
             if (!_shaping) return null;
             lock (Kept)
             {
                 foreach (var k in Kept)
-                    if (k.Source == source && k.Text == text && k.Culture == culture.Name && k.First == faces[0] && k.Count == faces.Count)
+                    if (k.Source == source && k.Text == text && k.Culture == culture.Name && k.First == faces[0] && k.Count == faces.Count && k.RightToLeft == rightToLeft)
                         return k.Cells;
             }
             Cell[] cells;
-            try { cells = Shape(source, text, faces, culture); }
+            try { cells = Shape(source, text, faces, culture, rightToLeft); }
             catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException or BadImageFormatException or EntryPointNotFoundException)
             {
                 _shaping = false;
@@ -494,7 +502,7 @@ namespace BoxModel
             lock (Kept)
             {
                 if (Kept.Count >= 32) Kept.RemoveAt(0);
-                Kept.Add(new KeptCells { Source = source, Text = text, Culture = culture.Name, First = faces[0], Count = faces.Count, Cells = cells });
+                Kept.Add(new KeptCells { Source = source, Text = text, Culture = culture.Name, First = faces[0], Count = faces.Count, RightToLeft = rightToLeft, Cells = cells });
             }
             return cells;
         }
@@ -504,6 +512,7 @@ namespace BoxModel
             internal string Source, Text, Culture;
             internal Face First;
             internal int Count;
+            internal bool RightToLeft;
             internal Cell[] Cells;
         }
 
@@ -513,7 +522,7 @@ namespace BoxModel
 
         static string TagName(uint tag) => new(new[] { (char)(tag >> 24), (char)(tag >> 16 & 255), (char)(tag >> 8 & 255), (char)(tag & 255) });
 
-        static Cell[] Shape(string source, string text, List<Face> faces, CultureInfo culture)
+        static Cell[] Shape(string source, string text, List<Face> faces, CultureInfo culture, bool rightToLeft)
         {
             var cells = new List<Cell>();
             bool turned = false;
@@ -543,7 +552,7 @@ namespace BoxModel
             // or at the start to the one after it.
             string script = null;
             foreach (var cell in p) if (cell.Script is not ("Zyyy" or "Zinh" or "Zzzz")) { script = cell.Script; break; }
-            byte[] levels = turned && Icu.Ready ? Icu.Levels(source) : null;
+            byte[] levels = turned && Icu.Ready ? Icu.Levels(source, rightToLeft) : null;
             for (int i = 0; i < p.Length; i++)
             {
                 bool own = p[i].Script is not ("Zyyy" or "Zinh" or "Zzzz");
@@ -653,7 +662,8 @@ namespace BoxModel
             for (int s = start; s < end;)
             {
                 int e = SegmentEnd(p, s, s < last ? last : end);
-                parts.Add((s, e, p[s].Level));
+                // A space at the line's end stands where the paragraph ends.
+                parts.Add((s, e, r.RightToLeft && s >= last ? 1 : p[s].Level));
                 s = e;
             }
             int high = 0;

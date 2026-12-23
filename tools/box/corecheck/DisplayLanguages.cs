@@ -75,6 +75,7 @@ static class DisplayLanguages
         {
             TheChoice();
             TheFonts();
+            TheDirection(samples);
         }
         else
         {
@@ -82,7 +83,7 @@ static class DisplayLanguages
             Is("and the others do not", ScreenWords.For(LanguageCatalog.Find("de").Culture).Culture.Name == "de");
         }
         NoTextIsLeft(samples);
-        foreach (string tag in new[] { "long", "de", "ru", "vi", "th" }) Room(tag, samples, [(1920, 1080), (1280, 1024), (800, 480), (640, 480)]);
+        foreach (string tag in new[] { "long", "de", "ru", "vi", "th", "ar" }) Room(tag, samples, [(1920, 1080), (1280, 1024), (800, 480), (640, 480)]);
         AChange();
         Speak("en-US");
         return s_failed;
@@ -104,8 +105,7 @@ static class DisplayLanguages
         var english = new List<string>();
         foreach (var row in LanguageCatalog.All)
             if (ScreenWords.For(row.Culture).Culture.Name != row.Culture.Name) english.Add(row.Tag);
-        string rtl = string.Join(" ", LanguageCatalog.All.Where(l => l.IsRightToLeft).Select(l => l.Tag));
-        Is($"the display speaks {LanguageCatalog.All.Count - english.Count} of {LanguageCatalog.All.Count} languages, and those from right to left ({rtl}) read English", string.Join(" ", english) == rtl, string.Join(" ", english));
+        Is($"the display speaks all {LanguageCatalog.All.Count} languages", english.Count == 0, string.Join(" ", english));
     }
 
     static void TheFonts()
@@ -139,6 +139,33 @@ static class DisplayLanguages
         Speak("en-Qaaa");
         var plain = ScreenPainter.Lay("10.42.0.1", 20, default, 400, plain: true);
         Is("and in Aurebesh its letters", BoxText.FontsOf(plain) == "selawk.ttf", BoxText.FontsOf(plain));
+    }
+
+    /// <summary>A language from right to left: the letters of a line, and the
+    /// places of a page's pieces.</summary>
+    static void TheDirection(Func<List<(string Name, ScreenPage Page)>> samples)
+    {
+        static string Left(BoxText.Layout text) => text.Lines[0].Runs[0] is { Glyphs: { } glyphs } ? char.ConvertFromUtf32(glyphs[0].CodePoint) : text.Lines[0].Runs[0].Text[..1];
+        (ScreenRect[] Rows, ScreenRect Code) Places(string tag)
+        {
+            Speak(tag);
+            using var painter = new ScreenPainter(1920, 1080);
+            painter.Paint(samples().First(s => s.Name == "first").Page, 0);
+            return (painter.Parts.Where(p => p.What is System.Runtime.CompilerServices.ITuple all && all[0] is ScreenRow).Select(p => p.Place).ToArray(), painter.Parts.First(p => p.What is string s && s.StartsWith("http")).Place);
+        }
+        var (there, here) = (Places("en-US"), Places("ar"));
+        Is("a page is mirrored", here.Code.X == 1920 - there.Code.X - there.Code.Width && here.Rows.Zip(there.Rows).All(r => r.First.X == 1920 - r.Second.X - r.Second.Width) && here.Rows.Length == 3,
+            string.Join(" ", here.Rows) + " " + string.Join(" ", there.Rows));
+        string words = ScreenWords.Of("RemoteLink_PairPrompt");
+        Is("a sentence ends at the left", words.EndsWith('.') && Left(ScreenPainter.Lay(words, 20, default, int.MaxValue)) == ".", Left(ScreenPainter.Lay(words, 20, default, int.MaxValue)));
+        Is("and what somebody types does not", Left(ScreenPainter.Lay("a.", 20, default, 400, plain: true)) == "a");
+        // The ellipsis of a text that is cut comes last, which is at the left.
+        var cut = ScreenPainter.Lay(words, 20, default, 90);
+        Is("its ellipsis too", cut.Lines[0].Cut && Left(cut) == "\u2026", Left(cut));
+        // A code in groups among the words keeps the order of its groups.
+        var code = ScreenPainter.Lay(ScreenWords.Of("RemoteLink_Identity") + ": " + ScreenWords.Alone("1111 A0F3") + ".", 20, default, int.MaxValue);
+        string seen = string.Concat(code.Lines[0].Runs.Select(r => r.Glyphs == null ? r.Text : string.Concat(r.Glyphs.Select(g => char.ConvertFromUtf32(g.CodePoint)))));
+        Is("a code among the words keeps its order", seen.Contains("1111 A0F3"), string.Concat(seen.Select(c => c < 128 ? c.ToString() : "?")));
     }
 
     static void NoTextIsLeft(Func<List<(string Name, ScreenPage Page)>> samples)

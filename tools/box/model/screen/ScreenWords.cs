@@ -19,12 +19,13 @@ namespace BoxModel;
 /// <param name="Family">The font of the pages.</param>
 /// <param name="Plain">The font of what somebody types or compares, such as an
 /// address, which is the same but in Aurebesh.</param>
-internal sealed record ScreenLanguage(CultureInfo Culture, FontFamily Family, FontFamily Plain);
+/// <param name="RightToLeft">The pages are mirrored.</param>
+internal sealed record ScreenLanguage(CultureInfo Culture, FontFamily Family, FontFamily Plain, bool RightToLeft);
 
 internal static class ScreenWords
 {
     private static readonly FontFamily s_selawik = new("Selawik"), s_noto = new("Noto Sans, Selawik");
-    internal static readonly ScreenLanguage English = new(LanguageCatalog.English.Culture, s_selawik, s_selawik);
+    internal static readonly ScreenLanguage English = new(LanguageCatalog.English.Culture, s_selawik, s_selawik, false);
 
     private static volatile ScreenLanguage s_now = English;
     private static string s_asked = "";
@@ -51,21 +52,18 @@ internal static class ScreenWords
     }
 
     /// <summary>The language the display takes for the one that is picked. This
-    /// is the one place that decides it. A language whose words cannot be drawn
-    /// right reads English:
-    /// - One that runs from right to left. BoxText puts a paragraph in order
-    ///   from left to right, and the pages have no mirrored layout.
-    /// - One with a character that no font here has. Selawik comes with the
-    ///   program. The other scripts have fonts from Debian's packages, which a
-    ///   box that was put together by hand may lack.</summary>
+    /// is the one place that decides it. A language with a character that no font
+    /// here has reads English. Selawik comes with the program. The other scripts
+    /// have fonts from Debian's packages, which a box that was put together by
+    /// hand may lack.</summary>
     internal static ScreenLanguage For(CultureInfo culture)
     {
-        if (LanguageCatalog.Resolve(culture) is not { IsRightToLeft: false } row) return English;
+        if (LanguageCatalog.Resolve(culture) is not { } row) return English;
         // One font for all letters of a language. Selawik lacks most of the
         // Vietnamese ones, and a word would be drawn in two fonts.
         string all = string.Join("\n", Keys.Select(key => Raw(key, row.Culture)));
         var plain = BoxText.HasLetters(all, s_selawik) ? s_selawik : s_noto;
-        var language = new ScreenLanguage(row.Culture, row.IsAurebesh ? TextFaces.AurebeshBody : plain, plain);
+        var language = new ScreenLanguage(row.Culture, row.IsAurebesh ? TextFaces.AurebeshBody : plain, plain, row.IsRightToLeft);
         var none = new SortedSet<int>();
         BoxText.Unseen(BoxText.Lay(new BoxText.Request { Text = all, Culture = language.Culture, Family = plain, EmSize = 20, MaxHeight = double.MaxValue }), none);
         return none.Count > 0 ? English : row.Tag == LanguageCatalog.EnglishTag ? English : language;
@@ -76,7 +74,7 @@ internal static class ScreenWords
     private static readonly string[] s_borrowed =
     [
         "Common_Cancel", "Common_Close", "Common_Stop", "Common_Save", "Settings_Title", "Dashboard_WebAccessCode", "Home_Device_NotConnected", "Pad_Lighting_ScreenDisplay",
-        "Pad_Lighting_ScreenDisplayPrimary", "TouchController_Arrange_Done", "RemoteLink_DefaultPeerName", "RemoteLink_PasswordLabel", "RemoteLink_Connected", "RemoteLink_Offline",
+        "Pad_Lighting_ScreenDisplayPrimary", "Pad_Lighting_ScreenDisplayItem", "TouchController_Arrange_Done", "RemoteLink_DefaultPeerName", "RemoteLink_PasswordLabel", "RemoteLink_Connected", "RemoteLink_Offline",
         "Extras_RemoteLink_PairAnother", "Extras_RemoteLink_NoPaired", "Extras_RemoteLink_NoNearby", "Extras_RemoteLink_PairHowTo", "RemoteLink_PairedPeers",
         "RemoteLink_PairedPeersDescription", "RemoteLink_Revoke", "RemoteLink_PairTitle", "RemoteLink_PairPrompt", "RemoteLink_Identity", "RemoteLink_ConsentWarning",
         "RemoteLink_Pair", "RemoteLink_Reject", "RemoteLink_GamepadOnly", "RemoteLink_AllowAssignments",
@@ -101,11 +99,18 @@ internal static class ScreenWords
     /// <summary>The words of a key.</summary>
     internal static string Of(string key) => Raw(key, s_now.Culture);
 
+    private const string Isolate = "\x2068", Isolated = "\x2069";
+
+    /// <summary>A name or a number among words that run from right to left. It
+    /// keeps its own direction and does not turn the words around it.</summary>
+    internal static string Alone(string part) => s_now.RightToLeft ? Isolate + part + Isolated : part;
+
     /// <summary>The words of a key with the places filled in.</summary>
     internal static string Of(string key, params string[] with)
     {
         string text = Of(key);
         if (with.Length == 0) return text;
+        with = with.Select(Alone).ToArray();
         try { return string.Format(CultureInfo.InvariantCulture, text, with); }
         // A translation with a place too many is no reason to show nothing.
         catch (FormatException) { return string.Format(CultureInfo.InvariantCulture, Raw(key, English.Culture), with); }
@@ -193,6 +198,6 @@ internal static class ScreenWords
     internal static string Display(ScreenMonitor m)
     {
         int digit = m.Id.AsSpan().IndexOfAnyInRange('0', '9');
-        return Own("Menu_Display_Format", digit < 0 ? "" : m.Id[digit..], m.Width.ToString(CultureInfo.InvariantCulture), m.Height.ToString(CultureInfo.InvariantCulture));
+        return Of("Pad_Lighting_ScreenDisplayItem", digit < 0 ? "" : m.Id[digit..], m.Width.ToString(CultureInfo.InvariantCulture), m.Height.ToString(CultureInfo.InvariantCulture));
     }
 }

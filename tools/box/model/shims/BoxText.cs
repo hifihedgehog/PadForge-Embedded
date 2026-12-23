@@ -325,6 +325,12 @@ namespace BoxModel
             /// and Burmese, which are written without spaces. WPF breaks them at
             /// spaces alone.</summary>
             internal bool FindWords;
+            /// <summary>A text with a letter that runs from right to left is a
+            /// paragraph in that direction: its first word stands at the right.
+            /// PadForge's screens ask WPF for the other direction in every
+            /// language.</summary>
+            internal bool ByLetters;
+            internal readonly bool RightToLeft => ByLetters && HasRightToLeft(Text);
         }
 
         // One character of the text, or in a shaped paragraph one cluster, a
@@ -384,7 +390,7 @@ namespace BoxModel
             string text = _shaping && !r.KeepDigits ? WithDigits(source, culture, arabic) : source;
             var paragraph = new Paragraph { Source = source, Text = text, Arabic = arabic, Anew = text != source };
             Cell[] p = null;
-            if (NeedsShaping(text, faces) && ShapedCells(source, text, faces, culture) is Cell[] shaped)
+            if (NeedsShaping(text, faces) && ShapedCells(source, text, faces, culture, r.RightToLeft) is Cell[] shaped)
             {
                 p = (Cell[])shaped.Clone();
                 for (int i = 0; i < p.Length; i++)
@@ -515,7 +521,7 @@ namespace BoxModel
                 if (!paragraph.Shaped || line.Width + dots <= max || keep == start) break;
                 keep--;
             }
-            line.Runs.Add(new Run { Text = "\u2026", Face = face, Width = dots });
+            line.Runs.Insert(r.RightToLeft ? 0 : line.Runs.Count, new Run { Text = "\u2026", Face = face, Width = dots });
             line.Cut = true;
             line.Width += dots;
             line.WidthWithSpaces = line.Width;

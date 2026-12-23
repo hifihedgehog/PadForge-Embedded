@@ -56,7 +56,7 @@ internal sealed partial class ScreenPainter
         double Width(string text) => Lay(text + "|", size, look.Text, int.MaxValue, plain: true).Width - Lay("|", size, look.Text, int.MaxValue, plain: true).Width;
         var all = Lay(keys.Text, size, look.Text, int.MaxValue, plain: true);
         double at = Width(keys.Text[..keys.Caret]), from = Math.Max(0, at + U(3) - room);
-        Add(Grown(r), (keys.Text, keys.Caret, look, live), c =>
+        AddAsIs(Grown(r), (keys.Text, keys.Caret, look, live), c =>
         {
             Box(c, r, U(14), look.Raised, live ? look.Ember : look.Edge, Math.Max(1, U(live ? 2.6 : 1.3)));
             c.Save();
@@ -91,7 +91,7 @@ internal sealed partial class ScreenPainter
         if (special && text is { Length: > 2 }) letters *= Math.Clamp((r.Width - unit * 4) / Math.Max(1, Wide(text, letters)), 0.6, 1);
         var label = text == null ? null : Lay(text, letters, ink, r.Width - unit * 4, plain: !special);
         var above = second.Length == 0 ? null : Lay(second, unit * 12, corner, r.Width, plain: true);
-        Add(Grown(r), (at, key.Special, text, second, size, key.State, key.Enabled, focus, live, look), c =>
+        AddAsIs(Grown(r), (at, key.Special, text, second, size, key.State, key.Enabled, focus, live, look), c =>
         {
             Box(c, r, unit * 7, fill, edge, thick);
             if (label != null) Line(c, label, cx - label.Width / 2, cy);

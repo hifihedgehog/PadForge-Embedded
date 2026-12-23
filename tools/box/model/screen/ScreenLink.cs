@@ -242,7 +242,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
         return new ScreenPage("question " + q.Number, ScreenGround.Full, ScreenWords.Of("RemoteLink_PairTitle"))
         {
             PairCode = q.Code,
-            Line = $"{ScreenWords.Of("RemoteLink_PairPrompt")} {ScreenWords.Of("RemoteLink_Identity")}: {q.Identity}. {ScreenWords.Of("RemoteLink_ConsentWarning")}",
+            Line = $"{ScreenWords.Of("RemoteLink_PairPrompt")} {ScreenWords.Of("RemoteLink_Identity")}: {ScreenWords.Alone(q.Identity)}. {ScreenWords.Of("RemoteLink_ConsentWarning")}",
             Rows =
             [
                 new(Yes, ScreenWords.Of("RemoteLink_Pair")), new(No, ScreenWords.Of("RemoteLink_Reject")),

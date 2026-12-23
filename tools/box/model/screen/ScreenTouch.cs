@@ -119,7 +119,7 @@ internal sealed class ScreenTouch(ScreenFlow flow)
         // The first piece is the ground, or the menu's card.
         if (parts.Length == 0 || !In(parts[0].Place, 0)) return page.Ground == ScreenGround.Beside ? new Spot { Out = true } : default;
         foreach (var (place, what) in parts.Skip(1))
-            if (First(what) is ScreenRow row && In(place, 0)) return new Spot { Row = row.Id, Key = KeyOn(row, place, what) };
+            if (First(what) is ScreenRow row && In(place, 0)) return new Spot { Row = row.Id, Key = KeyOn(row, what) };
         foreach (var (place, what) in parts.Skip(1))
         {
             if (!In(place, near)) continue;
@@ -131,10 +131,10 @@ internal sealed class ScreenTouch(ScreenFlow flow)
         var last = parts.Skip(1).LastOrDefault(p => In(p.Place, 0)).What;
         return new Spot { Other = last };
 
-        PadKey KeyOn(ScreenRow row, ScreenRect place, object what)
+        PadKey KeyOn(ScreenRow row, object what)
         {
             if (row.Kind != ScreenRowKind.Choice) return PadKey.Accept;
-            var (less, more) = ScreenPainter.ArrowsOf(place, what, drawn.Unit);
+            var (less, more) = ScreenPainter.ArrowsOf(what);
             double reach = 24 * drawn.Unit;
             return Math.Abs(press.X - less) < reach ? PadKey.Left : Math.Abs(press.X - more) < reach ? PadKey.Right : PadKey.Accept;
         }
