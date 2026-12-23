@@ -288,11 +288,17 @@ internal sealed partial class ScreenPainter : IDisposable
     {
         if (text.Length == 0) return 0;
         var layout = Lay(text, size, color, width, lines, bold, centered, plain);
-        // The lines of a paragraph begin at the right.
-        if (_language.RightToLeft && !centered)
-            foreach (var line in layout.Lines) line.Start = layout.Width - line.Width;
+        if (!centered) FromRight(layout);
         Add(Around(x + (centered ? (width - layout.Width) / 2 : 0), y, layout.Width, layout.Height), (text, size, color, bold), c => BoxText.Draw(c, layout, new Point(x, y)));
         return layout.Height;
+    }
+
+    /// <summary>Lets the lines of a paragraph begin at the right, in a language
+    /// that is read from there.</summary>
+    private void FromRight(BoxText.Layout layout)
+    {
+        if (!_language.RightToLeft) return;
+        foreach (var line in layout.Lines) line.Start = layout.Width - line.Width;
     }
 
     /// <summary>Draws one line with the middle of its capital letters at the
@@ -722,7 +728,8 @@ internal sealed partial class ScreenPainter : IDisposable
         foreach (var hint in page.Hints)
         {
             double marks = MarkWidth(hint.Button, page.Labels) + (hint.With == OskInput.None ? 0 : U(6) + MarkWidth(hint.With, page.Labels)) + U(10);
-            var words = Lay(hint.Text, size, _look.Quiet, width - marks, 2);
+            var words = Lay(hint.Text, size, _look.Quiet, width - marks, 3);
+            FromRight(words);
             double all = marks + words.Width;
             if (used > 0 && used + gap + all > width)
             {
