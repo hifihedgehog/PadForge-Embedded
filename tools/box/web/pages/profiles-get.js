@@ -1000,6 +1000,10 @@
         }
         showTab(true);
         v.src.watch(d, ["StartersBodyVisible", "CommunityPanelVisible", "FileBodyVisible"], function () { showTab(false); });
+        // A phone that is turned, or a browser window made smaller, sizes
+        // the window again, so its foot stays on the page. Win.run then
+        // puts it in its place.
+        v.src.listen(window, "resize", function () { showTab(true); });
         v.wake = function () { if (was) focusTab(was); };
         Win.mount(v);
         Win.run(v);

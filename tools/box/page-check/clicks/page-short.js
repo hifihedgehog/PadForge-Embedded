@@ -8,6 +8,9 @@
 //   Devices, scroll in no less than the page area's height, and to their end.
 // - The sections' line stays at the top of a page that is scrolled.
 // - A taller window keeps the head in its place.
+// - Get Profiles, opened on a phone held upright and then turned, and the
+//   other way round, keeps its foot's buttons on the page.
+// - A controller's More menu closes as the phone is turned.
 // The run makes one Xbox controller and deletes it.
 (async function () {
     "use strict";
@@ -71,8 +74,34 @@
         await B.viewSize(1100, 700);
         await B.sleep(500);
         if (getComputedStyle(document.getElementById("pad-section-host")).overflowY === "visible") faults.push("a window 700 high scrolls its head away");
+        document.querySelector(".pad-more").click();
+        await B.waitFor(function () { return document.querySelector(".kit-menu"); }, 3000, "the More menu");
+        await B.viewSize(390, 700);
+        await B.sleep(500);
+        if (document.querySelector(".kit-menu")) faults.push("the More menu stayed open where the wide window had it");
+        for (var turn of [[[390, 760], [760, 330]], [[844, 330], [390, 700]]]) {
+            await B.viewSize(turn[0][0], turn[0][1]);
+            location.hash = "#/profiles";
+            var open = await B.waitFor(function () {
+                return Array.from(document.querySelectorAll("#page-profiles button")).filter(function (b) {
+                    return b.getClientRects().length && b.textContent.trim().indexOf("Get Profiles") === 0;
+                })[0];
+            }, 5000, "Get Profiles");
+            open.click();
+            var foot = await B.waitFor(function () { var f = document.querySelectorAll(".pr-dialog .pr-dlg-button"); return f.length && f; }, 5000, "the window's buttons");
+            await B.viewSize(turn[1][0], turn[1][1]);
+            await B.sleep(700);
+            Array.prototype.forEach.call(foot, function (b) {
+                var r = box(b);
+                if (r.width && (r.bottom > innerHeight || r.right > innerWidth || r.left < 0 || r.top < 0))
+                    faults.push("Get Profiles turned to " + turn[1].join(" by ") + ": " + b.textContent.trim() + " stands off the page at " + Math.round(r.left) + ", " + Math.round(r.top));
+            });
+            foot[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+            await B.waitFor(function () { return !document.querySelector(".pr-dialog"); }, 5000, "the window gone");
+        }
         if (faults.length) throw new Error(faults.join(" || "));
         out.records.push({ line: 0, check: places + " places on a phone turned on its side scroll with their page, whose sections' line stays at the top" });
+        out.records.push({ line: 0, check: "Get Profiles keeps its buttons on the page as a phone is turned, and a menu closes" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
