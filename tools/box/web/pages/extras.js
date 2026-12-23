@@ -37,6 +37,7 @@
         Extras_OnCount_Format: "{0} of {1} on",                    // 440
         Extras_Group_Play: "More Ways to Play",                      // 441
         Extras_Group_Send: "Send It Elsewhere",                      // 442
+        Extras_Group_Screen: "On Screen",                            // 443
         Extras_Group_Programs: "With Other Programs",                // 444
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
@@ -316,12 +317,14 @@
     // and pages/extras-plugins.js). Automation shows only where the box
     // offers outside programs (S.outsidePrograms).
     //
-    // The On Screen group (473-515) is left out whole. The Overlays
-    // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
-    // 2009-2088), the Touch Controller (489-495 and 2092-2423) and the
-    // Screen Overlay (496-501 and 2424-2530) draw over the game on the PC's
-    // screen, and the box runs no game. The Crosshair and the Magnifier
-    // above are the group's other two.
+    // Of the On Screen group (473-515), the Overlays (476-481 and
+    // 1771-2007) have their page in a file of its own too
+    // (pages/extras-overlays.js), since the box draws them on its own
+    // display. The Touchpad Overlay (482-488 and 2009-2088), the Touch
+    // Controller (489-495 and 2092-2423) and the Screen Overlay (496-501
+    // and 2424-2530) draw over the game on the PC's screen, and the box
+    // runs no game. The Crosshair and the Magnifier above are the group's
+    // other two.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
@@ -382,6 +385,7 @@
     var GROUPS = [
         { key: "Play", words: W.Extras_Group_Play },
         { key: "Send", words: W.Extras_Group_Send },
+        { key: "Screen", words: W.Extras_Group_Screen },
         { key: "Programs", words: W.Extras_Group_Programs }
     ];
 
@@ -510,8 +514,7 @@
         // splits it (SettingsViewModel.cs 2363-2371). The number and the
         // total are the catalog's, in place of PadForge's fifteen, as Home
         // counts (home.js, extrasOf), since the box leaves some out. A left
-        // out extra whose switch is on, as the Overlays' is by default,
-        // counts on neither page.
+        // out extra whose switch is on counts on neither page.
         var offered = S.extrasOffered();
         function counted() {
             var on = String(offered.filter(function (x) { return m.vm[x.on] === true; }).length);
@@ -3294,10 +3297,12 @@
         return page;
     }
 
-    // The parts an extra's page shares, for the two pages drawn in files of
-    // their own (pages/extras-automation.js and pages/extras-plugins.js).
+    // The parts an extra's page shares, for the pages drawn in files of their
+    // own (pages/extras-automation.js, pages/extras-plugins.js and
+    // pages/extras-overlays.js).
     S.extrasParts = {
-        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset
+        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset,
+        linkNote: linkNote, checkBox: checkBox
     };
 
     S.page("extras", {

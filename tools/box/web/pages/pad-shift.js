@@ -40,6 +40,7 @@
         Common_Cancel: "Cancel", // 63
         Common_Save: "Save", // 62
         Pad_Shift_NameLabel: "Name", // 4046
+        Pad_Shift_Icon_Tooltip: "Pick an emoji or an image to show on the flyout when this layer is engaged.", // 4072
         Pad_Shift_LayerName: "Layer Name", // 4045
         Pad_Shift_ChooseInput: "Choose an Input", // 4052
         Common_Record: "Record", // 107
@@ -53,6 +54,7 @@
         Pad_Shift_Mode: "Mode", // 4058
         Pad_Shift_Kind: "Activator Kind", // 4093
         Pad_Shift_HostLayer: "Only While in Layer", // 4086
+        Pad_Shift_Flyout: "Flyout", // 4111
         Pad_Shift_HostLayer_Tooltip: "The input only counts while the chosen layer is active. The check happens when the input goes down and holds for the whole press. Any Layer means the input always counts. Author each layer\u2019s exits on that layer, with another activator or a Switch Layer macro.", // 4088
         Pad_Shift_FireOnRelease: "Fire on Release", // 4106
         Pad_Shift_FireOnRelease_Tooltip: "Waits until the button is let go before this activator fires. If a hold delay is set, the press must last that long for the release to count.", // 4107
@@ -140,22 +142,48 @@
         return t;
     }
 
-    // The name row (93-112): its label and the name, DialogTextBox taking
-    // the rest of the row (109-111), which writes the window's text as the
-    // focus leaves it (pad-kit.js, textEdit). The icon button between them
-    // (96-108) is left out, since the box does not draw the flyout the
-    // icon is for. Its tooltip says what the icon is for, and
-    // PadForge shows a layer's icon only on the Shift Layer flyout
-    // (InputService.cs 14995-15001, ShiftLayerFlyout.xaml.cs 204) and on
-    // this button (ShowSelectedIcon, ShiftActivatorDialog.xaml.cs
-    // 1097-1104). Save writes the icon the window opened with (914 and
-    // 1026), so a layer keeps the icon it has.
+    // The layer's icon (96-108), which the Shift Layer Flyout shows:
+    // DialogButton 36 square with no padding, holding the picture 22 square
+    // or the emoji at 16 in the emoji faces, the shift arrow while the layer
+    // has no icon or its picture is gone (ShowSelectedIcon). A press opens
+    // the shared icon picker under it (IconPickerButton_Click), which
+    // pages/pad-macros.js draws over the window.
+    function iconButton(v) {
+        var d = v.obj, src = v.src, picker = global.BoxIconPicker;
+        var icon = button("sh-icon-button");
+        icon.title = SW.Pad_Shift_Icon_Tooltip;
+        icon.setAttribute("aria-label", SW.Pad_Shift_Icon_Tooltip);
+        var glyph = el("span", "sh-icon-glyph", null, icon), picture = el("img", "sh-icon-picture", null, icon);
+        glyph.setAttribute("aria-hidden", "true");
+        picture.alt = "";
+        picture.draggable = false;
+        function iconShown() {
+            var address = d.IconPickerImageVisible === true ? str(d.IconPickerImageUrl) : "";
+            glyph.textContent = str(d.IconPickerGlyphText);
+            glyph.hidden = d.IconPickerGlyphVisible !== true;
+            picture.hidden = !address;
+            if (!address) picture.removeAttribute("src");
+            else if (picture.getAttribute("src") !== address) picture.setAttribute("src", address);
+        }
+        iconShown();
+        src.watch(d, ["IconPickerGlyphText", "IconPickerGlyphVisible", "IconPickerImageVisible", "IconPickerImageUrl"], iconShown);
+        icon.disabled = !picker || !src.has(d, "IconPickerButton_Click");
+        icon.addEventListener("click", function () {
+            if (picker && src.has(d, "IconPickerButton_Click")) picker.open(src, d, "IconPickerButton_Click", icon);
+        });
+        return icon;
+    }
+
+    // The name row (93-112): its label, the icon button and, 10 after it,
+    // the name, DialogTextBox taking the rest of the row (109-111), which
+    // writes the window's text as the focus leaves it (pad-kit.js,
+    // textEdit).
     function nameRow(v, Kit) {
         var d = v.obj, src = v.src;
         var row = Kit.settingRow({ minHeight: 44 });
         var name = v.name = Kit.textEdit(src, d, "LayerNameBoxText", { cls: "pr-dlg-name sh-name", label: SW.Pad_Shift_LayerName });
         name.setAttribute("data-fills", "");
-        row.add(label(SW.Pad_Shift_NameLabel), name);
+        row.add(label(SW.Pad_Shift_NameLabel), iconButton(v), name);
         return row;
     }
 
@@ -715,13 +743,17 @@
             format: function (x) { return Kit.fixedF(x, 0); }, boxMinWidth: 42, unit: SW.Common_Ms,
             reset: Kit.resetButton(src, d, "ResetAutoCancel_Click", SW.Pad_ResetShiftAutoCancel)
         });
-        // The flyout row (366-380), how long the Shift Layer Flyout shows
-        // the layer, is left out. The flyout is a window on the PC's screen
-        // (Views/ShiftLayerFlyout.xaml.cs 28, fed by InputService.cs
-        // 14924) or a line in RivaTuner (ShiftLayerFlyout.xaml.cs 339),
-        // and nothing sends it to the Web Controller. place()
-        // finds no FlyoutRow, so a list of the box's that names it places
-        // nothing there.
+        // The flyout row (366-380): how long the Shift Layer Flyout shows
+        // the layer, on the box's own display. InitFlyoutRow fills it with
+        // three choices for a shift layer and two for Base, and the tooltip
+        // of the label and the picker is the one for the window's kind. It
+        // shows while the flyout is on under Extras, Overlays
+        // (PadPage.xaml.cs, LayerFlyoutIsOn).
+        rows.FlyoutRow = choiceRow(v, Kit, SW.Pad_Shift_Flyout, str(d.FlyoutLabelToolTip),
+            choicePicker(v, Kit, "FlyoutComboSelectedValue", {
+                items: "FlyoutComboItems", display: "Name", value: "Value",
+                label: SW.Pad_Shift_Flyout, tip: str(d.FlyoutComboToolTip)
+            }), "Flyout");
         rows.ColorBlock = colorBlock(v, Kit);
 
         // Each row shows while the box shows its part: a check box's row
@@ -729,7 +761,8 @@
         [["InputRow", "InputRowVisible"], ["ChordSecondRow", "ChordSecondRowVisible"],
             ["AxisThresholdRow", "AxisThresholdRowVisible"], ["UnmappedRow", "UnmappedRowVisible"],
             ["ShiftMore", "ShiftMoreVisible"], ["KindRow", "KindRowVisible"], ["HostLayerRow", "HostLayerRowVisible"],
-            ["CycleBlock", "CycleBlockVisible"], ["DelayRow", "DelayRowVisible"], ["AutoCancelRow", "AutoCancelRowVisible"]
+            ["CycleBlock", "CycleBlockVisible"], ["DelayRow", "DelayRowVisible"], ["AutoCancelRow", "AutoCancelRowVisible"],
+            ["FlyoutRow", "FlyoutRowVisible"]
         ].forEach(function (p) { shownBy(src, d, rows[p[0]], p[1]); });
         shownBy(src, d, fire, "FireOnReleaseBoxVisible");
         shownBy(src, d, postpone, "PostponeMappingBoxVisible");

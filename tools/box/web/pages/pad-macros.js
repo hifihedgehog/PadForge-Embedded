@@ -283,6 +283,17 @@
         Dashboard_MenuOverlay: "Menu Overlay", // 5272
         Menu_ShowLabels: "Show Labels", // 5227
         Menu_ShowLabels_Tip: "Draw each cell\u2019s label on the on-screen overlay.", // 5252
+        Menu_Reset_Geometry: "Reset Menu Geometry", // 2353
+        ResetLabel_PositionX: "Screen Position X", // 5807
+        ResetLabel_PositionY: "Screen Position Y", // 5808
+        Menu_Position_Tip: "Where the overlay\u2019s center sits on screen, in percent. 50 and 50 is the middle.", // 5255
+        Menu_Scale: "Size", // 5228
+        Menu_Scale_Tip: "Overlay size, in percent of its normal size.", // 5256
+        Menu_Opacity: "Opacity", // 5229
+        Menu_Opacity_Tip: "Overlay opacity. 100% is fully solid.", // 5257
+        Menu_IconScale: "Icon Size", // 5715
+        Menu_IconScale_Tip: "Icon size relative to the menu\u2019s normal icon size, from 25% to 200%. Clearing the icon " +
+            "resets it to 100%.", // 5716
         Pad_Menus_IconPackages_Header: "Icon Packages", // 4423
         Pad_IconPackages_FoldHint: "Zip files of images for menu cells", // 4424
         Pad_Menus_IconPackages_Desc: "An icon package is one zip file of images with the .pficons extension. Add " +
@@ -1872,10 +1883,24 @@
         fsrc.watch(cell, "IconName", iconName);
         icon.appendChild(settingResetPart(fsrc, cell, "IconName", SW.Menu_Cell_Icon));
 
-        // Icon Size and its reset (16985-17003) are left out: the size
-        // scales the cell's icon on the menu overlay, a window on the
-        // PC's screen (Views/MenuOverlayWindow.xaml.cs 382, 394 and 482),
-        // and nothing else reads it.
+        // Icon Size (16985-17003), which scales the cell's icon on the menu
+        // overlay, shown while the cell has an icon, whether or not its
+        // picture resolves: its label tipped Menu_IconScale_Tip, the
+        // slider, 160 wide, from 25 to 200 with steps of 5 and 25 and no
+        // snapping, tipped the same, the percent 42 wide at its end, and
+        // its reset.
+        var size = rowLine(node);
+        showWhile(fsrc, cell, "HasIcon", size);
+        size.appendChild(rowLabel(SW.Menu_IconScale, SW.Menu_IconScale_Tip));
+        size.appendChild(K.uiSlider(fsrc, cell, "IconScalePercent", {
+            min: 25, max: 200, small: 5, large: 25, int: true, cls: "menus-icon-scale",
+            label: SW.Menu_IconScale, tip: SW.Menu_IconScale_Tip
+        }));
+        var percent = el("span", "menus-icon-percent", null, size);
+        function scaled() { percent.textContent = typeof cell.IconScalePercent === "number" ? cell.IconScalePercent + "%" : ""; }
+        scaled();
+        fsrc.watch(cell, "IconScalePercent", scaled);
+        size.appendChild(settingResetPart(fsrc, cell, "IconScalePercent", SW.Menu_IconScale));
         return { node: node, src: fsrc };
     }
 
@@ -2278,18 +2303,12 @@
     // whose rule holds, once, joined by ", ", and Menu Overlay last,
     // always (17166-17184).
     //
-    // Screen Position X and Y, Size and Opacity (17336-17371) and Reset
-    // Menu Geometry on Menu Overlay's head (17328), which sets them and
-    // ShowLabels (ViewModels/MenuEditorItem.cs 1433-1441), are left out.
-    // PadForge reads the four only to place, size and fade windows on the
-    // PC's screen, the menu's (Views/MenuOverlayWindow.xaml.cs 80, 144,
-    // 225, 360 and 583) and a keyboard menu's on-screen keyboard
-    // (OnScreenKeyboardWindow.xaml.cs 165, 168 and 751), which the box
-    // does not draw. The head's tooltip is enabled only on a keyboard
-    // menu (17326-17327), a style the page leaves out. Show Labels stays,
-    // since it reaches the web controller's Web Menus
-    // (Services/WebMenusService.cs 182), and it shows on every menu the
-    // page draws, since IsCellMenu is !IsKeyboard
+    // What stands under Menu Overlay's head reaches the menu the box draws
+    // on its own display (model/screen/OverlayLayers.cs), and Show Labels
+    // the web controller's Web Menus too (Services/WebMenusService.cs
+    // 182). The head's tooltip is left out: it is enabled only on a
+    // keyboard menu (17326-17327), a style the page leaves out. Show Labels
+    // shows on every menu the page draws, since IsCellMenu is !IsKeyboard
     // (MenuEditorItem.Keyboard.cs 57).
     function menuMore(es, pad, menu) {
         var more = K.moreRow("Pad.Menus.More", SW.Common_More, "", true);
@@ -2392,14 +2411,34 @@
         dz.appendChild(pct);
         dz.appendChild(commandResetPart(es, menu, "ResetDeadzoneCommand", SW.Menu_Reset_Deadzone));
 
-        // Menu Overlay (17324-17327): EditorSubHead's words in a line 44
-        // tall at the least, 8 under what is over it. Its reset is left out
-        // with the rows it sets (menuMore's note above).
+        // Menu Overlay (17324-17329): EditorSubHead's words in a line 44
+        // tall at the least, 8 under what is over it, and at its end the
+        // reset of all that stands under it, ResetGeometryCommand
+        // (ViewModels/MenuEditorItem.cs 1433-1441).
         var overlay = el("div", "row-option-line menus-overlay-head", null, body);
         el("span", "macros-subhead", SW.Dashboard_MenuOverlay, overlay);
+        overlay.appendChild(commandResetPart(es, menu, "ResetGeometryCommand", SW.Menu_Reset_Geometry));
 
         // Show Labels (17330-17335), shown while IsCellMenu holds.
         showWhile(es, menu, "IsCellMenu", switchRow(es, menu, "ShowLabels", SW.Menu_ShowLabels, SW.Menu_ShowLabels_Tip, body).parentNode);
+
+        // Screen Position X and Y, Size and Opacity (17336-17371): where the
+        // overlay's center stands, its size and how solid it is, each in
+        // percent: a label, a CardNumberBox tipped as its label, which
+        // writes when it loses the focus, its unit and its reset. The box
+        // holds each to its range (ViewModels/MenuEditorItem.cs 1370-1392).
+        [
+            ["PosXPercent", SW.ResetLabel_PositionX, SW.Menu_Position_Tip],
+            ["PosYPercent", SW.ResetLabel_PositionY, SW.Menu_Position_Tip],
+            ["ScalePercent", SW.Menu_Scale, SW.Menu_Scale_Tip],
+            ["OpacityPercent", SW.Menu_Opacity, SW.Menu_Opacity_Tip]
+        ].forEach(function (r) {
+            var line = rowLine(body);
+            line.appendChild(rowLabel(r[1], r[2]));
+            line.appendChild(K.valueEdit(es, menu, r[0], { int: true, box: "text-box", cls: "menus-number", label: r[1], tip: r[2] }));
+            line.appendChild(K.unit("%"));
+            line.appendChild(settingResetPart(es, menu, r[0], r[1]));
+        });
 
         return more;
     }
