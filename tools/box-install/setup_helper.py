@@ -5,9 +5,9 @@ When the box has no network, it opens a Wi-Fi access point through
 NetworkManager, and it joins the network a user picks on the page's setup
 view. The access point stays for as long as the box has no network. With
 nobody on it, it closes every RETRY_S for a look at the saved networks and
-opens again. With somebody on it, it does so every GUEST_S. Without a
-password of its own, its guests reach what the setup needs and nothing else
-on the box (filter_text). The helper runs as root, answers a fixed set of
+opens again. Without a password of its own, it does so every GUEST_S with
+somebody on it too, and its guests reach what the setup needs and nothing
+else on the box (filter_text). The helper runs as root, answers a fixed set of
 requests from the page server on a Unix socket, serves no HTTP and never
 reads box.json.
 
@@ -88,7 +88,7 @@ FILTER = "inet padforge_embedded_setup"
 PAGE_USER = "_padforge"
 
 RETRY_S = 180        # comitup's hotspot timeout (comitup/states.py 29)
-GUEST_S = 900        # the longest a guest keeps the box from its saved networks
+GUEST_S = 900        # how long a guest may keep the box from its saved networks
 LOST_S = 120         # a lost connection gets this long to come back
 JOIN_DELAY_S = 2.0   # lets the page server's answer reach the phone first
 STARTUP_WAIT_S = 120
@@ -760,8 +760,10 @@ class Helper:
             quiet_since = max(self.hotspot_since, self.last_client or self.hotspot_since)
             # A phone that joins the open access point by itself, or a
             # neighbor's, would keep the box off its own network for as long
-            # as it stays.
-            if now - quiet_since >= self.retry_s or self.saved and now - self.hotspot_since >= GUEST_S:
+            # as it stays. Whoever knows the access point's password may be
+            # using the box there (_open_hotspot), so that phone stays on it.
+            guest_done = self.saved and not self.password and now - self.hotspot_since >= GUEST_S
+            if now - quiet_since >= self.retry_s or guest_done:
                 self._retry_saved(now)
             return
         if net == "connected":
@@ -874,9 +876,14 @@ class Helper:
             self.state = state
 
     def _retry_saved(self, now):
+        with self.lock:
+            # A guest picked a network since the step began. The next one
+            # joins it.
+            if self.join_request is not None:
+                return
+            self.state = "connecting"
         log("trying the saved networks")
         self._close_hotspot()
-        self._set("connecting")
         nets, nameless = self.nm.scan(self.name_raw)
         self.networks_from(nets)
         visible = {n["ssid"] for n in nets}
