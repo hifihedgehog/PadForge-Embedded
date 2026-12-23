@@ -1613,9 +1613,12 @@
     window.addEventListener("mousedown", function (e) {
         if (fingerHeld && fingerHeld === document.activeElement) clearKeyboard();
         fingerHeld = null;
-        // A browser gives a button the focus on a right press. No part of
-        // the window outside those above takes the keyboard on one.
-        if (e.button === 2 && clearsKeyboard(e)) e.preventDefault();
+        // A browser gives a button the focus on a right or a middle press.
+        // No part of the window outside those above takes the keyboard on
+        // one. A middle press off the controls still scrolls the page the
+        // browser's way.
+        if (e.button === 2 || (e.button === 1 && e.target instanceof Element && e.target.closest("button, a[href], label, input, [tabindex='0']")))
+            if (clearsKeyboard(e)) e.preventDefault();
     }, true);
 
     // The control the window keeps, the one that held its keyboard last

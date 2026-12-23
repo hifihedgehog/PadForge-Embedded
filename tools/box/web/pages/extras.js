@@ -2567,8 +2567,8 @@
     // The list's one stop for Tab (TabNavigation Once, wpf ListBox.cs 62):
     // the picked row, the first while none is picked.
     function tfStop(v) {
-        var at = v.obj.FormatListSelectedIndex;
-        v.rows.forEach(function (r, i) { r.tabIndex = (at >= 0 ? i === at : i === 0) ? 0 : -1; });
+        var stop = UI.listStop(v.rows, v.obj.FormatListSelectedIndex);
+        v.rows.forEach(function (r, i) { r.tabIndex = i === stop ? 0 : -1; });
     }
 
     // Picks the format at a place in the list, as a press or a key picks

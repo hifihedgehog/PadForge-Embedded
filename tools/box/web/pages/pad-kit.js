@@ -660,11 +660,12 @@
         function stop() {
             var at = -1;
             state.rows.forEach(function (row, i) { if (row.name === state.picked) at = i; });
+            var stopAt = UI.listStop(state.rows.map(function (row) { return row.node; }), at);
             state.rows.forEach(function (row, i) {
                 var on = row.name === state.picked;
                 row.node.classList.toggle("selected", on);
                 row.node.setAttribute("aria-selected", on ? "true" : "false");
-                row.node.tabIndex = i === (at >= 0 ? at : 0) ? 0 : -1;
+                row.node.tabIndex = i === stopAt ? 0 : -1;
             });
         }
         function pick(i, focus) {
@@ -675,6 +676,7 @@
             if (focus) {
                 row.node.focus({ preventScroll: true });
                 row.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+                stop();
             }
         }
         function fill() {

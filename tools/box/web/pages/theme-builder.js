@@ -311,7 +311,7 @@
             if (i !== picked()) call(v, "GameList_SelectionChanged", { Index: i, Name: rows[i].textContent });
         }
         function mark() {
-            var at = picked(), stop = at >= 0 && at < rows.length ? at : 0;
+            var at = picked(), stop = window.BoxUI.listStop(rows, at);
             rows.forEach(function (r, i) {
                 r.setAttribute("aria-selected", i === at ? "true" : "false");
                 r.tabIndex = i === stop ? 0 : -1;

@@ -459,12 +459,15 @@
         // outside full screen (Chromium browser_command_controller.cc
         // 520-527), so the picture is left the browser's way: the page
         // loses the focus with the Ctrl still down, and the picks the Ctrl
-        // and Shift made are taken back as Ctrl+Tab takes them back.
+        // and Shift made are taken back as Ctrl+Tab takes them back. The
+        // light stays the page's focused element then. A press, which clears
+        // the window's keyboard first (shell/shell.js, clearKeyboard),
+        // leaves none, and takes no pick back (120-124).
         src.listen(wrap, "focusin", function () { syncFrame(); });
         src.listen(wrap, "focusout", function (e) {
             if (e.relatedTarget && wrap.contains(e.relatedTarget)) return;
             flushCtrl();
-            if (picking() && !e.relatedTarget && (held.ControlLeft || held.ControlRight)) send("LeaveByTab");
+            if (picking() && !e.relatedTarget && focusWithin() && (held.ControlLeft || held.ControlRight)) send("LeaveByTab");
             held = {};
             send("FocusLost");
             global.setTimeout(syncFrame, 0);

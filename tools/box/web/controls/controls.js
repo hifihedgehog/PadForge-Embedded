@@ -235,8 +235,9 @@
         // neither goes further. The keys are the layout's VK_OEM_PLUS,
         // VK_OEM_MINUS, VK_ADD and VK_SUBTRACT (wpf KeyInterop.cs 355, 363,
         // 582 and 590), which keyCode gives: 187, 189, 107 and 109, and
-        // Firefox's own numbers for the first two, 61 or 171 and 173. No
-        // modifier is asked for, so with Ctrl held the box takes the keys
+        // Firefox's own numbers for the first two, 61 or 171 and 173. In
+        // other browsers 171 and 173 are the Favorites and the Mute key,
+        // which type no character. No modifier is asked for, so with Ctrl held the box takes the keys
         // the browser zooms with. A key pressed with Alt and not Ctrl comes
         // as a system key (wine server/queue.c 2401-2409), which WPF names
         // System (wpf KeyboardDevice.cs 920-923), so the box takes neither.
@@ -244,8 +245,9 @@
         // input and then change, as the browser does for a press.
         input.addEventListener("keydown", function (e) {
             if (e.altKey && !e.ctrlKey) return;
-            var on = [187, 107, 61, 171].indexOf(e.keyCode) >= 0 ? true :
-                [189, 109, 173].indexOf(e.keyCode) >= 0 ? false : null;
+            var types = Array.from(e.key).length === 1;
+            var on = e.keyCode === 187 || e.keyCode === 107 || (types && (e.keyCode === 61 || e.keyCode === 171)) ? true :
+                e.keyCode === 189 || e.keyCode === 109 || (types && e.keyCode === 173) ? false : null;
             if (on === null) return;
             e.preventDefault();
             e.stopPropagation();
@@ -1275,8 +1277,19 @@
     // since only text from the list or an item's container is searched
     // (1645-1646). AltGr is Control and Alt together. A key with Alt alone
     // reaches a ListBox as a system key, which it leaves.
+    //
+    // The row that takes the focus is the list's one tab stop from then on,
+    // picked or not (TabNavigation Once, ListBox.cs 62, and
+    // KeyboardNavigation.cs, GetActiveElement), and is brought into view.
     function listKeys(list, o) {
-        var search = textSearch(function () { return o.rows().length; }, o.words, o.go);
+        function go(to, e) {
+            o.go(to, e);
+            var rows = o.rows(), at = rows[to];
+            if (!at || document.activeElement !== at) return;
+            if (at.tabIndex !== 0) rows.forEach(function (r) { r.tabIndex = r === at ? 0 : -1; });
+            at.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+        var search = textSearch(function () { return o.rows().length; }, o.words, go);
         list.addEventListener("keydown", function (e) {
             if (e.isComposing || e.metaKey || (e.altKey && !e.ctrlKey) || (o.on && !o.on())) return;
             var rows = o.rows(), at = -1, k = e.key, to = -1;
@@ -1303,8 +1316,17 @@
                 rows[at].getBoundingClientRect(), k === "PageDown");
             e.preventDefault();
             e.stopPropagation();
-            o.go(to, e);
+            go(to, e);
         }, true);
+    }
+
+    // The place in rows of the one stop Tab makes in a list drawn with row
+    // at picked, or none at -1: the row with the focus, which a key with
+    // Control can have moved off the picked one, else the picked row, else
+    // the first (GetActiveElement, as above).
+    function listStop(rows, at) {
+        var on = rows.indexOf(document.activeElement);
+        return on >= 0 ? on : at >= 0 && at < rows.length ? at : 0;
     }
 
     kinds.ComboBox = function (select) {
@@ -3755,6 +3777,7 @@
     // A ListBox's text search, paging, Home and End, for a list a page
     // draws itself.
     UI.listKeys = listKeys;
+    UI.listStop = listStop;
     // Whether a ComboBox's list is open.
     UI.listOpen = function () { return !!openCombo; };
     // The keyboard's stops under a part, in the page's order. A radio

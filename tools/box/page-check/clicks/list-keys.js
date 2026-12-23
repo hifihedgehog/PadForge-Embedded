@@ -9,9 +9,18 @@
 //   to its last line and End to its last tile. Ctrl is held, so nothing is
 //   picked.
 // - A CheckBox takes plus and minus, from either place and with Ctrl, and
-//   leaves them with Alt.
+//   leaves them with Alt. The Mute and the Favorites key, whose numbers are
+//   minus and plus in one browser, change nothing.
+// - The starters' list in Get Profiles: a row Ctrl and End brought the focus
+//   to is the list's one tab stop, picked or not.
+// - The pair dialog's added remotes: the rows take the focus, the arrows,
+//   the page keys and the text search.
+// - The key picture: a press on a light with Ctrl held, while Select by
+//   Pressing Keys is on, takes no pick back. The page leaving with Ctrl held
+//   does. The picture is one of two lights the script makes.
 // - A press outside a text box, a ComboBox and a list clears the keyboard,
-//   and one in a text box or on a list does not. The window gives the
+//   a middle press on a button too, and one in a text box or on a list does
+//   not. The window gives the
 //   keyboard back to the control that held it last.
 // - Tab with no control holding the keyboard goes to the window's first tab
 //   stop.
@@ -24,7 +33,20 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml.cs");
-    var made = -1, focused = false, unmapped = null;
+    var made = -1, focused = false, unmapped = null, pairing = null, host2 = null;
+    function added() { return pairing ? qa(".bp-dji-added .bp-row", pairing) : []; }
+    // Takes the added remotes off again and closes the pair dialog.
+    async function clearRemotes() {
+        if (!pairing) return;
+        while (added().length) {
+            var n = added().length;
+            B.click(q(".bp-remove", added()[0]), "Remove");
+            await B.waitFor(function () { return added().length === n - 1; }, 5000, "a remote to go");
+        }
+        B.click(q(".bp-cancel", pairing), "the pair dialog's Cancel");
+        await B.waitFor(function () { return !shows(q(".bp-dialog")); }, 8000, "the pair dialog to close");
+        pairing = null;
+    }
     function q(sel, root) { return (root || document).querySelector(sel); }
     function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
     function shows(el) { return !!el && !el.closest("[hidden]") && el.getClientRects().length > 0; }
@@ -35,15 +57,15 @@
     function need(ok, what) { if (!ok) throw new Error(what); }
     function rec(file, check) { out.records.push({ line: 0, file: file, check: check }); }
 
-    async function press(el, what, which) {
+    async function press(el, what, which, mods) {
         B.reachable(el, what);
         var r = el.getBoundingClientRect();
-        await pressAt(r.left + r.width / 2, r.top + r.height / 2, which);
+        await pressAt(r.left + r.width / 2, r.top + r.height / 2, which, mods);
     }
-    async function pressAt(x, y, which) {
+    async function pressAt(x, y, which, mods) {
         await B.mouse("mouseMoved", x, y, 0);
-        await B.mouse("mousePressed", x, y, which === "right" ? 2 : 1, 0, which);
-        await B.mouse("mouseReleased", x, y, 0, 0, which);
+        await B.mouse("mousePressed", x, y, which === "right" ? 2 : which === "middle" ? 4 : 1, mods || 0, which);
+        await B.mouse("mouseReleased", x, y, 0, mods || 0, which);
     }
     // A key as the control with the keyboard hears it. Says whether the page
     // took it from the browser.
@@ -164,6 +186,9 @@
         }
         need(!(await key("-", { keyCode: 189, code: "Minus", alt: true })) && box.checked, "the check box took minus with Alt");
         need(!(await key("=", { keyCode: 0, code: "Equal" })) && box.checked, "a key that is neither plus nor minus was taken");
+        need(!(await key("AudioVolumeMute", { keyCode: 173, code: "AudioVolumeMute" })) && box.checked, "the Mute key changed the check box");
+        M.set(e(), "EnableUnmappedDeviceOverlay", true);
+        need(!(await key("BrowserFavorites", { keyCode: 171, code: "BrowserFavorites" })), "the check box took the Favorites key");
         if (box.checked !== was) await key(was ? "+" : "-", { keyCode: was ? 187 : 189 });
         rec("PadForge.App.xaml", "a CheckBox takes plus and minus from the main keys and the number pad, with Ctrl as without, goes by the layout's key and not by its place, and leaves both with Alt");
 
@@ -178,6 +203,9 @@
         need(at() === box, "the window did not give the keyboard back to the check box: " + say(at()));
         await press(ground, "the page's heading", "right");
         need(none(), "a right press left the keyboard with " + say(at()));
+        box.focus();
+        await press(qa("#page-extras button").filter(function (x) { return shows(x) && !x.disabled; })[0], "a button", "middle");
+        need(none(), "a middle press on a button left the keyboard with " + say(at()));
         var number = qa("#page-extras input").filter(function (x) { return shows(x) && !x.disabled && /^(text|number|search)$/.test(x.type); })[0];
         if (number) {
             number.scrollIntoView({ block: "center" });
@@ -240,6 +268,78 @@
         need(pick.selectedIndex === held, "the ComboBox's pick changed");
         rec("Views/SettingsPage.xaml", "the words typed in a ComboBox's open list light their item, and Escape leaves the pick");
 
+        // -- The starters, the added remotes and the key picture --
+        B.step("the starters");
+        M.invoke(M.root().Main.Settings, "GetProfilesCommand", "Starters");
+        function starters() { return qa(".gp-starter").filter(shows); }
+        await B.waitFor(function () { return starters().length > 5 && starters().indexOf(at()) === 0; }, 8000, "the starters with the focus");
+        var last = starters().length - 1;
+        await key("PageDown");
+        need(starters().indexOf(at()) > 0, "Page Down stayed on the first starter");
+        await key("End", { ctrl: true });
+        await B.sleep(400);
+        need(starters().indexOf(at()) === last && at().getAttribute("aria-selected") === "false", "End with Ctrl went to " + say(at()));
+        need(starters().filter(function (x) { return x.tabIndex === 0; }).length === 1 && at().tabIndex === 0, "the row with the focus is not the list's one tab stop");
+        await press(q(".gp-dialog .pr-dlg-close") || q(".pr-dlg-close"), "Get Profiles' X");
+        await B.waitFor(function () { return !starters().length; }, 8000, "Get Profiles to close");
+        rec("Views/GetProfilesDialog.xaml", "End with Ctrl moves the focus to the last starter and picks nothing, and that row is the list's one tab stop");
+
+        B.step("the added remotes");
+        location.hash = "#/devices";
+        await press(await B.waitFor(function () { var x = q("button.dv-pair"); return shows(x) && x; }, 15000, "Pair a Controller"), "Pair a Controller");
+        pairing = await B.waitFor(function () { var x = q(".bp-dialog"); return shows(x) && x; }, 10000, "the pair dialog");
+        await B.comboPick(q("select.bp-family", pairing), function (x) { return /DJI/.test(x.textContent); }, "the DJI family");
+        var address = await B.waitFor(function () { var x = q(".bp-dji input", pairing); return shows(x) && x; }, 5000, "the address box");
+        for (i = 2; i < 8; i++) {
+            var had = added().length;
+            await B.typeThenLeave(address, "127.0.0." + i, "the address");
+            await press(q(".bp-pair", pairing), "Add");
+            await B.waitFor(function () { return added().length === had + 1; }, 6000, "remote " + i);
+        }
+        need(added().filter(function (x) { return x.tabIndex === 0; }).length === 1, "the added remotes are not one tab stop");
+        await press(q(".bp-name", added()[1]), "an added remote");
+        need(at() === added()[1], "a press on an added remote gave the focus to " + say(at()));
+        await key("ArrowDown");
+        need(at() === added()[2], "Down went to " + say(at()));
+        await key("End");
+        need(at() === added()[5] && at().tabIndex === 0, "End went to " + say(at()));
+        await key("PageUp");
+        need(added().indexOf(at()) >= 0 && at() !== added()[5], "Page Up went to " + say(at()));
+        await key("Home");
+        await type("127.0.0." + 5);
+        need(at() === added()[3], "typing the fourth address went to " + say(at()));
+        await clearRemotes();
+        rec("Views/PairDeviceDialog.xaml", "the added remotes are one tab stop, a press gives a row the focus, Down, End, Page Up and Home move it, and a typed address finds its row");
+
+        B.step("the key picture");
+        location.hash = "#/extras";
+        await B.waitFor(function () { return shows(q("#page-extras")); }, 8000, "Extras");
+        host2 = document.createElement("div");
+        q("#page-extras").prepend(host2);
+        var calls = [], kit = new window.BoxPadKit.Source();
+        kit.has = function () { return true; };
+        kit.invoke = function (view, call) { calls.push(call); };
+        var lamps = [0, 1].map(function (n) { return { Index: n, X: n * 60, Y: 0, Width: 50, Height: 30, Legend: "AB"[n], Name: "AB"[n] }; });
+        host2.appendChild(window.BoxKeyLights.picture(kit, { Picture: { Sizes: { LegendSize: 10, LegendInset: 4, Width: 200, Height: 40 }, Lights: lamps, Paints: [] } }, { PickByPressing: true }, "two lights"));
+        var lights = await B.waitFor(function () { var x = qa(".key-light", host2); return x.length === 2 && x; }, 3000, "the picture's two lights");
+        await B.sleep(300);
+        lights = qa(".key-light", host2);
+        lights.forEach(function (x, n) { if (x.getBoundingClientRect().width < 5) x.style.cssText += ";position:absolute;top:0;width:50px;height:30px;left:" + n * 60 + "px"; });
+        qa(".key-lights-canvas, .key-lights-fit", host2).forEach(function (x) { x.style.cssText += ";width:200px;height:40px"; });
+        host2.scrollIntoView({ block: "center" });
+        lights[0].focus();
+        await key("Control", { code: "ControlLeft", keyCode: 17, ctrl: true });
+        await B.sleep(80);
+        await press(lights[1], "a light", "left", 2);
+        need(calls.indexOf("Click") >= 0 && at() === lights[1], "the press did not reach the light: " + calls.join(", "));
+        need(calls.indexOf("LeaveByTab") < 0, "a press with Ctrl held took the picks back: " + calls.join(", "));
+        await key("Control", { code: "ControlLeft", keyCode: 17, ctrl: true });
+        await B.sleep(80);
+        lights[1].dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+        need(calls.indexOf("LeaveByTab") >= 0, "the page leaving with Ctrl held took no pick back");
+        kit.close();
+        rec("Views/KeyLightsView.cs", "a press on a light with Ctrl held while picking by pressing takes no pick back, and the page leaving with Ctrl held does. The two lights are the script's");
+
         // -- Sections --
         B.step("a section opened by a key");
         location.hash = "#/home";
@@ -293,6 +393,8 @@
     } finally {
         try {
             await closeDialog();
+            await clearRemotes();
+            if (host2) host2.remove();
             if (unmapped !== null) M.set(e(), "EnableUnmappedDeviceOverlay", unmapped);
             if (made >= 0) {
                 location.hash = "#/home";

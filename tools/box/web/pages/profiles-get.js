@@ -213,12 +213,12 @@
             mark();
         }
         function mark() {
-            var at = picked();
+            var at = picked(), stop = UI.listStop(rows, at);
             rows.forEach(function (r, i) {
                 var on = i === at;
                 r.classList.toggle("picked", on);
                 r.setAttribute("aria-selected", on ? "true" : "false");
-                r.tabIndex = on || (at < 0 && i === 0) ? 0 : -1;
+                r.tabIndex = i === stop ? 0 : -1;
             });
         }
         function fill() {
@@ -485,11 +485,11 @@
         box.setAttribute("data-ui", "ScrollViewer");
         function picked() { return typeof panel[o.index] === "number" ? panel[o.index] : -1; }
         function mark() {
-            var at = picked();
+            var at = picked(), stop = UI.listStop(rows.map(function (r) { return r.el; }), at);
             rows.forEach(function (r, i) {
                 r.el.classList.toggle("picked", i === at);
                 r.el.setAttribute("aria-selected", i === at ? "true" : "false");
-                r.el.tabIndex = i === at || (at < 0 && i === 0) ? 0 : -1;
+                r.el.tabIndex = i === stop ? 0 : -1;
             });
         }
         function pick(i) {
