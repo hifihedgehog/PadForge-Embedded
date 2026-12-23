@@ -1,6 +1,7 @@
 // CoreCheck --play: a browser's talk with a linked PC through the box
-// (model/PlayTalk.cs), and which PC a page gets (model/BoxPlay.cs). The page's
-// files are in PlayCheck.Files.cs.
+// (model/PlayTalk.cs), and which PC a page gets (model/BoxPlay.cs). What the
+// page does on that PC is in PlayCheck.Input.cs, and the page's files are in
+// PlayCheck.Files.cs.
 //
 // Two ends of Remote Link run in this program and meet on the loopback
 // address: the box and the PC that is watched. A pair of sockets stands in for
@@ -163,6 +164,15 @@ static partial class PlayCheck
             await HowItEnds();
             Choices();
             await silent;
+            TheRule();
+            await WhatThePcDoes();
+            await WhoMayNot();
+            await WhatIsTakenBack();
+            await ASecond();
+            await EveryEnd();
+            await WhatIsNoInput();
+            await WhatThePageHearsOfIt();
+            await WhatItCosts();
             await WhatThePageLoads();
             // The other way round.
             var asks = new Pc(s_pc.OpenTalk(box.FingerprintHex));
