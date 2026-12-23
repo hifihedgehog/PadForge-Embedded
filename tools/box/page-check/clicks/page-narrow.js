@@ -293,7 +293,8 @@
         // The press on the first device picked it, and a pick brings the
         // device's own cards into view, past the rows.
         await B.sleep(500);
-        var target = Array.prototype.slice.call(document.querySelectorAll("#page-devices .dv-row")).pop();
+        // Rows of a closed fold take no room, and no controller goes there.
+        var target = Array.prototype.filter.call(document.querySelectorAll("#page-devices .dv-row"), function (r) { return r.getClientRects().length; }).pop();
         target.scrollIntoView({ block: "center" });
         await B.sleep(200);
         B.reachable(target.querySelector(".dv-namecell"), "the last device's row");
