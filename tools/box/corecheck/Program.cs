@@ -60,6 +60,8 @@
 // (HostSoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
 // --show plays a saved stream on the box's own screen (ScreenCheck.cs).
+// --pads checks who has the controllers, the box's screen or the PCs and the
+// console they play on (PadsCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
 // --wifi checks when a box restarts for its Wi-Fi chip (WifiCheck.cs).
 // --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
@@ -120,6 +122,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
         if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
         if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
         if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();

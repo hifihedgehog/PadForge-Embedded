@@ -1,6 +1,10 @@
-// What Remote Play on the box's page takes from PadForge's input service
-// (BoxPlay.cs): the running Remote Link, and its own way of taking a browser's
-// pad for a device.
+// What Remote Play on the box takes from PadForge's input service, for a
+// browser (BoxPlay.cs) and for the box's own screen (screen/StreamClient.cs):
+// the running Remote Link, its own way of taking a browser's pad for a device,
+// and whether somebody reads its motion server.
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using PadForge.Engine.RemoteLink;
 
 namespace PadForge.Services
@@ -10,6 +14,24 @@ namespace PadForge.Services
         /// <summary>Remote Link while it runs, or null.</summary>
         internal LinkServer LinkForPlay => _linkServer;
 
+        /// <summary>Whether an emulator somewhere reads the box's controllers
+        /// from PadForge's motion server. The server forgets one that has asked
+        /// for nothing in five seconds (DsuMotionServer.GetSubscribers).</summary>
+        internal bool MotionIsRead => _dsuServer is { } server && IsRead(server);
+
+        internal static bool IsRead(DsuMotionServer server) => Volatile.Read(ref Readers(server)) > 0;
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_subCount")]
+        private static extern ref int Readers(DsuMotionServer server);
+
+        // Each pad a browser had since the start. One that comes back is the
+        // same device.
+        private readonly ConcurrentDictionary<Guid, bool> _playPads = new();
+
+        /// <summary>Whether a device is the pad of a browser that watches a PC
+        /// through the box.</summary>
+        internal bool IsPlayPad(Guid device) => _playPads.ContainsKey(device);
+
         /// <summary>Makes each pad of <paramref name="server"/> a device while
         /// its page is connected, as StartWebServerIfEnabled does for the web
         /// controller's pads. They stay off that server's list of phones, as
@@ -17,7 +39,11 @@ namespace PadForge.Services
         /// (WebControllerServer.ClientCount).</summary>
         internal void TakePads(WebControllerServer server)
         {
-            server.DeviceConnected += device => _inputManager.RegisterExternalDevice(device);
+            server.DeviceConnected += device =>
+            {
+                _playPads[device.InstanceGuid] = true;
+                _inputManager.RegisterExternalDevice(device);
+            };
             server.DeviceDisconnected += device => _inputManager.UnregisterExternalDevice(device.InstanceGuid);
         }
     }

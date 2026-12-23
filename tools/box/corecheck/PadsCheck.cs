@@ -1,0 +1,654 @@
+// CoreCheck --pads: who has the controllers, the box's screen or the PCs and
+// the console they play on (model/screen/ScreenPads.cs).
+//
+// PadForge's own pass reads made-up controllers here
+// (InputManager.UpdateInputStates), on a made-up clock of one millisecond a
+// pass. What a mapping, the USB port or a linked PC gets of a controller is the
+// state that pass publishes, so each case holds that state against the buttons
+// that are really down.
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using BoxModel;
+using PadForge.Common.Input;
+using PadForge.Common.Input.OnScreenKeyboard;
+using PadForge.Engine;
+using PadForge.Engine.Data;
+using PadForge.Engine.Menus;
+using PadForge.Engine.RemoteLink;
+using PadForge.Services;
+
+static class PadsCheck
+{
+    const int A = 0, B = 1, View = 6, Menu = 7, Guide = 10;
+
+    static long s_now = 1_000_000;
+    static InputManager s_engine;
+    static ScreenPads s_pads;
+    static readonly HashSet<Guid> s_browsers = new();
+    static int s_failed, s_wakes;
+
+    static void Is(string what, string got, string wanted)
+    {
+        if (got != wanted) s_failed++;
+        Console.WriteLine((got == wanted ? "ok   " : "FAIL ") + what + (got == wanted ? "" : $"\n       is     {got}\n       wanted {wanted}"));
+    }
+
+    static void Is(string what, bool holds) => Is(what, holds ? "so" : "not so", "so");
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "UpdateInputStates")]
+    static extern void ReadDevices(InputManager engine);
+
+    /// <summary>So many passes of the input loop: Step 2 and the keyboard's
+    /// tick, a millisecond each.</summary>
+    static void Pass(int times = 1)
+    {
+        for (int i = 0; i < times; i++)
+        {
+            s_now++;
+            ReadDevices(s_engine);
+            s_engine.TickOnScreenKeyboard();
+        }
+    }
+
+    /// <summary>So many milliseconds in which the screen wants the
+    /// controllers.</summary>
+    static void Held(int ms)
+    {
+        for (int i = 0; i < ms; i++)
+        {
+            if (i % 100 == 0) s_pads.Hold();
+            Pass();
+        }
+    }
+
+    /// <summary>The presses the page got since the last call.</summary>
+    static string Heard()
+    {
+        var all = new List<PadKey>();
+        while (s_pads.TryTake(out var key)) all.Add(key);
+        return all.Count == 0 ? "nothing" : string.Join(" ", all);
+    }
+
+    static string Shows(CustomInputState s)
+    {
+        if (s == null) return "no state";
+        var all = new List<string>();
+        for (int i = 0; i < s.Buttons.Length; i++) if (s.Buttons[i]) all.Add(i.ToString());
+        if (s.Povs[0] >= 0) all.Add("hat " + s.Povs[0]);
+        if (s.Axis[0] != 32768 || s.Axis[1] != 32768) all.Add("stick");
+        return all.Count == 0 ? "rest" : string.Join(" ", all);
+    }
+
+    /// <summary>What everything else gets of a controller.</summary>
+    static string Others(UserDevice ud) => Shows(ud.InputState);
+
+    static UserDevice Plug(Pad pad, int type = InputDeviceType.Gamepad) => Plug((ISdlInputDevice)pad, type);
+
+    static UserDevice Plug(ISdlInputDevice device, int type = InputDeviceType.Gamepad)
+    {
+        var ud = new UserDevice { InstanceGuid = Guid.NewGuid(), CapType = type, CapButtonCount = 22, CapAxeCount = 6, IsOnline = true, Device = device };
+        lock (SettingsManager.UserDevices.SyncRoot) SettingsManager.UserDevices.Items.Add(ud);
+        return ud;
+    }
+
+    static void Unplug(params UserDevice[] all)
+    {
+        lock (SettingsManager.UserDevices.SyncRoot)
+            foreach (var ud in all) SettingsManager.UserDevices.Items.Remove(ud);
+    }
+
+    internal static int Run()
+    {
+        typeof(MenuClock).GetProperty("Source", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, () => s_now);
+        SettingsManager.UserSettings = new SettingsCollection();
+        SettingsManager.UserDevices = new DeviceCollection();
+        SettingsManager.SlotCreated = new bool[InputManager.MaxPads];
+        s_engine = Engine();
+        s_pads = new ScreenPads(() => s_engine, s_browsers.Contains, () => s_wakes++);
+
+        TheHold();
+        Directions();
+        ComingAndGoing();
+        TheLease();
+        LeftAlone();
+        TheKeyboard();
+        ANewEngine();
+        Watching();
+        TheMotionServer();
+        WhoHasThem();
+        Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
+        return s_failed == 0 ? 0 : 1;
+    }
+
+    static InputManager Engine() => new() { OnScreenKeyboardOutputOverride = new NoKeys() };
+
+    static void TheHold()
+    {
+        var pad = new Pad();
+        var ud = Plug(pad);
+        pad.Down(A);
+        Pass(2);
+        Is("a controller nobody holds", Others(ud), "0");
+        pad.Up(A);
+        Held(5);
+        pad.Down(A);
+        Held(5);
+        Is("the screen holds it: everything else sees it at rest", Others(ud), "rest");
+        Is("its real state stays readable", Shows(ud.ReadInputState), "0");
+        Is("the page hears the press once", Heard(), "Accept");
+        Is("and the screen's thread was woken", s_wakes == 1);
+        Is("the engine does not idle meanwhile", s_engine.ScreenHolds);
+        s_pads.LetGo();
+        Pass(3);
+        Is("let go with a button down: it stays silent", Others(ud), "rest");
+        Is("and the engine may idle again", !s_engine.ScreenHolds && InputManager.AutomationPass == null);
+        pad.Up(A);
+        Pass(2);
+        pad.Down(A);
+        Pass(2);
+        Is("until it is released and pressed again", Others(ud), "0");
+        Is("the page heard none of that", Heard(), "nothing");
+
+        // The two buttons that open the menu are down when it opens.
+        pad.Down(View, Menu);
+        Held(5);
+        Is("held with three buttons down: rest", Others(ud), "rest");
+        Held(3000);
+        Is("what was down before counts for nothing", Heard(), "nothing");
+        pad.Up(A, View, Menu);
+        Held(5);
+        pad.Down(B);
+        Held(5);
+        pad.Up(B);
+        Held(5);
+        Is("the next press counts", Heard(), "Back");
+        pad.Down(View, Menu);
+        Held(990);
+        Is("View and Menu for less than a second", Heard(), "nothing");
+        Held(4000);
+        Is("for longer: once", Heard(), "Both");
+        pad.Up(Menu);
+        Held(500);
+        pad.Down(Menu);
+        Held(900);
+        Is("again for less than a second", Heard(), "nothing");
+        pad.Up(View, Menu);
+        Held(5);
+        pad.Down(A);
+        Held(5);
+        s_pads.Settle();
+        Held(5);
+        pad.Up(A);
+        Held(5);
+        pad.Down(A);
+        Held(5);
+        Is("a new page: the press that opened it is over, the next one counts", Heard(), "Accept Accept");
+        pad.Up(A);
+        s_pads.LetGo();
+        Pass(2);
+        Is("let go with nothing down: its own state at once", ReferenceEquals(ud.InputState, ud.ReadInputState));
+        Unplug(ud);
+    }
+
+    static void Directions()
+    {
+        var pad = new Pad();
+        var ud = Plug(pad);
+        Held(5);
+        pad.Hat = 18000;
+        Held(379);
+        Is("the D-pad: a step", Heard(), "Down");
+        Held(2);
+        Is("the first repeat after 380 ms", Heard(), "Down");
+        Held(270);
+        Is("then one every 90 ms", Heard(), "Down Down Down");
+        pad.Hat = 13500;
+        Held(300);
+        Is("a corner of the D-pad goes on with the direction before", Heard().Replace("Down", "").Trim(), "");
+        pad.Hat = 9000;
+        Held(5);
+        Is("another direction: its own step", Heard(), "Right");
+        pad.Hat = -1;
+        Held(5);
+        pad.Hat = 31500;
+        Held(5);
+        Is("a corner from rest is up or down", Heard(), "Up");
+        pad.Hat = -1;
+        Held(5);
+
+        pad.Stick(0, 0.45);
+        Held(500);
+        Is("a stick pushed less than half", Heard(), "nothing");
+        pad.Stick(0, 0.6);
+        Held(5);
+        pad.Stick(0, 0.4);
+        Held(5);
+        pad.Stick(0, 0.6);
+        Held(5);
+        Is("past half: one step, and none more while it wavers", Heard(), "Down");
+        pad.Stick(0, 0.3);
+        Held(5);
+        pad.Stick(0, -1);
+        Held(5);
+        Is("back and the other way", Heard(), "Up");
+        for (int i = 0; i < 40; i++)
+        {
+            pad.Stick(i % 2 == 0 ? 0.72 : 0.68, i % 2 == 0 ? -0.68 : -0.72);
+            Held(5);
+        }
+        Is("between two directions it does not jump", Heard(), "nothing");
+        pad.Stick(1, -0.2);
+        Held(5);
+        Is("a turn of the stick to the side", Heard(), "Right");
+        s_pads.Settle();
+        Held(2000);
+        Is("a new page: a stick that stays pushed says nothing", Heard(), "nothing");
+        pad.Stick(0, 0);
+        Held(5);
+        pad.Stick(-1, 0);
+        Held(5);
+        Is("until it was let go", Heard(), "Left");
+        pad.Stick(0, 0);
+        s_pads.LetGo();
+        Pass(2);
+        Unplug(ud);
+    }
+
+    static void ComingAndGoing()
+    {
+        var first = new Pad();
+        var ud = Plug(first);
+        Held(5);
+        var second = new Pad();
+        second.Down(A);
+        var later = Plug(second);
+        Held(3);
+        Is("a controller that connects while a page is up is held too", Others(later), "rest");
+        Held(500);
+        Is("the button that woke it counts for nothing", Heard(), "nothing");
+        second.Up(A);
+        Held(5);
+        second.Down(A);
+        first.Down(B);
+        Held(5);
+        Is("both move the page", string.Join(" ", Heard().Split(' ').Order()), "Accept Back");
+        second.Up(A);
+        first.Up(B);
+        Held(5);
+
+        second.Gone = true;
+        Held(1000);
+        later.IsOnline = true;
+        second.Gone = false;
+        second.Down(A);
+        Held(3);
+        Is("one that was away for a second is held again", Others(later), "rest");
+        Held(100);
+        Is("and the button that woke it counts for nothing", Heard(), "nothing");
+        second.Up(A);
+        s_pads.LetGo();
+        Pass(400);
+        Is("nothing is held in the end", Others(later) + ", " + Others(ud), "rest, rest");
+        second.Down(A);
+        Pass(2);
+        Is("and a press gets through", Others(later), "0");
+        Unplug(ud, later);
+    }
+
+    static void TheLease()
+    {
+        var pad = new Pad();
+        var ud = Plug(pad);
+        int calls = 0;
+        InputManager.AutomationPass = (_, _, _) => calls++;
+        var before = InputManager.AutomationPass;
+        s_pads.Hold();
+        pad.Down(A);
+        Pass(499);
+        Is("a screen that says nothing for 499 ms still holds", Others(ud), "rest");
+        Is("a hook that was there before is called too", calls == 499);
+        pad.Up(A);
+        Pass(3);
+        pad.Down(A);
+        Pass(2);
+        Is("after half a second the controllers are free", Others(ud), "0");
+        Is("the engine may idle, and the hook from before is back", !s_engine.ScreenHolds && InputManager.AutomationPass == before);
+        Held(3);
+        Is("the screen can ask again", Others(ud), "rest");
+        s_pads.LetGo();
+        s_pads.Hold();
+        Pass(1);
+        Is("one that lets go and asks at once keeps them", s_engine.ScreenHolds);
+
+        // PadForge's watcher for programs puts its hook in the place of the
+        // one that is there (AutomationWatch.Publish).
+        int later = 0;
+        Action<UserDevice[], int, InputManager.AutomationPassRun> watcher = (_, _, _) => later++;
+        InputManager.AutomationPass = watcher;
+        Held(5);
+        pad.Down(B);
+        Held(595);
+        Is("a hook that was put in its place: the hold goes on", Others(ud), "rest");
+        Is("the page hears a press all the same", Heard(), "Back");
+        Is("and the other hook misses no pass", later == 600);
+        InputManager.AutomationPass = watcher;
+        s_pads.LetGo();
+        Pass(1);
+        Is("again, and the page closes: the controllers are free", !s_engine.ScreenHolds && InputManager.AutomationPass == watcher);
+        InputManager.AutomationPass = null;
+        pad.Up(A, B);
+        Pass(3);
+
+        Held(5);
+        pad.Down(A);
+        Held(5);
+        s_pads.LetGo();
+        Is("a page that is gone hears nothing", Heard(), "nothing");
+        Pass(1);
+        pad.Up(A);
+        Held(5);
+        Is("and the next one nothing from before", Heard(), "nothing");
+        s_pads.LetGo();
+        Pass(2);
+        Unplug(ud);
+    }
+
+    static void LeftAlone()
+    {
+        Pad raw = new(), phone = new(), mouse = new();
+        var wheel = Plug(raw, InputDeviceType.Joystick);
+        var browser = Plug(phone);
+        var pointer = Plug(mouse, InputDeviceType.Mouse);
+        s_browsers.Add(browser.InstanceGuid);
+        var peer = new RemotePeerDevice(new RemotePeerDeviceInfo { PeerFingerprintHex = new string('a', 64), PeerLocalDeviceId = "pad", NumAxes = 6, NumButtons = 22, NumHats = 1 });
+        var remote = Plug(peer);
+        Held(5);
+        raw.Down(A);
+        phone.Down(A);
+        mouse.Down(A);
+        Held(5);
+        Is("a joystick without a gamepad's layout goes on", Others(wheel), "0");
+        Is("a mouse goes on", Others(pointer), "0");
+        Is("the pad of a browser that watches a PC goes on", Others(browser), "0");
+        Is("a linked PC's controller goes on", !s_engine.OnScreenKeyboardMasks(remote.InstanceGuid));
+        Is("none of them moves a page", Heard(), "nothing");
+        s_pads.LetGo();
+        Pass(2);
+        Unplug(wheel, browser, pointer, remote);
+    }
+
+    /// <summary>PadForge's On-Screen Keyboard reads a held controller all the
+    /// same, so its Opens With works under a page.</summary>
+    static void TheKeyboard()
+    {
+        const int Slot = 2;
+        var pad = new Pad();
+        var ud = Plug(pad);
+        lock (SettingsManager.UserSettings.SyncRoot)
+            SettingsManager.UserSettings.Items.Add(new UserSetting { InstanceGuid = ud.InstanceGuid, MapTo = Slot });
+        var set = new MappingSet();
+        var keyboard = KeyboardMenuDefaults.Create(1, "Keyboard");
+        keyboard.Suggestions = false;
+        KeyboardMenuDefaults.SetOpenInput(keyboard, new KeyboardInput("Gamepad ButtonGuide"));
+        set.Menus.Add(keyboard);
+        var was = SettingsManager.SlotMappingSets[Slot];
+        SettingsManager.SlotMappingSets[Slot] = set;
+        SettingsManager.SlotCreated[Slot] = true;
+        // An engine finds the slots of a controller four times a second by the
+        // system's clock, and at its first pass.
+        s_engine = Engine();
+        bool Open() => s_engine.OnScreenKeyboardOwner.MenuId == 1;
+        void Tap(Action<int> pass)
+        {
+            pad.Down(Guide);
+            pass(20);
+            pad.Up(Guide);
+            pass(20);
+        }
+
+        Pass(50);
+        Tap(Pass);
+        Is("PadForge's keyboard opens by itself", Open());
+        Held(3);
+        Is("the screen takes the controllers: it closes", !Open());
+        pad.Down(A);
+        Held(3);
+        Is("and the controller is held", Others(ud), "rest");
+        pad.Up(A);
+        Held(3);
+        Tap(Held);
+        Is("it does not stay open under a page", !Open());
+        pad.Down(B);
+        Held(3);
+        Is("and does not let the controller go", Others(ud), "rest");
+        pad.Up(B);
+        Held(3);
+        Is("the page hears its presses", Heard(), "Accept Back");
+        s_pads.LetGo();
+        Pass(3);
+        Tap(Pass);
+        Is("after the page it opens again", Open());
+        Tap(Pass);
+        SettingsManager.SlotMappingSets[Slot] = was;
+        SettingsManager.SlotCreated[Slot] = false;
+        lock (SettingsManager.UserSettings.SyncRoot) SettingsManager.UserSettings.Items.Clear();
+        Unplug(ud);
+    }
+
+    static void ANewEngine()
+    {
+        var pad = new Pad();
+        var ud = Plug(pad);
+        Held(5);
+        var old = s_engine;
+        s_engine = Engine();
+        Held(3);
+        pad.Down(A);
+        Held(3);
+        Is("the engine starts anew under a page: the controllers are held there too", Others(ud), "rest");
+        Is("and move the page", Heard(), "Accept");
+        // The old engine's loop may still be on its last pass.
+        ReadDevices(old);
+        Is("the old one's last pass changes nothing", s_engine.ScreenHolds && s_engine.OnScreenKeyboardMasks(ud.InstanceGuid));
+        s_pads.LetGo();
+        ReadDevices(old);
+        Is("and does not end the hold for the new one", s_engine.ScreenHolds);
+        pad.Up(A);
+        Pass(2);
+        Is("whose own next pass does", !s_engine.ScreenHolds);
+        Unplug(ud);
+    }
+
+    /// <summary>The screen's thread looks for the two buttons while others have
+    /// the controllers.</summary>
+    static void Watching()
+    {
+        var pad = new Pad();
+        var ud = Plug(pad);
+        // One look every 50 ms, for so long. The most that was seen.
+        PadGlance Look(int ms)
+        {
+            var most = PadGlance.Nothing;
+            for (int i = 0; i < ms; i += 50)
+            {
+                Pass(50);
+                var now = s_pads.Glance();
+                if (now > most) most = now;
+            }
+            return most;
+        }
+
+        Is("a controller at rest", Look(2000).ToString(), "Nothing");
+        pad.Down(A);
+        Is("a press", Look(100).ToString(), "Pressed");
+        pad.Up(A);
+        pad.Down(View, Menu);
+        Is("View and Menu for less than a second", Look(900).ToString(), "Nothing");
+        Is("the game has both", Others(ud), "6 7");
+        Is("for a second", Look(200).ToString(), "Both");
+        Is("once", Look(3000).ToString(), "Nothing");
+        Is("nothing is held for it", InputManager.AutomationPass == null && !s_engine.ScreenHolds);
+        Held(1500);
+        s_pads.LetGo();
+        Is("the two buttons are still down when the page closes: no new menu", Look(3000).ToString(), "Nothing");
+        pad.Up(View, Menu);
+        Look(100);
+        Held(5);
+        pad.Down(View, Menu);
+        Held(300);
+        s_pads.LetGo();
+        Is("they went down on the page and stay down after it: no new menu either", Look(3000).ToString(), "Nothing");
+        pad.Up(View, Menu);
+        ud.ReadInputState = null;
+        Is("a controller nothing reads", s_pads.Glance().ToString(), "Nothing");
+        Unplug(ud);
+    }
+
+    /// <summary>An emulator that reads PadForge's motion server plays with the
+    /// controllers too.</summary>
+    static void TheMotionServer()
+    {
+        const int Port = 26761;
+        using var server = new DsuMotionServer();
+        Is("the motion server runs", server.Start(Port));
+        Is("nobody reads it", !InputService.IsRead(server));
+
+        // The request for the motion of every place: DSUC, the version, the
+        // length, the checksum, the asker's number, the kind, and zeros.
+        var ask = new byte[28];
+        "DSUC"u8.CopyTo(ask);
+        BinaryPrimitives.WriteUInt16LittleEndian(ask.AsSpan(4), 1001);
+        BinaryPrimitives.WriteUInt16LittleEndian(ask.AsSpan(6), 12);
+        BinaryPrimitives.WriteUInt32LittleEndian(ask.AsSpan(16), 0x100002);
+        uint sum = uint.MaxValue;
+        foreach (byte b in ask)
+        {
+            sum ^= b;
+            for (int i = 0; i < 8; i++) sum = (sum & 1) != 0 ? sum >> 1 ^ 0xEDB88320 : sum >> 1;
+        }
+        BinaryPrimitives.WriteUInt32LittleEndian(ask.AsSpan(8), ~sum);
+        using var emulator = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        emulator.SendTo(ask, new IPEndPoint(IPAddress.Loopback, Port));
+        Is("an emulator asks: it is read", SpinWait.SpinUntil(() => InputService.IsRead(server), 2000));
+    }
+
+    static void WhoHasThem()
+    {
+        PadPlace alone = new(Lit: true, Plays: false, Menu: false, Host: false, Browser: false, HasPc: false, PcConnected: false);
+        PadPlace linked = alone with { HasPc = true, PcConnected = true };
+
+        static PadOwner New(bool last = false)
+        {
+            // The program starts before its display is known.
+            var owner = new PadOwner(last);
+            owner.Decide(default);
+            owner.DisplayCame();
+            return owner;
+        }
+
+        Is("a display and nobody else: the screen", New().Decide(alone));
+        Is("no display: never", !New(true).Decide(alone with { Lit = false }));
+        Is("a host: not by itself", !New(true).Decide(alone with { Host = true }));
+        Is("a browser that watches through the box: not by itself", !New(true).Decide(alone with { Browser = true }));
+        Is("a linked PC, the first time: the PC", !New().Decide(linked));
+        Is("the same while that PC is off", !New().Decide(linked with { PcConnected = false }));
+        Is("a linked PC, and the screen had them last: the screen", New(true).Decide(linked));
+
+        var owner = New();
+        owner.Take();
+        Is("View and Menu: the screen", owner.Decide(linked) && owner.Last);
+        Is("a picture plays: the PC", !owner.Decide(linked with { Plays = true }));
+        Is("the menu over it: the screen", owner.Decide(linked with { Plays = true, Menu = true }));
+        Is("the picture is over: the screen again", owner.Decide(linked));
+        owner.Give();
+        Is("Back on the first page: the PC", !owner.Decide(linked) && !owner.Last);
+
+        owner = New();
+        owner.Take();
+        Is("taken before a host came: the host has them", !owner.Decide(alone with { Host = true }));
+        owner.Take();
+        Is("taken while the host is there: the screen", owner.Decide(alone with { Host = true }));
+        owner.Decide(alone);
+        Is("the host goes and comes again: the host", !owner.Decide(alone with { Host = true }));
+
+        owner = New(true);
+        owner.Decide(linked with { Lit = false });
+        Is("black for a while, and the PC is connected: the PC keeps them", !owner.Decide(linked));
+        Is("the PC is off: the screen", owner.Decide(linked with { PcConnected = false }));
+        owner.DisplayCame();
+        Is("a display that was switched on: the screen", owner.Decide(linked));
+        owner.Decide(linked with { Lit = false });
+        owner.Take();
+        Is("View and Menu after black: the screen", owner.Decide(linked));
+        owner.Decide(linked with { Host = true });
+        Is("and again once a host that came has gone", owner.Decide(linked));
+        Is("Back is offered only when somebody else could have them", !PadOwner.HasOthers(alone) && PadOwner.HasOthers(linked)
+            && PadOwner.HasOthers(alone with { Host = true }) && PadOwner.HasOthers(alone with { Browser = true }));
+    }
+
+    sealed class NoKeys : IOskOutput
+    {
+        public void TapKey(ushort scan, OskMods mods) { }
+        public void TypeText(string text) { }
+    }
+
+    /// <summary>A made-up controller with a gamepad's layout.</summary>
+    sealed class Pad : ISdlInputDevice
+    {
+        readonly bool[] _down = new bool[22];
+        double _x, _y;
+        internal int Hat = -1;
+        internal bool Gone;
+
+        internal void Down(params int[] buttons) { foreach (int b in buttons) _down[b] = true; }
+        internal void Up(params int[] buttons) { foreach (int b in buttons) _down[b] = false; }
+        internal void Stick(double x, double y) => (_x, _y) = (x, y);
+
+        public CustomInputState GetCurrentState(bool forceRaw = false)
+        {
+            if (Gone) return null;
+            var s = new CustomInputState();
+            _down.CopyTo(s.Buttons, 0);
+            s.Axis[0] = 32768 + (int)(_x * 32767);
+            s.Axis[1] = 32768 + (int)(_y * 32767);
+            s.Axis[3] = s.Axis[4] = 32768;
+            s.Povs[0] = Hat;
+            return s;
+        }
+
+        public uint SdlInstanceId => 0;
+        public string Name => "Made-up controller";
+        public int NumAxes => 6;
+        public int NumButtons => 22;
+        public int RawButtonCount => 22;
+        public int NumHats => 1;
+        public int[] SupportedButtonIndices => null;
+        public IntPtr GamepadHandle => IntPtr.Zero;
+        public bool HasRumble => false;
+        public bool HasRumbleTriggers => false;
+        public bool HasHaptic => false;
+        public bool HasGyro => false;
+        public bool HasAccel => false;
+        public bool HasTouchpad => false;
+        public HapticEffectStrategy HapticStrategy => default;
+        public IntPtr HapticHandle => IntPtr.Zero;
+        public uint HapticFeatures => 0;
+        public int NumHapticAxes => 0;
+        public bool IsAttached => !Gone;
+        public ushort VendorId => 0;
+        public ushort ProductId => 0;
+        public Guid InstanceGuid => Guid.Empty;
+        public Guid ProductGuid => Guid.Empty;
+        public string DevicePath => "";
+        public string SerialNumber => "";
+        public string SdlGuid => "";
+        public DeviceObjectItem[] GetDeviceObjects() => Array.Empty<DeviceObjectItem>();
+        public int GetInputDeviceType() => InputDeviceType.Gamepad;
+        public bool SetRumble(ushort low, ushort high, uint durationMs = uint.MaxValue) => false;
+        public bool StopRumble() => false;
+        public void Dispose() { }
+    }
+}

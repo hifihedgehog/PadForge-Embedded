@@ -3769,6 +3769,13 @@
       },
       {
         "first": 1941,
+        "last": 3854
+      },
+      {
+        "text": "            // So do the box's screen's pages, which would lose a quick tap\n            // at the idle rate (screen/ScreenPads.cs).\n            bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !_inputManager.ScreenHolds && !anyActive && !remoteSharing && !teardownPending;"
+      },
+      {
+        "first": 3856,
         "last": 8000
       },
       {
@@ -3800,6 +3807,7 @@
       "1939": "catch { /* engine shutting down mid-fire */ }",
       "1940": "};",
       "1942": "// Guide LED macro applier (#209): the poll thread hands",
+      "3855": "bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !anyActive && !remoteSharing && !teardownPending;",
       "6474": "row.ShowFlydigiScreen = ud.IsOnline",
       "6475": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
       "6476": "&& flydigi.Identity.HasScreen;",
