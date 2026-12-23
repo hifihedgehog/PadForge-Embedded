@@ -66,3 +66,9 @@
 .bb-dreamcast .bb-profile > .ui-button.bb-button { margin: 4px 0; }
 .bb-dreamcast .ui-button.bb-choose-profile { max-width: 300px; }
 .bb-dreamcast .bb-choose-profile-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* A narrow page (shell/shell.css): the VMU over the rows. */
+@media (max-width: 640.98px) {
+    .bb-dreamcast .bb-body { display: block; }
+    .bb-dreamcast .bb-preview { margin-bottom: 14px; }
+}

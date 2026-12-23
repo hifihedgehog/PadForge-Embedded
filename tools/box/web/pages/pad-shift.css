@@ -214,3 +214,10 @@
     color: var(--ButtonForegroundPressed);
 }
 .sh-dialog .ui-button.sh-delete:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
+
+/* A narrow page (shell/shell.css): an input's picker takes what its row
+   leaves, and a check box starts at the row's edge. */
+@media (max-width: 640.98px) {
+    .sh-dialog .sh-input-holder { flex: 1 1 140px; width: auto; }
+    .sh-dialog .ui-check.sh-check { margin-inline-start: 0; }
+}

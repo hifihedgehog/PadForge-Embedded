@@ -256,3 +256,9 @@
 .motion-section .custom-gesture-summary { margin: 0 12px; color: var(--TextFillColorSecondaryBrush); }
 .motion-section .ui-button.custom-gesture-remove { padding: 2px 8px; }
 .motion-section .ui-button.record-gesture { align-self: flex-start; padding: 4px 10px; }
+
+/* A narrow page (shell/shell.css): what stood at the control column comes
+   under its row. */
+@media (max-width: 640.98px) {
+    .motion-section .calibration-line, .motion-section .device-line { margin-inline: 0; }
+}
