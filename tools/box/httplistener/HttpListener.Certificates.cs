@@ -5,7 +5,7 @@
 // gives that its certificate and runs its handshakes. This file answers for
 // http.sys in both places where the listener asks, and sets up the socket that
 // listens as http.sys has it. The listener's other files are .NET's, unchanged
-// but for the call of Tune (BoxHttpListener.csproj).
+// but for the calls of Tune and Spare (BoxHttpListener.csproj).
 //
 // - LoadCertificateAndKey: .NET's returns null (20-24), and the endpoint then
 //   closes every connection to an https prefix (HttpEndPointListener.cs
@@ -16,9 +16,12 @@
 //   box's returns ServerStream below.
 // - Tune: the endpoint's socket passes through it on its way to Listen
 //   (HttpEndPointListener.cs 65).
+// - Spare: a request passes through it on its way to a web socket
+//   (HttpListenerContext.Managed.cs 91 and 98).
 using System.IO;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
@@ -64,6 +67,21 @@ namespace System.Net
             if (OperatingSystem.IsLinux()) listening.SetRawSocketOption(6, 18, BitConverter.GetBytes(GoneAfterMs));
             return listening;
         }
+
+        /// <summary>The page with a controller's picture only listens, and
+        /// connects again only when its socket closes (PadForge's
+        /// display_client.js, which asks for ?view=). Given up, it would hear
+        /// nothing of it and stand still until somebody loads it again. So its
+        /// connection has Linux's own patience, and goes on once the way is
+        /// back.</summary>
+        internal static HttpListenerContext Spare(HttpListenerContext visit)
+        {
+            if (OperatingSystem.IsLinux() && visit.Request.QueryString["view"] != null) SocketOf(visit.Connection)?.SetRawSocketOption(6, 18, new byte[4]);
+            return visit;
+        }
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_socket")]
+        private static extern ref Socket? SocketOf(HttpConnection connection);
 
         /// <summary>One connection's TLS as http.sys serves PadForge's binding.
         /// The listener runs its handshake through the first call overridden

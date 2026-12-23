@@ -28,6 +28,7 @@ static class TouchCheck
     internal static int Run(string[] args)
     {
         if (args.Length > 1) return Write(args[1]);
+        SetUpCheck.Layouts();
         TheDrawing();
         TheSlots();
         ThePlane();

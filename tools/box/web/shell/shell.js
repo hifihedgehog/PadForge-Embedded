@@ -453,10 +453,11 @@
     // on showing old values. Whatever it sends draws the answer that the
     // connection is gone, and the page connects again. It speaks up when it
     // comes into view, when the network is back, and every ten seconds while
-    // it shows.
+    // it shows. An empty message says nothing to the box's model, for which any
+    // other one makes this the page that acted last (model/CoreHost.cs, Apply).
     var line = null;
     function speak() {
-        if (line && line.readyState === 1 && document.visibilityState === "visible") line.send(JSON.stringify({ op: "here" }));
+        if (line && line.readyState === 1 && document.visibilityState === "visible") line.send(new Uint8Array(0));
     }
 
     function connect() {

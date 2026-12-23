@@ -279,8 +279,9 @@ public sealed class PageServer
                 return;
             }
             res.KeepAlive = true;
-            // A visit to this page is a visit to the box as well.
-            if (path == RemotePlayPage) await TakeJoin();
+            // A visit to this page is a visit to the box as well, and so is one
+            // of a page that was open before the box was joined to the network.
+            if (path is RemotePlayPage or PadForge.Services.RemotePlay.RemotePlayWeb.TalkPath) await TakeJoin();
             switch (path)
             {
                 case "/ws" when req.IsWebSocketRequest:

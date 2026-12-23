@@ -381,8 +381,6 @@ public sealed class Connection : IDisposable
                 case "set": Set(r); break;
                 case "invoke": Invoke(r); break;
                 case "reread": Reread(r); break;
-                // The page is still there. That it came is all of it.
-                case "here": break;
                 default: _log($"message with op '{op}' ignored"); break;
             }
         }
