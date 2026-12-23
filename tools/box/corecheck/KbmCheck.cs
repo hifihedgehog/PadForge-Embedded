@@ -454,6 +454,9 @@ sealed class KbmPort : BoxModel.IBoxGadget
 
     public int Ports => 7;
 
+    /// <summary>How long an unplug takes, as while the bridge stops.</summary>
+    public volatile int UnplugMs;
+
     public void Plug(int port, string socketPath, BoxModel.BoxDeviceInfo device)
     {
         var p = new Plugged { Device = device };
@@ -489,6 +492,7 @@ sealed class KbmPort : BoxModel.IBoxGadget
             if (!_ports.Remove(port)) return;
             Unplugs++;
         }
+        if (UnplugMs > 0) Thread.Sleep(UnplugMs);
         Console.WriteLine("UNPLUG port " + port + " at " + CoreCheck.Now());
     }
 

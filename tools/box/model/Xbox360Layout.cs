@@ -229,24 +229,26 @@ namespace BoxModel
         internal static Func<InputManager> Engine;
 
         /// <summary>The pad that holds <paramref name="controller"/> now, or
-        /// while none does, as during its create, the one its key names. A
-        /// controller stays where it is when its pad moves past one whose
-        /// device is off, and its key then names the other pad's place
+        /// while none does, as during its create, the one it is made for. Its
+        /// key does not tell: it names a place in the list, which another pad
+        /// can take while the controller is made, and after that when a pad
+        /// moves past one whose device is off
         /// (InputManager.RerouteVirtualControllersForReorder).</summary>
-        internal static int PadOf(HIDMaestro.HMController controller, string identityKey)
+        internal static int PadOf(HIDMaestro.HMController controller, int madeFor)
         {
             if (controller != null && Engine?.Invoke()?.GetVirtualControllers() is { } live)
                 for (int p = 0; p < live.Length; p++)
                     if (live[p] is HMaestroVirtualController vc && ReferenceEquals(PortLink.ControllerOf(vc), controller)) return p;
-            return PadOf(identityKey);
+            return madeFor;
         }
 
-        /// <summary>Whether the device made for the identity key, or held by
+        /// <summary>Whether the device made for the pad
+        /// <paramref name="madeFor"/>, or held by
         /// <paramref name="controller"/>, presents its game controller
         /// interface alone: it is the wired XUSB function, and its pad picked
         /// the interface alone.</summary>
-        internal static bool GamepadAlone(string identityKey, UsbPresentation presentation, HIDMaestro.HMController controller = null) =>
-            IsWired(presentation) && PadOf(controller, identityKey) is int pad && pad >= 0 && Get(pad) == Alone;
+        internal static bool GamepadAlone(int madeFor, UsbPresentation presentation, HIDMaestro.HMController controller = null) =>
+            IsWired(presentation) && PadOf(controller, madeFor) is int pad && pad >= 0 && Get(pad) == Alone;
 
         /// <summary>Takes the pad's new pick. A pad on the port now is
         /// presented again in the new layout, which the port refuses as it
@@ -275,12 +277,10 @@ namespace BoxModel
         /// the port refuses puts the pick back to the one presented, as Pick
         /// leaves a pick the port refuses, and the bars show it on the model
         /// thread.</summary>
-        internal static void AfterPlug(string identityKey, UsbPresentation presentation, bool plugged,
+        internal static void AfterPlug(int pad, UsbPresentation presentation, bool plugged,
             Func<bool, Action, string> relayout)
         {
-            if (!IsWired(presentation)) return;
-            int pad = PadOf(identityKey);
-            if (pad < 0) return;
+            if (!IsWired(presentation) || pad < 0) return;
             lock (s_lock)
             {
                 string layout = Get(pad);
