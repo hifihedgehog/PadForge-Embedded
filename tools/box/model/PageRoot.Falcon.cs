@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BoxModel.Channel;
 using PadForge.Common.Input.Falcon;
+using PadForge.Resources.Strings;
 using PadForge.ViewModels;
 using PadForge.Views;
 
@@ -20,7 +21,7 @@ public sealed partial class PageRoot
     /// (tools/box-install/install.sh removes the old program's own files
     /// alone), and no library in it stands where .NET looks for the
     /// program's.</summary>
-    static string LibraryFolder => Path.Combine(ProgramFolder, "force-dimension");
+    static string LibraryFolder => BoxForceDimension.KeptFolder;
 
     /// <summary>The most a library in the SDK may hold, the box's own
     /// number. dhd64.dll of SDK 3.17.7 is 650,120 bytes.</summary>
@@ -35,7 +36,8 @@ public sealed partial class PageRoot
         // posts Force Dimension's SDK for Linux as it is downloaded, or the
         // library out of it. PadForge loads the copy on its next sweep and
         // says on the card what came of it, for a file that is no library
-        // too. arg: { "token" }, the file the page posted.
+        // too. arg: { "token" }, the file the page posted, null where the
+        // box could not take it.
         Add(gw, typeof(SettingsViewModel), "PickFalconLibrary_Click", async (o, a, _) =>
         {
             var settings = (SettingsViewModel)o;
@@ -44,6 +46,10 @@ public sealed partial class PageRoot
             {
                 if (Transfers.TakeUpload(StringOf(a, "token"), out upload))
                     kept = await Task.Run(() => KeepLibrary(LibraryIn(upload)));
+                // A full disk, say. The setting stays as it was, and the
+                // status line reads PadForge's own words for a file it could
+                // not save.
+                if (kept == null) _main.SetStatus(Strings.Instance.Extras_Automation_NotSaved);
                 using var open = kept == null ? null : Transfers.ArmOpen(kept);
                 settings.PickFalconLibraryCommand.Execute(null);
             }
@@ -98,18 +104,26 @@ public sealed partial class PageRoot
     /// there already when one holds the same bytes, else a new one at a free
     /// path. PadForge tells a new choice by its path (FalconRuntime.cs
     /// 118-133), and the program has the old copy mapped, so a copy is never
-    /// written over. Null when it could not be made.</summary>
+    /// written over. It gets its name once it is whole, so a disk that fills
+    /// leaves no part of one for Candidates to find. Null when it could not
+    /// be made.</summary>
     static string KeepLibrary(string library)
     {
+        string part = Path.Combine(LibraryFolder, ".part");
         try
         {
             Directory.CreateDirectory(LibraryFolder);
             foreach (string copy in Directory.EnumerateFiles(LibraryFolder))
-                if (SameBytes(library, copy)) return copy;
+                if (copy != part && SameBytes(library, copy)) return copy;
             string target = Transfers.FreePath(LibraryFolder, Path.GetFileName(library));
-            File.Copy(library, target);
+            File.Copy(library, part, overwrite: true);
+            File.Move(part, target);
             return target;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            TryDelete(part);
+            return null;
+        }
     }
 }
