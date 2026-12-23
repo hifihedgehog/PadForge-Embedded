@@ -42,10 +42,10 @@
 #     view, the redirect on port 80 (setup-redirect), which sends the access
 #     point's visitors to that view and others to the page at port 8088, and
 #     the file that has NetworkManager's dnsmasq answer every name with the
-#     access point's address. While the access point is open, a packet filter
-#     of the helper's lets its guests reach these parts of the box alone. A
-#     setting of NetworkManager's keeps them out of the box's other networks
-#     (padforge-embedded-networkmanager.conf).
+#     access point's address. Unless the access point has a password of its
+#     own, a packet filter of the helper's lets its guests reach these parts
+#     of the box alone. A setting of NetworkManager's keeps them out of the
+#     box's other networks (padforge-embedded-networkmanager.conf).
 #  7. Installs the update helper (update_helper.py), which installs an
 #     update the box downloaded, and padforge-embedded.service, and enables
 #     both. It writes the address where the box looks for updates, when the

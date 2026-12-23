@@ -252,7 +252,8 @@ class FakeNm:
     helper wrote, and switches for what fails. `hiding` has the UUIDs of the
     networks that were saved as ones that hide their names. `filtered` is
     whether the setup network's packet filter is in place, which has to hold
-    whenever the access point comes up and never when another network does."""
+    whenever an access point without a password comes up and never when another
+    network does."""
 
     def __init__(self):
         self.active_rows = []
@@ -297,8 +298,9 @@ class FakeNm:
     def up(self, conn_uuid, wait):
         self.calls.append(("up", conn_uuid))
         if self.filter_ok:
-            ap = self.loaded.get(conn_uuid, {}).get("wifi", {}).get("mode") == "ap"
-            assert self.filtered == ap, "%s came up, packet filter in place: %s" % (
+            its = self.loaded.get(conn_uuid, {})
+            ap = its.get("wifi", {}).get("mode") == "ap"
+            assert self.filtered == (ap and "wifi-security" not in its), "%s came up, packet filter in place: %s" % (
                 "the access point" if ap else "a network", self.filtered)
         ok = self.up_ok.get(conn_uuid, True)
         if ok:
@@ -401,7 +403,7 @@ class HelperCase(unittest.TestCase):
         self.tmp.cleanup()
         if self.nm.filter_ok:
             up = self.h.state in ("hotspot", "joining") and not self.h.stopping
-            self.assertEqual(self.nm.filtered, up)
+            self.assertEqual(self.nm.filtered, up and self.h.password is None)
 
 
 class States(HelperCase):
@@ -828,6 +830,12 @@ class Filter(HelperCase):
         self.assertTrue(asked[0][1].startswith(clear))
         self.assertIn('iifname "wlan0"', asked[0][1])
         self.assertEqual(asked[1][1], clear)
+
+    def test_a_network_with_a_password_goes_without(self):
+        self.h.password = "12345678"
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertNotIn(("set_filter", True), self.nm.calls)
 
     def test_a_stop_takes_it_away(self):
         self.h.sleep = lambda s: setattr(self.h, "stopping", self.h.state == "hotspot")

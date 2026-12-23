@@ -5,8 +5,8 @@ When the box has no network, it opens a Wi-Fi access point through
 NetworkManager, and it joins the network a user picks on the page's setup
 view. The access point stays for as long as the box has no network. With
 nobody on it, it closes every RETRY_S for a look at the saved networks and
-opens again. A guest of it reaches what the setup needs and nothing else on
-the box (filter_text). The helper runs as root, answers a fixed set of
+opens again. Without a password of its own, its guests reach what the setup
+needs and nothing else on the box (filter_text). The helper runs as root, answers a fixed set of
 requests from the page server on a Unix socket, serves no HTTP and never
 reads box.json.
 
@@ -828,7 +828,9 @@ class Helper:
             log("could not write the access point's profile: %s" % e.strerror)
             self._try_again_later()
             return
-        self._filter(True)
+        # Who knows the setup network's password may use the box there as on any
+        # other network, a phone as a controller for one.
+        self._filter(not self.password)
         if not self.nm.load(self.hotspot_file) or not self.nm.up(self.hotspot_uuid, 40):
             log("the access point did not come up")
             self._try_again_later()
