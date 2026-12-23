@@ -302,12 +302,64 @@
 
     // A socket the box refuses closes with no reason the page can read, so
     // the page asks for its own page again before it opens one, which the
-    // box answers with 401 or 429 when it refuses. A box that does not
-    // answer is asked again in 2 s.
+    // box answers with 401 or 429 when it refuses, and else with its build.
+    // A box that does not answer is asked again in 2 s.
     function reconnect() {
         fetch("/", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
-            if (!refused(r, reconnect)) connect();
+            if (refused(r, reconnect)) return;
+            comesFromOther(r.headers.get("X-PadForge-Build"));
+            if (!loadWhenFree()) connect();
         }, function () { setTimeout(reconnect, 2000); });
+    }
+
+    // After an update the program that answers is another build than the one
+    // this page came from (words.build), and a page with the old scripts
+    // would show it wrong. So the page loads again, at the next moment when
+    // nothing it holds would be lost: no window, menu or list is open,
+    // nothing is dragged, and no text is being typed. Until then it goes on
+    // as it is. A page that a load has not made the program's own does not load a
+    // second time for the same build, and one that cannot keep that note
+    // does not load again at all, as with the language (languageChanged).
+    var BUILD_LOAD = "padforge-build-load", otherBuild = "", freeTimer = null;
+    function comesFromOther(build) {
+        var own = window.BoxWords && window.BoxWords.build;
+        otherBuild = own && build && build !== own ? build : "";
+        try { if (sessionStorage.getItem(BUILD_LOAD) === otherBuild) otherBuild = ""; } catch (e) { otherBuild = ""; }
+    }
+
+    // Loads the page again once it is free, and says whether it does so now.
+    // While the page waits, it looks twice a second. It does not load while
+    // the box is away, since the browser would then show its own error page.
+    function loadWhenFree() {
+        clearTimeout(freeTimer);
+        if (!otherBuild) return false;
+        if (inUse()) {
+            freeTimer = setTimeout(function again() {
+                if (Shell.link) loadWhenFree();
+                else freeTimer = setTimeout(again, 500);
+            }, 500);
+            return false;
+        }
+        try { sessionStorage.setItem(BUILD_LOAD, otherBuild); } catch (e) { return false; }
+        location.reload();
+        return true;
+    }
+
+    // Whether somebody is in the middle of something. The page puts its
+    // windows, menus and lists in the body beside its own two parts, or marks
+    // them as dialogs.
+    var pressed = false, typedIn = null;
+    window.addEventListener("pointerdown", function () { pressed = true; }, true);
+    ["pointerup", "pointercancel"].forEach(function (t) {
+        window.addEventListener(t, function () { pressed = false; }, true);
+    });
+    window.addEventListener("input", function (e) { typedIn = e.target; }, true);
+    function inUse() {
+        function shows(el) { return el.getClientRects().length > 0; }
+        var at = document.activeElement;
+        return pressed || !!(dialog || typeBar || switcher || pillDrag)
+            || (at === typedIn && at instanceof HTMLElement && at.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])"))
+            || Array.prototype.some.call(document.querySelectorAll("[role=dialog], [role=menu], body > div:not(#shell, #live-said)"), shows);
     }
 
     // A file the box wrote inside this page's call, such as an exported

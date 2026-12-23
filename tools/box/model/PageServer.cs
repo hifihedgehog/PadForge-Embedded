@@ -294,6 +294,7 @@ public sealed class PageServer
                 case "/":
                     await TakeJoin();
                     await TakeFirstLanguage(req);
+                    res.Headers[BuildHeader] = PageWords.Build;
                     await SendFile(res, Path.Combine(_o.Web, "index.html"));
                     return;
                 case "/api/layout":
@@ -425,6 +426,12 @@ public sealed class PageServer
         await res.OutputStream.WriteAsync(bytes);
         res.Close();
     }
+
+    /// <summary>The header of the page's own answer that names the program's
+    /// build. A page whose socket closed asks for that answer before it opens
+    /// another, and loads again when the build is not the one it came from
+    /// (shell/shell.js, comesFromOther).</summary>
+    public const string BuildHeader = "X-PadForge-Build";
 
     /// <summary>The header that names a posted file, percent-encoded. A form
     /// on another site cannot send it, and a script there would need a
