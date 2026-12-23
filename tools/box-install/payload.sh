@@ -180,6 +180,9 @@ aslf=(-c core.autocrlf=false -c core.eol=lf)
 git -C "$repo" "${aslf[@]}" archive "HEAD:tools/box/sdlble" | tar -xf - -C "$p/src/sdlble"
 git -C "$sdl" "${aslf[@]}" archive "$sdlc:include" SDL3 | tar -xf - -C "$p/src/sdlble/include"
 rm -f "$p"/src/sdlble/include/SDL3/SDL_{opengl,egl,test}*.h
+# The fork's I-Force haptic driver, for the serial wheels and joysticks.
+git -C "$sdl" "${aslf[@]}" archive "$sdlc:src" haptic/SDL_syshaptic.h haptic/hidapi/SDL_hidapihaptic_c.h \
+    haptic/hidapi/SDL_hidapihaptic_iforce.c joystick/SDL_iforce_proto.c joystick/SDL_iforce_proto.h | tar -xf - -C "$p/src/sdlble"
 git -C "$sdl" "${aslf[@]}" archive "$sdlc:src/joystick" SDL_sysjoystick.h SDL_joystick_c.h usb_ids.h ble \
     windows/SDL_blegattjoystick.c windows/SDL_ble_switch2joystick.c windows/SDL_ble_gatt.h windows/SDL_forkdetect.c \
     windows/SDL_forkdetect.h | tar -xf - -C "$p/src/sdlble/joystick"

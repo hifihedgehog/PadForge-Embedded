@@ -35,9 +35,10 @@ usb-readers)
     calls=(open close ioctl opendir readdir closedir inotify_init1 inotify_add_watch clock_gettime nanosleep
            SDL_SetJoystickVirtualAxis SDL_SetJoystickVirtualButton SDL_SetJoystickVirtualHat) ;;
 port-readers)
-    files=("$src"/sdlbox/*.c)
-    flags+=(-I"$src/sdlbox" '-DDEV_FOLDER=({ const char *dev_folder(void); dev_folder(); })')
-    calls=(dlopen clock_gettime poll write) ;;
+    files=("$src"/sdlbox/*.c "$src"/sdlble/haptic/hidapi/*.c)
+    flags+=(-I"$src/sdlbox" -I"$src/sdlble" -I"$src/sdlble/include"
+            '-DDEV_FOLDER=({ const char *dev_folder(void); dev_folder(); })')
+    calls=(dlopen clock_gettime poll write ioctl) ;;
 *)
     echo "no such harness: $harness"
     exit 2 ;;
