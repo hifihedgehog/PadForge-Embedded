@@ -2,11 +2,14 @@
   <!-- PadForge.Engine built for plain net10.0. build.sh copies this file
        beside the original PadForge.Engine.csproj in an archive of a pinned
        PadForge commit and builds it there. It differs from the original in
-       the target framework (net10.0-windows there) and in data protection:
-       in place of the System.Security.Cryptography.ProtectedData package,
-       whose Linux build throws, build.sh puts the box's own
-       DataProtection.cs beside this file. Every source file of the Engine is
-       compiled, as in the app. -->
+       the target framework (net10.0-windows there) and in the C# files of
+       this folder, which build.sh puts beside this file with Box before
+       their names. DataProtection.cs stands in for the
+       System.Security.Cryptography.ProtectedData package, whose Linux build
+       throws. MediaWait.cs takes the place of the Engine's file of that name,
+       which waits on a Windows timer. Socket.cs answers the one call of
+       RtcSocket.cs that .NET on Linux refuses. Every other source file of the
+       Engine is compiled, as in the app. -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFramework>net10.0</TargetFramework>
@@ -21,9 +24,11 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageReference Include="Concentus" Version="2.2.2" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\SharedVersion.cs" Link="Properties\SharedVersion.cs" />
+    <Compile Remove="RemotePlay\Media\MediaWait.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Common\AnalogKeyboard\Data\*.json"

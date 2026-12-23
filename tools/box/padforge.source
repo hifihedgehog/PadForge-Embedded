@@ -1,7 +1,7 @@
 # The PadForge source that the program is compiled from: a commit, a second one
-# picked on top of it, and the tree the two make together. build.sh makes that
-# tree and payload.sh checks it. Both commits are in PadForge v6.1.4. The second
-# keeps a change of the palette from stopping the program while Color Cycle runs.
-PFCOMMIT=ac1b8cc8ab94f2073d6ba991bd0aa10a6fd58232
-PFPICK=04fa344862811910ba21bb4adac185a20c96c81d
-PFTREE=6583563d3775e285562ec0444f077dcd22445529
+# picked on top of it or nothing after PFPICK, and the tree they make. build.sh
+# makes that tree and payload.sh checks it. The commit is on PadForge's branch
+# v7-dev.
+PFCOMMIT=b07026f6ff7ce7c620b4ade4c8ee4c0dc20197f4
+PFPICK=
+PFTREE=54fc6c3a5dadbdcec71307dff8915e58c8df1a99

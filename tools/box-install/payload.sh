@@ -80,7 +80,8 @@ rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
 sdl="$src/SDL-hifihedgehog"
 sdlc="$(git -C "$sdl" rev-parse --short=10 "${SDLSOURCE:-a322fcfced}")"
 # PadForge's source is the tree that padforge.source names, whichever commits
-# the checkout has, and VERSIONS names the two public commits that make it.
+# the checkout has, and VERSIONS names the public commit that makes it, with
+# the one picked on top of it if there is one.
 . "$repo/tools/box/padforge.source"
 if [ "$(git -C "$C/pf" write-tree)" != "$PFTREE" ] || [ -n "$(git -C "$C/pf" diff --name-only)" ]; then
     echo "$C/pf is not the PadForge source that tools/box/padforge.source names, run tools/box/build.sh first, no payload made"; exit 1
@@ -236,7 +237,7 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
     echo "version $version"
     echo "build r$boxbuild"
     echo "PadForge ${PFCOMMIT:0:9}"
-    echo "PadForge's fix ${PFPICK:0:9}, picked on top of it"
+    [ -z "$PFPICK" ] || echo "PadForge's fix ${PFPICK:0:9}, picked on top of it"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$inputs/sdl/libSDL3.so.0" | cut -c1-16), sdl-build.sh's box build of the fork, altered, $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16) after sdl-words.py"
     echo "SDL's protocol sources and Bluetooth LE drivers for the box's readers $sdlc"

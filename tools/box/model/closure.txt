@@ -86,9 +86,9 @@ PadForge.App/Common/Input/AnalogKeyboardDevice.cs
 PadForge.App/Common/DeviceTypeGlyph.cs
 PadForge.App/Common/Input/SteamHomeLedSetter.cs
 PadForge.App/Services/Plugins/BuiltInDeviceNames.cs
-# The Base rows projected into the pad settings, which the tier-1 writer calls (SettingsService.cs 6238).
+# The Base rows projected into the pad settings, which the tier-1 writer calls (SettingsService.cs 6246).
 PadForge.App/Services/LegacyBaseMappingProjection.cs
-# The two Lighting cards the DeviceConfig setter detaches (PadViewModel.cs 901-902) and what they read: the layer chips, the light map and the key colors.
+# The two Lighting cards the DeviceConfig setter detaches (PadViewModel.cs 913-914) and what they read: the layer chips, the light map and the key colors.
 PadForge.App/ViewModels/KeyColorsCardViewModel.cs
 PadForge.App/ViewModels/LedStripsCardViewModel.cs
 PadForge.App/ViewModels/ShiftLayerInfo.cs
@@ -233,6 +233,10 @@ PadForge.App/Services/GyroCalibratorService.cs
 PadForge.App/Services/LayerFlyoutDirector.cs
 PadForge.App/Services/RtssOverlay.cs
 PadForge.App/Services/WebControllerServer.cs
+PadForge.App/Services/RemotePlay/RemotePlayWeb.cs
+PadForge.App/Services/RemotePlay/RemotePlaySessions.cs
+PadForge.App/Services/RemotePlay/RemotePlayData.cs
+PadForge.App/Services/RemotePlay/RemotePlayStore.cs
 PadForge.App/Services/WebMenusService.cs
 PadForge.App/ViewModels/DashboardViewModel.cs
 PadForge.App/ViewModels/DevicesViewModel.List.cs
@@ -863,7 +867,7 @@ PadForge.App/Common/Recording/RecordingPercent.cs
 # (CustomTelemetryFormatsDialog.xaml 84, 125, 143, 199, 226 and 234).
 PadForge.App/ViewModels/CustomTelemetryFormatEditor.cs
 # The Source picker's Preview of a mouse family (PadPage.xaml 765-773,
-# PadPage.xaml.cs 5674-5694), which pins a family and follows the mouse.
+# PadPage.xaml.cs 5873-5893), which pins a family and follows the mouse.
 PadForge.App/ViewModels/MouseFamilyPreview.cs
 # A Flydigi Apex pad's Controller Screen (DevicesPage.xaml 2813-2816,
 # MainWindow.FlydigiScreen.cs 50-51): its send and the pictures it sends.

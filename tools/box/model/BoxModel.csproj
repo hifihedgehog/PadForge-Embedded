@@ -69,13 +69,15 @@
          which baseline.py writes beside the extracts and says what differs. -->
     <EmbeddedResource Include="$(ModelExtractDir)/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
     <!-- The web controller's pages, which WebControllerServer serves from
-         the assembly by path (WebControllerServer.cs 1013-1018), under the
+         the assembly by path (WebControllerServer.cs 1141-1146), under the
          names PadForge.App.csproj 261 gives them: PadForge.WebAssets and the
-         path with dots. -->
-    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/*.*" LogicalName="PadForge.WebAssets.%(Filename)%(Extension)" WithCulture="false" />
+         path with dots. Remote Play's page and its script (play.html and
+         play_client.js) stay out: the PC that is watched serves them, and the
+         box is not watched. -->
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/*.*" Exclude="$(PadForgeRoot)/PadForge.App/WebAssets/play.html" LogicalName="PadForge.WebAssets.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/css/*.*" LogicalName="PadForge.WebAssets.css.%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/js/*.*" LogicalName="PadForge.WebAssets.js.%(Filename)%(Extension)" WithCulture="false" />
-    <!-- The web controller's home mark (WebControllerServer.cs 70), a WPF
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/js/*.*" Exclude="$(PadForgeRoot)/PadForge.App/WebAssets/js/play_client.js" LogicalName="PadForge.WebAssets.js.%(Filename)%(Extension)" WithCulture="false" />
+    <!-- The web controller's home mark (WebControllerServer.cs 85), a WPF
          Resource in PadForge's project, which GetResourceStream reads on the
          box under this name (shims/WpfShims.cs). -->
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/PadForge-icon.png" LogicalName="PadForge.Resource.Resources/PadForge-icon.png" WithCulture="false" />

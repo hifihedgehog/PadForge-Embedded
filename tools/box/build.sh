@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Makes what the program is built from, in the folder CORE:
 #
-#   CORE/pf    PadForge's source, the commit and the fix picked on top of it
-#              that padforge.source names
+#   CORE/pf    PadForge's source, the commit that padforge.source names and
+#              the one picked on top of it, if it names one
 #   CORE/dll   PadForge.Engine.dll and HIDMaestro.Core.dll, compiled for
 #              plain .NET from that source and from HIDMaestro's
 #
@@ -55,12 +55,12 @@ if [ "$(cat "$C/pf.made" 2> /dev/null)" != "$want" ]; then
     rm -rf "$C/pf" "$C/pf.made"
     git clone -q --shared --no-checkout "$padforge" "$C/pf"
     git -C "$C/pf" -c advice.detachedHead=false checkout -q --detach "$PFCOMMIT"
-    git -C "$C/pf" cherry-pick -n "$PFPICK"
+    [ -z "$PFPICK" ] || git -C "$C/pf" cherry-pick -n "$PFPICK"
     tree="$(git -C "$C/pf" write-tree)"
     [ "$tree" = "$PFTREE" ] || { echo "$C/pf is tree $tree and not $PFTREE, which padforge.source names"; exit 1; }
     echo "$want" > "$C/pf.made"
 fi
-echo "PadForge ${PFCOMMIT:0:9} with ${PFPICK:0:9}, tree ${PFTREE:0:9}"
+echo "PadForge ${PFCOMMIT:0:9}${PFPICK:+ with ${PFPICK:0:9}}, tree ${PFTREE:0:9}"
 
 want="PadForge $PFTREE $(sums "$here"/model/engine-linux/* "$here/model/nuget.config" "$0")"
 if [ "$(cat "$C/dll/engine.made" 2> /dev/null)" != "$want" ]; then
@@ -68,7 +68,7 @@ if [ "$(cat "$C/dll/engine.made" 2> /dev/null)" != "$want" ]; then
     mkdir -p "$C/engine"
     cp -r "$C/pf/PadForge.Engine" "$C/pf/SharedVersion.cs" "$C/engine/"
     cp "$here/model/engine-linux/PadForge.Engine.Linux.csproj" "$C/engine/PadForge.Engine/"
-    cp "$here/model/engine-linux/DataProtection.cs" "$C/engine/PadForge.Engine/BoxDataProtection.cs"
+    for f in "$here"/model/engine-linux/*.cs; do cp "$f" "$C/engine/PadForge.Engine/Box$(basename "$f")"; done
     compile "$C/engine/PadForge.Engine/PadForge.Engine.Linux.csproj" "$C/engine"
     cp "$C/engine/PadForge.Engine/bin/Release/net10.0/PadForge.Engine.dll" "$C/dll/"
     echo "$want" > "$C/dll/engine.made"
