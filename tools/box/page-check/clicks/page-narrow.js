@@ -254,11 +254,16 @@
         await folded("the device's drag");
 
         B.step("the controller onto a device");
+        // The press on the first device picked it, and a pick brings the
+        // device's own cards into view, past the rows.
+        var target = Array.prototype.slice.call(document.querySelectorAll("#page-devices .dv-row")).pop();
+        await B.sleep(500);
+        target.scrollIntoView({ block: "center" });
+        await B.sleep(200);
+        B.reachable(target.querySelector(".dv-namecell"), "the last device's row");
         await unfold("for the controller's drag");
         p = box(pill());
         var from = [p.left + 130, p.top + p.height / 2];
-        var target = Array.prototype.filter.call(document.querySelectorAll("#page-devices .dv-row"), function (r) { return box(r).top > 200 && box(r).bottom < innerHeight; }).pop();
-        if (!target) throw new Error("no device's row in view");
         var t = [box(target).left + box(target).width / 2, box(target).top + box(target).height / 2];
         await B.mouse("mouseMoved", from[0], from[1], 0);
         await B.mouse("mousePressed", from[0], from[1], 1);
