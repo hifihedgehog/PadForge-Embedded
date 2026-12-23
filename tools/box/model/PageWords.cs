@@ -30,20 +30,30 @@ static class PageWords
 
     static volatile Made _last;
 
+    /// <summary>The build this program is, for the page to tell whether it
+    /// came from the same one (shell/shell.js, comesFromOther): the first
+    /// digits of the id the compiler gives the assembly by what is in it. The
+    /// build's commit is in there (StampBoxBuildIdentity in
+    /// BoxModel.csproj), so two builds that differ in the page alone have
+    /// two ids.</summary>
+    internal static readonly string Build = typeof(PageWords).Module.ModuleVersionId.ToString("N")[..12];
+
+    /// <summary>The culture of the interface. Strings.ChangeCulture sets the
+    /// default culture, which a thread reads when it has none of its own. A
+    /// request's thread can carry an older one from the flow that started
+    /// the server, so the default comes first. With no language picked and
+    /// no browser's recorded (PageServer.cs, TakeFirstLanguage) the default is
+    /// unset, and the culture is the one the box started under, as the
+    /// picker's getter reads it (SettingsViewModel.cs 104-113).</summary>
+    internal static CultureInfo Culture => CultureInfo.DefaultThreadCurrentUICulture ?? CultureInfo.CurrentUICulture;
+
     /// <summary>The script the page loads before its tables: the language's
     /// tag and direction, whether it is drawn in Aurebesh, the culture its
-    /// words are in, and the words. The last one made is kept until the
-    /// culture changes.</summary>
+    /// words are in, the program's build, and the words. The last one made is
+    /// kept until the culture changes.</summary>
     internal static string Script()
     {
-        // Strings.ChangeCulture sets the default culture, which a thread
-        // reads when it has none of its own. A request's thread can carry an
-        // older one from the flow that started the server, so the default
-        // comes first. With no language picked and no browser's recorded
-        // (PageServer.cs, TakeFirstLanguage) the default is unset, and the
-        // culture is the one the box started under, as the picker's getter
-        // reads it (SettingsViewModel.cs 104-113).
-        CultureInfo ui = CultureInfo.DefaultThreadCurrentUICulture ?? CultureInfo.CurrentUICulture;
+        CultureInfo ui = Culture;
         Made last = _last;
         if (last != null && last.Culture == ui.Name) return last.Script;
         string script = Make(ui);
@@ -76,6 +86,7 @@ static class PageWords
             w.WriteString("culture", row?.Culture.Name ?? ui.Name);
             w.WriteString("dir", row?.IsRightToLeft == true ? "rtl" : "ltr");
             w.WriteBoolean("aurebesh", row?.IsAurebesh == true);
+            w.WriteString("build", Build);
             w.WriteStartObject("words");
             foreach (var pair in words)
             {

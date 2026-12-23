@@ -82,6 +82,9 @@
 
     window.BoxWords = words;
     words.language = { tag: S.tag, culture: S.culture, dir: S.dir, aurebesh: S.aurebesh === true };
+    // The build of the program this page came from (model/PageWords.cs,
+    // Build), which shell/shell.js compares after each lost connection.
+    words.build = typeof S.build === "string" ? S.build : "";
     words.mark = mark;
     words.withoutSentence = withoutSentence;
     words.withoutAside = withoutAside;

@@ -9,8 +9,9 @@
 // picker in the notes. A pick, Clear or Escape closes the picker and gives
 // the keyboard back to Choose Icon (IconPicker.xaml.cs 289-303). With no
 // icon package on the box the Images tab shows its no-packages line, and its
-// tiles and Browse Files are icon-pictures.js's. Last, the Icon row's reset
-// (16983) puts a
+// tiles and Browse Files are icon-pictures.js's. While the cell has an
+// emoji, Icon Size (16985-17003) shows, and its slider and reset set the
+// cell's IconScalePercent. Last, the Icon row's reset (16983) puts a
 // picked emoji back to no icon. At the end the run closes any picker left
 // open and removes the menu, and the slot if it made it, whatever happened
 // before. The notes name no slot or device: they give counts and indexes
@@ -246,7 +247,29 @@
         record(PICKER, 121, "emoji " + (all.indexOf(tile) + 1) + " of " + all.length + " sends Emoji_Click with its glyph: the cell's IconName " + text(iconWas) + " to that glyph, IsGlyphIcon and HasIcon true, " +
             "and the pad's IconPicker back to null, read on a fresh connection. The keyboard goes back to Choose Icon and the Icon row shows the emoji in place of No Icon");
 
-        // Clear (184): the cell's IconName back to none.
+        // Icon Size (16985-17003): the row shows with the icon, its slider
+        // writes IconScalePercent, its percent follows, and its reset puts
+        // 100 back.
+        B.step("Icon Size");
+        function sizeSlider() { var f = fields(); return f && f.querySelector("input.menus-icon-scale"); }
+        function percent() { var s = sizeSlider(); return s ? rowOf(s).querySelector(".menus-icon-percent").textContent : ""; }
+        var size = await B.waitFor(function () { var s = sizeSlider(); return shown(s) && s; }, 5000, "Icon Size to show with the emoji");
+        if (c().IconScalePercent !== 100 || +size.value !== 100 || percent() !== "100%") throw new Error("Icon Size does not show the cell's 100%");
+        if (size.min !== "25" || size.max !== "200") throw new Error("Icon Size goes from " + size.min + " to " + size.max);
+        await B.slide(size, 150, "the Icon Size slider");
+        await B.waitFor(function () { return c().IconScalePercent === 150; }, 8000, "IconScalePercent 150 on the page's model");
+        await boxReads("after the Icon Size slider", function (f) { if (f.get(cell, "IconScalePercent") !== 150) return "reads IconScalePercent " + text(f.get(cell, "IconScalePercent")); });
+        await B.waitFor(function () { return percent() === "150%"; }, 3000, "the percent to show 150%");
+        record(PAGE, 16991, "Icon Size shows while the cell has an icon, from 25 to 200: the slider moved to 150 writes IconScalePercent 100 to 150, read on a fresh connection, and the percent beside it shows 150%");
+        B.click(rowOf(size).querySelector(":scope > .row-option-reset .quiet-reset"), "Icon Size's reset");
+        await B.waitFor(function () { return c().IconScalePercent === 100; }, 8000, "IconScalePercent back on the page's model");
+        await boxReads("after Icon Size's reset", function (f) { if (f.get(cell, "IconScalePercent") !== 100) return "reads IconScalePercent " + text(f.get(cell, "IconScalePercent")); });
+        await B.waitFor(function () { return +sizeSlider().value === 100 && percent() === "100%"; }, 3000, "the slider and its percent back at 100");
+        record(PAGE, 17002, "Icon Size's reset puts IconScalePercent from 150 back to 100, read on a fresh connection, and the slider and the percent follow");
+        await B.slide(sizeSlider(), 60, "the Icon Size slider");
+        await B.waitFor(function () { return c().IconScalePercent === 60; }, 8000, "IconScalePercent 60 on the page's model");
+
+        // Clear (184): the cell's IconName back to none, and its size to 100.
         B.step("Clear");
         await open("Choose Icon, a second time");
         var clear = box().querySelector(".icon-picker-foot > .icon-picker-clear");
@@ -257,8 +280,9 @@
         await closed("Clear");
         await boxReads("after Clear", function (f) { if (f.get(cell, "IconName") !== "" || f.get(cell, "HasIcon") !== false) return "reads IconName " + text(f.get(cell, "IconName")) + " and HasIcon " + text(f.get(cell, "HasIcon")); });
         focusBack("Clear");
+        await B.waitFor(function () { return c().IconScalePercent === 100 && !shown(sizeSlider()); }, 5000, "Icon Size back at 100 and gone with the icon");
         record(PICKER, 184, "Clear, its face " + text(clearWords) + " from ClearButtonContent, sends Clear_Click: the cell's IconName from the emoji to \"\", HasIcon false, and the pad's IconPicker back to null, " +
-            "read on a fresh connection. The keyboard goes back to Choose Icon");
+            "read on a fresh connection. The keyboard goes back to Choose Icon, and Icon Size goes back to 100 and off the page");
 
         // Escape (the picker's PreviewKeyDown, 8, and IconPicker.xaml.cs
         // 259-264): closes the picker and changes nothing.

@@ -57,6 +57,19 @@ for i, a in enumerate(addrs, 1):
     loc = r.getheader("Location")
     print("address %d of %d: %d, to that address at port 8088 with the query %s" % (
         i, len(addrs), r.status, "yes" if loc == "http://%s:8088/?a=1" % a else "no"))
+def location(host):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    c.request("GET", "/a?b=1", headers={"Host": host})
+    r = c.getresponse()
+    r.read()
+    return r.getheader("Location")
+own = socket.gethostname().split(".")[0].lower()
+at_name = all(location(h) == "http://%s:8088/a?b=1" % t for h, t in (
+    (own, own), (own + ".local", own + ".local"), (own.upper() + ".Local:80", own + ".local")))
+elsewhere = all(location(h) == "http://127.0.0.1:8088/a?b=1" for h in (
+    "example.com", own + ".local.example.com", own + ".example.com", own + ".local:8080", "", own + ".local/x"))
+print("a request to the box's name goes on to the name: %s, any other to the address: %s" % (
+    "yes" if at_name else "no", "yes" if elsewhere else "no"))
 def one(results):
     try:
         s = socket.create_connection(("127.0.0.1", port), timeout=20)

@@ -1,0 +1,82 @@
+/* The Extras page's Overlays (PadForge's Views/ExtrasPage.xaml,
+   OverlaysPage), drawn by pages/extras-overlays.js over the parts of
+   pages/extras.css. */
+
+/* What Shows is 20 under the page's head. */
+#page-extras .ex-extra-card.ex-ov-shows {
+    margin-top: 20px;
+}
+/* The drawing of what a row turns on (OverlaysPreviewWell): 84 by 48,
+   corners 6, on the field's fill in the card's line. It is not mirrored
+   where text runs from the right. */
+#page-extras .ex-ov-well {
+    flex: none;
+    box-sizing: border-box;
+    width: 84px;
+    height: 48px;
+    overflow: hidden;
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 6px;
+    background: var(--SteelFieldBrush);
+    direction: ltr;
+}
+#page-extras .ex-ov-well svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+/* A row's words, 14 from the drawing and from the switch: the name at 14 in
+   the text color over what the overlay shows. */
+#page-extras .ex-ov-words {
+    margin-inline: 14px;
+}
+#page-extras .ex-ov-name {
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    overflow-wrap: break-word;
+}
+/* The kinds of device under the last row, where its words start: boxes that
+   wrap, each 120 wide at the least with 10 after it and 2 over and under. */
+#page-extras .ex-ov-gap {
+    flex: none;
+    width: 84px;
+}
+#page-extras .ex-ov-kinds-column {
+    margin-bottom: 4px;
+}
+#page-extras .ex-ov-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+#page-extras .ex-ov-kinds > .ui-check {
+    margin-block: 2px;
+    margin-inline: 0 10px;
+    padding-block: 5px 6px;
+    padding-inline: 0 11px;
+}
+#page-extras .ex-ov-kinds > .ui-check:not(.disabled) {
+    color: var(--TextFillColorSecondaryBrush);
+}
+/* The slider 240 wide at the most, and its number at 12. */
+#page-extras .ex-ov-slider {
+    --MaxWidth: 240px;
+}
+#page-extras .ex-ov-edit {
+    font-size: 12px;
+}
+/* A row's note at the control column (ExtraRowNote): 272 in, 4 into the row
+   over it, 12 at its end and 10 under. */
+#page-extras .ex-ov-note {
+    margin-block: -4px 10px;
+    margin-inline: 272px 12px;
+}
+
+/* A narrow page (shell/shell.css): the notes and the kinds start where their
+   card does, and a row's words, which wrap there, keep off the next row's. */
+@media (max-width: 640.98px) {
+    #page-extras .ex-ov-words { margin-block: 6px; }
+    #page-extras .ex-ov-note { margin-block-start: 0; margin-inline: 0; }
+    #page-extras .ex-ov-gap { display: none; }
+    #page-extras .ex-ov-kinds-column { margin-inline-start: 0; }
+}

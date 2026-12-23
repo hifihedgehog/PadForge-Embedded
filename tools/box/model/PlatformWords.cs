@@ -134,7 +134,26 @@ internal static class PlatformWords
         ["Dashboard_GameTelemetryForwardPort_Tooltip"] = "Copies every packet to this port on the PC that sends it, so another program such as SimHub keeps " +
             "receiving it. 0 forwards nothing.",
         ["Extras_StatusHint_MotionServer"] = "In an emulator, add a motion source at 127.0.0.1 and this port.",
+        // The box draws the overlays on its own display, where PadForge draws
+        // them on the desktop or through RivaTuner Statistics Server.
+        ["Extras_Overlays_OutputNote"] = "The overlays show on the display connected to this device, over PadForge\u2019s pages and over " +
+            "a PC\u2019s picture. RivaTuner Statistics Server draws inside a game on a PC, so it is not an output here.",
+        ["Box_Overlays_NoDisplay"] = "PadForge is not on a display now, so no overlay shows.",
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
+        // The Magnifier enlarges a PC's picture on the box's own display. The
+        // box is not told where the PC's pointer stands.
+        ["Extras_Magnifier_Footer"] = "The magnifier shows over a PC\u2019s picture on this device\u2019s own display. A macro can show or " +
+            "hide it, or show it only while held.",
+        ["Box_Magnifier_Pointer"] = "This device does not know where the PC\u2019s pointer is, so Pointer is the display\u2019s center.",
+        // The Touchpad Overlay and the Touch Controller are drawn on the box's
+        // own display, over a PC's picture, for fingers. PadForge's words speak
+        // of a mouse at that screen, of its primary display and of a game's
+        // window.
+        ["Extras_TouchpadOverlay_DragHint"] = "Drag it with three fingers to move it, or by its lower right corner to size it.",
+        ["Extras_TouchController_NoPads"] = "No pads yet. New Pad makes one from a starter and opens Arrange.",
+        ["Extras_TouchController_PrimaryDisplay"] = "this device\u2019s display",
+        ["Extras_TouchController_Footer"] = "The pad shows over a PC\u2019s picture on this device\u2019s own display.",
+        ["Box_NoTouchScreen"] = "This shows on a touch screen connected to this device by HDMI and USB, while Use a Display is on.",
         ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
         ["Dashboard_WebPlainLocalOnlyHint"] = "For a tunnel or reverse proxy on this device. Other devices cannot open the plain address.",
         ["Dashboard_RemoteLinkFooter"] = "A paired device can drive this one\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
@@ -237,8 +256,7 @@ internal static class PlatformWords
         // over HID and through libusb, so these leave out what only runs on
         // Windows: Logitech Gaming Software, WinUSB, Arx Control and the
         // S.T.R.I.K.E. 7's library. Off's hint is the Screen Overlay's (6438),
-        // said of the screen. Show Keyboard Screen's hint also leaves out the
-        // Screen Overlay, as the page does (pages/pad-macro-actions.js).
+        // said of the screen.
         ["Settings_KeyboardScreens_Desc"] = "Draws on the screens built into Logitech\u2019s GamePanel keyboards: the profile, a clock, " +
             "play time, a stopwatch, a picture, or a DualShock 4 or DualSense lightbar\u2019s color. Each screen gets its own row " +
             "on the Devices page, where you set what it shows. The keys beside a screen are its row\u2019s buttons.",
@@ -249,8 +267,29 @@ internal static class PlatformWords
         ["KeyboardScreen_Hint_Picture"] = "The screen shows a picture you choose, at its own size. A picture larger than the screen " +
             "shows a window of the screen\u2019s size, which the Pan Keyboard Screen Picture macro moves.",
         ["MacroAction_ShowKeyboardScreen_Hint"] = "Pictures are fitted to the screen: 160 by 43 black and white pixels on a monochrome " +
-            "screen, and 320 by 240 on the G19\u2019s. A tenth of a second is the shortest frame time. A repeat count of 0 keeps " +
-            "playing until another Show Keyboard Screen or Keyboard Screen Mode macro.",
+            "screen, and 320 by 240 on the G19\u2019s. A Screen Overlay keeps each picture\u2019s own shape, up to 800 pixels on its " +
+            "longer side. A tenth of a second is the shortest frame time. A repeat count of 0 keeps playing until another Show " +
+            "Keyboard Screen or Keyboard Screen Mode macro.",
+        // The Crosshair and the Screen Overlay, which PadForge draws over the
+        // windows of its PC and the box on its own display. A crosshair stands
+        // over a PC's picture there. On Windows a mouse moves and sizes an
+        // overlay and pans its picture. The box's display has no mouse, so the
+        // page draws the display and moves an overlay there
+        // (pages/extras-onscreen.js).
+        ["Extras_Tile_ScreenOverlay"] = "A picture, timer or clock on this device\u2019s own display.",
+        ["Dashboard_ScreenOverlayDescription"] = "A picture, a timer, the time or a lightbar\u2019s color on this device\u2019s own " +
+            "display, with no keyboard screen needed.",
+        ["Extras_ScreenOverlay_Footer"] = "On the picture of the display, drag an overlay to move it and its corner to size it. While " +
+            "this page is open, each overlay shows its outline. A macro can show or hide an overlay by its number.",
+        ["KeyboardScreen_Hint_Picture_Overlay"] = "The overlay shows a picture you choose, scaled to fill its window with its " +
+            "proportions kept. Above 100 percent zoom it shows part of the picture, for a map. The Pan Keyboard Screen " +
+            "Picture macro moves that part.",
+        ["Extras_Crosshair_Description"] = "Crosshairs over a PC\u2019s picture on this device\u2019s own display: a cross, a circle, a dot or " +
+            "a picture of your own.",
+        ["Extras_Crosshair_Footer"] = "Crosshairs show at the center of the PC\u2019s picture. While this page is open, they also show " +
+            "without one. A macro can show or hide a crosshair by its number.",
+        ["Box_Display_Own"] = "This device\u2019s own display",
+        ["Box_Display_None"] = "No display is connected to this device.",
         // The Novint Falcon card (Strings.resx 6139-6143, 6147, 6149, 6153,
         // 6154, 6160, 6169 and 6171). The box loads libdhd.so from Force Dimension's SDK for
         // Linux on aarch64, which the user downloads and chooses on the card
@@ -359,6 +398,8 @@ internal static class PlatformWords
             "says why.",
         ["Box_SetUp_NoCode"] = "The access code will not show here until you switch PadForge\u2019s device off " +
             "and on, then open this page again.",
+        ["Box_SetUp_CodeAfter_Format"] = "After PadForge joins, open {0} on that network. The page there shows " +
+            "the access code.",
         ["Box_FirstVisit_Lead"] = "PadForge\u2019s page opens only with this code, and the address below " +
             "includes it.",
         ["Box_FirstVisit_Open"] = "Open Page",
@@ -369,6 +410,35 @@ internal static class PlatformWords
         ["Box_WrongAddress"] = "Open this page at PadForge\u2019s address on your network, or at its name ending " +
             "in .local.",
         ["Box_TooManyTries"] = "Too many tries. Wait a minute.",
+        // Extras' Remote Play (PageRoot.RemotePlay.cs).
+        ["Box_RemotePlay_Tile"] = "Watch and play a paired PC\u2019s games here or on this device\u2019s own display.",
+        ["Box_RemotePlay_Description"] = "See and hear a paired PC and play its games, in this browser or on a display connected to this device.",
+        ["Box_RemotePlay_LinkOff"] = "Remote Link is off, so no PC can be reached.",
+        ["Box_RemotePlay_LinkDown"] = "Remote Link is on but does not run. Its page says why.",
+        ["Box_RemotePlay_EngineStopped"] = "The engine is stopped, so no PC can be reached. Start it on the Home page.",
+        ["Box_RemotePlay_NoPcs"] = "No PC is paired yet.",
+        ["Box_RemotePlay_NoneReady"] = "No paired PC can be watched right now.",
+        ["Box_RemotePlay_Ready_Format"] = "Ready to watch: {0}.",
+        ["Box_RemotePlay_OpenRemoteLink"] = "Open Remote Link",
+        ["Box_RemotePlay_PairedPcs"] = "Paired PCs",
+        ["Box_RemotePlay_NotConnected"] = "This PC is not connected. Start PadForge there and check that Remote Link is on.",
+        ["Box_RemotePlay_NeedsNewer"] = "Connected, but it needs PadForge 7 with Remote Play on.",
+        ["Box_RemotePlay_Watch"] = "Watch",
+        ["Box_RemotePlay_Watch_Tip"] = "Opens this PC\u2019s screen in a new tab.",
+        ["Box_RemotePlay_ShowOnDisplay"] = "Show on Display",
+        ["Box_RemotePlay_Show_Tip"] = "Shows this PC\u2019s screen on the display connected to this device.",
+        ["Box_RemotePlay_Stop_Tip"] = "Stops showing this PC on the display connected to this device.",
+        ["Box_RemotePlay_NoDecoder"] = "This device has no H.264 decoder, so its display cannot show the screen of a PC.",
+        ["Box_RemotePlay_ConnectTitle"] = "Connect a PC",
+        ["Box_RemotePlay_Step1"] = "On the PC, open PadForge 7 and turn on Remote Link and Remote Play under Extras.",
+        ["Box_RemotePlay_Step2"] = "Pair the PC with this device on the Remote Link page.",
+        ["Box_RemotePlay_Step3"] = "Come back to this page and press Watch.",
+        ["Box_RemotePlay_UseDisplay"] = "Use a Display",
+        ["Box_RemotePlay_UseDisplay_Tip"] = "Show PadForge and a paired PC\u2019s screen on a display connected to this device.",
+        ["Box_RemotePlay_Display_Format"] = "{0}, {1} x {2}, {3} Hz",
+        ["Box_RemotePlay_NoDisplay"] = "No display is connected.",
+        ["Box_RemotePlay_DisplayOff"] = "While this is off, a desktop or another program can use the display.",
+        ["Box_RemotePlay_DisplayHint"] = "Its edges, resolution and HDMI socket are set on the display itself.",
         ["Box_Bluetooth_Family"] = "Bluetooth Controller",
         ["Box_Bluetooth_Title"] = "Pair a Bluetooth Controller",
         ["Box_Bluetooth_Instructions"] = "Put the controller in pairing mode. Once it shows under Found Controllers, " +
@@ -398,6 +468,20 @@ internal static class PlatformWords
             "Nintendo controller type to send them.",
         ["Box_KeysHeld_NoRoom"] = "The virtual controllers leave no room for keys, text and mouse input. Pick another preset or turn a " +
             "virtual controller off to send them.",
+        // The same with the change of preset that makes room: a controller's
+        // name, as "Virtual Controller 1", and the preset's (CableRoom.cs).
+        ["Box_KeysHeld_Fits_Format"] = "The virtual controllers leave no room for keys, text and mouse input. Set {0} to {1} to send them.",
+        // The line at the head of a controller's page and under PadForge's
+        // message while the box's one USB cable to the computer has no room for
+        // the controller beside the others (CableRoom.cs). The preset's name
+        // stands alone or after its controller type, as "PlayStation,
+        // DualShock 4 v2".
+        ["Box_CableRoom_None"] = "This controller cannot share the USB cable with the others. Turn one of them off to use it.",
+        ["Box_CableRoom_Own_Format"] = "This controller cannot share the USB cable with the others. It can once it is set to {0}.",
+        ["Box_CableRoom_Other_Format"] = "This controller cannot share the USB cable with the others. It can once {0} is set to {1}.",
+        // The line under New Code in Settings' Access Code card, which only the
+        // box has (PageServer.cs, NewCode).
+        ["Box_NewCode_Hint"] = "A new code signs every other browser out.",
         ["Box_KeyboardLayout"] = "Keyboard Layout",
         ["Box_KeyboardLayout_Desc"] = "Choose the layout the connected computer uses, so that mapped keys " +
             "and macro text come out right.",
@@ -419,6 +503,11 @@ internal static class PlatformWords
         ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
             "working: they live on this device.",
         ["Workshop_LegacyBody"] = "Steam lists no file to download for this config.",
+        // The line under Save and Post in Read Your Recording (Strings.resx,
+        // Review_SaveAndPost_Line). PadForge shows the zip in Explorer. The
+        // box hands it to the browser, which downloads it.
+        ["Review_SaveAndPost_Line"] = "Save and Post downloads the zip, copies the summary and opens PadForge\u2019s page " +
+            "where reports go. Paste the summary there and drop the file on it.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
         // (Strings.resx 5667-5672). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of

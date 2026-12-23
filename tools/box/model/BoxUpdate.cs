@@ -11,8 +11,9 @@
 // (830-865).
 //
 // The feed is the address in /etc/padforge-embedded/update.json, which
-// ships empty. It is the base of a repository's releases in GitHub's API,
-// so a release reads it as PadForge reads its own: {feed}/releases/latest
+// install.sh writes from a released payload. A development payload brings
+// none. It is the base of a repository's releases in GitHub's API, so a
+// release reads it as PadForge reads its own: {feed}/releases/latest
 // for releases and {feed}/releases/tags/latest-v{major}-dev for the dev
 // builds, which name each build by the box's own count and commit
 // (StampBoxBuildIdentity, BoxModel.csproj). The box's program runs as
@@ -39,8 +40,8 @@ namespace BoxModel
 {
     internal static class BoxUpdates
     {
-        /// <summary>The update address's file, root's, which the image build
-        /// writes when it is given an address.</summary>
+        /// <summary>The update address's file, root's, which install.sh writes
+        /// where there is none when its payload brings an address.</summary>
         internal const string AddressFile = "/etc/padforge-embedded/update.json";
 
         /// <summary>The update helper's socket (update_helper.py).</summary>
@@ -78,6 +79,17 @@ namespace BoxModel
         /// that no address is set.</summary>
         internal static bool HasFeed => Feed.Length > 0;
 
+        /// <summary>The page that Release Notes opens: the offered release's, or
+        /// the list of them while none is offered. An address outside the
+        /// feed's repository counts as none. A box without a feed is a
+        /// development build, whose notes are PadForge's.</summary>
+        internal static string NotesPage(string feed, string offered)
+        {
+            const string api = "https://api.github.com/repos/";
+            string page = "https://github.com/" + (feed.StartsWith(api, StringComparison.OrdinalIgnoreCase) ? feed[api.Length..] : UpdateService.Repo);
+            return offered != null && offered.StartsWith(page + "/", StringComparison.OrdinalIgnoreCase) ? offered : page + "/releases";
+        }
+
         static string ReadFeed()
         {
             try
@@ -110,7 +122,7 @@ namespace BoxModel
         /// 110-131).</summary>
         internal static void Wire(UpdateController c)
         {
-            c.Check = (pre, ct) => UpdateService.CheckAsync(pre, ct, CheckChannelAsync);
+            c.Check = CheckWhenOnlineAsync;
             c.Download = DownloadAsync;
             c.ReadPending = ReadPending;
             c.WritePending = WritePending;
@@ -123,6 +135,81 @@ namespace BoxModel
         // ---------------------------------------------
         //  Check
         // ---------------------------------------------
+
+        /// <summary>PadForge checks 20 seconds after it starts and then every
+        /// 12 hours (UpdateController.cs 38-39 and 151-161). A box that was
+        /// just switched on is often not on its network by then, and the check
+        /// failed for half a day. In the first half hour after that a check
+        /// waits for a way out of the box, and asks again when the network
+        /// drops a question.</summary>
+        static async Task<(UpdateCheckOutcome Outcome, UpdateOffer Offer, string Error)> CheckWhenOnlineAsync(
+            bool preReleaseChannel, CancellationToken ct)
+        {
+            while (JustSwitchedOn && !HasWayOut(ReadRoutes())) await Task.Delay(1000, ct).ConfigureAwait(false);
+            // A release of this build's own version is looked at on the release
+            // channel alone, as PadForge does (CheckAsync).
+            return await UpdateService.CheckAsync(preReleaseChannel, ct,
+                (pre, token) => CheckChannelAsync(pre, sameVersionLookup: !preReleaseChannel, Feed, ThisBuild, AnswerAsync, token)).ConfigureAwait(false);
+        }
+
+        /// <summary>The kernel's own time since the start, which .NET's tick
+        /// count is on Linux.</summary>
+        static bool JustSwitchedOn => Environment.TickCount64 < 30 * 60_000;
+
+        static string ReadRoutes()
+        {
+            try { return File.ReadAllText("/proc/net/route"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        }
+
+        /// <summary>Whether the kernel's IPv4 routes (fib_route_seq_show,
+        /// net/ipv4/fib_trie.c) have one that is up and leads everywhere: a
+        /// destination and a mask of zero. GitHub answers over IPv4 alone. True
+        /// when there is no table to read.</summary>
+        internal static bool HasWayOut(string routes)
+        {
+            if (routes == null) return true;
+            foreach (string line in routes.Split('\n').Skip(1))
+            {
+                string[] f = line.Split('\t', StringSplitOptions.TrimEntries);
+                if (f.Length > 7 && f[1] == "00000000" && f[7] == "00000000"
+                    && int.TryParse(f[3], System.Globalization.NumberStyles.HexNumber, null, out int flags) && (flags & 1) != 0)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>One question to the feed. A name that does not resolve yet,
+        /// a connection that does not come about and an answer that does not
+        /// come are tried again for five minutes while the box was just
+        /// switched on, since a router's internet line is often up later than
+        /// its network.</summary>
+        static async Task<HttpResponseMessage> AskAsync(string address, CancellationToken ct)
+        {
+            long from = Environment.TickCount64;
+            while (true)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, address);
+                request.Headers.Accept.ParseAdd("application/vnd.github+json");
+                request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+                try
+                {
+                    return await Api.Value.SendAsync(request, ct).ConfigureAwait(false);
+                }
+                catch (Exception e) when (JustSwitchedOn && Environment.TickCount64 - from < 5 * 60_000
+                    && (e is HttpRequestException || e is OperationCanceledException && !ct.IsCancellationRequested)) { }
+                await Task.Delay(5000, ct).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>The feed's answer to one question, as PadForge keeps
+        /// GitHub's (GetApiAsync).</summary>
+        static async Task<UpdateService.ApiAnswer> AnswerAsync(string address, CancellationToken ct)
+        {
+            using var response = await AskAsync(address, ct).ConfigureAwait(false);
+            string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            return new UpdateService.ApiAnswer(response.StatusCode, UpdateService.IsRateLimited(response, body), body);
+        }
 
         // UpdateService.cs 382-401: one client for the feed's answers and one
         // for downloads, each with PadForge's User-Agent.
@@ -137,33 +224,56 @@ namespace BoxModel
             return http;
         }
 
-        internal static string StableEndpoint => Feed + "/releases/latest";
+        static string StableEndpoint(string feed) => feed + "/releases/latest";
 
-        internal static string DevEndpoint(Version current) => Feed + "/releases/tags/latest-v" + current.Major + "-dev";
+        static string DevEndpoint(string feed, Version current) => feed + "/releases/tags/latest-v" + current.Major + "-dev";
+
+        /// <summary>One page of the commits a commit was built on, itself
+        /// first (GitHub's list of commits, whose sha takes a short name
+        /// too).</summary>
+        static string HistoryEndpoint(string feed, string commit, int page) =>
+            feed + "/commits?sha=" + commit + "&per_page=" + UpdateService.HistoryDepth + "&page=" + page;
+
+        /// <summary>The build a check compares a release with: its version,
+        /// the box's count and its commit, short and whole.</summary>
+        internal sealed record Build(Version Version, int Number, string Commit, string CommitSha);
+
+        static Build ThisBuild => new(BuildIdentity.Version, BuildIdentity.BuildNumber, BuildIdentity.Commit, BuildIdentity.CommitSha);
 
         /// <summary>CheckChannelAsync (UpdateService.cs 438-488) for the box's
-        /// feed. PadForge's lookup of a release shipped again under its own
-        /// version reads the git history of PadForge's repository (548-618),
-        /// so the box leaves it out, and a release of this build's version is
-        /// up to date.</summary>
-        static async Task<(UpdateCheckOutcome Outcome, UpdateOffer Offer, string Error)> CheckChannelAsync(
-            bool preReleaseChannel, CancellationToken ct)
+        /// feed. A release of this build's own version is one of two things: this
+        /// build, or another build of that version. The release of a version
+        /// is newer than its development builds, so the box looks for this
+        /// build in the release's history (LookUpReleaseAsync), as PadForge
+        /// does for a release shipped again under its own version.</summary>
+        internal static async Task<(UpdateCheckOutcome Outcome, UpdateOffer Offer, string Error)> CheckChannelAsync(
+            bool preReleaseChannel, bool sameVersionLookup, string feed, Build build,
+            Func<string, CancellationToken, Task<UpdateService.ApiAnswer>> ask, CancellationToken ct)
         {
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get,
-                    preReleaseChannel ? DevEndpoint(BuildIdentity.Version) : StableEndpoint);
-                request.Headers.Accept.ParseAdd("application/vnd.github+json");
-                request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-                using var response = await Api.Value.SendAsync(request, ct).ConfigureAwait(false);
-                string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                if (UpdateService.IsRateLimited(response, body))
+                var answer = await ask(preReleaseChannel ? DevEndpoint(feed, build.Version) : StableEndpoint(feed), ct).ConfigureAwait(false);
+                if (answer.RateLimited)
                     return (UpdateCheckOutcome.RateLimited, null, null);
-                if (!response.IsSuccessStatusCode)
-                    return (UpdateCheckOutcome.Failed, null, "HTTP " + ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture));
-                var release = JsonSerializer.Deserialize<GitHubRelease>(body);
-                var outcome = Evaluate(release, preReleaseChannel, BuildIdentity.Version, BuildIdentity.BuildNumber,
-                    BuildIdentity.Commit, out var offer);
+                // A repository with no development build answers 404 for its
+                // tag, where PadForge's own always holds one. CheckAsync reads
+                // the releases next, so a wrong address is still reported.
+                if (preReleaseChannel && answer.Status == System.Net.HttpStatusCode.NotFound)
+                    return (UpdateCheckOutcome.UpToDate, null, null);
+                if (!answer.Ok)
+                    return (UpdateCheckOutcome.Failed, null, answer.StatusText);
+                var release = JsonSerializer.Deserialize<GitHubRelease>(answer.Body);
+                var outcome = Evaluate(release, feed, preReleaseChannel, build, null, out var offer);
+                if (outcome == UpdateCheckOutcome.UpToDate && !preReleaseChannel && sameVersionLookup
+                    && UpdateService.IsFullSha(build.CommitSha) && IsVersion(release, build.Version)
+                    && PayloadCommit(SelectAsset(release.Assets, MachineArch())) is string commit
+                    && !build.CommitSha.StartsWith(commit, StringComparison.Ordinal))
+                {
+                    var found = await LookUpReleaseAsync(feed, commit, build.CommitSha, ask, ct).ConfigureAwait(false);
+                    if (found.Failure != null) return (found.Failure.Value, null, found.Error);
+                    if (found.Place != UpdateService.Ancestry.Ahead) return (UpdateCheckOutcome.UpToDate, null, null);
+                    outcome = Evaluate(release, feed, false, build, found.ReleaseCommit, out offer);
+                }
                 return (outcome, offer, outcome == UpdateCheckOutcome.Failed ? "unexpected release data" : null);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -176,14 +286,55 @@ namespace BoxModel
             }
         }
 
+        static bool IsVersion(GitHubRelease release, Version version) =>
+            UpdateService.ParseTag(release?.TagName) is Version v && UpdateService.CompareVersions(v, version) == 0;
+
+        /// <summary>How many pages of a release's history the box reads to
+        /// find its own build, 100 commits each. PadForge reads one. A
+        /// version's work can take many more commits than that.</summary>
+        const int HistoryPages = 10;
+
+        /// <summary>PadForge's LookUpReplacementAsync for the box: whether a
+        /// release was built from a later commit than this build. PadForge
+        /// asks for the release's tag first, since its zip names no commit.
+        /// The box's payload is named by the commit it was built from, so the
+        /// box asks for that commit's history alone, and the answer and the
+        /// file cannot belong to two releases. This build's commit is looked
+        /// for here and never sent. A step that fails ends the lookup with
+        /// that answer, never with "up to date".</summary>
+        static async Task<UpdateService.ReplacementLookup> LookUpReleaseAsync(string feed, string commit, string currentCommitSha,
+            Func<string, CancellationToken, Task<UpdateService.ApiAnswer>> ask, CancellationToken ct)
+        {
+            string whole = null;
+            for (int page = 1; page <= HistoryPages; page++)
+            {
+                var answer = await ask(HistoryEndpoint(feed, commit, page), ct).ConfigureAwait(false);
+                if (answer.RateLimited) return new(UpdateCheckOutcome.RateLimited, null, null, UpdateService.Ancestry.Unknown);
+                if (!answer.Ok) return new(UpdateCheckOutcome.Failed, answer.StatusText, null, UpdateService.Ancestry.Unknown);
+                var commits = JsonSerializer.Deserialize<List<GitHubCommit>>(answer.Body);
+                if (commits == null || commits.Any(c => !UpdateService.IsFullSha(c?.Sha))
+                    || (page == 1 && (commits.Count == 0 || !commits[0].Sha.StartsWith(commit, StringComparison.OrdinalIgnoreCase))))
+                    return new(UpdateCheckOutcome.Failed, "unexpected history data", null, UpdateService.Ancestry.Unknown);
+                whole ??= commits[0].Sha.ToLowerInvariant();
+                // The payload's own commit is no match for this build, which
+                // the check asked first, so a match is a later release.
+                if (commits.Any(c => string.Equals(c.Sha, currentCommitSha, StringComparison.OrdinalIgnoreCase)))
+                    return new(null, null, whole, UpdateService.Ancestry.Ahead);
+                if (commits.Count < UpdateService.HistoryDepth) break;
+            }
+            return new(null, null, whole, UpdateService.Ancestry.Unknown);
+        }
+
         static readonly Regex DevTitle = new(@"^PadForge r(\d+)@([0-9a-f]{7,40})$",
             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         /// <summary>Evaluate (UpdateService.cs 634-679) with the box's payload
         /// and the box's feed in place of PadForge's zip and PadForge's
-        /// repository, and with no release shipped again under its version.</summary>
-        internal static UpdateCheckOutcome Evaluate(GitHubRelease release, bool preReleaseChannel,
-            Version currentVersion, int currentBuild, string currentCommit, out UpdateOffer offer)
+        /// repository. <paramref name="replacementCommit"/> is set only when
+        /// the release has this build's version and was found to be built
+        /// from a later commit (LookUpReleaseAsync).</summary>
+        static UpdateCheckOutcome Evaluate(GitHubRelease release, string feed, bool preReleaseChannel, Build current,
+            string replacementCommit, out UpdateOffer offer)
         {
             offer = null;
             if (release == null || release.Draft) return UpdateCheckOutcome.Failed;
@@ -192,7 +343,7 @@ namespace BoxModel
             int build = 0;
             string commit = null;
             Version version = null;
-            bool newer;
+            bool newer, replacement = false;
             if (preReleaseChannel)
             {
                 var m = DevTitle.Match(release.Name ?? string.Empty);
@@ -201,24 +352,31 @@ namespace BoxModel
                 if (build <= 0) return UpdateCheckOutcome.Failed;
                 commit = m.Groups[2].Value.ToLowerInvariant();
                 display = $"r{build} ({(commit.Length > 7 ? commit[..7] : commit)})";
-                newer = UpdateService.IsNewerDevBuild(build, commit, currentBuild, currentCommit);
+                newer = UpdateService.IsNewerDevBuild(build, commit, current.Number, current.Commit);
             }
             else
             {
                 version = UpdateService.ParseTag(release.TagName);
                 if (version == null) return UpdateCheckOutcome.Failed;
                 display = BuildIdentity.VersionText(version);
-                newer = UpdateService.CompareVersions(version, currentVersion) > 0;
+                int order = UpdateService.CompareVersions(version, current.Version);
+                newer = order > 0;
+                if (order == 0 && UpdateService.IsFullSha(replacementCommit))
+                {
+                    newer = replacement = true;
+                    commit = replacementCommit;
+                    display = $"{display} ({commit[..7]})";
+                }
             }
             if (!newer) return UpdateCheckOutcome.UpToDate;
 
             var asset = SelectAsset(release.Assets, MachineArch());
             if (asset == null) return UpdateCheckOutcome.NoBuildForThisPc;
             string sha = UpdateService.ParseSha256Digest(asset.Digest);
-            if (sha == null || !IsTrustedDownloadUrl(asset.DownloadUrl, Feed)) return UpdateCheckOutcome.Failed;
+            if (sha == null || !IsTrustedDownloadUrl(asset.DownloadUrl, feed)) return UpdateCheckOutcome.Failed;
 
             offer = new UpdateOffer(display, preReleaseChannel, build, commit, version,
-                release.HtmlUrl, asset.Name, asset.DownloadUrl, asset.Size, sha);
+                release.HtmlUrl, asset.Name, asset.DownloadUrl, asset.Size, sha, replacement);
             return UpdateCheckOutcome.Available;
         }
 
@@ -235,8 +393,13 @@ namespace BoxModel
 
         /// <summary>The payload payload.sh makes: padforge-embedded-{commit}-{arch}.tar.gz.
         /// The update helper reads a name by the same rule (update_helper.py).</summary>
-        static readonly Regex PayloadName = new(@"^padforge-embedded-[0-9a-f]{7,40}-([a-z0-9]+)\.tar\.gz$",
+        static readonly Regex PayloadName = new(@"^padforge-embedded-([0-9a-f]{7,40})-([a-z0-9]+)\.tar\.gz$",
             RegexOptions.CultureInvariant);
+
+        /// <summary>The commit a payload was built from, by its name, or null
+        /// for no payload.</summary>
+        static string PayloadCommit(GitHubAsset asset) =>
+            asset != null && PayloadName.Match(asset.Name) is { Success: true } m ? m.Groups[1].Value : null;
 
         /// <summary>SelectAsset (UpdateService.cs 732-746) for the box: the
         /// payload for this machine's processor. The name becomes part of a
@@ -249,7 +412,7 @@ namespace BoxModel
             {
                 if (a?.Name == null) continue;
                 var m = PayloadName.Match(a.Name);
-                if (m.Success && m.Groups[1].Value == arch) return a;
+                if (m.Success && m.Groups[2].Value == arch) return a;
             }
             return null;
         }
@@ -342,7 +505,10 @@ namespace BoxModel
         /// payload, written beside its place and moved over it, so a cut
         /// never leaves half a record (919-925).</summary>
         static void WritePending(UpdateOffer offer, StagedUpdate staged, bool requestedPreReleases) =>
-            WritePendingFile(new PendingUpdate
+            WritePendingFile(PendingFor(offer, staged, requestedPreReleases, ThisBuild));
+
+        internal static PendingUpdate PendingFor(UpdateOffer offer, StagedUpdate staged, bool requestedPreReleases, Build build) =>
+            new()
             {
                 DisplayVersion = offer.DisplayVersion,
                 IsPreRelease = offer.IsPreRelease,
@@ -350,13 +516,13 @@ namespace BoxModel
                 Commit = offer.Commit,
                 Version = offer.Version != null ? BuildIdentity.VersionText(offer.Version) : null,
                 RequestedPreReleases = requestedPreReleases,
-                SameVersionReplacement = false,
-                BaseCommit = null,
+                SameVersionReplacement = offer.SameVersionReplacement,
+                BaseCommit = offer.SameVersionReplacement ? build.CommitSha : null,
                 AssetSha256 = offer.Sha256,
                 TargetPath = Home,
                 ExePath = staged.ExePath,
                 ExeSha256 = staged.ExeSha256,
-            });
+            };
 
         static void WritePendingFile(PendingUpdate pending)
         {
@@ -598,9 +764,8 @@ namespace BoxModel
         /// 1104-1118). On the box the helper starts no program: install.sh
         /// starts the box again, or the helper does when install.sh fails, so
         /// the box reads the helper's last attempt once and says which of the
-        /// two it was: updated when this build is the one the attempt named,
-        /// by PadForge's rule for a build that names a commit
-        /// (IsExpectedBuild, 1360-1368), else not finished.</summary>
+        /// two it was: updated when this build is the one the attempt named
+        /// (IsAttempted), else not finished.</summary>
         static IReadOnlyList<string> LaunchArgs()
         {
             if (s_launchArgs != null) return s_launchArgs;
@@ -617,16 +782,21 @@ namespace BoxModel
                 string seen = File.Exists(Acknowledged) ? File.ReadAllText(Acknowledged).Trim() : "";
                 if (seen == id) return s_launchArgs;
                 File.WriteAllText(Acknowledged, id + "\n");
-                bool updated = pre
-                    ? build > 0 && build == BuildIdentity.BuildNumber
-                        && (commit.Length == 0 || UpdateService.IsExpectedBuild(commit, BuildIdentity.CommitSha, BuildIdentity.Commit))
-                    : version.Length > 0 && version == BuildIdentity.VersionText(BuildIdentity.Version);
-                if (updated) s_launchArgs = new[] { UpdateService.UpdatedSwitch };
+                if (IsAttempted(pre, build, commit, version, ThisBuild)) s_launchArgs = new[] { UpdateService.UpdatedSwitch };
                 else UpdateService.LastPendingFailure = display.Length > 0 ? display : id;
             }
             catch (Exception) { }
             return s_launchArgs;
         }
+
+        /// <summary>Whether a build is the one an attempt named: a dev build
+        /// by its count, a release by its version, and either by the commit
+        /// where the attempt names one, by PadForge's rule (IsExpectedBuild). A
+        /// release of the version that ran before names its commit, since the
+        /// version alone would call an install that failed updated.</summary>
+        internal static bool IsAttempted(bool pre, int build, string commit, string version, Build now) =>
+            (pre ? build > 0 && build == now.Number : version.Length > 0 && version == BuildIdentity.VersionText(now.Version))
+            && (commit.Length == 0 || UpdateService.IsExpectedBuild(commit, now.CommitSha, now.Commit));
 
         static string Str(JsonElement o, string name) =>
             o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";

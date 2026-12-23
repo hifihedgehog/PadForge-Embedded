@@ -45,7 +45,7 @@
 // PadForge's own UpdateController on the box, with the box's update address,
 // download and installer in place of PadForge's GitHub releases and the
 // PadForge.exe swap (model/BoxUpdate.cs). They show while the box has an
-// update address. Release Notes is left out, and the card's code says why.
+// update address.
 //
 // Windows-only: the General group's Window card (417-499): Minimize to
 // Tray, Close to Tray, Always Show Tray Icon, Start Minimized, Start at
@@ -72,7 +72,9 @@
         Common_Hz: "Hz",                                             // 125
         Common_PadForge: "PadForge",                                 // 127
         Extras_CopyAddress: "Copy Address",                          // 500
+        Status_ErrorSavingSettings_Format: "Error saving settings: {0}", // 286
         Dashboard_WebAccessCode: "Access Code",                      // 1047
+        Dashboard_WebNewAccessCode: "New Code",                      // 1049
         Settings_AnalogKeyboards: "Read Analog Keyboards",           // 1029
         Settings_AnalogKeyboardsTooltip: "Reads how far every key is pressed on analog keyboards from Wooting, Razer, SteelSeries, Keychron, NuPhy, DrunkDeer, AULA, and other makers, each as its own device row. The documentation lists every supported model. Razer keyboards need Razer Synapse running. Most of the others are read over the channel their own configurator uses, so close the configurator while this is on.", // 1030
         Settings_BlissBox: "Read Bliss-Box Adapters",                // 1033
@@ -130,6 +132,7 @@
             "there is one. The dev build gets fixes and features first and has had less testing.", // 1183
         Settings_CheckNow: "Check Now",                              // 1184
         Settings_InstallAndRestart: "Install and Restart",           // 1185
+        Settings_ReleaseNotes: "Release Notes",                      // 1186
         Settings_ControllerDatabase: "Controller Database",          // 1187
         Settings_ControllerDatabaseDesc: "Update Now downloads the community controller database " +
             "(SDL_GameControllerDB) from GitHub, or from the address set under More, and keeps, in the settings " +
@@ -608,12 +611,19 @@
 
     // Access Code, the box's own card, since PadForge's window asks for no
     // code. Its row holds the page's address with the code in it and Copy
-    // Address, so that a browser that is in can let another device in. It
-    // shows and copies only. The words are PadForge's, and the address and
-    // its button look as they do on the Extras page (ExtrasPage.xaml
-    // 183-189 and 621-627). The box answers with the address, which names it
-    // as this page reached it (SendAccessCode, model/PageServer.cs). The
-    // card goes when no address comes.
+    // Address, so that a browser that is in can let another device in, and New
+    // Code, which signs every other browser out. The words are PadForge's,
+    // and the address and its buttons look as they do on the Extras page
+    // (ExtrasPage.xaml 183-189, 621-627 and 742-745). The line under the row
+    // says what New Code does, which PadForge says in a tooltip of its own
+    // (Dashboard_WebAccessCodeHint). The box answers with the address, which
+    // names it as this page reached it, and with that line (SendAccessCode,
+    // model/PageServer.cs). The card goes when no address comes.
+    //
+    // New Code asks nothing before it runs, as PadForge's does not. Its answer
+    // gives this browser the new cookie, and the page reads the new address.
+    // While no answer comes the page asks again, since the box may have made
+    // the code, and it then makes no other (NewCode).
     function accessCodeCard(m) {
         var c = titleCard(W.Dashboard_WebAccessCode);
         var item = settingItem();
@@ -626,19 +636,45 @@
         copy.type = "button";
         copy.disabled = true;
         copy.addEventListener("click", function () { S.putOnClipboard({ text: address.textContent }); });
+        var renew = S.h("button", "ui-button st-code-copy", W.Dashboard_WebNewAccessCode);
+        renew.type = "button";
+        renew.disabled = true;
         line.appendChild(address);
         line.appendChild(copy);
+        line.appendChild(renew);
         r.add(line);
         item.appendChild(r);
+        var under = S.h("div", "st-pick");
+        var note = S.h("div", "st-pick-note");
+        note.setAttribute("aria-live", "polite");
+        under.appendChild(note);
+        item.appendChild(under);
         c.appendChild(item);
-        fetch("/api/access-code", { credentials: "same-origin", cache: "no-store" }).then(function (a) {
-            if (!a.ok) throw new Error(String(a.status));
-            return a.json();
-        }).then(function (a) {
-            if (!str(a.address)) throw new Error("no address");
-            address.textContent = a.address;
-            copy.disabled = false;
-        }).then(null, function () { c.remove(); });
+        function read(isNew) {
+            fetch("/api/access-code", { credentials: "same-origin", cache: "no-store" }).then(function (a) {
+                if (!a.ok) throw new Error(String(a.status));
+                return a.json();
+            }).then(function (a) {
+                if (!str(a.address)) throw new Error("no address");
+                address.textContent = a.address;
+                note.textContent = str(a.hint);
+                copy.disabled = renew.disabled = false;
+                if (isNew) S.say(a.address);
+            }).then(null, function () { c.remove(); });
+        }
+        function ask() {
+            fetch("/api/access-code", {
+                method: "POST", headers: { "X-PadForge-Page": S.ownName }, credentials: "same-origin", cache: "no-store"
+            }).then(function (a) {
+                if (a.status !== 500) { read(true); return; }
+                a.text().then(function (why) {
+                    note.textContent = S.format(W.Status_ErrorSavingSettings_Format, why);
+                    renew.disabled = false;
+                });
+            }, function () { setTimeout(ask, 2000); });
+        }
+        renew.addEventListener("click", function () { renew.disabled = true; ask(); });
+        read(false);
         return c;
     }
 
@@ -1123,11 +1159,8 @@
     // (SettingsViewModel.cs 1219-1230 and 1247-1257). Under them the
     // progress bar, 4 tall, 20 in at each side and 12 over the item's foot,
     // shows while an update downloads.
-    // Release Notes (588-590) is left out. It shows while an update waits
-    // (590) and opens that update's page, and only one in PadForge's
-    // repository (UpdateController.cs 677-691). An update from the box's
-    // feed is none of PadForge's releases, so the button would
-    // open nothing. About's Release Notes is drawn (pages/about.js).
+    // Release Notes stands between the two while an update waits, and opens
+    // that update's page in a new tab.
     function updateStatusItem(m) {
         var vm = m.vm, Kit = m.kit;
         var item = settingItem();
@@ -1155,7 +1188,11 @@
         var install = S.h("button", "ui-button ember-primary st-update-install", W.Settings_InstallAndRestart);
         install.type = "button";
         Kit.commandButton(m.src, install, vm, "InstallUpdateCommand");
+        var notes = S.h("button", "ui-button", W.Settings_ReleaseNotes);
+        notes.type = "button";
+        Kit.commandButton(m.src, notes, vm, "OpenReleaseNotesCommand");
         buttons.appendChild(check);
+        buttons.appendChild(notes);
         buttons.appendChild(install);
         r.add(line, buttons);
         item.appendChild(r);
@@ -1185,6 +1222,7 @@
             status.hidden = text === "";
             status.classList.toggle("st-update-ember", available);
             install.hidden = !available;
+            notes.hidden = !available;
             var busy = vm.IsUpdateBusy === true;
             check.setEnabled(!busy);
             install.setEnabled(!busy);

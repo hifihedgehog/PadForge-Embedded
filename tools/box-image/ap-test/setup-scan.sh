@@ -6,6 +6,8 @@
 # whenever that count changes.
 L=$D/setup-scan.log
 START=$1; NAME=$2; FOR=$3
+U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
+echo "$U" > $D/home-uuid; sync
 last=""
 while [ "$(date +%s)" -lt "$START" ]; do sleep 1; done
 while [ "$(date +%s)" -lt $((START + FOR)) ]; do

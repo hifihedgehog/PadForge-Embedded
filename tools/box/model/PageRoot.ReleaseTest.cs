@@ -42,7 +42,12 @@ public sealed partial class PageRoot
     internal void LastPageClosed()
     {
         foreach (var pad in Pads) pad.ReleaseTestDialog?.Cancel();
+        // No page shows the pads of the Touch Controller either.
+        NoTouchController();
         // A Bluetooth search runs only while a page shows the pairing part.
         _bluetooth?.Search(false);
+        // The first page that opens has them looked at again
+        // (PageRoot.RemotePlay.cs).
+        _playLooks?.Stop();
     }
 }

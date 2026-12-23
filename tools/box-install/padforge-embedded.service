@@ -9,10 +9,12 @@ Description=PadForge Embedded
 # controllers' event and hidraw nodes, and the box's own group opens
 # /dev/raw-gadget and /dev/uinput (70-padforge-embedded.rules). The audio
 # group opens the sound cards' nodes under /dev/snd, which udev gives that
-# group, for the sounds PadForge plays (model/shims/BoundaryAudio.cs).
+# group, for the sounds PadForge plays (model/shims/BoundaryAudio.cs). The
+# video group opens the display hardware under /dev/dri and the H.264 decoder,
+# /dev/video10 on a Raspberry Pi 4 (libboxscreen).
 User=_padforge
 Group=_padforge
-SupplementaryGroups=input audio dialout
+SupplementaryGroups=input audio dialout video
 Environment=SDL_VIDEO_DRIVER=dummy
 # The rows SDL reads before it lists the controllers, a Bliss-Box port's
 # among them (gamecontrollerdb-box.txt, which install.sh puts there).
@@ -34,6 +36,13 @@ Environment=SDL_HIDAPI_LIBUSB_WHITELIST=0
 # to 114 MB after 36 minutes of controllers made and deleted, and to 34 MB
 # with two arenas for all threads, at the same processor time.
 Environment=MALLOC_ARENA_MAX=2
+# .NET sweeps up its youngest objects each time they have filled an area cut to
+# the processor's cache, half a megabyte on a Raspberry Pi 4, and every thread
+# stands still meanwhile (gc.cpp, get_gen0_min_size, at .NET 10.0.16). On a
+# Raspberry Pi 400 at rest that came five times in ten seconds, for 2 to 3 ms
+# each. With 32 MB it comes about once in twenty seconds. The number is
+# hexadecimal.
+Environment=DOTNET_GCgen0size=0x2000000
 # PadForge keeps its settings and other files beside its program
 # (App.xaml.cs 531, SettingsService.cs 251), so the box's program lives in
 # its user's home, which the user owns.
@@ -43,6 +52,12 @@ WorkingDirectory=/var/lib/padforge-embedded
 # voice macros into the temp folder, 68 MB of it, and the temp folder here is
 # memory (model/BoxCore.cs, VoiceModelFolder).
 CacheDirectory=padforge-embedded
+# From the boot on, the USB port tells the computer that a device is there,
+# and Windows would list an unknown device some 20 seconds later. This
+# quiets the port until the box presents a controller (usbip-gadget.c,
+# rest). It stands first, before anything that waits, and runs as root,
+# since udev may not have opened /dev/raw-gadget to the box's group yet.
+ExecStartPre=+-/usr/lib/padforge-embedded/gadget-run --rest
 # Started this early, the box could reach SDL while udev still has the
 # boot's device events queued, before 70-padforge-embedded.rules has opened
 # a pad's hidraw node to the input group. SDL could then read the pad

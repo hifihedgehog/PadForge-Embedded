@@ -35,8 +35,8 @@
 //   opacity, rectangle or ellipse clips, text in a solid color (BoxText.cs
 //   says how text compares), an opacity mask that is a solid color or a
 //   linear gradient in the drawing's own units, and a drop shadow with no
-//   depth. Other geometry, gradient fills, other masks and other effects
-//   are not drawn.
+//   depth. A geometry is drawn in solid colors too (BoxGeometry.cs).
+//   Gradient fills, other masks and other effects are not drawn.
 // - Premultiplying and unpremultiplying round as WIC does, measured on
 //   Windows over every value at every alpha.
 using System;
@@ -100,7 +100,7 @@ namespace BoxModel
         /// other kind gives no picture. WPF has no such bound.</summary>
         internal const long PixelBudget = 64L << 20;
 
-        internal enum Kind { Png, Jpeg, Bmp, Gif, Webp }
+        internal enum Kind { Png, Jpeg, Bmp, Gif, Webp, Ico, Tiff }
 
         /// <summary>One frame of a file: where it stands on the file's
         /// canvas, and for a GIF its delay in hundredths of a second and its
@@ -125,12 +125,20 @@ namespace BoxModel
         }
 
         /// <summary>The file in <paramref name="bytes"/> by its header, or
-        /// null when Skia opens no picture of a kind WPF decodes from
-        /// them.</summary>
+        /// null when it holds no picture of a kind WPF decodes. An icon or a
+        /// TIFF with several pictures gives its largest alone, the one
+        /// PadForge takes from them (CrosshairPictures.Load).</summary>
         internal static Picture Read(byte[] bytes)
         {
             if (bytes == null || bytes.Length == 0 || !Ready) return null;
             var copy = (byte[])bytes.Clone();
+            if (BoxTiff.Is(copy))
+            {
+                var (wide, high) = BoxTiff.SizeOf(copy);
+                return wide <= 0 ? null
+                    : new Picture { Kind = Kind.Tiff, Width = wide, Height = high, Frames = new[] { new FrameRecord(0, 0, wide, high, 0, 0) }, Bytes = copy };
+            }
+            if (BoxIcons.Is(copy)) copy = BoxIcons.Best(copy);
             using var data = SKData.CreateCopy(copy);
             using var codec = SKCodec.Create(data);
             if (codec == null) return null;
@@ -142,6 +150,7 @@ namespace BoxModel
                 case SKEncodedImageFormat.Bmp: kind = Kind.Bmp; break;
                 case SKEncodedImageFormat.Gif: kind = Kind.Gif; break;
                 case SKEncodedImageFormat.Webp: kind = Kind.Webp; break;
+                case SKEncodedImageFormat.Ico: kind = Kind.Ico; break;
                 default: return null;
             }
             var info = codec.Info;
@@ -238,6 +247,11 @@ namespace BoxModel
         /// gray picture's (BitmapImage.cs 513-523).</summary>
         static byte[] DecodeWhole(Picture picture, out int width, out int height, int atLeastWidth, int atLeastHeight)
         {
+            if (picture.Kind == Kind.Tiff)
+            {
+                (width, height) = (picture.Width, picture.Height);
+                return BoxTiff.Decode(picture.Bytes);
+            }
             using var data = SKData.CreateCopy(picture.Bytes);
             using var codec = SKCodec.Create(data) ?? throw new FileFormatException("The picture no longer decodes.");
             var size = new SKSizeI(picture.Width, picture.Height);
@@ -269,6 +283,7 @@ namespace BoxModel
             try { result = codec.GetPixels(info, handle.AddrOfPinnedObject(), info.RowBytes, new SKCodecOptions(SKZeroInitialized.Yes)); }
             finally { handle.Free(); }
             Settle(result, picture.Kind, pixels);
+            if (picture.Kind == Kind.Ico) BoxIcons.ByMask(picture.Bytes, pixels, width, height);
             return pixels;
         }
 
@@ -318,11 +333,12 @@ namespace BoxModel
         /// with files cut short and files with a byte changed: a PNG, a GIF
         /// or a JPEG keeps what decoded, with the rest clear in the first
         /// two and mid-gray in a JPEG. A BMP or a WebP that breaks off gives
-        /// no picture, and the caller gets FileFormatException.</summary>
+        /// no picture, and the caller gets FileFormatException. An icon, whose
+        /// pictures are BMPs and PNGs, was not measured and gives none.</summary>
         static void Settle(SKCodecResult result, Kind kind, byte[] pixels)
         {
             if (result == SKCodecResult.Success) return;
-            if (result is not (SKCodecResult.IncompleteInput or SKCodecResult.ErrorInInput) || kind is Kind.Bmp or Kind.Webp)
+            if (result is not (SKCodecResult.IncompleteInput or SKCodecResult.ErrorInInput) || kind is Kind.Bmp or Kind.Webp or Kind.Ico)
                 throw new FileFormatException("The picture does not decode: " + result + ".");
             if (kind != Kind.Jpeg) return;
             for (int i = 0; i < pixels.Length; i += 4)
@@ -606,6 +622,13 @@ namespace BoxModel
             internal Rect Rect;
         }
 
+        internal sealed class GeometryStep : Step
+        {
+            internal Brush Fill;
+            internal Pen Pen;
+            internal Geometry Shape;
+        }
+
         internal sealed class PushStep : Step
         {
             internal Transform Transform;
@@ -653,12 +676,12 @@ namespace BoxModel
         }
 
         /// <summary>One visual and its children. RenderOptions' scaling and
-        /// edge modes and TextOptions' rendering mode change nothing here:
-        /// WPF acts on them for a UIElement, a FrameworkElement or a
-        /// DrawingGroup alone (UIElement.cs 73-88, FrameworkElement.cs 2398,
-        /// DrawingGroup.cs 862-875), so on Windows PadForge's settings on a
-        /// DrawingVisual leave pictures scaled linearly and edges and text
-        /// smooth.</summary>
+        /// edge modes count for an element alone (Hints), and TextOptions'
+        /// rendering mode for none: WPF acts on them for a UIElement, a
+        /// FrameworkElement or a DrawingGroup (UIElement.cs 73-88,
+        /// FrameworkElement.cs 2398, DrawingGroup.cs 862-875), so on Windows
+        /// PadForge's settings on a DrawingVisual leave pictures scaled
+        /// linearly and edges and text smooth.</summary>
         static void Draw(SKCanvas canvas, Visual visual, Dictionary<ImageSource, SKImage> images, int depth)
         {
             if (visual == null || depth > 64) return;
@@ -677,10 +700,32 @@ namespace BoxModel
             finally { canvas.RestoreToCount(saved); }
         }
 
-        /// <summary>A visual's own drawing, then its children.</summary>
+        /// <summary>How an element asks for its drawing: its edges on whole
+        /// pixels in place of smooth ones, and how its pictures are
+        /// scaled.</summary>
+        readonly record struct Hints(bool Aliased, BitmapScalingMode Scaling)
+        {
+            internal static Hints Of(UIElement element) => new(
+                element.GetValue(RenderOptions.EdgeModeProperty) is EdgeMode.Aliased,
+                element.GetValue(RenderOptions.BitmapScalingModeProperty) is BitmapScalingMode mode ? mode : BitmapScalingMode.Unspecified);
+
+            /// <summary>WPF's high quality averages all the pixels that fall
+            /// into one, and Skia's mipmaps come close to that. The usual mode
+            /// looks at the four nearest.</summary>
+            internal SKSamplingOptions Sampling => Scaling switch
+            {
+                BitmapScalingMode.NearestNeighbor => new(SKFilterMode.Nearest, SKMipmapMode.None),
+                BitmapScalingMode.HighQuality => new(SKFilterMode.Linear, SKMipmapMode.Linear),
+                _ => new(SKFilterMode.Linear, SKMipmapMode.None),
+            };
+        }
+
+        /// <summary>A visual's own drawing, then its children. An element's
+        /// drawing is what its OnRender makes at its size.</summary>
         static void Content(SKCanvas canvas, Visual visual, Dictionary<ImageSource, SKImage> images, int depth)
         {
             if (visual is DrawingVisual drawing) Play(canvas, drawing.Steps, images);
+            else if (visual is UIElement element) Play(canvas, element.Rendered(), images, Hints.Of(element));
             if (visual is ContainerVisual container)
                 foreach (var child in container.Children) Draw(canvas, child, images, depth + 1);
         }
@@ -795,7 +840,7 @@ namespace BoxModel
             return shares;
         }
 
-        static void Play(SKCanvas canvas, List<Step> steps, Dictionary<ImageSource, SKImage> images)
+        static void Play(SKCanvas canvas, List<Step> steps, Dictionary<ImageSource, SKImage> images, Hints hints = default)
         {
             if (steps == null) return;
             var pushed = new Stack<Pushed>();
@@ -804,7 +849,14 @@ namespace BoxModel
                 switch (step)
                 {
                     case ShapeStep shape:
-                        DrawShape(canvas, shape);
+                        DrawShape(canvas, shape, hints.Aliased);
+                        break;
+                    case GeometryStep geometry:
+                        DrawGeometry(canvas, geometry, hints.Aliased);
+                        break;
+                    case LineStep line when hints.Aliased:
+                        using (var linePath = BoxGeometry.PathOf(new LineGeometry(line.From, line.To)))
+                            Draw(canvas, linePath, null, line.Pen, true);
                         break;
                     case LineStep line:
                         using (var linePaint = Stroke(line.Pen))
@@ -815,9 +867,14 @@ namespace BoxModel
                     {
                         var r = image.Rect;
                         if (r.Width <= 0 || r.Height <= 0 || ImageOf(image.Image, images) is not SKImage picture) break;
-                        using var imagePaint = new SKPaint { IsAntialias = true };
+                        using var imagePaint = new SKPaint { IsAntialias = !hints.Aliased };
+                        int before = canvas.Save();
+                        // Skia rounds an edge that falls on a pixel's center to
+                        // the right, and WPF to the left (Paint).
+                        if (hints.Aliased) canvas.SetMatrix(canvas.TotalMatrix.PostConcat(SKMatrix.CreateTranslation(-1 / 32f, -1 / 32f)));
                         canvas.DrawImage(picture, SKRect.Create((float)r.X, (float)r.Y, (float)r.Width, (float)r.Height),
-                            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), imagePaint);
+                            hints.Sampling, imagePaint);
+                        canvas.RestoreToCount(before);
                         break;
                     }
                     case TextStep text:
@@ -929,8 +986,79 @@ namespace BoxModel
             return path;
         }
 
-        static void DrawShape(SKCanvas canvas, ShapeStep shape)
+        static void DrawGeometry(SKCanvas canvas, GeometryStep geometry, bool whole)
         {
+            using var path = BoxGeometry.PathOf(geometry.Shape);
+            Draw(canvas, path, geometry.Fill, geometry.Pen, whole);
+        }
+
+        static void Draw(SKCanvas canvas, SKPath path, Brush brush, Pen pen, bool whole)
+        {
+            if (brush is SolidColorBrush solid)
+            {
+                using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = ColorOf(solid) };
+                Paint(canvas, path, fill, whole);
+            }
+            using var stroke = Stroke(pen);
+            if (stroke != null) Paint(canvas, path, stroke, whole);
+        }
+
+        /// <summary>Paints a path, or the line a pen draws along it. In whole
+        /// pixels each is painted or not by WPF's rule: the pixel's center is
+        /// inside, and a center on a left or a top edge counts as inside.
+        /// Skia's own drawing in whole pixels takes the other side of that and
+        /// bends small circles, measured beside WPF on Windows. So Skia's
+        /// smooth drawing finds the pixels an edge crosses, and the path is
+        /// asked about the center of each. WPF rounds a path to a sixteenth of
+        /// a pixel first, so where a curve or a slope passes that close to a
+        /// center, the two can differ in that pixel.</summary>
+        static void Paint(SKCanvas canvas, SKPath path, SKPaint with, bool whole)
+        {
+            if (!whole)
+            {
+                canvas.DrawPath(path, with);
+                return;
+            }
+            using var area = with.Style == SKPaintStyle.Stroke ? with.GetFillPath(path, 100f) : new SKPath(path);
+            if (area == null) return;
+            area.Transform(canvas.TotalMatrix);
+            var box = SKRectI.Intersect(SKRectI.Ceiling(area.TightBounds, outwards: true), canvas.DeviceClipBounds);
+            if (box.Width <= 0 || box.Height <= 0) return;
+
+            using var mask = new SKBitmap(new SKImageInfo(box.Width, box.Height, SKColorType.Alpha8, SKAlphaType.Premul));
+            mask.Erase(SKColors.Transparent);
+            using (var on = new SKCanvas(mask))
+            using (var edge = new SKPaint { IsAntialias = true })
+            {
+                on.Translate(-box.Left, -box.Top);
+                on.DrawPath(area, edge);
+            }
+            const float center = 0.5f + 1 / 256f;
+            var pixels = mask.GetPixelSpan();
+            for (int y = 0; y < box.Height; y++)
+            {
+                var row = pixels.Slice(y * mask.RowBytes, box.Width);
+                for (int x = 0; x < row.Length; x++)
+                    if (row[x] is not (0 or 255)) row[x] = area.Contains(box.Left + x + center, box.Top + y + center) ? (byte)255 : (byte)0;
+            }
+            mask.NotifyPixelsChanged();
+
+            using var color = new SKPaint { Color = with.Color };
+            int saved = canvas.Save();
+            canvas.ResetMatrix();
+            canvas.DrawBitmap(mask, box.Left, box.Top, color);
+            canvas.RestoreToCount(saved);
+        }
+
+        static void DrawShape(SKCanvas canvas, ShapeStep shape, bool whole)
+        {
+            if (whole)
+            {
+                Geometry outline = shape.Ellipse ? new EllipseGeometry(shape.Rect) : new RectangleGeometry(shape.Rect, shape.RadiusX, shape.RadiusY);
+                using var path = BoxGeometry.PathOf(outline);
+                Draw(canvas, path, shape.Fill, shape.Pen, true);
+                return;
+            }
             var r = SKRect.Create((float)shape.Rect.X, (float)shape.Rect.Y, (float)shape.Rect.Width, (float)shape.Rect.Height);
             void Fill(SKPaint with)
             {
@@ -949,7 +1077,7 @@ namespace BoxModel
 
         /// <summary>A pen in a solid color as Skia's stroke, or null for a
         /// pen the box does not draw.</summary>
-        static SKPaint Stroke(Pen pen)
+        internal static SKPaint Stroke(Pen pen)
         {
             if (pen == null || pen.Thickness <= 0 || pen.Brush is not SolidColorBrush brush) return null;
             var paint = new SKPaint
@@ -960,7 +1088,9 @@ namespace BoxModel
                 StrokeWidth = (float)pen.Thickness,
                 StrokeCap = pen.StartLineCap switch { PenLineCap.Round => SKStrokeCap.Round, PenLineCap.Square => SKStrokeCap.Square, _ => SKStrokeCap.Butt },
                 StrokeJoin = pen.LineJoin switch { PenLineJoin.Round => SKStrokeJoin.Round, PenLineJoin.Bevel => SKStrokeJoin.Bevel, _ => SKStrokeJoin.Miter },
-                StrokeMiter = (float)Math.Max(1, pen.MiterLimit),
+                // A corner right at the limit keeps its point in WPF. A
+                // triangle's is at 2, which PadForge's outline pen has.
+                StrokeMiter = (float)Math.Max(1, pen.MiterLimit) * 1.001f,
             };
             if (pen.DashStyle?.Dashes is { Count: >= 2 } dashes)
             {
@@ -980,7 +1110,7 @@ namespace BoxModel
         static byte Alpha(double share, double opacity) =>
             (byte)Math.Round(Math.Clamp(share * (double.IsNaN(opacity) ? 1 : opacity), 0, 1) * 255);
 
-        static SKMatrix MatrixOf(Transform transform)
+        internal static SKMatrix MatrixOf(Transform transform)
         {
             switch (transform)
             {
@@ -998,7 +1128,7 @@ namespace BoxModel
 
         /// <summary>A picture's pixels as Skia's image, made once for each
         /// picture a render draws.</summary>
-        static SKImage ImageOf(ImageSource source, Dictionary<ImageSource, SKImage> images)
+        internal static SKImage ImageOf(ImageSource source, Dictionary<ImageSource, SKImage> images)
         {
             if (source is not BitmapSource bitmap) return null;
             if (images.TryGetValue(bitmap, out var known)) return known;

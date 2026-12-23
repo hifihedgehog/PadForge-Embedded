@@ -30,7 +30,7 @@ while [ "$(date +%s)" -lt "$START" ]; do sleep 1; done
 systemctl stop padforge-embedded-setup.service && say "installed helper stopped"
 systemd-run --unit=setup-stop-helper --collect --quiet -p RuntimeDirectory=padforge-embedded-setup \
   -p RuntimeDirectoryMode=0755 -p StateDirectory=padforge-embedded-setup \
-  /usr/bin/python3 -I /usr/lib/padforge-embedded/setup-helper --open-now --retry 600 --idle-limit 900 \
+  /usr/bin/python3 -I /usr/lib/padforge-embedded/setup-helper --open-now --retry 600 \
   && say "test helper started from the installed copy"
 U="$U" START="$START" python3 -I - <<'PY' >> $L 2>&1
 import http.client, importlib.machinery, importlib.util, json, os, secrets, subprocess, time

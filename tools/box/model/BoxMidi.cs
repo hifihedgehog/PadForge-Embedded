@@ -35,7 +35,7 @@ namespace BoxModel
         public void Stop(bool skipDispose) => _input.Stop();
 
         public IMidiVirtualEndpoint CreateVirtualEndpoint(string deviceName, string uniqueId, int padIndex)
-            => BoxMidiEndpoint.Open(deviceName, uniqueId);
+            => BoxMidiEndpoint.Open(deviceName, CableRoom.MidiKey(padIndex));
 
         public IMidiInputSession CreateInputSession(string name) => _input.CreateSession();
 
@@ -138,7 +138,7 @@ namespace BoxModel
             new Thread(() => AcceptLoop(listener)) { IsBackground = true, Name = "BoxMidiAccept" }.Start();
             // The bridge's argument is midi:PATH,NAME: the socket here, the
             // name in the bus ID's place (BoxGadget.StartLocked).
-            _gadget.Plug(_port, "midi:" + path, new BoxDeviceInfo("midi", null, "Midi", 0xBEEF, 0xF100, false,
+            HIDMaestro.PortDevice.PlugForBox(_port, _gadget, "midi:" + path, new BoxDeviceInfo("midi", null, "Midi", 0xBEEF, 0xF100, false,
                 name, Configuration));
         }
 

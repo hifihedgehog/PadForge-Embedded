@@ -1,0 +1,7 @@
+# The PadForge source that the program is compiled from: a commit, a second one
+# picked on top of it or nothing after PFPICK, and the tree they make. build.sh
+# makes that tree and payload.sh checks it. The commit is on PadForge's branch
+# v7-dev.
+PFCOMMIT=792f7e010593eab1f4045acb013cac7927e7bf97
+PFPICK=
+PFTREE=e3f1ed033e432fc9b04db02d1aac28618692cf40

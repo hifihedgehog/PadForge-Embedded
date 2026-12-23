@@ -6,7 +6,7 @@
 .page.pad-page { display: flex; flex-direction: column; overflow: hidden; }
 
 /* The header: 36 at the sides and 22 over it (2275). */
-.pad-head { flex: none; margin: 22px 36px 0; }
+.pad-head { flex: none; margin: 22px var(--PageSide) 0; }
 
 /* Line 1 (2276-2588): what the controller is, then its state pill and More,
    in columns of *, Auto and Auto (2277-2281). */
@@ -115,6 +115,10 @@
 .pad-offer-line { color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 1.33; overflow-wrap: anywhere; }
 .pad-offer .ui-button { padding: 0 14px; }
 .pad-offer-assign { margin-block: 0 0; margin-inline: 16px 4px; }
+/* The box's line on a controller its USB cable has no room for (pad.js), 12
+   under what stands over it, as the offer is. */
+.pad-cable-note { margin-top: 12px; }
+.pad-cable-note[hidden] { display: none; }
 
 /* Line 2 (2594-2610): "Driven by" in a box as tall as a line of pills, 12
    before the pills, which wrap beside it. The list spans the column once
@@ -290,5 +294,37 @@
    PadForge's sections (4986, 5051), 36 from both edges with the gutter
    taken off the right, the title in WPF-UI's Subtitle, 20 on 28 SemiBold
    (wpfui Resources/Typography.xaml 33-37). */
-.pad-section-frame { margin-block: 20px 24px; margin-inline: 36px calc(36px - var(--pad-gutter)); }
+.pad-section-frame { margin-block: 20px 24px; margin-inline: var(--PageSide) calc(var(--PageSide) - var(--pad-gutter)); }
 .pad-section-title { margin: 0; color: var(--TextFillColorPrimaryBrush); font: 600 20px/28px var(--DisplayFontFamily); }
+
+/* A narrow page (shell/shell.css): the tile and the title are smaller and
+   the title wraps, the Preset takes the line under them, and the devices
+   and the sections each stand on one line that scrolls sideways. Add Device
+   stands beside "Driven by", in reach with any number of devices. The page
+   scrolls as a whole, so that a section has the window's height once the
+   head has gone up, and the sections' line stays at the top. */
+@media (max-width: 640.98px) {
+    .page.pad-page { display: block; overflow-x: hidden; overflow-y: auto; }
+    .pad-head { display: contents; }
+    .pad-head > * { margin-inline: var(--PageSide); }
+    .pad-line { margin-top: 12px; }
+    .pad-section-host, .pad-section-host.self-scrolled { overflow: visible; scrollbar-gutter: auto; }
+    .pad-id { display: contents; }
+    .pad-type-tile { width: 36px; height: 36px; margin-inline-end: 10px; border-radius: 10px; }
+    .pad-title { font-size: 22px; line-height: 26px; white-space: normal; overflow-wrap: anywhere; }
+    .pad-power-halo { grid-row: 1; grid-column: 2; margin-inline-start: 8px; }
+    .ui-button.pad-more { grid-row: 1; grid-column: 3; margin-inline-start: 8px; }
+    .pad-preset { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px 0; margin-block: 8px 0; margin-inline: 0; }
+    .pad-preset-picker { flex: 0 1 auto; }
+    .pad-devices { grid-template-columns: minmax(0, 1fr) auto; margin-top: 4px; }
+    .pad-device-flow { display: contents; }
+    .pad-driven-label { height: 34px; }
+    .pad-devices .ui-button.quiet.pad-add-device { grid-area: 1 / 2; margin-block: 0; margin-inline: 0; }
+    .pad-device-list { grid-area: 2 / 1 / auto / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .pad-device { flex: none; }
+    .section-band { position: sticky; top: 0; z-index: 5; margin: 8px 0 0; padding-inline: var(--PageSide); background: var(--ApplicationBackgroundBrush); }
+    .section-strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .section-strip-button { flex: none; margin-inline-end: 20px; white-space: nowrap; }
+    .pad-offer { grid-template-columns: auto minmax(0, 1fr); padding-inline: 14px; }
+    .pad-offer-assign { grid-column: 2; justify-self: start; margin: 10px 0 0; }
+}

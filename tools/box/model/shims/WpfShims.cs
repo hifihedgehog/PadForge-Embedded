@@ -1257,6 +1257,13 @@ namespace System.Windows
         /// the page's, and the box says it held.</summary>
         public bool CaptureMouse() => true;
         public void ReleaseMouseCapture() { }
+        public bool IsMouseCaptured => false;
+
+        /// <summary>WPF's touches (UIElement.cs 3843-3887). The box sends a
+        /// finger to a window of its own display (TouchSurface.cs).</summary>
+        protected virtual void OnTouchDown(Input.TouchEventArgs e) { }
+        protected virtual void OnTouchMove(Input.TouchEventArgs e) { }
+        protected virtual void OnTouchUp(Input.TouchEventArgs e) { }
 
         public bool CaptureTouch(Input.TouchDevice touchDevice)
         {
@@ -1271,6 +1278,19 @@ namespace System.Windows
         }
 
         protected virtual void OnRender(Media.DrawingContext drawingContext) { }
+
+        /// <summary>What OnRender draws at the element's size, for a picture
+        /// that is made of the element (BoxModel.BoxPictures). WPF keeps the
+        /// drawing of the last layout. The box lays nothing out, so it asks
+        /// each time.</summary>
+        internal List<BoxModel.BoxPictures.Step> Rendered()
+        {
+            var to = new Media.RecordingContext();
+            OnRender(to);
+            to.Close();
+            return to.Steps;
+        }
+
         protected virtual Size MeasureCore(Size availableSize) => default;
         protected virtual void ArrangeCore(Rect finalRect) { }
         protected virtual Automation.Peers.AutomationPeer OnCreateAutomationPeer() => null;
@@ -1515,6 +1535,10 @@ namespace System.Windows.Media
         public static DependencyObject GetParent(DependencyObject reference) => (reference as FrameworkElement)?.Parent;
         public static int GetChildrenCount(DependencyObject reference) => 0;
         public static DependencyObject GetChild(DependencyObject reference, int childIndex) => throw new ArgumentOutOfRangeException(nameof(childIndex));
+
+        /// <summary>The scale of the display a visual is on. The box's own
+        /// display has one unit to a pixel.</summary>
+        public static DpiScale GetDpi(Visual visual) => new(1, 1);
     }
 
     /// <summary>WPF's Color: four bytes and the sRGB arithmetic.</summary>
@@ -1841,9 +1865,8 @@ namespace System.Windows.Media
         public void SetFontWeight(FontWeight weight) { _weight = weight; Invalidate(); }
         public void SetForegroundBrush(Brush brush) { Foreground = brush; Invalidate(); }
 
-        /// <summary>The text's outline. The box makes no glyph outline, so
-        /// the outline is empty.</summary>
-        public Geometry BuildGeometry(Point origin) => new PathGeometry();
+        /// <summary>The text's outline (BoxTextOutline.cs).</summary>
+        public Geometry BuildGeometry(Point origin) => BoxModel.BoxText.OutlineOf(Layout, origin);
     }
 
     [BoxModel.WpfShim]
@@ -1892,8 +1915,7 @@ namespace System.Windows.Media
     }
 
     /// <summary>A drawing surface that records what is drawn on it, for
-    /// RenderTargetBitmap to draw (BoxModel.BoxPictures). Geometry and
-    /// text are not recorded, since the box does not draw them.</summary>
+    /// RenderTargetBitmap to draw (BoxModel.BoxPictures).</summary>
     [BoxModel.WpfShim]
     public abstract class DrawingContext : IDisposable
     {
@@ -1914,7 +1936,10 @@ namespace System.Windows.Media
                 Ellipse = true, Fill = brush, Pen = pen, Rect = new Rect(center.X - radiusX, center.Y - radiusY, radiusX * 2, radiusY * 2),
             });
         public void DrawLine(Pen pen, Point point0, Point point1) => Add(new BoxModel.BoxPictures.LineStep { Pen = pen, From = point0, To = point1 });
-        public void DrawGeometry(Brush brush, Pen pen, Geometry geometry) { }
+        public void DrawGeometry(Brush brush, Pen pen, Geometry geometry)
+        {
+            if (geometry != null) Add(new BoxModel.BoxPictures.GeometryStep { Fill = brush, Pen = pen, Shape = geometry });
+        }
         public void DrawImage(ImageSource imageSource, Rect rectangle) => Add(new BoxModel.BoxPictures.ImageStep { Image = imageSource, Rect = rectangle });
         public void DrawText(FormattedText formattedText, Point origin)
         {
@@ -1985,11 +2010,9 @@ namespace System.Windows.Media
         public static Geometry Parse(string source) => new PathGeometry { Data = source };
         public static Geometry Empty => new PathGeometry();
         public Transform Transform { get; set; }
-        public virtual Rect Bounds => Rect.Empty;
-        // The box outlines no geometry: drawn bounds are the plain bounds,
-        // and a widened outline is empty.
-        public Rect GetRenderBounds(Pen pen) => Bounds;
-        public PathGeometry GetWidenedPathGeometry(Pen pen) => new PathGeometry();
+        public virtual Rect Bounds => BoxModel.BoxGeometry.BoundsOf(this);
+        public Rect GetRenderBounds(Pen pen) => BoxModel.BoxGeometry.RenderBoundsOf(this, pen);
+        public PathGeometry GetWidenedPathGeometry(Pen pen) => BoxModel.BoxGeometry.WidenedOf(this, pen);
     }
 
     [BoxModel.WpfShim]

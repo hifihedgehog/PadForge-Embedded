@@ -2,8 +2,8 @@
 # from a copy that starts with common.sh, with the start time in seconds
 # since 1970 and the setup network's name. It joins the open setup network
 # 25 seconds after the start, checks the name answers, the redirect on
-# port 80, the page's setup routes and the routes that keep the access
-# code, then leaves and rejoins home.
+# port 80, the page's setup routes, the routes that keep the access code
+# and that other ports refuse, then leaves and rejoins home.
 L=$D/setup-client.log
 START=$1; NAME=$2
 U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
@@ -71,6 +71,20 @@ for path in ("/", "/index.html", "/ws", "/transfer/", "/setup", "/setup/state", 
         say("page %s answers %d%s" % (path, st, note))
     except Exception as e:
         say("page %s failed: %s" % (path, type(e).__name__))
+# A board runs an SSH server on every address, so a refusal on port 22 is the
+# packet filter's (filter_text in setup_helper.py). The others refuse as well
+# while Extras has them off, so they say something only when it has them on.
+for port, what in ((22, "SSH"), (8080, "the Web Controller"), (8081, "its plain address"), (27500, "Remote Link")):
+    with socket.socket() as s:
+        s.settimeout(3)
+        try:
+            s.connect(("10.42.0.1", port))
+            said = "ANSWERS"
+        except ConnectionRefusedError:
+            said = "refuses"
+        except OSError as e:
+            said = "says nothing: " + type(e).__name__
+    say("port %d, %s, %s" % (port, what, said))
 PY
 sync $L
 sleep 3

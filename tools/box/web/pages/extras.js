@@ -37,8 +37,10 @@
         Extras_OnCount_Format: "{0} of {1} on",                    // 440
         Extras_Group_Play: "More Ways to Play",                      // 441
         Extras_Group_Send: "Send It Elsewhere",                      // 442
+        Extras_Group_Screen: "On Screen",                            // 443
         Extras_Group_Programs: "With Other Programs",                // 444
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
+        Extras_RemotePlay_Title: "Remote Play",
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
         Extras_Tile_GameTelemetry: "Map speed, pedals and gears from driving games.", // 447
         Extras_Tile_TwitchChat: "Let viewers press buttons by typing in chat.", // 448
@@ -288,6 +290,7 @@
         Telemetry_Formats_ColMax: "Max",                             // 6320
         Telemetry_Formats_AddField: "Add Field",                     // 6321
         Telemetry_Formats_RemoveField: "Remove Field",               // 6322
+        KeyboardScreen_Zoom_Label: "Zoom",                           // 6451
     });
 
     var mounted = null, shownKey = null;
@@ -307,26 +310,36 @@
     // PadForge names each sender by the process that owns its port on that PC
     // (GameModServer.cs 1-25), so no mod reaches the box.
     //
-    // The Crosshair (502-507 and 2531-2880) and the Magnifier (508-514 and
-    // 2882-3107) are left out: the Crosshair sits over the game on the PC's
-    // display, and the Magnifier zooms what the PC's display shows.
-    //
-    // Automation (520-526 and 3109-3571) and Plugins (527-533 and 3572-3962)
-    // each have their page in a file of its own (pages/extras-automation.js
-    // and pages/extras-plugins.js). Automation shows only where the box
+    // Automation (520-526 and 3109-3571), Plugins (527-533 and 3572-3962)
+    // and the Magnifier (508-514 and 2882-3107) each have their page in a
+    // file of its own (pages/extras-automation.js, pages/extras-plugins.js
+    // and pages/extras-magnifier.js). Automation shows only where the box
     // offers outside programs (S.outsidePrograms).
     //
-    // The On Screen group (473-515) is left out whole. The Overlays
-    // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
-    // 2009-2088), the Touch Controller (489-495 and 2092-2423) and the
-    // Screen Overlay (496-501 and 2424-2530) draw over the game on the PC's
-    // screen, and the box runs no game. The Crosshair and the Magnifier
-    // above are the group's other two.
+    // The On Screen group (473-515) shows on the box's own display, over a
+    // PC's picture. The page of the Overlays (476-481 and 1771-2007) is in
+    // pages/extras-overlays.js, those of the Touchpad Overlay (482-488 and
+    // 2009-2088) and the Touch Controller (489-495 and 2092-2423) are in
+    // pages/extras-touch.js, and those of the Screen Overlay and the
+    // Crosshair are in pages/extras-onscreen.js.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
             line: W.Extras_Tile_WebController, switchLabel: W.Dashboard_EnableWeb, action: W.Home_ShowQr,
             on: "EnableWebController", status: "WebControllerStatus", page: webControllerPage
+        },
+        // PadForge's Remote Play shows the PC it runs on, and the box is on the
+        // other side: it shows such a PC. So this one is an object of the box's
+        // own (model/PageRoot.RemotePlay.cs). There is nothing to turn on, so
+        // it has no switch and counts neither as on nor as off.
+        // PhoneDesktop24 stands in for MDL2's EA6C. pages/extras-remoteplay.js
+        // draws the page.
+        {
+            key: "RemotePlay", group: "Play", symbol: "PhoneDesktop24", title: W.Extras_RemotePlay_Title,
+            of: remotePlay, on: "IsReady", status: "StatusText",
+            get line() { var o = remotePlay(); return o && o.Words ? str(o.Words.Tile) : ""; },
+            offered: function () { return !!remotePlay(); },
+            page: function (m, x) { return S.remotePlayPage(m, x); }
         },
         // Person24 stands in for MDL2's E77B, Contact, as for the head
         // tracker's device kind (controls/controls.js, E77B). The switch's
@@ -379,9 +392,17 @@
     // (home.js, extrasOf). extras-plugins.js joins the catalog as it loads.
     S.extrasCatalog = EXTRAS;
     S.extrasOffered = function () { return EXTRAS.filter(function (x) { return !x.offered || x.offered(); }); };
+    function remotePlay() {
+        var md = model(), r = md && md.root(), o = r && r.RemotePlay;
+        return o && o.$id !== undefined ? o : null;
+    }
+    // What an extra binds: the Dashboard, or the object that x.of gives, whose
+    // extra has no switch.
+    function boundTo(m, x) { return x.of ? x.of() : m.vm; }
     var GROUPS = [
         { key: "Play", words: W.Extras_Group_Play },
         { key: "Send", words: W.Extras_Group_Send },
+        { key: "Screen", words: W.Extras_Group_Screen },
         { key: "Programs", words: W.Extras_Group_Programs }
     ];
 
@@ -510,12 +531,11 @@
         // splits it (SettingsViewModel.cs 2363-2371). The number and the
         // total are the catalog's, in place of PadForge's fifteen, as Home
         // counts (home.js, extrasOf), since the box leaves some out. A left
-        // out extra whose switch is on, as the Overlays' is by default,
-        // counts on neither page.
-        var offered = S.extrasOffered();
+        // out extra whose switch is on counts on neither page.
+        var offered = S.extrasOffered(), switched = offered.filter(function (x) { return !x.of; });
         function counted() {
-            var on = String(offered.filter(function (x) { return m.vm[x.on] === true; }).length);
-            var total = String(offered.length), f = W.Extras_OnCount_Format, at = f.indexOf("{0}");
+            var on = String(switched.filter(function (x) { return m.vm[x.on] === true; }).length);
+            var total = String(switched.length), f = W.Extras_OnCount_Format, at = f.indexOf("{0}");
             function place(t) { return t.split("{1}").join(total); }
             count.textContent = "";
             count.appendChild(document.createTextNode(place(at < 0 ? f : f.substring(0, at))));
@@ -523,7 +543,7 @@
             count.appendChild(document.createTextNode(place(at < 0 ? "" : f.substring(at + 3))));
             count.setAttribute("aria-label", place(f.split("{0}").join(on)));
         }
-        m.src.watch(m.vm, offered.map(function (x) { return x.on; }), counted);
+        m.src.watch(m.vm, switched.map(function (x) { return x.on; }), counted);
         counted();
         GROUPS.forEach(function (g) {
             var extras = offered.filter(function (x) { return x.group === g.key; });
@@ -542,9 +562,10 @@
     // reports none). The face is one button under the rest that opens the
     // extra's page. Show QR stands at the foot's end while the tile is lit,
     // and opens the page too. A tile is lit while its extra is on and the
-    // engine runs (Heat.IsLive, IsEngineOn, 396).
+    // engine runs (Heat.IsLive, IsEngineOn, 396). One without a switch always
+    // shows its status.
     function tile(m, x) {
-        var vm = m.vm, kit = m.kit;
+        var vm = m.vm, kit = m.kit, of = boundTo(m, x);
         var t = S.h("div", "card-border ex-tile");
         t.setAttribute("data-key", x.key);
         var face = S.h("button", "ex-open");
@@ -558,7 +579,7 @@
         square.appendChild(glyph(x.symbol, 19));
         parts.appendChild(square);
         parts.appendChild(S.h("div", "ex-tile-title", x.title));
-        parts.appendChild(kit.switchCheck(m.src, vm, x.on, x.switchLabel));
+        if (!x.of) parts.appendChild(kit.switchCheck(m.src, vm, x.on, x.switchLabel));
         parts.appendChild(S.h("div", "ex-tile-line", x.line));
         var foot = S.h("div", "ex-foot");
         var dot = S.h("span", "ex-dot");
@@ -578,12 +599,12 @@
         parts.appendChild(foot);
         t.appendChild(parts);
         function update() {
-            var on = vm[x.on] === true, lit = on && vm.IsEngineOn === true;
-            var words = x.statusOf ? str(x.statusOf(vm)) : str(vm[x.status]);
+            var on = of[x.on] === true, lit = on && vm.IsEngineOn === true;
+            var words = x.statusOf ? str(x.statusOf(vm)) : str(of[x.status]);
             t.classList.toggle("on", on);
             t.classList.toggle("lit", lit);
             word.textContent = on ? W.Common_On : W.Common_Off;
-            var says = on && words !== "";
+            var says = (on || !!x.of) && words !== "";
             word.hidden = says;
             status.hidden = !says;
             status.textContent = words;
@@ -592,7 +613,8 @@
             else face.setAttribute("aria-description", x.line);
             if (action) action.hidden = !lit;
         }
-        m.src.watch(vm, [x.on, x.status, "IsEngineOn"], update);
+        m.src.watch(of, [x.on, x.status], update);
+        m.src.watch(vm, "IsEngineOn", update);
         if (x.statusWatch && x.statusWatch.obj(vm)) m.src.watch(x.statusWatch.obj(vm), x.statusWatch.prop, update);
         update();
         return t;
@@ -622,8 +644,10 @@
         var b = S.h("div", "ex-badge");
         b.setAttribute("aria-hidden", "true");
         b.appendChild(glyph(x.symbol, 18));
-        m.src.watch(m.vm, x.on, function () { b.classList.toggle("on", m.vm[x.on] === true); });
-        b.classList.toggle("on", m.vm[x.on] === true);
+        var of = boundTo(m, x);
+        function update() { b.classList.toggle("on", of[x.on] === true); }
+        m.src.watch(of, x.on, update);
+        update();
         return b;
     }
 
@@ -745,7 +769,7 @@
     // An extra's head, as 556-575 draw the Web Controller's: the badge, the
     // title and its line, with a tooltip where PadForge gives one, then the
     // switch with its state and its reset, ResetSettingCommand or the
-    // extra's own command.
+    // extra's own command, unless there is nothing to turn on (x.of).
     function pageHead(m, x, line, lineTip) {
         var vm = m.vm, kit = m.kit;
         var head = S.h("div", "ex-page-head");
@@ -758,6 +782,7 @@
         titles.appendChild(said);
         lead.appendChild(titles);
         head.appendChild(lead);
+        if (x.of) return head;
         var sw = S.h("div", "ex-page-switch");
         var on = kit.switchCheck(m.src, vm, x.on, x.switchLabel);
         // SwitchLook.ShowState (569 and 1382, ControllerIcons.xaml
@@ -2699,18 +2724,14 @@
     // .xaml.cs), which a keyboard screen's row opens through MainWindow's
     // ConfigureKeyboardScreen and a Screen Overlay's Choose through
     // ConfigureScreenOverlay, both by ConfigureScreen
-    // (MainWindow.KeyboardScreens.cs 63-76 and 100-110). The Screen
-    // Overlay is left out with the On Screen group (EXTRAS above), so on
-    // the box only a keyboard screen's row opens it. The box
+    // (MainWindow.KeyboardScreens.cs 63-76 and 100-110). The box
     // runs the dialog's own lines and holds it as the settings'
     // KeyboardScreenDialog until it closes (model/KeyboardScreens.cs). The
     // page draws the dialog from the members the box sends and sends each
-    // press as a call. BoxDialogWindow (pages/profiles.js) draws the
-    // window, 700 wide with no X (10).
-    //
-    // Not drawn: the overlay's own view in the preview's frame (60-61) and
-    // the zoom (108-116), which show for a Screen Overlay alone
-    // (KeyboardScreenDialog.xaml.cs 82-93 and 189).
+    // press as a call. An overlay's preview is its own view in PadForge
+    // (60-61). The box draws that view and sends it as a picture too.
+    // BoxDialogWindow (pages/profiles.js) draws the window, 700 wide with
+    // no X (10).
 
     // The dialog drawn now, or null.
     var ksShown = null;
@@ -2754,18 +2775,20 @@
     // with the screen as it will look in its middle. Show, the mode's
     // picker with its reset, then the hint 4 under it and 8 over what
     // follows. For Chosen Picture, Choose Picture with its reset, and with a
-    // picture the pan. For Profile Picture, the profile's Choose Picture,
-    // and Remove Profile Picture while the profile has one. The slot's row
-    // for an overlay's Lightbar. The foot holds Cancel and Save, the
-    // default, so Enter saves.
+    // picture an overlay's zoom and the pan. For Profile Picture, the
+    // profile's Choose Picture, and Remove Profile Picture while the profile
+    // has one. The slot's row for an overlay's Lightbar. The foot holds
+    // Cancel and Save, the default, so Enter saves.
     function openKs(d, before) {
         var Kit = window.BoxPadKit, Win = window.BoxDialogWindow;
         var v = ksShown = Win.view(d, before);
         v.cancel = function () { ksCall(v, "Cancel"); };
-        // Enter leaves the box being typed in focused, and Save reads both
-        // of the pan's boxes itself (SaveButton_Click, 286), so it sends
-        // them while their row shows.
-        v.enter = function () { ksCall(v, "SaveButton_Click", d.PanRowVisible === true ? panTexts() : undefined); };
+        // Enter leaves the box being typed in focused, and Save reads the
+        // zoom's box and the pan's itself (ReadBoxes), so it sends them while
+        // one of their rows shows. The box leaves out those that do not.
+        v.enter = function () {
+            ksCall(v, "SaveButton_Click", d.PanRowVisible === true || d.ZoomRowVisible === true ? boxTexts() : undefined);
+        };
         Win.frame(v, str(d.Title), { id: "ks-dlg", cls: "ks-dialog" });
         Win.subtitle(v, W.KeyboardScreen_Subtitle);
         var body = S.h("div", "ks-body");
@@ -2860,13 +2883,17 @@
         slotShown();
         v.src.watch(d, "LightbarSlotRowVisible", slotShown);
 
-        // Where the screen's window sits on a picture larger than the
+        // The zoom, which makes an overlay's picture larger than its window
+        // (108-116): a box as the pan's, its percent and the reset. Then
+        // where the screen's window sits on a picture larger than the
         // screen, in the picture's pixels (117-132): Pan, then X at the end
         // of the label's column and Y, each before a box 72 wide with its
-        // digits at the right, and the reset. Leaving a box sends both
-        // (PanBox_LostFocus, 260), and each shows what the box holds then.
+        // digits at the right, and the reset. Leaving a box sends them all
+        // (PanBox_LostFocus and ZoomBox_LostFocus), and each shows what the
+        // box holds then.
+        var zoomRow = Kit.settingRow({ minHeight: 44 });
         var panRow = Kit.settingRow({ minHeight: 44 });
-        function panBox(prop, label) {
+        function panBox(prop, label, left) {
             var input = Kit.keyboardRing(v.src, S.h("input", "text-box ks-number"));
             input.type = "text";
             input.spellcheck = false;
@@ -2874,15 +2901,22 @@
             input.setAttribute("aria-label", label);
             function shown() { if (document.activeElement !== input) input.value = str(d[prop]); }
             input.addEventListener("blur", function () {
-                ksCall(v, "PanBox_LostFocus", panTexts());
+                ksCall(v, left || "PanBox_LostFocus", boxTexts());
                 v.src.settle(d, prop, shown);
             });
             shown();
             v.src.watch(d, prop, shown);
             return input;
         }
+        var zoom = panBox("ZoomBoxText", W.KeyboardScreen_Zoom_Label, "ZoomBox_LostFocus");
         var panX = panBox("PanXBoxText", W.KeyboardScreen_PanX), panY = panBox("PanYBoxText", W.KeyboardScreen_PanY);
-        function panTexts() { return { x: panX.value, y: panY.value }; }
+        function boxTexts() { return { zoom: zoom.value, x: panX.value, y: panY.value }; }
+        zoomRow.add(S.h("div", "ks-label", W.KeyboardScreen_Zoom_Label), zoom, S.h("span", "ks-unit", "%"),
+            Kit.settingReset(v.src, d, "ResetZoom_Click", W.KeyboardScreen_Zoom_Label));
+        col.appendChild(zoomRow);
+        function zoomShown() { zoomRow.hidden = d.ZoomRowVisible !== true; }
+        zoomShown();
+        v.src.watch(d, "ZoomRowVisible", zoomShown);
         panRow.add(S.h("div", "ks-label ks-pan-label", W.KeyboardScreen_Pan_Label), S.h("span", "ks-pan-axis ks-pan-x", "X"), panX,
             S.h("span", "ks-pan-axis ks-pan-y", "Y"), panY,
             Kit.settingReset(v.src, d, "ResetPan_Click", W.KeyboardScreen_Pan_Label));
@@ -3294,10 +3328,14 @@
         return page;
     }
 
-    // The parts an extra's page shares, for the two pages drawn in files of
-    // their own (pages/extras-automation.js and pages/extras-plugins.js).
+    // The parts an extra's page shares, for the pages drawn in files of their
+    // own (pages/extras-automation.js, pages/extras-plugins.js,
+    // pages/extras-magnifier.js, pages/extras-remoteplay.js,
+    // pages/extras-onscreen.js, pages/extras-touch.js and
+    // pages/extras-overlays.js).
     S.extrasParts = {
-        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset
+        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset, open: open, badge: badge,
+        linkNote: linkNote, checkBox: checkBox
     };
 
     S.page("extras", {

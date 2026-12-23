@@ -32,7 +32,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;shims/*.cs" />
+    <Compile Include="*.cs;shims/*.cs;screen/*.cs" />
     <Compile Include="$(ModelExtractDir)/*.cs" Condition="'$(ModelExtractDir)' != ''" />
     <!-- PadForge's English strings, under the name Strings.Designer.cs line
          14 asks its ResourceManager for. Without them every string lookup
@@ -69,13 +69,14 @@
          which baseline.py writes beside the extracts and says what differs. -->
     <EmbeddedResource Include="$(ModelExtractDir)/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
     <!-- The web controller's pages, which WebControllerServer serves from
-         the assembly by path (WebControllerServer.cs 1013-1018), under the
+         the assembly by path (WebControllerServer.cs 1142-1147), under the
          names PadForge.App.csproj 261 gives them: PadForge.WebAssets and the
-         path with dots. -->
+         path with dots. Remote Play's page is among them. Its address
+         answers 404 unless the server is started with it (885). -->
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/*.*" LogicalName="PadForge.WebAssets.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/css/*.*" LogicalName="PadForge.WebAssets.css.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/js/*.*" LogicalName="PadForge.WebAssets.js.%(Filename)%(Extension)" WithCulture="false" />
-    <!-- The web controller's home mark (WebControllerServer.cs 70), a WPF
+    <!-- The web controller's home mark (WebControllerServer.cs 85), a WPF
          Resource in PadForge's project, which GetResourceStream reads on the
          box under this name (shims/WpfShims.cs). -->
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/PadForge-icon.png" LogicalName="PadForge.Resource.Resources/PadForge-icon.png" WithCulture="false" />
@@ -101,7 +102,7 @@
   <ItemGroup Condition="'$(PadForgeRoot)' != ''">
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/PadPage.xaml;$(PadForgeRoot)/PadForge.App/Views/SettingsPage.xaml;$(PadForgeRoot)/PadForge.App/Views/ExtrasPage.xaml;$(PadForgeRoot)/PadForge.App/Views/DevicesPage.xaml;$(PadForgeRoot)/PadForge.App/Views/ProfilesPage.xaml"
                       LogicalName="PadForge.SearchSources.%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/*Dialog.xaml;$(PadForgeRoot)/PadForge.App/Views/AutomationRequestCard.xaml;$(PadForgeRoot)/PadForge.App/Views/AddControllerView.xaml;$(PadForgeRoot)/PadForge.App/Views/SearchPanel.xaml;$(PadForgeRoot)/PadForge.App/Views/RecordingReviewView.xaml;$(PadForgeRoot)/PadForge.App/Views/HomePage.xaml;$(PadForgeRoot)/PadForge.App/Views/AboutPage.xaml;$(PadForgeRoot)/PadForge.App/MainWindow.xaml"
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/*Dialog.xaml;$(PadForgeRoot)/PadForge.App/Views/RequestCard.xaml;$(PadForgeRoot)/PadForge.App/Views/AddControllerView.xaml;$(PadForgeRoot)/PadForge.App/Views/SearchPanel.xaml;$(PadForgeRoot)/PadForge.App/Views/RecordingReviewView.xaml;$(PadForgeRoot)/PadForge.App/Views/HomePage.xaml;$(PadForgeRoot)/PadForge.App/Views/AboutPage.xaml;$(PadForgeRoot)/PadForge.App/MainWindow.xaml"
                       LogicalName="PadForge.CatalogSources.%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
   <!-- The script libraries Save a Library hands over and the pages of PadForge's
@@ -157,11 +158,16 @@
   <ItemGroup>
     <EmbeddedResource Include="words/*.json" LogicalName="BoxModel.Words.%(Filename).json" WithCulture="false" />
   </ItemGroup>
-  <!-- The fonts the box draws device screen text in (shims/BoxText.cs):
-       Selawik Bold from Microsoft's Selawik release 1.01, kept here as
-       released, and PadForge's own Aurebesh. -->
+  <!-- The page's icon outlines, for the box's own display
+       (screen/OverlayLayers.cs). -->
   <ItemGroup>
-    <None Include="fonts/selawkb.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../web/controls/symbols.js" LogicalName="BoxModel.symbols.js" WithCulture="false" />
+  </ItemGroup>
+  <!-- The fonts the box draws text in (shims/BoxText.cs): Selawik and
+       Selawik Bold from Microsoft's Selawik release 1.01 and Noto Emoji from
+       Google Fonts, kept here as released, and PadForge's own Aurebesh. -->
+  <ItemGroup>
+    <None Include="fonts/selawk.ttf;fonts/selawkb.ttf;fonts/NotoEmoji-Regular.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PadForgeRoot)/PadForge.App/Resources/Fonts/Aurebesh.ttf" Link="fonts/Aurebesh.ttf"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(PadForgeRoot)' != ''" />
   </ItemGroup>

@@ -12,14 +12,19 @@
 // Faces. Segoe UI is a Windows font the box cannot ship. Its family names
 // draw in Selawik, the open font Microsoft published as Segoe UI's
 // replacement (github.com/microsoft/Selawik, release 1.01, SIL Open Font
-// License 1.1), from fonts/selawkb.ttf at every weight. Selawik Bold's
+// License 1.1), from fonts/selawkb.ttf at every weight. A text that names
+// Selawik itself, as the box's own display does (screen/ScreenPainter.cs),
+// draws in fonts/selawk.ttf below semi-bold. Selawik Bold's
 // advance widths and Windows line metrics equal Segoe UI Bold's (checked
 // against Windows' segoeuib.ttf 5.72 for the digits, the colon, the space,
 // the period and the letters of PadForge, ABCWMmw), so a text PadForge fits
 // takes the size, the lines and the width it takes on Windows. The glyphs
 // differ in shape, Selawik has no kerning to match Segoe UI's, and it holds
 // Latin alone (352 glyphs), so other scripts draw in Debian's fonts, where
-// Windows falls back to its own (BoxTextFallback.cs). Aurebesh draws in
+// Windows falls back to its own (BoxTextFallback.cs). An emoji a user picked
+// as an icon (TextFaces.Emoji) draws in Noto Emoji, whose outlines take the
+// text's color as WPF's do, on Selawik's line, whose measures are Segoe UI
+// Emoji's (fonts/NotoEmoji-Regular.ttf, version 3.006). Aurebesh draws in
 // PadForge's own Aurebesh.ttf (fonts/Aurebesh.ttf). A character a face lacks
 // falls to the family's next face, as WPF falls through a family list, and
 // then to those fonts. Aurebesh has no bold face, so WPF simulates one: each
@@ -177,7 +182,7 @@ namespace BoxModel
 
         static readonly object Gate = new();
         static bool _loaded, _warned;
-        static Face _selawik, _aurebesh, _aurebeshBold;
+        static Face _selawik, _selawikRegular, _aurebesh, _aurebeshBold, _emoji;
 
         /// <summary>The fonts the box ships, beside the program.</summary>
         internal static string Folder => Path.Combine(AppContext.BaseDirectory, "fonts");
@@ -190,8 +195,10 @@ namespace BoxModel
                 _loaded = true;
                 if (!BoxPictures.Ready) return;
                 _selawik = Load("selawkb.ttf");
+                _selawikRegular = Load("selawk.ttf") ?? _selawik;
                 _aurebesh = Load("Aurebesh.ttf");
                 _aurebeshBold = _aurebesh?.Bold();
+                _emoji = Load("NotoEmoji-Regular.ttf");
                 if (_selawik == null && !_warned)
                 {
                     _warned = true;
@@ -238,8 +245,9 @@ namespace BoxModel
         }
 
         /// <summary>The faces a family list draws in, in its order: Segoe
-        /// UI's names in Selawik, "./#Aurebesh" in Aurebesh, and Selawik
-        /// where the list names no face the box has.</summary>
+        /// UI's names in Selawik Bold, "./#Aurebesh" in Aurebesh, Selawik in
+        /// its own two faces, and Selawik Bold where the list names no face
+        /// the box has.</summary>
         internal static List<Face> FacesOf(FontFamily family, FontWeight weight)
         {
             LoadAll();
@@ -254,7 +262,9 @@ namespace BoxModel
                 Face face = null;
                 if (name.Equals("Aurebesh", StringComparison.OrdinalIgnoreCase)) face = bold ? _aurebeshBold : _aurebesh;
                 else if (name.StartsWith("Segoe UI", StringComparison.OrdinalIgnoreCase)) face = _selawik;
+                else if (name.Equals("Selawik", StringComparison.OrdinalIgnoreCase)) face = bold ? _selawik : _selawikRegular;
                 if (face != null && !faces.Contains(face)) faces.Add(face);
+                if (name.Equals("Segoe UI Emoji", StringComparison.OrdinalIgnoreCase) && _emoji != null) faces.Add(_emoji);
             }
             if (faces.Count == 0) faces.Add(_selawik);
             return faces;

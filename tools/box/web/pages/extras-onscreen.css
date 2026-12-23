@@ -1,0 +1,260 @@
+/* The Extras page's Screen Overlay and Crosshair (PadForge's
+   Views/ExtrasPage.xaml, ScreenOverlayPage and CrosshairPage), drawn by
+   pages/extras-onscreen.js over the parts of pages/extras.css. */
+
+/* Add Overlay and Add Crosshair: a plus 8 before the words. */
+#page-extras .ui-button.ex-os-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+/* The cards, 4 under the head. */
+#page-extras .ex-os-cards {
+    margin-top: 4px;
+}
+/* A card's head: the status at 13 in the tertiary color 10 after the title,
+   and Remove and Reset All 12 apart at the end. */
+#page-extras .ex-os-titles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    min-width: 0;
+}
+#page-extras .ex-os-status {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .ex-os-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    margin-inline-start: 12px;
+}
+/* A row's note at the control column (ExtraRowNote): 272 in, 4 into the row
+   over it, 12 at its end and 10 under. */
+#page-extras .ex-os-note {
+    margin-block: -4px 10px;
+    margin-inline: 272px 12px;
+}
+/* The slider 240 wide at the most, and its number at 12. */
+#page-extras .ex-os-slider {
+    --MaxWidth: 240px;
+}
+#page-extras .ex-os-edit {
+    font-size: 12px;
+}
+/* X and Y, 6 before their boxes, the second 16 after the first box, and the
+   sign between a width and a height, 8 from both. */
+#page-extras .ex-os-letter {
+    flex: none;
+    margin-inline-end: 6px;
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-os-second {
+    margin-inline-start: 16px;
+}
+#page-extras .ex-os-times {
+    flex: none;
+    margin: 0 8px;
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-os-after {
+    flex: none;
+    margin-inline-start: 12px;
+}
+#page-extras .ex-os-shows {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+/* A picture's file name, 240 wide at the most and cut short. */
+#page-extras .ex-os-file {
+    min-width: 0;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* The preview's field, 176 by 112 with corners 6, 6 over it and under it. */
+#page-extras .ex-os-well {
+    box-sizing: border-box;
+    flex: none;
+    width: 176px;
+    height: 112px;
+    margin: 6px 0;
+    overflow: hidden;
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 6px;
+    background: var(--SteelFieldBrush);
+}
+#page-extras .ex-os-look {
+    display: block;
+    width: 174px;
+    height: 110px;
+}
+#page-extras .ex-os-look.ex-os-sharp {
+    image-rendering: pixelated;
+}
+/* A color: WPF-UI's ToggleButton with 5 around a chip 44 by 22, corners 3,
+   in a hairline of the disabled text's color. The button is the accent's
+   color while the picker is open. */
+#page-extras .ui-button.ex-os-swatch {
+    flex: none;
+    min-width: 0;
+    min-height: 0;
+    padding: 5px;
+    background: var(--ToggleButtonBackground);
+}
+#page-extras .ui-button.ex-os-swatch:hover:not(:disabled) {
+    background: var(--ToggleButtonBackgroundPointerOver);
+}
+#page-extras .ui-button.ex-os-swatch[aria-pressed="true"]:not(:disabled) {
+    border-color: transparent;
+    background: var(--AccentFillColorDefaultBrush);
+}
+#page-extras .ex-os-chip {
+    display: block;
+    box-sizing: border-box;
+    width: 44px;
+    height: 22px;
+    border: var(--Hairline) solid var(--TextFillColorDisabledBrush);
+    border-radius: 3px;
+}
+#page-extras .ex-os-swatch:disabled .ex-os-chip {
+    opacity: 0.45;
+}
+/* The color as RRGGBB, 84 wide and 12 after the button, in the look of the
+   page's other typed values (DzValueEdit), which the shared text box's look
+   would cover. */
+#page-extras .text-box.ex-os-hex {
+    width: 84px;
+    min-height: 0;
+    margin-block: 0;
+    margin-inline: 12px 0;
+    border-color: transparent;
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.33;
+}
+#page-extras .text-box.ex-os-hex:hover:not(:focus):not(:disabled) {
+    background: var(--SteelRaisedBrush);
+}
+#page-extras .text-box.ex-os-hex:focus {
+    border-color: var(--ColdBrush);
+    background: var(--SteelFieldBrush);
+}
+/* The picker under the row, 260 in, 4 under it and 12 over the next. */
+#page-extras .ex-os-picker {
+    align-self: flex-start;
+    margin-block: 4px 12px;
+    margin-inline: 260px 0;
+}
+
+/* The place's boxes and its button, on two lines where one is too short. */
+#page-extras .ex-os-place {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 4px;
+}
+#page-extras .ex-os-place > .ex-os-after {
+    margin-inline-start: 0;
+}
+#page-extras .ex-os-place > :nth-last-child(2) {
+    margin-inline-end: 12px;
+}
+/* The first box of a size stands at the row's start. */
+#page-extras .ex-os-size input.dz-value-edit:first-of-type {
+    margin-inline-start: 0;
+}
+
+/* The picture of the box's display, 640 wide at the most in the display's own
+   shape. Its left stays on the left where the page reads from the right. */
+#page-extras .ex-os-none {
+    margin-bottom: 8px;
+}
+#page-extras .ex-os-none.ex-os-over {
+    margin: 12px 0 0;
+}
+#page-extras .ex-os-map {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 640px;
+    margin: 4px 0;
+    overflow: hidden;
+    border-radius: 6px;
+    outline: 1px solid var(--CardStrokeColorDefaultBrush);
+    background: var(--SteelFieldBrush);
+    direction: ltr;
+}
+/* An overlay on it: its number and what it shows, the edge broken and the
+   words faint while it is off, and the corner that sizes it. */
+#page-extras .ex-os-spot {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px dashed var(--TextFillColorTertiaryBrush);
+    border-radius: 3px;
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorTertiaryBrush);
+    text-align: center;
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+#page-extras .ex-os-spot.on {
+    border: 1px solid var(--EmberBrush);
+    color: var(--TextFillColorPrimaryBrush);
+}
+#page-extras .ex-os-spot.held,
+#page-extras .ex-os-spot:focus {
+    z-index: 1;
+}
+#page-extras .ex-os-spot:focus-visible {
+    outline: 2px solid var(--FocusStrokeColorOuterBrush, var(--ColdBrush));
+    outline-offset: 1px;
+}
+#page-extras .ex-os-spot-number {
+    font: 600 14px/1.2 var(--DisplayFontFamily);
+}
+#page-extras .ex-os-spot-shows {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#page-extras .ex-os-corner {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 18px;
+    height: 18px;
+    background: linear-gradient(135deg, transparent 50%, currentColor 50%);
+    clip-path: polygon(100% 30%, 100% 100%, 30% 100%);
+    cursor: nwse-resize;
+    opacity: 0.7;
+}
+
+/* A narrow page (shell/shell.css): what stood at the control column stands
+   under its row, and a button on a line of its own starts where the line
+   does. */
+@media (max-width: 640.98px) {
+    #page-extras .ex-os-note { margin-block-start: 0; margin-inline: 0; }
+    #page-extras .ex-os-picker { margin-inline: 0; }
+    #page-extras .setting-row > :has(+ .ex-os-after) { margin-inline-end: 12px; }
+    #page-extras .setting-row > .ex-os-after { margin-inline-start: 0; }
+}

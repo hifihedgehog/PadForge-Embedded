@@ -228,3 +228,14 @@
 #page-extras .ex-pl-dot.off {
     background: var(--EmberBrush);
 }
+
+/* A narrow page (shell/shell.css): what stood at the control column stands
+   under the row, and By Hand's sliders come under its pads. */
+@media (max-width: 640.98px) {
+    #page-extras .ex-pl-note { margin-inline: 0; }
+    #page-extras .ex-pl-compact { flex-wrap: wrap; margin-inline-start: 0; }
+    #page-extras .ex-pl-side { flex: 1 1 240px; min-width: 0; }
+    #page-extras .ex-pl-side-row > .ui-slider { flex: 1 1 60px; width: auto; min-width: 0; max-width: 200px; }
+    #page-extras .ex-pl-toggles { width: auto; max-width: 320px; }
+    #page-extras .ex-pl-toggle { min-width: 0; }
+}

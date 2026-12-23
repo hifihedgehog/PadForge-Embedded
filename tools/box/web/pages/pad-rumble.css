@@ -9,7 +9,7 @@
 /* The section's ScrollViewer (6607): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css), and the TileGridPanel's 20 over and
    24 under (6627). */
-.rumble-section { padding-block: 20px 24px; padding-inline: 36px calc(36px - var(--pad-gutter)); }
+.rumble-section { padding-block: 20px 24px; padding-inline: var(--PageSide) calc(var(--PageSide) - var(--pad-gutter)); }
 
 /* The section's own text at 12 sits on the face's own line, as the kit
    sets its own 12 and 18 (pages/pad-kit.css, .pad-kit). */
@@ -632,3 +632,20 @@
    after it. */
 .rumble-section .ui-button.bass-sweep { flex: none; padding: 0 14px; }
 .rumble-section .ui-button.quiet-plain.bass-stop { flex: none; min-height: 36px; padding: 0 14px; margin-inline-start: 12px; }
+
+/* A narrow page (shell/shell.css): what stood beside a label's column comes
+   under it, and a voice's tone goes under its name with Test and the reset
+   beside the name. */
+@media (max-width: 640.98px) {
+    .rumble-section .route-device-line, .rumble-section .bass-status, .rumble-section .bass-hint { margin-inline-start: 0; }
+    .rumble-section .ui-combo.route-picker { min-width: 0; }
+    .rumble-section .picker-grid { flex: 1 1 auto; min-width: 0; }
+    .rumble-section .constant-force-line { flex-wrap: wrap; margin-inline-start: 0; }
+    .rumble-section .card-description.constant-force-words { margin-inline-start: 0; }
+    .rumble-section .ui-check.bass-voice-check { flex: 1 1 auto; width: auto; }
+    .rumble-section .activity-bar.bass-meter { flex: 1 1 100%; margin-inline-start: 16px; }
+    .rumble-section .ui-button.quiet-plain.bass-test { order: 1; }
+    .rumble-section .ui-check.bass-voice-check ~ .quiet-reset { order: 1; margin-inline-start: 0; }
+    .rumble-section .ui-check.bass-voice-check ~ .ui-slider { order: 2; flex-basis: calc(100% - 90px); }
+    .rumble-section .ui-check.bass-voice-check ~ :is(.field-value-edit, .dz-percent) { order: 2; }
+}

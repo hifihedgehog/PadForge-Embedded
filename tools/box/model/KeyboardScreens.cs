@@ -7,9 +7,9 @@
 // page reads and sets them, the page's ways into its handlers, and the step
 // that opens it.
 //
-// A Screen Overlay's Choose opens the same dialog, whose zoom and slot are
-// for an overlay alone (KeyboardScreenDialog.xaml.cs 189 and 192). The page
-// leaves the Screen Overlay out, so on the box a screen's row opens it.
+// A Screen Overlay's Choose What It Shows opens the same dialog, whose zoom
+// and slot are for an overlay alone. Its preview is the overlay's own view,
+// which the box draws as the page reads it.
 //
 // Choose Picture and the profile's Choose Picture take the file the page
 // posted. The settings and the profile keep a picture by its path, so the
@@ -95,6 +95,7 @@ namespace PadForge.Views
             "RemoveProfilePictureButtonVisible", "LightbarSlotRowVisible", "LightbarSlotBoxItems",
             "LightbarSlotBoxSelectedIndex", "PreviewPng", "PreviewImageWidth", "PreviewImageHeight", "PreviewImageSharp",
             "PictureRowVisible", "ChooseProfilePictureText", "PanRowVisible", "PanXBoxText", "PanYBoxText",
+            "ZoomRowVisible", "ZoomBoxText",
         };
 
         static readonly System.Reflection.PropertyInfo[] PageProps =
@@ -171,34 +172,37 @@ namespace PadForge.Views
         /// (79-81).</summary>
         public string ChooseProfilePictureText => ChooseProfilePictureButton.Content is TextBlock t ? t.Text : null;
 
-        ImageSource _pngSource;
+        object _pngSource;
         string _png;
 
-        /// <summary>The screen as it will look (222), as a PNG
-        /// (BlissBoxDialogs.Png), the size the preview draws it at (108-110),
-        /// and whether its pixels stay square-edged, as a monochrome screen's
-        /// do (111-112).</summary>
+        /// <summary>The screen as it will look, as a PNG (BlissBoxDialogs.Png),
+        /// the size the preview draws it at, and whether its pixels stay
+        /// square-edged, as a monochrome screen's do. An overlay's preview is
+        /// its view, drawn twice as large for a browser on a finer screen, and
+        /// drawn again when the view shows something else.</summary>
         public string PreviewPng
         {
             get
             {
-                var source = PreviewImage.Source;
+                object source = _overlay ? OverlayPreview.Shown : PreviewImage.Source;
                 if (!ReferenceEquals(source, _pngSource))
                 {
                     _pngSource = source;
-                    _png = BlissBoxDialogs.Png(source);
+                    _png = BlissBoxDialogs.Png(_overlay
+                        ? BoxModel.OverlayDesktop.Render(OverlayPreview, (int)Math.Round(OverlayPreview.Width), (int)Math.Round(OverlayPreview.Height), 2)
+                        : PreviewImage.Source);
                 }
                 return _png;
             }
         }
 
-        public double PreviewImageWidth => Drawn(PreviewImage.Width);
-        public double PreviewImageHeight => Drawn(PreviewImage.Height);
+        public double PreviewImageWidth => _overlay ? OverlayPreview.Width : Drawn(PreviewImage.Width);
+        public double PreviewImageHeight => _overlay ? OverlayPreview.Height : Drawn(PreviewImage.Height);
         public bool PreviewImageSharp =>
             PreviewImage.GetValue(RenderOptions.BitmapScalingModeProperty) is BitmapScalingMode.NearestNeighbor;
 
-        /// <summary>A size the constructor set, or 0 for the one an overlay's
-        /// dialog leaves unset, which WPF reads as no number.</summary>
+        /// <summary>A size the constructor set, or 0 for one it left unset,
+        /// which WPF reads as no number.</summary>
         static double Drawn(double size) => double.IsNaN(size) ? 0 : size;
 
         /// <summary>Whether Choose Picture's row shows: for Chosen Picture
@@ -211,6 +215,11 @@ namespace PadForge.Views
         public bool PanRowVisible => Shows(PanRow);
         public string PanXBoxText => PanXBox.Text;
         public string PanYBoxText => PanYBox.Text;
+
+        /// <summary>Whether the zoom's row shows, for an overlay with a chosen
+        /// picture, and what its box holds.</summary>
+        public bool ZoomRowVisible => Shows(ZoomRow);
+        public string ZoomBoxText => ZoomBox.Text;
 
         /// <summary>Whether the overlay's slot row shows: for an overlay in
         /// the Lightbar mode (196).</summary>
@@ -276,23 +285,43 @@ namespace PadForge.Views
             Changed();
         }
 
-        /// <summary>What the person typed in the pan's boxes, which Save
-        /// reads too (286). Null for a box that keeps its text.</summary>
-        internal void TypePan(string x, string y)
+        /// <summary>What the person typed in the zoom's box and in the pan's,
+        /// which Save reads too (ReadBoxes). Null for a box that keeps its
+        /// text, and a box out of sight keeps it too.</summary>
+        internal void TypeBoxes(string zoom, string x, string y)
         {
-            if (Shut || !Shows(PanRow)) return;
+            if (Shut) return;
+            if (zoom != null && Shows(ZoomRow)) ZoomBox.Text = zoom;
+            if (!Shows(PanRow)) return;
             if (x != null) PanXBox.Text = x;
             if (y != null) PanYBox.Text = y;
         }
 
-        /// <summary>A box of the pan loses the focus (125 and 129), which
-        /// reads both boxes and draws again (PanBox_LostFocus, 260-273).
-        /// </summary>
-        internal void PressPan(string x, string y)
+        /// <summary>A box of the pan loses the focus, which reads every box
+        /// and draws again (PanBox_LostFocus).</summary>
+        internal void PressPan(string zoom, string x, string y)
         {
             if (Shut || !Shows(PanRow)) return;
-            TypePan(x, y);
+            TypeBoxes(zoom, x, y);
             PanBox_LostFocus(PanXBox, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>The zoom's box loses the focus (ZoomBox_LostFocus), and
+        /// the zoom's reset, back to all of the picture
+        /// (ResetZoom_Click).</summary>
+        internal void PressZoom(string zoom, string x, string y)
+        {
+            if (Shut || !Shows(ZoomRow)) return;
+            TypeBoxes(zoom, x, y);
+            ZoomBox_LostFocus(ZoomBox, new RoutedEventArgs());
+            Changed();
+        }
+
+        internal void PressResetZoom()
+        {
+            if (Shut || !Shows(ZoomRow)) return;
+            ResetZoom_Click(null, new RoutedEventArgs());
             Changed();
         }
 

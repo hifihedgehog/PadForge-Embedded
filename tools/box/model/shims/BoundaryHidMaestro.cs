@@ -201,8 +201,9 @@ namespace HIDMaestro
         /// a Bluetooth profile's own form and marks the device's node as
         /// Bluetooth, where hidapi reads the bus (HIDMaestro 0272a989). The
         /// box cannot mark a node on the computer it plugs into. The pairs
-        /// are found by HIDMaestro's ids.</summary>
-        private HMProfile UsbModel(HMProfile profile)
+        /// are found by HIDMaestro's ids among
+        /// <paramref name="all"/>.</summary>
+        private static HMProfile UsbModel(HMProfile profile, IReadOnlyList<HMProfile> all)
         {
             if (!profile.Inner.IsBluetooth) return null;
             string id = profile.Id, stem = id;
@@ -215,7 +216,6 @@ namespace HIDMaestro
             var tries = new List<string> { id + "-usb", stem + "-usb" };
             if (id.EndsWith("-bt-full", StringComparison.Ordinal)) tries.Add(stem + "-full");
             tries.Add(stem);
-            var all = _inner.AllProfiles;
             foreach (var t in tries)
             {
                 if (t == id) continue;
@@ -267,6 +267,51 @@ namespace HIDMaestro
                 || System.Text.Json.JsonElement.DeepEquals(own.Fields.Value, form.Fields.Value);
         }
 
+        /// <summary>The form the box presents for the profile it puts on its
+        /// cable: the USB model in the place of a Bluetooth one, an Xbox pad's
+        /// Bluetooth HID device, a GIP pad's own function, or the profile as
+        /// it is.</summary>
+        private static HMProfile FormFor(HMProfile profile, HMProfile usbForm)
+        {
+            if (usbForm != null) return usbForm;
+            if (profile.Inner.PresentsBluetoothHid) return new HMProfile(profile.Inner.BluetoothHidForm());
+            return GipFunction.Applies(profile.Inner) ? new HMProfile(GipFunction.FormOf(profile.Inner)) : profile;
+        }
+
+        /// <summary>What the port would hold for <paramref name="profile"/>,
+        /// told without a device: the form <see cref="CreateAtSlot"/> presents
+        /// and the descriptors HIDMaestro makes for it. CableRoom asks it
+        /// whether a preset would fit before one is picked. It works on a
+        /// copy, since a create may be reading the profile. Null for a profile
+        /// the box cannot present.</summary>
+        internal static BoxDeviceInfo OnCable(HMProfile profile)
+        {
+            if (profile == null) return null;
+            try
+            {
+                var usb = UsbModel(profile, PadForge.Common.Input.HMaestroProfileCatalog.AllProfiles);
+                var own = Copy(CableModel(profile, usb));
+                var presented = FormFor(own, PresentsUsbModel(profile, usb) ? Copy(usb) : null);
+                var presentation = UsbPresentation.Resolve(presented.Inner);
+                var made = new UsbDescriptorSet(presented.Inner);
+                return new BoxDeviceInfo(own.Id, ReferenceEquals(presented, own) ? null : presented.Inner.Id,
+                    presentation.Kind.ToString(), made.VendorId, made.ProductId,
+                    made.Speed == UsbipProtocol.SpeedHigh, null, made.ConfigurationDescriptor);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static HMProfile Copy(HMProfile profile)
+        {
+            var inner = profile.Inner.Clone();
+            inner.ForgetCompiled();
+            inner.ResolveForCreate();
+            return new HMProfile(inner);
+        }
+
         /// <summary>HMContext.CreateAtSlot (HMContext.cs 841-911): every
         /// refusal before anything is taken. The box first swaps in the
         /// profile it puts on its cable (CableModel), so the checks run on
@@ -274,7 +319,7 @@ namespace HIDMaestro
         /// profile (PresentsUsbModel) takes the same checks.</summary>
         private HMController CreateAtSlot(int slot, HMProfile profile, string identityKey, HMBackend backend)
         {
-            var usb = UsbModel(profile);
+            var usb = UsbModel(profile, _inner.AllProfiles);
             profile = CableModel(profile, usb);
             var usbForm = PresentsUsbModel(profile, usb) ? usb : null;
             try
@@ -311,12 +356,7 @@ namespace HIDMaestro
             var presented = profile;
             try
             {
-                if (usbForm != null)
-                    presented = usbForm;
-                else if (profile.Inner.PresentsBluetoothHid)
-                    presented = new HMProfile(profile.Inner.BluetoothHidForm());
-                else if (GipFunction.Applies(profile.Inner))
-                    presented = new HMProfile(GipFunction.FormOf(profile.Inner));
+                presented = FormFor(profile, usbForm);
                 _ = UsbPresentation.Resolve(presented.Inner);
             }
             catch (Exception e) when (e is not HMBackendNotSupportedException && ProfileDefects.IsDefect(e))
@@ -524,6 +564,9 @@ namespace HIDMaestro
 
         private static readonly object s_portLock = new();
         private static PortDevice[] s_ports = Array.Empty<PortDevice>();
+        // The device the port last turned away under each key for want of
+        // room, until that key's next create. Under s_portLock.
+        private static readonly Dictionary<string, BoxDeviceInfo> s_refused = new(StringComparer.Ordinal);
 
         private readonly HMContext _owner;
         private readonly int _slot;
@@ -532,6 +575,8 @@ namespace HIDMaestro
         private readonly List<UsbipServer.Connection> _connections = new();
         private readonly ManualResetEventSlim _imported = new(false);
         private IBoxGadget _gadget;
+        // What the gadget took, under s_portLock.
+        private BoxDeviceInfo _info;
         private Socket _listener;
         private Timer _watch;
         private int _watchFired;
@@ -589,6 +634,7 @@ namespace HIDMaestro
             if (BoxInput.Owns(key)) (first, ports) = (ports, ports + BoxGadget.PairPorts);
             lock (s_portLock)
             {
+                if (key != null) s_refused.Remove(key);
                 if (s_ports.Length < ports) Array.Resize(ref s_ports, ports);
                 int free = -1, used = 0;
                 for (int i = first; i < ports; i++)
@@ -641,7 +687,7 @@ namespace HIDMaestro
         public void Plug(IBoxGadget gadget, BoxDeviceInfo info)
         {
             _gadget = gadget;
-            gadget.Plug(Index, SocketPath, info);
+            Hand(gadget, SocketPath, info);
             // A pick made while this create ran, after the info read the
             // pick, found the device not yet on the port.
             if (gadget is BoxGadget box && Device != null)
@@ -650,6 +696,51 @@ namespace HIDMaestro
                     box.Note("port " + Index + " takes the layout picked while its device was made");
                     return box.Relayout(Index, alone, refused);
                 });
+        }
+
+        /// <summary>Gives the gadget the device, and keeps what it took or
+        /// turned away for want of room.</summary>
+        private void Hand(IBoxGadget gadget, string socketPath, BoxDeviceInfo info)
+        {
+            try
+            {
+                gadget.Plug(Index, socketPath, info);
+            }
+            catch (HMResourceInUseException)
+            {
+                if (_key != null) lock (s_portLock) s_refused[_key] = info;
+                throw;
+            }
+            lock (s_portLock) _info = info;
+        }
+
+        /// <summary>Gives the gadget a device the box serves itself, on the
+        /// port <see cref="TakeForBox"/> took for it.</summary>
+        internal static void PlugForBox(int index, IBoxGadget gadget, string socketPath, BoxDeviceInfo info)
+        {
+            PortDevice port;
+            lock (s_portLock) port = s_ports[index];
+            port.Hand(gadget, socketPath, info);
+        }
+
+        /// <summary>The devices the ports hold, in the order of the ports, each
+        /// with the key it was made under. An Xbox 360 pad's layout is the one
+        /// picked for it now.</summary>
+        internal static List<(string Key, BoxDeviceInfo Device)> OnPorts()
+        {
+            List<(string Key, BoxDeviceInfo Info, UsbipEmulatedDevice Device)> held;
+            lock (s_portLock) held = s_ports.Where(p => p?._info != null).Select(p => (p._key, p._info, p.Device)).ToList();
+            // Outside the port lock, since a pick asks for the port under its
+            // own (Xbox360Layouts.Pick).
+            return held.ConvertAll(h => (h.Key, h.Device is { } d && Xbox360Layouts.IsWired(d.Presentation)
+                ? h.Info with { GamepadAlone = Xbox360Layouts.GamepadAlone(h.Key, d.Presentation) } : h.Info));
+        }
+
+        /// <summary>The device the port turned away at the last create under
+        /// <paramref name="key"/> for want of room, or null.</summary>
+        internal static BoxDeviceInfo RefusedFor(string key)
+        {
+            lock (s_portLock) return s_refused.GetValueOrDefault(key);
         }
 
         /// <summary>Presents the wired Xbox 360 pad made for the identity key
@@ -900,6 +991,7 @@ namespace HIDMaestro
             DetachDisposed();
             lock (s_portLock)
             {
+                if (key != null) s_refused.Remove(key);
                 if (s_ports.Length < ports) Array.Resize(ref s_ports, ports);
                 int used = 0;
                 for (int i = 0; i < ports; i++)

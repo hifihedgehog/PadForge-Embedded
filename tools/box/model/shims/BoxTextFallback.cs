@@ -399,6 +399,9 @@ namespace BoxModel
                 if (c < 0x300 && (c is >= 0x20 and < 0x7F || faces[0].Has(c))) continue;
                 if (c == '\t') continue;
                 if (IsRightToLeft(c) || IsMark(c)) return true;
+                // An emoji's skin color, and the two letters of a flag, are one
+                // glyph with what stands beside them.
+                if (c is >= 0x1F3FB and <= 0x1F3FF or >= 0x1F1E6 and <= 0x1F1FF) return true;
                 bool has = false;
                 foreach (var f in faces) if (f.Has(c)) { has = true; break; }
                 if (!has) return true;

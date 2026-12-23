@@ -24,7 +24,7 @@ say "saved networks $(find $K -type f | wc -l), helper profiles $(helper_files)"
 while [ "$(date +%s)" -lt $((START + 20)) ]; do sleep 1; done
 systemd-run --unit=setup-helper-test --collect --quiet -p RuntimeDirectory=padforge-embedded-setup \
   -p RuntimeDirectoryMode=0755 -p StateDirectory=padforge-embedded-setup \
-  /usr/bin/python3 -I /run/setup-test/setup_helper.py --open-now --retry 600 --idle-limit 900 \
+  /usr/bin/python3 -I /run/setup-test/setup_helper.py --open-now --retry 600 \
   --settings /run/setup-test/setup.json && say "helper started"
 NAME="$NAME" python3 -I - <<'PY' >> $L 2>&1
 import json, os, secrets, socket, subprocess, sys, time
@@ -58,7 +58,7 @@ def wait_for(done, limit):
         time.sleep(1)
     return ask({"op": "state"}) or {}, None
 def settled(st):
-    return st.get("state") == "connected" or (st.get("state") in ("hotspot", "off") and st.get("error") is not None)
+    return st.get("state") == "connected" or (st.get("state") == "hotspot" and st.get("error") is not None)
 def find():
     for n in (ask({"op": "networks"}) or {}).get("networks", []):
         if n.get("ssid") == NAME:

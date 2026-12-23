@@ -344,7 +344,7 @@
     // three scrollers stood, each list's anchor and active row, by the
     // row's InstanceGuid, and the picture the stage holds, PadForge's
     // SelectedPicture (DevicesViewModel.Board.cs 70), or null for none.
-    var view = { scroll: { list: 0, panel: 0, body: 0 }, anchor: {}, active: {}, picture: null };
+    var view = { scroll: { list: 0, panel: 0, body: 0, page: 0 }, anchor: {}, active: {}, picture: null };
     // The page's parts while it shows, with what to undo when it leaves.
     var mounted = null;
 
@@ -1020,6 +1020,7 @@
             m.listScroll.scrollTop = view.scroll.list;
             m.panelScroll.scrollTop = view.scroll.panel;
             m.body.scrollTop = view.scroll.body;
+            m.root.scrollTop = view.scroll.page;
         }
         revealPicked(m);
     }
@@ -4342,8 +4343,11 @@
             listen(m, document, type, function () { m.keys = false; }, capture);
         });
 
-        [["list", m.listScroll], ["panel", m.panelScroll], ["body", m.body]].forEach(function (s) {
-            listen(m, s[1], "scroll", function () { view.scroll[s[0]] = s[1].scrollTop; }, { passive: true });
+        // The page itself scrolls where it is narrow (devices.css). Its
+        // element outlives the mount and comes back at its top, which the
+        // browser tells as a scroll before the place kept is set again.
+        [["list", m.listScroll], ["panel", m.panelScroll], ["body", m.body], ["page", root]].forEach(function (s) {
+            listen(m, s[1], "scroll", function () { if (m.restored) view.scroll[s[0]] = s[1].scrollTop; }, { passive: true });
         });
 
         var watch = new ResizeObserver(function () { if (mounted === m) measure(m); });

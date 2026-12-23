@@ -73,6 +73,9 @@ DEFAULT = [
     # The macro editor's steps: E75C on the Clear button beside a step's
     # source Record button (PadPage.xaml 14651) and E8C8 on Duplicate (16166).
     "Eraser24", "Copy24",
+    # Extras' Remote Play: EA6C, a phone before a screen (ExtrasPage.xaml,
+    # RemotePlayTile).
+    "PhoneDesktop24",
     # The touchpad's Stick / D-Pad Output line (PadPage.xaml 9903). PadForge
     # draws TouchpadStickIconGeometry (ControllerIcons.xaml 57), an outline
     # taken from Segoe Fluent Icons' F108 (PadForge 1e6296568), which cannot
@@ -93,6 +96,10 @@ DEFAULT = [
     # Navigation24 stands in for, and E7F4, TVMonitor, on the Screen
     # Overlay's (496 and 2444), which Tv24 stands in for.
     "Router24", "Navigation24", "Tv24",
+    # Extras: E81D Location, a ring with four ticks, on the Crosshair's tile
+    # and badge (ExtrasPage.xaml, CrosshairTile and CrosshairPage), which
+    # MyLocation20 stands in for.
+    "MyLocation20",
     # Devices: E7BA Warning on the flyout before input blocking turns on
     # (DevicesPage.xaml.cs 822-823), which Warning24 stands in for.
     "Warning24",
@@ -100,6 +107,9 @@ DEFAULT = [
     # (MainWindow.xaml 208, MainWindow.xaml.cs 6852 and 6877), which
     # FullScreenMaximize24 and FullScreenMinimize24 stand in for.
     "FullScreenMaximize24", "FullScreenMinimize24",
+    # Extras: E8A3 ZoomIn on the Magnifier's tile and badge (ExtrasPage.xaml),
+    # which ZoomIn24 stands in for.
+    "ZoomIn24",
     # Extras: E9F5 Processing, two gears that turn each other, on
     # Automation's tile and badge (ExtrasPage.xaml 521 and 3132), which
     # SettingsCogMultiple24 stands in for. The connected mark's E839
@@ -113,6 +123,10 @@ DEFAULT = [
     # E8EF, E715, E80F and E734. The rest of its glyphs are above.
     "SpeakerMute24", "Speaker124", "Play24", "Stop24", "Previous24", "Next24",
     "Calculator24", "Mail24", "Home24", "Star24",
+    # The profile overlay on the box's own display: E8F1, E895 and E73E
+    # (ProfileSwitchOverlay.xaml.cs), which model/screen/OverlayLayers.cs
+    # draws with these outlines.
+    "Library24", "ArrowSync24", "Checkmark24",
 ]
 
 

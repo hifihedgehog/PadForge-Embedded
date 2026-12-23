@@ -207,76 +207,6 @@ namespace PadForge.Common.Input.OnScreenKeyboard
 
 namespace PadForge.Views
 {
-    /// <summary>Views/TouchpadOverlay.xaml.cs, a WPF window: on the box it
-    /// opens nothing.</summary>
-    public partial class TouchpadOverlay : System.Windows.Window
-    {
-        public event Action PositionChanged { add { } remove { } }
-
-        /// <summary>TouchpadOverlay.xaml.cs 354-357, as PadForge places it.</summary>
-        public void EnsureOnScreen(int preferredMonitor) => OverlayPlacement.EnsureOnScreen(this, preferredMonitor);
-
-        public int GetCurrentMonitor() => OverlayPlacement.GetCurrentMonitor(this);
-
-        public void SetSurfaceOpacity(double opacity) { }
-
-        /// <summary>No finger: the box shows no overlay to touch.</summary>
-        public TouchpadInputState GetMultiFingerState(out bool click)
-        {
-            click = false;
-            return default;
-        }
-    }
-
-    /// <summary>Views/ShiftLayerFlyout.xaml.cs, a WPF window: on the box it
-    /// opens nothing.</summary>
-    public partial class ShiftLayerFlyout : System.Windows.Window
-    {
-        /// <summary>ShiftLayerFlyout.xaml.cs 68-72.</summary>
-        internal PadForge.Services.OverlayOutput Output { get; set; } = PadForge.Services.OverlayOutput.Window;
-        internal PadForge.Services.RtssLines Rtss { get; set; }
-
-        public void ShowLayer(string layerName, string colorHex, string icon) { }
-
-        /// <summary>False: no flyout is up on the box.</summary>
-        public bool KeepAlive() => false;
-
-        public void HideFlyout() { }
-
-        internal void FollowOutput(PadForge.Services.OverlayOutput output) { }
-    }
-
-    /// <summary>Views/MenuOverlayWindow.xaml.cs, a WPF window: on the box it
-    /// opens nothing.</summary>
-    public partial class MenuOverlayWindow : System.Windows.Window
-    {
-        public void UpdateFromSnapshot(PadForge.Common.Input.InputManager.MenuOverlayState snap) { }
-    }
-
-    /// <summary>Views/ProfileSwitchOverlay.xaml.cs, a WPF window: on the box
-    /// it opens nothing.</summary>
-    public partial class ProfileSwitchOverlay : System.Windows.Window
-    {
-        /// <summary>ProfileSwitchOverlay.xaml.cs 56-67.</summary>
-        internal TimeSpan Duration { get; set; } = TimeSpan.FromSeconds(PadForge.ViewModels.DashboardViewModel.OverlayDurationStart);
-        internal PadForge.Services.OverlayOutput Output { get; set; } = PadForge.Services.OverlayOutput.Window;
-        internal PadForge.Services.RtssLines Rtss { get; set; }
-
-        /// <summary>Nothing is up on the box (99-102).</summary>
-        public bool IsUp => false;
-        public bool IsShowingDeviceOverlay => false;
-
-        public Func<bool> CheckAnyOffline { get; set; }
-        public Func<(bool anyInitializing, bool allReady)> CheckInitState { get; set; }
-
-        public void StopTimers() { }
-        internal void FollowOutput(PadForge.Services.OverlayOutput output) { }
-        public void ShowVCsToggle(bool enabled) { }
-        public void ShowDeviceOverlay(string text, bool connected, string kindGlyph = null, System.Windows.Media.Geometry kindShape = null) { }
-        public void UpdateDeviceOverlay(string text, bool connected, bool restartTime) { }
-        public void ShowProfileName(string profileName) { }
-    }
-
     /// <summary>Views/PadPage.xaml.cs, the pad page's WPF view: on the box
     /// the page is the browser's (web/pages/pad.js).</summary>
     public partial class PadPage : System.Windows.Controls.UserControl
@@ -300,29 +230,9 @@ namespace PadForge.Views
     {
     }
 
-    /// <summary>Views/ScreenOverlay.xaml.cs, a WPF window that shows a
-    /// keyboard screen on the PC's desktop: on the box it opens nothing,
-    /// so no window of the box's is ever above another (191-222).</summary>
-    public partial class ScreenOverlay : System.Windows.Window
-    {
-        public event Action PositionChanged { add { } remove { } }
-        public event Action<System.Windows.Vector, bool> PanDragged { add { } remove { } }
-
-        internal void ShowContent(PadForge.Services.ScreenOverlayContent content) { }
-        internal void SetContentOpacity(double opacity) { }
-        internal bool InGesture => false;
-        internal void SetArranging(bool arranging) { }
-        internal void KeepOnTop() { }
-        internal void KeepOnTop(Func<IntPtr, bool> isOurs) { }
-
-        internal static bool IsOurWindow(IntPtr hwnd) => false;
-
-        internal static void KeepAboveOthers(IntPtr hwnd, Func<IntPtr, bool> isOurs) { }
-    }
-
     /// <summary>Views/OnScreenKeyboardWindow.xaml.cs, a WPF window: on the
-    /// box it opens nothing. Its scale range is copied from it
-    /// (lines.json).</summary>
+    /// box it opens nothing. Its scale range and its marks for a controller's
+    /// buttons are copied from it (lines.json).</summary>
     public partial class OnScreenKeyboardWindow : System.Windows.Window
     {
         internal OnScreenKeyboardWindow(Action<PadForge.Common.Input.OskCommand> post, Action<int, int> moved, Action<int> resized) { }

@@ -929,19 +929,38 @@ EXPORT BOOL SetWaitableTimerEx(HANDLE timer, const int64_t *due, int32_t period_
     return SetWaitableTimer(timer, due, period_ms, routine, argument, 0);
 }
 
+/* Puts the calling thread ahead of the ordinary ones, or back among them. The
+   threads it makes start as ordinary ones either way. Without the right to it
+   the thread stays as it is (LimitRTPRIO in the box's unit). The call goes past
+   glibc, whose record of a thread's policy .NET reads. */
+static void run_ahead(int on)
+{
+    struct sched_param p = { .sched_priority = on ? 10 : 0 };
+    char name[16];
+
+    /* A worker of .NET's thread pool does something else next. */
+    if (pthread_getname_np(pthread_self(), name, sizeof name) || !strncmp(name, ".NET ", 5)) return;
+    sched_setscheduler(0, (on ? SCHED_FIFO : SCHED_OTHER) | SCHED_RESET_ON_FORK, &p);
+}
+
 /* timeBeginPeriod and timeEndPeriod ask Windows for a finer system clock, which
-   otherwise ticks every 15.6 ms. Linux wakes a sleeping thread at its due
-   time with no such request, so both succeed and change nothing
-   (TIMERR_NOERROR). */
+   otherwise ticks every 15.6 ms, so that a thread's short waits end on time.
+   Linux ends a wait on time with no such request, but on a busy processor the
+   thread then waits behind an ordinary one for up to 3 ms. The threads that
+   call this are the input loop and those that pace sound and vibration for a
+   controller. PadForge gives them a higher priority on Windows, which .NET
+   does not do on Linux, so they get it here. Both succeed (TIMERR_NOERROR). */
 EXPORT uint32_t timeBeginPeriod(uint32_t period_ms)
 {
     (void)period_ms;
+    run_ahead(1);
     return 0;
 }
 
 EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
 {
     (void)period_ms;
+    run_ahead(0);
     return 0;
 }
 
@@ -1539,7 +1558,7 @@ EXPORT void HidD_GetHidGuid(GUID *guid)
         guid[0] = hid_interface;
 }
 
-/* Modules, for the Engine's raw input readers (RawInputListener.cs 1619-1650,
+/* Modules, for the Engine's raw input readers (RawInputListener.cs 1639-1670,
    PrecisionTouchpadReader.cs 1065-1094). GetModuleHandleW of no name answers
    the program's own handle, as Windows answers the .exe's. A named Windows
    module is never loaded on the box (ERROR_MOD_NOT_FOUND). The readers' window
@@ -1890,11 +1909,11 @@ EXPORT DWORD GetGuiResources(HANDLE process, DWORD flags)
 }
 
 /* Displays, for PadForge's DisplayBounds (Common/Crosshairs/DisplayBounds.cs
-   46-59), which TouchControllerService reads while InputService is built.
+   47-60), which TouchControllerService reads while InputService is built.
    The box has no display. EnumDisplayMonitors finds no monitor and returns
    TRUE, MonitorFromPoint finds none, and GetMonitorInfoW has no monitor to
-   describe. DisplayBounds reads that as a rectangle of no size (lines 68-71
-   and 92-97). */
+   describe. DisplayBounds reads that as a rectangle of no size (lines 69-72
+   and 101-106). */
 typedef struct
 {
     int32_t x, y;
@@ -1950,7 +1969,7 @@ EXPORT BOOL GetCursorPos(POINT *point)
 }
 
 /* The pointer moved to a place on the screen, for the macro step Move Mouse
-   to Screen Position (CursorControlService.cs 49-59 and 278-282). The box
+   to Screen Position (CursorControlService.cs 49-59 and 286-290). The box
    has no pointer, and the place is on the screen of the computer it plugs
    into, whose size the box cannot learn, so the call fails as GetCursorPos
    does. */
@@ -1963,8 +1982,8 @@ EXPORT BOOL SetCursorPos(int x, int y)
 }
 
 /* Keys and mouse input for this computer's own desktop
-   (InputManager.Step4b.EvaluateMacros.cs 8139-8160 and InputHookManager.cs
-   70-77). The box has no desktop, so none is taken and the count is 0, as
+   (InputManager.Step4b.EvaluateMacros.cs 8177-8198 and InputHookManager.cs
+   75-82). The box has no desktop, so none is taken and the count is 0, as
    when the input is blocked. What a macro or a menu cell sends goes to the
    computer the box plugs into, through the box's own keyboard and mouse
    (model/shims/BoxInput.cs), which reads each batch just before this
@@ -1981,7 +2000,7 @@ EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
 /* ---- user32: message-only windows, their queues, and Raw Input ---- */
 
 /* The Engine reads keyboards and mice through Raw Input (RawInputListener.cs
-   1608-1745): a message-only window, the keyboard and mouse usages
+   1628-1765): a message-only window, the keyboard and mouse usages
    registered to it with RIDEV_INPUTSINK, and each WM_INPUT record read with
    GetRawInputData. The touchpad and tablet readers make message-only windows
    of their own (PrecisionTouchpadReader.cs 1063-1131, WindowsTabletReader.cs
@@ -2011,8 +2030,8 @@ EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
    pass and after each device change its main window hears, and otherwise
    reads the handles every 15 s and the lists again when those moved
    (InputManager.Step1.UpdateDevices.cs 128-150, 179-215 and 555-571,
-   RawInputListener.cs 808-825). The box hears no device change
-   (MainWindow.xaml.cs 6682), so a keyboard or mouse plugged in or pulled
+   RawInputListener.cs 826-843). The box hears no device change
+   (MainWindow.xaml.cs 6691), so a keyboard or mouse plugged in or pulled
    out shows on that 15 s look. The box never has the foreground, so a
    record goes only to a usage registered with RIDEV_INPUTSINK, with
    RIM_INPUTSINK in the message's wParam (queue.c 2139-2143). A key reaches
@@ -2219,7 +2238,7 @@ _Static_assert(sizeof(RAWINPUTDEVICE) == 16, "RAWINPUTDEVICE");
 _Static_assert(sizeof(RAWINPUTDEVICELIST) == 16, "RAWINPUTDEVICELIST");
 _Static_assert(sizeof(RID_DEVICE_INFO) == 32, "RID_DEVICE_INFO");
 _Static_assert(sizeof(HIDD_ATTRIBUTES) == 12, "HIDD_ATTRIBUTES");
-/* And those of the hook structures (InputHookManager.cs 160-179). */
+/* And those of the hook structures (InputHookManager.cs 169-188). */
 _Static_assert(sizeof(KBDLLHOOKSTRUCT) == 24, "KBDLLHOOKSTRUCT");
 _Static_assert(sizeof(MSLLHOOKSTRUCT) == 32, "MSLLHOOKSTRUCT");
 
@@ -2675,7 +2694,7 @@ EXPORT HANDLE CreateWindowExW(DWORD ex_style, const WCHAR *class_name, const WCH
 /* DestroyWindow destroys only a window of the calling thread, and answers
    ERROR_ACCESS_DENIED for any other handle, as Wine's user_destroy_window
    does (window.c 5458-5466). Each reader destroys its window on the thread
-   that made it (RawInputListener.cs 1735, PrecisionTouchpadReader.cs 1119,
+   that made it (RawInputListener.cs 1755, PrecisionTouchpadReader.cs 1119,
    WindowsTabletReader.cs 294). */
 EXPORT BOOL DestroyWindow(HANDLE hwnd)
 {
@@ -2921,7 +2940,7 @@ static void run_call(struct queue *q)
    only once its queue holds a message the thread has not looked at for
    5 s (is_queue_hung, queue.c 1243-1248, used at 1931). PadForge's hook
    thread does nothing but wait in GetMessageW (InputHookManager.cs
-   669-672), so only a hook that has stopped answering meets either test. */
+   685-688), so only a hook that has stopped answering meets either test. */
 static intptr_t call_hook(struct hook *h, intptr_t wparam, const void *data, size_t size)
 {
     if (h->queue->hung)
@@ -3005,14 +3024,14 @@ static int unhook(struct queue *q, uintptr_t handle)
 }
 
 /* SetWindowsHookExW, for InputHookManager's thread (InputHookManager.cs
-   42-48 and 648-685), which PadForge starts when a mapping holds a key or a
-   mouse button back from the computer, or a layer or chord needs the hooks
-   (InputService.cs 16946-16968 and 16984-17024). It checks its arguments as
-   Wine's NtUserSetWindowsHookEx does (hook.c 78-116): no procedure is
-   ERROR_INVALID_FILTER_PROC, and a low-level hook for one thread is
-   ERROR_GLOBAL_ONLY_HOOK. A low-level hook needs no module. Any kind but
-   WH_KEYBOARD_LL and WH_MOUSE_LL is refused with ERROR_NOT_SUPPORTED, since
-   nothing on the box sets one.
+   47-53 and 664-701), which PadForge starts when a mapping holds a key, a
+   mouse button, movement or a wheel back from the computer, or a layer or
+   chord needs the hooks (InputService.cs 16950-16976 and 16993-17036). It
+   checks its arguments as Wine's NtUserSetWindowsHookEx does (hook.c 78-116):
+   no procedure is ERROR_INVALID_FILTER_PROC, and a low-level hook for one
+   thread is ERROR_GLOBAL_ONLY_HOOK. A low-level hook needs no module. Any
+   kind but WH_KEYBOARD_LL and WH_MOUSE_LL is refused with
+   ERROR_NOT_SUPPORTED, since nothing on the box sets one.
 
    The hook runs on the thread that set it, inside its GetMessageW. The
    reader calls the newest hook of the kind for each key's make, repeat and
@@ -3024,15 +3043,19 @@ static int unhook(struct queue *q, uintptr_t handle)
    LLKHF_EXTENDED for an E0 key and LLKHF_UP for a break, and for an X
    button its number in the high word of mouseData. The point is 0,0, since
    the box has no pointer (GetCursorPos), and no event carries extra
-   information. Motion and the wheels call no hook: PadForge's mouse hook
-   decides buttons only and passes the rest (InputHookManager.cs 780-794 and
-   842-862). Like Wine (queue.c 2475-2484), the box sets no LLKHF_ALTDOWN.
+   information. Motion and the wheels call no hook. PadForge's mouse hook can
+   hold them back from the screen (InputHookManager.cs 808-816), and the box
+   shows none. Raw Input reports them to PadForge either way
+   (MouseMotionConsume.cs 86-92). Like Wine (queue.c 2475-2484), the box sets
+   no LLKHF_ALTDOWN.
 
    A nonzero answer holds the event back: no record of it is sent and the
-   key state keeps the key as it was, as on Windows, where a low-level hook
-   runs before Raw Input sees the event, which PadForge's hook relies on
-   (InputHookManager.cs 218-221 and 770-777). Wine sends the record first
-   (queue.c 2453-2465 and 2489).
+   key state keeps the key as it was, as on Windows, where the hook runs
+   before Raw Input sees a key, which PadForge's hook relies on
+   (InputHookManager.cs 227-230 and 786-793). A mouse button the hook holds
+   back still makes a record on Windows (MouseMotionConsume.cs 86-92) and none
+   here. PadForge reads it from the hook as well (SdlMouseWrapper.cs 188).
+   Wine sends the record first (queue.c 2453-2465 and 2489).
 
    While a low-level hook is set, the reader grabs each keyboard and mouse
    it lists and passes every event the hooks let through to a copy of the
@@ -3046,7 +3069,7 @@ static int unhook(struct queue *q, uintptr_t handle)
    The call makes the calling thread's queue, as Windows does on a thread's
    first call into its window system (ReactOS: traphdlr.c 1780-1791,
    win32.c 88-95, main.c 930-943 and 543), so the thread waits in
-   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 505-517). */
+   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 526-538). */
 EXPORT HANDLE SetWindowsHookExW(int id, void *proc, HANDLE module, DWORD thread)
 {
     (void)module;
@@ -6215,7 +6238,7 @@ static int close_hid_fd(HANDLE handle)
 }
 
 /* A device's path opens as a file for PadForge's HidD_GetAttributes and
-   HidD_GetProductString (RawInputListener.cs 1077-1116 and 1379-1420). The
+   HidD_GetProductString (RawInputListener.cs 1095-1134 and 1397-1438). The
    file holds the device's ids and product string as they were when it was
    opened. */
 static HANDLE open_device_path(const WCHAR *name)
@@ -6511,7 +6534,7 @@ static void update_key(uint8_t vk, int down)
    record, make code 0x45, which SDL reads to finish the sequence
    (SDL_windowsevents.c 759-763 and 796-803). The box sends no second
    record, since the Engine reads a key by its virtual key
-   (RawInputListener.cs 1993-2005).
+   (RawInputListener.cs 2022-2034).
 
    The virtual key is the picked layout's (key_of).
 
@@ -6729,7 +6752,7 @@ static struct record *mouse_record(struct node *d)
    194-216, SDL_evdev.c 466-485 and 930-935). An absolute pointer's position
    is scaled to 0-65535 with MOUSE_MOVE_ABSOLUTE, the form the Engine reads
    for its buttons and wheel and whose motion it skips (RawInputListener.cs
-   1895-1918). Caller holds ui. */
+   1915-1943). Caller holds ui. */
 static void mouse_frame(struct node *d)
 {
     if ((d->absolute ? d->moved : d->dx || d->dy) || d->button_flags || d->wheel) {
@@ -7734,7 +7757,7 @@ static void start_reader(void)
 /* Raw Input gives a program the input reports of any HID collection whose
    usage it registered, whole and with no driver in between (RIM_TYPEHID).
    PadForge reads media keys (page 0x0C usage 1, RawInputListener.cs
-   1664-1709), precision touchpads (page 0x0D usage 5,
+   1684-1729), precision touchpads (page 0x0D usage 5,
    PrecisionTouchpadReader.cs 538-560) and pens (page 0x0D usages 1 and 2,
    WindowsTabletReader.cs 268) this way, each through the collection's
    preparsed data and the HidP_ calls. A hidraw node gives the same bytes: a
@@ -7748,7 +7771,7 @@ static void start_reader(void)
    hid-input gives them event nodes.
 
    A game controller's collection (page 1 usages 4, 5 and 8, which
-   RawInputListener.cs 1688-1708 registers) is listed when it has a relative
+   RawInputListener.cs 1708-1728 registers) is listed when it has a relative
    value, such as a trackball's X or a spinner's Dial. The kernel gives such
    a value as a relative event (hid-input.c, the HID_MAIN_ITEM_RELATIVE cases
    of hidinput_configure_usage), which SDL's joystick driver counts as a ball
@@ -7826,7 +7849,7 @@ static uint32_t list_collections(RAWINPUTDEVICELIST *list, uint32_t at, uint32_t
    (Wine's rawinput.c 379-449): its name, its ids, version and usage, or its
    preparsed data. Returns the length it takes, and writes it when HAVE is
    that much. The preparsed data is HidD_GetPreparsedData's, one block that
-   the caller frees with the memory it gave (RawInputListener.cs 1787-1788,
+   the caller frees with the memory it gave (RawInputListener.cs 1807-1808,
    PrecisionTouchpadReader.cs 822-823). */
 static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uint32_t have)
 {
@@ -12301,7 +12324,7 @@ EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, i
 
 /* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
    it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
-   8033-8038 and 8122-8127). */
+   8071-8076 and 8160-8165). */
 EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 {
     return MapVirtualKeyW(code, type);

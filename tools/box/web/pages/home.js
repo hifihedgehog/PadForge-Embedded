@@ -188,21 +188,21 @@
     // 240-300): the extras of the box's Extras page that are on, in its
     // catalog's order (extras.js EXTRAS), each with its live status, and
     // how many are off. The page counts the extras its own Extras page
-    // offers, since the box leaves some of PadForge's fifteen out.
+    // offers, since the box leaves some of PadForge's fifteen out. One with
+    // nothing to turn on (x.of, extras.js) shows while it can be used, and is
+    // never among those that are off.
     //
-    // The tiles of the seven extras the box's Extras page leaves out are left
-    // out here too, for the reasons extras.js gives at EXTRAS: Game Mods
-    // (1498-1503), the Overlays (1504-1508), the Touchpad Overlay
-    // (1509-1514), the Touch Controller (1515-1520), the Screen Overlay
-    // (1521-1525), the Crosshair (1526-1530) and the Magnifier (1531-1536).
+    // The tile of Game Mods (1498-1503), which the box's Extras page leaves
+    // out, is left out here too, for the reason extras.js gives at EXTRAS.
     function extrasOf(engine) {
         var catalog = S.extrasOffered ? S.extrasOffered() : [];
-        var on = catalog.filter(function (x) { return engine[x.on] === true; });
+        function boundTo(x) { return x.of ? x.of() : engine; }
+        var on = catalog.filter(function (x) { return boundTo(x)[x.on] === true; });
         return {
             live: engine.IsEngineOn === true,
-            rest: catalog.length - on.length,
+            rest: catalog.filter(function (x) { return !x.of && on.indexOf(x) < 0; }).length,
             on: on.map(function (x) {
-                var status = x.statusOf ? x.statusOf(engine) : engine[x.status];
+                var status = x.statusOf ? x.statusOf(engine) : boundTo(x)[x.status];
                 return {
                     key: x.key, symbol: x.symbol, title: x.title, line: x.line, action: x.action || "",
                     status: status == null ? "" : String(status)
@@ -1979,6 +1979,10 @@
         var main = root && root.Main, settings = main && main.Settings;
         if (main && main.$id !== undefined) stops.push(padforge.model.on(main, "Settings", function () { schedule(true); }));
         if (settings && settings.$id !== undefined) stops.push(padforge.model.on(settings, "Use2DControllerView", function () { schedule(false); }));
+        // An extra that binds an object of its own.
+        (S.extrasOffered ? S.extrasOffered() : []).forEach(function (x) {
+            if (x.of) stops.push(padforge.model.on(x.of(), "*", function () { schedule(false); }));
+        });
         var live = root && root.Live;
         summaries = {};
         ((live && live.Slots) || []).forEach(function (s) { if (s && s.PadIndex >= 0) summaries[s.PadIndex] = s; });

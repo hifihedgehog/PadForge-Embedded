@@ -77,7 +77,7 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 12px 16px;
-    margin: 26px 36px 0;
+    margin: 26px var(--PageSide) 0;
 }
 .dv-headrow > * { flex: 0 1 auto; min-width: 0; }
 .dv-headrow > .dv-titles { flex: 1 1 200px; }
@@ -98,7 +98,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 10px 14px;
-    margin: 16px 36px;
+    margin: 16px var(--PageSide);
 }
 .dv-filters > * { flex: 0 1 auto; min-width: 0; }
 
@@ -235,7 +235,7 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     margin-bottom: 36px;
-    padding-block: 0 0; padding-inline: 36px calc(16px - var(--dv-gutter-list, 0px));
+    padding-block: 0 0; padding-inline: var(--PageSide) calc(16px - var(--dv-gutter-list, 0px));
 }
 .dv-panelscroll {
     min-width: 0;
@@ -244,7 +244,7 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     margin-bottom: 36px;
-    padding-block: 0 0; padding-inline: 0 calc(36px - var(--dv-gutter-panel, 0px));
+    padding-block: 0 0; padding-inline: 0 calc(var(--PageSide) - var(--dv-gutter-panel, 0px));
 }
 /* Stacked: the body scrolls whole with 36 at its sides and under, and
    the panel stands 16 under the list. */
@@ -254,7 +254,7 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     margin-bottom: 36px;
-    padding-block: 0 0; padding-inline: 36px calc(36px - var(--dv-gutter-body, 0px));
+    padding-block: 0 0; padding-inline: var(--PageSide) calc(var(--PageSide) - var(--dv-gutter-body, 0px));
 }
 .dv-stacked .dv-listscroll, .dv-stacked .dv-panelscroll { overflow: visible; scrollbar-gutter: auto; margin-bottom: 0; padding: 0; }
 .dv-stacked .dv-panelscroll { margin-top: 16px; }
@@ -1283,3 +1283,22 @@
    sides, corners 8. */
 .dv-batch-line { display: flex; flex-wrap: wrap; gap: 8px; }
 .dv-batch-line > .ui-button { flex: 1 1 auto; min-width: 0; max-width: 100%; border-radius: 8px; }
+
+/* A narrow page (shell/shell.css): it scrolls as a whole, its title row and
+   its filter row too, and a row's pills stand under its name, which takes
+   the row's width. */
+@media (max-width: 640.98px) {
+    #page-devices { display: block; overflow-x: hidden; overflow-y: auto; }
+    .dv-stacked .dv-body { overflow: visible; scrollbar-gutter: auto; }
+    .dv-headrow { margin-top: 16px; }
+    .dv-filters { margin-block: 12px; }
+    .dv-stacked .dv-body { margin-bottom: 12px; }
+    .dv-card.card-border { grid-template-columns: 14px 40px minmax(0, 1fr) auto auto auto auto 10px; }
+    .dv-row .dv-tilecell, .dv-row .dv-x { grid-row: 1 / span 2; }
+    .dv-namecell { grid-row: 1; grid-column: 3 / 7 !important; }
+    .dv-typeline, .dv-facts { flex-wrap: wrap; }
+    .dv-usedby { grid-row: 2; grid-column: 3 / 7; align-self: start !important; margin-top: 0 !important; }
+    .dv-pills:not(:empty), .dv-usedby > .dv-use { margin-bottom: 8px; }
+}
+/* A touch screen has no pointer to rest on a row, so its X always shows. */
+@media (hover: none) { .dv-row .dv-x { opacity: 1; } }
