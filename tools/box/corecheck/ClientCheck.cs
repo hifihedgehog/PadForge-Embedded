@@ -261,7 +261,10 @@ static class ClientCheck
     {
         volatile bool _on;
         internal volatile bool Closed;
+        volatile bool _onBlack;
         public ScreenRect Place { get; private set; }
+        public bool OnBlack => _onBlack;
+        internal void SetOnBlack(bool on) => _onBlack = on;
         public bool Look(ScreenStage stage, long now)
         {
             var place = _on ? new ScreenRect(8, 8, 40, 20) : default;
@@ -861,8 +864,15 @@ static class ClientCheck
         Comes("while others have them, it goes black after a minute", () => box.Client.Page == null && box.Screen.Shown.Empty);
         box.Pads.Look(PadGlance.Both);
         Comes("View and Menu light it and take them", () => box.Shows == FirstPage && box.Pads.Held);
+        box.Mark.Set(true);
+        Comes("a mark stands over the page", () => box.Screen.Shown != default && box.Mark.Place != default);
         Volatile.Write(ref s_ahead, s_ahead + 600_000);
-        Comes("black again", () => box.Client.Page == null && !box.Pads.Held);
+        Comes("black again, the mark too", () => box.Client.Page == null && !box.Pads.Held && box.Screen.Shown.Empty);
+        box.Mark.SetOnBlack(true);
+        Comes("a mark for a black display stands there alone", () => box.Client.Page == null && box.Screen.Shown == new ScreenRect(8, 8, 40, 20));
+        box.Mark.SetOnBlack(false);
+        Comes("and leaves it black", () => box.Client.Page == null && box.Screen.Shown.Empty);
+        box.Mark.Set(false);
         box.Screen.Plug(null);
         Until(() => box.Client.Page == null);
         Thread.Sleep(100);

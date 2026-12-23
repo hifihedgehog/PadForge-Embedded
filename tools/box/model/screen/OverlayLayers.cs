@@ -62,6 +62,10 @@ internal sealed class FlyoutLayer(OverlaySlot<FlyoutPicture> slot, Action wake) 
 
     public ScreenRect Place { get; private set; }
 
+    /// <summary>PadForge's overlays are for whoever plays, and somebody may play
+    /// on another screen.</summary>
+    public bool OnBlack => true;
+
     public void Dispose()
     {
         _panel?.Dispose();
@@ -213,6 +217,10 @@ internal sealed class MenuLayer(Action wake) : IScreenLayer
     private double _scale;
 
     public ScreenRect Place { get; private set; }
+
+    /// <summary>PadForge's overlays are for whoever plays, and somebody may play
+    /// on another screen.</summary>
+    public bool OnBlack => true;
 
     public void Dispose()
     {

@@ -7,8 +7,8 @@
 // plays their slides there.
 //
 // Nothing here runs in the input loop. A menu is built only while a display is
-// lit, since a menu may open many times a minute. The flyouts keep their timers
-// without a display too, because the device overlays take turns by them.
+// there, since a menu may open many times a minute. The flyouts keep their
+// timers without a display too, because the device overlays take turns by them.
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -55,14 +55,15 @@ namespace BoxModel
     /// thread.</summary>
     internal sealed class OverlaySlot<T> where T : class
     {
-        // A lit display asks at least ten times a second.
+        // The thread of a display that is there asks at least ten times a
+        // second.
         private const int AsksMs = 1000;
 
         private volatile T _picture;
         private volatile Action _wake;
         private long _askedAt = -AsksMs;
 
-        /// <summary>A display is lit that would show it.</summary>
+        /// <summary>A display is there that would show it.</summary>
         internal bool IsWatched => MenuClock.NowMs - Volatile.Read(ref _askedAt) < AsksMs;
 
         /// <summary>What to show, or null. For the display's thread.</summary>

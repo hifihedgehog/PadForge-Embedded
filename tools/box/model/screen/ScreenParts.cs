@@ -49,9 +49,14 @@ internal readonly record struct ScreenStage(int Width, int Height, double Unit, 
 
 /// <summary>A drawing over the pages and over a PC's picture, as PadForge's
 /// overlays are over a game. The display's thread alone calls it, while the
-/// display is lit.</summary>
+/// display is lit, and on a black display when it asks for that.</summary>
 internal interface IScreenLayer : IDisposable
 {
+    /// <summary>It shows on a black display too. The display goes black while
+    /// somebody plays on another screen, and what the layer says is for
+    /// them.</summary>
+    bool OnBlack => false;
+
     /// <summary>Works out what is to be seen now. True when it looks different
     /// from the last time.</summary>
     bool Look(ScreenStage stage, long now);
@@ -82,6 +87,7 @@ internal sealed class ScreenStack : IDisposable
     private SKBitmap _both;
     private SKCanvas _canvas;
     private ScreenRect _page;
+    private bool _black;
 
     internal ScreenStack(int width, int height, IReadOnlyList<IScreenLayer> layers)
     {
@@ -102,16 +108,20 @@ internal sealed class ScreenStack : IDisposable
 
     /// <summary>Draws what is new.</summary>
     /// <param name="picture">Where the PC's picture lies on the drawing.</param>
+    /// <param name="black">The display went black, so there is no page and no
+    /// picture.</param>
     /// <returns>What changed, and what belongs on the display.</returns>
-    internal (ScreenRect Changed, ScreenRect Shown) Paint(ScreenPage page, ScreenRect picture, long now)
+    internal (ScreenRect Changed, ScreenRect Shown) Paint(ScreenPage page, ScreenRect picture, long now, bool black = false)
     {
+        _black = black;
         var (changed, shown) = _painter.Paint(page, now);
         var stage = new ScreenStage(_width, _height, _painter.Unit, picture, page);
         ScreenRect moved = default, all = shown;
         for (int i = 0; i < _layers.Count; i++)
         {
-            bool differs = _layers[i].Look(stage, now);
-            var place = _layers[i].Place.Within(_width, _height);
+            bool shows = !black || _layers[i].OnBlack;
+            bool differs = shows && _layers[i].Look(stage, now);
+            var place = shows ? _layers[i].Place.Within(_width, _height) : default;
             if (differs || place != _places[i]) moved = moved.With(_places[i]).With(place);
             _places[i] = place;
             all = all.With(place);
@@ -137,7 +147,8 @@ internal sealed class ScreenStack : IDisposable
     internal int Rests(long now)
     {
         int rests = int.MaxValue;
-        foreach (var layer in _layers) rests = Math.Min(rests, Math.Max(0, layer.Rests(now)));
+        foreach (var layer in _layers)
+            if (!_black || layer.OnBlack) rests = Math.Min(rests, Math.Max(0, layer.Rests(now)));
         return rests;
     }
 
