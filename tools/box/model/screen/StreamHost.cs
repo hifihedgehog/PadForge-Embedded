@@ -47,7 +47,8 @@ internal interface IStreamHost
     /// <summary>An emulator somewhere reads PadForge's motion server.</summary>
     bool MotionIsRead { get; }
 
-    /// <summary>A browser watches a PC through the box, or asks to.</summary>
+    /// <summary>A browser has the box's page open, or watches a PC through the
+    /// box.</summary>
     bool BrowserWatches { get; }
 
     /// <summary>The box's page.</summary>

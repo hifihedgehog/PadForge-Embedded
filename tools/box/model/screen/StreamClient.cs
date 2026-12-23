@@ -74,7 +74,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenStack _painter;
     ScreenRect _shown;
     bool _owed; // the drawing did not get through
-    long _goneAt;
+    long _goneAt, _cameAt = long.MinValue / 2;
 
     // The rest of the program, as it was at the last look.
     long _lookAt;
@@ -263,6 +263,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         }
         _painter = new ScreenStack(on.CanvasWidth, on.CanvasHeight, _layers);
         _light.Light(now);
+        _cameAt = now;
         _owner.DisplayCame();
     }
 
@@ -287,7 +288,12 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// back by itself.</summary>
     bool Plays => _play != null && _hasShown && _state != LinkWatchState.Ended;
 
-    PadPlace Place() => new(Lit: _on != null && _light.Lit, Plays, _flow.Menu, _hostPlays, _browserPlays, HasPc: _pcs.Length > 0, PcConnected: _pcs.Any(pc => pc.Connected));
+    PadPlace Place() => new(Lit: _on != null && _light.Lit, Plays, _flow.Menu, _hostPlays, _browserPlays, HasPc: _pcs.Length > 0, PcConnected: _pcs.Any(pc => pc.Connected), Came: Came);
+
+    /// <summary>A television takes longer than this to show its first picture,
+    /// so who presses a button before is not in front of it.</summary>
+    const int CameMs = 5000;
+    bool Came => MenuClock.NowMs - _cameAt < CameMs;
 
     void Press(long now)
     {
@@ -303,6 +309,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (_on == null) return;
         var glance = _pads.Glance();
         if (glance == PadGlance.Nothing) return;
+        if (glance == PadGlance.Pressed && Came) _owner.WasInUse();
         _light.Press(glance == PadGlance.Both, PadOwner.HasOthers(Place()), now);
         // Whoever holds View and Menu for a second wants the screen, also when
         // it was black until then.

@@ -454,11 +454,14 @@ namespace BoxModel
     /// <param name="Menu">The box's menu is open over that picture.</param>
     /// <param name="Host">A computer or a console has the box's USB port, or
     /// an emulator reads PadForge's motion server.</param>
-    /// <param name="Browser">A browser watches a PC through the box.</param>
+    /// <param name="Browser">A browser has the box's page open, where presses
+    /// are recorded and shown, or watches a PC through the box.</param>
     /// <param name="HasPc">The box is linked with a PC, connected or
     /// not.</param>
     /// <param name="PcConnected">One of them is connected now.</param>
-    internal readonly record struct PadPlace(bool Lit, bool Plays, bool Menu, bool Host, bool Browser, bool HasPc, bool PcConnected);
+    /// <param name="Came">The display was switched on a moment ago, and it is
+    /// still being seen whether somebody plays.</param>
+    internal readonly record struct PadPlace(bool Lit, bool Plays, bool Menu, bool Host, bool Browser, bool HasPc, bool PcConnected, bool Came = false);
 
     /// <summary>Who has the controllers: the box's screen, or the PCs and the
     /// console they play on.
@@ -495,8 +498,9 @@ namespace BoxModel
             if (_taken) return true;
             if (now.Host || now.Browser) return false;
             if (!now.HasPc) return true;
-            // Somebody may have played on that PC while the display was black.
-            return Last && !(_dark && now.PcConnected);
+            // Somebody may play on that PC, or have played on it while the
+            // display was black.
+            return Last && !((_dark || now.Came) && now.PcConnected);
         }
 
         /// <summary>Whether somebody else could have the controllers, so that
@@ -512,5 +516,9 @@ namespace BoxModel
         /// <summary>A display was plugged in or switched on, so somebody is in
         /// front of it.</summary>
         internal void DisplayCame() => _dark = false;
+
+        /// <summary>A controller was used right after the display came. That is
+        /// somebody who played before.</summary>
+        internal void WasInUse() => _dark = true;
     }
 }

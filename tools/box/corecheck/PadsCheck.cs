@@ -552,7 +552,7 @@ static class PadsCheck
         Is("a display and nobody else: the screen", New().Decide(alone));
         Is("no display: never", !New(true).Decide(alone with { Lit = false }));
         Is("a host: not by itself", !New(true).Decide(alone with { Host = true }));
-        Is("a browser that watches through the box: not by itself", !New(true).Decide(alone with { Browser = true }));
+        Is("a browser with the box's page open: not by itself", !New(true).Decide(alone with { Browser = true }));
         Is("a linked PC, the first time: the PC", !New().Decide(linked));
         Is("the same while that PC is off", !New().Decide(linked with { PcConnected = false }));
         Is("a linked PC, and the screen had them last: the screen", New(true).Decide(linked));
@@ -579,7 +579,13 @@ static class PadsCheck
         Is("black for a while, and the PC is connected: the PC keeps them", !owner.Decide(linked));
         Is("the PC is off: the screen", owner.Decide(linked with { PcConnected = false }));
         owner.DisplayCame();
-        Is("a display that was switched on: the screen", owner.Decide(linked));
+        Is("a display that was switched on: not in its first seconds", !owner.Decide(linked with { Came = true }));
+        Is("with nobody else to play for: at once", owner.Decide(alone with { Came = true }));
+        Is("then the screen", owner.Decide(linked));
+        owner.DisplayCame();
+        owner.WasInUse();
+        Is("unless somebody played in them: the PC keeps them", !owner.Decide(linked with { Came = true }) && !owner.Decide(linked));
+        owner.DisplayCame();
         owner.Decide(linked with { Lit = false });
         owner.Take();
         Is("View and Menu after black: the screen", owner.Decide(linked));

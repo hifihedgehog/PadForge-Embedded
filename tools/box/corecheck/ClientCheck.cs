@@ -787,7 +787,19 @@ static class ClientCheck
         Is("and no more", pc.Next(), Leaves);
         box.Screen.Plug(s_tv);
         Comes("a display that comes then shows the first page", () => box.Shows, FirstPage);
-        Comes("and the screen has the controllers, as before", () => box.Pads.Held);
+        Stays("for a few seconds it leaves the controllers to the PC, where somebody may play", () => !box.Pads.Held);
+        Volatile.Write(ref s_ahead, s_ahead + 5_000);
+        Comes("nobody did, and the screen has them, as before", () => box.Pads.Held);
+        box.Screen.Plug(null);
+        Until(() => box.Client.Page == null);
+        box.Screen.Plug(s_tv);
+        Until(() => box.Client.Page != null);
+        box.Pads.Look(PadGlance.Pressed);
+        Thread.Sleep(200);
+        Volatile.Write(ref s_ahead, s_ahead + 5_000);
+        Stays("a press in those seconds is somebody who plays, and the PC keeps them", () => !box.Pads.Held);
+        box.Pads.Look(PadGlance.Both);
+        Comes("until View and Menu are held", () => box.Pads.Held);
     }
 
     /// <summary>What the PC has to hear once it kept a view for this
@@ -867,7 +879,9 @@ static class ClientCheck
         Until(() => box.Client.Page == null);
         Thread.Sleep(100);
         box.Screen.Plug(s_tv);
-        Comes("a display that is switched off and on is lit, and somebody is in front of it", () => box.Shows == FirstPage && box.Pads.Held);
+        Comes("a display that is switched off and on is lit", () => box.Shows, FirstPage);
+        Volatile.Write(ref s_ahead, s_ahead + 5_000);
+        Comes("and somebody is in front of it, when nobody plays", () => box.Pads.Held);
         Volatile.Write(ref s_ahead, s_ahead + 600_000);
         Until(() => box.Client.Page == null);
         box.Client.Watch(s_pcId.ToLowerInvariant());

@@ -110,6 +110,10 @@ public sealed class CoreHost
     internal StreamClient Display { get; }
     internal StreamHost DisplayHost { get; }
 
+    /// <summary>A browser has the box's page open.</summary>
+    internal bool PageIsOpen { get => _pageIsOpen; private set => _pageIsOpen = value; }
+    volatile bool _pageIsOpen;
+
     /// <summary>The language picked in PadForge's settings, by its tag, or
     /// empty while none is picked (SettingsViewModel.cs 174). Any thread may
     /// read it: it reads one reference.</summary>
@@ -174,6 +178,7 @@ public sealed class CoreHost
         if (s.Detached || _root == null) return;
         if (_sessions.Count == 0) Stats();
         _sessions.Add(s);
+        PageIsOpen = true;
         var gw = new GraphWriter(_ids);
         _root.Configure(gw);
         s.Connection = new Connection(_ids, gw, text => Send(s, text), m => _log($"model: page {s.Number}: {m}"), Post);
@@ -339,7 +344,9 @@ public sealed class CoreHost
     {
         if (s.Detached) return;
         s.Detached = true;
-        if (_sessions.Remove(s) && s.Connection is { } c)
+        bool held = _sessions.Remove(s);
+        PageIsOpen = _sessions.Count > 0;
+        if (held && s.Connection is { } c)
             _log(string.Format(CultureInfo.InvariantCulture,
                 "model: page {0} closed after {1} messages, {2:N0} characters. {3} changes the page already held "
                 + "were not sent. {4} sweeps forgot {5} objects in {6:F1} ms. {7}",
