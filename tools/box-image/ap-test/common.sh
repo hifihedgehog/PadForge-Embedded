@@ -1,7 +1,15 @@
 # Shared by the access-point test scripts. Runs as root on a board.
 D=/var/tmp/aptest
 say() { echo "$(date +%T) $*" >> "$L"; sync "$L"; }
-home_ok() { nmcli -g GENERAL.STATE device show wlan0 2>/dev/null | grep -q '^100'; }
+# Home is up while wlan0 is connected with the home profile, whose UUID every
+# test writes down before it takes the network away. The board's own access
+# point puts wlan0 in state 100 too, so the state alone does not tell them
+# apart.
+home_ok() {
+  nmcli -g GENERAL.STATE device show wlan0 2>/dev/null | grep -q '^100' &&
+    nmcli -g UUID,TYPE,DEVICE connection show --active 2>/dev/null |
+      grep -qxF "$(cat $D/home-uuid 2>/dev/null):802-11-wireless:wlan0"
+}
 # The saved networks a test makes. The setup helper keeps a network that a
 # user joined as setup-UUID.nmconnection, so the home network can be one
 # too, and a clean-up by that name alone would delete it. A script writes
