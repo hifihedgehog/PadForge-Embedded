@@ -7,7 +7,8 @@ using System.Windows;
 namespace PadForge.Views
 {
     /// <summary>PixelOverlay.cs 27: a click-through window over the desktop.
-    /// It never shows on the box, so its IsVisible stays false.</summary>
+    /// A crosshair is one (BoxOverlays.cs). Any other never shows on the box,
+    /// so its IsVisible stays false.</summary>
     internal class PixelOverlay : Window
     {
         internal IntPtr Handle => IntPtr.Zero;
@@ -15,17 +16,6 @@ namespace PadForge.Views
         internal void Raise() { }
 
         internal void KeepOnTop() { }
-    }
-
-    /// <summary>PixelOverlay.cs 149-189. InputService reads a crosshair that
-    /// does not show as off its display (InputService.Crosshairs.cs 102-105).</summary>
-    internal sealed class CrosshairOverlay : PixelOverlay
-    {
-        public CrosshairOverlay(string title) => Title = title;
-
-        internal event Action ShownOrHiddenByDisplays { add { } remove { } }
-
-        internal void ShowLook(PadForge.Services.CrosshairData look) { }
     }
 
     /// <summary>SettingsPage.xaml.cs 15, a page. The box makes one, for the

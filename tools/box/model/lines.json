@@ -225,44 +225,6 @@
     "suffix": ""
   },
   {
-    "name": "ScreenOverlayContentView.Sizing.cs",
-    "source": "PadForge.App/Views/ScreenOverlayContentView.cs",
-    "parts": [
-      {
-        "first": 1,
-        "last": 3
-      },
-      {
-        "first": 8,
-        "last": 9
-      },
-      {
-        "first": 19,
-        "last": 20
-      },
-      {
-        "first": 46,
-        "last": 52
-      },
-      {
-        "text": ""
-      },
-      {
-        "first": 67,
-        "last": 75
-      }
-    ],
-    "check": {
-      "8": "namespace PadForge.Views",
-      "19": "public sealed class ScreenOverlayContentView : FrameworkElement",
-      "48": "internal static double PictureScale(",
-      "69": "internal static (int X, int Y) PanLimits(",
-      "75": "        }"
-    },
-    "prefix": "",
-    "suffix": "    }\n}"
-  },
-  {
     "name": "AccessibleNames.SlotTitle.cs",
     "source": "PadForge.App/Common/AccessibleNames.cs",
     "parts": [
@@ -11652,5 +11614,64 @@
     },
     "prefix": "// Its texts are measured and drawn by the box (screen/OverlayWindows.cs).\nusing TextBlock = BoxModel.OverlayLabel;",
     "suffix": ""
+  },
+  {
+    "name": "InputService.KeyboardScreens.cs",
+    "source": "PadForge.App/Services/InputService.KeyboardScreens.cs",
+    "check": {
+      "102": "private void ScheduleScreenOverlaySync()",
+      "129": "if (!item.Enabled)",
+      "169": "// Self-heal a saved place no monitor shows, e.g. a now-detached",
+      "170": "// display.",
+      "171": "if (!window.InGesture) Views.OverlayPlacement.EnsureOnScreen(window, item.Monitor);",
+      "172": "item.IsRunning = true;",
+      "190": "private const double ScreenOverlayStep = 32;",
+      "195": "private static void CenterScreenOverlay(Views.ScreenOverlay overlay, ScreenOverlayItem item)",
+      "196": "=> Views.FlyoutPlacement.CenterOn(overlay, Views.FlyoutPlacement.Of(overlay), (item.Number - 1) * ScreenOverlayStep);",
+      "321": "}"
+    },
+    "prefix": "",
+    "suffix": "",
+    "parts": [
+      {
+        "first": 1,
+        "last": 101
+      },
+      {
+        "text": "        internal void ScheduleScreenOverlaySync()"
+      },
+      {
+        "first": 103,
+        "last": 128
+      },
+      {
+        "text": "                // Without a display no overlay is up, and nothing is drawn for one.\n                if (!item.Enabled || !Views.ScreenOverlay.HasDisplay)"
+      },
+      {
+        "first": 130,
+        "last": 168
+      },
+      {
+        "text": "                // The window knows the box's display, and what to do with a place\n                // that is not on it (BoxScreenOverlay.cs).\n                window.PlaceOn(item);\n                item.IsRunning = true;"
+      },
+      {
+        "first": 173,
+        "last": 189
+      },
+      {
+        "text": "        internal const double ScreenOverlayStep = 32;"
+      },
+      {
+        "first": 191,
+        "last": 195
+      },
+      {
+        "text": "            => overlay.Center((item.Number - 1) * ScreenOverlayStep);"
+      },
+      {
+        "first": 197,
+        "last": 321
+      }
+    ]
   }
 ]

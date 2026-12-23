@@ -146,6 +146,8 @@ PadForge.App/Services/TouchController/TouchControllerService.cs
 PadForge.App/ViewModels/KeyTargetPickerViewModel.cs
 PadForge.App/ViewModels/TelemetryChannelOptions.cs
 PadForge.App/Common/Crosshairs/CrosshairPlace.cs
+PadForge.App/Controls/CrosshairView.cs
+PadForge.App/Views/ScreenOverlayContentView.cs
 PadForge.App/Common/Crosshairs/DisplayBounds.cs
 PadForge.App/Common/Input/InputActivity.cs
 PadForge.App/Common/Input/KeyboardScreens/Strike7Screen.cs
@@ -471,7 +473,6 @@ PadForge.App/Services/InputService.DeviceOverlays.cs
 PadForge.App/Services/InputService.Falcon.cs
 PadForge.App/Services/InputService.GameMods.cs
 PadForge.App/Services/InputService.GameTelemetry.cs
-PadForge.App/Services/InputService.KeyboardScreens.cs
 PadForge.App/Services/InputService.OnScreenKeyboard.cs
 PadForge.App/Services/InputService.ProblemRecording.cs
 PadForge.App/Services/InputService.Tablets.cs

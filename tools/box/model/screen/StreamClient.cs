@@ -308,6 +308,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         var on = _screen.Display;
         if (on == _on) return;
         _on = on;
+        _host.Sees(on);
         NoPainter();
         if (on == null)
         {
