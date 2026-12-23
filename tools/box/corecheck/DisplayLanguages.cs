@@ -164,8 +164,16 @@ static class DisplayLanguages
         Is("its ellipsis too", cut.Lines[0].Cut && Left(cut) == "\u2026", Left(cut));
         // A code in groups among the words keeps the order of its groups.
         var code = ScreenPainter.Lay(ScreenWords.Of("RemoteLink_Identity") + ": " + ScreenWords.Alone("1111 A0F3") + ".", 20, default, int.MaxValue);
-        string seen = string.Concat(code.Lines[0].Runs.Select(r => r.Glyphs == null ? r.Text : string.Concat(r.Glyphs.Select(g => char.ConvertFromUtf32(g.CodePoint)))));
+        static string Seen(BoxText.Layout text) => string.Concat(text.Lines[0].Runs.Select(r => r.Glyphs == null ? r.Text : string.Concat(r.Glyphs.Select(g => char.ConvertFromUtf32(g.CodePoint)))));
+        string seen = Seen(code);
         Is("a code among the words keeps its order", seen.Contains("1111 A0F3"), string.Concat(seen.Select(c => c < 128 ? c.ToString() : "?")));
+        foreach (string tag in new[] { "ar", "fa", "ur", "ckb" })
+        {
+            Speak(tag);
+            seen = Seen(ScreenPainter.Lay(ScreenWords.Display(new("2", 1920, 1080)), 20, default, int.MaxValue));
+            int wide = seen.IndexOf("1920", StringComparison.Ordinal), high = seen.IndexOf("1080", StringComparison.Ordinal);
+            Is("a display's width comes before its height, " + tag, wide >= 0 && high > wide, string.Concat(seen.Select(c => c < 128 ? c.ToString() : "?")));
+        }
     }
 
     static void NoTextIsLeft(Func<List<(string Name, ScreenPage Page)>> samples)

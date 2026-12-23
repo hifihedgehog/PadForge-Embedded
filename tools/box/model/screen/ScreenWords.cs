@@ -198,6 +198,9 @@ internal static class ScreenWords
     internal static string Display(ScreenMonitor m)
     {
         int digit = m.Id.AsSpan().IndexOfAnyInRange('0', '9');
-        return Of("Pad_Lighting_ScreenDisplayItem", digit < 0 ? "" : m.Id[digit..], m.Width.ToString(CultureInfo.InvariantCulture), m.Height.ToString(CultureInfo.InvariantCulture));
+        // The width comes before the height, also among words that run from
+        // right to left: the two and the sign between them keep one direction.
+        var (from, to) = s_now.RightToLeft ? (Isolate, Isolated) : ("", "");
+        return Of("Pad_Lighting_ScreenDisplayItem", digit < 0 ? "" : m.Id[digit..], from + m.Width.ToString(CultureInfo.InvariantCulture), m.Height.ToString(CultureInfo.InvariantCulture) + to);
     }
 }
