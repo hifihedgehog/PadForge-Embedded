@@ -280,8 +280,11 @@
         set(obj, prop, value) {
             write(obj, prop, value, AGAIN);
         },
+        // Returns whether the box was asked.
         invoke(obj, command, arg) {
-            if (sends(obj)) send({ op: "invoke", id: obj.$id, command, arg: arg === undefined ? null : mention(arg) });
+            if (!sends(obj)) return false;
+            send({ op: "invoke", id: obj.$id, command, arg: arg === undefined ? null : mention(arg) });
+            return true;
         },
         // Asks the box to send obj[prop] again, or every member of obj when
         // prop is left out, though the page holds them. The box answers this

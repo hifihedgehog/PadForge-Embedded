@@ -236,6 +236,15 @@
 .gp-dialog .pr-dlg-foot { align-items: center; }
 .gp-dialog .gp-foot-note { flex: 1 0 160px; min-width: 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 
+/* A low window: its middle scrolls, so that the middle has what each tab
+   needs and nothing stands over the tabs or under the foot. */
+@media (max-height: 600px) {
+    .gp-dialog .pr-dlg-body { overflow: hidden auto; }
+    .gp-dialog .gp-pane { flex: 1 0 auto; }
+    .gp-dialog .gp-starters { overflow: visible; }
+    .gp-dialog .gp-workshop { flex: 1 0 320px; }
+}
+
 /* A narrow page (shell/shell.css): the games or a game's configs stand over
    What Comes Across, each with a list of its own, and the panel scrolls
    where it is too low for both. */

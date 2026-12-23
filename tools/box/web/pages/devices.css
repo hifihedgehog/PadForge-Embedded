@@ -1293,6 +1293,23 @@
     .dv-headrow { margin-top: 16px; }
     .dv-filters { margin-block: 12px; }
 }
+/* Beside the list, the picked device's panel stays in sight as the page
+   scrolls to a row far down. What is longer than the page scrolls in it, with
+   its bar beside the page's own. */
+@media (min-width: 641px) and (max-height: 500px) {
+    #page-devices:not(.dv-stacked) .dv-panelscroll {
+        align-self: start;
+        position: sticky;
+        top: 0;
+        max-height: calc(100vh - 60px);
+        /* A phone's 100vh counts the strip under its browser's bars. */
+        max-height: calc(100dvh - 60px);
+        overflow: hidden auto;
+        scrollbar-gutter: stable;
+        margin-inline-end: 14px;
+        padding-inline-end: calc(var(--PageSide) - 14px - var(--dv-gutter-panel, 0px));
+    }
+}
 /* On a narrow page a row's pills stand under its name, which takes the row's
    width. */
 @media (max-width: 640.98px) {

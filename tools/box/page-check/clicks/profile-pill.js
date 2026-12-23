@@ -14,6 +14,7 @@
 //   fresh connection. The Default row goes back.
 // - Opened from the keyboard, the first row takes the focus, Down moves
 //   it, Escape closes the switcher and the focus goes back to the pill.
+// - Drawn again while it is open, it keeps the keyboard on its row.
 // - A press outside closes it.
 (async function () {
     "use strict";
@@ -157,6 +158,9 @@
         await B.waitFor(function () { return document.activeElement === first; }, 2000, "the first row's focus");
         await B.press(first, "ArrowDown", "the first row");
         if (document.activeElement !== rows()[1]) throw new Error("Down did not move the focus to the second row");
+        // The box sends its profiles anew, as when a game loads another one.
+        M.receive({ op: "change", id: settings().$id, prop: "ProfileItems", value: items().map(function (p) { return { $ref: p.$id }; }) });
+        if (document.activeElement !== rows()[1]) throw new Error("the switcher drawn again lost the keyboard's place in it");
         await B.press(rows()[1], "Escape", "the second row");
         await B.waitFor(function () { return !sw() && document.activeElement === pill(); }, 3000, "Escape's close and the pill's focus");
         // Any close holds the pill off for 300 ms (5850-5853).

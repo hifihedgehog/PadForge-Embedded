@@ -7,6 +7,8 @@
 // - Between the new connection and its state, a switch of the Settings page
 //   sends nothing.
 // - An object of the state before it sends nothing afterward either.
+// - Add a Controller opened between the two has its tiles once the state comes.
+// - The profile switcher that was open has the new state's profiles.
 // - The new state's own objects are written and asked as before.
 (async function () {
     "use strict";
@@ -48,6 +50,8 @@
         document.body.appendChild(frame);
         await B.waitFor(function () { return there() && there().BoxShell && there().BoxShell.link && toggle(); }, 20000, "the page in the frame");
         listen();
+        q("#tb-profile").click();
+        var row = await B.waitFor(function () { return q(".pf-switcher-row"); }, 5000, "the profile switcher");
         var old = model().root().Main.Settings;
 
         B.step("a connection whose state has not come");
@@ -65,9 +69,14 @@
             + sent.map(function (m) { return m.op + " " + (m.prop || m.command); }).join(", "));
         out.notes.push("a switch pressed before the box's state came sent nothing");
 
+        there().BoxShell.openAddController(q("#tb-profile"));
+
         B.step("an object of the state before");
         release();
         await B.waitFor(function () { return model().root().Main.Settings !== old; }, 5000, "the new state");
+        await B.waitFor(function () { return q(".type-tile"); }, 5000, "the tiles of Add a Controller, opened before the state came");
+        there().BoxShell.closeDialog(false);
+        if (row.isConnected) throw new Error("the profile switcher shows the rows of the state before");
         sent = [];
         model().set(old, "SelectedLanguage", old.SelectedLanguage);
         model().invoke(old, "CheckForUpdatesCommand");
@@ -87,7 +96,7 @@
         await B.sleep(500);
 
         out.records.push({ line: 0, check: "after a connection ended, the page sends nothing about the objects it had, neither before the "
-            + "new state comes nor after it, and the new state's objects are written as before" });
+            + "new state comes nor after it, what the shell has open follows the new state, and the new state's objects are written as before" });
         out.ok = true;
     } catch (err) {
         out.error = String(err && err.message || err);

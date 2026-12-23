@@ -3,9 +3,12 @@
 // what Add a Controller shows to every page, and the second page's answer is
 // not the first page's.
 // - The type bar a page opened for its Xbox controller keeps Xbox marked as a
-//   page in a frame opens the bar of a PlayStation controller.
+//   page in a frame opens the bar of a PlayStation controller, after it or in
+//   the same moment.
 // - Add a Controller keeps the tile that has the keyboard as the frame's page
 //   opens its own, so Enter makes the controller that was chosen.
+// - Add a Controller opened for a device has that device, and opened for none
+//   it has no other page's, when both pages open theirs in the same moment.
 // The run makes two controllers and deletes them.
 (async function () {
     "use strict";
@@ -46,6 +49,13 @@
         await B.sleep(800);
         if (marked() !== was) faults.push("the Xbox controller's type bar marked " + was + ", and after the other page's it marks " + (marked() || "nothing"));
         document.querySelector(".type-bar").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        await B.sleep(400);
+        S.openTypeBar(document.querySelector(".addc, #add-controller"), made[0], document.getElementById("add-controller"));
+        there().padforge.model.invoke(there().padforge.model.root(), "ShowTypeBar", { PadIndex: made[1] });
+        await B.waitFor(marked, 5000, "the type bar's mark");
+        await B.sleep(800);
+        if (marked() !== was) faults.push("the type bar opened in the same moment as the other page's marks " + (marked() || "nothing"));
+        document.querySelector(".type-bar").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 
         B.step("two Add a Controller");
         S.openAddController(document.body);
@@ -60,6 +70,30 @@
         if (now) faults.push("Add a Controller with " + name + " chosen by the keyboard was drawn again with " + now + ", and the keyboard is on "
             + (document.activeElement.getAttribute("aria-label") || document.activeElement.tagName));
         document.querySelector(".quiet-close").click();
+        // The other page asks first, so its answer comes first. The device is
+        // one the box does not know, so only a question for it lists it.
+        var device = "11111111-2222-3333-4444-555555555555";
+        function chosen() {
+            var c = document.querySelectorAll(".addc-driven input");
+            return c.length + " choices under Driven By" + (c.length ? " with number " + (Array.from(c).findIndex(function (r) { return r.checked; }) + 1) + " picked" : "");
+        }
+        async function openBoth(theirs, mine) {
+            there().padforge.model.invoke(there().padforge.model.root(), "OpenAddController", { Device: theirs });
+            if (mine !== undefined) S.openAddController(document.body, mine);
+            else S.openAddController(document.body);
+            await B.waitFor(function () { return document.querySelector(".type-tile.available"); }, 5000, "the tiles");
+            await B.sleep(800);
+            var got = chosen();
+            document.querySelector(".quiet-close").click();
+            await B.sleep(200);
+            return got;
+        }
+        var alone = await openBoth(null), own = await openBoth(device, device);
+        if (alone === own) throw new Error("a device of its own changes nothing in Add a Controller: " + own);
+        var got = await openBoth(null, device);
+        if (got !== own) faults.push("Add a Controller opened for a device in the same moment as the other page's has " + got + ", and alone " + own);
+        got = await openBoth(device);
+        if (got !== alone) faults.push("Add a Controller opened for no device in the same moment as the other page's for one has " + got + ", and alone " + alone);
         if (faults.length) throw new Error(faults.join(" || "));
         out.records.push({ line: 0, check: "a type bar and Add a Controller keep what they show while another page opens its own" });
         out.ok = true;

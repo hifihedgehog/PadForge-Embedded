@@ -184,9 +184,7 @@
     // Runs a call or command of the box's on obj while the socket is open.
     // Returns whether it went.
     function invoke(obj, name, arg) {
-        if (!obj || !Shell.link || !toModel) return false;
-        Model.invoke(obj, name, arg);
-        return true;
+        return !!obj && Shell.link && toModel && Model.invoke(obj, name, arg);
     }
     Shell.invoke = invoke;
 
@@ -589,6 +587,12 @@
         }
         render();
         leaveGonePad();
+        // What the shell holds open over the page. The type bar is for a slot
+        // of the state before, the switcher's rows name its profiles, and Add
+        // a Controller asks again when its question had no answer.
+        closeTypeBar(false);
+        drawSwitcher();
+        if (dialog && dialog.kind === "add" && !dialog.vm) askAddController(dialog);
         // A page nobody looks at moves the box nowhere when it connects again.
         if (document.visibilityState === "visible") tellCurrent();
         reviewChanged();
@@ -1257,9 +1261,17 @@
     function typeBarChanged() {
         var t = typeBar;
         var r = rootOf(), list = r && r.TypeBar;
-        // The box answers every page. The first list is this bar's, and one
-        // after it is another page's, for a slot of its own.
         if (!t || t.filled || !list || list === t.old) return;
+        // The box answers every page, and of two that ask in the same moment
+        // each can get the other's list alone. One that does not mark this
+        // slot's type is asked for once more. After the bar has its list, any
+        // other is another page's.
+        var own = list.some(function (c) { return c.active && c.type === outputTypeOf(t.padIndex); });
+        if (!own && !t.again) {
+            t.again = true;
+            t.old = list;
+            if (invoke(r, "ShowTypeBar", { PadIndex: t.padIndex })) return;
+        }
         t.filled = true;
         t.el.textContent = "";
         list.forEach(function (c) {
@@ -1413,6 +1425,8 @@
         var st = settingsOf();
         if (!switcher || !st) return;
         var scroll = switcher.scroll;
+        // A keyboard that is on a row stays on that place in the list.
+        var at = Array.prototype.indexOf.call(scroll.querySelectorAll(".pf-switcher-row"), document.activeElement);
         scroll.textContent = "";
         (Array.isArray(st.ProfileItems) ? st.ProfileItems : []).forEach(function (item) {
             if (!item || typeof item !== "object") return;
@@ -1429,6 +1443,8 @@
             scroll.appendChild(row);
         });
         if (UI && UI.refresh) UI.refresh(scroll);
+        var rows = scroll.querySelectorAll(".pf-switcher-row");
+        if (at >= 0 && rows.length) rows[Math.min(at, rows.length - 1)].focus({ preventScroll: true });
     }
 
     // Placement Bottom on the pill (5852-5853): the popup's corner at the
@@ -2294,20 +2310,33 @@
         d.body = h("div", "addc-body");
         frame.appendChild(d.body);
         frame.appendChild(h("div", "addc-foot", W.AddController_Foot));
-        var r = rootOf();
-        d.old = r ? r.AddController : null;
         close.focus();
-        invoke(r, "OpenAddController", { Device: d.device });
+        askAddController(d);
     }
     Shell.openAddController = openAddController;
+
+    function askAddController(d) {
+        var r = rootOf();
+        d.old = r ? r.AddController : null;
+        return invoke(r, "OpenAddController", { Device: d.device });
+    }
 
     // The box's view model for the open dialog.
     function addControllerChanged() {
         var d = dialog;
         if (!d || d.kind !== "add") return;
         var r = rootOf(), vm = r && r.AddController;
-        // The first is this dialog's. One after it answers another page.
         if (!vm || d.vm || vm === d.old) return;
+        // As with the type bar, the first can be another page's, asked for in
+        // the same moment. One for a device lists that device alone, before
+        // Choose Later. A list without this dialog's device, and a list of one
+        // where it asked for all, is asked for once more. After the dialog
+        // has its list, any other is another page's.
+        var own = d.device ? String(vm.SelectedDevice).toLowerCase() === d.device.toLowerCase() : (vm.Devices || []).length !== 2;
+        if (!own && !d.again) {
+            d.again = true;
+            if (askAddController(d)) return;
+        }
         d.vm = vm;
         d.selected = vm.SelectedDevice;
         drawAddController(d, vm);
