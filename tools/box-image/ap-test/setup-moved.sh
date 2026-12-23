@@ -1,16 +1,20 @@
-# Box-in-use side of the setup test: what a box whose access code has opened
-# the page gives away on its setup network, and when its plain address shows
-# the code. Run as root through systemd-run from a copy that starts with
-# common.sh, on a board where install.sh has installed the box and the setup
-# helper, with the start time in seconds since 1970. It runs two cases:
-#   failed: the home network is down and the helper starts, as in another
-#           place. The view's state and a join's answer must keep the code
-#           back, the view must name the address that shows it after a join,
-#           and a join for the home network with a random wrong password must
+# Box-in-use side of the setup test. Run as root through systemd-run from a
+# copy that starts with common.sh, on a board where install.sh has installed
+# the box and the setup helper, and whose access code has opened the page,
+# with the start time in seconds since 1970. In none of its three cases may
+# the setup network give the code away:
+#   moved:  the home network is down, no file says that the box has had a
+#           network, and the helper starts. A start in another place leaves
+#           the same. The view must name the address that shows the code after
+#           a join, and a join for the home network with a random wrong
+#           password must change nothing.
+#   lost:   home comes back, which writes the file, goes down again, and the
+#           helper is restarted, which removes its runtime folder. The view
+#           must say to switch the box off and on, and the same join must
 #           change nothing.
 #   joined: home comes back, and the helper starts with the mark that a join
-#           leaves when it worked, written here by hand, so the test makes no
-#           join that would take the place of the home network's profile. The
+#           leaves when it worked, written here by hand, since a join that
+#           works would take the place of the home network's profile. The
 #           plain address must show the code until a visit with it.
 # The plain address is asked for on 127.0.0.1, which the page server treats as
 # any address that is not the access point's. The mark stays at the end, since
@@ -18,6 +22,8 @@
 # It logs no network name, password or access code.
 L=$D/setup-moved.log
 START=$1
+N=/run/padforge-embedded-had-network
+R=/run/padforge-embedded-setup
 M=/var/lib/padforge-embedded-setup/joined
 U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
 echo "$U" > $D/home-uuid; sync
@@ -30,8 +36,9 @@ cleanup() {
   touch $D/done; sync
 }
 trap cleanup EXIT
+there() { [ -e $N ] && echo there || echo missing; }
 [ -n "$U" ] || { say "no active home profile"; exit 1; }
-say "saved networks $(find $K -type f | wc -l), helper profiles $(helper_files), helper $(systemctl is-active padforge-embedded-setup), box $(systemctl is-active padforge-embedded), a mark of a join $([ -e $M ] && echo there || echo missing)"
+say "saved networks $(find $K -type f | wc -l), helper profiles $(helper_files), helper $(systemctl is-active padforge-embedded-setup), box $(systemctl is-active padforge-embedded), had-network file $(there)"
 while [ "$(date +%s)" -lt "$START" ]; do sleep 1; done
 cat > $D/moved.py <<'PY'
 import http.client, importlib.machinery, importlib.util, json, os, secrets, socket, sys, time
@@ -81,8 +88,9 @@ def mark():
             held = f.read().strip()
     except OSError:
         held = None
-    return "the helper's answer holds the file's mark: %s, the box has taken it: %s" % (
-        yes(ask({"op": "state"}).get("joined") == held), yes(held and box().get("Joined") == held))
+    return "a mark %s, the same in the helper's answer: %s, taken by the box: %s" % (
+        "there" if held else "missing", yes(ask({"op": "state"}).get("joined") == held),
+        yes(held and box().get("Joined") == held))
 def plain():
     s1, d1 = fetch("/", at="127.0.0.1")
     s2, d2 = fetch("/first-visit", at="127.0.0.1")
@@ -106,7 +114,8 @@ while time.monotonic() - t0 < 220 and st.get("state") != "hotspot":
 if st.get("state") != "hotspot":
     say("%s: no access point within 220 s" % label)
     raise SystemExit(1)
-say("%s: access point up after %d s, %s" % (label, time.monotonic() - t0, mark()))
+say("%s: access point up after %d s, had-network file %s, the helper says %s" % (
+    label, time.monotonic() - t0, "there" if os.path.exists(sh.HAD_NETWORK_FILE) else "missing", st.get("had_network")))
 with open("/var/lib/padforge-embedded-setup/number", encoding="ascii") as f:
     own = "PadForge-Setup-" + f.read().strip()
 say("%s: its name is PadForge-Setup- and the board's number: %s" % (label, yes(st.get("name") == own)))
@@ -120,33 +129,45 @@ if not mine:
     raise SystemExit(1)
 say("%s: the plain address before the join: %s" % (label, plain()))
 s_, d = fetch("/setup/state")
-say("%s: /setup/state answers %s, givesCode %s, the code in it: %s, with no join made" % (
-    label, s_, obj(s_, d).get("givesCode"), yes(obj(s_, d).get("code") == code)))
+say("%s: /setup/state answers %s, givesCode %s, codeAfter %s, the code in it: %s, with no join made" % (
+    label, s_, obj(s_, d).get("givesCode"), obj(s_, d).get("codeAfter"), yes(code.encode() in d)))
 s_, d = fetch("/setup")
-say("%s: /setup answers %s, holds the sentence for a box in use: %s, the code: %s" % (
-    label, s_, yes(b'"Box_SetUp_CodeAfter_Format":"After PadForge joins, open {0} on that network.' in d), yes(code.encode() in d)))
+say("%s: /setup answers %s, holds both sentences: %s, the code: %s" % (
+    label, s_, yes(b'"Box_SetUp_NoCode":"The access code will not show here until' in d
+                   and b'"Box_SetUp_CodeAfter_Format":"After PadForge joins, open {0} on that network.' in d),
+    yes(code.encode() in d)))
 body = json.dumps({"id": mine[0]["id"], "password": secrets.token_hex(10)}).encode("utf-8")
 s_, d = fetch("/setup/join", "POST", body, {"Content-Type": "application/json", "X-PadForge-Setup": "1"})
 r = obj(s_, d)
 page = "http://%s.local:8088/" % socket.gethostname().split(".")[0]
-say("%s: the join answers %s, accepted %s, carries the code: %s, the address: %s" % (
-    label, s_, r.get("accepted"), yes(r.get("code") == code) if "code" in r else "no",
+say("%s: the join answers %s, accepted %s, codeAfter %s, carries the code: %s, the address: %s" % (
+    label, s_, r.get("accepted"), r.get("codeAfter"), yes(code.encode() in d),
     "with the code" if r.get("address") == page + "?code=" + code else "without it" if r.get("address") == page else "other"))
 t0 = time.monotonic()
 while time.monotonic() - t0 < 100:
     time.sleep(2)
     s_, d = fetch("/setup/state")
     if s_ == 200 and obj(s_, d).get("error") is not None:
-        say("%s: after %d s /setup/state answers state %s, error %s, givesCode %s" % (
-            label, time.monotonic() - t0, obj(s_, d).get("state"), obj(s_, d).get("error"), obj(s_, d).get("givesCode")))
+        say("%s: after %d s /setup/state answers state %s, error %s, codeAfter %s" % (
+            label, time.monotonic() - t0, obj(s_, d).get("state"), obj(s_, d).get("error"), obj(s_, d).get("codeAfter")))
         break
 say("%s: the plain address after the join: %s" % (label, plain()))
 PY
 run_case() { python3 -I $D/moved.py "$1" "$U" >> $L 2>&1; }
 systemctl stop padforge-embedded-setup
 nmcli connection down uuid "$U" >/dev/null 2>&1 && say "home network taken down"
+rm -f $N
+say "helper stopped, runtime folder $([ -e $R ] && echo there || echo gone), had-network file $(there)"
 systemctl start padforge-embedded-setup
-run_case failed
+run_case moved
+nmcli --wait 60 connection up uuid "$U" >/dev/null 2>&1
+sleep 5
+say "home $(home_ok && echo up || echo down), had-network file $(there)"
+nmcli connection down uuid "$U" >/dev/null 2>&1 && say "home network taken down again"
+was=$(stat -c %i $R)
+systemctl restart padforge-embedded-setup
+say "helper restarted, runtime folder made anew: $([ "$(stat -c %i $R)" != "$was" ] && echo yes || echo no), had-network file $(there)"
+run_case lost
 nmcli --wait 60 connection up uuid "$U" >/dev/null 2>&1
 sleep 5
 say "home $(home_ok && echo up || echo down)"
