@@ -6,6 +6,7 @@
 // there as pictures, to be looked at. With "panels" and a number it reads the
 // touch panels that are there for that many seconds, and says what each finger
 // does. With "show" it puts a pad on a display (TouchShow.cs).
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using BoxModel;
 using PadForge.Common;
@@ -464,10 +465,25 @@ static class TouchCheck
         Do(TouchStep.Up, 5, menu.X + menu.W / 2, menu.Y + menu.H * 3 / 4);
         Is("whose lower row is Switch Pad", asked.Calls.Contains("switch 1") && !asked.Calls.Contains("arrange"));
 
+        // Windows and pictures in memory. A slider on the page has the pad made
+        // anew at each step.
+        string Kept() => string.Join(" ", new[] { (typeof(TouchWindows), "s_windows"), (typeof(OverlayNative), "s_pictures"), (typeof(OverlayNative), "s_contexts") }
+            .Select(f => ((System.Collections.ICollection)f.Item1.GetField(f.Item2, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Count));
+        void Again(int version)
+        {
+            windows.Show(new TouchControllerShow(pad, Scene(pad, 1920, 1080), s_look with { Opacity = 0.4 + version * 0.01 }, new TouchControllerDisplay("", 0, 0, 1920, 1080), device, () => false, false, version));
+            windows.FlushForTest();
+        }
+        Again(2);
+        string kept = Kept();
+        for (int version = 3; version <= 12; version++) Again(version);
+        Is("shown ten times more, it keeps no more windows and pictures", Kept(), kept);
+
         windows.TakeDown();
         windows.FlushForTest();
         Is("taken down, nothing is left", layer.Look(over, 0) && layer.Place.Empty && !layer.Look(over, 0));
         windows.CloseForTest();
+        Is("and closed, it keeps none", Kept(), "0 0 0");
     }
 
     // ----- the Touchpad Overlay ---------------------------------------------
