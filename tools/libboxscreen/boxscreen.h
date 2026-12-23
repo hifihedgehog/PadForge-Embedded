@@ -142,8 +142,8 @@ BOXAPI int32_t boxdisp_picture(BoxDisplay *d, const BoxPicture *picture, const B
 BOXAPI int32_t boxdisp_lens(BoxDisplay *d, const BoxRect *from, const BoxRect *to);
 
 // A canvas to draw into: 32 bits a pixel, blue first, with the color multiplied
-// by the opacity. The answer is its number, 0 or 1, since two take turns, and a
-// new one is empty. -EBUSY: both are in use until the next change has reached
+// by the opacity. The answer is its number, 0 to 2, since three take turns, and
+// a new one is empty. -EBUSY: all are in use until the next change has reached
 // the display. The memory is slow to read, so draw elsewhere and copy.
 BOXAPI int32_t boxdisp_canvas(BoxDisplay *d, int32_t width, int32_t height, void **pixels, int32_t *stride);
 
@@ -151,9 +151,10 @@ BOXAPI int32_t boxdisp_canvas(BoxDisplay *d, int32_t width, int32_t height, void
 // scaled to the place it is to fill, or null for none.
 BOXAPI int32_t boxdisp_overlay(BoxDisplay *d, const BoxRect *part, const BoxRect *to);
 
-// Sends what changed. 1: sent. 0: nothing changed, the last change has not
-// reached the display yet, or a picture is held for a moment to make up for a
-// queue. Call it after every wait, at least once in a few refreshes.
+// Sends what changed. 0: nothing changed. 1: sent. 2: it waits, since the last
+// change has not reached the display yet, or a picture is held for a moment to
+// make up for a queue. Call it after every wait, and while it answers 2 at
+// least once in a few refreshes.
 BOXAPI int32_t boxdisp_commit(BoxDisplay *d);
 
 // 1: a change reached the display. 0: none since the last call.

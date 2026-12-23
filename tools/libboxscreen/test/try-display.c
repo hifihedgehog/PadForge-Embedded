@@ -138,7 +138,7 @@ static int settle(BoxDisplay *d)
 {
     BoxFlip flip;
     int sent = boxdisp_commit(d);
-    if (sent <= 0) { printf("commit: %s\n", sent ? strerror(-sent) : "nothing sent"); return -1; }
+    if (sent != 1) { printf("commit: %s\n", sent < 0 ? strerror(-sent) : "nothing sent"); return -1; }
     int32_t fd = boxdisp_fd(d);
     int64_t t = now();
     while (boxdisp_next(d, &flip) != 1) {

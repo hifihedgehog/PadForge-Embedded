@@ -37,6 +37,7 @@ struct drm_mode_closefb {
 #define MOST_MODES 128
 #define MOST_PICTURES 32 // the decoder's OUT_BUFFERS
 #define MOST_PROPS 64    // of one object, and of one change
+#define CANVASES 3       // one shown, one on its way there, and one to draw into
 
 // The layers this program drives, by their place in `layer`.
 enum { PICTURE, LENS, OVERLAY, LAYERS };
@@ -92,7 +93,7 @@ struct BoxDisplay {
     int32_t freed[MOST_PICTURES * 2];
     int freedCount;
 
-    Memory canvas[2];
+    Memory canvas[CANVASES];
     int drawing;                // the canvas that boxdisp_canvas gave last
 
     Memory written;
@@ -636,7 +637,7 @@ int32_t boxdisp_stop(BoxDisplay *d)
     d->drawing = -1;
     for (int i = 0; i < MOST_PICTURES; i++) { close_frame(d->fd, d->frames[i]); d->frames[i] = 0; }
     for (int i = 0; i < 4; i++) { close_frame(d->fd, d->oldFrames[i]); d->oldFrames[i] = 0; }
-    for (int i = 0; i < 2; i++) free_memory(d->fd, &d->canvas[i]);
+    for (int i = 0; i < CANVASES; i++) free_memory(d->fd, &d->canvas[i]);
     free_memory(d->fd, &d->written);
     if (d->fence >= 0) close(d->fence);
     d->fence = -1;
@@ -711,7 +712,7 @@ int32_t boxdisp_canvas(BoxDisplay *d, int32_t width, int32_t height, void **pixe
     if (!d->layer[OVERLAY]) return -ENOTSUP;
     if (width < 1 || height < 1 || width > 4096 || height > 4096) return -EINVAL;
     int n = -1;
-    for (int i = 0; i < 2 && n < 0; i++)
+    for (int i = 0; i < CANVASES && n < 0; i++)
         if (i != d->now.canvas && !(d->pending && i == d->sent.canvas) && i != d->next.canvas) n = i;
     // One that was asked for and never sent can be drawn over.
     if (n < 0 && d->next.canvas >= 0 && d->next.canvas != d->now.canvas && !(d->pending && d->next.canvas == d->sent.canvas))
@@ -770,7 +771,8 @@ static void layer_on(Change *c, const Props *q, uint32_t frame, uint32_t pipe, c
 int32_t boxdisp_commit(BoxDisplay *d)
 {
     if (!d->output) return -ENODEV;
-    if (d->pending || !d->changed || (d->until && clock_now() < d->until)) return 0;
+    if (!d->changed) return 0;
+    if (d->pending || (d->until && clock_now() < d->until)) return 2;
     d->until = 0;
     const Shown *n = &d->next;
     Change c = { 0 };
@@ -805,7 +807,7 @@ int32_t boxdisp_commit(BoxDisplay *d)
     int32_t fence = -1;
     int e = add_written(d, &c, &fence);
     if (e >= 0) e = apply(d, &c, DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT);
-    if (e == -EBUSY) return 0; // the kernel is still at the change before
+    if (e == -EBUSY) return 2; // the kernel is still at the change before
     if (e < 0) return e;
     keep_fence(d, fence);
     d->sent = d->next;

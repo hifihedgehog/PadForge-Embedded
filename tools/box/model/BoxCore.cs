@@ -489,6 +489,14 @@ namespace BoxModel
             // libusb, which a G19's screen and an Apex 4's send call
             // (shims/BoxG19.cs and shims/BoxApex4.cs).
             if (library == "libusb-1.0.so.0") return IntPtr.Zero;
+            // The box's own library for its display (screen/ScreenLib.cs),
+            // which the installer builds beside SDL's. A board whose
+            // installation is from before it has none.
+            if (library == ScreenLib.Lib)
+            {
+                string at = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(s_sdl)) ?? ".", library);
+                return System.IO.File.Exists(at) ? NativeLibrary.Load(at) : IntPtr.Zero;
+            }
             if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
                 && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
                 return NativeLibrary.Load(s_winshim);

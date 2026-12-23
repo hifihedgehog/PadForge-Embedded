@@ -32,7 +32,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;shims/*.cs" />
+    <Compile Include="*.cs;shims/*.cs;screen/*.cs" />
     <Compile Include="$(ModelExtractDir)/*.cs" Condition="'$(ModelExtractDir)' != ''" />
     <!-- PadForge's English strings, under the name Strings.Designer.cs line
          14 asks its ResourceManager for. Without them every string lookup
