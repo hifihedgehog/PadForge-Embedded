@@ -248,3 +248,13 @@
     cursor: nwse-resize;
     opacity: 0.7;
 }
+
+/* A narrow page (shell/shell.css): what stood at the control column stands
+   under its row, and a button on a line of its own starts where the line
+   does. */
+@media (max-width: 640.98px) {
+    #page-extras .ex-os-note { margin-block-start: 0; margin-inline: 0; }
+    #page-extras .ex-os-picker { margin-inline: 0; }
+    #page-extras .setting-row > :has(+ .ex-os-after) { margin-inline-end: 12px; }
+    #page-extras .setting-row > .ex-os-after { margin-inline-start: 0; }
+}
