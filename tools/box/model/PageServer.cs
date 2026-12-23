@@ -159,7 +159,7 @@ public sealed class PageServer
     readonly Saved _saved;
     readonly HttpListener _listener = new();
     readonly CancellationTokenSource _stop = new();
-    readonly Queue<long> _failures = new();
+    readonly List<long> _failures = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly BoxPlay _play;
 
@@ -266,15 +266,20 @@ public sealed class PageServer
             // sends requests or wrong codes cannot shut the page for a
             // browser that is in.
             string given = GivenCode(req, pass);
-            if (given != null && TooManyFailures())
+            bool wrong = given != null && !Same(given, pass.Code);
+            long tried = 0;
+            if (given != null && !MayTry(wrong, out tried))
             {
                 await Text(res, 429, "text/plain", PageLanguage.Word("Box_TooManyTries", Language(req)));
                 return;
             }
             if (!Admitted(req, res, path, given, pass))
             {
-                if (await FirstVisit(req, res, path)) return;
-                if (given != null) Failed();
+                if (await FirstVisit(req, res, path))
+                {
+                    if (wrong) TakeBack(tried);
+                    return;
+                }
                 await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", path == RemotePlayPage ? BoxPlay.PageAddress(req) : "/"));
                 return;
             }
@@ -1228,19 +1233,27 @@ public sealed class PageServer
     static bool Same(string a, string b) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
 
-    bool TooManyFailures()
+    /// <summary>Whether a code may be tried now: not after twenty wrong ones
+    /// within a minute. A wrong one counts here, before its answer. The
+    /// answer can wait for the setup helper (<see cref="FirstVisit"/>), and
+    /// tries that all came meanwhile would have been let through.</summary>
+    bool MayTry(bool wrong, out long at)
     {
         lock (_failures)
         {
-            long now = _clock.ElapsedMilliseconds;
-            while (_failures.Count > 0 && now - _failures.Peek() > 60000) _failures.Dequeue();
-            return _failures.Count >= 20;
+            long now = at = _clock.ElapsedMilliseconds;
+            _failures.RemoveAll(t => now - t > 60000);
+            if (_failures.Count >= 20) return false;
+            if (wrong) _failures.Add(now);
+            return true;
         }
     }
 
-    void Failed()
+    /// <summary>Counts a wrong code no more, since the first visit answered
+    /// its request.</summary>
+    void TakeBack(long at)
     {
-        lock (_failures) _failures.Enqueue(_clock.ElapsedMilliseconds);
+        lock (_failures) _failures.Remove(at);
     }
 
     /// <summary>A request path as a file under the page's folder, the art
