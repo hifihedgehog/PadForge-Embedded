@@ -277,7 +277,9 @@ public sealed class PageServer
             {
                 if (await FirstVisit(req, res, path))
                 {
-                    if (wrong) TakeBack(tried);
+                    // A page elsewhere that points its own name at the box
+                    // gets no tries of its own.
+                    if (wrong && NamesThisBox(req.UserHostName)) TakeBack(tried);
                     return;
                 }
                 await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", path == RemotePlayPage ? BoxPlay.PageAddress(req) : "/"));
