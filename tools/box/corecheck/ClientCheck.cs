@@ -87,6 +87,7 @@ static class ClientCheck
         internal ScreenRect Shown;
 
         public ScreenDisplay Display => _on;
+        public ScreenRect Picture => Pictures > 0 && _on is { } on ? new(0, 0, on.CanvasWidth, on.CanvasHeight) : default;
         public event Action Changed;
         public event Action<IScreenSource> Began;
 
@@ -178,6 +179,9 @@ static class ClientCheck
             return true;
         }
 
+        /// <summary>One pixel of the drawing.</summary>
+        internal string ColorAt(int x, int y) => BitConverter.ToUInt32(_pixels, (y * _on.CanvasWidth + x) * 4).ToString("X8");
+
         public ScreenNumbers Numbers() => new(Pictures, 0, 0, 0, 0, 0);
 
         public void Dispose()
@@ -240,6 +244,41 @@ static class ClientCheck
         }
     }
 
+    /// <summary>One more page, once it has a row.</summary>
+    sealed class Shelf : IScreenPart
+    {
+        internal volatile bool Stands, Open, Closed;
+        public IEnumerable<ScreenRow> Entries(ScreenFacts f) => Stands ? [new("shelf", "A Shelf")] : [];
+        void IScreenPart.Open(string entry, ScreenFacts f, long now) => Open = true;
+        public ScreenPage Page(ScreenFacts f, long now) => Open ? new("shelf", ScreenGround.Full, "A Shelf") : null;
+        public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now) => Open = key != PadKey.Back;
+        public void Close() => Open = false;
+        public void Dispose() => Closed = true;
+    }
+
+    /// <summary>A mark in the corner, while it is on.</summary>
+    sealed class Corner(Action wake) : IScreenLayer
+    {
+        volatile bool _on;
+        internal volatile bool Closed;
+        public ScreenRect Place { get; private set; }
+        public bool Look(ScreenStage stage, long now)
+        {
+            var place = _on ? new ScreenRect(8, 8, 40, 20) : default;
+            if (place == Place) return false;
+            Place = place;
+            return true;
+        }
+        public void Draw(SkiaSharp.SKCanvas canvas) => canvas.DrawColor(SkiaSharp.SKColors.Red);
+        public int Rests(long now) => int.MaxValue;
+        public void Dispose() => Closed = true;
+        internal void Set(bool on)
+        {
+            _on = on;
+            wake();
+        }
+    }
+
     /// <summary>A box with its display, and what it said.</summary>
     sealed class Box : IStreamHost, IDisposable
     {
@@ -248,6 +287,8 @@ static class ClientCheck
         internal readonly Screen Screen = new();
         internal readonly Pads Pads = new();
         internal readonly Speaker Speaker = new();
+        internal readonly Shelf More = new();
+        internal volatile Corner Mark;
         internal readonly StreamClient Client;
         internal volatile (string, string)[] Pcs = [];
         internal volatile LinkServer Own;
@@ -266,6 +307,8 @@ static class ClientCheck
         public IScreen NewScreen(ScreenWish wish) { Opened++; return Screen; }
         public IScreenPads NewPads(Action pressed) { Pads.Pressed = pressed; return Pads; }
         public IScreenSpeaker NewSpeaker() => Speaker;
+        public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [More];
+        public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [Mark = new Corner(wake)];
         public bool Decodes => true;
         public LinkServer Link => Own;
         public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
@@ -543,6 +586,21 @@ static class ClientCheck
         Comes("which the file keeps too", () => box.FileSays, "{}");
         box.Pads.Look(PadGlance.Both);
         Comes("and once more", () => box.Pads.Held);
+
+        box.More.Stands = true;
+        Comes("another page has a row below the PC", () => box.Shows, "PadForge / Play a paired PC on this display. (>Desk Connected, A Shelf)");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Down, PadKey.Accept);
+        Comes("which opens it", () => box.Shows, "A Shelf");
+        box.Mark.Set(true);
+        Comes("a mark comes over it", () => box.Screen.ColorAt(20, 20), "FFFF0000");
+        box.Mark.Set(false);
+        Comes("and goes, and the page is as it was", () => box.Screen.Has(box.Client.Page));
+        box.Pads.Press(PadKey.Back);
+        Comes("Back leads to the first page", () => box.Shows, "PadForge / Play a paired PC on this display. (Desk Connected, >A Shelf)");
+        box.More.Stands = false;
+        Comes("and without its row", () => box.Shows, FirstPage);
+        Thread.Sleep(600);
     }
 
     static void TheQuestion(Box box, Pc pc)
@@ -617,6 +675,10 @@ static class ClientCheck
         Comes("once more", () => box.Client.Page?.Id, "away");
         pc.Say("""{"type":"allowed","pc":"DESK"}""");
         Comes("a new word that all is well ends it too", () => box.Client.Page == null && box.Screen.Shown.Empty);
+        box.Mark.Set(true);
+        Comes("a mark stands over the picture", () => box.Screen.Shown == new ScreenRect(8, 8, 40, 20) && box.Screen.ColorAt(20, 20) == "FFFF0000");
+        box.Mark.Set(false);
+        Comes("and nothing stays of it", () => box.Screen.Shown.Empty);
     }
 
     static void TheMenu(Box box, Pc pc)
@@ -908,7 +970,7 @@ static class ClientCheck
     {
         box.Client.Dispose();
         Is("a box that stops says so to the PC", pc.Next(), Leaves);
-        Is("it lets everything go", box.Pads.Closed && box.Speaker.Closed && box.Screen.Closed && box.Screen.Source == null && box.Speaker.Plays == "nothing");
+        Is("it lets everything go", box.Pads.Closed && box.Speaker.Closed && box.More.Closed && box.Mark.Closed && box.Screen.Closed && box.Screen.Source == null && box.Speaker.Plays == "nothing");
         Is("and was opened once", box.Opened == 1);
         Is("the file has the PC and who had the controllers", box.FileSays, "{\"HadControllers\":true,\"LastPc\":\"" + s_pcId + "\"}");
         Is("the log has the states and the end", new[] { "Asking", "Waiting", "Watching" }.All(state => box.Lines.Contains("display: " + state)) && box.Lines.Last() == "display: the picture is over");

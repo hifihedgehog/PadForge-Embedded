@@ -167,6 +167,10 @@ namespace BoxModel
         /// <summary>The display that is on, or null.</summary>
         ScreenDisplay Display { get; }
 
+        /// <summary>Where a picture of the newest size lies, in the pixels of a
+        /// drawing. Nothing before the first one.</summary>
+        ScreenRect Picture { get; }
+
         /// <summary>The display came, went or changed. On the screen's thread, so
         /// a handler returns at once.</summary>
         event Action Changed;
@@ -854,6 +858,17 @@ namespace BoxModel
             _lastFree = false;
             _unsent = _putWaits = true;
             _putAt = Micros();
+        }
+
+        public ScreenRect Picture
+        {
+            get
+            {
+                long size = Volatile.Read(ref _size);
+                if (size == 0 || Display is not { } on) return default;
+                var to = Fit((int)(size >> 32), (int)size, on.CanvasWidth, on.CanvasHeight);
+                return new ScreenRect(to.X, to.Y, to.Width, to.Height);
+            }
         }
 
         internal static ScreenLib.Rect Fit(int width, int height, int into, int intoHeight)

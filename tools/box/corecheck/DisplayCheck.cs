@@ -17,6 +17,7 @@ using BoxModel;
 using PadForge.Common.Input.OnScreenKeyboard;
 using PadForge.Engine.RemotePlay.Link;
 using PadForge.Services.RemotePlay;
+using SkiaSharp;
 
 static class DisplayCheck
 {
@@ -78,6 +79,8 @@ static class DisplayCheck
         ThePicks();
         TheLight();
         TwoPages();
+        TheParts();
+        TheLayers();
         s_failed += DisplayPictures.Check(Samples());
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
@@ -276,6 +279,183 @@ static class DisplayCheck
         Is("View and Menu while others have them", orders.Heard(), "take");
     }
 
+    /// <summary>More pages behind the first one. It has a list, then a page
+    /// without rows, and says what it hears.</summary>
+    sealed class Room : IScreenPart
+    {
+        internal readonly List<string> Heard = new();
+        internal bool Wants;
+        internal string At = "";
+        public IEnumerable<ScreenRow> Entries(ScreenFacts f) => [new("room", "A Room"), new("room 2", "Another Room")];
+        public bool Calls(ScreenFacts f, long now) => Wants;
+        public void Open(string entry, ScreenFacts f, long now)
+        {
+            Heard.Add("open " + entry);
+            At = entry.Length == 0 ? "asks" : "list";
+        }
+        public ScreenPage Page(ScreenFacts f, long now) => At switch
+        {
+            "list" => new("list", ScreenGround.Full, "A Room") { Rows = [new("one", "One"), new("two", "Two")] },
+            "asks" => new("asks", ScreenGround.Full, "A Question") { Sudden = true },
+            _ => null,
+        };
+        public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now)
+        {
+            Heard.Add(key + " " + picked?.Id);
+            if (key == PadKey.Back) At = "";
+            if (key == PadKey.Accept) At = "asks";
+            Wants = false;
+        }
+        public void Close()
+        {
+            Heard.Add("close");
+            At = "";
+        }
+        public void Dispose() { }
+        internal string Says()
+        {
+            string all = string.Join(", ", Heard);
+            Heard.Clear();
+            return all;
+        }
+    }
+
+    static void TheParts()
+    {
+        var orders = new Orders();
+        var room = new Room();
+        var flow = new ScreenFlow(orders, [room]);
+        string First(ScreenPage p) => Shows(p) + " " + p.Hints[0].Text;
+        Is("its rows stand below the PCs", First(flow.Page(Facts(), 0)), "Full: PadForge / Play a paired PC on this display. (Attic, >Desk, Old, A Room, Another Room) Play");
+        flow.Press(PadKey.Down, Facts(), 1000);
+        flow.Press(PadKey.Down, Facts(), 1000);
+        Is("and the button says what it does there", First(flow.Page(Facts(), 1000)), "Full: PadForge / Play a paired PC on this display. (Attic, Desk, Old, >A Room, Another Room) Select");
+        Is("without a PC the pick stands on them", New(Facts() with { Pcs = [] }, 0).Rows.Count == 0 && new ScreenFlow(orders, [room]).Page(Facts() with { Pcs = [] }, 0).Picked == "room");
+        flow.Press(PadKey.Accept, Facts(), 1000);
+        Is("a press opens it and asks no PC", room.Says() + " " + orders.Heard(), "open room nothing");
+        Is("its page", Shows(flow.Page(Facts(), 1000)), "Full: A Room (>One, Two)");
+        flow.Press(PadKey.Down, Facts(), 1010);
+        flow.Press(PadKey.Right, Facts(), 1020);
+        Is("a press on it counts at once", room.Says(), "Right two");
+        flow.Press(PadKey.Accept, Facts(), 1030);
+        flow.Page(Facts(), 1040);
+        flow.Press(PadKey.Accept, Facts(), 1500);
+        Is("but not on one that came by itself", room.Says(), "Accept two");
+        flow.Press(PadKey.Up, Facts(), 1540);
+        Is("until half a second later, and a page without rows hears Up too", room.Says(), "Up ");
+        flow.Press(PadKey.Back, Facts(), 1550);
+        Is("the first page is next", Shows(flow.Page(Facts(), 1560)), "Full: PadForge / Play a paired PC on this display. (Attic, Desk, Old, >A Room, Another Room)");
+        flow.Press(PadKey.Back, Facts(), 1570);
+        Is("and a second Back does not give the controllers away", room.Says() + " " + orders.Heard(), "Back  nothing");
+        room.Wants = true;
+        Is("it comes by itself", Shows(flow.Page(Facts(), 3000)) + " " + room.Says(), "Full: A Question open ");
+        flow.Page(Facts(Play(LinkWatchState.Asking)), 3100);
+        Is("a PC's picture closes it", room.Says(), "close");
+        room.Wants = false;
+        flow.Page(Facts(), 3200);
+        flow.Press(PadKey.Accept, Facts(), 4000);
+        room.Says();
+        flow.Gone();
+        flow.Gone();
+        Is("and so does a display that goes", room.Says(), "close");
+    }
+
+    /// <summary>A rectangle over everything else.</summary>
+    sealed class Patch : IScreenLayer
+    {
+        internal ScreenRect Wanted;
+        internal ScreenStage On;
+        internal int Draws, Rest = int.MaxValue;
+        public ScreenRect Place { get; private set; }
+        public bool Look(ScreenStage stage, long now)
+        {
+            On = stage;
+            if (Wanted == Place) return false;
+            Place = Wanted;
+            return true;
+        }
+        public void Draw(SKCanvas canvas)
+        {
+            Draws++;
+            using var paint = new SKPaint { Color = new SKColor(200, 40, 40, 128) };
+            canvas.DrawRect(Place.X, Place.Y, Place.Width, Place.Height, paint);
+        }
+        public int Rests(long now) => Rest;
+        public void Dispose() { }
+    }
+
+    /// <summary>A display that takes only what changed, as the box's own
+    /// does.</summary>
+    static void TheLayers()
+    {
+        const int W = 640, H = 360;
+        var list = New(Facts(), 1100);
+        var menu = Samples().First(s => s.Name == "menu").Page;
+        Patch low = new(), high = new();
+        using var stack = new ScreenStack(W, H, [low, high]);
+        var glass = new byte[W * H * 4];
+        ScreenRect changed = default, shown = default;
+        void Turn(ScreenPage page, ScreenRect picture = default)
+        {
+            (changed, shown) = stack.Paint(page, picture, 1100);
+            for (int y = changed.Y; y < changed.Y + changed.Height; y++)
+                System.Runtime.InteropServices.Marshal.Copy(stack.Pixels + y * stack.Stride + changed.X * 4, glass, (y * W + changed.X) * 4, changed.Width * 4);
+        }
+        // What has to be seen: the page as it looks alone, and the rectangles.
+        string Differs(ScreenPage page)
+        {
+            using var alone = new ScreenPainter(W, H);
+            using var both = new SKBitmap(new SKImageInfo(W, H, SKColorType.Bgra8888, SKAlphaType.Premul));
+            using var canvas = new SKCanvas(both);
+            canvas.Clear(SKColors.Transparent);
+            var (_, on) = alone.Paint(page, 1100);
+            if (!on.Empty) alone.CopyTo(canvas, new SKRect(on.X, on.Y, on.X + on.Width, on.Y + on.Height));
+            foreach (var patch in new[] { low, high })
+                if (!patch.Place.Empty) patch.Draw(canvas);
+            canvas.Flush();
+            var wanted = both.GetPixelSpan();
+            int wrong = 0;
+            for (int y = shown.Y; y < shown.Y + shown.Height; y++)
+                for (int x = shown.X; x < shown.X + shown.Width; x++)
+                    if (!glass.AsSpan((y * W + x) * 4, 4).SequenceEqual(wanted.Slice(y * both.RowBytes + x * 4, 4))) wrong++;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                    if ((x < shown.X || x >= shown.X + shown.Width || y < shown.Y || y >= shown.Y + shown.Height) && wanted[y * both.RowBytes + x * 4 + 3] != 0) wrong++;
+            return wrong.ToString();
+        }
+        Turn(list);
+        Is("a page without layers", Differs(list) + " " + shown.Width, "0 640");
+        low.Wanted = new(20, 20, 200, 60);
+        Turn(list);
+        Is("a layer over it", Differs(list), "0");
+        Is("only its place is drawn", changed.ToString(), low.Wanted.ToString());
+        high.Wanted = new(150, 50, 100, 100);
+        Turn(list);
+        Is("another one over both", Differs(list), "0");
+        low.Wanted = new(300, 200, 90, 90);
+        Turn(list);
+        Is("one that moves", Differs(list), "0");
+        int drawn = high.Draws;
+        Turn(list);
+        Is("nothing is drawn when nothing changes", changed.Empty && high.Draws == drawn && shown.Width == W);
+        Turn(null, new(0, 40, W, 280));
+        Is("the picture alone, with the layers over it", Differs(null) + " " + shown, "0 " + low.Wanted.With(high.Wanted));
+        Is("they hear where the picture lies", low.On.Picture + " " + (low.On.Page == null) + " " + (low.On.Unit > 0), new ScreenRect(0, 40, W, 280) + " True True");
+        Turn(menu);
+        Is("the menu beside them", Differs(menu), "0");
+        high.Wanted = default;
+        Turn(menu);
+        Is("one that goes", Differs(menu), "0");
+        low.Wanted = new(-30, 330, 100, 100);
+        Turn(menu);
+        Is("one that stands out of the display", Differs(menu), "0");
+        low.Wanted = default;
+        Turn(null);
+        Is("nothing left", shown.Empty && Differs(null) == "0");
+        (low.Rest, high.Rest) = (400, 70);
+        Is("the next change", stack.Rests(1100).ToString(), "70");
+    }
+
     static void EarlyPresses()
     {
         var orders = new Orders();
@@ -463,7 +643,8 @@ static class DisplayCheck
             Page() with { Rows = [row with { Less = true }] }, Page() with { Rows = [row with { More = true }] },
         ];
         for (int i = 0; i < others.Length; i++) Is($"a page that differs, {i + 1}", !Page().Equals(others[i]));
-        int parts = typeof(ScreenPage).GetProperties(Every).Length - 1 + typeof(ScreenRow).GetProperties(Every).Length - 1;
+        Is("how a page came up does not show", Page().Equals(Page() with { Sudden = true }));
+        int parts = typeof(ScreenPage).GetProperties(Every).Length - 2 + typeof(ScreenRow).GetProperties(Every).Length - 1;
         Is("each part of a page and of a row was changed once", others.Length, parts);
     }
 

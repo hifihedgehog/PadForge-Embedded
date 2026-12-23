@@ -77,6 +77,17 @@ internal sealed class ScreenPainter : IDisposable
     internal IntPtr Pixels => _bitmap.GetPixels();
     internal int Stride => _bitmap.RowBytes;
 
+    /// <summary>One unit of the pages, in pixels.</summary>
+    internal double Unit => _u;
+
+    /// <summary>Puts a part of the drawing on another one of the same
+    /// size.</summary>
+    internal void CopyTo(SKCanvas canvas, SKRect part)
+    {
+        _canvas.Flush();
+        canvas.DrawBitmap(_bitmap, part, part);
+    }
+
     public void Dispose()
     {
         foreach (var icon in _icons.Values) icon.Dispose();

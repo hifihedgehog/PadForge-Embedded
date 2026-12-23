@@ -19,6 +19,15 @@ internal interface IStreamHost
     IScreenPads NewPads(Action pressed);
     IScreenSpeaker NewSpeaker();
 
+    /// <summary>What the first page leads to beside the PCs.</summary>
+    /// <param name="wake">Has the display's thread ask for the page anew. Any
+    /// thread may call it.</param>
+    IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake);
+
+    /// <summary>What is drawn over the pages and over a picture, the lowest
+    /// first.</summary>
+    IReadOnlyList<IScreenLayer> NewLayers(Action wake);
+
     /// <summary>The board has a decoder for a PC's picture.</summary>
     bool Decodes { get; }
 
@@ -66,6 +75,8 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     public IScreen NewScreen(ScreenWish wish) => new BoxScreen(wish, log) { Flipped = Flipped };
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
+    public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [];
+    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [];
 
     public bool Decodes => File.Exists(BoxScreen.Decoder);
     public LinkServer Link => input()?.LinkForPlay;

@@ -69,6 +69,9 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
     internal string Address { get; init; } = "";
     internal IReadOnlyList<ScreenHint> Hints { get; init; } = [];
     internal OskFamily Labels { get; init; }
+    /// <summary>It came up by itself, so a press of a moment ago was meant for
+    /// what stood there before. That does not show.</summary>
+    internal bool Sudden { get; init; }
 
     public bool Equals(ScreenPage other)
         => other is not null && Id == other.Id && Ground == other.Ground && Title == other.Title && Line == other.Line && Busy == other.Busy
@@ -307,8 +310,11 @@ internal sealed class ScreenPicks
 
 /// <summary>Which page is up, where the pick stands and what a press does. One
 /// thread calls it.</summary>
-internal sealed class ScreenFlow(IScreenOrders orders)
+/// <param name="parts">What else the first page leads to.</param>
+internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart> parts = null)
 {
+    private readonly IReadOnlyList<IScreenPart> _parts = parts ?? [];
+    private IScreenPart _part; // whose pages are up
     /// <summary>A page that comes up by itself takes no press for so long. It
     /// was meant for the page before (PadForge's question cards do the same,
     /// RequestCard.Quiet).</summary>
@@ -333,7 +339,8 @@ internal sealed class ScreenFlow(IScreenOrders orders)
     internal ScreenPage Page(ScreenFacts f, long now)
     {
         if (f.Play is not { Shown: true }) Menu = false;
-        var page = f.Play is { } play ? Playing(f, play, now) : Start(f);
+        if (f.Play != null) Leave();
+        var page = f.Play is { } play ? Playing(f, play, now) : InPart(f, now) ?? Start(f);
         if (page?.Id != _page) (_page, _pageSince) = (page?.Id, now);
         if (page == null) return null;
         return page with { Picked = Picked(page), Live = f.Holds, Labels = f.Labels };
@@ -343,18 +350,27 @@ internal sealed class ScreenFlow(IScreenOrders orders)
     internal void Press(PadKey key, ScreenFacts f, long now)
     {
         if (Page(f, now) is not { } page) return;
-        if (key is PadKey.Up or PadKey.Down)
+        if (key is PadKey.Up or PadKey.Down && (_part == null || page.Rows.Count > 0))
         {
             int at = page.Rows.Select(r => r.Id).ToList().IndexOf(page.Picked) + (key == PadKey.Up ? -1 : 1);
             if (at >= 0 && at < page.Rows.Count) _picks[page.Id] = page.Rows[at].Id;
             return;
         }
-        if (now - _pageSince < QuietMs && !Menu) return;
         var row = page.Rows.FirstOrDefault(r => r.Id == page.Picked);
+        if (_part != null)
+        {
+            if (!page.Sudden || now - _pageSince >= QuietMs) _part.Press(key, row, f, now);
+            return;
+        }
+        if (now - _pageSince < QuietMs && !Menu) return;
         if (Menu) PressInMenu(key, row, f.Play);
         else if (f.Play is not { } play)
         {
-            if (key == PadKey.Accept && row is { Off: false }) orders.Watch(row.Id);
+            if (key == PadKey.Accept && row is { Off: false })
+            {
+                if (_parts.FirstOrDefault(p => p.Entries(f).Any(e => e.Id == row.Id)) is { } part) (_part = part).Open(row.Id, f, now);
+                else orders.Watch(row.Id);
+            }
             else if (key is PadKey.Back or PadKey.Both && f.Others) orders.Give();
         }
         else if (page.Rows.Count == 0) { }
@@ -377,9 +393,25 @@ internal sealed class ScreenFlow(IScreenOrders orders)
         return page.Picked is { Length: > 0 } first ? first : page.Rows[0].Id;
     }
 
+    /// <summary>The page of the part that is open, or of one that opens by
+    /// itself now.</summary>
+    private ScreenPage InPart(ScreenFacts f, long now)
+    {
+        if (_part == null && _parts.FirstOrDefault(p => p.Calls(f, now)) is { } calls) (_part = calls).Open("", f, now);
+        var page = _part?.Page(f, now);
+        if (page == null) _part = null;
+        return page;
+    }
+
+    private void Leave()
+    {
+        _part?.Close();
+        _part = null;
+    }
+
     // The first page.
 
-    private static ScreenPage Start(ScreenFacts f)
+    private ScreenPage Start(ScreenFacts f)
     {
         var page = new ScreenPage("start", ScreenGround.Full, "PadForge") { Address = f.Address, Note = Controllers(f.Controllers) };
         // What keeps everything else from working comes first.
@@ -397,8 +429,10 @@ internal sealed class ScreenFlow(IScreenOrders orders)
                 // The PC that was watched last, or the first one that is there.
                 Picked = f.Pcs.Any(pc => pc.Fingerprint == f.LastPc) ? f.LastPc : f.Pcs.FirstOrDefault(pc => pc.Connected).Fingerprint ?? "",
             };
-            hints.Add(new(OskInput.South, "Play"));
         }
+        var more = _parts.SelectMany(p => p.Entries(f)).ToArray();
+        page = page with { Rows = [.. page.Rows, .. more] };
+        if (page.Rows.Count > 0) hints.Add(new(OskInput.South, more.Any(e => e.Id == Picked(page)) ? "Select" : "Play"));
         if (f.Others) hints.Add(new(OskInput.East, "Give the controllers back"));
         return page with { Hints = f.Holds ? hints : TakeThem };
     }
@@ -539,12 +573,19 @@ internal sealed class ScreenFlow(IScreenOrders orders)
         }
     }
 
-    /// <summary>Closes the menu, also when the display is gone. It begins at
-    /// its first row each time.</summary>
+    /// <summary>Closes the menu. It begins at its first row each
+    /// time.</summary>
     internal void Close()
     {
         Menu = false;
         _picks.Remove("menu");
+    }
+
+    /// <summary>The display is gone, and what was open on it closes.</summary>
+    internal void Gone()
+    {
+        Close();
+        Leave();
     }
 
     private void Say(ScreenView before, ScreenView after)

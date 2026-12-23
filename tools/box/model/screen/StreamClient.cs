@@ -8,6 +8,7 @@
 //
 //   ScreenPages.cs    which page is up, and what a press on it does
 //   ScreenPainter.cs  how it looks
+//   ScreenParts.cs    more pages, and drawings that come by themselves
 //   ScreenPads.cs     the controllers, and who has them
 //   LinkPlay.cs       the PC's pictures and its sound
 //   StreamHost.cs     the rest of the program
@@ -68,7 +69,9 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
     // The display, and what is drawn on it.
     ScreenDisplay _on;
-    ScreenPainter _painter;
+    IReadOnlyList<IScreenPart> _parts = [];
+    IReadOnlyList<IScreenLayer> _layers = [];
+    ScreenStack _painter;
     ScreenRect _shown;
     bool _owed; // the drawing did not get through
     long _goneAt;
@@ -92,7 +95,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
     internal StreamClient(IStreamHost host, ScreenSettings settings, Action<string> log)
     {
         (_host, _settings, _log) = (host, settings, log);
-        _flow = new ScreenFlow(this);
+        _parts = host.NewParts(settings, Wake);
+        _flow = new ScreenFlow(this, _parts);
         _owner = new PadOwner(settings.Kept.HadControllers);
         _thread = new Thread(Run) { IsBackground = true, Name = "box display" };
     }
@@ -156,6 +160,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _speaker?.Dispose();
         _screen?.Dispose();
         NoPainter();
+        foreach (var layer in _layers) layer.Dispose();
+        foreach (var part in _parts) part.Dispose();
         _settings.Write();
     }
 
@@ -192,7 +198,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (page?.Id != _page?.Id) _pads.Settle();
         _page = page;
         Draw(page, now);
-        int wait = _holds ? HoldMs : GlanceMs;
+        int wait = Math.Min(_holds ? HoldMs : GlanceMs, _light.Lit ? _painter.Rests(now) : int.MaxValue);
         return page is { Busy: true } ? Math.Min(wait, ScreenPainter.UntilNextStep(MenuClock.NowMs)) : wait;
     }
 
@@ -214,6 +220,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         };
         _pads ??= _host.NewPads(Wake);
         _speaker ??= _host.NewSpeaker();
+        if (_layers.Count == 0) _layers = _host.NewLayers(Wake);
         _decodes = _host.Decodes;
         _light = new ScreenLight(_goneAt = MenuClock.NowMs);
         lock (_gate) _screen = screen;
@@ -251,10 +258,10 @@ sealed class StreamClient : IScreenOrders, IDisposable
             _goneAt = now;
             // Its controllers go back, and a display that comes back does not
             // take them again.
-            _flow.Close();
+            _flow.Gone();
             return;
         }
-        _painter = new ScreenPainter(on.CanvasWidth, on.CanvasHeight);
+        _painter = new ScreenStack(on.CanvasWidth, on.CanvasHeight, _layers);
         _light.Light(now);
         _owner.DisplayCame();
     }
@@ -267,7 +274,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
     void Draw(ScreenPage page, long now)
     {
-        var (changed, shown) = _painter.Paint(page, now);
+        // A black display shows no layer either.
+        var (changed, shown) = _light.Lit ? _painter.Paint(page, _play != null && _hasShown ? _screen.Picture : default, now) : default;
         if (changed.Empty && shown == _shown && !_owed) return;
         _shown = shown;
         _owed = !_screen.Draw(_on, _painter.Pixels, _painter.Stride, changed, shown);
