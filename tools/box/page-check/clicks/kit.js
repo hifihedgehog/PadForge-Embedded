@@ -297,8 +297,14 @@
     }
 
     // How long the browser may take to hand the page an event of the mouse or
-    // of a drag. A busy computer took longer than a second.
-    var HEARD_MS = 5000;
+    // of a drag. A busy computer took longer than a second. One that took
+    // that long is named in the run's notes, since a page that stands still
+    // looks the same from here.
+    var HEARD_MS = 5000, running = null;
+    function late(name, sent) {
+        var ms = performance.now() - sent;
+        if (ms > 1000 && running) running.notes.push("slow: " + name + " came " + (ms / 1000).toFixed(1) + " s after it was sent");
+    }
 
     // The real mouse, through cdp.py's cdpMouse binding: the browser takes
     // each event as input, as a mouse gives it, so pointer capture, the
@@ -311,7 +317,7 @@
     // Each waits until the page has the event.
     async function mouse(type, x, y, buttons, modifiers, which) {
         if (typeof global.cdpMouse !== "function") throw new Error("cdp.py's mouse binding is not on the page");
-        var name = type === "mousePressed" ? "pointerdown" : type === "mouseReleased" ? "pointerup" : "pointermove";
+        var name = type === "mousePressed" ? "pointerdown" : type === "mouseReleased" ? "pointerup" : "pointermove", sent = performance.now();
         var seen = new Promise(function (resolve) {
             var timer = setTimeout(function () { global.removeEventListener(name, on, true); resolve(false); }, HEARD_MS);
             function on(e) {
@@ -327,6 +333,7 @@
             buttons: buttons, clickCount: type === "mouseMoved" ? 0 : 1, modifiers: modifiers || 0
         }));
         if (!(await seen)) throw new Error("the page had no " + name + " " + HEARD_MS / 1000 + " seconds after the mouse's " + type);
+        late(name, sent);
         await sleep(16);
     }
 
@@ -376,12 +383,14 @@
     // Sends one drag event and resolves to the name of the first of names
     // the page gets from the browser within HEARD_MS, or null.
     function dragSend(type, x, y, names) {
+        var sent = performance.now();
         var seen = new Promise(function (resolve) {
             var timer = setTimeout(function () { stop(); resolve(null); }, HEARD_MS);
             function on(e) {
                 if (!e.isTrusted) return;
                 clearTimeout(timer);
                 stop();
+                late(e.type, sent);
                 resolve(e.type);
             }
             function stop() { names.forEach(function (n) { global.removeEventListener(n, on, true); }); }
@@ -556,7 +565,8 @@
     }
 
     function result(file) {
-        return { file: file, ok: false, records: [], skipped: [], notes: [], error: null };
+        running = { file: file, ok: false, records: [], skipped: [], notes: [], error: null };
+        return running;
     }
 
     // Presses a section's button on the pad page of the controller at pi,
