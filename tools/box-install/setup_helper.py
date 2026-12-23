@@ -5,8 +5,10 @@ When the box has no network, it opens a Wi-Fi access point through
 NetworkManager, and it joins the network a user picks on the page's setup
 view. The access point stays for as long as the box has no network. With
 nobody on it, it closes every RETRY_S for a look at the saved networks and
-opens again. The helper runs as root, answers a fixed set of requests from
-the page server on a Unix socket, serves no HTTP and never reads box.json.
+opens again. A guest of it reaches what the setup needs and nothing else on
+the box (filter_text). The helper runs as root, answers a fixed set of
+requests from the page server on a Unix socket, serves no HTTP and never
+reads box.json.
 
 Requests are one line of JSON each, and so are the answers:
   {"op": "state"}     the helper's state, the access point's name and
@@ -64,6 +66,9 @@ HAD_NETWORK_FILE = "/run/padforge-embedded-had-network"
 JOINED_NAME = "joined"
 IFNAME = "wlan0"
 ADDRESS = "10.42.0.1"
+REDIRECT_PORT = 80  # padforge-embedded-setup-redirect.socket
+PAGE_PORT = 8088    # setup-redirect
+FILTER = "inet padforge_embedded_setup"
 PAGE_USER = "_padforge"
 
 RETRY_S = 180        # comitup's hotspot timeout (comitup/states.py 29)
@@ -232,6 +237,48 @@ def write_atomic(path, text, mode=0o600):
         os.fsync(dfd)
     finally:
         os.close(dfd)
+
+
+# The packet filter
+
+def filter_text(on):
+    """nft's commands that put the setup network's packet filter in place, or
+    take it away. PadForge's servers listen on every address of the box, and
+    so may an SSH server, and as a rule the access point has no password. So
+    a guest gets answers from dnsmasq, which gives out addresses (udp 67) and
+    names (53), from the redirect and from the page. dnsmasq also pings an
+    address before it gives it out, and hears the reply (--no-ping,
+    dnsmasq(8)). Any other port answers as a closed one does, which a phone
+    does not have to wait for. IPv6 is refused as a whole, and nothing goes
+    through the box to another network.
+
+    The table is the helper's own, and its rules begin at the access point's
+    interface, so they change nothing on another. They do not look at
+    connections (ct), because the kernel would then keep track of those on
+    every interface. nft carries the commands out together or not at all.
+    They delete a table that is there, and make one first in case none is."""
+    text = "add table %s\ndelete table %s\n" % (FILTER, FILTER)
+    if not on:
+        return text
+    return text + """table %s {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname "%s" goto guests
+    }
+    chain forward {
+        type filter hook forward priority filter; policy accept;
+        iifname "%s" drop
+    }
+    chain guests {
+        ip daddr %s tcp dport { 53, %d, %d } accept
+        ip daddr %s udp dport 53 accept
+        meta nfproto ipv4 udp dport 67 accept
+        icmp type echo-reply accept
+        meta l4proto tcp reject with tcp reset
+        reject
+    }
+}
+""" % (FILTER, IFNAME, IFNAME, ADDRESS, REDIRECT_PORT, PAGE_PORT, ADDRESS)
 
 
 # Scans
@@ -492,6 +539,9 @@ class Nm:
     def restart_box(self):
         return self.run(["systemctl", "reboot"], timeout=30)[0] == 0
 
+    def set_filter(self, on):
+        return self.run(["nft", filter_text(on)], timeout=30)[0] == 0
+
 
 # The helper
 
@@ -533,6 +583,7 @@ class Helper:
         self.hung = False
         self.needs_restart = False
         self.restart_wanted = False
+        self.filtered = False
 
     # Requests from the page server, on the socket's thread
 
@@ -594,6 +645,8 @@ class Helper:
         if req is not None:
             self._join(*req)
             return
+        if self.filtered and state != "hotspot":
+            self._filter(False)
         now = self.clock()
         net = self._network()
         if state == "hotspot":
@@ -744,6 +797,7 @@ class Helper:
             log("could not write the access point's profile: %s" % e.strerror)
             self._try_again_later()
             return
+        self._filter(True)
         if not self.nm.load(self.hotspot_file) or not self.nm.up(self.hotspot_uuid, 40):
             log("the access point did not come up")
             self._try_again_later()
@@ -761,15 +815,30 @@ class Helper:
 
     def _close_hotspot(self):
         self.nm.down(self.hotspot_uuid)
+        self._filter(False)
         self.hotspot_since = None
 
     def _remove_hotspot(self):
         self.nm.down(self.hotspot_uuid)
         self.nm.delete(self.hotspot_uuid)
+        self._filter(False)
         try:
             os.unlink(self.hotspot_file)
         except OSError:
             pass
+
+    def _filter(self, on):
+        """Puts the packet filter in place before the access point opens, and
+        takes it away once it has closed. The networks the box joins use the
+        same interface, so a filter that stayed would cut the box off from
+        them, and each step tries again to take it away. The access point
+        opens without one where nft fails, since it is the only way in to a
+        box with no network."""
+        done = self.nm.set_filter(on)
+        if done:
+            self.filtered = on
+        else:
+            log("could not %s the setup network's packet filter" % ("set" if on else "take away"))
 
     def _join(self, net, password, marks):
         self.sleep(self.join_delay_s)

@@ -250,7 +250,9 @@ class FakeNm:
     """NetworkManager stood in for: connections by UUID, a scan list and
     whether the scan has a network without a name beside it, the keyfiles the
     helper wrote, and switches for what fails. `hiding` has the UUIDs of the
-    networks that were saved as ones that hide their names."""
+    networks that were saved as ones that hide their names. `filtered` is
+    whether the setup network's packet filter is in place, which has to hold
+    whenever the access point comes up and never when another network does."""
 
     def __init__(self):
         self.active_rows = []
@@ -264,6 +266,8 @@ class FakeNm:
         self.calls = []
         self.kernel = None
         self.restart_ok = True
+        self.filtered = False
+        self.filter_ok = True
 
     def wait_startup(self, seconds):
         self.calls.append(("wait_startup",))
@@ -292,6 +296,10 @@ class FakeNm:
 
     def up(self, conn_uuid, wait):
         self.calls.append(("up", conn_uuid))
+        if self.filter_ok:
+            ap = self.loaded.get(conn_uuid, {}).get("wifi", {}).get("mode") == "ap"
+            assert self.filtered == ap, "%s came up, packet filter in place: %s" % (
+                "the access point" if ap else "a network", self.filtered)
         ok = self.up_ok.get(conn_uuid, True)
         if ok:
             kind = "802-11-wireless"
@@ -332,6 +340,12 @@ class FakeNm:
     def restart_box(self):
         self.calls.append(("restart_box",))
         return self.restart_ok
+
+    def set_filter(self, on):
+        self.calls.append(("set_filter", on))
+        if self.filter_ok:
+            self.filtered = on
+        return self.filter_ok
 
 
 class FakeKernel:
@@ -384,6 +398,9 @@ class HelperCase(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+        if self.nm.filter_ok:
+            up = self.h.state in ("hotspot", "joining") and not self.h.stopping
+            self.assertEqual(self.nm.filtered, up)
 
 
 class States(HelperCase):
@@ -767,6 +784,85 @@ class States(HelperCase):
         self.h.step()
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("down", self.h.hotspot_uuid), self.nm.calls)
+
+
+class Filter(HelperCase):
+    """The setup network's packet filter. setup-network-test.py sends packets
+    at the real one."""
+
+    def lines_of(self, act):
+        lines, real = [], sh.log
+        sh.log = lines.append
+        try:
+            act()
+        finally:
+            sh.log = real
+        return lines
+
+    def test_the_ports_are_the_ones_in_use(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "setup-redirect"), encoding="utf-8") as f:
+            redirect = f.read()
+        with open(os.path.join(here, "padforge-embedded-setup-redirect.socket"), encoding="utf-8") as f:
+            unit = f.read()
+        self.assertIn("\nPAGE_PORT = %d\n" % sh.PAGE_PORT, redirect)
+        self.assertIn('\nSETUP_ADDRESS = "%s"\n' % sh.ADDRESS, redirect)
+        self.assertIn("\nListenStream=0.0.0.0:%d\n" % sh.REDIRECT_PORT, unit)
+
+    def test_nft_gets_the_filter_and_takes_it_away(self):
+        asked, code = [], 0
+
+        def runner(args, timeout=90):
+            asked.append(args)
+            return code, ""
+
+        nm = sh.Nm(runner)
+        self.assertTrue(nm.set_filter(True))
+        self.assertTrue(nm.set_filter(False))
+        code = 1
+        self.assertFalse(nm.set_filter(True))
+        self.assertEqual([a[0] for a in asked], ["nft"] * 3)
+        self.assertEqual([len(a) for a in asked], [2] * 3)
+        clear = "add table %s\ndelete table %s\n" % (sh.FILTER, sh.FILTER)
+        self.assertTrue(asked[0][1].startswith(clear))
+        self.assertIn('iifname "wlan0"', asked[0][1])
+        self.assertEqual(asked[1][1], clear)
+
+    def test_a_stop_takes_it_away(self):
+        self.h.sleep = lambda s: setattr(self.h, "stopping", self.h.state == "hotspot")
+        self.h.run()
+        self.assertIn(("set_filter", True), self.nm.calls)
+        self.assertFalse(self.nm.filtered)
+
+    def test_the_next_start_takes_away_what_a_killed_helper_left(self):
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.nm.filtered = True
+        self.h.sleep = lambda s: setattr(self.h, "stopping", True)
+        self.h.run()
+        self.assertEqual(self.h.state, "connected")
+        self.assertFalse(self.nm.filtered)
+
+    def test_the_access_point_opens_without_it(self):
+        self.nm.filter_ok = False
+        lines = self.lines_of(self.h.step)
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertEqual(len([x for x in lines if "filter" in x]), 1, lines)
+
+    def test_one_that_stays_is_taken_away_later(self):
+        self.h.step()
+        self.assertTrue(self.nm.filtered)
+        self.nm.filter_ok = False
+        self.nm.active_rows.append(("wired", "802-3-ethernet", "activated"))
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.h.step()
+        self.assertTrue(self.nm.filtered)
+        self.nm.filter_ok = True
+        self.h.step()
+        self.assertFalse(self.nm.filtered)
+        before = len(self.nm.calls)
+        self.h.step()
+        self.assertNotIn(("set_filter", False), self.nm.calls[before:])
 
 
 class HadNetwork(HelperCase):
