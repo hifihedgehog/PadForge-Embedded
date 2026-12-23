@@ -10520,7 +10520,7 @@
         "last": 76
       },
       {
-        "text": "            // 77-78, with no window to stand beside: the page draws the card\n            // over any of its pages (AutomationDialogs.cs).\n            _requestCard = new Views.AutomationRequestCard(_viewModel.Dashboard.AutomationRequests, () => IntPtr.Zero);\n            _viewModel.Dashboard.AutomationRequestCard = _requestCard;\n            // The switch held off, ahead of the handler at 97-102\n            // (OutsidePrograms.cs).\n            KeepOutsideProgramsOut();"
+        "text": "            // 77-78, with no window to stand beside: the page draws the card\n            // over any of its pages (AutomationDialogs.cs).\n            _requestCard = new Views.RequestCard(_viewModel.Dashboard.AutomationRequests, () => IntPtr.Zero);\n            _viewModel.Dashboard.AutomationRequestCard = _requestCard;\n            // The switch held off, ahead of the handler at 97-102\n            // (OutsidePrograms.cs).\n            KeepOutsideProgramsOut();"
       },
       {
         "first": 79,
@@ -10693,67 +10693,67 @@
       },
       {
         "first": 58,
-        "last": 79
+        "last": 77
       },
       {
-        "text": "            // 80-82 put Home's cards, which the window draws, in the\n            // catalog.\n"
+        "text": "            // 78-80 put Home's cards, which the window draws, in the\n            // catalog.\n"
       },
       {
-        "first": 83,
-        "last": 83
+        "first": 81,
+        "last": 81
       },
       {
-        "text": "\n        // 85: the guided pointer.\n"
+        "text": "\n        // 83: the guided pointer.\n"
       },
       {
-        "first": 87,
-        "last": 88
+        "first": 85,
+        "last": 86
       },
       {
-        "text": "        /// <summary>DriverRows (89-121) with the rows the box has: the\n        /// maker of the virtual controllers, which is part of the box, and\n        /// SDL. The others are Windows' own drivers and helpers.</summary>\n        internal static List<AssistantDriverState> DriverRows(SettingsViewModel s)\n        {"
+        "text": "        /// <summary>DriverRows (87-119) with the rows the box has: the\n        /// maker of the virtual controllers, which is part of the box, and\n        /// SDL. The others are Windows' own drivers and helpers.</summary>\n        internal static List<AssistantDriverState> DriverRows(SettingsViewModel s)\n        {"
       },
       {
-        "first": 99,
-        "last": 101
+        "first": 97,
+        "last": 99
       },
       {
         "text": "                new AssistantDriverState { Name = \"HIDMaestro\", Installed = true, For = \"The virtual controllers games see.\" },"
       },
       {
-        "first": 112,
-        "last": 112
+        "first": 110,
+        "last": 110
       },
       {
-        "first": 120,
-        "last": 162
+        "first": 118,
+        "last": 160
       },
       {
-        "text": "        // 163-175: the sidebar's entry the pointer rings, and Windows'\n        // window in front.\n"
+        "text": "        // 161-173: the sidebar's entry the pointer rings, and Windows'\n        // window in front.\n"
       },
       {
-        "first": 177,
-        "last": 180
+        "first": 175,
+        "last": 178
       },
       {
         "text": "            private readonly MainWindowServices _w;\n\n            public WindowAssistantApp(MainWindowServices window) => _w = window;"
       },
       {
-        "first": 184,
-        "last": 460
+        "first": 182,
+        "last": 458
       },
       {
-        "text": "            /// <summary>462-463 bring the window forward for a show. The box\n            /// has no window, and its catalog refuses a show.</summary>\n            public void BringForward() { }\n\n            /// <summary>465-471: a box with no window is as PadForge is while\n            /// its window is hidden.</summary>\n            public AssistantWindowPlace WindowPlace() => AssistantWindowPlace.InTray;"
+        "text": "            /// <summary>460-461 bring the window forward for a show. The box\n            /// has no window, and its catalog refuses a show.</summary>\n            public void BringForward() { }\n\n            /// <summary>463-469: a box with no window is as PadForge is while\n            /// its window is hidden.</summary>\n            public AssistantWindowPlace WindowPlace() => AssistantWindowPlace.InTray;"
       },
       {
-        "first": 472,
-        "last": 660
+        "first": 470,
+        "last": 658
       },
       {
-        "text": "                // 661-665, in the box's words: PadForge's name what Windows\n                // needs, and the box's own reasons are the ones its page reads\n                // (PlatformWords.cs).\n                if (type == VirtualControllerType.Midi && !Vm.Settings.IsMidiAvailable)\n                    throw new AssistantRefusal(\"not-available\", \"This box cannot present a MIDI controller now.\");\n                if (type == VirtualControllerType.Vr && !HMaestroVRController.IsAvailable())\n                    throw new AssistantRefusal(\"not-available\", \"This box cannot present a VR controller.\");"
+        "text": "                // 659-663, in the box's words: PadForge's name what Windows\n                // needs, and the box's own reasons are the ones its page reads\n                // (PlatformWords.cs).\n                if (type == VirtualControllerType.Midi && !Vm.Settings.IsMidiAvailable)\n                    throw new AssistantRefusal(\"not-available\", \"This box cannot present a MIDI controller now.\");\n                if (type == VirtualControllerType.Vr && !HMaestroVRController.IsAvailable())\n                    throw new AssistantRefusal(\"not-available\", \"This box cannot present a VR controller.\");"
       },
       {
-        "first": 666,
-        "last": 957
+        "first": 664,
+        "last": 955
       }
     ],
     "check": {
@@ -10766,18 +10766,18 @@
       "30": "private AssistantServer _assistants;",
       "36": "var app = new WindowAssistantApp(this);",
       "58": "var undo = new AssistantUndo(app.TakeUndoState, app.RestoreUndoState,",
-      "79": "Views.AutomationRequestCard.KindOf = id => _automation.Approvals.KindOf(id);",
-      "83": "}",
-      "87": "private static string Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text;",
-      "99": "bool sdl = s.SdlVersionState == SettingsViewModel.SdlVersionKind.Number;",
-      "101": "{",
-      "112": "new AssistantDriverState { Name = \"SDL\", Installed = sdl, Version = sdl ? Blank(s.SdlVersion) : null",
-      "120": "};",
-      "177": "/// <summary>What the assistants' tools act on: this window, its",
-      "180": "{",
-      "660": "{",
-      "666": "}",
-      "957": "}"
+      "77": "_viewModel.Dashboard.AttachConsent(ConsentForPage);",
+      "81": "}",
+      "85": "private static string Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text;",
+      "97": "bool sdl = s.SdlVersionState == SettingsViewModel.SdlVersionKind.Number;",
+      "99": "{",
+      "110": "new AssistantDriverState { Name = \"SDL\", Installed = sdl, Version = sdl ? Blank(s.SdlVersion) : null",
+      "118": "};",
+      "175": "/// <summary>What the assistants' tools act on: this window, its",
+      "178": "{",
+      "658": "{",
+      "664": "}",
+      "955": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -10881,114 +10881,129 @@
     "suffix": ""
   },
   {
-    "name": "AutomationRequestCard.Values.cs",
-    "source": "PadForge.App/Views/AutomationRequestCard.xaml.cs",
+    "name": "RequestCard.Values.cs",
+    "source": "PadForge.App/Views/RequestCard.xaml.cs",
     "parts": [
       {
         "first": 1,
-        "last": 14
+        "last": 15
       },
       {
-        "text": "    /// <summary>The request card by its own lines: the oldest question that\n    /// waits, \"1 of 3\" while several do, the time left and the words of its\n    /// two answers. The page draws it over any of its pages\n    /// (AutomationDialogs.cs), so the lines that make it a small window at the\n    /// corner of a display stay out, each with a note.</summary>\n    public partial class AutomationRequestCard : Window\n    {\n        // The card's named controls these lines set, as\n        // AutomationRequestCard.xaml names them.\n        internal System.Windows.Controls.TextBlock PositionText;\n        internal System.Windows.Controls.TextBlock TimeText;\n        internal System.Windows.Controls.Button DenyButton;\n        internal System.Windows.Controls.Button AllowButton;\n\n        /// <summary>AutomationRequestCard.xaml as WPF loads it, as far as these\n        /// lines set it: the two answers' looks and words\n        /// (108-114).</summary>\n        public void InitializeComponent()\n        {\n            var words = Strings.Instance;\n            PositionText = new System.Windows.Controls.TextBlock { Name = \"PositionText\" };\n            TimeText = new System.Windows.Controls.TextBlock { Name = \"TimeText\" };\n            DenyButton = new System.Windows.Controls.Button { Name = \"DenyButton\", Content = words.Automation_Request_Deny };\n            DenyButton.SetResourceReference(StyleProperty, \"DialogButton\");\n            AllowButton = new System.Windows.Controls.Button { Name = \"AllowButton\", Content = words.Automation_Request_Allow };\n            AllowButton.SetResourceReference(StyleProperty, \"DialogPrimaryButton\");\n        }\n"
+        "text": "    /// <summary>The request card by its own lines: the oldest question that\n    /// waits, \"1 of 3\" while several do, the time left and the words of its\n    /// two answers. The page draws it over any of its pages\n    /// (AutomationDialogs.cs), so the lines that make it a small window at the\n    /// corner of a display stay out, each with a note.</summary>\n    public partial class RequestCard : Window\n    {\n        // The card's named controls these lines set, as\n        // RequestCard.xaml names them.\n        internal System.Windows.Controls.TextBlock PositionText;\n        internal System.Windows.Controls.TextBlock TimeText;\n        internal System.Windows.Controls.Button DenyButton;\n        internal System.Windows.Controls.Button AllowButton;\n\n        /// <summary>RequestCard.xaml as WPF loads it, as far as these\n        /// lines set it: the two answers' looks and words\n        /// (108-114).</summary>\n        public void InitializeComponent()\n        {\n            var words = Strings.Instance;\n            PositionText = new System.Windows.Controls.TextBlock { Name = \"PositionText\" };\n            TimeText = new System.Windows.Controls.TextBlock { Name = \"TimeText\" };\n            DenyButton = new System.Windows.Controls.Button { Name = \"DenyButton\", Content = words.Automation_Request_Deny };\n            DenyButton.SetResourceReference(StyleProperty, \"DialogButton\");\n            AllowButton = new System.Windows.Controls.Button { Name = \"AllowButton\", Content = words.Automation_Request_Allow };\n            AllowButton.SetResourceReference(StyleProperty, \"DialogPrimaryButton\");\n        }\n"
       },
       {
-        "first": 87,
-        "last": 104
+        "first": 97,
+        "last": 101
       },
       {
-        "text": "            // 105-106: the two button looks, which the page draws by their\n            // names."
+        "text": "        // 102-107 and 172-199: a press on the card that comes too early. The\n        // page draws the card, and its press does not pass through here.\n"
       },
       {
-        "first": 107,
-        "last": 107
+        "first": 109,
+        "last": 121
       },
       {
-        "text": "            // 108-110 place the card on the display."
+        "text": "            // 122-123: the two button looks, which the page draws by their\n            // names."
       },
       {
-        "first": 111,
-        "last": 113
+        "first": 124,
+        "last": 124
       },
       {
-        "text": "            // 114-118 hear a modal dialog open and close. The clock's next\n            // tick sees either on the box (ADialogIsOpen)."
+        "text": "            // 125-127 place the card on the display."
       },
       {
-        "first": 119,
-        "last": 123
+        "first": 128,
+        "last": 130
       },
       {
-        "text": "                // 124-128: as 114-118."
+        "text": "            // 131-135 hear a modal dialog open and close. The clock's next\n            // tick sees either on the box (ADialogIsOpen)."
       },
       {
-        "first": 129,
-        "last": 132
+        "first": 136,
+        "last": 140
       },
       {
-        "text": "        /// <summary>The question on the card (133-134), or null while none\n        /// waits, and while a dialog is open, when PadForge hides the card\n        /// (176-182).</summary>\n        public AutomationRequestItem Shown => _underADialog ? null : DataContext as AutomationRequestItem;\n\n        private bool _underADialog;\n\n        // 136-149: the card's window style and its clicks without the focus.\n"
+        "text": "                // 141-145: as 131-135."
       },
       {
-        "first": 151,
-        "last": 152
+        "first": 146,
+        "last": 149
       },
       {
-        "text": "        // 153: OnThreadModalChanged (114-118).\n"
-      },
-      {
-        "first": 155,
-        "last": 166
-      },
-      {
-        "text": "                // 167 hides the card.\n                Say();"
+        "text": "        /// <summary>The question on the card (150-151), or null while none\n        /// waits, and while a dialog is open, when PadForge hides the card\n        /// (226-233).</summary>\n        public RequestItem Shown => _underADialog ? null : DataContext as RequestItem;\n\n        private bool _underADialog;\n\n        // 153-166: the card's window style and its clicks without the focus.\n"
       },
       {
         "first": 168,
-        "last": 174
+        "last": 169
       },
       {
-        "text": "            // 175-188 show, place and hide the card. The page shows it while\n            // Shown holds a question. While a dialog is open it holds none, the\n            // time runs on, and the card comes back when the dialog closes.\n            _underADialog = ADialogIsOpen();"
+        "text": "        // 170: OnThreadModalChanged (131-135).\n"
       },
       {
-        "first": 189,
-        "last": 189
+        "first": 201,
+        "last": 209
+      },
+      {
+        "first": 211,
+        "last": 216
+      },
+      {
+        "text": "                // 217 hides the card.\n                Say();"
+      },
+      {
+        "first": 218,
+        "last": 224
+      },
+      {
+        "text": "            // 225-239 show, place and hide the card. The page shows it while\n            // Shown holds a question. While a dialog is open it holds none, the\n            // time runs on, and the card comes back when the dialog closes.\n            _underADialog = ADialogIsOpen();"
+      },
+      {
+        "first": 240,
+        "last": 240
       },
       {
         "text": "            Say();"
       },
       {
-        "first": 190,
-        "last": 204
+        "first": 241,
+        "last": 250
       },
       {
-        "text": "            // 205, by the look's name, which the page draws.\n            AllowButton.SetResourceReference(StyleProperty, kind == ApprovalKind.Change ? \"DialogPrimaryButton\" : \"DialogButton\");"
+        "text": "            // 251, by the look's name, which the page draws.\n            AllowButton.SetResourceReference(StyleProperty, kind == ApprovalKind.Change ? \"DialogPrimaryButton\" : \"DialogButton\");"
       },
       {
-        "first": 206,
-        "last": 219
+        "first": 252,
+        "last": 265
       },
       {
-        "text": "        /// <summary>Whether a modal dialog of PadForge is open (220-228): one\n        /// the box waits in, in a frame of its own, as every ShowDialog of\n        /// PadForge's does on the box.</summary>\n        private bool ADialogIsOpen() => Dispatcher.CurrentDispatcher.WaitsInAFrame;\n    }\n}"
+        "text": "        /// <summary>Whether a modal dialog of PadForge is open (266-274): one\n        /// the box waits in, in a frame of its own, as every ShowDialog of\n        /// PadForge's does on the box.</summary>\n        private bool ADialogIsOpen() => Dispatcher.CurrentDispatcher.WaitsInAFrame;\n    }\n}"
       }
     ],
     "check": {
       "1": "using System;",
-      "14": "{",
-      "87": "private readonly ObservableCollection<AutomationRequestItem> _requests;",
-      "104": "_now = now ?? (() => DateTimeOffset.Now);",
-      "107": "InitializeComponent();",
-      "111": "_clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };",
-      "113": "_requests.CollectionChanged += OnRequestsChanged;",
-      "119": "Closed += (_, _) =>",
-      "123": "_requests.CollectionChanged -= OnRequestsChanged;",
-      "129": "};",
-      "151": "private void OnRequestsChanged(object sender, NotifyCollectionChangedEventArgs e) => Refresh();",
-      "155": "/// <summary>Shows the oldest question, its place in the queue and",
-      "166": "TimeText.Text = string.Empty;",
-      "168": "return;",
-      "174": "TimeText.Text = TimeLeftLine(item.Expires - _now());",
-      "189": "_clock.Start();",
-      "190": "}",
-      "204": "AllowButton.Content = AutomationRequestItem.AllowWordsFor(kind);",
-      "206": "}"
+      "15": "{",
+      "97": "private readonly ObservableCollection<RequestItem> _requests;",
+      "101": "private bool _closed;",
+      "109": "/// <param name=\"requests\">The questions that wait, oldest first.</param>",
+      "121": "_now = now ?? (() => DateTimeOffset.Now);",
+      "124": "InitializeComponent();",
+      "128": "_clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };",
+      "130": "_requests.CollectionChanged += OnRequestsChanged;",
+      "136": "Closed += (_, _) =>",
+      "140": "_requests.CollectionChanged -= OnRequestsChanged;",
+      "146": "};",
+      "168": "private void OnRequestsChanged(object sender, NotifyCollectionChangedEventArgs e) => Refresh();",
+      "201": "/// <summary>Shows the oldest question, its place in the queue and",
+      "209": "DataContext = item;",
+      "211": "}",
+      "216": "TimeText.Text = string.Empty;",
+      "218": "return;",
+      "224": "TimeText.Text = TimeLeftLine(item.Expires - _now());",
+      "240": "_clock.Start();",
+      "241": "}",
+      "250": "AllowButton.Content = RequestItem.AllowWordsFor(kind);",
+      "252": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -11414,11 +11429,11 @@
   {
     "name": "RemotePlayDisplay.cs",
     "source": "PadForge.App/Services/RemotePlay/RemotePlayHost.cs",
-    "first": 9,
-    "last": 11,
+    "first": 11,
+    "last": 13,
     "check": {
-      "9": "/// <summary>One display of this PC, as a viewer can pick it.</summary>",
-      "11": "internal sealed record RemotePlayDisplay(string Id, int Width, int Height, bool Main);"
+      "11": "/// <summary>One display of this PC, as a viewer can pick it.</summary>",
+      "13": "internal sealed record RemotePlayDisplay(string Id, int Width, int Height, bool Main);"
     },
     "prefix": "namespace PadForge.Services.RemotePlay\n{",
     "suffix": "}"

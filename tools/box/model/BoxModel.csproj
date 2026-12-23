@@ -102,7 +102,7 @@
   <ItemGroup Condition="'$(PadForgeRoot)' != ''">
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/PadPage.xaml;$(PadForgeRoot)/PadForge.App/Views/SettingsPage.xaml;$(PadForgeRoot)/PadForge.App/Views/ExtrasPage.xaml;$(PadForgeRoot)/PadForge.App/Views/DevicesPage.xaml;$(PadForgeRoot)/PadForge.App/Views/ProfilesPage.xaml"
                       LogicalName="PadForge.SearchSources.%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/*Dialog.xaml;$(PadForgeRoot)/PadForge.App/Views/AutomationRequestCard.xaml;$(PadForgeRoot)/PadForge.App/Views/AddControllerView.xaml;$(PadForgeRoot)/PadForge.App/Views/SearchPanel.xaml;$(PadForgeRoot)/PadForge.App/Views/RecordingReviewView.xaml;$(PadForgeRoot)/PadForge.App/Views/HomePage.xaml;$(PadForgeRoot)/PadForge.App/Views/AboutPage.xaml;$(PadForgeRoot)/PadForge.App/MainWindow.xaml"
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/*Dialog.xaml;$(PadForgeRoot)/PadForge.App/Views/RequestCard.xaml;$(PadForgeRoot)/PadForge.App/Views/AddControllerView.xaml;$(PadForgeRoot)/PadForge.App/Views/SearchPanel.xaml;$(PadForgeRoot)/PadForge.App/Views/RecordingReviewView.xaml;$(PadForgeRoot)/PadForge.App/Views/HomePage.xaml;$(PadForgeRoot)/PadForge.App/Views/AboutPage.xaml;$(PadForgeRoot)/PadForge.App/MainWindow.xaml"
                       LogicalName="PadForge.CatalogSources.%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
   <!-- The script libraries Save a Library hands over and the pages of PadForge's

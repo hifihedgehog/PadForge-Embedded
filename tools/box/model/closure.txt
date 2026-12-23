@@ -62,6 +62,7 @@ PadForge.App/Common/Input/DeviceSnapshotCompare.cs
 PadForge.App/Common/Input/KbmDeviceCatalog.cs
 PadForge.App/Common/Input/Twitch/ChatCommandRegistry.cs
 PadForge.App/Common/Input/HeadTrackingRuntime.cs
+PadForge.App/ViewModels/RequestItem.cs
 PadForge.App/ViewModels/ViewModelBase.cs
 PadForge.App/ViewModels/FiniteObservableObject.cs
 PadForge.App/ViewModels/StickConfigItem.cs
@@ -237,6 +238,7 @@ PadForge.App/Services/RemotePlay/RemotePlayWeb.cs
 PadForge.App/Services/RemotePlay/RemotePlaySessions.cs
 PadForge.App/Services/RemotePlay/RemotePlayData.cs
 PadForge.App/Services/RemotePlay/RemotePlayStore.cs
+PadForge.App/Services/RemotePlay/RemotePlayTalk.cs
 PadForge.App/Services/WebMenusService.cs
 PadForge.App/ViewModels/DashboardViewModel.cs
 PadForge.App/ViewModels/DevicesViewModel.List.cs

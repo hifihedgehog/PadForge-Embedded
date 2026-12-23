@@ -93,7 +93,7 @@
         // -- The stand-in's objects --
         function ask(id, title, from, detail, o) {
             o = o || {};
-            return made("AutomationRequestItem", {
+            return made("RequestItem", {
                 Id: id, Title: title, From: from, Detail: detail, HasCode: !!o.code, CodeLead: o.lead || null, Code: o.code || null,
                 CodeAfter: o.after || null, DenyWords: o.deny || "Don\u2019t Allow", AllowWords: o.allow || "Allow",
                 CardDetail: detail.slice(0, 4), CardDetailRest: detail.length > 4 ? "and " + (detail.length - 4) + " more" : null
@@ -101,7 +101,7 @@
         }
         var q1 = ask(1, "Change 5 settings on Controller 1?", "TestTool.exe", ["One", "Two", "Three", "Four", "Five"]);
         var q2 = ask(2, "Let a new assistant in?", "From the web", ["A detail"], { code: "123 456", lead: "Its sign-in page shows", after: "Allow it only when the two match.", allow: "Allow" });
-        var card = made("AutomationRequestCard", { Shown: null, PositionTextText: "", TimeTextText: "", DenyButtonContent: "", AllowButtonContent: "", AllowButtonStyle: "DialogButton" });
+        var card = made("RequestCard", { Shown: null, PositionTextText: "", TimeTextText: "", DenyButtonContent: "", AllowButtonContent: "", AllowButtonStyle: "DialogButton" });
         put(e, "AutomationRequestCard", card);
         function questions(list) {
             put(e, "AutomationRequests", list);

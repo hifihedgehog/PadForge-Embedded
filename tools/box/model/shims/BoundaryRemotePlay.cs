@@ -3,16 +3,17 @@
 // Services/RemotePlay/Picture copy a display of the PC that is watched with
 // Desktop Duplication, draw it with Direct3D and encode it with Media
 // Foundation. The box runs none of the three. RemotePlayWeb.cs compiles here
-// for WebControllerServer.cs, which names its types, and it names one class of
-// that half, so the class stands here with the members RemotePlayWeb.cs calls.
+// for WebControllerServer.cs, which names its types. It and RemotePlayTalk.cs
+// name one class of that half, so the class stands here with the members the
+// two call.
 using System.Collections.Generic;
 using System.Net;
 
 namespace PadForge.Services.RemotePlay
 {
-    /// <summary>RemotePlayHost.cs 23. This one has no display to offer and no
-    /// picture to send, so a browser's offer ends its session, as PadForge's
-    /// does when no connection can be made (104-109).</summary>
+    /// <summary>RemotePlayHost.cs's class. This one has no display to offer and
+    /// no picture to send, so a browser's offer ends its session, as PadForge's
+    /// does when no connection can be made (its Answer).</summary>
     internal sealed class RemotePlayHost
     {
         private readonly RemotePlaySessions _sessions;

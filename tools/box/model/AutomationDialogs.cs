@@ -26,7 +26,7 @@ namespace PadForge.ViewModels
         Views.NetworkAssistantDialog _networkAssistantDialog;
         Views.NetworkPortDialog _networkPortDialog;
         Views.AnswerPairOnPage _answerPairDialog;
-        Views.AutomationRequestCard _automationRequestCard;
+        Views.RequestCard _automationRequestCard;
 
         /// <summary>The windows that are up, each null while none is.</summary>
         public Views.PickDevicesDialog PickDevicesDialog
@@ -56,7 +56,7 @@ namespace PadForge.ViewModels
         /// <summary>The request card, made with Automation's host
         /// (MainWindow.AutomationHost.cs). Its Shown says whether it
         /// shows.</summary>
-        public Views.AutomationRequestCard AutomationRequestCard
+        public Views.RequestCard AutomationRequestCard
         {
             get => _automationRequestCard;
             internal set => SetProperty(ref _automationRequestCard, value);
@@ -193,7 +193,7 @@ namespace PadForge.Views
     }
 
     /// <summary>The request card's members the page reads.</summary>
-    public partial class AutomationRequestCard : INotifyPropertyChanged
+    public partial class RequestCard : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler PropertyChanged;
 
