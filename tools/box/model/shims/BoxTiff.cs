@@ -8,6 +8,7 @@
 // Deflate or PackBits. A file packed as a fax or as a JPEG gives no picture,
 // and one that is cut off or damaged gives none either.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 
@@ -51,6 +52,15 @@ namespace BoxModel
         static bool Broken(Exception e) =>
             e is IndexOutOfRangeException or ArgumentException or OverflowException or InvalidDataException or IOException;
 
+        // The most strips or tiles, since each has its price however little it
+        // holds: the largest picture in tiles of 16 by 16, the smallest there
+        // are. No list of use here is longer.
+        const long MostBlocks = BoxPictures.PixelBudget / 256;
+
+        // The most pixels that tiles may hold beside the picture: as many as a
+        // column of tiles of 256 by 256 along a picture of 65536 rows.
+        const long MostBeside = 256 << 16;
+
         // ---- The directory ----
 
         static int U16(byte[] file, long at) => file[0] == 'I' ? file[at] | file[at + 1] << 8 : file[at] << 8 | file[at + 1];
@@ -62,8 +72,9 @@ namespace BoxModel
         {
             Page largest = null;
             long at = U32(file, 4), left = (long)file.Length + SharedLists;
-            // A file whose directories run in a ring ends here too.
-            for (int pages = 0; at != 0 && pages < 64; pages++)
+            // Directories that run in a ring are read once.
+            var seen = new HashSet<long>();
+            while (at != 0 && seen.Count < 64 && seen.Add(at))
             {
                 int entries = U16(file, at);
                 var page = Read(file, at + 2, entries, ref left);
@@ -81,7 +92,7 @@ namespace BoxModel
         {
             int size = U16(file, entry + 2) switch { 1 => 1, 3 => 2, 4 => 4, _ => 0 };
             long count = U32(file, entry + 4);
-            if (size == 0 || count * size > file.Length) return [];
+            if (size == 0 || count > MostBlocks || count * size > file.Length) return [];
             if ((left -= count * size) < 0) throw new InvalidDataException();
             long at = count * size <= 4 ? entry + 8 : U32(file, entry + 8);
             var values = new long[count];
@@ -143,13 +154,15 @@ namespace BoxModel
 
         static byte[] Pixels(byte[] file, Page page)
         {
-            if ((long)page.Width * page.Height > BoxPictures.PixelBudget) throw new OverflowException("The picture is larger than the box decodes.");
+            long picture = (long)page.Width * page.Height;
+            if (picture > BoxPictures.PixelBudget) throw new OverflowException("The picture is larger than the box decodes.");
             long across = ((long)page.Width + page.BlockWidth - 1) / page.BlockWidth, down = ((long)page.Height + page.BlockHeight - 1) / page.BlockHeight;
-            // Tiles reach past the picture's edges, and each is unpacked whole.
-            if (across * page.BlockWidth * down * Math.Min(page.BlockHeight, page.Height) > BoxPictures.PixelBudget)
-                throw new OverflowException("The picture's tiles are larger than the box decodes.");
-            var o = new byte[checked(page.Width * page.Height * 4)];
             int planes = page.Apart ? page.Samples : 1, each = page.Apart ? 1 : page.Samples;
+            // A tile is unpacked as wide as it is, and only as far down as the
+            // picture goes.
+            if (across * page.BlockWidth * page.Height - picture > MostBeside || across * down * planes > MostBlocks)
+                throw new OverflowException("The picture's tiles are larger or more than the box decodes.");
+            var o = new byte[checked(page.Width * page.Height * 4)];
             int row = checked(page.BlockWidth * each * page.Bits + 7) / 8;
             // A palette's values are 16 bits. Some writers put 8 there.
             bool wide = page.Palette != null && Array.Exists(page.Palette, v => v > 255);
@@ -164,8 +177,8 @@ namespace BoxModel
                     for (int p = 0; p < planes; p++)
                     {
                         long n = p * across * down + by * across + bx;
-                        // No packer needs twice the bytes it was given. A
-                        // block that goes on holds nothing more.
+                        // No packer writes more than twice the bytes it is
+                        // given. A block that goes on holds nothing more.
                         int length = checked(row * high), packed = (int)Math.Min(page.Lengths[n], 2L * length + 1024);
                         block[p] = Unpack(page.Packing, new ArraySegment<byte>(file, (int)page.Starts[n], packed), length);
                         if (page.Differences) Add(file, block[p], row, high, each, page.Bits);
@@ -274,8 +287,7 @@ namespace BoxModel
         static int Lzw(ReadOnlySpan<byte> from, byte[] to)
         {
             const int Clear = 256, End = 257, Most = 4096;
-            var starts = new int[Most];
-            var lengths = new int[Most];
+            Span<int> starts = stackalloc int[Most], lengths = stackalloc int[Most];
             int at = 0, d = 0, held = 0, bits = 0, width = 9, next = End + 1, lastStart = 0, lastLength = 0;
             while (d < to.Length)
             {
