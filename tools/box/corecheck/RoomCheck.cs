@@ -1,4 +1,4 @@
-// CoreCheck --room SDL_LIBRARY: controllers the port has no room for, while
+// CoreCheck --room [SDL_LIBRARY]: controllers the port has no room for, while
 // others are added, turned off and moved. The port is a stand-in that takes
 // and refuses what BoxGadget does (KbmPort), and the pads are SDL's own
 // virtual joysticks, so the run needs no controller and no USB port.
@@ -8,7 +8,9 @@
 // list changed, beside a slot whose pad is unplugged, as an eighth device, as
 // a Keyboard + Mouse slot with room for one half, and as a MIDI slot. An
 // Xbox 360 pad keeps its own layout the same way. No Xbox One or Series pad
-// may share the port. Returns 0 when all of it holds, else 7.
+// may share the port. Without a library it takes the one on LD_LIBRARY_PATH,
+// and prints its own lines alone, not the program's. Returns 0 when all of it
+// holds, else 7.
 using System.Runtime.InteropServices;
 using PadForge.Common.Input;
 using PadForge.Engine;
@@ -26,21 +28,27 @@ static class RoomCheck
     static BoxModel.BoxCore s_core;
     static KbmPort s_port;
     static readonly HashSet<string> s_said = new();
+    static TextWriter s_out;
 
     static void Expect(string what, bool holds, string saw)
     {
         if (!holds) s_failed++;
-        Console.WriteLine((holds ? "PASS " : "FAIL ") + what + ": " + saw + " at " + CoreCheck.Now());
+        s_out.WriteLine((holds ? "ok   " : "FAIL ") + what + ": " + saw + " at " + CoreCheck.Now());
     }
 
     internal static int Run(string[] args)
     {
-        if (args.Length < 2)
+        string sdl = args.Length > 1 ? Path.GetFullPath(args[1])
+            : Environment.GetEnvironmentVariable("LD_LIBRARY_PATH")?.Split(':').Select(d => Path.Combine(d, "libSDL3.so.0")).FirstOrDefault(File.Exists);
+        if (sdl == null)
         {
-            Console.WriteLine("usage: CoreCheck --room SDL_LIBRARY");
+            Console.WriteLine("usage: CoreCheck --room SDL_LIBRARY, or libSDL3.so.0 on LD_LIBRARY_PATH");
             return 2;
         }
-        string sdl = Path.GetFullPath(args[1]);
+        s_out = Console.Out;
+        if (args.Length < 2) Console.SetOut(TextWriter.Null);
+        // SDL wants a video driver, and reads the variable from the C library.
+        setenv("SDL_VIDEO_DRIVER", "dummy", 0);
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
         CoreCheck.SettingsOfItsOwn();
         BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine, _ => { });
@@ -68,9 +76,12 @@ static class RoomCheck
         {
             s_core.Input.Stop();
         }
-        Console.WriteLine("RESULT " + (s_failed == 0 ? "all of it holds" : s_failed + " did not hold"));
+        if (s_failed > 0) s_out.WriteLine(s_failed + " did not hold");
         return s_failed == 0 ? 0 : 7;
     }
+
+    [DllImport("libc")]
+    static extern int setenv(string name, string value, int overwrite);
 
     static void Check()
     {
@@ -86,6 +97,8 @@ static class RoomCheck
         Wait(20, () => s_port.Says() == Ds4Ids);
         var awayXbox = Add(VirtualControllerType.Xbox, second, Xbox360);
         Wait(20, () => Failed(awayXbox));
+        // It fails once on the default preset and again on its own.
+        s_core.Pump(TimeSpan.FromSeconds(1));
         SDL.SDL_DetachVirtualJoystick(other);
         Wait(90, () => s_port.Says() == "");
         Expect("a slot whose pad is unplugged leaves the port", s_port.Says() == "", "[" + s_port.Says() + "]");
@@ -202,6 +215,170 @@ static class RoomCheck
         s_core.Pump(TimeSpan.FromSeconds(2));
         Expect("the one whose pad is there comes ahead of the one whose pad is unplugged",
             s_port.Says() == "045e:0b12" && last.CableNote == "", "[" + s_port.Says() + "] " + last.CableNote);
+        Off(last);
+        Off(gone);
+        Wait(20, () => s_port.Says() == "");
+
+        // The same after the port was free for a while with none to take it.
+        On(loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+        (other, second) = Plug(Second, "Second Pad");
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        On(gone);
+        Wait(20, () => Failed(gone));
+        SDL.SDL_DetachVirtualJoystick(other);
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        bool out1 = Failed(gone);
+        Off(loud);
+        Wait(20, () => s_port.Says() == "");
+        s_core.Pump(TimeSpan.FromSeconds(3));
+        On(loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+        On(last);
+        Wait(20, () => Failed(last));
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        Off(loud);
+        Wait(15, () => s_port.Says() == "045e:0b12");
+        Expect("and does so again after the port stood free", out1 && s_port.Says() == "045e:0b12" && last.CableNote == "",
+            out1 + " [" + s_port.Says() + "] " + last.CableNote);
+        Off(last);
+        Wait(20, () => s_port.Says() == "");
+        (other, second) = Plug(Second, "Second Pad");
+        Wait(20, () => s_port.Says() == Ds4Ids);
+        Expect("the other comes once its pad is back", s_port.Says() == Ds4Ids && gone.CableNote == "", "[" + s_port.Says() + "] " + gone.CableNote);
+        SDL.SDL_DetachVirtualJoystick(other);
+        Off(gone);
+        Wait(20, () => s_port.Says() == "");
+
+        // The one left out takes the controller of another in a move.
+        On(plain);
+        foreach (var slot in full.Skip(1)) On(slot);
+        Wait(60, () => s_port.Live().Length == 7);
+        On(eighth);
+        Wait(20, () => eighth.CableNote != "");
+        s_core.Input.SwapSlots(full[1].PadIndex, eighth.PadIndex);
+        Wait(20, () => full[1].CableNote != "");
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        Expect("a move hands the controller to the one left out", eighth.CableNote == "" && full[1].CableNote == NoRoom && s_port.Live().Length == 7,
+            "[" + eighth.CableNote + "] [" + full[1].CableNote + "] " + s_port.Live().Length);
+        Off(eighth);
+        Wait(20, () => s_port.Live().Length == 7 && full[1].CableNote == "");
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        Expect("and the other comes once there is room", s_port.Live().Length == 7 && full[1].CableNote == "", s_port.Live().Length + " " + full[1].CableNote);
+        foreach (var slot in full) Off(slot);
+        Wait(20, () => s_port.Live().Length == 0);
+
+        // A move while a create waits for the port to let a device go.
+        PadViewModel below = full[3], retyped = full[4], above = full[5];
+        On(loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+        On(below);
+        Wait(20, () => below.CableNote != "");
+        s_port.UnplugMs = 3000;
+        loud.ProfileId = "dualsense-edge-composite";
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        s_core.Input.SwapSlots(loud.PadIndex, below.PadIndex);
+        s_core.Pump(TimeSpan.FromSeconds(8));
+        s_port.UnplugMs = 0;
+        Expect("a move during a create leaves the words", below.CableNote.StartsWith(CannotShare) && s_port.Says() == "054c:0df2",
+            "[" + below.CableNote + "] " + s_port.Says());
+        Off(loud);
+        Wait(20, () => s_port.Says() == Ds4Ids);
+        Expect("and the one left out comes", s_port.Says() == Ds4Ids, "[" + s_port.Says() + "]");
+        Off(below);
+        loud.ProfileId = Loud;
+        Wait(20, () => s_port.Says() == "");
+
+        // A create that fails before it asks the port is no matter of room.
+        On(loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+        On(retyped);
+        Wait(20, () => retyped.CableNote != "");
+        string first = retyped.CableNote;
+        retyped.ProfileId = "no-such-preset";
+        s_core.Pump(TimeSpan.FromSeconds(3));
+        Expect("a preset that is not there is no matter of room", first != "" && Failed(retyped) && retyped.CableNote == "",
+            Failed(retyped) + " [" + retyped.CableNote + "]");
+        retyped.ProfileId = Ds4;
+        Wait(20, () => retyped.CableNote != "");
+        retyped.OutputType = VirtualControllerType.Extended;
+        retyped.ProfileId = "no-such-preset";
+        s_core.Pump(TimeSpan.FromSeconds(3));
+        Expect("and none on another type", Failed(retyped) && retyped.CableNote == "",
+            s_core.Input.Engine.SlotControllerTypes[retyped.PadIndex] + " " + Failed(retyped) + " [" + retyped.CableNote + "]");
+        retyped.OutputType = VirtualControllerType.PlayStation;
+        retyped.ProfileId = Ds4;
+        Wait(20, () => retyped.CableNote != "");
+        // A keyboard's profile is none for a pad, and is refused before the
+        // port is asked.
+        retyped.ProfileId = BoxModel.BoxInput.KeyboardId;
+        s_core.Pump(TimeSpan.FromSeconds(3));
+        Expect("and none with a preset that the box does not present", Failed(retyped) && retyped.CableNote == "",
+            Failed(retyped) + " [" + retyped.CableNote + "]");
+        retyped.ProfileId = Ds4;
+        Off(retyped);
+        Off(loud);
+        Wait(20, () => s_port.Says() == "");
+
+        // A pad that comes back after its slot moved down.
+        s_core.Input.SwapSlots(gone.PadIndex, above.PadIndex);
+        On(gone);
+        On(above);
+        Wait(20, () => s_port.Says() == Ds4Ids);
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        s_core.Input.SwapSlots(gone.PadIndex, above.PadIndex);
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        (other, second) = Plug(Second, "Second Pad");
+        Wait(10, () => s_port.Live().Length == 2);
+        Expect("a pad that comes back after its slot moved gets its controller", !Failed(gone) && s_port.Says() == Ds4Ids + " " + Ds4Ids,
+            Failed(gone) + " [" + s_port.Says() + "]");
+        Off(above);
+        Wait(20, () => s_port.Live().Length == 1);
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        Expect("and keeps it once the other is off", s_port.Says() == Ds4Ids, "[" + s_port.Says() + "]");
+        On(above);
+        Wait(20, () => s_port.Live().Length == 2);
+        Expect("and the other comes back beside it", s_port.Live().Length == 2 && !Failed(above), Failed(above) + " [" + s_port.Says() + "]");
+        Off(above);
+        Off(gone);
+        Wait(20, () => s_port.Says() == "");
+
+        // An Xbox 360 pad whose slot moves past another while it is made keeps
+        // its own layout, not that of the slot whose place it had.
+        layout.ProfileId = "xbox-series-xs";
+        On(layout);
+        Wait(20, () => s_port.Says() == "045e:0b12");
+        s_port.UnplugMs = 3000;
+        layout.ProfileId = Xbox360;
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        s_core.Input.SwapSlots(awayXbox.PadIndex, layout.PadIndex);
+        Wait(20, () => s_port.Says() == "045e:028e");
+        s_port.UnplugMs = 0;
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        Expect("an Xbox 360 pad moved while it is made keeps its layout", s_port.Devices().Select(d => d.GamepadAlone).SequenceEqual(new[] { true })
+            && awayXbox.Xbox360LayoutBar.Layout == BoxModel.Xbox360Layouts.Four,
+            s_port.Says() + " alone " + string.Join(" ", s_port.Devices().Select(d => d.GamepadAlone)));
+        Off(layout);
+        Wait(20, () => s_port.Says() == "");
+
+        // A slot below the one left out is deleted, and the slots move down.
+        On(loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+        var places = SettingsManager.SlotOrders.GetOrderSnapshotFor(VirtualControllerType.PlayStation).ToList();
+        var lowest = full.OrderBy(v => places.IndexOf(v.PadIndex)).Last();
+        On(lowest);
+        Wait(20, () => lowest.CableNote != "");
+        int was = lowest.PadIndex;
+        new PadForge.MainWindowShell(s_core).DeleteNow(away.PadIndex);
+        s_core.Pump(TimeSpan.FromSeconds(6));
+        var pads = s_core.ViewModel.Pads;
+        var noted = pads.Where(v => v.CableNote != "").Select(v => v.PadIndex).ToArray();
+        Expect("a deleted slot leaves the words with the one left out", noted.Length == 1 && noted[0] == was - 1 && s_port.Says() == LoudIds,
+            string.Join(",", noted) + " " + s_port.Says());
+        int loudAt = Enumerable.Range(0, InputManager.MaxPads).First(i => SettingsManager.SlotCreated[i] && SettingsManager.SlotEnabled[i] && s_core.ViewModel.Pads[i].ProfileId == Loud);
+        SettingsManager.SlotEnabled[loudAt] = false;
+        Wait(20, () => s_port.Says() == Ds4Ids);
+        Expect("and it comes once the DualSense is off, too", s_port.Says() == Ds4Ids, "[" + s_port.Says() + "]");
     }
 
     /// <summary>The message line for a slot that is left out.</summary>

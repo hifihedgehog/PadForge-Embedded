@@ -383,6 +383,7 @@ namespace HIDMaestro
         {
             var gadget = BoxPorts.Gadget ?? throw new InvalidOperationException(BoxPorts.NoPortMessage);
             var port = PortDevice.Take(this, slot, identityKey, gadget.Ports);
+            identityKey = port.Key;
             UsbipBackendHandle handle = null;
             try
             {
@@ -404,7 +405,7 @@ namespace HIDMaestro
                         device.Presentation.Kind.ToString(), device.Descriptors.VendorId, device.Descriptors.ProductId,
                         device.Descriptors.Speed == UsbipProtocol.SpeedHigh, device.BusId,
                         device.Descriptors.ConfigurationDescriptor,
-                        Xbox360Layouts.GamepadAlone(identityKey, device.Presentation), BoxInput.Owns(identityKey)));
+                        Xbox360Layouts.GamepadAlone(port.Pad, device.Presentation), BoxInput.Owns(identityKey)));
                     port.AwaitImport();
                     handle = new UsbipBackendHandle(server, device);
                 }
@@ -565,11 +566,12 @@ namespace HIDMaestro
         private static readonly object s_portLock = new();
         private static PortDevice[] s_ports = Array.Empty<PortDevice>();
         // The slots whose last create the port turned away for want of room,
-        // until the slot's next create, each with the device it asked for, or
-        // null when every port was taken before there was one. By slot, since
-        // a key names a place in the list, which another slot can take
-        // (HMaestroVirtualController.IdentityKeyFor). Under s_portLock.
-        private static readonly Dictionary<int, BoxDeviceInfo> s_refused = new();
+        // until the slot's next create, each with the key it came under and
+        // the device it asked for, or null when every port was taken before
+        // there was one. By slot, since a key names a place in the list, which
+        // another slot can take (HMaestroVirtualController.IdentityKeyFor).
+        // Under s_portLock.
+        private static readonly Dictionary<int, (string Key, BoxDeviceInfo Device)> s_refused = new();
 
         private readonly HMContext _owner;
         private readonly int _slot;
@@ -604,6 +606,14 @@ namespace HIDMaestro
         /// gadget bridge imports 1-1 (import_device in usbip-gadget.c).</summary>
         public int Index { get; }
 
+        /// <summary>The identity key the device is made under
+        /// (<see cref="Take"/>).</summary>
+        public string Key => _key;
+
+        /// <summary>The slot the device is made for, or -1 for one that is no
+        /// slot's.</summary>
+        public int Pad => _pad;
+
         public string SocketPath { get; }
 
         public UsbipEmulatedDevice Device { get; set; }
@@ -633,11 +643,13 @@ namespace HIDMaestro
         /// the first port (usbip-gadget.c, present_composite).</summary>
         public static PortDevice Take(HMContext owner, int slot, string identityKey, int ports)
         {
-            DetachDisposed();
             string key = string.IsNullOrWhiteSpace(identityKey) ? null : identityKey.Trim();
+            // Read before the wait for a device that leaves. A slot that moves
+            // meanwhile takes the place this key names.
+            int pad = SlotOf(key);
+            DetachDisposed();
             int first = 0;
             if (BoxInput.Owns(key)) (first, ports) = (ports, ports + BoxGadget.PairPorts);
-            int pad = SlotOf(key);
             lock (s_portLock)
             {
                 s_refused.Remove(pad);
@@ -650,11 +662,12 @@ namespace HIDMaestro
                 }
                 if (free < 0)
                 {
-                    if (pad >= 0) s_refused[pad] = null;
+                    if (pad >= 0) s_refused[pad] = (key, null);
                     throw new HMResourceInUseException(
                         $"Every one of the box's {ports} USB device ports holds a device ({used} attached). Dispose a controller first.",
                         "a USB device port of the box", null);
                 }
+                key = FreeKey(key, pad);
                 if (key != null)
                     foreach (var p in s_ports)
                         if (p != null && string.Equals(p._key, key, StringComparison.Ordinal))
@@ -665,6 +678,32 @@ namespace HIDMaestro
                                 $"identity key '{key}'", null);
                 return s_ports[free] = new PortDevice(owner, slot, free, key, pad);
             }
+        }
+
+        /// <summary><paramref name="key"/>, or the key of another place when a
+        /// controller of another slot has it. A key names a place in the list,
+        /// and a controller keeps its key when its slot moves past one whose
+        /// device is off
+        /// (InputManager.RerouteVirtualControllersForReorder). Once that device
+        /// is back, its slot asks for the key of the place the controller
+        /// had, and it gets the one of the place the controller's slot has
+        /// now, or on from there while that is taken the same way. No two
+        /// slots have one place, so the search ends. Called under
+        /// s_portLock.</summary>
+        private static string FreeKey(string key, int pad)
+        {
+            if (key == null || pad < 0 || !Enum.TryParse(key[(key.LastIndexOf(':') + 1)..], out PadForge.Engine.VirtualControllerType type)) return key;
+            string free = key;
+            for (int n = 0; n < s_ports.Length; n++)
+            {
+                var holder = Array.Find(s_ports, p => p != null && string.Equals(p._key, free, StringComparison.Ordinal));
+                if (holder == null) return free;
+                int slot = Xbox360Layouts.PadOf(holder.Controller, holder._pad);
+                if (slot < 0 || slot == pad) return key;
+                free = PadForge.Common.Input.HMaestroVirtualController.IdentityKeyForPad(slot, type,
+                    PadForge.Common.Input.SettingsManager.SlotOrders.GetOrderSnapshotFor(type));
+            }
+            return key;
         }
 
         /// <summary>Opens the device's socket and accepts the imports on it,
@@ -700,7 +739,7 @@ namespace HIDMaestro
             // A pick made while this create ran, after the info read the
             // pick, found the device not yet on the port.
             if (gadget is BoxGadget box && Device != null)
-                Xbox360Layouts.AfterPlug(_key, Device.Presentation, info.GamepadAlone, (alone, refused) =>
+                Xbox360Layouts.AfterPlug(_pad, Device.Presentation, info.GamepadAlone, (alone, refused) =>
                 {
                     box.Note("port " + Index + " takes the layout picked while its device was made");
                     return box.Relayout(Index, alone, refused);
@@ -717,7 +756,7 @@ namespace HIDMaestro
             }
             catch (HMResourceInUseException)
             {
-                if (_pad >= 0) lock (s_portLock) s_refused[_pad] = info;
+                if (_pad >= 0) lock (s_portLock) s_refused[_pad] = (_key, info);
                 throw;
             }
             lock (s_portLock) _info = info;
@@ -747,27 +786,38 @@ namespace HIDMaestro
         }
 
         /// <summary>The devices the ports hold, in the order of the ports, each
-        /// with the key it was made under and its controller, null while it is
-        /// being made and for a device the box serves itself. An Xbox 360
+        /// with the slot and the key it was made for and its controller, null
+        /// while it is being made and for a device the box serves itself. An Xbox 360
         /// pad's layout is the one picked for it now.</summary>
-        internal static List<(string Key, HMController Controller, BoxDeviceInfo Device)> OnPorts()
+        internal static List<(int Pad, string Key, HMController Controller, BoxDeviceInfo Device)> OnPorts()
         {
-            List<(string Key, HMController Controller, BoxDeviceInfo Info, UsbipEmulatedDevice Device)> held;
+            List<(string Key, int Pad, HMController Controller, BoxDeviceInfo Info, UsbipEmulatedDevice Device)> held;
             lock (s_portLock)
-                held = s_ports.Where(p => p?._info != null).Select(p => (p._key, p.Controller, p._info, p.Device)).ToList();
+                held = s_ports.Where(p => p?._info != null).Select(p => (p._key, p._pad, p.Controller, p._info, p.Device)).ToList();
             // Outside the port lock, since a pick asks for the port under its
             // own (Xbox360Layouts.Pick).
-            return held.ConvertAll(h => (h.Key, h.Controller, h.Device is { } d && Xbox360Layouts.IsWired(d.Presentation)
-                ? h.Info with { GamepadAlone = Xbox360Layouts.GamepadAlone(h.Key, d.Presentation, h.Controller) } : h.Info));
+            return held.ConvertAll(h => (h.Pad, h.Key, h.Controller, h.Device is { } d && Xbox360Layouts.IsWired(d.Presentation)
+                ? h.Info with { GamepadAlone = Xbox360Layouts.GamepadAlone(h.Pad, d.Presentation, h.Controller) } : h.Info));
         }
 
         /// <summary>Whether the port turned the slot's last create away for
         /// want of room, with the device it asked for, or null when every
-        /// port was taken before there was one.</summary>
-        internal static bool Refused(int slot, out BoxDeviceInfo device)
+        /// port was taken before there was one. A slot that has had another
+        /// type since then was not turned away under the one it has
+        /// now.</summary>
+        internal static bool Refused(int slot, PadForge.Engine.VirtualControllerType type, out BoxDeviceInfo device)
         {
-            lock (s_portLock) return s_refused.TryGetValue(slot, out device);
+            (string Key, BoxDeviceInfo Device) refused;
+            lock (s_portLock)
+                if (!s_refused.TryGetValue(slot, out refused)) refused = default;
+            device = refused.Device;
+            return IsOf(refused.Key, type);
         }
+
+        /// <summary>Whether a create under <paramref name="key"/> was for a slot
+        /// of that type. Every slot's key names it.</summary>
+        internal static bool IsOf(string key, PadForge.Engine.VirtualControllerType type) =>
+            key != null && key.Split(':').Contains(type.ToString());
 
         /// <summary>Presents the wired Xbox 360 pad of slot <paramref name="pad"/>
         /// again, with its game controller interface alone or with its four
@@ -784,7 +834,7 @@ namespace HIDMaestro
             // pick (Take).
             lock (s_portLock)
                 foreach (var p in s_ports)
-                    if (p != null && p.Device != null && p._key != null && Xbox360Layouts.PadOf(p.Controller, p._key) == pad)
+                    if (p != null && p.Device != null && Xbox360Layouts.PadOf(p.Controller, p._pad) == pad)
                         return p._gadget is BoxGadget gadget && Xbox360Layouts.IsWired(p.Device.Presentation)
                             ? gadget.Relayout(p.Index, gamepadAlone, refused) : null;
             return null;
@@ -1014,8 +1064,8 @@ namespace HIDMaestro
         /// <see cref="Take"/> does.</summary>
         internal static int TakeForBox(int ports, string key)
         {
-            DetachDisposed();
             int pad = SlotOf(key);
+            DetachDisposed();
             lock (s_portLock)
             {
                 s_refused.Remove(pad);
@@ -1027,7 +1077,7 @@ namespace HIDMaestro
                     s_ports[i] = new PortDevice(null, -1, i, string.IsNullOrWhiteSpace(key) ? null : key.Trim(), pad);
                     return i;
                 }
-                if (pad >= 0) s_refused[pad] = null;
+                if (pad >= 0) s_refused[pad] = (key, null);
                 throw new HMResourceInUseException(
                     $"Every one of the box's {ports} USB device ports holds a device ({used} attached). Dispose a controller first.",
                     "a USB device port of the box", null);

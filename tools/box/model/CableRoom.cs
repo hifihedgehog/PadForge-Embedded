@@ -84,7 +84,7 @@ namespace BoxModel
             var live = runs ? engine.GetVirtualControllers() : null;
             List<Seat> on = null;
             // A slot whose device is there comes ahead of one whose device is
-            // off, as in PadForge's create pass (IsSlotActive in Pass 2).
+            // off, which has nothing to send yet.
             var slots = Enumerable.Range(0, Math.Min(InputManager.MaxPads, main.Pads.Count));
             foreach (int slot in runs ? slots.OrderBy(s => engine.HasDeviceOn(s) ? 0 : 1) : slots)
             {
@@ -105,7 +105,10 @@ namespace BoxModel
         /// <summary>The words for a controller the port left out, or none once
         /// it fits. It is then made at the second look that finds it so, and
         /// counts as there for the ones left out after it. One that fails again
-        /// is left until something about the others changes.</summary>
+        /// is left until something about the others changes. One whose device
+        /// is off is left as it is: PadForge makes it once the device is back,
+        /// and one that counted as made would keep its place until
+        /// then.</summary>
         private string Look(InputManager engine, Seat seat, List<Seat> on)
         {
             var hash = new HashCode();
@@ -128,7 +131,7 @@ namespace BoxModel
             }
             if (!fits) return Words(seat.Slot, _found[seat.Slot]);
             on.Add(seat);
-            if (!first && !_tried[seat.Slot])
+            if (!first && !_tried[seat.Slot] && engine.CreatesNow(seat.Slot))
             {
                 _tried[seat.Slot] = true;
                 _line("cable-room: slot " + seat.Slot + " has room now, and its controller is made again");
@@ -207,9 +210,13 @@ namespace BoxModel
         /// (PortDevice.Take).</summary>
         private static Seat LeftOut(InputManager engine, int slot)
         {
-            if (!PortDevice.Refused(slot, out var refused)) return null;
             var type = engine.SlotControllerTypes[slot];
+            if (!PortDevice.Refused(slot, type, out var refused)) return null;
             string preset = Preset(engine, slot, type);
+            // A preset picked since then that failed before it asked for a port,
+            // as one that the catalog does not have.
+            if (InputManager.GetDefaultProfileId(type) != null
+                && (HMaestroProfileCatalog.GetProfileById(preset) is not { } profile || refused != null && refused.ProfileId != profile.Id)) return null;
             var devices = Asks(engine, slot, type, preset, refused);
             return devices.Length == 0 ? null : new Seat(slot, type, preset, devices);
         }
@@ -234,8 +241,9 @@ namespace BoxModel
         /// A key names a place in the list, and a controller stays where it is
         /// when its slot moves past one whose device is off
         /// (InputManager.RerouteVirtualControllersForReorder). So each slot
-        /// first takes the device of the controller it holds, and the keys tell
-        /// whose the others are.</summary>
+        /// first takes the device of the controller it holds, and the others,
+        /// as one that is being made, are the slot's they are made
+        /// for.</summary>
         private static List<Seat> Seats(InputManager engine, bool coming)
         {
             var on = PortDevice.OnPorts().Where(p => !p.Device.Yields).ToList();
@@ -257,9 +265,9 @@ namespace BoxModel
                 var devices = held[slot] ?? Array.Empty<BoxDeviceInfo>();
                 if (devices.Length == 0)
                 {
-                    var keys = Keys(slot, type);
-                    devices = on.Where(p => keys.Contains(p.Key)).Select(p => p.Device).ToArray();
-                    on.RemoveAll(p => keys.Contains(p.Key));
+                    bool Its((int Pad, string Key, HMController Controller, BoxDeviceInfo Device) p) => p.Pad == slot && PortDevice.IsOf(p.Key, type);
+                    devices = on.Where(Its).Select(p => p.Device).ToArray();
+                    on.RemoveAll(Its);
                 }
                 if (devices.Length == 0 && coming && SettingsManager.SlotEnabled[slot] && !engine.IsVirtualControllerCreateFailed(slot)
                     && (type == VirtualControllerType.KeyboardMouse
@@ -281,21 +289,6 @@ namespace BoxModel
 
         private static string Preset(InputManager engine, int slot, VirtualControllerType type) =>
             engine.SlotProfileIds[slot] is { Length: > 0 } id ? id : InputManager.GetDefaultProfileId(type);
-
-        /// <summary>The keys the slot's devices are made under.</summary>
-        private static string[] Keys(int slot, VirtualControllerType type) => type switch
-        {
-            VirtualControllerType.KeyboardMouse => new[]
-            {
-                KeyboardMouseVirtualController.IdentityKeyFor(slot, keyboard: true),
-                KeyboardMouseVirtualController.IdentityKeyFor(slot, keyboard: false),
-            },
-            VirtualControllerType.Midi => new[] { MidiKey(slot) },
-            _ => new[]
-            {
-                HMaestroVirtualController.IdentityKeyForPad(slot, type, SettingsManager.SlotOrders.GetOrderSnapshotFor(type)),
-            },
-        };
 
         /// <summary>The one change of preset that gives every device room, or
         /// null when none does: on the controller left out first, then on each
@@ -378,6 +371,12 @@ namespace PadForge.Common.Input
         /// <summary>Whether a device of the slot is there. The model thread's,
         /// with a buffer of its own (IsSlotActive).</summary>
         internal bool HasDeviceOn(int padIndex) => IsSlotActive(padIndex, _cableRoomScratch);
+
+        /// <summary>Whether the next pass makes the slot's controller once its
+        /// failed create is cleared. A Keyboard + Mouse and a MIDI slot need no
+        /// device for it, and every other one does (Pass 2).</summary>
+        internal bool CreatesNow(int padIndex) =>
+            SlotControllerTypes[padIndex] is VirtualControllerType.KeyboardMouse or VirtualControllerType.Midi || HasDeviceOn(padIndex);
 
         /// <summary>Lets a slot whose create failed try it again on the next
         /// pass, as a change to the slot does (CreateFailedClearReason). On
