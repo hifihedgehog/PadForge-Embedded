@@ -185,7 +185,7 @@ static partial class ClientCheck
         Comes("without the right", () => box.Client.Page == null && box.Client.Numbers()?.State == PadForge.Engine.RemotePlay.Link.LinkWatchState.Watching);
         Thread.Sleep(100);
         Do(Key(DownKey, true));
-        Comes("a key is in vain, and the line names Escape too", () => note.Text.EndsWith(" on Desk. Press Esc for the menu."));
+        Comes("a key is in vain, and the line names Escape too", () => note.Text.EndsWith(" on its Remote Play page. Press Esc for the menu."));
         Tap(Esc);
         Comes("which opens the menu", At, "menu go");
         Do(Key(DownKey, true, again: true));
