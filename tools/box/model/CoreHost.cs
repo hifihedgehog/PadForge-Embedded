@@ -145,6 +145,7 @@ public sealed class CoreHost
             _core.Initialize();
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
+            _core.ViewModel.Settings.BoxDisplay = new DisplaySwitch(Display, Post);
             _root = new PageRoot(_core);
             // The unlock Start could not show without a page
             // (RemoteLinkPassword.cs), once pages are served.

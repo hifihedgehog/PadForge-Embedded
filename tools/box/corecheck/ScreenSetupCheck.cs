@@ -576,12 +576,17 @@ static class ScreenSetupCheck
         box.Press(PadKey.Down, PadKey.Accept, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Accept, PadKey.Down, PadKey.Accept);
         var first = box.Screen;
         Comes("the display is turned off for good", () => first.Closed && !box.Pads.Held && box.Client.Page == null && !box.Client.Uses);
-        box.Client.Uses = true;
+        box.Client.Use(true);
         Comes("a browser turns it on again", () => box.Client.Uses && box.Opened == 2 && box.Client.Page?.Title == "PadForge" && box.Pads.Held);
-        box.Client.Uses = false;
+        int told = 0;
+        box.Client.Used += () => Interlocked.Increment(ref told);
+        box.Client.Use(false);
         Comes("and off", () => box.Screen.Closed && !box.Pads.Held);
-        box.Client.Uses = true;
-        Comes("as often as it likes", () => box.Opened == 3 && box.Client.Page != null);
+        Comes("and hears when it is done", () => Volatile.Read(ref told) == 1);
+        box.Client.Use(null);
+        Comes("the box's own choice is a display", () => box.Opened == 3 && box.Client.Page != null && box.Settings.Kept.On == null);
+        box.Client.Use(null);
+        Comes("a page that asks for what is there hears so too", () => Volatile.Read(ref told) == 3);
     }
 
     // ----- for the drawing -------------------------------------------------

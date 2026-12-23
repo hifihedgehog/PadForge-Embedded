@@ -80,7 +80,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenRect _shown;
     bool _owed; // the drawing did not get through
     long _goneAt;
-    bool _uses; // the box uses a display
+    bool _uses, _tells; // the box uses a display, and somebody waits to hear so
     ScreenWish _wished; // what the display was asked for last
     bool _changes; // the box turns it off and on again itself
     long _changedAt;
@@ -125,17 +125,25 @@ sealed class StreamClient : IScreenOrders, IDisposable
         Wake();
     }
 
-    /// <summary>Whether the box uses a display. Any thread may ask, and set
-    /// it.</summary>
-    internal bool Uses
+    /// <summary>Whether the box uses a display. Any thread may ask.</summary>
+    internal bool Uses => _settings.On;
+
+    /// <summary>Has the box use a display, or none, or with null what it takes by
+    /// itself (ScreenKept.On). Any thread may call it.</summary>
+    internal void Use(bool? on)
     {
-        get => _settings.On;
-        set
+        _asked.Enqueue(() =>
         {
-            _asked.Enqueue(() => _settings.Keep(_settings.Kept with { On = value }));
-            Wake();
-        }
+            _settings.Keep(_settings.Kept with { On = on });
+            _tells = true;
+        });
+        Wake();
     }
+
+    /// <summary><see cref="Uses"/> may be another one, or what
+    /// <see cref="Use"/> asked for is done. On the display's thread, so a handler
+    /// returns at once.</summary>
+    internal event Action Used;
 
     /// <summary>The page that is up, or null while there is none, as when a
     /// PC's picture has the display to itself. Any thread may ask.</summary>
@@ -195,7 +203,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
         // A PC can be asked for its screen while the settings say no, so the
         // change counts here and not the setting.
         if (_uses && !_settings.On) Shut();
-        _uses = _settings.On;
+        if (_uses != _settings.On || _tells)
+        {
+            (_uses, _tells) = (_settings.On, false);
+            Used?.Invoke();
+        }
         if (_screen == null)
         {
             if (!_uses) return Timeout.Infinite;
