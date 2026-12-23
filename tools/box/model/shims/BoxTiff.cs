@@ -47,6 +47,11 @@ namespace BoxModel
         static bool Broken(Exception e) =>
             e is IndexOutOfRangeException or ArgumentException or OverflowException or InvalidDataException or IOException;
 
+        /// <summary>The most tiles or strips a picture may come in: as many
+        /// as the largest picture has at 16 by 16 pixels, the format's
+        /// smallest tile. Each costs its own start of an unpacker.</summary>
+        const long MostBlocks = BoxPictures.PixelBudget >> 8;
+
         // ---- The directory ----
 
         static int U16(byte[] file, long at) => file[0] == 'I' ? file[at] | file[at + 1] << 8 : file[at] << 8 | file[at + 1];
@@ -79,7 +84,8 @@ namespace BoxModel
         {
             int size = U16(file, entry + 2) switch { 1 => 1, 3 => 2, 4 => 4, _ => 0 };
             long count = U32(file, entry + 4);
-            if (size == 0 || count * size > file.Length) return [];
+            // The longest list of use here gives each block of four planes.
+            if (size == 0 || count > 4 * MostBlocks || count * size > file.Length) return [];
             if ((left -= count * size) < 0) throw new InvalidDataException();
             long at = count * size <= 4 ? entry + 8 : U32(file, entry + 8);
             var values = new long[count];
@@ -147,9 +153,11 @@ namespace BoxModel
             int planes = page.Apart ? page.Samples : 1, each = page.Apart ? 1 : page.Samples;
             int row = checked(page.BlockWidth * each * page.Bits + 7) / 8;
             // Tiles reach past the picture's edge, all of one row of them by
-            // less than a tile. Tiles that hold many times the picture come
-            // only from a file made to keep the box at work.
-            if ((long)across * page.BlockWidth * page.Height > 4L * page.Width * page.Height + (4 << 20)) throw new OverflowException("The tiles are larger than the box decodes.");
+            // less than a tile. Tiles that together reach past it by more
+            // than 16 million pixels, or that are more than any picture
+            // needs, come only from a file made to keep the box at work.
+            if ((long)across * page.BlockWidth * page.Height > (long)page.Width * page.Height + (16 << 20) || (long)across * down > MostBlocks)
+                throw new OverflowException("The tiles are larger or more than the box decodes.");
             // A palette's values are 16 bits. Some writers put 8 there.
             bool wide = page.Palette != null && Array.Exists(page.Palette, v => v > 255);
             int colors = 1 << page.Bits;
@@ -271,8 +279,7 @@ namespace BoxModel
         static int Lzw(ReadOnlySpan<byte> from, byte[] to)
         {
             const int Clear = 256, End = 257, Most = 4096;
-            var starts = new int[Most];
-            var lengths = new int[Most];
+            Span<int> starts = stackalloc int[Most], lengths = stackalloc int[Most];
             int at = 0, d = 0, held = 0, bits = 0, width = 9, next = End + 1, lastStart = 0, lastLength = 0;
             while (d < to.Length)
             {

@@ -437,6 +437,20 @@ static partial class CrossCheck
         Cheap("a TIFF of a narrow picture in one vast tile", Tiled(1 << 20, 1, 1024, 65536, 65536));
         Cheap("a TIFF of a narrow picture in many wide tiles", Tiled(1 << 16, 1, 4096, 65536, 16));
         Cheap("a TIFF of tiles that each run to its end", Tiled(1 << 20, 64, 64, 1, 1), picture: true);
+        Cheap("a TIFF of a large picture in tiles four times as wide", Tiled(1 << 21, 8192, 4096, 32768, 4096));
+        // Tiles of one pixel each, all the same three bytes: a gray value
+        // packed by LZW.
+        static byte[] Specks(short side)
+        {
+            var tiff = Tiff(side * side + 256, (256, Short, 1, side), (257, Short, 1, side), (258, Short, 1, 8), (259, Short, 1, 5), (262, Short, 1, 1),
+                (277, Short, 1, 1), (322, Long, 1, 1), (323, Long, 1, 1), (324, Bytes, side * side, 256));
+            (tiff[200], tiff[201], tiff[202]) = (0x80, 0x15, 0x01);
+            tiff.AsSpan(256).Fill(200);
+            return tiff;
+        }
+        Cheap("a TIFF of a million tiles", Specks(1024));
+        Cheap("a TIFF of a quarter of a million tiles", Specks(512), picture: true);
+        Cheap("a TIFF of three long lists", Tiff(16 << 20, (273, Bytes, 16 << 20, 0), (279, Bytes, 16 << 20, 0), (320, Bytes, 16 << 20, 0)));
 
         // One pixel of red, green or blue makes a picture's place known.
         byte[] Dib(int side, short bits, byte[] pixels, bool clear)
