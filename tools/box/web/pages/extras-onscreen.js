@@ -18,7 +18,8 @@
     var S = window.BoxShell, UI = window.BoxUI, Icons = window.BoxIcons, P = S.extrasParts;
 
     // PadForge's words (Strings.resx). Where PadForge's speak of the windows
-    // of a PC or of its mouse, the box has its own (model/PlatformWords.cs).
+    // of a PC or of its mouse, the box's own come with /words.js
+    // (model/PlatformWords.cs).
     var W = BoxWords({
         Common_Browse: "Browse\u2026",
         Common_Pixels: "px",
@@ -27,25 +28,26 @@
         Dashboard_ScreenOverlay: "Screen Overlay",
         Dashboard_ScreenOverlayAdd: "Add Overlay",
         Dashboard_ScreenOverlayChoose: "Choose What It Shows\u2026",
-        Dashboard_ScreenOverlayDescription: "A picture, a timer, the time or a lightbar\u2019s color on this device\u2019s " +
-            "own display, with no keyboard screen needed.",
+        Dashboard_ScreenOverlayDescription: "A picture, a timer, the time or a lightbar\u2019s color above other " +
+            "windows, with no keyboard screen needed.",
         Dashboard_TouchpadOverlayOpacity: "Opacity",
         Dashboard_TouchpadOverlayResetPosition: "Reset Position",
         Extras_PlaceOnScreen: "Place on Screen",
-        Extras_ScreenOverlay_Footer: "On the picture of the display, drag an overlay to move it and its corner to size " +
-            "it. While this page is open, each overlay shows its outline. A macro can show or hide an overlay by its " +
-            "number.",
+        Extras_ScreenOverlay_Footer: "While another program is in front, clicks pass through the overlay. While " +
+            "PadForge is in front, drag it with the right mouse button and size it from its corner. A macro can " +
+            "show or hide an overlay by its number.",
         Extras_ScreenOverlay_Shows: "Shows",
         Extras_Tile_Crosshair: "Your own crosshair over a game.",
-        Extras_Tile_ScreenOverlay: "A picture, timer or clock on this device\u2019s own display.",
+        Extras_Tile_ScreenOverlay: "A picture, timer or clock above other windows.",
         Extras_Crosshair_Add: "Add Crosshair",
         Extras_Crosshair_CenterDot: "Center Dot",
         Extras_Crosshair_Color: "Color",
-        Extras_Crosshair_Description: "Crosshairs over a PC\u2019s picture on this device\u2019s own display: a cross, a " +
-            "circle, a dot or a picture of your own.",
+        Extras_Crosshair_Description: "Crosshairs over other windows, centered on a display: a cross, a circle, a " +
+            "dot or a picture of your own.",
         Extras_Crosshair_DotSize: "Size",
-        Extras_Crosshair_Footer: "Crosshairs show at the center of the PC\u2019s picture. While this page is open, they " +
-            "also show without one. A macro can show or hide a crosshair by its number.",
+        Extras_Crosshair_Footer: "Crosshairs show over windowed and borderless games, and clicks pass through " +
+            "them. A game in exclusive full screen hides them, so run it windowed or borderless. A macro can show " +
+            "or hide a crosshair by its number.",
         Extras_Crosshair_Gap: "Gap",
         Extras_Crosshair_Height: "Height",
         Extras_Crosshair_KeepProportions: "Keep Proportions",

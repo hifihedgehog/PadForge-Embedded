@@ -10,7 +10,8 @@
 // so an entry the page words its own way keeps its words. A name a
 // translation leaves out reads English, as it does in PadForge
 // (LanguageCatalog.cs 47-51). A name the box words its own way
-// (PlatformWords.BoxWord) takes the box's words, in English too.
+// (PlatformWords.BoxWord) takes the box's words, in English too, and a name
+// only the box has goes with them.
 using System.Collections;
 using System.Globalization;
 using System.IO;
@@ -77,6 +78,15 @@ static class PageWords
                 string own = PlatformWords.Of(key, ui) ?? rm.GetString(key, ui);
                 if (own != null && own != text) words[key] = new[] { Mark(text), own };
             }
+        }
+        // The keys only the box has are in no string table of PadForge's, so
+        // their mark is of the box's own English, which the page's tables hold.
+        foreach (string key in PlatformWords.BoxKeys(""))
+        {
+            if (english?.GetString(key) != null) continue;
+            string text = PlatformWords.BoxWord(key, CultureInfo.InvariantCulture);
+            string own = PlatformWords.BoxWord(key, ui);
+            if (text != null && own != null && own != text) words[key] = new[] { Mark(text), own };
         }
         using var bytes = new MemoryStream();
         using (var w = new Utf8JsonWriter(bytes, new JsonWriterOptions { Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) }))

@@ -1085,4 +1085,8 @@
     #page-settings .st-diag-top > .st-diag-label { flex-basis: 100%; }
     #page-settings .st-diag-parts { flex: 1 1 200px; }
     #page-settings .st-part { margin-inline-end: 6px; }
+    /* A card's title and a button's words wrap in a language whose words are
+       longer than the card. */
+    #page-settings .st-card-title { white-space: normal; overflow-wrap: break-word; }
+    #page-settings .ui-button:not(.icon) { max-width: 100%; white-space: normal; }
 }

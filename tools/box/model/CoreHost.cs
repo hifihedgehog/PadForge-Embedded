@@ -9,6 +9,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using BoxModel.Channel;
+using PadForge.Resources.Strings;
 
 namespace BoxModel;
 
@@ -150,6 +151,8 @@ public sealed class CoreHost
             _core.Initialize();
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
+            WordRemoteLinkStopped();
+            Strings.CultureChanged += WordRemoteLinkStopped;
             // The Touch Controller's windows (MainWindow.xaml.cs 767).
             DisplayHost.Fingers.Join(_core.Input, _core.ViewModel);
             _root = new PageRoot(_core);
@@ -176,6 +179,16 @@ public sealed class CoreHost
         if (_core == null) return;
         var failed = _core.Close(TimeSpan.FromSeconds(30));
         _log(failed == null ? "model: closed as MainWindow closes. " + Stats() : "model: the close failed: " + failed);
+    }
+
+    /// <summary>Remote Link's status while it is off, in the interface's
+    /// language. DashboardViewModel words it once as it is made, which on the
+    /// box is before the settings and their language are read, and nothing
+    /// words it again until Remote Link starts.</summary>
+    void WordRemoteLinkStopped()
+    {
+        var home = _core.ViewModel.Dashboard;
+        if (!home.EnableRemoteLink && !home.IsRemoteLinkRunning) home.RemoteLinkStatus = Strings.Instance.Common_Stopped;
     }
 
     void Attach(CoreSession s)

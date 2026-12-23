@@ -1017,7 +1017,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 .sl-half { grid-column: half; }
 .sl-either { grid-column: either; }
 .sl-switchname, .sl-partname { display: none; }
-.pm-srcbox.narrow .sl-switches { grid-column: mode / end; grid-row: 3; display: flex; align-items: center; column-gap: 24px; min-height: 40px; }
+.pm-srcbox.narrow .sl-switches { grid-column: mode / end; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; min-height: 40px; }
 .pm-srcbox.narrow .sl-switch { flex: none; grid-column: auto; grid-row: auto; }
 .pm-srcbox.narrow .sl-switchname { display: inline; }
 
@@ -1214,7 +1214,9 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 
 /* The pairs (4697-4783, 4839-4891): 8 under the mode, their label at the
    middle of a band 140 wide and as tall as a picker (34) at the row's top,
-   then the pairs on one line and Add Pair under them at the left. A pair
+   then the pairs, on one line where they fit, and Add Pair under them at
+   the left. PadForge cuts pairs past the card's end, which a browser as
+   wide as a tablet would, so they go to the next line here. A pair
    is its two halves, a slash in the tertiary text 3 from each, and its
    remove button 2 after them, with 8 after the pair and 6 under it. The
    halves fill the pair's height: two pickers stand at their middles, and
@@ -1223,8 +1225,8 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 .pm-pairsrow { display: flex; align-items: flex-start; margin-top: 8px; overflow-x: clip; }
 .pm-pairsband { flex: none; display: flex; align-items: center; width: 140px; height: 34px; }
 .pm-pairsband > span { min-width: 0; overflow: hidden; white-space: nowrap; }
-.pm-pairs { flex: none; display: flex; flex-direction: column; align-items: flex-start; }
-.pm-pairwrap { display: flex; flex-wrap: nowrap; }
+.pm-pairs { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.pm-pairwrap { display: flex; flex-wrap: wrap; }
 .pm-pair { flex: none; display: flex; align-items: center; margin-block: 0 6px; margin-inline: 0 8px; }
 .pm-pairhalves { flex: none; display: flex; align-items: center; align-self: stretch; }
 .pm-pairhalves.pm-raw { align-items: stretch; }
