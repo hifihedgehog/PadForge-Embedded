@@ -308,8 +308,20 @@ static class KbmCheck
         core.Pump(TimeSpan.FromSeconds(20), () => sony.CableNote != "");
         Expect("the pad back on its first preset is left out", sony.CableNote.StartsWith(CannotShare) && port.Says() == Keyboard + " " + Mouse,
             sony.CableNote + " " + port.Says());
+
+        // With the two gone it fits by the rule. A port that turns it away all
+        // the same is asked once and no more, until something changes. A
+        // change to the slot itself then brings the pad, as on Windows.
+        port.Never = "dualsense-composite";
         Row(vm, "KbmKeyA0", "");
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length == 0);
+        core.Pump(TimeSpan.FromSeconds(8));
+        Expect("a pad that fits and is turned away all the same is tried once", port.TurnedAway == 1, port.TurnedAway + " times in 8 s");
+        port.Never = null;
+        sony.ProfileId = "dualsense";
         core.Pump(TimeSpan.FromSeconds(20), () => port.Says() == "054c:0ce6");
+        sony.ProfileId = "dualsense-composite";
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Says() == "054c:0ce6" && port.Devices().Any(d => d.ProfileId == "dualsense-composite"));
         Row(vm, "KbmKeyA0", "Button 0");
         core.Pump(TimeSpan.FromSeconds(20), () => vm.CableNote != "");
         Expect("the default slot is left out again", vm.CableNote.StartsWith(CannotShare) && port.Says() == "054c:0ce6", vm.CableNote + " " + port.Says());
@@ -435,6 +447,11 @@ sealed class KbmPort : BoxModel.IBoxGadget
     /// not.</summary>
     public readonly System.Collections.Concurrent.ConcurrentDictionary<string, BoxModel.BoxDeviceInfo> Asked = new();
 
+    /// <summary>A profile the port turns away with any device on it or none,
+    /// and how often it did.</summary>
+    public volatile string Never;
+    public int TurnedAway;
+
     public int Ports => 7;
 
     public void Plug(int port, string socketPath, BoxModel.BoxDeviceInfo device)
@@ -444,6 +461,11 @@ sealed class KbmPort : BoxModel.IBoxGadget
         lock (_lock)
         {
             string refusal = BoxModel.BoxGadget.Refusal(device, _ports.Values.Select(v => v.Device).ToList());
+            if (device.ProfileId == Never)
+            {
+                TurnedAway++;
+                refusal ??= "the stand-in port takes no " + Never;
+            }
             if (refusal != null)
             {
                 Refused = refusal;

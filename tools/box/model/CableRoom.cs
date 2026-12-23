@@ -105,11 +105,11 @@ namespace BoxModel
             var hash = new HashCode();
             hash.Add(seat.Type);
             hash.Add(seat.Preset);
-            foreach (var device in seat.Devices) hash.Add(device);
+            foreach (var device in seat.Devices) Add(ref hash, device);
             foreach (var other in on)
             {
                 hash.Add(other.Slot);
-                foreach (var device in other.Devices) hash.Add(device);
+                foreach (var device in other.Devices) Add(ref hash, device);
             }
             int now = hash.ToHashCode() | 1;
             bool first = _seen[seat.Slot] != now;
@@ -129,6 +129,18 @@ namespace BoxModel
                 engine.CreateAgain(seat.Slot);
             }
             return "";
+        }
+
+        /// <summary>A device as the port's rule reads it (BoxGadget.Refusal),
+        /// by the bytes of its descriptors. Each create that is turned away
+        /// makes them anew, and that is no change.</summary>
+        private static void Add(ref HashCode hash, BoxDeviceInfo device)
+        {
+            hash.Add(device.ProfileId);
+            hash.Add(device.FormId);
+            hash.Add(device.HighSpeed);
+            hash.Add(device.GamepadAlone);
+            hash.AddBytes(device.Configuration);
         }
 
         /// <summary>The message line beside it. PadForge writes there that the
