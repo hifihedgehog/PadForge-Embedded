@@ -66,6 +66,8 @@
 // folder that is named (DisplayCheck.cs).
 // --client checks the thread that shows them and a linked PC's screen
 // (ClientCheck.cs).
+// --playpage checks Extras' Remote Play page: the paired PCs, and what it asks
+// of that display (ClientCheck.Page.cs).
 // --play checks a browser's talk with a linked PC through the box
 // (PlayCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
@@ -131,6 +133,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
         if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
+        if (args.Length > 0 && args[0] == "--playpage") return ClientCheck.RunPage().GetAwaiter().GetResult();
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
         if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();

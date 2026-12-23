@@ -75,6 +75,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenRect _shown;
     bool _owed; // the drawing did not get through
     long _goneAt, _cameAt = long.MinValue / 2;
+    bool _uses; // the box uses a display
 
     // The rest of the program, as it was at the last look.
     long _lookAt;
@@ -115,6 +116,18 @@ sealed class StreamClient : IScreenOrders, IDisposable
         Wake();
     }
 
+    /// <summary>Whether the box uses a display. Any thread may ask, and set
+    /// it.</summary>
+    internal bool Uses
+    {
+        get => _settings.On;
+        set
+        {
+            _asked.Enqueue(() => _settings.Keep(_settings.Kept with { On = value }));
+            Wake();
+        }
+    }
+
     /// <summary>The page that is up, or null while there is none, as when a
     /// PC's picture has the display to itself. Any thread may ask.</summary>
     internal ScreenPage Page => _page;
@@ -123,6 +136,25 @@ sealed class StreamClient : IScreenOrders, IDisposable
     internal StreamNumbers? Numbers()
     {
         lock (_gate) return _play is { } play ? new StreamNumbers(play.Watch.State, play.Watch.Why, play.Watch.Numbers, _screen.Numbers()) : null;
+    }
+
+    /// <summary>The display that is on, and the PC that was asked for its
+    /// screen there, by its fingerprint. Each is null while there is none. Any
+    /// thread may ask.</summary>
+    internal (ScreenDisplay On, string Pc) Shown
+    {
+        get
+        {
+            lock (_gate) return (_screen?.Display, _play is { } play && play.Watch.State != LinkWatchState.Ended ? _pc : null);
+        }
+    }
+
+    /// <summary>Stops watching a PC, as the display's own menu does. By the time
+    /// the thread gets to it, another PC may be up. That one stays.</summary>
+    internal void Stop(string fingerprint)
+    {
+        _asked.Enqueue(() => { if (_play != null && _pc.Equals(fingerprint, StringComparison.OrdinalIgnoreCase)) End(); });
+        Wake();
     }
 
     /// <summary>Tells the PC that the box stops watching, gives the controllers
@@ -170,9 +202,13 @@ sealed class StreamClient : IScreenOrders, IDisposable
     int Turn()
     {
         while (_asked.TryDequeue(out var order)) order();
+        // A PC can be asked for its screen while the settings say no, so the
+        // change counts here and not the setting.
+        if (_uses && !_settings.On) Shut();
+        _uses = _settings.On;
         if (_screen == null)
         {
-            if (!_settings.On) return Timeout.Infinite;
+            if (!_uses) return Timeout.Infinite;
             Open();
         }
         long now = MenuClock.NowMs;
@@ -225,6 +261,21 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _light = new ScreenLight(_goneAt = MenuClock.NowMs);
         lock (_gate) _screen = screen;
         screen.Start();
+    }
+
+    /// <summary>The box uses no display from now on.</summary>
+    void Shut()
+    {
+        if (_screen is not { } screen) return;
+        End();
+        _flow.Gone();
+        _holds = false;
+        _pads.LetGo();
+        lock (_gate) _screen = null;
+        screen.Dispose();
+        NoPainter();
+        _on = null;
+        _log("display: the box uses none from now on");
     }
 
     /// <summary>The rest of the program, twice a second.</summary>

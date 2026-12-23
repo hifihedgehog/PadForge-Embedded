@@ -183,6 +183,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>Automation's page, its question card and dialogs, and the
     /// title bar's mark (PageRoot.Automation.cs).</summary>
     partial void ConfigureAutomation(GraphWriter gw);
+    /// <summary>Extras' Remote Play: the paired PCs that can be watched, and the
+    /// box's display (PageRoot.RemotePlay.cs).</summary>
+    partial void ConfigureRemotePlay(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -468,6 +471,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigurePlugins(gw);
         ConfigureGunCalibration(gw);
         ConfigureAutomation(gw);
+        ConfigureRemotePlay(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
