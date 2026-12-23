@@ -162,6 +162,10 @@ rm -f "$p"/src/sdlble/include/SDL3/SDL_{opengl,egl,test}*.h
 git -C "$sdl" "${aslf[@]}" archive "$sdlc:src/joystick" SDL_sysjoystick.h SDL_joystick_c.h usb_ids.h ble \
     windows/SDL_blegattjoystick.c windows/SDL_ble_switch2joystick.c windows/SDL_ble_gatt.h windows/SDL_forkdetect.c \
     windows/SDL_forkdetect.h | tar -xf - -C "$p/src/sdlble/joystick"
+mkdir -p "$p/src/boxscreen"
+for f in boxscreen.h decoder.c display.c; do
+    git -C "$repo" show "HEAD:tools/libboxscreen/$f" > "$p/src/boxscreen/$f"
+done
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"

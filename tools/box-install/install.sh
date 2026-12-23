@@ -240,6 +240,10 @@ find "$here/src/sdlble" -name '*.c' | xargs -P "$(nproc)" -I{} sh -c 'gcc -O2 -W
 gcc -shared -o "$L/libsdlble.so.new" "$objects"/*.o -L"$L" -l:libSDL3.so.0 -l:libsystemd.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 rm -r "$objects"
 mv -f "$L/libsdlble.so.new" "$L/libsdlble.so"
+# The board's display and H.264 decoder, for the pictures of a PC's screen
+# (boxscreen.h). It calls the kernel alone, whose headers come with libc6-dev.
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libboxscreen.so.new" "$here"/src/boxscreen/*.c
+mv -f "$L/libboxscreen.so.new" "$L/libboxscreen.so"
 gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
 mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"
 install -m 0755 "$here/gadget-run" "$L/gadget-run"

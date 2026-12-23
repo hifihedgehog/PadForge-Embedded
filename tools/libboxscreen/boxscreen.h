@@ -1,0 +1,181 @@
+// libboxscreen.so: what the box needs to show a picture stream on its own
+// display. Two parts that know nothing of each other: the board's H.264
+// decoder (decoder.c) and its display hardware (display.c). The program calls
+// them from one thread and waits for both with boxscreen_wait.
+//
+// Every call returns 0 or more on success and a negative errno value on a
+// failure, unless its comment says otherwise. No call waits for the hardware
+// longer than the time its comment names.
+#ifndef BOXSCREEN_H
+#define BOXSCREEN_H
+
+#include <stdint.h>
+
+#define BOXAPI __attribute__((visibility("default")))
+
+// ----- the decoder ---------------------------------------------------------
+
+typedef struct BoxDecoder BoxDecoder;
+
+// How the pixels of a picture lie in its buffer. Both are NV12: a plane of
+// brightness, and a plane of color at half the width and height.
+enum {
+    BOX_LINEAR = 1, // rows of `stride` bytes, the color plane behind `rows` of them
+    BOX_COLUMNS = 2, // columns of 128 bytes, `stride` rows of brightness and color in each
+};
+
+// A decoded picture. It stays as it is until boxdec_release gives its buffer
+// back. `width` and `height` are the part that is the picture.
+typedef struct BoxPicture {
+    int32_t index;   // the buffer, for boxdec_release
+    int32_t fd;      // the buffer as a DMABUF, which stays the decoder's
+    uint32_t width, height;
+    uint32_t stride, rows;
+    int32_t layout;
+    int32_t flags;   // BOX_DAMAGED, BOX_KEY
+    int64_t stamp;   // the stamp of the access unit it came from
+} BoxPicture;
+
+enum { BOX_DAMAGED = 1, BOX_KEY = 2 };
+
+// Opens the decoder for pictures of the given size. A stream of another size
+// is taken as well, after boxdec_next has said so. The most is 8,160 blocks of
+// 16 by 16 pixels, which is 1920x1088, and boxdec_next answers a larger stream
+// with -EFBIG. `layout` is the one the display is to get, and `pictures` is how
+// many of them the caller may hold at once. On a failure it returns null and
+// leaves the reason in `error`.
+BOXAPI BoxDecoder *boxdec_open(const char *device, int32_t width, int32_t height, int32_t layout,
+                               int32_t pictures, int32_t *error);
+
+// What boxscreen_wait waits on: readable when a picture is ready.
+BOXAPI int32_t boxdec_fd(BoxDecoder *d);
+
+// Hands one whole access unit to the decoder. 1: taken. 0: every input buffer
+// is still in use, so call again after the next picture. -EMSGSIZE: the unit
+// is larger than an input buffer.
+BOXAPI int32_t boxdec_feed(BoxDecoder *d, const void *unit, int32_t size, int64_t stamp);
+
+// Takes the next picture without waiting. 1: a picture. 0: none is ready.
+// 2: the stream changed its size, every buffer was made anew, and no picture
+// taken before may be released any more (boxdisp_forget tells the display).
+BOXAPI int32_t boxdec_next(BoxDecoder *d, BoxPicture *picture);
+
+BOXAPI int32_t boxdec_release(BoxDecoder *d, int32_t index);
+
+// The pixels of a buffer as the program can read them, for tests and for
+// keeping the last picture. The memory is slow to read. Null on a failure.
+BOXAPI const uint8_t *boxdec_pixels(BoxDecoder *d, int32_t index, int64_t *size);
+
+BOXAPI void boxdec_close(BoxDecoder *d);
+
+// ----- the display ---------------------------------------------------------
+
+typedef struct BoxDisplay BoxDisplay;
+
+typedef struct BoxRect {
+    int32_t x, y, width, height;
+} BoxRect;
+
+// A socket for a display. `type` and `number` name it as the kernel does: type
+// 11 with number 1 is HDMI-A-1. Type 18 is no socket. It writes what a display
+// would show into memory, which tests use on a board without one.
+typedef struct BoxOutput {
+    int32_t id;
+    int32_t type, number;
+    int32_t connected;
+    int32_t modes;
+    int32_t millimetersWide, millimetersHigh; // 0 when the display names none
+} BoxOutput;
+
+typedef struct BoxMode {
+    int32_t width, height;
+    int32_t milliHertz;
+    int32_t flags;
+} BoxMode;
+
+enum { BOX_MODE_PREFERRED = 1, BOX_MODE_INTERLACED = 2 };
+enum { BOX_OUTPUT_HDMI = 11, BOX_OUTPUT_MEMORY = 18 };
+
+// What reached the display, and when: microseconds of CLOCK_MONOTONIC at the
+// start of the refresh that shows it. `stamp` is the picture's, or -1 without
+// one.
+typedef struct BoxFlip {
+    int64_t micros;
+    int64_t stamp;
+    uint32_t refresh; // counts the refreshes of the display
+} BoxFlip;
+
+// Opens the display hardware. A null `card` takes the first one that has a
+// socket. -EACCES or -EBUSY means that another program shows something.
+BOXAPI BoxDisplay *boxdisp_open(const char *card, int32_t *error);
+BOXAPI void boxdisp_close(BoxDisplay *d);
+
+// Readable when a change has reached the display.
+BOXAPI int32_t boxdisp_fd(BoxDisplay *d);
+
+// The sockets, up to `most` of them. With `ask` the kernel reads the display's
+// own description again, which can take a tenth of a second. Without it the
+// answer is what the kernel knows, at once.
+BOXAPI int32_t boxdisp_outputs(BoxDisplay *d, BoxOutput *list, int32_t most, int32_t ask);
+BOXAPI int32_t boxdisp_modes(BoxDisplay *d, int32_t output, BoxMode *list, int32_t most);
+
+// The display's description of itself (EDID): its size in bytes, or 0 without.
+BOXAPI int32_t boxdisp_edid(BoxDisplay *d, int32_t output, uint8_t *into, int32_t most);
+
+// Turns a socket on with mode `mode` of its list, all black and with no margins,
+// or turns it off. Both wait for the hardware, a few tenths of a second at most.
+BOXAPI int32_t boxdisp_start(BoxDisplay *d, int32_t output, int32_t mode);
+BOXAPI int32_t boxdisp_stop(BoxDisplay *d);
+
+// Each of the next calls says what the display is to show. Nothing changes
+// until boxdisp_commit sends it, and then all of it changes at one refresh.
+
+// How far the picture stays away from the edges, for a TV that cuts them off.
+// The hardware shrinks everything into what is left.
+BOXAPI int32_t boxdisp_margins(BoxDisplay *d, int32_t left, int32_t top, int32_t right, int32_t bottom);
+
+// The picture and the place it fills, or null for none. The buffer is the
+// display's until boxdisp_freed gives it back.
+BOXAPI int32_t boxdisp_picture(BoxDisplay *d, const BoxPicture *picture, const BoxRect *to);
+
+// A part of the same picture, shown larger over it, or null for none.
+BOXAPI int32_t boxdisp_lens(BoxDisplay *d, const BoxRect *from, const BoxRect *to);
+
+// A canvas to draw into: 32 bits a pixel, blue first, with the color multiplied
+// by the opacity. The answer is its number, 0 to 2, since three take turns, and
+// a new one is empty. -EBUSY: all are in use until the next change has reached
+// the display. The memory is slow to read, so draw elsewhere and copy.
+BOXAPI int32_t boxdisp_canvas(BoxDisplay *d, int32_t width, int32_t height, void **pixels, int32_t *stride);
+
+// Shows a part of the canvas that boxdisp_canvas gave last over the picture,
+// scaled to the place it is to fill, or null for none.
+BOXAPI int32_t boxdisp_overlay(BoxDisplay *d, const BoxRect *part, const BoxRect *to);
+
+// Sends what changed. 0: nothing changed. 1: sent. 2: it waits, since the last
+// change has not reached the display yet, or a picture is held for a moment to
+// make up for a queue. Call it after every wait, and while it answers 2 at
+// least once in a few refreshes.
+BOXAPI int32_t boxdisp_commit(BoxDisplay *d);
+
+// 1: a change reached the display. 0: none since the last call.
+BOXAPI int32_t boxdisp_next(BoxDisplay *d, BoxFlip *flip);
+
+// A picture's index that the display no longer needs, or -1. A picture that
+// was replaced before it was ever shown comes back here too.
+BOXAPI int32_t boxdisp_freed(BoxDisplay *d);
+
+// The decoder made its buffers anew, or it is a new one. The last picture stays
+// on the display, and no index from before comes back.
+BOXAPI void boxdisp_forget(BoxDisplay *d);
+
+// For the socket that writes into memory: what the last change showed, 32 bits
+// a pixel, blue first. It waits up to a second for it.
+BOXAPI int32_t boxdisp_read(BoxDisplay *d, void *into, int32_t stride);
+
+// ----- waiting -------------------------------------------------------------
+
+// Waits until one of the descriptors can be read or `micros` have passed. The
+// answer has bit i set for fds[i]. A descriptor below 0 is passed over.
+BOXAPI int32_t boxscreen_wait(const int32_t *fds, int32_t count, int64_t micros);
+
+#endif

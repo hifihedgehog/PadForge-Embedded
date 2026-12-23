@@ -244,6 +244,8 @@ class FakeNm:
         self.station_count = 0
         self.up_ok = {}
         self.calls = []
+        self.kernel = None
+        self.restart_ok = True
 
     def wait_startup(self, seconds):
         self.calls.append(("wait_startup",))
@@ -298,7 +300,33 @@ class FakeNm:
         return [s for s in self.saved if s[0] not in skip]
 
     def stations(self):
+        self.calls.append(("stations",))
+        if self.kernel is not None:
+            self.kernel.asked()
         return self.station_count
+
+    def on_cable(self):
+        return any(kind == "802-3-ethernet" and state == "activated" for _, kind, state in self.active_rows)
+
+    def restart_box(self):
+        self.calls.append(("restart_box",))
+        return self.restart_ok
+
+
+class FakeKernel:
+    """The kernel's log, with a Wi-Fi chip that leaves each question
+    unanswered while it hangs."""
+
+    def __init__(self):
+        self.hangs = False
+        self.lines = 0
+
+    def asked(self):
+        self.lines += self.hangs
+
+    def unanswered(self):
+        n, self.lines = self.lines, 0
+        return n
 
 
 class Clock:
@@ -980,6 +1008,140 @@ class Joined(HelperCase):
             sh.log = real_log
         self.assertEqual(self.marks(), (made, None))
         self.assertEqual(len([m for m in lines if m.startswith("could not record")]), 1)
+
+
+class HungChip(HelperCase):
+    """The Wi-Fi chip that stops answering."""
+
+    def setUp(self):
+        super().setUp()
+        self.kernel = self.nm.kernel = self.h.kernel = FakeKernel()
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.clock.t = 7200.0
+        self.h.step()
+
+    def steps(self, seconds):
+        for _ in range(seconds // 5):
+            self.clock.t += 5
+            self.h.step()
+
+    def needs(self):
+        return self.h.answer({"op": "state"})["needs_restart"]
+
+    def hang(self):
+        """The chip hangs, and somebody else's question to it fails first."""
+        self.kernel.hangs = True
+        self.kernel.asked()
+
+    def test_a_chip_that_answers_is_asked_nothing(self):
+        self.steps(3600)
+        self.assertNotIn(("stations",), self.nm.calls)
+        self.assertFalse(self.needs())
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": False})
+        self.steps(10)
+        self.assertNotIn(("restart_box",), self.nm.calls)
+
+    def test_a_question_that_failed_once_is_asked_again(self):
+        self.kernel.lines = 1
+        self.steps(5)
+        self.assertEqual(self.nm.calls.count(("stations",)), 1)
+        self.assertIsNone(self.h.unanswered_since)
+        self.steps(600)
+        self.assertEqual(self.nm.calls.count(("stations",)), 1)
+        self.assertFalse(self.needs())
+
+    def test_a_chip_that_hangs_for_a_minute(self):
+        self.hang()
+        self.steps(60)
+        self.assertFalse(self.needs())
+        self.steps(5)
+        self.assertTrue(self.needs())
+        self.steps(3600)
+        self.assertTrue(self.needs())
+        self.assertNotIn(("restart_box",), self.nm.calls)
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": True})
+        self.steps(5)
+        self.assertEqual(self.nm.calls.count(("restart_box",)), 1)
+
+    def test_a_chip_that_answers_again(self):
+        self.hang()
+        self.steps(120)
+        self.assertTrue(self.needs())
+        self.kernel.hangs = False
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": True})
+        self.steps(5)
+        self.assertFalse(self.needs())
+        self.hang()
+        self.steps(300)
+        self.assertTrue(self.needs())
+        self.assertNotIn(("restart_box",), self.nm.calls)
+
+    def test_a_restart_that_is_refused_is_tried_again(self):
+        self.nm.restart_ok = False
+        self.hang()
+        self.steps(120)
+        self.h.answer({"op": "restart"})
+        self.steps(15)
+        self.assertEqual(self.nm.calls.count(("restart_box",)), 3)
+
+    def test_a_box_on_a_cable_keeps_running(self):
+        self.nm.active_rows.append(("cable", "802-3-ethernet", "activated"))
+        self.hang()
+        self.steps(600)
+        self.assertFalse(self.needs())
+        self.assertEqual(self.h.answer({"op": "restart"}), {"accepted": False})
+        self.nm.active_rows.pop()
+        self.steps(5)
+        self.assertTrue(self.needs())
+
+    def test_a_box_just_switched_on_waits(self):
+        self.clock.t = 100.0
+        self.hang()
+        self.steps(1695)
+        self.assertFalse(self.needs())
+        self.steps(5)
+        self.assertTrue(self.needs())
+
+    def test_the_setup_access_point_hangs_too(self):
+        self.nm.active_rows = []
+        self.steps(125)
+        self.assertEqual(self.h.state, "hotspot")
+        self.hang()
+        self.steps(65)
+        self.assertTrue(self.needs())
+
+    def test_the_kernels_lines(self):
+        for line, says in (
+                (b"3,2101,4951804412,-;ieee80211 phy0: brcmf_proto_bcdc_query_dcmd: brcmf_proto_bcdc_msg failed "
+                 b"w/status -110\n SUBSYSTEM=ieee80211\n DEVICE=+ieee80211:phy0\n", True),
+                (b"3,2102,4951804431,-;ieee80211 phy0: brcmf_cfg80211_dump_station: BRCMF_C_GET_ASSOCLIST failed, "
+                 b"err=-110\n", True),
+                (b"3,2100,4951290022,-;brcmfmac: mmc_submit_one: CMD53 sg block write failed -110\n", True),
+                (b"3,2100,4951290022,-;brcmfmac: brcmf_sdio_bus_rxctl: resumed on timeout\n", False),
+                (b"3,900,80992000000,-;ieee80211 phy0: brcmf_psm_watchdog_notify: PSM's watchdog has fired!\n", False),
+                (b"3,901,80992000000,-;brcmfmac: brcmf_sdio_checkdied: failed -1100\n", False),
+                (b"3,902,80992000000,-;mmc0: tried to HW reset card, got error -110\n", False)):
+            with self.subTest(line):
+                self.assertEqual(sh.UNANSWERED.search(line) is not None, says)
+
+    @unittest.skipUnless(os.path.exists("/dev/kmsg") and hasattr(os, "geteuid") and os.geteuid() == 0,
+                         "writes to the kernel's log")
+    def test_the_kernels_own_log(self):
+        log = sh.KernelLog()
+        self.assertEqual(log.unanswered(), 0)
+        # The kernel keeps a line without its end back, since more of it could
+        # come. The driver's lines have theirs.
+        with open("/dev/kmsg", "wb", buffering=0) as f:
+            f.write(b"<7>test: brcmf_test: nothing failed\n")
+            f.write(b"<7>test: brcmf_test: failed, err=-110\n")
+            f.write(b"<7>test: brcmf_test: failed w/status -110\n")
+        self.assertEqual(log.unanswered(), 2)
+        self.assertEqual(log.unanswered(), 0)
+
+    def test_no_log_to_read(self):
+        if not hasattr(os, "O_NONBLOCK"):
+            self.skipTest("Windows cannot open a file this way")
+        self.assertEqual(sh.KernelLog("/nonexistent/kmsg").unanswered(), 0)
 
 
 class Settings(unittest.TestCase):
