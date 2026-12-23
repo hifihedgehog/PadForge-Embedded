@@ -137,6 +137,8 @@
             check(list(vm.RawPovs).length === want.hats, want.name + " has " + list(vm.RawPovs).length + " hats");
             var more = card.querySelector(".more-row");
             if (board.gamepad && !more.classList.contains("expanded")) {
+                // The page draws the row for the new pick a frame after the box's values.
+                await B.waitFor(function () { return shown(more.querySelector(".fold-head")); }, 4000, "More's head to show");
                 B.click(more.querySelector(".fold-head"), "More's head");
                 await B.waitFor(function () { return more.classList.contains("expanded"); }, 4000, "More to open");
             }
