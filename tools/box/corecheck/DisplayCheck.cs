@@ -395,10 +395,16 @@ static class DisplayCheck
         const int W = 640, H = 360;
         var list = New(Facts(), 1100);
         var menu = Samples().First(s => s.Name == "menu").Page;
-        Patch low = new(), high = new();
-        using var stack = new ScreenStack(W, H, [low, high]);
+        Patch low = null, high = null;
+        ScreenStack stack = null;
         var glass = new byte[W * H * 4];
         ScreenRect changed = default, shown = default;
+        void Anew()
+        {
+            stack?.Dispose();
+            (low, high) = (new(), new());
+            stack = new ScreenStack(W, H, [low, high]);
+        }
         void Turn(ScreenPage page, ScreenRect picture = default)
         {
             (changed, shown) = stack.Paint(page, picture, 1100);
@@ -427,15 +433,30 @@ static class DisplayCheck
                     if ((x < shown.X || x >= shown.X + shown.Width || y < shown.Y || y >= shown.Y + shown.Height) && wanted[y * both.RowBytes + x * 4 + 3] != 0) wrong++;
             return wrong.ToString();
         }
+        // The first layers come one after another, with the picture, after it or
+        // beside the menu.
+        foreach (var (at, first, then) in new[] { ("with", list, null), ("after", null, null), ("beside the menu over", menu, menu) })
+        {
+            Anew();
+            Turn(list);
+            Turn(first);
+            low.Wanted = new(4, 4, 120, 20);
+            Turn(then);
+            high.Wanted = new(260, 120, 120, 120);
+            Turn(then);
+            Is($"the first layers {at} the picture have nothing of the page before between them", Differs(then), "0");
+        }
+
+        Anew();
         Turn(list);
         Is("a page without layers", Differs(list) + " " + shown.Width, "0 640");
         low.Wanted = new(20, 20, 200, 60);
         Turn(list);
         Is("a layer over it", Differs(list), "0");
-        Is("only its place is drawn", changed.ToString(), low.Wanted.ToString());
         high.Wanted = new(150, 50, 100, 100);
         Turn(list);
         Is("another one over both", Differs(list), "0");
+        Is("only its place is drawn", changed.ToString(), high.Wanted.ToString());
         low.Wanted = new(300, 200, 90, 90);
         Turn(list);
         Is("one that moves", Differs(list), "0");
@@ -458,6 +479,7 @@ static class DisplayCheck
         Is("nothing left", shown.Empty && Differs(null) == "0");
         (low.Rest, high.Rest) = (400, 70);
         Is("the next change", stack.Rests(1100).ToString(), "70");
+        stack.Dispose();
     }
 
     static void EarlyPresses()

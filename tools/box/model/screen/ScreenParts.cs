@@ -162,8 +162,9 @@ internal sealed class ScreenStack : IDisposable
             _both = new SKBitmap(new SKImageInfo(_width, _height, SKColorType.Bgra8888, SKAlphaType.Premul));
             _canvas = new SKCanvas(_both);
             _canvas.Clear(SKColors.Transparent);
-            // The display has the page already. This drawing does not.
-            Compose(shown, shown);
+            // The display's memory still holds the pages so far, and this
+            // drawing is clear where nothing of them is left.
+            changed = new(0, 0, _width, _height);
         }
         else if (shown != _page) changed = changed.With(_page).With(shown);
         _page = shown;

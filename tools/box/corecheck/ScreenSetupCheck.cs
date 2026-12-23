@@ -513,11 +513,11 @@ static class ScreenSetupCheck
         {
             foreach (var key in keys)
             {
-                Thread.Sleep(30);
+                Thread.Sleep(120);
                 Later(ScreenFlow.QuietMs + 20);
                 Pads.Press(key);
             }
-            Thread.Sleep(30);
+            Thread.Sleep(120);
         }
 
         public IScreen NewScreen(ScreenWish wish)
