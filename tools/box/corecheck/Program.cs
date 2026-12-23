@@ -131,6 +131,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
         if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
+        if (args.Length > 0 && args[0] == "--zoom") return ZoomCheck.Run(args);
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
         if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();

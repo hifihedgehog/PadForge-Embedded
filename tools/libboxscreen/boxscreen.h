@@ -138,8 +138,22 @@ BOXAPI int32_t boxdisp_margins(BoxDisplay *d, int32_t left, int32_t top, int32_t
 // display's until boxdisp_freed gives it back.
 BOXAPI int32_t boxdisp_picture(BoxDisplay *d, const BoxPicture *picture, const BoxRect *to);
 
-// A part of the same picture, shown larger over it, or null for none.
-BOXAPI int32_t boxdisp_lens(BoxDisplay *d, const BoxRect *from, const BoxRect *to);
+// Another place for the same picture, which the next ones get from their own
+// call. A place may reach beyond the display, and the hardware shows what of the
+// picture lies on it. That is how all of it is shown larger.
+BOXAPI int32_t boxdisp_place(BoxDisplay *d, const BoxRect *to);
+
+// Parts of the same picture, shown larger over it, the later ones on top. With a
+// `count` of 0 there is none. `from` is in 1/65536 of a pixel of the picture. All
+// of them stay off while one reaches outside the picture. A Raspberry Pi 4
+// takes no part of less than two whole pixels either way, and has room for about
+// 15,000 pixels of width in all, the picture's own and those of the change before
+// included (vc4_plane.c, vc4_plane_setup_clipping_and_scaling and
+// vc4_lbm_size).
+BOXAPI int32_t boxdisp_lens(BoxDisplay *d, const BoxRect *from, const BoxRect *to, int32_t count);
+
+// How many parts boxdisp_lens takes at once on the socket that is on.
+BOXAPI int32_t boxdisp_lenses(BoxDisplay *d);
 
 // A canvas to draw into: 32 bits a pixel, blue first, with the color multiplied
 // by the opacity. The answer is its number, 0 to 2, since three take turns, and

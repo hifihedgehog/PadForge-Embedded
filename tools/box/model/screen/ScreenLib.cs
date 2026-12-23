@@ -86,7 +86,9 @@ namespace BoxModel
         [DllImport(Lib)] internal static extern int boxdisp_stop(IntPtr display);
         [DllImport(Lib)] internal static extern int boxdisp_margins(IntPtr display, int left, int top, int right, int bottom);
         [DllImport(Lib)] internal static extern int boxdisp_picture(IntPtr display, Picture* picture, Rect* to);
-        [DllImport(Lib)] internal static extern int boxdisp_lens(IntPtr display, Rect* from, Rect* to);
+        [DllImport(Lib)] internal static extern int boxdisp_place(IntPtr display, Rect* to);
+        [DllImport(Lib)] internal static extern int boxdisp_lens(IntPtr display, Rect* from, Rect* to, int count);
+        [DllImport(Lib)] internal static extern int boxdisp_lenses(IntPtr display);
         [DllImport(Lib)] internal static extern int boxdisp_canvas(IntPtr display, int width, int height, out IntPtr pixels, out int stride);
         [DllImport(Lib)] internal static extern int boxdisp_overlay(IntPtr display, Rect* part, Rect* to);
         [DllImport(Lib)] internal static extern int boxdisp_commit(IntPtr display);

@@ -11,6 +11,8 @@
 //   newest one is shown, and one that was overtaken is not.
 // - A drawing lies over the picture. Whoever draws copies into the display's
 //   memory on its own thread, so a large drawing never holds up a picture.
+// - The display hardware shows the picture, or a part of it in a lens, larger
+//   (ScreenZoom.cs). That goes along with the drawing that belongs to it.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -182,7 +184,7 @@ namespace BoxModel
         void Start();
         void Wake();
         void Show(IScreenSource source);
-        bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown);
+        bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown, ScreenZoom zoom = default);
         ScreenNumbers Numbers();
     }
 
@@ -242,6 +244,11 @@ namespace BoxModel
         private long _laidUntil;
         private ScreenRect _part;
         private readonly ScreenRect[] _stale = new ScreenRect[ScreenLib.Canvases];
+
+        // What is shown larger.
+        private ScreenZoom _zoom, _zoomLaid; // asked of the display, and of the drawing that waits for its turn
+        private int _lensMost, _lensParts;   // how many layers the lens may have, and how many it has
+        private (uint Width, uint Height) _lensFor; // the picture it was worked out for
 
         // The numbers.
         private readonly object _counting = new();
@@ -598,6 +605,7 @@ namespace BoxModel
                 {
                     Array.Clear(_stale);
                     _laid = _off = _canvasWanted = _laidWaits = false;
+                    NoZoom();
                 }
                 if (_hasLast && _lastFree) Put(m.Width, m.Height);
                 _said = null;
@@ -630,6 +638,7 @@ namespace BoxModel
                 _canvas = -1;
                 _pixels = IntPtr.Zero;
                 _laid = _off = _canvasWanted = _laidWaits = false;
+                NoZoom();
             }
             ScreenLib.boxdisp_stop(_display);
             GiveBack();
@@ -699,10 +708,11 @@ namespace BoxModel
             return "";
         }
 
-        /// <summary>The kernel refused a change. The next one goes without the
-        /// drawing, which a display can do without, and when that does not help
-        /// either the display is turned off and on again after some
-        /// seconds.</summary>
+        /// <summary>The kernel refused a change. The next one goes with half of
+        /// the lens's layers, down to a square lens and then none, then with the
+        /// picture in its own size, then without the drawing. A display can do
+        /// without all of these. When that does not help either, it is turned off
+        /// and on again after some seconds.</summary>
         private void Refused(int error)
         {
             Say("screen: a change was refused: " + ScreenLib.Why(error));
@@ -712,6 +722,19 @@ namespace BoxModel
                 CloseDisplay();
                 Tell(ScreenState.Taken, null);
                 _nextLook = Micros() + AgainMicros;
+                return;
+            }
+            if (_lensParts > 0)
+            {
+                _lensMost = _lensParts / 2;
+                Lens();
+                return;
+            }
+            if (!_zoom.Whole.Empty && _hasLast)
+            {
+                _zoom = default;
+                var to = Place(_on.Width, _on.Height);
+                ScreenLib.boxdisp_place(_display, &to);
                 return;
             }
             ScreenLib.boxdisp_overlay(_display, null, null);
@@ -847,7 +870,7 @@ namespace BoxModel
         /// in the middle.</summary>
         private void Put(int width, int height)
         {
-            var to = Fit((int)_last.Width, (int)_last.Height, width, height);
+            var to = Place(width, height);
             int e;
             fixed (ScreenLib.Picture* p = &_last) e = ScreenLib.boxdisp_picture(_display, p, &to);
             if (e < 0)
@@ -858,6 +881,8 @@ namespace BoxModel
             _lastFree = false;
             _unsent = _putWaits = true;
             _putAt = Micros();
+            // The lens is a part of the picture in its own pixels.
+            if (_lensFor != (_last.Width, _last.Height)) Lens();
         }
 
         public ScreenRect Picture
@@ -955,12 +980,13 @@ namespace BoxModel
         /// first, the color multiplied by the opacity, of the size that
         /// <paramref name="on"/> names. <paramref name="changed"/> is what is
         /// new since the call before, and <paramref name="shown"/> is around
-        /// everything that is not clear. It waits until the display can take
-        /// the drawing, a refresh or two, so a loop that draws runs at the
-        /// display's pace. False when that display is no longer on. Another one
-        /// starts with nothing, so the first drawing for it is new as a
-        /// whole.</summary>
-        public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown)
+        /// everything that is not clear. <paramref name="zoom"/> is what the
+        /// picture below it shows larger from the same refresh on. It waits
+        /// until the display can take the drawing, a refresh or two, so a loop
+        /// that draws runs at the display's pace. False when that display is no
+        /// longer on. Another one starts with nothing, so the first drawing for
+        /// it is new as a whole.</summary>
+        public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown, ScreenZoom zoom = default)
         {
             lock (_drawing)
             {
@@ -976,13 +1002,13 @@ namespace BoxModel
                         {
                             for (int i = 0; i < _stale.Length; i++) _stale[i] = _stale[i].With(changed);
                             _off = done;
-                            if (done) _laid = false;
+                            if (done) (_laid, _zoomLaid) = (false, zoom);
                         }
                         if (!done && _canvas >= 0 && !_laid)
                         {
                             Copy(pixels, stride, _stale[_canvas]);
                             _stale[_canvas] = default;
-                            _part = shown;
+                            (_part, _zoomLaid) = (shown, zoom);
                             _laid = done = true;
                         }
                         // The drawing before this one still waits for its turn,
@@ -1020,6 +1046,7 @@ namespace BoxModel
                 else ScreenLib.boxdisp_overlay(_display, null, null);
                 if (_laid) _canvas = -1;
                 _laid = _off = false;
+                if (_zoom != _zoomLaid) Enlarge();
                 _unsent = _laidWaits = true;
                 long now = Micros();
                 _laidUntil = now - _putAt < PlayingMicros ? now + 1_500_000_000L / _on.MilliHertz : now;
@@ -1069,6 +1096,52 @@ namespace BoxModel
             }
             int e = ScreenLib.boxdisp_overlay(_display, &part, &to);
             if (e < 0) Say("screen: a drawing was refused: " + ScreenLib.Why(e));
+        }
+
+        // ----- what is shown larger ----------------------------------------
+
+        private void NoZoom() => (_zoom, _zoomLaid, _lensParts, _lensFor) = (default, default, 0, default);
+
+        /// <summary>The place of the newest picture on a display of this size: as
+        /// large as it fits, in the middle, or larger than the display.</summary>
+        private ScreenLib.Rect Place(int width, int height)
+        {
+            if (_zoom.Whole.Empty || _on is not { } on) return Fit((int)_last.Width, (int)_last.Height, width, height);
+            var to = ScreenLens.Scaled(_zoom.Whole, (double)on.Width / on.CanvasWidth, (double)on.Height / on.CanvasHeight);
+            return new ScreenLib.Rect { X = to.X, Y = to.Y, Width = to.Width, Height = to.Height };
+        }
+
+        /// <summary>Asks for what the drawing that goes out now belongs
+        /// to.</summary>
+        private void Enlarge()
+        {
+            _zoom = _zoomLaid;
+            _lensMost = ScreenLens.MostParts;
+            if (_hasLast)
+            {
+                var to = Place(_on.Width, _on.Height);
+                ScreenLib.boxdisp_place(_display, &to);
+            }
+            Lens();
+        }
+
+        /// <summary>Works out the lens for the newest picture. Without one there
+        /// is none, and the next picture asks again.</summary>
+        private void Lens()
+        {
+            _lensFor = _hasLast ? (_last.Width, _last.Height) : default;
+            _lensParts = 0;
+            var from = stackalloc ScreenLib.Rect[ScreenLens.MostParts];
+            var to = stackalloc ScreenLib.Rect[ScreenLens.MostParts];
+            if (_hasLast && !_zoom.To.Empty && _on is { } on)
+                foreach (var part in ScreenLens.Parts(_zoom, Picture, (int)_last.Width, (int)_last.Height, (double)on.Width / on.CanvasWidth, (double)on.Height / on.CanvasHeight,
+                    Math.Min(_lensMost, ScreenLib.boxdisp_lenses(_display))))
+                {
+                    from[_lensParts] = new ScreenLib.Rect { X = part.From.X, Y = part.From.Y, Width = part.From.Width, Height = part.From.Height };
+                    to[_lensParts++] = new ScreenLib.Rect { X = part.To.X, Y = part.To.Y, Width = part.To.Width, Height = part.To.Height };
+                }
+            int e = ScreenLib.boxdisp_lens(_display, from, to, _lensParts);
+            if (e < 0) Say("screen: a lens was refused: " + ScreenLib.Why(e));
         }
     }
 }

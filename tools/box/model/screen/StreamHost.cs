@@ -76,7 +76,10 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
     public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [];
-    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [];
+    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) =>
+    [
+        new MagnifierLayer(wake),
+    ];
 
     public bool Decodes => File.Exists(BoxScreen.Decoder);
     public LinkServer Link => input()?.LinkForPlay;

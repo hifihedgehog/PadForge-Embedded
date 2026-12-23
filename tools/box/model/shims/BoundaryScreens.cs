@@ -45,41 +45,6 @@ namespace PadForge.Views
     }
 }
 
-namespace PadForge.Services
-{
-    /// <summary>MagnifierService.cs 32 drives Windows' Magnification API
-    /// through MagnifierNative. The box has none, so Show ends as PadForge's
-    /// does when MagInitialize fails (114-124 and Fail).</summary>
-    internal sealed class MagnifierService
-    {
-        private readonly Action<string> _log;
-
-        public MagnifierService(Action<string> log) => _log = log;
-
-        public string Failure { get; private set; }
-
-        public bool IsShowing => false;
-
-        public Func<IntPtr[]> CrosshairWindows { get; set; }
-
-        public Func<(string Display, double OffsetX, double OffsetY)?> FirstCrosshair { get; set; }
-
-        public void Show(MagnifierData look)
-        {
-            _log?.Invoke("Magnifier: MagInitialize failed, the box has no Windows Magnification API");
-            Failure = PadForge.Resources.Strings.Strings.Instance.Extras_Magnifier_Failed;
-        }
-
-        public void Hide() { }
-
-        public void Close() { }
-
-        public void Tend() { }
-
-        public void RefreshLeftOut() { }
-    }
-}
-
 namespace PadForge.Controls
 {
     /// <summary>SettingResetButton.cs 10-18, a button on PadForge's pages. The
