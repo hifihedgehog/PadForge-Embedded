@@ -307,8 +307,9 @@ printf 'raw_gadget\nuinput\n' > /etc/modules-load.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-modprobe.conf" /etc/modprobe.d/padforge-embedded.conf
 install -m 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
 install -m 0644 "$here/padforge-embedded-pads.rules" /etc/udev/rules.d/49-padforge-embedded.rules
-# A keyboard plugged into the box acts on nothing on the box, which has no
-# screen and gives its keys to PadForge alone. SysRq goes off. Ctrl+Alt+Delete
+# A keyboard plugged into the box acts on nothing in the system. Its keys go to
+# PadForge alone, also while a display at the HDMI port shows PadForge's pages,
+# which a controller or a finger moves. SysRq goes off. Ctrl+Alt+Delete
 # starts no reboot: ctrl-alt-del.target is masked, and so is the forced reboot
 # that 7 presses in 2 s would start. No console shows a login prompt:
 # getty@tty1 is masked, and logind starts none when the console changes. logind
