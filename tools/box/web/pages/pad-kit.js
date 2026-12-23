@@ -1025,6 +1025,8 @@
             ev.preventDefault();
             ev.stopPropagation();
         });
+        // Its place was for the window's old size, as a list's was.
+        ms.listen(global, "resize", close);
         var letGo = holdMouse(menu, close);
 
         var api = { close: close };

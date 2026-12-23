@@ -1284,15 +1284,18 @@
 .dv-batch-line { display: flex; flex-wrap: wrap; gap: 8px; }
 .dv-batch-line > .ui-button { flex: 1 1 auto; min-width: 0; max-width: 100%; border-radius: 8px; }
 
-/* A narrow page (shell/shell.css): it scrolls as a whole, its title row and
-   its filter row too, and a row's pills stand under its name, which takes
-   the row's width. */
-@media (max-width: 640.98px) {
+/* A narrow page (shell/shell.css) and a short one (pad.css) scroll as a
+   whole, their title row and their filter row too. */
+@media (max-width: 640.98px), (max-height: 500px) {
     #page-devices { display: block; overflow-x: hidden; overflow-y: auto; }
-    .dv-stacked .dv-body { overflow: visible; scrollbar-gutter: auto; }
+    .dv-body, .dv-stacked .dv-body { overflow: visible; scrollbar-gutter: auto; margin-bottom: 12px; }
+    .dv-listscroll, .dv-panelscroll { overflow: visible; scrollbar-gutter: auto; margin-bottom: 0; }
     .dv-headrow { margin-top: 16px; }
     .dv-filters { margin-block: 12px; }
-    .dv-stacked .dv-body { margin-bottom: 12px; }
+}
+/* On a narrow page a row's pills stand under its name, which takes the row's
+   width. */
+@media (max-width: 640.98px) {
     .dv-card.card-border { grid-template-columns: 14px 40px minmax(0, 1fr) auto auto auto auto 10px; }
     .dv-row .dv-tilecell, .dv-row .dv-x { grid-row: 1 / span 2; }
     .dv-namecell { grid-row: 1; grid-column: 3 / 7 !important; }

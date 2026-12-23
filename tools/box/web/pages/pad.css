@@ -302,13 +302,20 @@
    and the sections each stand on one line that scrolls sideways. Add Device
    stands beside "Driven by", in reach with any number of devices. The page
    scrolls as a whole, so that a section has the window's height once the
-   head has gone up, and the sections' line stays at the top. */
-@media (max-width: 640.98px) {
+   head has gone up, and the sections' line stays at the top. A phone on its
+   side is wide but short, and scrolls the same way: the head alone fills
+   more than half of its page. */
+@media (max-width: 640.98px), (max-height: 500px) {
     .page.pad-page { display: block; overflow-x: hidden; overflow-y: auto; }
     .pad-head { display: contents; }
     .pad-head > * { margin-inline: var(--PageSide); }
     .pad-line { margin-top: 12px; }
     .pad-section-host, .pad-section-host.self-scrolled { overflow: visible; scrollbar-gutter: auto; }
+    .section-band { position: sticky; top: 0; z-index: 5; margin: 8px 0 0; padding-inline: var(--PageSide); background: var(--ApplicationBackgroundBrush); }
+    .section-strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .section-strip-button { flex: none; margin-inline-end: 20px; white-space: nowrap; }
+}
+@media (max-width: 640.98px) {
     .pad-id { display: contents; }
     .pad-type-tile { width: 36px; height: 36px; margin-inline-end: 10px; border-radius: 10px; }
     .pad-title { font-size: 22px; line-height: 26px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
@@ -327,9 +334,6 @@
     .pad-devices .ui-button.quiet.pad-add-device { grid-area: 1 / 2; margin-block: 0; margin-inline: 0; }
     .pad-device-list { grid-area: 2 / 1 / auto / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .pad-device { flex: none; }
-    .section-band { position: sticky; top: 0; z-index: 5; margin: 8px 0 0; padding-inline: var(--PageSide); background: var(--ApplicationBackgroundBrush); }
-    .section-strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-    .section-strip-button { flex: none; margin-inline-end: 20px; white-space: nowrap; }
     .pad-offer { grid-template-columns: auto minmax(0, 1fr); padding-inline: 14px; }
     .pad-offer-assign { grid-column: 2; justify-self: start; margin: 10px 0 0; }
 }
