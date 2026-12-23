@@ -236,6 +236,8 @@
             await type(words);
             await go(line(window, what, want), "Enter");
             await B.waitFor(shows, 6000, what + " to show");
+            // The page's change closes Search, so the next words wait for it.
+            await B.sleep(600);
         }
         var here = "#/pad/" + (pad0 + 1), P = window.padforge.pad;
         await opens("macros", "Macros & Menus", { title: /^Macros & Menus$/, where: /#/ }, function () { return location.hash === here && P.picked === 5; });
@@ -243,8 +245,9 @@
         await opens("profiles", "the Profiles page", { title: "Profiles", group: "Pages" }, function () { return location.hash === "#/profiles"; });
         var name = pad().OutputTypeDisplayName + " #" + pad().TypeInstanceLabel;
         await opens(name, "the controller", { group: "Controllers" }, function () { return location.hash === here; });
-        await opens("add controller", "Add Controller", { title: "Add Controller" }, function () { return q(window, ".add-dialog, .dialog-frame, [role=dialog]") && !q(window, ".search-query"); });
+        await opens("add controller", "Add Controller", { title: "Add Controller" }, function () { return q(window, ".shell-dialog-frame.add") && !q(window, ".search-query"); });
         BoxShell.closeDialog(true);
+        out.records.push({ line: 57, check: "a controller, a section and a part of its page, a page and Add Controller are found by their names, and Enter opens each" });
 
         B.step("words that find nothing");
         await type("zzqqxx");
