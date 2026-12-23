@@ -56,6 +56,7 @@
    and gamepad:PATH[,BUSID] an Xbox 360 pad that presents its game
    controller interface alone (strip_to_gamepad).
           usbip-gadget --probe SOCKET
+          usbip-gadget --rest UDC
    UDC is the controller's name under /sys/class/udc. Raw Gadget binds to
    it under the gadget name in its uevent file (read_udc_driver). Run it with
    Raw Gadget loaded and no other gadget bound to the controller, as root or as
@@ -75,7 +76,9 @@
 
    --probe imports the device and prints its descriptors, strings, HID report
    descriptors and the reports of its interrupt IN endpoints, without Raw
-   Gadget (see probe() for its summary line and exit status). */
+   Gadget (see probe() for its summary line and exit status).
+
+   --rest takes the controller's data line off the bus after a boot (rest()). */
 #define _GNU_SOURCE
 #include <endian.h>
 #include <errno.h>
@@ -2829,6 +2832,37 @@ static void list_endpoints(void)
     printf("%.6f controller endpoints (%d):%s\n", now_s(), n, n > 0 ? text : "");
 }
 
+/* Binds a gadget to the controller and lets it go again, which leaves the port
+   quiet. dwc2 sets its soft disconnect bit once a gadget driver binds or
+   leaves (drivers/usb/dwc2/gadget.c, dwc2_hsotg_init and dwc2_hsotg_pullup)
+   and not before, so from the boot on the port's data line says that a
+   device is there while nothing answers behind it. Windows then lists an
+   unknown USB device whose descriptor request failed, until the first
+   controller is presented. Where another gadget holds the controller, it
+   keeps it. */
+static int rest(const char *name)
+{
+    struct usb_raw_init init;
+    if (strlen(name) >= sizeof udc)
+        die("the controller's name is too long", name);
+    strcpy(udc, name);
+    read_udc_driver();
+    fd = open("/dev/raw-gadget", O_RDWR);
+    if (fd < 0)
+        die("cannot open /dev/raw-gadget", strerror(errno));
+    memset(&init, 0, sizeof init);
+    strcpy((char *)init.driver_name, udc_driver);
+    strcpy((char *)init.device_name, udc);
+    init.speed = USB_SPEED_HIGH;
+    if (ioctl(fd, USB_RAW_IOCTL_INIT, &init) < 0)
+        die("init failed", strerror(errno));
+    if (ioctl(fd, USB_RAW_IOCTL_RUN, 0) < 0)
+        die("run failed", strerror(errno));
+    close(fd);
+    printf("%.6f %s is quiet until a device is presented\n", now_s(), udc);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static const char *const names[] = { "invalid", "connect", "control", "suspend", "resume", "reset", "disconnect" };
@@ -2850,11 +2884,13 @@ int main(int argc, char **argv)
 
     if (argc == 3 && !strcmp(argv[1], "--probe"))
         return probe(argv[2]);
+    if (argc == 3 && !strcmp(argv[1], "--rest"))
+        return rest(argv[2]);
     int nsockets = argc - 2;
     if (argc >= 5 && !strcmp(argv[argc - 2], "--trace"))
         nsockets -= 2;
     if (argc < 3 || nsockets < 1 || nsockets > MAX_MEMBERS || strlen(argv[1]) >= sizeof udc) {
-        fprintf(stderr, "usage: usbip-gadget UDC [gamepad:]SOCKET[,BUSID]... [--trace FILE]\n       usbip-gadget --probe SOCKET\n");
+        fprintf(stderr, "usage: usbip-gadget UDC [gamepad:]SOCKET[,BUSID]... [--trace FILE]\n       usbip-gadget --probe SOCKET\n       usbip-gadget --rest UDC\n");
         return 2;
     }
     if (nsockets < argc - 2) {
