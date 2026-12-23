@@ -104,9 +104,9 @@ Two DualSense and two Switch Pro Controllers have each worked together on Window
 
 The first time, somebody at the PC has to press **Allow**. PadForge there then makes an Xbox 360 controller for each of the Pi's controllers by itself, unless a computer or a console has them over the Pi's USB cable.
 
-On its own display the Pi draws PadForge's overlays, crosshairs, magnifier and Screen Overlays over that picture, and the Touch Controller and the Touchpad Overlay on a touch screen. Each has its page under **Extras**. On the screen of the computer at the cable, and in a browser, the Pi draws none of them.
-
 ![A magnifier, a crosshair and the name of a shift layer that the Pi has drawn over a PC's picture](https://padforge.org/docs/embedded/images/on-screen-magnifier.png)
+
+On its own display the Pi draws PadForge's overlays, crosshairs, magnifier and Screen Overlays over that picture, and the Touch Controller and the Touchpad Overlay on a touch screen. Each has its page under **Extras**. On the screen of the computer at the cable, and in a browser, the Pi draws none of them.
 
 The picture is 1920x1080 at most on the Pi's display. A display with 60 or 75 Hz can get a picture for each refresh, and a faster one gets a half or a third of its rate. A picture waits 30 to 47 milliseconds in the Pi before a display with 60 Hz shows it, and the PC, the network and the display each add to that. The PC, the Pi and the browser have to be in the same network. You cannot type or move the PC's mouse from the display or the browser yet. A Raspberry Pi 5 has no hardware for this kind of video.
 
