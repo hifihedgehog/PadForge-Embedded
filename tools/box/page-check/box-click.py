@@ -122,6 +122,10 @@ def main():
             if len(args) < 2 or not all(os.path.isdir(os.path.join(t, "PadForge.App")) for t in args[:2]):
                 sys.exit("--record takes two PadForge trees: the script's and the one the box builds on")
             record = [os.path.abspath(args.pop(0)), os.path.abspath(args.pop(0))]
+            spec = importlib.util.spec_from_file_location("move", os.path.join(os.path.dirname(os.path.abspath(__file__)), "gaps", "move.py"))
+            move = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(move)
+            move.check_new(record[1])
         elif a == "--home":
             home = args.pop(0)
         elif a in ("--context-menu-on-press", "--ignore-certificate-errors"):
@@ -263,9 +267,6 @@ def main():
     # 6. The records.
     unplaced = []
     if record:
-        spec = importlib.util.spec_from_file_location("move", os.path.join(os.path.dirname(os.path.abspath(__file__)), "gaps", "move.py"))
-        move = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(move)
         runs = json.load(open(RUNS, encoding="utf-8"))
         today = datetime.date.today().isoformat()
         new = [{"file": rec.get("file") or res["file"], "line": rec["line"], "box": box, "date": today, "web": commit, "check": rec["check"]}
