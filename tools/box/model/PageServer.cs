@@ -320,6 +320,12 @@ public sealed class PageServer
                 case RemotePlayPage when req.QueryString["code"] != null && req.HttpMethod == "GET":
                     await Text(res, 200, "text/html", $"<!DOCTYPE html><title>PadForge</title><meta http-equiv=\"refresh\" content=\"0;url={BoxPlay.PageAddress(req)}\">");
                     return;
+                // Several PCs could be meant, and the list of them is on the
+                // page that Extras has for this.
+                case RemotePlayPage when req.HttpMethod == "GET" && _play.NeedsList(req):
+                    res.Redirect("/?extra=RemotePlay#/extras");
+                    res.Close();
+                    return;
             }
             if (BoxPlay.IsRoute(path))
             {

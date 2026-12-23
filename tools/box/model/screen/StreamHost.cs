@@ -114,7 +114,7 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
         .. DesktopLayer.Overlays(wake),
         .. DesktopLayer.Crosshairs(wake),
         .. OverlayLayers.All(wake),
-        new ScreenGauge(() => _settings.Kept.Numbers, () => Numbers()),
+        new ScreenGauge(() => _settings?.Kept.Numbers == true, () => Numbers()),
     ];
     public void Sees(ScreenDisplay on) => OverlayDesktop.SeesDisplay(on?.CanvasWidth ?? 0, on?.CanvasHeight ?? 0);
 

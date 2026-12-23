@@ -364,6 +364,8 @@ static class PlayCheck
         Is("two PCs, and a page that names none", BoxPlay.Pick(new[] { a, b }, null) == null);
         Is("two PCs, and a page that names one", BoxPlay.Pick(new[] { a, b }, b[..16].ToLowerInvariant()), b);
         Is("a PC that is not there", BoxPlay.Pick(new[] { a }, b[..16]) == null);
+        Is("a page that names none leads to the list of several", BoxPlay.NeedsList([a, b], null));
+        Is("not with one, with none or by name", !BoxPlay.NeedsList([a], null) && !BoxPlay.NeedsList([], null) && !BoxPlay.NeedsList([a, b], b[..16]));
 
         string ports = Directory.CreateTempSubdirectory("play-check").FullName;
         try

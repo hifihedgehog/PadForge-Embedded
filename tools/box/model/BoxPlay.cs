@@ -134,6 +134,13 @@ sealed class BoxPlay
         return Pick(link.ConnectedFingerprints().Where(link.KnowsRemotePlay), id) is { } pc ? link.OpenTalk(pc) : null;
     }
 
+    /// <summary>Whether a request for the page of a PC's screen names none
+    /// while several can be watched.</summary>
+    internal bool NeedsList(HttpListenerRequest req)
+        => _input()?.LinkForPlay is { } link && NeedsList(link.ConnectedFingerprints().Where(link.KnowsRemotePlay), IdOf(req));
+
+    internal static bool NeedsList(IEnumerable<string> known, string id) => id == null && known.Skip(1).Any();
+
     /// <summary>The PC whose fingerprint begins with <paramref name="id"/>, or
     /// the only one there is. Null when none or more than one could be
     /// meant.</summary>

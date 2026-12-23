@@ -28,9 +28,15 @@
     Shell.$ = $;
     Shell.h = h;
 
+    // An address may name the extra to open: the page of a PC's screen leads
+    // to Remote Play's when it cannot tell which PC is meant
+    // (model/PageServer.cs).
+    var extra = /[?&]extra=(\w+)/.exec(location.search);
+    if (extra) Shell.extrasOpenKey = extra[1];
+
     // The box set its cookie when the page loaded with ?code=, so the code
     // leaves the address bar. The hash stays.
-    if (/[?&]code=/.test(location.search)) history.replaceState(null, "", "/" + location.hash);
+    if (/[?&](code|extra)=/.test(location.search)) history.replaceState(null, "", "/" + location.hash);
 
     // The page's own name for itself, made as it loads. Its socket's address
     // carries it, and so does its request for a new access code, which
