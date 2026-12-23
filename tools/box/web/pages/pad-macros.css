@@ -787,3 +787,21 @@
 .icon-picker-foot > .icon-picker-clear, .icon-picker-foot > .icon-picker-browse { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
 /* Browse Files stands at the foot's end (DialogButton, 32-40). */
 .icon-picker-foot > .icon-picker-browse { margin-inline-start: auto; }
+
+/* A narrow page (shell/shell.css): a row's label gives way to its control or
+   takes the line over it, and what stood beside the labels' column comes
+   under it. */
+@media (max-width: 640.98px) {
+    .macros-section .macros-list-card { max-width: none; }
+    .macros-section .row-option-label { flex: 1 1 100px; width: auto; min-width: 0; }
+    .macros-section .row-option-line > * { max-width: 100%; }
+    .macros-section .menus-input-stack { flex: 1 1 200px; }
+    .macros-section .menus-input-pick { flex-wrap: wrap; row-gap: 6px; }
+    .macros-section .menus-input-pick > .ui-combo { flex: 1 1 120px; width: auto !important; min-width: 0 !important; }
+    .macros-section .ui-slider:is(.macros-dz-slider, .macros-threshold-slider) { flex: 1 1 80px; width: auto; }
+    .macros-section .menus-fire-caption { margin-inline-start: 0; }
+    .macros-section .macros-var { flex-wrap: wrap; row-gap: 4px; }
+    .macros-section .macros-var > * { max-width: 100%; }
+    .pad-kit .text-box.menus-cell-label { flex: 1 1 140px; width: auto; min-width: 0; }
+    .icon-picker { max-width: calc(100vw - 16px); }
+}
