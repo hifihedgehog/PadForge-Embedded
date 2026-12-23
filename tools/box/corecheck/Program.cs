@@ -66,6 +66,8 @@
 // folder that is named (DisplayCheck.cs).
 // --client checks the thread that shows them and a linked PC's screen
 // (ClientCheck.cs).
+// --zoom checks the magnifier over that screen, and draws it into a folder
+// that is named (ZoomCheck.cs).
 // --play checks a browser's talk with a linked PC through the box
 // (PlayCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).

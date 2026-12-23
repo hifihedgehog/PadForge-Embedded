@@ -135,6 +135,11 @@ internal static class PlatformWords
             "receiving it. 0 forwards nothing.",
         ["Extras_StatusHint_MotionServer"] = "In an emulator, add a motion source at 127.0.0.1 and this port.",
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
+        // The Magnifier enlarges a PC's picture on the box's own display. The
+        // box is not told where the PC's pointer stands.
+        ["Extras_Magnifier_Footer"] = "The magnifier shows over a PC\u2019s picture on this device\u2019s own display. A macro can show or " +
+            "hide it, or show it only while held.",
+        ["Box_Magnifier_Pointer"] = "This device does not know where the PC\u2019s pointer is, so Pointer is the display\u2019s center.",
         ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
         ["Dashboard_WebPlainLocalOnlyHint"] = "For a tunnel or reverse proxy on this device. Other devices cannot open the plain address.",
         ["Dashboard_RemoteLinkFooter"] = "A paired device can drive this one\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +

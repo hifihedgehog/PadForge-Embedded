@@ -1,0 +1,74 @@
+/* The Extras page's Magnifier (PadForge's Views/ExtrasPage.xaml,
+   MagnifierPage), drawn by pages/extras-magnifier.js over the parts of
+   pages/extras.css. */
+
+/* A row's note at the control column (ExtraRowNote): 272 in, 4 into the row
+   over it, 12 at its end and 10 under. */
+#page-extras .ex-mg-note {
+    margin-block: -4px 10px;
+    margin-inline: 272px 12px;
+}
+/* The slider 240 wide at the most, and its number at 12. */
+#page-extras .ex-mg-slider {
+    max-width: 240px;
+}
+#page-extras .ex-mg-edit {
+    font-size: 12px;
+}
+/* The border's color: WPF-UI's ToggleButton with 5 around a chip 44 by 22,
+   corners 3, in a hairline of the disabled text's color. The button is the
+   accent's color while the picker is open. */
+#page-extras .ui-button.ex-mg-swatch {
+    flex: none;
+    min-width: 0;
+    min-height: 0;
+    padding: 5px;
+    background: var(--ToggleButtonBackground);
+}
+#page-extras .ui-button.ex-mg-swatch:hover:not(:disabled) {
+    background: var(--ToggleButtonBackgroundPointerOver);
+}
+#page-extras .ui-button.ex-mg-swatch[aria-pressed="true"]:not(:disabled) {
+    border-color: transparent;
+    background: var(--AccentFillColorDefaultBrush);
+}
+#page-extras .ex-mg-chip {
+    display: block;
+    box-sizing: border-box;
+    width: 44px;
+    height: 22px;
+    border: var(--Hairline) solid var(--TextFillColorDisabledBrush);
+    border-radius: 3px;
+}
+#page-extras .ex-mg-swatch:disabled .ex-mg-chip {
+    opacity: 0.45;
+}
+/* The color as RRGGBB, 84 wide and 12 after the button, in the look of the
+   page's other typed values (DzValueEdit), which the shared text box's look
+   would cover. */
+#page-extras .text-box.ex-mg-hex {
+    width: 84px;
+    min-height: 0;
+    margin-block: 0;
+    margin-inline: 12px 0;
+    border-color: transparent;
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 12px;
+    line-height: 1.33;
+}
+#page-extras .text-box.ex-mg-hex:hover:not(:focus):not(:disabled) {
+    background: var(--SteelRaisedBrush);
+}
+#page-extras .text-box.ex-mg-hex:focus {
+    border-color: var(--ColdBrush);
+    background: var(--SteelFieldBrush);
+}
+/* The picker under the row, 260 in, 4 under it and 12 over the card's foot. */
+#page-extras .ex-mg-picker {
+    align-self: flex-start;
+    margin-block: 4px 12px;
+    margin-inline: 260px 0;
+}
