@@ -3171,7 +3171,7 @@
         { cmd: "PasteSettingsCommand", text: "PasteSettingsText", word: MW.Common_Paste, tip: MW.Pad_PasteTooltip },
         { cmd: "CopyFromCommand", word: MW.Pad_CopyFrom, tip: MW.Pad_CopyFromTooltip },
         null,
-        { cmd: "ClearMappingsCommand", word: MW.Pad_ClearAll, tip: MW.Pad_ClearMappings, danger: true, asks: true }
+        { cmd: "ClearAllMappings_Click", word: MW.Pad_ClearAll, tip: MW.Pad_ClearMappings, danger: true, asks: true }
     ];
 
     var DOTS = "M0,1.6 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 M6.5,1.6 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0"
@@ -3887,7 +3887,8 @@
     // ClearAllMappings_Click (PadPage.xaml.cs 4402-4423): the shared confirm
     // first, then ClearMappingsCommand. The confirm (Views/ConfirmDialog.xaml
     // 19-23, .cs 45) puts Cancel first, with the first focus, so Enter and
-    // Escape both land on Cancel.
+    // Escape both land on Cancel. The box runs what follows the yes, which on
+    // the Base layer also cancels a mapping a Bliss-Box port still owes.
     function confirmClear() {
         var pad = sec.pad;
         global.BoxDialogWindow.ask({
@@ -3896,7 +3897,7 @@
             cancel: MW.Common_Cancel,
             action: MW.Pad_ClearAll
         }).then(function (yes) {
-            if (yes && sec && sec.pad === pad) run(pad, "ClearMappingsCommand");
+            if (yes && sec && sec.pad === pad) run(pad, "ClearAllMappings_Click");
         });
     }
 

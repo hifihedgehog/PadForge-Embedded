@@ -1237,7 +1237,7 @@
             K.MENU_SEPARATOR,
             {
                 words: PW.Pad_ClearAll, tip: PW.Pad_ClearMappings, danger: true,
-                enabled: offers(pad, "ClearMappingsCommand"),
+                enabled: offers(pad, "ClearAllMappings_Click"),
                 run: function () { askToClearAll(pad); }
             },
             {
@@ -1258,9 +1258,9 @@
     // ClearAllMappings_Click (PadPage.xaml.cs 4402-4423): ConfirmDialog
     // (Views/ConfirmDialog.xaml 9-29) asks with Clear Mappings as its title,
     // what goes as its line and Clear All on its button, Cancel first with
-    // the focus, and a yes runs ClearMappingsCommand. The handler's Base
-    // layer step for a Bliss-Box port's owed mapping (4416-4421) has no call
-    // on the box.
+    // the focus. A yes runs the rest of the handler on the box:
+    // ClearMappingsCommand, and on the Base layer the cancel of a mapping a
+    // Bliss-Box port still owes the slot.
     function askToClearAll(pad) {
         global.BoxDialogWindow.ask({
             title: PW.Pad_ClearMappings,
@@ -1268,7 +1268,7 @@
             cancel: PW.Common_Cancel,
             action: PW.Pad_ClearAll
         }).then(function (yes) {
-            if (yes && S.padOf(pad.PadIndex) === pad) S.invoke(pad, "ClearMappingsCommand");
+            if (yes && S.padOf(pad.PadIndex) === pad) S.invoke(pad, "ClearAllMappings_Click");
         });
     }
 

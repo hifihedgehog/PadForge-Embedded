@@ -711,6 +711,31 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "PadPage.ClearAll.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 4614,
+        "last": 4619
+      },
+      {
+        "text": "                    // The box's MainWindow is no window, so the page hands on its settings.\n                    settings?.MarkDirty();"
+      }
+    ],
+    "check": {
+      "4601": "private void ClearAllMappings_Click(object sender, RoutedEventArgs e)",
+      "4603": "if (DataContext is not PadViewModel vm) return;",
+      "4612": "if (confirmed)",
+      "4614": "vm.ClearMappingsCommand.Execute(null);",
+      "4618": "if ((string.IsNullOrEmpty(vm.ActiveLayerMask) || vm.ActiveLayerMask == \"Base\")",
+      "4619": "&& PadForge.Services.DeviceService.CancelOwedMappingForSlot(vm.PadIndex))",
+      "4620": "(Application.Current.MainWindow as MainWindow)?.SettingsService?.MarkDirty();",
+      "4621": "}"
+    },
+    "prefix": "using PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>ClearAllMappings_Click once its confirm has said yes.\n        /// The page in the browser draws the confirm (pages/pad.js,\n        /// askToClearAll, and pages/pad-mappings.js, confirmClear), so this\n        /// runs on its yes alone.</summary>\n        internal static void ClearAllMappingsConfirmed(PadViewModel vm, PadForge.Services.SettingsService settings)\n        {",
+    "suffix": "        }\n    }\n}"
+  },
+  {
     "name": "PadPage.LedStripsCard.cs",
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
