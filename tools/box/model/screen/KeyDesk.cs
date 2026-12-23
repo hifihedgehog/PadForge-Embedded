@@ -94,7 +94,8 @@ internal sealed class KeyDesk
 
     // ----- the display's thread --------------------------------------------
 
-    /// <summary>What is on the display now.</summary>
+    /// <summary>What is on the display now. Said again and again while a picture
+    /// is up.</summary>
     /// <param name="wanted">The user wants them to go to a PC.</param>
     /// <param name="allowed">That PC lets this box control it.</param>
     internal void Stands(TouchStand stand, bool wanted, bool allowed)
@@ -103,6 +104,8 @@ internal sealed class KeyDesk
         {
             (_stand, _wanted, _allowed) = (stand, wanted, allowed);
             Follow();
+            // The way is free again, and the wheel may not turn any more.
+            if ((_across != 0 || _away != 0) && _pc is { Unheard: < MostWaiting }) Turn();
         }
         bool listens = stand.Over && wanted;
         if (listens != _listens) Listen(_listens = listens);
