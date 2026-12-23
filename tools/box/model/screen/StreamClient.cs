@@ -253,6 +253,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _speaker.Play(sounds ? _play : null, sounds ? _on : null);
         if (_on == null)
         {
+            _pads.Type(null);
             Touch();
             return _holds ? HoldMs : _play == null && !_changes && !_settings.Tries ? Timeout.Infinite : LookMs;
         }
@@ -309,6 +310,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _settings.Drop();
         _holds = _changes = false;
         _pads.LetGo();
+        _pads.Type(null);
         lock (_gate) _screen = null;
         screen.Dispose();
         NoPainter();
