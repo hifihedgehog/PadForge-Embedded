@@ -864,9 +864,9 @@ namespace BoxModel
         private volatile bool _refused;
         private string _lastRefusal;
 
-        // The key of the words for the port's last refusal, which Make writes
+        // Gives the words for the port's last refusal, which Make writes
         // before _refused. Null for a pair that failed another way.
-        private volatile string _refusedWords;
+        private volatile Func<string> _refusedWords;
 
         /// <summary><paramref name="engine"/> gives PadForge's engine,
         /// <paramref name="pad"/> the page's view of a slot, and
@@ -954,20 +954,27 @@ namespace BoxModel
         /// language.</summary>
         private void TellPads(ulong held)
         {
-            string words = held != 0 && _refusedWords is string key ? Strings.Get(key) : "";
+            string words = held != 0 && _refusedWords is { } say ? say() : "";
             for (int i = 0; i < InputManager.MaxPads; i++)
                 _pad(i)?.TakeKeysHeldNote((held >> i & 1) != 0 ? words : "");
         }
 
-        /// <summary>The key of the words for a refusal (PlatformWords). An
-        /// Xbox controller on USB has the port to itself, and a PlayStation or
-        /// Nintendo one leaves room for the pair. Any other refusal comes from
-        /// another preset that shares with nothing, or from devices that take
-        /// every endpoint.</summary>
-        private static string WordsForRefusal() =>
-            BoxPorts.Gadget is BoxGadget { HeldAloneBy: string id }
-                && HMaestroProfileCatalog.GetProfileById(id) is { } profile && HMaestroProfileCatalog.IsXboxProfile(profile)
-                ? "Box_KeysHeld_Xbox" : "Box_KeysHeld_NoRoom";
+        /// <summary>The words for a refusal (PlatformWords), read in the
+        /// interface's language each time they are asked. An Xbox controller
+        /// on USB has the port to itself, and a PlayStation or Nintendo one
+        /// leaves room for the pair. Any other refusal comes from another
+        /// preset that shares with nothing, or from devices that take every
+        /// endpoint. The words then name the change of preset that makes room,
+        /// where one does (CableRoom).</summary>
+        private Func<string> WordsForRefusal()
+        {
+            if (BoxPorts.Gadget is BoxGadget { HeldAloneBy: string id }
+                && HMaestroProfileCatalog.GetProfileById(id) is { } profile && HMaestroProfileCatalog.IsXboxProfile(profile))
+                return () => Strings.Get("Box_KeysHeld_Xbox");
+            var change = CableRoom.ForKeys(_engine());
+            return () => change == null ? Strings.Get("Box_KeysHeld_NoRoom")
+                : string.Format(Strings.Get("Box_KeysHeld_Fits_Format"), CableRoom.Label(change.Slot), CableRoom.Name(change));
+        }
 
         /// <summary>Whether <paramref name="slot"/> has something that sends a
         /// key, text, a click, a wheel turn or pointer movement: a macro's step

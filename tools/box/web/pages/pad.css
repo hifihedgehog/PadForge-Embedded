@@ -115,6 +115,10 @@
 .pad-offer-line { color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 1.33; overflow-wrap: anywhere; }
 .pad-offer .ui-button { padding: 0 14px; }
 .pad-offer-assign { margin-block: 0 0; margin-inline: 16px 4px; }
+/* The box's line on a controller its USB cable has no room for (pad.js), 12
+   under what stands over it, as the offer is. */
+.pad-cable-note { margin-top: 12px; }
+.pad-cable-note[hidden] { display: none; }
 
 /* Line 2 (2594-2610): "Driven by" in a box as tall as a line of pills, 12
    before the pills, which wrap beside it. The list spans the column once

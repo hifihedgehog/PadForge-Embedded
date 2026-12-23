@@ -468,6 +468,17 @@ internal static class PlatformWords
             "Nintendo controller type to send them.",
         ["Box_KeysHeld_NoRoom"] = "The virtual controllers leave no room for keys, text and mouse input. Pick another preset or turn a " +
             "virtual controller off to send them.",
+        // The same with the change of preset that makes room: a controller's
+        // name, as "Virtual Controller 1", and the preset's (CableRoom.cs).
+        ["Box_KeysHeld_Fits_Format"] = "The virtual controllers leave no room for keys, text and mouse input. Set {0} to {1} to send them.",
+        // The line at the head of a controller's page and under PadForge's
+        // message while the box's one USB cable to the computer has no room for
+        // the controller beside the others (CableRoom.cs). The preset's name
+        // stands alone or after its controller type, as "PlayStation,
+        // DualShock 4 v2".
+        ["Box_CableRoom_None"] = "This controller cannot share the USB cable with the others. Turn one of them off to use it.",
+        ["Box_CableRoom_Own_Format"] = "This controller cannot share the USB cable with the others. It can once it is set to {0}.",
+        ["Box_CableRoom_Other_Format"] = "This controller cannot share the USB cable with the others. It can once {0} is set to {1}.",
         // The line under New Code in Settings' Access Code card, which only the
         // box has (PageServer.cs, NewCode).
         ["Box_NewCode_Hint"] = "A new code signs every other browser out.",

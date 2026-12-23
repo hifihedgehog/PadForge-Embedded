@@ -1020,7 +1020,9 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 
 /* The message line (MainWindow.xaml 407-440): over the page's lower left
    corner, never taking a row. A plain message fades after about five
-   seconds. One that reports a failure stays until the next. */
+   seconds. One that reports a failure stays until the next. The box adds a
+   line of its own under one of PadForge's (model/CableRoom.cs), which
+   starts on a new line and wraps. */
 .message-line {
     position: absolute;
     inset-inline-start: 16px;
@@ -1040,6 +1042,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 }
 /* The line fades over 250 ms as it goes (MainWindow.xaml.cs 3458-3466). */
 .message-line.fading { opacity: 0; }
+.message-line.two { white-space: pre-line; }
 
 /* A dialog drawn inside the window (ControllerIcons.xaml 1426-1467): the
    ground over the page area, and the frame at the top center with the
