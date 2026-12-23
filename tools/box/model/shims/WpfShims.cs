@@ -1114,6 +1114,7 @@ namespace System.Windows
         public int Height { get; set; }
         public static Int32Rect Empty => default;
         public bool IsEmpty => Width == 0 && Height == 0;
+        public bool HasArea => Width > 0 && Height > 0;
     }
 
     [BoxModel.WpfShim]
