@@ -47,17 +47,23 @@
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...]
 #        [SDLSOURCE=...] [INPUTS=...] payload.sh OUT_DIR
 set -euo pipefail
-C="${CORE:?CORE must name the core folder, which holds pf and dll}"
 out="${1:?the output folder}"
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(git -C "$here" rev-parse --show-toplevel)"
+# The folders the build reads and writes stand beside the repository, unless
+# the caller or a file tools/local.sh names others.
+[ ! -f "$repo/tools/local.sh" ] || . "$repo/tools/local.sh"
+C="${CORE:-$repo/../work}"
+src="${SOURCES:-$repo/../sources}"
+py="$(command -v python || command -v python3)"
+export CORE="$C" SOURCES="$src"
 commit="$(git -C "$repo" rev-parse --short HEAD)"
 if [ -n "$(git -C "$repo" status --porcelain -- tools)" ]; then
     echo "tools/ differs from HEAD $commit, no payload made"
     git -C "$repo" status --short -- tools | head -10
     exit 1
 fi
-pages="${PAGES:-$repo/../pages}"
+pages="${PAGES:-$repo}"
 pagecommit="$(git -C "$pages" rev-parse --short "${PAGECOMMIT:-HEAD}")"
 # A page without the setup view would leave the setup network's redirect
 # pointing at a missing file (setup-redirect, model/PageServer.cs), and one
@@ -69,16 +75,23 @@ for view in setup.html first-visit.html; do
         exit 1
     fi
 done
-rg="${SOURCES:-$repo/../sources}/raw-gadget"
+rg="$src/raw-gadget"
 rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
-sdl="${SOURCES:-$repo/../sources}/SDL-hifihedgehog"
+sdl="$src/SDL-hifihedgehog"
 sdlc="$(git -C "$sdl" rev-parse --short=10 "${SDLSOURCE:-a322fcfced}")"
-pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"
+# PadForge's source is the tree that padforge.source names, whichever commits
+# the checkout has, and VERSIONS names the two public commits that make it.
+. "$repo/tools/box/padforge.source"
+if [ "$(git -C "$C/pf" write-tree)" != "$PFTREE" ] || [ -n "$(git -C "$C/pf" diff --name-only)" ]; then
+    echo "$C/pf is not the PadForge source that tools/box/padforge.source names, run tools/box/build.sh first, no payload made"; exit 1
+fi
+version="$(sed -n 's/^\[assembly: AssemblyVersion("\([0-9]*\.[0-9]*\.[0-9]*\)\.0")\].*/\1/p' "$repo/tools/box/model/SharedVersion.cs")"
+[ -n "$version" ] || { echo "tools/box/model/SharedVersion.cs names no version, no payload made"; exit 1; }
 # The build's identity, which About shows and the update compares
 # (StampBoxBuildIdentity in BoxModel.csproj): the count of the commits the
 # box and its page are built from together, so a new commit on either branch
 # counts up, and the box commit's hashes.
-boxbuild="$(git -C "$repo" rev-list --count HEAD "$pagecommit")"
+boxbuild="$(( ${BUILDBASE:-3000} + $(git -C "$repo" rev-list --count HEAD "$pagecommit") ))"
 boxsha="$(git -C "$repo" rev-parse HEAD)"
 
 inputs="${INPUTS:-$repo/../inputs}"
@@ -87,7 +100,7 @@ voicepack=PadForge.VoiceModels.vosk-model-small-en-us-0.15.zipbr
     { echo "the speech recognizer or its model in $inputs/vosk does not match its sha256"; exit 1; }
 (cd "$inputs/ffmpeg" && sha256sum -c --quiet libboxsound.so.sha256) ||
     { echo "the sound decoder in $inputs/ffmpeg does not match its sha256"; exit 1; }
-ffmpeg="${SOURCES:-$repo/../sources}/FFmpeg"
+ffmpeg="$src/FFmpeg"
 ffc="$(sed -n 's/.* checkout -q \([0-9a-f]\{40\}\)$/\1/p' "$repo/tools/libboxsound/build-libboxsound.sh")"
 git -C "$ffmpeg" cat-file -e "$ffc:COPYING.LGPLv2.1" || { echo "$ffmpeg has no COPYING.LGPLv2.1 at $ffc, no payload made"; exit 1; }
 
@@ -172,7 +185,7 @@ listed="$(wc -l < "$inputs/assets.sha256")"
 found="$(find "$inputs/assets" -type f | wc -l)"
 [ "$listed" -eq "$found" ] || { echo "$inputs/assets holds $found files, assets.sha256 lists $listed"; exit 1; }
 cp "$inputs/sdl/libSDL3.so.0" "$p/lib/libSDL3.so.0"
-python -I -B "$here/sdl-words.py" "$p/lib/libSDL3.so.0"
+"$py" -I -B "$here/sdl-words.py" "$p/lib/libSDL3.so.0"
 cp -r "$inputs/assets" "$p/assets"
 deps="$C/work-payload/out/CoreCheck.deps.json"
 rt="$(sed -n 's|.*"runtimepack\.Microsoft\.NETCore\.App\.Runtime\.linux-arm64/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
@@ -191,14 +204,14 @@ for d in "$skia" "$harfbuzz"; do
 done
 pack="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.linux-arm64/$rt"
 nettag="$(sed -n 's|.*<DotnetTag>\(.*\)</DotnetTag>.*|\1|p' "$repo/tools/box/httplistener/BoxHttpListener.csproj")"
-netsrc="${SOURCES:-$repo/../sources}/dotnet-dotnet-$nettag"
+netsrc="$src/dotnet-dotnet-$nettag"
 netc="$(git -C "$netsrc" rev-parse HEAD)"
 if [ "$nettag" != "v$rt" ] || [ -n "$(git -C "$netsrc" status --porcelain)" ] ||
    ! grep -qa "$netc" "$pack/runtimes/linux-arm64/lib/net10.0/System.Net.HttpListener.dll"; then
     echo "$netsrc, which DotnetTag in BoxHttpListener.csproj names, is not the unchanged source of the .NET runtime $rt, no payload made"; exit 1
 fi
-tmds="${SOURCES:-$repo/../sources}/Tmds.DBus"
-selawik="${SOURCES:-$repo/../sources}/Selawik"
+tmds="$src/Tmds.DBus"
+selawik="$src/Selawik"
 if [ ! -f "$selawik/LICENSE.txt" ] || [ ! -f "$p/app/fonts/selawkb.ttf" ]; then
     echo "$selawik has no LICENSE.txt or the build has no fonts/selawkb.ttf, no payload made"; exit 1
 fi
@@ -217,8 +230,10 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
 {
     echo "box $commit"
     echo "page $pagecommit"
+    echo "version $version"
     echo "build r$boxbuild"
-    echo "PadForge $pfc"
+    echo "PadForge ${PFCOMMIT:0:9}"
+    echo "PadForge's fix ${PFPICK:0:9}, picked on top of it"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$inputs/sdl/libSDL3.so.0" | cut -c1-16), sdl-build.sh's box build of the fork, altered, $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16) after sdl-words.py"
     echo "SDL's protocol sources and Bluetooth LE drivers for the box's readers $sdlc"

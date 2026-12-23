@@ -29,7 +29,9 @@
          an SDK update moves the runtime past it: clone the new release beside
          this one and name it here. -->
     <DotnetTag>v10.0.16</DotnetTag>
-    <DotnetSource>$(REFERENCES)/dotnet-dotnet-$(DotnetTag)</DotnetSource>
+    <!-- The folder of clones, which corebuild.sh passes. -->
+    <SourcesDir Condition="'$(SourcesDir)' == ''">$(MSBuildThisFileDirectory)../../../../sources</SourcesDir>
+    <DotnetSource>$(SourcesDir)/dotnet-dotnet-$(DotnetTag)</DotnetSource>
     <Listener>$(DotnetSource)/src/runtime/src/libraries/System.Net.HttpListener/src</Listener>
     <Common>$(DotnetSource)/src/runtime/src/libraries/Common/src</Common>
   </PropertyGroup>
