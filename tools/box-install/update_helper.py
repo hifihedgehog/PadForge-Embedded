@@ -32,6 +32,7 @@ Run with --install ID, it is that unit's program.
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -230,7 +231,7 @@ class Helper:
                 return {"mismatch": True}
             try:
                 rel = fetch_release(feed, pre, major)
-            except (OSError, ValueError) as e:
+            except (OSError, ValueError, http.client.HTTPException) as e:
                 return {"error": "the update address did not answer: %s" % type(e).__name__}
             digest = published_digest(rel, asset)
             if digest is None:
@@ -434,6 +435,11 @@ def serve(helper, path, page_uid, page_gid):
                     reply = helper.answer(json.loads(buf.split(b"\n", 1)[0].decode("utf-8")))
                 except (ValueError, UnicodeDecodeError):
                     reply = {"error": "bad request"}
+                except Exception as e:
+                    # No request and no release record ends the helper,
+                    # whatever is in it.
+                    log("a request failed: %s" % type(e).__name__)
+                    reply = {"error": "the update could not be prepared: %s" % type(e).__name__}
             conn.sendall((json.dumps(reply) + "\n").encode("utf-8"))
         except OSError:
             pass

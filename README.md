@@ -48,7 +48,7 @@ Without a network, the Pi opens a Wi-Fi network of its own, named `PadForge-Setu
 2. Pick your own Wi-Fi network and type its password.
 3. The page shows the Pi's address and its access code. Put the phone back on your own network and open the address.
 
-The setup network stays open for as long as the Pi has no network. While no phone is on it, it drops out briefly every three minutes, when the Pi looks for a network it knows.
+The setup network stays open for as long as the Pi has no network. While no phone is on it, it drops out briefly every three minutes, when the Pi looks for a network it knows. A Pi that knows one also looks with a phone on it, every 15 minutes.
 
 The setup network has no password, so someone nearby could read what you type on it, or set the Pi up before you do. Give Imager your Wi-Fi in step 3 above if that worries you.
 

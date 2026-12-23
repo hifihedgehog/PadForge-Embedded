@@ -395,6 +395,49 @@ static partial class CrossCheck
         var cut = Convert.FromBase64String(s_tiffs[0].File);
         Is("a TIFF that is cut off is no picture", Read(cut[..^20]), "none");
 
+        // Files that are small and ask for a lot of work or memory.
+        static byte[] Tiff(int length, params (short Tag, short Type, int Count, int Value)[] entries)
+        {
+            var tiff = new byte[length];
+            (tiff[0], tiff[1], tiff[2], tiff[4]) = ((byte)'I', (byte)'I', 42, 8);
+            BitConverter.TryWriteBytes(tiff.AsSpan(8), (short)entries.Length);
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var entry = tiff.AsSpan(10 + 12 * i);
+                BitConverter.TryWriteBytes(entry, entries[i].Tag);
+                BitConverter.TryWriteBytes(entry[2..], entries[i].Type);
+                BitConverter.TryWriteBytes(entry[4..], entries[i].Count);
+                BitConverter.TryWriteBytes(entry[8..], entries[i].Value);
+            }
+            return tiff;
+        }
+        const short Bytes = 1, Short = 3, Long = 4;
+        // Tiles that all begin at one block, packed by Deflate.
+        static byte[] Tiled(int length, short wide, short high, int tileWide, int tileHigh)
+        {
+            int tiles = (wide + tileWide - 1) / tileWide * ((high + tileHigh - 1) / tileHigh), list = 256, at = list + 4 * tiles;
+            var tiff = Tiff(length, (256, Short, 1, wide), (257, Short, 1, high), (258, Short, 1, 16), (259, Short, 1, 8), (262, Short, 1, 2),
+                (277, Short, 1, 4), (322, Long, 1, tileWide), (323, Long, 1, tileHigh), (324, Long, tiles, tiles == 1 ? at : list));
+            for (int i = 0; i < tiles && tiles > 1; i++) BitConverter.TryWriteBytes(tiff.AsSpan(list + 4 * i), at);
+            var packed = new System.IO.MemoryStream(tiff, at, length - at);
+            using (var pack = new System.IO.Compression.ZLibStream(packed, System.IO.Compression.CompressionLevel.SmallestSize, leaveOpen: true))
+                pack.Write(new byte[tileWide * Math.Min(tileHigh, high) * 8]);
+            return tiff;
+        }
+        void Cheap(string what, byte[] tiff, bool picture = false)
+        {
+            long before = GC.GetTotalAllocatedBytes();
+            Is(what + (picture ? " is a picture" : " is no picture"), Read(tiff) != "none" == picture);
+            long took = GC.GetTotalAllocatedBytes() - before;
+            Is(what + " costs little", took < 200 << 20, (took >> 20) + " MB");
+        }
+        Cheap("a TIFF that lists its bytes 500 times", Tiff(1 << 20, Enumerable.Repeat((Tag: (short)273, Type: Bytes, Count: 1 << 20, Value: 0), 500).ToArray()));
+        Cheap("a TIFF of a narrow picture in vast tiles", Tiff(4096, (256, Short, 1, 1), (257, Short, 1, 4000), (258, Short, 1, 16), (262, Short, 1, 2),
+            (277, Short, 1, 4), (322, Long, 1, 65536), (323, Long, 1, 65536), (324, Long, 1, 8)));
+        Cheap("a TIFF of a narrow picture in one vast tile", Tiled(1 << 20, 1, 1024, 65536, 65536));
+        Cheap("a TIFF of a narrow picture in many wide tiles", Tiled(1 << 16, 1, 4096, 65536, 16));
+        Cheap("a TIFF of tiles that each run to its end", Tiled(1 << 20, 64, 64, 1, 1), picture: true);
+
         // One pixel of red, green or blue makes a picture's place known.
         byte[] Dib(int side, short bits, byte[] pixels, bool clear)
         {
