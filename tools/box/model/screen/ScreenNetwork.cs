@@ -6,7 +6,7 @@
 // The setup helper does the work, as it does for the setup view that a phone
 // opens (web/setup.html, PageServer.Join and tools/box-install/
 // setup_helper.py). Where that view says the same thing, the words are its words
-// (PlatformWords.cs, Box_SetUp), in English as all of the display.
+// (PlatformWords.cs, Box_SetUp).
 //
 // No name of a network and no password goes into a log.
 using System.Collections.Generic;
@@ -82,12 +82,12 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     private Step _step;
     private bool _called, _dismissed, _scan;
     private Net _net;
-    private string _password = "", _line = "";
+    private string _password = "", _line = ""; // the key of what is asked for
     private ScreenKeys _keys;
     private object _request;
     private int _joins;
     private long _since;
-    private (string Title, string Line, bool Again) _why;
+    private (string Title, string Line, bool Again) _why; // the keys of what it says
 
     // The helper.
 
@@ -147,7 +147,7 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     // The first page.
 
     public IEnumerable<ScreenRow> Entries(ScreenFacts f)
-        => _word is { } word ? [new(Entry, "Wi-Fi") { Value = word.On ?? (word.State == "connected" ? "" : "Not connected") }] : [];
+        => _word is { } word ? [new(Entry, ScreenWords.Own("Wifi")) { Value = word.On ?? (word.State == "connected" ? "" : ScreenWords.Of("Home_Device_NotConnected")) }] : [];
 
     public bool Calls(ScreenFacts f, long now)
     {
@@ -184,36 +184,36 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
         else if (_step == Step.Joining) Judge(word, heardAt);
         // A cable, or somebody with a phone, was quicker.
         else if (_step == Step.Choose && _called && word is { State: "connected" }) Close();
-        var another = new ScreenRow(List, "Choose Another Network");
+        var another = new ScreenRow(List, ScreenWords.Own("Wifi_Another"));
         return _step switch
         {
             // Somebody chose one on a phone, or here before the page was left.
-            Step.Choose when word is { State: "joining", Error: null } => new("wifi-busy", ScreenGround.Full, "Joining a Network")
+            Step.Choose when word is { State: "joining", Error: null } => new("wifi-busy", ScreenGround.Full, ScreenWords.Own("Wifi_Joining"))
             {
-                Busy = true, Line = "This can take a minute.", Hints = [new(OskInput.East, "Back")],
+                Busy = true, Line = ScreenWords.Own("Wifi_Joining_Line"), Hints = [new(OskInput.East, ScreenWords.Back)],
             },
             Step.Choose => Networks(word),
-            Step.Name => Asks("wifi-name", "Other Network"),
+            Step.Name => Asks("wifi-name", ScreenWords.Own("Wifi_Other")),
             Step.Password => Asks("wifi-password", _net.Name),
-            Step.Joining => new("wifi-joining", ScreenGround.Full, "Joining " + _net.Name)
+            Step.Joining => new("wifi-joining", ScreenGround.Full, ScreenWords.Own("Wifi_Joining_Format", _net.Name))
             {
-                Busy = true, Line = "This can take a minute.", Hints = [new(OskInput.East, "Back")],
+                Busy = true, Line = ScreenWords.Own("Wifi_Joining_Line"), Hints = [new(OskInput.East, ScreenWords.Back)],
             },
             // Each failure is a page of its own, whose pick begins at the top.
-            Step.Failed => new("wifi-failed " + _joins, ScreenGround.Full, _why.Title)
+            Step.Failed => new("wifi-failed " + _joins, ScreenGround.Full, ScreenWords.Own(_why.Title))
             {
-                Line = _why.Line, Rows = _why.Again ? [new(Retry, "Try Again"), another] : [another], Hints = Select("Back"), Sudden = true,
+                Line = ScreenWords.Of(_why.Line, _net.Name), Rows = _why.Again ? [new(Retry, ScreenWords.Own("TryAgain")), another] : [another], Hints = Select(ScreenWords.Back), Sudden = true,
             },
-            Step.Joined or Step.On => new("wifi-joined", ScreenGround.Full, "Connected")
+            Step.Joined or Step.On => new("wifi-joined", ScreenGround.Full, ScreenWords.Own("Wifi_Joined"))
             {
-                Line = $"PadForge is on {_net.Name}.", Rows = [new(Done, "Done")],
-                Address = f.Address, Code = f.Code, Hints = Select("Back"), Sudden = _step == Step.Joined,
+                Line = ScreenWords.Own("Wifi_Joined_Line_Format", _net.Name), Rows = [new(Done, ScreenWords.Of("TouchController_Arrange_Done"))],
+                Address = f.Address, Code = f.Code, Hints = Select(ScreenWords.Back), Sudden = _step == Step.Joined,
             },
             _ => null,
         };
     }
 
-    private static IReadOnlyList<ScreenHint> Select(string back) => [new(OskInput.South, "Select"), new(OskInput.East, back)];
+    private static IReadOnlyList<ScreenHint> Select(string back) => [new(OskInput.South, ScreenWords.Select), new(OskInput.East, back)];
 
     private ScreenPage Networks(Word word)
     {
@@ -221,26 +221,25 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
         bool scans = _scan || word is { Scans: true };
         var rows = nets.Select(n => new ScreenRow("net " + n.Id, n.Name)
         {
-            Value = n.Name == word.On ? "Connected" : "", Wifi = (n.Signal >= 75 ? 4 : n.Signal >= 50 ? 3 : n.Signal >= 25 ? 2 : 1, n.Locked),
+            Value = n.Name == word.On ? ScreenWords.Of("RemoteLink_Connected") : "", Wifi = (n.Signal >= 75 ? 4 : n.Signal >= 50 ? 3 : n.Signal >= 25 ? 2 : 1, n.Locked),
         }).ToList();
         string first = rows.Count > 0 ? (rows.FirstOrDefault(r => r.Value.Length > 0) ?? rows[0]).Id : "";
-        rows.Add(new(Other, "Other Network"));
-        rows.Add(new(Again, "Search Again") { Value = scans ? "Searching" : "", Off = scans });
-        return new ScreenPage("wifi", ScreenGround.Full, _called ? "Set Up Wi-Fi" : "Wi-Fi")
+        rows.Add(new(Other, ScreenWords.Own("Wifi_Other")));
+        rows.Add(new(Again, ScreenWords.Own("Wifi_Search")) { Value = scans ? ScreenWords.Own("Wifi_Searching") : "", Off = scans });
+        return new ScreenPage("wifi", ScreenGround.Full, _called ? ScreenWords.Of("Box_SetUp_Title") : ScreenWords.Own("Wifi"))
         {
-            Line = nets.Length > 0 ? "Choose the network PadForge joins." : scans ? "Looking for networks." : word == null ? "PadForge did not answer. Search again."
-                : "No Wi-Fi networks found. Move this device closer to your router and search again.",
+            Line = nets.Length > 0 ? ScreenWords.Of("Box_SetUp_Lead") : ScreenWords.Own(scans ? "Wifi_Looking" : word == null ? "Wifi_NoAnswer" : "Wifi_None"),
             Rows = rows,
             Lists = true,
             Picked = first,
-            Note = word is { State: "hotspot", Phone.Length: > 0 } ? $"A phone can do this too. Join {word.Phone} with it." : "",
-            Hints = Select(_called ? "Not now" : "Back"),
+            Note = word is { State: "hotspot", Phone.Length: > 0 } ? ScreenWords.Own("Wifi_Phone_Format", word.Phone) : "",
+            Hints = Select(_called ? ScreenWords.Own("Wifi_NotNow") : ScreenWords.Back),
             Sudden = _called,
         };
     }
 
     private ScreenPage Asks(string id, string title)
-        => new(id, ScreenGround.Full, title) { Line = _line, Keys = _keys.Look(), Hints = ScreenKeys.Hints };
+        => new(id, ScreenGround.Full, title) { Line = ScreenWords.Of(_line), Keys = _keys.Look(), Hints = ScreenKeys.Hints };
 
     public void Tap(object what, ScreenFacts f, long now)
     {
@@ -289,8 +288,8 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
 
     // Typing.
 
-    private const string NameLine = "Name of the network";
-    private string PasswordLine => _net.Id == null ? "Password. Leave it empty for a network without one." : "Password";
+    private const string NameLine = "Box_Screen_Wifi_NameLine";
+    private string PasswordLine => _net.Id == null ? "Box_Screen_Wifi_PasswordLine" : "RemoteLink_PasswordLabel";
 
     private void Type(Step step, string text, string line)
         => (_step, _line, _keys) = (step, line, new ScreenKeys(text, secret: step == Step.Password, step == Step.Password ? 64 : 32, wake));
@@ -330,7 +329,7 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     {
         // An answer from before this join says nothing about it.
         if (word != null && word.Join != _joins) word = null;
-        if (word?.Refused == "bad password") Type(Step.Password, _password, "A Wi-Fi password has 8 to 63 characters.");
+        if (word?.Refused == "bad password") Type(Step.Password, _password, "Box_SetUp_PasswordLength");
         else if (word?.Refused != null) Fail(word.Refused);
         else if (word?.Error != null) Fail(word.Error, word.Reason);
         else if (word?.State == "connected") (_step, _keys, _password) = (Step.Joined, null, "");
@@ -346,19 +345,18 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     private void Fail(string error, string reason = null)
     {
         _step = Step.Failed;
-        string check = _net.Locked || _password.Length > 0 ? "Check the password and try again." : "Try again.";
+        const string own = "Box_Screen_";
         var (title, line) = (reason ?? error) switch
         {
-            "password" => ("Wrong Password", "{0} did not take the password. If it is the right one, move this device closer to the router."),
-            "gone" or "unknown network" when _net.Id == null => ("Network Not Found", "PadForge does not see {0}. Check the name and try again."),
-            "gone" or "unknown network" => ("Network Not Found", "PadForge no longer sees {0}."),
-            "address" => ("No Address", "PadForge reached {0} and got no address from it. Restart the router, or choose another network."),
-            "could not join" => ("Could Not Join", "PadForge could not join {0}. " + check),
-            "could not save" => ("Could Not Join", "PadForge could not save {0}. Try again."),
-            "unsupported network" => ("Could Not Join", "PadForge cannot join this kind of network."),
-            "not ready" => ("Could Not Join", "PadForge is busy. Try again in a moment."),
-            _ => ("Could Not Join", "PadForge did not answer. Try again."),
+            "password" => ("Wifi_WrongPassword", own + "Wifi_WrongPassword_Line_Format"),
+            "gone" or "unknown network" => ("Wifi_NotFound", own + (_net.Id == null ? "Wifi_NotFound_Name_Format" : "Wifi_NotFound_Line_Format")),
+            "address" => ("Wifi_NoAddress", own + "Wifi_NoAddress_Line_Format"),
+            "could not join" => ("Wifi_Failed", _net.Locked || _password.Length > 0 ? "Box_SetUp_JoinFailed_Format" : own + "Wifi_Failed_Line_Format"),
+            "could not save" => ("Wifi_Failed", "Box_SetUp_SaveFailed_Format"),
+            "unsupported network" => ("Wifi_Failed", "Box_SetUp_Unsupported"),
+            "not ready" => ("Wifi_Failed", "Box_SetUp_Busy"),
+            _ => ("Wifi_Failed", own + "Wifi_Failed_NoAnswer"),
         };
-        _why = (title, line.Replace("{0}", _net.Name), error != "unsupported network");
+        _why = (title, line, error != "unsupported network");
     }
 }
