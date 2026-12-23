@@ -7,7 +7,8 @@
 // are what KeyInterop answers on Windows 11, read there for every key and for
 // every code. The DSX files are in the shape PadForge's own tests write them
 // (DsxImportTests.cs). A profile's Run Program step, which starts a program on a
-// PC, starts none on the box (model/shims/BoundaryShellLaunch.cs). Returns 0 when all of it holds, else 1.
+// PC, starts none on the box (model/shims/BoundaryShellLaunch.cs). Returns 0
+// when all of it holds, else 1.
 using System.Text;
 using System.Windows.Input;
 using BoxModel;
@@ -76,24 +77,48 @@ static class ImportCheck
         return string.Join(", ", rows.OrderBy(text => text, StringComparer.Ordinal).Concat(held));
     }
 
-    /// <summary>Packages as a page posts them, one of which unpacks to a text
-    /// that no box has the memory for.</summary>
+    /// <summary>Packages as a page posts them, some of which unpack to
+    /// more than a box has the memory for.</summary>
     static void Packages()
     {
         string folder = Path.Combine(Path.GetTempPath(), "import-check-folder-" + Environment.ProcessId);
         Transfers.Start(folder);
-        string Post(string entry, int length)
+        string Send(byte[] file) => Transfers.Receive("a.pfprofile", _ => true, new MemoryStream(file), file.Length, default).GetAwaiter().GetResult().Why.ToString();
+        byte[] PackAfter(string before, params (string Entry, Action<Stream> Write)[] texts)
         {
             var package = new MemoryStream();
+            package.Write(Encoding.ASCII.GetBytes(before));
             using (var zip = new System.IO.Compression.ZipArchive(package, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
-            using (var text = zip.CreateEntry(entry).Open())
-                for (int i = 0; i < length; i++) text.Write(new byte[1 << 20]);
-            package.Position = 0;
-            return Transfers.Receive("a.pfprofile", _ => true, package, package.Length, default).GetAwaiter().GetResult().Why.ToString();
+                foreach (var (entry, write) in texts)
+                    using (var text = zip.CreateEntry(entry).Open()) write(text);
+            return package.ToArray();
         }
+        byte[] Pack(params (string Entry, Action<Stream> Write)[] texts) => PackAfter("", texts);
+        Action<Stream> Zeros(int length) => text => { for (int i = 0; i < length; i++) text.Write(new byte[1 << 20]); };
+        Action<Stream> Elements(string within, params (string Name, int Count)[] some) => text =>
+        {
+            text.Write(Encoding.ASCII.GetBytes("<ProfileData>" + within));
+            foreach (var (name, count) in some)
+                for (int i = 0; i < count; i++) text.Write(Encoding.ASCII.GetBytes("<" + name + "/>"));
+            // A text that ends in the middle is read up to there.
+        };
+        string Post(string entry, int length) => Send(Pack((entry, Zeros(length))));
         Is("a package with a text of 10 MB", Post("profile.xml", 10), "None");
         Is("one with a text of 17 MB", Post("profile.xml", 17), "Size");
         Is("one with a sound of 17 MB", Post("sounds/a.wav", 17), "None");
+        Is("one with two texts of 10 MB", Send(Pack(("profile.xml", Zeros(10)), ("a.txt", Zeros(10)))), "Size");
+        // The first text names a way of packing that does not exist.
+        byte[] damaged = Pack(("a.txt", Zeros(1)), ("profile.xml", Zeros(17)));
+        foreach (byte[] sign in new[] { new byte[] { 0x50, 0x4b, 3, 4 }, new byte[] { 0x50, 0x4b, 1, 2 } })
+            damaged[damaged.AsSpan().IndexOf(sign) + (sign[2] == 3 ? 8 : 10)] = 0x63;
+        Is("one with a damaged text before that of 17 MB", Send(damaged), "Size");
+        Is("one of 17 MB with other bytes before it", Send(PackAfter("junk", ("profile.xml", Zeros(17)))), "Size");
+        const string Pads = "<ProfilePadSettings>", Steps = "<ProfileMacros><Macro><Actions>";
+        Is("a profile with 3,000 settings", Send(Pack(("profile.xml", Elements(Pads, ("PadSetting", 3000))))), "None");
+        Is("one with 3,001", Send(Pack(("profile.xml", Elements(Pads, ("PadSetting", 3001))))), "Size");
+        Is("one with 20,000 steps", Send(Pack(("profile.xml", Elements(Steps, ("Action", 20_000))))), "None");
+        Is("one with 20,001", Send(Pack(("profile.xml", Elements(Steps, ("Action", 20_001))))), "Size");
+        Is("one with 260,000 elements of 13 names", Send(Pack(("profile.xml", Elements(Steps, Enumerable.Range(0, 13).Select(i => ("E" + i, 20_000)).ToArray())))), "Size");
         Is("a file that only begins as a package", Transfers.Receive("a.pfprofile", _ => true, new MemoryStream(Encoding.ASCII.GetBytes("PK and no more")), 14, default)
             .GetAwaiter().GetResult().Why.ToString(), "None");
         Directory.Delete(folder, recursive: true);
