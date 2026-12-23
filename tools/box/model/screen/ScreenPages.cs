@@ -41,6 +41,9 @@ internal sealed record ScreenRow(string Id, string Text, ScreenRowKind Kind = Sc
     /// <summary>Whether Left and Right have somewhere to go.</summary>
     internal bool Less { get; init; }
     internal bool More { get; init; }
+    /// <summary>A Wi-Fi network: how well it is heard, 1 to 4, and whether it
+    /// takes a password. No bars for any other row.</summary>
+    internal (int Bars, bool Locked) Wifi { get; init; }
 }
 
 /// <summary>What a button does here, or two that are held together.</summary>

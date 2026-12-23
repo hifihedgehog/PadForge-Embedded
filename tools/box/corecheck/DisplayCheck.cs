@@ -652,7 +652,7 @@ static class DisplayCheck
             Page() with { Hints = [new(OskInput.East, "Play")] }, Page() with { Labels = OskFamily.PlayStation },
             Page() with { Rows = [row with { Id = "other" }] }, Page() with { Rows = [row with { Text = "other" }] }, Page() with { Rows = [row with { Kind = ScreenRowKind.Switch }] },
             Page() with { Rows = [row with { Value = "other" }] }, Page() with { Rows = [row with { On = true }] }, Page() with { Rows = [row with { Off = true }] },
-            Page() with { Rows = [row with { Less = true }] }, Page() with { Rows = [row with { More = true }] },
+            Page() with { Rows = [row with { Less = true }] }, Page() with { Rows = [row with { More = true }] }, Page() with { Rows = [row with { Wifi = (1, false) }] },
         ];
         for (int i = 0; i < others.Length; i++) Is($"a page that differs, {i + 1}", !Page().Equals(others[i]));
         Is("how a page came up does not show", Page().Equals(Page() with { Sudden = true }));

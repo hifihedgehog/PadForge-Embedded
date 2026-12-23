@@ -198,12 +198,14 @@ static partial class ClientCheck
         int _glance;
         internal volatile bool Held, Closed;
         internal volatile int Settled;
+        internal volatile ScreenKeys Typing;
         internal Action Pressed;
         public OskFamily Labels => OskFamily.Xbox;
         public int Count() => 2;
         public void Hold() => Held = true;
         public void LetGo() => Held = false;
         public void Settle() => Settled++;
+        public void Type(ScreenKeys keys) => Typing = keys;
         public bool TryTake(out PadKey key)
         {
             key = default;
@@ -249,9 +251,10 @@ static partial class ClientCheck
     sealed class Shelf : IScreenPart
     {
         internal volatile bool Stands, Open, Closed;
+        internal volatile ScreenKeys Keys;
         public IEnumerable<ScreenRow> Entries(ScreenFacts f) => Stands ? [new("shelf", "A Shelf")] : [];
         void IScreenPart.Open(string entry, ScreenFacts f, long now) => Open = true;
-        public ScreenPage Page(ScreenFacts f, long now) => Open ? new("shelf", ScreenGround.Full, "A Shelf") : null;
+        public ScreenPage Page(ScreenFacts f, long now) => Open ? new("shelf", ScreenGround.Full, "A Shelf") { Keys = Keys?.Look() } : null;
         public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now) => Open = key != PadKey.Back;
         public void Close() => Open = false;
         public void Dispose() => Closed = true;
@@ -419,6 +422,7 @@ static partial class ClientCheck
 
     internal static async Task<int> Run()
     {
+        SetUpCheck.Layouts();
         long Now() => Environment.TickCount64 + Volatile.Read(ref s_ahead);
         typeof(MenuClock).GetProperty("Source", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, (Func<long>)Now);
 
@@ -604,6 +608,10 @@ static partial class ClientCheck
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Down, PadKey.Accept);
         Comes("which opens it", () => box.Shows, "A Shelf");
+        box.More.Keys = new ScreenKeys("", false, 9, () => { });
+        Comes("its keyboard gets the controllers", () => box.Pads.Typing != null && box.Pads.Typing == box.More.Keys);
+        box.More.Keys = null;
+        Comes("and gives them back", () => box.Pads.Typing == null);
         box.Mark.Set(true);
         Comes("a mark comes over it", () => box.Screen.ColorAt(20, 20), "FFFF0000");
         box.Mark.Set(false);
