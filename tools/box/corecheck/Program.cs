@@ -60,6 +60,7 @@
 // (HostSoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
 // --show plays a saved stream on the box's own screen (ScreenCheck.cs).
+// --updates checks when the update check waits for the network (UpdateCheck.cs).
 // --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
 // --capture runs several captures of one microphone at once (CaptureCheck.cs).
 // --cards prints each endpoint's mute as PadForge reads it, what comes and
@@ -118,6 +119,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
         if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
         if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 3 && args[0] == "--serial") return SerialCheck.Dialog(args);
         if (args.Length > 0 && args[0] == "--kbm") return KbmCheck.Run(args);
         if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);

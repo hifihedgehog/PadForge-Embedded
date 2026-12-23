@@ -110,7 +110,7 @@ namespace BoxModel
         /// 110-131).</summary>
         internal static void Wire(UpdateController c)
         {
-            c.Check = (pre, ct) => UpdateService.CheckAsync(pre, ct, CheckChannelAsync);
+            c.Check = CheckWhenOnlineAsync;
             c.Download = DownloadAsync;
             c.ReadPending = ReadPending;
             c.WritePending = WritePending;
@@ -123,6 +123,65 @@ namespace BoxModel
         // ---------------------------------------------
         //  Check
         // ---------------------------------------------
+
+        /// <summary>PadForge checks 20 seconds after it starts and then every
+        /// 12 hours (UpdateController.cs 38-39 and 151-161). A box that was
+        /// just switched on is often not on its network by then, and the check
+        /// failed for half a day. In the first half hour after that a check
+        /// waits for a way out of the box, and asks again when the network
+        /// drops a question.</summary>
+        static async Task<(UpdateCheckOutcome Outcome, UpdateOffer Offer, string Error)> CheckWhenOnlineAsync(
+            bool preReleaseChannel, CancellationToken ct)
+        {
+            while (JustSwitchedOn && !HasWayOut(ReadRoutes())) await Task.Delay(1000, ct).ConfigureAwait(false);
+            return await UpdateService.CheckAsync(preReleaseChannel, ct, CheckChannelAsync).ConfigureAwait(false);
+        }
+
+        /// <summary>The kernel's own time since the start, which .NET's tick
+        /// count is on Linux.</summary>
+        static bool JustSwitchedOn => Environment.TickCount64 < 30 * 60_000;
+
+        static string ReadRoutes()
+        {
+            try { return File.ReadAllText("/proc/net/route"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        }
+
+        /// <summary>Whether the kernel's IPv4 routes (fib_route_seq_show,
+        /// net/ipv4/fib_trie.c) have one that is up and leads everywhere: a
+        /// destination and a mask of zero. GitHub answers over IPv4 alone. True
+        /// when there is no table to read.</summary>
+        internal static bool HasWayOut(string routes)
+        {
+            if (routes == null) return true;
+            foreach (string line in routes.Split('\n').Skip(1))
+            {
+                string[] f = line.Split('\t', StringSplitOptions.TrimEntries);
+                if (f.Length > 7 && f[1] == "00000000" && f[7] == "00000000"
+                    && int.TryParse(f[3], System.Globalization.NumberStyles.HexNumber, null, out int flags) && (flags & 1) != 0)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>One question to the feed. A name that does not resolve yet
+        /// and a connection that does not come about are tried again while the
+        /// box was just switched on.</summary>
+        static async Task<HttpResponseMessage> AskAsync(string address, CancellationToken ct)
+        {
+            for (int tries = 1; ; tries++)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, address);
+                request.Headers.Accept.ParseAdd("application/vnd.github+json");
+                request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+                try
+                {
+                    return await Api.Value.SendAsync(request, ct).ConfigureAwait(false);
+                }
+                catch (HttpRequestException) when (JustSwitchedOn && tries < 6) { }
+                await Task.Delay(5000, ct).ConfigureAwait(false);
+            }
+        }
 
         // UpdateService.cs 382-401: one client for the feed's answers and one
         // for downloads, each with PadForge's User-Agent.
@@ -151,11 +210,7 @@ namespace BoxModel
         {
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get,
-                    preReleaseChannel ? DevEndpoint(BuildIdentity.Version) : StableEndpoint);
-                request.Headers.Accept.ParseAdd("application/vnd.github+json");
-                request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-                using var response = await Api.Value.SendAsync(request, ct).ConfigureAwait(false);
+                using var response = await AskAsync(preReleaseChannel ? DevEndpoint(BuildIdentity.Version) : StableEndpoint, ct).ConfigureAwait(false);
                 string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 if (UpdateService.IsRateLimited(response, body))
                     return (UpdateCheckOutcome.RateLimited, null, null);
