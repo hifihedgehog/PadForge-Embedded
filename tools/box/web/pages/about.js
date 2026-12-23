@@ -56,6 +56,7 @@
         About_ShowFewerCredits: "Show Fewer Credits",            // 1442
         About_NoCreditMatch_Format: "No credit matches \u201C{0}\u201D.", // 1443
         About_License: "License",                                // 1468
+        About_AurebeshFont: "Aurebesh font",                     // 5837
         About_Testimony: "An Invitation",                        // 1512
         About_TestimonyScripture: "\u201CAnd we talk of Christ, we rejoice in Christ, we preach of Christ, we prophesy of Christ, and we write according to our prophecies, that our children may know to what source they may look for a remission of their sins.\u201D", // 1513
         About_TestimonyRef: "2 Nephi 25:26",                     // 1514
@@ -127,8 +128,11 @@
                 if (n.tagName === "P") { desc = n; break; }
             }
             var license = h2.getAttribute("data-license");
+            // The notices name every credit in English. PadForge words this
+            // one's name in the interface's language.
+            var name = plain(h2.textContent);
             var credit = {
-                name: plain(h2.textContent),
+                name: name === "Aurebesh font" ? W.About_AurebeshFont : name,
                 desc: desc ? plain(desc.textContent) : "",
                 chip: license ? plain(license) : null,
                 index: index
