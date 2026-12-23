@@ -195,6 +195,15 @@ public static class Members
         (typeof(PadForge.Views.WorkshopGameItem), nameof(PadForge.Views.WorkshopGameItem.Portrait)),
     };
 
+    /// <summary>What PadForge hands to a view of its own that draws it, by class
+    /// and member. The page gets the finished picture's address: a crosshair's
+    /// preview (PageRoot.Overlays.cs).</summary>
+    static readonly Dictionary<(Type Class, string Member), Func<object, System.Windows.Media.ImageSource>> s_drawn = new()
+    {
+        [(typeof(PadForge.ViewModels.CrosshairItem), nameof(PadForge.ViewModels.CrosshairItem.Look))] =
+            look => CrosshairPreview.Of((PadForge.Services.CrosshairData)look),
+    };
+
     /// <summary>What PadForge's own views read of a class through members it
     /// keeps internal, and the page reads in their place: the layers of a
     /// Home card's 2D art (LiveArtStage.cs 63-117, PagePictures.Layers), and
@@ -262,6 +271,11 @@ public static class Members
                 if (policy == Policy.View && typeof(System.Windows.Input.ICommand).IsAssignableFrom(type))
                 {
                     set.Commands.Add(new Member { Name = p.Name, Type = type, Info = p, Get = get });
+                    continue;
+                }
+                if (s_drawn.TryGetValue((t, p.Name), out var draw))
+                {
+                    set.Values.Add(new Member { Name = p.Name, Type = typeof(string), Info = p, Get = o => PagePictures.UrlOf(draw(p.GetValue(o))) });
                     continue;
                 }
                 if (Pictures.Contains((t, p.Name)))

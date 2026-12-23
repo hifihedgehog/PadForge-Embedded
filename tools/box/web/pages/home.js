@@ -192,11 +192,10 @@
     // nothing to turn on (x.of, extras.js) shows while it can be used, and is
     // never among those that are off.
     //
-    // The tiles of the six extras the box's Extras page leaves out are left
+    // The tiles of the four extras the box's Extras page leaves out are left
     // out here too, for the reasons extras.js gives at EXTRAS: Game Mods
-    // (1498-1503), the Overlays (1504-1508), the Touchpad Overlay
-    // (1509-1514), the Touch Controller (1515-1520), the Screen Overlay
-    // (1521-1525) and the Crosshair (1526-1530).
+    // (1498-1503), the Overlays (1504-1508), the Touchpad Overlay (1509-1514)
+    // and the Touch Controller (1515-1520).
     function extrasOf(engine) {
         var catalog = S.extrasOffered ? S.extrasOffered() : [];
         function boundTo(x) { return x.of ? x.of() : engine; }

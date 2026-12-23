@@ -23,6 +23,8 @@
 //   which the controller page's 2D view picks from (PageRoot.Colorways.cs).
 // - Look: the theme and the colors in force, which the page draws in
 //   (PageLook.cs).
+// - OverlayStage: the box's own display with the Screen Overlays on it, for
+//   the page that places them (PageRoot.Overlays.cs).
 // The page reaches the code-behind steps of PadForge's window and pages
 // through calls (Configure), each the handler's own statements. The sidebar's
 // and Add a Controller's calls are in PageRoot.Shell.cs, and the root raises
@@ -187,6 +189,11 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// box's display (PageRoot.RemotePlay.cs).</summary>
     partial void ConfigureRemotePlay(GraphWriter gw);
 
+    /// <summary>The Extras page's Crosshair and Screen Overlay
+    /// (PageRoot.Overlays.cs).</summary>
+    partial void ConfigureOverlays(GraphWriter gw);
+    partial void StartOverlays();
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -239,6 +246,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         StartBluetooth();
         StartPairDevice();
         StartMidiReadout();
+        StartOverlays();
     }
 
     /// <summary>The MainViewModel members the page reads. RecordingReview is
@@ -472,6 +480,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureGunCalibration(gw);
         ConfigureAutomation(gw);
         ConfigureRemotePlay(gw);
+        ConfigureOverlays(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
@@ -550,20 +559,18 @@ public sealed class CatalogRoot
 {
     // The box leaves out the step types that need the PC the game runs on.
     // Run Program, System Volume and App Volume act on the PC itself. The
-    // Crosshair sits over the game on the PC's display. The Recenter, Fix
-    // Position, Limit Region and Move to Screen Position steps place the
-    // pointer on the PC's screen, and Pointer Mode Set and Cycle switch to
-    // modes that do. The Touchpad
-    // Overlay, the Screen Overlay and the Touch Controller draw over the game
-    // on the PC's screen, and the box is headless. The others go out in
-    // PadForge's order.
+    // Recenter, Fix Position, Limit Region and Move to Screen Position steps
+    // place the pointer on the PC's screen, and Pointer Mode Set and Cycle
+    // switch to modes that do. The Touchpad Overlay and the Touch Controller
+    // take fingers on a screen. The Magnifier, the Crosshair and the Screen
+    // Overlay show on the box's own display, so their steps are here. The
+    // others go out in PadForge's order.
     static readonly HashSet<MacroActionType> PcOnly = new()
     {
         MacroActionType.RunProgram, MacroActionType.SystemVolume, MacroActionType.AppVolume,
-        MacroActionType.ToggleCrosshair,
         MacroActionType.MouseRecenter, MacroActionType.MouseFixPosition, MacroActionType.MouseLimitRegion,
         MacroActionType.MoveMouseToScreenPosition, MacroActionType.PointerModeSet, MacroActionType.PointerModeCycle,
-        MacroActionType.ToggleTouchpadOverlay, MacroActionType.ToggleScreenOverlay, MacroActionType.ToggleTouchController,
+        MacroActionType.ToggleTouchpadOverlay, MacroActionType.ToggleTouchController,
         MacroActionType.ShowTouchControllerPad, MacroActionType.TouchControllerWhileHeld,
     };
 

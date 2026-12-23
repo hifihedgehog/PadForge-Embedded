@@ -96,6 +96,10 @@ DEFAULT = [
     # Navigation24 stands in for, and E7F4, TVMonitor, on the Screen
     # Overlay's (496 and 2444), which Tv24 stands in for.
     "Router24", "Navigation24", "Tv24",
+    # Extras: E81D Location, a ring with four ticks, on the Crosshair's tile
+    # and badge (ExtrasPage.xaml, CrosshairTile and CrosshairPage), which
+    # MyLocation20 stands in for.
+    "MyLocation20",
     # Devices: E7BA Warning on the flyout before input blocking turns on
     # (DevicesPage.xaml.cs 822-823), which Warning24 stands in for.
     "Warning24",

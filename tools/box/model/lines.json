@@ -6721,13 +6721,6 @@
       },
       {
         "first": 135,
-        "last": 220
-      },
-      {
-        "text": "            // 221-222: the preview. A keyboard screen's is its picture, which\n            // the page shows. An overlay's is a view, which the box does not\n            // lay out, and the page leaves the Screen Overlay out.\n            if (!_overlay) PreviewImage.Source = KeyboardScreenRenderer.ToBitmap(_service.Preview(_screen, data, _profilePicture, _profileName), _kind);"
-      },
-      {
-        "first": 223,
         "last": 232
       },
       {
@@ -11821,5 +11814,38 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "ExtrasPage.Crosshair.cs",
+    "source": "PadForge.App/Views/ExtrasPage.xaml.cs",
+    "parts": [
+      {
+        "first": 3,
+        "last": 4
+      },
+      {
+        "first": 10,
+        "last": 11
+      },
+      {
+        "text": "    /// <summary>Browse... on an Image crosshair's card, by the page's own\n    /// lines. The box makes one page for the Dashboard view model, and the\n    /// file dialog answers with the file the browser posted\n    /// (PageRoot.Overlays.cs).</summary>\n    public partial class ExtrasPage : UserControl\n    {"
+      },
+      {
+        "first": 212,
+        "last": 225
+      }
+    ],
+    "check": {
+      "3": "using System.Windows;",
+      "4": "using System.Windows.Controls;",
+      "10": "namespace PadForge.Views",
+      "11": "{",
+      "28": "public partial class ExtrasPage : UserControl",
+      "214": "private void CrosshairPicture_Click(object sender, RoutedEventArgs e)",
+      "224": "item.UsePicture(PadForge.Common.IconPackageManager.MakeStoredPath(dialog.FileName));",
+      "225": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]

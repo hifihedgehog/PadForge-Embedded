@@ -290,6 +290,7 @@
         Telemetry_Formats_ColMax: "Max",                             // 6320
         Telemetry_Formats_AddField: "Add Field",                     // 6321
         Telemetry_Formats_RemoveField: "Remove Field",               // 6322
+        KeyboardScreen_Zoom_Label: "Zoom",                           // 6451
     });
 
     var mounted = null, shownKey = null;
@@ -309,20 +310,17 @@
     // PadForge names each sender by the process that owns its port on that PC
     // (GameModServer.cs 1-25), so no mod reaches the box.
     //
-    // The Crosshair (502-507 and 2531-2880) is left out: it sits over the
-    // game on the PC's display.
-    //
     // Automation (520-526 and 3109-3571), Plugins (527-533 and 3572-3962)
     // and the Magnifier (508-514 and 2882-3107) each have their page in a
     // file of its own (pages/extras-automation.js, pages/extras-plugins.js
     // and pages/extras-magnifier.js). Automation shows only where the box
     // offers outside programs (S.outsidePrograms).
     //
-    // Of the On Screen group (473-515) only the Magnifier is here, over the
-    // PC's picture on the box's own display. The Overlays
-    // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
-    // 2009-2088), the Touch Controller (489-495 and 2092-2423) and the
-    // Screen Overlay (496-501 and 2424-2530) draw over the game on the PC's
+    // Of the On Screen group the Screen Overlay, the Crosshair and the
+    // Magnifier are here. The box shows them on its own display, and the pages
+    // of the first two are in pages/extras-onscreen.js. The Overlays (476-481
+    // and 1771-2007), the Touchpad Overlay (482-488 and 2009-2088) and the
+    // Touch Controller (489-495 and 2092-2423) draw over the game on the PC's
     // screen, and the box runs no game.
     var EXTRAS = [
         {
@@ -2727,18 +2725,14 @@
     // .xaml.cs), which a keyboard screen's row opens through MainWindow's
     // ConfigureKeyboardScreen and a Screen Overlay's Choose through
     // ConfigureScreenOverlay, both by ConfigureScreen
-    // (MainWindow.KeyboardScreens.cs 63-76 and 100-110). The Screen
-    // Overlay is left out with the On Screen group (EXTRAS above), so on
-    // the box only a keyboard screen's row opens it. The box
+    // (MainWindow.KeyboardScreens.cs 63-76 and 100-110). The box
     // runs the dialog's own lines and holds it as the settings'
     // KeyboardScreenDialog until it closes (model/KeyboardScreens.cs). The
     // page draws the dialog from the members the box sends and sends each
-    // press as a call. BoxDialogWindow (pages/profiles.js) draws the
-    // window, 700 wide with no X (10).
-    //
-    // Not drawn: the overlay's own view in the preview's frame (60-61) and
-    // the zoom (108-116), which show for a Screen Overlay alone
-    // (KeyboardScreenDialog.xaml.cs 82-93 and 189).
+    // press as a call. An overlay's preview is its own view in PadForge
+    // (60-61). The box draws that view and sends it as a picture too.
+    // BoxDialogWindow (pages/profiles.js) draws the window, 700 wide with
+    // no X (10).
 
     // The dialog drawn now, or null.
     var ksShown = null;
@@ -2782,18 +2776,20 @@
     // with the screen as it will look in its middle. Show, the mode's
     // picker with its reset, then the hint 4 under it and 8 over what
     // follows. For Chosen Picture, Choose Picture with its reset, and with a
-    // picture the pan. For Profile Picture, the profile's Choose Picture,
-    // and Remove Profile Picture while the profile has one. The slot's row
-    // for an overlay's Lightbar. The foot holds Cancel and Save, the
-    // default, so Enter saves.
+    // picture an overlay's zoom and the pan. For Profile Picture, the
+    // profile's Choose Picture, and Remove Profile Picture while the profile
+    // has one. The slot's row for an overlay's Lightbar. The foot holds
+    // Cancel and Save, the default, so Enter saves.
     function openKs(d, before) {
         var Kit = window.BoxPadKit, Win = window.BoxDialogWindow;
         var v = ksShown = Win.view(d, before);
         v.cancel = function () { ksCall(v, "Cancel"); };
-        // Enter leaves the box being typed in focused, and Save reads both
-        // of the pan's boxes itself (SaveButton_Click, 286), so it sends
-        // them while their row shows.
-        v.enter = function () { ksCall(v, "SaveButton_Click", d.PanRowVisible === true ? panTexts() : undefined); };
+        // Enter leaves the box being typed in focused, and Save reads the
+        // zoom's box and the pan's itself (ReadBoxes), so it sends them while
+        // one of their rows shows. The box leaves out those that do not.
+        v.enter = function () {
+            ksCall(v, "SaveButton_Click", d.PanRowVisible === true || d.ZoomRowVisible === true ? boxTexts() : undefined);
+        };
         Win.frame(v, str(d.Title), { id: "ks-dlg", cls: "ks-dialog" });
         Win.subtitle(v, W.KeyboardScreen_Subtitle);
         var body = S.h("div", "ks-body");
@@ -2888,13 +2884,17 @@
         slotShown();
         v.src.watch(d, "LightbarSlotRowVisible", slotShown);
 
-        // Where the screen's window sits on a picture larger than the
+        // The zoom, which makes an overlay's picture larger than its window
+        // (108-116): a box as the pan's, its percent and the reset. Then
+        // where the screen's window sits on a picture larger than the
         // screen, in the picture's pixels (117-132): Pan, then X at the end
         // of the label's column and Y, each before a box 72 wide with its
-        // digits at the right, and the reset. Leaving a box sends both
-        // (PanBox_LostFocus, 260), and each shows what the box holds then.
+        // digits at the right, and the reset. Leaving a box sends them all
+        // (PanBox_LostFocus and ZoomBox_LostFocus), and each shows what the
+        // box holds then.
+        var zoomRow = Kit.settingRow({ minHeight: 44 });
         var panRow = Kit.settingRow({ minHeight: 44 });
-        function panBox(prop, label) {
+        function panBox(prop, label, left) {
             var input = Kit.keyboardRing(v.src, S.h("input", "text-box ks-number"));
             input.type = "text";
             input.spellcheck = false;
@@ -2902,15 +2902,22 @@
             input.setAttribute("aria-label", label);
             function shown() { if (document.activeElement !== input) input.value = str(d[prop]); }
             input.addEventListener("blur", function () {
-                ksCall(v, "PanBox_LostFocus", panTexts());
+                ksCall(v, left || "PanBox_LostFocus", boxTexts());
                 v.src.settle(d, prop, shown);
             });
             shown();
             v.src.watch(d, prop, shown);
             return input;
         }
+        var zoom = panBox("ZoomBoxText", W.KeyboardScreen_Zoom_Label, "ZoomBox_LostFocus");
         var panX = panBox("PanXBoxText", W.KeyboardScreen_PanX), panY = panBox("PanYBoxText", W.KeyboardScreen_PanY);
-        function panTexts() { return { x: panX.value, y: panY.value }; }
+        function boxTexts() { return { zoom: zoom.value, x: panX.value, y: panY.value }; }
+        zoomRow.add(S.h("div", "ks-label", W.KeyboardScreen_Zoom_Label), zoom, S.h("span", "ks-unit", "%"),
+            Kit.settingReset(v.src, d, "ResetZoom_Click", W.KeyboardScreen_Zoom_Label));
+        col.appendChild(zoomRow);
+        function zoomShown() { zoomRow.hidden = d.ZoomRowVisible !== true; }
+        zoomShown();
+        v.src.watch(d, "ZoomRowVisible", zoomShown);
         panRow.add(S.h("div", "ks-label ks-pan-label", W.KeyboardScreen_Pan_Label), S.h("span", "ks-pan-axis ks-pan-x", "X"), panX,
             S.h("span", "ks-pan-axis ks-pan-y", "Y"), panY,
             Kit.settingReset(v.src, d, "ResetPan_Click", W.KeyboardScreen_Pan_Label));
@@ -3324,9 +3331,10 @@
 
     // The parts an extra's page shares, for the pages drawn in files of their
     // own (pages/extras-automation.js, pages/extras-plugins.js,
-    // pages/extras-magnifier.js and pages/extras-remoteplay.js).
+    // pages/extras-magnifier.js, pages/extras-remoteplay.js and
+    // pages/extras-onscreen.js).
     S.extrasParts = {
-        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset, open: open
+        crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset, open: open, badge: badge
     };
 
     S.page("extras", {
