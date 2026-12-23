@@ -929,19 +929,38 @@ EXPORT BOOL SetWaitableTimerEx(HANDLE timer, const int64_t *due, int32_t period_
     return SetWaitableTimer(timer, due, period_ms, routine, argument, 0);
 }
 
+/* Puts the calling thread ahead of the ordinary ones, or back among them. The
+   threads it makes start as ordinary ones either way. Without the right to it
+   the thread stays as it is (LimitRTPRIO in the box's unit). The call goes past
+   glibc, whose record of a thread's policy .NET reads. */
+static void run_ahead(int on)
+{
+    struct sched_param p = { .sched_priority = on ? 10 : 0 };
+    char name[16];
+
+    /* A worker of .NET's thread pool does something else next. */
+    if (pthread_getname_np(pthread_self(), name, sizeof name) || !strncmp(name, ".NET ", 5)) return;
+    sched_setscheduler(0, (on ? SCHED_FIFO : SCHED_OTHER) | SCHED_RESET_ON_FORK, &p);
+}
+
 /* timeBeginPeriod and timeEndPeriod ask Windows for a finer system clock, which
-   otherwise ticks every 15.6 ms. Linux wakes a sleeping thread at its due
-   time with no such request, so both succeed and change nothing
-   (TIMERR_NOERROR). */
+   otherwise ticks every 15.6 ms, so that a thread's short waits end on time.
+   Linux ends a wait on time with no such request, but on a busy processor the
+   thread then waits behind an ordinary one for up to 3 ms. The threads that
+   call this are the input loop and those that pace sound and vibration for a
+   controller. PadForge gives them a higher priority on Windows, which .NET
+   does not do on Linux, so they get it here. Both succeed (TIMERR_NOERROR). */
 EXPORT uint32_t timeBeginPeriod(uint32_t period_ms)
 {
     (void)period_ms;
+    run_ahead(1);
     return 0;
 }
 
 EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
 {
     (void)period_ms;
+    run_ahead(0);
     return 0;
 }
 

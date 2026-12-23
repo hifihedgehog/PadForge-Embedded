@@ -36,6 +36,13 @@ Environment=SDL_HIDAPI_LIBUSB_WHITELIST=0
 # to 114 MB after 36 minutes of controllers made and deleted, and to 34 MB
 # with two arenas for all threads, at the same processor time.
 Environment=MALLOC_ARENA_MAX=2
+# .NET sweeps up its youngest objects each time they have filled an area cut to
+# the processor's cache, half a megabyte on a Raspberry Pi 4, and every thread
+# stands still meanwhile (gc.cpp, get_gen0_min_size, at .NET 10.0.16). On a
+# Raspberry Pi 400 at rest that came five times in ten seconds, for 2 to 3 ms
+# each. With 32 MB it comes about once in twenty seconds. The number is
+# hexadecimal.
+Environment=DOTNET_GCgen0size=0x2000000
 # PadForge keeps its settings and other files beside its program
 # (App.xaml.cs 531, SettingsService.cs 251), so the box's program lives in
 # its user's home, which the user owns.

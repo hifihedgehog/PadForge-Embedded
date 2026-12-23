@@ -6493,6 +6493,30 @@
     "suffix": ""
   },
   {
+    "name": "PollSchedule.cs",
+    "source": "PadForge.App/Common/Input/PollSchedule.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 54
+      },
+      {
+        "text": "            // A PC runs owed passes for one tick of its clock at most, so that\n            // the interface thread comes to its turn. On the box the kernel\n            // sees to that. It keeps a share of the processor for the ordinary\n            // threads. With one tick, a pass that took a little longer than a\n            // millisecond cost the turn after it too.\n            BurstBudget = Math.Max(grid, frequency / 125);"
+      },
+      {
+        "first": 56,
+        "last": 126
+      }
+    ],
+    "check": {
+      "3": "namespace PadForge.Common.Input",
+      "55": "BurstBudget = Math.Max(1, grid);",
+      "126": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "InputManager.Falcon.cs",
     "source": "PadForge.App/Common/Input/InputManager.Falcon.cs",
     "parts": [
