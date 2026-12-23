@@ -53,10 +53,7 @@ static partial class PlayCheck
 
         /// <summary>What was typed.</summary>
         internal string Text(int length, TimeSpan time)
-        {
-            string typed = string.Concat(Lines(l => l.Count == length, time).Split(" | ").Select(l => l.StartsWith("types ") ? l[6..] : "<" + l + ">"));
-            return typed;
-        }
+            => string.Concat(Lines(l => l.Count == length, time).Split(" | ").Select(l => l.StartsWith("types ") ? l[6..] : "<" + l + ">"));
 
         string Lines(Func<List<string>, bool> done, TimeSpan time)
         {
@@ -256,7 +253,7 @@ static partial class PlayCheck
         }
         await Holds("a page that falls silent", 0, 0, null);
         await Holds("a page that says so four times a second", 9, 250, """{"type":"hold"}""");
-        await Holds("a page that says something else", 4, 500, """{"type":"view","view":{}}""");
+        await Holds("a page that says something else", 5, 300, """{"type":"view","view":{}}""");
 
         await Press(page);
         hands.Until("KeyDown 11");
