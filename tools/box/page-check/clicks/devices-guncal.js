@@ -54,6 +54,9 @@
     async function press(el, what) {
         B.reachable(el, what);
         await B.sleep(200);
+        // The cards above fill in once the box has answered a pick, and move
+        // what stands below them.
+        B.reachable(el, what);
         var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
         await B.mouse("mouseMoved", x, y, 0);
         await B.mouse("mousePressed", x, y, 1);

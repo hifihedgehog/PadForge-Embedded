@@ -4,13 +4,16 @@
    for Share, and the same axis ranges. SDL builds its GUID from these, so it
    finds the same mapping it finds for the real pad. The real pad also lists
    force feedback, which this copy leaves out, so SDL reports no rumble on it.
-   Usage: uinput-series SECONDS [noshare] [pulse] [sweep] [VVVV:PPPP]
+   Usage: uinput-series SECONDS [noshare] [pulse] [sweep] [tour] [VVVV:PPPP]
    (needs write access to /dev/uinput). With pulse, A (BTN_SOUTH) goes down
    for half a second and up for half a second, over and over, from the pad's
    creation on. With sweep, the left stick's X axis moves every millisecond,
    from end to end and back in 512 ms, so every poll of the pad finds it
-   moved. With VVVV:PPPP the pad takes those vendor and product IDs in place
-   of 045e:0b12. PadForge gives a new device with no serial the first
+   moved. With tour, one control at a time is held for 400 ms and let go for
+   200 ms, over and over: each stick to its four sides, each trigger half way
+   and all the way, every button but the guide button and Share, and the hat's
+   four sides. With VVVV:PPPP the pad takes those vendor and product IDs in
+   place of 045e:0b12. PadForge gives a new device with no serial the first
    offline entry it holds for the same IDs, with that entry's slot links
    (InputManager.Step1.UpdateDevices.cs 1487-1535), so on a box
    whose settings hold an Xbox Series pad the copy feeds that pad's slots
@@ -61,7 +64,7 @@ static void abs_axis(int code, int min, int max, int fuzz, int flat)
 int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
-    int share = 1, pulse = 0, sweep = 0;
+    int share = 1, pulse = 0, sweep = 0, tour = 0;
     unsigned vendor = 0x045e, product = 0x0b12;
     for (int i = 2; i < argc; i++) {
         unsigned v, p;
@@ -71,6 +74,8 @@ int main(int argc, char **argv)
             pulse = 1;
         else if (strcmp(argv[i], "sweep") == 0)
             sweep = 1;
+        else if (strcmp(argv[i], "tour") == 0)
+            tour = 1;
         else if (sscanf(argv[i], "%4x:%4x", &v, &p) == 2) {
             vendor = v;
             product = p;
@@ -80,6 +85,18 @@ int main(int argc, char **argv)
        310-311 and 314-318, and 167 (KEY_RECORD). */
     static const int buttons[] = { BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST, BTN_TL, BTN_TR,
                                    BTN_SELECT, BTN_START, BTN_MODE, BTN_THUMBL, BTN_THUMBR };
+    static const struct
+    {
+        int type, code, value;
+    } stops[] = {
+        { EV_ABS, ABS_X, 32767 }, { EV_ABS, ABS_X, -32768 }, { EV_ABS, ABS_Y, 32767 }, { EV_ABS, ABS_Y, -32768 },
+        { EV_ABS, ABS_RX, 32767 }, { EV_ABS, ABS_RX, -32768 }, { EV_ABS, ABS_RY, 32767 }, { EV_ABS, ABS_RY, -32768 },
+        { EV_ABS, ABS_Z, 512 }, { EV_ABS, ABS_Z, 1023 }, { EV_ABS, ABS_RZ, 512 }, { EV_ABS, ABS_RZ, 1023 },
+        { EV_KEY, BTN_SOUTH, 1 }, { EV_KEY, BTN_EAST, 1 }, { EV_KEY, BTN_NORTH, 1 }, { EV_KEY, BTN_WEST, 1 },
+        { EV_KEY, BTN_TL, 1 }, { EV_KEY, BTN_TR, 1 }, { EV_KEY, BTN_SELECT, 1 }, { EV_KEY, BTN_START, 1 },
+        { EV_KEY, BTN_THUMBL, 1 }, { EV_KEY, BTN_THUMBR, 1 },
+        { EV_ABS, ABS_HAT0Y, -1 }, { EV_ABS, ABS_HAT0X, 1 }, { EV_ABS, ABS_HAT0Y, 1 }, { EV_ABS, ABS_HAT0X, -1 },
+    };
     struct uinput_setup s;
 
     fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK);
@@ -134,6 +151,11 @@ int main(int argc, char **argv)
         if (sweep) {
             long phase = ms % 512;
             emit(EV_ABS, ABS_X, phase < 256 ? -32768 + (int)phase * 256 : 32767 - (int)(phase - 256) * 256);
+            changed = 1;
+        }
+        if (tour && ms % 600 % 400 == 0) {
+            long at = ms / 600 % (long)(sizeof stops / sizeof stops[0]);
+            emit(stops[at].type, stops[at].code, ms % 600 == 0 ? stops[at].value : 0);
             changed = 1;
         }
         if (changed)

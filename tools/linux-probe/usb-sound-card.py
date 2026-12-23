@@ -11,12 +11,15 @@
 # attach_store: port, descriptor, device ID and speed) and answers the USB/IP
 # messages on the other (Documentation/usb/usbip_protocol.rst, USBIP_CMD_SUBMIT
 # and USBIP_CMD_UNLINK). Sound sent to the speaker is counted and dropped, and
-# the microphone gives silence. Each isochronous transfer is answered once its
-# time has passed, a packet a millisecond.
+# the microphone gives silence, or the recordings it is given in turn, each
+# with two and a half seconds of silence after it, over and over. Each
+# isochronous transfer is answered once its time has passed, a packet a
+# millisecond.
 #
-# Usage: usb-sound-card.py SECONDS (as root, with vhci_hcd loaded). It prints
-# its times in UTC and what the host asks of it. SIGTERM or SIGINT ends it, and
-# the card goes as an unplugged one does.
+# Usage: usb-sound-card.py SECONDS [WAV...] (as root, with vhci_hcd loaded).
+# A WAV file has one channel of 16-bit sound at 48,000 Hz. It prints its times
+# in UTC and what the host asks of it. SIGTERM or SIGINT ends it, and the card
+# goes as an unplugged one does.
 import collections
 import datetime
 import signal
@@ -24,6 +27,7 @@ import socket
 import struct
 import sys
 import time
+import wave
 
 VHCI = "/sys/devices/platform/vhci_hcd.0/"
 VENDOR, PRODUCT = 0x1209, 0x0001  # pid.codes' ID for tests
@@ -82,9 +86,21 @@ def descriptors():
     return device, config, strings
 
 
+def recorded(files):
+    """What the microphone hears, as its samples' bytes."""
+    heard = b""
+    for name in files:
+        with wave.open(name) as w:
+            if (w.getframerate(), w.getsampwidth(), w.getnchannels()) != (RATE, 2, 1):
+                sys.exit("%s is not one channel of 16-bit sound at %d Hz" % (name, RATE))
+            heard += w.readframes(w.getnframes()) + bytes(RATE * 5)
+    return heard
+
+
 class Card:
-    def __init__(self, sock):
+    def __init__(self, sock, heard=b""):
         self.sock = sock
+        self.heard, self.at = heard, 0
         self.device, self.config, self.strings = descriptors()
         self.alt = {0: 0, 1: 0, 2: 0}
         self.unit = {(2, 1): b"\0", (2, 2): b"\0\0", (5, 1): b"\0", (5, 2): b"\0\0"}
@@ -183,7 +199,17 @@ class Card:
             if not into:
                 self.played += total
             done = [(p[0], p[1], p[1], 0) for p in packets]
-            self.answer(seq, 0, total, b"\0" * total if into else b"", frame, done)
+            self.answer(seq, 0, total, self.listen(total) if into else b"", frame, done)
+
+    def listen(self, count):
+        if not self.heard:
+            return bytes(count)
+        got = b""
+        while len(got) < count:
+            part = self.heard[self.at:self.at + count - len(got)]
+            got += part
+            self.at = (self.at + len(part)) % len(self.heard)
+        return got
 
     def run(self, seconds):
         end = time.monotonic() + seconds
@@ -214,6 +240,7 @@ def free_port():
 
 def main():
     seconds = float(sys.argv[1])
+    heard = recorded(sys.argv[2:])
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, lambda *_: sys.exit(0))
     ours, kernels = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -222,7 +249,7 @@ def main():
         f.write("%d %d %d %d" % (port, kernels.fileno(), 0x10002, 2))
     kernels.close()
     say("plugged in at port %d" % port)
-    card = Card(ours)
+    card = Card(ours, heard)
     try:
         card.run(seconds)
     except (EOFError, ConnectionError):
