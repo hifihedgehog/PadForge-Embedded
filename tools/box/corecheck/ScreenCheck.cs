@@ -5,8 +5,8 @@
 //     The rules that need no board: which mode of a display is taken, where a
 //     picture goes on it, and the name in its description.
 //   CoreCheck --show LIBS play STREAM [memory] [on SOCKET] [size WxH@HZ]
-//             [rate R] [seconds S] [draw N] [margins L,T,R,B] [jitter MS]
-//             [times FILE]
+//             [rate R] [seconds S] [draw N | magnify] [margins L,T,R,B]
+//             [jitter MS] [times FILE]
 //     STREAM is H.264 with start codes. Its access units come R times a second
 //     from a thread of their own, as from a network, over and over. The check
 //     says how many reached the display, how long each took from its arrival to
@@ -14,9 +14,11 @@
 //     takes the display hardware's way into memory, for a board without a
 //     display, `size` is a mode as the user picks it, and `draw` moves a
 //     square of N pixels over the picture from another thread. With N of 0
-//     that thread draws the whole display anew each time. `jitter` lets each
-//     unit come up to MS milliseconds late, and `times` writes the way of each
-//     picture into FILE (TimesFile).
+//     that thread draws the whole display anew each time. `magnify` goes
+//     through what PadForge's Magnifier can show, in 14 seconds, and a line
+//     "was refused" says that the hardware did not take one of them. `jitter`
+//     lets each unit come up to MS milliseconds late, and `times` writes the
+//     way of each picture into FILE (TimesFile).
 //   CoreCheck --show LIBS watch [SECONDS]
 //     What the box sees at its sockets as displays come and go.
 //   CoreCheck --show LIBS sound STREAM [on SOCKET] [seconds S]
@@ -28,6 +30,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using BoxModel;
+using PadForge.Services;
 
 static partial class ScreenCheck
 {
@@ -198,11 +201,12 @@ static partial class ScreenCheck
         double rate = 60, seconds = 10, jitter = 0;
         int square = -1;
         string times = null;
-        bool memory = false;
+        bool memory = false, magnify = false;
         var wish = new ScreenWish();
         for (int i = 4; i < args.Length; i++)
         {
             if (args[i] == "memory") memory = true;
+            else if (args[i] == "magnify") magnify = true;
             else if (args[i] == "on") wish = wish with { Socket = args[++i] };
             else if (args[i] == "rate") rate = double.Parse(args[++i], CultureInfo.InvariantCulture);
             else if (args[i] == "seconds") seconds = double.Parse(args[++i], CultureInfo.InvariantCulture);
@@ -261,19 +265,24 @@ static partial class ScreenCheck
         bool stop = false;
         int drawn = 0, refused = 0;
         long drawing = 0;
-        var painter = new Thread(() => Paint(screen, display, square, ref stop, ref drawn, ref refused, ref drawing));
+        bool draws = square >= 0 || magnify;
+        var painter = new Thread(() =>
+        {
+            if (magnify) Magnify(screen, display, ref stop, ref drawn, ref refused, ref drawing);
+            else Paint(screen, display, square, ref stop, ref drawn, ref refused, ref drawing);
+        });
         var busy = Process.GetCurrentProcess().TotalProcessorTime;
         int collections = GC.CollectionCount(0);
         long start = BoxScreen.Micros();
         screen.Show(stream);
-        if (square >= 0) painter.Start();
+        if (draws) painter.Start();
         stream.Give(screen, rate, seconds, jitter);
         Thread.Sleep(100);
         double span = (BoxScreen.Micros() - start) / 1e6;
         double used = (Process.GetCurrentProcess().TotalProcessorTime - busy).TotalSeconds / span * 100;
         collections = GC.CollectionCount(0) - collections;
         Volatile.Write(ref stop, true);
-        if (square >= 0) painter.Join();
+        if (draws) painter.Join();
         var numbers = screen.Numbers();
         long before = BoxScreen.Micros();
         screen.Show(null);
@@ -288,8 +297,39 @@ static partial class ScreenCheck
             Console.WriteLine(FormattableString.Invariant($"  between new pictures: median {gaps[gaps.Count / 2]}, p99 {gaps[gaps.Count * 99 / 100]}, max {gaps[^1]} us"));
         }
         Console.WriteLine(FormattableString.Invariant($"  processor {used:0.0}% of one core, {collections} collections, last numbers {numbers}"));
-        if (square >= 0) Console.WriteLine(FormattableString.Invariant($"  drawn {drawn} times in {(drawn > 0 ? drawing / drawn : 0)} us each, {refused} refused"));
+        if (draws) Console.WriteLine(FormattableString.Invariant($"  drawn {drawn} times in {(drawn > 0 ? drawing / drawn : 0)} us each, {refused} refused"));
         return took.Count > 0 ? 0 : 1;
+    }
+
+    /// <summary>PadForge's Magnifier over the picture, drawn as StreamClient
+    /// draws it: lenses of all sizes, round and square, all of the picture
+    /// larger, and the spotlight, four of them a second.</summary>
+    static void Magnify(BoxScreen screen, ScreenDisplay on, ref bool stop, ref int drawn, ref int refused, ref long drawing)
+    {
+        var looks = new List<MagnifierData>();
+        foreach (double zoom in new[] { 2, 1.25, 4, 16 })
+        {
+            foreach (double size in new[] { 400, 2000, 80, 1080, 200, 640 })
+                foreach (var shape in new[] { LensShape.Circle, LensShape.Rectangle })
+                    looks.Add(new MagnifierData { Zoom = zoom, LensShape = shape, LensWidth = size, LensHeight = size });
+            looks.Add(new MagnifierData { Mode = MagnifierMode.FullScreen, Zoom = zoom });
+        }
+        looks.Add(new MagnifierData { Mode = MagnifierMode.Spotlight });
+        var service = new MagnifierService(null);
+        using (var layer = new MagnifierLayer(() => { }))
+        using (var stack = new ScreenStack(on.CanvasWidth, on.CanvasHeight, [layer]))
+            for (int n = 0; !Volatile.Read(ref stop); n++)
+            {
+                service.Show(looks[n % looks.Count]);
+                long t = BoxScreen.Micros();
+                var (changed, shown) = stack.Paint(null, screen.Picture, n);
+                if (screen.Draw(on, stack.Pixels, stack.Stride, changed, shown, stack.Zoom)) drawn++;
+                else refused++;
+                drawing += BoxScreen.Micros() - t;
+                Thread.Sleep(250);
+            }
+        service.Close();
+        screen.Draw(on, 0, 0, default, default);
     }
 
     /// <summary>Moves a square over the picture, or draws all of it
