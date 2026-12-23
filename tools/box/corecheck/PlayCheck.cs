@@ -147,6 +147,7 @@ static class PlayCheck
         }
         (s_box, s_pc, s_pcId) = (Make(box, pc), Make(pc, box), pc.FingerprintHex);
         s_pc.TalkOpened = talk => s_opened.Add(new Pc(talk));
+        s_box.TalkOpened = PadForge.Services.InputService.HasNoScreen;
         using (s_box)
         using (s_pc)
         {
@@ -161,6 +162,11 @@ static class PlayCheck
             await HowItEnds();
             Choices();
             await silent;
+            // The other way round.
+            var asks = new Pc(s_pc.OpenTalk(box.FingerprintHex));
+            asks.Talk.Say("""{"type":"ask","name":"PC"}""");
+            Is("a PC that asks to see the box hears that there is no screen", asks.Next(), """{"type":"ended","why":"noScreen","seconds":0}""");
+            Is("and its talk ends", await asks.End(), "Lost");
             // The link goes last, with a talk on it.
             var (page, _) = await Ask();
             s_box.RevokePeer(s_pcId);

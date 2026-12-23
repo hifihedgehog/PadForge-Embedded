@@ -1,11 +1,14 @@
 // What Remote Play on the box takes from PadForge's input service, for a
 // browser (BoxPlay.cs) and for the box's own screen (screen/StreamHost.cs):
 // the running Remote Link, its own way of taking a browser's pad for a device,
-// and whether somebody reads its motion server.
+// and whether somebody reads its motion server. And what a PC hears that asks
+// to watch the box.
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using PadForge.Engine.RemoteLink;
+using PadForge.Engine.RemotePlay.Link;
+using PadForge.Services.RemotePlay;
 
 namespace PadForge.Services
 {
@@ -13,6 +16,20 @@ namespace PadForge.Services
     {
         /// <summary>Remote Link while it runs, or null.</summary>
         internal LinkServer LinkForPlay => _linkServer;
+
+        /// <summary>PadForge calls this for a Remote Link that is about to
+        /// start (InputService.RemotePlay.cs).</summary>
+        private static void HearLinkedPcs(LinkServer server, PeerTrustStore trust) => server.TalkOpened = HasNoScreen;
+
+        /// <summary>A linked PC that asks to watch the box hears what a PC
+        /// without a display answers.</summary>
+        internal static void HasNoScreen(LinkTalk talk)
+        {
+            var sessions = RemotePlaySessions.Shared;
+            string none = new RemotePlayTalk(sessions, new RemotePlayHost(sessions))
+                .Words(new RemotePlayNews(null, RemotePlayEnd.NoScreen, default)).ToJsonString();
+            talk.MessageArrived = _ => talk.End(none);
+        }
 
         /// <summary>The PCs that are paired with this box, connected or not, or
         /// null before the settings are read.</summary>

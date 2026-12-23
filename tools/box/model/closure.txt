@@ -233,6 +233,7 @@ PadForge.App/Services/ForegroundMonitorService.cs
 PadForge.App/Services/GyroCalibratorService.cs
 PadForge.App/Services/LayerFlyoutDirector.cs
 PadForge.App/Services/RtssOverlay.cs
+PadForge.App/Services/PageSocket.cs
 PadForge.App/Services/WebControllerServer.cs
 PadForge.App/Services/RemotePlay/RemotePlayWeb.cs
 PadForge.App/Services/RemotePlay/RemotePlaySessions.cs
