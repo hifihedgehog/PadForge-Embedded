@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge pievienojas t\u012bklam {0}. Pievienojiet \u0161o t\u0101lruni t\u012bklam {0} un p\u0113c tam atveriet \u0161o adresi.",
   "Box_SetUp_ComesBack_Format": "Ja PadForge nevar\u0113s pievienoties t\u012bklam {0}, atgriez\u012bsies pa\u0161reiz\u0113jais \u0161\u012b t\u0101lru\u0146a t\u012bkls, un \u0161aj\u0101 lap\u0101 b\u016bs nor\u0101d\u012bts iemesls.",
   "Box_SetUp_NoCode": "Piek\u013cuves kods \u0161eit nepar\u0101d\u012bsies, kam\u0113r neizsl\u0113gsiet un atkal neiesl\u0113gsiet ier\u012bci, kur\u0101 darbojas PadForge, un v\u0113lreiz neatv\u0113rsiet \u0161o lapu.",
+  "Box_SetUp_CodeAfter_Format": "Kad PadForge b\u016bs pievienojies t\u012bklam, taj\u0101 pa\u0161\u0101 t\u012bkl\u0101 atveriet {0}. Tur eso\u0161\u0101 lapa r\u0101da piek\u013cuves kodu.",
   "Box_FirstVisit_Lead": "PadForge lapa atveras tikai ar \u0161o kodu, un t\u0101l\u0101k nor\u0101d\u012btaj\u0101 adres\u0113 tas ir iek\u013cauts.",
   "Box_FirstVisit_Open": "Atv\u0113rt lapu",
   "Box_FirstVisit_Keep": "Kods \u0161eit ir redzams, l\u012bdz PadForge lapa pirmo reizi tiek atv\u0113rta ar \u0161o kodu. Saglab\u0101jiet adresi, lai atv\u0113rtu lapu cit\u0101 ier\u012bc\u0113.",

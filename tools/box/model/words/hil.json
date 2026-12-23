@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "Nagakonekta ang PadForge sa {0}. Ikonekta ini nga telepono sa {0}, dayon buksi ini nga address.",
   "Box_SetUp_ComesBack_Format": "Kon indi makakonekta ang PadForge sa {0}, magabalik ini nga network, kag ipakita sang sini nga pahina ang kabangdanan.",
   "Box_SetUp_NoCode": "Indi makita diri ang code sang access tubtob nga i-off mo kag i-on liwat ang device nga nagadalagan sang PadForge, kag buksan liwat ini nga pahina.",
+  "Box_SetUp_CodeAfter_Format": "Kon makakonekta na ang PadForge, buksi ang {0} sa sina nga network. Ang pahina didto nagapakita sang code sang access.",
   "Box_FirstVisit_Lead": "Mabuksan lang ang pahina sang PadForge gamit ini nga code, kag upod ini sa address sa idalom.",
   "Box_FirstVisit_Open": "Buksi ang pahina",
   "Box_FirstVisit_Keep": "Makita diri ang code tubtob sa una nga pagbukas sini sang pahina sang PadForge. Tipigi ang address para mabuksan ang pahina sa iban nga device.",

@@ -115,6 +115,7 @@
   "Box_SetUp_Joining_Format": "PadForge i stap konek long {0}. Putum fon ia long {0}, afta openem adres ia.",
   "Box_SetUp_ComesBack_Format": "Sapos PadForge i no save konek long {0}, netwok ia bambae i kambak, mo pej ia bambae i talem from wanem.",
   "Box_SetUp_NoCode": "Kod blong go insaed bambae i no soem long ples ia kasem taem we yu tanem divaes we PadForge i ron long hem i of mo i on bakegen, mo openem pej ia bakegen.",
+  "Box_SetUp_CodeAfter_Format": "Taem PadForge i konek finis long netwok, openem {0} long sem netwok. Pej long adres ia i soem kod blong go insaed.",
   "Box_FirstVisit_Lead": "Pej blong PadForge i open nomo wetem kod ia, mo adres aninit i gat kod ia insaed.",
   "Box_FirstVisit_Open": "Openem pej",
   "Box_FirstVisit_Keep": "Kod i stap long ples ia kasem faswan taem we hem i openem pej blong PadForge. Kipim adres blong openem pej long wan narafala divaes.",

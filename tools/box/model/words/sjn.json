@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge ianna na {0}. Ianno i garf palan hen na {0}, a ab sen edro i sad hen.",
   "Box_SetUp_ComesBack_Format": "Ce PadForge \u00fa-pol ianna na {0}, i raew hen dandol, a i balt hen ped i gaeth.",
   "Box_SetUp_NoCode": "I t\u00eaw minnad \u00fa-dana s\u00ed nan lortho a echuido nui i garf i PadForge cuia bo hon, a edro i balt hen nui.",
+  "Box_SetUp_CodeAfter_Format": "Ab PadForge ianna, edro {0} bo i raew ennas. I balt ennas tana i t\u00eaw minnad.",
   "Box_FirstVisit_Lead": "I balt PadForge edra ero adh i t\u00eaw hen, a i sad nu gar hon.",
   "Box_FirstVisit_Open": "Edro palt",
   "Box_FirstVisit_Keep": "I t\u00eaw tana s\u00ed naden edra i balt PadForge i l\u00fb minui. Hebo i sad an edra i balt bo carf egel.",

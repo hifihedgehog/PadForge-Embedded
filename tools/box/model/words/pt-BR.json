@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "O PadForge est\u00e1 se conectando a {0}. Conecte este celular a {0} e depois abra este endere\u00e7o.",
   "Box_SetUp_ComesBack_Format": "Se o PadForge n\u00e3o conseguir se conectar a {0}, a rede atual volta a aparecer e esta p\u00e1gina explica o motivo.",
   "Box_SetUp_NoCode": "O c\u00f3digo de acesso s\u00f3 aparecer\u00e1 aqui depois que voc\u00ea desligar e ligar de novo o dispositivo em que o PadForge roda e abrir esta p\u00e1gina outra vez.",
+  "Box_SetUp_CodeAfter_Format": "Depois que o PadForge se conectar, abra {0} nessa rede. Essa p\u00e1gina mostra o c\u00f3digo de acesso.",
   "Box_FirstVisit_Lead": "A p\u00e1gina do PadForge s\u00f3 abre com este c\u00f3digo, e o endere\u00e7o abaixo o inclui.",
   "Box_FirstVisit_Open": "Abrir P\u00e1gina",
   "Box_FirstVisit_Keep": "O c\u00f3digo aparece aqui at\u00e9 ser usado pela primeira vez para abrir a p\u00e1gina do PadForge. Guarde o endere\u00e7o para abrir a p\u00e1gina em outro dispositivo.",

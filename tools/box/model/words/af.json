@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge koppel tans aan {0}. Koppel hierdie foon aan {0} en maak dan hierdie adres oop.",
   "Box_SetUp_ComesBack_Format": "As PadForge nie aan {0} kan koppel nie, kom die huidige netwerk terug, en hierdie bladsy s\u00ea hoekom.",
   "Box_SetUp_NoCode": "Die toegangskode sal eers hier wys nadat jy die toestel waarop PadForge loop, af en weer aan geskakel en hierdie bladsy weer oopgemaak het.",
+  "Box_SetUp_CodeAfter_Format": "Nadat PadForge gekoppel het, maak {0} op daardie netwerk oop. Die bladsy daar wys die toegangskode.",
   "Box_FirstVisit_Lead": "PadForge se bladsy maak net met hierdie kode oop, en die adres hieronder sluit dit in.",
   "Box_FirstVisit_Open": "Maak bladsy oop",
   "Box_FirstVisit_Keep": "Die kode word hier gewys totdat PadForge se bladsy die eerste keer daarmee oopgemaak is. Bewaar die adres om die bladsy op 'n ander toestel oop te maak.",

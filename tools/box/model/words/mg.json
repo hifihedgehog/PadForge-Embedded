@@ -109,6 +109,7 @@
   "Box_SetUp_Joining_Format": "Eo am-pifandraisana amin'ny {0} ny PadForge. Ampifandraiso amin'ny {0} ity finday ity, avy eo sokafy ity adiresy ity.",
   "Box_SetUp_ComesBack_Format": "Raha tsy afaka mifandray amin'ny {0} ny PadForge, dia hiverina ity tambajotra ity, ary holazain'ity pejy ity ny antony.",
   "Box_SetUp_NoCode": "Tsy hiseho eto ny kaody fidirana raha tsy vonoinao ary ampandehaninao indray ny fitaovana andehanan'ny PadForge, ary sokafanao indray ity pejy ity.",
+  "Box_SetUp_CodeAfter_Format": "Rehefa mifandray ny PadForge, sokafy ao amin'io tambajotra io ny {0}. Ny pejy ao dia mampiseho ny kaody fidirana.",
   "Box_FirstVisit_Lead": "Ity kaody ity ihany no manokatra ny pejin'ny PadForge, ary ao anatin'ny adiresy etsy ambany izy.",
   "Box_FirstVisit_Open": "Sokafy ny pejy",
   "Box_FirstVisit_Keep": "Miseho eto ny kaody mandra-panokafany voalohany ny pejin'ny PadForge. Tehirizo ny adiresy hanokafana ilay pejy amin'ny fitaovana hafa.",

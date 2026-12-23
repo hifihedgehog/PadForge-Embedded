@@ -107,6 +107,7 @@
   "Box_SetUp_Joining_Format": "Agkonkonekta ti PadForge iti {0}. Ikonekta daytoy a telepono iti {0}, sa lukatan daytoy nga address.",
   "Box_SetUp_ComesBack_Format": "No saan a makakonekta ti PadForge iti {0}, agsubli daytoy a network, ken ipakita daytoy a panid no apay.",
   "Box_SetUp_NoCode": "Saan nga agparang ditoy ti kodigo ti access agingga nga iddepem ken isindim manen ti device nga agpaandar iti PadForge, sa lukatam manen daytoy a panid.",
+  "Box_SetUp_CodeAfter_Format": "Kalpasan a makakonekta ti PadForge, lukatan ti {0} iti dayta a network. Ipakita ti panid sadiay ti kodigo ti access.",
   "Box_FirstVisit_Lead": "Malukatan laeng ti panid ti PadForge babaen daytoy a kodigo, ken adda daytoy iti address iti baba.",
   "Box_FirstVisit_Open": "Lukatan ti panid",
   "Box_FirstVisit_Keep": "Agparang ditoy ti kodigo agingga iti umuna a panangluktanna iti panid ti PadForge. Idulin ti address tapno malukatan ti panid iti sabali a device.",

@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge {0} sarera konektatzen ari da. Konektatu telefono hau {0} sarera, eta gero ireki helbide hau.",
   "Box_SetUp_ComesBack_Format": "PadForge ezin bada {0} sarera konektatu, sare hau itzuliko da, eta orri honek zergatia esango du.",
   "Box_SetUp_NoCode": "Sarbide-kodea ez da hemen agertuko PadForge exekutatzen duen gailua itzali eta berriro piztu eta orri hau berriro ireki arte.",
+  "Box_SetUp_CodeAfter_Format": "PadForge konektatu ondoren, ireki {0} sare horretan. Hango orriak sarbide-kodea erakusten du.",
   "Box_FirstVisit_Lead": "PadForge-ren orria kode honekin bakarrik irekitzen da, eta beheko helbideak barne hartzen du.",
   "Box_FirstVisit_Open": "Ireki orria",
   "Box_FirstVisit_Keep": "Kodea hemen agertzen da, harekin PadForge-ren orria lehen aldiz ireki arte. Gorde helbidea orria beste gailu batean irekitzeko.",

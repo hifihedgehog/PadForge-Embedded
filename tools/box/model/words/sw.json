@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge inajiunga na {0}. Unganisha simu hii kwenye {0}, kisha fungua anwani hii.",
   "Box_SetUp_ComesBack_Format": "PadForge isipoweza kujiunga na {0}, mtandao huu utarudi, na ukurasa huu utasema sababu.",
   "Box_SetUp_NoCode": "Msimbo wa ufikiaji hautaonekana hapa hadi utakapozima na kuwasha tena kifaa kinachoendesha PadForge, kisha ufungue ukurasa huu tena.",
+  "Box_SetUp_CodeAfter_Format": "Baada ya PadForge kujiunga na mtandao, fungua {0} kwenye mtandao huo. Ukurasa wa hapo huonyesha msimbo wa ufikiaji.",
   "Box_FirstVisit_Lead": "Ukurasa wa PadForge hufunguka tu kwa msimbo huu, na anwani iliyo hapa chini inaujumuisha.",
   "Box_FirstVisit_Open": "Fungua Ukurasa",
   "Box_FirstVisit_Keep": "Msimbo huonekana hapa hadi utakapofungua ukurasa wa PadForge kwa mara ya kwanza. Hifadhi anwani ili kufungua ukurasa kwenye kifaa kingine.",

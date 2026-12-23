@@ -118,6 +118,7 @@
   "Box_SetUp_Joining_Format": "PadForge kobler til {0}. Koble denne telefonen til {0}, og \u00e5pne deretter denne adressen.",
   "Box_SetUp_ComesBack_Format": "Hvis PadForge ikke kan koble til {0}, kommer det n\u00e5v\u00e6rende nettverket tilbake, og denne siden viser hvorfor.",
   "Box_SetUp_NoCode": "Tilgangskoden vises ikke her f\u00f8r du har sl\u00e5tt enheten PadForge kj\u00f8rer p\u00e5, av og p\u00e5 igjen og \u00e5pnet denne siden p\u00e5 nytt.",
+  "Box_SetUp_CodeAfter_Format": "\u00c5pne {0} p\u00e5 det nettverket n\u00e5r PadForge har koblet til. Siden der viser tilgangskoden.",
   "Box_FirstVisit_Lead": "PadForge-siden \u00e5pnes bare med denne koden, og adressen nedenfor inneholder den.",
   "Box_FirstVisit_Open": "\u00c5pne siden",
   "Box_FirstVisit_Keep": "Koden vises her til PadForge-siden er \u00e5pnet med den for f\u00f8rste gang. Ta vare p\u00e5 adressen for \u00e5 kunne \u00e5pne siden p\u00e5 en annen enhet.",
