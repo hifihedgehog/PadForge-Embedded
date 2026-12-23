@@ -37,10 +37,12 @@
                 faults.push(what + ": " + name(el) + " shows " + el.clientHeight + " of " + el.scrollHeight + " pixels");
         });
         if (page.scrollWidth > page.clientWidth + 1) faults.push(what + ": the page is " + page.scrollWidth + " wide in " + page.clientWidth);
+        page.scrollTop = 0;
+        var band = page.querySelector(".section-band"), under = band ? box(band).top - box(page).top : 0;
         page.scrollTop = 1e6;
         await B.sleep(100);
-        var band = page.querySelector(".section-band");
-        if (page.scrollTop > 200 && band && Math.abs(box(band).top - box(page).top) > 1) faults.push(what + ": the sections' line left the top");
+        // A section too short to scroll the head away leaves its line under it.
+        if (band && page.scrollTop > under && Math.abs(box(band).top - box(page).top) > 1) faults.push(what + ": the sections' line left the top");
         if (typeof window.cdpShot === "function" && args.shots) {
             window.cdpShot(JSON.stringify({ name: what.toLowerCase().replace(/[^a-z0-9]+/g, "-") }));
             await B.sleep(400);
@@ -68,7 +70,8 @@
                 ["mousePressed", "mouseReleased"].forEach(function (t) {
                     window.cdpMouse(JSON.stringify({ type: t, x: hit.left + 15, y: hit.top + hit.height / 2, button: "left", buttons: t === "mousePressed" ? 1 : 0, clickCount: 1 }));
                 });
-                await B.waitFor(function () { return last.classList.contains("selected"); }, 5000, "the last row picked");
+                // The box can send the list anew meanwhile.
+                await B.waitFor(function () { return Array.from(document.querySelectorAll("#page-devices .dv-row")).pop().classList.contains("selected"); }, 5000, "the last row picked");
                 await B.sleep(700);
                 var above = box(document.getElementById("page-devices")).top - box(document.querySelector("#page-devices .dv-panelscroll")).top;
                 if (above > 20) faults.push(at + "the last device's panel starts " + Math.round(above) + " pixels over the page");
