@@ -23,6 +23,15 @@ if ! grep -q Loopback /proc/asound/cards; then
 fi
 
 feed() {
+    tries=0
+    until play; do
+        tries=$((tries + 1))
+        [ $tries -lt 10 ] || { echo "nothing can play on the loopback card"; exit 1; }
+    done
+}
+
+# Another program can hold the new card for a moment, and then aplay ends at once.
+play() {
     python3 -c '
 import array, math, sys
 n = 0
@@ -37,7 +46,9 @@ try:
 except BrokenPipeError:
     pass
 ' | aplay -q -D hw:Loopback,0,0 -f S32_LE -r 48000 -c 2 -t raw --buffer-time=400000 - &
+    player=$!
     sleep 1
+    kill -0 "$player" 2> /dev/null
 }
 
 stop() {

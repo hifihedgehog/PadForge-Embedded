@@ -6688,11 +6688,18 @@ static int32_t clamp_wheel(int32_t v)
     return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
 }
 
+/* A frame's motion or wheel turn with one event more, kept to 32 bits. */
+static int32_t add_motion(int32_t sum, int64_t more)
+{
+    int64_t s = sum + more;
+    return s > INT32_MAX ? INT32_MAX : s < INT32_MIN ? INT32_MIN : (int32_t)s;
+}
+
 static int32_t absolute_scale(int32_t v, int32_t min, int32_t max)
 {
     if (max <= min)
         return 0;
-    int64_t s = (int64_t)(v - min) * 65535 / (max - min);
+    int64_t s = ((int64_t)v - min) * 65535 / ((int64_t)max - min);
     return (int32_t)(s < 0 ? 0 : s > 65535 ? 65535 : s);
 }
 
@@ -6865,17 +6872,17 @@ static void node_event(struct node *d, const struct input_event *ev)
         if (!d->mouse)
             break;
         if (ev->code == REL_X && !d->absolute)
-            d->dx += ev->value;
+            d->dx = add_motion(d->dx, ev->value);
         else if (ev->code == REL_Y && !d->absolute)
-            d->dy += ev->value;
+            d->dy = add_motion(d->dy, ev->value);
         else if (ev->code == REL_WHEEL && !d->high_res_wheel)
-            d->wheel += ev->value * 120;
+            d->wheel = add_motion(d->wheel, (int64_t)ev->value * 120);
         else if (ev->code == REL_WHEEL_HI_RES)
-            d->wheel += ev->value;
+            d->wheel = add_motion(d->wheel, ev->value);
         else if (ev->code == REL_HWHEEL && !d->high_res_hwheel)
-            d->hwheel += ev->value * 120;
+            d->hwheel = add_motion(d->hwheel, (int64_t)ev->value * 120);
         else if (ev->code == REL_HWHEEL_HI_RES)
-            d->hwheel += ev->value;
+            d->hwheel = add_motion(d->hwheel, ev->value);
         break;
     case EV_ABS:
         if (!d->mouse || !d->absolute)
@@ -7062,6 +7069,7 @@ static void device_strings(const char *node, const struct input_id *id, const ch
 /* UTF-8 to UTF-16, with a bad byte as U+FFFD. */
 static WCHAR *widen(const char *s)
 {
+    static const uint32_t least[4] = { 0, 0x80, 0x800, 0x10000 };
     size_t n = strlen(s);
     WCHAR *w = malloc((2 * n + 1) * sizeof *w), *o = w;
     if (!w)
@@ -7083,7 +7091,7 @@ static WCHAR *widen(const char *s)
             }
             c = c << 6 | (*p++ & 0x3F);
         }
-        if (!ok || c > 0x10FFFF) {
+        if (!ok || c < least[more] || c >> 11 == 0x1B || c > 0x10FFFF) {
             *o++ = 0xFFFD;
         } else if (c >= 0x10000) {
             c -= 0x10000;
@@ -8434,9 +8442,11 @@ static struct pad *pad_of(int fd, const char *name)
    otherwise. */
 static int pad_press(const struct pad *p, int fingers, int first, int second)
 {
-    double x = (p->touch[first].x - p->min_x) / p->units_x, y = (p->touch[first].y - p->min_y) / p->units_y;
+    double x = ((double)p->touch[first].x - p->min_x) / p->units_x;
+    double y = ((double)p->touch[first].y - p->min_y) / p->units_y;
     if (fingers == 2) {
-        double x2 = (p->touch[second].x - p->min_x) / p->units_x, y2 = (p->touch[second].y - p->min_y) / p->units_y;
+        double x2 = ((double)p->touch[second].x - p->min_x) / p->units_x;
+        double y2 = ((double)p->touch[second].y - p->min_y) / p->units_y;
         double across = x > x2 ? x - x2 : x2 - x, along = y > y2 ? y - y2 : y2 - y, bottom = p->height - 20;
         if (across <= 40 && along <= 30 && (along <= 20 || p->height < 50 || (y > bottom) == (y2 > bottom)))
             return PAD_RIGHT;
@@ -8476,6 +8486,14 @@ static int pad_buttons(const struct pad *p, int64_t now)
     return buttons;
 }
 
+/* Takes the whole counts out of a motion. */
+static int32_t whole_counts(double *rest)
+{
+    int64_t whole = (int64_t)rest[0];
+    rest[0] -= (double)whole;
+    return add_motion(0, whole);
+}
+
 /* Sends the motion's whole counts and the buttons that changed as a mouse's
    frame, whose record has no device since the node has no mouse handle.
    Caller holds ui, which a hook's call drops. */
@@ -8484,10 +8502,8 @@ static void pad_send(struct node *d, int buttons)
     struct pad *p = d->pad;
     int changed = buttons ^ p->sent;
     p->sent = buttons;
-    d->dx = (int32_t)p->rest_x;
-    d->dy = (int32_t)p->rest_y;
-    p->rest_x -= d->dx;
-    p->rest_y -= d->dy;
+    d->dx = whole_counts(&p->rest_x);
+    d->dy = whole_counts(&p->rest_y);
     /* PAD_LEFT, PAD_RIGHT and PAD_MIDDLE are the first three of
        mouse_buttons, a bit each. */
     for (size_t i = 0; i < 3; i++)
@@ -8519,12 +8535,12 @@ static void pad_frame(struct node *d, int64_t now)
     }
     for (int i = 0; i < PAD_SLOTS; i++) {
         if (p->touch[i].id >= 0 && p->touch[i].id == p->touch[i].last_id) {
-            double x = (p->touch[i].x - p->touch[i].start_x) / p->units_x;
-            double y = (p->touch[i].y - p->touch[i].start_y) / p->units_y;
+            double x = ((double)p->touch[i].x - p->touch[i].start_x) / p->units_x;
+            double y = ((double)p->touch[i].y - p->touch[i].start_y) / p->units_y;
             if (x * x + y * y >= PAD_TAP_MM * PAD_TAP_MM)
                 p->moved = 1;
-            dx += p->touch[i].x - p->touch[i].last_x;
-            dy += p->touch[i].y - p->touch[i].last_y;
+            dx += (double)p->touch[i].x - p->touch[i].last_x;
+            dy += (double)p->touch[i].y - p->touch[i].last_y;
         } else {
             p->touch[i].start_x = p->touch[i].x;
             p->touch[i].start_y = p->touch[i].y;

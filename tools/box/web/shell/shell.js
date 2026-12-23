@@ -334,6 +334,7 @@
             navigator.clipboard.writeText(text).then(null, function () { copyByCommand(text); });
         else copyByCommand(text);
     }
+    Shell.putOnClipboard = putOnClipboard;
 
     // An address PadForge opened in the PC's browser inside this page's
     // call, sent to this page alone as { op: "open", url } ahead of the

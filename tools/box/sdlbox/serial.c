@@ -202,6 +202,7 @@ static struct port *ports; /* under SDL's joystick lock */
 static pthread_mutex_t hint_lock = PTHREAD_MUTEX_INITIALIZER;
 static char *hint_text;
 static int hint_changed, rescan, work; /* work: a look has something to do */
+/* Written by whichever thread sets the hint, so both sides use atomics */
 static bool find_auto = true, acio = true;
 static const SDL_SerialModule *bio2_module = &SDL_SerialBIO2Module;
 static int watch = -1;
@@ -863,10 +864,11 @@ static void log_entry(void *userdata, const char *entry, size_t length, const ch
 /* 1248-1257: what a port runs, or NULL for nothing. */
 static const SDL_SerialModule *resolve(const SDL_SerialModule *module)
 {
-    for (size_t i = 0; module && !acio && i < COUNT(acio_modules); i++)
+    bool off = !__atomic_load_n(&acio, __ATOMIC_RELAXED);
+    for (size_t i = 0; module && off && i < COUNT(acio_modules); i++)
         if (acio_modules[i] == module)
             return NULL;
-    return module == &SDL_SerialBIO2Module ? bio2_module : module;
+    return module == &SDL_SerialBIO2Module ? __atomic_load_n(&bio2_module, __ATOMIC_RELAXED) : module;
 }
 
 /* 1282-1344 */
@@ -931,7 +933,7 @@ static void scan_auto(void)
         return;
     for (struct port *port = ports; port; port = port->next)
         port->auto_seen = false;
-    uint32_t count = find_auto ? shim.list(list, LISTED) : 0;
+    uint32_t count = __atomic_load_n(&find_auto, __ATOMIC_RELAXED) ? shim.list(list, LISTED) : 0;
     for (uint32_t i = 0; i < count; i++) {
         const SDL_SerialAutoRule *rule = SDL_Serial_MatchAuto(auto_rules, (int)COUNT(auto_rules), list[i].instance);
         const SDL_SerialModule *module = NULL;
@@ -983,13 +985,15 @@ static void other_hint(void *userdata, const char *name, const char *old_value, 
     (void)userdata;
     (void)old_value;
     if (!strcmp(name, SDL_HINT_JOYSTICK_SERIAL_AUTO))
-        find_auto = on(value);
+        __atomic_store_n(&find_auto, on(value), __ATOMIC_RELAXED);
     else if (!strcmp(name, SDL_HINT_JOYSTICK_KONAMI_ACIO))
-        acio = on(value);
-    else
-        bio2_module = value && !strcasecmp(value, "iidx") ? &SDL_SerialBIO2IIDXModule
-            : value && !strcasecmp(value, "sdvx")         ? &SDL_SerialBIO2SDVXModule
-                                                          : &SDL_SerialBIO2Module;
+        __atomic_store_n(&acio, on(value), __ATOMIC_RELAXED);
+    else {
+        const SDL_SerialModule *module = value && !strcasecmp(value, "iidx") ? &SDL_SerialBIO2IIDXModule
+            : value && !strcasecmp(value, "sdvx")                            ? &SDL_SerialBIO2SDVXModule
+                                                                             : &SDL_SerialBIO2Module;
+        __atomic_store_n(&bio2_module, module, __ATOMIC_RELAXED);
+    }
     set_flag(&hint_changed);
     set_flag(&rescan);
 }

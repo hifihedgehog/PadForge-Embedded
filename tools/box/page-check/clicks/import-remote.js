@@ -7,8 +7,8 @@
 // nothing is imported. The file is PadForge's own test file for the flag
 // (RewasdImportTests.cs 29-30, 2113-2116 and 2124) with the flag alone.
 //
-// The note must carry the box's words (model/PlatformWords.cs on
-// the box), and no reason may call the box this PC, another PC or the
+// The note must carry the box's words (model/PlatformWords.cs), and no
+// reason may call the box this PC, another PC or the
 // other PC. The notes quote the reasons, PadForge's words.
 (async function () {
     "use strict";
@@ -20,7 +20,7 @@
         + '[{"id":1,"name":"gamepad","convertToVirtual":true},{"id":11,"name":"keyboard"},{"id":23,"name":"mouse"}]'
         + ',"virtual":{"gamepads":[{"id":1,"type":"ds4","external":true}]}},"shifts":[],"masks":[],"mappings":[]}';
     var BOX = "reWASD sent this controller to another device through an adapter. PadForge plays it on this device, "
-        + "and Remote Link sends it to a PC running PadForge.";
+        + "and Remote Link sends it to another device running PadForge.";
     var R = String.fromCharCode(0x2019), NAMED = /\b(this|another|other)\s+PC\b/i;
     var opened = false;
 

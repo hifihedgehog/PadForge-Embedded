@@ -59,6 +59,7 @@ static class CaptureCheck
         readonly string _what;
         double _x1, _x2;
         long _last = -1, _run;
+        bool _tone;
 
         internal Ear(string what, int bufferMs, WaveFormat format = null)
             : this(what, BoxModel.BoxCapture.Of(s_microphone, bufferMs), format) { }
@@ -89,6 +90,7 @@ static class CaptureCheck
             Off = 0;
             _last = -1;
             _x1 = _x2 = 0;
+            _tone = false;
         }
 
         void Hear(WaveInEventArgs e)
@@ -110,6 +112,7 @@ static class CaptureCheck
                     double x = BitConverter.ToSingle(e.Buffer, at + bytes);
                     if (Frames > 200) Off = Math.Max(Off, Math.Abs(x + _x2 - 2 * Math.Cos(2 * Math.PI * 997 / f.SampleRate) * _x1));
                     (_x2, _x1) = (_x1, x);
+                    if (x != 0) _tone = true;
                     continue;
                 }
                 long count = Whole(at);
@@ -136,10 +139,13 @@ static class CaptureCheck
             InCall?.Invoke(this);
         }
 
-        internal bool Whole => Breaks == 0 && Silent == 0 && Off < 0.001;
+        /// <summary>True for a capture that has read frames and heard nothing in them.</summary>
+        bool Mute => Frames > 0 && !_tone && _last < 0;
+
+        internal bool Whole => !Mute && Breaks == 0 && Silent == 0 && Off < 0.001;
 
         public override string ToString() => _what + " " + Frames + " frames in " + Calls + " calls, " + Breaks + " breaks, "
-            + Silent + " silent" + (Capture.WaveFormat.SampleRate != 48000 ? ", off the tone by " + Off.ToString("F6") : "");
+            + Silent + " silent" + (Capture.WaveFormat.SampleRate != 48000 ? ", off the tone by " + Off.ToString("F6") : "") + (Mute ? ", no sound at all" : "");
 
         public void Dispose() => Capture.Dispose();
     }

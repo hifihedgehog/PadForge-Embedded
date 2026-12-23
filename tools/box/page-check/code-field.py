@@ -1,0 +1,93 @@
+"""Checks the page that asks for the access code, in a headless Edge with no
+cookie. It has a field for the code and a button and needs no script. A wrong
+code brings it back. The right code, typed with a space before it, opens
+PadForge's page, which takes the code off the address, and the next visit to
+the plain address needs no code.
+
+Usage: python -I -B code-field.py URL < CODEFILE
+URL is the page's plain address, such as http://ADDRESS:8088/. The code comes
+on standard input, so no command line holds it. The script prints yes or no
+for each part and never the code. The browser's folder, which holds the
+page's cookie, is a temporary one that goes at the end. The box counts the
+wrong code as a try, one of the 20 it takes in a minute.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+SEEN = """(function () {
+  var f = document.querySelector("form"), i = f && f.elements.code, b = f && f.querySelector("button");
+  function room(e) { var r = e && e.getBoundingClientRect(); return !!r && r.width > 40 && r.height >= 24 && r.right <= innerWidth; }
+  return JSON.stringify({ title: document.title, label: f ? document.querySelector("label[for=code]").textContent : "",
+    button: b ? b.textContent : "", shown: room(i) && room(b), empty: !!i && i.value === "", scripts: document.scripts.length,
+    app: document.title === "PadForge" && !!window.BoxShell, code: /code=/.test(location.href) });
+})()"""
+TYPE = """(function () {
+  var i = document.querySelector("form").elements.code;
+  i.focus();
+  document.execCommand("insertText", false, %s);
+  return i.value.length;
+})()"""
+
+
+def main():
+    if len(sys.argv) != 2 or not re.fullmatch(r"http://[^/]+/", sys.argv[1]):
+        sys.exit(__doc__)
+    code = sys.stdin.read().strip()
+    if not re.fullmatch(r"[0-9]{6}", code):
+        sys.exit("no code of six digits on standard input")
+    wrong = "%06d" % ((int(code) + 1) % 1000000)
+    press = 'eval:document.querySelector("form button").click()'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        def script(name, text):
+            path = os.path.join(folder, name)
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+            return "evalfile:" + path
+        seen = script("seen.js", SEEN)
+        run = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join(HERE, "cdp.py"), sys.argv[1], os.path.join(folder, "page"),
+             "wait:2", seen,
+             script("wrong.js", TYPE % json.dumps(wrong)), press, "wait:2", seen,
+             script("right.js", TYPE % json.dumps(" " + code)), press, "wait:6", seen,
+             'eval:location.href = "/"; 1', "wait:6", seen],
+            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    found = []
+    for line in run.stdout.splitlines():
+        if not line.startswith("eval: "):
+            continue
+        value = line[6:]
+        for _ in range(2):  # an eval's string is printed as JSON, and it holds JSON
+            try:
+                value = json.loads(value)
+            except (TypeError, ValueError):
+                break
+        if isinstance(value, dict):
+            found.append(value)
+    if len(found) != 4:
+        print(run.stdout.replace(code, "CODE").replace(wrong, "WRONG")[-1500:])
+        print(run.stderr.replace(code, "CODE").replace(wrong, "WRONG")[-1500:])
+        sys.exit("the browser gave %d of 4 readings" % len(found))
+    first, after_wrong, opened, plain = found
+    parts = [
+        ("the page has the field, its label %s and the button %s" % (json.dumps(first["label"]), json.dumps(first["button"])),
+         first["shown"] and bool(first["label"]) and bool(first["button"]) and first["empty"] and not first["app"]),
+        ("the page has no script", first["scripts"] == 0),
+        ("a wrong code brings the page back with an empty field",
+         after_wrong["shown"] and after_wrong["empty"] and not after_wrong["app"]),
+        ("the right code, typed with a space before it, opens PadForge's page", opened["app"]),
+        ("the address holds no code then", opened["app"] and not opened["code"]),
+        ("the plain address opens the page without a code from then on", plain["app"] and not plain["code"]),
+    ]
+    for what, ok in parts:
+        print("%s: %s" % (what, "yes" if ok else "no"))
+    sys.exit(0 if all(ok for _, ok in parts) else 1)
+
+
+if __name__ == "__main__":
+    main()

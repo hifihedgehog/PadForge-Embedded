@@ -147,7 +147,7 @@
   "Box_KeysHeld_NoRoom": "Os controles virtuais n\u00e3o deixam espa\u00e7o para teclas, texto e entrada do mouse. Escolha outra predefini\u00e7\u00e3o ou desligue um controle virtual para envi\u00e1-los.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Somente a interface de gamepad",
-  "Box_Layout_Four": "Quatro interfaces, como um controle vendido em lojas",
+  "Box_Layout_Four": "Quatro interfaces, como um controle de loja",
   "Devices_GunCalibrateTooltip": "Deixa esta tela branca e mostra quatro alvos, um de cada vez. Aponte a pistola para cada alvo na tela CRT dela e puxe o gatilho. A pistola precisa estar conectada a este dispositivo.",
   "Devices_WiiAimCalibrated": "Calibrado para uma tela.",
   "Devices_WiiCalibrateTooltip": "Mostra quatro alvos nesta tela, um de cada vez. De onde voc\u00ea joga, aponte o controle Wii para cada alvo e aperte B. O controle precisa estar conectado a este dispositivo.",

@@ -146,7 +146,7 @@
   "Box_KeysHeld_NoRoom": "Mayong winawalat na lugar an mga virtual controller para sa mga key, teksto, asin input nin mouse. Pumili nin ibang preset o i-off an sarong virtual controller tanganing maipadara an mga ini.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Gamepad interface sana",
-  "Box_Layout_Four": "Apat na interface, siring sa controller na nababakal sa tindahan",
+  "Box_Layout_Four": "Apat na interface, siring sa gamepad sa tindahan",
   "Devices_GunCalibrateTooltip": "Pinapaputi an screen na ini asin ipinapahiling an apat na target, saro kada beses. Itutok an baril sa lambang target sa CRT kaini asin kalabiton an gatilyo. Kaipuhan na nakakonektar an baril sa device na ini.",
   "Devices_WiiAimCalibrated": "Na-calibrate sa sarong screen.",
   "Devices_WiiCalibrateTooltip": "Ipinapahiling an apat na target sa screen na ini, saro kada beses. Hale sa lugar na pinagkakawatan mo, itutok an Wii Remote sa lambang target asin pindoton an B. Kaipuhan na nakakonektar an remote sa device na ini.",
