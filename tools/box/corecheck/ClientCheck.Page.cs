@@ -45,7 +45,7 @@ static partial class ClientCheck
             Is("the engine is stopped", Says(page), "EngineStopped: The engine is stopped, so no PC can be reached. Start it on the Home page.");
             box.Engine = true;
             page.Look();
-            Is("it is on and does not run", Says(page), "LinkDown: Remote Link is on but does not run. Its page says why.");
+            Is("it is on and does not run", Says(page), "LinkDown: Remote Link is turned on, but it is not running. The Remote Link page says why.");
             box.Own = end;
             page.Look();
             Is("no PC is paired", Says(page), "NoPcs: No PC is paired yet.");
