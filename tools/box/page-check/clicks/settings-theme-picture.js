@@ -443,9 +443,15 @@
             check(v > 2 && v < 25 && Math.abs(d.PositionSliderValue - v) < 0.001, "the box has " + d.PositionSliderValue + " and the slider " + v);
             return v;
         }, 8000, "the drag's end");
-        var dragged = await shows(o, RED, "the picture after the drag");
-        await B.sleep(700);
-        check(str(d.PictureViewSource) === dragged.url && p.img.getAttribute("src") === dragged.url, "the picture changed again after the drag");
+        // The box draws a picture for each place the drag passed, and the last
+        // one can come after the box has the slider's value. It then stays.
+        var dragged, stays = false;
+        for (var turn = 0; turn < 8 && !stays; turn++) {
+            dragged = await shows(o, RED, "the picture after the drag");
+            await B.sleep(700);
+            stays = str(d.PictureViewSource) === dragged.url && p.img.getAttribute("src") === dragged.url;
+        }
+        check(stays, "the picture kept changing after the drag");
         await backdrop(dragged.url, "the backdrop after the drag");
         out.notes.push("the left arrow moved Position by 1 and Page Down by 10, and a drag of 24 moves left the picture of its last place, " + end.toFixed(1));
 
