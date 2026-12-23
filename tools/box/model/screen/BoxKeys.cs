@@ -14,6 +14,8 @@ using System.Threading;
 using PadForge.Common.Input;
 using PadForge.Engine;
 using PadForge.Engine.Common;
+using PadForge.Engine.Data;
+using PadForge.Engine.RemoteLink;
 
 namespace BoxModel;
 
@@ -70,16 +72,23 @@ internal sealed class BoxKeys
     /// keyboards and mice.</summary>
     private const int RestMs = 10;
 
-    /// <summary>The keyboards and mice that are assigned to a virtual
-    /// controller.</summary>
-    private static MappedKeys Mapped()
+    /// <summary>The keyboards and mice that are assigned to a virtual controller. The
+    /// merged keyboard is every one. A keyboard whose analog row is assigned is that
+    /// one too, since its keys come both ways.</summary>
+    internal static MappedKeys Mapped()
     {
         if (SettingsManager.UserDevices is not { } devices) return MappedKeys.None;
-        (Guid Id, IntPtr Keyboard)[] all;
-        lock (devices.SyncRoot)
-            all = devices.Items.Where(ud => ud.IsOnline && ud.Device is SdlKeyboardWrapper or SdlMouseWrapper)
-                .Select(ud => (ud.InstanceGuid, (ud.Device as SdlKeyboardWrapper)?.RawInputHandle ?? 0)).ToArray();
-        var own = all.Where(d => SettingsManager.GetAssignedSlots(d.Id).Count > 0).ToArray();
-        return new MappedKeys(own.Any(d => d.Keyboard == RawInputListener.AggregateKeyboardHandle), own.Where(d => d.Keyboard != 0).Select(d => (int)d.Keyboard).ToArray(), own.Any(d => d.Keyboard == 0));
+        UserDevice[] all;
+        lock (devices.SyncRoot) all = devices.Items.Where(ud => ud.CapType is InputDeviceType.Keyboard or InputDeviceType.AnalogKeyboard or InputDeviceType.Mouse && ud.Device is not RemotePeerDevice).ToArray();
+        var own = all.Where(ud => SettingsManager.GetAssignedSlots(ud.InstanceGuid).Count > 0).ToArray();
+        bool mouse = own.Any(ud => ud.IsOnline && ud.CapType == InputDeviceType.Mouse);
+        // PadForge's merged keyboard is there while the engine runs. Without the
+        // engine nobody plays with a keyboard.
+        if (!all.Any(ud => ud.IsOnline && ud.Device is SdlKeyboardWrapper keys && keys.RawInputHandle == RawInputListener.AggregateKeyboardHandle)) return new MappedKeys(false, [], mouse);
+        if (own.Any(ud => ud.Device is SdlKeyboardWrapper keys && keys.RawInputHandle == RawInputListener.AggregateKeyboardHandle)) return new MappedKeys(true, [], mouse);
+        var analog = own.Select(ud => ud.Device).OfType<AnalogKeyboardDevice>().Select(keys => (keys.VendorId, keys.ProductId)).ToHashSet();
+        var free = all.Except(own).Where(ud => ud.IsOnline).Select(ud => ud.Device).OfType<SdlKeyboardWrapper>()
+            .Where(keys => !analog.Contains((keys.VendorId, keys.ProductId))).Select(keys => (int)keys.RawInputHandle).ToArray();
+        return new MappedKeys(own.Any(ud => ud.CapType != InputDeviceType.Mouse), free, mouse);
     }
 }

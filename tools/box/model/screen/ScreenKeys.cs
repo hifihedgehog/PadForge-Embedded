@@ -257,7 +257,7 @@ namespace BoxModel
                 if (!further && low is >= 0x47 and <= 0x53 && low is not (0x4A or 0x4E))
                 {
                     // As Windows reads them, Shift takes NumLock back.
-                    if (key.Mods.HasFlag(KeyMods.Num) && !key.Mods.HasFlag(KeyMods.Shift)) vk = Numpad[low - 0x47];
+                    if (key.Mods.HasFlag(KeyMods.Num) && (key.Mods & (KeyMods.Shift | KeyMods.RightShift)) == 0) vk = Numpad[low - 0x47];
                     else further = true;
                 }
                 switch (further ? OskLayoutFrame.Ext | low : low)
@@ -291,9 +291,9 @@ namespace BoxModel
         private void Typed(uint vk, uint scan, KeyMods mods)
         {
             var state = new byte[256];
-            if (mods.HasFlag(KeyMods.Shift)) state[0x10] = state[0xA0] = 0x80;
+            if ((mods & (KeyMods.Shift | KeyMods.RightShift)) != 0) state[0x10] = state[0xA0] = 0x80;
             // Windows makes AltGr Ctrl with Alt.
-            if ((mods & (KeyMods.Ctrl | KeyMods.AltGr)) != 0) state[0x11] = state[0xA2] = 0x80;
+            if ((mods & (KeyMods.Ctrl | KeyMods.RightCtrl | KeyMods.AltGr)) != 0) state[0x11] = state[0xA2] = 0x80;
             if ((mods & (KeyMods.Alt | KeyMods.AltGr)) != 0) state[0x12] = state[0xA4] = 0x80;
             if (_caps) state[0x14] = 1;
             var text = new char[8];

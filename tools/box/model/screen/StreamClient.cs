@@ -435,11 +435,15 @@ sealed class StreamClient : IScreenOrders, IDisposable
         while (keys.TryTake(out var key))
         {
             if (_on == null) continue;
-            bool mapped = keys.Mapped.Has(key.Keyboard), works = Works(keys, key.Keyboard);
+            // A mapped one that has the display counts as a controller there.
+            bool mapped = keys.Mapped.Has(key.Keyboard), plays = mapped && !_holds, works = Works(keys, key.Keyboard);
             if (works) (_keyed, _keyboard, _typedAt) = (true, key.Keyboard, now);
             // On a black display the first press lights it and does nothing more.
-            if (key.Again ? !_light.Lit : _light.Press(both: !mapped, others && mapped, now)) continue;
-            if (works) keys.Press(key, _flow, _painter == null ? 0 : ScreenTouch.Seen(_painter), Facts(), now);
+            if (key.Again ? !_light.Lit : _light.Press(both: !plays, others && plays, now)) continue;
+            if (!works) continue;
+            bool opened = _flow.Opened;
+            keys.Press(key, _flow, _painter == null ? 0 : ScreenTouch.Seen(_painter), Facts(), now);
+            if (mapped && _holds && (opened || _flow.Opened)) _usedAt = now;
         }
     }
 
@@ -452,7 +456,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
         var picture = _on != null && _page == null && _light.Lit && _play != null && _hasShown ? _screen.Picture : default;
         TouchStand stand = picture.Empty ? new(plane, Over: false) : new(plane, Over: true, picture, _zoom, _allowed ? _play.Hand : null);
         _host.Touch?.Stands(stand);
-        if (_host.Keys?.Pages is { } pages) pages.On = _on != null;
+        if (_host.Keys?.Pages is { } pages)
+        {
+            pages.On = _on != null;
+            if (stand.Over) pages.Forget();
+        }
         _host.Keys?.Stands(stand, _settings.Keys, _allowed);
     }
 
@@ -535,7 +543,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
     /// <summary>The page names a keyboard's keys: it was pressed last, or there is no
     /// controller.</summary>
-    bool IsKeyed => _host.Keys?.Pages is { } keys && (_keyed ? Works(keys, _keyboard) : _controllers == 0 && keys.HasKeyboard);
+    bool IsKeyed => _host.Keys?.Pages is { HasKeyboard: true } keys && (_keyed ? Works(keys, _keyboard) : _controllers == 0 && (_holds || keys.Mapped.Spares));
 
     ScreenFacts Facts() => new()
     {

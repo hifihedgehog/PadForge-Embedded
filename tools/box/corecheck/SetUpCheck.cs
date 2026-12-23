@@ -539,6 +539,10 @@ static class SetUpCheck
         Is("Caps Lock turns the letters around, and NumLock makes digits", Line().Text, "zaA\"@{\\\xDF \xE2" + "Aaa,\xE9");
         for (int i = 0; i < 80; i++) Tap(a);
         Is("the line takes no more than a password has", System.Text.Encoding.UTF8.GetByteCount(Line().Text) == 64);
+        Tap(0x14F);
+        for (int i = 0; i < 80; i++) Tap(back);
+        Tap(0x135, 0x37, 0x4A, 0x4E, 0x12E, 0x130, 0x122, 0x137, 0x45, 0x64);
+        Is("the numpad's other keys type, and a key for the sound or without a letter does not", Line().Text, "/*-+");
         Tap(escape);
         Is("Escape cancels", room.Page.Id, "wifi");
         room.Now += ScreenFlow.QuietMs;

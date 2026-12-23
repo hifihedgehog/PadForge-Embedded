@@ -115,6 +115,8 @@ static class PadsCheck
         ComingAndGoing();
         TheLease();
         LeftAlone();
+        ThePlayersKeyboard();
+        WhichAreMapped();
         TheKeyboard();
         TheDisplaysKeyboard();
         ANewEngine();
@@ -384,6 +386,94 @@ static class PadsCheck
         s_pads.LetGo();
         Pass(2);
         Unplug(wheel, browser, pointer, remote, guest);
+    }
+
+    static UserSetting Assign(UserDevice ud)
+    {
+        var one = new UserSetting { InstanceGuid = ud.InstanceGuid, MapTo = 1 };
+        lock (SettingsManager.UserSettings.SyncRoot) SettingsManager.UserSettings.Items.Add(one);
+        return one;
+    }
+
+    static void Free(params UserSetting[] all)
+    {
+        lock (SettingsManager.UserSettings.SyncRoot)
+            foreach (var one in all) SettingsManager.UserSettings.Items.Remove(one);
+    }
+
+    /// <summary>A keyboard that is assigned to a virtual controller works the
+    /// pages while the screen has the controllers, so it does nothing else
+    /// then.</summary>
+    static void ThePlayersKeyboard()
+    {
+        Pad mine = new(), free = new(), analog = new();
+        var player = Plug(mine, InputDeviceType.Keyboard);
+        var typist = Plug(free, InputDeviceType.Keyboard);
+        var deep = Plug(analog, InputDeviceType.AnalogKeyboard);
+        var there = new[] { Assign(player), Assign(deep) };
+        // The engine looks four times a second who has a slot.
+        Thread.Sleep(300);
+        mine.Down(A);
+        Pass(2);
+        Is("a keyboard plays while others have the controllers", Others(player), "0");
+        mine.Up(A);
+        Held(5);
+        foreach (var each in new[] { mine, free, analog }) each.Down(A);
+        Held(5);
+        Is("the screen has them: the player's keyboard is at rest", Others(player), "rest");
+        Is("and so is an analog one", Others(deep), "rest");
+        Is("one that is not assigned goes on", Others(typist), "0");
+        Is("none of them is a controller on the page", Heard() + " " + s_pads.Count(), "nothing 0");
+        s_pads.LetGo();
+        Pass(3);
+        Is("let go with a key down: it stays silent", Others(player), "rest");
+        mine.Up(A);
+        Pass(2);
+        mine.Down(A);
+        Pass(2);
+        Is("until it is pressed again", Others(player), "0");
+        Free(there);
+        Unplug(player, typist, deep);
+        Thread.Sleep(300);
+    }
+
+    /// <summary>Which of the box's keyboards work the pages as controllers do
+    /// (BoxKeys.Mapped).</summary>
+    static void WhichAreMapped()
+    {
+        const int all = -99, one = 0x10001, two = 0x10005, late = 0x10009;
+        UserDevice Keys(int handle, ushort product = 0)
+        {
+            var keys = new SdlKeyboardWrapper();
+            keys.Open(new RawInputListener.DeviceInfo { Handle = handle, Name = "Keyboard", DevicePath = "check://" + handle, VendorId = 0x31E3, ProductId = product });
+            return Plug(keys, InputDeviceType.Keyboard);
+        }
+        static string Which() => string.Join(" ", new[] { ("one", one), ("two", two), ("late", late) }.Where(k => BoxKeys.Mapped().Has(k.Item2)).Select(k => k.Item1));
+        UserDevice merged = Keys(all), first = Keys(one, 0x1210), second = Keys(two, 0x1310);
+        Is("no keyboard is assigned", Which(), "");
+        var set = Assign(first);
+        Is("one is, and one that has just come may be that one, plugged in again", Which(), "one late");
+        first.IsOnline = false;
+        Is("also once the first is gone", Which(), "one late");
+        merged.IsOnline = second.IsOnline = false;
+        Is("a stopped engine plays with none", Which(), "");
+        first.IsOnline = merged.IsOnline = second.IsOnline = true;
+        Free(set);
+        set = Assign(merged);
+        Is("the merged keyboard is every one", Which(), "one two late");
+        Free(set);
+        var deep = Plug(new AnalogKeyboardDevice(new AnalogKeyboardCandidate { Info = new() { VendorId = 0x31E3, ProductId = 0x1310 }, IdentityKey = "check" }), InputDeviceType.AnalogKeyboard);
+        set = Assign(deep);
+        Is("an analog keyboard is the keyboard it also is", Which(), "two late");
+        Free(set);
+        Is("no mouse is", !BoxKeys.Mapped().Mouse);
+        var mouse = new SdlMouseWrapper();
+        mouse.Open(new RawInputListener.DeviceInfo { Handle = 0x10011, Name = "Mouse", DevicePath = "check://mouse" });
+        var pointer = Plug(mouse, InputDeviceType.Mouse);
+        set = Assign(pointer);
+        Is("an assigned mouse", BoxKeys.Mapped().Mouse && Which() == "");
+        Free(set);
+        Unplug(merged, first, second, deep, pointer);
     }
 
     /// <summary>The on-screen keyboard of the box's display

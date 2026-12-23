@@ -17,7 +17,7 @@ namespace BoxModel;
 /// <summary>What else is down at a key's press, and which locks were on before
 /// it.</summary>
 [Flags]
-internal enum KeyMods : byte { None = 0, Caps = 1, Num = 2, Shift = 4, Ctrl = 8, Alt = 16, AltGr = 32 }
+internal enum KeyMods : byte { None = 0, Caps = 1, Num = 2, Shift = 4, RightShift = 8, Ctrl = 16, RightCtrl = 32, Alt = 64, AltGr = 128 }
 
 /// <summary>A key that went down on one of the box's keyboards.</summary>
 /// <param name="Scan">As in <see cref="KeyNews"/>.</param>
@@ -26,12 +26,19 @@ internal enum KeyMods : byte { None = 0, Caps = 1, Num = 2, Shift = 4, Ctrl = 8,
 /// <param name="Over">A PC's picture had the display to itself.</param>
 internal readonly record struct PageKey(ushort Scan, bool Again, KeyMods Mods, int Keyboard, bool Over);
 
-/// <summary>The keyboards and mice that are assigned to a virtual controller. The
-/// merged keyboard is every one of them.</summary>
-internal sealed record MappedKeys(bool Every, IReadOnlyCollection<int> Keyboards, bool Mouse)
+/// <summary>The keyboards and mice that are assigned to a virtual
+/// controller.</summary>
+/// <param name="Any">Some keyboard is.</param>
+/// <param name="Free">The keyboards that are not. While some keyboard is assigned,
+/// one that PadForge has not opened yet counts as that one, plugged in
+/// again.</param>
+/// <param name="Mouse">Some mouse is.</param>
+internal sealed record MappedKeys(bool Any, IReadOnlyCollection<int> Free, bool Mouse)
 {
     internal static readonly MappedKeys None = new(false, [], false);
-    internal bool Has(int keyboard) => Every || Keyboards.Contains(keyboard);
+    internal bool Has(int keyboard) => Any && !Free.Contains(keyboard);
+    /// <summary>Whether a keyboard could be there that is not assigned.</summary>
+    internal bool Spares => !Any || Free.Count > 0;
 }
 
 /// <param name="mapped">Tells which ones are mapped now.</param>
@@ -46,9 +53,12 @@ internal sealed class PageKeys(Func<MappedKeys> mapped)
     private readonly ConcurrentQueue<PageKey> _keys = new();
     private volatile bool _on, _moved;
     private volatile int _keyboards, _last;
+    private volatile MappedKeys _mapped = MappedKeys.None;
+
+    // The keyboards' thread.
+    private readonly HashSet<(int Keyboard, KeyMods Mod)> _mods = []; // Shift, Ctrl and Alt that are down, and where
 
     // The display's thread.
-    private MappedKeys _mapped = MappedKeys.None;
     private ushort _held; // the key whose repeats count, and the page it went down on
     private string _heldOn;
 
@@ -74,17 +84,37 @@ internal sealed class PageKeys(Func<MappedKeys> mapped)
     // ----- the keyboards' thread -------------------------------------------
 
     /// <summary>A key went down, or repeats, that no PC gets.</summary>
-    internal void Add(in PageKey key)
+    /// <param name="over">A PC's picture has the display to itself.</param>
+    internal void Add(in KeyNews n, bool over)
     {
-        if (_on && _keys.Count < Room) _keys.Enqueue(key);
+        if (!_on || _keys.Count >= Room) return;
+        // Some keyboards send Shift and the letters as two devices, so each one's
+        // Shift counts for all. What a player holds on a mapped keyboard is for a
+        // game, and changes no letter of another one.
+        var (mods, mapped) = ((KeyMods)(n.Y & 3), _mapped);
+        foreach (var (keyboard, mod) in _mods)
+            if (keyboard == n.X || !mapped.Has(keyboard)) mods |= mod;
+        _keys.Enqueue(new PageKey(n.Scan, n.Flags.HasFlag(KeyFlags.Again), mods, n.X, over));
     }
 
-    /// <summary>What a mouse does while no PC has it, how many keyboards there are, and
-    /// which one was used.</summary>
+    /// <summary>What a mouse does while no PC has it, how many keyboards there are,
+    /// which one was used and what it holds.</summary>
     internal void Hear(in KeyNews n)
     {
         if (n.Step == KeyStep.Devices) _keyboards = n.X;
-        else if (n.Step == KeyStep.Key) _last = n.X;
+        else if (n.Step == KeyStep.Lost) _mods.Clear();
+        else if (n.Step == KeyStep.Key)
+        {
+            _last = n.X;
+            var mod = n.Scan switch
+            {
+                0x2A => KeyMods.Shift, 0x36 => KeyMods.RightShift, 0x1D => KeyMods.Ctrl, 0x11D => KeyMods.RightCtrl, 0x38 => KeyMods.Alt, 0x138 => KeyMods.AltGr, _ => KeyMods.None,
+            };
+            if (mod == KeyMods.None) return;
+            if (!n.Flags.HasFlag(KeyFlags.Down)) _mods.Remove((n.X, mod));
+            // It went down before anybody listened.
+            else if (!n.Flags.HasFlag(KeyFlags.Again)) _mods.Add((n.X, mod));
+        }
         else if (n.Step is KeyStep.Motion or KeyStep.Place or KeyStep.Wheel || n.Flags.HasFlag(KeyFlags.Down)) _moved = true;
     }
 
@@ -110,6 +140,10 @@ internal sealed class PageKeys(Func<MappedKeys> mapped)
         if (!key.Again) (_held, _heldOn) = (0, null);
         return true;
     }
+
+    /// <summary>A PC's picture has the display to itself. The repeats of a key that is
+    /// held do nothing on a page that comes after it.</summary>
+    internal void Forget() => (_held, _heldOn) = (0, null);
 
     /// <summary>Does what the key does on the page that is up. The repeats of one
     /// that is held count on the page it went down on.</summary>

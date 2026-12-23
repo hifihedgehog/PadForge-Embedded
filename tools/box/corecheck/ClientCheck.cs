@@ -205,7 +205,8 @@ static partial class ClientCheck
         internal volatile ScreenKeys Typing;
         internal Action Pressed;
         public OskFamily Labels => OskFamily.Xbox;
-        public int Count() => 2;
+        internal volatile int There = 2;
+        public int Count() => There;
         public void Hold() => Held = true;
         public void LetGo() => Held = false;
         public void Settle() => Settled++;

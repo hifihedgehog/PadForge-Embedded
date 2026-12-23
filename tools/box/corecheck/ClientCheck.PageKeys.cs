@@ -140,6 +140,27 @@ static partial class ClientCheck
         Tap(EnterKey);
         Is("the next Enter arrives", there.Next(2), "d0:1c u0:1c");
 
+        // The menu comes and goes by a controller. A key that went down on it
+        // before is held for the PC now.
+        box.Pads.Look(PadGlance.Both);
+        Until(() => At() == "menu go");
+        Tap(DownKey);
+        Until(() => At() == "menu quality");
+        box.Pads.Press(PadKey.Back);
+        Comes("a controller closes the menu", () => box.Client.Page == null && Has());
+        there.Clear();
+        Do(Key(DownKey, true));
+        there.Next();
+        box.Pads.Look(PadGlance.Both);
+        Comes("and opens it while Down is held for the PC", At, "menu go");
+        Comes("where it comes up", () => there.All[^1].StartsWith('u'));
+        Do(Key(DownKey, true, again: true), Key(DownKey, true, again: true));
+        Stays("and moves nothing in the menu", () => At() == "menu go");
+        Do(Key(DownKey, false));
+        box.Pads.Press(PadKey.Back);
+        Until(() => box.Client.Page == null);
+        there.Clear();
+
         // The picture drops for a while, or Windows hides it.
         pc.Say("""{"type":"held","on":true}""");
         Comes("a page without rows stands over the picture", () => box.Client.Page?.Id, "away");
@@ -186,7 +207,7 @@ static partial class ClientCheck
         Thread.Sleep(100);
 
         // A keyboard that plays through a virtual controller.
-        box.Mapped = new MappedKeys(false, [Mapped], true);
+        box.Mapped = new MappedKeys(true, [Free], true);
         box.Cable = true;
         Thread.Sleep(700);
         TapOn(Mapped, Esc);
@@ -212,10 +233,55 @@ static partial class ClientCheck
         Comes("the screen takes the controllers", () => box.Pads.Held);
         TapOn(Mapped, UpKey);
         Comes("and the mapped keyboard with them", At, "start " + s_pcId.ToLowerInvariant());
+        Ahead(ScreenLight.HeldMs - 1000);
+        TapOn(Mapped, DownKey);
+        Until(() => At() == "start shelf");
+        Ahead(2000);
+        Stays("which keeps the page lit as a controller does", light);
+        Is("nobody has used another page lately", !box.Client.Place().Used);
+        TapOn(Mapped, SpaceKey);
+        Comes("it opens one", At, "shelf ");
+        Is("which counts as a controller that is in use", box.Client.Place().Used);
+        TapOn(Mapped, Esc);
+        Comes("and goes back", At, "start shelf");
+        Settles();
+        TapOn(Mapped, UpKey);
+        Until(() => At() != "start shelf");
         Is("whose Escape gives them back", Hints(), "Enter Play, Esc Give the controllers back");
         TapOn(Mapped, Esc);
         Comes("so it does", () => !box.Pads.Held);
         Comes("and the page says how a controller takes them", Hints, "View+Menu " + Hold);
+
+        // Two people: one plays with the mapped keyboard, and the other one
+        // types.
+        Tap(EndKey);
+        Tap(SpaceKey);
+        box.More.Keys = new ScreenKeys("", false, 9, () => { });
+        Comes("a line to type into", () => box.Client.Page?.Keys != null);
+        Do(On(Mapped, Key(Ctrl, true)), On(Free, Key(AKey, true)), On(Free, Key(AKey, false)), On(Mapped, Key(Ctrl, false)));
+        Do(On(Mapped, Key(Shift, true)), On(Free, Key(AKey, true)), On(Free, Key(AKey, false)), On(Mapped, Key(Shift, false)));
+        Do(On(Free, Key(Shift, true)), On(Free, Key(AKey, true)), On(Free, Key(AKey, false)), On(Free, Key(Shift, false)));
+        TapOn(Mapped, AKey);
+        Comes("gets the letters of one keyboard, whatever the player holds", () => box.Client.Page?.Keys?.Text, "aaA");
+        Tap(Esc);
+        Until(() => box.More.Keys.End == ScreenKeysEnd.Canceled);
+        box.More.Keys = null;
+        Until(() => box.Client.Page is { Id: "shelf", Keys: null });
+        Tap(Esc);
+        Comes("back on the first page", At, "start shelf");
+        Is("which names the keys", Hints(), "Enter Select");
+        box.Keys.Take([new KeyNews(KeyStep.Devices, 0, 0, 0, 0, 1)]);
+        Comes("the keyboard is unplugged, and the page names a controller's buttons", Hints, "View+Menu " + Hold);
+        box.Pads.There = 0;
+        Thread.Sleep(700);
+        box.Keys.Take([new KeyNews(KeyStep.Devices, 0, 0, 0, 1, 1)]);
+        Comes("no controller but a keyboard: the page names its keys", Hints, "Enter Select");
+        box.Mapped = new MappedKeys(true, [], true);
+        Thread.Sleep(700);
+        Comes("no key does anything here, so it names none", Hints, "View+Menu " + Hold);
+        box.Mapped = new MappedKeys(true, [Free], true);
+        box.Pads.There = 2;
+        Thread.Sleep(700);
 
         // Black.
         Tap(DownKey);

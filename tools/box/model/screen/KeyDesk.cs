@@ -148,7 +148,7 @@ internal sealed class KeyDesk
 
     private void Take(in KeyNews n)
     {
-        if (n.Step is KeyStep.Key or KeyStep.Devices || _pc == null) Pages?.Hear(n);
+        if (n.Step is KeyStep.Key or KeyStep.Devices or KeyStep.Lost || _pc == null) Pages?.Hear(n);
         switch (n.Step)
         {
             case KeyStep.Key:
@@ -228,12 +228,7 @@ internal sealed class KeyDesk
     private void ToPage(in KeyNews n)
     {
         if (n.Step != KeyStep.Key || Pages == null) return;
-        var mods = (KeyMods)(n.Y & 3);
-        if (Holds(0x2A, 0x36)) mods |= KeyMods.Shift;
-        if (Holds(0x1D, 0x11D)) mods |= KeyMods.Ctrl;
-        if (_down.ContainsKey(0x38)) mods |= KeyMods.Alt;
-        if (_down.ContainsKey(0x138)) mods |= KeyMods.AltGr;
-        Pages.Add(new PageKey(n.Scan, n.Flags.HasFlag(KeyFlags.Again), mods, n.X, _stand.Over));
+        Pages.Add(n, _stand.Over);
         Wake();
     }
 
