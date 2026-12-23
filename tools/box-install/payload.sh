@@ -44,8 +44,14 @@
 # COPYING.LGPLv2.1 from a clone of FFmpeg at the commit build-libboxsound.sh
 # builds.
 #
+# UPDATEFEED is the address where a box looks for updates, the base of a
+# repository's releases in GitHub's API, such as
+# https://api.github.com/repos/OWNER/NAME. The payload carries it as
+# update.json, and install.sh gives it to a system that has none. Without it
+# the payload carries none, and no box takes an address from it.
+#
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...]
-#        [SDLSOURCE=...] [INPUTS=...] payload.sh OUT_DIR
+#        [SDLSOURCE=...] [INPUTS=...] [UPDATEFEED=...] payload.sh OUT_DIR
 set -euo pipefail
 out="${1:?the output folder}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -58,6 +64,14 @@ src="${SOURCES:-$repo/../sources}"
 py="$(command -v python || command -v python3)"
 export CORE="$C" SOURCES="$src"
 commit="$(git -C "$repo" rev-parse --short HEAD)"
+# The box installs as root what this address offers, so it is https alone, as
+# the box asks (update_helper.py, safe_address). It has no query, no sign-in and
+# nothing that JSON would have to escape.
+feed="${UPDATEFEED:-}"
+if [ -n "$feed" ] && ! [[ $feed =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%-]+)*$ ]]; then
+    echo "the update address $feed is not a plain https one, no payload made"
+    exit 1
+fi
 if [ -n "$(git -C "$repo" status --porcelain -- tools)" ]; then
     echo "tools/ differs from HEAD $commit, no payload made"
     git -C "$repo" status --short -- tools | head -10
@@ -134,6 +148,7 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 cp "$here/padforge-embedded-bluez.conf" "$here/padforge-embedded-bluetooth.conf" "$p/"
 echo arm64 > "$p/arch"
+[ -z "$feed" ] || printf '{"feed": "%s"}\n' "$feed" > "$p/update.json"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
 # The box's layer over SDL with its readers, and the fork's protocol sources
 # they are built around. Three of the headers are included from the folder
@@ -261,5 +276,5 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
 # NOTICES says that the commits of the source are beside it.
 cp "$p/VERSIONS" "$p/notices/VERSIONS"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
-echo "made $out/$name.tar.gz, $(du -sh "$out/$name.tar.gz" | cut -f1)"
+echo "made $out/$name.tar.gz, $(du -sh "$out/$name.tar.gz" | cut -f1), update address: ${feed:-none}"
 cat "$p/VERSIONS"

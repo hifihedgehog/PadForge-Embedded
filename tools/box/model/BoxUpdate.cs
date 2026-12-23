@@ -11,8 +11,9 @@
 // (830-865).
 //
 // The feed is the address in /etc/padforge-embedded/update.json, which
-// ships empty. It is the base of a repository's releases in GitHub's API,
-// so a release reads it as PadForge reads its own: {feed}/releases/latest
+// install.sh writes from a released payload. A development payload brings
+// none. It is the base of a repository's releases in GitHub's API, so a
+// release reads it as PadForge reads its own: {feed}/releases/latest
 // for releases and {feed}/releases/tags/latest-v{major}-dev for the dev
 // builds, which name each build by the box's own count and commit
 // (StampBoxBuildIdentity, BoxModel.csproj). The box's program runs as
@@ -39,8 +40,8 @@ namespace BoxModel
 {
     internal static class BoxUpdates
     {
-        /// <summary>The update address's file, root's, which the image build
-        /// writes when it is given an address.</summary>
+        /// <summary>The update address's file, root's, which install.sh writes
+        /// where there is none when its payload brings an address.</summary>
         internal const string AddressFile = "/etc/padforge-embedded/update.json";
 
         /// <summary>The update helper's socket (update_helper.py).</summary>

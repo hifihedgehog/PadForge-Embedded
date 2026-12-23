@@ -5,8 +5,10 @@ When the box has no network, it opens a Wi-Fi access point through
 NetworkManager, and it joins the network a user picks on the page's setup
 view. The access point stays for as long as the box has no network. With
 nobody on it, it closes every RETRY_S for a look at the saved networks and
-opens again. The helper runs as root, answers a fixed set of requests from
-the page server on a Unix socket, serves no HTTP and never reads box.json.
+opens again. A guest of it reaches what the setup needs and nothing else on
+the box (filter_text). The helper runs as root, answers a fixed set of
+requests from the page server on a Unix socket, serves no HTTP and never
+reads box.json.
 
 Requests are one line of JSON each, and so are the answers:
   {"op": "state"}     the helper's state, the access point's name and
@@ -64,6 +66,9 @@ HAD_NETWORK_FILE = "/run/padforge-embedded-had-network"
 JOINED_NAME = "joined"
 IFNAME = "wlan0"
 ADDRESS = "10.42.0.1"
+REDIRECT_PORT = 80  # padforge-embedded-setup-redirect.socket
+PAGE_PORT = 8088    # setup-redirect
+FILTER = "inet padforge_embedded_setup"
 PAGE_USER = "_padforge"
 
 RETRY_S = 180        # comitup's hotspot timeout (comitup/states.py 29)
@@ -183,7 +188,7 @@ def shown(text):
     return "".join("?" if ord(c) < 32 or ord(c) == 127 else c for c in text)
 
 
-def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False):
+def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False, hidden=False):
     """A NetworkManager keyfile in the layout rpi-preseed writes
     (src/apply/wlan.sh, _apply_wlan_nm, at 01a35de), for a network the box
     joins or for the setup access point."""
@@ -196,7 +201,7 @@ def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False):
         lines += ["band=bg", "channel=6", "mode=ap"]
     else:
         lines += ["mode=infrastructure"]
-    lines += ["ssid=" + ssid_bytes_value(ssid_raw), ""]
+    lines += ["ssid=" + ssid_bytes_value(ssid_raw)] + ["hidden=true"] * hidden + [""]
     if key_mgmt != "none":
         lines += ["[wifi-security]", "key-mgmt=" + key_mgmt]
         if psk is not None:
@@ -239,6 +244,48 @@ def write_atomic(path, text, mode=0o600):
         os.fsync(dfd)
     finally:
         os.close(dfd)
+
+
+# The packet filter
+
+def filter_text(on):
+    """nft's commands that put the setup network's packet filter in place, or
+    take it away. PadForge's servers listen on every address of the box, an
+    SSH server may do so too, and the access point has no password unless
+    setup.json gives it one. With the filter three things answer a guest:
+    dnsmasq, which gives out addresses (udp 67) and names (53), the redirect
+    and the page. dnsmasq also pings an address before it gives it out, and
+    the reply reaches it (--no-ping, dnsmasq(8)). Every other port answers as
+    a closed one does, so a phone that tries one does not wait. IPv6 is
+    refused as a whole, and nothing goes through the box to another network.
+
+    The table is the helper's own, and its rules begin at the access point's
+    interface, so they change nothing on another. They do not look at
+    connections (ct), because the kernel would then keep track of those on
+    every interface. nft carries the commands out together or not at all.
+    They delete a table that is there, and make one first in case none is."""
+    text = "add table %s\ndelete table %s\n" % (FILTER, FILTER)
+    if not on:
+        return text
+    return text + """table %s {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname "%s" goto guests
+    }
+    chain forward {
+        type filter hook forward priority filter; policy accept;
+        iifname "%s" drop
+    }
+    chain guests {
+        ip daddr %s tcp dport { 53, %d, %d } accept
+        ip daddr %s udp dport 53 accept
+        meta nfproto ipv4 udp dport 67 accept
+        icmp type echo-reply accept
+        meta l4proto tcp reject with tcp reset
+        reject
+    }
+}
+""" % (FILTER, IFNAME, IFNAME, ADDRESS, REDIRECT_PORT, PAGE_PORT, ADDRESS)
 
 
 # Scans
@@ -284,6 +331,14 @@ def parse_scan(text, own_raw):
             best[key] = {"id": key, "ssid": display_name(raw), "signal": signal_,
                          "security": f[2], "key_mgmt": classify(f[2])}
     return sorted(best.values(), key=lambda n: (-n["signal"], n["ssid"]))
+
+
+def hides_a_name(text):
+    """Whether the same listing has a network without a name. NetworkManager
+    gives none to a network that hides its own, whether it sends an empty name
+    or one of zeros (nm-supplicant-interface.c 697 at 1.52.1)."""
+    rows = [split_terse(line) for line in text.splitlines()]
+    return any(len(f) >= 4 and f[3] == "Infra" and not f[0] for f in rows)
 
 
 HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
@@ -437,9 +492,11 @@ class Nm:
         return state
 
     def scan(self, own_raw):
+        """The networks in reach, and whether there is one that hides its
+        name."""
         code, out = self.run(["nmcli", "-t", "-f", "SSID-HEX,SIGNAL,SECURITY,MODE", "device", "wifi",
                               "list", "--rescan", "yes", "ifname", IFNAME], timeout=60)
-        return parse_scan(out, own_raw)
+        return parse_scan(out, own_raw), hides_a_name(out)
 
     def load(self, path):
         return self.run(["nmcli", "connection", "load", path])[0] == 0
@@ -483,6 +540,11 @@ class Nm:
                 found.append((f[0], ssid))
         return found
 
+    def hides_name(self, conn_uuid):
+        """Whether a network was saved as one that hides its name."""
+        code, out = self.run(["nmcli", "-g", "802-11-wireless.hidden", "connection", "show", "uuid", conn_uuid])
+        return out.strip() == "yes"
+
     def stations(self):
         code, out = self.run(["iw", "dev", IFNAME, "station", "dump"], timeout=15)
         return sum(1 for line in out.splitlines() if line.startswith("Station "))
@@ -492,6 +554,9 @@ class Nm:
 
     def restart_box(self):
         return self.run(["systemctl", "reboot"], timeout=30)[0] == 0
+
+    def set_filter(self, on):
+        return self.run(["nft", filter_text(on)], timeout=30)[0] == 0
 
 
 # The helper
@@ -536,6 +601,7 @@ class Helper:
         self.restart_asked = None
         self.restarts_file = restarts_file
         self.restarts = read_count(restarts_file)
+        self.filtered = False
 
     # Requests from the page server, on the socket's thread
 
@@ -597,6 +663,8 @@ class Helper:
         if req is not None:
             self._join(*req)
             return
+        if self.filtered and state != "hotspot":
+            self._filter(False)
         now = self.clock()
         net = self._network()
         if state == "hotspot":
@@ -707,12 +775,24 @@ class Helper:
         log("no client for %d s, trying the saved networks" % self.retry_s)
         self._close_hotspot()
         self._set("connecting")
-        self.networks_from(self.nm.scan(self.name_raw))
-        visible = {n["ssid"] for n in self.networks}
-        for conn_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}):
+        nets, nameless = self.nm.scan(self.name_raw)
+        self.networks_from(nets)
+        visible = {n["ssid"] for n in nets}
+        saved = self.nm.saved_wifi(skip={self.hotspot_uuid})
+        tries = [u for u, ssid in saved if shown(ssid) in visible]
+        # A network that hides its name stands in the scan without one, unless
+        # it answered NetworkManager, which asks for the names of saved networks
+        # that hide theirs (_scan_request_ssids_build_hidden, nm-device-wifi.c
+        # 1588-1677 at 1.52.1). Which network it is shows only when the box tries
+        # to join, and for a wrong one that takes up to 30 s with no access
+        # point. So these come last, and only while the scan has a network
+        # without a name.
+        if nameless:
+            tries += [u for u, ssid in saved if shown(ssid) not in visible and self.nm.hides_name(u)]
+        for conn_uuid in tries:
             if self.stopping:
                 return
-            if shown(ssid) in visible and self.nm.up(conn_uuid, 30):
+            if self.nm.up(conn_uuid, 30):
                 self._note_network()
                 log("a saved network joined")
                 self._set("connected")
@@ -739,7 +819,7 @@ class Helper:
         if self.stopping:
             return
         if scan:
-            self.networks_from(self.nm.scan(self.name_raw))
+            self.networks_from(self.nm.scan(self.name_raw)[0])
         key_mgmt = "wpa-psk" if self.password else "none"
         text = keyfile_text(HOTSPOT_ID, self.hotspot_uuid, self.name_raw, key_mgmt, self.password, hotspot=True)
         try:
@@ -748,6 +828,7 @@ class Helper:
             log("could not write the access point's profile: %s" % e.strerror)
             self._try_again_later()
             return
+        self._filter(True)
         if not self.nm.load(self.hotspot_file) or not self.nm.up(self.hotspot_uuid, 40):
             log("the access point did not come up")
             self._try_again_later()
@@ -765,28 +846,48 @@ class Helper:
 
     def _close_hotspot(self):
         self.nm.down(self.hotspot_uuid)
+        self._filter(False)
         self.hotspot_since = None
 
     def _remove_hotspot(self):
         self.nm.down(self.hotspot_uuid)
         self.nm.delete(self.hotspot_uuid)
+        self._filter(False)
         try:
             os.unlink(self.hotspot_file)
         except OSError:
             pass
 
+    def _filter(self, on):
+        """Puts the packet filter in place before the access point opens, and
+        takes it away once it has closed. The networks the box joins use the
+        same interface, so a filter that stayed would cut the box off from
+        them, and each step tries again to take it away. The access point
+        opens without one where nft fails, since it is the only way in to a
+        box with no network."""
+        done = self.nm.set_filter(on)
+        if done:
+            self.filtered = on
+        else:
+            log("could not %s the setup network's packet filter" % ("set" if on else "take away"))
+
     def _join(self, net, password, marks):
         self.sleep(self.join_delay_s)
         log("joining the chosen network")
-        self._close_hotspot()
         raw = bytes.fromhex(net["id"])
+        # The profile replaces the ones saved for this name before. When one of
+        # them says that the network hides its name, the new one says so too,
+        # so that NetworkManager goes on asking for it.
+        olds = [u for u, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}) if shown(ssid) == display_name(raw)]
+        hidden = any(self.nm.hides_name(u) for u in olds)
+        self._close_hotspot()
         conn_uuid = str(uuidlib.uuid4())
         path = os.path.join(self.etc_dir, "setup-%s.nmconnection" % conn_uuid)
         key_mgmt = net["key_mgmt"]
         psk = password if key_mgmt in ("wpa-psk", "sae") else None
         error = None
         try:
-            write_atomic(path, keyfile_text(display_name(raw), conn_uuid, raw, key_mgmt, psk))
+            write_atomic(path, keyfile_text(display_name(raw), conn_uuid, raw, key_mgmt, psk, hidden=hidden))
         except OSError:
             error = "could not save"
         if error is None and not self.nm.load(path):
@@ -800,9 +901,8 @@ class Helper:
         with self.lock:
             self.join_request = None
         if error is None:
-            for old_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid, conn_uuid}):
-                if shown(ssid) == display_name(raw):
-                    self.nm.delete(old_uuid)
+            for old_uuid in olds:
+                self.nm.delete(old_uuid)
             with self.lock:
                 self.error = None
             log("joined the chosen network")

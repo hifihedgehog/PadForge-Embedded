@@ -18,11 +18,12 @@
 # X-Env-Var-payload-Set: y
 #
 # X-Env-Var-update_feed:
-# X-Env-Var-update_feed-Desc: The address the box checks for updates, the
-#  base of a repository's releases in GitHub's API, such as
-#  https://api.github.com/repos/OWNER/REPO. The image writes it to
-#  /etc/padforge-embedded/update.json. Left empty, the image writes no
-#  such file and the box makes no update check.
+# X-Env-Var-update_feed-Desc: An address for updates in place of the one the
+#  payload brings, the base of a repository's releases in GitHub's API, such
+#  as https://api.github.com/repos/OWNER/REPO. The image writes it to
+#  /etc/padforge-embedded/update.json. Left empty, the image keeps what
+#  install.sh wrote there from the payload. With a payload that brings none,
+#  the image has no such file and the box makes no update check.
 # X-Env-Var-update_feed-Required: n
 # X-Env-Var-update_feed-Valid: string-or-empty
 # X-Env-Var-update_feed-Set: y

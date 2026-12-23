@@ -30,10 +30,12 @@ avahi-daemon
 # Setup without a screen (setup_helper.py, which install.sh installs where
 # network-manager is): NetworkManager's shared mode starts dnsmasq for the
 # access point (src/core/dnsmasq/nm-dnsmasq-manager.c 121 at eaa5d5d), the
-# helper counts the access point's clients with iw, and the helper and the
-# port 80 redirect (setup-redirect) are Python scripts.
+# helper counts the access point's clients with iw and sets with nft which of
+# the box's ports they reach, and the helper and the port 80 redirect
+# (setup-redirect) are Python scripts.
 dnsmasq-base
 iw
+nftables
 python3
 # Bluetooth controllers: BlueZ pairs and connects them for the page, as
 # Windows' Bluetooth settings do for PadForge (model/BoxBluetooth.cs).
