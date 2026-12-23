@@ -133,7 +133,7 @@ say("%s: /setup/state answers %s, givesCode %s, codeAfter %s, codeAfterStart %s,
 s_, d = fetch("/setup")
 say("%s: /setup answers %s, holds its sentences: %s, the code: %s" % (
     label, s_, yes(b'"Box_SetUp_NoCode":"The access code will not show here until' in d
-                   and b'"Box_SetUp_CodeElsewhere":"You find the access code in Settings' in d
+                   and b'"Box_SetUp_CodeElsewhere":"Find the access code in Settings' in d
                    and b'"Box_SetUp_CodeAfter_Format":"After PadForge joins, open {0} on that network.' in d),
     yes(code.encode() in d)))
 body = json.dumps({"id": mine[0]["id"], "password": secrets.token_hex(10)}).encode("utf-8")

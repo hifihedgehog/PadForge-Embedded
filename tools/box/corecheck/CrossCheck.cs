@@ -781,6 +781,8 @@ static partial class CrossCheck
         second.Enabled = true;
         KeyboardScreenService.RequestStopwatch(KeyboardScreenStopwatchAction.StartPause);
         Turn();
+        // The first one's clock is drawn anew at each full minute, so the three seconds stay clear of one.
+        while (DateTime.UtcNow.Second >= 56) Turn(200);
         tv.Paint();
         int drawn = 0;
         ScreenRect where = default;

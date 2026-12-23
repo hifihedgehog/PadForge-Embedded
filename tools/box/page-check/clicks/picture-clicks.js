@@ -89,10 +89,14 @@
         return best || fail(what + " is nowhere under the pointer");
     }
 
-    async function rest() {
+    // Takes the pointer off the controls. clear() says that what it lit is
+    // dark again, which takes the browser a frame, and longer on a busy
+    // computer. The caller reports what stays lit.
+    async function rest(clear) {
         var r = one(".pv-stage").getBoundingClientRect();
         await B.mouse("mouseMoved", r.left + 3, r.bottom - 3, 0);
-        await B.sleep(40);
+        if (clear) await B.waitFor(clear, 2000, "the picture at rest").catch(function () { });
+        else await B.sleep(40);
     }
 
     // Moves onto a control, looks, clicks, and checks what the page asks,
@@ -202,12 +206,12 @@
 
         var a = d.art("ButtonA"), lt = d.art("LeftTrigger"), cap = all(".pv-stage .flat-cap")[0];
         await press(pick("ButtonA"), [0.5, 0.5], "ButtonA", function () { return Math.abs(strength(a) - 0.4) < 0.01 ? "" : "A's art at " + strength(a); }, "A");
-        await rest();
+        await rest(function () { return strength(a) === 0; });
         if (strength(a) !== 0) fail("A's art stays at " + strength(a) + " after the pointer");
         await press(pick("LeftTrigger"), [0.5, 0.5], "LeftTrigger", function () {
             return Math.abs(strength(lt) - 0.4) < 0.01 && getComputedStyle(lt).clipPath === "none" ? "" : "the trigger at " + strength(lt) + " and " + getComputedStyle(lt).clipPath;
         }, "the left trigger");
-        await rest();
+        await rest(function () { return /^inset\(100%/.test(getComputedStyle(lt).clipPath); });
         if (!/^inset\(100%/.test(getComputedStyle(lt).clipPath)) fail("the trigger's art stays after the pointer: " + getComputedStyle(lt).clipPath);
 
         // The stick: its middle is its button, a half an axis, and down is
@@ -219,7 +223,7 @@
             shapes[clip.getAttribute("d")] = true;
         }
         if (Object.keys(shapes).length !== 5) fail("the stick showed " + Object.keys(shapes).length + " parts for 5 places");
-        await rest();
+        await rest(function () { return cap.style.display === "none"; });
         if (cap.style.display !== "none") fail("the stick's cap stays after the pointer");
         await press(pick("DPadUp"), [0.5, 0.4], "DPadUp", null, "the D-pad's up");
 
@@ -239,7 +243,7 @@
         if (!click || dots.length !== 2) fail("the picture has " + (click ? 1 : 0) + " touchpad click and " + dots.length + " dots");
         var on = function () { return click.style.display !== "none" ? +click.getAttribute("opacity") : 0; };
         await press(pick("Touchpad"), [0.5, 0.5], "TouchpadClick", function () { return Math.abs(on() - 0.4) < 0.01 ? "" : "the click at " + on(); }, "the touchpad");
-        await rest();
+        await rest(function () { return on() === 0; });
         if (on() !== 0) fail("the touchpad's click stays at " + on() + " after the pointer");
         await flashes("TouchpadClick", function () { return on() > 0.5 ? 1 : 0; }, "the touchpad's click");
 
@@ -271,7 +275,7 @@
             var side = ["Left", "Right"][i], art = d.art(side + "TouchpadClick"), raw = map.toRaw(side + "TouchpadClick", P().ProfileId);
             if (!/^Raw/.test(String(raw))) fail("the map gives no raw row for the " + side + " pad's click");
             await press(pick(side + "Touchpad"), [0.5, 0.5], raw, function () { return Math.abs(strength(art) - 0.4) < 0.01 ? "" : "its click's art at " + strength(art); }, "the " + side.toLowerCase() + " pad");
-            await rest();
+            await rest(function () { return strength(art) === 0; });
             if (strength(art) !== 0) fail("the " + side + " pad's click stays after the pointer");
         }
         var paddle = map.toRaw("ButtonA", P().ProfileId), a = d.art("ButtonA");
@@ -304,8 +308,9 @@
             [hat, [0.5, 0.85], "RawPov0Down", true, "the hat's down"], [hat, [0.15, 0.5], "RawPov0Left", true, "the hat's left"],
             [button, [0.3, 0.3], "RawBtn0", false, "the first button"], [last, [0.3, 0.3], "RawBtn" + (n[3] - 1), false, "the last button"]];
         for (var i = 0; i < today.length; i++) await press(today[i][0], today[i][1], today[i][2], lit(today[i][0], today[i][3]), today[i][4]);
-        await rest();
-        if (all(".pv-stage .rig-pick.hover").length || all(".pv-stage .rig-arrow, .pv-stage .rig-turn").some(shown)) fail("a control still shows the pointer");
+        var pointed = function () { return all(".pv-stage .rig-pick.hover").length > 0 || all(".pv-stage .rig-arrow, .pv-stage .rig-turn").some(shown); };
+        await rest(function () { return !pointed(); });
+        if (pointed()) fail("a control still shows the pointer");
         await flashes("RawBtn0", function () { return button.classList.contains("flash") ? 1 : 0; }, "the first button");
         await flashes("RawAxis2", function () { return trigger.classList.contains("flash") ? 1 : 0; }, "the trigger");
         await flashes("RawPov0Left", function () { return all(".pv-stage .rig-arrow.flash").some(shown) ? 1 : 0; }, "the hat's left");
@@ -338,7 +343,7 @@
         }
         await key("KbmKey41", "the A key");
         await key("KbmKeyA0", "the left Shift key");
-        await rest();
+        await rest(function () { return !shown(edge); });
         if (shown(edge)) fail("a key's edge stays after the pointer");
         var lights = all(".kbm-board .kbm-hit"), dots = all(".kbm-board .kbm-light");
         if (dots.length !== list(board.Lights).length) fail("the board draws " + dots.length + " lights for " + list(board.Lights).length);
@@ -358,7 +363,7 @@
         await press(arrows[1], [0.5, 0.3], "KbmScrollNeg", function () { return arrows[1].classList.contains("hover") ? "" : "no light on the arrow"; }, "the wheel's down", hits[2]);
         var moves = [["KbmMouseX", 0.8, 0.5], ["KbmMouseXNeg", 0.2, 0.5], ["KbmMouseY", 0.5, 0.2], ["KbmMouseYNeg", 0.5, 0.8]];
         for (var i = 0; i < moves.length; i++) await press(ring, [moves[i][1], moves[i][2]], moves[i][0], function () { return shown(way) ? "" : "no arrow in the ring"; }, "the mouse's movement (" + moves[i][0] + ")");
-        await rest();
+        await rest(function () { return !washes.some(shown) && !shown(way); });
         if (washes.some(shown) || shown(way)) fail("the mouse still shows the pointer");
 
         var shift = keyOf("KbmKeyA0");
