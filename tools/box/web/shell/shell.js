@@ -1952,10 +1952,15 @@
     // the box looks through first, as PadForge's page stays bound to it.
     var searchSeq = 0, padShown = -1;
 
+    // No name in PadForge is near this long. A long text pasted by mistake
+    // would hold up the box's other pages while it was searched for, and past
+    // the longest message the box takes it would end the page's connection.
+    var MOST_WORDS = 500;
+
     function askSearch(call, words) {
         var r = rootOf();
         searchSeq++;
-        if (r && Model && Model.invoke) Model.invoke(r, call, { seq: searchSeq, words: words, pad: padShown });
+        if (r && Model && Model.invoke) Model.invoke(r, call, { seq: searchSeq, words: words.slice(0, MOST_WORDS), pad: padShown });
     }
 
     function openSearch() {

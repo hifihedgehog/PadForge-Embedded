@@ -182,8 +182,9 @@ internal static class BoxSearch
     }
 
     // The settings only the box has, in markup such as PadForge's pages have, so
-    // that PadForge's own index builder reads them: the computer's keyboard
-    // layout (KeyboardLayouts.cs), a wired Xbox 360 controller's layout
+    // that PadForge's own index builder reads them: the page's access code
+    // (web/pages/settings.js), the computer's keyboard layout
+    // (KeyboardLayouts.cs), a wired Xbox 360 controller's layout
     // (Xbox360Layout.cs) and the display at the box's own port
     // (PageRoot.RemotePlay.cs). The tile names the extra, as on PadForge's page.
     const string Sheet = "<UserControl xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
@@ -197,19 +198,25 @@ internal static class BoxSearch
             <SettingResetButton/></StackPanel>
         """;
 
+    static string Card(string title, string rows) => $$"""
+        <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Style="{StaticResource CardTitle}" Text="{{Words(title)}}"/>{{rows}}</StackPanel></Border>
+        """;
+
     static readonly Dictionary<SearchPage, string> s_own = new()
     {
         [SearchPage.Pad] = Sheet + Picker("Box_Layout", "Xbox360LayoutBar",
             "Visibility=\"{Binding Xbox360LayoutBar.Shown, Converter={StaticResource BoolToVisibilityConverter}}\"") + "</UserControl>",
-        [SearchPage.Settings] = Sheet + $"<StackPanel x:Name=\"InputGroup\" controls:SettingSearch.Group=\"{Words("Settings_Group_Input")}\">"
-            + Picker("Box_KeyboardLayout", "ComputerKeyboard") + "</StackPanel></UserControl>",
-        [SearchPage.Extras] = Sheet + $$"""
-            <StackPanel><controls:ExtraTile Key="RemotePlay"/><StackPanel x:Name="RemotePlayPage"><Border Style="{StaticResource CardBorder}"><StackPanel>
-                <TextBlock Style="{StaticResource CardTitle}" Text="{{Words("Extras_TouchController_Card_Display")}}"/>
+        [SearchPage.Settings] = Sheet + $"<StackPanel><StackPanel x:Name=\"GeneralGroup\" controls:SettingSearch.Group=\"{Words("Settings_Group_General")}\">"
+            + Card("Dashboard_WebAccessCode", $$"""
+                <StackPanel><TextBlock Style="{StaticResource DzLabel}" Text="{{Words("Dashboard_WebAccessCode")}}"/>
+                    <Button Content="{{Words("Extras_CopyAddress")}}"/><Button Content="{{Words("Dashboard_WebNewAccessCode")}}"/></StackPanel>
+                """) + $"</StackPanel><StackPanel x:Name=\"InputGroup\" controls:SettingSearch.Group=\"{Words("Settings_Group_Input")}\">"
+            + Card("Box_KeyboardLayout", Picker("Box_KeyboardLayout", "ComputerKeyboard")) + "</StackPanel></StackPanel></UserControl>",
+        [SearchPage.Extras] = Sheet + "<StackPanel><controls:ExtraTile Key=\"RemotePlay\"/><StackPanel x:Name=\"RemotePlayPage\">"
+            + Card("Extras_TouchController_Card_Display", $$"""
                 <StackPanel><TextBlock Style="{StaticResource DzLabel}" Text="{{Words("Box_RemotePlay_UseDisplay")}}"/>
                     <CheckBox IsChecked="{Binding UsesDisplay}"/><SettingResetButton/></StackPanel>
-            </StackPanel></Border></StackPanel></StackPanel></UserControl>
-            """,
+                """) + "</StackPanel></StackPanel></UserControl>",
     };
 
     // Past every place of PadForge's own markup, since a place is known by its

@@ -277,6 +277,10 @@
         }
         out.records.push({ line: 100, check: "words that nothing matches give the line and the documentation's result alone, and so do the names of " + left.length + " parts the box leaves out" });
 
+        B.step("a long text pasted by mistake");
+        await type(new Array(100001).join("x"));
+        must(lines(window).length === 1, "a text of 100000 letters finds " + lines(window).length + " results");
+
         B.step("the time a letter takes");
         var word = "controller rumble", times = [];
         await type("");

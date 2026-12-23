@@ -192,8 +192,10 @@ static class SearchCheck
         FindsNothing(page, "this pc only");
         // The settings only the box has are found as PadForge's are.
         var keyboard = main.Settings.ComputerKeyboard;
-        Finds(page, "keyboard layout", "Keyboard Layout", ("page", "Settings"), ("kind", "Setting"), ("where", "Settings" + sep + "Input"),
+        Finds(page, "keyboard layout", "Keyboard Layout", ("page", "Settings"), ("kind", "Setting"), ("where", "Settings" + sep + "Input" + sep + "Keyboard Layout"),
             ("value", keyboard.Choices.First(c => c.Id == keyboard.Layout).Name));
+        Finds(page, "access code", "Access Code", ("page", "Settings"), ("kind", "Card"), ("group", "Settings"));
+        Finds(page, "new code", "New Code", ("page", "Settings"), ("kind", "Action"), ("where", "Settings" + sep + "General" + sep + "Access Code"));
         Finds(page, "use a display", "Use a Display", ("page", "Extras"), ("extra", "RemotePlay"), ("card", "Display"), ("value", "Off"));
         // This program loads no list of controllers, so the pick is told to show.
         var wired = main.Pads[1];
