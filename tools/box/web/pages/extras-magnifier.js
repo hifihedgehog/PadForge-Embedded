@@ -14,9 +14,9 @@
 
     var S = window.BoxShell, P = S.extrasParts;
 
-    // PadForge's words (Strings.resx). The footer is the box's own, since
-    // PadForge's speaks of Windows, and so is the pointer's line
-    // (model/PlatformWords.cs).
+    // PadForge's words (Strings.resx). The footer reads the box's own, since
+    // PadForge's speaks of Windows, and the pointer's line is one only the
+    // box has. Both come with /words.js (model/PlatformWords.cs).
     var W = BoxWords({
         Common_Pixels: "px",
         Extras_Tile_Magnifier: "A zoom lens, a full-screen zoom or a spotlight.",
@@ -47,8 +47,9 @@
         Extras_Magnifier_BorderColor: "Border Color",
         Extras_Magnifier_SpotlightSize: "Circle Size",
         Extras_Magnifier_SpotlightDim: "Darkness",
-        Extras_Magnifier_Footer: "The magnifier shows over a PC\u2019s picture on this device\u2019s own display. A " +
-            "macro can show or hide it, or show it only while held.",
+        Extras_Magnifier_Footer: "The lens and the spotlight show over windowed and borderless games, and clicks " +
+            "pass through them. Full Screen zooms the whole desktop with Windows\u2019 full-screen magnifier. A " +
+            "macro can show or hide the magnifier, or show it only while held.",
         Box_Magnifier_Pointer: "This device does not know where the PC\u2019s pointer is, so Pointer is the display\u2019s center.",
         Pad_Lighting_HexTooltip: "Enter a six-digit hex color (RRGGBB or #RRGGBB) and press Enter or click away to apply.",
         Pad_ResetSection_Format: "Reset {0}"

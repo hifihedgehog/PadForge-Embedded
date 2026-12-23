@@ -11,7 +11,6 @@
 // The input loop's thread types, and the display's thread looks.
 // ScreenKeysPainter.cs draws it. What is typed goes into no log.
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -19,7 +18,6 @@ using PadForge.Common.Input.OnScreenKeyboard;
 using PadForge.Engine;
 using PadForge.Engine.Data;
 using PadForge.Engine.Menus;
-using PadForge.Resources.Strings;
 
 namespace PadForge.Common.Input
 {
@@ -92,6 +90,7 @@ namespace BoxModel
         private bool _settle = true;
         private ScreenKeysEnd _end;
         private OskBoard[] _boards;
+        private ScreenLanguage _words; // the language of what stands on them
         private ScreenKeysView _view;
         private (int, int) _drawn, _told;
 
@@ -146,17 +145,17 @@ namespace BoxModel
 
         /// <summary>What the buttons do, in the order of PadForge's
         /// keyboard.</summary>
-        internal static readonly IReadOnlyList<ScreenHint> Hints =
+        internal static IReadOnlyList<ScreenHint> Hints =>
         [
             new(OskInput.South, Word("Osk_Hint_Type")), new(OskInput.West, Word("Osk_Hint_Backspace")), new(OskInput.North, Word("Osk_Hint_Space")),
             new(OskInput.Menu, DoneWord), new(OskInput.LeftShoulder, OskInput.RightShoulder, Word("Osk_Hint_Cursor")),
             new(OskInput.LeftTrigger, Word("Osk_Hint_Shift")), new(OskInput.RightTrigger, Word("Osk_Hint_Symbols")), new(OskInput.East, CancelWord),
         ];
 
-        private const string DoneWord = "Done", CancelWord = "Cancel";
+        private static string DoneWord => Word("TouchController_Arrange_Done");
+        private static string CancelWord => ScreenWords.Cancel;
 
-        /// <summary>PadForge's word, in English as all of the display.</summary>
-        private static string Word(string key) => Strings.ResourceManager.GetString(key, CultureInfo.InvariantCulture);
+        private static string Word(string key) => ScreenWords.Of(key);
 
         /// <summary>What stands on a key, as PadForge's window names it
         /// (OnScreenKeyboardWindow.SpecialName). Null for one that has a mark in
@@ -253,7 +252,9 @@ namespace BoxModel
         private void Lay()
         {
             ref var there = ref BoardsOf(_engine);
-            if (_boards != null && ReferenceEquals(there, _boards)) return;
+            var words = ScreenWords.Now;
+            if (_boards != null && ReferenceEquals(there, _boards) && words == _words) return;
+            if (words != _words) (_words, _view) = (words, null);
             there = _boards = [OskBoard.Build(Rows(), alignRight: false, suggestionRow: false, null)];
             _engine.GridFocus.Col = -1;
         }
@@ -268,7 +269,7 @@ namespace BoxModel
             var last = new List<OskKey> { Key(OskSpecial.Esc, 3), Key(OskSpecial.Space, 8 - (altGr ? 1 : 0) - (_secret ? 3 : 0)) };
             if (altGr) last.Add(Key(OskSpecial.AltGr, 1));
             last.AddRange([Key(OskSpecial.Left, 1), Key(OskSpecial.Right, 1), Key(OskSpecial.Delete, 1)]);
-            if (_secret) last.Add(new OskKey { Kind = OskKeyKind.Special, Special = OskSpecial.Function, Scan = Reveal, W = 3, Text = _shown ? "Hide password" : "Show password" });
+            if (_secret) last.Add(new OskKey { Kind = OskKeyKind.Special, Special = OskSpecial.Function, Scan = Reveal, W = 3, Text = Word(_shown ? "Box_SetUp_HidePassword" : "Box_SetUp_ShowPassword") });
             rows[^1] = last.ToArray();
             return rows;
         }

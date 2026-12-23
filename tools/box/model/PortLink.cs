@@ -62,6 +62,10 @@ namespace BoxModel
                 throw new MissingFieldException(nameof(HMaestroVirtualController), "_inboundRumblePack");
         }
 
+        /// <summary>The HIDMaestro controller PadForge's virtual controller
+        /// holds, or null.</summary>
+        internal static HMController ControllerOf(HMaestroVirtualController vc) => (HMController)s_controller.GetValue(vc);
+
         /// <summary>Sets the motor values and the force of the pad presented
         /// on <paramref name="port"/> to zero. Returns the pad, or -1 when
         /// the port holds no controller yet or no virtual controller holds
@@ -74,7 +78,7 @@ namespace BoxModel
             for (int i = 0; i < controllers.Length; i++)
             {
                 if (controllers[i] is not HMaestroVirtualController vc) continue;
-                if (!ReferenceEquals(s_controller.GetValue(vc), target)) continue;
+                if (!ReferenceEquals(ControllerOf(vc), target)) continue;
                 int pad = vc.FeedbackPadIndex;
                 var states = engine.VibrationStates;
                 if (pad < 0 || pad >= states.Length || states[pad] == null) return -1;

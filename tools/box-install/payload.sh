@@ -104,10 +104,15 @@ fi
 version="$(sed -n 's/^\[assembly: AssemblyVersion("\([0-9]*\.[0-9]*\.[0-9]*\)\.0")\].*/\1/p' "$repo/tools/box/model/SharedVersion.cs")"
 [ -n "$version" ] || { echo "tools/box/model/SharedVersion.cs names no version, no payload made"; exit 1; }
 # The build's identity, which About shows and the update compares
-# (StampBoxBuildIdentity in BoxModel.csproj): the count of the commits the
-# box and its page are built from together, so a new commit on either branch
-# counts up, and the box commit's hashes.
-boxbuild="$(( ${BUILDBASE:-3000} + $(git -C "$repo" rev-list --count HEAD "$pagecommit") ))"
+# (StampBoxBuildIdentity in BoxModel.csproj): a start (BuildStart in
+# BoxUpdate.cs) and the count of the commits the box and its page are built from
+# together, so a new commit on either branch counts up, and the box commit's
+# hashes. BUILDBASE is another start, for a tree whose history the update address
+# does not hold. It has to be lower, so that every release is newer.
+buildstart="$(sed -n 's/^ *internal const int BuildStart = \([1-9][0-9]*\);.*/\1/p' "$repo/tools/box/model/BoxUpdate.cs")"
+[ -n "$buildstart" ] || { echo "tools/box/model/BoxUpdate.cs names no BuildStart, no payload made"; exit 1; }
+boxbuild="$(( ${BUILDBASE:-$buildstart} + $(git -C "$repo" rev-list --count HEAD "$pagecommit") ))"
+[ "${BUILDBASE:-$buildstart}" = "$buildstart" ] || [ "$boxbuild" -le "$buildstart" ] || { echo "BUILDBASE gives this build the number $boxbuild, which a release has, no payload made"; exit 1; }
 boxsha="$(git -C "$repo" rev-parse HEAD)"
 
 inputs="${INPUTS:-$repo/../inputs}"
@@ -175,6 +180,9 @@ aslf=(-c core.autocrlf=false -c core.eol=lf)
 git -C "$repo" "${aslf[@]}" archive "HEAD:tools/box/sdlble" | tar -xf - -C "$p/src/sdlble"
 git -C "$sdl" "${aslf[@]}" archive "$sdlc:include" SDL3 | tar -xf - -C "$p/src/sdlble/include"
 rm -f "$p"/src/sdlble/include/SDL3/SDL_{opengl,egl,test}*.h
+# The fork's I-Force haptic driver, for the serial wheels and joysticks.
+git -C "$sdl" "${aslf[@]}" archive "$sdlc:src" haptic/SDL_syshaptic.h haptic/hidapi/SDL_hidapihaptic_c.h \
+    haptic/hidapi/SDL_hidapihaptic_iforce.c joystick/SDL_iforce_proto.c joystick/SDL_iforce_proto.h | tar -xf - -C "$p/src/sdlble"
 git -C "$sdl" "${aslf[@]}" archive "$sdlc:src/joystick" SDL_sysjoystick.h SDL_joystick_c.h usb_ids.h ble \
     windows/SDL_blegattjoystick.c windows/SDL_ble_switch2joystick.c windows/SDL_ble_gatt.h windows/SDL_forkdetect.c \
     windows/SDL_forkdetect.h | tar -xf - -C "$p/src/sdlble/joystick"

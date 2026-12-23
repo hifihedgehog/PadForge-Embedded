@@ -242,6 +242,8 @@ PadForge.App/Services/RemotePlay/RemotePlaySessions.cs
 PadForge.App/Services/RemotePlay/RemotePlayData.cs
 PadForge.App/Services/RemotePlay/RemotePlayStore.cs
 PadForge.App/Services/RemotePlay/RemotePlayTalk.cs
+PadForge.App/Services/RemotePlay/RemotePlayInput.cs
+PadForge.App/Common/Input/TouchOutput.cs
 PadForge.App/Services/WebMenusService.cs
 PadForge.App/ViewModels/DashboardViewModel.cs
 PadForge.App/ViewModels/DevicesViewModel.List.cs

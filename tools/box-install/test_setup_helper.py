@@ -505,6 +505,64 @@ class States(HelperCase):
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("up", "home"), self.nm.calls)
 
+    def test_a_guest_who_stays_does_not_hold_the_box(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.nm.station_count = 1
+        for _ in range(29):
+            self.clock.t += 30
+            self.h.step()
+            self.assertEqual(self.h.state, "hotspot")
+        self.clock.t += 31
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIn(("up", "home"), self.nm.calls)
+
+    def test_a_guest_stays_on_a_box_with_no_saved_network(self):
+        self.nm.scan_list = [net("Home")]
+        self.h.step()
+        self.nm.station_count = 1
+        for _ in range(100):
+            self.clock.t += 30
+            self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertEqual([c for c in self.nm.calls if c[0] == "up"], [("up", self.h.hotspot_uuid)])
+
+    def test_a_guest_who_knows_the_password_stays(self):
+        self.h.password = "12345678"
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.nm.station_count = 1
+        for _ in range(100):
+            self.clock.t += 30
+            self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertNotIn(("up", "home"), self.nm.calls)
+
+    def test_a_join_that_comes_as_the_look_starts(self):
+        self.nm.scan_list = [net("Home"), net("Den")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.clock.t += 901
+
+        def stations():
+            self.assertTrue(self.h.answer({"op": "join", "id": net("Den")["id"], "password": "12345678"})["accepted"])
+            return 1
+        self.nm.stations = stations
+        self.h.step()
+        self.h.step()
+        self.assertEqual(self.h.answer({"op": "state"})["network"], "Den")
+        self.assertNotIn(("up", "home"), self.nm.calls)
+
     def test_retry_joins_a_saved_network_whose_name_is_not_utf8(self):
         raw = b"Caf\xe9"
         self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"PadForge-Setup-0001")

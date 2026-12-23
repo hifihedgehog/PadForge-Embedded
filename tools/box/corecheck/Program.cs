@@ -98,6 +98,8 @@
 // not at all (PairCheck.cs).
 // --kbm checks what a Keyboard + Mouse slot with nothing picked presents, on a
 // stand-in port (KbmCheck.cs).
+// --room checks what controllers the port has no room for are told, and that they
+// come once they fit (RoomCheck.cs).
 // --midi reads MIDI bytes as the box reads a MIDI device (MidiCheck.cs).
 // --keys checks what the box's own keyboard and mouse send for a macro's keys,
 // text and clicks (KeysCheck.cs).
@@ -158,6 +160,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();
         if (args.Length > 3 && args[0] == "--serial") return SerialCheck.Dialog(args);
         if (args.Length > 0 && args[0] == "--kbm") return KbmCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--room") return RoomCheck.Run(args);
         if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
         if (args.Length > 0 && args[0] == "--apex4") return Apex4Check.Run(args);
         if (args.Length > 0 && args[0] == "--capture") return CaptureCheck.Run(args);

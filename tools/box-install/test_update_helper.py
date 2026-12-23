@@ -14,9 +14,11 @@ import io
 import json
 import os
 import shutil
+import socket
 import sys
 import tarfile
 import threading
+import time
 
 helper_dir, work = sys.argv[1:3]
 spec = importlib.util.spec_from_file_location("update_helper", os.path.join(helper_dir, "update_helper.py"))
@@ -79,6 +81,15 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
             self.send_header("Location", "http://feed.example/f" + self.path[5:])
             self.end_headers()
             return
+        if self.path.startswith("/cut/"):
+            # The line drops in the middle of an answer sent in pieces.
+            self.protocol_version = "HTTP/1.1"
+            self.send_response(200)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"100\r\n{")
+            self.close_connection = True
+            return
         super().do_GET()
 
     def log_message(self, *a):
@@ -91,9 +102,10 @@ address = os.path.join(work, "update.json")
 with open(address, "w") as f:
     json.dump({"feed": "http://127.0.0.1:%d/f" % srv.server_address[1]}, f)
 
-started = []
+started, running = [], set()
+mark = os.path.join(work, "installing")
 h = uh.Helper(state_dir=state, downloads=downloads, address_file=address, arch=lambda: "arm64",
-              starter=lambda uid: started.append(uid))
+              starter=lambda uid: started.append(uid), installing=mark, active=lambda uid: uid in running)
 results = []
 
 
@@ -160,6 +172,47 @@ check("a second prepare drops the first", {"first_gone": not os.path.exists(os.p
 check("discard", h.answer({"op": "discard", "id": b["id"]}), {"ok": True})
 check("discarded folder gone", {"gone": not os.path.exists(os.path.join(state, b["id"]))}, {"gone": True})
 check("no leftovers", {"n": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"n": 0})
+
+
+# The power goes while an install runs.
+def left():
+    return {"folders": len([d for d in os.listdir(state) if uh.ID.match(d)]), "started": len(started)}
+
+
+def cut(**extra):
+    """A box as a cut leaves it, with `extra` in the attempt's record."""
+    started.clear()
+    uid = req(name, sha)["id"]
+    h.answer({"op": "install", "id": uid})
+    path = os.path.join(state, "attempt.json")
+    with open(path) as f:
+        att = json.load(f)
+    att.update(extra)
+    with open(path, "w") as f:
+        json.dump(att, f)
+    started.clear()
+    return uid
+
+
+uid = cut()
+h.clean()
+check("a cut before the files moved installs nothing", left(), {"folders": 0, "started": 0})
+open(mark, "w").close()
+uid = cut()
+running.add(uid)
+h.clean()
+check("an install that runs is left alone", left(), {"folders": 1, "started": 0})
+running.clear()
+h.clean()
+check("a cut while the files moved installs again", left(), {"folders": 1, "started": 1})
+h.clean()
+check("a second cut does so again", left(), {"folders": 1, "started": 2})
+h.clean()
+check("a third gives up", left(), {"folders": 0, "started": 2})
+cut(result="failed")
+h.clean()
+check("an install that ended is not run again", left(), {"folders": 0, "started": 0})
+os.unlink(mark)
 own = "http://127.0.0.1:%d" % srv.server_address[1]
 for feed, taken in (("https://api.github.com/repos/o/r", True), (own + "/f", True), ("http://localhost:8099/feed", True),
                     ("http://feed.example/f", False), ("http://127.0.0.1.feed.example/f", False),
@@ -174,8 +227,43 @@ check("a plain address elsewhere installs nothing", req(name, sha), {"error": "t
 with open(address, "w") as f:
     json.dump({"feed": own + "/away"}, f)
 check("a redirect to a plain address elsewhere", req(name, sha), {"error": "the update address did not answer: ValueError"})
+with open(address, "w") as f:
+    json.dump({"feed": own + "/cut"}, f)
+check("an answer that breaks off", req(name, sha), {"error": "the update address did not answer: IncompleteRead"})
 os.unlink(address)
 check("no address", req(name, sha), {"error": "this box has no update address"})
+
+
+def ask(sock, line):
+    """A request over the helper's socket, and its answer, or nothing when
+    the helper has ended."""
+    try:
+        with socket.socket(socket.AF_UNIX) as c:
+            c.settimeout(10)
+            c.connect(sock)
+            c.sendall(line + b"\n")
+            return json.loads(c.recv(4096) or b"{}")
+    except OSError:
+        return {}
+
+
+if os.geteuid() == 0:
+    sock = os.path.join(work, "helper.sock")
+    threading.Thread(target=uh.serve, args=(h, sock, 0, 0), daemon=True).start()
+    while not os.path.exists(sock):
+        time.sleep(0.05)
+    with open(address, "w") as f:
+        json.dump({"feed": own + "/f"}, f)
+    record = os.path.join(feed_dir, "f", "releases", "tags", "latest-v7-dev")
+    line = json.dumps({"op": "prepare", "file": name, "sha256": sha, "asset": ASSET, "pre": True, "major": 7,
+                       "commit": COMMIT, "build": 1700}).encode()
+    for what, text in (("a list of downloads that is a number", '{"assets": 5}'), ("a record of nothing but brackets", "[" * 100000)):
+        with open(record, "w") as f:
+            f.write(text)
+        check(what, {"answered": "error" in ask(sock, line)}, {"answered": True})
+    check("a request of nothing but brackets", {"answered": "error" in ask(sock, b"[" * 8000)}, {"answered": True})
+    check("the helper answers after them", ask(sock, b'{"op": "discard"}'), {"ok": True})
+    check("they leave nothing behind", {"n": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"n": 0})
 srv.shutdown()
 print("RESULT %d of %d passed" % (sum(results), len(results)))
 shutil.rmtree(work, ignore_errors=True)

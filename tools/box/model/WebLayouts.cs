@@ -12,11 +12,14 @@
 // (shims/BoundaryHidMaestro.cs).
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
+using PadForge.Common.Themes;
 using PadForge.Models2D;
 using PadForge.Services;
 using PadForge.Views;
@@ -126,9 +129,19 @@ static class WebLayouts
     public static void ServeFile(HttpListenerContext ctx) => ServeStaticFile(s_server.Value, ctx);
 
     /// <summary>Answers with PadForge's Remote Play page, as its server does
-    /// (WriteOwnPage). It has no cookie: PadForge knows a browser by one, and
-    /// the box by its own (PageServer.cs).</summary>
-    public static void ServePlayPage(HttpListenerContext ctx) => WriteOwnPage(null, ctx, "play.html", null);
+    /// (WriteOwnPage), in the theme's colors and with one script of the box's
+    /// behind its own, which loads the page again after an update
+    /// (web/shell/play-build.js). The script and the answer's header name the
+    /// program's build. The page has no cookie: PadForge knows a browser by
+    /// one, and the box by its own (PageServer.cs).</summary>
+    public static void ServePlayPage(HttpListenerContext ctx)
+    {
+        using var file = new StreamReader(typeof(WebControllerServer).Assembly.GetManifestResourceStream("PadForge.WebAssets.play.html"), Encoding.UTF8);
+        const string end = "</body>";
+        string page = file.ReadToEnd().Replace(end, $"<script src=\"/shell/play-build.js\" data-build=\"{PageWords.Build}\"></script>\n{end}", StringComparison.Ordinal);
+        ctx.Response.Headers[PageServer.BuildHeader] = PageWords.Build;
+        WritePrivate(null, ctx.Response, 200, "text/html; charset=utf-8", WebThemeSheet.Dress("/play.html", Encoding.UTF8.GetBytes(page)), null);
+    }
 
     static WebControllerServer Make()
     {
@@ -151,8 +164,8 @@ static class WebLayouts
     static extern void ServeStaticFile(WebControllerServer server, HttpListenerContext ctx);
 
     // A static member: the first argument names its type and is not read.
-    [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "WriteOwnPage")]
-    static extern void WriteOwnPage(WebControllerServer type, HttpListenerContext ctx, string file, string setCookie);
+    [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "WritePrivate")]
+    static extern void WritePrivate(WebControllerServer type, HttpListenerResponse response, int status, string contentType, byte[] bytes, string setCookie);
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_imageCache")]
     static extern ref Dictionary<string, byte[]> ImageCache(WebControllerServer server);
