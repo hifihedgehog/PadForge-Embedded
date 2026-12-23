@@ -15,8 +15,9 @@
 
     var S = window.BoxShell, P = S.extrasParts;
 
-    // PadForge's words (Strings.resx). The output's note and the last line are
-    // the box's own (model/PlatformWords.cs).
+    // PadForge's words (Strings.resx). The output's note reads the box's own,
+    // and the last line is one only the box has. Both come with /words.js
+    // (model/PlatformWords.cs).
     var W = BoxWords({
         Common_Seconds: "seconds",
         Extras_Tile_Overlays: "Show menus, layers, profile switches and device connections while you play.",
@@ -37,9 +38,8 @@
         Extras_Overlays_Duration: "Duration",
         Extras_Overlays_DurationNote: "How long the profile, controller and device overlays stay. A disconnect stays " +
             "twice as long, and the Shift Layer Flyout stays as long as its layer sets.",
-        Extras_Overlays_OutputNote: "The overlays show on the display connected to this device, over PadForge\u2019s " +
-            "pages and over a PC\u2019s picture. RivaTuner Statistics Server draws inside a game on a PC, so it is not " +
-            "an output here.",
+        Extras_Overlays_OutputNote: "RivaTuner Statistics Server draws the overlays inside a game, exclusive " +
+            "fullscreen included. The Menu Overlay always shows in PadForge\u2019s window.",
         Extras_Overlays_SavedInProfile: "Every setting on this page is saved in the profile, so each game\u2019s " +
             "profile keeps its own.",
         DeviceType_Gamepad: "Gamepad",
