@@ -1337,12 +1337,23 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 .pm-src-gauge-track { stroke: var(--SteelLineBrush); }
 .pm-src-gauge-arc { stroke: var(--EmberBrush); }
 
+/* A narrow page and a short one (pad.css): the page scrolls the picture and
+   the list's rows, with the columns' heads under the sections' line. */
+@media (max-width: 640.98px), (max-height: 500px) {
+    .pv-section { height: auto; padding-top: 12px; }
+    .pv-scroll { overflow: visible; scrollbar-gutter: auto; }
+    .pm-page { margin-bottom: 12px; }
+    .pm-card { overflow: clip; }
+    .pm-page, .pm-card, .pm-tablewrap, .pm-table { flex: none; }
+    .pm-table { overflow: visible; }
+    .pm-listhead { position: sticky; top: 42px; z-index: 4; background: var(--SteelGroundBrush); }
+    .pm-row, .pm-band { scroll-margin-block: 130px 20px; }
+}
+
 /* A narrow page (shell/shell.css): what stands on one line wraps where it
    would run out of its card, and the picture's tools at its corner leave the
    button at the other corner its place. */
 @media (max-width: 640.98px) {
-    .pv-section { height: auto; padding-top: 12px; }
-    .pv-scroll { overflow: visible; scrollbar-gutter: auto; }
     .pv-card-head { padding: 10px 12px; }
     .pv-corner-tools, .model-corner-tools { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; max-width: calc(100% - 56px); }
     .pm-outrow, .pm-pairsrow, .pm-pairwrap { flex-wrap: wrap; row-gap: 6px; }
@@ -1360,15 +1371,8 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
     .ui-field.pm-search { flex: 1 1 120px; width: auto; min-width: 0; }
 
     /* The list: a row's cells stand under its name and its end with the
-       row's whole width, and the columns' heads under theirs. The page
-       scrolls its rows (pad.css), with the heads under the sections' line
-       and the sideways bar at the window's foot. */
-    .pm-page { margin-bottom: 12px; }
-    .pm-card { overflow: clip; }
-    .pm-page, .pm-card, .pm-tablewrap, .pm-table { flex: none; }
-    .pm-table { overflow: visible; }
-    .pm-listhead { position: sticky; top: 42px; z-index: 4; background: var(--SteelGroundBrush); }
-    .pm-row, .pm-band { scroll-margin-block: 130px 20px; }
+       row's whole width, and the columns' heads under theirs, with the
+       sideways bar at the window's foot. */
     .pm-hscroll { position: sticky; bottom: 0; margin-inline: 16px 8px; }
     .pm-card.hscroll .pm-table { margin-bottom: 0; }
     .pm-line { grid-template-columns: minmax(0, 1fr) auto; }

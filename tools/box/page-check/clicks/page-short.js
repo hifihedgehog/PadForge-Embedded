@@ -1,0 +1,87 @@
+// Checks the pages on a phone turned on its side: wide, and as low as 330
+// pixels under the browser's own bars. Devices and a controller's page have a
+// head over a part that scrolls by itself, and there the head would leave that
+// part almost no height. So the page scrolls as a whole (pages/pad.css,
+// pages/devices.css and pages/pad-mappings.css).
+// - At 844 by 330 and 932 by 380, and in a tablet's 1024 by 480: each section
+//   of a controller's page, Mappings as the picture and as the list, and
+//   Devices, scroll in no less than the page area's height, and to their end.
+// - The sections' line stays at the top of a page that is scrolled.
+// - A taller window keeps the head in its place.
+// The run makes one Xbox controller and deletes it.
+(async function () {
+    "use strict";
+    var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
+    var args = window.__boxClick || {}, out = B.result("shell/shell.js");
+    var startHash = location.hash, made = -1, faults = [], places = 0;
+
+    function box(el) { return el.getBoundingClientRect(); }
+    function name(el) { return el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + "." + String(el.className).split(" ")[0]; }
+    // Everything the page has stands in parts that show at least the page
+    // area's height, or in ones too small to hold a row.
+    async function look(what) {
+        await B.sleep(500);
+        places++;
+        var page = document.querySelector(".page:not([hidden])"), room = page.clientHeight;
+        Array.prototype.forEach.call(page.querySelectorAll("*"), function (el) {
+            var o = getComputedStyle(el).overflowY;
+            if (o === "visible" || o === "clip" || el.clientWidth < 200 || el.closest(".ui-combo, svg")) return;
+            if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight < room - 60)
+                faults.push(what + ": " + name(el) + " shows " + el.clientHeight + " of " + el.scrollHeight + " pixels");
+        });
+        if (page.scrollWidth > page.clientWidth + 1) faults.push(what + ": the page is " + page.scrollWidth + " wide in " + page.clientWidth);
+        page.scrollTop = 1e6;
+        await B.sleep(100);
+        var band = page.querySelector(".section-band");
+        if (page.scrollTop > 200 && band && Math.abs(box(band).top - box(page).top) > 1) faults.push(what + ": the sections' line left the top");
+        if (typeof window.cdpShot === "function" && args.shots) {
+            window.cdpShot(JSON.stringify({ name: what.toLowerCase().replace(/[^a-z0-9]+/g, "-") }));
+            await B.sleep(400);
+        }
+        page.scrollTop = 0;
+    }
+
+    try {
+        B.deadline(args.limitMs || 120000);
+        await B.waitFor(function () { var r = M.root(); return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices; }, 20000, "the graph");
+        if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
+        M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
+        await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the pane");
+        made = S.navItems()[0].PadIndex;
+        for (var v of args.views || [[844, 330], [932, 380], [1024, 480]]) {
+            var at = v.join(" by ") + ", ";
+            await B.viewSize(v[0], v[1]);
+            location.hash = "#/devices";
+            await look(at + "Devices");
+            location.hash = "#/pad/" + (made + 1);
+            var sections = await B.waitFor(function () {
+                var s = Array.from(document.querySelectorAll("#page-pad .section-strip-button")).filter(function (b) { return b.getClientRects().length; });
+                return s.length && s;
+            }, 5000, "the controller's sections");
+            for (var i = sections.length - 1; i >= 0; i--) {
+                sections[i].click();
+                await look(at + "section " + (i + 1));
+            }
+            var views = await B.waitFor(function () { var w = document.querySelectorAll("#page-pad .pv-card-head .segment"); return w.length > 1 && w; }, 5000, "Picture and List");
+            views[1].click();
+            await B.waitFor(function () { return document.querySelector("#page-pad .pm-row"); }, 5000, "the mapping list");
+            await look(at + "the list");
+            document.querySelector("#page-pad .pv-card-head .segment").click();
+        }
+        await B.viewSize(1100, 700);
+        await B.sleep(500);
+        if (getComputedStyle(document.getElementById("pad-section-host")).overflowY === "visible") faults.push("a window 700 high scrolls its head away");
+        if (faults.length) throw new Error(faults.join(" || "));
+        out.records.push({ line: 0, check: places + " places on a phone turned on its side scroll with their page, whose sections' line stays at the top" });
+        out.ok = true;
+    } catch (e) {
+        out.error = String(e && e.message || e);
+    } finally {
+        try {
+            if (made >= 0) M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: made });
+            await B.viewSize();
+            location.hash = startHash;
+        } catch (e) { out.ok = false; }
+    }
+    return out;
+})()
