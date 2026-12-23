@@ -19,6 +19,12 @@
 // under it on Home, each extra's own page with its folds open, and Read
 // Your Recording over a snapshot the run saves and deletes again.
 //
+// A slot shows a section only where its controller has something for it:
+// Lights & Sound and Motion & Touch need a device under Driven by that has
+// them. A section the slot does not offer has an empty page, so the run
+// names it in the notes and does not read it. To have both read, put a
+// controller with lights and motion under Driven by first.
+//
 // The clean-up, which also runs after a failure, removes the frame, puts
 // back the language, the slot's tab, the settings group and the Motion
 // Server the box held, and deletes that snapshot. A part of it that fails
@@ -423,6 +429,14 @@
             page.scrollTop = 0;
             if (screens) out.notes.push(name + ": " + screens + " more screens read");
         }
+        // Whether the slot's strip offers the section that holds a tab
+        // (pages/pad.js, SECTION_TABS and tabShows).
+        var SECTIONS = [[0, 2, 17], [3, 4, 14], [5, 9, 6, 11, 16], [8, 10, 13], [7, 12], [1, 15]], unread = [];
+        function offered(fp, tab) {
+            var at = SECTIONS.findIndex(function (tabs) { return tabs.indexOf(tab) >= 0; });
+            var b = qa("#page-pad .section-strip-button", frame.contentDocument)[at];
+            return !!b && !b.hidden && (tab !== 17 || fp.OutputTabVisible !== false);
+        }
         for (var ri = 0; ri < ROUTES.length; ri++) {
             var name = ROUTES[ri][0];
             B.step("the frame's " + name);
@@ -430,6 +444,7 @@
             if (ROUTES[ri].length > 2 && padId != null) {
                 await B.sleep(1500);
                 var fm = fw().padforge && fw().padforge.model, fp = fm && fm.byId(padId);
+                if (fp && !offered(fp, ROUTES[ri][2])) { unread.push(name); continue; }
                 if (fp) fm.set(fp, "SelectedConfigTab", ROUTES[ri][2]);
             }
             await B.sleep(3000);
@@ -450,6 +465,7 @@
             if (r.pillLeft === false || r.dotsInOrder === false) fails.push(name + " the tile face is mirrored");
             if (r.units !== r.flipped) fails.push(name + " " + (r.units - r.flipped) + " of " + r.units + " units not flipped");
         }
+        if (unread.length) out.notes.push("not read, since slot 1 does not offer them: " + unread.join(", "));
         if (EXTRAS) {
             var fd = frame.contentDocument;
             var catalog = function () { return q("#page-extras .ex-catalog", fd); };
