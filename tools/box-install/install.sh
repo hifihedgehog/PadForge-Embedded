@@ -160,6 +160,14 @@ for m in $(dpkg-query -W -f '${Package} ${Status}\n' 'linux-image-*' 2> /dev/nul
 done
 runtime=$(grep -v '^#' "$here/packages" | grep . | tr '\n' ' ')
 build="gcc libc6-dev make $dkms$headers"
+# A cut while a package was unpacked leaves it in part, and apt then calls it
+# the newest version and passes over it.
+half=$(dpkg-query -W -f '${db:Status-Eflag} ${Package}:${Architecture}\n' | awk '$1 == "reinstreq" { print $2 }')
+if [ -n "$half" ]; then
+    say "installing again what was cut short: $(echo $half)"
+    # shellcheck disable=SC2086
+    apt install -y --no-install-recommends --no-remove --reinstall $half || say "not everything that was cut short could be installed again"
+fi
 say "installing packages"
 # shellcheck disable=SC2086
 apt install -y --no-install-recommends $runtime $build || {

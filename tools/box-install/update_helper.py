@@ -405,7 +405,8 @@ class Helper:
     def clean_half_made(self, folders=HALF_MADE, lock=INSTALL_LOCK):
         """At the helper's start: what an install that a cut ended had made
         ready goes, since it takes as much room as the program and the next
-        download needs that room. It stays while an install runs."""
+        download needs that room. It stays while an install runs. rmtree
+        follows no link, so the box's user can lead it nowhere else."""
         try:
             with open(lock, "w", encoding="utf-8") as f:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
