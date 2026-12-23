@@ -265,8 +265,12 @@ namespace BoxModel
             canvas.Restore();
             Border(canvas, new SKRect(0, bar, width, (float)p.Height), 6, p.Bar);
             // The grip, 12 wide and 4 off the corner: M 0,12 L 12,0 L 12,12 Z.
-            using var corner = new SKPath();
-            corner.AddPoly([new(width - 16, (float)p.Height - 4), new(width - 4, (float)p.Height - 16), new(width - 4, (float)p.Height - 4)], close: true);
+            using var outline = new SKPathBuilder();
+            outline.MoveTo(width - 16, (float)p.Height - 4);
+            outline.LineTo(width - 4, (float)p.Height - 16);
+            outline.LineTo(width - 4, (float)p.Height - 4);
+            outline.Close();
+            using var corner = outline.Detach();
             using var fill = new SKPaint { IsAntialias = true, Color = Of(PadForge.Views.TouchpadOverlay.s_edge) };
             canvas.DrawPath(corner, fill);
             canvas.Restore();

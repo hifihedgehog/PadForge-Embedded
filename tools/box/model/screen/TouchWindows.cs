@@ -234,7 +234,7 @@ namespace BoxModel
                     fixed (byte* pixels = w.Pixels)
                     {
                         using var image = SKImage.FromPixels(new SKImageInfo(w.Place.Width, w.Place.Height, SKColorType.Bgra8888, SKAlphaType.Premul), (IntPtr)pixels, w.Place.Width * 4);
-                        canvas.DrawImage(image, w.Place.X, w.Place.Y);
+                        canvas.DrawImage(image, w.Place.X, w.Place.Y, SKSamplingOptions.Default);
                     }
                 }
         }

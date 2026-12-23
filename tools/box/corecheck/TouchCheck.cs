@@ -6,6 +6,7 @@
 // there as pictures, to be looked at. With "panels" and a number it reads the
 // touch panels that are there for that many seconds, and says what each finger
 // does. With "show" it puts a pad on a display (TouchShow.cs).
+using System.Runtime.CompilerServices;
 using BoxModel;
 using PadForge.Common;
 using PadForge.Common.TouchController;
@@ -34,6 +35,7 @@ static class TouchCheck
         if (args.Length > 1) return Write(args[1]);
         TheDrawing();
         TheSlots();
+        TheReader();
         ThePlane();
         TheDesk();
         TheWindows();
@@ -210,6 +212,34 @@ static class TouchCheck
         there.Now[TouchSlots.ABS_MT_POSITION_Y] = [200, 0];
         there.Slots.Again();
         Is("a finger that was down before the box looked", there.Said(), "+a10,50");
+    }
+
+    // ----- the reader's thread ---------------------------------------------
+
+    /// <summary>The reader goes round once for each report of a panel, as long as
+    /// the display is there. A round that keeps some of its thread's stack would
+    /// end the program after half an hour of play.</summary>
+    static void TheReader()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        const int rounds = 400;
+        nint first = 0, last = 0;
+        int round = 0;
+        using var went = new SemaphoreSlim(0);
+        long Due(long now)
+        {
+            byte here = 0;
+            last = Unsafe.ByteOffset(ref Unsafe.NullRef<byte>(), ref here);
+            if (round++ == 0) first = last;
+            went.Release();
+            return long.MaxValue;
+        }
+        using (var panels = new TouchPanels(_ => { }, Due, () => { }, _ => { }))
+        {
+            panels.Start();
+            while (went.Wait(5000) && round <= rounds) panels.Wake();
+        }
+        Is("each round of the reader leaves its stack as it was", $"{round > rounds} {(first - last) / rounds} bytes", "True 0 bytes");
     }
 
     // ----- the places ------------------------------------------------------
@@ -868,7 +898,7 @@ static class TouchCheck
         // A picture below, so that what lets it through can be seen.
         canvas.Clear(new SKColor(40, 90, 60));
         using var drawn = SKImage.FromPixelCopy(info, bgra, width * 4);
-        canvas.DrawImage(drawn, 0, 0);
+        canvas.DrawImage(drawn, 0, 0, SKSamplingOptions.Default);
         canvas.Flush();
         using var image = SKImage.FromBitmap(on);
         using var data = image.Encode(SKEncodedImageFormat.Png, 90);
