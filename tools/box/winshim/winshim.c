@@ -1890,11 +1890,11 @@ EXPORT DWORD GetGuiResources(HANDLE process, DWORD flags)
 }
 
 /* Displays, for PadForge's DisplayBounds (Common/Crosshairs/DisplayBounds.cs
-   46-59), which TouchControllerService reads while InputService is built.
+   47-60), which TouchControllerService reads while InputService is built.
    The box has no display. EnumDisplayMonitors finds no monitor and returns
    TRUE, MonitorFromPoint finds none, and GetMonitorInfoW has no monitor to
-   describe. DisplayBounds reads that as a rectangle of no size (lines 68-71
-   and 92-97). */
+   describe. DisplayBounds reads that as a rectangle of no size (lines 69-72
+   and 101-106). */
 typedef struct
 {
     int32_t x, y;
@@ -2219,7 +2219,7 @@ _Static_assert(sizeof(RAWINPUTDEVICE) == 16, "RAWINPUTDEVICE");
 _Static_assert(sizeof(RAWINPUTDEVICELIST) == 16, "RAWINPUTDEVICELIST");
 _Static_assert(sizeof(RID_DEVICE_INFO) == 32, "RID_DEVICE_INFO");
 _Static_assert(sizeof(HIDD_ATTRIBUTES) == 12, "HIDD_ATTRIBUTES");
-/* And those of the hook structures (InputHookManager.cs 168-187). */
+/* And those of the hook structures (InputHookManager.cs 169-188). */
 _Static_assert(sizeof(KBDLLHOOKSTRUCT) == 24, "KBDLLHOOKSTRUCT");
 _Static_assert(sizeof(MSLLHOOKSTRUCT) == 32, "MSLLHOOKSTRUCT");
 
@@ -2921,7 +2921,7 @@ static void run_call(struct queue *q)
    only once its queue holds a message the thread has not looked at for
    5 s (is_queue_hung, queue.c 1243-1248, used at 1931). PadForge's hook
    thread does nothing but wait in GetMessageW (InputHookManager.cs
-   672-675), so only a hook that has stopped answering meets either test. */
+   685-688), so only a hook that has stopped answering meets either test. */
 static intptr_t call_hook(struct hook *h, intptr_t wparam, const void *data, size_t size)
 {
     if (h->queue->hung)
@@ -3005,7 +3005,7 @@ static int unhook(struct queue *q, uintptr_t handle)
 }
 
 /* SetWindowsHookExW, for InputHookManager's thread (InputHookManager.cs
-   47-53 and 651-688), which PadForge starts when a mapping holds a key, a
+   47-53 and 664-701), which PadForge starts when a mapping holds a key, a
    mouse button, movement or a wheel back from the computer, or a layer or
    chord needs the hooks (InputService.cs 16950-16976 and 16993-17036). It
    checks its arguments as Wine's NtUserSetWindowsHookEx does (hook.c 78-116):
@@ -3025,7 +3025,7 @@ static int unhook(struct queue *q, uintptr_t handle)
    button its number in the high word of mouseData. The point is 0,0, since
    the box has no pointer (GetCursorPos), and no event carries extra
    information. Motion and the wheels call no hook. PadForge's mouse hook can
-   hold them back from the screen (InputHookManager.cs 795-803), and the box
+   hold them back from the screen (InputHookManager.cs 808-816), and the box
    shows none. Raw Input reports them to PadForge either way
    (MouseMotionConsume.cs 86-92). Like Wine (queue.c 2475-2484), the box sets
    no LLKHF_ALTDOWN.
@@ -3033,7 +3033,7 @@ static int unhook(struct queue *q, uintptr_t handle)
    A nonzero answer holds the event back: no record of it is sent and the
    key state keeps the key as it was, as on Windows, where the hook runs
    before Raw Input sees a key, which PadForge's hook relies on
-   (InputHookManager.cs 226-229 and 773-780). A mouse button the hook holds
+   (InputHookManager.cs 227-230 and 786-793). A mouse button the hook holds
    back still makes a record on Windows (MouseMotionConsume.cs 86-92) and none
    here. PadForge reads it from the hook as well (SdlMouseWrapper.cs 188).
    Wine sends the record first (queue.c 2453-2465 and 2489).
@@ -3050,7 +3050,7 @@ static int unhook(struct queue *q, uintptr_t handle)
    The call makes the calling thread's queue, as Windows does on a thread's
    first call into its window system (ReactOS: traphdlr.c 1780-1791,
    win32.c 88-95, main.c 930-943 and 543), so the thread waits in
-   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 513-525). */
+   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 526-538). */
 EXPORT HANDLE SetWindowsHookExW(int id, void *proc, HANDLE module, DWORD thread)
 {
     (void)module;

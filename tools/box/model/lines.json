@@ -11373,5 +11373,30 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "IRemotePlayStream.cs",
+    "source": "PadForge.App/Services/RemotePlay/RemotePlayStream.cs",
+    "first": 6,
+    "last": 19,
+    "check": {
+      "6": "/// <summary>What goes to a device, as its session holds it.",
+      "9": "internal interface IRemotePlayStream",
+      "19": "    }"
+    },
+    "prefix": "namespace PadForge.Services.RemotePlay\n{",
+    "suffix": "}"
+  },
+  {
+    "name": "RemotePlayDisplay.cs",
+    "source": "PadForge.App/Services/RemotePlay/RemotePlayHost.cs",
+    "first": 9,
+    "last": 11,
+    "check": {
+      "9": "/// <summary>One display of this PC, as a viewer can pick it.</summary>",
+      "11": "internal sealed record RemotePlayDisplay(string Id, int Width, int Height, bool Main);"
+    },
+    "prefix": "namespace PadForge.Services.RemotePlay\n{",
+    "suffix": "}"
   }
 ]

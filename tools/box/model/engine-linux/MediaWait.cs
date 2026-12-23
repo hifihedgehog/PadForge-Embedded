@@ -14,7 +14,7 @@ namespace PadForge.Engine.RemotePlay.Media;
 /// at most half a millisecond's bytes gather (its Step), so a longer one
 /// would slow a fast viewer's picture down.
 /// </summary>
-internal sealed class MediaWait : IDisposable
+public sealed class MediaWait : IDisposable
 {
     // include/uapi/asm-generic/poll.h 6 and fcntl.h 38 and 62, with
     // include/uapi/linux/eventfd.h 8-9, at raspberrypi-linux c9052a6.
@@ -22,6 +22,12 @@ internal sealed class MediaWait : IDisposable
     private const int NonBlocking = 0x800, CloseOnExec = 0x80000;
 
     private readonly SafeFileHandle _woken = new(eventfd(0, NonBlocking | CloseOnExec), true);
+
+    public MediaWait()
+    {
+        // Without it Rest would never end. .NET's event throws too when Windows gives it none.
+        if (_woken.IsInvalid) throw new IOException("eventfd: error " + Marshal.GetLastPInvokeError());
+    }
 
     /// <summary>Ends the wait that runs, or the next one.</summary>
     public void Wake()
@@ -35,15 +41,27 @@ internal sealed class MediaWait : IDisposable
     public void Until(long time)
     {
         long left = time - MediaClock.Now;
-        if (left <= 0) return;
+        if (left > 0) Wait(new TimeSpec { Seconds = (nint)(left / MediaClock.Second), Nanoseconds = (nint)(left % MediaClock.Second * 100) });
+    }
+
+    /// <summary>Returns when somebody wakes it.</summary>
+    public void Rest()
+    {
+        while (!Wait(new TimeSpec { Seconds = 3600 })) { }
+    }
+
+    /// <summary>Whether somebody woke it in that time. A signal ends it early.</summary>
+    private bool Wait(TimeSpec most)
+    {
         bool held = false;
         try
         {
             _woken.DangerousAddRef(ref held);
             var asked = new PollFd { Descriptor = (int)_woken.DangerousGetHandle(), Events = PollIn };
-            var most = new TimeSpec { Seconds = (nint)(left / MediaClock.Second), Nanoseconds = (nint)(left % MediaClock.Second * 100) };
+            if (ppoll(ref asked, 1, in most, 0) <= 0) return false;
             // A read sets the count back to zero, as an auto-reset event's wait does.
-            if (ppoll(ref asked, 1, in most, 0) > 0) read(_woken, out _, sizeof(ulong));
+            read(_woken, out _, sizeof(ulong));
+            return true;
         }
         finally
         {
@@ -66,7 +84,7 @@ internal sealed class MediaWait : IDisposable
         public nint Seconds, Nanoseconds;
     }
 
-    [DllImport("libc")] private static extern int eventfd(uint initial, int flags);
+    [DllImport("libc", SetLastError = true)] private static extern int eventfd(uint initial, int flags);
     [DllImport("libc")] private static extern nint write(SafeFileHandle descriptor, in ulong value, nuint count);
     [DllImport("libc")] private static extern nint read(SafeFileHandle descriptor, out ulong value, nuint count);
     [DllImport("libc")] private static extern int ppoll(ref PollFd asked, nuint count, in TimeSpec most, nint signals);
