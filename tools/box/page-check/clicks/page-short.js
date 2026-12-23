@@ -75,6 +75,7 @@
             await B.sleep(500);
             var head = box(pad.querySelector(".section-band")), first = box(document.getElementById("pad-section-host"));
             if (Math.abs(first.top - head.bottom) > 40) faults.push(at + "section 3 opened " + Math.round(head.bottom - first.top) + " pixels down");
+            sections[0].click();
             var views = await B.waitFor(function () { var w = document.querySelectorAll("#page-pad .pv-card-head .segment"); return w.length > 1 && w; }, 5000, "Picture and List");
             views[1].click();
             await B.waitFor(function () { return document.querySelector("#page-pad .pm-row"); }, 5000, "the mapping list");
