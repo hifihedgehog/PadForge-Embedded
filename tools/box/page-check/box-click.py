@@ -2,7 +2,8 @@
 
 Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
                                  [--set-file PATH] [--limit SECONDS]
-                                 [--out DIR] [--record] [--home NAME]
+                                 [--out DIR] [--record OLDPF NEWPF]
+                                 [--home NAME]
                                  [--context-menu-on-press]
                                  [--ignore-certificate-errors]
                                  [--browser PATH]
@@ -31,7 +32,12 @@ a section's script in clicks/. The run:
    added, runs clicks/kit.js and the script, and keeps the script's result
    in OUT (a folder in the system's temp folder unless --out);
 6. with --record, writes each record of a run that passed to the file of runs,
-   in place of an earlier record for the same unit.
+   in place of an earlier record for the same unit. A script gives the lines
+   of the PadForge commit it was written from, which its comments name, and
+   the file of runs those of the commit the box builds on. OLDPF is a PadForge
+   tree at the first and NEWPF one at the second, and gaps/move.py carries
+   the lines over. A record whose line has no place there is named and not
+   written, and the run ends with status 1.
 
 --set-file reads the JSON from a file, for a value that must stay out of
 every command line, such as a test password: its members join --set's.
@@ -56,6 +62,7 @@ The run ends with status 1 if the profile could not be deleted.
 import datetime
 import hashlib
 import http.cookiejar
+import importlib.util
 import io
 import json
 import os
@@ -97,7 +104,7 @@ def main():
     if len(args) < 2 or args[0].startswith("--"):
         sys.exit(__doc__)
     box, script = args.pop(0), os.path.abspath(args.pop(0))
-    route, settings, limit, out, record, home, edge_flags = "#/pad/1", {}, 240, None, False, None, []
+    route, settings, limit, out, record, home, edge_flags = "#/pad/1", {}, 240, None, None, None, []
     while args:
         a = args.pop(0)
         if a == "--route":
@@ -112,7 +119,9 @@ def main():
         elif a == "--out":
             out = os.path.abspath(args.pop(0))
         elif a == "--record":
-            record = True
+            if len(args) < 2 or not all(os.path.isdir(os.path.join(t, "PadForge.App")) for t in args[:2]):
+                sys.exit("--record takes two PadForge trees: the script's and the one the box builds on")
+            record = [os.path.abspath(args.pop(0)), os.path.abspath(args.pop(0))]
         elif a == "--home":
             home = args.pop(0)
         elif a in ("--context-menu-on-press", "--ignore-certificate-errors"):
@@ -252,11 +261,18 @@ def main():
         sys.exit(1)
 
     # 6. The records.
+    unplaced = []
     if record:
+        spec = importlib.util.spec_from_file_location("move", os.path.join(os.path.dirname(os.path.abspath(__file__)), "gaps", "move.py"))
+        move = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(move)
         runs = json.load(open(RUNS, encoding="utf-8"))
         today = datetime.date.today().isoformat()
         new = [{"file": rec.get("file") or res["file"], "line": rec["line"], "box": box, "date": today, "web": commit, "check": rec["check"]}
                for rec in res.get("records") or []]
+        new, unplaced = move.carry(record[0], record[1], new)
+        for n in unplaced:
+            print("NOT RECORDED: %s %d has no place in the new tree: %s" % (n["file"], n["line"], n["check"]))
         lines_new = {(n["file"], n["line"]) for n in new}
         runs = [r for r in runs if (r["file"], r["line"]) not in lines_new] + new
         runs.sort(key=lambda r: (r["file"], r["line"]))
@@ -264,7 +280,7 @@ def main():
             json.dump(runs, f, indent=2, ensure_ascii=False)
             f.write("\n")
         print("%d records written to the file of runs" % len(new))
-    if profile_left:
+    if profile_left or unplaced:
         sys.exit(1)
 
 
