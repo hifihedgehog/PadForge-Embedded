@@ -589,23 +589,28 @@
     // it saved or deleted it. The box holds the review: it stands over every
     // page, in every browser, until someone closes it, and a recording whose
     // review is closed waits on Home. A recording that still runs is stopped,
-    // which opens its review. home is true for a run that closes the review
-    // and leaves its recording on Home. Such a run starts with nothing
-    // waiting there, so what waits is its own.
+    // which opens its review. home is true for a run that began with nothing
+    // waiting on Home, so what waits there is its own.
+    // A run calls this from its press on, before the box has answered, so a
+    // recording can still start or stop here.
     async function dropRecording(home) {
-        var model = global.padforge.model, alone = 0;
+        var model = global.padforge.model, alone = 0, running = 0, stopped = false;
         function main() { return model.root().Main; }
         function engine() { return model.root().Live.Engine; }
         function review() { return main().RecordingReview || null; }
         function waits() { return home === true && engine().HasWaitingRecording === true; }
-        if (main().Settings.IsProblemRecording === true) model.invoke(main().Settings, "RecordProblem_Click", null);
         // A finished recording can wait on Home for a moment before its
         // review opens, so one is taken from there after a second alone. A
-        // run that ended right after its recording was saved left none.
+        // run that ended right after its recording was saved left none. The
+        // stop goes out once, and only where the recording runs on for a
+        // second, since a stop the run sent itself can still be on its way
+        // and a second press would start another recording.
         var left = await waitFor(function () {
+            running = main().Settings.IsProblemRecording === true ? running + 1 : 0;
+            if (running > 25 && !stopped) { stopped = true; model.invoke(main().Settings, "RecordProblem_Click", null); }
             alone = waits() ? alone + 1 : 0;
             return review() || alone > 25;
-        }, 20000).catch(function () { return false; });
+        }, 25000).catch(function () { return false; });
         if (!left) return;
         if (review()) {
             // Delete rests while the recording is saved, which closes the

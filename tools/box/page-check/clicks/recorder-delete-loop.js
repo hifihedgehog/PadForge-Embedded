@@ -22,7 +22,7 @@
     var GROUPS = ["General", "Input", "Hardware", "Data"];
     var RUNS = typeof args.runs === "number" && args.runs > 0 ? args.runs : 12;
     var g0 = null, q0 = null;
-    // True while a snapshot of the run is on the box.
+    // True from the press that makes a snapshot until it is gone.
     var mine = false;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -131,9 +131,9 @@
         for (var i = 0; i < RUNS; i++) {
             B.step("round " + (i + 1));
             var a1 = B.asks(["SaveDiagSnapshot_Click"]);
+            mine = true;
             try { await pressAt(buttonIn(card(), W.snapshot)); } finally { a1.stop(); }
             await B.waitFor(function () { return a1.got.length > 0; }, 3000, "Save a Snapshot to send its call");
-            mine = true;
             await B.waitFor(function () { return review() && shows(frame()) && buttonIn(frame(), W.del); }, 15000, "the snapshot's review");
             var fr = frame(), dl0 = buttonIn(fr, W.del), top0 = dl0.getBoundingClientRect().top;
             // The timeline: each frame until 2 s after the check answers,

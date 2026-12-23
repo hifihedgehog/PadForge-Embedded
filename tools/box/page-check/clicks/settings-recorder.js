@@ -73,8 +73,8 @@
     var ownExec = document.execCommand, ownAnchor = HTMLAnchorElement.prototype.click;
     var clip = navigator.clipboard, ownWrite = clip && clip.writeText, ownRead = clip && clip.readText;
     var g0 = null, q0 = null, typed0 = null, keep0 = null;
-    // True while a recording of the run is on the box. Phase 1 leaves its
-    // own for phase 2.
+    // True from the press that makes a recording until it is gone. Phase 1
+    // leaves its own for phase 2.
     var mine = false;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -369,9 +369,9 @@
             if (rb.textContent !== W.start) throw new Error("the record button reads other words than Start Recording");
             if (!shows(buttonIn(card(), W.snapshot))) throw new Error("no Save a Snapshot button");
             if (!more()) throw new Error("no More row on the Diagnostics card");
+            mine = true;
             await oneCall("RecordProblem_Click", vm().$id, "Start Recording", function () { return realClick(rb, "Start Recording"); });
             await B.waitFor(function () { return vm().IsProblemRecording === true; }, 8000, "the box's recorder to start");
-            mine = true;
             await B.waitFor(function () { return recordButton().textContent.indexOf(W.stopLead) === 0; }, 3000, "the button to read Stop Recording");
             var e1 = vm().ProblemRecordingElapsed;
             if (recordButton().textContent !== W.stopLead + e1 + ")") throw new Error("the button's time differs from the box's ProblemRecordingElapsed");
@@ -527,8 +527,8 @@
             // -- Save a Snapshot, then Delete --
             await settingsShown();
             B.step("Save a Snapshot");
-            await oneCall("SaveDiagSnapshot_Click", vm().$id, "Save a Snapshot", function () { return realClick(buttonIn(card(), W.snapshot), "Save a Snapshot"); });
             mine = true;
+            await oneCall("SaveDiagSnapshot_Click", vm().$id, "Save a Snapshot", function () { return realClick(buttonIn(card(), W.snapshot), "Save a Snapshot"); });
             var r3 = await reviewOpened("Save a Snapshot");
             var fr3 = frame(), dl = buttonIn(frame(), W.del), top0 = dl.getBoundingClientRect().top;
             await B.waitFor(function () { return review().CanSave === true || review().CheckFailed === true; }, 15000, "the snapshot's scrub check to answer");
@@ -561,8 +561,8 @@
                 await B.waitFor(function () { return vm().ProblemRecordingKeepLastMinute === true && shows(saveLast); }, 5000, "the switch on and Save shown");
             }
             await B.sleep(3000);
-            await oneCall("SaveLastMinute_Click", vm().$id, "Save the Last 60 Seconds", function () { return realClick(saveLast, "Save the Last 60 Seconds"); });
             mine = true;
+            await oneCall("SaveLastMinute_Click", vm().$id, "Save the Last 60 Seconds", function () { return realClick(saveLast, "Save the Last 60 Seconds"); });
             var r4 = await reviewOpened("Save the Last 60 Seconds");
             var x = q(".quiet-close", frame());
             await oneCall("Close_Click", r4.$id, "the X", function () { return realClick(x, "the X"); });
