@@ -87,14 +87,26 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     /// Wi-Fi.</summary>
     internal Func<object, Task<JsonDocument>> Ask = _ => Task.FromResult<JsonDocument>(null);
 
+    /// <summary>The numbers of the stream that is shown, for the line over a
+    /// picture (StreamClient.Numbers). Set before the display is
+    /// opened.</summary>
+    internal Func<StreamNumbers?> Numbers = () => null;
+    private ScreenSettings _settings;
+
     public IScreen NewScreen(ScreenWish wish) => new BoxScreen(wish, log) { Flipped = Flipped };
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
-    public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) =>
-    [
-        new ScreenNetwork(request => Ask(request), wake),
-        new ScreenCode(() => Code()),
-    ];
+    public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake)
+    {
+        _settings = settings;
+        return
+        [
+            new ScreenLink(new ScreenPairing(input)),
+            new ScreenNetwork(request => Ask(request), wake),
+            new ScreenCode(() => Code()),
+            new ScreenSetup(settings),
+        ];
+    }
     /// <summary>The lowest first.</summary>
     public IReadOnlyList<IScreenLayer> NewLayers(Action wake) =>
     [
@@ -102,6 +114,7 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
         .. DesktopLayer.Overlays(wake),
         .. DesktopLayer.Crosshairs(wake),
         .. OverlayLayers.All(wake),
+        new ScreenGauge(() => _settings.Kept.Numbers, () => Numbers()),
     ];
     public void Sees(ScreenDisplay on) => OverlayDesktop.SeesDisplay(on?.CanvasWidth ?? 0, on?.CanvasHeight ?? 0);
 

@@ -48,6 +48,7 @@ public sealed class CoreHost
         _log = log ?? (_ => { });
         DisplayHost = new StreamHost(() => Input, _log);
         Display = new StreamClient(DisplayHost, ScreenSettings.OfTheBox(_log), _log);
+        DisplayHost.Numbers = Display.Numbers;
     }
 
     /// <summary>Starts the model's thread and returns once PadForge's

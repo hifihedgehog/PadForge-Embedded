@@ -37,6 +37,9 @@ internal sealed record ScreenKept
     public IReadOnlyDictionary<string, ScreenView> Views { get; init; }
 
     internal ScreenView ViewOf(string pc) => Views?.FirstOrDefault(v => v.Key.Equals(pc, StringComparison.OrdinalIgnoreCase)).Value;
+    /// <summary>A line of numbers stands over a PC's picture
+    /// (ScreenGauge).</summary>
+    public bool Numbers { get; init; }
 }
 
 /// <summary>Reads the file once and writes it when something changed. One
@@ -82,11 +85,45 @@ internal sealed class ScreenSettings
     /// <summary>Whether the box uses a display.</summary>
     internal bool On => _kept.On ?? !_desktop;
 
-    internal ScreenWish Wish => new()
+    /// <summary>What the display is asked for: what is kept, or in its place
+    /// what is tried.</summary>
+    internal ScreenWish Wish => _tried ?? new()
     {
         Socket = string.IsNullOrEmpty(_kept.Socket) ? null : _kept.Socket, Width = _kept.Width, Height = _kept.Height, MilliHertz = _kept.MilliHertz,
         Left = _kept.Left, Top = _kept.Top, Right = _kept.Right, Bottom = _kept.Bottom,
     };
+
+    // A display can be asked for a mode that it does not show, and then nobody
+    // can read a page that would undo it. So another mode is tried first, and
+    // what was there before comes back by itself, as Windows does it. The
+    // thread of the display alone tries, and the file knows nothing of it.
+    private ScreenWish _tried;
+
+    /// <summary>When the trial ends by itself, on the pages' clock in
+    /// milliseconds, or 0 for no such time.</summary>
+    internal long Until { get; private set; }
+
+    internal bool Tries => _tried != null;
+
+    /// <summary>Asks the display for something without keeping it.</summary>
+    internal void Try(ScreenWish wish, long until = 0) => (_tried, Until) = (wish, until);
+
+    /// <summary>What is kept counts again.</summary>
+    internal void Drop() => (_tried, Until) = (null, 0);
+
+    /// <summary>What is tried is kept from now on.</summary>
+    internal void KeepTried()
+    {
+        if (_tried is not { } w) return;
+        Drop();
+        Keep(_kept with { Socket = w.Socket, Width = w.Width, Height = w.Height, MilliHertz = w.MilliHertz, Left = w.Left, Top = w.Top, Right = w.Right, Bottom = w.Bottom });
+    }
+
+    /// <summary>Ends a trial whose time is over.</summary>
+    internal void Look(long now)
+    {
+        if (Until != 0 && now >= Until) Drop();
+    }
 
     /// <summary>Takes a change. Nothing happens when it is none.</summary>
     internal void Keep(ScreenKept to)

@@ -217,7 +217,7 @@ internal sealed partial class ScreenPainter : IDisposable
     /// the clip.</summary>
     private static ScreenRect Grown(ScreenRect r) => new(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2);
 
-    private static BoxText.Layout Lay(string text, double size, SKColor color, double width, int lines = 1, bool bold = false, bool centered = false)
+    internal static BoxText.Layout Lay(string text, double size, SKColor color, double width, int lines = 1, bool bold = false, bool centered = false)
     {
         var request = new BoxText.Request
         {
@@ -245,7 +245,7 @@ internal sealed partial class ScreenPainter : IDisposable
 
     /// <summary>Draws one line with the middle of its capital letters at the
     /// given height.</summary>
-    private static void Line(SKCanvas canvas, BoxText.Layout layout, double x, double middle)
+    internal static void Line(SKCanvas canvas, BoxText.Layout layout, double x, double middle)
         => BoxText.Draw(canvas, layout, new Point(x, middle + layout.EmSize * 0.35 - layout.Baseline));
 
     private static SKPaint Fill(SKColor color) => new() { Color = color, IsAntialias = true };
@@ -282,6 +282,27 @@ internal sealed partial class ScreenPainter : IDisposable
         if (page.Keys != null) Keyboard(page);
         else if (page.Address.Length > 0 || page.Rows.Any(row => row.Wifi.Bars > 0)) First(page);
         else Middle(page, step);
+        if (page.Frame != ScreenFrame.None) Frame(page.Frame);
+    }
+
+    /// <summary>A line along each edge of the drawing. The corner that moves is
+    /// lit on both of its sides.</summary>
+    private void Frame(ScreenFrame frame)
+    {
+        int thick = (int)Math.Round(U(8)), corner = (int)Math.Round(U(170));
+        var (line, ember) = (_look.Quiet, _look.Ember);
+        void Side(ScreenRect r, ScreenRect lit) => Add(r, ("frame", frame, line, ember), c =>
+        {
+            using var quiet = new SKPaint { Color = line };
+            using var bright = new SKPaint { Color = ember };
+            c.DrawRect(r.X, r.Y, r.Width, r.Height, quiet);
+            c.DrawRect(lit.X, lit.Y, lit.Width, lit.Height, bright);
+        });
+        bool first = frame == ScreenFrame.TopLeft;
+        Side(new(0, 0, _width, thick), first ? new(0, 0, corner, thick) : default);
+        Side(new(0, thick, thick, _height - 2 * thick), first ? new(0, thick, thick, corner - thick) : default);
+        Side(new(_width - thick, thick, thick, _height - 2 * thick), first ? default : new(_width - thick, _height - corner, thick, corner - thick));
+        Side(new(0, _height - thick, _width, thick), first ? default : new(_width - corner, _height - thick, corner, thick));
     }
 
     /// <summary>The first page: what can be played at the left, the box's page in
@@ -369,29 +390,55 @@ internal sealed partial class ScreenPainter : IDisposable
     {
         double edge = U(40), width = Math.Min(_width - 2 * edge, U(720)), x = (_width - width) / 2;
         double bottom = Hints(page, x, _height - edge, width, centered: true) - U(20);
-        double mark = U(92), button = Math.Min(width, U(380));
+        // Rows with a state or a choice make a list, which needs more room than
+        // buttons do.
+        bool list = page.Rows.Any(r => r.Kind != ScreenRowKind.Action || r.Value.Length > 0);
+        double mark = U(92), button = Math.Min(width, U(list ? 600 : 380));
         double title = Lay(page.Title, U(33), _look.Text, width, 2, bold: true).Height, line = page.Line.Length == 0 ? 0 : U(8) + Lay(page.Line, U(21), _look.Quiet, width, 5).Height;
         double others = mark + U(18) + title + line + (page.Rows.Count > 0 ? U(30) : 0);
         var (fit, rows) = Room(page.Rows.Count, bottom - edge - others, U(63), U(10));
+        // A long list needs the mark's place.
+        bool marked = fit == page.Rows.Count || page.PairCode.Length > 0 || page.Busy;
+        if (!marked)
+        {
+            others -= mark + U(18);
+            (fit, rows) = Room(page.Rows.Count, bottom - edge - others, U(63), U(10));
+        }
         double y = Math.Max(edge, (edge + bottom - others - rows) / 2);
 
         var ring = Around((_width - mark) / 2, y, mark, mark);
-        if (page.Busy)
+        if (page.PairCode.Length > 0) PairCode(page.PairCode, y, mark);
+        else if (page.Busy)
         {
             _ring = _pieces.Count;
             _pieces.Add(Ring(ring, step));
         }
-        else
+        else if (marked)
         {
             var color = _look.Line;
             Add(ring, ("ring", color), c => Circle(c, ring, color));
         }
         // Its corners stay off the ring.
-        Icon((_width - mark * 0.62) / 2, y + mark * 0.19, mark * 0.62);
-        y += mark + U(18);
+        if (marked && page.PairCode.Length == 0) Icon((_width - mark * 0.62) / 2, y + mark * 0.19, mark * 0.62);
+        if (marked) y += mark + U(18);
         y += Text(page.Title, U(33), _look.Text, x, y, width, 2, bold: true, centered: true);
         if (line > 0) Text(page.Line, U(21), _look.Quiet, x, y + U(8), width, 5, centered: true);
-        if (page.Rows.Count > 0) Rows(page, (_width - button) / 2, y + line + U(30), button, fit, U(63), U(10), U(24), centered: true);
+        if (page.Rows.Count > 0) Rows(page, (_width - button) / 2, y + line + U(30), button, fit, U(63), U(10), U(24), centered: !list);
+    }
+
+    /// <summary>A code in a box of its own, as PadForge's dialogs show
+    /// one.</summary>
+    private void PairCode(string code, double y, double height)
+    {
+        var look = _look;
+        var text = Lay(code, U(62), look.Text, _width, bold: true);
+        double width = text.Width + 2 * U(34);
+        var r = new ScreenRect((int)Math.Round((_width - width) / 2), (int)Math.Round(y), (int)Math.Round(width), (int)Math.Round(height));
+        Add(Grown(r), ("code", code, look), c =>
+        {
+            Box(c, r, U(16), look.Raised, look.Edge, Math.Max(1, U(1.3)));
+            Line(c, text, r.X + (r.Width - text.Width) / 2, r.Y + r.Height / 2.0);
+        });
     }
 
     /// <summary>The menu, at the picture's right edge.</summary>

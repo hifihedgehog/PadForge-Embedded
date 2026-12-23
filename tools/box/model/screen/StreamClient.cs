@@ -41,6 +41,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// <summary>A picture that no display shows ends after so long.</summary>
     const int NoDisplayMs = 60_000;
 
+    /// <summary>So long a display may take that the box itself turns off and on
+    /// again. It is longer than a trial of another mode, after which the one
+    /// before comes back.</summary>
+    const int ChangeMs = 20_000;
+
     /// <summary>The most displays of a PC that the menu offers.</summary>
     const int MostMonitors = 16;
 
@@ -78,6 +83,10 @@ sealed class StreamClient : IScreenOrders, IDisposable
     bool _owed; // the drawing did not get through
     long _goneAt;
     bool _uses; // the box uses a display
+    ScreenWish _wished; // what the display was asked for last
+    bool _changes; // the box turns it off and on again itself
+    long _changedAt;
+    bool _called; // a part wanted to come up by itself at the last look
 
     // The rest of the program, as it was at the last look.
     long _lookAt;
@@ -217,9 +226,14 @@ sealed class StreamClient : IScreenOrders, IDisposable
         See(now);
         Hear(now);
         Press(now);
+        Change(now);
 
+        // A question that comes by itself has to be seen.
+        bool calls = _flow.Calls(Facts(), now);
+        if (calls && !_called) _light.Light(now);
+        _called = calls;
         // What was asked for ends when nobody is there to see it.
-        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds, Plays, now)) End();
+        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds, Plays || _page is { PairCode.Length: > 0 }, now)) End();
         _holds = _owner.Decide(Place());
         if (_holds) _pads.Hold();
         else _pads.LetGo();
@@ -227,7 +241,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         bool sounds = _play != null && _on != null && (_hasShown || _state is LinkWatchState.Starting or LinkWatchState.Watching)
             && _state != LinkWatchState.Ended && _picked.View.Sound;
         _speaker.Play(sounds ? _play : null, sounds ? _on : null);
-        if (_on == null) return _play == null ? Timeout.Infinite : LookMs;
+        if (_on == null) return _holds ? HoldMs : _play == null && !_changes && !_settings.Tries ? Timeout.Infinite : LookMs;
 
         var page = _light.Lit ? _flow.Page(Facts(), now) : null;
         // What is down was meant for the page before.
@@ -250,7 +264,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
     void Open()
     {
-        var screen = _host.NewScreen(_settings.Wish);
+        var screen = _host.NewScreen(_wished = _settings.Wish);
         screen.Changed += Wake;
         screen.Began += source =>
         {
@@ -272,13 +286,32 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (_screen is not { } screen) return;
         End();
         _flow.Gone();
-        _holds = false;
+        _settings.Drop();
+        _holds = _changes = false;
         _pads.LetGo();
         lock (_gate) _screen = null;
         screen.Dispose();
         NoPainter();
         _on = null;
         _log("display: the box uses none from now on");
+    }
+
+    /// <summary>The display follows the settings, and a trial that nobody
+    /// answers ends.</summary>
+    void Change(long now)
+    {
+        _settings.Look(now);
+        var (wish, before) = (_settings.Wish, _wished);
+        if (wish != before)
+        {
+            if (_changes || _on != null && (wish.Socket, wish.Width, wish.Height, wish.MilliHertz) != (before.Socket, before.Width, before.Height, before.MilliHertz)) (_changes, _changedAt) = (true, now);
+            _screen.Wish = _wished = wish;
+        }
+        else if (_changes && now - _changedAt >= ChangeMs)
+        {
+            _changes = false;
+            if (_on == null) _flow.Gone();
+        }
     }
 
     /// <summary>The rest of the program, twice a second.</summary>
@@ -312,9 +345,12 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (on == null)
         {
             _goneAt = now;
-            _flow.Gone();
+            // Its controllers go back. When the box itself turns it on again, the
+            // page that asked for that stays, and so do the controllers.
+            if (!_changes) _flow.Gone();
             return;
         }
+        _changes = false;
         _painter = new ScreenStack(on.CanvasWidth, on.CanvasHeight, _layers);
         _light.Light(now);
     }
@@ -348,7 +384,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     PadPlace Place()
     {
         long now = MenuClock.NowMs;
-        return new(Lit: _on != null && _light.Lit, Plays, _flow.Menu, _hostPlays, _browserPlays, HasPc: _pcs.Length > 0, PcConnected: _pcs.Any(pc => pc.Connected),
+        return new(Lit: (_on != null || _changes) && _light.Lit, Plays, _flow.Menu, _hostPlays, _browserPlays, HasPc: _pcs.Length > 0, PcConnected: _pcs.Any(pc => pc.Connected),
             Used: _play != null || now - _usedAt < UsedMs, At: now);
     }
 
@@ -358,6 +394,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         {
             while (_pads.TryTake(out var key))
             {
+                // Nobody can see what that would do.
+                if (_on == null) continue;
                 _usedAt = now;
                 _light.Press(key == PadKey.Both, others: false, now);
                 _flow.Press(key, Facts(), now);
@@ -376,7 +414,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenFacts Facts() => new()
     {
         Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
-        Address = _host.Address, Code = _code, Holds = _holds, Others = _owner.HasOthers(Place()), Labels = _pads.Labels,
+        Address = _host.Address, Code = _code, Holds = _holds, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
         Play = _play == null ? null : new ScreenPlay(_pc, _name)
         {
             State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,

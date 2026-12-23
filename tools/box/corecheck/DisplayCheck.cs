@@ -123,6 +123,8 @@ static class DisplayCheck
         Add("menu-one", Facts(Play(LinkWatchState.Watching, shown: true) with { View = new ScreenView { Sound = false } }) with { Labels = OskFamily.PlayStation }, menu: true);
         Add("menu-off", Facts(two) with { Holds = false }, menu: true);
         all.AddRange(SetUpCheck.Samples());
+        all.AddRange(ScreenSetupCheck.Samples());
+        all.AddRange(ScreenLinkCheck.Samples());
         return all;
     }
 
@@ -649,14 +651,14 @@ static class DisplayCheck
         [
             Page() with { Id = "other" }, Page() with { Ground = ScreenGround.Veil }, Page() with { Title = "other" }, Page() with { Line = "other" }, Page() with { Busy = true },
             Page() with { Rows = [] }, Page() with { Picked = "" }, Page() with { Live = true }, Page() with { Note = "other" }, Page() with { Address = "other" }, Page() with { Code = "other" }, Page() with { Keys = new ScreenKeys("", false, 9, () => { }).Look() },
-            Page() with { Hints = [new(OskInput.East, "Play")] }, Page() with { Labels = OskFamily.PlayStation },
+            Page() with { Hints = [new(OskInput.East, "Play")] }, Page() with { Labels = OskFamily.PlayStation }, Page() with { PairCode = "123 456" }, Page() with { Frame = ScreenFrame.TopLeft },
             Page() with { Rows = [row with { Id = "other" }] }, Page() with { Rows = [row with { Text = "other" }] }, Page() with { Rows = [row with { Kind = ScreenRowKind.Switch }] },
             Page() with { Rows = [row with { Value = "other" }] }, Page() with { Rows = [row with { On = true }] }, Page() with { Rows = [row with { Off = true }] },
             Page() with { Rows = [row with { Less = true }] }, Page() with { Rows = [row with { More = true }] }, Page() with { Rows = [row with { Wifi = (1, false) }] },
         ];
         for (int i = 0; i < others.Length; i++) Is($"a page that differs, {i + 1}", !Page().Equals(others[i]));
-        Is("how a page came up does not show", Page().Equals(Page() with { Sudden = true }));
-        int parts = typeof(ScreenPage).GetProperties(Every).Length - 2 + typeof(ScreenRow).GetProperties(Every).Length - 1;
+        Is("how a page came up does not show", Page().Equals(Page() with { Sudden = true }) && Page().Equals(Page() with { Takes = true }));
+        int parts = typeof(ScreenPage).GetProperties(Every).Length - 3 + typeof(ScreenRow).GetProperties(Every).Length - 1;
         Is("each part of a page and of a row was changed once", others.Length, parts);
     }
 
