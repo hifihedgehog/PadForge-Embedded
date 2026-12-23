@@ -6,7 +6,7 @@ using SkiaSharp;
 
 static class DisplayPictures
 {
-    static readonly (int Width, int Height)[] Sizes = [(1920, 1080), (1920, 1200), (1280, 720), (1280, 1024), (1024, 768), (1024, 600), (800, 600), (800, 480), (720, 480), (640, 480)];
+    internal static readonly (int Width, int Height)[] Sizes = [(1920, 1080), (1920, 1200), (1280, 720), (1280, 1024), (1024, 768), (1024, 600), (800, 600), (800, 480), (720, 480), (640, 480)];
 
     static int s_failed;
 
@@ -34,7 +34,7 @@ static class DisplayPictures
     }
 
     /// <summary>Nothing over something else, and nothing outside.</summary>
-    static string Places(List<(string Name, ScreenPage Page)> pages, int width, int height)
+    internal static string Places(List<(string Name, ScreenPage Page)> pages, int width, int height)
     {
         foreach (var (name, page) in pages)
         {
@@ -165,10 +165,10 @@ static class DisplayPictures
 
     /// <summary>Writes each page as it would be seen, over a picture where one
     /// shows through.</summary>
-    internal static int Write(string folder, List<(string Name, ScreenPage Page)> pages)
+    internal static int Write(string folder, List<(string Name, ScreenPage Page)> pages, int sizes = int.MaxValue)
     {
         Directory.CreateDirectory(folder);
-        foreach (var (width, height) in Sizes)
+        foreach (var (width, height) in Sizes.Take(sizes))
             foreach (var (name, page) in pages)
             {
                 using var painter = new ScreenPainter(width, height);
@@ -185,7 +185,7 @@ static class DisplayPictures
                 using var data = seen.Encode(SKEncodedImageFormat.Png, 100);
                 File.WriteAllBytes(Path.Combine(folder, $"{width}x{height}-{name}.png"), data.ToArray());
             }
-        Console.WriteLine($"{pages.Count * Sizes.Length} pictures in {folder}");
+        Console.WriteLine($"{pages.Count * Math.Min(sizes, Sizes.Length)} pictures in {folder}");
         return 0;
     }
 }

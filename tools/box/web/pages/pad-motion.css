@@ -260,5 +260,15 @@
 /* A narrow page (shell/shell.css): what stood at the control column comes
    under its row. */
 @media (max-width: 640.98px) {
-    .motion-section .calibration-line, .motion-section .device-line { margin-inline: 0; }
+    .motion-section .calibration-line, .motion-section .device-line, .motion-section .passthrough-line { margin-inline: 0; }
+    /* The rates beside the horizon, with less between them. */
+    .motion-section .gyro-readings { margin-inline-start: 10px; }
+    .motion-section .rate-label { margin-inline-end: 8px; }
+    .motion-section .gyro-rates { grid-template-columns: auto minmax(16px, 1fr) auto; }
+    .motion-section .live-number.rate-number { min-width: 60px; margin-inline-start: 6px; }
+    /* The touchpad's picture is wider than a phone's card with its readings
+       beside it, so it takes the card's width and they stand under it. */
+    .motion-section .touch-live { grid-template-columns: minmax(0, 1fr); }
+    .motion-section .touch-surface { max-width: 100%; height: auto; }
+    .motion-section .touch-readings { display: flex; gap: 24px; margin-block-start: 6px; margin-inline-start: 0; }
 }

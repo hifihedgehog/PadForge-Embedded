@@ -111,7 +111,7 @@
   "Box_RemotePlay_Display_Format": "{0}, {1} x {2}, {3} Hz",
   "Box_RemotePlay_NoDisplay": "\u02bbA\u02bbohe pale i pili mai.",
   "Box_RemotePlay_DisplayOff": "\u02bbOiai ua pio k\u0113ia, hiki i kekahi desktop a i \u02bbole kekahi polokalamu \u02bb\u0113 a\u02bbe ke ho\u02bbohana i ka pale.",
-  "Box_RemotePlay_DisplayHint": "Ho\u02bbonohonoho \u02bbia kona mau lihi, kona resolution a me kona puka HDMI ma ka pale pono\u02bb\u012b.",
+  "Box_RemotePlay_DisplayHint": "Ho\u02bbonohonoho \u02bbia kona mau lihi, kona resolution a me kona puka HDMI ma ka ho\u02bbonohonoho o PadForge ma ka pale.",
   "Box_Bluetooth_Family": "Controller Bluetooth",
   "Box_Bluetooth_Title": "Ho\u02bbopili i kekahi controller Bluetooth",
   "Box_Bluetooth_Instructions": "E ho\u02bbololi i ka controller i ke \u02bbano ho\u02bbopili. Ke h\u014d\u02bbike \u02bbia ia ma lalo o \u201cN\u0101 controller i loa\u02bba,\u201d e koho i\u0101 ia a kaomi i\u0101 \u201cHo\u02bbopili.\u201d",

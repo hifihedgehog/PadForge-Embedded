@@ -16,9 +16,10 @@
 
     var S = window.BoxShell, UI = window.BoxUI, Icons = window.BoxIcons, P = S.extrasParts;
 
-    // PadForge's words (Strings.resx). DragHint, NoPads and Footer are the
+    // PadForge's words (Strings.resx). DragHint, NoPads and Footer read the
     // box's own, since PadForge's speak of a mouse at the screen and of games
-    // on the PC, and so is Box_NoTouchScreen (model/PlatformWords.cs).
+    // on the PC, and Box_NoTouchScreen is one only the box has. They come
+    // with /words.js (model/PlatformWords.cs).
     var W = BoxWords({
         Common_Duplicate: "Duplicate",
         Common_Remove: "Remove",
@@ -46,7 +47,8 @@
         Extras_TouchController_FadeWhileOther: "Fade While Another Device Plays",
         Extras_TouchController_FadeWhileOtherNote: "The pad fades while another device on the same virtual controller " +
             "sends input, such as a handheld\u2019s built-in pad.",
-        Extras_TouchController_Footer: "The pad shows over a PC\u2019s picture on this device\u2019s own display.",
+        Extras_TouchController_Footer: "The pad shows over windowed and borderless games. A game in exclusive full " +
+            "screen hides it, so run it windowed or borderless.",
         Extras_TouchController_Labels: "Labels",
         Extras_TouchController_LabelsNote: "Follow Mapping shows what each control does on the controller it is mapped " +
             "to, in that controller\u2019s own glyphs.",
@@ -54,7 +56,8 @@
             "its own, which Arrange changes.",
         Extras_TouchController_NewPad: "New Pad",
         Extras_TouchController_NewSticks: "New Sticks",
-        Extras_TouchController_NoPads: "No pads yet. New Pad makes one from a starter and opens Arrange.",
+        Extras_TouchController_NoPads: "No pads yet. New Pad makes one from a starter and opens Arrange on the " +
+            "screen.",
         Extras_TouchController_Opacity: "Opacity",
         Extras_TouchController_OpacityNote: "How solid the controls are at rest. A pressed control lights at full strength.",
         Extras_TouchController_PadName: "Pad Name",
@@ -69,7 +72,7 @@
         Extras_TouchController_Slide: "Slide Between Buttons",
         Extras_TouchController_SlideNote: "A thumb that slides off a button onto another lets go of the first and " +
             "presses the second.",
-        Extras_TouchpadOverlay_DragHint: "Drag it with three fingers to move it, or by its lower right corner to size it.",
+        Extras_TouchpadOverlay_DragHint: "Drag it with the right mouse button or three fingers to move it.",
         Extras_TouchpadOverlay_LookAndPlace: "Look and Place",
         Pad_ResetSection_Format: "Reset {0}",
         Settings_SecondsZeroNever: "seconds (0 = never)",

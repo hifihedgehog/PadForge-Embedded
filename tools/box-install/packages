@@ -12,6 +12,9 @@
 libicu76
 libssl3t64
 tzdata
+# The certificates every https address is checked against, for updates and for
+# what PadForge fetches. No other package here brings them.
+ca-certificates
 # SDL3 loads these by name at run time (the .note.dlopen entries of
 # libSDL3.so.0), so ldd does not show them: libudev to find and watch
 # controllers, libusb for the devices SDL reaches only through it, the

@@ -225,11 +225,28 @@ namespace BoxModel
             return -1;
         }
 
-        /// <summary>Whether the device made for the identity key presents its
-        /// game controller interface alone: it is the wired XUSB function,
-        /// and its pad picked the interface alone.</summary>
-        internal static bool GamepadAlone(string identityKey, UsbPresentation presentation) =>
-            IsWired(presentation) && PadOf(identityKey) is int pad && pad >= 0 && Get(pad) == Alone;
+        /// <summary>PadForge's engine, set by BoxCore.</summary>
+        internal static Func<InputManager> Engine;
+
+        /// <summary>The pad that holds <paramref name="controller"/> now, or
+        /// while none does, as during its create, the one its key names. A
+        /// controller stays where it is when its pad moves past one whose
+        /// device is off, and its key then names the other pad's place
+        /// (InputManager.RerouteVirtualControllersForReorder).</summary>
+        internal static int PadOf(HIDMaestro.HMController controller, string identityKey)
+        {
+            if (controller != null && Engine?.Invoke()?.GetVirtualControllers() is { } live)
+                for (int p = 0; p < live.Length; p++)
+                    if (live[p] is HMaestroVirtualController vc && ReferenceEquals(PortLink.ControllerOf(vc), controller)) return p;
+            return PadOf(identityKey);
+        }
+
+        /// <summary>Whether the device made for the identity key, or held by
+        /// <paramref name="controller"/>, presents its game controller
+        /// interface alone: it is the wired XUSB function, and its pad picked
+        /// the interface alone.</summary>
+        internal static bool GamepadAlone(string identityKey, UsbPresentation presentation, HIDMaestro.HMController controller = null) =>
+            IsWired(presentation) && PadOf(controller, identityKey) is int pad && pad >= 0 && Get(pad) == Alone;
 
         /// <summary>Takes the pad's new pick. A pad on the port now is
         /// presented again in the new layout, which the port refuses as it
@@ -238,16 +255,13 @@ namespace BoxModel
         /// null once the pick is kept.</summary>
         internal static string Pick(PadViewModel pad, string layout)
         {
-            var type = pad.OutputType;
             int index = pad.PadIndex;
-            string key = HMaestroVirtualController.IdentityKeyForPad(index, type,
-                SettingsManager.SlotOrders.GetOrderSnapshotFor(type));
             // Held from the port's answer to the kept pick, so a create that
             // plugs the pad meanwhile reads the pick after it is kept
             // (AfterPlug).
             lock (s_lock)
             {
-                string refusal = HIDMaestro.PortDevice.Relayout(key, layout == Alone, () => Refused(index, layout));
+                string refusal = HIDMaestro.PortDevice.Relayout(index, layout == Alone, () => Refused(index, layout));
                 if (refusal == null) Put(index, layout);
                 return refusal;
             }

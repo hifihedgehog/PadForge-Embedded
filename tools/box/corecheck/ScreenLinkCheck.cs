@@ -657,6 +657,27 @@ static class ScreenLinkCheck
             box.Revoke(other.Fingerprint);
             Is("  revoked, it is gone", Until(() => Paired() == 0 && !Linked(other)));
         }
+        {
+            Console.WriteLine("twelve strangers call at once");
+            var strangers = Enumerable.Range(0, 12).Select(_ => new Other()).ToList();
+            var calls = strangers.Select(s => s.End.ConnectAsync("127.0.0.1", port, Array.Empty<RemotePeerDeviceInfo>())).ToList();
+            foreach (var s in strangers) s.Says(true);
+            int asked = 0;
+            while (Until(() => box.Now.Question != null, 3) && asked < 20)
+            {
+                asked++;
+                _ = Ends(box.Answer(box.Now.Question, false, default));
+            }
+            Is("  PadForge asks about eight of them at most, and a no to each ends it", asked is > 0 and <= 8 && Paired() == 0 ? "so" : $"{asked} questions, {Paired()} paired", "so");
+            Is("  each call ends", calls.All(c => Ends(c) == false));
+            foreach (var s in strangers) s.Dispose();
+            using var other = new Other();
+            _ = other.End.ConnectAsync("127.0.0.1", port, Array.Empty<RemotePeerDeviceInfo>());
+            var q = Question(other);
+            other.Says(true);
+            Is("  the next one pairs", Stands(other, Ends(box.Answer(q, true, default))), "True, linked, 1 paired, no question");
+            box.Revoke(other.Fingerprint);
+        }
         Console.WriteLine("nobody is there");
         Is("  a call to a port that nobody listens on ends", Ends(box.Ask(new(Desk, "Nobody", "127.0.0.1", 9), default)) == false);
     }

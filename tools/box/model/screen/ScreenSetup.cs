@@ -31,7 +31,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
 
     private const string EdgesId = "edges", ModesId = "modes", SocketId = "socket", NumbersId = "numbers", OffId = "off", No = "no", Yes = "yes", Automatic = "automatic";
 
-    private static readonly ScreenHint[] s_list = [new(OskInput.South, "Select"), new(OskInput.East, "Back")];
+    private static ScreenHint[] List => [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Back)];
 
     private Up _up, _from;
     private int _asks; // each question of its own begins with Cancel
@@ -45,7 +45,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
     private string _socket, _before;
     private bool _came;
 
-    public IEnumerable<ScreenRow> Entries(ScreenFacts f) => [new(Entry, "Settings")];
+    public IEnumerable<ScreenRow> Entries(ScreenFacts f) => [new(Entry, ScreenWords.Of("Settings_Title"))];
 
     public void Open(string entry, ScreenFacts f, long now) => _up = Up.Menu;
 
@@ -66,18 +66,17 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
             Up.Menu => Menu(f, on),
             Up.Edges => Edges(),
             Up.Modes => Modes(f, on),
-            Up.Tries when !_came => new ScreenPage("changing", ScreenGround.Full, "Changing the Display") { Busy = true },
+            Up.Tries when !_came => new ScreenPage("changing", ScreenGround.Full, ScreenWords.Own("Set_Changing")) { Busy = true },
             Up.Tries => Question(on, now),
-            Up.Refused => new ScreenPage("refused", ScreenGround.Full, "The Display Did Not Take It")
+            Up.Refused => new ScreenPage("refused", ScreenGround.Full, ScreenWords.Own("Set_Refused"))
             {
-                Line = _socket == null ? $"It does not show {Name(_mode)}. The resolution before is back." : $"The display at {_socket} did not turn on.",
-                Rows = [new(No, "Back")], Hints = [new(OskInput.South, "Back")],
+                Line = _socket == null ? ScreenWords.Own("Set_Refused_Mode_Format", Name(_mode)) : ScreenWords.Own("Set_Refused_Socket_Format", _socket),
+                Rows = [new(No, ScreenWords.Back)], Hints = [new(OskInput.South, ScreenWords.Back)],
             },
-            Up.Off => new ScreenPage("unused " + _asks, ScreenGround.Full, "Turn This Display Off?")
+            Up.Off => new ScreenPage("unused " + _asks, ScreenGround.Full, ScreenWords.Own("Set_Off_Title"))
             {
-                Line = "This device then shows nothing on a display, and a desktop or another program can use it. "
-                    + "To turn it on again, open PadForge in a browser and turn on Use a Display under Extras, Remote Play.",
-                Rows = [new(No, "Cancel"), new(Yes, "Turn Off")], Hints = [new(OskInput.South, "Select"), new(OskInput.East, "Cancel")],
+                Line = ScreenWords.Own("Set_Off_Line"),
+                Rows = [new(No, ScreenWords.Cancel), new(Yes, ScreenWords.Own("Set_Off_Yes"))], Hints = [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Cancel)],
             },
             _ => null,
         };
@@ -90,25 +89,24 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
         var kept = settings.Kept;
         var rows = new List<ScreenRow>
         {
-            new(EdgesId, "Screen Edges") { Value = (kept.Left, kept.Top, kept.Right, kept.Bottom) == default ? "" : "Moved In" },
-            new(ModesId, "Resolution") { Value = Name(ModeOf(on)) },
+            new(EdgesId, ScreenWords.Own("Set_Edges")) { Value = (kept.Left, kept.Top, kept.Right, kept.Bottom) == default ? "" : ScreenWords.Own("Set_Edges_Moved") },
+            new(ModesId, ScreenWords.Own("Set_Resolution")) { Value = Name(ModeOf(on)) },
         };
-        if (Other(f, on) is { Socket.Length: > 0 } other) rows.Add(new(SocketId, "Switch to " + other.Socket) { Value = other.Name });
-        rows.Add(new(NumbersId, "Numbers over a Picture", ScreenRowKind.Switch) { On = kept.Numbers, Less = kept.Numbers, More = !kept.Numbers });
-        rows.Add(new(OffId, "Turn This Display Off"));
-        return new ScreenPage("setup", ScreenGround.Full, "Settings") { Line = on.Name.Length > 0 ? $"{on.Name} at {on.Socket}" : on.Socket, Rows = rows, Hints = s_list };
+        if (Other(f, on) is { Socket.Length: > 0 } other) rows.Add(new(SocketId, ScreenWords.Own("Set_Socket_Format", other.Socket)) { Value = other.Name });
+        rows.Add(new(NumbersId, ScreenWords.Own("Set_Numbers"), ScreenRowKind.Switch) { On = kept.Numbers, Less = kept.Numbers, More = !kept.Numbers });
+        rows.Add(new(OffId, ScreenWords.Own("Set_Off")));
+        return new ScreenPage("setup", ScreenGround.Full, ScreenWords.Of("Settings_Title")) { Line = on.Name.Length > 0 ? ScreenWords.Own("Set_On_Format", on.Name, on.Socket) : on.Socket, Rows = rows, Hints = List };
     }
 
     private ScreenPage Edges()
     {
         var w = settings.Wish;
         bool first = _corner == ScreenFrame.TopLeft;
-        return new ScreenPage(first ? "edges" : "edges 2", ScreenGround.Full, "Screen Edges")
+        return new ScreenPage(first ? "edges" : "edges 2", ScreenGround.Full, ScreenWords.Own("Set_Edges"))
         {
             Frame = _corner,
-            Line = (first ? "Move the top left corner in until you see both of its lines." : "Now move the bottom right corner in the same way.")
-                + " " + (first ? $"Left {w.Left}, top {w.Top}." : $"Right {w.Right}, bottom {w.Bottom}."),
-            Hints = [new(OskInput.Dpad, "Move"), new(OskInput.South, first ? "Next" : "Save"), new(OskInput.East, first ? "Cancel" : "Back")],
+            Line = first ? ScreenWords.Own("Set_Edges_First_Format", Text(w.Left), Text(w.Top)) : ScreenWords.Own("Set_Edges_Second_Format", Text(w.Right), Text(w.Bottom)),
+            Hints = [new(OskInput.Dpad, ScreenWords.Own("Hint_Move")), new(OskInput.South, first ? ScreenWords.Own("Hint_Next") : ScreenWords.Of("Common_Save")), new(OskInput.East, first ? ScreenWords.Cancel : ScreenWords.Back)],
         };
     }
 
@@ -116,28 +114,28 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
     {
         var (kept, now) = (settings.Kept, ModeOf(on));
         var rows = new List<ScreenRow>();
-        if (f.Offer.Modes.Count > 0) rows.Add(new(Automatic, "Automatic") { Value = Name(f.Offer.Modes[0]) });
+        if (f.Offer.Modes.Count > 0) rows.Add(new(Automatic, ScreenWords.Own("Set_Automatic")) { Value = Name(f.Offer.Modes[0]) });
         foreach (var size in Sizes(f))
         {
             int at = RateOf(size, now);
             rows.Add(new(Id(size.Key), $"{size.Key.Item1} x {size.Key.Item2}", ScreenRowKind.Choice) { Value = Rate(size.Value[at]), Less = at > 0, More = at < size.Value.Count - 1 });
         }
-        return new ScreenPage("modes", ScreenGround.Full, "Resolution")
+        return new ScreenPage("modes", ScreenGround.Full, ScreenWords.Own("Set_Resolution"))
         {
-            Line = "Left and right pick how many pictures a second.", Rows = rows, Picked = kept.Width == 0 ? Automatic : Id((now.Width, now.Height)), Hints = s_list,
+            Line = ScreenWords.Own("Set_Resolution_Line"), Rows = rows, Picked = kept.Width == 0 ? Automatic : Id((now.Width, now.Height)), Hints = List,
         };
     }
 
     private ScreenPage Question(ScreenDisplay on, long now)
     {
         long left = Math.Max(0, (settings.Until - now + 999) / 1000);
-        string back = left == 1 ? "in 1 second" : $"in {left} seconds";
+        string what = _socket == null ? "Set_Keep_Mode" : "Set_Keep_Socket", other = _socket == null ? Name(ModeOf(on)) : _before;
         // Whoever cannot see it yet and presses a button gets the display back
         // that was there before.
-        return new ScreenPage("keep " + on.Turn, ScreenGround.Full, _socket == null ? "Keep This Resolution?" : "Use This Display?")
+        return new ScreenPage("keep " + on.Turn, ScreenGround.Full, ScreenWords.Own(what))
         {
-            Line = _socket == null ? $"{Name(ModeOf(on))}. The one before comes back {back}." : $"This device goes back to the display at {_before} {back}.",
-            Rows = [new(No, "Go Back"), new(Yes, "Keep It")], Picked = No, Sudden = true, Hints = [new(OskInput.South, "Select"), new(OskInput.East, "Go Back")],
+            Line = left == 1 ? ScreenWords.Own(what + "_Second_Format", other) : ScreenWords.Own(what + "_Seconds_Format", other, Text((int)left)),
+            Rows = [new(No, ScreenWords.Own("Set_GoBack")), new(Yes, ScreenWords.Own("Set_Keep"))], Picked = No, Sudden = true, Hints = [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Own("Set_GoBack"))],
         };
     }
 
@@ -297,6 +295,8 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
 
     private static string Id((int, int) size) => size.Item1 + "x" + size.Item2;
 
+    private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
+
     private static string Rate(int milliHertz) => (milliHertz / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + " Hz";
 
     private static string Name(ScreenMode m) => $"{m.Width} x {m.Height}, {Rate(m.MilliHertz)}";
@@ -380,14 +380,14 @@ internal sealed class ScreenGauge(Func<bool> on, Func<StreamNumbers?> read) : IS
     /// the time from the last packet of a picture until the display shows it.
     /// How long the PC needs to take and to pack a picture is not in
     /// it.</summary>
-    internal static string Say(in StreamNumbers n, double bits, long packets, long lost)
+    internal static string Say(in StreamNumbers n, double bits, long packets, long gone)
     {
         // The link's clock has ten million ticks a second (LinkWatchNumbers).
         double way = n.Link.RoundTrip < 0 ? -1 : n.Link.RoundTrip / 10_000.0 / 2 + n.Screen.MedianMicros / 1000.0;
-        double part = packets + lost <= 0 ? 0 : 100.0 * lost / (packets + lost);
-        return string.Create(CultureInfo.InvariantCulture, $"{n.Screen.PicturesPerSecond:0} fps    ")
-            + (way < 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{way:0} ms    "))
-            + string.Create(CultureInfo.InvariantCulture, $"{bits / 1_000_000:0.0} Mbit/s    {part:0.0}% lost");
+        double part = packets + gone <= 0 ? 0 : 100.0 * gone / (packets + gone);
+        static string Text(double number, string digits) => number.ToString(digits, CultureInfo.InvariantCulture);
+        string pictures = Text(n.Screen.PicturesPerSecond, "0"), rate = Text(bits / 1_000_000, "0.0"), lost = Text(part, "0.0");
+        return way < 0 ? ScreenWords.Own("Numbers_NoDelay_Format", pictures, rate, lost) : ScreenWords.Own("Numbers_Format", pictures, Text(way, "0"), rate, lost);
     }
 
     private bool Lay()

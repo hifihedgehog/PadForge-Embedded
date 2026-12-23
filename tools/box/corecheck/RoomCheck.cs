@@ -1,0 +1,285 @@
+// CoreCheck --room SDL_LIBRARY: controllers the port has no room for, while
+// others are added, turned off and moved. The port is a stand-in that takes
+// and refuses what BoxGadget does (KbmPort), and the pads are SDL's own
+// virtual joysticks, so the run needs no controller and no USB port.
+//
+// A slot that is left out must be told so, and which change lets it on
+// (CableRoom.cs), and must come by itself once it fits: after its place in the
+// list changed, beside a slot whose pad is unplugged, as an eighth device, as
+// a Keyboard + Mouse slot with room for one half, and as a MIDI slot. An
+// Xbox 360 pad keeps its own layout the same way. No Xbox One or Series pad
+// may share the port. Returns 0 when all of it holds, else 7.
+using System.Runtime.InteropServices;
+using PadForge.Common.Input;
+using PadForge.Engine;
+using PadForge.Engine.Data;
+using PadForge.ViewModels;
+using SDL3;
+
+static class RoomCheck
+{
+    const ushort Vendor = 0x1209, First = 0x0002, Second = 0x0003;
+    const string Ds4 = "dualshock-4-v2", Loud = "dualsense-composite", LoudIds = "054c:0ce6", Ds4Ids = "054c:09cc", Xbox360 = "xbox-360-wired";
+    const string CannotShare = "This controller cannot share the USB cable with the others.", NoRoom = CannotShare + " Turn one of them off to use it.";
+
+    static int s_failed;
+    static BoxModel.BoxCore s_core;
+    static KbmPort s_port;
+    static readonly HashSet<string> s_said = new();
+
+    static void Expect(string what, bool holds, string saw)
+    {
+        if (!holds) s_failed++;
+        Console.WriteLine((holds ? "PASS " : "FAIL ") + what + ": " + saw + " at " + CoreCheck.Now());
+    }
+
+    internal static int Run(string[] args)
+    {
+        if (args.Length < 2)
+        {
+            Console.WriteLine("usage: CoreCheck --room SDL_LIBRARY");
+            return 2;
+        }
+        string sdl = Path.GetFullPath(args[1]);
+        string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
+        CoreCheck.SettingsOfItsOwn();
+        BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine, _ => { });
+        s_port = new KbmPort();
+        s_core = new BoxModel.BoxCore(() => s_port, AppContext.BaseDirectory);
+        try
+        {
+            s_core.Create();
+            s_core.Initialize();
+            s_core.Pump(TimeSpan.FromSeconds(1));
+            s_core.Start();
+            s_core.Pump(TimeSpan.FromSeconds(2));
+            s_core.Input.Engine.HmInactivityTimeoutSeconds = 5;
+            s_core.ViewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainViewModel.StatusText)) s_said.Add(s_core.ViewModel.StatusText);
+            };
+            Check();
+        }
+        catch (Exception e)
+        {
+            Expect("the run", false, e.GetType().FullName + ": " + e.Message + "\n" + e.StackTrace);
+        }
+        finally
+        {
+            s_core.Input.Stop();
+        }
+        Console.WriteLine("RESULT " + (s_failed == 0 ? "all of it holds" : s_failed + " did not hold"));
+        return s_failed == 0 ? 0 : 7;
+    }
+
+    static void Check()
+    {
+        NoGipInAComposite();
+        var (_, pad) = Plug(First, "Room Pad");
+        var (other, second) = Plug(Second, "Second Pad");
+        if (pad == null || second == null) return;
+
+        // A slot whose pad was unplugged keeps its place, and the slot below
+        // it moves above it. The DualSense with its audio is then the first
+        // one, and it is the one to change.
+        var away = Add(VirtualControllerType.PlayStation, second, Ds4);
+        Wait(20, () => s_port.Says() == Ds4Ids);
+        var awayXbox = Add(VirtualControllerType.Xbox, second, Xbox360);
+        Wait(20, () => Failed(awayXbox));
+        SDL.SDL_DetachVirtualJoystick(other);
+        Wait(90, () => s_port.Says() == "");
+        Expect("a slot whose pad is unplugged leaves the port", s_port.Says() == "", "[" + s_port.Says() + "]");
+        var loud = Add(VirtualControllerType.PlayStation, pad, Loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+        var keys = Add(VirtualControllerType.KeyboardMouse, pad, null);
+        keys.Mappings.First(m => m.TargetSettingName == "KbmKeyA0").LoadDescriptor("Button 0");
+        Wait(20, () => keys.CableNote != "");
+        string told = Told(loud, "DualSense (PS5)");
+        Expect("the keys are told the DualSense", keys.CableNote == told, keys.CableNote);
+        s_core.Input.SwapSlots(away.PadIndex, loud.PadIndex);
+        s_core.Pump(TimeSpan.FromSeconds(3));
+        told = Told(loud, "DualSense (PS5)");
+        Expect("and still are once it stands above the unplugged one", keys.CableNote == told && s_port.Says() == LoudIds,
+            keys.CableNote + " " + s_port.Says());
+        Off(away);
+        Off(keys);
+        s_core.Pump(TimeSpan.FromSeconds(2));
+
+        // An Xbox 360 pad's layout follows it past an unplugged one the same
+        // way.
+        Off(loud);
+        Wait(20, () => s_port.Says() == "");
+        var layout = Add(VirtualControllerType.Xbox, pad, Xbox360);
+        Wait(20, () => s_port.Says() == "045e:028e");
+        layout.Xbox360LayoutBar.Layout = BoxModel.Xbox360Layouts.Alone;
+        bool Alone() => HIDMaestro.PortDevice.OnPorts().Single().Device.GamepadAlone;
+        bool before = Alone();
+        s_core.Input.SwapSlots(awayXbox.PadIndex, layout.PadIndex);
+        s_core.Pump(TimeSpan.FromSeconds(3));
+        Expect("an Xbox 360 pad's layout stays its own above an unplugged one", before && Alone(), before + ", then " + Alone());
+        Off(layout);
+        Off(awayXbox);
+        Wait(20, () => s_port.Says() == "");
+        On(loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+
+        // Two slots of a list that cannot share the port, moved past each
+        // other. The one left out keeps its words and comes once it fits.
+        var plain = Add(VirtualControllerType.PlayStation, pad, Ds4);
+        Wait(20, () => plain.CableNote != "");
+        Expect("a DualShock 4 beside it is told the DualSense", plain.CableNote == Told(loud, "DualSense (PS5)"), plain.CableNote);
+        s_core.Input.SwapSlots(loud.PadIndex, plain.PadIndex);
+        s_core.Pump(TimeSpan.FromSeconds(6));
+        Expect("and still is once it stands above it", s_port.Says() == LoudIds && plain.CableNote == Told(loud, "DualSense (PS5)"),
+            plain.CableNote + " " + s_port.Says());
+        Off(loud);
+        Wait(20, () => s_port.Says() == Ds4Ids);
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        Expect("it comes once the DualSense is off", s_port.Says() == Ds4Ids && plain.CableNote == "", "[" + s_port.Says() + "] " + plain.CableNote);
+
+        // Seven devices fill the port. The eighth is a pad, then a MIDI slot.
+        // The first is made anew, whatever the check above left.
+        Off(plain);
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        On(plain);
+        Wait(20, () => s_port.Says() == Ds4Ids);
+        var full = new List<PadViewModel> { plain };
+        for (int i = 0; i < 6; i++) full.Add(Add(VirtualControllerType.PlayStation, pad, Ds4));
+        Wait(60, () => s_port.Live().Length == 7);
+        var eighth = Add(VirtualControllerType.PlayStation, pad, Ds4);
+        Wait(20, () => eighth.CableNote != "");
+        Expect("an eighth pad is told it has no room", s_port.Live().Length == 7 && eighth.CableNote == NoRoom, eighth.CableNote + " " + s_port.Live().Length);
+        Off(full[1]);
+        Wait(20, () => s_port.Live().Length == 7 && eighth.CableNote == "");
+        Expect("it comes once another is off", s_port.Live().Length == 7 && !Failed(eighth), s_port.Live().Length + " devices, left out: " + Failed(eighth));
+        var midi = Add(VirtualControllerType.Midi, pad, null);
+        Wait(20, () => midi.CableNote != "");
+        Expect("a MIDI controller as the eighth is told so", midi.CableNote == NoRoom, "[" + midi.CableNote + "]");
+        Expect("and in the message line", s_said.Contains(Line(midi)), s_said.Count + " lines");
+        Off(full[2]);
+        Wait(20, () => s_port.Says().Contains("midi"));
+        Expect("it comes once another is off, too", s_port.Says().Contains("midi") && midi.CableNote == "", s_port.Says());
+
+        // Six pads leave a Keyboard + Mouse slot room for its keyboard alone.
+        Off(midi);
+        Wait(20, () => s_port.Live().Length == 6);
+        On(keys);
+        Wait(20, () => keys.CableNote != "");
+        Expect("a keyboard and a mouse beside six pads are told so", s_port.Live().Length == 6 && keys.CableNote == NoRoom,
+            "[" + keys.CableNote + "] " + s_port.Live().Length);
+        Off(full[3]);
+        Wait(20, () => s_port.Live().Length == 7);
+        Expect("both come once a pad is off", s_port.Live().Length == 7 && keys.CableNote == "", s_port.Says());
+
+        // A MIDI slot beside a DualSense with its audio, and the message line,
+        // which PadForge writes in other words for a MIDI slot.
+        foreach (var slot in full.Append(eighth).Append(keys)) Off(slot);
+        Wait(20, () => s_port.Live().Length == 0);
+        On(loud);
+        Wait(20, () => s_port.Says() == LoudIds);
+        On(midi);
+        Wait(20, () => midi.CableNote != "");
+        Expect("a MIDI controller is told the DualSense", midi.CableNote == Told(loud, "DualSense (PS5)"), midi.CableNote);
+        Expect("and so does the message line", s_said.Contains(Line(midi)), s_said.Count + " lines");
+        Off(midi);
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        Expect("which goes with it", s_core.ViewModel.StatusText.Contains(CannotShare) is false, "[" + s_core.ViewModel.StatusText.Replace("\n", " / ") + "]");
+
+        // A slot left out whose pad is then unplugged keeps none out that has
+        // its pad, though it is the first of the two.
+        (other, second) = Plug(Second, "Second Pad");
+        var gone = Add(VirtualControllerType.PlayStation, second, Ds4);
+        Wait(20, () => Failed(gone));
+        SDL.SDL_DetachVirtualJoystick(other);
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        var last = Add(VirtualControllerType.Xbox, pad, "xbox-series-xs");
+        Wait(20, () => Failed(last));
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        Expect("two are left out beside the DualSense", gone.PadIndex < last.PadIndex && gone.CableNote != "" && last.CableNote != "" && s_port.Says() == LoudIds,
+            "[" + gone.CableNote + "] [" + last.CableNote + "] " + s_port.Says());
+        Off(loud);
+        Wait(20, () => s_port.Says() == "045e:0b12");
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        Expect("the one whose pad is there comes ahead of the one whose pad is unplugged",
+            s_port.Says() == "045e:0b12" && last.CableNote == "", "[" + s_port.Says() + "] " + last.CableNote);
+    }
+
+    /// <summary>The message line for a slot that is left out.</summary>
+    static string Line(PadViewModel vm) => "Error: " + BoxModel.CableRoom.Label(vm.PadIndex) + " could not be created.\n" + vm.CableNote;
+
+    static string Told(PadViewModel other, string preset) => CannotShare + " It can once " + BoxModel.CableRoom.Label(other.PadIndex) + " is set to " + preset + ".";
+
+    static bool Failed(PadViewModel vm) => s_core.Input.Engine.IsVirtualControllerCreateFailed(vm.PadIndex);
+
+    static void Wait(int seconds, Func<bool> until) => s_core.Pump(TimeSpan.FromSeconds(seconds), until);
+
+    static void Off(PadViewModel vm) => SettingsManager.SlotEnabled[vm.PadIndex] = false;
+
+    static void On(PadViewModel vm) => SettingsManager.SlotEnabled[vm.PadIndex] = true;
+
+    /// <summary>A slot made for the pad, on a preset before its first
+    /// create.</summary>
+    static PadViewModel Add(VirtualControllerType type, UserDevice pad, string preset)
+    {
+        var before = (bool[])SettingsManager.SlotCreated.Clone();
+        s_core.CreateController(type, pad.InstanceGuid);
+        int slot = Enumerable.Range(0, InputManager.MaxPads).First(i => SettingsManager.SlotCreated[i] && !before[i]);
+        var vm = s_core.ViewModel.Pads[slot];
+        if (preset != null) vm.ProfileId = preset;
+        else s_core.Pump(TimeSpan.FromSeconds(3));
+        Console.WriteLine("SLOT " + slot + " " + type + " " + (preset ?? "") + " at " + CoreCheck.Now());
+        return vm;
+    }
+
+    static (uint Id, UserDevice Pad) Plug(ushort product, string called)
+    {
+        var desc = new SDL.SDL_VirtualJoystickDesc
+        {
+            version = (uint)Marshal.SizeOf<SDL.SDL_VirtualJoystickDesc>(),
+            type = (ushort)SDL.SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD,
+            vendor_id = Vendor,
+            product_id = product,
+            naxes = 6,
+            nbuttons = 15,
+            name = Marshal.StringToCoTaskMemUTF8(called),
+        };
+        uint id = SDL.SDL_AttachVirtualJoystick(ref desc);
+        UserDevice pad = null;
+        Wait(20, () => (pad = Find(product)) != null);
+        Expect(called + " reaches the Devices list", pad != null, "id " + id);
+        return (id, pad);
+    }
+
+    static UserDevice Find(ushort product)
+    {
+        var rows = s_core.ViewModel.Devices.Devices.OfType<DeviceRowViewModel>().Select(r => r.InstanceGuid).ToHashSet();
+        lock (SettingsManager.UserDevices.SyncRoot)
+            return SettingsManager.UserDevices.Items.FirstOrDefault(d => d.IsOnline && d.VendorId == Vendor && d.ProdId == product && rows.Contains(d.InstanceGuid));
+    }
+
+    /// <summary>Every preset whose interface is a GIP gamepad's is refused
+    /// beside another device, whichever comes first. Such a pad in a composite
+    /// stops Windows (usbip-gadget.c, composite_refusal).</summary>
+    static void NoGipInAComposite()
+    {
+        var plain = BoxModel.CableRoom.Form(Ds4);
+        var gip = new List<string>();
+        var shared = new List<string>();
+        foreach (var profile in HMaestroProfileCatalog.AllProfiles)
+        {
+            if (BoxModel.CableRoom.Form(profile.Id) is not { } form) continue;
+            var c = form.Configuration;
+            for (int i = c[0]; i + 9 <= c.Length && c[i] >= 2; i += c[i])
+                if (c[i + 1] == 4 && c[i + 5] == 0xFF && c[i + 6] == 0x47 && c[i + 7] == 0xD0)
+                {
+                    gip.Add(profile.Id);
+                    var beside = plain with { HighSpeed = form.HighSpeed };
+                    if (BoxModel.BoxGadget.Refusal(form, new[] { beside }) == null || BoxModel.BoxGadget.Refusal(beside, new[] { form }) == null)
+                        shared.Add(profile.Id);
+                    break;
+                }
+        }
+        Expect("no Xbox One or Series pad shares the port", gip.Count > 0 && shared.Count == 0, gip.Count + " of them: " + string.Join(" ", gip)
+            + (shared.Count > 0 ? ", shared by " + string.Join(" ", shared) : ""));
+    }
+}

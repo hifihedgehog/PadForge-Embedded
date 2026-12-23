@@ -43,7 +43,7 @@ internal sealed partial class ScreenPainter : IDisposable
     private sealed record Look(SKColor Ground, SKColor Veil, SKColor Card, SKColor CardEdge, SKColor Raised, SKColor Edge,
         SKColor Line, SKColor Text, SKColor Quiet, SKColor Ember, SKColor EmberInk);
 
-    private static readonly FontFamily s_family = new("Selawik");
+    private ScreenLanguage _language;
 
     private readonly int _width, _height;
     private readonly double _u;
@@ -110,15 +110,17 @@ internal sealed partial class ScreenPainter : IDisposable
         }
         var before = _pieces;
         var dressing = WebThemeSheet.Current;
-        if (_look == null || dressing != _dressing)
+        // The words of a page are in the language already. Its font and what the
+        // drawing adds are not among them.
+        if (_look == null || dressing != _dressing || ScreenWords.Now != _language)
         {
-            (_look, _dressing) = (LookOf(dressing), dressing);
+            (_look, _dressing, _language) = (LookOf(dressing), dressing, ScreenWords.Now);
             (_page, before) = (null, []);
         }
         int step = (int)(now % TurnMs / (TurnMs / Steps));
         if (!page.Equals(_page))
         {
-            (_pieces, _ring) = ([], -1);
+            (_pieces, _ring, _mirror) = ([], -1, _width);
             Arrange(page, step);
             (_page, _shown) = (page, _pieces[0].Place);
         }
@@ -203,7 +205,31 @@ internal sealed partial class ScreenPainter : IDisposable
 
     private double U(double units) => units * _u;
 
-    private void Add(ScreenRect place, object what, Action<SKCanvas> draw) => _pieces.Add(new Piece(place, what, draw));
+    private void AddAsIs(ScreenRect place, object what, Action<SKCanvas> draw) => _pieces.Add(new Piece(place, what, draw));
+
+    /// <summary>In a language from right to left the pages are mirrored: a piece
+    /// is drawn as it is, in the place that mirrors its own.</summary>
+    private void Add(ScreenRect place, object what, Action<SKCanvas> draw)
+    {
+        int by = Mirrored(place).X - place.X;
+        if (by == 0) AddAsIs(place, what, draw);
+        else AddAsIs(Mirrored(place), what, c =>
+        {
+            c.Save();
+            c.Translate(by, 0);
+            draw(c);
+            c.Restore();
+        });
+    }
+
+    /// <summary>Twice the middle that the page is mirrored about.</summary>
+    private int _mirror;
+
+    private ScreenRect Mirrored(ScreenRect r) => _language.RightToLeft ? r with { X = _mirror - r.X - r.Width } : r;
+
+    /// <summary>Where something inside of a piece begins, which goes from
+    /// <paramref name="from"/> as far as <paramref name="to"/>.</summary>
+    private double Within(double from, double to, double x, double width) => _language.RightToLeft ? from + to - x - width : x;
 
     /// <summary>The whole pixels around a place, and one more on each side, since
     /// a letter may stand out of its line a little.</summary>
@@ -217,15 +243,30 @@ internal sealed partial class ScreenPainter : IDisposable
     /// the clip.</summary>
     private static ScreenRect Grown(ScreenRect r) => new(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2);
 
-    internal static BoxText.Layout Lay(string text, double size, SKColor color, double width, int lines = 1, bool bold = false, bool centered = false)
+    /// <summary>Lays a text out. One that has no room takes letters up to a
+    /// quarter smaller before it ends in an ellipsis, since a translation can be
+    /// half as long again as the English.</summary>
+    /// <param name="plain">Somebody types or compares it, so it is in letters
+    /// also where the pages are in Aurebesh.</param>
+    internal static BoxText.Layout Lay(string text, double size, SKColor color, double width, int lines = 1, bool bold = false, bool centered = false, bool plain = false)
     {
+        var language = ScreenWords.Now;
         var request = new BoxText.Request
         {
-            Text = text, Culture = CultureInfo.InvariantCulture, Family = s_family, Weight = bold ? FontWeights.Bold : FontWeights.Normal, EmSize = size,
+            Text = text, Culture = language.Culture, Family = plain ? language.Plain : language.Family, Weight = bold ? FontWeights.Bold : FontWeights.Normal, EmSize = size,
+            KeepDigits = true, FindWords = true, ByLetters = language.RightToLeft && !plain,
             MaxWidth = Math.Max(1, width), MaxHeight = double.MaxValue, Alignment = centered ? TextAlignment.Center : TextAlignment.Left, Trimming = TextTrimming.CharacterEllipsis,
             Foreground = new SolidColorBrush(Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue)),
         };
         var layout = BoxText.Lay(request);
+        bool Fits() => layout.Lines.Count <= lines && !layout.Lines.Exists(line => line.Cut);
+        for (double part = 0.95; !Fits() && part > Smallest - 0.01; part -= 0.05)
+        {
+            request.EmSize = size * part;
+            layout = BoxText.Lay(request);
+        }
+        if (Fits()) return layout;
+        Cut?.Invoke(text);
         if (layout.Lines.Count <= lines) return layout;
         // Half a line of room does not hold another one, and the last that fits
         // ends in an ellipsis.
@@ -233,14 +274,31 @@ internal sealed partial class ScreenPainter : IDisposable
         return BoxText.Lay(request);
     }
 
+    private const double Smallest = 0.75;
+
+    /// <summary>Hears of each text that had no room, for a test.</summary>
+    internal static Action<string> Cut;
+
+    /// <summary>How wide a text is on one line.</summary>
+    private static double Wide(string text, double size, bool bold = false) => text.Length == 0 ? 0 : Lay(text, size, default, int.MaxValue, bold: bold).Width;
+
     /// <summary>Adds a text whose first line begins at the given height.</summary>
     /// <returns>Its height.</returns>
-    private double Text(string text, double size, SKColor color, double x, double y, double width, int lines = 1, bool bold = false, bool centered = false)
+    private double Text(string text, double size, SKColor color, double x, double y, double width, int lines = 1, bool bold = false, bool centered = false, bool plain = false)
     {
         if (text.Length == 0) return 0;
-        var layout = Lay(text, size, color, width, lines, bold, centered);
+        var layout = Lay(text, size, color, width, lines, bold, centered, plain);
+        if (!centered) FromRight(layout);
         Add(Around(x + (centered ? (width - layout.Width) / 2 : 0), y, layout.Width, layout.Height), (text, size, color, bold), c => BoxText.Draw(c, layout, new Point(x, y)));
         return layout.Height;
+    }
+
+    /// <summary>Lets the lines of a paragraph begin at the right, in a language
+    /// that is read from there.</summary>
+    private void FromRight(BoxText.Layout layout)
+    {
+        if (!_language.RightToLeft) return;
+        foreach (var line in layout.Lines) line.Start = layout.Width - line.Width;
     }
 
     /// <summary>Draws one line with the middle of its capital letters at the
@@ -291,7 +349,7 @@ internal sealed partial class ScreenPainter : IDisposable
     {
         int thick = (int)Math.Round(U(8)), corner = (int)Math.Round(U(170));
         var (line, ember) = (_look.Quiet, _look.Ember);
-        void Side(ScreenRect r, ScreenRect lit) => Add(r, ("frame", frame, line, ember), c =>
+        void Side(ScreenRect r, ScreenRect lit) => AddAsIs(r, ("frame", frame, line, ember), c =>
         {
             using var quiet = new SKPaint { Color = line };
             using var bright = new SKPaint { Color = ember };
@@ -340,16 +398,20 @@ internal sealed partial class ScreenPainter : IDisposable
         string link = access.Length == 0 ? address : address + "?code=" + access;
         double size = U(18);
         // A name longer than the place takes smaller letters.
-        double word = BoxText.MinWidth(new BoxText.Request { Text = address, Culture = CultureInfo.InvariantCulture, Family = s_family, Weight = FontWeights.Bold, EmSize = size });
+        double word = BoxText.MinWidth(new BoxText.Request { Text = address, Culture = CultureInfo.InvariantCulture, Family = ScreenWords.Now.Plain, Weight = FontWeights.Bold, EmSize = size });
         size *= Math.Min(1, width / Math.Max(1, word));
-        var place = Lay(address, size, _look.Text, width, 3, bold: true);
+        var place = Lay(address, size, _look.Text, width, 3, bold: true, plain: true);
         var words = Lay(ScreenWords.Browser, U(17), _look.Quiet, width, 5);
         BoxText.Layout name = null, digits = null;
         double code = 0;
+        bool below = false;
         if (access.Length > 0)
         {
-            (name, digits) = (Lay(ScreenWords.Code, U(17), _look.Quiet, width), Lay(access, U(28), _look.Text, width, bold: true));
-            code = digits.Height + U(6);
+            digits = Lay(access, U(28), _look.Text, width, bold: true, plain: true);
+            // The code stands beside its name, or below it where both are too wide.
+            below = Wide(ScreenWords.Code, U(17)) + U(12) + digits.Width > width;
+            name = Lay(ScreenWords.Code, U(17), _look.Quiet, width);
+            code = digits.Height + (below ? name.Height : 0) + U(6);
         }
         var dark = QrCode.Encode(link);
         int count = dark == null ? 0 : dark.GetLength(0) + 8;
@@ -370,14 +432,15 @@ internal sealed partial class ScreenPainter : IDisposable
             });
             y += side + U(16);
         }
-        y += Text(address, size, _look.Text, x, y, width, 3, bold: true) + U(6);
+        y += Text(address, size, _look.Text, x, y, width, 3, bold: true, plain: true) + U(6);
         if (code > 0)
         {
-            double middle = y + digits.Height / 2, second = x + name.Width + U(12);
-            Add(Around(x, y, second + digits.Width - x, digits.Height), (access, _look), c =>
+            double middle = y + code - U(6) - digits.Height / 2, second = below ? x : x + name.Width + U(12);
+            Add(Around(x, y, Math.Max(name.Width, second + digits.Width - x), code - U(6)), (access, _look), c =>
             {
-                Line(c, name, x, middle);
-                Line(c, digits, second, middle);
+                double end = below ? x + Math.Max(name.Width, digits.Width) : second + digits.Width;
+                Line(c, name, Within(x, end, x, name.Width), below ? y + name.Height / 2 : middle);
+                Line(c, digits, Within(x, end, second, digits.Width), middle);
             });
             y += code;
         }
@@ -393,7 +456,10 @@ internal sealed partial class ScreenPainter : IDisposable
         // Rows with a state or a choice make a list, which needs more room than
         // buttons do.
         bool list = page.Rows.Any(r => r.Kind != ScreenRowKind.Action || r.Value.Length > 0);
-        double mark = U(92), button = Math.Min(width, U(list ? 600 : 380));
+        // They are as wide as the longest of them needs.
+        double button = Math.Min(width, page.Rows.Select(r => Wide(r.Text, U(24), bold: !list) + (r.Value.Length > 0 ? Wide(r.Value, U(24) * 0.86) + U(16) : 0)
+            + (r.Kind == ScreenRowKind.Action ? 0 : U(64)) + U(40)).Append(U(list ? 600 : 380)).Max());
+        double mark = U(92);
         double title = Lay(page.Title, U(33), _look.Text, width, 2, bold: true).Height, line = page.Line.Length == 0 ? 0 : U(8) + Lay(page.Line, U(21), _look.Quiet, width, 5).Height;
         double others = mark + U(18) + title + line + (page.Rows.Count > 0 ? U(30) : 0);
         var (fit, rows) = Room(page.Rows.Count, bottom - edge - others, U(63), U(10));
@@ -431,7 +497,7 @@ internal sealed partial class ScreenPainter : IDisposable
     private void PairCode(string code, double y, double height)
     {
         var look = _look;
-        var text = Lay(code, U(62), look.Text, _width, bold: true);
+        var text = Lay(code, U(62), look.Text, _width, bold: true, plain: true);
         double width = text.Width + 2 * U(34);
         var r = new ScreenRect((int)Math.Round((_width - width) / 2), (int)Math.Round(y), (int)Math.Round(width), (int)Math.Round(height));
         Add(Grown(r), ("code", code, look), c =>
@@ -451,6 +517,8 @@ internal sealed partial class ScreenPainter : IDisposable
         var (fit, rows) = Room(page.Rows.Count, _height - 2 * away - others, U(56), U(7));
         double height = others + rows, x = _width - away - width, y = Math.Max(away, (_height - height) / 2);
         var r = new ScreenRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(width), (int)Math.Round(height));
+        // The card stays where it is, and what is on it is mirrored.
+        _mirror = 2 * r.X + r.Width;
         var (fill, border) = (_look.Card, _look.CardEdge);
         double radius = U(20), thick = Math.Max(1, U(1.3));
         Add(Grown(r), ("card", fill, border), c => Box(c, r, radius, fill, border, thick));
@@ -542,7 +610,7 @@ internal sealed partial class ScreenPainter : IDisposable
         {
             var row = page.Rows[i];
             var place = new ScreenRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(width), (int)Math.Round(height));
-            Row(row, place, size, row.Id == page.Picked, page.Live, centered);
+            Row(row, Mirrored(place), size, row.Id == page.Picked, page.Live, centered);
         }
 
         void Chevron(double cx, double cy, bool up)
@@ -578,6 +646,8 @@ internal sealed partial class ScreenPainter : IDisposable
 
         // The name keeps its place before a choice's value, and a state before a
         // name that somebody gave a PC.
+        double needs = Wide(row.Text, size, bold: centered) + (row.Value.Length > 0 ? Wide(row.Value, small) + U(16) : 0) + (row.Kind == ScreenRowKind.Choice ? U(44) : 0);
+        if (row.Value.Length > 0 && needs > inner) (size, small) = (size * Math.Max(Smallest, inner / needs), small * Math.Max(Smallest, inner / needs));
         BoxText.Layout name, value = null;
         double valueAt = 0, arrows = U(22);
         if (row.Kind == ScreenRowKind.Choice)
@@ -597,8 +667,13 @@ internal sealed partial class ScreenPainter : IDisposable
             name = Lay(row.Text, size, ink, inner - (value == null ? 0 : value.Width + U(16)), bold: centered);
         }
         double nameAt = centered && value == null ? r.X + (r.Width - name.Width) / 2 : r.X + pad + bars;
+        double At(double x, double width = 0) => Within(r.X, r.X + r.Width, x, width);
+        nameAt = At(nameAt, name.Width);
+        if (value != null) valueAt = At(valueAt, value.Width);
+        // Left and right on the D-pad are what they are in every language.
+        double lessAt = valueAt - U(14), moreAt = valueAt + (value?.Width ?? 0) + U(14);
 
-        Add(Grown(r), (row, size, picked, live, centered, look, valueAt), c =>
+        AddAsIs(Grown(r), (row, size, picked, live, centered, look, lessAt, moreAt), c =>
         {
             Box(c, r, U(14), fill, edge, thick);
             Line(c, name, nameAt, middle);
@@ -606,19 +681,19 @@ internal sealed partial class ScreenPainter : IDisposable
             if (bars > 0)
             {
                 // What is missing of the four is faint.
-                Symbol(c, s_wifi[^1], r.X + pad + U(14), middle, U(32), Faint(ink, 0.25));
-                Symbol(c, s_wifi[row.Wifi.Bars - 1], r.X + pad + U(14), middle, U(32), ink);
+                Symbol(c, s_wifi[^1], At(r.X + pad + U(14)), middle, U(32), Faint(ink, 0.25));
+                Symbol(c, s_wifi[row.Wifi.Bars - 1], At(r.X + pad + U(14)), middle, U(32), ink);
             }
-            if (key > 0) Symbol(c, s_lock, r.X + r.Width - pad - U(12), middle, U(26), second);
+            if (key > 0) Symbol(c, s_lock, At(r.X + r.Width - pad - U(12)), middle, U(26), second);
             if (row.Kind == ScreenRowKind.Choice)
             {
-                Arrow(c, valueAt - U(14), middle, -90, row.Less ? second : Faint(second, 0.3));
-                Arrow(c, r.X + r.Width - pad - U(8), middle, 90, row.More ? second : Faint(second, 0.3));
+                Arrow(c, lessAt, middle, -90, row.Less ? second : Faint(second, 0.3));
+                Arrow(c, moreAt, middle, 90, row.More ? second : Faint(second, 0.3));
             }
             else if (row.Kind == ScreenRowKind.Switch)
             {
-                // A pill whose knob stands at the right when it is on.
-                double w = U(52), h = U(28), left = r.X + r.Width - pad - w, knob = h / 2 - U(4);
+                // A pill whose knob stands at its end when it is on.
+                double w = U(52), h = U(28), left = At(r.X + r.Width - pad - w, w), knob = h / 2 - U(4);
                 var pill = new SKRect((float)left, (float)(middle - h / 2), (float)(left + w), (float)(middle + h / 2));
                 if (row.On)
                     using (var paint = Fill(lit ? look.EmberInk : look.Ember)) c.DrawRoundRect(pill, (float)(h / 2), (float)(h / 2), paint);
@@ -629,15 +704,15 @@ internal sealed partial class ScreenPainter : IDisposable
                     c.DrawRoundRect(pill, pill.Height / 2, pill.Height / 2, paint);
                 }
                 using var dot = Fill(row.On ? lit ? look.Ember : look.EmberInk : second);
-                c.DrawCircle((float)(row.On ? left + w - h / 2 : left + h / 2), (float)middle, (float)knob, dot);
+                c.DrawCircle((float)(row.On != _language.RightToLeft ? left + w - h / 2 : left + h / 2), (float)middle, (float)knob, dot);
             }
         });
     }
 
     /// <summary>Where the arrows of a choice stand, for a finger. It is told a
     /// row's piece.</summary>
-    internal static (double Less, double More) ArrowsOf(ScreenRect place, object what, double unit)
-        => ((double)((System.Runtime.CompilerServices.ITuple)what)[6] - 14 * unit, place.X + place.Width - 1 - 26 * unit);
+    internal static (double Less, double More) ArrowsOf(object what)
+        => what is System.Runtime.CompilerServices.ITuple row ? ((double)row[6], (double)row[7]) : default;
 
     // The buttons.
 
@@ -653,7 +728,8 @@ internal sealed partial class ScreenPainter : IDisposable
         foreach (var hint in page.Hints)
         {
             double marks = MarkWidth(hint.Button, page.Labels) + (hint.With == OskInput.None ? 0 : U(6) + MarkWidth(hint.With, page.Labels)) + U(10);
-            var words = Lay(hint.Text, size, _look.Quiet, width - marks, 2);
+            var words = Lay(hint.Text, size, _look.Quiet, width - marks, 3);
+            FromRight(words);
             double all = marks + words.Width;
             if (used > 0 && used + gap + all > width)
             {
@@ -677,10 +753,11 @@ internal sealed partial class ScreenPainter : IDisposable
                 var (labels, look) = (page.Labels, _look);
                 Add(Around(from, y, all, high), (hint, labels, look, size), c =>
                 {
-                    double next = Mark(c, from, middle, hint.Button, labels);
+                    double next = Mark(c, Within(from, from + all, from, marks - U(10)), middle, hint.Button, labels);
                     if (hint.With != OskInput.None) Mark(c, next + U(6), middle, hint.With, labels);
-                    if (words.Lines.Count == 1) Line(c, words, from + marks, middle);
-                    else BoxText.Draw(c, words, new Point(from + marks, top));
+                    double wordsAt = Within(from, from + all, from + marks, words.Width);
+                    if (words.Lines.Count == 1) Line(c, words, wordsAt, middle);
+                    else BoxText.Draw(c, words, new Point(wordsAt, top));
                 });
                 at += all + gap;
             }
@@ -695,9 +772,14 @@ internal sealed partial class ScreenPainter : IDisposable
 
     private static bool IsShape(string text) => text is CrossMark or CircleMark or SquareMark or TriangleMark or MinusMark;
 
+    /// <summary>What stands on a button. The D-pad's name is the one word of
+    /// them that has a translation.</summary>
+    private static string MarkText(OskInput input, OskFamily family)
+        => input == OskInput.Dpad ? ScreenWords.Of("Osk_Input_Dpad") : OnScreenKeyboardWindow.GlyphText(input, family);
+
     private double MarkWidth(OskInput input, OskFamily family)
     {
-        string text = OnScreenKeyboardWindow.GlyphText(input, family);
+        string text = MarkText(input, family);
         return IsShape(text) || text.Length < 2 ? U(30) : Math.Max(U(30), Lay(text, U(15.5), _look.Text, U(300), bold: true).Width + U(18));
     }
 
@@ -705,7 +787,7 @@ internal sealed partial class ScreenPainter : IDisposable
     /// <returns>Where it ends.</returns>
     private double Mark(SKCanvas canvas, double x, double middle, OskInput input, OskFamily family)
     {
-        string text = OnScreenKeyboardWindow.GlyphText(input, family);
+        string text = MarkText(input, family);
         var face = OnScreenKeyboardWindow.ColorOf(family, input) as SolidColorBrush;
         bool filled = face != null && family == OskFamily.Xbox;
         SKColor color = face == null ? _look.Text : BoxPictures.ColorOf(face), ink = filled ? new SKColor(0x10, 0x12, 0x14) : color;

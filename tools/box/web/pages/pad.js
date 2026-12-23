@@ -1299,6 +1299,8 @@
             visible = true;
             render();
             if (!was || !mounted || mounted.pad !== padEntry() || mounted.index !== picked) mountPicked();
+            // The strip had no width while the page was away.
+            showPicked();
             // Another controller's page starts at its top.
             if (shownSlot !== slotKey(padEntry())) root.scrollTop = 0;
             shownSlot = slotKey(padEntry());
