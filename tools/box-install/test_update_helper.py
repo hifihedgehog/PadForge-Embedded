@@ -14,9 +14,11 @@ import io
 import json
 import os
 import shutil
+import socket
 import sys
 import tarfile
 import threading
+import time
 
 helper_dir, work = sys.argv[1:3]
 spec = importlib.util.spec_from_file_location("update_helper", os.path.join(helper_dir, "update_helper.py"))
@@ -188,6 +190,38 @@ with open(address, "w") as f:
 check("an answer that breaks off", req(name, sha), {"error": "the update address did not answer: IncompleteRead"})
 os.unlink(address)
 check("no address", req(name, sha), {"error": "this box has no update address"})
+
+
+def ask(sock, line):
+    """A request over the helper's socket, and its answer, or nothing when
+    the helper has ended."""
+    try:
+        with socket.socket(socket.AF_UNIX) as c:
+            c.settimeout(10)
+            c.connect(sock)
+            c.sendall(line + b"\n")
+            return json.loads(c.recv(4096) or b"{}")
+    except OSError:
+        return {}
+
+
+if os.geteuid() == 0:
+    sock = os.path.join(work, "helper.sock")
+    threading.Thread(target=uh.serve, args=(h, sock, 0, 0), daemon=True).start()
+    while not os.path.exists(sock):
+        time.sleep(0.05)
+    with open(address, "w") as f:
+        json.dump({"feed": own + "/f"}, f)
+    record = os.path.join(feed_dir, "f", "releases", "tags", "latest-v7-dev")
+    line = json.dumps({"op": "prepare", "file": name, "sha256": sha, "asset": ASSET, "pre": True, "major": 7,
+                       "commit": COMMIT, "build": 1700}).encode()
+    for what, text in (("a list of downloads that is a number", '{"assets": 5}'), ("a record of nothing but brackets", "[" * 100000)):
+        with open(record, "w") as f:
+            f.write(text)
+        check(what, {"answered": "error" in ask(sock, line)}, {"answered": True})
+    check("a request of nothing but brackets", {"answered": "error" in ask(sock, b"[" * 8000)}, {"answered": True})
+    check("the helper answers after them", ask(sock, b'{"op": "discard"}'), {"ok": True})
+    check("they leave nothing behind", {"n": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"n": 0})
 srv.shutdown()
 print("RESULT %d of %d passed" % (sum(results), len(results)))
 shutil.rmtree(work, ignore_errors=True)
