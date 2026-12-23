@@ -11,9 +11,7 @@
 # attach_store: port, descriptor, device ID and speed) and answers the USB/IP
 # messages on the other (Documentation/usb/usbip_protocol.rst, USBIP_CMD_SUBMIT
 # and USBIP_CMD_UNLINK). Sound sent to the speaker is counted and dropped, and
-# the microphone gives silence. A program can keep the speaker running and send
-# it silence, so a sound is told by samples other than zero: "sound begins",
-# and "sound ends" once 200 ms of silence followed it. Each isochronous transfer is answered once its
+# the microphone gives silence. Each isochronous transfer is answered once its
 # time has passed, a packet a millisecond.
 #
 # Usage: usb-sound-card.py SECONDS (as root, with vhci_hcd loaded). It prints
@@ -93,7 +91,10 @@ class Card:
         self.waiting = collections.deque()
         self.free_at = {0x01: 0.0, 0x82: 0.0}
         self.played = 0
-        self.loud = None  # when the last sample other than zero came, while a sound lasts
+        # A program can keep the speaker running and send it silence, so a sound
+        # is told by samples other than zero: "sound begins", and "sound ends"
+        # once 200 ms of silence followed. loud is when the last one came.
+        self.loud = None
 
     def control(self, setup, data):
         """The answer to a control request, or None to stall it."""
