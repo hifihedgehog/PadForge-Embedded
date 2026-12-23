@@ -227,6 +227,11 @@
     function falcon() {
         return list(devices().Devices).filter(function (r) { return r && r.IsOnline === true && r.VendorId === 0x0403 && r.ProductId === 0xCB48; })[0] || null;
     }
+    // The stand-in's row, online or not, told from a real Falcon's by its
+    // serial number (tools/linux-probe/dhd-standin.c).
+    function standIn() {
+        return list(devices().Devices).filter(function (r) { return r && r.VendorId === 0x0403 && r.ProductId === 0xCB48 && r.SerialNumber === "4242"; })[0] || null;
+    }
     function rowElOf(r) { return qa("#page-devices .dv-row").filter(function (e) { return e.boxRowView && e.boxRowView.row === r; })[0] || null; }
     function onPage(words) { return qa("#page-devices *").some(function (e) { return e.children.length === 0 && e.textContent === words && shown(e); }); }
     function tools() { return qa("#page-devices .dv-settings .dv-tools .dv-device-button").filter(shown); }
@@ -431,7 +436,18 @@
             HTMLInputElement.prototype.click = ownClick;
             window.open = ownOpen;
             if (slotted && slotted.IsAssigned === true) { M.invoke(devices(), "ToggleSlotCommand", slotted.PadIndex); await B.sleep(400); }
-            if (vm() && start === false && vm().NovintFalconEnabled !== false) M.set(vm(), "NovintFalconEnabled", false);
+            if (vm() && (start === false || args.part === "kept") && vm().NovintFalconEnabled !== false) M.set(vm(), "NovintFalconEnabled", false);
+            // The stand-in's row goes once its Falcon is closed, but for the
+            // part that leaves it for a restart. PadForge keeps every device
+            // it has seen, and the review of a problem recording looks for
+            // each one's serial number in every line it keeps. These four
+            // digits turn up in the time of a line, and the recording then
+            // cannot be saved.
+            if (vm() && devices() && standIn() && !(args.part === "leave" && out.ok)) {
+                await B.waitFor(function () { return vm().NovintFalconEnabled === false && standIn().IsOnline !== true; }, 10000, "the stand-in's Falcon to close");
+                M.invoke(devices(), "RemoveDevice", standIn());
+                await B.waitFor(function () { return !standIn(); }, 5000, "the stand-in's row to leave the list");
+            }
             if (vm() && group0 && vm().SelectedSettingsGroup !== group0) M.set(vm(), "SelectedSettingsGroup", group0);
             var dv = devices();
             if (dv && picked0 && list(dv.Devices).indexOf(picked0) >= 0) M.invoke(dv, "SetPicked", [picked0]);

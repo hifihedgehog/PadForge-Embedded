@@ -585,10 +585,42 @@
         return b;
     }
 
+    // Deletes the problem recording a run made, for a run that ends before
+    // it saved or deleted it. The box holds the review: it stands over every
+    // page, in every browser, until someone closes it, and a recording whose
+    // review is closed waits on Home. A recording that still runs is stopped,
+    // which opens its review. home is true for a run that closes the review
+    // and leaves its recording on Home. Such a run starts with nothing
+    // waiting there, so what waits is its own.
+    async function dropRecording(home) {
+        var model = global.padforge.model, alone = 0;
+        function main() { return model.root().Main; }
+        function engine() { return model.root().Live.Engine; }
+        function review() { return main().RecordingReview || null; }
+        function waits() { return home === true && engine().HasWaitingRecording === true; }
+        if (main().Settings.IsProblemRecording === true) model.invoke(main().Settings, "RecordProblem_Click", null);
+        // A finished recording can wait on Home for a moment before its
+        // review opens, so one is taken from there after a second alone. A
+        // run that ended right after its recording was saved left none.
+        var left = await waitFor(function () {
+            alone = waits() ? alone + 1 : 0;
+            return review() || alone > 25;
+        }, 20000).catch(function () { return false; });
+        if (!left) return;
+        if (review()) {
+            // Delete rests while the recording is saved, which closes the
+            // review too.
+            await waitFor(function () { return !review() || review().CanDelete === true; }, 30000, "the review's Delete to be on");
+            if (review()) model.invoke(review(), "Delete_Click", null);
+            await waitFor(function () { return !review(); }, 15000, "the review to go");
+        } else model.invoke(engine(), "RecordingDelete_Click", null);
+        if (home === true) await waitFor(function () { return !waits(); }, 8000, "the run's recording to leave Home");
+    }
+
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result, section: section
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result, section: section, dropRecording: dropRecording
     };
 })(window);
