@@ -85,6 +85,7 @@ static class ClientCheck
         /// either side.</summary>
         internal long Furthest;
         internal ScreenRect Shown;
+        internal ScreenZoom Zoom;
 
         public ScreenDisplay Display => _on;
         public ScreenRect Picture => Pictures > 0 && _on is { } on ? new(0, 0, on.CanvasWidth, on.CanvasHeight) : default;
@@ -147,7 +148,7 @@ static class ClientCheck
             Changed?.Invoke();
         }
 
-        public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown)
+        public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown, ScreenZoom zoom)
         {
             if (Throws)
             {
@@ -159,7 +160,7 @@ static class ClientCheck
             for (int y = changed.Y; y < changed.Y + changed.Height; y++)
                 Marshal.Copy(pixels + y * stride + changed.X * 4, mine, (y * on.CanvasWidth + changed.X) * 4, changed.Width * 4);
             if (IsGone) return false;
-            Shown = shown;
+            (Shown, Zoom) = (shown, zoom);
             return true;
         }
 
@@ -311,7 +312,7 @@ static class ClientCheck
         public IScreenPads NewPads(Action pressed) { Pads.Pressed = pressed; return Pads; }
         public IScreenSpeaker NewSpeaker() => Speaker;
         public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [More];
-        public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [Mark = new Corner(wake)];
+        public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [new MagnifierLayer(wake), Mark = new Corner(wake)];
         public bool Decodes => true;
         public LinkServer Link => Own;
         public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
@@ -685,6 +686,20 @@ static class ClientCheck
         Comes("a mark stands over the picture", () => box.Screen.Shown == new ScreenRect(8, 8, 40, 20) && box.Screen.ColorAt(20, 20) == "FFFF0000");
         box.Mark.Set(false);
         Comes("and nothing stays of it", () => box.Screen.Shown.Empty);
+
+        // PadForge's Magnifier, as its service shows it (ZoomCheck.cs has its
+        // places).
+        var magnifier = new PadForge.Services.MagnifierService(_ => { });
+        magnifier.Show(new PadForge.Services.MagnifierData { Mode = PadForge.Services.MagnifierMode.FullScreen, Zoom = 4 });
+        Comes("the picture is larger, and nothing is drawn for that", () => box.Screen.Zoom.Whole.Width == box.Screen.Display.CanvasWidth * 4 && box.Screen.Shown.Empty);
+        magnifier.Show(new PadForge.Services.MagnifierData());
+        Comes("a lens comes with its ring", () => box.Screen.Zoom is { Whole.Empty: true, To.Width: 400 } && box.Screen.Shown.Width == 408);
+        pc.Say("""{"type":"held","on":true}""");
+        Comes("a page over the picture takes it away", () => box.Client.Page?.Id == "away" && box.Screen.Zoom == default);
+        pc.Say("""{"type":"held","on":false}""");
+        Comes("it is back after that", () => box.Client.Page == null && box.Screen.Zoom.To.Width == 400);
+        magnifier.Hide();
+        Comes("and gone when it is turned off", () => box.Screen.Zoom == default && box.Screen.Shown.Empty);
     }
 
     static void TheMenu(Box box, Pc pc)

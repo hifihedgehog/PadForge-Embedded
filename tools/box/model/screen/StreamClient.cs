@@ -73,6 +73,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     IReadOnlyList<IScreenLayer> _layers = [];
     ScreenStack _painter;
     ScreenRect _shown;
+    ScreenZoom _zoom;
     bool _owed; // the drawing did not get through
     long _goneAt;
 
@@ -264,15 +265,16 @@ sealed class StreamClient : IScreenOrders, IDisposable
     void NoPainter()
     {
         _painter?.Dispose();
-        (_painter, _page, _shown, _owed) = (null, null, default, false);
+        (_painter, _page, _shown, _zoom, _owed) = (null, null, default, default, false);
     }
 
     void Draw(ScreenPage page, long now)
     {
         var (changed, shown) = _painter.Paint(page, _play != null && _hasShown ? _screen.Picture : default, now, black: !_light.Lit);
-        if (changed.Empty && shown == _shown && !_owed) return;
-        _shown = shown;
-        _owed = !_screen.Draw(_on, _painter.Pixels, _painter.Stride, changed, shown);
+        var zoom = _painter.Zoom;
+        if (changed.Empty && shown == _shown && zoom == _zoom && !_owed) return;
+        (_shown, _zoom) = (shown, zoom);
+        _owed = !_screen.Draw(_on, _painter.Pixels, _painter.Stride, changed, shown, zoom);
     }
 
     // ----- the controllers -------------------------------------------------

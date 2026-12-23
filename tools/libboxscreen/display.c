@@ -4,10 +4,12 @@
 // scales it to the display and lays the overlay above it, so showing a picture
 // costs the processor nothing but the call.
 //
-// Three layers are used, from the back: the picture, the lens (the same picture
-// again, a part of it larger) and the overlay. On a Raspberry Pi 4 the driver is
-// vc4, whose layers all scale and all take NV12 in the decoder's own columns
-// (vc4_plane.c, hvs_formats and vc4_format_mod_supported).
+// The layers, from the back: the picture, the lens (parts of the same picture
+// again, larger) and the overlay. The lens has up to fifteen layers, since a
+// layer is a rectangle and a round lens is made of several. On a Raspberry Pi 4
+// the driver is vc4, whose layers all scale and all take NV12 in the decoder's
+// own columns (vc4_plane.c, hvs_formats and vc4_format_mod_supported). It has
+// sixteen movable ones for its sockets (VC4_NUM_OVERLAY_PLANES).
 #define _GNU_SOURCE
 #include "boxscreen.h"
 
@@ -36,11 +38,16 @@ struct drm_mode_closefb {
 #define MOST_IDS 64      // sockets, pipes or layers of one card
 #define MOST_MODES 128
 #define MOST_PICTURES 32 // the decoder's OUT_BUFFERS
-#define MOST_PROPS 64    // of one object, and of one change
+#define MOST_PROPS 64    // of one object
+#define MOST_LENSES 15   // parts of the picture that are shown larger at once
 #define CANVASES 3       // one shown, one on its way there, and one to draw into
 
-// The layers this program drives, by their place in `layer`.
-enum { PICTURE, LENS, OVERLAY, LAYERS };
+// The layers this program drives, by their place in `layer`. The lens has all
+// from LENS on.
+enum { PICTURE, OVERLAY, LENS, LAYERS = LENS + MOST_LENSES };
+
+#define MOST_OBJECTS (LAYERS + 2)       // of one change: every layer, the pipe and the socket
+#define MOST_CHANGES (LAYERS * 13 + 12) // and their properties
 
 typedef struct Props { // what one layer's properties are called in this kernel
     uint32_t frame, pipe, srcX, srcY, srcW, srcH, x, y, w, h, encoding, range, zpos;
@@ -60,8 +67,8 @@ typedef struct Shown { // everything that one change puts on the display
     int64_t stamp;
     uint32_t width, height;
     BoxRect to;           // where the picture goes
-    int lens;
-    BoxRect lensFrom, lensTo;
+    int lens;             // how many parts of it are shown larger
+    BoxRect lensFrom[MOST_LENSES], lensTo[MOST_LENSES];
     int canvas;           // which canvas is shown, or -1
     BoxRect part, over;   // what part of it, and where
     int32_t margins[4];
@@ -83,6 +90,7 @@ struct BoxDisplay {
     uint32_t writeFrame, writeFence;
     uint32_t layer[LAYERS];     // 0 when the hardware has none for it
     Props props[LAYERS];
+    int lenses;                 // how many layers the lens has
 
     Shown now, sent, next;      // on the display, on the way there, asked for
     int pending, changed;
@@ -155,10 +163,10 @@ static uint32_t prop(int fd, const PropList *p, const char *name, uint64_t *valu
 // ----- one change ----------------------------------------------------------
 
 typedef struct Change {
-    uint32_t objects[8], counts[8];
+    uint32_t objects[MOST_OBJECTS], counts[MOST_OBJECTS];
     int objectCount;
-    uint32_t props[MOST_PROPS * 2];
-    uint64_t values[MOST_PROPS * 2];
+    uint32_t props[MOST_CHANGES];
+    uint64_t values[MOST_CHANGES];
     int count;
 } Change;
 
@@ -172,7 +180,7 @@ static void object(Change *c, uint32_t id)
 // not have is left out.
 static void set(Change *c, uint32_t id, uint64_t value)
 {
-    if (!id || c->count >= MOST_PROPS * 2) return;
+    if (!id || c->count >= MOST_CHANGES) return;
     c->props[c->count] = id;
     c->values[c->count++] = value;
     c->counts[c->objectCount - 1]++;
@@ -448,51 +456,78 @@ static uint32_t pick_pipe(BoxDisplay *d, const Socket *s, int *place)
     return 0;
 }
 
-// Takes the layers of a pipe: the one at the back for the picture and two
-// movable ones above it, the lens under the overlay.
+// What a layer of this pipe takes, as bits.
+enum { TAKES_NV12 = 1, TAKES_ARGB = 2 };
+
+static int takes(BoxDisplay *d, uint32_t id, int place)
+{
+    uint32_t formats[128];
+    struct drm_mode_get_plane g = { .plane_id = id, .format_type_ptr = (uintptr_t)formats, .count_format_types = 128 };
+    if (call(d->fd, DRM_IOCTL_MODE_GETPLANE, &g) < 0 || !(g.possible_crtcs & (1u << place))) return 0;
+    int can = 0;
+    for (uint32_t f = 0; g.count_format_types <= 128 && f < g.count_format_types; f++) {
+        if (formats[f] == DRM_FORMAT_NV12) can |= TAKES_NV12;
+        if (formats[f] == DRM_FORMAT_ARGB8888) can |= TAKES_ARGB;
+    }
+    return can;
+}
+
+static void take_layer(BoxDisplay *d, int use, uint32_t id, const PropList *p, int movable)
+{
+    Props *q = &d->props[use];
+    *q = (Props){
+        .frame = prop(d->fd, p, "FB_ID", NULL, NULL, NULL), .pipe = prop(d->fd, p, "CRTC_ID", NULL, NULL, NULL),
+        .srcX = prop(d->fd, p, "SRC_X", NULL, NULL, NULL), .srcY = prop(d->fd, p, "SRC_Y", NULL, NULL, NULL),
+        .srcW = prop(d->fd, p, "SRC_W", NULL, NULL, NULL), .srcH = prop(d->fd, p, "SRC_H", NULL, NULL, NULL),
+        .x = prop(d->fd, p, "CRTC_X", NULL, NULL, NULL), .y = prop(d->fd, p, "CRTC_Y", NULL, NULL, NULL),
+        .w = prop(d->fd, p, "CRTC_W", NULL, NULL, NULL), .h = prop(d->fd, p, "CRTC_H", NULL, NULL, NULL),
+    };
+    if (use != OVERLAY) {
+        q->encoding = prop(d->fd, p, "COLOR_ENCODING", NULL, "ITU-R BT.709 YCbCr", &q->bt709);
+        q->range = prop(d->fd, p, "COLOR_RANGE", NULL, "YCbCr limited range", &q->limited);
+    }
+    if (movable) q->zpos = prop(d->fd, p, "zpos", NULL, NULL, NULL);
+    d->layer[use] = id;
+}
+
+// Takes the layers of a pipe: the one at the back for the picture, the last of
+// the movable ones for the drawing and those before it for the lens. A driver
+// that has no order to set stacks them as it lists them. With one movable layer
+// there is a drawing and no lens.
 static void pick_layers(BoxDisplay *d, int place)
 {
+    enum { MOST = MOST_LENSES + 2 };
+    uint32_t found[MOST];
+    int can[MOST], count = 0, last = -1;
+    PropList p;
     memset(d->layer, 0, sizeof d->layer);
     memset(d->props, 0, sizeof d->props);
-    for (int pass = 0; pass < 2; pass++)
-        for (int i = 0; i < d->layerCount; i++) {
-            uint32_t formats[128];
-            struct drm_mode_get_plane g = { .plane_id = d->layers[i], .format_type_ptr = (uintptr_t)formats,
-                                            .count_format_types = 128 };
-            if (call(d->fd, DRM_IOCTL_MODE_GETPLANE, &g) < 0 || !(g.possible_crtcs & (1u << place))) continue;
-            if (g.count_format_types > 128) continue;
-            int nv12 = 0, argb = 0;
-            for (uint32_t f = 0; f < g.count_format_types; f++) {
-                if (formats[f] == DRM_FORMAT_NV12) nv12 = 1;
-                if (formats[f] == DRM_FORMAT_ARGB8888) argb = 1;
-            }
-            PropList p;
-            uint64_t type = 1;
-            if (read_props(d->fd, d->layers[i], DRM_MODE_OBJECT_PLANE, &p) < 0) continue;
-            prop(d->fd, &p, "type", &type, NULL, NULL);
-            int use = -1;
-            if (!pass && type == 1 /* primary */ && nv12) use = PICTURE;
-            if (pass && type == 0 /* overlay */) {
-                if (!d->layer[PICTURE] && nv12) use = PICTURE;
-                else if (!d->layer[LENS] && nv12) use = LENS;
-                else if (!d->layer[OVERLAY] && argb) use = OVERLAY;
-            }
-            if (use < 0 || d->layer[use]) continue;
-            Props *q = &d->props[use];
-            *q = (Props){
-                .frame = prop(d->fd, &p, "FB_ID", NULL, NULL, NULL), .pipe = prop(d->fd, &p, "CRTC_ID", NULL, NULL, NULL),
-                .srcX = prop(d->fd, &p, "SRC_X", NULL, NULL, NULL), .srcY = prop(d->fd, &p, "SRC_Y", NULL, NULL, NULL),
-                .srcW = prop(d->fd, &p, "SRC_W", NULL, NULL, NULL), .srcH = prop(d->fd, &p, "SRC_H", NULL, NULL, NULL),
-                .x = prop(d->fd, &p, "CRTC_X", NULL, NULL, NULL), .y = prop(d->fd, &p, "CRTC_Y", NULL, NULL, NULL),
-                .w = prop(d->fd, &p, "CRTC_W", NULL, NULL, NULL), .h = prop(d->fd, &p, "CRTC_H", NULL, NULL, NULL),
-            };
-            if (use != OVERLAY) {
-                q->encoding = prop(d->fd, &p, "COLOR_ENCODING", NULL, "ITU-R BT.709 YCbCr", &q->bt709);
-                q->range = prop(d->fd, &p, "COLOR_RANGE", NULL, "YCbCr limited range", &q->limited);
-            }
-            if (type == 0) q->zpos = prop(d->fd, &p, "zpos", NULL, NULL, NULL);
-            d->layer[use] = d->layers[i];
-        }
+    d->lenses = 0;
+    for (int i = 0; i < d->layerCount; i++) {
+        uint64_t type = 1;
+        int c = takes(d, d->layers[i], place);
+        if (!c || read_props(d->fd, d->layers[i], DRM_MODE_OBJECT_PLANE, &p) < 0) continue;
+        prop(d->fd, &p, "type", &type, NULL, NULL);
+        if (type == 1 /* primary */ && (c & TAKES_NV12) && !d->layer[PICTURE]) take_layer(d, PICTURE, d->layers[i], &p, 0);
+        if (type != 0 /* overlay */ || count == MOST) continue;
+        can[count] = c;
+        found[count++] = d->layers[i];
+    }
+    int from = 0;
+    if (!d->layer[PICTURE] && count && (can[0] & TAKES_NV12) && read_props(d->fd, found[0], DRM_MODE_OBJECT_PLANE, &p) >= 0) {
+        take_layer(d, PICTURE, found[0], &p, 1);
+        from = 1;
+    }
+    // Never more than the lens can have and one for the drawing.
+    if (count > from + MOST_LENSES + 1) count = from + MOST_LENSES + 1;
+    for (int i = count - 1; i >= from && last < 0; i--)
+        if (can[i] & TAKES_ARGB) last = i;
+    for (int i = from; i < count; i++) {
+        if (i != last && !(can[i] & TAKES_NV12)) continue;
+        if (read_props(d->fd, found[i], DRM_MODE_OBJECT_PLANE, &p) < 0) continue;
+        if (i == last) take_layer(d, OVERLAY, found[i], &p, 1);
+        else if (d->lenses < MOST_LENSES) take_layer(d, LENS + d->lenses++, found[i], &p, 1);
+    }
 }
 
 static void layer_off(Change *c, uint32_t id, uint32_t frame, uint32_t pipe)
@@ -695,14 +730,32 @@ int32_t boxdisp_picture(BoxDisplay *d, const BoxPicture *p, const BoxRect *to)
     return 0;
 }
 
-int32_t boxdisp_lens(BoxDisplay *d, const BoxRect *from, const BoxRect *to)
+int32_t boxdisp_place(BoxDisplay *d, const BoxRect *to)
 {
     if (!d->output) return -ENODEV;
-    if (from && !d->layer[LENS]) return -ENOTSUP;
-    if (from && (!to || from->width <= 0 || from->height <= 0 || to->width <= 0 || to->height <= 0)) return -EINVAL;
-    if (d->next.lens != !!from || (from && (!same(from, &d->next.lensFrom) || !same(to, &d->next.lensTo)))) d->changed = 1;
-    d->next.lens = !!from;
-    if (from) { d->next.lensFrom = *from; d->next.lensTo = *to; }
+    if (!to || to->width <= 0 || to->height <= 0) return -EINVAL;
+    if (!d->next.frame || same(to, &d->next.to)) return 0;
+    d->next.to = *to;
+    d->changed = 1;
+    return 0;
+}
+
+int32_t boxdisp_lenses(BoxDisplay *d) { return d->output ? d->lenses : -ENODEV; }
+
+int32_t boxdisp_lens(BoxDisplay *d, const BoxRect *from, const BoxRect *to, int32_t count)
+{
+    if (!d->output) return -ENODEV;
+    if (count < 0 || (count && (!from || !to))) return -EINVAL;
+    if (count > d->lenses) return -ENOTSUP;
+    for (int i = 0; i < count; i++)
+        if (from[i].x < 0 || from[i].y < 0 || from[i].width <= 0 || from[i].height <= 0 || to[i].width <= 0 || to[i].height <= 0) return -EINVAL;
+    if (count != d->next.lens) d->changed = 1;
+    d->next.lens = count;
+    for (int i = 0; i < count; i++) {
+        if (!same(&from[i], &d->next.lensFrom[i]) || !same(&to[i], &d->next.lensTo[i])) d->changed = 1;
+        d->next.lensFrom[i] = from[i];
+        d->next.lensTo[i] = to[i];
+    }
     return 0;
 }
 
@@ -752,20 +805,36 @@ int32_t boxdisp_overlay(BoxDisplay *d, const BoxRect *part, const BoxRect *to)
     return 0;
 }
 
+// `from` is in 1/65536 of a pixel, as the kernel has it.
 static void layer_on(Change *c, const Props *q, uint32_t frame, uint32_t pipe, const BoxRect *from, const BoxRect *to)
 {
     set(c, q->frame, frame);
     set(c, q->pipe, pipe);
-    set(c, q->srcX, (uint64_t)from->x << 16);
-    set(c, q->srcY, (uint64_t)from->y << 16);
-    set(c, q->srcW, (uint64_t)from->width << 16);
-    set(c, q->srcH, (uint64_t)from->height << 16);
+    set(c, q->srcX, (uint64_t)from->x);
+    set(c, q->srcY, (uint64_t)from->y);
+    set(c, q->srcW, (uint64_t)from->width);
+    set(c, q->srcH, (uint64_t)from->height);
     set(c, q->x, (uint64_t)(int64_t)to->x);
     set(c, q->y, (uint64_t)(int64_t)to->y);
     set(c, q->w, (uint64_t)to->width);
     set(c, q->h, (uint64_t)to->height);
     set(c, q->encoding, q->bt709);
     set(c, q->range, q->limited);
+}
+
+static BoxRect fine(const BoxRect *r) { return (BoxRect){ r->x << 16, r->y << 16, r->width << 16, r->height << 16 }; }
+
+// How many parts of the lens can go out. The picture's size can change under a
+// lens. One with a part that reaches outside the new picture stays off, since
+// the kernel would refuse the change.
+static int lenses_for(const Shown *n)
+{
+    if (!n->frame) return 0;
+    for (int i = 0; i < n->lens; i++) {
+        const BoxRect *f = &n->lensFrom[i];
+        if ((int64_t)f->x + f->width > (int64_t)n->width << 16 || (int64_t)f->y + f->height > (int64_t)n->height << 16) return 0;
+    }
+    return n->lens;
 }
 
 int32_t boxdisp_commit(BoxDisplay *d)
@@ -778,27 +847,27 @@ int32_t boxdisp_commit(BoxDisplay *d)
     Change c = { 0 };
 
     if (n->frame) {
-        BoxRect whole = { 0, 0, (int32_t)n->width, (int32_t)n->height };
+        BoxRect whole = { 0, 0, (int32_t)n->width << 16, (int32_t)n->height << 16 };
         object(&c, d->layer[PICTURE]);
         layer_on(&c, &d->props[PICTURE], n->frame, d->pipe, &whole, &n->to);
         set(&c, d->props[PICTURE].zpos, 1);
     } else layer_off(&c, d->layer[PICTURE], d->props[PICTURE].frame, d->props[PICTURE].pipe);
-    if (d->layer[LENS]) {
-        // The picture's size can change under a lens. One that reaches outside
-        // the new picture stays off, since the kernel would refuse the change.
-        const BoxRect *f = &n->lensFrom;
-        if (n->frame && n->lens && f->x >= 0 && f->y >= 0 && f->x + f->width <= (int32_t)n->width
-            && f->y + f->height <= (int32_t)n->height) {
-            object(&c, d->layer[LENS]);
-            layer_on(&c, &d->props[LENS], n->frame, d->pipe, &n->lensFrom, &n->lensTo);
-            set(&c, d->props[LENS].zpos, 2);
-        } else layer_off(&c, d->layer[LENS], d->props[LENS].frame, d->props[LENS].pipe);
+    int lens = lenses_for(n);
+    // A layer that is off and stays off is left out, so that a picture without
+    // a lens costs the kernel no look at fifteen of them.
+    for (int i = 0; i < lens || i < d->now.lens; i++) {
+        const Props *q = &d->props[LENS + i];
+        if (i >= lens) { layer_off(&c, d->layer[LENS + i], q->frame, q->pipe); continue; }
+        object(&c, d->layer[LENS + i]);
+        layer_on(&c, q, n->frame, d->pipe, &n->lensFrom[i], &n->lensTo[i]);
+        set(&c, q->zpos, (uint64_t)(2 + i));
     }
     if (d->layer[OVERLAY]) {
         if (n->canvas >= 0) {
+            BoxRect part = fine(&n->part);
             object(&c, d->layer[OVERLAY]);
-            layer_on(&c, &d->props[OVERLAY], d->canvas[n->canvas].frame, d->pipe, &n->part, &n->over);
-            set(&c, d->props[OVERLAY].zpos, 3);
+            layer_on(&c, &d->props[OVERLAY], d->canvas[n->canvas].frame, d->pipe, &part, &n->over);
+            set(&c, d->props[OVERLAY].zpos, (uint64_t)(2 + d->lenses));
         } else layer_off(&c, d->layer[OVERLAY], d->props[OVERLAY].frame, d->props[OVERLAY].pipe);
     }
     object(&c, d->output);
@@ -811,6 +880,7 @@ int32_t boxdisp_commit(BoxDisplay *d)
     if (e < 0) return e;
     keep_fence(d, fence);
     d->sent = d->next;
+    d->sent.lens = lens;
     d->pending = 1;
     d->changed = 0;
     return 1;

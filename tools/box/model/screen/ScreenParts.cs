@@ -69,6 +69,10 @@ internal interface IScreenLayer : IDisposable
     /// its place that has to be drawn anew, and holds what lies below.</summary>
     void Draw(SKCanvas canvas);
 
+    /// <summary>What the display hardware shows larger of the picture, at the
+    /// same refresh as the drawing.</summary>
+    ScreenZoom Zoom => default;
+
     /// <summary>How long it stays as it is without being woken, in
     /// milliseconds.</summary>
     int Rests(long now);
@@ -99,6 +103,10 @@ internal sealed class ScreenStack : IDisposable
     internal IntPtr Pixels => _both?.GetPixels() ?? _painter.Pixels;
     internal int Stride => _both?.RowBytes ?? _painter.Stride;
 
+    /// <summary>What is shown larger, by the first layer that asks for
+    /// it.</summary>
+    internal ScreenZoom Zoom { get; private set; }
+
     public void Dispose()
     {
         _canvas?.Dispose();
@@ -117,10 +125,12 @@ internal sealed class ScreenStack : IDisposable
         var (changed, shown) = _painter.Paint(page, now);
         var stage = new ScreenStage(_width, _height, _painter.Unit, picture, page);
         ScreenRect moved = default, all = shown;
+        Zoom = default;
         for (int i = 0; i < _layers.Count; i++)
         {
             bool shows = !black || _layers[i].OnBlack;
             bool differs = shows && _layers[i].Look(stage, now);
+            if (shows && Zoom == default) Zoom = _layers[i].Zoom;
             var place = shows ? _layers[i].Place.Within(_width, _height) : default;
             if (differs || place != _places[i]) moved = moved.With(_places[i]).With(place);
             _places[i] = place;

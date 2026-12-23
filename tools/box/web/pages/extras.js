@@ -37,6 +37,7 @@
         Extras_OnCount_Format: "{0} of {1} on",                    // 440
         Extras_Group_Play: "More Ways to Play",                      // 441
         Extras_Group_Send: "Send It Elsewhere",                      // 442
+        Extras_Group_Screen: "On Screen",                            // 443
         Extras_Group_Programs: "With Other Programs",                // 444
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
@@ -307,21 +308,21 @@
     // PadForge names each sender by the process that owns its port on that PC
     // (GameModServer.cs 1-25), so no mod reaches the box.
     //
-    // The Crosshair (502-507 and 2531-2880) and the Magnifier (508-514 and
-    // 2882-3107) are left out: the Crosshair sits over the game on the PC's
-    // display, and the Magnifier zooms what the PC's display shows.
+    // The Crosshair (502-507 and 2531-2880) is left out: it sits over the
+    // game on the PC's display.
     //
-    // Automation (520-526 and 3109-3571) and Plugins (527-533 and 3572-3962)
-    // each have their page in a file of its own (pages/extras-automation.js
-    // and pages/extras-plugins.js). Automation shows only where the box
+    // Automation (520-526 and 3109-3571), Plugins (527-533 and 3572-3962)
+    // and the Magnifier (508-514 and 2882-3107) each have their page in a
+    // file of its own (pages/extras-automation.js, pages/extras-plugins.js
+    // and pages/extras-magnifier.js). Automation shows only where the box
     // offers outside programs (S.outsidePrograms).
     //
-    // The On Screen group (473-515) is left out whole. The Overlays
+    // Of the On Screen group (473-515) only the Magnifier is here, over the
+    // PC's picture on the box's own display. The Overlays
     // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
     // 2009-2088), the Touch Controller (489-495 and 2092-2423) and the
     // Screen Overlay (496-501 and 2424-2530) draw over the game on the PC's
-    // screen, and the box runs no game. The Crosshair and the Magnifier
-    // above are the group's other two.
+    // screen, and the box runs no game.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
@@ -382,6 +383,7 @@
     var GROUPS = [
         { key: "Play", words: W.Extras_Group_Play },
         { key: "Send", words: W.Extras_Group_Send },
+        { key: "Screen", words: W.Extras_Group_Screen },
         { key: "Programs", words: W.Extras_Group_Programs }
     ];
 
@@ -3294,8 +3296,9 @@
         return page;
     }
 
-    // The parts an extra's page shares, for the two pages drawn in files of
-    // their own (pages/extras-automation.js and pages/extras-plugins.js).
+    // The parts an extra's page shares, for the pages drawn in files of
+    // their own (pages/extras-automation.js, pages/extras-plugins.js and
+    // pages/extras-magnifier.js).
     S.extrasParts = {
         crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset
     };

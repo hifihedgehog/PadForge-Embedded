@@ -2,22 +2,32 @@
 //
 //   try-display list
 //   try-display colors STREAM [OUT]
+//   try-display zoom STREAM [OUT]
 //   try-display play STREAM [columns|linear] [on SOCKET WxH@HZ] [rate R] [seconds S]
-//                    [draw N] [load N]
+//                    [draw N] [load N] [lens N] [zoom Z]
 //
 // `colors` needs no display. It sends decoded pictures through the display
 // hardware into memory and holds the result against the same pictures turned
 // into red, green and blue by the definition of BT.709. OUT-columns.ppm and
 // OUT-linear.ppm keep what was shown.
+// `zoom` needs none either. It shows one decoded picture larger, as a whole and
+// in lenses of one to fifteen layers, holds each against the same part of the
+// picture enlarged by the processor, and says which lenses the kernel takes.
+// OUT-NAME.ppm keep what was shown.
 // `play` shows a stream and says what reached the display and when. SOCKET is
 // `HDMI-A-1`, or `memory`, `draw N` moves a square of N pixels over the
-// picture, and `load` keeps N other processes busy meanwhile.
+// picture, and `load` keeps N other processes busy meanwhile. `lens N` shows a
+// round lens of N pixels over it, Z times as large, and without `lens` all of it
+// is Z times as large.
 #include "common.h"
 
 #include <errno.h>
+#include <math.h>
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#define MOST_PARTS 15 // of a lens
 
 static const char *kind(int type) { return type == BOX_OUTPUT_HDMI ? "HDMI-A" : type == BOX_OUTPUT_MEMORY ? "memory" : "other"; }
 
@@ -212,16 +222,17 @@ static int colors(const char *file, const char *keep)
         printf("  the rim is %.2f, %.2f, %.2f\n", rim.r, rim.g, rim.b);
 
         BoxRect from = { (int32_t)p.width / 4, (int32_t)p.height / 4, (int32_t)p.width / 6, (int32_t)p.height / 6 }, to = { 600, 300, 960, 540 };
+        BoxRect part = { from.x << 16, from.y << 16, from.width << 16, from.height << 16 };
         boxdisp_picture(d, &p, &screen);
-        e = boxdisp_lens(d, &from, &to);
+        e = boxdisp_lens(d, &part, &to, 1);
         if (e < 0) printf("  lens: %s\n", strerror(-e));
         if (show(d, shown, 1920)) return 1;
         compare("the lens, three times as large", shown, 1920, &to, rgb, (int)p.width, &from, 0, 1);
-        BoxRect outside = { (int32_t)p.width - 10, 0, 100, 100 };
-        boxdisp_lens(d, &outside, &to);
+        BoxRect outside = { ((int32_t)p.width - 10) << 16, 0, 100 << 16, 100 << 16 };
+        boxdisp_lens(d, &outside, &to, 1);
         if (show(d, shown, 1920)) return 1;
         compare("a lens that reaches outside is off", shown, 1920, &screen, rgb, (int)p.width, &whole, 0, 1);
-        boxdisp_lens(d, NULL, NULL);
+        boxdisp_lens(d, NULL, NULL, 0);
 
         void *canvas;
         int32_t stride;
@@ -230,12 +241,12 @@ static int colors(const char *file, const char *keep)
         // Half opaque: 128 of 255, and so is its color with white. The canvas
         // is half as large as the display and the hardware makes up for it.
         for (int y = 0; y < 540; y++) memset((uint8_t *)canvas + (size_t)y * (size_t)stride, 128, 960 * 4);
-        BoxRect quarter = { 240, 135, 480, 270 }, part = { 480, 270, 960, 540 };
+        BoxRect quarter = { 240, 135, 480, 270 }, middle = { 480, 270, 960, 540 };
         BoxRect under = { (int32_t)p.width / 4, (int32_t)p.height / 4, (int32_t)p.width / 2, (int32_t)p.height / 2 };
-        e = boxdisp_overlay(d, &quarter, &part);
+        e = boxdisp_overlay(d, &quarter, &middle);
         if (e < 0) { printf("overlay: %s\n", strerror(-e)); return 1; }
         if (show(d, shown, 1920)) return 1;
-        compare("under a half opaque white", shown, 1920, &part, rgb, (int)p.width, &under, 128, 127.0 / 255);
+        compare("under a half opaque white", shown, 1920, &middle, rgb, (int)p.width, &under, 128, 127.0 / 255);
         BoxRect top = { 0, 0, 1920, 270 }, topFrom = { 0, 0, (int32_t)p.width, (int32_t)p.height / 4 };
         compare("beside it", shown, 1920, &top, rgb, (int)p.width, &topFrom, 0, 1);
         boxdisp_overlay(d, NULL, NULL);
@@ -261,12 +272,154 @@ static int colors(const char *file, const char *keep)
     return 0;
 }
 
+// ----- zoom ----------------------------------------------------------------
+
+// A round lens in the middle of a display that the picture fills, `times` as
+// large, of 2 * steps - 1 layers: one wide one across the middle and narrower
+// ones above and below it, each of which reaches over the one before by a row of
+// the picture or more.
+static int round_lens(int width, int height, int pictureWidth, int pictureHeight, int size, double times, int steps, BoxRect *from, BoxRect *to)
+{
+    double inner = 2 * sqrt(steps / (steps + 1.0)) / (1 + sqrt(steps / (steps + 1.0))) * size / 2;
+    double kx = pictureWidth / (double)width / times, ky = pictureHeight / (double)height / times;
+    int n = 0;
+    for (int i = 1; i <= steps; i++) {
+        double a = inner * sqrt(1 - (i - 1.0) / steps), b = inner * sqrt((double)i / steps), before = inner * sqrt((i - 1.0) / steps);
+        double over = b - before + 1.5 / ky;
+        if (over < 2.5 / ky) over = 2.5 / ky;
+        for (int below = 0; below < (i == 1 ? 1 : 2); below++, n++) {
+            double top = i == 1 ? -b : below ? b - over : -b, bottom = i == 1 ? b : below ? b : over - b;
+            int x0 = (int)(width / 2.0 - a + 0.5), x1 = (int)(width / 2.0 + a + 0.5), y0 = (int)(height / 2.0 + top + 0.5), y1 = (int)(height / 2.0 + bottom + 0.5);
+            to[n] = (BoxRect){ x0, y0, x1 - x0, y1 - y0 };
+            from[n] = (BoxRect){ (int32_t)((pictureWidth / 2.0 + (x0 - width / 2.0) * kx) * 65536), (int32_t)((pictureHeight / 2.0 + (y0 - height / 2.0) * ky) * 65536),
+                                 (int32_t)((x1 - x0) * kx * 65536), (int32_t)((y1 - y0) * ky * 65536) };
+        }
+    }
+    return n;
+}
+
+// How far what was shown lies from the picture enlarged by the processor, which
+// mixes the four nearest pixels, inside a circle or a whole rectangle: the middle
+// difference, the ninety-ninth and the largest, in steps of 255. The display
+// hardware mixes sixteen pixels, so sharp edges differ a little.
+static void held(const char *what, const uint8_t *shown, const uint8_t *rgb, int width, int height, const BoxRect *to, double times, double atX, double atY, int circle)
+{
+    static int64_t all[1920 * 1080];
+    int n = 0;
+    for (int y = to->y < 0 ? 0 : to->y; y < to->y + to->height && y < 1080; y += 3)
+        for (int x = to->x < 0 ? 0 : to->x; x < to->x + to->width && x < 1920; x += 3) {
+            double dx = x + 0.5 - (to->x + to->width / 2.0), dy = y + 0.5 - (to->y + to->height / 2.0);
+            if (circle && sqrt(dx * dx + dy * dy) > to->width / 2.0 * 0.9) continue;
+            double u = (atX + (x + 0.5 - 960) / times) * width / 1920 - 0.5, v = (atY + (y + 0.5 - 540) / times) * height / 1080 - 0.5;
+            if (u < 1 || v < 1 || u > width - 3 || v > height - 3) continue;
+            int i = (int)u, k = (int)v;
+            double most = 0;
+            for (int c = 0; c < 3; c++) {
+                const uint8_t *q = rgb + ((size_t)k * (size_t)width + (size_t)i) * 3 + c;
+                double want = (q[0] * (1 - (u - i)) + q[3] * (u - i)) * (1 - (v - k)) + (q[width * 3] * (1 - (u - i)) + q[width * 3 + 3] * (u - i)) * (v - k);
+                double is = shown[((size_t)y * 1920 + (size_t)x) * 4 + (size_t)(2 - c)], off = is > want ? is - want : want - is;
+                if (off > most) most = off;
+            }
+            all[n++] = (int64_t)(most * 1000);
+        }
+    if (!n) { printf("  %-46s nothing to hold it against\n", what); return; }
+    qsort(all, (size_t)n, sizeof all[0], by_size);
+    printf("  %-46s middle %.1f, 99 of 100 below %.1f, largest %.1f\n", what, (double)all[n / 2] / 1000, (double)all[n * 99 / 100] / 1000, (double)all[n - 1] / 1000);
+}
+
+static void keep_shown(const char *keep, const char *name, const uint8_t *shown)
+{
+    if (!keep) return;
+    char path[512];
+    snprintf(path, sizeof path, "%s-%s.ppm", keep, name);
+    FILE *f = fopen(path, "wb");
+    if (!f) { perror(path); return; }
+    fprintf(f, "P6 1920 1080 255\n");
+    for (int i = 0; i < 1920 * 1080; i++) { uint8_t b[3] = { shown[i * 4 + 2], shown[i * 4 + 1], shown[i * 4] }; fwrite(b, 1, 3, f); }
+    fclose(f);
+}
+
+static int zoom(const char *file, const char *keep)
+{
+    static Stream s;
+    if (read_stream(file, &s)) return 1;
+    int32_t error, output, mode;
+    int milli;
+    BoxDisplay *d = boxdisp_open(NULL, &error);
+    if (!d) { printf("open: %s\n", strerror(-error)); return 1; }
+    if (find(d, "memory", 1920, 1080, 60, &output, &mode, &milli)) { printf("no socket that writes into memory\n"); return 1; }
+    int e = boxdisp_start(d, output, mode);
+    if (e < 0) { printf("on: %s\n", strerror(-e)); return 1; }
+    BoxDecoder *c = boxdec_open("/dev/video10", 1920, 1080, BOX_LINEAR, 4, &error);
+    if (!c) { printf("decoder: %s\n", strerror(-error)); return 1; }
+    BoxPicture p = { 0 };
+    int32_t fd = boxdec_fd(c);
+    for (int given = 0, came = 0; came < 40 && given < s.units; given++) {
+        boxdec_feed(c, s.data + s.at[given], (int32_t)(s.at[given + 1] - s.at[given]), given);
+        int r = 0;
+        for (int i = 0; i < 20 && r != 1; i++) { boxscreen_wait(&fd, 1, 20000); while ((r = boxdec_next(c, &p)) == 2); }
+        if (r != 1) break;
+        if (++came < 40 && given + 1 < s.units) boxdec_release(c, p.index);
+    }
+    int w = (int)p.width, h = (int)p.height;
+    printf("a picture of %dx%d, a lens has %d layers here\n", w, h, boxdisp_lenses(d));
+    uint8_t *shown = malloc(1920 * 1080 * 4), *rgb = malloc(1920 * 1920 * 3);
+    convert(&p, boxdec_pixels(c, p.index, NULL), 0, rgb);
+    BoxRect screen = { 0, 0, 1920, 1080 }, from[MOST_PARTS], to[MOST_PARTS];
+    boxdisp_picture(d, &p, &screen);
+    if (show(d, shown, 1920)) return 1;
+    held("as it is", shown, rgb, w, h, &screen, 1, 960, 540, 0);
+
+    static const double times[] = { 1.25, 2, 4, 16 };
+    char name[64];
+    for (int i = 0; i < 4; i++)
+        for (int corner = 0; corner < 2; corner++) {
+            // The point in the middle of the display, and the last corner.
+            double x = corner ? 1920 - 960 / times[i] : 960, y = corner ? 1080 - 540 / times[i] : 540;
+            BoxRect all = { (int32_t)(960 - x * times[i]), (int32_t)(540 - y * times[i]), (int32_t)(1920 * times[i]), (int32_t)(1080 * times[i]) };
+            boxdisp_place(d, &all);
+            snprintf(name, sizeof name, "all of it, %.2f times, %s", times[i], corner ? "last corner" : "middle");
+            if (show(d, shown, 1920)) { printf("  %s: refused\n", name); return 1; }
+            held(name, shown, rgb, w, h, &screen, times[i], x, y, 0);
+            if (i == 1) keep_shown(keep, corner ? "all-corner" : "all", shown);
+        }
+    boxdisp_place(d, &screen);
+
+    static const int sizes[] = { 400, 1080 };
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < 4; i++)
+            for (int steps = 1; steps <= 8; steps += steps == 1 ? 3 : 4) {
+                int n = round_lens(1920, 1080, w, h, sizes[k], times[i], steps, from, to);
+                BoxRect circle = { 960 - sizes[k] / 2, 540 - sizes[k] / 2, sizes[k], sizes[k] };
+                snprintf(name, sizeof name, "%d pixels, %.2f times, %d layers", sizes[k], times[i], n);
+                e = boxdisp_lens(d, from, to, n);
+                if (e < 0) { printf("  %-46s %s\n", name, strerror(-e)); continue; }
+                if ((e = boxdisp_commit(d)) != 1) {
+                    printf("  %-46s the kernel refuses it: %s\n", name, strerror(-e));
+                    boxdisp_lens(d, NULL, NULL, 0);
+                    settle(d);
+                    continue;
+                }
+                BoxFlip flip;
+                int32_t event = boxdisp_fd(d);
+                while (boxdisp_next(d, &flip) != 1) boxscreen_wait(&event, 1, 100000);
+                if (boxdisp_read(d, shown, 1920 * 4) < 0) return 1;
+                // One layer is a square inside the circle.
+                BoxRect square = to[0];
+                held(name, shown, rgb, w, h, steps == 1 ? &square : &circle, times[i], 960, 540, steps > 1);
+                if (steps == 8 && times[i] == 2) keep_shown(keep, k ? "lens-1080" : "lens-400", shown);
+            }
+    boxdisp_close(d);
+    boxdec_close(c);
+    return 0;
+}
+
 // ----- play ----------------------------------------------------------------
 
 static int play(int argc, char **argv)
 {
-    int layout = BOX_LINEAR, width = 1920, height = 1080, square = 0, load = 0;
-    double hertz = 60, rate = 60, seconds = 10;
+    int layout = BOX_LINEAR, width = 1920, height = 1080, square = 0, load = 0, lens = 0;
+    double hertz = 60, rate = 60, seconds = 10, times = 0;
     const char *socket = "HDMI-A-1";
     for (int i = 3; i < argc; i++) {
         if (!strcmp(argv[i], "columns")) layout = BOX_COLUMNS;
@@ -276,7 +429,10 @@ static int play(int argc, char **argv)
         else if (!strcmp(argv[i], "seconds") && i + 1 < argc) seconds = atof(argv[++i]);
         else if (!strcmp(argv[i], "draw") && i + 1 < argc) square = atoi(argv[++i]);
         else if (!strcmp(argv[i], "load") && i + 1 < argc) load = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "lens") && i + 1 < argc) lens = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "zoom") && i + 1 < argc) times = atof(argv[++i]);
     }
+    if (times < 1) times = lens ? 2 : 1;
     static Stream s;
     if (read_stream(argv[2], &s)) return 1;
     int32_t error, output, mode;
@@ -328,8 +484,18 @@ static int play(int argc, char **argv)
             // As large as it fits, in the middle.
             BoxRect to = { 0, 0, width, (int32_t)((int64_t)width * p.height / p.width) };
             if (to.height > height) { to.height = height; to.width = (int32_t)((int64_t)height * p.width / p.height); }
+            if (!lens && times > 1) { to.width = (int32_t)(to.width * times); to.height = (int32_t)(to.height * times); }
             to.x = (width - to.width) / 2;
             to.y = (height - to.height) / 2;
+            if (lens && came == 1) {
+                BoxRect from[MOST_PARTS], parts[MOST_PARTS];
+                for (int steps = 8; steps; steps--) {
+                    int n = round_lens(width, height, (int)p.width, (int)p.height, lens, times, steps, from, parts);
+                    if (n > boxdisp_lenses(d) || (steps > 1 && from[n - 1].width < 2 << 16)) continue;
+                    printf("  a lens of %d layers: %s\n", n, boxdisp_lens(d, from, parts, n) < 0 ? "no" : "yes");
+                    break;
+                }
+            }
             int w = boxdisp_picture(d, &p, &to);
             if (w < 0) { printf("picture: %s\n", strerror(-w)); return 1; }
             if (square) {
@@ -403,6 +569,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc > 1 && !strcmp(argv[1], "list")) return list();
     if (argc > 2 && !strcmp(argv[1], "colors")) return colors(argv[2], argc > 3 ? argv[3] : NULL);
+    if (argc > 2 && !strcmp(argv[1], "zoom")) return zoom(argv[2], argc > 3 ? argv[3] : NULL);
     if (argc > 2 && !strcmp(argv[1], "play")) return play(argc, argv);
     return 2;
 }

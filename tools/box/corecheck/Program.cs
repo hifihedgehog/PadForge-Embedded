@@ -68,6 +68,8 @@
 // folder that is named (OverCheck.cs).
 // --client checks the thread that shows them and a linked PC's screen
 // (ClientCheck.cs).
+// --zoom checks the magnifier over that screen, and draws it into a folder
+// that is named (ZoomCheck.cs).
 // --play checks a browser's talk with a linked PC through the box
 // (PlayCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
@@ -134,6 +136,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
         if (args.Length > 0 && args[0] == "--over") return OverCheck.Run(args);
         if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
+        if (args.Length > 0 && args[0] == "--zoom") return ZoomCheck.Run(args);
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
         if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();
