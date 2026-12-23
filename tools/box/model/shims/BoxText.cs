@@ -12,7 +12,9 @@
 // Faces. Segoe UI is a Windows font the box cannot ship. Its family names
 // draw in Selawik, the open font Microsoft published as Segoe UI's
 // replacement (github.com/microsoft/Selawik, release 1.01, SIL Open Font
-// License 1.1), from fonts/selawkb.ttf at every weight. Selawik Bold's
+// License 1.1), from fonts/selawkb.ttf at every weight. A text that names
+// Selawik itself, as the box's own display does (screen/ScreenPainter.cs),
+// draws in fonts/selawk.ttf below semi-bold. Selawik Bold's
 // advance widths and Windows line metrics equal Segoe UI Bold's (checked
 // against Windows' segoeuib.ttf 5.72 for the digits, the colon, the space,
 // the period and the letters of PadForge, ABCWMmw), so a text PadForge fits
@@ -177,7 +179,7 @@ namespace BoxModel
 
         static readonly object Gate = new();
         static bool _loaded, _warned;
-        static Face _selawik, _aurebesh, _aurebeshBold;
+        static Face _selawik, _selawikRegular, _aurebesh, _aurebeshBold;
 
         /// <summary>The fonts the box ships, beside the program.</summary>
         internal static string Folder => Path.Combine(AppContext.BaseDirectory, "fonts");
@@ -190,6 +192,7 @@ namespace BoxModel
                 _loaded = true;
                 if (!BoxPictures.Ready) return;
                 _selawik = Load("selawkb.ttf");
+                _selawikRegular = Load("selawk.ttf") ?? _selawik;
                 _aurebesh = Load("Aurebesh.ttf");
                 _aurebeshBold = _aurebesh?.Bold();
                 if (_selawik == null && !_warned)
@@ -238,8 +241,9 @@ namespace BoxModel
         }
 
         /// <summary>The faces a family list draws in, in its order: Segoe
-        /// UI's names in Selawik, "./#Aurebesh" in Aurebesh, and Selawik
-        /// where the list names no face the box has.</summary>
+        /// UI's names in Selawik Bold, "./#Aurebesh" in Aurebesh, Selawik in
+        /// its own two faces, and Selawik Bold where the list names no face
+        /// the box has.</summary>
         internal static List<Face> FacesOf(FontFamily family, FontWeight weight)
         {
             LoadAll();
@@ -254,6 +258,7 @@ namespace BoxModel
                 Face face = null;
                 if (name.Equals("Aurebesh", StringComparison.OrdinalIgnoreCase)) face = bold ? _aurebeshBold : _aurebesh;
                 else if (name.StartsWith("Segoe UI", StringComparison.OrdinalIgnoreCase)) face = _selawik;
+                else if (name.Equals("Selawik", StringComparison.OrdinalIgnoreCase)) face = bold ? _selawik : _selawikRegular;
                 if (face != null && !faces.Contains(face)) faces.Add(face);
             }
             if (faces.Count == 0) faces.Add(_selawik);

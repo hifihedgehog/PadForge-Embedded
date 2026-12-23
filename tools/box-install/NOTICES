@@ -74,8 +74,9 @@ HarfBuzzSharp and HarfBuzz
 Selawik
   https://github.com/microsoft/Selawik
   The font the box draws device screen text in where PadForge names Segoe
-  UI, unmodified, as fonts/selawkb.ttf in the program's folder, from the
-  project's release 1.01.
+  UI, and the text on its own display, unmodified, as fonts/selawk.ttf and
+  fonts/selawkb.ttf in the program's folder, from the project's release
+  1.01.
   Copyright 2015, Microsoft Corporation (www.microsoft.com), with Reserved
   Font Name Selawik. Selawik is a trademark of Microsoft Corporation in the
   United States and/or other countries.

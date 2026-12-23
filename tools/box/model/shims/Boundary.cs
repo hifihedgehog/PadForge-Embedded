@@ -321,8 +321,8 @@ namespace PadForge.Views
     }
 
     /// <summary>Views/OnScreenKeyboardWindow.xaml.cs, a WPF window: on the
-    /// box it opens nothing. Its scale range is copied from it
-    /// (lines.json).</summary>
+    /// box it opens nothing. Its scale range and its marks for a controller's
+    /// buttons are copied from it (lines.json).</summary>
     public partial class OnScreenKeyboardWindow : System.Windows.Window
     {
         internal OnScreenKeyboardWindow(Action<PadForge.Common.Input.OskCommand> post, Action<int, int> moved, Action<int> resized) { }

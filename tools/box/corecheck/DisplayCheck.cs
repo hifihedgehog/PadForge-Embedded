@@ -5,6 +5,12 @@
 //
 // The words that PadForge's own Remote Play page has too are held against that
 // page, as the program carries it.
+//
+// It also draws the pages (model/screen/ScreenPainter.cs) at the sizes displays
+// have: nothing may lie over something else or stand out of the display, a
+// page that is drawn over another looks as if it were drawn alone, and the code
+// for a phone's camera reads as the address. With a folder's name it writes the
+// pages there as pictures, to be looked at.
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using BoxModel;
@@ -58,8 +64,9 @@ static class DisplayCheck
     static string Shows(ScreenPage p) => p == null ? "the picture" : $"{p.Ground}: {p.Title}" + (p.Line.Length > 0 ? " / " + p.Line : "")
         + (p.Rows.Count == 0 ? "" : " (" + string.Join(", ", p.Rows.Select(r => (r.Id == p.Picked ? ">" : "") + r.Text + (r.Off ? " off" : ""))) + ")");
 
-    internal static int Run()
+    internal static int Run(string[] args)
     {
+        if (args.Length > 1) return DisplayPictures.Write(args[1], Samples());
         TheStates();
         TheEnds();
         TheWords();
@@ -71,11 +78,48 @@ static class DisplayCheck
         ThePicks();
         TheLight();
         TwoPages();
+        s_failed += DisplayPictures.Check(Samples());
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
     }
 
     static ScreenPage New(ScreenFacts f, long now) => new ScreenFlow(new Orders()).Page(f, now);
+
+    /// <summary>Pages of every kind, for the drawing.</summary>
+    static List<(string Name, ScreenPage Page)> Samples()
+    {
+        var all = new List<(string, ScreenPage)>();
+        void Add(string name, ScreenFacts f, long now = 1100, bool menu = false)
+        {
+            var flow = new ScreenFlow(new Orders());
+            flow.Page(f, now);
+            if (menu) flow.Called(f);
+            all.Add((name, flow.Page(f, now)));
+        }
+        Add("first", Facts() with { Pcs = [new(Desk, "DESKTOP-7GK2LQ1", true, true), new(Attic, "Living Room", false, false), new(Old, "Laptop", true, false)] });
+        Add("first-down", Facts() with { Pcs = [new(Attic, "Living Room", false, false), new(Desk, "DESKTOP-7GK2LQ1", true, true), new(Old, "Laptop", true, false)] });
+        Add("first-one", Facts() with { Pcs = [new(Desk, "DESKTOP-7GK2LQ1", true, true)], Others = false, Labels = OskFamily.PlayStation });
+        Add("first-others", Facts() with { Holds = false, Controllers = 3, Labels = OskFamily.Nintendo });
+        Add("first-many", Facts() with { Pcs = Enumerable.Range(1, 9).Select(i => new ScreenPc("P" + i, i == 7 ? "A computer whose name somebody made as long as it can be, and longer" : "Computer " + i, i % 2 == 1, i != 3)).ToArray(), LastPc = "P7", Labels = OskFamily.GameCube });
+        Add("first-none", Facts() with { Pcs = [], Controllers = 0, Address = "http://padforge-embedded-c758.local:8088" });
+        Add("first-stopped", Facts() with { EngineRuns = false, Holds = false });
+        Add("asking", Facts(Play(LinkWatchState.Asking)));
+        Add("no-answer", Facts(Play(LinkWatchState.Asking)), 7000);
+        Add("waiting", Facts(Play(LinkWatchState.Waiting, until: 43_000)));
+        Add("waiting-again", Facts(Play(LinkWatchState.Waiting, shown: true, until: 43_000)) with { Holds = false, Labels = OskFamily.PlayStation });
+        Add("no-path", Facts(Play(LinkWatchState.NoPath)));
+        Add("held", Facts(Play(LinkWatchState.Starting, held: true)));
+        Add("held-over", Facts(Play(LinkWatchState.Watching, shown: true, held: true)) with { Holds = false });
+        Add("away", Facts(Play(LinkWatchState.Interrupted, shown: true)) with { Holds = false });
+        Add("refused", Facts(Play(LinkWatchState.Ended, why: "refused")));
+        Add("too-soon", Facts(Play(LinkWatchState.Ended, why: "tooSoon", until: 91_000)));
+        Add("lost", Facts(Play(LinkWatchState.Ended, shown: true, why: "lost")) with { Labels = OskFamily.Nintendo });
+        var two = Play(LinkWatchState.Watching, shown: true) with { Name = "DESKTOP-7GK2LQ1", Monitors = [new(@"\\.\DISPLAY1", 2560, 1440), new(@"\\.\DISPLAY2", 1920, 1080)], View = new ScreenView { Quality = "best", Display = @"\\.\DISPLAY2" } };
+        Add("menu", Facts(two), menu: true);
+        Add("menu-one", Facts(Play(LinkWatchState.Watching, shown: true) with { View = new ScreenView { Sound = false } }) with { Labels = OskFamily.PlayStation }, menu: true);
+        Add("menu-off", Facts(two) with { Holds = false }, menu: true);
+        return all;
+    }
 
     static void TheStates()
     {
@@ -185,11 +229,11 @@ static class DisplayCheck
         Is("the PC of the last time is picked, connected or not", Shows(New(Facts() with { LastPc = Attic }, 0)), "Full: PadForge / Play a paired PC on this display. (>Attic, Desk, Old)");
         Is("one that is no longer paired is not", New(Facts() with { LastPc = "gone" }, 0).Picked, Desk);
         Is("none is connected", New(Facts() with { Pcs = [new(Attic, "Attic", false, false), new(Old, "Old", false, false)] }, 0).Picked, Attic);
-        Is("no PC", Shows(New(Facts() with { Pcs = [] }, 0)), "Full: PadForge / No paired PCs. Pair one on the page below, under Extras, and its screen can be played here.");
-        Is("Remote Link is off", Shows(New(Facts() with { LinkRuns = false }, 0)), "Full: PadForge / Remote Link is off, so no PC can be reached. Turn it on on the page below, under Extras.");
+        Is("no PC", Shows(New(Facts() with { Pcs = [] }, 0)), "Full: PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can be played here then.");
+        Is("Remote Link is off", Shows(New(Facts() with { LinkRuns = false }, 0)), "Full: PadForge / Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on under Extras.");
         Is("no decoder", Shows(New(Facts() with { Decodes = false }, 0)), "Full: PadForge / This device has no H.264 decoder, so it cannot show the screen of a PC.");
         var stopped = New(Facts() with { EngineRuns = false, Holds = false }, 0);
-        Is("the engine is stopped", Shows(stopped), "Full: PadForge / The engine is stopped, so no controller works. Start it on the page below.");
+        Is("the engine is stopped", Shows(stopped), "Full: PadForge / The engine is stopped, so no controller works. Open PadForge in a browser and start it there.");
         Is("and no button is promised to work", stopped.Hints.Count == 0 && stopped.Note == "" && stopped.Address != "");
         Is("no controller", New(Facts() with { Controllers = 0 }, 0).Note, "No controller connected. Connect one with a cable or over Bluetooth.");
         Is("one", New(Facts(), 0).Note, "1 controller connected");

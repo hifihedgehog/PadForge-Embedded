@@ -67,6 +67,32 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "OnScreenKeyboardWindow.Glyphs.cs",
+    "source": "PadForge.App/Views/OnScreenKeyboardWindow.xaml.cs",
+    "parts": [
+      {
+        "first": 199,
+        "last": 205
+      },
+      {
+        "first": 656,
+        "last": 718
+      },
+      {
+        "text": "\n        /// <summary>The same for the box's own display\n        /// (screen/ScreenPainter.cs).</summary>\n        internal static Brush ColorOf(OskFamily f, OskInput input) => FaceBrush(f, input);"
+      }
+    ],
+    "check": {
+      "199": "private static Brush Frozen(Color c)",
+      "656": "<summary>A button's name in the family's own labels. A face",
+      "662": "internal static string GlyphText(OskInput input, OskFamily f)",
+      "690": "private static Brush FaceBrush(OskFamily f, OskInput input)",
+      "718": "}"
+    },
+    "prefix": "using System.Windows.Media;\nusing PadForge.Common.Input.OnScreenKeyboard;\nusing PadForge.Resources.Strings;\n\nnamespace PadForge.Views\n{\n    public partial class OnScreenKeyboardWindow\n    {",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "OnScreenKeyboardWindow.ScalePercent.cs",
     "source": "PadForge.App/Views/OnScreenKeyboardWindow.xaml.cs",
     "first": 183,

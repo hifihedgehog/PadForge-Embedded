@@ -193,6 +193,9 @@ internal static class ScreenWords
         _ => "Reconnecting",
     };
 
+    /// <summary>Beside the address and its code.</summary>
+    internal const string Browser = "Scan with a phone in the same network, or open the address on a PC.";
+
     internal static readonly (string Value, string Name)[] Qualities = [("fastest", "Least Delay"), ("balanced", "Balanced"), ("best", "Best Picture")];
     internal static readonly double[] Pointers = [1, 1.5, 2, 3, 4, 5];
 
@@ -380,11 +383,11 @@ internal sealed class ScreenFlow(IScreenOrders orders)
     {
         var page = new ScreenPage("start", ScreenGround.Full, "PadForge") { Address = f.Address, Note = Controllers(f.Controllers) };
         // What keeps everything else from working comes first.
-        if (!f.EngineRuns) return page with { Line = "The engine is stopped, so no controller works. Start it on the page below.", Note = "" };
+        if (!f.EngineRuns) return page with { Line = "The engine is stopped, so no controller works. Open PadForge in a browser and start it there.", Note = "" };
         var hints = new List<ScreenHint>();
         if (!f.Decodes) page = page with { Line = "This device has no H.264 decoder, so it cannot show the screen of a PC." };
-        else if (!f.LinkRuns) page = page with { Line = "Remote Link is off, so no PC can be reached. Turn it on on the page below, under Extras." };
-        else if (f.Pcs.Count == 0) page = page with { Line = "No paired PCs. Pair one on the page below, under Extras, and its screen can be played here." };
+        else if (!f.LinkRuns) page = page with { Line = "Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on under Extras." };
+        else if (f.Pcs.Count == 0) page = page with { Line = "No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can be played here then." };
         else
         {
             page = page with

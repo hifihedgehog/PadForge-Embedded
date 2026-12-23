@@ -220,8 +220,8 @@ if [ "$nettag" != "v$rt" ] || [ -n "$(git -C "$netsrc" status --porcelain)" ] ||
 fi
 tmds="$src/Tmds.DBus"
 selawik="$src/Selawik"
-if [ ! -f "$selawik/LICENSE.txt" ] || [ ! -f "$p/app/fonts/selawkb.ttf" ]; then
-    echo "$selawik has no LICENSE.txt or the build has no fonts/selawkb.ttf, no payload made"; exit 1
+if [ ! -f "$selawik/LICENSE.txt" ] || [ ! -f "$p/app/fonts/selawk.ttf" ] || [ ! -f "$p/app/fonts/selawkb.ttf" ]; then
+    echo "$selawik has no LICENSE.txt or the build has no fonts/selawk.ttf and fonts/selawkb.ttf, no payload made"; exit 1
 fi
 if ! git -C "$tmds" cat-file -e "rel/$td:COPYING" 2> /dev/null; then
     echo "$tmds has no COPYING at rel/$td, no payload made"; exit 1
@@ -256,7 +256,7 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
     echo "libvosk $(sha256sum "$p/app/libvosk.so" | cut -c1-16)"
     echo "speech model $(sha256sum "$inputs/vosk/$voicepack" | cut -c1-16)"
     echo "libboxsound $(sha256sum "$p/app/libboxsound.so" | cut -c1-16), FFmpeg ${ffc:0:10}"
-    echo "Selawik $(sha256sum "$p/app/fonts/selawkb.ttf" | cut -c1-16)"
+    echo "Selawik $(sha256sum "$p/app/fonts/selawk.ttf" | cut -c1-16) $(sha256sum "$p/app/fonts/selawkb.ttf" | cut -c1-16)"
 } > "$p/VERSIONS"
 # NOTICES says that the commits of the source are beside it.
 cp "$p/VERSIONS" "$p/notices/VERSIONS"

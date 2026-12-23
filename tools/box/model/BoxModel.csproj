@@ -158,11 +158,11 @@
   <ItemGroup>
     <EmbeddedResource Include="words/*.json" LogicalName="BoxModel.Words.%(Filename).json" WithCulture="false" />
   </ItemGroup>
-  <!-- The fonts the box draws device screen text in (shims/BoxText.cs):
+  <!-- The fonts the box draws text in (shims/BoxText.cs): Selawik and
        Selawik Bold from Microsoft's Selawik release 1.01, kept here as
        released, and PadForge's own Aurebesh. -->
   <ItemGroup>
-    <None Include="fonts/selawkb.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="fonts/selawk.ttf;fonts/selawkb.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PadForgeRoot)/PadForge.App/Resources/Fonts/Aurebesh.ttf" Link="fonts/Aurebesh.ttf"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(PadForgeRoot)' != ''" />
   </ItemGroup>
