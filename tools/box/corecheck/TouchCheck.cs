@@ -6,6 +6,8 @@
 // there as pictures, to be looked at. With "panels" and a number it reads the
 // touch panels that are there for that many seconds, and says what each finger
 // does. With "show" it puts a pad on a display (TouchShow.cs).
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using BoxModel;
 using PadForge.Common;
 using PadForge.Common.TouchController;
@@ -35,6 +37,7 @@ static class TouchCheck
         SetUpCheck.Layouts();
         TheDrawing();
         TheSlots();
+        TheReader();
         ThePlane();
         TheDesk();
         TheWindows();
@@ -211,6 +214,34 @@ static class TouchCheck
         there.Now[TouchSlots.ABS_MT_POSITION_Y] = [200, 0];
         there.Slots.Again();
         Is("a finger that was down before the box looked", there.Said(), "+a10,50");
+    }
+
+    // ----- the reader's thread ---------------------------------------------
+
+    /// <summary>The reader goes round once for each report of a panel, as long as
+    /// the display is there. A round that keeps some of its thread's stack would
+    /// end the program after half an hour of play.</summary>
+    static void TheReader()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        const int rounds = 400;
+        nint first = 0, last = 0;
+        int round = 0;
+        using var went = new SemaphoreSlim(0);
+        long Due(long now)
+        {
+            byte here = 0;
+            last = Unsafe.ByteOffset(ref Unsafe.NullRef<byte>(), ref here);
+            if (round++ == 0) first = last;
+            went.Release();
+            return long.MaxValue;
+        }
+        using (var panels = new TouchPanels(_ => { }, Due, () => { }, _ => { }))
+        {
+            panels.Start();
+            while (went.Wait(5000) && round <= rounds) panels.Wake();
+        }
+        Is("each round of the reader leaves its stack as it was", $"{round > rounds} {(first - last) / rounds} bytes", "True 0 bytes");
     }
 
     // ----- the places ------------------------------------------------------
@@ -435,10 +466,25 @@ static class TouchCheck
         Do(TouchStep.Up, 5, menu.X + menu.W / 2, menu.Y + menu.H * 3 / 4);
         Is("whose lower row is Switch Pad", asked.Calls.Contains("switch 1") && !asked.Calls.Contains("arrange"));
 
+        // Windows and pictures in memory. A slider on the page has the pad made
+        // anew at each step.
+        string Kept() => string.Join(" ", new[] { (typeof(TouchWindows), "s_windows"), (typeof(OverlayNative), "s_pictures"), (typeof(OverlayNative), "s_contexts") }
+            .Select(f => ((System.Collections.ICollection)f.Item1.GetField(f.Item2, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Count));
+        void Again(int version)
+        {
+            windows.Show(new TouchControllerShow(pad, Scene(pad, 1920, 1080), s_look with { Opacity = 0.4 + version * 0.01 }, new TouchControllerDisplay("", 0, 0, 1920, 1080), device, () => false, false, version));
+            windows.FlushForTest();
+        }
+        Again(2);
+        string kept = Kept();
+        for (int version = 3; version <= 12; version++) Again(version);
+        Is("shown ten times more, it keeps no more windows and pictures", Kept(), kept);
+
         windows.TakeDown();
         windows.FlushForTest();
         Is("taken down, nothing is left", layer.Look(over, 0) && layer.Place.Empty && !layer.Look(over, 0));
         windows.CloseForTest();
+        Is("and closed, it keeps none", Kept(), "0 0 0");
     }
 
     // ----- the Touchpad Overlay ---------------------------------------------
@@ -908,7 +954,7 @@ static class TouchCheck
         // A picture below, so that what lets it through can be seen.
         canvas.Clear(new SKColor(40, 90, 60));
         using var drawn = SKImage.FromPixelCopy(info, bgra, width * 4);
-        canvas.DrawImage(drawn, 0, 0);
+        canvas.DrawImage(drawn, 0, 0, SKSamplingOptions.Default);
         canvas.Flush();
         using var image = SKImage.FromBitmap(on);
         using var data = image.Encode(SKEncodedImageFormat.Png, 90);

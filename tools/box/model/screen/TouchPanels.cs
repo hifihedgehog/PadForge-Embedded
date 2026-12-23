@@ -266,16 +266,19 @@ internal sealed unsafe class TouchPanels : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         var buffer = new byte[4096];
+        var fds = new PollFd[2];
         while (!_stop)
         {
             long now = MenuClock.NowMs, due = _due(now);
             int wait = due == long.MaxValue ? -1 : (int)Math.Clamp(due - now, 0, 60_000);
-            var fds = stackalloc PollFd[2 + _panels.Count];
+            var panels = _panels.ToArray();
+            if (fds.Length != 2 + panels.Length) fds = new PollFd[2 + panels.Length];
             fds[0] = new PollFd { Fd = _wake, Events = POLLIN };
             fds[1] = new PollFd { Fd = _watch, Events = POLLIN };
-            for (int i = 0; i < _panels.Count; i++) fds[2 + i] = new PollFd { Fd = _panels[i].Fd, Events = POLLIN };
-            var panels = _panels.ToArray();
-            if (poll(fds, (nuint)(2 + panels.Length), wait) < 0)
+            for (int i = 0; i < panels.Length; i++) fds[2 + i] = new PollFd { Fd = panels[i].Fd, Events = POLLIN };
+            int found;
+            fixed (PollFd* p = fds) found = poll(p, (nuint)fds.Length, wait);
+            if (found < 0)
             {
                 if (Marshal.GetLastPInvokeError() == EINTR) continue;
                 _log("touch: the panels cannot be read: " + Marshal.GetLastPInvokeErrorMessage());
