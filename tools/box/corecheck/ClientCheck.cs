@@ -87,6 +87,8 @@ static class ClientCheck
         internal ScreenRect Shown;
 
         public ScreenDisplay Display => _on;
+        public ScreenOffer Offer { get; internal set; } = ScreenOffer.None;
+        public ScreenWish Wish { get; set; }
         public ScreenRect Picture => Pictures > 0 && _on is { } on ? new(0, 0, on.CanvasWidth, on.CanvasHeight) : default;
         public event Action Changed;
         public event Action<IScreenSource> Began;

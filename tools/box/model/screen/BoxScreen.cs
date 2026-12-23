@@ -15,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
@@ -91,7 +92,9 @@ namespace BoxModel
     internal sealed record ScreenWish
     {
         /// <summary>A socket as <see cref="ScreenDisplay.Socket"/> names it, or
-        /// null for the first with a display.</summary>
+        /// null for the first with a display. It counts while it has one, so a
+        /// cable that is moved to the other socket still shows
+        /// something.</summary>
         internal string Socket { get; init; }
 
         internal int Width { get; init; }
@@ -133,6 +136,24 @@ namespace BoxModel
             => FormattableString.Invariant($"{Socket} \"{Name}\" {Width}x{Height} at {MilliHertz / 1000.0:0.###} Hz, drawings of {CanvasWidth}x{CanvasHeight}");
     }
 
+    /// <summary>A mode that a display names.</summary>
+    internal readonly record struct ScreenMode(int Width, int Height, int MilliHertz);
+
+    /// <summary>What there is to pick from. A display that is plugged into the
+    /// other socket makes another one of these.</summary>
+    internal sealed record ScreenOffer
+    {
+        internal static readonly ScreenOffer None = new();
+
+        /// <summary>The modes of the display that is on, without interlaced ones.
+        /// The first is the one the box takes by itself.</summary>
+        internal IReadOnlyList<ScreenMode> Modes { get; init; } = [];
+
+        /// <summary>The sockets with a display, and the name each display gives
+        /// itself.</summary>
+        internal IReadOnlyList<(string Socket, string Name)> Sockets { get; init; } = [];
+    }
+
     internal enum ScreenState
     {
         /// <summary>No display is there.</summary>
@@ -166,6 +187,15 @@ namespace BoxModel
     {
         /// <summary>The display that is on, or null.</summary>
         ScreenDisplay Display { get; }
+
+        /// <summary>What the display and the sockets have.
+        /// <see cref="Changed"/> tells of another one too.</summary>
+        ScreenOffer Offer { get; }
+
+        /// <summary>What the user set. Any thread may set it at any time, and the
+        /// display follows. Another socket or mode turns it off and on again,
+        /// and other edges move the picture while it runs.</summary>
+        ScreenWish Wish { get; set; }
 
         /// <summary>Where a picture of the newest size lies, in the pixels of a
         /// drawing. Nothing before the first one.</summary>
@@ -212,10 +242,12 @@ namespace BoxModel
 
         // The display.
         private IntPtr _display;
-        private int _output;
+        private int _output, _failed; // its socket, and one whose display did not turn on
         private long _nextLook, _goneSince;
         private byte[] _description = Array.Empty<byte>();
         private volatile ScreenDisplay _on;
+        private volatile ScreenOffer _offer = ScreenOffer.None;
+        private int _plugged = -1; // the sockets with a display, one bit each
         private volatile ScreenState _state;
         private int _turns, _refused;
         private string _said;
@@ -276,6 +308,8 @@ namespace BoxModel
         /// <summary>The display that is on, or null.</summary>
         public ScreenDisplay Display => _on;
 
+        public ScreenOffer Offer => _offer;
+
         /// <summary><see cref="State"/> or <see cref="Display"/> changed. On the
         /// screen's thread, so a handler returns at once.</summary>
         public event Action Changed;
@@ -292,7 +326,7 @@ namespace BoxModel
             ScreenLib.write(_wake, &one, 8);
         }
 
-        internal ScreenWish Wish
+        public ScreenWish Wish
         {
             get => _wish;
             set
@@ -443,8 +477,13 @@ namespace BoxModel
             var before = _wishNow;
             var wish = _wish;
             _wishNow = wish;
+            _failed = 0;
             if (_on == null) { _nextLook = 0; return; }
-            if (before != null && (before.Socket, before.Width, before.Height, before.MilliHertz) == (wish.Socket, wish.Width, wish.Height, wish.MilliHertz))
+            // The mode that is on may be the one that is asked for by its name now,
+            // or the box's own choice again.
+            var mode = wish.Width > 0 ? new ScreenMode(wish.Width, wish.Height, wish.MilliHertz) : _offer.Modes.FirstOrDefault();
+            if (before != null && (before.Socket, before.Width, before.Height, before.MilliHertz) == (wish.Socket, wish.Width, wish.Height, wish.MilliHertz)
+                || mode == new ScreenMode(_on.Width, _on.Height, _on.MilliHertz) && (wish.Socket ?? _on.Socket) == _on.Socket)
             {
                 SetMargins();
                 return;
@@ -491,9 +530,40 @@ namespace BoxModel
             _ => "display-",
         } + o.Number;
 
-        private bool Usable(in ScreenLib.Output o)
-            => o.Connected != 0 && _memory == (o.Type == ScreenLib.Memory)
-            && (_wishNow.Socket == null || _wishNow.Socket == NameOf(o));
+        private bool Usable(in ScreenLib.Output o) => o.Connected != 0 && _memory == (o.Type == ScreenLib.Memory);
+
+        /// <summary>The socket to use: the one that was picked while it has a
+        /// display, else the first that has one. A display that did not turn on
+        /// is the last choice until it is unplugged.</summary>
+        private int Pick(ScreenLib.Output* sockets, int count)
+        {
+            int first = -1, last = -1;
+            for (int i = 0; i < count; i++)
+            {
+                bool failed = sockets[i].Id == _failed;
+                if (!Usable(sockets[i])) { if (failed) _failed = 0; }
+                else if (failed) last = i;
+                else if (_wishNow.Socket == NameOf(sockets[i])) return i;
+                else if (first < 0) first = i;
+            }
+            return first >= 0 ? first : last;
+        }
+
+        /// <summary>Tells what there is to pick from, when that is
+        /// new.</summary>
+        private void Offers(ScreenLib.Output* sockets, int count, IReadOnlyList<ScreenMode> modes)
+        {
+            int plugged = 0;
+            for (int i = 0; i < count; i++)
+                if (Usable(sockets[i])) plugged |= 1 << i;
+            if (plugged == _plugged && modes == _offer.Modes) return;
+            _plugged = plugged;
+            var there = new List<(string, string)>();
+            for (int i = 0; i < count; i++)
+                if (Usable(sockets[i])) there.Add((NameOf(sockets[i]), NameIn(Description(sockets[i].Id))));
+            _offer = new ScreenOffer { Modes = modes, Sockets = there };
+            Raise(() => Changed?.Invoke());
+        }
 
         private void Look(long now)
         {
@@ -515,25 +585,26 @@ namespace BoxModel
             const int most = 16;
             var sockets = stackalloc ScreenLib.Output[most];
             int count = ScreenLib.boxdisp_outputs(_display, sockets, most, 0);
+            int found = Pick(sockets, count);
             if (_on != null)
             {
                 for (int i = 0; i < count; i++)
                 {
                     if (sockets[i].Id != _output) continue;
                     if (sockets[i].Connected == 0) break;
-                    if (_goneSince != 0) CameBack();
+                    if (found != i && _wishNow.Socket == NameOf(sockets[found]))
+                    {
+                        // The display in the socket that was picked has come.
+                        TurnOff();
+                        TurnOn(sockets[found].Id);
+                    }
+                    else if (_goneSince != 0) CameBack();
+                    else Offers(sockets, count, _offer.Modes);
                     return;
                 }
                 // A display that was unplugged, switched off or is changing its
                 // input. Some do the last for a second or two.
                 if (_goneSince == 0) _goneSince = now;
-            }
-
-            int found = -1;
-            for (int i = 0; i < count && found < 0; i++)
-                if (Usable(sockets[i])) found = i;
-            if (_on != null)
-            {
                 // The wait is over at once when the cable is in the other socket.
                 if (found < 0 && now - _goneSince < GoneMicros) return;
                 TurnOff();
@@ -613,10 +684,12 @@ namespace BoxModel
                     Turn = ++_turns,
                 };
                 Say(FormattableString.Invariant($"screen: {on.Socket} is on, {on.Width}x{on.Height} at {on.MilliHertz / 1000.0:0.###} Hz"));
+                Offers(sockets, count, Offered(new ReadOnlySpan<ScreenLib.Mode>(list, modes)));
                 Tell(ScreenState.On, on);
                 return;
             }
             Say("screen: the display did not turn on: " + (modes == 0 ? "it names no mode" : ScreenLib.Why(error)));
+            _failed = output;
             CloseDisplay();
             Tell(error is -ScreenLib.EAccess or -ScreenLib.EBusy ? ScreenState.Taken : ScreenState.NoDisplay, null);
             _nextLook = Micros() + AgainMicros;
@@ -643,6 +716,7 @@ namespace BoxModel
             if (_on != null) TurnOff();
             ScreenLib.boxdisp_close(_display);
             _display = IntPtr.Zero;
+            (_offer, _plugged) = (ScreenOffer.None, -1);
         }
 
         /// <summary>The modes of a display in the order to try them. The one the
@@ -681,6 +755,20 @@ namespace BoxModel
             foreach (var (pixels, _, at) in rest)
                 if (pixels <= 1920 * 1200) Add(at);
             return order;
+        }
+
+        /// <summary>The modes to pick from. The box's own choice is the first,
+        /// and the others go from the largest and fastest down. A page has no room
+        /// on less than 640x480.</summary>
+        internal static IReadOnlyList<ScreenMode> Offered(ReadOnlySpan<ScreenLib.Mode> modes)
+        {
+            var all = new List<ScreenMode>();
+            foreach (var m in modes)
+                if ((m.Flags & ScreenLib.Interlaced) == 0 && m.Width >= 640 && m.Height >= 480) all.Add(new(m.Width, m.Height, m.MilliHertz));
+            all = all.Distinct().OrderByDescending(m => (long)m.Width * m.Height).ThenByDescending(m => m.Width).ThenByDescending(m => m.MilliHertz).ToList();
+            if (InOrder(modes, new ScreenWish()) is [int own, ..] && all.Remove(new(modes[own].Width, modes[own].Height, modes[own].MilliHertz)))
+                all.Insert(0, new(modes[own].Width, modes[own].Height, modes[own].MilliHertz));
+            return all;
         }
 
         /// <summary>The name in a display's description, which stands in one of

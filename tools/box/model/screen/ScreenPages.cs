@@ -48,6 +48,10 @@ internal readonly record struct ScreenHint(OskInput Button, OskInput With, strin
     internal ScreenHint(OskInput button, string text) : this(button, OskInput.None, text) { }
 }
 
+/// <summary>A line along the display's edges, for a page on which they are
+/// moved, and the corner that moves now.</summary>
+internal enum ScreenFrame { None, TopLeft, BottomRight }
+
 /// <summary>One page. Two are equal when they look the same.</summary>
 /// <param name="Id">Another one means that a press would do something
 /// else.</param>
@@ -67,15 +71,25 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
     /// <summary>The box's page in a browser, which is shown as a code for a
     /// phone's camera too.</summary>
     internal string Address { get; init; } = "";
+    /// <summary>A short code that somebody compares with another screen. It
+    /// stands in large letters in the mark's place, and the display does not go
+    /// black while it is up.</summary>
+    internal string Code { get; init; } = "";
+    internal ScreenFrame Frame { get; init; }
     internal IReadOnlyList<ScreenHint> Hints { get; init; } = [];
     internal OskFamily Labels { get; init; }
     /// <summary>It came up by itself, so a press of a moment ago was meant for
     /// what stood there before. That does not show.</summary>
     internal bool Sudden { get; init; }
+    /// <summary>Whoever presses something here still needs the controllers when
+    /// the first PC is linked, which gets them by itself (PadOwner). That does
+    /// not show either.</summary>
+    internal bool Takes { get; init; }
 
     public bool Equals(ScreenPage other)
         => other is not null && Id == other.Id && Ground == other.Ground && Title == other.Title && Line == other.Line && Busy == other.Busy
             && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Labels == other.Labels
+            && Code == other.Code && Frame == other.Frame
             && Rows.SequenceEqual(other.Rows) && Hints.SequenceEqual(other.Hints);
 
     public override int GetHashCode() => HashCode.Combine(Id, Title, Line, Picked, Rows.Count);
@@ -141,6 +155,10 @@ internal sealed record ScreenFacts
     internal bool Others { get; init; }
     internal OskFamily Labels { get; init; }
     internal ScreenPlay Play { get; init; }
+    /// <summary>The display that is on, and what there is to pick
+    /// from.</summary>
+    internal ScreenDisplay Display { get; init; }
+    internal ScreenOffer Offer { get; init; } = ScreenOffer.None;
 }
 
 /// <summary>What a press on a page makes the program do.</summary>
@@ -195,6 +213,12 @@ internal static class ScreenWords
         LinkWatchState.Watching => held ? "Waiting for Windows" : "Playing",
         _ => "Reconnecting",
     };
+
+    /// <summary>PadForge's English words for a key, as the box has
+    /// them.</summary>
+    internal static string Of(string key)
+        => PlatformWords.BoxWord(key, System.Globalization.CultureInfo.GetCultureInfo("en"))
+            ?? PadForge.Resources.Strings.Strings.ResourceManager.GetString(key, System.Globalization.CultureInfo.InvariantCulture) ?? key;
 
     /// <summary>Beside the address and its code.</summary>
     internal const string Browser = "Scan with a phone in the same network, or open the address on a PC.";
@@ -333,6 +357,9 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     /// <summary>The menu is open over the picture.</summary>
     internal bool Menu { get; private set; }
 
+    /// <summary>A part wants to come up by itself.</summary>
+    internal bool Calls(ScreenFacts f, long now) => f.Play == null && _parts.Any(p => p.Calls(f, now));
+
     /// <summary>The page to show, or null while the picture has the display to
     /// itself. Called at least every tenth of a second while a page that waits
     /// is up.</summary>
@@ -343,6 +370,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         var page = f.Play is { } play ? Playing(f, play, now) : InPart(f, now) ?? Start(f);
         if (page?.Id != _page) (_page, _pageSince) = (page?.Id, now);
         if (page == null) return null;
+        if (_part != null && !f.Holds) page = page with { Hints = TakeThem };
         return page with { Picked = Picked(page), Live = f.Holds, Labels = f.Labels };
     }
 
@@ -350,6 +378,8 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     internal void Press(PadKey key, ScreenFacts f, long now)
     {
         if (Page(f, now) is not { } page) return;
+        // A Down that was meant for the page before must not move the pick here.
+        if (_part != null && page.Sudden && now - _pageSince < QuietMs) return;
         if (key is PadKey.Up or PadKey.Down && (_part == null || page.Rows.Count > 0))
         {
             int at = page.Rows.Select(r => r.Id).ToList().IndexOf(page.Picked) + (key == PadKey.Up ? -1 : 1);
@@ -359,7 +389,8 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         var row = page.Rows.FirstOrDefault(r => r.Id == page.Picked);
         if (_part != null)
         {
-            if (!page.Sudden || now - _pageSince >= QuietMs) _part.Press(key, row, f, now);
+            if (page.Takes) orders.Take();
+            _part.Press(key, row, f, now);
             return;
         }
         if (now - _pageSince < QuietMs && !Menu) return;
@@ -417,9 +448,11 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         // What keeps everything else from working comes first.
         if (!f.EngineRuns) return page with { Line = "The engine is stopped, so no controller works. Open PadForge in a browser and start it there.", Note = "" };
         var hints = new List<ScreenHint>();
+        var more = _parts.SelectMany(p => p.Entries(f)).ToArray();
+        bool pairs = more.Any(e => e.Id == ScreenLink.Entry);
         if (!f.Decodes) page = page with { Line = "This device has no H.264 decoder, so it cannot show the screen of a PC." };
-        else if (!f.LinkRuns) page = page with { Line = "Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on under Extras." };
-        else if (f.Pcs.Count == 0) page = page with { Line = "No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can be played here then." };
+        else if (!f.LinkRuns) page = page with { Line = "Remote Link is off, so no PC can be reached. " + (pairs ? "Turn it on here, or in a browser under Extras." : "Open PadForge in a browser and turn it on under Extras.") };
+        else if (f.Pcs.Count == 0) page = page with { Line = "No paired PCs. " + (pairs ? "Pair one here, or in a browser under Extras." : "Open PadForge in a browser and pair one under Extras.") + " Its screen can be played here then." };
         else
         {
             page = page with
@@ -430,7 +463,6 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
                 Picked = f.Pcs.Any(pc => pc.Fingerprint == f.LastPc) ? f.LastPc : f.Pcs.FirstOrDefault(pc => pc.Connected).Fingerprint ?? "",
             };
         }
-        var more = _parts.SelectMany(p => p.Entries(f)).ToArray();
         page = page with { Rows = [.. page.Rows, .. more] };
         if (page.Rows.Count > 0) hints.Add(new(OskInput.South, more.Any(e => e.Id == Picked(page)) ? "Select" : "Play"));
         if (f.Others) hints.Add(new(OskInput.East, "Give the controllers back"));

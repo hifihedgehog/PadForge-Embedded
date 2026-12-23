@@ -72,11 +72,28 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     internal Func<bool> Browsers = () => false;
     internal string Page = "";
 
+    /// <summary>The numbers of the stream that is shown, for the line over a
+    /// picture (StreamClient.Numbers). Set before the display is
+    /// opened.</summary>
+    internal Func<StreamNumbers?> Numbers = () => null;
+    private ScreenSettings _settings;
+
     public IScreen NewScreen(ScreenWish wish) => new BoxScreen(wish, log) { Flipped = Flipped };
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
-    public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [];
-    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [];
+    public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake)
+    {
+        _settings = settings;
+        return
+        [
+            new ScreenLink(new ScreenPairing(input)),
+            new ScreenSetup(settings),
+        ];
+    }
+    public IReadOnlyList<IScreenLayer> NewLayers(Action wake) =>
+    [
+        new ScreenGauge(() => _settings.Kept.Numbers, () => Numbers()),
+    ];
 
     public bool Decodes => File.Exists(BoxScreen.Decoder);
     public LinkServer Link => input()?.LinkForPlay;

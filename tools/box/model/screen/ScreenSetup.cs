@@ -1,0 +1,411 @@
+// The settings of the box's own display, as pages on that display: how far the
+// picture stays away from its edges, the resolution, the socket when both have a
+// display, a line of numbers over a PC's picture, and whether the box uses a
+// display at all. PadForge has none of them, since on a PC they are Windows'
+// matter. ScreenSettings.cs keeps them.
+//
+// Another resolution or socket may show nothing, and then nobody can read a page
+// that would undo it. So it is tried first, and the one before comes back by
+// itself after a while, as Windows does it.
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using PadForge.Common.Input.OnScreenKeyboard;
+using SkiaSharp;
+
+namespace BoxModel;
+
+internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
+{
+    internal const string Entry = "setup";
+
+    /// <summary>So long another resolution stands without a yes, which is
+    /// Windows' time.</summary>
+    internal const int TrialMs = 15_000;
+
+    /// <summary>One press of the D-pad on the page of the edges, and how far the
+    /// display hardware can move them, in pixels.</summary>
+    internal const int Step = 2, Most = 100;
+
+    private enum Up { None, Menu, Edges, Modes, Tries, Refused, Off }
+
+    private const string EdgesId = "edges", ModesId = "modes", SocketId = "socket", NumbersId = "numbers", OffId = "off", No = "no", Yes = "yes", Automatic = "automatic";
+
+    private static readonly ScreenHint[] s_list = [new(OskInput.South, "Select"), new(OskInput.East, "Back")];
+
+    private Up _up, _from;
+    private ScreenFrame _corner;
+    /// <summary>Which rate each size on the page would get.</summary>
+    private readonly Dictionary<(int, int), int> _rates = new();
+
+    // What is tried: the mode, or the socket with a display of its own.
+    private int _turn; // the display that was on before
+    private ScreenMode _mode;
+    private string _socket, _before;
+    private bool _came;
+
+    public IEnumerable<ScreenRow> Entries(ScreenFacts f) => [new(Entry, "Settings")];
+
+    public void Open(string entry, ScreenFacts f, long now) => _up = Up.Menu;
+
+    public void Close()
+    {
+        settings.Drop();
+        _up = Up.None;
+    }
+
+    public void Dispose() { }
+
+    public ScreenPage Page(ScreenFacts f, long now)
+    {
+        if (f.Display is not { } on) return null;
+        if (_up == Up.Tries) Watch(on, now);
+        return _up switch
+        {
+            Up.Menu => Menu(f, on),
+            Up.Edges => Edges(),
+            Up.Modes => Modes(f, on),
+            Up.Tries when !_came => new ScreenPage("changing", ScreenGround.Full, "Changing the Display") { Busy = true },
+            Up.Tries => Question(on, now),
+            Up.Refused => new ScreenPage("refused", ScreenGround.Full, "The Display Did Not Take It")
+            {
+                Line = _socket == null ? $"It does not show {Name(_mode)}. The resolution before is back." : $"The display at {_socket} did not turn on.",
+                Rows = [new(No, "Back")], Hints = [new(OskInput.South, "Back")],
+            },
+            Up.Off => new ScreenPage("unused", ScreenGround.Full, "Turn This Display Off?")
+            {
+                Line = "This device then shows nothing on a display, and a desktop or another program can use it. "
+                    + "To turn it on again, open PadForge in a browser and turn on Use a Display under Settings.",
+                Rows = [new(No, "Cancel"), new(Yes, "Turn Off")], Hints = [new(OskInput.South, "Select"), new(OskInput.East, "Cancel")],
+            },
+            _ => null,
+        };
+    }
+
+    // The pages.
+
+    private ScreenPage Menu(ScreenFacts f, ScreenDisplay on)
+    {
+        var kept = settings.Kept;
+        var rows = new List<ScreenRow>
+        {
+            new(EdgesId, "Screen Edges") { Value = (kept.Left, kept.Top, kept.Right, kept.Bottom) == default ? "" : "Moved In" },
+            new(ModesId, "Resolution") { Value = Name(ModeOf(on)) },
+        };
+        if (Other(f, on) is { Socket.Length: > 0 } other) rows.Add(new(SocketId, "Switch to " + other.Socket) { Value = other.Name });
+        rows.Add(new(NumbersId, "Numbers over a Picture", ScreenRowKind.Switch) { On = kept.Numbers, Less = kept.Numbers, More = !kept.Numbers });
+        rows.Add(new(OffId, "Turn This Display Off"));
+        return new ScreenPage("setup", ScreenGround.Full, "Settings") { Line = on.Name.Length > 0 ? $"{on.Name} at {on.Socket}" : on.Socket, Rows = rows, Hints = s_list };
+    }
+
+    private ScreenPage Edges()
+    {
+        var w = settings.Wish;
+        bool first = _corner == ScreenFrame.TopLeft;
+        return new ScreenPage(first ? "edges" : "edges 2", ScreenGround.Full, "Screen Edges")
+        {
+            Frame = _corner,
+            Line = (first ? "Move the top left corner in until you see both of its lines." : "Now move the bottom right corner in the same way.")
+                + " " + (first ? $"Left {w.Left}, top {w.Top}." : $"Right {w.Right}, bottom {w.Bottom}."),
+            Hints = [new(OskInput.Dpad, "Move"), new(OskInput.South, first ? "Next" : "Save"), new(OskInput.East, first ? "Cancel" : "Back")],
+        };
+    }
+
+    private ScreenPage Modes(ScreenFacts f, ScreenDisplay on)
+    {
+        var (kept, now) = (settings.Kept, ModeOf(on));
+        var rows = new List<ScreenRow>();
+        if (f.Offer.Modes.Count > 0) rows.Add(new(Automatic, "Automatic") { Value = Name(f.Offer.Modes[0]) });
+        foreach (var size in Sizes(f))
+        {
+            int at = RateOf(size, now);
+            rows.Add(new(Id(size.Key), $"{size.Key.Item1} x {size.Key.Item2}", ScreenRowKind.Choice) { Value = Rate(size.Value[at]), Less = at > 0, More = at < size.Value.Count - 1 });
+        }
+        return new ScreenPage("modes", ScreenGround.Full, "Resolution")
+        {
+            Line = "Left and right pick how many pictures a second.", Rows = rows, Picked = kept.Width == 0 ? Automatic : Id((now.Width, now.Height)), Hints = s_list,
+        };
+    }
+
+    private ScreenPage Question(ScreenDisplay on, long now)
+    {
+        long left = Math.Max(0, (settings.Until - now + 999) / 1000);
+        string back = left == 1 ? "in 1 second" : $"in {left} seconds";
+        // Whoever cannot see it yet and presses a button gets the display back
+        // that was there before.
+        return new ScreenPage("keep " + on.Turn, ScreenGround.Full, _socket == null ? "Keep This Resolution?" : "Use This Display?")
+        {
+            Line = _socket == null ? $"{Name(ModeOf(on))}. The one before comes back {back}." : $"This device goes back to the display at {_before} {back}.",
+            Rows = [new(No, "Go Back"), new(Yes, "Keep It")], Picked = No, Sudden = true, Hints = [new(OskInput.South, "Select"), new(OskInput.East, "Go Back")],
+        };
+    }
+
+    // The presses.
+
+    public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now)
+    {
+        if (f.Display is not { } on) return;
+        bool accept = key == PadKey.Accept, back = key is PadKey.Back or PadKey.Both;
+        int by = key == PadKey.Left ? -1 : key == PadKey.Right ? 1 : 0;
+        switch (_up)
+        {
+            case Up.Edges:
+                Move(key);
+                break;
+            case Up.Tries:
+                if (back || accept && picked?.Id == No) Undo();
+                else if (accept && picked?.Id == Yes)
+                {
+                    settings.KeepTried();
+                    _up = Up.Menu;
+                }
+                break;
+            case Up.Off when accept && picked?.Id == Yes:
+                settings.Keep(settings.Kept with { On = false });
+                break;
+            case Up.Off or Up.Refused:
+                if (back || accept) _up = _up == Up.Off ? Up.Menu : _from;
+                break;
+            case Up.Modes when back:
+                _up = Up.Menu;
+                break;
+            case Up.Modes when picked?.Id == Automatic:
+                if (accept) Try(f, on, default, now);
+                break;
+            case Up.Modes:
+                foreach (var size in Sizes(f))
+                {
+                    if (Id(size.Key) != picked?.Id) continue;
+                    int at = RateOf(size, ModeOf(on));
+                    if (accept) Try(f, on, new(size.Key.Item1, size.Key.Item2, size.Value[at]), now);
+                    else _rates[size.Key] = Math.Clamp(at + by, 0, size.Value.Count - 1);
+                }
+                break;
+            case Up.Menu when back:
+                _up = Up.None;
+                break;
+            case Up.Menu when picked?.Id == NumbersId && key is not (PadKey.Up or PadKey.Down):
+                settings.Keep(settings.Kept with { Numbers = accept ? !settings.Kept.Numbers : by > 0 });
+                break;
+            case Up.Menu when accept:
+                switch (picked?.Id)
+                {
+                    case EdgesId:
+                        (_up, _corner) = (Up.Edges, ScreenFrame.TopLeft);
+                        settings.Try(settings.Wish);
+                        break;
+                    case ModesId:
+                        _up = Up.Modes;
+                        _rates.Clear();
+                        break;
+                    case SocketId when Other(f, on) is { Socket.Length: > 0 } other:
+                        // Another display has other modes and other edges.
+                        Begin(on, new ScreenWish { Socket = other.Socket }, now);
+                        (_socket, _before) = (other.Socket, on.Socket);
+                        break;
+                    case OffId:
+                        _up = Up.Off;
+                        break;
+                }
+                break;
+        }
+    }
+
+    /// <summary>Moves the corner. Each press shows at once, and the file is
+    /// written when both corners are right.</summary>
+    private void Move(PadKey key)
+    {
+        var w = settings.Wish;
+        bool first = _corner == ScreenFrame.TopLeft;
+        int x = key == PadKey.Left ? -Step : key == PadKey.Right ? Step : 0, y = key == PadKey.Up ? -Step : key == PadKey.Down ? Step : 0;
+        if (key == PadKey.Accept)
+        {
+            if (first) _corner = ScreenFrame.BottomRight;
+            else
+            {
+                settings.KeepTried();
+                _up = Up.Menu;
+            }
+        }
+        else if (key is PadKey.Back or PadKey.Both)
+        {
+            if (!first) _corner = ScreenFrame.TopLeft;
+            else Undo();
+        }
+        else if (first) settings.Try(w with { Left = Math.Clamp(w.Left + x, 0, Most), Top = Math.Clamp(w.Top + y, 0, Most) });
+        else settings.Try(w with { Right = Math.Clamp(w.Right - x, 0, Most), Bottom = Math.Clamp(w.Bottom - y, 0, Most) });
+    }
+
+    /// <summary>What is kept counts again.</summary>
+    private void Undo()
+    {
+        settings.Drop();
+        _up = _up == Up.Tries ? _from : Up.Menu;
+    }
+
+    // The trial.
+
+    /// <summary>Tries a mode, or with nothing the box's own choice.</summary>
+    private void Try(ScreenFacts f, ScreenDisplay on, ScreenMode mode, long now)
+    {
+        var target = mode == default ? f.Offer.Modes[0] : mode;
+        // The one that is on needs no question.
+        if (target == ModeOf(on))
+        {
+            settings.Keep(settings.Kept with { Width = mode.Width, Height = mode.Height, MilliHertz = mode.MilliHertz });
+            _up = Up.Menu;
+            return;
+        }
+        Begin(on, settings.Wish with { Width = mode.Width, Height = mode.Height, MilliHertz = mode.MilliHertz }, now);
+        (_mode, _socket) = (target, null);
+    }
+
+    private void Begin(ScreenDisplay on, ScreenWish wish, long now)
+    {
+        settings.Try(wish, now + TrialMs);
+        (_from, _up, _turn, _came) = (_up, Up.Tries, on.Turn, false);
+    }
+
+    /// <summary>Looks whether the display has changed as it was asked to, and
+    /// whether the time is over.</summary>
+    private void Watch(ScreenDisplay on, long now)
+    {
+        if (!settings.Tries)
+        {
+            _up = _from;
+            return;
+        }
+        if (_came || on.Turn == _turn) return;
+        // The display refused the mode and took another one, or the socket has
+        // nothing any more.
+        if (_socket == null ? ModeOf(on) != _mode : on.Socket != _socket)
+        {
+            settings.Drop();
+            _up = Up.Refused;
+            return;
+        }
+        // It took its time, and the user still has all of his.
+        _came = true;
+        settings.Try(settings.Wish, now + TrialMs);
+    }
+
+    // The modes.
+
+    private static ScreenMode ModeOf(ScreenDisplay on) => new(on.Width, on.Height, on.MilliHertz);
+
+    private static string Id((int, int) size) => size.Item1 + "x" + size.Item2;
+
+    private static string Rate(int milliHertz) => (milliHertz / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + " Hz";
+
+    private static string Name(ScreenMode m) => $"{m.Width} x {m.Height}, {Rate(m.MilliHertz)}";
+
+    /// <summary>The sizes, the largest first, and the rates of each from the
+    /// slowest up.</summary>
+    private static IEnumerable<KeyValuePair<(int, int), List<int>>> Sizes(ScreenFacts f)
+        => f.Offer.Modes.GroupBy(m => (m.Width, m.Height)).OrderByDescending(g => (long)g.Key.Width * g.Key.Height).ThenByDescending(g => g.Key.Width)
+            .Select(g => new KeyValuePair<(int, int), List<int>>(g.Key, g.Select(m => m.MilliHertz).Distinct().Order().ToList()));
+
+    /// <summary>The rate that was picked for a size on the page. At first that is
+    /// the one that is on, or the nearest to 60.</summary>
+    private int RateOf(KeyValuePair<(int, int), List<int>> size, ScreenMode on)
+    {
+        if (_rates.TryGetValue(size.Key, out int at) && at < size.Value.Count) return at;
+        int wanted = size.Key == (on.Width, on.Height) ? on.MilliHertz : 60_000;
+        return size.Value.IndexOf(size.Value.MinBy(rate => Math.Abs(rate - wanted)));
+    }
+
+    /// <summary>The next socket with a display, or nothing.</summary>
+    private static (string Socket, string Name) Other(ScreenFacts f, ScreenDisplay on)
+    {
+        var all = f.Offer.Sockets.ToList();
+        int at = all.FindIndex(s => s.Socket == on.Socket);
+        return at < 0 || all.Count < 2 ? default : all[(at + 1) % all.Count];
+    }
+}
+
+/// <summary>A line of numbers over a PC's picture: how many pictures a second
+/// the display shows, how long one is on its way, how many bits a second come,
+/// and what part of the packets got lost on the way.</summary>
+/// <param name="on">Whether it is to be seen.</param>
+/// <param name="read">The numbers since the last call, or null without a
+/// picture.</param>
+internal sealed class ScreenGauge(Func<bool> on, Func<StreamNumbers?> read) : IScreenLayer
+{
+    internal const int EveryMs = 1000;
+
+    private static readonly SKColor s_ground = new(0, 0, 0, 0xA6), s_ink = SKColors.White;
+
+    private ScreenStage _stage;
+    private string _text = "";
+    private long _next;
+    private (long At, long Bytes, long Packets, long Lost) _before;
+    private bool _runs;
+
+    public ScreenRect Place { get; private set; }
+
+    /// <summary>What it says now.</summary>
+    internal string Text => Place.Empty ? "" : _text;
+
+    public bool Look(ScreenStage stage, long now)
+    {
+        // A page over the picture says why it stands still.
+        if (!on() || stage.Picture.Empty || stage.Page is { Ground: not ScreenGround.Beside })
+        {
+            bool was = !Place.Empty;
+            (Place, _runs, _text) = (default, false, "");
+            return was;
+        }
+        bool moved = (stage.Width, stage.Height, stage.Unit) != (_stage.Width, _stage.Height, _stage.Unit);
+        _stage = stage;
+        if (_runs && now < _next) return moved && _text.Length > 0 && Lay();
+        if (read() is not { } n) return false;
+        var before = _before;
+        double seconds = (now - before.At) / 1000.0;
+        _before = (now, n.Link.Bytes, n.Link.Packets, n.Link.Lost);
+        _next = now + EveryMs;
+        // The first look only counts from here on. Another stream begins at
+        // nothing again.
+        if (!_runs || seconds <= 0 || n.Link.Bytes < before.Bytes)
+        {
+            _runs = true;
+            return false;
+        }
+        _text = Say(n, (n.Link.Bytes - before.Bytes) * 8 / seconds, n.Link.Packets - before.Packets, n.Link.Lost - before.Lost);
+        return Lay();
+    }
+
+    /// <summary>The words. The way is half of the time there and back, and then
+    /// the time from the last packet of a picture until the display shows it.
+    /// How long the PC needs to take and to pack a picture is not in
+    /// it.</summary>
+    internal static string Say(in StreamNumbers n, double bits, long packets, long lost)
+    {
+        // The link's clock has ten million ticks a second (LinkWatchNumbers).
+        double way = n.Link.RoundTrip < 0 ? -1 : n.Link.RoundTrip / 10_000.0 / 2 + n.Screen.MedianMicros / 1000.0;
+        double part = packets + lost <= 0 ? 0 : 100.0 * lost / (packets + lost);
+        return string.Create(CultureInfo.InvariantCulture, $"{n.Screen.PicturesPerSecond:0} fps    ")
+            + (way < 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{way:0} ms    "))
+            + string.Create(CultureInfo.InvariantCulture, $"{bits / 1_000_000:0.0} Mbit/s    {part:0.0}% lost");
+    }
+
+    private bool Lay()
+    {
+        double u = _stage.Unit, away = 20 * u;
+        var text = ScreenPainter.Lay(_text, 19 * u, s_ink, _stage.Width);
+        Place = new((int)away, (int)away, (int)Math.Ceiling(text.Width + 28 * u), (int)Math.Ceiling(34 * u));
+        return true;
+    }
+
+    public void Draw(SKCanvas canvas)
+    {
+        var r = Place;
+        double u = _stage.Unit;
+        using var ground = new SKPaint { Color = s_ground, IsAntialias = true };
+        canvas.DrawRoundRect(new SKRect(r.X, r.Y, r.X + r.Width, r.Y + r.Height), (float)(10 * u), (float)(10 * u), ground);
+        ScreenPainter.Line(canvas, ScreenPainter.Lay(_text, 19 * u, s_ink, _stage.Width), r.X + 14 * u, r.Y + r.Height / 2.0);
+    }
+
+    public int Rests(long now) => _runs ? (int)Math.Clamp(_next - now, 0, EveryMs) : int.MaxValue;
+
+    public void Dispose() { }
+}
