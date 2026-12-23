@@ -121,9 +121,15 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
     /// <summary>Has the box use a display, or none, or with null what it takes by
     /// itself (ScreenKept.On). Any thread may call it.</summary>
-    internal void Use(bool? on)
+    /// <param name="taken">Called on the display's thread once <see cref="Uses"/>
+    /// says so.</param>
+    internal void Use(bool? on, Action taken = null)
     {
-        _asked.Enqueue(() => _settings.Keep(_settings.Kept with { On = on }));
+        _asked.Enqueue(() =>
+        {
+            _settings.Keep(_settings.Kept with { On = on });
+            taken?.Invoke();
+        });
         Wake();
     }
 

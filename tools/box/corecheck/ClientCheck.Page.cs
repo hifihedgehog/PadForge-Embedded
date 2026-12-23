@@ -186,5 +186,13 @@ static partial class ClientCheck
         Comes("the last of many turns counts", () => { page.Look(); return !page.UsesDisplay && !box.Client.Uses && box.Client.Shown.On == null; });
         box.Client.Use(null);
         Comes("and with the box's own choice it is on again", () => { page.Look(); return page.UsesDisplay && box.Client.Uses; });
+
+        // Both reach the display before the page looks again.
+        bool taken = false;
+        page.UsesDisplay = false;
+        box.Client.Use(true, () => Volatile.Write(ref taken, true));
+        Comes("the display has taken the user's choice and one from elsewhere", () => Volatile.Read(ref taken));
+        page.Look();
+        Is("the later one counts", page.UsesDisplay && box.Client.Uses);
     }
 }
