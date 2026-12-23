@@ -473,6 +473,7 @@
             else if (m.op === "transfer") saveTransfer(m);
             else if (m.op === "clipboard") putOnClipboard(m);
             else if (m.op === "open") openOnPage(m);
+            else if (m.op === "search" && dialog && dialog.answer) dialog.answer(m);
             else if (m.op === "lines" && dialog && dialog.kind === "review" && dialog.review) dialog.review.lines(m);
         };
         // When a connection's graph fails, the box closes it with 1011, and
@@ -1645,6 +1646,7 @@
         page.root.hidden = false;
         current = r.name;
         currentSlot = r.slot;
+        if (r.slot) padShown = r.slot - 1;
         if (page.show) page.show(page.root, r);
         markNav();
         if (focusNext) {
@@ -1935,49 +1937,12 @@
         return line;
     }
 
-    // Search (Views/SearchPanel.xaml 84-195, Search/SearchService.cs
-    // 565-684): the query, the results under their group labels, and a foot
-    // of key hints. The page's search reaches the results PadForge's search
-    // adds in code (AddDynamic, 622-684) that the page has: the pages, each
-    // controller by its type and instance (SlotName), Add Controller while a
-    // slot is free, and each device row, which opens Devices
-    // (SearchNavigator.cs 72-75), each with no second line. The Test
-    // Controller has one that names Plugins, the page it opens, with Plugins
-    // on or off (LiveCatalog.cs 203-208, SearchNavigator.cs 94-97).
-    // Profiles, macros and the docs' line are not on the page.
-
-    var GROUPS = ["pages", "controllers", "devices", "actions", "plugins"];
-
-    function searchEntries() {
-        var out = [];
-        [["home", W.Home_Title], ["devices", W.Devices_Title], ["profiles", W.Profiles_Title],
-            ["extras", W.Extras_Title], ["settings", W.Settings_Title], ["about", W.About_Title]].forEach(function (p) {
-            out.push({ group: "pages", title: p[1], where: "", open: function () { go("#/" + p[0]); } });
-        });
-        var r = rootOf();
-        var pads = ((r && r.Pads) || []).slice().sort(function (a, b) { return a.PadIndex - b.PadIndex; });
-        pads.forEach(function (pad) {
-            var title = (pad.OutputTypeDisplayName || "") + " #" + (pad.TypeInstanceLabel == null ? "" : pad.TypeInstanceLabel);
-            out.push({ group: "controllers", title: title, where: "", open: function () { go("#/pad/" + (pad.PadIndex + 1), keyLast); } });
-        });
-        if (navItems().length < MAX_PADS)
-            out.push({ group: "actions", title: W.Main_AddController, where: "", open: function () { openAddController($("tb-search")); } });
-        ((r && r.Devices && r.Devices.Devices) || []).forEach(function (row) {
-            if (row.DeviceName) out.push({ group: "devices", title: row.DeviceName, where: "", open: function () { go("#/devices"); } });
-        });
-        if (r && r.Live && r.Live.Engine) out.push({
-            group: "plugins", title: W.Plugins_TestController, where: W.Extras_Plugins_Title, open: function () {
-                Shell.extrasOpenKey = "Plugins";
-                go("#/extras");
-            }
-        });
-        return out;
-    }
-
-    var GROUP_LABEL = {
-        pages: W.Search_Group_Pages, controllers: W.Home_Controllers, devices: W.Devices_Title,
-        actions: W.Search_Group_Actions, plugins: W.Extras_Plugins_Title
-    };
+    // Search (Views/SearchPanel.xaml): the query, the results under their
+    // group labels, and a foot of key hints. The box runs PadForge's own
+    // Search for each page that is open (model/PageRoot.Search.cs). The page
+    // sends the words as they are typed and draws the lines that come back in
+    // the box's order: each group's best five, the documentation last. Each
+    // line says where it opens, and shell/landing.js goes there.
 
     // The words Search had when it last closed, and where its list was
     // scrolled. PadForge keeps one Search for the window's life and shows
@@ -1986,13 +1951,15 @@
     // where it was.
     var searchWords = "", searchScroll = 0;
 
-    // What a screen reader hears for a result: its title, its place and its
-    // value (SearchResult.cs 46-57).
-    function spoken(e) {
-        var name = e.title;
-        if (e.where) name += ", " + e.where;
-        if (e.value) name += ", " + e.value;
-        return name;
+    // Every question to the box has a number, and an answer to an older one
+    // is dropped. The controller page shown last is the one whose settings
+    // the box looks through first, as PadForge's page stays bound to it.
+    var searchSeq = 0, padShown = -1;
+
+    function askSearch(call, words) {
+        var r = rootOf();
+        searchSeq++;
+        if (r && Model && Model.invoke) Model.invoke(r, call, { seq: searchSeq, words: words, pad: padShown });
     }
 
     function openSearch() {
@@ -2059,8 +2026,11 @@
         }
         var sizes = new ResizeObserver(fit);
         sizes.observe(d.ground);
+        var offGraph = null;
         d.closed = function () {
             sizes.disconnect();
+            if (offGraph) offGraph();
+            askSearch("SearchClose", "");
             document.removeEventListener("mousedown", press, true);
             searchScroll = results.scrollTop;
         };
@@ -2078,7 +2048,7 @@
                 r.row.classList.add("selected");
                 r.row.setAttribute("aria-selected", "true");
             }
-            said.textContent = r ? spoken(r.entry) : "";
+            said.textContent = r ? r.line.said : "";
         }
 
         // ListBox.ScrollIntoView: the least scroll that shows the row's
@@ -2106,67 +2076,76 @@
         function open(i) {
             var r = shown[i];
             if (!r) return;
+            var keys = keyLast;
             closeDialog(false);
-            r.entry.open();
+            Shell.land(r.line.go, keys);
         }
 
-        function run() {
-            var q = input.value.trim().toLowerCase();
-            var words = q.split(/\s+/).filter(Boolean);
-            var hits = searchEntries().filter(function (e) {
-                // No query, no result (SearchService.cs 456-459).
-                if (!words.length) return false;
-                var hay = (e.title + " " + e.where).toLowerCase();
-                for (var i = 0; i < words.length; i++) if (hay.indexOf(words[i]) < 0) return false;
-                return true;
-            });
+        // The box's answer to the words in the query. More of it can come a
+        // moment later, once the box has read the other controllers, and the
+        // picked result then stays picked where it is still in the list
+        // (SearchViewModel.Run and SameResult). After new words the first is
+        // picked. The list keeps its scroll.
+        var answered = 0, opens = false;
+
+        function draw(m) {
+            var again = m.seq === answered && shown[picked] ? shown[picked].key : null, at = -1;
+            answered = m.seq;
             results.textContent = "";
             shown = [];
             picked = -1;
-            GROUPS.forEach(function (g) {
-                var inGroup = hits.filter(function (e) { return e.group === g; });
-                if (!inGroup.length) return;
-                // A word the title starts with puts the result first.
-                if (words.length) inGroup.sort(function (a, b) {
-                    return (b.title.toLowerCase().indexOf(q) === 0) - (a.title.toLowerCase().indexOf(q) === 0);
+            var group = null;
+            m.rows.forEach(function (e) {
+                if (e.group !== group) results.appendChild(h("div", "search-group", group = e.group));
+                var row = h("div", "search-row");
+                row.setAttribute("role", "option");
+                row.setAttribute("aria-selected", "false");
+                row.setAttribute("aria-label", e.said);
+                var text = h("div", "sr-text"), title = h("div", "sr-title");
+                title.appendChild(h("bdi", "", e.title));
+                if (e.qualifier) {
+                    title.appendChild(document.createTextNode(" "));
+                    title.appendChild(h("bdi", "sr-qualifier", e.qualifier));
+                }
+                text.appendChild(title);
+                if (e.where) text.appendChild(h("div", "sr-where", e.where));
+                row.appendChild(text);
+                if (e.value) row.appendChild(h("div", "sr-value" + (e.number ? " number" : ""), e.value));
+                var index = shown.length, key = JSON.stringify(e.go);
+                // A row opens on the left button's release over it, and
+                // the pointer picks nothing (SearchPanel.xaml 18,
+                // SearchPanel.xaml.cs 55-58).
+                row.addEventListener("mouseup", function (ev) {
+                    if (ev.button === 0 && !held) open(index);
                 });
-                results.appendChild(h("div", "search-group", GROUP_LABEL[g]));
-                inGroup.slice(0, 60).forEach(function (e) {
-                    var row = h("div", "search-row");
-                    row.setAttribute("role", "option");
-                    row.setAttribute("aria-selected", "false");
-                    row.setAttribute("aria-label", spoken(e));
-                    var text = h("div", "sr-text");
-                    text.appendChild(h("div", "sr-title", e.title));
-                    if (e.where) text.appendChild(h("div", "sr-where", e.where));
-                    row.appendChild(text);
-                    if (e.value) row.appendChild(h("div", "sr-value", e.value));
-                    var index = shown.length;
-                    // A row opens on the left button's release over it, and
-                    // the pointer picks nothing (SearchPanel.xaml 18,
-                    // SearchPanel.xaml.cs 55-58).
-                    row.addEventListener("mouseup", function (ev) {
-                        if (ev.button === 0 && !held) open(index);
-                    });
-                    results.appendChild(row);
-                    shown.push({ entry: e, row: row });
-                });
+                results.appendChild(row);
+                if (key === again) at = index;
+                shown.push({ line: e, row: row, key: key });
             });
-            // The line that says nothing matches, while words typed find
-            // nothing (SearchViewModel.cs 105-108).
-            var nothing = !shown.length && words.length > 0;
-            none.hidden = !nothing;
-            none.textContent = nothing ? format(W.Search_NoResults_Format, input.value.trim()) : "";
+            // The line that says nothing matches, over the documentation's
+            // result (SearchViewModel.cs 105-108).
+            none.hidden = !m.none;
+            none.textContent = m.none;
             results.hidden = !shown.length;
             foot.classList.toggle("bare", !shown.length);
-            // The first result is picked after each query, and the list
-            // keeps its scroll (SearchViewModel.cs 109).
-            select(shown.length ? 0 : -1);
+            select(at >= 0 ? at : shown.length ? 0 : -1);
         }
+
+        // Enter opens the first result of the words that show. Pressed before
+        // the box has answered them, it waits for the answer.
+        d.answer = function (m) {
+            if (m.seq !== searchSeq) return;
+            draw(m);
+            d.placed();
+            if (!opens) return;
+            opens = false;
+            open(picked);
+        };
 
         input.addEventListener("input", function () {
             searchWords = input.value;
-            run();
+            opens = false;
+            askSearch("SearchWords", searchWords);
         });
 
         // Keys anywhere in Search, ahead of the part with the focus
@@ -2181,7 +2160,8 @@
                 move(delta);
             } else if (e.key === "Enter" && document.activeElement !== esc) {
                 e.preventDefault();
-                open(picked);
+                if (answered === searchSeq) open(picked);
+                else opens = true;
             }
         }, true);
 
@@ -2224,9 +2204,18 @@
         });
 
         d.input = input;
-        run();
+        results.hidden = true;
+        foot.classList.add("bare");
+        // The box reads what shows as Search opens, and again when the page
+        // connects anew, since the box then keeps no search for it.
+        var placed = false;
+        d.placed = function () {
+            if (placed) return;
+            placed = true;
+            results.scrollTop = searchScroll;
+        };
+        if (Model && Model.onGraph) offGraph = Model.onGraph(function () { askSearch("SearchOpen", input.value); });
         fit();
-        results.scrollTop = searchScroll;
         input.focus();
         input.select();
     }

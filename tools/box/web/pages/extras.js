@@ -3338,6 +3338,16 @@
         linkNote: linkNote, checkBox: checkBox
     };
 
+    // The page of an extra while it shows, for Search's landing
+    // (shell/landing.js).
+    window.padforge = window.padforge || {};
+    window.padforge.extras = {
+        page: function (key) {
+            var p = mounted && mounted.pages && mounted.pages[key];
+            return p && !p.hidden ? p : null;
+        }
+    };
+
     S.page("extras", {
         build: function (root) { mount(root); },
         show: function () {

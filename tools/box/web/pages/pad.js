@@ -182,6 +182,12 @@
         // 2326-2330), on a box the page follows.
         followsBox: function (pad) { return followsBox(pad); },
         goToTab: function (pad, tab) { if (followsBox(pad)) goToTab(pad, tab); },
+        // What Search's landing takes from the page (shell/landing.js):
+        // OpenSection, the group a tab shows, and TakeSectionFocus (the first
+        // control of the section that shows).
+        goToSection: function (pad, index) { if (followsBox(pad)) goToSection(pad, index); },
+        groupOfTab: function (tab) { return groupOfTab(tab); },
+        focusSection: function () { if (host) focusFirst(host); },
         // The tab the page wrote on the slot that the box has not answered
         // yet, or -1.
         sentTab: function (pad) { var w = pad ? writes.get(pad) : null; return w && w.count > 0 ? w.tab : -1; }
