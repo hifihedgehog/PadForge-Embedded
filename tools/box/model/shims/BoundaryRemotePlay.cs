@@ -6,6 +6,7 @@
 // for WebControllerServer.cs, which names its types. It and RemotePlayTalk.cs
 // name one class of that half, so the class stands here with the members the
 // two call.
+using System;
 using System.Collections.Generic;
 using System.Net;
 
@@ -19,6 +20,9 @@ namespace PadForge.Services.RemotePlay
         private readonly RemotePlaySessions _sessions;
 
         internal RemotePlayHost(RemotePlaySessions sessions) => _sessions = sessions;
+
+        // It opens no port, so none is held by another program.
+        internal event Action<int> PortHeld { add { } remove { } }
 
         internal IReadOnlyList<RemotePlayDisplay> Displays() => [];
 

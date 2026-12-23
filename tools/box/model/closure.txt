@@ -207,6 +207,8 @@ PadForge.App/Services/Plugins/PluginsController.cs
 PadForge.App/Services/Catalog/LiveCatalog.cs
 PadForge.App/Services/Plugins/PluginDeclarations.cs
 PadForge.App/ViewModels/DashboardViewModel.Plugins.cs
+PadForge.App/ViewModels/DashboardViewModel.RemotePlay.cs
+PadForge.App/ViewModels/RemotePlayPage.cs
 PadForge.App/ViewModels/PluginItems.cs
 PadForge.App/ViewModels/PluginSettingItems.cs
 PadForge.App/Common/Reach.cs
@@ -673,6 +675,7 @@ PadForge.App/Common/Input/Peripherals/OpenRgbKeys.cs
 PadForge.App/Common/Input/Peripherals/ScreenPicture.cs
 PadForge.App/Common/Input/Peripherals/PeripheralRouteText.cs
 PadForge.App/Services/DriverStatusLane.cs
+PadForge.App/Services/LinkStreamTimer.cs
 PadForge.App/Services/SensaHapticsService.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/CorsairLights.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/KeyboardLayoutManager.cs
