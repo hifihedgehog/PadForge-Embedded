@@ -50,10 +50,10 @@ static class RoomCheck
         // SDL wants a video driver, and reads the variable from the C library.
         setenv("SDL_VIDEO_DRIVER", "dummy", 0);
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
-        CoreCheck.SettingsOfItsOwn();
+        string settings = CoreCheck.SettingsOfItsOwn();
         BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine, _ => { });
         s_port = new KbmPort();
-        s_core = new BoxModel.BoxCore(() => s_port, AppContext.BaseDirectory);
+        s_core = new BoxModel.BoxCore(() => s_port, Path.GetDirectoryName(settings));
         try
         {
             s_core.Create();

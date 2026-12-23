@@ -214,9 +214,11 @@ namespace BoxModel
             if (!PortDevice.Refused(slot, type, out var refused)) return null;
             string preset = Preset(engine, slot, type);
             // A preset picked since then that failed before it asked for a port,
-            // as one that the catalog does not have.
+            // as one that the catalog does not have. An Xbox pad's Bluetooth
+            // preset asks under the wired model's name (HMContext.CableModel).
             if (InputManager.GetDefaultProfileId(type) != null
-                && (HMaestroProfileCatalog.GetProfileById(preset) is not { } profile || refused != null && refused.ProfileId != profile.Id)) return null;
+                && (HMaestroProfileCatalog.GetProfileById(preset) is not { } profile
+                    || refused != null && refused.ProfileId != profile.Id && refused.ProfileId != Form(preset)?.ProfileId)) return null;
             var devices = Asks(engine, slot, type, preset, refused);
             return devices.Length == 0 ? null : new Seat(slot, type, preset, devices);
         }
