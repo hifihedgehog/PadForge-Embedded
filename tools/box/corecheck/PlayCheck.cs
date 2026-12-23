@@ -1,5 +1,6 @@
 // CoreCheck --play: a browser's talk with a linked PC through the box
-// (model/PlayTalk.cs), and which PC a page gets (model/BoxPlay.cs).
+// (model/PlayTalk.cs), and which PC a page gets (model/BoxPlay.cs). The page's
+// files are in PlayCheck.Files.cs.
 //
 // Two ends of Remote Link run in this program and meet on the loopback
 // address: the box and the PC that is watched. A pair of sockets stands in for
@@ -17,7 +18,7 @@ using BoxModel;
 using PadForge.Engine.RemoteLink;
 using PadForge.Engine.RemotePlay.Link;
 
-static class PlayCheck
+static partial class PlayCheck
 {
     /// <summary>What a side hears within this time counts as heard. Nothing
     /// here waits for a network.</summary>
@@ -162,6 +163,7 @@ static class PlayCheck
             await HowItEnds();
             Choices();
             await silent;
+            await WhatThePageLoads();
             // The other way round.
             var asks = new Pc(s_pc.OpenTalk(box.FingerprintHex));
             asks.Talk.Say("""{"type":"ask","name":"PC"}""");

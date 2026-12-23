@@ -79,8 +79,8 @@
 // when the SDL library is named (ScreenLinkCheck.cs).
 // --touch checks a touch panel on that display and what it is used for, and
 // draws PadForge's touch pads into a folder that is named (TouchCheck.cs).
-// --play checks a browser's talk with a linked PC through the box
-// (PlayCheck.cs).
+// --play checks a browser's talk with a linked PC through the box, and the files
+// of the page (PlayCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
 // --wifi checks when a box restarts for its Wi-Fi chip (WifiCheck.cs), and what
 // a new box needs on its own display (SetUpCheck.cs).
