@@ -87,6 +87,9 @@ L=/usr/lib/padforge-embedded
 S=/usr/share/padforge-embedded
 H=/var/lib/padforge-embedded
 say() { echo "install.sh: $*"; }
+# Two at once, one from the page and one by hand, would take each other's files.
+exec 9> /run/padforge-embedded-install.lock
+flock -n 9 || { say "waiting for another installation to end"; flock 9; }
 # Puts a file in place whole. It is written under another name first, so a cut
 # or a full card leaves the file that was there. The name begins with a dot,
 # since NetworkManager's dnsmasq reads every other name in its folder.
