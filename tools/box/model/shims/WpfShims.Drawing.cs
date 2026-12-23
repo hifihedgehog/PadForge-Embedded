@@ -417,8 +417,10 @@ namespace System.Windows.Media.Imaging
     /// it. Its frames take their sizes from the file's header and decode
     /// when their pixels are first read, or here with OnLoad, so that a
     /// damaged file fails for the caller who loads it and not for whoever
-    /// draws it. A GIF's frames may be many and decode later. Bytes no decoder
-    /// on the box takes give no frame, as BoundedBitmap.FromBytes reads a file
+    /// draws it. Of a GIF's frames, which may be many, only the largest does
+    /// so, the one PadForge takes for a still picture
+    /// (CrosshairPictures.Load). Bytes no decoder on the box takes give no
+    /// frame, as BoundedBitmap.FromBytes reads a file
     /// with none, where WPF throws NotSupportedException, which every PadForge
     /// caller on the box catches. Only a GIF's decoder has metadata.</summary>
     [BoxModel.WpfShim]
@@ -438,13 +440,12 @@ namespace System.Windows.Media.Imaging
             ArgumentNullException.ThrowIfNull(bitmapStream);
             var picture = BoxModel.BoxPictures.Read(ReadAll(bitmapStream));
             if (picture == null) return new BitmapDecoder();
-            if (picture.Kind == BoxModel.BoxPictures.Kind.Gif) return new GifBitmapDecoder(picture);
-            var decoder = new BitmapDecoder(picture);
+            var decoder = picture.Kind == BoxModel.BoxPictures.Kind.Gif ? new GifBitmapDecoder(picture) : new BitmapDecoder(picture);
             if (cacheOption != BitmapCacheOption.OnLoad || decoder.Frames.Count == 0) return decoder;
-            var first = decoder.Frames[0];
-            if ((long)first.PixelWidth * first.PixelHeight > BoxModel.BoxPictures.PixelBudget)
+            // A GIF's frame decodes on a canvas of the file's size.
+            if ((long)picture.Width * picture.Height > BoxModel.BoxPictures.PixelBudget)
                 throw new NotSupportedException("The picture is larger than the box decodes.");
-            _ = first.PixelsNow;
+            _ = decoder.Frames.MaxBy(f => (long)f.PixelWidth * f.PixelHeight).PixelsNow;
             return decoder;
         }
 

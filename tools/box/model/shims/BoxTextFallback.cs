@@ -44,7 +44,8 @@
 //
 // Line breaks. A line may break where Unicode's pair table allows it, each
 // character's class from ICU, with the letters of Thai, Lao, Khmer and
-// Myanmar breaking at spaces alone, as WPF breaks them. Over the 65,319
+// Myanmar breaking at spaces alone, as WPF breaks them, unless the text asks
+// for ICU's dictionaries (FindWords). Over the 65,319
 // pairs of neighbors in PadForge's Japanese, Chinese and Korean strings this
 // gives the answer WPF gives for each one.
 //
@@ -101,25 +102,32 @@ namespace BoxModel
         /// <summary>Every font file named above, for the same check.</summary>
         internal static IEnumerable<string> FontFiles => new SortedSet<string>(ScriptFonts.Values.Concat(Signs).Append(Japanese));
 
-        static readonly Dictionary<string, Face> Fallbacks = new();
+        static readonly Dictionary<(string File, bool Light), Face> Fallbacks = new();
         static bool _toldFonts, _toldShaping;
 
         /// <summary>A fallback font, loaded at its first use, or null when
         /// its package is not installed, which is logged once.</summary>
-        internal static Face Fallback(string file)
+        /// <param name="light">For a regular text: the font's regular file, or a
+        /// font of one weight as it is.</param>
+        internal static Face Fallback(string file, bool light = false)
         {
             lock (Fallbacks)
             {
-                if (Fallbacks.TryGetValue(file, out Face face)) return face;
+                if (Fallbacks.TryGetValue((file, light), out Face face)) return face;
                 string path = Path.Combine(DebianFonts, file);
-                face = LoadFile(path);
-                if (face != null && !file.Contains("-Bold")) face.Thicken = true;
+                if (light) face = LoadFile(path.Replace("-Bold", "-Regular"));
+                if (face != null) face.Light = true;
+                else
+                {
+                    face = LoadFile(path);
+                    if (face != null && !light && !file.Contains("-Bold")) face.Thicken = true;
+                }
                 if (face == null && !_toldFonts)
                 {
                     _toldFonts = true;
                     Console.Error.WriteLine("text: " + path + " did not load, so the characters of its script draw as missing glyphs");
                 }
-                return Fallbacks[file] = face;
+                return Fallbacks[(file, light)] = face;
             }
         }
 
@@ -161,6 +169,9 @@ namespace BoxModel
             static readonly delegate* unmanaged<nint, char*, int, byte, byte*, int*, void> SetPara;
             static readonly delegate* unmanaged<nint, int*, byte*> GetLevels;
             static readonly delegate* unmanaged<int, int, int> Property;
+            static readonly delegate* unmanaged<int, byte*, char*, int, int*, nint> OpenBreaks;
+            static readonly delegate* unmanaged<nint, int> NextBreak;
+            static readonly delegate* unmanaged<nint, void> CloseBreaks;
 
             internal static readonly bool Ready;
 
@@ -186,6 +197,37 @@ namespace BoxModel
                 GetLevels = (delegate* unmanaged<nint, int*, byte*>)levels;
                 Property = (delegate* unmanaged<int, int, int>)property;
                 Ready = true;
+                if (!NativeLibrary.TryGetExport(library, "ubrk_open" + suffix, out nint breaks)
+                    || !NativeLibrary.TryGetExport(library, "ubrk_next" + suffix, out nint next)
+                    || !NativeLibrary.TryGetExport(library, "ubrk_close" + suffix, out nint closeBreaks)) return;
+                NextBreak = (delegate* unmanaged<nint, int>)next;
+                CloseBreaks = (delegate* unmanaged<nint, void>)closeBreaks;
+                OpenBreaks = (delegate* unmanaged<int, byte*, char*, int, int*, nint>)breaks;
+            }
+
+            const int BreakLines = 2, SouthEastAsian = 24;
+
+            /// <summary>A letter of a script that is written without spaces
+            /// between words (the class SA).</summary>
+            internal static bool HasNoSpaces(int codePoint) => Ready && Property(codePoint, LineBreak) == SouthEastAsian;
+
+            /// <summary>Where a line may begin, by ICU's dictionaries, as
+            /// places in the text. Empty when it cannot tell.</summary>
+            internal static HashSet<int> LineStarts(string text, string language)
+            {
+                var starts = new HashSet<int>();
+                if (OpenBreaks == null) return starts;
+                byte[] name = Encoding.ASCII.GetBytes(language + "\0");
+                fixed (char* p = text)
+                fixed (byte* locale = name)
+                {
+                    int error = 0;
+                    nint breaks = OpenBreaks(BreakLines, locale, p, text.Length, &error);
+                    if (error > 0 || breaks == 0) return starts;
+                    for (int at = NextBreak(breaks); at >= 0; at = NextBreak(breaks)) starts.Add(at);
+                    CloseBreaks(breaks);
+                }
+                return starts;
             }
 
             const int LineBreak = 0x1008, BracketType = 0x1015;
@@ -195,8 +237,9 @@ namespace BoxModel
             internal static int BreakClass(int codePoint) => Property(codePoint, LineBreak);
 
             /// <summary>Each character's bidirectional level in a paragraph
-            /// that runs left to right, or null when ICU refuses.</summary>
-            internal static byte[] Levels(string text)
+            /// that runs left to right, or the other way, or null when ICU
+            /// refuses.</summary>
+            internal static byte[] Levels(string text, bool rightToLeft = false)
             {
                 char[] plain = text.ToCharArray();
                 for (int i = 0; i < plain.Length; i++) if (Property(plain[i], BracketType) != 0) plain[i] = '!';
@@ -208,7 +251,7 @@ namespace BoxModel
                     var levels = new byte[plain.Length];
                     fixed (char* p = plain)
                     {
-                        SetPara(bidi, p, plain.Length, 0, null, &error);
+                        SetPara(bidi, p, plain.Length, (byte)(rightToLeft ? 1 : 0), null, &error);
                         if (error > 0) return null;
                         byte* l = GetLevels(bidi, &error);
                         if (error > 0 || l == null) return null;
@@ -265,6 +308,19 @@ namespace BoxModel
                 In => after != In,
                 _ => true,
             };
+        }
+
+        /// <summary>Lets a line break between two words of a script without
+        /// spaces.</summary>
+        static void BreakBetweenWords(string text, Cell[] p, CultureInfo culture)
+        {
+            HashSet<int> starts = null;
+            for (int i = 0; i + 1 < p.Length; i++)
+            {
+                if (p[i].BreakAfter || p[i + 1].Space || !Icu.HasNoSpaces(p[i].CodePoint) || !Icu.HasNoSpaces(p[i + 1].CodePoint)) continue;
+                starts ??= Icu.LineStarts(text, culture.TwoLetterISOLanguageName);
+                p[i].BreakAfter = starts.Contains(p[i + 1].At);
+            }
         }
 
         // ---- Digits ----
@@ -409,23 +465,30 @@ namespace BoxModel
             return false;
         }
 
+        static bool HasRightToLeft(string text)
+        {
+            foreach (var rune in (text ?? "").EnumerateRunes())
+                if (IsRightToLeft(rune.Value) && Rune.IsLetter(rune)) return true;
+            return false;
+        }
+
         static volatile bool _shaping = true;
 
         /// <summary>A paragraph's cells with their widths in ems, or null
         /// when HarfBuzz's library does not load. The last few are kept,
         /// since PadForge lays a text out at each size until one fits
         /// (KeyboardScreenRenderer.cs 69-80).</summary>
-        static Cell[] ShapedCells(string source, string text, List<Face> faces, CultureInfo culture)
+        static Cell[] ShapedCells(string source, string text, List<Face> faces, CultureInfo culture, bool rightToLeft)
         {
             if (!_shaping) return null;
             lock (Kept)
             {
                 foreach (var k in Kept)
-                    if (k.Source == source && k.Text == text && k.Culture == culture.Name && k.First == faces[0] && k.Count == faces.Count)
+                    if (k.Source == source && k.Text == text && k.Culture == culture.Name && k.First == faces[0] && k.Count == faces.Count && k.RightToLeft == rightToLeft)
                         return k.Cells;
             }
             Cell[] cells;
-            try { cells = Shape(source, text, faces, culture); }
+            try { cells = Shape(source, text, faces, culture, rightToLeft); }
             catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException or BadImageFormatException or EntryPointNotFoundException)
             {
                 _shaping = false;
@@ -439,7 +502,7 @@ namespace BoxModel
             lock (Kept)
             {
                 if (Kept.Count >= 32) Kept.RemoveAt(0);
-                Kept.Add(new KeptCells { Source = source, Text = text, Culture = culture.Name, First = faces[0], Count = faces.Count, Cells = cells });
+                Kept.Add(new KeptCells { Source = source, Text = text, Culture = culture.Name, First = faces[0], Count = faces.Count, RightToLeft = rightToLeft, Cells = cells });
             }
             return cells;
         }
@@ -449,6 +512,7 @@ namespace BoxModel
             internal string Source, Text, Culture;
             internal Face First;
             internal int Count;
+            internal bool RightToLeft;
             internal Cell[] Cells;
         }
 
@@ -458,7 +522,7 @@ namespace BoxModel
 
         static string TagName(uint tag) => new(new[] { (char)(tag >> 24), (char)(tag >> 16 & 255), (char)(tag >> 8 & 255), (char)(tag & 255) });
 
-        static Cell[] Shape(string source, string text, List<Face> faces, CultureInfo culture)
+        static Cell[] Shape(string source, string text, List<Face> faces, CultureInfo culture, bool rightToLeft)
         {
             var cells = new List<Cell>();
             bool turned = false;
@@ -488,7 +552,7 @@ namespace BoxModel
             // or at the start to the one after it.
             string script = null;
             foreach (var cell in p) if (cell.Script is not ("Zyyy" or "Zinh" or "Zzzz")) { script = cell.Script; break; }
-            byte[] levels = turned && Icu.Ready ? Icu.Levels(source) : null;
+            byte[] levels = turned && Icu.Ready ? Icu.Levels(source, rightToLeft) : null;
             for (int i = 0; i < p.Length; i++)
             {
                 bool own = p[i].Script is not ("Zyyy" or "Zinh" or "Zzzz");
@@ -534,12 +598,12 @@ namespace BoxModel
             bool family = !own || script == "Latn";
             if (family) foreach (var f in faces) if (f.HasAll(part)) return f;
             foreach (string file in FilesFor(cell.CodePoint, script, culture))
-                if (Fallback(file) is Face f && f.HasAll(part)) return f;
+                if (Fallback(file, faces[0].Light) is Face f && f.HasAll(part)) return f;
             if (!family) foreach (var f in faces) if (f.HasAll(part)) return f;
             // No face has the whole cluster: the first with its base.
             foreach (var f in faces) if (f.Has(cell.CodePoint)) return f;
             foreach (string file in FilesFor(cell.CodePoint, script, culture))
-                if (Fallback(file) is Face f && f.Has(cell.CodePoint)) return f;
+                if (Fallback(file, faces[0].Light) is Face f && f.Has(cell.CodePoint)) return f;
             return faces[0];
         }
 
@@ -598,7 +662,8 @@ namespace BoxModel
             for (int s = start; s < end;)
             {
                 int e = SegmentEnd(p, s, s < last ? last : end);
-                parts.Add((s, e, p[s].Level));
+                // A space at the line's end stands where the paragraph ends.
+                parts.Add((s, e, r.RightToLeft && s >= last ? 1 : p[s].Level));
                 s = e;
             }
             int high = 0;
@@ -655,6 +720,16 @@ namespace BoxModel
                     }
                     else
                         foreach (var g in run.Glyphs) if (g.Id == 0) into.Add(g.CodePoint);
+        }
+
+        /// <summary>Whether the family's own face has every Latin, Greek and
+        /// Cyrillic letter of a text.</summary>
+        internal static bool HasLetters(string text, System.Windows.Media.FontFamily family)
+        {
+            var faces = FacesOf(family, System.Windows.FontWeights.Normal);
+            foreach (var rune in text.EnumerateRunes())
+                if (rune.Value is >= 0xC0 and < 0x530 or >= 0x1E00 and < 0x2000 && Rune.IsLetter(rune) && !faces.Exists(f => f.Has(rune.Value))) return false;
+            return true;
         }
 
         /// <summary>The font files a layout's runs come from, in the order

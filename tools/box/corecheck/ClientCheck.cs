@@ -624,6 +624,17 @@ static partial class ClientCheck
         Comes("and goes, and the page is as it was", () => box.Screen.Has(box.Client.Page));
         box.Pads.Press(PadKey.Back);
         Comes("Back leads to the first page", () => box.Shows, "PadForge / Play a paired PC on this display. (Desk Connected, >A Shelf)");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Accept);
+        box.More.Keys = new ScreenKeys("", false, 9, () => { });
+        Until(() => box.Pads.Typing != null);
+        box.Screen.Plug(null);
+        Comes("the display is unplugged under its keyboard, and nothing is typed any more", () => box.Pads.Typing == null && !box.Pads.Held);
+        box.More.Keys = null;
+        box.Screen.Plug(s_tv);
+        Until(() => box.Client.Page?.Id == "start");
+        box.Pads.Look(PadGlance.Both);
+        Comes("it comes back with the first page", () => box.Pads.Held && box.Client.Page?.Id == "start");
         box.More.Stands = false;
         Comes("and without its row", () => box.Shows, FirstPage);
         Thread.Sleep(600);

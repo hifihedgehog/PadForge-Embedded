@@ -638,6 +638,10 @@
    beside the name. */
 @media (max-width: 640.98px) {
     .rumble-section .route-device-line, .rumble-section .bass-status, .rumble-section .bass-hint { margin-inline-start: 0; }
+    /* Test Rumble under the motors, whose names may take two lines. */
+    .rumble-section .motor-well { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+    .rumble-section .motor-well > .ui-button { justify-self: start; margin-inline-start: 0; }
+    .rumble-section .motor-lines { grid-template-rows: auto minmax(28px, auto) minmax(28px, auto); }
     .rumble-section .ui-combo.route-picker { min-width: 0; }
     .rumble-section .picker-grid { flex: 1 1 auto; min-width: 0; }
     .rumble-section .constant-force-line { flex-wrap: wrap; margin-inline-start: 0; }

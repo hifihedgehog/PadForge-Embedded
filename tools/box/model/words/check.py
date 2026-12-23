@@ -10,6 +10,10 @@ PadForge has a file for:
 - no other key is there,
 - the placeholders are the English ones, as often,
 - a text names Windows only where the English does, and is not empty,
+- a number of the English is in the text, in the language's own digits or not,
+- a text whose English names Remote Play keeps that name while PadForge's own
+  title of the page is English in the language, and has another name once
+  PadForge translates the title,
 - the file is written as json.dumps(d, indent=2, ensure_ascii=True) and a
   line end, in the table's order.
 Prints one line per fault and exits 1 if there is any.
@@ -22,6 +26,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+PLAY, PLAY_TITLE = "Remote Play", "Extras_RemotePlay_Title"
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 
@@ -49,6 +54,11 @@ def strings(path):
 
 def holes(text):
     return collections.Counter(re.findall(r"\{\d+(?::[^}]*)?\}", text))
+
+
+def numbers(text):
+    """The numbers outside of placeholders. int() reads any script's digits."""
+    return {int(n) for n in re.findall(r"\d+", re.sub(r"\{\d+[^}]*\}", "", text))}
 
 
 def main():
@@ -87,6 +97,10 @@ def main():
                 fault(tag, key, "has the placeholders %s, not %s" % (sorted(holes(value).elements()), sorted(holes(box[key]).elements())))
             elif "Windows" in value and "Windows" not in box[key]:
                 fault(tag, key, "names Windows")
+            elif numbers(box[key]) - numbers(value):
+                fault(tag, key, "lacks the number %s" % sorted(numbers(box[key]) - numbers(value)))
+            elif PLAY in box[key] and (PLAY in value) != (own.get(PLAY_TITLE, PLAY) == PLAY):
+                fault(tag, key, "does not name Remote Play as PadForge does")
         order = {k: words[k] for k in box if k in words}
         if raw != (json.dumps(order, indent=2, ensure_ascii=True) + "\n").encode() and not set(words) - set(box):
             fault(tag, "-", "is not in the table's order or form")

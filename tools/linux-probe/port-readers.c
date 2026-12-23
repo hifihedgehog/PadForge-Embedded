@@ -4,7 +4,13 @@
    remotes are listeners on 127.0.0.1. The devices answer as the fork's
    protocol sources ask, and also send cut, changed and random bytes, stop
    listening, hang up and come back, while hints change and SDL quits. The
-   readers' clock and waits run ten times as fast.
+   I-Force wheel's force feedback (sdlble/haptic/hidapi) gets PadForge's calls
+   and some wrong ones meanwhile. The readers' clock and waits run ten times
+   as fast.
+
+   Before that, wheels() puts two wheels on two ports that make no mistakes
+   and take 38400 bits a second. Each must hear its own forces alone, and each
+   must be told to let go when its port is taken away or the program ends.
 
    readers-check.sh builds and runs it. Its arguments are a seed, how many
    seconds it runs, and over how many starts of SDL. */
@@ -33,7 +39,7 @@
 #define FASTER 10
 #define LINES 10
 #define REMOTES 4
-#define JOYSTICK_AND_GAMEPAD 0x00002200u
+#define JOYSTICK_GAMEPAD_AND_HAPTIC 0x00003200u
 
 bool SDL_Init(uint32_t flags);
 void SDL_Quit(void);
@@ -55,6 +61,34 @@ int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent);
 bool SDL_SetHint(const char *name, const char *value);
 void SDL_CleanupTLS(void); /* a thread SDL did not make frees its error text with this */
 
+/* SDL_haptic.h 566-861 at a322fcfced: the fields that constant, periodic and
+   condition effects share, the 16-bit ones each has after them, and at least
+   the size of the whole union, 72 bytes */
+typedef struct SDL_Haptic SDL_Haptic;
+typedef union SDL_HapticEffect
+{
+    uint16_t type;
+    struct
+    {
+        uint16_t type;
+        struct { uint8_t type; int32_t dir[3]; } direction;
+        uint32_t length;
+        uint16_t delay, button, interval, values[18];
+    } fields;
+    uint8_t room[80];
+} SDL_HapticEffect;
+#define FEATURES 0x301BFu /* what the I-Force driver lists */
+SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick);
+void SDL_CloseHaptic(SDL_Haptic *haptic);
+uint32_t SDL_GetHapticFeatures(SDL_Haptic *haptic);
+int SDL_GetNumHapticAxes(SDL_Haptic *haptic);
+int SDL_CreateHapticEffect(SDL_Haptic *haptic, const SDL_HapticEffect *effect);
+bool SDL_UpdateHapticEffect(SDL_Haptic *haptic, int effect, const SDL_HapticEffect *data);
+bool SDL_RunHapticEffect(SDL_Haptic *haptic, int effect, uint32_t iterations);
+bool SDL_StopHapticEffect(SDL_Haptic *haptic, int effect);
+void SDL_DestroyHapticEffect(SDL_Haptic *haptic, int effect);
+bool SDL_SetHapticGain(SDL_Haptic *haptic, int gain);
+
 /* ---- chance ---- */
 
 static unsigned seed;
@@ -71,7 +105,10 @@ static unsigned rnd(unsigned n)
     return n ? state % n : 0;
 }
 
+static int calm; /* nothing goes wrong by chance */
+
 static bool chance(unsigned per_mille) { return rnd(1000) < per_mille; }
+static bool mishap(unsigned per_mille) { return !__atomic_load_n(&calm, __ATOMIC_ACQUIRE) && chance(per_mille); }
 
 static void fail(const char *what)
 {
@@ -81,7 +118,8 @@ static void fail(const char *what)
 
 static void real_sleep(unsigned us) { usleep(us); }
 
-static struct { long opened, refused, bytes_in, bytes_out, polls, joysticks, rumbles, effects, balls, power, taken, came; } did;
+static struct { long opened, refused, bytes_in, bytes_out, polls, joysticks, rumbles, effects, balls, power, taken, came;
+                long haptics, created, updated, ran, blocks, cores, plays, gains, cut; } did;
 #define COUNT_UP(x, n) __atomic_add_fetch(&did.x, (n), __ATOMIC_RELAXED)
 
 /* ---- the made-up ports ---- */
@@ -100,6 +138,11 @@ static struct line
     int reader;    /* the end the reader has open, -1 for none */
     bool raised;   /* RTS went up */
     bool full;     /* the port takes no more bytes */
+    bool pull;     /* wheels() pulls the device out */
+    bool forces;   /* the wheel's force feedback is on */
+    int began;     /* the plays it heard since it was asked last */
+    int force;     /* the level of the last constant force it heard */
+    uint64_t sent_at; /* when the port's last byte has left, on the readers' clock */
 } lines[LINES] = {
     { 3, "ACPI\\PNP0501\\1", 0, 0 },
     { 4, "ACPI\\PNP0501\\2", 0, 0 },
@@ -177,7 +220,7 @@ void *CreateFileW(const uint16_t *name, uint32_t access, uint32_t share, void *s
         pthread_mutex_lock(&l->lock);
         if (l->com == com && l->device >= 0) {
             char slave[64];
-            if (l->reader >= 0 || chance(100)) {
+            if (l->reader >= 0 || mishap(100)) {
                 errno = EBUSY;
             } else if (ptsname_r(l->device, slave, sizeof slave) == 0) {
                 fd = open(slave, O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
@@ -209,7 +252,7 @@ static int32_t answer_call(struct line *l)
 {
     pthread_mutex_unlock(&l->lock);
     errno = EIO;
-    return !chance(5);
+    return !mishap(5);
 }
 
 int32_t GetCommState(void *port, void *dcb);
@@ -251,7 +294,8 @@ void *__wrap_dlopen(const char *path, int flags);
 void *__wrap_dlopen(const char *path, int flags)
 {
     size_t n = path ? strlen(path) : 0;
-    return __real_dlopen(n >= 13 && !strcmp(path + n - 13, "libwinshim.so") ? NULL : path, flags);
+    bool here = n >= 13 && (!strcmp(path + n - 13, "libwinshim.so") || !strcmp(path + n - 12, "libsdlble.so"));
+    return __real_dlopen(here ? NULL : path, flags);
 }
 
 int __real_clock_gettime(clockid_t clock, struct timespec *t);
@@ -294,7 +338,7 @@ int __wrap_poll(struct pollfd *fds, nfds_t count, int timeout)
     int error = errno;
     for (nfds_t i = 0; i < count; i++)
         fds[i].revents = mine[i].revents;
-    if (chance(5)) {
+    if (mishap(5)) {
         errno = EINTR;
         for (nfds_t i = 0; i < count; i++)
             fds[i].revents = 0;
@@ -317,16 +361,40 @@ ssize_t __wrap_write(int fd, const void *data, size_t n)
         errno = EAGAIN;
         return -1;
     }
-    if (chance(20)) {
+    if (mishap(20)) {
         errno = EINTR;
         return -1;
     }
-    if (n > 1 && chance(60))
+    if (n > 1 && mishap(60))
         n = 1 + rnd((unsigned)n);
     ssize_t sent = __real_write(fd, data, n);
-    if (sent > 0)
+    if (sent > 0) {
         COUNT_UP(bytes_out, sent);
+        struct timespec t;
+        __wrap_clock_gettime(CLOCK_MONOTONIC, &t);
+        uint64_t now = (uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec;
+        if (__atomic_load_n(&l->sent_at, __ATOMIC_RELAXED) > now)
+            now = __atomic_load_n(&l->sent_at, __ATOMIC_RELAXED);
+        __atomic_store_n(&l->sent_at, now + (uint64_t)sent * 10000000000ULL / 38400, __ATOMIC_RELAXED);
+    }
     return sent;
+}
+
+/* A pseudo terminal's bytes leave at once. A calm port's leave at its rate. */
+int __real_ioctl(int fd, unsigned long request, void *value);
+int __wrap_ioctl(int fd, unsigned long request, void *value);
+int __wrap_ioctl(int fd, unsigned long request, void *value)
+{
+    int result = __real_ioctl(fd, request, value);
+    struct line *l = request == TIOCOUTQ && __atomic_load_n(&calm, __ATOMIC_ACQUIRE) ? line_of(fd) : NULL;
+    if (l) {
+        pthread_mutex_unlock(&l->lock);
+        struct timespec t;
+        __wrap_clock_gettime(CLOCK_MONOTONIC, &t);
+        if ((uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec < __atomic_load_n(&l->sent_at, __ATOMIC_RELAXED))
+            ((int *)value)[0] = 1;
+    }
+    return result;
 }
 
 /* ---- what the devices send ---- */
@@ -345,7 +413,7 @@ static size_t frame_of(uint8_t *out, size_t size, bool envelope, uint8_t set, ui
 /* Now and then a message is cut, changed or doubled. */
 static size_t spoil(uint8_t *b, size_t n, size_t size)
 {
-    if (!n || !chance(60))
+    if (!n || !mishap(60))
         return n;
     switch (rnd(4)) {
     case 0:
@@ -453,27 +521,76 @@ static size_t say(int speaks, const uint8_t *heard, size_t n, bool raised, uint8
     return m;
 }
 
+/* The commands an I-Force device hears, each a 2B, the command, the length of
+   its data, the data and the XOR of all of that. The fork's own parser reads
+   what a device sends and drops most commands. */
+struct ear
+{
+    uint8_t frame[32];
+    size_t n;
+};
+
+static void hear(struct line *l, struct ear *ear, const uint8_t *heard, size_t n)
+{
+    uint8_t *f = ear->frame, command[32];
+    for (size_t i = 0; i < n; i++) {
+        f[ear->n++] = heard[i];
+        if (f[0] != 0x2B || (ear->n > 2 && f[2] > SDL_IFORCE_MAX_LENGTH))
+            ear->n = 0;
+        if (ear->n < 4 || ear->n < f[2] + 4u)
+            continue;
+        uint8_t check = 0;
+        for (size_t k = 0; k < ear->n; k++)
+            check ^= f[k];
+        command[0] = f[1];
+        memcpy(command + 1, f + 3, f[2]);
+        ear->n = 0;
+        if (f[1] == SDL_IFORCE_CMD_QUERY)
+            continue;
+        pthread_mutex_lock(&l->lock);
+        if (f[1] == SDL_IFORCE_CMD_STATE)
+            l->forces = f[3] == SDL_IFORCE_STATE_ENABLE;
+        else if (f[1] == SDL_IFORCE_CMD_PLAY)
+            l->began += f[4] != 0;
+        else if (f[1] == SDL_IFORCE_CMD_MAGNITUDE)
+            l->force = (int8_t)f[5];
+        pthread_mutex_unlock(&l->lock);
+        if (check || !SDL_IForce_IsCommand(command, f[2] + 1u))
+            COUNT_UP(cut, 1);
+        else if (f[1] == SDL_IFORCE_CMD_EFFECT)
+            COUNT_UP(cores, 1);
+        else if (f[1] <= SDL_IFORCE_CMD_CONDITION)
+            COUNT_UP(blocks, 1);
+        else if (f[1] == SDL_IFORCE_CMD_PLAY)
+            COUNT_UP(plays, 1);
+        else if (f[1] == SDL_IFORCE_CMD_GAIN)
+            COUNT_UP(gains, 1);
+    }
+}
+
 static int going; /* the devices' threads run */
 
 static void *run_line(void *data)
 {
     struct line *l = data;
     double out_until = 0, in_until = 0, full_until = 0, next = 0;
+    struct ear ear = { .n = 0 };
     while (__atomic_load_n(&going, __ATOMIC_ACQUIRE)) {
         double now = seconds();
         pthread_mutex_lock(&l->lock);
         int device = l->device, speaks = l->speaks;
         bool raised = l->raised;
         l->raised = false;
+        bool pull = l->pull;
         if (l->full && now > full_until)
             l->full = false;
-        else if (l->reader >= 0 && chance(3)) {
+        else if (l->reader >= 0 && mishap(3)) {
             l->full = true;
             full_until = now + rnd(300) / 1000.0;
         }
         pthread_mutex_unlock(&l->lock);
         if (device < 0) {
-            if (now >= out_until) {
+            if (pull ? 0 : now >= out_until) {
                 int m = posix_openpt(O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
                 struct termios t;
                 if (m < 0 || grantpt(m) || unlockpt(m) || tcgetattr(m, &t))
@@ -490,13 +607,14 @@ static void *run_line(void *data)
             real_sleep(1000);
             continue;
         }
-        if (now >= in_until) { /* pulled out, whatever is under way */
+        if (__atomic_load_n(&calm, __ATOMIC_ACQUIRE) ? pull : now >= in_until) { /* pulled out, whatever is under way */
             pthread_mutex_lock(&l->lock);
             close(l->device);
             l->device = -1;
             pthread_mutex_unlock(&l->lock);
             node(l, false);
             out_until = now + rnd(100) / 1000.0;
+            ear.n = 0;
             continue;
         }
         uint8_t heard[1024], b[1024];
@@ -506,10 +624,12 @@ static void *run_line(void *data)
             real_sleep(1000); /* no reader has it open */
         ssize_t n = read(device, heard, sizeof heard);
         size_t m = 0;
+        if (n > 0 && speaks == IFORCE)
+            hear(l, &ear, heard, (size_t)n);
         if (n > 0 || raised)
             m = say(speaks, heard, n > 0 ? (size_t)n : 0, raised, b, sizeof b / 2);
         else if (now >= next && !(p.revents & POLLHUP)) {
-            m = say(chance(30) ? NOISE : speaks, heard, 0, false, b, sizeof b / 2);
+            m = say(mishap(30) ? NOISE : speaks, heard, 0, false, b, sizeof b / 2);
             next = now + rnd(6) / 1000.0;
         }
         m = spoil(b, m, sizeof b);
@@ -698,6 +818,9 @@ static void *run_hints(void *data)
     return NULL;
 }
 
+/* The haptic device opened last, closed or not */
+static SDL_Haptic *latest;
+
 /* PadForge asks for lists and paths on other threads than the one that updates. */
 static void *run_lists(void *data)
 {
@@ -715,16 +838,99 @@ static void *run_lists(void *data)
         SDL_free(all);
         if (chance(100))
             SDL_UpdateJoysticks();
+        SDL_Haptic *haptic = __atomic_load_n(&latest, __ATOMIC_ACQUIRE);
+        if (haptic && chance(300)) {
+            uint32_t features = SDL_GetHapticFeatures(haptic);
+            if (features && features != FEATURES)
+                fail("another device's features");
+            SDL_SetHapticGain(haptic, (int)rnd(101));
+        }
         real_sleep(3000);
     }
     SDL_CleanupTLS();
     return NULL;
 }
 
+struct forces
+{
+    SDL_Haptic *haptic;
+    int id[12]; /* its effects, -1 for none */
+    uint16_t type[12];
+};
+
+static void stop_feeling(struct forces *f)
+{
+    if (f->haptic)
+        SDL_CloseHaptic(f->haptic);
+    f->haptic = NULL;
+}
+
+/* The haptic calls PadForge makes of a wheel, and wrong ones: an effect the
+   device lacks, another type at an update, an ID that is not there, no data,
+   a gain over 100. */
+static void feel(SDL_Joystick *joystick, struct forces *f)
+{
+    static const uint16_t types[] = { 1, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 5, 1 << 7, 1 << 8, 1 << 6, 1 << 11 };
+    if (!f->haptic) {
+        if (!chance(50) || !(f->haptic = SDL_OpenHapticFromJoystick(joystick)))
+            return;
+        __atomic_store_n(&latest, f->haptic, __ATOMIC_RELEASE);
+        COUNT_UP(haptics, 1);
+        int axes = SDL_GetNumHapticAxes(f->haptic);
+        if (SDL_GetHapticFeatures(f->haptic) != FEATURES || axes < 1 || axes > 2)
+            fail("the features or the axes of an I-Force device");
+        for (int i = 0; i < 12; i++)
+            f->id[i] = -1;
+        SDL_SetHapticGain(f->haptic, 100);
+    }
+    int i = (int)rnd(12), id = chance(20) ? (int)rnd(40) - 4 : f->id[i];
+    SDL_HapticEffect e;
+    for (size_t b = 0; b < sizeof e; b++)
+        e.room[b] = (uint8_t)rnd(256);
+    e.type = f->id[i] >= 0 && !chance(20) ? f->type[i] : types[rnd(10)];
+    e.fields.direction.type = (uint8_t)rnd(chance(50) ? 6 : 4);
+    if (chance(500))
+        e.fields.length = 0xFFFFFFFFu;
+    switch (rnd(8)) {
+    case 0:
+        if (f->id[i] < 0 && (f->id[i] = SDL_CreateHapticEffect(f->haptic, chance(20) ? NULL : &e)) >= 0) {
+            f->type[i] = e.type;
+            COUNT_UP(created, 1);
+        }
+        break;
+    case 1: case 2: case 3:
+        COUNT_UP(updated, SDL_UpdateHapticEffect(f->haptic, id, chance(20) ? NULL : &e));
+        break;
+    case 4:
+        COUNT_UP(ran, SDL_RunHapticEffect(f->haptic, id, chance(700) ? 0xFFFFFFFFu : rnd(3)));
+        break;
+    case 5:
+        SDL_StopHapticEffect(f->haptic, id);
+        break;
+    case 6:
+        if (id == f->id[i] && chance(300)) {
+            SDL_DestroyHapticEffect(f->haptic, id);
+            f->id[i] = -1;
+        }
+        break;
+    default:
+        if (chance(100) && SDL_SetHapticGain(f->haptic, (int)rnd(130) - 10) && chance(100)) {
+            SDL_Haptic *again = SDL_OpenHapticFromJoystick(joystick);
+            if (again && again != f->haptic)
+                fail("a second haptic device for one joystick");
+            if (again)
+                SDL_CloseHaptic(again);
+        }
+    }
+    if (chance(4))
+        stop_feeling(f);
+}
+
 static void use(double until)
 {
     SDL_Joystick *open[32] = { 0 };
     SDL_Gamepad *gamepads[32] = { 0 };
+    struct forces forces[32] = { 0 };
     SDL_JoystickID ids[32] = { 0 };
     while (seconds() < until) {
         SDL_UpdateJoysticks();
@@ -774,10 +980,14 @@ static void use(double until)
                     fail("more than a full battery");
                 COUNT_UP(power, 1);
             }
+            feel(open[k], &forces[k]);
             if (chance(5)) {
                 if (gamepads[k])
                     SDL_CloseGamepad(gamepads[k]);
+                if (chance(800))
+                    stop_feeling(&forces[k]);
                 SDL_CloseJoystick(open[k]);
+                stop_feeling(&forces[k]); /* a haptic device outlives its joystick's other users */
                 gamepads[k] = NULL;
                 open[k] = NULL;
                 ids[k] = 0;
@@ -787,10 +997,143 @@ static void use(double until)
     }
     for (int k = 0; k < 32; k++)
         if (open[k] && chance(700)) {
+            if (chance(700))
+                stop_feeling(&forces[k]);
             if (gamepads[k])
                 SDL_CloseGamepad(gamepads[k]);
             SDL_CloseJoystick(open[k]);
         }
+}
+
+/* ---- two wheels ---- */
+
+struct wheel
+{
+    SDL_JoystickID id;
+    SDL_Joystick *joystick;
+    SDL_Haptic *haptic;
+};
+
+/* Runs the program's loop until both ports have their wheel, or for a while */
+static void run_for(double length, struct wheel *w)
+{
+    static const char *const paths[] = { "COM3", "COM4" };
+    for (double end = seconds() + length; seconds() < end; real_sleep(1000)) {
+        SDL_UpdateJoysticks();
+        int n = 0;
+        SDL_JoystickID *all = w ? SDL_GetJoysticks(&n) : NULL;
+        for (int i = 0; i < n; i++)
+            for (int k = 0; k < 2; k++) {
+                SDL_LockJoysticks();
+                const char *path = SDL_GetJoystickPathForID(all[i]);
+                if (path && !strcmp(path, paths[k]))
+                    w[k].id = all[i];
+                SDL_UnlockJoysticks();
+            }
+        SDL_free(all);
+        if (w && w[0].id && w[1].id)
+            return;
+    }
+    if (w)
+        fail("two wheels on two ports do not come");
+}
+
+static int force_on(struct wheel *w, int level)
+{
+    if (!w->haptic) {
+        w->joystick = SDL_OpenJoystick(w->id);
+        if (!w->joystick || !(w->haptic = SDL_OpenHapticFromJoystick(w->joystick)))
+            fail("a wheel's force feedback does not open");
+    }
+    SDL_HapticEffect e;
+    memset(&e, 0, sizeof e);
+    e.fields.type = 1; /* SDL_HAPTIC_CONSTANT */
+    e.fields.direction.type = 3; /* SDL_HAPTIC_STEERING_AXIS */
+    e.fields.length = 0xFFFFFFFFu;
+    e.fields.values[0] = (uint16_t)(int16_t)level;
+    int id = SDL_CreateHapticEffect(w->haptic, &e);
+    if (id < 0 || !SDL_RunHapticEffect(w->haptic, id, 0xFFFFFFFFu))
+        fail("a wheel takes no force");
+    return id;
+}
+
+static void force_off(struct wheel *w)
+{
+    SDL_CloseHaptic(w->haptic);
+    SDL_CloseJoystick(w->joystick);
+    memset(w, 0, sizeof *w);
+}
+
+static void heard_of(int i, bool forces, int began, int force, const char *what)
+{
+    struct line *l = &lines[i];
+    pthread_mutex_lock(&l->lock);
+    bool right = l->forces == forces && l->began == began && (!began || l->force == force);
+    if (!right)
+        fprintf(stderr, "COM%d: forces %d, %d plays, level %d\n", l->com, l->forces, l->began, l->force);
+    l->began = 0;
+    pthread_mutex_unlock(&l->lock);
+    if (!right)
+        fail(what);
+}
+
+static void pull(int i, bool out)
+{
+    pthread_mutex_lock(&lines[i].lock);
+    lines[i].pull = out;
+    lines[i].forces = false;
+    pthread_mutex_unlock(&lines[i].lock);
+}
+
+/* Which level a wheel hears for one of SDL's: its high byte */
+#define LEVEL(level) ((level) >> 8)
+
+static void wheels(void)
+{
+    struct wheel w[2] = { 0 };
+    SDL_SetHint("SDL_JOYSTICK_SERIAL", "COM3=iforce,COM4=iforce");
+    for (int i = 0; i < 2; i++) {
+        pthread_mutex_lock(&lines[i].lock);
+        lines[i].speaks = IFORCE;
+        pthread_mutex_unlock(&lines[i].lock);
+    }
+    run_for(5, w);
+    /* Both at once, each with its own force */
+    force_on(&w[0], 0x2000);
+    int second = force_on(&w[1], -0x4000);
+    run_for(0.1, NULL);
+    heard_of(0, true, 1, LEVEL(0x2000), "the first of two wheels has another force than its own");
+    heard_of(1, true, 1, LEVEL(-0x4000), "the second of two wheels has another force than its own");
+    /* One pulled out while its force lasts. The other's goes on. */
+    pull(0, true);
+    run_for(0.1, NULL);
+    if (!SDL_StopHapticEffect(w[1].haptic, second) || !SDL_RunHapticEffect(w[1].haptic, second, 1))
+        fail("a wheel stops with the one beside it pulled out");
+    force_off(&w[0]);
+    run_for(0.1, NULL);
+    heard_of(1, true, 1, LEVEL(-0x4000), "a wheel lost its force with the one beside it");
+    pull(0, false);
+    run_for(5, w);
+    force_on(&w[0], 0x6000);
+    run_for(0.1, NULL);
+    heard_of(0, true, 1, LEVEL(0x6000), "a wheel that came back has no force");
+    /* The user takes one off the list while its force lasts */
+    SDL_SetHint("SDL_JOYSTICK_SERIAL", "COM4=iforce");
+    run_for(0.2, NULL);
+    heard_of(0, false, 0, 0, "a wheel taken off the list keeps its force");
+    force_off(&w[0]);
+    heard_of(1, true, 0, 0, "a wheel lost its force with the one off the list");
+    SDL_SetHint("SDL_JOYSTICK_SERIAL", "COM3=iforce,COM4=iforce");
+    run_for(5, w);
+    force_on(&w[0], 0x1000);
+    run_for(0.1, NULL);
+    heard_of(0, true, 1, LEVEL(0x1000), "a wheel put on the list again has no force");
+    /* The program ends with one closed just before and one still open */
+    force_off(&w[0]);
+    SDL_Quit();
+    real_sleep(50000);
+    heard_of(0, false, 0, 0, "a wheel closed before the program's end keeps its force");
+    heard_of(1, false, 0, 0, "a wheel keeps its force after the program's end");
 }
 
 static int count_of(const char *folder)
@@ -825,6 +1168,22 @@ int main(int count, char **values)
     }
     int files = 0;
     double start = seconds();
+    __atomic_store_n(&calm, 1, __ATOMIC_RELEASE);
+    __atomic_store_n(&going, 1, __ATOMIC_RELEASE);
+    for (int i = 0; i < 2; i++)
+        pthread_create(&line_threads[i], NULL, run_line, &lines[i]);
+    SDL_SetHint("SDL_VIDEO_DRIVER", "dummy");
+    if (!SDL_Init(JOYSTICK_GAMEPAD_AND_HAPTIC))
+        fail("SDL_Init");
+    wheels();
+    __atomic_store_n(&going, 0, __ATOMIC_RELEASE);
+    for (int i = 0; i < 2; i++) {
+        pthread_join(line_threads[i], NULL);
+        close(lines[i].device);
+        lines[i].device = -1;
+        node(&lines[i], false);
+    }
+    __atomic_store_n(&calm, 0, __ATOMIC_RELEASE);
     for (int e = 0; e < episodes; e++) {
         __atomic_store_n(&going, 1, __ATOMIC_RELEASE);
         for (int i = 0; i < LINES; i++)
@@ -832,7 +1191,7 @@ int main(int count, char **values)
         for (int i = 0; i < REMOTES; i++)
             pthread_create(&remote_threads[i], NULL, run_remote, &remotes[i]);
         SDL_SetHint("SDL_VIDEO_DRIVER", "dummy");
-        if (!SDL_Init(JOYSTICK_AND_GAMEPAD))
+        if (!SDL_Init(JOYSTICK_GAMEPAD_AND_HAPTIC))
             fail("SDL_Init");
         for (int i = 0; i < 6; i++)
             change_hint(true);
@@ -848,6 +1207,9 @@ int main(int count, char **values)
         quit = seconds() - quit;
         if (quit > 3)
             fail("SDL_Quit took more than 3 seconds");
+        if (latest && (SDL_SetHapticGain(latest, 50) || SDL_GetHapticFeatures(latest)))
+            fail("a haptic device answers after SDL_Quit");
+        latest = NULL;
         for (int i = 0; i < LINES; i++)
             if (lines[i].reader >= 0)
                 fail("a port stays open after SDL_Quit");
@@ -873,5 +1235,8 @@ int main(int count, char **values)
            "joysticks opened %ld, rumbles %ld, effects %ld, balls %ld, battery reads %ld, waits %ld\n", seed, seconds() - start, episodes,
            did.came, did.opened, did.refused, did.bytes_in, did.bytes_out, did.taken, did.joysticks, did.rumbles, did.effects,
            did.balls, did.power, did.polls);
+    printf("force feedback opened %ld times, %ld effects made, %ld updates, %ld plays asked, the wheel heard %ld parameter "
+           "blocks, %ld effects, %ld plays and %ld gains, %ld frames damaged\n", did.haptics, did.created, did.updated, did.ran,
+           did.blocks, did.cores, did.plays, did.gains, did.cut);
     return 0;
 }

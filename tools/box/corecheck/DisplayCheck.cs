@@ -68,6 +68,9 @@ static class DisplayCheck
     internal static int Run(string[] args)
     {
         SetUpCheck.Layouts();
+        if (args.Length > 2 && args[^2] == "--fonts") (BoxText.DebianFonts, args) = (args[^1], args[..^2]);
+        if (args.Length > 1 && args[1] == "--languages") return DisplayLanguages.All(Samples);
+        if (args.Length > 2) return DisplayLanguages.Write(args[1], args[2..], Samples);
         if (args.Length > 1) return DisplayPictures.Write(args[1], Samples());
         TheStates();
         TheEnds();
@@ -83,6 +86,7 @@ static class DisplayCheck
         TheParts();
         TheLayers();
         s_failed += DisplayPictures.Check(Samples());
+        s_failed += DisplayLanguages.Check(Samples);
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -209,8 +213,9 @@ static class DisplayCheck
         Is("PadForge's page has its ends where this check looks", ends.Count, 15);
         ends.Remove("noBrowser");                                      // a page's own trouble
         Is("the same ends as on PadForge's page", string.Join(" ", ScreenWords.Ends.Keys.Order()), string.Join(" ", ends.Keys.Order()));
-        foreach (var (why, words) in ScreenWords.Ends)
-            if (ends.TryGetValue(why, out var theirs) && theirs != words) Is($"PadForge's words for {why}", words.ToString(), theirs.ToString());
+        foreach (string why in ScreenWords.Ends.Keys)
+            if (ends.TryGetValue(why, out var theirs) && ScreenWords.End(why, "{pc}", 0, 0) is var words
+                && (theirs.Item1, theirs.Item2.Replace("{when}", "later"), theirs.Item3) != words) Is($"PadForge's words for {why}", words.ToString(), theirs.ToString());
         foreach (string words in new[] { "\"Connecting\"", "\"No Answer Yet\"", "{pc} does not answer. This page keeps trying.", "\"Allow It on \"", "A card on the PC asks whether to show its screen here. It waits ",
             "\"Starting the Picture\"", "\"Waiting for Windows\"", "{pc} shows a security prompt or its lock screen, and Windows keeps those private. The picture comes back afterward.",
             "\"Reconnecting\"", "The connection to {pc} dropped.", "\"Waiting for an answer\"", "\"Playing\"", "\"Primary Display\"", "\"Cancel\"" })

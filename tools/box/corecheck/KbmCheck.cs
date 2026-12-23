@@ -565,6 +565,17 @@ sealed class KbmPort : BoxModel.IBoxGadget
         try
         {
             using var s = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            if (path.StartsWith("midi:"))
+            {
+                // A function the bridge serves itself: it only reads what the
+                // box sends (usbip-gadget.c, midi_member).
+                s.Connect(new UnixDomainSocketEndPoint(path[5..]));
+                lock (_lock) p.Ids = "midi";
+                var packet = new byte[64];
+                while (s.Receive(packet) > 0) { }
+                lock (_lock) p.Ids = null;
+                return;
+            }
             s.Connect(new UnixDomainSocketEndPoint(path));
             var req = new byte[8 + 32];
             BinaryPrimitives.WriteUInt16BigEndian(req, 0x0111);

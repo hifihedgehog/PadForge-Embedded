@@ -41,6 +41,12 @@
     const graphFns = new Set();
     let root = null;
     let send = null;
+    // The objects of the connection there is now, or null from its start until
+    // its graph has come. The box numbers its objects anew after a restart, so
+    // the number of an object from before is another object's, and the page
+    // sends nothing about one: neither a window it still shows, nor a press
+    // made before the graph came.
+    let own = null;
     let resolveReady;
     const ready = new Promise((resolve) => { resolveReady = resolve; });
 
@@ -56,7 +62,10 @@
             for (const item of v) index(item, seen);
             return;
         }
-        if (v.$id !== undefined) byId.set(v.$id, v);
+        if (v.$id !== undefined) {
+            byId.set(v.$id, v);
+            own.add(v);
+        }
         for (const k of Object.keys(v)) {
             if (k !== "$id" && k !== "$type") index(v[k], seen);
         }
@@ -206,10 +215,12 @@
     }
 
     function write(obj, prop, value, left) {
-        if (!send) return;
+        if (!sends(obj)) return;
         wait(obj, prop, value, left);
         send({ op: "set", id: obj.$id, prop, value: mention(value) });
     }
+
+    function sends(obj) { return !!send && !!own && own.has(obj); }
 
     function fire(obj, prop, value) {
         const m = listeners.get(obj.$id);
@@ -225,10 +236,11 @@
             byId.clear();
             listeners.clear();
             waiting = [];
+            own = new WeakSet();
             root = take(msg.root);
             resolveReady(root);
             for (const fn of [...graphFns]) fn(root);
-        } else if (msg.op === "change") {
+        } else if (msg.op === "change" && own) {
             const obj = byId.get(msg.id);
             if (!obj) return;
             answered(msg.id, msg.prop);
@@ -269,7 +281,7 @@
             write(obj, prop, value, AGAIN);
         },
         invoke(obj, command, arg) {
-            if (send) send({ op: "invoke", id: obj.$id, command, arg: arg === undefined ? null : mention(arg) });
+            if (sends(obj)) send({ op: "invoke", id: obj.$id, command, arg: arg === undefined ? null : mention(arg) });
         },
         // Asks the box to send obj[prop] again, or every member of obj when
         // prop is left out, though the page holds them. The box answers this
@@ -277,7 +289,7 @@
         // source when a new container binds it (BindingExpression.cs
         // 998-1017), and on() listeners run for each one.
         reread(obj, prop) {
-            if (send) send(prop === undefined ? { op: "reread", id: obj.$id } : { op: "reread", id: obj.$id, prop });
+            if (sends(obj)) send(prop === undefined ? { op: "reread", id: obj.$id } : { op: "reread", id: obj.$id, prop });
         },
         // Calls fn(value, prop, obj) on each change of obj[prop], or of any
         // property with prop "*". Returns a function that stops the calls.
@@ -292,7 +304,10 @@
         // For the socket code: hand each message from the box to receive(),
         // and give connect() the function that sends one to the box.
         receive,
-        connect(sender) { send = sender; },
+        connect(sender) {
+            send = sender;
+            own = null;
+        },
     };
 
     // A value the page sends: an object the box gave it goes back as
