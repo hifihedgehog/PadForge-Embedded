@@ -73,8 +73,9 @@
 }
 
 /* A narrow page (shell/shell.css): the notes and the kinds start where their
-   card does. */
+   card does, and a row's words, which wrap there, keep off the next row's. */
 @media (max-width: 640.98px) {
+    #page-extras .ex-ov-words { margin-block: 6px; }
     #page-extras .ex-ov-note { margin-block-start: 0; margin-inline: 0; }
     #page-extras .ex-ov-gap { display: none; }
     #page-extras .ex-ov-kinds-column { margin-inline-start: 0; }

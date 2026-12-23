@@ -234,6 +234,7 @@
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
         await B.waitFor(function () { return (S.navItems() || []).length === 1; }, 20000, "the controller");
         made = S.navItems()[0].PadIndex;
+        await B.waitFor(function () { return S.padOf(made); }, 8000, "the controller's settings");
         // Twice: before the controller's page was ever shown, and once it
         // stands at another section.
         for (i = 0; i < 2; i++) {
