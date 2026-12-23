@@ -35,12 +35,16 @@ namespace PadForge.Search
         /// has one controller page, bound to it.</summary>
         internal PadViewModel BoundPad { get; set; }
 
+        /// <summary>Remote Play as the box has it, whose switch stands on
+        /// Extras.</summary>
+        internal RemotePlayRoot RemotePlay { get; init; }
+
         private readonly Dictionary<(SearchPage, int, PadViewModel), BoxPlace> _places = new();
 
         private BoxPlace PlaceOf(SearchEntry entry, PadViewModel pad)
         {
             if (!_places.TryGetValue((entry.Page, entry.Order, pad), out var place))
-                _places[(entry.Page, entry.Order, pad)] = place = new BoxPlace { Data = pad ?? DataOfPage(entry.Page) };
+                _places[(entry.Page, entry.Order, pad)] = place = new BoxPlace { Data = pad ?? (BoxSearch.OnRemotePlay(entry) ? RemotePlay : DataOfPage(entry.Page)) };
             return place;
         }
 

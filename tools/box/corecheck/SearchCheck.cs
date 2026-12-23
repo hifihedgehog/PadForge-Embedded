@@ -51,7 +51,7 @@ static class SearchCheck
                 using (var w = new Utf8JsonWriter(buffer)) { w.WriteStartObject(); write(w); w.WriteEndObject(); }
                 Last = JsonDocument.Parse(buffer.WrittenMemory).RootElement;
                 Answers++;
-            });
+            }, new RemotePlayRoot());
 
         internal Page Open(string words, int slot)
         {
@@ -190,6 +190,17 @@ static class SearchCheck
         // The box's own words are searched, and PadForge's in their place are not.
         Finds(page, "serve plain http", "Also Serve Plain HTTP", ("extra", "WebController"));
         FindsNothing(page, "this pc only");
+        // The settings only the box has are found as PadForge's are.
+        var keyboard = main.Settings.ComputerKeyboard;
+        Finds(page, "keyboard layout", "Keyboard Layout", ("page", "Settings"), ("kind", "Setting"), ("where", "Settings" + sep + "Input"),
+            ("value", keyboard.Choices.First(c => c.Id == keyboard.Layout).Name));
+        Finds(page, "use a display", "Use a Display", ("page", "Extras"), ("extra", "RemotePlay"), ("card", "Display"), ("value", "Off"));
+        // This program loads no list of controllers, so the pick is told to show.
+        var wired = main.Pads[1];
+        typeof(Xbox360LayoutBar).GetField("_shown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(wired.Xbox360LayoutBar, true);
+        page.Open("", 0);
+        Finds(page, "layout", "Layout", ("page", "Pad"), ("pad", wired.PadIndex.ToString()),
+            ("value", wired.Xbox360LayoutBar.Choices.First(c => c.Id == wired.Xbox360LayoutBar.Layout).Name));
         foreach (string gone in new[] { "hidhide", "system tray", "automation", "game mods", "freetrack", "g-keys", "openxr", "zzqqxx" }) FindsNothing(page, gone);
 
         // Another page searches at the same time, and each keeps its own words.
@@ -203,7 +214,7 @@ static class SearchCheck
 
         // A page that has gone hands its Search on, and its answers go to the
         // page that has it now.
-        var searches = new PageSearches(tell => new PageSearch(System.Windows.Threading.Dispatcher.CurrentDispatcher, main, s_ids, tell));
+        var searches = new PageSearches(tell => new PageSearch(System.Windows.Threading.Dispatcher.CurrentDispatcher, main, s_ids, tell, new RemotePlayRoot()));
         var sent = new List<string>();
         Connection Connect(string name) => new(s_ids, new GraphWriter(s_ids), text => sent.Add(name + " " + text), null);
         var first = Connect("first");

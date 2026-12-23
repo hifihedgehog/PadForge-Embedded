@@ -34,7 +34,7 @@ public sealed partial class PageRoot
         Add(gw, typeof(PageRoot), "SearchOpen", (_, a, ids) =>
         {
             if (Connection.Current is not { } page) return;
-            _searches ??= new PageSearches(tell => new PageSearch(_core.Dispatcher, _main, ids, tell));
+            _searches ??= new PageSearches(tell => new PageSearch(_core.Dispatcher, _main, ids, tell, RemotePlay));
             _searches.For(page).Open(StringOf(a, "words"), SeqOf(a), TryInt(a, "pad", out int pad) ? pad : -1);
         });
         Add(gw, typeof(PageRoot), "SearchWords", (_, a, _) =>
@@ -181,6 +181,48 @@ internal static class BoxSearch
         return entry.At != null && entry.At.AncestorsAndSelf().Any(e => BoxMarkupView.NameOf(e) is { } name && LeftOutScopes.Contains(name));
     }
 
+    // The settings only the box has, in markup such as PadForge's pages have, so
+    // that PadForge's own index builder reads them: the computer's keyboard
+    // layout (KeyboardLayouts.cs), a wired Xbox 360 controller's layout
+    // (Xbox360Layout.cs) and the display at the box's own port
+    // (PageRoot.RemotePlay.cs). The tile names the extra, as on PadForge's page.
+    const string Sheet = "<UserControl xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
+        + "xmlns:strings=\"clr-namespace:PadForge.Resources.Strings\" xmlns:controls=\"clr-namespace:PadForge.Controls\">";
+
+    static string Words(string key) => "{Binding " + key + ", Source={x:Static strings:Strings.Instance}}";
+
+    static string Picker(string label, string path, string more = "") => $$"""
+        <StackPanel {{more}}><TextBlock Style="{StaticResource DzLabel}" Text="{{Words(label)}}"/>
+            <ComboBox ItemsSource="{Binding {{path}}.Choices}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding {{path}}.Layout}"/>
+            <SettingResetButton/></StackPanel>
+        """;
+
+    static readonly Dictionary<SearchPage, string> s_own = new()
+    {
+        [SearchPage.Pad] = Sheet + Picker("Box_Layout", "Xbox360LayoutBar",
+            "Visibility=\"{Binding Xbox360LayoutBar.Shown, Converter={StaticResource BoolToVisibilityConverter}}\"") + "</UserControl>",
+        [SearchPage.Settings] = Sheet + $"<StackPanel x:Name=\"InputGroup\" controls:SettingSearch.Group=\"{Words("Settings_Group_Input")}\">"
+            + Picker("Box_KeyboardLayout", "ComputerKeyboard") + "</StackPanel></UserControl>",
+        [SearchPage.Extras] = Sheet + $$"""
+            <StackPanel><controls:ExtraTile Key="RemotePlay"/><StackPanel x:Name="RemotePlayPage"><Border Style="{StaticResource CardBorder}"><StackPanel>
+                <TextBlock Style="{StaticResource CardTitle}" Text="{{Words("Extras_TouchController_Card_Display")}}"/>
+                <StackPanel><TextBlock Style="{StaticResource DzLabel}" Text="{{Words("Box_RemotePlay_UseDisplay")}}"/>
+                    <CheckBox IsChecked="{Binding UsesDisplay}"/><SettingResetButton/></StackPanel>
+            </StackPanel></Border></StackPanel></StackPanel></UserControl>
+            """,
+    };
+
+    // Past every place of PadForge's own markup, since a place is known by its
+    // page and its order.
+    const int OwnOrder = 1000000;
+
+    /// <summary>The entries of the settings only the box has.</summary>
+    internal static IEnumerable<SearchEntry> Own() => SearchIndexBuilder.Build(s_own).Select(e => e with { Order = OwnOrder + e.Order });
+
+    /// <summary>Whether an entry reads Remote Play's own data on the box
+    /// (RemotePlayRoot), which PadForge's Extras page has not got.</summary>
+    internal static bool OnRemotePlay(SearchEntry entry) => entry.Order >= OwnOrder && entry.ExtraKey == "RemotePlay";
+
     /// <summary>An index without what the box leaves out.</summary>
     internal static IReadOnlyList<SearchEntry> Kept(IReadOnlyList<SearchEntry> index)
     {
@@ -218,7 +260,7 @@ internal static class BoxSearch
     /// (SearchService.BuildIndex), once. The first page to open starts it, so
     /// the box's own start does not wait for it.</summary>
     internal static Task<(IReadOnlyList<SearchEntry> Pages, IReadOnlyList<SearchEntry> Dialogs)> Start() => s_index ??= Task.Run(()
-        => SearchService.BuildApart(() => Kept(SearchIndexBuilder.Build(SearchSources.Load())), () => SearchIndexBuilder.BuildCatalog(SearchSources.LoadCatalog())));
+        => SearchService.BuildApart(() => Kept(SearchIndexBuilder.Build(SearchSources.Load())).Concat(Own()).ToList(), () => SearchIndexBuilder.BuildCatalog(SearchSources.LoadCatalog())));
 }
 
 /// <summary>One page's Search: PadForge's service and view model, wired as
@@ -234,7 +276,7 @@ internal sealed class PageSearch
     bool _open;
     int _seq;
 
-    internal PageSearch(Dispatcher dispatcher, MainViewModel main, ObjectIds ids, Action<string, Action<Utf8JsonWriter>> tell)
+    internal PageSearch(Dispatcher dispatcher, MainViewModel main, ObjectIds ids, Action<string, Action<Utf8JsonWriter>> tell, RemotePlayRoot remotePlay)
     {
         _dispatcher = dispatcher;
         _main = main;
@@ -249,7 +291,7 @@ internal sealed class PageSearch
             [SearchPage.Devices] = new System.Windows.Controls.UserControl { DataContext = main.Devices },
             [SearchPage.Profiles] = new System.Windows.Controls.UserControl { DataContext = main.Settings },
         };
-        Service = new SearchService(main, page => pages.GetValueOrDefault(page));
+        Service = new SearchService(main, page => pages.GetValueOrDefault(page)) { RemotePlay = remotePlay };
         View = new SearchViewModel(Service.Query, () =>
         {
             if (!_open) return;

@@ -154,6 +154,22 @@
         must(settings().SelectedPollingRateIndex === rate, "the landing changed the polling rate");
         out.records.push({ line: 84, check: "\"polling rate\" gives the setting under its group with its page and value, and Enter goes to Settings, opens its group, rings its row and gives its input the focus" });
 
+        B.step("a setting under a card's title of the same words, and the settings only the box has");
+        async function rowOf(words, title, value) {
+            await type(words);
+            var at = line(window, title, { title: title, where: /, /, value: value });
+            await go(at, "Enter");
+            var on = await landed(title);
+            must(on.target.classList.contains("setting-row") && text(on.target).indexOf(title) >= 0, title + " landed on " + on.target.className);
+            must(on.target.contains(document.activeElement), "Enter did not give " + title + "'s input the focus");
+            // The page's change closes Search, so the next words wait for it.
+            await B.sleep(600);
+        }
+        await rowOf("language", "Language", /./);
+        await rowOf("keyboard layout", "Keyboard Layout", /./);
+        await rowOf("use a display", "Use a Display", /^(On|Off)$/);
+        out.records.push({ line: 84, check: "\"language\" and \"keyboard layout\" each go to the row of the setting and not to its card's title, and \"use a display\" goes to the switch on Remote Play's page" });
+
         B.step("a card of a controller's page, by the mouse");
         await type("left thumbstick");
         l = line(window, "the Left Thumbstick card", { title: "Left Thumbstick", where: /Sticks/ });

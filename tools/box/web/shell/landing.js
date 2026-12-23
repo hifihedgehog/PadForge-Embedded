@@ -111,6 +111,15 @@
         }
         var narrowed = inCard(scope, found, clean(go.card));
         if (narrowed.length) found = narrowed;
+        // A setting can read the same words as the title of its card, which
+        // stands over it (SearchLocator.Find counts the two together).
+        if (go.kind !== "Card" && !go.button && clean(go.card) === words) {
+            var labels = found.filter(function (el) {
+                var card = cardOf(el, scope);
+                return !card || found.filter(function (o) { return card.contains(o); })[0] !== el;
+            });
+            if (labels.length) found = labels;
+        }
         if (go.qualifier && found.length > 1) {
             var beside = found.map(function (el) { return apart(el, clean(go.qualifier), scope); }), least = Math.min.apply(null, beside);
             if (least < 1e6) found = found.filter(function (_, i) { return beside[i] === least; });
