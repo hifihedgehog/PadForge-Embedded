@@ -76,6 +76,7 @@ static class OverCheck
         if (args.Length > 1) return Pictures(args[1]);
         WithoutADisplay();
         ASwitch();
+        AFlash();
         ADevice();
         ALayer();
         AClose();
@@ -161,6 +162,35 @@ static class OverCheck
         Is("the icon flashes while the controllers start, and stops after", flashed && still);
         Run(30, display.Turn);
         Is("then nothing is left on the display", display.Layers.All(l => l.Place.Empty) && Overlays.Switch.Look(null, Now) == null);
+        flyout.Close();
+    }
+
+    /// <summary>A flash changes the icon alone.</summary>
+    static void AFlash()
+    {
+        const int W = 960, H = 540;
+        using var display = new Watch(null, W, H);
+        var layer = (FlyoutLayer)display.Layers[^1];
+        var stage = new ScreenStage(W, H, 0.5, default, null);
+        var flyout = new ProfileSwitchOverlay { Duration = Short, CheckInitState = () => (true, false) };
+        flyout.ShowProfileName("Racing");
+        Until(() => Overlays.Switch.Look(null, Now) is { Flash: not null } picture && !picture.Slide.Runs(Now), 3000);
+        layer.Look(stage, Now);
+        byte[] last = Pixels(layer, W, H);
+        int shades = 0;
+        string wrong = "";
+        for (int i = 0; i < 8; i++)
+        {
+            Run(60);
+            if (!layer.Look(stage, Now)) continue;
+            byte[] now = Pixels(layer, W, H);
+            wrong += Outside(last, now, W, layer.Changed);
+            if (layer.Changed.Width >= layer.Place.Width / 4) wrong += $" {layer.Changed} of {layer.Place}";
+            last = now;
+            shades++;
+        }
+        Is("a flash draws the icon alone", shades > 4 && wrong == "", $"{shades} shades{wrong}");
+        flyout.StopTimers();
         flyout.Close();
     }
 
@@ -317,6 +347,19 @@ static class OverCheck
         return all.GetPixelSpan().ToArray();
     }
 
+    /// <summary>The first pixel that is new and not in the place that is named
+    /// as changed, or nothing.</summary>
+    static string Outside(byte[] before, byte[] after, int width, ScreenRect place)
+    {
+        for (int at = 0; at < after.Length; at += 4)
+        {
+            int x = at / 4 % width, y = at / 4 / width;
+            if (!after.AsSpan(at, 4).SequenceEqual(before.AsSpan(at, 4)) && (x < place.X || x >= place.X + place.Width || y < place.Y || y >= place.Y + place.Height))
+                return $" {x}, {y} changed outside of {place}";
+        }
+        return "";
+    }
+
     static void AMenu()
     {
         const int W = 1280, H = 720;
@@ -354,12 +397,7 @@ static class OverCheck
                 // What it names as changed holds every pixel that is new.
                 var c = layer.Changed;
                 if (last == null ? c != layer.Place : c.Empty || c == layer.Place) wrong += $" pick {pick} names {c} of {layer.Place} as changed";
-                for (int at = 0; last != null && at < a.Length; at += 4)
-                    if (!a.AsSpan(at, 4).SequenceEqual(last.AsSpan(at, 4)) && (at / 4 % W < c.X || at / 4 % W >= c.X + c.Width || at / 4 / W < c.Y || at / 4 / W >= c.Y + c.Height))
-                    {
-                        wrong += $" pick {pick} changed {at / 4 % W}, {at / 4 / W} outside of {c}";
-                        break;
-                    }
+                if (last != null) wrong += Outside(last, a, W, c);
                 last = a;
                 // Once more, and nothing is new.
                 window.UpdateFromSnapshot(State(menu, pick));
