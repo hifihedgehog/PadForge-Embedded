@@ -437,6 +437,20 @@ static partial class CrossCheck
         Cheap("a TIFF of a narrow picture in one vast tile", Tiled(1 << 20, 1, 1024, 65536, 65536));
         Cheap("a TIFF of a narrow picture in many wide tiles", Tiled(1 << 16, 1, 4096, 65536, 16));
         Cheap("a TIFF of tiles that each run to its end", Tiled(1 << 20, 64, 64, 1, 1), picture: true);
+        Cheap("a TIFF of a large picture in tiles four times as wide", Tiled(1 << 21, 8192, 4096, 32768, 4096));
+        // Tiles of one pixel each, all the same three bytes: a gray value
+        // packed by LZW.
+        static byte[] Specks(short side)
+        {
+            var tiff = Tiff(side * side + 256, (256, Short, 1, side), (257, Short, 1, side), (258, Short, 1, 8), (259, Short, 1, 5), (262, Short, 1, 1),
+                (277, Short, 1, 1), (322, Long, 1, 1), (323, Long, 1, 1), (324, Bytes, side * side, 256));
+            (tiff[200], tiff[201], tiff[202]) = (0x80, 0x15, 0x01);
+            tiff.AsSpan(256).Fill(200);
+            return tiff;
+        }
+        Cheap("a TIFF of a million tiles", Specks(1024));
+        Cheap("a TIFF of a quarter of a million tiles", Specks(512), picture: true);
+        Cheap("a TIFF of three long lists", Tiff(16 << 20, (273, Bytes, 16 << 20, 0), (279, Bytes, 16 << 20, 0), (320, Bytes, 16 << 20, 0)));
 
         // One pixel of red, green or blue makes a picture's place known.
         byte[] Dib(int side, short bits, byte[] pixels, bool clear)
@@ -574,6 +588,76 @@ static partial class CrossCheck
         (idle[^2], idle[^1]) = (0, 0);
         Costs("nor is one whose strips begin after a long nothing", Of(idle, (256, 4, 1, 1), (257, 4, 1, strips), (258, 3, 1, 8), (259, 3, 1, 32773), (262, 3, 1, 1),
             (278, 4, 1, 1), (273, 4, strips, 8)), "none");
+
+        // A list of bytes, which all name the same strip.
+        static byte[] Same(byte[] one, int strips) => [.. one, .. Enumerable.Repeat((byte)8, strips)];
+        static byte[] Rows(byte[] one, uint packing, int strips) => Of(Same(one, strips), (256, 4, 1, 1), (257, 4, 1, (uint)strips), (258, 3, 1, 8), (259, 3, 1, packing),
+            (262, 3, 1, 1), (278, 4, 1, 1), (273, 1, (uint)strips, 8 + (uint)one.Length));
+        foreach (var (name, packing, one) in new[] { ("Deflate", 8u, strip), ("LZW", 5u, new byte[2]) })
+        {
+            Costs("a TIFF of a million strips is no picture, " + name, Rows(one, packing, large), "none");
+            Costs("one of 100,000 is, " + name, Rows(one, packing, 100_000), "1x100000 " + string.Concat(Enumerable.Repeat("000000FF", 7))[..51]);
+        }
+
+        // The last strip is as high as the others only on paper.
+        static string Size(byte[] bytes)
+        {
+            string file = Path.Combine(Path.GetTempPath(), "crosscheck-" + Environment.ProcessId + ".large");
+            File.WriteAllBytes(file, bytes);
+            var picture = CrosshairPictures.Load(file);
+            File.Delete(file);
+            return picture == null ? "none" : picture.PixelWidth + "x" + picture.PixelHeight;
+        }
+        const int across = 8200, down = 4097, half = 4096;
+        byte[] upper = Packed(across / 8 * half), last = Packed(across / 8);
+        byte[] both = [.. upper, .. last, .. BitConverter.GetBytes(8), .. BitConverter.GetBytes(8 + upper.Length)];
+        Is("a large TIFF whose last strip is short", Size(Of(both, (256, 4, 1, across), (257, 4, 1, down), (258, 3, 1, 1), (259, 3, 1, 8), (262, 3, 1, 1),
+            (278, 4, 1, half), (273, 4, 2, (uint)(both.Length)))), across + "x" + down);
+
+        // The most a column of tiles of 256 by 256 can reach past a picture.
+        const int narrow = 257, tallest = 65535;
+        byte[] square = Packed(256 * 256 / 8);
+        byte[] squares = [.. square, .. Enumerable.Repeat((byte)8, 2 * 256)];
+        Is("the tallest TIFF in tiles of 256, one pixel wider than a tile", Size(Of(squares, (256, 4, 1, narrow), (257, 4, 1, tallest), (258, 3, 1, 1), (259, 3, 1, 8),
+            (262, 3, 1, 1), (322, 4, 1, 256), (323, 4, 1, 256), (324, 1, 2 * 256, 8 + (uint)square.Length))), narrow + "x" + tallest);
+
+        // Each of the four planes has strips of its own.
+        const int quarter = 1 << 18;
+        foreach (var (name, packing, one) in new[] { ("Deflate", 8u, strip), ("LZW", 5u, new byte[2]) })
+            Costs("a TIFF of a million strips in four planes, " + name, Of(Same(one, 4 * quarter), (256, 4, 1, 1), (257, 4, 1, quarter), (258, 3, 1, 8), (259, 3, 1, packing),
+                (262, 3, 1, 2), (277, 3, 1, 4), (278, 4, 1, 1), (284, 3, 1, 2), (273, 1, 4 * quarter, 8 + (uint)one.Length)), "none");
+
+        // A tile is packed whole, and its first row alone is in the picture.
+        var noise = new byte[64 * 64];
+        new Random(5).NextBytes(noise);
+        var deflated = new MemoryStream();
+        using (var z = new System.IO.Compression.ZLibStream(deflated, System.IO.Compression.CompressionLevel.SmallestSize)) z.Write(noise);
+        var literal = new MemoryStream();
+        foreach (var b in noise) { literal.WriteByte(0); literal.WriteByte(b); }
+        var codes = new MemoryStream();
+        {
+            int held = 0, bits = 0;
+            void Code(int c) { held = held << 9 | c; bits += 9; while (bits >= 8) { codes.WriteByte((byte)(held >> bits - 8)); bits -= 8; held &= (1 << bits) - 1; } }
+            for (int i = 0; i < noise.Length; i++) { if (i % 100 == 0) Code(256); Code(noise[i]); }
+            Code(257); Code(0);
+        }
+        foreach (var (name, packing, data) in new[] { ("Deflate", 8, deflated.ToArray()), ("PackBits", 32773, literal.ToArray()), ("LZW", 5, codes.ToArray()) })
+            Costs("a tile cut to its first row, " + name, Of(data, (256, 4, 1, 2), (257, 4, 1, 1), (258, 3, 1, 8), (259, 3, 1, (uint)packing), (262, 3, 1, 1),
+                (322, 4, 1, 64), (323, 4, 1, 64), (324, 4, 1, 8), (325, 4, 1, (uint)data.Length)), $"2x1 {noise[0]:X2}{noise[0]:X2}{noise[0]:X2}FF{noise[1]:X2}{noise[1]:X2}{noise[1]:X2}FF");
+
+        // Directories that run in a ring.
+        var note = new byte[3000];
+        note[0] = 0x55;
+        var ring = Of(note, (256, 4, 1, 1), (257, 4, 1, 1), (258, 3, 1, 8), (259, 3, 1, 1), (262, 3, 1, 1), (273, 4, 1, 8), (700, 1, 3000, 8));
+        BitConverter.TryWriteBytes(ring.AsSpan(ring.Length - 4), 8 + note.Length);
+        Costs("a TIFF whose directories run in a ring", ring, "1x1 555555FF");
+
+        static byte[] Piece(ushort width, ushort height, params byte[] codes) =>
+            [0x2C, 0, 0, 0, 0, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0, 2, (byte)codes.Length, .. codes, 0];
+        Costs("a GIF whose second frame is the largest", [.. Gif(2, 2)[..19], .. Piece(1, 1, 0x44, 1), .. Piece(2, 2, 0x4C, 0x12, 0x05), 0x3B], "2x2 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF");
+        // Windows keeps what decoded of a GIF, with the rest clear.
+        Costs("one whose largest frame is cut off", [.. Gif(2, 2)[..19], .. Piece(1, 1, 0x44, 1), .. Piece(2, 2, 0x4C, 0x12, 0x05)[..^4]], "2x2 00000000000000000000000000000000");
+        Costs("one whose smallest is", [.. Gif(2, 2)[..19], .. Piece(2, 2, 0x4C, 0x12, 0x05), .. Piece(1, 1, 0x44, 1)[..^3]], "2x2 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF");
     }
 
     static DateTime s_written = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);

@@ -10,6 +10,7 @@ static partial class ClientCheck
 {
     internal static async Task<int> RunPage()
     {
+        SetUpCheck.Layouts();
         PeerIdentity own = PeerIdentity.Generate(), theirs = PeerIdentity.Generate(), olds = PeerIdentity.Generate();
         LinkServer Make(PeerIdentity mine, byte[] knows, params PeerIdentity[] others)
         {
@@ -181,7 +182,16 @@ static partial class ClientCheck
         Is("and stopped", pc.Next(), Leaves);
 
         Is("the rest of the box knows the display", box.Seen == s_tv);
+        box.More.Stands = true;
+        box.Pads.Look(PadGlance.Both);
+        Until(() => box.Pads.Held && box.Shows.Contains("A Shelf"));
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Down, PadKey.Accept);
+        box.More.Keys = new ScreenKeys("", false, 9, () => { });
+        Comes("a page has its keyboard up", () => box.Pads.Typing != null);
         box.Client.Use(false);
+        Comes("the display is turned off under it, and nothing is typed any more", () => box.Pads.Typing == null && !box.Pads.Held);
+        (box.More.Keys, box.More.Stands) = (null, false);
         Comes("a change made elsewhere moves the switch", () => { page.Look(); return !page.UsesDisplay; });
         Comes("and the rest of the box knows that there is none", () => box.Seen == null);
         for (int i = 0; i < 20; i++) page.UsesDisplay = i % 2 == 0;

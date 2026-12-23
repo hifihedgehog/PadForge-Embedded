@@ -991,6 +991,10 @@ static partial class ClientCheck
         void Do(TouchStep step, uint finger, double x, double y) => box.Touch.Take(new TouchNews(step, finger, x / s_tv.CanvasWidth, y / s_tv.CanvasHeight, false, 1));
         void Tap(string row)
         {
+            // A page has a name before it is drawn, and until it is, a finger
+            // goes to the picture. The next look around comes after both.
+            int looks = box.Looks;
+            Until(() => box.Looks != looks);
             using var painter = new ScreenPainter(s_tv.CanvasWidth, s_tv.CanvasHeight);
             painter.Paint(box.Client.Page, 0);
             var place = painter.Parts.First(p => p.What is System.Runtime.CompilerServices.ITuple all && all[0] is ScreenRow r && r.Text == row).Place;
