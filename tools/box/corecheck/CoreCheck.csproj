@@ -13,6 +13,9 @@
     <!-- padforge names the model's own HMDeviceExtractor, which has the name of
          HIDMaestro.Core's (HidCheck.cs). -->
     <ProjectReference Include="../model/BoxModel.csproj" Aliases="global,padforge" />
+    <!-- "box" names the listener of the box, whose types have the names of
+         .NET's (VisitCheck.cs). -->
+    <ProjectReference Include="../httplistener/BoxHttpListener.csproj" Aliases="box" />
     <!-- BoxModel's direct references do not pass through a project
          reference, so the check names them as BoxModel.csproj does. -->
     <Reference Include="HIDMaestro.Core"><HintPath>$(HMCoreDll)</HintPath></Reference>

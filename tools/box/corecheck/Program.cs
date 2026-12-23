@@ -82,6 +82,8 @@
 // --play checks a browser's talk with a linked PC through the box
 // (PlayCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
+// --visits checks what the listener does with visitors that mean harm
+// (VisitCheck.cs).
 // --wifi checks when a box restarts for its Wi-Fi chip (WifiCheck.cs), and what
 // a new box needs on its own display (SetUpCheck.cs).
 // --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
@@ -156,6 +158,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--touch") return TouchCheck.Run(args);
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
         if (args.Length > 0 && args[0] == "--imports") return ImportCheck.Run();
+        if (args.Length > 0 && args[0] == "--visits") return VisitCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
         if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();
         if (args.Length > 3 && args[0] == "--serial") return SerialCheck.Dialog(args);

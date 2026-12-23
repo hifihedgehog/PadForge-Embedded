@@ -4,8 +4,9 @@
 // Web Controller serves HTTPS through HttpListener, and on Windows http.sys
 // gives that its certificate and runs its handshakes. This file answers for
 // http.sys in both places where the listener asks, and sets up the socket that
-// listens as http.sys has it. The listener's other files are .NET's, unchanged
-// but for the calls of Tune and Spare (BoxHttpListener.csproj).
+// listens as http.sys has it. What the listener does for a visitor that means
+// harm is in HttpListener.Visits.cs. The listener's other files are .NET's,
+// unchanged but for the calls into these two (BoxHttpListener.csproj).
 //
 // - LoadCertificateAndKey: .NET's returns null (20-24), and the endpoint then
 //   closes every connection to an https prefix (HttpEndPointListener.cs
@@ -76,6 +77,11 @@ namespace System.Net
         /// back.</summary>
         internal static HttpListenerContext Spare(HttpListenerContext visit)
         {
+            // The web socket's context gets a copy of the request's cookies,
+            // which nobody reads here. The listener compares each one with every
+            // one before it, and a head full of them kept a processor busy for a
+            // second, before any code was asked for.
+            CookiesOf(visit.Request) ??= new CookieCollection();
             if (OperatingSystem.IsLinux() && visit.Request.QueryString["view"] != null) SocketOf(visit.Connection)?.SetRawSocketOption(6, 18, new byte[4]);
             return visit;
         }
