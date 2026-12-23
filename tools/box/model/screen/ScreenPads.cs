@@ -213,6 +213,7 @@ namespace BoxModel
         void Settle();
         bool TryTake(out PadKey key);
         PadGlance Glance();
+        void Type(ScreenKeys keys) { }
     }
 
     /// <summary>The controllers for the pages of the box's screen. The screen's
@@ -242,12 +243,16 @@ namespace BoxModel
         private long _until;
         private volatile bool _settle;
         private volatile OskFamily _labels;
+        private volatile ScreenKeys _keys;
 
         // The input loop's thread.
         private readonly Dictionary<Guid, Seat> _seats = new();
         private bool _spoke;
         private Guid _labelsOf;
         private long _passes;
+        private readonly List<(UserDevice Device, CustomInputState State)> _typists = new();
+        private readonly OskControlState _typed = new();
+        private int _typing;
 
         // The screen's thread.
         private bool _holding;
@@ -328,6 +333,15 @@ namespace BoxModel
         /// a page that has just come up.</summary>
         public void Settle() => _settle = true;
 
+        /// <summary>An on-screen keyboard has the controllers in place of the
+        /// pages, or null when none has.</summary>
+        public void Type(ScreenKeys keys)
+        {
+            if (keys == _keys) return;
+            keys?.Settle();
+            _keys = keys;
+        }
+
         /// <summary>The next press.</summary>
         public bool TryTake(out PadKey key)
         {
@@ -382,6 +396,7 @@ namespace BoxModel
             {
                 engine.LetGoForScreen();
                 _seats.Clear();
+                _keys?.Settle();
                 Unhook();
                 return;
             }
@@ -390,12 +405,21 @@ namespace BoxModel
             _passes++;
             bool settle = _settle;
             if (settle) _settle = false;
+            var keys = _keys;
+            _typists.Clear();
             for (int i = 0; i < count; i++)
             {
                 var ud = devices[i];
                 if (!InputManager.MovesScreen(ud) || _leaveOut(ud.InstanceGuid)) continue;
                 engine.HoldForScreen(ud);
                 if (ud.ReadInputState is not { } state) continue;
+                if (keys != null)
+                {
+                    // Its seat misses this pass, so what is down when the typing
+                    // ends counts for nothing on the page that follows.
+                    _typists.Add((ud, state));
+                    continue;
+                }
                 if (!_seats.TryGetValue(ud.InstanceGuid, out var seat)) _seats[ud.InstanceGuid] = seat = new Seat();
                 // One that was away for a pass has connected again, often by
                 // the press of a button.
@@ -408,6 +432,12 @@ namespace BoxModel
                 if (ud.InstanceGuid != _labelsOf) Label(ud);
                 _pressed();
             }
+            if (keys == null) return;
+            // One that has just connected did so by the press of a button.
+            if (_typists.Count > _typing) keys.Settle();
+            _typing = _typists.Count;
+            engine.ReadForScreen(_typists, _typed);
+            keys.Tick(_typed, now);
         }
 
         private void Say(PadKey key)

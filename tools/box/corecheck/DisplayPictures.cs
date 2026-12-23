@@ -136,17 +136,19 @@ static class DisplayPictures
     static void Codes(List<(string Name, ScreenPage Page)> pages)
     {
         foreach (var (width, height) in Sizes)
+        foreach (string name in new[] { "first-none", "first-code" })
         {
-            var page = pages.First(p => p.Name == "first-none").Page;
+            var page = pages.First(p => p.Name == name).Page;
+            string link = page.Address + (page.Code.Length > 0 ? "?code=" + page.Code : "");
             using var painter = new ScreenPainter(width, height);
             painter.Paint(page, 0);
-            var place = painter.Parts.FirstOrDefault(p => p.What is string s && s == page.Address).Place;
+            var place = painter.Parts.FirstOrDefault(p => p.What is string s && s == link).Place;
             place = new(place.X + 1, place.Y + 1, place.Width - 2, place.Height - 2);
-            var dark = QrCode.Encode(page.Address);
+            var dark = QrCode.Encode(link);
             int count = dark.GetLength(0) + 8, module = place.Width / count, wrong = 0;
             if (module < 3 || module * count != place.Width || place.Width != place.Height)
             {
-                Is($"{width}x{height}: the code for a camera", false, $"{place}, {count} modules");
+                Is($"{width}x{height}: the code for a camera on {name}", false, $"{place}, {count} modules");
                 continue;
             }
             var pixels = Pixels(painter, width, height, place);
@@ -157,7 +159,7 @@ static class DisplayPictures
                     bool ink = x >= 4 && y >= 4 && x < count - 4 && y < count - 4 && dark[x - 4, y - 4];
                     if (at != (ink ? 0xFF000000u : 0xFFFFFFFFu)) wrong++;
                 }
-            Is($"{width}x{height}: the code for a camera, {module} pixels a module", wrong <= 4, wrong + " modules are wrong");
+            Is($"{width}x{height}: the code for a camera on {name}, {module} pixels a module", wrong <= 4, wrong + " modules are wrong");
         }
     }
 

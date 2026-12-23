@@ -1,5 +1,6 @@
 // CoreCheck --wifi: when a box restarts for a Wi-Fi chip that has stopped
-// answering (model/BoxWifi.cs), on a made-up clock.
+// answering (model/BoxWifi.cs), on a made-up clock. What a new box needs on its
+// own display goes along (SetUpCheck.cs).
 using BoxModel;
 
 static class WifiCheck
@@ -57,6 +58,6 @@ static class WifiCheck
         at = After(60 * Minute);
         Is($"a chip that answered and hangs again: a restart after {at / 1000.0} s", at == Quiet + BoxWifi.LookMs, true);
         Console.WriteLine(failed == 0 ? "all hold" : failed + " failed");
-        return failed == 0 ? 0 : 1;
+        return SetUpCheck.Run() | (failed == 0 ? 0 : 1);
     }
 }

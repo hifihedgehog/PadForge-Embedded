@@ -68,6 +68,12 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
     /// <summary>The box's page in a browser, which is shown as a code for a
     /// phone's camera too.</summary>
     internal string Address { get; init; } = "";
+    /// <summary>The access code that opens that page, or nothing where it is
+    /// kept back. It is in the phone's code too.</summary>
+    internal string Code { get; init; } = "";
+    /// <summary>The on-screen keyboard and its line, which then have the
+    /// controllers. The page has no rows.</summary>
+    internal ScreenKeysView Keys { get; init; }
     internal IReadOnlyList<ScreenHint> Hints { get; init; } = [];
     internal OskFamily Labels { get; init; }
     /// <summary>It came up by itself, so a press of a moment ago was meant for
@@ -76,7 +82,7 @@ internal sealed record ScreenPage(string Id, ScreenGround Ground, string Title)
 
     public bool Equals(ScreenPage other)
         => other is not null && Id == other.Id && Ground == other.Ground && Title == other.Title && Line == other.Line && Busy == other.Busy
-            && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Labels == other.Labels
+            && Picked == other.Picked && Live == other.Live && Note == other.Note && Address == other.Address && Code == other.Code && Keys == other.Keys && Labels == other.Labels
             && Rows.SequenceEqual(other.Rows) && Hints.SequenceEqual(other.Hints);
 
     public override int GetHashCode() => HashCode.Combine(Id, Title, Line, Picked, Rows.Count);
@@ -140,6 +146,9 @@ internal sealed record ScreenFacts
     internal bool Decodes { get; init; }
     internal int Controllers { get; init; }
     internal string Address { get; init; } = "";
+    /// <summary>The access code of the box's page while nobody has used it yet,
+    /// or nothing.</summary>
+    internal string Code { get; init; } = "";
     /// <summary>The screen has the controllers.</summary>
     internal bool Holds { get; init; }
     /// <summary>Somebody else could have them.</summary>
@@ -200,6 +209,10 @@ internal static class ScreenWords
         LinkWatchState.Watching => held ? "Waiting for Windows" : "Playing",
         _ => "Reconnecting",
     };
+
+    /// <summary>Beside the access code, as PadForge's own page calls
+    /// it.</summary>
+    internal const string Code = "Access Code";
 
     /// <summary>Beside the address and its code.</summary>
     internal const string Browser = "Scan with a phone in the same network, or open the address on a PC.";
@@ -423,7 +436,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
 
     private ScreenPage Start(ScreenFacts f)
     {
-        var page = new ScreenPage("start", ScreenGround.Full, "PadForge") { Address = f.Address, Note = Controllers(f.Controllers) };
+        var page = new ScreenPage("start", ScreenGround.Full, "PadForge") { Address = f.Address, Code = f.Code, Note = Controllers(f.Controllers) };
         // What keeps everything else from working comes first.
         if (!f.EngineRuns) return page with { Line = "The engine is stopped, so no controller works. Open PadForge in a browser and start it there.", Note = "" };
         var hints = new List<ScreenHint>();
@@ -447,7 +460,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         return page with { Hints = f.Holds ? hints : TakeThem };
     }
 
-    private static readonly ScreenHint[] TakeThem = [new(OskInput.View, OskInput.Menu, "Hold both for a second to use the controllers here")];
+    internal static readonly ScreenHint[] TakeThem = [new(OskInput.View, OskInput.Menu, "Hold both for a second to use the controllers here")];
 
     private static string Controllers(int count) => count switch
     {

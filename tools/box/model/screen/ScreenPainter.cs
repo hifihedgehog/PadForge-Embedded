@@ -27,7 +27,7 @@ using SkiaSharp;
 
 namespace BoxModel;
 
-internal sealed class ScreenPainter : IDisposable
+internal sealed partial class ScreenPainter : IDisposable
 {
     /// <summary>One turn of the ring, as on PadForge's page, and the steps it is
     /// drawn in.</summary>
@@ -279,7 +279,8 @@ internal sealed class ScreenPainter : IDisposable
         }
         var ground = page.Ground == ScreenGround.Full ? _look.Ground : _look.Veil;
         Add(new(0, 0, _width, _height), ground, c => c.DrawColor(ground, SKBlendMode.Src));
-        if (page.Address.Length > 0) First(page);
+        if (page.Keys != null) Keyboard(page);
+        else if (page.Address.Length > 0) First(page);
         else Middle(page, step);
     }
 
@@ -306,28 +307,37 @@ internal sealed class ScreenPainter : IDisposable
         if (page.Rows.Count > 0) Rows(page, x, y += U(26), left, fit, U(63), U(9), U(24), centered: false);
         if (note > 0) Text(page.Note, U(19), _look.Quiet, x, y + rows + U(20), left, 2);
 
-        Browser(page.Address, x + left + gap, edge, bottom, right);
+        Browser(page.Address, page.Code, x + left + gap, edge, bottom, right);
     }
 
     /// <summary>The box's address as a code for a phone's camera, and as a text
-    /// for everybody else.</summary>
-    private void Browser(string address, double x, double top, double bottom, double width)
+    /// for everybody else. An access code that may be seen is in the first and
+    /// stands under the second.</summary>
+    private void Browser(string address, string access, double x, double top, double bottom, double width)
     {
+        string link = access.Length == 0 ? address : address + "?code=" + access;
         double size = U(18);
         // A name longer than the place takes smaller letters.
         double word = BoxText.MinWidth(new BoxText.Request { Text = address, Culture = CultureInfo.InvariantCulture, Family = s_family, Weight = FontWeights.Bold, EmSize = size });
         size *= Math.Min(1, width / Math.Max(1, word));
         var place = Lay(address, size, _look.Text, width, 3, bold: true);
         var words = Lay(ScreenWords.Browser, U(17), _look.Quiet, width, 5);
-        var dark = QrCode.Encode(address);
+        BoxText.Layout name = null, digits = null;
+        double code = 0;
+        if (access.Length > 0)
+        {
+            (name, digits) = (Lay(ScreenWords.Code, U(17), _look.Quiet, width), Lay(access, U(28), _look.Text, width, bold: true));
+            code = digits.Height + U(6);
+        }
+        var dark = QrCode.Encode(link);
         int count = dark == null ? 0 : dark.GetLength(0) + 8;
-        double room = Math.Min(width, bottom - top - U(16) - place.Height - U(6) - words.Height);
+        double room = Math.Min(width, bottom - top - U(16) - place.Height - code - U(6) - words.Height);
         int module = count == 0 ? 0 : (int)(room / count), side = module * count;
-        double all = side + (side > 0 ? U(16) : 0) + place.Height + U(6) + words.Height, y = Math.Max(top, (top + bottom - all) / 2);
+        double all = side + (side > 0 ? U(16) : 0) + place.Height + code + U(6) + words.Height, y = Math.Max(top, (top + bottom - all) / 2);
         if (side > 0)
         {
             var r = new ScreenRect((int)Math.Round(x), (int)Math.Round(y), side, side);
-            Add(Grown(r), address, c =>
+            Add(Grown(r), link, c =>
             {
                 // Four clear modules on each side belong to the code.
                 Box(c, r, 2 * module, SKColors.White, default, 0);
@@ -339,6 +349,16 @@ internal sealed class ScreenPainter : IDisposable
             y += side + U(16);
         }
         y += Text(address, size, _look.Text, x, y, width, 3, bold: true) + U(6);
+        if (code > 0)
+        {
+            double middle = y + digits.Height / 2, second = x + name.Width + U(12);
+            Add(Around(x, y, second + digits.Width - x, digits.Height), (access, _look), c =>
+            {
+                Line(c, name, x, middle);
+                Line(c, digits, second, middle);
+            });
+            y += code;
+        }
         Text(ScreenWords.Browser, U(17), _look.Quiet, x, y, width, 5);
     }
 

@@ -17,14 +17,28 @@ Requests are one line of JSON each, and so are the answers:
                       it was switched on, joined: the mark of the last
                       join that left one, a UUID, or null, and
                       needs_restart: whether the Wi-Fi chip has stopped
-                      answering and only a restart of the box helps
+                      answering and only a restart of the box helps. For
+                      the box's own display also reason: why the last join
+                      failed (password, gone, address or null), network:
+                      the name of the Wi-Fi network the box is on, or
+                      null, saved: whether it knows a network to go back
+                      to, and scanning: whether a scan is to come or under
+                      way
   {"op": "networks"}  the networks of the last scan
+  {"op": "scan"}      scan again. The access point closes for that, so
+                      with somebody on it the last scan stays.
   {"op": "join", "id": HEX, "password": TEXT}
                       join the scanned network whose name's bytes are HEX.
                       The answer comes before the access point closes,
                       as wifi-connect answers its connect request
                       (src/server.rs 182-203, src/network.rs 220-293).
                       An accepted join's answer has had_network too.
+                      A hidden network comes as "name": TEXT in place of
+                      its id. The box joins from its access point alone,
+                      unless "leave": true says that it may leave the
+                      network it is on or looks for. The box's own display
+                      says so, whose user stands at the box and can choose
+                      again when the join fails.
   {"op": "restart"}   restart the box for its Wi-Fi chip, which the helper
                       does only while needs_restart holds. The page server
                       asks for it once nobody has used the box for a while
@@ -100,8 +114,9 @@ def log(msg):
 
 # Commands
 
-def run(args, timeout=90):
-    """Runs a command without a shell. Returns its exit code and stdout.
+def run(args, timeout=90, errors=False):
+    """Runs a command without a shell. Returns its exit code and stdout, and
+    with errors also what it says of a failure.
     In the C locale nmcli writes each character outside ASCII as '?', in a
     network's name and in a password alike, and in C.UTF-8 it writes them
     as they are. Debian's
@@ -109,7 +124,7 @@ def run(args, timeout=90):
     env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8"}
     try:
         p = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, env=env, timeout=timeout)
+                           stderr=subprocess.STDOUT if errors else subprocess.DEVNULL, env=env, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
         return 1, ""
     return p.returncode, p.stdout.decode("utf-8", "replace")
@@ -341,6 +356,19 @@ def hides_a_name(text):
     return any(len(f) >= 4 and f[3] == "Infra" and not f[0] for f in rows)
 
 
+def hidden_network(name, password):
+    """A network that no scan shows, from the name and the password somebody
+    typed, or None for a name no network can have. With a password it is WPA2
+    or WPA3, and NetworkManager offers both under WPA2's key management
+    (nm_supplicant_config_add_setting_wireless_security,
+    src/core/supplicant/nm-supplicant-config.c at 826e37b)."""
+    raw = name.encode("utf-8", "replace")
+    if not 1 <= len(raw) <= 32:
+        return None
+    return {"id": raw.hex().upper(), "ssid": display_name(raw), "signal": 0, "security": "",
+            "key_mgmt": "wpa-psk" if password else "none", "hidden": True}
+
+
 HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 
 
@@ -465,8 +493,14 @@ class KernelLog:
 class Nm:
     """The NetworkManager calls the helper makes, through nmcli and iw."""
 
+    # nmcli's exit code when its own wait ends (NMC_RESULT_ERROR_TIMEOUT_EXPIRED,
+    # src/nmcli/nmcli.h at 826e37b).
+    TIMED_OUT = 3
+
     def __init__(self, runner=run):
         self.run = runner
+        self.wifi = None      # the Wi-Fi connection the box is on, by its UUID
+        self.failed = None    # why the last connection did not come up
 
     def wait_startup(self, seconds):
         self.run(["nm-online", "-s", "-q", "-t", str(seconds)], timeout=seconds + 10)
@@ -481,8 +515,10 @@ class Nm:
         return rows
 
     def network_state(self, hotspot_uuid):
-        state = "none"
-        for u, kind, st in self.active():
+        state, rows = "none", self.active()
+        self.wifi = next((u for u, kind, st in rows if u != hotspot_uuid and kind == "802-11-wireless"
+                          and st == "activated"), None)
+        for u, kind, st in rows:
             if u == hotspot_uuid or kind == "loopback":
                 continue
             if st == "activated":
@@ -502,8 +538,34 @@ class Nm:
         return self.run(["nmcli", "connection", "load", path])[0] == 0
 
     def up(self, conn_uuid, wait):
-        return self.run(["nmcli", "--wait", str(wait), "connection", "up", "uuid", conn_uuid],
-                        timeout=wait + 15)[0] == 0
+        code, out = self.run(["nmcli", "--wait", str(wait), "connection", "up", "uuid", conn_uuid],
+                             timeout=wait + 15, errors=True)
+        self.failed = self._why(code, out) if code != 0 else None
+        return code == 0
+
+    def _why(self, code, text):
+        """Why a connection did not come up, as far as nmcli's words say it
+        (nmc_device_reason_to_string, src/libnmc-base/nm-client-utils.c at
+        826e37b). NetworkManager asks for the secrets anew when the network
+        turns the password down. It waits as long for an address as the
+        helper waits for nmcli, so nmcli's wait can end first, while the
+        device still asks for one."""
+        if "Secrets were required" in text:
+            return "password"
+        if "network could not be found" in text:
+            return "gone"
+        if "IP configuration" in text or "DHCP" in text:
+            return "address"
+        if code == self.TIMED_OUT:
+            state = self.run(["nmcli", "-g", "GENERAL.STATE", "device", "show", IFNAME])[1]
+            if state.startswith("70 "):   # NM_DEVICE_STATE_IP_CONFIG
+                return "address"
+        return None
+
+    def name_of(self, conn_uuid):
+        """The name of a saved connection's network, as nmcli shows it."""
+        code, out = self.run(["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "uuid", conn_uuid])
+        return split_terse(out.split("\n", 1)[0])[0] if code == 0 else ""
 
     def down(self, conn_uuid):
         self.run(["nmcli", "connection", "down", "uuid", conn_uuid], timeout=30)
@@ -602,6 +664,11 @@ class Helper:
         self.restarts_file = restarts_file
         self.restarts = read_count(restarts_file)
         self.filtered = False
+        self.reason = None
+        self.scan_wanted = False
+        self.saved = False
+        self.wifi = None
+        self.network = None
 
     # Requests from the page server, on the socket's thread
 
@@ -610,13 +677,18 @@ class Helper:
         with self.lock:
             if op == "state":
                 up = self.state == "hotspot"
-                return {"state": self.state, "name": self.name if up else None,
+                return {"state": self.state if self.join_request is None else "joining",
+                        "name": self.name if up else None,
                         "address": ADDRESS if up else None, "error": self.error,
                         "had_network": self.had_network, "joined": self.joined,
-                        "needs_restart": self.needs_restart}
+                        "needs_restart": self.needs_restart, "reason": self.reason,
+                        "network": self.network, "saved": self.saved, "scanning": self.scan_wanted}
             if op == "networks":
                 return {"networks": [{"id": n["id"], "ssid": n["ssid"], "signal": n["signal"],
                                       "security": n["key_mgmt"] or "unsupported"} for n in self.networks]}
+            if op == "scan":
+                self.scan_wanted = True
+                return {"accepted": True}
             if op == "join":
                 return self._accept_join(req)
             if op == "restart":
@@ -625,12 +697,15 @@ class Helper:
         return {"error": "unknown request"}
 
     def _accept_join(self, req):
-        if self.state != "hotspot" or self.join_request is not None:
+        if self.state != "hotspot" and req.get("leave") is not True or self.join_request is not None:
             return {"accepted": False, "error": "not ready"}
-        nid, password = req.get("id"), req.get("password", "")
-        if not isinstance(nid, str) or not isinstance(password, str):
+        nid, name, password = req.get("id"), req.get("name"), req.get("password", "")
+        if not isinstance(password, str) or not isinstance(name if nid is None else nid, str):
             return {"accepted": False, "error": "bad request"}
-        net = next((n for n in self.networks if n["id"] == nid), None)
+        if nid is None:
+            net = hidden_network(name, password)
+        else:
+            net = next((n for n in self.networks if n["id"] == nid), None)
         if net is None or bytes.fromhex(net["id"]) == self.name_raw:
             return {"accepted": False, "error": "unknown network"}
         if net["key_mgmt"] is None:
@@ -641,6 +716,7 @@ class Helper:
         # mark is settled here, with the answer that says so.
         self.join_request = (net, password, not self.had_network)
         self.state = "joining"
+        self.error = self.reason = None
         return {"accepted": True, "had_network": self.had_network}
 
     # The state machine, on the main thread
@@ -659,12 +735,15 @@ class Helper:
     def step(self):
         self._watch_chip()
         with self.lock:
-            req, state = self.join_request, self.state
+            req, state, scan = self.join_request, self.state, self.scan_wanted
         if req is not None:
             self._join(*req)
             return
         if self.filtered and state != "hotspot":
             self._filter(False)
+        if scan:
+            self._scan_again(state)
+            return
         now = self.clock()
         net = self._network()
         if state == "hotspot":
@@ -699,6 +778,18 @@ class Helper:
             self._open_hotspot(scan=True)
         else:
             self._set("connecting")
+
+    def _scan_again(self, state):
+        """The scan somebody asked for on the box's own display. An access
+        point that nobody is on closes for it, as in _retry_saved. With a
+        phone on it, that phone's user is choosing a network too."""
+        if state != "hotspot":
+            self.networks_from(self.nm.scan(self.name_raw)[0])
+        elif self.nm.stations() == 0:
+            self._close_hotspot()
+            self._open_hotspot(scan=True)
+        with self.lock:
+            self.scan_wanted = False
 
     def _watch_chip(self):
         """The Wi-Fi chip of a Raspberry Pi can stop answering for good. A
@@ -745,6 +836,11 @@ class Helper:
 
     def _network(self):
         net = self.nm.network_state(self.hotspot_uuid)
+        if self.nm.wifi != self.wifi:
+            self.wifi = self.nm.wifi
+            name = shown(self.nm.name_of(self.wifi)) if self.wifi is not None else ""
+            with self.lock:
+                self.network = name or None
         if net == "connected":
             self._note_network()
         return net
@@ -836,6 +932,9 @@ class Helper:
             self._try_again_later()
             return
         self.hotspot_since = self.clock()
+        saved = bool(self.nm.saved_wifi(skip={self.hotspot_uuid}))
+        with self.lock:
+            self.saved = saved
         self._set("hotspot")
         log("access point up")
 
@@ -876,18 +975,20 @@ class Helper:
     def _join(self, net, password, marks):
         self.sleep(self.join_delay_s)
         log("joining the chosen network")
+        self._set("joining")
+        before = self.nm.network_state(self.hotspot_uuid), self.nm.wifi
         raw = bytes.fromhex(net["id"])
         # The profile replaces the ones saved for this name before. When one of
         # them says that the network hides its name, the new one says so too,
         # so that NetworkManager goes on asking for it.
         olds = [u for u, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}) if shown(ssid) == display_name(raw)]
-        hidden = any(self.nm.hides_name(u) for u in olds)
+        hidden = "hidden" in net or any(self.nm.hides_name(u) for u in olds)
         self._close_hotspot()
         conn_uuid = str(uuidlib.uuid4())
         path = os.path.join(self.etc_dir, "setup-%s.nmconnection" % conn_uuid)
         key_mgmt = net["key_mgmt"]
         psk = password if key_mgmt in ("wpa-psk", "sae") else None
-        error = None
+        error = reason = None
         try:
             write_atomic(path, keyfile_text(display_name(raw), conn_uuid, raw, key_mgmt, psk, hidden=hidden))
         except OSError:
@@ -897,16 +998,17 @@ class Helper:
         if error is None and psk is not None and self.nm.psk(conn_uuid) != psk:
             error = "could not save"
         if error is None and not (self.nm.up(conn_uuid, 45) and self._network() == "connected"):
-            error = "could not join"
+            error, reason = "could not join", self.nm.failed
         if error is None and marks:
             self._note_join(conn_uuid)
         with self.lock:
             self.join_request = None
+            self.error, self.reason = error, reason
         if error is None:
             for old_uuid in olds:
                 self.nm.delete(old_uuid)
             with self.lock:
-                self.error = None
+                self.saved = True
             log("joined the chosen network")
             self._set("connected")
             return
@@ -916,9 +1018,15 @@ class Helper:
             os.unlink(path)
         except OSError:
             pass
-        with self.lock:
-            self.error = error
-        self._open_hotspot(scan=True)
+        if before[0] != "connected":
+            self._open_hotspot(scan=True)
+            return
+        # The box was on a network and gets it back. The next step says
+        # whether it did.
+        if before[1] is not None and not self.stopping:
+            self.nm.up(before[1], 30)
+        self.lost_since = None
+        self._set("connecting")
 
     def _note_join(self, conn_uuid):
         """Leaves the mark of a join that worked on a box that had had no

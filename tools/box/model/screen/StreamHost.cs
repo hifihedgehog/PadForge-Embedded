@@ -53,6 +53,11 @@ internal interface IStreamHost
 
     /// <summary>The box's page.</summary>
     string Address { get; }
+
+    /// <summary>The access code of that page, and whether it has opened the page
+    /// once. A code that has is kept back, but for somebody who asks for it with
+    /// a controller in hand (ScreenCode).</summary>
+    (string Code, bool Used) Access => ("", true);
 }
 
 /// <param name="input">PadForge's input service, or null before it is
@@ -72,11 +77,15 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     /// opened.</summary>
     internal Func<bool> Browsers = () => false;
     internal string Page = "";
+    internal Func<(string Code, bool Used)> Code = () => ("", true);
 
     public IScreen NewScreen(ScreenWish wish) => new BoxScreen(wish, log) { Flipped = Flipped };
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
     public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
-    public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [];
+    public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) =>
+    [
+        new ScreenCode(() => Code()),
+    ];
     /// <summary>The lowest first.</summary>
     public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [new MagnifierLayer(wake), .. OverlayLayers.All(wake)];
 
@@ -91,4 +100,5 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     public bool MotionIsRead => input()?.MotionIsRead == true;
     public bool BrowserWatches => Browsers();
     public string Address => Page;
+    public (string Code, bool Used) Access => Code();
 }

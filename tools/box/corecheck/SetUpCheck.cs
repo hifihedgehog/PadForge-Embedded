@@ -1,0 +1,203 @@
+// CoreCheck --wifi, beside WifiCheck.cs: what a new box needs on its own
+// display before anybody has opened its page. All networks, passwords and codes
+// here are made up.
+using System.Runtime.InteropServices;
+using BoxModel;
+using PadForge.Common.Input.OnScreenKeyboard;
+using PadForge.Engine.Menus;
+
+static class SetUpCheck
+{
+    static int s_failed;
+
+    static void Is(string what, string got, string wanted)
+    {
+        if (got != wanted) s_failed++;
+        Console.WriteLine((got == wanted ? "ok   " : "FAIL ") + what + (got == wanted ? "" : $": {got}, not {wanted}"));
+    }
+
+    static void Is(string what, bool holds) => Is(what, holds ? "so" : "not so", "so");
+
+    sealed class NoOrders : IScreenOrders
+    {
+        public void Watch(string fingerprint) { }
+        public void Stop() { }
+        public void View(ScreenView view) { }
+        public void Take() { }
+        public void Give() { }
+    }
+
+    const string Address = "http://padforge-embedded-c758.local:8088/";
+
+    static ScreenFacts Facts() => new() { LinkRuns = true, EngineRuns = true, Decodes = true, Controllers = 1, Address = Address, Holds = true };
+
+    static string Rows(ScreenPage page) => string.Join(", ", page.Rows.Select(r => (r.Id == page.Picked ? ">" : "") + r.Text + (r.Value.Length > 0 ? " = " + r.Value : "")));
+
+    static bool s_layouts;
+
+    /// <summary>PadForge asks Windows for the keyboard layout, and here as in the
+    /// program the box's own library answers (BoxCore.Resolve). The checks
+    /// that open a keyboard call this first.</summary>
+    internal static void Layouts()
+    {
+        if (s_layouts) return;
+        s_layouts = true;
+        NativeLibrary.SetDllImportResolver(typeof(OskEngine).Assembly, (library, _, _) => library == "user32.dll" ? NativeLibrary.Load("libwinshim.so") : IntPtr.Zero);
+    }
+
+    internal static int Run()
+    {
+        Layouts();
+        s_failed = 0;
+        TheCode();
+        TheKeys();
+        Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
+        return s_failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>Pages for the drawing (DisplayPictures.cs).</summary>
+    internal static List<(string Name, ScreenPage Page)> Samples()
+    {
+        var all = new List<(string, ScreenPage)> { ("first-code", new ScreenFlow(new NoOrders()).Page(Facts() with { Code = "120987" }, 0)) };
+        var flow = new ScreenFlow(new NoOrders(), [new ScreenCode(() => ("120987", true))]);
+        flow.Page(Facts(), 0);
+        flow.Press(PadKey.Accept, Facts(), 1000);
+        all.Add(("code", flow.Page(Facts(), 1000)));
+        var typed = new Typist("", secret: true, 64);
+        ScreenPage Keys(string title, string line) => new(title, ScreenGround.Full, title) { Line = line, Keys = typed.Keys.Look(), Hints = ScreenKeys.Hints, Live = true };
+        all.Add(("keys", Keys("Attic", "Password")));
+        foreach (char c in "correct horse") typed.Type(c.ToString());
+        all.Add(("keys-hidden", Keys("Attic", "A Wi-Fi password has 8 to 63 characters.")));
+        typed.Press(KeyboardControlAction.ShiftNextKey);
+        typed.Press(KeyboardControlAction.ShiftNextKey);
+        typed.On(OskSpecial.Function);
+        foreach (char c in " battery staple and a line that is longer") typed.Type(c.ToString());
+        all.Add(("keys-shown", Keys("A name of thirty-two letters, all", "Password") with { Labels = OskFamily.PlayStation }));
+        typed.Press(KeyboardControlAction.ShiftNextKey);
+        typed.Press(KeyboardControlAction.SymbolsPage);
+        all.Add(("keys-symbols", Keys("Attic", "Password") with { Labels = OskFamily.Nintendo, Live = false, Hints = ScreenFlow.TakeThem }));
+        return all;
+    }
+
+    /// <summary>Somebody at the on-screen keyboard. Each press is a millisecond
+    /// down and one up.</summary>
+    sealed class Typist
+    {
+        internal readonly ScreenKeys Keys;
+        internal int Woken;
+        readonly OskControlState _state = new();
+        long _now = 1000;
+
+        internal Typist(string text, bool secret, int most)
+        {
+            Keys = new ScreenKeys(text, secret, most, () => Woken++);
+            Keys.Tick(_state, _now);
+        }
+
+        internal void Press(KeyboardControlAction control, int ms = 1)
+        {
+            _state.Down[(int)control] = true;
+            for (int i = 0; i < ms; i++) Keys.Tick(_state, ++_now);
+            _state.Down[(int)control] = false;
+            Keys.Tick(_state, ++_now);
+        }
+
+        /// <summary>Steers to the key and presses it, as a person does with the
+        /// D-pad.</summary>
+        void Go(Func<OskViewKey, bool> wanted)
+        {
+            var board = Keys.Look().Board;
+            int row = Array.FindIndex(board.Rows, r => r.Any(wanted));
+            for (int i = 0; i < 20 && Keys.Look().Board.FocusRow != row; i++) Press(Keys.Look().Board.FocusRow < row ? KeyboardControlAction.MoveDown : KeyboardControlAction.MoveUp);
+            int at = Array.FindIndex(board.Rows[row], k => wanted(k));
+            for (int i = 0; i < 20 && Keys.Look().Board.FocusIndex != at; i++) Press(Keys.Look().Board.FocusIndex < at ? KeyboardControlAction.MoveRight : KeyboardControlAction.MoveLeft);
+            Press(KeyboardControlAction.TypeKey);
+        }
+
+        internal void On(OskSpecial key) => Go(k => k.Special == key);
+        internal void Type(string text) => Go(k => k.Kind == OskKeyKind.Special ? k.Special == OskSpecial.Space && text == " " : string.Equals(k.Label, text, StringComparison.OrdinalIgnoreCase));
+    }
+
+    static string Row(ScreenKeysView keys, int row) => string.Join(" ", keys.Board.Rows[row].Select(k => (k.Kind == OskKeyKind.Special ? ScreenKeys.Label(k, keys.Page) ?? k.Special.ToString() : k.Label) + (k.State > 0 ? "=" + k.State : "")));
+
+    static void TheKeys()
+    {
+        const string Dot = "\x2022";
+        var typist = new Typist("", secret: true, 16);
+        var keys = typist.Keys;
+        Is("the keyboard's rows", string.Join(" / ", Enumerable.Range(0, 5).Select(i => Row(keys.Look(), i))),
+            "` 1 2 3 4 5 6 7 8 9 0 - = Backspace / &123 q w e r t y u i o p [ ] \\ / Caps a s d f g h j k l ; ' Done / Shift z x c v b n m , . / Shift / Cancel Space Left Right Del Show password");
+        Is("each row is as wide as the others", keys.Look().Board.Rows.All(r => r.Sum(k => k.W) == keys.Look().Board.MaxW));
+        var same = keys.Look();
+        Is("nothing pressed, nothing new", ReferenceEquals(same, keys.Look()));
+        foreach (char c in "pass 1!") typist.Type(c == '!' ? "1" : c.ToString());
+        Is("a password is hidden as it is typed", keys.Look().Text, string.Concat(Enumerable.Repeat(Dot, 7)));
+        typist.On(OskSpecial.Function);
+        Is("until its key shows it", keys.Look().Text + ", " + Row(keys.Look(), 4), "pass 11, Cancel Space Left Right Del Hide password");
+        typist.Press(KeyboardControlAction.Backspace);
+        typist.Press(KeyboardControlAction.ShiftNextKey);
+        Is("Shift counts for one key", Row(keys.Look(), 3), "Shift=1 Z X C V B N M < > ? Shift=1");
+        typist.Type("!");
+        typist.Type("p");
+        Is("and is over then", keys.Text, "pass 1!p");
+        typist.On(OskSpecial.CapsLock);
+        typist.Type("w");
+        typist.Type("2");
+        typist.On(OskSpecial.CapsLock);
+        Is("Caps counts for letters", keys.Text, "pass 1!pW2");
+        typist.Press(KeyboardControlAction.CursorLeft);
+        typist.Press(KeyboardControlAction.CursorLeft);
+        typist.On(OskSpecial.Delete);
+        Is("the caret moves, and Del wipes after it", keys.Text + " " + keys.Look().Caret, "pass 1!p2 8");
+        typist.Press(KeyboardControlAction.SymbolsPage);
+        Is("the other page has PadForge's symbols and goes back by its key", Row(keys.Look(), 1), "abc \xE1 \xE9 \xED \xF3 \xFA \xF1 \xFC \xE7 \xE0 \xE8 \xF6 \xDF \xF8");
+        typist.Type("\xE9");
+        typist.On(OskSpecial.Page);
+        Is("its characters go in at the caret", keys.Text, "pass 1!p\xE9" + "2");
+        for (int i = 0; i < 20; i++) typist.Press(KeyboardControlAction.Space);
+        Is("the line takes so many bytes and no more", System.Text.Encoding.UTF8.GetByteCount(keys.Text) == 16);
+        typist.Press(KeyboardControlAction.Backspace, 500 + 5 * 33 + 5);
+        Is("a key that is held repeats as PadForge's does", keys.Text, "pass 1!2");
+        int woken = typist.Woken;
+        typist.On(OskSpecial.Enter);
+        Is("Done", keys.End == ScreenKeysEnd.Done && typist.Woken > woken);
+        typist.Press(KeyboardControlAction.Backspace);
+        Is("types nothing more", keys.Text, "pass 1!2");
+        keys.Resume();
+        typist.Press(KeyboardControlAction.Backspace);
+        typist.Press(KeyboardControlAction.Backspace);
+        Is("until it goes on. What was down at that moment counts for nothing", keys.Text, "pass 12");
+        typist.Press(KeyboardControlAction.Close);
+        Is("Cancel by its button", keys.End == ScreenKeysEnd.Canceled);
+        var name = new Typist("Attic", secret: false, 32);
+        Is("a line that is no password has no key to show it", Row(name.Keys.Look(), 4) + ", " + name.Keys.Look().Text + " " + name.Keys.Look().Caret, "Cancel Space Left Right Del, Attic 5");
+        name.On(OskSpecial.Esc);
+        Is("Cancel by its key", name.Keys.End == ScreenKeysEnd.Canceled);
+    }
+
+    static void TheCode()
+    {
+        (string Code, bool Used) code = ("120987", false);
+        var flow = new ScreenFlow(new NoOrders(), [new ScreenCode(() => code)]);
+        var f = Facts() with { Code = "120987" };
+        var first = flow.Page(f, 0);
+        Is("a code nobody used stands on the first page, and no row leads to it", first.Code + " " + first.Rows.Count, "120987 0");
+        code.Used = true;
+        f = Facts();
+        first = flow.Page(f, 1000);
+        Is("a used one is kept back", first.Code.Length == 0);
+        Is("and a row leads to it", Rows(first), ">Show the Access Code");
+        flow.Press(PadKey.Accept, f, 2000);
+        var page = flow.Page(f, 2000);
+        Is("a press shows it", page.Id + " " + page.Code + " " + page.Address + " " + page.Line, $"access-code 120987 {Address} It opens PadForge in a browser. This display shows it for 1:00.");
+        Is("for a minute", flow.Page(f, 61_999).Code == "120987" && flow.Page(f, 62_000).Id == "start");
+        flow.Press(PadKey.Accept, f, 70_000);
+        flow.Press(PadKey.Back, f, 71_000);
+        Is("or until back is pressed", flow.Page(f, 71_000).Id, "start");
+        flow.Press(PadKey.Accept, f, 80_000);
+        flow.Page(f with { Play = new ScreenPlay("P", "PC") }, 81_000);
+        Is("a picture that begins takes it away for good", flow.Page(f, 82_000).Id, "start");
+        code = ("", true);
+        Is("without a code there is no row", flow.Page(f, 83_000).Rows.Count == 0);
+    }
+}

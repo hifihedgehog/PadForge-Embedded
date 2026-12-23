@@ -9,6 +9,7 @@
 //   ScreenPages.cs    which page is up, and what a press on it does
 //   ScreenPainter.cs  how it looks
 //   ScreenParts.cs    more pages, and drawings that come by themselves
+//   ScreenKeys.cs     the on-screen keyboard
 //   ScreenPads.cs     the controllers, and who has them
 //   LinkPlay.cs       the PC's pictures and its sound
 //   StreamHost.cs     the rest of the program
@@ -82,6 +83,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenPc[] _pcs = [];
     bool _linkRuns, _engineRuns, _decodes, _hostPlays, _browserPlays;
     int _controllers;
+    string _code = "";
 
     // The picture that was asked for.
     readonly Dictionary<string, ScreenPicks> _picks = new(StringComparer.OrdinalIgnoreCase);
@@ -195,6 +197,9 @@ sealed class StreamClient : IScreenOrders, IDisposable
         var page = _light.Lit ? _flow.Page(Facts(), now) : null;
         // What is down was meant for the page before.
         if (page?.Id != _page?.Id) _pads.Settle();
+        _pads.Type(page?.Keys?.Keys);
+        // Whoever types looks at the display.
+        if (page?.Keys != _page?.Keys) _light.Light(now);
         _page = page;
         Draw(page, now);
         int wait = Math.Min(_holds ? HoldMs : GlanceMs, _painter.Rests(now));
@@ -243,6 +248,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _hostPlays = _host.CableTaken || _host.MotionIsRead;
         _browserPlays = _host.BrowserWatches;
         _controllers = _pads.Count();
+        _code = _host.Access is { Used: false } unused ? unused.Code : "";
     }
 
     /// <summary>The display came or went.</summary>
@@ -319,7 +325,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenFacts Facts() => new()
     {
         Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
-        Address = _host.Address, Holds = _holds, Others = _owner.HasOthers(Place()), Labels = _pads.Labels,
+        Address = _host.Address, Code = _code, Holds = _holds, Others = _owner.HasOthers(Place()), Labels = _pads.Labels,
         Play = _play == null ? null : new ScreenPlay(_pc, _name)
         {
             State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
