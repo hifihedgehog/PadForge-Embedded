@@ -36,7 +36,7 @@ internal sealed partial class ScreenPainter
             {
                 var key = board.Rows[row][i];
                 var place = Cell(x + key.Start * wide, y + row * high, key.W * wide - gap, high - gap);
-                Key(key, page.Keys.Page, place, Math.Min(wide, high) - gap, row == board.FocusRow && i == board.FocusIndex, page.Live);
+                Key(new(row, i), key, page.Keys.Page, place, Math.Min(wide, high) - gap, row == board.FocusRow && i == board.FocusIndex, page.Live);
             }
     }
 
@@ -69,7 +69,7 @@ internal sealed partial class ScreenPainter
         });
     }
 
-    private void Key(OskViewKey key, int page, ScreenRect r, double size, bool focus, bool live)
+    private void Key(ScreenKeySpot at, OskViewKey key, int page, ScreenRect r, double size, bool focus, bool live)
     {
         var look = _look;
         bool special = key.Kind == OskKeyKind.Special, lit = focus && live;
@@ -89,7 +89,7 @@ internal sealed partial class ScreenPainter
         double cx = r.X + r.Width / 2.0, cy = r.Y + r.Height / 2.0;
         var label = text == null ? null : Lay(text, letters, ink, r.Width - unit * 4);
         var above = second.Length == 0 ? null : Lay(second, unit * 12, corner, r.Width);
-        Add(Grown(r), (key.Special, text, second, size, key.State, key.Enabled, focus, live, look), c =>
+        Add(Grown(r), (at, key.Special, text, second, size, key.State, key.Enabled, focus, live, look), c =>
         {
             Box(c, r, unit * 7, fill, edge, thick);
             if (label != null) Line(c, label, cx - label.Width / 2, cy);

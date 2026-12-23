@@ -525,18 +525,24 @@ static class TouchCheck
     sealed class Lists(List<string> said) : IScreenPart
     {
         internal bool Asks;
+        internal readonly ScreenKeys Keys = new("", secret: false, 32, () => { });
         string _open;
-        public IEnumerable<ScreenRow> Entries(ScreenFacts f) => [new("list", "A List")];
+        public IEnumerable<ScreenRow> Entries(ScreenFacts f) => [new("list", "A List"), new("keys", "A Name")];
         public bool Calls(ScreenFacts f, long now) => Asks;
         public void Open(string entry, ScreenFacts f, long now) => _open = entry == "" ? "asks" : entry;
         public ScreenPage Page(ScreenFacts f, long now) => _open switch
         {
             "list" => new("list", ScreenGround.Full, "A List") { Address = "http://box.local", Rows = Enumerable.Range(1, 20).Select(n => new ScreenRow("r" + n, "Row " + n)).ToArray() },
+            "keys" => new("keys", ScreenGround.Full, "A Name") { Keys = Keys.Look() },
             "asks" => new("asks", ScreenGround.Full, "A Question") { Sudden = true, Rows = [new("yes", "Yes"), new("no", "No")], Hints = [new(PadForge.Common.Input.OnScreenKeyboard.OskInput.West, "Later")] },
             _ => null,
         };
         public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now) => said.Add($"{key} {picked?.Id}");
-        public void Tap(object what, ScreenFacts f, long now) => said.Add("tap " + ((what as ScreenHint?)?.Text ?? "a piece"));
+        public void Tap(object what, ScreenFacts f, long now)
+        {
+            if (what is ScreenKeySpot key) Keys.Tap(key);
+            else said.Add("tap " + ((what as ScreenHint?)?.Text ?? "a piece"));
+        }
         public void Close() => _open = null;
         public void Dispose() { }
     }
@@ -592,6 +598,13 @@ static class TouchCheck
             var place = _drawn.Parts.First(p => p.What is System.Runtime.CompilerServices.ITuple all
                 && (all[0] is ScreenRow row && row.Text == text || all[0] is ScreenHint hint && hint.Text == text || all[0] is bool up && text == (up ? "up" : "down"))).Place;
             return (place.X + place.Width * across, place.Y + place.Height / 2.0);
+        }
+
+        /// <summary>The middle of the key that reads so.</summary>
+        internal (double X, double Y) Key(string text)
+        {
+            var place = _drawn.Parts.First(p => p.What is System.Runtime.CompilerServices.ITuple { Length: > 2 } all && all[0] is ScreenKeySpot && (string)all[2] == text).Place;
+            return (place.X + place.Width / 2.0, place.Y + place.Height / 2.0);
         }
 
         internal void Do(TouchStep step, (double X, double Y) at, uint finger = 1)
@@ -671,6 +684,32 @@ static class TouchCheck
             hand.Now += 600;
             Is("half a second later it counts", hand.Tap(hand.On("Yes")), "Accept yes");
             Is("a button that a controller's page has no press for", hand.Tap(hand.On("Later")), "tap Later");
+        }
+
+        // The on-screen keyboard, with nobody's controller at hand.
+        using (var hand = new Hand(1280, 720))
+        {
+            hand.Now += 1000;
+            hand.Facts = hand.Facts with { Holds = false };
+            hand.Tap(hand.On("A Name"));
+            hand.Now += 1000;
+            hand.Show();
+            foreach (string key in new[] { "h", "o", "m", "e" }) hand.Tap(hand.Key(key));
+            Is("a finger types", hand.More.Keys.Text, "home");
+            hand.Do(TouchStep.Down, hand.Key("a"));
+            hand.Do(TouchStep.Down, hand.Key("b"), finger: 2);
+            hand.Do(TouchStep.Up, hand.Key("a"));
+            hand.Do(TouchStep.Up, hand.Key("b"), finger: 2);
+            Is("two thumbs type, too", hand.More.Keys.Text, "homeab");
+            hand.Tap(hand.Key("Shift"));
+            hand.Tap(hand.Key("C"));
+            hand.Tap(hand.Key("Space"));
+            hand.Tap(hand.Key("d"));
+            Is("Shift is for one letter", hand.More.Keys.Text, "homeabC d");
+            hand.Tap(hand.Key("Done"));
+            Is("and Done ends it", hand.More.Keys.End == ScreenKeysEnd.Done);
+            hand.Tap(hand.Key("x"));
+            Is("after that nothing is typed", hand.More.Keys.Text, "homeabC d");
         }
 
         // A list that is longer than the page.

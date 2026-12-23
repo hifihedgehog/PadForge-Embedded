@@ -39,6 +39,13 @@ internal sealed class ScreenTouch(ScreenFlow flow)
     {
         if (press.Step == TouchStep.Down)
         {
+            // A key types as a finger lands, and the next finger may land before
+            // this one lifts.
+            if (page?.Keys != null && KeyAt(press, drawn) is { } key)
+            {
+                flow.Tap(key, f, now);
+                return;
+            }
             if (_finger != 0 || page == null) return;
             (_finger, _page, _spot, _from, _pulls) = (press.Finger, page.Id, At(press, page, drawn), press.Y, false);
             List(page, drawn);
@@ -96,6 +103,13 @@ internal sealed class ScreenTouch(ScreenFlow flow)
     }
 
     private static object First(object what) => what is ITuple { Length: > 0 } all ? all[0] : what;
+
+    private static ScreenKeySpot? KeyAt(TouchPress press, ScreenStack drawn)
+    {
+        foreach (var (r, what) in drawn.Parts)
+            if (First(what) is ScreenKeySpot key && press.X >= r.X && press.Y >= r.Y && press.X < r.X + r.Width && press.Y < r.Y + r.Height) return key;
+        return null;
+    }
 
     private static Spot At(TouchPress press, ScreenPage page, ScreenStack drawn)
     {

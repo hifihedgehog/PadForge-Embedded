@@ -233,6 +233,11 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     private ScreenPage Asks(string id, string title, ScreenFacts f)
         => new(id, ScreenGround.Full, title) { Line = _line, Keys = _keys.Look(), Hints = f.Holds ? ScreenKeys.Hints : ScreenFlow.TakeThem };
 
+    public void Tap(object what, ScreenFacts f, long now)
+    {
+        if (what is ScreenKeySpot key) _keys?.Tap(key);
+    }
+
     public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now)
     {
         // The keyboard has the controllers itself, and an early press was meant

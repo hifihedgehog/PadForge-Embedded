@@ -68,6 +68,9 @@ namespace BoxModel
         internal int Caret => caret;
     }
 
+    /// <summary>One key of the keyboard on the display.</summary>
+    internal readonly record struct ScreenKeySpot(int Row, int Index);
+
     internal sealed class ScreenKeys : IOskOutput
     {
         /// <summary>The key that shows and hides a password has the place of a
@@ -186,6 +189,20 @@ namespace BoxModel
                     if (_engine.CloseRequested) _end = ScreenKeysEnd.Canceled;
                 }
                 if (_end == ScreenKeysEnd.Open && (_engine.Version, _edits) == _told) return;
+                _told = (_engine.Version, _edits);
+            }
+            _wake();
+        }
+
+        /// <summary>A finger came down on a key. Any thread may call
+        /// it.</summary>
+        internal void Tap(ScreenKeySpot at)
+        {
+            lock (_gate)
+            {
+                if (_end != ScreenKeysEnd.Open) return;
+                Lay();
+                _engine.ClickKey(0, at.Row, at.Index);
                 _told = (_engine.Version, _edits);
             }
             _wake();
