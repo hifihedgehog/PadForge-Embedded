@@ -447,7 +447,90 @@ static partial class CrossCheck
         b.Write(Many(16, 0, 255, 0));
         Is("a bitmap", Read(bmp.ToArray()), "4x4 " + All(16, "00FF00FF"));
         Is("one that is cut off is no picture", Read(bmp.ToArray()[..^20]), "none");
+        Hostile(Read);
         File.Delete(file);
+    }
+
+    /// <summary>Files made to cost more than their size shows. Each one is
+    /// read or refused where it is loaded, soon and in little memory.</summary>
+    static void Hostile(Func<byte[], string> read)
+    {
+        void Costs(string what, byte[] bytes, string wanted)
+        {
+            string got;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            try { got = read(bytes); }
+            catch (Exception e) { got = "drawing it throws " + e.GetType().Name; }
+            long millions = (GC.GetAllocatedBytesForCurrentThread() - before) / 1_000_000;
+            Is(what, got.Length > 60 ? got[..60] : got, wanted);
+            Is("  and soon", clock.Elapsed.TotalSeconds < 3, clock.Elapsed.TotalSeconds.ToString("0.0") + " seconds");
+            Is("  and in little memory", millions < 100, millions + " MB");
+        }
+
+        // One pixel on a canvas of any size.
+        static byte[] Frame(ushort width, ushort height) =>
+            [0x2C, 0, 0, 0, 0, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0, 2, 2, 0x44, 1, 0];
+        static byte[] Gif(ushort width, ushort height) =>
+        [
+            .. "GIF89a"u8, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0x80, 0, 0, 0, 0, 0, 255, 255, 255,
+            .. Frame(1, 1), 0x3B,
+        ];
+        Costs("a GIF", Gif(1, 1), "1x1 000000FF");
+        Costs("a GIF whose canvas is too large is no picture", Gif(65535, 65535), "none");
+        Costs("one whose second frame is too large keeps to its canvas", [.. Gif(1, 1)[..^1], .. Frame(65535, 65535), 0x3B], "1x1 000000FF");
+
+        // A TIFF of one directory. The data stands behind the header.
+        static byte[] Tiff(byte[] data, int entries, Func<int, (int Tag, int Kind, uint Count, uint Value)> entry)
+        {
+            var file = new MemoryStream();
+            var w = new BinaryWriter(file);
+            w.Write("II"u8); w.Write((short)42); w.Write(8 + data.Length); w.Write(data);
+            w.Write((ushort)entries);
+            for (int i = 0; i < entries; i++)
+            {
+                var (tag, kind, count, value) = entry(i);
+                w.Write((ushort)tag); w.Write((ushort)kind); w.Write(count); w.Write(value);
+            }
+            w.Write(0);
+            return file.ToArray();
+        }
+        static byte[] Packed(int zeros)
+        {
+            var packed = new MemoryStream();
+            using (var z = new System.IO.Compression.ZLibStream(packed, System.IO.Compression.CompressionLevel.SmallestSize)) z.Write(new byte[zeros]);
+            return packed.ToArray();
+        }
+        static byte[] Of(byte[] data, params (int Tag, int Kind, uint Count, uint Value)[] entries) => Tiff(data, entries.Length, i => entries[i]);
+
+        // Tiles that reach far past a narrow picture.
+        const int tall = 2000, wide = 1 << 16;
+        var tile = Packed(wide * tall);
+        Costs("a TIFF whose tiles are too large is no picture", Of(tile, (256, 4, 1, 1), (257, 4, 1, tall), (258, 3, 1, 8), (259, 3, 1, 8), (262, 3, 1, 1),
+            (322, 4, 1, wide), (323, 4, 1, tall), (324, 4, 1, 8), (325, 4, 1, (uint)tile.Length)), "none");
+
+        // Thousands of entries that each name the whole file as their list.
+        const int large = 1_000_000;
+        Costs("a TIFF of endless lists is no picture", Tiff(new byte[large], 8000, i => (i % 2 == 0 ? 273 : 700, 1, large, 8)), "none");
+
+        // Strips without a length, of which each may reach to the file's end.
+        const int strips = 20_000;
+        var strip = Packed(1);
+        var starts = new byte[large];
+        strip.CopyTo(starts, 0);
+        for (int i = 0; i < strips; i++) BitConverter.TryWriteBytes(starts.AsSpan(100 + 4 * i), 8);
+        Costs("a TIFF of many strips without lengths", Of(starts, (256, 4, 1, 1), (257, 4, 1, strips), (258, 3, 1, 8), (259, 3, 1, 8), (262, 3, 1, 1),
+            (278, 4, 1, 1), (273, 4, strips, 108)), "1x20000 " + string.Concat(Enumerable.Repeat("000000FF", 7))[..52]);
+
+        // The same with PackBits, whose code 0x80 stands for nothing.
+        var idle = new byte[large];
+        Array.Fill(idle, (byte)0x80);
+        for (int i = 0; i < strips; i++) BitConverter.TryWriteBytes(idle.AsSpan(4 * i), 8 + 4 * strips);
+        Costs("a TIFF of strips that hold nothing is no picture", Of(idle, (256, 4, 1, 1), (257, 4, 1, strips), (258, 3, 1, 8), (259, 3, 1, 32773), (262, 3, 1, 1),
+            (278, 4, 1, 1), (273, 4, strips, 8)), "none");
+        (idle[^2], idle[^1]) = (0, 0);
+        Costs("nor is one whose strips begin after a long nothing", Of(idle, (256, 4, 1, 1), (257, 4, 1, strips), (258, 3, 1, 8), (259, 3, 1, 32773), (262, 3, 1, 1),
+            (278, 4, 1, 1), (273, 4, strips, 8)), "none");
     }
 
     static DateTime s_written = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
