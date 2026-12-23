@@ -279,6 +279,11 @@ namespace BoxModel
             // seams PadForge's send has for its USB steps.
             BoxApex4.Wire();
             _services = new PadForge.MainWindowServices { Core = this };
+            // PadForge finds out whether MIDI can be picked from Windows' MIDI
+            // services (MainWindow.xaml.cs 9452-9490). Here the port carries
+            // MIDI, so it can be picked wherever there is a port.
+            if (BoxPorts.Gadget != null)
+                ViewModel.Settings.ActiveMidiApi = PadForge.Common.Input.MidiApiKind.InBox;
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
             _input = new BoxInput(() => _services._inputService?.Engine,
                 i => ViewModel is { } main && i < main.Pads.Count ? main.Pads[i] : null, Line);
