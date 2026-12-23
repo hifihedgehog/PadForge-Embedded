@@ -266,7 +266,9 @@
         B.step("a device onto the controller");
         asked = B.asks(["OnSidebarCardDrop", "TryAssignDeviceFromSidebarDrop"]);
         await to("#/devices");
-        var row = await B.waitFor(function () { return S.takesDeviceDrops && document.querySelector("#page-devices .dv-row"); }, 8000, "a device's row");
+        // One that is not picked, which the press picks: the page then brings
+        // the device's card into view, and may do so only after the release.
+        var row = await B.waitFor(function () { return S.takesDeviceDrops && document.querySelector("#page-devices .dv-row:not(.selected)"); }, 8000, "a device's row");
         var cell = row.querySelector(".dv-namecell") || row;
         B.reachable(cell, "the device's row");
         var c = box(cell), x = c.left + 20, y = c.top + c.height / 2;

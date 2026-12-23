@@ -1145,10 +1145,12 @@
     // card, the least way, as focusRow does. ScrollViewer brings it after
     // the layout that shows the card. Here that waits for the box's
     // answer: the pick asked for, then the card that shows it. A pick the
-    // box answers otherwise brings nothing.
+    // box answers otherwise brings nothing. While the button that picked the
+    // row is held the page stays where it is, since a row that moved from
+    // under the pointer could not be dragged.
     function revealPicked(m) {
         var want = m.reveal;
-        if (!want || m.picked) return;
+        if (!want || m.picked || m.arm) return;
         var have = m.vm ? arr(m.vm.PickedDevices) : [];
         if (have.length !== want.length || want.some(function (r, i) { return have[i] !== r; })) {
             m.reveal = null;
@@ -1356,7 +1358,10 @@
     // has begun ends it.
     function rowOut(m, e) {
         var a = m.arm;
-        if (a && a.el.contains(e.target) && !(e.relatedTarget && a.el.contains(e.relatedTarget))) m.arm = null;
+        if (a && a.el.contains(e.target) && !(e.relatedTarget && a.el.contains(e.relatedTarget))) {
+            m.arm = null;
+            revealPicked(m);
+        }
     }
 
     // DeviceCard_MouseUp (1224-1236): the release disarms the drag, and
@@ -1366,6 +1371,7 @@
         var r = m.release;
         m.release = null;
         m.arm = null;
+        revealPicked(m);
         if (!r || e.button !== 0) return;
         var rowEl = e.target.closest(".dv-row");
         if (!rowEl || rowEl.boxRowView.row !== r.row || !m.vm) return;
@@ -1393,6 +1399,8 @@
             e.preventDefault();
             return;
         }
+        // The list and the controllers stay in sight for the drop.
+        m.reveal = null;
         var hold = m.release;
         m.release = null;
         if (hold) giveFocusBack(m, rowEl, hold);
