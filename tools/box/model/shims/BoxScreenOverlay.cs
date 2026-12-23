@@ -134,6 +134,7 @@ namespace PadForge.Views
             if (!_shown || _place.Empty) return;
             bool empty = _content.Shown.IsEmpty || _opacity <= 0;
             if (!empty) _drawn ??= OverlayDesktop.Render(_content, _place.Width, _place.Height);
+            if (!_arranging) _outline = null;
             var picture = new OverlayPicture(empty && !_arranging ? default : _place, empty ? null : _drawn, _opacity)
             {
                 Over = _arranging ? Outline() : null,
