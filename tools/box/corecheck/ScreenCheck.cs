@@ -15,10 +15,11 @@
 //     display, `size` is a mode as the user picks it, and `draw` moves a
 //     square of N pixels over the picture from another thread. With N of 0
 //     that thread draws the whole display anew each time. `magnify` goes
-//     through what PadForge's Magnifier can show, in 14 seconds, and a line
-//     "was refused" says that the hardware did not take one of them. `jitter`
-//     lets each unit come up to MS milliseconds late, and `times` writes the
-//     way of each picture into FILE (TimesFile).
+//     through 53 views of PadForge's Magnifier, a quarter of a second each and
+//     over and over, so 18 seconds are enough for all of them. A line "was
+//     refused" says that the hardware did not take one. `jitter` lets each unit
+//     come up to MS milliseconds late, and `times` writes the way of each
+//     picture into FILE (TimesFile).
 //   CoreCheck --show LIBS watch [SECONDS]
 //     What the box sees at its sockets as displays come and go.
 //   CoreCheck --show LIBS sound STREAM [on SOCKET] [seconds S]
