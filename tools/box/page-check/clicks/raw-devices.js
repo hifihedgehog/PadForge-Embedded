@@ -77,7 +77,8 @@
         // -- The touchpad --
         B.step("the touchpad");
         var card = await pick(pad, "the touchpad");
-        if (vm().HasTouchpadData !== true) throw new Error("the touchpad's card has no touch data");
+        // The box fills the card's data on its next pass after the pick.
+        await B.waitFor(function () { return vm().HasTouchpadData === true; }, 5000, "the touchpad's card to have touch data");
         var most = +args.fingers || 5;
         await B.waitFor(function () { return fingers().length === most; }, 15000, most + " fingers");
         var drew = await B.waitFor(function () {
