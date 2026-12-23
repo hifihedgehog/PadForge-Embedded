@@ -102,4 +102,4 @@ On Debian, with this repository on a Linux file system, as an ordinary user:
 
 ## Versions
 
-The version is in `tools/box/model/SharedVersion.cs`. A build's number is 3000 and the count of this repository's commits, so the first one is 7.0.0 (r3001). A release has the tag `v7.0.0`. A development build goes under the tag `latest-v7-dev` with the title `PadForge rN@COMMIT`, which is how the program's update check reads it.
+The version is in `tools/box/model/SharedVersion.cs`. A build's number is 100000 and the count of this repository's commits, so the first one is 7.0.0 (r100001). A release has the tag `v7.0.0`. A development build goes under the tag `latest-v7-dev` with the title `PadForge rN@COMMIT`, which is how the program's update check reads it.
