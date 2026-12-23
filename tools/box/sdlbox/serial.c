@@ -161,6 +161,7 @@ struct sub
     SDL_JoystickID id;
     SDL_SerialIdentity shown;
     SDL_Joystick *seen; /* the joystick the last update went to */
+    bool forces;        /* an I-Force device's force feedback was turned on */
 };
 
 struct port
@@ -200,6 +201,10 @@ struct port
 
     struct port *next;
 };
+
+/* How long a port that is to end may take for the commands that wait. A full
+   queue of an I-Force device's takes about 90 ms at 38400 bits a second. */
+#define LAST_COMMANDS_NS 200000000ULL
 
 static struct port *ports; /* under SDL's joystick lock */
 static pthread_mutex_t hint_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -542,11 +547,25 @@ static void output_step(struct port *port)
     }
 }
 
+/* Whether a device that takes commands has some to come. The driver drops
+   those when its port stops, and a wheel whose last one was to let go would
+   keep its force. */
+static bool commands_wait(struct port *port)
+{
+    if (!port->module->effect_max || !SDL_SerialEngine_IsReading(&port->engine))
+        return false;
+    pthread_mutex_lock(&port->mutex);
+    bool wait = port->outbox.count > 0;
+    pthread_mutex_unlock(&port->mutex);
+    return wait || port->engine.busy || ((const SDL_SerialBase *)port->state)->action_count > 0;
+}
+
 /* 992-1086 */
 static void *port_thread(void *data)
 {
     struct port *port = data;
     bool stopping = false;
+    uint64_t leave_by = 0; /* once the port is told to stop */
     SDL_SerialEngine_Init(&port->engine, &ops, port, port->module, port->state, now_ns());
     for (;;) {
         read_step(port);
@@ -571,13 +590,17 @@ static void *port_thread(void *data)
             if (timeout < 0 || timeout > most)
                 timeout = most;
         }
+        if (leave_by && !stopping && (timeout < 0 || timeout > 10))
+            timeout = commands_wait(port) ? 10 : 0;
         poll(fds, port->fd >= 0 ? 2 : 1, timeout);
 
         uint64_t count;
         if ((fds[0].revents & POLLIN) && read(port->wake, &count, sizeof count) < 0 && errno != EAGAIN)
             note_error(port, "The port's wake", errno);
         unsigned told = __atomic_exchange_n(&port->told, 0, __ATOMIC_ACQ_REL);
-        if ((told & TOLD_STOP) && !stopping) {
+        if ((told & TOLD_STOP) && !leave_by)
+            leave_by = now_ns() + LAST_COMMANDS_NS;
+        if (leave_by && !stopping && (!commands_wait(port) || now_ns() >= leave_by)) {
             stopping = true;
             if (!SDL_SerialEngine_BeginStop(&port->engine, now_ns()))
                 break;
@@ -713,7 +736,7 @@ static bool rumble(void *userdata, uint16_t low, uint16_t high)
     return true;
 }
 
-/* 1758-1794 */
+/* 1758-1794, and whether the force feedback is on, for release */
 static bool send_effect(void *userdata, const void *data, int size)
 {
     struct sub *s = userdata;
@@ -722,7 +745,28 @@ static bool send_effect(void *userdata, const void *data, int size)
         return false;
     request.length = (size_t)size;
     memcpy(request.data, data, (size_t)size);
-    return post(s, &request);
+    if (!post(s, &request))
+        return false;
+    if (s->port->module == &SDL_SerialIForceModule && request.data[0] == SDL_IFORCE_CMD_STATE)
+        s->forces = request.data[1] == SDL_IFORCE_STATE_ENABLE;
+    return true;
+}
+
+/* Tells an I-Force device to let go before its port stops. A wheel taken off
+   the list would keep its last force, since the program can send it nothing
+   once its joystick is gone. The command is the fork's own at the close of a
+   haptic device (SDL_hidapihaptic_iforce.c 248-269), and it stops every
+   effect, so what waits before it is dropped. */
+static void release(struct sub *s)
+{
+    if (!s->forces)
+        return;
+    SDL_IForceCommand stop;
+    SDL_IForce_BuildState(&stop, SDL_IFORCE_STATE_STOP_ALL);
+    pthread_mutex_lock(&s->port->mutex);
+    SDL_Serial_ClearOutbox(&s->port->outbox);
+    pthread_mutex_unlock(&s->port->mutex);
+    send_effect(s, stop.bytes, stop.length);
 }
 
 static void unregister_sub(struct sub *s)
@@ -733,6 +777,7 @@ static void unregister_sub(struct sub *s)
     s->registered = 0;
     s->id = 0;
     s->seen = NULL;
+    s->forces = false;
 }
 
 /* 1445-1471. The driver gives SDL the player a protocol fixes with the
@@ -837,8 +882,10 @@ static struct port *start_port(const char *key, const SDL_SerialModule *module, 
    frees it after that, so none waits for a port to close. */
 static void stop_port(struct port *port)
 {
-    for (int i = 0; i < SDL_SERIAL_MAX_SUBDEVICES; i++)
+    for (int i = 0; i < SDL_SERIAL_MAX_SUBDEVICES; i++) {
+        release(&port->subs[i]);
         unregister_sub(&port->subs[i]);
+    }
     port->stopping = true;
     tell(port, TOLD_STOP);
 }
