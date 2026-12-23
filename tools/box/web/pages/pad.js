@@ -663,6 +663,21 @@
         els.offer.appendChild(els.offerDismiss);
         head.appendChild(els.offer);
 
+        // The box's own line while its one USB cable has no room for this
+        // controller beside the others, with the change of preset that would
+        // let it on (CableNote, model/CableRoom.cs). PadForge gives each
+        // controller a port of its own and has no such line. The box sends the
+        // words, and none while the controller fits. It is the kit's InfoBar
+        // with the warning's look, as the line over the macros' editor is
+        // (pad-macros.js, keysHeldNote).
+        els.cable = h("div", "ui-infobar warning pad-cable-note");
+        els.cable.setAttribute("data-ui", "InfoBar");
+        els.cable.setAttribute("role", "status");
+        els.cableText = h("div", "ui-infobar-text");
+        els.cable.appendChild(els.cableText);
+        els.cable.hidden = true;
+        head.appendChild(els.cable);
+
         // The sections (PadPage.xaml 2868-2927).
         var band = h("div", "section-band");
         els.strip = h("div", "section-strip");
@@ -917,6 +932,8 @@
         renderPower(sum);
         renderDevices(pad);
         renderOffer(pad);
+        els.cableText.textContent = pad && typeof pad.CableNote === "string" ? pad.CableNote : "";
+        els.cable.hidden = !els.cableText.textContent;
     }
 
     // Each button is enabled while the box offers its command.

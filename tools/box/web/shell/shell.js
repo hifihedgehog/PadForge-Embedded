@@ -567,6 +567,7 @@
         clearTimeout(msgTimer);
         if (text) {
             m.classList.remove("fading");
+            m.classList.toggle("two", text.indexOf("\n") >= 0);
             m.textContent = text;
             m.hidden = false;
         } else if (!m.hidden) {

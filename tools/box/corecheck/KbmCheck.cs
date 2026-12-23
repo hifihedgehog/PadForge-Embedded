@@ -11,11 +11,14 @@
 // shows, and the saved picks. A button mapped to Left Shift and a stick on
 // the pointer must show in the reports. Then the slot drives one half alone,
 // then both with one half picked, then the default again. Then which slots a
-// default slot cannot share the port with (BoxGadget.Refusal), and which of
-// them holds the port after the engine starts again. Last, the rows cleared:
-// the two leave, and after another start the pad slot has the port. It
-// deletes PadForge.xml beside the program at its start and its end. Returns
-// 0 when all of it holds, else 7.
+// default slot cannot share the port with (BoxGadget.Refusal), what each is
+// told would let it on (CableRoom.cs), and which of them holds the port after
+// the engine starts again. Then the rows cleared: the two leave, a pad slot
+// comes by itself, and has the port after another start. A row mapped again:
+// the default slot is told which change of the pad's preset lets it on, and
+// that change alone brings it. Last, the pad unplugged: its slot's place on
+// the port stays free. It deletes PadForge.xml beside the program at its start
+// and its end. Returns 0 when all of it holds, else 7.
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
@@ -229,6 +232,20 @@ static class KbmCheck
             Expect("the default slot keeps its two devices beside it", port.Says().StartsWith(Keyboard + " " + Mouse), port.Says());
         }
 
+        // What the two are told: the preset of their own that would fit. The
+        // message line has PadForge's words for the last one with the box's
+        // under them.
+        Room();
+        var sony = Slot(core.ViewModel, VirtualControllerType.PlayStation);
+        var xbox = Slot(core.ViewModel, VirtualControllerType.Xbox);
+        core.Pump(TimeSpan.FromSeconds(10), () => sony.CableNote != "" && xbox.CableNote != "" && core.ViewModel.StatusText.Contains('\n'));
+        Expect("a DualSense with its audio is told the one without it", sony.CableNote == CannotShare + " It can once it is set to DualSense (PS5).", sony.CableNote);
+        Expect("an Xbox pad is told a preset too", xbox.CableNote == CannotShare + " It can once it is set to "
+            + (BoxModel.BoxGadget.OnLoopback() ? "Xbox 360 Controller (Wired)" : "PlayStation, DualShock 4 v2 (CUH-ZCT2)") + ".", xbox.CableNote);
+        Expect("the message line says it under PadForge's words", core.ViewModel.StatusText == "Error: " + BoxModel.CableRoom.Label(xbox.PadIndex)
+            + " could not be created.\n" + xbox.CableNote, core.ViewModel.StatusText.Replace("\n", " / "));
+        Expect("the default slot is told nothing", vm.CableNote == "", "[" + vm.CableNote + "]");
+
         // The engine started again with the pad unplugged, and the pad
         // plugged in after it, as a box starts with its stored slots.
         // PadForge's create pass waits for a slot whose device is there
@@ -245,8 +262,111 @@ static class KbmCheck
         foreach (string target in new[] { "KbmKeyA0", "KbmMouseX", "KbmMouseY" }) Row(vm, target, "");
         core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length == 0);
         Expect("the default slot leaves once its rows are cleared", !port.Says().Contains(Keyboard) && !port.Says().Contains(Mouse), "[" + port.Says() + "]");
-        Again(core, port, id, ref desc, () => port.Live().Length > 0 && port.Refused != null);
+        port.Refused = null;
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Live().Length > 0 && sony.CableNote == "");
+        core.Pump(TimeSpan.FromSeconds(3));
+        Expect("a pad slot it kept out comes by itself", port.Says() == "054c:0ce6" && sony.CableNote == "", port.Says() + " [" + sony.CableNote + "]");
+        Expect("and the other waits without asking the port", port.Refused == null && xbox.CableNote.StartsWith(CannotShare),
+            (port.Refused ?? "not asked") + " " + xbox.CableNote);
+        id = Again(core, port, id, ref desc, () => port.Live().Length > 0 && port.Refused != null);
         Expect("with no row mapped the pad slot after it takes the port", port.Says() == "054c:0ce6", port.Says() + ", refused: " + (port.Refused ?? "none"));
+
+        // The default slot asks for its devices while the DualSense holds the
+        // port. It is told the change on the DualSense's slot, and that change
+        // brings its devices with nothing done to the slot itself.
+        Row(vm, "KbmKeyA0", "Button 0");
+        core.Pump(TimeSpan.FromSeconds(20), () => vm.CableNote != "");
+        Expect("the default slot is told which change lets it on", vm.CableNote == CannotShare + " It can once "
+            + BoxModel.CableRoom.Label(sony.PadIndex) + " is set to DualSense (PS5).", vm.CableNote);
+        Expect("the DualSense keeps the port meanwhile", port.Says() == "054c:0ce6", port.Says());
+
+        // A key of that pad's macro meets the same, and the line over the
+        // macros names the same change (BoxInput.WordsForRefusal).
+        var macro = new MacroItem();
+        macro.Actions.Add(new MacroAction { Type = MacroActionType.KeyPress });
+        sony.Macros.Add(macro);
+        core.Pump(TimeSpan.FromSeconds(20), () => sony.KeysHeldNote != "");
+        Expect("a macro's keys are told that change too", sony.KeysHeldNote == "The virtual controllers leave no room for keys, text and mouse input. Set "
+            + BoxModel.CableRoom.Label(sony.PadIndex) + " to DualSense (PS5) to send them.", sony.KeysHeldNote);
+        sony.Macros.Remove(macro);
+        core.Pump(TimeSpan.FromSeconds(10), () => sony.KeysHeldNote == "");
+        Expect("the line goes with the macro", sony.KeysHeldNote == "", "[" + sony.KeysHeldNote + "]");
+
+        sony.ProfileId = "dualsense";
+        core.Pump(TimeSpan.FromSeconds(30), () => port.Live().Length == 3 && vm.CableNote == "");
+        core.Pump(TimeSpan.FromSeconds(3));
+        Expect("that change alone brings its two devices", port.Live().Order().SequenceEqual(new[] { Keyboard, "054c:0ce6", Mouse }), port.Says() + ", " + port.Counts());
+        Expect("and its line goes", vm.CableNote == "", "[" + vm.CableNote + "]");
+        Expect("the Xbox pad keeps its own", xbox.CableNote.StartsWith(CannotShare), xbox.CableNote);
+        // Its power off, nothing is left out.
+        SettingsManager.SlotEnabled[xbox.PadIndex] = false;
+        core.Pump(TimeSpan.FromSeconds(10), () => xbox.CableNote == "");
+        Expect("a slot that is off is told nothing", xbox.CableNote == "", "[" + xbox.CableNote + "]");
+
+        // A pad whose device goes away keeps its place: the Keyboard + Mouse
+        // slot, left out beside the DualSense with its audio, does not take
+        // the port while that pad is off.
+        sony.ProfileId = "dualsense-composite";
+        core.Pump(TimeSpan.FromSeconds(20), () => sony.CableNote != "");
+        Expect("the pad back on its first preset is left out", sony.CableNote.StartsWith(CannotShare) && port.Says() == Keyboard + " " + Mouse,
+            sony.CableNote + " " + port.Says());
+        Row(vm, "KbmKeyA0", "");
+        core.Pump(TimeSpan.FromSeconds(20), () => port.Says() == "054c:0ce6");
+        Row(vm, "KbmKeyA0", "Button 0");
+        core.Pump(TimeSpan.FromSeconds(20), () => vm.CableNote != "");
+        Expect("the default slot is left out again", vm.CableNote.StartsWith(CannotShare) && port.Says() == "054c:0ce6", vm.CableNote + " " + port.Says());
+        SDL.SDL_DetachVirtualJoystick(id);
+        core.Pump(TimeSpan.FromSeconds(60), () => port.Live().Length == 0);
+        core.Pump(TimeSpan.FromSeconds(5));
+        Expect("the pad off, its place stays free", port.Says() == "" && vm.CableNote.StartsWith(CannotShare), "[" + port.Says() + "] " + vm.CableNote);
+
+        // What the finder takes a preset for is what its create asked the port
+        // for.
+        foreach (var asked in port.Asked.Values.Where(d => !d.Yields))
+        {
+            var form = BoxModel.CableRoom.Form(asked.ProfileId);
+            Expect("the form of " + asked.ProfileId, form != null && form.Configuration.SequenceEqual(asked.Configuration)
+                && form == asked with { Configuration = form.Configuration, BusId = null }, form?.ToString() ?? "none");
+        }
+    }
+
+    const string CannotShare = "This controller cannot share the USB cable with the others.";
+
+    static PadViewModel Slot(MainViewModel vm, VirtualControllerType type) =>
+        vm.Pads.First(p => SettingsManager.SlotCreated[p.PadIndex] && p.OutputType == type);
+
+    /// <summary>What each pad preset puts on the port and whether the default
+    /// keyboard and mouse share it, printed. Then the finder on ports this run
+    /// does not have.</summary>
+    static void Room()
+    {
+        var two = new[] { BoxModel.CableRoom.Form(BoxModel.KbmDefaults.KeyboardId), BoxModel.CableRoom.Form(BoxModel.KbmDefaults.MouseId) };
+        var clock = Stopwatch.StartNew();
+        int told = 0, shared = 0;
+        foreach (var profile in HMaestroProfileCatalog.PlayStationProfiles.Concat(HMaestroProfileCatalog.NintendoProfiles)
+            .Concat(HMaestroProfileCatalog.XboxProfiles))
+        {
+            var form = BoxModel.CableRoom.Form(profile.Id);
+            bool shares = form != null && BoxModel.BoxGadget.Refusal(form, two) == null;
+            if (form != null) told++;
+            if (shares) shared++;
+            Console.WriteLine("ROOM " + profile.Id + ": " + (form == null ? "no form" : form.VendorId.ToString("x4") + ":" + form.ProductId.ToString("x4") + " "
+                + form.Kind + (form.HighSpeed ? " high" : " full") + " speed, " + form.Configuration.Length + " bytes, " + (shares ? "shares" : "does not share")));
+        }
+        Expect("every pad preset has a form", told > 0 && told == HMaestroProfileCatalog.PlayStationProfiles.Count + HMaestroProfileCatalog.NintendoProfiles.Count
+            + HMaestroProfileCatalog.XboxProfiles.Count, told + " forms in " + clock.ElapsedMilliseconds + " ms, " + shared + " share the port");
+        BoxModel.CableRoom.Seat Pad(int slot, VirtualControllerType type, string id) => new(slot, type, id, new[] { BoxModel.CableRoom.Form(id) });
+        var keys = new BoxModel.CableRoom.Seat(-1, VirtualControllerType.KeyboardMouse, null, new[]
+        {
+            BoxModel.CableRoom.Form(BoxModel.BoxInput.KeyboardId) with { Yields = true },
+            BoxModel.CableRoom.Form(BoxModel.BoxInput.MouseId) with { Yields = true },
+        });
+        var found = BoxModel.CableRoom.Find(keys, new[] { Pad(5, VirtualControllerType.Nintendo, "switch2-pro-controller-composite") });
+        Expect("the box's own keys beside a Switch 2 Pro with its vendor interface",
+            found == new BoxModel.CableRoom.Change(5, VirtualControllerType.Nintendo, "switch-pro"), found?.ToString() ?? "nothing");
+        found = BoxModel.CableRoom.Find(Pad(3, VirtualControllerType.PlayStation, "dualshock-4-v2"),
+            Enumerable.Range(5, 7).Select(i => Pad(i, VirtualControllerType.PlayStation, "dualshock-4-v2")).ToArray());
+        Expect("no change of preset makes room beside seven", found == null, found?.ToString() ?? "nothing");
     }
 
     /// <summary>The engine started again with the pad unplugged, then the pad
@@ -313,11 +433,16 @@ sealed class KbmPort : BoxModel.IBoxGadget
     public int Plugs, Unplugs;
     public volatile string Refused;
 
+    /// <summary>The last device each profile asked the port for, taken or
+    /// not.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentDictionary<string, BoxModel.BoxDeviceInfo> Asked = new();
+
     public int Ports => 7;
 
     public void Plug(int port, string socketPath, BoxModel.BoxDeviceInfo device)
     {
         var p = new Plugged { Device = device };
+        Asked[device.ProfileId] = device;
         lock (_lock)
         {
             string refusal = BoxModel.BoxGadget.Refusal(device, _ports.Values.Select(v => v.Device).ToList());

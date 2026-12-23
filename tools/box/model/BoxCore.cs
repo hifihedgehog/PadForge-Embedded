@@ -51,6 +51,7 @@ namespace BoxModel
         readonly AutoResetEvent _wake = new(false);
         readonly PadForge.MainWindowServices _services;
         readonly BoxInput _input;
+        readonly CableRoom _room;
 
         /// <summary>Readies the process for PadForge's code. Call it once,
         /// before anything else. Every exception thrown, caught or not, is
@@ -282,6 +283,7 @@ namespace BoxModel
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
             _input = new BoxInput(() => _services._inputService?.Engine,
                 i => ViewModel is { } main && i < main.Pads.Count ? main.Pads[i] : null, Line);
+            _room = new CableRoom(() => _services._inputService?.Engine, () => ViewModel, Line);
         }
 
         /// <summary>The display language the box starts under, set before
@@ -381,13 +383,15 @@ namespace BoxModel
 
         /// <summary>The engine started, and then the give-back of an Apex 4,
         /// which MainWindow runs after it (MainWindow.xaml.cs 2704-2721 and
-        /// 3287), and the watch for what types or clicks on the computer the
-        /// box plugs into (BoxInput).</summary>
+        /// 3287), the watch for what types or clicks on the computer the
+        /// box plugs into (BoxInput), and the watch for controllers its USB
+        /// port left out (CableRoom).</summary>
         public void Start()
         {
             _services.Start();
             _services.GiveBackApex4();
             _input.Start();
+            _room.Start();
         }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
@@ -431,6 +435,7 @@ namespace BoxModel
             }
             Pump(wait, () => close.IsCompleted);
             _input.Close();
+            _room.Close();
             if (!close.IsCompleted) return new TimeoutException("The close's work ran past " + wait.TotalSeconds + " s.");
             return close.Exception?.InnerException;
         }
