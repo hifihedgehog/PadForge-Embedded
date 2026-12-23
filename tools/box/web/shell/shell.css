@@ -1408,3 +1408,8 @@ svg * { direction: ltr; }
 /* A color's hex reads # first in every language, at the side its page's
    text starts from. */
 [dir="rtl"] .text-box:is(.ex-mg-hex, .ex-os-hex, .lighting-entry-hex, .lightbar-hex, .sh-hex, .hex-edit) { direction: ltr; text-align: right; }
+/* A margin follows its element's own direction, so a part pinned left to
+   right names the side its row's room is on. */
+[dir="rtl"] #page-extras .text-box:is(.ex-mg-hex, .ex-os-hex) { margin-inline: 0 12px; }
+[dir="rtl"] .lights-section .text-box.lighting-entry-hex,
+[dir="rtl"] .pm-tag-dir { margin-inline: 0 6px; }
