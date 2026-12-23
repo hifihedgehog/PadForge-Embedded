@@ -132,6 +132,7 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
         if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
         if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
+        if (args.Length > 0 && args[0] == "--imports") return ImportCheck.Run();
         if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
         if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();
         if (args.Length > 3 && args[0] == "--serial") return SerialCheck.Dialog(args);
