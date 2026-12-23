@@ -62,6 +62,9 @@ internal sealed class FlyoutLayer(OverlaySlot<FlyoutPicture> slot, Action wake) 
 
     public ScreenRect Place { get; private set; }
 
+    /// <summary>While it stands still, the icon that flashes.</summary>
+    public ScreenRect Changed { get; private set; }
+
     /// <summary>PadForge's overlays are for whoever plays, and somebody may play
     /// on another screen.</summary>
     public bool OnBlack => true;
@@ -92,7 +95,8 @@ internal sealed class FlyoutLayer(OverlaySlot<FlyoutPicture> slot, Action wake) 
         byte shade = (byte)Math.Round(255 * (picture.Flash?.At(now - (now - picture.Flash.Began) % FlashMs) ?? 1));
         // Slid down by its own height, nothing of it is left to see.
         var place = down < _window.Height ? _window : default;
-        bool differs = !place.Empty && (anew || down != _down || shade != _shade) || place != Place;
+        bool whole = anew || down != _down || place != Place, differs = !place.Empty && (whole || shade != _shade) || place != Place;
+        Changed = whole ? place : new ScreenRect(_window.X + _iconAt.X, _window.Y + down + _iconAt.Y, _icon.Width, _icon.Height);
         (_down, _shade, Place) = (down, shade, place);
         return differs;
     }
