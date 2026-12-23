@@ -83,6 +83,7 @@ namespace BoxModel
             bool runs = engine is { IsRunning: true } && BoxPorts.Gadget != null;
             var live = runs ? engine.GetVirtualControllers() : null;
             List<Seat> on = null;
+            bool all = false;
             // A slot whose device is there comes ahead of one whose device is
             // off, which has nothing to send yet.
             var slots = Enumerable.Range(0, Math.Min(InputManager.MaxPads, main.Pads.Count));
@@ -95,6 +96,13 @@ namespace BoxModel
                     && engine.IsVirtualControllerCreateFailed(slot))
                 {
                     on ??= Seats(engine, coming: true);
+                    // Nobody uses this one either, so the others keep the
+                    // places their devices will come back to.
+                    if (!all && !engine.HasDeviceOn(slot))
+                    {
+                        all = true;
+                        on.AddRange(Empty(engine, on));
+                    }
                     if (LeftOut(engine, slot) is { } seat) words = Look(engine, seat, on);
                 }
                 main.Pads[slot].TakeCableNote(words);
@@ -239,8 +247,9 @@ namespace BoxModel
         /// <paramref name="coming"/> also those that have a place on it and are
         /// not there, as while their preset changes. A controller that is left
         /// out must not take that place. One whose device is off keeps its
-        /// place only as long as PadForge leaves its controller on the port:
-        /// a controller in use comes ahead of an empty place.
+        /// place against a controller in use only as long as PadForge leaves
+        /// its controller on the port, and against the others also after that
+        /// (Empty).
         ///
         /// A key names a place in the list, and a controller stays where it is
         /// when its slot moves past one whose device is off
@@ -279,6 +288,26 @@ namespace BoxModel
             }
             if (on.Count > 0) seats.Add(new Seat(-1, VirtualControllerType.Midi, null, on.Select(p => p.Device).ToArray()));
             return seats;
+        }
+
+        /// <summary>The places of the controllers that PadForge took off the
+        /// port for a device that is off, and that are not in
+        /// <paramref name="on"/>. One pad can play two controllers that do not
+        /// fit side by side. While it is off neither is in use, and the one
+        /// that had the port has it again when the pad is back.</summary>
+        private static List<Seat> Empty(InputManager engine, List<Seat> on)
+        {
+            var places = new List<Seat>();
+            for (int slot = 0; slot < InputManager.MaxPads; slot++)
+            {
+                if (!SettingsManager.SlotCreated[slot] || !SettingsManager.SlotEnabled[slot] || engine.IsVirtualControllerCreateFailed(slot)
+                    || engine.CreatesNow(slot) || on.Any(s => s.Slot == slot)) continue;
+                var type = engine.SlotControllerTypes[slot];
+                string preset = Preset(engine, slot, type);
+                var devices = Asks(engine, slot, type, preset);
+                if (devices.Length > 0) places.Add(new Seat(slot, type, preset, devices));
+            }
+            return places;
         }
 
         /// <summary>The keyboard and the mouse a Keyboard + Mouse slot asks for
