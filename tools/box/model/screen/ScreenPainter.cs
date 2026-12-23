@@ -727,7 +727,7 @@ internal sealed partial class ScreenPainter : IDisposable
         double used = 0;
         foreach (var hint in page.Hints)
         {
-            double marks = MarkWidth(hint.Button, page.Labels) + (hint.With == OskInput.None ? 0 : U(6) + MarkWidth(hint.With, page.Labels)) + U(10);
+            double marks = MarkWidth(hint.Button, page.Labels, hint.Key) + (hint.With == OskInput.None || hint.Key != null ? 0 : U(6) + MarkWidth(hint.With, page.Labels)) + U(10);
             var words = Lay(hint.Text, size, _look.Quiet, width - marks, 3);
             FromRight(words);
             double all = marks + words.Width;
@@ -753,8 +753,8 @@ internal sealed partial class ScreenPainter : IDisposable
                 var (labels, look) = (page.Labels, _look);
                 Add(Around(from, y, all, high), (hint, labels, look, size), c =>
                 {
-                    double next = Mark(c, Within(from, from + all, from, marks - U(10)), middle, hint.Button, labels);
-                    if (hint.With != OskInput.None) Mark(c, next + U(6), middle, hint.With, labels);
+                    double next = Mark(c, Within(from, from + all, from, marks - U(10)), middle, hint.Button, labels, hint.Key);
+                    if (hint.With != OskInput.None && hint.Key == null) Mark(c, next + U(6), middle, hint.With, labels);
                     double wordsAt = Within(from, from + all, from + marks, words.Width);
                     if (words.Lines.Count == 1) Line(c, words, wordsAt, middle);
                     else BoxText.Draw(c, words, new Point(wordsAt, top));
@@ -777,21 +777,22 @@ internal sealed partial class ScreenPainter : IDisposable
     private static string MarkText(OskInput input, OskFamily family)
         => input == OskInput.Dpad ? ScreenWords.Of("Osk_Input_Dpad") : OnScreenKeyboardWindow.GlyphText(input, family);
 
-    private double MarkWidth(OskInput input, OskFamily family)
+    private double MarkWidth(OskInput input, OskFamily family, string key = null)
     {
-        string text = MarkText(input, family);
+        string text = key ?? MarkText(input, family);
         return IsShape(text) || text.Length < 2 ? U(30) : Math.Max(U(30), Lay(text, U(15.5), _look.Text, U(300), bold: true).Width + U(18));
     }
 
     /// <summary>One button, as PadForge's on-screen keyboard shows it.</summary>
+    /// <param name="key">A keyboard's key in its place, or null.</param>
     /// <returns>Where it ends.</returns>
-    private double Mark(SKCanvas canvas, double x, double middle, OskInput input, OskFamily family)
+    private double Mark(SKCanvas canvas, double x, double middle, OskInput input, OskFamily family, string key = null)
     {
-        string text = MarkText(input, family);
-        var face = OnScreenKeyboardWindow.ColorOf(family, input) as SolidColorBrush;
+        string text = key ?? MarkText(input, family);
+        var face = key != null ? null : OnScreenKeyboardWindow.ColorOf(family, input) as SolidColorBrush;
         bool filled = face != null && family == OskFamily.Xbox;
         SKColor color = face == null ? _look.Text : BoxPictures.ColorOf(face), ink = filled ? new SKColor(0x10, 0x12, 0x14) : color;
-        double width = MarkWidth(input, family), height = U(30), thick = Math.Max(1, U(1.3));
+        double width = MarkWidth(input, family, key), height = U(30), thick = Math.Max(1, U(1.3));
         var pill = new SKRect((float)x, (float)(middle - height / 2), (float)(x + width), (float)(middle + height / 2));
         using (var paint = Fill(filled ? color : _look.Raised)) canvas.DrawRoundRect(pill, pill.Height / 2, pill.Height / 2, paint);
         pill.Inflate((float)(-thick / 2), (float)(-thick / 2));

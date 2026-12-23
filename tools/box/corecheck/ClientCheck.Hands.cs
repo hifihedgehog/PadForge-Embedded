@@ -44,6 +44,7 @@ static partial class ClientCheck
         }
 
         internal bool IsUntouched => _acts.Count == 0;
+        internal void Clear() { while (_acts.TryTake(out _)) { } }
 
         /// <summary>A message of the box, which has its place among the
         /// acts.</summary>

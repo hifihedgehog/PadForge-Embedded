@@ -140,6 +140,9 @@ internal static class PlatformWords
             "a PC\u2019s picture. RivaTuner Statistics Server draws inside a game on a PC, so it is not an output here.",
         ["Box_Overlays_NoDisplay"] = "PadForge is not on a display now, so no overlay shows.",
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
+        // A second sentence of the line over a PC's picture that says whether
+        // keyboard and mouse control that PC.
+        ["Box_Screen_Note_Menu"] = "Press Esc for the menu.",
         // The Magnifier enlarges a PC's picture on the box's own display. The
         // box is not told where the PC's pointer stands.
         ["Extras_Magnifier_Footer"] = "The magnifier shows over a PC\u2019s picture on this device\u2019s own display. A macro can show or " +

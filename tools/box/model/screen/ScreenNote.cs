@@ -37,7 +37,7 @@ internal sealed class ScreenNote : IScreenLayer
         if (text.Length == 0) return true;
         // Below the numbers, which have the corner (ScreenGauge).
         double u = stage.Unit, room = stage.Width - 2 * 20 * u;
-        _line = ScreenPainter.Lay(text, 19 * u, s_ink, room - 2 * 14 * u, lines: 2);
+        _line = ScreenPainter.Lay(text, 19 * u, s_ink, room - 2 * 14 * u, lines: 3);
         int width = (int)Math.Ceiling(_line.Width + 2 * 14 * u), height = (int)Math.Ceiling(_line.Height + 2 * 7 * u);
         Place = new((stage.Width - width) / 2, (int)Math.Round(64 * u), width, height);
         return true;

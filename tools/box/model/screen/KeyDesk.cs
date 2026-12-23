@@ -5,10 +5,12 @@
 //
 // The keyboards' thread calls in with what they did, and the display's thread
 // says what is up and takes what there is to say about it. A key that is mapped
-// to a controller goes its own way beside this one, so it does both.
+// to a controller goes its own way beside this one, so it does both. A key that no
+// PC gets works the display's pages (PageKeys.cs).
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using PadForge.Engine.RemotePlay.Link;
 
 namespace BoxModel;
@@ -46,6 +48,9 @@ internal enum KeyFlags : ushort
 /// side.</param>
 /// <param name="Scan">A key's scan code, with 0x100 for the E0 flag and 0x200 for
 /// E1, or 0 when it has none.</param>
+/// <param name="X">For a key, its keyboard's Raw Input handle.</param>
+/// <param name="Y">For a key, the locks that were on before it: 1 for Caps Lock and 2
+/// for NumLock.</param>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct KeyNews(KeyStep Step, KeyFlags Flags, ushort Code, ushort Scan, int X, int Y);
 
@@ -92,6 +97,13 @@ internal sealed class KeyDesk
     /// thread when that changes.</summary>
     internal Action<bool> Listen = _ => { };
 
+    /// <summary>Where the keys go that no PC gets, or null while nothing here has a
+    /// use for them.</summary>
+    internal PageKeys Pages;
+
+    /// <summary>A PC has them now.</summary>
+    internal bool HasPc => Volatile.Read(ref _pc) != null;
+
     // ----- the display's thread --------------------------------------------
 
     /// <summary>What is on the display now.</summary>
@@ -104,7 +116,7 @@ internal sealed class KeyDesk
             (_stand, _wanted, _allowed) = (stand, wanted, allowed);
             Follow();
         }
-        bool listens = stand.Over && wanted;
+        bool listens = stand.Over && wanted || Pages is { On: true };
         if (listens != _listens) Listen(_listens = listens);
     }
 
@@ -136,6 +148,7 @@ internal sealed class KeyDesk
 
     private void Take(in KeyNews n)
     {
+        if (n.Step is KeyStep.Key or KeyStep.Devices or KeyStep.Lost || _pc == null) Pages?.Hear(n);
         switch (n.Step)
         {
             case KeyStep.Key:
@@ -187,6 +200,7 @@ internal sealed class KeyDesk
         {
             // A repeat goes as a further down.
             if (told is { Kind: PlayInputKind.KeyDown } held) Say(held);
+            else if (_pc == null) ToPage(n);
             return;
         }
         // It went down before anybody listened.
@@ -201,11 +215,21 @@ internal sealed class KeyDesk
         }
         if (_pc == null)
         {
-            if (_stand.Over && _wanted && !_allowed) Sign(KeySign.InVain);
+            ToPage(n);
+            // Escape opens the menu here.
+            if (_stand.Over && _wanted && !_allowed && n.Scan != PageKeys.Escape) Sign(KeySign.InVain);
             return;
         }
         var input = n.Step == KeyStep.Key ? KeyOf(n) : new PlayInputEvent(PlayInputKind.ButtonDown, false, n.Code, 0);
         if (Say(input)) _down[key] = input;
+    }
+
+    /// <summary>A key that no PC gets works the display's pages.</summary>
+    private void ToPage(in KeyNews n)
+    {
+        if (n.Step != KeyStep.Key || Pages == null) return;
+        Pages.Add(n, _stand.Over);
+        Wake();
     }
 
     /// <summary>Z by its letter in the box's layout or by its place, with Ctrl,

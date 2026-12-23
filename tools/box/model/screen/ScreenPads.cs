@@ -43,6 +43,15 @@ namespace PadForge.Common.Input
         internal static bool MovesScreen(UserDevice ud)
             => ud.IsOnline && ud.Device is not (RemotePeerDevice or WebControllerDevice) && ReadsAsGamepad(ud);
 
+        /// <summary>Whether a keyboard works the pages of the box's screen as a
+        /// controller does: one that is assigned to a virtual controller
+        /// (PageKeys.cs). It is held too, or each key would play as well, and a
+        /// password would be typed on the PC. The input loop's thread alone
+        /// calls it.</summary>
+        internal bool PlaysKeys(UserDevice ud)
+            => ud.IsOnline && ud.CapType is InputDeviceType.Keyboard or InputDeviceType.AnalogKeyboard && ud.Device is not RemotePeerDevice
+                && GetAssignedSlotsSnapshot(ud.InstanceGuid).Length > 0;
+
         /// <summary>Holds a controller at rest for everything but the box's
         /// screen, from the next pass on.</summary>
         internal void HoldForScreen(UserDevice ud)
@@ -412,6 +421,7 @@ namespace BoxModel
             for (int i = 0; i < count; i++)
             {
                 var ud = devices[i];
+                if (engine.PlaysKeys(ud)) engine.HoldForScreen(ud);
                 if (!InputManager.MovesScreen(ud) || _leaveOut(ud.InstanceGuid)) continue;
                 engine.HoldForScreen(ud);
                 if (ud.ReadInputState is not { } state) continue;

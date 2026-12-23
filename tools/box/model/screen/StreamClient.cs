@@ -11,7 +11,7 @@
 //   ScreenParts.cs    more pages, and drawings that come by themselves
 //   ScreenKeys.cs     the on-screen keyboard
 //   ScreenPads.cs     the controllers, and who has them
-//   ScreenTouch.cs    fingers on a page
+//   ScreenTouch.cs    fingers on a page, and PageKeys.cs keyboards there
 //   TouchDesk.cs      fingers on a picture, and KeyDesk.cs keys and mice there
 //   LinkPlay.cs       the PC's pictures and its sound
 //   StreamHost.cs     the rest of the program
@@ -241,6 +241,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         Hear(now);
         Press(now);
         Feel(now);
+        Type(now);
         Note(now);
         Change(now);
 
@@ -272,8 +273,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (page?.Keys != _page?.Keys)
         {
             _light.Light(now);
-            // By a finger is no sign of a controller in use.
-            if (_holds && _feltAt != now) _usedAt = now;
+            // By a finger or a keyboard is no sign of a controller in use.
+            if (_holds && _feltAt != now && _typedAt != now) _usedAt = now;
         }
         _page = page;
         Draw(page, now);
@@ -364,6 +365,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _browserPlays = _host.BrowserWatches;
         _controllers = _pads.Count();
         _code = _host.Access is { Used: false } unused ? unused.Code : "";
+        _host.Keys?.Pages?.Look();
     }
 
     /// <summary>The display came or went.</summary>
@@ -409,10 +411,42 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (desk.TakeCall() && _on != null) _flow.Called(Facts());
         while (desk.TryTake(out var press))
         {
-            _feltAt = now;
+            (_feltAt, _keyed) = (now, false);
             // On a black display a finger lights it and does nothing more.
             if (press.Step == TouchStep.Down && (_on == null || _light.Press(both: true, others: false, now))) continue;
             _touch.Take(press, _page, _painter, Facts(), now);
+        }
+    }
+
+    bool _keyed; // a keyboard was pressed last
+    int _keyboard; // that one
+    long _typedAt;
+
+    /// <summary>Whether a keyboard works the pages. One that is mapped to a virtual
+    /// controller does it as a controller does, since somebody may be playing with
+    /// it. Over a picture it may call the menu, unless somebody plays
+    /// elsewhere.</summary>
+    bool Works(PageKeys keys, int keyboard)
+        => !keys.Mapped.Has(keyboard) || (Plays && !_flow.Menu ? !_hostPlays && !_browserPlays : _holds);
+
+    /// <summary>What keyboards and mice did that no PC gets.</summary>
+    void Type(long now)
+    {
+        if (_host.Keys?.Pages is not { } keys) return;
+        bool others = _owner.HasOthers(Place());
+        if (keys.TakeMotion() && _on != null) _light.Press(both: !keys.Mapped.Mouse, others && keys.Mapped.Mouse, now);
+        while (keys.TryTake(out var key))
+        {
+            if (_on == null) continue;
+            // A mapped one that has the display counts as a controller there.
+            bool mapped = keys.Mapped.Has(key.Keyboard), plays = mapped && !_holds, works = Works(keys, key.Keyboard);
+            if (works) (_keyed, _keyboard, _typedAt) = (true, key.Keyboard, now);
+            // On a black display the first press lights it and does nothing more.
+            if (key.Again ? !_light.Lit : _light.Press(both: !plays, others && plays, now)) continue;
+            if (!works) continue;
+            bool opened = _flow.Opened;
+            keys.Press(key, _flow, _painter == null ? 0 : ScreenTouch.Seen(_painter), Facts(), now);
+            if (mapped && _holds && (opened || _flow.Opened)) _usedAt = now;
         }
     }
 
@@ -425,6 +459,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
         var picture = _on != null && _page == null && _light.Lit && _play != null && _hasShown ? _screen.Picture : default;
         TouchStand stand = picture.Empty ? new(plane, Over: false) : new(plane, Over: true, picture, _zoom, _allowed ? _play.Hand : null);
         _host.Touch?.Stands(stand);
+        if (_host.Keys?.Pages is { } pages)
+        {
+            pages.On = _on != null;
+            if (stand.Over) pages.Forget();
+        }
         _host.Keys?.Stands(stand, _settings.Keys, _allowed);
     }
 
@@ -439,8 +478,16 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (sign == KeySign.Begins) key = "Note_Controls_Format";
         else if (sign == KeySign.Stopped) key = "Note_Stopped_Format";
         else if ((taps || sign == KeySign.InVain) && !_allowed && !_warned) (_warned, key) = (true, taps ? "Note_Touch_Format" : "Note_Keys_Format");
-        if (key != null && _play != null) _note.Say(ScreenWords.Own(key, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"), ScreenWords.Of("Extras_RemotePlay_Control")), now);
+        if (key != null && _play != null)
+        {
+            string more = key is "Note_Stopped_Format" or "Note_Keys_Format" ? ForMenu() : "";
+            _note.Say(ScreenWords.Own(key, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"), ScreenWords.Of("Extras_RemotePlay_Control")) + more, now);
+        }
     }
+
+    /// <summary>The second sentence, for a keyboard whose Escape opens the
+    /// menu.</summary>
+    string ForMenu() => _host.Keys?.Pages is { } keys && Works(keys, keys.Last) ? " " + ScreenWords.Of("Box_Screen_Note_Menu") : "";
 
     /// <summary>The PC lets this box control it, or no longer. What the line said
     /// before is not so any more.</summary>
@@ -482,6 +529,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
             {
                 // Nobody can see what that would do.
                 if (_on == null) continue;
+                _keyed = false;
                 _light.Press(key == PadKey.Both, others: false, now);
                 bool opened = _flow.Opened;
                 _flow.Press(key, Facts(), now);
@@ -495,13 +543,19 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _light.Press(glance == PadGlance.Both, _owner.HasOthers(Place()), now);
         // Whoever holds View and Menu for a second wants the screen, also when
         // it was black until then.
-        if (glance == PadGlance.Both) _flow.Called(Facts());
+        if (glance != PadGlance.Both) return;
+        _keyed = false;
+        _flow.Called(Facts());
     }
+
+    /// <summary>The page names a keyboard's keys: it was pressed last, or there is no
+    /// controller.</summary>
+    bool IsKeyed => _host.Keys?.Pages is { HasKeyboard: true } keys && (_keyed ? Works(keys, _keyboard) : _controllers == 0 && (_holds || keys.Mapped.Spares));
 
     ScreenFacts Facts() => new()
     {
         Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
-        Address = _host.Address, Code = _code, Holds = _holds, Touched = _touch.OnRow, Fingers = MenuClock.NowMs - _feltAt < UsedMs, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
+        Address = _host.Address, Code = _code, Holds = _holds, Touched = _touch.OnRow, Fingers = MenuClock.NowMs - _feltAt < UsedMs, Keyed = IsKeyed, Keyboard = _host.Keys?.Pages?.HasKeyboard == true, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
         Play = _play == null ? null : new ScreenPlay(_pc, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"))
         {
             State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,

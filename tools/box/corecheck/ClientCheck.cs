@@ -205,7 +205,8 @@ static partial class ClientCheck
         internal volatile ScreenKeys Typing;
         internal Action Pressed;
         public OskFamily Labels => OskFamily.Xbox;
-        public int Count() => 2;
+        internal volatile int There = 2;
+        public int Count() => There;
         public void Hold() => Held = true;
         public void LetGo() => Held = false;
         public void Settle() => Settled++;
@@ -309,6 +310,7 @@ static partial class ClientCheck
 
         internal Box(ScreenKept kept = null, bool desktop = false)
         {
+            Keys = new KeyDesk { Pages = new PageKeys(() => Mapped) };
             if (kept != null) File.WriteAllText(FilePath, JsonSerializer.Serialize(kept));
             Client = new StreamClient(this, new ScreenSettings(FilePath, desktop, Lines.Enqueue), Lines.Enqueue);
         }
@@ -328,7 +330,8 @@ static partial class ClientCheck
         public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [new MagnifierLayer(wake), Mark = new Corner(wake)];
         public void Sees(ScreenDisplay on) => Seen = on;
         public TouchDesk Touch { get; } = new(() => MenuClock.NowMs);
-        public KeyDesk Keys { get; } = new();
+        public KeyDesk Keys { get; }
+        internal volatile MappedKeys Mapped = MappedKeys.None;
         public bool Decodes => true;
         public LinkServer Link => Own;
         public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
@@ -475,6 +478,7 @@ static partial class ClientCheck
             TheFingers(box, pc);
             ThePcsFingers(box, pc);
             ThePcsKeys(box, pc);
+            ThePageKeys(box, pc);
             TheDark(box, pc);
             TheOthers(box, pc);
             TheTroubles(box, pc);

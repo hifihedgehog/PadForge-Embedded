@@ -7792,7 +7792,7 @@ struct box_input
     uint16_t step, flags;
     uint16_t code; /* a key's virtual key, or 0, or a button's number: 1 left, 2 middle, 3 right, 4 and 5 at the side */
     uint16_t scan; /* as key_map has it, or 0 */
-    int32_t x, y;
+    int32_t x, y;  /* for a key: its keyboard's Raw Input handle, and the locks before it, 1 Caps Lock and 2 NumLock */
 };
 _Static_assert(sizeof(struct box_input) == 16, "box_input");
 
@@ -7858,7 +7858,8 @@ static void tell_key(struct node *d, unsigned code, const struct key_entry *e, i
         *is |= bit;
     else
         *is &= (uint8_t)~bit;
-    tell(INPUT_KEY, (uint16_t)((down ? INPUT_DOWN : 0) | (again ? INPUT_AGAIN : 0)), e->vk, e->scan, 0, 0);
+    tell(INPUT_KEY, (uint16_t)((down ? INPUT_DOWN : 0) | (again ? INPUT_AGAIN : 0)), e->vk, e->scan,
+         (int32_t)(intptr_t)d->keyboard_handle, (keystate[0x14] & 1) | (keystate[VK_NUMLOCK] & 1) << 1);
 }
 
 static void tell_button(struct node *d, size_t i, int down)
