@@ -62,14 +62,16 @@
             await B.viewSize(v[0], v[1]);
             location.hash = "#/devices";
             await look(at + "Devices");
-            var rows = document.querySelectorAll("#page-devices .dv-row"), last = rows[rows.length - 1];
+            // A row in a folded group is in the page and has no place on it.
+            var shownRows = function () { return Array.from(document.querySelectorAll("#page-devices .dv-row")).filter(function (r) { return r.getClientRects().length; }); };
+            var rows = shownRows(), last = rows[rows.length - 1];
             if (last && !document.querySelector("#page-devices.dv-stacked")) {
                 // The box can send the list anew meanwhile, and a press that
                 // comes at that moment may meet another row or none. So the
                 // press is made once more, and the result says so.
-                var picked = function () { return Array.from(document.querySelectorAll("#page-devices .dv-row")).pop().classList.contains("selected"); };
+                var picked = function () { return shownRows().pop().classList.contains("selected"); };
                 for (var press = 0; press < 2 && !picked(); press++) {
-                    last = Array.from(document.querySelectorAll("#page-devices .dv-row")).pop();
+                    last = shownRows().pop();
                     last.scrollIntoView({ block: "center" });
                     await B.sleep(200);
                     var hit = box(last.querySelector(".dv-namecell")), under = document.elementFromPoint(hit.left + 15, hit.top + hit.height / 2);
@@ -78,7 +80,7 @@
                     });
                     try { await B.waitFor(picked, 3000, "the last row picked"); }
                     catch (e) {
-                        var now = Array.from(document.querySelectorAll("#page-devices .dv-row"));
+                        var now = shownRows();
                         var line = at + "a press on row " + rows.length + " of " + rows.length + " met " + (under ? name(under) : "nothing") + ", and afterward row " +
                             (now.findIndex(function (r) { return r.classList.contains("selected"); }) + 1) + " of " + now.length + " was picked, the pressed one " + (last.isConnected ? "row " + (now.indexOf(last) + 1) : "gone");
                         if (press) throw new Error(line);
