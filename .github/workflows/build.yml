@@ -51,6 +51,8 @@ jobs:
             echo "commit_short=$short"
             echo "commit_count=$(git rev-list --count HEAD)"
             echo "package=padforge-embedded-$short-arm64.tar.gz"
+            # The cache takes no path with ".." in it.
+            echo "inputs=$(dirname "$GITHUB_WORKSPACE")/inputs"
           } | tee -a "$GITHUB_OUTPUT"
 
       # SDL, the speech recognizer, the sound decoders and the packed art take
@@ -61,7 +63,7 @@ jobs:
         id: inputs
         uses: actions/cache/restore@v6
         with:
-          path: ../inputs
+          path: ${{ steps.info.outputs.inputs }}
           key: inputs-${{ hashFiles('tools/inputs.sh', 'tools/sources.sh', 'tools/box-install/sdl-build.sh', 'tools/box-install/sdl-box.h', 'tools/libvosk/*', 'tools/libboxsound/*', 'tools/box/pack3d.py', 'tools/box/padforge.source') }}
           restore-keys: inputs-
 
@@ -81,7 +83,7 @@ jobs:
         if: steps.inputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: ../inputs
+          path: ${{ steps.info.outputs.inputs }}
           key: ${{ steps.inputs.outputs.cache-primary-key }}
 
       - name: Build the program
