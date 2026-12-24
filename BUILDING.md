@@ -27,7 +27,7 @@ The image needs the packages that rpi-image-gen's own `install_deps.sh` installs
 
 | Folder in `sources/` | Repository | Commit |
 |---|---|---|
-| `PadForge` | https://github.com/hifihedgehog/PadForge | 845976a7f, on the branch v7-dev |
+| `PadForge` | https://github.com/hifihedgehog/PadForge | 5571ed113, on the branch v7-dev |
 | `HIDMaestro` | https://github.com/hifihedgehog/HIDMaestro | 9866baf60 |
 | `SDL-hifihedgehog` | https://github.com/hifihedgehog/SDL | a322fcfced, on the branch feat/hidmaestro-filter |
 | `raw-gadget` | https://github.com/xairy/raw-gadget | 8c6de54 |
@@ -80,11 +80,11 @@ The fourth is the controller art: PadForge's 2D pictures, and its 3D models pack
     bash tools/box/build.sh
     UPDATEFEED=https://api.github.com/repos/OWNER/NAME bash tools/box-install/payload.sh ../out
 
-`build.sh` puts PadForge's source in `work/pf`: the commit 845976a7f of its branch v7-dev. It is what these commands make, and `build.sh` stops when the tree they give is another one:
+`build.sh` puts PadForge's source in `work/pf`: the commit 5571ed113 of its branch v7-dev. It is what these commands make, and `build.sh` stops when the tree they give is another one:
 
     git clone --shared --no-checkout ../sources/PadForge ../work/pf
-    git -C ../work/pf checkout --detach 845976a7fd805cabc2949519d680ebc8c496640c
-    git -C ../work/pf write-tree    # bddf537980d5de3e3a4d81896e7f70607b76f106
+    git -C ../work/pf checkout --detach 5571ed1131abf8d0de8ed387af7059a62b4b3575
+    git -C ../work/pf write-tree    # 60ff56c304024dbdbf120ac2e27ea7845c75f56a
 
 It then compiles PadForge's engine and HIDMaestro's core for plain .NET. `payload.sh` compiles the program for arm64 and packs it with the page, the art, the libraries, the installer and the notices as `padforge-embedded-COMMIT-arm64.tar.gz`. Its file `VERSIONS` names what went in. `UPDATEFEED` is the address where an installed box looks for updates, the base of a repository's releases in GitHub's API. A package made without it gives a box none. It refuses to run while `tools/` has changes that are not committed. `install.sh` compiles `tools/libboxscreen`, which shows a picture on the Pi's HDMI port, on the Pi itself, so nothing has to be made beforehand for it. One commit built in two folders gave the same files, byte for byte.
 

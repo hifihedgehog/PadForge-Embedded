@@ -1949,8 +1949,8 @@
         "text": "        /// <summary>The UI pass's copy of one slot's settings into the\n        /// engine (SyncViewModelToPadSettings, InputService.cs 7646-7672,\n        /// which the UI timer runs at 3711), for the slot CreateController\n        /// has just made (MainWindow.Services.cs). It runs on the\n        /// dispatcher's thread, as the pass does. Each write is made only\n        /// when the value differs (7651-7652 and 7841-7846), so the next\n        /// pass finds the engine already holding these values.</summary>\n        internal void SyncSlotToEngine(int i)\n        {"
       },
       {
-        "first": 7655,
-        "last": 7681
+        "first": 7664,
+        "last": 7690
       }
     ],
     "check": {
@@ -1961,17 +1961,17 @@
       "32": "public partial class InputService : IDisposable",
       "33": "    {",
       "3720": "SyncViewModelToPadSettings();",
-      "7650": "private void SyncViewModelToPadSettings()",
-      "7653": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
-      "7655": "var padVm = _mainVm.Pads[i];",
-      "7658": "if (_inputManager != null && i < InputManager.MaxPads)",
-      "7660": "// Each slot array is written only when its value",
-      "7663": "_inputManager.SlotControllerTypes[i] = padVm.OutputType;",
-      "7665": "_inputManager.SlotProfileIds[i] = padVm.ProfileId;",
-      "7666": "SyncExtendedConfigToSlot(i, padVm);",
-      "7680": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
-      "7681": "                }",
-      "7852": "internal static void SetIfChanged<T>(T[] slots, int index, T value)"
+      "7659": "private void SyncViewModelToPadSettings()",
+      "7662": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
+      "7664": "var padVm = _mainVm.Pads[i];",
+      "7667": "if (_inputManager != null && i < InputManager.MaxPads)",
+      "7669": "// Each slot array is written only when its value",
+      "7672": "_inputManager.SlotControllerTypes[i] = padVm.OutputType;",
+      "7674": "_inputManager.SlotProfileIds[i] = padVm.ProfileId;",
+      "7675": "SyncExtendedConfigToSlot(i, padVm);",
+      "7689": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
+      "7690": "                }",
+      "7861": "internal static void SetIfChanged<T>(T[] slots, int index, T value)"
     },
     "prefix": "",
     "suffix": "        }\n    }\n}"
@@ -2041,15 +2041,15 @@
         "text": "        }\n"
       },
       {
-        "first": 669,
-        "last": 735
+        "first": 671,
+        "last": 737
       },
       {
         "text": ""
       },
       {
-        "first": 745,
-        "last": 760
+        "first": 747,
+        "last": 762
       },
       {
         "text": "\n            // 761-772 end the handler after a GPU loss and show the error\n            // dialog, both the window's.\n        }"
@@ -2067,16 +2067,16 @@
       "573": "AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;",
       "579": "AppDomain.CurrentDomain.ProcessExit += (s2, e2) =>",
       "580": "{ try { PanicQuiesce?.Invoke(); } catch { } };",
-      "669": "/// <summary>One \"Type: Message\" line per exception in the inner",
-      "676": "private static string ExceptionMessageChain(Exception ex)",
-      "702": "private static string ExceptionStackChain(Exception ex)",
-      "716": "internal static Action<string, string> CrashLogAppendSeam;",
-      "721": "internal static bool AppendCrashLog(string text)",
-      "735": "        }",
-      "745": "private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)",
-      "760": "try { PanicQuiesce?.Invoke(); } catch { }",
-      "762": "// Suppress cascading render thread exceptions after GPU device loss.",
-      "774": "        }"
+      "671": "/// <summary>One \"Type: Message\" line per exception in the inner",
+      "678": "private static string ExceptionMessageChain(Exception ex)",
+      "704": "private static string ExceptionStackChain(Exception ex)",
+      "718": "internal static Action<string, string> CrashLogAppendSeam;",
+      "723": "internal static bool AppendCrashLog(string text)",
+      "737": "        }",
+      "747": "private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)",
+      "762": "try { PanicQuiesce?.Invoke(); } catch { }",
+      "764": "// Suppress cascading render thread exceptions after GPU device loss.",
+      "776": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -3826,14 +3826,14 @@
       },
       {
         "first": 3865,
-        "last": 8009
+        "last": 8018
       },
       {
         "text": "            // The box writes no pointer mode. Its PointerMode holds\n            // FpsMouse alone (PadViewModel.cs 7010), so a setting brought\n            // from a PC keeps the mode the PC set."
       },
       {
-        "first": 8011,
-        "last": 23718
+        "first": 8020,
+        "last": 23729
       }
     ],
     "check": {
@@ -3858,13 +3858,13 @@
       "1942": "};",
       "1944": "// Guide LED macro applier (#209): the poll thread hands",
       "3864": "bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !anyActive && !remoteSharing && !teardownPending;",
-      "6483": "row.ShowFlydigiScreen = ud.IsOnline",
-      "6484": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
-      "6485": "&& flydigi.Identity.HasScreen;",
-      "8009": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
-      "8010": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
-      "8011": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "23718": "}",
+      "6492": "row.ShowFlydigiScreen = ud.IsOnline",
+      "6493": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
+      "6494": "&& flydigi.Identity.HasScreen;",
+      "8018": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
+      "8019": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "8020": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "23729": "}",
       "1059": "// A window that watches another PC may give it this one's keyboard",
       "1062": "InputHookManager.Capture.HooksFree += OnHooksFree;",
       "2793": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",
@@ -8658,23 +8658,23 @@
     "parts": [
       {
         "first": 1,
-        "last": 118
+        "last": 133
       },
       {
         "text": "        // HearLinkedPcs is in the box's own InputService.Play.cs."
       },
       {
-        "first": 123,
-        "last": 198
+        "first": 138,
+        "last": 213
       }
     ],
     "check": {
       "1": "using PadForge.Common.Input;",
-      "107": "_mainVm.Dashboard.RemotePlay.ShowAddress(Page(server?.Url), why, served && server.IsHttps, Page(server?.ZeroTierUrl));",
-      "112": "private void ShowWhyNoPlayPage()",
-      "117": "}",
-      "131": "private readonly HashSet<(int Session, Guid Device)> _playControllers = new();",
-      "198": "}"
+      "122": "_mainVm.Dashboard.RemotePlay.ShowAddress(Page(server?.Url), why, served && server.IsHttps, Page(server?.ZeroTierUrl));",
+      "127": "private void ShowWhyNoPlayPage()",
+      "132": "}",
+      "146": "private readonly HashSet<(int Session, Guid Device)> _playControllers = new();",
+      "213": "}"
     },
     "prefix": "",
     "suffix": ""

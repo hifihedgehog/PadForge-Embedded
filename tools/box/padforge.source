@@ -2,6 +2,6 @@
 # picked on top of it or nothing after PFPICK, and the tree they make. build.sh
 # makes that tree and payload.sh checks it. The commit is on PadForge's branch
 # v7-dev.
-PFCOMMIT=845976a7fd805cabc2949519d680ebc8c496640c
+PFCOMMIT=5571ed1131abf8d0de8ed387af7059a62b4b3575
 PFPICK=
-PFTREE=bddf537980d5de3e3a4d81896e7f70607b76f106
+PFTREE=60ff56c304024dbdbf120ac2e27ea7845c75f56a

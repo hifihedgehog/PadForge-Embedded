@@ -827,17 +827,25 @@ static partial class ClientCheck
         Comes("the PC goes on for a while", () => box.Screen.Pictures > pictures + 10);
         box.Screen.Plug(s_tv with { Name = "Small", Width = 1280, Height = 720, CanvasWidth = 1280, CanvasHeight = 720, Turn = 2 });
         Comes("another one comes: the picture is there again", () => box.Speaker.Plays, "on Small");
-        Is("and the PC hears of its size", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720}}""");
+        Is("and the PC hears of its size", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":60}}""");
         Is("without another question", box.Client.Page == null && pc.HeardNothing);
 
         box.Pads.Look(PadGlance.Both);
         Comes("with the menu open", () => box.Client.Page?.Id == "menu" && box.Pads.Held);
         box.Screen.Plug(null);
         Comes("the page goes with the display", () => box.Speaker.Plays == "nothing" && box.Client.Page == null);
-        box.Screen.Plug(s_tv with { Name = "Small", Width = 1280, Height = 720, CanvasWidth = 1280, CanvasHeight = 720, Turn = 3 });
+        var slower = s_tv with { Name = "Small", Width = 1280, Height = 720, MilliHertz = 50_000, CanvasWidth = 1280, CanvasHeight = 720, Turn = 3 };
+        box.Screen.Plug(slower);
         Comes("it goes and comes", () => box.Speaker.Plays, "on Small");
-        Is("the PC hears of its size again", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720}}""");
+        Is("the PC hears of its slower rate", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":50}}""");
         Is("the menu is closed, and the PC has the controllers", box.Client.Page == null && !box.Pads.Held);
+
+        box.Screen.Plug(null);
+        Comes("it goes once more", () => box.Speaker.Plays == "nothing");
+        box.Screen.Plug(slower);
+        Comes("and comes as it was", () => box.Speaker.Plays, "on Small");
+        Thread.Sleep(1200);
+        Is("which is no news to the PC", pc.HeardNothing);
 
         box.Screen.Plug(null);
         Until(() => box.Speaker.Plays == "nothing");

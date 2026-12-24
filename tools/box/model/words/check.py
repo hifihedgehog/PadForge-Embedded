@@ -15,6 +15,8 @@ PadForge has a file for:
 - a text whose English names Remote Play keeps that name while PadForge's own
   title of the page is English in the language, and has another name once
   PadForge translates the title,
+- a text whose English is one of PadForge's Watch_ texts, those of its own window
+  that shows another PC, reads as PadForge translates that one,
 - the file is written as json.dumps(d, indent=2, ensure_ascii=True) and a
   line end, in the table's order.
 Prints one line per fault and exits 1 if there is any.
@@ -67,6 +69,10 @@ def main():
     english, box = strings(os.path.join(root, "Strings.resx")), table()
     tags = sys.argv[2:] or sorted(f[8:-5] for f in os.listdir(root) if re.fullmatch(r"Strings\..+\.resx", f))
     faults = files = 0
+    watch = {}
+    for key, value in english.items():
+        if key.startswith("Watch_"):
+            watch.setdefault(value, key)
 
     def fault(tag, key, why):
         nonlocal faults
@@ -102,6 +108,8 @@ def main():
                 fault(tag, key, "lacks the number %s" % sorted(numbers(box[key]) - numbers(value) - {1}))
             elif PLAY in box[key] and (PLAY in value) != (own.get(PLAY_TITLE, PLAY) == PLAY):
                 fault(tag, key, "does not name Remote Play as PadForge does")
+            elif box[key] in watch and own.get(watch[box[key]], box[key]) not in (box[key], value):
+                fault(tag, key, "does not read as PadForge's %s" % watch[box[key]])
         order = {k: words[k] for k in box if k in words}
         if raw != (json.dumps(order, indent=2, ensure_ascii=True) + "\n").encode() and not set(words) - set(box):
             fault(tag, "-", "is not in the table's order or form")

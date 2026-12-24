@@ -125,7 +125,7 @@ namespace BoxModel
         {
             if (_screen.Display is not { } on) return;
             var (width, height) = Room(on);
-            Watch.Resize(width, height);
+            Watch.Resize(width, height, Rate(on));
         }
 
         /// <summary>On the network's thread, or on the screen's in
