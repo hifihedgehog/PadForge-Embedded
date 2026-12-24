@@ -174,8 +174,8 @@
         if (carries(f3, again, three.guid)) throw new Error("Not Now put the device on slot 3");
         out.records.push({ line: 2860, check: "Not Now invokes DismissAssignOfferCommand on the open empty slot: the box clears the offer and does not offer that device there again after the page leaves and returns, read on a fresh connection" });
 
-        // The band (2832) and its words (2852) are no units of the page-gaps
-        // list, so what the run saw of them goes in the notes.
+        // What the run saw of the band (2832) and its words (2852) goes in
+        // the notes.
         out.notes.push("the band showed with the box's AssignOfferText at each of " + (replugged ? 3 : 2)
             + " offers and hid at each of " + (replugged ? 3 : 2) + " clears, read on a fresh connection");
         out.ok = true;

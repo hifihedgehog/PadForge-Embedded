@@ -248,7 +248,7 @@ namespace PadForge.Common
     /// <summary>Common/SceneDevice.cs, WPF's device for the scenes a still is
     /// drawn from. The box draws none, so there is nothing to make. Whoever
     /// waits for it hears of it through the dispatcher and not at once,
-    /// because he keeps this object before he goes on.</summary>
+    /// because the waiter keeps this object before going on.</summary>
     internal sealed class SceneDevice : IDisposable
     {
         public SceneDevice(Action ready) => System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(ready);

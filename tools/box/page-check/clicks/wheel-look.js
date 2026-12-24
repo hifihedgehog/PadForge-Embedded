@@ -1,10 +1,9 @@
 // Leaves the Wheel group (pages/pad-rumble.js, PadPage.xaml 8122-8528) on
 // screen for box-click.py's closing screenshot, and hands back the group's
-// words: each visible text, tooltip and accessible name, for leftovers.py's
-// --offline check. It is a look, not a test of writes: clicks/wheel.js is
-// that. Run it on the board with the test wheel running with sweep
-// (tools/linux-probe/uinput-wheel.c). It makes a controller
-// holding the wheel, or takes the one a run before it left, sets Vehicle
+// words: each visible text, tooltip and accessible name. It is a look, not
+// a test of writes: clicks/wheel.js is that. Run it on the board with the
+// test wheel running with sweep (tools/linux-probe/uinput-wheel.c). It makes
+// a controller holding the wheel, or takes the one a run before it left, sets Vehicle
 // mode, opens More and waits for the live view. --set '{"view":"chart"}'
 // puts the chart in the middle of the view, and anything else the group's
 // top at the top. It leaves the controller and Vehicle mode in place, so

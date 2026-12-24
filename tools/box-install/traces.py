@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Usage: traces.sh PLACE [WORDS]
+"""Usage: traces.py PLACE [WORDS]
 
 Looks through what goes to strangers for traces of the machine and the work it was made with, and exits 1 when it finds
 one. PLACE is a payload's folder, a payload's .tar.gz, or the folder where the root or the boot partition of an image

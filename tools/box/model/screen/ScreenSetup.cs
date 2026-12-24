@@ -289,7 +289,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
             _up = Up.Refused;
             return;
         }
-        // It took its time, and the user still has all of his.
+        // It took its time, and the user still has all of theirs.
         _came = true;
         settings.Try(settings.Wish, now + TrialMs);
     }

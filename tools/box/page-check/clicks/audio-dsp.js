@@ -116,7 +116,7 @@
         await B.waitFor(function () { return line.classList.contains("expanded"); }, 3000, what + " to open");
     }
     // A line's words and icon: its header, its tooltip, and the symbol its
-    // stand-in draws at the size web/README.md's ink rule gives.
+    // stand-in draws, at the size of the ink in WPF.
     function lineWords(line, header, tip, symbol, size, what) {
         var head = one(line, ":scope > .fold-line > .fold-head", what + "'s head");
         var words = one(line, ":scope > .fold-line > .fold-header", what + "'s header").textContent;

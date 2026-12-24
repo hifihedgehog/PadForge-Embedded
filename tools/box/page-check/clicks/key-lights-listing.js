@@ -4,9 +4,9 @@
 // share (shims/BoxHidDevices.cs). Made a controller's device, the keyboard
 // row carries hasPeripheralLighting and keyColorsCard, as SyncKeyColorsCard
 // sets them for a row whose linked unit has a light for each key
-// (PadPage.xaml.cs 5448-5462), read on a fresh connection as well. The
-// card's drawing is still owed (PadPage.xaml
-// 12379). Run it on a board with its settings copied first and put back
+// (PadPage.xaml.cs 5448-5462), read on a fresh connection as well. It does
+// not read what the card draws (PadPage.xaml 12379).
+// Run it on a board with its settings copied first and put back
 // after, with the Ducky One 2 RGB stand-in served on dummy_udc.0. The run
 // makes an Xbox controller with the keyboard row and deletes it at the end,
 // whatever happened before, and leaves every controller it found alone.

@@ -1,5 +1,5 @@
 // The Extras page's Crosshair and Screen Overlay, which show on the box's own
-// display (shims/BoxOverlays.cs). On Windows a person sees both over his own
+// display (shims/BoxOverlays.cs). On Windows a person sees both over their own
 // desktop, and moves and sizes an overlay there with the mouse. The box's
 // display has no mouse, so the page draws where each overlay stands and sets
 // its place and its size.

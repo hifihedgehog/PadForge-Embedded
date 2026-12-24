@@ -6,8 +6,7 @@
 // Sound section and picks each mode. It reads the picture as the browser
 // draws it: the strips' color, their fill, the group's opacity, and the
 // loop with its period. The controller is deleted at the end, whatever
-// happened before. The picture is no unit of the page-gaps list, so what
-// the run saw goes in the notes.
+// happened before. What the run saw goes in the notes.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
