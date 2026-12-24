@@ -186,7 +186,7 @@ git -C "$sdl" "${aslf[@]}" archive "$sdlc:src/joystick" SDL_sysjoystick.h SDL_jo
     windows/SDL_blegattjoystick.c windows/SDL_ble_switch2joystick.c windows/SDL_ble_gatt.h windows/SDL_forkdetect.c \
     windows/SDL_forkdetect.h | tar -xf - -C "$p/src/sdlble/joystick"
 mkdir -p "$p/src/boxscreen"
-for f in boxscreen.h decoder.c display.c; do
+for f in boxscreen.h decoder.h decoder.c hevc.c hevcread.h hevcread.c display.c; do
     git -C "$repo" show "HEAD:tools/libboxscreen/$f" > "$p/src/boxscreen/$f"
 done
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"

@@ -1,7 +1,7 @@
 // libboxscreen.so: what the box needs to show a picture stream on its own
-// display. Two parts that know nothing of each other: the board's H.264
-// decoder (decoder.c) and its display hardware (display.c). The program calls
-// them from one thread and waits for both with boxscreen_wait.
+// display. Two parts that know nothing of each other: the board's decoders for
+// H.264 and HEVC (decoder.c, hevc.c) and its display hardware (display.c). The
+// program calls them from one thread and waits for both with boxscreen_wait.
 //
 // Every call returns 0 or more on success and a negative errno value on a
 // failure, unless its comment says otherwise. No call waits for the hardware
@@ -16,6 +16,8 @@
 // ----- the decoder ---------------------------------------------------------
 
 typedef struct BoxDecoder BoxDecoder;
+
+enum { BOX_H264 = 1, BOX_HEVC = 2 };
 
 // How the pixels of a picture lie in its buffer. Both are NV12: a plane of
 // brightness, and a plane of color at half the width and height.
@@ -38,21 +40,25 @@ typedef struct BoxPicture {
 
 enum { BOX_DAMAGED = 1, BOX_KEY = 2 };
 
-// Opens the decoder for pictures of the given size. A stream of another size
-// is taken as well, after boxdec_next has said so. The most is 8,160 blocks of
-// 16 by 16 pixels, which is 1920x1088, and boxdec_next answers a larger stream
-// with -EFBIG. `layout` is the one the display is to get, and `pictures` is how
-// many of them the caller may hold at once. On a failure it returns null and
-// leaves the reason in `error`.
-BOXAPI BoxDecoder *boxdec_open(const char *device, int32_t width, int32_t height, int32_t layout,
+// Opens the decoder at `device` for BOX_H264 or BOX_HEVC and for pictures of
+// the given size. A stream of another size is taken as well, after boxdec_next
+// has said so. The most is 8,160 blocks of 16 by 16 pixels in H.264, which is
+// 1920x1088, and 4096 pixels each way in HEVC. A larger stream is answered with
+// -EFBIG. `layout` is the one the display is to get. HEVC comes in columns
+// whatever it says. `pictures` is how many of them the caller may hold at once.
+// On a failure it returns null and leaves the reason in `error`.
+BOXAPI BoxDecoder *boxdec_open(const char *device, int32_t codec, int32_t width, int32_t height, int32_t layout,
                                int32_t pictures, int32_t *error);
 
-// What boxscreen_wait waits on: readable when a picture is ready.
+// What boxscreen_wait waits on: readable when a picture is ready. It is below 0
+// while an HEVC decoder has nothing to do, so ask before each wait.
 BOXAPI int32_t boxdec_fd(BoxDecoder *d);
 
-// Hands one whole access unit to the decoder. 1: taken. 0: every input buffer
-// is still in use, so call again after the next picture. -EMSGSIZE: the unit
-// is larger than an input buffer.
+// Hands one whole access unit in Annex B form to the decoder. 1: taken. 0: there
+// is no room now, so call again after the next boxdec_next. -EMSGSIZE: the unit
+// is larger than an input buffer and was left out. Any other failure of this
+// call or the next one is the end of the decoder: close it, open another and
+// begin with a key picture.
 BOXAPI int32_t boxdec_feed(BoxDecoder *d, const void *unit, int32_t size, int64_t stamp);
 
 // Takes the next picture without waiting. 1: a picture. 0: none is ready.

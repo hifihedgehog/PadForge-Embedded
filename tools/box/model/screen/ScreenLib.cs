@@ -1,5 +1,5 @@
 // The calls of libboxscreen.so (tools/libboxscreen/boxscreen.h, which says
-// what each one does): the board's H.264 decoder and its display hardware.
+// what each one does): the board's decoders and its display hardware.
 // The installer builds the library on the board, beside the box's other
 // native libraries, and BoxCore.Resolve finds it there. Every structure has
 // the header's fields in the header's order.
@@ -65,7 +65,7 @@ namespace BoxModel
             public uint Refresh;
         }
 
-        [DllImport(Lib)] internal static extern IntPtr boxdec_open([MarshalAs(UnmanagedType.LPUTF8Str)] string device, int width, int height, int layout, int pictures, out int error);
+        [DllImport(Lib)] internal static extern IntPtr boxdec_open([MarshalAs(UnmanagedType.LPUTF8Str)] string device, int codec, int width, int height, int layout, int pictures, out int error);
         [DllImport(Lib)] internal static extern int boxdec_fd(IntPtr decoder);
         [DllImport(Lib)] internal static extern int boxdec_feed(IntPtr decoder, byte* unit, int size, long stamp);
         [DllImport(Lib)] internal static extern int boxdec_next(IntPtr decoder, out Picture picture);

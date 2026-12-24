@@ -251,7 +251,7 @@ find "$here/src/sdlble" -name '*.c' | xargs -P "$(nproc)" -I{} sh -c 'gcc -O2 -W
     -I"$1/winrt" -I"$1/include" -c -o "$2/$(basename "$3" .c).o" "$3"' sh "$here/src/sdlble" "$M/objects" {}
 gcc -shared -o "$M/libsdlble.so" "$M/objects"/*.o -L"$M" -l:libSDL3.so.0 -l:libsystemd.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 rm -r "$M/objects"
-# The board's display and H.264 decoder, for the pictures of a PC's screen
+# The board's display and its decoders, for the pictures of a PC's screen
 # (boxscreen.h). It calls the kernel alone, whose headers come with libc6-dev.
 gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$M/libboxscreen.so" "$here"/src/boxscreen/*.c
 gcc -O2 -Wall -Wextra -pthread -o "$M/usbip-gadget" "$here/src/usbip-gadget.c"

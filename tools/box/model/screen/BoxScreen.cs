@@ -1,5 +1,5 @@
 // The box's own screen, on a display at the board's HDMI socket. One thread
-// drives the board's decoder and its display hardware through libboxscreen.
+// drives the board's decoders and its display hardware through libboxscreen.
 // It sleeps until one of them is done, until something new comes from another
 // thread, or until the time for the next look at the sockets.
 //
@@ -8,7 +8,8 @@
 //   at any time. While none is there, a look every two seconds has to do, and
 //   the display hardware stays closed for whoever else may want it.
 // - A stream's pictures go from the decoder to the display with no copy. The
-//   newest one is shown, and one that was overtaken is not.
+//   newest one is shown, and one that was overtaken is not. A stream may
+//   change between HEVC and H.264 at any key frame.
 // - A drawing lies over the picture. Whoever draws copies into the display's
 //   memory on its own thread, so a large drawing never holds up a picture.
 // - The display hardware shows the picture, or a part of it in a lens, larger
@@ -24,18 +25,24 @@ using Microsoft.Win32.SafeHandles;
 
 namespace BoxModel
 {
+    /// <summary>What a stream's pictures are packed in, by the library's
+    /// numbers: BOX_H264 and BOX_HEVC.</summary>
+    internal enum ScreenCodec { None, H264, Hevc }
+
     /// <summary>One access unit of a stream: a picture as the decoder takes
-    /// it, H.264 with start codes.</summary>
+    /// it, with start codes.</summary>
     internal readonly struct ScreenUnit
     {
-        internal ScreenUnit(ReadOnlyMemory<byte> data, bool isKeyFrame, long arrived, IDisposable owner)
+        internal ScreenUnit(ScreenCodec codec, ReadOnlyMemory<byte> data, bool isKeyFrame, long arrived, IDisposable owner)
         {
+            Codec = codec;
             Data = data;
             IsKeyFrame = isKeyFrame;
             Arrived = arrived;
             Owner = owner;
         }
 
+        internal readonly ScreenCodec Codec;
         internal readonly ReadOnlyMemory<byte> Data;
 
         /// <summary>A decoder can start here.</summary>
@@ -50,7 +57,7 @@ namespace BoxModel
         internal readonly IDisposable Owner;
     }
 
-    /// <summary>Where the pictures come from. All three are called on the
+    /// <summary>Where the pictures come from. All of it is called on the
     /// screen's thread. A source calls <see cref="BoxScreen.Wake"/> when a unit
     /// waits.</summary>
     internal interface IScreenSource
@@ -72,6 +79,11 @@ namespace BoxModel
         /// <summary>The decoder cannot go on until a key frame comes. Called
         /// again for each unit that has to be left out.</summary>
         void NeedKeyFrame();
+
+        /// <summary>The board's decoder for this codec failed, and the board has
+        /// another one. Units of that codec are left out from now on, so a source
+        /// that can choose goes on in the other. A saved stream cannot.</summary>
+        void Without(ScreenCodec codec) { }
     }
 
     /// <summary>A place on the display or in a drawing, in pixels.</summary>
@@ -226,12 +238,16 @@ namespace BoxModel
 
     internal sealed unsafe class BoxScreen : IScreen
     {
-        /// <summary>The H.264 decoder of a Raspberry Pi 4. A board without it
-        /// shows no pictures.</summary>
-        internal const string Decoder = "/dev/video10";
+        /// <summary>The numbers that the kernel's drivers ask for. A Raspberry Pi 4
+        /// has both decoders, and a Raspberry Pi 5 has the one for HEVC.</summary>
+        private static string DeviceOf(ScreenCodec codec) => codec == ScreenCodec.Hevc ? "/dev/video19" : "/dev/video10";
 
-        /// <summary>The most a Raspberry Pi 4 decodes, and the most a stream is
-        /// asked for.</summary>
+        internal static bool Decodes(ScreenCodec codec) => File.Exists(DeviceOf(codec));
+
+        private static string NameOf(ScreenCodec codec) => codec == ScreenCodec.Hevc ? "HEVC" : "H.264";
+
+        /// <summary>The most a Raspberry Pi 4 decodes in H.264, and the most a
+        /// stream is asked for.</summary>
         internal const int MostWidth = 1920, MostHeight = 1080;
 
         private const int LookMicros = 500_000, NoneMicros = 2_000_000, AgainMicros = 5_000_000, GoneMicros = 10_000_000, MinuteMicros = 60_000_000, StreamMicros = 5_000, UnsentMicros = 20_000, PlayingMicros = 100_000;
@@ -262,6 +278,8 @@ namespace BoxModel
 
         // The stream.
         private IntPtr _decoder;
+        private ScreenCodec _codec, _without; // the decoder's, and the one that failed for this source
+        private ScreenCodec _named;           // the last one in the log
         private IScreenSource _source;
         private ScreenUnit _unit;
         private bool _hasUnit, _needKey, _began;
@@ -894,6 +912,7 @@ namespace BoxModel
                 Compare(Micros());
             }
             CloseStream();
+            _without = _named = ScreenCodec.None;
             _needKey = true;
             _began = false;
             _firstStamp = _stamp;
@@ -907,23 +926,27 @@ namespace BoxModel
             _hasUnit = false;
             _unit = default;
             if (_decoder == IntPtr.Zero) return;
-            if (_display != IntPtr.Zero)
+            if (_on != null)
             {
-                if (_on != null)
-                {
-                    ScreenLib.boxdisp_picture(_display, null, null);
-                    _unsent = true;
-                }
-                ScreenLib.boxdisp_forget(_display);
+                ScreenLib.boxdisp_picture(_display, null, null);
+                _unsent = true;
             }
-            ScreenLib.boxdec_close(_decoder);
-            _decoder = IntPtr.Zero;
-            _hasLast = _lastFree = false;
+            CloseDecoder();
             lock (_counting)
             {
                 _tookCount = _gaps = 0;
                 _firstFlip = _lastFlip = 0;
             }
+        }
+
+        /// <summary>The display keeps the picture it was asked for last, until it
+        /// is asked for something else.</summary>
+        private void CloseDecoder()
+        {
+            if (_display != IntPtr.Zero) ScreenLib.boxdisp_forget(_display);
+            ScreenLib.boxdec_close(_decoder);
+            _decoder = IntPtr.Zero;
+            _hasLast = _lastFree = false;
         }
 
         private void Feed()
@@ -943,20 +966,25 @@ namespace BoxModel
                     _hasUnit = true;
                 }
                 bool rests = _decoder == IntPtr.Zero && Micros() < _decoderFrom;
-                if (rests || _unit.Data.IsEmpty || (_needKey && !_unit.IsKeyFrame))
+                bool another = _decoder != IntPtr.Zero && _unit.Codec != _codec;
+                if (rests || _unit.Data.IsEmpty || _unit.Codec == _without || ((_needKey || another) && !_unit.IsKeyFrame))
                 {
                     Drop();
                     if (!rests) _source.NeedKeyFrame();
                     continue;
                 }
+                // The pictures that the other decoder still has are left out.
+                if (another) CloseDecoder();
                 if (_decoder == IntPtr.Zero)
                 {
-                    _decoder = ScreenLib.boxdec_open(Decoder, MostWidth, MostHeight, ScreenLib.Linear, 4, out int error);
+                    _codec = _unit.Codec;
+                    _decoder = ScreenLib.boxdec_open(DeviceOf(_codec), (int)_codec, MostWidth, MostHeight, ScreenLib.Linear, 4, out int error);
                     if (_decoder == IntPtr.Zero)
                     {
                         Failed("the decoder did not open: " + ScreenLib.Why(error));
                         continue;
                     }
+                    if (_named != _codec) Say("screen: the pictures come in " + NameOf(_named = _codec));
                 }
                 int taken;
                 _arrived[_stamp % Stamps] = _unit.Arrived;
@@ -980,14 +1008,16 @@ namespace BoxModel
             }
         }
 
-        /// <summary>The decoder is closed, and another one starts with the
-        /// first key frame after a second.</summary>
+        /// <summary>The decoder is closed. A stream in HEVC goes on in H.264 on a
+        /// board that has a decoder for that too. For any other a new decoder
+        /// starts with the first key frame after a second.</summary>
         private void Failed(string what)
         {
-            Say("screen: " + what);
+            Say("screen: " + NameOf(_codec) + ": " + what);
             CloseStream();
             _needKey = true;
-            _decoderFrom = Micros() + 1_000_000;
+            if (_codec == ScreenCodec.Hevc && Decodes(ScreenCodec.H264)) _source.Without(_without = _codec);
+            else _decoderFrom = Micros() + 1_000_000;
         }
 
         private void Drop()
@@ -1019,7 +1049,7 @@ namespace BoxModel
                 Volatile.Write(ref _size, (long)picture.Width << 32 | picture.Height);
                 if (_on is { } on) Put(on.Width, on.Height);
             }
-            if (got < 0) Failed(got == -ScreenLib.EFileTooBig ? "the stream has more than 1920x1088 pixels" : "the decoder failed: " + ScreenLib.Why(got));
+            if (got < 0) Failed(got == -ScreenLib.EFileTooBig ? "the pictures are larger than it takes" : "the decoder failed: " + ScreenLib.Why(got));
         }
 
         /// <summary>Asks the display for the newest picture: as large as it fits,

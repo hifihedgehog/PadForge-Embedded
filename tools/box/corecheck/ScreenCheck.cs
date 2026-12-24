@@ -10,8 +10,10 @@
 //   CoreCheck --show LIBS play STREAM [memory] [on SOCKET] [size WxH@HZ]
 //             [rate R] [seconds S] [draw N | magnify] [margins L,T,R,B]
 //             [jitter MS] [times FILE]
-//     STREAM is H.264 with start codes. Its access units come R times a second
-//     from a thread of their own, as from a network, over and over. The check
+//     STREAM is H.264 with start codes, or HEVC when its name ends with .hevc.
+//     Its access units come R times a second from a thread of their own, as
+//     from a network, over and over. Several files with commas between them
+//     follow each other, so the stream can change its codec. The check
 //     says how many reached the display, how long each took from its arrival to
 //     the refresh that showed it, and what the processor did for it. `memory`
 //     takes the display hardware's way into memory, for a board without a
@@ -191,42 +193,45 @@ static partial class ScreenCheck
 
     /// <summary>A saved stream, whose units come at a steady rate from a thread
     /// of their own. A unit begins at the first part that is no slice behind a
-    /// slice, or at a slice that starts with the picture's first
-    /// block.</summary>
+    /// slice, or at a slice that begins a picture.</summary>
     sealed class Saved : IScreenSource
     {
-        readonly byte[] _data;
-        readonly List<int> _at = new();
-        readonly List<bool> _key = new();
+        readonly List<(ScreenCodec Codec, ReadOnlyMemory<byte> Data, bool Key)> _units = new();
         readonly ConcurrentQueue<ScreenUnit> _queue = new();
         internal int Given, Ticks, Wanted;
 
-        internal Saved(string file)
+        internal Saved(string files)
         {
-            _data = File.ReadAllBytes(file);
-            bool seen = false, key = false;
-            _at.Add(0);
-            for (int i = 0; i + 4 < _data.Length; i++)
-            {
-                if (_data[i] != 0 || _data[i + 1] != 0 || _data[i + 2] != 1) continue;
-                int type = _data[i + 3] & 31;
-                bool slice = type is 1 or 5;
-                bool first = slice ? _data[i + 4] >> 7 != 0 : type is >= 6 and <= 9 or >= 14 and <= 18;
-                if (seen && first)
-                {
-                    _at.Add(i > 0 && _data[i - 1] == 0 ? i - 1 : i);
-                    _key.Add(key);
-                    seen = key = false;
-                }
-                if (slice) seen = true;
-                if (type == 5) key = true;
-                i += 3;
-            }
-            _at.Add(_data.Length);
-            _key.Add(key);
+            foreach (string file in files.Split(',')) Read(File.ReadAllBytes(file), file.EndsWith(".hevc", StringComparison.Ordinal));
         }
 
-        internal int Units => _key.Count;
+        void Read(byte[] data, bool hevc)
+        {
+            int at = 0;
+            bool seen = false, key = false;
+            void Ends(int end)
+            {
+                _units.Add((hevc ? ScreenCodec.Hevc : ScreenCodec.H264, data.AsMemory(at, end - at), key));
+                at = end;
+                seen = key = false;
+            }
+            for (int i = 0; i + 5 < data.Length; i++)
+            {
+                if (data[i] != 0 || data[i + 1] != 0 || data[i + 2] != 1) continue;
+                int type = hevc ? data[i + 3] >> 1 & 63 : data[i + 3] & 31;
+                bool slice = hevc ? type < 32 : type is 1 or 5;
+                bool first = slice ? data[i + (hevc ? 5 : 4)] >> 7 != 0
+                    : hevc ? type is <= 35 or 39 or >= 41 and <= 44 or >= 48 and <= 55
+                    : type is >= 6 and <= 9 or >= 14 and <= 18;
+                if (seen && first) Ends(i > 0 && data[i - 1] == 0 ? i - 1 : i);
+                if (slice) seen = true;
+                if (hevc ? type is >= 16 and <= 23 : type == 5) key = true;
+                i += 3;
+            }
+            Ends(data.Length);
+        }
+
+        internal int Units => _units.Count;
 
         internal void Give(BoxScreen to, double rate, double seconds, double jitter = 0)
         {
@@ -236,8 +241,8 @@ static partial class ScreenCheck
             {
                 long due = start + (long)(n * 1e6 / rate + random.NextDouble() * jitter * 1000), now;
                 while ((now = BoxScreen.Micros()) < due) Thread.Sleep(TimeSpan.FromMicroseconds(Math.Max(100, due - now)));
-                int u = n % Units;
-                _queue.Enqueue(new ScreenUnit(_data.AsMemory(_at[u], _at[u + 1] - _at[u]), _key[u], now, null));
+                var (codec, data, key) = _units[n % Units];
+                _queue.Enqueue(new ScreenUnit(codec, data, key, now, null));
                 Given++;
                 to.Wake();
             }

@@ -171,7 +171,7 @@ namespace BoxModel
                 unit = default;
                 return false;
             }
-            unit = new ScreenUnit(picture.Data, picture.IsKeyFrame, picture.Arrived / 10, picture);
+            unit = new ScreenUnit(ScreenCodec.H264, picture.Data, picture.IsKeyFrame, picture.Arrived / 10, picture);
             return true;
         }
 

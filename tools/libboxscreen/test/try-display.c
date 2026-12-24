@@ -175,6 +175,26 @@ static int show(BoxDisplay *d, uint8_t *shown, int width)
     return e;
 }
 
+// Decodes the first 40 pictures one after the other, keeps the last of them and
+// says how many came.
+static int decode_some(BoxDecoder *d, const Stream *s, BoxPicture *p)
+{
+    int came = 0;
+    for (int unit = 0; came < 40 && unit < s->units; unit++) {
+        int given = 0, got = 0;
+        for (int i = 0; i < 20 && got != 1; i++) {
+            if (!given) given = boxdec_feed(d, s->data + s->at[unit], (int32_t)(s->at[unit + 1] - s->at[unit]), unit);
+            if (given < 0) return came;
+            int32_t fd = boxdec_fd(d);
+            if (given) boxscreen_wait(&fd, 1, 20000);
+            while ((got = boxdec_next(d, p)) == 2) { }
+        }
+        if (got != 1) break;
+        if (++came < 40 && unit + 1 < s->units) boxdec_release(d, p->index);
+    }
+    return came;
+}
+
 static int colors(const char *file, const char *keep)
 {
     static Stream s;
@@ -191,20 +211,13 @@ static int colors(const char *file, const char *keep)
     uint8_t *shown = malloc(1920 * 1080 * 4), *rgb = malloc(1920 * 1920 * 3);
     BoxRect screen = { 0, 0, 1920, 1080 };
 
-    for (int layout = BOX_COLUMNS; layout; layout = layout == BOX_COLUMNS ? BOX_LINEAR : 0) {
-        BoxDecoder *c = boxdec_open("/dev/video10", 1920, 1080, layout, 4, &error);
+    // The HEVC decoder has columns alone.
+    for (int layout = BOX_COLUMNS; layout; layout = layout == BOX_COLUMNS && s.codec == BOX_H264 ? BOX_LINEAR : 0) {
+        BoxDecoder *c = open_decoder(&s, layout, &error);
         if (!c) { printf("decoder: %s\n", strerror(-error)); return 1; }
         BoxPicture p = { 0 };
-        int32_t fd = boxdec_fd(c);
-        int given = 0, came = 0;
-        while (came < 40 && given < s.units) {
-            boxdec_feed(c, s.data + s.at[given], (int32_t)(s.at[given + 1] - s.at[given]), given);
-            given++;
-            int r = 0;
-            for (int i = 0; i < 20 && r != 1; i++) { boxscreen_wait(&fd, 1, 20000); while ((r = boxdec_next(c, &p)) == 2); }
-            if (r != 1) break;
-            if (++came < 40 && given < s.units) boxdec_release(c, p.index);
-        }
+        int came = decode_some(c, &s, &p);
+        if (!came) { printf("no picture came\n"); return 1; }
         printf("picture %d of %s, %ux%u, %s\n", came, file, p.width, p.height, p.layout == BOX_COLUMNS ? "columns" : "linear");
         BoxRect whole = { 0, 0, (int32_t)p.width, (int32_t)p.height };
         const uint8_t *pixels = boxdec_pixels(c, p.index, NULL);
@@ -359,17 +372,10 @@ static int zoom(const char *file, const char *keep)
     if (find(d, "memory", 1920, 1080, 60, &output, &mode, &milli)) { printf("no socket that writes into memory\n"); return 1; }
     int e = boxdisp_start(d, output, mode);
     if (e < 0) { printf("on: %s\n", strerror(-e)); return 1; }
-    BoxDecoder *c = boxdec_open("/dev/video10", 1920, 1080, BOX_LINEAR, 4, &error);
+    BoxDecoder *c = open_decoder(&s, BOX_LINEAR, &error);
     if (!c) { printf("decoder: %s\n", strerror(-error)); return 1; }
     BoxPicture p = { 0 };
-    int32_t fd = boxdec_fd(c);
-    for (int given = 0, came = 0; came < 40 && given < s.units; given++) {
-        boxdec_feed(c, s.data + s.at[given], (int32_t)(s.at[given + 1] - s.at[given]), given);
-        int r = 0;
-        for (int i = 0; i < 20 && r != 1; i++) { boxscreen_wait(&fd, 1, 20000); while ((r = boxdec_next(c, &p)) == 2); }
-        if (r != 1) break;
-        if (++came < 40 && given + 1 < s.units) boxdec_release(c, p.index);
-    }
+    if (!decode_some(c, &s, &p)) { printf("no picture came\n"); return 1; }
     int w = (int)p.width, h = (int)p.height;
     printf("a picture of %dx%d, a lens has %d layers here\n", w, h, boxdisp_lenses(d));
     uint8_t *shown = malloc(1920 * 1080 * 4), *rgb = malloc(1920 * 1920 * 3);
@@ -488,7 +494,7 @@ static int play(int argc, char **argv)
     printf("%s %dx%d at %d.%03d, on in %lld us: %s\n", socket, width, height, milli / 1000, milli % 1000, (long long)(now() - t),
            e < 0 ? strerror(-e) : "yes");
     if (e < 0) return 1;
-    BoxDecoder *c = boxdec_open("/dev/video10", 1920, 1080, layout, 4, &error);
+    BoxDecoder *c = open_decoder(&s, layout, &error);
     if (!c) { printf("decoder: %s\n", strerror(-error)); return 1; }
 
     pid_t others[16];
@@ -502,7 +508,6 @@ static int play(int argc, char **argv)
     uint32_t firstRefresh = 0, lastRefresh = 0;
     int64_t lastStamp = -1, lastFlip = 0, start = now(), end = start, drawing = 0;
     double before = busy();
-    int32_t fds[2] = { boxdec_fd(c), boxdisp_fd(d) };
     int missed = 0;
     while (now() - start < (int64_t)(seconds * 1e6) + 300000) {
         t = now();
@@ -517,6 +522,7 @@ static int play(int argc, char **argv)
         }
         // The program that shows a stream also wakes this often.
         int64_t wait = given < units && due - now() < 5000 ? due - now() : 5000;
+        int32_t fds[2] = { boxdec_fd(c), boxdisp_fd(d) };
         int r = boxscreen_wait(fds, 2, wait < 0 ? 0 : wait);
         if (r < 0) { printf("wait: %s\n", strerror(-r)); break; }
         BoxPicture p;

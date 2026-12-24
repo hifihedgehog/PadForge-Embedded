@@ -136,7 +136,7 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     public TouchDesk Touch => Fingers.Desk;
     public KeyDesk Keys => _keys.Desk;
 
-    public bool Decodes => File.Exists(BoxScreen.Decoder);
+    public bool Decodes => BoxScreen.Decodes(ScreenCodec.H264);
     public LinkServer Link => input()?.LinkForPlay;
 
     public IEnumerable<(string Fingerprint, string Name)> Paired
