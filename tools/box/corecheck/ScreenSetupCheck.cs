@@ -84,6 +84,7 @@ static class ScreenSetupCheck
     {
         readonly string _folder = Directory.CreateTempSubdirectory("screen-setup").FullName;
         readonly ScreenFlow _flow;
+        internal ScreenFlow Flow => _flow;
         internal readonly ScreenSettings Settings;
         internal long Now = 100_000;
         internal ScreenFacts Facts = new() { LinkRuns = true, EngineRuns = true, Decodes = true, Controllers = 1, Holds = true, Display = Tv(Own, 1), Offer = s_offer };
@@ -233,6 +234,53 @@ static class ScreenSetupCheck
         room.Press(PadKey.Accept, PadKey.Left);
         room.Close();
         Is("so does a display that goes away", room.Wish, "any 0x0@0 20,0,2,6");
+        AFingerOnTheEdges();
+    }
+
+    /// <summary>A finger on the page of the edges. The drawing moves under it as the
+    /// edges do.</summary>
+    static void AFingerOnTheEdges()
+    {
+        using var room = new Room();
+        room.Open(0);
+        room.Facts = room.Facts with { Holds = false, Fingers = true };
+        room.Now += ScreenFlow.QuietMs;
+        var desk = new TouchDesk(() => room.Now);
+        var touch = new ScreenTouch(room.Flow);
+        using var drawn = new ScreenStack(Own.Width, Own.Height, []);
+        void Show()
+        {
+            drawn.Paint(room.Page, default, room.Now);
+            desk.Stands(new TouchStand(TouchPlane.Of(room.Facts.Display, room.Settings.Wish), Over: false));
+        }
+        void At(TouchStep step, double x, double y)
+        {
+            desk.Take(new TouchNews(step, 1, x / Own.Width, y / Own.Height, false, 1));
+            while (desk.TryTake(out var press)) touch.Take(press, room.Page, drawn, room.Facts, room.Now);
+            Show();
+        }
+        Show();
+        At(TouchStep.Down, 700, 500);
+        At(TouchStep.Move, 704, 503);
+        Is("a finger that rests moves nothing", room.Wish, Unmoved);
+        At(TouchStep.Move, 740, 500);
+        for (int i = 1; i <= 30; i++) At(TouchStep.Move, 740 + i, 500 + i / 2);
+        Is("one that pulls takes the corner along, as far as it goes itself", room.Wish, "any 0x0@0 30,14,0,0");
+        At(TouchStep.Move, 1700, 504);
+        Is("to the end", room.Wish, "any 0x0@0 100,4,0,0");
+        At(TouchStep.Move, 1660, 504);
+        At(TouchStep.Up, 1660, 504);
+        Is("and back, and presses nothing", room.Wish + " " + room.Page.Frame, "any 0x0@0 60,4,0,0 TopLeft");
+        var next = drawn.Parts.First(p => p.What is System.Runtime.CompilerServices.ITuple all && all[0] is ScreenHint { Button: OskInput.South }).Place;
+        // The hint's place on the display, which the edges have moved in.
+        double x = 60 + (next.X + next.Width / 2.0) * (Own.Width - 60) / Own.Width, y = 4 + (next.Y + next.Height / 2.0) * (Own.Height - 4) / Own.Height;
+        At(TouchStep.Down, x, y);
+        At(TouchStep.Up, x, y);
+        At(TouchStep.Down, 700, 500);
+        At(TouchStep.Move, 740, 500);
+        At(TouchStep.Move, 720, 490);
+        At(TouchStep.Lost, 720, 490);
+        Is("then the other corner", room.Wish + " " + room.Page.Frame, "any 0x0@0 60,4,20,10 BottomRight");
     }
 
     const string List = "Resolution / Left and right pick how many pictures a second. ({0}Automatic = 1920 x 1080, 60 Hz, 1920 x 1080 = 60 Hz, {1}1280 x 720 = {2} Hz, 640 x 480 = 59.94 Hz)";

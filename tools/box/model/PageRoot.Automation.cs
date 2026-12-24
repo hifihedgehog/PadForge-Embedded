@@ -18,7 +18,7 @@ public sealed partial class PageRoot
     /// then.</summary>
     public bool OffersOutsidePrograms => OutsidePrograms.Offered;
 
-    /// <summary>The title bar's mark (MainWindow.xaml 141-168).</summary>
+    /// <summary>The title bar's mark (MainWindow.xaml 141-168 at bb59658c8).</summary>
     public ConnectedMarkView ConnectedMark => _core.ConnectedMark;
 
     /// <summary>The names scripts have given values, which a macro variable's
@@ -58,7 +58,7 @@ public sealed partial class PageRoot
         // The Scripts card without its rows: each installs a library in the
         // folder its language reads for the user of a PC, and the box has no
         // such user. Save a Library hands the page the file.
-        gw.Only[typeof(ScriptLibraryRows)] = new[] { "AnyInstalled", "HasNote", "Note" };
+        gw.Only[typeof(ScriptLibraryRows)] = new[] { "Note" };
         gw.Only[typeof(RequestCard)] = RequestCard.PageMembers;
         gw.Only[typeof(PickDevicesDialog)] = PickDevicesDialog.PageMembers;
         gw.Only[typeof(PickDevicesDialog.Row)] = PickDevicesDialog.RowMembers;
@@ -79,12 +79,8 @@ public sealed partial class PageRoot
             _ = _main.Dashboard.RefreshAssistantRowsAsync();
             _main.Dashboard.WebAccess?.Refresh();
         });
-        // The mark's click opens Automation's page (MainWindow.Automation.cs
-        // 255-256), whose Extras the box moves to. The page opens the extra. No
-        // arg.
-        Add(gw, typeof(PageRoot), "ConnectedMark_Click", (_, _, _) => _core.NavigateToTag("Extras"));
 
-        // Export Activity (ExtrasPage.xaml.cs 361-384): the file goes to the
+        // Export Activity (ExtrasPage.xaml.cs 386-409): the file goes to the
         // page that asked, as a download. No arg.
         Add(gw, typeof(DashboardViewModel), "ExportAutomationActivity_Click", (_, _, _) =>
             Hand(ExtrasPage.ActivityFileName(DateTime.Now), ExtrasPage.ActivityFile(_main.Dashboard.AutomationActivityText())));

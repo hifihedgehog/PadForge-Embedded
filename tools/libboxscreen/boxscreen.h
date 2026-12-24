@@ -62,8 +62,8 @@ BOXAPI int32_t boxdec_next(BoxDecoder *d, BoxPicture *picture);
 
 BOXAPI int32_t boxdec_release(BoxDecoder *d, int32_t index);
 
-// The pixels of a buffer as the program can read them, for tests and for
-// keeping the last picture. The memory is slow to read. Null on a failure.
+// The pixels of a buffer as the program can read them, for tests. The memory is
+// slow to read. Null on a failure.
 BOXAPI const uint8_t *boxdec_pixels(BoxDecoder *d, int32_t index, int64_t *size);
 
 BOXAPI void boxdec_close(BoxDecoder *d);

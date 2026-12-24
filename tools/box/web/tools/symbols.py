@@ -1,10 +1,10 @@
 """Writes controls/symbols.js: the outlines of the Fluent UI System Icons the
 page draws, read from the two icon fonts WPF-UI 4.3.0 ships
 (src/Wpf.Ui/Resources/Fonts/FluentSystemIcons-Regular.ttf and -Filled.ttf,
-MIT, Copyright (c) 2020 Microsoft Corporation). The box serves no font files
-(model/PageServer.cs, ContentType), so each icon goes to the page as an SVG
-path instead of a glyph. A name is WPF-UI's (SymbolRegular.cs, SymbolFilled.cs), and its
-code point is read from the same file.
+MIT, Copyright (c) 2020 Microsoft Corporation). The page draws each icon as an
+SVG path and does not load the icon fonts. A name is WPF-UI's
+(SymbolRegular.cs, SymbolFilled.cs), and its code point is read from the same
+file.
 
 Usage: python -I -B symbols.py WPFUI_CLONE OUT_JS [NAME | NAME:filled] ...
 With no names it writes the set below. The script needs nothing outside
@@ -16,7 +16,7 @@ import struct
 import sys
 
 DEFAULT = [
-    "ChevronDown24", "ChevronUp24", "ChevronUpDown24", "Dismiss24", "Add24", "Search24",
+    "ChevronDown24", "ChevronUp24", "Dismiss24", "Add24", "Search24",
     "Games24", "Keyboard24", "MusicNote224", "HeadsetVr24",
     "Info24:filled", "CheckmarkCircle24:filled", "ErrorCircle24:filled", "DismissCircle24:filled",
     # PadForge's own (PadPage.xaml 3151, WPF-UI CheckBox.xaml 91).
@@ -24,10 +24,10 @@ DEFAULT = [
     # Stand-ins for glyphs of Segoe MDL2 Assets, a Windows font that cannot
     # ship: E72C on every reset button (App.xaml 755, PadPage.xaml 278), E962
     # Mouse (DeviceTypeGlyph.cs 28, PadPage.xaml 6476), and E7C8 Record and
-    # E71A Stop (MappingItem.cs 1191).
+    # E71A Stop (MappingItem.cs 1192).
     "ArrowClockwise24", "CursorClick24", "Record24", "RecordStop24",
     # More stand-ins: E767 Audio and EFA5 Touchpad, two of the stage chips
-    # (InputService.cs 4704-4705), and E738, the palette's remove button
+    # (InputService.cs 4704-4705 at bb59658c8), and E738, the palette's remove button
     # (PadPage.xaml 6049). Its add button, E710 (6101), takes Add24.
     "Speaker224", "Tablet24", "Subtract24",
     # The stand-ins KindIcon draws for the device kinds whose Segoe MDL2
@@ -42,9 +42,9 @@ DEFAULT = [
     "Image24", "Cube24", "Info24",
     # Motion & Touch's lines: E7AD Rotate (8792, 9552), E815 and EDA4 (9051,
     # 10072), E7E8 (9078), EAFC (9328), E809 (9432), E8B4 (9508), E774 (9591),
-    # E8B0 (9999), F271 (10202), ED5F (10253), F4A5 (10481) and E877.
+    # F271 (10202), ED5F (10253), F4A5 (10481) and E877.
     "ArrowRotateClockwise24", "TapSingle24", "Power24", "ArrowTrending24", "Table24",
-    "Orientation24", "Globe24", "Cursor24", "HandPoint24", "SwipeRight24", "Sparkle24",
+    "Orientation24", "Globe24", "HandPoint24", "SwipeRight24", "Sparkle24",
     "PhoneVibrate24",
     # Lights & Sound: E706 Brightness on the Guide Button LED line (12276) and
     # Keep Awake (4906), and E781, KindIcon's lighting glyph (6785, 10715).
@@ -64,9 +64,9 @@ DEFAULT = [
     "GridCircles24", "Color24", "Delete24", "DataBarVertical24", "TopSpeed24",
     "MusicNote124", "Folder24",
     # The scroll bar's arrows, which WPF-UI's ScrollBar.xaml draws filled
-    # (39-46): CaretUp24 and CaretDown24 on a vertical bar (135, 164),
-    # CaretLeft24 and CaretRight24 on a horizontal one (255, 282).
-    "CaretUp24:filled", "CaretDown24:filled", "CaretLeft24:filled", "CaretRight24:filled",
+    # (39-46): CaretUp24 and CaretDown24 on a vertical bar (135, 164). The
+    # page draws no horizontal one.
+    "CaretUp24:filled", "CaretDown24:filled",
     # Devices: Pair a Controller's Bluetooth24 (DevicesPage.xaml 638), and
     # EyeOff24 on Hide from List and Eye24 on Show in List (1063, 1073).
     "Bluetooth24", "EyeOff24", "Eye24",
@@ -91,7 +91,7 @@ DEFAULT = [
     # (PadPage.xaml 2849).
     "DoorArrowLeft24",
     # Extras: E969, a device sending, on Remote Link's tile and badge
-    # (ExtrasPage.xaml 450 and 1375), which Router24 stands in for, and
+    # (ExtrasPage.xaml 450 and 1375 at bb59658c8), which Router24 stands in for, and
     # E700, GlobalNavButton, on the Overlays' (476 and 1793), which
     # Navigation24 stands in for, and E7F4, TVMonitor, on the Screen
     # Overlay's (496 and 2444), which Tv24 stands in for.
@@ -101,28 +101,28 @@ DEFAULT = [
     # MyLocation20 stands in for.
     "MyLocation20",
     # Devices: E7BA Warning on the flyout before input blocking turns on
-    # (DevicesPage.xaml.cs 822-823), which Warning24 stands in for.
+    # (DevicesPage.xaml.cs 823-824), which Warning24 stands in for.
     "Warning24",
     # The title bar's Full Screen: E740, FullScreen, and E73F, BackToWindow
-    # (MainWindow.xaml 208, MainWindow.xaml.cs 6852 and 6877), which
+    # (MainWindow.xaml 211, MainWindow.xaml.cs 6875 and 6900), which
     # FullScreenMaximize24 and FullScreenMinimize24 stand in for.
     "FullScreenMaximize24", "FullScreenMinimize24",
     # Extras: E8A3 ZoomIn on the Magnifier's tile and badge (ExtrasPage.xaml),
     # which ZoomIn24 stands in for.
     "ZoomIn24",
     # Extras: E9F5 Processing, two gears that turn each other, on
-    # Automation's tile and badge (ExtrasPage.xaml 521 and 3132), which
+    # Automation's tile and badge (ExtrasPage.xaml 529 and 3549), which
     # SettingsCogMultiple24 stands in for. The connected mark's E839
-    # Ethernet (MainWindow.xaml 163), which PlugConnected24 stands in for.
+    # Ethernet (MainWindow.xaml 149), which PlugConnected24 stands in for.
     "SettingsCogMultiple24", "PlugConnected24",
     # Extras: ECF0 WiredUSB, a plug, on Plugins' tile and badge
-    # (ExtrasPage.xaml 527 and 3676), which UsbPlug24 stands in for.
+    # (ExtrasPage.xaml 535 and 4093), which UsbPlug24 stands in for.
     "UsbPlug24",
     # The media and browser keys of a keyboard's picture (MediaGlyph,
     # KBMPreviewView.xaml.cs 551-572): E74F, E993, E768, E71A, E892, E893,
-    # E8EF, E715, E80F and E734. The rest of its glyphs are above.
+    # E8EF, E715, E80F, E734 and E72B. The rest of its glyphs are above.
     "SpeakerMute24", "Speaker124", "Play24", "Stop24", "Previous24", "Next24",
-    "Calculator24", "Mail24", "Home24", "Star24",
+    "Calculator24", "Mail24", "Home24", "Star24", "ArrowLeft24",
     # The profile overlay on the box's own display: E8F1, E895 and E73E
     # (ProfileSwitchOverlay.xaml.cs), which model/screen/OverlayLayers.cs
     # draws with these outlines.
@@ -276,8 +276,6 @@ def svg_path(font, gid):
                 ctrl = (x, y)
             else:
                 ctrl = (x, y)
-        if ctrl:
-            parts.append("Q%s %s" % (pt(*ctrl), pt(first[0], first[1])))
         parts.append("Z")
     return "".join(parts)
 

@@ -21,7 +21,6 @@ using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -33,7 +32,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Get Profiles dialog MainWindow has open, which the
         /// page shows, or null while none is open. PadForge shows it with
-        /// ShowDialog (MainWindow.xaml.cs 7260).</summary>
+        /// ShowDialog (MainWindow.xaml.cs 7283).</summary>
         public Views.GetProfilesDialog GetProfilesDialog
         {
             get => _getProfilesDialog;
@@ -57,15 +56,24 @@ namespace PadForge
         /// look asks (GetProfilesDialog.xaml.cs, SaveCommunity). The panel's
         /// searches and downloads change its controls after their awaits,
         /// where WPF draws the change at its next layout. The page hears of
-        /// it at the rate the box sends a page what changed.</summary>
+        /// it at the rate the box sends a page what changed, and while no page
+        /// is shown nothing looks.</summary>
         void OpenGetProfiles(Views.GetProfilesDialog dlg, Action after)
         {
             var settings = _viewModel.Settings;
             if (settings.GetProfilesDialog != null) return;
             var late = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(BoxModel.CoreHost.PassMs) };
             late.Tick += (_, _) => dlg.Changed();
+            // Whether a page is shown (PageRoot.ShowPages).
+            var probe = PadForge.Common.AmbientMotionProbe.Instance;
+            void Follow(object sender, EventArgs e)
+            {
+                if (!probe.IsWindowMinimized) dlg.Changed();
+                late.IsEnabled = !probe.IsWindowMinimized;
+            }
             dlg.Closed += (_, _) =>
             {
+                probe.RenderabilityChanged -= Follow;
                 late.Stop();
                 dlg.Shut = true;
                 dlg.Visibility = Visibility.Collapsed;
@@ -73,11 +81,11 @@ namespace PadForge
                 if (ReferenceEquals(settings.GetProfilesDialog, dlg)) settings.GetProfilesDialog = null;
                 after();
             };
-            dlg.CommunityPanel.FollowLists();
             dlg.Visibility = Visibility.Visible;
             dlg.ShowAsDialog();
             dlg.Heard();
             settings.GetProfilesDialog = dlg;
+            probe.RenderabilityChanged += Follow;
             late.Start();
         }
     }
@@ -503,22 +511,6 @@ namespace PadForge.Views
         /// <summary>Whether a part takes a set or a press: the panel and the
         /// part show. The panel is collapsed once its dialog closes.</summary>
         bool Takes(UIElement part) => PageHeard.Shows(this) && PageHeard.Shows(part);
-
-        /// <summary>WPF's lists follow their items: a list that is emptied
-        /// drops its pick (Selector.cs 1191-1215), which clears the pane for
-        /// the configs (ConfigList_SelectionChanged). The box's Selector
-        /// reads its items when its list is set, so the panel follows them
-        /// here.</summary>
-        internal void FollowLists()
-        {
-            Games.CollectionChanged += (_, _) => Follow(ShelfList, Games);
-            Configs.CollectionChanged += (_, _) => Follow(ConfigList, Configs);
-        }
-
-        static void Follow(Selector list, IList items)
-        {
-            if (list.SelectedItem != null && !items.Contains(list.SelectedItem)) list.SelectedItem = null;
-        }
 
         /// <summary>A click on a game: the mouse's down picks the row, and
         /// its up opens the game (ShelfList_MouseLeftButtonUp).</summary>

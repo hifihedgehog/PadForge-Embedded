@@ -13,7 +13,7 @@ public sealed partial class PageRoot
     {
         _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
         // Manage Voice Macros (DevicesPage.xaml 2778-2780):
-        // ManageVoicePhrases_Click (DevicesPage.xaml.cs 1086-1090, lines.json
+        // ManageVoicePhrases_Click (DevicesPage.xaml.cs 1086-1090 at bb59658c8, lines.json
         // DevicesPage.VoiceMacros.cs), which opens the dialog as the Devices
         // view model's RegisterVoicePhraseDialog. The button shows while the
         // selected row has a microphone (ShowManageVoicePhrases) and the page

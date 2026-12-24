@@ -285,7 +285,7 @@
    ember on a rectangle 2 outside the box, the line inside the rectangle
    (Shapes/Rectangle.cs 163-170), so from 0.5 to 2 outside the box.
    PadForge's corners round the line's middle at a radius of 6. An outline
-   follows the box's corners, 6 (shell.css 209), which puts the middle of
+   follows the box's corners, 6 (shell.css, --ControlCornerRadius), which puts the middle of
    its line at a radius of 7.25. The ring draws only while the keyboard
    brought the focus to the box (pad-kit.js, keyboardRing). The page's own
    ring for :focus-visible stays off (outline none above), since a browser

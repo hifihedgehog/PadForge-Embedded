@@ -330,5 +330,7 @@
   "Box_Layout_Four": "E wh\u0101 ng\u0101 atanga, p\u0113r\u0101 i te controller n\u014d te toa",
   "Workshop_ErrorBody": "K\u0101ore i taea te toro atu ki Steam. Tirohia t\u014d hononga. Ka mahi tonu ng\u0101 k\u014dtaha kua kawemaitia k\u0113 e koe: kei t\u0113nei p\u016brere r\u0101tou.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "Ka patopato a PadForge i ia p\u0101tuhi ki t\u0113tahi papap\u0101tuhi mariko, e kitea ana e te rorohiko p\u0113r\u0101 i te tauira ka k\u014dwhiria e koe i konei. He papap\u0101tuhi noa a Taunoa. Ka huna e te ripanga mapping ng\u0101 p\u0101tuhi k\u0101ore e taea e te tauira te tuku.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "Ka neke a PadForge i te pehu m\u0101 t\u0113tahi kiore mariko, e kitea ana e te rorohiko p\u0113r\u0101 i te tauira ka k\u014dwhiria e koe i konei. He kiore noa a Taunoa. Ka huna e te ripanga mapping ng\u0101 p\u0101tene me ng\u0101 w\u012bra k\u0101ore i te tauira."
+  "Pad_Kbm_Device_Mouse_Tooltip": "Ka neke a PadForge i te pehu m\u0101 t\u0113tahi kiore mariko, e kitea ana e te rorohiko p\u0113r\u0101 i te tauira ka k\u014dwhiria e koe i konei. He kiore noa a Taunoa. Ka huna e te ripanga mapping ng\u0101 p\u0101tene me ng\u0101 w\u012bra k\u0101ore i te tauira.",
+  "Update_NoBuildForThisPc": "K\u0101ore an\u014d he hanga o te putanga hou rawa m\u014d te tukatuka o t\u0113nei p\u016brere.",
+  "Mapping_AxisRelative_Tooltip": "M\u014d t\u0113tahi trackball, spinner r\u0101nei e p\u016brongo ana i te tawhiti i huri ai. Ina k\u0101, ka pupuri te tuaka i t\u0113tahi t\u016branga p\u0113r\u0101 i a Nekenga kiore, \u0101, ka whai i ng\u0101 tautuhinga nekenga."
 }

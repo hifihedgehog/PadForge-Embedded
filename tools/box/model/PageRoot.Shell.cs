@@ -11,7 +11,7 @@ using PadForge.ViewModels;
 namespace BoxModel;
 
 /// <summary>One choice of the type bar: the arguments of one AddChoice call
-/// in AddRetypeButtons (MainWindow.xaml.cs 5760, 5805-5823) under
+/// in AddRetypeButtons (MainWindow.xaml.cs 5760, 5805-5823 at bb59658c8) under
 /// AddChoice's names, and whether it is the slot's type (5762). The page
 /// draws the icon from <see cref="type"/>, which goes out as the enum's
 /// name.</summary>
@@ -40,7 +40,7 @@ public sealed partial class PageRoot
     PadForge.MainWindowShell _shell;
 
     /// <summary>What Add a Controller shows, as its last OpenAddController
-    /// call built it (MainWindow.xaml.cs 6233), or null before the
+    /// call built it (MainWindow.xaml.cs 6256), or null before the
     /// first.</summary>
     public AddControllerViewModel AddController { get; private set; }
 
@@ -53,7 +53,7 @@ public sealed partial class PageRoot
     // reason: Windows MIDI Services in Settings, under Drivers, or SteamVR,
     // which Settings installs (ControllerTypeChoice.For,
     // AddControllerViewModel.cs 103-110, and AddRetypeButtons,
-    // MainWindow.xaml.cs 5815-5823). The box can install neither, so it sends
+    // MainWindow.xaml.cs 5838-5846). The box can install neither, so it sends
     // such a choice with its name as its tooltip, as For gives a type with no
     // reason, and no line. Its other members stay as PadForge built them,
     // and a choice without that advice goes out unchanged.
@@ -88,7 +88,7 @@ public sealed partial class PageRoot
     {
         _shell ??= new PadForge.MainWindowShell(_core);
         // Add a Controller's opening, OpenAddController (MainWindow.xaml.cs
-        // 6228-6241): what it shows, which MainWindow sets as the dialog's
+        // 6228-6241 at bb59658c8): what it shows, which MainWindow sets as the dialog's
         // DataContext (6233). Opening, closing and focusing the dialog are
         // the page's. arg: { "Device": a guid, or null for every unused game
         // controller }.
@@ -110,7 +110,7 @@ public sealed partial class PageRoot
         // The pad page header's power button. SlotPower_Click
         // (PadPage.xaml.cs 2593-2601) raises SlotEnabledToggled with the slot
         // and its state in SettingsManager inverted, and MainWindow's handler
-        // runs (MainWindow.xaml.cs 2489-2493). arg: { "PadIndex": n }.
+        // runs (MainWindow.xaml.cs 2489-2493 at bb59658c8). arg: { "PadIndex": n }.
         Add(gw, typeof(PageRoot), "SlotEnabledToggled", (_, a, _) =>
         {
             if (TryPad(a, out int pad))
@@ -152,7 +152,7 @@ public sealed partial class PageRoot
         // Devices-page devices dropped on a sidebar card: OnSidebarCardDrop
         // (5481-5496) gives each to the card's slot. The page's drag carries
         // the rows the Devices page's drag sets (DevicesPage.xaml.cs
-        // 1159-1287), as DroppedDevices reads them (5500-5507).
+        // 1159-1287 at bb59658c8), as DroppedDevices reads them (5500-5507).
         // arg: { "PadIndex": n, "Devices": the rows, as {"$ref": id} each }.
         Add(gw, typeof(PageRoot), "OnSidebarCardDrop", (_, a, ids) =>
         {
@@ -172,8 +172,8 @@ public sealed partial class PageRoot
     }
 
     /// <summary>The slot an arg's PadIndex names, when it names one.
-    /// PadForge's buttons carry their own slot (MainWindow.xaml.cs 4827,
-    /// 4944, PadPage.xaml.cs 2595), so MainWindow checks none. A page's arg
+    /// PadForge's buttons carry their own slot (MainWindow.xaml.cs 4844,
+    /// 4967, PadPage.xaml.cs 2595), so MainWindow checks none. A page's arg
     /// is checked here, and a call with a bad one does nothing.</summary>
     bool TryPad(JsonElement a, out int padIndex)
     {

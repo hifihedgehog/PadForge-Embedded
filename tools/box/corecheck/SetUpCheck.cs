@@ -2,6 +2,7 @@
 // display before anybody has opened its page. All networks, passwords and codes
 // here are made up.
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using BoxModel;
 using PadForge.Common.Input.OnScreenKeyboard;
@@ -24,7 +25,8 @@ static class SetUpCheck
         public void Watch(string fingerprint) { }
         public void Stop() { }
         public void View(ScreenView view) { }
-        public void Take() { }
+        internal int Taken;
+        public void Take() => Taken++;
         public void Give() { }
     }
 
@@ -50,12 +52,56 @@ static class SetUpCheck
     {
         Layouts();
         s_failed = 0;
+        TheBoxsKey();
         TheCode();
         TheKeys();
         TheNetworks();
         TheKeyboard();
+        TheFinger();
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>The key a new box makes for the secrets in its settings
+    /// (engine-linux/DataProtection.cs), in a home folder of the check's
+    /// own. A power cut can leave its file empty.</summary>
+    static void TheBoxsKey()
+    {
+        const string Home = "XDG_DATA_HOME";
+        string before = Environment.GetEnvironmentVariable(Home), home = Path.Combine(Path.GetTempPath(), "key-check-" + Environment.ProcessId);
+        string folder = Path.Combine(home, "PadForge", "DataProtection"), file = Path.Combine(folder, "machine.key");
+        byte[] secret = [1, 2, 3], entropy = [4, 5];
+        byte[] Protect() => ProtectedData.Protect(secret, entropy, DataProtectionScope.LocalMachine);
+        string Opens(byte[] blob)
+        {
+            try { return ProtectedData.Unprotect(blob, entropy, DataProtectionScope.LocalMachine).AsSpan().SequenceEqual(secret) ? "opens" : "another text"; }
+            catch (CryptographicException e) { return e.Message; }
+        }
+        Directory.CreateDirectory(home);
+        Environment.SetEnvironmentVariable(Home, home);
+        try
+        {
+            byte[] first = Protect();
+            Is("a secret under a new key", Opens(first), "opens");
+            Is("the key alone in its folder", string.Join(" ", Directory.GetFiles(folder).Select(Path.GetFileName)), "machine.key");
+            if (!OperatingSystem.IsWindows()) Is("the key is its user's own", File.GetUnixFileMode(file).ToString(), "UserWrite, UserRead");
+            Protect();
+            Is("the first secret after a second", Opens(first), "opens");
+            foreach (int length in new[] { 0, 7 })
+            {
+                File.WriteAllBytes(file, new byte[length]);
+                string got;
+                try { got = Opens(Protect()); }
+                catch (CryptographicException e) { got = e.Message; }
+                Is($"a secret where the key's file holds {length} bytes", got, "opens");
+            }
+            Is("the secret of a lost key stays shut", Opens(first) != "opens");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Home, before);
+            Directory.Delete(home, recursive: true);
+        }
     }
 
     /// <summary>Pages for the drawing (DisplayPictures.cs).</summary>
@@ -172,13 +218,14 @@ static class SetUpCheck
     sealed class Room
     {
         internal readonly Helper Helper = new();
+        internal readonly NoOrders Orders = new();
         internal readonly ScreenFlow Flow;
         internal ScreenFacts Facts = SetUpCheck.Facts();
         internal long Now;
         internal int Woken;
         readonly ScreenNetwork _part;
 
-        internal Room(params IScreenPart[] others) => Flow = new ScreenFlow(new NoOrders(), [_part = new ScreenNetwork(Helper.Ask, () => Interlocked.Increment(ref Woken)), .. others]);
+        internal Room(params IScreenPart[] others) => Flow = new ScreenFlow(Orders, [_part = new ScreenNetwork(Helper.Ask, () => Interlocked.Increment(ref Woken)), .. others]);
 
         /// <summary>The page now. What the helper is asked for it shows in the
         /// next one.</summary>
@@ -553,6 +600,73 @@ static class SetUpCheck
         room.Later();
         Is("Enter joins, with the accent that waited", room.Helper.Heard(), $$"""{"op":"join","id":"{{Helper.Id("Attic")}}","password":"passwor^","leave":true}""");
         KeyboardLayouts.Pick(KeyboardLayouts.IdOf(KeyboardLayouts.Us));
+    }
+
+    /// <summary>A finger on the keyboard's page while somebody else plays: what the
+    /// words below it do.</summary>
+    static void TheFinger()
+    {
+        var room = new Room { Facts = Facts() with { Holds = false, Others = true, Fingers = true } };
+        var touch = new ScreenTouch(room.Flow);
+        using var drawn = new ScreenStack(1280, 720, []);
+        ScreenPage Tap(Func<System.Runtime.CompilerServices.ITuple, bool> wanted)
+        {
+            drawn.Paint(room.Page, default, room.Now);
+            var place = drawn.Parts.FirstOrDefault(p => p.What is System.Runtime.CompilerServices.ITuple all && wanted(all)).Place;
+            foreach (var step in new[] { TouchStep.Down, TouchStep.Up })
+            {
+                touch.Take(new TouchPress(step, 1, place.X + place.Width / 2.0, place.Y + place.Height / 2.0), room.Page, drawn, room.Facts, room.Now);
+                drawn.Paint(room.Page, default, room.Now);
+            }
+            return room.Page;
+        }
+        ScreenPage Hint(string text) => Tap(all => all[0] is ScreenHint hint && hint.Text == text);
+        void Key(string text) => Tap(all => all.Length > 2 && all[0] is ScreenKeySpot && (string)all[2] == text);
+        string Line() => room.Page.Keys?.Keys.Text;
+
+        room.Later(ScreenNetwork.GlanceMs);
+        room.Pick("Wi-Fi");
+        room.Now += ScreenFlow.QuietMs;
+        Is("a finger picks a network", Tap(all => all[0] is ScreenRow row && row.Text == "Attic").Id, "wifi-password");
+        foreach (string key in new[] { "p", "a", "s", "s" }) Key(key);
+        Hint("Type");
+        Is("Type types the key that stands out", Line(), "passs");
+        Hint("Backspace");
+        Hint("Space");
+        Hint("Shift");
+        Key("W");
+        Is("Backspace, Space and Shift do what they say", Line(), "pass W");
+        Hint("Type");
+        Is("and the key that stands out is the same", Line(), "pass Ww");
+        Is("Symbols shows them", Row(Hint("Symbols").Keys, 1).StartsWith("abc"));
+        Hint("Symbols");
+        Is("Cursor leaves the controllers to whoever plays", Hint("Cursor").Id + " " + room.Orders.Taken, "wifi-password 0");
+        Is("Cancel leads to the list", Hint("Cancel").Id, "wifi");
+        room.Now += ScreenFlow.QuietMs;
+        Tap(all => all[0] is ScreenRow row && row.Text == "Attic");
+        foreach (char key in "password") Key(key.ToString());
+        Is("Done joins", Hint("Done").Id, "wifi-joining");
+        room.Later();
+        Is("with what was typed", room.Helper.Heard().Contains("\"password\":\"password\""));
+
+        // The same page with a keyboard at the box, whose keys the words name.
+        room = new Room { Facts = room.Facts with { Keyed = true, Keyboard = true } };
+        touch = new ScreenTouch(room.Flow);
+        room.Later(ScreenNetwork.GlanceMs);
+        room.Pick("Wi-Fi");
+        room.Pick("Attic");
+        Is("a finger on Enter ends the typing too", Hint("Done").Id, "wifi-joining");
+        room = new Room { Facts = room.Facts };
+        touch = new ScreenTouch(room.Flow);
+        room.Later(ScreenNetwork.GlanceMs);
+        room.Pick("Wi-Fi");
+        room.Pick("Attic");
+        Is("and one on Esc cancels it", Hint("Cancel").Id, "wifi");
+
+        room.Pick("Attic");
+        room.Facts = room.Facts with { Keyed = false, Fingers = false };
+        Hint("Hold both for a second to use the controllers here");
+        Is("the two buttons that call the controllers still do", room.Orders.Taken == 1);
     }
 
     static string Hinted(ScreenPage page) => string.Join(", ", page.Hints.Select(h => (h.Key ?? h.Button.ToString()) + " " + h.Text));

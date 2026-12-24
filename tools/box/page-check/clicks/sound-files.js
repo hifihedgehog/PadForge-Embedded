@@ -5,9 +5,12 @@
 // engine (InputManager.Step4b.EvaluateMacros.cs). It was written for AAC,
 // M4A and WMA files. files holds them as [name, bytes in base64], and
 // --set '{"files": [["tone.aac", "//FQ..."]], "macro": true}' gives them.
+// With none given it takes a third of a second of a tone in an Ogg file
+// under two names, since PadForge asks which sound of a package to use only
+// where it holds two.
 //
 // The run makes an Xbox controller as Add a Controller's tiles make one
-// (MainWindow.xaml.cs 6264-6281) and a sound macro with New Sound Macro's
+// (MainWindow.xaml.cs 6264-6281 at bb59658c8) and a sound macro with New Sound Macro's
 // command (PadViewModel.cs 7365-7380). Each file goes to a Play Sound step
 // of its own through Browse... and is previewed, and a Delay step follows
 // it (MacroItem.cs 2840-2846). One more Play Sound step gets a package of
@@ -16,17 +19,32 @@
 // macro then runs Always for seconds (12 unless given), which needs a
 // controller online, since the engine runs a slot's macros only then
 // (InputManager.cs 2375-2465, BeginIdlePoll): the Series pad of
-// ~/fixture/uinput-series. The run removes the macro, the package and the
-// controller, whatever happened before. The files it posts stay beside the
-// box's program for the run's operator to delete. Run it where the box
-// lists no sound package.
+// tools/linux-probe/uinput-series.c. The run removes the macro, the package and the
+// controller, whatever happened before. The sounds it posts go with the
+// box's next start (model/PageRoot.Packages.cs, SweepKept), and the package
+// stays beside the box's program for the run's operator to delete. Run it
+// where the box lists no sound package.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {}, gap = args.gap || 1500;
     var out = B.result("Views/PadPage.xaml");
+    var OGG = "T2dnUwACAAAAAAAAAAAAAAAAAAAAAAIotXIBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAAAAAAABAAAASZW+VAEuT3B1c1RhZ3"
+        + "MGAAAAZmZtcGVnAQAAABQAAABlbmNvZGVyPUxhdmMgbGlib3B1c09nZ1MABHg5AAAAAAAAAAAAAAIAAACguqfuEEUqMzw5NzQ3NCkuLjIvLhx4"
+        + "ggG3bH5A5gAACr6ap77/toXXCnHg3Wug48bFwzLGZB5uY1I6RQyKU49EGLCMZKvsmJZ5bFRTMFVOguQWyllJ2McJXVl4oz/3rJiFA1dMArJzAW"
+        + "Ny7uj6hhOaw2wtDonfTZ/89r2Bz4Jz/RFWo0d4m6MSUUUArNJTaaTC6h5Wy9NCCE/Wl23jKUJPRqMTnValrkQKoRlEAkOCEVf9nBm1CId4m6MR"
+        + "tBy/qJsbyUPSGy+v4iH91Lsxx3P6VYPkAqesTgzglsm4hHZhGOIUMkATzk4zYZ98ik+QyIChX5Z4m6NfdZz8RZ5abl6z34p0Xwxr2jXFeN5Te8"
+        + "aDyDhB9iE5sM5/dEQK8N8PRLyQr0SBEMtn47IG4vp4m6MXUV8bHDuWy8PIenIQ7jZkItmyLKgmkA76Lbvi3NgurZdMuMHsn18K5fqrL0AIWzgv"
+        + "QoVjeJujX3Wc/Ekyq3wc9F9bv0JKQ80WM2uQ0mzch4Hx2Nnhhw1PXlmxh7rSo/JS2ety6sq+hniboxJTqkh94QP00CjwnBvYodQu4+gSYJNSIq"
+        + "V7tTv+FfHiVtTzyVMQ90XDyMRPZHZ3vLOK/AZ4m6MSVs4iKkUE7QfwgaLj7MIEkV+3BI34FFdiGKIir6xSE0kJenPLDpsEjLU4dHtooV+WSJuj"
+        + "X3Wc/EWecn9+6eIYk0ozoYGfWH0wph/fP5nDVL7ZIG4hcpj59NRImyrSUUT987G+2fDjpOM3KSEcV3FUHU9QdD7iuxGBM62zxF3YIcAG+BJNQK"
+        + "/cSJsrH3Wc/ElKIvEXa6w8OkkSpXbAHUpsFMfLl4xw7TLdGLd8fM+gsmcEufvvgEibKtJRRQCs4qF1xKYZQiaQ8QDiqehSkUUiZuTEuag8eH7b"
+        + "R28dlBl406tK16dxKxAISJsq0bQcv1IogXkRkRZNI3Yci9rOyc6DsjFUvFAjB+7rRpBb+rBj7hePaYN/gYxImysfdZz8RdCz6roos6aMBsqJJs"
+        + "iwjMQia4VsHqYN0VUmt97q+2WOEqiKhwTiSAXTNfAR54hKq9kho+sr37mj5Iu+Lyr/3gxEiA==";
+    var files = list(args.files).length ? args.files : [["pagecheck-tone.ogg", OGG], ["pagecheck-other.ogg", OGG]];
     var HAND = String.fromCharCode(0x2026), PACKAGE = "PageCheckFiles";
     var startHash = location.hash, made = [], focused = false, padId = null, macroId = null;
+    var unoffered = null;
     var ownClick = HTMLInputElement.prototype.click;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -46,10 +64,12 @@
         await B.mouse("mousePressed", x, y, 1);
         await B.mouse("mouseReleased", x, y, 0);
     }
-    // The page's file picker gets this file when it opens.
+    // The page's file picker gets this file when it opens. One that does
+    // not offer the file's kind fails the run at its end.
     function handFile(file) {
         HTMLInputElement.prototype.click = function () {
             if (this.type !== "file") return ownClick.apply(this, arguments);
+            if (this.accept.split(",").indexOf(file.name.slice(file.name.lastIndexOf("."))) < 0) unoffered = file.name;
             var input = this, dt = new DataTransfer();
             dt.items.add(file);
             input.files = dt.files;
@@ -112,7 +132,6 @@
 
     try {
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
-        if (!list(args.files).length) throw new Error("no files given");
         B.deadline(args.limitMs || 180000);
         await B.waitFor(function () {
             var r = M.root();
@@ -144,11 +163,11 @@
             return m && list(m.Actions).length === 1 && list(m.Actions)[0].Type === "PlaySound" && m;
         }, 10000, "the sound macro")).$id;
 
-        for (var i = 0; i < args.files.length; i++) {
-            var name = args.files[i][0], id = await add("PlaySound");
+        for (var i = 0; i < files.length; i++) {
+            var name = files[i][0], id = await add("PlaySound");
             B.step("Browse and Preview with " + name);
             await pickStep(id);
-            handFile(new File([bytes(args.files[i][1])], name));
+            handFile(new File([bytes(files[i][1])], name));
             await realClick(pf(15576), "Browse" + HAND);
             await B.waitFor(function () { return String(M.byId(id).SoundFilePath).slice(-name.length - 1) === "/" + name; }, 8000,
                 name + " kept on the box as the step's file");
@@ -161,9 +180,9 @@
         B.step("a package of the files");
         var last = await add("PlaySound");
         await pickStep(last);
-        handFile(new File([zip(args.files.map(function (f) { return [f[0], bytes(f[1])]; }))], PACKAGE + ".pfsounds"));
+        handFile(new File([zip(files.map(function (f) { return [f[0], bytes(f[1])]; }))], PACKAGE + ".pfsounds"));
         await realClick(pf(15576), "Browse" + HAND);
-        await B.waitFor(function () { return P().PickSoundDialog && win() && win().querySelectorAll(".ps-row").length === args.files.length; }, 10000,
+        await B.waitFor(function () { return P().PickSoundDialog && win() && win().querySelectorAll(".ps-row").length === files.length; }, 10000,
             "Pick a Sound with the package's sounds");
         var rows = Array.prototype.slice.call(win().querySelectorAll(".ps-row"));
         for (var k = 0; k < rows.length; k++) {
@@ -188,6 +207,7 @@
             await B.waitFor(function () { return M.byId(macroId).TriggerMode === "OnPress"; }, 8000, "the macro back to On Press");
             out.notes.push(clock() + " the macro back to On Press");
         }
+        if (unoffered) throw new Error("the picker does not offer " + plain(unoffered));
         out.ok = true;
     } catch (e) {
         out.ok = false;

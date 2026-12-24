@@ -86,14 +86,16 @@ static bool enabled;
 static uint64_t retry_until, retry_at;
 
 /* The folders of /dev/bus/usb, one for each USB bus, watched for a node
-   that comes and for one whose permissions change. The watch is read this
-   often, since a read of it costs more than the rest of a look. */
+   that comes and for one whose permissions change, for this reader and the
+   other USB readers. The watch is read this often, since a read of it costs
+   more than the rest of a look. */
 #define WATCH_EVERY (10 * MILLISECOND)
 static int watch = -1;
 static uint64_t watch_at;
 /* Set by a hint's callback and by the watch, on whichever thread. */
 static int changed;
-/* One more for each time the watch had something. */
+/* One more for each change, once the folder of a new bus is watched. A reader
+   that searches at the count before that could miss a device on the new bus. */
 uint32_t usb_changes;
 /* 1 while a board is open or being tried. Written under the lock. */
 static int busy;
@@ -368,29 +370,24 @@ void usio_start(void)
 {
     if (watch < 0)
         watch = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-    if (watch < 0) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_INPUT, "Namco USIO: no watch on the USB devices, so none is read");
-        return;
-    }
+    if (watch < 0)
+        SDL_LogWarn(SDL_LOG_CATEGORY_INPUT, "USB readers: no watch on the USB devices, so one plugged in later is not found");
     SDL_AddHintCallback(SDL_HINT_JOYSTICK_HIDAPI_USIO, hint_changed, NULL);
     SDL_AddHintCallback(SDL_HINT_JOYSTICK_HIDAPI, hint_changed, NULL);
     usio_look();
 }
 
-/* With no board and nothing new, this is one read of the clock. The hint is
-   read as the driver's IsEnabled reads it. */
+/* With no board and nothing new, this is one read of the clock, and one of
+   the watch every 10 ms. The hint is read as the driver's IsEnabled reads
+   it. */
 void usio_look(void)
 {
     char events[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
-    if (watch < 0)
-        return;
     uint64_t now = clock_now();
-    if (now >= __atomic_load_n(&watch_at, __ATOMIC_RELAXED)) {
+    if (watch >= 0 && now >= __atomic_load_n(&watch_at, __ATOMIC_RELAXED)) {
         __atomic_store_n(&watch_at, now + WATCH_EVERY, __ATOMIC_RELAXED);
-        while (read(watch, events, sizeof events) > 0) {
+        while (read(watch, events, sizeof events) > 0)
             __atomic_store_n(&changed, 1, __ATOMIC_RELEASE);
-            __atomic_add_fetch(&usb_changes, 1, __ATOMIC_RELEASE);
-        }
     }
     if (!__atomic_load_n(&changed, __ATOMIC_ACQUIRE) && !__atomic_load_n(&busy, __ATOMIC_RELAXED))
         return;
@@ -398,6 +395,7 @@ void usio_look(void)
     if (__atomic_exchange_n(&changed, 0, __ATOMIC_ACQ_REL)) {
         enabled = SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_USIO, SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI, true));
         watch_buses();
+        __atomic_add_fetch(&usb_changes, 1, __ATOMIC_RELEASE);
         retry_until = now + RETRY_FOR;
         retry_at = now;
     }

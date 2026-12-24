@@ -1,7 +1,7 @@
 // Drives the Extended card's Clone Device 1:1 (pages/pad-mappings.js,
 // PadPage.xaml 4442-4445) on the one Extended slot that extended-present.js
 // made, holding the wheel, and checks it against PadForge's lines
-// (PadPage.xaml.cs 5844-6142, PassthroughCloneGenerator.cs 110-181). Run it
+// (PadPage.xaml.cs 5844-6142 at bb59658c8, PassthroughCloneGenerator.cs 110-181). Run it
 // three times on a board, with the box restarted before the second and the
 // third:
 //   --set '{"phase":"prep"}' clears the slot's RawBtn0 and RawAxis0 rows

@@ -153,7 +153,7 @@ namespace PadForge.ViewModels
         /// when they differ. The facts are display state, not a setting, so
         /// the change is raised inside the scope that keeps such writes from
         /// marking the settings dirty (PadViewModel.cs 70-75, 81) and from
-        /// asking for a pass (InputService.cs 3411-3414), as the list's own
+        /// asking for a pass (InputService.cs 3420-3423), as the list's own
         /// display writes are (PadViewModel.List.cs 260-263).</summary>
         internal void TakeSelectedDeviceCaps(SelectedDeviceCaps caps)
         {

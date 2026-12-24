@@ -28,27 +28,29 @@
 //   onPickBoundsChanged()        set by the host. Called once for a frame
 //                that draws the model elsewhere at the same size
 //                (TrackWhereTheModelIsDrawn, 1936-1942).
+//   onFailed()   set by the host. Called once, after bind has returned,
+//                when the model did not load, the browser gives no
+//                graphics context, or it takes the context away. The view
+//                draws nothing from then on.
+//   onRestored() set by the host. Called when the browser gives a lost
+//                context back. The host makes a new view, since the model
+//                and its textures went with the old context.
 //   setAnnotationsEnabled(on)    the legend on or off, as the host
 //                pushes the pad's AnnotationOverlayEnabled when it binds
 //                (AnnotationsEnabled, ControllerModelView.Annotations.cs
-//                76-109). annotationsEnabled reads it.
+//                76-109).
 //   onAnnotationChipNavigate(target)  set by the host. Called when a
 //                legend chip is clicked, with its row's target.
 //   onAnnotationsToggled(on)     set by the host. Called when the legend's
 //                toggle is clicked, with the legend's new state.
 // The host must be a positioned element. The view fills it with a canvas.
 //
-// BoxModel3D.create(canvas, key, { ready, failed, asStill }) draws one
-// model on a canvas of the caller's and returns { pose(p), resize(),
-// dispose() }. Without asStill it draws the controller page's view of the
-// model key and poses it from p, { lx, ly, rx, ry, lt, rt, lit }, with no
-// pad bound. It takes a left drag or one finger as a turn of the model and
-// no other input. With asStill it draws a Home card's moving model
-// (LiveStage, LiveModelInstance), whose pose(p) takes a StagePose,
+// BoxModel3D.create(canvas, key, { ready, failed }) draws a Home card's
+// moving model on a canvas of the caller's (LiveStage, LiveModelInstance)
+// and returns { pose(p), resize(), dispose() }. pose(p) takes a StagePose,
 // { leftX, leftY, rightX, rightY, leftPull, rightPull, held, leftTouch,
-// rightTouch } with held a Set of ButtonRoles names, and its buttonsFor
-// (profileId) is LiveModel.ButtonsFor. Both callbacks come after create
-// has returned, and neither comes after dispose.
+// rightTouch } with held a Set of ButtonRoles names. Both callbacks come
+// after create has returned, and neither comes after dispose.
 //
 // BoxModel3D.still(key, done, failed) draws a Home card's still
 // (ControllerStill.Render): the model at rest from where the camera
@@ -89,7 +91,7 @@
     // The theme keys EmberTheme pins to its accent: SystemAccentColorPrimary
     // (EmberTheme.cs 105), AccentFillColorDefaultBrush (118) and
     // AccentButtonBackground (363). The page's shell carries the accent as
-    // --AccentFillColorDefaultBrush (shell/shell.css 152).
+    // --AccentFillColorDefaultBrush (shell/shell.css).
     var ACCENT_KEYS = ["SystemAccentColorPrimary", "AccentFillColorDefaultBrush", "AccentButtonBackground"];
 
     // Every button role the view lights, in the order it lights them
@@ -358,17 +360,6 @@
             CAMERA_UP[2] * lift - LOOK[2] * distance];
     }
 
-    // The room a flat picture keeps clear around its art in a view of this
-    // size (PictureRoom, 232-240), in CSS pixels.
-    function pictureRoom(w, h) {
-        var none = { left: 0, top: 0, right: 0, bottom: 0 };
-        if (!(w > 0) || !(h > 0)) return none;
-        var top = Math.max(TOP_CLEAR, CLEAR_SHARE * h), bottom = Math.max(BOTTOM_CLEAR, CLEAR_SHARE * h);
-        if (top + bottom >= h) return none;
-        var side = SIDE_SHARE * w;
-        return { left: side, top: top, right: side, bottom: bottom };
-    }
-
     // A perspective camera's projection from half the view's width and
     // height as shares of the distance: WPF spans the field of view across
     // the width (HelixToolkit Viewport3DHelper.GetProjectionMatrix).
@@ -522,19 +513,21 @@
     // its colorways (Appearances, ControllerModelBase.cs 739-746), their ids
     // and names in the class's order and the bundle each is packed under.
     // Appearances is a static of the model classes, so the view takes the
-    // list before its first model. A box that serves no list gives none,
-    // and each family draws its one bundle.
-    var looks = null;      // a promise of the list
-    var lookList = null;   // the list, once it came
+    // list before its first model. A request that fails leaves none in
+    // hand: each family draws its one bundle, and the next call asks again.
+    var looks = null;      // a promise of the list, null again after a failure
+    var lookList = null;   // the list, once an answer or a failure came
 
     function appearanceList() {
         if (!looks) {
             looks = fetch("/models/appearances.json", { credentials: "same-origin", cache: "no-cache" }).then(function (r) {
-                return r.ok ? r.json() : {};
+                if (!r.ok) throw new Error("the colorway list answered " + r.status);
+                return r.json();
             }).then(function (v) {
                 lookList = v && typeof v === "object" && !Array.isArray(v) ? v : {};
                 return lookList;
-            }, function () {
+            }).catch(function () {
+                looks = null;
                 lookList = {};
                 return lookList;
             });
@@ -711,8 +704,6 @@
             if (e.type === "diffuse") {
                 m = diffuse(brushOf(e.brush));
                 if (e.brush && e.brush.accent) accentHighlights.add(m);
-                if (e.color) m.color = e.color.slice();
-                if (e.ambient) m.ambient = e.ambient.slice();
             } else if (e.type === "specular") {
                 m = { kind: "specular", brush: brushOf(e.brush), power: e.power, color: [255, 255, 255, 255] };
             } else if (e.type === "group") {
@@ -769,7 +760,7 @@
                 return null;
             },
             quadrantMap: head.quadrantMap.map(function (e) { return [group(e[0]), e[1]]; }),
-            extraRoles: head.extra.roles.slice(), parts: parts, riders: riders, covering: covering,
+            parts: parts, riders: riders, covering: covering,
             rotation: head.rotation,
             insets: head.touch.insets, surfaces: [surface(head.touch.surfaces[0]), surface(head.touch.surfaces[1])],
             textures: head.textures, bundle: b
@@ -1181,7 +1172,7 @@
 
     // One canvas's drawing: its context, its program, the meshes and
     // textures it has taken, and the frame it draws.
-    function makeStage(canvas, onLost) {
+    function makeStage(canvas, onLost, onRestored) {
         var gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
         if (!gl) throw new Error("this browser gave the page no WebGL2 context");
         var lose = gl.getExtension("WEBGL_lose_context");
@@ -1190,11 +1181,17 @@
         UNIFORMS.forEach(function (n) { uni[n] = gl.getUniformLocation(prog, n); });
         var meshGl = new Map();     // mesh to { vao, vbo, ibo }
         var textures = [];          // a model's textures, by its index
-        var lost = false;
+        var lost = false, released = false;
+        // Preventing the default asks the browser to give the context back.
+        // The context release() drops is gone for good.
         canvas.addEventListener("webglcontextlost", function (e) {
+            if (released) return;
             e.preventDefault();
             lost = true;
             if (onLost) onLost();
+        });
+        canvas.addEventListener("webglcontextrestored", function () {
+            if (!released && onRestored) onRestored();
         });
 
         function meshOf(mesh) {
@@ -1247,14 +1244,19 @@
         // levels, anisotropic filtering at no more than 4 to 1, and
         // trilinear filtering where the card has no anisotropic filter
         // (hwtexturedcolorsource.cpp 199-210, d3drenderstate.cpp 568-579,
-        // d3ddevice.h 585-590).
+        // d3ddevice.h 585-590). A model the view no longer wants once its
+        // pictures are decoded (wanted) leaves the ones that are up alone.
         var anisotropic = gl.getExtension("EXT_texture_filter_anisotropic");
-        function takeTextures(model) {
+        function takeTextures(model, wanted) {
             var b = model.bundle;
             return Promise.all(model.textures.map(function (t) {
                 var blob = new Blob([new Uint8Array(b.buf, b.body + t.at, t.size)], { type: t.type });
                 return createImageBitmap(blob, { premultiplyAlpha: "premultiply", colorSpaceConversion: "none" });
             })).then(function (bitmaps) {
+                if (wanted && !wanted()) {
+                    bitmaps.forEach(function (m) { m.close(); });
+                    return;
+                }
                 if (lost) {
                     bitmaps.forEach(function (m) { m.close(); });
                     throw new Error("the graphics context was lost");
@@ -1375,6 +1377,7 @@
         }
 
         function release() {
+            released = true;
             meshGl.forEach(function (m, mesh) { dropMesh(mesh); });
             dropTextures();
             if (!lost) {
@@ -1880,25 +1883,25 @@
     // The controller page's view (Views/ControllerModelView.xaml.cs)
     // ---------------------------------------------------------------
 
-    function pageView(host, canvas, fixedKey) {
+    function pageView(host, canvas) {
         var api = {
             bind: bind, unbind: unbind, dispose: dispose, pickBounds: pickBounds,
-            onRecordRequested: null, onPickBoundsChanged: null,
-            onAnnotationChipNavigate: null, onAnnotationsToggled: null, annotationsEnabled: false,
-            // For create(): its state, its key and its callbacks.
-            _legacy: null
+            onRecordRequested: null, onPickBoundsChanged: null, onFailed: null, onRestored: null,
+            onAnnotationChipNavigate: null, onAnnotationsToggled: null
         };
         var disposed = false;
-        var stage = null, stageError = null;
+        // Null in a browser that gives no graphics context.
+        var stage = null;
         try {
-            stage = makeStage(canvas, function () { fail("the graphics context was lost"); });
-        } catch (e) {
-            stageError = e;
-        }
+            stage = makeStage(canvas, fail, function () {
+                setTimeout(function () { if (!disposed && api.onRestored) api.onRestored(); }, 0);
+            });
+        } catch (e) { }
 
         // State (52-135).
         var vm = null, offVm = null;
         var currentModel = null, currentKey = null, currentExtra = false, loading = null;
+        var askedAgain = false;  // whether the view asked for a list that had failed
         var currentLook = null;  // the family's colorways and the one drawn (_currentModelAppearance, 298)
         var dirty = false, needsDraw = true;
         var triggerAngleLeft = 0, triggerAngleRight = 0;
@@ -1916,17 +1919,13 @@
         var stickTransforms = new Map(), stickParts = new Map(), pickShapes = new Map();
         var lastToScreen = null;
         var frame = 0, lastClickWasDrag = false;
-        // Which input the view takes: "all" of the view's (997-1297), or
-        // "turn", a left drag or one finger turning the model, which is all
-        // create() takes.
-        var inputs = "all";
 
-        function fail(why) {
-            var l = api._legacy;
-            if (l && l.failed && !l.sentFailed && !disposed) {
-                l.sentFailed = true;
-                setTimeout(function () { if (!disposed) l.failed(why); }, 0);
-            }
+        // The host hears of the first failure, after the call that met it.
+        var hostTold = false;
+        function fail() {
+            if (hostTold || disposed) return;
+            hostTold = true;
+            setTimeout(function () { if (!disposed && api.onFailed) api.onFailed(); }, 0);
         }
 
         // The model's own place: the recentering, its scale, the yaw and
@@ -1986,23 +1985,19 @@
         // EnsureModel (340-429). The model's bundle arrives later, and a
         // load the pad no longer wants is dropped.
         function ensureModel() {
-            if (!vm && !fixedKey) return;
-            if (!fixedKey && lookList === null) {
+            if (!vm) return;
+            // Without a list in hand the view asks for it once more.
+            if (lookList === null || (!looks && !askedAgain)) {
+                if (lookList !== null) askedAgain = true;
                 appearanceList().then(function () { if (!disposed) ensureModel(); });
                 return;
             }
-            var key, extra, look = null;
-            if (fixedKey) {
-                key = fixedKey;
-                extra = true;
-            } else {
-                var needed = assetFolders(vm.ProfileId, vm.OutputType).name3D;
-                // The appearance (359): a family's colorway has a bundle of
-                // its own, so the key holds the colorway as the guard does.
-                look = resolveAppearance(needed);
-                key = look && look.keys[look.at] ? look.keys[look.at] : bundleKey(needed);
-                extra = hasExtraControls(needed, vm.ProfileId);
-            }
+            var needed = assetFolders(vm.ProfileId, vm.OutputType).name3D;
+            // The appearance (359): a family's colorway has a bundle of
+            // its own, so the key holds the colorway as the guard does.
+            var look = resolveAppearance(needed);
+            var key = look && look.keys[look.at] ? look.keys[look.at] : bundleKey(needed);
+            var extra = hasExtraControls(needed, vm.ProfileId);
             if ((currentModel || loading) && currentKey === key && currentExtra === extra) return;
             currentLook = look;
             updateAppearancePicker(look);
@@ -2017,14 +2012,15 @@
             currentKey = key;
             currentExtra = extra;
             if (!stage) {
-                fail(stageError ? stageError.message : "no graphics context");
+                fail();
                 return;
             }
             var ticket = loading = {};
             bundle(key).then(function (b) {
                 if (loading !== ticket || disposed) return null;
                 var model = buildModel(b, extra);
-                return stage.takeTextures(model).then(function () { return model; });
+                return stage.takeTextures(model, function () { return loading === ticket && !disposed; })
+                    .then(function () { return model; });
             }).then(function (model) {
                 if (!model || loading !== ticket || disposed) return;
                 loading = null;
@@ -2037,15 +2033,15 @@
                 needsDraw = true;
                 rebuildAnnotations();
                 // A recording that started while the model loaded flashes
-                // on the model now.
-                if (vm && vm.CurrentRecordingTarget && !flashTarget) {
+                // on the model now, with its quadrant and its arrow.
+                if (vm && vm.CurrentRecordingTarget) {
                     updateFlashTarget(vm.CurrentRecordingTarget);
                     showArrowForTarget(vm.CurrentRecordingTarget);
                 }
-            }).catch(function (e) {
+            }).catch(function () {
                 if (loading !== ticket) return;
                 loading = null;
-                fail(e && e.message ? e.message : String(e));
+                fail();
             });
         }
 
@@ -2339,16 +2335,6 @@
             var fr = frameFor(camera, size[0], size[1], items());
             if (fr) fr.lights = PAGE_LIGHTS;
             stage.draw(fr);
-            var l = api._legacy;
-            if (l && !l.sentReady && currentModel) {
-                l.sentReady = true;
-                var err = stage.error();
-                if (err) {
-                    fail("graphics error 0x" + err.toString(16));
-                    return;
-                }
-                if (l.ready) setTimeout(function () { if (!disposed) l.ready(); }, 0);
-            }
         }
 
         // The view's frames: each one runs OnRendering and draws when
@@ -2360,7 +2346,7 @@
         function tick() {
             frame = 0;
             if (disposed || !stage || stage.isLost()) return;
-            if (!vm && !api._legacy && !currentModel) return;
+            if (!vm && !currentModel) return;
             frame = requestAnimationFrame(tick);
             if (document.hidden || !canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight) return;
             onRendering();
@@ -2471,7 +2457,6 @@
         // hides it, the clock runs and the chips are made again. Off, they go.
         function setAnnotationsEnabled(on) {
             annotationsOn = !!on;
-            api.annotationsEnabled = annotationsOn;
             var lg = legendLayer();
             if (annotationsOn) {
                 lg.layer.hidden = false;
@@ -2499,9 +2484,13 @@
             if (legendToggle) legendToggle.classList.toggle("on", annotationsOn);
         }
 
-        // The clock (46-60, AnnotationTick 859-881): a projection every
-        // 150 ms while the view is on and can be seen, and one when it can
-        // be seen again.
+        // The clock (46-60, AnnotationTick 859-881): a look every 150 ms
+        // while the view is on and can be seen, and one when it can be seen
+        // again. The chips are placed again only when what they are placed
+        // by changed since the last look: the picture's place, the layer's
+        // size, the corner tools or the chips themselves. The sticks and the
+        // triggers move no anchor.
+        var lastLook = null;
         function startAnnotationClock() {
             if (annotationTimer || disposed) return;
             annotationTimer = setInterval(annotationTick, ANNOTATION_TICK_MS);
@@ -2514,8 +2503,16 @@
         function annotationTick() {
             if (!annotationsOn || !vm || !currentModel || disposed) return;
             if (document.visibilityState === "hidden" || !canvas.isConnected) return;
-            if (!annotationDragHidden) reprojectAnnotations();
+            if (annotationDragHidden || !legend) return;
+            var t = toScreen(), layer = legend.layer;
+            var look = t && { t: t, chips: legend.chips, size: [layer.clientWidth, layer.clientHeight,
+                cornerTools ? cornerTools.offsetHeight : 0, canvas.offsetLeft, canvas.offsetTop].join() };
+            if (look && lastLook && look.chips === lastLook.chips && look.size === lastLook.size && sameMatrix(t, lastLook.t)) return;
+            lastLook = look;
+            reprojectAnnotations();
         }
+        // A font that comes late changes the chips' widths.
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lastLook = null; });
 
         // ClearAnnotationVisuals (219-226).
         function clearAnnotationVisuals() {
@@ -2693,7 +2690,6 @@
             stopAnnotationClock();
             clearAnnotationVisuals();
             annotationsOn = false;
-            api.annotationsEnabled = false;
             annotationDragHidden = false;
             if (legend) {
                 legend.layer.hidden = true;
@@ -2807,9 +2803,7 @@
                 removeHoverQuadrant();
                 hoverQuadrant = null;
             }
-            // Cursors.Arrow (1482). A view that only turns leaves the cursor
-            // to its host.
-            if (inputs === "all") canvas.style.cursor = "default";
+            canvas.style.cursor = "default"; // Cursors.Arrow (1482)
         }
 
         // TryResolveQuadrantHit (1491-1515): { hit, target }.
@@ -3149,7 +3143,6 @@
             needsDraw = true;
             reprojectAnnotations();
         }
-        api._resetView = resetView;
 
         // The corner tools (ControllerModelView.xaml 56-86): a row at the
         // view's top right, 8 in from the top and from the right. The
@@ -3310,18 +3303,18 @@
         // Viewport_MouseRightButtonDown (1054-1061).
         canvas.addEventListener("pointerdown", function (e) {
             if (e.pointerType === "touch") {
-                if (inputs === "turn" && touchDragId !== null) return;
                 touchDown(e);
                 return;
             }
             var p = at(e);
             if (e.button === 0) {
+                lastClickWasDrag = false;
                 leftMouseActive = true;
                 leftDragStart = p;
                 isLeftDragging = false;
                 rightDragLast = p;
                 leftPointer = e.pointerId;
-            } else if (e.button === 2 && inputs === "all") {
+            } else if (e.button === 2) {
                 isRightDragging = true;
                 setAnnotationsDragHidden(true);
                 rightDragLast = p;
@@ -3332,14 +3325,34 @@
             try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
         });
 
-        // Viewport_PreviewMouseMove (1075-1137).
+        // The end of a drag whose button is up. A click follows the left
+        // button's release, and one that ended a drag asks for nothing.
+        function endDrags(left, right) {
+            if (left && leftMouseActive) {
+                lastClickWasDrag = isLeftDragging;
+                isLeftDragging = false;
+                leftMouseActive = false;
+                leftPointer = null;
+            }
+            if (right) {
+                isRightDragging = false;
+                rightPointer = null;
+            }
+            if (!isLeftDragging && !isRightDragging) setAnnotationsDragHidden(false);
+        }
+
+        // Viewport_PreviewMouseMove (1075-1137). With two buttons held, a
+        // browser tells of the first release by a move alone, whose buttons
+        // are the ones still down.
         canvas.addEventListener("pointermove", function (e) {
             if (e.pointerType === "touch") {
                 touchMove(e);
                 return;
             }
             var p = at(e);
-            if (leftMouseActive && !isLeftDragging && (e.buttons & 1)) {
+            var leftUp = leftMouseActive && !(e.buttons & 1), rightUp = isRightDragging && !(e.buttons & 2);
+            if (leftUp || rightUp) endDrags(leftUp, rightUp);
+            if (leftMouseActive && !isLeftDragging) {
                 var ddx = p.x - leftDragStart.x, ddy = p.y - leftDragStart.y;
                 if (ddx * ddx + ddy * ddy > DRAG_THRESHOLD * DRAG_THRESHOLD) {
                     isLeftDragging = true;
@@ -3357,28 +3370,18 @@
                 if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) panBy(dx, dy);
                 return;
             }
-            if (inputs === "all") updateHoverHighlight(p.x, p.y);
+            updateHoverHighlight(p.x, p.y);
         });
 
         // Viewport_PreviewMouseLeftButtonUp (1007-1048) up to its hit test,
         // which the click below runs, and Viewport_MouseRightButtonUp
-        // (1063-1072).
+        // (1063-1072). A browser sends this for the last button to go up.
         canvas.addEventListener("pointerup", function (e) {
             if (e.pointerType === "touch") {
                 touchUp(e);
                 return;
             }
-            if (e.button === 0) {
-                lastClickWasDrag = isLeftDragging;
-                isLeftDragging = false;
-                leftMouseActive = false;
-                leftPointer = null;
-                setAnnotationsDragHidden(false);
-            } else if (e.button === 2 && isRightDragging) {
-                isRightDragging = false;
-                rightPointer = null;
-                setAnnotationsDragHidden(false);
-            }
+            endDrags(true, true);
         });
 
         canvas.addEventListener("pointercancel", function (e) {
@@ -3386,9 +3389,8 @@
                 touchUp(e);
                 return;
             }
-            isLeftDragging = false;
-            leftMouseActive = false;
-            isRightDragging = false;
+            endDrags(true, true);
+            lastClickWasDrag = false;
         });
 
         // The click's hit test (1021-1047): the nearest hit that resolves
@@ -3397,10 +3399,6 @@
         // to the host. A touch takes no click: the view handles touches for
         // turning and zooming (1164-1287), so none becomes a mouse click.
         canvas.addEventListener("click", function (e) {
-            if (inputs === "turn") {
-                lastClickWasDrag = false;
-                return;
-            }
             if (e.pointerType === "touch") {
                 e.stopPropagation();
                 return;
@@ -3434,7 +3432,7 @@
         });
 
         // The right button turns the camera and opens no menu.
-        canvas.addEventListener("contextmenu", function (e) { if (inputs === "all") e.preventDefault(); });
+        canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
         // Viewport_MouseLeave (1348-1366).
         canvas.addEventListener("pointerleave", function (e) {
@@ -3455,7 +3453,6 @@
         // Viewport_PreviewMouseWheel (1143-1158): Delta is the wheel's own
         // count, 120 a notch, which Chromium hands over as wheelDeltaY.
         canvas.addEventListener("wheel", function (e) {
-            if (inputs === "turn") return;
             e.preventDefault();
             var delta = typeof e.wheelDeltaY === "number" ? e.wheelDeltaY : -e.deltaY * 1.2;
             zoomBy(delta * 0.05);
@@ -3540,26 +3537,7 @@
         }
         window.addEventListener("padforge-look-applied", onLook);
 
-        // The corner tools go in the host, or for create() beside the
-        // canvas the page gave.
-        buildCornerTools(host || canvas.parentNode);
-
-        // For create(): a fixed model, and a pose in place of a pad.
-        api._loadFixed = function () {
-            startFrames();
-            ensureModel();
-        };
-        api._setVm = function (state) {
-            vm = state;
-            dirty = true;
-            startFrames();
-        };
-        api._redraw = function () { needsDraw = true; startFrames(); };
-        api._inputs = function (level) {
-            inputs = level;
-            // A view that only turns leaves the cursor to its host.
-            if (level !== "all") canvas.style.cursor = "";
-        };
+        buildCornerTools(host);
         return api;
     }
 
@@ -3576,7 +3554,7 @@
         canvas.style.height = "100%";
         canvas.style.display = "block";
         host.appendChild(canvas);
-        var v = pageView(host, canvas, null);
+        var v = pageView(host, canvas);
         var dispose = v.dispose;
         v.dispose = function () {
             dispose();
@@ -3598,7 +3576,7 @@
         var disposed = false, sentReady = false, sentFailed = false;
         var stage = null, model = null, instance = null, frame = 0, needsDraw = false;
         var pose = null, camera = null, place = null;
-        var api = { pose: setPose, resize: resize, dispose: dispose, buttonsFor: buttonsFor };
+        var api = { pose: setPose, resize: resize, dispose: dispose };
 
         function fail(why) {
             if (sentFailed || disposed) return;
@@ -3620,15 +3598,6 @@
             if (disposed) return;
             disposed = true;
             release();
-        }
-
-        // ButtonsFor (166-168): the buttons a card of a preset reads.
-        function buttonsFor(profileId) {
-            if (!instance) return new Set();
-            if (!instance.extras.size || hasExtraControls(model.family, profileId)) return new Set(instance.read);
-            var out = new Set();
-            instance.read.forEach(function (r) { if (!instance.extras.has(r)) out.add(r); });
-            return out;
         }
 
         function setPose(p) {
@@ -3721,7 +3690,6 @@
     // one card's model. The card's model is its own, so its geometries are
     // the copies NewInstance makes (191-263).
     function liveInstance(m) {
-        var read = new Set(), extras = new Set();
         function stick(ring, thumb, click) {
             if (!ring) return { tilt: [], glow: [], click: null };
             var tilt = [ring], glow = [ring];
@@ -3733,7 +3701,6 @@
                     if (glow.indexOf(g) < 0) glow.push(g);
                 }
             });
-            if (ROLES.indexOf(click) >= 0) read.add(click);
             return { tilt: tilt, glow: glow, click: ROLES.indexOf(click) >= 0 ? click : null };
         }
         var left = stick(m.parts.LeftThumbRing, m.parts.LeftThumb, "LeftThumbButton");
@@ -3745,8 +3712,6 @@
             var lit = groups.filter(function (g) { return g && g.children.length > 0; });
             if (!lit.length) return;
             buttons.push({ role: role, groups: lit });
-            read.add(role);
-            if (m.extraRoles.indexOf(role) >= 0) extras.add(role);
         });
         function firstOf(role) { var l = m.buttonMap.get(role); return l && l.length ? l[0] : null; }
         var leftBumper = firstOf("LeftShoulder"), rightBumper = firstOf("RightShoulder");
@@ -3885,42 +3850,11 @@
             return out;
         }
 
-        return { pose: pose, items: items, read: read, extras: extras };
+        return { pose: pose, items: items };
     }
 
-    // ---------------------------------------------------------------
-    // create(): one model on the caller's canvas
-    // ---------------------------------------------------------------
-
-    function create(canvas, key, callbacks) {
-        var cb = callbacks || {};
-        if (cb.asStill) return liveView(canvas, key, cb, null);
-        var v = pageView(null, canvas, key);
-        v._legacy = { ready: cb.ready, failed: cb.failed, sentReady: false, sentFailed: false };
-        // This view takes a left drag or one finger as a turn of the model
-        // and nothing more. The hover, a click's recording, the right
-        // drag's pan, the wheel's zoom and two fingers come with view().
-        v._inputs("turn");
-        v._loadFixed();
-        var state = {};
-        // The pose, read as the pad's state: a stick's part of full
-        // tilt as its raw axis, the triggers' pulls, and the lit roles held.
-        function pose(p) {
-            p = p || {};
-            function raw(x) { return Math.max(-32768, Math.min(32767, Math.round((+x || 0) * 32767))); }
-            var lit = {};
-            (p.lit || []).forEach(function (t) { lit[t] = true; });
-            state = { RawThumbLX: raw(p.lx), RawThumbLY: raw(p.ly), RawThumbRX: raw(p.rx), RawThumbRY: raw(p.ry),
-                LeftTrigger: +p.lt || 0, RightTrigger: +p.rt || 0 };
-            ROLES.forEach(function (r) { state[r] = !!lit[r]; });
-            // The box names a pad's click TouchpadClick, and the view
-            // reads it as TouchpadClickPressed
-            // (ControllerModelView.xaml.cs 525).
-            state.TouchpadClickPressed = !!lit.TouchpadClick;
-            v._setVm(state);
-        }
-        return { pose: pose, resize: v._redraw, dispose: v.dispose };
-    }
+    // BoxModel3D.create: a Home card's moving model.
+    function create(canvas, key, callbacks) { return liveView(canvas, key, callbacks, null); }
 
     // ---------------------------------------------------------------
     // Stills (Models3D/ControllerStill.cs, Common/StagePictures.cs)
@@ -4248,7 +4182,7 @@
 
     function wire(rows, pad, deviceGuid, storedLabel, sourceName) {
         var d = wireDevice(pad, deviceGuid, text(storedLabel).trim());
-        rows.push({ deviceKey: text(deviceGuid).toLowerCase(), deviceName: d.name, deviceGlyph: d.glyph, deviceKind: d.kind, sourceName: sourceName });
+        rows.push({ deviceName: d.name, deviceGlyph: d.glyph, deviceKind: d.kind, sourceName: sourceName });
     }
 
     // AppendAnnotationParamWire (439-446): a key's wire, under the
@@ -4375,13 +4309,12 @@
 
     window.BoxModel3D = {
         supported: supported, drawsIn3D: drawsIn3D, view: view, create: create, still: still,
-        pictureRoom: pictureRoom, drawWidth: DRAW_W, drawHeight: DRAW_H,
-        assetFolders: assetFolders, hasExtraControls: hasExtraControls, modelAppearanceIn: modelAppearanceIn,
+        drawWidth: DRAW_W, drawHeight: DRAW_H,
+        assetFolders: assetFolders, modelAppearanceIn: modelAppearanceIn,
         colorways: appearanceList, colorwayKey: colorwayKey,
-        legend: { chipHeight: LEGEND.chipHeight, edgeMargin: LEGEND.edgeMargin, tops: legendTops, order: legendOrder, layoutColumn: legendLayoutColumn, needs: legendNeeds },
-        tag: { steps: TAG.steps, analogLevel: tagAnalogLevel, stepOf: tagStepOf, paint: tagPaint },
-        annotationWires: annotationWires, annotationDetail: annotationDetail,
-        buttonRoles: ROLES.slice(),
-        framing: { fit: fit, measure: measure, cameraAt: cameraAt, recenterZ: recenterZ, placement: placement }
+        legend: { edgeMargin: LEGEND.edgeMargin, layoutColumn: legendLayoutColumn, needs: legendNeeds },
+        tag: { analogLevel: tagAnalogLevel, stepOf: tagStepOf, paint: tagPaint },
+        annotationDetail: annotationDetail,
+        buttonRoles: ROLES.slice()
     };
 })();

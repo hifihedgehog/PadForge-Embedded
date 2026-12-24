@@ -2,7 +2,7 @@
 // menu cell (Views/PadPage.xaml 16959-16963) on a box, with pictures the run
 // draws itself. The run makes slot 1 when the box lists none, a menu with
 // New Menu's command, and picks the menu's first cell. Then:
-// - Browse Files with one picture keeps it beside the box's program, sets
+// - Browse Files with one picture keeps it in the box's "kept" folder, sets
 //   the cell's IconName to it and shows it on the Icon row, 16 square, in
 //   the picture's own color.
 // - Choose Icon opens on the Images tab, since the icon is a picture
@@ -19,15 +19,16 @@
 // - A package with one picture is chosen at once (336-343).
 // - The computer's file picker closed with no file closes the picker and
 //   changes nothing.
-// - A text file, which PadForge's dialog does not list (Strings.resx 3640),
+// - A text file, which PadForge's dialog does not list (Strings.resx 3640 at bb59658c8),
 //   answers it as canceled.
 // - A text file with a picture's name is stored, since PadForge stores the
 //   file its dialog hands over without reading it (BrowseFromDisk 346), and
 //   the Icon row shows the placeholder in place of a picture.
 // At the end the run removes the menu, the packages from the registry and
-// the slot if it made it. The files the box kept stay beside its program,
-// as PadForge leaves them: delete IconRun*.png, IconRun*.pficons and the
-// three Icons*.pficons its Create Package made there after the run. Copy the
+// the slot if it made it. The pictures the box kept go with its next start
+// (model/PageRoot.Packages.cs, SweepKept). The packages stay beside its
+// program, as PadForge leaves them: delete IconRun*.pficons and the three
+// Icons*.pficons its Create Package made there after the run. Copy the
 // settings first and put them back after.
 // window.__boxClick: many (pictures in the first package, 300 unless given).
 (async function () {
@@ -208,7 +209,7 @@
         await browse([new File([await png(200, 100, "rgb(240,30,60)")], "IconRunLoose.png", { type: "image/png" })], "one picture");
         await closed("one picture");
         await B.waitFor(function () { return /IconRunLoose( \(\d+\))?\.png$/.test(c().IconName); }, 8000, "the cell's IconName");
-        if (!/^\.[\/\\]IconRunLoose/.test(c().IconName)) throw new Error("the loose picture is stored as " + c().IconName);
+        if (!/^kept[\/\\]IconRunLoose/.test(c().IconName)) throw new Error("the loose picture is stored as " + c().IconName);
         var loose = await rowShows([240, 30, 60], "one picture");
         var f = await B.fresh();
         if (f.get(cell, "IconName") !== c().IconName || typeof f.get(cell, "IconImage") !== "string") throw new Error("a fresh connection reads no picture on the cell");

@@ -12,7 +12,7 @@ public sealed partial class PageRoot
     partial void ConfigureMapKeyLights(GraphWriter gw)
     {
         // Map Key Lights (DevicesPage.xaml 2787-2789): MapKeyLights_Click
-        // (DevicesPage.xaml.cs 1073-1082, lines.json
+        // (DevicesPage.xaml.cs 1073-1082 at bb59658c8, lines.json
         // DevicesPage.MapKeyLights.cs), which opens the dialog as the Devices
         // view model's MapKeyLightsDialog. The button shows while the
         // selected row's ShowMapKeyLights is true (2789), and a collapsed

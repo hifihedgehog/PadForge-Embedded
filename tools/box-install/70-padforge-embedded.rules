@@ -29,8 +29,6 @@ ACTION=="unbind", SUBSYSTEM=="hid", ENV{HID_ID}=="0005:0000057E:00000306|0005:00
 # P3IO and P4IO (sdlbox/konami.c), a DJI RC (sdlbox/djirc.c) and a Logitech
 # G19's color screen (model/shims/BoxG19.cs). A Novint Falcon is opened by Force
 # Dimension's library in the box's program (model/shims/BoxForceDimension.cs).
-# A Flydigi Apex 4 is an Xbox 360 pad while its screen takes a picture, which
-# the box writes itself (model/shims/BoxApex4.cs).
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="057e", ATTR{idProduct}=="0337|2066|2067|2069|2073", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="02a0", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="8086", ATTR{idProduct}=="c013", GROUP="_padforge", MODE="0660"
@@ -41,7 +39,6 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1c06", ATTR{idPro
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{idProduct}=="c229", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0403", ATTR{idProduct}=="cb48", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2ca3", ATTR{idProduct}=="1023", GROUP="_padforge", MODE="0660"
-SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="028e", GROUP="_padforge", MODE="0660"
 # Vendor USB devices that SDL reads on Windows alone and the box's own
 # reader reads here (sdlbox/vendorusb.c): the Ergodex DX1, the CH Products
 # Multi-Function Panel, the Tacx T1904 and T1932, and the TrackIR 2 and 3.
@@ -69,6 +66,8 @@ SUBSYSTEM=="input", KERNEL=="event*", ATTRS{id/vendor}=="046d", ATTRS{id/product
 # of its buttons and the whole of a Steel Battalion. SDL takes the device
 # from xpad as it opens it. One whose node stays closed to the box, as that of
 # a 360 pad with another maker's numbers does, stays with xpad.
+# A Flydigi Apex 4 is an Xbox 360 pad while its screen takes a picture, which
+# the box writes itself (model/shims/BoxApex4.cs).
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="028e|0291|02a9|0719", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:584200:*", GROUP="_padforge", MODE="0660"
 # On a test board the box presents its own device to the same kernel, on

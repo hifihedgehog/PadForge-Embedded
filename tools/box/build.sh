@@ -69,6 +69,10 @@ if [ "$(cat "$C/dll/engine.made" 2> /dev/null)" != "$want" ]; then
     cp -r "$C/pf/PadForge.Engine" "$C/pf/SharedVersion.cs" "$C/engine/"
     cp "$here/model/engine-linux/PadForge.Engine.Linux.csproj" "$C/engine/PadForge.Engine/"
     for f in "$here"/model/engine-linux/*.cs; do cp "$f" "$C/engine/PadForge.Engine/Box$(basename "$f")"; done
+    # TimerHandle.cs says why. Another count means a PadForge whose file has to be read again.
+    ry="$C/engine/PadForge.Engine/Common/AnalogKeyboard/Routes/RongYuanRoutes.cs"
+    [ "$(grep -o '\bSafeWaitHandle\b' "$ry" | wc -l)" = 5 ] || { echo "$ry does not name SafeWaitHandle five times"; exit 1; }
+    sed -i 's/\bSafeWaitHandle\b/BoxTimerHandle/' "$ry"
     compile "$C/engine/PadForge.Engine/PadForge.Engine.Linux.csproj" "$C/engine"
     cp "$C/engine/PadForge.Engine/bin/Release/net10.0/PadForge.Engine.dll" "$C/dll/"
     echo "$want" > "$C/dll/engine.made"

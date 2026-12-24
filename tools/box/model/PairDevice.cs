@@ -82,7 +82,8 @@ namespace PadForge.Views
         public bool BoxFamily => _boxFamily;
 
         /// <summary>The family picked in the dialog's list (52-60): 0 Wii, 1
-        /// DualShock 3, 2 Move and Navigation, 3 Serial Controller.</summary>
+        /// DualShock 3, 2 Move and Navigation, 3 Serial Controller, 4 DJI RC
+        /// or RC 2.</summary>
         public int Family => FamilyCombo.SelectedIndex;
 
         /// <summary>Whether the list takes a pick: not while a pairing runs

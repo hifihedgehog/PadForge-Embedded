@@ -2,7 +2,7 @@
 // mouse (cdp.py's cdpMouse), on a box that lists no controller at the
 // start. The run makes three Xbox controllers and one PlayStation
 // controller, as Add a Controller's tiles make them (MainWindow.xaml.cs
-// 6264-6281), and checks these, each order read back on a fresh
+// 6264-6281 at bb59658c8), and checks these, each order read back on a fresh
 // connection.
 // - A press and release on a pill with no move opens its controller's page.
 // - A pill dragged above the first pill of its type moves its slot to the

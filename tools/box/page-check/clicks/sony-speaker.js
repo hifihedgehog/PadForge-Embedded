@@ -5,9 +5,10 @@
 // Bluetooth one through its HID node (3792-3846), and writes a SINK build
 // line for each.
 // With {"rig":true} the pad is the box's own: a PlayStation controller
-// holding the Series pad that ~/fixture/uinput-series makes, whose DualSense
+// holding the Series pad that tools/linux-probe/uinput-series.c makes, whose DualSense
 // the board's loopback USB host (dummy_hcd) enumerates with its sound card.
-// Without it the pad is a stand-in already connected. {"name":N} is the pad's
+// Without it the pad is a stand-in already connected, such as the Bluetooth one
+// of tools/linux-probe/btsony-standin.py. {"name":N} is the pad's
 // name in the device list, "DualSense Wireless Controller" unless given. The
 // pad goes on a Keyboard + Mouse controller of its own, which puts nothing on
 // the port. The run switches the mirror on, sends the Sound Output card's

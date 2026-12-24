@@ -30,8 +30,6 @@ internal static class ShellLaunch
 
     internal static Process StartOwnHelper(ProcessStartInfo psi) => null;
 
-    internal static Process StartWithoutFeedback(ProcessStartInfo psi) => null;
-
     /// <summary>STARTF_FORCEOFFFEEDBACK (STARTUPINFO, processthreadsapi.h).</summary>
     internal const int StartfForceOffFeedback = 0x80;
 

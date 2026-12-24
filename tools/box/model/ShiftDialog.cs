@@ -21,7 +21,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Shift Layer window the pad's page has open, which the
         /// page shows, or null while none is open. PadForge's pad page shows
-        /// it with ShowDialog (PadPage.xaml.cs 3271, 3412 and 3457).</summary>
+        /// it with ShowDialog (PadPage.xaml.cs 3271, 3430 and 3475).</summary>
         public Views.ShiftActivatorDialog ShiftDialog
         {
             get => _shiftDialog;

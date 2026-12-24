@@ -32,8 +32,8 @@
         on: "On", // 77
         off: "Off", // 78
         play: "More Ways to Play", // 441
-        line: "Look around with a head tracker or VR headset.", // 446
-        pageLine: "Look around with a head tracker or VR headset while both thumbs stay on the buttons.", // 465
+        line: "Look around with a head tracker.", // 446, in the box's words
+        pageLine: "Look around with a head tracker while both thumbs stay on the buttons.", // 465, in the box's words
         sources: "Sources", // 475
         udpHint: "OpenTrack and anything that sends its UDP format.", // 476
         range: "Range", // 477

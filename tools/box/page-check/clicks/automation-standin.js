@@ -164,7 +164,7 @@
         var answer = made("AnswerAccessViewModel", { ShowsRow: true, HasDevices: true, Devices: [device] }, ["PairCommand"]);
         var scripts = made("ScriptLibraryRows", {
             Rows: [made("ScriptLibraryRow", { Name: "Python", Line: "Not installed", HasButton: true, ButtonWords: "Install", IsIdle: true }, ["PressCommand"])],
-            AnyInstalled: false, HasNote: false, Note: null
+            Note: null
         }, ["RemoveAllCommand"]);
         put(e, "WebAccess", web);
         put(e, "AnswerAccess", answer);
@@ -373,7 +373,6 @@
         // whatever the box says of it (web/pages/extras-automation.js, its
         // head).
         var card3 = cardOf("Scripts");
-        put(scripts, "AnyInstalled", true);
         need(!buttons(card3, "Install").length && !buttons(card3, "Remove").length, "Scripts offers an install");
         if (!buttons(card3, "Save a Library\u2026").length) B.click($(".fold-head", card3), "Scripts' More");
         await B.waitFor(function () { return buttons(card3, "Save a Library\u2026").length === 1; }, 3000, "Scripts' More open");

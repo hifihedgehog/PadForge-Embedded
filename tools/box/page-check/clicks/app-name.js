@@ -17,7 +17,7 @@
         location.hash = "#/about";
         var line = await B.waitFor(function () { return document.querySelector(".about-app-name"); }, 20000, "About's name line");
         var title = document.title === "PadForge";
-        var bar = head.textContent === "PadForge";
+        var bar = head.innerText.trim() === "PadForge";
         var drawn = icon.naturalWidth === 571 && icon.naturalHeight === 533 && box.width === 24 && box.height === 24;
         var about = line.textContent.indexOf("PadForge ") === 0;
         out.notes.push("the tab's title " + title + ", the title bar's name " + bar + ", its icon " + drawn + ", About's name line " + about);

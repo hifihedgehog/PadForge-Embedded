@@ -273,29 +273,6 @@
         MacroAction_ProblemRecording_Mark: "Mark the Recording" // 6587
     });
 
-    // Whole sentences of PadForge's that the page leaves out: the one in the
-    // tooltip of a menu's Style (lessRuled, pad-macros.js menuOpens), since
-    // it speaks only of the menus' Keyboard style, the on-screen keyboard, a
-    // window on the PC's screen.
-    var RULED_OUT = [
-        "Keyboard types the keys of the Windows layout in use." // 6753
-    ];
-
-    // A line of PadForge's less the RULED_OUT sentences it holds, each
-    // taken with the space that joins it to the sentence before or after.
-    function lessRuled(words) {
-        var s = words == null ? "" : String(words);
-        RULED_OUT.forEach(function (cut) {
-            var at = s.indexOf(cut), end;
-            if (at < 0) return;
-            end = at + cut.length;
-            if (at > 0 && s.charAt(at - 1) === " ") at -= 1;
-            else if (s.charAt(end) === " ") end += 1;
-            s = s.slice(0, at) + s.slice(end);
-        });
-        return s;
-    }
-
     // Plumbing
 
     function model() { return global.padforge && global.padforge.model; }
@@ -345,24 +322,6 @@
         return groups.length < 2 ? "" : groups[1].split(";").map(function (p) { return p.trim(); })
             .filter(function (p) { return p.indexOf("*.") === 0 && p.length > 2; })
             .map(function (p) { return p.slice(1); }).join(",");
-    }
-
-    // The pictures the page's computer gave, each posted to the box, which
-    // answers with a token for it (model/Transfers.cs). Resolves
-    // with the tokens, in the files' order, of the files it took.
-    function postPictures(files) {
-        var tokens = [], chain = Promise.resolve();
-        files.forEach(function (file) {
-            chain = chain.then(function () {
-                return global.fetch("/transfer/", {
-                    method: "POST", credentials: "same-origin", cache: "no-store",
-                    headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                    body: file
-                }).then(function (r) { return r.status === 200 ? r.json() : null; })
-                    .then(function (answer) { if (answer && typeof answer.token === "string") tokens.push(answer.token); }, function () { });
-            });
-        });
-        return chain.then(function () { return tokens; });
     }
 
     // A Show Dreamcast Screen picture as the VMU shows it (ToBitmap,
@@ -485,7 +444,7 @@
                 if (!files.length || src.closed) return;
                 posting = true;
                 canAdd();
-                postPictures(files).then(function (tokens) {
+                global.BoxBlissBox.postFiles(files, SW.Macro_Dreamcast_AddPicture).then(function (tokens) {
                     posting = false;
                     canAdd();
                     if (tokens.length && src.has(pad, o.add)) src.invoke(pad, o.add, { $ref: a.$id, tokens: tokens });
@@ -533,7 +492,7 @@
         repeat.appendChild(label(SW.Macro_Dreamcast_Repeat));
         repeat.appendChild(tag(K.valueEdit(src, a, o.repeat, { int: true, cls: "macros-field", label: SW.Macro_Dreamcast_Repeat }), o.pf.repeat));
         repeat.appendChild(settingReset(src, a, o.repeat, SW.Macro_Dreamcast_Repeat, o.pf.repeatReset));
-        part.appendChild(note(lessRuled(o.hint)));
+        part.appendChild(note(o.hint));
         return part;
     }
 
@@ -630,7 +589,8 @@
     // leaves the text alone, the last one puts the caret where WPF puts it
     // after reading the member back (pad-kit.js, textSelection), and a
     // value nobody here wrote replaces the text, as the macro's name box
-    // does (pad-macros.js, nameBox). o: { multiline (AcceptsReturn with
+    // does (pad-macros.js, nameBox). settle waits on the same list of
+    // writes, so the list is emptied and never replaced. o: { multiline (AcceptsReturn with
     // TextWrapping Wrap: a textarea), width, height, tip, label }.
     function liveText(src, obj, prop, o) {
         var input = K.keyboardRing(src, h(o.multiline ? "textarea" : "input", "text-box macro-actions-text" + (o.multiline ? " macro-actions-multiline" : "")));
@@ -650,9 +610,8 @@
             src.set(obj, prop, t);
             src.settle(obj, prop, function (now) {
                 if (round !== typed) return;
-                waiting = [];
                 put(words(now), true);
-            });
+            }, waiting);
         });
         src.watch(obj, prop, function (v) {
             var t = words(v), i = waiting.indexOf(t);
@@ -661,7 +620,7 @@
                 if (!waiting.length) put(t, true);
                 return;
             }
-            waiting = [];
+            waiting.length = 0;
             put(t, false);
         });
         return input;
@@ -671,8 +630,7 @@
     // function that reads it), display and value (the item's members it
     // shows and writes, DisplayMemberPath and SelectedValuePath, Display
     // and Value unless set), group (the member it groups on, a
-    // GroupStyle), tip (the member each item's tooltip reads, less the
-    // RULED_OUT sentences), minWidth,
+    // GroupStyle), tip (the member each item's tooltip reads), minWidth,
     // minHeight, width, label, cls, sizeToItems
     // (ComboBoxWidthBehavior.SizeToItems), watch ([obj, member] whose
     // change refills the list), item (SelectedItem bound), equals (with
@@ -714,7 +672,7 @@
                 }
                 var opt = el("option", null, words(it[display]), into);
                 opt.value = String(values.length);
-                if (o.tip && it[o.tip]) opt.title = lessRuled(it[o.tip]);
+                if (o.tip && it[o.tip]) opt.title = String(it[o.tip]);
                 values.push(o.item ? it : it[value]);
             });
             pick(obj[prop]);
@@ -881,8 +839,11 @@
                 items = items.concat(PRESSURES.map(function (p) {
                     return { text: SW.DevObj_Pressure_Format.replace("{0}", p[1]), value: p[0] };
                 }));
+            closeLists(holder);
             holder.textContent = "";
             holder.appendChild(tag(fixedCombo(src, a, "AxisTarget", items, { minWidth: 120, label: SW.Macro_Axis, tip: tip }), pf));
+            // The first drawing is upgraded with the part.
+            if (UI && UI.upgrade && holder.isConnected) UI.upgrade(holder);
         }
         build();
         src.watch(a, ["CarriesPressure"], build);
@@ -1063,14 +1024,6 @@
         return part;
     }
 
-    // A row of a Slider 220 wide from o.min, 0 unless set, to o.max with no
-    // ticks, the box beside it at FieldValueEdit's own margin, written when
-    // it loses the focus, its unit and its reset: Lightbar Color's times
-    // (15231-15249), Rumble's motors and times (15420-15461) and the
-    // trigger effect's Time (15533-15543). Each binds an int, which the
-    // Slider's double reaches as WPF's binding converts it (pad-kit.js,
-    // uiSlider), and each reads as the row's words, which its label and its
-    // reset's SettingLabel carry alike (Common/AccessibleNames.cs 640-688).
     // A plain Button of the Play Sound step, padded 8,2 with 6 before it
     // (15576-15579).
     function soundButton(words) {
@@ -1079,6 +1032,14 @@
         return b;
     }
 
+    // A row of a Slider 220 wide from o.min, 0 unless set, to o.max with no
+    // ticks, the box beside it at FieldValueEdit's own margin, written when
+    // it loses the focus, its unit and its reset: Lightbar Color's times
+    // (15231-15249), Rumble's motors and times (15420-15461) and the
+    // trigger effect's Time (15533-15543). Each binds an int, which the
+    // Slider's double reaches as WPF's binding converts it (pad-kit.js,
+    // uiSlider), and each reads as the row's words, which its label and its
+    // reset's SettingLabel carry alike (Common/AccessibleNames.cs 640-688).
     // The trigger effect's Slider and box carry the same words as names of
     // their own (15538 and 15540). o: { prop, words, min, max, unit,
     // slider, box, reset, and flag, the member the row shows while where
@@ -1298,14 +1259,6 @@
         return part;
     }
 
-    // The fields of the open step
-    // StepFields (16031-16144): the Type row, then a ShownPart for each
-    // group of fields, in the markup's order, each shown by a flag of the
-    // action. A ShownPart builds its template the first time its flag is
-    // on and keeps it, collapsed, while the flag is off (Controls/
-    // ShownPart.cs). A part's members are listed beside it, and it is
-    // built once the box sends every one of them and, where the part has
-    // ready, once ready finds what the part reads from the page's root.
     // The row that names one Screen Overlay or one crosshair by its number,
     // or every one of them, by the list the box sends in choices.
     function targetRow(src, a, member, choices, words, pf, reset) {
@@ -1319,6 +1272,14 @@
         return row;
     }
 
+    // The fields of the open step
+    // StepFields (16031-16144): the Type row, then a ShownPart for each
+    // group of fields, in the markup's order, each shown by a flag of the
+    // action. A ShownPart builds its template the first time its flag is
+    // on and keeps it, collapsed, while the flag is off (Controls/
+    // ShownPart.cs). A part's members are listed beside it, and it is
+    // built once the box sends every one of them and, where the part has
+    // ready, once ready finds what the part reads from the page's root.
     var PARTS = [
         // StepFieldsDisconnectController (14273-14300), 6 under
         // it: the target, the device while the target is one device, and
@@ -2032,7 +1993,7 @@
                 }), 15136));
                 step.appendChild(K.unit(SW.Common_Pixels));
                 step.appendChild(settingReset(src, a, "PanStep", SW.Macro_Pan_Step, 15138));
-                part.appendChild(note(lessRuled(SW.MacroAction_PanKeyboardScreen_Hint)));
+                part.appendChild(note(SW.MacroAction_PanKeyboardScreen_Hint));
                 return part;
             }
         },
@@ -2366,9 +2327,9 @@
         },
         // StepFieldsAnyAxisValue (15610-15662), for the axis set, hold,
         // add and latch types (IsAnyAxisValueType): Axis (axisCombo), then
-        // Value in percent, written when its box loses the focus and shown
-        // whole (AxisValuePercent, StringFormat F0). The view model keeps
-        // it to -100 through 100.
+        // Value in percent, a double, which takes a fraction when its box
+        // loses the focus and is shown whole (AxisValuePercent,
+        // StringFormat F0). The view model keeps it to -100 through 100.
         {
             flag: "IsAnyAxisValueType",
             members: ["AxisTarget", "AxisValuePercent", "CarriesPressure"],
@@ -2382,7 +2343,7 @@
                 var value = line();
                 value.appendChild(label(SW.Macro_AxisValue));
                 value.appendChild(tag(K.valueEdit(src, a, "AxisValuePercent", {
-                    int: true, cls: "macros-field", label: SW.Macro_AxisValue
+                    format: function (v) { return K.fixedF(v, 0); }, cls: "macros-field", label: SW.Macro_AxisValue
                 }), 15655));
                 value.appendChild(K.unit("%"));
                 value.appendChild(settingReset(src, a, "AxisValuePercent", SW.Macro_AxisValue, 15657));
@@ -3007,5 +2968,5 @@
         return { unmount: unmount };
     }
 
-    global.BoxMacroActions = { mount: mount, picker: picker, lessRuled: lessRuled, partList: partList, stepButton: stepButton, pathIcon: pathIcon };
+    global.BoxMacroActions = { mount: mount, picker: picker, partList: partList, stepButton: stepButton, pathIcon: pathIcon };
 })(window);

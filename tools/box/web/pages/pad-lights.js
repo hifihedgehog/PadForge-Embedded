@@ -924,13 +924,19 @@
         function image(href, x, y, w, hgt, into) {
             node("image", { href: "/img/" + href, x: x, y: y, width: w, height: hgt, preserveAspectRatio: "none" }, into);
         }
-        global.PadForgeLayoutView.fetchLayout(type, "", function (layout) {
+        function drawn(layout) {
             svg.setAttribute("viewBox", "0 0 " + layout.baseWidth + " " + layout.baseHeight);
             image(layout.basePath, 0, 0, layout.baseWidth, layout.baseHeight, body);
             list(layout.overlays).forEach(function (o) {
                 if (o.type === "triggerBase") image(o.image, o.x, o.y, o.w, o.h, under);
                 else if (o.type === "stickRing") image(o.image, o.x, o.y, o.w, o.h, over);
             });
+        }
+        // A layout that did not come is asked for once more, after a moment.
+        global.PadForgeLayoutView.fetchLayout(type, "", drawn, function () {
+            setTimeout(function () {
+                if (svg.isConnected) global.PadForgeLayoutView.fetchLayout(type, "", drawn);
+            }, 2000);
         });
 
         function color(names) { return names.map(function (n) { return toByte(cfg[n]); }); }
@@ -1151,9 +1157,8 @@
     // 6451-6467) on the pad's page, which makes the list again
     // (DeviceSlotConfig.cs 770-774) and keeps the picked Id. The pad lists
     // the call among its $commands while the box offers it
-    // (model/PageRoot.cs). The box's list is empty: BuildMicLedDeviceList
-    // reads Windows' audio endpoints and gives an empty list where it
-    // cannot (776-793).
+    // (model/PageRoot.cs). The box's list holds ALSA's playback and capture
+    // devices (model/shims/BoundaryAudioEndpoints.cs).
     function audioDevicePicker(src, cfg, pad) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");

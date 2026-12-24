@@ -81,12 +81,13 @@ public sealed partial class PageRoot
 
     /// <summary>Runs Browse Files with the file the page posted answering
     /// its dialog (BrowseFromDisk, IconPicker.xaml.cs 323-348). PadForge
-    /// keeps an image and a package by its path, so the box keeps the file
-    /// beside its program (Keep), as it keeps a package Add Package takes
-    /// (PageRoot.Packages.cs), and the path it stores is from there. The
-    /// dialog offers images and packages alone (Strings.resx 3640), so a file
-    /// that is neither answers it as canceled. A copy PadForge did not take
-    /// goes again: a package it did not register, which it answers with null
+    /// keeps an image and a package by its path, so the box keeps an image in
+    /// <see cref="KeptFolder"/> and a package beside its program (Keep), as
+    /// it keeps one Add Package takes (PageRoot.Packages.cs). PadForge stores
+    /// the path from the program's folder. The dialog offers images and
+    /// packages alone (Strings.resx 3640 at bb59658c8), so a file that is
+    /// neither answers it as canceled. A copy PadForge did not take goes
+    /// again: a package it did not register, which it answers with null
     /// (338-339).</summary>
     static void BrowseIcon(IconPicker picker, JsonElement a)
     {
@@ -98,8 +99,8 @@ public sealed partial class PageRoot
             if (Tokens(a) is { Count: > 0 } tokens && Transfers.TakeUpload(tokens[0], out upload))
             {
                 package = upload.EndsWith(IconPackageManager.FileExtension, StringComparison.OrdinalIgnoreCase);
-                if (package) path = Keep(upload, IconPackageManager.FileExtension, out made);
-                else if (PictureKind(upload) is string kind) path = Keep(upload, kind, out made);
+                if (package) path = Keep(upload, IconPackageManager.FileExtension, ProgramFolder, out made);
+                else if (PictureKind(upload) is string kind) path = Keep(upload, kind, KeptFolder, out made);
             }
             if (path == null)
             {
@@ -121,7 +122,7 @@ public sealed partial class PageRoot
     /// <summary>Runs a call on a picker whose popup is open, for its pad,
     /// then tells the page what the pad's Shift Layer window holds, since a
     /// pick there sets the window's icon (ShiftActivatorDialog.xaml.cs
-    /// 1110-1114). A picker whose popup has closed takes no call: its
+    /// 1106-1110). A picker whose popup has closed takes no call: its
     /// buttons are gone.</summary>
     static void Picker(object target, Action<IconPicker> call)
     {

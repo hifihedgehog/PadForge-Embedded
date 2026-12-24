@@ -132,7 +132,7 @@ Something not working? Tell us from January 11, 2027, when issues open here.
 
 ## Updates
 
-The page checks this repository's releases and offers a new version in Settings, on the card's system and on one of your own alike. Your settings, profiles and access code stay, and a page that is open loads itself again. An update needs the internet, since the installer also asks Debian's and Raspberry Pi's package servers. Settings can also follow the development builds. Every change to the branch `v7-dev` becomes one, with an image for a new card, about 15 minutes later. The newest is always at [latest-v7-dev](https://github.com/hifihedgehog/PadForge-Embedded/releases/tag/latest-v7-dev).
+The page checks this repository's releases and offers a new version in Settings, on the card's system and on one of your own alike. Your settings, profiles and access code stay, and a page that is open loads itself again. Downloading an update needs the internet. The installer then asks Debian's and Raspberry Pi's package servers too, and goes on without them when every package it needs is there. Settings can also follow the development builds. Every change to the branch `v7-dev` becomes one, with an image for a new card, about 15 minutes later. The newest is always at [latest-v7-dev](https://github.com/hifihedgehog/PadForge-Embedded/releases/tag/latest-v7-dev).
 
 ## Raspberry Pi OS or Debian
 

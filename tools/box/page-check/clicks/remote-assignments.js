@@ -209,8 +209,8 @@
         target.dispatchEvent(new KeyboardEvent("keyup", init));
         return down.defaultPrevented;
     }
-    // The keyboard's stops, as pages/profiles.js counts them (pageStops), and
-    // those in a window (tabStops).
+    // The keyboard's stops, as the page counts them (UI.tabStops,
+    // controls/controls.js), and those in a window (tabStops).
     function allStops() {
         return qa("button, input, select, textarea, a[href], [tabindex]", document.body).filter(function (x) {
             if (x.tabIndex < 0 || x.disabled || x.closest("[inert]") || !x.getClientRects().length) return false;

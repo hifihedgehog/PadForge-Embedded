@@ -250,8 +250,9 @@ static void read_watch(void)
         }
 }
 
-/* With no tracker and nothing new, this is one read of the clock. The hint is
-   read as the driver's IsEnabled reads it. */
+/* With no tracker and nothing new, this is one read of the clock, and one of
+   the watch every 10 ms. The hint is read as the driver's IsEnabled reads
+   it. */
 void riftdk1_look(void)
 {
     if (watch < 0)

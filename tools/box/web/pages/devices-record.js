@@ -134,7 +134,13 @@
         scroll.setAttribute("aria-label", o.label);
         scroll.setAttribute("data-ui", "ScrollViewer");
         frame.appendChild(scroll);
-        var rows = [], stop = null;
+        // rowsSrc holds what the rows drawn now watch.
+        var rows = [], stop = null, rowsSrc = null;
+        function closeRows() {
+            if (rowsSrc) rowsSrc.close();
+            rowsSrc = null;
+        }
+        v.src.offs.push(closeRows);
         function stops() {
             if (rows.indexOf(stop) < 0) stop = rows[0] || null;
             rows.forEach(function (r) { r.node.tabIndex = r.remove.tabIndex = r === stop ? 0 : -1; });
@@ -149,7 +155,7 @@
             node.appendChild(remove);
             if (o.lit) {
                 node.classList.toggle("lit", item[o.lit] === true);
-                v.src.watch(item, o.lit, function (on) { node.classList.toggle("lit", on === true); });
+                rowsSrc.watch(item, o.lit, function (on) { node.classList.toggle("lit", on === true); });
             }
             node.addEventListener("focus", function () { node.classList.toggle("kb", v.src.keyboardLast()); });
             node.addEventListener("blur", function () { node.classList.remove("kb"); });
@@ -160,6 +166,8 @@
         frame.show = function (list) {
             var was = stop ? o.key(stop.item) : null;
             scroll.textContent = "";
+            closeRows();
+            rowsSrc = new global.BoxPadKit.Source();
             rows = list.map(row);
             stop = rows.filter(function (r) { return o.key(r.item) === was; })[0] || null;
             stops();

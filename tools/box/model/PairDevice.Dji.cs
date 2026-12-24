@@ -1,7 +1,7 @@
 // The Pair dialog's DJI RC or RC 2 (Network) family, as the page reads and
 // runs it (PairDevice.cs). PadForge's lines add an address and take it off
 // (PairDeviceDialog.xaml.cs 354-390), the settings hand the list to SDL's
-// hint (MainWindow.xaml.cs 824-828 and SettingsService.cs 2747), and the
+// hint (MainWindow.xaml.cs 824-828 at bb59658c8 and SettingsService.cs 2747), and the
 // box's reader connects to each address in it (sdlbox/djinet.c), since the
 // SDL fork builds its own for Windows alone (CMakeLists.txt 2776-2789 at
 // a322fcfced).
@@ -12,10 +12,6 @@ namespace PadForge.Views
 {
     public partial class PairDeviceDialog
     {
-        /// <summary>The family's index in the dialog's list (59), as
-        /// IsDjiFamily has it (.xaml.cs 57).</summary>
-        internal const int DjiFamily = 4;
-
         /// <summary>The row that takes a remote's address (119-130).</summary>
         public bool DjiPickersShown => DjiPickers.Visibility == Visibility.Visible;
 

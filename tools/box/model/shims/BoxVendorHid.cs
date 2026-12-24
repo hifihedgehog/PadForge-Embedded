@@ -49,7 +49,7 @@ namespace PadForge.Common.Input
         /// answers for the first one.</summary>
         internal static List<VendorHidCollection> Enumerate()
         {
-            var paths = BoxHidDevices.PresentPaths();
+            var paths = BoxHidDevices.PresentPaths("vendor collections");
             if (paths == null) return null;
             var result = new List<VendorHidCollection>();
             foreach (string path in paths)

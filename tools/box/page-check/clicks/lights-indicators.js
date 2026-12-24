@@ -7,7 +7,7 @@
 // - The line stands first in the Lighting card's tray with its words, its
 //   icon and its summary, the brightness's name (11927-11946).
 // - LED Brightness writes Medium and Low and the summary follows, and its
-//   reset sets High (DeviceSlotConfig.cs 1859-1861).
+//   reset sets High (DeviceSlotConfig.cs 1859-1861 at bb59658c8).
 // - Player Pattern's open list draws each item's five pips as its
 //   template does (11995-12154), each pick writes its PlayerLedMode and the
 //   closed box shows the pick's pips, and the reset sets Player Number
@@ -131,7 +131,7 @@
         // once the controller's tab rests, as key-colors.js clicks it: a
         // click while the box still settles a new controller's tab is taken
         // back by the box's answer (pages/pad.js, followsBox). Its words are
-        // Pad_Section_Lights (Strings.resx 5294).
+        // Pad_Section_Lights (Strings.resx 5350).
         var strip = await B.waitFor(function () {
             var b = Array.prototype.filter.call(document.querySelectorAll(".section-strip-button"), function (x) {
                 var n = x.querySelector(".section-name");

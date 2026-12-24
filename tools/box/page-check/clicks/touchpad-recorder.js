@@ -11,7 +11,7 @@
 // as "stroke 33": its finger comes down every 1.5 s at 20 percent of the
 // pad and moves in a straight line to 80 percent over 0.6 s. The run makes
 // an Xbox controller holding that device, as Add a Controller's tiles make
-// one (MainWindow.xaml.cs 6264-6281), turns its gestures on, opens Custom
+// one (MainWindow.xaml.cs 6264-6281 at bb59658c8), turns its gestures on, opens Custom
 // Gestures under Motion & Touch and presses Record New Gesture (PadPage.xaml
 // 10518). In the window it checks the words, the label's form (never the
 // device's name), a stroke as the box draws it from the touchpad, the

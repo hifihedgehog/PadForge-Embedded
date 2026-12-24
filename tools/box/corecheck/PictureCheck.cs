@@ -17,8 +17,10 @@
 // (PictureFrames.Scripts), with the glyphs each one misses, and then every
 // string of every PadForge language, laid out as a screen's text, with the
 // characters that have no glyph. It fails when a font file the box names
-// does not load, a language has no strings of its own or a character has no
-// glyph. --fonts reads Debian's fonts from a folder other than
+// does not load, a language has no strings of its own, a character has no
+// glyph, a theme's picture comes back from its PNG in another size, a page
+// gets other pixels than the picture's, or PadForge's own drawing of a text
+// differs. --fonts reads Debian's fonts from a folder other than
 // /usr/share/fonts/truetype.
 using System.Diagnostics;
 using System.Windows.Media;
@@ -67,8 +69,7 @@ static class PictureCheck
         }
         foreach (string time in times) Console.WriteLine("time " + time);
         foreach (string file in files) PictureFrames.Run(file, outDir);
-        PictureFrames.Themes(outDir);
-        Paged();
+        int differ = PictureFrames.Themes(outDir) + Paged();
         FontFamily aurebesh;
         try { aurebesh = PadForge.Common.TextFaces.AurebeshScreen; }
         catch (UriFormatException ex)
@@ -78,7 +79,7 @@ static class PictureCheck
         }
         PictureFrames.Texts(PadForge.Common.TextFaces.StandardScreen, "segoe", outDir);
         PictureFrames.Texts(aurebesh, "aurebesh", outDir);
-        Own(PadForge.Common.TextFaces.StandardScreen);
+        differ += Own(PadForge.Common.TextFaces.StandardScreen);
         PictureFrames.Scripts(PadForge.Common.TextFaces.StandardScreen, outDir);
         var unread = BoxModel.BoxText.FontFiles.Where(f => BoxModel.BoxText.Fallback(f) == null).ToList();
         Console.WriteLine("font files " + BoxModel.BoxText.FontFiles.Count() + " under " + BoxModel.BoxText.DebianFonts + ", not loaded "
@@ -92,8 +93,9 @@ static class PictureCheck
             Console.WriteLine("script " + name + " glyphs missing " + none.Count + ", drawn by " + BoxModel.BoxText.FontsOf(Screen(text, System.Globalization.CultureInfo.CurrentUICulture).Layout));
         }
         missing += Languages();
-        Console.WriteLine("RESULT " + (missing == 0 ? "every script and language has its glyphs" : missing + " fonts, languages or characters are missing"));
-        return missing == 0 ? 0 : 1;
+        Console.WriteLine("RESULT " + (missing == 0 ? "every script and language has its glyphs" : missing + " fonts, languages or characters are missing")
+            + (differ == 0 ? ", and every picture compared is the same" : ", and " + differ + " of the pictures compared differ"));
+        return missing + differ == 0 ? 0 : 1;
     }
 
     static FormattedText Screen(string text, System.Globalization.CultureInfo culture) => new(text, culture, System.Windows.FlowDirection.LeftToRight,
@@ -134,8 +136,8 @@ static class PictureCheck
     /// <summary>The PNG a page gets of a theme's picture, which
     /// PagePictures packs for speed, against the picture's own pixels, clear
     /// and half clear ones with them, and against the PNG a theme's file
-    /// holds.</summary>
-    static void Paged()
+    /// holds. Returns 1 when they differ, else 0.</summary>
+    static int Paged()
     {
         var made = ThemePicture.Compose(ThemeManager.Starters.First().Picture, null, C(0x101830), true, 0.5);
         string key = BoxModel.PagePictures.UrlOf(made).Substring(BoxModel.PageServer.PicturePath.Length);
@@ -143,14 +145,18 @@ static class PictureCheck
         byte[] png = BoxModel.PagePictures.PngOf(key);
         Console.WriteLine("time page-encode " + clock.ElapsedMilliseconds + " ms, " + png.Length + " bytes");
         byte[] page = Pixels(ThemePicture.DecodeSource(png));
-        Console.WriteLine("page-encoded " + (page.AsSpan().SequenceEqual(Pixels(made))
-            && page.AsSpan().SequenceEqual(Pixels(ThemePicture.DecodeSource(ThemePicture.EncodePng(made))))));
+        bool same = page.AsSpan().SequenceEqual(Pixels(made))
+            && page.AsSpan().SequenceEqual(Pixels(ThemePicture.DecodeSource(ThemePicture.EncodePng(made))));
+        Console.WriteLine("page-encoded " + same);
+        return same ? 0 : 1;
     }
 
     /// <summary>PadForge's own text drawing for each keyboard screen and the
-    /// VMU against PictureFrames' copy of it, pixel for pixel.</summary>
-    static void Own(FontFamily face)
+    /// VMU against PictureFrames' copy of it, pixel for pixel. Returns how
+    /// many samples differ.</summary>
+    static int Own(FontFamily face)
     {
+        int differ = 0;
         var kinds = new[]
         {
             PadForge.Common.Input.KeyboardScreens.KeyboardScreenKind.Monochrome,
@@ -168,6 +174,7 @@ static class PictureCheck
                 byte[] copy = PictureFrames.ScreenText(text, face, width, height, mono, out _, out _);
                 if (own.AsSpan().SequenceEqual(copy)) same++;
             }
+            differ += PictureFrames.TextSamples.Length - same;
             Console.WriteLine("own " + kind + " " + same + " of " + PictureFrames.TextSamples.Length + " equal");
         }
         int vmu = 0;
@@ -182,6 +189,7 @@ static class PictureCheck
             if (equal) vmu++;
         }
         Console.WriteLine("own VMU " + vmu + " of " + PictureFrames.TextSamples.Length + " equal");
+        return differ + PictureFrames.TextSamples.Length - vmu;
     }
 
     static byte[] Pixels(System.Windows.Media.Imaging.BitmapSource b)

@@ -371,5 +371,13 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "I-PadForge ithayipha ukhiye ngamunye ekhibhodini ebonakalayo, ikhompyutha eyibona njengemodeli oyikhetha lapha. Okuzenzakalelayo yikhibhodi evamile. Ithebula lokumepha lifihla okhiye imodeli engakwazi ukubathumela.",
   "Pad_Kbm_Device_Mouse_Tooltip": "I-PadForge ihambisa ikhesa ngegundane elibonakalayo, ikhompyutha elibona njengemodeli oyikhetha lapha. Okuzenzakalelayo yigundane elivamile. Ithebula lokumepha lifihla izinkinobho namasondo okungekho kule modeli.",
   "About_Description": "I-PadForge yenza noma yikuphi okokufaka kubukeke njenganoma yisiphi isilawuli. Ama-gamepad, ama-joystick, amasondo, amakhibhodi, amagundane, izikrini zokuthinta, amadivayisi e-MIDI namafoni alawula izilawuli ezibonakalayo imidlalo ezibona njengehadiwe yangempela: ama-pad e-Xbox, PlayStation, Nintendo ne-Steam, ama-pad e-SInput, okukhishwa kwe-MIDI, ikhibhodi negundane, noma idivayisi yangokwezifiso efana ne-flight stick noma isondo. I-HIDMaestro idala ama-gamepad abonakalayo, i-SDL3 ifunda izilawuli, futhi i-Linux ifunda amakhibhodi namagundane iphinde ithwale i-MIDI ingena iphuma.",
-  "About_Tagline": "Ikhophi yesimanje ye-x360ce, eyakhiwe kabusha nge-SDL3 ne-.NET 10"
+  "About_Tagline": "Ikhophi yesimanje ye-x360ce, eyakhiwe kabusha nge-SDL3 ne-.NET 10",
+  "Update_NoBuildForThisPc": "Inguqulo entsha kakhulu ayikabi nayo i-build yeprosesa yale divayisi.",
+  "RemoteLink_StatusWrongMachine": "Ubunikazi beSixhumanisi sakude buvikelwe kwenye idivayisi. Shintshela kumodi ephathekayo kudivayisi yokuqala ukuze ubudlulise.",
+  "Dashboard_HeadTrackingFooter": "Isebenza ne-OpenTrack nanoma iyiphi i-tracker ethumela okukhiphayo kwayo kwe-UDP.",
+  "Dashboard_HeadTrackingDesc": "Ifunda ukuma kwekhanda kokukhiphayo kwe-UDP kwe-OpenTrack, bese ikuveza njengama-eksisi ayisithupha kudivayisi ethi Isilandeli sekhanda: i-yaw, i-pitch, i-roll nokuhamba okuthathu. Mepha i-yaw yekhanda ku-eksisi yenduku ukuze ubheke nxazonke ngesikhathi izithupha zombili zihlala ezinkinobhweni.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Yamukela ukulandelela ikhanda nge-UDP.",
+  "Extras_PageLine_HeadTracking": "Bheka nxazonke ngesilandeleli sekhanda ngenkathi izithupha zombili zihlala ezinkinobhweni.",
+  "Extras_Tile_HeadTracking": "Bheka nxazonke ngesilandeleli sekhanda.",
+  "Mapping_AxisRelative_Tooltip": "Okwe-trackball noma i-spinner ebika ukuthi ijike kangakanani. Uma kuvuliwe, i-eksisi igcina indawo njengoba kwenza Ukuhamba kwegundane futhi ithatha izilungiselelo zokuhamba."
 }

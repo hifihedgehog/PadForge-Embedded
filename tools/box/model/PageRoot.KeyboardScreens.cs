@@ -12,7 +12,7 @@ public sealed partial class PageRoot
     partial void ConfigureKeyboardScreens(GraphWriter gw)
     {
         // The Screen button (DevicesPage.xaml 2810-2812): KeyboardScreen_Click
-        // (DevicesPage.xaml.cs 1051-1052, lines.json
+        // (DevicesPage.xaml.cs 1051-1052 at bb59658c8, lines.json
         // DevicesPage.KeyboardScreens.cs), which opens the dialog for the
         // selected row's screen (MainWindow.KeyboardScreens.cs 63-76). It
         // shows while the page shows the device tools (2751) and the row is a

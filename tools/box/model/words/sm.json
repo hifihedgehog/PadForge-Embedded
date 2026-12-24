@@ -344,5 +344,10 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "E taina e PadForge ki ta\u02bbitasi i se keyboard fa\u02bbafoliga, ma e vaai i ai le komepiuta e pei o le ituaiga e te filifilia iinei. O le Masani o se keyboard lautele. E natia e le laulau o fa\u02bbafanua ki e le mafai e lena ituaiga ona auina atu.",
   "Pad_Kbm_Device_Mouse_Tooltip": "E fa\u02bbagaoioi e PadForge le fa\u02bbasino i se mouse fa\u02bbafoliga, ma e vaai i ai le komepiuta e pei o le ituaiga e te filifilia iinei. O le Masani o se mouse lautele. E natia e le laulau o fa\u02bbafanua fa\u02bbamau ma uili e leai i lena ituaiga.",
   "About_Description": "E fa\u02bbafoliga e PadForge so\u02bbo se input e pei o so\u02bbo se controller. O gamepad, joystick, uili, keyboard, mouse, lau pa\u02bbi, masini MIDI ma telefoni e fa\u02bbagaoioia ai masini ta\u02bbalo fa\u02bbafoliga e manatu ta\u02bbaloga o meafaigaluega moni: pad Xbox, PlayStation, Nintendo ma Steam, pad SInput, output MIDI, se keyboard ma se mouse, po\u02bbo se masini patino e pei o se flight stick po\u02bbo se uili. E faia e HIDMaestro gamepad fa\u02bbafoliga, e faitau e SDL3 controller, ma e faitau e Linux keyboard ma mouse ma aveina le MIDI i totonu ma fafo.",
-  "About_Tagline": "Fork fou o x360ce, toe fausia i SDL3 ma .NET 10"
+  "About_Tagline": "Fork fou o x360ce, toe fausia i SDL3 ma .NET 10",
+  "Update_NoBuildForThisPc": "E le\u02bbi i ai se build o le lomiga fou mo le processor o lenei masini.",
+  "RemoteLink_StatusWrongMachine": "Ua puipuia le fa\u02bbasinomaga o le Feso\u02bbota\u02bbiga Mamao i se isi masini. Sui i se faiga feavea\u02bbi i le masini muamua e ave ai.",
+  "Dashboard_HeadTrackingFooter": "E galue ma OpenTrack ma so\u02bbo se tracker e lafo lona output UDP.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Maua le mulimuli i le ulu i le UDP.",
+  "Mapping_AxisRelative_Tooltip": "Mo se trackball po o se spinner e lipoti le mamao na liliu ai. A ki, e taofi e le axis se tulaga e pei ona fai e le Mouse Travel ma fa\u02bbaaog\u0101 fa\u02bbatulagaga o le travel."
 }

@@ -1,5 +1,5 @@
 // PadForge's MIDI input on the box: the input half of its MIDI backend
-// (MidiBackend.cs 50-107 and 143-168) over the ALSA sequencer. Windows MIDI
+// (MidiBackend.cs 50-107 and 143-168 at bb59658c8) over the ALSA sequencer. Windows MIDI
 // Services gives PadForge one endpoint for each MIDI device, lets any number
 // of programs open it, and reports each endpoint that comes, goes or is
 // renamed. The sequencer is the same kind of thing: a client for each device

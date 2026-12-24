@@ -5,11 +5,14 @@ PadForge's App.xaml merges into the application's resources (App.xaml
 and PadForge's own after them. The box loads no XAML, so it takes them from
 this file (StockLooks.cs).
 
-    python stocklooks.py WPFUI_SRC PADFORGE_APP OUT
+    python stocklooks.py WPFUI_SRC PADFORGE_APP COMMIT OUT
 
 WPFUI_SRC is src/Wpf.Ui of a WPF UI clone at the version PadForge takes
 (PadForge.App.csproj: WPF-UI 4.3.0). PADFORGE_APP is PadForge.App of the
-PadForge tree the box builds. Run it again when either changes.
+PadForge tree the box builds, and COMMIT the start of that tree's commit
+(PFCOMMIT in tools/box/padforge.source). No build step runs this script, so
+run it whenever the box moves to another PadForge commit, or the colors stay
+those of the old one.
 
 A brush whose Color is {StaticResource K} takes K's value from its own file.
 A brush whose Color is {DynamicResource K}, or a StaticResource its file does
@@ -142,9 +145,9 @@ def merged_of(root):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         sys.exit(__doc__)
-    wpfui, app, out = sys.argv[1:]
+    wpfui, app, commit, out = sys.argv[1:]
     dicts, follows = [], {}
 
     def one(name, cite, path, root=None):
@@ -198,7 +201,7 @@ def main():
 
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write("// Made by stocklooks.py from WPF UI 4.3.0 (lepoco/wpfui, MIT) and from\n")
-        f.write("// PadForge's App.xaml and the files it merges at ac1b8cc8a. Run it again\n")
+        f.write(f"// PadForge's App.xaml and the files it merges at {commit}. Run it again\n")
         f.write("// when either changes. Do not edit.\n")
         f.write("using System.Windows;\nusing System.Windows.Media;\n\nnamespace BoxModel;\n\n")
         f.write("internal static partial class StockLooks\n{\n")

@@ -1,11 +1,11 @@
 // Reads Import Profile's note for a reWASD file whose virtual pad goes to
-// an external device (RewasdTranslator.cs 341-344), which PadForge words
-// as Import_Tr_RemoteTarget (Strings.resx 6516), on a box whose page is in
+// an external device (RewasdTranslator.cs 340-343), which PadForge words
+// as Import_Tr_RemoteTarget (Strings.resx 6572), on a box whose page is in
 // English. The run drops one such file on the Profiles page's cards, as
 // profile-import.js drops its DS4Windows file, reads the reasons under
 // Needs a Look (ImportConfigDialog.xaml 65-86) and presses Cancel, so
 // nothing is imported. The file is PadForge's own test file for the flag
-// (RewasdImportTests.cs 29-30, 2113-2116 and 2124) with the flag alone.
+// (RewasdImportTests.cs 30-31, 2181-2184 and 2192) with the flag alone.
 //
 // The note must carry the box's words (model/PlatformWords.cs), and no
 // reason may call the box this PC, another PC or the

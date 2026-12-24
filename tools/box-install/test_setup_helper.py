@@ -7,6 +7,7 @@ whitespace skip before a value (glib/gkeyfile.c 1782-1788 and 4724-4790 at
 0850e3eec), and NetworkManager's get_bytes (src/libnm-core-impl/nm-keyfile.c
 1453-1583 at eaa5d5d)."""
 
+import errno
 import json
 import os
 import random
@@ -123,6 +124,7 @@ class Scans(unittest.TestCase):
         self.assertEqual(sh.classify("WPA2 WPA3"), "wpa-psk")
         self.assertEqual(sh.classify("WPA3"), "sae")
         self.assertEqual(sh.classify("OWE"), "owe")
+        self.assertEqual(sh.classify("OWE-TM"), "owe")
         self.assertIsNone(sh.classify("WPA2 802.1X"))
         self.assertIsNone(sh.classify("WEP"))
 
@@ -145,6 +147,23 @@ class Scans(unittest.TestCase):
         self.assertFalse(sh.hides_a_name("\n".join(l for l in lines if l[0] != ":")))
         self.assertFalse(sh.hides_a_name(":80::Ad-Hoc\n\n"))
         self.assertFalse(sh.hides_a_name(""))
+
+    def test_which_connections_are_a_network(self):
+        """Docker, libvirt and VPN programs make interfaces of their own, and
+        NetworkManager lists them as active connections."""
+        def state(*rows):
+            nm = sh.Nm(lambda args, **kw: (0, "".join("%d:%s\n" % r for r in enumerate(rows))))
+            return nm.network_state("the access point")
+
+        for kind in ("bridge", "tun", "wireguard", "dummy", "veth", "loopback", "vlan"):
+            self.assertEqual(state(kind + ":activated"), "none", kind)
+            self.assertEqual(state(kind + ":activating"), "none", kind)
+            self.assertEqual(state(kind + ":activated", "802-11-wireless:activating"), "activating", kind)
+            self.assertEqual(state(kind + ":activated", "802-3-ethernet:activated"), "connected", kind)
+        for kind in ("802-3-ethernet", "802-11-wireless", "gsm", "cdma", "bluetooth", "pppoe", "bond"):
+            self.assertEqual(state(kind + ":activated"), "connected", kind)
+            self.assertEqual(state(kind + ":activating"), "activating", kind)
+        self.assertEqual(state(), "none")
 
     def test_a_saved_network_that_hides_its_name(self):
         asked = []
@@ -269,6 +288,48 @@ class Keyfiles(unittest.TestCase):
             with open(p) as f:
                 self.assertEqual(f.read(), "y\n")
             self.assertEqual(os.listdir(d), ["a.nmconnection"])
+
+
+class FullCard(unittest.TestCase):
+    """A write that cannot be finished leaves the file that was there, and
+    nothing beside it."""
+
+    def setUp(self):
+        self.write, self.sync = os.write, os.fsync
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, "a.nmconnection")
+        sh.write_atomic(self.path, "old\n")
+
+    def tearDown(self):
+        os.write, os.fsync = self.write, self.sync
+        self.dir.cleanup()
+
+    def held(self):
+        with open(self.path, encoding="utf-8") as f:
+            return os.listdir(self.dir.name), f.read()
+
+    def fails(self, *a):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    def test_the_card_is_full_at_once(self):
+        os.write = self.fails
+        self.assertRaises(OSError, sh.write_atomic, self.path, "psk=long enough\n")
+        self.assertEqual(self.held(), (["a.nmconnection"], "old\n"))
+
+    def test_the_card_fills_up_during_the_write(self):
+        os.write = lambda fd, data: self.write(fd, data[:4]) if len(data) > 8 else self.fails()
+        self.assertRaises(OSError, sh.write_atomic, self.path, "psk=long enough\n")
+        self.assertEqual(self.held(), (["a.nmconnection"], "old\n"))
+
+    def test_the_card_is_full_at_the_sync(self):
+        os.fsync = self.fails
+        self.assertRaises(OSError, sh.write_atomic, self.path, "psk=long enough\n")
+        self.assertEqual(self.held(), (["a.nmconnection"], "old\n"))
+
+    def test_a_write_in_parts_is_whole(self):
+        os.write = lambda fd, data: self.write(fd, data[:4])
+        sh.write_atomic(self.path, "psk=long enough\n")
+        self.assertEqual(self.held(), (["a.nmconnection"], "psk=long enough\n"))
 
 
 class FakeNm:
@@ -711,6 +772,7 @@ class States(HelperCase):
             self.h.step()
         self.assertEqual(self.h.state, "connected")
         self.nm.active_rows = []
+        self.clock.t += sh.LOOK_S
         self.h.step()
         self.clock.t += 121
         self.h.step()
@@ -988,6 +1050,31 @@ class States(HelperCase):
         self.on_display(id=net("Home")["id"], password="12345678")
         state = self.h.answer({"op": "state"})
         self.assertEqual((state["state"], state["error"], state["reason"]), ("hotspot", "could not join", "address"))
+
+    def test_the_setup_view_learns_which_network_failed(self):
+        self.nm.scan_list = [net("Home"), net("Attic")]
+        self.refusing("password")
+        self.h.step()
+        self.assertIsNone(self.h.answer({"op": "state"})["tried"])
+        home, attic = net("Home")["id"], net("Attic")["id"]
+        self.h.answer({"op": "join", "id": home, "password": "12345678"})
+        self.h.step()
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["error"], state["reason"], state["tried"]),
+                         ("hotspot", "could not join", "password", "Home"))
+        # The next try takes it back, and a join from the box's own display
+        # leaves no name, since anybody near can read the answer.
+        self.on_display(id=attic, password="12345678")
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["error"], state["tried"]), ("hotspot", "could not join", None))
+        # A network the box gets later ends it.
+        self.h.answer({"op": "join", "id": attic, "password": "12345678"})
+        self.h.step()
+        self.assertEqual(self.h.answer({"op": "state"})["tried"], "Attic")
+        self.nm.active_rows = [("cable", "802-3-ethernet", "activated")]
+        self.h.step()
+        state = self.h.answer({"op": "state"})
+        self.assertEqual((state["state"], state["tried"]), ("connected", None))
 
     def test_a_join_during_a_retry_is_not_lost(self):
         self.nm.scan_list = [net("Home")]
@@ -1501,6 +1588,79 @@ class Joined(HelperCase):
             sh.log = real_log
         self.assertEqual(self.marks(), (made, None))
         self.assertEqual(len([m for m in lines if m.startswith("could not record")]), 1)
+
+
+class Pace(HelperCase):
+    """How often a box on its network asks NetworkManager. Each question is a
+    process of nmcli."""
+
+    def setUp(self):
+        super().setUp()
+        self.asked = []
+        self.rows = "home:802-11-wireless:activated\n"
+
+        def run(args, timeout=90, errors=False):
+            self.asked.append(self.clock.t)
+            if "--active" in args:
+                return 0, self.rows
+            return 0, "Home\n" if args[-1] == "home" else "Shed\n" if args[-1] == "shed" else ""
+
+        self.h.nm = sh.Nm(run)
+
+    def seconds(self, n):
+        """The helper's loop for that long, with the questions it asked."""
+        before = len(self.asked)
+        for _ in range(n // 2):
+            self.h.step()
+            self.clock.t += 2
+        return len(self.asked) - before
+
+    def answer(self):
+        a = self.h.answer({"op": "state"})
+        return a["state"], a["network"]
+
+    def test_on_a_network(self):
+        self.seconds(10)
+        self.assertEqual(self.answer(), ("connected", "Home"))
+        self.assertLessEqual(self.seconds(60), 5)
+        self.assertLessEqual(self.seconds(3600), 240)
+
+    def test_a_network_lost(self):
+        self.seconds(20)
+        self.rows = ""
+        lost = self.clock.t
+        self.seconds(16)
+        self.assertEqual(self.answer(), ("connecting", None))
+        # From here on it looks at every step again.
+        self.assertGreaterEqual(self.seconds(20), 10)
+        while self.h.state != "hotspot":
+            self.seconds(2)
+        self.assertLessEqual(self.clock.t - lost, sh.LOST_S + 20)
+
+    def test_another_network(self):
+        self.seconds(20)
+        self.rows = "shed:802-11-wireless:activated\n"
+        self.seconds(16)
+        self.assertEqual(self.answer(), ("connected", "Shed"))
+
+    def test_the_name_of_a_network_that_came_back(self):
+        self.h.step()
+        self.h._set("connecting")
+        self.rows = "shed:802-11-wireless:activated\n"
+        self.h._set("connected")
+        self.seconds(2)
+        self.assertEqual(self.answer(), ("connected", "Shed"))
+
+    def test_a_scan_and_a_join_do_not_wait(self):
+        self.seconds(20)
+        self.h.answer({"op": "scan"})
+        self.assertTrue(self.h.answer({"op": "state"})["scanning"])
+        self.h.step()
+        self.assertFalse(self.h.answer({"op": "state"})["scanning"])
+        self.h.networks_from([net("Shed")])
+        self.assertTrue(self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": "12345678", "leave": True})["accepted"])
+        self.h.step()
+        self.assertIsNone(self.h.join_request)
 
 
 class HungChip(HelperCase):

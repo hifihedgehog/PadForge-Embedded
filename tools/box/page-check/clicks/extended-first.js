@@ -2,7 +2,7 @@
 // slot in its settings. Run it on a board after extended-present.js has made
 // the slot and the box has restarted, so the slot comes from the settings.
 // Its first action sets Customize off on the slot's config, as a profile
-// switch writes it. PadForge's own listener (PadPage.xaml.cs 4611-4641)
+// switch writes it. PadForge's own listener (PadPage.xaml.cs 4611-4641 at bb59658c8)
 // syncs the card's switch off first, and the box's listener then tells the
 // page what changed against its record of what the page last heard
 // (ExtendedCard.cs), so the switch's change reaches the page only if that

@@ -19,7 +19,7 @@ public sealed partial class PageRoot
         BlissBoxPlayerDialog.ShowsOn = _main.Settings;
         DreamcastScreenDialog.ShowsOn = _main.Settings;
         // Player Number (DevicesPage.xaml 2790-2794): BlissBoxPlayer_Click
-        // (DevicesPage.xaml.cs 1034-1035, lines.json DevicesPage.BlissBox.cs),
+        // (DevicesPage.xaml.cs 1034-1035 at bb59658c8, lines.json DevicesPage.BlissBox.cs),
         // which opens the dialog as the settings' BlissBoxPlayerDialog, and
         // sets the number the dialog leaves (MainWindow.BlissBox.cs 35-60).
         // Dreamcast Screen (2795-2799): DreamcastScreen_Click (1037-1038),

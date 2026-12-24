@@ -2,7 +2,7 @@ extern alias hmcore;
 
 // HIDMaestro's context, at the box's edge. PadForge's Step 5 makes its
 // virtual controllers through HMContext (InputManager.Step5.VirtualDevices.cs
-// 2766-2843, HMaestroVirtualController.cs 543, KeyboardMouseVirtualController.cs
+// 2766-2843, HMaestroVirtualController.cs 553, KeyboardMouseVirtualController.cs
 // 296). On Windows a USB/IP controller is HIDMaestro's own emulated USB device,
 // served by its USB/IP server and imported by usbip-win2's host controller,
 // which plugs it into Windows (UsbipBackend.CreateDevice). On the box the
@@ -229,7 +229,7 @@ namespace HIDMaestro
         /// <summary>The profile the box puts on its cable for the one PadForge
         /// asks for: the USB model when the two share their main descriptor,
         /// so the frames PadForge builds from its own profile
-        /// (HMaestroVirtualController.cs 330-425) fit the controller's.
+        /// (HMaestroVirtualController.cs 340-435) fit the controller's.
         /// Among HIDMaestro's profiles that holds for the four Xbox pairs
         /// alone. An Xbox pad's Bluetooth model would go out as the HID device
         /// the pad is over Bluetooth (PresentsBluetoothHid,
@@ -455,7 +455,7 @@ namespace HIDMaestro
         /// <summary>HMContext.Dispose (HMContext.cs 1393-1426): the live
         /// controllers go, then their ports. PadForge disposes its context
         /// only once the creates running in it have ended
-        /// (InputManager.Step5.VirtualDevices.cs 4359-4366), so no create is
+        /// (InputManager.Step5.VirtualDevices.cs 4371-4378), so no create is
         /// in flight here.</summary>
         public void Dispose()
         {
@@ -603,7 +603,8 @@ namespace HIDMaestro
 
         /// <summary>The port, which is also the device's transport index:
         /// its bus id is 1-(index+1) (UsbipEmulatedDevice.BusIdFor), and the
-        /// gadget bridge imports 1-1 (import_device in usbip-gadget.c).</summary>
+        /// gadget bridge imports the one it is given after the socket's path
+        /// (BoxGadget.StartLocked).</summary>
         public int Index { get; }
 
         /// <summary>The identity key the device is made under

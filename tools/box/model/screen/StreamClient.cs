@@ -86,7 +86,6 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenZoom _zoom;
     bool _owed; // the drawing did not get through
     long _goneAt;
-    bool _uses; // the box uses a display
     ScreenWish _wished; // what the display was asked for last
     bool _changes; // the box turns it off and on again itself
     long _changedAt;
@@ -128,10 +127,13 @@ sealed class StreamClient : IScreenOrders, IDisposable
     void Wake() => _wake.Set();
 
     /// <summary>Asks a linked PC for its screen, as a press on the first page
-    /// does.</summary>
+    /// does. Nothing happens while the settings say that the box uses no
+    /// display.</summary>
     internal void Watch(string fingerprint)
     {
-        _asked.Enqueue(() => Begin(fingerprint));
+        // The page that asks may not have heard yet that the display was turned
+        // off.
+        _asked.Enqueue(() => { if (_settings.On) Begin(fingerprint); });
         Wake();
     }
 
@@ -226,13 +228,10 @@ sealed class StreamClient : IScreenOrders, IDisposable
     int Turn()
     {
         while (_asked.TryDequeue(out var order)) order();
-        // A PC can be asked for its screen while the settings say no, so the
-        // change counts here and not the setting.
-        if (_uses && !_settings.On) Shut();
-        _uses = _settings.On;
+        if (!_settings.On) Shut();
         if (_screen == null)
         {
-            if (!_uses) return Timeout.Infinite;
+            if (!_settings.On) return Timeout.Infinite;
             Open();
         }
         long now = MenuClock.NowMs;
@@ -250,7 +249,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (calls && !_called) _light.Light(now);
         _called = calls;
         // What was asked for ends when nobody is there to see it.
-        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds, Plays || Pairs, now)) End();
+        if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds || Asks, Plays || Pairs, now)) End();
         _holds = _owner.Decide(Place());
         if (_holds) _pads.Hold();
         else _pads.LetGo();
@@ -309,7 +308,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         screen.Start();
     }
 
-    /// <summary>The box uses no display from now on.</summary>
+    /// <summary>The box uses no display from now on. Nothing is left to do once
+    /// it has none.</summary>
     void Shut()
     {
         if (_screen is not { } screen) return;
@@ -504,6 +504,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// back by itself.</summary>
     bool Plays => _play != null && _hasShown && _state != LinkWatchState.Ended;
 
+    /// <summary>A PC was asked for its picture, and that is not over. Whoever
+    /// asked waits for it, also without a controller: the card on the PC alone
+    /// stands for a minute.</summary>
+    bool Asks => _play != null && _state != LinkWatchState.Ended;
+
     /// <summary>Somebody who pressed something on a page this long ago may be
     /// reading it. A press on the PCs' page is no sign of that: it may be meant
     /// for a game on one that is just starting.</summary>
@@ -621,7 +626,13 @@ sealed class StreamClient : IScreenOrders, IDisposable
     void Hear(long now)
     {
         if (_play is not { } play) return;
-        while (play.TryHear(out string json)) Hear(play, json, now);
+        while (play.TryHear(out string json))
+        {
+            // An object inside the message is opened when it is first read, and
+            // one with a name twice throws then. Such a message costs itself.
+            try { Hear(play, json, now); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+        }
         if (!_hasShown && _began == play) _hasShown = true;
         var state = play.Watch.State;
         if (state == _state) return;

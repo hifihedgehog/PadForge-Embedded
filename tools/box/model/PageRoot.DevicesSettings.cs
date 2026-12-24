@@ -14,7 +14,7 @@ namespace BoxModel
         {
             _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
             // The Mouse DPI box's LostFocus (DevicesPage.xaml 2645-2648),
-            // MouseDpi_LostFocus (DevicesPage.xaml.cs 784-792, lines.json
+            // MouseDpi_LostFocus (DevicesPage.xaml.cs 785-793, lines.json
             // DevicesPage.SettingsCard.cs). WPF's binding writes the row's
             // MouseDpi when the box loses focus, and the handler saves the
             // row. The page sets MouseDpi first and then calls, so the
@@ -22,7 +22,7 @@ namespace BoxModel
             // stands. No arg.
             Add(gw, typeof(DevicesViewModel), "MouseDpi_LostFocus", (o, _, _) => _devicesPage.MouseDpiLostFocus());
             // The idle disconnect box's LostFocus (DevicesPage.xaml 2673-2675),
-            // IdleDisconnect_LostFocus (DevicesPage.xaml.cs 794-811): the page
+            // IdleDisconnect_LostFocus (DevicesPage.xaml.cs 794-811 at bb59658c8): the page
             // sets IdleDisconnectMinutes first, and the handler saves the row.
             // The Quick Charge switch's Click (2690-2693), QuickCharge_Click
             // (746-756): the page sets QuickChargeEnabled first, and the

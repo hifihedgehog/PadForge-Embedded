@@ -10,7 +10,7 @@
 // before. What it checks:
 // - The controller's device facts carry ledStripsCard, false, as the box's
 //   SyncLedStripsCard leaves its card with no strips to show
-//   (PadPage.xaml.cs 5470-5484), its LedStrips holds no rows, and its
+//   (PadPage.xaml.cs 5669-5683), its LedStrips holds no rows, and its
 //   device config offers ResetLedStripCountsCommand, read on a fresh
 //   connection as well. A controller with no device has no Lights & Sound
 //   section to open.

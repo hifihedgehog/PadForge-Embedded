@@ -29,13 +29,12 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key): every key the section's markup names, in the order it first
-    // names it, and Common_Reset.
+    // names it.
     var SW = BoxWords({
         Pad_Section_Motion: "Motion & Touch", // 5293
         Pad_Gyro_Header: "Gyro", // 3214
         Pad_Gyro_Subtitle: "Tune how this pad\u2019s motion sensor drives mouse and stick output. Calibrate on a flat surface to zero at-rest drift, then dial in sensitivity, smoothing, and engage rules to taste.", // 3215
         Pad_Scope_Device: "This device", // 1981
-        Pad_ResetAll: "Reset All", // 2400
         Pad_ResetSection_Format: "Reset {0}", // 2087
         Pad_Gyro_Passthrough_Header: "Motion Passthrough", // 3342
         Pad_Gyro_ApplyToPassthrough_Tooltip: "Tuned runs the Gyro card\u2019s tuning (deadzone, sensitivity, smoothing, response curve, invert) on the motion the virtual controller reports to the game or emulator. Raw sends only the calibrated reading and lets the game apply its own sensitivity and smoothing. Calibration drift correction applies either way.", // 3343
@@ -406,8 +405,7 @@
         Pad_Pointer_Compensation: "Vertical Offset", // 4305
         Pad_ResetSensorBarComp: "Reset Vertical Offset", // 4880
         Pad_Pointer_Smoothing: "Smoothing", // 4306
-        Pad_ResetIrSmoothing: "Reset Smoothing", // 4881
-        Common_Reset: "Reset" // 4446
+        Pad_ResetIrSmoothing: "Reset Smoothing" // 4881
     });
 
     // Characters the markup writes as they stand: the multiplication sign
@@ -575,7 +573,7 @@
         if (o.large != null) input.setAttribute("data-large-change", String(o.large));
         if (o.label) input.setAttribute("aria-label", o.label);
         if (o.tip) input.title = o.tip;
-        var lastSent = null, holding = false;
+        var lastSent = null, holding = false, out = [];
         function shown(v) {
             if (holding || typeof v !== "number") return;
             input.value = String(v * 100);
@@ -587,6 +585,7 @@
             var v = n / 100;
             if (v === lastSent) return;
             lastSent = v;
+            out.push(v);
             src.set(obj, prop, v);
         }
         input.addEventListener("pointerdown", function (e) { if (e.button === 0) holding = true; });
@@ -595,15 +594,15 @@
         input.addEventListener("change", function () {
             holding = false;
             send();
-            src.settle(obj, prop, shown);
+            src.settle(obj, prop, shown, out);
         });
         input.addEventListener("lostpointercapture", function () {
             if (!holding) return;
             holding = false;
-            src.settle(obj, prop, shown);
+            src.settle(obj, prop, shown, out);
         });
         shown(obj[prop]);
-        src.watch(obj, prop, shown);
+        src.watch(obj, prop, function (v) { if (!K.older(out, v)) shown(v); });
         return input;
     }
 
@@ -1279,13 +1278,12 @@
     RECORD_GLYPHS[String.fromCharCode(0xE7C8)] = { symbol: "Record24", size: 10.5 };
     RECORD_GLYPHS[String.fromCharCode(0xE71A)] = { symbol: "RecordStop24", size: 14.7 };
 
-    // InputWordsConverter (Converter/InputWordsConverter.cs 16-23): the
-    // saved input in words, or Unassigned with none saved. The words come
-    // from MappingDisplayResolver.ResolveDescriptorText, which the page
-    // does not carry, so a saved input shows as its descriptor, the
-    // converter's own fallback.
-    function inputWords(descriptor) {
-        return typeof descriptor === "string" && descriptor !== "" ? descriptor : SW.Common_Unassigned;
+    // What the picker's box reads while its list has no item for the saved
+    // input (InputWordsConverter, Converter/InputWordsConverter.cs 16-23): the
+    // input in words, which the box makes with PadForge's own resolver
+    // (model/InputWords.cs), or Unassigned with none saved.
+    function inputWords(words) {
+        return typeof words === "string" && words !== "" ? words : SW.Common_Unassigned;
     }
 
     // Aim Engage Button (9151-9192): the slot's inputs by DisplayName, each
@@ -1296,7 +1294,8 @@
     // the reset, and the picked input's device under the row, 182 in. The
     // input picked is GyroAimEngageSelectedInput, which the box sends as a
     // mention of the list's entry. A pick writes the entry. The picker does
-    // not offer the inputs the page leaves out (padforge.pad.leftOutInput in
+    // not offer the inputs the page leaves out, nor those the slot's device
+    // filter hides (padforge.pad.leftOutInput and pickerFilter in
     // pages/pad.js).
     function engageButtonRows(src, pad) {
         var col = stack();
@@ -1317,8 +1316,10 @@
             select.textContent = "";
             var groups = Object.create(null);
             var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
+            var filter = global.padforge.pad.pickerFilter, now = filter.of(pad);
             list(pad.SlotAvailableInputs).forEach(function (c) {
                 if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
+                if (!filter.matches(c, now)) return;
                 var label = text(c.DeviceLabel);
                 var g = groups[label];
                 if (!g) {
@@ -1339,6 +1340,7 @@
             src.settle(pad, "GyroAimEngageSelectedInput", choose);
         });
         src.watch(pad, "SlotAvailableInputs", fill);
+        src.offs.push(global.padforge.pad.pickerFilter.follow(pad, fill));
         src.watch(pad, "GyroAimEngageSelectedInput", choose);
 
         var grid = h("div", "picker-grid");
@@ -1381,12 +1383,12 @@
         function drawWords() {
             var c = pad.GyroAimEngageSelectedInput, picked = !!c && typeof c === "object";
             show(words, !picked);
-            words.textContent = picked ? "" : inputWords(pad.GyroAimEngageButton);
+            words.textContent = picked ? "" : inputWords(pad.GyroAimEngageButtonWords);
             show(device, picked);
             device.textContent = picked ? text(c.DeviceLabel) : "";
         }
         drawWords();
-        src.watch(pad, ["GyroAimEngageSelectedInput", "GyroAimEngageButton"], drawWords);
+        src.watch(pad, ["GyroAimEngageSelectedInput", "GyroAimEngageButtonWords"], drawWords);
         return col;
     }
 

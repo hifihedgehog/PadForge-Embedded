@@ -32,6 +32,9 @@ public sealed class CoreHost
     double _applyMs, _applyMaxMs;
     // The page whose message was applied last (Apply).
     CoreSession _lastActor;
+    // The pass that sends the pages what changed, which runs while a page is
+    // shown (PagesChanged).
+    System.Windows.Threading.DispatcherTimer _flush;
 
     Thread _thread;
     volatile bool _stop;
@@ -149,23 +152,24 @@ public sealed class CoreHost
             // MainWindow's rule.
             _core.Create();
             _core.Initialize();
+            PageRoot.SweepKept(PageRoot.KeptFolder, _core.ViewModel.Settings.SettingsFilePath, _log);
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
             WordRemoteLinkStopped();
             Strings.CultureChanged += WordRemoteLinkStopped;
-            // The Touch Controller's windows (MainWindow.xaml.cs 767).
+            // The Touch Controller's windows (MainWindow.xaml.cs 769).
             DisplayHost.Fingers.Join(_core.Input, _core.ViewModel);
             _root = new PageRoot(_core);
             _root.StartRemotePlay(DisplayHost, Display);
             // The unlock Start could not show without a page
             // (RemoteLinkPassword.cs), once pages are served.
             _core.Post(() => _core.Input.AskForRemoteLinkPassword());
-            var flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
-            flush.Tick += (_, _) => FlushAll();
-            flush.Start();
+            _root.ShowPages(false);
+            _flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
+            _flush.Tick += (_, _) => FlushAll();
             // MainWindow's always-on 5 s status lane, of which the box has
-            // the message line's decay (MainWindow.xaml.cs 3384-3389 and
-            // 3399-3404). The lane's other duties read Windows drivers.
+            // the message line's decay (MainWindow.xaml.cs 3392-3397 and
+            // 3407-3412). The lane's other duties read Windows drivers.
             var status = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             status.Tick += (_, _) => _core.SweepStatusMessage();
             status.Start();
@@ -201,8 +205,19 @@ public sealed class CoreHost
         }
         _sessions.Add(s);
         PageIsOpen = true;
+        // Before the graph, which then has everything as it is now.
+        PagesChanged();
         var gw = new GraphWriter(_ids);
         _root.Configure(gw);
+        // The page is behind another tab, minimized or on a phone that is off,
+        // or shows again (shell.js, tellHidden). It is sent nothing meanwhile,
+        // and the flush after this call then sends all it missed (Receive).
+        // arg: true while it is hidden.
+        gw.Calls[typeof(PageRoot)]["PageHidden"] = (_, a, _) =>
+        {
+            s.Hidden = a.ValueKind == JsonValueKind.True;
+            PagesChanged();
+        };
         s.Connection = new Connection(_ids, gw, text => Send(s, text), m => _log($"model: page {s.Number}: {m}"), Post);
         s.Connection.Refuses = _root.Refuses;
         var clock = Stopwatch.StartNew();
@@ -210,6 +225,18 @@ public sealed class CoreHost
         _log(string.Format(CultureInfo.InvariantCulture, "model: page {0} opened. Its graph took {1:F0} ms, {2:N0} characters",
             s.Number, clock.Elapsed.TotalMilliseconds, s.Chars));
         DropFallenBehind();
+    }
+
+    /// <summary>A page came, went, hid or shows again. Only while one is
+    /// shown do the pass that sends the changes and what draws for a page run
+    /// (PageRoot.ShowPages). A hidden page is still open: what it has begun
+    /// goes on, and its windows wait for it (PageRoot.LastPageClosed).</summary>
+    void PagesChanged()
+    {
+        bool shown = _sessions.Exists(s => !s.Hidden);
+        if (_root == null || shown == _root.PagesShown) return;
+        _root.ShowPages(shown);
+        _flush.IsEnabled = shown;
     }
 
     void Send(CoreSession s, string text)
@@ -222,18 +249,19 @@ public sealed class CoreHost
 
     void FlushAll()
     {
-        foreach (var s in _sessions) s.Connection?.Flush();
+        foreach (var s in _sessions)
+            if (!s.Hidden) s.Connection?.Flush();
         DropFallenBehind();
     }
 
     /// <summary>A message from a page: applied on its connection, which
-    /// answers on it, then every other connection flushed, so the other
-    /// pages see the change before the next pass.
+    /// answers on it, then every other shown page's connection flushed, so
+    /// the other pages see the change before the next pass.
     ///
     /// The box first shows the page that acts. PadForge has one window, so
     /// a click lands on the page it shows, and its handlers read that page:
     /// the recording handlers start from MainViewModel.SelectedPad
-    /// (MainWindow.xaml.cs 1757, 2169 and 2266), which the shown page's tag
+    /// (MainWindow.xaml.cs 1757, 2169 and 2266 at bb59658c8), which the shown page's tag
     /// gives (MainViewModel.cs 444-466). A box has one page per browser tab
     /// and shows the one that last sent its tag (NavigateToTag). Each page
     /// sends its tag as it connects, opens a page or comes to the front
@@ -246,9 +274,10 @@ public sealed class CoreHost
     /// controller's page through a posted call (6276-6280), and the page
     /// follows it (shell.js expectMove and followTag).
     ///
-    /// Some pages say every few seconds that they still show a window or an
-    /// extra. Nobody has pressed anything then, so the box stays where it
-    /// is.</summary>
+    /// Some messages come from a page that nobody has touched: that it still
+    /// shows a window or an extra, that it is hidden or shows again, that it
+    /// wants a member again, and that its list has another width. The box
+    /// then stays where it is.</summary>
     internal void Apply(CoreSession s, string json)
     {
         if (s.Detached || s.Connection == null) return;
@@ -276,7 +305,7 @@ public sealed class CoreHost
         var others = default(Counts);
         var othersTop = new Dictionary<string, (int Count, long Bytes)>();
         foreach (var other in _sessions)
-            if (!ReferenceEquals(other, s))
+            if (!ReferenceEquals(other, s) && !other.Hidden)
             {
                 var before = Snap(other);
                 if (other.Connection != null) other.Connection.SentByMember = othersTop;
@@ -349,22 +378,30 @@ public sealed class CoreHost
         => new string(name.Take(80).Select(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_' || ch == '.' ? ch : '?').ToArray());
 
     /// <summary>The tag a page's NavigateToTag call names (PageRoot.cs), or
-    /// null for any other message.</summary>
+    /// null for any other message, and whether the page sends the message by
+    /// itself, with nobody at it. Such a message is answered on the page's own
+    /// connection or acts on the object it names, so it needs no page
+    /// shown.</summary>
     internal static (string Tag, bool Beats) Reads(string json)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
-            if (r.ValueKind != JsonValueKind.Object
-                || !r.TryGetProperty("op", out var op) || op.ValueKind != JsonValueKind.String || op.GetString() != "invoke"
-                || !r.TryGetProperty("command", out var c) || c.ValueKind != JsonValueKind.String) return default;
+            if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("op", out var op) || op.ValueKind != JsonValueKind.String) return default;
+            // A page reads a member again when another change tells it to, in
+            // every browser that shows it.
+            if (op.GetString() == "reread") return (null, true);
+            if (op.GetString() != "invoke" || !r.TryGetProperty("command", out var c) || c.ValueKind != JsonValueKind.String) return default;
             return c.GetString() switch
             {
                 "NavigateToTag" => (r.TryGetProperty("arg", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null, false),
                 // Arrange and the gun's calibration once a second, the Crosshairs
-                // and Screen Overlays pages every five.
-                "Shown" or "OverlayPageOpen" => (null, true),
+                // and Screen Overlays pages every five, and any page as it is
+                // hidden or shows again.
+                "Shown" or "OverlayPageOpen" or "PageHidden" => (null, true),
+                // The Mappings list measures itself.
+                "ListHeadCells_SizeChanged" => (null, true),
                 _ => default,
             };
         }
@@ -383,9 +420,10 @@ public sealed class CoreHost
                 + "were not sent. {4} sweeps forgot {5} objects in {6:F1} ms. {7}",
                 s.Number, s.Messages, s.Chars, c.SkippedUnchanged, c.Sweeps, c.Forgotten, c.SweepMs, Stats()));
         s.Connection?.Dispose();
-        // A Release Test with no page left to show it stops, and nobody looks
-        // at the paired PCs any more (PageRoot.ReleaseTest.cs).
+        // What only a page can show and end ends, and nobody looks at the
+        // paired PCs any more (PageRoot.ReleaseTest.cs).
         if (_sessions.Count == 0) _root?.LastPageClosed();
+        PagesChanged();
     }
 
     void DropFallenBehind()
@@ -420,6 +458,8 @@ public sealed class CoreSession : IDisposable
     // The model thread's own.
     internal Connection Connection;
     internal bool Detached;
+    // The page is open and nobody can see it (PageHidden).
+    internal bool Hidden;
     internal long Messages, Chars;
     // The tag of the page this page shows, as it last sent it with
     // NavigateToTag or kept from the box's own move (CoreHost.Apply).

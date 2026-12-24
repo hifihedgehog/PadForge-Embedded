@@ -36,8 +36,7 @@ public sealed partial class PageRoot
         // posts Force Dimension's SDK for Linux as it is downloaded, or the
         // library out of it. PadForge loads the copy on its next sweep and
         // says on the card what came of it, for a file that is no library
-        // too. arg: { "token" }, the file the page posted, null where the
-        // box could not take it.
+        // too. arg: { "token" }, the file the page posted.
         Add(gw, typeof(SettingsViewModel), "PickFalconLibrary_Click", async (o, a, _) =>
         {
             var settings = (SettingsViewModel)o;
@@ -59,7 +58,7 @@ public sealed partial class PageRoot
             }
         });
         // Calibrate Reach (DevicesPage.xaml 2817-2820): FalconCalibrate_Click
-        // (DevicesPage.xaml.cs 1057-1058, lines.json DevicesPage.Falcon.cs),
+        // (DevicesPage.xaml.cs 1057-1058 at bb59658c8, lines.json DevicesPage.Falcon.cs),
         // which starts the sweep of the selected row's Falcon
         // (MainWindow.Falcon.cs 58-81). It shows while the page shows the
         // device tools (2751) and the row is an open Falcon (2820), and a

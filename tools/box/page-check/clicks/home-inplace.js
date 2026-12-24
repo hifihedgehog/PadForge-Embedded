@@ -8,7 +8,7 @@
 //
 // Under Detailed and Compact the real mouse holds a card's stage (1055
 // detailed, 1230 compact) while the box turns that card's own controller
-// off or on (SlotEnabledToggled, MainWindow.xaml.cs 2480-2484). Home must
+// off or on (SlotEnabledToggled, MainWindow.xaml.cs 2480-2484 at bb59658c8). Home must
 // draw the change on the card it holds, the card, its stage and its
 // picture must be the nodes they were, and the release must open that
 // controller's page (OpenSlot_Click, HomePage.xaml.cs 280-651). Under Auto

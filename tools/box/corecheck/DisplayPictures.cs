@@ -16,10 +16,6 @@ static class DisplayPictures
         Console.WriteLine((holds ? "ok   " : "FAIL ") + what + (holds ? "" : ": " + but));
     }
 
-    /// <summary>What a page lies on: the drawing takes no part in it, so nothing
-    /// is said about pieces over it.</summary>
-    static bool IsGround(int at) => at == 0;
-
     internal static int Check(List<(string Name, ScreenPage Page)> pages)
     {
         s_failed = 0;

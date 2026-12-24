@@ -227,6 +227,7 @@
         await B.waitFor(function () { return strip.getAttribute("aria-checked") === "true"; }, 5000, "the Lights & Sound button pressed");
         B.step("the group");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Sound Output card");
+        await B.ownOffer();
         var tiles = Array.prototype.slice.call(lights().querySelectorAll(".bare-group-box[data-name]"));
         var names = tiles.map(function (t) { return t.getAttribute("data-name"); });
         if (names.indexOf("TabAudio") !== names.indexOf("TabLighting") + 1 || names.indexOf("TabLighting") < 0)

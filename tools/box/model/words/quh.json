@@ -336,5 +336,11 @@
   "Workshop_LegacyBody": "Steam kay configuracionpaq mana uraykachina archivota listapi churanchu.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge nisqaqa sapa teclata huk teclado virtualpi qillqan, computadorataq chay tecladota kaypi akllasqayki modelota hina rikun. Predeterminado nisqaqa huk sapsi teclado. Asignaci\u00f3n tablaqa modelopa mana kachayta atisqan teclakunata pakan.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge nisqaqa punterota huk mouse virtualwan kuyuchin, computadorataq chay mouseta kaypi akllasqayki modelota hina rikun. Predeterminado nisqaqa huk sapsi mouse. Asignaci\u00f3n tablaqa modelopa mana kapusqan botonkunata, ruedakunatapas pakan.",
-  "About_Tagline": "x360ce-pa musuq fork-nin, SDL3-wan .NET 10-wan wakmanta ruwasqa"
+  "About_Tagline": "x360ce-pa musuq fork-nin, SDL3-wan .NET 10-wan wakmanta ruwasqa",
+  "Update_NoBuildForThisPc": "Aswan musuq versi\u00f3nqa manaraq kay dispositivopa procesadorninpaq buildniyuqchu.",
+  "RemoteLink_StatusWrongMachine": "Remote Link identidadqa wak dispositivoman wichq'asqa. \u00d1awpaq dispositivopi port\u00e1til modoman t'ikray apanaykipaq.",
+  "Dashboard_HeadTrackingDesc": "OpenTrack-pa UDP salidanmanta umap posici\u00f3nninta \u00f1awinchan, Head tracker dispositivopi suqta eje hina rikuchin: yaw, pitch, roll, kimsa traslacionkunapas. Umap yaw nisqanta palancap ejenman asignay muyuriqta qhawanaykipaq, iskaynin mama ruk'anaykikuna bot\u00f3nkunapi kachkaptin.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Umap qatipayninta UDP-wan chaskiy.",
+  "Extras_PageLine_HeadTracking": "Huk head trackerwan muyuriqta qhaway, iskaynin mama rukanaykikuna botonkunapi qhipakuchkaqtin.",
+  "Extras_Tile_HeadTracking": "Huk head trackerwan muyuriqta qhaway."
 }

@@ -15,7 +15,7 @@
 // A step reaches its picture through a holder beside it, the way its source
 // pickers are held (SourcePickers.cs): the graph writes every public
 // property of a step, MainWindow saves the settings on every change a step
-// raises (WireMacroDirty, MainWindow.xaml.cs 8026-8037), so the holder
+// raises (WireMacroDirty, MainWindow.xaml.cs 8026-8037 at bb59658c8), so the holder
 // raises its own changes. The holder makes a picture only while the step is
 // a Set Key Colors or Clear Key Colors step, the two whose fields draw one
 // (StepFieldsSetKeyColors and StepFieldsClearKeyColors).
@@ -309,7 +309,7 @@ namespace PadForge.ViewModels
     /// <summary>The holder of the Key Colors card's picture (PadPage.xaml
     /// 12517-12518), kept beside the pad (PadViewModel.KeyColorsLights). The
     /// picture's source is the card, which lives as long as the pad
-    /// (PadViewModel.cs 2815), so the holder makes the picture once. The
+    /// (PadViewModel.cs 2815 at bb59658c8), so the holder makes the picture once. The
     /// card shows only while SyncKeyColorsCard finds a map for the device
     /// (PadPage.xaml.cs 5448-5462), and its picture draws no light
     /// otherwise, since the card's map is then empty (Detach, 338).</summary>

@@ -17,14 +17,14 @@ public sealed partial class PageRoot
     partial void ConfigureAudioFolds(GraphWriter gw)
     {
         // The Sound Macros line's rows. SoundMacros builds a new list on
-        // every read (PadViewModel.cs 7235-7236), of the pad's own macros,
+        // every read (PadViewModel.cs 7247-7248), of the pad's own macros,
         // which Macros holds with their ids, so its items go out as those
         // macros and a row can name its macro back.
         gw.KeptItems.Add((typeof(PadViewModel), nameof(PadViewModel.SoundMacros)));
         // Import from File with a file the page posted first, marked for an
         // open dialog (PageServer.cs, OpenHeader), since the dialog offers
         // All Files beside AutoEq's text files (FileDialog_AutoEqFilter,
-        // Strings.resx 3639). The command reads the file before it returns
+        // Strings.resx 3695). The command reads the file before it returns
         // (PadViewModel.AudioDsp.cs 201), so the box deletes it then. The
         // import's status line names the file as the page named it, the
         // name the box keeps it under (Transfers.cs, Receive). arg:
@@ -41,7 +41,7 @@ public sealed partial class PageRoot
         });
         // A sound macro's row in the Sound Macros line (13385-13395):
         // SoundMacroRow_Click (PadPage.xaml.cs 2675-2679) runs the pad's
-        // OpenSoundMacro with the row's macro (PadViewModel.cs 7383-7388),
+        // OpenSoundMacro with the row's macro (PadViewModel.cs 7383-7388 at bb59658c8),
         // which picks it and opens Macros & Menus. arg: the macro, as
         // {"$ref": id}. A row holds one of the pad's own macros, so a
         // reference to no macro of the pad's does nothing.

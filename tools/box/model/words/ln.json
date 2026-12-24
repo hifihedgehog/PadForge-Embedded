@@ -375,5 +375,14 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ekomaka touche moko na moko na clavier virtuel, oyo ordinateur emonaka lokola mod\u00e8le oyo oponi awa. Par d\u00e9faut ezali clavier ya pamba. Tableau ya assignation elimwisaka ba touche oyo mod\u00e8le ekoki kotinda te.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge etambwisaka pointeur na souris virtuelle, oyo ordinateur emonaka lokola mod\u00e8le oyo oponi awa. Par d\u00e9faut ezali souris ya pamba. Tableau ya assignation elimwisaka ba bouton mpe ba molette oyo mod\u00e8le ezali na yango te.",
   "About_Description": "PadForge esalaka ete entr\u00e9e nyonso emonana lokola manette nyonso. Ba gamepad, ba joystick, ba volant, ba clavier, ba souris, ba \u00e9cran tactile, ba appareil MIDI mpe ba telefone etambwisaka ba manette virtuelle oyo masano emonaka lokola mat\u00e9riel ya solo: ba manette Xbox, PlayStation, Nintendo mpe Steam, ba manette SInput, sortie MIDI, clavier mpe souris, to appareil personnalis\u00e9 lokola joystick ya mpepo to volant. HIDMaestro esalaka ba gamepad virtuel, SDL3 etangaka ba manette, mpe Linux etangaka ba clavier mpe ba souris mpe ememaka MIDI oyo ekoti mpe oyo ebimi.",
-  "About_Tagline": "Fork ya sika ya x360ce, etongami lisusu na SDL3 mpe .NET 10"
+  "About_Tagline": "Fork ya sika ya x360ce, etongami lisusu na SDL3 mpe .NET 10",
+  "Update_NoBuildForThisPc": "Version ya sika koleka ezali naino na build te mpo na processeur ya appareil oyo.",
+  "RemoteLink_StatusWrongMachine": "Identit\u00e9 ya Lien ya mosika ekangami na appareil mosusu. Bongola na mode portable na appareil ya liboso mpo na kotambwisa yango.",
+  "Dashboard_HeadTrackingFooter": "Esalaka na OpenTrack mpe na tracker nyonso oyo etindaka sortie na yango ya UDP.",
+  "Dashboard_HeadTrackingDesc": "Etangaka pose ya mot\u00f3 uta na sortie UDP ya OpenTrack, mpe emonisaka yango lokola ba axe motoba na appareil Suivi ya mot\u00f3: lacet, tangage, roulis, mpe ba translation misato. Tia lacet ya mot\u00f3 na axe ya stick mpo na kotala zingazinga tango misapi minene mibale etikali na ba bouton.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Zwa suivi ya mot\u00f3 na UDP.",
+  "Extras_PageLine_HeadTracking": "Tala zingazinga na head tracker wana manzaka mibale ezali kaka na ba bouton.",
+  "Extras_Tile_HeadTracking": "Tala zingazinga na tracker ya mot\u00f3.",
+  "Dashboard_GameTelemetryDescription": "Etiaka t\u00e9l\u00e9m\u00e9trie oyo masano ya motuka etindaka na molongo T\u00e9l\u00e9m\u00e9trie ya masano ya lokasa Ba appareil. Salela mbangu, ba p\u00e9dale mpe ba vitesse na yango na ba assignation lokola input nyonso, bandisa ba macro na yango, to meka yango na Expression personnalis\u00e9e. Ntango ezali koyoka, ba LED ya shift RPM ya volant etangaka lisano awa mpe.",
+  "Mapping_AxisRelative_Tooltip": "Mpo na trackball to spinner oyo eyebisaka ndenge ebaluki mosika. Soki epeli, axe esimbaka esika lokola Mobembo ya souris esalaka mpe ezwaka ba param\u00e8tre ya mobembo."
 }

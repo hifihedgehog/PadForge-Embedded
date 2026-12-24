@@ -18,7 +18,7 @@
 # smaller.
 #
 # To ship a build, copy it to INPUTS/sdl/libSDL3.so.0 with its .sha256 beside
-# it (payload.sh). sdl-words.py runs on either build.
+# it (payload.sh).
 #
 # usage: sdl-build.sh SDL_CHECKOUT OUT_DIR [COMMIT]
 set -eu

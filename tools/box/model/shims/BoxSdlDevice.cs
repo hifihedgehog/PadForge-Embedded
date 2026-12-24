@@ -10,6 +10,8 @@ using PadForge.Engine;
 // the node's own bus. The three places that open an SDL device make this one
 // (model/lines.json: InputManager.Step1.UpdateDevices.cs 413,
 // InputManager.BlissBox.cs 202 and InputManager.ControllerDatabase.cs 250).
+// A game's packets for a DualSense ask the bus as well, each of them
+// (DualSensePassthroughDispatcher.cs 1368), and get the same kept answer.
 namespace PadForge.Common.Input
 {
     internal sealed class BoxSdlDevice : SdlDeviceWrapper, ISdlInputDevice
@@ -21,6 +23,19 @@ namespace PadForge.Common.Input
         // link, 2 Bluetooth.
         private int _link;
 
+        /// <summary>Whether the open device is on Bluetooth, or null when its
+        /// node cannot be read.</summary>
+        internal bool? OnBluetooth
+        {
+            get
+            {
+                if (_link == 0 && BoundaryHidWrite.BusOf(DevicePath) is int bus)
+                    _link = bus == BoundaryHidWrite.BUS_BLUETOOTH ? 2 : 1;
+                int link = _link;
+                return link == 0 ? null : link == 2;
+            }
+        }
+
         /// <summary>For a DualShock 4 on a hidraw node, whether it is on
         /// Bluetooth while PadForge reads that microphone at all, the record's
         /// own two conditions. Null for every other device, which leaves the
@@ -30,10 +45,7 @@ namespace PadForge.Common.Input
             get
             {
                 if (VendorId != 0x054C || ProductId is not (0x05C4 or 0x09CC)) return null;
-                if (_link == 0 && BoundaryHidWrite.BusOf(DevicePath) is int bus)
-                    _link = bus == BoundaryHidWrite.BUS_BLUETOOTH ? 2 : 1;
-                int link = _link;
-                return link == 0 ? null : link == 2 && AudioPassthroughService.EnableDs4BtMic;
+                return OnBluetooth is bool blue ? blue && AudioPassthroughService.EnableDs4BtMic : null;
             }
         }
     }

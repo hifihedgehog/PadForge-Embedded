@@ -17,7 +17,7 @@
 // InputManager.Step5.VirtualDevices.cs 544-550), the rows a device can send
 // (KbmSlotConfig.DeviceCanSend, 272-299), whether any half is on a device
 // (UsesDevices, 262), and the two chip lists under the pickers
-// (PadViewModel.cs 1183-1220).
+// (PadViewModel.cs 1183-1220 at bb59658c8).
 //
 // The two are models of HIDMaestro's catalog. Each is one HID interface with
 // no report ID and no vendor collection, so a computer's own keyboard and
@@ -52,7 +52,7 @@ internal static class KbmDefaults
     internal static string Mouse(string pick) => string.IsNullOrEmpty(pick) ? MouseId : pick;
 
     // PadForge reads its own index of a slot's rows again after as long
-    // (BaseRowCacheRebuildMs, InputManager.Step3.MappingSetEval.cs 3234).
+    // (BaseRowCacheRebuildMs, InputManager.Step3.MappingSetEval.cs 3301).
     private const long LookAgainMs = 250;
 
     private static readonly MappingSet[] s_set = new MappingSet[InputManager.MaxPads];
@@ -86,7 +86,7 @@ internal static class KbmDefaults
         var rows = set?.Rows;
         if (rows == null) return false;
         // A row can be added while the list is read. None is taken out of a
-        // list in use (InputManager.Step3.MappingSetEval.cs 3236-3240).
+        // list in use (InputManager.Step3.MappingSetEval.cs 3303-3307).
         for (int i = 0; i < rows.Count; i++)
         {
             var row = rows[i];

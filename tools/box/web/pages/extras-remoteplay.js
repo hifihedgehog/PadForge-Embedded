@@ -85,14 +85,27 @@
         rows.setAttribute("role", "list");
         card.appendChild(rows);
         var made = {};
+        // What a row watches goes with it.
+        function ownRow(pc) {
+            var own = Object.create(m);
+            own.src = new m.kit.Source();
+            var row = pcRow(own, o, pc);
+            row.drop = function () { own.src.close(); };
+            return row;
+        }
+        m.src.offs.push(function () { Object.keys(made).forEach(function (id) { made[id].drop(); }); });
         follow(m, o, "Pcs", function () {
             var pcs = list(o.Pcs), here = {};
             pcs.forEach(function (pc, i) {
-                var row = here[pc.$id] = made[pc.$id] || pcRow(m, o, pc);
+                var row = here[pc.$id] = made[pc.$id] || ownRow(pc);
                 row.classList.toggle("ex-rule", i > 0);
                 if (rows.children[i] !== row) rows.insertBefore(row, rows.children[i] || null);
             });
-            Object.keys(made).forEach(function (id) { if (!here[id]) made[id].remove(); });
+            Object.keys(made).forEach(function (id) {
+                if (here[id]) return;
+                made[id].remove();
+                made[id].drop();
+            });
             made = here;
             card.hidden = pcs.length === 0;
         });

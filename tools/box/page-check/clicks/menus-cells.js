@@ -2,7 +2,7 @@
 // and the Record beside each input of its Opens block (16584, 16670,
 // 16691, 16716, 16757, 16793, 16819 and 16845) on a box. The run makes
 // slot 1 as Add a Controller's Xbox tile does when the box lists no slot
-// (MainWindow.xaml.cs 6264-6281), adds a menu with New Menu, drives each
+// (MainWindow.xaml.cs 6264-6281 at bb59658c8), adds a menu with New Menu, drives each
 // control, and reads each write back on a fresh connection. Where the
 // slot has a device online, a Record is pressed twice: the first press
 // starts the recording and the second stops it. No input is pressed

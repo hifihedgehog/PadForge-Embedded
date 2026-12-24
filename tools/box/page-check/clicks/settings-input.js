@@ -48,7 +48,7 @@
         NoneFormat: "No settings match \u201C{0}\u201D."                   // 1095
     };
     // The group buttons in their order (SettingsPage.xaml 287-311), Drivers
-    // left out (pages/settings.js 18-26), each with its unit's line.
+    // left out (the head of pages/settings.js), each with its unit's line.
     var GROUPS = [
         { key: "General", line: 287 }, { key: "Input", line: 292 },
         { key: "Hardware", line: 297 }, { key: "Data", line: 307 }

@@ -1,16 +1,5 @@
 [
   {
-    "name": "ControllerModel2DView.StickTouchOpacity.cs",
-    "source": "PadForge.App/Views/ControllerModel2DView.xaml.cs",
-    "first": 863,
-    "last": 866,
-    "check": {
-      "866": "internal const double StickTouchOpacity = 0.4;"
-    },
-    "prefix": "namespace PadForge.Views\n{\n    public partial class ControllerModel2DView\n    {",
-    "suffix": "    }\n}"
-  },
-  {
     "name": "ControllerModel2DView.Overlays.cs",
     "source": "PadForge.App/Views/ControllerModel2DView.xaml.cs",
     "parts": [
@@ -51,7 +40,9 @@
       "613": "};"
     },
     "prefix": "using PadForge.Models2D;\n\nnamespace PadForge.Views\n{\n    public partial class ControllerModel2DView\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "9e6ce31fb26c0414",
+    "left": "b80f3e943906292e"
   },
   {
     "name": "ControllerModelBase.HasExtraControls.cs",
@@ -64,7 +55,8 @@
       "624": "};"
     },
     "prefix": "namespace PadForge.Models3D\n{\n    public abstract class ControllerModelBase\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "bfc67eb7e57ddf9b"
   },
   {
     "name": "OnScreenKeyboardWindow.Glyphs.cs",
@@ -90,7 +82,8 @@
       "718": "}"
     },
     "prefix": "using System.Windows.Media;\nusing PadForge.Common.Input.OnScreenKeyboard;\nusing PadForge.Resources.Strings;\n\nnamespace PadForge.Views\n{\n    public partial class OnScreenKeyboardWindow\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "bad9cd5c0dc3ab84"
   },
   {
     "name": "OnScreenKeyboardWindow.ScalePercent.cs",
@@ -101,7 +94,8 @@
       "185": "internal const int MinScalePercent = 10, MaxScalePercent = 400;"
     },
     "prefix": "namespace PadForge.Views\n{\n    public partial class OnScreenKeyboardWindow\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "907b05f48cb17c66"
   },
   {
     "name": "LiveStage.StagePose.cs",
@@ -142,7 +136,9 @@
         "first": 90,
         "last": 92
       }
-    ]
+    ],
+    "sha": "5ff975349f9bd296",
+    "left": "af5729651caef00c"
   },
   {
     "name": "BluetoothLinkHelper.cs",
@@ -222,7 +218,9 @@
       "852": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "5ab1ff3cc095af82",
+    "left": "4ce9cb327e19ad1f"
   },
   {
     "name": "AccessibleNames.SlotTitle.cs",
@@ -258,7 +256,8 @@
       "117": "Strings.Instance.Dashboard_Slot"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "cff5022ebc0f5da8"
   },
   {
     "name": "MainWindow.JoinNames.cs",
@@ -295,7 +294,8 @@
       "202": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "cedb0edd7b6bf4ed"
   },
   {
     "name": "DialogCatalog.Openers.cs",
@@ -323,46 +323,8 @@
       "67": "    }"
     },
     "prefix": "",
-    "suffix": "}"
-  },
-  {
-    "name": "SearchNavigator.MenuItemAmong.cs",
-    "source": "PadForge.App/Search/SearchNavigator.cs",
-    "parts": [
-      {
-        "first": 1,
-        "last": 1
-      },
-      {
-        "first": 3,
-        "last": 6
-      },
-      {
-        "first": 16,
-        "last": 17
-      },
-      {
-        "first": 26,
-        "last": 27
-      },
-      {
-        "first": 265,
-        "last": 295
-      }
-    ],
-    "check": {
-      "1": "using System;",
-      "3": "using System.Linq;",
-      "4": "using System.Windows;",
-      "6": "using System.Windows.Controls;",
-      "16": "namespace PadForge.Search",
-      "26": "internal sealed class SearchNavigator",
-      "268": "MenuItemAmong(",
-      "290": "private static bool InScope(",
-      "295": "        }"
-    },
-    "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "}",
+    "sha": "83e9af81e9c7b47f"
   },
   {
     "name": "PadPage.TabOfGroupName.cs",
@@ -401,7 +363,8 @@
       "1515": "        };"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "fdfa6d4a1ff8fec5"
   },
   {
     "name": "PadPage.SelectedDeviceCaps.cs",
@@ -536,7 +499,9 @@
       "1495": "        }"
     },
     "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1495) as a\n        /// SelectedDeviceCaps record. On the way it makes the method's\n        /// writes to the pad: the wheel's row and centering facts and the\n        /// start of its live view (1369-1372), the touchpad count and\n        /// gesture settings (1457-1465) and the mouse gesture settings\n        /// (1469-1470), and the LED Strips card's attach (1332).</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
-    "suffix": "        }\n    }\n}"
+    "suffix": "        }\n    }\n}",
+    "sha": "b7f278534bb4fa72",
+    "left": "b44bcac9384d6d58"
   },
   {
     "name": "PadPage.DeviceFactEvents.cs",
@@ -641,7 +606,9 @@
       "5103": "        }"
     },
     "prefix": "using System;\nusing System.ComponentModel;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "eefd520cdda2419f",
+    "left": "7bf6abe04d9aecdb"
   },
   {
     "name": "PadPage.CenteringLive.cs",
@@ -676,7 +643,8 @@
       "2769": "/// <summary>Opens the Release Test on the selected wheel. Apply keeps"
     },
     "prefix": "using System;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 2709-2712: the section's heading. The Release Test (2769-2781) opens a window, which the box does not.",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "b66c6a4055eebd48"
   },
   {
     "name": "PadPage.BassShakerMeters.cs",
@@ -708,7 +676,8 @@
       "2861": "/// <summary>Show Dreamcast Screen (#469): a picture from a file joins"
     },
     "prefix": "using System;\nusing System.Windows.Controls;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 2783-2786: the section's heading.",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "732b64277c4b5137"
   },
   {
     "name": "PadPage.ClearAll.cs",
@@ -733,7 +702,8 @@
       "4621": "}"
     },
     "prefix": "using PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>ClearAllMappings_Click once its confirm has said yes.\n        /// The page in the browser draws the confirm (pages/pad.js,\n        /// askToClearAll, and pages/pad-mappings.js, confirmClear), so this\n        /// runs on its yes alone.</summary>\n        internal static void ClearAllMappingsConfirmed(PadViewModel vm, PadForge.Services.SettingsService settings)\n        {",
-    "suffix": "        }\n    }\n}"
+    "suffix": "        }\n    }\n}",
+    "sha": "bf30232f3fbac5b5"
   },
   {
     "name": "PadPage.LightbarPlayerColor.cs",
@@ -759,7 +729,8 @@
       "5458": "fill = new SolidColorBrush(pc);"
     },
     "prefix": "using System;\nusing System.Windows.Media;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The color SyncLightbarPreview gives the lit lightbar in\n        /// Player Number, as RRGGBB.</summary>\n        internal static string LightbarPlayerColorOf(PadViewModel vm)\n        {",
-    "suffix": "        }\n    }\n}"
+    "suffix": "        }\n    }\n}",
+    "sha": "f62dae6c42a774f4"
   },
   {
     "name": "PadPage.LedStripsCard.cs",
@@ -784,7 +755,8 @@
       "5683": "        }"
     },
     "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "6b4203f3f691302f"
   },
   {
     "name": "PadPage.KeyColorsCard.cs",
@@ -809,7 +781,8 @@
       "5661": "        }"
     },
     "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "0f63752034ae08da"
   },
   {
     "name": "MainWindow.Shell.cs",
@@ -1086,7 +1059,9 @@
       "6964": "private void NavigateToTag(string tag)"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "20f06a5023864862",
+    "left": "e7406878f37787b8"
   },
   {
     "name": "DevicesPage.RemoveRows.cs",
@@ -1140,7 +1115,9 @@
       "673": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "11442e6ce76bacc0",
+    "left": "a6832a46daf7b918"
   },
   {
     "name": "MainWindow.Home.cs",
@@ -1246,7 +1223,9 @@
       "9321": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "91a34f8c62868cf2",
+    "left": "dbf87ca64fdda3a9"
   },
   {
     "name": "MainWindow.Engine.cs",
@@ -1289,7 +1268,9 @@
       "404": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "ba63f8bac29ad62f",
+    "left": "330d7799a1db0977"
   },
   {
     "name": "MainWindow.Services.cs",
@@ -1484,7 +1465,7 @@
         "last": 2750
       },
       {
-        "text": "                BoxModel.BoxUpdates.Wire(_updateController);"
+        "text": "                BoxModel.BoxUpdates.Wire(_updateController, _viewModel.Settings);"
       },
       {
         "first": 2751,
@@ -1923,7 +1904,9 @@
       "9462": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "88ce2343ac211157",
+    "left": "2a3c3b8118065f21"
   },
   {
     "name": "InputService.SlotSync.cs",
@@ -1974,7 +1957,9 @@
       "7861": "internal static void SetIfChanged<T>(T[] slots, int index, T value)"
     },
     "prefix": "",
-    "suffix": "        }\n    }\n}"
+    "suffix": "        }\n    }\n}",
+    "sha": "d13f813c7ff2a480",
+    "left": "4065601647911121"
   },
   {
     "name": "MainWindow.Toggle.cs",
@@ -2008,7 +1993,9 @@
       "447": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "6e2d7625107e8945",
+    "left": "7d504eee7b06b590"
   },
   {
     "name": "App.CrashNet.cs",
@@ -2079,7 +2066,9 @@
       "776": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "1db352f9d498e58c",
+    "left": "2ba0c5c006b77442"
   },
   {
     "name": "PadPage.RecordEvents.cs",
@@ -2116,7 +2105,8 @@
       "54": "public event EventHandler<ListCellRecordArgs> ListCellRecordRequested;"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "d76814c02f3e5d25"
   },
   {
     "name": "PlayStationEffectWriter.cs",
@@ -2164,7 +2154,9 @@
       "413": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "2316eb81e1d6ceb9",
+    "left": "19b02ecda07ad64e"
   },
   {
     "name": "PadPage.SourcePickers.cs",
@@ -2367,7 +2359,9 @@
       "7245": "    }"
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "8fccacb71f0fbdff",
+    "left": "790c14cece9824cf"
   },
   {
     "name": "ShiftActivatorDialog.Values.cs",
@@ -2414,7 +2408,9 @@
       "1228": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ffe2de01acd73ef7",
+    "left": "cc211fce2e5f84a2"
   },
   {
     "name": "DialogSettingResets.Shift.cs",
@@ -2437,7 +2433,8 @@
       "31": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "e32f61cd5e278414"
   },
   {
     "name": "ColorPickerControl.Values.cs",
@@ -2502,7 +2499,9 @@
       "97": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "4a99763589d0df43",
+    "left": "c1b29bf175299ac0"
   },
   {
     "name": "FoldPart.MoreRow.cs",
@@ -2571,7 +2570,9 @@
       "339": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c651f58838330110",
+    "left": "cf518b69a725e27e"
   },
   {
     "name": "SettingRow.Type.cs",
@@ -2607,7 +2608,9 @@
       "466": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "889868b3ab4c3647",
+    "left": "3a31bd45827ef49b"
   },
   {
     "name": "DecorativeImage.Type.cs",
@@ -2639,7 +2642,9 @@
       "34": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "72446113c9176b3b",
+    "left": "4c1bd0a33548b05e"
   },
   {
     "name": "PadPage.Layers.cs",
@@ -3075,7 +3080,9 @@
       "4496": "        }"
     },
     "prefix": "using System;\nusing System.Windows;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "51b98448122517dd",
+    "left": "a12f21977f2de9f3"
   },
   {
     "name": "PadPage.ExtendedCard.cs",
@@ -3193,7 +3200,9 @@
       "6006": "}"
     },
     "prefix": "using System;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows;\nusing System.Windows.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "042e89c043b7a19f",
+    "left": "176e59d87b5a4928"
   },
   {
     "name": "PadPage.ExtendedSettingResets.cs",
@@ -3218,7 +3227,8 @@
       "44": "}"
     },
     "prefix": "using System;\nusing System.Linq;\nusing System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "15ae07bc1fb1e9d0"
   },
   {
     "name": "PadPage.ExtendedClone.cs",
@@ -3312,7 +3322,9 @@
       "6344": "//  MIDI configuration bar"
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Windows;\nusing PadForge.Common.Input;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "ad139147764baaff",
+    "left": "750b21b722c65d2b"
   },
   {
     "name": "ConfirmDialog.Notice.cs",
@@ -3337,7 +3349,8 @@
       "74": "}"
     },
     "prefix": "namespace PadForge.Views\n{\n    public partial class ConfirmDialog\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "da210609325c44fe"
   },
   {
     "name": "ManageProfilesDialog.Values.cs",
@@ -3471,7 +3484,9 @@
       "379": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "406d2a4773caef45",
+    "left": "c01c6538b1e5ac90"
   },
   {
     "name": "PadPage.ExtendedImport.cs",
@@ -3511,7 +3526,8 @@
       "6034": ""
     },
     "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "e2a2ba54fa320063"
   },
   {
     "name": "DeviceTransport.cs",
@@ -3560,7 +3576,9 @@
       "264": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "127b00afce92b5ca",
+    "left": "5df15c9d4aacff99"
   },
   {
     "name": "AudioPassthroughService.cs",
@@ -3638,7 +3656,9 @@
       "5865": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "d521eef5e1cc8e03",
+    "left": "0c1a57ee9beae366"
   },
   {
     "name": "HidCollectionRuntime.cs",
@@ -3649,7 +3669,7 @@
         "last": 157
       },
       {
-        "text": "            // The box lists its hidraw nodes, where SetupAPI lists none (shims/BoxHidDevices.cs).\n            return BoxHidDevices.PresentPaths();"
+        "text": "            // The box lists the collections of its hidraw nodes, where SetupAPI lists none (shims/BoxHidDevices.cs).\n            return BoxHidDevices.PresentCollections(\"HID collections\");"
       },
       {
         "first": 181,
@@ -3675,7 +3695,65 @@
       "332": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "71b3e8f8ffe02975",
+    "left": "b473d46eca3288e3"
+  },
+  {
+    "name": "OpenRgbRegistrations.cs",
+    "source": "PadForge.App/Common/Input/Peripherals/HidFamilies/OpenRgbRegistrations.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 75
+      },
+      {
+        "text": "            // The bus is read from the path Windows would give (shims/BoxHidDevices.cs).\n            string path = BoxHidDevices.WindowsPathOf(collection);"
+      },
+      {
+        "first": 77,
+        "last": 163
+      }
+    ],
+    "check": {
+      "74": "public static int BusOf(HidCollectionInfo collection)",
+      "75": "{",
+      "76": "string path = collection?.Path;",
+      "77": "if (string.IsNullOrEmpty(path)) return OpenRgbRegistration.Any;",
+      "163": "}"
+    },
+    "prefix": "",
+    "suffix": "",
+    "sha": "70993d4d8240d9e0",
+    "left": "673d33a407cc5aac"
+  },
+  {
+    "name": "HidppUnits.cs",
+    "source": "PadForge.App/Common/Input/Peripherals/HidppUnits.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1548
+      },
+      {
+        "text": "            // The IDs are read from the path Windows would give (shims/BoxHidDevices.cs).\n            path = BoxHidDevices.WindowsPathOf(path);\n            if (path == null) return false;"
+      },
+      {
+        "first": 1550,
+        "last": 1636
+      }
+    ],
+    "check": {
+      "1547": "internal static bool IsG733(string path)",
+      "1548": "{",
+      "1549": "if (path == null) return false;",
+      "1550": "foreach (string id in G733Ids)",
+      "1636": "}"
+    },
+    "prefix": "",
+    "suffix": "",
+    "sha": "66d59d0cb95f478b",
+    "left": "97992e4671824e2e"
   },
   {
     "name": "AudioPassthroughService.Ds4Bluetooth.cs",
@@ -3701,7 +3779,9 @@
       "637": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "0cf647be7b314c59",
+    "left": "4c61e0fd02f1a05a"
   },
   {
     "name": "PadViewModel.cs",
@@ -3772,7 +3852,9 @@
       "10046": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "2d5880c3d03e4545",
+    "left": "0e445baf1a3a5b78"
   },
   {
     "name": "InputService.cs",
@@ -3871,7 +3953,9 @@
       "2794": "InputHookManager.Capture.HooksFree -= OnHooksFree;"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ced428db20d978b2",
+    "left": "e1c57ea0aca11f92"
   },
   {
     "name": "SettingsService.cs",
@@ -3906,7 +3990,9 @@
       "2963": "_mainVm.Dashboard.EnableRemoteLink = appSettings.EnableRemoteLink;"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c833102185b9abcc",
+    "left": "c24188b2ed9ba8a3"
   },
   {
     "name": "RawHidOutput.cs",
@@ -3940,7 +4026,9 @@
       "469": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "57c02ada1ddafb58",
+    "left": "981c542fa95d17e6"
   },
   {
     "name": "DualSensePassthroughDispatcher.cs",
@@ -3951,7 +4039,7 @@
         "last": 1367
       },
       {
-        "text": "                    // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                    bool isBt = BoundaryHidWrite.BusOf(path) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                        : path.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
+        "text": "                    // The box's device keeps its bus from the first time it is asked\n                    // (shims/BoxSdlDevice.cs), since this runs for each packet of a game.\n                    bool isBt = (ud.Device is BoxSdlDevice own ? own.OnBluetooth\n                        : BoundaryHidWrite.BusOf(path) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH : null)\n                        ?? path.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
       },
       {
         "first": 1369,
@@ -3967,7 +4055,9 @@
       "1459": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "9d13758d38606507",
+    "left": "6f5085f41862b66e"
   },
   {
     "name": "ProfileDialog.Values.cs",
@@ -4111,7 +4201,9 @@
       "424": "                }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "b410913df22bdaf3",
+    "left": "714a1bb346b212b4"
   },
   {
     "name": "MainWindow.Profiles.cs",
@@ -4487,7 +4579,9 @@
       "7563": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "a91ba9f899bfe323",
+    "left": "f0c559e8233675dd"
   },
   {
     "name": "ProfilesPage.Shortcuts.cs",
@@ -4594,7 +4688,9 @@
       "517": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "fdbe07aef8d1369c",
+    "left": "c868780babd686f5"
   },
   {
     "name": "GetProfilesDialog.Values.cs",
@@ -4651,7 +4747,9 @@
       "339": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "3bef8ff10999b0e4",
+    "left": "be0e4b6256dd0d9a"
   },
   {
     "name": "ImportConfigDialog.Values.cs",
@@ -4700,7 +4798,9 @@
       "198": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "f61838b249021cce",
+    "left": "e4a247f550b32d21"
   },
   {
     "name": "MainWindow.Pads.cs",
@@ -4834,7 +4934,9 @@
       "9153": ""
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "263c6e1e2cb16a00",
+    "left": "61b8d8ebc13ab95e"
   },
   {
     "name": "CopyFromDialog.Values.cs",
@@ -4889,7 +4991,9 @@
       "89": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "d87d972651d7a855",
+    "left": "88e0a06e175b41ee"
   },
   {
     "name": "ConfirmDialog.Values.cs",
@@ -4948,7 +5052,9 @@
       "90": "}"
     },
     "prefix": "using System.Windows.Controls;",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7c647f820b1cf2db",
+    "left": "810c8ca84c8b0c0e"
   },
   {
     "name": "IconPicker.Values.cs",
@@ -4996,7 +5102,9 @@
       "361": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "0a08f0b026e1ea98",
+    "left": "fb6dedeb6f2ba854"
   },
   {
     "name": "PadPage.MenuIcons.cs",
@@ -5028,7 +5136,8 @@
       "3216": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "a2b3e41cc866414d"
   },
   {
     "name": "ControllerDatabaseRow.Platform.cs",
@@ -5076,7 +5185,9 @@
       "249": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "b52e318a7cfdd22a",
+    "left": "54872ea1190737c3"
   },
   {
     "name": "ControllerDatabaseMapping.Platform.cs",
@@ -5102,7 +5213,9 @@
       "151": "return sb.Append(ControllerDatabaseRow.WindowsField).ToString();"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "cf55d4f0ea8f1b96",
+    "left": "7dc6b52d507860f0"
   },
   {
     "name": "SdlMappingDialog.Values.cs",
@@ -5165,7 +5278,9 @@
       "476": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "9217fc2574dce2c6",
+    "left": "bfd0a5574b87f97a"
   },
   {
     "name": "DevicesPage.SdlMapping.cs",
@@ -5252,7 +5367,9 @@
       "990": "=> PadForge.Common.Input.SettingsManager.FindDeviceByInstanceGuid(card.Instance)?.SdlGuid;"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "de6d67d3b5a566e3",
+    "left": "a3984c06fdc0aea1"
   },
   {
     "name": "DevicesPage.SettingsCard.cs",
@@ -5312,7 +5429,9 @@
       "1048": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.NativeArrows);"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "7b014a2c31e89c89",
+    "left": "4136d7d8e54b55ed"
   },
   {
     "name": "DevicesPage.DetailsCard.cs",
@@ -5353,21 +5472,14 @@
         "last": 689
       },
       {
-        "text": "            // 690-714: the warning flyout shown before input blocking turns\n            // on for a keyboard, mouse or Consumer Control row, which\n            // ShowHidingWarningFlyout builds in WPF (817-909). The page makes\n            // this test and draws the flyout for Consume Mapped Inputs\n            // (pages/devices.js), and the flyout's Proceed runs\n            // HidingWarningProceed below. Force Raw Joystick Mode's switch\n            // never reaches the flyout: it shows for a gamepad, which is none\n            // of those rows, and for a row already read raw, where a click\n            // can only turn it off (ShowInputModeSection,\n            // DeviceRowViewModel.cs 1186). Hide from Games is not on the\n            // page.\n"
+        "text": "            // 690-714: the warning before input blocking turns on for a\n            // keyboard, mouse or Consumer Control row. The page has neither\n            // Consume Mapped Inputs nor Hide from Games, the two switches it\n            // is for. Force Raw Joystick Mode's switch never reaches it: it\n            // shows for a gamepad, which is none of those rows, and for a row\n            // already read raw, where a click can only turn it off\n            // (ShowInputModeSection, DeviceRowViewModel.cs 1186).\n"
       },
       {
         "first": 716,
         "last": 721
       },
       {
-        "text": "\n        /// <summary>The warning flyout's Proceed (894-906), which the page\n        /// calls from its flyout over Consume Mapped Inputs. The WPF closure\n        /// holds the page's view model and the selected row, found here as\n        /// HidingToggle_Click finds them (686-688). The page closes the\n        /// flyout when it picks another device, so the row is the one the\n        /// warning named.</summary>\n        internal void HidingWarningProceed(bool isHidHide)\n        {\n            var vm = DataContext as ViewModels.DevicesViewModel;\n            var dev = vm?.SelectedDevice;\n            if (dev == null) return;"
-      },
-      {
-        "first": 901,
-        "last": 905
-      },
-      {
-        "text": "        }\n"
+        "text": ""
       },
       {
         "first": 912,
@@ -5421,13 +5533,6 @@
       "720": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
       "721": "        }",
       "818": "private void ShowHidingWarningFlyout(CheckBox cb, ViewModels.DevicesViewModel vm,",
-      "895": "proceedBtn.Click += (s, ev) =>",
-      "901": "if (isHidHide)",
-      "902": "dev.HidHideEnabled = true;",
-      "903": "else",
-      "904": "dev.ConsumeInputEnabled = true;",
-      "905": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
-      "906": "RemoveFromPanel();",
       "910": "        }",
       "912": "private void SubmitMapping_Click(object sender, RoutedEventArgs e)",
       "914": "if (DataContext is not ViewModels.DevicesViewModel vm || vm.SelectedDevice is not { } dev)",
@@ -5454,7 +5559,9 @@
       "1158": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "32cd1cc04863b195",
+    "left": "378b9707df87ca96"
   },
   {
     "name": "SettingsPage.ControllerDatabase.cs",
@@ -5519,7 +5626,9 @@
       "332": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "bb82b0d9d41f6cdb",
+    "left": "a1b2d85550abe1ea"
   },
   {
     "name": "ThemeBuilderDialog.Values.cs",
@@ -5623,7 +5732,9 @@
       "655": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "774b917569cfb2ee",
+    "left": "04ee9927ed847914"
   },
   {
     "name": "DownloadFromDialog.Values.cs",
@@ -5659,7 +5770,9 @@
       "39": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "17c652e967778255",
+    "left": "49c85a121678a0fd"
   },
   {
     "name": "ReleaseTraceChart.Values.cs",
@@ -5710,7 +5823,9 @@
       "446": "=> trace != null && trace.Count > 0 && trace[0] < 0 ? -1.0 : 1.0;"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "437058a689cddbde",
+    "left": "3a11c8c7d19b0e87"
   },
   {
     "name": "ReleaseTestDialog.Values.cs",
@@ -5764,7 +5879,9 @@
       "228": "}"
     },
     "prefix": "using System.Windows.Controls;",
-    "suffix": ""
+    "suffix": "",
+    "sha": "b2470af4900b1840",
+    "left": "8c1a6771f26ef70f"
   },
   {
     "name": "PadPage.ReleaseTest.cs",
@@ -5810,7 +5927,9 @@
       "2781": "        }"
     },
     "prefix": "using System.Windows;\n\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "ca2f017f872018a4",
+    "left": "3d82ef435aef2164"
   },
   {
     "name": "MainWindow.RecorderAsk.cs",
@@ -5837,7 +5956,9 @@
       "56": "Snapshot,"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "69d5a2f0113864b5",
+    "left": "9ec8152244dea8cf"
   },
   {
     "name": "SettingsPage.ProblemRecording.cs",
@@ -5878,7 +5999,9 @@
       "298": "private void SaveLastMinute_Click(object sender, RoutedEventArgs e) => ProblemRecordingAsked?.Invoke(MainWindow.RecorderAsk.SaveLastMinute);"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "826696cba889582b",
+    "left": "660441d0bd427d2e"
   },
   {
     "name": "SettingsPage.Theme.cs",
@@ -5913,7 +6036,8 @@
       "270": "private void SaveThemeCopy_Click(object sender, RoutedEventArgs e) => ThemeGalleryView.SaveCopy();"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "52ab441c90438e99"
   },
   {
     "name": "MainWindow.ProblemRecording.cs",
@@ -6092,7 +6216,9 @@
       "381": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "ef84d4ae98d5a844",
+    "left": "032ab344eadfa182"
   },
   {
     "name": "RecordingWaitingCard.Clicks.cs",
@@ -6127,7 +6253,9 @@
       "29": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "6bfd38ed5c9e60be",
+    "left": "c91659dd7376d0dc"
   },
   {
     "name": "ProblemRecorderHost.Facts.cs",
@@ -6152,7 +6280,9 @@
       "604": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "b502d426507f43f4",
+    "left": "88b635b63bff1762"
   },
   {
     "name": "WebControllerListener.cs",
@@ -6188,7 +6318,8 @@
       "43": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7b5829f1b7ac68c3"
   },
   {
     "name": "ChatCommandsDialog.Values.cs",
@@ -6230,7 +6361,9 @@
       "125": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "cd2cbfaae852fa6d",
+    "left": "0e9f857f97641881"
   },
   {
     "name": "ExtrasPage.ChatCommands.cs",
@@ -6272,7 +6405,9 @@
       "220": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "8cd4c00cc4262c16",
+    "left": "9954e1b094f24c51"
   },
   {
     "name": "DevicesPage.ChatCommands.cs",
@@ -6313,7 +6448,9 @@
       "1097": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "5b4572119d9808ac",
+    "left": "256c982cc22d167a"
   },
   {
     "name": "DevicesPage.FlydigiScreen.cs",
@@ -6345,7 +6482,9 @@
       "1056": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFlydigiScreen();"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "95c3878c906d8ec8",
+    "left": "cb5faec11338358f"
   },
   {
     "name": "DevicesPage.KeyboardScreens.cs",
@@ -6377,7 +6516,9 @@
       "1053": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestKeyboardScreen();"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "8840474f14a2b5c2",
+    "left": "a1b87516dac384bc"
   },
   {
     "name": "CustomTelemetryFormatsDialog.Values.cs",
@@ -6427,7 +6568,9 @@
       "168": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c964e62bd4a33c90",
+    "left": "33e89de40afa02d9"
   },
   {
     "name": "ExtrasPage.GameTelemetryFormats.cs",
@@ -6471,7 +6614,9 @@
       "212": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "24e531e113497821",
+    "left": "87ecb0cc19fe1f6d"
   },
   {
     "name": "MainWindow.KeyboardScreens.cs",
@@ -6524,7 +6669,9 @@
       "126": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "6fcbfce149835918",
+    "left": "9d6343717559376d"
   },
   {
     "name": "ForceDimensionLibrary.cs",
@@ -6561,7 +6708,9 @@
       "228": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "2a518c7f8638b5c9",
+    "left": "8cebddb9f45bf064"
   },
   {
     "name": "PollSchedule.cs",
@@ -6585,7 +6734,9 @@
       "126": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c865d8406c385bf1",
+    "left": "08c122707d90eae8"
   },
   {
     "name": "InputManager.Falcon.cs",
@@ -6613,7 +6764,9 @@
       "350": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "25f9a92d6eff8122",
+    "left": "eef38088884692a1"
   },
   {
     "name": "MainWindow.Falcon.cs",
@@ -6661,7 +6814,9 @@
       "105": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "7c7fe9f4cd72bff4",
+    "left": "d62d4d4773a9832d"
   },
   {
     "name": "DevicesPage.Falcon.cs",
@@ -6696,7 +6851,9 @@
       "1059": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFalconCalibrate();"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "c7b91fec85756893",
+    "left": "f8cd1934a39336c5"
   },
   {
     "name": "MainWindow.FlydigiScreen.cs",
@@ -6765,7 +6922,9 @@
       "84": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "1b753f590ec63fb9",
+    "left": "c54d774e856a3386"
   },
   {
     "name": "KeyboardScreenDialog.Values.cs",
@@ -6820,7 +6979,9 @@
       "291": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ededb379fff29d8f",
+    "left": "3252c90f9d0edcd2"
   },
   {
     "name": "FlydigiScreenDialog.Values.cs",
@@ -6906,7 +7067,9 @@
       "412": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "dd5716e85d4ed330",
+    "left": "c966d81a04d45ef3"
   },
   {
     "name": "DialogSettingResets.KeyboardScreen.cs",
@@ -6929,7 +7092,8 @@
       "113": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "7ef496a35d1822d3"
   },
   {
     "name": "PadPage.MidiConfigBar.cs",
@@ -6969,7 +7133,9 @@
       "6517": "private void ApplyMidiConfigValues()",
       "6553": "}"
     },
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "03bfaabdac678a2f",
+    "left": "7e25fb3b3a0a46f8"
   },
   {
     "name": "PadPage.MidiSettingResets.cs",
@@ -6989,7 +7155,8 @@
       "107": "private void ResetMidiFields(params string[] fields)",
       "115": "}"
     },
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "3aafae999e0df473"
   },
   {
     "name": "PickSoundDialog.Values.cs",
@@ -7057,7 +7224,9 @@
       "117": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "00c7821a33729b18",
+    "left": "fa2397e56422342e"
   },
   {
     "name": "PadPage.SoundFiles.cs",
@@ -7163,7 +7332,9 @@
       "3225": "PadForge.Common.Input.SoundMacroService.Play(slot, null, action.SoundFilePath, action.SoundVolume, loop: false);",
       "3226": "}"
     },
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "66ac50c575a0d532",
+    "left": "486709a03ba60251"
   },
   {
     "name": "PadPage.PictureSteps.cs",
@@ -7206,7 +7377,9 @@
       "2940": "action.RemoveScreenFrame(index);"
     },
     "prefix": "using System.Windows;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
-    "suffix": "        // 2928-2941: RemoveKeyboardScreenFrame_Click, which model/PictureSteps.cs takes as it takes the other remove (2940).\n    }\n}"
+    "suffix": "        // 2928-2941: RemoveKeyboardScreenFrame_Click, which model/PictureSteps.cs takes as it takes the other remove (2940).\n    }\n}",
+    "sha": "4f45908f12c8c06c",
+    "left": "30bd7046a363dc91"
   },
   {
     "name": "RemoteLinkPairDialog.Values.cs",
@@ -7240,7 +7413,9 @@
       "61": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c36f9ad67d0f209e",
+    "left": "92b11ec4080de191"
   },
   {
     "name": "DialogSettingResets.RemoteLinkPair.cs",
@@ -7266,7 +7441,8 @@
       "143": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "7dc5dac64fd1757c"
   },
   {
     "name": "TouchpadGestureRecorderDialog.Values.cs",
@@ -7313,7 +7489,9 @@
       "579": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c03a87c63b1c93af",
+    "left": "93467701a11c2a5d"
   },
   {
     "name": "DialogSettingResets.TouchpadRecorder.cs",
@@ -7338,7 +7516,8 @@
       "151": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "f89bdc4d206b1d86"
   },
   {
     "name": "PadPage.TouchpadRecorder.cs",
@@ -7367,7 +7546,9 @@
       "5017": "}"
     },
     "prefix": "using System;\n\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 4991-4993: the section's heading.",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "952003147b045c83",
+    "left": "3ab69f270bb31616"
   },
   {
     "name": "RemoteLinkPasswordDialog.Values.cs",
@@ -7402,7 +7583,9 @@
       "57": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "29b5966e7f1a51c6",
+    "left": "291a7058dff43f79"
   },
   {
     "name": "RemoteAssignmentsDialog.Values.cs",
@@ -7453,7 +7636,9 @@
       "143": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "6fafa211233301c4",
+    "left": "450e7d74e2f7de69"
   },
   {
     "name": "StagePictures.cs",
@@ -7480,7 +7665,9 @@
       "422": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "3a4161832f21b701",
+    "left": "b2767c14b398e62b"
   },
   {
     "name": "EmbeddedBitmaps.cs",
@@ -7506,7 +7693,9 @@
       "69": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "d7f50593ebed18b1",
+    "left": "22c9754b03f783dc"
   },
   {
     "name": "ControllerModelView.Buttons.cs",
@@ -7522,7 +7711,8 @@
       "723": "}"
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.ViewModels;\n\nnamespace PadForge.Views\n{\n    public partial class ControllerModelView : System.Windows.Controls.UserControl\n    {",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "f164b11a4a269c99"
   },
   {
     "name": "DevicesViewModel.Board.cs",
@@ -7550,7 +7740,8 @@
       "114": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "114189bdf64b7c1d"
   },
   {
     "name": "ThemeGallery.Tiles.cs",
@@ -7653,7 +7844,9 @@
       "457": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "e3705b34c4e24e31",
+    "left": "eaf56e630e791a96"
   },
   {
     "name": "HidReportChannel.cs",
@@ -7685,7 +7878,9 @@
       "577": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "6f33ce66b8efd040",
+    "left": "0fb1be73503b0f36"
   },
   {
     "name": "VendorHidRuntime.cs",
@@ -7742,7 +7937,9 @@
       "369": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "9ac7e47a2d15f05f",
+    "left": "4373762711e701b1"
   },
   {
     "name": "AnalogKeyboardHid.cs",
@@ -7753,10 +7950,17 @@
         "last": 92
       },
       {
-        "text": "            // 93-117: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks its hidraw nodes, null when\n            // they cannot be listed (shims/BoxHidDevices.cs), as the walk\n            // answers null when SetupAPI fails. A node has no devnode, so its\n            // devnode strings are empty (DevNodeString, 361-372).\n            var paths = BoxHidDevices.PresentPaths();\n            if (paths == null) return null;\n            foreach (string path in paths)\n            {\n                present.Add(path);\n                var info = Lookup(path, () => Probe(path, 0));\n                if (info != null) infos.Add(info);\n            }"
+        "text": "            // 93-117: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks the collections of its\n            // hidraw nodes, null when they cannot be listed\n            // (shims/BoxHidDevices.cs), as the walk answers null when\n            // SetupAPI fails. A node has no devnode, so its devnode strings\n            // are empty (DevNodeString, 361-372).\n            var paths = BoxHidDevices.PresentCollections(\"analog keyboards\");\n            if (paths == null) return null;\n            foreach (string path in paths)\n            {\n                present.Add(path);\n                var info = Lookup(path, () => Probe(path, 0));\n                if (info != null) infos.Add(info);\n            }"
       },
       {
         "first": 118,
+        "last": 126
+      },
+      {
+        "text": "                // The routes tell some boards by the interface or the\n                // collection in the path, so they are asked with the paths\n                // Windows would give (shims/BoxHidDevices.cs).\n                var routes = AnalogKeyboardRoutes.Candidates(BoxHidDevices.InWindowsForm(info));"
+      },
+      {
+        "first": 128,
         "last": 283
       },
       {
@@ -7801,6 +8005,7 @@
       "93": "SonyHeadsetHid.HidD_GetHidGuid(out Guid hidGuid);",
       "116": "SonyHeadsetHid.SetupDiDestroyDeviceInfoList(set);",
       "119": "lock (_probed)",
+      "127": "var routes = AnalogKeyboardRoutes.Candidates(info);",
       "284": "InterfaceNumber = InterfaceFromPath(path),",
       "295": "ContainerId = ContainerId(devInst),",
       "575": "var handle = CreateOverlapped(path, SonyHeadsetHid.GENERIC_READ | SonyHeadsetHid.GENERIC_WRITE, shared);",
@@ -7811,7 +8016,9 @@
       "822": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7f16974bd4a7f5e8",
+    "left": "bd9338114cd3f039"
   },
   {
     "name": "G15HidScreens.cs",
@@ -7822,7 +8029,7 @@
         "last": 368
       },
       {
-        "text": "            // 369-389: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks its hidraw nodes, none\n            // when they cannot be listed, as the walk answers none when\n            // SetupAPI fails (372). A node's USB IDs and container come from\n            // sysfs (shims/BoundaryHidWrite.cs and shims/BoxHidDevices.cs).\n            foreach (string path in BoxHidDevices.PresentPaths() ?? new List<string>())\n            {\n                if (BoundaryHidWrite.HidIdOf(path) is not (_, ushort vid, ushort pid) || !KeyboardScreenDevices.IsMonochrome(vid, pid)) continue;\n                list.Add((path, pid, BoxHidDevices.ContainerOf(path) is Guid box && box != Guid.Empty ? box.ToString(\"D\") : string.Empty));\n            }"
+        "text": "            // 369-389: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks its hidraw nodes, none\n            // when they cannot be listed, as the walk answers none when\n            // SetupAPI fails (372). A node's USB IDs and container come from\n            // sysfs (shims/BoundaryHidWrite.cs and shims/BoxHidDevices.cs).\n            foreach (string path in BoxHidDevices.PresentPaths(\"keyboard screens\") ?? new List<string>())\n            {\n                if (BoundaryHidWrite.HidIdOf(path) is not (_, ushort vid, ushort pid) || !KeyboardScreenDevices.IsMonochrome(vid, pid)) continue;\n                list.Add((path, pid, BoxHidDevices.ContainerOf(path) is Guid box && box != Guid.Empty ? box.ToString(\"D\") : string.Empty));\n            }"
       },
       {
         "first": 390,
@@ -7839,7 +8046,9 @@
       "412": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ebc9850d264524af",
+    "left": "c60317ec1291289d"
   },
   {
     "name": "G19UsbScreen.cs",
@@ -7887,7 +8096,9 @@
       "582": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "df201be5932ba96d",
+    "left": "9baa381ead9eb88c"
   },
   {
     "name": "LgsLcdScreens.cs",
@@ -7913,7 +8124,9 @@
       "219": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7a4439b883f7784b",
+    "left": "86c310678c8bf738"
   },
   {
     "name": "ArxScreen.cs",
@@ -7940,7 +8153,9 @@
       "205": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "6b4d521c594d1a43",
+    "left": "7a2c3860d3062cc9"
   },
   {
     "name": "KeyboardScreenService.cs",
@@ -7969,7 +8184,9 @@
       "1415": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c4794464ba42ca76",
+    "left": "a659308e9638df08"
   },
   {
     "name": "MainWindow.DeviceChange.cs",
@@ -8021,7 +8238,9 @@
       "6736": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "a1b6ff2efc40850f",
+    "left": "a68456b7503b30ed"
   },
   {
     "name": "CommunityConfigsPanel.Values.cs",
@@ -8036,6 +8255,13 @@
       },
       {
         "first": 47,
+        "last": 1029
+      },
+      {
+        "text": "            // 1030-1031 hand the address to Windows' shell, which opens it in\n            // the PC's browser. The box has no browser, so the address goes\n            // to the page whose call opened it.\n            BoxModel.PageOpen.Open(url);"
+      },
+      {
+        "first": 1032,
         "last": 2444
       }
     ],
@@ -8046,12 +8272,15 @@
       "140": "public CommunityConfigsPanel()",
       "142": "InitializeComponent();",
       "165": "internal void Attach(SettingsViewModel settings)",
+      "1031": "PadForge.Common.ShellLaunch.TryStart(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }, out _);",
       "2266": "public sealed class WorkshopGameItem : ObservableObject",
       "2432": "internal sealed class WorkshopTranslationOutcome",
       "2444": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "6d6a9172e56783ef",
+    "left": "041da99c8ba0952e"
   },
   {
     "name": "WorkshopControllerPreview.Values.cs",
@@ -8131,7 +8360,9 @@
       "367": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ab5860e21b47fd0e",
+    "left": "94e390bcbc4416d1"
   },
   {
     "name": "KeyLightsView.Picture.cs",
@@ -8206,7 +8437,9 @@
         "first": 770,
         "last": 785
       }
-    ]
+    ],
+    "sha": "1e0f455c83176496",
+    "left": "4faeeaca9716c8ce"
   },
   {
     "name": "KBMPreviewView.Picture.cs",
@@ -8349,7 +8582,9 @@
       "1019": "my = Math.Clamp(my, -1.0, 1.0);"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "d8e5cd3038dadc81",
+    "left": "7974fac5762a39ef"
   },
   {
     "name": "MapKeyLightsDialog.Values.cs",
@@ -8415,7 +8650,9 @@
       "172": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "cb29ab268d7e2f40",
+    "left": "209eae819f56878b"
   },
   {
     "name": "DevicesPage.MapKeyLights.cs",
@@ -8460,7 +8697,9 @@
       "1083": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "882097b44d8c5d5e",
+    "left": "b233dfd979bd7204"
   },
   {
     "name": "AboutPage.Links.cs",
@@ -8518,7 +8757,9 @@
       "145": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "2d5ac738c22e133f",
+    "left": "5f69e2bb6397c26d"
   },
   {
     "name": "UpdateController.cs",
@@ -8556,7 +8797,9 @@
       "714": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7ea9e47a5b3a4401",
+    "left": "f034caccf1fe4098"
   },
   {
     "name": "WebControllerTls.cs",
@@ -8600,7 +8843,9 @@
       "235": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "33420e4ac376824c",
+    "left": "d5a1261d8c87dc87"
   },
   {
     "name": "DsuMotionServer.cs",
@@ -8625,7 +8870,9 @@
       "776": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ed06e0b66566f1c9",
+    "left": "02c5e0112bde8678"
   },
   {
     "name": "InputService.RatePick.cs",
@@ -8650,7 +8897,9 @@
         "first": 138,
         "last": 147
       }
-    ]
+    ],
+    "sha": "0843397f6089efaa",
+    "left": "153bf0ade1fa3771"
   },
   {
     "name": "InputService.RemotePlay.cs",
@@ -8677,7 +8926,9 @@
       "213": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "6630e79f113dd8da",
+    "left": "b0c1aa5b98908970"
   },
   {
     "name": "PollingRateLevels.cs",
@@ -8705,7 +8956,9 @@
         "first": 222,
         "last": 316
       }
-    ]
+    ],
+    "sha": "e30966afe35d36cc",
+    "left": "73c18fbe7a66670b"
   },
   {
     "name": "PairDeviceDialog.Values.cs",
@@ -8756,7 +9009,9 @@
       "434": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "0b5d1768f9174761",
+    "left": "59949b697442d43e"
   },
   {
     "name": "DialogSettingResets.PairDevice.cs",
@@ -8781,7 +9036,8 @@
       "133": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "e2efc8b3fb5871cd"
   },
   {
     "name": "WiiPairingService.cs",
@@ -8828,7 +9084,9 @@
       "504": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ef098e3813af4911",
+    "left": "e07c2415cb3e1f13"
   },
   {
     "name": "DevicesPage.BlissBox.cs",
@@ -8867,7 +9125,9 @@
       "1045": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.PakRestore);"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "a8ab79bd826b18cf",
+    "left": "6cb999fe99d59db0"
   },
   {
     "name": "MainWindow.BlissBox.cs",
@@ -8930,7 +9190,9 @@
       "201": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "4347f5132452244d",
+    "left": "b3589fb0056e28f4"
   },
   {
     "name": "BlissBoxPlayerDialog.Values.cs",
@@ -8975,7 +9237,9 @@
       "42": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c9d18316a5ccde59",
+    "left": "45068c950a7abe2f"
   },
   {
     "name": "DreamcastScreenDialog.Values.cs",
@@ -9032,7 +9296,9 @@
       "171": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "3332fd59535f399a",
+    "left": "84793c717eca4173"
   },
   {
     "name": "DialogSettingResets.BlissBox.cs",
@@ -9068,7 +9334,8 @@
       "120": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "f25932254cf730a8"
   },
   {
     "name": "DevicesPage.NfcTags.cs",
@@ -9109,7 +9376,9 @@
       "998": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "c90129ac503941f2",
+    "left": "62e27dcc665a0fcc"
   },
   {
     "name": "RegisterNfcTagDialog.Values.cs",
@@ -9161,7 +9430,9 @@
       "135": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "73ee8aaf0e0946f0",
+    "left": "dfaa7d5e4a455477"
   },
   {
     "name": "DevicesPage.VoiceMacros.cs",
@@ -9202,7 +9473,9 @@
       "1091": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "b130d7e9dc5d9540",
+    "left": "309e1998f384f31c"
   },
   {
     "name": "RegisterVoicePhraseDialog.Values.cs",
@@ -9261,7 +9534,9 @@
       "240": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "60acbe093708b2fd",
+    "left": "90a79a4d9803a944"
   },
   {
     "name": "DialogSettingResets.VoiceMacros.cs",
@@ -9290,7 +9565,8 @@
       "45": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "1dfb01f3402e3ff8"
   },
   {
     "name": "HapticToneService.cs",
@@ -9367,7 +9643,9 @@
       "3613": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "8f404ba42c0cd0bb",
+    "left": "0eb4f5d6007195a0"
   },
   {
     "name": "DialogSettingResets.ThemeBuilder.cs",
@@ -9393,7 +9671,8 @@
       "62": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "8db22046678dd564"
   },
   {
     "name": "InputManager.Step1.UpdateDevices.cs",
@@ -9417,7 +9696,9 @@
       "5217": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "df53cb06470e9b4e",
+    "left": "4ba5ecfe9618f0af"
   },
   {
     "name": "InputManager.BlissBox.cs",
@@ -9441,7 +9722,9 @@
       "308": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "cb58a8a3cc6522bd",
+    "left": "bbe06fba86c224a2"
   },
   {
     "name": "VoiceMacroService.cs",
@@ -9473,7 +9756,9 @@
       "1067": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "793c779800100444",
+    "left": "41a0914b87e8bf5e"
   },
   {
     "name": "RecorderReaders.cs",
@@ -9522,7 +9807,9 @@
       "826": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "a683078b89064c06",
+    "left": "87393e19be559822"
   },
   {
     "name": "SonyHeadsetHid.cs",
@@ -9533,7 +9820,7 @@
         "last": 661
       },
       {
-        "text": "            // 662-693: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks its hidraw nodes, null when\n            // they cannot be listed (shims/BoxHidDevices.cs), as the walk\n            // answers null when SetupAPI fails. A node has no instance ID, so\n            // the row takes its name from the node and has no address.\n            var paths = BoxHidDevices.PresentPaths();\n            if (paths == null) return null;\n            foreach (string path in paths)\n            {\n                present.Add(path);\n                Candidate verdict;\n                bool known;\n                lock (_verdicts) known = _verdicts.TryGetValue(path, out verdict);\n                if (!known)\n                {\n                    verdict = Probe(path, null);\n                    lock (_verdicts) _verdicts[path] = verdict;\n                }\n                if (verdict != null) result.Add(verdict);\n            }"
+        "text": "            // 662-693: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks its hidraw nodes, null when\n            // they cannot be listed (shims/BoxHidDevices.cs), as the walk\n            // answers null when SetupAPI fails. A node has no instance ID, so\n            // the row takes its name from the node and has no address.\n            var paths = BoxHidDevices.PresentPaths(\"headsets\");\n            if (paths == null) return null;\n            foreach (string path in paths)\n            {\n                present.Add(path);\n                Candidate verdict;\n                bool known;\n                lock (_verdicts) known = _verdicts.TryGetValue(path, out verdict);\n                if (!known)\n                {\n                    verdict = Probe(path, null);\n                    lock (_verdicts) _verdicts[path] = verdict;\n                }\n                if (verdict != null) result.Add(verdict);\n            }"
       },
       {
         "first": 694,
@@ -9552,7 +9839,9 @@
       "847": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "6a03a25effe3de41",
+    "left": "612811f33802d351"
   },
   {
     "name": "SonyHeadsetMotionDevice.cs",
@@ -9578,7 +9867,9 @@
       "576": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "98fb735123970924",
+    "left": "9fc31c44ee83a8fb"
   },
   {
     "name": "HidppHaptics.cs",
@@ -9604,7 +9895,9 @@
       "774": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "8e569f5c59345200",
+    "left": "33e1bbe9f7a260b6"
   },
   {
     "name": "InputManager.Step5.VirtualDevices.cs",
@@ -9631,7 +9924,9 @@
       "4497": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "04bd41838caa997c",
+    "left": "a4b70b6d750318e6"
   },
   {
     "name": "KbmSlotConfig.cs",
@@ -9672,7 +9967,9 @@
       "613": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "dc7512c82fc53640",
+    "left": "13cf2f960f263fda"
   },
   {
     "name": "ControllerDatabaseBaseline.Linux.cs",
@@ -9707,7 +10004,9 @@
       "113": "_ownIds = ControllerDatabaseUse.OwnIds(ownRows ?? Array.Empty<string>()),"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "4e336681b49f2aa3",
+    "left": "4c84c4ce190fdf37"
   },
   {
     "name": "ControllerDatabaseSection.Linux.cs",
@@ -9741,7 +10040,9 @@
       "308": "if (!TryFindNew(id, out var found) || found.InUse) return this;"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "0e9aa13d2f235fca",
+    "left": "35e8e131a39f364c"
   },
   {
     "name": "ControllerDatabaseSource.Linux.cs",
@@ -9790,7 +10091,9 @@
       "300": "if (own.Length > 32 && string.Equals(ControllerDatabaseRow.LookupId(own.Substring(0, 32)), id, StringComparison.Ordinal))"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "02e6231fb652803d",
+    "left": "7c7aa045b847b5aa"
   },
   {
     "name": "InputManager.ControllerDatabase.Linux.cs",
@@ -9850,7 +10153,9 @@
       "250": "var fresh = new SdlDeviceWrapper();"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "31099c5958e3c556",
+    "left": "dbe65e11648184f9"
   },
   {
     "name": "ExtrasPage.Plugins.cs",
@@ -9905,7 +10210,9 @@
       "620": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "858b21fe14706579",
+    "left": "be0fd31e0e021308"
   },
   {
     "name": "MainWindow.Plugins.cs",
@@ -9938,7 +10245,9 @@
       "36": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7ce6ef4360c90d5d",
+    "left": "59dc335667708938"
   },
   {
     "name": "SpaceMouseService.cs",
@@ -9949,7 +10258,7 @@
         "last": 212
       },
       {
-        "text": "            // 213-227: the walk of the HID interfaces through SetupAPI, which\n            // finds none on the box. The box walks its hidraw nodes instead\n            // (shims/BoxHidDevices.cs). A list it could not read leaves another\n            // walk owed, as a walk Windows refuses does (216).\n            var paths = BoxHidDevices.PresentPaths();\n            if (paths == null) return true;\n            {\n                foreach (string path in paths)\n                {"
+        "text": "            // 213-227: the walk of the HID interfaces through SetupAPI, which\n            // finds none on the box. The box walks its hidraw nodes instead\n            // (shims/BoxHidDevices.cs). A list it could not read leaves another\n            // walk owed, as a walk Windows refuses does (216).\n            var paths = BoxHidDevices.PresentPaths(\"SpaceMouse\");\n            if (paths == null) return true;\n            {\n                foreach (string path in paths)\n                {"
       },
       {
         "first": 228,
@@ -10013,7 +10322,9 @@
       "662": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c95a0db820e77849",
+    "left": "c8bfca56b719b0c0"
   },
   {
     "name": "GameTelemetryDevice.cs",
@@ -10133,7 +10444,9 @@
       "569": "        }"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "13f71d8de6465c30",
+    "left": "aedada6de91f6e48"
   },
   {
     "name": "DevicesPage.GunCalibration.cs",
@@ -10170,7 +10483,9 @@
       "781": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "78128d6cf7fb694a",
+    "left": "a2dae370b0a693d0"
   },
   {
     "name": "GunCalibrationScreen.Page.cs",
@@ -10211,7 +10526,9 @@
       "409": "}"
     },
     "prefix": "using Surface = PadForge.Views.GunCalibrationSurface;",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "e59f1fd83cbdb088",
+    "left": "7f4e608ed2ba50c3"
   },
   {
     "name": "RumbleAudioService.cs",
@@ -10235,7 +10552,9 @@
       "342": "defaultId = dd.ID;"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "f56db400d8f2721c",
+    "left": "81af81a85a870cdb"
   },
   {
     "name": "XboxGipGuideLedWriter.cs",
@@ -10307,7 +10626,9 @@
       "789": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "56a184ce11199082",
+    "left": "69a1294c32bb4c8d"
   },
   {
     "name": "AutomationClientIdentity.cs",
@@ -10390,7 +10711,9 @@
       "319": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "706283ebf9774ef3",
+    "left": "638ab22b4af942cd"
   },
   {
     "name": "PipeOwner.cs",
@@ -10418,7 +10741,9 @@
       "102": "/// <summary>The user this process runs as, as a SID string.</summary>"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "cfa3024295965d4c",
+    "left": "cc04bd3402441382"
   },
   {
     "name": "AutomationPipe.cs",
@@ -10442,7 +10767,9 @@
       "280": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "f02a8bc0e35afc6d",
+    "left": "a831ae07ffe1e840"
   },
   {
     "name": "ExternalControlService.cs",
@@ -10474,7 +10801,9 @@
       "496": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ea757f944023fc63",
+    "left": "605663d644f85c3a"
   },
   {
     "name": "AutomationActivity.cs",
@@ -10498,7 +10827,9 @@
       "44": "if (!string.IsNullOrEmpty(path)) image = Path.GetFileName(path);"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7b162f512348ee56",
+    "left": "cfcd52dac116e388"
   },
   {
     "name": "WebHelper.cs",
@@ -10549,7 +10880,9 @@
       "362": "var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "b96608e013dba029",
+    "left": "4b55b3a83bfc6866"
   },
   {
     "name": "AutomationConsent.cs",
@@ -10625,7 +10958,9 @@
       "568": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7e52e439a7ffc9ff",
+    "left": "1ac9365c864005ae"
   },
   {
     "name": "MainWindow.AutomationHost.cs",
@@ -10762,7 +11097,9 @@
       "272": "}"
     },
     "prefix": "",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "e0f47bace9aff734",
+    "left": "ee42d38eda8a122d"
   },
   {
     "name": "MainWindow.EngineState.cs",
@@ -10795,7 +11132,9 @@
       "413": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "6e9a0a66bf03d726",
+    "left": "23ec11bcf3657ff7"
   },
   {
     "name": "AutomationCommands.cs",
@@ -10827,7 +11166,9 @@
       "310": "_target.Exit"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "4323712300904291",
+    "left": "2266b0b168aaed47"
   },
   {
     "name": "MainWindow.Assistant.cs",
@@ -10944,7 +11285,9 @@
       "956": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "3bddb29d1339dd65",
+    "left": "5293a60e8b88281b"
   },
   {
     "name": "MainWindow.Web.cs",
@@ -11011,7 +11354,9 @@
       "70": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "4bf4027f4f3db480",
+    "left": "827b45bba215b8cd"
   },
   {
     "name": "MainWindow.Answer.cs",
@@ -11042,7 +11387,9 @@
       "60": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "01256e804157764f",
+    "left": "56e6da647e8a5e40"
   },
   {
     "name": "RequestCard.Values.cs",
@@ -11170,7 +11517,9 @@
       "254": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "343294bc4c3e09e3",
+    "left": "6afe313d76ae340f"
   },
   {
     "name": "PickDevicesDialog.Values.cs",
@@ -11195,7 +11544,9 @@
       "90": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "a6ddb076ddf6b8b9",
+    "left": "c324d59fe70be614"
   },
   {
     "name": "NetworkPortDialog.Values.cs",
@@ -11220,7 +11571,9 @@
       "45": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "1535523b86a0ba0c",
+    "left": "ff2d48897a03f920"
   },
   {
     "name": "NetworkAssistantDialog.Values.cs",
@@ -11245,7 +11598,9 @@
       "169": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "32b09db30113742a",
+    "left": "be0c2e24ea5e4984"
   },
   {
     "name": "AnswerPairDialog.Values.cs",
@@ -11292,7 +11647,9 @@
       "179": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "1951d2848e2726ba",
+    "left": "3d763e4a81d45cf8"
   },
   {
     "name": "ExtrasPage.Automation.cs",
@@ -11341,7 +11698,9 @@
       "426": "when.ToString(\"yyyy-MM-dd HHmm\", System.Globalization.CultureInfo.InvariantCulture));"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "316b6b692dc605dc",
+    "left": "60c64c11539f88bb"
   },
   {
     "name": "SearchEntry.cs",
@@ -11366,7 +11725,8 @@
       "90": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "44514a218f4bed50"
   },
   {
     "name": "SearchIndexBuilder.cs",
@@ -11391,7 +11751,8 @@
       "918": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c0739fdd22ecde04"
   },
   {
     "name": "PadPage.FractionToPercentConverter.cs",
@@ -11407,7 +11768,8 @@
       "7266": "}"
     },
     "prefix": "using System;\nusing System.Globalization;\nusing System.Windows.Data;\nnamespace PadForge.Views\n{",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "37b684da0b741bd5"
   },
   {
     "name": "Ds3DirectService.cs",
@@ -11430,7 +11792,9 @@
       "1836": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "8bfb13eeea0b669b",
+    "left": "02b6006b2760ec69"
   },
   {
     "name": "DirectBackends.cs",
@@ -11456,7 +11820,9 @@
       "81": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "9446962d33fab3c5",
+    "left": "8010f4e8455a810c"
   },
   {
     "name": "AssistantTools.cs",
@@ -11488,7 +11854,9 @@
       "1099": "internal const string GateNotice = "
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "3e66cc79ef458518",
+    "left": "0e9cfe787ed6d096"
   },
   {
     "name": "HMaestroVirtualController.cs",
@@ -11521,7 +11889,8 @@
       "2401": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "fd6500872f608c87"
   },
   {
     "name": "TouchpadNodes.cs",
@@ -11548,7 +11917,9 @@
       "102": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "d42e5af658e8d674",
+    "left": "0422a1882ab08073"
   },
   {
     "name": "TouchSenseBinding.cs",
@@ -11575,7 +11946,9 @@
       "192": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "b0f57ee9d55e01dd",
+    "left": "f13fa729b167db81"
   },
   {
     "name": "IRemotePlayStream.cs",
@@ -11588,7 +11961,8 @@
       "28": "    }"
     },
     "prefix": "namespace PadForge.Services.RemotePlay\n{",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "f5969b91ff99986e"
   },
   {
     "name": "RemotePlayDisplay.cs",
@@ -11600,7 +11974,8 @@
       "15": "internal sealed record RemotePlayDisplay(string Id, int Width, int Height, bool Main);"
     },
     "prefix": "namespace PadForge.Services.RemotePlay\n{",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "8982f320df1b0f80"
   },
   {
     "name": "IPcOutputs.cs",
@@ -11613,7 +11988,8 @@
       "26": "    }"
     },
     "prefix": "namespace PadForge.Services.RemotePlay.Sound\n{",
-    "suffix": "}"
+    "suffix": "}",
+    "sha": "7dd12ea41932cd7b"
   },
   {
     "name": "ProfileSwitchOverlay.cs",
@@ -11664,7 +12040,9 @@
       "627": "}"
     },
     "prefix": "// The slide goes to the box's display (screen/OverlayWindows.cs).\nusing TranslateTransform = BoxModel.OverlaySlide;",
-    "suffix": ""
+    "suffix": "",
+    "sha": "4da3ed59a4f31360",
+    "left": "e7185afb1883938c"
   },
   {
     "name": "ShiftLayerFlyout.cs",
@@ -11714,7 +12092,9 @@
       "388": "}"
     },
     "prefix": "// The slide goes to the box's display (screen/OverlayWindows.cs).\nusing TranslateTransform = BoxModel.OverlaySlide;",
-    "suffix": ""
+    "suffix": "",
+    "sha": "066418ec74d05127",
+    "left": "74f5498d32c7b010"
   },
   {
     "name": "MenuOverlayWindow.cs",
@@ -11763,7 +12143,9 @@
       "586": "}"
     },
     "prefix": "// Its texts are measured and drawn by the box (screen/OverlayWindows.cs).\nusing TextBlock = BoxModel.OverlayLabel;",
-    "suffix": ""
+    "suffix": "",
+    "sha": "96ddc9468987d44a",
+    "left": "16b1c225be19ae2b"
   },
   {
     "name": "InputService.KeyboardScreens.cs",
@@ -11822,7 +12204,9 @@
         "first": 197,
         "last": 321
       }
-    ]
+    ],
+    "sha": "57341a0313dd5e8f",
+    "left": "534811e96ee5885d"
   },
   {
     "name": "OverlayNative.Values.cs",
@@ -11863,7 +12247,9 @@
       "420": "internal static int HighSigned(IntPtr lParam)"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "f89a586ce951fad0",
+    "left": "30a253d0c738da81"
   },
   {
     "name": "TouchControllerOverlay.cs",
@@ -11907,7 +12293,9 @@
       "1565": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "ffcb426beb59f010",
+    "left": "6bda65d4446c67a3"
   },
   {
     "name": "TouchControllerService.cs",
@@ -11932,7 +12320,9 @@
       "654": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "c4afc7f5c91c7ef1",
+    "left": "e9170bc1af72edaf"
   },
   {
     "name": "TouchpadOverlay.xaml.cs",
@@ -11975,7 +12365,9 @@
       "585": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "486d891519f4f679",
+    "left": "494a5665e55c0bb4"
   },
   {
     "name": "ExtrasPage.Crosshair.cs",
@@ -12008,7 +12400,9 @@
       "249": "}"
     },
     "prefix": "",
-    "suffix": "    }\n}"
+    "suffix": "    }\n}",
+    "sha": "771c48b2e72ad7bd",
+    "left": "47ed59ab5d49ae7e"
   },
   {
     "name": "TouchControllerArrangeWindow.xaml.cs",
@@ -12157,7 +12551,9 @@
       "840": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "7f354cc4aec33098",
+    "left": "9a0f3c3cb35330e8"
   },
   {
     "name": "SearchService.cs",
@@ -12220,7 +12616,9 @@
       "727": "}"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "822fd0271f8ec237",
+    "left": "424fc096cd504a3f"
   },
   {
     "name": "SearchLocator.cs",
@@ -12251,6 +12649,8 @@
       "118": "if (label.Key != null) return Strings.Get(label.Key);"
     },
     "prefix": "",
-    "suffix": ""
+    "suffix": "",
+    "sha": "cec59e7e796a9eab",
+    "left": "89f4fa8e49bcb623"
   }
 ]

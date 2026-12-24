@@ -12,7 +12,7 @@ using PadForge.ViewModels;
 namespace BoxModel
 {
     /// <summary>The title bar's mark while programs are connected
-    /// (MainWindow.xaml 141-168), as MainWindow's ShowConnectedMark sets it
+    /// (MainWindow.xaml 141-168 at bb59658c8), as MainWindow's ShowConnectedMark sets it
     /// (MainWindow.Automation.cs 240-253).</summary>
     public sealed class ConnectedMarkView : INotifyPropertyChanged
     {
@@ -93,12 +93,12 @@ namespace PadForge
         private void StopEngine() => Core.Home.StopTheEngine();
         private void RebuildControllerSection() => Core.Home.RebuildTheControllers();
 
-        /// <summary>EnsureDriverStatusCurrent (MainWindow.xaml.cs 3427-3440)
+        /// <summary>EnsureDriverStatusCurrent (MainWindow.xaml.cs 3435-3448)
         /// reads the Windows drivers a hidden window owes. The box reads none
         /// (MainWindow.Shell.cs).</summary>
         private void EnsureDriverStatusCurrent() { }
 
-        /// <summary>DeleteSlotNow (MainWindow.xaml.cs 4958-4981), with the
+        /// <summary>DeleteSlotNow (MainWindow.xaml.cs 4958-4981 at bb59658c8), with the
         /// box's Xbox 360 layout picks moved as the slots after it move down,
         /// as the page's Delete does (PageRoot.Shell.cs).</summary>
         private void DeleteSlotNow(int slotIndex)

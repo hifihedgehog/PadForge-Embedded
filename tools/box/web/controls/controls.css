@@ -19,8 +19,7 @@
 
 /* Button (Button.xaml; PadForge's plain Button, App.xaml 320-329): 36 tall
    with 14 at its sides, corners 6, the body face at 14, an icon 8 before
-   its words. The appearances are WPF-UI's, with the brushes PadForge pins
-   (EmberTheme.cs 346-370). */
+   its words. */
 .ui-button {
     display: inline-flex;
     align-items: center;
@@ -53,25 +52,6 @@
     color: var(--ButtonForegroundDisabled); /* App.xaml 635-639 */
     cursor: default;
 }
-/* Primary takes the accent button's brushes, its words pressed in the
-   ink PadForge holds for them (App.xaml 451-460, ThemeEngine.cs 216-288). */
-.ui-button.primary { background: var(--AccentButtonBackground); border-color: transparent; color: var(--AccentButtonForeground); }
-.ui-button.primary:hover { background: var(--AccentButtonBackgroundPointerOver); }
-.ui-button.primary:active { background: var(--AccentButtonBackgroundPressed); color: var(--AccentButtonForegroundPointerOver); }
-.ui-button.transparent { background: transparent; border-color: transparent; }
-.ui-button.transparent:hover { background: var(--SubtleFillColorSecondary); }
-.ui-button.danger { background: #F44336; border-color: transparent; color: #FFFFFF; }
-.ui-button.success { background: #4CAF50; border-color: transparent; color: #FFFFFF; }
-.ui-button.caution { background: #FF9800; border-color: transparent; color: #FFFFFF; }
-.ui-button.info { background: #03A9F4; border-color: transparent; color: #FFFFFF; }
-.ui-button.danger:hover, .ui-button.success:hover, .ui-button.caution:hover, .ui-button.info:hover { opacity: 0.9; }
-.ui-button.danger:active, .ui-button.success:active, .ui-button.caution:active, .ui-button.info:active { opacity: 0.7; color: #FFFFFF; }
-.ui-button.dark { background: rgba(0, 0, 0, 0.447); border-color: transparent; color: #FFFFFF; }
-.ui-button.dark:hover { background: rgba(0, 0, 0, 0.384); }
-.ui-button.dark:active { background: rgba(0, 0, 0, 0.322); color: #FFFFFF; }
-.ui-button.light { background: rgba(255, 255, 255, 0.702); border-color: transparent; color: #000000; }
-.ui-button.light:hover { background: rgba(255, 255, 255, 0.827); }
-.ui-button.light:active { background: rgba(255, 255, 255, 0.953); color: #000000; }
 
 /* PadForge's own button looks (App.xaml 666-946). */
 .ui-button.ember-primary { background: var(--EmberBrush); border-color: var(--EmberBrush); color: var(--EmberInkBrush); font-weight: 600; }
@@ -229,96 +209,6 @@
     background: var(--ToggleButtonBackgroundCheckedDisabled);
     color: var(--ToggleButtonForegroundCheckedDisabled);
 }
-
-/* CardControl (CardControl.xaml): icon, header and content in one row,
-   14 by 16 inside a hairline on the card fill. The card edge is lit along
-   its top (EmberTheme.SetCardEdge). */
-.ui-card {
-    display: flex;
-    align-items: center;
-    padding: 16px 14px;
-    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
-    border-top-color: var(--CardStrokeColorDefaultTop);
-    border-radius: var(--ControlCornerRadius);
-    background: var(--CardBackgroundFillColorDefaultBrush);
-}
-.ui-card > .ui-card-icon { flex: none; display: flex; margin-inline-end: 14px; color: var(--TextFillColorPrimaryBrush); }
-.ui-card > .ui-card-head { flex: 1 1 auto; min-width: 0; }
-.ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-inline-start: 14px; }
-.ui-card-header { font-size: 14px; line-height: 20px; }
-.ui-card-desc { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
-
-/* CardExpander (CardExpander.xaml): a CardControl head that opens a
-   content area under it. The chevron turns half a turn over 0.167 s, and
-   the content slides out over 0.333 s and back over 0.167 s. */
-.ui-expander { border-radius: var(--ControlCornerRadius); }
-.ui-expander > .ui-card { width: 100%; box-sizing: border-box; text-align: start; color: inherit; font: inherit; cursor: pointer; }
-.ui-expander > .ui-card:hover { background: var(--SteelCardHoverBrush); }
-.ui-expander.expanded > .ui-card { border-end-start-radius: 0; border-end-end-radius: 0; }
-.ui-expander-chevron { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-block: -8px -8px; margin-inline: 8px -6px; color: var(--TextFillColorSecondaryBrush); }
-.ui-expander-chevron .ui-symbol { transition: transform 0.167s cubic-bezier(0, 0, 0, 1); }
-.ui-expander.expanded .ui-expander-chevron .ui-symbol { transform: rotate(180deg); }
-.ui-expander-body {
-    padding: 16px;
-    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
-    border-top: 0;
-    border-radius: 0 0 var(--ControlCornerRadius) var(--ControlCornerRadius);
-    background: var(--CardBackgroundFillColorSecondaryBrush);
-    animation: ui-expand 0.333s cubic-bezier(0, 0, 0, 1);
-}
-@keyframes ui-expand { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-
-/* ToggleSwitch (ToggleSwitch.xaml): a 40 by 20 track with a 12 knob, 14
-   under the pointer, stretched to 17 while pressed. Off: a clear track in
-   the strong stroke with a secondary knob. On: the accent with the knob in
-   the ink on accent. The words stand 8 after. The knob stands in the
-   track's middle, moved 9 toward its end, or 7.5 while pressed (77-103,
-   147-227, 271-299), so its places below count from the track's outer
-   edge. The track's line is a Rectangle's stroke (55-65), which layout
-   does not round and which takes no room from the knob, so it is an inset
-   ring of 1px where a Border's line takes --Hairline. */
-.ui-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 14px; }
-.ui-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
-.ui-toggle-track {
-    position: relative;
-    flex: none;
-    width: 40px;
-    height: 20px;
-    border-radius: 10px;
-    background: var(--ControlAltFillColorSecondary);
-    box-shadow: inset 0 0 0 1px var(--ControlStrongStrokeColorDefault);
-    transition: background-color 0.167s, box-shadow 0.167s;
-}
-.ui-toggle-track::after {
-    content: "";
-    position: absolute;
-    inset-inline-start: 5px;
-    top: 4px;
-    width: 12px;
-    height: 12px;
-    border-radius: 7px;
-    background: var(--TextFillColorSecondaryBrush);
-    transition: left 0.167s, right 0.167s, width 0.167s, height 0.167s, top 0.167s, background-color 0.167s;
-}
-.ui-toggle:hover .ui-toggle-track { background: var(--ControlAltFillColorTertiary); }
-.ui-toggle:hover .ui-toggle-track::after { inset-inline-start: 4px; top: 3px; width: 14px; height: 14px; }
-.ui-toggle:active .ui-toggle-track { background: var(--ControlAltFillColorQuarternary); }
-.ui-toggle:active .ui-toggle-track::after { inset-inline-start: 4px; width: 17px; }
-.ui-toggle input:checked + .ui-toggle-track { box-shadow: inset 0 0 0 1px transparent; background: var(--AccentFillColorDefaultBrush); }
-.ui-toggle input:checked + .ui-toggle-track::after { inset-inline-start: 23px; background: var(--TextOnAccentFillColorPrimary); }
-.ui-toggle:hover input:checked + .ui-toggle-track { background: var(--AccentFillColorSecondaryBrush); }
-.ui-toggle:hover input:checked + .ui-toggle-track::after { inset-inline-start: 22px; }
-.ui-toggle:active input:checked + .ui-toggle-track { background: var(--AccentFillColorTertiaryBrush); }
-.ui-toggle:active input:checked + .ui-toggle-track::after { inset-inline-start: 19px; }
-/* The app's keyboard focus ring, EmberFocusVisual (App.xaml 1537-1553),
-   which ToggleSwitch takes (ToggleSwitch.xaml 26, App.xaml 1552), around
-   the whole control: the track and its words (45-117). Its line runs from
-   0.5 to 2 outside the control (Shapes/Rectangle.cs 163-170) with its
-   middle rounded at 6 (233), which corners of 4.75 give an outline 0.5
-   out. The control draws nothing else on its corners. */
-.ui-toggle { border-radius: 4.75px; }
-.ui-toggle:has(input:focus-visible) { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
-.ui-toggle.disabled { opacity: 0.45; cursor: default; }
 
 /* CheckBox (wpfui 4.3.0 Controls/CheckBox/CheckBox.xaml 29-224, its colors
    Theme/Dark.xaml 387-400 with the ones PadForge pins, EmberTheme.cs
@@ -746,8 +636,7 @@
 .ui-slider:disabled { opacity: 0.4; }
 
 /* InfoBar (InfoBar.xaml): 16 by 12 inside a hairline, the severity's
-   filled icon at 16, the title heavier, the message after it, and a
-   dismiss button at the end. */
+   filled icon at 16 and the message after it. */
 .ui-infobar {
     display: flex;
     align-items: flex-start;
@@ -766,19 +655,6 @@
 .ui-infobar.error { background: var(--SystemFillColorCriticalBackground); }
 .ui-infobar.error > .ui-symbol { color: var(--SystemFillColorCritical); }
 .ui-infobar-text { flex: 1 1 auto; min-width: 0; }
-.ui-infobar-title { margin-inline-end: 14px; font-weight: 600; }
-.ui-infobar .ui-infobar-close {
-    flex: none;
-    display: flex;
-    margin-block: -2px 0; margin-inline: 12px 0;
-    padding: 4px;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--TextFillColorSecondaryBrush);
-    cursor: pointer;
-}
-.ui-infobar .ui-infobar-close:hover { background: var(--SubtleFillColorSecondary); color: var(--TextFillColorPrimaryBrush); }
 
 /* Flyout (Flyout.xaml): a popup with 12 of padding and corners 8 on the
    flyout fill, above its target unless placed elsewhere, fading in. */
@@ -842,6 +718,9 @@ html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
     pointer-events: auto;
 }
 .ui-scrollbar-track { position: absolute; inset-inline-start: 4px; width: 6px; pointer-events: auto; }
+/* A finger on the bar moves the thumb, so the browser does not scroll the
+   page under it and take the pointer away. */
+.ui-scrollbar-track, .ui-scrollbar-thumb, .ui-scrollbar-line { touch-action: none; }
 .ui-scrollbar-thumb { position: absolute; inset-inline-start: 0; inset-inline-end: 0; }
 .ui-scrollbar-thumb::before {
     content: "";

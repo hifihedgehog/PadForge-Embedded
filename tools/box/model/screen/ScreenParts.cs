@@ -40,7 +40,8 @@ internal interface IScreenPart : IDisposable
     void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now);
 
     /// <summary>A finger tapped a piece of its page that is neither a row nor a
-    /// hint that a controller has a press for.</summary>
+    /// hint that a controller has a press for. On a page with a keyboard every
+    /// hint comes here but the one that calls for the controllers.</summary>
     /// <param name="what">The hint, or the piece as the page's drawing names it
     /// (ScreenPainter.Parts).</param>
     void Tap(object what, ScreenFacts f, long now) { }

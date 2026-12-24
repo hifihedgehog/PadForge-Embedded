@@ -2,10 +2,10 @@
 // (PadForge bb59658c8), and PadForge's own (PadForge.App/Controls), each
 // named after its class, so a page can port its XAML element by element.
 // A page writes a control's HTML and calls BoxUI.upgrade(root) once
-// that HTML is in the document. Button, CardControl, the plain
-// ToggleSwitch, and PadForge's CardBorder, SettingRow and FoldList are CSS
-// alone (controls.css). A Slider takes its fill here. The others take
-// their behavior here, from the element's data-ui attribute.
+// that HTML is in the document. Button and PadForge's CardBorder,
+// SettingRow and FoldList are CSS alone (controls.css). A Slider takes its
+// fill here. The others take their behavior here, from the element's
+// data-ui attribute.
 (function (global) {
     "use strict";
 
@@ -127,63 +127,6 @@
         var d = el.getAttribute("data-d") || (name && lines && lines[name]);
         if (!d && global.console) console.warn("No geometry for " + (name || "a DecorativeStrokeIcon"));
         replace(el, strokeIcon(d, el.getAttribute("data-size"), el.getAttribute("data-width")));
-    };
-
-    // CardExpander (wpfui Controls/CardExpander/CardExpander.xaml): a card's
-    // head that opens the content under it. A click or Enter or Space on
-    // the head turns it, and the expander says "toggle" with
-    // detail.expanded.
-    kinds.CardExpander = function (el) {
-        var head = el.querySelector(".ui-card");
-        var body = el.querySelector(".ui-expander-body");
-        if (!head || !body) return;
-        head.setAttribute("role", "button");
-        if (!head.hasAttribute("tabindex")) head.tabIndex = 0;
-        if (!head.querySelector(".ui-expander-chevron")) {
-            var chevron = h("span", "ui-expander-chevron");
-            chevron.appendChild(symbol("ChevronDown24", 16));
-            head.appendChild(chevron);
-        }
-        function set(open) {
-            open = !!open;
-            el.classList.toggle("expanded", open);
-            head.setAttribute("aria-expanded", open ? "true" : "false");
-            body.hidden = !open;
-        }
-        el.boxExpander = {
-            expand: function (open) {
-                var was = el.classList.contains("expanded");
-                set(open);
-                if (was !== !!open) fire(el, "toggle", { expanded: !!open });
-            },
-            get expanded() { return el.classList.contains("expanded"); }
-        };
-        set(el.hasAttribute("data-expanded"));
-        head.addEventListener("click", function (e) {
-            // A control inside the head keeps its own click.
-            if (e.target.closest("button, a, input, select, .ui-combo, .ui-toggle") && e.target.closest(".ui-card-content")) return;
-            el.boxExpander.expand(!el.boxExpander.expanded);
-        });
-        head.addEventListener("keydown", function (e) {
-            if (e.target !== head || (e.key !== "Enter" && e.key !== " ")) return;
-            e.preventDefault();
-            el.boxExpander.expand(!el.boxExpander.expanded);
-        });
-    };
-
-    // ToggleSwitch (wpfui Controls/ToggleSwitch/ToggleSwitch.xaml) with its
-    // OnContent and OffContent: the words after the switch follow it.
-    kinds.ToggleSwitch = function (el) {
-        var input = el.querySelector("input");
-        var text = el.querySelector(".ui-toggle-text");
-        if (!input || !text) return;
-        function sync() {
-            var w = el.getAttribute(input.checked ? "data-on" : "data-off");
-            if (w != null) text.textContent = w;
-        }
-        input.addEventListener("change", sync);
-        el.boxToggle = { sync: sync };
-        sync();
     };
 
     // CheckBox (wpfui 4.3.0 Controls/CheckBox/CheckBox.xaml 29-224, with
@@ -502,11 +445,11 @@
     // and a number is held to data-min and data-max, which are the double's
     // whole range when the page sets none (Minimum and Maximum, 79-91).
     // Escape coming up puts the value's text back (280-302). The value is
-    // kept as read, and its text is the value rounded to data-decimals
-    // places, the MaxDecimalPlaces, 6 unless set (54-59), and written as
-    // "G" writes it (UpdateTextToValue, 448-458). The input says "change"
-    // when the value changes. With data-clear the box has the clear
-    // button of WPF-UI's own NumberBox style (below).
+    // kept as read, and its text is the value rounded to 6 places, the
+    // MaxDecimalPlaces (54-59), and written as "G" writes it
+    // (UpdateTextToValue, 448-458). The input says "change" when the value
+    // changes. With data-clear the box has the clear button of WPF-UI's own
+    // NumberBox style (below).
     kinds.NumberBox = function (el) {
         var input = el.querySelector("input");
         if (!input) return;
@@ -515,10 +458,6 @@
         if (isNaN(min)) min = -Number.MAX_VALUE;
         if (isNaN(max)) max = Number.MAX_VALUE;
         var small = parseFloat(el.getAttribute("data-step")) || 1, large = 10;
-        var decimals = el.hasAttribute("data-decimals") ? parseInt(el.getAttribute("data-decimals"), 10) : 6;
-        // Math.Round takes 0 to 15 places and throws past them (Math.cs 30
-        // and 1395-1398).
-        if (!(decimals >= 0 && decimals <= 15)) throw new RangeError("data-decimals runs from 0 to 15");
         var last = null;
         // NaN is neither over nor under a limit, so it passes, as in
         // ValidateInput (486-494).
@@ -528,7 +467,7 @@
             if (v < min) v = min;
             return v;
         }
-        function shown(v) { return v == null ? "" : formatDouble(netRound(v, decimals)); }
+        function shown(v) { return v == null ? "" : formatDouble(netRound(v, 6)); }
         // MoveCaretToTextEnd (499-502).
         function toEnd() {
             var n = input.value.length;
@@ -595,7 +534,7 @@
         var start = netTrim(input.value);
         last = clamp(start ? parseDouble(start) : null);
         input.value = shown(last);
-        input.setAttribute("inputmode", decimals ? "decimal" : "numeric");
+        input.setAttribute("inputmode", "decimal");
         input.setAttribute("role", "spinbutton");
         // The buttons are RepeatButtons (NumberBox.xaml 162-195). A press
         // steps at once (ClickMode Press, RepeatButton.cs 25). While the
@@ -698,7 +637,15 @@
         input.addEventListener("change", function (e) { if (!e.isTrusted) return; e.stopImmediatePropagation(); }, true);
         el.boxNumber = {
             get value() { return last; },
-            set: function (v) { last = clamp(v); write(shown(last)); }
+            // The box's answer to a commit can come after the next digit was
+            // typed. A value the box holds already leaves the text alone, as
+            // in commit.
+            set: function (v) {
+                v = clamp(v);
+                if (same(v, last)) return;
+                last = v;
+                write(shown(v));
+            }
         };
     };
 
@@ -982,12 +929,6 @@
         };
     }
 
-    // ComboBoxWidthBehavior.WidthGroup (Common/ComboBoxWidthBehavior.cs
-    // 35-37 and 223-246): each member of a group sized to its items keeps
-    // its own measure, and every member on the page, hidden ones included,
-    // since ReapplyGroup tests IsLoaded and not visibility, takes the
-    // group's widest measure, no wider than its own MaxWidth. A member not
-    // measured yet counts once it is.
     // A combo box's open list, placed as WPF places a ComboBox's Popup (wpf
     // Popup.cs, Placement Bottom), with the page's view for the monitor.
     // gap is the Popup's VerticalOffset, which moves the box's corners down
@@ -1069,6 +1010,12 @@
         return function () { ro.disconnect(); };
     }
 
+    // ComboBoxWidthBehavior.WidthGroup (Common/ComboBoxWidthBehavior.cs
+    // 35-37 and 223-246): each member of a group sized to its items keeps
+    // its own measure, and every member on the page, hidden ones included,
+    // since ReapplyGroup tests IsLoaded and not visibility, takes the
+    // group's widest measure, no wider than its own MaxWidth. A member not
+    // measured yet counts once it is.
     function widthGroup(name) {
         var boxes = [], most = 0;
         var selects = document.querySelectorAll("select[data-width-group][data-size-to-items]");
@@ -2426,70 +2373,13 @@
     };
 
     // InfoBar (wpfui Controls/InfoBar/InfoBar.xaml 39-150): the severity's
-    // filled icon goes in front unless the page put one there, and the
-    // dismiss button hides the bar and says "close".
+    // filled icon goes in front unless the page put one there.
     var SEVERITY = { "": "Info24", success: "CheckmarkCircle24", warning: "ErrorCircle24", error: "DismissCircle24" };
 
     kinds.InfoBar = function (el) {
         var sev = el.classList.contains("success") ? "success" : el.classList.contains("warning") ? "warning"
             : el.classList.contains("error") ? "error" : "";
         if (!el.querySelector(":scope > .ui-symbol")) el.insertBefore(symbol(SEVERITY[sev], 16, true), el.firstChild);
-        var close = el.querySelector(".ui-infobar-close");
-        if (close && !close.firstChild) close.appendChild(symbol("Dismiss24", 14));
-        if (close) close.addEventListener("click", function () {
-            el.hidden = true;
-            fire(el, "close");
-        });
-    };
-
-    // Flyout (wpfui Controls/Flyout/Flyout.xaml): a popup over its target,
-    // which data-target names by id. A click on the target opens or closes
-    // it, and a click elsewhere or Escape closes it.
-    kinds.Flyout = function (el) {
-        var target = document.getElementById(el.getAttribute("data-target"));
-        el.hidden = true;
-        el.setAttribute("role", "dialog");
-        if (target) target.addEventListener("click", function () {
-            if (el.hidden) UI.Flyout.show(el, target, el.getAttribute("data-placement"));
-            else UI.Flyout.hide(el);
-        });
-    };
-
-    UI.Flyout = {
-        // Shows el by target: above it unless placement is "bottom", or
-        // there is no room above.
-        show: function (el, target, placement) {
-            if (el.parentNode !== document.body) document.body.appendChild(el);
-            el.classList.add("ui-flyout");
-            el.hidden = false;
-            var r = target.getBoundingClientRect();
-            var w = el.offsetWidth, t = el.offsetHeight;
-            var left = Math.min(Math.max(4, r.left + (r.width - w) / 2), window.innerWidth - 4 - w);
-            var top = placement === "bottom" || r.top - t - 4 < 4 ? r.bottom + 4 : r.top - t - 4;
-            el.style.left = left + "px";
-            el.style.top = top + "px";
-            function away(e) { if (!el.contains(e.target) && !target.contains(e.target)) UI.Flyout.hide(el); }
-            function key(e) { if (e.key === "Escape") { UI.Flyout.hide(el); target.focus(); } }
-            // The flyout's popup does not stay open (Flyout.xaml 29), so it
-            // closes as the app is deactivated (Popup.cs 1752-1758 and
-            // 1790-1801): here, as the page's window loses the focus.
-            function gone() { UI.Flyout.hide(el); }
-            el._boxOff = function () {
-                document.removeEventListener("mousedown", away, true);
-                document.removeEventListener("keydown", key, true);
-                window.removeEventListener("blur", gone);
-            };
-            document.addEventListener("mousedown", away, true);
-            document.addEventListener("keydown", key, true);
-            window.addEventListener("blur", gone);
-            fire(el, "open");
-        },
-        hide: function (el) {
-            if (el.hidden) return;
-            el.hidden = true;
-            if (el._boxOff) el._boxOff();
-            fire(el, "close");
-        }
     };
 
     // CardFoldState (PadForge Common/CardFoldState.cs): the keys of the fold
@@ -2497,11 +2387,9 @@
     // profile. PadForge saves it with its own settings. Here it is kept in
     // the browser's storage under padforge.cardFoldState, so a part opened
     // once is open at the next visit. set() stores a real change only
-    // (48-56). snapshot() lists the keys in ordinal order (58-63). load()
-    // replaces the set, and every part on the page reads its key again
-    // (65-79). Storage is the set's file here, so load() also writes the
-    // set it was given there. A change made in another tab reaches this
-    // one the way a load does.
+    // (48-56). snapshot() lists the keys in ordinal order (58-63). After a
+    // change made in another tab, every part on the page reads its key
+    // again, as PadForge's do after a load (65-79).
     var FOLD_STORE = "padforge.cardFoldState";
 
     function keySet(keys) {
@@ -2535,12 +2423,7 @@
             else openKeys.delete(key);
             saveKeys();
         },
-        snapshot: function () { return Array.from(openKeys).sort(); },
-        load: function (keys) {
-            openKeys = keySet(keys);
-            saveKeys();
-            rereadParts();
-        }
+        snapshot: function () { return Array.from(openKeys).sort(); }
     };
 
     global.addEventListener("storage", function (e) {
@@ -2611,7 +2494,6 @@
         s.appendChild(p);
         return s;
     }
-    UI.shapeIcon = shapeIcon;
 
     // FoldPart (PadForge Controls/FoldPart.cs 11-146): a part that opens in
     // place. With data-state-key it opens as CardFoldState holds and stores
@@ -3758,12 +3640,12 @@
 
     // Redraws a control from what the page set on it: a Slider after its
     // min or max changed, a ComboBox's select after its options or value
-    // changed, a ToggleSwitch or a CheckBox after its box was checked in
-    // code, a FoldCard or MoreRow after its data attributes changed, a
-    // reset button after its label, title or words changed, a
-    // BatteryMeter, a KindIcon or a ColorPickerControl after its data
-    // changed, a ScrollViewer or DynamicScrollViewer after a change its
-    // observers do not see, such as its overflow set in code.
+    // changed, a CheckBox after its box was checked in code, a FoldCard or
+    // MoreRow after its data attributes changed, a reset button after its
+    // label, title or words changed, a BatteryMeter, a KindIcon or a
+    // ColorPickerControl after its data changed, a ScrollViewer or
+    // DynamicScrollViewer after a change its observers do not see, such as
+    // its overflow set in code.
     UI.refresh = function (el) {
         if (el.classList && el.classList.contains("ui-slider") && el.tagName === "INPUT") slider(el);
         else if (el.boxReset) el.boxReset.sync();
@@ -3773,8 +3655,6 @@
         else if (el.boxFold) el.boxFold.sync();
         else if (el.boxCombo) el.boxCombo.refresh();
         else if (el.boxBar) el.boxBar.update();
-        else if (el.closest && el.closest(".ui-toggle") && el.closest(".ui-toggle").boxToggle) el.closest(".ui-toggle").boxToggle.sync();
-        else if (el.boxToggle) el.boxToggle.sync();
         else if (el.closest && el.closest(".ui-check") && el.closest(".ui-check").boxCheck) el.closest(".ui-check").boxCheck.sync();
     };
 
@@ -3805,7 +3685,6 @@
         best.focus();
     });
 
-    UI.kinds = kinds;
     // String.Trim, for a page that reads typed text as PadForge's code
     // does (pages/pad-lights.js, the hex boxes).
     UI.netTrim = netTrim;

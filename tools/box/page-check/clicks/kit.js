@@ -427,6 +427,31 @@
         await sleep(100);
     }
 
+    // Has the browser behave as one on a touch screen, or ends that (cdp.py
+    // touchcall).
+    async function touchScreen(on) {
+        if (typeof global.cdpTouch !== "function") throw new Error("cdp.py's touch binding is not on the page");
+        global.cdpTouch(JSON.stringify({ type: "emulate", enabled: !!on }));
+        await sleep(100);
+    }
+
+    // One finger along points in the page's pixels: down at the first,
+    // through the rest in short steps, and up at the last. One point alone
+    // is a tap.
+    async function touchDrag(at) {
+        function send(type, x, y) { global.cdpTouch(JSON.stringify({ type: type, x: x, y: y })); }
+        send("touchStart", at[0][0], at[0][1]);
+        await sleep(30);
+        for (var i = 1; i < at.length; i++) {
+            for (var k = 1; k <= 10; k++) {
+                send("touchMove", at[i - 1][0] + (at[i][0] - at[i - 1][0]) * k / 10, at[i - 1][1] + (at[i][1] - at[i - 1][1]) * k / 10);
+                await sleep(16);
+            }
+        }
+        send("touchEnd", 0, 0);
+        await sleep(300);
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -504,7 +529,7 @@
 
     // The page's own connection, heard the same way: the change messages
     // the shell hands to padforge.model.receive, which it looks up on each
-    // message (web/shell/shell.js 122 and 234-238), in got as they come,
+    // message (web/shell/shell.js, connect), in got as they come,
     // until stop() puts the page's function back.
     function tap(id, members) {
         var model = global.padforge && global.padforge.model;
@@ -532,6 +557,25 @@
             return own.apply(this, arguments);
         };
         return { got: got, stop: function () { model.invoke = own; return got; } };
+    }
+
+    // Presses key on el times times, as a held key does. The box hears all
+    // that the page sends meanwhile 100 ms late, as over a slow Wi-Fi.
+    async function holdKey(el, key, times) {
+        var own = WebSocket.prototype.send;
+        WebSocket.prototype.send = function (data) {
+            var line = this;
+            setTimeout(function () { own.call(line, data); }, 100);
+        };
+        try {
+            for (var n = 0; n < times; n++) {
+                el.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true, repeat: n > 0 }));
+                await sleep(33);
+            }
+            await sleep(900);
+        } finally {
+            WebSocket.prototype.send = own;
+        }
     }
 
     // What a script hands back: the records of units whose writes the box
@@ -655,6 +699,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result, section: section, ownOffer: ownOffer, dropRecording: dropRecording
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, section: section, ownOffer: ownOffer, dropRecording: dropRecording
     };
 })(window);

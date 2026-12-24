@@ -45,7 +45,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Record a Gesture dialog the pad's page has open,
         /// which the page shows, or null while none is open. PadForge's pad
-        /// page shows it with ShowDialog (PadPage.xaml.cs 4806).</summary>
+        /// page shows it with ShowDialog (PadPage.xaml.cs 5005).</summary>
         public Views.TouchpadGestureRecorderDialog TouchpadRecorder
         {
             get => _touchpadRecorder;
@@ -150,7 +150,7 @@ namespace PadForge.Views
 
         /// <summary>After an engine tick (154) and a mouse move. The engine
         /// ticks once a poll while the dialog is open (InputManager.cs
-        /// 3713-3740), so this runs at the poll's rate. Most ticks only add a
+        /// 3713-3740 at bb59658c8), so this runs at the poll's rate. Most ticks only add a
         /// point to a stroke and move its mark (ContinueFinger, 344-356), and
         /// then only Marks is checked. A finger that comes down or lifts
         /// changes the surface's children and the fingers down, and a sample

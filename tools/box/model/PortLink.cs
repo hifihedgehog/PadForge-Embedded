@@ -10,7 +10,7 @@ namespace BoxModel
     /// pad's motors then, and when the bridge ends while its port is plugged
     /// in (BoxGadget.LinkDown). PadForge clears a slot's feedback only when it
     /// tears the slot's virtual controller down
-    /// (InputManager.Step5.VirtualDevices.cs 4228-4254), and HIDMaestro
+    /// (InputManager.Step5.VirtualDevices.cs 4228-4254 at bb59658c8), and HIDMaestro
     /// returns only its ports' outputs to zero on a reset
     /// (UsbipEmulatedDevice.Protocol.cs 81-101, HMPort.cs 358-363), which
     /// PadForge's handlers do not read (HMaestroVirtualController.cs 1703 and
@@ -90,15 +90,15 @@ namespace BoxModel
         }
 
         /// <summary>Drops a decoder's effects and clears a slot's feedback as
-        /// the teardown does (InputManager.Step5.VirtualDevices.cs 4231-4254).
+        /// the teardown does (InputManager.Step5.VirtualDevices.cs 4243-4266).
         /// The decoder goes first, its report followed by its apply as
         /// PadForge's handler calls them (HMaestroVirtualController.cs
-        /// 2191-2192). Both take the decoder's lock (HMaestroFfbDecoder.cs 211
+        /// 2201-2202). Both take the decoder's lock (HMaestroFfbDecoder.cs 211
         /// and 299), so a pass that was working out the old force has written
         /// it by then, and every later one finds none. The apply also brings
         /// to zero the motor pair the decoder keeps, which PadForge writes to
         /// the rumble packet on each pass (HMaestroVirtualController.cs
-        /// 992-994). A pass that ran between the reset's mark and its lock
+        /// 1002-1004). A pass that ran between the reset's mark and its lock
         /// would otherwise leave that pair at the old levels.</summary>
         internal static void Silence(HMaestroFfbDecoder decoder, PadForge.Engine.Vibration vib)
         {

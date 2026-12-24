@@ -8,7 +8,7 @@
 //   again (321), picks the device named N whose line under it is D, and
 //   opens the list once more, which keeps the pick. Import then makes the
 //   preset I, which closes the dialog and goes on the slot (344-369,
-//   PadPage.xaml.cs 5821-5832). It opens the dialog again, exports the
+//   PadPage.xaml.cs 5821-5832 at bb59658c8). It opens the dialog again, exports the
 //   preset and hands back its ids, kind, bus and descriptor, to be held
 //   against the device's.
 //   {"phase":"present","id":I,"device":N} picks the preset I on the slot,

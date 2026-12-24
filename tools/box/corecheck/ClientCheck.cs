@@ -72,6 +72,7 @@ static partial class ClientCheck
     sealed class Screen : IScreen
     {
         readonly object _gate = new();
+        readonly AutoResetEvent _wake = new(false);
         IScreenSource _source;
         bool _began, _needsKey;
         volatile bool _stop;
@@ -107,7 +108,7 @@ static partial class ClientCheck
             while (!_stop)
             {
                 lock (_gate) Turn();
-                Thread.Sleep(5);
+                _wake.WaitOne((int)Math.Min(Source?.RestMicros / 1000 ?? 500, 500));
             }
         }
 
@@ -132,13 +133,18 @@ static partial class ClientCheck
             }
         }
 
-        public void Wake() => Interlocked.Increment(ref Wakes);
+        public void Wake()
+        {
+            Interlocked.Increment(ref Wakes);
+            _wake.Set();
+        }
 
         internal int Listeners => Changed.GetInvocationList().Length;
 
         public void Show(IScreenSource source)
         {
             lock (_gate) (_source, _began, _needsKey) = (source, false, true);
+            _wake.Set();
         }
 
         /// <summary>The source that is shown.</summary>
@@ -480,6 +486,7 @@ static partial class ClientCheck
             ThePcsKeys(box, pc);
             ThePageKeys(box, pc);
             TheDark(box, pc);
+            TheWait(box, pc);
             TheOthers(box, pc);
             TheTroubles(box, pc);
             TheLast(box, pc);
@@ -989,6 +996,61 @@ static partial class ClientCheck
         Until(() => box.Client.Page?.Id == "start");
     }
 
+    /// <summary>Somebody asks for a PC by a finger, a keyboard or a browser while
+    /// another plays with the controllers.</summary>
+    static void TheWait(Box box, Pc pc)
+    {
+        void Ask(string what)
+        {
+            box.Client.Watch(s_pcId.ToLowerInvariant());
+            Is(what, pc.Next(), Playing);
+        }
+        Until(() => box.Client.Page?.Id == "start" && box.Pads.Held);
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Comes("others have the controllers", () => !box.Pads.Held);
+
+        Ask("a PC is asked for all the same");
+        pc.Say("""{"type":"waiting","pc":"DESK","seconds":60}""");
+        Until(() => box.Client.Page?.Title == "Allow It on Desk");
+        Is("the screen's thread looks for the answer ten times a second", box.Screen.Source?.RestMicros == 100_000);
+        Volatile.Write(ref s_ahead, s_ahead + 61_000);
+        Stays("the question outlasts the card on the PC", () => box.Client.Page?.Id == "asking" && !box.Screen.Shown.Empty && pc.HeardNothing);
+        pc.End("""{"type":"ended","why":"noAnswer","seconds":0}""");
+        Comes("so the page says that nobody answered, and asks again", () => box.Shows, "No Answer / Nobody answered the card on Desk. (>Ask Again, Back)");
+        Is("the screen's thread has nothing left to do", box.Screen.Source?.RestMicros == long.MaxValue);
+        Is("the controllers stay with the others", !box.Pads.Held);
+        Volatile.Write(ref s_ahead, s_ahead + 59_000);
+        Stays("that stands for a minute", () => box.Client.Page?.Id == "over noAnswer");
+        Volatile.Write(ref s_ahead, s_ahead + 1_000);
+        Comes("and no longer", () => box.Client.Page == null && box.Screen.Shown.Empty && box.Screen.Source == null);
+
+        Ask("the PC allows it and shows its lock screen");
+        pc.IsStill = true;
+        pc.Allow();
+        pc.Say("""{"type":"held","on":true}""");
+        Comes("which no program may see", () => box.Client.Page?.Title, "Waiting for Windows");
+        Volatile.Write(ref s_ahead, s_ahead + 61_000);
+        Stays("the display waits for the picture", () => box.Client.Page?.Id == "asking" && !box.Screen.Shown.Empty && pc.HeardNothing);
+        pc.IsStill = false;
+        pc.Say("""{"type":"held","on":false}""");
+        Comes("and shows it", () => box.Client.Page == null && box.Client.Numbers()?.State == LinkWatchState.Watching && box.Screen.Pictures > 0);
+        Is("the screen's thread turns every 5 ms for it", box.Screen.Source?.RestMicros == 5_000);
+        box.Client.Stop(s_pcId);
+        Is("until somebody stops it", pc.Next(), Leaves);
+
+        Until(() => box.Client.Page?.Id == "start");
+        box.Client.Watch("EE");
+        Until(() => box.Client.Page?.Id == "asking");
+        Volatile.Write(ref s_ahead, s_ahead + 599_000);
+        Stays("a PC that cannot be reached is looked for", () => box.Client.Page?.Id == "asking");
+        Volatile.Write(ref s_ahead, s_ahead + 1_000);
+        Comes("for ten minutes", () => box.Client.Page == null && box.Screen.Shown.Empty && box.Screen.Source == null);
+        Volatile.Write(ref s_ahead, s_ahead + ScreenLight.RestMs);
+        box.Pads.Look(PadGlance.Both);
+        Comes("View and Menu light the display", () => box.Client.Page?.Id == "start" && box.Pads.Held);
+    }
+
     static void TheOthers(Box box, Pc pc)
     {
         box.Motion = true;
@@ -1050,6 +1112,17 @@ static partial class ClientCheck
         Is("the picture went on", pc.HeardNothing && box.Client.Numbers()?.State == LinkWatchState.Watching);
         box.Pads.Press(PadKey.Back);
         Until(() => box.Client.Page == null);
+
+        // A name that stands twice, and one that is half a character.
+        said = box.Lines.Count;
+        pc.Say("""{"type":"allowed","displays":[{"id":"1","id":"2","width":1,"height":1}]}""");
+        pc.Say("""{"type":"allowed","view":{"quality":"best","quality":"best"}}""");
+        pc.Say("{\"type\":\"input\",\"\\ud800\":1}");
+        pc.Say("""{"type":"held","on":true}""");
+        Comes("the PC's next message counts after some that cannot be read", () => box.Client.Page?.Title, "Waiting for Windows");
+        pc.Say("""{"type":"held","on":false}""");
+        Comes("and the one after it", () => box.Client.Page == null);
+        Is("they cost the display nothing", !box.Lines.Skip(said).Any(l => l.Contains("Exception")));
 
         pc.IsStill = true;
         Stays("a screen on which nothing changes is no trouble", () => box.Client.Page == null);

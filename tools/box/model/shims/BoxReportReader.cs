@@ -3,10 +3,11 @@
 // hands out through Raw Input (RecorderReaders.cs 200-278 and 751-790 at
 // bb59658c8). PadForge's listener registers for every joystick and game pad,
 // and RawReportTap keeps the reports of the pads a recording watches
-// (RawInputListener.cs 1869). winshim's Raw Input lists keyboards and mice
-// alone, so on the box that second reader is the pad's own hidraw node, and
-// the kernel gives every program that has a node open each report of its own
-// (drivers/hid/hidraw.c 570-596 at raspberrypi-linux c9052a6).
+// (RawInputListener.cs 1920). winshim's Raw Input lists a controller only when
+// it has a relative value, so on the box that second reader is the pad's own
+// hidraw node, and the kernel gives every program that has a node open each
+// report of its own (drivers/hid/hidraw.c 570-596 at raspberrypi-linux
+// c9052a6).
 // model/lines.json puts Find in place of the walk over Raw Input's devices,
 // PreparsedOf in place of RIDI_PREPARSEDDATA and Read after the tap's Watch.
 // The controls, the plans, the parse and the comparison are PadForge's.

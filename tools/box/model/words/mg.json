@@ -365,5 +365,13 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "Manoratra ny bokotra tsirairay amin'ny fitendry virtoaly ny PadForge, ary hitan'ny ordinatera ho toy ny modely fidinao eto ilay fitendry. Fitendry tsotra ny Par d\u00e9faut. Afenin'ny tabilaon'ny fanendrena ireo bokotra tsy azon'ilay modely alefa.",
   "Pad_Kbm_Device_Mouse_Tooltip": "Mamindra ny tondro amin'ny totozy virtoaly ny PadForge, ary hitan'ny ordinatera ho toy ny modely fidinao eto ilay totozy. Totozy tsotra ny Par d\u00e9faut. Afenin'ny tabilaon'ny fanendrena ireo bokotra sy kodiarana tsy ananan'ilay modely.",
   "About_Description": "Ataon'i PadForge hitovy amin'ny contr\u00f4leur rehetra ny input rehetra. Ny gamepad, joystick, familiana, fitendry, totozy, efijery tactile, fitaovana MIDI ary finday dia mitondra contr\u00f4leur virtoaly izay raisin'ny lalao ho fitaovana tena izy: takelaka Xbox, PlayStation, Nintendo ary Steam, takelaka SInput, output MIDI, fitendry sy totozy, na fitaovana manokana toy ny flight stick na familiana. Ny HIDMaestro no mamorona ny gamepad virtoaly, ny SDL3 no mamaky ny contr\u00f4leur, ary ny Linux no mamaky ny fitendry sy ny totozy ary mitondra ny MIDI miditra sy mivoaka.",
-  "About_Tagline": "Fork vaovao an'ny x360ce, naorina indray tamin'ny SDL3 ary .NET 10"
+  "About_Tagline": "Fork vaovao an'ny x360ce, naorina indray tamin'ny SDL3 ary .NET 10",
+  "Update_NoBuildForThisPc": "Mbola tsy manana build ho an'ny processeur an'ity fitaovana ity ny version vaovao indrindra.",
+  "RemoteLink_StatusWrongMachine": "Voaaro ho an'ny fitaovana hafa ny famantarana Remote Link. Mifindr\u00e0 amin'ny fomba portable ao amin'ny fitaovana voalohany mba hamindrana azy.",
+  "Dashboard_HeadTrackingFooter": "Mandeha amin'ny OpenTrack sy ny tracker rehetra mandefa ny output UDP.",
+  "Dashboard_HeadTrackingDesc": "Mamaky ny toeran'ny loha avy amin'ny fivoahana UDP an'ny OpenTrack, ary asehony ho axe enina ao amin'ny fitaovana Head tracker: yaw, pitch, roll ary ireo fifindrana telo. Ampifandraiso amin'ny axe stick ny yaw an'ny loha mba hijerena manodidina raha mijanona eo amin'ny bokotra ny ankihibe roa.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Raiso amin'ny UDP ny fanarahana ny loha.",
+  "Extras_PageLine_HeadTracking": "Mijery ny manodidina amin'ny alalan'ny head tracker raha mijanona eo amin'ny bokotra ny ankihibe roa.",
+  "Extras_Tile_HeadTracking": "Mijery ny manodidina amin'ny alalan'ny head tracker.",
+  "Mapping_AxisRelative_Tooltip": "Ho an'ny trackball na spinner izay mitatitra ny halaviran'ny nihodinany. Raha miasa, ny axe dia mitazona toerana toy ny ataon'ny Dian'ny totozy ary mampiasa ny fikirakirana momba ny dia."
 }

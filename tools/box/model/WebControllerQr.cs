@@ -1,6 +1,6 @@
 // The Web Controller's QR codes on the box. PadForge draws each as a frozen
 // 8-bit gray bitmap (WebControllerServer.RenderQr, 1166-1195) and binds an
-// Image to it (ExtrasPage.xaml 586-593 and 781-787). The page cannot read the
+// Image to it (ExtrasPage.xaml 586-593 and 781-787 at bb59658c8). The page cannot read the
 // box's ImageSource, so the Dashboard carries each code beside it as a PNG
 // made from PadForge's own pixels.
 using System;

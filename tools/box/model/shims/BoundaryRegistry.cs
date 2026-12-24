@@ -75,10 +75,6 @@ namespace Microsoft.Win32
 
         public RegistryView View { get; }
 
-        public int SubKeyCount { get { lock (s_lock) return Live().Keys.Count; } }
-
-        public int ValueCount { get { lock (s_lock) return Live().Values.Count; } }
-
         public static RegistryKey OpenBaseKey(RegistryHive hKey, RegistryView view)
         {
             string name = hKey switch

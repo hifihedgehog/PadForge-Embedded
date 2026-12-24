@@ -63,17 +63,18 @@ namespace BoxModel
             });
             // The page of one of the two is open. It says so every few seconds,
             // and that it closed. arg: { "key": "ScreenOverlay" or "Crosshair",
-            // "open" }.
+            // "open", "page": the browser page's own name }.
             Add(gw, typeof(PageRoot), "OverlayPageOpen", (_, a, _) =>
             {
                 if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("key", out var key) || key.ValueKind != JsonValueKind.String) return;
                 bool open = a.TryGetProperty("open", out var o) && o.ValueKind == JsonValueKind.True;
+                string page = a.TryGetProperty("page", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : "";
                 (key.GetString() switch
                 {
                     "ScreenOverlay" => OverlayDesktop.OverlaysPage,
                     "Crosshair" => OverlayDesktop.CrosshairsPage,
                     _ => null,
-                })?.Says(open);
+                })?.Says(open, page);
             });
         }
 

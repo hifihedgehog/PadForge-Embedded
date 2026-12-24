@@ -11,7 +11,7 @@
 // the variable of the same name with Top for Brush to its first stop, where
 // the sheet has one (shell.css, CardStrokeColorDefaultTop). The root
 // element's data-theme names the theme: PadForge shows its steel ground on
-// Dark only (MainWindow.xaml 29-35 and MainWindow.xaml.cs 8061-8068). The box
+// Dark only (MainWindow.xaml 29-35 and MainWindow.xaml.cs 8061-8068 at bb59658c8). The box
 // sends each look whole, as one change of the root's Look. Once a look's
 // variables are set, the window gets an event named padforge-look-applied, as
 // ThemeManager raises Applied once it has put a look on (ThemeManager.cs 66

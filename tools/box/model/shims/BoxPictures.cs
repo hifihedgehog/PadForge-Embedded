@@ -122,6 +122,41 @@ namespace BoxModel
             internal int Width, Height;
             internal FrameRecord[] Frames;
             internal byte[] Bytes;
+
+            // A GIF's decoder and what it says of each frame, held with this
+            // object's lock from the first frame read to the last. Opening
+            // one goes over the whole file, which took longer for each frame
+            // the more of them there were. When the last frame is never read,
+            // the collector ends it with the picture.
+            SKData _data;
+            SKCodec _codec;
+            SKCodecFrameInfo[] _infos;
+
+            internal SKCodec Open(out SKCodecFrameInfo[] infos)
+            {
+                if (_codec == null)
+                {
+                    _data = SKData.CreateCopy(Bytes);
+                    _codec = SKCodec.Create(_data);
+                    if (_codec == null)
+                    {
+                        Close();
+                        throw new FileFormatException("The picture no longer decodes.");
+                    }
+                    _infos = _codec.FrameInfo;
+                }
+                infos = _infos;
+                return _codec;
+            }
+
+            internal void Close()
+            {
+                _codec?.Dispose();
+                _data?.Dispose();
+                _codec = null;
+                _data = null;
+                _infos = null;
+            }
         }
 
         /// <summary>The file in <paramref name="bytes"/> by its header, or
@@ -191,25 +226,30 @@ namespace BoxModel
             long canvasPixels = (long)picture.Width * picture.Height;
             if (canvasPixels > PixelBudget) throw new OverflowException("The picture is larger than the box decodes.");
             if (picture.Kind != Kind.Gif) return DecodeWhole(picture, out _, out _, 0, 0);
-            using var data = SKData.CreateCopy(picture.Bytes);
-            using var codec = SKCodec.Create(data) ?? throw new FileFormatException("The picture no longer decodes.");
             var info = new SKImageInfo(picture.Width, picture.Height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
             var canvas = new byte[checked((int)(canvasPixels * 4))];
-            // Each frame alone: Skia draws a frame over the one it needs
-            // first, and told that the zeroed canvas holds that one, it draws
-            // the frame over nothing. A frame after one that restores the
-            // previous canvas names its required frame, since Skia's
-            // SkCodec::handleFrameIndex refuses that one as the prior.
-            int prior = -1;
-            var infos = codec.FrameInfo;
-            if (index > 0 && index < infos.Length && infos[index].RequiredFrame >= 0)
-                prior = infos[index - 1].DisposalMethod == SKCodecAnimationDisposalMethod.RestorePrevious
-                    ? infos[index].RequiredFrame : index - 1;
-            var options = new SKCodecOptions(index, prior) { ZeroInitialized = SKZeroInitialized.Yes };
-            var handle = GCHandle.Alloc(canvas, GCHandleType.Pinned);
             SKCodecResult result;
-            try { result = codec.GetPixels(info, handle.AddrOfPinnedObject(), info.RowBytes, options); }
-            finally { handle.Free(); }
+            lock (picture)
+            {
+                var codec = picture.Open(out var infos);
+                // Each frame alone: Skia draws a frame over the one it needs
+                // first, and told that the zeroed canvas holds that one, it
+                // draws the frame over nothing. A frame after one that
+                // restores the previous canvas names its required frame, since
+                // Skia's SkCodec::handleFrameIndex refuses that one as the
+                // prior.
+                int prior = -1;
+                if (index > 0 && index < infos.Length && infos[index].RequiredFrame >= 0)
+                    prior = infos[index - 1].DisposalMethod == SKCodecAnimationDisposalMethod.RestorePrevious
+                        ? infos[index].RequiredFrame : index - 1;
+                var options = new SKCodecOptions(index, prior) { ZeroInitialized = SKZeroInitialized.Yes };
+                var handle = GCHandle.Alloc(canvas, GCHandleType.Pinned);
+                try { result = codec.GetPixels(info, handle.AddrOfPinnedObject(), info.RowBytes, options); }
+                finally { handle.Free(); }
+                // A frame that did not decode whole leaves the decoder in the
+                // middle of it.
+                if (result != SKCodecResult.Success || index == picture.Frames.Length - 1) picture.Close();
+            }
             Settle(result, picture.Kind, canvas);
             // The frame's own rectangle, within the canvas.
             var own = new byte[frame.Width * frame.Height * 4];
@@ -1076,23 +1116,25 @@ namespace BoxModel
         }
 
         /// <summary>A pen in a solid color as Skia's stroke, or null for a
-        /// pen the box does not draw.</summary>
+        /// pen the box does not draw. Skia has one cap for the ends of a line
+        /// and of its dashes. A dashed line takes the dashes'.</summary>
         internal static SKPaint Stroke(Pen pen)
         {
             if (pen == null || pen.Thickness <= 0 || pen.Brush is not SolidColorBrush brush) return null;
+            var dashes = pen.DashStyle?.Dashes is { Count: >= 2 } d ? d : null;
             var paint = new SKPaint
             {
                 IsAntialias = true,
                 Style = SKPaintStyle.Stroke,
                 Color = ColorOf(brush),
                 StrokeWidth = (float)pen.Thickness,
-                StrokeCap = pen.StartLineCap switch { PenLineCap.Round => SKStrokeCap.Round, PenLineCap.Square => SKStrokeCap.Square, _ => SKStrokeCap.Butt },
+                StrokeCap = (dashes != null ? pen.DashCap : pen.StartLineCap) switch { PenLineCap.Round => SKStrokeCap.Round, PenLineCap.Square => SKStrokeCap.Square, _ => SKStrokeCap.Butt },
                 StrokeJoin = pen.LineJoin switch { PenLineJoin.Round => SKStrokeJoin.Round, PenLineJoin.Bevel => SKStrokeJoin.Bevel, _ => SKStrokeJoin.Miter },
                 // A corner right at the limit keeps its point in WPF. A
                 // triangle's is at 2, which PadForge's outline pen has.
                 StrokeMiter = (float)Math.Max(1, pen.MiterLimit) * 1.001f,
             };
-            if (pen.DashStyle?.Dashes is { Count: >= 2 } dashes)
+            if (dashes != null)
             {
                 var intervals = new float[dashes.Count % 2 == 0 ? dashes.Count : dashes.Count * 2];
                 for (int i = 0; i < intervals.Length; i++) intervals[i] = (float)Math.Max(0.01, dashes[i % dashes.Count] * pen.Thickness);

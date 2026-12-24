@@ -130,10 +130,14 @@ SDL for Linux
   controllers.
   The Rift DK1's sensor fusion among them is a port of OpenHMD's,
   Copyright 2013 Fredrik Hultin and Jakob Bornecrantz, under the Boost
-  Software License 1.0, as LICENSE gives. libsdlble.so beside it holds
-  that SDL's drivers for Bluetooth LE controllers and for the force
-  feedback of serial I-Force wheels and joysticks with their protocol
-  sources and headers, also unchanged and under the same license.
+  Software License 1.0, as LICENSE gives. libSDL3.so.0 holds that fusion
+  too, the configuration key of Windows Mixed Reality controllers from
+  Monado, Copyright 2021 Jan Schmidt, under the same license, and HIDAPI,
+  Copyright 2010 Alan Ott, Signal 11 Software. LICENSE gives the text of
+  each. libsdlble.so beside it holds that SDL's drivers for Bluetooth LE
+  controllers and for the force feedback of serial I-Force wheels and
+  joysticks with their protocol sources and headers, also unchanged and
+  under SDL's license.
   gamecontrollerdb-box.txt beside it holds rows of SDL_GameControllerDB
   (https://github.com/mdqinc/SDL_GameControllerDB) at the commit the SDL
   fork pins, five of its Windows rows with the platform changed and 191

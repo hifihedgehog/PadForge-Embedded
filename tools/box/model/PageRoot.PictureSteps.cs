@@ -51,14 +51,14 @@ public sealed partial class PageRoot
     /// <summary>Runs a press whose file dialog takes a picture PadForge
     /// keeps by its path (FlydigiScreenDialog.xaml.cs 251-277 and
     /// KeyboardScreenDialog.xaml.cs 225-253), with the first file the page
-    /// posted. The box keeps the file beside its program under its own name
-    /// (Keep), where PadForge stores it by a path from the program's folder,
-    /// and without one the dialog answers as canceled. A file of another kind
-    /// than the dialogs' filter offers first is kept as .png when it holds a
-    /// picture, and otherwise stays where it was posted, for PadForge's lines
-    /// to refuse. The copy goes again when the dialog did not take it.
-    /// Answers the copy the dialog holds when this call made it, else
-    /// null.</summary>
+    /// posted. The box keeps the file in <see cref="KeptFolder"/> under its
+    /// own name (Keep), and PadForge stores it by a path from the program's
+    /// folder. Without a file the dialog answers as canceled. A file of
+    /// another kind than the dialogs' filter offers first is kept as .png
+    /// when it holds a picture, and otherwise stays where it was posted, for
+    /// PadForge's lines to refuse. The copy goes again when the dialog did
+    /// not take it. Answers the copy the dialog holds when this call made
+    /// it, else null.</summary>
     static string WithKeptPicture(JsonElement a, System.Action run, System.Func<string, bool> holds)
     {
         string upload = null;
@@ -67,7 +67,7 @@ public sealed partial class PageRoot
             string path = null;
             bool made = false;
             if (Tokens(a) is { Count: > 0 } tokens && Transfers.TakeUpload(tokens[0], out upload))
-                path = PictureKind(upload) is string kind ? Keep(upload, kind, out made) : upload;
+                path = PictureKind(upload) is string kind ? Keep(upload, kind, KeptFolder, out made) : upload;
             if (path == null)
             {
                 run();

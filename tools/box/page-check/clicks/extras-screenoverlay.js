@@ -146,7 +146,13 @@
         check(await B.press(b1, "ArrowRight", "the overlay on the picture"), "the arrow key was not taken");
         await B.press(b1, "ArrowDown", "the overlay on the picture");
         await B.waitFor(function () { return spot(1).Left === 1 && spot(1).Top === 1; }, 5000, "the arrow keys to move it");
-        out.records.push({ line: 2522, check: "on the picture of the display a drag moves an overlay, its corner sizes it and the arrow keys move it by a pixel, all held on the display, read on a fresh connection" });
+        async function hold(key, left) {
+            await B.holdKey(b1, key, 15);
+            check(spot(1).Left === left && stands(spot(1)), "15 presses of a held " + key + " end at " + spot(1).Left + ", not " + left);
+        }
+        await hold("ArrowRight", 16);
+        await hold("ArrowLeft", 1);
+        out.records.push({ line: 2522, check: "on the picture of the display a drag moves an overlay, its corner sizes it and the arrow keys move it by a pixel a press, a held key's too, all held on the display, read on a fresh connection" });
 
         B.step("the card");
         c1 = cards()[0];

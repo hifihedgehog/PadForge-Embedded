@@ -20,28 +20,30 @@ namespace BoxModel
 
         DispatcherTimer _midiFrames;
 
-        /// <summary>The frames run while the box's window shows the Devices
-        /// page with a MIDI device picked, as the views paint only while they
-        /// are visible (MidiPreviewView.xaml.cs 667).</summary>
+        /// <summary>The frames run while a page is shown and the box's window
+        /// shows the Devices page with a MIDI device picked, as the views paint
+        /// only while they are visible (MidiPreviewView.xaml.cs 667).</summary>
         void StartMidiReadout()
         {
             var devices = _main.Devices;
             _midiFrames = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MidiFrameMs) };
             _midiFrames.Tick += (_, _) => devices.ReadLiveMidi();
-            void Sync()
+            devices.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DevicesViewModel.IsMidiDevice)) SyncMidiReadout(); };
+            _main.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedNavTag)) SyncMidiReadout(); };
+            SyncMidiReadout();
+        }
+
+        void SyncMidiReadout()
+        {
+            var devices = _main.Devices;
+            bool shown = PagesShown && devices.IsMidiDevice && _main.SelectedNavTag == "Devices";
+            if (shown == _midiFrames.IsEnabled) return;
+            if (shown)
             {
-                bool shown = devices.IsMidiDevice && _main.SelectedNavTag == "Devices";
-                if (shown == _midiFrames.IsEnabled) return;
-                if (shown)
-                {
-                    devices.ForgetMidiPulses();
-                    devices.ReadLiveMidi();
-                }
-                _midiFrames.IsEnabled = shown;
+                devices.ForgetMidiPulses();
+                devices.ReadLiveMidi();
             }
-            devices.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DevicesViewModel.IsMidiDevice)) Sync(); };
-            _main.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedNavTag)) Sync(); };
-            Sync();
+            _midiFrames.IsEnabled = shown;
         }
     }
 }

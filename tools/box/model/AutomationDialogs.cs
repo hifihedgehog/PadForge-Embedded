@@ -66,7 +66,7 @@ namespace PadForge.ViewModels
         /// the page's root sets.</summary>
         public ScriptLibraryRows ScriptsCardModel { get; internal set; }
 
-        /// <summary>Save a Library's file types (ExtrasPage.xaml.cs 325-359):
+        /// <summary>Save a Library's file types (ExtrasPage.xaml.cs 350-384):
         /// each library's words for its file, as the Save dialog lists
         /// them.</summary>
         public IReadOnlyList<string> AutomationLibraryNames =>

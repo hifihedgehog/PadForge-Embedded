@@ -143,7 +143,8 @@
         B.step("a setting on Settings, by Enter");
         location.hash = "#/home";
         await B.sleep(800);
-        var rate = settings().SelectedPollingRateIndex;
+        var rate = (settings().SelectedPollingRateChoice || {}).Name;
+        must(rate, "Settings names no polling rate");
         await type("polling rate");
         var l = line(window, "Polling Rate", { title: /^Polling Rate/, where: /Settings/ });
         must(l.value.length > 0, "Polling Rate shows no value");
@@ -151,7 +152,7 @@
         var L = await landed("Polling Rate");
         must(location.hash === "#/settings", "the page went to " + location.hash);
         must(L.target.contains(document.activeElement), "Enter did not give Polling Rate's input the focus");
-        must(settings().SelectedPollingRateIndex === rate, "the landing changed the polling rate");
+        must((settings().SelectedPollingRateChoice || {}).Name === rate, "the landing changed the polling rate");
         out.records.push({ line: 84, check: "\"polling rate\" gives the setting under its group with its page and value, and Enter goes to Settings, opens its group, rings its row and gives its input the focus" });
 
         B.step("a setting under a card's title of the same words, and the settings only the box has");

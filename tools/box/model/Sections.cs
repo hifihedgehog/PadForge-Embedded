@@ -19,7 +19,7 @@ namespace PadForge.ViewModels
 
         /// <summary>Raises LastTabsOfSections whenever a section's last tab
         /// can have moved: on a new SelectedConfigTab (PadViewModel.cs
-        /// 8604-8616), and on ResetSectionMemory (PadViewModel.Sections.cs
+        /// 8604-8616 at bb59658c8), and on ResetSectionMemory (PadViewModel.Sections.cs
         /// 109-120), which always raises MacrosPartIndex (233-238). The
         /// tabs are display state, not a setting, so the change is raised
         /// inside the scope that keeps such writes from marking the settings

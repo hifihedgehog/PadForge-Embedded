@@ -2,7 +2,7 @@
 // 15569-15596) and Pick a Sound (pages/pad-pick-sound.js,
 // PickSoundDialog.xaml) on a box. The run makes an Xbox controller with no
 // device, as Add a Controller's tiles make one (MainWindow.xaml.cs
-// 6264-6281), makes a sound macro with New Sound Macro's command
+// 6264-6281 at bb59658c8), makes a sound macro with New Sound Macro's command
 // (PadViewModel.cs 7365-7380), picks its Play Sound step and reads each
 // change back on a fresh connection. The computer's file picker is stood
 // in for: the page gets the run's own files when it opens one, or a
@@ -19,7 +19,7 @@
 //   in window.__boxClick, Play's, whose Preview then runs at the end.
 // - Browse... with no package holding a sound opens the file picker,
 //   which offers the dialog's first kinds, and its file becomes the
-//   step's, kept beside the box's program. The same file again keeps the
+//   step's, kept in the box's "kept" folder. The same file again keeps the
 //   one copy. A file of another kind is kept nowhere and changes nothing,
 //   and so do a file named as a package that is none and a canceled
 //   picker. A package with one sound registers, and its sound becomes the
@@ -34,10 +34,11 @@
 //   package of two sounds, which opens the window again for its sounds
 //   without Browse Files, and with the picker canceled.
 // The run removes its macro, its packages from the registry and its
-// controller at the end, whatever happened before. The files it posts
-// stay beside the box's program for the run's operator to delete. Run it
-// on the board with the settings copied first and put back after, where the
-// box lists no controller and no sound package.
+// controller at the end, whatever happened before. The sounds it posts go
+// with the box's next start (model/PageRoot.Packages.cs, SweepKept), and the
+// packages stay beside the box's program for the run's operator to delete.
+// Run it on the board with the settings copied first and put back after,
+// where the box lists no controller and no sound package.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -68,7 +69,7 @@
         cancel: "Cancel", // 63
         play: "Play {0}" // 4542
     };
-    var ACCEPT = ".wav,.mp3,.m4a,.aac,.wma,.flac,.pfsounds";
+    var ACCEPT = ".wav,.mp3,.m4a,.aac,.wma,.flac,.pfsounds,.ogg";
     var ONE = "PageCheckOne", TWO = "PageCheckTwo";
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -532,7 +533,7 @@
         }
 
         rec(15576, "Browse... opens the computer's picker while no package holds a sound, offering " + ACCEPT + ": a sound file "
-            + "becomes the step's, kept beside the box's program, the same file again keeps the one copy, a text file, a file "
+            + "becomes the step's, kept on the box, the same file again keeps the one copy, a text file, a file "
             + "named as a package that is none and a canceled picker change nothing, and a package of one sound registers and "
             + "makes it the step's. With a package's sound it opens Pick a Sound and no "
             + "picker. Read on a fresh connection");

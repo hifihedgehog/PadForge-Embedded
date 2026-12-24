@@ -78,9 +78,9 @@ namespace HIDMaestro
         /// numbers. None on a kernel with no hidraw. A listing that fails
         /// throws, and the dialog says why (ManageProfilesDialog.xaml.cs
         /// 279-284). It reads sysfs itself and not through
-        /// BoxHidDevices.PresentPaths, which keeps a record for each thread
-        /// and leaves a node that changed hands out of one walk, for the
-        /// callers that cache what they read of a path.</summary>
+        /// BoxHidDevices.PresentPaths, which keeps a record for each walker
+        /// and leaves a node that changed hands out of one of its walks, for
+        /// the callers that cache what they read of a path.</summary>
         static IEnumerable<string> Nodes()
         {
             if (!Directory.Exists(HidrawClass)) return Array.Empty<string>();

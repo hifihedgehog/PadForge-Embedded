@@ -6,7 +6,7 @@
 // - The popup opens under the filter button, its top on the button's bottom
 //   and its left on the button's left. It is a Popup with Placement Bottom
 //   and no offset (PadPage.xaml 3153-3155), and its child, a FlyoutSurface
-//   Border, has no margin (App.xaml 1575-1580), so WPF puts the child's top
+//   Border, has no margin (App.xaml 1652-1657), so WPF puts the child's top
 //   left on the button's bottom left (wpf Popup.cs 2513-2514 and
 //   2372-2412). Where that would take it past the view's right edge, its
 //   right is on that edge (Popup.cs 2152-2154).
@@ -20,8 +20,8 @@
 //   a window whose bottom is near the button.
 // - The device's box (PadPage.xaml 3164-3165) writes its entry's IsShown,
 //   unchecked and then checked again, each read on a fresh connection
-//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1824-1828 and
-//   1808-1814).
+//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1836-1840 and
+//   1820-1826).
 // The controller is deleted at the end, whatever happened before. Run it
 // with the settings copied first and put back after, and the
 // test DualSense running. The notes name no device.
@@ -130,7 +130,7 @@
         await B.waitFor(function () { return shown(button()) && entries().length > 0; }, 15000, "the filter button and the slot's filter entries");
         // PadForge builds the slot's entries anew on each refresh of its
         // inputs (RebuildPickerDeviceFilterEntries, PadViewModel.cs
-        // 1767-1786), and making a slot and opening its page set off a few
+        // 1767-1786 at bb59658c8), and making a slot and opening its page set off a few
         // in the first second: the box opens the new slot's page itself
         // (MainWindow.xaml.cs 6275-6280), and each visit to a controller's
         // page refreshes them (BindPadPage, 7012-7014). A click that reaches

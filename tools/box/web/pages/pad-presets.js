@@ -222,17 +222,10 @@
             var file = input.files && input.files[0];
             if (!file || shown !== v) return;
             v.uploading = true;
-            global.fetch("/transfer/", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                body: file
-            }).then(function (r) {
-                return r.status === 200 ? r.json() : null;
-            }).then(function (answer) {
-                if (answer && typeof answer.token === "string") call(v, "ImportFromFileButton_Click", { token: answer.token });
-            }, function () { }).then(function () { v.uploading = false; });
+            S.postFiles([file], { title: W.ManageProfiles_Title }).then(function (tokens) {
+                v.uploading = false;
+                if (tokens.length) call(v, "ImportFromFileButton_Click", { token: tokens[0] });
+            });
         });
         input.click();
     }
@@ -323,7 +316,7 @@
     // box makes the preset and closes the dialog with it, and the pad's slot
     // takes it (344-369).
     function deviceImport(v) {
-        var b = v.deviceButton = button("mp-button mp-device-import", W.ImportFromDevice_Import);
+        var b = button("mp-button mp-device-import", W.ImportFromDevice_Import);
         v.enter = function () { if (!b.disabled) call(v, "ImportButton_Click"); };
         b.addEventListener("click", function () { v.enter(); });
         function enabled() {

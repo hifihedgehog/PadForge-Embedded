@@ -162,18 +162,17 @@ namespace BoxModel
 
         /// <summary>The message line beside it. PadForge writes there that the
         /// controller could not be created, and the words go under it, change
-        /// with it and leave with it. For a MIDI slot PadForge names Windows
-        /// MIDI Services (RaiseCreateError), and the line reads as any other
-        /// slot's here. Another message stays as it is.</summary>
+        /// with it and leave with it. Another message stays as it
+        /// is.</summary>
         private void Say(MainViewModel main, int slot, string words)
         {
             string line = "";
             if (words.Length > 0)
             {
-                string Failed(string format) => string.Format(Strings.Instance.Status_Error_Format, string.Format(format, Label(slot)));
-                string failed = Failed(Strings.Instance.Status_SlotCreateFailed_Format);
+                string failed = string.Format(Strings.Instance.Status_Error_Format,
+                    string.Format(Strings.Instance.Status_SlotCreateFailed_Format, Label(slot)));
                 line = failed + "\n" + words;
-                if (main.StatusText == failed || main.StatusText == Failed(Strings.Instance.Status_MidiCreateFailed_Format))
+                if (main.StatusText == failed)
                 {
                     _said[slot] = line;
                     main.SetStatus(line, persist: true);

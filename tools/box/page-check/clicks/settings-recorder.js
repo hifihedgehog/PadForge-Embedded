@@ -17,6 +17,7 @@
 // - A part's switch turned off reads left out, and on again its size.
 // - Copy Summary puts the summary on the page's clipboard, which the
 //   script catches, and reads Copied.
+// - Search opened over the review gives its place back as it closes.
 // - Escape asks the box to close the review, which closes, and the
 //   recording waits on Home, where the band shows the box's line while
 //   the box lists a controller.
@@ -28,8 +29,9 @@
 // - Review on Home's band opens the waiting recording. Save hands the
 //   file to the page as a zip once, and the review closes with the file
 //   gone from Home.
-// - Save a Snapshot opens the review of a snapshot, and its Delete closes
-//   it with nothing left waiting.
+// - Save a Snapshot opens the review of a snapshot, which stays as the
+//   sidebar opens other pages. Its Delete closes it with nothing left
+//   waiting.
 // - Keep the Last 60 Seconds turned on shows Save the Last 60 Seconds,
 //   which opens the review. Its X closes it, the band's Delete then
 //   deletes it, and the switch goes back off.
@@ -113,10 +115,10 @@
     function sizer() { return q(".rv-lines-size", frame()); }
     function scroller() { return q(".rv-lines", frame()); }
     function band() { return q(".home-waiting"); }
-    // Home draws its content anew whenever what it shows changes
-    // (pages/home.js 357-369), so a press across a new drawing falls on a
-    // button that is gone by the release. The band is pressed once it shows
-    // the box's line and has stood 300 ms. Gives how many times Home drew it
+    // Home keeps the band's elements when only its words change, and puts new
+    // ones in when its parts do (pages/home.js, part). A press across that
+    // falls on a button that is gone by the release, so the band is pressed
+    // once it shows the box's line and has stood 300 ms. Gives how many times Home drew it
     // again after it first showed.
     async function bandSteady() {
         var el = await B.waitFor(function () {
@@ -163,8 +165,8 @@
             document.removeEventListener("click", onClick, true);
         }
     }
-    async function key(target, name) {
-        var o = { key: name, code: name, bubbles: true, cancelable: true, composed: true };
+    async function key(target, name, more) {
+        var o = Object.assign({ key: name, code: name, bubbles: true, cancelable: true, composed: true }, more);
         var down = new KeyboardEvent("keydown", o);
         target.dispatchEvent(down);
         target.dispatchEvent(new KeyboardEvent("keyup", o));
@@ -459,6 +461,17 @@
             out.notes.push("Copy Summary put " + copies[0] + " characters on the page's clipboard and read Copied");
             out.records.push({ file: RV, line: 180, check: "Copy Summary sends CopySummary_Click once, the page puts the box's summary on its clipboard and the button reads Copied under the name Copy Summary" });
 
+            // -- Search over the review --
+            // The box holds the review until it is closed, and Home does not
+            // offer the recording meanwhile, so the page has to keep it.
+            B.step("Search over the review");
+            await key(document.activeElement || document.body, "k", { ctrlKey: true });
+            await B.waitFor(function () { return q(".shell-dialog-frame.search") && !frame(); }, 5000, "Search in the review's place");
+            await key(document.activeElement, "Escape");
+            await reviewOpened("Search closed");
+            out.notes.push("the review came back as Search over it closed");
+            out.records.push({ file: RV, line: 25, check: "the review the box holds shows again as Search that took its place closes" });
+
             // -- Escape, and Home --
             B.step("Escape");
             var rid = review().$id;
@@ -532,6 +545,15 @@
             var r3 = await reviewOpened("Save a Snapshot");
             var fr3 = frame(), dl = buttonIn(frame(), W.del), top0 = dl.getBoundingClientRect().top;
             await B.waitFor(function () { return review().CanSave === true || review().CheckFailed === true; }, 15000, "the snapshot's scrub check to answer");
+            // The sidebar opens other pages under the review, which stays.
+            B.step("the sidebar beside the review");
+            await realClick(q('#pane .nav-item[data-page="devices"]'), "Devices in the sidebar");
+            await B.waitFor(function () { return location.hash === "#/devices" && !q("#page-devices").hidden; }, 5000, "Devices");
+            if (!review() || !shows(frame()) || partRows().length !== list(review().Parts).length) throw new Error("the review did not stay over Devices");
+            await realClick(q('#pane .nav-item[data-page="settings"]'), "Settings in the sidebar");
+            await B.waitFor(function () { return location.hash === "#/settings" && !q("#page-settings").hidden; }, 5000, "Settings again");
+            if (document.querySelectorAll(".shell-dialog").length !== 1) throw new Error("the page has " + document.querySelectorAll(".shell-dialog").length + " dialogs, not the review alone");
+            out.records.push({ file: RV, line: 25, check: "the review stays as the sidebar opens another page" });
             dl = buttonIn(frame(), W.del);
             out.notes.push("the snapshot review's Delete moved " + Math.round(dl.getBoundingClientRect().top - top0) + " px while its scrub check answered, and its frame was "
                 + (frame() === fr3 ? "the same" : "drawn anew"));

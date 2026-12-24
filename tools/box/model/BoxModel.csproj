@@ -4,15 +4,15 @@
        (../corecheck) references this project, and its serve option runs the
        view models as the box (CoreHost.cs).
 
-       The view models are PadForge's own files. build.sh takes them from a
-       git archive of a pinned PadForge commit: the files closure.txt names
-       compile whole, through a props file it generates, and extract.py and
-       lines.py copy blocks out of files that cannot compile whole
-       (extracts.txt, lines.json). The compiler settings are PadForge.App's
-       own (PadForge.App.csproj lines 12-15), so every file compiles as it
-       does in the app. PadForge.Engine is referenced as a DLL that build.sh
-       builds for net10.0 from the same archive (engine-linux), and
-       HIDMaestro.Core is the box's own build. -->
+       The view models are PadForge's own files. build.sh checks out a pinned
+       PadForge commit, and corecheck/build/corebuild.sh takes them from it:
+       the files closure.txt names compile whole, through a props file it
+       generates, and lines.py copies blocks out of files that cannot compile
+       whole (lines.json). The compiler settings are PadForge.App's own
+       (PadForge.App.csproj lines 12-15), so every file compiles as it does in
+       the app. PadForge.Engine is referenced as a DLL that build.sh builds
+       for net10.0 from the same checkout (engine-linux), and HIDMaestro.Core
+       is the box's own build. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>BoxModel</AssemblyName>
@@ -231,10 +231,10 @@
     <Error Condition="'$(PfEngineDll)' == '' or !Exists('$(PfEngineDll)')"
            Text="Pass -p:PfEngineDll=PATH to the net10.0 build of PadForge.Engine.dll. build.sh does this." />
     <Error Condition="'$(ModelClosureProps)' == '' or !Exists('$(ModelClosureProps)')"
-           Text="Pass -p:ModelClosureProps=PATH to the props file build.sh makes from closure.txt." />
+           Text="Pass -p:ModelClosureProps=PATH to the props file corebuild.sh makes from closure.txt." />
     <Error Condition="'$(ModelExtractDir)' == '' or !Exists('$(ModelExtractDir)')"
-           Text="Pass -p:ModelExtractDir=PATH to the folder extract.py and lines.py write. build.sh does this." />
+           Text="Pass -p:ModelExtractDir=PATH to the folder lines.py and baseline.py write. corebuild.sh does this." />
     <Error Condition="'$(PadForgeRoot)' == '' or !Exists('$(PadForgeRoot)')"
-           Text="Pass -p:PadForgeRoot=PATH to the PadForge archive. build.sh does this." />
+           Text="Pass -p:PadForgeRoot=PATH to the PadForge checkout that build.sh makes. corebuild.sh does this." />
   </Target>
 </Project>

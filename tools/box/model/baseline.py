@@ -22,7 +22,7 @@ gamecontrollerdb_padforge.txt
     not name stops the build.
 
 BoxModel.csproj embeds both under PadForge's resource names. Run it after
-extract.py and lines.py.
+lines.py, which makes OUT_DIR.
 """
 import hashlib
 import os

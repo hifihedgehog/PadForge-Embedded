@@ -375,5 +375,14 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "An PadForge nagta-type kan kada key sa virtual na keyboard, na nahihiling kan computer bilang an model na pinipili mo digdi. An Default sarong ordinaryong keyboard. Tinatago kan mapping table an mga key na dai kayang ipadara kan model.",
   "Pad_Kbm_Device_Mouse_Tooltip": "An PadForge naggagalaw kan pointer paagi sa virtual na mouse, na nahihiling kan computer bilang an model na pinipili mo digdi. An Default sarong ordinaryong mouse. Tinatago kan mapping table an mga button asin wheel na mayo sa model.",
   "About_Description": "Ginigibo kan PadForge na an ano man na input magin siring sa ano man na controller. An mga gamepad, joystick, manibela, keyboard, mouse, touch screen, MIDI device asin telepono nagpapaandar nin mga virtual controller na tinatrato kan mga game bilang tunay na hardware: mga pad nin Xbox, PlayStation, Nintendo asin Steam, mga SInput pad, MIDI output, sarong keyboard asin mouse, o sarong custom device siring kan flight stick o manibela. Ginigibo kan HIDMaestro an mga virtual gamepad, binabasa kan SDL3 an mga controller, asin binabasa kan Linux an mga keyboard asin mouse asin dinadara an MIDI papasok asin paluwas.",
-  "About_Tagline": "Modernong fork kan x360ce, ginibo giraray gamit an SDL3 asin .NET 10"
+  "About_Tagline": "Modernong fork kan x360ce, ginibo giraray gamit an SDL3 asin .NET 10",
+  "Update_NoBuildForThisPc": "Mayo pang build an pinakabagong bersyon para sa processor kan device na ini.",
+  "RemoteLink_StatusWrongMachine": "An identidad kan Remote Link naka-secure sa ibang device. Magbalyo sa portable na mode sa orihinal na device para ibalyo ini.",
+  "Dashboard_HeadTrackingFooter": "Puede sa OpenTrack asin sa ano man na tracker na nagpapadara kan UDP output kaini.",
+  "Dashboard_HeadTrackingDesc": "Nagbabasa nin head pose hale sa UDP output kan OpenTrack, asin ipinapahiling ini bilang anom na axis sa sarong Head tracker na device: yaw, pitch, roll, asin an tulong translation. I-map an head yaw sa axis kan stick para makahiling sa palibot mantang an duwang thumb nagdadanay sa mga button.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Mag-resibi nin head tracking sa UDP.",
+  "Extras_PageLine_HeadTracking": "Maghiling sa palibot gamit an head tracker mientras nagdadanay sa mga button an duwang kamot mo.",
+  "Extras_Tile_HeadTracking": "Maghiling sa palibot gamit an head tracker.",
+  "Dashboard_GameTelemetryDescription": "Ibinubutang an telemetry na ipinapadara kan mga driving game sa row na Game telemetry sa pahina na Mga device. I-map an kapaspasan, mga pedal asin mga kambyo kaini arog kan ano man na input, magpadalagan nin mga macro gamit an mga iyan, o testingon sa sarong Custom Expression. Mantang nagdadangog ini, binabasa man kan mga RPM shift LED kan wheel an game hale digdi.",
+  "Mapping_AxisRelative_Tooltip": "Para sa trackball o spinner na nagre-report kun gurano kaharayo an inikot kaini. Kun bukas, nagdadanay an axis sa posisyon siring sa Mouse Travel asin ginagamit an mga setting kan travel."
 }

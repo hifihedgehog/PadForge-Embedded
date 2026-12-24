@@ -30,7 +30,7 @@
 //   press focuses a thumb with no ring and writes nothing, and Strength's
 //   slider writes 30 percent as 76.
 // - GameCube fills 0x90, 0xA0 and 0xFF and leaves the mode
-//   (DeviceSlotConfig.cs 1710-1726), and the cards' graphs draw the
+//   (DeviceSlotConfig.cs 1710-1726 at bb59658c8), and the cards' graphs draw the
 //   trigger's settings, the picked card's with the trigger's pull.
 // - The graph beside the picker marks the trigger's pull
 //   (DeviceLeftTrigger, PadViewModel.cs 9209).
@@ -331,7 +331,7 @@
         // the target's top left on the child's bottom left (2513-2514), so
         // the list's bottom stands 4 under the box's top. The popup's child
         // is the template's Border, with no margin (PadPage.xaml 614-616,
-        // FlyoutSurface in App.xaml 1575-1580).
+        // FlyoutSurface in App.xaml 1575-1580 at bb59658c8).
         B.step("the list over its box");
         var back = B.toViewBottom(box, "the left picker");
         try {

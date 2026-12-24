@@ -8,8 +8,10 @@
        System.Security.Cryptography.ProtectedData package, whose Linux build
        throws. MediaWait.cs takes the place of the Engine's file of that name,
        which waits on a Windows timer. Socket.cs answers the one call of
-       RtcSocket.cs that .NET on Linux refuses. Every other source file of the
-       Engine is compiled, as in the app. -->
+       RtcSocket.cs that .NET on Linux refuses. TimerHandle.cs closes the timer
+       of RongYuanRoutes.cs, where build.sh writes its class in place of
+       SafeWaitHandle. Every other source file of the Engine is compiled, as in
+       the app. -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFramework>net10.0</TargetFramework>

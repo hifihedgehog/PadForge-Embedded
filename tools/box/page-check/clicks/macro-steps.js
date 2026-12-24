@@ -4,7 +4,7 @@
 // through the step's Type picker, writes each field as a person writes it,
 // puts it back with its reset, and reads each value on a fresh connection.
 // Where the box lists no slot, the run makes slot 1 as Add a Controller's
-// Xbox tile does (MainWindow.xaml.cs 6264-6281). The macro is removed at
+// Xbox tile does (MainWindow.xaml.cs 6264-6281 at bb59658c8). The macro is removed at
 // the end, and the slot if the run made it, whatever happened before.
 //
 // After the types come two parts of their own, which only names too: LeftOut,
@@ -168,7 +168,7 @@
         // Keyboard Screen, and adds Show (StepFieldsKeyboardScreenMode,
         // 15079-15102). A new step shows Lightbar Color, 8, and the reset
         // puts it back (MacroItem.cs 5379, SettingResetCommands.cs
-        // 2108-2112). Stopwatch's reset puts back Start or Pause (2113-2117).
+        // 2108-2112 at bb59658c8). Stopwatch's reset puts back Start or Pause (2131-2135).
         // Pan Keyboard Screen Picture names an overlay in the row that runs
         // with Show Keyboard Screen. Its Step box takes 5000, which the setter
         // holds to 2048 (MacroItem.cs 5457, KeyboardScreenRenderer.cs 23).
@@ -194,7 +194,7 @@
         { type: "LightbarColorClear", flag: "IsLightbarColorClearType", note: true },
         // Lightbar Mode Set (StepFieldsLightbarModeSet, 15261-15289): the
         // mode goes by its name. Battery stands eighth in
-        // the list and is LightbarMode 14 (DeviceSlotConfig.cs 2256), so its
+        // the list and is LightbarMode 14 (DeviceSlotConfig.cs 2256 at bb59658c8), so its
         // index, 7, sent in its stead would set LightbarMode 7, Audio Pulse:
         // Rainbow Cycle.
         {
@@ -226,7 +226,7 @@
         // Physical Input. Mouse Wheel Tap (StepFieldsAnyWheelTap,
         // 15715-15729): the tick count and Scroll Horizontal. The resets put
         // back None, 0 and off (SettingResetCommands.cs 1746-1766 and
-        // 2143-2146).
+        // 2143-2146 at bb59658c8).
         {
             type: "AxisSet", flag: "IsAnyAxisValueType", rows: [
                 { prop: "AxisTarget", pf: 15614, kind: "combo", value: "LeftStickY", reset: 15646, def: "None" },
@@ -250,7 +250,7 @@
             ]
         },
         // Mouse Button Press (StepFieldsAnyMouseButton, 16011-16027): the
-        // button, reset to Left (SettingResetCommands.cs 1856-1859).
+        // button, reset to Left (SettingResetCommands.cs 1856-1859 at bb59658c8).
         {
             type: "MouseButtonPress", flag: "IsAnyMouseButtonType", rows: [
                 { prop: "MouseButton", pf: 16015, kind: "combo", value: "X2", reset: 16023, def: "Left" }
@@ -263,7 +263,7 @@
         // axis row. The setter holds Sensitivity to 1 through 100
         // (6525-6533), and the resets put back OutputController, None, 10
         // and false (SettingResetCommands.cs 1741-1748, 1821-1823 and
-        // 1861-1863). None is no item of the axis picker, which then shows
+        // 1861-1863 at bb59658c8). None is no item of the axis picker, which then shows
         // none. The Sensitivity slider writes the member its box writes, so
         // it moves once the rows are written (sensitivitySlider).
         {
@@ -458,7 +458,7 @@
     // The button grid (PadPage.xaml 14673-14686), a box for each of
     // ButtonOptions in its order. A box writes its option's IsChecked, and
     // the setter sets or clears the option's bit of ButtonFlags
-    // (MacroItem.cs 8624-8635). The first two boxes are checked, so the
+    // (MacroItem.cs 8624-8635 at bb59658c8). The first two boxes are checked, so the
     // box must hold both bits, then cleared one at a time. With both
     // checked and with both clear, a fresh connection reads ButtonFlags
     // and each option's IsChecked. Then the grid's reset (14671), which
@@ -571,7 +571,7 @@
     // pressure turbo rows' (PadPage.xaml 14624-14658) and Mouse Move's
     // (15952-15987), at the lines L names. PadForge's page lists their
     // items in two handlers the markup runs on each picker's Loaded and
-    // DropDownOpened (PadPage.xaml.cs 6472-6551). The page asks the box to
+    // DropDownOpened (PadPage.xaml.cs 6472-6551 at bb59658c8). The page asks the box to
     // run them for the step on the pad's page as the part is made and as a
     // list opens (pages/pad-macro-actions.js, sourceRows), and the box
     // keeps the lists in the step's SourcePickers (model/SourcePickers.cs).
@@ -707,7 +707,7 @@
     // the 100 its box (15995) left, so the reset (15996) is clicked from the
     // value the rows left. Each value is read on a fresh connection, with
     // the box showing it as F0 (pages/pad-kit.js, fixedF): 37, then 100.
-    // 37.25 is exact as a float, MouseSensitivity's type (MacroItem.cs 6525).
+    // 37.25 is exact as a float, MouseSensitivity's type (MacroItem.cs 6525 at bb59658c8).
     async function sensitivitySlider() {
         var what = "the Sensitivity slider (15991)", slider = pf(fields, 15991), box = pf(fields, 15995);
         var from = M.byId(action.$id).MouseSensitivity;
@@ -842,11 +842,11 @@
     }
 
     // The targets the key color steps start from, set through the page's
-    // model as a saved setting would bring them (pages/pad-macro-actions.js,
-    // clearPicks): F13, the key with HID usage 0x68, which the picker's
-    // generic map has no light for and keeps aside, since both full-size
-    // layouts it draws from stop at F12 (KeyboardFamilies.g.cs,
-    // FullsizeAnsi and FullsizeIso), and the Edge light, which it picks
+    // model as a saved setting would bring them (pages/pad-macro-actions.js):
+    // F13, the key with HID usage 0x68, which the picker's generic map has no
+    // light for and keeps aside, since both full-size layouts it draws from
+    // stop at F12 (KeyboardFamilies.g.cs, FullsizeAnsi and FullsizeIso), and
+    // the Edge light, which it picks
     // (KeyTargetPickerViewModel.cs 179-199, 226-236 and 255-275).
     // KeyColorTargets keeps them as written, since its setter writes back
     // what it reads (MacroItem.cs 4698-4710, MacroKeyColors.cs 29-65).
@@ -1085,7 +1085,7 @@
     // aside (KeyTargetPickerViewModel.cs 107-117 and 201-211). Clear
     // Selection drops the picks and keeps that key (84 and 151-160). The
     // Keys reset empties the targets, and the picker reads them again with
-    // Every Light off (SettingResetCommands.cs 1950-1954, MacroItem.cs
+    // Every Light off (SettingResetCommands.cs 1950-1954 at bb59658c8, MacroItem.cs
     // 4698-4710). Then the six group buttons, WASD over KEYS_SET, and the
     // reset again. Then the color, with the swatch (14798) in it, opening
     // on white and going back to white through the page's model, as Set
@@ -1273,7 +1273,7 @@
     // as the focus leaves the box (UpdateSourceTrigger=LostFocus). Next
     // Profile hides the name box and keeps the name (3431 and 4890-4902).
     // The reset puts back Specific Profile and empties the name
-    // (SettingResetCommands.cs 2067-2070), and the name box shows again.
+    // (SettingResetCommands.cs 2067-2070 at bb59658c8), and the name box shows again.
     // Each value is read on a fresh connection. The profiles' names stay
     // out of the run's records, notes and errors. The typed name starts
     // with a sign no profile's name starts with, so typing completes it to
@@ -1388,7 +1388,7 @@
     // list. Sticky hides the source, the palette and both times and shows
     // the color, and the kit must refuse their hidden resets. The resets
     // put back Reactive, Fixed, 0 and 600 (SettingResetCommands.cs
-    // 1831-1850).
+    // 1831-1850 at bb59658c8).
     var LIGHTBAR_HOLD = { prop: "LightbarHoldMode", pf: 15150, kind: "combo", value: "Sticky", reset: 15155, def: "Reactive" };
     var LIGHTBAR_SOURCE = { prop: "LightbarColorSource", pf: 15160, kind: "combo", value: "PaletteStep", reset: 15166, def: "Fixed" };
     var LIGHTBAR_HOLD_MS = { prop: "LightbarHoldMs", pf: 15236, kind: "text", typed: "6000", value: 5000, shows: "5000", reset: 15238, def: 0, defShows: "0" };
@@ -1540,7 +1540,7 @@
     // Breathing, Rainbow, Color Cycle and the three Input Reactive modes
     // start checked. A box writes its option's IsChecked, whose setter
     // writes LightbarCycleModesCsv in the order of the modes' numbers
-    // (9242-9253 and 3794-3798, DeviceSlotConfig.cs 2232-2270): Off's box
+    // (9252-9263 and 3794-3798, DeviceSlotConfig.cs 2232-2270 at bb59658c8): Off's box
     // checked gives 0,1,2,3,4,11,12,13, Player Number's then adds 16 at the
     // end, and Static's cleared takes out 1. The reset (15295) runs
     // ResetLightbarCycleModesCommand (MacroAction.ResetCollections.cs
@@ -1636,7 +1636,7 @@
     // Switch Layer (StepFieldsSwitchLayer, 15371-15386). The picker lists
     // the pad's SwitchLayerChoices, the Base tab first and then each shift
     // layer of the slot, by LayerName, and writes the LayerMask of the one
-    // picked (PadViewModel.cs 2901-2907, 3011 and 3038). A new step holds
+    // picked (PadViewModel.cs 2901-2907, 3011 and 3038 at bb59658c8). A new step holds
     // Base (MacroItem.cs 6392), and a slot with no shift layer offers Base
     // alone, so SWITCH_SEED, a mask no choice holds, is first written
     // through the page's model, as a saved step holds the mask of a layer
@@ -1704,7 +1704,7 @@
 
     // Set Guide LED Brightness (StepFieldsGuideLedBrightness, 15390-15404):
     // GuideLedPercent, an int the setter holds to 0 through 100
-    // (MacroItem.cs 6436-6447), from the 100 a new step holds: the Slider
+    // (MacroItem.cs 6436-6447 at bb59658c8), from the 100 a new step holds: the Slider
     // moved to 42.5, which reaches the int as 42 (pages/pad-kit.js,
     // uiSlider), then -5 typed in its box, which the setter holds to 0,
     // then the reset, which puts back 100 (SettingResetCommands.cs
@@ -1725,7 +1725,7 @@
     // Then Sticky hides both times, the kit must refuse their hidden
     // resets, and the hold's reset shows them again (IsRumbleReactiveHold,
     // 3459-3461). The resets put back the values above
-    // (SettingResetCommands.cs 1921-1925 and 1982-2001).
+    // (SettingResetCommands.cs 1921-1925 and 1982-2001 at bb59658c8).
     var RUMBLE_LEFT = { prop: "RumbleStrengthLeft", pf: 15425, kind: "text", typed: "-5", value: 0, shows: "0", reset: 15427, def: 100, defShows: "100" };
     var RUMBLE_RIGHT = { prop: "RumbleStrengthRight", pf: 15435, kind: "text", typed: "33", value: 33, shows: "33", reset: 15437, def: 100, defShows: "100" };
     var RUMBLE_HOLD_MS = { prop: "RumbleHoldMs", pf: 15448, kind: "text", typed: "6000", value: 5000, shows: "5000", reset: 15450, def: 100, defShows: "100" };
@@ -1778,7 +1778,7 @@
     // (MacroItem.cs 4523-4564, 4661 and 4677), read on a fresh connection
     // as the step starts and again as the run leaves it. Trigger goes to
     // Left, and its reset puts back Right (SettingResetCommands.cs
-    // 1926-1930).
+    // 1926-1930 at bb59658c8).
     //
     // Each state of the effect is checked on the page, then on one fresh
     // connection (triggerHolds): the mode, the values as
@@ -2074,7 +2074,7 @@
 
     // Stop Adaptive Trigger Effect (StepFieldsTriggerEffectStop,
     // 15550-15567): Trigger, as the effect's part has it, goes to Both and
-    // back to Right through its reset (SettingResetCommands.cs 1926-1930),
+    // back to Right through its reset (SettingResetCommands.cs 1926-1930 at bb59658c8),
     // and the note shows the words of the type's tooltip in the catalog
     // (15563-15565, MacroTypeCatalog.cs 145).
     var STOP_SIDE = { prop: "TriggerEffectSide", pf: 15554, kind: "combo", value: "Both", reset: 15561, def: "Right" };
@@ -2093,30 +2093,12 @@
         out.notes.push("TriggerEffectStop: its note shows the catalog's tooltip");
     }
 
-    // Each type's hints and the Type list's tooltips hold none of the
-    // sentences the page leaves out (pages/pad-macro-actions.js, RULED_OUT
-    // and lessRuled): each text drawn must come back from lessRuled
-    // unchanged.
-    var ruledChecked = 0;
-    function ruledClean() {
-        var cut = window.BoxMacroActions && window.BoxMacroActions.lessRuled;
-        if (typeof cut !== "function") throw new Error("the page's lessRuled is missing");
-        var texts = Array.prototype.filter.call(fields.querySelectorAll(".macro-actions-note"), shown)
-            .map(function (n) { return n.textContent; });
-        Array.prototype.forEach.call(pf(fields, 16036).querySelectorAll("option"), function (o) {
-            if (o.title) texts.push(o.title);
-        });
-        return texts.every(function (w) { return cut(w) === w; });
-    }
-
     async function pickType(t, catalog) {
         var choice = list(catalog.Choices).filter(function (c) { return c && c.Type === t.type; })[0];
         if (!choice) throw new Error("the catalog has no " + t.type);
         await B.comboPick(pf(fields, 16036), function (o) { return o.textContent === choice.Label; }, "the Type picker (16036)");
         await waitValue(action, "Type", t.type, "Type");
         await B.waitFor(function () { return M.byId(action.$id)[t.flag] === true; }, 4000, t.flag);
-        await B.waitFor(ruledClean, 2000, t.type + "'s hints and the Type list's tooltips to hold no sentence the page cuts");
-        ruledChecked++;
         return choice;
     }
 
@@ -2312,6 +2294,27 @@
             line: 14161, check: "DeviceGuid " + text(EMPTY) + " to " + text(FAKE) + ", picked from the variable's list and read on a fresh connection. "
                 + "The device is a made-up one the variable held, which the list holds once its row is made again"
         });
+
+        // A variable on Game Telemetry (14135-14144): its picker lists the
+        // twelve standard channels, no custom format adding any here, shows
+        // the one a new variable holds, and a pick writes the channel.
+        at = vars().length;
+        await addVariable();
+        v = vars()[at];
+        M.set(v, "Source", "GameTelemetry");
+        await waitValue(v, "Source", "GameTelemetry", "the variable's source");
+        var channels = await B.waitFor(function () { return devicePick(); }, 4000, "the telemetry picker (14138)");
+        if (channels.options.length !== 12) throw new Error("the telemetry picker (14138) lists " + channels.options.length + " channels, not 12");
+        var seeded = M.byId(v.$id).TelemetryOption;
+        if (seeded.Channel !== "SpeedKmh" || B.comboShows(channels) !== seeded.Display) throw new Error("the telemetry picker (14138) shows " + text(B.comboShows(channels)) + " for a new variable");
+        var rpm = list(M.root().TelemetryChannelOptions).filter(function (o) { return o.Channel === "Rpm"; })[0];
+        await B.comboPick(channels, function (o) { return o.textContent === rpm.Display; }, "the telemetry picker (14138)");
+        await waitValue(v, "TelemetryChannel", "Rpm", "the variable's telemetry channel");
+        await B.waitFor(function () { return B.comboShows(devicePick()) === rpm.Display; }, 4000, "the telemetry picker (14138) to show the pick");
+        f = await B.fresh();
+        if (f.get(v.$id, "TelemetryChannel") !== "Rpm") throw new Error("a fresh connection reads TelemetryChannel " + text(f.get(v.$id, "TelemetryChannel")));
+        out.records.push({ line: 14138, check: "TelemetryChannel \"SpeedKmh\" to \"Rpm\", picked from the variable's list of twelve and read on a fresh connection" });
+
         M.set(macro, "TriggerMode", mode);
         await waitValue(macro, "TriggerMode", mode, "the trigger mode");
         if (stale.indexOf(false) >= 0) throw new Error("the page held the new list before anything was made again: " + text(stale));
@@ -2352,7 +2355,7 @@
         if (part.getAttribute("aria-checked") !== "true") B.click(part, "the macros' part switch");
 
         // New Macro (13490): AddMacroCommand adds a macro and picks it
-        // (PadViewModel.cs 6331-6345).
+        // (PadViewModel.cs 6331-6345 at bb59658c8).
         B.step("New Macro");
         var known = new Set(before.map(function (m) { return m.$id; }));
         B.click(await B.waitFor(function () { var b = document.querySelector(".macros-list-add"); return shown(b) && b; }, 5000, "New Macro"), "New Macro");
@@ -2378,18 +2381,6 @@
         var startType = start.get(action.$id, "Type");
         out.records.push({ line: 13490, check: "the slot's macros " + baseline + " to " + (baseline + 1) + ", read on a fresh connection" });
         out.records.push({ line: 16192, check: "the new macro's steps 0 to 1, read on a fresh connection" });
-
-        // The check of the cut sentences must catch one: a note planted in
-        // the step's fields with the sentence the page cuts
-        // fails it, and leaves with nothing else changed.
-        var plant = document.createElement("div");
-        plant.className = "macro-actions-note";
-        plant.textContent = "Page check. Keyboard types the keys of the Windows layout in use.";
-        fields.appendChild(plant);
-        var caught = !ruledClean();
-        plant.remove();
-        if (!caught) throw new Error("the check of the cut sentences passed a planted note that holds one");
-        out.notes.push("control: a planted note with a cut sentence failed the check of the cut sentences");
 
         var typed = [];
         for (var ti = 0; ti < TYPES.length; ti++) {
@@ -2529,7 +2520,6 @@
         }
         if (typed.length) {
             out.records.push({ line: 16036, check: "Type " + text(startType) + " to " + typed.map(text).join(", ") + ", each read on a fresh connection" });
-            out.notes.push("no hint drawn and no tooltip in the Type list held a sentence the page cuts, over " + ruledChecked + " types");
         }
 
         if (!args.only || args.only.indexOf("LeftOut") >= 0) await leftOut(catalog);

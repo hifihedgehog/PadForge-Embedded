@@ -599,9 +599,6 @@
     font-size: 13px;
     overflow-wrap: break-word;
 }
-#page-settings .st-tabular {
-    font-variant-numeric: tabular-nums;
-}
 /* Save the Last 60 Seconds (2080-2082): 12 before the switch. */
 #page-settings .st-diag-save {
     flex: none;

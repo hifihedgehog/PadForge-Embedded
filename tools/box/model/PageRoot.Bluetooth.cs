@@ -1,6 +1,6 @@
 // The box's Bluetooth, which the page drives in place of Windows' Bluetooth
-// settings (BoxBluetooth.cs): the search, pairing, connecting and removing a
-// device, and the agent's requests.
+// settings (BoxBluetooth.cs): the search, pairing and removing a device, and
+// what BlueZ asks while it pairs.
 using BoxModel.Channel;
 
 namespace BoxModel;
@@ -20,7 +20,7 @@ public sealed partial class PageRoot
         _bluetooth = new BoxBluetooth(Bluetooth, work => _core.Post(work));
         _ = _bluetooth.StartAsync();
         // PadForge's PairCommand raises PairRequested, which MainWindow
-        // answers with the Pair dialog (MainWindow.xaml.cs 999-1003). The
+        // answers with the Pair dialog (MainWindow.xaml.cs 1005-1009). The
         // box's dialog is the page's, held open here.
         _main.Devices.PairRequested += (_, _) => Bluetooth.PairOpen = true;
     }
@@ -43,9 +43,9 @@ public sealed partial class PageRoot
 
     partial void ConfigureBluetooth(GraphWriter gw)
     {
-        gw.Only[typeof(BluetoothRoot)] = new[] { "IsAvailable", "IsPowered", "IsSearching", "Found", "Paired", "Prompt", "PairOpen", "Words" };
-        gw.Only[typeof(BluetoothDevice)] = new[] { "Name", "Kind", "IsPaired", "IsConnected", "State", "Problem" };
-        gw.Only[typeof(BluetoothPrompt)] = new[] { "Kind", "DeviceName", "Code", "Entered" };
+        gw.Only[typeof(BluetoothRoot)] = new[] { "IsAvailable", "IsSearching", "Found", "Paired", "Prompt", "PairOpen", "Words" };
+        gw.Only[typeof(BluetoothDevice)] = new[] { "Name", "IsPaired", "IsConnected", "State" };
+        gw.Only[typeof(BluetoothPrompt)] = new[] { "Kind", "DeviceName", "Code" };
         // The search, while the page shows the pairing part. arg: true to
         // search, false to stop.
         Add(gw, typeof(BluetoothRoot), "Search", (_, a, _) => _bluetooth?.Search(a.ValueKind == System.Text.Json.JsonValueKind.True));
@@ -54,9 +54,7 @@ public sealed partial class PageRoot
         // A found device's Pair, which pairs, trusts and connects it. No
         // arg.
         Add(gw, typeof(BluetoothDevice), "Pair", (o, _, _) => _ = _bluetooth?.PairAsync((BluetoothDevice)o));
-        // A paired device's Connect, Disconnect and Remove. No arg.
-        Add(gw, typeof(BluetoothDevice), "Connect", (o, _, _) => _ = _bluetooth?.ConnectAsync((BluetoothDevice)o));
-        Add(gw, typeof(BluetoothDevice), "Disconnect", (o, _, _) => _ = _bluetooth?.DisconnectAsync((BluetoothDevice)o));
+        // A paired device's Remove. No arg.
         Add(gw, typeof(BluetoothDevice), "Remove", (o, _, _) => _ = _bluetooth?.RemoveAsync((BluetoothDevice)o));
         // The agent's request: yes, no, or a PIN or passkey typed. Submit's
         // arg: {"text": what was typed}. The others take none.

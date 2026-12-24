@@ -679,7 +679,8 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
 internal sealed class ScreenLight
 {
     /// <summary>So long without a press the display stays lit while the screen
-    /// has the controllers, and while others have them.</summary>
+    /// has the controllers or waits for a PC, and while others have
+    /// them.</summary>
     internal const int HeldMs = 10 * 60_000, OthersMs = 60_000;
     /// <summary>While others have the controllers, somebody plays with them on
     /// a PC. A press lights the display only after so long without
@@ -695,6 +696,8 @@ internal sealed class ScreenLight
 
     /// <summary>Looks at the time. The result is whether the display is
     /// lit.</summary>
+    /// <param name="holds">The screen has the controllers, or a PC was asked for
+    /// its picture.</param>
     /// <param name="plays">A PC's picture is on it, or a page over one.</param>
     internal bool Look(bool holds, bool plays, long now)
     {

@@ -24,7 +24,8 @@ drop, through the cdpDrag binding (dragcall below), and have the page
 act as the focused window, through the cdpFocus binding (focuscall
 below), take another window size, through the cdpView binding
 (viewcall below), and have the window's picture saved while it runs,
-through the cdpShot binding (shotcall below).
+through the cdpShot binding (shotcall below). It can put a finger on the
+page through the cdpTouch binding (touchcall below).
 
 An eval that returns a promise is waited for, 30 s at most unless
 --eval-timeout gives longer. --context-menu-on-press has Edge raise a
@@ -193,6 +194,8 @@ def main():
                     viewcall(msg["params"].get("payload", ""))
                 elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpShot":
                     shotcall(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpTouch":
+                    touchcall(msg["params"].get("payload", ""))
                 elif m == "Input.dragIntercepted":
                     held["data"] = msg["params"].get("data")
                 elif "error" in msg and msg.get("id") != until_id:
@@ -287,6 +290,28 @@ def main():
                 "width": int(ev.get("width", 1600)), "height": int(ev.get("height", 1000)),
                 "deviceScaleFactor": 1, "mobile": False})
 
+        # The page calls cdpTouch with {"type": "emulate", "enabled"} to have
+        # the browser behave as one on a touch screen or to end that
+        # (Emulation.setTouchEmulationEnabled), and with {"type":
+        # "touchStart", "touchMove" or "touchEnd", "x", "y"}, in the page's
+        # CSS pixels, to move one finger (Input.dispatchTouchEvent). The
+        # browser scrolls, taps and cancels pointers for it as it does for a
+        # person's. The reply is not waited for, as for the mouse.
+        def touchcall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpTouch: not JSON")
+                return
+            kind = ev.get("type")
+            if kind == "emulate":
+                send("Emulation.setTouchEmulationEnabled", {"enabled": bool(ev.get("enabled")), "maxTouchPoints": 1})
+            elif kind in ("touchStart", "touchMove", "touchEnd"):
+                points = [] if kind == "touchEnd" else [{"x": float(ev.get("x", 0)), "y": float(ev.get("y", 0))}]
+                send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+            else:
+                print("cdpTouch: unknown type", kind)
+
         # The page calls cdpShot with {"name": N}, a name of up to 40
         # lower-case letters, digits and dashes, to have the window's
         # picture saved beside the end one as PREFIX-N.png. The reply is
@@ -310,6 +335,7 @@ def main():
         pump(send("Runtime.addBinding", {"name": "cdpFocus"}))
         pump(send("Runtime.addBinding", {"name": "cdpView"}))
         pump(send("Runtime.addBinding", {"name": "cdpShot"}))
+        pump(send("Runtime.addBinding", {"name": "cdpTouch"}))
         pump(send("Emulation.setDeviceMetricsOverride",
                   {"width": 1600, "height": 1000, "deviceScaleFactor": 1, "mobile": False}))
         for step in steps:

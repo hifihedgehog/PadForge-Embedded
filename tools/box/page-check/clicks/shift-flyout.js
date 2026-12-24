@@ -29,7 +29,7 @@
     var WIN = "Views/ShiftActivatorDialog.xaml";
     var out = B.result(WIN);
     var slot = args.slot || 1;
-    // PadForge's words for the row and its choices (Strings.resx 4111-4116).
+    // PadForge's words for the row and its choices (Strings.resx 4167-4172).
     var FLYOUT = "Flyout";
     var CHOICES = [["Stay", "While the Layer Is On"], ["Brief", "For 2 Seconds"], ["Off", "Never"]];
     var pad = null, made = false, tabs0 = 0, startHash = location.hash, flyoutWas = null;

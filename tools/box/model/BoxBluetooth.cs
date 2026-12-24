@@ -1,6 +1,6 @@
 // The box's Bluetooth, which the page drives in place of Windows' Bluetooth
 // settings. PadForge sends Pair a Bluetooth
-// controller to its Devices page (MainWindow.xaml.cs 2418), whose Pair
+// controller to its Devices page (MainWindow.xaml.cs 2418 at bb59658c8), whose Pair
 // dialog pairs the families Windows cannot find by itself
 // (PairDeviceDialog.xaml 12-20) and leaves every other controller to
 // Windows. The box pairs through BlueZ, Linux's Bluetooth daemon, over D-Bus
@@ -34,12 +34,12 @@ namespace BoxModel;
 /// paired, the paired ones, and the request the agent holds.</summary>
 public sealed class BluetoothRoot : ObservableObject
 {
-    bool _isAvailable, _isPowered, _isSearching, _pairOpen;
+    bool _isAvailable, _isSearching, _pairOpen;
     BluetoothPrompt _prompt;
 
     /// <summary>The Devices page's Pair dialog is open, which PadForge's
     /// PairCommand opens (DevicesViewModel.cs 1250-1252, MainWindow.xaml.cs
-    /// 999-1003). The page shows it while this holds.</summary>
+    /// 1005-1009). The page shows it while this holds.</summary>
     public bool PairOpen { get => _pairOpen; internal set => SetProperty(ref _pairOpen, value); }
 
     /// <summary>The box's words for its part of the dialog.</summary>
@@ -48,9 +48,6 @@ public sealed class BluetoothRoot : ObservableObject
     /// <summary>BlueZ runs and has a radio, and the box's agent is
     /// registered.</summary>
     public bool IsAvailable { get => _isAvailable; internal set => SetProperty(ref _isAvailable, value); }
-
-    /// <summary>The radio is on (Adapter1.Powered).</summary>
-    public bool IsPowered { get => _isPowered; internal set => SetProperty(ref _isPowered, value); }
 
     /// <summary>The page's search runs.</summary>
     public bool IsSearching { get => _isSearching; internal set => SetProperty(ref _isSearching, value); }
@@ -144,8 +141,8 @@ public sealed class BluetoothDevice : ObservableObject
 
     public bool IsConnected { get => _isConnected; internal set => SetProperty(ref _isConnected, value); }
 
-    /// <summary>What the box is doing with it: pairing, connecting,
-    /// disconnecting, removing, or empty.</summary>
+    /// <summary>What the box is doing with it: pairing, connecting, removing,
+    /// or empty.</summary>
     public string State { get => _state; internal set => SetProperty(ref _state, value ?? ""); }
 
     /// <summary>Why the last step failed, BlueZ's error name without its
@@ -159,8 +156,6 @@ public sealed class BluetoothDevice : ObservableObject
 /// a code to show while the other device takes it.</summary>
 public sealed class BluetoothPrompt : ObservableObject
 {
-    int _entered;
-
     internal BluetoothPrompt(string kind, string devicePath, string deviceName, string code)
     {
         Kind = kind;
@@ -186,17 +181,14 @@ public sealed class BluetoothPrompt : ObservableObject
     /// <summary>The six digits to confirm or show, zero-padded as Agent.rst
     /// asks, the PIN to show, or for service the service's UUID.</summary>
     public string Code { get; }
-
-    /// <summary>For show-passkey, how many digits the other device has
-    /// typed (DisplayPasskey's entered).</summary>
-    public int Entered { get => _entered; internal set => SetProperty(ref _entered, value); }
 }
 
 /// <summary>The box's side of BlueZ: one connection to the system bus, the
 /// objects BlueZ holds, the box's calls on them, and the agent. Every change
 /// to <see cref="BluetoothRoot"/> runs on the dispatcher: the connection is
 /// opened there, so replies and signals come back there, and the agent's
-/// calls, which come on the connection's own thread, are posted.</summary>
+/// calls and the changes of BlueZ's objects, which come on the connection's
+/// own thread, are posted.</summary>
 internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
 {
     const string Bluez = "org.bluez";
@@ -236,6 +228,8 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
     int _seen;
     bool _wanted, _running, _discovering, _disposed;
     int _pauses;
+    // The latest TakeAsync by number, and how many run.
+    int _take, _taking;
 
     // The three signals of BlueZ's objects, as read off the bus.
     readonly record struct Added(string Path, Dictionary<string, Dictionary<string, VariantValue>> Ifaces);
@@ -312,9 +306,12 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
                 },
                 n =>
                 {
-                    if (n.HasValue) OnChanged(n.Value.Path, n.Value.Iface, n.Value.Props);
-                    else if (n.IsCompletion) Lost("the bus connection closed");
-                });
+                    // On the connection's thread. A radio that searches hears
+                    // every device nearby, and most of what changes is the
+                    // strength of a signal.
+                    if (n.HasValue && Wanted(n.Value.Iface, n.Value.Props)) _post(() => OnChanged(n.Value.Path, n.Value.Iface, n.Value.Props));
+                    else if (n.IsCompletion) _post(() => Lost("the bus connection closed"));
+                }, emitOnCapturedContext: false);
             await TakeAsync();
         }
         catch (Exception e)
@@ -337,12 +334,19 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
     /// <summary>BlueZ's objects (GetManagedObjects), the first adapter
     /// powered and pairable, and the agent registered as the default one,
     /// as Batocera's bind_adapter and register_agent do (617-634 and
-    /// 648-654).</summary>
+    /// 648-654). An adapter that cannot be set up is let go, and taken again
+    /// once it says that it is on (OnChanged). D-Bus starts bluetoothd for a
+    /// call that finds none. The call for the objects asks it not to, because
+    /// a bluetoothd that somebody stops says that its adapter goes just before
+    /// it leaves the bus (src/main.c 1545 and 1558 at 5.82), and the call that
+    /// follows would start it again.</summary>
     async Task TakeAsync()
     {
+        int take = ++_take;
+        _taking++;
         try
         {
-            var objects = await _bus.CallMethodAsync(Call("/", Objects, "GetManagedObjects"), (m, _) =>
+            var objects = await _bus.CallMethodAsync(Call("/", Objects, "GetManagedObjects", MessageFlags.NoAutoStart), (m, _) =>
             {
                 var r = m.GetBodyReader();
                 var all = new Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>>(StringComparer.Ordinal);
@@ -361,13 +365,16 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
                 Lost("BlueZ has no adapter");
                 return;
             }
-            var adapter = objects[_adapter][AdapterIface];
+            string radio = _adapter;
+            var adapter = objects[radio][AdapterIface];
             AdapterChanged(adapter);
             foreach (var (path, ifaces) in objects)
                 if (ifaces.TryGetValue(DeviceIface, out var props) && OnAdapter(path))
                     DeviceChanged(path, props);
-            if (!Bool(adapter, "Powered")) await TurnOnAsync(_adapter, "Powered");
-            if (!Bool(adapter, "Pairable")) await TurnOnAsync(_adapter, "Pairable");
+            if (!Bool(adapter, "Powered")) await TurnOnAsync(radio, "Powered");
+            if (!Bool(adapter, "Pairable")) await TurnOnAsync(radio, "Pairable");
+            // It went meanwhile, and a later one is at work.
+            if (take != _take) return;
             // A Low Energy pad a box held off as it ended (BoxLink.cs).
             foreach (var (path, ifaces) in objects)
                 if (ifaces.TryGetValue(DeviceIface, out var props) && BoxLink.LeftBlocked(Bool(props, "Blocked"), Bool(props, "Paired"),
@@ -388,7 +395,14 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         }
         catch (Exception e)
         {
+            // A later one has the adapter now.
+            if (take != _take) return;
+            _adapter = null;
             Lost(Why(e));
+        }
+        finally
+        {
+            _taking--;
         }
     }
 
@@ -468,19 +482,34 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         {
             _adapter = null;
             Lost("the adapter went");
+            // Another one may have been there all along.
+            _ = TakeAsync();
         }
     }
 
+    // What OnChanged, AdapterChanged and DeviceChanged read.
+    static readonly string[] s_adapterReads = { "Powered", "Discovering" };
+    static readonly string[] s_deviceReads = { "Name", "Icon", "Paired", "Connected", "Trusted" };
+
+    /// <summary>Whether a change is one the box reads.</summary>
+    static bool Wanted(string iface, Dictionary<string, VariantValue> changed)
+        => Array.Exists(iface == DeviceIface ? s_deviceReads : iface == AdapterIface ? s_adapterReads : Array.Empty<string>(), changed.ContainsKey);
+
     void OnChanged(string path, string iface, Dictionary<string, VariantValue> changed)
     {
-        if (_disposed || _adapter == null) return;
+        if (_disposed) return;
+        if (_adapter == null)
+        {
+            // One that could not be set up is on after all, as after rfkill.
+            if (iface == AdapterIface && Bool(changed, "Powered") && _taking == 0) _ = TakeAsync();
+            return;
+        }
         if (iface == DeviceIface && OnAdapter(path)) DeviceChanged(path, changed);
         else if (iface == AdapterIface && path == _adapter) AdapterChanged(changed);
     }
 
     void AdapterChanged(Dictionary<string, VariantValue> props)
     {
-        if (props.ContainsKey("Powered")) _root.IsPowered = Bool(props, "Powered");
         if (props.ContainsKey("Discovering")) _discovering = Bool(props, "Discovering");
         ShowSearch();
     }
@@ -491,8 +520,8 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
     void ShowSearch() => _root.IsSearching = _running && _discovering;
 
     /// <summary>A device's properties, all or the ones that changed. RSSI and
-    /// the advertising data change often while the radio searches, and none
-    /// of them reaches the page.</summary>
+    /// the advertising data change often while the radio searches, and a
+    /// change of those alone does not come this far (Wanted).</summary>
     void DeviceChanged(string path, Dictionary<string, VariantValue> props)
     {
         if (!_devices.TryGetValue(path, out var d))
@@ -689,27 +718,6 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         }
     }
 
-    /// <summary>Connect for a paired device that is not connected.</summary>
-    internal async Task ConnectAsync(BluetoothDevice d)
-    {
-        if (!Ready(d) || !d.IsPaired) return;
-        d.Problem = "";
-        d.State = "connecting";
-        try
-        {
-            await ConnectTriesAsync(d);
-        }
-        catch (DBusErrorReplyException e)
-        {
-            d.Problem = Word(e.ErrorName);
-            BoxCore.Line("bluetooth: connect failed, " + e.ErrorName);
-        }
-        finally
-        {
-            d.State = "";
-        }
-    }
-
     /// <summary>Batocera's doConnect (147-181): the search waits, up to five
     /// tries a second apart, and the search goes on after.</summary>
     async Task ConnectTriesAsync(BluetoothDevice d)
@@ -739,25 +747,6 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         {
             _pauses--;
             await ApplySearchAsync();
-        }
-    }
-
-    internal async Task DisconnectAsync(BluetoothDevice d)
-    {
-        if (!Ready(d) || !d.IsConnected) return;
-        d.Problem = "";
-        d.State = "disconnecting";
-        try
-        {
-            await _bus.CallMethodAsync(Call(d.Path, DeviceIface, "Disconnect"));
-        }
-        catch (DBusErrorReplyException e) when (e.ErrorName != "org.bluez.Error.NotConnected")
-        {
-            d.Problem = Word(e.ErrorName);
-        }
-        finally
-        {
-            d.State = "";
         }
     }
 
@@ -913,16 +902,15 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
                 var path = r.ReadObjectPathAsString();
                 var pin = r.ReadString();
                 ReplyEmpty(context);
-                _post(() => Show("show-pin", path, pin, 0));
+                _post(() => Show("show-pin", path, pin));
                 break;
             }
             case ("DisplayPasskey", "ouq"):
             {
                 var path = r.ReadObjectPathAsString();
                 var key = r.ReadUInt32().ToString("D6");
-                int entered = r.ReadUInt16();
                 ReplyEmpty(context);
-                _post(() => Show("show-passkey", path, key, entered));
+                _post(() => Show("show-passkey", path, key));
                 break;
             }
             default:
@@ -949,16 +937,14 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         });
     }
 
-    void Show(string kind, string devicePath, string code, int entered)
+    /// <summary>Shows a code. BlueZ asks for the same passkey again at each
+    /// digit the other device types, and what shows then stays.</summary>
+    void Show(string kind, string devicePath, string code)
     {
         if (_disposed) return;
-        if (_root.Prompt is { Context: null } p && p.Kind == kind && p.DevicePath == devicePath && p.Code == code)
-        {
-            p.Entered = entered;
-            return;
-        }
+        if (_root.Prompt is { Context: null } p && p.Kind == kind && p.DevicePath == devicePath && p.Code == code) return;
         Close(Canceled);
-        _root.Prompt = new BluetoothPrompt(kind, devicePath, NameOf(devicePath), code) { Entered = entered };
+        _root.Prompt = new BluetoothPrompt(kind, devicePath, NameOf(devicePath), code);
     }
 
     string NameOf(string path) => _devices.TryGetValue(path, out var d) ? d.Name : "";
@@ -972,10 +958,10 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
 
     // -- Messages --
 
-    MessageBuffer Call(string path, string iface, string member)
+    MessageBuffer Call(string path, string iface, string member, MessageFlags flags = MessageFlags.None)
     {
         var w = _bus.GetMessageWriter();
-        w.WriteMethodCallHeader(destination: Bluez, path: path, @interface: iface, member: member);
+        w.WriteMethodCallHeader(destination: Bluez, path: path, @interface: iface, member: member, flags: flags);
         var m = w.CreateMessage();
         w.Dispose();
         return m;

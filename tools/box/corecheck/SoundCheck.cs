@@ -23,7 +23,7 @@
 // CoreCheck --peer-sound SDL_LIBRARY DEVICE_PATH PRODUCT SECONDS: a Remote
 // Link peer's sound for one of the box's own Sony pads. PadForge hands each
 // block a peer sends to AudioPassthroughService.FeedRemoteAudio
-// (InputService.cs 14518), which plays it on the pad as RemoteFedSlot
+// (InputService.cs 14518 at bb59658c8), which plays it on the pad as RemoteFedSlot
 // (AudioPassthroughService.cs 3420-3430). The check puts the pad at
 // DEVICE_PATH on the device list as online, with PRODUCT, its product ID in
 // hex, and feeds it a 440 Hz tone at 0.4 in blocks of 256 frames, a peer's

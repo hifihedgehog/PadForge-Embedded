@@ -40,7 +40,7 @@
         held = null;
         list.forEach(function (go) { go(); });
     }
-    function toggle() { return q("#page-settings:not([hidden]) .st-panel:not([hidden]) input[type=checkbox]") || q("#page-settings input[type=checkbox]"); }
+    function toggle() { return q("#page-settings input[type=checkbox]"); }
 
     try {
         B.deadline(args.limitMs || 60000);
@@ -79,7 +79,7 @@
         if (row.isConnected) throw new Error("the profile switcher shows the rows of the state before");
         sent = [];
         model().set(old, "SelectedLanguage", old.SelectedLanguage);
-        model().invoke(old, "CheckForUpdatesCommand");
+        model().invoke(old, "CheckForUpdatesNowCommand");
         model().reread(old, "SelectedLanguage");
         if (sent.length) throw new Error("the page sent " + sent.length + " messages about an object of an ended connection");
         out.notes.push("an object of the ended connection sent nothing");

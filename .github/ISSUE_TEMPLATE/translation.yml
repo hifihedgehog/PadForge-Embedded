@@ -51,7 +51,7 @@ body:
         ```
         Save = Enregistrer
         Cancel = Annuler
-        Read what the Pi shows = Lisez ce que le Pi affiche
+        Show the Access Code = Afficher le code d'accès
         ```
       placeholder: "Paste translated strings or attach a file..."
     validations:

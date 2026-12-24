@@ -367,5 +367,13 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge har key ek virtual keyboard pe type kare hai, jon ke computer uu model jaisa dekhe hai jon aap yahan chuno. Default ek normal keyboard hai. Mapping table uu key chhupaawe hai jon model nai bheje sake.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge pointer ke ek virtual mouse se chalaawe hai, jon ke computer uu model jaisa dekhe hai jon aap yahan chuno. Default ek normal mouse hai. Mapping table uu button aur wheel chhupaawe hai jon model me nai hai.",
   "About_Description": "PadForge koi bhi input ke koi bhi controller jaisan dekhawe hai. Gamepad, joystick, wheel, keyboard, mouse, touch screen, MIDI device aur phone uu virtual controller chalawe hai jiske game asli hardware samjhe hai: Xbox, PlayStation, Nintendo aur Steam pad, SInput pad, MIDI output, ek keyboard aur mouse, ya ek custom device jaise flight stick ya wheel. HIDMaestro virtual gamepad banawe hai, SDL3 controller padhe hai, aur Linux keyboard aur mouse padhe hai aur MIDI andar aur bahar le jaawe hai.",
-  "About_Tagline": "x360ce ke naya fork, SDL3 aur .NET 10 ke saath fir se banaa"
+  "About_Tagline": "x360ce ke naya fork, SDL3 aur .NET 10 ke saath fir se banaa",
+  "Update_NoBuildForThisPc": "Sab se naya version ke abhi ii device ke processor ke liye koi build nai hai.",
+  "RemoteLink_StatusWrongMachine": "Remote Link identity ek dusra device se secure hai. Ise le jaae ke liye asli device pe ek portable mode pe switch karo.",
+  "Dashboard_HeadTrackingFooter": "OpenTrack aur koi bhi tracker jon apan UDP output bheje hai, sab ke saath kaam kare hai.",
+  "Dashboard_HeadTrackingDesc": "OpenTrack ke UDP output se head pose padhe hai, aur ise ek Head tracker device pe chhe axis ke rup me de hai: yaw, pitch, roll, aur teen translation. Dono angutha button pe rakh ke idhar udhar dekhe ke liye head yaw ke ek stick axis pe map karo.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "UDP pe head tracking lo.",
+  "Extras_PageLine_HeadTracking": "Head tracker se chaaro taraf dekho, aur dono angutha button pe rahe.",
+  "Extras_Tile_HeadTracking": "Head tracker se chaaro taraf dekho.",
+  "Dashboard_GameTelemetryDescription": "Driving game jon telemetry bheje hai, uske Device page ke Game telemetry row pe rakhe hai. Iske speed, pedal aur gear ke koi bhi input ke rakam map karo, unse macro trigger karo, nahi to Custom Expression me test karo. Jab ii sune hai, wheel ke RPM shift LED bhi game ke yahin se padhe hai."
 }

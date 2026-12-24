@@ -16,9 +16,6 @@ using PadForge.Views;
 
 namespace BoxModel;
 
-/// <param name="input">PadForge's input service, or null before it is
-/// made.</param>
-/// <param name="log">Takes each line, on any thread.</param>
 internal sealed class BoxTouch : IDisposable
 {
     private readonly Func<InputService> _input;
@@ -28,6 +25,9 @@ internal sealed class BoxTouch : IDisposable
     private DashboardViewModel _dashboard;
     private volatile bool _seen; // a display is on
 
+    /// <param name="input">PadForge's input service, or null before it is
+    /// made.</param>
+    /// <param name="log">Takes each line, on any thread.</param>
     internal BoxTouch(Func<InputService> input, Action<string> log)
     {
         _input = input;

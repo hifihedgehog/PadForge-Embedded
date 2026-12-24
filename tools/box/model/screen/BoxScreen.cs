@@ -5,8 +5,8 @@
 //
 // - A display is turned on when it is there, in a mode that suits it, and the
 //   sockets are looked at twice a second, so one can be plugged in or changed
-//   at any time. While none is there, the display hardware stays closed for
-//   whoever else may want it.
+//   at any time. While none is there, a look every two seconds has to do, and
+//   the display hardware stays closed for whoever else may want it.
 // - A stream's pictures go from the decoder to the display with no copy. The
 //   newest one is shown, and one that was overtaken is not.
 // - A drawing lies over the picture. Whoever draws copies into the display's
@@ -55,9 +55,15 @@ namespace BoxModel
     /// waits.</summary>
     internal interface IScreenSource
     {
-        /// <summary>At least every five milliseconds while this source is
-        /// shown.</summary>
+        /// <summary>Does what is due: at once when this source is shown, then
+        /// after each <see cref="RestMicros"/> and whenever something wakes the
+        /// thread.</summary>
         void Tick();
+
+        /// <summary>The longest time until the next <see cref="Tick"/>, in
+        /// microseconds. Asked anew after each one. Whoever has something for
+        /// the source earlier calls <see cref="BoxScreen.Wake"/>.</summary>
+        long RestMicros { get; }
 
         /// <summary>The next unit in order, or false when none
         /// waits.</summary>
@@ -228,7 +234,7 @@ namespace BoxModel
         /// asked for.</summary>
         internal const int MostWidth = 1920, MostHeight = 1080;
 
-        private const int LookMicros = 500_000, AgainMicros = 5_000_000, GoneMicros = 10_000_000, MinuteMicros = 60_000_000, StreamMicros = 5_000, UnsentMicros = 20_000, PlayingMicros = 100_000;
+        private const int LookMicros = 500_000, NoneMicros = 2_000_000, AgainMicros = 5_000_000, GoneMicros = 10_000_000, MinuteMicros = 60_000_000, StreamMicros = 5_000, UnsentMicros = 20_000, PlayingMicros = 100_000;
         private const int Stamps = 256, MostRefused = 100;
 
         private readonly Action<string> _line;
@@ -396,7 +402,8 @@ namespace BoxModel
             long now = Micros();
             if (_wishNow != _wish) TakeWish();
             if (now >= _nextLook) Look(now);
-            if (_source != _wanted) Swap();
+            bool isNew = _source != _wanted;
+            if (isNew) Swap();
             if (_on != null) Send();
 
             int* wait = stackalloc int[3];
@@ -404,7 +411,9 @@ namespace BoxModel
             wait[1] = _decoder != IntPtr.Zero ? ScreenLib.boxdec_fd(_decoder) : -1;
             wait[2] = _on != null ? ScreenLib.boxdisp_fd(_display) : -1;
             now = Micros();
-            long most = _source != null ? StreamMicros : Math.Max(0, _nextLook - now);
+            long most = isNew ? 0 : Math.Max(0, _nextLook - now);
+            // A unit that found no room in the decoder is offered again soon.
+            if (_source != null) most = Math.Min(most, _hasUnit ? StreamMicros : _source.RestMicros);
             if (_unsent) most = Math.Min(most, UnsentMicros);
             // Once that time has passed, the refresh in progress is what the
             // drawing waits for, and its end wakes the thread.
@@ -583,7 +592,12 @@ namespace BoxModel
             _nextLook = now + LookMicros;
             if (_display == IntPtr.Zero)
             {
-                if (!_memory && !AnyDisplay()) { Tell(ScreenState.NoDisplay, null); return; }
+                if (!_memory && !AnyDisplay())
+                {
+                    _nextLook = now + NoneMicros;
+                    Tell(ScreenState.NoDisplay, null);
+                    return;
+                }
                 _display = ScreenLib.boxdisp_open(null, out int error);
                 if (_display == IntPtr.Zero)
                 {
@@ -751,6 +765,8 @@ namespace BoxModel
                 _laid = _off = _canvasWanted = _laidWaits = false;
                 NoZoom();
             }
+            // Nothing is left to send. The next display gets everything anew.
+            _unsent = _putWaits = false;
             ScreenLib.boxdisp_stop(_display);
             GiveBack();
             _goneSince = 0;
@@ -836,9 +852,11 @@ namespace BoxModel
 
         /// <summary>The kernel refused a change. The next one goes with half of
         /// the lens's layers, down to a square lens and then none, then with the
-        /// picture in its own size, then without the drawing. A display can do
-        /// without all of these. When that does not help either, it is turned off
-        /// and on again after some seconds.</summary>
+        /// picture in its own size, then without the drawing. A picture can do
+        /// without all of these. A drawing with no picture below it is all that
+        /// the display shows, so it goes out again as it is. When none of that
+        /// helps, the display is turned off and on again after some
+        /// seconds.</summary>
         private void Refused(int error)
         {
             Say("screen: a change was refused: " + ScreenLib.Why(error));
@@ -863,7 +881,7 @@ namespace BoxModel
                 ScreenLib.boxdisp_place(_display, &to);
                 return;
             }
-            ScreenLib.boxdisp_overlay(_display, null, null);
+            if (_hasLast) ScreenLib.boxdisp_overlay(_display, null, null);
         }
 
         // ----- the stream --------------------------------------------------

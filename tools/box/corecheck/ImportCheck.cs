@@ -121,6 +121,82 @@ static class ImportCheck
         Is("one with 260,000 elements of 13 names", Send(Pack(("profile.xml", Elements(Steps, Enumerable.Range(0, 13).Select(i => ("E" + i, 20_000)).ToArray())))), "Size");
         Is("a file that only begins as a package", Transfers.Receive("a.pfprofile", _ => true, new MemoryStream(Encoding.ASCII.GetBytes("PK and no more")), 14, default)
             .GetAwaiter().GetResult().Why.ToString(), "None");
+        // The box keeps a second file of a name beside the first, under a
+        // name that Linux takes: 255 bytes at most, and whole letters.
+        foreach (var (what, letter, count) in new[] { ("letters", "a", 251), ("letters of two bytes", "\u00e9", 125), ("faces", "\U0001F600", 62) })
+        {
+            string name = string.Concat(Enumerable.Repeat(letter, count)) + ".png";
+            File.WriteAllText(Path.Combine(folder, name), "");
+            string second = Path.GetFileName(Transfers.FreePath(folder, name));
+            string wanted = string.Concat(Enumerable.Repeat(letter, (255 - 8) / Encoding.UTF8.GetByteCount(letter))) + " (2).png";
+            Is("a second file with a name of " + count + " " + what, second, wanted);
+        }
+        File.WriteAllText(Path.Combine(folder, "a.png"), "");
+        Is("a second file with a short name", Path.GetFileName(Transfers.FreePath(folder, "a.png")), "a (2).png");
+        Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>The name a page saves a file under, as the save dialog
+    /// was given it.</summary>
+    static void Names()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "import-check-names-" + Environment.ProcessId);
+        Transfers.Start(folder);
+        string Saved(string suggested)
+        {
+            using var save = Transfers.ArmSave();
+            new Microsoft.Win32.SaveFileDialog { FileName = suggested }.ShowDialog();
+            return save.Name;
+        }
+        const string Kind = ".pfprofile";
+        string emoji = char.ConvertFromUtf32(0x1F3AE);
+        Is("a profile's name", Saved("Racing" + Kind), "Racing" + Kind);
+        Is("one that is too long keeps its kind", Saved(new string('a', 130) + Kind), new string('a', 110) + Kind);
+        Is("one cut at an emoji loses it whole", Saved(new string('a', 109) + emoji + "bcd" + Kind), new string('a', 109) + Kind);
+        Is("one with a dot and no kind", Saved(new string('a', 130) + ". b c"), new string('a', 120));
+        Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>A posted file that the box keeps (PageRoot.Packages.cs).</summary>
+    static void Kept()
+    {
+        string folder = Directory.CreateTempSubdirectory("import-check-kept").FullName;
+        string posted = Path.Combine(folder, "posted"), kept = Path.Combine(folder, "kept");
+        Directory.CreateDirectory(posted);
+        string Post(string name, string text)
+        {
+            File.WriteAllText(Path.Combine(posted, name), text);
+            return Path.Combine(posted, name);
+        }
+        string Keep(string name, string text, out bool made) => Path.GetFileName(PageRoot.Keep(Post(name, text), Path.GetExtension(name), kept, out made)) + (made ? " made" : " there");
+        string In(string where) => string.Join(", ", Directory.GetFiles(where).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Is("a posted picture", Keep("a.png", "one", out _), "a.png made");
+        Is("leaves its place, so there is no second copy", In(posted), "");
+        Is("the same picture again", Keep("a.png", "one", out _), "a.png there");
+        Is("another one of that name", Keep("a.png", "two", out _), "a (2).png made");
+
+        // At the program's start those go that the settings do not name.
+        string settings = Path.Combine(folder, "PadForge.xml"), umlaut = "gr" + (char)0xFC + "n.png";
+        string Sweep()
+        {
+            PageRoot.SweepKept(kept, settings, line => Console.WriteLine("     " + line));
+            return In(kept);
+        }
+        Keep("b & c.png", "three", out _);
+        Keep("d.wav", "four", out _);
+        Keep(umlaut, "five", out _);
+        Keep("lost.png", "six", out _);
+        string all = In(kept);
+        Is("without settings nothing goes", Sweep(), all);
+        const string Named = "<S><Action Icon=\"kept/b &amp; c.png\"><Sound>kept/d.wav</Sound></Action>" +
+            "<Layouts>{\"i\":\"kept/gr\\u00FCn.png\"}</Layouts><Profile><Icon>kept/a (2).png</Icon></Profile>";
+        File.WriteAllText(settings, Named);
+        Is("nor with settings cut off in the middle", Sweep(), all);
+        File.WriteAllText(settings, Named + "</S>");
+        File.WriteAllText(settings + ".unreadable-20260101-000000", "");
+        Is("nor beside settings PadForge could not read", Sweep(), all);
+        File.Delete(settings + ".unreadable-20260101-000000");
+        Is("with whole settings the ones nobody names go", Sweep(), "a (2).png, b & c.png, d.wav, " + umlaut);
         Directory.Delete(folder, recursive: true);
     }
 
@@ -171,6 +247,8 @@ static class ImportCheck
         Is("a name that is no key", Import(HotKey("up", "None", "Banana")), "");
         Console.WriteLine(report);
         Packages();
+        Kept();
+        Names();
         if (OperatingSystem.IsLinux()) RunProgram();
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;

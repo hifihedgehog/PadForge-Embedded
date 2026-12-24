@@ -13,9 +13,7 @@
 // (PadViewModel.cs 6592-6745), and its DeviceConfig, the DeviceSlotConfig
 // of the device picked in Driven by. PadForge raises those members when
 // the picked device changes or is rewritten in place (1877-1929 and
-// 1961-1987), and each row follows its own. The box has no Windows audio endpoints, so the mirror
-// copies nothing and Test plays nothing on it. The settings still write
-// as PadForge writes them.
+// 1961-1987), and each row follows its own.
 (function (global) {
     "use strict";
 
@@ -294,10 +292,9 @@
     // (PadPage.xaml.cs 2681-2684), which makes the list again in place and
     // keeps the picked Id (RefreshMirrorSources, PadViewModel.cs
     // 7130-7191). The pad lists the call among its $commands while the box
-    // offers it (model/PageRoot.cs). The list is System Default and the
-    // system's playback devices, and a saved Id the system no longer has
-    // reads (Unavailable Device). The box has no Windows playback devices
-    // (7145-7155), so its list is System Default alone. An item keeps its
+    // offers it (model/PageRoot.cs). The list is System Default, the box's
+    // sound outputs and the computer's USB sound, and a saved Id the box no
+    // longer has reads (Unavailable Device). An item keeps its
     // place when the list is made again and takes a new Name in place
     // (7160-7183), and the page writes its words again.
     function mirrorSourcePicker(src, pad, cfg) {
@@ -448,13 +445,14 @@
     // DisplayName, each device's under its name (SlotAvailableInputsView,
     // grouped on DeviceLabel), 260 wide at the least and padded 4,2, the
     // saved input in words over it while the list has no item for it
-    // (PickerWords and InputWordsConverter: the saved descriptor, or
-    // Unassigned), Record, the reset, and the picked input's device under
+    // (PickerWords and InputWordsConverter, made by the box in
+    // model/InputWords.cs, or Unassigned), Record, the reset, and the picked input's device under
     // the row, 182 in. The input picked is MirrorEngageSelectedInput, which
     // the box sends as a mention of the list's entry, and a pick writes the
     // entry. As the Aim Engage picker does (pages/pad-motion.js,
     // engageButtonRows), the picker leaves out the inputs the page leaves
-    // out. Record's words are the box's (MirrorEngageRecordButtonText).
+    // out and those the slot's device filter hides. Record's words are the
+    // box's (MirrorEngageRecordButtonText).
     function engageInputRows(src, pad, cfg) {
         var col = el("div", "stack-panel");
         var select = h("select", "audio-input-picker");
@@ -472,8 +470,10 @@
             select.textContent = "";
             var groups = Object.create(null);
             var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
+            var filter = global.padforge.pad.pickerFilter, now = filter.of(pad);
             list(pad.SlotAvailableInputs).forEach(function (c) {
                 if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
+                if (!filter.matches(c, now)) return;
                 var label = words(c.DeviceLabel), g = groups[label];
                 if (!g) {
                     g = groups[label] = el("optgroup", null, null, select);
@@ -493,6 +493,7 @@
             src.settle(pad, "MirrorEngageSelectedInput", choose);
         });
         src.watch(pad, "SlotAvailableInputs", fill);
+        src.offs.push(global.padforge.pad.pickerFilter.follow(pad, fill));
         src.watch(pad, "MirrorEngageSelectedInput", choose);
         select.setEnabled = function (on) {
             select.disabled = !on;
@@ -530,14 +531,13 @@
         function drawWords() {
             var c = pad.MirrorEngageSelectedInput, picked = !!c && typeof c === "object";
             show(saved, !picked);
-            saved.textContent = picked ? "" : (typeof cfg.AudioMirrorEngageButton === "string" && cfg.AudioMirrorEngageButton
-                ? cfg.AudioMirrorEngageButton : SW.Common_Unassigned);
+            saved.textContent = picked ? "" : (typeof pad.AudioMirrorEngageButtonWords === "string" && pad.AudioMirrorEngageButtonWords
+                ? pad.AudioMirrorEngageButtonWords : SW.Common_Unassigned);
             show(device, picked);
             device.textContent = picked ? words(c.DeviceLabel) : "";
         }
         drawWords();
-        src.watch(pad, "MirrorEngageSelectedInput", drawWords);
-        src.watch(cfg, "AudioMirrorEngageButton", drawWords);
+        src.watch(pad, ["MirrorEngageSelectedInput", "AudioMirrorEngageButtonWords"], drawWords);
         whileMirrored(src, cfg, [select, saved]);
         return byValue(src, cfg, "AudioMirrorEngageMode", ["Input"], true, col);
     }
@@ -1109,7 +1109,11 @@
             if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId);
             release();
         });
-        root.addEventListener("lostpointercapture", function () { captured = false; });
+        // A drag the browser ends lets the handle go, as its release does.
+        root.addEventListener("lostpointercapture", function () {
+            captured = false;
+            if (drag) release();
+        });
         root.addEventListener("pointerleave", function () {
             if (captured) return;
             hover = null;
@@ -1274,17 +1278,10 @@
             var file = input.files && input.files[0];
             if (!file || src.closed) return;
             state.uploading = true;
-            global.fetch("/transfer/", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                body: file
-            }).then(function (r) {
-                return r.status === 200 ? r.json() : null;
-            }).then(function (answer) {
-                if (answer && typeof answer.token === "string") src.invoke(pad, "ImportAutoEqFile", { token: answer.token });
-            }, function () { }).then(function () { state.uploading = false; });
+            global.BoxShell.postFiles([file], { title: SW.Pad_Audio_EqImportFile }).then(function (tokens) {
+                state.uploading = false;
+                if (tokens.length) src.invoke(pad, "ImportAutoEqFile", { token: tokens[0] });
+            });
         });
         input.click();
     }

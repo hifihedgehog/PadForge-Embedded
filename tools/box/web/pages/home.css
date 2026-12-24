@@ -27,7 +27,6 @@
 .home-first-text { flex: 1 1 auto; min-width: 0; margin: 0 14px; }
 .home-first-title { color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; line-height: 20.3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .home-first-line { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.home-first-line .tab { font-variant-numeric: tabular-nums; }
 .home-first-none { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
 .home-first-connected { flex: none; color: var(--EmberHotBrush); font-size: 13px; }
 .home-first-start { flex: none; padding: 0 14px; }
@@ -174,6 +173,8 @@
     border-radius: 12px;
     background: var(--CardBackgroundFillColorDefaultBrush);
     cursor: pointer;
+    /* A finger moves the card sideways and scrolls the page up and down. */
+    touch-action: pan-y pinch-zoom;
     transition: box-shadow var(--HaloFade), border-color var(--HaloFade);
 }
 .home-card.forging { border-color: var(--EmberRingBrush); box-shadow: 0 0 42.5px color-mix(in srgb, var(--EmberColor) 17%, transparent); }
@@ -359,7 +360,7 @@ button.home-power { margin: 0; }
 .home-ghost { position: fixed; z-index: 50; pointer-events: none; opacity: 0.85; }
 .home-insert { position: absolute; z-index: 5; width: 3px; border-radius: 2px; background: var(--EmberBrush); pointer-events: none; }
 
-/* Extras (1446-1575), as PadForge shows them with no extra on. */
+/* Extras (1446-1575). */
 .home-extras-head { margin: 28px 0 12px; }
 .home-extras-intro { max-width: 560px; margin-top: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
 .home-extras-open { min-height: 36px; margin-top: 12px; padding: 0 14px; }

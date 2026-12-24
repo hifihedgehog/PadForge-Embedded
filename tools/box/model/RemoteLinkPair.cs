@@ -1,6 +1,6 @@
 // Remote Link's first-contact pairing dialog on the box. PadForge's
 // handshake asks InputService's ApprovePairing (InputService.cs
-// 13935-13967) for the user's decision through a callback that returns it
+// 13935-13967 at bb59658c8) for the user's decision through a callback that returns it
 // (LinkConnection.cs 137-149), and ShowPairDialog (13969-13979) reads the
 // answer after ShowDialog returns. The box's ShowDialog for this dialog
 // waits as WPF's does: it hands the window to the page, which shows it over
@@ -24,7 +24,7 @@ namespace PadForge.ViewModels
         /// <summary>The pairing dialog the page shows over any page, the
         /// newest of those up, or null while none is. PadForge shows it with
         /// ShowDialog over its main window (InputService.cs
-        /// 13969-13979).</summary>
+        /// 14065-14075).</summary>
         public Views.RemoteLinkPairDialog RemoteLinkPairDialog
         {
             get => _remoteLinkPairDialog;

@@ -64,7 +64,7 @@
 //   stops showing (MouseDevice.cs 748-760 and 833-861).
 // - Each row's pick writes the preset's curve and the preset's name
 //   follows it, and the row's reset puts back Linear, each read on a
-//   fresh connection (PadPage.xaml.cs 6392-6403 and 6416-6425).
+//   fresh connection (PadPage.xaml.cs 6392-6403 and 6416-6425 at bb59658c8).
 // The view stands in for the screen a Popup keeps to (GetScreenBounds,
 // Popup.cs 2655-2695). The run makes slot 1 as Add a Controller's Xbox tile
 // does when the box lists no slot (MainWindow.xaml.cs 6264-6281), with the
@@ -76,7 +76,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var out = B.result("Views/PadPage.xaml");
-    // PadForge's word (Strings.resx 2693): Macro_Sensitivity.
+    // PadForge's word (Strings.resx 2749): Macro_Sensitivity.
     var SENSITIVITY = "Sensitivity";
     // Three of PadForge's six presets (CurveLut.cs 136-144): Linear, which
     // each reset writes (TriggerConfigItem.cs 152, StickConfigItem.cs 710),
@@ -279,7 +279,7 @@
         var first = sel.options[0].textContent, name = sel.options[index].textContent;
         // A slot made where a deleted slot with a device stood starts at
         // that slot's "0": the device's stored settings hold "0"
-        // (PadSetting.cs 225-238, loaded at InputService.cs 8303-8308), and
+        // (PadSetting.cs 225-238, loaded at InputService.cs 8303-8308 at bb59658c8), and
         // the delete's reset sets the view model back to LINEAR
         // (PadViewModel.cs 5562 and 5568-5573) through setters that leave
         // the config items as they were (5787), which take the view model's
@@ -430,7 +430,7 @@
             + "turns over 0.167 s at an even rate (331-336)");
 
         // A pick and the row's reset (TriggerPreset_SelectionChanged,
-        // PadPage.xaml.cs 6416-6425, and ResetSensitivityCommand at 6329).
+        // PadPage.xaml.cs 6416-6425 at bb59658c8, and ResetSensitivityCommand, PadPage.xaml 6329).
         B.step("a trigger preset and its reset");
         await pickAndReset(sel, "TriggerConfigs", "PresetName", ["SensitivityCurve"], 1, SMOOTH, "the trigger's Sensitivity picker");
         rec(6320, "picking Smooth from the list writes the trigger's curve " + SMOOTH + " and its name follows (TriggerPreset_SelectionChanged, "

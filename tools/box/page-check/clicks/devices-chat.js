@@ -18,7 +18,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/DevicesPage.xaml");
     var CHANNEL = "qv93tzx81bx"; // extras-twitchchat.js's
-    var TOOL = "Manage Chat Commands", TITLE = "Chat Commands", CLOSE = "Close"; // Strings.resx 6257, 6258 and 4674
+    var TOOL = "Manage Chat Commands", TITLE = "Chat Commands", CLOSE = "Close"; // Strings.resx 6313, 6314 and 4730
     var turnedOn = false, startHash = location.hash;
 
     function list(v) { return Array.isArray(v) ? v : []; }

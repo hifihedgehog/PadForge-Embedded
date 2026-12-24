@@ -5,7 +5,7 @@
 //
 // Each step holds the real mouse down on a control, has the box change
 // another controller's card by turning that controller off or on
-// (SlotEnabledToggled, MainWindow.xaml.cs 2480-2484), waits for Home to
+// (SlotEnabledToggled, MainWindow.xaml.cs 2480-2484 at bb59658c8), waits for Home to
 // draw the change, and lets go. First on a Cards button (859-874): the
 // click must set HomeCards, read on a fresh connection, and the button must
 // be the node it was. Then on a card's stage (1055 detailed, 1230 compact),

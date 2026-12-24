@@ -3,7 +3,9 @@
 //
 // Box to page: { op: "graph", root } once, then { op: "change", id, prop,
 // value } for each member that changed. Page to box: { op: "set", id, prop,
-// value } and { op: "invoke", id, command, arg }.
+// value }, { op: "invoke", id, command, arg } and { op: "reread", id, prop },
+// which asks for a member again. Tell sends the box's other messages to this
+// page alone: transfer, clipboard, open, search, lines and lineFound.
 //
 // The connection watches every object and list it has sent. An object's
 // PropertyChanged marks that member, and a list's CollectionChanged marks the
@@ -11,7 +13,7 @@
 // goes out on the next Flush with the value it holds then, so the newest value
 // wins and a burst of changes is one message per member. The host calls Flush
 // after each message from the page (Receive does) and once per pass of
-// PadForge's UI timer (InputService.cs 40 and 2599-2604, 33 ms).
+// PadForge's UI timer (InputService.cs 40 and 2603-2608, 33 ms).
 //
 // Two filters, F1 and F2 below. F1: a scalar member whose value equals the
 // last value this connection sent for it is not sent again, except as the
@@ -149,8 +151,6 @@ public sealed class Connection : IDisposable
     /// <summary>Changes not sent because the page holds the value (F1),
     /// sweeps run, and objects forgotten (F2), since the connection opened.</summary>
     public int SkippedUnchanged, Sweeps, Forgotten;
-    /// <summary>Of SkippedUnchanged, the lists raised again unchanged.</summary>
-    public int SkippedLists;
     /// <summary>Time spent in sweeps, in milliseconds.</summary>
     public double SweepMs;
     /// <summary>Time spent in flushes, sweeps included, in milliseconds.</summary>
@@ -162,7 +162,6 @@ public sealed class Connection : IDisposable
     readonly PropertyChangedEventHandler _onProperty;
     readonly NotifyCollectionChangedEventHandler _onCollection;
 
-    public int MessagesSent;
     public long BytesSent;
 
     /// <summary>Why the page may not set this object's member or run its
@@ -176,7 +175,6 @@ public sealed class Connection : IDisposable
         _post = post;
         _ids = ids;
         _gw = writer;
-        _gw.Refs = true;
         _gw.ObjectWritten = OnObjectWritten;
         _gw.ListWritten = OnListWritten;
         _gw.MemberWritten = OnMemberWritten;
@@ -258,12 +256,6 @@ public sealed class Connection : IDisposable
         _sweepNeeded = false;
     }
 
-    /// <summary>Run at the start of each flush: the work PadForge posts to its
-    /// dispatcher to run before the window draws, which the box runs before
-    /// it sends. The list's build is one (PadViewModel.List.cs 103-115, at
-    /// DataBind priority).</summary>
-    public Action BeforeFlush;
-
     bool _closed;
 
     /// <summary>The page is gone, and nothing more is sent to it.</summary>
@@ -275,7 +267,6 @@ public sealed class Connection : IDisposable
     {
         if (_closed) return 0;
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        BeforeFlush?.Invoke();
         // A getter read for one change can raise more (a row's Cells builds
         // the list, MappingItem.List.cs 364-371, which raises Cells on every
         // row). Those go out in the same flush, for up to four rounds.
@@ -321,7 +312,6 @@ public sealed class Connection : IDisposable
                 && sentList.List.TryGetTarget(out var wasList) && ReferenceEquals(wasList, value))
             {
                 SkippedUnchanged++;
-                SkippedLists++;
                 continue;
             }
             // F1: the page already holds this value.
@@ -1028,7 +1018,6 @@ public sealed class Connection : IDisposable
         foreach (var p in _gw.Problems) _log(p);
         _gw.Problems.Clear();
         if (failed != null) return failed;
-        MessagesSent++;
         BytesSent += ms.Length;
         _send(System.Text.Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));
         return null;
@@ -1049,7 +1038,6 @@ public sealed class Connection : IDisposable
     public void Dispose()
     {
         _closed = true;
-        BeforeFlush = null;
         if (s_checkSweeps) _log($"sweep check: {_sweepsChecked} sweeps checked, {_sweepsDiffered} differed from the walk from the root");
         _edges.Clear();
         _in.Clear();

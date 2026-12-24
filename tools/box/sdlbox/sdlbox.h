@@ -141,7 +141,9 @@ void *open_beside(const char *name);
 
 /* What usio.c shares with the other USB readers: a count that grows when a
    USB device's node comes or its permissions change, the clock in
-   nanoseconds, and a number the kernel gives for a USB device, or -1. */
+   nanoseconds, and a number the kernel gives for a USB device, or -1. The one
+   watch on the USB devices is usio.c's, so its calls below run before those
+   of the other USB readers. */
 extern uint32_t usb_changes;
 uint64_t clock_now(void);
 int read_number(const char *folder, const char *file, int base);
@@ -199,12 +201,13 @@ void ble_look(void);
 void ble_stop(void);
 
 /* The Bluetooth LE reader's pads need more of SDL than struct pad has, so it
-   gives SDL its joysticks itself (sdlble/pads.c). These three answer for
+   gives SDL its joysticks itself (sdlble/pads.c). These four answer for
    them, under SDL's joystick lock: the path and serial of the joystick with
-   ID, or NULL, and its battery, false for a joystick that is not the
-   reader's. */
+   ID, or NULL, and whether it has rumble now and its battery, both false for
+   a joystick that is not the reader's. */
 const char *ble_path(SDL_JoystickID id);
 const char *ble_serial(SDL_JoystickID id);
+bool ble_rumble(SDL_JoystickID id, bool *has);
 bool ble_power(SDL_JoystickID id, int *state, int *percent);
 
 #endif

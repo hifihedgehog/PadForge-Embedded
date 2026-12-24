@@ -28,7 +28,7 @@ namespace PadForge
     internal sealed partial class MainWindowServices
     {
         /// <summary>Automation's switch goes off again as a load turns it on,
-        /// ahead of the host's own handler (MainWindow.Automation.cs 97-102),
+        /// ahead of the host's own handler (MainWindow.Automation.cs 97-102 at bb59658c8),
         /// so the pipes never open. The answer page asks for no listener,
         /// whatever keys and paired devices the file holds
         /// (WebAnswer.Wanted). The network's door goes off at each load and

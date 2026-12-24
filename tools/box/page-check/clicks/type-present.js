@@ -2,7 +2,7 @@
 // survey of what the box presents for each PadForge output type on the board's
 // loopback USB controller (dummy_hcd, which the box's bridge takes as the
 // board's first controller, gadget-run 22). With no controller listed it
-// makes one as the Home page's Add a Controller does (home.js 440,
+// makes one as the tiles of Add a Controller do (shell/shell.js,
 // CreateController), with the device whose row carries the name, "PadForge Test
 // Wheel" by default or --set '{"name":N}'. With one listed it changes that
 // slot's type as the type picker does (ChangeSlotType). {"type":T} names the

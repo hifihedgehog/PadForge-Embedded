@@ -1,7 +1,7 @@
 // A MIDI slot's card under the picture's card (PadPage.xaml 4538-4628) on the
 // box. A lines.json slice, PadPage.MidiConfigBar.cs, copies the card's boxes,
 // the page's re-read of the slot's MIDI config and its fill of the boxes
-// (PadPage.xaml.cs 6148-6188, without the legacy port's picker at 6186) and
+// (PadPage.xaml.cs 6148-6188 at bb59658c8, without the legacy port's picker at 6186) and
 // the boxes' handlers (6310-6354). PadPage.MidiSettingResets.cs copies the
 // rows' resets and Reset All (PadPage.SettingResets.cs 46-115). This file
 // wires them on the pad's own page, as PadForge's page fills the card as it

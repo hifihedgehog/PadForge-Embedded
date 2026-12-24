@@ -24,13 +24,11 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
 #include <linux/usb/ch9.h>
 #include <linux/usbdevice_fs.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -117,13 +115,10 @@ static struct board *boards;
 static bool p3io_on, p4io_on;
 static uint64_t retry_until, retry_at;
 
-/* The folders of /dev/bus/usb, one for each USB bus, watched as usio.c
-   watches them. */
-#define WATCH_EVERY (10 * MILLISECOND)
-static int watch = -1;
-static uint64_t watch_at;
-/* Set by a hint's callback and by the watch, on whichever thread. */
+/* Set by a hint's callback, on whichever thread. */
 static int changed;
+/* usb_changes when boards were last looked for. */
+static uint32_t seen;
 /* 1 while a board is open or being tried. Written under the lock. */
 static int busy;
 
@@ -552,24 +547,6 @@ static bool open_boards(void)
     return all;
 }
 
-/* A bus can come later than the box, so its folder is looked for at each
-   change. Watching a folder twice is one watch. */
-static void watch_buses(void)
-{
-    const uint32_t events = IN_CREATE | IN_ATTRIB | IN_ONLYDIR;
-    inotify_add_watch(watch, "/dev/bus/usb", events);
-    DIR *buses = opendir("/dev/bus/usb");
-    if (!buses)
-        return;
-    for (struct dirent *e; (e = readdir(buses));) {
-        char path[32 + NAME_MAX];
-        snprintf(path, sizeof path, "/dev/bus/usb/%s", e->d_name);
-        if (e->d_name[0] != '.')
-            inotify_add_watch(watch, path, events);
-    }
-    closedir(buses);
-}
-
 static void hint_changed(void *userdata, const char *name, const char *old_value, const char *new_value)
 {
     (void)userdata;
@@ -583,41 +560,27 @@ static void hint_changed(void *userdata, const char *name, const char *old_value
    the boards there now. SDL_Quit drops the callbacks. */
 void konami_start(void)
 {
-    if (watch < 0)
-        watch = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-    if (watch < 0) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_INPUT, "Konami P3IO and P4IO: no watch on the USB devices, so none is read");
-        return;
-    }
     SDL_AddHintCallback(SDL_HINT_JOYSTICK_HIDAPI_KONAMI_P3IO, hint_changed, NULL);
     SDL_AddHintCallback(SDL_HINT_JOYSTICK_HIDAPI_KONAMI_P4IO, hint_changed, NULL);
     SDL_AddHintCallback(SDL_HINT_JOYSTICK_HIDAPI, hint_changed, NULL);
     konami_look();
 }
 
-/* With no board and nothing new, this is one read of the clock. The hints
-   are read as the drivers' IsEnabled read them. */
+/* With no board and nothing new, this is four reads of memory. The hints are
+   read as the drivers' IsEnabled read them. */
 void konami_look(void)
 {
-    char events[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
-    if (watch < 0)
-        return;
-    uint64_t now = clock_now();
-    if (now >= __atomic_load_n(&watch_at, __ATOMIC_RELAXED)) {
-        __atomic_store_n(&watch_at, now + WATCH_EVERY, __ATOMIC_RELAXED);
-        while (read(watch, events, sizeof events) > 0)
-            __atomic_store_n(&changed, 1, __ATOMIC_RELEASE);
-    }
-    if (!__atomic_load_n(&changed, __ATOMIC_ACQUIRE) && !__atomic_load_n(&busy, __ATOMIC_RELAXED))
+    uint32_t changes = __atomic_load_n(&usb_changes, __ATOMIC_ACQUIRE);
+    if (changes == __atomic_load_n(&seen, __ATOMIC_RELAXED) && !__atomic_load_n(&changed, __ATOMIC_ACQUIRE) &&
+        !__atomic_load_n(&busy, __ATOMIC_RELAXED))
         return;
     SDL_LockJoysticks();
-    /* Another thread's look can have run since the clock was read. */
-    now = clock_now();
-    if (__atomic_exchange_n(&changed, 0, __ATOMIC_ACQ_REL)) {
+    uint64_t now = clock_now();
+    if (__atomic_exchange_n(&changed, 0, __ATOMIC_ACQ_REL) || changes != seen) {
+        __atomic_store_n(&seen, changes, __ATOMIC_RELAXED);
         bool hidapi = SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI, true);
         p3io_on = SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_KONAMI_P3IO, hidapi);
         p4io_on = SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_KONAMI_P4IO, hidapi);
-        watch_buses();
         retry_until = now + RETRY_FOR;
         retry_at = now;
     }

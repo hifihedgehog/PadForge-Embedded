@@ -1116,7 +1116,8 @@ static void look_at_nodes(void)
     SDL_UnlockJoysticks();
 }
 
-/* 1611-1641. With nothing new this is one read of the clock. */
+/* 1611-1641. With nothing new this is one read of the clock, and one of
+   the watch every 100 ms. */
 void serial_look(void)
 {
     if (!shim.list)

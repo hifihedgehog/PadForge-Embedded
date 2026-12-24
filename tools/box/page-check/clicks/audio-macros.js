@@ -148,6 +148,7 @@
         await B.waitFor(function () { return strip().length > 5; }, 10000, "the section strip");
         await toSection(4, "Lights & Sound");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Sound Output card");
+        await B.ownOffer();
         var tray = one(card(), ":scope > .fold-list.part-tray", "the card's fold list");
         line = one(tray, ':scope > .fold-card[data-state-key="Pad.Sound.Macros"]', "the Sound Macros line");
         wasOpen = line.classList.contains("expanded");

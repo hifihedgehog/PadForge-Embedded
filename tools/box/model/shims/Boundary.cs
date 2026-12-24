@@ -81,16 +81,6 @@ namespace PadForge.Models3D
         internal ulong ButtonsFor(string profileId) => 0;
     }
 
-    /// <summary>Models3D/LiveModel.cs, left out with LiveModel.</summary>
-    internal sealed class LiveModelInstance
-    {
-    }
-
-    /// <summary>Models3D/ControllerPose.cs, left out with LiveModel.</summary>
-    internal static class ControllerPose
-    {
-    }
-
     /// <summary>Models3D/ControllerStill.cs, left out with LiveModel.</summary>
     internal static class ControllerStill
     {
@@ -109,11 +99,6 @@ namespace PadForge.Models3D
 
         internal static IReadOnlyList<PadForge.Common.StillMark> MarksOf(System.Windows.Media.Imaging.BitmapSource still) =>
             PadForge.Common.StillMarks.None;
-    }
-
-    /// <summary>Models3D/ModelGlow.cs, left out with LiveModel.</summary>
-    internal static class ModelGlow
-    {
     }
 }
 
@@ -165,7 +150,7 @@ namespace PadForge.Common.Input.ScreenColor
     /// <summary>ScreenColor/WindowsCaptureGrabber.cs, left out: it reads the
     /// screen through Windows.Graphics.Capture. It throws what that file
     /// throws when the API is absent (131-132), which ScreenColorSource's
-    /// FirstThatRuns passes on (ScreenColorSource.cs 537-548).</summary>
+    /// FirstThatRuns passes on (ScreenColorSource.cs 537-548 at bb59658c8).</summary>
     internal sealed class WindowsCaptureGrabber : IScreenGrabber
     {
         public WindowsCaptureGrabber(string display) =>
@@ -213,19 +198,10 @@ namespace PadForge.Views
     {
         /// <summary>PadPage.xaml.cs 85-88: the input service the page reads.</summary>
         public static PadForge.Services.InputService InputService { get; set; }
-
-        internal bool ReadingForSearch { get; set; }
-
-        /// <summary>The box draws no WPF pad page, so no tab or section of it
-        /// shows (1562, 2411-2418).</summary>
-        internal bool IsTabAvailable(int tab) => false;
-        internal string SectionName(int section) => null;
-        internal bool IsSectionShown(int section) => false;
     }
 
     /// <summary>Views/ControllerModel2DView.xaml.cs, a WPF view: on the box
-    /// the page draws the 2D pictures (web/). StickTouchOpacity is copied
-    /// from it (lines.json).</summary>
+    /// the page draws the 2D pictures (web/).</summary>
     public partial class ControllerModel2DView : System.Windows.Controls.UserControl
     {
     }

@@ -2,7 +2,7 @@
 // (pages/pad-audio.js, PadPage.xaml 13181-13338) on a box with a
 // DualSense: the test one that tools/linux-probe/uhid-persona.c makes on
 // a board. The run makes an Xbox controller holding that device, as Add
-// a Controller's tiles make one (MainWindow.xaml.cs 6264-6281), opens its
+// a Controller's tiles make one (MainWindow.xaml.cs 6264-6281 at bb59658c8), opens its
 // Lights & Sound section and reads each write back on a fresh connection.
 // The page is the focused window throughout (focusPage). What it checks:
 // - The tray holds Crossfeed, Parametric EQ and Limiter in the markup's
@@ -209,6 +209,7 @@
         location.hash = "#/pad/" + (pi + 1);
         await B.section(pi, "Lights & Sound");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Sound Output card");
+        await B.ownOffer();
         var tray = one(card(), ":scope > .fold-list.part-tray", "the card's fold list");
         var keys = all(tray, ":scope > .fold-card:not([hidden])").map(function (l) { return l.getAttribute("data-state-key"); });
         if (keys.join(",") !== "Pad.Sound.Crossfeed,Pad.Sound.Eq,Pad.Sound.Limiter,Pad.Sound.Macros,Pad.Sound.Packages") throw new Error("the tray shows " + keys.join(","));

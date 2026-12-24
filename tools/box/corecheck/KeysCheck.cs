@@ -279,6 +279,24 @@ static class KeysCheck
         Expect("Volume Up", k.Consumer.Count == 2 && k.Consumer[0].Usages is [0xE9] && k.Consumer[1].Usages.Length == 0,
             string.Join(" ", k.Consumer.Select(c => "[" + string.Join(",", c.Usages.Select(u => u.ToString("X"))) + "]")));
         Clear();
+        // A chord through PadForge's queue and its send, which ends in the
+        // shim's SendInput. The shim answers how many events were taken. Of an
+        // answer that is too small PadForge makes a refusal: it gives the
+        // releases again ten times a second, and taps Ctrl before one of Alt.
+        foreach (var (vk, up) in new[] { (0xA4, false), (0x09, false), (0x09, true), (0xA4, true) })
+        {
+            var (out_, scan, flags) = InputManager.MacroKeyEvent((ushort)vk, up);
+            InputManager.QueueKeyboardOutput(out_, scan, flags, OutputCause.Own);
+        }
+        InputManager.FlushPendingInput();
+        Settle(k);
+        Expect("Alt and Tab, once and with nothing beside them", Reports(k) == "[LeftAlt] [LeftAlt+2B] [LeftAlt] []", Reports(k));
+        Expect("PadForge's sender rests after them", InputManager.InjectorParkMs == Timeout.Infinite, "it waits " + InputManager.InjectorParkMs + " ms");
+        Clear();
+        InputManager.FlushPendingInput();
+        Rest(k);
+        Expect("no key is given again", k.Count == 0, Reports(k));
+        Clear();
         var none = new List<string>();
         int sent = 0;
         foreach (int vk in Enum.GetValues<VirtualKey>().Select(v => (int)v).Where(v => v > 6 && v < 256).Distinct())
@@ -315,6 +333,12 @@ static class KeysCheck
         Settle(m);
         Expect("the wheel and the tilt, in whole steps", string.Join(" ", m.Mouse.Select(x => (int)x.State.Wheel).Where(w => w != 0)) == "1 -1"
             && string.Join(" ", m.Mouse.Select(x => (int)x.State.Pan).Where(p => p != 0)) == "1 -2", Moves(m));
+        Clear();
+        // MOUSEEVENTF_ABSOLUTE and VIRTUALDESK: a place on the screen of the
+        // computer PadForge runs on, in parts of 65535.
+        typing.Feed(new[] { Mouse(Move | 0x8000 | 0x4000, 30000, 20000), Mouse(LeftDown), Mouse(Move | 0x8000 | 0x4000, 100, 100), Mouse(LeftUp), Mouse(Move, 1, 0) });
+        Settle(m);
+        Expect("a place on a screen moves nothing", Moves(m) == "[1 0,0 0,0] [0 0,0 0,0] [0 1,0 0,0]", Moves(m));
         Clear();
         for (int i = 0; i < 200; i++)
         {

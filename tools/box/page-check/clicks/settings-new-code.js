@@ -15,7 +15,7 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("pages/settings.js");
-    var PATH = "/api/access-code", CODE = "Access Code", RENEW = "New Code"; // Strings.resx 1047 and 1049
+    var PATH = "/api/access-code", CODE = "Access Code", RENEW = "New Code"; // Strings.resx 1102 and 1104
     var ownFetch = window.fetch, frame = null, drops = 0, off = null, status0 = null;
 
     function q(sel, root) { return (root || document).querySelector(sel); }

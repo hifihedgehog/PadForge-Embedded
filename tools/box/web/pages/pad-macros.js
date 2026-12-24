@@ -940,7 +940,8 @@
     // Name. An answer to a write still waiting leaves the text alone, the
     // last one puts the caret where WPF puts it after reading Name back
     // (pad-kit.js, textSelection), and a Name nobody here wrote replaces
-    // the text. label names it.
+    // the text. settle waits on the same list of writes, so the list is
+    // emptied and never replaced. label names it.
     function nameBox(es, macro, label) {
         var input = h("input", "macros-name");
         input.type = "text";
@@ -957,9 +958,8 @@
             es.set(macro, "Name", t);
             es.settle(macro, "Name", function (now) {
                 if (round !== typed) return;
-                waiting = [];
                 put(words(now), true);
-            });
+            }, waiting);
         });
         es.watch(macro, "Name", function (v) {
             var t = words(v), i = waiting.indexOf(t);
@@ -968,7 +968,7 @@
                 if (!waiting.length) put(t, true);
                 return;
             }
-            waiting = [];
+            waiting.length = 0;
             put(t, false);
         });
         return input;
@@ -1447,12 +1447,12 @@
 
         // Style (16521-16539): its label tipped Menu_Style_Tip over
         // Menu_Style_Caption, less the caption's sentence on the Keyboard
-        // style (pad-macro-actions.js, RULED_OUT), and its picker over
+        // style (data/words.js, withoutSentence), and its picker over
         // KindOptions writing KindIndex, less the Keyboard style, Value 2
         // (MenuKind.Keyboard, MenuDefinitionEntry.cs 11-16).
         var style = rowLine(block);
         style.appendChild(rowLabel(SW.Menu_Style,
-            paragraphs([SW.Menu_Style_Tip, global.BoxMacroActions.lessRuled(SW.Menu_Style_Caption)])));
+            paragraphs([SW.Menu_Style_Tip, BoxWords.withoutSentence(SW.Menu_Style_Caption, "Windows")])));
         style.appendChild(settingPicker(es, menu, "KindIndex", "KindOptions", {
             boxTip: SW.Menu_Style_Tip, label: SW.Menu_Style,
             leftOut: function (it) { return it.Value === 2; }
@@ -2058,7 +2058,8 @@
         // (IconPicker.xaml.cs 304-313 and 323-335). The computer's own file
         // picker takes that dialog's place, and the box's call follows it
         // with the file, or with none when the person picked none, and closes
-        // the picker then.
+        // the picker then. A file the box did not take leaves the picker
+        // open under the notice.
         var foot = el("div", "icon-picker-foot", null, box);
         var clear = el("button", "ui-button quiet icon-picker-clear", null, foot);
         clear.type = "button";
@@ -2069,9 +2070,12 @@
         browse.type = "button";
         browse.addEventListener("click", function () {
             files.pickFile(SW.FileDialog_IconPickerFilter, false, function (picked) {
-                files.postFiles(picked).then(function (tokens) {
+                if (!picked.length) {
+                    send("Browse_Click");
+                    return;
+                }
+                files.postFiles(picked, SW.Menu_Icon_PickTitle).then(function (tokens) {
                     if (tokens.length) send("Browse_Click", { tokens: tokens });
-                    else send("Browse_Click");
                 });
             }, function () { send("Browse_Click"); });
         });
@@ -2684,11 +2688,15 @@
             nodes.forEach(function (n) { part.appendChild(n); });
             parts.push({ node: part, source: source });
         }
-        // Game telemetry (14135-14144): TelemetryChannelOptions.Items is a
-        // static list and TelemetryOption a member, neither of which the
-        // box sends, so the picker has no items and no pick.
+        // Game telemetry (14135-14144), from TelemetryChannelOptions.Items, a
+        // static list the box sends as a member of its root
+        // (model/PageRoot.TelemetryFormats.cs). SelectedItem is bound, so
+        // the pick writes the list's item to TelemetryOption.
         only("GameTelemetry", [
-            listCombo(src, v, "TelemetryOption", v, "TelemetryChannelOptions", "Display", "Value", { minWidth: 220, label: SW.Macro_GameTelemetry, cls: "macros-var-pick" }),
+            global.BoxMacroActions.picker(src, v, "TelemetryOption", {
+                items: function () { return S.root().TelemetryChannelOptions; }, item: true, minWidth: 220, label: SW.Macro_GameTelemetry,
+                cls: "macros-var-pick", watch: [S.root(), "TelemetryChannelOptions"]
+            }),
             varReset("TelemetryChannel", SW.Macro_GameTelemetry)
         ]);
         // A value a program sets by name (14145-14156).

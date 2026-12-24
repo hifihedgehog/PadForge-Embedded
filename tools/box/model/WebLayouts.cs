@@ -2,7 +2,7 @@
 // GET /api/layout is PadForge's, which PadForge's 2D drawing
 // asks for a controller's layout (WebAssets/js/layout_view.js 84-103,
 // fetchLayout), answered by PadForge's own ServeLayoutApi
-// (WebControllerServer.cs 2522-2648) as PadForge's web server routes it
+// (WebControllerServer.cs 2522-2648 at bb59658c8) as PadForge's web server routes it
 // (979-983). The box's page draws the controller page's 2D view, Home's
 // cards and Devices' pictures with it. The server here is one the box
 // holds for the page and never starts: ServeLayoutApi reads nothing of its
@@ -145,7 +145,7 @@ static class WebLayouts
 
     static WebControllerServer Make()
     {
-        // The constructor starts nothing (WebControllerServer.cs 86-105).
+        // The constructor starts nothing (WebControllerServer.cs 86-105 at bb59658c8).
         var server = new WebControllerServer();
         // PrepareEndpoint's statements for the cache (375-381).
         Dictionary<string, byte[]> cache = null;

@@ -140,7 +140,8 @@ static partial class ClientCheck
         Is("once more", pc.Next(), Playing);
         pc.Allow();
         Comes("its picture comes again", () => box.Client.Page == null && box.Client.Shown.Pc != null && box.Client.Numbers() is { State: PadForge.Engine.RemotePlay.Link.LinkWatchState.Watching });
-        Comes("View and Menu bring the menu", () => { box.Pads.Look(PadGlance.Both); Thread.Sleep(100); return box.Pads.Held && box.Client.Page != null; });
+        box.Pads.Look(PadGlance.Both);
+        Comes("View and Menu bring the menu", () => box.Pads.Held && box.Client.Page?.Id == "menu");
         page.Stop(page.Pcs[0]);
         Is("Stop ends the picture under it", pc.Next(), Leaves);
         Comes("and the menu goes with it", () => box.Shows, FirstPage);
@@ -170,6 +171,9 @@ static partial class ClientCheck
         Comes("the file keeps it", () => box.FileSays.Contains("\"On\":false"));
         page.Show(page.Pcs[0]);
         Stays("Show on Display does not turn it on", () => box.Opened == 1 && pc.HeardNothing);
+        // A page that has not looked again still has the button.
+        box.Client.Watch(s_pcId);
+        Stays("nor does an order from a page that has not seen it yet", () => box.Opened == 1 && box.Client.Shown == default && pc.HeardNothing);
 
         page.UsesDisplay = true;
         Comes("on: the display is opened again", () => box.Opened == 2 && box.Screen.Runs);

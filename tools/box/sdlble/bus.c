@@ -70,10 +70,12 @@ extern void sd_bus_error_free(sd_bus_error *error);
 
 #define RETRY_MS 2000        /* a bus or a search that failed is tried again */
 #define CALL_MS 5000
-/* The search runs in turns, which leaves the radio free a quarter of the
-   time. How much of it a search takes is bluetoothd's own setting
-   (box-install/padforge-embedded-bluez.conf). */
-#define SEARCH_MS 3000
+/* The search runs in turns. Each end of one has BlueZ tell everybody on the
+   bus that every device it heard lost its signal strength, so the turns are
+   long. The rest between them lets the search start again if BlueZ lost it.
+   How much of the radio a search takes is bluetoothd's own setting, which was
+   chosen for these turns (box-install/padforge-embedded-bluez.conf). */
+#define SEARCH_MS 30000
 #define REST_MS 1000
 
 struct adapter {

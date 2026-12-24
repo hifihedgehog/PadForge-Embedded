@@ -37,18 +37,18 @@ internal static class PlatformWords
         "SdlMappingDialog_Refused_OtherPlatform",
         // The web controller's HTTPS warnings, which name Windows as what
         // bound or refused the certificate (Strings.resx 96-97,
-        // WebControllerServer.cs 326-334): on the box it is Linux that has
+        // WebControllerServer.cs 393-401): on the box it is Linux that has
         // neither netsh nor a machine store a program may write.
         "Server_HttpsBindFailed", "Server_HttpsListenerRejected_Format",
         // The Pair dialog's DualShock 3 and Move step that registers the pad
         // with the system's Bluetooth, and the fault line for a refused
-        // access (Strings.resx 6047 and 6049, Ds3PairingService.cs 71 and
+        // access (Strings.resx 6103 and 6105, Ds3PairingService.cs 71 and
         // 674): on the box it is Linux's Bluetooth, BlueZ, that keeps the
         // record, and Linux that refuses (BoxPairing.cs).
         "Ds3Pair_Step_Register", "Ds3Pair_FaultAccess",
         // The Player Number dialog's line under its title, which names
         // Windows as what sees the port return as a new device (Strings.resx
-        // 1598, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
+        // 1654, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
         // lists the port anew (BlissBox.cs).
         "BlissBoxPlayer_Message",
         // Automation: a pipe the system refused, a program it did not name and
@@ -56,7 +56,7 @@ internal static class PlatformWords
         "Automation_Status_Failed_Format", "Automation_Request_FromUnknown", "Automation_Result_UnnamedProgram",
         "Web_Helper_Why_NotStarted",
         // A snapshot's words on the Settings page, which name the system a
-        // snapshot takes (Strings.resx 1334 and 1358): on the box it is
+        // snapshot takes (Strings.resx 1334 and 1358 at bb59658c8): on the box it is
         // Linux. The rumble tones' playback device, whose System Default is
         // the system's own (5305): on the box it is ALSA's default card.
         // And what the Steam logon sends (4938): SteamKit sends Linux's
@@ -65,9 +65,12 @@ internal static class PlatformWords
         "Settings_SaveSnapshot_Hint", "Settings_DiagnosticsSnapshotTooltip",
         "Pad_RumbleAudio_OutputDevice_Tooltip", "Settings_CommunityConfigsDesc",
         // The Controller Screen's step that gives an Apex 4 back, and its end
-        // for a pad that did not answer as one (Strings.resx 1648 and 1659):
+        // for a pad that did not answer as one (Strings.resx 1704 and 1715):
         // on the box it is Linux that has the pad back (shims/BoxApex4.cs).
         "FlydigiScreen_Step_HandingBack", "FlydigiScreen_Fail_NotApex4",
+        // A recording that could not be saved where it was to go
+        // (RecordingSave.cs 32): on the box it is Linux that refuses.
+        "Review_SaveNotWritten",
     };
 
     /// <summary>Windows as PadForge's translations write it: the name itself,
@@ -82,7 +85,7 @@ internal static class PlatformWords
     };
 
     /// <summary>The Polling Rate group's words with this PC left out: the
-    /// list's tag (Strings.resx 7246), the note under the list (7248-7252,
+    /// list's tag (Strings.resx 7246 at bb59658c8), the note under the list (7248-7252,
     /// 7254, 7258, 7263), How It Was Picked (7259-7260, 7264) and the list's
     /// tooltip (1159). The tooltip also drops its sentence on how often
     /// Windows wakes the engine: the box's timer wakes the engine for each
@@ -115,7 +118,7 @@ internal static class PlatformWords
         ["Settings_PollingPickNoneFits"] = "Even the slowest level takes more, so it picks the slowest.",
         // The other words that call the box this PC: Game
         // Telemetry's hint, footer and forward port (Strings.resx 469, 6227,
-        // 6222), the Motion Server's hint (470), the Web Controller's first
+        // 6222 at bb59658c8), the Motion Server's hint (470), the Web Controller's first
         // step (503), This PC Only and its hint (1045-1046), Remote Link's
         // footer, consent warning, identity, code, shares and assignment
         // (1054, 1066, 4443, 4462, 4477, 4498, 5517, 5520, 5728, 5740, 5745),
@@ -189,15 +192,15 @@ internal static class PlatformWords
             "or delete the recording. Save stays off until then.",
         ["Settings_RecordProblem_Refused"] = "Recording did not start. A check found a private value of this device that would not be kept out of the " +
             "file.",
-        // Replay's note on the Plugins page (Strings.resx 687), whose devices
+        // Replay's note on the Plugins page (Strings.resx 742), whose devices
         // are on the box itself.
         ["Plugins_Replay_Note"] = "Plays a problem recording back as the devices that made it, with the timing they had. They are " +
             "new devices, mapped as you or a profile map them.",
         ["PickSound_Subtitle"] = "The sound plays through the controller\u2019s speaker, or the device\u2019s when it has none.",
-        // A game look with no picture (Strings.resx 3617).
+        // A game look with no picture (Strings.resx 3673).
         ["Profile_GameLook_NoPicture"] = "The game\u2019s picture is not on this device.",
         // Remote Link's description, tile, pairing button, steps and title
-        // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an
+        // (Strings.resx 1052, 449, 515, 517, 1060 at bb59658c8) and its refusal of an
         // assignment call the device it links to another PC. Twitch
         // Chat's note (6255) names This PC Only, and OBS on a PC cannot open
         // the plain address while it is on (WebControllerAccess.cs 95). The
@@ -215,7 +218,7 @@ internal static class PlatformWords
         ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
             "this device, and Remote Link sends it to another device running PadForge.",
         // Remote Link's other words for the device it pairs with (Strings.resx
-        // 514, 516, 1067-1068, 4480, 5737, 5751, 5754, 5760 and 5763). It is a
+        // 569, 571, 1122-1123, 4536, 5793, 5807, 5810, 5816 and 5819). It is a
         // PC or another box, so all of its words leave open which. The list
         // of paired devices has another title on a PC, so the refusal of an
         // assignment names the Remote Link page alone.
@@ -239,7 +242,7 @@ internal static class PlatformWords
         // The Pair dialog's words that call the machine this PC: the Wii's
         // second step, the Move's and the DualShock 3's paragraph, and the
         // steps that read and write the radio (Strings.resx 4616, 4661,
-        // 4663, 6044 and 6046). They name the box this device, as the
+        // 4663, 6044 and 6046 at bb59658c8). They name the box this device, as the
         // entries above do. So does the DJI family's paragraph (4655).
         ["WiiPair_Step2"] = "Keep the remote near this device while its lights blink.",
         ["MovePair_Instructions"] = "Connect the PlayStation Move or Navigation controller with a USB cable, then click Pair. PadForge writes this " +
@@ -248,7 +251,7 @@ internal static class PlatformWords
         ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes this device into the controller " +
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
         // The serial family's paragraph, which names Windows (Strings.resx
-        // 4647).
+        // 4703).
         ["SerialPair_Instructions"] = "This device cannot tell which controller is on a COM port. Pick the port and the controller, then add " +
             "it. PadForge opens that port from then on.",
         // The DJI family's, which names this PC (Strings.resx, DjiPair_Instructions).
@@ -257,7 +260,7 @@ internal static class PlatformWords
         ["Ds3Pair_Step_Radio"] = "Reading this device\u2019s Bluetooth radio\u2026",
         ["Ds3Pair_Step_Write"] = "Writing this device\u2019s Bluetooth address into the controller\u2026",
         // Drive Keyboard Screens' label and switch (Strings.resx 6014 and
-        // 6016), the G19's line while its screen does not open (6040), the
+        // 6016 at bb59658c8), the G19's line while its screen does not open (6040), the
         // dialog's hints for Off and Chosen Picture (6079 and 6085) and Show
         // Keyboard Screen's hint (6104). The box draws the screens itself,
         // over HID and through libusb, so these leave out what only runs on
@@ -297,8 +300,8 @@ internal static class PlatformWords
             "without a PC\u2019s picture. A macro can show or hide a crosshair by its number.",
         ["Box_Display_Own"] = "This device\u2019s own display",
         ["Box_Display_None"] = "No display is connected to this device.",
-        // The Novint Falcon card (Strings.resx 6139-6143, 6147, 6149, 6153,
-        // 6154, 6160, 6169 and 6171). The box loads libdhd.so from Force Dimension's SDK for
+        // The Novint Falcon card (Strings.resx 6195-6199, 6203, 6205, 6209,
+        // 6210, 6216, 6225 and 6227). The box loads libdhd.so from Force Dimension's SDK for
         // Linux on aarch64, which the user downloads and chooses on the card
         // (PageRoot.Falcon.cs), where PadForge finds the dhd64.dll the SDK
         // installed on the PC. A Falcon needs no driver on the box
@@ -368,8 +371,8 @@ internal static class PlatformWords
             "on aarch64. PadForge loads the copy you choose and ships none of it.",
         // The Controller Screen's words for an Apex 4 that name WinUSB: its
         // note, the question before the send, the step that takes the pad and
-        // the end for a pad it could not take (Strings.resx 1639, 1640, 1644
-        // and 1660). The box takes the pad from Linux's Xbox driver and moves
+        // the end for a pad it could not take (Strings.resx 1695, 1696, 1700
+        // and 1716). The box takes the pad from Linux's Xbox driver and moves
         // it to no other (shims/BoxApex4.cs).
         ["FlydigiScreen_Note_Apex4"] = "Connect the controller by cable. For the send, PadForge switches it to Xbox mode and takes it from " +
             "Linux\u2019s Xbox driver, then puts both back.",
@@ -661,7 +664,7 @@ internal static class PlatformWords
         ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
         // The line over the editor of a slot's macros and menus while the box's
         // USB port has no room for its own keyboard and mouse (shims/BoxInput.cs).
-        // The first is PadForge's own sentence on motion (Strings.resx 6606)
+        // The first is PadForge's own sentence on motion (Strings.resx 6661)
         // said of keys, text and mouse input.
         ["Box_KeysHeld_Xbox"] = "An Xbox virtual controller keeps keys, text and mouse input from the computer. Pick a PlayStation or " +
             "Nintendo controller type to send them.",
@@ -687,7 +690,7 @@ internal static class PlatformWords
         ["Box_Layout"] = "Layout",
         ["Box_Layout_Alone"] = "Gamepad interface alone",
         ["Box_Layout_Four"] = "Four interfaces, as a retail pad",
-        // Gun Calibration (Strings.resx 1701, 1703 and 1704). PadForge puts
+        // Gun Calibration (Strings.resx 1757, 1759 and 1760). PadForge puts
         // its targets on every screen of the PC. The page puts them on the
         // screen it is shown on (GunCalibration.cs), and the page may be read
         // later on another screen than the one the gun was calibrated on.
@@ -697,7 +700,7 @@ internal static class PlatformWords
         ["Devices_WiiCalibrateTooltip"] = "Shows four targets on this screen in turn. From where you play, point the Wii Remote at each " +
             "target and press B. The remote has to be connected to this device.",
         // Get Profiles' fault line and the line for a config Steam lists no
-        // file for (Strings.resx 4994 and 4996). The box has no Steam folder
+        // file for (Strings.resx 5050 and 5052). The box has no Steam folder
         // that a subscription could fill.
         ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
             "working: they live on this device.",
@@ -708,7 +711,7 @@ internal static class PlatformWords
         ["Review_SaveAndPost_Line"] = "Save and Post downloads the zip, copies the summary and opens PadForge\u2019s page " +
             "where reports go. Paste the summary there and drop the file on it.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
-        // (Strings.resx 5667-5672). PadForge's compare a model with Windows
+        // (Strings.resx 5723-5728). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of
         // KbmDefaults.cs.
         ["Pad_Kbm_Device_Keyboard_Tooltip"] = "PadForge types each key on a virtual keyboard, which the computer sees as the model you " +
@@ -735,17 +738,48 @@ internal static class PlatformWords
             "Wobbrock (BSD 3-Clause) is the reference for the touchpad ShapeRecognizer, a C# re-derivation. SDL3 is " +
             "licensed under the zlib License. x360ce (LGPL-3.0-or-later) is the original codebase PadForge was forked " +
             "from. Zergatul.Obs.InputOverlay by Igor Budzhak (MIT) supplies the mouse artwork.",
+        // The update check's answer where a version has no build for the
+        // processor, and Remote Link's status where its identity was made on
+        // another machine (IdentityProtector.cs 128). Both name a PC, and
+        // either machine may be a box.
+        ["Update_NoBuildForThisPc"] = "The newest version has no build for this device\u2019s processor yet.",
+        ["RemoteLink_StatusWrongMachine"] = "Remote Link identity is secured to another device. Switch to a portable mode on the " +
+            "original device to move it.",
+        // Head Tracking. The box reads OpenTrack's UDP output. FreeTrack's
+        // shared memory and OpenXR's runtime are Windows' own, and the page
+        // has no switch for either (web/pages/extras.js), so the texts leave
+        // them and the VR headset out.
+        ["Dashboard_HeadTrackingFooter"] = "Works with OpenTrack and any tracker that sends its UDP output.",
+        ["Dashboard_HeadTrackingDesc"] = "Reads a head pose from OpenTrack\u2019s UDP output and exposes it as six axes on a Head Tracker " +
+            "device: yaw, pitch, roll, and the three translations. Map head yaw to a stick axis to look around while " +
+            "both thumbs stay on the buttons.",
+        ["Dashboard_HeadTrackingEnable_Tooltip"] = "Receive head tracking over UDP.",
+        ["Extras_PageLine_HeadTracking"] = "Look around with a head tracker while both thumbs stay on the buttons.",
+        ["Extras_Tile_HeadTracking"] = "Look around with a head tracker.",
+        // Game Telemetry's text without Assetto Corsa's shared memory, which
+        // the page's own footer says this device cannot read
+        // (Dashboard_GameTelemetryFooter), and the tooltip of Moves
+        // Relatively without its sentence on DirectInput.
+        ["Dashboard_GameTelemetryDescription"] = "Puts the telemetry driving games send on the Game Telemetry row of the Devices page. Map " +
+            "its speed, pedals and gears like any input, trigger macros with them, or test them in a Custom Expression. " +
+            "While it listens, a wheel\u2019s RPM shift LEDs read the game from here too.",
+        ["Mapping_AxisRelative_Tooltip"] = "For a trackball or a spinner that reports how far it turned. On, the axis holds a position as " +
+            "Mouse Travel does and takes the travel settings.",
     };
 
     /// <summary>The keys that borrow another key's words, in every language.
     /// The first choice of a Keyboard + Mouse slot's device pickers is
-    /// Windows Input (Strings.resx 5658-5660, KbmDeviceCatalog.cs 63-79),
+    /// Windows Input (Strings.resx 5658-5660 at bb59658c8, KbmDeviceCatalog.cs 63-79),
     /// which on the box is the default model (KbmDefaults.cs), so it reads
     /// Default, PadForge's word for a headset path left to the device
-    /// (5489).</summary>
+    /// (5489). A MIDI controller that could not be made names Windows MIDI
+    /// Services as the cause and where to look, which the box has not, so it
+    /// reads as any other controller that could not be made.</summary>
     static readonly Dictionary<string, string> s_borrowedWords = new(StringComparer.Ordinal)
     {
         ["Pad_Kbm_Device_WindowsInput"] = "Pad_Audio_OutputPath_Auto",
+        ["Status_MidiCreateFailed_Format"] = "Status_SlotCreateFailed_Format",
+        ["Status_MidiNotRunning_Format"] = "Status_SlotCreateFailed_Format",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services

@@ -1,6 +1,6 @@
 // The box's device-change notice: a udev monitor whose events reach
 // MainWindow's device-change hook (MainWindow.DeviceChange.cs, PadForge's
-// lines from MainWindow.xaml.cs 6677-6713) as the WM_DEVICECHANGE Windows
+// lines from MainWindow.xaml.cs 6677-6713 at bb59658c8) as the WM_DEVICECHANGE Windows
 // sends. MainWindow registers for the HID interface and COM port classes
 // (MainWindow.xaml.cs 6602-6618), whose arrivals and removals come as
 // DBT_DEVICEARRIVAL and DBT_DEVICEREMOVECOMPLETE, and Windows sends

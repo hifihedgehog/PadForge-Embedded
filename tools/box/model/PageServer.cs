@@ -37,7 +37,7 @@ public sealed class PageServer
     /// 9596acb), so a prefix of PadForge's there would start and answer
     /// nothing. On Windows http.sys refuses a prefix on a port another
     /// program holds, and PadForge then says the port is in use
-    /// (WebControllerServer.cs 512-519). This refuses it the same way, with
+    /// (WebControllerServer.cs 592-599). This refuses it the same way, with
     /// the sharing violation's code (32).</summary>
     internal static void RefuseHeld(string prefix)
     {
@@ -150,7 +150,7 @@ public sealed class PageServer
     /// <summary>How long a page whose queue was refused may hold the send in
     /// flight before its socket is aborted. PadForge gives a forwarded pad
     /// that stops answering the same 3 s (GamepadFreshness.DeadlineMs,
-    /// WebControllerServer.cs 2320).</summary>
+    /// WebControllerServer.cs 2577).</summary>
     const int StallMs = 3000;
 
     readonly Options _o;
@@ -245,7 +245,7 @@ public sealed class PageServer
             if (req.HasEntityBody) res.KeepAlive = false;
             // No page of another origin may show this one in a frame.
             // PadForge's web controller refuses every frame
-            // (WebControllerServer.cs 868). This page may open a second view
+            // (WebControllerServer.cs 1031). This page may open a second view
             // of itself in one.
             res.Headers["X-Frame-Options"] = "SAMEORIGIN";
             // The setup view's routes answer without the access code, and only
@@ -325,6 +325,12 @@ public sealed class PageServer
                 case RemotePlayPage when req.QueryString["code"] != null && req.HttpMethod == "GET":
                     await Text(res, 200, "text/html", $"<!DOCTYPE html><title>PadForge</title><meta http-equiv=\"refresh\" content=\"0;url={BoxPlay.PageAddress(req)}\">");
                     return;
+                // The page asks for the build it would get now, and needs
+                // nothing else of it (shell/play-build.js).
+                case RemotePlayPage when req.HttpMethod == "HEAD":
+                    res.Headers[BuildHeader] = PageWords.Build;
+                    res.Close();
+                    return;
                 // Several PCs could be meant, and the list of them is on the
                 // page that Extras has for this.
                 case RemotePlayPage when req.HttpMethod == "GET" && _play.NeedsList(req):
@@ -379,7 +385,7 @@ public sealed class PageServer
 
     /// <summary>Whether the page itself opens its socket: its Origin names
     /// the request's own Host, as PadForge asks it of a post to its web
-    /// controller (OwnOrigin, WebAnswer.cs 587-592). A browser lets any page
+    /// controller (OwnOrigin, WebAnswer.cs 577-582). A browser lets any page
     /// open a socket to any address, and it sends the cookie along when that
     /// page has this address with another port, since a cookie knows no
     /// port. The scheme is left open for a proxy that adds https. A program
@@ -653,7 +659,7 @@ public sealed class PageServer
                 string view = Path.Combine(_o.Web, "setup.html");
                 if (!File.Exists(view)) await Text(res, 404, "text/plain", "Not found.");
                 else await Text(res, 200, "text/html",
-                    PageLanguage.Fill(await File.ReadAllTextAsync(view), Language(req), "Box_SetUp_"), "no-cache");
+                    PageLanguage.Fill(await File.ReadAllTextAsync(view), Language(req), PageLanguage.SetUpKeys), "no-cache");
                 return;
             }
             case "/setup/state":
@@ -670,6 +676,11 @@ public sealed class PageServer
                 {
                     state = Str(a.RootElement, "state"),
                     error = Str(a.RootElement, "error"),
+                    // Why the last join failed, and the network's name when
+                    // that join came from the setup view, for a phone that
+                    // comes back and loads the view anew.
+                    reason = Str(a.RootElement, "reason"),
+                    tried = Str(a.RootElement, "tried"),
                     // Whether the setup view hands the access code over, and
                     // the code itself when it does. Shown before the join, it
                     // can be written down before a phone closes the view.
@@ -895,7 +906,7 @@ public sealed class PageServer
 
     /// <summary>A refusal: one line of the box's words, which PadForge gives
     /// a refused visitor of its plain address in English alone (RefusePlain,
-    /// WebControllerServer.cs 925-958). The ending .local reads left to
+    /// WebControllerServer.cs 1152-1185). The ending .local reads left to
     /// right with its dot in front in every language. With
     /// <paramref name="address"/> a visitor who has the code but opened the
     /// bare address can type it: a plain form sends it there as the full
@@ -1174,15 +1185,12 @@ public sealed class PageServer
 
     /// <summary>The access code a request gives, or null when it gives none
     /// or its cookie holds the key. The code stands in the address, with
-    /// any spaces a person typed around it left out, or in the cookie of a
-    /// browser that was let in while the cookie still held the code
-    /// itself.</summary>
+    /// any spaces a person typed around it left out.</summary>
     static string GivenCode(HttpListenerRequest req, Pass pass)
     {
         if (HoldsKey(req, pass.Key)) return null;
         string given = req.QueryString["code"]?.Trim();
-        if (!string.IsNullOrEmpty(given)) return given;
-        return CookieValues(req).FirstOrDefault(IsCode);
+        return string.IsNullOrEmpty(given) ? null : given;
     }
 
     static bool HoldsKey(HttpListenerRequest req, string key) => CookieValues(req).Any(v => Same(v, key));
@@ -1356,9 +1364,11 @@ public sealed class PageServer
     /// and the loop reads on. The send loop is the socket's only sender,
     /// since a .NET WebSocket takes one send at a time: it sends the model's
     /// messages in the order the model queued them (Outbox), as soon as they
-    /// come. A page whose queue fills is cut off and reconnects. A page whose
-    /// model connection failed gets what was queued before the failure, then
-    /// a close with 1011. A page that a new code signs out is cut off
+    /// come. An empty message of the page's gets an empty one back the same
+    /// way, by which the page knows that the box is still there
+    /// (web/shell/shell.js, speak). A page whose queue fills is cut off and
+    /// reconnects. A page whose model connection failed gets what was queued
+    /// before the failure, then a close with 1011. A page that a new code signs out is cut off
     /// (<paramref name="signedOut"/>).</summary>
     async Task Live(HttpListenerContext ctx, CancellationToken signedOut)
     {
@@ -1375,7 +1385,7 @@ public sealed class PageServer
             using var message = new MemoryStream();
             // A message over the cap stops being copied, is dropped whole at
             // its last frame, and the loop reads on, as PadForge's controller
-            // socket does (WebControllerServer.cs 1586-1615).
+            // socket does (WebControllerServer.cs 1826-1855).
             bool overflowed = false;
             long length = 0;
             try
@@ -1396,6 +1406,7 @@ public sealed class PageServer
                             + $"over the {MaxPageMessage.ToString("N0", CultureInfo.InvariantCulture)} the box reads. It was dropped");
                     else if (r.MessageType == WebSocketMessageType.Text)
                         session.Receive(Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length));
+                    else if (length == 0) outbox.Post("");
                     message.SetLength(0);
                     length = 0;
                     overflowed = false;
@@ -1445,9 +1456,9 @@ public sealed class PageServer
         {
             // Disposal does not cancel, and CutStalled waits on this token
             // (as PadForge's deadline task does, WebControllerServer.cs
-            // 1664-1666). Canceled after the close, not before it, as
+            // 1904-1906). Canceled after the close, not before it, as
             // PadForge's picture page socket does (WebControllerServer.cs
-            // 1989-1999), whose receive task also reads on that token.
+            // 2246-2256), whose receive task also reads on that token.
             done.Cancel();
         }
     }
@@ -1458,7 +1469,7 @@ public sealed class PageServer
     /// until TCP gives up, and on a page that is still there but frozen,
     /// TCP never does. The token is canceled, which ends both loops, and the
     /// socket is aborted, as PadForge drops a socket it refuses
-    /// (WebControllerServer.cs 1466 and 1474).</summary>
+    /// (WebControllerServer.cs 1714 and 1722).</summary>
     async Task CutStalled(WebSocket ws, Outbox outbox, CancellationTokenSource done)
     {
         try

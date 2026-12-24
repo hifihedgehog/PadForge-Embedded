@@ -1,6 +1,6 @@
 // Files the box hands a page: the box's answer to PadForge's save dialogs.
 // PadForge's lines write to the path a SaveFileDialog gives them (Export,
-// MainWindow.xaml.cs 7191-7217). On the box a page asks for such a file
+// MainWindow.xaml.cs 7214-7240). On the box a page asks for such a file
 // with a call, which arms the dialog for that call alone. ShowDialog then
 // answers as Save, with a path the box picks in its own folder, and after
 // the call's lines the written file is offered to the page that asked,
@@ -119,15 +119,31 @@ public static class Transfers
 
     /// <summary>A free path in a folder for a file of that name: the name
     /// itself, else the name with " (2)" and up before its extension, as
-    /// ProfileTransfer lands a package (ProfileTransfer.cs 468-476).</summary>
+    /// ProfileTransfer lands a package (ProfileTransfer.cs 468-476). A name
+    /// that would pass the 255 bytes Linux takes loses the last letters
+    /// before the number.</summary>
     internal static string FreePath(string folder, string fileName)
     {
-        string target = System.IO.Path.Combine(folder, fileName);
-        if (!File.Exists(target)) return target;
         string stem = System.IO.Path.GetFileNameWithoutExtension(fileName), ext = System.IO.Path.GetExtension(fileName);
-        int n = 2;
-        do target = System.IO.Path.Combine(folder, $"{stem} ({n++}){ext}"); while (File.Exists(target));
-        return target;
+        for (int n = 1; ; n++)
+        {
+            string end = n == 1 ? ext : $" ({n}){ext}";
+            string target = System.IO.Path.Combine(folder, Cut(stem, 255 - Encoding.UTF8.GetByteCount(end)) + end);
+            if (!File.Exists(target)) return target;
+        }
+    }
+
+    /// <summary>As many whole characters from a text's start as fit in so
+    /// many bytes of UTF-8.</summary>
+    static string Cut(string text, int bytes)
+    {
+        int length = 0;
+        foreach (Rune r in text.EnumerateRunes())
+        {
+            if ((bytes -= r.Utf8SequenceLength) < 0) return text.Substring(0, length);
+            length += r.Utf16SequenceLength;
+        }
+        return text;
     }
 
     /// <summary>SaveFileDialog.ShowDialog's answer: Save, with a path of the
@@ -261,7 +277,7 @@ public static class Transfers
     /// <summary>Writes a page's file into a folder of its own, under the
     /// file's own name, since PadForge names an import from it
     /// (Ds4WindowsTranslator.cs 67, DsxTranslator.cs 85, RewasdTranslator.cs
-    /// 249-254, ImportConfigDialog.xaml.cs 61). The name keeps its last
+    /// 248-253, ImportConfigDialog.xaml.cs 61). The name keeps its last
     /// segment over either separator, without control characters, and must
     /// pass <paramref name="takes"/> and fit one Linux file name. The file
     /// may hold <paramref name="cap"/> bytes. An upload that falls silent
@@ -522,8 +538,9 @@ public static class Transfers
     static string Token() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
 
     /// <summary>The last segment of the suggested name over either
-    /// separator, without control characters, at most 120 characters,
-    /// with the dialog's default extension when it has none.</summary>
+    /// separator, without control characters, at most 120 characters with
+    /// its extension whole, by which a box takes the file back, and with the
+    /// dialog's default extension when it has none.</summary>
     static string Label(string suggested, string defaultExt)
     {
         string leaf = suggested ?? string.Empty;
@@ -533,7 +550,14 @@ public static class Transfers
         foreach (char c in leaf)
             if (c >= ' ' && c != (char)0x7F) sb.Append(c);
         leaf = sb.ToString().Trim();
-        if (leaf.Length > 120) leaf = leaf[..120];
+        if (leaf.Length > 120)
+        {
+            string ext = Extension(leaf);
+            int end = 120 - ext.Length;
+            // Not between the two halves of an emoji.
+            if (char.IsHighSurrogate(leaf[end - 1])) end--;
+            leaf = leaf[..end] + ext;
+        }
         if (leaf.Length == 0) leaf = "file";
         if (System.IO.Path.GetExtension(leaf).Length == 0 && !string.IsNullOrEmpty(defaultExt))
             leaf += defaultExt.StartsWith('.') ? defaultExt : "." + defaultExt;

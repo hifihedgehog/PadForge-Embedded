@@ -8,7 +8,8 @@ extern alias padforge;
 // the ids, the usage, the names, the bus, and whether the preset's ids are the
 // kernel's own, whether its descriptor is the kernel's own byte for byte, what
 // HIDMaestro says of it and which picker offers it. A preset HIDMaestro
-// refuses or no picker offers counts as wrong. A device with several top-level
+// refuses or no picker offers counts as wrong, and with no device there is
+// nothing to check, which fails. A device with several top-level
 // collections has a line for each, whose descriptor is a part of the kernel's.
 // Each FILE is a raw report descriptor, whose top-level collections it prints
 // as their page, usage and bytes. It opens no device.
@@ -41,6 +42,11 @@ static class PresetCheck
         int wrong = 0;
         var devices = Extractor.ListDevices();
         Console.WriteLine("HID devices " + devices.Count);
+        if (devices.Count == 0)
+        {
+            Console.WriteLine("RESULT no HID device to check");
+            return 1;
+        }
         foreach (var d in devices)
         {
             string node = d.DevicePath.Split('&')[0];

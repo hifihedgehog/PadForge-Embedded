@@ -311,8 +311,8 @@ static class PlayTalk
     }
 
     /// <summary>The object that a text holds, or null. An object is opened
-    /// here, because one with a name twice throws when it is first
-    /// read.</summary>
+    /// here, because one with a name twice, or with half a character in a name,
+    /// throws when it is first read.</summary>
     internal static JsonObject Read(string json)
     {
         try
@@ -320,7 +320,7 @@ static class PlayTalk
             var message = JsonNode.Parse(json) as JsonObject;
             return message?.Count > 0 ? message : null;
         }
-        catch (Exception e) when (e is JsonException or ArgumentException) { return null; }
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException) { return null; }
     }
 
     static JsonArray Pads(string json)

@@ -18,6 +18,9 @@
 //                { op: "invoke", id, command, arg }  asks the box to run a command
 //                { op: "reread", id, prop }          asks the box to send obj[prop] again,
 //                                                    or every member when prop is left out
+// The box's other messages (transfer, clipboard, open, search, lines and
+// lineFound) are not the model's. The socket's code takes them (connect in
+// shell/shell.js).
 // A list that changes arrives as a change of the property that holds it,
 // with the whole new list as the value.
 //
@@ -27,12 +30,6 @@
 // old graph, and each onGraph() function gets the new root, reads its
 // objects from it and registers again. The pad page mounts its sections
 // again.
-//
-// Fixture mode: with ?fixture=NAME in the address, the page loads
-// /fixtures/NAME.json as the graph and applies its own "set" messages
-// locally, so a page can be built and checked with no box behind it.
-// "invoke" has no effect there and is logged to the console. "reread"
-// gives back the values the page holds, as the box would.
 (function () {
     "use strict";
 
@@ -47,8 +44,6 @@
     // sends nothing about one: neither a window it still shows, nor a press
     // made before the graph came.
     let own = null;
-    let resolveReady;
-    const ready = new Promise((resolve) => { resolveReady = resolve; });
 
     function isRef(v) {
         return v !== null && typeof v === "object" && !Array.isArray(v) && v.$ref !== undefined;
@@ -104,7 +99,6 @@
     // with the $id, so a page that listens on an object that comes back
     // hears its changes.
     function sweep() {
-        sweeps++;
         const seen = new Set();
         const stack = [root];
         while (stack.length) {
@@ -123,8 +117,6 @@
             if (!seen.has(obj)) byId.delete(id);
         }
     }
-
-    let sweeps = 0;
 
     // The ids a value mentions, written in full or as { $ref }, down to the
     // first object with an id on each path, as the box records a member's
@@ -158,8 +150,8 @@
     //
     // PadForge builds some lists anew while a page shows them: each refresh
     // of a slot's inputs clears and fills the device filter's entries and the
-    // pickers' inputs (PopulateAvailableInputs, InputService.cs 9056-9330,
-    // and RebuildPickerDeviceFilterEntries, PadViewModel.cs 1767-1786). In
+    // pickers' inputs (PopulateAvailableInputs, InputService.cs 9056-9330 at bb59658c8,
+    // and RebuildPickerDeviceFilterEntries, PadViewModel.cs 1779-1798). In
     // PadForge the click and the list share the UI thread, so a click reaches
     // the object that is live. A write of the page's that crosses such a
     // change on its way names an object the box has dropped, or sends one as
@@ -215,7 +207,7 @@
     }
 
     function write(obj, prop, value, left) {
-        if (!sends(obj)) return;
+        if (!sends(obj) || forgotten(value)) return;
         wait(obj, prop, value, left);
         send({ op: "set", id: obj.$id, prop, value: mention(value) });
     }
@@ -227,7 +219,16 @@
         if (!m) return;
         for (const key of [prop, "*"]) {
             const fns = m.get(key);
-            if (fns) for (const fn of [...fns]) fn(value, prop, obj);
+            if (fns) call(fns, value, prop, obj);
+        }
+    }
+
+    // Calls each function of a set, less one that an earlier one took off.
+    // One that throws leaves the others and the model's own work running.
+    function call(fns, ...args) {
+        for (const fn of [...fns]) {
+            if (!fns.has(fn)) continue;
+            try { fn(...args); } catch (e) { console.error(e); }
         }
     }
 
@@ -238,8 +239,7 @@
             waiting = [];
             own = new WeakSet();
             root = take(msg.root);
-            resolveReady(root);
-            for (const fn of [...graphFns]) fn(root);
+            call(graphFns, root);
         } else if (msg.op === "change" && own) {
             const obj = byId.get(msg.id);
             if (!obj) return;
@@ -255,9 +255,6 @@
     }
 
     const model = {
-        // Resolves with the root object once the first graph has arrived.
-        // A page that stays mounted across graphs uses onGraph() instead.
-        ready,
         root: () => root,
         // Calls fn(root) with the graph the page has, once one has arrived,
         // and again with each graph after it. Returns a function that stops
@@ -270,9 +267,6 @@
             return () => graphFns.delete(fn);
         },
         byId: (id) => byId.get(id),
-        // How many times the model has walked from the root to forget
-        // objects since the page loaded.
-        get sweeps() { return sweeps; },
         // Asks the box to write obj[prop]. The page changes when the box's
         // change comes back, never before. An object in the value goes as
         // a mention of its $id. A write that misses an object the box built
@@ -282,7 +276,7 @@
         },
         // Returns whether the box was asked.
         invoke(obj, command, arg) {
-            if (!sends(obj)) return false;
+            if (!sends(obj) || forgotten(arg)) return false;
             send({ op: "invoke", id: obj.$id, command, arg: arg === undefined ? null : mention(arg) });
             return true;
         },
@@ -318,29 +312,16 @@
     function mention(v) {
         if (v === null || typeof v !== "object") return v;
         if (Array.isArray(v)) return v.map(mention);
-        if (v.$id !== undefined && byId.get(v.$id) === v) return { $ref: v.$id };
+        if (v.$id !== undefined) return { $ref: v.$id };
         return v;
     }
 
-    // The fixture's name, or null. The socket code leaves the model alone
-    // while it runs on a fixture.
-    const fixture = new URLSearchParams(location.search).get("fixture");
-    model.fixture = fixture;
-    if (fixture) {
-        send = (msg) => {
-            if (msg.op === "set") receive({ op: "change", id: msg.id, prop: msg.prop, value: msg.value });
-            else if (msg.op === "reread") {
-                const o = byId.get(msg.id);
-                if (!o) return;
-                const props = msg.prop === undefined ? Object.keys(o).filter((k) => k.charAt(0) !== "$") : [msg.prop];
-                for (const k of props)
-                    if (Object.prototype.hasOwnProperty.call(o, k)) receive({ op: "change", id: msg.id, prop: k, value: mention(o[k]) });
-            }
-            else console.log("invoke", msg.id, msg.command, msg.arg);
-        };
-        fetch("/fixtures/" + encodeURIComponent(fixture) + ".json")
-            .then((r) => r.json())
-            .then((r) => receive({ op: "graph", root: r }));
+    // True for a value that holds an object the page has forgotten, a row
+    // that has left its list for one. The box holds no object by that
+    // number either, or another one, so such a value is not sent.
+    function forgotten(v) {
+        if (Array.isArray(v)) return v.some(forgotten);
+        return v !== null && typeof v === "object" && v.$id !== undefined && byId.get(v.$id) !== v;
     }
 
     window.padforge = window.padforge || {};

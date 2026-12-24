@@ -20,18 +20,9 @@ namespace PadForge.Views
 
     /// <summary>SettingsPage.xaml.cs 15, a page. The box makes one, for the
     /// handlers its page's calls run (PageRoot.Settings.cs, lines.json
-    /// SettingsPage.ControllerDatabase.cs). These members serve the group
-    /// buttons and the search, which the page draws, and are never
-    /// reached.</summary>
+    /// SettingsPage.ControllerDatabase.cs).</summary>
     public partial class SettingsPage : System.Windows.Controls.UserControl
     {
-        internal PadForge.ViewModels.SettingsGroup? GroupOf(DependencyObject part) => throw new NotSupportedException(NoPage);
-
-        internal string GroupName(PadForge.ViewModels.SettingsGroup group) => throw new NotSupportedException(NoPage);
-
-        internal bool ShowsByItsRules(DependencyObject part) => throw new NotSupportedException(NoPage);
-
-        private const string NoPage = "The box makes no Settings page.";
     }
 }
 
@@ -126,7 +117,7 @@ namespace PadForge
         /// <summary>MainWindow.xaml.cs 57: the app's SettingsService, which
         /// pages and dialogs reach through Application.Current.MainWindow,
         /// the Extended card's Clone Device 1:1 among them (PadPage.xaml.cs
-        /// 6016-6019). It reads the services' own field, as PadForge's reads
+        /// 6215-6218). It reads the services' own field, as PadForge's reads
         /// the window's.</summary>
         public global::PadForge.Services.SettingsService SettingsService => Services?._settingsService;
     }

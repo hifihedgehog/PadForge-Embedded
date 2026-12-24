@@ -347,7 +347,8 @@
     content: ""; position: absolute; inset: -2px; pointer-events: none;
     border: 1.5px solid var(--EmberHotBrush); border-radius: 6.75px;
 }
-.lights-section .eq-curve { display: block; width: 100%; height: 190px; }
+/* A finger on the curve drags a handle and never scrolls the page. */
+.lights-section .eq-curve { touch-action: none; display: block; width: 100%; height: 190px; }
 .lights-section .eq-ground { fill: #00000030; }
 .lights-section .eq-grid { stroke: #C8C8C838; stroke-width: 1; }
 .lights-section .eq-zero { stroke: #C8C8C870; stroke-width: 1; }

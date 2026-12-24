@@ -73,10 +73,6 @@ int ble_joystick_player(SDL_Joystick *pad)
     return host_of(pad)->player;
 }
 
-void SDL_AssertJoysticksLocked(void)
-{
-}
-
 /* PadForge keeps SDL's ignore lists empty */
 bool SDL_ShouldIgnoreJoystick(Uint16 vendor, Uint16 product, Uint16 version, const char *name)
 {
@@ -290,6 +286,12 @@ static void SDLCALL set_player(void *userdata, int player)
         host->pad.driver->SetPlayerIndex(&host->pad, player);
 }
 
+/* The driver sets the property on its own joystick */
+static bool has_rumble(const SDL_Joystick *pad)
+{
+    return pad->props && SDL_GetBooleanProperty(pad->props, SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false);
+}
+
 static bool SDLCALL rumble(void *userdata, Uint16 low, Uint16 high)
 {
     struct host *host = userdata;
@@ -470,8 +472,12 @@ static SDL_JoystickID attach(struct host *host)
     desc.SendEffect = send_effect;
     if (desc.nsensors)
         desc.SetSensorsEnabled = set_sensors;
-    /* SDL gives a virtual joystick the rumble capability for the function */
-    if (pad->props && SDL_GetBooleanProperty(pad->props, SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false))
+    /* SDL gives a virtual joystick the rumble capability for the function,
+       and takes the function only here. The Switch 2 driver can open a pad
+       before it has found its rumble and says so later, so its pads always
+       have the function, which fails until then, and sdlble_rumble tells what
+       is true. */
+    if (pad->driver == &SDL_BLE_JoystickDriver || has_rumble(pad))
         desc.Rumble = rumble;
 
     /* The GUID SDL gives it (SDL_virtualjoystick.c 324) */
@@ -614,7 +620,16 @@ const char *sdlble_serial(SDL_JoystickID id)
     return host ? host->pad.serial : NULL;
 }
 
-/* False for a joystick that is not the reader's */
+/* These two are false for a joystick that is not the reader's */
+bool sdlble_rumble(SDL_JoystickID id, bool *has)
+{
+    struct host *host = host_behind(id);
+    if (!host)
+        return false;
+    (*has) = has_rumble(&host->pad);
+    return true;
+}
+
 bool sdlble_power(SDL_JoystickID id, int *state, int *percent)
 {
     struct host *host = host_behind(id);

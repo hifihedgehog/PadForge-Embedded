@@ -371,5 +371,11 @@
   "Review_SaveAndPost_Line": "Guarda i publika ta baxa zip, ta kopia rezumu i ta abri p\u00e1jina di PadForge undi relat\u00f3rius ta bai. Kola rezumu la i larga fixeru riba di el.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ta digita kada tekla na un tekladu virtual, ki konputador ta odja suma modelu ki bu ta skodje li. Padron \u00e9 un tekladu simples. Tabela di mapeamentu ta skondi t\u00e9klas ki modelu ka pode manda.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge ta muvi ponteru ku un mouse virtual, ki konputador ta odja suma modelu ki bu ta skodje li. Padron \u00e9 un mouse simples. Tabela di mapeamentu ta skondi bot\u00e3us i rodas ki modelu ka ten.",
-  "About_Tagline": "Fork modernu di x360ce, rifetu ku SDL3 i .NET 10"
+  "About_Tagline": "Fork modernu di x360ce, rifetu ku SDL3 i .NET 10",
+  "Update_NoBuildForThisPc": "V\u00e9rson m\u00e1s novu inda ka ten build pa prosesador di es dispozitivu.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Resebe rastreamentu di kabesa pa UDP.",
+  "Extras_PageLine_HeadTracking": "Odja pa tudu ladu ku un head tracker timenti ki dos dedu grandi ta fika na botons.",
+  "Extras_Tile_HeadTracking": "Djobe pa tudu ladu ku un rastreador di kabesa.",
+  "Dashboard_GameTelemetryDescription": "Ta p\u00f4 telemetria ki jogus di korida ta manda na linha Telemetria di jogu na p\u00e1jina Dispozitivus. Mapia velosidadi, pedal i mudansas sima kualker entrada, kumesa makrus ku es, o testa es na un Espreson personalizadu. Timenti e sta ta skuta, LEDs di RPM di un volanti ta l\u00ea jogu di li tanbe.",
+  "Mapping_AxisRelative_Tooltip": "Pa un trackball o un spinner ki ta manda kantu e vira. Ligadu, eixu ta guarda un pozison sima Perkursu di mouse ta faze i ta toma konfigurason di perkursu."
 }

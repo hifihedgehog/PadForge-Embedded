@@ -3,7 +3,7 @@
 // MainWindow.xaml.cs) and App.xaml.cs 522-528, with the box's dispatcher run on
 // this thread as the model thread runs it. It starts the engine
 // (InputService.Start), waits for SDL's pads to reach the Devices list, runs
-// Add a Controller's create for the first pad (MainWindow.xaml.cs 6264-6281),
+// Add a Controller's create for the first pad (MainWindow.xaml.cs 6264-6281 at bb59658c8),
 // and prints the pad's row, the slot, and every mapping the slot's PadSetting
 // holds. It passes when the slot's PadSetting, its mapping set and the pad
 // page's grid all read Share as the same input two seconds later, and when
@@ -27,19 +27,24 @@
 //
 // Usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH]
 // [--pad-path DEVICE_PATH] [--pad VID:PID] [--owner] [--readback] [--motorstop]
-// [--panic throw|exit] [--pointer] [--wheel]. --pad takes the pad with those IDs in place
-// of the Series pad. --pointer checks the box's IR pointer mode (Pointer) in
-// place of the Step 5 sequence. --wheel gives the slot's wheel, picked with
-// --pad, its settings and a changing force (WheelCheck.cs). --owner sets
-// what a user sets on the page (OwnerRows) in place of the Step 5 sequence and
-// ends with MainWindow's close. --motorstop runs the box's motor stop at state
-// level (MotorStop) in place of the Step 5 sequence. --panic throw or exit
-// gives the slot a low rumble and then ends the process without MainWindow's
-// close (Panic). --readback, with --keep, prints what the saved settings gave each
-// slot once the pad is online, and stops there. The settings file is the one PadForge keeps
-// beside the program (App.xaml.cs 531), so each run starts from no settings
-// unless --keep is given. --pad-path picks the pad at that device path, where
-// a real pad with the fixture's name and IDs is also plugged in.
+// [--panic throw|exit] [--pointer] [--wheel] [--graph] [--probe hold|rumble].
+// --pad takes the pad with those IDs in place of the Series pad. --pointer
+// checks the box's IR pointer mode (Pointer) in place of the Step 5 sequence.
+// --wheel gives the slot's wheel, picked with --pad, its settings and a
+// changing force (WheelCheck.cs). --owner sets what a user sets on the page
+// (OwnerRows) in place of the Step 5 sequence and ends with MainWindow's close.
+// --motorstop runs the box's motor stop at state level (MotorStop) in place of
+// the Step 5 sequence. --panic throw or exit gives the slot a low rumble and
+// then ends the process without MainWindow's close (Panic). --graph measures
+// what the pad page's part of the page's graph takes (MeasureGraph) in place of
+// the Step 5 sequence. --owner, --motorstop and --panic run on the check's own
+// port, so not with --gadget. --probe hold or rumble measures on the board's
+// port (Probe) and needs --gadget. --readback, with --keep, prints what the
+// saved settings gave each slot once the pad is online, and stops there. The
+// settings file is the one PadForge keeps beside the program (App.xaml.cs 531),
+// so each run starts from no settings unless --keep is given. --pad-path picks
+// the pad at that device path, where a real pad with the fixture's name and IDs
+// is also plugged in.
 //
 // With --serve, the program is the box itself: PadForge's services
 // (model/CoreHost.cs) and the page server (model/PageServer.cs), with the
@@ -60,9 +65,13 @@
 // --host-sound counts what a computer plays to the presented DualSense
 // (HostSoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
+// --screen SDL_LIBRARY sends pictures to a Flydigi screen's port, and --serial
+// adds a serial controller through the Pair dialog (SerialCheck.cs).
 // --show plays a saved stream on the box's own screen (ScreenCheck.cs).
 // --pads checks who has the controllers, the box's screen or the PCs and the
 // console they play on (PadsCheck.cs).
+// --pages checks what goes on as the pages of a browser come and go
+// (PagesCheck.cs).
 // --display checks the pages of the box's own display, and draws them into a
 // folder that is named (DisplayCheck.cs).
 // --guide draws the pictures that the guide shows of that display
@@ -85,6 +94,7 @@
 // draws PadForge's touch pads into a folder that is named (TouchCheck.cs).
 // --play checks a browser's talk with a linked PC through the box, what it does
 // there with touch, mouse and keys, and the files of the page (PlayCheck.cs).
+// --imports reads files of other mapping programs (ImportCheck.cs).
 // --updates checks when the update check waits for the network (UpdateCheck.cs).
 // --visits checks what the listener does with visitors that mean harm
 // (VisitCheck.cs).
@@ -94,8 +104,12 @@
 // --capture runs several captures of one microphone at once (CaptureCheck.cs).
 // --cards prints each endpoint's mute as PadForge reads it, what comes and
 // goes, and what a stream on it does meanwhile (CardsCheck.cs).
+// --outputs checks an output without a mute switch and one that is busy for a
+// moment, on the kernel's dummy card (OutputCheck.cs).
 // --hid runs PadForge's readers of a HID descriptor on a hidraw node
 // (HidCheck.cs).
+// --nodes checks how the box lists HID devices and names them for PadForge's
+// matchers, on a device tree of its own (NodeCheck.cs).
 // --presets makes Controller Presets' preset of each connected HID device and
 // checks it against the kernel's own ids and descriptor (PresetCheck.cs).
 // With --link, it ends Bluetooth controllers' links through PadForge's own
@@ -109,8 +123,13 @@
 // --midi reads MIDI bytes as the box reads a MIDI device (MidiCheck.cs).
 // --search checks what the title bar's Search finds, what the box leaves out of
 // it, two pages at once, German, and the time a letter takes (SearchCheck.cs).
+// --padpage checks what a controller's page gets in place of a WPF control:
+// a stick's measured outline, the Engage card's layer and the saved inputs in
+// words (PadPageCheck.cs).
 // --keys checks what the box's own keyboard and mouse send for a macro's keys,
 // text and clicks (KeysCheck.cs).
+// --shims checks what PadForge's code leans on in the stand-ins for WPF
+// (ShimCheck.cs).
 // With --web it is PadForge's web helper, which serves the network door and
 // which the box starts itself (model/shims/BoxDoor.cs).
 //
@@ -154,6 +173,7 @@ static class CoreCheck
         if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
         if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);
         if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
+        if (args.Length > 0 && args[0] == "--pages") return PagesCheck.Run(args);
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
         if (args.Length > 0 && args[0] == "--over") return OverCheck.Run(args);
         if (args.Length > 0 && args[0] == "--guide") return GuidePictures.Run(args);
@@ -176,12 +196,16 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--apex4") return Apex4Check.Run(args);
         if (args.Length > 0 && args[0] == "--capture") return CaptureCheck.Run(args);
         if (args.Length > 0 && args[0] == "--cards") return CardsCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--outputs") return OutputCheck.Run();
         if (args.Length > 0 && args[0] == "--hid") return HidCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--nodes") return NodeCheck.Run();
         if (args.Length > 0 && args[0] == "--presets") return PresetCheck.Run(args);
         if (args.Length > 0 && args[0] == "--link") return LinkCheck.Run(args);
         if (args.Length > 0 && args[0] == "--pair") return PairCheck.Run(args);
         if (args.Length > 0 && args[0] == "--midi") return MidiCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--padpage") return PadPageCheck.Run();
         if (args.Length > 0 && args[0] == "--keys") return KeysCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--shims") return ShimCheck.Run();
         // PadForge's web helper, which its web door starts as this program with
         // --web (WebDoor.cs 275, Program.cs of PadForge.App). It says what it
         // cannot do on its error stream.
@@ -216,6 +240,17 @@ static class CoreCheck
             }
         }
         string gadgetScript = Option(args, "--gadget"), padPath = Option(args, "--pad-path");
+        // These runs read the check's own port, and Probe the board's.
+        if (gadgetScript != null && new[] { "--motorstop", "--panic", "--owner" }.FirstOrDefault(args.Contains) is string ownPort)
+        {
+            Console.WriteLine("RESULT " + ownPort + " runs on the check's own port, without --gadget");
+            return 2;
+        }
+        if (gadgetScript == null && args.Contains("--probe"))
+        {
+            Console.WriteLine("RESULT --probe runs on the board's port, with --gadget");
+            return 2;
+        }
         if (!keep) SettingsOfItsOwn();
 
         // The exceptions, the native libraries and PadForge's own diagnostic
@@ -427,7 +462,7 @@ static class CoreCheck
         }
         // Each slot's create-failed latch (IsVirtualControllerCreateFailed)
         // and its card's state word (SlotSummary.StateWord), which puts
-        // failed ahead of live (DashboardViewModel.cs 2235-2241).
+        // failed ahead of live (DashboardViewModel.cs 2297-2303).
         string Flags() => string.Join(" | ", new[] { slot, second }.Select(p => "pad " + p + " latch "
             + engine.IsVirtualControllerCreateFailed(p) + " connected " + engine.IsVirtualControllerConnected(p) + " card ["
             + (vm.Dashboard.SlotSummaries.FirstOrDefault(s => s.PadIndex == p)?.StateWord ?? "none") + "]"));
@@ -460,7 +495,7 @@ static class CoreCheck
     /// <summary>--panic throw or --panic exit: the process ends while the pad
     /// rumbles, on the two ways out that skip MainWindow's close, so a capture
     /// of the pad's reports shows whether the last one stops its motors
-    /// (App.PanicQuiesce, App.xaml.cs 574-580 and 753-759). The slot's
+    /// (App.PanicQuiesce, App.xaml.cs 574-580 and 756-762). The slot's
     /// controller is presented on the check's port, and the slot gets low
     /// motor values as PadForge's test rumble writes them, into
     /// VibrationStates (InputManager.Step5.VirtualDevices.cs 322-324), for
@@ -554,7 +589,7 @@ static class CoreCheck
     }
 
     /// <summary>The page's graph as Graph.cs writes it for a connection
-    /// (Refs on, so an object goes in full once). One PadViewModel whole,
+    /// (an object goes in full once). One PadViewModel whole,
     /// twice, the second time warm; each of its members alone; Home's view
     /// model member by member with its time; each part of the root; and the
     /// page's root (PageRoot.cs) through one writer set as a connection's
@@ -564,7 +599,7 @@ static class CoreCheck
         static (long Bytes, int Objects, double Ms, List<string> Problems) Size(object value,
             Action<BoxModel.Channel.GraphWriter> configure = null, HashSet<object> seen = null)
         {
-            var gw = new BoxModel.Channel.GraphWriter(new BoxModel.Channel.ObjectIds()) { Refs = true };
+            var gw = new BoxModel.Channel.GraphWriter(new BoxModel.Channel.ObjectIds());
             configure?.Invoke(gw);
             int objects = 0;
             gw.ObjectWritten = (o, _) => { objects++; seen?.Add(o); };
@@ -682,7 +717,7 @@ static class CoreCheck
         // The page's port, held before PadForge's services start, so a
         // listener of theirs on it is refused (PageServer.RefuseHeld). It is
         // 8088, since PadForge's Web Controller takes 8080 and 8081 by
-        // default (WebControllerServer.cs 30 and 235), and the redirect on
+        // default (WebControllerServer.cs 45 and 302), and the redirect on
         // port 80 sends a visitor here (setup-redirect).
         int pagePort = int.TryParse(Option(args, "--port"), out int port) ? port : 8088;
         BoxModel.PageServer.HeldPort = pagePort;
@@ -914,7 +949,7 @@ static class CoreCheck
         ok &= CheckSecondSlot(core, guid, () => gadget.Plugs, gadget.Summary) == 0;
         ok &= DeadZoneRow("after the refused second Add", core, vm, gadget, slot, guid, 60);
         // The page opens the new slot after Add a Controller (MainWindow.xaml.cs
-        // 6275-6280). On a box with one port that slot has no controller, so
+        // 6298-6303). On a box with one port that slot has no controller, so
         // a dead zone set there leaves the port's output as it was.
         int second = SettingsManager.GetAssignedSlots(guid).Where(i => i != slot).DefaultIfEmpty(-1).First();
         if (second < 0)
@@ -983,8 +1018,8 @@ static class CoreCheck
 
     /// <summary>What PadForge shows of a slot whose controller failed to
     /// create: each Home card's summary (DashboardViewModel.SlotSummary,
-    /// filled at InputService.cs 4614), each sidebar item
-    /// (NavControllerItemViewModel, InputService.cs 5314) and the status
+    /// filled at InputService.cs 4632), each sidebar item
+    /// (NavControllerItemViewModel, InputService.cs 5332) and the status
     /// line, where Step 5 raises Status_SlotCreateFailed_Format.</summary>
     static void FailedSlots(string tag, MainViewModel vm)
     {
@@ -1003,13 +1038,11 @@ static class CoreCheck
     static string Describe((int Count, int Zeros, int Min, int Max, double Fraction) w) =>
         w.Zeros + "/" + w.Count + " (" + w.Fraction.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + ") over " + w.Min + ".." + w.Max;
 
-    /// <summary>The PadSetting of the pad's setting for the slot, the values
-    /// the engine reads.</summary>
     /// <summary>--pointer: the box's IR pointer mode (lines.json InputService.cs
     /// and PadViewModel.cs). PadForge's lookup gives mode 0, Mouse, for a
     /// setting that holds Mouse, a device string that is no GUID, a device
     /// with no setting on the slot and a slot out of range (InputService.cs
-    /// 1896, 1910-1917 and 1922-1923). The box's gives mode 1, FPS Mouse, for
+    /// 1896, 1910-1917 and 1922-1923 at bb59658c8). The box's gives mode 1, FPS Mouse, for
     /// each, with the setting's own speed. The slot's page holds FpsMouse
     /// while its setting keeps the Mouse a new setting takes (PadSetting.cs
     /// 732). A set of FPS Speed reaches the setting and the lookup while the
@@ -1066,6 +1099,8 @@ static class CoreCheck
         return ok ? 0 : 7;
     }
 
+    /// <summary>The PadSetting of the pad's setting for the slot, the values
+    /// the engine reads.</summary>
     static PadSetting PadSettingOf(int slot, Guid guid)
     {
         lock (SettingsManager.UserSettings.SyncRoot)

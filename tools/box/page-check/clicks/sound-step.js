@@ -1,11 +1,11 @@
 // Plays a Play Sound step through PadForge's macro engine on a box
 // (InputManager.Step4b.EvaluateMacros.cs), for a run that listens on the
 // box's sound output. The engine runs a slot's macros only while a device
-// is online (InputManager.cs 2375-2465, BeginIdlePoll), so the run makes an
+// is online (InputManager.cs 2378-2468, BeginIdlePoll), so the run makes an
 // Xbox controller holding the Series pad that
-// ~/fixture/uinput-series makes, as Add a Controller's tiles make one
-// (MainWindow.xaml.cs 6264-6281), makes a
-// sound macro with New Sound Macro's command (PadViewModel.cs 7365-7380),
+// tools/linux-probe/uinput-series.c makes, as Add a Controller's tiles make one
+// (MainWindow.xaml.cs 6287-6304), makes a
+// sound macro with New Sound Macro's command (PadViewModel.cs 7377-7392),
 // gives its Play Sound step a file through Browse... (a quarter second of
 // a 440 Hz tone at half scale), adds a Delay step of a second with Add
 // Action (MacroItem.cs 2840-2846) and sets the macro to run Always. The
@@ -13,10 +13,10 @@
 // (EvaluateMacros.cs 683-684 and 840-841), so the tone plays once a
 // second. The run waits the seconds window.__boxClick gives (4 unless
 // given), then removes the macro and the controller, whatever happened
-// before. The file it posts stays beside the box's program for the run's
-// operator to delete. Run it on the board with the settings copied first and
-// put back after, where the box lists no controller, with
-// ~/fixture/uinput-series running and the box's output recorded.
+// before. The file it posts goes with the box's next start
+// (model/PageRoot.Packages.cs, SweepKept). Run it on the board with the
+// settings copied first and put back after, where the box lists no
+// controller, with that pad running and the box's output recorded.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;

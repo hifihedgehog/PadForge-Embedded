@@ -7,6 +7,8 @@ the user's .local/share. Each FILE is a Steam Input config, such as those of
 PadForge.SteamWorkshop.Tests/Fixtures in PadForge's source, and TAG the
 controller tag Steam gives it, such as controller_neptune for the Steam Deck.
 The configs are listed in the order given, titled "page-check 1" and on.
+"old" in place of a FILE is a config of Steam's old format, for which Steam
+gives no file.
 
 The game is found by the search for "page-check pads". The cache's files are
 those SteamWorkshopCache writes: games holds the store's answer
@@ -53,17 +55,21 @@ def main(root, configs):
     details = []
     for i, config in enumerate(configs):
         path, _, tag = config.partition("=")
-        with open(path, "rb") as f:
-            data = f.read()
+        data = None
+        if path != "old":
+            with open(path, "rb") as f:
+                data = f.read()
         # PublishedFileDetails, by SteamKit2's numbers: result, the file's id,
         # its size, its address, its title, when it changed and its tags. The
         # address is never asked, since the cache has the file.
-        one = (number(1, 1) + number(2, FIRST + i) + number(8, len(data)) + block(10, "https://localhost/none")
+        one = (number(1, 1) + number(2, FIRST + i)
+               + (number(8, len(data)) + block(10, "https://localhost/none") if data is not None else b"")
                + block(16, "page-check %d" % (i + 1)) + number(20, UPDATED))
         if tag:
             one += block(52, block(1, tag))
         details.append(block(2, one))
-        put(root, "vdf", "%d_%d" % (FIRST + i, UPDATED), ".vdf", data)
+        if data is not None:
+            put(root, "vdf", "%d_%d" % (FIRST + i, UPDATED), ".vdf", data)
     # BuildSearchKey: the game, the order (0 is by vote), the page, the most
     # on a page and no tags. The games list asks for one, a game for 30.
     for most in (1, 30):

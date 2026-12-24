@@ -274,11 +274,11 @@ class Box:
                          etc_dir=self.folder, hotspot_file=at("hotspot.nmconnection"),
                          had_network_file=at("had-network"), joined_file=at("joined"))
 
-    def command(self, args, timeout=90):
+    def command(self, args, timeout=90, errors=False):
         """nft for real. nmcli and iw always succeed, and list the active
         connections given here and nothing else."""
         if args[0] == "nft":
-            return sh.run(args, timeout)
+            return sh.run(args, timeout, errors)
         return 0, "\n".join(self.connections) if "--active" in args else ""
 
     def serve(self):

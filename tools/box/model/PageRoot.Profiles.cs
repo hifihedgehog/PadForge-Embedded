@@ -24,7 +24,7 @@ public sealed partial class PageRoot
         {
             _profiles = new PadForge.MainWindowProfiles(_core);
             // MainWindow takes the card commands' events once, as its
-            // window is made (MainWindow.xaml.cs 549-559).
+            // window is made (MainWindow.xaml.cs 552-562).
             _profiles.Subscribe();
             _profiles.WirePage();
             // After ShowStarters, which the page's constructor subscribed
@@ -80,13 +80,6 @@ public sealed partial class PageRoot
         // Get the Picture, the button in the game look's line
         // (ProfileDialog.xaml 73-75). No arg.
         Add(gw, typeof(ProfileDialog), "GameLookGet_Click", (o, _, _) => ((ProfileDialog)o).PressGetPicture());
-        // A card's Export, the More menu's item (ProfilesPage.xaml.cs
-        // 133-151), with the file handed to the page that asked. arg:
-        // { "$ref": card }. PadForge's lines run as the command runs them
-        // (MainWindow.xaml.cs 7159-7230), with the save dialog armed for
-        // this call alone (Transfers.cs). When they wrote the file, the page
-        // gets { "op": "transfer", "name": text, "url": text } and fetches
-        // the url once.
         // A row of the title bar's profile switcher (MainWindow.xaml.cs
         // 5834-5997), which lists the Profiles page's ProfileItems: the
         // row's click runs ActivateProfileFromSwitcher (5976-5980 and
@@ -100,6 +93,13 @@ public sealed partial class PageRoot
                 || !((PadForge.ViewModels.SettingsViewModel)o).ProfileItems.Contains(row)) return;
             _profiles.PickFromSwitcher(row);
         });
+        // A card's Export, the More menu's item (ProfilesPage.xaml.cs
+        // 133-151), with the file handed to the page that asked. arg:
+        // { "$ref": card }. PadForge's lines run as the command runs them
+        // (MainWindow.xaml.cs 7182-7253), with the save dialog armed for
+        // this call alone (Transfers.cs). When they wrote the file, the page
+        // gets { "op": "transfer", "name": text, "url": text } and fetches
+        // the url once.
         Add(gw, typeof(PadForge.ViewModels.SettingsViewModel), "ExportProfile", (o, a, ids) =>
         {
             if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("$ref", out var r) || r.ValueKind != JsonValueKind.Number
@@ -125,7 +125,7 @@ public sealed partial class PageRoot
         // A file dropped on the Profiles page, which the page posted first
         // (PageServer.cs). arg: { "token": text }. PadForge's drop lines
         // run on it (ProfilesPage.xaml.cs 218-225 and MainWindow.xaml.cs
-        // 7268-7326). A file the box did not take, or a token it does not
+        // 7291-7349). A file the box did not take, or a token it does not
         // hold, does nothing.
         Add(gw, typeof(ProfilesPage), "ImportDroppedFiles", (_, a, _) =>
         {
@@ -198,20 +198,25 @@ public sealed partial class PageRoot
     /// (ManageProfilesDialog.xaml.cs 175-178), so while that confirm is
     /// up, the page reaches only the confirm. An Assign Shared Devices
     /// window is no dialog: PadForge shows it with Show (InputService.cs
-    /// 729), so it refuses nothing, and while a dialog is open the page
+    /// 729 at bb59658c8), so it refuses nothing, and while a dialog is open the page
     /// reaches it no more than the rest of the page, as ShowDialog turns it
-    /// off with the program's other windows (RemoteAssignments.cs). Two
-    /// calls stay open. The
-    /// clipboard is the computer's, not a window's. And a drop's later
-    /// files wait behind the Import Profile dialog,
-    /// which holds the drop's loop (ProfilesPage.xaml.cs 220-224,
-    /// MainWindow.xaml.cs 7299).</summary>
+    /// off with the program's other windows (RemoteAssignments.cs).
+    ///
+    /// Some calls stay open. The clipboard is the computer's, not a window's.
+    /// A drop's later files wait behind the Import Profile dialog, which holds
+    /// the drop's loop (ProfilesPage.xaml.cs 220-224, MainWindow.xaml.cs
+    /// 7322). And a page says every few seconds that it still shows a gun's
+    /// calibration, Arrange or an overlay's page, each of which ends when it
+    /// hears nothing (GunCalibration.cs, ArrangeOnPage.cs, BoxOverlays.cs),
+    /// and that it is hidden or shows again (CoreHost.PagesChanged). No person
+    /// sends that.</summary>
     internal string Refuses(object target, string name)
     {
         var vm = _core.ViewModel;
         var s = vm?.Settings;
         if (s == null) return null;
-        if (target is PageRoot && name == "SetClipboardText") return null;
+        if (target is PageRoot && name is ("SetClipboardText" or "OverlayPageOpen" or "PageHidden")) return null;
+        if (name == "Shown" && target is (GunCalibrationSurface or TouchControllerArrangeWindow)) return null;
         // A pairing dialog shows over every other window and dialog, as
         // WPF's ShowDialog turns the thread's other windows off (Window.cs
         // 355), so while one is up the page reaches only it
@@ -229,7 +234,7 @@ public sealed partial class PageRoot
         if (Bluetooth.Prompt is { } prompt && !ReferenceEquals(prompt, PairQuestion))
             return ReferenceEquals(target, prompt) ? null : "a dialog is open";
         // The Pair dialog is modal, as MainWindow shows it with ShowDialog
-        // (MainWindow.xaml.cs 1003): the page reaches only the Bluetooth part
+        // (MainWindow.xaml.cs 1009): the page reaches only the Bluetooth part
         // it drives and PadForge's dialog, whose families it shows.
         if (Bluetooth.PairOpen)
             return target is BluetoothRoot || target is BluetoothDevice || (target != null && ReferenceEquals(target, PairDevice))
@@ -254,7 +259,7 @@ public sealed partial class PageRoot
         object voice = vm.Devices?.RegisterVoicePhraseDialog;
         // Get Profiles and its Community panel, which the page reaches as one
         // window, except while the Import Profile report a file opens shows
-        // over it (MainWindow.xaml.cs 7299, owner the dialog) or a confirm does.
+        // over it (MainWindow.xaml.cs 7322, owner the dialog) or a confirm does.
         object getProfiles = s.GetProfilesDialog, getProfilesPanel = s.GetProfilesDialog?.CommunityPanel;
         foreach (var pad in vm.Pads)
         {

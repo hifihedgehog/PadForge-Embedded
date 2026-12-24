@@ -28,8 +28,20 @@ namespace PadForge.Common.Input
 
         /// <summary>The box's screen has the controllers, so the engine does
         /// not idle: at its twenty passes a second a quick tap is lost
-        /// (InputService.UpdateIdleState).</summary>
-        internal volatile bool ScreenHolds;
+        /// (InputService.UpdateIdleState). The input loop's thread alone sets
+        /// it. PadForge's pass, which lets the engine idle or not, may come only
+        /// once a second, so a change asks for one now.</summary>
+        internal bool ScreenHolds
+        {
+            get => _screenHolds;
+            set
+            {
+                if (_screenHolds == value) return;
+                _screenHolds = value;
+                PadForge.Services.UiWake.Request();
+            }
+        }
+        private volatile bool _screenHolds;
 
         /// <summary>Whether a call of <see cref="AutomationPass"/> is one of
         /// this engine's passes.</summary>

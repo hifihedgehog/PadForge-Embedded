@@ -18,7 +18,7 @@ public sealed partial class PageRoot
 {
     partial void ConfigureLayers(GraphWriter gw)
     {
-        // + Shift Layer (PadPage.xaml.cs 3239-3291): AddShiftLayer_Click on
+        // + Shift Layer (PadPage.xaml.cs 3239-3291 at bb59658c8): AddShiftLayer_Click on
         // the pad's page opens the Shift Layer window. No arg.
         Add(gw, typeof(PadViewModel), "AddShiftLayer_Click", (o, _, _) =>
             ((PadViewModel)o).LayersPage?.AddShiftLayer_Click());
@@ -83,7 +83,7 @@ public sealed partial class PageRoot
         // Cancel, and Escape (ShiftActivatorDialog.xaml 81-82). No arg.
         Add(gw, typeof(ShiftActivatorDialog), "Cancel", (o, _, _) => ((ShiftActivatorDialog)o).Cancel());
         // Delete Layer (74-76), which closes the window. The handler's lines
-        // after the window then open the confirm (PadPage.xaml.cs 3460-3464).
+        // after the window then open the confirm (PadPage.xaml.cs 3460-3464 at bb59658c8).
         // No arg.
         Add(gw, typeof(ShiftActivatorDialog), "DeleteLayerButton_Click", (o, _, _) => ((ShiftActivatorDialog)o).DeleteLayer());
         // The two pickers' Record buttons (136 and 167). A press starts a

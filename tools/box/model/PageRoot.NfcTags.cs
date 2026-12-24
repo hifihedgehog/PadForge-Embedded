@@ -14,7 +14,7 @@ public sealed partial class PageRoot
     {
         _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
         // Register / Manage NFC Tags (DevicesPage.xaml 2775-2777):
-        // RegisterNfcTag_Click (DevicesPage.xaml.cs 993-997, lines.json
+        // RegisterNfcTag_Click (DevicesPage.xaml.cs 993-997 at bb59658c8, lines.json
         // DevicesPage.NfcTags.cs), which opens the dialog as the Devices view
         // model's RegisterNfcTagDialog. The button shows while the selected
         // row reads tags (ShowRegisterNfcTag) and the page shows the device

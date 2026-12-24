@@ -1,5 +1,5 @@
 // Copy From on the box: each pad's and the Macros tab's (MainWindow.xaml.cs
-// 8714-9056, lines.json MainWindow.Pads.cs). PadForge's lines up to
+// 8714-9056 at bb59658c8, lines.json MainWindow.Pads.cs). PadForge's lines up to
 // ShowDialog build the rows and the dialog (lines.json
 // CopyFromDialog.Values.cs), which MainWindow has open on Settings for the
 // page to show. The page's Copy, double click or Cancel runs the dialog's
@@ -15,8 +15,8 @@ namespace PadForge.ViewModels
 
         /// <summary>The Copy From dialog MainWindow has open, the mappings'
         /// or the macros', which the page shows, or null while none is open.
-        /// MainWindow shows it with ShowDialog (MainWindow.xaml.cs 8744 and
-        /// 8933).</summary>
+        /// MainWindow shows it with ShowDialog (MainWindow.xaml.cs 8793 and
+        /// 8982).</summary>
         public Views.CopyFromDialog CopyFromDialog
         {
             get => _copyFromDialog;

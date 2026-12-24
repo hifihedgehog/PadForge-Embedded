@@ -55,10 +55,17 @@
         return (c === "." || c === "!" || c === "?") && (i + 1 === text.length || /\s/.test(text.charAt(i + 1)));
     }
 
+    // Thai writes a space between sentences and no stop, and a space around
+    // quotes and Latin words too, so these are the words that open the
+    // sentences the pages leave out: "while", before the Keyboard style
+    // (Strings.th.resx, Menu_Style_Caption), and "keep packages", before
+    // PadForge.exe (Pad_Audio_Packages_Desc, Pad_Menus_IconPackages_Desc).
+    var THAI_OPENERS = [" \u0e2a\u0e48\u0e27\u0e19", " \u0e40\u0e01\u0e47\u0e1a\u0e41\u0e1e\u0e47\u0e01\u0e40\u0e01\u0e08"];
+
     // A PadForge text less the sentence that holds needle, for a sentence
     // that is not true on a box. Every translation that carries the text
-    // ends a sentence before the needle but Thai, which writes no stop, so
-    // a Thai text keeps its words.
+    // ends a sentence before the needle but Thai, whose sentence starts at
+    // its opener and runs to the text's end.
     function withoutSentence(text, needle) {
         var at = typeof text === "string" ? text.indexOf(needle) : -1;
         if (at < 0) return text;
@@ -66,11 +73,27 @@
         for (var i = at - 1; i >= 0 && start < 0; i--) {
             if (stopAt(text, i)) start = i + 1;
         }
+        if (start < 0) {
+            THAI_OPENERS.forEach(function (o) { start = Math.max(start, text.lastIndexOf(o, at)); });
+        }
         if (start < 0) return text;
         for (var j = at + needle.length; j < text.length; j++) {
             if (stopAt(text, j)) { end = j + 1; break; }
         }
         return text.slice(0, start) + text.slice(end);
+    }
+
+    // A PadForge text of several sentences up to the end of its first one.
+    // Greek ends a question with its own mark, 037E, or with the semicolon
+    // that looks the same. Thai writes no stop and parts its sentences with
+    // a space, so its texts are cut at the last one.
+    function firstSentence(text) {
+        var language = S.tag.split("-")[0];
+        if (language === "th") return text.lastIndexOf(" ") > 0 ? text.slice(0, text.lastIndexOf(" ")) : text;
+        for (var i = 0; i < text.length; i++) {
+            if (stopAt(text, i) || (language === "el" && /[;\u037e]/.test(text.charAt(i)))) return text.slice(0, i + 1);
+        }
+        return text;
     }
 
     // A PadForge text less its first aside in parentheses, plain or full
@@ -88,6 +111,7 @@
     words.mark = mark;
     words.withoutSentence = withoutSentence;
     words.withoutAside = withoutAside;
+    words.firstSentence = firstSentence;
 
     var root = document.documentElement;
     root.lang = S.tag;

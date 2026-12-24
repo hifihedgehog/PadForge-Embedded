@@ -13,7 +13,7 @@
 //
 // Choose Picture and the profile's Choose Picture take the file the page
 // posted. The settings and the profile keep a picture by its path, so the
-// box keeps the file beside its program (WithKeptPicture,
+// box keeps the file in its "kept" folder (WithKeptPicture,
 // PageRoot.PictureSteps.cs), and the copies the dialog's answer does not
 // name go as it closes.
 using System;
@@ -77,7 +77,7 @@ namespace PadForge.Views
     public partial class DevicesPage
     {
         /// <summary>The Screen button's Click (DevicesPage.xaml 2810-2812),
-        /// which runs KeyboardScreen_Click (DevicesPage.xaml.cs 1051-1052,
+        /// which runs KeyboardScreen_Click (DevicesPage.xaml.cs 1052-1053,
         /// lines.json DevicesPage.KeyboardScreens.cs).</summary>
         internal void KeyboardScreen() => KeyboardScreen_Click(this, new RoutedEventArgs());
     }

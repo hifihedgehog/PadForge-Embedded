@@ -1267,10 +1267,12 @@ static void unnumbered_feature_part(void)
    path of its own with its own lengths (Wine's hidparse.sys builds one
    preparsed data per collection, and hidclass.sys gives each collection's
    reads that collection's input length, device.c 217-290). The box opens
-   the one hidraw node, so its caps are the first collection's usage with
-   the longest report of each type in the node, and a read gives every
-   collection's reports at the longest input length. These checks hold the
-   box to that. */
+   the one hidraw node. Opened by the node's own path, its caps are the
+   first collection's usage with the longest report of each type in the
+   node, and a read gives every collection's reports at the longest input
+   length. Opened by a collection's path, the node's with &col and the
+   collection's place, it is that collection alone, as Windows opens it.
+   These checks hold the box to both. */
 static const char two_collections_rd[] = "0600ff0901a10185010901150026ff007508950881028502090295089102c0"
                                          "0601ff0902a10185030903150026ff00750895048102850409049510b102c0";
 
@@ -1331,6 +1333,40 @@ static void two_collections_part(void)
               && !memcmp(s.output, out, 9),
           "collections: output report 2 goes out at 9 bytes");
     check(CloseHandle(h), "collections: closed");
+
+    char one[80];
+    snprintf(one, sizeof one, "%s&col02", node);
+    h = open_node(one, GENERIC_READ_ACCESS | GENERIC_WRITE_ACCESS);
+    pp = NULL;
+    memset(&caps, 0, sizeof caps);
+    check(valid(h) && HidD_GetPreparsedData(h, &pp) && HidP_GetCaps(pp, &caps) == HIDP_STATUS_SUCCESS,
+          "collections: the second by its own path, preparsed data and caps");
+    HidD_FreePreparsedData(pp);
+    check(caps.UsagePage == 0xFF01 && caps.Usage == 2 && caps.InputReportByteLength == 5 && caps.OutputReportByteLength == 0
+              && caps.FeatureReportByteLength == 17,
+          "collections: the second's usage and lengths, FF01:0002, 5, 0, 17 (%04X:%04X, %u, %u, %u)", caps.UsagePage,
+          caps.Usage, caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength);
+    memset(feature, 0, sizeof feature);
+    feature[0] = 4;
+    check(HidD_GetFeature(h, feature, 17) && !memcmp(feature, s.answer, 17), "collections: the second's feature report 4");
+    check(!WriteFile(h, out, 9, &written, NULL) && errno == ERROR_INVALID_PARAMETER,
+          "collections: the second refuses the first's output report 2");
+    CloseHandle(h);
+    snprintf(one, sizeof one, "%s&col01", node);
+    h = open_node(one, GENERIC_READ_ACCESS | GENERIC_WRITE_ACCESS);
+    pp = NULL;
+    memset(&caps, 0, sizeof caps);
+    check(valid(h) && HidD_GetPreparsedData(h, &pp) && HidP_GetCaps(pp, &caps) == HIDP_STATUS_SUCCESS,
+          "collections: the first by its own path, preparsed data and caps");
+    check(caps.UsagePage == 0xFF00 && caps.Usage == 1 && caps.InputReportByteLength == 9 && caps.OutputReportByteLength == 9
+              && caps.FeatureReportByteLength == 0,
+          "collections: the first's usage and lengths, FF00:0001, 9, 9, 0 (%04X:%04X, %u, %u, %u)", caps.UsagePage,
+          caps.Usage, caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength);
+    HidD_FreePreparsedData(pp);
+    CloseHandle(h);
+    snprintf(one, sizeof one, "%s&col03", node);
+    check(!valid(open_node(one, GENERIC_READ_ACCESS)) && errno == ERROR_FILE_NOT_FOUND,
+          "collections: a third, which the node has not, does not open");
     side_destroy(&s);
 }
 
@@ -1939,6 +1975,93 @@ static void names_part(void)
     }
 }
 
+static char added[64];
+
+static void note_added(const char *name)
+{
+    if (name[0] != '.')
+        snprintf(added + strlen(added), sizeof added - strlen(added), "%s ", name);
+}
+
+/* Raw Input's names for the interfaces of one device, which all have its one
+   serial number, and the order the nodes are added in. A name must not
+   depend on which interface came first, since PadForge keeps a keyboard's
+   assignment by it. */
+static void paths_part(void)
+{
+    static const struct input_id id = { BUS_USB, 0x320F, 0x5055, 0x0111 };
+    static const char at[] = "usb-0000:01:00.0-1.3/";
+    WCHAR *path[5];
+    static const char *const ends[] = { "input0", "input1", "input2:1", "input", "" };
+    for (int i = 0; i < 5; i++) {
+        char phys[64];
+        snprintf(phys, sizeof phys, "%s%s", at, ends[i]);
+        path[i] = device_path(&id, "S1", phys, "A Keyboard", 0);
+    }
+    check(!wide_equal(path[0], path[1]), "paths: two keyboards of one device, serial number and name have paths of their own");
+    check(wide_equal(path[0], path[2]) && wide_equal(path[0], path[3]) && wide_equal(path[0], path[4]),
+          "paths: interface 0, a receiver's child and a place with no interface are not told apart by it");
+    WCHAR *moved = device_path(&id, "S1", "usb-0000:01:00.0-2/input1", "A Keyboard", 0);
+    check(wide_equal(moved, path[1]), "paths: a device with a serial number keeps its path in another port");
+    free(moved);
+    for (int i = 0; i < 5; i++)
+        free(path[i]);
+    struct hid_sysfs s = { .bus = BUS_USB, .vid = 0x056A, .pid = 0x0357, .name = "A Tablet", .uniq = "S1", .phys = "usb-1/input0" };
+    WCHAR *first = collection_path(&s, 1, 0);
+    snprintf(s.phys, sizeof s.phys, "usb-1/input1");
+    WCHAR *second = collection_path(&s, 1, 0);
+    check(!wide_equal(first, second), "paths: and so have the collections of two interfaces");
+    free(first);
+    free(second);
+
+    char folder[] = "/tmp/hid-test-XXXXXX", file[64];
+    static const char *const names[] = { "event10", "event2", "event1", "event9" };
+    if (!mkdtemp(folder)) {
+        check(0, "paths: a folder to list");
+        return;
+    }
+    for (int i = 0; i < 4; i++) {
+        snprintf(file, sizeof file, "%s/%s", folder, names[i]);
+        close(open(file, O_CREAT | O_WRONLY, 0600));
+    }
+    add_in_order(folder, note_added);
+    check(!strcmp(added, "event1 event2 event9 event10 "), "paths: nodes are added in the order of their numbers (%s)", added);
+    for (int i = 0; i < 4; i++) {
+        snprintf(file, sizeof file, "%s/%s", folder, names[i]);
+        unlink(file);
+    }
+    rmdir(folder);
+}
+
+/* What PadForge sends is taken by the box's own keyboard and mouse before
+   the call, so all of it counts as taken. PadForge gives the releases that
+   were not taken again until they are. */
+static void send_part(void)
+{
+    char inputs[3 * 40] = { 0 };
+    check(SendInput(3, inputs, 40) == 3, "send: three events are taken as three");
+    check(SendInput(1, inputs, 40) == 1, "send: one event is taken as one");
+    check(SendInput(0, inputs, 40) == 0, "send: no event is taken as none");
+}
+
+/* The US layout with Caps Lock on, which turns Shift around on the letters
+   and on nothing else. */
+static void caps_lock_part(void)
+{
+    static const struct { DWORD vk; int shift, caps; WCHAR types; } keys[] = {
+        { 'A', 0, 0, 'a' }, { 'A', 1, 0, 'A' }, { 'A', 0, 1, 'A' }, { 'A', 1, 1, 'a' }, { '1', 0, 1, '1' }, { '1', 1, 1, '!' },
+    };
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; i++) {
+        uint8_t state[256] = { 0 };
+        WCHAR text[4] = { 0 };
+        state[0x10] = keys[i].shift ? 0x80 : 0;
+        state[0x14] = keys[i].caps;
+        int n = ToUnicodeEx(keys[i].vk, 0, state, text, 4, 0, NULL);
+        check(n == 1 && text[0] == keys[i].types, "caps lock: %c with Shift %d and Caps Lock %d types %c (%c)",
+              (int)keys[i].vk, keys[i].shift, keys[i].caps, keys[i].types, text[0]);
+    }
+}
+
 int main(int argc, char **argv)
 {
     parse_part();
@@ -1947,6 +2070,9 @@ int main(int argc, char **argv)
     fields_part();
     cut_part();
     pointer_part();
+    paths_part();
+    send_part();
+    caps_lock_part();
     if (argc > 1 && !strcmp(argv[1], "--uhid")) {
         unnumbered_part();
         numbered_part();

@@ -6,16 +6,8 @@
 // translate through here. The class keeps the Nintendo name in PadForge,
 // and it serves the two Nintendo wires, the three Valve wires and SInput.
 //
-// window.BoxNintendoMap holds the class's members under lower camel case
-// names: familyOf, isLettered, isValve, usesValveRoles, isSInput,
-// sameWireFamily, sameWireTables, buttonTable, axisTable, stickCount,
-// triggerCount, buttonCount, indexOf, axisIndexOf, dPadIsHat, toRaw,
-// translateRawTarget, toPreview, artRole, resolveAlias,
-// gamepadPositions, rawForGamepadTarget and gamepadTargetsForRaw, and
-// Family and GamepadInput, the class's two enums, as frozen name lists.
-// A table is one array for the page's life, so sameWireTables can compare
-// two by identity as the class does (265-267). Callers must not change
-// the arrays.
+// window.BoxNintendoMap holds five of the class's members under lower camel
+// case names: usesValveRoles, indexOf, toRaw, toPreview and artRole.
 (function () {
     "use strict";
 
@@ -160,8 +152,6 @@
         return map && Object.prototype.hasOwnProperty.call(map, previewName) ? map[previewName] : previewName;
     }
 
-    function isLettered(profileId) { return familyOf(profileId) !== Family.None; }   // 234
-
     function isValve(profileId) {                                                    // 237-238
         var f = familyOf(profileId);
         return f === Family.SteamDeck || f === Family.SteamController || f === Family.SteamController2;
@@ -169,14 +159,6 @@
 
     function usesValveRoles(profileId) {                                             // 245-246
         return isValve(profileId) || familyOf(profileId) === Family.SInput;
-    }
-
-    function isSInput(profileId) { return familyOf(profileId) === Family.SInput; }  // 249
-
-    function sameWireFamily(a, b) { return familyOf(a) === familyOf(b); }           // 256-257
-
-    function sameWireTables(a, b) {                                                  // 265-267
-        return buttonTable(a) === buttonTable(b) && axisTable(a) === axisTable(b);
     }
 
     // An unlettered or unknown id takes the original Pro Controller's table
@@ -196,25 +178,11 @@
         return usesValveRoles(profileId) ? PreviewByValveAxis : PreviewByNintendoAxis;
     }
 
-    function stickCount() { return 2; }                                              // 291
-
-    function triggerCount(profileId) { return usesValveRoles(profileId) ? 2 : 0; }   // 295
-
-    function buttonCount(profileId) { return buttonTable(profileId).length; }       // 299
-
     // 304-312
     function indexOf(profileId, previewName) {
         if (previewName == null || previewName === "") return -1;
         previewName = resolveAlias(profileId, previewName);
         var table = buttonTable(profileId);
-        for (var i = 0; i < table.length; i++)
-            if (table[i] === previewName) return i;
-        return -1;
-    }
-
-    // 315-321
-    function axisIndexOf(profileId, previewName) {
-        var table = axisTable(profileId);
         for (var i = 0; i < table.length; i++)
             if (table[i] === previewName) return i;
         return -1;
@@ -244,19 +212,6 @@
         if (dPadIsHat(profileId) && name.indexOf("DPad") === 0)
             return "RawPov0" + name.substring(4);
         return null;
-    }
-
-    // 374-395
-    function translateRawTarget(rawName, fromProfileId, toProfileId) {
-        if (rawName == null || rawName === "") return rawName;
-        if (sameWireFamily(fromProfileId, toProfileId)) return rawName;
-        var isButton = rawName.indexOf("RawBtn") === 0;
-        var isHat = rawName.indexOf("RawPov") === 0;
-        var isAxis = rawName.indexOf("RawAxis") === 0;
-        if (!isButton && !isHat && !isAxis) return rawName;
-        var role = toPreview(rawName, fromProfileId);
-        if (role == null) return null;
-        return toRaw(role, toProfileId);
     }
 
     // int.TryParse with its default style: white space around, an optional
@@ -293,99 +248,7 @@
         return null;
     }
 
-    // How a position of SDL's gamepad layout is read on a pad (428).
-    var GamepadInput = Object.freeze({ Button: "Button", Axis: "Axis", Hat: "Hat" });
-
-    // One position of SDL's gamepad layout and its roles on a lettered wire
-    // (441-456).
-    function position(target, input, index, nintendoRole, valveRole, valveAlternateRole) {
-        return Object.freeze({
-            target: target, input: input, index: index, nintendoRole: nintendoRole,
-            valveRole: valveRole, valveAlternateRole: valveAlternateRole == null ? null : valveAlternateRole,
-            roles: function (valve) {
-                var out = [];
-                if (!valve) {
-                    if (nintendoRole != null) out.push(nintendoRole);
-                    return out;
-                }
-                if (valveRole != null) out.push(valveRole);
-                if (valveAlternateRole != null) out.push(valveAlternateRole);
-                return out;
-            }
-        });
-    }
-
-    var B = GamepadInput.Button, A = GamepadInput.Axis, H = GamepadInput.Hat;
-
-    // South button to south button: an Xbox pad's A lands on a Switch pad's
-    // B (467-499).
-    var gamepadPositions = Object.freeze([
-        position("ButtonA", B, 0, "ButtonB", "ButtonA"),
-        position("ButtonB", B, 1, "ButtonA", "ButtonB"),
-        position("ButtonX", B, 2, "ButtonY", "ButtonX"),
-        position("ButtonY", B, 3, "ButtonX", "ButtonY"),
-        position("LeftShoulder", B, 4, "LeftShoulder", "LeftShoulder"),
-        position("RightShoulder", B, 5, "RightShoulder", "RightShoulder"),
-        position("ButtonBack", B, 6, "ButtonBack", "ButtonBack"),
-        position("ButtonStart", B, 7, "ButtonStart", "ButtonStart"),
-        position("LeftThumbButton", B, 8, "LeftThumbButton", "LeftThumbButton"),
-        position("RightThumbButton", B, 9, "RightThumbButton", "RightThumbButton"),
-        position("ButtonGuide", B, 10, "ButtonGuide", "ButtonGuide"),
-        position("ButtonShare", B, 11, "ButtonShare", "ButtonQuickAccess", "ButtonShare"),
-        position("ButtonMute", B, 11, "ButtonShare", "ButtonQuickAccess", "ButtonShare"),
-        position("RightPaddle", B, 12, "RightPaddle", "Paddle1", "RightGrip"),
-        position("LeftPaddle", B, 13, "LeftPaddle", "Paddle2", "LeftGrip"),
-        position("RightFunction", B, 14, null, "Paddle3"),
-        position("LeftFunction", B, 15, null, "Paddle4"),
-        position(null, B, 17, "ButtonC", null),
-        position("LeftThumbAxisX", A, 0, "LeftThumbAxisX", "LeftThumbAxisX"),
-        position("LeftThumbAxisY", A, 1, "LeftThumbAxisY", "LeftThumbAxisY"),
-        position("LeftTrigger", A, 2, "LeftTrigger", "LeftTrigger"),
-        position("RightThumbAxisX", A, 3, "RightThumbAxisX", "RightThumbAxisX"),
-        position("RightThumbAxisY", A, 4, "RightThumbAxisY", "RightThumbAxisY"),
-        position("RightTrigger", A, 5, "RightTrigger", "RightTrigger"),
-        position("DPadUp", H, 0, "DPadUp", "DPadUp"),
-        position("DPadDown", H, 0, "DPadDown", "DPadDown"),
-        position("DPadLeft", H, 0, "DPadLeft", "DPadLeft"),
-        position("DPadRight", H, 0, "DPadRight", "DPadRight")
-    ]);
-
-    // 505-515
-    function rawForGamepadTarget(gamepadTarget, profileId, valve) {
-        if (gamepadTarget == null || gamepadTarget === "") return null;
-        for (var i = 0; i < gamepadPositions.length; i++) {
-            var p = gamepadPositions[i];
-            if (p.target !== gamepadTarget) continue;
-            var roles = p.roles(valve);
-            for (var r = 0; r < roles.length; r++) {
-                var raw = toRaw(roles[r], profileId);
-                if (raw != null) return raw;
-            }
-        }
-        return null;
-    }
-
-    // 520-532
-    function gamepadTargetsForRaw(rawTarget, profileId, valve) {
-        var targets = [];
-        if (rawTarget == null || rawTarget === "") return targets;
-        for (var i = 0; i < gamepadPositions.length; i++) {
-            var p = gamepadPositions[i];
-            if (p.target == null || targets.indexOf(p.target) >= 0) continue;
-            if (rawForGamepadTarget(p.target, profileId, valve) === rawTarget)
-                targets.push(p.target);
-        }
-        return targets;
-    }
-
     window.BoxNintendoMap = Object.freeze({
-        Family: Family, GamepadInput: GamepadInput,
-        familyOf: familyOf, isLettered: isLettered, isValve: isValve, usesValveRoles: usesValveRoles,
-        isSInput: isSInput, sameWireFamily: sameWireFamily, sameWireTables: sameWireTables,
-        buttonTable: buttonTable, axisTable: axisTable, stickCount: stickCount, triggerCount: triggerCount,
-        buttonCount: buttonCount, indexOf: indexOf, axisIndexOf: axisIndexOf, dPadIsHat: dPadIsHat,
-        toRaw: toRaw, translateRawTarget: translateRawTarget, toPreview: toPreview, artRole: artRole,
-        resolveAlias: resolveAlias, gamepadPositions: gamepadPositions,
-        rawForGamepadTarget: rawForGamepadTarget, gamepadTargetsForRaw: gamepadTargetsForRaw
+        usesValveRoles: usesValveRoles, indexOf: indexOf, toRaw: toRaw, toPreview: toPreview, artRole: artRole
     });
 })();

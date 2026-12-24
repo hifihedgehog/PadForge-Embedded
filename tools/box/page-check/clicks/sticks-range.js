@@ -8,7 +8,7 @@
 // rangeSlider, which Adaptive Triggers' Range uses as well.
 //
 // The run makes slot 1 as Add a Controller's Xbox tile does when the box
-// lists no slot (MainWindow.xaml.cs 6264-6281), with the page as the
+// lists no slot (MainWindow.xaml.cs 6264-6281 at bb59658c8), with the page as the
 // focused window (focusPage), opens Sticks & Triggers and checks, each
 // write read on a fresh connection:
 // - The thumbs are named Range and "Range, to": PadForge names the slider

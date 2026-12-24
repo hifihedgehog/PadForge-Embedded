@@ -103,10 +103,10 @@ namespace PadForge.Common.Input
         const int ETIMEDOUT = 110;
 
         /// <summary>HIDIOCSFEATURE(len), _IOC(_IOC_WRITE|_IOC_READ, 'H',
-        /// 0x06, len) (include/uapi/linux/hidraw.h 40): direction 3 << 30,
-        /// size len << 16, type 'H' << 8, number 6. The size takes 14 bits
-        /// (include/uapi/asm-generic/ioctl.h 32), so a length up to 16383
-        /// can be asked for.</summary>
+        /// 0x06, len) (include/uapi/linux/hidraw.h 40): direction 3 shifted
+        /// left by 30, size len by 16, type 'H' by 8, number 6. The size takes
+        /// 14 bits (include/uapi/asm-generic/ioctl.h 32), so a length up to
+        /// 16383 can be asked for.</summary>
         static ulong HidiocSFeature(uint length) => 0xC0004806UL | ((ulong)length << 16);
         const uint MaxRequestSize = (1 << 14) - 1;
 
@@ -123,20 +123,35 @@ namespace PadForge.Common.Input
         internal const int BUS_BLUETOOTH = 0x05;
         internal const int BUS_I2C = 0x18;
 
+        /// <summary>What the path of one of a node's top-level collections
+        /// has after the node's: the collection's place in the node, from 1, in
+        /// two hex digits, as Windows writes it in a collection's path
+        /// (BoxHidDevices.PresentCollections).</summary>
+        internal const string Collection = "&col";
+
         /// <summary>The number of a hidraw node's path, /dev/hidraw and its
-        /// digits, read from the text alone. Null for any other path.</summary>
+        /// digits, or of one of the node's collections, read from the text
+        /// alone. Null for any other path.</summary>
         static string NumberOf(string path)
         {
             const string Node = "/dev/hidraw";
-            if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
-            string number = path.Substring(Node.Length);
+            if (path == null || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
+            int end = path.IndexOf(Collection, StringComparison.Ordinal);
+            if (end < 0) end = path.Length;
+            else if (!uint.TryParse(path.AsSpan(end + Collection.Length), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _)) return null;
+            if (end == Node.Length) return null;
+            string number = path.Substring(Node.Length, end - Node.Length);
             foreach (char c in number)
                 if (c < '0' || c > '9') return null;
             return number;
         }
 
-        /// <summary>True for a hidraw node's path, whether the node is there
-        /// now or not.</summary>
+        /// <summary>The node a path of <see cref="IsHidrawPath"/> names,
+        /// hidraw and its number, or null for any other path.</summary>
+        internal static string NodeNameOf(string path) => NumberOf(path) is string number ? "hidraw" + number : null;
+
+        /// <summary>True for the path of a hidraw node or of one of its
+        /// collections, whether the node is there now or not.</summary>
         internal static bool IsHidrawPath(string path) => NumberOf(path) != null;
 
         /// <summary>The hidraw node of the HID device behind an input event
@@ -234,7 +249,7 @@ namespace PadForge.Common.Input
             if (number == null) return false;
             try
             {
-                string node = Directory.ResolveLinkTarget("/sys/class/hidraw/hidraw" + number, true)?.FullName;
+                string node = Directory.ResolveLinkTarget(BoxHidDevices.HidrawClass + "/hidraw" + number, true)?.FullName;
                 if (node == null) return false;
                 for (string dir = Path.GetDirectoryName(node); dir != null && dir != "/sys"; dir = Path.GetDirectoryName(dir))
                 {
@@ -279,7 +294,7 @@ namespace PadForge.Common.Input
             {
                 try
                 {
-                    foreach (string line in File.ReadAllText("/sys/class/hidraw/hidraw" + number + "/device/uevent").Split('\n'))
+                    foreach (string line in File.ReadAllText(BoxHidDevices.HidrawClass + "/hidraw" + number + "/device/uevent").Split('\n'))
                         if (line.StartsWith("HID_UNIQ=", StringComparison.Ordinal)) uniq = line.Substring(9);
                 }
                 catch (IOException) { }
@@ -312,7 +327,7 @@ namespace PadForge.Common.Input
             string number = NumberOf(path);
             if (number == null) return null;
             string uevent;
-            try { uevent = File.ReadAllText("/sys/class/hidraw/hidraw" + number + "/device/uevent"); }
+            try { uevent = File.ReadAllText(BoxHidDevices.HidrawClass + "/hidraw" + number + "/device/uevent"); }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
             foreach (string line in uevent.Split('\n'))
@@ -328,7 +343,7 @@ namespace PadForge.Common.Input
         static uint? Hex(string text)
             => uint.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint value) ? value : null;
 
-        /// <summary>Opens the node at <paramref name="path"/> read and write
+        /// <summary>Opens <paramref name="node"/> read and write
         /// and checks that it answers hidraw's request for its report
         /// descriptor's size, as hidapi's Linux backend opens a device: an open
         /// refused with EACCES is asked again 1 ms later, 50 times in all,
@@ -360,14 +375,15 @@ namespace PadForge.Common.Input
             return fd;
         }
 
-        /// <summary>The hidraw node a path opens: a hidraw node's own, or for
-        /// an input event node's the one of the same HID device
+        /// <summary>The hidraw node a path opens: a hidraw node's own, for
+        /// one of its collections the node, or for an input event node's the
+        /// one of the same HID device
         /// (<see cref="HidrawOf"/>). A path that is neither fails here, with
         /// ENODEV and unopened (see the class's notes), and gives
         /// null.</summary>
         static string NodeOf(string path)
         {
-            string node = IsHidrawPath(path) ? path : HidrawOf(path);
+            string node = NodeNameOf(path) is string name ? "/dev/" + name : HidrawOf(path);
             if (node != null) return node;
             Fail(path, "hidraw path", ENODEV);
             Marshal.SetLastPInvokeError(ENODEV);

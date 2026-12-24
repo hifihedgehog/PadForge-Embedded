@@ -306,14 +306,14 @@
     // Two parts that stand on each other, neither inside the other. A fold's
     // head lies under the whole of its line, the line's reset and switch
     // included, an extra's face under its tile, a search box's hint stands in its
-    // box, and the space over and under a line of words may meet the
-    // next line's.
+    // box, Add from List's face over its own, and the space over and under a
+    // line of words may meet the next line's.
     function over(list) {
         // What a part that scrolls or cuts shows of each line, and the
         // layer it stands in: a window, a message or a line that stays may
         // cover what scrolls under it.
         var found = [], seen = {}, on = list.filter(function (p) {
-            if (p.el.matches(".fold-head, .ex-open, [class*=search-hint]")) return false;
+            if (p.el.matches(".fold-head, .ex-open, [class*=search-hint], .macros-addlist-face *")) return false;
             p.layer = null;
             for (var e = p.el; e && e !== document.body; e = e.parentElement) {
                 var s = getComputedStyle(e), r = box(e);

@@ -8,7 +8,8 @@
 # program is what box/build.sh and box-install/payload.sh read, inputs what
 # inputs.sh reads and image what box-image/release.sh reads. Without a word
 # it takes all three. A folder that is there already and holds its commit
-# stays as it is, a full clone too.
+# stays as it is, a full clone too. A clone is named FOLDER.part until it is
+# whole, so one that the network cut off is made again by the next run.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 top="$(cd "$here/.." && pwd)"
@@ -51,9 +52,11 @@ END
 g() { git -c advice.detachedHead=false -c safe.directory='*' -C "$d" "$@"; }
 # take FOLDER ADDRESS COMMIT-OR-TAG AS-IT-STANDS
 take() {
-    local d="$S/$1" ref="$3" at
+    local whole="$S/$1" d="$S/$1" ref="$3" at
     [[ $3 =~ ^[0-9a-f]{40}$ ]] || ref="refs/tags/$3"
-    if [ ! -e "$d" ]; then
+    if [ ! -e "$whole" ]; then
+        d="$whole.part"
+        rm -rf "${d:?}"
         git -c init.defaultBranch=main init -q "$d"
         g remote add origin "https://github.com/$2"
         case "$1" in dotnet-*)
@@ -64,8 +67,13 @@ take() {
             if [ "$ref" = "$3" ]; then g fetch -q --depth 1 origin "$ref"; else g fetch -q --depth 1 origin "$ref:$ref"; fi ;;
         esac
         g checkout -q --detach "$ref"
-        # A second commit that build.sh picks on top, with the one before it.
-        [ "$1" != PadForge ] || [ -z "$PFPICK" ] || g fetch -q --depth 2 origin "$PFPICK"
+        mv "$d" "$whole"
+        d="$whole"
+    fi
+    # A second commit that build.sh picks on top, with the one before it. A full
+    # clone gets it without a depth, which would cut off the clone's history.
+    if [ "$1" = PadForge ] && [ -n "$PFPICK" ] && ! g cat-file -e "$PFPICK^{commit}" 2> /dev/null; then
+        if [ "$(g rev-parse --is-shallow-repository)" = true ]; then g fetch -q --depth 2 origin "$PFPICK"; else g fetch -q origin "$PFPICK"; fi
     fi
     at="$(g rev-parse -q --verify "$ref^{commit}")" || { echo "$d is there and has no $3" >&2; return 1; }
     [ -z "$4" ] || [ "$(g rev-parse HEAD)" = "$at" ] || { echo "$d is checked out at another commit than $3" >&2; return 1; }

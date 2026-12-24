@@ -713,9 +713,9 @@
     // 153-171). WPF-UI's NumberBox takes typed text as its value on Enter
     // and when it loses the focus (NumberBox.cs 280-315), and the shared
     // NumberBox says "change" then (controls/controls.js, kinds.NumberBox).
-    // A binding's Delay holds the write that long after Enter, while losing
-    // the focus writes at once (UpdateSource, 304-315). o: { min, max,
-    // delay, tip }.
+    // A binding's Delay holds the write that long after Enter. Here a write
+    // that waits goes out as the focus leaves, so it cannot come after the
+    // press on the number's reset. o: { min, max, delay, tip }.
     function numberBox(m, prop, label, o) {
         var box = S.h("span", "ex-number");
         box.setAttribute("data-ui", "NumberBox");
@@ -751,8 +751,9 @@
             if (o.delay && document.activeElement === input) timer = window.setTimeout(write, o.delay);
             else write();
         });
+        // focusout comes after blur, so the text has been read by then.
+        input.addEventListener("focusout", function () { if (timer) write(); });
         m.src.watch(m.vm, prop, function (now) { if (!ours(sent, now)) shown(now); });
-        box.stInput = input;
         box.setEnabled = function (on) {
             input.disabled = !on;
             box.classList.toggle("disabled", !on);
@@ -807,7 +808,7 @@
     // -- The Web Controller's page (537-793) --
 
     function webControllerPage(m, x) {
-        var vm = m.vm, kit = m.kit;
+        var kit = m.kit;
         var page = S.h("section", "ex-extra-page");
         page.setAttribute("data-key", x.key);
         page.appendChild(crumb(m, W.Dashboard_WebController));
@@ -895,7 +896,7 @@
     // Phones (647-690): each phone connected now with a lit flame and its
     // name, or the line that none is, and the hint under them.
     function phonesCard(m) {
-        var vm = m.vm, kit = m.kit;
+        var vm = m.vm;
         var card = S.h("div", "card-border ex-card ex-phones");
         card.appendChild(S.h("h2", "ex-card-title", W.Extras_WebController_Phones));
         var body = S.h("div", "ex-phones-body");
@@ -2850,7 +2851,7 @@
                 files.pickFile(W.KeyboardScreen_PictureFilter, false, function (picked) {
                     if (!picked.length || ksShown !== v) return;
                     posting = true;
-                    files.postFiles(picked).then(function (tokens) {
+                    files.postFiles(picked, str(d.Title)).then(function (tokens) {
                         posting = false;
                         if (tokens.length) ksCall(v, name, { tokens: tokens });
                     });
@@ -3062,7 +3063,7 @@
     // 1473), which the page has as the main view model's Settings.
 
     function remoteLinkPage(m, x) {
-        var vm = m.vm, kit = m.kit, rl = model().root().Main.Settings;
+        var kit = m.kit, rl = model().root().Main.Settings;
         var page = S.h("section", "ex-extra-page");
         page.setAttribute("data-key", x.key);
         page.appendChild(crumb(m, W.Dashboard_RemoteLink));
@@ -3106,10 +3107,18 @@
         card.appendChild(none);
         var rows = S.h("div", "ex-peers");
         card.appendChild(rows);
+        // What the rows watch, closed when they go: after they have left the
+        // page, so that a name typed in one is still written.
+        var own = null;
+        function drop() { if (own) own.src.close(); }
+        m.src.offs.push(drop);
         function update() {
             rows.textContent = "";
+            drop();
+            own = Object.create(m);
+            own.src = new kit.Source();
             var peers = list(rl.TrustedPeers);
-            peers.forEach(function (p, i) { rows.appendChild(pairedRow(m, p, i === 0)); });
+            peers.forEach(function (p, i) { rows.appendChild(pairedRow(own, p, i === 0)); });
             all.hidden = peers.length === 0;
             none.hidden = peers.length !== 0;
             rows.hidden = peers.length === 0;
@@ -3315,7 +3324,7 @@
     // -- Motion Server's page (1623-1690) --
 
     function motionServerPage(m, x) {
-        var vm = m.vm, kit = m.kit;
+        var kit = m.kit;
         var page = S.h("section", "ex-extra-page");
         page.setAttribute("data-key", x.key);
         page.appendChild(crumb(m, W.Dashboard_MotionServer));

@@ -13,12 +13,8 @@ namespace BoxModel
     {
         internal const string Lib = "libboxscreen.so";
 
-        /// <summary>How a decoded picture lies in memory: BOX_LINEAR and
-        /// BOX_COLUMNS.</summary>
-        internal const int Linear = 1, Columns = 2;
-
-        /// <summary>Flags of a picture: BOX_DAMAGED and BOX_KEY.</summary>
-        internal const int Damaged = 1, Key = 2;
+        /// <summary>How a decoded picture lies in memory: BOX_LINEAR.</summary>
+        internal const int Linear = 1;
 
         /// <summary>Kinds of socket: BOX_OUTPUT_HDMI, and BOX_OUTPUT_MEMORY,
         /// which writes what a display would show into memory.</summary>
@@ -95,7 +91,6 @@ namespace BoxModel
         [DllImport(Lib)] internal static extern int boxdisp_next(IntPtr display, out Flip flip);
         [DllImport(Lib)] internal static extern int boxdisp_freed(IntPtr display);
         [DllImport(Lib)] internal static extern void boxdisp_forget(IntPtr display);
-        [DllImport(Lib)] internal static extern int boxdisp_read(IntPtr display, byte* into, int stride);
 
         [DllImport(Lib)] internal static extern int boxscreen_wait(int* descriptors, int count, long micros);
 

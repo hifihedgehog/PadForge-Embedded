@@ -26,8 +26,9 @@ each part's material and resting material, the accent highlights, the
 rider decals and which of them cover their host, the stick and trigger
 pivots and travel, the touch surfaces and the model's scale. Every file
 name, color, number and target name comes from the class's own line,
-read here at pack time, so this file carries none of them. A line that no
-longer holds what the pack expects stops the pack with its file and line.
+read here at pack time, so this file carries none of them. A class file
+whose code is not the one this pack was written for stops the pack (CLASSES),
+and so does a line that does not hold what the pack expects, with its number.
 OBJ files are read as HelixToolkit 2.27's ObjReader reads them, which is
 how PadForge reads them (ControllerModelBase.cs 1137-1138).
 
@@ -79,6 +80,26 @@ def f32(x):
 # Reading PadForge's model classes
 # ---------------------------------------------------------------------------
 
+# The code of each class file this pack follows, as the first 16 digits of the
+# SHA-256 of its lines without comments, blank lines and line ends (Source).
+# Some methods are ported here as a whole, and the lines the pack checks do
+# not show a change inside one. When a file changed, the pack stops: compare
+# the port with the change, correct it, and write the new value here.
+CLASSES = {
+    "ControllerModelBase.cs": "ac52694282594245",
+    "ControllerModelDS3.cs": "22638f28285429dd",
+    "ControllerModelDS4.cs": "2d518bf4877ebad8",
+    "ControllerModelDualSense.cs": "a1c57ea26d87652a",
+    "ControllerModelDualSenseEdge.cs": "0cfa0fd10c076a92",
+    "ControllerModelSteamController.cs": "9c48f211a3201ff5",
+    "ControllerModelSteamController2.cs": "a083ed52a727cd85",
+    "ControllerModelSteamDeck.cs": "34c220705100b580",
+    "ControllerModelSwitch2Pro.cs": "47efbc558cb18ba7",
+    "ControllerModelXbox360.cs": "a1a32327592dc9e3",
+    "ControllerModelXboxSeries.cs": "52645efa6e403433",
+}
+
+
 class Source:
     """One C# file of PadForge.App/Models3D, read as text."""
 
@@ -89,6 +110,11 @@ class Source:
         with open(path, encoding="utf-8-sig", newline="") as f:
             self.lines = f.read().split("\n")
         self.name = name
+        code = [self.code(n).strip() for n in range(1, len(self.lines) + 1)]
+        now = hashlib.sha256("\n".join(c for c in code if c).encode("utf-8")).hexdigest()[:16]
+        if now != CLASSES.get(name):
+            sys.exit("Models3D/%s is not the file this pack was written for: its code is %s, not %s. Compare "
+                     "the port with this file, then write the new value into CLASSES" % (name, now, CLASSES.get(name)))
 
     def fail(self, n, why):
         sys.exit("Models3D/%s line %d: %s" % (self.name, n, why))
@@ -397,12 +423,11 @@ class Brush:
 
 
 class Diffuse:
-    """A DiffuseMaterial. Color and AmbientColor keep WPF's white."""
+    """A DiffuseMaterial. Color and AmbientColor stay WPF's white in
+    every class this pack follows, so a bundle does not name them."""
 
     def __init__(self, brush):
         self.brush = brush
-        self.color = (255, 255, 255, 255)
-        self.ambient = (255, 255, 255, 255)
 
 
 class Specular:
@@ -2121,10 +2146,6 @@ def header_of(pk, m, key):
         materials.append(None)
         if isinstance(mt, Diffuse):
             e = {"type": "diffuse", "brush": brush(mt.brush)}
-            if mt.color != (255, 255, 255, 255):
-                e["color"] = list(mt.color)
-            if mt.ambient != (255, 255, 255, 255):
-                e["ambient"] = list(mt.ambient)
         elif isinstance(mt, Specular):
             e = {"type": "specular", "brush": brush(mt.brush), "power": mt.power}
         else:

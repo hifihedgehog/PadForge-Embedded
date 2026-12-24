@@ -225,16 +225,37 @@ jobs:
                   awk 'NF == 2 && length($1) == 64 {print $1}' image-sources.txt | sort -u; } | sha256sum | cut -c1-12)
           tag="sources-$set"
           echo "sources_tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+          # This address answers for a published release alone, with its number.
+          # `gh release view` also finds the draft that a run leaves when it is
+          # stopped while it uploads.
+          released() { published=$(gh api "repos/$REPO/releases/tags/$tag" --jq .id 2>/dev/null); }
+          if released; then
             echo "$tag is released already"
             exit 0
           fi
           bash "$GITHUB_WORKSPACE/tools/box-image/sources.sh" ../work-image/packages ../sources-out fetch
           df -h /
-          gh release create "$tag" --repo "$REPO" --target "$SHA" --prerelease \
+          # Drafts of stopped runs. The ids are read before this run makes a draft
+          # of its own, which an answer a moment old could still show as one.
+          drafts=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft and .tag_name == \"$tag\") | .id") || drafts=
+          if ! gh release create "$tag" --repo "$REPO" --target "$SHA" --prerelease \
             --title "Source of the packages in the image" \
             --notes "The source of FFmpeg, SteamKit2 and every Debian and Raspberry Pi package in the development builds whose notes name this release. image-sources.txt lists the packages with their versions." \
             ffmpeg-*-source.tar.gz steamkit2-*-source.tar.gz ../sources-out/*
+          then
+            # Two builds with the same new set can both get this far.
+            released || exit 1
+            echo "Another build has released $tag."
+          fi
+          # They go now that the release is out. A run that still uploads to one
+          # fails, finds the release and goes on. When another build was first, its
+          # release can be among them, since a draft that goes out keeps its number.
+          for stale in $drafts; do
+            [ "$stale" != "$published" ] || continue
+            echo "Removing draft $stale of $tag"
+            gh api -X DELETE "repos/$REPO/releases/$stale" || true
+          done
 
       - name: Put the image in the archive
         if: github.event_name == 'push'
@@ -257,12 +278,12 @@ jobs:
           compression-level: 0
 
   # LATEST is one release that every run rewrites, so two runs must never be
-  # inside it at once, and only the newest commit should win. That is what a
-  # concurrency group does: one runs, one waits, and a third arriving replaces
-  # the one that was waiting. Replacing a waiting LATEST is harmless, since a
-  # newer build is about to publish. The same replacement on the archive
-  # would drop that commit's build for good, which is why the group sits on
-  # this job alone.
+  # inside it at once. In this group one runs and the others wait in the order
+  # they came, which need not be the order of their commits. Without `queue` a
+  # third arriving would throw out the one that waits, and that could be the
+  # newer commit. The step below lets only a newer commit publish. The archive
+  # takes every build at any time, which is why the group sits on this job
+  # alone.
   latest:
     name: Release latest-${{ github.ref_name }}
     needs: [program, image]
@@ -272,6 +293,7 @@ jobs:
       contents: write
     concurrency:
       group: latest-${{ github.ref }}
+      queue: max
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}

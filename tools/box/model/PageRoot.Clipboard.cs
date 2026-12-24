@@ -21,12 +21,12 @@ public sealed partial class PageRoot
         {
             _pads = new PadForge.MainWindowPads(_core);
             // MainWindow takes each pad's copy and paste events once, as its
-            // window is made (MainWindow.xaml.cs 2377-2387).
+            // window is made (MainWindow.xaml.cs 2383-2393).
             _pads.Subscribe();
         }
         // A paste of text the page read from its own computer's clipboard,
         // which the box cannot read: PadForge's paste of given text
-        // (PadViewModel.cs 8867 and 6399), the path its program's Paste
+        // (PadViewModel.cs 8867 and 6399 at bb59658c8), the path its program's Paste
         // takes. Copied settings run past the 64 KB a page's message may
         // hold, so the page posts the text to /transfer/ with the
         // X-PadForge-Paste header first (PageServer.cs) and the call names the

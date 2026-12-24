@@ -11,7 +11,7 @@
 // added through PadForge's Pair dialog, as the page adds one
 // (model/PairDevice.Serial.cs). It picks the family and CONTROLLER, a name of
 // the dialog's list, presses Add on the first port, and hands the list to
-// SDL as MainWindow does (MainWindow.xaml.cs 817-821). Then it reads the
+// SDL as MainWindow does (MainWindow.xaml.cs 823-827). Then it reads the
 // controller for SECONDS as PadForge reads a device (SdlDeviceWrapper) and
 // prints each state, presses Remove, and says whether SDL let it go.
 using PadForge.Common.Input;

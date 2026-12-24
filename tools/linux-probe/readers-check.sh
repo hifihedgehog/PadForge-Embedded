@@ -5,8 +5,8 @@
 #   readers-check.sh FOLDER HARNESS KIND SEEDS [ARGUMENTS]
 #
 # FOLDER holds src and lib as box-install/payload.sh lays them out. HARNESS is
-# ble-peer, usb-readers or port-readers, and ARGUMENTS are the ones its first
-# comment gives after the seed. KIND is asan for memory and undefined behavior,
+# ble-peer, ble-search, usb-readers or port-readers, and ARGUMENTS are the ones
+# its first comment gives after the seed. KIND is asan for memory and undefined behavior,
 # tsan for threads, or cov for gcov's counts. The build and what each run
 # printed stay in a new folder HARNESS-KIND here, and the last lines count how
 # the runs ended.
@@ -29,6 +29,10 @@ ble-peer)
     files=("$src/sdlble/gatt.c")
     flags+=(-I"$src/sdlble" -I"$src/sdlble/winrt" -I"$src/sdlble/include")
     calls=(socket bind setsockopt connect poll SDL_WaitConditionTimeout) ;;
+ble-search)
+    files=("$src/sdlble/bus.c")
+    flags+=(-I"$src/sdlble" -I"$src/sdlble/winrt" -I"$src/sdlble/include")
+    calls=(poll) ;;
 usb-readers)
     files=("$src"/sdlbox/*.c)
     flags+=(-I"$src/sdlbox")

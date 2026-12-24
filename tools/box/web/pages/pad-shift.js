@@ -459,7 +459,7 @@
     // (controls/controls.js, listKeys). The search reads the layer's name,
     // the row's ToString (ShiftActivatorDialog.xaml.cs 1065). The rows' boxes
     // take no Tab.
-    function cycleList(v, Kit) {
+    function cycleList(v) {
         var d = v.obj, src = v.src;
         var frame = h("div", "pr-cf-list sh-cycle-list");
         var scroll = el("div", "sh-cycle-scroll", null, frame);
@@ -564,7 +564,7 @@
         var block = h("div", "sh-cycle");
         block.appendChild(dockHead(SW.Pad_Shift_CycleLayers,
             Kit.settingReset(v.src, v.obj, "ResetSetting_Click", SW.Pad_Shift_CycleLayers, { tag: "CycleLayers" })));
-        block.appendChild(cycleList(v, Kit));
+        block.appendChild(cycleList(v));
         block.appendChild(checkRow(v, Kit, "CycleWrapBoxIsChecked", SW.Pad_Shift_CycleWrap, SW.Pad_Shift_CycleWrap_Tooltip, "CycleWrap"));
         block.appendChild(checkRow(v, Kit, "CycleIncludeBaseBoxIsChecked", SW.Pad_Shift_CycleIncludeBase,
             SW.Pad_Shift_CycleIncludeBase_Tooltip, "CycleIncludeBase"));

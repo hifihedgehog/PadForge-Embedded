@@ -341,5 +341,10 @@
   "Review_SaveAndPost_Line": "Bika kandi wohereze imanura zip, ikandukura incamake kandi igafungura urupapuro rwa PadForge raporo zoherezwamo. Omeka incamake aho kandi ushyireho dosiye.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ikanda buri rufunguzo kuri mwandikisho ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni mwandikisho isanzwe. Imbonerahamwe y'amahuza ihisha imfunguzo ubwo bwoko budashobora kohereza.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge yimura akamenyetso ikoresheje imbeba ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni imbeba isanzwe. Imbonerahamwe y'amahuza ihisha buto n'inziga ubwo bwoko budafite.",
-  "About_Tagline": "Fork nshya ya x360ce, yubatswe bundi bushya na SDL3 na .NET 10"
+  "About_Tagline": "Fork nshya ya x360ce, yubatswe bundi bushya na SDL3 na .NET 10",
+  "Update_NoBuildForThisPc": "Verisiyo nshya nta build iragira ya processor y'iki gikoresho.",
+  "Extras_PageLine_HeadTracking": "Reba hirya no hino ukoresheje head tracker mu gihe ibikumwe byombi bigumye kuri buto.",
+  "Extras_Tile_HeadTracking": "Reba hirya no hino ukoresheje agakoresho gakurikirana umutwe.",
+  "Dashboard_GameTelemetryDescription": "Ishyira telemetry imikino yo gutwara imodoka yohereza, ku murongo wa Telemetry y'imikino ku rupapuro Ibikoresho. Huza umuvuduko wayo, pedals zayo na vitesi nk'ikindi kinjizwa cyose, uzitangize macro, cyangwa uzigerageze muri Custom Expression. Igihe yumviriza, amatara ya RPM yo guhindura vitesi ku ruziga na yo asoma umukino aha.",
+  "Mapping_AxisRelative_Tooltip": "Ku trackball cyangwa spinner itanga intera yazungurutse. Bifunguye, umurongo ugumana umwanya nk'uko Urugendo rw'imbeba rubikora kandi ugakurikiza igenamiterere ry'urugendo."
 }

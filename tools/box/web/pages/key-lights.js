@@ -23,8 +23,8 @@
     var S = global.BoxShell, K = global.BoxPadKit;
     var h = S.h, el = K.el;
 
-    // WM_KEYDOWN's key codes the picture tests (KeyLightsView.cs 68).
-    var VK_TAB = 0x09, VK_SNAPSHOT = 0x2C;
+    // WM_KEYDOWN's key code the picture tests (KeyLightsView.cs 68).
+    var VK_TAB = 0x09;
     // SystemParameters.MinimumHorizontalDragDistance and
     // MinimumVerticalDragDistance, SM_CXDRAG and SM_CYDRAG, 4 on Windows by
     // default, which a drag must pass before it starts (KeyLightsView.cs

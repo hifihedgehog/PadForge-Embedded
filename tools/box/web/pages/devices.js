@@ -208,13 +208,13 @@
         Ps2: "M3 12 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M10.75 3.2 v1.6 h2.5 v-1.6 M10.75 7.5 h2.5 v5.5 h-2.5 z M7.75 8.5 h0.01 M16.25 8.5 h0.01 M6.75 12.5 h0.01 M17.25 12.5 h0.01 M9.5 16.5 h0.01 M14.5 16.5 h0.01"
     };
 
-    // The rumble section's line (SectionRumbleGeometry, Resources/Shell.xaml
-    // 44), on the 24 grid.
     // The community database's page on making a row
     // (ControllerDatabaseController.Devices.cs 118), which Community
     // Database Page opens (DevicesPage.xaml.cs 979-986).
     var SDL_COMMUNITY_PAGE = "https://github.com/mdqinc/SDL_GameControllerDB#create-new-mappings";
 
+    // The rumble section's line (SectionRumbleGeometry, Resources/Shell.xaml
+    // 44), on the 24 grid.
     var RUMBLE_LINE = "M10 5 h4 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 h-4 a2 2 0 0 1 -2 -2 v-10 a2 2 0 0 1 2 -2 z M4.5 9 v6 M2 10.5 v3 M19.5 9 v6 M22 10.5 v3";
 
     // A slot badge's type (VirtualControllerType), sent by its name, and
@@ -435,8 +435,8 @@
         // UpdateSourceTrigger=PropertyChanged, 662). While the box has the
         // focus it keeps what was typed, and a moment after the last
         // letter, or when it lets the focus go, it shows the box's words
-        // again, as a binding reads its source back (pages/pad-mappings.js
-        // 1379-1408, 1511-1519).
+        // again, as a binding reads its source back (pages/pad-mappings.js,
+        // readSearchLater).
         function typed() {
             if (m.vm) model().set(m.vm, "SearchText", input.value);
             showHint(m);
@@ -1445,7 +1445,8 @@
     // DragDevices (1244-1271): the card goes on the window at the pointer,
     // moves with each drag event as GiveFeedback moves it (1260), and goes
     // when the drag ends (1266-1270). The source row hears the drag, since
-    // the row can leave the list while it runs.
+    // the row can leave the list while it runs, and the first move of the
+    // mouse ends a drag whose row was never told (shell/shell.js, dragGone).
     function startCard(m, rowEl, device, count, x, y) {
         var card = dragCard(device, count);
         document.body.appendChild(card);
@@ -1458,6 +1459,7 @@
         d.end = function () { endCard(m); };
         rowEl.addEventListener("drag", d.follow);
         rowEl.addEventListener("dragend", d.end);
+        d.stopWait = S.dragGone(d.end);
         moveCard(card, x, y);
     }
 
@@ -1472,6 +1474,7 @@
         m.drag = null;
         d.source.removeEventListener("drag", d.follow);
         d.source.removeEventListener("dragend", d.end);
+        d.stopWait();
         if (d.card.parentNode) d.card.parentNode.removeChild(d.card);
     }
 
@@ -1782,7 +1785,7 @@
         c.newItem.setAttribute("role", "listitem");
         c.newItem.setAttribute("aria-label", W.Devices_UsedBy_New);
         c.newItem.hidden = true;
-        var b = c.newChip = S.h("button", "dv-newchip");
+        var b = S.h("button", "dv-newchip");
         b.type = "button";
         var NS = "http://www.w3.org/2000/svg";
         var edge = document.createElementNS(NS, "svg");
@@ -2039,7 +2042,7 @@
     }
 
     function fitCard(m) {
-        var c = m.ident, px = window.devicePixelRatio || 1;
+        var c = m.ident;
         fitLines(c.heading, 29);
         fitLines(c.type, 18.85);
         c.notices.forEach(function (n) { if (!n.el.hidden) fitLines(n.el, 18.85); });
@@ -2070,6 +2073,8 @@
     // whose picture is made takes the stage from the one before with no
     // fade, and one whose picture is still to be made leaves the stage
     // empty until it is.
+    // A picture that failed is not asked for again until the box sends a new
+    // graph (attach): one lost with the connection shows after the next.
     var noModel = {}, noArt = {};
     var made = new Set();
 
@@ -3599,7 +3604,7 @@
                 if (!files.length || src.closed || c.row !== row) return;
                 c.pakPosting = true;
                 restore.disabled = true;
-                B.postFiles(files).then(function (tokens) {
+                B.postFiles(files, W.Devices_PakRestore).then(function (tokens) {
                     c.pakPosting = false;
                     restore.disabled = !(c.row && c.row.BlissBoxIdle === true);
                     if (tokens.length && !src.closed && c.row === row && src.has(vm, "PakRestore_Click"))
@@ -4215,6 +4220,8 @@
 
     function attach(m, root) {
         stopSubs(m);
+        noModel = {};
+        noArt = {};
         m.rows.forEach(function (v) { if (v.el.parentNode) v.el.parentNode.removeChild(v.el); });
         m.rows = new Map();
         m.groups.forEach(function (g) { if (g.el.parentNode) g.el.parentNode.removeChild(g.el); });

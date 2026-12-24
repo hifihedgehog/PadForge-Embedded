@@ -64,11 +64,6 @@ namespace PadForge.Search
             return true;
         }
 
-        /// <summary>IsSectionShown: a section with a tab to show
-        /// (PadPage.FirstAvailableTab).</summary>
-        private static bool SectionShows(PadViewModel pad, int section)
-            => PadViewModel.TabsOfSection(section).Any(tab => TabShows(pad, tab));
-
         /// <summary>SectionName: the words of the section's button.</summary>
         private string SectionName(int section)
             => _index.FirstOrDefault(e => e.Kind == SearchKind.Section && e.Section == section) is { } button

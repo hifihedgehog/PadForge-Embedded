@@ -43,10 +43,11 @@ namespace BoxModel
     ///
     /// <para>The port reports the computer's link to the device going down
     /// (<see cref="LinkDown"/>), where a real pad stops its motors: on the
-    /// bridge's reset, disconnect and suspend lines (LinkDownWord), and when
-    /// the bridge ends while the port is plugged in. An
-    /// unplug is PadForge's own teardown, which sets the slot's motors to
-    /// zero itself (InputManager.Step5.VirtualDevices.cs 1611-1612), so it
+    /// bridge's reset, disconnect and suspend lines (LinkDownWord), when a
+    /// change of the port ends the bridge to start it anew, and when the
+    /// bridge ends by itself while the port is plugged in. An unplug is
+    /// PadForge's own teardown, which sets the slot's motors to zero itself
+    /// (InputManager.Step5.VirtualDevices.cs 1611-1612), so the port it frees
     /// reports nothing.</para></summary>
     public sealed class BoxGadget : IBoxGadget, IBoxPortLink
     {
@@ -753,7 +754,9 @@ namespace BoxModel
         /// <summary>The port and the bridge's word: "reset", "disconnect" or
         /// "suspend" for the computer's own, "exit" for the bridge's end while
         /// the port is plugged in. Raised on the thread that reads the
-        /// bridge's output.</summary>
+        /// bridge's output, on the one that hears of the bridge's end, or on
+        /// the one that changes the port, which holds the port's lock then.
+        /// A handler must not wait.</summary>
         event Action<int, string> LinkDown;
     }
 }

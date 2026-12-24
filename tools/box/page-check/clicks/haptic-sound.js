@@ -8,7 +8,7 @@
 // reports (FlydigiApexSession.cs 704-730 and 784-970), which the stand-in
 // prints as it gets them. The run makes an Xbox controller holding the
 // stand-in, as Add a Controller's tiles make one (MainWindow.xaml.cs
-// 6264-6281), and then:
+// 6264-6281 at bb59658c8), and then:
 // - Opens Lights & Sound, where the Audio group shows for a pad with
 //   haptic tones (PadPage.xaml.cs 1190-1195 and 1355), and presses the
 //   Sound Output card's Test, which sends SoundTestCommand. PadForge plays
@@ -30,10 +30,10 @@
 //   sounds on the slot's sinks (SoundMacroService.cs 370-437).
 // The notes give each time, for the stand-in's reports to be read against.
 // The macro and the controller are deleted at the end, whatever happened
-// before, and the mirror is turned off. The file the step posts stays
-// beside the box's program for the operator to delete. Run it with the
-// settings copied first and put back after, with the stand-in running. The
-// box's own controllers stay as they are. The notes name no device.
+// before, and the mirror is turned off. The file the step posts goes with
+// the box's next start (model/PageRoot.Packages.cs, SweepKept). Run it with
+// the settings copied first and put back after, with the stand-in running.
+// The box's own controllers stay as they are. The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -198,7 +198,7 @@
         macroId = macro.$id;
         var play = list(macro.Actions)[0];
         // The command takes the pad to the macro editor (PadViewModel.cs
-        // 7365-7380), and the page follows the box's tab.
+        // 7377-7392), and the page follows the box's tab.
         M.set(macro, "SelectedAction", play);
         await B.waitFor(function () { return shown(pf(15576)); }, 10000, "the Play Sound step's Browse" + String.fromCharCode(0x2026));
         var hz = args.hz || 100;

@@ -244,6 +244,7 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     public void Tap(object what, ScreenFacts f, long now)
     {
         if (what is ScreenKeySpot key) _keys?.Tap(key);
+        else if (what is ScreenHint hint) _keys?.Tap(hint);
     }
 
     public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now)

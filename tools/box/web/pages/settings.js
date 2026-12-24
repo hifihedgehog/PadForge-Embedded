@@ -618,7 +618,8 @@
     // says what New Code does, which PadForge says in a tooltip of its own
     // (Dashboard_WebAccessCodeHint). The box answers with the address, which
     // names it as this page reached it, and with that line (SendAccessCode,
-    // model/PageServer.cs). The card goes when no address comes.
+    // model/PageServer.cs). The card goes when the box answers with no
+    // address.
     //
     // New Code asks nothing before it runs, as PadForge's does not. Its answer
     // gives this browser the new cookie, and the page reads the new address.
@@ -652,15 +653,19 @@
         c.appendChild(item);
         function read(isNew) {
             fetch("/api/access-code", { credentials: "same-origin", cache: "no-store" }).then(function (a) {
-                if (!a.ok) throw new Error(String(a.status));
-                return a.json();
+                return a.ok ? a.json() : {};
             }).then(function (a) {
-                if (!str(a.address)) throw new Error("no address");
+                if (!str(a.address)) { c.remove(); return; }
                 address.textContent = a.address;
                 note.textContent = str(a.hint);
                 copy.disabled = renew.disabled = false;
                 if (isNew) S.say(a.address);
-            }).then(null, function () { c.remove(); });
+            }, function () { later(function () { read(isNew); }); });
+        }
+        // An answer that was lost on the way is asked for again while the
+        // card is on the page.
+        function later(what) {
+            setTimeout(function () { if (c.isConnected) what(); }, 2000);
         }
         function ask() {
             fetch("/api/access-code", {
@@ -671,7 +676,7 @@
                     note.textContent = S.format(W.Status_ErrorSavingSettings_Format, why);
                     renew.disabled = false;
                 });
-            }, function () { setTimeout(ask, 2000); });
+            }, function () { later(ask); });
         }
         renew.addEventListener("click", function () { renew.disabled = true; ask(); });
         read(false);
@@ -739,18 +744,11 @@
                 var file = input.files && input.files[0];
                 if (!file) return;
                 uploading = true;
-                fetch("/transfer/", {
-                    method: "POST",
-                    credentials: "same-origin",
-                    cache: "no-store",
-                    headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                    body: file
-                }).then(function (r) {
-                    return r.status === 200 ? r.json() : null;
-                }).then(function (answer) {
-                    if (answer && typeof answer.token === "string" && m.src.has(m.vm, "AddTheme_Click"))
-                        m.src.invoke(m.vm, "AddTheme_Click", { token: answer.token });
-                }, function () { }).then(function () { uploading = false; });
+                S.postFiles([file], { title: W.Settings_ThemeAdd, buttons: [b] }).then(function (tokens) {
+                    uploading = false;
+                    if (tokens.length && m.src.has(m.vm, "AddTheme_Click"))
+                        m.src.invoke(m.vm, "AddTheme_Click", { token: tokens[0] });
+                });
             });
             input.click();
         });
@@ -787,7 +785,7 @@
         note.hidden = true;
         wrap.appendChild(list);
         wrap.appendChild(note);
-        var v = { m: m, list: list, note: note, els: {}, order: [], picked: -1, active: null, dragging: false };
+        var v = { m: m, list: list, note: note, els: {}, order: [], picked: -1, active: null, dragging: false, finger: false };
 
         function gallery() {
             var g = m.vm && m.vm.ThemeGallery;
@@ -818,6 +816,8 @@
         }
 
         m.src.listen(list, "pointerdown", function (e) {
+            v.finger = e.pointerType === "touch";
+            if (v.finger) return;
             var el = tileOf(e.target);
             if (!el || (e.button !== 0 && e.button !== 2)) return;
             v.active = el.boxKey;
@@ -825,6 +825,14 @@
             el.focus();
             pick(el);
             if (e.button === 0) v.dragging = true;
+        });
+        // A finger that comes down on a tile may be about to scroll the
+        // page, so its tile is picked on the mousedown the browser sends
+        // for a tap and for no scroll.
+        m.src.listen(list, "mousedown", function (e) {
+            var el = v.finger ? tileOf(e.target) : null;
+            v.finger = false;
+            if (el) moveTo(el, false);
         });
         // The click of a theme file's Edit or Remove, after its press picked
         // the tile: EditTile_Click or RemoveTile_Click with the tile's Id
@@ -1845,7 +1853,6 @@
         statusShown();
         r.add(sw, status, reset(m, "BlissBoxEnabled", W.Settings_BlissBox));
         item.appendChild(r);
-        item.stSwitch = sw;
         return item;
     }
 
@@ -1874,7 +1881,6 @@
         statusShown();
         r.add(sw, status, reset(m, "AnalogKeyboardsEnabled", W.Settings_AnalogKeyboards));
         item.appendChild(r);
-        item.stSwitch = sw;
         return item;
     }
 
@@ -1913,7 +1919,6 @@
         statusShown();
         r.add(sw, status, reset(m, "KeyboardScreensEnabled", W.Settings_KeyboardScreens));
         item.appendChild(r);
-        item.stSwitch = sw;
         return item;
     }
 
@@ -1976,10 +1981,10 @@
             files.pickFile("", false, function (picked) {
                 if (!picked.length || m.src.closed) return;
                 posting = true;
-                files.postFiles(picked).then(function (tokens) {
+                files.postFiles(picked, W.Falcon_PickLibrary).then(function (tokens) {
                     posting = false;
-                    if (!m.src.closed && m.src.has(vm, "PickFalconLibrary_Click"))
-                        m.src.invoke(vm, "PickFalconLibrary_Click", { token: tokens.length ? tokens[0] : null });
+                    if (tokens.length && !m.src.closed && m.src.has(vm, "PickFalconLibrary_Click"))
+                        m.src.invoke(vm, "PickFalconLibrary_Click", { token: tokens[0] });
                 });
             });
         });
@@ -1990,7 +1995,6 @@
         function buttonsShown() { line.hidden = vm.NovintFalconEnabled !== true; }
         m.src.watch(vm, "NovintFalconEnabled", buttonsShown);
         buttonsShown();
-        item.stSwitch = sw;
         return item;
     }
 
@@ -2618,7 +2622,7 @@
         }
         m.query = str(vm.SettingsSearchText);
         m.group = str(vm.SelectedSettingsGroup) || "General";
-        if (document.activeElement !== m.search.input) m.search.input.value = m.query;
+        if (m.search.input.value !== m.query) m.search.input.value = m.query;
         m.search.sync();
         generalGroup(m).forEach(function (c) { m.groups.General.panel.appendChild(c); });
         inputGroup(m).forEach(function (c) { m.groups.Input.panel.appendChild(c); });
@@ -2631,7 +2635,7 @@
             v = str(v);
             if (ours(m.sentWords, v) || v === m.query) return;
             m.query = v;
-            if (document.activeElement !== m.search.input) m.search.input.value = v;
+            if (m.search.input.value !== v) m.search.input.value = v;
             m.search.sync();
             applyView(m, true);
         });

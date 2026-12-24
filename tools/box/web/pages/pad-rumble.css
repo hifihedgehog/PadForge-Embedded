@@ -13,7 +13,7 @@
 
 /* The section's own text at 12 sits on the face's own line, as the kit
    sets its own 12 and 18 (pages/pad-kit.css, .pad-kit). */
-.rumble-section :is(.stat-label, .route-device-line, .cf-words) { line-height: normal; }
+.rumble-section :is(.stat-label, .route-device-line) { line-height: normal; }
 
 /* The section's rows (6609-6625): DzLabel 170 wide, 12 before the control,
    wrapped, in the primary text, and DzSubLabel 154 wide and 16 in, in

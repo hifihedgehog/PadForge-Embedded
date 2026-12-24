@@ -33,7 +33,7 @@ public sealed partial class PageRoot
         Add(gw, typeof(ExtendedConfigBar), "KeyDown", (o, a, _) =>
             ((ExtendedConfigBar)o).BoxKeyDown(StringOf(a, "box"), StringOf(a, "key")));
         // Reset All (4430-4434): ExtendedResetDefaults_Click (PadPage.xaml.cs
-        // 5607-5651). No arg.
+        // 5607-5651 at bb59658c8). No arg.
         Add(gw, typeof(ExtendedConfigBar), "ExtendedResetDefaults_Click", (o, _, _) =>
             ((ExtendedConfigBar)o).ResetDefaults());
         // A row's reset (4455-4517): ResetExtendedSetting_Click
@@ -41,12 +41,12 @@ public sealed partial class PageRoot
         Add(gw, typeof(ExtendedConfigBar), "ResetExtendedSetting_Click", (o, a, _) =>
             ((ExtendedConfigBar)o).ResetSetting(StringOf(a, "tag")));
         // Clone Device 1:1 (4442-4445): ExtendedCloneBtn_Click
-        // (PadPage.xaml.cs 5844-5907), which shows a notice or asks the
+        // (PadPage.xaml.cs 5844-5907 at bb59658c8), which shows a notice or asks the
         // confirm as the pad's ConfirmDialog. No arg.
         Add(gw, typeof(ExtendedConfigBar), "ExtendedCloneBtn_Click", (o, _, _) =>
             ((ExtendedConfigBar)o).Clone());
         // Controller Presets... (4438-4441): ExtendedImportBtn_Click
-        // (PadPage.xaml.cs 5809-5834), which opens the dialog as the
+        // (PadPage.xaml.cs 5809-5834 at bb59658c8), which opens the dialog as the
         // settings' ManageProfilesDialog. No arg.
         Add(gw, typeof(ExtendedConfigBar), "ExtendedImportBtn_Click", (o, _, _) =>
             ((ExtendedConfigBar)o).Import());

@@ -82,6 +82,7 @@ internal static class ScreenWords
         "Box_SetUp_PasswordLength", "Box_SetUp_Unsupported", "Box_SetUp_Busy",
         "Osk_Hint_Type", "Osk_Hint_Backspace", "Osk_Hint_Space", "Osk_Hint_Cursor", "Osk_Hint_Shift", "Osk_Hint_Symbols",
         "Osk_Key_Caps", "Osk_Key_Shift", "Osk_Key_AltGr", "Osk_Key_Symbols", "Osk_Key_Letters", "Osk_Key_Space", "Osk_Key_Del", "Osk_Input_Dpad",
+        "Btn_Menu", "Key_Enter", "Key_Escape", "Pad_Lighting_KeyColors_SelectArrows",
     ];
 
     /// <summary>Every text of the display.</summary>

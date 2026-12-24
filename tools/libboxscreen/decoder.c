@@ -280,8 +280,9 @@ int32_t boxdec_next(BoxDecoder *d, BoxPicture *p)
     }
     if (e != -EAGAIN && e != -EPIPE) return e;
 
-    // No picture waits. A change of the size is told by an event, behind the
-    // last picture of the old size.
+    // No picture can be taken now. The event of a new size tells whether that is
+    // why. The driver answers EPIPE then even when pictures of the old size are
+    // still there, and those are dropped.
     int changed = 0;
     struct v4l2_event ev;
     while (memset(&ev, 0, sizeof ev), call(d->fd, VIDIOC_DQEVENT, &ev) >= 0)

@@ -8,7 +8,9 @@
 #
 # The name changes only while /etc/hostname still holds the image's name. A
 # name the user gave in Raspberry Pi Imager reaches /etc/hostname through
-# rpi-preseed before this runs, and stays.
+# rpi-preseed before this runs, and stays. That may be the image's own name,
+# so the script also asks rpi-preseed's list of what it applied, which stays
+# on the card (report_key in src/lib/log.sh at 01a35de).
 #
 # The serial is read as rpi-image-gen's microboot reads it for its own
 # names (layer/rpi/microboot/base.d/init/busybox/overlay/etc/init.d/rcS
@@ -24,6 +26,9 @@ now=$(cat /etc/hostname 2>/dev/null || true)
 if [ -z "$image" ] || [ "$now" != "$image" ]; then
   exit 0
 fi
+if grep -qs "^system\.hostname$(printf '\037')applied" /var/lib/rpi-preseed/report.keys.tab; then
+  exit 0
+fi
 
 serial=$(cat /proc/device-tree/serial-number 2>/dev/null | tr -d '\0' | tr -dc '0-9A-Za-z' | tr 'A-Z' 'a-z')
 if [ ${#serial} -lt 4 ]; then
@@ -31,12 +36,14 @@ if [ ${#serial} -lt 4 ]; then
 fi
 name="$image-${serial#"${serial%????}"}"
 
+# /etc/hostname comes last. While it still holds the image's name, a start
+# after a power cut does all of this again.
+if [ -f /etc/hosts ]; then
+  sed -i "s/^\(127\.0\.1\.1\).*/\1\t$name/" /etc/hosts
+fi
 tmp=$(mktemp /etc/.hostname.XXXXXX)
 printf '%s\n' "$name" > "$tmp"
 chmod 644 "$tmp"
 mv "$tmp" /etc/hostname
-if [ -f /etc/hosts ]; then
-  sed -i "s/^\(127\.0\.1\.1\).*/\1\t$name/" /etc/hosts
-fi
 hostname -F /etc/hostname
 echo "padforge-embedded-hostname: the card's name is now $name"

@@ -1,8 +1,7 @@
 // Clicks the two Record buttons of the Shift Layer window
 // (Views/ShiftActivatorDialog.xaml 136-138 and 167-169, pages/pad-shift.js,
 // recordButton) on a box with an Xbox pad that presses A over and over:
-// tools/linux-probe/uinput-series.c run with pulse, or labpad.py on a lab
-// copy. The run makes slot 1 holding that pad, opens Add Layer's window and
+// tools/linux-probe/uinput-series.c run with pulse. The run makes slot 1 holding that pad, opens Add Layer's window and
 // reads each change back on a fresh connection. What it checks:
 // - Record stands between the input's picker and Clear, reads Record with a
 //   round mark, and is named Record for a screen reader (App.xaml

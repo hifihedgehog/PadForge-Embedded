@@ -120,7 +120,9 @@
                 B.step("remove");
                 await realClick(q(".bp-remove", peerRow(".bp-paired")), W.remove);
                 await B.waitFor(function () { return !peerRow(".bp-paired"); }, 15000, "the pairing to go");
-                out.notes.push("removed, paired " + list(bt().Paired).length);
+                var after = q(".bp-status", d).textContent;
+                if (after !== words().Searching && after !== words().NothingYet) throw new Error("once the pairing is gone the live line still reads its verdict");
+                out.notes.push("removed, paired " + list(bt().Paired).length + ", the live line back to the search's words");
             }
             if (args.keep) {
                 // The neighbors' names veiled before the end shot.

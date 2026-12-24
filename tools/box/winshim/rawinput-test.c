@@ -125,7 +125,7 @@ _Static_assert(sizeof(RAWINPUTDEVICELIST) == 16, "RAWINPUTDEVICELIST");
 _Static_assert(sizeof(RID_DEVICE_INFO) == 32, "RID_DEVICE_INFO");
 _Static_assert(sizeof(HIDD_ATTRIBUTES) == 12, "HIDD_ATTRIBUTES");
 
-/* PadForge's hook structures, InputHookManager.cs 160-179. */
+/* PadForge's hook structures, InputHookManager.cs 192-211. */
 typedef struct
 {
     uint32_t vkCode, scanCode, flags, time;
@@ -144,8 +144,6 @@ uint16_t RegisterClassExW(const WNDCLASSEXW *);
 int UnregisterClassW(const char16_t *, HANDLE);
 HANDLE CreateWindowExW(uint32_t, const char16_t *, const char16_t *, uint32_t, int, int, int, int, HANDLE, HANDLE,
                        HANDLE, void *);
-HANDLE CreateWindowEx(uint32_t, const char16_t *, const char16_t *, uint32_t, int, int, int, int, HANDLE, HANDLE,
-                      HANDLE, void *);
 int DestroyWindow(HANDLE);
 intptr_t DefWindowProcW(HANDLE, uint32_t, intptr_t, intptr_t);
 int GetMessageW(MSG *, HANDLE, uint32_t, uint32_t);
@@ -881,7 +879,7 @@ static void note_call(int code, intptr_t wparam, uint32_t a, uint32_t b, uint32_
 }
 
 /* PadForge's callbacks hold an event back by answering 1 and pass the rest
-   through CallNextHookEx (InputHookManager.cs 691-705 and 780-794). These
+   through CallNextHookEx (InputHookManager.cs 691-705 and 780-794 at bb59658c8). These
    hold back S and the right button. */
 static intptr_t live_keyboard_proc(int code, intptr_t wparam, intptr_t lparam)
 {
@@ -906,7 +904,7 @@ static intptr_t live_mouse_proc(int code, intptr_t wparam, intptr_t lparam)
     return CallNextHookEx(live_mouse, code, wparam, lparam);
 }
 
-/* The thread, as HookThreadProc runs it (InputHookManager.cs 648-685): both
+/* The thread, as HookThreadProc runs it (InputHookManager.cs 648-685 at bb59658c8): both
    hooks set, a pump until WM_QUIT, then both removed. */
 struct live_hooks {
     pthread_t thread;
@@ -1224,10 +1222,11 @@ static void the_list(int keyboard, int mouse)
     destroy_device(fd);
     expect_list("a key of it is down as it goes", "K1:ad:120 K0:ad:120 D ");
     fd = make_device("shimtest second hook mouse", REL | MEDIAKEYS);
+    expect_list("a mouse with such keys", "D ");
     key(fd, KEY_MUTE, 1);
     key(fd, KEY_MUTE, 0);
     destroy_device(fd);
-    expect_list("a mouse with such keys", "D K1:ad:120 K0:ad:120 D ");
+    expect_list("and what it sent before it went", "K1:ad:120 K0:ad:120 D ");
     fd = make_device("shimtest pad", GAMEPAD | MEDIAKEYS);
     key(fd, KEY_MUTE, 1);
     key(fd, KEY_MUTE, 0);
@@ -1282,7 +1281,7 @@ int main(void)
     /* Three hooks Wine refuses (hook.c 78-116): no procedure, a low-level
        hook for one thread, and a kind the box does not keep. Each refusal
        makes the thread's queue, so Stop's WM_QUIT (InputHookManager.cs
-       505-517) reaches the thread even before its first GetMessageW. None
+       505-517 at bb59658c8) reaches the thread even before its first GetMessageW. None
        starts the reader, so the keyboard below is still found by its first
        scan. */
     struct hook_thread h = {0};
@@ -1336,10 +1335,6 @@ int main(void)
     check(CreateWindowExW(0, class_name, NULL, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL) == NULL,
           "a window with no message parent is refused", 0, 1);
     EQ("a window with no message parent error", errno, 50);
-    errno = 0;
-    check(CreateWindowEx(0, class_name, NULL, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL) == NULL,
-          "the overlay's top-level window is refused", 0, 1);
-    EQ("the overlay's window error", errno, 50);
     WNDCLASSEXW again;
     memset(&again, 0, sizeof again);
     again.cbSize = sizeof again;

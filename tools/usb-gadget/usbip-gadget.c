@@ -39,7 +39,8 @@
    answer, and writes it to the host. The write returns once the host has
    taken it. A read waits at the device until the device has something to
    send, as a URB waits at a real device. One thread per OUT endpoint reads
-   what the host sends and submits it to the device.
+   what the host sends and submits it to the device. A host that sleeps
+   suspends the bus, and both wait for it to come back (bus_wait).
 
    A sound card's isochronous endpoints belong to alternate settings. The
    host's SET_INTERFACE stops the interface's endpoints, goes to the device,
@@ -51,7 +52,7 @@
    driver needs in the report descriptor it serves (pid_patch_at), unless
    PADFORGE_PID_REPORTS=0 is in its environment.
 
-   Usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]
+   Usage: usbip-gadget UDC {[gamepad:]SOCKET[,BUSID] | midi:PATH,NAME}... [--trace FILE]
    A socket argument midi:PATH,NAME is a MIDI function the bridge serves,
    and gamepad:PATH[,BUSID] an Xbox 360 pad that presents its game
    controller interface alone (strip_to_gamepad).
@@ -64,11 +65,14 @@
    device's speed from the import reply is the speed the gadget asks dwc2
    for. SIGINT or SIGTERM ends the program, and so does the end of the
    connection to the device, which disconnects the gadget from the host.
-   Once a second each IN endpoint that sent reports prints how many, the
-   spread of the gaps between them, and how long the device took to answer
-   each read.
 
-   --trace writes a line to FILE for each report the host takes: the
+   With --trace each IN endpoint that sent reports prints once a second how
+   many, the spread of the gaps between them, and how long the device took to
+   answer each read, and a sound endpoint prints what it moved. The box keeps
+   the bridge's lines on its card, so without --trace a quiet controller
+   prints none. --trace /dev/null gives these lines alone.
+
+   --trace also writes a line to FILE for each report the host takes: the
    CLOCK_BOOTTIME time in nanoseconds when the write returned, the endpoint,
    the length and the first 16 bytes. A sender that logs its send times on the
    same clock gives the other half of the time from a reading to the host's
@@ -1268,11 +1272,66 @@ static struct {
     uint8_t data[MAX_XFER];
 } ep0;
 
+/* The lines the host's reports have in the log. A game sends a rumble or a
+   wheel's force up to 1,000 times a second for hours, and the log is kept on
+   the card. So each OUT endpoint, and the control pipe for its class and
+   vendor requests, has OUT_LINES lines to spend, one on each report, and gets
+   one back each second. The next report with a line tells how many went
+   without. PadForge keeps such reports out of its own diagnostics too, since a
+   rumble pushed out the lines they are kept for
+   (HMaestroVirtualController.cs 1933-1936). */
+#define OUT_LINES 200
+struct out_lines {
+    int left;
+    unsigned untold;
+    long long since;
+};
+
+static void out_untold(struct out_lines *l, const char *what)
+{
+    if (l->untold)
+        printf("%.6f %s: %u reports without a line\n", now_s(), what, l->untold);
+    l->untold = 0;
+}
+
+/* 1 when the next report may have a line, which this counts. */
+static int out_spend(struct out_lines *l, const char *what)
+{
+    long long seconds = (now_ns() - l->since) / 1000000000LL;
+    if (seconds > 0) {
+        l->since += seconds * 1000000000LL;
+        l->left = seconds < OUT_LINES - l->left ? l->left + (int)seconds : OUT_LINES;
+    }
+    if (!l->left) {
+        l->untold++;
+        return 0;
+    }
+    l->left--;
+    out_untold(l, what);
+    return 1;
+}
+
+static struct out_lines control_lines = { .left = OUT_LINES }; /* the main thread's alone */
+
 static void outcome(const struct usb_ctrlrequest *c, const char *text)
 {
     const uint8_t *s = (const uint8_t *)c;
     printf("%.6f setup %02x %02x %02x %02x %02x %02x %02x %02x -> %s\n", now_s(), s[0], s[1], s[2], s[3], s[4], s[5],
            s[6], s[7], text);
+}
+
+/* What a control answer's failure was, with the request let go when a
+   suspended bus refused it. Raw Gadget then still holds the request as
+   unanswered and stalls every later one, also after a reset, until the
+   program stalls it (raw_gadget.c gadget_setup, raw_process_ep0_io and
+   raw_ioctl_ep0_stall). On any other failure the request is over, and a
+   stall could hit the host's next one. */
+static const char *ep0_failure(void)
+{
+    int err = errno;
+    if (err == EAGAIN)
+        ioctl(fd, USB_RAW_IOCTL_EP0_STALL, 0);
+    return strerror(err);
 }
 
 /* The status stage of a request without a data stage. */
@@ -1283,7 +1342,7 @@ static void ack(const struct usb_ctrlrequest *c, const char *what)
     ep0.io.flags = 0;
     ep0.io.length = 0;
     if (ioctl(fd, USB_RAW_IOCTL_EP0_READ, &ep0) < 0)
-        snprintf(text, sizeof text, "ack failed: %s", strerror(errno));
+        snprintf(text, sizeof text, "ack failed: %s", ep0_failure());
     else
         snprintf(text, sizeof text, "ack%s%s", *what ? ", " : "", what);
     outcome(c, text);
@@ -1313,10 +1372,11 @@ static void answer(const struct usb_ctrlrequest *c, size_t n)
     ep0.io.length = (uint32_t)n;
     int r = ioctl(fd, USB_RAW_IOCTL_EP0_WRITE, &ep0);
     if (r < 0)
-        snprintf(text, sizeof text, "%zu bytes, write failed: %s", n, strerror(errno));
+        snprintf(text, sizeof text, "%zu bytes, write failed: %s", n, ep0_failure());
     else
         snprintf(text, sizeof text, "%d bytes", r);
-    outcome(c, text);
+    if (r < 0 || (c->bRequestType & USB_TYPE_MASK) == USB_TYPE_STANDARD || out_spend(&control_lines, "control"))
+        outcome(c, text);
 }
 
 static int at_high_speed(void)
@@ -1426,13 +1486,12 @@ static const uint8_t pid_reports[] = {
     0xB4,                         /* Pop */
 };
 
-static struct {
-    struct member *m;       /* the member it belongs to */
-    int iface;              /* the HID interface patched, or -1 */
+static struct pid_patch {
+    int iface;              /* the member's HID interface patched, by its number there, or -1 */
     int ids;                /* its descriptor numbers its reports */
     int length;             /* the patched report descriptor's length */
     uint8_t desc[MAX_XFER]; /* the patched report descriptor */
-} pid = { .iface = -1 };
+} pids[MAX_MEMBERS]; /* one for each member, by its index */
 
 /* Why pid_patch_at found no place for the reports, and whether the
    descriptor it walked has a Report ID item. */
@@ -1534,16 +1593,20 @@ static int pid_patch_at(const uint8_t *d, int n)
 }
 
 /* Unless PADFORGE_PID_REPORTS=0, reads each HID interface's report
-   descriptor once, as the probe does, and keeps the patched copy of the
-   first one that takes the patch. */
+   descriptor of a member once, as the probe does, and keeps the patched copy
+   of the first one that takes the patch. Its new length goes into the
+   member's configuration, which a composite is made from. A MIDI function
+   has no HID interface. */
 static void pid_patch_prepare(struct member *m)
 {
     const char *flag = getenv("PADFORGE_PID_REPORTS");
+    struct pid_patch *p = &pids[m->index];
     int iface = -1, iface_class = -1;
-    if (flag && !strcmp(flag, "0"))
+    p->iface = -1;
+    if (m->midi || (flag && !strcmp(flag, "0")))
         return;
     for (int i = m->config_desc[0]; i + 1 < m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
-        const uint8_t *d = m->config_desc + i;
+        uint8_t *d = m->config_desc + i;
         if (d[1] == USB_DT_INTERFACE && i + 5 < m->config_len) {
             iface = d[3] == 0 ? d[2] : -1;
             iface_class = d[5];
@@ -1558,30 +1621,35 @@ static void pid_patch_prepare(struct member *m)
             && get_descriptor(m, 0x22, 0, iface, USB_RECIP_INTERFACE, b, length) == length)
             at = pid_patch_at(b, length);
         if (at < 0) {
-            printf("%.6f PID reports: interface %d is served as the device gives it: %s\n", now_s(), iface, pid_why);
+            printf("%.6f PID reports: device %d's interface %d is served as the device gives it: %s\n", now_s(),
+                   m->index, iface, pid_why);
             continue;
         }
-        memcpy(pid.desc, b, (size_t)at);
-        memcpy(pid.desc + at, pid_reports, sizeof pid_reports);
-        memcpy(pid.desc + at + sizeof pid_reports, b + at, (size_t)(length - at));
-        pid.length = length + (int)sizeof pid_reports;
-        pid.iface = iface;
-        pid.m = m;
-        pid.ids = pid_ids;
-        printf("%.6f PID reports: Block Load and Pool declared in interface %d's report descriptor at byte %d, "
-               "%d bytes to %d\n", now_s(), iface, at, length, pid.length);
+        memcpy(p->desc, b, (size_t)at);
+        memcpy(p->desc + at, pid_reports, sizeof pid_reports);
+        memcpy(p->desc + at + sizeof pid_reports, b + at, (size_t)(length - at));
+        p->length = length + (int)sizeof pid_reports;
+        p->iface = iface;
+        p->ids = pid_ids;
+        d[7] = (uint8_t)p->length;
+        d[8] = (uint8_t)(p->length >> 8);
+        printf("%.6f PID reports: Block Load and Pool declared in device %d's interface %d's report descriptor at "
+               "byte %d, %d bytes to %d\n", now_s(), m->index, iface, at, length, p->length);
         return;
     }
 }
 
 /* The patched copy in each answer that carries the report descriptor or its
    length: the configuration descriptor and its other-speed form, the
-   interface's HID descriptor, and its report descriptor. Returns the
-   answer's length, which the report descriptor changes. */
-static int pid_patch_answer(const struct usb_ctrlrequest *c, int n)
+   interface's HID descriptor, and its report descriptor. SETUP is the
+   request as member M got it, with the interface's number there, and the
+   answer is in ep0.data. Returns the answer's length, which the report
+   descriptor changes. */
+static int pid_patch_answer(const struct member *m, const uint8_t setup[8], int n)
 {
-    int kind = le16toh(c->wValue) >> 8, index = le16toh(c->wIndex), recipient = c->bRequestType & USB_RECIP_MASK;
-    if (pid.iface < 0)
+    const struct pid_patch *p = &pids[m->index];
+    int kind = setup[3], index = setup[4] | setup[5] << 8, recipient = setup[0] & USB_RECIP_MASK;
+    if (p->iface < 0)
         return n;
     if (recipient == USB_RECIP_DEVICE && (kind == USB_DT_CONFIG || kind == USB_DT_OTHER_SPEED_CONFIG)) {
         int iface = -1, iface_class = -1;
@@ -1590,19 +1658,19 @@ static int pid_patch_answer(const struct usb_ctrlrequest *c, int n)
             if (d[1] == USB_DT_INTERFACE && i + 5 < n) {
                 iface = d[3] == 0 ? d[2] : -1;
                 iface_class = d[5];
-            } else if (d[1] == 0x21 && iface == pid.iface && iface_class == 3 && d[0] >= 9 && i + 9 <= n
+            } else if (d[1] == 0x21 && iface == p->iface && iface_class == 3 && d[0] >= 9 && i + 9 <= n
                        && d[6] == 0x22) {
-                d[7] = (uint8_t)pid.length;
-                d[8] = (uint8_t)(pid.length >> 8);
+                d[7] = (uint8_t)p->length;
+                d[8] = (uint8_t)(p->length >> 8);
             }
         }
-    } else if (recipient == USB_RECIP_INTERFACE && index == pid.iface) {
+    } else if (recipient == USB_RECIP_INTERFACE && index == p->iface) {
         if (kind == 0x21 && n >= 9 && ep0.data[6] == 0x22) {
-            ep0.data[7] = (uint8_t)pid.length;
-            ep0.data[8] = (uint8_t)(pid.length >> 8);
+            ep0.data[7] = (uint8_t)p->length;
+            ep0.data[8] = (uint8_t)(p->length >> 8);
         } else if (kind == 0x22) {
-            memcpy(ep0.data, pid.desc, (size_t)pid.length);
-            return pid.length;
+            memcpy(ep0.data, p->desc, (size_t)p->length);
+            return p->length;
         }
     }
     return n;
@@ -1647,7 +1715,7 @@ static long long poll_period_ns(const uint8_t *d, int high)
 
 static struct endpoint eps[MAX_EPS]; /* the entries with used set are enabled endpoints */
 static uint8_t setting_now[256]; /* the alternate setting each interface has */
-static FILE *trace; /* --trace: one line per report the host takes */
+static FILE *trace; /* --trace: one line for each report the host takes, and more in the log (tell) */
 
 static void note(unsigned *hist, long long ns)
 {
@@ -1666,18 +1734,63 @@ static int percentile_us(const unsigned *hist, unsigned count, double fraction)
     return HIST_US;
 }
 
+/* The bus while the host sleeps. dwc2 refuses every new request then with
+   EAGAIN and keeps the ones it has, which the host takes after it wakes
+   (dwc2/gadget.c dwc2_hsotg_ep_queue). A host that wakes without a reset
+   sends no SET_CONFIGURATION, so nothing would start an endpoint's thread
+   again that ended on the refusal. The thread keeps its report, waits here,
+   and asks again. bus_asleep is set from the SUSPEND event to the RESUME,
+   RESET or DISCONNECT event. It says when to ask again and never keeps a
+   thread from asking: a bus in link power management's L1 raises SUSPEND too,
+   and there the request itself wakes it. */
+static pthread_mutex_t bus_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t bus_cond = PTHREAD_COND_INITIALIZER;
+static int bus_asleep;
+
+static void bus_state(int asleep)
+{
+    pthread_mutex_lock(&bus_lock);
+    bus_asleep = asleep;
+    pthread_cond_broadcast(&bus_cond);
+    pthread_mutex_unlock(&bus_lock);
+}
+
+/* Waits after a refusal until the endpoint may ask again or is to stop. The
+   pause at the start covers a SUSPEND event the main thread has not fetched
+   yet, and a RESUME event, which dwc2 raises just before it takes requests
+   (dwc2/gadget.c dwc2_gadget_exit_clock_gating). Raw Gadget writes a line to
+   the kernel's log for each refusal, so while the bus sleeps the endpoint asks
+   no more than every 10 s, which it does in case an event was lost. */
+static void bus_wait(struct endpoint *e)
+{
+    struct timespec until;
+    usleep(100000);
+    clock_gettime(CLOCK_MONOTONIC, &until);
+    until.tv_sec += 10;
+    pthread_mutex_lock(&bus_lock);
+    while (bus_asleep && atomic_load(&e->on))
+        if (pthread_cond_clockwait(&bus_cond, &bus_lock, CLOCK_MONOTONIC, &until) == ETIMEDOUT)
+            break;
+    pthread_mutex_unlock(&bus_lock);
+}
+
 /* One IN endpoint: read the device, write the answer to the host, repeat.
    On a periodic endpoint the read waits until READ_LEAD_NS before the host's
    next poll, the write's return being the poll that took the last report, so
    the host reads the device's newest report, as a real device's firmware
    loads its newest state for the next poll. A device with nothing new keeps
-   the read until it has, and the poll that follows takes it.
+   the read until it has, and the poll that follows takes it. A report that a
+   sleeping host's bus refuses is written again once the bus is back, since a
+   device that reports on change sends a state once, and a key would stay down
+   at the host.
 
    The period comes from the descriptor. A host that polls faster would lose
    polls to the wait unseen, so the first second of writes and one second in
-   every 30 run without it, and when reports were ready for back-to-back polls
-   in such a second, the shortest gap between them becomes the period if it
-   is shorter. */
+   every 30 run without it. When reports were ready for back-to-back polls in
+   such a second, the median of the gaps between them becomes the period, or
+   the descriptor's period when the median is no shorter. A thread that wakes
+   late sees one long gap and then a short one, so the shortest gap says
+   nothing about the host, and each such second decides anew. */
 static void *in_loop(void *arg)
 {
     struct endpoint *e = arg;
@@ -1686,7 +1799,7 @@ static void *in_loop(void *arg)
         uint8_t data[MAX_XFER];
     } w;
     unsigned written = 0, ngaps = 0, nwaits = 0, errors = 0, windows = 0, ready_gaps = 0;
-    long long window = now_ns(), last = 0, gap_max = 0, ready_min = 0, wait_max = 0;
+    long long window = now_ns(), last = 0, gap_max = 0, wait_max = 0, described = e->period_ns;
     while (atomic_load(&e->on)) {
         int calibrating = windows % 30 == 0;
         if (last && e->period_ns > READ_LEAD_NS && !calibrating) {
@@ -1725,21 +1838,27 @@ static void *in_loop(void *arg)
         w.io.ep = (uint16_t)e->handle;
         w.io.flags = 0;
         w.io.length = (uint32_t)n;
-        int r;
-        do
-            r = ioctl(fd, USB_RAW_IOCTL_EP_WRITE, &w);
-        while (r < 0 && errno == EINTR && atomic_load(&e->on));
+        int r, err = 0;
+        while ((r = ioctl(fd, USB_RAW_IOCTL_EP_WRITE, &w)) < 0) {
+            err = errno;
+            if ((err != EINTR && err != EAGAIN) || !atomic_load(&e->on))
+                break;
+            if (err == EAGAIN)
+                bus_wait(e);
+        }
         long long t = now_ns();
         if (r < 0) {
-            if (errno != EINTR)
-                printf("%.6f in 0x%02x: write failed, %s\n", t / 1e9, e->addr, strerror(errno));
+            if (err != EINTR && err != EAGAIN)
+                printf("%.6f in 0x%02x: write failed, %s\n", t / 1e9, e->addr, strerror(err));
             break;
         }
         if (trace) {
+            flockfile(trace); /* the other endpoints write to it too, and stdio locks each call alone */
             fprintf(trace, "%lld %02x %d", t, e->addr, n);
             for (int i = 0; i < n && i < 16; i++)
                 fprintf(trace, " %02x", w.data[i]);
             fputc('\n', trace);
+            funlockfile(trace);
         }
         if (last) {
             note(e->gaps, t - last);
@@ -1747,32 +1866,38 @@ static void *in_loop(void *arg)
                 gap_max = t - last;
             /* A report that was ready when the last poll ended: the gap to
                its own poll is the host's period, or a multiple of it. */
-            if (calibrating && got - asked < 300000) {
-                if (!ready_gaps || t - last < ready_min)
-                    ready_min = t - last;
+            if (calibrating && got - asked < 300000)
                 ready_gaps++;
-            }
             ngaps++;
         }
         last = t;
         written++;
         if (t - window >= 1000000000LL) {
-            if (calibrating && e->period_ns && ready_gaps >= 8 && ready_min + 100000 < e->period_ns) {
-                printf("%.3f in 0x%02x: the host polls every %.3f ms, not %.3f\n", t / 1e9, e->addr, ready_min / 1e6,
-                       e->period_ns / 1e6);
-                e->period_ns = ready_min;
+            if (calibrating && described && ready_gaps >= 8) {
+                /* A gap to a report that was not ready is a period or longer,
+                   so the shortest READY_GAPS of all stand for the ready ones. The
+                   histogram's last bin holds every longer gap and says no
+                   period. */
+                long long usual = percentile_us(e->gaps, ready_gaps, 0.5) * 1000LL;
+                if (usual >= HIST_US * 1000LL || usual + 100000 > described)
+                    usual = described;
+                if (llabs(usual - e->period_ns) > 100000)
+                    printf("%.3f in 0x%02x: the host polls every %.3f ms, not %.3f\n", t / 1e9, e->addr, usual / 1e6,
+                           e->period_ns / 1e6);
+                e->period_ns = usual;
             }
             windows++;
             ready_gaps = 0;
-            ready_min = 0;
-            printf("%.3f in 0x%02x written=%u", t / 1e9, e->addr, written);
-            if (ngaps)
-                printf(" gap_us p50=%d p99=%d max=%.1f", percentile_us(e->gaps, ngaps, 0.5),
-                       percentile_us(e->gaps, ngaps, 0.99), gap_max / 1e3);
-            if (nwaits)
-                printf(" answer_us p50=%d p99=%d max=%.1f", percentile_us(e->waits, nwaits, 0.5),
-                       percentile_us(e->waits, nwaits, 0.99), wait_max / 1e3);
-            printf("\n");
+            if (trace) {
+                printf("%.3f in 0x%02x written=%u", t / 1e9, e->addr, written);
+                if (ngaps)
+                    printf(" gap_us p50=%d p99=%d max=%.1f", percentile_us(e->gaps, ngaps, 0.5),
+                           percentile_us(e->gaps, ngaps, 0.99), gap_max / 1e3);
+                if (nwaits)
+                    printf(" answer_us p50=%d p99=%d max=%.1f", percentile_us(e->waits, nwaits, 0.5),
+                           percentile_us(e->waits, nwaits, 0.99), wait_max / 1e3);
+                printf("\n");
+            }
             memset(e->gaps, 0, sizeof(unsigned) * (HIST_US + 1));
             memset(e->waits, 0, sizeof(unsigned) * (HIST_US + 1));
             written = ngaps = nwaits = 0;
@@ -1824,38 +1949,6 @@ static void reroute_wait(void)
     pthread_mutex_unlock(&reroute_lock);
 }
 
-/* The lines an OUT endpoint's reports have in the log. A game sends a rumble
-   or a wheel's force up to 1,000 times a second for hours, and the log is
-   kept on the card. So an endpoint has OUT_LINES lines to spend, one on each
-   report, and gets one back each second. The next report with a line tells
-   how many went without. PadForge keeps such reports out of its own
-   diagnostics too, since a rumble pushed out the lines they are kept for
-   (HMaestroVirtualController.cs 1923-1926). */
-#define OUT_LINES 200
-struct out_lines {
-    int left;
-    unsigned untold;
-    long long since;
-};
-
-static void out_line(struct out_lines *l, const char *what, const uint8_t *b, size_t n)
-{
-    long long seconds = (now_ns() - l->since) / 1000000000LL;
-    if (seconds > 0) {
-        l->since += seconds * 1000000000LL;
-        l->left = seconds < OUT_LINES - l->left ? l->left + (int)seconds : OUT_LINES;
-    }
-    if (!l->left) {
-        l->untold++;
-        return;
-    }
-    l->left--;
-    if (l->untold)
-        printf("%.6f %s: %u reports without a line\n", now_s(), what, l->untold);
-    l->untold = 0;
-    hexline(what, b, n);
-}
-
 static void *out_loop(void *arg)
 {
     struct endpoint *e = arg;
@@ -1875,7 +1968,8 @@ static void *out_loop(void *arg)
        effect a Linux host made took a block that was never freed. A
        numbered report's first byte is its ID (hid-core.c 1891-1892, which
        usbhid's OUT queue fills at usbhid/hid-core.c 545). */
-    int as_set_report = pid.iface >= 0 && e->m == pid.m && e->miface == pid.iface && pid.ids;
+    const struct pid_patch *p = &pids[e->m->index];
+    int as_set_report = p->iface >= 0 && e->miface == p->iface && p->ids;
     struct out_lines lines = { OUT_LINES, 0, now_ns() };
     unsigned errors = 0;
     snprintf(what, sizeof what, "out 0x%02x", e->addr);
@@ -1889,6 +1983,10 @@ static void *out_loop(void *arg)
         if (n < 0) {
             if (errno == EINTR)
                 continue;
+            if (errno == EAGAIN) {
+                bus_wait(e);
+                continue;
+            }
             printf("%.6f %s: read failed, %s\n", now_s(), what, strerror(errno));
             break;
         }
@@ -1897,7 +1995,8 @@ static void *out_loop(void *arg)
         int status = 0, rerouted = as_set_report && n > 0;
         if (rerouted)
             reroute_add(1);
-        out_line(&lines, what, r.data, (size_t)n);
+        if (out_spend(&lines, what))
+            hexline(what, r.data, (size_t)n);
         if (e->m->midi)
             continue; /* what the host sends a MIDI function is dropped */
         /* The four motor levels of a GIP gamepad's rumble command go from 0
@@ -1905,7 +2004,7 @@ static void *out_loop(void *arg)
            sends the strength / 512, up to 127 (xpad.c 1604-1605). PadForge
            multiplies the byte by 655 into 16 bits, so from 101 on a strong
            rumble came out as a weak one (HMaestroVirtualController.cs
-           2142-2145). SDL sends 100 at most (SDL_hidapi_xboxone.c 665-667). */
+           2142-2145 at bb59658c8). SDL sends 100 at most (SDL_hidapi_xboxone.c 665-667). */
         if (e->gip && n >= 10 && r.data[0] == 0x09 /* rumble */)
             for (int i = 6; i < 10; i++)
                 if (r.data[i] > 100)
@@ -1931,8 +2030,7 @@ static void *out_loop(void *arg)
         if (status != 0 && errors++ < 8)
             printf("%.6f %s: the device answered %d\n", now_s(), what, status);
     }
-    if (lines.untold)
-        printf("%.6f %s: %u reports without a line\n", now_s(), what, lines.untold);
+    out_untold(&lines, what);
     return NULL;
 }
 
@@ -2060,7 +2158,7 @@ struct tally {
     long long window, last, gap_max, turn_max;
 };
 
-/* One line a second while packets move. missed counts the requests whose
+/* With --trace, one line a second while packets move. missed counts the requests whose
    interval passed, and turn_us is the longest time the endpoint had no
    request, which has to stay under the interval. */
 static void tell(struct endpoint *e, struct tally *y, long long t)
@@ -2070,10 +2168,11 @@ static void tell(struct endpoint *e, struct tally *y, long long t)
         return;
     if (y->packets) {
         pthread_mutex_lock(&s->lock);
-        printf("%.3f %s 0x%02x packets=%u bytes=%u missed=%u lost=%u gap_us max=%.1f turn_us max=%.1f transfers=%u "
-               "held=%u dropped=%u refused=%u dry=%u ring=%d\n",
-               t / 1e9, e->addr & USB_DIR_IN ? "in" : "out", e->addr, y->packets, y->bytes, y->missed, y->lost,
-               y->gap_max / 1e3, y->turn_max / 1e3, s->sent, s->held, s->dropped, s->refused, y->dry, s->bytes);
+        if (trace)
+            printf("%.3f %s 0x%02x packets=%u bytes=%u missed=%u lost=%u gap_us max=%.1f turn_us max=%.1f transfers=%u "
+                   "held=%u dropped=%u refused=%u dry=%u ring=%d\n",
+                   t / 1e9, e->addr & USB_DIR_IN ? "in" : "out", e->addr, y->packets, y->bytes, y->missed, y->lost,
+                   y->gap_max / 1e3, y->turn_max / 1e3, s->sent, s->held, s->dropped, s->refused, y->dry, s->bytes);
         s->sent = s->held = s->dropped = s->refused = 0;
         pthread_mutex_unlock(&s->lock);
     }
@@ -2084,8 +2183,8 @@ static void tell(struct endpoint *e, struct tally *y, long long t)
 }
 
 /* What a request that failed means: 1 to ask again, 0 to end. A missed
-   interval is counted. A suspended bus takes no request (dwc2 answers
-   EAGAIN), and Raw Gadget logs each one it refuses, so the next try waits. */
+   interval is counted. A suspended bus refuses the request, and the next try
+   waits for the bus. */
 static int iso_error(struct endpoint *e, struct tally *y, int err)
 {
     if (err == EINTR)
@@ -2096,7 +2195,7 @@ static int iso_error(struct endpoint *e, struct tally *y, int err)
         return 1;
     }
     if (err == EAGAIN) {
-        usleep(100000);
+        bus_wait(e);
         return 1;
     }
     printf("%.6f %s 0x%02x: %s\n", now_s(), e->addr & USB_DIR_IN ? "in" : "out", e->addr, strerror(err));
@@ -2379,6 +2478,9 @@ static void endpoints_stop(int iface)
     for (int i = 0; i < MAX_SLOTS; i++)
         pthread_cond_broadcast(&slots[i].cond);
     pthread_mutex_unlock(&table_lock);
+    pthread_mutex_lock(&bus_lock);
+    pthread_cond_broadcast(&bus_cond); /* for the ones that wait in bus_wait */
+    pthread_mutex_unlock(&bus_lock);
     for (int i = 0; i < n; i++) {
         struct stream *s = ending[i]->stream;
         if (s) {
@@ -2595,7 +2697,7 @@ static void control(const struct usb_ctrlrequest *c)
             && ((value >> 8) == USB_DT_DEVICE || (value >> 8) == USB_DT_DEVICE_QUALIFIER))
             ep0.data[7] = 64;
         if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_GET_DESCRIPTOR)
-            n = pid_patch_answer(c, n);
+            n = pid_patch_answer(cm, setup, n);
         answer(c, (size_t)n);
         return;
     }
@@ -2665,11 +2767,13 @@ static void control(const struct usb_ctrlrequest *c)
     ep0.io.length = length < sizeof ep0.data ? length : sizeof ep0.data;
     int r = ioctl(fd, USB_RAW_IOCTL_EP0_READ, &ep0);
     if (r < 0) {
-        snprintf(text, sizeof text, "data read failed: %s", strerror(errno));
+        snprintf(text, sizeof text, "data read failed: %s", ep0_failure());
         outcome(c, text);
         return;
     }
     status = control_xfer(cm, setup, ep0.data, r, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+    if (status == 0 && type != USB_TYPE_STANDARD && !out_spend(&control_lines, "control"))
+        return;
     size_t k = (size_t)snprintf(text, sizeof text, "data %d%s", r, status == 0 ? ":" : ", refused:");
     for (int i = 0; i < r && k + 4 < sizeof text; i++)
         k += (size_t)snprintf(text + k, sizeof text - k, " %02x", ep0.data[i]);
@@ -2890,7 +2994,7 @@ int main(int argc, char **argv)
     if (argc >= 5 && !strcmp(argv[argc - 2], "--trace"))
         nsockets -= 2;
     if (argc < 3 || nsockets < 1 || nsockets > MAX_MEMBERS || strlen(argv[1]) >= sizeof udc) {
-        fprintf(stderr, "usage: usbip-gadget UDC [gamepad:]SOCKET[,BUSID]... [--trace FILE]\n       usbip-gadget --probe SOCKET\n       usbip-gadget --rest UDC\n");
+        fprintf(stderr, "usage: usbip-gadget UDC {[gamepad:]SOCKET[,BUSID] | midi:PATH,NAME}... [--trace FILE]\n       usbip-gadget --probe SOCKET\n       usbip-gadget --rest UDC\n");
         return 2;
     }
     if (nsockets < argc - 2) {
@@ -2934,6 +3038,8 @@ int main(int argc, char **argv)
         if (m->gamepad_alone)
             strip_to_gamepad(m);
     }
+    for (int k = 0; k < nmembers; k++)
+        pid_patch_prepare(&members[k]);
     if (nmembers > 1) {
         const char *refusal = composite_refusal();
         if (refusal)
@@ -2943,7 +3049,6 @@ int main(int argc, char **argv)
                config_desc[4], config_len);
     } else {
         present_member(&members[0]);
-        pid_patch_prepare(&members[0]);
     }
     if (device_speed != USB_SPEED_FULL && device_speed != USB_SPEED_HIGH)
         die("the device's speed is neither full nor high", NULL);
@@ -2983,9 +3088,15 @@ int main(int argc, char **argv)
         case USB_RAW_EVENT_RESET:
         case USB_RAW_EVENT_DISCONNECT:
             printf("%.6f %s\n", now_s(), names[ev.e.type]);
+            bus_state(0);
             endpoints_stop(-1);
             configured = 0;
             device_reset();
+            break;
+        case USB_RAW_EVENT_SUSPEND:
+        case USB_RAW_EVENT_RESUME:
+            bus_state(ev.e.type == USB_RAW_EVENT_SUSPEND);
+            printf("%.6f %s\n", now_s(), names[ev.e.type]);
             break;
         default:
             printf("%.6f %s\n", now_s(), ev.e.type < sizeof names / sizeof names[0] ? names[ev.e.type] : "other event");
@@ -2993,6 +3104,7 @@ int main(int argc, char **argv)
         }
     }
     endpoints_stop(-1);
+    out_untold(&control_lines, "control");
     close(fd);
     if (trace)
         fclose(trace);

@@ -153,6 +153,8 @@ namespace BoxModel
         {
             if (_words.Count < MostWords) _words.Enqueue(json);
             News();
+            // LinkWatch shows an answer in its state after the next Tick.
+            _screen.Wake();
         }
 
         /// <summary>The PC's next message. LinkWatch has read it
@@ -160,6 +162,10 @@ namespace BoxModel
         internal bool TryHear(out string json) => _words.TryDequeue(out json);
 
         public void Tick() => Watch.Tick(MediaClock.Now);
+
+        /// <summary>As LinkWatch asks for it: every 5 ms while a stream runs, else
+        /// ten times a second, and not at all once it has ended.</summary>
+        public long RestMicros => Watch.Input != null ? 5_000 : Watch.State == LinkWatchState.Ended ? long.MaxValue : 100_000;
 
         public bool TryTake(out ScreenUnit unit)
         {

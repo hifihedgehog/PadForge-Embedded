@@ -9,8 +9,9 @@
 # The page comes from the git checkout PAGES at PAGECOMMIT (default its HEAD),
 # with PadForge's layout script and styles put beside it. SDL and the art come
 # from the folder INPUTS. SDL is sdl-build.sh's box build of the fork. The art
-# is PadForge's 2D pictures and its 3D models at PadForge bb59658c8, the
-# models packed into 40 bundles for every colorway and appearances.json.
+# is PadForge's 2D pictures and its 3D models at the commit
+# tools/box/padforge.source names, the models packed into 40 bundles for every
+# colorway and appearances.json.
 # The speech recognizer for voice macros
 # and its packed English model are in INPUTS/vosk, made by tools/libvosk's two
 # scripts, and the decoder of AAC, M4A and WMA sound files is in
@@ -62,7 +63,6 @@ repo="$(git -C "$here" rev-parse --show-toplevel)"
 [ ! -f "$repo/tools/local.sh" ] || . "$repo/tools/local.sh"
 C="${CORE:-$repo/../work}"
 src="${SOURCES:-$repo/../sources}"
-py="$(command -v python || command -v python3)"
 export CORE="$C" SOURCES="$src"
 commit="$(git -C "$repo" rev-parse --short HEAD)"
 # The box installs as root what this address offers, so it is https alone, as
@@ -216,7 +216,6 @@ listed="$(wc -l < "$inputs/assets.sha256")"
 found="$(find "$inputs/assets" -type f | wc -l)"
 [ "$listed" -eq "$found" ] || { echo "$inputs/assets holds $found files, assets.sha256 lists $listed"; exit 1; }
 cp "$inputs/sdl/libSDL3.so.0" "$p/lib/libSDL3.so.0"
-"$py" -I -B "$here/sdl-words.py" "$p/lib/libSDL3.so.0"
 cp -r "$inputs/assets" "$p/assets"
 deps="$C/work-payload/out/CoreCheck.deps.json"
 rt="$(sed -n 's|.*"runtimepack\.Microsoft\.NETCore\.App\.Runtime\.linux-arm64/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
@@ -271,7 +270,7 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
     echo "PadForge ${PFCOMMIT:0:9}"
     [ -z "$PFPICK" ] || echo "PadForge's fix ${PFPICK:0:9}, picked on top of it"
     echo "raw-gadget $rgc"
-    echo "SDL $(sha256sum "$inputs/sdl/libSDL3.so.0" | cut -c1-16), sdl-build.sh's box build of the fork, altered, $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16) after sdl-words.py"
+    echo "SDL $(sha256sum "$inputs/sdl/libSDL3.so.0" | cut -c1-16), sdl-build.sh's box build of the fork, altered"
     echo "SDL's protocol sources and Bluetooth LE drivers for the box's readers $sdlc"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"

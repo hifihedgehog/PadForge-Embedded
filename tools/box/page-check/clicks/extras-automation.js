@@ -91,7 +91,7 @@
             await B.waitFor(function () { return shows(page()); }, 5000, "Automation's page");
         }
     }
-    function pageSwitch() { return q(".ex-page-head input[type=checkbox], .ex-head-ends input[type=checkbox]", page()) || q("input[type=checkbox]", page()); }
+    function pageSwitch() { return q(".ex-page-head input[type=checkbox]", page()) || q("input[type=checkbox]", page()); }
     async function turn(on) {
         if (vm().EnableAutomation === on) return;
         B.click(pageSwitch().closest("label") || pageSwitch(), "Allow Outside Programs");
@@ -135,7 +135,7 @@
         out.notes.push("off, its line: " + vm().AutomationStatus);
         await turn(true);
         await B.waitFor(function () { return vm().IsAutomationRunning === true && status() === vm().AutomationStatus; }, 8000, "Automation to run again");
-        var reset = q(".quiet-reset", q(".ex-extra-head", page()) || page());
+        var reset = q(".quiet-reset", page());
         B.click(reset, "Allow Outside Programs' reset");
         await holds(vm(), "EnableAutomation", false, "the switch's reset");
         await turn(true);

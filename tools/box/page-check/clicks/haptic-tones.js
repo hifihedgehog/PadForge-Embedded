@@ -20,9 +20,9 @@
 //   plays, and then for one more pass of the file.
 // The notes give each time, for the stand-in's log to be read against. The
 // macro and the controller are deleted at the end, whatever happened before.
-// The file the step posts stays beside the box's program for the operator to
-// delete. Run it where the box lists no controller, with the stand-in
-// running. The notes name no device.
+// The file the step posts goes with the box's next start
+// (model/PageRoot.Packages.cs, SweepKept). Run it where the box lists no
+// controller, with the stand-in running. The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;

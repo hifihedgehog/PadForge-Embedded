@@ -1,6 +1,6 @@
 // Checks Clear All in the pad's two More menus on a box: the header's
 // (Views/PadPage.xaml 2579) and the Mappings list's (3227). Each runs
-// ClearAllMappings_Click (PadPage.xaml.cs 4402-4423), which asks
+// ClearAllMappings_Click (PadPage.xaml.cs 4402-4423 at bb59658c8), which asks
 // PadForge's confirm (ConfirmDialog.Show, Views/ConfirmDialog.xaml and
 // .xaml.cs). The page asks that question itself and draws the confirm
 // (pages/profiles.js askConfirm): Clear Mappings as the question, what goes

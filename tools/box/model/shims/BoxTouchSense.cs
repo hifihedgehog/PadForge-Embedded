@@ -40,7 +40,8 @@ namespace PadForge.Common.Input.Peripherals
 
         /// <summary>A channel to a mouse, or null once its node is
         /// gone.</summary>
-        internal static ITouchSenseChannel ChannelOf(string path) => File.Exists(path) ? new Channel(path) : null;
+        internal static ITouchSenseChannel ChannelOf(string path)
+            => File.Exists("/dev/" + BoundaryHidWrite.NodeNameOf(path)) ? new Channel(path) : null;
 
         /// <summary>One mouse's node for the worker's frames. The kernel reads
         /// the pointer, so this reads nothing.</summary>

@@ -76,7 +76,7 @@ public sealed partial class PageRoot
         OnPanel(gw, "SortDir_Click", (p, _, _) => p.PressSortDirection());
         OnPanel(gw, "ConfigsRetry_Click", (p, _, _) => p.PressConfigsRetry());
         OnPanel(gw, "ManifestRetry_Click", (p, _, _) => p.PressManifestRetry());
-        // Open in Steam, whose address the page opens in a tab (ShellOpen.cs).
+        // Open in Steam, whose address the page opens in a tab (PageOpen).
         OnPanel(gw, "OpenInSteam_Click", (p, _, _) => p.PressOpenInSteam());
         // A game's click. arg: { "$ref": game }.
         OnPanel(gw, "ShelfList_MouseLeftButtonUp", (p, a, ids) => { if (RowOf<WorkshopGameItem>(a, ids) is { } g) p.PressGame(g); });

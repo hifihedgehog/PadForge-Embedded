@@ -687,6 +687,9 @@
    layer that keeps the pointer from all under it (pad-macros.js, the icon
    picker). */
 .icon-picker-layer { position: fixed; inset: 0; z-index: 1000; }
+/* Turned off by a window that opened after it, it stands under that window,
+   by their order in the page (pages/profiles.js, mountWindow). */
+.icon-picker-layer[inert] { z-index: 90; }
 /* The picker (64-71): 420 wide, corners of 12, a line of 1 in the pill
    line on the card's fill, its shadow 12 soft, 2 down and black at 0.30. A
    height held to the room it has clips it, as a popup's root clips its

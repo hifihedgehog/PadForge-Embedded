@@ -2,7 +2,7 @@
 // dropped on the Profiles page's cards (ProfilesPage.xaml 245-249) go to
 // the box one at a time, each posted to /transfer/ and handed to
 // ImportDroppedFiles, which runs PadForge's drop on
-// it (ProfilesPage.xaml.cs 218-225, MainWindow.xaml.cs 7268-7303). A
+// it (ProfilesPage.xaml.cs 218-225, MainWindow.xaml.cs 7268-7303 at bb59658c8). A
 // DS4Windows file opens Import Profile, and the page shows the dialog a
 // fresh connection reads from the box. Cancel and Escape close it with
 // nothing imported, and the next file of the same drop then opens its own
@@ -28,7 +28,7 @@
         + "<GyroMouseStickOutputStickAxes>XY</GyroMouseStickOutputStickAxes>"
         + "<LightbarMode>Passthru</LightbarMode><LSMaxOutput>90</LSMaxOutput></DS4Windows>";
     // The line under the title, from Import_Source_Format and
-    // Import_ProfileName_Format (Strings.resx 6494-6495) as the dialog
+    // Import_ProfileName_Format (Strings.resx 6494-6495 at bb59658c8) as the dialog
     // joins them (ImportConfigDialog.xaml.cs 62-71), and the message line
     // after an import, Status_WorkshopImported_Format (5067).
     var LQ = String.fromCharCode(0x201C), RQ = String.fromCharCode(0x201D);
@@ -319,7 +319,7 @@
         if (got.d) throw new Error("a fresh connection still sees Import Profile open after Import");
         if (got.items.length !== base + 1 || count(got, NAME2) !== 1 || count(got, NAME1)) throw new Error("Import did not add one profile under the second file's name");
         // The profile in force, ActiveProfileInfo, which Import leaves as it
-        // was (ImportConfigDialog.xaml.cs 194, MainWindow.xaml.cs 7471).
+        // was (ImportConfigDialog.xaml.cs 194, MainWindow.xaml.cs 7494).
         var kept = start.active !== undefined;
         if (kept && got.active !== start.active) throw new Error("Import changed the profile in force");
         if (!kept) out.notes.push("the box sends no ActiveProfileInfo, so the profile in force was not read");

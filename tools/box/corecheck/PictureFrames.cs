@@ -24,8 +24,9 @@ static class PictureFrames
     /// photo and a logo drawn here by numbers, so that both sides start from
     /// the same pixels: a wide photo and a tall one, on a dark and on a light
     /// ground, at the top, the middle and the foot, with and without the
-    /// logo and its shadow.</summary>
-    internal static void Themes(string outDir)
+    /// logo and its shadow. Returns 1 when the last one's PNG does not come
+    /// back in a theme picture's size, else 0.</summary>
+    internal static int Themes(string outDir)
     {
         var photos = new (string Name, BitmapSource Picture)[] { ("wide", Photo(1920, 620)), ("large", Photo(3840, 1240)), ("tall", Photo(600, 900)), ("small", Photo(460, 215)) };
         var logos = new (string Name, BitmapSource Picture)[] { ("none", null), ("mark", Mark(640, 360)), ("flat", Mark(900, 120)) };
@@ -50,7 +51,9 @@ static class PictureFrames
         byte[] png = ThemePicture.EncodePng(last);
         Console.WriteLine("time encode " + clock.ElapsedMilliseconds + " ms, " + png.Length + " bytes");
         var back = ThemePicture.DecodeSource(png);
-        Console.WriteLine("theme-encoded " + (back != null && back.PixelWidth == ThemePicture.Width && back.PixelHeight == ThemePicture.Height));
+        bool holds = back != null && back.PixelWidth == ThemePicture.Width && back.PixelHeight == ThemePicture.Height;
+        Console.WriteLine("theme-encoded " + holds);
+        return holds ? 0 : 1;
     }
 
     /// <summary>A photo's stand-in: slow gradients with a few hard edges.</summary>

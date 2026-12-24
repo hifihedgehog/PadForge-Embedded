@@ -4,7 +4,7 @@
 // file's name (shell.js). The link's click is caught
 // here so the browser saves nothing, and the script fetches the file
 // itself: a .pfprofile is a zip (ProfileTransfer.cs 13 and 84), which the
-// box hands out once (Transfers.Take, Transfers.cs 104-112). Default's
+// box hands out once (Transfers.Take). Default's
 // card is used, since its menu always holds Export, and nothing on the
 // box changes. Its notes name no profile.
 (async function () {
@@ -13,7 +13,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/ProfilesPage.xaml");
     // The menu item reads Profiles_Export, "Export" and an ellipsis
-    // (Strings.resx 4392).
+    // (Strings.resx 4448).
     var EXPORT = "Export" + String.fromCharCode(0x2026);
     var caught = [], plain = HTMLAnchorElement.prototype.click;
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
@@ -40,7 +40,7 @@
         more.focus();
         B.click(more, "Default's More");
         // The menu slides in from above inside a popup that clips it
-        // (profiles.css 231-259), so the item is clicked once the slide is
+        // (profiles.css, .pr-menu-popup), so the item is clicked once the slide is
         // over.
         var entry = await B.waitFor(function () {
             var all = document.querySelectorAll(".pr-menu-popup .pr-menu-item");

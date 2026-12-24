@@ -111,10 +111,15 @@ internal static class PageLanguage
     /// html element.</summary>
     internal static string Direction(LanguageInfo language) => language.IsRightToLeft ? "rtl" : "ltr";
 
+    /// <summary>The starts of the keys of the setup view's words: its own and
+    /// the display's Wi-Fi pages', whose sentences on a join that failed it
+    /// shares.</summary>
+    internal static readonly string[] SetUpKeys = ["Box_SetUp_", "Box_Screen_Wifi_"];
+
     /// <summary>A view's file in a language, with the box's words whose keys
-    /// start with <paramref name="keys"/> and PadForge's four.</summary>
-    internal static string Fill(string view, LanguageInfo language, string keys) =>
-        Fill(view, language, PlatformWords.BoxKeys(keys).Concat(s_padForgeKeys).ToDictionary(k => k, k => Word(k, language)));
+    /// start with one of <paramref name="keys"/> and PadForge's four.</summary>
+    internal static string Fill(string view, LanguageInfo language, params string[] keys) =>
+        Fill(view, language, keys.SelectMany(PlatformWords.BoxKeys).Concat(s_padForgeKeys).ToDictionary(k => k, k => Word(k, language)));
 
     /// <summary>A view's file with a language's words put in. A file without
     /// its two places is left as it is, in its own English.</summary>

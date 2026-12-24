@@ -1,6 +1,6 @@
 // The box's updates: PadForge's own Updates card and UpdateController
 // (UpdateController.cs), started as MainWindow starts it (MainWindow.xaml.cs
-// 2742-2743, MainWindow.Services.cs), with the box's feed, download and
+// 2742-2743 at bb59658c8, MainWindow.Services.cs), with the box's feed, download and
 // installer in the fields the controller keeps replaceable for its tests
 // (UpdateController.cs 71-86). PadForge's check reads PadForge's own
 // releases, picks a Windows zip and swaps PadForge.exe (UpdateService.cs
@@ -18,9 +18,10 @@
 // builds, which name each build by the box's own count and commit
 // (StampBoxBuildIdentity, BoxModel.csproj). The box's program runs as
 // _padforge, which cannot install, so the box's update helper does, as
-// root (update_helper.py): it copies the download, hashes it again, checks
-// it against the digest it reads from the feed itself and runs the
-// payload's install.sh in a unit of its own.
+// root (update_helper.py): it reads the download's digest from the feed
+// itself while the box is on its network, right after the download. To
+// install, it copies the download, hashes it again, checks it against that
+// digest and runs the payload's install.sh in a unit of its own.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +35,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 using PadForge.Services;
+using PadForge.ViewModels;
 
 namespace BoxModel
 {
@@ -45,7 +48,7 @@ namespace BoxModel
         internal const string AddressFile = "/etc/padforge-embedded/update.json";
 
         /// <summary>The update helper's socket (update_helper.py).</summary>
-        internal const string HelperSocket = "/run/padforge-embedded-update/helper.sock";
+        internal static string HelperSocket { get; set; } = "/run/padforge-embedded-update/helper.sock";
 
         /// <summary>The helper's record of the last install it started, which
         /// any user can read (update_helper.py, install).</summary>
@@ -54,7 +57,7 @@ namespace BoxModel
         /// <summary>The box's home, which holds its program and PadForge's
         /// settings beside it (install.sh, steps 2 and 5). The update helper
         /// reads the downloads from it by the same name.</summary>
-        static string Home => Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('/');
+        internal static string Home { get; set; } = Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('/');
 
         /// <summary>Where the box's downloads wait for the helper. install.sh
         /// lists the program's files and removes only those (step 5), so the
@@ -72,7 +75,7 @@ namespace BoxModel
 
         /// <summary>The address, with no trailing slash, or empty when none is
         /// set. Read once: a new address takes a restart.</summary>
-        internal static string Feed { get; } = ReadFeed();
+        internal static string Feed { get; set; } = ReadFeed();
 
         /// <summary>The controller runs, and the page draws the Updates card,
         /// only for a box with an address: none of the card's outcomes says
@@ -124,9 +127,34 @@ namespace BoxModel
         /// <summary>The controller's replaceable fields, set between its
         /// making and its Start, which reads LaunchArgs (UpdateController.cs
         /// 110-131).</summary>
-        internal static void Wire(UpdateController c)
+        internal static void Wire(UpdateController c, SettingsViewModel settings)
         {
-            c.Check = CheckWhenOnlineAsync;
+            // Check Now reaches this first, since the controller subscribes in
+            // its Start, and its check begins within the same press.
+            bool pressed = false, waiting = false;
+            settings.CheckForUpdatesNowRequested += (_, _) => pressed = !settings.IsUpdateBusy;
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            c.Check = (preReleaseChannel, ct) =>
+            {
+                bool byHand = pressed;
+                pressed = false;
+                if (byHand || !AwaitsNetwork()) return CheckAsync(preReleaseChannel, patient: !byHand, ct);
+                if (!waiting)
+                {
+                    waiting = true;
+                    _ = Task.Run(async () =>
+                    {
+                        while (AwaitsNetwork()) await Task.Delay(1000).ConfigureAwait(false);
+                        _ = dispatcher.BeginInvoke(() =>
+                        {
+                            waiting = false;
+                            _ = c.CheckAsync(userInitiated: false);
+                        });
+                    });
+                }
+                // The controller ends this check with nothing on the card.
+                throw new OperationCanceledException();
+            };
             c.Download = DownloadAsync;
             c.ReadPending = ReadPending;
             c.WritePending = WritePending;
@@ -143,22 +171,28 @@ namespace BoxModel
         /// <summary>PadForge checks 20 seconds after it starts and then every
         /// 12 hours (UpdateController.cs 38-39 and 151-161). A box that was
         /// just switched on is often not on its network by then, and the check
-        /// failed for half a day. In the first half hour after that a check
-        /// waits for a way out of the box, and asks again when the network
-        /// drops a question.</summary>
-        static async Task<(UpdateCheckOutcome Outcome, UpdateOffer Offer, string Error)> CheckWhenOnlineAsync(
-            bool preReleaseChannel, CancellationToken ct)
-        {
-            while (JustSwitchedOn && !HasWayOut(ReadRoutes())) await Task.Delay(1000, ct).ConfigureAwait(false);
+        /// failed for half a day. So in the first half hour after that an
+        /// automatic check with no way out of the box ends at once, and comes
+        /// again when there is one or the half hour is over (Wire). Check Now
+        /// can be pressed meanwhile. It asks at once and says what came of
+        /// it.</summary>
+        static bool AwaitsNetwork() => JustSwitchedOn() && !HasWayOut(Routes());
+
+        /// <summary>With <paramref name="patient"/>, a question that the
+        /// network drops is asked again (AskAsync).</summary>
+        static Task<(UpdateCheckOutcome Outcome, UpdateOffer Offer, string Error)> CheckAsync(
+            bool preReleaseChannel, bool patient, CancellationToken ct) =>
             // A release of this build's own version is looked at on the release
             // channel alone, as PadForge does (CheckAsync).
-            return await UpdateService.CheckAsync(preReleaseChannel, ct,
-                (pre, token) => CheckChannelAsync(pre, sameVersionLookup: !preReleaseChannel, Feed, ThisBuild, AnswerAsync, token)).ConfigureAwait(false);
-        }
+            UpdateService.CheckAsync(preReleaseChannel, ct,
+                (pre, token) => CheckChannelAsync(pre, sameVersionLookup: !preReleaseChannel, Feed, ThisBuild,
+                    (address, t) => AnswerAsync(address, patient, t), token));
 
         /// <summary>The kernel's own time since the start, which .NET's tick
         /// count is on Linux.</summary>
-        static bool JustSwitchedOn => Environment.TickCount64 < 30 * 60_000;
+        internal static Func<bool> JustSwitchedOn { get; set; } = () => Environment.TickCount64 < 30 * 60_000;
+
+        internal static Func<string> Routes { get; set; } = ReadRoutes;
 
         static string ReadRoutes()
         {
@@ -183,12 +217,12 @@ namespace BoxModel
             return false;
         }
 
-        /// <summary>One question to the feed. A name that does not resolve yet,
-        /// a connection that does not come about and an answer that does not
-        /// come are tried again for five minutes while the box was just
-        /// switched on, since a router's internet line is often up later than
-        /// its network.</summary>
-        static async Task<HttpResponseMessage> AskAsync(string address, CancellationToken ct)
+        /// <summary>One question to the feed. For an automatic check, a name
+        /// that does not resolve yet, a connection that does not come about and
+        /// an answer that does not come are tried again for five minutes while
+        /// the box was just switched on, since a router's internet line is
+        /// often up later than its network.</summary>
+        static async Task<HttpResponseMessage> AskAsync(string address, bool patient, CancellationToken ct)
         {
             long from = Environment.TickCount64;
             while (true)
@@ -200,7 +234,7 @@ namespace BoxModel
                 {
                     return await Api.Value.SendAsync(request, ct).ConfigureAwait(false);
                 }
-                catch (Exception e) when (JustSwitchedOn && Environment.TickCount64 - from < 5 * 60_000
+                catch (Exception e) when (patient && JustSwitchedOn() && Environment.TickCount64 - from < 5 * 60_000
                     && (e is HttpRequestException || e is OperationCanceledException && !ct.IsCancellationRequested)) { }
                 await Task.Delay(5000, ct).ConfigureAwait(false);
             }
@@ -208,9 +242,9 @@ namespace BoxModel
 
         /// <summary>The feed's answer to one question, as PadForge keeps
         /// GitHub's (GetApiAsync).</summary>
-        static async Task<UpdateService.ApiAnswer> AnswerAsync(string address, CancellationToken ct)
+        static async Task<UpdateService.ApiAnswer> AnswerAsync(string address, bool patient, CancellationToken ct)
         {
-            using var response = await AskAsync(address, ct).ConfigureAwait(false);
+            using var response = await AskAsync(address, patient, ct).ConfigureAwait(false);
             string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             return new UpdateService.ApiAnswer(response.StatusCode, UpdateService.IsRateLimited(response, body), body);
         }
@@ -460,8 +494,11 @@ namespace BoxModel
         /// payload kept whole in the box's download folder, named by its
         /// offer's StageKey and its asset, hashed as it arrives and refused on
         /// a mismatch. A payload has no PadForge.exe to take out of it: the
-        /// helper installs it whole.</summary>
-        static async Task<StagedUpdate> DownloadAsync(UpdateOffer offer, IProgress<int> progress, CancellationToken ct)
+        /// helper installs it whole. The helper asks the feed about it here,
+        /// since a start that installs it often comes before the network. A
+        /// download it does not vouch for is thrown away, and the card says
+        /// why.</summary>
+        internal static async Task<StagedUpdate> DownloadAsync(UpdateOffer offer, IProgress<int> progress, CancellationToken ct)
         {
             if (offer == null) throw new ArgumentNullException(nameof(offer));
             if (!IsTrustedDownloadUrl(offer.DownloadUrl, Feed) || !PayloadName.IsMatch(offer.AssetName ?? ""))
@@ -484,6 +521,7 @@ namespace BoxModel
                 }
                 if (got != offer.Sha256)
                     throw new UpdateVerificationException();
+                await Task.Run(() => Vouch(offer, ct), ct).ConfigureAwait(false);
                 File.Move(part, file, overwrite: true);
                 lock (OfferLock) OfferOf[file] = offer;
                 return new StagedUpdate(file, got);
@@ -517,7 +555,7 @@ namespace BoxModel
         /// same record, whose target is the box's home and whose file is the
         /// payload, written beside its place and moved over it, so a cut
         /// never leaves half a record (919-925).</summary>
-        static void WritePending(UpdateOffer offer, StagedUpdate staged, bool requestedPreReleases) =>
+        internal static void WritePending(UpdateOffer offer, StagedUpdate staged, bool requestedPreReleases) =>
             WritePendingFile(PendingFor(offer, staged, requestedPreReleases, ThisBuild));
 
         internal static PendingUpdate PendingFor(UpdateOffer offer, StagedUpdate staged, bool requestedPreReleases, Build build) =>
@@ -556,10 +594,16 @@ namespace BoxModel
         /// start, as App.OnStartup calls PadForge's before anything else
         /// starts (App.xaml.cs 365). PadForge's own rule decides what the
         /// record does (DecidePending, 1050-1070), with the preferences read
-        /// from the settings file. Returns true when the helper has the
+        /// from the settings file. The install needs no network, since the
+        /// helper asked the feed about the download when it was made. The
+        /// helper starts at the same time as the box, so it gets a while to
+        /// be there (HelperPatience). Returns true when the helper has the
         /// install, and the program then ends: install.sh starts the box
         /// again when it is done (step 8).</summary>
-        internal static bool TryStartPendingInstall()
+        internal static bool TryStartPendingInstall() =>
+            TryStartPendingInstall(() => UpdateService.ReadUpdatePreferences(SettingsService.FindSettingsFile()));
+
+        internal static bool TryStartPendingInstall(Func<UpdateService.UpdatePreferences?> preferences)
         {
             if (!HasFeed) return false;
             PendingUpdate pending;
@@ -567,9 +611,8 @@ namespace BoxModel
             try
             {
                 pending = ReadPending();
-                action = UpdateService.DecidePending(pending,
-                    () => UpdateService.ReadUpdatePreferences(SettingsService.FindSettingsFile()),
-                    Home, BuildIdentity.Version, BuildIdentity.BuildNumber, BuildIdentity.Commit,
+                action = UpdateService.DecidePending(pending, preferences, Home,
+                    BuildIdentity.Version, BuildIdentity.BuildNumber, BuildIdentity.Commit,
                     BuildIdentity.CommitSha, File.Exists);
             }
             catch (Exception)
@@ -585,7 +628,7 @@ namespace BoxModel
                 pending.Attempted = true;
                 WritePendingFile(pending);
                 using var helper = Prepare(new StagedUpdate(pending.ExePath, pending.ExeSha256), pending.IsPreRelease,
-                    pending.BuildNumber, pending.Commit, pending.DisplayVersion, pending.Version, CancellationToken.None);
+                    pending.BuildNumber, pending.Commit, pending.DisplayVersion, pending.Version, CancellationToken.None, HelperPatience);
                 helper.Commit();
                 return true;
             }
@@ -636,6 +679,13 @@ namespace BoxModel
 
         static readonly TimeSpan AskTimeout = TimeSpan.FromSeconds(10);
 
+        /// <summary>How long a start with an update to install waits for the
+        /// helper's socket. The two start side by side, and a helper that fails
+        /// starts again after 5 seconds
+        /// (padforge-embedded-update.service). Until then the box presents no
+        /// controller.</summary>
+        internal static TimeSpan HelperPatience { get; set; } = TimeSpan.FromSeconds(20);
+
         /// <summary>StartHelper (UpdateService.cs 1224-1293) for the box, for
         /// a download of this run.</summary>
         static UpdateService.IHelperHandle StartHelper(StagedUpdate staged, string expectedCommit,
@@ -648,15 +698,32 @@ namespace BoxModel
                 offer.Version != null ? BuildIdentity.VersionText(offer.Version) : null, ct);
         }
 
+        /// <summary>Has the helper read the digest of a download from the feed
+        /// itself and keep it (update_helper.py, vouch). It names the build in
+        /// the words that Prepare uses, and the helper compares them.</summary>
+        static void Vouch(UpdateOffer offer, CancellationToken ct)
+        {
+            using var answer = Ask(new
+            {
+                op = "vouch",
+                sha256 = offer.Sha256,
+                asset = offer.AssetName,
+                pre = offer.IsPreRelease,
+                major = BuildIdentity.Version.Major,
+                commit = offer.Commit ?? "",
+                build = offer.BuildNumber,
+                version = offer.Version != null ? BuildIdentity.VersionText(offer.Version) : "",
+            }, PrepareTimeout, ct);
+            ThrowIfRefused(answer.RootElement);
+        }
+
         /// <summary>The helper takes the download and reports ready,
         /// uncommitted, once it has copied it, hashed it again, checked it
-        /// against the digest it reads from the feed itself and unpacked it.
+        /// against the digest it read from the feed itself and unpacked it.
         /// Commit starts the install, and Abort, or disposing it uncommitted,
-        /// has the helper drop it. The helper's refusals are PadForge's
-        /// (UpdateService.cs 146-184): a file that does not match its digest,
-        /// a payload of another build, or a helper that does not answer.</summary>
+        /// has the helper drop it.</summary>
         static UpdateService.IHelperHandle Prepare(StagedUpdate staged, bool pre, int build, string expectedCommit,
-            string display, string version, CancellationToken ct)
+            string display, string version, CancellationToken ct, TimeSpan patience = default)
         {
             string file = Path.GetFileName(staged.ExePath ?? "");
             int cut = file.IndexOf('_');
@@ -673,13 +740,21 @@ namespace BoxModel
                 build,
                 display = display ?? "",
                 version = version ?? "",
-            }, PrepareTimeout, ct);
+            }, PrepareTimeout, ct, patience);
             var root = answer.RootElement;
+            ThrowIfRefused(root);
+            if (!root.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String) throw Refused(root);
+            return new HelperHandle(id.GetString());
+        }
+
+        /// <summary>The helper's refusals are PadForge's (UpdateService.cs
+        /// 146-184): a file that does not match its digest, a payload of
+        /// another build, or a helper that does not answer.</summary>
+        static void ThrowIfRefused(JsonElement root)
+        {
             if (Flag(root, "mismatch")) throw new UpdateVerificationException();
             if (Flag(root, "wrong_build")) throw new UpdateHelperException(HelperFailure.WrongBuild);
-            if (!Flag(root, "ok") || !root.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String)
-                throw Refused(root);
-            return new HelperHandle(id.GetString());
+            if (!Flag(root, "ok")) throw Refused(root);
         }
 
         sealed class HelperHandle : UpdateService.IHelperHandle
@@ -731,15 +806,15 @@ namespace BoxModel
         /// line of JSON, as the page server asks the setup helper
         /// (PageServer.cs, AskHelper). A helper that is not there, does not
         /// answer in time or answers with no JSON is PadForge's helper that
-        /// never reported ready (HelperFailure.NoAnswer).</summary>
-        static JsonDocument Ask(object request, TimeSpan timeout, CancellationToken ct)
+        /// never reported ready (HelperFailure.NoAnswer). One that is not
+        /// there gets <paramref name="patience"/> to come.</summary>
+        static JsonDocument Ask(object request, TimeSpan timeout, CancellationToken ct, TimeSpan patience = default)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(timeout);
             try
             {
-                using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-                socket.ConnectAsync(new UnixDomainSocketEndPoint(HelperSocket), cts.Token).AsTask().GetAwaiter().GetResult();
+                using var socket = Connect(patience, cts.Token);
                 using var stream = new NetworkStream(socket, ownsSocket: false);
                 byte[] line = [.. JsonSerializer.SerializeToUtf8Bytes(request), (byte)'\n'];
                 stream.WriteAsync(line, cts.Token).AsTask().GetAwaiter().GetResult();
@@ -761,6 +836,30 @@ namespace BoxModel
             catch (Exception ex) when (ex is OperationCanceledException or SocketException or IOException or JsonException)
             {
                 throw new UpdateHelperException(HelperFailure.NoAnswer);
+            }
+        }
+
+        /// <summary>The helper's socket is not there before the helper has
+        /// started, refuses until it listens and is closed to the box's user
+        /// until the helper has opened it to them (update_helper.py,
+        /// serve).</summary>
+        static Socket Connect(TimeSpan patience, CancellationToken ct)
+        {
+            long from = Environment.TickCount64;
+            while (true)
+            {
+                var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                try
+                {
+                    socket.ConnectAsync(new UnixDomainSocketEndPoint(HelperSocket), ct).AsTask().GetAwaiter().GetResult();
+                    return socket;
+                }
+                catch (Exception e)
+                {
+                    socket.Dispose();
+                    if (e is not SocketException || Environment.TickCount64 - from >= patience.TotalMilliseconds) throw;
+                }
+                Task.Delay(100, ct).GetAwaiter().GetResult();
             }
         }
 
@@ -823,7 +922,7 @@ namespace PadForge
         /// <summary>The controller's way out once the helper has the
         /// install (UpdateController.cs 657-670). MainWindow closes
         /// PadForge, since its helper waits for that (MainWindow.xaml.cs
-        /// 2756-2760). The box's helper runs install.sh, which stops the
+        /// 2764-2768). The box's helper runs install.sh, which stops the
         /// box and starts it again, so the box runs on until then.</summary>
         private void ExitForUpdate()
         {

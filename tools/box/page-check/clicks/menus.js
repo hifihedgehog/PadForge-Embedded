@@ -1,7 +1,7 @@
 // Checks the Menus part of Macros & Menus (Views/PadPage.xaml
 // 13549-13591 and the head of MenuEditorHost, 16456-16507) on a box. The
 // run makes slot 1 as Add a Controller's Xbox tile does when the box lists
-// no slot (MainWindow.xaml.cs 6264-6281), and deletes it at the end,
+// no slot (MainWindow.xaml.cs 6264-6281 at bb59658c8), and deletes it at the end,
 // whatever happened before. On a slot that was there, the menus it added
 // are removed instead. Each write the page sends is read back on a fresh
 // connection. The notes name no slot or device: they give counts and
@@ -119,7 +119,7 @@
         await partShows(false, "after the macros' switch");
 
         // New Menu (13551-13560): AddMenuCommand adds a menu, picks it and
-        // shows the menus' part (PadViewModel.cs 6491-6514).
+        // shows the menus' part (PadViewModel.cs 6491-6514 at bb59658c8).
         B.step("New Menu");
         var before = menuIds(now());
         B.click(await B.waitFor(function () { var b = newMenu(); return shown(b) && b; }, 5000, "New Menu"), "New Menu");
@@ -189,7 +189,7 @@
 
         // Enabled (16487-16489) and its reset (16486), ResetSettingCommand
         // with Enabled, which sets it true (SettingResetCommands.cs
-        // 1409-1413).
+        // 1409-1413 at bb59658c8).
         B.step("Enabled");
         var sw = inMenus(".macros-head .switch-check-box input");
         if (!sw.checked) throw new Error("the new menu's switch is off");
@@ -208,7 +208,7 @@
         out.records.push({ line: 16486, check: "Enabled false back to true through ResetSettingCommand, read on a fresh connection, and the switch shows it" });
 
         // Duplicate (16474): DuplicateMenuCommand adds a copy and picks it
-        // (PadViewModel.cs 6530-6552).
+        // (PadViewModel.cs 6530-6552 at bb59658c8).
         B.step("Duplicate");
         await moreItem("Duplicate");   // Common_Duplicate
         var copy = await B.waitFor(function () {
@@ -253,7 +253,7 @@
         out.records.push({ line: 16475, check: "Remove Last Cell invokes RemoveLastCellCommand on the picked menu: CellCount " + cells + " to " + (cells - 1) + ", read on a fresh connection" });
 
         // Remove (16479-16481): RemoveMenuCommand removes the picked menu
-        // and picks the last one left (PadViewModel.cs 6516-6528).
+        // and picks the last one left (PadViewModel.cs 6516-6528 at bb59658c8).
         B.step("Remove");
         await moreItem("Remove");   // Common_Remove
         await B.waitFor(function () {

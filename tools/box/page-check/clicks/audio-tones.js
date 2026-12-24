@@ -24,7 +24,7 @@
 // The run deletes its controller at the end, whatever happened before. Run
 // it with the settings copied first and put back after, where the
 // box lists no controller, with the joystick running:
-// sudo ~/fixture/uinput-joystick 600 28de:1302
+// uinput-joystick 600 28de:1302 (tools/linux-probe/uinput-joystick.c)
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -128,6 +128,7 @@
         }, 10000, "Lights & Sound on the strip");
         B.click(lights, "Lights & Sound");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Sound Output card");
+        await B.ownOffer();
         moreWasOpen = more().classList.contains("expanded");
         if (!moreWasOpen) B.click(one(more(), ":scope > .fold-line > .fold-head", "More's head"), "More's head");
         await B.waitFor(function () { return more().classList.contains("expanded"); }, 3000, "More to open");

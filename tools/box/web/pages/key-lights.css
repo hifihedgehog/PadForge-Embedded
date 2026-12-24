@@ -19,12 +19,14 @@
 /* The Viewbox's room and the canvas in it, at the picture's own size and
    scaled down from its corner to fit (pages/key-lights.js, fitCanvas). The
    canvas keeps left to right in any language and draws in the body face
-   (83 and 106). */
+   (83 and 106). A finger that starts sideways draws the band over the
+   lights, and one that starts up or down scrolls the page. */
 .key-lights-fit { position: relative; overflow: hidden; }
 .key-lights-canvas {
     position: absolute;
     inset-inline-start: 0;
     top: 0;
+    touch-action: pan-y;
     direction: ltr;
     transform-origin: 0 0;
     font-family: var(--BodyFontFamily);

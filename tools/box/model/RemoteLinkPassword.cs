@@ -1,6 +1,6 @@
 // Remote Link's password dialog on the box. PadForge asks for a password
 // when the pairing identity's protection is set to Portable: Password
-// (InputService.cs 743-778), from a step the dispatcher runs after the
+// (InputService.cs 743-778 at bb59658c8), from a step the dispatcher runs after the
 // picker settles, and to unlock such an identity when Remote Link starts
 // (EnsureIdentityUnlocked, 783-805), which turning Remote Link on from the
 // page reaches inside that set (12335-12340). Both read the answer after
@@ -26,9 +26,9 @@ namespace PadForge.Services
     {
         /// <summary>The unlock PadForge asks for as its engine starts with
         /// Remote Link on and the identity behind a password
-        /// (StartRemoteLinkIfEnabled, InputService.cs 13161-13168, which
+        /// (StartRemoteLinkIfEnabled, InputService.cs 13250-13257, which
         /// MainWindow's constructor reaches through Start, MainWindow.xaml.cs
-        /// 2713, and InputService.cs 2547). The box starts the engine before
+        /// 2721, and InputService.cs 2551). The box starts the engine before
         /// it serves pages (CoreHost), so that first ask found no page and
         /// left the identity locked. Once pages are served, the box runs
         /// PadForge's start again for that case alone, and the dialog waits
@@ -52,7 +52,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The password dialog the page shows over any page, or null
         /// while none is up. PadForge shows it with ShowDialog over its main
-        /// window (InputService.cs 763-765 and 796-798).</summary>
+        /// window (InputService.cs 761-763 and 794-796).</summary>
         public Views.RemoteLinkPasswordDialog RemoteLinkPasswordDialog
         {
             get => _remoteLinkPasswordDialog;
@@ -72,7 +72,7 @@ namespace PadForge.Views
         /// cleared when the box stops (CoreHost.Stop). While it is null,
         /// ShowDialog answers at once, as for a dialog closed with no answer,
         /// and an identity that needs a password stays locked, as PadForge
-        /// leaves it when it cannot ask (InputService.cs 789-791).</summary>
+        /// leaves it when it cannot ask (InputService.cs 787-789).</summary>
         internal static ViewModels.DashboardViewModel Shows;
 
         // The dialogs up, the newest last, as RemoteLinkPair.cs keeps its

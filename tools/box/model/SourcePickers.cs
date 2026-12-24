@@ -1,5 +1,5 @@
 // The lists of a macro step's Device and Axis pickers, which PadForge's pad
-// page fills from its code-behind (PadPage.xaml.cs 6469-6678): the devices
+// page fills from its code-behind (PadPage.xaml.cs 6469-6678 at bb59658c8): the devices
 // assigned to the pad's slot, and the axes of the device the step picked.
 // A lines.json slice, PadPage.SourcePickers.cs, copies the two handlers, the
 // guard that holds the step's pair across a refill (6553-6582), the hook
@@ -28,7 +28,7 @@ namespace PadForge.ViewModels
 {
     /// <summary>
     /// What a step's two source pickers hold in PadForge: the ItemsSource
-    /// each handler sets (PadPage.xaml.cs 6511, 6529, 6540 and 6550) and the
+    /// each handler sets (PadPage.xaml.cs 6511, 6529, 6540 and 6550 at bb59658c8) and the
     /// Tag that keeps each picker's refill hook (6603-6604). A list is raised
     /// when its items differ from the last, so a refill that finds the same
     /// items sends nothing.
@@ -63,7 +63,7 @@ namespace PadForge.ViewModels
         /// <summary>Whether two lists hold the same items in the same order:
         /// the same devices, or axes of the same index and name, since the
         /// handler makes a new AxisPickerItem for each axis on each refill
-        /// (PadPage.xaml.cs 6544-6549).</summary>
+        /// (PadPage.xaml.cs 6744-6749).</summary>
         static bool Same(IEnumerable a, IEnumerable b)
         {
             if (ReferenceEquals(a, b)) return true;

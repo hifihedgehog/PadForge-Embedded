@@ -2,8 +2,8 @@
 // card's device tools, DevicesPage.xaml 2790-2809) and their two dialogs
 // (pages/devices-bliss.js) on a box that reads a Bliss-Box GPA 4.86 test
 // port on uhid, player 1, 16D0:0D04, which answers the API's feature
-// reports as BlissBoxSession.cs asks them (a fixture kept on the board,
-// bliss-standin.py). The run turns Read Bliss-Box Adapters on if it is off
+// reports as BlissBoxSession.cs asks them
+// (tools/linux-probe/bliss-standin.py). The run turns Read Bliss-Box Adapters on if it is off
 // and puts it back after. With --set '{"phase":"n64"}' the port holds an
 // N64 controller with a Controller Pak, and the run checks:
 // - The port's row shows Player Number, Back Up Controller Pak and Restore
@@ -86,7 +86,7 @@
     var PAK_NAME = "Controller Pak port {0}.mpk";                                                             // 1672
     var VID = 0x16D0, PLAYER1 = 0x0D04;
     // The test port's pak at the start, and the file the restore writes
-    // (bliss-standin.py, pattern_initial and pattern_restore).
+    // (tools/linux-probe/bliss-standin.py, pattern_initial and pattern_restore).
     function initialByte(i) { return ((i * 37) ^ (i >> 5)) & 0xFF; }
     function restoreByte(i) { return ((i * 53) ^ 0xA5 ^ (i >> 7)) & 0xFF; }
     var startHash = location.hash;
@@ -560,8 +560,8 @@
         // and then, on the service's next pass, copy the adapter's own
         // picture into the settings and save them at once
         // (DreamcastScreenService.cs 213 and 316-324), which writes the
-        // save's words over the status (SettingsService.cs 5125-5130 and
-        // 5258-5259). Both can land within one of the kit's polls, so the
+        // save's words over the status (SettingsService.cs 5151-5156 and
+        // 5284-5285). Both can land within one of the kit's polls, so the
         // status is watched from the press, and the save's words stand for
         // the mode's here. The dialog opened again shows that the Save's
         // lines ran.

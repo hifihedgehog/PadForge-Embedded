@@ -79,14 +79,16 @@
     // The kinds the step's file dialog offers first, sounds and sound
     // packages (FileDialog_SoundFileFilter's first filter), as the
     // picker's accept list. The browser's picker offers every file after
-    // them, as the dialog's All Files does, and the box keeps a file of
-    // these kinds only, since it keeps it beside its program
+    // them, as the dialog's All Files does. The box keeps a file of these
+    // kinds only, and Ogg, which the filter does not name and the box plays
     // (model/PageRoot.PickSound.cs, SoundFileKinds).
     function accept() {
         var groups = SW.FileDialog_SoundFileFilter.split("|");
-        return (groups[1] || "").split(";").map(function (p) { return p.trim(); })
+        var kinds = (groups[1] || "").split(";").map(function (p) { return p.trim(); })
             .filter(function (p) { return p.indexOf("*.") === 0 && p.length > 2; })
-            .map(function (p) { return p.substring(1); }).join(",");
+            .map(function (p) { return p.substring(1); });
+        if (kinds.indexOf(".ogg") < 0) kinds.push(".ogg");
+        return kinds.join(",");
     }
 
     // A file on its way to the box. PadForge's file dialog holds the window
@@ -95,9 +97,10 @@
 
     // Opens the computer's file picker for one file and posts it to
     // /transfer/ marked for an open dialog. done(token) runs once the box
-    // holds it, and done(null) when the picker closed with no file or the
-    // box took none.
-    function chooseFile(done) {
+    // holds it, and done(null) when the picker closed with no file. A file the
+    // box did not take gets a notice under title, and nothing else happens, so
+    // a window that is open stays open.
+    function chooseFile(title, done) {
         if (posting) return;
         var input = h("input"), over = false;
         input.type = "file";
@@ -115,19 +118,9 @@
                 return;
             }
             posting = true;
-            global.fetch("/transfer/", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                body: file
-            }).then(function (r) {
-                return r.status === 200 ? r.json() : null;
-            }).then(function (answer) {
-                return answer && typeof answer.token === "string" ? answer.token : null;
-            }, function () { return null; }).then(function (token) {
+            global.BoxShell.postFiles([file], { title: title }).then(function (tokens) {
                 posting = false;
-                end(token);
+                if (tokens.length) end(tokens[0]);
             });
         });
         input.click();
@@ -147,7 +140,7 @@
             m.invoke(pad, "BrowseSoundFile_Click", { $ref: step.$id });
             return;
         }
-        chooseFile(function (token) {
+        chooseFile(SW.Macro_Sound_BrowseFiles, function (token) {
             var now = model();
             if (token && now) now.invoke(pad, "BrowseSoundFile_Click", { $ref: step.$id, token: token });
         });
@@ -338,7 +331,7 @@
     // (111-115, PadPage.xaml.cs 2971-2981).
     function browseFiles(v) {
         if (shown !== v || !offers(v.obj, "BrowseButton_Click")) return;
-        chooseFile(function (token) {
+        chooseFile(SW.PickSound_Title, function (token) {
             if (shown !== v) return;
             model().invoke(v.obj, "BrowseButton_Click", token ? { token: token } : null);
         });

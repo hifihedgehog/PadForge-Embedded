@@ -229,7 +229,8 @@ namespace System.Windows.Data
             {
                 var property = Named(owner.GetType(), step.Name);
                 if (property == null || !property.CanRead) return false;
-                value = property.GetValue(owner);
+                try { value = property.GetValue(owner); }
+                catch (TargetInvocationException) { return false; }
                 return true;
             }
             if (!Indexer(owner, step.Index, CultureInfo.InvariantCulture, out var indexer, out var args) || !indexer.CanRead) return false;

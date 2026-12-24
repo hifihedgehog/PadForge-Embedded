@@ -257,7 +257,8 @@
     // text on the box as it is typed, as pages/pad-macros.js sends a
     // macro's name (nameBox). The box answers each set with the text. An
     // answer to a set still waiting leaves the text alone, and a text
-    // nobody here typed replaces it.
+    // nobody here typed replaces it. settle waits on the same list of sets,
+    // so the list is emptied and never replaced.
     function nameRow(v, Kit) {
         var d = v.obj, src = v.src;
         var row = Kit.settingRow({ minHeight: 44 });
@@ -277,9 +278,8 @@
             src.set(d, "NameBoxText", t);
             src.settle(d, "NameBoxText", function (now) {
                 if (round !== typed) return;
-                waiting = [];
                 put(str(now), true);
-            });
+            }, waiting);
         });
         src.watch(d, "NameBoxText", function (now) {
             var t = str(now), i = waiting.indexOf(t);
@@ -288,7 +288,7 @@
                 if (!waiting.length) put(t, true);
                 return;
             }
-            waiting = [];
+            waiting.length = 0;
             put(t, false);
         });
         row.add(h("div", "pr-dlg-label rc-label", SW.Recorder_NameLabel), input);

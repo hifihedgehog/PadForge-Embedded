@@ -2,7 +2,7 @@
 // PadPage.xaml 10706-11910) on a box with a DualSense: the test one that
 // tools/linux-probe/uhid-persona.c makes. The run makes an
 // Xbox controller holding that device, as Add a Controller's tiles make one
-// (MainWindow.xaml.cs 6264-6281), opens its Lights & Sound section and
+// (MainWindow.xaml.cs 6264-6281 at bb59658c8), opens its Lights & Sound section and
 // reads each write back on a fresh connection. The page is the focused
 // window throughout (focusPage), so a click moves the focus and raises blur
 // as a person's does, and the swatches are pressed with the real mouse

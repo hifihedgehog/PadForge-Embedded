@@ -121,23 +121,39 @@ namespace BoxModel
 
         /// <summary>A page of the browser on which somebody sets the windows
         /// up. It says every few seconds that it is open, since a browser that
-        /// goes away says nothing.</summary>
+        /// goes away says nothing. More than one can have it open.</summary>
         internal sealed class SetupPage
         {
             private const int StaysFor = 12000;
-            private long _until;
+            private readonly Dictionary<string, long> _until = new();
 
             internal bool Open => Rests > 0;
 
             /// <summary>How long it counts as open from now, in
-            /// milliseconds.</summary>
-            internal int Rests => (int)Math.Max(0, Volatile.Read(ref _until) - Environment.TickCount64);
+            /// milliseconds. The page that stays the longest counts.</summary>
+            internal int Rests
+            {
+                get
+                {
+                    long last = 0;
+                    lock (_until)
+                        foreach (long until in _until.Values) last = Math.Max(last, until);
+                    return (int)Math.Max(0, last - Environment.TickCount64);
+                }
+            }
 
-            internal void Says(bool open)
+            /// <param name="page">The name of the page that says so.</param>
+            internal void Says(bool open, string page = "")
             {
                 bool was = Open;
-                Volatile.Write(ref _until, open ? Environment.TickCount64 + StaysFor : 0);
-                if (was != open) Wake?.Invoke();
+                long now = Environment.TickCount64;
+                lock (_until)
+                {
+                    foreach (string gone in _until.Where(p => p.Value <= now).Select(p => p.Key).ToArray()) _until.Remove(gone);
+                    if (open) _until[page] = now + StaysFor;
+                    else _until.Remove(page);
+                }
+                if (was != Open) Wake?.Invoke();
             }
         }
 

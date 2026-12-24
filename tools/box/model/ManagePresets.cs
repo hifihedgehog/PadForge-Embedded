@@ -25,7 +25,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Controller Presets dialog the Extended card has open,
         /// which the page shows, or null while none is open. The card shows
-        /// it with ShowDialog (PadPage.xaml.cs 5821).</summary>
+        /// it with ShowDialog (PadPage.xaml.cs 6020).</summary>
         public Views.ManageProfilesDialog ManageProfilesDialog
         {
             get => _manageProfilesDialog;

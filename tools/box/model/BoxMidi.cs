@@ -154,6 +154,12 @@ namespace BoxModel
                 try { c = listener.Accept(); }
                 catch (Exception) { return; }
                 c.Blocking = false;
+                // A program on Linux reads the device only while it has the
+                // port open (sound/usb/midi.c, substream_open), and what the
+                // socket holds by then it gets in one burst. The kernel
+                // raises this to its smallest buffer, room for six messages,
+                // and Send refuses the rest as it does for a full one.
+                c.SendBufferSize = 1;
                 Socket old;
                 lock (_lock)
                 {

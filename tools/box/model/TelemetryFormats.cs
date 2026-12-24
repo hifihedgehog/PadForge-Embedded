@@ -25,7 +25,7 @@ namespace PadForge.ViewModels
         /// <summary>The custom telemetry formats dialog the Extras page has
         /// open, which the page shows, or null while none is open. PadForge's
         /// Extras page shows it with ShowDialog (ExtrasPage.xaml.cs
-        /// 186).</summary>
+        /// 210).</summary>
         public Views.CustomTelemetryFormatsDialog CustomTelemetryFormatsDialog
         {
             get => _customTelemetryFormatsDialog;
@@ -61,7 +61,7 @@ namespace PadForge.Views
         }
 
         /// <summary>Game Telemetry's custom formats button (ExtrasPage.xaml
-        /// 1166-1168), a page call.</summary>
+        /// 1575-1577), a page call.</summary>
         internal void GameTelemetryFormats() => GameTelemetryFormatsButton_Click(this, new RoutedEventArgs());
     }
 

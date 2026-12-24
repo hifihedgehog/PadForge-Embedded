@@ -4,6 +4,9 @@
 //   CoreCheck --show LIBS rules
 //     The rules that need no board: which mode of a display is taken, where a
 //     picture goes on it, and the name in its description.
+//   CoreCheck --show LIBS rests
+//     How often the screen's thread turns for a source that says how long it can
+//     rest. No display is needed.
 //   CoreCheck --show LIBS play STREAM [memory] [on SOCKET] [size WxH@HZ]
 //             [rate R] [seconds S] [draw N | magnify] [margins L,T,R,B]
 //             [jitter MS] [times FILE]
@@ -39,13 +42,14 @@ static partial class ScreenCheck
     {
         if (args.Length < 3 || (args[2] is "play" or "sound" && args.Length < 4))
         {
-            Console.WriteLine("usage: CoreCheck --show LIBS rules | play STREAM [options] | watch [SECONDS] | sound STREAM [options]");
+            Console.WriteLine("usage: CoreCheck --show LIBS rules | rests | play STREAM [options] | watch [SECONDS] | sound STREAM [options]");
             return 2;
         }
         if (args[2] == "rules") return Rules();
         string libs = Path.GetFullPath(args[1]);
         BoxCore.Prepare(Path.Combine(libs, "libSDL3.so.0"), Path.Combine(libs, "libwinshim.so"), Console.WriteLine);
         if (!ScreenLib.Present()) { Console.WriteLine("no " + ScreenLib.Lib + " in " + libs); return 1; }
+        if (args[2] == "rests") return Rests();
         if (args[2] == "play") return Play(args);
         if (args[2] == "sound") return Sound(args);
         if (args[2] != "watch") return 2;
@@ -136,6 +140,53 @@ static partial class ScreenCheck
         return s_failed == 0 ? 0 : 1;
     }
 
+    // ----- the rest --------------------------------------------------------
+
+    /// <summary>A source without pictures, which counts its turns.</summary>
+    sealed class Idle(long rest) : IScreenSource
+    {
+        internal int Ticks;
+        internal long First;
+        public long RestMicros => rest;
+        public void Tick()
+        {
+            if (Interlocked.Increment(ref Ticks) == 1) Volatile.Write(ref First, BoxScreen.Micros());
+        }
+        public bool TryTake(out ScreenUnit unit)
+        {
+            unit = default;
+            return false;
+        }
+        public void NeedKeyFrame() { }
+    }
+
+    static int Rests()
+    {
+        const int seconds = 4;
+        using var screen = new BoxScreen(null, Console.WriteLine);
+        screen.Start();
+        void Turns(string what, long rest, int least, int most)
+        {
+            var source = new Idle(rest);
+            long shown = BoxScreen.Micros();
+            screen.Show(source);
+            Thread.Sleep(1000 * seconds);
+            int ticks = Volatile.Read(ref source.Ticks);
+            Is(FormattableString.Invariant($"{what}: {ticks / (double)seconds:0.##} turns a second, from {least} to {most}"), ticks >= least * seconds && ticks <= most * seconds, true);
+            long took = Volatile.Read(ref source.First) - shown;
+            Is(FormattableString.Invariant($"  the first one at once, {took / 1000.0:0.0} ms after it was shown"), took is > 0 and < 50_000, true);
+            // A turn that is asked for does not wait for the time.
+            screen.Wake();
+            Thread.Sleep(50);
+            Is("  and one more when it is woken", Volatile.Read(ref source.Ticks) > ticks, true);
+        }
+        Turns("while a stream runs", 5_000, 150, 210);
+        Turns("while a PC is asked or looked for", 100_000, 8, 12);
+        Turns("once a picture is over", long.MaxValue, 0, 3);
+        Console.WriteLine(s_failed == 0 ? "all rests hold" : s_failed + " failed");
+        return s_failed == 0 ? 0 : 1;
+    }
+
     // ----- a stream --------------------------------------------------------
 
     /// <summary>A saved stream, whose units come at a steady rate from a thread
@@ -193,6 +244,7 @@ static partial class ScreenCheck
         }
 
         public void Tick() => Ticks++;
+        public long RestMicros => 5_000;
         public bool TryTake(out ScreenUnit unit) => _queue.TryDequeue(out unit);
         public void NeedKeyFrame() => Wanted++;
     }

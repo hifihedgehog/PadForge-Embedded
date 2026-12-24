@@ -7,7 +7,10 @@
 #
 # Ported from usr/lib/raspberrypi-sys-mods/sshswitch in raspberrypi-sys-mods
 # at 15fa448. The image's boot partition is always /boot/firmware, so the
-# lookup through get_fw_loc is left out.
+# lookup through get_fw_loc is left out. The original removes the file first
+# and enables sshd after it. Here the file goes last, once the link that
+# enables sshd is on the card. The two lie on two file systems, so a power cut
+# could otherwise leave neither, and rpi-preseed writes no second file.
 #
 # Copyright: 2015 Raspberry Pi Foundation
 #
@@ -39,15 +42,16 @@ set -e
 
 FWLOC=/boot/firmware
 
-FOUND=0
+set --
 for file in "$FWLOC/ssh" "$FWLOC/ssh.txt"; do
   [ -e "$file" ] || continue
-  FOUND=1
-  rm -f "$file"
+  set -- "$@" "$file"
 done
 
-if [ "$FOUND" = "1" ]; then
+if [ $# -gt 0 ]; then
   systemctl enable --now --no-block ssh
+  sync -f /etc/systemd/system
+  rm -f "$@"
 fi
 
 exit 0

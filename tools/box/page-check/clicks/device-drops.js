@@ -1,5 +1,5 @@
 // Puts a device on a controller by the two drags between the Devices page
-// and the sidebar (MainWindow.xaml.cs 5444-5525), with the real mouse and
+// and the sidebar (MainWindow.xaml.cs 5444-5525 at bb59658c8), with the real mouse and
 // the browser's own drag and drop (cdp.py's cdpMouse and cdpDrag), on a
 // box that lists no controller at the start and has a connected device.
 // The run makes two Xbox controllers, as Add a Controller's tiles make

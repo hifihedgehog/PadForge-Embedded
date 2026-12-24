@@ -1,6 +1,6 @@
 // Checks Copy From (Views/CopyFromDialog.xaml) on a box. The run makes
 // slot 2 as Add a Controller's Xbox tile does, so that slot 1's mappings
-// are a source for slot 2's Copy From (MainWindow.xaml.cs 8784-8916), and
+// are a source for slot 2's Copy From (MainWindow.xaml.cs 8784-8916 at bb59658c8), and
 // opens the dialog from slot 2's Mappings More (PadPage.xaml 3209-3232) as
 // a person does. The page's dialog is checked against the box's on a fresh
 // connection. Cancel closes it with nothing copied. Copy and a double click

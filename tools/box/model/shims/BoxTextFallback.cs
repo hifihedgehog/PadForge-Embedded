@@ -591,20 +591,25 @@ namespace BoxModel
 
         /// <summary>The face that draws a cell. Signs and Latin letters take
         /// the family's faces first, as WPF does, and another script's
-        /// letters its own font first.</summary>
+        /// letters its own font first. The emoji font comes before the others
+        /// in the two ranges where WPF's table begins with it, and after them
+        /// elsewhere.</summary>
         static Face FaceFor(string text, in Cell cell, bool own, string script, List<Face> faces, CultureInfo culture)
         {
             string part = text.Substring(cell.At, cell.Length);
             bool family = !own || script == "Latn";
             if (family) foreach (var f in faces) if (f.HasAll(part)) return f;
+            bool emoji = _emoji?.HasAll(part) == true;
+            if (emoji && cell.CodePoint is >= 0x1F000 and <= 0x1F6FF or >= 0x1F900 and <= 0x1F9FF) return _emoji;
             foreach (string file in FilesFor(cell.CodePoint, script, culture))
                 if (Fallback(file, faces[0].Light) is Face f && f.HasAll(part)) return f;
+            if (emoji) return _emoji;
             if (!family) foreach (var f in faces) if (f.HasAll(part)) return f;
             // No face has the whole cluster: the first with its base.
             foreach (var f in faces) if (f.Has(cell.CodePoint)) return f;
             foreach (string file in FilesFor(cell.CodePoint, script, culture))
                 if (Fallback(file, faces[0].Light) is Face f && f.Has(cell.CodePoint)) return f;
-            return faces[0];
+            return _emoji?.Has(cell.CodePoint) == true ? _emoji : faces[0];
         }
 
         /// <summary>Shapes cells start to end, one segment, and gives its

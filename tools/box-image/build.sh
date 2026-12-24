@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds the box's image with Raspberry Pi's image builder, rpi-image-gen,
-# on a Raspberry Pi OS or Debian 13 arm64 machine that has the builder's
-# dependencies (its install_deps.sh).
+# Builds the box's image with Raspberry Pi's image builder, rpi-image-gen, on
+# Debian or Ubuntu with the builder's dependencies (its install_deps.sh). The
+# machine is arm64, or x64 with qemu-user-binfmt.
 #
 #   build.sh PAYLOAD [WORK_DIR [IGconf_NAME=VALUE ...]]
 #

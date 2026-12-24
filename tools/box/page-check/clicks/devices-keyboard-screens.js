@@ -17,7 +17,7 @@
 // (tools/linux-probe/g19-board.c, given "key 08", then "key 00" half a second
 // later, and the next "key 08" two seconds after that, its OK key). PadForge
 // shows a key lit for 0.9 s after it is let go (NfcPreviewHoldMs,
-// InputService.cs 358 and 6775-6789), so a key pressed again within that time
+// InputService.cs 358 and 6775-6789 at bb59658c8), so a key pressed again within that time
 // never goes dark. For each the run checks:
 // - The row's line says what draws the screen, its button names the kind of
 //   screen, its keys carry PadForge's names, and the key the stand-in presses
@@ -178,7 +178,7 @@
         await row();
         // The search finds the row by its title's words, which its label
         // does not hold as they stand (SettingSearch.Terms, 1229).
-        var search = q("#page-settings .st-search input") || q('#page-settings input[type="search"], #page-settings .st-head input');
+        var search = q("#page-settings .st-search input") || q('#page-settings input[type="search"]');
         check(!!search, "the page has no search box");
         await B.typeLive(search, TITLE, "the search box", 20);
         await B.waitFor(function () { return shown(item()) && qa("#page-settings .st-item").filter(shown).length === 1; }, 8000,

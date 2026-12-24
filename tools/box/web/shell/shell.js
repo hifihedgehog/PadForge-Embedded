@@ -66,13 +66,17 @@
     }).join("");
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
-    // key). Where a word names the app, PadForge stands in for PadForge.
+    // key).
     var W = Shell.words = BoxWords({
         Common_Enabled: "Enabled",                     // 75
         Common_Disabled: "Disabled",                   // 76
         Common_Idle: "Idle",                           // 99
         Common_Offline: "Offline",                     // 101
         Common_Close: "Close",                         // 4674
+        Common_Paste: "Paste",                         // 72
+        Status_PasteFailed_Format: "Failed to paste: {0}", // 267
+        Extras_Automation_NotSaved: "PadForge could not save the file.", // 674
+        Settings_ThemeAddUnreadable: "PadForge can\u2019t read that file.", // 1117
         Review_Title: "Read Your Recording",           // 1373
         Review_Lead: "Read what you will share. Turn off a part to leave it out, then save. Nothing leaves this PC unless you post it.", // 1388
         Review_Empty: "Nothing of this part happened while it recorded.", // 1402
@@ -116,7 +120,6 @@
         Home_Title: "Home",                            // 332
         Home_Controllers: "Controllers",               // SearchService.cs 568
         Dashboard_Slot: "Slot",                        // 386
-        Engine_Forging: "Forging",                     // 427
         Extras_Title: "Extras",                        // 438
         Dashboard_NoDevice: "No device",               // 1085
         Settings_Title: "Settings",                    // 1088
@@ -142,9 +145,10 @@
     }
     Shell.format = format;
 
-    // Events: "link" when the socket opens or closes, and "slots" after the
-    // pane is drawn again for a change of the controllers, the engine or the
-    // root. on() returns the function that stops the calls.
+    // Events: "link" when the socket opens or closes and once more when it has
+    // stayed closed (Shell.offline), and "slots" after the pane is drawn again
+    // for a change of the controllers, the engine or the root. on() returns
+    // the function that stops the calls.
 
     var handlers = {};
     Shell.on = function (name, fn) {
@@ -160,18 +164,28 @@
             try { fn(data); } catch (e) { if (global.console) console.error(e); }
         });
     }
-    Shell.emit = emit;
 
     // The box's state
 
     Shell.link = false;    // the socket is open
+    Shell.offline = false; // it has been closed for longer than a short break
 
     // PadForge's state comes over the same socket. The box's graph and
     // change messages go to the model (data/model.js), and the model's set
-    // and invoke messages go out on the socket while it is open. A model
-    // running on a fixture is left alone.
+    // and invoke messages go out on the socket while it is open.
     var Model = global.padforge && global.padforge.model;
-    var toModel = !!Model && !Model.fixture;
+
+    // The box sends a page nothing while it is hidden: behind another tab,
+    // minimized, or on a phone that is off (model/CoreHost.cs, PageHidden).
+    // It takes a page that connects for a shown one. The page says it on each
+    // change, and as it gains the focus or comes back whole, since a browser
+    // can wake a page without a word that it shows. Shown again, the page gets
+    // everything it missed.
+    var hiddenTold = false;
+    function tellHidden() {
+        var hidden = document.visibilityState !== "visible";
+        if (hidden !== hiddenTold && invoke(rootOf(), "PageHidden", hidden)) hiddenTold = hidden;
+    }
 
     // The page's root (model/PageRoot.cs), or null before the box sends it.
     function rootOf() { return Model && Model.root ? Model.root() || null : null; }
@@ -180,7 +194,7 @@
     // Runs a call or command of the box's on obj while the socket is open.
     // Returns whether it went.
     function invoke(obj, name, arg) {
-        return !!obj && Shell.link && toModel && Model.invoke(obj, name, arg);
+        return !!obj && Shell.link && !!Model && Model.invoke(obj, name, arg);
     }
     Shell.invoke = invoke;
 
@@ -296,39 +310,51 @@
         else tip = W.Main_Active;
         return { type: typeOf(item.IconKey), lit: lit, cooling: cooling, making: making, tip: tip };
     }
-    Shell.pillOf = pillOf;
 
     // The socket
 
+    // A page connects again about 2 s after a short break. Its pages draw
+    // the loss (Shell.offline) only once it has lasted longer, so that Home's
+    // buttons do not go and come with each break.
+    var BREAK_MS = 4000, offlineTimer = null;
     function setLink(up) {
         Shell.link = up;
+        if (up) {
+            clearTimeout(offlineTimer);
+            offlineTimer = null;
+            Shell.offline = false;
+        } else if (!Shell.offline && !offlineTimer) {
+            offlineTimer = setTimeout(function () {
+                offlineTimer = null;
+                Shell.offline = true;
+                schedule();
+                emit("link", false);
+            }, BREAK_MS);
+        }
         schedule();
         emit("link", up);
     }
 
-    // A refused request (model/PageServer.cs 111-120). While 20 or more
-    // requests were refused in the last minute, the box answers every
-    // request with 429, the right code or not, so a page whose cookie went
-    // stale must stop asking. On 401 the page loads again. Its address has
-    // no ?code= by then (32), so the box answers with its own page that asks
-    // for the code, and that page asks nothing more. On 429 the page waits
-    // the box's minute. Returns true when the box refused.
-    function refused(r, again) {
-        if (r.status === 401) { location.reload(); return true; }
-        if (r.status === 429) { setTimeout(again, 60000); return true; }
-        return false;
-    }
-
     // A socket the box refuses closes with no reason the page can read, so
     // the page asks for its own page again before it opens one, which the
-    // box answers with 401 or 429 when it refuses, and else with its build.
-    // A box that does not answer is asked again in 2 s.
+    // box answers with 401 when it refuses, and else with its build. On 401
+    // the page loads again. Its address holds no code by then, so the box
+    // answers with its own page that asks for the code. A box that does not
+    // answer is asked again in 2 s. The question itself gets 10 s, since it
+    // can go out on a connection the box has lost, which nobody would answer
+    // for minutes.
     function reconnect() {
-        fetch("/", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
-            if (refused(r, reconnect)) return;
+        var limit = new AbortController();
+        var timer = setTimeout(function () { limit.abort(); }, 10000);
+        fetch("/", { credentials: "same-origin", cache: "no-store", signal: limit.signal }).then(function (r) {
+            clearTimeout(timer);
+            if (r.status === 401) { location.reload(); return; }
             comesFromOther(r.headers.get("X-PadForge-Build"));
             if (!loadWhenFree()) connect();
-        }, function () { setTimeout(reconnect, 2000); });
+        }, function () {
+            clearTimeout(timer);
+            setTimeout(reconnect, 2000);
+        });
     }
 
     // After an update the program that answers is another build than the one
@@ -468,22 +494,40 @@
     // comes into view, when the network is back, and every ten seconds while
     // it shows. An empty message says nothing to the box's model, for which any
     // other one makes this the page that acted last (model/CoreHost.cs, Apply).
-    var line = null;
+    // The box answers it with an empty one (model/PageServer.cs, Live). A box
+    // without power, or out of the network's reach, answers nothing, and the
+    // browser would wait for minutes before it gave the connection up. So a
+    // page that has heard nothing for 25 seconds since it spoke ends the
+    // connection itself. The time a page is out of view does not count, and
+    // neither does the wait for the box's state, with which each connection
+    // begins. It is one message, which can take longer than that over a weak
+    // network, and the box's empty answers wait behind it.
+    var SILENT_MS = 25000, line = null, asked = 0, heard = false;
     function speak() {
-        if (line && line.readyState === 1 && document.visibilityState === "visible") line.send(new Uint8Array(0));
+        if (!line || line.readyState !== 1 || document.visibilityState !== "visible") return;
+        if (asked && Date.now() - asked >= SILENT_MS) {
+            line.end();
+            return;
+        }
+        if (!asked && heard) asked = Date.now();
+        line.send(new Uint8Array(0));
     }
 
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
         var ws = line = new WebSocket(proto + "//" + location.host + "/ws?page=" + Shell.ownName);
+        asked = 0;
+        heard = false;
         ws.onopen = function () {
-            if (toModel) Model.connect(function (msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); });
+            if (Model) Model.connect(function (msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); });
             setLink(true);
         };
         ws.onmessage = function (ev) {
+            asked = 0;
             var m;
             try { m = JSON.parse(ev.data); } catch (e) { return; }
-            if ((m.op === "graph" || m.op === "change") && toModel) Model.receive(m);
+            heard = true;
+            if ((m.op === "graph" || m.op === "change") && Model) Model.receive(m);
             else if (m.op === "transfer") saveTransfer(m);
             else if (m.op === "clipboard") putOnClipboard(m);
             else if (m.op === "open") openOnPage(m);
@@ -495,9 +539,17 @@
         // the page then waits 30 s before it asks again. After any other
         // close it waits 2 s.
         ws.onclose = function (ev) {
-            if (toModel) Model.connect(null);
+            if (Model) Model.connect(null);
             setLink(false);
             setTimeout(reconnect, ev && ev.code === 1011 ? 30000 : 2000);
+        };
+        // Ends a connection whose other side is silent. Its close waits for
+        // an answer too, so the page goes on as if it had come.
+        ws.end = function () {
+            var closed = ws.onclose;
+            ws.onclose = ws.onmessage = ws.onerror = null;
+            try { ws.close(); } catch (e) { }
+            closed();
         };
         ws.onerror = function () { try { ws.close(); } catch (e) { } };
     }
@@ -575,6 +627,8 @@
     // (model/PageRoot.Shell.cs), and the Devices page's rows start a drag
     // while they do (pages/devices.js).
     function onGraph() {
+        hiddenTold = false;
+        tellHidden();
         watch();
         var r = rootOf();
         showStatus(r && r.Main ? r.Main.StatusText : "");
@@ -619,6 +673,73 @@
             }, 250);
         }
     }
+
+    // Files and texts from the page's computer
+
+    // One body posted to /transfer/, which the box answers with a token for
+    // the call that reads it (model/PageServer.cs, ReceiveTransfer). Resolves
+    // with the token, or with null for a body that the box refused or that
+    // did not reach it.
+    function post(headers, body) {
+        return new Promise(function (resolve) {
+            resolve(global.fetch("/transfer/", {
+                method: "POST", credentials: "same-origin", cache: "no-store", headers: headers(), body: body
+            }));
+        }).then(function (r) {
+            return r.status === 200 ? r.json() : null;
+        }).then(function (answer) {
+            return answer && typeof answer.token === "string" ? answer.token : null;
+        }).catch(function () { return null; });
+    }
+
+    // PadForge's notice for a file or a text that was not taken, over
+    // whatever is open. PadForge's own dialogs hand it a path, so it has no
+    // word for a file lost on the way, and the notice says what PadForge
+    // says of a file it cannot read. The box's reasons are English and stay
+    // in its answer.
+    function notTaken(title, words) {
+        global.BoxDialogWindow.ask({ title: title, subtitle: words, cancel: W.Common_Close });
+    }
+
+    // Posts files one after the other and resolves with the tokens, in the
+    // files' order, of the files the box took. A file it did not take is
+    // left out, and one notice says so after the last file. o.title is the
+    // notice's title, the words of the window or the button the files are
+    // for. o.open false posts them as a drop, of which the box takes only
+    // files with a profile's name. o.each, where given, gets each token as
+    // it comes. o.buttons, where given, take no press until the last file is
+    // through, and the one that had the focus has it again then.
+    Shell.postFiles = function (files, o) {
+        var tokens = [], buttons = o.buttons || [], had = document.activeElement;
+        buttons.forEach(function (b) { b.disabled = true; });
+        return files.reduce(function (before, file) {
+            return before.then(function () {
+                return post(function () {
+                    var head = { "X-PadForge-File": encodeURIComponent(file.name) };
+                    if (o.open !== false) head["X-PadForge-Open"] = "1";
+                    return head;
+                }, file);
+            }).then(function (token) {
+                if (!token) return;
+                tokens.push(token);
+                if (o.each) o.each(token);
+            });
+        }, Promise.resolve()).then(function () {
+            buttons.forEach(function (b) { b.disabled = false; });
+            if (buttons.indexOf(had) >= 0 && document.activeElement === document.body) had.focus({ preventScroll: true });
+            if (tokens.length < files.length) notTaken(o.title, W.Settings_ThemeAddUnreadable);
+            return tokens;
+        });
+    };
+
+    // Posts a pasted text and resolves with its token, or, after a notice,
+    // with null. Without a title the notice is titled Paste.
+    Shell.postText = function (text, title) {
+        return post(function () { return { "X-PadForge-Paste": "1" }; }, text).then(function (token) {
+            if (!token) notTaken(title || W.Common_Paste, format(W.Status_PasteFailed_Format, W.Extras_Automation_NotSaved));
+            return token;
+        });
+    };
 
     // What a screen reader hears (Common/LiveText.cs). A line marked
     // aria-live speaks each new text by itself while it stands on the page.
@@ -787,7 +908,7 @@
             del.appendChild(Icons.line("close", 9, 1.6));
             del.addEventListener("click", function (e) {
                 e.stopPropagation();
-                if (invoke(rootOf(), "DeleteSlotDeferred", { PadIndex: item.PadIndex })) expectMove(false);
+                invoke(rootOf(), "DeleteSlotDeferred", { PadIndex: item.PadIndex });
             });
             var host = h("span", "slot-delete-host");
             host.appendChild(del);
@@ -1142,6 +1263,28 @@
         }).filter(Boolean);
     }
 
+    // Runs fn once a device's drag is over whose dragend does not come: a row
+    // that has left the page tells nobody here, and Firefox raises none on a
+    // row that has moved. No mouse or pointer event comes while a drag runs
+    // (HTML, drag and drop), so the first one after its start says it is over.
+    // Gives back what stops the wait.
+    function dragGone(fn) {
+        var stopped = false, types = ["mousemove", "pointerdown"];
+        function stop() {
+            stopped = true;
+            types.forEach(function (t) { document.removeEventListener(t, over, true); });
+        }
+        function over() {
+            stop();
+            fn();
+        }
+        setTimeout(function () {
+            if (!stopped) types.forEach(function (t) { document.addEventListener(t, over, true); });
+        }, 0);
+        return stop;
+    }
+    Shell.dragGone = dragGone;
+
     function takeDeviceDrops() {
         var list = $("slot-list");
         list.addEventListener("dragover", function (e) {
@@ -1166,16 +1309,21 @@
         // A device's drag opens a narrow page's pane, whose pills take the
         // drop, and closes it as it ends. It waits for the drag to have
         // begun, since a page that changes inside dragstart ends the drag.
-        var opened = false;
+        var opened = false, wait = null;
+        function ended() {
+            if (opened) setPane(false);
+            opened = false;
+            if (wait) wait();
+            wait = null;
+        }
         document.addEventListener("dragstart", function (e) {
             if (!narrow.matches || paneOpen || !Shell.takesDeviceDrops || !carriesDevice(e)) return;
             opened = true;
             setTimeout(function () { if (opened) setPane(true); }, 0);
+            if (wait) wait();
+            wait = dragGone(ended);
         });
-        document.addEventListener("dragend", function () {
-            if (opened) setPane(false);
-            opened = false;
-        });
+        document.addEventListener("dragend", ended);
     }
 
     // A controller's page whose slot is gone, deleted here or on another
@@ -1519,16 +1667,18 @@
     // for, each where its ink fits the glyph's (controls/symbols.js). The
     // page does not keep the state in the settings, as PadForge does
     // (MainWindowFullScreen, 6880): a browser goes to full screen only on a
-    // press, so a page cannot come back to it when it opens.
+    // press, so a page cannot come back to it when it opens. A browser that
+    // gives a page no full screen, as Safari on an iPhone, shows no button.
     function buildFullScreen() {
         var b = h("button", "tb-full");
         b.type = "button";
         b.id = "tb-full";
+        b.hidden = document.fullscreenEnabled !== true;
         b.setAttribute("aria-label", W.Main_FullScreen);
         b.addEventListener("click", function () {
             if (document.fullscreenElement) {
-                if (document.exitFullscreen) document.exitFullscreen().catch(function () { });
-            } else if (document.documentElement.requestFullscreen) {
+                document.exitFullscreen().catch(function () { });
+            } else {
                 document.documentElement.requestFullscreen().catch(function () { });
             }
         });
@@ -1562,6 +1712,9 @@
         card.classList.toggle("running", key === "Running");
         card.classList.toggle("idle", key === "Idle" || key === "Stopping");
         $("shell").classList.toggle("running", key === "Running");
+        // The title bar says Offline while a narrow page's pane is folded
+        // (shell.css).
+        $("shell").classList.toggle("offline", Shell.offline);
         var ring = card.querySelector(".engine-ring");
         var heat = key === "Running" ? "lit" : key === "Idle" || key === "Stopping" ? "cooling" : "cold";
         if (ring.getAttribute("data-heat") !== heat) {
@@ -1739,9 +1892,12 @@
             history.replaceState(null, "", location.pathname + location.search + DEFAULT);
             r = parse(DEFAULT);
         }
-        closeDialog(false);
+        // PadForge closes Add a Controller and Search as the page changes,
+        // and the review stays (MainWindow.xaml.cs 6967-6973).
+        if (dialog && dialog.kind !== "review") closeDialog(false);
         closeTypeBar(false);
         setPane(false);
+        if (global.BoxPadKit) global.BoxPadKit.closeContextMenu();
         Object.keys(pages).forEach(function (name) {
             var p = pages[name];
             if (!p.root) return;
@@ -1862,7 +2018,7 @@
         if (!invoke(r, "NavigateToTag", tag)) return;
         // A tag the box already holds draws no answer: SelectedNavTag
         // raises its change only when its value changes (MainViewModel.cs
-        // 423, and the box sends what is raised, Channel.cs 544-545), so
+        // 423, and the box sends what is raised, Channel.cs, OnPropertyChanged), so
         // nothing is kept to wait for one.
         if (!held) sentTags.push({ tag: tag, at: now });
     }
@@ -1879,14 +2035,14 @@
         if (r) tell(tagOf(r), true);
     }
 
-    // The box moves to another page after two of the page's own calls:
-    // CreateController opens the new controller's page (6275-6280), and
-    // DeleteSlotNow leaves a deleted controller's page for Home
-    // (4965-4967). For 10 s after such a call, the page follows the box's
-    // next SelectedNavTag that is no echo of its own. Any other change came
-    // from another page on the same box and is left alone: PadForge has one
-    // window, and each page keeps its own. A page that makes either call
-    // says so through Shell.expectMove.
+    // The box moves to another page after a call of the page's own:
+    // CreateController opens the new controller's page (6275-6280). For 10 s
+    // after it, the page follows the box's next SelectedNavTag that is no
+    // echo of its own. Any other change came from another page on the same
+    // box and is left alone: PadForge has one window, and each page keeps its
+    // own. A page that makes the call says so through Shell.expectMove. A
+    // deleted controller's page needs none of this, since each page leaves it
+    // by itself (leaveGonePad).
     var moving = null;
     function expectMove(focus) {
         if (moving) clearTimeout(moving.timer);
@@ -1940,12 +2096,15 @@
     // title bar, its box there excepted (MainWindow.xaml.cs 6146-6157). Add
     // a Controller closes when a sidebar entry opens a page, the page that
     // shows included (ActivateNavItem, 4607-4619), and stays open on any
-    // other press.
+    // other press. One dialog shows at a time. The review that another took
+    // the place of comes back as that one closes, since the box holds it
+    // until it is closed and Home does not offer its recording meanwhile.
+    // reviewOpener is what the review gives the focus back to then.
 
     var dialog = null;
 
     function openDialog(kind, label, opener) {
-        closeDialog(false);
+        var was = removeDialog();
         setPane(false);
         var ground = h("div", "shell-dialog");
         var frame = h("div", "shell-dialog-frame " + kind);
@@ -1967,14 +2126,16 @@
         });
         $("content").appendChild(ground);
         UI.upgrade(ground);
-        dialog = { kind: kind, ground: ground, frame: frame, opener: opener || document.activeElement };
+        dialog = { kind: kind, ground: ground, frame: frame, opener: opener || document.activeElement,
+            reviewOpener: was && (was.kind === "review" ? was.opener : was.reviewOpener) };
         $("pages").setAttribute("inert", "");
         markNav();
         return dialog;
     }
 
-    function closeDialog(returnFocus) {
-        if (!dialog) return;
+    // Takes the open dialog off the page and returns it, or null.
+    function removeDialog() {
+        if (!dialog) return null;
         var d = dialog;
         dialog = null;
         if (d.closed) d.closed();
@@ -1982,10 +2143,17 @@
         d.ground.remove();
         $("pages").removeAttribute("inert");
         markNav();
+        return d;
+    }
+
+    function closeDialog(returnFocus) {
+        var d = removeDialog();
+        if (!d) return;
         // What opened it can stand in a narrow page's folded pane, whose
         // button then takes the focus.
         var to = d.opener && narrow.matches && $("pane").contains(d.opener) ? $("tb-pane") : d.opener;
         if (returnFocus && to && to.focus) to.focus();
+        if (d.kind !== "review") reviewChanged(d.reviewOpener);
     }
     Shell.closeDialog = closeDialog;
 
@@ -2076,7 +2244,7 @@
 
     // No name in PadForge is near this long. A long text pasted by mistake
     // would hold up the box's other pages while it was searched for, and past
-    // the longest message the box takes it would end the page's connection.
+    // the longest message the box takes it would get no answer.
     var MOST_WORDS = 500;
 
     function askSearch(call, words) {
@@ -2344,7 +2512,6 @@
         input.focus();
         input.select();
     }
-    Shell.openSearch = openSearch;
 
     // Add a Controller (Views/AddControllerView.xaml 93-182,
     // AddControllerViewModel.cs, MainWindow.OpenAddController 6224-6241).
@@ -2458,7 +2625,7 @@
                 radio.addEventListener("change", function () {
                     if (!radio.checked) return;
                     d.selected = c.Device;
-                    if (Model && Shell.link && toModel) Model.set(vm, "SelectedDevice", c.Device);
+                    if (Model && Shell.link) Model.set(vm, "SelectedDevice", c.Device);
                 });
                 label.appendChild(radio);
                 label.appendChild(h("span", "ui-radio-ring"));
@@ -2559,14 +2726,14 @@
     // lines.
     var REVIEW_MOST = 15e6, REVIEW_WHEEL = 3, REVIEW_NOTCH = 100;
 
-    function reviewChanged() {
+    function reviewChanged(opener) {
         var r = rootOf(), vm = r && r.Main ? r.Main.RecordingReview : null;
         if (!vm) {
             if (dialog && dialog.kind === "review") closeDialog(true);
             return;
         }
         if (dialog && dialog.kind === "review" && dialog.vm === vm) return;
-        openReview(vm);
+        openReview(vm, opener);
     }
 
     function closeReview() {
@@ -2574,9 +2741,9 @@
         if (d && d.kind === "review") invoke(d.vm, "Close_Click", null);
     }
 
-    function openReview(vm) {
+    function openReview(vm, opener) {
         var Kit = global.BoxPadKit;
-        var d = openDialog("review", W.Review_Title, document.activeElement);
+        var d = openDialog("review", W.Review_Title, opener || document.activeElement);
         d.vm = vm;
         var src = Kit ? new Kit.Source() : null;
         var frame = d.frame;
@@ -2973,8 +3140,12 @@
         // A box can have several pages open, so the page in front tells the
         // box which page shows again when it comes to the front, and the box
         // keeps that page's parts current (MainWindow.xaml.cs 6990-6994).
+        // Ahead of the tag, which a page sends only while it is shown.
+        ["focus", "pageshow"].forEach(function (name) { window.addEventListener(name, tellHidden); });
+        document.addEventListener("visibilitychange", tellHidden);
         window.addEventListener("focus", tellCurrent);
         document.addEventListener("visibilitychange", function () {
+            asked = 0;
             if (document.visibilityState === "visible") tellCurrent();
             speak();
         });

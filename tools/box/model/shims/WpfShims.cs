@@ -13,16 +13,19 @@
 //   model thread's.
 // - DependencyObject keeps each property's value in a table and calls the
 //   property's changed callback, as WPF's property system does for a local
-//   value. No binding, style, inheritance or animation runs.
-// - The media types hold the values they are made with and draw nothing.
-//   Color and its operations are WPF's arithmetic.
+//   value. Bindings run (WpfShims.Binding.cs). No style, inheritance or
+//   animation does.
+// - The media types hold the values they are made with. RenderTargetBitmap
+//   draws a visual and what was recorded on it (BoxPictures.cs). Color and
+//   its operations are WPF's arithmetic.
 // - CollectionViewSource.GetDefaultView keeps one view for each list, for
-//   each thread, as WPF's ViewManager does. The view filters but does not
-//   group.
+//   each thread, as WPF's ViewManager does. The view filters, sorts by a
+//   comparer and groups by one level.
 // - WeakEventManager holds the target of a handler weakly, as WPF's does.
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Globalization;
 
 namespace BoxModel
@@ -187,9 +190,6 @@ namespace System.Windows.Threading
         /// if it has none: the box calls this on its model thread first.</summary>
         public static Dispatcher ForThisThread() => CurrentDispatcher;
 
-        public static Dispatcher FromThread(Thread thread) =>
-            t_current != null && t_current.Thread == thread ? t_current : null;
-
         internal static void Report(Exception e) => UnhandledReport?.Invoke(e);
 
         public bool CheckAccess() => Thread.CurrentThread == Thread;
@@ -213,9 +213,9 @@ namespace System.Windows.Threading
         public DispatcherOperation BeginInvoke(Delegate method, DispatcherPriority priority, params object[] args) => Queue(method, args, priority);
         public DispatcherOperation BeginInvoke(Action action) => Queue(action, null);
 
-        public DispatcherOperation InvokeAsync(Action callback) => Queue(callback, null);
-        public DispatcherOperation InvokeAsync(Action callback, DispatcherPriority priority) => Queue(callback, null, priority);
-        public DispatcherOperation InvokeAsync(Action callback, DispatcherPriority priority, CancellationToken token) => Queue(callback, null, priority);
+        public DispatcherOperation InvokeAsync(Action callback) => Queue(callback, null, taskTellsFailure: true);
+        public DispatcherOperation InvokeAsync(Action callback, DispatcherPriority priority) => Queue(callback, null, priority, taskTellsFailure: true);
+        public DispatcherOperation InvokeAsync(Action callback, DispatcherPriority priority, CancellationToken token) => Queue(callback, null, priority, taskTellsFailure: true);
         public DispatcherOperation<T> InvokeAsync<T>(Func<T> callback) => InvokeAsync(callback, DispatcherPriority.Normal);
         public DispatcherOperation<T> InvokeAsync<T>(Func<T> callback, DispatcherPriority priority) => new(Queue(callback, null, priority, taskTellsFailure: true));
 
@@ -251,16 +251,14 @@ namespace System.Windows.Threading
         public object Invoke(DispatcherPriority priority, Delegate method, object arg) => Invoke(method, arg);
 
         public void InvokeShutdown() { HasShutdownStarted = true; HasShutdownFinished = true; }
-        public void BeginInvokeShutdown(DispatcherPriority priority) => InvokeShutdown();
 
 #pragma warning disable CS0067
         public event DispatcherUnhandledExceptionEventHandler UnhandledException;
-        public event EventHandler ShutdownStarted;
-        public event EventHandler ShutdownFinished;
 #pragma warning restore CS0067
 
-        /// <summary>The box's loop: runs the work queued so far, in order. A
-        /// call from another thread does nothing.</summary>
+        /// <summary>The box's loop: runs the queue in order until it is empty,
+        /// work posted meanwhile included. A call from another thread does
+        /// nothing.</summary>
         public int RunPending()
         {
             if (!CheckAccess()) return 0;
@@ -279,13 +277,21 @@ namespace System.Windows.Threading
             return ran;
         }
 
+        /// <summary>How long the box's loop waits for work when the next timer
+        /// is due in <paramref name="next"/>: 50 ms at most, and whole
+        /// milliseconds, since a wait drops the part of one. They are rounded
+        /// up, so that the loop wakes once for a timer and not just before it
+        /// as well.</summary>
+        internal static int WaitMs(TimeSpan? next) =>
+            (int)Math.Ceiling(Math.Clamp((next ?? TimeSpan.MaxValue).TotalMilliseconds, 1, 50));
+
         /// <summary>WPF's PushFrame (Dispatcher.cs 297-317, PushFrameImpl
         /// 2046-2095): runs the dispatcher's work and timers in a loop of its
         /// own until <paramref name="frame"/> says to stop, with the
         /// dispatcher's context set, as WPF's message loop does. The box's
-        /// loop is BoxCore.Pump's round: the work queued so far, the timers
-        /// due, then a wait until work arrives or the next timer is due, 50
-        /// ms at most. A frame pushed inside a frame ends first, as in
+        /// loop is BoxCore.Pump's round: the queue until it is empty, the
+        /// timers due, then a wait until work arrives or the next timer is
+        /// due, 50 ms at most. A frame pushed inside a frame ends first, as in
         /// WPF.</summary>
         public static void PushFrame(DispatcherFrame frame)
         {
@@ -303,9 +309,7 @@ namespace System.Windows.Threading
                     dispatcher.RunPending();
                     var next = dispatcher.RunTimers();
                     if (!frame.Continue) break;
-                    var round = TimeSpan.FromMilliseconds(50);
-                    var wait = next is { } due && due < round ? due : round;
-                    if (wait < TimeSpan.FromMilliseconds(1)) wait = TimeSpan.FromMilliseconds(1);
+                    var wait = TimeSpan.FromMilliseconds(WaitMs(next));
                     if (dispatcher.Idle != null) dispatcher.Idle(wait);
                     else Thread.Sleep(wait);
                 }
@@ -405,7 +409,7 @@ namespace System.Windows.Threading
 
     /// <summary>WPF's DispatcherTimer on the box's dispatcher: Tick is raised
     /// on the dispatcher's thread once Interval has passed since Start or
-    /// the last tick.</summary>
+    /// the end of the last Tick.</summary>
     [BoxModel.WpfShim]
     public class DispatcherTimer
     {
@@ -468,12 +472,18 @@ namespace System.Windows.Threading
         internal TimeSpan Left(long now) =>
             TimeSpan.FromSeconds(Math.Max(0, _dueAt - now) / (double)System.Diagnostics.Stopwatch.Frequency);
 
+        /// <summary>Ticks once its time has come. The next interval starts
+        /// when Tick has returned, as WPF's does (DispatcherTimer.cs, FireTick
+        /// and Restart), so a Tick that waits in a frame is not run again
+        /// inside itself. A Tick that starts its timer or sets its Interval
+        /// has given it a time of its own.</summary>
         internal void TickIfDue(long now)
         {
             if (!_enabled || now < _dueAt) return;
-            _dueAt = now + Ticks(_interval);
+            _dueAt = long.MaxValue;
             try { Tick?.Invoke(this, EventArgs.Empty); }
             catch (Exception e) { Dispatcher.Report(e); }
+            if (_enabled && _dueAt == long.MaxValue) _dueAt = System.Diagnostics.Stopwatch.GetTimestamp() + Ticks(_interval);
         }
     }
 
@@ -558,7 +568,7 @@ namespace System.Windows
         public List<Window> Windows { get; } = new();
         /// <summary>WPF's GetResourceStream for PadForge's Resource files,
         /// which only the web controller reads on the box
-        /// (WebControllerServer.cs 2121-2172). The box carries the 2D models
+        /// (WebControllerServer.cs 2378-2429). The box carries the 2D models
         /// in the art folder beside its page, under img/ by their paths
         /// (PageServer.AssetsRoot, tools/box-install/payload.sh), and the
         /// others it needs in its own assembly as PadForge.Resource.PATH
@@ -601,7 +611,7 @@ namespace System.Windows.Markup
 {
     /// <summary>XamlParseException.cs 31-192, which WPF throws when XAML fails
     /// to load. PadForge's crash log adds its file and line (App.xaml.cs
-    /// 685-692). The box loads no XAML, so none is thrown.</summary>
+    /// 688-695). The box loads no XAML, so none is thrown.</summary>
     [BoxModel.WpfShim]
     public class XamlParseException : SystemException
     {
@@ -627,11 +637,9 @@ namespace System.Windows
         public Window() => Visibility = Visibility.Collapsed;
 
         /// <summary>The window an element is in, which WPF reads from a
-        /// property each window passes down its tree (Window.cs 522-532).
-        /// The box builds no tree, so no element is in a window.</summary>
-        /// <summary>The window an element is in. The box draws no element,
-        /// so it finds none, but for an element that stands for one of
-        /// PadForge's pages in its main window, which is
+        /// property each window passes down its tree (Window.cs 522-532). The
+        /// box builds no tree, so it finds none, but for an element that
+        /// stands for one of PadForge's pages in its main window, which is
         /// Application.Current.MainWindow (FrameworkElement.InMainWindow, set
         /// for the box's pad pages in SelectedDeviceCaps.cs).</summary>
         public static Window GetWindow(DependencyObject dependencyObject)
@@ -860,7 +868,16 @@ namespace System.Windows
     [BoxModel.WpfShim]
     public class DependencyObject : Threading.DispatcherObject
     {
-        readonly Dictionary<DependencyProperty, object> _values = new();
+        Dictionary<DependencyProperty, object> _values = new();
+
+        /// <summary>Gives a copy made by MemberwiseClone a table of its own,
+        /// and no watchers, which belong to the object they were added
+        /// to.</summary>
+        private protected void OwnValues()
+        {
+            _values = new(_values);
+            _watchers = null;
+        }
 
         public object GetValue(DependencyProperty dp) =>
             _values.TryGetValue(dp, out var v) ? v : dp.DefaultMetadata.DefaultValue;
@@ -911,11 +928,6 @@ namespace System.Windows
             if (watcher == null) _watchers.Remove(dp);
             else _watchers[dp] = watcher;
         }
-
-        public object ReadLocalValue(DependencyProperty dp) => _values.TryGetValue(dp, out var v) ? v : DependencyProperty.UnsetValue;
-
-        public void CoerceValue(DependencyProperty dp) { }
-        public void InvalidateProperty(DependencyProperty dp) { }
     }
 
     [BoxModel.WpfShim]
@@ -930,11 +942,9 @@ namespace System.Windows
         {
             var copy = (Freezable)MemberwiseClone();
             copy.IsFrozen = false;
+            copy.OwnValues();
             return copy;
         }
-        public Freezable CloneCurrentValue() => Clone();
-        public Freezable GetAsFrozen() => this;
-        public Freezable GetCurrentValueAsFrozen() => this;
     }
 
     [BoxModel.WpfShim]
@@ -958,7 +968,6 @@ namespace System.Windows
         public FontWeight(int weight) { Weight = weight; }
         public int Weight { get; }
         public int ToOpenTypeWeight() => Weight;
-        public static FontWeight FromOpenTypeWeight(int weight) => new(weight);
         public bool Equals(FontWeight other) => Weight == other.Weight;
         public override bool Equals(object obj) => obj is FontWeight w && Equals(w);
         public override int GetHashCode() => Weight;
@@ -969,7 +978,6 @@ namespace System.Windows
     [BoxModel.WpfShim]
     public static class FontWeights
     {
-        public static FontWeight Thin => new(100);
         public static FontWeight Light => new(300);
         public static FontWeight Normal => new(400);
         public static FontWeight Regular => new(400);
@@ -990,7 +998,6 @@ namespace System.Windows
     public static class FontStyles
     {
         public static FontStyle Normal => new(0);
-        public static FontStyle Oblique => new(1);
         public static FontStyle Italic => new(2);
     }
 
@@ -1005,7 +1012,6 @@ namespace System.Windows
     public static class FontStretches
     {
         public static FontStretch Normal => new(5);
-        public static FontStretch Condensed => new(3);
         public static FontStretch Expanded => new(7);
     }
 
@@ -1041,8 +1047,6 @@ namespace System.Windows
         public static Vector operator *(double s, Vector a) => new(a.X * s, a.Y * s);
         public static Vector operator /(Vector a, double s) => new(a.X / s, a.Y / s);
         public static double operator *(Vector a, Vector b) => a.X * b.X + a.Y * b.Y;
-        public static double CrossProduct(Vector a, Vector b) => a.X * b.Y - a.Y * b.X;
-        public static double AngleBetween(Vector a, Vector b) => Math.Atan2(CrossProduct(a, b), a * b) * (180 / Math.PI);
     }
 
     [BoxModel.WpfShim]
@@ -1230,10 +1234,8 @@ namespace System.Windows
         public Size DesiredSize { get; set; }
         public Media.Transform RenderTransform { get; set; }
 
-        /// <summary>WPF's OpacityMask and Effect (UIElement.cs 2713 and
-        /// 2777, dotnet/wpf at 3cff265, MIT), which the box holds as set and
-        /// draws nothing with.</summary>
-        public Media.Brush OpacityMask { get; set; }
+        /// <summary>WPF's Effect (UIElement.cs 2777, dotnet/wpf at 3cff265,
+        /// MIT), which the box holds as set and draws nothing with.</summary>
         public Media.Effects.Effect Effect { get; set; }
         public bool Focus() => false;
 
@@ -1245,12 +1247,7 @@ namespace System.Windows
         internal void RaiseLostFocus() => LostFocus?.Invoke(this, new RoutedEventArgs());
 
         public void InvalidateVisual() { }
-        public void InvalidateMeasure() { }
-        public void InvalidateArrange() { }
         public void UpdateLayout() { }
-        public void Measure(Size availableSize) { }
-        public void Arrange(Rect finalRect) { }
-        public Point TranslatePoint(Point point, UIElement relativeTo) => point;
 
         /// <summary>WPF's mouse and touch capture (UIElement.cs 2463-2477 and
         /// 4549-4574). The page holds the pointer on the surface it draws from
@@ -1292,8 +1289,6 @@ namespace System.Windows
             return to.Steps;
         }
 
-        protected virtual Size MeasureCore(Size availableSize) => default;
-        protected virtual void ArrangeCore(Rect finalRect) { }
         protected virtual Automation.Peers.AutomationPeer OnCreateAutomationPeer() => null;
         protected virtual void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { }
         public void BeginAnimation(DependencyProperty dp, Media.Animation.AnimationTimeline animation) { }
@@ -1357,14 +1352,6 @@ namespace System.Windows
         /// null.</summary>
         internal object ResourceKeyOf(DependencyProperty dp) =>
             _resourceKeys != null && _resourceKeys.TryGetValue(dp, out var key) ? key : null;
-        protected virtual Size MeasureOverride(Size availableSize) => default;
-        protected virtual Size ArrangeOverride(Size finalSize) => finalSize;
-        protected virtual int VisualChildrenCount => 0;
-        protected virtual Media.Visual GetVisualChild(int index) => throw new ArgumentOutOfRangeException(nameof(index));
-        protected void AddVisualChild(Media.Visual child) { }
-        protected void RemoveVisualChild(Media.Visual child) { }
-        public virtual void OnApplyTemplate() { }
-        protected DependencyObject GetTemplateChild(string childName) => null;
         protected virtual IEnumerator LogicalChildren => null;
         internal IEnumerator LogicalChildrenOf => LogicalChildren;
         public static readonly DependencyProperty StyleProperty =
@@ -1387,7 +1374,6 @@ namespace System.Windows
         public event RoutedEventHandler Loaded;
         public event RoutedEventHandler Unloaded;
         public event SizeChangedEventHandler SizeChanged;
-        public event DependencyPropertyChangedEventHandler DataContextChanged;
         public event DependencyPropertyChangedEventHandler IsVisibleChanged;
 #pragma warning restore CS0067
     }
@@ -1399,11 +1385,7 @@ namespace System.Windows
     public delegate void SizeChangedEventHandler(object sender, SizeChangedEventArgs e);
 
     [BoxModel.WpfShim]
-    public class SizeChangedEventArgs : RoutedEventArgs
-    {
-        public Size NewSize { get; init; }
-        public Size PreviousSize { get; init; }
-    }
+    public class SizeChangedEventArgs : RoutedEventArgs { }
 
     /// <summary>WPF's weak events (WindowsBase/System/Windows/
     /// WeakEventManagerT.cs and WeakEventManager.cs, dotnet/wpf at 3cff265,
@@ -1519,16 +1501,7 @@ namespace System.Windows
 namespace System.Windows.Media
 {
     [BoxModel.WpfShim]
-    public abstract class Visual : DependencyObject
-    {
-        /// <summary>WPF's TransformToVisual (PresentationCore/System/Windows/
-        /// Media/Visual.cs 4357-4364, dotnet/wpf at 3cff265, MIT), which
-        /// throws when the two visuals share no ancestor, with WPF's words
-        /// (Strings.resx 2410-2411). The box builds no visual tree, so no
-        /// two visuals share one.</summary>
-        public GeneralTransform TransformToVisual(Visual visual) =>
-            throw new InvalidOperationException("The specified Visual and this Visual do not share a common ancestor, so there is no valid transformation between the two Visuals.");
-    }
+    public abstract class Visual : DependencyObject { }
 
     [BoxModel.WpfShim]
     public static class VisualTreeHelper
@@ -1630,13 +1603,6 @@ namespace System.Windows.Media
         public static Color White => Color.FromRgb(255, 255, 255);
         public static Color Red => Color.FromRgb(255, 0, 0);
         public static Color Green => Color.FromRgb(0, 128, 0);
-        public static Color Lime => Color.FromRgb(0, 255, 0);
-        public static Color Blue => Color.FromRgb(0, 0, 255);
-        public static Color Yellow => Color.FromRgb(255, 255, 0);
-        public static Color Orange => Color.FromRgb(255, 165, 0);
-        public static Color Gray => Color.FromRgb(128, 128, 128);
-        public static Color DarkGray => Color.FromRgb(169, 169, 169);
-        public static Color LightGray => Color.FromRgb(211, 211, 211);
     }
 
     [BoxModel.WpfShim]
@@ -1674,30 +1640,6 @@ namespace System.Windows.Media
         public static SolidColorBrush Black => new(Colors.Black);
         public static SolidColorBrush White => new(Colors.White);
         public static SolidColorBrush Red => new(Colors.Red);
-        public static SolidColorBrush Gray => new(Colors.Gray);
-    }
-
-    /// <summary>WPF's GeneralTransform (PresentationCore/System/Windows/
-    /// Media/GeneralTransform.cs 19, dotnet/wpf at 3cff265, MIT) as far as
-    /// the lines use it: a point's place (Transform, 40-50, which throws
-    /// with WPF's words, Strings.resx 787-788, when TryTransform cannot
-    /// place it), the bounds a rectangle takes (58) and
-    /// the inverse (64). Visual.TransformToVisual is the only maker of one
-    /// the lines call, and on the box it makes none.</summary>
-    [BoxModel.WpfShim]
-    public abstract class GeneralTransform : Freezable
-    {
-        public abstract bool TryTransform(Point inPoint, out Point result);
-
-        public Point Transform(Point point)
-        {
-            if (!TryTransform(point, out var transformedPoint))
-                throw new InvalidOperationException("The transform is not defined for the point.");
-            return transformedPoint;
-        }
-
-        public abstract Rect TransformBounds(Rect rect);
-        public abstract GeneralTransform Inverse { get; }
     }
 
     [BoxModel.WpfShim]
@@ -1818,10 +1760,10 @@ namespace System.Windows.Media
         public string Text { get; }
         public Typeface Typeface { get; }
         public double EmSize { get; }
-        public Brush Foreground { get; private set; }
+        public Brush Foreground { get; }
 
         readonly CultureInfo _culture;
-        FontWeight _weight;
+        readonly FontWeight _weight;
         double _maxTextWidth, _maxTextHeight = double.MaxValue, _minWidth = double.MinValue;
         TextAlignment _alignment;
         TextTrimming _trimming = TextTrimming.WordEllipsis;
@@ -1841,10 +1783,8 @@ namespace System.Windows.Media
         void Invalidate() { _layout = null; _minWidth = double.MinValue; }
 
         public double Width => Layout.Width;
-        public double WidthIncludingTrailingWhitespace => Layout.WidthWithSpaces;
         public double Height => Layout.Height;
         public double Baseline => Layout.Baseline;
-        public double Extent => Layout.Height;
         public double MinWidth => _minWidth != double.MinValue ? _minWidth : (_minWidth = BoxModel.BoxText.MinWidth(Request));
         public TextTrimming Trimming { get => _trimming; set { _trimming = value; Invalidate(); } }
         public double MaxTextWidth
@@ -1863,8 +1803,6 @@ namespace System.Windows.Media
             }
         }
         public TextAlignment TextAlignment { get => _alignment; set { _alignment = value; Invalidate(); } }
-        public void SetFontWeight(FontWeight weight) { _weight = weight; Invalidate(); }
-        public void SetForegroundBrush(Brush brush) { Foreground = brush; Invalidate(); }
 
         /// <summary>The text's outline (BoxTextOutline.cs).</summary>
         public Geometry BuildGeometry(Point origin) => BoxModel.BoxText.OutlineOf(Layout, origin);
@@ -1886,14 +1824,6 @@ namespace System.Windows.Media
     }
 
     [BoxModel.WpfShim]
-    public static class DashStyles
-    {
-        public static DashStyle Solid => new();
-        public static DashStyle Dash => new(new double[] { 2, 2 }, 1);
-        public static DashStyle Dot => new(new double[] { 0, 2 }, 0);
-    }
-
-    [BoxModel.WpfShim]
     public sealed class DoubleCollection : List<double>
     {
         public DoubleCollection() { }
@@ -1909,8 +1839,10 @@ namespace System.Windows.Media
         public double Thickness { get; set; }
         public DashStyle DashStyle { get; set; }
         public PenLineCap StartLineCap { get; set; }
-        public PenLineCap EndLineCap { get; set; }
-        public PenLineCap DashCap { get; set; }
+        /// <summary>Square unless set, as in WPF (Generated/Pen.cs,
+        /// c_DashCap), so each dash is a thickness longer than its
+        /// number.</summary>
+        public PenLineCap DashCap { get; set; } = PenLineCap.Square;
         public PenLineJoin LineJoin { get; set; }
         public double MiterLimit { get; set; } = 10;
     }
@@ -2061,9 +1993,9 @@ namespace System.Windows.Media
     }
 
     /// <summary>WPF's StreamGeometry, for PadForge's code that builds a path
-    /// in code (MouseFamilyPreview.ArcOf). The box draws no geometry, so the
-    /// context records nothing, and a page that draws the path works it out
-    /// from what the code reads.</summary>
+    /// in code (MouseFamilyPreview.ArcOf). The page draws that path itself,
+    /// from the values the code reads, so the context records
+    /// nothing.</summary>
     [BoxModel.WpfShim]
     public sealed class StreamGeometry : Geometry
     {
@@ -2112,9 +2044,8 @@ namespace System.Windows.Media
     public sealed class LineSegment : PathSegment
     {
         public LineSegment() { }
-        public LineSegment(Point point, bool isStroked) { Point = point; IsStroked = isStroked; }
+        public LineSegment(Point point, bool isStroked) { Point = point; }
         public Point Point { get; set; }
-        public bool IsStroked { get; set; }
     }
 
     [BoxModel.WpfShim]
@@ -2215,19 +2146,7 @@ namespace System.Windows.Media.Imaging
 namespace System.Windows.Media.Media3D
 {
     [BoxModel.WpfShim]
-    public class Viewport3D : FrameworkElement
-    {
-        public List<Visual3D> Children { get; } = new();
-    }
-
-    [BoxModel.WpfShim]
     public abstract class Visual3D : DependencyObject { }
-
-    [BoxModel.WpfShim]
-    public class ModelVisual3D : Visual3D
-    {
-        public List<Visual3D> Children { get; } = new();
-    }
 }
 
 namespace System.Windows.Data
@@ -2337,7 +2256,7 @@ namespace System.Windows.Data
     ///
     /// <para>Not ported: sort descriptions, live shaping, more than one
     /// level of groups, currency, adding and editing through the view, and
-    /// DeferRefresh's wait. PadForge's files on the box use none of them.
+    /// DeferRefresh. PadForge's files on the box use none of them.
     /// A view asked for sort descriptions or a second level refuses.</para></summary>
     [BoxModel.WpfShim]
     public class ListCollectionView : System.Windows.Threading.DispatcherObject, System.ComponentModel.ICollectionView
@@ -2377,9 +2296,6 @@ namespace System.Windows.Data
             get => _customSort;
             set { _customSort = value; Refresh(); }
         }
-        public bool IsLiveSorting { get; set; }
-        public bool IsLiveFiltering { get; set; }
-        public bool IsLiveGrouping { get; set; }
         public event System.Collections.Specialized.NotifyCollectionChangedEventHandler CollectionChanged;
 
         bool UsesLocalArray => _customSort != null || _filter != null;
@@ -2393,8 +2309,6 @@ namespace System.Windows.Data
             CollectionChanged?.Invoke(this, new System.Collections.Specialized.NotifyCollectionChangedEventArgs(
                 System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
         }
-
-        public IDisposable DeferRefresh() => new Nothing();
 
         /// <summary>Count (494-502): the items the view shows, each group's
         /// counted while it groups.</summary>
@@ -2580,8 +2494,6 @@ namespace System.Windows.Data
                 ProtectedItemCount++;
             }
         }
-
-        sealed class Nothing : IDisposable { public void Dispose() { } }
     }
 }
 
@@ -2690,8 +2602,10 @@ namespace System.Windows.Controls
 
         /// <summary>WPF's ItemsSource (ItemsControl.cs 137-213). While it is
         /// set, Items lists its items, as WPF's ItemCollection reads them
-        /// from the source (taken here when the source is set), and a new
-        /// source runs OnItemsSourceChanged.</summary>
+        /// from the source: taken here when the source is set, and again each
+        /// time a source that tells its changes does. The source holds the
+        /// list weakly, as in WPF, since it can outlive the window the list
+        /// is in. A new source runs OnItemsSourceChanged.</summary>
         public IEnumerable ItemsSource
         {
             get => _itemsSource;
@@ -2699,15 +2613,33 @@ namespace System.Windows.Controls
             {
                 if (ReferenceEquals(_itemsSource, value)) return;
                 var old = _itemsSource;
+                if (old is INotifyCollectionChanged was)
+                    WeakEventManager<INotifyCollectionChanged, NotifyCollectionChangedEventArgs>.RemoveHandler(was, nameof(was.CollectionChanged), SourceChanged);
                 _itemsSource = value;
-                Items.Clear();
-                if (value != null)
-                    foreach (var item in value) Items.Add(item);
+                Fill();
+                if (value is INotifyCollectionChanged now)
+                    WeakEventManager<INotifyCollectionChanged, NotifyCollectionChangedEventArgs>.AddHandler(now, nameof(now.CollectionChanged), SourceChanged);
                 OnItemsSourceChanged(old, value);
             }
         }
 
+        void Fill()
+        {
+            Items.Clear();
+            if (_itemsSource != null)
+                foreach (var item in _itemsSource) Items.Add(item);
+        }
+
+        void SourceChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            Fill();
+            OnSourceItemsChanged();
+        }
+
         protected virtual void OnItemsSourceChanged(IEnumerable oldValue, IEnumerable newValue) { }
+
+        /// <summary>The source's items changed, and Items lists them.</summary>
+        protected virtual void OnSourceItemsChanged() { }
 
         /// <summary>The item property a row shows (DisplayMemberPathProperty
         /// 358-363), which the page reads.</summary>
@@ -2721,24 +2653,6 @@ namespace System.Windows.Controls
     public class Panel : FrameworkElement
     {
         public List<UIElement> Children { get; } = new();
-
-        /// <summary>WPF's ZIndex (Panel.cs 900-929, dotnet/wpf at 3cff265,
-        /// MIT), the order a panel's children draw in, 0 unless set. The
-        /// page draws in the order it reads.</summary>
-        public static readonly DependencyProperty ZIndexProperty =
-            DependencyProperty.RegisterAttached("ZIndex", typeof(int), typeof(Panel), new FrameworkPropertyMetadata(0));
-
-        public static void SetZIndex(UIElement element, int value)
-        {
-            ArgumentNullException.ThrowIfNull(element);
-            element.SetValue(ZIndexProperty, value);
-        }
-
-        public static int GetZIndex(UIElement element)
-        {
-            ArgumentNullException.ThrowIfNull(element);
-            return (int)element.GetValue(ZIndexProperty);
-        }
     }
 
     /// <summary>A grid (Grid.cs 30, dotnet/wpf, MIT) as the panel it is.

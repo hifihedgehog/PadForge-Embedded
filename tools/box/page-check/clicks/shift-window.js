@@ -1,7 +1,7 @@
 // Checks the Shift Layer window (Views/ShiftActivatorDialog.xaml) and Add
 // Layer (Views/PadPage.xaml 3103-3113) through the page on a box. The run
 // makes slot 1 as Add a Controller's Xbox tile does when the box lists no
-// slot (MainWindow.xaml.cs 6264-6281), shows the Buttons section's list,
+// slot (MainWindow.xaml.cs 6264-6281 at bb59658c8), shows the Buttons section's list,
 // and presses Add Layer, which runs AddShiftLayer_Click on the box
 // (PadPage.xaml.cs 3239-3291). The box holds the window as the pad's
 // ShiftDialog (model/ShiftDialog.cs), and the page draws it

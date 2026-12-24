@@ -208,8 +208,9 @@
 .sticks-section .stick-curve { width: 100%; max-width: 560px; align-self: center; }
 .sticks-section .stick-curve.x { margin-bottom: 8px; }
 .sticks-section .curve-editor-border { box-sizing: border-box; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 2px; }
-/* The chart is drawn left to right in any language (CurveEditor.xaml 13). */
-.sticks-section .curve-editor-canvas { position: relative; margin: 3px; overflow: hidden; direction: ltr; }
+/* The chart is drawn left to right in any language (CurveEditor.xaml 13).
+   A finger on it drags a point and never scrolls the page. */
+.sticks-section .curve-editor-canvas { touch-action: none; position: relative; margin: 3px; overflow: hidden; direction: ltr; }
 .sticks-section .curve-editor-plot { position: absolute; inset-inline-start: 0; top: 0; overflow: visible; }
 .sticks-section .ce-grid { stroke: var(--ControlStrokeColorSecondaryBrush); stroke-width: 0.5; }
 .sticks-section .ce-dashed { stroke-dasharray: 1 2; }

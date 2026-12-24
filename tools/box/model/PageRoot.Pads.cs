@@ -13,7 +13,9 @@ public sealed partial class PageRoot
     /// was left (Sections.cs). And the Centering card's chart lines, which
     /// the page draws the chart from (CenteringChart.cs). And the rows a
     /// Keyboard + Mouse slot's table leaves out (KbmRows.cs), and that slot's
-    /// picture (KbmPicture.cs).</summary>
+    /// picture (KbmPicture.cs). And the saved inputs of its cards in words
+    /// (InputWords.cs). And the layer of the Engage card, once its layer is
+    /// gone (Layers.cs).</summary>
     partial void Wire(PadViewModel pad)
     {
         pad.WireSelectedDeviceCaps();
@@ -21,5 +23,7 @@ public sealed partial class PageRoot
         pad.WireCenteringChart();
         pad.WireKbmRows();
         pad.WireKbmPicture();
+        pad.WireInputWords();
+        pad.WireGyroLayer();
     }
 }

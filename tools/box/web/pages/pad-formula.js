@@ -8,8 +8,8 @@
 // The page parses nothing. The box runs PadForge's MappingItem, and the
 // check and its color, the letters the row has, their tooltips and whether
 // the editor shows at all are its members as the box sends them
-// (ViewModels/MappingItem.cs 1994-1998, 2120-2152, 2332-2404, 2425-2428,
-// 2580-2595).
+// (ViewModels/MappingItem.cs at b09a9a31c, 1995-2001, 2122-2154, 2334-2406,
+// 2427-2430 and 2582-2597).
 //
 // BoxFormula.mount(host, row) builds the editor in host for row, the
 // graph's MappingItem, and returns { unmount }. unmount takes away the

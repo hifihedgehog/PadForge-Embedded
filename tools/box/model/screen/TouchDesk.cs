@@ -65,7 +65,10 @@ internal readonly record struct TouchStand(TouchPlane Plane, bool Over, ScreenRe
 
 /// <summary>What a finger did on a page, with its place on the
 /// drawing.</summary>
-internal readonly record struct TouchPress(TouchStep Step, uint Finger, double X, double Y);
+/// <param name="Across">Its place on the display, in the display's own pixels. It
+/// stays where the finger is while the drawing moves with the clear
+/// edges.</param>
+internal readonly record struct TouchPress(TouchStep Step, uint Finger, double X, double Y, double Across = 0, double Down = 0);
 
 internal sealed class TouchDesk
 {
@@ -174,7 +177,7 @@ internal sealed class TouchDesk
                 if (goes == Goes.Free) Land(lands);
                 _fingers[n.Finger] = lands;
                 target?.Down(p);
-                if (goes == Goes.Page) Tell(n.Step, p);
+                if (goes == Goes.Page) Tell(n.Step, p, n);
                 return;
             }
             if (!_fingers.TryGetValue(n.Finger, out var finger)) return;
@@ -195,7 +198,7 @@ internal sealed class TouchDesk
                 case Goes.Target when n.Step == TouchStep.Up: finger.Target.Up(p); break;
                 case Goes.Target: finger.Target.Lose(n.Finger); break;
                 case Goes.Page:
-                    Tell(n.Palm ? TouchStep.Lost : n.Step, p);
+                    Tell(n.Palm ? TouchStep.Lost : n.Step, p, n);
                     if (n.Palm) finger.To = Goes.Nowhere;
                     break;
                 case Goes.Free when !finger.Rests:
@@ -270,9 +273,9 @@ internal sealed class TouchDesk
             if (finger.To == Goes.Pc) finger.To = Goes.Nowhere;
     }
 
-    private void Tell(TouchStep step, TouchPoint p)
+    private void Tell(TouchStep step, TouchPoint p, TouchNews n = default)
     {
-        _page.Enqueue(new TouchPress(step, p.Finger, p.X, p.Y));
+        _page.Enqueue(new TouchPress(step, p.Finger, p.X, p.Y, n.X * _stand.Plane.Width, n.Y * _stand.Plane.Height));
         Wake();
     }
 

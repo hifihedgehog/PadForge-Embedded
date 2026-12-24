@@ -13,7 +13,10 @@
 # its notice, so a lock put on it later, as when it is answered and
 # closed, does not mark it for deletion again.
 #
-# Lift the pause: disable this workflow in the Actions tab.
+# The pause ends by itself at OPENS below. A discussion posted from then on
+# is left alone. The sweep goes on, for one that was paused before that and
+# whose run failed. A day later the workflow can be disabled in the Actions
+# tab.
 #
 # Archive: before a discussion is deleted, the delete step and the sweep
 # both save it with its replies as one Markdown file in the private
@@ -58,6 +61,8 @@ permissions:
   contents: read
 
 env:
+  # Midnight in New York. The notice below and README.md name the same day.
+  OPENS: '2027-01-11T05:00:00Z'
   MARKER: '<!-- padforge-new-discussion-pause -->'
   # What the marker becomes on a notice whose discussion was kept. It does
   # not contain MARKER, so nothing reads it as a pause.
@@ -78,7 +83,19 @@ jobs:
       NUMBER: ${{ github.event.discussion.number || inputs.discussion_number }}
       DELAY: ${{ github.event_name == 'workflow_dispatch' && inputs.delay_seconds || '3600' }}
     steps:
+      - name: Look whether the pause is over
+        id: date
+        if: github.event_name == 'discussion'
+        run: |
+          set -euo pipefail
+          opens=$(date -d "$OPENS" +%s)
+          if [ "$(date -u +%s)" -ge "$opens" ]; then
+            echo "Discussions are open since $OPENS. #$NUMBER stays."
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Explain and lock
+        if: steps.date.outputs.open != 'true'
         run: |
           set -euo pipefail
           o="${GITHUB_REPOSITORY%/*}"; n="${GITHUB_REPOSITORY#*/}"
@@ -101,16 +118,18 @@ jobs:
           echo "Discussion #$NUMBER locked with the notice."
 
       - name: Wait
+        if: steps.date.outputs.open != 'true'
         run: sleep "$DELAY"
 
       - name: Save and delete unless unlocked
+        if: steps.date.outputs.open != 'true'
         run: |
           set -euo pipefail
           # Saves a discussion and its replies as one Markdown file in the
           # private archive repository, unless an earlier run saved it.
           # Kept the same as the copy in the other job.
           archive() {
-            local json num path md
+            local json num path md content
             json=$(gh api graphql \
               -f query='query($d:ID!){node(id:$d){... on Discussion{number title url createdAt body authorAssociation author{login} category{name} comments(first:50){pageInfo{hasNextPage} nodes{createdAt body author{login} replies(first:50){pageInfo{hasNextPage} nodes{createdAt body author{login}}}}}}}}' \
               -f d="$1") || return 1
@@ -119,7 +138,7 @@ jobs:
             if jq -e '[.data.node.comments.pageInfo.hasNextPage, (.data.node.comments.nodes[]?.replies.pageInfo.hasNextPage)] | any' <<<"$json" > /dev/null; then
               return 1
             fi
-            num=$(jq -r '.data.node.number' <<<"$json")
+            num=$(jq -r '.data.node.number' <<<"$json") || return 1
             path="removed/embedded/$(jq -r '.data.node.createdAt[0:10]' <<<"$json")-${num}.md"
             if gh api "repos/$ARCHIVE/contents/$path" --silent 2>/dev/null; then
               return 0
@@ -139,10 +158,13 @@ jobs:
                       | "\n## \(.author.login // "ghost"), \(.createdAt)\n\n\(.body)\n"
                         + ([.replies.nodes[]
                             | "\n### \(.author.login // "ghost"), \(.createdAt)\n\n\(.body)\n"] | join(""))]
-                     | join(""))' <<<"$json")
-            gh api -X PUT "repos/$ARCHIVE/contents/$path" \
-              -f message="Removed discussion #$num of PadForge Embedded" \
-              -f content="$(printf '%s\n' "$md" | base64 -w0)" --silent
+                     | join(""))' <<<"$json") || return 1
+            # Through a file, since the text can be longer than an argument may be.
+            content=$(mktemp) || return 1
+            printf '%s\n' "$md" | base64 -w0 > "$content" || return 1
+            jq -n --arg m "Removed discussion #$num of PadForge Embedded" --rawfile c "$content" \
+                '{message: $m, content: $c}' \
+              | gh api -X PUT "repos/$ARCHIVE/contents/$path" --input - --silent
           }
           # "true", "false", or "null" for a discussion that is gone. The
           # // operator would turn false into its fallback too.
@@ -204,7 +226,7 @@ jobs:
           # private archive repository, unless an earlier run saved it.
           # Kept the same as the copy in the other job.
           archive() {
-            local json num path md
+            local json num path md content
             json=$(gh api graphql \
               -f query='query($d:ID!){node(id:$d){... on Discussion{number title url createdAt body authorAssociation author{login} category{name} comments(first:50){pageInfo{hasNextPage} nodes{createdAt body author{login} replies(first:50){pageInfo{hasNextPage} nodes{createdAt body author{login}}}}}}}}' \
               -f d="$1") || return 1
@@ -213,7 +235,7 @@ jobs:
             if jq -e '[.data.node.comments.pageInfo.hasNextPage, (.data.node.comments.nodes[]?.replies.pageInfo.hasNextPage)] | any' <<<"$json" > /dev/null; then
               return 1
             fi
-            num=$(jq -r '.data.node.number' <<<"$json")
+            num=$(jq -r '.data.node.number' <<<"$json") || return 1
             path="removed/embedded/$(jq -r '.data.node.createdAt[0:10]' <<<"$json")-${num}.md"
             if gh api "repos/$ARCHIVE/contents/$path" --silent 2>/dev/null; then
               return 0
@@ -233,10 +255,13 @@ jobs:
                       | "\n## \(.author.login // "ghost"), \(.createdAt)\n\n\(.body)\n"
                         + ([.replies.nodes[]
                             | "\n### \(.author.login // "ghost"), \(.createdAt)\n\n\(.body)\n"] | join(""))]
-                     | join(""))' <<<"$json")
-            gh api -X PUT "repos/$ARCHIVE/contents/$path" \
-              -f message="Removed discussion #$num of PadForge Embedded" \
-              -f content="$(printf '%s\n' "$md" | base64 -w0)" --silent
+                     | join(""))' <<<"$json") || return 1
+            # Through a file, since the text can be longer than an argument may be.
+            content=$(mktemp) || return 1
+            printf '%s\n' "$md" | base64 -w0 > "$content" || return 1
+            jq -n --arg m "Removed discussion #$num of PadForge Embedded" --rawfile c "$content" \
+                '{message: $m, content: $c}' \
+              | gh api -X PUT "repos/$ARCHIVE/contents/$path" --input - --silent
           }
           o="${GITHUB_REPOSITORY%/*}"; n="${GITHUB_REPOSITORY#*/}"
           now=$(date -u +%s)

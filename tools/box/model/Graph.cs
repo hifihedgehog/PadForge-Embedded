@@ -4,16 +4,16 @@
 // names are PadForge's own. A list is an array of objects or of plain values.
 // A number JSON has no form for (NaN, the infinities) is written as null.
 //
-// Two member policies. Saved writes what PadForge's XmlSerializer writes:
-// public read/write properties and fields without [XmlIgnore], and get-only
-// collections. View writes every public property of a view model, and lists
-// its ICommand properties by name under "$commands" instead of as values.
-// Either policy leaves out a member whose type is a WPF type, or one JSON
-// cannot hold, and records it in Members.LeftOut. The WPF views the page
+// The View policy writes every public property of a view model, and lists its
+// ICommand properties by name under "$commands" instead of as values. It
+// leaves out a member whose type is a WPF type, or one JSON cannot hold, and
+// records it in Members.LeftOut. The WPF views the page
 // draws (Members.Views) are one exception: each goes out as the list its
 // ListBox or ComboBox shows. The pictures it shows (Members.Pictures) are
-// the other: each goes out as an address. A few classes keep internal what
-// PadForge's own views draw them by, which goes out too (Members.s_internal).
+// another: each goes out as an address. The points of a line a card draws
+// (a PointCollection) go out as text, "x,y x,y". A few classes keep internal
+// what PadForge's own views draw them by, which goes out too
+// (Members.s_internal).
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -23,11 +23,10 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using System.Xml.Serialization;
 
 namespace BoxModel.Channel;
 
-public enum Policy { Saved, View }
+public enum Policy { View }
 
 /// <summary>A step the page may invoke by name on an object, beside its
 /// commands: a code-behind step of PadForge's window or pages, which the box
@@ -241,13 +240,6 @@ public static class Members
 
     public static MemberSet Of(Type t, Policy policy) => s_cache.GetOrAdd((t, policy), k => Build(k.Item1, k.Item2));
 
-    /// <summary>One line per class met so far: its policy and members.</summary>
-    public static IEnumerable<string> Describe() =>
-        s_cache.OrderBy(kv => kv.Key.Item1.FullName, StringComparer.Ordinal)
-            .Select(kv => $"{kv.Key.Item1.FullName} ({kv.Key.Item2}): {kv.Value.Values.Count} values"
-                + (kv.Value.Commands.Count > 0 ? $", {kv.Value.Commands.Count} commands" : "")
-                + ": " + string.Join(", ", kv.Value.Values.Select(m => m.Name)));
-
     static int Depth(Type t) { int d = 0; for (var b = t.BaseType; b != null; b = b.BaseType) d++; return d; }
 
     static MemberSet Build(Type t, Policy policy)
@@ -263,14 +255,12 @@ public static class Members
             Type type;
             Func<object, object> get;
             Action<object, object> set1 = null;
-            bool xmlIgnore = m.GetCustomAttribute<XmlIgnoreAttribute>() != null;
             if (m is PropertyInfo p)
             {
                 if (p.GetIndexParameters().Length != 0 || p.GetMethod?.IsPublic != true) continue;
                 type = p.PropertyType;
                 get = Getter.Of(p);
                 if (p.SetMethod?.IsPublic == true) set1 = p.SetValue;
-                if (policy == Policy.Saved && (xmlIgnore || (set1 == null && !IsList(type)))) continue;
                 if (policy == Policy.View && typeof(System.Windows.Input.ICommand).IsAssignableFrom(type))
                 {
                     set.Commands.Add(new Member { Name = p.Name, Type = type, Info = p, Get = get });
@@ -290,12 +280,16 @@ public static class Members
                     });
                     continue;
                 }
+                if (policy == Policy.View && type == typeof(System.Windows.Media.PointCollection))
+                {
+                    set.Values.Add(new Member { Name = p.Name, Type = typeof(string), Info = p, Get = o => TextOf((System.Windows.Media.PointCollection)p.GetValue(o)) });
+                    continue;
+                }
             }
             else
             {
                 var f = (FieldInfo)m;
                 if (f.IsLiteral) continue;
-                if (policy == Policy.Saved && (xmlIgnore || f.IsInitOnly)) continue;
                 type = f.FieldType;
                 get = f.GetValue;
                 if (!f.IsInitOnly) set1 = f.SetValue;
@@ -313,8 +307,6 @@ public static class Members
         return set;
     }
 
-    public static bool IsList(Type t) => t != typeof(string) && typeof(IEnumerable).IsAssignableFrom(t);
-
     public static Type WpfType(Type t)
     {
         if (t == null) return null;
@@ -331,6 +323,18 @@ public static class Members
         return windows && t != typeof(System.Windows.Input.ICommand) ? t : null;
     }
 
+    /// <summary>The points of a line, "x,y x,y", to a tenth: the outline of a
+    /// stick's measured reach has 360 and goes out again at each step of the
+    /// sweep that measures it (StickConfigItem.cs 935). Null for null.</summary>
+    static string TextOf(System.Windows.Media.PointCollection points)
+    {
+        if (points == null) return null;
+        var text = new System.Text.StringBuilder(points.Count * 12);
+        foreach (var p in points)
+            text.Append(text.Length > 0 ? " " : "").Append(CultureInfo.InvariantCulture, $"{p.X:0.#},{p.Y:0.#}");
+        return text.ToString();
+    }
+
     static Type Unwritable(Type t)
     {
         if (t.IsArray) return Unwritable(t.GetElementType());
@@ -344,14 +348,11 @@ public static class Members
 }
 
 /// <summary>One walk over an object graph, written as JSON. Records what
-/// the page's model cannot hold: an object reached twice (the page would
-/// keep two copies under one id), a cycle, a number JSON has no form for,
-/// and a dictionary (an object with no "$id").</summary>
+/// the page's model cannot hold: a number JSON has no form for, and a
+/// dictionary (an object with no "$id").</summary>
 public sealed class GraphWriter
 {
     readonly ObjectIds _ids;
-    readonly HashSet<object> _path = new(ReferenceEqualityComparer.Instance);
-    readonly Dictionary<object, string> _first = new(ReferenceEqualityComparer.Instance);
     public readonly List<string> Problems = new();
     public readonly Dictionary<Type, string> TypeNames = new();
     /// <summary>For a class named here, only these members are written, in
@@ -409,10 +410,7 @@ public sealed class GraphWriter
     static readonly JsonEncodedText s_ref = JsonEncodedText.Encode("$ref"), s_id = JsonEncodedText.Encode("$id"),
         s_type = JsonEncodedText.Encode("$type");
 
-    /// <summary>Off: an object reached again is written again in full, and a
-    /// cycle is written as null. On: both are written as {"$ref": id}.</summary>
-    public bool Refs;
-    /// <summary>With Refs on, the ids of the objects written in full so far.
+    /// <summary>The ids of the objects written in full so far.
     /// One writer serves one page connection, across all its messages: an
     /// object goes in full the first time and as {"$ref": id} after.</summary>
     public readonly HashSet<long> Sent = new();
@@ -608,10 +606,6 @@ public sealed class GraphWriter
     /// on every read. Found by reading the member a second time, once.</summary>
     static readonly ConcurrentDictionary<(Type, string), bool> s_fresh = new();
 
-    /// <summary>The members found to build a new list on every read.</summary>
-    public static IEnumerable<string> FreshMembers =>
-        s_fresh.Where(kv => kv.Value).Select(kv => $"{kv.Key.Item1.FullName}.{kv.Key.Item2}").OrderBy(s => s, StringComparer.Ordinal);
-
     bool IsFresh(object holder, string member, object value, Policy policy)
     {
         var t = holder.GetType();
@@ -784,7 +778,7 @@ public sealed class GraphWriter
     }
 
     /// <summary>Writes the object in full and returns true, or writes it as
-    /// {"$ref": id} or null and returns false.</summary>
+    /// {"$ref": id} and returns false.</summary>
     bool WriteObjectBody(Utf8JsonWriter w, object o, Type t, Policy policy, bool reference)
     {
         long id = reference ? _ids.Of(o) : 0;
@@ -792,72 +786,45 @@ public sealed class GraphWriter
         // the member being written.
         if (reference && _collect.Count > 0) _collect.Peek().Add(id);
         // An object still being written, higher up, is in Sent too.
-        if (reference && Refs && !Sent.Add(id))
+        if (reference && !Sent.Add(id))
         {
             w.WriteStartObject();
             w.WriteNumber(s_ref, id);
             w.WriteEndObject();
             return false;
         }
-        if (reference && !Refs)
+        var cut = CutOf(t, policy);
+        foreach (var n in cut.Missing)
+            Problems.Add($"{At()}: {TypeName(t)} has no written member {n}");
+        w.WriteStartObject();
+        if (reference) w.WriteNumber(s_id, id);
+        w.WriteString(s_type, TypeName(t));
+        var callNames = Calls.Count == 0 ? null : CallNamesOf(t);
+        if (cut.Commands.Count > 0 || callNames != null)
         {
-            // Without Refs, an object reached inside itself goes as null, and
-            // a repeat is written again and reported. With Refs the Sent set
-            // above has caught both, and nothing here holds the object past
-            // the write.
-            if (_path.Contains(o))
-            {
-                Problems.Add($"{At()}: cycle back to {TypeName(t)} #{id} (written as null)");
-                w.WriteNullValue();
-                return false;
-            }
-            if (_first.TryGetValue(o, out var firstPath))
-                Problems.Add($"{At()}: {TypeName(t)} #{id} already written at {firstPath}");
-            else
-                _first[o] = At();
-            _path.Add(o);
+            w.WriteStartArray("$commands");
+            foreach (var c in cut.Commands) w.WriteStringValue(c.Wire);
+            if (callNames != null)
+                foreach (var n in callNames) w.WriteStringValue(n);
+            w.WriteEndArray();
         }
-        // The object leaves the path however its body ends. A throw that
-        // left it there would make every later write of it a cycle.
-        try
+        foreach (var m in cut.Values)
         {
-            var cut = CutOf(t, policy);
-            foreach (var n in cut.Missing)
-                Problems.Add($"{At()}: {TypeName(t)} has no written member {n}");
-            w.WriteStartObject();
-            if (reference) w.WriteNumber(s_id, id);
-            w.WriteString(s_type, TypeName(t));
-            var callNames = Calls.Count == 0 ? null : CallNamesOf(t);
-            if (cut.Commands.Count > 0 || callNames != null)
+            object value;
+            try { value = m.Get(o); }
+            catch (Exception e)
             {
-                w.WriteStartArray("$commands");
-                foreach (var c in cut.Commands) w.WriteStringValue(c.Wire);
-                if (callNames != null)
-                    foreach (var n in callNames) w.WriteStringValue(n);
-                w.WriteEndArray();
+                var inner = e is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : e;
+                Problems.Add($"{At()}.{m.Name}: getter threw {inner.GetType().Name}: {inner.Message} (written as null)");
+                value = null;
             }
-            foreach (var m in cut.Values)
-            {
-                object value;
-                try { value = m.Get(o); }
-                catch (Exception e)
-                {
-                    var inner = e is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : e;
-                    Problems.Add($"{At()}.{m.Name}: getter threw {inner.GetType().Name}: {inner.Message} (written as null)");
-                    value = null;
-                }
-                w.WritePropertyName(m.Wire);
-                _at.Add((m.Name, -1));
-                if (reference) WriteTracked(w, o, id, m.Name, value, policy);
-                else WriteMemberValue(w, o, m.Name, value, policy, false);
-                Leave();
-            }
-            w.WriteEndObject();
+            w.WritePropertyName(m.Wire);
+            _at.Add((m.Name, -1));
+            if (reference) WriteTracked(w, o, id, m.Name, value, policy);
+            else WriteMemberValue(w, o, m.Name, value, policy, false);
+            Leave();
         }
-        finally
-        {
-            if (reference && !Refs) _path.Remove(o);
-        }
+        w.WriteEndObject();
         return true;
     }
 }

@@ -63,7 +63,7 @@
             + "stops dimming its lights by itself." // 2030
     };
     // PeripheralClaimLevel's names and their words, in the list's order
-    // (PadPage.xaml 12253-12255, Strings.resx 2026-2028).
+    // (PadPage.xaml 12253-12255, Strings.resx 2082-2084).
     var HOLDS = [["Colors", "Colors Only"], ["Power", "Colors and Lighting Power"],
         ["HostMode", "Colors, Lighting Power, and On-Board Memory Mode Off"]];
     var writes = [];

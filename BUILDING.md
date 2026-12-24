@@ -63,7 +63,7 @@ On Debian or Ubuntu, with this repository on a Linux file system, as an ordinary
 
 `release.sh` builds the image, compresses it, writes its manifest for Raspberry Pi Imager, and puts the program and `SHA256SUMS` beside it. It also gathers the source that licenses ask for: FFmpeg's, SteamKit2's, and that of every package in the image, which is 2.3 GB from Debian's and Raspberry Pi's archives. The image takes the update address from the package. `REPO` names the repository that holds the release, hifihedgehog/PadForge-Embedded unless you give another, and `release.sh` refuses a package with another address.
 
-`tools/box-image/build.sh` makes the image alone. Without an address of its own that image looks for no updates.
+`tools/box-image/build.sh` makes the image alone. It takes the update address from the package too, and an image from a package without one looks for no updates.
 
 ## Versions
 

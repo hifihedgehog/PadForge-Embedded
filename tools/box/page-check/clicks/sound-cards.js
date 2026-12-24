@@ -38,7 +38,7 @@
     // The card's speaker, as the box names it (model/shims/
     // BoundaryAudioEndpoints.cs, Id).
     var ID = "playback:plughw:CARD=" + CARD + ",DEV=0";
-    // Strings.resx 5308 and 5309.
+    // Strings.resx 5364 and 5365.
     var PLAYING = "Playing to " + MIC + ".";
     var MISSING = "The selected output device is unavailable. Audio stays off until it returns.";
 

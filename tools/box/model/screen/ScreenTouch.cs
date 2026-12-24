@@ -1,6 +1,7 @@
 // Fingers on the box's own pages. A finger picks the row it lands on and presses
 // it when it lifts there. A hint does what it says, and a list that is longer
-// than the page follows the finger. One finger counts at a time.
+// than the page follows the finger, as does the corner on the page of the
+// edges. One finger counts at a time.
 using System.Linq;
 using System.Runtime.CompilerServices;
 using PadForge.Common.Input.OnScreenKeyboard;
@@ -26,6 +27,7 @@ internal sealed class ScreenTouch(ScreenFlow flow)
     private string _page;
     private Spot _spot;
     private double _from, _pitch;
+    private double _across, _down; // where the finger was when the corner moved last
     private int _first, _fit;
     private bool _pulls;
 
@@ -48,6 +50,7 @@ internal sealed class ScreenTouch(ScreenFlow flow)
             }
             if (_finger != 0 || page == null) return;
             (_finger, _page, _spot, _from, _pulls) = (press.Finger, page.Id, At(press, page, drawn), press.Y, false);
+            (_across, _down) = (press.Across, press.Down);
             List(page, drawn);
             if (_spot.Row != null) flow.Point(_spot.Row, _first, f, now);
             return;
@@ -59,6 +62,11 @@ internal sealed class ScreenTouch(ScreenFlow flow)
         if (_page == null || press.Step == TouchStep.Lost) return;
         if (press.Step == TouchStep.Move)
         {
+            if (page.Frame != ScreenFrame.None)
+            {
+                if (_spot.Hint == null) Pull(press, drawn, f, now);
+                return;
+            }
             double by = press.Y - _from;
             if (_fit >= page.Rows.Count || !_pulls && Math.Abs(by) < Slack * drawn.Unit) return;
             _pulls = true;
@@ -71,20 +79,45 @@ internal sealed class ScreenTouch(ScreenFlow flow)
             flow.Point(_spot.Row, _first, f, now);
             flow.Press(_spot.Key, f, now);
         }
-        else if (_spot.Hint is { } hint) Press(hint, f, now);
+        else if (_spot.Hint is { } hint) Press(hint, page, f, now);
         else if (_spot.More != 0) flow.Scroll(Math.Clamp(_first + _spot.More * _fit, 0, page.Rows.Count - _fit), f, now);
         else if (_spot.Out) flow.Press(PadKey.Back, f, now);
         else flow.Tap(_spot.Other, f, now);
     }
 
-    private void Press(ScreenHint hint, ScreenFacts f, long now)
+    /// <summary>A finger takes the corner along that the page moves, as the D-pad
+    /// does.</summary>
+    private void Pull(TouchPress press, ScreenStack drawn, ScreenFacts f, long now)
     {
-        // Two buttons that are held take the controllers, or open the menu.
-        if (hint.With != OskInput.None)
+        if (!_pulls)
+        {
+            if (Math.Max(Math.Abs(press.Across - _across), Math.Abs(press.Down - _down)) < Slack * drawn.Unit) return;
+            (_pulls, _across, _down) = (true, press.Across, press.Down);
+            return;
+        }
+        _across += Steps(press.Across - _across, PadKey.Left, PadKey.Right);
+        _down += Steps(press.Down - _down, PadKey.Up, PadKey.Down);
+
+        // The result is how much of the way is done.
+        double Steps(double way, PadKey less, PadKey more)
+        {
+            int steps = (int)(way / ScreenSetup.Step);
+            // More of them than this move a corner no farther.
+            for (int n = Math.Min(Math.Abs(steps), ScreenSetup.Most / ScreenSetup.Step); n > 0; n--) flow.Press(steps < 0 ? less : more, f, now);
+            return steps * ScreenSetup.Step;
+        }
+    }
+
+    private void Press(ScreenHint hint, ScreenPage page, ScreenFacts f, long now)
+    {
+        // The two buttons that are held take the controllers, or open the menu.
+        if (hint is { Button: OskInput.View, With: OskInput.Menu })
         {
             if (f.Holds) flow.Press(PadKey.Both, f, now);
             else flow.Called(f);
         }
+        // The buttons type there, and the page hears no press of them.
+        else if (page.Keys != null) flow.Tap(hint, f, now);
         else if (hint.Button == OskInput.South) flow.Press(PadKey.Accept, f, now);
         else if (hint.Button == OskInput.East) flow.Press(PadKey.Back, f, now);
         else flow.Tap(hint, f, now);

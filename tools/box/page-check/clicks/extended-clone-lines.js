@@ -1,5 +1,5 @@
 // Clone Device 1:1's two lines that need a device of a certain shape, on the
-// one Extended slot the box holds (PadPage.xaml.cs 5844-5899). The run names
+// one Extended slot the box holds (PadPage.xaml.cs 5844-5899 at bb59658c8). The run names
 // the two devices, which the box lists already:
 //   --set '{"none":N,"more":M,"says":S}'
 // N has no axes, buttons or hats, so Clone shows a notice with no action
@@ -20,7 +20,7 @@
         if (!ok) failed++;
     }
     function list(v) { return Array.isArray(v) ? v : []; }
-    // Strings.resx 2248 and 2251.
+    // Strings.resx 2304 and 2307.
     var TITLE = "Clone Device 1:1", NONE = "The selected device exposes no axes, buttons, or hats to clone.";
     try {
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");

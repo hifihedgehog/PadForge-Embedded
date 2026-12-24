@@ -136,6 +136,9 @@ static class PadsCheck
         pad.Down(A);
         Pass(2);
         Is("a controller nobody holds", Others(ud), "0");
+        int asked = 0;
+        Action count = () => asked++;
+        PadForge.Services.UiWake.Attach(count);
         pad.Up(A);
         Held(5);
         pad.Down(A);
@@ -145,10 +148,13 @@ static class PadsCheck
         Is("the page hears the press once", Heard(), "Accept");
         Is("and the screen's thread was woken", s_wakes == 1);
         Is("the engine does not idle meanwhile", s_engine.ScreenHolds);
+        Is("PadForge's pass was asked for at once", asked == 1);
         s_pads.LetGo();
         Pass(3);
         Is("let go with a button down: it stays silent", Others(ud), "rest");
         Is("and the engine may idle again", !s_engine.ScreenHolds && InputManager.AutomationPass == null);
+        Is("which PadForge's pass was asked to see to", asked == 2);
+        PadForge.Services.UiWake.Detach(count);
         pad.Up(A);
         Pass(2);
         pad.Down(A);

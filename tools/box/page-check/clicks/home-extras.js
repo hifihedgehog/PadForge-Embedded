@@ -1,4 +1,4 @@
-// Checks Home's Extras in Use strip (HomePage.xaml 1430-1575) with at least
+// Checks Home's Extras in Use strip (HomePage.xaml 1430-1575 at bb59658c8) with at least
 // one extra on: the heading, a tile for each extra that is on, whether each
 // shows a status or the "On." line, its action, and the line that counts
 // the others. Then a press on the first tile's face must open that extra's

@@ -124,10 +124,6 @@
 /* The hint (14712-14714): 4 under the picker, 202 in. */
 .macro-actions-note.macro-actions-key-hint { margin-block: 4px 0; margin-inline: 202px 0; }
 
-/* Move Mouse to Position's caveat (14512-14514): 202 in, where the control
-   column starts. */
-.macro-actions-note.macro-actions-column-note { margin-inline-start: 202px; }
-
 /* The pressure turbo hint (14659-14661), the hints of the lightbar and
    pointer cycles (15297-15299 and 15324-15326), and the hints over the
    rows of the pointer set, Switch Layer and Guide LED steps (15348-15350,
@@ -311,7 +307,7 @@
 /* A narrow page (shell/shell.css): what stands beside the labels' column comes
    under it (pad-macros.css), and a wide control takes what its line has. */
 @media (max-width: 640.98px) {
-    .macro-actions-key-pick, .macro-actions-note.macro-actions-key-hint, .macro-actions-note.macro-actions-column-note,
+    .macro-actions-key-pick, .macro-actions-note.macro-actions-key-hint,
     .macro-actions-rest-color, .macro-actions-pictures { margin-inline-start: 0; }
     .macro-actions-key-pick { flex-wrap: wrap; row-gap: 6px; }
     .macros-section .ui-slider:is(.macro-actions-slider, .macro-actions-wide-slider) { flex: 1 1 80px; width: auto; }

@@ -20,7 +20,7 @@ public sealed partial class PageRoot
         gw.Only[typeof(UserDevice)] = new[] { "ResolvedName", "InstanceGuid" };
         // A step's Device picker, on its Loaded and each DropDownOpened
         // (PadPage.xaml 14630-14631): DeviceAxisPicker_DropDownOpened
-        // (PadPage.xaml.cs 6472-6512) on the pad's page, which sets the
+        // (PadPage.xaml.cs 6672-6712) on the pad's page, which sets the
         // step's SourcePickers.Devices. arg: the step, as {"$ref": id}.
         Add(gw, typeof(PadViewModel), "DeviceAxisPicker_DropDownOpened", (o, a, ids) =>
         {
@@ -38,7 +38,7 @@ public sealed partial class PageRoot
                 pad.SourcePickersPage?.DeviceAxisIndexPicker_DropDownOpened(step);
         });
         // A step moved in the list of steps (PadPage.xaml 14255-14265). A
-        // drop runs ActionsList_Drop (PadPage.xaml.cs 6926-6938), whose
+        // drop runs ActionsList_Drop (PadPage.xaml.cs 6926-6938 at bb59658c8), whose
         // Actions.Move puts the dragged step in the place of the step under
         // the pointer, and Alt+Up or Alt+Down runs MoveStep (6974-6981), the
         // same Move one place up or down. The page works out both places.
@@ -84,7 +84,7 @@ public sealed partial class PageRoot
                 items[at].RemoveCommand.Execute(null);
         });
         // Add from List (PadPage.xaml 13723-13754): a pick runs
-        // MacroTriggerPick_SelectionChanged (PadPage.xaml.cs 3375-3392), and
+        // MacroTriggerPick_SelectionChanged (PadPage.xaml.cs 3375-3392 at bb59658c8), and
         // these are its lines from 3382 on. Its list is the slot's
         // SlotMacroTriggerChoices (PadViewModel.cs 1846), so the box takes
         // only one of those, of the slot whose macro this is. arg: the
@@ -111,7 +111,7 @@ public sealed partial class PageRoot
     /// <summary>The step an arg names as {"$ref": id}, when it is a step of
     /// one of the pad's macros. PadForge's page runs the handlers for the
     /// steps of the pad it shows, and the Device handler lists the devices
-    /// of that pad's slot (PadPage.xaml.cs 6488).</summary>
+    /// of that pad's slot (PadPage.xaml.cs 6688).</summary>
     static MacroAction StepOf(PadViewModel pad, JsonElement a, ObjectIds ids)
     {
         if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("$ref", out var r)

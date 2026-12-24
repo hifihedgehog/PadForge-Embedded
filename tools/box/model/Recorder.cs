@@ -66,7 +66,7 @@ namespace PadForge
     internal sealed partial class MainWindowServices
     {
         /// <summary>MainWindow's Home page, x:Name HomePageView (MainWindow.xaml
-        /// 450). The box has no view: its Home carries the waiting recording
+        /// 453). The box has no view: its Home carries the waiting recording
         /// card, whose clicks the page's calls run, with the Dashboard view
         /// model as its DataContext, as MainWindow.xaml.cs 346 sets Home's
         /// (MainWindow.Services.cs).</summary>

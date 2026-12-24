@@ -55,9 +55,9 @@ namespace BoxModel
 
     /// <summary>What there is to see of the keyboard and its line. It never
     /// changes, and two are the same when they are one.</summary>
-    /// <param name="Text">The line as it is shown, a dot for each character of a
+    /// <param name="text">The line as it is shown, a dot for each character of a
     /// hidden password.</param>
-    /// <param name="Caret">Before which character of that text the next one
+    /// <param name="caret">Before which character of that text the next one
     /// goes.</param>
     internal sealed class ScreenKeysView(ScreenKeys keys, OskViewBoard board, int page, string text, int caret)
     {
@@ -218,6 +218,27 @@ namespace BoxModel
                 if (_end != ScreenKeysEnd.Open) return;
                 Lay();
                 _engine.ClickKey(0, at.Row, at.Index);
+                _told = (_engine.Version, _edits);
+            }
+            _wake();
+        }
+
+        /// <summary>A finger tapped one of <see cref="Hints"/>, which then does
+        /// what its button does. The pair for the caret does nothing, since one
+        /// tap does not say which way.</summary>
+        internal void Tap(ScreenHint hint)
+        {
+            var special = hint.Button switch
+            {
+                OskInput.West => OskSpecial.Backspace, OskInput.North => OskSpecial.Space, OskInput.Menu => OskSpecial.Enter, OskInput.East => OskSpecial.Esc,
+                OskInput.LeftTrigger => OskSpecial.Shift, OskInput.RightTrigger => OskSpecial.Page, _ => OskSpecial.None,
+            };
+            if (special == OskSpecial.None && hint.Button != OskInput.South) return;
+            lock (_gate)
+            {
+                if (_end != ScreenKeysEnd.Open) return;
+                Lay();
+                _engine.Activate(special == OskSpecial.None ? _engine.FocusedKey(_engine.GridFocus, _engine.Boards()[0]) : Key(special, 1), false);
                 _told = (_engine.Version, _edits);
             }
             _wake();

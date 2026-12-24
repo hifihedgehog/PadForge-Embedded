@@ -23,7 +23,7 @@
 // that device that drives the output. The rows, columns, cells and tags are
 // PadForge's own objects as the box sends them (data/model.js), and the
 // commands go to the box. The search and the devices the pickers hide are
-// the slot's own (MappingInputSearch, HiddenPickerDeviceKeys), and every
+// the slot's own (MappingInputSearch, PickerDeviceFilterEntries), and every
 // section's pickers go by them (padforge.pad.pickerFilter in pages/pad.js).
 // What only steers this viewer's view is held here for each slot, as
 // PadForge holds it in its page or view model and never saves it: the
@@ -235,91 +235,9 @@
         Pad_Mapping_MotionLeanAngle_Tooltip: "Lean at full deflection, in degrees.", // 4912
         Pad_Mapping_MotionDeadzone: "Motion Deadzone", // 4913
         Pad_Mapping_MotionDeadzone_Tooltip: "Deflection below this percentage reads as rest, so stick drift does not turn the controller.", // 4914
-        ResetLabel_Formula: "Formula", // 5799
-        Pad_Formula_TextBox_Tooltip: "Click chips below to build a formula, or drag chips into the box. a, b, c… stand for this row’s sources in order.", // 2473
-        Pad_Formula_Insert: "Insert", // 2474
-        Pad_Formula_Chip_TouchpadFlag_A: "1 while source A is touching (touchpad passthrough rows only)", // 2484
-        Pad_Formula_Chip_TouchpadFlag_B: "1 while source B is touching", // 2485
-        Pad_Formula_Chip_TouchpadFlag_C: "1 while source C is touching", // 2486
-        Pad_Formula_Chip_TouchpadFlag_D: "1 while source D is touching", // 2487
-        Pad_Formula_Chip_Add: "Add", // 2488
-        Pad_Formula_Chip_Subtract: "Subtract", // 2489
-        Pad_Formula_Chip_Multiply: "Multiply", // 2490
-        Pad_Formula_Chip_Divide: "Divide", // 2491
-        Pad_Formula_Chip_NegateA: "Negate the first source", // 2492
-        Pad_Formula_Chip_OpenGroup: "Open group", // 2493
-        Pad_Formula_Chip_CloseGroup: "Close group", // 2494
-        Pad_Formula_Chip_Half: "0.5: half", // 2495
-        Pad_Formula_Chip_LessThan: "Less than", // 2496
-        Pad_Formula_Chip_GreaterThan: "Greater than", // 2497
-        Pad_Formula_Chip_LessOrEqual: "Less than or equal", // 2498
-        Pad_Formula_Chip_GreaterOrEqual: "Greater than or equal", // 2499
-        Pad_Formula_Chip_Equal: "Equal to", // 2500
-        Pad_Formula_Chip_NotEqual: "Not equal to", // 2501
-        Pad_Formula_Chip_And_Face: "and", // 2507
-        Pad_Formula_Chip_BothConditions: "Both conditions true", // 2502
-        Pad_Formula_Chip_Or_Face: "or", // 2508
-        Pad_Formula_Chip_EitherCondition: "Either condition true", // 2503
-        Pad_Formula_Chip_Not_Face: "not", // 2509
-        Pad_Formula_Chip_FlipBool: "Flip true/false", // 2504
-        Pad_Formula_Chip_If_Face: "if?", // 2510
-        Pad_Formula_Chip_If: "If, with pattern (condition) ? then : else", // 2505
-        Pad_Formula_Chip_Else_Face: "else:", // 2511
-        Pad_Formula_Chip_Else: "Else half of an if-then-else", // 2506
-        Pad_Formula_Chip_Abs: "Magnitude (drops the sign)", // 2512
-        Pad_Formula_Chip_Min: "Smaller of two values", // 2513
-        Pad_Formula_Chip_Max: "Larger of two values", // 2514
-        Pad_Formula_Chip_Clamp: "Keep within a range: clamp(value, low, high)", // 2515
-        Pad_Formula_Chip_Sign: "-1, 0, or +1 from input’s sign", // 2516
-        Pad_Formula_Chip_Lerp: "Blend two values: lerp(a, b, mix0to1)", // 2517
-        Pad_Formula_Chip_Round: "Round to nearest whole number", // 2518
-        Pad_Formula_Chip_Sqrt: "Square root", // 2519
-        Pad_Formula_Chip_Pow: "Raise to a power: pow(value, exponent). A response curve.", // 2520
-        Pad_Formula_Chip_Hypot: "Distance from center for a pair: hypot(x, y). The input to a radial dead zone.", // 2521
-        Pad_Formula_Chip_Deadzone: "Rescale past a dead zone: deadzone(value, inner, outer). Inside inner reads 0, outer reads full, sign kept.", // 2522
-        Pad_Formula_Chip_Floor: "Round down: floor(value).", // 2523
-        Pad_Formula_Chip_Ceil: "Round up: ceil(value).", // 2524
-        Pad_Formula_Chip_Sin: "Sine of an angle in radians: sin(angle).", // 2525
-        Pad_Formula_Chip_Cos: "Cosine of an angle in radians: cos(angle).", // 2526
-        Pad_Formula_Chip_Tan: "Tangent of an angle in radians: tan(angle).", // 2527
-        Pad_Formula_Chip_Atan2: "Angle of a pair in radians: atan2(y, x). Pairs with hypot for stick direction.", // 2528
-        Pad_Formula_StarterRecipes: "Starter Recipes", // 2475
-        Pad_Formula_Preset_HalfScale_Name: "Half Scale", // 2529
-        Pad_Formula_Preset_HalfScale_Tooltip: "A at half strength", // 2530
-        Pad_Formula_Preset_QuarterScale_Name: "Quarter Scale", // 2531
-        Pad_Formula_Preset_QuarterScale_Tooltip: "A at quarter strength", // 2532
-        Pad_Formula_Preset_ReverseA_Name: "Reverse a", // 2533
-        Pad_Formula_Preset_ReverseA_Tooltip: "Flip A’s sign", // 2534
-        Pad_Formula_Preset_CapTo1_Name: "Cap to ±1", // 2535
-        Pad_Formula_Preset_CapTo1_Tooltip: "Sum A + B but never exceed ±1", // 2536
-        Pad_Formula_Preset_WeightedBlend_Name: "Weighted Blend", // 2537
-        Pad_Formula_Preset_WeightedBlend_Tooltip: "70% of A + 30% of B", // 2538
-        Pad_Formula_Preset_Difference_Name: "Difference", // 2539
-        Pad_Formula_Preset_Difference_Tooltip: "A minus B", // 2540
-        Pad_Formula_Preset_AUnlessIdle_Name: "a Unless Idle", // 2541
-        Pad_Formula_Preset_AUnlessIdle_Tooltip: "Use A, but if A is at rest, fall back to B", // 2542
-        Pad_Formula_Preset_ThresholdGate_Name: "Threshold Gate", // 2543
-        Pad_Formula_Preset_ThresholdGate_Tooltip: "Fire fully if A is past halfway, otherwise zero. Turns an axis into a button.", // 2544
-        Pad_Formula_Preset_BothPressed_Name: "Both Pressed", // 2545
-        Pad_Formula_Preset_BothPressed_Tooltip: "Fire only when A and B are both pushed", // 2546
-        Pad_Formula_Preset_StrongerWins_Name: "Stronger Wins", // 2547
-        Pad_Formula_Preset_StrongerWins_Tooltip: "Whichever of A or B is pushed harder, with sign", // 2548
-        Macro_Expression_Recipe_Single: "a alone", // 2616
-        Macro_Expression_Recipe_Single_Tooltip: "Fire when variable a goes from 0 to 1.", // 2617
-        Macro_Expression_Recipe_Both: "a and b", // 2618
-        Macro_Expression_Recipe_Both_Tooltip: "Fire only when both a and b are active. Classic chord.", // 2619
-        Macro_Expression_Recipe_Either: "a or b", // 2620
-        Macro_Expression_Recipe_Either_Tooltip: "Fire when either a OR b is active.", // 2621
-        Macro_Expression_Recipe_AButNotB: "a but not b", // 2622
-        Macro_Expression_Recipe_AButNotB_Tooltip: "Fire when a is active and b is not.", // 2623
-        Macro_Expression_Recipe_AxisOverHalf: "Axis past 50%", // 2624
-        Macro_Expression_Recipe_AxisOverHalf_Tooltip: "Fire when stick axis a is deflected more than 50% from rest.", // 2625
         Common_Record: "Record", // 107
         Common_Stop: "Stop", // 105
         Pad_ResetSection_Format: "Reset {0}", // 2087
-        Common_Reset: "Reset", // 4446
-        Common_On: "On", // 77
-        Common_Off: "Off", // 78
         Pad_PictureHint: "Click a control, then press the input that should drive it.", // 400
         Pad_PictureHint_Kbm: "Click a key or a mouse button, then press the input that should drive it.", // 401
         Pad_PictureHint_Midi: "Click a note or a slider, then press the input that should drive it.", // 402
@@ -438,16 +356,14 @@
 
     function can3D() { return !!(global.BoxModel3D && global.BoxModel3D.supported()); }
 
-    // The pad's members the controller page's 3D view picks its model from
-    // and poses it by (BoxModel3D.view, EnsureModel and the readers,
-    // ControllerModelView.xaml.cs 340-429 and 653-686). It reads more: the
-    // recording, the buttons, the touches and the touchpad. The page moves
-    // a model's picture to the view once the box has sent these. Until
-    // then it draws the model infoOf names and poses it from the pad
-    // (poseOf).
+    // The pad's members that bring the picture round (onPadChange): what
+    // picks the controller's view, and the sticks and triggers it is posed
+    // by.
     var VIEW_MEMBERS = ["OutputType", "ProfileId", "RawThumbLX", "RawThumbLY", "RawThumbRX", "RawThumbRY",
         "LeftTrigger", "RightTrigger"];
-    function viewReady(pad) { return !!pad && Kit.sentAll(pad, VIEW_MEMBERS); }
+
+    // How long a picture that did not load waits for its second try.
+    var PICTURE_AGAIN_MS = 2000;
 
     // The slot's own controller in PictureHost (3590-3605): stage is the
     // host, and the view in it is the one show picks. The page sets
@@ -456,6 +372,7 @@
     // that lands on no control, and onChange(), called when the view or
     // where it draws its controls changes.
     function View(stage, onToggle) {
+        var self = this;
         this.stage = stage;
         // The 2D/3D button of a model's picture: PadForge's ViewModeToggle
         // (PadPage.xaml 3634-3642), at the picture's top left. It shows the
@@ -469,13 +386,22 @@
         // Cube24 0.832 by 0.815, so 15.62.
         this.toggle = h("button", "pv-toggle");
         this.toggle.type = "button";
-        this.toggle.addEventListener("click", onToggle);
+        // On the flat picture that stands in for a model that did not load,
+        // the button tries the model again.
+        this.toggle.addEventListener("click", function () {
+            if (self.info && self.failed3D === self.info.key && mode() === "3d") {
+                self.failed3D = null;
+                self.showAgain();
+            } else onToggle();
+        });
+        this.failed3D = null; // the key of the info whose model did not load, twice
+        this.retried = null;  // the key of the info that had its second try
+        this.later = 0;       // the timer of that try
         // Whether a click on a control of this picture reaches the page to
         // record for its row (OnModelRecordRequested, PadPage.xaml.cs
-        // 1680-1697): the page's 3D view's does (viewing), and that of every
+        // 1680-1697): the page's 3D view's does (model), and that of every
         // picture taken (live).
         this.records = false;
-        this.viewing = false;
         this.info = null;
         this.key = "";
         this.pad = null;      // the 2D drawing's box
@@ -507,7 +433,6 @@
         this.strip = h("div", "pv-touch-strip");
         this.strip.hidden = true;
         this.touch = { key: null, caps: {}, hovered: {}, flash: null, on: false, timer: 0 };
-        var self = this;
         this.observer = new ResizeObserver(function () { self.refit(); });
         this.observer.observe(this.stage);
         // A click on the picture that lands on no control lets go of the
@@ -525,7 +450,24 @@
         });
     }
 
+    // A picture that did not load is asked for once more, after a moment, and
+    // a request lost on the way comes through then. True when this info had
+    // its second try already.
+    View.prototype.tryAgain = function (info) {
+        if (this.retried === info.key) return true;
+        var self = this;
+        this.retried = info.key;
+        clearTimeout(this.later);
+        this.later = setTimeout(function () { if (self.info === info) self.showAgain(); }, PICTURE_AGAIN_MS);
+        return false;
+    };
+
+    // The picture made anew, in the colorway the pad has by now, which a 3D
+    // view follows without a new info.
+    View.prototype.showAgain = function () { this.show(sec && sec.pad ? infoOf(sec.pad) : this.info, true); };
+
     View.prototype.clear = function () {
+        clearTimeout(this.later);
         this.clearLegend();
         this.legend = null;
         this.legendButton = null;
@@ -534,7 +476,6 @@
         this.drawing = this.rig = this.midi = this.kbm = null;
         this.pad = null;
         this.records = false;
-        this.viewing = false;
         this.ringBand.hidden = this.ringLine.hidden = true;
         this.stage.textContent = "";
     };
@@ -545,7 +486,7 @@
         var capsule = touchBounds(this, target);
         if (capsule) return capsule;
         if (this.live) return this.live.pickBounds(target);
-        return this.viewing && this.model ? this.model.pickBounds(target) : null;
+        return this.model ? this.model.pickBounds(target) : null;
     };
 
     // Takes the clicks of a picture the page draws: a click on a control
@@ -603,14 +544,14 @@
                 // pad's.
                 has2D = !!info.layout;
                 has3D = !!info.model && can3D();
-                want = has3D && (mode() === "3d" || !has2D) ? "3d" : has2D ? "2d" : "none";
+                if (mode() === "2d") this.failed3D = null;
+                // The flat picture stands in for a model that did not load.
+                var in3D = mode() === "3d" && this.failed3D !== info.key;
+                want = has3D && (in3D || !has2D) ? "3d" : has2D ? "2d" : "none";
             }
         }
-        // A model's 3D picture is the page's view of the pad once the box
-        // has sent what it draws from, and the model infoOf names before.
         var pad = sec && sec.pad;
-        var viewing = want === "3d" && viewReady(pad);
-        var key = want + (viewing ? "+view" : "") + "|" + (info ? info.key : "");
+        var key = want + "|" + (info ? info.key : "");
         // The drawing is made again when the colorway it shows changes, as
         // EnsureModel's guard holds the colorway beside the folder
         // (ControllerModel2DView.xaml.cs 220). The 3D view follows the
@@ -626,14 +567,27 @@
         if (!info) this.pose = null;
         if (want === "2d") {
             this.draw2D(info);
-        } else if (viewing) {
+        } else if (want === "3d") {
             // The view picks the pad's model itself and follows the pad,
             // its pose included. A click on a control asks to record for
             // it, and the view says when it draws its controls elsewhere,
             // which moves the ring (PadPage.xaml.cs 147-148 and 1669-1670).
             var v = this.model = global.BoxModel3D.view(this.stage);
             v.onRecordRequested = function (target) { if (self.key === key && self.onRecord) self.onRecord(target); };
-            v.onPickBoundsChanged = function () { if (self.key === key && self.onChange) self.onChange(); };
+            // The view's first word of where its controls are drawn says that
+            // the model is there.
+            v.onPickBoundsChanged = function () {
+                if (self.key !== key) return;
+                self.retried = null;
+                if (self.onChange) self.onChange();
+            };
+            v.onFailed = function () {
+                if (self.key !== key || !self.tryAgain(self.info) || !has2D) return;
+                self.failed3D = self.info.key;
+                self.retried = null;
+                self.showAgain();
+            };
+            v.onRestored = function () { if (self.key === key) self.showAgain(); };
             // The legend's chip picks its control, and its toggle writes the
             // pad's state back. The view takes that state when it binds
             // (PadPage.xaml.cs 1672-1676, OnAnnotationChipNavigate and
@@ -648,21 +602,7 @@
             };
             v.bind(pad);
             if (v.setAnnotationsEnabled) v.setAnnotationsEnabled(pad.AnnotationOverlayEnabled !== false);
-            this.viewing = this.records = true;
-        } else if (want === "3d") {
-            var canvas = h("canvas");
-            this.stage.appendChild(canvas);
-            this.model = global.BoxModel3D.create(canvas, info.model, {
-                // A model that does not load gives way to the drawing.
-                failed: function () {
-                    if (self.key !== key) return;
-                    self.clear();
-                    if (info.layout) self.draw2D(info);
-                },
-                ready: function () {
-                    if (self.key === key && self.pose && self.model) self.model.pose(self.pose);
-                }
-            });
+            this.records = true;
         } else if (want === "schematic") {
             this.take(this.rig = global.BoxSchematic.create(this.stage, info.schematic));
         } else if (want === "midi") {
@@ -684,7 +624,7 @@
         if ((want === "2d" || want === "3d") && has2D && has3D) {
             this.toggle.textContent = "";
             var glyph = this.toggle.appendChild(h("span", "pv-toggle-glyph"));
-            var is3D = mode() === "3d";
+            var is3D = want === "3d";
             glyph.appendChild(is3D ? UI.symbol("Image24", 15.96) : UI.symbol("Cube24", 15.62));
             this.toggle.title = is3D ? MW.Pad_SwitchTo2D : MW.Pad_SwitchTo3D;
             this.toggle.setAttribute("aria-label", this.toggle.title);
@@ -710,6 +650,7 @@
         this.legendButton.classList.toggle("on", this.legendOn);
         global.PadForgeLayoutView.fetchLayout(info.layout, "", function (layout) {
             if (self.key !== key) return;
+            self.retried = null;
             if (info.colorway) layout = withColorway(layout, info.layout, info.colorway);
             var drawing = self.drawing = global.PadForgeLayoutView.draw(self.pad, layout);
             self.refit();
@@ -725,7 +666,7 @@
             if (self.legend !== lg) return;
             lg.anchors = legendAnchors(layout);
             self.rebuildLegend();
-        });
+        }, function () { if (self.key === key) self.tryAgain(info); });
     };
 
     // The 2D view's colorway and its art: the shell's colorwaySetOf,
@@ -1047,21 +988,18 @@
         // The page's view follows its host's size itself (SizeChanged,
         // ControllerModelView.xaml.cs 202-208). The ring moves with the
         // picture (PictureHost_SizeChanged, PadPage.xaml.cs 452).
-        if (this.model && !this.viewing) this.model.resize();
-        if ((this.viewing || this.live) && this.onChange) this.onChange();
+        if ((this.model || this.live) && this.onChange) this.onChange();
     };
 
-    // The pose poseOf reads from the pad, for the drawing, the schematic and
-    // a model drawn before the page's view can be. The page's view reads
-    // the pad itself.
+    // The pose poseOf reads from the pad, for every picture but the 3D
+    // view, which reads the pad itself.
     View.prototype.apply = function (p) {
         this.pose = p;
         if (this.drawing) {
             applyDrawing(this.drawing, this.scale, p, this.live);
             if (this.live) this.live.apply(p.touchpad);
             this.lightLegend();
-        } else if (this.model && !this.viewing) this.model.pose(p);
-        else if (this.rig) this.rig.apply(p.raw);
+        } else if (this.rig) this.rig.apply(p.raw);
         else if (this.midi) this.midi.apply(p.midi);
         else if (this.kbm) this.kbm.apply(p.kbm);
     };
@@ -1267,8 +1205,7 @@
         });
     }
 
-    // The picture follows the pad: the view infoOf picks, which moves to
-    // the page's view once the box has sent what it draws from (View.show).
+    // The picture follows the pad: the view infoOf picks (View.show).
     // The schematic also follows the slot's ExtendedConfig, as PadForge's
     // schematic listens to it (ControllerSchematicView.xaml.cs 129 and
     // 183-187), a MIDI slot's picture its MidiConfig (MidiPreviewView.
@@ -1309,13 +1246,18 @@
     // OnModelRecordRequested (PadPage.xaml.cs 1680-1697): a click on a
     // control of the picture makes its row the picked one, whether or not
     // a recording starts for it, and asks the box to record for it. The box
-    // passes over a name with no row of the slot's.
+    // passes over a name with no row of the slot's. Where nothing can be
+    // recorded, the box says why in the words it may hold already from the
+    // click before, and it sends no words that stay the same. The pick has
+    // taken them off the line, so the page asks for them again.
     function onPictureRecord(target) {
         if (!sec || !sec.pad) return;
         var t = mappingTargetOf(sec.pad, target);
         if (t == null) return;
         pick(t);
         run(sec.pad, "ControllerElementRecordRequested", t);
+        var m = bm();
+        if (m && m.reread) m.reread(sec.pad, "RecordRefusal");
     }
 
     // TouchSensorStrip (Views/TouchSensorStrip.cs, PadPage.xaml 3607-3613):
@@ -2905,16 +2847,10 @@
         return null;
     }
 
-    // SameControl (496-498) and SamePickRows (484-491).
+    // SameControl (496-498).
     function sameControl(a, b) {
         var family = familyOf(a);
         return family !== null && familyOf(b) === family && controlOf(a) === controlOf(b);
-    }
-
-    function samePickRows(pad, a, b) {
-        var rowA = rowOfTarget(pad, a), rowB = rowOfTarget(pad, b);
-        if (!rowA || !rowB) return false;
-        return rowA === rowB || sameControl(rowA, rowB);
     }
 
     // RowMatchesPick (621-627): the picked row, or a row of the picked
@@ -3422,6 +3358,12 @@
         H.filter.hidden = !filterable(pad);
         if (!list || H.filter.hidden) closeFilter();
         H.scope.hidden = !(pad && pad.KbmSurfaceScopeVisible === true);
+        // The scope goes back to All when its box leaves
+        // (NotifyKbmSurfacesChanged, PadViewModel.cs 1141-1148).
+        if (H.scope.hidden && st.scope !== "All") {
+            st.scope = "All";
+            schedule("list");
+        }
         if (H.scopeSel.value !== st.scope) {
             H.scopeSel.value = st.scope;
             UI.refresh(H.scopeSel);
@@ -3456,7 +3398,7 @@
     // two ways to its IsShown (3161-3168). The entry's setter hides or shows
     // its device in every picker of the slot and saves the slot's hidden
     // keys (OnPickerEntryToggled, PadViewModel.cs 1808-1814, 1824-1828), and
-    // the pickers follow the slot's HiddenPickerDeviceKeys (onPadChange).
+    // the pickers follow the entries (mount).
     function toggleFilter(byKeys) {
         var H = sec.head;
         if (!H.pop.hidden) { closeFilter(); return; }
@@ -4016,19 +3958,29 @@
     function renderChips() {
         var C = sec.chips, pad = sec.pad;
         C.el.hidden = !isList();
-        C.inner.textContent = "";
         C.inner.hidden = !(pad && pad.HasAnyPipelineChips === true);
-        if (!C.el.hidden && !C.inner.hidden) {
-            CHIPS.forEach(function (chip) {
-                if (pad["Pipeline" + chip.kind + "Active"] !== true) return;
+        var show = C.el.hidden || C.inner.hidden ? [] : CHIPS.filter(function (chip) { return pad["Pipeline" + chip.kind + "Active"] === true; });
+        // The chips stay put while the row holds the same kinds, so a press
+        // and its release land on one element. Only a flame that lights or
+        // goes out is drawn again.
+        var drawn = C.inner.children;
+        if (drawn.length !== show.length || show.some(function (chip, i) { return drawn[i].getAttribute("data-kind") !== chip.kind; })) {
+            C.inner.textContent = "";
+            show.forEach(function (chip) {
                 var el = h("span", "pm-chip");
                 el.setAttribute("role", "button");
                 el.setAttribute("data-kind", chip.kind);
-                el.appendChild(chipFlame(pad["Pipeline" + chip.kind + "Live"] === true));
                 el.appendChild(h("span", null, chip.word));
                 C.inner.appendChild(el);
             });
         }
+        show.forEach(function (chip, i) {
+            var el = drawn[i], lit = pad["Pipeline" + chip.kind + "Live"] === true;
+            if (el.pmLit === lit) return;
+            if (el.pmLit !== undefined) el.removeChild(el.firstChild);
+            el.pmLit = lit;
+            el.insertBefore(chipFlame(lit), el.firstChild);
+        });
         tipFollow();
     }
 
@@ -4068,8 +4020,8 @@
     // The chips' tooltips, run as WPF's tooltip service runs a tooltip
     // (PopupControlService.cs in dotnet/wpf at 3cff265, the same file as
     // on .NET 10's release branch, which PadForge builds on). A chip is a
-    // tooltip's owner, known by its kind, since the page draws its chips
-    // again at each change where PadForge's stay put. A move onto another
+    // tooltip's owner, known by its kind, since the page draws the row of
+    // chips again when its kinds change. A move onto another
     // element asks for that element's owner (OnMouseMove, 131-159). An ask
     // for an owner the pointer has not left since its last ask goes no
     // further, nor does one for an owner whose tooltip is up or waiting
@@ -4362,6 +4314,19 @@
         L.sizer = new ResizeObserver(function () { schedule("layout"); });
         L.sizer.observe(L.table);
         sec.list = L;
+        L.page.addEventListener("pointerenter", sendRoom);
+        global.addEventListener("focus", sendRoom);
+        document.addEventListener("visibilitychange", sendRoom);
+    }
+
+    // The box holds one width for a slot's list, the last a page sent, and
+    // folds the columns to it. With the list open on two pages, the one in
+    // use sends its width again as the person comes to it. The box passes
+    // over a width it holds already.
+    function sendRoom() {
+        if (!sec || !sec.list || document.hidden) return;
+        sec.st.sentRoom = -1;
+        schedule("layout");
     }
 
     // A finger drawn sideways over the cells moves them as the bar does. A
@@ -4384,6 +4349,8 @@
         stop(sec.listOffs);
         dropKbm(sec.list.kbm);
         sec.list.sizer.disconnect();
+        global.removeEventListener("focus", sendRoom);
+        document.removeEventListener("visibilitychange", sendRoom);
         if (sec.list.page.parentNode) sec.list.page.parentNode.removeChild(sec.list.page);
         sec.list = null;
         sec.rows = [];
@@ -4446,7 +4413,7 @@
         L.head.hidden = !shown.length;
         L.table.hidden = !shown.length;
         L.headIn.textContent = "";
-        cols.forEach(function (c, i) { L.headIn.appendChild(headCell(c, i, cols)); });
+        cols.forEach(function (c, i) { L.headIn.appendChild(headCell(c, i)); });
 
         // The open row's element stays in the table while the rest is drawn
         // again around it, so its body never leaves the page: a picker open
@@ -4513,7 +4480,7 @@
     // its kind or that it is not connected. The fold's head says how many
     // devices it holds, its Name, which ApplyListFold words
     // (PadViewModel.List.cs 345, Pad_List_NotConnected_Format).
-    function headCell(c, i, cols) {
+    function headCell(c, i) {
         var away = c.IsAway === true;
         var cell = h("div", "pm-hcell" + (away ? " away" : ""));
         cell.setAttribute("data-col", i);
@@ -4868,8 +4835,9 @@
                 renderHead();
                 return null;
             }
-            if (hasGamepadRows(sec.type)) sec.st.closed[categoryOf(row)] = false;
-            if (sec.st.open !== target) setOpen(target);
+            var cat = categoryOf(row), folded = hasGamepadRows(sec.type) && sec.st.closed[cat] === true;
+            if (folded) sec.st.closed[cat] = false;
+            if (folded || sec.st.open !== target) setOpen(target);
             return sec.ed && sec.ed.row === row && sec.ed.el.isConnected ? sec.ed.el : null;
         }
     };
@@ -5330,12 +5298,14 @@
         if (view.caption.textContent !== words) view.caption.textContent = words;
     }
 
-    // The open list's entries follow the preview. An entry the list no
-    // longer shows goes from the list here.
+    // The open list's entries follow the preview. An entry a list no longer
+    // shows goes from previewViews here, and as its list closes.
     function syncPreviews() {
-        previewViews = previewViews.filter(function (view) { return view.gauge.isConnected; });
+        dropPreviews();
         previewViews.forEach(syncPreview);
     }
+
+    function dropPreviews() { previewViews = previewViews.filter(function (view) { return view.gauge.isConnected; }); }
 
     // A LineInputPicker over a list of inputs, choosing obj[prop]
     // (SelectedItem). A list of the line's own is drawn again when the line
@@ -5353,7 +5323,10 @@
             // Preview (PadPage.xaml 1362-1368, PadPage.xaml.cs 5692-5694).
             s.setAttribute("data-box-words", "");
             s.boxItemView = sourceItemView(obj);
-            s.addEventListener("dropdownclosed", function () { if (sec) run(sec.pad, "SourcePicker_DropDownClosed"); });
+            s.addEventListener("dropdownclosed", function () {
+                dropPreviews();
+                if (sec) run(sec.pad, "SourcePicker_DropDownClosed");
+            });
         }
         bag.pickers.push(p);
         fillChoices(p);
@@ -6317,6 +6290,13 @@
         renderKbms();
     }
 
+    // What the card's head reads (renderHead, fillTab and syncRename) and
+    // what the chips and their tooltips read (renderChips and chipTipKey),
+    // but for the members onPadChange names itself.
+    var HEAD_MEMBERS = ["HasShiftLayers", "LayerTabs", "ActiveLayerMask", "RenameLayerPopup", "KbmSurfaceScopeVisible",
+        "MapAllButtonText", "MapAllButtonTooltip"];
+    var CHIP_MEMBER = /^(HasAnyPipelineChips|PipelineShiftSummary|Pipeline[A-Za-z]+(Active|Live|TipRows))$/;
+
     function onPadChange(value, prop) {
         if (!sec) return;
         if (prop === "Mappings" || prop === "ListColumns" || prop === "OutputType") {
@@ -6330,12 +6310,15 @@
             // Another surface mode, keyboard or mouse: the table and the bar
             // follow (NotifyKbmSurfacesChanged, PadViewModel.cs 1115-1140).
             schedule("head", "list", "picked");
-        } else if (VIEW_MEMBERS.indexOf(prop) >= 0 || prop === "ExtendedConfig" || prop === "MidiConfig" || prop === "KbmPicture" ||
+        } else if (prop === "ProfileId" || prop === "ExtendedConfig" || prop === "MidiConfig" || prop === "KbmPicture" ||
             prop === "Model3DAppearances") {
-            // What picks the view and what the 3D view draws from, which it
-            // follows itself, and the colorway store the 2D view follows
+            // What picks the view, and the colorway store the 2D view follows
             // (OnVmPropertyChanged, ControllerModel2DView.xaml.cs 176-184).
             followView();
+        } else if (VIEW_MEMBERS.indexOf(prop) >= 0) {
+            // The sticks and triggers, up to 30 times a second. They move
+            // the picture and pick none. The 3D view follows them itself.
+            queuePose();
         } else if (POSE_MEMBERS.indexOf(prop) >= 0) {
             queuePose();
             if (picture && TOUCH_ROLES.indexOf(prop) >= 0) paintTouch(picture.touch, prop);
@@ -6352,16 +6335,14 @@
         } else if (prop === "RecordRefusal") {
             // ShowRecordRefusal (PadViewModel.Sections.cs 739-752): a word
             // the box sends shows on the line, also after a pick took the
-            // last one off.
+            // last one off. A click on the picture asks for it again
+            // (onPictureRecord).
             if (isText(value)) sec.st.refusalHidden = false;
             schedule("line");
         } else if (prop === "MappingInputSearch") {
             // MappingInputSearch's setter (PadViewModel.cs 1564-1572): the
-            // list's rows and the pickers follow the search.
-            if (sec.ed) syncPickerFilter(sec.ed);
+            // list's rows follow the search, and so do the pickers (mount).
             schedule("head", "list");
-        } else if (prop === "HiddenPickerDeviceKeys") {
-            if (sec.ed) syncPickerFilter(sec.ed);
         } else if (prop === "PickerDeviceFilterEntries") {
             if (sec.head && !sec.head.pop.hidden) fillFilter();
             schedule("head");
@@ -6379,17 +6360,20 @@
             // before the box answered the page's last tab is older than it.
             var bp = global.padforge.pad;
             if (typeof value === "boolean" && bp.followsBox(sec.pad) && bp.sentTab(sec.pad) < 0) showTab(value ? 2 : 0);
-        } else {
-            // The commands the box offers decide the line's Stop too.
-            schedule("head", "chips", "line");
+        } else if (HEAD_MEMBERS.indexOf(prop) >= 0) {
+            schedule("head");
+        } else if (CHIP_MEMBER.test(prop)) {
+            schedule("chips");
         }
+        // Any other member draws nothing here. The pad's live numbers, such
+        // as the motion's, change 30 times a second.
     }
 
     function mount(el, pad) {
         var root = h("div", "pv-section");
         sec = {
             pad: pad || null, st: stateOf(pad), root: root, type: "", rows: [], cols: [],
-            offs: [], padOffs: [], listOffs: [], headOffs: [], popOffs: [], popTimers: [], flags: {}, frame: 0,
+            padOffs: [], listOffs: [], headOffs: [], popOffs: [], popTimers: [], flags: {}, frame: 0,
             head: null, chips: null, list: null, menu: null, cellDown: null, keepClosed: null,
             renameOffs: [], rename: null, renameMask: null
         };
@@ -6407,6 +6391,7 @@
         el.appendChild(root);
         UI.upgrade(sec.head.el);
         if (sec.pad) hear(sec.pad, "*", onPadChange, sec.padOffs);
+        sec.padOffs.push(pickerFilter().follow(sec.pad, function () { if (sec && sec.ed) syncPickerFilter(sec.ed); }));
         var mroot = bm() && bm().root ? bm().root() : null;
         if (mroot && mroot.MouseFamilyPreview) hear(mroot.MouseFamilyPreview, "*", syncPreviews, sec.padOffs);
         // The rename popup follows the box's, from the head's first drawing
@@ -6431,7 +6416,6 @@
         document.removeEventListener("pointerup", tipDismissAll, true);
         document.removeEventListener("pointerout", onTipOut, true);
         tipReset();
-        stop(sec.offs);
         stop(sec.padOffs);
         stop(sec.headOffs);
         if (sec.frame) global.cancelAnimationFrame(sec.frame);
@@ -6448,6 +6432,7 @@
         dropPicture();
         stop(sec.renameOffs);
         dropRename();
+        previewViews = [];
         sec = null;
     }
 

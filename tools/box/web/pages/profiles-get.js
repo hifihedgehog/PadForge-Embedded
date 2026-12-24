@@ -118,25 +118,6 @@
         if (shown === v && obj && v.src.has(obj, name)) v.src.invoke(obj, name, arg);
     }
 
-    // A file goes to the box at /transfer/, and its token comes back.
-    // open marks a file for the Open dialog, which offers All Files, so the
-    // box takes a file of any name.
-    function upload(file, open) {
-        var head = { "X-PadForge-File": encodeURIComponent(file.name) };
-        if (open) head["X-PadForge-Open"] = "1";
-        return fetch("/transfer/", {
-            method: "POST",
-            credentials: "same-origin",
-            cache: "no-store",
-            headers: head,
-            body: file
-        }).then(function (r) {
-            return r.status === 200 ? r.json() : null;
-        }).then(function (answer) {
-            return answer && typeof answer.token === "string" ? answer.token : null;
-        }, function () { return null; });
-    }
-
     // The tab's size (SizeFor, 63-64), held inside 95% of the browser's
     // window (ApplySize, 151-156).
     function sizeFor(community) {
@@ -1013,11 +994,7 @@
             var files = Array.prototype.slice.call(e.dataTransfer.files || []).filter(function (f) { return IMPORTABLE.test(f.name); });
             if (!files.length || v.busy) return;
             v.busy = true;
-            files.reduce(function (p, f) {
-                return p.then(function (tokens) {
-                    return upload(f, false).then(function (t) { if (t) tokens.push(t); return tokens; });
-                });
-            }, Promise.resolve([])).then(function (tokens) {
+            S.postFiles(files, { title: W.GetProfiles_File, open: false, buttons: [v.importButton] }).then(function (tokens) {
                 v.busy = false;
                 if (tokens.length) call(v, d, "FileDropZone_Drop", { tokens: tokens });
             });
@@ -1055,7 +1032,7 @@
         save.addEventListener("click", function () { call(v, d, "Save_Click"); });
         shownBy(save, "SaveButtonVisible", "SaveButtonIsEnabled");
         v.foot.appendChild(save);
-        var imp = button("ember-primary pr-dlg-button", W.Profiles_Import);
+        var imp = v.importButton = button("ember-primary pr-dlg-button", W.Profiles_Import);
         imp.addEventListener("click", function () { v.chooseFile("Import_Click"); });
         shownBy(imp, "ImportButtonVisible", null);
         v.foot.appendChild(imp);
@@ -1080,9 +1057,9 @@
                 var file = input.files && input.files[0];
                 if (!file) return;
                 v.busy = true;
-                upload(file, true).then(function (token) {
+                S.postFiles([file], { title: W.GetProfiles_File, buttons: [v.importButton] }).then(function (tokens) {
                     v.busy = false;
-                    if (token) call(v, d, name, { token: token });
+                    if (tokens.length) call(v, d, name, { token: tokens[0] });
                 });
             });
             input.click();

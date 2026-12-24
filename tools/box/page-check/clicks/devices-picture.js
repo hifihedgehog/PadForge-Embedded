@@ -1,7 +1,7 @@
 // Checks the Devices page's stage picture (DevicesPage.xaml 923-1016) for
 // each connected device in the list. PadForge gives the selected device's
 // picture by the folder and family StagePictures.ForDevice finds for its
-// ids (InputService.cs 4486-4519, StagePictures.cs 91-113), and the box
+// ids (InputService.cs 4486-4519 at bb59658c8, StagePictures.cs 91-113), and the box
 // sends them as SelectedPictureArt (model/DevicesPicture.cs).
 // Each row is picked with the real mouse. Then:
 // - SelectedPictureArt is null, or an object with a Folder and a Family.

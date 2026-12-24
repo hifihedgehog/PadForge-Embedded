@@ -26,8 +26,8 @@ public sealed partial class PageRoot
     {
         _extrasPage ??= new ExtrasPage { DataContext = _main.Dashboard };
         _extrasPage.NoticeSettings = _main.Settings;
-        // Open a Recording... (ExtrasPage.xaml 3753): OpenRecording_Click
-        // (ExtrasPage.xaml.cs 570-588, lines.json ExtrasPage.Plugins.cs),
+        // Open a Recording... (ExtrasPage.xaml 4170): OpenRecording_Click
+        // (ExtrasPage.xaml.cs 585-603, lines.json ExtrasPage.Plugins.cs),
         // whose file dialog answers with the file the page posted
         // (Transfers.cs, ArmOpen), or Cancel without one. A recording that
         // does not open shows PadForge's notice as Settings.ConfirmDialog,

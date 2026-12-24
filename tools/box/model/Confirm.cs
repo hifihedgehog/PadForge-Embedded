@@ -19,7 +19,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The confirm the pad's page has open, which the page
         /// shows, or null while none is open. PadForge's pad page asks it
-        /// before a layer's delete (PadPage.xaml.cs 3948-3950).</summary>
+        /// before a layer's delete (PadPage.xaml.cs 3965-3967).</summary>
         public Views.ConfirmDialog ConfirmDialog
         {
             get => _confirmDialog;
@@ -129,7 +129,7 @@ namespace PadForge.Views
     /// <summary>ConfirmDialog.Show (ConfirmDialog.xaml.cs 56-65) for a
     /// handler that reads the answer before it goes on: the Controller
     /// Screen's two questions (FlydigiScreen.cs) and the update check's
-    /// (MainWindow.xaml.cs 7418). The page shows the confirm from the
+    /// (MainWindow.xaml.cs 7418 at bb59658c8). The page shows the confirm from the
     /// settings' ConfirmDialog, and the dispatcher runs in a frame of its
     /// own until the confirm closes, as WPF's ShowDialog pushes a frame
     /// (Window.cs 5568-5581) that the close ends (4428-4429) and as

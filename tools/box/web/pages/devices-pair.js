@@ -69,7 +69,7 @@
     function known(o) { return o && typeof o === "object" && o.$id !== undefined ? o : null; }
     function list(v) { return Array.isArray(v) ? v.filter(Boolean) : []; }
     function str(v) { return typeof v === "string" ? v : ""; }
-    function fmt(words, a) { return str(words).replace("{0}", a); }
+    function fmt(words, a) { return str(words).replace("{0}", function () { return a; }); }
     function call(obj, name, arg) {
         var M = model();
         if (M && obj) M.invoke(obj, name, arg);
@@ -475,7 +475,7 @@
 
         function pairPicked() {
             if (!picked || pair.hidden || pair.disabled) return;
-            asked = { d: picked, seenBusy: false };
+            asked = { d: picked, seenBusy: false, good: false };
             call(picked, "Pair");
         }
 
@@ -517,19 +517,26 @@
             refresh(pair);
         }
 
+        // The verdict on the pairing asked for here, the words a last line
+        // that PadForge writes once: a success stands when the controller
+        // falls asleep, and one that connects a moment after it paired
+        // turns to it. A paired controller that is on neither list any more
+        // was removed, and its verdict goes with it. One that never paired
+        // keeps its line when BlueZ drops it.
         function showStatus() {
             cancel.textContent = pd ? str(pd.DismissContent) || W.Common_Cancel : W.Common_Cancel;
             if (own()) return showOwn();
             pair.textContent = W.WiiPair_Pair;
             var b = busy();
-            if (asked && !known(asked.d)) asked = null;
             if (asked && asked.d.State !== "") asked.seenBusy = true;
+            if (asked && asked.seenBusy && (asked.good || asked.d.IsPaired) && devices().indexOf(asked.d) < 0) asked = null;
             if (bt.IsAvailable !== true) setStatus(W.WiiPair_NoBluetooth, "error");
             else if (b) setStatus(fmt(b.State === "pairing" ? words.PairingFormat : words.ConnectingFormat, nameOf(bt, b)), "secondary");
             else if (asked && asked.seenBusy) {
                 var d = asked.d;
-                if (!d.IsPaired) setStatus(fmt(words.FailedFormat, nameOf(bt, d)), "error");
-                else if (d.IsConnected) setStatus(fmt(W.WiiPair_SuccessFormat, nameOf(bt, d)), "success");
+                if (d.IsPaired && d.IsConnected) asked.good = true;
+                if (asked.good) setStatus(fmt(W.WiiPair_SuccessFormat, nameOf(bt, d)), "success");
+                else if (!d.IsPaired) setStatus(fmt(words.FailedFormat, nameOf(bt, d)), "error");
                 else setStatus(fmt(words.NotConnectedFormat, nameOf(bt, d)), "error");
             } else if (bt.IsSearching === true) setStatus(list(bt.Found).length ? str(words.Searching) : str(words.NothingYet), "secondary");
             else setStatus("", "");
@@ -581,16 +588,44 @@
         function pairedRow(d) {
             var r = S.h("div", "bp-row bp-link");
             r.setAttribute("role", "listitem");
-            r.appendChild(S.h("span", "bp-name", nameOf(bt, d)));
-            var tag = S.h("span", "bp-tag", W.Home_FirstRun_Connected);
-            tag.hidden = d.IsConnected !== true;
-            r.appendChild(tag);
+            var name = r.appendChild(S.h("span", "bp-name"));
+            var tag = r.appendChild(S.h("span", "bp-tag", W.Home_FirstRun_Connected));
             var remove = S.h("button", "ui-button pr-dlg-button bp-remove", W.Common_Remove);
             remove.type = "button";
-            remove.disabled = d.State !== "";
-            remove.addEventListener("click", function () { call(d, "Remove"); });
+            remove.addEventListener("click", function () {
+                if (asked && asked.d === d) asked = null;
+                call(d, "Remove");
+            });
             r.appendChild(remove);
-            return r;
+            return {
+                node: r,
+                sync: function () {
+                    name.textContent = nameOf(bt, d);
+                    tag.hidden = d.IsConnected !== true;
+                    remove.disabled = d.State !== "";
+                }
+            };
+        }
+
+        // The paired rows in the box's order. A device keeps its row, so a
+        // Remove that has the focus or is being pressed stays under it
+        // while the search changes other devices: the rows of devices gone
+        // leave first, and only a row out of its place moves.
+        var pairedRows = new Map();
+        function drawPaired(paired) {
+            pairedRows.forEach(function (row, d) {
+                if (paired.indexOf(d) >= 0) return;
+                row.node.remove();
+                pairedRows.delete(d);
+            });
+            var at = pairedList.firstChild;
+            paired.forEach(function (d) {
+                var row = pairedRows.get(d);
+                if (!row) pairedRows.set(d, row = pairedRow(d));
+                row.sync();
+                if (row.node === at) at = at.nextSibling;
+                else pairedList.insertBefore(row.node, at);
+            });
         }
 
         function drawRows() {
@@ -602,12 +637,11 @@
             var hadFocus = foundList.contains(document.activeElement);
             foundList.textContent = "";
             found.forEach(function (d, i) { foundList.appendChild(foundRow(d, i)); });
-            pairedList.textContent = "";
-            paired.forEach(function (d) { pairedList.appendChild(pairedRow(d)); });
+            drawPaired(paired);
             pairedPanel.hidden = paired.length === 0 || own();
             foundPanel.hidden = found.length === 0 || own();
             found.concat(paired).forEach(function (d) {
-                rowsSrc.watch(d, ["Name", "State", "IsPaired", "IsConnected", "Problem"], function () { drawRows(); showStatus(); });
+                rowsSrc.watch(d, ["Name", "State", "IsPaired", "IsConnected"], function () { drawRows(); showStatus(); });
             });
             if (hadFocus) {
                 var keep = foundList.querySelector(".bp-row.picked") || foundList.firstElementChild;
@@ -666,8 +700,9 @@
         v.rank = 2;
         Win.mount(v);
         Win.run(v);
-        // The search runs while the dialog shows the box's family.
-        call(bt, "Search", true);
+        // The search runs while the dialog shows the box's family. A page
+        // that comes back, or a second one, can find one of PadForge's.
+        call(bt, "Search", !own());
         // InitialFocus.First on the body (48, Common/InitialFocus.cs
         // 34-48): when a key opened the dialog, its first control takes the
         // focus, the Controller Family picker, and when the mouse did,

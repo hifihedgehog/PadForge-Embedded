@@ -5,7 +5,7 @@
 // DashboardViewModel.FirstRun.cs 47-126) and the three common types
 // (FirstRunTypes, 543, each a FirstRunTypeTile, 436-437). The Xbox tile's
 // FirstRunTile_Click raises FirstRunTypeChosen, which makes
-// the controller with that device (MainWindow.xaml.cs 2416). The run reads
+// the controller with that device (MainWindow.xaml.cs 2416 at bb59658c8). The run reads
 // on a fresh connection that the box made slot 1 with the device the panel
 // named.
 //

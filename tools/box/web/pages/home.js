@@ -4,8 +4,8 @@
 // HomePage.xaml's unless a file is named.
 //
 // Where the state comes from: the page reads PadForge's own members from the
-// box's graph (padforge.model, or with ?fixture=NAME a fixture), as PadForge's
-// Home binds DashboardViewModel. Root.Live.Engine is the DashboardViewModel
+// box's graph (padforge.model), as PadForge's Home binds
+// DashboardViewModel. Root.Live.Engine is the DashboardViewModel
 // (EngineStateKey, EngineStatus, PollingFrequency, OnlineDevices,
 // ShowAddController, HomeCards, the offer's and the first page's members),
 // Root.Live.Slots holds one SlotSummary per controller in the cards' order,
@@ -25,11 +25,11 @@
     var Icons = window.BoxIcons;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
-    // key). Where a line names PadForge, the box's word takes its place.
+    // key).
     var W = BoxWords({
         Common_Start: "Start",                                          // 106
         Common_Stopping: "Stopping\u2026",                                   // 87
-        Common_MoreCount_Format: "+{0}",                                // 349
+        Common_Offline: "Offline",                                      // 101
         Main_DeleteVC: "Delete virtual controller",                     // 179
         Main_AddController: "Add Controller",                           // 142
         Main_EngineStopped: "Engine stopped",                           // 186
@@ -211,42 +211,49 @@
         };
     }
 
-    // The state, read from the graph.
+    // The state, read from the graph. Once the page has been without its link
+    // for a while (S.offline), what the graph says of the engine and the
+    // controllers is old and a press would reach nothing. Home then says
+    // Offline, shows nothing as running and leaves out what a press asks
+    // the box for (can).
 
     function fromModel(root) {
         var live = root && root.Live;
         var engine = live && live.Engine;
         if (!engine) return null;
-        var slots = (live.Slots || []).filter(Boolean);
-        var key = engine.EngineStateKey || "Stopped";
+        var can = !S.offline;
+        var slots = (live.Slots || []).filter(Boolean).map(function (s) {
+            return slotView(s, can, artOf(s, S.padOf(s.PadIndex | 0)));
+        });
+        var key = can && engine.EngineStateKey || "Stopped";
+        var extras = extrasOf(engine);
+        if (!can) extras.live = false;
         var firstRow = null;
         (live.Devices || []).forEach(function (d) {
             if (d && engine.FirstRunDeviceGuid && d.InstanceGuid === engine.FirstRunDeviceGuid) firstRow = d;
         });
         return {
-            can: true,
+            can: can,
             engineObj: engine,
-            extras: extrasOf(engine),
+            extras: extras,
             engine: {
                 key: key,
-                status: engine.EngineStatus || "",
-                hero: heroLine(key),
-                rate: +engine.PollingFrequency || 0,
-                liveCount: slots.filter(function (s) { return s.Heat === "Forging"; }).length,
+                status: can ? engine.EngineStatus || "" : W.Common_Offline,
+                hero: can ? heroLine(key) : "",
+                rate: can ? +engine.PollingFrequency || 0 : 0,
+                liveCount: slots.filter(function (s) { return s.heat === "Forging"; }).length,
                 count: slots.length,
-                online: engine.OnlineDevices | 0
+                online: can ? engine.OnlineDevices | 0 : 0
             },
-            slots: slots.map(function (s) {
-                return slotView(s, true, artOf(s, S.padOf(s.PadIndex | 0)));
-            }),
+            slots: slots,
             showAdd: !!engine.ShowAddController,
             homeCards: engine.HomeCards == null ? HOME_CARDS.Auto : engine.HomeCards,
-            offer: engine.HasHomeOffer ? { guid: engine.HomeOfferGuid, lead: engine.HomeOfferLead || "",
+            offer: can && engine.HasHomeOffer ? { guid: engine.HomeOfferGuid, lead: engine.HomeOfferLead || "",
                 name: engine.HomeOfferName || "", tail: engine.HomeOfferTail || "" } : null,
             // The waiting recording (RecordingWaitingCard.xaml 17-43), shown
             // while HasWaitingRecording.
-            waiting: engine.HasWaitingRecording ? { text: engine.WaitingRecordingText || "" } : null,
-            first: firstRunView(key, engine.FirstRunDeviceGuid, engine.FirstRunDeviceName, firstRow)
+            waiting: can && engine.HasWaitingRecording ? { text: engine.WaitingRecordingText || "" } : null,
+            first: firstRunView(key, can, engine.FirstRunDeviceGuid, engine.FirstRunDeviceName, firstRow)
         };
     }
 
@@ -258,9 +265,15 @@
 
     // A SlotSummary's members the cards show (DashboardViewModel.cs
     // 2085-2607), copied out so the page never holds the graph's objects,
-    // and the art its picture is drawn from (artOf).
+    // and the art its picture is drawn from (artOf). Without the box (can)
+    // the card is cold and says Offline.
     function slotView(s, can, art) {
-        var devices = (s.MappedDevices || []).filter(Boolean).map(deviceView);
+        function device(d) {
+            var v = deviceView(d);
+            if (!can) v.sending = false;
+            return v;
+        }
+        var devices = (s.MappedDevices || []).filter(Boolean).map(device);
         return {
             pad: s.PadIndex | 0,
             number: s.SlotNumber || (s.PadIndex | 0) + 1,
@@ -268,18 +281,18 @@
             inst: s.TypeInstanceLabel || "1",
             preset: s.PresetName || "",
             enabled: s.IsEnabled !== false,
-            initializing: !!s.IsInitializing,
-            heat: s.Heat || "Cold",
-            word: s.StateWord || "",
-            hint: s.WaitHint || "",
+            initializing: can && !!s.IsInitializing,
+            heat: can && s.Heat || "Cold",
+            word: can ? s.StateWord || "" : W.Common_Offline,
+            hint: can ? s.WaitHint || "" : "",
             devices: devices,
             mapped: s.MappedDeviceCount != null ? s.MappedDeviceCount | 0 : devices.length,
             connected: s.ConnectedDeviceCount != null ? s.ConnectedDeviceCount | 0
                 : devices.filter(function (d) { return d.online; }).length,
-            first: s.FirstDevice ? deviceView(s.FirstDevice) : null,
+            first: s.FirstDevice ? device(s.FirstDevice) : null,
             firstNote: s.FirstDeviceNote || "",
             stages: (s.StageLedger || []).filter(Boolean).map(function (st) {
-                return { kind: st.Kind, hot: !!st.IsHot, summary: st.Summary || "" };
+                return { kind: st.Kind, hot: can && !!st.IsHot, summary: st.Summary || "" };
             }),
             art: art || null,
             can: can
@@ -339,7 +352,7 @@
     }
 
     // The first page's card (DashboardViewModel.FirstRun.cs 47-126).
-    function firstRunView(key, guid, name, row) {
+    function firstRunView(key, can, guid, name, row) {
         var stopped = key === "Stopped";
         var has = !!guid && guid !== "00000000-0000-0000-0000-000000000000";
         var showsDevice = !stopped && has;
@@ -356,7 +369,7 @@
             stopped: stopped,
             showsDevice: showsDevice,
             showsNoDevice: !stopped && !has,
-            title: stopped ? W.Main_EngineStopped : has ? name || "" : W.Home_FirstRun_NoDevice,
+            title: !can ? W.Common_Offline : stopped ? W.Main_EngineStopped : has ? name || "" : W.Home_FirstRun_NoDevice,
             line: lineText,
             body: showsDevice ? W.Home_FirstRun_Body : W.Home_FirstRun_BodyNoDevice
         };
@@ -650,8 +663,9 @@
         // Keyboard + Mouse.
         var types = h("div", "home-first-types");
         [["Xbox", W.AddController_Xbox_Line], ["PlayStation", W.AddController_PlayStation_Line], ["KeyboardMouse", W.Home_FirstRun_Kbm_Line]].forEach(function (t) {
-            var b = h("button", "type-tile available");
+            var b = h("button", "type-tile " + (view.can ? "available" : "unavailable"));
             b.type = "button";
+            if (!view.can) b.setAttribute("aria-disabled", "true");
             var icon = h("div", "tile-icon");
             icon.appendChild(Icons.type(TYPE_KEYS[t[0]], 30));
             b.appendChild(icon);
@@ -679,15 +693,17 @@
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 2)));
         panel.appendChild(more);
 
+        // Each line has a class of its own, since a line comes and goes with
+        // the device and the others keep their nodes and handlers (partOf).
         var foot = h("div", "home-first-foot");
-        if (f.showsDevice) foot.appendChild(h("div", null, W.Home_FirstRun_Mapped));
+        if (f.showsDevice) foot.appendChild(h("div", "home-first-mapped", W.Home_FirstRun_Mapped));
         if (view.can) {
             // FirstRunPairRequested (2418): the Devices page.
             var pair = S.inlineLink("home-link", W.Home_FirstRun_Pair, function () { S.go("#/devices"); });
-            foot.appendChild(h("div")).appendChild(pair);
+            foot.appendChild(h("div", "home-first-pair")).appendChild(pair);
         }
         var profile = S.inlineLink("home-link", W.Home_FirstRun_Profile, function () { S.go("#/profiles"); });
-        foot.appendChild(h("div")).appendChild(profile);
+        foot.appendChild(h("div", "home-first-profile")).appendChild(profile);
         panel.appendChild(foot);
         return panel;
     }
@@ -915,9 +931,10 @@
     // HomePage.Cards.cs 148-174). Detailed cards are measured where they
     // stand. While the cards are compact, detailed ones are measured off
     // the page (detailedHeight), so the cards on the page stay. Once
-    // detailed cards ran past at a size of the page and a version of the
-    // cards, they still do until one of them changes, so a measurement a
-    // pixel off cannot switch the cards back and forth (46-51).
+    // detailed cards ran past at a size of the page, a place of the grid on
+    // it and a version of the cards, they still do until one of them changes,
+    // so they are not measured again and a measurement a pixel off cannot
+    // switch the cards back and forth (46-51).
     function fitCards(view) {
         var grid = page.grid, root = page.root;
         if (!grid) return;
@@ -926,7 +943,7 @@
             fillCards(view, choice === HOME_CARDS.Compact);
             return;
         }
-        var now = root.offsetWidth + "x" + root.offsetHeight + "|" + cardsVersion(view);
+        var now = root.offsetWidth + "x" + root.offsetHeight + "|" + Math.round(gridTop()) + "|" + cardsVersion(view);
         if (!page.runPast) {
             fillCards(view, false);
             if (!runsPast(grid.offsetHeight)) return;
@@ -936,7 +953,11 @@
             return;
         }
         fillCards(view, true);
-        if (now === page.ranPastAt || runsPast(grid.offsetHeight) || runsPast(detailedHeight(view))) return;
+        if (now === page.ranPastAt || runsPast(grid.offsetHeight)) return;
+        if (runsPast(detailedHeight(view))) {
+            page.ranPastAt = now;
+            return;
+        }
         page.runPast = false;
         fillCards(view, false);
     }
@@ -945,9 +966,12 @@
     // grid's top on the page plus a height of the grid, against the height
     // the window shows.
     function runsPast(height) {
-        var grid = page.grid, root = page.root;
-        var top = grid.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
-        return top + height > root.clientHeight + 0.5;
+        return gridTop() + height > page.root.clientHeight + 0.5;
+    }
+
+    function gridTop() {
+        var root = page.root;
+        return page.grid.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
     }
 
     // DetailedCardsHeight (191-217): the height the grid has with detailed
@@ -1176,7 +1200,7 @@
     // tells of its 2D art alone.
 
     var pictures = {};                  // pad index to the picture on its card
-    var noModel = {};                   // models that would not draw this page load
+    var noModel = {};                   // models that would not draw since the last graph
     var drawGen = 0;
 
     // What is held on a slot's controller (StagePose, LiveStage.cs 16-20):
@@ -1310,7 +1334,6 @@
         rec.clip.appendChild(rec.canvas);
         rec.el.appendChild(rec.clip);
         var model = BoxModel3D.create(rec.canvas, rec.key, {
-            asStill: true,
             ready: function () {
                 if (rec.model !== model) return;
                 rec.clip.style.visibility = "";
@@ -1549,7 +1572,7 @@
         b.appendChild(Icons.type(TYPE_KEYS[slot.type], iconSize));
         b.addEventListener("click", function (e) {
             e.stopPropagation();
-            S.openTypeBar(b.closest(".home-card") || card, slot.pad, b, "bottom");
+            if (page.view && page.view.can) S.openTypeBar(b.closest(".home-card") || card, slot.pad, b, "bottom");
         });
         return b;
     }
@@ -1779,7 +1802,7 @@
         card.setPointerCapture(e.pointerId);
         function move(ev) {
             if (!dragging) {
-                if (!slot.can) return;
+                if (!page.view || !page.view.can) return;
                 if (Math.abs(ev.clientX - start.x) <= DRAG_DISTANCE && Math.abs(ev.clientY - start.y) <= DRAG_DISTANCE) return;
                 dragging = beginDrag(card, slot, start);
                 if (!dragging) return;
@@ -2008,7 +2031,12 @@
         });
     }
 
-    if (window.padforge && padforge.model && padforge.model.onGraph) padforge.model.onGraph(follow);
+    if (window.padforge && padforge.model && padforge.model.onGraph) padforge.model.onGraph(function (root) {
+        // A model lost with the connection is asked for once more.
+        if (Object.keys(noModel).length) page.dirty = true;
+        noModel = {};
+        follow(root);
+    });
     S.on("link", function () { schedule(false); });
     // The models wait for the colorways' list (pictureChoice). Its coming
     // changes no member the cards' view reads, so the cards are drawn again

@@ -111,7 +111,7 @@ struct __x_ABI_CWindows_CDevices_CBluetooth_CIBluetoothLEDevice {
     Uint64 address;
     SDL_Mutex *lock;           /* everything below */
     SDL_Condition *changed;
-    int refs;                  /* the reading thread holds one */
+    int refs;                  /* the callers' own. At 0 the reading thread frees the device */
     int sessions;              /* while above 0, a lost link is made again */
     bool closing;
     bool up;

@@ -1,6 +1,6 @@
 // Reads Import Profile's lines for what a reWASD file keeps from Windows:
 // an unmapped key, unmapped mouse movement and a hidden controller
-// (RewasdTranslator.cs 300-308 and 1213-1228). PadForge marks each as partly
+// (RewasdTranslator.cs 303-306 and 1205-1217). PadForge marks each as partly
 // carried over and names a switch for a PC. A device plugged into the box
 // reaches the computer only through a virtual controller, so the box counts
 // the three as carried over (model/ImportNotes.cs), and a key
@@ -9,7 +9,8 @@
 // page's cards, as import-remote.js does, reads the lines under Needs a Look
 // (ImportConfigDialog.xaml 65-86) and presses Cancel, so nothing is
 // imported. The file's parts are PadForge's own tests'
-// (RewasdImportTests.cs 32-60, 234, 280-284 and 322).
+// (RewasdImportTests.cs 33-61, 235, 281-285 and
+// UnmappedMouseMovement_TakesABlockTheHookHoldsBack).
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;

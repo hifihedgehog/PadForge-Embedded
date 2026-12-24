@@ -355,5 +355,12 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge na-ede key \u1ecd b\u1ee5la na keyboard virtual, nke k\u1ecdmputa na-ah\u1ee5 d\u1ecb ka model \u1ecb h\u1ecd\u1ecdr\u1ecd ebe a. Ndabara b\u1ee5 keyboard nk\u1ecbt\u1ecb. Teb\u1ee5l mapping na-ezo key nd\u1ecb model ah\u1ee5 na-enwegh\u1ecb ike izipu.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge na-ebughar\u1ecb pointer site na mouse virtual, nke k\u1ecdmputa na-ah\u1ee5 d\u1ecb ka model \u1ecb h\u1ecd\u1ecdr\u1ecd ebe a. Ndabara b\u1ee5 mouse nk\u1ecbt\u1ecb. Teb\u1ee5l mapping na-ezo b\u1ecdt\u1ecbn na wheel nd\u1ecb model ah\u1ee5 na-enwegh\u1ecb.",
   "About_Description": "PadForge na-eme ka ntinye \u1ecd b\u1ee5la d\u1ecb ka controller \u1ecd b\u1ee5la. Gamepad, joystick, wheel, keyboard, mouse, ihuenyo mmet\u1ee5, ngwa\u1ecdr\u1ee5 MIDI na ekwent\u1ecb na-ach\u1ecbkwa virtual controller nke egwuregwu na-ewere d\u1ecbka ezigbo hardware: pad Xbox, PlayStation, Nintendo na Steam, pad SInput, mp\u1ee5ta MIDI, keyboard na mouse, ma \u1ecd b\u1ee5 ngwa\u1ecdr\u1ee5 ahaziri ahazi d\u1ecbka flight stick ma \u1ecd b\u1ee5 wheel. HIDMaestro na-emep\u1ee5ta virtual gamepad, SDL3 na-ag\u1ee5 controller, Linux na-ag\u1ee5 keyboard na mouse, na-ebubata ma na-ebup\u1ee5 MIDI.",
-  "About_Tagline": "Fork \u1ecdh\u1ee5r\u1ee5 nke x360ce, e wughachiri ya na SDL3 na .NET 10"
+  "About_Tagline": "Fork \u1ecdh\u1ee5r\u1ee5 nke x360ce, e wughachiri ya na SDL3 na .NET 10",
+  "Update_NoBuildForThisPc": "\u1ee4d\u1ecb kachas\u1ecb \u1ecdh\u1ee5r\u1ee5 enwebegh\u1ecb build maka processor ngwa\u1ecdr\u1ee5 a.",
+  "RemoteLink_StatusWrongMachine": "Njirimara Njik\u1ecd d\u1ecb anya echekwara na ngwa\u1ecdr\u1ee5 \u1ecdz\u1ecd. Gbanwee gaa n'\u1ee5d\u1ecb a na-ebughar\u1ecb na ngwa\u1ecdr\u1ee5 mb\u1ee5 ah\u1ee5 iji bufee ya.",
+  "Dashboard_HeadTrackingFooter": "Na-ar\u1ee5 \u1ecdr\u1ee5 na OpenTrack na tracker \u1ecd b\u1ee5la na-eziga mp\u1ee5ta UDP ya.",
+  "Dashboard_HeadTrackingDesc": "Na-ag\u1ee5 \u1ecdn\u1ecdd\u1ee5 isi site na output UDP nke OpenTrack, ma gosip\u1ee5ta ya d\u1ecb ka axis isii na ngwa\u1ecdr\u1ee5 Ihe nsochi isi: yaw, pitch, roll, na translation at\u1ecd ah\u1ee5. Kenye yaw isi na axis stick iji lee anya gburugburu mgbe mkp\u1ecbs\u1ecb aka ab\u1ee5\u1ecd ah\u1ee5 ka n\u1ecd na b\u1ecdt\u1ecbn.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Nata nsochi isi site na UDP.",
+  "Extras_PageLine_HeadTracking": "Lee anya gburugburu site na head tracker ka aka g\u1ecb ab\u1ee5\u1ecd ka n\u1ecd na b\u1ecdt\u1ecbn.",
+  "Extras_Tile_HeadTracking": "Lee anya gburugburu site na head tracker."
 }

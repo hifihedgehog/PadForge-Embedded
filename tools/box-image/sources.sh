@@ -14,10 +14,12 @@
 # Run it when the image is made: each archive's index names only its current
 # versions, and one that is gone from there ends the script.
 #
-#   usage: sources.sh ROOT OUT [fetch]     as root in Debian, ROOT being the
-#                                          folder the image is mounted at
+#   usage: sources.sh ROOT OUT [fetch]     on Debian or Ubuntu, ROOT being a
+#                                          folder with the image's etc/apt,
+#                                          usr/share/keyrings and var/lib/dpkg,
+#                                          as release.sh takes them out
 set -euo pipefail
-root="${1:?the mounted root of the image}"
+root="${1:?the folder with the files of the image}"
 out="${2:?the output folder}"
 fetch="${3:-}"
 # Built from a clone by rpi-preseed-deb.sh, so no archive has it.

@@ -2,7 +2,7 @@
 // 3256-3497) with the real mouse, and the Invert chip's press. The page
 // draws a chip's tooltip as PadForge does (pages/pad-mappings.js,
 // chipTipContent, and pages/pad-mappings.css): WPF-UI's ToolTip at 420
-// (wpfui ToolTip.xaml 13-65, App.xaml 1589-1604), the cold flame and the
+// (wpfui ToolTip.xaml 13-65, App.xaml 1589-1604 at bb59658c8), the cold flame and the
 // chip's word over the rows of PipelineTipRowTemplate (3281-3319). It runs
 // as WPF's tooltip service runs one (PopupControlService.cs in the wpf
 // clone): 1000 after the pointer comes onto a chip, at once in the 100
@@ -324,7 +324,7 @@
         if (popups().filter(function (n) { return !n.classList.contains("closing"); }).length) throw new Error("a tooltip is open after the presses");
 
         // 9. The Curve chip's press: the rows whose target's curve is not
-        // linear (IsCurvePipelineRow, PadViewModel.cs 2410-2415) are the
+        // linear (IsCurvePipelineRow, PadViewModel.cs 2422-2427) are the
         // left stick's two, which now carry Smooth, and each press opens
         // the next in the list's order. The left stick's group starts
         // folded, and the first press opens it.

@@ -200,11 +200,16 @@
     // slot's MappingInputSearch, and narrows the pickers only while
     // Mappings is in its list, since its box is not on the page under the
     // picture (ApplyMappingPickerFilter, 1668-1693). The page holds that
-    // view, and Mappings tells it here. The hidden devices are the slot's
-    // HiddenPickerDeviceKeys, in any case (1577).
+    // view, and Mappings tells it here. The hidden devices are the ones not
+    // shown among the slot's PickerDeviceFilterEntries, which has an entry for
+    // each device whose inputs a picker lists (1779-1799).
     var listShown = {};
 
     function slotKey(pad) { return pad && pad.PadIndex != null ? pad.PadIndex : 0; }
+
+    function entriesOf(pad) {
+        return (pad && Array.isArray(pad.PickerDeviceFilterEntries) ? pad.PickerDeviceFilterEntries : []).filter(Boolean);
+    }
 
     padforge.pad.pickerFilter = {
         // PickerFilterKey (1543-1544): a choice's device guid, or "any" for
@@ -217,8 +222,8 @@
         // hidden keys in lower case, and a key that changes with either.
         of: function (pad) {
             var hidden = {};
-            (pad && Array.isArray(pad.HiddenPickerDeviceKeys) ? pad.HiddenPickerDeviceKeys : []).forEach(function (k) {
-                if (typeof k === "string" && k.trim()) hidden[k.trim().toLowerCase()] = true;
+            entriesOf(pad).forEach(function (en) {
+                if (en.IsShown === false && typeof en.Key === "string") hidden[en.Key.toLowerCase()] = true;
             });
             var search = listShown[slotKey(pad)] === true && pad && typeof pad.MappingInputSearch === "string"
                 ? pad.MappingInputSearch : "";
@@ -232,6 +237,39 @@
             if (filter.search && (typeof c.DisplayName !== "string"
                 || c.DisplayName.toLowerCase().indexOf(filter.search.toLowerCase()) < 0)) return false;
             return true;
+        },
+        // Calls run each time the slot's filter has moved: another search, a
+        // device hidden or shown, or entries made anew with other ones
+        // hidden. Returns a function that stops the calls.
+        follow: function (pad, run) {
+            var m = padforge.model, own = [], filter = padforge.pad.pickerFilter;
+            if (!m || !pad || pad.$id === undefined) return function () { };
+            var key = filter.of(pad).key;
+            function moved() {
+                var now = filter.of(pad).key;
+                if (now === key) return;
+                key = now;
+                run();
+            }
+            function stopOwn() {
+                own.forEach(function (off) { off(); });
+                own = [];
+            }
+            function hearEntries() {
+                stopOwn();
+                entriesOf(pad).forEach(function (en) {
+                    if (en.$id !== undefined) own.push(m.on(en, "IsShown", moved));
+                });
+            }
+            hearEntries();
+            var offs = [m.on(pad, "MappingInputSearch", moved), m.on(pad, "PickerDeviceFilterEntries", function () {
+                hearEntries();
+                moved();
+            })];
+            return function () {
+                stopOwn();
+                offs.forEach(function (off) { off(); });
+            };
         },
         // Mappings says whether it shows its list.
         setListShown: function (pad, shown) { listShown[slotKey(pad)] = !!shown; }
@@ -305,11 +343,9 @@
     // slot's type and on what it works out about the device picked in
     // Driven by (969-1361), which the box works out as PadForge does and
     // sends whole as the entry's SelectedDeviceCaps, each fact under its
-    // local's name, so on the box PadForge's rule applies as written. A
-    // fixture carries only the facts of the section it tests, and for it
-    // a fact left out keeps its group up, as the strip kept all six
-    // buttons before the box sent any: only a fact that is there collapses
-    // a group.
+    // local's name. A pad without a picked device has no facts, and a fact
+    // left out keeps its group up: only a fact that is there collapses a
+    // group.
     function tabShows(pad, tab) {
         var caps = pad.SelectedDeviceCaps;
         function known(v) { return typeof v === "boolean" ? v : null; }
@@ -374,7 +410,7 @@
     // by the slot's PadViewModel: how many, and the last one's tab. The box
     // applies each message from the page and then sends what changed, with
     // a written member sent back whether it changed or not
-    // (model/Channel.cs 364-389 and 433-434), so each write gets one tab
+    // (model/Channel.cs, Receive and Set), so each write gets one tab
     // back, in order. A tab that comes while a later write is unanswered is
     // older than that write, and the page waits for the box's answer to
     // it. The members the box's setter raises after the tab come after it,
@@ -422,6 +458,11 @@
             if (obj && typeof obj === "object" && obj.$id !== undefined) watched.offs.push(model.on(obj, prop, fn));
         }
         listen(pad, "*", function (value, prop) {
+            // The box answers each pick, and a pick it refuses comes back as
+            // the value the picker was last filled with. So a picker is
+            // filled again at each answer.
+            if (prop === "ProfileId" && els.hm) els.hm.value = undefined;
+            else if (prop === "KbmSurfaces" && els.kbm) els.kbm.value = undefined;
             if (STRIP_MEMBERS[prop]) syncSections();
             // A tab from the box. The answer to the page's oldest
             // unanswered write waits while a later write is unanswered, and
@@ -447,7 +488,10 @@
         listen(now.caps, "*", syncSections);
         listen(now.ext, "TriggerCount", syncSections);
         listen(now.kbm, "*", changed);
-        listen(now.layout, "*", changed);
+        listen(now.layout, "*", function (value, prop) {
+            if (prop === "Layout" && els.layout) els.layout.value = undefined;
+            changed();
+        });
         listen(now.live, "*", changed);
         listen(now.engine, "SlotSummaries", changed);
         listen(now.summary, "*", changed);
@@ -510,7 +554,7 @@
 
     // A write of the page's to the box. The box sends the member back after
     // each write, so a value it refuses or changes comes back as it holds it
-    // (model/Channel.cs 345, the forced resend).
+    // (model/Channel.cs, Set, the forced resend).
     function write(obj, prop, value) {
         var m = padforge.model;
         if (m && obj && obj.$id !== undefined) m.set(obj, prop, value);
@@ -556,13 +600,10 @@
         // or a retail pad's four, beside the HIDMaestro profile while the
         // slot's profile presents HIDMaestro's wired XUSB function. Its
         // label and choices are the box's words, sent in the pad's
-        // Xbox360LayoutBar. The pick is held as the picker's value, so a
-        // pick the box refuses comes back as the kept one and is shown
-        // again.
+        // Xbox360LayoutBar.
         els.layoutLabel = h("span", "pad-preset-label pad-layout-label");
         els.layout = picker("", function (v) {
             var bar = drawn.pad && drawn.pad.Xbox360LayoutBar;
-            els.layout.value = v;
             if (bar) write(bar, "Layout", v);
         }, false);
         // It has no reset of its own, so the reset's place goes.
@@ -792,7 +833,7 @@
     // (SelectedSection, PadViewModel.Sections.cs 131-133), and a tab set
     // outside the page (jump) brings its group to the top (4446-4448). The
     // box sends the tab ahead of SelectedSection in the same batch
-    // (model/Channel.cs 433-434 and 638-641), so the page works the section
+    // (model/Channel.cs, Set and MarkDirty), so the page works the section
     // out from the tab.
     function followBox(pad, jump) {
         var tab = pad.SelectedConfigTab;
@@ -807,7 +848,7 @@
     // through syncSections. A tab with nothing to show here gives way to
     // the first tab of its section that has, so the user stays in the
     // section, else to the picture. The box draws no tabs
-    // (model/shims/Boundary.cs 398-400), so the page does this for it.
+    // (model/shims/Boundary.cs, PadPage), so the page does this for it.
     // Returns whether it moved the tab.
     function ensureTabShown(pad) {
         var tab = pad.SelectedConfigTab;
@@ -1291,13 +1332,12 @@
                 // DeleteController_Click raises DeleteRequested with the
                 // slot's index (PadPage.xaml.cs 2608-2612), and MainWindow
                 // runs DeleteSlotDeferred on it (MainWindow.xaml.cs 2478),
-                // which leaves this page for Home (4965-4967), as the
-                // sidebar's delete does (shell.js).
+                // which leaves this page for Home (4965-4967), as each page
+                // does by itself once the box has sent its controllers
+                // (shell.js, leaveGonePad).
                 words: PW.Main_DeleteVC, danger: true,
                 enabled: offers(S.root(), "DeleteSlotDeferred"),
-                run: function () {
-                    if (S.invoke(S.root(), "DeleteSlotDeferred", { PadIndex: pad.PadIndex })) S.expectMove(false);
-                }
+                run: function () { S.invoke(S.root(), "DeleteSlotDeferred", { PadIndex: pad.PadIndex }); }
             }
         ]);
     }

@@ -348,5 +348,8 @@
   "Workshop_LegacyBody": "Steam ga e bontshe faele epe e e ka tsewang ya config e.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge e kwala konopo nngwe le nngwe mo keyboard ya virtual, e khomputara e e bonang jaaka model e o e tlhophang fano. Default ke keyboard e e tlwaelegileng. Tafole ya mapping e fitlha dikonopo tse model e sa kgoneng go di romela.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e tsamaisa pointer ka mouse ya virtual, e khomputara e e bonang jaaka model e o e tlhophang fano. Default ke mouse e e tlwaelegileng. Tafole ya mapping e fitlha dikonopo le mabili a model e se nang one.",
-  "About_Tagline": "Fork e nt\u0161ha ya x360ce, e agilwe se\u0161wa ka SDL3 le .NET 10"
+  "About_Tagline": "Fork e nt\u0161ha ya x360ce, e agilwe se\u0161wa ka SDL3 le .NET 10",
+  "Update_NoBuildForThisPc": "Phetolelo e nt\u0161ha ga e ise e nne le build ya processor ya sedirisiwa se.",
+  "RemoteLink_StatusWrongMachine": "Boitshupo jwa Kgolagano ya kgakala bo sireleditswe mo sedirisiweng se sengwe. Fetolela kwa mokgweng wa portable mo sedirisiweng sa ntlha go bo fudusa.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Amogela go latela tlhogo ka UDP."
 }

@@ -6,7 +6,9 @@
 // .NET lists here and for each of the table's languages with each region.
 // It puts every language into the two views in WEB and reads the words back,
 // puts in a text that tries to end its element, and changes PadForge's
-// language under the box's words. --out writes both views in every language.
+// language under the box's words. It reads the texts whose PadForge words
+// name what only a Windows PC has in every language and looks for those
+// names. --out writes both views in every language.
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -37,6 +39,7 @@ static class LanguageCheck
         Rows();
         Views(args[1], outDir);
         Models();
+        PlainWords();
         Console.WriteLine(s_bad == 0 ? "RESULT languages: every line held" : $"RESULT languages: {s_bad} lines did not hold");
         return s_bad == 0 ? 0 : 1;
     }
@@ -109,8 +112,9 @@ static class LanguageCheck
     static void Views(string web, string outDir)
     {
         if (outDir != null) Directory.CreateDirectory(outDir);
-        foreach (var (file, keys) in new[] { ("setup.html", "Box_SetUp_"), ("first-visit.html", "Box_FirstVisit_") })
+        foreach (var (file, keys) in new (string, string[])[] { ("setup.html", PageLanguage.SetUpKeys), ("first-visit.html", ["Box_FirstVisit_"]) })
         {
+            string title = keys[0] + (keys[0] == "Box_SetUp_" ? "Title" : "Lead");
             string view = File.ReadAllText(Path.Combine(web, file));
             int scripts = Regex.Matches(view, "</script").Count, whole = 0, english = 0;
             foreach (var language in LanguageCatalog.All)
@@ -119,9 +123,9 @@ static class LanguageCheck
                 var words = JsonSerializer.Deserialize<Dictionary<string, string>>(Data(page));
                 string root = $"<html lang=\"{language.Tag}\" dir=\"{(language.IsRightToLeft ? "rtl" : "ltr")}\">";
                 if (Regex.Matches(page, "</script").Count == scripts && page.Contains(root) && page.All(char.IsAscii)
-                    && words.Count == PlatformWords.BoxKeys(keys).Count() + 4
+                    && words.Count == keys.Sum(k => PlatformWords.BoxKeys(k).Count()) + 4
                     && words.All(w => w.Value == PageLanguage.Word(w.Key, language) && w.Value.Length > 0)) whole++;
-                if (words[keys + (keys == "Box_SetUp_" ? "Title" : "Lead")] == PageLanguage.Word(keys + (keys == "Box_SetUp_" ? "Title" : "Lead"), LanguageCatalog.English)) english++;
+                if (words[title] == PageLanguage.Word(title, LanguageCatalog.English)) english++;
                 if (outDir != null) File.WriteAllText(Path.Combine(outDir, language.Tag + "-" + file), page);
             }
             Expect($"{file} in every language", whole, LanguageCatalog.All.Count);
@@ -131,6 +135,36 @@ static class LanguageCheck
             Expect($"{file} with a text that ends its element", Regex.Matches(filled, "</script").Count, scripts);
             Expect($"{file} reads that text back", JsonSerializer.Deserialize<Dictionary<string, string>>(Data(filled))["k"], evil);
             Expect($"{file} with neither place is left alone", PageLanguage.Fill("<html>", LanguageCatalog.English, keys), "<html>");
+        }
+    }
+
+    /// <summary>The keys whose PadForge words name Windows, a PC or an input
+    /// that only Windows has, in every language. The names are written in
+    /// Latin letters in every translation but Windows, whose Persian, Kurdish
+    /// and Telugu spellings PlatformWords replaces, so those three are read
+    /// for them too.</summary>
+    static void PlainWords()
+    {
+        string[] keys =
+        {
+            "Status_MidiCreateFailed_Format", "Status_MidiNotRunning_Format", "Review_SaveNotWritten",
+            "Update_NoBuildForThisPc", "RemoteLink_StatusWrongMachine", "Dashboard_HeadTrackingFooter",
+            "Dashboard_HeadTrackingDesc", "Dashboard_HeadTrackingEnable_Tooltip", "Extras_PageLine_HeadTracking",
+            "Extras_Tile_HeadTracking", "Mapping_AxisRelative_Tooltip", "Dashboard_GameTelemetryDescription",
+        };
+        var named = new Regex(@"Windows|DirectInput|FreeTrack|OpenXR|Assetto Corsa|\bVR\b|(?<![A-Za-z])PCs?(?![A-Za-z])"
+            + "|\u0648\u06cc\u0646\u062f\u0648\u0632|\u0648\u06cc\u0646\u062f\u06c6\u0632|\u0c35\u0c3f\u0c02\u0c21\u0c4b\u0c38\u0c4d",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        foreach (string key in keys)
+        {
+            var bad = new List<string>();
+            foreach (var language in LanguageCatalog.All)
+            {
+                string text = PlatformWords.Of(key, language.Culture) ?? Strings.ResourceManager.GetString(key, language.Culture);
+                if (string.IsNullOrEmpty(text) || named.IsMatch(text)) bad.Add(language.Tag);
+            }
+            Expect($"languages whose {key} names what the box has not", bad.Count, 0);
+            if (bad.Count > 0) Console.WriteLine("     " + string.Join(" ", bad.Take(12)));
         }
     }
 

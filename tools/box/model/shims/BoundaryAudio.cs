@@ -289,7 +289,7 @@ namespace NAudio.Wave
             _id = id;
             _name = name;
             _channels = channels;
-            int err = Alsa.snd_pcm_open(out IntPtr pcm, name, Alsa.StreamPlayback, Alsa.NonBlock);
+            int err = Alsa.OpenBusy(out IntPtr pcm, name, Alsa.StreamPlayback);
             if (err < 0) throw new IOException("ALSA could not open " + name + ": " + Alsa.Error(err));
             err = Alsa.snd_pcm_set_params(pcm, Alsa.FormatS32, Alsa.AccessRwInterleaved, (uint)channels, Rate, 1, LatencyMs * 1000);
             nuint bufferFrames = 0, periodFrames = 0;
@@ -731,6 +731,19 @@ namespace NAudio.Wave
             if (status == 0 && before == StateXrun && snd_pcm_state(pcm) == StatePrepared)
                 snd_pcm_start(pcm);
             return status;
+        }
+
+        /// <summary>Opens a device, and tries a busy one again for up to 100 ms.
+        /// The box's own look at a device opens it for a moment
+        /// (AlsaEndpoints.Probe and ChannelsOf).</summary>
+        internal static int OpenBusy(out IntPtr pcm, string name, int stream)
+        {
+            const int BusyMs = 100;
+            long until = Environment.TickCount64 + BusyMs;
+            int err;
+            while ((err = snd_pcm_open(out pcm, name, stream, NonBlock)) == -EBusy && Environment.TickCount64 < until)
+                Thread.Sleep(10);
+            return err;
         }
 
         [DllImport(Lib)] internal static extern int snd_pcm_open(out IntPtr pcm, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int stream, int mode);

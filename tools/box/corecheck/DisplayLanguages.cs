@@ -82,6 +82,7 @@ static class DisplayLanguages
             Is("without the fonts of other scripts their languages read English", ScreenWords.For(LanguageCatalog.Find("ru").Culture) == ScreenWords.English);
             Is("and the others do not", ScreenWords.For(LanguageCatalog.Find("de").Culture).Culture.Name == "de");
         }
+        TheEmoji();
         NoTextIsLeft(samples);
         foreach (string tag in new[] { "long", "de", "ru", "vi", "th", "ar" }) Room(tag, samples, [(1920, 1080), (1280, 1024), (800, 480), (640, 480)]);
         AChange();
@@ -139,6 +140,25 @@ static class DisplayLanguages
         Speak("en-Qaaa");
         var plain = ScreenPainter.Lay("10.42.0.1", 20, default, 400, plain: true);
         Is("and in Aurebesh its letters", BoxText.FontsOf(plain) == "selawk.ttf", BoxText.FontsOf(plain));
+    }
+
+    /// <summary>A network's or a PC's name may have an emoji. The program's own
+    /// font has them.</summary>
+    static void TheEmoji()
+    {
+        Speak("en-US");
+        foreach (var (what, name) in new[]
+        {
+            ("a rocket", "Home \U0001F680"), ("a check mark", "Home \u2705"), ("a heart on fire", "Home \u2764\uFE0F\u200D\U0001F525"),
+            ("a thumb of a skin color", "Home \U0001F44D\U0001F3FD"), ("a flag", "Home \U0001F1E9\U0001F1EA"),
+        })
+        {
+            var layout = ScreenPainter.Lay(name, 20, default, int.MaxValue);
+            var unseen = new SortedSet<int>();
+            BoxText.Unseen(layout, unseen);
+            Is($"a name with {what} is drawn", unseen.Count == 0 && BoxText.FontsOf(layout) == "selawk.ttf, NotoEmoji-Regular.ttf",
+                BoxText.FontsOf(layout) + " without " + string.Join(" ", unseen.Select(c => c.ToString("X"))));
+        }
     }
 
     /// <summary>A language from right to left: the letters of a line, and the

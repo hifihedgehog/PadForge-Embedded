@@ -1,5 +1,5 @@
 // Checks the theme backdrop (shell/look.js) on a box against PadForge's
-// ThemeBackdrop (Controls/ThemeBackdrop.cs, MainWindow.xaml 443-445).
+// ThemeBackdrop (Controls/ThemeBackdrop.cs, MainWindow.xaml 443-445 at bb59658c8).
 //
 // With "pick" in --set, the id of a gallery tile, the run opens Settings and
 // puts that theme on as a press on its tile does (Tiles_SelectionChanged,

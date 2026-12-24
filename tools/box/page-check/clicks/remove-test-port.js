@@ -1,6 +1,6 @@
 // Removes the offline rows a test Bliss-Box port left on the Devices page
 // (VendorId 0x16D0, ProductId 0x0D04), with the page's own RemoveDevice
-// (pages/devices.js 1516), and reads the list back. The notes give counts.
+// (pages/devices.js, confirmRemove), and reads the list back. The notes give counts.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;

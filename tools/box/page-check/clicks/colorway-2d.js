@@ -27,7 +27,7 @@
     // Controller2DColorways.cs 67-78.
     var IDS = ["Robot", "Carbon", "ElectricVolt", "ShockBlue", "PulseRed", "DeepPink"];
     var NAMES = ["Robot White", "Carbon Black", "Electric Volt", "Shock Blue", "Pulse Red", "Deep Pink"];
-    var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2087 and 3799
+    var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2143 and 3855
 
     function arr(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }

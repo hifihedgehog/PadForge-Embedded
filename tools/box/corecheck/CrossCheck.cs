@@ -14,6 +14,7 @@ using PadForge.Common.Input.KeyboardScreens;
 using PadForge.Engine;
 using PadForge.Engine.Data;
 using PadForge.Services;
+using PadForge.ViewModels;
 using PadForge.Views;
 using SkiaSharp;
 
@@ -42,6 +43,7 @@ static partial class CrossCheck
         Places();
         Pictures();
         Beats();
+        Moves();
         Running();
         Console.WriteLine(s_failed == 0 ? "all of it holds" : s_failed + " did not hold");
         return s_failed == 0 ? 0 : 1;
@@ -321,6 +323,14 @@ static partial class CrossCheck
         Is("and over nothing at all", tv.Paint().Drawn(), "944,524 to 976,556");
         OverlayDesktop.CrosshairsPage.Says(false);
         Is("without its page the display's page is whole again", tv.Paint(page).At(966, 540), under);
+        OverlayDesktop.CrosshairsPage.Says(true, "one");
+        OverlayDesktop.CrosshairsPage.Says(true, "two");
+        OverlayDesktop.CrosshairsPage.Says(false, "one");
+        Is("two browsers have it open and one closes it, and it stays", tv.Paint(page).At(966, 540), Green);
+        woken = tv.Woken;
+        OverlayDesktop.CrosshairsPage.Says(false, "two");
+        Is("the other closes it too, and the display looks again", tv.Woken > woken);
+        Is("and the display's page is whole", tv.Paint(page).At(966, 540), under);
         over.Close();
     }
 
@@ -666,15 +676,59 @@ static partial class CrossCheck
 
     // ----- the page's word that it is there ----------------------------------
 
-    /// <summary>The page says every few seconds that it shows. That is no
-    /// press, so it neither moves the box to that browser's page nor makes that
-    /// browser the last one somebody used.</summary>
+    /// <summary>The page says every few seconds that it shows, reads a member
+    /// again and tells its list's width, all by itself. That is no press, so it
+    /// neither moves the box to that browser's page nor makes that browser the
+    /// last one somebody used.</summary>
     static void Beats()
     {
         static string Read(string command) => CoreHost.Reads("{\"op\":\"invoke\",\"command\":\"" + command + "\",\"arg\":\"Extras\"}").ToString();
-        Is("a page that shows is no press", Read("Shown") + Read("OverlayPageOpen"), "(, True)(, True)");
+        Is("a page that shows is no press", Read("Shown") + Read("OverlayPageOpen") + Read("PageHidden"), "(, True)(, True)(, True)");
+        Is("one that reads a member again", CoreHost.Reads("{\"op\":\"reread\",\"id\":1,\"prop\":\"x\"}").ToString(), "(, True)");
+        Is("one that tells its list's width", Read("ListHeadCells_SizeChanged"), "(, True)");
         Is("a page that is picked is one", Read("NavigateToTag"), "(Extras, False)");
         Is("and any other command", Read("Reset") + CoreHost.Reads("{}") + CoreHost.Reads("no message"), "(, False)(, False)(, False)");
+    }
+
+    /// <summary>A stick and a trigger that move reach the page thirty times a
+    /// second, so only the members it draws go out (PageRoot.LeaveOutUnread).
+    /// </summary>
+    static void Moves()
+    {
+        var ids = new BoxModel.Channel.ObjectIds();
+        var gw = new BoxModel.Channel.GraphWriter(ids);
+        PageRoot.LeaveOutUnread(gw);
+        var pad = new PadViewModel(0);
+        var row = new MappingItem("Row", "ButtonA", MappingCategory.Buttons);
+        var sent = new SortedSet<string>(StringComparer.Ordinal);
+        using var page = new BoxModel.Channel.Connection(ids, gw, text =>
+        {
+            using var message = System.Text.Json.JsonDocument.Parse(text);
+            if (!message.RootElement.TryGetProperty("id", out var id)) return;
+            sent.Add(ids.Find(id.GetInt64()).GetType().Name + "." + message.RootElement.GetProperty("prop").GetString());
+        }, _ => { });
+        page.SendGraph((w, g) =>
+        {
+            w.WriteStartObject();
+            w.WritePropertyName("pad");
+            g.Write(w, pad, BoxModel.Channel.Policy.View, "pad");
+            w.WritePropertyName("row");
+            g.Write(w, row, BoxModel.Channel.Policy.View, "row");
+            w.WriteEndObject();
+        }, pad);
+        page.Flush();
+        sent.Clear();
+        var moved = new PadForge.Engine.Gamepad { ThumbLX = 12000, ThumbLY = -9000, ThumbRX = 5000, ThumbRY = 7000, LeftTrigger = 20000, RightTrigger = 30000 };
+        pad.UpdateDeviceState(moved);
+        (pad.RawLeftTrigger, pad.RawRightTrigger) = (moved.LeftTrigger, moved.RightTrigger);
+        row.LiveLevel = 0.5;
+        page.Flush();
+        Is("what goes out as the sticks and triggers of the picked device move", string.Join(" ", sent),
+            "MappingItem.LiveBarLevel PadViewModel.DeviceLeftTrigger PadViewModel.DeviceRightTrigger " +
+            "StickConfigItem.InDisplayX StickConfigItem.InDisplayY StickConfigItem.LiveInputX StickConfigItem.LiveInputY " +
+            "StickConfigItem.LiveX StickConfigItem.LiveY StickConfigItem.OutDisplayX StickConfigItem.OutDisplayY " +
+            "StickConfigItem.RawPosX StickConfigItem.RawPosY TriggerConfigItem.LiveInputForCurve TriggerConfigItem.LiveValue " +
+            "TriggerConfigItem.OutDisplay TriggerConfigItem.RawDisplay TriggerConfigItem.RawNorm");
     }
 
     // ----- the running program ---------------------------------------------

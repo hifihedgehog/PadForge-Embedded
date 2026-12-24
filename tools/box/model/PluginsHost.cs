@@ -1,6 +1,6 @@
 // Plugins (#600) on the box: PadForge's plugins started and ended in
 // MainWindow's order (lines.json MainWindow.Plugins.cs). MainWindow makes
-// their part once the Automation host is made (MainWindow.xaml.cs 2696) and
+// their part once the Automation host is made (MainWindow.xaml.cs 2696 at bb59658c8) and
 // ends it before the host (3673). The two plugins PadForge has inside itself,
 // Test Controller and Replay, declare their devices in the host's own
 // registry (BuiltInPlugins.cs, ProgramDevices.DeclareBuiltIn), so they need
@@ -14,7 +14,7 @@ namespace PadForge
     internal sealed partial class MainWindowServices
     {
         /// <summary>The plugins' part, once Initialize has made the host and
-        /// before the engine starts (MainWindow.xaml.cs 2689-2696).</summary>
+        /// before the engine starts (MainWindow.xaml.cs 2695-2702).</summary>
         internal void StartPluginsHost()
         {
             StartPlugins();
@@ -31,7 +31,7 @@ namespace PadForge
         }
 
         /// <summary>The plugins' part ended, ahead of the close, which ends
-        /// the host first (MainWindow.xaml.cs 3673-3675).</summary>
+        /// the host first (MainWindow.xaml.cs 3685-3687).</summary>
         internal void StopPluginsHost() => StopPlugins();
     }
 }

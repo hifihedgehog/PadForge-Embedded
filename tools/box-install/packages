@@ -27,8 +27,8 @@ libusb-1.0-0
 procps
 kmod
 udev
-# The page's address is the board's name with .local (model/PageServer.cs
-# 85), which mDNS answers.
+# The page's address is the board's name with .local (PlainAddress in
+# model/PageServer.cs), which mDNS answers.
 avahi-daemon
 # Setup without a screen (setup_helper.py, which install.sh installs where
 # network-manager is): NetworkManager's shared mode starts dnsmasq for the

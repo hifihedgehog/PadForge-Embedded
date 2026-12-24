@@ -163,6 +163,7 @@
         await B.section(pi, "Lights & Sound");
         B.step("the tray");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Sound Output card");
+        await B.ownOffer();
         var keys = Array.prototype.map.call(tray().querySelectorAll(":scope > .fold-card:not([hidden])"), function (l) {
             return l.getAttribute("data-state-key");
         });

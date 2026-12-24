@@ -2,7 +2,7 @@
 // Every slot's PointerMode reads FpsMouse, whatever its setting
 // holds. A set of another mode or of no mode leaves FpsMouse, and so do
 // Reset Pointer Mode and the IR Pointer card's reset (PadViewModel.cs
-// 6998 in the box's slice, 7063 and 7086-7094). The box sends a set member
+// 6998 at bb59658c8 in the box's slice, 7075 and 7098-7106). The box sends a set member
 // back with the value it holds (model/Channel.cs Set), so the page's copy
 // reads FpsMouse again as well.
 //
@@ -95,7 +95,7 @@
         M.set(now(), "PointerFpsSpeed", SPEED);
         await pageHolds("after the set of FPS Speed", { PointerFpsSpeed: SPEED, PointerMode: MODE });
         await boxHolds("after the set of FPS Speed", { PointerFpsSpeed: SPEED, PointerMode: MODE });
-        // PadForge saves a changed FPS Speed (MainWindow.xaml.cs 1634) after
+        // PadForge saves a changed FPS Speed (MainWindow.xaml.cs 1640) after
         // the next copy into the setting: time for both before the caller reads
         // PadForge.xml.
         await B.sleep(made ? 0 : 3000);

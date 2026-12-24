@@ -29,8 +29,8 @@
     function look() {
         if (asking || !free() || Date.now() - askedAt < (state() === "lost" ? 900 : 5000)) return;
         asking = true;
-        fetch("/play" + location.search, { credentials: "same-origin", cache: "no-store" }).then(function (r) {
-            return r.text().then(function () { comesFrom(r.headers.get("X-PadForge-Build")); });
+        fetch("/play" + location.search, { method: "HEAD", credentials: "same-origin", cache: "no-store" }).then(function (r) {
+            comesFrom(r.headers.get("X-PadForge-Build"));
         }).catch(function () { }).then(function () {
             asking = false;
             askedAt = Date.now();

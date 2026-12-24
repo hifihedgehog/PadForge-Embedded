@@ -437,6 +437,18 @@
         this.later(SETTLE_MS, check);
     };
 
+    // Whether a value the box sent is older than what the page wrote last.
+    // sent holds the page's writes of a member that the box has not answered,
+    // oldest first. An answer to one of them drops it and those before it, and
+    // shows only when none is left: a key held on a slider writes again before
+    // the box has answered, and an older answer would put the slider back. A
+    // value that is none of them came from elsewhere, or the box made it of a
+    // write it did not take as it was. It drops them all and shows.
+    function older(sent, v) {
+        sent.splice(0, sent.indexOf(v) < 0 ? sent.length : sent.indexOf(v) + 1);
+        return sent.length > 0;
+    }
+
     // Whether the box offers a command on an object: the commands it can
     // run are named in the object's $commands. A button for a command the
     // box does not have stays disabled.
@@ -531,7 +543,8 @@
     // of given text (PadViewModel.cs 8867 and 6399). Where readText is
     // missing, or the browser refuses it, boxCommand runs PadForge's Paste on
     // the box's clipboard, which holds the box's last copy. A text that does
-    // not reach the box, or that the box refuses, pastes nothing.
+    // not reach the box, or that the box refuses, pastes nothing, and a
+    // notice says so (shell/shell.js, postText).
     function pasteFromComputer(obj, textCommand, boxCommand) {
         var m = global.padforge && global.padforge.model;
         if (!m || !obj) return;
@@ -542,17 +555,9 @@
             return;
         }
         clip.readText().then(function (text) {
-            return fetch("/transfer/", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-PadForge-Paste": "1" },
-                body: text
-            }).then(function (r) {
-                return r.status === 200 ? r.json() : null;
-            }).then(function (answer) {
-                if (answer && typeof answer.token === "string") m.invoke(obj, textCommand, { token: answer.token });
-            }, function () { });
+            return global.BoxShell.postText(text).then(function (token) {
+                if (token) m.invoke(obj, textCommand, { token: token });
+            });
         }, fromBox);
     }
 
@@ -603,24 +608,7 @@
         function post(files, call) {
             if (state.uploading || !files.length) return;
             state.uploading = true;
-            var tokens = [];
-            var chain = Promise.resolve();
-            files.forEach(function (file) {
-                chain = chain.then(function () {
-                    return global.fetch("/transfer/", {
-                        method: "POST",
-                        credentials: "same-origin",
-                        cache: "no-store",
-                        headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                        body: file
-                    }).then(function (r) {
-                        return r.status === 200 ? r.json() : null;
-                    }).then(function (answer) {
-                        if (answer && typeof answer.token === "string") tokens.push(answer.token);
-                    }, function () { });
-                });
-            });
-            chain.then(function () {
+            global.BoxShell.postFiles(files, { title: call === o.add ? o.words.add : o.words.create, buttons: [add, create] }).then(function (tokens) {
                 var r = root();
                 if (tokens.length && r && src.has(r, call)) src.invoke(r, call, { tokens: tokens });
             }).then(function () { state.uploading = false; }, function () { state.uploading = false; });
@@ -1291,8 +1279,8 @@
     // where it has one: the member stands on the track where convert puts
     // it, and a place on the track goes to the box as convertBack makes it.
     // WPF reads the member again after each write and shows it through the
-    // converter (wpf BindingExpressionBase.cs 1298-1330), as settle does
-    // here.
+    // converter (wpf BindingExpressionBase.cs 1298-1330), as the box's
+    // answer to the last write and settle do here (older).
     function uiSlider(src, obj, prop, o) {
         var input = h("input", "ui-slider" + (o.cls ? " " + o.cls : ""));
         input.type = "range";
@@ -1303,7 +1291,7 @@
         if (o.large != null) input.setAttribute("data-large-change", String(o.large));
         if (o.label) input.setAttribute("aria-label", o.label);
         if (o.tip) input.title = o.tip;
-        var lastSent = null, holding = false;
+        var lastSent = null, holding = false, out = [];
         function shown(v) {
             if (holding || typeof v !== "number") return;
             input.value = String(o.convert ? o.convert(v) : v);
@@ -1315,6 +1303,7 @@
             else if (o.int && isFinite(v)) v = roundEven(v);
             if (!isFinite(v) || v === lastSent) return;
             lastSent = v;
+            out.push(v);
             src.set(obj, prop, v);
         }
         input.addEventListener("pointerdown", function (e) { if (e.button === 0) holding = true; });
@@ -1323,15 +1312,15 @@
         input.addEventListener("change", function () {
             holding = false;
             send();
-            src.settle(obj, prop, shown);
+            src.settle(obj, prop, shown, out);
         });
         input.addEventListener("lostpointercapture", function () {
             if (!holding) return;
             holding = false;
-            src.settle(obj, prop, shown);
+            src.settle(obj, prop, shown, out);
         });
         shown(obj[prop]);
-        src.watch(obj, prop, shown);
+        src.watch(obj, prop, function (v) { if (!older(out, v)) shown(v); });
         input.setEnabled = function (on) { input.disabled = !on; };
         return input;
     }
@@ -1666,7 +1655,11 @@
             props.forEach(function (p, i) {
                 if (!sent(obj, p)) return;
                 src.settle(obj, p, function (now) {
-                    if (!holding && isByte(now) && now !== shown(i)) take(i, now);
+                    if (holding) return;
+                    // A byte sent twice within one pass is answered once,
+                    // so what is still in the list waits for nothing.
+                    waiting[i] = [];
+                    if (isByte(now) && now !== shown(i)) take(i, now);
                 });
             });
         }
@@ -2011,12 +2004,17 @@
     // WPF-UI's Separator (Separator.xaml) with Margin 0,8,0,8.
     function separator() { return h("div", "separator"); }
 
+    // A menu's items act on objects of the graph it opened on, so a new
+    // graph closes it.
+    var start = global.padforge && global.padforge.model;
+    if (start && start.onGraph) start.onGraph(function () { if (openMenu) openMenu.close(); });
+
     global.BoxPadKit = {
         // Plumbing
         svg: svg, el: el, clamp: clamp, roundEven: roundEven, round: round, format: format,
-        animationsOn: animationsOn, look: look, Source: Source,
+        animationsOn: animationsOn, look: look, Source: Source, older: older,
         // Values
-        numText: numText, fixed: fixed, fixedF: fixedF, parseTyped: parseTyped, parseBound: parseBound, sent: sent, sentAll: sentAll,
+        numText: numText, fixed: fixed, fixedF: fixedF, parseTyped: parseTyped, sent: sent, sentAll: sentAll,
         isOn: isOn, toByte: toByte, hexToCss: hexToCss, show: show,
         // The pad and its device
         TYPES: TYPES, outputType: outputType, deviceFacts: deviceFacts, list: list, numberOr: numberOr,
@@ -2032,11 +2030,10 @@
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
         valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
-        textSelection: textSelection, chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider, rangeSlider: rangeSlider,
+        textSelection: textSelection, uiSlider: uiSlider, rangeSlider: rangeSlider,
         switchCheck: switchCheck, comboBox: comboBox, colorPicker: colorPicker,
         // The Polling Rate list
-        RATE_LEAST: RATE_LEAST, RATE_MOST: RATE_MOST, typedRate: typedRate, heldRate: heldRate,
-        msText: msText, rateInterval: rateInterval, rateView: rateView,
+        RATE_LEAST: RATE_LEAST, RATE_MOST: RATE_MOST, rateInterval: rateInterval, rateView: rateView,
         // Rows and panels
         cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, fillsSlot: fillsSlot,
         tileGrid: tileGrid, partBody: partBody, moreRow: moreRow,

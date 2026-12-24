@@ -184,13 +184,6 @@
         return askConfirm({ title: title, subtitle: message, cancel: W.Common_Cancel, action: action });
     }
 
-    // A line of PadForge's up to the end of its first sentence, where a
-    // question mark or a full stop meets the space before the next one.
-    function firstSentence(text) {
-        var m = /^.*?[.?](?= )/.exec(text);
-        return m ? m[0] : text;
-    }
-
     // OnDeleteProfile (MainWindow.xaml.cs 7081-7105): the question names
     // the profile. The line under it is the one PadForge gives a profile
     // with no games. The auto-switch rule it names for one with games is
@@ -211,7 +204,7 @@
     // is left out, since the page shows no profile's games. The box still
     // keeps them.
     function confirmSaveHere(item) {
-        confirm(W.Profiles_SaveHere, fmt(firstSentence(W.Profiles_SaveHereConfirm_Format), str(item.Name)),
+        confirm(W.Profiles_SaveHere, fmt(BoxWords.firstSentence(W.Profiles_SaveHereConfirm_Format), str(item.Name)),
             W.Profiles_SaveHereConfirm_Action).then(function (yes) {
             if (yes && listed(item)) run("SaveSetupHereCommand", item);
         });
@@ -277,7 +270,6 @@
     // loses the focus (pad-kit.js, holdMouse). Closed, the focus goes back
     // to where it was.
 
-    var SEPARATOR = {};
     var openMenu = null;   // { close } of the menu that is open
     var swallow = null;    // what ends the rest of the press that closed one
 
@@ -301,6 +293,12 @@
         endSwallow();
         var b = press.button;
         swallow = UI.restOfPress(b === 0 ? "click" : b === 2 ? "contextmenu" : "auxclick", endSoon, press);
+    }
+
+    // The menu goes with its page, and with the graph its items come from.
+    function dropMenu() {
+        if (openMenu) openMenu.close();
+        endSwallow();
     }
 
     function contextMenu(anchor, items) {
@@ -1698,7 +1696,7 @@
     // and Save As's keep their first sentence.
     function dialogSubtitle(text) {
         if (text === W.ProfileDialog_EditDescription) return "";
-        if (text === W.ProfileDialog_NewDescription || text === W.ProfileDialog_SaveAsDescription) return firstSentence(text);
+        if (text === W.ProfileDialog_NewDescription || text === W.ProfileDialog_SaveAsDescription) return BoxWords.firstSentence(text);
         return text;
     }
 
@@ -2262,9 +2260,15 @@
     // a new Settings, and the graph that replaces it on each connection,
     // which drops every listener (data/model.js, receive).
     function follow(root) {
+        dropMenu();
         stopFollowing();
         page.cards.forEach(dropCard);
         page.cards = [];
+        // A picture that did not load is asked for again on each connection,
+        // and so is the colorways' list the models wait for (pictureOf).
+        noModel = {};
+        noArt = {};
+        if (global.BoxModel3D && global.BoxModel3D.colorways) global.BoxModel3D.colorways().then(drawPictures);
         var m = model(), main = root && root.Main;
         page.settings = null;
         if (m && main && main.$id !== undefined) {
@@ -2863,34 +2867,19 @@
         return Array.prototype.indexOf.call(data.types || [], "Files") >= 0;
     }
 
-    // Hands the box one dropped file: its bytes go to /transfer/ under its
-    // name, and the token the box answers with goes to ImportDroppedFiles
-    // on root.ProfilesPage, which runs PadForge's drop lines on it. A file
-    // the box refuses, or one that does not reach it, is left out with no
-    // word, as PadForge has none for it.
-    function upload(file) {
-        return fetch("/transfer/", {
-            method: "POST",
-            credentials: "same-origin",
-            cache: "no-store",
-            headers: { "X-PadForge-File": encodeURIComponent(file.name) },
-            body: file
-        }).then(function (r) {
-            return r.status === 200 ? r.json() : null;
-        }).then(function (answer) {
-            var token = answer && typeof answer.token === "string" ? answer.token : null;
-            var m = model(), r = m && m.root ? m.root() : null;
-            var pageView = r && r.ProfilesPage;
-            if (token && m && offers(pageView, "ImportDroppedFiles")) m.invoke(pageView, "ImportDroppedFiles", { token: token });
-        });
-    }
-
-    // ImportDroppedFiles (218-225): each file Import a File takes.
+    // ImportDroppedFiles (218-225): each file Import a File takes goes to the
+    // box, and its token to ImportDroppedFiles on root.ProfilesPage, which runs
+    // PadForge's drop lines on it. A notice says when the box did not take one
+    // (shell/shell.js, postFiles).
     function importDropped(files) {
-        files.forEach(function (file) {
-            if (!file || !IMPORTABLE.test(file.name)) return;
-            uploads = uploads.then(function () { return upload(file); }).catch(function () { });
-        });
+        var taken = Array.prototype.filter.call(files, function (file) { return file && IMPORTABLE.test(file.name); });
+        uploads = uploads.then(function () {
+            return S.postFiles(taken, { title: W.GetProfiles_File, open: false, each: function (token) {
+                var m = model(), r = m && m.root ? m.root() : null;
+                var pageView = r && r.ProfilesPage;
+                if (m && offers(pageView, "ImportDroppedFiles")) m.invoke(pageView, "ImportDroppedFiles", { token: token });
+            } });
+        }).catch(function () { });
     }
 
     // ProfileGridHost (245-249) takes a drag that carries a file, and shows
@@ -2976,8 +2965,6 @@
             root.appendChild(column);
             if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutWays);
             if (global.ResizeObserver) new ResizeObserver(layout).observe(page.grid);
-            // The models wait for the colorways' list (pictureOf).
-            if (global.BoxModel3D && global.BoxModel3D.colorways) global.BoxModel3D.colorways().then(drawPictures);
             var m = model();
             if (m && m.onGraph) m.onGraph(follow);
         },
@@ -2986,7 +2973,10 @@
             drawPictures();
             layout();
         },
-        hide: function () { page.shown = false; }
+        hide: function () {
+            page.shown = false;
+            dropMenu();
+        }
     });
 
     var start = model();

@@ -14,15 +14,28 @@
             descriptors have wrong bytes
    Every session has to end within a second of the stop, with no report of a
    sanitizer. A session of cut has to end by itself. The computer enumerates
-   the device, asks random things, resets, unplugs and goes quiet, and now and
-   then the bridge's main thread loses the core just before it blocks.
+   the device, asks random things, resets, unplugs, sleeps and goes quiet, and
+   now and then the bridge's main thread loses the core just before it blocks.
+
+   A sleeping computer's bus takes no new request, and one that was there before
+   stays, as dwc2 has it. In a fair session every endpoint has to go on after the
+   sleep, no report of an interrupt endpoint may be lost or come twice, a control
+   request the sleep refused may not block the next one, and a report descriptor
+   that makes effects has to declare what Linux's PID driver needs.
 
    gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined \
        -pthread -o bridge-play bridge-play.c
    ASAN_OPTIONS=detect_leaks=0 ./bridge-play fair|quiet|cut|wild SECONDS SEED PERSONA...
 
-   A persona is a file, gamepad:FILE for an Xbox 360 pad in a composite, or
-   midi for a MIDI function.
+   A persona is a file, gamepad:FILE for an Xbox 360 pad in a composite,
+   midi for a MIDI function, or wheel for an Extended controller with force
+   feedback.
+
+   ./bridge-play rules
+   runs an IN endpoint for a few seconds against a computer whose polls come at
+   an even pace and are now and then late, and 1,000 reports through the control
+   pipe. It checks the poll period the bridge found, the age of the reports at
+   the poll, and how many lines the log got.
 
    With the thread sanitizer, whose sessions end with threads still running:
    gcc -g -O1 -fsanitize=thread -pthread -o bridge-play-tsan bridge-play.c
@@ -109,6 +122,7 @@ struct persona {
     int speed, midi;
     uint8_t device[18], config[MAX_XFER], strings[32][256], report[8][MAX_XFER];
     int config_len, string_len[32], report_len[8];
+    int wheel; /* its reports to the device have to come as SET_REPORT */
 };
 static struct persona personas[MAX_MEMBERS];
 static int npersonas;
@@ -124,6 +138,32 @@ static int hex(const char *s, uint8_t *b, int cap)
     return n;
 }
 
+/* The parts of HIDMaestro's PID block that the bridge acts on: Create New
+   Effect as a feature report, which the declarations follow, and Block Free
+   as an output report. */
+static void persona_wheel(struct persona *p)
+{
+    static const uint8_t report[] = {
+        0x05, 0x01, 0x09, 0x04, 0xA1, 0x01, 0x85, 0x01, 0x09, 0x30, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01,
+        0x81, 0x02, /* an axis, report 1 */
+        0x05, 0x0F, 0x09, 0xAB, 0xA1, 0x02, 0x85, 0x11, 0x09, 0x25, 0xA1, 0x02, 0x09, 0x26, 0x15, 0x01, 0x25, 0x01, 0x75,
+        0x08, 0x95, 0x01, 0xB1, 0x00, 0xC0, 0xC0, /* Create New Effect, report 0x11 */
+        0x09, 0x90, 0xA1, 0x02, 0x85, 0x1B, 0x09, 0x22, 0x15, 0x01, 0x25, 0x28, 0x75, 0x08, 0x95, 0x01, 0x91, 0x02, 0xC0,
+        0xC0, /* Block Free, report 0x1B */
+    };
+    static const uint8_t device[18] = { 18, 1, 0, 2, 0, 0, 0, 64, 0xEF, 0xBE, 0x00, 0xF0, 0, 1, 0, 0, 0, 1 };
+    static const uint8_t config[] = {
+        9, 2, 41, 0, 1, 1, 0, 0x80, 50, 9, 4, 0, 0, 2, 3, 0, 0, 0, 9, 0x21, 0x11, 1, 0, 1, 0x22, sizeof report, 0,
+        7, 5, 0x81, 3, 64, 0, 4, 7, 5, 0x01, 3, 64, 0, 4,
+    };
+    memcpy(p->device, device, sizeof device);
+    memcpy(p->config, config, sizeof config);
+    memcpy(p->report[0], report, sizeof report);
+    p->config_len = (int)sizeof config;
+    p->report_len[0] = (int)sizeof report;
+    p->wheel = 1;
+}
+
 static void persona_read(const char *path)
 {
     static char line[3 * MAX_XFER + 64];
@@ -133,6 +173,10 @@ static void persona_read(const char *path)
     if (!strcmp(path, "midi")) {
         p->prefix = "midi:";
         p->midi = 1;
+        return;
+    }
+    if (!strcmp(path, "wheel")) {
+        persona_wheel(p);
         return;
     }
     if (!strncmp(path, "gamepad:", 8)) {
@@ -192,6 +236,7 @@ struct device {
     struct persona *p;
     int listener, sock, silent, nparked;
     struct parked parked[128];
+    uint8_t serial[16]; /* the first byte of the last report on each IN endpoint, which counts up */
     uint64_t seed;
     long long turn; /* when quiet and cut begin */
 };
@@ -313,6 +358,10 @@ static int device_command(struct device *d)
         return -1;
     if (ep == 0)
         return device_control(d, seq, h + 40, length);
+    if (how == FAIR && d->p->wheel && !in && length) {
+        printf("rig: a report for the wheel's effects came as an interrupt transfer, which HIDMaestro's PID block ignores\n");
+        abort();
+    }
     if (d->nparked == 128) {
         printf("rig: the bridge keeps 128 transfers at the device\n");
         abort();
@@ -363,7 +412,10 @@ static void *device_run(void *arg)
             }
             d->parked[i--] = d->parked[--d->nparked];
             int n = k.in ? (k.packets ? k.length : below(64) + 1) : 0;
-            if (device_answer(d, k.seq, 0, k.in ? n : k.length, NULL, n, k.packets) < 0)
+            uint8_t report[64] = { 0 };
+            if (k.in && !k.packets)
+                report[0] = ++d->serial[k.ep & 15];
+            if (device_answer(d, k.seq, 0, k.in ? n : k.length, k.packets ? NULL : report, n, k.packets) < 0)
                 goto out;
         }
         if (how != FAIR && how != WILD && next > now + 1000000)
@@ -416,7 +468,21 @@ static struct {
     pthread_cond_t cond;
     int gone[RIG_EPS], used[RIG_EPS], busy[RIG_EPS]; /* gone: the host reset the bus since the endpoint came on */
     struct usb_endpoint_descriptor desc[RIG_EPS];
+    unsigned begun[RIG_EPS];               /* the transfers asked for on the endpoint since it came on */
+    int heard[RIG_EPS], serial[RIG_EPS];   /* whether a report came on it, and the last one's first byte */
+    int asleep;                            /* the bus is suspended */
+    /* The control request the bridge has not answered yet. Raw Gadget stalls
+       every request that comes before the answer, and an answer the controller
+       refused leaves it as it is (raw_gadget.c gadget_setup and
+       raw_process_ep0_io). */
+    int pending;
+    int cut_short; /* a reset ends the next answer, and the host's next request is there at once */
+    int answer_length; /* what the host got, or -1 for a stall */
+    uint8_t answer[MAX_XFER];
     int ctrl_length;
+    int poll_us, late_permille, late_us; /* rules: the computer's even polls, and how many come late by how much */
+    double age_ms;                       /* rules: the sum of the reports' ages at their polls */
+    unsigned polls;
     uint64_t dice; /* the main thread's */
 } rig = { .lock = PTHREAD_MUTEX_INITIALIZER, .cond = PTHREAD_COND_INITIALIZER };
 
@@ -442,12 +508,64 @@ static int rig_close(int fd)
     return fd == RIG_FD ? 0 : close(fd);
 }
 
-static void rig_answered(void)
+static void rig_answered(int length, const uint8_t *data)
 {
     pthread_mutex_lock(&rig.lock);
     rig.answered = 1;
+    rig.pending = 0;
+    rig.answer_length = length;
+    if (data && length > 0)
+        memcpy(rig.answer, data, (size_t)length);
     pthread_cond_broadcast(&rig.cond);
     pthread_mutex_unlock(&rig.lock);
+}
+
+static void host_event(uint32_t type, const uint8_t *setup);
+
+/* An answer on the control endpoint that does not reach the host: 1, with
+   errno set. */
+static int rig_ep0_fails(void)
+{
+    static const uint8_t next[8] = { 0x80, 6, 0, 1, 0, 0, 18, 0 };
+    int err = 0, cut = 0;
+    pthread_mutex_lock(&rig.lock);
+    if (!rig.pending) {
+        err = EBUSY;
+    } else if (rig.asleep) {
+        err = EAGAIN;
+    } else if (rig.cut_short) {
+        cut = 1;
+        rig.cut_short = 0;
+        err = ESHUTDOWN;
+    }
+    pthread_mutex_unlock(&rig.lock);
+    if (cut) {
+        host_event(USB_RAW_EVENT_RESET, NULL);
+        host_event(USB_RAW_EVENT_CONTROL, next);
+    }
+    if (err)
+        errno = err;
+    return err != 0;
+}
+
+/* rules: a report the computer takes at its next poll. The report's first
+   bytes are the time it was made. */
+static int rig_polled(const struct usb_raw_ep_io *io)
+{
+    long long now = now_ns(), made, poll = (now / (rig.poll_us * 1000LL) + 1) * (rig.poll_us * 1000LL);
+    struct timespec t = { poll / 1000000000LL, poll % 1000000000LL };
+    if (clock_nanosleep(CLOCK_BOOTTIME, TIMER_ABSTIME, &t, NULL)) {
+        errno = EINTR;
+        return -1;
+    }
+    memcpy(&made, io->data, sizeof made);
+    rig.age_ms += (double)(poll - made) / 1e6;
+    rig.polls++;
+    if (!dice)
+        dice = 1;
+    if (below(1000) < rig.late_permille)
+        nap_us(rig.late_us); /* the poll was in time, and the bridge's thread wakes late */
+    return (int)io->length;
 }
 
 /* A transfer the host makes: the wait for its poll, then its bytes. */
@@ -469,7 +587,13 @@ static int rig_transfer(struct usb_raw_ep_io *io, int in)
         printf("rig: endpoint %d moves the other way\n", h);
         abort();
     }
+    if (rig.asleep) {
+        pthread_mutex_unlock(&rig.lock);
+        errno = EAGAIN; /* dwc2/gadget.c dwc2_hsotg_ep_queue */
+        return -1;
+    }
     rig.busy[h] = 1;
+    rig.begun[h]++;
     pthread_mutex_unlock(&rig.lock);
     int err = 0, us = iso ? 1000 : in ? below(1500) : below(3000);
     if (!in && !iso && below(50) == 0)
@@ -479,8 +603,9 @@ static int rig_transfer(struct usb_raw_ep_io *io, int in)
         struct timespec t = { 0, step * 1000L };
         if (nanosleep(&t, NULL) < 0)
             err = EINTR;
-        us -= step;
         pthread_mutex_lock(&rig.lock);
+        if (!rig.asleep)
+            us -= step; /* one that was asked for before the sleep waits there for the host */
         if (!err && rig.gone[h])
             err = ESHUTDOWN;
         pthread_mutex_unlock(&rig.lock);
@@ -492,6 +617,15 @@ static int rig_transfer(struct usb_raw_ep_io *io, int in)
         volatile uint8_t sum = 0;
         for (int i = 0; i < n; i++)
             sum = (uint8_t)(sum + io->data[i]);
+        if (how == FAIR && n && (rig.desc[h].bmAttributes & 3) == USB_ENDPOINT_XFER_INT) {
+            if (rig.heard[h] && io->data[0] != (uint8_t)(rig.serial[h] + 1)) {
+                printf("rig: report %d came after report %d on endpoint 0x%02x\n", io->data[0], rig.serial[h],
+                       rig.desc[h].bEndpointAddress);
+                abort();
+            }
+            rig.heard[h] = 1;
+            rig.serial[h] = io->data[0];
+        }
         atomic_fetch_add(iso ? &shared->sounds : &shared->reports, 1);
     } else if (!err) {
         n = iso ? (n / 8) * 8 : below(n + 1);
@@ -528,12 +662,16 @@ static int rig_ioctl(int fd, unsigned long request, void *arg)
         }
         return n < 0 ? -1 : 0;
     case USB_RAW_IOCTL_EP0_READ:
+        if (rig_ep0_fails())
+            return -1;
         n = (int)io->length < rig.ctrl_length ? (int)io->length : rig.ctrl_length;
         for (int i = 0; i < n; i++)
             io->data[i] = (uint8_t)i;
-        rig_answered();
+        rig_answered(0, NULL);
         return n;
     case USB_RAW_IOCTL_EP0_WRITE:
+        if (rig_ep0_fails())
+            return -1;
         n = (int)io->length;
         if (n > rig.ctrl_length || n > 4096) {
             printf("rig: %d bytes for a request of %d\n", n, rig.ctrl_length);
@@ -544,10 +682,10 @@ static int rig_ioctl(int fd, unsigned long request, void *arg)
             for (int i = 0; i < n; i++)
                 sum = (uint8_t)(sum + io->data[i]);
         }
-        rig_answered();
+        rig_answered(n, io->data);
         return n;
     case USB_RAW_IOCTL_EP0_STALL:
-        rig_answered();
+        rig_answered(-1, NULL);
         return 0;
     case USB_RAW_IOCTL_EP_ENABLE:
         if (!usb_endpoint_maxp(arg)) { /* usb_ep_enable refuses it (udc/core.c) */
@@ -560,7 +698,8 @@ static int rig_ioctl(int fd, unsigned long request, void *arg)
         if (h < RIG_EPS) {
             memcpy(&rig.desc[h], arg, USB_DT_ENDPOINT_SIZE);
             rig.used[h] = 1;
-            rig.gone[h] = rig.busy[h] = 0;
+            rig.gone[h] = rig.busy[h] = rig.heard[h] = 0;
+            rig.begun[h] = 0;
         }
         pthread_mutex_unlock(&rig.lock);
         atomic_fetch_add(&shared->configured, 1);
@@ -577,6 +716,8 @@ static int rig_ioctl(int fd, unsigned long request, void *arg)
         pthread_mutex_unlock(&rig.lock);
         return 0;
     case USB_RAW_IOCTL_EP_WRITE:
+        if (rig.poll_us)
+            return rig_polled(io);
         return rig_transfer(io, 1);
     case USB_RAW_IOCTL_EP_READ:
         return rig_transfer(io, 0);
@@ -605,22 +746,149 @@ static void host_event(uint32_t type, const uint8_t *setup)
     if (write(rig.events[1], &ev, sizeof ev) < 0) { }
 }
 
-static void host_request(int type, int request, int value, int index, int length)
+/* Puts a request on the control endpoint: 0 when Raw Gadget stalls it because
+   an earlier one still waits for its answer. */
+static int host_ask(const uint8_t setup[8])
 {
-    uint8_t s[8] = { (uint8_t)type, (uint8_t)request, (uint8_t)value, (uint8_t)(value >> 8), (uint8_t)index,
-                     (uint8_t)(index >> 8), (uint8_t)length, (uint8_t)(length >> 8) };
-    struct timespec until;
     pthread_mutex_lock(&rig.lock);
-    rig.answered = 0;
+    int waits = rig.pending;
+    if (!waits) {
+        rig.pending = 1;
+        rig.answered = 0;
+    }
     pthread_mutex_unlock(&rig.lock);
-    host_event(USB_RAW_EVENT_CONTROL, s);
+    if (waits) {
+        if (how == FAIR && !stop) {
+            printf("rig: a request of the computer meets one that was never answered\n");
+            abort();
+        }
+        nap_us(1000);
+        return 0;
+    }
+    host_event(USB_RAW_EVENT_CONTROL, setup);
+    return 1;
+}
+
+/* The bytes the host got, or -1 for a stall or no answer. */
+static int host_answer(void)
+{
+    struct timespec until;
     clock_gettime(CLOCK_REALTIME, &until);
     until.tv_sec += 7;
     pthread_mutex_lock(&rig.lock);
     while (!rig.answered)
         if (pthread_cond_timedwait(&rig.cond, &rig.lock, &until) == ETIMEDOUT)
             break;
+    int n = rig.answered ? rig.answer_length : -1;
     pthread_mutex_unlock(&rig.lock);
+    return n;
+}
+
+static int host_request(int type, int request, int value, int index, int length)
+{
+    uint8_t s[8] = { (uint8_t)type, (uint8_t)request, (uint8_t)value, (uint8_t)(value >> 8), (uint8_t)index,
+                     (uint8_t)(index >> 8), (uint8_t)length, (uint8_t)(length >> 8) };
+    return host_ask(s) ? host_answer() : -1;
+}
+
+/* The computer sleeps and wakes, both without a reset. With asking, a request
+   has just gone out: it gets no answer, and a computer resets the device then.
+   dwc2 refuses requests from before the SUSPEND event to just after the RESUME
+   event (dwc2/core_intr.c dwc2_handle_usb_suspend_intr, dwc2/gadget.c
+   dwc2_gadget_exit_clock_gating). */
+static void host_sleep(int asking)
+{
+    static const uint8_t requests[3][8] = {
+        { 0x80, 6, 0, 1, 0, 0, 18, 0 },  /* the device descriptor */
+        { 0x21, 9, 1, 2, 0, 0, 8, 0 },   /* SET_REPORT with 8 bytes */
+        { 0x21, 10, 0, 0, 0, 0, 0, 0 },  /* SET_IDLE */
+    };
+    unsigned mark[RIG_EPS];
+    if (asking && !host_ask(requests[below(3)]))
+        return;
+    pthread_mutex_lock(&rig.lock);
+    rig.asleep = 1;
+    pthread_mutex_unlock(&rig.lock);
+    host_event(USB_RAW_EVENT_SUSPEND, NULL);
+    nap_us(below(4) ? 5000 + below(100000) : below(600000));
+    host_event(USB_RAW_EVENT_RESUME, NULL);
+    nap_us(below(200));
+    pthread_mutex_lock(&rig.lock);
+    rig.asleep = 0;
+    memcpy(mark, rig.begun, sizeof mark);
+    pthread_mutex_unlock(&rig.lock);
+    if (asking) {
+        for (int looks = 0; looks < 100; looks++) {
+            pthread_mutex_lock(&rig.lock);
+            int waits = rig.pending;
+            pthread_mutex_unlock(&rig.lock);
+            if (!waits)
+                break;
+            nap_us(10000);
+        }
+        host_event(USB_RAW_EVENT_RESET, NULL);
+        return;
+    }
+    for (int h = 0, looks = 0; how == FAIR && h < RIG_EPS && !stop;) {
+        pthread_mutex_lock(&rig.lock);
+        int still = rig.used[h] && !rig.gone[h] && rig.begun[h] == mark[h], address = rig.desc[h].bEndpointAddress;
+        pthread_mutex_unlock(&rig.lock);
+        if (!still) {
+            h++;
+        } else if (++looks > 400) {
+            printf("rig: endpoint 0x%02x moves nothing since the computer slept\n", address);
+            abort();
+        } else {
+            nap_us(5000);
+        }
+    }
+}
+
+/* A reset ends an answer on its way, and the computer's first request after it
+   is there before the bridge knows. That one has to get its answer. */
+static void host_cuts_short(void)
+{
+    static const uint8_t first[8] = { 0x80, 6, 0, 1, 0, 0, 18, 0 };
+    pthread_mutex_lock(&rig.lock);
+    rig.cut_short = 1;
+    pthread_mutex_unlock(&rig.lock);
+    if (host_ask(first) && host_answer() != 18 && how == FAIR && !stop) {
+        printf("rig: the first request after a reset got no answer\n");
+        abort();
+    }
+    pthread_mutex_lock(&rig.lock);
+    rig.cut_short = 0;
+    pthread_mutex_unlock(&rig.lock);
+}
+
+/* Reads each HID interface's report descriptor, as long as the configuration
+   says it is, and looks for what Linux's PID driver needs in one that makes
+   effects (hid-pidff.c 27-36). */
+static void host_reads_reports(void)
+{
+    static uint8_t config[MAX_XFER];
+    int n = host_request(0x80, 6, 0x0200, 0, MAX_XFER), iface = -1, hid = 0;
+    if (n > 0)
+        memcpy(config, rig.answer, (size_t)n);
+    for (int i = 0; i + 1 < n && config[i] >= 2; i += config[i]) {
+        const uint8_t *d = config + i;
+        if (d[1] == USB_DT_INTERFACE && i + 9 <= n) {
+            iface = d[3] ? -1 : d[2];
+            hid = d[5] == USB_CLASS_HID;
+        }
+        if (d[1] != 0x21 || !hid || iface < 0 || i + 9 > n)
+            continue;
+        int length = d[7] | d[8] << 8, got = host_request(0x81, 6, 0x2200, iface, length), makes = 0, loads = 0;
+        for (int k = 0; k + 1 < got; k++) {
+            makes |= rig.answer[k] == 0x09 && rig.answer[k + 1] == 0xAB;
+            loads |= rig.answer[k] == 0x09 && rig.answer[k + 1] == 0x89;
+        }
+        if (how == FAIR && !stop && (got != length || (makes && !loads))) {
+            printf("rig: interface %d's report descriptor has %d bytes of %d%s\n", iface, got, length,
+                   makes && !loads ? ", and no Block Load for its effects" : "");
+            abort();
+        }
+    }
 }
 
 static void *host_run(void *arg)
@@ -635,11 +903,12 @@ static void *host_run(void *arg)
         host_request(0x80, 6, 0x0200, 0, below(3) ? 4096 : below(600));
         host_request(0x80, 6, 0x0300 + below(4), 0x0409, 255);
         host_request(0x00, 9, 1, 0, 0);
+        host_reads_reports();
         for (int i = 0; i < 4; i++)
             host_request(0x81, 6, 0x2200, i, 4096);
         for (int turns = below(40); turns > 0; turns--) {
             nap_us(below(4) ? below(300) : below(30000));
-            switch (below(12)) {
+            switch (below(14)) {
             case 0: host_request(0x01, 11, below(2), 1 + below(2), 0); break; /* a sound interface's setting */
             case 1: host_request(0xa1, 1, 0x0300 | below(256), below(4), below(4097)); break;
             case 2: host_request(0x21, 9, 0x0200 | below(256), below(4), 1 + below(64)); break;
@@ -647,9 +916,11 @@ static void *host_run(void *arg)
             case 4: host_request(0x80, 6, 0x0300 + below(256), 0x0409, 255); break;
             case 5: host_request(0x02, 1, 0, below(256), 0); break; /* an endpoint's halt cleared */
             case 6: host_request(0x01, 11, below(4), below(256), 0); break;
-            case 7: host_event(USB_RAW_EVENT_SUSPEND, NULL); host_event(USB_RAW_EVENT_RESUME, NULL); break;
+            case 7: host_sleep(0); break;
             case 8: host_request(0xc0, 0x20, 0, 4, below(256)); break;
             case 9: nap_us(below(4) ? 0 : 3000000); break; /* a game runs: the computer polls and asks nothing else */
+            case 10: if (below(4) == 0) { host_sleep(1); turns = 0; } break;
+            case 11: if (below(4) == 0) { host_cuts_short(); turns = 0; } break;
             default: break;
             }
         }
@@ -719,8 +990,166 @@ static int session(uint64_t seed, int length_us)
     return status;
 }
 
+/* ---- the rules that take no chance ---- */
+
+/* A device with a new report every millisecond, which holds the time it was
+   made, and an answer without data for everything else. */
+static void *rule_device(void *arg)
+{
+    int sock = *(int *)arg;
+    long long given = 0;
+    for (;;) {
+        uint8_t h[HEADER_SIZE], r[HEADER_SIZE + 64], data[MAX_XFER];
+        if (recv(sock, h, sizeof h, MSG_WAITALL) != sizeof h)
+            return NULL;
+        int in = get32(h + 12) != 0, length = (int)get32(h + 24), n = 0;
+        if (!in && length && recv(sock, data, (size_t)length, MSG_WAITALL) != length)
+            return NULL;
+        memset(r, 0, sizeof r);
+        if (in && get32(h + 16)) {
+            long long made = now_ns() / 1000000LL * 1000000LL;
+            if (made == given)
+                made += 1000000LL;
+            struct timespec t = { made / 1000000000LL, made % 1000000000LL };
+            clock_nanosleep(CLOCK_BOOTTIME, TIMER_ABSTIME, &t, NULL);
+            given = made;
+            memcpy(r + HEADER_SIZE, &made, sizeof made);
+            n = 64;
+        }
+        put32(r, RET_SUBMIT);
+        memcpy(r + 4, h + 4, 4);
+        put32(r + 24, (uint32_t)(in ? n : length));
+        put32(r + 32, NON_ISOCH);
+        if (send(sock, r, (size_t)(HEADER_SIZE + n), MSG_NOSIGNAL) < 0)
+            return NULL;
+    }
+}
+
+static int rule_lines(const char *log, const char *what)
+{
+    char line[1024];
+    int n = 0;
+    FILE *f = fopen(log, "r");
+    while (f && fgets(line, sizeof line, f))
+        n += strstr(line, what) != NULL;
+    if (f)
+        fclose(f);
+    return n;
+}
+
+/* One endpoint for SECONDS, told 4 ms by its descriptor, or with 0 seconds
+   1,000 reports through the control pipe. Runs in a child of its own. */
+static void rule_run(int seconds, int poll_us, int late_permille, double *period_ms, double *age_ms, unsigned *polls)
+{
+    int pair[2];
+    pthread_t t;
+    struct sigaction sa = { .sa_handler = on_signal };
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    sigaction(SIGUSR1, &sa, NULL);
+    slots_init();
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) < 0)
+        exit(2);
+    nmembers = 1;
+    members[0].sock = pair[0];
+    pthread_mutex_init(&members[0].send_lock, NULL);
+    pids[0].iface = -1;
+    pthread_create(&t, NULL, rule_device, &pair[1]);
+    reader_start(&members[0]);
+    if (!seconds) {
+        const struct usb_ctrlrequest force = { 0x21, 9, htole16(0x0201), 0, htole16(8) };
+        for (int i = 0; i < 1000; i++) {
+            rig.pending = 1;
+            rig.ctrl_length = 8;
+            control(&force);
+        }
+        exit(0);
+    }
+    struct endpoint *e = &eps[0];
+    e->used = e->thread_on = 1;
+    e->addr = e->maddr = 0x81;
+    e->maxp = 64;
+    e->interval = 4;
+    e->m = &members[0];
+    e->period_ns = 4000000;
+    e->gaps = calloc(HIST_US + 1, sizeof(unsigned));
+    e->waits = calloc(HIST_US + 1, sizeof(unsigned));
+    atomic_store(&e->on, 1);
+    rig.poll_us = poll_us;
+    rig.late_permille = late_permille;
+    rig.late_us = 800;
+    rig.used[0] = 1;
+    pthread_create(&e->thread, NULL, in_loop, e);
+    sleep(2);
+    unsigned before = rig.polls;
+    double age = rig.age_ms;
+    sleep((unsigned)seconds - 2);
+    atomic_store(&e->on, 0);
+    join(e->thread);
+    *period_ms = (double)e->period_ns / 1e6;
+    *polls = (rig.polls - before) / ((unsigned)seconds - 2);
+    *age_ms = (rig.age_ms - age) / (rig.polls - before);
+    exit(0);
+}
+
+static int rules(void)
+{
+    /* The computer polls as told, polls as told with 5 of 100 wakes late, and
+       polls at twice the pace. The last one is the control pipe. */
+    static const struct {
+        const char *name;
+        int seconds, poll_us, late_permille;
+        double period_ms;
+    } cases[] = {
+        { "polls each 4 ms", 5, 4000, 0, 4.0 },
+        { "polls each 4 ms, late wakes", 5, 4000, 50, 4.0 },
+        { "polls each 2 ms", 5, 2000, 0, 2.0 },
+        { "1,000 reports on the control pipe", 0, 0, 0, 0 },
+    };
+    enum { CASES = sizeof cases / sizeof cases[0] };
+    struct result {
+        double period, age;
+        unsigned polls;
+    } *got = mmap(NULL, sizeof *got * CASES, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    pid_t child[CASES];
+    char log[CASES][64];
+    int bad = 0;
+    for (int i = 0; i < CASES; i++) {
+        snprintf(log[i], sizeof log[i], "/tmp/bridge-play-%d-rule%d.log", getpid(), i);
+        if (!(child[i] = fork())) {
+            int out = open(log[i], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            dup2(out, 1);
+            dup2(out, 2);
+            rule_run(cases[i].seconds, cases[i].poll_us, cases[i].late_permille, &got[i].period, &got[i].age, &got[i].polls);
+        }
+    }
+    for (int i = 0; i < CASES; i++) {
+        int status = 0, wrong;
+        waitpid(child[i], &status, 0);
+        if (cases[i].seconds) {
+            int lines = rule_lines(log[i], "written=");
+            wrong = got[i].period < cases[i].period_ms - 0.1 || got[i].period > cases[i].period_ms + 0.1 || lines > 0;
+            printf("%s: %s: a period of %.3f ms, reports %.2f ms old at the poll, %u a second, %d lines\n",
+                   wrong ? "bad" : "good", cases[i].name, got[i].period, got[i].age, got[i].polls, lines);
+        } else {
+            int lines = rule_lines(log[i], "-> data 8");
+            wrong = lines < 200 || lines > 210;
+            printf("%s: %s: %d lines\n", wrong ? "bad" : "good", cases[i].name, lines);
+        }
+        if (status) {
+            printf("bad: %s: status %x, log %s\n", cases[i].name, (unsigned)status, log[i]);
+            wrong = 1;
+        }
+        if (!wrong)
+            unlink(log[i]);
+        bad |= wrong;
+    }
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "rules"))
+        return rules();
     int seconds = argc > 4 ? atoi(argv[2]) : 0, sessions = 0, bad = 0;
     uint64_t seed = argc > 4 ? strtoull(argv[3], NULL, 0) : 0;
     long long slowest = 0, took_all = 0, total_reports = 0, total_sounds = 0, total_unlinks = 0;
@@ -728,7 +1157,7 @@ int main(int argc, char **argv)
     for (how = FAIR; how <= WILD && (argc < 5 || strcmp(argv[1], hows[how])); how++)
         ;
     if (argc < 5 || how > WILD || argc - 4 > MAX_MEMBERS) {
-        fprintf(stderr, "usage: bridge-play fair|quiet|cut|wild SECONDS SEED PERSONA...\n");
+        fprintf(stderr, "usage: bridge-play fair|quiet|cut|wild SECONDS SEED PERSONA...\n       bridge-play rules\n");
         return 2;
     }
     for (int i = 4; i < argc; i++)

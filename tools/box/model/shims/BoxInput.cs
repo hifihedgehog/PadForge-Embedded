@@ -1,15 +1,15 @@
 // Where PadForge's own typing, clicks and pointer movement go on the box: a
 // macro's key, Text Block and mouse steps and a menu cell's key. On a PC they
 // reach the desktop PadForge runs on through SendInput
-// (InputManager.Step4b.EvaluateMacros.cs 8139-8160). The box has no desktop,
+// (InputManager.Step4b.EvaluateMacros.cs, SendQueued). The box has no desktop,
 // and they belong on the computer it plugs into. So the box presents a plain
 // USB keyboard and a plain USB mouse beside its controllers and sends them
 // through those.
 //
-// The events come from the seam PadForge's tests read (SentForTest,
-// 8260-8262). It has each batch in order, after PadForge's gate, on the
-// thread that sends, just before SendInput, whose stand-in in winshim.c then
-// takes none. KbmHidKeyboard and KbmHidMouse, PadForge's own, build the
+// The events come from the seam PadForge's tests read (SentForTest). It has
+// each batch in order, after PadForge's gate, on the thread that sends, just
+// before SendInput, whose stand-in in winshim.c then answers that all of it
+// was taken. KbmHidKeyboard and KbmHidMouse, PadForge's own, build the
 // reports as they do for a Keyboard + Mouse slot (KbmHidDevices.cs).
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -308,14 +308,14 @@ namespace BoxModel
     internal sealed class BoxTyping : IDisposable
     {
         // KEYEVENTF_EXTENDEDKEY, KEYUP and UNICODE, as Step 4b sends them
-        // (InputManager.Step4b.EvaluateMacros.cs 8132-8134).
+        // (InputManager.Step4b.EvaluateMacros.cs).
         private const uint Extended = 0x0001, KeyUp = 0x0002, Unicode = 0x0004;
-        // MOUSEEVENTF_MOVE to HWHEEL (7513-7523).
+        // MOUSEEVENTF_MOVE to HWHEEL, and ABSOLUTE.
         private const uint Move = 0x0001, LeftDown = 0x0002, LeftUp = 0x0004, RightDown = 0x0008, RightUp = 0x0010,
-            MiddleDown = 0x0020, MiddleUp = 0x0040, XDown = 0x0080, XUp = 0x0100, Wheel = 0x0800, Tilt = 0x1000;
+            MiddleDown = 0x0020, MiddleUp = 0x0040, XDown = 0x0080, XUp = 0x0100, Wheel = 0x0800, Tilt = 0x1000, Absolute = 0x8000;
         private const int WheelDelta = 120;
         // Enter with the extended flag is the number pad's, which PadForge
-        // keeps at index 0x88 (RawInputListener.cs 2010 and 2028).
+        // keeps at index 0x88 (RawInputListener.NumpadEnterKey).
         private const int VkReturn = 0x0D, NumpadEnter = 0x88, VkLShift = 0xA0, VkRMenu = 0xA5;
 
         // A device that has sent nothing for this long has nothing more to
@@ -392,7 +392,8 @@ namespace BoxModel
         }
 
         /// <summary>One batch of PadForge's, on the thread that sends it. Never
-        /// waits.</summary>
+        /// waits. A place on PadForge's own screen (MOUSEEVENTF_ABSOLUTE) is
+        /// left out, since the mouse sends movement alone.</summary>
         public void Feed(InputManager.InjectedEvent[] events)
         {
             bool wake = false;
@@ -401,6 +402,7 @@ namespace BoxModel
                 if (_stop) return;
                 foreach (var e in events)
                 {
+                    if (!e.Keyboard && (e.Flags & Absolute) != 0) continue;
                     bool presses = !e.Keyboard && (e.Flags & ~Move) != 0;
                     if (!e.Keyboard && !presses && _mouseWaiting == 0)
                     {
@@ -435,9 +437,8 @@ namespace BoxModel
 
         /// <summary>A slot went or the profile changed. A macro cut off in the
         /// middle of a timed press leaves its key down until the engine idles
-        /// (ReleasePendingPress, InputManager.Step4b.EvaluateMacros.cs
-        /// 1879-1914), so everything PadForge does not still hold is let go,
-        /// after what was sent before.</summary>
+        /// (InputManager.ReleasePendingPress), so everything PadForge does not
+        /// still hold is let go, after what was sent before.</summary>
         public void LetGoOfOrphans()
         {
             lock (_gate)
@@ -980,7 +981,7 @@ namespace BoxModel
         /// key, text, a click, a wheel turn or pointer movement: a macro's step
         /// of the types PadForge's assistant lists as its keys and mouse
         /// (AssistantScan.cs 24-38), a Text Block, a Cycle Tap List with such a
-        /// step, or a menu cell's key (InputManager.MenuRuntime.cs 1575-1690).
+        /// step, or a menu cell's key (InputManager.CollectMenuDirectOutputs).
         /// The four steps that place the pointer send nothing here, since they
         /// need the computer's screen. A macro or a menu that is off counts
         /// too, so switching it on in a game plugs nothing in.</summary>
@@ -1029,7 +1030,7 @@ namespace BoxModel
 
         /// <summary>The keys and buttons PadForge's latches hold: a Toggle
         /// Key, a Toggle Mouse Button and a menu cell's key
-        /// (InputManager.Step4b.EvaluateMacros.cs 402-405 and 1861-1864). The
+        /// (InputManager._latchedKeysDown and _latchedMouseButtonsDown). The
         /// poll thread changes them, so a read that meets a change starts
         /// over.</summary>
         private (KeySet, byte) Latched()

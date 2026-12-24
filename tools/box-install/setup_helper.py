@@ -25,7 +25,11 @@ Requests are one line of JSON each, and so are the answers:
                       failed (password, gone, address or null), network:
                       the name of the Wi-Fi network the box is on, or
                       null, and scanning: whether a scan is to come or
-                      under way
+                      under way. The setup view reads reason too, and
+                      tried: the name of the network a join from that view
+                      could not get the box on, or null. A name typed on
+                      the box's own display is not in it, since anybody
+                      near can read the answer.
   {"op": "networks"}  the networks of the last scan
   {"op": "scan"}      scan again. The access point closes for that, so
                       with somebody on it the last scan stays.
@@ -93,6 +97,7 @@ GUEST_S = 900        # how long a guest may keep the box from its saved networks
 LOST_S = 120         # a lost connection gets this long to come back
 JOIN_DELAY_S = 2.0   # lets the page server's answer reach the phone first
 STARTUP_WAIT_S = 120
+LOOK_S = 15          # how often a box on its network asks NetworkManager about it
 MAX_REQUEST = 8192   # wifi-connect's MAX_CONNECT_BODY_LENGTH (src/server.rs)
 HUNG_S = 60          # how long the Wi-Fi chip answers nothing before it counts as hung
 # A box restarts for its Wi-Fi chip only this long after its start. Each such
@@ -242,16 +247,19 @@ def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False, hid
 def write_atomic(path, text, mode=0o600):
     """Writes a file through a synced temporary file and a rename, then syncs
     the folder, as rpi-preseed's atomic_write does with the sync after the
-    rename of 4e9cd5a."""
+    rename of 4e9cd5a. A write that fails takes its temporary file away. A
+    network's profile holds its password, and each has another name."""
     folder = os.path.dirname(path)
     tmp = os.path.join(folder, ".%s.%s.tmp" % (os.path.basename(path), secrets.token_hex(4)))
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
     try:
-        os.write(fd, text.encode("utf-8"))
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-    try:
+        try:
+            left = text.encode("utf-8")
+            while left:
+                left = left[os.write(fd, left):]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
         os.replace(tmp, path)
     except OSError:
         os.unlink(tmp)
@@ -318,7 +326,10 @@ def classify(security):
         return "none"
     if "802.1X" in words or "WEP" in words:
         return None
-    if "OWE" in words:
+    # OWE-TM is an open network that also has OWE for the devices that know it
+    # (devices.c 1385-1389 in src/nmcli at 1.52.1). NetworkManager joins both
+    # with the same key management.
+    if "OWE" in words or "OWE-TM" in words:
         return "owe"
     if ("WPA1" in words or "WPA2" in words) and "WPA3" not in words:
         return "wpa-psk"
@@ -501,6 +512,12 @@ class Nm:
     # src/nmcli/nmcli.h at 826e37b).
     TIMED_OUT = 3
 
+    # The types of connection that can be a box's way to a network
+    # (connection.type, nm-settings(5)). NetworkManager also lists the
+    # interfaces that other programs make, such as Docker's bridge and a VPN's
+    # tunnel, and none of those is one.
+    LINKS = ("802-3-ethernet", "802-11-wireless", "gsm", "cdma", "bluetooth", "pppoe", "bond")
+
     def __init__(self, runner=run):
         self.run = runner
         self.wifi = None      # the Wi-Fi connection the box is on, by its UUID
@@ -523,7 +540,7 @@ class Nm:
         self.wifi = next((u for u, kind, st in rows if u != hotspot_uuid and kind == "802-11-wireless"
                           and st == "activated"), None)
         for u, kind, st in rows:
-            if u == hotspot_uuid or kind == "loopback":
+            if u == hotspot_uuid or kind not in self.LINKS:
                 continue
             if st == "activated":
                 return "connected"
@@ -665,6 +682,7 @@ class Helper:
         self.hotspot_uuid = str(uuidlib.uuid5(uuidlib.NAMESPACE_URL, "padforge-embedded-setup"))
         self.hotspot_since = None
         self.last_client = None
+        self.looked = None
         self.lost_since = None
         self.join_request = None
         self.stopping = False
@@ -680,6 +698,7 @@ class Helper:
         self.restarts = read_count(restarts_file)
         self.filtered = False
         self.reason = None
+        self.tried = None
         self.scan_wanted = False
         self.saved = False
         self.wifi = None
@@ -696,7 +715,7 @@ class Helper:
                         "name": self.name if up else None,
                         "address": ADDRESS if up else None, "error": self.error,
                         "had_network": self.had_network, "joined": self.joined,
-                        "needs_restart": self.needs_restart, "reason": self.reason,
+                        "needs_restart": self.needs_restart, "reason": self.reason, "tried": self.tried,
                         "network": self.network, "saved": self.saved, "scanning": self.scan_wanted}
             if op == "networks":
                 return {"networks": [{"id": n["id"], "ssid": n["ssid"], "signal": n["signal"],
@@ -731,7 +750,7 @@ class Helper:
         # mark is settled here, with the answer that says so.
         self.join_request = (net, password, not self.had_network and not self.saved, req.get("leave") is not True)
         self.state = "joining"
-        self.error = self.reason = None
+        self.error = self.reason = self.tried = None
         return {"accepted": True, "had_network": self.had_network, "saved": self.saved}
 
     # The state machine, on the main thread
@@ -760,6 +779,12 @@ class Helper:
             self._scan_again(state)
             return
         now = self.clock()
+        # Each question to NetworkManager is a process of nmcli, and a box is on
+        # its network for nearly all of its life. A lost one gets lost_s to come
+        # back, beside which LOOK_S is short.
+        if state == "connected" and self.looked is not None and now - self.looked < LOOK_S:
+            self._note_network()
+            return
         net = self._network()
         if state == "hotspot":
             if net == "connected":
@@ -855,6 +880,7 @@ class Helper:
             log("could not record the restart: %s" % e.strerror)
 
     def _network(self):
+        self.looked = self.clock()
         net = self.nm.network_state(self.hotspot_uuid)
         if self.nm.wifi != self.wifi:
             self.wifi = self.nm.wifi
@@ -885,7 +911,10 @@ class Helper:
         with self.lock:
             if self.state != state:
                 log("state " + state)
+                self.looked = None
             self.state = state
+            if state == "connected":
+                self.tried = None
 
     def _retry_saved(self, now):
         with self.lock:
@@ -1032,6 +1061,7 @@ class Helper:
         with self.lock:
             self.join_request = None
             self.error, self.reason = error, reason
+            self.tried = display_name(raw) if guest and error is not None else None
         if error is None:
             for old_uuid in olds:
                 # Anybody near can use the setup network, and could have the

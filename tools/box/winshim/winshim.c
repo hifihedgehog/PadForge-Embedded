@@ -549,21 +549,6 @@ EXPORT BOOL SetWaitableTimer(HANDLE timer, const int64_t *due, int32_t period_ms
     return 1;
 }
 
-EXPORT BOOL CancelWaitableTimer(HANDLE timer)
-{
-    pthread_mutex_lock(&lock);
-    struct handle *h = lookup(timer);
-    if (!h || h->obj->kind != K_TIMER) {
-        pthread_mutex_unlock(&lock);
-        errno = ERROR_INVALID_HANDLE;
-        return 0;
-    }
-    h->obj->armed = 0;
-    pthread_mutex_unlock(&lock);
-    errno = 0;
-    return 1;
-}
-
 /* ---- kernel32: waits ---- */
 
 static int signaled(const struct object *o, int64_t now)
@@ -801,7 +786,7 @@ EXPORT BOOL ConvertSidToStringSidW(const void *sid, WCHAR **text)
    such chain, so no session opens: NULL with ERROR_NOT_SUPPORTED, which the
    watch reads as nothing said (line 238) and leaves out. The recorder's
    thread makes the call, and any exception there ends the recording with its
-   file unfinished (ProblemRecorder.cs 1019-1029). */
+   file unfinished (ProblemRecorder.cs 1019-1029 at bb59658c8). */
 EXPORT HANDLE OpenThreadWaitChainSession(DWORD flags, void *callback)
 {
     (void)flags;
@@ -856,6 +841,32 @@ EXPORT DWORD CM_Get_Sibling(DWORD *sibling, DWORD node, DWORD flags)
     if (sibling)
         *sibling = 0;
     return CR_NO_SUCH_DEVNODE;
+}
+
+/* The IDs of the device nodes there are: none, so the list is empty, a lone
+   terminating null, for every filter. The device watch asks for it every 14
+   seconds (DeviceChanges.cs 91 and DeviceSignature.cs 93-95) and takes the
+   empty list as devices that did not change. */
+EXPORT DWORD CM_Get_Device_ID_List_SizeW(DWORD *len, const WCHAR *filter, DWORD flags)
+{
+    (void)filter;
+    (void)flags;
+    if (!len)
+        return CR_INVALID_POINTER;
+    *len = 1;
+    return CR_SUCCESS;
+}
+
+EXPORT DWORD CM_Get_Device_ID_ListW(const WCHAR *filter, WCHAR *buffer, DWORD len, DWORD flags)
+{
+    (void)filter;
+    (void)flags;
+    if (!buffer)
+        return CR_INVALID_POINTER;
+    if (len < 1)
+        return CR_BUFFER_SMALL;
+    buffer[0] = 0;
+    return CR_SUCCESS;
 }
 
 /* A device's interface list: no device node exists, so the list for a
@@ -919,7 +930,7 @@ EXPORT DWORD CM_Get_Device_Interface_PropertyW(const WCHAR *path, const void *ke
 }
 
 /* The poll loop's clock and timer, for PadForge's InputManager
-   (InputManager.cs 2306-2325 and 2755-2770). SetWaitableTimerEx arms the timer
+   (InputManager.cs 2306-2325 and 2755-2770 at bb59658c8). SetWaitableTimerEx arms the timer
    as SetWaitableTimer does. The loop passes no wake context and a tolerable
    delay of 0 (line 2763): the box never sleeps, so there is no PC to wake,
    and a delay of 0 asks Windows to coalesce nothing. */
@@ -969,7 +980,7 @@ EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
 /* SetThreadExecutionState keeps a Windows PC awake or lets it sleep again.
    PadForge calls it with ES_CONTINUOUS alone, so the PC may sleep after SDL's
    video start, and ignores what it returns (InputManager.cs 1294-1297 and
-   2656-2660). The box has no Windows power manager and does not sleep, so
+   2659-2663). The box has no Windows power manager and does not sleep, so
    the call keeps the thread's flags and changes nothing else. It returns the
    flags the thread had before, ES_CONTINUOUS until a call sets others. */
 EXPORT DWORD SetThreadExecutionState(DWORD flags)
@@ -1560,8 +1571,8 @@ EXPORT void HidD_GetHidGuid(GUID *guid)
         guid[0] = hid_interface;
 }
 
-/* Modules, for the Engine's raw input readers (RawInputListener.cs 1639-1670,
-   PrecisionTouchpadReader.cs 1065-1094). GetModuleHandleW of no name answers
+/* Modules, for the Engine's raw input readers (RawInputListener.cs 1670-1701,
+   PrecisionTouchpadReader.cs 1069-1098). GetModuleHandleW of no name answers
    the program's own handle, as Windows answers the .exe's. A named Windows
    module is never loaded on the box (ERROR_MOD_NOT_FOUND). The readers' window
    classes and windows are further down, with Raw Input. */
@@ -1579,7 +1590,7 @@ EXPORT HANDLE GetModuleHandleW(const WCHAR *name)
 }
 
 /* Window events, for PadForge's foreground watch (InputService.UiPark.cs
-   202-220). The box has no windows, so nothing raises a window event and
+   202-220 at bb59658c8). The box has no windows, so nothing raises a window event and
    SetWinEventHook hooks nothing (NULL). PadForge keeps the zero hook and skips
    it when it unhooks. UnhookWinEvent answers FALSE for a hook it never gave. */
 EXPORT HANDLE SetWinEventHook(DWORD event_min, DWORD event_max, HANDLE module, void *proc, DWORD process,
@@ -1676,7 +1687,7 @@ EXPORT HANDLE GetCurrentThread(void)
    the thread has spent in the kernel and in its own code, in 100 ns ticks,
    from Linux's count for the thread (getrusage, RUSAGE_THREAD). PadForge's
    privacy scrubber reads their sum to tell a search that a busy machine held
-   back from one that ran past its limit (PrivacyScrubber.cs 807-837). The
+   back from one that ran past its limit (PrivacyScrubber.cs 807-837 at bb59658c8). The
    thread's start and end times are not kept and read 0. Another thread's
    handle fails with ERROR_INVALID_HANDLE, which the scrubber reads as no
    answer (837). */
@@ -1710,7 +1721,7 @@ EXPORT BOOL GetThreadTimes(HANDLE thread, int64_t *creation, int64_t *exit_time,
    PadForge's memory, processor and handles, its window and drawing objects,
    and the machine's free memory, load and power (ProblemRecorder.Watch.cs
    1033-1090). It runs on the recorder's thread, where a call the stand-in
-   lacked ended the recording (ProblemRecorder.cs 1019-1029). The box answers
+   lacked ended the recording (ProblemRecorder.cs 1020-1030). The box answers
    each call from Linux's own counts. */
 
 /* GetCurrentProcess returns the pseudo handle for the calling process, -1,
@@ -1780,6 +1791,22 @@ EXPORT BOOL K32GetProcessMemoryInfo(HANDLE process, PROCESS_MEMORY_COUNTERS *cou
     counters->peak_working_set = (size_t)(hwm > rss ? hwm : rss);
     counters->pagefile = (size_t)((anon > 0 ? anon : 0) + (swap > 0 ? swap : 0));
     counters->peak_pagefile = counters->pagefile;
+    errno = 0;
+    return 1;
+}
+
+/* K32EnumProcesses lists no process. PadForge looks through the list for
+   programs of Windows, such as a keyboard maker's own (ProcessPresence.cs
+   154-190), and none of those runs here. The names of the processes there are
+   would each need OpenProcess, which the box has not. */
+EXPORT BOOL K32EnumProcesses(DWORD *ids, DWORD size, DWORD *returned)
+{
+    (void)size;
+    if (!ids || !returned) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    *returned = 0;
     errno = 0;
     return 1;
 }
@@ -1983,29 +2010,29 @@ EXPORT BOOL SetCursorPos(int x, int y)
     return 0;
 }
 
-/* Keys and mouse input for this computer's own desktop
-   (InputManager.Step4b.EvaluateMacros.cs 8177-8198 and InputHookManager.cs
-   75-82). The box has no desktop, so none is taken and the count is 0, as
-   when the input is blocked. What a macro or a menu cell sends goes to the
-   computer the box plugs into, through the box's own keyboard and mouse
-   (model/shims/BoxInput.cs), which reads each batch just before this
-   call. */
+/* Keys and mouse input for this computer's own desktop (SendInput in
+   InputManager.Step4b.EvaluateMacros.cs and InputHookManager.cs). The box
+   has no desktop. What a macro or a menu cell sends goes to the computer the
+   box plugs into, through the box's own keyboard and mouse
+   (model/shims/BoxInput.cs), which reads each batch just before this call.
+   So every event counts as taken, also while that pair is not on the port:
+   its events are dropped then, and it holds no key. PadForge takes a smaller
+   count for a refusal by Windows and gives the releases again until they are
+   taken (InputManager.NoteRefused). */
 EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
 {
-    (void)count;
     (void)inputs;
     (void)size;
-    errno = ERROR_ACCESS_DENIED;
-    return 0;
+    return count;
 }
 
 /* ---- user32: message-only windows, their queues, and Raw Input ---- */
 
 /* The Engine reads keyboards and mice through Raw Input (RawInputListener.cs
-   1628-1765): a message-only window, the keyboard and mouse usages
+   1659-1796): a message-only window, the keyboard and mouse usages
    registered to it with RIDEV_INPUTSINK, and each WM_INPUT record read with
    GetRawInputData. The touchpad and tablet readers make message-only windows
-   of their own (PrecisionTouchpadReader.cs 1063-1131, WindowsTabletReader.cs
+   of their own (PrecisionTouchpadReader.cs 1067-1135, WindowsTabletReader.cs
    251-300). The box has no window system, so this library keeps the part of
    one those readers use: window classes, message-only windows, a message
    queue for each thread, and the Raw Input calls, with the box's keyboards
@@ -2014,11 +2041,10 @@ EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
 
    What the box leaves out. A window other than a message-only one (parent
    HWND_MESSAGE) is not made (ERROR_NOT_SUPPORTED), since the box has no
-   display: the touch controller overlay's class now registers, and its
-   window fails as before (TouchControllerOverlay.cs 232-243). A window is
-   sent none of the messages of its making or its end (WM_NCCREATE,
-   WM_CREATE, WM_DESTROY), and none of the three readers' window procedures
-   acts on them. GetMessageW takes no filter, which no caller passes.
+   window system. PadForge's overlays do not come here: the box draws them on
+   its own display (model/screen). A window is sent none of the messages of
+   its making or its end (WM_NCCREATE, WM_CREATE, WM_DESTROY), and none of the
+   three readers' window procedures acts on them. GetMessageW takes no filter, which no caller passes.
    TranslateMessage translates nothing, since the box posts no WM_KEYDOWN,
    and DefWindowProcW returns 0.
 
@@ -2032,8 +2058,8 @@ EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
    pass and after each device change its main window hears, and otherwise
    reads the handles every 15 s and the lists again when those moved
    (InputManager.Step1.UpdateDevices.cs 128-150, 179-215 and 555-571,
-   RawInputListener.cs 826-843). The box hears no device change
-   (MainWindow.xaml.cs 6691), so a keyboard or mouse plugged in or pulled
+   RawInputListener.cs 857-874). The box hears no device change
+   (MainWindow.xaml.cs 6705), so a keyboard or mouse plugged in or pulled
    out shows on that 15 s look. The box never has the foreground, so a
    record goes only to a usage registered with RIDEV_INPUTSINK, with
    RIM_INPUTSINK in the message's wParam (queue.c 2139-2143). A key reaches
@@ -2240,7 +2266,7 @@ _Static_assert(sizeof(RAWINPUTDEVICE) == 16, "RAWINPUTDEVICE");
 _Static_assert(sizeof(RAWINPUTDEVICELIST) == 16, "RAWINPUTDEVICELIST");
 _Static_assert(sizeof(RID_DEVICE_INFO) == 32, "RID_DEVICE_INFO");
 _Static_assert(sizeof(HIDD_ATTRIBUTES) == 12, "HIDD_ATTRIBUTES");
-/* And those of the hook structures (InputHookManager.cs 169-188). */
+/* And those of the hook structures (InputHookManager.cs 192-211). */
 _Static_assert(sizeof(KBDLLHOOKSTRUCT) == 24, "KBDLLHOOKSTRUCT");
 _Static_assert(sizeof(MSLLHOOKSTRUCT) == 32, "MSLLHOOKSTRUCT");
 
@@ -2701,7 +2727,7 @@ EXPORT HANDLE CreateWindowExW(DWORD ex_style, const WCHAR *class_name, const WCH
 /* DestroyWindow destroys only a window of the calling thread, and answers
    ERROR_ACCESS_DENIED for any other handle, as Wine's user_destroy_window
    does (window.c 5458-5466). Each reader destroys its window on the thread
-   that made it (RawInputListener.cs 1755, PrecisionTouchpadReader.cs 1119,
+   that made it (RawInputListener.cs 1789, PrecisionTouchpadReader.cs 1126,
    WindowsTabletReader.cs 294). */
 EXPORT BOOL DestroyWindow(HANDLE hwnd)
 {
@@ -2947,7 +2973,7 @@ static void run_call(struct queue *q)
    only once its queue holds a message the thread has not looked at for
    5 s (is_queue_hung, queue.c 1243-1248, used at 1931). PadForge's hook
    thread does nothing but wait in GetMessageW (InputHookManager.cs
-   685-688), so only a hook that has stopped answering meets either test. */
+   783-786), so only a hook that has stopped answering meets either test. */
 static intptr_t call_hook(struct hook *h, intptr_t wparam, const void *data, size_t size)
 {
     if (h->queue->hung)
@@ -3031,9 +3057,9 @@ static int unhook(struct queue *q, uintptr_t handle)
 }
 
 /* SetWindowsHookExW, for InputHookManager's thread (InputHookManager.cs
-   47-53 and 664-701), which PadForge starts when a mapping holds a key, a
+   51-57 and 752-800), which PadForge starts when a mapping holds a key, a
    mouse button, movement or a wheel back from the computer, or a layer or
-   chord needs the hooks (InputService.cs 16950-16976 and 16993-17036). It
+   chord needs the hooks (InputService.cs 17097-17114 and 17127-17132). It
    checks its arguments as Wine's NtUserSetWindowsHookEx does (hook.c 78-116):
    no procedure is ERROR_INVALID_FILTER_PROC, and a low-level hook for one
    thread is ERROR_GLOBAL_ONLY_HOOK. A low-level hook needs no module. Any
@@ -3051,7 +3077,7 @@ static int unhook(struct queue *q, uintptr_t handle)
    button its number in the high word of mouseData. The point is 0,0, since
    the box has no pointer (GetCursorPos), and no event carries extra
    information. Motion and the wheels call no hook. PadForge's mouse hook can
-   hold them back from the screen (InputHookManager.cs 808-816), and the box
+   hold them back from the screen (InputHookManager.cs 1001-1010), and the box
    shows none. Raw Input reports them to PadForge either way
    (MouseMotionConsume.cs 86-92). Like Wine (queue.c 2475-2484), the box sets
    no LLKHF_ALTDOWN.
@@ -3059,7 +3085,7 @@ static int unhook(struct queue *q, uintptr_t handle)
    A nonzero answer holds the event back: no record of it is sent and the
    key state keeps the key as it was, as on Windows, where the hook runs
    before Raw Input sees a key, which PadForge's hook relies on
-   (InputHookManager.cs 227-230 and 786-793). A mouse button the hook holds
+   (InputHookManager.cs 702-704 and 730-731). A mouse button the hook holds
    back still makes a record on Windows (MouseMotionConsume.cs 86-92) and none
    here. PadForge reads it from the hook as well (SdlMouseWrapper.cs 188).
    Wine sends the record first (queue.c 2453-2465 and 2489).
@@ -3076,7 +3102,7 @@ static int unhook(struct queue *q, uintptr_t handle)
    The call makes the calling thread's queue, as Windows does on a thread's
    first call into its window system (ReactOS: traphdlr.c 1780-1791,
    win32.c 88-95, main.c 930-943 and 543), so the thread waits in
-   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 526-538). */
+   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 586-594). */
 EXPORT HANDLE SetWindowsHookExW(int id, void *proc, HANDLE module, DWORD thread)
 {
     (void)module;
@@ -3536,9 +3562,14 @@ EXPORT uint32_t BoxKeyboards(struct box_keyboard *list, uint32_t count)
    ERROR_FILE_NOT_FOUND.
 
    Windows opens each top-level collection of a device on a path of its
-   own, and a hidraw node holds all of them. So the box reads a node as one
-   collection: the report lengths are the longest in the whole node, and
-   the usage is the first collection's. A Flydigi Apex's vendor node holds
+   own, and a hidraw node holds all of them. The box's walks give each
+   collection of such a node a path too, the node's with &col and the
+   collection's place in two hex digits (model/shims/BoxHidDevices.cs,
+   PresentCollections), and a handle opened by it has that collection's
+   usage, reports and lengths alone (opened_collection). A handle opened by
+   the node's own path, as SDL gives it, reads the node as one collection:
+   the report lengths are the longest in the whole node, and the usage is
+   the first collection's. A Flydigi Apex's vendor node holds
    one collection (openflydigi tests/fixtures/apex6-hardware.json,
    flydigi-apex4-linux's protocol notes 280-286), so its lengths are the ones
    Windows gives.
@@ -3569,9 +3600,7 @@ EXPORT uint32_t BoxKeyboards(struct box_keyboard *list, uint32_t count)
 /* The kernel takes at most HID_MAX_BUFFER_SIZE bytes in one report
    (drivers/hid/hidraw.c 128-133), and an ioctl's size field holds 14 bits. */
 #define HID_REPORT_MAX 16383
-#define ERROR_INVALID_FUNCTION 1
 #define ERROR_GEN_FAILURE 31
-#define ERROR_SHARING_VIOLATION 32
 #define ERROR_OPERATION_ABORTED 995
 #define ERROR_IO_INCOMPLETE 996
 #define ERROR_IO_PENDING 997
@@ -3939,8 +3968,8 @@ static size_t cut_collection(uint8_t *d, size_t n, int number)
 }
 
 /* The top-level collection a hidraw node's handle was opened for by its
-   Raw Input name (open_collection_path), from 1, or 0 for a handle to the
-   whole node. The number is the open file's F_SETSIG signal, which goes with
+   Raw Input name or by its own path (open_hid_path), from 1, or 0 for a
+   handle to the whole node. The number is the open file's F_SETSIG signal, which goes with
    the file and needs no list to keep in step with closes. It is sent only
    to a file set for O_ASYNC (fcntl(2), F_SETSIG), which none here is. */
 static int opened_collection(int fd)
@@ -6145,10 +6174,28 @@ static int is_device_name(const WCHAR *name)
     return 1;
 }
 
-/* Opens a hidraw node's path, an input event node's path at the hidraw
+/* Whether a node's report descriptor has a top-level collection NUMBER,
+   from 1. */
+static int has_collection(int fd, int number)
+{
+    struct hidraw_report_descriptor *d = malloc(sizeof *d);
+    int size = 0;
+    int has = d && ioctl(fd, HIDIOCGRDESCSIZE, &size) == 0;
+    if (has) {
+        d->size = size < 0 ? 0 : size > HID_MAX_DESCRIPTOR_SIZE - 1 ? HID_MAX_DESCRIPTOR_SIZE - 1 : (uint32_t)size;
+        has = ioctl(fd, HIDIOCGRDESC, d) == 0 && cut_collection(d->value, d->size, number) != 0;
+    }
+    free(d);
+    return has;
+}
+
+/* Opens a hidraw node's path, the path of one of its collections
+   (/dev/hidrawN&colNN), an input event node's path at the hidraw
    node of the same HID device, or a HID collection's Raw Input name at its
-   node, with the handle kept to that collection (opened_collection). Sets
-   *taken when the path is one of those,
+   node, with the handle kept to the collection a path names
+   (opened_collection). A mouse's or a keyboard's collection opens like any
+   other, where Windows keeps it for itself, since nothing holds one on
+   Linux. Sets *taken when the path is one of those,
    and returns the descriptor as a handle, or INVALID_HANDLE_VALUE with
    errno set to a Win32 error. Windows' access maps to the open's mode:
    read access, write access, both, or neither, which opens for reading so
@@ -6170,8 +6217,20 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
         return NULL;
     const char *digits = NULL;
     int event = 0;
-    if (!strncmp(path, "/dev/hidraw", 11))
+    if (!strncmp(path, "/dev/hidraw", 11)) {
         digits = path + 11;
+        char *of = strstr(path, "&col");
+        if (of && strlen(of) == 6 && strspn(of + 4, "0123456789abcdefABCDEF") == 2) {
+            number = (int)strtol(of + 4, NULL, 16);
+            *of = 0;
+            if (!number) {
+                free(path);
+                taken[0] = 1;
+                errno = ERROR_FILE_NOT_FOUND;
+                return (HANDLE)(intptr_t)-1;
+            }
+        }
+    }
     else if (!strncmp(path, "/dev/input/event", 16)) {
         digits = path + 16;
         event = 1;
@@ -6221,7 +6280,7 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
     }
     int size = 0;
     if (ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0 || hid_fd((HANDLE)(intptr_t)fd) != fd ||
-        (number && fcntl(fd, F_SETSIG, number) < 0)) {
+        (number && (!has_collection(fd, number) || fcntl(fd, F_SETSIG, number) < 0))) {
         close(fd);
         errno = ERROR_FILE_NOT_FOUND;
         return (HANDLE)(intptr_t)-1;
@@ -6245,7 +6304,7 @@ static int close_hid_fd(HANDLE handle)
 }
 
 /* A device's path opens as a file for PadForge's HidD_GetAttributes and
-   HidD_GetProductString (RawInputListener.cs 1095-1134 and 1397-1438). The
+   HidD_GetProductString (RawInputListener.cs 1126-1165 and 1428-1469). The
    file holds the device's ids and product string as they were when it was
    opened. */
 static HANDLE open_device_path(const WCHAR *name)
@@ -6541,7 +6600,7 @@ static void update_key(uint8_t vk, int down)
    record, make code 0x45, which SDL reads to finish the sequence
    (SDL_windowsevents.c 759-763 and 796-803). The box sends no second
    record, since the Engine reads a key by its virtual key
-   (RawInputListener.cs 2022-2034).
+   (RawInputListener.cs 2022-2034 at b07026f6f).
 
    The virtual key is the picked layout's (key_of).
 
@@ -6770,7 +6829,7 @@ static struct record *mouse_record(struct node *d)
    194-216, SDL_evdev.c 466-485 and 930-935). An absolute pointer's position
    is scaled to 0-65535 with MOUSE_MOVE_ABSOLUTE, the form the Engine reads
    for its buttons and wheel and whose motion it skips (RawInputListener.cs
-   1915-1943). Caller holds ui. */
+   1958-1986). Caller holds ui. */
 static void mouse_frame(struct node *d)
 {
     tell_frame(d);
@@ -7158,13 +7217,29 @@ static uint32_t fnv(uint32_t h, const void *p, size_t n)
     return h;
 }
 
+/* The interface of a USB device a node belongs to, inputN, as the end of its
+   place on the bus names it (raspberrypi-linux c9052a6,
+   drivers/hid/usbhid/hid-core.c 1427-1432), or "" for interface 0 and for a
+   node of another bus. All interfaces of a device have its one serial
+   number, so two keyboards of one device and one name are told apart by
+   this. A receiver's children have a slot behind the N and a serial number
+   of their own (hid-logitech-dj.c 763-765), and answer "" too. */
+static const char *interface_part(const char *phys)
+{
+    const char *part = strrchr(phys, '/');
+    if (!part || strncmp(++part, "input", 5) || !strcmp(part, "input0") || !part[5] ||
+        part[5 + strspn(part + 5, "0123456789")])
+        return "";
+    return part;
+}
+
 /* Caller holds ui. A device path of Windows' form,
    \\?\HID#VID_v&PID_p#instance#{interface class}, with the keyboard or the
    mouse interface class (Wine's ntddkbd.h 22 and ntddmou.h 22, listed by
    rawinput.c 234-243) and upper case up to the instance, as Wine writes it
    (rawinput.c 97-102). The instance is a hash of the bus, the ids, the
-   device's serial number or else its place on the bus, and its name, so a
-   device keeps its path across a restart.
+   device's serial number and interface or else its place on the bus, and its
+   name, so a device keeps its path across a restart.
 
    A Bluetooth device's path starts with the HID service's class in place of
    the ids, \\?\HID#{00001124-...}_VID&0002v_PID&p#, the form Windows gives a
@@ -7185,6 +7260,8 @@ static WCHAR *device_path(const struct input_id *id, const char *uniq, const cha
     h = fnv(h, &id->vendor, sizeof id->vendor);
     h = fnv(h, &id->product, sizeof id->product);
     h = fnv(h, place, strlen(place));
+    if (uniq[0])
+        h = fnv(h, interface_part(phys), strlen(interface_part(phys)));
     h = fnv(h, name, strlen(name));
     h = fnv(h, &mouse, sizeof mouse);
     char text[160];
@@ -7516,14 +7593,42 @@ static struct node *node_by_id(uint64_t id)
     return d;
 }
 
+/* Adds the nodes of a folder in the order of their numbers, which is the order
+   the kernel found them in. Two devices with one serial number, one name and
+   the same IDs get their paths in the order they are added (device_path), and
+   a folder is read in no order. */
+static void add_in_order(const char *folder, void (*add)(const char *name))
+{
+    struct dirent **found;
+    int count = scandir(folder, &found, NULL, versionsort);
+    for (int i = 0; i < count; i++) {
+        add(found[i]->d_name);
+        free(found[i]);
+    }
+    if (count >= 0)
+        free(found);
+}
+
 static void hid_node_changed(const char *name, uint32_t mask);
-static void add_hid_nodes(void);
+static void add_hid_node(const char *name);
 static void sync_hid(void);
 static void read_hid(uint64_t id);
 
+/* The watch on /dev, which tells of hidraw nodes and of /dev/input itself. */
+static int dev_watch = -1;
+
+/* The start, or the reader thread. Watches /dev/input when it is there. The
+   folder comes with the first input node, and a folder that is removed takes
+   its watch with it. */
+static int watch_input(void)
+{
+    return inotify_add_watch(reader_inotify, "/dev/input", IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB);
+}
+
 /* /dev/input's changes, as SDL reads them (SDL_sysjoystick.c 718-757): a
    node made, moved in or given new permissions is tried, and one deleted or
-   moved away leaves. The same for the hidraw nodes in /dev. */
+   moved away leaves. The same for the hidraw nodes in /dev. A /dev/input that
+   comes later is watched first and then listed, so no node is missed. */
 static void read_watch(void)
 {
     char buffer[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
@@ -7533,7 +7638,12 @@ static void read_watch(void)
             return;
         for (char *p = buffer; p < buffer + len;) {
             const struct inotify_event *e = (const struct inotify_event *)p;
-            if (e->len && is_event_node(e->name)) {
+            if (e->len && e->wd == dev_watch && !strcmp(e->name, "input")) {
+                if (e->mask & (IN_CREATE | IN_MOVED_TO)) {
+                    (void)watch_input();
+                    add_in_order("/dev/input", add_node);
+                }
+            } else if (e->len && e->wd != dev_watch && is_event_node(e->name)) {
                 if (e->mask & (IN_CREATE | IN_MOVED_TO | IN_ATTRIB)) {
                     add_node(e->name);
                 } else if (e->mask & (IN_DELETE | IN_MOVED_FROM)) {
@@ -7748,7 +7858,8 @@ static void *reader(void *arg)
    before it lists the nodes there, as SDL does (SDL_sysjoystick.c
    1035-1056), so no node made between the two is missed, and it runs on a
    thread of its own from then on. The hidraw nodes in /dev are watched and
-   listed the same way. */
+   listed the same way. /dev is watched before /dev/input, which may not be
+   there yet (read_watch). */
 static void reader_start(void)
 {
     reader_epoll = epoll_create1(EPOLL_CLOEXEC);
@@ -7758,12 +7869,11 @@ static void reader_start(void)
     if (reader_inotify >= 0) {
         struct epoll_event watch = { .events = EPOLLIN };
         watch.data.u64 = 0;
-        if (inotify_add_watch(reader_inotify, "/dev/input", IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB) < 0 ||
+        dev_watch = inotify_add_watch(reader_inotify, "/dev", IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB);
+        if ((watch_input() < 0 && dev_watch < 0) ||
             epoll_ctl(reader_epoll, EPOLL_CTL_ADD, reader_inotify, &watch) < 0) {
             close(reader_inotify);
             reader_inotify = -1;
-        } else {
-            (void)inotify_add_watch(reader_inotify, "/dev", IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB);
         }
     }
     int wake = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -7778,14 +7888,8 @@ static void reader_start(void)
     pthread_mutex_lock(&ui);
     reader_wake = wake;
     pthread_mutex_unlock(&ui);
-    DIR *dir = opendir("/dev/input");
-    if (dir) {
-        struct dirent *e;
-        while ((e = readdir(dir)))
-            add_node(e->d_name);
-        closedir(dir);
-    }
-    add_hid_nodes();
+    add_in_order("/dev/input", add_node);
+    add_in_order("/dev", add_hid_node);
     pthread_t thread;
     pthread_attr_t attributes;
     pthread_attr_init(&attributes);
@@ -7977,8 +8081,8 @@ EXPORT int winshim_input_read(struct box_input *out, int room)
 /* Raw Input gives a program the input reports of any HID collection whose
    usage it registered, whole and with no driver in between (RIM_TYPEHID).
    PadForge reads media keys (page 0x0C usage 1, RawInputListener.cs
-   1684-1729), precision touchpads (page 0x0D usage 5,
-   PrecisionTouchpadReader.cs 538-560) and pens (page 0x0D usages 1 and 2,
+   1726-1732), precision touchpads (page 0x0D usage 5,
+   PrecisionTouchpadReader.cs 562-605) and pens (page 0x0D usages 1 and 2,
    WindowsTabletReader.cs 268) this way, each through the collection's
    preparsed data and the HidP_ calls. A hidraw node gives the same bytes: a
    read returns one report, with its ID first when the device numbers its
@@ -7991,7 +8095,7 @@ EXPORT int winshim_input_read(struct box_input *out, int room)
    hid-input gives them event nodes.
 
    A game controller's collection (page 1 usages 4, 5 and 8, which
-   RawInputListener.cs 1708-1728 registers) is listed when it has a relative
+   RawInputListener.cs 1739-1759 registers) is listed when it has a relative
    value, such as a trackball's X or a spinner's Dial. The kernel gives such
    a value as a relative event (hid-input.c, the HID_MAIN_ITEM_RELATIVE cases
    of hidinput_configure_usage), which SDL's joystick driver counts as a ball
@@ -8069,8 +8173,8 @@ static uint32_t list_collections(RAWINPUTDEVICELIST *list, uint32_t at, uint32_t
    (Wine's rawinput.c 379-449): its name, its ids, version and usage, or its
    preparsed data. Returns the length it takes, and writes it when HAVE is
    that much. The preparsed data is HidD_GetPreparsedData's, one block that
-   the caller frees with the memory it gave (RawInputListener.cs 1807-1808,
-   PrecisionTouchpadReader.cs 822-823). */
+   the caller frees with the memory it gave (RawInputListener.cs 1838-1839,
+   PrecisionTouchpadReader.cs 826-827). */
 static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uint32_t have)
 {
     struct hidnode *h = NULL;
@@ -8151,6 +8255,8 @@ static WCHAR *collection_path(const struct hid_sysfs *s, int number, int several
     hash = fnv(hash, &s->vid, sizeof s->vid);
     hash = fnv(hash, &s->pid, sizeof s->pid);
     hash = fnv(hash, place, strlen(place));
+    if (s->uniq[0])
+        hash = fnv(hash, interface_part(s->phys), strlen(interface_part(s->phys)));
     hash = fnv(hash, s->name, strlen(s->name));
     hash = fnv(hash, &number, sizeof number);
     char column[16] = "", text[192], node[64];
@@ -8443,18 +8549,6 @@ static void hid_node_changed(const char *name, uint32_t mask)
             remove_hid_node(h);
         pthread_mutex_unlock(&ui);
     }
-}
-
-/* The hidraw nodes there when the reader starts. */
-static void add_hid_nodes(void)
-{
-    DIR *dir = opendir("/dev");
-    if (!dir)
-        return;
-    struct dirent *e;
-    while ((e = readdir(dir)))
-        add_hid_node(e->d_name);
-    closedir(dir);
 }
 
 /* Reader thread, which alone changes the list and a node's descriptor.
@@ -8895,10 +8989,10 @@ static void pad_ticks(void)
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
-   3024-3038) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
+   3033-3047) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
    KbmHidKeyMap.cs 488-497). The box has no window in front, so
    GetForegroundWindow returns NULL, as Windows does while no window has the
-   activation. PadForge then reads itself as behind (InputService.cs 3032) and
+   activation. PadForge then reads itself as behind (InputService.cs 3041) and
    asks for thread 0's layout. */
 EXPORT HANDLE GetForegroundWindow(void)
 {
@@ -9122,9 +9216,10 @@ EXPORT DWORD MapVirtualKeyW(DWORD code, DWORD type)
    - Ctrl with Alt: none, since the US layout has no AltGr.
    - Escape without Ctrl: Escape's character.
    - Ctrl without Alt on a letter: its control character, 1 to 26.
-   - Otherwise the column of the state's Shift and Ctrl, with Caps Lock adding
-     Shift on the letters (CAPLOK). Alt alone is past the layout's three
-     modifier bits and gives none, as does a column the key lacks.
+   - Otherwise the column of the state's Shift and Ctrl, with Caps Lock
+     turning Shift around on the letters (CAPLOK). Alt alone is past the
+     layout's three modifier bits and gives none, as does a column the key
+     lacks.
    A character comes back with a terminator after it where there is room, and
    the count 1. The On-Screen Keyboard reads each character key's four levels
    through it (OskWindows.cs 59-86). The flags change nothing, since the US
@@ -9226,7 +9321,7 @@ static WCHAR us_char_of(DWORD vk, const uint8_t *state)
     if (alt) bits |= 4;
     if (bits > 3) return US_WCH_NONE;
     mod = bits;
-    caps_mod = caps ? (bits | 1) : mod;
+    caps_mod = caps ? (bits ^ 1) : mod;
     for (i = 0; i < sizeof(us_key_chars) / sizeof(us_key_chars[0]); i++)
     {
         const struct us_key_chars *row = &us_key_chars[i];
@@ -12502,19 +12597,18 @@ static BOOL port_write(int fd, const void *buffer, DWORD length, DWORD *count, O
    declares these calls by their plain names (CreateFile in Ds3DirectService.cs
    and five other files, SetupDiGetClassDevs in seven,
    SetupDiGetDeviceInterfaceDetail in five, SetupDiGetDeviceInstanceId in four,
-   GetModuleHandle in three,
-   GetMonitorInfo in two, CreateWindowEx and RegisterClassEx in
-   OverlayNative.cs, SystemParametersInfo in OskWindows.cs, PostThreadMessage
-   and GetRawInputDeviceInfo in PrecisionTouchpadReader.cs, MapVirtualKeyEx in
-   DirectInputKeys.cs, MapVirtualKey in InputManager.Step4b.EvaluateMacros.cs),
-   so each plain name answers as its W form. GetMonitorInfo,
+   GetModuleHandle in three, GetMonitorInfo in two, SystemParametersInfo in
+   OskWindows.cs, PostThreadMessage and GetRawInputDeviceInfo in
+   PrecisionTouchpadReader.cs, MapVirtualKeyEx in DirectInputKeys.cs,
+   MapVirtualKey in InputManager.Step4b.EvaluateMacros.cs), so each plain name
+   answers as its W form. GetMonitorInfo,
    SystemParametersInfo, PostThreadMessage, GetRawInputDeviceInfo,
    MapVirtualKeyEx and MapVirtualKey are declared with the default character
    set and bind their A forms on Windows. None of those answers carries text but
    the characters of MapVirtualKeyEx and MapVirtualKey, which are ASCII on the
    US layout and so the same in both forms, and a Raw Input name, which that
    reader asks GetRawInputDeviceInfoW for (PrecisionTouchpadReader.cs
-   1710-1722). */
+   1714-1726). */
 EXPORT HANDLE CreateFile(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
                          DWORD flags, HANDLE template_file)
 {
@@ -12558,18 +12652,6 @@ EXPORT BOOL GetMonitorInfo(void *monitor, void *info)
     return GetMonitorInfoW(monitor, info);
 }
 
-EXPORT uint16_t RegisterClassEx(const WNDCLASSEXW *window_class)
-{
-    return RegisterClassExW(window_class);
-}
-
-EXPORT HANDLE CreateWindowEx(DWORD ex_style, const WCHAR *class_name, const WCHAR *window_name, DWORD style, int x,
-                             int y, int width, int height, HANDLE parent, HANDLE menu, HANDLE instance, void *param)
-{
-    return CreateWindowExW(ex_style, class_name, window_name, style, x, y, width, height, parent, menu, instance,
-                           param);
-}
-
 EXPORT BOOL SystemParametersInfo(DWORD action, DWORD param, void *value, DWORD ini)
 {
     return SystemParametersInfoW(action, param, value, ini);
@@ -12582,7 +12664,7 @@ EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, i
 
 /* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
    it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
-   8071-8076 and 8160-8165). */
+   8189-8194 and 8284-8289). */
 EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 {
     return MapVirtualKeyW(code, type);
@@ -12856,11 +12938,4 @@ EXPORT int32_t SHGetKnownFolderPath(const void *folder_id, DWORD flags, HANDLE t
     if (path != NULL)
         path[0] = NULL;
     return (int32_t)0x80004005u;
-}
-
-/* Sets errno, for a check that it reaches .NET as the last error. */
-EXPORT int winshim_set_errno(int value)
-{
-    errno = value;
-    return 0;
 }

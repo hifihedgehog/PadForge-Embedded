@@ -209,7 +209,6 @@
 
     window.BoxPageText = {
         firstStrong: firstStrong,
-        needsLeftToRight: needsLeftToRight,
         wouldFlip: wouldFlip,
         apply: apply,
         flipped: function (el) { return flipped.has(el); }

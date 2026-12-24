@@ -2,10 +2,10 @@
 // present, for a check of the box's presentation of an Extended controller
 // on the board's loopback USB controller (dummy_hcd, which the box's bridge
 // takes as the board's first controller, gadget-run 22). It makes the
-// controller as the Home page's Add a Controller does (home.js 440,
+// controller as the tiles of Add a Controller do (shell/shell.js,
 // CreateController), takes the wheel by its row's name, "PadForge Test Wheel"
 // by default or --set '{"name":N}', and with {"preset":P} picks the preset
-// whose Id is P as the header's Preset picker does (pad.js 542, a write of
+// whose Id is P as the header's Preset picker does (pad.js, a write of
 // ProfileId). It hands back the slot's type, the preset choices whose Id or
 // Name holds "wheel", the picked ProfileId and the ExtendedConfig's values,
 // numbers and catalog ids only, and leaves the controller in place, so

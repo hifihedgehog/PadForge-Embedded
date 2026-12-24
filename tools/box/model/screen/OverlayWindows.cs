@@ -273,7 +273,7 @@ namespace BoxModel
         /// <summary>Where the layout begins in the room it was centered in.</summary>
         internal double Lead => double.IsInfinity(MaxWidth) ? 0 : (MaxWidth - Layout.Width) / 2;
 
-        public new void Measure(Size _)
+        public void Measure(Size _)
         {
             var culture = CultureInfo.CurrentUICulture;
             Layout = BoxText.Lay(new BoxText.Request

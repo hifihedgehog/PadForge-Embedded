@@ -1,9 +1,14 @@
 // Checks PadForge's Wii, DualShock 3 and Move families in the Devices
 // page's Pair dialog (Views/PairDeviceDialog.xaml and .xaml.cs at
 // bb59658c8, pages/devices-pair.js), which the box runs as PadForge's own
-// dialog (root.PairDevice), with a stand-in pad on uhid
-// (~/fixture/helper/sony-standin.py on the board). args.run picks the
-// run:
+// dialog (root.PairDevice), with a stand-in pad on uhid for the runs ds3,
+// close, switch and move: a DualShock 3 or a Move on its USB cable. Start it
+// on the box beside the run, with DELAY long enough for the dialog to be
+// open on the pad's family before the pad comes:
+//   sudo python3 tools/linux-probe/sony-standin.py ds3|move SECONDS STATEFILE DELAY
+// For args.pad "held" add the word held. For "back" run it once with seed=N
+// and keep and pair it, then again with the same seed=N and other.
+// args.run picks the run:
 //   ds3     the DualShock 3 family: BlueZ's request to allow the stand-in
 //           on its cable is held for the dialog and not drawn, Pair answers
 //           it, and the verdict, the step above it, the flame and Done.
@@ -24,13 +29,14 @@
 //   words   the DualShock 3's and the Move's paragraphs and the Wii's
 //           second step, which say this device where PadForge says this PC.
 //   wiiremote  the Wii family with a stand-in remote on another board
-//           (~/fixture/helper/wii-standin.py there): the search finds
+//           (tools/linux-probe/wii-standin.py): the search finds
 //           it by name and lists it under Found, and its PIN pairing
 //           runs. The stand-in has no HID service, so the HID step fails,
 //           and the line then shows the branch PadForge takes on the next
 //           pass: looking, or paired when the link from the pairing still
 //           reads connected.
-// The stand-in comes args.standinMs after the run starts. The notes give
+// Where BlueZ asks nothing that would tell of the stand-in (move, and ds3
+// with "back"), the run waits args.standinWaitMs for it. The notes give
 // booleans, counts and PadForge's words, never an address or a name.
 (async function () {
     "use strict";

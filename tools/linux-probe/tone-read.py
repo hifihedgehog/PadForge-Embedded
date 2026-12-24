@@ -133,7 +133,7 @@ def loud(samples, times, rate=8000, floor=0.01, quiet=0.08):
 
 def report(rows):
     tones, units, open_now, counts, other = {}, {}, {}, {}, {}
-    mode, stream, packets = None, None, 0
+    mode, stream = None, None
     out = []
 
     def close_stream():

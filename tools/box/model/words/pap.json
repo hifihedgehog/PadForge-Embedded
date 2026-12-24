@@ -376,5 +376,14 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ta skirbi kada tekla riba un teklado virtual, ku e k\u00f2mpiuter ta mira komo e modelo ku bo skohe aki. Standard ta un teklado simpel. E tabel di asignashon ta skonde e teklanan ku e modelo no por manda.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge ta move e puntero ku un mouse virtual, ku e k\u00f2mpiuter ta mira komo e modelo ku bo skohe aki. Standard ta un mouse simpel. E tabel di asignashon ta skonde e bot\u00f2nnan i ruedanan ku e modelo no tin.",
   "About_Description": "PadForge ta hasi kualke input parse kualke kontrol. Gamepad, joystick, st\u00fcr, teklado, mouse, pantaya di toke, aparato MIDI i telef\u00f2n ta maneh\u00e1 kontrolnan virtual ku wega ta trata komo hardware real: kontrol di Xbox, PlayStation, Nintendo i Steam, kontrol SInput, output MIDI, un teklado i mouse, \u00f2f un aparato personalis\u00e1 manera un flight stick \u00f2f un st\u00fcr. HIDMaestro ta krea e gamepadnan virtual, SDL3 ta lesa kontrolnan, i Linux ta lesa teklado i mouse i ta karga MIDI paden i paf\u00f3.",
-  "About_Tagline": "Fork moderno di x360ce, rekonstru\u00ed ku SDL3 i .NET 10"
+  "About_Tagline": "Fork moderno di x360ce, rekonstru\u00ed ku SDL3 i .NET 10",
+  "Update_NoBuildForThisPc": "E vershon mas nobo ainda no tin un build pa e prosesad\u00f3 di e aparato aki.",
+  "RemoteLink_StatusWrongMachine": "E identidat di Remote Link ta sigur\u00e1 na otro aparato. Kambia pa un modo portabel riba e aparato original pa move e.",
+  "Dashboard_HeadTrackingFooter": "Ta traha ku OpenTrack i kualke tracker ku ta manda su output UDP.",
+  "Dashboard_HeadTrackingDesc": "Ta lesa un posishon di kabes for di e salida UDP di OpenTrack, i ta mustra e komo seis eje riba un aparato Head tracker: yaw, pitch, roll i e tres translashon. Asign\u00e1 e yaw di kabes na un eje di stick pa wak r\u00f2nt mi\u00e9ntras bo dos dede gordo ta keda riba e bot\u00f2nnan.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Risib\u00ed seguimentu di kabes via UDP.",
+  "Extras_PageLine_HeadTracking": "Wak r\u00f2nt ku un head tracker mi\u00e9ntras tur dos dede grandi ta keda riba e bot\u00f2nnan.",
+  "Extras_Tile_HeadTracking": "Wak r\u00f2nt ku un head tracker.",
+  "Dashboard_GameTelemetryDescription": "Ta pone e telemetria ku wega di kore ta manda riba e fila di telemetria di wega na e p\u00e1gina Aparatonan. Asign\u00e1 su velosidat, pedalnan i marchanan manera kualke entrada, aktiv\u00e1 makronan kun\u00e9, \u00f2f purba nan den un Ekspreshon personalis\u00e1. Mi\u00e9ntras e ta skucha, e LED-nan di kambio di RPM di un st\u00fcr ta lesa e wega for di aki tambe.",
+  "Mapping_AxisRelative_Tooltip": "Pa un trackball \u00f2f un spinner ku ta report\u00e1 kuantu e a dera. Send\u00e9, e eje ta tene un posishon manera Rekorido di mouse ta hasi i ta tuma e konfigurashon di rekorido."
 }

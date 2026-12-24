@@ -181,11 +181,13 @@ namespace System.Windows.Controls.Primitives
             OnItemsReset();
         }
 
-        /// <summary>A new list of items: the selected item stays when the
-        /// new items hold it, at its new index, and is dropped when they do
-        /// not (OnItemsChanged's Reset, 1191-1215, LocateSelectedItems with
-        /// deselectMissingItems). A value that waits for items selects by
-        /// it (1133-1136).</summary>
+        protected override void OnSourceItemsChanged() => OnItemsReset();
+
+        /// <summary>A new list of items, or a change in the one there is: the
+        /// selected item stays when the new items hold it, at its new index,
+        /// and is dropped when they do not (OnItemsChanged's Reset,
+        /// 1191-1215, LocateSelectedItems with deselectMissingItems). A value
+        /// that waits for items selects by it (1133-1136).</summary>
         void OnItemsReset()
         {
             var items = Listed();

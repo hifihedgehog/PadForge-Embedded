@@ -8,7 +8,7 @@
 // opens it.
 //
 // Each change the dialog makes goes through ChatCommandRegistry, whose
-// RegistryChanged runs InputService's handler (InputService.cs 1047,
+// RegistryChanged runs InputService's handler (InputService.cs 1045,
 // InputService.TwitchChat.cs 209-235): it rebuilds the Twitch Chat row's
 // objects and the pickers, and saves the settings.
 using System;
@@ -27,8 +27,8 @@ namespace PadForge.ViewModels
 
         /// <summary>The chat commands dialog the Extras page or the Devices
         /// page has open, which the page shows, or null while none is open.
-        /// PadForge's pages show it with ShowDialog (ExtrasPage.xaml.cs 195,
-        /// DevicesPage.xaml.cs 1095).</summary>
+        /// PadForge's pages show it with ShowDialog (ExtrasPage.xaml.cs 219,
+        /// DevicesPage.xaml.cs 1096).</summary>
         public Views.ChatCommandsDialog ChatCommandsDialog
         {
             get => _chatCommandsDialog;
@@ -46,7 +46,7 @@ namespace PadForge.Views
         void ShowChatCommandsDialog(ChatCommandsDialog dialog)
             => ChatCommandsDialog.ShowOn((ViewModels.DashboardViewModel)DataContext, dialog);
 
-        /// <summary>Manage Chat Commands (ExtrasPage.xaml 1280-1283), a page
+        /// <summary>Manage Chat Commands (ExtrasPage.xaml 1689-1692), a page
         /// call.</summary>
         internal void ManageChatCommands() => ManageChatCommands_Click(this, new RoutedEventArgs());
     }
@@ -71,7 +71,7 @@ namespace PadForge.Views
         public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>ShowDialog for a page's chat commands dialog
-        /// (ExtrasPage.xaml.cs 195, DevicesPage.xaml.cs 1095). The dialog
+        /// (ExtrasPage.xaml.cs 219, DevicesPage.xaml.cs 1096). The dialog
         /// loads as ShowDialog shows it, so its Loaded line runs
         /// (ChatCommandsDialog.xaml.cs 35), and then the page shows it from
         /// the Dashboard. When it closes, its Closed runs, as in WPF, where

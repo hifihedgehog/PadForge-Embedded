@@ -7,7 +7,7 @@
 //   row, found by Flydigi's IDs, shows it, tipped with PadForge's tooltip,
 //   while the row's ShowFlydigiScreen and the view model's ShowDeviceTools
 //   hold. PadForge sets ShowFlydigiScreen on the picked row only
-//   (InputService.cs 6468-6476).
+//   (InputService.cs 6468-6476 at bb59658c8).
 // - Its click sends FlydigiScreen_Click, the box holds the dialog as the
 //   settings' FlydigiScreenDialog, and the page shows it with PadForge's
 //   title and the line under it, Show listing the four sources with Chosen
@@ -677,7 +677,7 @@
         return count + " bytes, crc32 " + ("0000000" + ((crc ^ 0xFFFFFFFF) >>> 0).toString(16)).slice(-8);
     }
     async function toPort(vm, row) {
-        // Strings.resx 1645 to 1647 and 1649.
+        // Strings.resx 1701 to 1703 and 1705.
         var ERASING = "Clearing room for the picture\u2026 ", WRITING = "Sending the picture\u2026 ", FINISHING = "Finishing\u2026", SENT = "Sent. The controller shows the picture once it has restarted.";
         var d = await open(vm, row, false), o = dlg(), sel = lists(d), choose = d.querySelectorAll(".fs-column > .fs-button"), f = foot(d);
         async function send(file, shots, fit, what) {

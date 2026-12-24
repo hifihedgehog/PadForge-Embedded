@@ -272,7 +272,7 @@
         out.records.push({ line: 2238, check: "Size, Fade When Idle, New Sticks and Slide Between Buttons are set, and their resets and each card's Reset All put them back" });
 
         B.step("Devices");
-        await realClick(q(".ex-page-switch .ui-toggle, .ex-page-switch label", own), "the page's switch");
+        await realClick(q(".ex-page-switch label", own), "the page's switch");
         await holds("EnableTouchController", true, "the page's switch");
         // With a touch screen the page has PadForge's own status. None is
         // there, so the page is told of one as the box tells it.
@@ -288,7 +288,7 @@
             return (M.root().Live.Devices || []).filter(function (d) { return d && str(d.DeviceName) === "Touch Controller"; })[0];
         }, 10000, "the Touch Controller among the devices");
         out.records.push({ line: 2124, check: "the page's switch turns the Touch Controller on, its status is PadForge's own where a touch screen is there, and Devices then has its row, " + (row2.IsOnline ? "connected" : "offline") });
-        await realClick(q(".ex-page-switch .ui-toggle, .ex-page-switch label", own), "the page's switch");
+        await realClick(q(".ex-page-switch label", own), "the page's switch");
         await holds("EnableTouchController", false, "the page's switch off");
         out.ok = true;
     } catch (err) {

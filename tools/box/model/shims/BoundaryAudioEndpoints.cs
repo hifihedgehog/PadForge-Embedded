@@ -57,8 +57,9 @@
 //   (AlsaMixer below). PadForge reads it to light a DualSense's mute LED after
 //   a device's mute (AudioMuteService.cs 249-261 and 380-387) and never sets
 //   it. Windows mutes an endpoint whose hardware has no switch in its own
-//   mixer. ALSA has none there, so such an endpoint's mute throws, and
-//   PadForge's catches leave it unknown and the LED off.
+//   mixer. ALSA has none there, so nothing mutes such an endpoint and it reads
+//   as not muted, which PadForge keeps and asks for again four times a second.
+//   An answer it cannot read it would ask for with every effects pass.
 // - An endpoint's property store holds one property, its container
 //   (PKEY_Device_ContainerId), which PadForge matches with a pad's HID node's
 //   to find the pad's own speaker (AudioPassthroughService.cs 3865-3914 and
@@ -267,13 +268,13 @@ namespace NAudio.CoreAudioApi
             "Rear Mic", "Line", "Aux", "Dock Mic", "Video", "TV Tuner", "FM",
         };
 
-        /// <summary>Whether the endpoint's card mutes it. It throws for an
-        /// endpoint on no card, a card that is gone and a card with no such
-        /// switch, where PadForge's catches read no answer.</summary>
+        /// <summary>Whether the endpoint's card mutes it, false for a card with
+        /// no such switch. It throws for an endpoint on no card and a card that
+        /// is gone, where PadForge's catches read no answer.</summary>
         internal static bool Muted(MMDevice device)
         {
             if (device.CardId == null) throw new NotSupportedException(device.FriendlyName + " is on no card.");
-            bool capture = device.DataFlow == DataFlow.Capture, any = false;
+            bool capture = device.DataFlow == DataFlow.Capture;
             Check(snd_mixer_open(out IntPtr mixer, 0), device);
             try
             {
@@ -281,17 +282,13 @@ namespace NAudio.CoreAudioApi
                 Check(snd_mixer_selem_register(mixer, IntPtr.Zero, IntPtr.Zero), device);
                 Check(snd_mixer_load(mixer), device);
                 foreach (IntPtr elem in Port(mixer, capture))
-                {
-                    if (!HasSwitch(elem, capture)) continue;
-                    if (Off(elem, capture)) return true;
-                    any = true;
-                }
+                    if (HasSwitch(elem, capture) && Off(elem, capture)) return true;
+                return false;
             }
             finally
             {
                 snd_mixer_close(mixer);
             }
-            return any ? false : throw new NotSupportedException(device.FriendlyName + " has no mute switch.");
         }
 
         /// <summary>The elements of the port PulseAudio would take first. A
@@ -718,15 +715,17 @@ namespace NAudio.CoreAudioApi
 
         /// <summary>The channels of an endpoint's mix format: those of its open
         /// stream, or the fewest the device takes, two at least. Two for a
-        /// device that is busy or on no card.</summary>
+        /// device that is busy or on no card. A microphone is busy for as long
+        /// as the box records from it, so only an output is waited for.</summary>
         internal static int ChannelsOf(MMDevice d)
         {
             const int Stereo = 2;
             if (d.Card < 0) return Stereo;
             bool capture = d.DataFlow == DataFlow.Capture;
             if (!capture && AlsaOutput.OpenChannels(d.ID) is int open) return open;
-            if (Alsa.snd_pcm_open(out IntPtr pcm, "hw:" + d.Card + "," + d.Device,
-                capture ? Alsa.StreamCapture : Alsa.StreamPlayback, Alsa.NonBlock) < 0) return Stereo;
+            string name = "hw:" + d.Card + "," + d.Device;
+            if ((capture ? Alsa.snd_pcm_open(out IntPtr pcm, name, Alsa.StreamCapture, Alsa.NonBlock)
+                : Alsa.OpenBusy(out pcm, name, Alsa.StreamPlayback)) < 0) return Stereo;
             IntPtr parameters = IntPtr.Zero;
             try
             {

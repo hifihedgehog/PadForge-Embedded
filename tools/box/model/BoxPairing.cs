@@ -641,7 +641,7 @@ internal sealed class BoxDs3Pairing
     /// are.</summary>
     internal static Func<byte[], bool> AllowCable;
 
-    internal BoxDs3Pairing(Action<string> log = null, Action<string> step = null)
+    internal BoxDs3Pairing(Action<string> step = null)
     {
         _step = line =>
         {

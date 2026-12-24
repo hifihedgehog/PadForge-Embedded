@@ -177,7 +177,7 @@ public sealed partial class PageRoot
         });
         // Battery Alerts' Test Notification (SettingsPage.xaml 1050-1063):
         // TestBatteryNotify_Click (SettingsPage.xaml.cs 274-275) runs
-        // InputService.TestBatteryNotification (InputService.cs 6238-6269),
+        // InputService.TestBatteryNotification (InputService.cs 6256-6287),
         // which puts the low-battery notice for the first online device, at
         // the threshold, on the status line and buzzes that device while Also
         // Vibrate the Controller is on. Its tray balloon shows nothing on the
@@ -429,7 +429,7 @@ public sealed partial class PageRoot
             string kept = null;
             bool made = false;
             if (token != null && Transfers.TakeUpload(token, out upload))
-                kept = Keep(upload, PadForge.Common.Themes.ThemeFile.Extension, out made);
+                kept = Keep(upload, PadForge.Common.Themes.ThemeFile.Extension, ProgramFolder, out made);
             if (kept == null)
             {
                 _settingsPage.AddTheme();

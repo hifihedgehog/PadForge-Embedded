@@ -7,15 +7,25 @@ PadForge's own update helper stands (UpdateService.cs, StartHelper): the
 program hands it a verified download, the helper reports ready, and the
 program's commit starts the install. It runs no program the box names
 itself: it installs only a payload whose digest the update address
-publishes, which it reads from the address on its own.
+publishes, which it reads from the address on its own. It does so right after
+the download, while the box is on its network, since an update that installs
+at the next start does so before the box has a network (vouch).
 
 Requests are one line of JSON each, and so are the answers:
+  {"op": "vouch", "asset": NAME, "sha256": HEX, "pre": BOOL, "major": N,
+   "commit": TEXT, "build": N, "version": TEXT}
+      asks the address whether it publishes that digest for the asset, in a
+      release that is the build the request names, and keeps the answer in
+      vouched.json. Answers {"ok": true}, or {"mismatch": true},
+      {"wrong_build": true} or {"error": TEXT} as prepare does. A new
+      vouch takes the place of the one before it.
   {"op": "prepare", "file": NAME, "sha256": HEX, "asset": NAME, "pre": BOOL,
    "major": N, "commit": TEXT, "build": N, "display": TEXT, "version": TEXT}
       copies NAME out of the box's download folder, hashes the copy, checks
       the hash against the request's and against the digest the address
       publishes for the asset, unpacks it and checks the payload's folder,
-      processor and installer. Answers {"ok": true, "id": ID}, or
+      processor and installer. It asks the address only when vouched.json
+      does not say the same already. Answers {"ok": true, "id": ID}, or
       {"mismatch": true} when a hash differs, {"wrong_build": true} when the
       release or the payload is another build than the request names, or
       {"error": TEXT}. A new prepare drops the one before it.
@@ -58,6 +68,8 @@ ADDRESS_FILE = "/etc/padforge-embedded/update.json"
 DOWNLOADS = "/var/lib/padforge-embedded/updates"
 PAGE_USER = "_padforge"
 BOX_UNIT = "padforge-embedded.service"
+# install.sh puts this one in unless it was told to leave the bootloader alone.
+BOOTLOADER_UNIT = "/etc/systemd/system/padforge-embedded-bootloader.service"
 INSTALL_UNIT = "padforge-embedded-install-"
 SELF = "/usr/lib/padforge-embedded/update-helper"
 # The mark install.sh leaves while its new files take the old ones' places.
@@ -67,6 +79,8 @@ HALF_MADE = ("/var/lib/padforge-embedded/.program-new", "/usr/lib/padforge-embed
              "/usr/share/padforge-embedded/web.new", "/usr/share/padforge-embedded/assets.new",
              "/usr/share/doc/padforge-embedded.new")
 INSTALL_LOCK = "/run/padforge-embedded-install.lock"
+# The file in the state folder with the last download the address listed.
+VOUCHED_NAME = "vouched.json"
 MAX_TRIES = 3
 MAX_REQUEST = 8192
 MAX_PAYLOAD = 1 << 30
@@ -196,6 +210,23 @@ def same_build(rel, pre, build, commit, version):
     return not version or tag == version or tag.startswith(version + ".")
 
 
+def refusal(feed, asked):
+    """What the update address has against the download that `asked` names
+    (Helper._asked), as an answer, or None when it lists it."""
+    try:
+        rel = fetch_release(feed, asked["pre"], asked["major"])
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        return {"error": "the update address did not answer: %s" % type(e).__name__}
+    digest = published_digest(rel, asked["asset"])
+    if digest is None:
+        return {"error": "the update address does not list this download"}
+    if digest != asked["sha256"]:
+        return {"mismatch": True}
+    if not same_build(rel, asked["pre"], asked["build"], asked["commit"], asked["version"]):
+        return {"wrong_build": True}
+    return None
+
+
 def dpkg_arch():
     return subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True,
                           timeout=30, check=True).stdout.strip()
@@ -211,6 +242,7 @@ class Helper:
         self.starter = starter or self._start_install
         self.installing = installing
         self.active = active or self._active
+        self.vouched = os.path.join(state_dir, VOUCHED_NAME)
         self.prepared = {}
 
     # Requests
@@ -219,6 +251,8 @@ class Helper:
         if not isinstance(req, dict):
             return {"error": "bad request"}
         op = req.get("op")
+        if op == "vouch":
+            return self.vouch(req)
         if op == "prepare":
             return self.prepare(req)
         if op == "install":
@@ -228,22 +262,56 @@ class Helper:
             return {"ok": True}
         return {"error": "unknown request"}
 
+    def _asked(self, req):
+        """What a request says of its download that only the address can
+        vouch for, or None when a part of it is not what it has to be."""
+        asked = {"asset": req.get("asset"), "sha256": req.get("sha256"), "pre": req.get("pre") is True,
+                 "major": req.get("major"), "build": req.get("build"), "commit": req.get("commit") or "",
+                 "version": req.get("version") or ""}
+        if not (all(isinstance(asked[k], str) for k in ("asset", "sha256", "commit", "version"))
+                and isinstance(asked["major"], int) and isinstance(asked["build"], int)):
+            return None
+        if not PAYLOAD.match(asked["asset"]) or not SHA256.match(asked["sha256"]):
+            return None
+        if asked["commit"] and not re.match(r"^[0-9a-f]{7,40}$", asked["commit"]):
+            return None
+        return asked
+
+    def vouch(self, req):
+        asked = self._asked(req)
+        if asked is None:
+            return {"error": "bad request"}
+        feed = read_feed(self.address_file)
+        if not feed:
+            return {"error": "this box has no update address"}
+        no = refusal(feed, asked)
+        if no:
+            return no
+        try:
+            write_atomic(self.vouched, json.dumps({"feed": feed, **asked}), 0o600)
+        except OSError as e:
+            return {"error": "the update could not be prepared: %s" % reason(e)}
+        log("the update address lists %s" % asked["asset"])
+        return {"ok": True}
+
+    def _vouched(self, feed, asked):
+        """Whether this address has listed this very download before."""
+        try:
+            with open(self.vouched, encoding="utf-8") as f:
+                return json.load(f) == {"feed": feed, **asked}
+        except (OSError, ValueError):
+            return False
+
     def prepare(self, req):
         for k in list(self.prepared):
             self.discard(k)
-        name, asset, want = req.get("file"), req.get("asset"), req.get("sha256")
-        pre, major = req.get("pre") is True, req.get("major")
-        build, commit = req.get("build"), req.get("commit") or ""
-        display, version = req.get("display") or "", req.get("version") or ""
-        if not (isinstance(name, str) and isinstance(asset, str) and isinstance(want, str)
-                and isinstance(major, int) and isinstance(build, int)
-                and isinstance(commit, str) and isinstance(display, str) and isinstance(version, str)):
+        name, display, asked = req.get("file"), req.get("display") or "", self._asked(req)
+        if asked is None or not isinstance(name, str) or not isinstance(display, str):
             return {"error": "bad request"}
         staged = STAGED.match(name)
-        payload = PAYLOAD.match(asset)
-        if not staged or staged.group(1) != asset or not payload or not SHA256.match(want):
-            return {"error": "bad request"}
-        if commit and not re.match(r"^[0-9a-f]{7,40}$", commit):
+        payload = PAYLOAD.match(asked["asset"])
+        commit = asked["commit"]
+        if not staged or staged.group(1) != asked["asset"]:
             return {"error": "bad request"}
         feed = read_feed(self.address_file)
         if not feed:
@@ -254,19 +322,12 @@ class Helper:
         ok = False
         try:
             got = self._copy(name, os.path.join(work, "payload.tar.gz"))
-            if got != want:
+            if got != asked["sha256"]:
                 return {"mismatch": True}
-            try:
-                rel = fetch_release(feed, pre, major)
-            except (OSError, ValueError, http.client.HTTPException) as e:
-                return {"error": "the update address did not answer: %s" % type(e).__name__}
-            digest = published_digest(rel, asset)
-            if digest is None:
-                return {"error": "the update address does not list this download"}
-            if digest != got:
-                return {"mismatch": True}
-            if not same_build(rel, pre, build, commit, version):
-                return {"wrong_build": True}
+            if not self._vouched(feed, asked):
+                no = refusal(feed, asked)
+                if no:
+                    return no
             folder = "padforge-embedded-%s-%s" % (payload.group(1), payload.group(2))
             failure = self._unpack(os.path.join(work, "payload.tar.gz"), os.path.join(work, "payload"), folder)
             if failure:
@@ -274,8 +335,8 @@ class Helper:
             if commit and not (payload.group(1).startswith(commit) or commit.startswith(payload.group(1))):
                 return {"wrong_build": True}
             os.unlink(os.path.join(work, "payload.tar.gz"))
-            record = {"id": uid, "folder": folder, "pre": pre, "build": build, "commit": commit,
-                      "display": display, "version": version}
+            record = {"id": uid, "folder": folder, "pre": asked["pre"], "build": asked["build"], "commit": commit,
+                      "display": display, "version": asked["version"]}
             write_atomic(os.path.join(work, "prepared.json"), json.dumps(record), 0o600)
             self.prepared[uid] = record
             ok = True
@@ -437,7 +498,8 @@ def run_install(uid, state_dir=STATE_DIR, installing=INSTALLING):
     started again when install.sh failed, since install.sh may have stopped
     it (step 5). One that failed while the new files took the old ones' places
     keeps its payload and has no result, so the helper's next start tries
-    again (clean)."""
+    again (clean). A box that was installed with --keep-bootloader has no
+    bootloader unit, and an update leaves its bootloader alone too."""
     if not ID.match(uid or ""):
         return 2
     work = os.path.join(state_dir, uid)
@@ -451,7 +513,8 @@ def run_install(uid, state_dir=STATE_DIR, installing=INSTALLING):
     log_path = os.path.join(state_dir, "last-install.log")
     fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     with os.fdopen(fd, "w") as out:
-        rc = subprocess.run(["sh", os.path.join(root, "install.sh")], stdout=out, stderr=subprocess.STDOUT,
+        keep = [] if os.path.exists(BOOTLOADER_UNIT) else ["--keep-bootloader"]
+        rc = subprocess.run(["sh", os.path.join(root, "install.sh"), *keep], stdout=out, stderr=subprocess.STDOUT,
                             cwd=root, stdin=subprocess.DEVNULL).returncode
     os.sync()
     again = False
@@ -470,6 +533,11 @@ def run_install(uid, state_dir=STATE_DIR, installing=INSTALLING):
         subprocess.run(["systemctl", "restart", BOX_UNIT])
     else:
         log("installed %s" % uid)
+        # What the address said of a download is spent once it is installed.
+        try:
+            os.unlink(os.path.join(state_dir, VOUCHED_NAME))
+        except OSError:
+            pass
     if not again:
         shutil.rmtree(work, ignore_errors=True)
     return 0 if rc == 0 else 1

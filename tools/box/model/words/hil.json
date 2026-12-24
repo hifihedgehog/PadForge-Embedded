@@ -376,5 +376,14 @@
   "Pad_Kbm_Device_Keyboard_Tooltip": "Ang PadForge nagatype sang kada key sa virtual keyboard, nga ginakilala sang computer nga amo ang model nga pilion mo diri. Ang Default isa ka simple nga keyboard. Ginatago sang mapping table ang mga key nga indi masend sang model.",
   "Pad_Kbm_Device_Mouse_Tooltip": "Ang PadForge nagahulag sang pointer paagi sa virtual mouse, nga ginakilala sang computer nga amo ang model nga pilion mo diri. Ang Default isa ka simple nga mouse. Ginatago sang mapping table ang mga button kag wheel nga wala sa model.",
   "About_Description": "Ginapahimo sang PadForge nga ang bisan ano nga input mangin pareho sang bisan ano nga controller. Ang mga gamepad, joystick, manibela, keyboard, mouse, touch screen, MIDI device kag telepono nagapadalagan sang mga virtual controller nga ginatratar sang mga game subong tuod nga hardware: Xbox, PlayStation, Nintendo kag Steam pad, SInput pad, MIDI output, keyboard kag mouse, ukon custom nga device pareho sang flight stick ukon manibela. Ginahimo sang HIDMaestro ang mga virtual gamepad, ginabasa sang SDL3 ang mga controller, kag ginabasa sang Linux ang mga keyboard kag mouse kag ginadala ang MIDI pasulod kag paguwa.",
-  "About_Tagline": "Bag-o nga fork sang x360ce, ginhimo liwat gamit ang SDL3 kag .NET 10"
+  "About_Tagline": "Bag-o nga fork sang x360ce, ginhimo liwat gamit ang SDL3 kag .NET 10",
+  "Update_NoBuildForThisPc": "Wala pa sing build ang pinakabag-o nga bersyon para sa processor sang sini nga device.",
+  "RemoteLink_StatusWrongMachine": "Ang identidad sang Remote Link naka-secure sa iban nga device. Magbalhin sa portable nga mode sa orihinal nga device para mabalhin ini.",
+  "Dashboard_HeadTrackingFooter": "Nagagana sa OpenTrack kag sa bisan ano nga tracker nga nagapadala sang iya UDP output.",
+  "Dashboard_HeadTrackingDesc": "Nagabasa sang pose sang ulo halin sa UDP output sang OpenTrack, kag ginapakita ini subong anom ka axis sa isa ka Tracker sang ulo nga device: yaw, pitch, roll, kag ang tatlo ka translation. I-map ang yaw sang ulo sa axis sang stick para makalantaw-lantaw samtang ang duha ka thumb nagapabilin sa mga button.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Magbaton sang head tracking paagi sa UDP.",
+  "Extras_PageLine_HeadTracking": "Magtan-aw sa palibot gamit ang head tracker samtang ang duha mo ka kumalagko nagapabilin sa mga button.",
+  "Extras_Tile_HeadTracking": "Magtan-aw sa palibot gamit ang head tracker.",
+  "Dashboard_GameTelemetryDescription": "Ginabutang sini ang telemetry nga ginapadala sang mga racing game sa row nga Telemetry sang dula sa pahina sang Devices. I-map ang tulin, mga pedal kag mga gear sini pareho sang bisan ano nga input, magpasugod sang mga macro paagi sini, ukon testingan ini sa Kaugalingon nga expression. Samtang nagapamati ini, ang mga RPM shift LED sang manibela nagabasa man sang dula halin diri.",
+  "Mapping_AxisRelative_Tooltip": "Para sa trackball ukon spinner nga nagareport kon daw ano kalayo ang liko sini. Kon naka-on, ang axis nagauyat sang posisyon pareho sang Lakat sang mouse kag nagagamit sang mga setting sang lakat."
 }

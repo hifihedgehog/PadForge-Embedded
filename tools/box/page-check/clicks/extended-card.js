@@ -2,7 +2,7 @@
 // PadPage.xaml 4423-4521) through its own controls, on the one Extended
 // slot that extended-present.js made, and checks what the card shows and
 // what the slot's config holds after each step against what PadForge's
-// lines do (PadPage.xaml.cs 4674-4777, 5593-5651 and 5771-5807,
+// lines do (PadPage.xaml.cs 4873-4976, 5792-5850 and 5970-6006,
 // PadPage.SettingResets.cs 10-44). The headless page raises no focus
 // events, so the script raises a box's blur by hand. The preset is
 // padforge-custom, whose ids are 0xBEEF and 0xF000 and whose product string
@@ -179,7 +179,7 @@
         // 14. Another preset (the header's Preset writes ProfileId): the card's
         // boxes fill again (4553-4566). With no override set the ids are the
         // preset's, the counts are what the preset seeds (PadViewModel.cs
-        // 446 and 528-586), and the product string stays the saved one,
+        // 446 and 528-586 at bb59658c8), and the product string stays the saved one,
         // which the seeder leaves alone (4696-4702).
         if (typeof args.preset === "string") {
             M.set(pad(), "ProfileId", args.preset);

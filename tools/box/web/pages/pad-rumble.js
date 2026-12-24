@@ -22,9 +22,7 @@
     var h = S.h;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
-    // key). Where a string names the app, PadForge stands in for PadForge
-    // and nothing else changes: Pad_Centering_WheelTorque_Tooltip, Pad_Falcon_Description,
-    // Pad_ForceFeedback_Subtitle, Pad_Wheel_SetRotationRangeTooltip.
+    // key).
     var RW = BoxWords({
         Common_Apply: "Apply", // 4290
         Common_Cancel: "Cancel", // 63
@@ -175,7 +173,6 @@
         Pad_More_ImpulseTriggers: "Per-trigger gain, motor swap, adaptive trigger vibrations, Constant Trigger Force", // 1906
         Pad_MotorActivity: "Motor Activity", // 3698
         Pad_OverallGain: "Overall Gain", // 3691
-        Pad_ResetAll: "Reset All", // 2400
         Pad_ResetAudioCutoff: "Reset Bass Cutoff", // 3737
         Pad_ResetAudioLeftMotor: "Reset Left Motor", // 3738
         Pad_ResetAudioLeftTrigger: "Reset Left Trigger", // 1968
@@ -314,25 +311,21 @@
         Settings_GyroAimEngageMode_Toggle: "Toggle", // 3265
         Pad_ImpulseTriggers_Subtitle_Flydigi: "Plays per-trigger motor commands (Xbox Impulse Triggers) from the virtual controller as a vibration in this controller\u2019s triggers. Game-driven trigger rumble passes through automatically. The controls below scale the magnitude per trigger.", // 1908
         Pad_AdaptiveTriggers_Subtitle_Flydigi: "Configure trigger feedback effects on this controller\u2019s force triggers. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1973
-        Pad_AdaptiveTriggers_Subtitle_FlydigiVibration: "Configure trigger feedback effects on this controller. Its triggers vibrate and do not resist, so each effect plays as a vibration that follows what the effect does: a burst where a trigger breaks, a build-up and a release for a bow. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1974
-        Pad_RumbleAudio_Status_Inactive: "Audio output is not running.", // 5307
-        Pad_RumbleAudio_Status_Missing: "The selected output device is unavailable. Audio stays off until it returns.", // 5309
-        Pad_RumbleAudio_Status_Active_Format: "Playing to {0}." // 5308
+        Pad_AdaptiveTriggers_Subtitle_FlydigiVibration: "Configure trigger feedback effects on this controller. Its triggers vibrate and do not resist, so each effect plays as a vibration that follows what the effect does: a burst where a trigger breaks, a build-up and a release for a bow. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing." // 1974
     });
     // The section kit (pages/pad-kit.js), each part under its own name.
     // pad-kit.css draws them under the section's root, which has the class
     // pad-kit.
     var K = global.BoxPadKit;
-    var svg = K.svg, el = K.el, clamp = K.clamp, roundEven = K.roundEven, round = K.round, format = K.format,
-        animationsOn = K.animationsOn, look = K.look, Source = K.Source,
-        numText = K.numText, fixedF = K.fixedF, parseTyped = K.parseTyped, sent = K.sent, sentAll = K.sentAll,
-        isOn = K.isOn, show = K.show, deviceFacts = K.deviceFacts, list = K.list, numberOr = K.numberOr,
-        rowLabel = K.rowLabel, unit = K.unit, description = K.description, stack = K.stack, chipSteel = K.chipSteel,
+    var svg = K.svg, el = K.el, clamp = K.clamp, roundEven = K.roundEven, format = K.format, Source = K.Source,
+        fixedF = K.fixedF, parseTyped = K.parseTyped, sent = K.sent, sentAll = K.sentAll,
+        show = K.show, deviceFacts = K.deviceFacts, list = K.list, numberOr = K.numberOr,
+        rowLabel = K.rowLabel, unit = K.unit, stack = K.stack, chipSteel = K.chipSteel,
         commandButton = K.commandButton, resetButton = K.resetButton, settingReset = K.settingReset,
         resetAllButton = K.resetAllButton, valueEdit = K.valueEdit, uiSlider = K.uiSlider,
         switchCheck = K.switchCheck, comboBox = K.comboBox, cardBorder = K.cardBorder, bareGroup = K.bareGroup,
         settingRow = K.settingRow, tileGrid = K.tileGrid, partBody = K.partBody, moreRow = K.moreRow,
-        foldTray = K.foldTray, foldCard = K.foldCard, separator = K.separator;
+        foldTray = K.foldTray, foldCard = K.foldCard;
 
     // This section's own parts
 
@@ -517,7 +510,6 @@
         room.style.minWidth = (o.gap || 0) + "px";
         var reset = resetAllButton(src, pad, o.command, o.resetTip);
         head.appendChild(reset);
-        head.titleText = title;
         return head;
     }
 
@@ -843,8 +835,8 @@
     }
 
     // The sizes at which the Fluent stand-ins of a feature line's glyphs
-    // draw the glyph's ink (FoldCard's data-size, controls/controls.js
-    // 785-802). The line draws E767 and E72A in Segoe Fluent Icons at 18
+    // draw the glyph's ink (FoldCard's data-size, controls/controls.js,
+    // drawIcon). The line draws E767 and E72A in Segoe Fluent Icons at 18
     // (ControllerIcons.xaml 884-889), whose ink there is 18 by 15.17 and 18
     // by 16.88 (SegoeIcons.ttf). Speaker224's ink is 0.832 by 0.750 of its
     // box, and the page draws it at 20.22 wherever it stands for E767, which
@@ -945,8 +937,9 @@
     // box finds in the list (PadViewModel.cs 4617-4647) and sends as a
     // mention of that entry. A pick writes the entry. Over it while no
     // input is picked, the saved input in words (PickerWords, 434-451).
-    // The picker does not offer the inputs the page leaves out
-    // (padforge.pad.leftOutInput in pages/pad.js).
+    // The picker does not offer the inputs the page leaves out, nor those the
+    // slot's device filter hides (padforge.pad.leftOutInput and pickerFilter
+    // in pages/pad.js).
     function routePicker(src, pad, side) {
         var selected = side + "TriggerRouteActivatorSelectedInput";
         var select = h("select", "route-picker");
@@ -965,8 +958,10 @@
             select.textContent = "";
             var groups = Object.create(null);
             var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
+            var filter = global.padforge.pad.pickerFilter, now = filter.of(pad);
             list(pad.SlotAvailableInputs).forEach(function (c) {
                 if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
+                if (!filter.matches(c, now)) return;
                 var name = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
                 var g = groups[name];
                 if (!g) {
@@ -987,17 +982,17 @@
             src.settle(pad, selected, choose);
         });
         src.watch(pad, "SlotAvailableInputs", fill);
+        src.offs.push(global.padforge.pad.pickerFilter.follow(pad, fill));
         src.watch(pad, selected, choose);
         return select;
     }
 
-    // InputWordsConverter (Converter/InputWordsConverter.cs 16-23): the
-    // saved input in words, or Unassigned with none saved. The words come
-    // from MappingDisplayResolver.ResolveDescriptorText, which the page
-    // does not carry, so a saved input shows as its descriptor, the
-    // converter's own fallback.
-    function inputWords(descriptor) {
-        return typeof descriptor === "string" && descriptor !== "" ? descriptor : RW.Common_Unassigned;
+    // What the picker's box reads while its list has no item for the saved
+    // input (InputWordsConverter, Converter/InputWordsConverter.cs 16-23): the
+    // input in words, which the box makes with PadForge's own resolver
+    // (model/InputWords.cs), or Unassigned with none saved.
+    function inputWords(words) {
+        return typeof words === "string" && words !== "" ? words : RW.Common_Unassigned;
     }
 
     // Record (7256-7260, 7347-7351): EmberIconButtonHot with the box's glyph
@@ -1079,12 +1074,12 @@
         function drawWords() {
             var c = pad[p + "ActivatorSelectedInput"], picked = !!c && typeof c === "object";
             show(words, !picked);
-            words.textContent = picked ? "" : inputWords(pad[p + "Activator"]);
+            words.textContent = picked ? "" : inputWords(pad[p + "ActivatorWords"]);
             show(device, picked);
             device.textContent = picked && c.DeviceLabel != null ? String(c.DeviceLabel) : "";
         }
         drawWords();
-        src.watch(pad, [p + "ActivatorSelectedInput", p + "Activator"], drawWords);
+        src.watch(pad, [p + "ActivatorSelectedInput", p + "ActivatorWords"], drawWords);
 
         col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_ActivatorMode, prop: p + "ActivatorMode",
             minWidth: 260, group: "TriggerRoutingCombos", items: tagItems([["Settings_GyroAimEngageMode_Hold", "Hold"],
@@ -1699,14 +1694,17 @@
 
         // Range (PadPage.xaml 7891-7904). Its thumbs write each end as it
         // moves, here once a frame, and the box's ends show again a moment
-        // after a drag or a key ends (Source.settle). A dragged end lands
-        // on the whole percent its byte shows as, as the binding shows it
-        // again (reflect).
-        var pending = {};
+        // after a drag or a key ends (Source.settle), and not while a write
+        // is still on its way. A dragged end lands on the whole percent its
+        // byte shows as, as the binding shows it again (reflect).
+        var pending = {}, out = [];
         function flush() {
             var sentNow = pending;
             pending = {};
-            Object.keys(sentNow).forEach(function (p) { src.set(cfg, p, sentNow[p]); });
+            Object.keys(sentNow).forEach(function (p) {
+                out.push(p + " " + sentNow[p]);
+                src.set(cfg, p, sentNow[p]);
+            });
         }
         function queue(p, v) {
             pending[p] = v;
@@ -1716,13 +1714,18 @@
             min: 0, max: 100, label: RW.Pad_AT_Range, toWord: RW.Common_To,
             onLower: function (v) { queue(start, toByte(v)); },
             onUpper: function (v) { queue(end, toByte(v)); },
-            done: function () { src.settle(cfg, start, drawRange); },
+            done: function () { src.settle(cfg, start, drawRange, out); },
             reflect: function (v) { return toPercent(toByte(v)); }
         });
-        function drawRange() { range.set(toPercent(numberOr(cfg[start], 0)), toPercent(numberOr(cfg[end], 0))); }
+        function drawRange() {
+            if (out.length || Object.keys(pending).length) return;
+            range.set(toPercent(numberOr(cfg[start], 0)), toPercent(numberOr(cfg[end], 0)));
+        }
         drawRange();
         src.offs.push(range.stop);
-        src.watch(cfg, [start, end], function () { src.frame(drawRange); });
+        src.watch(cfg, [start, end], function (v, p) {
+            if (!K.older(out, p + " " + v)) src.frame(drawRange);
+        });
         range.el.classList.add("at-range");
         var to = h("span", "at-range-to", RW.Common_To);
         panel.appendChild(settingRow({ minHeight: 44 }).add(subLabel(RW.Pad_AT_Range), range.el,

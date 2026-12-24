@@ -1,7 +1,7 @@
 // Checks a layer tab's menu (Views/PadPage.xaml 3066-3094) and the rename
 // popup (3694-3723) on a box. The run makes slot 1 as Add a Controller's
 // Xbox tile does when the box lists no slot (MainWindow.xaml.cs
-// 6264-6281), and adds two layers through the box's calls for PadForge's
+// 6264-6281 at bb59658c8), and adds two layers through the box's calls for PadForge's
 // Shift Layer window (AddShiftLayer_Click, PadPage.xaml.cs 3239-3291), as
 // clicks/shift-layers.js does. The window's own controls are
 // clicks/shift-window.js's. While the first layer is shown it turns on
@@ -142,7 +142,7 @@
     // input the picker lists, then Save, which adds the layer and shows
     // it. The new layer is known by its tab, not by the
     // count, since a slot's tab list starts empty and the first rebuild
-    // puts Base in it too (PadViewModel.cs 2825 and 2883-2907).
+    // puts Base in it too (PadViewModel.cs 2837 and 2895-2919).
     async function addLayer(name) {
         var maskWas = now().ActiveLayerMask;
         M.invoke(now(), "AddShiftLayer_Click");
@@ -319,7 +319,7 @@
     // A left press on a tab: the page lets the press through, and the
     // browser gives the tab the focus, which the run does here in the
     // browser's place. The click shows the tab's layer
-    // (ShiftLayerTab_Click, PadPage.xaml.cs 3303-3310).
+    // (ShiftLayerTab_Click, PadPage.xaml.cs 3321-3328).
     function leftPress(node, what) {
         B.reachable(node, what);
         var r = node.getBoundingClientRect(), x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
@@ -601,7 +601,7 @@
         }
         // A tab a left press gave the keyboard keeps it once the box has
         // answered: the switch of layer sets each tab's IsActive and draws
-        // no tab anew (PadViewModel.cs 2775-2791).
+        // no tab anew (PadViewModel.cs 2787-2803).
         async function leftPressHolds(mask, what) {
             heldBy = { el: tabButton(mask), name: "the tab", command: "a left press on " + what };
             await keyboardStays();

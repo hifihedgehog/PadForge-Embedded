@@ -11,8 +11,6 @@ typedef struct ble_event *HANDLE;
 typedef Uint32 DWORD;
 
 #define INFINITE 0xFFFFFFFFu
-#define TRUE 1
-#define FALSE 0
 
 #define CreateEvent(security, manual, initial, name) ble_event_create()
 #define SetEvent(event) ble_event_set(event)

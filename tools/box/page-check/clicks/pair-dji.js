@@ -14,7 +14,7 @@
 //           and its device is back and moves.
 //   remove  Remove takes the remote off the list, and its device goes.
 //   usb     the DJI RC on a USB cable, which needs no dialog. Its stand-in
-//           is tools/linux-probe/djirc-board.c 250 on dummy_udc.1.
+//           is tools/linux-probe/djirc-board.c, on dummy_udc.1.
 // Copy the box's settings before the first run and restore them after the
 // last, since PadForge remembers the device. The notes give counts and
 // PadForge's words.

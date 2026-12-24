@@ -37,7 +37,7 @@
         settingRow = K.settingRow,
         tileGrid = K.tileGrid, partBody = K.partBody, moreRow = K.moreRow, foldTray = K.foldTray,
         foldCard = K.foldCard, sentAll = K.sentAll, isOn = K.isOn, toByte = K.toByte, textEdit = K.textEdit,
-        separator = K.separator, TYPES = K.TYPES, outputType = K.outputType, deviceFacts = K.deviceFacts,
+        separator = K.separator, outputType = K.outputType, deviceFacts = K.deviceFacts,
         list = K.list, numberOr = K.numberOr, cardBorder = K.cardBorder, bareGroup = K.bareGroup;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
@@ -46,7 +46,6 @@
         Pad_Sticks_Header: "Sticks", // 1975
         Pad_Sticks_Subtitle: "Per-stick deadzones, anti-deadzones, sensitivity curves, and center-offset calibration. Each section below targets one analog stick on the active output. Extended profiles can have up to four sticks. Standard gamepads have two.", // 1976
         Pad_Scope_Device: "This device", // 1981
-        Pad_ResetAll: "Reset All", // 2400
         Pad_Sticks_Section_DeadZone: "Deadzone", // 2581
         Common_Reset_DeadZone: "Reset Deadzone", // 2356
         Macro_Sensitivity: "Sensitivity", // 2693
@@ -228,7 +227,6 @@
         Pad_ResetMouseGestureFlickThreshold: "Reset Flick Distance", // 4827
         Pad_MouseGestures_Cooldown: "Cooldown", // 4823
         Pad_ResetMouseGestureCooldown: "Reset Cooldown", // 4828
-        Curve_Custom: "Custom", // 2575
         Curve_Linear: "Linear", // 2569
         Curve_Smooth: "Smooth", // 2570
         Curve_Aggressive: "Aggressive", // 2571
@@ -237,7 +235,6 @@
         Curve_Delay: "Delay", // 2574
         CurveEditor_PointFormat: "Point {0} of {1}, input {2}%, output {3}%", // 2576
         Common_CurveEditor: "curve editor", // 3687
-        Common_Reset: "Reset", // 4446
         Pad_RawAxisValue: "Raw axis value", // 1920
         Pad_Section_Sticks: "Sticks & Triggers" // 5291
     });
@@ -544,7 +541,8 @@
         // The DependencyProperties, as the bindings feed them.
         var curveString = item[p.curve] == null ? "0,0;1,1" : item[p.curve];
         var points = CurveLut.parse(curveString);
-        var dragIndex = -1, dragging = false, pending = false, hover = -1;
+        var out = [];   // the curves written that the box has not answered
+        var dragIndex = -1, dragging = false, hover = -1;
         var keyAt = { index: 0 };
         var width = 0, glowsMade = false, handleGlow = "", dotGlow = "";
 
@@ -697,7 +695,9 @@
         // it back as the item's property.
         function commit() {
             curveString = CurveLut.serialize(points);
+            out.push(curveString);
             src.set(item, p.curve, curveString);
+            src.settle(item, p.curve, takeCurve, out);
             drawCurveLine();
             drawControlPoints();
             updateLiveDot();
@@ -722,11 +722,6 @@
             dragIndex = -1;
             if (capture !== false && canvas.hasPointerCapture && canvas.hasPointerCapture(capture)) canvas.releasePointerCapture(capture);
             hideReadout();
-            if (pending) {
-                // A curve the box sent during the drag gives way to the one
-                // the drag made, as the binding would have overwritten it.
-                pending = false;
-            }
             commit();
         }
 
@@ -838,13 +833,14 @@
         src.offs.push(function () { sizer.disconnect(); });
 
         // OnCurveStringChanged, OnDisplayParamChanged, OnLiveInputChanged
-        // (854-870).
-        src.watch(item, p.curve, function (v) {
+        // (854-870). A curve the box sends during a drag gives way to the one
+        // the drag makes, as the binding would overwrite it.
+        function takeCurve(v) {
             if (v === curveString) return;
             curveString = v;
-            if (dragging) pending = true;
-            else src.frame(parseAndDraw);
-        });
+            if (!dragging) src.frame(parseAndDraw);
+        }
+        src.watch(item, p.curve, function (v) { if (!K.older(out, v)) takeCurve(v); });
         src.watch(item, [p.deadZone, p.maxRange, p.maxRangeNeg].filter(Boolean), function () { src.frame(drawAll); });
         if (p.live) src.watch(item, p.live, function () { src.frame(updateLiveDot); });
 
@@ -1144,9 +1140,7 @@
         return s;
     }
 
-    global.BoxSticks = {
-        CurveLut: CurveLut, dragPoint: dragPoint, addPoint: addPoint, applyKey: applyKey, KEY: KEY, SHIFT: SHIFT, OTHER: OTHER
-    };
+    global.BoxSticks = { CurveLut: CurveLut };
 
 
     // The section's own row parts and sizes
@@ -2010,13 +2004,17 @@
     // RangeSlider (6293-6297) on the deadzone and the max range. Its
     // bindings write each end as it moves, here once a frame. When a drag
     // or a key ends, the slider shows the box's ends again a moment later,
-    // as for every value the page writes (Source.settle).
+    // as for every value the page writes (Source.settle), and not while a
+    // write is still on its way.
     function triggerRange(src, item) {
-        var pending = {};
+        var pending = {}, out = [];
         function flush() {
-            var sent = pending;
+            var now = pending;
             pending = {};
-            Object.keys(sent).forEach(function (prop) { src.set(item, prop, sent[prop]); });
+            Object.keys(now).forEach(function (prop) {
+                out.push(prop + " " + now[prop]);
+                src.set(item, prop, now[prop]);
+            });
         }
         function queue(prop, v) {
             pending[prop] = v;
@@ -2026,14 +2024,19 @@
             min: 0, max: 100, label: SW.Pad_Range, toWord: SW.Common_To,
             onLower: function (v) { queue("DeadZone", v); },
             onUpper: function (v) { queue("MaxRange", v); },
-            done: function () { src.settle(item, "DeadZone", draw); }
+            done: function () { src.settle(item, "DeadZone", draw, out); }
         });
         // The DependencyProperties' defaults, 0 and 100, stand where the
         // box sent no number.
-        function draw() { slider.set(numberOr(item.DeadZone, 0), numberOr(item.MaxRange, 100)); }
+        function draw() {
+            if (out.length || Object.keys(pending).length) return;
+            slider.set(numberOr(item.DeadZone, 0), numberOr(item.MaxRange, 100));
+        }
         draw();
         src.offs.push(slider.stop);
-        src.watch(item, ["DeadZone", "MaxRange"], function () { src.frame(draw); });
+        src.watch(item, ["DeadZone", "MaxRange"], function (v, prop) {
+            if (!K.older(out, prop + " " + v)) src.frame(draw);
+        });
         // SettingRow.Fills: the slider takes the room the row has.
         slider.el.setAttribute("data-fills", "");
         return slider.el;
@@ -2245,8 +2248,8 @@
     // finds in the list (PadViewModel.Mouse.cs 142-149) and sends as a
     // mention of that entry. A pick writes the entry, whose descriptor
     // and device the setter keeps (150-155). The picker does not offer
-    // the inputs the page leaves out (padforge.pad.leftOutInput in
-    // pages/pad.js).
+    // the inputs the page leaves out, nor those the slot's device filter
+    // hides (padforge.pad.leftOutInput and pickerFilter in pages/pad.js).
     function inputPicker(src, pad) {
         var select = h("select", "mouse-input-picker");
         select.setAttribute("data-ui", "ComboBox");
@@ -2265,8 +2268,10 @@
             select.textContent = "";
             var groups = Object.create(null);
             var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
+            var filter = global.padforge.pad.pickerFilter, now = filter.of(pad);
             list(pad.SlotAvailableInputs).forEach(function (c) {
                 if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
+                if (!filter.matches(c, now)) return;
                 var label = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
                 var g = groups[label];
                 if (!g) {
@@ -2287,6 +2292,7 @@
             src.settle(pad, "MouseGestureCustomEngageSelectedInput", choose);
         });
         src.watch(pad, "SlotAvailableInputs", fill);
+        src.offs.push(global.padforge.pad.pickerFilter.follow(pad, fill));
         src.watch(pad, "MouseGestureCustomEngageSelectedInput", choose);
         select.setEnabled = function (on) {
             select.disabled = !on;
@@ -2295,13 +2301,12 @@
         return select;
     }
 
-    // InputWordsConverter (Converter/InputWordsConverter.cs 16-23): the
-    // saved input in words, or Unassigned with none saved. The words come
-    // from MappingDisplayResolver.ResolveDescriptorText (317-745), which
-    // the page does not carry, so a saved input shows as its descriptor,
-    // the converter's own fallback.
-    function inputWords(descriptor) {
-        return typeof descriptor === "string" && descriptor !== "" ? descriptor : SW.Common_Unassigned;
+    // What the picker's box reads while its list has no item for the saved
+    // input (InputWordsConverter, Converter/InputWordsConverter.cs 16-23): the
+    // input in words, which the box makes with PadForge's own resolver
+    // (model/InputWords.cs), or Unassigned with none saved.
+    function inputWords(words) {
+        return typeof words === "string" && words !== "" ? words : SW.Common_Unassigned;
     }
 
     // The record button (6563-6570): EmberIconButtonHot (App.xaml 666-800)
@@ -2368,12 +2373,12 @@
         function drawWords() {
             var c = pad.MouseGestureCustomEngageSelectedInput, picked = !!c && typeof c === "object";
             show(words, !picked);
-            words.textContent = picked ? "" : inputWords(pad.MouseGestureCustomEngageButton);
+            words.textContent = picked ? "" : inputWords(pad.MouseGestureCustomEngageButtonWords);
             show(device, picked);
             device.textContent = picked && c.DeviceLabel != null ? String(c.DeviceLabel) : "";
         }
         drawWords();
-        src.watch(pad, ["MouseGestureCustomEngageSelectedInput", "MouseGestureCustomEngageButton"], drawWords);
+        src.watch(pad, ["MouseGestureCustomEngageSelectedInput", "MouseGestureCustomEngageButtonWords"], drawWords);
 
         var col = stack();
         col.appendChild(row);
@@ -2526,7 +2531,6 @@
         // The Mouse group (6462-6598), where the picked device is a mouse.
         var mouse = mouseGroup(src, pad, fact);
         if (mouse) root.appendChild(mouse);
-        return { isKbm: isKbm };
     }
 
     // The section shown: its root, the entry it shows and the Source of

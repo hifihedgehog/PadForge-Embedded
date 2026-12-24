@@ -192,7 +192,7 @@
             files.pickFile(W.FlydigiScreen_PictureFilter, false, function (picked) {
                 if (!picked.length || shown !== v) return;
                 v.posting = true;
-                files.postFiles(picked).then(function (tokens) {
+                files.postFiles(picked, str(v.obj.Title)).then(function (tokens) {
                     v.posting = false;
                     if (tokens.length) call(v, name, { tokens: tokens });
                 });

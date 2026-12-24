@@ -1,5 +1,5 @@
 // Made by stocklooks.py from WPF UI 4.3.0 (lepoco/wpfui, MIT) and from
-// PadForge's App.xaml and the files it merges at ac1b8cc8a. Run it again
+// PadForge's App.xaml and the files it merges at b09a9a31c. Run it again
 // when either changes. Do not edit.
 using System.Windows;
 using System.Windows.Media;
@@ -1007,7 +1007,7 @@ internal static partial class StockLooks
     {
     }
 
-    // PadForge.App/Resources/Shell.xaml, App.xaml's merged dictionary 4: 0 entries. Left out: 29 of other kinds.
+    // PadForge.App/Resources/Shell.xaml, App.xaml's merged dictionary 4: 0 entries. Left out: 30 of other kinds.
     static void App4(ResourceDictionary d)
     {
     }

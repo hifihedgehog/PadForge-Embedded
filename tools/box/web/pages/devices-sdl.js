@@ -116,7 +116,8 @@
     // pasted into the row box, an upload to /transfer/ as a paste, then
     // SetBoxText with its token. While an upload is on its way the texts
     // typed after it wait, and only the last of each box goes. sent runs
-    // once the text has gone, or once the box could not be given it.
+    // with true once the text has gone, and with false once the box could
+    // not be given it.
     function sendText(v, member, text, sent) {
         v.queue = v.queue.filter(function (job) { return job.member !== member; });
         v.queue.push({ member: member, text: text, sent: sent });
@@ -131,7 +132,7 @@
             var job = v.queue.shift();
             if (fits(job.text)) {
                 v.src.set(v.obj, job.member, job.text);
-                job.sent();
+                job.sent(true);
             } else {
                 upload(v, job);
             }
@@ -145,24 +146,14 @@
 
     function upload(v, job) {
         v.busy = true;
-        function done() {
+        S.postText(job.text, str(v.obj.Title)).then(function (token) {
             v.busy = false;
             if (shown !== v) return;
-            job.sent();
+            var goes = !!token && v.src.has(v.obj, "SetBoxText");
+            if (goes) v.src.invoke(v.obj, "SetBoxText", { member: job.member, token: token });
+            job.sent(goes);
             pump(v);
-        }
-        global.fetch("/transfer/", {
-            method: "POST",
-            credentials: "same-origin",
-            cache: "no-store",
-            headers: { "X-PadForge-Paste": "1" },
-            body: job.text
-        }).then(function (r) {
-            return r.status === 200 ? r.json() : null;
-        }).then(function (answer) {
-            if (shown === v && answer && typeof answer.token === "string" && v.src.has(v.obj, "SetBoxText"))
-                v.src.invoke(v.obj, "SetBoxText", { member: job.member, token: answer.token });
-        }, function () { }).then(done);
+        });
     }
 
     // A box whose text the dialog's TextChanged handler reads as it is
@@ -171,7 +162,8 @@
     // text goes to the box, an answer to a text still waiting leaves the
     // text alone, the last one puts the caret where WPF puts it after
     // reading the member back (pad-kit.js, textSelection), and a value
-    // nobody here wrote replaces the text. The box sends the member once
+    // nobody here wrote replaces the text. settle waits on the same list, so
+    // the list is emptied and never replaced. The box sends the member once
     // in each flush that follows a set, however often it was raised
     // (Channel.cs, MarkDirty and FlushRound). o.after runs once the text
     // shown may have changed, and o.answered once the box has answered
@@ -188,12 +180,13 @@
             var t = input.value, round = ++typed;
             waiting.push(t);
             if (o.after) o.after();
-            sendText(v, member, t, function () {
+            sendText(v, member, t, function (went) {
+                // No answer comes to a text the box was not given.
+                if (!went && waiting.indexOf(t) >= 0) waiting.splice(waiting.indexOf(t), 1);
                 src.settle(d, member, function (now) {
                     if (round !== typed) return;
-                    waiting = [];
                     show(str(now), true);
-                });
+                }, waiting);
             });
         });
         src.watch(d, member, function (value) {
@@ -203,7 +196,7 @@
                 if (waiting.length) return;
                 show(t, true);
             } else {
-                waiting = [];
+                waiting.length = 0;
                 show(t, false);
             }
             if (o.answered) o.answered();
@@ -610,24 +603,17 @@
             var file = input.files && input.files[0];
             if (!file || shown !== v) return;
             v.uploading = true;
-            global.fetch("/transfer/", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                body: file
-            }).then(function (r) {
-                return r.status === 200 ? r.json() : null;
-            }).then(function (answer) {
-                if (shown !== v || !answer || typeof answer.token !== "string") return;
+            S.postFiles([file], { title: str(v.obj.Title) }).then(function (tokens) {
+                v.uploading = false;
+                if (shown !== v || !tokens.length) return;
                 var before = v.afterSend;
                 v.afterSend = function () {
                     if (before) before();
                     if (shown === v && v.src.has(v.obj, "OpenFile_Click"))
-                        v.src.invoke(v.obj, "OpenFile_Click", { token: answer.token });
+                        v.src.invoke(v.obj, "OpenFile_Click", { token: tokens[0] });
                 };
                 pump(v);
-            }, function () { }).then(function () { v.uploading = false; });
+            });
         });
         input.click();
     }

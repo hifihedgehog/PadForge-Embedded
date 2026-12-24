@@ -1,12 +1,12 @@
 // Clicks a device's box in the mapping list's device filter just after the
 // box has built the filter's entries anew, while the page still shows the
-// old ones (pages/pad-mappings.js, fillFilter and wantShown).
+// old ones (pages/pad-mappings.js, fillFilter).
 //
 // PadForge clears and builds PickerDeviceFilterEntries on each refresh of a
 // slot's inputs (RebuildPickerDeviceFilterEntries, PadViewModel.cs
-// 1767-1786, from InputService.cs 9311-9313), and in PadForge the click and
+// 1779-1798, from InputService.cs 9331-9333), and in PadForge the click and
 // the list share the UI thread, so a click reaches the entry that is live
-// (IsShown and OnPickerEntryToggled, 1824-1828 and 1808-1814). The page's
+// (IsShown and OnPickerEntryToggled, 1836-1840 and 1820-1826). The page's
 // write goes to the entry it holds. The run changes the slot's type, which
 // builds the entries anew (OnMappingsRebuilt, InputService.cs 11332-11348),
 // keeps back what the box sends from there on, clicks, then lets it through

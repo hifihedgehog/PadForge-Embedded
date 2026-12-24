@@ -10,7 +10,7 @@
 // reads each write back on a fresh connection. What it checks:
 // - The Wheel card. Set Rotation Range's switch writes false and rests the
 //   Rotation Range row, and its reset writes true (SettingResetCommands.cs
-//   757-760). Rotation Range's slider takes its ends from WheelRangeMinimum
+//   757-760 at bb59658c8). Rotation Range's slider takes its ends from WheelRangeMinimum
 //   and WheelRangeMaximum, its slider and its box write, a typed value under
 //   the least is held to the least (PadViewModel.cs 4833-4837), and its
 //   reset writes 900 (4896-4897). RPM Shift LEDs writes true and its reset

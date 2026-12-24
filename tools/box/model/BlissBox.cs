@@ -72,7 +72,7 @@ namespace PadForge
         /// once it is read (131).</summary>
         internal static Task BlissBoxRunning { get; private set; } = Task.CompletedTask;
 
-        /// <summary>MainWindow.xaml.cs 996, among the constructor's lines
+        /// <summary>MainWindow.xaml.cs 996 at bb59658c8, among the constructor's lines
         /// that wire the Devices page (984-997), which the box's constructor
         /// lines carry but for this one (lines.json MainWindow.Services.cs).
         /// The box's core runs it after them (BoxCore.cs, Create), and keeps
@@ -89,7 +89,7 @@ namespace PadForge.Views
         /// <summary>The four tools' Clicks (DevicesPage.xaml 2790-2809),
         /// which run BlissBoxPlayer_Click, DreamcastScreen_Click,
         /// PakBackup_Click and PakRestore_Click (DevicesPage.xaml.cs
-        /// 1034-1044, lines.json DevicesPage.BlissBox.cs).</summary>
+        /// 1035-1045, lines.json DevicesPage.BlissBox.cs).</summary>
         internal void PressBlissBoxPlayer() => BlissBoxPlayer_Click(this, new RoutedEventArgs());
         internal void PressDreamcastScreen() => DreamcastScreen_Click(this, new RoutedEventArgs());
         internal void PressPakBackup() => PakBackup_Click(this, new RoutedEventArgs());

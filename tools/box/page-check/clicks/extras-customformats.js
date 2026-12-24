@@ -14,7 +14,7 @@
 // - Duplicate, and a duplicate name, which Save refuses with PadForge's
 //   line. Delete. Save keeps the list as the Dashboard's
 //   GameTelemetryFormats. Cancel keeps the saved list. The arrow keys move
-//   the pick in the list.
+//   the pick in the list. Delete on the last format hides the editor.
 //
 // It leaves its format saved, so that the box's saved settings can be
 // checked for it after the run. Restore the board's settings after the run.
@@ -75,7 +75,7 @@
     }
     async function freshOf(id, prop) { return (await B.fresh()).get(id, prop); }
     async function openDialog() {
-        await realClick(q(".tf-open-button", page()) || formatsButton(), W.button);
+        await realClick(formatsButton(), W.button);
         await B.waitFor(function () { return dlg() && shows(frame()); }, 8000, "the dialog");
     }
     function formatsButton() { return qa("button", page()).filter(function (b) { return b.textContent === W.button; })[0] || null; }
@@ -234,6 +234,19 @@
         await B.waitFor(function () { return !dlg() && !frame(); }, 8000, "Escape to close");
         if (saved().length !== 1 || str(saved()[0].Name) !== NAME) throw new Error("Cancel changed the saved list");
         out.records.push({ line: 56, file: DLG, check: "Escape sends CancelButton_Click, which closes the dialog and keeps the saved list, with the format it added left out" });
+
+        // -- The last format goes --
+        B.step("the last format");
+        await openDialog();
+        await B.waitFor(function () { return items().length === 1 && shows(editor()); }, 8000, "the saved format alone");
+        await realClick(q(".tf-buttons .danger", frame()), "Delete");
+        await B.waitFor(function () { return items().length === 0 && dlg().FormatListSelectedIndex === -1 && !shows(editor()); }, 8000, "the editor hidden with no format");
+        if (qa(".tf-buttons .tf-quiet", frame()).some(function (b) { return !b.disabled; })) throw new Error("Duplicate or Delete stays live with no format");
+        out.records.push({ line: 105, file: DLG, check: "Delete on the last format hides the editor, with Duplicate and Delete off" });
+        q(".tf-add", frame()).focus();
+        await B.press(q(".tf-add", frame()), "Escape", "Add");
+        await B.waitFor(function () { return !dlg() && !frame(); }, 8000, "Escape to close");
+        if (saved().length !== 1) throw new Error("Cancel changed the saved list");
         out.notes.push("left saved: " + NAME);
         out.ok = true;
     } catch (err) {

@@ -1,4 +1,4 @@
-"""Checks the update helper's prepare, install and discard
+"""Checks the update helper's vouch, prepare, install and discard
 (update_helper.py) in a scratch folder, with a feed served on 127.0.0.1 and a
 stub in place of systemd-run, so nothing is installed and no root is needed.
 It needs Linux, for the helper's O_NOFOLLOW and dir_fd opens.
@@ -234,6 +234,98 @@ open(mark, "w").close()
 check("one that failed while they moved is tried again", failed(1), {"result": None, "exit": None, "folders": 1, "started": 1})
 check("and no more after the third", failed(3), {"result": "failed", "exit": 3, "folders": 0, "started": 0})
 os.unlink(mark)
+
+# The program has the helper ask the address right after a download, while
+# the box is on its network. A start before the network then prepares the
+# same download without asking.
+def vouch(**kw):
+    r = {"op": "vouch", "asset": ASSET, "sha256": sha, "pre": True, "major": 7, "build": 1700, "commit": COMMIT, "version": ""}
+    r.update(kw)
+    return h.answer(r)
+
+
+SEEN = os.path.join(state, "vouched.json")
+DEV = os.path.join(feed_dir, "f", "releases", "tags", "latest-v7-dev")
+AWAY = {"error": "the update address did not answer: HTTPError"}
+os.unlink(DEV)
+check("vouched for with no answer from the address", {**vouch(), "kept": os.path.exists(SEEN)}, {**AWAY, "kept": False})
+check("no network and nothing vouched for", req(name, sha), AWAY)
+release("1" * 64)
+check("vouched for with another digest", {**vouch(), "kept": os.path.exists(SEEN)}, {"mismatch": True, "kept": False})
+release(sha, title="PadForge r1699@" + COMMIT)
+check("vouched for as another build", {**vouch(), "kept": os.path.exists(SEEN)}, {"wrong_build": True, "kept": False})
+release(sha)
+for what, kw in (("a digest that is none", {"sha256": "x"}), ("a file that is no payload", {"asset": "x.tar.gz"}),
+                 ("a commit that is none", {"commit": "../x"}), ("a build that is text", {"build": "1700"}), ("no version", {"version": 7})):
+    check("vouched for with " + what, {**vouch(**kw), "kept": os.path.exists(SEEN)}, {"error": "bad request", "kept": False})
+check("vouched for", {**vouch(), "kept": os.path.exists(SEEN)}, {"ok": True, "kept": True})
+check("the record is root's alone to read", {"mode": oct(os.stat(SEEN).st_mode & 0o777)}, {"mode": "0o600"})
+os.unlink(DEV)
+a = req(name, sha)
+check("then it is prepared with no network", a, {"ok": True})
+h.answer({"op": "discard", "id": a.get("id")})
+# Each of them differs from what the address was asked about, so it is asked again.
+check("not another build", req(name, sha, build=1701), AWAY)
+check("not another commit", req(name, sha, commit=""), AWAY)
+check("not another version", req(name, sha, version="7.0.1"), AWAY)
+check("not of another major version", req(name, sha, major=8), AWAY)
+check("not the release of the other channel", req(name, sha, pre=False), AWAY)
+other = payload(arch="arm64", extra_top="evil")
+other_sha = stage(other, name)
+check("not another file of that name", req(name, other_sha), AWAY)
+check("and not one that changed under its digest", req(name, sha), {"mismatch": True})
+stage(good, name)
+with open(address) as f:
+    here = f.read()
+with open(address, "w") as f:
+    json.dump({"feed": "http://127.0.0.1:%d/g" % srv.server_address[1]}, f)
+check("not by another address", req(name, sha), AWAY)
+with open(address, "w") as f:
+    f.write("{}")
+check("and not on a box whose checks are off", req(name, sha), {"error": "this box has no update address"})
+with open(address, "w") as f:
+    f.write(here)
+with open(DEV, "w") as f:
+    json.dump({"name": "PadForge r1702@bbbbbb1", "tag_name": "latest-v7-dev", "assets": []}, f)
+a = req(name, sha)
+check("a newer build is out by the next start", a, {"ok": True})
+h.answer({"op": "discard", "id": a.get("id")})
+os.unlink(DEV)
+h.clean()
+check("the helper's next start keeps the record", {"kept": os.path.exists(SEEN)}, {"kept": True})
+
+
+def ended(code):
+    """An install of the download with no network, whose install.sh ends
+    with that code, and what is left of it."""
+    uid = req(name, sha)["id"]
+    h.answer({"op": "install", "id": uid})
+    root = os.path.join(state, uid, "payload")
+    with open(os.path.join(root, os.listdir(root)[0], "install.sh"), "w") as f:
+        f.write("exit %d\n" % code)
+    uh.run_install(uid, state, mark)
+    return {"kept": os.path.exists(SEEN), "folders": len([d for d in os.listdir(state) if uh.ID.match(d)])}
+
+
+def options(unit):
+    """What install.sh is started with on a box with that bootloader unit."""
+    uid = req(name, sha)["id"]
+    h.answer({"op": "install", "id": uid})
+    root = os.path.join(state, uid, "payload")
+    with open(os.path.join(root, os.listdir(root)[0], "install.sh"), "w") as f:
+        f.write('echo "$# $*" > "%s"\nexit 3\n' % os.path.join(work, "options"))
+    uh.BOOTLOADER_UNIT = unit
+    uh.run_install(uid, state, mark)
+    with open(os.path.join(work, "options")) as f:
+        return {"options": f.read().strip()}
+
+
+check("a box that was installed with the bootloader left alone", options(os.path.join(work, "no-unit")), {"options": "1 --keep-bootloader"})
+check("a box whose installer set the bootloader", options(address), {"options": "0"})
+check("an install that failed keeps the record", ended(3), {"kept": True, "folders": 0})
+check("one that worked takes it away", ended(0), {"kept": False, "folders": 0})
+check("and the address is asked again", req(name, sha), AWAY)
+release(sha)
 
 # What a cut left half made goes, unless an install holds the lock.
 half = [os.path.join(work, n) for n in ("half1", "half2")]

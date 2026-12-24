@@ -13,24 +13,13 @@
 #   buyer   the rpi-preseed.toml that Raspberry Pi Imager writes for a user
 #           named padforge applied first (imager_toml.py), so the update
 #           meets a person's account of that name
-#
-# The rest are for an image whose box account is still named padforge:
-#
-#   half    the account alone renamed _padforge, as an earlier update
-#           that stopped between its two renames leaves it
-#   stop    gcc made to fail for run 1, so the run stops in step 3, after
-#           the rename and before the new unit, rule and helper are in
-#           place. gcc comes back for run 2.
-#   busy    a process running as the box's account during run 1, which
-#           ends with run 1's namespace
-#   rbusy   the same with a process whose real UID alone is the account's,
-#           which usermod counts and pgrep -u does not
-#   clash   an account _padforge with another home
-#   gclash  a group _padforge that is not the box's
-#
-# and fresh is for an image whose box account is _padforge: the account and
-# its home are removed and a group _padforge is left, so install.sh makes
-# the account again into that group.
+#   offline run 1 as in plain, then an update as a box without a network
+#           begins one: its package lists name a newer kmod, which cannot be
+#           fetched. Run 3 has the same with a package missing, and has to
+#           fail.
+#   clash   the box's account given another home, which install.sh refuses
+#   fresh   the account and its home removed and the group _padforge left, so
+#           install.sh makes the account again into that group
 #
 # Run as root on an x86 Debian machine that runs arm64 programs through
 # qemu-user's binfmt entries, with a network for apt-get, as the image build
@@ -39,7 +28,8 @@
 # folder. No systemd runs in the root, so install.sh enables its units and
 # starts nothing. Each program runs in a PID namespace of its own with its
 # own /proc, as in sandbox.sh, since usermod and rpi-preseed refuse an
-# account that has a live process.
+# account that has a live process. install.sh runs under a umask of 077, and
+# its files have to be open to the box's user all the same.
 set -eu
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 [ $# -eq 2 ] || [ $# -eq 3 ] || { echo "usage: update-test.sh IMAGE PAYLOAD [CASE]"; exit 2; }
@@ -47,7 +37,7 @@ img=$(realpath -e "$1")
 pl=$(realpath -e "$2")
 case=${3:-plain}
 case $case in
-    plain|buyer|half|stop|busy|rbusy|clash|gclash|fresh) ;;
+    plain|offline|buyer|clash|fresh) ;;
     *)
         echo "update-test.sh: no case $case"
         exit 2
@@ -92,7 +82,9 @@ tar -xzf "$pl" -C "$r/var/tmp"
 echo "case $case, image $(basename "$img"), payload $d"
 
 H=/var/lib/padforge-embedded
-inroot() { unshare --pid --fork --mount-proc="$r/proc" chroot "$r" "$@"; }
+apart=
+# shellcheck disable=SC2086
+inroot() { unshare $apart --pid --fork --mount-proc="$r/proc" chroot "$r" "$@"; }
 yn() { if "$@" > /dev/null 2>&1; then echo yes; else echo no; fi; }
 named() { awk -F: -v n="$1" '$1 == n { f = 1 } END { exit !f }' "$r/etc/$2"; }
 gname() { awk -F: -v g="$1" '$3 == g { n = $1; exit } END { print (n == "" ? "none" : n) }' "$r/etc/group"; }
@@ -106,10 +98,6 @@ show() {
         echo "  $n: account $(yn named $n passwd), shadow $(yn named $n shadow), group $(yn named $n group), gshadow $(yn named $n gshadow)"
     done
     echo "  owners: home $(stat -c '%u:%g' "$r$H" 2> /dev/null || echo none), CoreCheck $(stat -c '%u:%g' "$r$H/CoreCheck" 2> /dev/null || echo none), box.json $(stat -c '%u:%g' "$r$H/box.json" 2> /dev/null || echo none)"
-    # The Wi-Fi keyfiles are left out, since a keyfile's name is its network's.
-    echo "  files under /etc that name padforge as a word: $(grep -rlE '(^|[^A-Za-z0-9_-])padforge($|[^A-Za-z0-9_-])' "$r/etc" 2> /dev/null | grep -v '/NetworkManager/system-connections/' | sed "s#^$r##" | tr '\n' ' ')"
-    s=$r/etc/systemd/system/padforge-embedded.service
-    echo "  service User= $(sed -n 's/^User=//p' "$s"), Group= $(sed -n 's/^Group=//p' "$s"), raw-gadget rule group $(sed -n 's/^KERNEL=="raw-gadget", GROUP="\([^"]*\)".*/\1/p' "$r/etc/udev/rules.d/70-padforge-embedded.rules"), helper's PAGE_USER $(sed -n 's/^PAGE_USER = "\(.*\)"$/\1/p' "$r/usr/lib/padforge-embedded/setup-helper")"
 }
 sums() { (cd "$r/etc" && cat passwd group shadow gshadow | sha256sum | cut -c1-16); }
 
@@ -136,28 +124,11 @@ PYEND
     echo "rpi-preseed apply-base for a user named padforge: exit $rc, applied stamp $(yn test -e "$r/var/lib/rpi-preseed/applied"), failed stamp $(yn test -e "$r/var/lib/rpi-preseed/apply-failed")"
 fi
 
-# The account that has the box's home, before the update.
-box=$(awk -F: -v h="$H" '$6 == h { print $1; exit }' "$r/etc/passwd")
 set +e
 case $case in
-    half)
-        inroot usermod -l _padforge padforge > "$t/setup.log" 2>&1
-        echo "usermod -l _padforge padforge, the account alone: exit $?"
-        ;;
-    stop)
-        # The image's gcc is a link, kept beside the root and put back.
-        mv "$r/usr/bin/gcc" "$t/gcc"
-        printf '#!/bin/sh\necho "update-test: gcc fails here" >&2\nexit 1\n' > "$r/usr/bin/gcc"
-        chmod 0755 "$r/usr/bin/gcc"
-        echo "gcc fails for run 1"
-        ;;
     clash)
-        inroot useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin _padforge > "$t/setup.log" 2>&1
-        echo "useradd of _padforge with the home /nonexistent: exit $?"
-        ;;
-    gclash)
-        inroot groupadd --system _padforge > "$t/setup.log" 2>&1
-        echo "groupadd of _padforge: exit $?"
+        inroot usermod --home /nonexistent _padforge > "$t/setup.log" 2>&1
+        echo "usermod --home /nonexistent _padforge: exit $?"
         ;;
     fresh)
         inroot userdel _padforge > "$t/setup.log" 2>&1
@@ -171,34 +142,38 @@ case $case in
 esac
 set -e
 
+runs="1 2"
+[ "$case" != offline ] || runs="1 2 3"
+# A package list of an address that never answers. apt keeps the lists it has
+# when it cannot fetch new ones.
+newer() {
+    echo 'deb [trusted=yes] http://192.0.2.1/ ./' > "$r/etc/apt/sources.list.d/update-test.list"
+    printf 'Package: kmod\nVersion: 999\nArchitecture: arm64\nMaintainer: x\nFilename: ./kmod.deb\nSize: 1\nSHA256: %064d\nDescription: x\n' 0 \
+        > "$r/var/lib/apt/lists/192.0.2.1_._Packages"
+}
 show "before the update"
-for run in 1 2; do
+for run in $runs; do
+    if [ "$case" = offline ] && [ "$run" = 2 ]; then
+        newer
+        apart=--net
+        echo "kmod: $(inroot apt-cache policy kmod | sed -n 's/^ *//; /Installed\|Candidate/p' | tr '\n' ' ')"
+    elif [ "$run" = 3 ]; then
+        inroot dpkg --force-depends --remove iw > /dev/null 2>&1
+        echo "iw is gone"
+    fi
     before=$(sums)
     set +e
-    if [ "$run" = 1 ] && { [ "$case" = busy ] || [ "$case" = rbusy ]; }; then
-        if [ "$case" = busy ]; then ids="--reuid=$box --regid=$box"; else ids="--ruid=$box"; fi
-        inroot sh -c 'setpriv $3 --init-groups -- sleep 600 & sleep 1; sh "$2" --no-start' sh "$box" "/var/tmp/$d/install.sh" "$ids" > "$t/install-$run.log" 2>&1
-    else
-        inroot sh "/var/tmp/$d/install.sh" --no-start > "$t/install-$run.log" 2>&1
-    fi
+    inroot sh -c 'umask 077; exec sh "$1" --no-start' sh "/var/tmp/$d/install.sh" > "$t/install-$run.log" 2>&1
     rc=$?
     set -e
     show "after install.sh run $run, exit $rc"
     echo "  account files changed by the run: $([ "$before" = "$(sums)" ] && echo no || echo yes)"
-    grep -E '^install.sh: .*(renamed|account|group|stopping|now names|process)' "$t/install-$run.log" | sed 's/^/  | /' || true
+    echo "  installed files the box's user cannot read: $(inroot setpriv --reuid=_padforge --regid=_padforge --init-groups -- \
+        find /usr/lib/padforge-embedded /usr/share/padforge-embedded /usr/share/doc/padforge-embedded ! -readable 2>&1 | tr '\n' ' ')"
+    grep -E '^install.sh: .*(account|group|package)' "$t/install-$run.log" | sed 's/^/  | /' || true
     if [ "$rc" != 0 ]; then
         tail -n 3 "$t/install-$run.log" | sed 's/^/  ! /'
-        case $case in
-            stop)
-                rm -f "$r/usr/bin/gcc"
-                mv "$t/gcc" "$r/usr/bin/gcc"
-                echo "  gcc is back for run 2"
-                ;;
-            busy|rbusy) ;;
-            *)
-                break
-                ;;
-        esac
+        break
     fi
 done
 echo "setpriv as _padforge: $(inroot setpriv --reuid=_padforge --regid=_padforge --init-groups -- id -un 2>&1 | tr '\n' ' ')"

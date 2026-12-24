@@ -9,9 +9,9 @@
 # comma-separated) and the environment ENV, for SECONDS. Every 5 s the
 # script prints whether the page answers, how many hidraw and event nodes
 # the box holds open, and whether the bridge runs. Then the box gets SIGTERM
-# and up to 40 s to stop, as padforge-core.service gives it. Its output goes to
-# LOG on the board. Stop padforge-core first: the box in the root takes the
-# same port, pad and USB controller.
+# and up to 40 s to stop, as padforge-embedded.service gives it. Its output
+# goes to LOG on the board. Stop padforge-embedded first: the box in the root
+# takes the same port, pad and USB controller.
 # Run with sudo. Usage:
 #   root-test.sh ROOT SECONDS IDS GROUPS LOG 'ENV' 'COMMAND'
 # COMMAND runs in the root through sh -c, under env -i ENV.

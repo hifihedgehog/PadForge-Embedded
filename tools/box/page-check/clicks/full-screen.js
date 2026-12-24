@@ -1,5 +1,5 @@
 // Clicks the title bar's Full Screen (shell/shell.js, MainWindow.xaml
-// 168-210 and MainWindow.xaml.cs 6840-6882) on a box. What it checks:
+// 168-210 at bb59658c8 and MainWindow.xaml.cs 6863-6905) on a box. What it checks:
 // - The button's name, size and place: 40 by 32, 10 under the bar's top,
 //   after the profile pill, read as off, with the full screen glyph at
 //   13.96.
@@ -10,6 +10,8 @@
 //   with the press's activation, seen on a board's page), so
 //   the run answers the two requests itself, as the browser does: it holds
 //   the element and raises fullscreenchange.
+// - A page whose browser gives no full screen, as a frame that is not allowed
+//   it has none, shows no button.
 (async function () {
     "use strict";
     var B = window.BoxClick;
@@ -27,7 +29,7 @@
         await B.mouse("mouseReleased", x, y, 0);
     }
 
-    var restore = null;
+    var restore = null, frame = null;
     try {
         if (!B) throw new Error("the kit is missing");
         B.deadline(args.limitMs || 60000);
@@ -75,12 +77,24 @@
             + "take the page's root to full screen and, with the request answered as the browser answers it, reads as on with "
             + "the back-to-window glyph. A second press asks to leave it and the full screen glyph comes back. The run's "
             + "headless Edge refuses full screen itself, so the run answered the requests" });
+
+        B.step("a browser without full screen");
+        frame = document.createElement("iframe");
+        frame.allow = "fullscreen 'none'";
+        frame.style.cssText = "position: fixed; right: 0; bottom: 0; width: 1000px; height: 400px; border: 0";
+        frame.src = "/#/home";
+        document.body.appendChild(frame);
+        var there = await B.waitFor(function () { return frame.contentDocument && frame.contentDocument.getElementById("tb-full"); }, 15000, "the frame's title bar");
+        if (frame.contentDocument.fullscreenEnabled) throw new Error("the frame has full screen, so it shows nothing");
+        if (there.getClientRects().length) throw new Error("Full Screen shows where the browser gives none");
+        out.records.push({ line: 173, check: "Full Screen does not show in a browser that gives a page no full screen" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
         out.error = String(e && e.message || e);
     } finally {
         if (restore) restore();
+        if (frame) frame.remove();
     }
     if (!out.ok) out.records = [];
     return out;

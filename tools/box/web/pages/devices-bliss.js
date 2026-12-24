@@ -78,24 +78,10 @@
         input.click();
     }
 
-    // The files posted to the box, which answers each with a token for it
-    // (model/Transfers.cs), as the macro editor's picture steps post
-    // theirs (pages/pad-macro-actions.js). Resolves with the tokens, in the
-    // files' order, of the files it took.
-    function postFiles(files) {
-        var tokens = [], chain = Promise.resolve();
-        files.forEach(function (file) {
-            chain = chain.then(function () {
-                return global.fetch("/transfer/", {
-                    method: "POST", credentials: "same-origin", cache: "no-store",
-                    headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                    body: file
-                }).then(function (r) { return r.status === 200 ? r.json() : null; })
-                    .then(function (answer) { if (answer && typeof answer.token === "string") tokens.push(answer.token); }, function () { });
-            });
-        });
-        return chain.then(function () { return tokens; });
-    }
+    // The files posted to the box (shell/shell.js, postFiles). Resolves with
+    // the tokens of those it took. title heads the notice for one it did not
+    // take.
+    function postFiles(files, title) { return S.postFiles(files, { title: title }); }
 
     global.BoxBlissBox = { pickFile: pickFile, postFiles: postFiles };
 
@@ -234,7 +220,7 @@
                 pickFile(W.DreamcastScreen_PictureFilter, false, function (files) {
                     if (!files.length || shown !== v) return;
                     posting = true;
-                    postFiles(files).then(function (tokens) {
+                    postFiles(files, str(d.Title)).then(function (tokens) {
                         posting = false;
                         if (tokens.length) call(v, name, { tokens: tokens });
                     });

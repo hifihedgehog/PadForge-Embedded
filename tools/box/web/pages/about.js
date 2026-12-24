@@ -27,11 +27,14 @@
 //   line, AboutSubLine, and IsUpdateAvailable, which turns it ember
 //   (91-99), come from the same model, and the line is the subtitle alone
 //   until the box has sent it.
-//   The credits are the entries of /notices.html, the box's one record of
-//   them. Each <h2> there is a credit: its text the name, the first <p>
-//   after it the description, and its data-license the chip's words, with
-//   no chip where it has none. The page fetches the file when it shows,
-//   until a fetch succeeds, and Built With and License's link wait for it.
+//   The credits are PadForge's own for its parts that are on the box
+//   (CREDITS) and the entries of /notices.html, which hold the licenses of
+//   the page's own pictures, icons and tables, and name the parts the box
+//   adds. Each <h2> there is a credit but one of the class not-a-credit: its
+//   text the name, the first <p> after it the description, and its
+//   data-license the chip's words, with no chip where it has none. The page
+//   fetches the file when it shows, until a fetch succeeds, and Built With
+//   and License's link wait for it.
 // The page keeps the view's own state for as long as the window lives, as
 // PadForge keeps its page (MainWindow.xaml 456 makes it once): the search
 // field's text, whether Show All Credits opened the list (AboutPage.xaml.cs
@@ -70,6 +73,180 @@
         About_TestimonyInvite: "You are warmly invited to visit ComeUntoChrist.org and learn more about Him and The Church of Jesus Christ of Latter-day Saints.", // 1516
         Common_PadForge: "PadForge"                              // 127
     });
+
+    // PadForge's own credits (AboutPage.xaml 157-1782) for the parts of
+    // PadForge that are on the box: the libraries in the program's folder
+    // (box-install/NOTICES), the code and tables PadForge ported, and the
+    // starter themes' pictures. Left out are the works PadForge only read,
+    // its parts for Windows, and what the notices list. Each row holds the
+    // name's key and the license's. Two have no description, since theirs
+    // names Windows alone.
+    var CREDITS = [
+        ["ApexSenseBridge", "Gpl3OrLater"],
+        ["BouncyCastle", "Mit"],
+        ["Bs2b", "Mit"],
+        ["Concentus", "Bsd3"],
+        ["EdRefCard2", "Mit"],
+        ["Fusion", "Mit"],
+        ["GamepadMotionHelpers", "Mit"],
+        ["AnalogKeyboardRefs", "Several"],
+        ["HIDMaestro", "Mit"],
+        ["JoyShockMapper", "Mit"],
+        ["Kaldi", "Several"],
+        ["Libinput", "Mit"],
+        ["McpSdk", "Apache2"],
+        ["MsExtensions", "Mit"],
+        ["MvvmToolkit", "Mit"],
+        ["NAudio", "Mit"],
+        ["NefariusDevMgmt", "Mit"],
+        ["DotNet", "Mit"],
+        ["Nipplejs", "Mit"],
+        ["OpenHmd", "Bsl1"],
+        ["OpenRgb", "Gpl2OrLater"],
+        ["ProtobufNet", "Apache2"],
+        ["QDollar", "Bsd3"],
+        ["Qmk", "Gpl2OrLater"],
+        ["QrCodeGen", "Mit"],
+        ["SDL3", "Zlib"],
+        ["GameControllerDb", "Zlib"],
+        ["SipSorcery", "Bsd3"],
+        ["SteamKit2", "Several"],
+        ["ThemeArtVaderHelmet", "Copyrighted"],
+        ["ThemeArtLogos", "PublicDomain"],
+        ["ThemeArtHobbiton", "CcBy2"],
+        ["ThemeArtHogwarts", "CcBy3"],
+        ["ThemeArtMiddleEarthMap", "Copyrighted"],
+        ["ThemeArtFalcon", "CcBySa2"],
+        ["ThemeArtSonicKronos", "CcBy3"],
+        ["ThemeArtSonicRunning", "Copyrighted"],
+        ["ThemeArtHouseCrests", "Copyrighted"],
+        ["ThemeArtEnterpriseModel", "SmithsonianTerms"],
+        ["ThemeArtEnterpriseD", "Copyrighted"],
+        ["TriggerEffectGenerator", "Mit"],
+        ["Vosk", "Apache2"],
+        ["ZstdSharp", "Mit"],
+        ["Hidapi", "BsdStyle"],
+        ["Monado", "Bsl1"],
+        ["OpenVR", "Bsd3"],
+        ["PcscSharp", "Bsd2"]
+    ];
+    var CW = {
+        About_ApexSenseBridge: "ApexSenseBridge",
+        About_ApexSenseBridgeDesc: "Flydigi Apex trigger effect translation and write pacing, the Apex 6 Pro trigger rendering, haptic stream and lighting block, and the Apex 5 lighting writes, by ReynArts.",
+        About_BouncyCastle: "Bouncy Castle",
+        About_BouncyCastleDesc: "Cryptography for Remote Link pairing and transport (X25519, Ed25519, ChaCha20-Poly1305).",
+        About_Bs2b: "bs2b",
+        About_Bs2bDesc: "Bauer stereophonic-to-binaural crossfeed for headphone output.",
+        About_Concentus: "Concentus",
+        About_ConcentusDesc: "Pure C# Opus encoder that drives DualSense speaker audio over Bluetooth. By Logan Stromberg.",
+        About_EdRefCard2: "EDRefCard2",
+        About_EdRefCard2Desc: "Elite Dangerous default presets behind the Space Sim starter profile, by Richard Buckle.",
+        About_Fusion: "Fusion",
+        About_FusionDesc: "Tilt-compensated compass heading for compass yaw, ported to C#, by x-io Technologies.",
+        About_GamepadMotionHelpers: "GamepadMotionHelpers",
+        About_GamepadMotionHelpersDesc: "Player-space and world-space gyro conversion, by JibbSmart.",
+        About_AnalogKeyboardRefs: "HallJoy, Soup, and AnalogSense",
+        About_AnalogKeyboardRefsDesc: "Analog keyboard input ports HallJoy\u2019s keyboard routes, key tables, and model catalogs to C# (AGPL-3.0, PashOK7) and follows Soup and the AnalogSense JavaScript SDK (MIT, Calamity, Inc.), checked against the Wooting Analog SDK (MPL-2.0). Other keyboards follow AnalogKeys (MIT, Nisayera), KeyAxis (MIT, RigZeeel), HallEffectAnalogMapper (MIT, Ricards Mironovs), libhmk and hmkconf (GPL-3.0-or-later, peppapighs), and the Soup forks of DenkiSuki, LeiterConsulting, and paysdelest (MIT). Report formats and key tables also come from Razer\u2019s Synapse Web and NuPhy\u2019s NuPhyIO configurators, OpenRazer (GPL-2.0-or-later), Abbytech\u2019s razer-analog-keyboard, TinyUSB (MIT), and Sainan\u2019s capture notes.",
+        About_HIDMaestro: "HIDMaestro",
+        About_HIDMaestroDesc: "User-mode virtual HID controller engine (replaces ViGEmBus and vJoy).",
+        About_JoyShockMapper: "JoyShockMapper",
+        About_JoyShockMapperDesc: "Winding-angle steering and lean math, by JibbSmart and Electronicks.",
+        About_Kaldi: "Kaldi, OpenFst, OpenBLAS, and CLAPACK",
+        About_KaldiDesc: "The speech decoder, transducer library, and linear algebra inside libvosk.dll. Kaldi and OpenFst: Apache-2.0. OpenBLAS and CLAPACK: BSD 3-Clause, with separate notices for GotoBLAS2 inside OpenBLAS and for the f2c runtime.",
+        About_Libinput: "libinput",
+        About_LibinputDesc: "Trackpad pointer acceleration curve for touchpad-to-mouse output. C# port of libinput\u2019s touchpad accel profile.",
+        About_McpSdk: "MCP C# SDK",
+        About_McpSdkDesc: "The Model Context Protocol server and client behind the assistant connection and PadForge.exe --mcp, by Model Context Protocol a Series of LF Projects, LLC. Contributions made before its move to Apache 2.0, and the mcpdotnet code it grew from, are under MIT.",
+        About_MsExtensions: "Microsoft.Extensions Abstractions",
+        About_MsExtensionsDesc: "Microsoft.Extensions.AI.Abstractions, Logging.Abstractions and DependencyInjection.Abstractions, which the MCP C# SDK is built on, by Microsoft.",
+        About_MvvmToolkit: "MVVM Toolkit",
+        About_MvvmToolkitDesc: "CommunityToolkit.Mvvm for data binding.",
+        About_NAudio: "NAudio",
+        About_NAudioDesc: "WASAPI loopback capture for the controller-audio mirror and the audio-bass trigger rumble. NAudio.Midi, which PadForge does not ship, is also the reference for the legacy MIDI API\u2019s WinMM declarations and port sequences, for the rule that a Note On with velocity 0 is a Note Off, and for the on/off controllers such as sustain. By Mark Heath.",
+        About_NefariusDevMgmt: "Nefarius.Utilities.DeviceManagement",
+        About_DotNet: ".NET 10",
+        About_Nipplejs: "nipplejs",
+        About_NipplejsDesc: "Touch joystick in the phone Web Controller, by Yoann Moinet.",
+        About_OpenHmd: "OpenHMD",
+        About_OpenHmdDesc: "The Rift DK1 sensor fusion in the SDL fork is a port of OpenHMD\u2019s. Copyright 2013 Fredrik Hultin, Jakob Bornecrantz. Ships inside SDL3.dll.",
+        About_OpenRgb: "OpenRGB",
+        About_OpenRgbDesc: "Detection rules, report frames, LED tables, and key layouts for the lighting families PadForge drives directly, ported and generated from OpenRGB, and the DualSense and DualShock 4 lightbar bytes.",
+        About_ProtobufNet: "protobuf-net",
+        About_ProtobufNetDesc: "Protocol Buffers serializer SteamKit2 uses for the Steam wire protocol, by Marc Gravell.",
+        About_QDollar: "$Q Recognizer",
+        About_QDollarDesc: "Touchpad shape-template matcher (Circle / Square / Triangle / Z / Checkmark and custom recorded gestures). C# re-derivation of the JavaScript reference by Magrofuoco, Vatavu, Anthony, and Wobbrock.",
+        About_Qmk: "QMK Firmware",
+        About_QmkDesc: "Key positions and base-layer keys of the keyboards the Keyboard + Mouse preview draws, generated from QMK\u2019s layout data and Keychron\u2019s QMK fork.",
+        About_QrCodeGen: "QR-Code-generator",
+        About_QrCodeGenDesc: "Byte-mode QR encoder for the Web Controller\u2019s addresses, ported from Nayuki\u2019s reference implementation.",
+        About_SDL3: "SDL3",
+        About_SDL3Desc: "Controller input and enumeration.",
+        About_GameControllerDb: "SDL_GameControllerDB",
+        About_GameControllerDbDesc: "Community gamepad mapping database PadForge\u2019s bundled mappings extend.",
+        About_SipSorcery: "SIPSorcery",
+        About_SipSorceryDesc: "The STUN message layout and XOR-MAPPED-ADDRESS decode behind Remote Link\u2019s NAT traversal, vendored from its C# source, by Aaron Clauson. Its license adds a use restriction in section 2.",
+        About_SteamKit2: "SteamKit2",
+        About_SteamKit2Desc: "Steam network client that fetches Steam Workshop controller configs over an anonymous session, by Ryan Stecker and the SteamRE Team. LGPL-2.1-or-later (license.txt), LGPL-2.1-only (NuGet).",
+        About_ThemeArtVaderHelmet: "Theme Picture: Darth Vader\u2019s Helmet",
+        About_ThemeArtVaderHelmetDesc: "A Lucasfilm promotional photo for Revenge of the Sith: the picture of the Star Wars theme Dark Side. Found on Wookieepedia.",
+        About_ThemeArtLogos: "Theme Picture: Franchise Logos",
+        About_ThemeArtLogosDesc: "The logos of Sonic the Hedgehog, The Lord of the Rings, Harry Potter, Star Wars, Star Trek: The Original Series and Star Trek: The Next Generation on the starter themes\u2019 pictures. Found on Wikimedia Commons, which marks each as a plain text logo in the public domain. Each is its owner\u2019s trademark.",
+        About_ThemeArtHobbiton: "Theme Picture: Hobbiton",
+        About_ThemeArtHobbitonDesc: "The Hobbiton film set in New Zealand, a photo by Jackie.lck: the picture of The Lord of the Rings theme The One Ring. Found on Wikimedia Commons.",
+        About_ThemeArtHogwarts: "Theme Picture: Hogwarts Castle",
+        About_ThemeArtHogwartsDesc: "A frame of the Hogwarts Legacy trailer from the game\u2019s own YouTube channel: the picture of the Harry Potter theme Gryffindor. Found on Wikimedia Commons.",
+        About_ThemeArtMiddleEarthMap: "Theme Picture: Map of Middle-earth",
+        About_ThemeArtMiddleEarthMapDesc: "A map of Middle-earth: the picture of The Lord of the Rings theme Map of Middle-earth. Found on The One Wiki to Rule Them All, which names no artist.",
+        About_ThemeArtFalcon: "Theme Picture: Millennium Falcon",
+        About_ThemeArtFalconDesc: "The full-size Millennium Falcon at Galaxy\u2019s Edge, a photo by Tom\u00e1s Del Coro: the picture of the Star Wars theme Opening Crawl. Found on Wikimedia Commons.",
+        About_ThemeArtSonicKronos: "Theme Picture: Sonic on Kronos Island",
+        About_ThemeArtSonicKronosDesc: "A frame of the Sonic Frontiers trailer from SEGA\u2019s own YouTube channel: the picture of the Sonic the Hedgehog theme Blue Blur. Found on Wikimedia Commons.",
+        About_ThemeArtSonicRunning: "Theme Picture: Sonic Running",
+        About_ThemeArtSonicRunningDesc: "SEGA\u2019s art made for Sonic Lost World: the picture of the Sonic the Hedgehog theme Night Run. Found on Sonic Wiki Zone.",
+        About_ThemeArtHouseCrests: "Theme Picture: The Four House Crests",
+        About_ThemeArtHouseCrestsDesc: "The four Hogwarts house crests, drawn by Atomhawk Design for Pottermore: the picture of the Harry Potter theme Four Houses. Found on the Harry Potter Wiki.",
+        About_ThemeArtEnterpriseModel: "Theme Picture: USS Enterprise Studio Model",
+        About_ThemeArtEnterpriseModelDesc: "The model filmed for the original Star Trek series, photographed by the Smithsonian National Air and Space Museum, which holds it: the picture of the Star Trek theme LCARS.",
+        About_ThemeArtEnterpriseD: "Theme Picture: USS Enterprise-D",
+        About_ThemeArtEnterpriseDDesc: "A frame of Star Trek: The Next Generation: the picture of the Star Trek theme Starfleet. Found on Memory Alpha.",
+        About_TriggerEffectGenerator: "TriggerEffectGenerator",
+        About_TriggerEffectGeneratorDesc: "DualSense adaptive-trigger effect layouts and zone packing, reproduced in C#, by John \u201cNielk1\u201d Klein.",
+        About_Vosk: "Vosk",
+        About_VoskDesc: "Offline speech recognizer that hears voice macro phrases. By Alpha Cephei. The model ships inside PadForge.",
+        About_ZstdSharp: "ZstdSharp",
+        About_ZstdSharpDesc: "Zstandard decompression SteamKit2 uses for Steam depot chunks, a C# port of the zstd library by Oleg Stepanischev.",
+        About_Hidapi: "HIDAPI",
+        About_HidapiDesc: "The HID layer compiled into the bundled SDL3.dll, by Alan Ott, Signal 11 Software.",
+        About_Monado: "Monado",
+        About_MonadoDesc: "The Windows Mixed Reality configuration key in the SDL fork comes from Monado. Copyright 2021 Jan Schmidt. Ships inside SDL3.dll.",
+        About_OpenVR: "OpenVR API",
+        About_OpenVRDesc: "Valve\u2019s OpenVR client API: VR headsets and motion controllers as input sources. The native runtime is loaded from your own SteamVR installation.",
+        About_PcscSharp: "pcsc-sharp",
+        About_PcscSharpDesc: "WinSCard signatures and the reader-monitoring call sequence behind NFC tag input, by Daniel Mueller.",
+        About_License_BsdStyle: "BSD-style",
+        About_License_Bsd2: "BSD 2-Clause",
+        About_License_Apache2: "Apache-2.0",
+        About_License_Bsd3: "BSD 3-Clause",
+        About_License_Bsl1: "BSL-1.0",
+        About_License_CcBy2: "CC BY 2.0",
+        About_License_CcBy3: "CC BY 3.0",
+        About_License_CcBySa2: "CC BY-SA 2.0",
+        About_License_Copyrighted: "Copyrighted",
+        About_License_Gpl2OrLater: "GPL-2.0-or-later",
+        About_License_Gpl3OrLater: "GPL-3.0-or-later",
+        About_License_Mit: "MIT",
+        About_License_PublicDomain: "Public domain",
+        About_License_Several: "Several licenses",
+        About_License_SmithsonianTerms: "Smithsonian terms of use",
+        About_License_Zlib: "zlib"
+    };
+    // The English names, which the list is ordered by in every language.
+    var ENGLISH = {};
+    CREDITS.forEach(function (c) { ENGLISH[c[0]] = CW["About_" + c[0]]; });
+    BoxWords(CW);
+    // Files some of the descriptions name are PadForge's for Windows. On the
+    // box the same code is in these.
+    var FILES = { "libvosk.dll": "libvosk.so", "SDL3.dll": "libSDL3.so.0" };
 
     // AboutPage.xaml.cs 24: the rows the credits show while the list is
     // folded.
@@ -121,14 +298,32 @@
         return credit.folds.some(function (text) { return text.indexOf(q) >= 0; });
     }
 
-    // The notices' entries as credits, in English name order: leading
+    // A credit, with its texts folded for the search and its place in the
+    // list, which its English name gives.
+    function makeCredit(english, name, desc, chip) {
+        return {
+            name: name, desc: desc, chip: chip,
+            order: english.replace(/^[^A-Za-z0-9]+/, "").toLowerCase(),
+            folds: [name, desc, chip || ""].map(fold)
+        };
+    }
+
+    function padForgeCredits() {
+        return CREDITS.map(function (c) {
+            var key = "About_" + c[0], desc = CW[key + "Desc"] || "";
+            Object.keys(FILES).forEach(function (f) { desc = desc.replace(f, FILES[f]); });
+            return makeCredit(ENGLISH[c[0]], CW[key], desc, CW["About_License_" + c[1]]);
+        });
+    }
+
+    // PadForge's credits and the notices' entries, in English name order: leading
     // symbols set aside, case folded, compared by code unit, the order
     // PublishedFactsTests.cs 1430-1433 keeps CreditsList in.
     function readNotices(text) {
         var doc = new DOMParser().parseFromString(text, "text/html");
         var plain = function (s) { return (s || "").replace(/\s+/g, " ").trim(); };
         var h1 = doc.querySelector("h1");
-        var rows = Array.prototype.map.call(doc.querySelectorAll("h2"), function (h2, index) {
+        var rows = Array.prototype.map.call(doc.querySelectorAll("h2:not(.not-a-credit)"), function (h2) {
             var desc = null;
             for (var n = h2.nextElementSibling; n && n.tagName !== "H2"; n = n.nextElementSibling) {
                 if (n.tagName === "P") { desc = n; break; }
@@ -137,17 +332,10 @@
             // The notices name every credit in English. PadForge words this
             // one's name in the interface's language.
             var name = plain(h2.textContent);
-            var credit = {
-                name: name === "Aurebesh font" ? W.About_AurebeshFont : name,
-                desc: desc ? plain(desc.textContent) : "",
-                chip: license ? plain(license) : null,
-                index: index
-            };
-            credit.order = credit.name.replace(/^[^A-Za-z0-9]+/, "").toLowerCase();
-            credit.folds = [credit.name, credit.desc, credit.chip || ""].map(fold);
-            return credit;
-        });
-        rows.sort(function (a, b) { return a.order < b.order ? -1 : a.order > b.order ? 1 : a.index - b.index; });
+            return makeCredit(name, name === "Aurebesh font" ? W.About_AurebeshFont : name,
+                desc ? plain(desc.textContent) : "", license ? plain(license) : null);
+        }).concat(padForgeCredits());
+        rows.sort(function (a, b) { return a.order < b.order ? -1 : a.order > b.order ? 1 : 0; });
         return { title: h1 ? plain(h1.textContent) : "", rows: rows };
     }
 

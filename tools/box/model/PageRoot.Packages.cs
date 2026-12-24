@@ -4,17 +4,21 @@
 // registry names its path (SoundPackageManager.cs 9-27). On the box the
 // user's file comes from the page, so the box keeps it beside the program,
 // the place PadForge's own words give for packages that stay portable
-// (Pad_Audio_Packages_Desc, Strings.resx 4399) and where it lands a
+// (Pad_Audio_Packages_Desc, Strings.resx 4455) and where it lands a
 // profile's bundled packages (ProfileTransfer.cs 264-279), and registers
 // it there. Create writes the new package there as well, registers it, and
 // hands the page a copy, as a save dialog's file goes to the page
-// (Transfers.cs).
+// (Transfers.cs). The pictures, icons and sounds that a setting names by
+// their path are kept here too, in a folder of their own.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml;
 using BoxModel.Channel;
 using PadForge.Common;
 using PadForge.Resources.Strings;
@@ -39,10 +43,15 @@ public sealed partial class PageRoot
 
     partial void ConfigurePackages(GraphWriter gw)
     {
+        // A file the box could not keep gets a notice, which the page shows
+        // over whatever window the file was picked in: PadForge's words, and
+        // the file's name.
+        s_notKept = file => _main.Settings.ShowConfirmDialog(
+            PadForge.Views.ConfirmDialog.OpenNotice(Strings.Instance.Extras_Automation_NotSaved, file), () => { });
         // Add Package... (PackageAdd_Click, PadPage.xaml.cs 3095-3108, and
         // IconPackageAdd_Click, 3158-3171) with the files the page posted
         // first, marked for an open dialog, since the dialog offers All
-        // Files beside the packages (Strings.resx 3631, 3637 and 3638). Each
+        // Files beside the packages (Strings.resx 3631, 3637 and 3638 at bb59658c8). Each
         // file the box takes is kept beside the program under the card's
         // package extension and registered, and a file that is no package
         // of the card's kind goes again. arg: { "tokens": [text] }, in the
@@ -55,7 +64,7 @@ public sealed partial class PageRoot
         // IconPackageCreate_Click, 3173-3197) with the sound or picture
         // files the page posted first, in the order they were picked. The
         // package takes the name the save dialog suggests (Strings.resx 677
-        // and 678), with " (2)" and up where a file of that name is there
+        // and 678 at bb59658c8), with " (2)" and up where a file of that name is there
         // already, since the box writes over no file. The page gets the
         // package as the save dialog's file, and a package PadForge does
         // not register, holding no file of the card's kind, is not kept.
@@ -93,35 +102,101 @@ public sealed partial class PageRoot
     /// (SoundPackageManager.cs 345 and IconPackageManager.cs 420).</summary>
     static string ProgramFolder => AppDomain.CurrentDomain.BaseDirectory;
 
+    /// <summary>The folder in it for the pictures, icons and sounds that a
+    /// setting names. Each is a copy the box made for that setting, and a
+    /// setting that takes another file, or goes, leaves its copy behind, which
+    /// <see cref="SweepKept"/> clears.</summary>
+    internal static string KeptFolder => Path.Combine(ProgramFolder, "kept");
+
     /// <summary>A free path beside the program for a file of that name:
     /// the name itself, else the name with " (2)" and up before its
     /// extension, as ProfileTransfer lands a package (ProfileTransfer.cs
     /// 468-476).</summary>
     static string FreePath(string fileName) => Transfers.FreePath(ProgramFolder, fileName);
 
-    /// <summary>Keeps an uploaded file beside the program under its own
-    /// stem and the card's package extension, as ProfileTransfer lands only
-    /// a package-named file there (ProfileTransfer.cs 265-276), so no
-    /// upload takes a program file's name or kind: the file there already
-    /// when it holds the same bytes, as TryLandEntry keeps one it finds
-    /// (459-466), else a copy at a free path. A stem with nothing in it is
-    /// "file", as a handed file's name is (Transfers.cs, Label). made says
-    /// whether this call wrote the file. Null when the copy fails.</summary>
-    static string Keep(string upload, string ext, out bool made)
+    /// <summary>Keeps an uploaded file in a folder, the program's for a
+    /// package or a theme and <see cref="KeptFolder"/> for the rest, under
+    /// its own stem and the extension of its kind, as ProfileTransfer lands
+    /// only a package-named file beside the program (ProfileTransfer.cs
+    /// 265-276), so no upload takes a program file's name or kind. That is
+    /// the file there already when it holds the same bytes, as TryLandEntry
+    /// keeps one it finds (459-466), else the upload itself, moved to a free
+    /// path. A stem with nothing in it is "file", as a handed file's name is
+    /// (Transfers.cs, Label). made says whether this call put the file there.
+    /// Null when the move fails, on a full card for one, after a notice that
+    /// says so (s_notKept).</summary>
+    internal static string Keep(string upload, string ext, string folder, out bool made)
     {
         made = false;
         string stem = Path.GetFileNameWithoutExtension(Path.GetFileName(upload)).Trim();
         string name = (stem.Length == 0 ? "file" : stem) + ext;
-        string same = Path.Combine(ProgramFolder, name);
+        string same = Path.Combine(folder, name);
         try
         {
             if (File.Exists(same) && SameBytes(upload, same)) return same;
-            string target = FreePath(name);
-            File.Copy(upload, target);
+            Directory.CreateDirectory(folder);
+            string target = Transfers.FreePath(folder, name);
+            // The uploads lie on the same disk, so this copies nothing.
+            File.Move(upload, target);
             made = true;
             return target;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            s_notKept?.Invoke(Path.GetFileName(upload));
+            return null;
+        }
+    }
+
+    /// <summary>Tells the page that a file could not be kept, by its
+    /// name.</summary>
+    static Action<string> s_notKept;
+
+    /// <summary>Deletes the files of <see cref="KeptFolder"/> that no setting
+    /// names, once at the program's start, before a page can add one. A
+    /// macro, a profile and a copied setting can all name the same file, so a
+    /// file stays while its name stands anywhere in the settings file. When
+    /// that file is not there or was not read, or a copy of one that was not
+    /// read lies beside it (SettingsService.cs 659-667), nothing goes.
+    /// </summary>
+    internal static void SweepKept(string folder, string settings, Action<string> log)
+    {
+        try
+        {
+            if (!Directory.Exists(folder) || !File.Exists(settings)) return;
+            string[] files = Directory.GetFiles(folder);
+            if (files.Length == 0) return;
+            if (Directory.GetFiles(Path.GetDirectoryName(Path.GetFullPath(settings)), Path.GetFileName(settings) + ".unreadable-*").Length > 0) return;
+            string text = TextOf(settings);
+            int gone = 0;
+            foreach (string file in files)
+            {
+                if (text.Contains(Path.GetFileName(file), StringComparison.Ordinal)) continue;
+                File.Delete(file);
+                gone++;
+            }
+            if (gone > 0) log($"model: {gone} pictures, icons and sounds that no setting names are gone");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or XmlException)
+        {
+            log("model: the kept pictures, icons and sounds were not looked through: " + e.Message);
+        }
+    }
+
+    /// <summary>Every text and attribute of an XML file, a line each. Some of
+    /// PadForge's settings are JSON, which writes a letter outside ASCII as
+    /// its code, so those are read as letters too.</summary>
+    static string TextOf(string xml)
+    {
+        var all = new StringBuilder();
+        using (var reader = XmlReader.Create(xml))
+            while (reader.Read())
+            {
+                if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA) all.Append(reader.Value).Append('\n');
+                while (reader.MoveToNextAttribute()) all.Append(reader.Value).Append('\n');
+            }
+        string text = all.ToString();
+        return text + Regex.Replace(text, @"\\u([0-9A-Fa-f]{4})", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
     }
 
     static bool SameBytes(string a, string b)
@@ -155,7 +230,7 @@ public sealed partial class PageRoot
             if (!Transfers.TakeUpload(token, out string upload)) continue;
             try
             {
-                string kept = Keep(upload, ext, out bool made);
+                string kept = Keep(upload, ext, ProgramFolder, out bool made);
                 if (kept != null && register(kept) == null && made) TryDelete(kept);
             }
             finally { Transfers.Remove(upload); }

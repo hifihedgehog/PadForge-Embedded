@@ -119,7 +119,7 @@
         var manage = qa("button", page).filter(function (b) { return b.textContent === "Manage Chat Commands"; })[0];
         await press(manage, "Manage Chat Commands");
         var frame = await B.waitFor(function () { var f = q(".pr-dialog.cc-dialog"); return shows(f) && qa(".cc-row", f).length && f; }, 8000, "the dialog");
-        var rows = qa(".cc-row", frame), list = rows[0].closest(".cc-list") || rows[0].parentElement;
+        var rows = qa(".cc-row", frame), list = rows[0].parentElement;
         var words = rows.map(function (r) { return q(".cc-row-word", r).textContent; });
         out.notes.push("the list holds " + rows.length + " words");
         need(rows.length > 12, "the list holds too few words for a page");

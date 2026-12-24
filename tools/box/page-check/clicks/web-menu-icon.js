@@ -1,6 +1,6 @@
 // Checks a menu cell's picture on a phone's Web Menus page, which PadForge
 // serves at /api/menuicon under a token once the picture reads
-// (WebMenusService.cs 200-210, WebControllerServer.cs 991-995). The run
+// (WebMenusService.cs 200-210, WebControllerServer.cs 991-995 at bb59658c8). The run
 // joins the box's Web Controller as WebAssets/menus.html does (197), has
 // PadForge make an Xbox controller for the phone, makes a menu there with
 // New Menu's command, sets it to Touch Grid, the one kind Web Menus lists
@@ -10,8 +10,8 @@
 // has the file's own size, and an address with another token gives none. A
 // second cell with an emoji comes as text. The controller, the phone's row
 // and any Web Controller value the run set are put back at the end. The
-// file the box kept stays beside its program: delete IconRunWeb*.png there
-// after the run. Copy the settings first and put them back after.
+// file the box kept goes with its next start (model/PageRoot.Packages.cs,
+// SweepKept). Copy the settings first and put them back after.
 //
 // The Web Controller serves HTTPS with a self-signed certificate, so run it
 // with box-click's --ignore-certificate-errors.

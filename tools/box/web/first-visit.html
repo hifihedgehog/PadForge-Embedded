@@ -23,16 +23,11 @@
     :root {
         --BodyFontFamily: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
         --DisplayFontFamily: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-        --EmberRingBrush: rgba(255, 107, 44, 0.549);
-        --EmberCardPickBrush: #24160D;
         --ColdBrush: #7CC7EA;
         --TextFillColorPrimaryBrush: #EEF2F7;
         --TextFillColorSecondaryBrush: #A9B4C4;
-        --TextFillColorTertiaryBrush: #8693A6;
-        --TextFillColorDisabledBrush: #566278;
         --ApplicationBackgroundBrush: #0B1018;
         --CardBackgroundFillColorDefaultBrush: #121925;
-        --CardBackgroundFillColorSecondaryBrush: #18202E;
         --CardStrokeColorDefaultBrush: #1E2734;
         --CardStrokeColorDefaultTop: #2C374A;
         --ControlElevationBorderBrush: #2A3546;
@@ -48,13 +43,6 @@
         --AccentFillColorSecondaryBrush: #FF8A57;
         --AccentFillColorTertiaryBrush: #C43D0C;
         --AccentButtonForeground: #160A03;
-        --TextControlBackground: #0D131D;
-        --TextControlBackgroundPointerOver: #101724;
-        --TextControlBackgroundFocused: #0D131D;
-        --TextControlPlaceholderForeground: #8693A6;
-        --TextControlButtonForeground: #A9B4C4;
-        --TextControlElevationBorderBrush: #2A3546;
-        --SubtleFillColorSecondary: rgba(255, 255, 255, 0.059);
         --SystemFillColorCritical: #FF99A4;
         --SystemFillColorCriticalBackground: #442726;
         --SystemFillColorAttentionBackground: rgba(255, 255, 255, 0.031);
@@ -82,7 +70,7 @@
     /* controls.css, SymbolIcon. */
     .ui-symbol { display: inline-block; flex: none; fill: currentColor; vertical-align: middle; }
 
-    /* controls.css, CardControl. */
+    /* WPF-UI's CardControl (CardControl.xaml). */
     .ui-card {
         display: flex;
         align-items: center;
@@ -95,11 +83,8 @@
         background: var(--CardBackgroundFillColorDefaultBrush);
         text-align: start;
     }
-    .ui-card > .ui-card-icon { flex: none; display: flex; margin-inline-end: 14px; color: var(--TextFillColorPrimaryBrush); }
     .ui-card > .ui-card-head { flex: 1 1 auto; min-width: 0; }
-    .ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-inline-start: 14px; color: var(--TextFillColorSecondaryBrush); }
     .ui-card-header { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
-    .ui-card-desc { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
 
     /* controls.css, Button and its Primary appearance. */
     .ui-button {

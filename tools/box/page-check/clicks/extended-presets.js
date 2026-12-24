@@ -10,7 +10,7 @@
 //   which changes nothing (336-337). It opens it again, imports the preset
 //   from a file the page hands the box (187-232), exports it (143-166),
 //   and closes the dialog, which picks the preset on the slot
-//   (PadPage.xaml.cs 5821-5832). Then it waits for the box to save.
+//   (PadPage.xaml.cs 5821-5832 at bb59658c8). Then it waits for the box to save.
 //   --set '{"phase":"saved","id":id,"name":name}' checks that the slot and
 //   the list kept the preset across the restart, then deletes it (171-185):
 //   the first confirm is canceled and the second taken. While the confirm

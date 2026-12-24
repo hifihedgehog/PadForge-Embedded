@@ -1,6 +1,6 @@
 // The mapping rows a Keyboard + Mouse slot's table leaves out. PadForge
 // filters the table's own view (ApplyMappingPickerFilter, PadViewModel.cs
-// 1671-1765) by the surface mode and by what each half's device can send
+// 1671-1765 at bb59658c8) by the surface mode and by what each half's device can send
 // (RowMatchesSurface, 1617-1636). The page reads the whole of Mappings and
 // filters it by the search and the scope, which are its own to know, so the
 // box tells it which rows PadForge's rule leaves out, by their targets.

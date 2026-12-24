@@ -18,10 +18,7 @@
 #     DKMS builds the module for the new kernel as it arrives.
 #  2. Makes the system user _padforge, whose home /var/lib/padforge-embedded
 #     holds the box's program, because PadForge keeps its settings and other
-#     files beside its program (App.xaml.cs 531, SettingsService.cs 251). A
-#     box installed before the user had that name gets its account and group
-#     renamed from padforge, and its unit, udev rule and setup helper take
-#     the new name before the new ones replace them.
+#     files beside its program (App.xaml.cs 531, SettingsService.cs 251 at bb59658c8).
 #  3. Makes the new version ready beside the old one, for these places: the
 #     program for that home, SDL, the shim, the bridge and its script for
 #     /usr/lib/padforge-embedded, the page and the controller art in
@@ -31,10 +28,10 @@
 #     hid-wiimote, to hid-generic (hid-generic-rebind).
 #  4. Builds Raw Gadget with DKMS for each installed kernel.
 #  5. Stops the box and puts what steps 3 and 4 made ready in place. Up to
-#     here the box that was there runs on, unless step 2 renames its account,
-#     and a full card, a failed build or a cut leaves it as it was. Raw Gadget
-#     loads at boot, and its node is open to the box's group alone, so the
-#     bridge runs as the box's user and nothing runs under sudo.
+#     here the box that was there runs on, and a full card, a failed build or
+#     a cut leaves it as it was. Raw Gadget loads at boot, and its node is open
+#     to the box's group alone, so the bridge runs as the box's user and nothing
+#     runs under sudo.
 #  6. On a Raspberry Pi, turns the USB-C port into a USB device port
 #     (dtoverlay=dwc2,dr_mode=peripheral in config.txt), which takes effect
 #     after a reboot, and installs padforge-embedded-bootloader.service,
@@ -61,6 +58,9 @@
 # same script builds an image's root, where the running kernel is the build
 # machine's.
 set -eu
+# What this script builds and writes is read by the box's user, whatever the
+# umask of whoever runs it.
+umask 022
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 start=yes
@@ -168,88 +168,42 @@ if [ -n "$half" ]; then
     # shellcheck disable=SC2086
     apt install -y --no-install-recommends --no-remove --reinstall $half || say "not everything that was cut short could be installed again"
 fi
+# Whether each of these packages is installed whole.
+has() {
+    for q in "$@"; do
+        dpkg-query -W -f '${db:Status-Status} ${db:Status-Eflag}\n' "$q" 2> /dev/null | grep -qx 'installed ok' || return 1
+    done
+}
 say "installing packages"
+# apt fails without a network when the lists that are here name a newer package.
+# An update can begin before the box is on its network, and one that finds all
+# it needs goes on with it.
 # shellcheck disable=SC2086
 apt install -y --no-install-recommends $runtime $build || {
-    apt install -y --no-install-recommends --no-remove --fix-broken
-    apt install -y --no-install-recommends $runtime $build
+    apt install -y --no-install-recommends --no-remove --fix-broken &&
+        apt install -y --no-install-recommends $runtime $build
+} || {
+    has $runtime $build || { say "not every package that the box needs could be installed"; exit 1; }
+    say "the packages could not be brought up to date, and the box has all of them"
 }
 
 # 2. The box's user. Debian's adduser lets a system account's name begin
 # with _ and not a person's (SYS_NAME_REGEX and NAME_REGEX in
 # /etc/adduser.conf), and the image's _apt begins with it too, so the name
 # padforge stays free for the user's own account, which Raspberry Pi
-# Imager can make. useradd, usermod and groupmod take the name
-# (is_valid_name in shadow's lib/chkname.c at 4.17.4). A box installed
-# before had the system account padforge. It is found by its home and its
-# system UID, not by its name, since a person's account can now have that
-# name, and it keeps its UID and GID, so its files keep their owner. It is
-# renamed as rpi-preseed renames the first user (apply_user and
-# _rename_user_live in src/apply/user.sh at 01a35de): never while a process
-# runs as it, with usermod and then groupmod, and the files that name it
-# are rewritten at once, so a run that stops before the new files replace
-# them leaves a box that starts under the new name. Every check that can
-# refuse runs before anything changes.
+# Imager can make. useradd takes the name (is_valid_name in shadow's
+# lib/chkname.c at 4.17.4).
 U=_padforge
 getent group input > /dev/null || groupadd --system input
-acct=$(awk -F: -v h="$H" '$6 == h && $3 > 0 && $3 < 1000 { print $1; exit }' /etc/passwd)
-grp=
-if [ -n "$acct" ]; then
-    grp=$(getent group "$(id -g "$acct")" | cut -d: -f1)
-    if [ "$acct" != "$U" ] && getent passwd "$U" > /dev/null; then
-        say "the account $U exists and its home is not $H, so the box's account $acct keeps its name"
-        exit 1
-    fi
-    if [ "$grp" = padforge ] && getent group "$U" > /dev/null; then
-        say "the group $U exists and is not the box's, so the box's group padforge keeps its name"
-        exit 1
-    fi
-fi
-if [ -n "$acct" ] && { [ "$acct" != "$U" ] || [ "$grp" = padforge ]; }; then
-    was=no
-    if box_up; then
-        say "stopping the running box"
-        systemctl stop padforge-embedded.service
-        was=yes
-    fi
-    # usermod refuses an account that a process has as its real, effective
-    # or saved UID (user_busy, lib/user_busy.c 137-139, called at
-    # src/usermod.c 2195-2207 in shadow at 4.17.4), and the box would stay
-    # stopped. This looks for the same three on every thread, starts the
-    # box again and refuses before anything changes. pgrep -u, which
-    # rpi-preseed uses, sees the effective UID alone.
-    if ps -e -L -o ruid=,euid=,suid= | awk -v u="$(id -u "$acct")" '$1 == u || $2 == u || $3 == u { f = 1 } END { exit !f }'; then
-        say "a process still runs as $acct, so the box's account keeps its name"
-        if [ "$was" = yes ]; then systemctl start padforge-embedded.service; fi
-        exit 1
-    fi
-    if [ "$acct" != "$U" ]; then
-        usermod -l "$U" "$acct"
-        say "renamed the box's account $acct to $U"
-        acct=$U
-    fi
-    if [ "$grp" = padforge ]; then
-        groupmod -n "$U" padforge
-        say "renamed the box's group padforge to $U"
-    fi
-fi
-if [ -z "$acct" ]; then
+if ! getent passwd "$U" > /dev/null; then
     if getent group "$U" > /dev/null; then opt="--gid $U"; else opt=--user-group; fi
     # shellcheck disable=SC2086
     useradd --system $opt --home-dir "$H" --no-create-home --shell /usr/sbin/nologin \
         --comment "PadForge Embedded" "$U"
+elif [ "$(getent passwd "$U" | cut -d: -f6)" != "$H" ]; then
+    say "the account $U exists and its home is not $H, so it is not the box's"
+    exit 1
 fi
-# The unit, the udev rule and the setup helper that an earlier install put
-# in place name the account until steps 5, 7 and 8 replace them, so they
-# take its new name now, as rpi-preseed rewrites the sudoers files that
-# name the first user after its rename.
-for f in /etc/systemd/system/padforge-embedded.service /etc/udev/rules.d/70-padforge-embedded.rules "$L/setup-helper"; do
-    if [ -f "$f" ] && grep -qE '^(User|Group)=padforge$|GROUP="padforge"|^PAGE_USER = "padforge"$' "$f"; then
-        sed -i -e 's/^User=padforge$/User=_padforge/' -e 's/^Group=padforge$/Group=_padforge/' \
-            -e 's/GROUP="padforge"/GROUP="_padforge"/' -e 's/^PAGE_USER = "padforge"$/PAGE_USER = "_padforge"/' "$f"
-        say "$f now names $U"
-    fi
-done
 install -d -o "$U" -g "$U" -m 0750 "$H"
 
 # 3. The program and its parts. Everything is made ready beside what is there
@@ -369,8 +323,9 @@ fi
 
 # 5. The box stops, and the new files take the old ones' places by their names
 # alone, which needs no room and takes a moment. The mark $L/.installing is
-# there meanwhile. The update helper finds it after a cut and runs the
-# installation again (update_helper.py, clean).
+# there meanwhile. When a cut ends an update from the page, the update helper
+# finds it at its next start and runs the installation again (update_helper.py,
+# clean). An installation begun by hand is run again by hand.
 #
 # The file system may hold what was written for half a minute, and a new name
 # must not reach the card before what it names. The payload goes with it, which
@@ -449,9 +404,12 @@ install -d -m 0755 /etc/systemd/system.conf.d /etc/systemd/logind.conf.d
 put 0644 "$here/padforge-embedded-system.conf" /etc/systemd/system.conf.d/padforge-embedded.conf
 put 0644 "$here/padforge-embedded-logind.conf" /etc/systemd/logind.conf.d/padforge-embedded.conf
 put 0644 "$here/padforge-embedded-power-switch.rules" /etc/udev/rules.d/70-power-switch.rules
-# bluetoothd's settings for Bluetooth LE controllers (padforge-embedded-bluez.conf).
+# bluetoothd's settings for Bluetooth LE controllers (padforge-embedded-bluez.conf),
+# and its unit's, which name that file. A change to either restarts bluetoothd.
 bluez=same
-if [ -x /usr/libexec/bluetooth/bluetoothd ] && ! cmp -s "$here/padforge-embedded-bluez.conf" /etc/bluetooth/padforge-embedded.conf; then
+if [ -x /usr/libexec/bluetooth/bluetoothd ] &&
+    ! { cmp -s "$here/padforge-embedded-bluez.conf" /etc/bluetooth/padforge-embedded.conf &&
+        cmp -s "$here/padforge-embedded-bluetooth.conf" /etc/systemd/system/bluetooth.service.d/padforge-embedded.conf; }; then
     bluez=new
     install -d -m 0755 /etc/systemd/system/bluetooth.service.d
     put 0644 "$here/padforge-embedded-bluetooth.conf" /etc/systemd/system/bluetooth.service.d/padforge-embedded.conf
@@ -547,6 +505,13 @@ if [ "$live" = yes ]; then
     systemctl daemon-reload
     [ "$bluez" = same ] || systemctl try-restart bluetooth.service || say "bluetoothd did not take the box's settings, see journalctl -u bluetooth"
     udevadm control --reload
+    # modprobe leaves a module that is loaded as it is, and an update can bring
+    # another version. The box is stopped, so nothing holds the old one.
+    loaded=$(cat /sys/module/raw_gadget/srcversion 2> /dev/null || true)
+    new=$(modinfo -F srcversion raw_gadget 2> /dev/null || true)
+    if [ -n "$loaded" ] && [ -n "$new" ] && [ "$loaded" != "$new" ]; then
+        modprobe -r raw_gadget 2> /dev/null || say "the old raw_gadget stays loaded until a reboot"
+    fi
     modprobe raw_gadget 2> /dev/null || say "raw_gadget did not load for the running kernel $(uname -r)"
     modprobe uinput 2> /dev/null || say "uinput did not load for the running kernel $(uname -r)"
     udevadm trigger --subsystem-match=hidraw --subsystem-match=misc --action=change

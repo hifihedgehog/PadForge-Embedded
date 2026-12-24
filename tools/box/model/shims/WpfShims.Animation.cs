@@ -57,7 +57,7 @@ namespace System.Windows.Media
         public ArcSegment(Point point, Size size, double rotationAngle, bool isLargeArc, SweepDirection sweepDirection, bool isStroked)
         {
             (Point, Size, RotationAngle) = (point, size, rotationAngle);
-            (IsLargeArc, SweepDirection, IsStroked) = (isLargeArc, sweepDirection, isStroked);
+            (IsLargeArc, SweepDirection) = (isLargeArc, sweepDirection);
         }
 
         public Point Point { get; set; }
@@ -65,6 +65,5 @@ namespace System.Windows.Media
         public double RotationAngle { get; set; }
         public bool IsLargeArc { get; set; }
         public SweepDirection SweepDirection { get; set; }
-        public bool IsStroked { get; set; }
     }
 }

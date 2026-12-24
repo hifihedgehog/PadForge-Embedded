@@ -434,7 +434,7 @@
    row of its own, each control centered on it. A part narrower than its
    controls clips them, as WPF clips an element arranged narrower than it
    asked (wpf FrameworkElement.cs 4597-4607 and 4862-4874). The clip
-   leaves 2 for the focus ring (shell.css 268), which WPF draws in the
+   leaves 2 for the focus ring (shell.css, :focus-visible), which WPF draws in the
    adorner layer, apart from the part's clip (wpf KeyboardNavigation.cs
    849-865). */
 .pr-sc-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; margin: 2px 0; }

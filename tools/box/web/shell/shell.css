@@ -148,9 +148,7 @@
 
     /* WPF-UI's surface keys as PadForge pins them (EmberTheme.cs 276-284). */
     --ApplicationBackgroundBrush: #0B1018;
-    --SolidBackgroundFillColorBaseBrush: #0B1018;
     --NavigationViewContentBackground: #0B1018;
-    --NavigationViewContentGridBorderBrush: #161E2B;
     --NavigationViewItemBackgroundSelected: #141C2A;
     --NavigationViewItemBackgroundPointerOver: #121925;
     --NavigationViewItemBackgroundPressed: #141B27;
@@ -185,14 +183,7 @@
     --AccentFillColorDefaultBrush: #FF6B2C;
     --AccentFillColorSecondaryBrush: #FF8A57;
     --AccentFillColorTertiaryBrush: #C43D0C;
-    /* The Primary button's words as the end of ApplyAccent holds them:
-       the dark ink where it reads on the fills, and white on the pressed
-       fill, where the dark ink does not (ThemeEngine.cs 216-288). */
-    --AccentButtonForeground: #160A03;
-    --AccentButtonForegroundPointerOver: #FFFFFF;
     --AccentButtonBackground: #FF6B2C;
-    --AccentButtonBackgroundPointerOver: #FF8A57;
-    --AccentButtonBackgroundPressed: #C43D0C;
     --ComboBoxBackground: #18202E;
     --ComboBoxBackgroundFocused: #18202E;
     --ComboBoxBackgroundPointerOver: #212C3D;
@@ -251,7 +242,6 @@
     --ControlStrongStrokeColorDefault: rgba(255, 255, 255, 0.545);
     --ControlStrongStrokeColorDisabled: rgba(255, 255, 255, 0.157);   /* #28FFFFFF, 84 */
     --TextFillColorDisabled: rgba(255, 255, 255, 0.365);               /* #5DFFFFFF, 30 */
-    --ControlStrongFillColorDefault: rgba(255, 255, 255, 0.545);
     --ControlSolidFillColorDefault: #454545;
     /* The disc behind a range slider's thumb dot (PadForge Themes/Generic.xaml 36-50). */
     --SliderOuterThumbBackground: var(--ControlSolidFillColorDefault);       /* #454545, 50 and 583 */
@@ -293,7 +283,6 @@
     --ProgressBarBorderBrush: rgba(255, 255, 255, 0.071);                     /* #12FFFFFF, 70 and 552 */
     --ControlStrokeColorSecondaryBrush: rgba(255, 255, 255, 0.094);           /* #18FFFFFF, 71 and 186 */
     --SurfaceStrokeColorFlyout: rgba(0, 0, 0, 0.2);
-    --SmokeFillColorDefault: rgba(0, 0, 0, 0.302);
     --SystemFillColorSuccess: #6CCB5F;
     --SystemFillColorCaution: #FCE100;
     --SystemFillColorCritical: #FF99A4;
@@ -378,9 +367,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* The title bar (MainWindow.xaml 43-113): 52 tall on the window's darkest
    step with the pane's hairline under it, and a warm light across it while
-   the engine runs. The page has no icon, no profile pill and no window
-   buttons, so the name stands alone and the search box centers in the room
-   it leaves. */
+   the engine runs. Of the window's buttons the page has Full Screen alone. */
 
 #titlebar {
     position: relative;
@@ -671,6 +658,9 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     color: var(--TextFillColorPrimaryBrush);
     text-decoration: none;
     cursor: pointer;
+    /* A finger that starts sideways moves the pill, and one that goes up or
+       down scrolls the list. */
+    touch-action: pan-y pinch-zoom;
     transition: box-shadow var(--HaloFade);
 }
 .slot-pill:hover { background: var(--SteelPaneHoverBrush); }
@@ -1292,40 +1282,20 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .addc-tiles.more .tile-name { font-size: 14px; line-height: 20.3px; }
 .addc-foot { margin: 18px 24px 22px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
 
-/* A device's pill, as the pad page's Driven by line draws one
-   (PadPage.xaml 2643-2804): 34 tall, full round, in the pill's hairline,
-   filled as the selected device. The light is ember while the device sends
-   input and steel while it does not. PadForge keeps 6 after the name for
-   the pill's X. This pill has no X, so it keeps 11 at both ends. */
-.device-pill {
-    display: inline-flex;
-    align-items: center;
-    min-height: 34px;
-    padding: 0 11px;
-    box-sizing: border-box;
-    border: var(--Hairline) solid var(--SteelPillLineBrush);
-    border-radius: 17px;
-    background: var(--SteelBandBrush);
-    color: var(--TextFillColorPrimaryBrush);
-}
-.device-pill .device-light {
-    flex: none;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--SteelMarkBrush);
-    transition: background-color 0.1s, box-shadow var(--HaloFade);
-}
-.device-pill .device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px color-mix(in srgb, var(--EmberColor) 94%, transparent); }
-.device-pill .device-name { margin-inline-start: 8px; font-size: 13px; font-weight: 600; }
-.device-none { color: var(--QuietGlyphBrush); font-size: 13px; line-height: 34px; }
-
 /* A page narrower than 900, as a phone's or a tablet's upright, folds the
    pane (shell.js, setPane). The pane stands over the page in the time and on
    the curve of WinUI's split view: 0.35 to open and 0.12 to close. Its button
    in the title bar is 40 square. */
-.tb-pane, #pane-ground { display: none; }
+.tb-pane, .tb-offline, #pane-ground { display: none; }
 @media (max-width: 899.98px) {
+    /* The engine's block says Offline in the pane, which is folded here, so
+       the word stands in the name's place. */
+    #shell.offline .tb-offline {
+        display: inline;
+        margin-inline-start: 10px;
+        color: var(--SystemFillColorCautionBrush);
+    }
+    #shell.offline #titlebar .tb-name { display: none; }
     .tb-pane {
         position: relative;
         display: flex;

@@ -5,9 +5,9 @@
 
    It runs on Raw Gadget (drivers/usb/gadget/legacy/raw_gadget.c), which hands
    every control request to this program, as HIDMaestro's USB/IP backend gets
-   every request from the host. gadgetfs, which x360-pad uses, cuts each
-   control request to 256 bytes (gadgetfs_setup and RBUF_SIZE in inode.c), and
-   the DualSense's report descriptor is 273 bytes.
+   every request from the host. gadgetfs cuts each control request to 256
+   bytes (gadgetfs_setup and RBUF_SIZE in inode.c), and the DualSense's report
+   descriptor is 273 bytes.
 
    Control requests are answered by the rules of HIDMaestro's
    UsbipEmulatedDevice.HandleControl and HandleHidClassRequest, with feature
@@ -49,7 +49,7 @@
    the controller. SIGINT or SIGTERM ends
    the program, and closing the Raw Gadget file disconnects the device. Once a
    second it prints the reports the host took and the spread of the gaps
-   between them, in the format test-pad and x360-pad use.
+   between them.
 
    FEED names a Unix datagram socket the program binds. A datagram of exactly
    the input report's length replaces the report the IN endpoint streams,

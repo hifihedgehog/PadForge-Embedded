@@ -2,7 +2,7 @@
 // Profile and a card's Edit open it, and the page's Save, Cancel, Enter and
 // Escape answer it, as a person clicks and types. What the box holds is
 // read back on a fresh connection. New Profile's Save only adds a card
-// (CreateEmptyProfile, MainWindow.xaml.cs 7035-7055), Edit's only renames
+// (CreateEmptyProfile, MainWindow.xaml.cs 7035-7055 at bb59658c8), Edit's only renames
 // it and stores its rate (EditProfile, 7486-7516), and a profile that is
 // not in force is deleted without a load (DeleteListedProfile, 7111-7124),
 // so nothing here loads a profile. The test profile is deleted at the end,
@@ -15,7 +15,7 @@
     var NAME = "page-check profile dialog", NAME2 = "page-check profile dialog 2";
     var RATE = 1500;
     // The menu item reads Profiles_Edit, "Edit" and an ellipsis
-    // (Strings.resx 3584).
+    // (Strings.resx 3640).
     var EDIT = "Edit" + String.fromCharCode(0x2026);
     var base = -1;
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -49,8 +49,8 @@
 
     // A card's More, then an item of its menu by its words. A press puts
     // the focus on the More button first, as the mouse's press does. The
-    // menu slides in from above inside a popup that clips it (profiles.css
-    // 231-259), so the item is clicked once the slide is over, as a person
+    // menu slides in from above inside a popup that clips it (profiles.css,
+    // .pr-menu-popup), so the item is clicked once the slide is over, as a person
     // clicks what has come into view.
     async function menu(name, item) {
         var card = await B.waitFor(function () { return cardOf(name); }, 8000, "the test profile's card");

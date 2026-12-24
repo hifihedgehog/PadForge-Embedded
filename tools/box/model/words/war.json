@@ -373,5 +373,14 @@
   "Review_SaveAndPost_Line": "An Save and Post nagda-download han zip, nagkokopya han summary ngan nagbubukas han pahina han PadForge diin nakadto an mga report. I-paste didto an summary ngan ihulog an file dida.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "An PadForge nagtatype han kada key ha virtual nga keyboard, nga nakikita han computer komo an modelo nga imo ginpipili dinhi. An Default usa nga ordinaryo nga keyboard. Gintatago han mapping table an mga key nga diri mapadara han modelo.",
   "Pad_Kbm_Device_Mouse_Tooltip": "An PadForge nagpapalihok han pointer gamit an virtual nga mouse, nga nakikita han computer komo an modelo nga imo ginpipili dinhi. An Default usa nga ordinaryo nga mouse. Gintatago han mapping table an mga button ngan wheel nga waray ha modelo.",
-  "About_Tagline": "Moderno nga fork han x360ce, ginhimo liwat gamit an SDL3 ngan .NET 10"
+  "About_Tagline": "Moderno nga fork han x360ce, ginhimo liwat gamit an SDL3 ngan .NET 10",
+  "Update_NoBuildForThisPc": "Waray pa build an pinakabag-o nga bersyon para ha processor hini nga device.",
+  "RemoteLink_StatusWrongMachine": "An identidad han Remote Link naka-secure ha iba nga device. Gamita an portable nga mode ha orihinal nga device para mabalhin ini.",
+  "Dashboard_HeadTrackingFooter": "Nagana ha OpenTrack ngan ha bisan ano nga tracker nga nagpapadara han UDP output hini.",
+  "Dashboard_HeadTrackingDesc": "Nagbabasa hin pose han ulo tikang ha UDP output han OpenTrack, ngan ginpapakita ini sugad nga unom nga axis ha Head tracker nga device: yaw, pitch, roll, ngan an tulo nga translation. I-map an yaw han ulo ha axis han stick para makakita ha palibot samtang nagpapabilin an duha nga thumb ha mga button.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Ginkakarawat an head tracking pinaagi han UDP.",
+  "Extras_PageLine_HeadTracking": "Tan-awa an palibot gamit an head tracker samtang nagpapabilin an duha nga kumagko ha mga button.",
+  "Extras_Tile_HeadTracking": "Tan-awa an palibot gamit an head tracker.",
+  "Dashboard_GameTelemetryDescription": "Ginbubutang an telemetry nga ginpapadara han mga driving nga dula ha row han Telemetry han dula ha pahina han Mga device. I-map an kadagmit, mga pedal ngan mga gear hini sugad han bisan ano nga input, magtrigger hin mga macro pinaagi hira, o susiha hira ha Custom nga expression. Samtang namamati ini, ginbabasa liwat han mga RPM shift LED han manibela an dula tikang dinhi.",
+  "Mapping_AxisRelative_Tooltip": "Para ha trackball o spinner nga nagrereport kun kakadiin an pagtuyok. Kun bukas, nagkakapot an axis hin posisyon sugad han Lakat han mouse ngan ginagamit an mga setting han lakat."
 }

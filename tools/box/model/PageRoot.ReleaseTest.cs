@@ -33,18 +33,34 @@ public sealed partial class PageRoot
         Add(gw, typeof(ReleaseTestDialog), "Cancel", (o, _, _) => ((ReleaseTestDialog)o).Cancel());
     }
 
-    /// <summary>The last page has closed. A Release Test window still open
-    /// is canceled, which stops a test that runs: the wheel turns by itself
-    /// while one runs, and PadForge closes its window by any way only with
-    /// the test stopped (ReleaseTestDialog.xaml.cs 22-24 and 52-56). On the
-    /// box the page is the window's only way to be seen, so a test with no
-    /// page left would run unwatched.</summary>
+    /// <summary>The last page has closed. What goes on by itself while a
+    /// window is open, and only that window can end, ends here, since on the
+    /// box a page is a window's only way to be seen. A window that only holds
+    /// what was typed in it stays for the next page.</summary>
     internal void LastPageClosed()
     {
-        foreach (var pad in Pads) pad.ReleaseTestDialog?.Cancel();
+        // Every slot's pad, not only those the sidebar lists now.
+        foreach (var pad in _main.Pads)
+        {
+            // The wheel turns by itself while a test runs, and PadForge closes
+            // the window by any way only with the test stopped
+            // (ReleaseTestDialog.xaml.cs 22-24 and 52-56).
+            pad.ReleaseTestDialog?.Cancel();
+            // The engine hands the recorder every pass of a touchpad.
+            pad.TouchpadRecorder?.Cancel();
+            // Map All takes the next input pressed as a mapping.
+            if (pad.IsMapAllActive) pad.StopMapAll();
+        }
+        // One light stays lit over every controller's color while Map Key
+        // Lights asks for its key, and no tag runs its macro while NFC Tags is
+        // open.
+        _main.Devices?.MapKeyLightsDialog?.PressClose();
+        _main.Devices?.RegisterNfcTagDialog?.PressClose();
         // No page shows the pads of the Touch Controller either.
         NoTouchController();
-        // A Bluetooth search runs only while a page shows the pairing part.
+        // The Pair dialog closes, and with it PadForge's own search for a Wii
+        // controller. The box's own runs only while a page shows it.
+        ClosePair();
         _bluetooth?.Search(false);
         // The first page that opens has them looked at again
         // (PageRoot.RemotePlay.cs).

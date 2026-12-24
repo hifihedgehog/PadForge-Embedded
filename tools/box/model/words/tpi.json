@@ -361,5 +361,14 @@
   "Workshop_LegacyBody": "Steam i no gat fail bilong daunlodim bilong dispela config.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge i taipim olgeta ki long wanpela virtual kibod, we kompiuta i lukim olsem model yu makim hia. Default em i kibod nating. Tebol bilong mapin i haitim ol ki model i no inap salim.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge i muvim pointa long wanpela virtual maus, we kompiuta i lukim olsem model yu makim hia. Default em i maus nating. Tebol bilong mapin i haitim ol baten na wil model i no gat.",
-  "About_Description": "PadForge i mekim olgeta input i kamap olsem wanem kontrola. Ol gempet, joistik, stiaring wil, kibod, maus, tas skrin, MIDI masin na fon i bosim ol virtual kontrola we ol gem i ting em i tru hadwea: Xbox, PlayStation, Nintendo na Steam pet, SInput pet, MIDI autput, kibod na maus, o wanpela masin yu yet i stretim olsem flait stik o stiaring wil. HIDMaestro i wokim ol virtual gempet, SDL3 i ritim ol kontrola, na Linux i ritim ol kibod na maus na i karim MIDI i go insait na i go ausait."
+  "About_Description": "PadForge i mekim olgeta input i kamap olsem wanem kontrola. Ol gempet, joistik, stiaring wil, kibod, maus, tas skrin, MIDI masin na fon i bosim ol virtual kontrola we ol gem i ting em i tru hadwea: Xbox, PlayStation, Nintendo na Steam pet, SInput pet, MIDI autput, kibod na maus, o wanpela masin yu yet i stretim olsem flait stik o stiaring wil. HIDMaestro i wokim ol virtual gempet, SDL3 i ritim ol kontrola, na Linux i ritim ol kibod na maus na i karim MIDI i go insait na i go ausait.",
+  "Update_NoBuildForThisPc": "Nupela vesen i no gat build yet bilong prosesa bilong dispela masin.",
+  "RemoteLink_StatusWrongMachine": "Aidentiti bilong Konek longwe i lok long narapela masin. Senis i go long pasin yu ken karim long masin bipo long muvim.",
+  "Dashboard_HeadTrackingFooter": "I wok wantaim OpenTrack na olgeta traka i salim UDP autput bilong en.",
+  "Dashboard_HeadTrackingDesc": "I ritim pasin bilong het long UDP autput bilong OpenTrack, na i soim olsem sikspela eksis long masin Head tracker: yaw, pitch, roll na tripela muv. Mapim yaw bilong het long eksis bilong stik long lukluk raun taim tupela tamb i stap long ol baten.",
+  "Dashboard_HeadTrackingEnable_Tooltip": "Kisim bihainim het long UDP.",
+  "Extras_PageLine_HeadTracking": "Lukluk raun wantaim hed traka taim tupela bikpela pinga i stap yet long ol baten.",
+  "Extras_Tile_HeadTracking": "Lukluk raun wantaim hed traka.",
+  "Dashboard_GameTelemetryDescription": "I putim telemetri ol draiving gem i salim long lain Telemetri bilong gem long pes Ol masin. Mapim spit, ol pedal na ol gia bilong en olsem olgeta narapela input, statim ol makro wantaim ol, o testim ol long Formula bilong yu yet. Taim em i harim, ol RPM shift LED bilong stiaring wil i ritim gem long hia tu.",
+  "Mapping_AxisRelative_Tooltip": "Bilong trakbol o spina i salim hamas em i tanim. Taim em i on, eksis i holim ples olsem Mouse Travel i mekim na i kisim ol seting bilong wokabaut."
 }

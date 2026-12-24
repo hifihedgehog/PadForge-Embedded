@@ -77,7 +77,7 @@ def line(answer):
             answer[name] = json.loads(text)
     return json.dumps(answer).encode() + b"\n"
 def state():
-    a = {"state": "hotspot", "address": "10.42.0.1", "networks": []}
+    a = {"state": "hotspot", "address": "10.42.0.1", "networks": [], "error": "could not join", "reason": "address", "tried": "Attic"}
     if os.path.exists(joined):
         a["joined"] = open(joined).read() or None
     return a
@@ -327,7 +327,7 @@ echo "on the access point's address, /setup: $s, the setup view $(has '<title>Se
 echo "  /setup asked for Arabic: $(asks 'ar-EG,ar;q=0.9,en;q=0.8' "10.42.0.1:$port" /setup), PadForge's words in it $(has '"RemoteLink_Connect":"\u0627' "$t/body")"
 echo "  /setup asked for Japanese: $(asks ja "10.42.0.1:$port" /setup), cache $(header Cache-Control)"
 s=$(get "10.42.0.1:$port" /setup/state)
-echo "  /setup/state: $s, state hotspot $(has '"state":"hotspot"' "$t/body")"
+echo "  /setup/state: $s, state hotspot $(has '"state":"hotspot"' "$t/body"), the last join's failure in it $(has '"error":"could not join","reason":"address","tried":"Attic"' "$t/body")"
 for h in true false ""; do echo "  code unused, had_network ${h:-left out}: $(joins "$h")"; done
 addr=10.42.0.1
 s=$(get "10.42.0.1:$port" /)
@@ -548,13 +548,10 @@ visits
 : > "$t/joined"
 addr=127.0.0.1
 
-# A browser let in while the cookie still held the code itself.
-echo "bx=$c" > "$t/old"
-echo "bx=$wrong" > "$t/oldwrong"
-s=$(get "$local_host" / GET send "$t/old")
+# The code is good in the address alone, never in the cookie.
+echo "bx=$c" > "$t/codejar"
+s=$(get "$local_host" / GET send "$t/codejar")
 echo "a cookie that holds the code: $s, the page $(has '<title>PadForge</title>' "$t/body"), $(cookie)"
-s=$(get "$local_host" / GET send "$t/oldwrong")
-echo "  a cookie that holds a wrong code: $s, $(cookie)"
 echo "/ after, no cookie, asked for Urdu: $(asks ur "$local_host" /)"
 echo "the display language after page loads that asked for none: $(language), the page's words $(words)"
 s=$(ASKS='ja,en;q=0.5' get "$local_host" / GET send "$t/jar")
@@ -571,8 +568,8 @@ s=$(follow)
 echo "  followed, no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
 
 # The limit on wrong tries is 20 in a minute, and it holds for given codes
-# alone. One has counted above: the cookie with a wrong code. The wrong code
-# in the address before the code's first use got the view and did not count.
+# alone. None has counted above: the wrong code in the address before the
+# code's first use got the view and did not count.
 printf 'bx=%064d' 0 > "$t/nokey"
 n401=0
 for _ in $(seq 1 30); do
@@ -597,7 +594,7 @@ for _ in range(25):
 print(", ".join("%d answers %d" % (s, n[s]) for s in sorted(n)))
 EOF
 )"
-echo "  then the right code: $(get "$local_host" "/?code=$c"), a cookie that holds the code: $(get "$local_host" / GET send "$t/old"), no code: $(get "$local_host" /), the cookie with the key: $(get "$local_host" / GET send "$t/jar")"
+echo "  then the right code: $(get "$local_host" "/?code=$c"), a cookie that holds the code: $(get "$local_host" / GET send "$t/codejar"), no code: $(get "$local_host" /), the cookie with the key: $(get "$local_host" / GET send "$t/jar")"
 # A header full of cookies costs the program little more than one with none.
 python3 -I -c 'print("; ".join("a%d=1" % i for i in range(7000)), end="")' > "$t/many"
 echo "a request with 7,000 cookies: $(python3 -I - "$addr" "$port" "$local_host" "$t/many" <<'EOF'
@@ -648,14 +645,13 @@ echo "  / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/bo
 s=$(get "$local_host" /first-visit)
 echo "  /first-visit: $s, code in it $(has "$c" "$t/body")"
 
-# A state file from before the cookie had a key of its own gets one, and
-# the browsers whose cookie holds the code stay in.
+# A state file from before the cookie had a key of its own gets one.
 stop
 k=$(key)
 python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d.pop("Key", None); json.dump(d, open(sys.argv[1], "w"))' "$state"
 start || exit 1
 echo "a state file without the key: a new one $([ "$(key)" != "$k" ] && key | grep -cE '^[0-9a-f]{64}$'), mode $(stat -c %a "$state"), the same code $([ "$(code)" = "$c" ] && echo yes || echo no), code used: $(used)"
-echo "  the old key's cookie: $(get "$local_host" / GET send "$t/jar"), a cookie that holds the code: $(get "$local_host" / GET send "$t/old"), $(cookie)"
+echo "  the old key's cookie: $(get "$local_host" / GET send "$t/jar")"
 
 # The same file when it cannot be written: a folder in the way of the
 # program's temporary copy (Save in PageServer.cs) makes the write fail even

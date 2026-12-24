@@ -11,7 +11,7 @@ public sealed partial class PageRoot
     partial void ConfigureFlydigiScreen(GraphWriter gw)
     {
         // Controller Screen (DevicesPage.xaml 2813-2816): FlydigiScreen_Click
-        // (DevicesPage.xaml.cs 1054-1055, lines.json
+        // (DevicesPage.xaml.cs 1054-1055 at bb59658c8, lines.json
         // DevicesPage.FlydigiScreen.cs), which opens the dialog as the
         // settings' FlydigiScreenDialog. The button shows while the selected
         // row's ShowFlydigiScreen is true (2816), and a collapsed button takes

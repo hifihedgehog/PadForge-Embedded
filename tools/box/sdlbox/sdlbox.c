@@ -42,7 +42,8 @@
    1622-1624). PadForge gives a device its force feedback state only where
    SDL says rumble or opens a haptic device (PadForge.Engine/Data/
    UserDevice.cs 1116-1120), and its Thrustmaster and Fanatec writers run
-   behind that state (InputManager.Step2.UpdateInputStates.cs 959-978).
+   behind that state (InputManager.Step2.UpdateInputStates.cs 959-978). For
+   a Bluetooth LE controller it says what the controller's driver says now.
 
    PadForge and SDL do not change. */
 #define _GNU_SOURCE
@@ -693,7 +694,11 @@ static bool own_wheel(uint16_t vendor, uint16_t product)
 }
 
 /* SDL_GetJoystickProperties (SDL_joystick.h 787): SDL's own answer, with
-   rumble set for such a wheel. SDL keeps one set of properties for each open
+   rumble set for such a wheel, and set or cleared for a Bluetooth LE
+   controller. SDL decides that one as it opens the joystick, and a Switch 2
+   controller's driver can find the rumble later. PadForge asks again every
+   five seconds for a controller without it (PadForge.Engine/Common/
+   SdlDeviceWrapper.cs 97-124). SDL keeps one set of properties for each open
    joystick (src/joystick/SDL_joystick.c 3082-3099), so setting the value
    again at each call changes nothing. */
 EXPORT SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick)
@@ -701,7 +706,13 @@ EXPORT SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick)
     static void *kept;
     SDL_PropertiesID (*real)(SDL_Joystick *) = kept_call(&kept, "SDL_GetJoystickProperties");
     SDL_PropertiesID properties = real ? real(joystick) : 0;
-    if (properties && own_wheel(SDL_GetJoystickVendor(joystick), SDL_GetJoystickProduct(joystick)))
-        SDL_SetBooleanProperty(properties, SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
+    if (!properties)
+        return 0;
+    bool has = true;
+    SDL_LockJoysticks();
+    bool ble = ble_rumble(SDL_GetJoystickID(joystick), &has);
+    SDL_UnlockJoysticks();
+    if (ble || own_wheel(SDL_GetJoystickVendor(joystick), SDL_GetJoystickProduct(joystick)))
+        SDL_SetBooleanProperty(properties, SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, has);
     return properties;
 }

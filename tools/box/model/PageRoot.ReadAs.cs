@@ -13,9 +13,9 @@ public sealed partial class PageRoot
     {
         // Each button (DevicesPage.xaml 2760-2774) shows while its flag of the
         // selected row is true, and a collapsed button takes no click. Its
-        // handler asks the view model (DevicesPage.xaml.cs 1020-1030), and
-        // MainWindow's own lines make the change (MainWindow.xaml.cs 994-995
-        // and 2952-2997, lines.json). No arg.
+        // handler asks the view model (DevicesPage.xaml.cs 1021-1031), and
+        // MainWindow's own lines make the change (MainWindow.xaml.cs 1000-1001
+        // and 2960-3005, lines.json). No arg.
         static void Press(object o, Func<DeviceRowViewModel, bool> shown, Action<DevicesViewModel> ask)
         {
             var devices = (DevicesViewModel)o;

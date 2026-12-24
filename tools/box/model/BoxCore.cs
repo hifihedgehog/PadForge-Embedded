@@ -248,7 +248,7 @@ namespace BoxModel
             PadForge.App.CaptureStartupUICulture();
             // The System look goes on before any settings are read, as
             // OnStartup puts it on (App.xaml.cs 567-570). The settings put
-            // theirs on once a file is read (SettingsService.cs 2652-2659),
+            // theirs on once a file is read (SettingsService.cs 2668-2675),
             // so on a box with no file yet no theme was on, and New Theme
             // opened on Light (EmberTheme.DarkGround).
             if (app != null)
@@ -262,7 +262,7 @@ namespace BoxModel
             PlatformWords.Apply();
             // The box has no display (winshim.c, Displays), and PadForge
             // reads no display as a rectangle of no size (DisplayBounds.cs
-            // 68-72 and 97). FlyoutPlacement's monitor seam gives that for
+            // 69-73 and 106). FlyoutPlacement's monitor seam gives that for
             // the work area a window asks for (FlyoutPlacement.cs 40-43 and
             // 162-167), as Get Profiles does to size itself
             // (GetProfilesDialog.xaml.cs 146-181), in place of user32's
@@ -306,8 +306,9 @@ namespace BoxModel
         }
 
         /// <summary>The computer's link to a port's device went down: the
-        /// pad presented there stops its motors (PortLink). Runs on the
-        /// thread that reads the port's bridge.</summary>
+        /// pad presented there stops its motors (PortLink). Runs on any of
+        /// the port's threads (IBoxPortLink.LinkDown), so it must not
+        /// wait.</summary>
         void OnLinkDown(int port, string word)
         {
             if (_input?.OnLinkDown(port) == true) return;
@@ -350,7 +351,7 @@ namespace BoxModel
 
         /// <summary>MainWindow's constructor's part: the services and their
         /// wiring. Then the device-change hook the constructor adds after them
-        /// (MainWindow.xaml.cs 2644, SetupHidArrivalHook 6590-6635), which the
+        /// (MainWindow.xaml.cs 2644 at bb59658c8, SetupHidArrivalHook 6590-6635), which the
         /// box's udev watch feeds on the dispatcher, as Windows posts the
         /// window its WM_DEVICECHANGE (DeviceWatch.cs).</summary>
         public void Create()
@@ -360,12 +361,12 @@ namespace BoxModel
             KeyboardLayouts.Load();
             _services.Create();
             // PadForge finds out whether MIDI can be picked from Windows' MIDI
-            // services (MainWindow.xaml.cs 9452-9490). Here the port carries
+            // services (MainWindow.xaml.cs 9506-9544). Here the port carries
             // MIDI, so it can be picked wherever there is a port. The view
             // model is made in the line above.
             if (BoxPorts.Gadget != null)
                 ViewModel.Settings.ActiveMidiApi = PadForge.Common.Input.MidiApiKind.InBox;
-            // MainWindow.xaml.cs 996, the Devices page's Bliss-Box actions,
+            // MainWindow.xaml.cs 1002, the Devices page's Bliss-Box actions,
             // which the lines.json MainWindow.Services.cs entry leaves out of
             // the constructor lines above (BlissBox.cs, WireBlissBox).
             _services.WireBlissBox();
@@ -389,7 +390,7 @@ namespace BoxModel
 
         /// <summary>The engine started, and then the give-back of an Apex 4,
         /// which MainWindow runs after it (MainWindow.xaml.cs 2704-2721 and
-        /// 3287), the watch for what types or clicks on the computer the
+        /// 3287 at bb59658c8), the watch for what types or clicks on the computer the
         /// box plugs into (BoxInput), and the watch for controllers its USB
         /// port left out (CableRoom).</summary>
         public void Start()
@@ -401,15 +402,15 @@ namespace BoxModel
         }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
-        /// (MainWindow.xaml.cs 6264-6281).</summary>
+        /// (MainWindow.xaml.cs 6287-6304).</summary>
         public void CreateController(VirtualControllerType type, Guid device) => _services.CreateController(type, device);
 
         /// <summary>MainWindow's navigation to a page by its tag, its service
-        /// lines (MainWindow.xaml.cs 6941-6995).</summary>
+        /// lines (MainWindow.xaml.cs 6964-7018).</summary>
         public void NavigateToTag(string tag) => _services.NavigateToTag(tag);
 
         /// <summary>The message line's decay, which MainWindow's 5 s status
-        /// lane runs (MainWindow.xaml.cs 3384-3389 and 3450-3467).</summary>
+        /// lane runs (MainWindow.xaml.cs 3392-3397 and 3458-3475).</summary>
         public void SweepStatusMessage() => _services.SweepStatusMessage();
 
         /// <summary>The engine stopped (InputService.Stop), as the core check
@@ -418,7 +419,7 @@ namespace BoxModel
         public void Stop() => _services._inputService.Stop();
 
         /// <summary>MainWindow's close, its service lines (the slice's
-        /// CloseAsync, MainWindow.xaml.cs 3719-3766): the settings saved if
+        /// CloseAsync, MainWindow.xaml.cs 3736-3783): the settings saved if
         /// they changed, the SDL pump stopped, the device service unwired,
         /// and the engine disposed off this thread. The dispatcher runs while
         /// the disposal does, as WPF's runs while OnClosing awaits it. Returns
@@ -431,7 +432,7 @@ namespace BoxModel
             System.Threading.Tasks.Task close;
             try
             {
-                // MainWindow.xaml.cs 3672-3675.
+                // MainWindow.xaml.cs 3684-3687.
                 _services.StopPluginsHost();
                 close = _services.CloseAsync();
             }
@@ -462,8 +463,7 @@ namespace BoxModel
                 _dispatcher.RunPending();
                 var next = _dispatcher.RunTimers();
                 if (until != null && until()) return;
-                int ms = (int)Math.Clamp((next ?? TimeSpan.FromMilliseconds(50)).TotalMilliseconds, 1, 50);
-                _wake.WaitOne(ms);
+                _wake.WaitOne(Dispatcher.WaitMs(next));
             }
         }
 

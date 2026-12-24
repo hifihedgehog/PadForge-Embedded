@@ -7,8 +7,8 @@
 // a keyboard. Then that controller changed to Extended, which it should
 // take. {"phase":2}: the second controller changed to PlayStation, which it
 // should refuse. {"phase":3}: the PlayStation controller changed back to
-// Keyboard + Mouse, which takes its saved keyboard again. Creates as Add a Controller does (home.js 440,
-// CreateController), type changes as the type picker does (ChangeSlotType),
+// Keyboard + Mouse, which takes its saved keyboard again. Creates as Add a Controller's
+// tiles do (shell/shell.js, CreateController), type changes as the type picker does (ChangeSlotType),
 // the keyboard as the slot's device picker does (KbmSlotConfig). It leaves
 // the controllers in place, so restore the box's settings after it.
 (async function () {

@@ -1,7 +1,9 @@
 // Game Telemetry's Games PadForge Does Not Know (#531): its button, which
 // opens the custom telemetry formats the page shows (TelemetryFormats.cs),
-// and the choices of the dialog's pickers.
+// the choices of the dialog's pickers, and the channels a macro variable on
+// Game Telemetry can read, the custom formats' own among them.
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.Common.Input.Telemetry;
@@ -18,11 +20,17 @@ public sealed partial class PageRoot
     /// 125, 143, 226 and 234).</summary>
     public TelemetryChoicesRoot TelemetryChoices { get; } = new();
 
+    /// <summary>The entries of a macro variable's telemetry picker, which
+    /// PadForge's markup reads as a static (PadPage.xaml 14138-14142). The
+    /// page writes the picked one back as the variable's
+    /// TelemetryOption.</summary>
+    public ObservableCollection<TelemetryChannelOption> TelemetryChannelOptions => PadForge.ViewModels.TelemetryChannelOptions.Items;
+
     partial void ConfigureTelemetryFormats(GraphWriter gw)
     {
         _extrasPage ??= new ExtrasPage { DataContext = _main.Dashboard };
-        // Games PadForge Does Not Know's button (ExtrasPage.xaml 1166-1168):
-        // GameTelemetryFormatsButton_Click (ExtrasPage.xaml.cs 182-188),
+        // Games PadForge Does Not Know's button (ExtrasPage.xaml 1575-1577):
+        // GameTelemetryFormatsButton_Click (ExtrasPage.xaml.cs 206-212),
         // which opens the dialog as the Dashboard's
         // CustomTelemetryFormatsDialog. No arg.
         Add(gw, typeof(DashboardViewModel), "GameTelemetryFormatsButton_Click", (_, _, _) => _extrasPage.GameTelemetryFormats());

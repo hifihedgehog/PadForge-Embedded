@@ -8,6 +8,7 @@
 
 static void (*start)(void), (*look)(void), (*stop)(void);
 static const char *(*path)(SDL_JoystickID id), *(*serial)(SDL_JoystickID id);
+static bool (*rumble)(SDL_JoystickID id, bool *has);
 static bool (*power)(SDL_JoystickID id, int *state, int *percent);
 
 void ble_start(void)
@@ -24,6 +25,7 @@ void ble_start(void)
             stop = dlsym(library, "sdlble_stop");
             path = dlsym(library, "sdlble_path");
             serial = dlsym(library, "sdlble_serial");
+            rumble = dlsym(library, "sdlble_rumble");
             power = dlsym(library, "sdlble_power");
         }
     }
@@ -53,6 +55,11 @@ const char *ble_serial(SDL_JoystickID id)
 {
     const char *found = serial ? serial(id) : NULL;
     return found ? keep_text(found) : NULL;
+}
+
+bool ble_rumble(SDL_JoystickID id, bool *has)
+{
+    return rumble && rumble(id, has);
 }
 
 bool ble_power(SDL_JoystickID id, int *state, int *percent)

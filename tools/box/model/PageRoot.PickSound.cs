@@ -3,11 +3,11 @@
 // opens the window when the added packages hold sounds and the file dialog
 // when they hold none (PadPage.xaml.cs 2947-2982). On the box the file
 // dialog answers with a file the page posted first (Transfers.cs,
-// ArmOpen), which the box keeps beside the program, as it keeps a package
-// the Sound Packages card adds (PageRoot.Packages.cs). The page reads
-// PackageSoundsOffered to know which of the two Browse... opens, since only
-// the file dialog needs a file, which the page asks its computer for in the
-// same press.
+// ArmOpen). The box keeps a sound in its "kept" folder, and a package
+// beside the program, as it keeps one the Sound Packages card adds
+// (PageRoot.Packages.cs). The page reads PackageSoundsOffered to know which
+// of the two Browse... opens, since only the file dialog needs a file, which
+// the page asks its computer for in the same press.
 using System;
 using System.IO;
 using System.Linq;
@@ -96,28 +96,28 @@ public sealed partial class PageRoot
 
     /// <summary>The kinds of file the step's file dialog offers first,
     /// sounds and sound packages (FileDialog_SoundFileFilter, Strings.resx
-    /// 3635), each as its extension. The dialog offers All Files after
-    /// them, but a file the box keeps lands beside the program, so it keeps
-    /// these kinds only.</summary>
+    /// 3691), each as its extension. The dialog offers All Files after
+    /// them. The box keeps these kinds only, and Ogg, which the filter does
+    /// not name and the box plays.</summary>
     static string[] SoundFileKinds()
     {
         string[] groups = Strings.Instance.FileDialog_SoundFileFilter.Split('|');
         if (groups.Length < 2) return Array.Empty<string>();
         return groups[1].Split(';').Select(p => p.Trim())
             .Where(p => p.StartsWith("*.", StringComparison.Ordinal) && p.Length > 2)
-            .Select(p => p.Substring(1)).ToArray();
+            .Select(p => p.Substring(1)).Append(".ogg").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     /// <summary>Runs a press that may reach the step's file dialog
     /// (BrowseSoundFileFromDisk, PadPage.xaml.cs 2988-3021). The file the
-    /// page posted, when it is of a kind the dialog offers first
-    /// (SoundFileKinds), is kept beside the program under its own name
-    /// (Keep) and answers the dialog, and without one the dialog answers as
-    /// canceled. A sound file becomes the step's file (3020). A package is
-    /// registered and its sounds offered (3005-3017). A copy the call made
-    /// goes again when the dialog did not take it, or when it is a package
-    /// PadForge did not register, as Add Package... drops one
-    /// (AddPackages).</summary>
+    /// page posted, when it is of a kind the box keeps (SoundFileKinds), is
+    /// kept under its own name (Keep), a sound in <see cref="KeptFolder"/>
+    /// and a package beside the program, and answers the dialog. Without it
+    /// the dialog answers as canceled. A sound file becomes the step's file
+    /// (3020). A package is registered and its sounds offered (3005-3017). A
+    /// copy the call made goes again when the dialog did not take it, or
+    /// when it is a package PadForge did not register, as Add Package...
+    /// drops one (AddPackages).</summary>
     static void WithSoundFile(string token, Action run)
     {
         string upload = null;
@@ -128,7 +128,7 @@ public sealed partial class PageRoot
             if (token != null && Transfers.TakeUpload(token, out upload))
             {
                 string ext = Path.GetExtension(upload);
-                if (SoundFileKinds().Contains(ext, StringComparer.OrdinalIgnoreCase)) kept = Keep(upload, ext, out made);
+                if (SoundFileKinds().Contains(ext, StringComparer.OrdinalIgnoreCase)) kept = Keep(upload, ext, IsPackageFile(upload) ? ProgramFolder : KeptFolder, out made);
             }
             if (kept == null)
             {

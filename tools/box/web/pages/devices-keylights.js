@@ -160,18 +160,10 @@
             var file = input.files && input.files[0];
             if (!file || shown !== v) return;
             v.uploading = true;
-            global.fetch("/transfer/", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
-                body: file
-            }).then(function (r) {
-                return r.status === 200 ? r.json() : null;
-            }).then(function (answer) {
-                if (shown === v && answer && typeof answer.token === "string")
-                    call(v, "ImportButton_Click", { token: answer.token });
-            }, function () { }).then(function () { v.uploading = false; });
+            S.postFiles([file], { title: str(v.obj.Title) }).then(function (tokens) {
+                v.uploading = false;
+                if (shown === v && tokens.length) call(v, "ImportButton_Click", { token: tokens[0] });
+            });
         });
         input.click();
     }

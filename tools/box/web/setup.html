@@ -79,8 +79,8 @@
     /* controls.css, SymbolIcon. */
     .ui-symbol { display: inline-block; flex: none; fill: currentColor; vertical-align: middle; }
 
-    /* controls.css, CardControl: one row per network, a button, raised
-       under the pointer and drawn in ember once picked. */
+    /* WPF-UI's CardControl (CardControl.xaml): one row per network, a
+       button, raised under the pointer and drawn in ember once picked. */
     .ui-card {
         display: flex;
         align-items: center;
@@ -400,10 +400,19 @@
     }
 
     // The helper's refusals and failures (tools/box-install/setup_helper.py,
-    // _accept_join and _join), in words.
-    function why(error) {
-        switch (error) {
-            case "could not join": return word("Box_SetUp_JoinFailed_Format", "PadForge could not join {0}. Check the password and try again.");
+    // _accept_join and _join), in words, by the reason where it has one. With
+    // none, only a join of a network known to be locked names the password.
+    // The box's own display says the same (screen/ScreenNetwork.cs, Fail), but
+    // for a wrong password: its sentence speaks of "this device", the box, and
+    // here that would be the phone.
+    function why(error, reason, locked) {
+        switch (reason || error) {
+            case "password": return word("Box_SetUp_JoinFailed_Format", "PadForge could not join {0}. Check the password and try again.");
+            case "gone": return word("Box_Screen_Wifi_NotFound_Line_Format", "PadForge no longer sees {0}.");
+            case "address": return word("Box_Screen_Wifi_NoAddress_Line_Format", "PadForge reached {0} and got no address from it. Restart the router, or choose another network.");
+            case "could not join": return locked
+                ? word("Box_SetUp_JoinFailed_Format", "PadForge could not join {0}. Check the password and try again.")
+                : word("Box_Screen_Wifi_Failed_Line_Format", "PadForge could not join {0}. Try again.");
             case "could not save": return word("Box_SetUp_SaveFailed_Format", "PadForge could not save {0}. Try again.");
             case "bad password": return word("Box_SetUp_PasswordLength", "A Wi-Fi password has 8 to 63 characters.");
             case "unknown network": return word("Box_SetUp_NetworkGone_Format", "PadForge no longer sees {0}. Reload this page.");
@@ -481,8 +490,10 @@
     // code after the join (codeAfter), or, on a box that has had a network
     // since it was switched on, how to get the code (codeAfterStart), or, on
     // one that knows a Wi-Fi network, where the code is. The state is asked
-    // first, so none of them moves a row that is already drawn.
-    function load() {
+    // first, so none of them moves a row that is already drawn. A phone that
+    // comes back after a join that failed loads this view anew, and the state
+    // then says which network it was and why. told: this view has said so.
+    function load(told) {
         fetch("/setup/state", { cache: "no-store" }).then(function (r) {
             return r.ok ? r.json() : null;
         }).then(function (s) {
@@ -495,6 +506,7 @@
             tellAddress(document.getElementById("code-after-text"), plain);
             codeFirst.hidden = !s || !s.code;
             document.getElementById("code-now").textContent = s && s.code || "";
+            if (!told && s && s.state === "hotspot" && s.error && s.tried) say(why(s.error, s.reason), s.tried);
         }).then(loadNetworks, loadNetworks);
     }
 
@@ -587,8 +599,8 @@
             lead.hidden = false;
             form.hidden = true;
             picked = null;
-            load();
-            say(why(s.error || "could not join"), net.ssid);
+            load(true);
+            say(why(s.error || "could not join", s.reason, needsPassword(net)), net.ssid);
         }, function () { });
     }
 

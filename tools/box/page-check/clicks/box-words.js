@@ -63,7 +63,10 @@
         "KeyboardScreen_Hint_Picture_Overlay", "Extras_Crosshair_Description", "Extras_Crosshair_Footer",
         "Extras_Magnifier_Footer", "Plugins_Replay_Note", "Profile_GameLook_NoPicture",
         "Pad_Kbm_Device_Keyboard_Tooltip", "Pad_Kbm_Device_Mouse_Tooltip", "Review_SaveAndPost_Line",
-        "Workshop_ErrorBody", "Workshop_LegacyBody"
+        "Workshop_ErrorBody", "Workshop_LegacyBody", "Update_NoBuildForThisPc", "RemoteLink_StatusWrongMachine",
+        "Dashboard_HeadTrackingFooter", "Dashboard_HeadTrackingDesc", "Dashboard_HeadTrackingEnable_Tooltip",
+        "Extras_PageLine_HeadTracking", "Extras_Tile_HeadTracking", "Dashboard_GameTelemetryDescription",
+        "Mapping_AxisRelative_Tooltip"
     ];
     var R = String.fromCharCode(0x2019);
     var NAMED = /\b(this|another|other)\s+PC\b/i;

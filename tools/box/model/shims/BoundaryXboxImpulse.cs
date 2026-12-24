@@ -36,12 +36,6 @@ namespace PadForge.Common.Input
     /// </summary>
     internal static class XboxImpulseHidWriter
     {
-        /// <summary>PadForge's wait after a failed resolve, open or write
-        /// (XboxImpulseHidWriter.cs 182). The box resolves and opens nothing,
-        /// so nothing here waits it. UserEffectsDispatcher.cs 468 names it in
-        /// a comment.</summary>
-        internal const long FailedRetryCooldownMs = 1000;
-
         /// <summary>Sets the pad's motors. The levels are PadForge's 0-65535
         /// range, already scaled by the slot's gains, as PadForge hands them
         /// to its own writer. True when SDL took the main motors' level and,

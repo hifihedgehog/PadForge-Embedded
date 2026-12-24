@@ -306,7 +306,11 @@
         await valueIs("hand-right-stick", "-5,-5", "the arrows to move the right stick by 5");
         await B.press(pads[1], "Home", "Right Stick");
         await valueIs("hand-right-stick", "0,0", "Home to center the right stick");
-        out.records.push({ file: VIEW, line: 260, check: "a pad dragged with the mouse sets both its axes, read on a fresh connection, stays where it is let go, and the arrow keys move it by 5 and Home centers it" });
+        await B.holdKey(pads[1], "ArrowRight", 15);
+        await valueIs("hand-right-stick", "75,0", "15 presses of a held arrow to move the right stick by 75");
+        await B.press(pads[1], "Home", "Right Stick");
+        await valueIs("hand-right-stick", "0,0", "Home to center the right stick again");
+        out.records.push({ file: VIEW, line: 260, check: "a pad dragged with the mouse sets both its axes, read on a fresh connection, stays where it is let go, and the arrow keys move it by 5 a press, a held key's too, and Home centers it" });
         var triggers = qa(".ex-pl-side .ui-slider", test);
         await B.slide(triggers[0], 60, "Left Trigger");
         await valueIs("hand-left-trigger", "60", "Left Trigger to read 60");

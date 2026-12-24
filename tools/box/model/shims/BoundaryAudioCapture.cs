@@ -248,11 +248,6 @@ namespace NAudio.Wave
         /// Windows' periods, and half of what is kept.</summary>
         private const int LeastBufferMs = 20, MostBufferMs = 500;
 
-        /// <summary>How long a busy device is tried again. The box's own look at
-        /// a device opens it for a moment (AlsaEndpoints.Probe and
-        /// ChannelsOf).</summary>
-        private const int BusyMs = 100;
-
         private static readonly object s_gate = new();
         private static readonly Dictionary<string, AlsaInput> s_open = new(StringComparer.Ordinal);
 
@@ -344,12 +339,7 @@ namespace NAudio.Wave
                 BoxModel.HostSound.Listen(Keep);
                 return;
             }
-            IntPtr pcm;
-            int err;
-            long until = Environment.TickCount64 + BusyMs;
-            while ((err = Alsa.snd_pcm_open(out pcm, name, Alsa.StreamCapture, Alsa.NonBlock)) == -Alsa.EBusy
-                && Environment.TickCount64 < until)
-                Thread.Sleep(10);
+            int err = Alsa.OpenBusy(out IntPtr pcm, name, Alsa.StreamCapture);
             if (err < 0) throw new IOException("ALSA could not open " + name + ": " + Alsa.Error(err));
             err = Alsa.snd_pcm_set_params(pcm, Alsa.FormatS32, Alsa.AccessRwInterleaved, (uint)channels, Rate, 1, CardMs * 1000);
             nuint bufferFrames = 0;

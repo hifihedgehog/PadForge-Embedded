@@ -26,7 +26,7 @@ internal sealed class BoxMarkupView
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     /// <summary>The converters the pages name in their resources (App.xaml
-    /// 1668-1699, PadPage.xaml 34).</summary>
+    /// 1745-1776, PadPage.xaml 34).</summary>
     private static readonly Dictionary<string, IValueConverter> s_converters = new(StringComparer.Ordinal)
     {
         ["BoolToVisibilityConverter"] = new PadForge.Converters.BoolToVisibilityConverter(),
@@ -107,7 +107,7 @@ internal sealed class BoxMarkupView
         string name = NameOf(e);
         if (name != null && _data is PadViewModel pad && SetInCode(pad, name) is { } set) return set;
         if (rule == null) return StyleRule(e);
-        if (!rule.StartsWith('{')) return rule == "Visible" || OneAtATime(e, name);
+        if (!rule.StartsWith('{')) return rule == "Visible" || OneAtATime(name);
         var b = SearchIndexBuilder.Binding.Parse(rule);
         if (b == null || (b.ConverterKey != null && Converter(b.ConverterKey) == null) || !SourceOf(e, rule, b, out object data, out string path)) return true;
         return BindingProbe.Passes(data, new SearchGate(path, b.ConverterKey, b.ConverterParameter), Converter);
@@ -180,7 +180,7 @@ internal sealed class BoxMarkupView
     /// <summary>A part its page shows one at a time, which hides nothing from
     /// the catalog: an extra's own page (SearchService.PlaceRoot) and a group
     /// of Settings (SettingsPage.xaml.cs 221-222).</summary>
-    private bool OneAtATime(XElement e, string name)
+    private bool OneAtATime(string name)
         => name != null && ((_data is DashboardViewModel && name.EndsWith("Page", StringComparison.Ordinal))
             || (_data is SettingsViewModel && name.EndsWith("Group", StringComparison.Ordinal)));
 

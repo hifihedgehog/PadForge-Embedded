@@ -212,7 +212,7 @@
             var open = !page.hidden && !m.root.hidden && !document.hidden;
             if (open ? told && !again : !told) return;
             told = open;
-            if (m.src.has(root, "OverlayPageOpen")) M.invoke(root, "OverlayPageOpen", { key: key, open: open });
+            if (m.src.has(root, "OverlayPageOpen")) M.invoke(root, "OverlayPageOpen", { key: key, open: open, page: S.ownName });
         }
         function changed() { tell(false); }
         var seen = new MutationObserver(changed);
@@ -343,9 +343,10 @@
     }
 
     // Where an overlay stands: OverlayStage.Spots' entry of its number, and
-    // those that follow it. send puts it somewhere else.
+    // those that follow it. send puts it somewhere else. While it is held by
+    // the pointer or moved by the keys, the box's place waits.
     function spotOf(m, item, stage) {
-        var s = { at: { $id: "spot", Left: 0, Top: 0, Width: 0, Height: 0 }, heard: [], held: false };
+        var s = { at: { $id: "spot", Left: 0, Top: 0, Width: 0, Height: 0 }, heard: [], held: false, keyed: false };
         s.read = function () {
             var now = list(stage.Spots).filter(function (o) { return o.Number === item.Number; })[0];
             if (now) ["Left", "Top", "Width", "Height"].forEach(function (p) { s.at[p] = now[p]; });
@@ -357,7 +358,7 @@
         s.send = function (to) {
             m.src.invoke(item, "PlaceOnDisplay", { left: to.Left, top: to.Top, width: to.Width, height: to.Height });
         };
-        m.src.watch(stage, "Spots", function () { if (!s.held) s.tell(); });
+        m.src.watch(stage, "Spots", function () { if (!s.held && !s.keyed) s.tell(); });
         s.read();
         return s;
     }
@@ -502,9 +503,10 @@
             spot.held = false;
             box.classList.remove("held");
             if (moves) send();
-            m.src.settle(stage, "Spots", function () { if (!spot.held) spot.tell(); });
+            m.src.settle(stage, "Spots", function () { if (!spot.held && !spot.keyed) spot.tell(); });
         }
         box.addEventListener("lostpointercapture", ended);
+        var keys = [];   // whose latest settle alone acts
         box.addEventListener("keydown", function (e) {
             var step = e.shiftKey ? 10 : 1;
             var way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -512,6 +514,13 @@
             e.preventDefault();
             moved(at.Left + way[0] * step, at.Top + way[1] * step);
             draw();
+            // Each press of a held key steps from the place of the one before
+            // it, which the box has not answered yet.
+            spot.keyed = true;
+            m.src.settle(stage, "Spots", function () {
+                spot.keyed = false;
+                if (!spot.held) spot.tell();
+            }, keys);
             spot.send(at);
         });
         return { src: m.src, box: box, draw: draw };
@@ -642,7 +651,7 @@
             files.pickFile(W.Extras_Crosshair_PictureFilter, false, function (picked) {
                 if (!picked.length) return;
                 posting = true;
-                files.postFiles(picked).then(function (tokens) {
+                files.postFiles(picked, W.Extras_Crosshair_Picture).then(function (tokens) {
                     posting = false;
                     if (tokens.length) m.src.invoke(item, "CrosshairPicture_Click", { tokens: tokens });
                 });

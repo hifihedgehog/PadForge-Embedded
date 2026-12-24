@@ -1,7 +1,7 @@
 // Checks the pad page's assignment offer (Views/PadPage.xaml 2826-2866) on
 // a box. The box offers a connected controller to the open pad page only
 // when that slot has no device, unless the controller is new since start
-// (InputService.cs 5840-5848, 5950-5986), so the run makes empty slots as
+// (InputService.cs 5840-5848, 5950-5986 at bb59658c8), so the run makes empty slots as
 // Add a Controller's Xbox tile does (MainWindow.xaml.cs 6264-6281) and
 // opens their pages. On slot 2 it clicks Assign: the box clears the offer
 // and assigns the offered device to slot 2 as well (1038-1042,
@@ -20,7 +20,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var EMPTY = "00000000-0000-0000-0000-000000000000";
-    var ASSIGN = "Assign", NOT_NOW = "Not Now";   // Pad_AssignOffer_Assign and _Dismiss, Strings.resx 5545-5546
+    var ASSIGN = "Assign", NOT_NOW = "Not Now";   // Pad_AssignOffer_Assign and _Dismiss, Strings.resx 5601-5602
     var asked = null, startHash = location.hash, t0 = Date.now(), absent = [];
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -129,7 +129,7 @@
             f2 = await B.fresh();
             if (!carries(f2, f2.obj(two.pad.$id), two.guid)) throw new Error("a fresh connection does not list the offered device on slot 2");
         }
-        // The device on the slot ends the offer there (InputService.cs 5929-5930, 5954-5960).
+        // The device on the slot ends the offer there (InputService.cs 5947-5948, 5972-5978).
         if (f2.obj(two.pad.$id).HasAssignOffer !== false) throw new Error("slot 2 holds an offer with the device on it");
         out.records.push({ line: 2855, check: "Assign invokes AcceptAssignOfferCommand on the open empty slot: the box clears the offer and lists the offered device on that slot, read on a fresh connection" });
 
@@ -161,7 +161,7 @@
 
         // The dismissal holds when the page leaves slot 3 and comes back,
         // which runs the box's walk for the open page again (MainWindow.xaml.cs
-        // 2675-2678, InputService.cs 5897-5902).
+        // 2681-2684, InputService.cs 5915-5920).
         location.hash = "#/pad/2";
         await B.sleep(2000);
         location.hash = "#/pad/3";

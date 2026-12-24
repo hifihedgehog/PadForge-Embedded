@@ -16,12 +16,10 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
 #include <linux/usb/ch9.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -32,8 +30,6 @@
    opened it to the box, so a device that does not open is tried again. */
 #define RETRY (100 * MILLISECOND)
 #define RETRY_FOR (2000 * MILLISECOND)
-/* A read of the watch costs more than the rest of an idle look. */
-#define WATCH_EVERY (10 * MILLISECOND)
 
 static const struct vendor_driver *const drivers[] = { &vendor_ergodex, &vendor_chmfp, &vendor_tacx, &vendor_trackir,
                                                        &vendor_p5glove };
@@ -44,12 +40,10 @@ static struct vendor_device *devices;
 static bool enabled[DRIVERS];
 static uint64_t retry_until, retry_at;
 
-/* The folders of /dev/bus/usb, one for each USB bus, watched for a node
-   that comes and for one whose permissions change. */
-static int watch = -1;
-static uint64_t watch_at;
-/* Set by a hint's callback and by the watch, on whichever thread. */
+/* Set by a hint's callback, on whichever thread. */
 static int changed;
+/* usb_changes when devices were last looked for. */
+static uint32_t seen;
 /* 1 while a device is open or being tried. Written under the lock. */
 static int busy;
 
@@ -287,24 +281,6 @@ static bool open_devices(uint64_t now)
     return all;
 }
 
-/* A bus can come later than the box, so its folder is looked for at each
-   change. Watching a folder twice is one watch. */
-static void watch_buses(void)
-{
-    const uint32_t events = IN_CREATE | IN_ATTRIB | IN_ONLYDIR;
-    inotify_add_watch(watch, "/dev/bus/usb", events);
-    DIR *buses = opendir("/dev/bus/usb");
-    if (!buses)
-        return;
-    for (struct dirent *e; (e = readdir(buses));) {
-        char path[32 + NAME_MAX];
-        snprintf(path, sizeof path, "/dev/bus/usb/%s", e->d_name);
-        if (e->d_name[0] != '.')
-            inotify_add_watch(watch, path, events);
-    }
-    closedir(buses);
-}
-
 static void hint_changed(void *userdata, const char *name, const char *old_value, const char *new_value)
 {
     (void)userdata;
@@ -318,42 +294,27 @@ static void hint_changed(void *userdata, const char *name, const char *old_value
    the devices there now. SDL_Quit drops the callbacks. */
 void vendorusb_start(void)
 {
-    if (watch < 0)
-        watch = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-    if (watch < 0) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_INPUT, "Vendor USB: no watch on the USB devices, so none is read");
-        return;
-    }
     for (size_t i = 0; i < DRIVERS; i++)
         SDL_AddHintCallback(drivers[i]->hint, hint_changed, NULL);
     SDL_AddHintCallback(SDL_HINT_JOYSTICK_HIDAPI, hint_changed, NULL);
     vendorusb_look();
 }
 
-/* With no device and nothing new, this is one read of the clock, and one of
-   the watch every 10 ms. The hints are read as the drivers' IsEnabled reads
-   them. */
+/* With no device and nothing new, this is four reads of memory. The hints are
+   read as the drivers' IsEnabled reads them. */
 void vendorusb_look(void)
 {
-    char events[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
-    if (watch < 0)
-        return;
-    uint64_t now = vendor_clock();
-    if (now >= __atomic_load_n(&watch_at, __ATOMIC_RELAXED)) {
-        __atomic_store_n(&watch_at, now + WATCH_EVERY, __ATOMIC_RELAXED);
-        while (read(watch, events, sizeof events) > 0)
-            __atomic_store_n(&changed, 1, __ATOMIC_RELEASE);
-    }
-    if (!__atomic_load_n(&changed, __ATOMIC_ACQUIRE) && !__atomic_load_n(&busy, __ATOMIC_RELAXED))
+    uint32_t changes = __atomic_load_n(&usb_changes, __ATOMIC_ACQUIRE);
+    if (changes == __atomic_load_n(&seen, __ATOMIC_RELAXED) && !__atomic_load_n(&changed, __ATOMIC_ACQUIRE) &&
+        !__atomic_load_n(&busy, __ATOMIC_RELAXED))
         return;
     SDL_LockJoysticks();
-    /* Another thread's look can have held the lock past the clock above. */
-    now = vendor_clock();
-    if (__atomic_exchange_n(&changed, 0, __ATOMIC_ACQ_REL)) {
+    uint64_t now = vendor_clock();
+    if (__atomic_exchange_n(&changed, 0, __ATOMIC_ACQ_REL) || changes != seen) {
+        __atomic_store_n(&seen, changes, __ATOMIC_RELAXED);
         bool all = SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI, true);
         for (size_t i = 0; i < DRIVERS; i++)
             enabled[i] = SDL_GetHintBoolean(drivers[i]->hint, all);
-        watch_buses();
         retry_until = now + RETRY_FOR;
         retry_at = now;
     }

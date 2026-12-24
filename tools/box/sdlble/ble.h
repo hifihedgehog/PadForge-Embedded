@@ -41,7 +41,7 @@ bool ble_bus_disconnect(Uint64 address, SDL_AtomicInt *cancel);
 /* gatt.c */
 bool ble_linked(Uint64 address);  /* true while a link of the reader's own is up or being made */
 
-/* pads.c, what the library gives sdlbox/ble.c. The caller of the last three
+/* pads.c, what the library gives sdlbox/ble.c. The caller of the last four
    holds SDL's joystick lock. */
 #define EXPORT __attribute__((visibility("default")))
 EXPORT void sdlble_start(void);
@@ -49,6 +49,7 @@ EXPORT void sdlble_look(void);
 EXPORT void sdlble_stop(void);
 EXPORT const char *sdlble_path(SDL_JoystickID id);
 EXPORT const char *sdlble_serial(SDL_JoystickID id);
+EXPORT bool sdlble_rumble(SDL_JoystickID id, bool *has);
 EXPORT bool sdlble_power(SDL_JoystickID id, int *state, int *percent);
 
 #endif

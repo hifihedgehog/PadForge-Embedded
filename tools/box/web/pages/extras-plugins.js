@@ -186,7 +186,7 @@
         files.pickFile(W.Plugins_Replay_Filter, false, function (picked) {
             if (!picked.length) return;
             posting = true;
-            files.postFiles(picked).then(function (tokens) {
+            files.postFiles(picked, W.Plugins_Replay_Open).then(function (tokens) {
                 posting = false;
                 if (tokens.length) m.src.invoke(m.vm, "OpenRecording_Click", { token: tokens[0] });
             });
@@ -356,6 +356,10 @@
         el.setAttribute("aria-valuemin", "-100");
         el.setAttribute("aria-valuemax", "100");
         var x = 0, y = 0, held = false, sent = null;
+        // The presses of a held arrow key come faster than the box answers
+        // them, so each steps from the pad's own place. The box's shows again
+        // a moment after the last one (settle, which waits on keys).
+        var keyed = false, keys = [];
 
         function draw() {
             dot.style.left = Math.min(PAD - DOT, Math.max(DOT, (x + 100) / 200 * PAD)) + "px";
@@ -365,7 +369,7 @@
             el.setAttribute("aria-valuetext", Math.round(x) + ", " + Math.round(y));
         }
         function read() {
-            if (held) return;
+            if (held || keyed) return;
             var parts = str(item.Value).split(","), a = parseFloat(parts[0]), b = parseFloat(parts[1]);
             x = isFinite(a) ? a : 0;
             y = isFinite(b) ? b : 0;
@@ -415,6 +419,11 @@
             else if (e.key === "Home") put(0, 0);
             else return;
             e.preventDefault();
+            keyed = true;
+            src.settle(item, "Value", function () {
+                keyed = false;
+                read();
+            }, keys);
             send();
         });
         src.watch(item, "Value", read);

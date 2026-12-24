@@ -7,7 +7,7 @@
 // (snd-aloop pcm_substreams=1), loaded before the box starts. What plays on its
 // first device is heard on its second, whose microphone voice macros listen to
 // here. Audio Rumble hears the default playback device (AudioBassDetector.cs
-// 461-485), and on a box where no other card opens that is the card's first
+// 461-485 at bb59658c8), and on a box where no other card opens that is the card's first
 // device, whose loopback capture is that same second device. So both read one
 // ALSA device.
 //
@@ -104,8 +104,8 @@
         padId = (await B.waitFor(function () { var p = S.padOf(made[0]); return p && p.AudioRumbleEnabled === false && p; }, 15000, "the controller's settings")).$id;
 
         // The box opened the new controller's page (MainWindow.xaml.cs
-        // 6275-6280), and it lights the Test card's rows only while its Devices
-        // page shows (InputService.cs 3374-3379).
+        // 6298-6303), and it lights the Test card's rows only while its Devices
+        // page shows (InputService.cs 3383-3388).
         B.step("the Devices page");
         await B.waitFor(function () { return /^Pad\d+$/.test(M.root().Main.SelectedNavTag); }, 10000, "the new controller's page on the box");
         M.invoke(M.root(), "NavigateToTag", "Devices");

@@ -51,7 +51,6 @@ namespace System.Windows
             s_text = text;
             BoxModel.Channel.Connection.Current?.Tell("clipboard", w => w.WriteString("text", text));
         }
-        public static void SetDataObject(object data) { }
         public static bool ContainsText() => s_text != null;
         public static string GetText() => s_text ?? string.Empty;
 
@@ -76,12 +75,13 @@ namespace System.Windows.Resources
 
 namespace System.Windows.Forms
 {
-    /// <summary>The PC's displays. The box drives no display.</summary>
+    /// <summary>The PC's displays. The callers ask for the screens of the
+    /// computer PadForge runs on, and the box has none of those. It draws on
+    /// its own display without this list (screen/BoxScreen.cs).</summary>
     [BoxModel.WpfShim]
     public sealed class Screen
     {
         public static Screen[] AllScreens => Array.Empty<Screen>();
-        public static Screen PrimaryScreen => null;
         public string DeviceName { get; }
         public bool Primary { get; }
         public Drawing.Rectangle Bounds { get; }
@@ -94,12 +94,7 @@ namespace System.IO
     [BoxModel.WpfShim]
     public class FileFormatException : FormatException
     {
-        public FileFormatException() { }
         public FileFormatException(string message) : base(message) { }
-        public FileFormatException(string message, Exception innerException) : base(message, innerException) { }
-        public FileFormatException(Uri sourceUri) { SourceUri = sourceUri; }
-        public FileFormatException(Uri sourceUri, string message) : base(message) { SourceUri = sourceUri; }
-        public Uri SourceUri { get; }
     }
 }
 
@@ -191,7 +186,7 @@ namespace System.Windows.Media
     /// Generated/TileBrush.cs, dotnet/wpf, MIT), as far as the part of its
     /// content it shows goes: Viewbox, the whole content unless set, in
     /// ViewboxUnits relative to the content, and Stretch, Fill unless set
-    /// (371-374). The box draws no brush.</summary>
+    /// (371-374). The box draws no tile brush.</summary>
     [BoxModel.WpfShim]
     public abstract class TileBrush : Brush
     {
@@ -223,9 +218,8 @@ namespace System.Windows.Media
     public enum BitmapScalingMode { Unspecified = 0, LowQuality = 1, HighQuality = 2, Linear = 1, Fant = 2, NearestNeighbor = 3 }
 
     /// <summary>Hints to WPF's renderer, which acts on them for a UIElement
-    /// or a DrawingGroup alone. PadForge's screens set them on a
-    /// DrawingVisual, so each is kept and read by no one
-    /// (BoxPictures.Draw).</summary>
+    /// or a DrawingGroup alone. PadForge's screens set these on a
+    /// DrawingVisual, so they are kept and nothing reads them.</summary>
     [BoxModel.WpfShim]
     public static class TextOptions
     {
@@ -237,6 +231,8 @@ namespace System.Windows.Media
         public static void SetTextFormattingMode(DependencyObject element, TextFormattingMode value) => element.SetValue(TextFormattingModeProperty, value);
     }
 
+    /// <summary>Hints to WPF's renderer as well. BoxPictures follows both of
+    /// them when they are set on an element (Hints).</summary>
     [BoxModel.WpfShim]
     public static class RenderOptions
     {
