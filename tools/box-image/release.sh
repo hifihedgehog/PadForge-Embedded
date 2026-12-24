@@ -13,7 +13,8 @@
 #   steamkit2-VERSION-source.tar.gz             the Steam client library
 #   image-sources.txt, image-sources-*.tar      the image's packages, sources.sh
 #
-#   usage: [REPO=OWNER/NAME] release.sh PAYLOAD SOURCES WORK_DIR OUT
+#   usage: [REPO=OWNER/NAME] [IMAGE_URL=URL] [IMAGE_SOURCES=list]
+#          release.sh PAYLOAD SOURCES WORK_DIR OUT
 #
 # It runs where build.sh does and builds the image with it, so RPI_IMAGE_GEN
 # and RPI_PRESEED are the same. SOURCES is the folder with the clones FFmpeg,
@@ -25,8 +26,16 @@
 # is v and PadForge's version in the payload. The payload has to carry the
 # repository's address (payload.sh, UPDATEFEED), since a system it is installed
 # on by hand gets the address from nowhere else. The image gets it the same way.
+#
+# A development build gives two more. IMAGE_URL is the address Imager downloads
+# its image from, since it has no release of its own version. With
+# IMAGE_SOURCES=list, image-sources.txt lists the packages' source and nothing
+# of it is fetched. Most builds have the packages of the one before, so
+# .github/workflows/build.yml gives a set of packages one release for all the
+# builds that have it. sources.sh fetches it from WORK_DIR/packages.
 set -euo pipefail
 REPO=${REPO:-hifihedgehog/PadForge-Embedded}
+case ${IMAGE_SOURCES:-fetch} in fetch | list) ;; *) echo "IMAGE_SOURCES is $IMAGE_SOURCES, neither fetch nor list"; exit 2 ;; esac
 [ $# -eq 4 ] || { sed -n '2,/^set/p' "$0" | sed '$d'; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/../.." && pwd)
@@ -78,7 +87,7 @@ found=$(find "$work" -mindepth 2 -maxdepth 2 -name "$image.img")
 [ -f "$found" ] || { echo "the builder left no $image.img under $work, no release made"; exit 1; }
 zstd -q -T0 -15 "$found" -o "$out/$image.img.zst"
 python3 -I "$here/manifest.py" "$out/$image.img.zst" \
-    "https://github.com/$REPO/releases/download/v$version/$image.img.zst" "$out/$image.rpi-imager-manifest"
+    "${IMAGE_URL:-https://github.com/$REPO/releases/download/v$version/$image.img.zst}" "$out/$image.rpi-imager-manifest"
 
 cp "$payload" "$out/"
 
@@ -90,9 +99,9 @@ for d in etc/apt usr/share/keyrings var/lib/dpkg; do
     mkdir -p "$root/${d%/*}"
     debugfs -R "rdump /$d $root/${d%/*}" "$found?offset=$start" 2> /dev/null
 done
-bash "$here/sources.sh" "$root" "$out" fetch
+bash "$here/sources.sh" "$root" "$out" "${IMAGE_SOURCES:-fetch}"
 
 sums=$(cd "$out" && sha256sum -- *)
 echo "$sums" > "$out/SHA256SUMS"
-echo "release v$version of $REPO in $out, image from $found"
+echo "PadForge Embedded $version for $REPO in $out, image from $found"
 cat "$out/SHA256SUMS"

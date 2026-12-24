@@ -38,6 +38,10 @@ git config --global --add safe.directory '*'
 git config --global advice.detachedHead false
 git config --global core.autocrlf false
 
+# DIFF: the folder's name stays out of the messages the library carries, so
+# it comes out the same wherever it is built.
+map="-ffile-prefix-map=$B=."
+
 K="$B/kaldi"
 take() { # NAME COMMIT FOLDER
     git clone -q --no-checkout --no-hardlinks "$SRC/$1" "$3"
@@ -80,7 +84,7 @@ clapack() {
 fst() {
     cd "$K/tools/openfst"
     autoreconf -i
-    CFLAGS="-g -O3" CXXFLAGS="-O3" ./configure --prefix="$K/tools/openfst" --enable-static --enable-shared --enable-far \
+    CFLAGS="-g -O3 $map" CXXFLAGS="-O3 $map" ./configure --prefix="$K/tools/openfst" --enable-static --enable-shared --enable-far \
         --enable-ngram-fsts --enable-lookahead-fsts --with-pic --disable-bin --host=$T --build=x86_64-linux-gnu
     make -j "$JOBS"
     make install
@@ -100,7 +104,7 @@ echo "the math and transducer libraries are built, $(date +%T)"
 # compiler, where upstream edits configure for its container's.
 cd "$K/src"
 {
-    CXX=$T-g++ CXXFLAGS="-O3" ./configure --mathlib=OPENBLAS_CLAPACK --shared --use-cuda=no --host=$T
+    CXX=$T-g++ CXXFLAGS="-O3 $map" ./configure --mathlib=OPENBLAS_CLAPACK --shared --use-cuda=no --host=$T
     make -j "$JOBS" depend
     make -j "$JOBS" online2 rnnlm
 } > "$B/kaldi.log" 2>&1 || { echo "Kaldi failed"; tail -30 "$B/kaldi.log"; exit 1; }
@@ -109,7 +113,7 @@ echo "Kaldi is built, $(date +%T)"
 # libvosk.so. DIFF: a symbol left undefined stops the link here and not a
 # box's start.
 cd "$B/vosk-api/src"
-CXX=$T-g++ KALDI_ROOT="$K" EXTRA_LDFLAGS="-Wl,--no-undefined -lpthread -ldl -lm" make -j "$JOBS" > "$B/vosk.log" 2>&1 ||
+CXX=$T-g++ KALDI_ROOT="$K" EXTRA_CFLAGS="$map" EXTRA_LDFLAGS="-Wl,--no-undefined -lpthread -ldl -lm" make -j "$JOBS" > "$B/vosk.log" 2>&1 ||
     { echo "libvosk failed"; tail -30 "$B/vosk.log"; exit 1; }
 cp libvosk.so "$OUT/libvosk.so"
 ( cd "$OUT" && sha256sum libvosk.so > libvosk.so.sha256 && cat libvosk.so.sha256 && ls -l libvosk.so )

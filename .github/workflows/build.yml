@@ -1,0 +1,441 @@
+name: Build
+
+# Every push to v7-dev becomes a development build: the package an installed
+# Pi updates itself with, and the image for a new card. The commands are the
+# ones BUILDING.md gives for a machine of your own.
+
+on:
+  push:
+    branches: [v7-dev]
+  pull_request:
+    branches: [v7-dev]
+  workflow_dispatch:
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+permissions:
+  contents: read
+
+jobs:
+  # A push puts its files straight into the archive release, and the jobs
+  # after this one take them from there. Any other run has no release to write
+  # to and leaves them as artifacts of the run.
+  program:
+    name: Program
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      commit_short: ${{ steps.info.outputs.commit_short }}
+      commit_count: ${{ steps.info.outputs.commit_count }}
+      package: ${{ steps.info.outputs.package }}
+      archive_tag: ${{ steps.archive.outputs.archive_tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Get build info
+        id: info
+        run: |
+          short=$(git rev-parse --short HEAD)
+          {
+            echo "commit_short=$short"
+            echo "commit_count=$(git rev-list --count HEAD)"
+            echo "package=padforge-embedded-$short-arm64.tar.gz"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      # SDL, the speech recognizer, the sound decoders and the packed art take
+      # more than an hour on this machine and change with few commits. Each is
+      # made again only when what it is made from has changed (inputs.sh), so
+      # an older cache saves the parts that are still right.
+      - name: Take the inputs of an earlier build
+        id: inputs
+        uses: actions/cache/restore@v6
+        with:
+          path: ../inputs
+          key: inputs-${{ hashFiles('tools/inputs.sh', 'tools/sources.sh', 'tools/box-install/sdl-build.sh', 'tools/box-install/sdl-box.h', 'tools/libvosk/*', 'tools/libboxsound/*', 'tools/box/pack3d.py', 'tools/box/padforge.source') }}
+          restore-keys: inputs-
+
+      - name: Make the inputs that are missing
+        if: steps.inputs.outputs.cache-hit != 'true'
+        run: |
+          bash tools/sources.sh inputs
+          docker run --rm -v "$(dirname "$PWD"):/build" -w "/build/$(basename "$PWD")" debian:trixie bash -c '
+            set -e
+            apt-get -qq update
+            apt-get -qq install -y git make cmake automake autoconf libtool python3-brotli \
+              gcc-aarch64-linux-gnu g++-aarch64-linux-gnu gfortran-aarch64-linux-gnu > /dev/null
+            bash tools/inputs.sh
+            chown -R "$0" /build/inputs' "$(id -u):$(id -g)"
+
+      - name: Keep the inputs for the next build
+        if: steps.inputs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ../inputs
+          key: ${{ steps.inputs.outputs.cache-primary-key }}
+
+      - name: Build the program
+        run: |
+          bash tools/sources.sh program
+          bash tools/box/build.sh
+          UPDATEFEED="https://api.github.com/repos/$GITHUB_REPOSITORY" bash tools/box-install/payload.sh ../out
+
+      # The archive keeps every build, so nothing may cancel a run on its way
+      # to it, and it takes no lock. Runs for different commits upload files
+      # with different names, which do not collide.
+      - name: Put the package in the archive
+        id: archive
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref_name }}
+        run: |
+          set -o pipefail
+          base="archive-${REF}"
+          # GitHub caps a release at 1000 assets and a push adds four, this
+          # one and the image's three. The count is read and acted on without
+          # a lock, so 960 leaves room for ten runs at once.
+          limit=960
+
+          # Highest existing archive part (base = part 1, base-N = part N).
+          part=$(gh release list --repo "$REPO" --limit 1000 --json tagName --jq '.[].tagName' \
+                 | { grep -E "^${base}(-[0-9]+)?$" || true; } \
+                 | sed -E "s/^${base}$/${base}-1/" | sed -E "s/^${base}-//" \
+                 | sort -n | tail -1)
+          [ -z "$part" ] && part=1
+          if [ "$part" -le 1 ]; then active="$base"; else active="${base}-${part}"; fi
+
+          count=$(gh release view "$active" --repo "$REPO" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+          echo "Active archive $active has $count assets"
+
+          # When the active part is full, start a new one that links back to it.
+          if [ "$count" -ge "$limit" ]; then
+            prev="$active"
+            part=$((part + 1))
+            active="${base}-${part}"
+            echo "Archive full, rolling to $active"
+            gh release create "$active" --repo "$REPO" --target "$SHA" --prerelease \
+              --title "PadForge Embedded dev build archive (part ${part})" \
+              --notes "Older dev builds are in the previous archive: https://github.com/${REPO}/releases/tag/${prev}" \
+              || echo "(part may already exist)"
+          fi
+
+          # First-ever run for this part: make sure it exists.
+          gh release view "$active" --repo "$REPO" >/dev/null 2>&1 || \
+            gh release create "$active" --repo "$REPO" --target "$SHA" --prerelease \
+              --title "PadForge Embedded dev build archive" \
+              --notes "Latest build: https://github.com/${REPO}/releases/tag/latest-${REF}
+
+          Every build has its package, its image, the image's entry for Raspberry Pi Imager, and a list that names the release with the source of the packages in the image." \
+              || true
+
+          gh release upload "$active" --repo "$REPO" --clobber "../out/${{ steps.info.outputs.package }}"
+          echo "archive_tag=$active" >> "$GITHUB_OUTPUT"
+
+      - name: Leave the package with the run
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: ../out/${{ steps.info.outputs.package }}
+          compression-level: 0
+
+  # The image is made on an ARM64 machine, where the Pi's own programs run as
+  # they are.
+  image:
+    name: Image
+    needs: program
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      PACKAGE: ${{ needs.program.outputs.package }}
+      ARCHIVE_TAG: ${{ needs.program.outputs.archive_tag }}
+      NAME: padforge-embedded-r${{ needs.program.outputs.commit_count }}-${{ needs.program.outputs.commit_short }}-pi4
+    outputs:
+      sources_tag: ${{ steps.sources.outputs.sources_tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up the image builder
+        run: |
+          bash tools/sources.sh image
+          # The builder works under user ids of its own, which have to reach
+          # this folder.
+          sudo chmod o+x "$HOME"
+          sudo apt-get -qq update
+          sudo ../sources/rpi-image-gen/install_deps.sh
+          sudo apt-get -qq install -y debhelper dpkg-dev zstd
+          df -h /
+
+      - name: Take the package from the archive
+        if: github.event_name == 'push'
+        run: gh release download "$ARCHIVE_TAG" --repo "$REPO" --dir ../out --pattern "$PACKAGE"
+
+      - name: Take the package from the run
+        if: github.event_name != 'push'
+        uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: ../out
+
+      # Imager reads the image from the archive, where a file keeps its bytes.
+      # The one under latest changes with every push, and an entry saved
+      # before that would no longer match it.
+      - name: Make the image
+        env:
+          RPI_IMAGE_GEN: ${{ github.workspace }}/../sources/rpi-image-gen
+          RPI_PRESEED: ${{ github.workspace }}/../sources/rpi-preseed
+          IMAGE_SOURCES: list
+          IMAGE_URL: https://github.com/${{ github.repository }}/releases/download/${{ needs.program.outputs.archive_tag }}/${{ env.NAME }}.img.zst
+        run: |
+          bash tools/box-image/release.sh "../out/$PACKAGE" ../sources ../work-image ../release
+          df -h /
+
+      # The source of the packages in the image is 2.3 GB, and most builds
+      # have the packages of the one before. So a set of packages has one
+      # release, which the notes of every build with that set name.
+      - name: Release the source of the packages
+        id: sources
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          cd ../release
+          # The checksums say whether two builds have the same source. The
+          # addresses in the list hold the minute of the build.
+          set=$({ ls ffmpeg-*-source.tar.gz steamkit2-*-source.tar.gz
+                  awk 'NF == 2 && length($1) == 64 {print $1}' image-sources.txt | sort -u; } | sha256sum | cut -c1-12)
+          tag="sources-$set"
+          echo "sources_tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+            echo "$tag is released already"
+            exit 0
+          fi
+          bash "$GITHUB_WORKSPACE/tools/box-image/sources.sh" ../work-image/packages ../sources-out fetch
+          df -h /
+          gh release create "$tag" --repo "$REPO" --target "$SHA" --prerelease \
+            --title "Source of the packages in the image" \
+            --notes "The source of FFmpeg, SteamKit2 and every Debian and Raspberry Pi package in the development builds whose notes name this release. image-sources.txt lists the packages with their versions." \
+            ffmpeg-*-source.tar.gz steamkit2-*-source.tar.gz ../sources-out/*
+
+      - name: Put the image in the archive
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          cd ../release
+          mv padforge-embedded-pi4.img.zst "$NAME.img.zst"
+          mv padforge-embedded-pi4.rpi-imager-manifest "$NAME.rpi-imager-manifest"
+          { echo "The files are at https://github.com/$REPO/releases/tag/${{ steps.sources.outputs.sources_tag }}"
+            cat image-sources.txt; } > "$NAME-sources.txt"
+          gh release upload "$ARCHIVE_TAG" --repo "$REPO" --clobber \
+            "$NAME.img.zst" "$NAME.rpi-imager-manifest" "$NAME-sources.txt"
+
+      - name: Leave the image with the run
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: ../release/padforge-embedded-pi4.img.zst
+          compression-level: 0
+
+  # LATEST is one release that every run rewrites, so two runs must never be
+  # inside it at once, and only the newest commit should win. That is what a
+  # concurrency group does: one runs, one waits, and a third arriving replaces
+  # the one that was waiting. Replacing a waiting LATEST is harmless, since a
+  # newer build is about to publish. The same replacement on the archive
+  # would drop that commit's build for good, which is why the group sits on
+  # this job alone.
+  latest:
+    name: Release latest-${{ github.ref_name }}
+    needs: [program, image]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: latest-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      REF: ${{ github.ref_name }}
+      COMMIT_SHORT: ${{ needs.program.outputs.commit_short }}
+      COMMIT_COUNT: ${{ needs.program.outputs.commit_count }}
+      PACKAGE: ${{ needs.program.outputs.package }}
+      ARCHIVE_TAG: ${{ needs.program.outputs.archive_tag }}
+      SOURCES_TAG: ${{ needs.image.outputs.sources_tag }}
+      STAGING: latest-${{ github.ref_name }}-staging-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      # Builds do not finish in the order their commits were pushed. Without
+      # this, a slow run for an older commit would publish over a newer one,
+      # and latest-<branch> would go backward until the next push.
+      #
+      # Two questions, both asked of the branch as it is NOW:
+      #   1. Is this commit in the branch's history? A commit left behind by a
+      #      force-push is not, however new it is, and is never published.
+      #   2. Is what is published already newer? Then there is nothing to do.
+      #      A published commit that is itself no longer in the history counts
+      #      for nothing, so the first good build after a force-push replaces
+      #      it.
+      # A head whose own build failed therefore does not leave an older good
+      # build unpublished. An error from the API fails the job with the
+      # published release untouched, since a rerun costs less than a wrong
+      # guess.
+      - name: Decide whether this commit should be published
+        id: decide
+        shell: bash
+        run: |
+          set -uo pipefail
+          tag="latest-${REF}"
+          publish() { echo "$1"; echo "publish=true"  >> "$GITHUB_OUTPUT"; exit 0; }
+          skip()    { echo "$1"; echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; }
+
+          head=$(gh api "repos/$REPO/git/ref/heads/$REF" --jq .object.sha) || {
+            echo "Could not read the head of $REF." >&2; exit 1; }
+
+          # "ahead" or "identical" means the second commit contains the first.
+          contains() {
+            local status
+            status=$(gh api "repos/$REPO/compare/$1...$2" --jq .status) || {
+              echo "Could not compare $1 with $2." >&2; exit 1; }
+            [ "$status" = "ahead" ] || [ "$status" = "identical" ]
+          }
+
+          if [ "$head" != "$SHA" ] && ! contains "$SHA" "$head"; then
+            skip "This commit is no longer in the history of $REF. Skipping."
+          fi
+
+          if ! out=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq .object.sha 2>&1); then
+            if echo "$out" | grep -q "HTTP 404"; then
+              publish "No $tag yet, so there is nothing to go backward from."
+            fi
+            echo "Could not read $tag: $out" >&2; exit 1
+          fi
+          published="$out"
+
+          if [ "$published" != "$head" ] && ! contains "$published" "$head"; then
+            publish "What is published ($published) is no longer in the history of $REF."
+          fi
+          if contains "$published" "$SHA"; then
+            publish "Published $published is contained in this commit."
+          fi
+          skip "Published $published is newer than this commit. Skipping."
+
+      # The files come from the archive release the jobs above just wrote, so
+      # latest carries the archived bytes.
+      - name: Fetch this build from the archive
+        if: steps.decide.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="padforge-embedded-r${COMMIT_COUNT}-${COMMIT_SHORT}-pi4"
+          mkdir -p dl release
+          take() {
+            gh release download "$ARCHIVE_TAG" --repo "$REPO" --dir dl --pattern "$1"
+            [ -s "dl/$1" ] || { echo "$1 did not download." >&2; exit 1; }
+            mv "dl/$1" "release/$2"
+          }
+          take "$PACKAGE" "$PACKAGE"
+          take "$name.img.zst" padforge-embedded-pi4.img.zst
+          take "$name.rpi-imager-manifest" padforge-embedded-pi4.rpi-imager-manifest
+          take "$name-sources.txt" image-sources.txt
+          cd release
+          sums=$(sha256sum -- *)
+          echo "$sums" | tee SHA256SUMS
+
+      # The new release is built as a DRAFT first, where a failed upload costs
+      # nothing, and the published one is replaced only once the draft holds
+      # every file. The two calls between the delete and the publish carry no
+      # payload. A draft is addressed by its id throughout, because a draft
+      # has no tag to be found by.
+      #
+      # GitHub has no way to swap two releases in one step, so a failure
+      # inside those two calls still leaves the link empty. Rerunning the job
+      # is the way back: it finds the tag and no release, and publishes.
+      - name: Stage, then swap
+        if: steps.decide.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="latest-${REF}"
+
+          # Drafts left by runs that died. Drafts only, and only this
+          # branch's staging prefix.
+          gh api "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft and (.tag_name | startswith(\"${tag}-staging-\"))) | .id" \
+            | while read -r stale; do
+                echo "Removing stale staging draft $stale"
+                gh api -X DELETE "repos/$REPO/releases/$stale"
+              done
+
+          assets=(release/*)
+          notes="padforge-embedded-pi4.rpi-imager-manifest opens in Raspberry Pi Imager, which downloads this build and writes it to a card. padforge-embedded-pi4.img.zst is the same image as a file. An installed Pi updates itself with $PACKAGE.
+
+          Build archive: https://github.com/${REPO}/releases/tag/${ARCHIVE_TAG}
+          Source of the packages in the image: https://github.com/${REPO}/releases/tag/${SOURCES_TAG}
+          Build log: https://github.com/${REPO}/actions/runs/${{ github.run_id }}"
+
+          # An installed Pi (BoxUpdate.cs and update_helper.py) reads this
+          # release through the tag latest-v<major>-dev, takes the build
+          # number from this exact title, and picks the package by its name.
+          # Renaming any of them turns off Include Pre-Releases on every one.
+          gh release create "$STAGING" --repo "$REPO" --draft --prerelease --target "$SHA" \
+            --title "PadForge r${COMMIT_COUNT}@${COMMIT_SHORT}" --notes "$notes" "${assets[@]}"
+
+          id=$(gh api "repos/$REPO/releases?per_page=100" \
+                 --jq ".[] | select(.draft and .tag_name == \"$STAGING\") | .id")
+          [ -n "$id" ] || { echo "The staging draft was not found after it was created." >&2; exit 1; }
+
+          want=$(printf '%s\n' "${assets[@]}" | xargs -n1 basename | LC_ALL=C sort | paste -sd, -)
+          have=$(gh api "repos/$REPO/releases/$id" \
+                   --jq '[.assets[] | select(.state == "uploaded") | .name] | sort | join(",")')
+          [ "$have" = "$want" ] || { echo "Staging holds '$have', expected '$want'." >&2; exit 1; }
+
+          # Both lookups happen BEFORE anything is changed, and each one
+          # tells "is not there" (a 404) from "could not be asked". Treating
+          # a failed lookup as absence would skip the delete, move the tag
+          # anyway, and leave the OLD files published under the NEW commit.
+          lookup() {
+            local out
+            if out=$(gh api "$1" --jq "$2" 2>&1); then echo "$out"; return 0; fi
+            if echo "$out" | grep -q "HTTP 404"; then return 0; fi
+            echo "Lookup failed for $1: $out" >&2; return 1
+          }
+          old=$(lookup "repos/$REPO/releases/tags/$tag" .id)
+          tag_at=$(lookup "repos/$REPO/git/ref/tags/$tag" .object.sha)
+
+          # The swap. The tag is moved, not deleted and remade, so a release
+          # published under it can only land on this commit.
+          if [ -n "$old" ]; then gh api -X DELETE "repos/$REPO/releases/$old"; fi
+          if [ -n "$tag_at" ]; then
+            gh api -X PATCH "repos/$REPO/git/refs/tags/$tag" -f sha="$SHA" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" >/dev/null
+          fi
+          gh api -X PATCH "repos/$REPO/releases/$id" \
+            -f tag_name="$tag" -f target_commitish="$SHA" -F draft=false -F prerelease=true >/dev/null
+
+          # Read it back the way a user reaches it.
+          live=$(gh api "repos/$REPO/releases/tags/$tag" \
+                   --jq '[.assets[] | select(.state == "uploaded") | .name] | sort | join(",")')
+          at=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq .object.sha)
+          [ "$live" = "$want" ] || { echo "$tag holds '$live', expected '$want'." >&2; exit 1; }
+          [ "$at" = "$SHA" ] || { echo "$tag points at $at, expected $SHA." >&2; exit 1; }
+          echo "$tag now serves $live at $SHA"

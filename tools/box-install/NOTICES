@@ -237,3 +237,6 @@ Source code
   image-sources-debian.tar and image-sources-raspberrypi.tar.
   image-sources.txt lists the packages with their versions, and each file
   with its SHA-256 and the address it came from.
+
+  Development builds that hold the same packages share one release for these
+  files. The notes of a build name it.

@@ -180,7 +180,7 @@ static class VisitCheck
         Thread.Sleep(300);
         long ms = server.Ask();
         Is("others get in beside 120 bodies that stop", ms < 1000, ms + " ms");
-        Is("no reader waits for them", server.Working == 0, server.Working + " wait");
+        Is("no reader waits for them", server.Idle() >= 0, server.Working + " wait");
         long begun = Environment.TickCount64;
         bad[0].Patience(20_000);
         int status = bad[0].Answer(out _);
@@ -201,7 +201,9 @@ static class VisitCheck
         Thread.Sleep(300);
         long ms = server.Ask();
         Is("others get in beside 60 answers that nobody reads", ms < 1000, ms + " ms");
-        Is("no writer waits for them", server.Working == 0, server.Working + " wait");
+        long idle = server.Idle();
+        Is("no writer waits for them", idle >= 0, server.Working + " wait");
+        Console.WriteLine("time until all 60 are handed over: " + idle + " ms after the first look");
         Is("such an answer is whole once it is read", bad[7].Answer(out byte[] got) == 200 && got.AsSpan().SequenceEqual(s_large));
         bad.ForEach(v => v.Dispose());
     }
@@ -280,6 +282,21 @@ static class VisitCheck
         int _working;
         internal readonly int Port;
         internal int Working => Volatile.Read(ref _working);
+
+        /// <summary>How long it takes until nobody is served any more, in
+        /// milliseconds, or -1 after five seconds. A Pi still copies 60 large
+        /// answers after half a second. A thread that waits for a visitor who
+        /// does nothing waits for good.</summary>
+        internal long Idle()
+        {
+            var clock = Stopwatch.StartNew();
+            while (Working != 0)
+            {
+                if (clock.ElapsedMilliseconds > 5000) return -1;
+                Thread.Sleep(5);
+            }
+            return clock.ElapsedMilliseconds;
+        }
 
         internal Server(bool atOnce)
         {
