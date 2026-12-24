@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Walang sumagot sa tanong sa {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Hindi ipinapakita ng {0} ang screen nito sa device na ito. Mababago iyon sa pahina ng Remote Play nito.",
   "Box_Screen_End_TooSoon": "Hindi Pa Puwede",
-  "Box_Screen_End_TooSoon_Line_Format": "Kanina lang, hindi pinayagan ng {0} ang device na ito.",
+  "Box_Screen_End_TooSoon_Line_Format": "Hindi pa tumatanggap ang {0} ng bagong request mula sa device na ito.",
   "Box_Screen_End_NoPicture": "Walang Video",
   "Box_Screen_End_Unreachable_Line_Format": "Hindi nakakarating dito ang larawan mula sa {0}. Baka hinaharang ito ng firewall doon, o nasa ibang network ang device na ito.",
   "Box_Screen_End_NoScreen": "Walang Display",

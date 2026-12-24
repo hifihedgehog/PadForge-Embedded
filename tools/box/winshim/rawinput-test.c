@@ -34,7 +34,7 @@
 
 typedef void *HANDLE;
 
-/* PadForge's declarations, RawInputListener.cs 82-205, on a 64-bit build. */
+/* PadForge's declarations, RawInputListener.cs 83-206, on a 64-bit build. */
 typedef struct
 {
     uint16_t usUsagePage, usUsage;
@@ -156,6 +156,7 @@ HANDLE SetWindowsHookExW(int, intptr_t (*)(int, intptr_t, intptr_t), HANDLE, uin
 int UnhookWindowsHookEx(HANDLE);
 intptr_t CallNextHookEx(HANDLE, int, intptr_t, intptr_t);
 uint32_t GetCurrentThreadId(void);
+uint32_t GetWindowThreadProcessId(HANDLE, uint32_t *);
 HANDLE GetModuleHandleW(const char16_t *);
 int RegisterRawInputDevices(const RAWINPUTDEVICE *, uint32_t, uint32_t);
 uint32_t GetRawInputData(HANDLE, uint32_t, void *, uint32_t *, uint32_t);
@@ -1346,6 +1347,14 @@ int main(void)
     errno = 0;
     EQ("another thread's window is not destroyed", DestroyWindow(p.hwnd), 0);
     EQ("another thread's window error", errno, 5);
+    uint32_t owner = 1;
+    errno = 0;
+    EQ("no window has no thread", GetWindowThreadProcessId(NULL, &owner), 0);
+    EQ("and the error for it", errno, 1400);
+    EQ("and leaves the process as it was", owner, 1);
+    EQ("a window's thread", GetWindowThreadProcessId(p.hwnd, &owner), p.tid);
+    EQ("and its process", owner, (uint32_t)getpid());
+    EQ("the thread alone", GetWindowThreadProcessId(p.hwnd, NULL), p.tid);
     errno = 0;
     EQ("a class with a window is not unregistered", UnregisterClassW(class_name, NULL), 0);
     EQ("a class with a window error", errno, 1412);
@@ -1476,8 +1485,8 @@ int main(void)
     key(kfd, KEY_F10, 0);
     expect_key("F10 break", K, 0x44, 1, 0x79, WM_SYSKEYUP);
 
-    /* NumLock turns numpad 7 from Home into its digit, and Shift turns it
-       back. Two NumLock presses leave the console's state as it was. */
+    /* NumLock turns numpad 7 from Home into its digit. Two NumLock presses
+       leave the console's state as it was. */
     struct rec r;
     key(kfd, KEY_KP7, 1);
     int first = next_record(K, 1000, &r) ? r.u.k.VKey : -1;
@@ -1493,8 +1502,8 @@ int main(void)
     next_record(K, 1000, &r);
     check((first == 0x24 && second == 0x67) || (first == 0x67 && second == 0x24), "NumLock flips numpad 7",
           first * 256 + second, 0x2467);
-    /* With NumLock on, numpad 7 is its digit, and Shift makes it Home again.
-       NumLock is turned on for this if it is off now, and the state the
+    /* With NumLock on, numpad 7 is its digit, and Shift changes nothing in
+       it. NumLock is turned on for this if it is off now, and the state the
        test began in is put back after. */
     if (first == 0x67 || second == 0x67) {
         if (second == 0x24) {
@@ -1506,9 +1515,10 @@ int main(void)
         key(kfd, KEY_LEFTSHIFT, 1);
         next_record(K, 1000, &r);
         key(kfd, KEY_KP7, 1);
-        expect_key("Shift+numpad 7 with NumLock on", K, 0x47, 0, 0x24, WM_KEYDOWN);
+        expect_key("Shift+numpad 7 with NumLock on", K, 0x47, 0, 0x67, WM_KEYDOWN);
+        check(GetAsyncKeyState(0x10) & 0x8000, "Shift stays down for it", 0, 1);
         key(kfd, KEY_KP7, 0);
-        next_record(K, 1000, &r);
+        expect_key("Shift+numpad 7 break", K, 0x47, 1, 0x67, WM_KEYUP);
         key(kfd, KEY_LEFTSHIFT, 0);
         next_record(K, 1000, &r);
         key(kfd, KEY_KP7, 1);
@@ -1801,6 +1811,31 @@ int main(void)
         key(kfd, KEY_RIGHTCTRL, 0);
         expect_key_call("RCtrl break", WM_KEYUP, 0xA3, 0x1D, 0x81);
         expect_key("RCtrl break under the hooks", K, 0x1D, 3, 0x11, WM_KEYUP);
+
+        /* Three keys have other codes for a hook than for Raw Input: the
+           right Shift and Num Lock are extended there, and Pause is scan
+           code 0x45. Num Lock is pressed twice, which leaves its state as it
+           was. */
+        key(kfd, KEY_RIGHTSHIFT, 1);
+        expect_key_call("RShift make", WM_KEYDOWN, 0xA1, 0x36, 0x01);
+        expect_key("RShift make under the hooks", K, 0x36, 0, 0x10, WM_KEYDOWN);
+        key(kfd, KEY_RIGHTSHIFT, 0);
+        expect_key_call("RShift break", WM_KEYUP, 0xA1, 0x36, 0x81);
+        expect_key("RShift break under the hooks", K, 0x36, 1, 0x10, WM_KEYUP);
+        for (int turn = 0; turn < 2; turn++) {
+            key(kfd, KEY_NUMLOCK, 1);
+            expect_key_call("NumLock make", WM_KEYDOWN, 0x90, 0x45, 0x01);
+            expect_key("NumLock make under the hooks", K, 0x45, 0, 0x90, WM_KEYDOWN);
+            key(kfd, KEY_NUMLOCK, 0);
+            expect_key_call("NumLock break", WM_KEYUP, 0x90, 0x45, 0x81);
+            expect_key("NumLock break under the hooks", K, 0x45, 1, 0x90, WM_KEYUP);
+        }
+        key(kfd, KEY_PAUSE, 1);
+        expect_key_call("Pause make", WM_KEYDOWN, 0x13, 0x45, 0);
+        expect_key("Pause make under the hooks", K, 0x1D, 4, 0x13, WM_KEYDOWN);
+        key(kfd, KEY_PAUSE, 0);
+        expect_key_call("Pause break", WM_KEYUP, 0x13, 0x45, 0x80);
+        expect_key("Pause break under the hooks", K, 0x1D, 5, 0x13, WM_KEYUP);
 
         /* The keyboard with a gamepad button is not grabbed: the hook sees
            its keys, and so does another reader of its node. */

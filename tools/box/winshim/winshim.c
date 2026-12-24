@@ -1571,7 +1571,7 @@ EXPORT void HidD_GetHidGuid(GUID *guid)
         guid[0] = hid_interface;
 }
 
-/* Modules, for the Engine's raw input readers (RawInputListener.cs 1670-1701,
+/* Modules, for the Engine's raw input readers (RawInputListener.cs 1790-1821,
    PrecisionTouchpadReader.cs 1069-1098). GetModuleHandleW of no name answers
    the program's own handle, as Windows answers the .exe's. A named Windows
    module is never loaded on the box (ERROR_MOD_NOT_FOUND). The readers' window
@@ -2029,7 +2029,7 @@ EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
 /* ---- user32: message-only windows, their queues, and Raw Input ---- */
 
 /* The Engine reads keyboards and mice through Raw Input (RawInputListener.cs
-   1659-1796): a message-only window, the keyboard and mouse usages
+   1779-1922): a message-only window, the keyboard and mouse usages
    registered to it with RIDEV_INPUTSINK, and each WM_INPUT record read with
    GetRawInputData. The touchpad and tablet readers make message-only windows
    of their own (PrecisionTouchpadReader.cs 1067-1135, WindowsTabletReader.cs
@@ -2058,7 +2058,7 @@ EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
    pass and after each device change its main window hears, and otherwise
    reads the handles every 15 s and the lists again when those moved
    (InputManager.Step1.UpdateDevices.cs 128-150, 179-215 and 555-571,
-   RawInputListener.cs 857-874). The box hears no device change
+   RawInputListener.cs 857-874 at b09a9a31c). The box hears no device change
    (MainWindow.xaml.cs 6705), so a keyboard or mouse plugged in or pulled
    out shows on that 15 s look. The box never has the foreground, so a
    record goes only to a usage registered with RIDEV_INPUTSINK, with
@@ -2256,7 +2256,7 @@ typedef struct
 } MSLLHOOKSTRUCT;
 
 /* The sizes PadForge's declarations give these structures on a 64-bit
-   build (RawInputListener.cs 82-205). */
+   build (RawInputListener.cs 83-206). */
 _Static_assert(sizeof(WNDCLASSEXW) == 80, "WNDCLASSEXW");
 _Static_assert(sizeof(MSG) == 48, "MSG");
 _Static_assert(sizeof(RAWINPUTHEADER) == 24, "RAWINPUTHEADER");
@@ -2727,7 +2727,7 @@ EXPORT HANDLE CreateWindowExW(DWORD ex_style, const WCHAR *class_name, const WCH
 /* DestroyWindow destroys only a window of the calling thread, and answers
    ERROR_ACCESS_DENIED for any other handle, as Wine's user_destroy_window
    does (window.c 5458-5466). Each reader destroys its window on the thread
-   that made it (RawInputListener.cs 1789, PrecisionTouchpadReader.cs 1126,
+   that made it (RawInputListener.cs 1789 at b09a9a31c, PrecisionTouchpadReader.cs 1126,
    WindowsTabletReader.cs 294). */
 EXPORT BOOL DestroyWindow(HANDLE hwnd)
 {
@@ -2973,7 +2973,7 @@ static void run_call(struct queue *q)
    only once its queue holds a message the thread has not looked at for
    5 s (is_queue_hung, queue.c 1243-1248, used at 1931). PadForge's hook
    thread does nothing but wait in GetMessageW (InputHookManager.cs
-   783-786), so only a hook that has stopped answering meets either test. */
+   783-786 at b09a9a31c), so only a hook that has stopped answering meets either test. */
 static intptr_t call_hook(struct hook *h, intptr_t wparam, const void *data, size_t size)
 {
     if (h->queue->hung)
@@ -3057,9 +3057,9 @@ static int unhook(struct queue *q, uintptr_t handle)
 }
 
 /* SetWindowsHookExW, for InputHookManager's thread (InputHookManager.cs
-   51-57 and 752-800), which PadForge starts when a mapping holds a key, a
+   51-57 and 787-835), which PadForge starts when a mapping holds a key, a
    mouse button, movement or a wheel back from the computer, or a layer or
-   chord needs the hooks (InputService.cs 17097-17114 and 17127-17132). It
+   chord needs the hooks (InputService.cs 17099-17116 and 17129-17134). It
    checks its arguments as Wine's NtUserSetWindowsHookEx does (hook.c 78-116):
    no procedure is ERROR_INVALID_FILTER_PROC, and a low-level hook for one
    thread is ERROR_GLOBAL_ONLY_HOOK. A low-level hook needs no module. Any
@@ -3072,20 +3072,20 @@ static int unhook(struct queue *q, uintptr_t handle)
    the event's message and its hook structure, as Wine's server sends them
    (queue.c 2175-2307 and 2329-2492) and its client fills them (message.c
    3103-3141): the key's own virtual key, with left and right told apart and
-   the numpad's digits under NumLock, its scan code's low byte, and
-   LLKHF_EXTENDED for an E0 key and LLKHF_UP for a break, and for an X
-   button its number in the high word of mouseData. The point is 0,0, since
-   the box has no pointer (GetCursorPos), and no event carries extra
-   information. Motion and the wheels call no hook. PadForge's mouse hook can
-   hold them back from the screen (InputHookManager.cs 1001-1010), and the box
-   shows none. Raw Input reports them to PadForge either way
-   (MouseMotionConsume.cs 86-92). Like Wine (queue.c 2475-2484), the box sets
-   no LLKHF_ALTDOWN.
+   the numpad's digits under NumLock, its scan code's low byte (pass_key),
+   and LLKHF_EXTENDED for an E0 key, Num Lock and the right Shift and
+   LLKHF_UP for a break, and for an X button its number in the high word of
+   mouseData. The point is 0,0, since the box has no pointer (GetCursorPos),
+   and no event carries extra information. Motion and the wheels call no hook.
+   PadForge's mouse hook can hold them back from the screen
+   (InputHookManager.cs 1098-1107), and the box shows none. Raw Input reports
+   them to PadForge either way (MouseMotionConsume.cs 86-92). Like Wine
+   (queue.c 2475-2484), the box sets no LLKHF_ALTDOWN.
 
    A nonzero answer holds the event back: no record of it is sent and the
    key state keeps the key as it was, as on Windows, where the hook runs
    before Raw Input sees a key, which PadForge's hook relies on
-   (InputHookManager.cs 702-704 and 730-731). A mouse button the hook holds
+   (InputHookManager.cs 737-739 and 765-766). A mouse button the hook holds
    back still makes a record on Windows (MouseMotionConsume.cs 86-92) and none
    here. PadForge reads it from the hook as well (SdlMouseWrapper.cs 188).
    Wine sends the record first (queue.c 2453-2465 and 2489).
@@ -3102,7 +3102,7 @@ static int unhook(struct queue *q, uintptr_t handle)
    The call makes the calling thread's queue, as Windows does on a thread's
    first call into its window system (ReactOS: traphdlr.c 1780-1791,
    win32.c 88-95, main.c 930-943 and 543), so the thread waits in
-   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 586-594). */
+   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 620-628). */
 EXPORT HANDLE SetWindowsHookExW(int id, void *proc, HANDLE module, DWORD thread)
 {
     (void)module;
@@ -6304,7 +6304,7 @@ static int close_hid_fd(HANDLE handle)
 }
 
 /* A device's path opens as a file for PadForge's HidD_GetAttributes and
-   HidD_GetProductString (RawInputListener.cs 1126-1165 and 1428-1469). The
+   HidD_GetProductString (RawInputListener.cs 1246-1285 and 1548-1589). The
    file holds the device's ids and product string as they were when it was
    opened. */
 static HANDLE open_device_path(const WCHAR *name)
@@ -6589,10 +6589,13 @@ static void update_key(uint8_t vk, int down)
 /* A keyboard's make or break, as Wine's queue_keyboard_message builds it
    (queue.c 2329-2466) and rawkeyboard_init fills the record (2039-2076).
    The message is WM_SYSKEYDOWN or WM_SYSKEYUP for Alt without Ctrl, for a
-   key under Alt without Ctrl, and for F10. With NumLock on and Shift up, a
-   numpad key reads as its digit. Shift, Ctrl and Alt go out as the plain
-   key, and Shift without E0. The key state takes the key after the record
-   is sent, as in Wine's queue_hardware_message (1849-1859).
+   key under Alt without Ctrl, and for F10. With NumLock on, a numpad key
+   reads as its digit, with Shift held too. Windows makes an arrow of it then
+   and lets go of Shift around it, and PadForge reads that as the digit the
+   user pressed (NumberPad.cs), so the box sends the digit and leaves Shift
+   down. Shift, Ctrl and Alt go out as the plain key, and Shift without E0.
+   The key state takes the key after the record is sent, as in Wine's
+   queue_hardware_message (1849-1859).
 
    Pause goes out as one record: make code 0x1D with RI_KEY_E1 and VK_PAUSE,
    kbdus.c's E1 entry. RawInputDemo reads that record as Pause
@@ -6683,7 +6686,7 @@ static int key_event(struct node *d, unsigned code, int down, int again)
         message = down ? WM_SYSKEYDOWN : WM_SYSKEYUP;
         alt_pressed = 0;
     }
-    if (e->numpad && (keystate[VK_NUMLOCK] & 0x01) && !(keystate[VK_SHIFT] & 0x80)) {
+    if (e->numpad && (keystate[VK_NUMLOCK] & 0x01)) {
         static const uint8_t from[] = { VK_INSERT, VK_END,   VK_DOWN, VK_NEXT,  VK_LEFT,  VK_CLEAR,
                                         VK_RIGHT,  VK_HOME, VK_UP,   VK_PRIOR, VK_DELETE };
         static const uint8_t to[] = { VK_NUMPAD0,     VK_NUMPAD0 + 1, VK_NUMPAD0 + 2, VK_NUMPAD0 + 3,
@@ -6738,7 +6741,14 @@ static const struct
 #define MOUSE_BUTTONS (sizeof mouse_buttons / sizeof mouse_buttons[0])
 
 /* Caller holds ui, which the hook's call drops. Whether the keyboard hook
-   lets a key event go on (SetWindowsHookExW). */
+   lets a key event go on (SetWindowsHookExW).
+
+   Windows gives a hook other codes than Raw Input for three keys: Num Lock
+   and the right Shift are extended, and Pause is scan code 0x45 and is not
+   (AutoHotkey, source/keyboard_mouse.h 114, 119 and 124 at bf067824).
+   PadForge turns Raw Input's codes into these (RawInputListener.cs,
+   ApplyKeyboardRecord) and keeps a held key by them (HeldKeys.cs), so Pause
+   with Raw Input's 0x1D would be taken for the left Ctrl. */
 static int pass_key(uint8_t vk, uint16_t scan, int down, uint32_t message)
 {
     struct hook *h = first_hook(WH_KEYBOARD_LL);
@@ -6747,6 +6757,10 @@ static int pass_key(uint8_t vk, uint16_t scan, int down, uint32_t message)
     KBDLLHOOKSTRUCT k;
     memset(&k, 0, sizeof k);
     k.vkCode = vk;
+    if (scan == 0x21D)
+        scan = 0x045;
+    else if (scan == 0x045 || scan == 0x036)
+        scan |= 0x100;
     k.scanCode = scan & 0xFF;
     k.flags = (scan >> 8 == 1 ? LLKHF_EXTENDED : 0) | (down ? 0 : LLKHF_UP);
     k.time = tick_ms();
@@ -6829,7 +6843,7 @@ static struct record *mouse_record(struct node *d)
    194-216, SDL_evdev.c 466-485 and 930-935). An absolute pointer's position
    is scaled to 0-65535 with MOUSE_MOVE_ABSOLUTE, the form the Engine reads
    for its buttons and wheel and whose motion it skips (RawInputListener.cs
-   1958-1986). Caller holds ui. */
+   1958-1986 at b09a9a31c). Caller holds ui. */
 static void mouse_frame(struct node *d)
 {
     tell_frame(d);
@@ -8081,7 +8095,7 @@ EXPORT int winshim_input_read(struct box_input *out, int room)
 /* Raw Input gives a program the input reports of any HID collection whose
    usage it registered, whole and with no driver in between (RIM_TYPEHID).
    PadForge reads media keys (page 0x0C usage 1, RawInputListener.cs
-   1726-1732), precision touchpads (page 0x0D usage 5,
+   1846-1852), precision touchpads (page 0x0D usage 5,
    PrecisionTouchpadReader.cs 562-605) and pens (page 0x0D usages 1 and 2,
    WindowsTabletReader.cs 268) this way, each through the collection's
    preparsed data and the HidP_ calls. A hidraw node gives the same bytes: a
@@ -8095,7 +8109,7 @@ EXPORT int winshim_input_read(struct box_input *out, int room)
    hid-input gives them event nodes.
 
    A game controller's collection (page 1 usages 4, 5 and 8, which
-   RawInputListener.cs 1739-1759 registers) is listed when it has a relative
+   RawInputListener.cs 1859-1879 registers) is listed when it has a relative
    value, such as a trackball's X or a spinner's Dial. The kernel gives such
    a value as a relative event (hid-input.c, the HID_MAIN_ITEM_RELATIVE cases
    of hidinput_configure_usage), which SDL's joystick driver counts as a ball
@@ -8173,7 +8187,7 @@ static uint32_t list_collections(RAWINPUTDEVICELIST *list, uint32_t at, uint32_t
    (Wine's rawinput.c 379-449): its name, its ids, version and usage, or its
    preparsed data. Returns the length it takes, and writes it when HAVE is
    that much. The preparsed data is HidD_GetPreparsedData's, one block that
-   the caller frees with the memory it gave (RawInputListener.cs 1838-1839,
+   the caller frees with the memory it gave (RawInputListener.cs 1838-1839 at b09a9a31c,
    PrecisionTouchpadReader.cs 826-827). */
 static uint32_t collection_info(HANDLE handle, uint32_t command, void *data, uint32_t have)
 {
@@ -8989,14 +9003,37 @@ static void pad_ticks(void)
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
-   3033-3047) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
+   3034-3048) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
    KbmHidKeyMap.cs 488-497). The box has no window in front, so
    GetForegroundWindow returns NULL, as Windows does while no window has the
-   activation. PadForge then reads itself as behind (InputService.cs 3041) and
+   activation. PadForge then reads itself as behind (InputService.cs 3042) and
    asks for thread 0's layout. */
 EXPORT HANDLE GetForegroundWindow(void)
 {
     return NULL;
+}
+
+/* GetWindowThreadProcessId, which PadForge asks about the window in front at
+   every key Raw Input reports (MouseMotionConsume.cs 372-377, for
+   InputHookManager.WentPast, 912-914). With none in front it hands over NULL.
+   Windows 11 answers 0 and error 1400 for that, leaves process as it was, and
+   does the same for a handle that is no window. PadForge then knows that no
+   window of its own is in front. A window here is one of this process, on the
+   thread that made it. */
+EXPORT DWORD GetWindowThreadProcessId(HANDLE hwnd, DWORD *process)
+{
+    DWORD thread = 0;
+    if (hwnd) {
+        pthread_mutex_lock(&ui);
+        struct window *w = find_window(hwnd);
+        if (w)
+            thread = w->queue->thread;
+        pthread_mutex_unlock(&ui);
+    }
+    if (thread && process)
+        *process = (DWORD)getpid();
+    errno = thread ? 0 : ERROR_INVALID_WINDOW_HANDLE;
+    return thread;
 }
 
 /* GetDoubleClickTime: the box has no Windows mouse settings. It returns
@@ -12675,7 +12712,7 @@ EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 /* PadForge reads these two pads itself. On a PC their driver is WinUSB, and
    Ds3DirectService reads the input pipe and sends the HID requests SET_REPORT
    and GET_REPORT on the control pipe (Ds3DirectService.cs 659-723, 997-1008,
-   1075-1136 and 1299-1311). On the box the pad's hidraw node takes the same
+   1075-1136 and 1299-1311 at b09a9a31c). On the box the pad's hidraw node takes the same
    calls: a read of the pipe is a read of the node, and the two requests are
    its ioctls. The node hands a report over as the pad sent it, the pressures
    among them, where the event node hid-sony makes has two of the twelve

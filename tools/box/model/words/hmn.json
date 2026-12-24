@@ -193,7 +193,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Tsis muaj leej twg teb lo lus nug ntawm {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} tsis qhia nws lub screen rau lub khoom siv no. Hloov tau qhov no ntawm nws nplooj Remote Play.",
   "Box_Screen_End_TooSoon": "Tseem tsis tau txog sijhawm",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} nyuam qhuav tsis tso cai rau lub khoom siv no.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} tseem tsis txais kev thov tshiab los ntawm lub khoom siv no.",
   "Box_Screen_End_NoPicture": "Tsis muaj duab",
   "Box_Screen_End_Unreachable_Line_Format": "Daim duab ntawm {0} tuaj tsis txog ntawm no. Tej zaum nws lub firewall thaiv, los sis lub khoom siv no nyob hauv lwm lub network.",
   "Box_Screen_End_NoScreen": "Tsis muaj vijtsam",

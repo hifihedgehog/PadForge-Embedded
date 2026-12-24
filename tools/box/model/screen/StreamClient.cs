@@ -359,6 +359,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
             bool connected = there.Contains(pc.Fingerprint, StringComparer.OrdinalIgnoreCase);
             return new ScreenPc(pc.Fingerprint, pc.Name, connected, connected && link.KnowsRemotePlay(pc.Fingerprint));
         }).ToArray();
+        // The user can give the PC another name while its picture shows.
+        if (_pcs.FirstOrDefault(pc => pc.Fingerprint.Equals(_pc, StringComparison.OrdinalIgnoreCase)) is { Name: { } name }) _name = name;
         _linkRuns = link != null;
         _engineRuns = _host.EngineRuns;
         _hostPlays = _host.CableTaken || _host.MotionIsRead;

@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Nessuno ha risposto alla richiesta su {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} non mostra il suo schermo a questo dispositivo. Puoi cambiare questa scelta nella sua pagina Riproduzione remota.",
   "Box_Screen_End_TooSoon": "Non ancora",
-  "Box_Screen_End_TooSoon_Line_Format": "Un momento fa {0} non ha consentito questo dispositivo.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} non accetta ancora una nuova richiesta da questo dispositivo.",
   "Box_Screen_End_NoPicture": "Nessuna immagine",
   "Box_Screen_End_Unreachable_Line_Format": "L'immagine di {0} non arriva fin qui. Forse il suo firewall la blocca, oppure questo dispositivo \u00e8 su un'altra rete.",
   "Box_Screen_End_NoScreen": "Nessun monitor",

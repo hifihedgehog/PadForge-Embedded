@@ -729,6 +729,9 @@ static partial class ClientCheck
         Comes("Windows shows something of its own", () => box.Shows,
             "Waiting for Windows / Desk shows a security prompt or its lock screen, and Windows keeps those private. The picture comes back afterward.");
         Is("over the picture, and the PC keeps the controllers", box.Client.Page.Ground == ScreenGround.Veil && !box.Pads.Held);
+        box.Pcs = [(box.Pcs[0].Item1, "Workshop")];
+        Comes("the user gives the PC another name", () => box.Client.Page?.Line.StartsWith("Workshop shows a security prompt") == true);
+        box.Pcs = [(box.Pcs[0].Item1, "Desk")];
         pc.Say("""{"type":"held","on":false}""");
         Comes("and is done", () => box.Client.Page == null && box.Screen.Shown.Empty);
         pc.Say("""{"type":"held","on":true}""");
@@ -901,12 +904,12 @@ static partial class ClientCheck
         Stays("somebody has picked anew at the PC, and that counts", () => pc.HeardNothing);
         pc.End("""{"type":"ended","why":"tooSoon","seconds":30}""");
         Comes("too soon", () => box.Client.Page?.Id, "over tooSoon");
-        Is("with the time that is left", box.Shows, "Not Yet / Desk did not allow this device a moment ago. (>Ask Again in 0:30 waits, Back)");
+        Is("with the time that is left", box.Shows, "Not Yet / Desk takes no new request from this device yet. (>Ask Again in 0:30 waits, Back)");
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Accept);
         Stays("which no press shortens", () => pc.HeardNothing);
         Volatile.Write(ref s_ahead, s_ahead + 30_000);
-        Comes("when it is over", () => box.Shows, "Not Yet / Desk did not allow this device a moment ago. (>Ask Again, Back)");
+        Comes("when it is over", () => box.Shows, "Not Yet / Desk takes no new request from this device yet. (>Ask Again, Back)");
         box.Pads.Press(PadKey.Accept);
         Is("the PC is asked again", pc.Next(), Playing);
         pc.End("""{"type":"ended","why":"a new\nreason","seconds":0}""");

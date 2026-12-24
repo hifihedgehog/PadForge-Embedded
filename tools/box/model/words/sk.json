@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Na ot\u00e1zku na po\u010d\u00edta\u010di {0} nikto neodpovedal.",
   "Box_Screen_End_Blocked_Line_Format": "Po\u010d\u00edta\u010d {0} neukazuje svoju obrazovku tomuto zariadeniu. Zmeni\u0165 to mo\u017eno na jeho str\u00e1nke Hranie na dia\u013eku.",
   "Box_Screen_End_TooSoon": "E\u0161te nie",
-  "Box_Screen_End_TooSoon_Line_Format": "Na po\u010d\u00edta\u010di {0} nebolo toto zariadenie pred chv\u00ed\u013eou povolen\u00e9.",
+  "Box_Screen_End_TooSoon_Line_Format": "Po\u010d\u00edta\u010d {0} zatia\u013e neprij\u00edma od tohto zariadenia nov\u00fa \u017eiados\u0165.",
   "Box_Screen_End_NoPicture": "\u017diadny obraz",
   "Box_Screen_End_Unreachable_Line_Format": "Obraz z po\u010d\u00edta\u010da {0} sa sem nedostane. Mo\u017eno ho zadr\u017eiava jeho br\u00e1na firewall alebo je toto zariadenie v inej sieti.",
   "Box_Screen_End_NoScreen": "\u017diadny displej",

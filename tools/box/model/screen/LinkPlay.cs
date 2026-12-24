@@ -144,10 +144,7 @@ namespace BoxModel
         }
 
         private void OnSound(LinkSound sound)
-        {
-            var (sequence, _, packet) = sound;
-            _sound.Put(sequence, packet, MediaClock.Now);
-        }
+            => _sound.Put(sound.Sequence, sound.Opus, MediaClock.Now, sound.IsFirst);
 
         private void OnWords(string json)
         {

@@ -217,7 +217,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Mayong nagsimbag kan hapot sa screen kan {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Dai ipinapahiling kan {0} an screen kaini sa device na ini. Mababago iyan sa pahina kan Remote Play duman.",
   "Box_Screen_End_TooSoon": "Dai pa ngunyan",
-  "Box_Screen_End_TooSoon_Line_Format": "Ngunyan pa sana, dai tinugotan kan {0} an device na ini.",
+  "Box_Screen_End_TooSoon_Line_Format": "Dai pa nag-aako an {0} nin bagong request hale sa device na ini.",
   "Box_Screen_End_NoPicture": "Mayong ladawan",
   "Box_Screen_End_Unreachable_Line_Format": "Dai nakakaabot digdi an litrato hale sa {0}. Tibaad binabara ini kan firewall duman, o nasa ibang network an device na ini.",
   "Box_Screen_End_NoScreen": "Mayong display",

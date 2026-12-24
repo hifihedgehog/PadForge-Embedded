@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Nimeni nu a r\u0103spuns la mesajul de pe {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} nu \u00ee\u0219i arat\u0103 ecranul acestui dispozitiv. Pute\u021bi schimba acest lucru pe pagina Remote Play de pe acel PC.",
   "Box_Screen_End_TooSoon": "\u00cenc\u0103 nu",
-  "Box_Screen_End_TooSoon_Line_Format": "Acum c\u00e2teva clipe, {0} a refuzat acest dispozitiv.",
+  "Box_Screen_End_TooSoon_Line_Format": "Deocamdat\u0103, {0} nu accept\u0103 o cerere nou\u0103 de la acest dispozitiv.",
   "Box_Screen_End_NoPicture": "Nicio imagine",
   "Box_Screen_End_Unreachable_Line_Format": "Imaginea de la {0} nu ajunge aici. Poate c\u0103 o blocheaz\u0103 paravanul lui de protec\u021bie sau acest dispozitiv este \u00een alt\u0103 re\u021bea.",
   "Box_Screen_End_NoScreen": "Niciun afi\u0219aj",

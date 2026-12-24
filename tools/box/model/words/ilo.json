@@ -199,7 +199,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Awan ti simmungbat iti saludsod iti {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Saan nga ipakita ti {0} ti screen-na iti daytoy a device. Mabaliwan dayta iti panid ti Remote Play sadiay.",
   "Box_Screen_End_TooSoon": "Saan pay",
-  "Box_Screen_End_TooSoon_Line_Format": "Saan nga impalubos ti {0} daytoy a device itay laeng.",
+  "Box_Screen_End_TooSoon_Line_Format": "Saan pay nga umawat ti {0} iti baro a kiddaw manipud iti daytoy a device.",
   "Box_Screen_End_NoPicture": "Awan ti ladawan",
   "Box_Screen_End_Unreachable_Line_Format": "Saan a makadanon ditoy ti ladawan manipud iti {0}. Mabalin a laplapdan daytoy ti firewall sadiay, wenno adda iti sabali a network daytoy a device.",
   "Box_Screen_End_NoScreen": "Awan ti display",

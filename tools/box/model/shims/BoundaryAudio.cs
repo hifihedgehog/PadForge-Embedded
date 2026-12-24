@@ -14,10 +14,10 @@
 //   M4A and WMA through the box's libboxsound (BoundaryAudioFiles.cs). The
 //   reader throws for a file neither can read, as Media Foundation does, and
 //   PadForge's catch leaves the sound unplayed (SoundMacroService.cs
-//   544-547).
+//   566-569).
 // - The reader gives 32-bit floats at the file's own rate and channel count.
 //   Media Foundation gives PCM (MediaFoundationReader.cs 151), which PadForge
-//   turns into floats with ToSampleProvider (SoundMacroService.cs 507).
+//   turns into floats with ToSampleProvider (SoundMacroService.cs 529).
 // - WasapiOut plays to the default endpoint or to a given one, as NAudio's
 //   does (WasapiOut.cs 52-53 and 88-97). BoundaryAudioEndpoints.cs lists the
 //   box's endpoints and picks the default.
@@ -25,7 +25,7 @@
 //   only in a plugin that takes a hardware device alone (src/pcm/pcm_dmix.c
 //   1004-1006 at v1.2.14), and the Pi's HDMI card is set up without it
 //   (src/conf/cards/vc4-hdmi.conf 53-81). Each slot's sound macros have a
-//   player of their own (SoundMacroService.cs 448-473), so on such a card the
+//   player of their own (SoundMacroService.cs 454-486), so on such a card the
 //   second slot's sounds were refused as busy. The box's players of one
 //   endpoint share one ALSA stream (AlsaOutput below), which mixes them.
 // - The stream follows NAudio's play thread (WasapiOut.cs 98-188) for each
@@ -39,9 +39,10 @@
 //   driver does (SDL_alsa_audio.c 374-456 at a37bf24d5), and opens the device
 //   without blocking, as SDL does (1223-1226), so a device another program
 //   holds fails Init.
-// - A player whose device fails stops. NAudio leaves its state Playing
-//   (WasapiOut.cs 176-179), and the Bass Shakers build a new player only once
-//   the state says otherwise (RumbleAudioService.cs 509-513).
+// - A player whose device fails stops and says so in both ways. NAudio leaves
+//   its state Playing (WasapiOut.cs 176-179), so PadForge goes by
+//   PlaybackStopped too, for the Bass Shakers and the sound macros
+//   (OutputPlayer.cs).
 // - Volume is the Windows endpoint's master level in NAudio (WasapiOut.cs
 //   492-504). No PadForge line reads or sets it, and it throws here.
 using System;
@@ -56,8 +57,8 @@ namespace NAudio.Wave
 {
     /// <summary>NAudio's WASAPI player, over ALSA. The constructors are the
     /// two PadForge calls: Windows' default endpoint
-    /// (SoundMacroService.cs 461) and an endpoint of NAudio's list
-    /// (RumbleAudioService.cs 529, AudioPassthroughService.cs 3940). The
+    /// (SoundMacroService.cs 462) and an endpoint of NAudio's list
+    /// (RumbleAudioService.cs 523, AudioPassthroughService.cs 3940). The
     /// latency they give is not used: a shared stream has one buffer
     /// (AlsaOutput.LatencyMs).</summary>
     public class WasapiOut : IWavePlayer
@@ -230,7 +231,7 @@ namespace NAudio.Wave
         internal const int Rate = 48000;
 
         /// <summary>The buffer PadForge's endpoint players ask for
-        /// (RumbleAudioService.cs 529, AudioPassthroughService.cs 3940), the
+        /// (RumbleAudioService.cs 523, AudioPassthroughService.cs 3940), the
         /// shortest any player asks for.</summary>
         internal const int LatencyMs = 30;
 
@@ -476,7 +477,7 @@ namespace NAudio.Wave
 
     /// <summary>NAudio's Media Foundation file reader, over libsndfile, and
     /// over libboxsound for AAC, M4A and WMA (BoundaryAudioFiles.cs). PadForge
-    /// calls it with a file's path (SoundMacroService.cs 506).</summary>
+    /// calls it with a file's path (SoundMacroService.cs 528).</summary>
     public class MediaFoundationReader : WaveStream
     {
         /// <summary>The highest rate a sound may state, the most a FLAC header
@@ -594,7 +595,7 @@ namespace NAudio.Wave
 
     /// <summary>NAudio's reader of a stream, over libsndfile's virtual
     /// input or libboxsound. PadForge calls it with a sound package's bytes
-    /// (SoundMacroService.cs 505). libsndfile copies the table of calls and
+    /// (SoundMacroService.cs 527). libsndfile copies the table of calls and
     /// calls them until the file closes (sndfile.c 507-509, file_io.c), so
     /// the reader keeps them. None may throw into native code.</summary>
     public class StreamMediaFoundationReader : MediaFoundationReader

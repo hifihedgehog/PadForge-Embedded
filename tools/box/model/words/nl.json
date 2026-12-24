@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Niemand heeft de vraag op {0} beantwoord.",
   "Box_Screen_End_Blocked_Line_Format": "{0} toont zijn scherm niet aan dit apparaat. Dat kun je daar wijzigen op de pagina Remote Play.",
   "Box_Screen_End_TooSoon": "Nog niet",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} heeft dit apparaat zojuist niet toegestaan.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} neemt nog geen nieuw verzoek van dit apparaat aan.",
   "Box_Screen_End_NoPicture": "Geen beeld",
   "Box_Screen_End_Unreachable_Line_Format": "Het beeld van {0} komt hier niet aan. Misschien houdt de firewall daar het tegen, of zit dit apparaat in een ander netwerk.",
   "Box_Screen_End_NoScreen": "Geen beeldscherm",

@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ingen svarte p\u00e5 sp\u00f8rsm\u00e5let p\u00e5 {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} viser ikke skjermen sin til denne enheten. Det kan endres der p\u00e5 siden Remote Play.",
   "Box_Screen_End_TooSoon": "Ikke enn\u00e5",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} tillot ikke denne enheten for et \u00f8yeblikk siden.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} tar ikke imot en ny foresp\u00f8rsel fra denne enheten enn\u00e5.",
   "Box_Screen_End_NoPicture": "Ikke noe bilde",
   "Box_Screen_End_Unreachable_Line_Format": "Bildet fra {0} kommer ikke fram hit. Kanskje brannmuren der holder det tilbake, eller denne enheten er p\u00e5 et annet nettverk.",
   "Box_Screen_End_NoScreen": "Ingen skjerm",

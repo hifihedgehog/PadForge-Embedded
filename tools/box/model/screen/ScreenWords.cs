@@ -128,7 +128,9 @@ internal static class ScreenWords
     /// <summary>Why a picture is over, by the PC's word for it: the keys of the
     /// title, the line and the button. In English these are the words of
     /// PadForge's own Remote Play page (WebAssets/js/play_client.js), which is
-    /// English in every language.</summary>
+    /// English in every language. Where those are about a browser, they are the
+    /// words of the window in which one PC watches another (Watch_ in
+    /// Strings.resx).</summary>
     internal static readonly IReadOnlyDictionary<string, (string Title, string Line, string Button)> Ends = new Dictionary<string, (string, string, string)>
     {
         ["refused"] = ("End_Refused", "End_Refused_Line_Format", AskAgain),

@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "A(z) {0} g\u00e9pen senki sem v\u00e1laszolt a k\u00e9rd\u00e9sre.",
   "Box_Screen_End_Blocked_Line_Format": "A(z) {0} nem mutatja a k\u00e9perny\u0151j\u00e9t ennek az eszk\u00f6znek. Ezt a sz\u00e1m\u00edt\u00f3g\u00e9p T\u00e1voli j\u00e1t\u00e9k oldal\u00e1n lehet megv\u00e1ltoztatni.",
   "Box_Screen_End_TooSoon": "M\u00e9g nem",
-  "Box_Screen_End_TooSoon_Line_Format": "A(z) {0} az im\u00e9nt nem enged\u00e9lyezte ezt az eszk\u00f6zt.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} egyel\u0151re nem fogad \u00faj k\u00e9r\u00e9st err\u0151l az eszk\u00f6zr\u0151l.",
   "Box_Screen_End_NoPicture": "Nincs k\u00e9p",
   "Box_Screen_End_Unreachable_Line_Format": "A(z) {0} k\u00e9pe nem \u00e9r ide. Lehet, hogy a sz\u00e1m\u00edt\u00f3g\u00e9p t\u0171zfala tartja vissza, vagy ez az eszk\u00f6z m\u00e1sik h\u00e1l\u00f3zaton van.",
   "Box_Screen_End_NoScreen": "Nincs kijelz\u0151",

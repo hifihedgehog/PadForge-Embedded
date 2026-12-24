@@ -182,7 +182,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Gaaffii {0} irra jiruuf namni deebii kenne hin jiru.",
   "Box_Screen_End_Blocked_Line_Format": "{0} iskiriinii isaa meeshaa kanatti hin agarsiisu. Fuula Tapha fagoo isaa irratti kana jijjiiruun ni danda'ama.",
   "Box_Screen_End_TooSoon": "Ammaaf miti",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} yeroo muraasa dura meeshaa kana hin hayyamne.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ammaaf meeshaa kana irraa gaaffii haaraa hin fudhatu.",
   "Box_Screen_End_NoPicture": "Suuraan hin jiru",
   "Box_Screen_End_Unreachable_Line_Format": "Suuraan {0} irraa as hin ga'u. Firewall isaa dhorkaa jiraachuu danda'a, ykn meeshaan kun networkii biraa irra jira.",
   "Box_Screen_End_NoScreen": "Iskiriiniin hin jiru",

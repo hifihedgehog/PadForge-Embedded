@@ -180,7 +180,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Mana pipas {0} nisqapi willayman kutichirqanchu.",
   "Box_Screen_End_Blocked_Line_Format": "{0} nisqaqa mana kay dispositivoman pantallanta rikuchinchu. Chaytaqa Remote Play paginanpi t'ikrayta atikun.",
   "Box_Screen_End_TooSoon": "Manaraq",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} nisqaqa kunallan kay dispositivota mana saqirqanchu.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} kay dispositivomanta musuq ma\u00f1akuyta manaraq chaskinchu.",
   "Box_Screen_End_NoPicture": "Mana rikch'ay kanchu",
   "Box_Screen_End_Unreachable_Line_Format": "{0} nisqamanta rikch'ayqa mana kayman chayamunchu. Icha firewallnin hark'achkan, utaq kay dispositivoqa wak redpi kachkan.",
   "Box_Screen_End_NoScreen": "Mana pantalla kanchu",

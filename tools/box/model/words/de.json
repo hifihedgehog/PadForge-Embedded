@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Niemand hat die Anfrage auf {0} beantwortet.",
   "Box_Screen_End_Blocked_Line_Format": "{0} zeigt diesem Ger\u00e4t seinen Bildschirm nicht. Das l\u00e4sst sich dort auf der Seite Remote Play \u00e4ndern.",
   "Box_Screen_End_TooSoon": "Noch nicht",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} hat dieses Ger\u00e4t gerade eben nicht zugelassen.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} nimmt von diesem Ger\u00e4t noch keine neue Anfrage an.",
   "Box_Screen_End_NoPicture": "Kein Bild",
   "Box_Screen_End_Unreachable_Line_Format": "Das Bild von {0} kommt hier nicht an. Vielleicht h\u00e4lt es die Firewall dort zur\u00fcck, oder dieses Ger\u00e4t ist in einem anderen Netzwerk.",
   "Box_Screen_End_NoScreen": "Keine Anzeige",

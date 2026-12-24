@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Niemand het die vraag op {0} beantwoord nie.",
   "Box_Screen_End_Blocked_Line_Format": "{0} wys nie sy skerm vir hierdie toestel nie. Dit kan daar op die Afstandspel-bladsy verander word.",
   "Box_Screen_End_TooSoon": "Nog nie",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} het hierdie toestel 'n oomblik gelede nie toegelaat nie.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} aanvaar nog nie 'n nuwe versoek van hierdie toestel nie.",
   "Box_Screen_End_NoPicture": "Geen beeld nie",
   "Box_Screen_End_Unreachable_Line_Format": "Die beeld van {0} kom nie hier aan nie. Dalk hou die brandmuur daar dit terug, of hierdie toestel is op 'n ander netwerk.",
   "Box_Screen_End_NoScreen": "Geen skerm nie",

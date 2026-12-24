@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Alphen dambedant i ham bo {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} \u00fa-dana i genedril \u00een na i garf hen. I balt Remote Play \u00een p\u00f4l gwista hen.",
   "Box_Screen_End_TooSoon": "\u00da eno",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} \u00fa-davant i garf hen ab l\u00fb thent.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} \u00fa-nab mabedad sain o garf hen eno.",
   "Box_Screen_End_NoPicture": "Pen em",
   "Box_Screen_End_Unreachable_Line_Format": "I em \u00fa-d\u00f4l s\u00ed o {0}. Ce i Firewall \u00een heb hon, egor i garf hen vi raew egel.",
   "Box_Screen_End_NoScreen": "Pen cenedril",

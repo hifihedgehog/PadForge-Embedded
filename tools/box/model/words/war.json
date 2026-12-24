@@ -216,7 +216,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Waray nagbaton han card ha {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Diri ginpapakita han {0} an screen hini ha ini nga device. Mababag-o ito ha pahina han Remote Play didto.",
   "Box_Screen_End_TooSoon": "Diri pa yana",
-  "Box_Screen_End_TooSoon_Line_Format": "Bag-o la nga waray tugoti han {0} ini nga device.",
+  "Box_Screen_End_TooSoon_Line_Format": "Diri pa nagkakarawat an {0} hin bag-o nga hangyo tikang hini nga device.",
   "Box_Screen_End_NoPicture": "Waray imahen",
   "Box_Screen_End_Unreachable_Line_Format": "Diri nakakaabot dinhi an litrato tikang ha {0}. Bangin ginbabara ini han firewall didto, o aada ha iba nga network ini nga device.",
   "Box_Screen_End_NoScreen": "Waray display",

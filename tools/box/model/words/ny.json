@@ -200,7 +200,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Palibe amene anayankha funso pa {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} sionetsa sikirini yake ku chipangizo ichi. Mutha kusintha zimenezi pa tsamba lake la Kusewera patali.",
   "Box_Screen_End_TooSoon": "Dikirani kaye",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} sinalole chipangizo ichi posachedwapa.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} siikulandira pempho latsopano kuchokera ku chipangizo ichi pakadali pano.",
   "Box_Screen_End_NoPicture": "Palibe chithunzi",
   "Box_Screen_End_Unreachable_Line_Format": "Chithunzi chochokera ku {0} sichikufika kuno. Mwina firewall yake ikuchiletsa, kapena chipangizo ichi chili pa netiweki ina.",
   "Box_Screen_End_NoScreen": "Palibe sikirini",

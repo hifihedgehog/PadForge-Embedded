@@ -1,5 +1,5 @@
 // Drives the Devices page's card for several picked devices (BatchCard,
-// DevicesPage.xaml 3037-3234) on a board, with tools/linux-probe's three
+// DevicesPage.xaml 3040-3237) on a board, with tools/linux-probe's three
 // test devices plugged in: uinput-mouse.c's PadForge Test Mouse,
 // uinput-series.c's Xbox Series X Controller and uinput-joystick.c's
 // PadForge Test Joystick. The settings are copied first and put back after.
@@ -7,7 +7,7 @@
 // acting as the focused window (cdp.py's cdpFocus). Rows are picked with
 // the real mouse, a click for the first and Ctrl clicks after it, and
 // the pick keeps the lists' order whatever the clicks' order
-// (DeviceList_SelectionChanged, xaml.cs 196-234).
+// (DeviceList_SelectionChanged, xaml.cs 196-235).
 //
 // No value of a device leaves the board. As in devices-details.js the
 // Details card's values are drawn invisible, and window.open,
@@ -49,8 +49,10 @@
 //   narrow window would narrow it, and the body cut short so the panel
 //   starts out of its view, a click that picks a row brings the device's
 //   own card into view, a Ctrl click that adds a row brings the batch
-//   card, and a Ctrl click that takes a row out brings nothing (xaml.cs
-//   213 and 229-233), each once the box has answered.
+//   card, and a Ctrl click that takes a row out brings nothing. An arrow
+//   from one of two picked rows onto the other picks that one alone and
+//   brings its own card (xaml.cs 211 and 217-234). Each is waited for
+//   until the box has answered.
 (async function () {
     "use strict";
     var veil = document.createElement("style");
@@ -557,6 +559,18 @@
             await B.sleep(600);
             if (bodyEl.scrollTop !== s0) throw new Error("a Ctrl click that took a row out of the pick scrolled the body");
             out.notes.push("stacked: a Ctrl click that took a row out of the pick left the body where it stood");
+            B.step("an arrow onto a picked row");
+            // The mouse's neighbor in its list, under it or above it.
+            var els = rowEls(), at = els.indexOf(rowElOf(mouse));
+            var under = els[at + 1], isUnder = !!under && under.closest(".dv-list") === els[at].closest(".dv-list");
+            var next = els[isUnder ? at + 1 : at - 1].boxRowView.row;
+            await pickRows([next, mouse], "two neighbors");
+            s0 = await from(mouse, "the arrow");
+            await B.press(rowElOf(mouse), isUnder ? "ArrowDown" : "ArrowUp", "the mouse's row");
+            await B.waitFor(function () { return samePick([next]) && vm.SelectedDevice === next; }, 8000, "the pick of the row the arrow went to");
+            if (document.activeElement !== rowElOf(next)) throw new Error("the row the arrow went to has no focus");
+            await B.waitFor(function () { return bodyEl.scrollTop > s0 && inView(ident); }, 4000, "the card of the row the arrow went to in view");
+            out.notes.push("stacked: with two rows picked, an arrow from one onto the other picked that one alone, and its own card came into view, the body scrolled " + Math.round(bodyEl.scrollTop - s0) + " down");
         }
         out.ok = true;
     } catch (e) {

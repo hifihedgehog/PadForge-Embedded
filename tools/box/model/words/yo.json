@@ -204,7 +204,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "K\u00f2 s\u00ed \u1eb9ni t\u00ed \u00f3 d\u00e1h\u00f9n \u00ecb\u00e9\u00e8r\u00e8 l\u00f3r\u00ed {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} k\u00ec \u00ed fi \u00ecb\u00f2j\u00fa r\u1eb9\u0300 h\u00e0n f\u00fan \u1eb9\u0300r\u1ecd y\u00ec\u00ed. O l\u00e8 y\u00ed \u00ecy\u1eb9n pad\u00e0 l\u00f3r\u00ed oj\u00fa \u00ecw\u00e9 Remote Play r\u1eb9\u0300.",
   "Box_Screen_End_TooSoon": "K\u00f2 t\u00ed\u00ec t\u00f3 \u00e0k\u00f3k\u00f2",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} k\u00f2 gba \u1eb9\u0300r\u1ecd y\u00ec\u00ed l\u00e1\u00e0y\u00e8 l\u00e1\u00ecp\u1eb9\u0301 y\u00ec\u00ed.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} k\u00f2 t\u00ed\u00ec l\u00e8 gba \u00ecb\u00e9\u00e8r\u00e8 tuntun l\u00e1ti \u1ecd\u0300d\u1ecd\u0300 \u1eb9\u0300r\u1ecd y\u00ec\u00ed.",
   "Box_Screen_End_NoPicture": "K\u00f2 s\u00ed \u00e0w\u00f2r\u00e1n",
   "Box_Screen_End_Unreachable_Line_Format": "\u00c0w\u00f2r\u00e1n l\u00e1ti {0} k\u00f2 d\u00e9 ib\u00ed. Firewall r\u1eb9\u0300 l\u00e8 m\u00e1a d\u00ed i l\u1ecd\u0301w\u1ecd\u0301, t\u00e0b\u00ed k\u00ed \u1eb9\u0300r\u1ecd y\u00ec\u00ed w\u00e0 l\u00f3r\u00ed n\u1eb9\u0301t\u00edw\u1ecd\u0301\u1ecd\u0300k\u00ec m\u00edr\u00e0n.",
   "Box_Screen_End_NoScreen": "K\u00f2 s\u00ed \u00ecb\u00f2j\u00fa",

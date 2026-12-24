@@ -197,7 +197,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "\u1ecc d\u1ecbgh\u1ecb onye zara aj\u1ee5j\u1ee5 d\u1ecb na {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} anagh\u1ecb egosi ngwa\u1ecdr\u1ee5 a ihuenyo ya. \u1eca nwere ike \u1ecbgbanwe nke ah\u1ee5 na peeji Egwuregwu d\u1ecb anya nke ya.",
   "Box_Screen_End_TooSoon": "Oge erubegh\u1ecb",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} ekwegh\u1ecb ngwa\u1ecdr\u1ee5 a n'oge na-ad\u1ecbbegh\u1ecb anya.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} anagh\u1ecb anabata ar\u1ecbr\u1ecb\u1ecd \u1ecdh\u1ee5r\u1ee5 site na ngwa\u1ecdr\u1ee5 a ugbu a.",
   "Box_Screen_End_NoPicture": "Enwegh\u1ecb onyonyo",
   "Box_Screen_End_Unreachable_Line_Format": "Onyonyo sitere na {0} anagh\u1ecb eru ebe a. \u1ecc nwere ike \u1ecbb\u1ee5 na firewall ya na-egbochi ya, ma \u1ecd b\u1ee5 na ngwa\u1ecdr\u1ee5 a n\u1ecd na netw\u1ecdk \u1ecdz\u1ecd.",
   "Box_Screen_End_NoScreen": "Enwegh\u1ecb ihuenyo",

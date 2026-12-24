@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Enginn svara\u00f0i glugganum \u00e1 {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} s\u00fdnir \u00feessu t\u00e6ki ekki skj\u00e1inn sinn. \u00dev\u00ed m\u00e1 breyta \u00fear \u00e1 s\u00ed\u00f0unni Fjarspilun.",
   "Box_Screen_End_TooSoon": "Ekki strax",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} leyf\u00f0i \u00feetta t\u00e6ki ekki r\u00e9tt \u00e1\u00f0an.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} tekur ekki enn vi\u00f0 n\u00fdrri bei\u00f0ni fr\u00e1 \u00feessu t\u00e6ki.",
   "Box_Screen_End_NoPicture": "Engin mynd",
   "Box_Screen_End_Unreachable_Line_Format": "Myndin fr\u00e1 {0} berst ekki hinga\u00f0. Kannski st\u00f6\u00f0var eldveggurinn \u00fear hana, e\u00f0a \u00feetta t\u00e6ki er \u00e1 \u00f6\u00f0ru neti.",
   "Box_Screen_End_NoScreen": "Enginn skj\u00e1r",

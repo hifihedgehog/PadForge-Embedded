@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Tiada sesiapa menjawab gesaan pada {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} tidak menunjukkan skrinnya kepada peranti ini. Ini boleh diubah pada halaman Main Jarak Jauh di sana.",
   "Box_Screen_End_TooSoon": "Belum Lagi",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} tidak membenarkan peranti ini sebentar tadi.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} belum membenarkan permintaan baharu daripada peranti ini.",
   "Box_Screen_End_NoPicture": "Tiada Gambar",
   "Box_Screen_End_Unreachable_Line_Format": "Gambar daripada {0} tidak sampai ke sini. Mungkin firewall di sana menghalangnya, atau peranti ini berada pada rangkaian lain.",
   "Box_Screen_End_NoScreen": "Tiada Paparan",

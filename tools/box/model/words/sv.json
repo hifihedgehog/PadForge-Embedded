@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ingen svarade p\u00e5 rutan p\u00e5 {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} visar inte sin sk\u00e4rm f\u00f6r den h\u00e4r enheten. Det g\u00e5r att \u00e4ndra p\u00e5 sidan Fj\u00e4rrspel d\u00e4r.",
   "Box_Screen_End_TooSoon": "Inte \u00e4n",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} till\u00e4t inte den h\u00e4r enheten f\u00f6r en liten stund sedan.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} tar \u00e4nnu inte emot n\u00e5gon ny f\u00f6rfr\u00e5gan fr\u00e5n den h\u00e4r enheten.",
   "Box_Screen_End_NoPicture": "Ingen bild",
   "Box_Screen_End_Unreachable_Line_Format": "Bilden fr\u00e5n {0} n\u00e5r inte hit. Datorns brandv\u00e4gg kan stoppa den, eller s\u00e5 \u00e4r den h\u00e4r enheten i ett annat n\u00e4tverk.",
   "Box_Screen_End_NoScreen": "Ingen sk\u00e4rm",

@@ -215,7 +215,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ninguen ka responde kart\u00e3u na {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} ka ta mostra se ekran pa es dispozitivu. Bu podi muda isu na se p\u00e1jina Remote Play.",
   "Box_Screen_End_TooSoon": "Inda nau",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} akaba di nega es dispozitivu.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} inda ka ta seta pididu novu di es dispozitivu.",
   "Box_Screen_End_NoPicture": "Sen imajen",
   "Box_Screen_End_Unreachable_Line_Format": "Imajen di {0} ka ta txiga li. Pode ser ki se firewall ta bloka-l, o ki es dispozitivu sta na otu redi.",
   "Box_Screen_End_NoScreen": "Sen ekran",

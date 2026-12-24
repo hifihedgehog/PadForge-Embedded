@@ -27,8 +27,8 @@
 //   Color and remove buttons, pressed again and again while Color Cycle
 //   runs (the palette step says why), and a palette color's Hex, R box and
 //   G slider (2175-2220).
-// - The audio rows, the bands' hex boxes, and the bands' resets, which
-//   write no color (PadPage.SettingResets.cs 117-129).
+// - The audio rows, the bands' hex boxes, and the bands' resets, which give
+//   each band its first color back (PadPage.SettingResets.cs 117-135).
 // - Battery's colors and their resets' tooltips, "{0}: {1}".
 // - Input Reactive: Fixed shows the pulse rows and the flash color, Cycle
 //   the overlay's own palette, and Off hides them.
@@ -445,27 +445,32 @@
             return one(b.closest(".band-hex-dock"), 'button[data-ui="SettingResetButton"]', "band reset").getAttribute("data-setting-label");
         }).join("|");
         if (labels !== "Low Color|Mid Color|High Color") throw new Error("the bands' resets are named " + labels);
+        // A press of a band's reset, and what the band and its box then hold.
+        // The other bands keep their colors.
+        async function resetBand(i, name, first, text, all) {
+            await realClick(one(bands()[i].closest(".band-hex-dock"), 'button[data-ui="SettingResetButton"]', "the " + name + " band's reset"), "the " + name + " band's reset");
+            await holds([LOW, MID, HIGH][i], first, "the " + name + " band's reset");
+            await keeps(LOW.concat(MID, HIGH), all, 400, "the " + name + " band's reset");
+            if (bands()[i].value !== text) throw new Error("the " + name + " band's box shows " + bands()[i].value + " after its reset");
+        }
         typeIn(bands()[0], "zzzzzz", "the Low band's hex box");
-        await realClick(one(bands()[0].closest(".band-hex-dock"), 'button[data-ui="SettingResetButton"]', "the Low band's reset"), "the Low band's reset");
-        await keeps(LOW.concat(MID, HIGH), [16, 32, 48, 160, 176, 192, 255, 238, 221], 800, "the Low band's reset");
-        if (bands()[0].value !== "102030") throw new Error("the Low band's box shows " + bands()[0].value + " after its reset");
-        await realClick(one(bands()[1].closest(".band-hex-dock"), 'button[data-ui="SettingResetButton"]', "the Mid band's reset"), "the Mid band's reset");
-        await realClick(one(bands()[2].closest(".band-hex-dock"), 'button[data-ui="SettingResetButton"]', "the High band's reset"), "the High band's reset");
-        await keeps(LOW.concat(MID, HIGH), [16, 32, 48, 160, 176, 192, 255, 238, 221], 800, "the Mid and High bands' resets");
-        rec(11518, "the Low band's reset, named Low Color, pressed with the real mouse while zzzzzz stood in the band's box, writes no color, "
-            + "as ResetAudioColor_Click writes none (PadPage.SettingResets.cs 117-129), and the box shows 102030 again. Read on a fresh connection");
-        rec(11577, "the Mid band's reset, named Mid Color, writes no color, as PadForge's writes none. Read on a fresh connection");
-        rec(11636, "the High band's reset, named High Color, writes no color, as PadForge's writes none. Read on a fresh connection");
+        await resetBand(0, "Low", [0, 255, 0], "00FF00", [0, 255, 0, 160, 176, 192, 255, 238, 221]);
+        await resetBand(1, "Mid", [255, 255, 0], "FFFF00", [0, 255, 0, 255, 255, 0, 255, 238, 221]);
+        await resetBand(2, "High", [255, 0, 0], "FF0000", [0, 255, 0, 255, 255, 0, 255, 0, 0]);
+        rec(11518, "the Low band's reset, named Low Color, pressed with the real mouse while zzzzzz stood in the band's box, sets the Low color to 0, 255, 0 "
+            + "and leaves the other two (PadPage.SettingResets.cs 117-135), and the box shows 00FF00. Read on a fresh connection");
+        rec(11577, "the Mid band's reset, named Mid Color, sets the Mid color alone to 255, 255, 0, and the box shows FFFF00. Read on a fresh connection");
+        rec(11636, "the High band's reset, named High Color, sets the High color alone to 255, 0, 0, and the box shows FF0000. Read on a fresh connection");
 
         B.step("a band's RGB row");
         var lowBlock = bands()[0].closest(".lighting-block");
         await B.typeThenLeave(rgb(lowBlock).boxes[0], "99", "the Low band's R box");
-        await holds(LOW, [99, 32, 48], "the Low band's R 99");
-        if (bands()[0].value !== "632030") throw new Error("the Low band's box shows " + bands()[0].value + " after R 99");
+        await holds(LOW, [99, 255, 0], "the Low band's R 99");
+        if (bands()[0].value !== "63FF00") throw new Error("the Low band's box shows " + bands()[0].value + " after R 99");
         B.click(rgb(bands()[0].closest(".lighting-block")).resets[0], "the Low band's Reset Red");
-        await holds(LOW, [0, 32, 48], "the Low band's Reset Red");
-        if (bands()[0].value !== "002030") throw new Error("the Low band's box shows " + bands()[0].value + " after its Reset Red");
-        rec(11526, "the Low band's R: 99 typed and left sets AudioLowR 99 and the band's hex box follows to 632030, and its reset sets 0. Each read on a fresh connection");
+        await holds(LOW, [0, 255, 0], "the Low band's Reset Red");
+        if (bands()[0].value !== "00FF00") throw new Error("the Low band's box shows " + bands()[0].value + " after its Reset Red");
+        rec(11526, "the Low band's R: 99 typed and left sets AudioLowR 99 and the band's hex box follows to 63FF00, and its reset sets 0. Each read on a fresh connection");
 
         // -- Battery --
         await pickMode("Battery");

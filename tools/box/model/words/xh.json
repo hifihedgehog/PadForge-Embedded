@@ -194,7 +194,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Akukho mntu uphendule ikhadi eliku-{0}.",
   "Box_Screen_End_Blocked_Line_Format": "I-{0} ayisibonisi esi sixhobo isikrini sayo. Oko kungatshintshwa kwiphepha layo elithi Ukudlala okukude.",
   "Box_Screen_End_TooSoon": "Hayi okwangoku",
-  "Box_Screen_End_TooSoon_Line_Format": "I-{0} ayisivumelanga esi sixhobo kwixesha elifutshane elidlulileyo.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ayisamkeli isicelo esitsha esivela kwesi sixhobo okwangoku.",
   "Box_Screen_End_NoPicture": "Akukho mfanekiso",
   "Box_Screen_End_Unreachable_Line_Format": "Umfanekiso awufiki apha uvela kwi-{0}. I-firewall yayo isenokuba iyawuvimba, okanye esi sixhobo sikwenye inethiwekhi.",
   "Box_Screen_End_NoScreen": "Akukho sikrini",

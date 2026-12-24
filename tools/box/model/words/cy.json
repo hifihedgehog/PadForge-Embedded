@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ni atebodd neb y cwestiwn ar {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Nid yw {0} yn dangos ei sgrin i'r ddyfais hon. Gellir newid hynny ar ei dudalen Chwarae o Bell.",
   "Box_Screen_End_TooSoon": "Ddim Eto",
-  "Box_Screen_End_TooSoon_Line_Format": "Ni chaniataodd {0} y ddyfais hon eiliad yn \u00f4l.",
+  "Box_Screen_End_TooSoon_Line_Format": "Nid yw {0} yn derbyn cais newydd gan y ddyfais hon eto.",
   "Box_Screen_End_NoPicture": "Dim Llun",
   "Box_Screen_End_Unreachable_Line_Format": "Nid yw'r llun yn cyrraedd yma o {0}. Efallai fod ei fur t\u00e2n yn ei atal, neu fod y ddyfais hon ar rwydwaith arall.",
   "Box_Screen_End_NoScreen": "Dim Arddangosfa",

@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ning\u00fa no ha respost el missatge a {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} no mostra la seva pantalla a aquest dispositiu. Ho pots canviar a la seva p\u00e0gina Joc remot.",
   "Box_Screen_End_TooSoon": "Encara no",
-  "Box_Screen_End_TooSoon_Line_Format": "Fa un moment, {0} no ha perm\u00e8s aquest dispositiu.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} encara no accepta cap sol\u00b7licitud nova d'aquest dispositiu.",
   "Box_Screen_End_NoPicture": "Sense imatge",
   "Box_Screen_End_Unreachable_Line_Format": "La imatge de {0} no arriba fins aqu\u00ed. Pot ser que el seu tallafoc la bloquegi o que aquest dispositiu sigui en una altra xarxa.",
   "Box_Screen_End_NoScreen": "Sense pantalla",

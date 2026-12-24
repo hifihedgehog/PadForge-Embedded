@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ningun hende no a kontest\u00e1 e mensahe riba {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} no ta mustra su pantaya na e aparato aki. Bo por kambia esei riba su p\u00e1gina Remote Play.",
   "Box_Screen_End_TooSoon": "Ainda no",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} no a permit\u00ed e aparato aki un ratu pas\u00e1.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ainda no ta asept\u00e1 un petishon nobo di e aparato aki.",
   "Box_Screen_End_NoPicture": "No tin im\u00e1gen",
   "Box_Screen_End_Unreachable_Line_Format": "E im\u00e1gen di {0} no ta yega akinan. Por ta ku su firewall ta bloki\u00e1 e, \u00f2f ku e aparato aki ta riba un otro red.",
   "Box_Screen_End_NoScreen": "No tin pantaya",

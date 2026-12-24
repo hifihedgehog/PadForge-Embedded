@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "{0} De'wI'Daq yu'meH 'echletHom jangbe'pu' vay'.",
   "Box_Screen_End_Blocked_Line_Format": "janvamvaD jIHDaj 'angbe' {0}. ghu'vam choHlaH Remote Play tenwalDaj.",
   "Box_Screen_End_TooSoon": "wej",
-  "Box_Screen_End_TooSoon_Line_Format": "qen janvam chaw'pu'be' {0}.",
+  "Box_Screen_End_TooSoon_Line_Format": "wej janvamvo' chabal chu' laj {0}.",
   "Box_Screen_End_NoPicture": "mIllogh tu'lu'be'",
   "Box_Screen_End_Unreachable_Line_Format": "{0}vo' naDev pawbe' mIllogh. chaq 'oH bot FirewallDaj, pagh latlh SIr'o'Daq 'oHtaH janvam'e'.",
   "Box_Screen_End_NoScreen": "HaSta tu'lu'be'",

@@ -1,5 +1,5 @@
 // Made by stocklooks.py from WPF UI 4.3.0 (lepoco/wpfui, MIT) and from
-// PadForge's App.xaml and the files it merges at b09a9a31c. Run it again
+// PadForge's App.xaml and the files it merges at 87cb34a07. Run it again
 // when either changes. Do not edit.
 using System.Windows;
 using System.Windows.Media;

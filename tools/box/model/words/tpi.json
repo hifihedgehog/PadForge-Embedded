@@ -205,7 +205,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "I no gat man i bekim askim long skrin bilong {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} i no soim skrin bilong en long dispela masin. Yu ken senisim dispela long pes Pilai longwe bilong en.",
   "Box_Screen_End_TooSoon": "I no taim yet",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} i no givim orait long dispela masin liklik taim i go pinis.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} i no kisim nupela askim long dispela masin yet.",
   "Box_Screen_End_NoPicture": "I no gat piksa",
   "Box_Screen_End_Unreachable_Line_Format": "Piksa bilong {0} i no kamap hia. Ating faiawol bilong en i pasim, o dispela masin i stap long narapela netwok.",
   "Box_Screen_End_NoScreen": "I no gat skrin",

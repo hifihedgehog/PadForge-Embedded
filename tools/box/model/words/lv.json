@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Neviens neatbild\u0113ja uz jaut\u0101jumu dator\u0101 {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} ner\u0101da savu ekr\u0101nu \u0161ai ier\u012bcei. To var main\u012bt datora lap\u0101 Att\u0101l\u0101 sp\u0113l\u0113\u0161ana.",
   "Box_Screen_End_TooSoon": "V\u0113l ne",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} pirms br\u012b\u017ea neat\u013c\u0101va \u0161o ier\u012bci.",
+  "Box_Screen_End_TooSoon_Line_Format": "Dators {0} pagaid\u0101m nepie\u0146em jaunu piepras\u012bjumu no \u0161\u012bs ier\u012bces.",
   "Box_Screen_End_NoPicture": "Nav att\u0113la",
   "Box_Screen_End_Unreachable_Line_Format": "Att\u0113ls no datora {0} \u0161eit nenon\u0101k. Iesp\u0113jams, to aiztur datora ugunsm\u016bris vai \u0161\u012b ier\u012bce ir cit\u0101 t\u012bkl\u0101.",
   "Box_Screen_End_NoScreen": "Nav displeja",

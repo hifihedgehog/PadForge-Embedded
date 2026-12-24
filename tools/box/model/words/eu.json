@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Inork ez dio erantzun {0} ordenagailuko galderari.",
   "Box_Screen_End_Blocked_Line_Format": "{0} gailuak ez dio bere pantaila gailu honi erakusten. Hango Urruneko jokoa orrian alda daiteke hori.",
   "Box_Screen_End_TooSoon": "Oraindik ez",
-  "Box_Screen_End_TooSoon_Line_Format": "Duela une bat, {0} gailuak ez du gailu hau baimendu.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ordenagailuak ez du oraindik gailu honen eskaera berririk onartzen.",
   "Box_Screen_End_NoPicture": "Irudirik ez",
   "Box_Screen_End_Unreachable_Line_Format": "{0} gailuaren irudia ez da hona iristen. Baliteke haren suebakiak blokeatzea, edo gailu hau beste sare batean egotea.",
   "Box_Screen_End_NoScreen": "Pantailarik ez",

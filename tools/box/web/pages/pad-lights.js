@@ -723,23 +723,21 @@
         return wrap;
     }
 
-    // The audio bands' colors (11484-11667), Quiet, Medium and Loud, side
+    // The audio bands' colors (11488-11671), Quiet, Medium and Loud, side
     // by side while the card has the room and wrapping when it has not,
     // each with its hex box filling the line and, docked at the line's
-    // end, a SettingResetButton named by the band's color. The reset runs
-    // ResetAudioColor_Click (PadPage.SettingResets.cs 117-129), which hands
-    // WriteAudioRgb the Tag, low, mid or high, where WriteAudioRgb writes
-    // only for Low, Mid or High (PadPage.xaml.cs 4935-4944), so it writes
-    // no color, and then SyncAudioHexBoxes (4911-4916) sets each band's
-    // box from its color. The page does the same.
+    // end, a SettingResetButton named by the band's color. The reset gives
+    // the band its first color back, green, yellow or red, and then sets
+    // each band's box from its color (ResetAudioColor_Click and
+    // ResetAudioColor, PadPage.SettingResets.cs 117-135).
     var BANDS = [
-        { title: "Pad_Lighting_AudioLightbar_LowColor", label: "ResetLabel_LowColor", props: ["AudioLowR", "AudioLowG", "AudioLowB"],
+        { title: "Pad_Lighting_AudioLightbar_LowColor", label: "ResetLabel_LowColor", first: [0, 255, 0], props: ["AudioLowR", "AudioLowG", "AudioLowB"],
             resets: [["ResetAudioLowRCommand", "Pad_ResetAudioLowR"], ["ResetAudioLowGCommand", "Pad_ResetAudioLowG"],
                 ["ResetAudioLowBCommand", "Pad_ResetAudioLowB"]] },
-        { title: "Pad_Lighting_AudioLightbar_MidColor", label: "ResetLabel_MidColor", props: ["AudioMidR", "AudioMidG", "AudioMidB"],
+        { title: "Pad_Lighting_AudioLightbar_MidColor", label: "ResetLabel_MidColor", first: [255, 255, 0], props: ["AudioMidR", "AudioMidG", "AudioMidB"],
             resets: [["ResetAudioMidRCommand", "Pad_ResetAudioMidR"], ["ResetAudioMidGCommand", "Pad_ResetAudioMidG"],
                 ["ResetAudioMidBCommand", "Pad_ResetAudioMidB"]] },
-        { title: "Pad_Lighting_AudioLightbar_HighColor", label: "ResetLabel_HighColor", props: ["AudioHighR", "AudioHighG", "AudioHighB"],
+        { title: "Pad_Lighting_AudioLightbar_HighColor", label: "ResetLabel_HighColor", first: [255, 0, 0], props: ["AudioHighR", "AudioHighG", "AudioHighB"],
             resets: [["ResetAudioHighRCommand", "Pad_ResetAudioHighR"], ["ResetAudioHighGCommand", "Pad_ResetAudioHighG"],
                 ["ResetAudioHighBCommand", "Pad_ResetAudioHighB"]] }
     ];
@@ -755,7 +753,11 @@
             reset.type = "button";
             reset.setAttribute("data-ui", "SettingResetButton");
             reset.setAttribute("data-setting-label", SW[b.label]);
-            reset.addEventListener("click", function () { boxes.forEach(function (x) { x.sync(); }); });
+            reset.addEventListener("click", function () {
+                b.props.forEach(function (p, k) { src.set(cfg, p, b.first[k]); });
+                boxes.forEach(function (x) { x.sync(); });
+                boxes[i].put(hexText(b.first[0], b.first[1], b.first[2]));
+            });
             dock.appendChild(reset);
             wrap.appendChild(colorBlock(src, cfg, {
                 title: SW[b.title], props: b.props, dock: dock,

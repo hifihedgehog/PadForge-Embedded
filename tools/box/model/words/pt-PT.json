@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ningu\u00e9m respondeu ao cart\u00e3o em {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} n\u00e3o mostra o respetivo ecr\u00e3 a este dispositivo. Pode alterar isso na p\u00e1gina Reprodu\u00e7\u00e3o Remota desse PC.",
   "Box_Screen_End_TooSoon": "Ainda n\u00e3o",
-  "Box_Screen_End_TooSoon_Line_Format": "H\u00e1 instantes, {0} n\u00e3o permitiu este dispositivo.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ainda n\u00e3o aceita um novo pedido deste dispositivo.",
   "Box_Screen_End_NoPicture": "Sem imagem",
   "Box_Screen_End_Unreachable_Line_Format": "A imagem de {0} n\u00e3o chega aqui. A firewall desse PC pode estar a bloque\u00e1-la, ou este dispositivo est\u00e1 noutra rede.",
   "Box_Screen_End_NoScreen": "Sem ecr\u00e3",

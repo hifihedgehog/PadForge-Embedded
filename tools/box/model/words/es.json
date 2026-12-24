@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Nadie respondi\u00f3 al aviso en {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} no muestra su pantalla a este dispositivo. Puedes cambiarlo en su p\u00e1gina Uso a distancia.",
   "Box_Screen_End_TooSoon": "Todav\u00eda no",
-  "Box_Screen_End_TooSoon_Line_Format": "Hace un momento, {0} no permiti\u00f3 este dispositivo.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} todav\u00eda no admite otra solicitud de este dispositivo.",
   "Box_Screen_End_NoPicture": "Sin imagen",
   "Box_Screen_End_Unreachable_Line_Format": "La imagen de {0} no llega hasta aqu\u00ed. Puede que su firewall la bloquee o que este dispositivo est\u00e9 en otra red.",
   "Box_Screen_End_NoScreen": "Sin monitor",

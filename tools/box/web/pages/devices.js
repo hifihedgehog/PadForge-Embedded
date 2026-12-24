@@ -1125,24 +1125,26 @@
         model().invoke(m.vm, "SetPicked", rows);
     }
 
-    // DeviceList_SelectionChanged (202-234), for a change a list made. With
+    // DeviceList_SelectionChanged (202-235), for a change a list made. With
     // no Ctrl or Shift the rows just picked are the pick and the other
-    // lists let go. With either, every list's picked rows are, in the
-    // lists' order. The box answers with the pick, which SyncListSelection
-    // draws.
+    // lists let go. An arrow onto one of several picked rows picks nothing
+    // new, and what the list still holds is the pick then. With Ctrl or
+    // Shift every list's picked rows are, in the lists' order. A list that
+    // only drops rows that have left it changes no pick. The box answers
+    // with the pick, which SyncListSelection draws.
     function selectionChanged(m, key, before, mods) {
         var after = m.sel[key], added = [], removed = [];
         after.forEach(function (id) { if (!before.has(id)) added.push(id); });
         before.forEach(function (id) { if (!after.has(id)) removed.push(id); });
         if (!added.length && !removed.length) return;
         drawSelection(m);
-        var adding = mods.ctrl || mods.shift;
-        if (!added.length && (!adding || removed.every(function (id) { return m.where.get(id) !== key; }))) return;
+        if (!added.length && removed.every(function (id) { return m.where.get(id) !== key; })) return;
+        var adding = mods.ctrl || mods.shift, takesAll = adding || !added.length;
         var picked = [];
         LISTS.forEach(function (k) {
             if (!adding && k !== key) return;
             m.order[k].forEach(function (r) {
-                if (adding ? m.sel[k].has(r.$id) : added.indexOf(r.$id) >= 0) picked.push(r);
+                if (takesAll ? m.sel[k].has(r.$id) : added.indexOf(r.$id) >= 0) picked.push(r);
             });
         });
         askPick(m, picked);
@@ -1150,18 +1152,19 @@
             LISTS.forEach(function (k) { if (k !== key) m.sel[k] = new Set(); });
             drawSelection(m);
         }
-        m.reveal = m.stacked === true && added.length > 0 ? picked : null;
+        m.reveal = m.stacked === true && (!adding || added.length > 0) ? picked : null;
     }
 
-    // The handler's last step (229-233): in the stacked layout a change
-    // that picked a row brings the panel's first card into view, the card
-    // for several devices while several are picked, else the device's own
-    // card, the least way, as focusRow does. ScrollViewer brings it after
-    // the layout that shows the card. Here that waits for the box's
-    // answer: the pick asked for, then the card that shows it. A pick the
-    // box answers otherwise brings nothing. While the button that picked the
-    // row is held the page stays where it is, since a row that moved from
-    // under the pointer could not be dragged.
+    // The handler's last step (230-234): in the stacked layout a pick
+    // brings the panel's first card into view, unless Ctrl or Shift only
+    // took rows out of it. That is the card for several devices while
+    // several are picked, else the device's own card, the least way, as
+    // focusRow does. ScrollViewer brings it after the layout that shows the
+    // card. Here that waits for the box's answer: the pick asked for, then
+    // the card that shows it. A pick the box answers otherwise brings
+    // nothing. While the button that picked the row is held the page stays
+    // where it is, since a row that moved from under the pointer could not
+    // be dragged.
     function revealPicked(m) {
         var want = m.reveal;
         if (!want || m.picked || m.arm) return;

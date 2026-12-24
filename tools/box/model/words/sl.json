@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Na vpra\u0161anje na ra\u010dunalniku {0} ni nih\u010de odgovoril.",
   "Box_Screen_End_Blocked_Line_Format": "Ra\u010dunalnik {0} tej napravi ne ka\u017ee svojega zaslona. To lahko spremenite na njegovi strani Igranje na daljavo.",
   "Box_Screen_End_TooSoon": "\u0160e ne",
-  "Box_Screen_End_TooSoon_Line_Format": "V ra\u010dunalniku {0} ta naprava pravkar ni bila dovoljena.",
+  "Box_Screen_End_TooSoon_Line_Format": "Ra\u010dunalnik {0} od te naprave \u0161e ne sprejema nove zahteve.",
   "Box_Screen_End_NoPicture": "Ni slike",
   "Box_Screen_End_Unreachable_Line_Format": "Slika iz ra\u010dunalnika {0} ne pride do sem. Morda jo zadr\u017euje njegov po\u017earni zid ali pa je ta naprava v drugem omre\u017eju.",
   "Box_Screen_End_NoScreen": "Ni zaslona",

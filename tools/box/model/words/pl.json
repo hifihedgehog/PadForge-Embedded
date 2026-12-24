@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Nikt nie odpowiedzia\u0142 na okienko z pytaniem na komputerze {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} nie pokazuje swojego ekranu temu urz\u0105dzeniu. Mo\u017cna to zmieni\u0107 na tamtejszej stronie Gra zdalna.",
   "Box_Screen_End_TooSoon": "Jeszcze nie",
-  "Box_Screen_End_TooSoon_Line_Format": "Na komputerze {0} przed chwil\u0105 nie zezwolono na to urz\u0105dzenie.",
+  "Box_Screen_End_TooSoon_Line_Format": "Komputer {0} nie przyjmuje jeszcze nowej pro\u015bby od tego urz\u0105dzenia.",
   "Box_Screen_End_NoPicture": "Brak obrazu",
   "Box_Screen_End_Unreachable_Line_Format": "Obraz z komputera {0} tu nie dociera. Mo\u017ce go zatrzymywa\u0107 zapora tego komputera albo to urz\u0105dzenie jest w innej sieci.",
   "Box_Screen_End_NoScreen": "Brak wy\u015bwietlacza",

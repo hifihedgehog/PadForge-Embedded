@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Na dotaz na po\u010d\u00edta\u010di {0} nikdo neodpov\u011bd\u011bl.",
   "Box_Screen_End_Blocked_Line_Format": "{0} nezobrazuje svou obrazovku na tomto za\u0159\u00edzen\u00ed. Zm\u011bnit to jde na jeho str\u00e1nce Remote Play.",
   "Box_Screen_End_TooSoon": "Je\u0161t\u011b ne",
-  "Box_Screen_End_TooSoon_Line_Format": "Na po\u010d\u00edta\u010di {0} nebylo toto za\u0159\u00edzen\u00ed p\u0159ed chv\u00edl\u00ed povoleno.",
+  "Box_Screen_End_TooSoon_Line_Format": "Po\u010d\u00edta\u010d {0} zat\u00edm od tohoto za\u0159\u00edzen\u00ed nep\u0159ij\u00edm\u00e1 novou \u017e\u00e1dost.",
   "Box_Screen_End_NoPicture": "\u017d\u00e1dn\u00fd obraz",
   "Box_Screen_End_Unreachable_Line_Format": "Obraz z po\u010d\u00edta\u010de {0} se sem nedostane. Mo\u017en\u00e1 ho zadr\u017euje jeho br\u00e1na firewall nebo je toto za\u0159\u00edzen\u00ed v jin\u00e9 s\u00edti.",
   "Box_Screen_End_NoScreen": "\u017d\u00e1dn\u00fd monitor",

@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Hakuna aliyejibu swali kwenye {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} haionyeshi skrini yake kwa kifaa hiki. Ukurasa wake wa Remote Play unaweza kubadilisha hilo.",
   "Box_Screen_End_TooSoon": "Bado",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} haikuruhusu kifaa hiki muda mfupi uliopita.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} bado haipokei ombi jipya kutoka kifaa hiki.",
   "Box_Screen_End_NoPicture": "Hakuna Picha",
   "Box_Screen_End_Unreachable_Line_Format": "Picha kutoka {0} haifiki hapa. Huenda firewall yake inaizuia, au kifaa hiki kiko kwenye mtandao mwingine.",
   "Box_Screen_End_NoScreen": "Hakuna Skrini",

@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ingen svarede p\u00e5 beskeden p\u00e5 {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} viser ikke sin sk\u00e6rm til denne enhed. Det kan \u00e6ndres d\u00e9r p\u00e5 siden Remote Play.",
   "Box_Screen_End_TooSoon": "Ikke endnu",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} tillod ikke denne enhed for et \u00f8jeblik siden.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} tager endnu ikke imod en ny anmodning fra denne enhed.",
   "Box_Screen_End_NoPicture": "Intet billede",
   "Box_Screen_End_Unreachable_Line_Format": "Billedet fra {0} n\u00e5r ikke frem hertil. M\u00e5ske holder firewallen d\u00e9r det tilbage, eller denne enhed er p\u00e5 et andet netv\u00e6rk.",
   "Box_Screen_End_NoScreen": "Ingen sk\u00e6rm",

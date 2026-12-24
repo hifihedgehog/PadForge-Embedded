@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Moto moko te ayanolaki carte ya motuna na {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} elakisaka \u00e9cran na yango na appareil oyo te. Okoki kobongola yango na lokasa na yango ya Kosakana na mosika.",
   "Box_Screen_End_TooSoon": "Naino te",
-  "Box_Screen_End_TooSoon_Line_Format": "Kala mingi te, {0} endimelaki appareil oyo te.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} endimi naino demande ya sika ya appareil oyo te.",
   "Box_Screen_End_NoPicture": "Elili ezali te",
   "Box_Screen_End_Unreachable_Line_Format": "Elili oyo euti na {0} ezali kokoma awa te. Mbala mosusu pare-feu na yango ezali kopekisa yango, to appareil oyo ezali na r\u00e9seau mosusu.",
   "Box_Screen_End_NoScreen": "\u00c9cran ezali te",

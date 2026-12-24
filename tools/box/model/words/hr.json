@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Nitko nije odgovorio na upit na ra\u010dunalu {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Ra\u010dunalo {0} ne prikazuje svoj zaslon ovom ure\u0111aju. To se mo\u017ee promijeniti na njegovoj stranici Igranje na daljinu.",
   "Box_Screen_End_TooSoon": "Jo\u0161 ne",
-  "Box_Screen_End_TooSoon_Line_Format": "Na ra\u010dunalu {0} ovaj ure\u0111aj maloprije nije dopu\u0161ten.",
+  "Box_Screen_End_TooSoon_Line_Format": "Ra\u010dunalo {0} jo\u0161 ne prihva\u0107a novi zahtjev s ovog ure\u0111aja.",
   "Box_Screen_End_NoPicture": "Nema slike",
   "Box_Screen_End_Unreachable_Line_Format": "Slika s ra\u010dunala {0} ne sti\u017ee ovamo. Mo\u017eda je zadr\u017eava vatrozid tog ra\u010dunala ili je ovaj ure\u0111aj na drugoj mre\u017ei.",
   "Box_Screen_End_NoScreen": "Nema zaslona",

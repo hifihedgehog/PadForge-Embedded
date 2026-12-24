@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Wala sing nagsabat sa pamangkot sa {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Wala ginapakita sang {0} ang iya screen sa sini nga device. Mabag-o ina sa pahina sang Remote Play didto.",
   "Box_Screen_End_TooSoon": "Indi pa subong",
-  "Box_Screen_End_TooSoon_Line_Format": "Bag-o lang, wala gintugutan sang {0} ini nga device.",
+  "Box_Screen_End_TooSoon_Line_Format": "Wala pa nagabaton ang {0} sang bag-o nga request halin sa sini nga device.",
   "Box_Screen_End_NoPicture": "Wala sing laragway",
   "Box_Screen_End_Unreachable_Line_Format": "Indi makalab-ot diri ang litrato halin sa {0}. Basi ginapugngan ini sang firewall didto, ukon ara sa iban nga network ini nga device.",
   "Box_Screen_End_NoScreen": "Wala sing display",

@@ -11,6 +11,7 @@
 // page that is drawn over another looks as if it were drawn alone, and the code
 // for a phone's camera reads as the address. With a folder's name it writes the
 // pages there as pictures, to be looked at.
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using BoxModel;
@@ -191,8 +192,8 @@ static class DisplayCheck
         Is("an end after a picture", Over("lost", shown: true), "Veil: Connection Lost / Desk did not come back. (>Try Again, Back)");
         Is("one of a later PadForge", Over("moonrise"), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
         Is("one without a word", Over(null), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
-        Is("the PC does not want to be asked yet", Over("tooSoon", 91_000), "Full: Not Yet / Desk did not allow this device a moment ago. (>Ask Again in 1:30 off, Back)");
-        Is("and now it may be", Over("tooSoon", 900), "Full: Not Yet / Desk did not allow this device a moment ago. (>Ask Again, Back)");
+        Is("the PC does not want to be asked yet", Over("tooSoon", 91_000), "Full: Not Yet / Desk takes no new request from this device yet. (>Ask Again in 1:30 off, Back)");
+        Is("and now it may be", Over("tooSoon", 900), "Full: Not Yet / Desk takes no new request from this device yet. (>Ask Again, Back)");
         foreach (var (seconds, wanted) in new[] { (0, "later"), (30, "in a minute"), (60, "in a minute"), (61, "in 2 minutes"), (1500, "in 25 minutes"), (5400, "in 90 minutes"), (7000, "in 2 hours"), (86_400, "in 24 hours") })
             Is($"a pause of {seconds} s", Over("paused", seconds == 0 ? 0 : 1000 + seconds * 1000), $"Full: Remote Play Is Paused / It is back {wanted}. (>Try Again, Back)");
     }
@@ -214,8 +215,15 @@ static class DisplayCheck
         ends.Remove("noBrowser");                                      // a page's own trouble
         Is("the same ends as on PadForge's page", string.Join(" ", ScreenWords.Ends.Keys.Order()), string.Join(" ", ends.Keys.Order()));
         foreach (string why in ScreenWords.Ends.Keys)
-            if (ends.TryGetValue(why, out var theirs) && ScreenWords.End(why, "{pc}", 0, 0) is var words
-                && (theirs.Item1, theirs.Item2.Replace("{when}", "later"), theirs.Item3) != words) Is($"PadForge's words for {why}", words.ToString(), theirs.ToString());
+        {
+            if (!ends.TryGetValue(why, out var theirs)) continue;
+            // PadForge has these words a second time, in the window in which one PC watches another. A request from a browser
+            // is known by its address there, and off is said to a browser while the engine is stopped too.
+            string Window(string part) => PadForge.Resources.Strings.Strings.ResourceManager.GetString("Watch_" + char.ToUpperInvariant(why[0]) + why[1..] + part, CultureInfo.InvariantCulture);
+            var window = (Window("_Title"), Window("_Line_Format")?.Replace("{0}", "{pc}").Replace("this PC", "this device"), theirs.Item3);
+            var words = ScreenWords.End(why, "{pc}", 0, 0);
+            Is($"PadForge's words for {why}", words.ToString(), (why is "tooSoon" or "off" ? window : (theirs.Item1, theirs.Item2.Replace("{when}", "later"), theirs.Item3)).ToString());
+        }
         foreach (string words in new[] { "\"Connecting\"", "\"No Answer Yet\"", "{pc} does not answer. This page keeps trying.", "\"Allow It on \"", "A card on the PC asks whether to show its screen here. It waits ",
             "\"Starting the Picture\"", "\"Waiting for Windows\"", "{pc} shows a security prompt or its lock screen, and Windows keeps those private. The picture comes back afterward.",
             "\"Reconnecting\"", "The connection to {pc} dropped.", "\"Waiting for an answer\"", "\"Playing\"", "\"Primary Display\"", "\"Cancel\"" })

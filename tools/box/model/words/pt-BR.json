@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ningu\u00e9m respondeu \u00e0 mensagem em {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} n\u00e3o mostra a tela dele a este dispositivo. Voc\u00ea pode mudar isso na p\u00e1gina Remote Play desse PC.",
   "Box_Screen_End_TooSoon": "Ainda N\u00e3o",
-  "Box_Screen_End_TooSoon_Line_Format": "H\u00e1 pouco, {0} n\u00e3o permitiu este dispositivo.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ainda n\u00e3o aceita um novo pedido deste dispositivo.",
   "Box_Screen_End_NoPicture": "Sem Imagem",
   "Box_Screen_End_Unreachable_Line_Format": "A imagem de {0} n\u00e3o chega aqui. O firewall desse PC pode estar bloqueando a imagem, ou este dispositivo est\u00e1 em outra rede.",
   "Box_Screen_End_NoScreen": "Sem Monitor",

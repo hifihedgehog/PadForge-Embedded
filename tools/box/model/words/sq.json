@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Askush nuk iu p\u00ebrgjigj pyetjes n\u00eb {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} nuk e shfaq ekranin e vet n\u00eb k\u00ebt\u00eb pajisje. Kjo mund t\u00eb ndryshohet te faqja e tij Luajtja n\u00eb distanc\u00eb.",
   "Box_Screen_End_TooSoon": "Ende jo",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} nuk e lejoi k\u00ebt\u00eb pajisje pak \u00e7aste m\u00eb par\u00eb.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ende nuk pranon k\u00ebrkes\u00eb t\u00eb re nga kjo pajisje.",
   "Box_Screen_End_NoPicture": "Nuk ka figur\u00eb",
   "Box_Screen_End_Unreachable_Line_Format": "Imazhi nga {0} nuk arrin k\u00ebtu. Mund ta bllokoj\u00eb firewall-i i tij, ose kjo pajisje \u00ebsht\u00eb n\u00eb nj\u00eb rrjet tjet\u00ebr.",
   "Box_Screen_End_NoScreen": "Nuk ka ekran",

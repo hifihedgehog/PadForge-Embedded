@@ -209,7 +209,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "{0} pe sawaal ke koi jawaab nai dis.",
   "Box_Screen_End_Blocked_Line_Format": "{0} ii device ke apan screen nai dikhaawe hai. Uske Remote Play page pe ii badla jaae sake hai.",
   "Box_Screen_End_TooSoon": "Abhi nai",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} thoda der pahile ii device ke allow nai karis.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} abhi ii device se koi naya request nai lewe hai.",
   "Box_Screen_End_NoPicture": "Koi picture nai",
   "Box_Screen_End_Unreachable_Line_Format": "{0} se picture yahan tak nai pahunche hai. Shayad uske firewall ise roke hai, ya ii device dusra network pe hai.",
   "Box_Screen_End_NoScreen": "Koi display nai",

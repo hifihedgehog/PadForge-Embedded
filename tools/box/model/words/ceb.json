@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Walay mitubag sa pangutana sa {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Wala ipakita sa {0} ang iyang screen niini nga device. Mausab kana sa panid sa Remote Play didto.",
   "Box_Screen_End_TooSoon": "Dili pa karon",
-  "Box_Screen_End_TooSoon_Line_Format": "Bag-o lang, wala tugoti sa {0} kini nga device.",
+  "Box_Screen_End_TooSoon_Line_Format": "Dili pa modawat ang {0} og bag-ong hangyo gikan niini nga device.",
   "Box_Screen_End_NoPicture": "Walay hulagway",
   "Box_Screen_End_Unreachable_Line_Format": "Dili makaabot dinhi ang hulagway gikan sa {0}. Basin gibabagan kini sa firewall didto, o anaa sa laing network kini nga device.",
   "Box_Screen_End_NoScreen": "Walay display",

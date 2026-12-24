@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Kukaan ei vastannut kysymykseen tietokoneella {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} ei n\u00e4yt\u00e4 n\u00e4ytt\u00f6\u00e4\u00e4n t\u00e4lle laitteelle. Asetusta voi muuttaa tietokoneen Et\u00e4peli-sivulla.",
   "Box_Screen_End_TooSoon": "Ei viel\u00e4",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} ei sallinut t\u00e4t\u00e4 laitetta hetki sitten.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ei viel\u00e4 ota vastaan uutta pyynt\u00f6\u00e4 t\u00e4lt\u00e4 laitteelta.",
   "Box_Screen_End_NoPicture": "Ei kuvaa",
   "Box_Screen_End_Unreachable_Line_Format": "Kuva tietokoneelta {0} ei p\u00e4\u00e4se t\u00e4nne. Tietokoneen palomuuri saattaa est\u00e4\u00e4 sen, tai t\u00e4m\u00e4 laite on eri verkossa.",
   "Box_Screen_End_NoScreen": "Ei n\u00e4ytt\u00f6\u00e4",

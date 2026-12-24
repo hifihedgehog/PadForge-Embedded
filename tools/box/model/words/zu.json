@@ -213,7 +213,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Akekho ophendule umlayezo ku-{0}.",
   "Box_Screen_End_Blocked_Line_Format": "I-{0} ayiyibonisi le divayisi isikrini sayo. Lokho kungashintshwa ekhasini layo elithi Ukudlala ukude.",
   "Box_Screen_End_TooSoon": "Akukabi yisikhathi",
-  "Box_Screen_End_TooSoon_Line_Format": "I-{0} ayiyivumelanga le divayisi esikhashaneni esidlule.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ayamukeli isicelo esisha esivela kule divayisi okwamanje.",
   "Box_Screen_End_NoPicture": "Asikho isithombe",
   "Box_Screen_End_Unreachable_Line_Format": "Isithombe asifiki lapha sivela ku-{0}. Kungenzeka i-firewall yayo iyasivimba, noma le divayisi ikwenye inethiwekhi.",
   "Box_Screen_End_NoScreen": "Asikho isikrini",

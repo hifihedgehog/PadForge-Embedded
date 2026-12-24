@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "\u0126add ma wie\u0121eb il-mistoqsija fuq {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} ma jurix l-iskrin tieg\u0127u lil dan l-apparat. Tista' tbiddel dan fuq il-pa\u0121na Remote Play tieg\u0127u.",
   "Box_Screen_End_TooSoon": "G\u0127adu mhux il-waqt",
-  "Box_Screen_End_TooSoon_Line_Format": "Ftit ilu, {0} ma ppermettiex dan l-apparat.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} g\u0127adu ma ja\u010b\u010bettax talba \u0121dida minn dan l-apparat.",
   "Box_Screen_End_NoPicture": "L-ebda imma\u0121ni",
   "Box_Screen_End_Unreachable_Line_Format": "L-istampa mhux qed tasal hawn minn {0}. Il-firewall tieg\u0127u jista' jkun qed i\u017commha, jew dan l-apparat qieg\u0127ed fuq netwerk ie\u0127or.",
   "Box_Screen_End_NoScreen": "L-ebda skrin",

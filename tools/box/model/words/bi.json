@@ -214,7 +214,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "I no gat wan i ansa long kwestin long skrin blong {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} i no soem skrin blong hem long divaes ia. Yu save jenisim hemia long pej blong Remote Play blong hem.",
   "Box_Screen_End_TooSoon": "I no taem yet",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} i no letem divaes ia smol taem i pas.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} i no tekem niu rikwes blong divaes ia yet.",
   "Box_Screen_End_NoPicture": "I no gat pikja",
   "Box_Screen_End_Unreachable_Line_Format": "Pija blong {0} i no kasem ples ia. Maet faeawol blong hem i blokem, o divaes ia i stap long narafala netwok.",
   "Box_Screen_End_NoScreen": "I no gat skrin",

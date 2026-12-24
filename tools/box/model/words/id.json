@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Tidak ada yang menjawab pertanyaan di {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} tidak menampilkan layarnya ke perangkat ini. Ini dapat diubah di halaman Remote Play di sana.",
   "Box_Screen_End_TooSoon": "Belum bisa",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} baru saja tidak mengizinkan perangkat ini.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} belum menerima permintaan baru dari perangkat ini.",
   "Box_Screen_End_NoPicture": "Tidak ada gambar",
   "Box_Screen_End_Unreachable_Line_Format": "Gambar dari {0} tidak sampai ke sini. Mungkin firewall di sana menahannya, atau perangkat ini ada di jaringan lain.",
   "Box_Screen_End_NoScreen": "Tidak ada layar",

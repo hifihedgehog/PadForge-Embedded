@@ -250,6 +250,19 @@
         await B.waitFor(function () { return shows(rowOf(W.reads)) && /^[1-9][0-9]*$/.test(q(".ex-pl-said", rowOf(W.reads)).textContent); }, 8000, "Reads per Second to count");
         out.records.push({ file: VIEW, line: 126, check: "Reads per Second shows a count while the Test Controller runs, and its row is out of sight while it is off" });
 
+        // A status has its card's whole width and wraps at the card's edge.
+        // Measured at once, before the box's next count takes its place.
+        var said = q(".ex-pl-said", rowOf(W.reads)), count = said.textContent, one = said.getBoundingClientRect().height;
+        var wrapped = [600, 110].map(function (n) {
+            said.textContent = "word ".repeat(n / 5).trim();
+            var r = said.getBoundingClientRect(), c = q(".ex-pl-settings", test).getBoundingClientRect();
+            return { lines: Math.round(r.height / one), inside: r.left >= c.left && r.right <= c.right + 0.5 };
+        });
+        said.textContent = count;
+        check(wrapped[0].inside && wrapped[0].lines > 1, "a status of 600 characters takes " + wrapped[0].lines + " lines and " + (wrapped[0].inside ? "stays in" : "leaves") + " its card");
+        check(wrapped[1].inside && wrapped[1].lines === 1, "a status of 110 characters takes " + wrapped[1].lines + " lines and " + (wrapped[1].inside ? "stays in" : "leaves") + " its card");
+        out.notes.push("a status of 600 characters takes " + wrapped[0].lines + " lines inside its card, and one of 110 stands on one line");
+
         B.step("the choices");
         await B.comboPick(q("select", rowOf(W.moves)), function (o) { return o.value === "sticks"; }, W.moves);
         await valueIs("moves", "sticks", "What Moves to read sticks");

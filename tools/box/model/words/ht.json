@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "P\u00e8sonn pa t reponn mesaj ki sou {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} pa montre ekran li bay apar\u00e8y sa a. Ou ka chanje sa sou paj Remote Play li.",
   "Box_Screen_End_TooSoon": "Poko l\u00e8",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} pa t p\u00e8m\u00e8t apar\u00e8y sa a gen yon ti moman.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} poko aksepte nouvo demann nan men apar\u00e8y sa a.",
   "Box_Screen_End_NoPicture": "Pa gen imaj",
   "Box_Screen_End_Unreachable_Line_Format": "Imaj ki soti sou {0} pa rive isit la. Pet\u00e8t pare-fe li bloke l, oswa apar\u00e8y sa a sou yon l\u00f2t rezo.",
   "Box_Screen_End_NoScreen": "Pa gen ekran",

@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "{0} \u00fczerindeki soru penceresini kimse yan\u0131tlamad\u0131.",
   "Box_Screen_End_Blocked_Line_Format": "{0}, ekran\u0131n\u0131 bu cihaza g\u00f6stermiyor. Bu, oradaki Uzaktan Oynama sayfas\u0131ndan de\u011fi\u015ftirilebilir.",
   "Box_Screen_End_TooSoon": "Hen\u00fcz de\u011fil",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} az \u00f6nce bu cihaza izin vermedi.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} bu cihazdan hen\u00fcz yeni bir istek kabul etmiyor.",
   "Box_Screen_End_NoPicture": "G\u00f6r\u00fcnt\u00fc yok",
   "Box_Screen_End_Unreachable_Line_Format": "{0} g\u00f6r\u00fcnt\u00fcs\u00fc buraya ula\u015fm\u0131yor. G\u00fcvenlik duvar\u0131 g\u00f6r\u00fcnt\u00fcy\u00fc engelliyor olabilir veya bu cihaz ba\u015fka bir a\u011fda olabilir.",
   "Box_Screen_End_NoScreen": "Ekran yok",

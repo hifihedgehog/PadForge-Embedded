@@ -192,7 +192,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Ga go ope yo o arabileng karata mo go {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} ga e bontshe sedirisiwa se sekirini sa yone. O ka fetola seo mo tsebeng ya yone ya Motshameko wa kgakala.",
   "Box_Screen_End_TooSoon": "E seng jaanong",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} ga e a letla sedirisiwa se mo nakong e e sa tswang go feta.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} ga e amogele kopo e nt\u0161ha go tswa mo sedirisiweng se ga jaana.",
   "Box_Screen_End_NoPicture": "Ga go setshwantsho",
   "Box_Screen_End_Unreachable_Line_Format": "Setshwantsho ga se goroge fano go tswa mo {0}. Gongwe firewall ya yone e a se thibela, kgotsa sedirisiwa se se mo neteweking e nngwe.",
   "Box_Screen_End_NoScreen": "Ga go screen",

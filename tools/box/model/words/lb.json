@@ -217,7 +217,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Keen huet op d'Meldung op {0} ge\u00e4ntwert.",
   "Box_Screen_End_Blocked_Line_Format": "{0} weist d\u00ebsem Apparat s\u00e4i Bildschierm net. Dat kann do op der S\u00e4it Remote Play ge\u00e4nnert ginn.",
   "Box_Screen_End_TooSoon": "Nach net",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} huet d\u00ebsen Apparat grad er\u00e9ischt net erlaabt.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} h\u00eblt vun d\u00ebsem Apparat nach keng nei Ufro un.",
   "Box_Screen_End_NoPicture": "Kee Bild",
   "Box_Screen_End_Unreachable_Line_Format": "D'Bild vun {0} k\u00ebnnt hei net un. Vl\u00e4icht h\u00e4lt d'Firewall do et zr\u00e9ck, oder d\u00ebsen Apparat ass an engem aneren Netzwierk.",
   "Box_Screen_End_NoScreen": "Kee Bildschierm",

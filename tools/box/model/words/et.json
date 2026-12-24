@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Arvutis {0} ei vastanud keegi k\u00fcsimusele.",
   "Box_Screen_End_Blocked_Line_Format": "{0} ei n\u00e4ita sellele seadmele oma ekraani. Seda saab muuta arvuti lehel Kaugm\u00e4ng.",
   "Box_Screen_End_TooSoon": "Veel mitte",
-  "Box_Screen_End_TooSoon_Line_Format": "{0} ei lubanud hetk tagasi seda seadet.",
+  "Box_Screen_End_TooSoon_Line_Format": "Arvuti {0} ei v\u00f5ta sellelt seadmelt veel uut loataotlust vastu.",
   "Box_Screen_End_NoPicture": "Pilt puudub",
   "Box_Screen_End_Unreachable_Line_Format": "Pilt arvutist {0} ei j\u00f5ua siia. Arvuti tulem\u00fc\u00fcr v\u00f5ib seda kinni pidada v\u00f5i on see seade teises v\u00f5rgus.",
   "Box_Screen_End_NoScreen": "Ekraan puudub",

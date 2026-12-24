@@ -218,7 +218,7 @@
   "Box_Screen_End_NoAnswer_Line_Format": "Kh\u00f4ng ai tr\u1ea3 l\u1eddi h\u1ed9p tho\u1ea1i tr\u00ean {0}.",
   "Box_Screen_End_Blocked_Line_Format": "{0} kh\u00f4ng hi\u1ec7n m\u00e0n h\u00ecnh cho thi\u1ebft b\u1ecb n\u00e0y. B\u1ea1n c\u00f3 th\u1ec3 \u0111\u1ed5i \u0111i\u1ec1u \u0111\u00f3 tr\u00ean trang Ch\u01a1i t\u1eeb xa c\u1ee7a PC \u0111\u00f3.",
   "Box_Screen_End_TooSoon": "Ch\u01b0a \u0111\u01b0\u1ee3c",
-  "Box_Screen_End_TooSoon_Line_Format": "L\u00fac n\u00e3y {0} \u0111\u00e3 kh\u00f4ng cho ph\u00e9p thi\u1ebft b\u1ecb n\u00e0y.",
+  "Box_Screen_End_TooSoon_Line_Format": "{0} hi\u1ec7n ch\u01b0a nh\u1eadn y\u00eau c\u1ea7u m\u1edbi t\u1eeb thi\u1ebft b\u1ecb n\u00e0y.",
   "Box_Screen_End_NoPicture": "Kh\u00f4ng c\u00f3 h\u00ecnh \u1ea3nh",
   "Box_Screen_End_Unreachable_Line_Format": "H\u00ecnh \u1ea3nh t\u1eeb {0} kh\u00f4ng \u0111\u1ebfn \u0111\u01b0\u1ee3c \u0111\u00e2y. C\u00f3 th\u1ec3 t\u01b0\u1eddng l\u1eeda c\u1ee7a PC \u0111\u00f3 \u0111\u00e3 ch\u1eb7n l\u1ea1i, ho\u1eb7c thi\u1ebft b\u1ecb n\u00e0y \u1edf tr\u00ean m\u1ea1ng kh\u00e1c.",
   "Box_Screen_End_NoScreen": "Kh\u00f4ng c\u00f3 m\u00e0n h\u00ecnh hi\u1ec3n th\u1ecb",
