@@ -2835,14 +2835,23 @@
         // under it to its foot (wpf VirtualizingStackPanel.cs,
         // MakeVisibleLogicalHelper).
         var answered = null, finds = 0;
-        var search = UI.textSearch(null, null, function (at) {
-            foundLine = at;
-            toLine(at < lines.top ? at : Math.max(lines.top, at - fits() + 1));
-        }, function (start, next, prior, done) {
+        // Line n takes the focus mark, which only shows while the list has
+        // the focus, and comes into view.
+        function showLine(n) {
+            foundLine = document.activeElement === scroller ? n : -1;
+            toLine(n < lines.top ? n : Math.max(lines.top, n - fits() + 1));
+        }
+        var search = UI.textSearch(null, null, showLine, function (start, next, prior, done) {
             answered = done;
-            invoke(vm, "ShownLines_Find", { From: start, Next: next, Prior: prior, Ask: ++finds });
+            if (invoke(vm, "ShownLines_Find", { From: start, Next: next, Prior: prior, Ask: ++finds })) return;
+            answered = null;
+            done(-1, false);
         });
         scroller.addEventListener("blur", dropFound);
+        // A press on a line gives that line the focus, with no mark.
+        scroller.addEventListener("mousedown", function (e) {
+            if (e.target.closest(".rv-line")) dropFound();
+        });
         scroller.addEventListener("keydown", function (e) {
             if (e.isComposing || e.metaKey || !lines.total || e.target !== scroller || e.ctrlKey !== e.altKey) return;
             if (e.key === "Backspace") {
@@ -2854,16 +2863,35 @@
             search.type(e.key, e);
         });
         // The keys move the lines as a ListBox's do: a line, a page, the
-        // first and the last.
+        // first and the last. A line the search found has the focus in
+        // PadForge's list, so the keys go on from it: to the line beside it,
+        // to the end of the page in view and then a page on, or to the
+        // part's ends (wpf ItemsControl.cs, NavigateByLine, NavigateByPage).
+        function fromFound(key) {
+            var last = lines.total - 1, edge;
+            showLine(foundLine);
+            if (key === "ArrowUp") return foundLine - 1;
+            if (key === "ArrowDown") return foundLine + 1;
+            if (key === "Home") return 0;
+            if (key === "End") return last;
+            if (key === "PageUp") return foundLine > lines.top ? lines.top : foundLine - fits();
+            edge = Math.min(last, lines.top + fits() - 1);
+            return foundLine < edge ? edge : foundLine + fits();
+        }
+        function move(key) {
+            if (foundLine >= 0) {
+                showLine(Math.max(0, Math.min(lines.total - 1, fromFound(key))));
+                return;
+            }
+            toLine(key === "ArrowDown" ? lines.top + 1 : key === "ArrowUp" ? lines.top - 1
+                : key === "PageDown" ? lines.top + fits() : key === "PageUp" ? lines.top - fits()
+                : key === "Home" ? 0 : lastTop());
+        }
         scroller.addEventListener("keydown", function (e) {
             if (e.altKey || e.ctrlKey || e.metaKey || !lines.total) return;
-            var to = e.key === "ArrowDown" ? lines.top + 1 : e.key === "ArrowUp" ? lines.top - 1
-                : e.key === "PageDown" ? lines.top + fits() : e.key === "PageUp" ? lines.top - fits()
-                : e.key === "Home" ? 0 : e.key === "End" ? lastTop() : null;
-            if (to === null) return;
+            if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].indexOf(e.key) < 0) return;
             e.preventDefault();
-            dropFound();
-            toLine(to);
+            search.turn(function () { move(e.key); });
         });
         d.review = {
             lines: function (m) {
