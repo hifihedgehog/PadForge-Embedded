@@ -12,9 +12,10 @@
 // - Each swatch sets the single color to its own and the hex box shows it.
 //   A press clears the keyboard from a text box, as PadForge's window does
 //   for a part that takes none (MainWindow_PreviewMouseDown_ClearFocus,
-//   MainWindow.xaml.cs), and the swatch does not take it. Enter and Space on a swatch
-//   do the same, and Space with Shift held does nothing (ClickBorder.cs
-//   82-87 and 96-105, LightbarSwatch_Click, PadPage.xaml.cs 5568-5586).
+//   MainWindow.xaml.cs), and the swatch does not take it. Enter and Space
+//   on a swatch do the same, and Space with Shift held does nothing
+//   (ClickBorder.cs 82-87 and 96-105, LightbarSwatch_Click,
+//   PadPage.xaml.cs 5568-5586).
 // - The hex box applies its text on Enter and when the focus leaves it,
 //   reads each pair as byte.TryParse with HexNumber does, writes nothing
 //   for text it cannot read, shows the color as RRGGBB, and keeps what is

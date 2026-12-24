@@ -1,10 +1,9 @@
 // Clicks the Source picker's mouse entries (pages/pad-mappings.js,
 // sourceItemView, PadPage.xaml 761-809) on a box with the uinput mouse
-// fixture running with move (tools/linux-probe/uinput-mouse.c on
-// the board). The run makes an Xbox controller holding the mouse, as Add a
-// Controller's tiles make one (MainWindow.xaml.cs 6264-6281), shows its
-// Buttons as the list, opens the first row and its Source picker. What it
-// checks:
+// fixture running with sweep (tools/linux-probe/uinput-mouse.c). The run
+// makes an Xbox controller holding the mouse, as Add a Controller's tiles
+// make one (MainWindow.xaml.cs 6264-6281), shows its Buttons as the list,
+// opens the first row and its Source picker. What it checks:
 // - The mouse's families in the open list show what each does under the
 //   name, as the box words it, and a Preview, and the closed box shows a
 //   name alone.
@@ -12,7 +11,7 @@
 //   MousePreview_Click once with the entry and the row. The box pins the
 //   entry, read on a fresh connection, and the gauge stands in the
 //   Preview's place with the box's words, the arc the value gives and the
-//   words that it previews.
+//   words that it previews. The value goes to both sides with the mouse.
 // - Escape closes the list, which sends SourcePicker_DropDownClosed, and
 //   the box lets the preview go.
 // - The box sends the inputs anew within seconds of making the controller,
@@ -84,7 +83,9 @@
         var select = await B.waitFor(function () { var x = document.querySelector('select.pm-inputpicker[data-ek="input"]'); return x && x.boxCombo && x; }, 10000, "the Source picker");
         var box = select.nextSibling;
         var before = select.value;
-        await B.openList(box, "the Source picker");
+        // By the real mouse, whose press gives the box the keyboard. A bare
+        // click() opens the list and moves no focus.
+        await realClick(box, "the Source picker");
         await B.listAtRest("the Source picker");
         function held() { return Array.prototype.map.call(select.options, function (o) { return o.value; }).join(); }
         var last = held(), restFrom = Date.now(), anew = 0;
@@ -113,6 +114,7 @@
         B.step("Preview");
         var item = withPreview[0], choice = M.byId(+select.options[+item.dataset.index].value);
         var heard = B.asks(["MousePreview_Click"]);
+        if (document.activeElement !== box) throw new Error("the open list's box does not hold the keyboard before the press");
         await realClick(pb, "the Preview");
         await B.waitFor(function () { return heard.got.length === 1; }, 4000, "Preview's call");
         heard.stop();
@@ -130,9 +132,12 @@
         await B.waitFor(function () { return words[1].textContent !== "" && words[1].textContent === fp().Caption; }, 4000, "the box's words under the arc");
         var values = [];
         for (var k = 0; k < 12; k++) { values.push(fp().Value); await B.sleep(250); }
-        var arcD = one(gauge, ".pm-src-gauge-arc", "the arc").getAttribute("d");
-        var v = fp().Value, lit = Math.abs(v) >= 0.005;
-        if (lit !== (arcD !== "")) throw new Error("the arc does not follow the value");
+        // Read again while the value stands between two answers of the box.
+        await B.waitFor(function () {
+            return (Math.abs(fp().Value) >= 0.005) === (one(gauge, ".pm-src-gauge-arc", "the arc").getAttribute("d") !== "");
+        }, 2000, "the arc to follow the value");
+        if (args.sweeps !== false && !(Math.max.apply(null, values) > 0.01 && Math.min.apply(null, values) < -0.01))
+            throw new Error("the gauge does not follow the mouse both ways: " + values.join(","));
         out.notes.push("the box pinned the entry and the gauge showed its words; values read over 3 s: "
             + values.map(function (x) { return Math.round(x * 1000) / 1000; }).join(","));
 
@@ -141,7 +146,8 @@
         heard = B.asks(["SourcePicker_DropDownClosed"]);
         // The list keeps the focus on its box, where its keys go
         // (controls/controls.js, the list's mousedown and the box's keys).
-        if (document.activeElement !== box) throw new Error("the box lost the focus to the press on Preview");
+        if (document.activeElement !== box)
+            throw new Error("the box does not hold the keyboard after the press on Preview: " + document.activeElement.tagName + "." + document.activeElement.className);
         box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
         await B.waitFor(function () { return !popup(); }, 4000, "the list closed");
         await B.waitFor(function () { return heard.got.length === 1; }, 4000, "the close's call");

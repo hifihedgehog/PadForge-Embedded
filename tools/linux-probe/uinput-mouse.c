@@ -1,9 +1,10 @@
 /* A uinput mouse for tests: left, right and middle buttons, X and Y,
    and a wheel, so udev's input_id marks it ID_INPUT_MOUSE and the box lists
    it as a mouse. It carries the pid.codes test IDs (1209:0001), not any real
-   mouse's. Usage: uinput-mouse SECONDS [move]   (needs write access to
-   /dev/uinput). With move, it moves one count right and one back every
-   second, so a reader sees it move. */
+   mouse's. Usage: uinput-mouse SECONDS [move | sweep]   (needs write access
+   to /dev/uinput). With move, it moves one count right and one back every
+   second, so a reader sees it move. With sweep it goes right for a second
+   and left for a second, 8 counts every 10 ms, as a hand moves one. */
 #include <fcntl.h>
 #include <linux/uinput.h>
 #include <signal.h>
@@ -38,6 +39,7 @@ int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
     int move = argc > 2 && strcmp(argv[2], "move") == 0;
+    int sweep = argc > 2 && strcmp(argv[2], "sweep") == 0;
     struct uinput_setup s;
 
     fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK);
@@ -66,7 +68,7 @@ int main(int argc, char **argv)
     }
     signal(SIGTERM, on_signal);
     signal(SIGINT, on_signal);
-    printf("CREATED move=%d for %d s\n", move, seconds);
+    printf("CREATED move=%d sweep=%d for %d s\n", move, sweep, seconds);
     fflush(stdout);
     for (int t = 0; t < seconds && !stop; t++) {
         if (move) {
@@ -74,6 +76,14 @@ int main(int argc, char **argv)
             emit(EV_SYN, SYN_REPORT, 0);
             emit(EV_REL, REL_X, -1);
             emit(EV_SYN, SYN_REPORT, 0);
+        }
+        if (sweep) {
+            for (int i = 0; i < 100 && !stop; i++) {
+                emit(EV_REL, REL_X, t % 2 ? -8 : 8);
+                emit(EV_SYN, SYN_REPORT, 0);
+                usleep(10000);
+            }
+            continue;
         }
         sleep(1);
     }
