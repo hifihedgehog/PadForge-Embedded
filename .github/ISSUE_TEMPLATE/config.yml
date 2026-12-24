@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Got a question, not a bug? Ask in Discussions
+    url: https://github.com/hifihedgehog/PadForge-Embedded/discussions/new?category=q-a
+    about: This issue tracker is not for support questions. Open a Q&A Discussion first. Most reports that look like bugs turn out to be setup-order or configuration questions.
+  - name: General Discussions
+    url: https://github.com/hifihedgehog/PadForge-Embedded/discussions
+    about: Browse ongoing threads, share workflows, or join an existing conversation.
+  - name: PadForge on a Windows PC
+    url: https://github.com/hifihedgehog/PadForge/issues/new/choose
+    about: This tracker is for PadForge on a Raspberry Pi. PadForge for Windows has its own.
