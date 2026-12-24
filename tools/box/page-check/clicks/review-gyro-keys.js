@@ -5,8 +5,11 @@
 //   the letters typed find a line the page has not read, which stands in view
 //   with the theme's focus mark. The same letter again finds the next line,
 //   and letters typed faster than the box answers join in their order. A
-//   letter no line starts with moves nothing, the letters lapse after a
-//   second, and Home takes the mark off.
+//   letter no line starts with moves nothing, and the letters lapse after a
+//   second. The arrows, Page Up and Page Down, Home and End go on from the
+//   found line, and a press on a line takes the mark off. A line found after
+//   the list lost the focus gets no mark, and the letters find lines again
+//   after the connection was down.
 // - Gyro On Buttons (Views/PadPage.xaml): Home and End scroll the list to its
 //   ends with the focus kept on its check box, Page Up and Page Down bring
 //   that check box into view, and a letter does nothing. The page is told of
@@ -152,9 +155,45 @@
         press(none);
         await B.sleep(400);
         need(found() && found().text === all[twice.two] && scroller().scrollTop === top, "a letter no line starts with moved the list");
+        // The keys go on from the found line.
+        var shows0 = Math.floor(scroller().clientHeight / q(".rv-line", frame()).getBoundingClientRect().height);
+        async function goes(key, to) { press(key); await wait(all, to, key + " from the found line"); return to; }
+        await goes("ArrowDown", twice.two + 1);
+        await goes("ArrowUp", twice.two);
+        await goes("Home", 0);
+        need(scroller().scrollTop === 0, "Home left the list down its part");
+        await goes("PageDown", shows0 - 1);
+        await goes("PageDown", 2 * shows0 - 1);
+        await goes("PageUp", shows0);
+        await goes("End", all.length - 1);
+        // A key typed after a letter waits for that letter's line.
+        await B.sleep(1200);
+        press(twice.c);
+        press("ArrowDown");
+        await wait(all, twice.one + 1, "a letter and an arrow at once");
+        await B.sleep(1200);
+        q(".rv-line", frame()).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+        need(!found(), "a press on a line kept the mark");
+        top = scroller().scrollTop;
         press("Home");
-        need(!found() && scroller().scrollTop === 0, "Home kept the mark or the place");
-        out.records.push({ line: 132, check: "the letters typed on the lines of the part shown find a line by its start, near or far down the part, the same letter again finds the next, a letter no line starts with moves nothing, and the letters lapse after a second" });
+        need(!found() && scroller().scrollTop === 0, "Home after a press did not go to the start");
+        out.notes.push("the keys went on from the found line, " + shows0 + " lines a page");
+        // A line found after the list lost the focus gets no mark, and a
+        // letter typed while the connection is down does not stop the next.
+        await B.sleep(1200);
+        press(twice.c);
+        document.activeElement.blur();
+        await B.sleep(600);
+        need(!found(), "a line took the mark with the focus gone");
+        scroller().focus();
+        await B.sleep(1200);
+        S.link = false;
+        press(twice.c);
+        S.link = true;
+        await B.sleep(1200);
+        press(twice.c);
+        await wait(all, twice.one, "a letter after the connection was down");
+        out.records.push({ line: 132, check: "the letters typed on the lines of the part shown find a line by its start, near or far down the part, the same letter again finds the next, a letter no line starts with moves nothing, and the letters lapse after a second. The arrows, Page Up, Page Down, Home and End go on from the found line, and a press on a line takes its mark off" });
 
         B.step("the snapshot's end");
         M.invoke(rv, "Delete_Click", null);

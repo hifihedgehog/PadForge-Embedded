@@ -1221,6 +1221,8 @@
             typing: function () { return prefix !== "" || !!waiting; },
             type: function (ch, e) { turn(function () { type(ch, e); }); },
             back: function () { turn(back); },
+            // A key of the list's own, in its turn.
+            turn: turn,
             reset: reset
         };
     }

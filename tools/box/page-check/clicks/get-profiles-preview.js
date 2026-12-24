@@ -18,8 +18,9 @@
 //   tick on the control's edge. The words are what the pane's rows name.
 // - A layer's chip and a Becomes choice draw the picture again, and a config
 //   with no layer on has nothing to light and no frame.
-// - In a light look, and at 390 wide, the same holds, and the pad keeps a
-//   width there that shows it.
+// - In a light look, at 800 and at 390 wide, the same holds, and the pad
+//   keeps a width there that shows it. The words keep a room of 80 beside it,
+//   and the layers' chips stay inside the pane.
 //
 // The script reads no words of a language, so it runs under any. The notes
 // give counts and sizes.
@@ -221,15 +222,24 @@
         await holds("the other look");
         await picture("preview-look");
         sized = true;
-        await B.viewSize(390, 844);
-        await B.sleep(600);
-        q(".gp-preview").scrollIntoView({ block: "center" });
-        await B.sleep(200);
-        got = await holds("390 wide");
-        out.notes.push("390 wide: " + (got ? got.note : "nothing"));
-        await picture("preview-390");
+        for (var wide of [800, 390]) {
+            await B.viewSize(wide, 844);
+            await B.sleep(600);
+            q(".gp-preview").scrollIntoView({ block: "center" });
+            await B.sleep(200);
+            got = await holds(wide + " wide");
+            out.notes.push(wide + " wide: " + (got ? got.note : "nothing"));
+            var room = Math.min.apply(null, qa(".gp-callout").map(function (e) { return parseFloat(e.style.maxWidth); }));
+            check(room >= 80, wide + " wide: the words have " + room.toFixed(0) + " beside the pad");
+            var pane = q(".gp-across").getBoundingClientRect();
+            qa(".gp-layers .gp-chip").forEach(function (e) {
+                var r = e.getBoundingClientRect();
+                check(r.left >= pane.left && r.right <= pane.right, wide + " wide: a layer's chip leaves the pane");
+            });
+            await picture("preview-" + wide);
+        }
         out.notes.push(seen + " pictures read, " + empty + " times none");
-        out.records.push({ line: 5, check: "The pad a config was made for, its bound controls lit in the callout tone, and beside it what each does, on the side and level each control has, inside the frame. A layer and Becomes draw it again. With nothing to light there is no frame. It holds in the other look and at 390 wide" });
+        out.records.push({ line: 5, check: "The pad a config was made for, its bound controls lit in the callout tone, and beside it what each does, on the side and level each control has, inside the frame. A layer and Becomes draw it again. With nothing to light there is no frame. It holds in the other look, and at 800 and 390 wide, where the words keep their room and the layers' chips wrap inside the pane" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
