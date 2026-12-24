@@ -413,6 +413,10 @@
     flex: none;
     margin-inline-end: 44px;
 }
+/* Update Now, with its reset beside it. */
+#page-settings .st-button.st-by-reset {
+    margin-inline-end: 0;
+}
 
 /* More (1064-1109): the card has no padding, so the row stands at the
    card's edges with no margin of its own (Margin 0), and the open part's

@@ -1260,7 +1260,7 @@
         var r = Kit.settingRow({ minHeight: 44 });
         var label = Kit.rowLabel("st-label", W.Settings_ControllerDatabase);
         label.title = W.Settings_ControllerDatabaseDesc;
-        var update = S.h("button", "ui-button st-button");
+        var update = S.h("button", "ui-button st-button st-by-reset");
         update.type = "button";
         update.title = W.Settings_ControllerDatabaseDesc;
         Kit.commandButton(m.src, update, vm, "UpdateControllerDatabaseCommand");

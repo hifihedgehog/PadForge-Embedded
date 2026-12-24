@@ -603,12 +603,17 @@
     display: flex;
     align-items: center;
 }
-/* PeerNameEdit (190-207): the name at 14 SemiBold, read as text, typed
-   over in place, 6 out to the left so it starts where the state does. */
+/* PeerNameEdit: the name at 14 SemiBold, read as text, typed over in place.
+   It stands 6 out to the left, and its border's 1, its padding's 3 and the
+   text box's own 2 come before the words, so they start where the state
+   does. The box is as wide as its words, 40 at the least, and the reset
+   follows it. */
 #page-extras .ex-peer-name {
-    min-width: 0;
+    min-width: 40px;
+    max-width: calc(100% + 6px);
     margin-inline-start: -6px;
-    padding: 0 3px;
+    padding: 0 5px;
+    field-sizing: content;
     border-color: transparent;
     background: transparent;
     color: var(--TextFillColorPrimaryBrush);
