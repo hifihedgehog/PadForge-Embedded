@@ -12383,6 +12383,94 @@
     "left": "494a5665e55c0bb4"
   },
   {
+    "name": "CrosshairPictures.cs",
+    "source": "PadForge.App/Common/Crosshairs/CrosshairPictures.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 45
+      },
+      {
+        "text": "                // A profile names the path, and a device such as /dev/zero has no\n                // end to read to. This reader takes a file that states its size,\n                // up to 16 MiB.\n                byte[] file = MenuIconResolver.ReadCapped(path);\n                if (file == null) return null;\n                using var stream = new MemoryStream(file);"
+      },
+      {
+        "first": 47,
+        "last": 83
+      }
+    ],
+    "check": {
+      "32": "public static BitmapSource Load(string path)",
+      "37": "path = PadForge.Common.IconPackageManager.ResolvePath(path);",
+      "45": "}",
+      "46": "using var stream = new MemoryStream(File.ReadAllBytes(path));",
+      "47": "var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);",
+      "83": "    }",
+      "84": "}"
+    },
+    "prefix": "",
+    "suffix": "}",
+    "sha": "d3dc7ac7af185926",
+    "left": "36101e9d9700ca98"
+  },
+  {
+    "name": "MenuIconResolver.cs",
+    "source": "PadForge.App/Common/MenuIconResolver.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 203
+      },
+      {
+        "text": "            // A profile names the path. A device and a pipe state the size 0,\n            // and opening one can wait without end, as a sound card's stream\n            // does while the box plays into it. A link states a size of its\n            // own, so the file that it leads to is asked.\n            var target = File.ResolveLinkTarget(path, returnFinalTarget: true) ?? new FileInfo(path);\n            if (target is not FileInfo { Length: > 0 }) return null;"
+      },
+      {
+        "first": 204,
+        "last": 286
+      }
+    ],
+    "check": {
+      "201": "internal static byte[] ReadCapped(string path)",
+      "203": "if (string.IsNullOrEmpty(path)) return null;",
+      "204": "using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);",
+      "286": "    }",
+      "287": "}"
+    },
+    "prefix": "",
+    "suffix": "}",
+    "sha": "a3aaa469d18cee65"
+  },
+  {
+    "name": "ForeignConfigReader.cs",
+    "source": "PadForge.App/Common/ConfigImport/ForeignConfigReader.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 135
+      },
+      {
+        "text": "                // XElement.Value goes one call deeper for each element inside\n                // another, with no bound, and a stack that is used up ends the\n                // program. A DS4Windows profile nests a few deep. The bound is\n                // the one that TryParseJson has.\n                using (var first = XmlReader.Create(new MemoryStream(bytes), settings))\n                    while (first.Read())\n                        if (first.Depth > 64) return null;\n                return XDocument.Load(reader);"
+      },
+      {
+        "first": 137,
+        "last": 177
+      }
+    ],
+    "check": {
+      "99": "public static JsonDocument TryParseJson(byte[] bytes)",
+      "121": "public static XDocument TryParseXml(byte[] bytes, out bool refusedDtd)",
+      "124": "var settings = new XmlReaderSettings",
+      "130": "CloseInput = true,",
+      "135": "using var reader = XmlReader.Create(stream, settings);",
+      "136": "return XDocument.Load(reader);",
+      "138": "catch (XmlException ex)",
+      "177": "}"
+    },
+    "prefix": "",
+    "suffix": "",
+    "sha": "f62db88a61b4a3fd",
+    "left": "72149a55a8074345"
+  },
+  {
     "name": "ExtrasPage.Crosshair.cs",
     "source": "PadForge.App/Views/ExtrasPage.xaml.cs",
     "parts": [

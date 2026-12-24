@@ -13,6 +13,7 @@ using System.Text;
 using System.Windows.Input;
 using BoxModel;
 using PadForge.Common.ConfigImport;
+using Catalog = PadForge.Common.Input.HMaestroProfileCatalog;
 
 static class ImportCheck
 {
@@ -107,6 +108,12 @@ static class ImportCheck
         Is("one with a text of 17 MB", Post("profile.xml", 17), "Size");
         Is("one with a sound of 17 MB", Post("sounds/a.wav", 17), "None");
         Is("one with two texts of 10 MB", Send(Pack(("profile.xml", Zeros(10)), ("a.txt", Zeros(10)))), "Size");
+        // PadForge writes the sound and icon packages of a profile into its
+        // folder.
+        Is("a profile that brings packages of 20 MB", Send(Pack(("packages/a.pfsounds", Zeros(20)), ("icons/b.pficons", Zeros(20)))), "None");
+        Is("one that brings two of 300 MB", Send(Pack(("packages/a.pfsounds", Zeros(300)), ("icons/b.PFICONS", Zeros(300)))), "Size");
+        Is("one that brings 200 empty ones", Send(Pack(Enumerable.Range(0, 200).Select(i => ("packages/" + i + ".pfsounds", Zeros(0))).ToArray())), "None");
+        Is("one that brings 201", Send(Pack(Enumerable.Range(0, 201).Select(i => ("packages/" + i + ".pfsounds", Zeros(0))).ToArray())), "Size");
         // The first text names a way of packing that does not exist.
         byte[] damaged = Pack(("a.txt", Zeros(1)), ("profile.xml", Zeros(17)));
         foreach (byte[] sign in new[] { new byte[] { 0x50, 0x4b, 3, 4 }, new byte[] { 0x50, 0x4b, 1, 2 } })
@@ -134,6 +141,50 @@ static class ImportCheck
         File.WriteAllText(Path.Combine(folder, "a.png"), "");
         Is("a second file with a short name", Path.GetFileName(Transfers.FreePath(folder, "a.png")), "a (2).png");
         Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>A formula that a profile brings. PadForge reads one by
+    /// recursion, and build.sh bounds its length.</summary>
+    static void Formulas()
+    {
+        string Reads(string formula) => PadForge.Engine.Common.Mapping.MappingExpression.Compile(formula).IsValid ? "it reads" : "refused";
+        string Many(string text) => string.Concat(Enumerable.Repeat(text, 100_000));
+        Is("a formula of 100 sources", Reads("max(" + string.Join(", ", Enumerable.Range(0, 100).Select(i => "s[" + i + "]")) + ")"), "it reads");
+        Is("one with 100,000 brackets", Reads(Many("(") + "a" + Many(")")), "refused");
+        Is("one with 100,000 signs", Reads(Many("-") + "a"), "refused");
+        Is("one that adds 100,000 times", Reads("a" + Many("+a")), "refused");
+    }
+
+    /// <summary>A DS4Windows profile whose first value has elements inside each
+    /// other. .NET reads the text of an element by recursion.</summary>
+    static void Nested()
+    {
+        string Imports(int deep) => ForeignConfigImporter.Translate(Encoding.UTF8.GetBytes("<DS4Windows><OutputContDevice>" +
+            string.Concat(Enumerable.Repeat("<a>", deep)) + "DS4" + string.Concat(Enumerable.Repeat("</a>", deep)) +
+            "</OutputContDevice></DS4Windows>"), "Nested.xml").Refused ? "refused" : "it imports";
+        Is("a DS4Windows profile", Imports(0), "it imports");
+        Is("one with 500,000 elements inside each other", Imports(500_000), "refused");
+    }
+
+    /// <summary>A controller preset that somebody sent can take bytes of an
+    /// answer from a file that it names. The box takes none.</summary>
+    static void Presets()
+    {
+        const string Preset = """
+            {"id":"file-answer","name":"File answer","vendor":"Test","vid":"0x1209","pid":"0x0001","productString":"File answer",
+             "manufacturerString":"Test","type":"gamepad","connection":"usb","backend":"usbip",
+             "descriptor":"05010905A10185010509190129081500250175019508810285050600FF0901150026FF0075089508B102C0",
+             "featureStubs":{"reports":[{"id":"0x05","size":9,"data":"050000000000000000",
+               "patch":[{"at":1,"length":4,"encoding":"uint32-le","source":"file","key":"K"}]}]},
+             "valueSources":{"file":{"kind":"keyedHexFile","roots":[{"knownFolder":"UserProfile","path":"/dev"}],"path":"zero"}}}
+            """;
+        Is("a preset with an answer from a file", Catalog.CheckUserProfile(Preset) == null ? "it loads" : "refused", "it loads");
+        Catalog.UserProfilesProvider = () => new[] { Preset };
+        Catalog.Reload();
+        var loaded = Catalog.GetProfileById("file-answer");
+        var inner = (HIDMaestro.Internal.ControllerProfile)loaded?.GetType()
+            .GetProperty("Inner", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(loaded);
+        Is("the files its answers read", inner == null ? "no preset" : inner.FeatureStubs.Reports.Sum(r => r.Patch?.Count ?? 0).ToString(), "0");
     }
 
     /// <summary>The name a page saves a file under, as the save dialog
@@ -200,6 +251,36 @@ static class ImportCheck
         Directory.Delete(folder, recursive: true);
     }
 
+    /// <summary>The picture of a crosshair, whose path comes with a profile.
+    /// /dev/zero gives bytes without end and states no size.</summary>
+    static void Pictures()
+    {
+        string file = Path.Combine(Path.GetTempPath(), "import-check-" + Environment.ProcessId + ".png");
+        File.WriteAllBytes(file, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="));
+        string Shows(string path) => PadForge.Common.Crosshairs.CrosshairPictures.Load(path) == null ? "no picture" : "a picture";
+        Is("a crosshair's picture", Shows(file), "a picture");
+        File.Delete(file);
+        Is("a device in place of one", Shows("/dev/zero"), "no picture");
+
+        // Opening a pipe waits until somebody writes to it.
+        string pipe = file + ".pipe";
+        using (var made = System.Diagnostics.Process.Start("mkfifo", pipe)) made.WaitForExit();
+        string Soon(Func<string> ask)
+        {
+            var asked = Task.Run(ask);
+            return asked.Wait(5000) ? asked.Result : "it waits";
+        }
+        string Plays()
+        {
+            try { using var sound = BoxSound.OpenFile(pipe); }
+            catch (InvalidDataException) { return "no sound"; }
+            return "a sound";
+        }
+        Is("a pipe in place of one", Soon(() => Shows(pipe)), "no picture");
+        Is("a pipe in place of a sound", Soon(Plays), "no sound");
+        File.Delete(pipe);
+    }
+
     /// <summary>A profile that somebody sent can hold a Run Program step, and
     /// the box must not run it. .NET itself runs the same program when it is
     /// asked to, which shows that the step names one that starts.</summary>
@@ -246,10 +327,17 @@ static class ImportCheck
         Is("a key that a macro holds", Import(HotKey("up", "None", "VolumeUp")), "macro AF On, macro AF Off");
         Is("a name that is no key", Import(HotKey("up", "None", "Banana")), "");
         Console.WriteLine(report);
+        Formulas();
+        Nested();
+        Presets();
         Packages();
         Kept();
         Names();
-        if (OperatingSystem.IsLinux()) RunProgram();
+        if (OperatingSystem.IsLinux())
+        {
+            Pictures();
+            RunProgram();
+        }
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
     }

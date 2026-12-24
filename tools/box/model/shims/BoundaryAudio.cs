@@ -497,6 +497,10 @@ namespace NAudio.Wave
 
         public MediaFoundationReader(string file)
         {
+            // A profile names the path. Opening a device or a pipe, which
+            // state the size 0, can wait without end (MenuIconResolver.cs).
+            var target = File.ResolveLinkTarget(file, returnFinalTarget: true) ?? new FileInfo(file);
+            if (target is not FileInfo { Length: > 0 }) throw new InvalidDataException("The sound is empty.");
             _opened = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             try
             {

@@ -3,13 +3,18 @@
 // that wait, as PadForge's web controller does, or on none, as the box's page
 // does. Whatever a visitor does, somebody else gets an answer at once, and the
 // program lives. Linux takes every address that begins with 127 for its own, so
-// each visitor has one of those.
+// each visitor has one of those. And what PadForge's web controller keeps of a
+// program that opens pad after pad (model/WebPads.cs).
 extern alias box;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
+using BoxModel;
+using PadForge.Common.Input;
+using PadForge.Engine.Data;
+using PadForge.Services;
 using Context = box::System.Net.HttpListenerContext;
 using Listener = box::System.Net.HttpListener;
 
@@ -52,6 +57,7 @@ static class VisitCheck
         Cookies(web);
         Room(web);
         Heads(web);
+        Pads();
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -276,6 +282,62 @@ static class VisitCheck
         Is("a head that never ends is given up", clock.ElapsedMilliseconds is > 15_000 and < 25_000, clock.ElapsedMilliseconds + " ms");
     }
 
+    /// <summary>A program that opens pad after pad at PadForge's web
+    /// controller, whose main address asks for no code, each under a name that
+    /// it made up (model/WebPads.cs).</summary>
+    static void Pads()
+    {
+        SettingsManager.UserSettings = new SettingsCollection();
+        SettingsManager.UserDevices = new DeviceCollection();
+        var rows = SettingsManager.UserDevices.Items;
+        UserDevice Gone(string path)
+        {
+            var row = new UserDevice { InstanceGuid = Guid.NewGuid(), DevicePath = path };
+            rows.Add(row);
+            return row;
+        }
+        UserDevice onCard = Gone("web://xbox360:a"), inProfile = Gone("web://xbox360:b"), usb = Gone("/dev/hidraw0");
+        SettingsManager.UserSettings.Items.Add(new UserSetting { InstanceGuid = onCard.InstanceGuid });
+        SettingsManager.Profiles.Add(new ProfileData { Entries = [new ProfileEntry { InstanceGuid = inProfile.InstanceGuid }] });
+
+        var engine = new InputManager();
+        using var server = WebPads.Watch(new WebControllerServer(_ => null, null) { Addresses = () => ("127.0.0.1", null) }, work => work());
+        server.DeviceConnected += engine.RegisterExternalDevice;
+        server.DeviceDisconnected += pad => engine.UnregisterExternalDevice(pad.InstanceGuid);
+        int port = FreePort(), opened = 0, most = 0;
+        server.Start(port);
+        string name = new('x', 30_000);
+        for (int tries = 0; opened < 200 && tries < 2000; tries++)
+        {
+            // Every other name is longer than a page's.
+            using var v = new Visitor(port);
+            v.Send("GET /ws?id=1&layout=" + (opened % 2 == 0 ? "" : name) + opened + " HTTP/1.1\r\n" + Host
+                + "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n" + End);
+            // Sixteen are connected at most, and one that left counts until the
+            // server sees it.
+            if (v.Head().StartsWith("HTTP/1.1 101")) opened++;
+            else Thread.Sleep(20);
+            most = Math.Max(most, rows.Count);
+        }
+        // The last one is let in a moment before the server counts it.
+        for (int i = 0; i < 50 && (i < 3 || server.ClientCount > 0); i++) Thread.Sleep(100);
+        Is("200 pads under made-up names are let in", opened == 200, opened.ToString());
+        Is("they leave a bounded number of rows", most <= WebPads.Most + 3 + 2 * 16, most + " at most");
+        Is("and of names", WebPads.Numbers(server).Count <= WebPads.Most + 1, WebPads.Numbers(server).Count.ToString());
+        WebPads.Sweep();
+        Is("the last ones stay, but none with a name that no page gives", rows.Count == WebPads.Most + 3 && rows.All(r => r.DevicePath.Length < 100), rows.Count.ToString());
+        Is("and each one in use", rows.Contains(onCard) && rows.Contains(inProfile) && rows.Contains(usb));
+    }
+
+    static int FreePort()
+    {
+        var free = new TcpListener(IPAddress.Loopback, 0);
+        free.Start();
+        int port = ((IPEndPoint)free.LocalEndpoint).Port;
+        free.Stop();
+        return port;
+    }
+
     sealed class Server : IDisposable
     {
         readonly Listener _listener = new();
@@ -300,10 +362,7 @@ static class VisitCheck
 
         internal Server(bool atOnce)
         {
-            var free = new TcpListener(IPAddress.Loopback, 0);
-            free.Start();
-            Port = ((IPEndPoint)free.LocalEndpoint).Port;
-            free.Stop();
+            Port = FreePort();
             _listener.Prefixes.Add("http://*:" + Port + "/");
             typeof(Listener).GetField("HandsOverAtOnce", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(_listener, atOnce);
             _listener.Start();
@@ -400,12 +459,14 @@ static class VisitCheck
         readonly Socket _socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         readonly NetworkStream _stream;
 
-        internal Visitor(Server server, int room = 0, string from = null)
+        internal Visitor(Server server, int room = 0, string from = null) : this(server.Port, room, from) { }
+
+        internal Visitor(int port, int room = 0, string from = null)
         {
             if (room > 0) _socket.ReceiveBufferSize = room;
             int next = Interlocked.Increment(ref s_last);
             _socket.Bind(new IPEndPoint(IPAddress.Parse(from ?? Address(next)), 0));
-            _socket.Connect(new IPEndPoint(IPAddress.Loopback, server.Port));
+            _socket.Connect(new IPEndPoint(IPAddress.Loopback, port));
             _stream = new NetworkStream(_socket);
             Patience(10_000);
         }

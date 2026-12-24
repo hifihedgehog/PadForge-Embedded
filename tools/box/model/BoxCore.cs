@@ -398,6 +398,9 @@ namespace BoxModel
             // PadForge looks where its Screen Overlays stand when one changes.
             // The box's display comes and goes as well.
             OverlayDesktop.Changed += () => Dispatcher.BeginInvoke(Input.ScheduleScreenOverlaySync);
+            // What the web controller's pads leave behind is held to a number
+            // (WebPads.cs).
+            Input.WebServerFactory = () => WebPads.Watch(new WebControllerServer(), work => Dispatcher.BeginInvoke(work));
             _deviceWatch = DeviceWatch.Start(kind => Post(() => _services.DeviceChange(kind)), s_line);
         }
 

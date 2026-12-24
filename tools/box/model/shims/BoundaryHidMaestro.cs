@@ -81,7 +81,25 @@ namespace HIDMaestro
         public IReadOnlyList<HMProfileLoadIssue> ProfileLoadIssues =>
             _inner.ProfileLoadIssues.Where(i => !IsValueSourceRefusal(i) || _inner.GetProfile(i.ProfileId) == null).ToArray();
 
-        public int LoadProfilesFromDirectory(string profilesDir) => _inner.LoadProfilesFromDirectory(profilesDir);
+        /// <summary>HMContext.LoadProfilesFromDirectory, for the presets a
+        /// user imports. A preset can take bytes of an answer from a file of
+        /// a program on the PC (ValueSources.cs), which HIDMaestro reads
+        /// whole when the answer is asked for. The box runs none of those
+        /// programs, and a preset that somebody sent can name any file on
+        /// it, /dev/zero too, which has no end. So the captured bytes answer,
+        /// as on a PC without the program.</summary>
+        public int LoadProfilesFromDirectory(string profilesDir)
+        {
+            int added = _inner.LoadProfilesFromDirectory(profilesDir);
+            foreach (var profile in _inner.AllProfiles)
+            {
+                var preset = profile.Inner;
+                if (preset.SourceFile?.StartsWith(ProfileDatabase.CatalogLabel, StringComparison.Ordinal) == true) continue;
+                foreach (var report in preset.FeatureStubs?.Reports ?? new())
+                    report?.Patch?.RemoveAll(ValueSources.ReadsFile);
+            }
+            return added;
+        }
 
         /// <summary>HMContext.LoadDefaultProfiles (HMContext.cs 644-648),
         /// then each catalog profile HIDMaestro refuses on Linux alone, with

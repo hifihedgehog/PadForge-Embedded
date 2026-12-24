@@ -343,13 +343,23 @@ public static class Transfers
     /// elements.</summary>
     const int MaxElements = 250_000, MaxOfOneName = 20_000, MaxItems = 3000;
 
+    /// <summary>How many sound and icon packages a profile may bring. PadForge
+    /// looks for a free name for each, one name after the other
+    /// (TryLandEntry).</summary>
+    const int MaxPackages = 200;
+
     /// <summary>Whether a package holds more text than
-    /// <see cref="MaxPackedText"/>, or a profile of too many elements. PadForge
+    /// <see cref="MaxPackedText"/>, a profile of too many elements, or more
+    /// packages than <see cref="MaxPackages"/> or <see cref="MaxUpload"/>. PadForge
     /// reads a profile's text from its package with no bound
     /// (ProfileTransfer.cs, ImportFrom), and a profile of 200 KB took two and a
     /// half gigabytes, more than some boxes have. One of 31 KB took four and a
     /// half with empty elements (HasTooMany). The size a package states is not
-    /// trusted. Its sounds and pictures have bounds of their own.</summary>
+    /// trusted. PadForge also writes each package that a profile brings into
+    /// its folder, up to 512 MiB each with no bound on all of them together
+    /// (ProfileTransfer.cs, TryLandEntry), and zeros pack to a thousandth.
+    /// The sounds and pictures inside a package have bounds of their
+    /// own.</summary>
     static bool Swells(string path)
     {
         try
@@ -358,16 +368,20 @@ public static class Transfers
             // other bytes before it.
             using var zip = ZipFile.OpenRead(path);
             var piece = new byte[81920];
-            long length = 0;
+            long length = 0, landed = 0;
+            int packages = 0;
             foreach (var entry in zip.Entries)
             {
-                if (System.IO.Path.GetExtension(entry.Name).ToLowerInvariant() is not (".xml" or ".json" or ".txt")) continue;
-                // A damaged text says nothing of the ones after it.
+                bool package = entry.Name.EndsWith(PadForge.Common.SoundPackageManager.FileExtension, StringComparison.OrdinalIgnoreCase)
+                    || entry.Name.EndsWith(PadForge.Common.IconPackageManager.FileExtension, StringComparison.OrdinalIgnoreCase);
+                if (!package && System.IO.Path.GetExtension(entry.Name).ToLowerInvariant() is not (".xml" or ".json" or ".txt")) continue;
+                if (package && ++packages > MaxPackages) return true;
+                // A damaged one says nothing of the ones after it.
                 try
                 {
-                    using var text = entry.Open();
-                    for (int n; (n = text.Read(piece)) > 0;)
-                        if ((length += n) > MaxPackedText) return true;
+                    using var unpacked = entry.Open();
+                    for (int n; (n = unpacked.Read(piece)) > 0;)
+                        if (package ? (landed += n) > MaxUpload : (length += n) > MaxPackedText) return true;
                 }
                 catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException) { }
                 if (entry.FullName == "profile.xml" && HasTooMany(entry)) return true;

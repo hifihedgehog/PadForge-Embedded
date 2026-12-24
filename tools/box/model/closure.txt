@@ -426,7 +426,6 @@ PadForge.App/Common/Input/WheelCenteringWriter.cs
 PadForge.App/Common/Input/WheelRangeLimits.cs
 PadForge.App/Common/Input/WiiSpeakerService.cs
 PadForge.App/Common/Input/WinScard.cs
-PadForge.App/Common/MenuIconResolver.cs
 PadForge.App/Common/Recording/RecordingCapture.cs
 PadForge.App/Common/Recording/RecordingTaps.cs
 PadForge.App/Common/SoundPackageManager.cs
@@ -622,7 +621,6 @@ PadForge.App/Common/BatteryGlyphs.cs
 PadForge.App/Common/CommandLineSwitches.cs
 PadForge.App/Common/ConfigImport/ForeignConfigImporter.cs
 PadForge.App/Common/ControllerIcons.cs
-PadForge.App/Common/Crosshairs/CrosshairPictures.cs
 PadForge.App/Common/FormatRuns.cs
 PadForge.App/Common/Input/Peripherals/AuraSdkBackend.cs
 PadForge.App/Common/Input/Peripherals/HidLightingBackend.cs
@@ -661,7 +659,6 @@ PadForge.App/Services/RunningCopy.cs
 PadForge.App/Services/SettingsFolderRun.cs
 PadForge.App/ViewModels/ScriptLibraryRows.cs
 PadForge.App/ViewModels/WebAccessViewModel.cs
-PadForge.App/Common/ConfigImport/ForeignConfigReader.cs
 PadForge.App/Common/Input/Peripherals/LampArrayProtocol.cs
 PadForge.App/Common/Input/Peripherals/OpenRgbClient.cs
 PadForge.App/Common/Input/Peripherals/SteelSeriesDirectProtocol.cs

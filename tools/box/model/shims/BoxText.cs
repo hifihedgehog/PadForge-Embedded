@@ -364,23 +364,34 @@ namespace BoxModel
 
         static bool IsLineEnd(int c) => c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029;
 
+        /// <summary>The most characters of a paragraph and of a text that are
+        /// laid out, which is more than anybody reads on one screen. A name or a
+        /// label from somebody's profile can be as long as the file, and a
+        /// menu's labels are laid out on the thread that every page waits
+        /// for.</summary>
+        const int MostOfParagraph = 4_000, MostOfText = 100_000;
+
         /// <summary>The paragraphs of a text, split at its line ends, each
         /// as cells.</summary>
-        static List<Paragraph> Paragraphs(in Request r, List<Face> faces)
+        /// <param name="most">How many lines there is room for. The paragraphs
+        /// after them are left out.</param>
+        static List<Paragraph> Paragraphs(in Request r, List<Face> faces, double most = double.MaxValue)
         {
             var paragraphs = new List<Paragraph>();
             string text = r.Text ?? "";
+            if (text.Length > MostOfText) text = text[..MostOfText];
             int from = 0;
-            for (int i = 0; i < text.Length; i++)
+            for (int i = 0; i < text.Length && paragraphs.Count <= most; i++)
             {
                 if (!IsLineEnd(text[i])) continue;
-                paragraphs.Add(ParagraphOf(text.Substring(from, i - from), r, faces));
+                paragraphs.Add(ParagraphOf(text.Substring(from, Math.Min(i - from, MostOfParagraph)), r, faces));
                 if (text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
                 from = i + 1;
             }
             // A text that ends in a line end has no line after it: the end
             // belongs to the line before (FormattedText.cs 1009).
-            if (from < text.Length || paragraphs.Count == 0) paragraphs.Add(ParagraphOf(text.Substring(from), r, faces));
+            if (from < text.Length || paragraphs.Count == 0)
+                paragraphs.Add(ParagraphOf(text.Substring(from, Math.Min(text.Length - from, MostOfParagraph)), r, faces));
             return paragraphs;
         }
 
@@ -449,11 +460,15 @@ namespace BoxModel
             overflowed = false;
             if (max <= 0) return p.Length;
             int fit = -1;
+            // The width up to each cell as Measure gives it, in one pass.
+            double all = 0, width = 0;
             for (int i = start; i < p.Length; i++)
             {
+                all += p[i].Width;
+                if (!p[i].Space) width = all;
                 bool end = p[i].BreakAfter || i == p.Length - 1;
                 if (!end) continue;
-                if (Measure(p, start, i + 1).Width <= max) fit = i + 1;
+                if (width <= max) fit = i + 1;
                 else break;
             }
             if (fit > start) return fit;
@@ -499,12 +514,20 @@ namespace BoxModel
         static Line Collapse(Paragraph paragraph, int start, int end, in Request r, List<Face> faces, double max)
         {
             var p = paragraph.Cells;
-            int keep = end;
             Face face = end > start && !p[end - 1].Shaped ? p[end - 1].Face : faces[0];
             const int ellipsis = 0x2026;
             if (!face.Has(ellipsis)) foreach (var f in faces) if (f.Has(ellipsis)) { face = f; break; }
             double dots = face.Advance(ellipsis) * r.EmSize;
-            while (keep > start && Measure(p, start, keep).Width + dots > max) keep--;
+            // As many cells as leave room for the ellipsis. The spaces after
+            // the last word take none.
+            int keep = start;
+            double all = 0;
+            for (int i = start; i < end; i++)
+            {
+                all += p[i].Width;
+                if (!p[i].Space && all + dots > max) break;
+                keep = i + 1;
+            }
             if (r.Trimming == TextTrimming.WordEllipsis && keep < end)
             {
                 int word = keep;
@@ -541,7 +564,10 @@ namespace BoxModel
             if (faces.Count == 0 || string.IsNullOrEmpty(r.Text)) return layout;
             bool trim = r.Trimming != TextTrimming.None;
             var spans = new List<(Paragraph P, int Start, int End, bool Overflowed)>();
-            foreach (var paragraph in Paragraphs(r, faces))
+            // Every line has the first face's height. Two lines more than there
+            // is room for say that the text goes on, and the rest is not read.
+            double most = r.MaxHeight / (faces[0].LineSpacing * r.EmSize) + 2;
+            foreach (var paragraph in Paragraphs(r, faces, most))
             {
                 var p = paragraph;
                 int start = 0;
@@ -554,7 +580,8 @@ namespace BoxModel
                     p = Rest(p, start, r, faces);
                     start = 0;
                 }
-                while (start < p.Cells.Length);
+                while (start < p.Cells.Length && spans.Count <= most);
+                if (spans.Count > most) break;
             }
             var request = r;
             Line Make(int k)

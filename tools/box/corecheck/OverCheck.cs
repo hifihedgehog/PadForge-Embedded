@@ -82,6 +82,7 @@ static class OverCheck
         AClose();
         ABattery();
         AMenu();
+        ALongLabel();
         AnIcon();
         TheGlyphs();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
@@ -436,6 +437,31 @@ static class OverCheck
         using var to = File.Create(path);
         from.CopyTo(to);
         return path;
+    }
+
+    /// <summary>A label of 200,000 characters, as a profile from somebody else
+    /// can have. The menu is built on the thread that every page waits
+    /// for.</summary>
+    static void ALongLabel()
+    {
+        string Times(string text) => string.Concat(Enumerable.Repeat(text, 200_000 / text.Length));
+        foreach (var (what, label) in new[]
+        {
+            ("one word", Times("W")), ("many words", Times("word ")), ("characters that take no room", Times(((char)0x200B).ToString())),
+            ("words from right to left", Times((char)0x5D0 + " ")), ("empty lines", Times("\n")),
+        })
+        {
+            Overlays.Menu.Look(null, Now);
+            var menu = Grid();
+            menu.Items[4].Label = label;
+            var window = new MenuOverlayWindow();
+            var watch = Stopwatch.StartNew();
+            window.UpdateFromSnapshot(State(menu, 0));
+            s_model.RunPending();
+            Is($"a menu with a label of 200,000 characters is up at once, {what}", watch.ElapsedMilliseconds < 2000 && Overlays.Menu.Look(null, Now)?.Parts.Count > 0,
+                $"{watch.ElapsedMilliseconds} ms, {Overlays.Menu.Look(null, Now)?.Parts.Count ?? 0} parts");
+            window.Close();
+        }
     }
 
     /// <summary>A picture that is a file, one out of a package of icons, and one
