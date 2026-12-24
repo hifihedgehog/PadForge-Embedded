@@ -1,3 +1,4 @@
+using System;
 using PadForge.Engine;
 
 // SDL's device as the box opens it. PadForge gives a pad's row its voice
@@ -35,6 +36,16 @@ namespace PadForge.Common.Input
                 return link == 0 ? null : link == 2;
             }
         }
+
+        /// <summary>The product by which PadForge looks for the row of a
+        /// controller it has not met (FindOrCreateUserDevice). It takes the first
+        /// row of that product that is offline, with all that is assigned to it,
+        /// since nobody knows which of two equal controllers they took out of the
+        /// drawer. A controller that came by itself may be a neighbor's, so it
+        /// names no product. Its own row is found by the address of its radio,
+        /// and a new one has nothing assigned.</summary>
+        internal Guid RowProduct
+            => InputManager.CameByItself(DevicePath, VendorId, ProductId) ? Guid.Empty : ProductGuid;
 
         /// <summary>For a DualShock 4 on a hidraw node, whether it is on
         /// Bluetooth while PadForge reads that microphone at all, the record's

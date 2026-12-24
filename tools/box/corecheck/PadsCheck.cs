@@ -115,6 +115,7 @@ static class PadsCheck
         ComingAndGoing();
         TheLease();
         LeftAlone();
+        CameByThemselves();
         ThePlayersKeyboard();
         WhichAreMapped();
         TheKeyboard();
@@ -392,6 +393,74 @@ static class PadsCheck
         s_pads.LetGo();
         Pass(2);
         Unplug(wheel, browser, pointer, remote, guest);
+    }
+
+    /// <summary>The box connects to every Bluetooth controller of some kinds
+    /// that advertises near it, so anybody near can bring one. Such a controller
+    /// moves the pages once it is assigned to a virtual controller.</summary>
+    static void CameByThemselves()
+    {
+        Pad guitar = new(), pro = new(), cable = new();
+        var first = Plug(guitar);
+        first.DevicePath = "12:34:56:78:9A:BC";
+        var second = Plug(pro);
+        (second.VendorId, second.ProdId) = (0x057E, 0x2069);
+        var wired = Plug(cable);
+        (wired.VendorId, wired.ProdId, wired.DevicePath) = (0x057E, 0x2069, "/dev/hidraw3");
+
+        PadGlance Look()
+        {
+            var most = PadGlance.Nothing;
+            for (int i = 0; i < 1500; i += 50)
+            {
+                Pass(50);
+                var now = s_pads.Glance();
+                if (now > most) most = now;
+            }
+            return most;
+        }
+
+        // What is down at the first look counts for nothing.
+        Look();
+        guitar.Down(View, Menu);
+        pro.Down(View, Menu);
+        Is("two controllers that came by themselves do not call the screen", Look().ToString(), "Nothing");
+        guitar.Up(View, Menu);
+        pro.Up(View, Menu);
+        Held(5);
+        guitar.Down(A);
+        pro.Down(A);
+        Held(5);
+        Is("nor do they move a page", Heard() + " " + s_pads.Count(), "nothing 1");
+        Is("what plays with them goes on", Others(first) + " " + Others(second), "0 0");
+        cable.Down(B);
+        Held(5);
+        Is("one with a cable moves it", Heard() + " " + Others(wired), "Back rest");
+        guitar.Up(A);
+        pro.Up(A);
+        cable.Up(B);
+        var there = new[] { Assign(first), Assign(second) };
+        // The engine looks four times a second who has a slot.
+        Thread.Sleep(300);
+        Held(5);
+        guitar.Down(A);
+        pro.Down(B);
+        Held(5);
+        Is("once they are assigned they do too", string.Join(" ", Heard().Split(' ').Order()) + " " + s_pads.Count(), "Accept Back 3");
+        Is("and play nothing meanwhile", Others(first) + " " + Others(second), "rest rest");
+        guitar.Up(A);
+        pro.Up(B);
+        s_pads.LetGo();
+        Look();
+        guitar.Down(View, Menu);
+        Is("and call the screen", Look().ToString(), "Both");
+        guitar.Up(View, Menu);
+        // The screen makes its list of controllers anew once a second, and the
+        // next check counts its own.
+        Pass(1000);
+        Free(there);
+        Unplug(first, second, wired);
+        Thread.Sleep(300);
     }
 
     static UserSetting Assign(UserDevice ud)

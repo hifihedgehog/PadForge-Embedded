@@ -3968,6 +3968,13 @@
       },
       {
         "first": 14087,
+        "last": 14230
+      },
+      {
+        "text": "                            // 14231, and a controller that came by itself once it is\n                            // assigned (screen/ScreenPads.cs, IsTaken).\n                            if (!IsShareableDevice(dev) || !InputManager.IsTaken(ud)) continue;"
+      },
+      {
+        "first": 14232,
         "last": 14687
       },
       {
@@ -4021,12 +4028,13 @@
       "13839": "if (e != null && !string.Equals(e.HostName, p.Name, StringComparison.Ordinal)) { e.HostName = p.Name; trustDirty = true; }",
       "13941": "_linkDiscovery.PeersChanged -= OnLinkPeersChanged;",
       "14688": "if (handle != IntPtr.Zero && effect.SonyBody != null && effect.SonyBody.Length > 0)",
-      "14689": "SDL3.SDL.SDL_SendGamepadEffect(handle, effect.SonyBody, 0, effect.SonyBody.Length);"
+      "14689": "SDL3.SDL.SDL_SendGamepadEffect(handle, effect.SonyBody, 0, effect.SonyBody.Length);",
+      "14231": "if (!IsShareableDevice(dev)) continue;"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "28973c30930a87e8",
-    "left": "30ce8d6e655af798"
+    "sha": "c2ae960f709d79ce",
+    "left": "d43e08c678795dba"
   },
   {
     "name": "SettingsService.cs",
@@ -9793,18 +9801,27 @@
       },
       {
         "first": 414,
+        "last": 473
+      },
+      {
+        "text": "                    // 474, without the product for a controller that came by\n                    // itself, which takes no other one's row\n                    // (shims/BoxSdlDevice.cs, RowProduct).\n                    UserDevice ud = FindOrCreateUserDevice(wrapper.InstanceGuid, wrapper.RowProduct,"
+      },
+      {
+        "first": 475,
         "last": 5217
       }
     ],
     "check": {
       "13": "namespace PadForge.Common.Input",
       "413": "var wrapper = new SdlDeviceWrapper();",
-      "5217": "}"
+      "5217": "}",
+      "474": "UserDevice ud = FindOrCreateUserDevice(wrapper.InstanceGuid, wrapper.ProductGuid,",
+      "475": "currentInstanceIds, wrapper.SerialNumber, wrapper.PathInstanceGuid);"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "df53cb06470e9b4e",
-    "left": "4ba5ecfe9618f0af"
+    "sha": "bc8755881fcf6e6f",
+    "left": "0123eb0087d1c76f"
   },
   {
     "name": "InputManager.BlissBox.cs",

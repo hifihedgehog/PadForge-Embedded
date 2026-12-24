@@ -51,9 +51,38 @@ namespace PadForge.Common.Input
         /// that reads as a gamepad. A linked PC's does not, since somebody
         /// plays with it over there. Nor does a browser at the Web Controller,
         /// which any device in the network may open without a code: it could
-        /// answer the question whether to pair with a device.</summary>
-        internal static bool MovesScreen(UserDevice ud)
+        /// answer the question whether to pair with a device. A controller that
+        /// came by itself could do the same, so it moves the pages once somebody
+        /// has assigned it to a virtual controller.</summary>
+        internal static bool MovesScreen(UserDevice ud) => CanMoveScreen(ud) && IsTaken(ud);
+
+        /// <summary>The same on the input loop's thread, which has the slots at
+        /// hand.</summary>
+        internal bool MovesScreenNow(UserDevice ud)
+            => CanMoveScreen(ud) && (!CameByItself(ud.DevicePath, ud.VendorId, ud.ProdId)
+                || GetAssignedSlotsSnapshot(ud.InstanceGuid).Length > 0);
+
+        /// <summary>Whether a controller has a place here. One that came by
+        /// itself has none until somebody assigns it to a virtual controller.
+        /// Until then no linked PC gets it either. A PC that is watched gives
+        /// each controller of the watcher's a virtual controller of its own
+        /// (InputService.RemotePlay.cs, GiveWatchersControllers), so a stranger's
+        /// would play along.</summary>
+        internal static bool IsTaken(UserDevice ud)
+            => !CameByItself(ud.DevicePath, ud.VendorId, ud.ProdId) || SettingsManager.GetAssignedSlots(ud.InstanceGuid).Count > 0;
+
+        private static bool CanMoveScreen(UserDevice ud)
             => ud.IsOnline && ud.Device is not (RemotePeerDevice or WebControllerDevice) && ReadsAsGamepad(ud);
+
+        /// <summary>Whether a controller is the Bluetooth LE reader's
+        /// (tools/box/sdlble). The reader connects to every controller of a kind
+        /// it knows that advertises near the box, and asks nobody. Its
+        /// controllers have the address of their radio for a path, and a
+        /// Switch 2 controller has no path there (PadForge's DeviceTransport.cs,
+        /// IsBluetooth).</summary>
+        internal static bool CameByItself(string path, ushort vendor, ushort product)
+            => string.IsNullOrEmpty(path) ? BluetoothLinkHelper.IsSwitch2(vendor, product)
+                : path is [_, _, ':', _, _, ':', _, _, ':', _, _, ':', _, _, ':', _, _];
 
         /// <summary>Whether a keyboard works the pages of the box's screen as a
         /// controller does: one that is assigned to a virtual controller
@@ -434,7 +463,7 @@ namespace BoxModel
             {
                 var ud = devices[i];
                 if (engine.PlaysKeys(ud)) engine.HoldForScreen(ud);
-                if (!InputManager.MovesScreen(ud) || _leaveOut(ud.InstanceGuid)) continue;
+                if (!engine.MovesScreenNow(ud) || _leaveOut(ud.InstanceGuid)) continue;
                 engine.HoldForScreen(ud);
                 if (ud.ReadInputState is not { } state) continue;
                 if (keys != null)

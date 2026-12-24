@@ -5,8 +5,9 @@
 // With the library it goes through the same with PadForge itself. Its services
 // run in this program with settings of their own, and a second end of Remote
 // Link in this program is the other device. It says yes, no or nothing, and
-// either side calls the other. Without a display, SDL needs
-// SDL_VIDEO_DRIVER=dummy on the command line.
+// either side calls the other. Two controllers of one model come and go as
+// well. Without a display, SDL needs SDL_VIDEO_DRIVER=dummy on the command
+// line.
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.Diagnostics;
@@ -16,7 +17,9 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using BoxModel;
+using PadForge.Common.Input;
 using PadForge.Common.Input.OnScreenKeyboard;
+using PadForge.Engine.Data;
 using PadForge.Engine.RemoteLink;
 
 static class ScreenLinkCheck
@@ -627,7 +630,7 @@ static class ScreenLinkCheck
     delegate byte TakeEffect(IntPtr pad, IntPtr bytes, int size);
 
     /// <summary>Plugs in a virtual controller.</summary>
-    static uint Plug(ushort vendor, ushort product, TakeEffect take)
+    static uint Plug(ushort vendor, ushort product, TakeEffect take, string name = null)
     {
         var desc = new SDL3.SDL.SDL_VirtualJoystickDesc
         {
@@ -637,7 +640,7 @@ static class ScreenLinkCheck
             product_id = product,
             naxes = 6,
             nbuttons = 15,
-            name = Marshal.StringToCoTaskMemUTF8($"Pad {product:X4}"),
+            name = Marshal.StringToCoTaskMemUTF8(name ?? $"Pad {product:X4}"),
             userdata = product,
             SendEffect = Marshal.GetFunctionPointerForDelegate(take),
         };
@@ -664,6 +667,7 @@ static class ScreenLinkCheck
                 return 1;
             }
             Pairs(new ScreenPairing(() => host.Input), host, port);
+            TheNextOne();
         }
         finally
         {
@@ -844,6 +848,33 @@ static class ScreenLinkCheck
             box.Revoke(other.Fingerprint);
             Is("  revoked, it is gone", Until(() => Paired() == 0 && !Linked(other)));
         }
+        using (var other = new Other())
+        {
+            Console.WriteLine("a paired device gets the controllers of the box");
+            TakeEffect take = (_, _, _) => 1;
+            uint air = Plug(0x057E, 0x2069, take);
+            Is("  a Switch 2 controller over the air is there", Until(() => Row(air) != null, 30));
+            uint cable = Plug(0x1209, 0x0004, take);
+            var shared = new ConcurrentDictionary<ushort, RemotePeerDevice>();
+            other.End.DeviceConnected += d => shared[d.Info.ProductId] = d;
+            _ = box.Ask(other.Peer, default);
+            var q = Question(other);
+            other.Says(true);
+            _ = Ends(box.Answer(q, true, default));
+            // The list that names the second one was made with the first one there.
+            Is("  one that somebody plugged in is on the list", Until(() => shared.ContainsKey(0x0004), 30));
+            Is("  that one is not", !shared.ContainsKey(0x2069));
+            if (Row(air) is { } row) SettingsManager.AssignDeviceToSlot(row.InstanceGuid, 0);
+            Is("  it is once somebody has assigned it", Until(() => shared.ContainsKey(0x2069), 30));
+            foreach (uint id in new[] { air, cable })
+            {
+                if (Row(id) is { } gone) SettingsManager.UnassignDevice(gone.InstanceGuid);
+                SDL3.SDL.SDL_DetachVirtualJoystick(id);
+            }
+            GC.KeepAlive(take);
+            box.Revoke(other.Fingerprint);
+            Is("  revoked, it is gone", Until(() => Paired() == 0 && !Linked(other)));
+        }
         {
             Console.WriteLine("twelve strangers call at once");
             var strangers = Enumerable.Range(0, 12).Select(_ => new Other()).ToList();
@@ -874,6 +905,54 @@ static class ScreenLinkCheck
         }
         Console.WriteLine("nobody is there");
         Is("  a call to a port that nobody listens on ends", Ends(box.Ask(new(Desk, "Nobody", "127.0.0.1", 9), default)) == false);
+    }
+
+    /// <summary>PadForge's row of a controller while it is there.</summary>
+    static UserDevice Row(uint id)
+    {
+        lock (SettingsManager.UserDevices.SyncRoot)
+            return SettingsManager.UserDevices.Items.FirstOrDefault(d => d.IsOnline && d.Device?.SdlInstanceId == id);
+    }
+
+    /// <summary>A controller is off, and the next one of its model comes. One
+    /// that somebody plugs in has the first one's place, since nobody knows
+    /// which of two equal controllers they took. A Switch 2 controller over the
+    /// air comes by itself and may be anybody's, so it has nothing until
+    /// somebody assigns it.</summary>
+    static void TheNextOne()
+    {
+        TakeEffect take = (_, _, _) => 1;
+        // What is assigned to it once PadForge has it.
+        string Has(uint id)
+        {
+            UserDevice row = null;
+            if (!Until(() => (row = Row(id)) != null, 30)) return "not there";
+            var slots = SettingsManager.GetAssignedSlots(row.InstanceGuid);
+            return slots.Count == 0 ? "nothing" : "slot " + string.Join(" ", slots);
+        }
+        void Goes(uint id)
+        {
+            SDL3.SDL.SDL_DetachVirtualJoystick(id);
+            Until(() => Row(id) == null, 30);
+        }
+        // SDL's virtual controllers have no path and no serial number, and the
+        // name is part of what they are known by.
+        foreach (var (how, vendor, product, next) in new (string, ushort, ushort, string)[]
+            { ("plugged in", 0x1209, 0x0003, "slot 0"), ("a Switch 2 controller over the air", 0x057E, 0x2069, "nothing") })
+        {
+            Console.WriteLine("a controller is off, and the next one of its model comes: " + how);
+            uint first = Plug(vendor, product, take, "The first one");
+            Is("  a new one has nothing assigned", Has(first), "nothing");
+            if (Row(first) is { } row) SettingsManager.AssignDeviceToSlot(row.InstanceGuid, 0);
+            Goes(first);
+            uint second = Plug(vendor, product, take, "The next one");
+            Is("  what the next one has", Has(second), next);
+            Goes(second);
+            first = Plug(vendor, product, take, "The first one");
+            Is("  what the first one has when it comes back", Has(first), "slot 0");
+            Goes(first);
+        }
+        GC.KeepAlive(take);
     }
 
     // ----- for the drawing -------------------------------------------------
