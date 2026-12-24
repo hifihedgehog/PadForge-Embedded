@@ -235,15 +235,9 @@ namespace BoxModel
             feed + "/commits?sha=" + commit + "&per_page=" + UpdateService.HistoryDepth + "&page=" + page;
 
         /// <summary>The build a check compares a release with: its version,
-        /// the box's count and its commit, short and whole.</summary>
+        /// its number, which is the count of the commits it was built from
+        /// (payload.sh), and its commit, short and whole.</summary>
         internal sealed record Build(Version Version, int Number, string Commit, string CommitSha);
-
-        /// <summary>A build's number is this and the count of the commits it
-        /// was built from. payload.sh reads it here. The number says by itself
-        /// where a build stands in the history that the feed's releases come
-        /// from. A build with a lower number was made from another history,
-        /// before the first release, and any release is newer.</summary>
-        internal const int BuildStart = 100000;
 
         static Build ThisBuild => new(BuildIdentity.Version, BuildIdentity.BuildNumber, BuildIdentity.Commit, BuildIdentity.CommitSha);
 
@@ -306,8 +300,8 @@ namespace BoxModel
         /// release is newer than this build. It is when this build's commit is
         /// in the release's history, or when PadForge's rule for two numbers
         /// says so (IsNewerDevBuild). The release's own number is the length of
-        /// its history (BuildStart), so each page read says how high it is at
-        /// least, and a build of another history is placed too. PadForge
+        /// its history, so each page read says how high it is at least, and
+        /// a build of another history is placed too. PadForge
         /// asks for the release's tag first, since its zip names no commit.
         /// The box's payload is named by the commit it was built from, so the
         /// box asks for that commit's history alone, and the answer and the
@@ -318,7 +312,7 @@ namespace BoxModel
             Func<string, CancellationToken, Task<UpdateService.ApiAnswer>> ask, CancellationToken ct)
         {
             string whole = null;
-            int number = BuildStart;
+            int number = 0;
             for (int page = 1; page <= HistoryPages; page++)
             {
                 var answer = await ask(HistoryEndpoint(feed, commit, page), ct).ConfigureAwait(false);

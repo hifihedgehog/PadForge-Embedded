@@ -3,9 +3,9 @@
 // and what it offers, with a feed made here that answers as GitHub does.
 //
 // Of what it offers, the part of its own is a release of the version that runs
-// already: a development build of 7.0.0 has to hear of 7.0.0, whichever history
-// it was made from, and no box with 7.0.0 may hear of such a build. The rest of
-// the update, from the download to the install, needs a box.
+// already: a development build of 7.0.0 has to hear of 7.0.0, and no box with
+// 7.0.0 may hear of such a build. The rest of the update, from the download to
+// the install, needs a box.
 using System.Net;
 using System.Text.Json;
 using BoxModel;
@@ -50,7 +50,7 @@ static class UpdateCheck
     /// counted from its first.</summary>
     static string Commit(int place) => place.ToString("x7") + new string('0', 33);
 
-    static BoxUpdates.Build Dev(int place) => new(new Version(7, 0, 0, 0), BoxUpdates.BuildStart + place, Commit(place)[..7], Commit(place));
+    static BoxUpdates.Build Dev(int place) => new(new Version(7, 0, 0, 0), place, Commit(place)[..7], Commit(place));
 
     /// <summary>A release of <paramref name="version"/>, built from the commit
     /// at <paramref name="place"/>, with a payload for this machine.</summary>
@@ -137,35 +137,34 @@ static class UpdateCheck
         Is("its offer names no commit", (offer?.Commit ?? "none") + " " + offer?.SameVersionReplacement, "none False");
         release = Release("7.0.0", 1290);
         Is("with pre-releases on, the dev builds decide", Check(Dev(1285), pre: true), "UpToDate, asked 2");
-        dev = Release("7.0.0", 1295).Replace("PadForge Embedded 7.0.0", "PadForge r" + (BoxUpdates.BuildStart + 1295) + "@" + Commit(1295)[..7]);
-        Is("a newer dev build", Check(Dev(1285), pre: true), "Available r" + (BoxUpdates.BuildStart + 1295) + " (" + Commit(1295)[..7] + "), asked 2");
+        dev = Release("7.0.0", 1295).Replace("PadForge Embedded 7.0.0", "PadForge r1295@" + Commit(1295)[..7]);
+        Is("a newer dev build", Check(Dev(1285), pre: true), "Available r1295 (" + Commit(1295)[..7] + "), asked 2");
         release = JsonSerializer.Serialize(new { id = 1, tag_name = "v7.0.0", name = "PadForge 7.0.0", draft = false, html_url = "", assets = Array.Empty<object>() });
         Is("a release with no file for this machine", Check(Dev(1285)), "UpToDate, asked 1");
 
-        // A first release: its history is one commit, and no build before it
-        // is in there. Those have the numbers their own history gave them,
-        // from 1 up, or 3,001 and a few more.
+        // Builds of another history, such as someone's own copy of the source.
+        // Their commits are not in the release's, so the numbers decide, as
+        // they do between two development builds. Ten pages of the release's
+        // history say that its number is 1,000 at least.
         static BoxUpdates.Build Other(int number) => new(new Version(7, 0, 0, 0), number, "e" + number.ToString("x6"), "e" + number.ToString("x6") + new string('e', 33));
-        string Title(int number, string commit) => Release("7.0.0", 1).Replace("PadForge Embedded 7.0.0", "PadForge r" + number + "@" + commit);
-        var first = Dev(1);
-        string its = "r" + first.Number + " (" + first.Commit + ")";
-        release = Release("7.0.0", 1);
-        dev = Title(first.Number, first.Commit);
-        Is("the first release runs", Check(first) + "; " + Check(first, pre: true), "UpToDate, asked 1; UpToDate, asked 2");
-        int[] older = [.. Enumerable.Range(1, 9999), BoxUpdates.BuildStart - 1, BoxUpdates.BuildStart];
-        string offered = "Available 7.0.0 (" + first.Commit + "), asked 2";
-        Is("a build of a history before it", Check(Other(2473)), offered);
-        waits = WaitsFor(Other(2473));
-        Is("it waits for the next start, which installs it", Next(Other(2473)), "Install");
-        Is("and drops it once the release runs", Next(first), "Discard");
-        PendingUpdate WaitsFor(BoxUpdates.Build build) => offer == null ? null : BoxUpdates.PendingFor(offer, new StagedUpdate("/x/updates/file", "hash"), false, build);
-        Holds("so is every one of " + older.Length + ", releases only", older.All(n => Check(Other(n)) == offered));
-        Holds("and with pre-releases on", older.All(n => Check(Other(n), pre: true) == "Available " + its + ", asked 2"));
-        Is("the same release made again from another commit", Check(first with { Commit = "eeeeeee", CommitSha = new string('e', 40) }), offered);
-        Is("a development build made after it", Check(Dev(2)) + "; " + Check(Dev(2), pre: true), "UpToDate, asked 2; UpToDate, asked 2");
-        Holds("no build before it is offered to the release", older.All(n => { dev = Title(n, Other(n).Commit); return Check(first, pre: true) == "UpToDate, asked 2"; }));
-        dev = Title(Dev(2).Number, Dev(2).Commit);
-        Is("the next development build is, with pre-releases on", Check(first, pre: true) + "; " + Check(first), "Available r" + Dev(2).Number + " (" + Dev(2).Commit + "), asked 2; UpToDate, asked 1");
+        string Title(BoxUpdates.Build build) => Release("7.0.0", 1290).Replace("PadForge Embedded 7.0.0", "PadForge r" + build.Number + "@" + build.Commit);
+        var runs = Dev(1290);
+        release = Release("7.0.0", 1290);
+        dev = Title(runs);
+        Is("the release runs, and the dev build is the same one", Check(runs) + "; " + Check(runs, pre: true), "UpToDate, asked 1; UpToDate, asked 2");
+        Is("a lower number of another history", Check(Other(340)), "Available " + whole + ", asked 5");
+        waits = offer == null ? null : BoxUpdates.PendingFor(offer, new StagedUpdate("/x/updates/file", "hash"), false, Other(340));
+        Is("it waits for the next start, which installs it", Next(Other(340)), "Install");
+        Is("and drops it once the release runs", Next(runs), "Discard");
+        Holds("so is every number to 1,000", Enumerable.Range(1, 1000).All(n => Check(Other(n)) == "Available " + whole + ", asked " + (1 + (n + 99) / 100)));
+        Is("a higher one than the pages read say", Check(Other(1001)), "UpToDate, asked 11");
+        int[] lower = [.. Enumerable.Range(1, 1290)], higher = [.. Enumerable.Range(1291, 700)];
+        Holds("with pre-releases on, each lower number is offered the dev build",
+            lower.All(n => Check(Other(n), pre: true) == "Available r1290 (" + runs.Commit + "), asked 2"));
+        Holds("and no higher one", higher.All(n => Check(Other(n), pre: true) == "UpToDate, asked 2"));
+        Holds("no lower dev build is offered to the release", lower.Take(1289).All(n => { dev = Title(Other(n)); return Check(runs, pre: true) == "UpToDate, asked 2"; }));
+        dev = Title(Dev(1291));
+        Is("the next dev build is, with pre-releases on", Check(runs, pre: true) + "; " + Check(runs), "Available r1291 (" + Dev(1291).Commit + "), asked 2; UpToDate, asked 1");
         return failed;
     }
 }
