@@ -139,7 +139,7 @@ internal static class ScreenWords
         ["paused"] = ("End_Paused", "", TryAgain),
         ["full"] = ("End_Full", "End_Full_Line_Format", TryAgain),
         ["busy"] = ("End_Busy", "End_Busy_Line_Format", AskAgain),
-        ["stopped"] = ("End_Stopped", "", "PlayAgain"),
+        ["stopped"] = ("End_Stopped", "End_Stopped_Line_Format", "PlayAgain"),
         ["lost"] = ("End_Lost", "End_Lost_Line_Format", TryAgain),
         ["replaced"] = ("End_Replaced", "End_Replaced_Line_Format", "PlayHere"),
         ["off"] = ("End_Off", "End_Off_Line_Format", TryAgain),

@@ -501,7 +501,7 @@ internal static class PlatformWords
         ["Box_Screen_End_NoAnswer_Line_Format"] = "Nobody answered the card on {0}.",
         ["Box_Screen_End_Blocked_Line_Format"] = "{0} does not show its screen to this device. Its Remote Play page can change that.",
         ["Box_Screen_End_TooSoon"] = "Not Yet",
-        ["Box_Screen_End_TooSoon_Line_Format"] = "{0} said no a moment ago.",
+        ["Box_Screen_End_TooSoon_Line_Format"] = "{0} did not allow this device a moment ago.",
         ["Box_Screen_End_NoPicture"] = "No Picture",
         ["Box_Screen_End_Unreachable_Line_Format"] = "The picture does not get here from {0}. Its firewall may hold it back, or this device is " +
             "on another network.",
@@ -517,6 +517,7 @@ internal static class PlatformWords
         ["Box_Screen_End_Busy"] = "Other Devices Are Asking",
         ["Box_Screen_End_Busy_Line_Format"] = "Answer the cards on {0} first.",
         ["Box_Screen_End_Stopped"] = "Stopped on the PC",
+        ["Box_Screen_End_Stopped_Line_Format"] = "PadForge on {0} ended the picture here.",
         ["Box_Screen_End_Lost"] = "Connection Lost",
         ["Box_Screen_End_Lost_Line_Format"] = "{0} did not come back.",
         ["Box_Screen_End_Replaced"] = "Playing on Another Page",

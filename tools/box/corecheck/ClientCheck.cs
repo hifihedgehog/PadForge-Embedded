@@ -871,7 +871,7 @@ static partial class ClientCheck
         box.Pads.Press(PadKey.Down, PadKey.Left);
         Is("a pick", pc.Next(), """{"type":"view","view":{"quality":"fastest"}}""");
         pc.End("""{"type":"ended","why":"stopped","seconds":0}""");
-        Comes("the PC stops: its last picture stays behind the page", () => box.Shows, "Stopped on the PC (>Play Again, Back)");
+        Comes("the PC stops: its last picture stays behind the page", () => box.Shows, "Stopped on the PC / PadForge on Desk ended the picture here. (>Play Again, Back)");
         Is("over the picture", box.Client.Page.Ground == ScreenGround.Veil && box.Screen.Source != null);
         Is("with the reason in the log", box.Lines.Last(), "display: Ended, stopped");
         Comes("it is silent, and the screen has the controllers", () => box.Speaker.Plays == "nothing" && box.Pads.Held);
@@ -886,12 +886,12 @@ static partial class ClientCheck
         Stays("somebody has picked anew at the PC, and that counts", () => pc.HeardNothing);
         pc.End("""{"type":"ended","why":"tooSoon","seconds":30}""");
         Comes("too soon", () => box.Client.Page?.Id, "over tooSoon");
-        Is("with the time that is left", box.Shows, "Not Yet / Desk said no a moment ago. (>Ask Again in 0:30 waits, Back)");
+        Is("with the time that is left", box.Shows, "Not Yet / Desk did not allow this device a moment ago. (>Ask Again in 0:30 waits, Back)");
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Accept);
         Stays("which no press shortens", () => pc.HeardNothing);
         Volatile.Write(ref s_ahead, s_ahead + 30_000);
-        Comes("when it is over", () => box.Shows, "Not Yet / Desk said no a moment ago. (>Ask Again, Back)");
+        Comes("when it is over", () => box.Shows, "Not Yet / Desk did not allow this device a moment ago. (>Ask Again, Back)");
         box.Pads.Press(PadKey.Accept);
         Is("the PC is asked again", pc.Next(), Playing);
         pc.End("""{"type":"ended","why":"a new\nreason","seconds":0}""");

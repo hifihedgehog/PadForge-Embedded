@@ -191,8 +191,8 @@ static class DisplayCheck
         Is("an end after a picture", Over("lost", shown: true), "Veil: Connection Lost / Desk did not come back. (>Try Again, Back)");
         Is("one of a later PadForge", Over("moonrise"), "Full: No Picture / Desk could not make the picture. (>Try Again, Back)");
         Is("one without a word", Over(null), "Full: No Picture / Desk could not make the picture. (>Try Again, Back)");
-        Is("the PC does not want to be asked yet", Over("tooSoon", 91_000), "Full: Not Yet / Desk said no a moment ago. (>Ask Again in 1:30 off, Back)");
-        Is("and now it may be", Over("tooSoon", 900), "Full: Not Yet / Desk said no a moment ago. (>Ask Again, Back)");
+        Is("the PC does not want to be asked yet", Over("tooSoon", 91_000), "Full: Not Yet / Desk did not allow this device a moment ago. (>Ask Again in 1:30 off, Back)");
+        Is("and now it may be", Over("tooSoon", 900), "Full: Not Yet / Desk did not allow this device a moment ago. (>Ask Again, Back)");
         foreach (var (seconds, wanted) in new[] { (0, "later"), (30, "in a minute"), (60, "in a minute"), (61, "in 2 minutes"), (1500, "in 25 minutes"), (5400, "in 90 minutes"), (7000, "in 2 hours"), (86_400, "in 24 hours") })
             Is($"a pause of {seconds} s", Over("paused", seconds == 0 ? 0 : 1000 + seconds * 1000), $"Full: Remote Play Is Paused / It is back {wanted}. (>Try Again, Back)");
     }
@@ -617,7 +617,7 @@ static class DisplayCheck
         Is("Stop", orders.Heard() + (flow.Menu ? ", open" : ", closed"), "stop, closed");
         flow.Called(f);
         f = f with { Play = f.Play with { State = LinkWatchState.Ended, Why = "stopped" } };
-        Is("the end closes the menu", Shows(flow.Page(f, 9000)) + (flow.Menu ? ", open" : ", closed"), "Veil: Stopped on the PC (>Play Again, Back), closed");
+        Is("the end closes the menu", Shows(flow.Page(f, 9000)) + (flow.Menu ? ", open" : ", closed"), "Veil: Stopped on the PC / PadForge on Desk ended the picture here. (>Play Again, Back), closed");
         flow.Called(f);
         Is("and nothing opens it there", !flow.Menu && orders.Heard() == "take");
         flow.Called(f with { Play = play });
