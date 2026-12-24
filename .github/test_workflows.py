@@ -575,6 +575,22 @@ class SourcesRelease(unittest.TestCase):
             self.assertEqual(refused == "DELETE", bool(run.asked("DELETE")))
 
 
+class Tokens(unittest.TestCase):
+    """The two jobs that build run code of others: packages, their scripts and
+    the image builder."""
+
+    def test_only_the_steps_that_ask_github_have_the_token(self):
+        jobs = yaml.safe_load((HERE / "workflows/build.yml").read_text(encoding="utf-8"))["jobs"]
+        for job in "program", "image":
+            self.assertNotIn("GH_TOKEN", jobs[job].get("env", {}))
+            for step in jobs[job]["steps"]:
+                with self.subTest(job=job, step=step["name"]):
+                    asks = re.search(r"\bgh (release|api) ", step.get("run", "")) is not None
+                    self.assertEqual(asks, "GH_TOKEN" in step.get("env", {}))
+                    if step.get("uses", "").startswith("actions/checkout@"):
+                        self.assertIs(step.get("with", {}).get("persist-credentials"), False)
+
+
 class Latest(unittest.TestCase):
     """Commits a, b and c came in that order, and c is the branch's head."""
 

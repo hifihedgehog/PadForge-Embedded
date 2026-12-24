@@ -37,6 +37,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # Checkout leaves the run's token in a file for git otherwise. No
+          # step needs it there, since sources.sh fetches public projects
+          # alone, and packages of others run code here.
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -162,8 +166,9 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: write
+    # The token stands in the steps that use it, since the image builder and
+    # what it installs run code of others.
     env:
-      GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       SHA: ${{ github.sha }}
       PACKAGE: ${{ needs.program.outputs.package }}
@@ -174,6 +179,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up the image builder
         run: |
@@ -188,6 +195,8 @@ jobs:
 
       - name: Take the package from the archive
         if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh release download "$ARCHIVE_TAG" --repo "$REPO" --dir ../out --pattern "$PACKAGE"
 
       - name: Take the package from the run
@@ -216,6 +225,8 @@ jobs:
       - name: Release the source of the packages
         id: sources
         if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd ../release
@@ -259,6 +270,8 @@ jobs:
 
       - name: Put the image in the archive
         if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd ../release

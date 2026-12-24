@@ -16,6 +16,12 @@ Description=PadForge Embedded
 User=_padforge
 Group=_padforge
 SupplementaryGroups=input audio dialout video
+# Whoever takes the program over stays this user. No setuid program gives it
+# more rights, and it makes no namespaces, in which the kernel opens much to it
+# that is otherwise root's alone. The program needs neither. The lines below that
+# begin with + run without these two limits (systemd.service(5)).
+NoNewPrivileges=yes
+RestrictNamespaces=yes
 Environment=SDL_VIDEO_DRIVER=dummy
 # The rows SDL reads before it lists the controllers, a Bliss-Box port's
 # among them (gamecontrollerdb-box.txt, which install.sh puts there).

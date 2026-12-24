@@ -86,3 +86,10 @@ KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"
 # mouse it grabs while PadForge holds a mapped key back (winshim.c,
 # SetWindowsHookExW), goes to the box's group alone as well.
 KERNEL=="uinput", GROUP="_padforge", MODE="0660"
+# The node of the firmware's mailbox is root's alone, as on Raspberry Pi OS
+# since June 2026 (raspberrypi-sys-mods e015cf4). Whoever opens it can have the
+# firmware's own processor run code, which reads and writes memory past the
+# kernel, and can write the board's one-time programmable memory for good. The
+# image builder gives it to the video group (10-vc.rules in rpi-image-gen at
+# bb0ac52), which the box's user is in. The program has no use for it.
+KERNEL=="vcio", GROUP="root", MODE="0600"

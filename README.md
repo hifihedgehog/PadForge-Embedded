@@ -63,11 +63,9 @@ If you gave Imager your Wi-Fi, the Pi joins it when it starts and opens no netwo
 
 The access code keeps other people on your network out. A browser that has used it stays signed in, and Settings shows the address with its code for the next one. **New Code** beside it makes another code and signs every other browser out.
 
-A Pi that you carry to another place and switch on there looks for its known networks for two minutes, then opens its setup network again. Once it has joined a network that way, its address shows the code until a browser has opened the page. A Pi that gets its new network by cable asks for the code.
+A Pi that you carry to another place and switch on there looks for its known networks for two minutes, then opens its setup network again. It does not show the code by itself on the new network, so look it up in Settings before the move.
 
-If you lose the code, a browser that is still signed in shows it in Settings, and a display at the Pi shows it under **Show the Access Code**. Without either, turn your router off and a phone's hotspot on, then switch the Pi off and on. Join its setup network with a second device and pick the hotspot. The Pi's address on the hotspot shows the code.
-
-The two ways that go over a new network have been tested with simulated ones. No Pi has gone them with real ones yet.
+If you lose the code, a browser that is still signed in shows it in Settings, and a display at the Pi shows it under **Show the Access Code**. If you turned on SSH in Imager, `sudo cat /var/lib/padforge-embedded/box.json` on the Pi has it after `"Code"`. Without any of these, write the card again. That makes a new code and erases everything you set up.
 
 ## What the computer sees
 
