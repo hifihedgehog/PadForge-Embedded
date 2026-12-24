@@ -1,5 +1,5 @@
 // Clicks the Devices page's Manage Voice Macros (pages/devices.js, the
-// Settings card's device tools, DevicesPage.xaml 2778-2780) and its dialog
+// Settings card's device tools, DevicesPage.xaml 2778-2780 at b09a9a31c) and its dialog
 // (pages/devices-record.js) on a box with a microphone that hears one phrase
 // it knows and one sentence it does not, again and again. A stand-in for one
 // is Linux's loopback sound card, whose one end is a microphone that hears

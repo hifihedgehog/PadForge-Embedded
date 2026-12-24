@@ -235,7 +235,7 @@ namespace BoxModel
             // makes it (Program.cs 53), so it is Application.Current
             // (Application.cs 101-117). After the culture is taken it wires the
             // crash net, as OnStartup does before it makes MainWindow
-            // (App.xaml.cs 522-528 and 572-580).
+            // (App.xaml.cs 522-528 and 572-586).
             var app = System.Windows.Application.Current == null ? new PadForge.App() : null;
             // App.xaml.cs 278-284, where Windows' display language is read
             // through its row of the language table. A saved pick replaces it
@@ -361,12 +361,12 @@ namespace BoxModel
             KeyboardLayouts.Load();
             _services.Create();
             // PadForge finds out whether MIDI can be picked from Windows' MIDI
-            // services (MainWindow.xaml.cs 9506-9544). Here the port carries
+            // services (MainWindow.xaml.cs 9545-9583). Here the port carries
             // MIDI, so it can be picked wherever there is a port. The view
             // model is made in the line above.
             if (BoxPorts.Gadget != null)
                 ViewModel.Settings.ActiveMidiApi = PadForge.Common.Input.MidiApiKind.InBox;
-            // MainWindow.xaml.cs 1002, the Devices page's Bliss-Box actions,
+            // MainWindow.xaml.cs 1007, the Devices page's Bliss-Box actions,
             // which the lines.json MainWindow.Services.cs entry leaves out of
             // the constructor lines above (BlissBox.cs, WireBlissBox).
             _services.WireBlissBox();
@@ -402,15 +402,15 @@ namespace BoxModel
         }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
-        /// (MainWindow.xaml.cs 6287-6304).</summary>
+        /// (MainWindow.xaml.cs 6302-6319).</summary>
         public void CreateController(VirtualControllerType type, Guid device) => _services.CreateController(type, device);
 
         /// <summary>MainWindow's navigation to a page by its tag, its service
-        /// lines (MainWindow.xaml.cs 6964-7018).</summary>
+        /// lines (MainWindow.xaml.cs 6979-7033).</summary>
         public void NavigateToTag(string tag) => _services.NavigateToTag(tag);
 
         /// <summary>The message line's decay, which MainWindow's 5 s status
-        /// lane runs (MainWindow.xaml.cs 3392-3397 and 3458-3475).</summary>
+        /// lane runs (MainWindow.xaml.cs 3397-3402 and 3463-3480).</summary>
         public void SweepStatusMessage() => _services.SweepStatusMessage();
 
         /// <summary>The engine stopped (InputService.Stop), as the core check
@@ -419,7 +419,7 @@ namespace BoxModel
         public void Stop() => _services._inputService.Stop();
 
         /// <summary>MainWindow's close, its service lines (the slice's
-        /// CloseAsync, MainWindow.xaml.cs 3736-3783): the settings saved if
+        /// CloseAsync, MainWindow.xaml.cs 3743-3798): the settings saved if
         /// they changed, the SDL pump stopped, the device service unwired,
         /// and the engine disposed off this thread. The dispatcher runs while
         /// the disposal does, as WPF's runs while OnClosing awaits it. Returns
@@ -432,7 +432,7 @@ namespace BoxModel
             System.Threading.Tasks.Task close;
             try
             {
-                // MainWindow.xaml.cs 3684-3687.
+                // MainWindow.xaml.cs 3703-3706.
                 _services.StopPluginsHost();
                 close = _services.CloseAsync();
             }

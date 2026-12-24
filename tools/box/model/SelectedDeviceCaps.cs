@@ -153,7 +153,7 @@ namespace PadForge.ViewModels
         /// when they differ. The facts are display state, not a setting, so
         /// the change is raised inside the scope that keeps such writes from
         /// marking the settings dirty (PadViewModel.cs 70-75, 81) and from
-        /// asking for a pass (InputService.cs 3420-3423), as the list's own
+        /// asking for a pass (InputService.cs 3421-3424), as the list's own
         /// display writes are (PadViewModel.List.cs 260-263).</summary>
         internal void TakeSelectedDeviceCaps(SelectedDeviceCaps caps)
         {
@@ -249,13 +249,13 @@ namespace PadForge.Views
                 SyncTabVisibility();
         }
 
-        /// <summary>The LED Strips card (PadPage.xaml 12329), collapsed
+        /// <summary>The LED Strips card (PadPage.xaml 12329 at b09a9a31c), collapsed
         /// as the markup starts it. The page draws the card, and
         /// SyncLedStripsCard shows or hides this one, as it does PadForge's
         /// (5476-5483). The facts carry its visibility.</summary>
         internal System.Windows.Controls.Border LedStripsCard = new() { Visibility = System.Windows.Visibility.Collapsed };
 
-        /// <summary>The Key Colors card (PadPage.xaml 12379), collapsed as
+        /// <summary>The Key Colors card (PadPage.xaml 12379 at b09a9a31c), collapsed as
         /// the markup starts it. The page draws the card, and
         /// SyncKeyColorsCard shows or hides this one, as it does PadForge's
         /// (5454-5461). The facts carry its visibility.</summary>

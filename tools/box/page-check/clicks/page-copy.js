@@ -5,7 +5,7 @@
 // copyByCommand). The scripts of each Copy put a stand-in in
 // execCommand's place. This one lets the browser answer.
 //
-// - Copy in a controller's More (PadPage.xaml.cs 2226-2233), pressed with
+// - Copy in a controller's More (PadPage.xaml.cs 2231-2238), pressed with
 //   the real mouse: the browser runs the command, raises its own copy event
 //   with the box's text selected, and says it copied.
 // - The same text sent 1, 3 and 4.5 seconds after a press on nothing is

@@ -1,4 +1,4 @@
-// The Devices page's Details card (DevicesPage.xaml 2859-3035): the calls
+// The Devices page's Details card (DevicesPage.xaml 2862-3038): the calls
 // behind Force Raw Joystick Mode's switch, Copy Details and Submit Device
 // Mapping. Force Raw's reset is the Devices view model's own command
 // (DevicesViewModel.SettingResets.cs 10-33), and Remove Device is the
@@ -14,8 +14,8 @@ namespace BoxModel
         partial void ConfigureDevicesDetails(GraphWriter gw)
         {
             _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
-            // Force Raw Joystick Mode's Click (DevicesPage.xaml 3011),
-            // HidingToggle_Click (DevicesPage.xaml.cs 684-721, lines.json
+            // Force Raw Joystick Mode's Click (DevicesPage.xaml 3014),
+            // HidingToggle_Click (DevicesPage.xaml.cs 685-722, lines.json
             // DevicesPage.DetailsCard.cs). The switch toggles and then raises
             // Click (wpf ToggleButton.cs 245-249, ButtonBase.cs 57-63), and
             // its TwoWay binding writes the row's ForceRawJoystickMode as

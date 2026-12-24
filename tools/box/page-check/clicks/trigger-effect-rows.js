@@ -3,7 +3,7 @@
 // no page-check units. It makes a macro with the model's own calls, sets
 // its step to Adaptive Trigger Effect, and sets the step's
 // TriggerEffectKind to catalog entries as the effect picker will
-// (PadPage.xaml 15492-15493). For each it reads the rows on the page, on a
+// (PadPage.xaml 15496-15497). For each it reads the rows on the page, on a
 // fresh connection, and counts the rows' change messages on the page's own
 // connection (tap) and on a second connection (listen), in the change and
 // over about 1.5 s idle after it. The macro is removed at the end, whatever

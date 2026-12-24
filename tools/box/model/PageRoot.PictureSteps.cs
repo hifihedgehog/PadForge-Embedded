@@ -19,7 +19,7 @@ public sealed partial class PageRoot
     {
         // Add Picture... (14905-14907 and 15040-15042): AddDreamcastFrame_Click
         // and AddKeyboardScreenFrame_Click (PadPage.xaml.cs 2861-2885 and
-        // 2901-2926) on the step. arg: the step, as {"$ref": id}, and
+        // 2901-2926 at b09a9a31c) on the step. arg: the step, as {"$ref": id}, and
         // { "tokens" }, the files the page posted.
         Add(gw, typeof(PadViewModel), "AddDreamcastFrame_Click", (o, a, ids) =>
         {

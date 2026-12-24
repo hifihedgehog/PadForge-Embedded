@@ -8,7 +8,7 @@
 // hears of it (366-413), and each endpoint notice, with what it did to the two
 // lists PadForge keeps by them: the endpoints' names (117-205) and the
 // microphone rows (InputManager.Step1.UpdateDevices.cs 2965-3008). With an
-// ENDPOINT a slot's Bass Shakers play on it (RumbleAudioService.cs 200-500),
+// ENDPOINT a slot's Bass Shakers play on it (RumbleAudioService.cs 200-500 at b09a9a31c),
 // and each change of the status its page shows is printed, which PadForge reads
 // again every 5 s: what a stream does when its card goes and comes back.
 using System.Diagnostics;

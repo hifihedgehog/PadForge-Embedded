@@ -1,7 +1,7 @@
 // The first line of a recording's system part on the box. PadForge's names
 // the Windows build, its version name and edition, read from the registry,
 // and the processor count (WindowsLine, ProblemRecorderHost.Facts.cs
-// 173-185, which FactLines writes first, 242). On the box the registry is
+// 173-185 at b09a9a31c, which FactLines writes first, 242). On the box the registry is
 // empty (shims/BoundaryRegistry.cs) and the build is the kernel's, so that
 // line would call the box's system Windows. The box's line names the system
 // it runs on in the same order: the kernel's release, the system's own name

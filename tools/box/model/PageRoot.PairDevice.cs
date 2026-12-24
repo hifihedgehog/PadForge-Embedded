@@ -67,7 +67,7 @@ public sealed partial class PageRoot
 
     /// <summary>Follows the box's Pair dialog from the constructor: as it
     /// opens, PadForge's dialog is made as MainWindow makes it
-    /// (MainWindow.xaml.cs 1008), and as it closes by another way, such
+    /// (MainWindow.xaml.cs 1013), and as it closes by another way, such
     /// as the box's Cancel, PadForge's closes too.</summary>
     void StartPairDevice()
     {
@@ -85,7 +85,7 @@ public sealed partial class PageRoot
     {
         if (_pairDevice != null) return;
         var d = new PairDeviceDialog(_main.Settings);
-        // The lines after ShowDialog (MainWindow.xaml.cs 1010-1021): a Wii
+        // The lines after ShowDialog (MainWindow.xaml.cs 1015-1026): a Wii
         // pairing that landed has SDL open the remote again, then the box's
         // Pair dialog closes, which reads the device list again
         // (ClosePair).

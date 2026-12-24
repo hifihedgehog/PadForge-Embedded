@@ -18,7 +18,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Pick a Sound window the pad's page has open, which
         /// the page shows, or null while none is open. PadForge's pad page
-        /// shows it with ShowDialog (PadPage.xaml.cs 2970 and 3031).</summary>
+        /// shows it with ShowDialog (PadPage.xaml.cs 2990 and 3051).</summary>
         public Views.PickSoundDialog PickSoundDialog
         {
             get => _pickSoundDialog;
@@ -55,7 +55,7 @@ namespace PadForge.Views
             pad.PickSoundDialog = dlg;
         }
 
-        /// <summary>The step's Browse... (PadPage.xaml 15576-15577), whose
+        /// <summary>The step's Browse... (PadPage.xaml 15580-15581), whose
         /// DataContext is the step, as the step's card is its
         /// DataTemplate's.</summary>
         internal void BrowseSoundFile(MacroAction step)

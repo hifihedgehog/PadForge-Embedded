@@ -1,5 +1,5 @@
 // Opens the left trigger's mode list in the Adaptive Triggers group
-// (pages/pad-rumble.js, PadPage.xaml 7741-7855) on a box with the test
+// (pages/pad-rumble.js, PadPage.xaml 7741-7855 at b09a9a31c) on a box with the test
 // DualSense (tools/linux-probe/uhid-persona.c), and changes
 // the slot's type while it is open, which draws the Rumble section again
 // whole (pad-rumble.js mount) and takes the list's box off the page. The

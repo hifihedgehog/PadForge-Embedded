@@ -186,7 +186,7 @@ namespace Microsoft.Win32
 
         /// <summary>A key here carries no Windows access control. The DS3
         /// driver installer's caller catches the refusal
-        /// (Ds3DriverInstaller.cs 2244-2262).</summary>
+        /// (Ds3DriverInstaller.cs 2322-2340).</summary>
         public System.Security.AccessControl.RegistrySecurity GetAccessControl() =>
             throw new NotSupportedException("The box's registry keys carry no Windows access control.");
 

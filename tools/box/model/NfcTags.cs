@@ -9,7 +9,7 @@
 // smart card service (winshim.c, SCardEstablishContext), and from a Switch
 // controller through NfcTagRegistry. Each tag the dialog registers or removes
 // goes through NfcTagRegistry, whose RegistryChanged runs InputService's
-// handler (InputService.cs 1042), which rebuilds the readers' objects and the
+// handler (InputService.cs 1043), which rebuilds the readers' objects and the
 // pickers and saves the settings.
 using System.Collections;
 using System.ComponentModel;
@@ -27,7 +27,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The NFC Tags dialog the Devices page has open, which the
         /// page shows, or null while none is open. PadForge's Devices page
-        /// shows it with ShowDialog (DevicesPage.xaml.cs 997).</summary>
+        /// shows it with ShowDialog (DevicesPage.xaml.cs 998).</summary>
         public Views.RegisterNfcTagDialog RegisterNfcTagDialog
         {
             get => _registerNfcTagDialog;
@@ -61,7 +61,7 @@ namespace PadForge.Views
             vm.RegisterNfcTagDialog = dialog;
         }
 
-        /// <summary>Register / Manage NFC Tags (DevicesPage.xaml 2775-2777), a
+        /// <summary>Register / Manage NFC Tags (DevicesPage.xaml 2778-2780), a
         /// page call. WPF's ShowDialog turns off the program's other windows,
         /// so a second dialog cannot open while one is up, and here the call
         /// makes none: a dialog listens for tags from its constructor

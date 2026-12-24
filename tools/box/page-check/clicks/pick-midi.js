@@ -1,7 +1,7 @@
 // Picks MIDI as a person does: its tile in Add a Controller
 // (Views/AddControllerView.xaml 23-90), then a slot's type bar
-// (MainWindow.xaml.cs 5741-5813) to Xbox and back to MIDI. PadForge offers
-// MIDI while its settings name a MIDI API (SettingsViewModel.cs 794), which
+// (MainWindow.xaml.cs 5756-5828) to Xbox and back to MIDI. PadForge offers
+// MIDI while its settings name a MIDI API (SettingsViewModel.cs 798), which
 // the box sets where it has a port (model/BoxCore.cs). The controller the run
 // makes is left in place, so run it on a private copy or on a board held for
 // it. The notes hold PadForge's words, counts and true or false.

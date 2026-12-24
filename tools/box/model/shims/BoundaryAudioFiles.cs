@@ -1,5 +1,5 @@
 // AAC, M4A and WMA sounds, at the box's edge. Media Foundation decodes them
-// for PadForge on Windows (SoundMacroService.cs 503-506), and libsndfile,
+// for PadForge on Windows (SoundMacroService.cs 525-528), and libsndfile,
 // which reads the box's other sounds (BoundaryAudio.cs), knows none of the
 // three. The box's own libboxsound.so decodes them: FFmpeg's readers and
 // decoders for these kinds behind three calls (tools/libboxsound). payload.sh

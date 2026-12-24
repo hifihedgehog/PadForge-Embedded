@@ -1,7 +1,7 @@
-// The Play Sound step's calls (PadPage.xaml 15569-15596) and the Pick a
+// The Play Sound step's calls (PadPage.xaml 15573-15600) and the Pick a
 // Sound window's (PickSound.cs). Browse... runs PadForge's handler, which
 // opens the window when the added packages hold sounds and the file dialog
-// when they hold none (PadPage.xaml.cs 2947-2982). On the box the file
+// when they hold none (PadPage.xaml.cs 2967-3002). On the box the file
 // dialog answers with a file the page posted first (Transfers.cs,
 // ArmOpen). The box keeps a sound in its "kept" folder, and a package
 // beside the program, as it keeps one the Sound Packages card adds
@@ -22,7 +22,7 @@ namespace BoxModel;
 public sealed partial class PageRoot
 {
     /// <summary>Whether Browse... opens the Pick a Sound window: an added
-    /// package lists a sound (PadPage.xaml.cs 2952-2964). It is raised on
+    /// package lists a sound (PadPage.xaml.cs 2972-2984). It is raised on
     /// each change of the registry, with SoundPackages.</summary>
     public bool PackageSoundsOffered
         => SoundPackageManager.Packages.Any(p => SoundPackageManager.ListSounds(p.Name).Count > 0);
@@ -41,7 +41,7 @@ public sealed partial class PageRoot
         gw.Only[typeof(PickSoundDialog)] = new[] { "SoundListItems", "SoundListSelectedIndex", "BrowseButtonVisible" };
         gw.Only[typeof(PickSoundDialog.Item)] = new[] { "Name", "Package", "PlayName" };
         // Browse... (15576-15577): BrowseSoundFile_Click (PadPage.xaml.cs
-        // 2947-2982) on the step. With a token, the file the page posted
+        // 2947-2982 at b09a9a31c) on the step. With a token, the file the page posted
         // answers the file dialog the handler reaches (WithSoundFile). arg:
         // the step, as {"$ref": id}, and { "token" } when the page sent a
         // file.
@@ -72,7 +72,7 @@ public sealed partial class PageRoot
         });
         // Browse Files (PickSoundDialog.xaml 32-34), with the file the page
         // posted, which answers the file dialog the window's close leads to
-        // (PadPage.xaml.cs 2971-2981). A press whose file the page's
+        // (PadPage.xaml.cs 2991-3001). A press whose file the page's
         // computer did not give closes the window all the same, and the file
         // dialog answers as canceled. arg: { "token" } when the page sent a
         // file.
@@ -109,7 +109,7 @@ public sealed partial class PageRoot
     }
 
     /// <summary>Runs a press that may reach the step's file dialog
-    /// (BrowseSoundFileFromDisk, PadPage.xaml.cs 2988-3021). The file the
+    /// (BrowseSoundFileFromDisk, PadPage.xaml.cs 2988-3021 at b09a9a31c). The file the
     /// page posted, when it is of a kind the box keeps (SoundFileKinds), is
     /// kept under its own name (Keep), a sound in <see cref="KeptFolder"/>
     /// and a package beside the program, and answers the dialog. Without it

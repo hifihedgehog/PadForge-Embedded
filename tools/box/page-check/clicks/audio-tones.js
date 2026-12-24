@@ -1,6 +1,6 @@
 // Clicks the Sound Output card's rows for a pad that plays haptic tones
 // (pages/pad-audio.js, engageRows, toneFilterRows and personaRows,
-// PadPage.xaml 12768-12968) on a box. PadForge shows them by the picked
+// PadPage.xaml 12768-12968 at b09a9a31c) on a box. PadForge shows them by the picked
 // device's IDs (HapticToneService.FamilyOf, SelectedDeviceIsTritonPcm), so
 // the run takes a test joystick that carries a Steam Controller 2026's
 // IDs, 28de:1302, which tools/linux-probe/uinput-joystick.c

@@ -1,5 +1,5 @@
 // Clicks the Lighting card's Lighting Control line (pages/pad-lights.js,
-// PadPage.xaml 12192-12260) and the Lighting group's route line
+// PadPage.xaml 12192-12260 at b09a9a31c) and the Lighting group's route line
 // (10701-10704) for a lit mouse that is not plugged in, on a controller a
 // second device keeps. A slot whose devices are all away has no
 // controller (InputManager.Step5.VirtualDevices.cs 2908-2931), and the
@@ -63,7 +63,7 @@
             + "stops dimming its lights by itself." // 2030
     };
     // PeripheralClaimLevel's names and their words, in the list's order
-    // (PadPage.xaml 12253-12255, Strings.resx 2082-2084).
+    // (PadPage.xaml 12257-12259, Strings.resx 2082-2084).
     var HOLDS = [["Colors", "Colors Only"], ["Power", "Colors and Lighting Power"],
         ["HostMode", "Colors, Lighting Power, and On-Board Memory Mode Off"]];
     var writes = [];

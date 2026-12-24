@@ -4,7 +4,7 @@
 // is online (InputManager.cs 2378-2468, BeginIdlePoll), so the run makes an
 // Xbox controller holding the Series pad that
 // tools/linux-probe/uinput-series.c makes, as Add a Controller's tiles make one
-// (MainWindow.xaml.cs 6287-6304), makes a
+// (MainWindow.xaml.cs 6302-6319), makes a
 // sound macro with New Sound Macro's command (PadViewModel.cs 7377-7392),
 // gives its Play Sound step a file through Browse... (a quarter second of
 // a 440 Hz tone at half scale), adds a Delay step of a second with Add

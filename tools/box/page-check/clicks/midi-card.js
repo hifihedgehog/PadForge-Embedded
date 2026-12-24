@@ -1,4 +1,4 @@
-// Drives a MIDI slot's card (PadPage.xaml 4538-4628) through its own
+// Drives a MIDI slot's card (PadPage.xaml 4538-4628 at b09a9a31c) through its own
 // controls on a box: the Channel box and the five boxes under More, their
 // resets and Reset All, which the box runs as PadForge's handlers
 // (model/MidiCard.cs on the core branch). With no controller listed, the

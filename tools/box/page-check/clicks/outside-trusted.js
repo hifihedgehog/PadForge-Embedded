@@ -11,7 +11,7 @@
 // there, runs it, and what comes after that release reaches nothing. The
 // press after each reaches the page whole. The run makes slot 1 as Add a
 // Controller's Xbox tile does when the box lists no slot (MainWindow.xaml.cs
-// 6287-6304), and deletes it at the end, whatever happened before. It
+// 6302-6319), and deletes it at the end, whatever happened before. It
 // writes nothing else to the box. The notes give event kinds, counts and
 // class names only.
 //

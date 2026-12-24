@@ -1,6 +1,6 @@
 // Drives PadForge's MIDI picture (midi-preview.js) in its two places on a
 // box: a MIDI device's readout under Test Inputs on the Devices page
-// (Views/DevicesPage.xaml 1946-1971), and a MIDI slot's picture on its
+// (Views/DevicesPage.xaml 1946-1971 at b09a9a31c), and a MIDI slot's picture on its
 // controller page (Views/PadPage.xaml 3603).
 //
 // The test setup has no MIDI keyboard, so the run follows a stand-in played on

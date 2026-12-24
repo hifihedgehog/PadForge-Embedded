@@ -1,5 +1,5 @@
 // Clicks the Devices page's Bliss-Box tools (pages/devices.js, the Settings
-// card's device tools, DevicesPage.xaml 2790-2809) and their two dialogs
+// card's device tools, DevicesPage.xaml 2793-2812) and their two dialogs
 // (pages/devices-bliss.js) on a box that reads a Bliss-Box GPA 4.86 test
 // port on uhid, player 1, 16D0:0D04, which answers the API's feature
 // reports as BlissBoxSession.cs asks them
@@ -560,8 +560,8 @@
         // and then, on the service's next pass, copy the adapter's own
         // picture into the settings and save them at once
         // (DreamcastScreenService.cs 213 and 316-324), which writes the
-        // save's words over the status (SettingsService.cs 5151-5156 and
-        // 5284-5285). Both can land within one of the kit's polls, so the
+        // save's words over the status (SettingsService.cs 5154-5159 and
+        // 5287-5288). Both can land within one of the kit's polls, so the
         // status is watched from the press, and the save's words stand for
         // the mode's here. The dialog opened again shows that the Save's
         // lines ran.
@@ -608,7 +608,7 @@
             + "while the port runs no job, and opens the Dreamcast Screen dialog" });
     }
 
-    // -- Read Arrows One by One (DevicesPage.xaml 2700-2712) --
+    // -- Read Arrows One by One (DevicesPage.xaml 2703-2715) --
 
     function arrowsSwitch() {
         return qa("#page-devices .dv-settings .dv-settings-switch").filter(function (s) {
@@ -645,7 +645,7 @@
     }
     // The switch pressed: PadForge's CheckBox sets the row's value through
     // its TwoWay binding before its Click runs NativeArrows_Click
-    // (DevicesPage.xaml 2706-2710), whose action stores the row's value for
+    // (DevicesPage.xaml 2709-2713), whose action stores the row's value for
     // the port (MainWindow.BlissBox.cs 159-165).
     async function flip(row, want, what) {
         var o = order(row);

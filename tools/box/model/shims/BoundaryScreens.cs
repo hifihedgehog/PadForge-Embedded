@@ -117,7 +117,7 @@ namespace PadForge
         /// <summary>MainWindow.xaml.cs 57: the app's SettingsService, which
         /// pages and dialogs reach through Application.Current.MainWindow,
         /// the Extended card's Clone Device 1:1 among them (PadPage.xaml.cs
-        /// 6215-6218). It reads the services' own field, as PadForge's reads
+        /// 6235-6238). It reads the services' own field, as PadForge's reads
         /// the window's.</summary>
         public global::PadForge.Services.SettingsService SettingsService => Services?._settingsService;
     }

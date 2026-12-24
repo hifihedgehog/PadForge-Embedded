@@ -82,7 +82,7 @@ namespace PadForge
 
         /// <summary>The first line of CheckOptedInDrivers, which MainWindow
         /// runs at its start once the engine has been started or left off
-        /// (MainWindow.xaml.cs 2729 and 3295): an Apex 4 that a cut-off send
+        /// (MainWindow.xaml.cs 2734 and 3300): an Apex 4 that a cut-off send
         /// left without a driver gets it back. The method's other lines look
         /// after WinUSB opt-ins, which the box has none of.</summary>
         internal void GiveBackApex4() => GiveBackFlydigiScreenBindings();
@@ -93,8 +93,8 @@ namespace PadForge.Views
 {
     public partial class DevicesPage
     {
-        /// <summary>Controller Screen's Click (DevicesPage.xaml 2813-2816),
-        /// which runs FlydigiScreen_Click (DevicesPage.xaml.cs 1055-1056,
+        /// <summary>Controller Screen's Click (DevicesPage.xaml 2816-2819),
+        /// which runs FlydigiScreen_Click (DevicesPage.xaml.cs 1056-1057,
         /// lines.json DevicesPage.FlydigiScreen.cs).</summary>
         internal void FlydigiScreen() => FlydigiScreen_Click(this, new RoutedEventArgs());
     }

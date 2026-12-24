@@ -49,7 +49,7 @@ public sealed partial class PageRoot
             string id = a.TryGetProperty("Id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
             ((PadForge.Views.Controls.ThemeGallery)o).Pick(stock, id);
         });
-        // A theme file's tile's Remove (ThemeGallery.xaml 98-102), which
+        // A theme file's tile's Remove (ThemeGallery.xaml 102-106), which
         // takes the file off the list and leaves it beside the program
         // (ThemeGallery.RemoveTile). arg: { "Id": text }, the tile's own.
         Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "RemoveTile_Click", (o, a, _) =>
@@ -73,7 +73,7 @@ public sealed partial class PageRoot
             };
             if (key != System.Windows.Input.Key.None) ((PadForge.Views.Controls.ThemeGallery)o).TileKey(stock, StringOf(a, "Id"), key);
         });
-        // A theme file's tile's Edit (ThemeGallery.xaml 93-97), which opens
+        // A theme file's tile's Edit (ThemeGallery.xaml 97-101), which opens
         // the builder on the file (ThemeGallery.EditTile). arg: { "Id": text },
         // the tile's own.
         Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "EditTile_Click", (o, a, _) =>
@@ -177,7 +177,7 @@ public sealed partial class PageRoot
         });
         // Battery Alerts' Test Notification (SettingsPage.xaml 1050-1063):
         // TestBatteryNotify_Click (SettingsPage.xaml.cs 274-275) runs
-        // InputService.TestBatteryNotification (InputService.cs 6256-6287),
+        // InputService.TestBatteryNotification (InputService.cs 6257-6288),
         // which puts the low-battery notice for the first online device, at
         // the threshold, on the status line and buzzes that device while Also
         // Vibrate the Controller is on. Its tray balloon shows nothing on the
@@ -297,7 +297,7 @@ public sealed partial class PageRoot
         Add(gw, typeof(RecordingReviewModel), "Delete_Click", (o, _, _) => ((RecordingReviewModel)o).Delete());
         // The X (71), and Escape. No arg.
         Add(gw, typeof(RecordingReviewModel), "Close_Click", (_, _, _) => _core.CloseRecordingReview());
-        // The part shown, line by line (RecordingReviewView.xaml 132-164).
+        // The part shown, line by line (RecordingReviewView.xaml 132-168).
         // PadForge's ListBox virtualizes, and asks the review's line list
         // only for the lines it shows, by index (RecordingReview.cs 304-335).
         // A part can run to millions of lines (MostLines, RecordingReview.cs

@@ -162,7 +162,7 @@ namespace PadForge.Views.Controls
             Changed();
         }
 
-        /// <summary>A theme file's tile's Remove (ThemeGallery.xaml 98-102):
+        /// <summary>A theme file's tile's Remove (ThemeGallery.xaml 98-102 at b09a9a31c):
         /// RemoveTile_Click (309-313) with the tile's Id as its Tag. The XAML
         /// shows the button on a theme file's tile alone (136-149), and
         /// Remove takes the pick off before it looks for the file (319-320),

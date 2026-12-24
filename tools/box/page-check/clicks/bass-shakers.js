@@ -1,14 +1,14 @@
 // Clicks the Bass Shakers group (pages/pad-rumble.js, bassGroup, PadPage.xaml
-// 8530-8710) on a box and reads each write back on a fresh connection. Run
+// 8534-8714) on a box and reads each write back on a fresh connection. Run
 // it with the box's settings copied first and put back after, where the
 // box lists no controller: the run makes an Xbox controller with no device,
 // whose virtual controller takes game feedback (RumbleAudioTabVisible), and
 // deletes it at the end, whatever happened before. What it checks:
 // - The head's words, the whole controller's chip and Reset All, and the
 //   status line the box's meter timer writes once the section is on the
-//   page (PadPage.xaml.cs 2787-2859): Audio output is not running. With the
+//   page (PadPage.xaml.cs 2807-2879): Audio output is not running. With the
 //   switch on, the box's reconcile opens its renderer on the default device
-//   (RumbleAudioService.cs 334-380 and 515-545), and the line reads Playing
+//   (RumbleAudioService.cs 334-380 and 509-539), and the line reads Playing
 //   to and that device's name.
 // - The switch writes RumbleAudioEnabled, the card's controls rest while it
 //   is off, and its reset turns it off.

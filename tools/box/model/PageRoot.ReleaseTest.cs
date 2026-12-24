@@ -12,8 +12,8 @@ public sealed partial class PageRoot
 {
     partial void ConfigureReleaseTest(GraphWriter gw)
     {
-        // The Centering card's foot, Release Test (PadPage.xaml 8491-8523):
-        // CenteringReleaseTest_Click (PadPage.xaml.cs 2772-2781) on the
+        // The Centering card's foot, Release Test (PadPage.xaml 8495-8527):
+        // CenteringReleaseTest_Click (PadPage.xaml.cs 2792-2801) on the
         // pad's page opens the window on the selected wheel. No arg.
         Add(gw, typeof(PadViewModel), "CenteringReleaseTest_Click", (o, _, _) =>
             ((PadViewModel)o).ReleaseTestPage?.CenteringReleaseTest_Click());

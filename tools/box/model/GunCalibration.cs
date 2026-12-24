@@ -34,7 +34,7 @@ namespace PadForge.Views
 {
     public partial class DevicesPage
     {
-        /// <summary>Calibrate (DevicesPage.xaml 2724-2728), a page call.
+        /// <summary>Calibrate (DevicesPage.xaml 2727-2731), a page call.
         /// <paramref name="page"/> is the name the page gave itself. The
         /// screen carries it back, so of the pages that are open only the one
         /// that asked draws it. The handler opens the screen before its first

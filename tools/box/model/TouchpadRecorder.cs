@@ -45,7 +45,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Record a Gesture dialog the pad's page has open,
         /// which the page shows, or null while none is open. PadForge's pad
-        /// page shows it with ShowDialog (PadPage.xaml.cs 5005).</summary>
+        /// page shows it with ShowDialog (PadPage.xaml.cs 5025).</summary>
         public Views.TouchpadGestureRecorderDialog TouchpadRecorder
         {
             get => _touchpadRecorder;

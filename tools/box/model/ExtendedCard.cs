@@ -1,4 +1,4 @@
-// The Extended card under the picture's card (PadPage.xaml 4423-4521) on the
+// The Extended card under the picture's card (PadPage.xaml 4423-4521 at b09a9a31c) on the
 // box. A lines.json slice, PadPage.ExtendedCard.cs, copies the card's named
 // controls, the page's hold of the slot's config (102 and 737-747), the
 // card's lines of OnPadVmPropertyChanged (4523 and 4555-4566), its sync and

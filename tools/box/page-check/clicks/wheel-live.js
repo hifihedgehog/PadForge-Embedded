@@ -1,5 +1,5 @@
 // Reads the Centering card's live torque (pages/pad-rumble.js, PadPage.xaml
-// 8309-8354) as Vehicle mode comes on, for the box's centering runtime:
+// 8313-8358) as Vehicle mode comes on, for the box's centering runtime:
 // PadForge's force comes in once the wheel has stayed within 5 degrees of
 // one place for 300 ms, and then over a second (WheelCentering.cs, Start,
 // CalmMs and SoftStartMs). Run it on the board with the test wheel running

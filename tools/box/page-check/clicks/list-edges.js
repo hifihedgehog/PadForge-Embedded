@@ -628,7 +628,7 @@
         // A redraw while the list is open, with the section unscrolled, so
         // the redraw moves no scroll and no scroll closes the list
         // (controls.js, kinds.ComboBox scrolled). The picker is the left
-        // stick's Sensitivity (PadPage.xaml 5126-5135), which shows there.
+        // stick's Sensitivity (PadPage.xaml 5130-5139), which shows there.
         B.step("a redraw while the list is open");
         var host = scrollBox(sel.boxCombo.box);
         host.scrollTop = 0;

@@ -1,4 +1,4 @@
-// Drives the Devices page's Settings card (DevicesPage.xaml 2508-2828)
+// Drives the Devices page's Settings card (DevicesPage.xaml 2508-2828 at b09a9a31c)
 // for a mouse, through the parts of the card the page draws: its title,
 // Reset All (2515) and the Mouse DPI row (2635), with the row's box and
 // reset. Run it on a board with tools/linux-probe/uinput-mouse.c's mouse

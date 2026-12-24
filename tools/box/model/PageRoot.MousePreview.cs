@@ -1,5 +1,5 @@
 // The Source picker's Preview of a mouse family (PadPage.xaml 761-809,
-// PadPage.xaml.cs 5873-5893). The page draws the picker's entries and
+// PadPage.xaml.cs 5893-5913). The page draws the picker's entries and
 // PadForge's MouseFamilyPreview runs on the box, where it reads the box's
 // own mouse (MouseFamilyPreview.cs, RawInputListener on the box's Raw Input
 // reader). The page reads the preview's pinned entry, value and words.
@@ -26,7 +26,7 @@ public sealed partial class PageRoot
         // (87-94).
         gw.Only[typeof(MouseFamilyPreview)] = new[] { "Pinned", "Value", "Caption" };
         // A Preview in the Source picker's open list: MousePreview_Click
-        // (PadPage.xaml.cs 5873-5889) pins the entry's family with the line
+        // (PadPage.xaml.cs 5893-5909) pins the entry's family with the line
         // the picker belongs to, the picker's DataContext, and the page's
         // slot. arg: the entry as {"$ref": id} and its line as
         // { "line": {"$ref": id} }, a row of the pad's or one of a row's

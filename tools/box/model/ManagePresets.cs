@@ -1,5 +1,5 @@
 // Controller Presets on the box: the dialog the Extended card's Controller
-// Presets... opens (PadPage.xaml 4438-4441), which runs by its own lines
+// Presets... opens (PadPage.xaml 4442-4445), which runs by its own lines
 // (lines.json ManageProfilesDialog.Values.cs) from the card's handler
 // (lines.json PadPage.ExtendedImport.cs). The page shows the dialog. This
 // file holds the dialog the card has open, on Settings as MainWindow's
@@ -25,7 +25,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Controller Presets dialog the Extended card has open,
         /// which the page shows, or null while none is open. The card shows
-        /// it with ShowDialog (PadPage.xaml.cs 6020).</summary>
+        /// it with ShowDialog (PadPage.xaml.cs 6040).</summary>
         public Views.ManageProfilesDialog ManageProfilesDialog
         {
             get => _manageProfilesDialog;

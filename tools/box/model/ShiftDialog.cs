@@ -21,7 +21,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Shift Layer window the pad's page has open, which the
         /// page shows, or null while none is open. PadForge's pad page shows
-        /// it with ShowDialog (PadPage.xaml.cs 3271, 3430 and 3475).</summary>
+        /// it with ShowDialog (PadPage.xaml.cs 3291, 3450 and 3495).</summary>
         public Views.ShiftActivatorDialog ShiftDialog
         {
             get => _shiftDialog;
@@ -36,7 +36,7 @@ namespace PadForge.Views
     {
         /// <summary>ShowDialog for the Shift Layer window (3271, 3412 and
         /// 3457). The window loads as ShowDialog shows it, so its Loaded lines
-        /// run (ShiftActivatorDialog.xaml.cs 163, 386 and 440-444), and then
+        /// run (ShiftActivatorDialog.xaml.cs 163, 386 and 440-444 at b09a9a31c), and then
         /// the page shows it. When the window closes with DialogResult true,
         /// ShowDialog returns true and the handler's lines after it run
         /// (saved). Any other close returns at ShowDialog, and none of them

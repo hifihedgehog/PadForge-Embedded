@@ -1,8 +1,8 @@
 // PadForge's icon picker on the box (#471): the one picker for a menu cell's
 // icon and a shift layer's icon. PadForge opens it in a popup under the
 // button that asks for it (IconPickerHost.Open, IconPicker.xaml.cs 275-315),
-// from a cell's Choose Icon (PadPage.xaml.cs 3205-3216) and from the Shift
-// Layer window's icon button (ShiftActivatorDialog.xaml.cs 1102-1111), and
+// from a cell's Choose Icon (PadPage.xaml.cs 3225-3236) and from the Shift
+// Layer window's icon button (ShiftActivatorDialog.xaml.cs 1103-1112), and
 // the picker runs by its own lines (lines.json IconPicker.Values.cs). The
 // page shows the picker its pad holds while the popup is open. This file
 // holds that picker, what its controls hold as the page reads them, the
@@ -46,7 +46,7 @@ namespace PadForge.Views
 {
     public partial class PadPage
     {
-        /// <summary>A cell's Choose Icon (PadPage.xaml 16979), whose button
+        /// <summary>A cell's Choose Icon (PadPage.xaml 16983), whose button
         /// has the cell as its DataContext and anchors the picker.</summary>
         internal void MenuCellChooseIcon(MenuCellItem cell) =>
             MenuCellChooseIcon_Click(new Wpf.Ui.Controls.Button { DataContext = cell }, new RoutedEventArgs());

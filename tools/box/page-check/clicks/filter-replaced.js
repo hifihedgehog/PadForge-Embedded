@@ -4,16 +4,16 @@
 //
 // PadForge clears and builds PickerDeviceFilterEntries on each refresh of a
 // slot's inputs (RebuildPickerDeviceFilterEntries, PadViewModel.cs
-// 1779-1798, from InputService.cs 9331-9333), and in PadForge the click and
+// 1779-1798, from InputService.cs 9332-9334), and in PadForge the click and
 // the list share the UI thread, so a click reaches the entry that is live
 // (IsShown and OnPickerEntryToggled, 1836-1840 and 1820-1826). The page's
 // write goes to the entry it holds. The run changes the slot's type, which
-// builds the entries anew (OnMappingsRebuilt, InputService.cs 11332-11348),
+// builds the entries anew (OnMappingsRebuilt, InputService.cs 11355-11369),
 // keeps back what the box sends from there on, clicks, then lets it through
 // in its order, as a slower connection would. The same goes for an input
 // picked from a source's list, which that refresh builds anew too
-// (PopulateAvailableInputs, 9056-9330). There the slot's own copy, pasted
-// back, builds the lists anew and keeps the rows (ShowRows, 9504-9512).
+// (PopulateAvailableInputs, 9075-9349). There the slot's own copy, pasted
+// back, builds the lists anew and keeps the rows (ShowRows, 9527-9533).
 // The checks, each on a fresh connection and in the popup:
 // - A click with the mouse unticks the box, and the box's new entry reads
 //   not shown.

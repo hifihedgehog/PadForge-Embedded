@@ -1,4 +1,4 @@
-// The Centering card's chart (PadPage.xaml 8348-8354) is PadForge's
+// The Centering card's chart (PadPage.xaml 8348-8354 at b09a9a31c) is PadForge's
 // SteeringTorqueChart (Controls/SteeringCharts.cs 121-325), drawn from the
 // pad's CenteringPreview. It reads each curve with SteeringCurve.Torque,
 // which looks the torque up in a table the curve keeps private

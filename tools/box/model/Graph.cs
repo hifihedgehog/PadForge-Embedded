@@ -181,8 +181,8 @@ public static class Members
 
     /// <summary>The pictures the page shows, by class and member: a tile of
     /// the icon picker (IconPicker.xaml 160-161), a menu cell's icon
-    /// (PadPage.xaml 16959-16963), the selected device's 2D art
-    /// (DevicesPage.xaml 971), a profile's controller's (ProfilesPage.xaml
+    /// (PadPage.xaml 16963-16967), the selected device's 2D art
+    /// (DevicesPage.xaml 974), a profile's controller's (ProfilesPage.xaml
     /// 95), a Touch Controller's pad in its list and each control of a pad in
     /// Arrange. Each goes out as the picture's address, or null while it has none
     /// (PagePictures.cs).</summary>

@@ -1,4 +1,4 @@
-// Reads the Devices page's Test Inputs card (DevicesPage.xaml 1281-2357)
+// Reads the Devices page's Test Inputs card (DevicesPage.xaml 1281-2357 at b09a9a31c)
 // against the box's own values, with the first connected device that is
 // not hidden picked. Picking writes no setting, so it runs on any box.
 // It checks these.

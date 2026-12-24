@@ -1,4 +1,4 @@
-// Drives the Devices page's Details card (DevicesPage.xaml 2863-3034) on
+// Drives the Devices page's Details card (DevicesPage.xaml 2863-3034 at b09a9a31c) on
 // a board, with tools/linux-probe's three test devices plugged in:
 // uinput-mouse.c's PadForge Test Mouse, uinput-series.c's Xbox Series X
 // Controller and uinput-joystick.c's PadForge Test Joystick. The settings

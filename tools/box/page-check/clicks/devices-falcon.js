@@ -1,8 +1,8 @@
 // Drives a Novint Falcon on a box: Settings' Drive Novint Falcon with its
 // two buttons (Views/SettingsPage.xaml 1270-1306, pages/settings.js), the
 // Falcon's row on the Devices page with its line, its handle, its axes and
-// its buttons, and Calibrate Reach (Views/DevicesPage.xaml 1092-1093,
-// 1458-1470 and 2817-2825, pages/devices.js).
+// its buttons, and Calibrate Reach (Views/DevicesPage.xaml 1095-1096,
+// 1461-1473 and 2820-2828, pages/devices.js).
 //
 // The test setup has no Falcon and no copy of Force Dimension's library, so the
 // run brings a stand-in for both: tools/linux-probe/dhd-standin.c, a library

@@ -1,5 +1,5 @@
-// The Sound Packages and Icon Packages cards (PadPage.xaml 13401-13438 and
-// 17379-17433): the registries they list, with Add, Create and Remove. On
+// The Sound Packages and Icon Packages cards (PadPage.xaml 13405-13442 and
+// 17383-17437): the registries they list, with Add, Create and Remove. On
 // Windows a package is a file the user keeps where they choose, and the
 // registry names its path (SoundPackageManager.cs 9-27). On the box the
 // user's file comes from the page, so the box keeps it beside the program,
@@ -29,14 +29,14 @@ public sealed partial class PageRoot
 {
     /// <summary>The packages each card lists, as RefreshSoundPackages and
     /// RefreshIconPackages hand them to the cards' lists (PadPage.xaml.cs
-    /// 3088-3093 and 3151-3156).</summary>
+    /// 3108-3113 and 3171-3176).</summary>
     public IReadOnlyList<SoundPackageManager.PackageRef> SoundPackages => SoundPackageManager.Packages;
     public IReadOnlyList<IconPackageManager.PackageRef> IconPackages => IconPackageManager.Packages;
 
     partial void WirePackages()
     {
         // The page's lists follow each registry, as PadPage's do
-        // (PadPage.xaml.cs 556-561, 3082-3093 and 3145-3156).
+        // (PadPage.xaml.cs 556-561, 3102-3113 and 3165-3176).
         SoundPackageManager.RegistryChanged += (_, _) => Raise(nameof(SoundPackages));
         IconPackageManager.RegistryChanged += (_, _) => Raise(nameof(IconPackages));
     }

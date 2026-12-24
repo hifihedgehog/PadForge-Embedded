@@ -455,7 +455,7 @@ namespace HIDMaestro
         /// <summary>HMContext.Dispose (HMContext.cs 1393-1426): the live
         /// controllers go, then their ports. PadForge disposes its context
         /// only once the creates running in it have ended
-        /// (InputManager.Step5.VirtualDevices.cs 4371-4378), so no create is
+        /// (InputManager.Step5.VirtualDevices.cs 4376-4383), so no create is
         /// in flight here.</summary>
         public void Dispose()
         {

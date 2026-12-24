@@ -443,7 +443,7 @@ namespace PadForge.Views.Controls
             vm.ThemeBuilderDialog = dialog;
         }
 
-        /// <summary>A theme file's tile's Edit (ThemeGallery.xaml 93-97):
+        /// <summary>A theme file's tile's Edit (ThemeGallery.xaml 93-97 at b09a9a31c):
         /// EditTile_Click (303-307) with the tile's Id as its Tag, which
         /// opens the builder on the file (Edit, 324-329). The XAML shows the
         /// button on a theme file's tile alone (136-149), so a call that names

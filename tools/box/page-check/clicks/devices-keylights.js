@@ -1,5 +1,5 @@
 // Clicks the Devices page's Map Key Lights (pages/devices.js, the Settings
-// card's device tools, DevicesPage.xaml 2787-2789) and its dialog
+// card's device tools, DevicesPage.xaml 2787-2789 at b09a9a31c) and its dialog
 // (pages/devices-keylights.js) on a box that reads a lit stand-in whose
 // light map has a light for each key: a Ducky One 2 RGB stand-in,
 // 04D9:0348, served on dummy_udc.0, as for clicks/key-colors.js. PadForge's

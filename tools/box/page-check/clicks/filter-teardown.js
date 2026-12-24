@@ -1,13 +1,13 @@
 // Opens the device filter on the Mappings card (pages/pad-mappings.js,
-// PadPage.xaml 3147-3171) on a box with the test DualSense
+// PadPage.xaml 3151-3175) on a box with the test DualSense
 // (tools/linux-probe/uhid-persona.c), and takes the popup's
 // ground away while it is open, four ways: the card's view goes to Picture,
 // which hides the List view's tools (IsButtonsListView, PadPage.xaml
-// 3124-3125), the slot's type changes (ChangeSlotType, MainWindow.xaml.cs
-// 4909), the window loses the focus, and the controller's page gives way to
+// 3128-3129), the slot's type changes (ChangeSlotType, MainWindow.xaml.cs
+// 4924), the window loses the focus, and the controller's page gives way to
 // Home, which takes the section off the page, as WPF closes a Popup that is
 // unloaded (CloseOnUnloaded, Popup.cs 360-369 and 420-423). While it is
-// open the popup holds the mouse (StaysOpen False, PadPage.xaml 3155,
+// open the popup holds the mouse (StaysOpen False, PadPage.xaml 3159,
 // pad-kit.js holdMouse), so a hold left behind would swallow every later
 // press. After each the run presses a control outside the popup with the
 // real mouse and checks that the press lands. Save the focus, none of the

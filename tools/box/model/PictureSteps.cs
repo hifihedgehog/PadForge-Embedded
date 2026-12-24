@@ -1,5 +1,5 @@
 // The macro editor's Show Dreamcast Screen and Show Keyboard Screen steps
-// (PadPage.xaml 14901-14940 and 15036-15076). Add Picture... runs PadForge's
+// (PadPage.xaml 14901-14940 and 15036-15076 at b09a9a31c). Add Picture... runs PadForge's
 // handlers (lines.json PadPage.PictureSteps.cs), whose file dialog answers
 // with the files the page posted (Transfers.cs, ArmOpen). A picture's button
 // removes it: PadForge's handler finds the picture's index in its list

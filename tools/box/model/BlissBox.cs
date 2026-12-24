@@ -1,6 +1,6 @@
 // A Bliss-Box port's tools on the Devices page (#469): Player Number,
 // Dreamcast Screen, Back Up Controller Pak and Restore Controller Pak
-// (DevicesPage.xaml 2790-2809), which run through MainWindow's Bliss-Box
+// (DevicesPage.xaml 2790-2809 at b09a9a31c), which run through MainWindow's Bliss-Box
 // lines (lines.json MainWindow.BlissBox.cs), and the two dialogs the first
 // two open, which run by their own lines (lines.json
 // BlissBoxPlayerDialog.Values.cs, DreamcastScreenDialog.Values.cs and
@@ -86,10 +86,10 @@ namespace PadForge.Views
 {
     public partial class DevicesPage
     {
-        /// <summary>The four tools' Clicks (DevicesPage.xaml 2790-2809),
+        /// <summary>The four tools' Clicks (DevicesPage.xaml 2793-2812),
         /// which run BlissBoxPlayer_Click, DreamcastScreen_Click,
         /// PakBackup_Click and PakRestore_Click (DevicesPage.xaml.cs
-        /// 1035-1045, lines.json DevicesPage.BlissBox.cs).</summary>
+        /// 1036-1046, lines.json DevicesPage.BlissBox.cs).</summary>
         internal void PressBlissBoxPlayer() => BlissBoxPlayer_Click(this, new RoutedEventArgs());
         internal void PressDreamcastScreen() => DreamcastScreen_Click(this, new RoutedEventArgs());
         internal void PressPakBackup() => PakBackup_Click(this, new RoutedEventArgs());

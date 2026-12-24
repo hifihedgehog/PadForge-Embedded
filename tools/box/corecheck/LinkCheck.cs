@@ -355,7 +355,7 @@ static class LinkCheck
             "Low Energy pad Blocked on, pad A Disconnect, pad B Disconnect, pad on the second adapter Disconnect");
 
         // The hold on the Low Energy pad ends when PadForge stops, on the
-        // thread that stops the engine (InputService.cs 2659), as here.
+        // thread that stops the engine (InputService.cs 2660), as here.
         BluetoothLinkHelper.ReEnablePendingDevNodes();
         Case("PadForge stops inside the 30 s", "Low Energy pad Blocked off", 1);
 

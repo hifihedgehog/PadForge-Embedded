@@ -4,7 +4,7 @@ extern alias padforge;
 // Controller Presets reads them (model/shims/BoundaryHidExtract.cs), in a
 // process readied as the box readies its own (BoxCore.Prepare). It lists them,
 // makes a preset of each as the dialog's Import does
-// (ManageProfilesDialog.xaml.cs 350-351) and stores none. For each it prints
+// (ManageProfilesDialog.xaml.cs 358-359) and stores none. For each it prints
 // the ids, the usage, the names, the bus, and whether the preset's ids are the
 // kernel's own, whether its descriptor is the kernel's own byte for byte, what
 // HIDMaestro says of it and which picker offers it. A preset HIDMaestro

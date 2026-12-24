@@ -245,7 +245,7 @@ public sealed class PageServer
             if (req.HasEntityBody) res.KeepAlive = false;
             // No page of another origin may show this one in a frame.
             // PadForge's web controller refuses every frame
-            // (WebControllerServer.cs 1031). This page may open a second view
+            // (WebControllerServer.cs 1032). This page may open a second view
             // of itself in one.
             res.Headers["X-Frame-Options"] = "SAMEORIGIN";
             // The setup view's routes answer without the access code, and only
@@ -467,7 +467,7 @@ public sealed class PageServer
 
     /// <summary>The header that marks a posted file as one for an open
     /// dialog of PadForge's that offers All Files, such as Controller
-    /// Presets' Import from File (ManageProfilesDialog.xaml.cs 190-196,
+    /// Presets' Import from File (ManageProfilesDialog.xaml.cs 198-204,
     /// Strings.resx FileDialog_AllFilesFilter), so the box takes a file of
     /// any name, which the call then names by its token
     /// (PageRoot.ExtendedCard.cs). Add Theme sends it too, since a theme
@@ -906,7 +906,7 @@ public sealed class PageServer
 
     /// <summary>A refusal: one line of the box's words, which PadForge gives
     /// a refused visitor of its plain address in English alone (RefusePlain,
-    /// WebControllerServer.cs 1152-1185). The ending .local reads left to
+    /// WebControllerServer.cs 1153-1186). The ending .local reads left to
     /// right with its dot in front in every language. With
     /// <paramref name="address"/> a visitor who has the code but opened the
     /// bare address can type it: a plain form sends it there as the full
@@ -1385,7 +1385,7 @@ public sealed class PageServer
             using var message = new MemoryStream();
             // A message over the cap stops being copied, is dropped whole at
             // its last frame, and the loop reads on, as PadForge's controller
-            // socket does (WebControllerServer.cs 1826-1855).
+            // socket does (WebControllerServer.cs 1827-1856).
             bool overflowed = false;
             long length = 0;
             try
@@ -1456,7 +1456,7 @@ public sealed class PageServer
         {
             // Disposal does not cancel, and CutStalled waits on this token
             // (as PadForge's deadline task does, WebControllerServer.cs
-            // 1904-1906). Canceled after the close, not before it, as
+            // 1905-1907). Canceled after the close, not before it, as
             // PadForge's picture page socket does (WebControllerServer.cs
             // 2246-2256), whose receive task also reads on that token.
             done.Cancel();
@@ -1469,7 +1469,7 @@ public sealed class PageServer
     /// until TCP gives up, and on a page that is still there but frozen,
     /// TCP never does. The token is canceled, which ends both loops, and the
     /// socket is aborted, as PadForge drops a socket it refuses
-    /// (WebControllerServer.cs 1714 and 1722).</summary>
+    /// (WebControllerServer.cs 1715 and 1723).</summary>
     async Task CutStalled(WebSocket ws, Outbox outbox, CancellationTokenSource done)
     {
         try
