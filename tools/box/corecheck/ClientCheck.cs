@@ -503,7 +503,7 @@ static partial class ClientCheck
 
     const string Playing = "{\"name\":\"BOX\",\"viewer\":\"display\",\"controllers\":true,\"view\":{\"quality\":\"balanced\",\"sound\":true,\"display\":\"\",\"pointer\":1},\"type\":\"ask\",\"stream\":{\"slot\":N,\"width\":1920,\"height\":1080,\"rate\":60}}";
     const string Leaves = "{\"type\":\"leave\"}";
-    const string FirstPage = "PadForge / Play a paired PC on this display. (>Desk Connected)";
+    const string FirstPage = "PadForge / Play a paired PC\u2019s games on this display. (>Desk Connected)";
     const string Hold = "Hold both for a second to use the controllers here";
 
     static void TheFile()
@@ -617,10 +617,10 @@ static partial class ClientCheck
         Comes("an engine that is stopped", () => box.Shows, "PadForge / The engine is stopped, so no controller works. Open PadForge in a browser and start it there.");
         box.Engine = true;
         box.Own = end;
-        Comes("Remote Link is turned on", () => box.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can then be played here.");
+        Comes("Remote Link is turned on", () => box.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Then you can play its games here.");
 
         box.Pcs = [("FF", "Attic")];
-        Comes("a paired PC that is off", () => box.Shows, "PadForge / Play a paired PC on this display. (>Attic Offline)");
+        Comes("a paired PC that is off", () => box.Shows, "PadForge / Play a paired PC\u2019s games on this display. (>Attic Offline)");
         Is("can have no controllers, so the screen keeps them", box.Pads.Held);
         box.Pcs = [(s_pcId.ToLowerInvariant(), "Desk")];
         Comes("one that is there", () => box.Shows, FirstPage);
@@ -638,7 +638,7 @@ static partial class ClientCheck
         Comes("and once more", () => box.Pads.Held);
 
         box.More.Stands = true;
-        Comes("another page has a row below the PC", () => box.Shows, "PadForge / Play a paired PC on this display. (>Desk Connected, A Shelf)");
+        Comes("another page has a row below the PC", () => box.Shows, "PadForge / Play a paired PC\u2019s games on this display. (>Desk Connected, A Shelf)");
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Down, PadKey.Accept);
         Comes("which opens it", () => box.Shows, "A Shelf");
@@ -651,7 +651,7 @@ static partial class ClientCheck
         box.Mark.Set(false);
         Comes("and goes, and the page is as it was", () => box.Screen.Has(box.Client.Page));
         box.Pads.Press(PadKey.Back);
-        Comes("Back leads to the first page", () => box.Shows, "PadForge / Play a paired PC on this display. (Desk Connected, >A Shelf)");
+        Comes("Back leads to the first page", () => box.Shows, "PadForge / Play a paired PC\u2019s games on this display. (Desk Connected, >A Shelf)");
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Accept);
         box.More.Keys = new ScreenKeys("", false, 9, () => { });
@@ -700,7 +700,7 @@ static partial class ClientCheck
         Comes("another one that is off", () => box.Shows, "Connecting (>Cancel)");
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Back);
-        Comes("the PC that was asked last is the one to pick", () => box.Shows, "PadForge / Play a paired PC on this display. (>Attic Offline, Desk Connected)");
+        Comes("the PC that was asked last is the one to pick", () => box.Shows, "PadForge / Play a paired PC\u2019s games on this display. (>Attic Offline, Desk Connected)");
         box.Pcs = [box.Pcs[1]];
         Comes("while there is such a PC", () => box.Shows, FirstPage);
     }

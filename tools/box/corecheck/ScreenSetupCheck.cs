@@ -190,7 +190,7 @@ static class ScreenSetupCheck
     static void TheMenu()
     {
         using var room = new Room();
-        Is("the first page leads there", room.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can then be played here. (>Settings)");
+        Is("the first page leads there", room.Shows, "PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Then you can play its games here. (>Settings)");
         room.Press(PadKey.Accept);
         Is("the page", room.Shows, s_atEdges);
         room.Press(PadKey.Back);

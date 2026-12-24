@@ -483,7 +483,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (key != null && _play != null)
         {
             string more = key is "Note_Stopped_Format" or "Note_Keys_Format" ? ForMenu() : "";
-            _note.Say(ScreenWords.Own(key, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"), ScreenWords.Of("Extras_RemotePlay_Control")) + more, now);
+            _note.Say(ScreenWords.OfPc(key, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"), ScreenWords.Of("Extras_RemotePlay_Control")) + more, now);
         }
     }
 

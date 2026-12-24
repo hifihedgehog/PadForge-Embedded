@@ -178,7 +178,7 @@ static class ScreenLinkCheck
         internal void Gone() => _flow.Gone();
     }
 
-    const string First = "PadForge / No paired PCs. Pair one here, or in a browser under Extras. Its screen can then be played here. (>Pair Another Device)";
+    const string First = "PadForge / No paired PCs. Pair one here, or in a browser under Extras. Then you can play its games here. (>Pair Another Device)";
     const string HowTo = "Turn Remote Link on in PadForge on the other device. It shows here, and you compare a short code on both screens.";
     const string TheList1 = "Pair Another Device / " + HowTo + " (>Desk = 10.42.0.7)";
     const string Ways = "Check that PadForge runs there with Remote Link on, and that its firewall lets PadForge through. Or press Pair there.";
@@ -203,7 +203,7 @@ static class ScreenLinkCheck
         Is("the first page says that it is off", room.Shows, "PadForge / Remote Link is off, so no PC can be reached. Turn it on here, or in a browser under Extras. (>Pair Another Device)");
         room.Press(PadKey.Accept);
         Is("so does the page behind it", room.Shows,
-            "Remote Link Is Off / Turn it on to pair with a PC on this network. Its screen can then be played here, and the controllers here play on it. (>Turn On, Back)");
+            "Remote Link Is Off / Turn it on to pair with a PC on this network. Then you can play its games here with the controllers connected here. (>Turn On, Back)");
         room.Press(PadKey.Accept);
         Is("a press turns it on", room.Link.Heard, "on");
         room.Link.Facts = room.Link.Facts with { On = true, Says = "Port 27500 is in use." };
@@ -282,7 +282,7 @@ static class ScreenLinkCheck
         room.Press(PadKey.Left, PadKey.Down, PadKey.Right);
         Is("the other one, with Left and Right", room.Shows + " " + room.Link.Heard, Asked("Allow Remote Assignment Changes", changes: "on") + " limit 1, limit 1, limit 1");
         room.Press(PadKey.Up, PadKey.Up, PadKey.Up, PadKey.Accept);
-        const string Waits = "Waiting for Desk / Press Pair there too if it shows the same code. [123 456] (>Cancel)";
+        const string Waits = "Waiting for Desk / Press Pair there too, but only if it shows the same code. [123 456] (>Cancel)";
         Is("Pair waits for the other side, with the code", room.Shows + " " + room.Link.Heard, Waits + " yes to 1");
         room.Link.Shut();
         room.Now += 30_000;
@@ -451,12 +451,12 @@ static class ScreenLinkCheck
     {
         var room = new Room();
         room.Facts = room.Facts with { Pcs = [new(Desk, "Desk", true, true), new(Attic, "Attic", false, false)] };
-        Is("the first page has the paired ones", room.Shows, "PadForge / Play a paired PC on this display. (>Desk = Connected, Attic = Offline, Pair Another Device)");
+        Is("the first page has the paired ones", room.Shows, "PadForge / Play a paired PC\u2019s games on this display. (>Desk = Connected, Attic = Offline, Pair Another Device)");
         room.Press(PadKey.Down, PadKey.Down, PadKey.Accept, PadKey.Accept);
         const string Paired = "Paired Devices / Devices you have paired with for Remote Link. Revoke one to stop it connecting. It would have to pair again.";
         Is("their page", room.Shows, Paired + " (>Desk = Connected, Attic = Offline)");
         room.Press(PadKey.Down, PadKey.Accept);
-        const string Question = "Revoke Attic? / It can no longer connect, and its screen cannot be played here. To use it again, both devices compare a code once more. (>Cancel, Revoke)";
+        const string Question = "Revoke Attic? / It can no longer connect, and its games cannot be played here. To use it again, both devices compare a code once more. (>Cancel, Revoke)";
         Is("a press asks first", room.Shows, Question);
         room.Press(PadKey.Accept);
         Is("Cancel stands first", room.Shows + " " + room.Link.Heard, Paired + " (Desk = Connected, >Attic = Offline) nothing");

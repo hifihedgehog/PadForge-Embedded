@@ -122,8 +122,14 @@ internal static class ScreenWords
 
     /// <summary>The box's own words about a PC. A sentence that begins with its
     /// name begins with a capital letter.</summary>
-    internal static string OfPc(string key, string pc)
-        => Own(key, pc.Length > 0 && Of("Box_Screen_" + key).StartsWith("{0}", StringComparison.Ordinal) ? char.ToUpperInvariant(pc[0]) + pc[1..] : pc);
+    internal static string OfPc(string key, string pc, params string[] more)
+        => Own(key, [Of("Box_Screen_" + key).StartsWith("{0}", StringComparison.Ordinal) ? Capital(pc) : pc, .. more]);
+
+    /// <summary>A PC's name as a title, which reads as its user wrote it. The
+    /// words for a PC without a name begin with a capital letter.</summary>
+    internal static string Title(string pc) => pc == Own("ThePc") ? Capital(pc) : pc;
+
+    private static string Capital(string pc) => pc.Length > 0 ? char.ToUpperInvariant(pc[0]) + pc[1..] : pc;
 
     /// <summary>Why a picture is over, by the PC's word for it: the keys of the
     /// title, the line and the button. In English these are the words of

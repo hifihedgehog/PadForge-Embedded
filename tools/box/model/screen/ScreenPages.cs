@@ -588,7 +588,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         rows.Add(new(Sound, ScreenWords.Own("Menu_Sound"), ScreenRowKind.Switch) { On = view.Sound, Less = view.Sound, More = !view.Sound });
         rows.Add(Choice(Pointer, ScreenWords.Own("Menu_Pointer"), Pointers(view), view.Pointer));
         rows.Add(new(StopId, ScreenWords.Of("Common_Stop")));
-        return new ScreenPage("menu", ScreenGround.Beside, play.Name)
+        return new ScreenPage("menu", ScreenGround.Beside, ScreenWords.Title(play.Name))
         {
             Line = ScreenWords.InShort(state, play.Held),
             Rows = rows,

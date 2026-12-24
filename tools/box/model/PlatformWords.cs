@@ -406,8 +406,6 @@ internal static class PlatformWords
         ["Box_SetUp_Joining_Format"] = "PadForge is joining {0}. Put this phone on {0}, then open this address.",
         ["Box_SetUp_ComesBack_Format"] = "If PadForge cannot join {0}, this network comes back, and this page " +
             "says why.",
-        ["Box_SetUp_NoCode"] = "The access code will not show here until you switch PadForge\u2019s device off " +
-            "and on, then open this page again.",
         ["Box_SetUp_CodeElsewhere"] = "Find the access code in Settings in a browser that is already signed in, " +
             "or on a display connected to the device PadForge runs on.",
         ["Box_SetUp_CodeAfter_Format"] = "After PadForge joins, open {0} on that network. The page there shows " +
@@ -456,16 +454,16 @@ internal static class PlatformWords
         // the display takes those. Each sentence is one text, since languages put
         // its parts in another order.
         // The first page.
-        ["Box_Screen_First_Line"] = "Play a paired PC on this display.",
+        ["Box_Screen_First_Line"] = "Play a paired PC\u2019s games on this display.",
         ["Box_Screen_First_EngineStopped"] = "The engine is stopped, so no controller works. Open PadForge in a browser and start it " +
             "there.",
         ["Box_Screen_First_NoDecoder"] = "This device has no H.264 decoder, so it cannot show the screen of a PC.",
         ["Box_Screen_First_LinkOff"] = "Remote Link is off, so no PC can be reached. Turn it on here, or in a browser under Extras.",
         ["Box_Screen_First_LinkOffBrowser"] = "Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on " +
             "under Extras.",
-        ["Box_Screen_First_NoPcs"] = "No paired PCs. Pair one here, or in a browser under Extras. Its screen can then be played here.",
-        ["Box_Screen_First_NoPcsBrowser"] = "No paired PCs. Open PadForge in a browser and pair one under Extras. Its screen can " +
-            "then be played here.",
+        ["Box_Screen_First_NoPcs"] = "No paired PCs. Pair one here, or in a browser under Extras. Then you can play its games here.",
+        ["Box_Screen_First_NoPcsBrowser"] = "No paired PCs. Open PadForge in a browser and pair one under Extras. Then you can " +
+            "play its games here.",
         ["Box_Screen_First_OldPadForge"] = "Needs PadForge 7",
         ["Box_Screen_First_NoController"] = "No controller connected. Connect one with a cable or over Bluetooth.",
         ["Box_Screen_First_OneController"] = "1 controller connected",
@@ -500,7 +498,7 @@ internal static class PlatformWords
         ["Box_Screen_Ask_Old_Line_Format"] = "{0} has an older PadForge, which cannot show its screen. Update it there.",
         ["Box_Screen_Ask_Reconnecting"] = "Reconnecting",
         ["Box_Screen_Ask_Reconnecting_Line_Format"] = "The connection to {0} dropped.",
-        ["Box_Screen_ThePc"] = "The PC",
+        ["Box_Screen_ThePc"] = "the PC",
         // Why a picture is over.
         ["Box_Screen_End_Refused"] = "Not Allowed",
         ["Box_Screen_End_Refused_Line_Format"] = "The answer on {0} was Don\u2019t Allow.",
@@ -553,7 +551,7 @@ internal static class PlatformWords
         ["Box_Screen_Numbers_NoDelay_Format"] = "{0} fps    {1} Mbit/s    {2}% lost",
         // Pairing with a PC.
         ["Box_Screen_Pair_Revoke_Format"] = "Revoke {0}?",
-        ["Box_Screen_Pair_Revoke_Line"] = "It can no longer connect, and its screen cannot be played here. To use it again, both " +
+        ["Box_Screen_Pair_Revoke_Line"] = "It can no longer connect, and its games cannot be played here. To use it again, both " +
             "devices compare a code once more.",
         ["Box_Screen_Pair_Asking_Format"] = "Asking {0} to pair.",
         ["Box_Screen_Pair_Silent"] = "Check that PadForge runs there with Remote Link on, and that its firewall lets PadForge " +
@@ -562,10 +560,10 @@ internal static class PlatformWords
             "firewall lets PadForge through. Or press Pair there.",
         ["Box_Screen_Pair_Waiting_Format"] = "Waiting for {0}",
         ["Box_Screen_Pair_WaitingOther"] = "Waiting for the Other Device",
-        ["Box_Screen_Pair_Waiting_Line"] = "Press Pair there too if it shows the same code.",
+        ["Box_Screen_Pair_Waiting_Line"] = "Press Pair there too, but only if it shows the same code.",
         ["Box_Screen_Pair_LinkOff"] = "Remote Link Is Off",
-        ["Box_Screen_Pair_LinkOff_Line"] = "Turn it on to pair with a PC on this network. Its screen can then be played here, and the " +
-            "controllers here play on it.",
+        ["Box_Screen_Pair_LinkOff_Line"] = "Turn it on to pair with a PC on this network. Then you can play its games here with the " +
+            "controllers connected here.",
         ["Box_Screen_Pair_TurnOn"] = "Turn On",
         ["Box_Screen_Pair_Turning"] = "Turning Remote Link On",
         ["Box_Screen_Pair_Locked"] = "Remote Link Is Locked",
@@ -750,7 +748,7 @@ internal static class PlatformWords
         // shared memory and OpenXR's runtime are Windows' own, and the page
         // has no switch for either (web/pages/extras.js), so the texts leave
         // them and the VR headset out.
-        ["Dashboard_HeadTrackingFooter"] = "Works with OpenTrack and any tracker that sends its UDP output.",
+        ["Dashboard_HeadTrackingFooter"] = "Works with OpenTrack and any tracker that sends OpenTrack\u2019s UDP output.",
         ["Dashboard_HeadTrackingDesc"] = "Reads a head pose from OpenTrack\u2019s UDP output and exposes it as six axes on a Head Tracker " +
             "device: yaw, pitch, roll, and the three translations. Map head yaw to a stick axis to look around while " +
             "both thumbs stay on the buttons.",
@@ -764,8 +762,8 @@ internal static class PlatformWords
         ["Dashboard_GameTelemetryDescription"] = "Puts the telemetry driving games send on the Game Telemetry row of the Devices page. Map " +
             "its speed, pedals and gears like any input, trigger macros with them, or test them in a Custom Expression. " +
             "While it listens, a wheel\u2019s RPM shift LEDs read the game from here too.",
-        ["Mapping_AxisRelative_Tooltip"] = "For a trackball or a spinner that reports how far it turned. On, the axis holds a position as " +
-            "Mouse Travel does and takes the travel settings.",
+        ["Mapping_AxisRelative_Tooltip"] = "For a trackball or a spinner that reports how far it turned. When on, the axis holds a position " +
+            "as Mouse Travel does and takes the travel settings.",
     };
 
     /// <summary>The keys that borrow another key's words, in every language.

@@ -16,7 +16,8 @@ PadForge has a file for:
   title of the page is English in the language, and has another name once
   PadForge translates the title,
 - a text whose English is one of PadForge's Watch_ texts, those of its own window
-  that shows another PC, reads as PadForge translates that one,
+  that shows another PC, reads as PadForge translates that one, unless PadForge
+  calls the place where the picture comes "this PC" there (THIS_PC),
 - the file is written as json.dumps(d, indent=2, ensure_ascii=True) and a
   line end, in the table's order.
 Prints one line per fault and exits 1 if there is any.
@@ -30,6 +31,7 @@ import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAY, PLAY_TITLE = "Remote Play", "Extras_RemotePlay_Title"
+THIS_PC = {("ja", "Box_Screen_End_Stopped_Line_Format"): "\u3053\u306e PC"}
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 
@@ -109,7 +111,8 @@ def main():
             elif PLAY in box[key] and (PLAY in value) != (own.get(PLAY_TITLE, PLAY) == PLAY):
                 fault(tag, key, "does not name Remote Play as PadForge does")
             elif box[key] in watch and own.get(watch[box[key]], box[key]) not in (box[key], value):
-                fault(tag, key, "does not read as PadForge's %s" % watch[box[key]])
+                if THIS_PC.get((tag, key), "\0") not in own[watch[box[key]]] or THIS_PC[tag, key] in value:
+                    fault(tag, key, "does not read as PadForge's %s" % watch[box[key]])
         order = {k: words[k] for k in box if k in words}
         if raw != (json.dumps(order, indent=2, ensure_ascii=True) + "\n").encode() and not set(words) - set(box):
             fault(tag, "-", "is not in the table's order or form")
