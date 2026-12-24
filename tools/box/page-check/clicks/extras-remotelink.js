@@ -180,8 +180,15 @@
             "the box's Dashboard, its Settings and the tile");
         e0 = { enabled: e().EnableRemoteLink, auto: e().AutoReconnect, port: e().RemoteLinkPort, host: str(e().RemoteLinkConnectHost),
                mode: rl().IdentityProtectionModeIndex };
-        if (e0.enabled !== true || e0.port !== PORT || e0.mode !== 0 || e0.auto !== true)
-            throw new Error("the run starts with Remote Link on at port " + PORT + ", Auto-Reconnect on and the Secure identity");
+        if (e0.enabled !== true || e0.mode !== 0 || e0.auto !== true)
+            throw new Error("the run starts with Remote Link on, Auto-Reconnect on and the Secure identity");
+        // The run starts at PadForge's own port. The clean-up puts back
+        // another one that the box was set to.
+        if (e0.port !== PORT) {
+            M.set(e(), "RemoteLinkPort", PORT);
+            await B.waitFor(function () { return e().RemoteLinkPort === PORT && str(e().RemoteLinkStatus) === fmt(W.listening, PORT); }, 20000,
+                "the server to listen on port " + PORT);
+        }
         await running(true);
 
         // -- The tile --

@@ -27,11 +27,26 @@
         hint: "Ready-made profiles for a whole genre. Pick one, assign any controller, and play." // 3562
     };
     var before = [], added = [], frame = null, language = null, ownWords = null;
+    // The page's own receive while the box's messages wait in kept.
+    var receive = null, kept = [];
     function list(v) { return Array.isArray(v) ? v : []; }
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
     function items() { var s = settings(); return list(s && s.ProfileItems); }
     function words(n) { return n ? n.textContent : null; }
     function tiles() { return Array.prototype.slice.call(document.querySelectorAll(".pr-starters .pr-starter")); }
+
+    // Keeps from the page what the box sends, until letThrough hands it over
+    // in its order.
+    function keepBack() {
+        receive = M.receive;
+        M.receive = function (m) { kept.push(m); };
+    }
+    function letThrough() {
+        if (!receive) return;
+        M.receive = receive;
+        receive = null;
+        kept.splice(0).forEach(function (m) { M.receive(m); });
+    }
 
     // A profile's delete, through its card's menu and the confirm, as
     // clicks/profile-dialog.js deletes its own.
@@ -85,15 +100,22 @@
         // -- A click, and a second within the double-click time --
         B.step("a click");
         var heard = B.asks(["StarterTile_Click"]);
-        // Both clicks go out at once. The new profile's card moves the tiles
-        // down, and a second click sent after that would land on whatever
-        // moved under the pointer.
+        // The new profile's card moves the tiles down, and a second click that
+        // comes after that lands on whatever moved under the pointer. A box
+        // on the browser's own computer can answer before the second click is
+        // over, however close the two are. So the page hears from the box
+        // only once the tile has had both, as over a slow network. The two go
+        // out at once, which keeps the second within the double-click time on
+        // a busy computer.
         var tile = tiles()[0];
         B.reachable(tile, "the first tile");
         var r = tile.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
         await B.mouse("mouseMoved", x, y, 0);
+        keepBack();
         await Promise.all([B.mouse("mousePressed", x, y, 1), B.mouse("mouseReleased", x, y, 0),
             B.mouse("mousePressed", x, y, 1), B.mouse("mouseReleased", x, y, 0)]);
+        await B.waitFor(function () { return heard.got.length >= 2; }, 5000, "the second click on the first tile");
+        letThrough();
         await B.waitFor(function () { return items().length === before.length + 1; }, 8000, "the starter's profile");
         await B.sleep(1500);
         heard.stop();
@@ -151,6 +173,7 @@
         out.error = String(e && e.message || e);
     } finally {
         try {
+            letThrough();
             if (language && settings().SelectedLanguage !== language) {
                 M.set(settings(), "SelectedLanguage", language);
                 await B.waitFor(function () { return settings().SelectedLanguage === language; }, 10000, "the language put back");
