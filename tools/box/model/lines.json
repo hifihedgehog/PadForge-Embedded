@@ -3822,7 +3822,7 @@
       },
       {
         "first": 8005,
-        "last": 23671
+        "last": 23673
       }
     ],
     "check": {
@@ -3853,7 +3853,7 @@
       "8003": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
       "8004": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
       "8005": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "23671": "}"
+      "23673": "}"
     },
     "prefix": "",
     "suffix": ""

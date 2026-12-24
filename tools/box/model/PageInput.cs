@@ -7,7 +7,7 @@
 // one PadForge has for a page of its own (RemotePlayInput): it counts while
 // the PC lets the viewer control it and somebody looks at the page, and
 // everything goes up when the page falls silent. PadForge's class is not taken
-// as it is, because it ends at the touch screen of a Windows display.
+// as it is, because it ends at Windows' own touch, mouse and keyboard.
 using System;
 using System.Collections.Generic;
 using System.Threading;

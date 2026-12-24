@@ -67,6 +67,9 @@ static class PlayTalk
     /// <summary>The word that ends the picture on the PC too.</summary>
     const string Leave = """{"type":"leave"}""";
 
+    /// <summary>The page's question about the PC's pointer.</summary>
+    const string Pointer = """{"type":"pointer"}""";
+
     /// <summary>One page's talk, from its request to watch to the end of it.
     /// Without a talk to the PC the page's socket is closed with no word, as a
     /// dropped line is, and the page says that the PC does not answer and
@@ -127,6 +130,9 @@ static class PlayTalk
                         input.Rests = IsTrue(message, "on");
                         carried = Only(message, "on");
                         break;
+                    // Whether the PC shows its pointer. The PC answers with a
+                    // message of the same name.
+                    case "pointer": carried = Pointer; break;
                     case "leave":
                         input.Dispose();
                         // The talk's last word, so it is repeated until the PC
@@ -134,7 +140,8 @@ static class PlayTalk
                         talk.End(Leave);
                         continue;
                     default:
-                        Do(message, input);
+                        // PadForge's reader leaves out what is none of it.
+                        PlayPageInput.Give(message, input);
                         continue;
                 }
                 if (!talk.Say(carried)) return;
@@ -217,18 +224,6 @@ static class PlayTalk
             case "allowed": input.Allowed = IsTrue(news, "input"); break;
             case "input": input.Allowed = IsTrue(news, "on"); break;
             case "waiting" or "ended": input.Allowed = false; break;
-        }
-    }
-
-    /// <summary>What the page did. PadForge's reader leaves out what is none of
-    /// it.</summary>
-    static void Do(JsonElement message, PageInput input)
-    {
-        try { PlayPageInput.Give(message, input); }
-        catch (InvalidOperationException)
-        {
-            // A text with half of a character that UTF-16 writes in two. A
-            // page that cuts one there loses that text and not its talk.
         }
     }
 
@@ -332,8 +327,7 @@ static class PlayTalk
         catch (JsonException) { return null; }
     }
 
-    static string Text(JsonElement message, string name)
-        => message.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    static string Text(JsonElement message, string name) => PlayPageInput.Text(message, name);
 
     internal static string Text(JsonObject message, string name)
         => message[name] is JsonValue v && v.TryGetValue(out string s) ? s : null;
