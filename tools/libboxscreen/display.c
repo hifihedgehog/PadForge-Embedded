@@ -349,8 +349,7 @@ BoxDisplay *boxdisp_open(const char *card, int32_t *error)
     BoxDisplay *d = calloc(1, sizeof *d);
     if (!d) goto failed;
     d->fd = d->fence = -1;
-    d->now.index = d->sent.index = d->next.index = -1;
-    d->now.canvas = d->sent.canvas = d->next.canvas = -1;
+    d->now = d->sent = d->next = (Shown){ .index = -1, .canvas = -1, .stamp = -1 };
     if (card) e = open_card(d, card);
     else {
         // A board can have a card for drawing in space beside the one with the

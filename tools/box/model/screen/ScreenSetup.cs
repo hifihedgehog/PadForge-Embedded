@@ -384,11 +384,12 @@ internal sealed class ScreenGauge(Func<bool> on, Func<StreamNumbers?> read) : IS
     /// <summary>The words. The way is half of the time there and back, and then
     /// the time from the last packet of a picture until the display shows it.
     /// How long the PC needs to take and to pack a picture is not in
-    /// it.</summary>
+    /// it. While the PC's screen stands still, no picture comes, and nothing is
+    /// known of its way.</summary>
     internal static string Say(in StreamNumbers n, double bits, long packets, long gone)
     {
         // The link's clock has ten million ticks a second (LinkWatchNumbers).
-        double way = n.Link.RoundTrip < 0 ? -1 : n.Link.RoundTrip / 10_000.0 / 2 + n.Screen.MedianMicros / 1000.0;
+        double way = n.Link.RoundTrip < 0 || n.Screen.MedianMicros == 0 ? -1 : n.Link.RoundTrip / 10_000.0 / 2 + n.Screen.MedianMicros / 1000.0;
         double part = packets + gone <= 0 ? 0 : 100.0 * gone / (packets + gone);
         static string Text(double number, string digits) => number.ToString(digits, CultureInfo.InvariantCulture);
         string pictures = Text(n.Screen.PicturesPerSecond, "0"), rate = Text(bits / 1_000_000, "0.0"), lost = Text(part, "0.0");

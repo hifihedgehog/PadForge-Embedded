@@ -532,6 +532,7 @@ internal static class PlatformWords
         ["Box_Screen_End_Off"] = "Remote Play Is Off",
         ["Box_Screen_End_Off_Line_Format"] = "Turn it on in PadForge on {0}.",
         ["Box_Screen_End_Failed_Line_Format"] = "{0} could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there.",
+        ["Box_Screen_End_NoDecoder_Line"] = "The video decoder of this device failed again and again. Restarting the device can help.",
         ["Box_Screen_AskAgain"] = "Ask Again",
         ["Box_Screen_AskAgain_Wait_Format"] = "Ask Again in {0}",
         ["Box_Screen_TryAgain"] = "Try Again",

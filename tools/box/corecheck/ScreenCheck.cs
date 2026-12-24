@@ -12,10 +12,15 @@
 //             [jitter MS] [times FILE]
 //     STREAM is H.264 with start codes, or HEVC when its name ends with .hevc.
 //     Its access units come R times a second from a thread of their own, as
-//     from a network, over and over. Several files with commas between them
-//     follow each other, so the stream can change its codec. The check
-//     says how many reached the display, how long each took from its arrival to
-//     the refresh that showed it, and what the processor did for it. `memory`
+//     from a network, over and over, for ten seconds. The check says how many
+//     reached the display, how long each took from its arrival to the refresh
+//     that showed it, and what the processor did for it. It fails when none
+//     did, when a decoder was given up and when one is still open at the end.
+//     Several files with commas between them follow each other, so the stream
+//     can change its codec. Each comes once then, and the first one again for a
+//     second. Such a check wants pictures of both files on the display at
+//     every change, not more than half a second apart, and says how many were
+//     left out there. The pictures themselves it does not compare. `memory`
 //     takes the display hardware's way into memory, for a board without a
 //     display, `size` is a mode as the user picks it, and `draw` moves a
 //     square of N pixels over the picture from another thread. With N of 0
@@ -133,6 +138,17 @@ static partial class ScreenCheck
         Is("the room on a display of 1920x1200", LinkPlay.Room(new ScreenDisplay { Width = 1920, Height = 1200 }), (1920, 1080));
         Is("the room on a small TV", LinkPlay.Room(new ScreenDisplay { Width = 1366, Height = 768 }), (1366, 768));
 
+        int Tries(ScreenCodec codec, params ScreenCodec[] board)
+        {
+            int n = 1;
+            while (!BoxScreen.GivesUp(codec, n, c => Array.IndexOf(board, c) >= 0)) n++;
+            return n;
+        }
+        Is("HEVC has one try where there is a decoder for H.264 too", Tries(ScreenCodec.Hevc, ScreenCodec.H264, ScreenCodec.Hevc), 1);
+        Is("and ten where there is not", Tries(ScreenCodec.Hevc, ScreenCodec.Hevc), 10);
+        Is("so has H.264", Tries(ScreenCodec.H264, ScreenCodec.H264, ScreenCodec.Hevc) + " " + Tries(ScreenCodec.H264, ScreenCodec.H264), "10 10");
+        Is("a codec without a decoder has one", Tries(ScreenCodec.H264, ScreenCodec.Hevc) + " " + Tries(ScreenCodec.Hevc, ScreenCodec.H264) + " " + Tries(ScreenCodec.H264), "1 1 1");
+
         var a = new ScreenRect(10, 10, 20, 20);
         Is("two places together", a.With(new ScreenRect(5, 25, 10, 10)), new ScreenRect(5, 10, 25, 25));
         Is("one place and none", a.With(default), a);
@@ -145,21 +161,23 @@ static partial class ScreenCheck
     // ----- the rest --------------------------------------------------------
 
     /// <summary>A source without pictures, which counts its turns.</summary>
-    sealed class Idle(long rest) : IScreenSource
+    sealed class Idle(long rest, int failsAt = 0) : IScreenSource
     {
-        internal int Ticks;
+        internal int Ticks, KeysAsked;
         internal long First;
         public long RestMicros => rest;
         public void Tick()
         {
-            if (Interlocked.Increment(ref Ticks) == 1) Volatile.Write(ref First, BoxScreen.Micros());
+            int tick = Interlocked.Increment(ref Ticks);
+            if (tick == 1) Volatile.Write(ref First, BoxScreen.Micros());
+            if (tick == failsAt) throw new InvalidOperationException("a fault for this test");
         }
         public bool TryTake(out ScreenUnit unit)
         {
             unit = default;
             return false;
         }
-        public void NeedKeyFrame() { }
+        public void NeedKeyFrame() => Interlocked.Increment(ref KeysAsked);
     }
 
     static int Rests()
@@ -185,6 +203,12 @@ static partial class ScreenCheck
         Turns("while a stream runs", 5_000, 150, 210);
         Turns("while a PC is asked or looked for", 100_000, 8, 12);
         Turns("once a picture is over", long.MaxValue, 0, 3);
+        // A PC on whose screen nothing moves sends no picture by itself.
+        var broken = new Idle(100_000, 3);
+        screen.Show(broken);
+        Thread.Sleep(2500);
+        Is("after a fault of the thread the source goes on", Volatile.Read(ref broken.Ticks) > 3, true);
+        Is("  and it is asked for a key frame once", Volatile.Read(ref broken.KeysAsked), 1);
         Console.WriteLine(s_failed == 0 ? "all rests hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -196,22 +220,28 @@ static partial class ScreenCheck
     /// slice, or at a slice that begins a picture.</summary>
     sealed class Saved : IScreenSource
     {
-        readonly List<(ScreenCodec Codec, ReadOnlyMemory<byte> Data, bool Key)> _units = new();
+        readonly List<(ScreenCodec Codec, ReadOnlyMemory<byte> Data, bool Key, string File)> _units = new();
         readonly ConcurrentQueue<ScreenUnit> _queue = new();
         internal int Given, Ticks, Wanted;
+        /// <summary>The codec whose decoder was given up.</summary>
+        internal ScreenCodec Lost;
+        /// <summary>When each unit came. No two have the same time.</summary>
+        internal readonly List<long> At = new();
+        /// <summary>The units with which another file begins.</summary>
+        internal readonly List<(int From, string File)> Turns = new();
 
         internal Saved(string files)
         {
-            foreach (string file in files.Split(',')) Read(File.ReadAllBytes(file), file.EndsWith(".hevc", StringComparison.Ordinal));
+            foreach (string file in files.Split(',')) Read(File.ReadAllBytes(file), file.EndsWith(".hevc", StringComparison.Ordinal), file);
         }
 
-        void Read(byte[] data, bool hevc)
+        void Read(byte[] data, bool hevc, string file)
         {
             int at = 0;
             bool seen = false, key = false;
             void Ends(int end)
             {
-                _units.Add((hevc ? ScreenCodec.Hevc : ScreenCodec.H264, data.AsMemory(at, end - at), key));
+                _units.Add((hevc ? ScreenCodec.Hevc : ScreenCodec.H264, data.AsMemory(at, end - at), key, file));
                 at = end;
                 seen = key = false;
             }
@@ -232,6 +262,8 @@ static partial class ScreenCheck
         }
 
         internal int Units => _units.Count;
+        /// <summary>There is more than one file.</summary>
+        internal bool Changes => _units.Exists(u => u.File != _units[0].File);
 
         internal void Give(BoxScreen to, double rate, double seconds, double jitter = 0)
         {
@@ -241,7 +273,10 @@ static partial class ScreenCheck
             {
                 long due = start + (long)(n * 1e6 / rate + random.NextDouble() * jitter * 1000), now;
                 while ((now = BoxScreen.Micros()) < due) Thread.Sleep(TimeSpan.FromMicroseconds(Math.Max(100, due - now)));
-                var (codec, data, key) = _units[n % Units];
+                var (codec, data, key, file) = _units[n % Units];
+                if (At.Count > 0) now = Math.Max(now, At[^1] + 1);
+                if (Turns.Count == 0 || Turns[^1].File != file) Turns.Add((At.Count, file));
+                At.Add(now);
                 _queue.Enqueue(new ScreenUnit(codec, data, key, now, null));
                 Given++;
                 to.Wake();
@@ -252,11 +287,12 @@ static partial class ScreenCheck
         public long RestMicros => 5_000;
         public bool TryTake(out ScreenUnit unit) => _queue.TryDequeue(out unit);
         public void NeedKeyFrame() => Wanted++;
+        public void Without(ScreenCodec codec) => Lost = codec;
     }
 
     static int Play(string[] args)
     {
-        double rate = 60, seconds = 10, jitter = 0;
+        double rate = 60, seconds = 0, jitter = 0;
         int square = -1;
         string times = null;
         bool memory = false, magnify = false;
@@ -286,6 +322,7 @@ static partial class ScreenCheck
 
         var stream = new Saved(args[3]);
         Console.WriteLine(stream.Units + " units");
+        if (seconds == 0) seconds = stream.Changes ? stream.Units / rate + 1 : 10;
         using var screen = new BoxScreen(wish, Console.WriteLine, memory);
         using var on = new ManualResetEventSlim();
         long began = BoxScreen.Micros();
@@ -301,6 +338,7 @@ static partial class ScreenCheck
         int most = (int)(rate * seconds) + 16;
         var took = new List<long>(most);
         var gaps = new List<long>(most);
+        var shown = new List<(long Arrived, long Shown)>(most);
         long lastFlip = 0;
         int late = 0;
         uint firstRefresh = 0, lastRefresh = 0;
@@ -310,6 +348,7 @@ static partial class ScreenCheck
             file?.Add(flip);
             if (flip.Shown == 0 || took.Count == most) return;
             took.Add(flip.Shown - flip.Arrived);
+            shown.Add((flip.Arrived, flip.Shown));
             if (firstRefresh == 0) firstRefresh = flip.Refresh;
             lastRefresh = flip.Refresh;
             if (lastFlip != 0)
@@ -356,8 +395,58 @@ static partial class ScreenCheck
         }
         Console.WriteLine(FormattableString.Invariant($"  processor {used:0.0}% of one core, {collections} collections, last numbers {numbers}"));
         if (draws) Console.WriteLine(FormattableString.Invariant($"  drawn {drawn} times in {(drawn > 0 ? drawing / drawn : 0)} us each, {refused} refused"));
-        return took.Count > 0 ? 0 : 1;
+
+        bool fine = took.Count > 0;
+        void Wrong(string what)
+        {
+            fine = false;
+            Console.WriteLine("  FAIL " + what);
+        }
+        if (stream.Changes) Changes(stream, shown, Wrong);
+        if (stream.Lost != ScreenCodec.None) Wrong("the decoder for " + stream.Lost + " was given up");
+        string open = OfDecoders();
+        if (open.Length > 0) Wrong("still open after the stream: " + open);
+        return fine ? 0 : 1;
     }
+
+    /// <summary>How the stream went over from each file to the next.</summary>
+    /// <param name="shown">The pictures that reached the display.</param>
+    static void Changes(Saved stream, List<(long Arrived, long Shown)> shown, Action<string> wrong)
+    {
+        const int most = 500_000;
+        if (stream.Turns.Count == 1) wrong("the second file never came in this time");
+        if (stream.Wanted > 0) wrong("a key frame had to be asked for " + stream.Wanted + " times");
+        // Inside a file the order may differ from the one they came in, as that of
+        // an encoder that looks ahead does.
+        int TurnOf(long arrived) => stream.Turns.FindLastIndex(t => stream.At[t.From] <= arrived);
+        for (int i = 1; i < shown.Count; i++)
+        {
+            if (TurnOf(shown[i].Arrived) >= TurnOf(shown[i - 1].Arrived)) continue;
+            wrong("a picture came after those of the next file");
+            return;
+        }
+        for (int t = 1; t < stream.Turns.Count; t++)
+        {
+            var (from, file) = stream.Turns[t];
+            long began = stream.At[from], ended = t + 1 < stream.Turns.Count ? stream.At[stream.Turns[t + 1].From] : long.MaxValue;
+            int first = shown.FindIndex(p => p.Arrived >= began);
+            if (first < 1 || shown[first].Arrived >= ended)
+            {
+                // The end of the check may have cut the last file short.
+                if (stream.At[^1] - began > most) wrong("no change to " + file + " reached the display");
+                continue;
+            }
+            int before = stream.At.BinarySearch(shown.Take(first).Max(p => p.Arrived)), after = stream.At.BinarySearch(shown[first].Arrived);
+            long apart = shown[first].Shown - shown[first - 1].Shown;
+            Console.WriteLine(FormattableString.Invariant($"  to {file}: {from - 1 - before} before it and {after - from} of its own left out, {apart / 1000.0:0.0} ms between the two pictures around it"));
+            if (apart > most) wrong("that is more than half a second");
+        }
+    }
+
+    /// <summary>What this program has open of a decoder: its devices, and the
+    /// memory of its pictures.</summary>
+    static string OfDecoders() => string.Join(' ', Directory.GetFileSystemEntries("/proc/self/fd").Select(at => new FileInfo(at).LinkTarget)
+        .Where(to => to != null && (to.StartsWith("/dev/video", StringComparison.Ordinal) || to.StartsWith("/dev/media", StringComparison.Ordinal) || to.StartsWith("/dmabuf", StringComparison.Ordinal))));
 
     /// <summary>PadForge's Magnifier over the picture, drawn as StreamClient
     /// draws it: lenses of all sizes, round and square, all of the picture

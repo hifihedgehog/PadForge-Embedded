@@ -74,6 +74,22 @@ namespace BoxModel
 
         internal LinkWatch Watch { get; }
 
+        /// <summary>Why the box itself has ended this, or null. The screen's
+        /// thread sets it, once.</summary>
+        private volatile string _ended;
+
+        /// <summary>Where it stands. The box can end it as well as the PC, and
+        /// the watch does not know of that.</summary>
+        internal LinkWatchState State => _ended == null ? Watch.State : LinkWatchState.Ended;
+
+        /// <summary>Why it has ended: the PC's word, or one of the box's own
+        /// (ScreenWords.OwnEnds).</summary>
+        internal string Why => _ended ?? Watch.Why;
+
+        /// <summary>How long to wait before the PC is asked again, or how long its
+        /// pause lasts.</summary>
+        internal int Seconds => _ended == null ? Watch.Seconds : 0;
+
         /// <summary>The way to the PC, or null while no stream runs. Each stream
         /// has one of its own. The display's thread alone asks.</summary>
         internal IPlayHand Hand => Watch.Input is not { } way ? _hand = null : _hand?.Way == way ? _hand : _hand = new PlayHand(way);
@@ -162,7 +178,7 @@ namespace BoxModel
 
         /// <summary>As LinkWatch asks for it: every 5 ms while a stream runs, else
         /// ten times a second, and not at all once it has ended.</summary>
-        public long RestMicros => Watch.Input != null ? 5_000 : Watch.State == LinkWatchState.Ended ? long.MaxValue : 100_000;
+        public long RestMicros => Watch.Input != null ? 5_000 : State == LinkWatchState.Ended ? long.MaxValue : 100_000;
 
         public bool TryTake(out ScreenUnit unit)
         {
@@ -176,6 +192,20 @@ namespace BoxModel
         }
 
         public void NeedKeyFrame() => Watch.NeedKeyFrame();
+
+        /// <summary>The PC has no other picture for this board.</summary>
+        public void Without(ScreenCodec codec) => End("noDecoder");
+
+        /// <summary>Whatever the PC sends, the display cannot show it. The PC
+        /// hears that this box stops watching, and the page says why. On the
+        /// screen's thread.</summary>
+        private void End(string why)
+        {
+            if (State == LinkWatchState.Ended) return;
+            _ended = why;
+            Watch.Dispose();
+            News();
+        }
 
         /// <summary>The sound card's thread takes its samples. A queue that
         /// nobody read from for a while would play late from then on

@@ -16,6 +16,9 @@ namespace BoxModel
         /// <summary>How a decoded picture lies in memory: BOX_LINEAR.</summary>
         internal const int Linear = 1;
 
+        /// <summary>A flag of a decoded picture: BOX_DAMAGED.</summary>
+        internal const int Damaged = 1;
+
         /// <summary>Kinds of socket: BOX_OUTPUT_HDMI, and BOX_OUTPUT_MEMORY,
         /// which writes what a display would show into memory.</summary>
         internal const int Hdmi = 11, Memory = 18;

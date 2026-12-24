@@ -77,12 +77,14 @@ namespace BoxModel
         bool TryTake(out ScreenUnit unit);
 
         /// <summary>The decoder cannot go on until a key frame comes. Called
-        /// again for each unit that has to be left out.</summary>
+        /// again for each unit that has to be left out until then.</summary>
         void NeedKeyFrame();
 
-        /// <summary>The board's decoder for this codec failed, and the board has
-        /// another one. Units of that codec are left out from now on, so a source
-        /// that can choose goes on in the other. A saved stream cannot.</summary>
+        /// <summary>The board shows nothing in this codec from now on: it has no
+        /// decoder for it, or that one has failed for good. Called once for each
+        /// codec. Its units are left out and no key frame of it is asked for, so
+        /// a source that can choose goes on in another one. For any other this is
+        /// the end.</summary>
         void Without(ScreenCodec codec) { }
     }
 
@@ -253,6 +255,12 @@ namespace BoxModel
         private const int LookMicros = 500_000, NoneMicros = 2_000_000, AgainMicros = 5_000_000, GoneMicros = 10_000_000, MinuteMicros = 60_000_000, StreamMicros = 5_000, UnsentMicros = 20_000, PlayingMicros = 100_000;
         private const int Stamps = 256, MostRefused = 100;
 
+        /// <summary>A decoder that fails so many times in a row, with a second of
+        /// rest after each, will not do. In the window in which one PC watches
+        /// another, a graphics card has as many tries (WatchPlayer.cs,
+        /// MostFailures).</summary>
+        internal const int MostFailures = 10;
+
         private readonly Action<string> _line;
         private readonly SafeFileHandle _wake; // closed once nobody can call Wake any more
         private readonly Thread _thread;
@@ -278,8 +286,9 @@ namespace BoxModel
 
         // The stream.
         private IntPtr _decoder;
-        private ScreenCodec _codec, _without; // the decoder's, and the one that failed for this source
-        private ScreenCodec _named;           // the last one in the log
+        private ScreenCodec _codec, _named; // the decoder's, and the last one in the log
+        private int _without;               // the codecs that this source has to do without, one bit each
+        private int _failures;              // of the decoder, with no good picture since the first of them
         private IScreenSource _source;
         private ScreenUnit _unit;
         private bool _hasUnit, _needKey, _began;
@@ -406,7 +415,10 @@ namespace BoxModel
                     // Nothing here is expected to throw. A fault costs the
                     // screen some seconds and the box nothing else.
                     Say("screen: " + e.GetType().Name + ": " + e.Message);
+                    bool played = _source != null;
                     CloseAll();
+                    // The new decoder begins at a key frame, and Feed asks for one.
+                    if (played) _decoderFrom = Micros();
                     Tell(ScreenState.NoDisplay, null);
                     _nextLook = Micros() + AgainMicros;
                     if (!_stop) Thread.Sleep(1000);
@@ -759,7 +771,7 @@ namespace BoxModel
                     _laid = _off = _canvasWanted = _laidWaits = false;
                     NoZoom();
                 }
-                if (_hasLast && _lastFree) Put(m.Width, m.Height);
+                if (_hasLast && _lastFree && Put(m.Width, m.Height) is < 0 and var refused) Say("screen: a picture was refused: " + ScreenLib.Why(refused));
                 _said = null;
                 var on = new ScreenDisplay
                 {
@@ -923,7 +935,8 @@ namespace BoxModel
                 Compare(Micros());
             }
             CloseStream();
-            _without = _named = ScreenCodec.None;
+            _named = ScreenCodec.None;
+            _without = _failures = 0;
             _needKey = true;
             _began = false;
             _firstStamp = _stamp;
@@ -978,10 +991,12 @@ namespace BoxModel
                 }
                 bool rests = _decoder == IntPtr.Zero && Micros() < _decoderFrom;
                 bool another = _decoder != IntPtr.Zero && _unit.Codec != _codec;
-                if (rests || _unit.Data.IsEmpty || _unit.Codec == _without || ((_needKey || another) && !_unit.IsKeyFrame))
+                bool without = (_without & 1 << (int)_unit.Codec) != 0;
+                if (rests || without || _unit.Data.IsEmpty || ((_needKey || another) && !_unit.IsKeyFrame))
                 {
                     Drop();
-                    if (!rests) _source.NeedKeyFrame();
+                    // Another key frame in a codec that was given up is no help.
+                    if (!rests && !without) _source.NeedKeyFrame();
                     continue;
                 }
                 // The pictures that the other decoder still has are left out.
@@ -1019,17 +1034,30 @@ namespace BoxModel
             }
         }
 
-        /// <summary>The decoder is closed. A stream in HEVC goes on in H.264 on a
-        /// board that has a decoder for that too. For any other a new decoder
-        /// starts with the first key frame after a second.</summary>
+        /// <summary>The decoder is closed. A new one starts with the first key
+        /// frame after a second, until the source has to do without this
+        /// codec.</summary>
         private void Failed(string what)
         {
             Say("screen: " + NameOf(_codec) + ": " + what);
             CloseStream();
             _needKey = true;
-            if (_codec == ScreenCodec.Hevc && Decodes(ScreenCodec.H264)) _source.Without(_without = _codec);
-            else _decoderFrom = Micros() + 1_000_000;
+            if (!GivesUp(_codec, ++_failures, Decodes))
+            {
+                _decoderFrom = Micros() + 1_000_000;
+                return;
+            }
+            _failures = 0;
+            _without |= 1 << (int)_codec;
+            _source.Without(_codec);
         }
+
+        /// <summary>Whether a source has to do without a codec whose decoder has
+        /// failed so many times in a row. HEVC goes at the first failure on a
+        /// board that has a decoder for H.264 too. A codec goes at once when the
+        /// board has no decoder for it.</summary>
+        internal static bool GivesUp(ScreenCodec codec, int failures, Func<ScreenCodec, bool> decodes)
+            => failures >= MostFailures || !decodes(codec) || codec == ScreenCodec.Hevc && decodes(ScreenCodec.H264);
 
         private void Drop()
         {
@@ -1058,28 +1086,32 @@ namespace BoxModel
                 _hasLast = true;
                 _lastFree = true;
                 Volatile.Write(ref _size, (long)picture.Width << 32 | picture.Height);
-                if (_on is { } on) Put(on.Width, on.Height);
+                if (_on is { } on && Put(on.Width, on.Height) is < 0 and var refused)
+                {
+                    Failed("the display refused a picture: " + ScreenLib.Why(refused));
+                    return;
+                }
+                // A driver that fails for good gives back some pictures as
+                // damaged, before the decoder ends (hevc_next).
+                if ((picture.Flags & ScreenLib.Damaged) == 0) _failures = 0;
             }
             if (got < 0) Failed(got == -ScreenLib.EFileTooBig ? "the pictures are larger than it takes" : "the decoder failed: " + ScreenLib.Why(got));
         }
 
         /// <summary>Asks the display for the newest picture: as large as it fits,
-        /// in the middle.</summary>
-        private void Put(int width, int height)
+        /// in the middle. Below 0 when the display does not take it.</summary>
+        private int Put(int width, int height)
         {
             var to = Place(width, height);
             int e;
             fixed (ScreenLib.Picture* p = &_last) e = ScreenLib.boxdisp_picture(_display, p, &to);
-            if (e < 0)
-            {
-                Say("screen: a picture was refused: " + ScreenLib.Why(e));
-                return;
-            }
+            if (e < 0) return e;
             _lastFree = false;
             _unsent = _putWaits = true;
             _putAt = Micros();
             // The lens is a part of the picture in its own pixels.
             if (_lensFor != (_last.Width, _last.Height)) Lens();
+            return 0;
         }
 
         public ScreenRect Picture

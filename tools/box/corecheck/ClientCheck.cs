@@ -74,12 +74,15 @@ static partial class ClientCheck
         readonly object _gate = new();
         readonly AutoResetEvent _wake = new(false);
         IScreenSource _source;
+        ScreenCodec _without;
         bool _began, _needsKey;
         volatile bool _stop;
         volatile ScreenDisplay _on;
         byte[] _pixels;
 
         internal volatile bool Runs, Closed, Stalls, IsGone, Throws;
+        /// <summary>The codec whose decoder has failed for good.</summary>
+        internal volatile ScreenCodec Broken;
         internal volatile int Pictures, Draws;
         internal int Wakes;
         /// <summary>The most microseconds between a picture's time and now, to
@@ -116,9 +119,11 @@ static partial class ClientCheck
         {
             if (_source is not { } source) return;
             source.Tick();
+            if (Broken is not ScreenCodec.None and var broken && broken != _without) source.Without(_without = broken);
             while (!Stalls && source.TryTake(out var unit))
             {
                 using var owner = unit.Owner;
+                if (unit.Codec == _without) continue;
                 if (_needsKey && !unit.IsKeyFrame)
                 {
                     source.NeedKeyFrame();
@@ -143,7 +148,7 @@ static partial class ClientCheck
 
         public void Show(IScreenSource source)
         {
-            lock (_gate) (_source, _began, _needsKey) = (source, false, true);
+            lock (_gate) (_source, _without, _began, _needsKey) = (source, ScreenCodec.None, false, true);
             _wake.Set();
         }
 
@@ -926,6 +931,19 @@ static partial class ClientCheck
         box.Pads.Press(PadKey.Back);
         Comes("Back leads to the first page", () => box.Shows, FirstPage);
         Is("and says nothing to the PC", pc.HeardNothing && box.Screen.Source == null);
+
+        // The PC still sends, and nobody here can show it.
+        Play(box, pc);
+        box.Screen.Broken = ScreenCodec.H264;
+        Comes("the board's decoder fails for good", () => box.Shows, "No Picture / The video decoder of this device failed again and again. Restarting the device can help. (>Try Again, Back)");
+        Is("the PC hears that nobody watches any more", pc.Next(), Leaves);
+        Is("the log has the reason", box.Lines.Last(), "display: Ended, noDecoder");
+        Is("nothing more is asked of the PC", box.Screen.Source?.RestMicros == long.MaxValue && box.Client.Shown.Pc == null);
+        Comes("it is silent, and the screen has the controllers", () => box.Speaker.Plays == "nothing" && box.Pads.Held);
+        box.Screen.Broken = ScreenCodec.None;
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Comes("Back leads to the first page from there too", () => box.Shows, FirstPage);
     }
 
     static void TheDark(Box box, Pc pc)

@@ -149,6 +149,13 @@ internal static class ScreenWords
         ["failed"] = ("End_NoPicture", "End_Failed_Line_Format", TryAgain),
     };
 
+    /// <summary>The same for the ends that come from the box itself
+    /// (LinkPlay.End). No PC says these words.</summary>
+    internal static readonly IReadOnlyDictionary<string, (string Title, string Line, string Button)> OwnEnds = new Dictionary<string, (string, string, string)>
+    {
+        ["noDecoder"] = ("End_NoPicture", "End_NoDecoder_Line", TryAgain),
+    };
+
     private const string AskAgain = "AskAgain", TryAgain = "TryAgain";
 
     /// <summary>The words for an end. A later PadForge may have reasons this
@@ -158,7 +165,7 @@ internal static class ScreenWords
     /// yet.</param>
     internal static (string Title, string Line, string Button) End(string why, string pc, long left, long wait)
     {
-        var (title, line, button) = Ends.TryGetValue(why ?? "", out var end) ? end : Ends["failed"];
+        var (title, line, button) = Ends.TryGetValue(why ?? "", out var end) || OwnEnds.TryGetValue(why ?? "", out end) ? end : Ends["failed"];
         return (Own(title), why == "paused" ? Paused(left) : line.Length == 0 ? "" : OfPc(line, pc),
             wait <= 0 || button is not (AskAgain or TryAgain) ? Own(button) : Own(button + "_Wait_Format", Clock(wait)));
     }

@@ -36,9 +36,14 @@ static class StreamTry
                     continue;
                 }
                 if (host.Display.Numbers() is not { } n) continue;
+                // A time that nobody measured is a question mark: the way there
+                // and back before the PC's first answer, and the delay when no
+                // picture came to the display since the last line.
+                string Ms(bool known, double ms) => known ? ms.ToString("F1", CultureInfo.InvariantCulture) + "ms" : "?";
+                bool shown = n.Screen.MostMicros > 0;
                 line(string.Create(CultureInfo.InvariantCulture,
-                    $"STREAM {n.State} pictures={n.Link.Pictures} lost={n.Link.Lost} repaired={n.Link.Repaired} rtt={n.Link.RoundTrip / 10_000.0:F1}ms"
-                    + $" shown={n.Screen.PicturesPerSecond:F2}/s gaps={n.Screen.Gaps} delay={n.Screen.MedianMicros / 1000.0:F1}ms most={n.Screen.MostMicros / 1000.0:F1}ms"
+                    $"STREAM {n.State} pictures={n.Link.Pictures} lost={n.Link.Lost} repaired={n.Link.Repaired} rtt={Ms(n.Link.RoundTrip >= 0, n.Link.RoundTrip / 10_000.0)}"
+                    + $" shown={n.Screen.PicturesPerSecond:F2}/s gaps={n.Screen.Gaps} delay={Ms(shown, n.Screen.MedianMicros / 1000.0)} most={Ms(shown, n.Screen.MostMicros / 1000.0)}"
                     + $" {n.Screen.Width}x{n.Screen.Height}"));
             }
         }) { IsBackground = true, Name = "stream try" }.Start();

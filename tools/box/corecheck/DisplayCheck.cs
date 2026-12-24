@@ -123,6 +123,7 @@ static class DisplayCheck
         Add("refused", Facts(Play(LinkWatchState.Ended, why: "refused")));
         Add("too-soon", Facts(Play(LinkWatchState.Ended, why: "tooSoon", until: 91_000)));
         Add("lost", Facts(Play(LinkWatchState.Ended, shown: true, why: "lost")) with { Labels = OskFamily.Nintendo });
+        Add("no-decoder", Facts(Play(LinkWatchState.Ended, shown: true, why: "noDecoder")));
         var two = Play(LinkWatchState.Watching, shown: true) with { Name = "DESKTOP-7GK2LQ1", Monitors = [new(@"\\.\DISPLAY1", 2560, 1440), new(@"\\.\DISPLAY2", 1920, 1080)], View = new ScreenView { Quality = "best", Display = @"\\.\DISPLAY2" } };
         Add("menu", Facts(two), menu: true);
         Add("menu-one", Facts(Play(LinkWatchState.Watching, shown: true) with { View = new ScreenView { Sound = false } }) with { Labels = OskFamily.PlayStation }, menu: true);
@@ -192,6 +193,8 @@ static class DisplayCheck
         Is("an end after a picture", Over("lost", shown: true), "Veil: Connection Lost / Desk did not come back. (>Try Again, Back)");
         Is("one of a later PadForge", Over("moonrise"), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
         Is("one without a word", Over(null), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
+        Is("one of the box itself", Over("noDecoder", shown: true), "Veil: No Picture / The video decoder of this device failed again and again. Restarting the device can help. (>Try Again, Back)");
+        Is("whose word is none of the PC's", !ScreenWords.OwnEnds.Keys.Any(ScreenWords.Ends.ContainsKey));
         Is("the PC does not want to be asked yet", Over("tooSoon", 91_000), "Full: Not Yet / Desk takes no new request from this device yet. (>Ask Again in 1:30 off, Back)");
         Is("and now it may be", Over("tooSoon", 900), "Full: Not Yet / Desk takes no new request from this device yet. (>Ask Again, Back)");
         foreach (var (seconds, wanted) in new[] { (0, "later"), (30, "in a minute"), (60, "in a minute"), (61, "in 2 minutes"), (1500, "in 25 minutes"), (5400, "in 90 minutes"), (7000, "in 2 hours"), (86_400, "in 24 hours") })

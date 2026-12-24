@@ -161,7 +161,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// <summary>The numbers of the stream that is shown, or null.</summary>
     internal StreamNumbers? Numbers()
     {
-        lock (_gate) return _play is { } play ? new StreamNumbers(play.Watch.State, play.Watch.Why, play.Watch.Numbers, _screen.Numbers()) : null;
+        lock (_gate) return _play is { } play ? new StreamNumbers(play.State, play.Why, play.Watch.Numbers, _screen.Numbers()) : null;
     }
 
     /// <summary>The display that is on, and the PC that was asked for its
@@ -171,7 +171,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     {
         get
         {
-            lock (_gate) return (_screen?.Display, _play is { } play && play.Watch.State != LinkWatchState.Ended ? _pc : null);
+            lock (_gate) return (_screen?.Display, _play is { } play && play.State != LinkWatchState.Ended ? _pc : null);
         }
     }
 
@@ -565,7 +565,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         Address = _host.Address, Code = _code, Holds = _holds, Touched = _touch.OnRow, Fingers = MenuClock.NowMs - _feltAt < UsedMs, Keyed = IsKeyed, Keyboard = _host.Keys?.Pages?.HasKeyboard == true, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
         Play = _play == null ? null : new ScreenPlay(_pc, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"))
         {
-            State = _state, Why = _play.Watch.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
+            State = _state, Why = _play.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
         },
     };
 
@@ -636,7 +636,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
             catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
         }
         if (!_hasShown && _began == play) _hasShown = true;
-        var state = play.Watch.State;
+        var state = play.State;
         if (state == _state) return;
         _state = state;
         if (state != LinkWatchState.Ended)
@@ -645,9 +645,9 @@ sealed class StreamClient : IScreenOrders, IDisposable
             return;
         }
         // The word comes from another PC, and a later PadForge has new ones.
-        string why = play.Watch.Why;
+        string why = play.Why;
         _log("display: " + state + ", " + (why.Length <= 20 && why.All(char.IsAsciiLetter) ? why : "for a reason that is no word"));
-        _until = play.Watch.Seconds is > 0 and int seconds ? now + seconds * 1000L : 0;
+        _until = play.Seconds is > 0 and int seconds ? now + seconds * 1000L : 0;
         _picked.Over(lost: why == "lost");
         _light.Light(now);
     }

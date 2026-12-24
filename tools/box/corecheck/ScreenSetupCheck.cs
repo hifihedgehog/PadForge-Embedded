@@ -429,7 +429,10 @@ static class ScreenSetupCheck
         next = N(1_250_500, 1004, 0);
         gauge.Look(over with { Page = new("menu", ScreenGround.Beside, "Desk") }, 6200);
         Is("there they are again", gauge.Text, "60 fps    12 ms    10.0 Mbit/s    0.0% lost");
-        Is("without a picture they go", gauge.Look(over with { Picture = default }, 6300) && gauge.Place.Empty);
+        next = N(1_250_500, 1004, 0, micros: 0, rate: 0);
+        gauge.Look(over, 7200);
+        Is("while the PC's screen stands still, no picture is on its way", gauge.Text, "0 fps    0.0 Mbit/s    0.0% lost");
+        Is("without a picture they go", gauge.Look(over with { Picture = default }, 7300) && gauge.Place.Empty);
     }
 
     static int Picture(string folder)
