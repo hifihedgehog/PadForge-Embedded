@@ -16,7 +16,42 @@
 # The boot order is left alone: a box starts from its card, which is first
 # in the default order. Boards with no bootloader image to update, such as
 # the Pi 3, are left alone. Run as root.
+#
+# On a Raspberry Pi 5 these tools write the bootloader's memory at once.
+# This runs at a card's first start, when somebody may well pull the cable
+# because the computer shows nothing yet, and half a bootloader does not
+# start the board again. So RPI_EEPROM_IMMEDIATE_UPDATE=0 has them do it as
+# on a Raspberry Pi 4: the image waits on the card, and recovery.bin beside
+# it writes it at the next start. A cut in the middle of that does no harm,
+# since recovery.bin runs at every start until it is done (Raspberry Pi's
+# documentation, boot-eeprom.adoc).
+#
+# A Raspberry Pi 5 with a bootloader from before September 23, 2026 gets the
+# newest one even when network install is off already. The bootloader agrees
+# with the computer at the USB-C port on the power, and until then it left
+# out that the board wants to talk over USB as well. Some computers then keep
+# the port's data off, a Mac mini and an iPad among them, and nothing that
+# runs on the Pi afterwards turns it on (raspberrypi/linux issue 6569).
+# Raspberry Pi's own service leaves a bootloader from May 8, 2025 or later
+# as it is (BOOTLOADER_AUTO_UPDATE_MIN_VERSION in rpi-eeprom-update).
+#
+#   bootloader-settings           does all this
+#   bootloader-settings --usb-c   changes nothing, and succeeds when the
+#                                 bootloader is too old for the USB-C port
 set -eu
+
+# The board and the running bootloader's build time, as rpi-eeprom-update
+# reads it (readDtInt). 1790165383 is the build time of the image of
+# September 23, 2026 (firmware-2712/versions.txt in raspberrypi/rpi-eeprom).
+too_old_for_usb_c() {
+    tr '\0' '\n' < /proc/device-tree/compatible | grep -qx 'brcm,bcm2712' || return 1
+    built=$(od -v -An -t x1 /proc/device-tree/chosen/bootloader/build-timestamp 2> /dev/null | tr -d ' \n')
+    [ -n "$built" ] && [ "$((0x$built))" -lt 1790165383 ]
+}
+
+if [ "${1:-}" = --usb-c ]; then
+    if too_old_for_usb_c; then exit 0; else exit 1; fi
+fi
 latest=$(rpi-eeprom-update -l 2> /dev/null) || latest=""
 if [ -z "$latest" ] || [ ! -f "$latest" ]; then
     echo "bootloader-settings: no bootloader image for this board, nothing changed"
@@ -26,10 +61,17 @@ current=$(rpi-eeprom-config 2> /dev/null) || {
     echo "bootloader-settings: the bootloader's settings could not be read, nothing changed"
     exit 0
 }
+# Raspberry Pi's documentation asks every script that updates a bootloader to
+# leave a frozen one as it is (FREEZE_VERSION in eeprom-bootloader.adoc).
+# rpi-eeprom-config --apply writes over it all the same.
+if printf '%s\n' "$current" | grep -q '^FREEZE_VERSION=1'; then
+    echo "bootloader-settings: the bootloader's version is frozen (FREEZE_VERSION=1), nothing changed"
+    exit 0
+fi
 # Unset, NET_INSTALL_ENABLED is 1 and NET_INSTALL_AT_POWER_ON is 0.
 enabled=$(printf '%s\n' "$current" | sed -n 's/^NET_INSTALL_ENABLED=//p' | sort -u)
 atpower=$(printf '%s\n' "$current" | sed -n 's/^NET_INSTALL_AT_POWER_ON=//p' | sort -u)
-if [ "$enabled" = 0 ] && { [ -z "$atpower" ] || [ "$atpower" = 0 ]; }; then
+if [ "$enabled" = 0 ] && { [ -z "$atpower" ] || [ "$atpower" = 0 ]; } && ! too_old_for_usb_c; then
     echo "bootloader-settings: network install is off already, nothing changed"
     exit 0
 fi
@@ -37,7 +79,7 @@ f=$(mktemp)
 printf '%s\n' "$current" | grep -v -E '^(NET_INSTALL_ENABLED|NET_INSTALL_AT_POWER_ON)=' > "$f" || true
 printf '\n[all]\nNET_INSTALL_ENABLED=0\nNET_INSTALL_AT_POWER_ON=0\n' >> "$f"
 status=0
-rpi-eeprom-config --apply "$f" || status=$?
+RPI_EEPROM_IMMEDIATE_UPDATE=0 rpi-eeprom-config --apply "$f" || status=$?
 rm -f "$f"
 [ "$status" = 0 ] || exit "$status"
-echo "bootloader-settings: network install turned off, from the next boot"
+echo "bootloader-settings: ${latest##*/} with network install off, from the next boot"

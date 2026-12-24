@@ -1,0 +1,42 @@
+#!/bin/sh
+# Restarts a Raspberry Pi 5 once when its bootloader is too old for the USB-C
+# port. bootloader-settings says what is wrong with it, and has the newest
+# one written at the next start. Without this restart the computer at the
+# cable could see nothing until somebody switches the Pi off and on.
+#
+# The unit goes off before the restart. A board that keeps its bootloader
+# whatever is laid out for it is restarted once and never again.
+
+set -eu
+
+settings=/usr/lib/padforge-embedded/bootloader-settings
+# Raspberry Pi's tool leaves this file once an image lies ready for the next
+# start (markUpdatePending in rpi-eeprom-update).
+pending=/run/rpi-eeprom-update-pending
+
+"$settings" --usb-c || exit 0
+
+# The unit has been started with the system, and this waits for it. It runs
+# once for each card, so on a card that another Pi has started before, the
+# settings are written here.
+systemctl start padforge-embedded-bootloader.service || true
+[ -e "$pending" ] || "$settings" || true
+
+# The restart must not cut the rest of a card's first start short. These
+# units are at work already or done, and this waits for them. The last one
+# waits for the root file system to grow, which takes 23 seconds on a card of
+# 1 TB in a Raspberry Pi 400.
+for unit in rpi-preseed padforge-embedded-hostname padforge-embedded-resize; do
+  if systemctl --quiet is-enabled "$unit.service"; then
+    systemctl start "$unit.service" || true
+  fi
+done
+
+systemctl disable padforge-embedded-usbport.service
+if [ ! -e "$pending" ]; then
+  echo "padforge-embedded-usbport: no newer bootloader was laid out, so there is no restart"
+  exit 0
+fi
+sync
+echo "padforge-embedded-usbport: restarting for the new bootloader"
+systemctl reboot

@@ -43,7 +43,7 @@ A card from Imager with these settings skipped has been set up from a phone. No 
 
 ## First start
 
-The first start takes a few minutes, while the card's file system grows to fill the card.
+The first start takes a few minutes, while the card's file system grows to fill the card. A Raspberry Pi 5 with an older bootloader gets a new one then, and restarts once by itself.
 
 Without a network, the Pi opens a Wi-Fi network of its own, named `PadForge-Setup-` and a number:
 

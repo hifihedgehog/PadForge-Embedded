@@ -1,0 +1,18 @@
+# Restarts a Raspberry Pi 5 once when its bootloader is too old for the USB-C
+# port (/usr/lib/padforge-embedded-firstboot/usbport). It runs before the
+# setup network opens and before the program shows its pages, so the restart
+# takes nothing away from anybody. After five minutes both start all the same.
+#
+# On every other board the script ends at once, and the unit stays on, since
+# a card can move to another Pi.
+[Unit]
+Description=Check the bootloader for the USB-C port of a Raspberry Pi 5
+Before=padforge-embedded-setup.service padforge-embedded.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/padforge-embedded-firstboot/usbport
+TimeoutStartSec=5min
+
+[Install]
+WantedBy=multi-user.target

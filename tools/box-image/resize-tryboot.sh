@@ -56,7 +56,7 @@ prepare)
     install -m 0644 "$d/padforge-embedded-resize.service" /usr/lib/systemd/system/padforge-embedded-resize.service
     systemctl daemon-reload
     systemctl enable padforge-embedded-resize.service
-    sed 's/^auto_initramfs=1$/auto_initramfs=0/' "$fw/config.txt" > "$fw/tryboot.txt"
+    sed -e 's/^auto_initramfs=1$/auto_initramfs=0/' -e '/^initramfs /d' "$fw/config.txt" > "$fw/tryboot.txt"
     printf '[all]\ninitramfs initramfs-test followkernel\ncmdline=cmdline-test.txt\n' >> "$fw/tryboot.txt"
     has_word "$fw/cmdline.txt" || sed -i 's/$/ resize/' "$fw/cmdline.txt"
     sed 's/$/ panic=10/' "$fw/cmdline.txt" > "$fw/cmdline-test.txt"

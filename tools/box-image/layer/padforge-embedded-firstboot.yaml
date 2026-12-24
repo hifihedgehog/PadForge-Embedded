@@ -10,7 +10,9 @@
 #  OS. The root partition and file system grow to fill the card at the
 #  first boot, as on Raspberry Pi OS (padforge-embedded-resize in the
 #  initramfs and the unit of that name). Each card takes a hostname of its
-#  own at the first boot (padforge-embedded-hostname).
+#  own at the first boot (padforge-embedded-hostname). A Raspberry Pi 5 whose
+#  bootloader is too old for its USB-C port restarts once
+#  (padforge-embedded-usbport).
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin,openssh-server,rpi-linux-base
 # X-Env-VarRequires: IGconf_device_hostname
@@ -65,6 +67,10 @@ mmdebstrap:
       printf '%s\n' "$IGconf_device_hostname" > "$1/usr/lib/padforge-embedded-firstboot/image-hostname"
       chmod 0644 "$1/usr/lib/padforge-embedded-firstboot/image-hostname"
     - $BDEBSTRAP_HOOKS/enable-units "$1" padforge-embedded-hostname
+    - chmod 0644 $1/usr/lib/systemd/system/rpi-eeprom-update.service.d/padforge-embedded.conf
+    - chmod 0644 $1/usr/lib/systemd/system/padforge-embedded-usbport.service
+    - chmod 0755 $1/usr/lib/padforge-embedded-firstboot/usbport
+    - $BDEBSTRAP_HOOKS/enable-units "$1" padforge-embedded-usbport
     # rpi-image-gen's openssh-server layer enables sshd, and Debian's default
     # sshd_config takes passwords, so a card Imager writes with a password and
     # SSH off would still take that password over SSH. Raspberry Pi OS ships

@@ -1,0 +1,7 @@
+
+# The initramfs that belongs to kernel8.img, this card's one kernel for every
+# board. With auto_initramfs=1 a Raspberry Pi 5 whose bootloader is from
+# before May 8, 2025 picks the file by the board and not by the kernel
+# (raspberrypi/firmware issue 1965). This file has the name of
+# rpi-image-gen's own, so it takes its place.
+initramfs initramfs8 followkernel
