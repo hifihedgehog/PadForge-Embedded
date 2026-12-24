@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Acest dispozitiv arat\u0103 {0} pe alt\u0103 pagin\u0103.",
   "Box_Screen_End_Off": "Remote Play este dezactivat",
   "Box_Screen_End_Off_Line_Format": "Activa\u021bi-l \u00een PadForge pe {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} nu a putut crea imaginea.",
+  "Box_Screen_End_Failed_Line_Format": "{0} nu a putut crea imaginea. Dac\u0103 acel PC are o edi\u021bie N de Windows, instala\u021bi pe el Media Feature Pack.",
   "Box_Screen_AskAgain": "\u00centreba\u021bi din nou",
   "Box_Screen_AskAgain_Wait_Format": "\u00centreba\u021bi din nou peste {0}",
   "Box_Screen_TryAgain": "Re\u00eencercare",

@@ -204,7 +204,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Meeshaan kun {0} fuula biraa irratti agarsiisaa jira.",
   "Box_Screen_End_Off": "Remote Play cufaa dha",
   "Box_Screen_End_Off_Line_Format": "{0} irratti PadForge keessatti bani.",
-  "Box_Screen_End_Failed_Line_Format": "{0} suuraa uumuu hin dandeenye.",
+  "Box_Screen_End_Failed_Line_Format": "{0} suuraa uumuu hin dandeenye. Yoo kompiitarichi maxxansa N kan Windows qabaate, Media Feature Pack achitti fe'i.",
   "Box_Screen_AskAgain": "Irra deebi'ii gaafadhu",
   "Box_Screen_AskAgain_Wait_Format": "{0} booda irra deebi'ii gaafadhu",
   "Box_Screen_TryAgain": "Irra deebi'ii yaali",

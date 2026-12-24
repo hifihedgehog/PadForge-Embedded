@@ -222,7 +222,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Chipangizo ichi chikuonetsa {0} pa tsamba lina.",
   "Box_Screen_End_Off": "Remote Play yazimitsidwa",
   "Box_Screen_End_Off_Line_Format": "Iyatseni mu PadForge pa {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} sinathe kupanga chithunzi.",
+  "Box_Screen_End_Failed_Line_Format": "{0} sinathe kupanga chithunzi. Ngati ili ndi Windows ya mtundu wa N, ikani Media Feature Pack pa kompyutayo.",
   "Box_Screen_AskAgain": "Pemphaninso",
   "Box_Screen_AskAgain_Wait_Format": "Pemphaninso pakatha {0}",
   "Box_Screen_TryAgain": "Yesaninso",

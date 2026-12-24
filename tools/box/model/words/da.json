@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Denne enhed viser {0} p\u00e5 en anden side.",
   "Box_Screen_End_Off": "Remote Play er sl\u00e5et fra",
   "Box_Screen_End_Off_Line_Format": "Sl\u00e5 det til i PadForge p\u00e5 {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kunne ikke danne billedet.",
+  "Box_Screen_End_Failed_Line_Format": "{0} kunne ikke danne billedet. Hvis pc'en har en N-udgave af Windows, skal du installere Media Feature Pack p\u00e5 den.",
   "Box_Screen_AskAgain": "Sp\u00f8rg igen",
   "Box_Screen_AskAgain_Wait_Format": "Sp\u00f8rg igen om {0}",
   "Box_Screen_TryAgain": "Pr\u00f8v igen",

@@ -204,7 +204,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Mudziyo uyu uri kuratidza {0} pane rimwe peji.",
   "Box_Screen_End_Off": "Remote Play yakadzimwa",
   "Box_Screen_End_Off_Line_Format": "Ibatidze mu-PadForge pa{0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} haina kugona kugadzira mufananidzo.",
+  "Box_Screen_End_Failed_Line_Format": "{0} haina kugona kugadzira mufananidzo. Kana iine Windows yerudzi rweN, isa Media Feature Pack pakombiyuta iyoyo.",
   "Box_Screen_AskAgain": "Kumbira zvakare",
   "Box_Screen_AskAgain_Wait_Format": "Kumbira zvakare mushure me{0}",
   "Box_Screen_TryAgain": "Edza zvakare",

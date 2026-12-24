@@ -238,7 +238,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ginpapakita hini nga device an {0} ha iba nga pahina.",
   "Box_Screen_End_Off": "Sarado an Remote Play",
   "Box_Screen_End_Off_Line_Format": "Bukasa ini ha PadForge ha {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Diri nahimo han {0} an litrato.",
+  "Box_Screen_End_Failed_Line_Format": "Diri nahimo han {0} an litrato. Kun N edition han Windows an aada hito, i-install didto an Media Feature Pack.",
   "Box_Screen_AskAgain": "Paghangyo utro",
   "Box_Screen_AskAgain_Wait_Format": "Paghangyo utro katapos han {0}",
   "Box_Screen_TryAgain": "Sulayi utro",

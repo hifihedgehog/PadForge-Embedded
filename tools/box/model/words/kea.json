@@ -237,7 +237,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Es dispozitivu ta mostra {0} na otu p\u00e1jina.",
   "Box_Screen_End_Off": "Remote Play sta disligadu",
   "Box_Screen_End_Off_Line_Format": "Liga-l na PadForge na {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ka konsigi faze imajen.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ka konsigi faze imajen. Si kel PC la ten un edison N di Windows, instala Media Feature Pack na el.",
   "Box_Screen_AskAgain": "Pergunta otu b\u00eas",
   "Box_Screen_AskAgain_Wait_Format": "Pergunta otu b\u00eas dentu di {0}",
   "Box_Screen_TryAgain": "Tenta otu b\u00eas",

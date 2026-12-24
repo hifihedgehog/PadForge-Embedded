@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "\u6b64\u88dd\u7f6e\u6b63\u5728\u53e6\u4e00\u500b\u9801\u9762\u4e0a\u986f\u793a {0}\u3002",
   "Box_Screen_End_Off": "Remote Play \u5df2\u95dc\u9589",
   "Box_Screen_End_Off_Line_Format": "\u8acb\u5728 {0} \u4e0a\u7684 PadForge \u4e2d\u958b\u555f\u3002",
-  "Box_Screen_End_Failed_Line_Format": "{0} \u672a\u80fd\u7522\u751f\u756b\u9762\u3002",
+  "Box_Screen_End_Failed_Line_Format": "{0} \u672a\u80fd\u7522\u751f\u756b\u9762\u3002\u5982\u679c\u90a3\u53f0\u96fb\u8166\u4f7f\u7528 Windows \u7684 N \u7248\u672c\uff0c\u8acb\u5728\u8a72\u96fb\u8166\u4e0a\u5b89\u88dd Media Feature Pack\u3002",
   "Box_Screen_AskAgain": "\u518d\u6b21\u8981\u6c42",
   "Box_Screen_AskAgain_Wait_Format": "{0} \u5f8c\u518d\u6b21\u8981\u6c42",
   "Box_Screen_TryAgain": "\u518d\u8a66\u4e00\u6b21",

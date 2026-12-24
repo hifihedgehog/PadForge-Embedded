@@ -214,7 +214,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Sedirisiwa se se bontsha {0} mo tsebeng e nngwe.",
   "Box_Screen_End_Off": "Remote Play e timilwe",
   "Box_Screen_End_Off_Line_Format": "E bulele mo PadForge mo {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ga e a kgona go dira setshwantsho.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ga e a kgona go dira setshwantsho. Fa e na le kgatiso ya N ya Windows, tsenya Media Feature Pack mo go yone.",
   "Box_Screen_AskAgain": "Kopa gape",
   "Box_Screen_AskAgain_Wait_Format": "Kopa gape morago ga {0}",
   "Box_Screen_TryAgain": "Leka gape",

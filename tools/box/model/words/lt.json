@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "\u0160is \u012frenginys rodo kompiuter\u012f {0} kitame puslapyje.",
   "Box_Screen_End_Off": "\u201eRemote Play\u201c i\u0161jungta",
   "Box_Screen_End_Off_Line_Format": "\u012ejunkite j\u0105 programoje \u201ePadForge\u201c kompiuteryje {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Kompiuteriui {0} nepavyko sukurti vaizdo.",
+  "Box_Screen_End_Failed_Line_Format": "Kompiuteriui {0} nepavyko sukurti vaizdo. Jei jame yra \u201eWindows\u201c N leidimas, \u012fdiekite jame \u201eMedia Feature Pack\u201c.",
   "Box_Screen_AskAgain": "Klausti dar kart\u0105",
   "Box_Screen_AskAgain_Wait_Format": "Klausti dar kart\u0105 po {0}",
   "Box_Screen_TryAgain": "Bandyti dar kart\u0105",

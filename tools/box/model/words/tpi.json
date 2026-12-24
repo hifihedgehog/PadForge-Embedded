@@ -227,7 +227,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Dispela masin i soim {0} long narapela pes.",
   "Box_Screen_End_Off": "Remote Play i of",
   "Box_Screen_End_Off_Line_Format": "Onim long PadForge long {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} i no inap wokim piksa.",
+  "Box_Screen_End_Failed_Line_Format": "{0} i no inap wokim piksa. Sapos em i gat N edisen bilong Windows, instolim Media Feature Pack long en.",
   "Box_Screen_AskAgain": "Askim gen",
   "Box_Screen_AskAgain_Wait_Format": "Askim gen bihain long {0}",
   "Box_Screen_TryAgain": "Traim gen",

@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Thi\u1ebft b\u1ecb n\u00e0y \u0111ang hi\u1ec7n {0} tr\u00ean m\u1ed9t trang kh\u00e1c.",
   "Box_Screen_End_Off": "Remote Play \u0111ang t\u1eaft",
   "Box_Screen_End_Off_Line_Format": "H\u00e3y b\u1eadt Remote Play trong PadForge tr\u00ean {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kh\u00f4ng t\u1ea1o \u0111\u01b0\u1ee3c h\u00ecnh \u1ea3nh.",
+  "Box_Screen_End_Failed_Line_Format": "{0} kh\u00f4ng t\u1ea1o \u0111\u01b0\u1ee3c h\u00ecnh \u1ea3nh. N\u1ebfu PC \u0111\u00f3 d\u00f9ng phi\u00ean b\u1ea3n N c\u1ee7a Windows, h\u00e3y c\u00e0i \u0111\u1eb7t Media Feature Pack tr\u00ean PC \u0111\u00f3.",
   "Box_Screen_AskAgain": "H\u1ecfi l\u1ea1i",
   "Box_Screen_AskAgain_Wait_Format": "H\u1ecfi l\u1ea1i sau {0}",
   "Box_Screen_TryAgain": "Th\u1eed l\u1ea1i",

@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Den h\u00e4r enheten visar {0} p\u00e5 en annan sida.",
   "Box_Screen_End_Off": "Remote Play \u00e4r av",
   "Box_Screen_End_Off_Line_Format": "Sl\u00e5 p\u00e5 det i PadForge p\u00e5 {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kunde inte skapa bilden.",
+  "Box_Screen_End_Failed_Line_Format": "{0} kunde inte skapa bilden. Om datorn har en N-utg\u00e5va av Windows installerar du Media Feature Pack p\u00e5 den.",
   "Box_Screen_AskAgain": "Fr\u00e5ga igen",
   "Box_Screen_AskAgain_Wait_Format": "Fr\u00e5ga igen om {0}",
   "Box_Screen_TryAgain": "F\u00f6rs\u00f6k igen",

@@ -226,7 +226,7 @@
   "Box_Screen_End_Replaced_Line_Format": "\u1eb8\u0300r\u1ecd y\u00ec\u00ed \u0144 fi {0} h\u00e0n l\u00f3r\u00ed oj\u00fa \u00ecw\u00e9 m\u00edr\u00e0n.",
   "Box_Screen_End_Off": "Remote Play w\u00e0 n\u00ed p\u00edpa",
   "Box_Screen_End_Off_Line_Format": "T\u00e0n \u00e1n n\u00edn\u00fa PadForge l\u00f3r\u00ed {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} k\u00f2 l\u00e8 \u1e63e \u00e0w\u00f2r\u00e1n n\u00e1\u00e0.",
+  "Box_Screen_End_Failed_Line_Format": "{0} k\u00f2 l\u00e8 \u1e63e \u00e0w\u00f2r\u00e1n n\u00e1\u00e0. T\u00ed \u00f3 b\u00e1 n\u00ed \u1eb9\u0300d\u00e0 N ti Windows, fi Media Feature Pack s\u00f3r\u00ed k\u1ecd\u0300\u01f9p\u00fat\u00e0 n\u00e1\u00e0.",
   "Box_Screen_AskAgain": "T\u00fan b\u00e9\u00e8r\u00e8",
   "Box_Screen_AskAgain_Wait_Format": "T\u00fan b\u00e9\u00e8r\u00e8 l\u1eb9\u0301y\u00ecn {0}",
   "Box_Screen_TryAgain": "T\u00fan gb\u00ecy\u00e0nj\u00fa",

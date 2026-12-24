@@ -528,7 +528,7 @@ internal static class PlatformWords
         ["Box_Screen_End_Replaced_Line_Format"] = "This device shows {0} on another page.",
         ["Box_Screen_End_Off"] = "Remote Play Is Off",
         ["Box_Screen_End_Off_Line_Format"] = "Turn it on in PadForge on {0}.",
-        ["Box_Screen_End_Failed_Line_Format"] = "{0} could not make the picture.",
+        ["Box_Screen_End_Failed_Line_Format"] = "{0} could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there.",
         ["Box_Screen_AskAgain"] = "Ask Again",
         ["Box_Screen_AskAgain_Wait_Format"] = "Ask Again in {0}",
         ["Box_Screen_TryAgain"] = "Try Again",

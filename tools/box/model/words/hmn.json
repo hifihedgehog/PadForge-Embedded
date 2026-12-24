@@ -215,7 +215,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Lub khoom siv no tab tom qhia {0} ntawm lwm nplooj.",
   "Box_Screen_End_Off": "Remote Play kaw lawm",
   "Box_Screen_End_Off_Line_Format": "Qhib nws hauv PadForge ntawm {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ua tsis tau daim duab.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ua tsis tau daim duab. Yog nws siv Windows hom N, nruab Media Feature Pack rau hauv lub computer ntawd.",
   "Box_Screen_AskAgain": "Thov dua",
   "Box_Screen_AskAgain_Wait_Format": "Thov dua hauv {0}",
   "Box_Screen_TryAgain": "Sim dua",

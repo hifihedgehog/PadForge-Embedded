@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "E aparato aki ta mustra {0} riba un otro p\u00e1gina.",
   "Box_Screen_End_Off": "Remote Play ta desaktiv\u00e1",
   "Box_Screen_End_Off_Line_Format": "Aktiv\u00e1 e den PadForge riba {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} no por a traha e im\u00e1gen.",
+  "Box_Screen_End_Failed_Line_Format": "{0} no por a traha e im\u00e1gen. Si e tin un edishon N di Windows, instal\u00e1 Media Feature Pack riba dje.",
   "Box_Screen_AskAgain": "Puntra atrobe",
   "Box_Screen_AskAgain_Wait_Format": "Puntra atrobe den {0}",
   "Box_Screen_TryAgain": "Purba atrobe",

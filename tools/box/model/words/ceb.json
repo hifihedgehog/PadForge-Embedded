@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Gipakita niini nga device ang {0} sa laing panid.",
   "Box_Screen_End_Off": "Naka-off ang Remote Play",
   "Box_Screen_End_Off_Line_Format": "I-on kini sa PadForge sa {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Wala mahimo sa {0} ang hulagway.",
+  "Box_Screen_End_Failed_Line_Format": "Wala mahimo sa {0} ang hulagway. Kon N edition sa Windows ang anaa niini, i-install didto ang Media Feature Pack.",
   "Box_Screen_AskAgain": "Pananghid pag-usab",
   "Box_Screen_AskAgain_Wait_Format": "Pananghid pag-usab human sa {0}",
   "Box_Screen_TryAgain": "Sulayi pag-usab",

@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Mae'r ddyfais hon yn dangos {0} ar dudalen arall.",
   "Box_Screen_End_Off": "Mae Remote Play i Ffwrdd",
   "Box_Screen_End_Off_Line_Format": "Trowch ef ymlaen yn PadForge ar {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Methodd {0} \u00e2 chreu'r llun.",
+  "Box_Screen_End_Failed_Line_Format": "Methodd {0} \u00e2 chreu'r llun. Os oes ganddo rifyn N o Windows, gosodwch y Media Feature Pack yno.",
   "Box_Screen_AskAgain": "Gofyn Eto",
   "Box_Screen_AskAgain_Wait_Format": "Gofyn Eto mewn {0}",
   "Box_Screen_TryAgain": "Ceisio Eto",

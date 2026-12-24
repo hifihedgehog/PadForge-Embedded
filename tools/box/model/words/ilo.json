@@ -221,7 +221,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ipakpakita daytoy a device ti {0} iti sabali a panid.",
   "Box_Screen_End_Off": "Naiddep ti Remote Play",
   "Box_Screen_End_Off_Line_Format": "Isindim iti PadForge iti {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Saan a naaramid ti {0} ti ladawan.",
+  "Box_Screen_End_Failed_Line_Format": "Saan a naaramid ti {0} ti ladawan. No N nga edision ti Windows ti adda iti dayta, ikabil sadiay ti Media Feature Pack.",
   "Box_Screen_AskAgain": "Agdawat manen",
   "Box_Screen_AskAgain_Wait_Format": "Agdawat manen kalpasan ti {0}",
   "Box_Screen_TryAgain": "Padasen manen",

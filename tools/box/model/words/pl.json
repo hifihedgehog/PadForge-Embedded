@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "To urz\u0105dzenie pokazuje {0} na innej stronie.",
   "Box_Screen_End_Off": "Funkcja Remote Play jest wy\u0142\u0105czona",
   "Box_Screen_End_Off_Line_Format": "W\u0142\u0105cz j\u0105 w programie PadForge na komputerze {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Komputer {0} nie m\u00f3g\u0142 utworzy\u0107 obrazu.",
+  "Box_Screen_End_Failed_Line_Format": "Komputer {0} nie m\u00f3g\u0142 utworzy\u0107 obrazu. Je\u015bli ma system Windows w wersji N, zainstaluj na nim Media Feature Pack.",
   "Box_Screen_AskAgain": "Zapytaj ponownie",
   "Box_Screen_AskAgain_Wait_Format": "Zapytaj ponownie za {0}",
   "Box_Screen_TryAgain": "Spr\u00f3buj ponownie",

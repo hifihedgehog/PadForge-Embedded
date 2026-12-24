@@ -192,7 +192,7 @@
   "Box_Screen_End_Replaced_Line_Format": "E vakaraitaka tiko na iyaya oqo na {0} ena dua tale na tabana.",
   "Box_Screen_End_Off": "E vakamatei tu na Remote Play",
   "Box_Screen_End_Off_Line_Format": "Vakacilava ena PadForge ena {0}.",
-  "Box_Screen_End_Failed_Line_Format": "E sega ni rawa ni cakava na itaba na {0}.",
+  "Box_Screen_End_Failed_Line_Format": "E sega ni rawa ni cakava na itaba na {0}. Ke tiko kina e dua na Windows N edition, vakacuruma kina na Media Feature Pack.",
   "Box_Screen_AskAgain": "Kerea tale",
   "Box_Screen_AskAgain_Wait_Format": "Kerea tale ena {0}",
   "Box_Screen_TryAgain": "Tovolea tale",

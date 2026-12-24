@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ez az eszk\u00f6z egy m\u00e1sik oldalon mutatja a k\u00f6vetkez\u0151t: {0}.",
   "Box_Screen_End_Off": "A Remote Play ki van kapcsolva",
   "Box_Screen_End_Off_Line_Format": "Kapcsolja be a PadForge-ban a(z) {0} g\u00e9pen.",
-  "Box_Screen_End_Failed_Line_Format": "A(z) {0} nem tudta el\u0151\u00e1ll\u00edtani a k\u00e9pet.",
+  "Box_Screen_End_Failed_Line_Format": "A(z) {0} nem tudta el\u0151\u00e1ll\u00edtani a k\u00e9pet. Ha a sz\u00e1m\u00edt\u00f3g\u00e9pen a Windows N kiad\u00e1sa fut, telep\u00edtse r\u00e1 a Media Feature Pack csomagot.",
   "Box_Screen_AskAgain": "\u00daj k\u00e9r\u00e9s",
   "Box_Screen_AskAgain_Wait_Format": "\u00daj k\u00e9r\u00e9s {0} m\u00falva",
   "Box_Screen_TryAgain": "\u00dajrapr\u00f3b\u00e1l\u00e1s",

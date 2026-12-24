@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "T\u00e4m\u00e4 laite n\u00e4ytt\u00e4\u00e4 tietokonetta {0} toisella sivulla.",
   "Box_Screen_End_Off": "Remote Play on pois p\u00e4\u00e4lt\u00e4",
   "Box_Screen_End_Off_Line_Format": "Kytke se p\u00e4\u00e4lle PadForgessa tietokoneella {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ei voinut muodostaa kuvaa.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ei voinut muodostaa kuvaa. Jos tietokoneessa on Windowsin N-versio, asenna siihen Media Feature Pack.",
   "Box_Screen_AskAgain": "Kysy uudelleen",
   "Box_Screen_AskAgain_Wait_Format": "Kysy uudelleen {0} kuluttua",
   "Box_Screen_TryAgain": "Yrit\u00e4 uudelleen",

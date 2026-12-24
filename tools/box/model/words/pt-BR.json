@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Este dispositivo mostra {0} em outra p\u00e1gina.",
   "Box_Screen_End_Off": "O Remote Play Est\u00e1 Desativado",
   "Box_Screen_End_Off_Line_Format": "Ative-o no PadForge de {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} n\u00e3o conseguiu criar a imagem.",
+  "Box_Screen_End_Failed_Line_Format": "{0} n\u00e3o conseguiu criar a imagem. Se esse PC tiver uma edi\u00e7\u00e3o N do Windows, instale o Media Feature Pack nele.",
   "Box_Screen_AskAgain": "Perguntar Novamente",
   "Box_Screen_AskAgain_Wait_Format": "Perguntar Novamente em {0}",
   "Box_Screen_TryAgain": "Tentar Novamente",

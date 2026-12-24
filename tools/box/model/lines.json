@@ -3833,7 +3833,7 @@
       },
       {
         "first": 8011,
-        "last": 23716
+        "last": 23718
       }
     ],
     "check": {
@@ -3864,7 +3864,7 @@
       "8009": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
       "8010": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
       "8011": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "23716": "}",
+      "23718": "}",
       "1059": "// A window that watches another PC may give it this one's keyboard",
       "1062": "InputHookManager.Capture.HooksFree += OnHooksFree;",
       "2793": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",

@@ -216,7 +216,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Esi sixhobo sibonisa i-{0} kwelinye iphepha.",
   "Box_Screen_End_Off": "I-Remote Play icinyiwe",
   "Box_Screen_End_Off_Line_Format": "Yivule kwi-PadForge ekwi-{0}.",
-  "Box_Screen_End_Failed_Line_Format": "I-{0} ayikwazanga ukwenza umfanekiso.",
+  "Box_Screen_End_Failed_Line_Format": "I-{0} ayikwazanga ukwenza umfanekiso. Ukuba inoguqulelo lwe-N lwe-Windows, faka i-Media Feature Pack kuloo khompyutha.",
   "Box_Screen_AskAgain": "Cela kwakhona",
   "Box_Screen_AskAgain_Wait_Format": "Cela kwakhona emva kwe-{0}",
   "Box_Screen_TryAgain": "Zama kwakhona",

@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Appareil oyo ezali kolakisa {0} na lokasa mosusu.",
   "Box_Screen_End_Off": "Remote Play ezimi",
   "Box_Screen_End_Off_Line_Format": "Pelisa yango na PadForge oyo ezali na {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ekokaki kosala elili te.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ekokaki kosala elili te. Soki ezali na version N ya Windows, installer Media Feature Pack na ordinatere yango.",
   "Box_Screen_AskAgain": "Kosenga lisusu",
   "Box_Screen_AskAgain_Wait_Format": "Kosenga lisusu sima ya {0}",
   "Box_Screen_TryAgain": "Komeka lisusu",

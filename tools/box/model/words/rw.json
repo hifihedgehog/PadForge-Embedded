@@ -207,7 +207,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Iki gikoresho kirerekana {0} ku rundi rupapuro.",
   "Box_Screen_End_Off": "Remote Play irafunze",
   "Box_Screen_End_Off_Line_Format": "Yifungure muri PadForge iri kuri {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ntiyashoboye gukora ishusho.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ntiyashoboye gukora ishusho. Niba ifite verisiyo ya N ya Windows, shyira Media Feature Pack muri iyo mudasobwa.",
   "Box_Screen_AskAgain": "Ongera usabe",
   "Box_Screen_AskAgain_Wait_Format": "Ongera usabe nyuma ya {0}",
   "Box_Screen_TryAgain": "Ongera ugerageze",

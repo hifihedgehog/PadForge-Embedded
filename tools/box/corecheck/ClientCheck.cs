@@ -895,7 +895,7 @@ static partial class ClientCheck
         box.Pads.Press(PadKey.Accept);
         Is("the PC is asked again", pc.Next(), Playing);
         pc.End("""{"type":"ended","why":"a new\nreason","seconds":0}""");
-        Comes("a reason this version does not know", () => box.Shows, "No Picture / Desk could not make the picture. (>Try Again, Back)");
+        Comes("a reason this version does not know", () => box.Shows, "No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
         Is("is told as one line", box.Lines.Last(), "display: Ended, for a reason that is no word");
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Accept);

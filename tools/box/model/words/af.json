@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Hierdie toestel wys {0} op 'n ander bladsy.",
   "Box_Screen_End_Off": "Remote Play is af",
   "Box_Screen_End_Off_Line_Format": "Skakel dit aan in PadForge op {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kon nie die beeld maak nie.",
+  "Box_Screen_End_Failed_Line_Format": "{0} kon nie die beeld maak nie. As dit 'n N-uitgawe van Windows het, installeer die Media Feature Pack daar.",
   "Box_Screen_AskAgain": "Vra weer",
   "Box_Screen_AskAgain_Wait_Format": "Vra weer oor {0}",
   "Box_Screen_TryAgain": "Probeer weer",

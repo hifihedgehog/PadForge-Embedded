@@ -189,8 +189,8 @@ static class DisplayCheck
         }
         Is("an end", Over("refused"), "Full: Not Allowed / The answer on desk was Don" + (char)0x2019 + "t Allow. (>Ask Again, Back)");
         Is("an end after a picture", Over("lost", shown: true), "Veil: Connection Lost / Desk did not come back. (>Try Again, Back)");
-        Is("one of a later PadForge", Over("moonrise"), "Full: No Picture / Desk could not make the picture. (>Try Again, Back)");
-        Is("one without a word", Over(null), "Full: No Picture / Desk could not make the picture. (>Try Again, Back)");
+        Is("one of a later PadForge", Over("moonrise"), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
+        Is("one without a word", Over(null), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
         Is("the PC does not want to be asked yet", Over("tooSoon", 91_000), "Full: Not Yet / Desk did not allow this device a moment ago. (>Ask Again in 1:30 off, Back)");
         Is("and now it may be", Over("tooSoon", 900), "Full: Not Yet / Desk did not allow this device a moment ago. (>Ask Again, Back)");
         foreach (var (seconds, wanted) in new[] { (0, "later"), (30, "in a minute"), (60, "in a minute"), (61, "in 2 minutes"), (1500, "in 25 minutes"), (5400, "in 90 minutes"), (7000, "in 2 hours"), (86_400, "in 24 hours") })

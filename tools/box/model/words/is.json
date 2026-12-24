@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "\u00deetta t\u00e6ki s\u00fdnir {0} \u00e1 annarri s\u00ed\u00f0u.",
   "Box_Screen_End_Off": "Sl\u00f6kkt er \u00e1 Remote Play",
   "Box_Screen_End_Off_Line_Format": "Kveiktu \u00e1 \u00fev\u00ed \u00ed PadForge \u00e1 {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} gat ekki b\u00fai\u00f0 til myndina.",
+  "Box_Screen_End_Failed_Line_Format": "{0} gat ekki b\u00fai\u00f0 til myndina. Ef t\u00f6lvan er me\u00f0 N-\u00fatg\u00e1fu af Windows skaltu setja upp Media Feature Pack \u00e1 henni.",
   "Box_Screen_AskAgain": "Spyrja aftur",
   "Box_Screen_AskAgain_Wait_Format": "Spyrja aftur eftir {0}",
   "Box_Screen_TryAgain": "Reyna aftur",

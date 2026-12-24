@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Kifaa hiki kinaonyesha {0} kwenye ukurasa mwingine.",
   "Box_Screen_End_Off": "Remote Play Imezimwa",
   "Box_Screen_End_Off_Line_Format": "Iwashe katika PadForge kwenye {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} haikuweza kutengeneza picha.",
+  "Box_Screen_End_Failed_Line_Format": "{0} haikuweza kutengeneza picha. Ikiwa ina toleo la N la Windows, sakinisha Media Feature Pack kwenye kompyuta hiyo.",
   "Box_Screen_AskAgain": "Omba Tena",
   "Box_Screen_AskAgain_Wait_Format": "Omba Tena baada ya {0}",
   "Box_Screen_TryAgain": "Jaribu Tena",

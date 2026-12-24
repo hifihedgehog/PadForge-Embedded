@@ -239,7 +239,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ipinapahiling kan device na ini an {0} sa ibang pahina.",
   "Box_Screen_End_Off": "Naka-off an Remote Play",
   "Box_Screen_End_Off_Line_Format": "I-on ini sa PadForge sa {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Dai nagibo kan {0} an litrato.",
+  "Box_Screen_End_Failed_Line_Format": "Dai nagibo kan {0} an litrato. Kun N edition kan Windows an yaon diyan, i-install duman an Media Feature Pack.",
   "Box_Screen_AskAgain": "Maghagad giraray",
   "Box_Screen_AskAgain_Wait_Format": "Maghagad giraray pagkatapos nin {0}",
   "Box_Screen_TryAgain": "Probaran giraray",

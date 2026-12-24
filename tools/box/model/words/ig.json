@@ -219,7 +219,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ngwa\u1ecdr\u1ee5 a na-egosi {0} na peeji \u1ecdz\u1ecd.",
   "Box_Screen_End_Off": "Remote Play gbany\u1ee5r\u1ee5",
   "Box_Screen_End_Off_Line_Format": "Gbanye ya na PadForge d\u1ecb na {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} enwegh\u1ecb ike imep\u1ee5ta onyonyo ah\u1ee5.",
+  "Box_Screen_End_Failed_Line_Format": "{0} enwegh\u1ecb ike imep\u1ee5ta onyonyo ah\u1ee5. \u1ecc b\u1ee5r\u1ee5 na \u1ecd nwere \u1ee5d\u1ecb N nke Windows, w\u1ee5nye Media Feature Pack na k\u1ecdmputa ah\u1ee5.",
   "Box_Screen_AskAgain": "R\u1ecb\u1ecd \u1ecdz\u1ecd",
   "Box_Screen_AskAgain_Wait_Format": "R\u1ecb\u1ecd \u1ecdz\u1ecd mgbe {0} gachara",
   "Box_Screen_TryAgain": "Nwaa \u1ecdz\u1ecd",

@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "\uc774 \uc7a5\uce58\ub294 {0}\uc758 \ud654\uba74\uc744 \ub2e4\ub978 \ud398\uc774\uc9c0\uc5d0 \ud45c\uc2dc\ud558\uace0 \uc788\uc2b5\ub2c8\ub2e4.",
   "Box_Screen_End_Off": "Remote Play \uaebc\uc9d0",
   "Box_Screen_End_Off_Line_Format": "{0}\uc758 PadForge\uc5d0\uc11c \ucf1c\uc138\uc694.",
-  "Box_Screen_End_Failed_Line_Format": "{0}\uc5d0\uc11c \ud654\uba74\uc744 \ub9cc\ub4e4\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4.",
+  "Box_Screen_End_Failed_Line_Format": "{0}\uc5d0\uc11c \ud654\uba74\uc744 \ub9cc\ub4e4\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4. \uadf8 PC\uc758 Windows\uac00 N \uc5d0\ub514\uc158\uc774\uba74 \uadf8 PC\uc5d0 Media Feature Pack\uc744 \uc124\uce58\ud558\uc138\uc694.",
   "Box_Screen_AskAgain": "\ub2e4\uc2dc \uc694\uccad",
   "Box_Screen_AskAgain_Wait_Format": "{0} \ud6c4 \ub2e4\uc2dc \uc694\uccad",
   "Box_Screen_TryAgain": "\ub2e4\uc2dc \uc2dc\ub3c4",

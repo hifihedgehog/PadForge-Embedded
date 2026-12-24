@@ -239,7 +239,7 @@
   "Box_Screen_End_Replaced_Line_Format": "D\u00ebsen Apparat weist {0} op enger anerer S\u00e4it.",
   "Box_Screen_End_Off": "Remote Play ass aus",
   "Box_Screen_End_Off_Line_Format": "Schalt et am PadForge op {0} un.",
-  "Box_Screen_End_Failed_Line_Format": "{0} konnt d'Bild net erstellen.",
+  "Box_Screen_End_Failed_Line_Format": "{0} konnt d'Bild net erstellen. Wann op dem PC eng N-Editioun vu Windows leeft, install\u00e9iert do de Media Feature Pack.",
   "Box_Screen_AskAgain": "Nach eng K\u00e9ier froen",
   "Box_Screen_AskAgain_Wait_Format": "Nach eng K\u00e9ier froen an {0}",
   "Box_Screen_TryAgain": "Nach eng K\u00e9ier prob\u00e9ieren",

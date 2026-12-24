@@ -200,7 +200,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Sediri\u0161wa se se bont\u0161ha {0} letlakaleng le lengwe.",
   "Box_Screen_End_Off": "Remote Play e tswalet\u0161we",
   "Box_Screen_End_Off_Line_Format": "E bule ka go PadForge go {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ga se ya kgona go dira seswant\u0161ho.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ga se ya kgona go dira seswant\u0161ho. Ge e ba e na le mohuta wa N wa Windows, tsenya Media Feature Pack khomphutheng yeo.",
   "Box_Screen_AskAgain": "Kgopela gape",
   "Box_Screen_AskAgain_Wait_Format": "Kgopela gape ka morago ga {0}",
   "Box_Screen_TryAgain": "Leka gape",

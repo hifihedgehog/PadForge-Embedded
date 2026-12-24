@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "C\u01d0 sh\u00e8b\u00e8i zh\u00e8ngz\u00e0i l\u00ecng y\u00ed g\u00e8 y\u00e8mi\u00e0n sh\u00e0ng xi\u01censh\u00ec {0}.",
   "Box_Screen_End_Off": "Remote Play y\u01d0 gu\u0101nb\u00ec",
   "Box_Screen_End_Off_Line_Format": "Q\u01d0ng z\u00e0i {0} sh\u00e0ng de PadForge zh\u014dng k\u0101iq\u01d0.",
-  "Box_Screen_End_Failed_Line_Format": "{0} w\u00e8i n\u00e9ng sh\u0113ngch\u00e9ng hu\u00e0mi\u00e0n.",
+  "Box_Screen_End_Failed_Line_Format": "{0} w\u00e8i n\u00e9ng sh\u0113ngch\u00e9ng hu\u00e0mi\u00e0n. R\u00fagu\u01d2 n\u00e0 t\u00e1i di\u00e0nn\u01ceo sh\u01d0y\u00f2ng de sh\u00ec Windows N b\u01cenb\u011bn, q\u01d0ng z\u00e0i g\u0101i di\u00e0nn\u01ceo sh\u00e0ng \u0101nzhu\u0101ng Media Feature Pack.",
   "Box_Screen_AskAgain": "Z\u00e0i c\u00ec q\u01d0ngqi\u00fa",
   "Box_Screen_AskAgain_Wait_Format": "{0} h\u00f2u z\u00e0i c\u00ec q\u01d0ngqi\u00fa",
   "Box_Screen_TryAgain": "Ch\u00f3ngsh\u00ec",

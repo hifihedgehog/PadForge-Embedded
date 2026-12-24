@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "latlh tenwalDaq {0} 'angtaH janvam.",
   "Box_Screen_End_Off": "Remote Play chu'Ha'lu'",
   "Box_Screen_End_Off_Line_Format": "{0}Daq, PadForge lo'taHvIS yIchu'.",
-  "Box_Screen_End_Failed_Line_Format": "mIllogh chenmoHlaHpu'be' {0}.",
+  "Box_Screen_End_Failed_Line_Format": "mIllogh chenmoHlaHpu'be' {0}. Windows N Segh ghajchugh De'wI'vetlh, pa' Media Feature Pack yIjom.",
   "Box_Screen_AskAgain": "yItlhobqa'",
   "Box_Screen_AskAgain_Wait_Format": "{0} pIq yItlhobqa'",
   "Box_Screen_TryAgain": "yInIDqa'",

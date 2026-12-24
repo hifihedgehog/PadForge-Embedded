@@ -230,7 +230,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Mampiseho ny {0} amin'ny pejy hafa ity fitaovana ity.",
   "Box_Screen_End_Off": "Maty ny Remote Play",
   "Box_Screen_End_Off_Line_Format": "Alefaso ao amin'ny PadForge eo amin'ny {0} izy.",
-  "Box_Screen_End_Failed_Line_Format": "Tsy afaka namorona ny sary ny {0}.",
+  "Box_Screen_End_Failed_Line_Format": "Tsy afaka namorona ny sary ny {0}. Raha Windows andiany N no ao aminy, apetraho ao ny Media Feature Pack.",
   "Box_Screen_AskAgain": "Mangataha indray",
   "Box_Screen_AskAgain_Wait_Format": "Mangataha indray afaka {0}",
   "Box_Screen_TryAgain": "Andramo indray",

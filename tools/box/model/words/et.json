@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "See seade n\u00e4itab arvutit {0} teisel lehel.",
   "Box_Screen_End_Off": "Remote Play on v\u00e4lja l\u00fclitatud",
   "Box_Screen_End_Off_Line_Format": "L\u00fclitage see sisse arvuti {0} PadForge'is.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ei saanud pilti luua.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ei saanud pilti luua. Kui arvutis on Windowsi N-v\u00e4ljaanne, installige sinna Media Feature Pack.",
   "Box_Screen_AskAgain": "K\u00fcsi uuesti",
   "Box_Screen_AskAgain_Wait_Format": "K\u00fcsi uuesti {0} p\u00e4rast",
   "Box_Screen_TryAgain": "Proovi uuesti",

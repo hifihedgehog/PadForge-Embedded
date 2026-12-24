@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Gailu honek {0} gailua beste orri batean erakusten du.",
   "Box_Screen_End_Off": "Remote Play desaktibatuta dago",
   "Box_Screen_End_Off_Line_Format": "Aktibatu {0} gailuko PadForge-n.",
-  "Box_Screen_End_Failed_Line_Format": "{0} gailuak ezin izan du irudia sortu.",
+  "Box_Screen_End_Failed_Line_Format": "{0} gailuak ezin izan du irudia sortu. PC horrek Windows-en N edizio bat badu, instalatu bertan Media Feature Pack.",
   "Box_Screen_AskAgain": "Galdetu berriro",
   "Box_Screen_AskAgain_Wait_Format": "Galdetu berriro {0} barru",
   "Box_Screen_TryAgain": "Saiatu berriro",

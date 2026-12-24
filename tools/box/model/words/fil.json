@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ipinapakita ng device na ito ang {0} sa ibang pahina.",
   "Box_Screen_End_Off": "Naka-off ang Remote Play",
   "Box_Screen_End_Off_Line_Format": "I-on ito sa PadForge sa {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Hindi nagawa ng {0} ang larawan.",
+  "Box_Screen_End_Failed_Line_Format": "Hindi nagawa ng {0} ang larawan. Kung N edition ng Windows ang naroon, i-install doon ang Media Feature Pack.",
   "Box_Screen_AskAgain": "Humiling Muli",
   "Box_Screen_AskAgain_Wait_Format": "Humiling Muli Pagkalipas ng {0}",
   "Box_Screen_TryAgain": "Subukan Ulit",

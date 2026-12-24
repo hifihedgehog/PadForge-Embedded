@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ta naprava prikazuje {0} na drugi strani.",
   "Box_Screen_End_Off": "Remote Play je izklopljen",
   "Box_Screen_End_Off_Line_Format": "Vklopite ga v programu PadForge v ra\u010dunalniku {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Ra\u010dunalnik {0} ni mogel ustvariti slike.",
+  "Box_Screen_End_Failed_Line_Format": "Ra\u010dunalnik {0} ni mogel ustvariti slike. \u010ce ima izdajo N sistema Windows, vanj namestite Media Feature Pack.",
   "Box_Screen_AskAgain": "Vpra\u0161aj znova",
   "Box_Screen_AskAgain_Wait_Format": "Vpra\u0161aj znova \u010dez {0}",
   "Box_Screen_TryAgain": "Poskusi znova",

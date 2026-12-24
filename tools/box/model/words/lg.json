@@ -195,7 +195,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ekyuma kino kiraga {0} ku lupapula olulala.",
   "Box_Screen_End_Off": "Remote Play eggyiddwako",
   "Box_Screen_End_Off_Line_Format": "Gisseeko mu PadForge eri ku {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} tesobodde kukola kifaananyi.",
+  "Box_Screen_End_Failed_Line_Format": "{0} tesobodde kukola kifaananyi. Bw'eba erina Windows ey'ekika kya N, teeka Media Feature Pack mu kompyuta eyo.",
   "Box_Screen_AskAgain": "Ddamu osabe",
   "Box_Screen_AskAgain_Wait_Format": "Ddamu osabe oluvannyuma lwa {0}",
   "Box_Screen_TryAgain": "Gezaako nate",

@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Perangkat ini menampilkan {0} di halaman lain.",
   "Box_Screen_End_Off": "Remote Play nonaktif",
   "Box_Screen_End_Off_Line_Format": "Aktifkan di PadForge pada {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} tidak dapat menghasilkan gambar.",
+  "Box_Screen_End_Failed_Line_Format": "{0} tidak dapat menghasilkan gambar. Jika PC itu memakai Windows edisi N, instal Media Feature Pack di sana.",
   "Box_Screen_AskAgain": "Minta lagi",
   "Box_Screen_AskAgain_Wait_Format": "Minta lagi dalam {0}",
   "Box_Screen_TryAgain": "Coba lagi",

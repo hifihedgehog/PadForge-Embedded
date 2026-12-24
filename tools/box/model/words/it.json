@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Questo dispositivo mostra {0} su un'altra pagina.",
   "Box_Screen_End_Off": "Remote Play \u00e8 disattivato",
   "Box_Screen_End_Off_Line_Format": "Attivalo in PadForge su {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} non \u00e8 riuscito a creare l'immagine.",
+  "Box_Screen_End_Failed_Line_Format": "{0} non \u00e8 riuscito a creare l'immagine. Se quel PC ha un'edizione N di Windows, installa l\u00ec il Media Feature Pack.",
   "Box_Screen_AskAgain": "Chiedi di nuovo",
   "Box_Screen_AskAgain_Wait_Format": "Chiedi di nuovo tra {0}",
   "Box_Screen_TryAgain": "Riprova",

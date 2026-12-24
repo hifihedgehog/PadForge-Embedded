@@ -235,7 +235,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Le divayisi ibonisa i-{0} kwelinye ikhasi.",
   "Box_Screen_End_Off": "I-Remote Play ivaliwe",
   "Box_Screen_End_Off_Line_Format": "Yivule ku-PadForge eku-{0}.",
-  "Box_Screen_End_Failed_Line_Format": "I-{0} ayikwazanga ukwenza isithombe.",
+  "Box_Screen_End_Failed_Line_Format": "I-{0} ayikwazanga ukwenza isithombe. Uma inenguqulo ye-N ye-Windows, faka i-Media Feature Pack kuleyo khompyutha.",
   "Box_Screen_AskAgain": "Cela futhi",
   "Box_Screen_AskAgain_Wait_Format": "Cela futhi ngemva kuka-{0}",
   "Box_Screen_TryAgain": "Zama futhi",

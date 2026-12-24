@@ -219,7 +219,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Sesebediswa sena se bontsha {0} leqepheng le leng.",
   "Box_Screen_End_Off": "Remote Play e timilwe",
   "Box_Screen_End_Off_Line_Format": "E bulele ho PadForge ho {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ha e a kgona ho etsa setshwantsho.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ha e a kgona ho etsa setshwantsho. Haeba e na le mofuta wa N wa Windows, kenya Media Feature Pack khomphuteng eo.",
   "Box_Screen_AskAgain": "Kopa hape",
   "Box_Screen_AskAgain_Wait_Format": "Kopa hape kamora {0}",
   "Box_Screen_TryAgain": "Leka hape",

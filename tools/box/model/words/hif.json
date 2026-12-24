@@ -231,7 +231,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Ii device {0} ke dusra page pe dikhaawe hai.",
   "Box_Screen_End_Off": "Remote Play band hai",
   "Box_Screen_End_Off_Line_Format": "Ise {0} pe PadForge me On karo.",
-  "Box_Screen_End_Failed_Line_Format": "{0} picture nai banaa sakis.",
+  "Box_Screen_End_Failed_Line_Format": "{0} picture nai banaa sakis. Agar u PC me Windows ke N edition hai, to huaan Media Feature Pack install karo.",
   "Box_Screen_AskAgain": "Fir se puchho",
   "Box_Screen_AskAgain_Wait_Format": "{0} baad fir se puchho",
   "Box_Screen_TryAgain": "Fir se try karo",

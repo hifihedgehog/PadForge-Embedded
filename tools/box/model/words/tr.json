@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Bu cihaz {0} g\u00f6r\u00fcnt\u00fcs\u00fcn\u00fc ba\u015fka bir sayfada g\u00f6steriyor.",
   "Box_Screen_End_Off": "Remote Play kapal\u0131",
   "Box_Screen_End_Off_Line_Format": "{0} \u00fczerindeki PadForge'da a\u00e7\u0131n.",
-  "Box_Screen_End_Failed_Line_Format": "{0} g\u00f6r\u00fcnt\u00fcy\u00fc olu\u015fturamad\u0131.",
+  "Box_Screen_End_Failed_Line_Format": "{0} g\u00f6r\u00fcnt\u00fcy\u00fc olu\u015fturamad\u0131. O bilgisayarda Windows'un N s\u00fcr\u00fcm\u00fc varsa oraya Media Feature Pack'i kurun.",
   "Box_Screen_AskAgain": "Yeniden sor",
   "Box_Screen_AskAgain_Wait_Format": "{0} sonra yeniden sor",
   "Box_Screen_TryAgain": "Yeniden dene",

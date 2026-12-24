@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Kjo pajisje e shfaq {0} n\u00eb nj\u00eb faqe tjet\u00ebr.",
   "Box_Screen_End_Off": "Remote Play \u00ebsht\u00eb i fikur",
   "Box_Screen_End_Off_Line_Format": "Ndize n\u00eb PadForge n\u00eb {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} nuk mundi ta krijonte imazhin.",
+  "Box_Screen_End_Failed_Line_Format": "{0} nuk mundi ta krijonte imazhin. N\u00ebse ai PC ka nj\u00eb edicion N t\u00eb Windows, instaloni aty Media Feature Pack.",
   "Box_Screen_AskAgain": "Pyet s\u00ebrish",
   "Box_Screen_AskAgain_Wait_Format": "Pyet s\u00ebrish pas {0}",
   "Box_Screen_TryAgain": "Provo s\u00ebrish",

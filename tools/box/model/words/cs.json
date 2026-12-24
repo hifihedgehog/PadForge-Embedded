@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Toto za\u0159\u00edzen\u00ed zobrazuje {0} na jin\u00e9 str\u00e1nce.",
   "Box_Screen_End_Off": "Funkce Remote Play je vypnut\u00e1",
   "Box_Screen_End_Off_Line_Format": "Zapn\u011bte ji v programu PadForge na po\u010d\u00edta\u010di {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Po\u010d\u00edta\u010d {0} nedok\u00e1zal vytvo\u0159it obraz.",
+  "Box_Screen_End_Failed_Line_Format": "Po\u010d\u00edta\u010d {0} nedok\u00e1zal vytvo\u0159it obraz. Pokud m\u00e1 edici N syst\u00e9mu Windows, nainstalujte na n\u011bj Media Feature Pack.",
   "Box_Screen_AskAgain": "Zeptat se znovu",
   "Box_Screen_AskAgain_Wait_Format": "Zeptat se znovu za {0}",
   "Box_Screen_TryAgain": "Zkusit znovu",

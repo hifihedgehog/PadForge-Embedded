@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Apar\u00e8y sa a montre {0} sou yon l\u00f2t paj.",
   "Box_Screen_End_Off": "Remote Play dezaktive",
   "Box_Screen_End_Off_Line_Format": "Aktive l nan PadForge sou {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} pa t ka f\u00e8 imaj la.",
+  "Box_Screen_End_Failed_Line_Format": "{0} pa t ka f\u00e8 imaj la. Si li gen yon edisyon N Windows, enstale Media Feature Pack sou li.",
   "Box_Screen_AskAgain": "Mande ank\u00f2",
   "Box_Screen_AskAgain_Wait_Format": "Mande ank\u00f2 nan {0}",
   "Box_Screen_TryAgain": "Eseye ank\u00f2",

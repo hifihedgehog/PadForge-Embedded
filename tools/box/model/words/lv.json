@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "\u0160\u012b ier\u012bce r\u0101da datoru {0} cit\u0101 lap\u0101.",
   "Box_Screen_End_Off": "Remote Play ir izsl\u0113gts",
   "Box_Screen_End_Off_Line_Format": "Iesl\u0113dziet to programm\u0101 PadForge dator\u0101 {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} nevar\u0113ja izveidot att\u0113lu.",
+  "Box_Screen_End_Failed_Line_Format": "{0} nevar\u0113ja izveidot att\u0113lu. Ja dator\u0101 ir Windows N izdevums, instal\u0113jiet taj\u0101 Media Feature Pack.",
   "Box_Screen_AskAgain": "Jaut\u0101t v\u0113lreiz",
   "Box_Screen_AskAgain_Wait_Format": "Jaut\u0101t v\u0113lreiz p\u0113c {0}",
   "Box_Screen_TryAgain": "M\u0113\u0123in\u0101t v\u0113lreiz",

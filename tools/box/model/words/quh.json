@@ -202,7 +202,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Kay dispositivoqa {0} nisqata wak paginapi rikuchichkan.",
   "Box_Screen_End_Off": "Remote Play wa\u00f1uchisqa",
   "Box_Screen_End_Off_Line_Format": "{0} nisqapi, PadForge ukhupi hap'ichiy.",
-  "Box_Screen_End_Failed_Line_Format": "{0} nisqaqa mana rikch'ayta ruwayta atirqanchu.",
+  "Box_Screen_End_Failed_Line_Format": "{0} nisqaqa mana rikch'ayta ruwayta atirqanchu. Windowsnin N edici\u00f3n kaptinqa, chaypi Media Feature Pack nisqata instalay.",
   "Box_Screen_AskAgain": "Yapamanta tapuy",
   "Box_Screen_AskAgain_Wait_Format": "Yapamanta tapuy: {0}",
   "Box_Screen_TryAgain": "Yapamanta ruway",

@@ -240,7 +240,7 @@
   "Box_Screen_End_Replaced_Line_Format": "Dan l-apparat qed juri {0} fuq pa\u0121na o\u0127ra.",
   "Box_Screen_End_Off": "Remote Play mitfi",
   "Box_Screen_End_Off_Line_Format": "Ixg\u0127elu f'PadForge fuq {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ma setax jo\u0127loq l-istampa.",
+  "Box_Screen_End_Failed_Line_Format": "{0} ma setax jo\u0127loq l-istampa. Jekk dak il-PC g\u0127andu edizzjoni N ta' Windows, installa l-Media Feature Pack fuqu.",
   "Box_Screen_AskAgain": "Er\u0121a' staqsi",
   "Box_Screen_AskAgain_Wait_Format": "Er\u0121a' staqsi wara {0}",
   "Box_Screen_TryAgain": "Er\u0121a' pprova",
