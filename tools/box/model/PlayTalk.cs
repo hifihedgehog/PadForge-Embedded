@@ -244,10 +244,13 @@ static class PlayTalk
         return ask.ToJsonString();
     }
 
+    /// <summary>What the browser offers. The size of the picture it wants
+    /// stands in width, height and fps, and a newer page puts it into stream,
+    /// beside the ways of coding it that the browser can show.</summary>
     static string Offer(JsonElement page, IPAddress browser)
     {
         var offer = new JsonObject { ["type"] = "offer" };
-        foreach (string name in new[] { "turn", "sdp", "width", "height", "fps" }) Copy(page, offer, name);
+        foreach (string name in new[] { "turn", "sdp", "width", "height", "fps", "stream" }) Copy(page, offer, name);
         if (Written(browser) is { } from) offer["from"] = from;
         return offer.ToJsonString();
     }

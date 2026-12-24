@@ -254,6 +254,13 @@ static partial class PlayCheck
                 """{"type":"offer","turn":2,"sdp":"v=0","width":800,"height":600,"fps":60""" + (wanted == null ? "}" : $",\"from\":\"{wanted}\"}}"));
             page.Dispose();
         }
+        {
+            var (page, pc) = await Ask(null);
+            string wish = """{"width":1600,"height":900,"rate":60,"codecs":["hevc","h264"]}""";
+            await page.Say($$"""{"type":"offer","turn":3,"sdp":"v=0","stream":{{wish}}}""");
+            Is("an offer that says its wish for the picture in one piece", pc.Next(), $$"""{"type":"offer","turn":3,"sdp":"v=0","stream":{{wish}}}""");
+            page.Dispose();
+        }
     }
 
     static async Task WhatThePageHears()
