@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopira svaki paket na ovaj priklju\u010dak na ra\u010dunalu koje ga \u0161alje, pa ga drugi program na njemu i dalje prima. Vrijednost 0 ne proslje\u0111uje ni\u0161ta.",
   "Extras_StatusHint_MotionServer": "U emulatoru dodajte izvor pokreta na adresu 127.0.0.1 i ovaj priklju\u010dak.",
   "Extras_Overlays_OutputNote": "Prekrivni prikazi vide se na zaslonu povezanom s ovim ure\u0111ajem, iznad stranica programa PadForge i iznad slike s ra\u010dunala. RivaTuner Statistics Server iscrtava unutar igre na ra\u010dunalu, pa ovdje nije me\u0111u izlazima.",
+  "Extras_Overlays_DurationNote": "Koliko dugo ostaju prekrivni prikazi profila, kontrolera i ure\u0111aja. Odspajanje ostaje dvostruko dulje, a Sko\u010dni prozor sloja ostaje onoliko dugo koliko odredi njegov sloj.",
   "Box_Overlays_NoDisplay": "PadForge se trenuta\u010dno ne prikazuje na zaslonu ovog ure\u0111aja, pa se ne vidi nijedan prekrivni prikaz.",
   "Extras_WebController_Step1": "Spojite telefon na istu mre\u017eu kao i ovaj ure\u0111aj.",
   "Box_Screen_Note_Menu": "Pritisnite Esc za izbornik.",

@@ -14,6 +14,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Makopia ti tunggal packet iti daytoy a port iti PC a mangipatpatulod iti daytoy, tapno agtultuloy a maawat ti sabali a programa sadiay. Ti 0 ket awan ti ipatulodna.",
   "Extras_StatusHint_MotionServer": "Iti emulator, agnayon iti motion source iti 127.0.0.1 ken daytoy a port.",
   "Extras_Overlays_OutputNote": "Agparang dagiti overlay iti display a nakakonekta iti daytoy a device, iti rabaw dagiti panid ti PadForge ken ti ladawan manipud iti PC. Agdrowing ti RivaTuner Statistics Server iti uneg ti game iti PC, isu a saan daytoy nga output ditoy.",
+  "Extras_Overlays_DurationNote": "No kasano kaatiddog nga agtalinaed dagiti overlay ti profile, controller ken device. Mamindua ti kaatiddog ti overlay ti panagdiskonekta, ken agtalinaed ti Shift Layer Flyout iti kaatiddog nga ikabil ti layer-na.",
   "Box_Overlays_NoDisplay": "Awan iti display ti PadForge ita, isu nga awan ti overlay nga agparang.",
   "Extras_WebController_Step1": "Ikabil ti telepono iti isu met laeng a network ti daytoy a device.",
   "Box_Screen_Note_Menu": "Ipindot ti Esc para iti menu.",

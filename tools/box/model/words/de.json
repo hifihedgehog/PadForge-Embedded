@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopiert jedes Paket an diesen Port auf dem PC, der es sendet, damit es ein anderes Programm dort weiter empf\u00e4ngt. 0 leitet nichts weiter.",
   "Extras_StatusHint_MotionServer": "In einem Emulator eine Bewegungsquelle mit der Adresse 127.0.0.1 und diesem Port hinzuf\u00fcgen.",
   "Extras_Overlays_OutputNote": "Die Overlays erscheinen auf der Anzeige, die mit diesem Ger\u00e4t verbunden ist, \u00fcber den Seiten von PadForge und \u00fcber dem Bild eines PCs. RivaTuner Statistics Server zeichnet in einem Spiel auf einem PC und steht hier daher nicht als Ausgabe zur Verf\u00fcgung.",
+  "Extras_Overlays_DurationNote": "Wie lange die Profil-, Controller- und Ger\u00e4te-Overlays angezeigt bleiben. Ein Trennen bleibt doppelt so lange, und das Umschaltebenen-Flyout bleibt so lange, wie seine Ebene festlegt.",
   "Box_Overlays_NoDisplay": "PadForge ist gerade auf keiner Anzeige zu sehen, daher erscheint kein Overlay.",
   "Extras_WebController_Step1": "Das Smartphone mit demselben Netzwerk wie dieses Ger\u00e4t verbinden.",
   "Box_Screen_Note_Menu": "Esc dr\u00fccken, um das Men\u00fc zu \u00f6ffnen.",

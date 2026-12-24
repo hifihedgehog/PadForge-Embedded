@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kinokopya an kada packet sa port na ini sa PC na nagpapadara kaini, tanganing padagos na makaresibi an ibang programa duman. Mayong ipinapasa an 0.",
   "Extras_StatusHint_MotionServer": "Sa sarong emulator, magdugang nin motion source sa 127.0.0.1 asin sa port na ini.",
   "Extras_Overlays_OutputNote": "Nahihiling an mga overlay sa display na nakakonektar sa device na ini, sa ibabaw kan mga pahina kan PadForge asin kan litrato hale sa PC. Nagguguhit an RivaTuner Statistics Server sa laog kan game sa PC, kaya bako ining output digdi.",
+  "Extras_Overlays_DurationNote": "Kun gurano kahaloy nagdadanay an mga overlay kan profile, controller asin device. An overlay sa pagkaputol nagdadanay nin doble kahaloy, asin an Flyout kan shift layer nagdadanay sono sa oras na itinatao kan layer kaini.",
   "Box_Overlays_NoDisplay": "Mayo sa display an PadForge ngunyan, kaya mayong overlay na nahihiling.",
   "Extras_WebController_Step1": "Ibutang an cellphone sa parehong network kan device na ini.",
   "Box_Screen_Note_Menu": "Pindota an Esc para sa menu.",

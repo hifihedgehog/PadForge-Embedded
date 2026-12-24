@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kop\u0113 katru paketi uz \u0161o portu dator\u0101, kas to s\u016bta, lai cita programma taj\u0101 turpin\u0101tu to sa\u0146emt. Ar 0 nekas netiek p\u0101rs\u016bt\u012bts.",
   "Extras_StatusHint_MotionServer": "Emulator\u0101 pievienojiet kust\u012bbu avotu ar adresi 127.0.0.1 un \u0161o portu.",
   "Extras_Overlays_OutputNote": "P\u0101rkl\u0101jumi tiek r\u0101d\u012bti \u0161ai ier\u012bcei pievienotaj\u0101 displej\u0101, virs PadForge lap\u0101m un virs datora att\u0113la. RivaTuner Statistics Server z\u012bm\u0113 sp\u0113les iek\u0161pus\u0113 dator\u0101, t\u0101p\u0113c \u0161eit to nevar izv\u0113l\u0113ties k\u0101 izvadi.",
+  "Extras_Overlays_DurationNote": "Cik ilgi paliek profila, kontrolleru un ier\u012b\u010du p\u0101rkl\u0101jumi. Atvieno\u0161an\u0101s paliek divreiz ilg\u0101k, bet Sl\u0101\u0146a uznirsto\u0161ais panelis paliek tik ilgi, cik nosaka t\u0101 sl\u0101nis.",
   "Box_Overlays_NoDisplay": "PadForge pa\u0161laik nav redzams nevien\u0101 displej\u0101, t\u0101p\u0113c p\u0101rkl\u0101jumi netiek r\u0101d\u012bti.",
   "Extras_WebController_Step1": "Pievienojiet t\u0101lruni tam pa\u0161am t\u012bklam, kur\u0101 ir \u0161\u012b ier\u012bce.",
   "Box_Screen_Note_Menu": "Nospiediet Esc, lai atv\u0113rtu izv\u0113lni.",

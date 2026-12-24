@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Minden csomagot \u00e1tm\u00e1sol erre a portra az azt k\u00fcld\u0151 sz\u00e1m\u00edt\u00f3g\u00e9pen, \u00edgy egy m\u00e1sik, ott fut\u00f3 program tov\u00e1bbra is megkapja. A 0 nem tov\u00e1bb\u00edt semmit.",
   "Extras_StatusHint_MotionServer": "Egy emul\u00e1torban adjon hozz\u00e1 egy mozg\u00e1sforr\u00e1st a 127.0.0.1 c\u00edmmel \u00e9s ezzel a porttal.",
   "Extras_Overlays_OutputNote": "Az \u00e1tfed\u00e9sek az ehhez az eszk\u00f6zh\u00f6z csatlakoztatott kijelz\u0151n jelennek meg, a PadForge oldalai \u00e9s egy sz\u00e1m\u00edt\u00f3g\u00e9p k\u00e9pe felett. A RivaTuner Statistics Server egy sz\u00e1m\u00edt\u00f3g\u00e9pen fut\u00f3 j\u00e1t\u00e9kban rajzol, ez\u00e9rt itt nem v\u00e1laszthat\u00f3 kimenetk\u00e9nt.",
+  "Extras_Overlays_DurationNote": "Meddig maradnak l\u00e1tszani a profil, a kontroller \u00e9s az eszk\u00f6z \u00e1tfed\u00e9sei. A lecsatlakoz\u00e1s k\u00e9tszer ennyi ideig marad, a V\u00e1lt\u00f3r\u00e9teg felugr\u00f3 panelje pedig addig, ameddig a r\u00e9tege megadja.",
   "Box_Overlays_NoDisplay": "A PadForge most egyetlen kijelz\u0151n sem l\u00e1that\u00f3, ez\u00e9rt \u00e1tfed\u00e9s sem jelenik meg.",
   "Extras_WebController_Step1": "Tegye a telefont ugyanarra a h\u00e1l\u00f3zatra, mint ez az eszk\u00f6z.",
   "Box_Screen_Note_Menu": "A men\u00fch\u00f6z nyomja meg az Esc billenty\u0171t.",

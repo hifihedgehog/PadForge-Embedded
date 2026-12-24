@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Ta kopia tudu pakoti pa es porta na PC ki ta manda-l, pa otu programa la kontinua ta risebe-l. 0 ka ta manda nada.",
   "Extras_StatusHint_MotionServer": "Na un emulador, djunta un fonti di muvimentu na 127.0.0.1 ku es porta.",
   "Extras_Overlays_OutputNote": "Sobreposison ta parse na ekran konektadu na es dispozitivu, riba di p\u00e1jinas di PadForge i riba di imajen di un PC. RivaTuner Statistics Server ta dizenha dentu di un jogu na un PC, pur isu el ka e un saida li.",
+  "Extras_Overlays_DurationNote": "Kantu tenpu ki sobreposison di perfil, di komandu i di dispozitivu ta fika. Un dizkoneson ta fika dobru di tenpu, i Painel di kamada Shift ta fika tenpu ki si kamada ta difini.",
   "Box_Overlays_NoDisplay": "PadForge ka sta na nenhun ekran gosi, pur isu nenhun sobreposison ka ta parse.",
   "Extras_WebController_Step1": "Pui telem\u00f3vel na m\u00e9smu redi ki es dispozitivu.",
   "Box_Screen_Note_Menu": "Primi Esc pa abri menu.",

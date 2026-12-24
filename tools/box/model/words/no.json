@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopierer hver pakke til denne porten p\u00e5 PC-en som sender den, slik at et annet program der fortsatt mottar den. 0 videresender ingenting.",
   "Extras_StatusHint_MotionServer": "Legg til en bevegelseskilde i en emulator, med adressen 127.0.0.1 og denne porten.",
   "Extras_Overlays_OutputNote": "Overleggene vises p\u00e5 skjermen som er koblet til denne enheten, over sidene til PadForge og over bildet fra en PC. RivaTuner Statistics Server tegner inne i et spill p\u00e5 en PC, s\u00e5 det kan ikke velges som utdata her.",
+  "Extras_Overlays_DurationNote": "Hvor lenge overleggene for profil, kontrollere og enheter vises. En frakobling vises dobbelt s\u00e5 lenge, og Hurtigpanel for skiftlag vises s\u00e5 lenge laget angir.",
   "Box_Overlays_NoDisplay": "PadForge vises ikke p\u00e5 noen skjerm n\u00e5, s\u00e5 ingen overlegg vises.",
   "Extras_WebController_Step1": "Koble telefonen til samme nettverk som denne enheten.",
   "Box_Screen_Note_Menu": "Trykk p\u00e5 Esc for \u00e5 \u00e5pne menyen.",

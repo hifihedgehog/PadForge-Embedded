@@ -13,6 +13,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Theej txhua lub packet mus rau port no ntawm lub PC uas xa nws, kom lwm qhov program nyob qhov ntawd tseem txais tau. 0 tsis xa dab tsi.",
   "Extras_StatusHint_MotionServer": "Hauv ib lub emulator, ntxiv ib qho motion source ntawm 127.0.0.1 thiab port no.",
   "Extras_Overlays_OutputNote": "Cov overlay tshwm ntawm lub vijtsam uas txuas rau lub khoom siv no, saum PadForge cov nplooj thiab saum daim duab ntawm lub PC lub screen. RivaTuner Statistics Server kos rau hauv ib qho game ntawm lub PC, yog li nws siv tsis tau ua ib qhov chaw tso tawm ntawm no.",
+  "Extras_Overlays_DurationNote": "Cov overlay profile, controller thiab khoom siv nyob ntev npaum li cas. Ib qho txiav txuas nyob ntev ob npaug, thiab Flyout layer shift nyob ntev npaum li nws lub layer teeb.",
   "Box_Overlays_NoDisplay": "Tam sim no PadForge tsis nyob ntawm ib lub vijtsam, yog li tsis muaj overlay tshwm.",
   "Extras_WebController_Step1": "Muab lub xov tooj txuas rau tib lub network li lub khoom siv no.",
   "Box_Screen_Note_Menu": "Nias Esc kom qhib menu",

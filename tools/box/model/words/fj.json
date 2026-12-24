@@ -10,6 +10,7 @@
   "Extras_StatusHint_GameTelemetry": "Vakacilava na telemetry output ena qito ka vakadusia ki na iyaya kei na port oqo.",
   "Extras_StatusHint_MotionServer": "Ena dua na emulator, vakuria e dua na motion source ena 127.0.0.1 kei na port oqo.",
   "Extras_Overlays_OutputNote": "E basika na overlay ena sikirini e semati ki na iyaya oqo, ena dela ni tabana ni PadForge kei na itaba mai na dua na PC. E vakaraitaka na RivaTuner Statistics Server na overlay ena loma ni dua na qito ena PC, sa sega kina ni dua na output eke.",
+  "Extras_Overlays_DurationNote": "Na balavu ni gauna e tiko kina na overlay ni profile, ni controller kei na iyaya. E tiko vakarua na balavu na overlay ni iyaya e sega ni semati, ia na Shift Layer Flyout e tiko ena gauna e lewa na kena layer.",
   "Box_Overlays_NoDisplay": "E sega ni tiko na PadForge ena dua na sikirini ena gauna oqo, sa sega kina ni basika e dua na overlay.",
   "Extras_WebController_Step1": "Biuta na talevoni ena network e tiko kina na iyaya oqo.",
   "Box_Screen_Note_Menu": "Tabaka na Esc me basika na menu.",

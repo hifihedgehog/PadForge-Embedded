@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "De' ngeHbogh De'wI' verghvamDaq Hoch De' vey velqa' ngeH, vaj pa' De' HevtaH latlh nIqHom. 0 lo'lu'chugh, pagh ngeHqa'lu'.",
   "Extras_StatusHint_MotionServer": "rurwI' nIqHomDaq vIHtaHghach Hal yIchel: 127.0.0.1, verghvam je.",
   "Extras_Overlays_OutputNote": "janvam rarbogh HaStaDaq, PadForge tenwalmey Dung, De'wI' mIllogh Dung je 'anglu' Dung HaStamey. De'wI'Daq, Quj qoDDaq Dung HaStamey 'ang RivaTuner Statistics Server, vaj naDev mejmoHghach 'oHbe'.",
+  "Extras_Overlays_DurationNote": "tu'qom, SeHjan, jan je Dung HaStamey 'anglu'meH poH. jan rarHa'DI', cha'logh nI' poHvetlh. qaStaHvIS poH cherbogh patlhDaj, patlh choHwI' HIDjolev 'anglu'.",
   "Box_Overlays_NoDisplay": "DaH HaStaDaq PadForge 'anglu'be', vaj Dung HaStamey 'anglu'be'.",
   "Extras_WebController_Step1": "janvam SIr'o'Daq QumwI' yIrar.",
   "Box_Screen_Note_Menu": "HIDjolev DaleghmeH, Esc leQ yI'uy",

@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia cada pacote para esta porta no PC que o envia, para que outro programa em execu\u00e7\u00e3o nele continue a receb\u00ea-lo. 0 n\u00e3o reencaminha nada.",
   "Extras_StatusHint_MotionServer": "Num emulador, adicione uma fonte de movimento em 127.0.0.1 e esta porta.",
   "Extras_Overlays_OutputNote": "As sobreposi\u00e7\u00f5es aparecem no ecr\u00e3 ligado a este dispositivo, sobre as p\u00e1ginas do PadForge e sobre a imagem de um PC. O RivaTuner Statistics Server desenha dentro de um jogo num PC, por isso n\u00e3o \u00e9 uma sa\u00edda aqui.",
+  "Extras_Overlays_DurationNote": "Quanto tempo ficam as sobreposi\u00e7\u00f5es de perfil, de comandos e de dispositivo. Uma desliga\u00e7\u00e3o fica o dobro do tempo, e o Painel flutuante da camada de shift fica o tempo que a sua camada define.",
   "Box_Overlays_NoDisplay": "O PadForge n\u00e3o est\u00e1 agora em nenhum ecr\u00e3, por isso n\u00e3o aparece nenhuma sobreposi\u00e7\u00e3o.",
   "Extras_WebController_Step1": "Ponha o telem\u00f3vel na mesma rede que este dispositivo.",
   "Box_Screen_Note_Menu": "Prima Esc para abrir o menu.",

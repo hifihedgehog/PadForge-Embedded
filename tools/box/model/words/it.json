@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia ogni pacchetto su questa porta del PC che lo invia, cos\u00ec un altro programma in esecuzione su di esso continua a riceverlo. Con 0 non viene inoltrato nulla.",
   "Extras_StatusHint_MotionServer": "In un emulatore, aggiungi una sorgente di movimento a 127.0.0.1 e a questa porta.",
   "Extras_Overlays_OutputNote": "Le sovrapposizioni compaiono sul monitor collegato a questo dispositivo, sopra le pagine di PadForge e sopra l'immagine di un PC. RivaTuner Statistics Server disegna dentro un gioco su un PC, quindi qui non \u00e8 un'uscita.",
+  "Extras_Overlays_DurationNote": "Per quanto tempo restano le sovrapposizioni di profilo, controller e dispositivo. Uno scollegamento resta il doppio, e il Riquadro livello Shift resta per il tempo impostato dal suo livello.",
   "Box_Overlays_NoDisplay": "PadForge ora non \u00e8 su nessun monitor, quindi non compare nessuna sovrapposizione.",
   "Extras_WebController_Step1": "Metti il telefono sulla stessa rete di questo dispositivo.",
   "Box_Screen_Note_Menu": "Premi Esc per aprire il menu.",

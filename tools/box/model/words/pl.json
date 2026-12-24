@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopiuje ka\u017cdy pakiet na ten port na komputerze, kt\u00f3ry go wysy\u0142a, aby inny dzia\u0142aj\u0105cy na nim program nadal go odbiera\u0142. Warto\u015b\u0107 0 niczego nie przekazuje.",
   "Extras_StatusHint_MotionServer": "W emulatorze dodaj \u017ar\u00f3d\u0142o ruchu pod adresem 127.0.0.1 i na tym porcie.",
   "Extras_Overlays_OutputNote": "Nak\u0142adki pokazuj\u0105 si\u0119 na wy\u015bwietlaczu pod\u0142\u0105czonym do tego urz\u0105dzenia, nad stronami PadForge i nad obrazem z komputera. RivaTuner Statistics Server rysuje wewn\u0105trz gry na komputerze, wi\u0119c tutaj nie ma go w\u015br\u00f3d wyj\u015b\u0107.",
+  "Extras_Overlays_DurationNote": "Jak d\u0142ugo wida\u0107 nak\u0142adki profilu, kontroler\u00f3w i urz\u0105dze\u0144. Roz\u0142\u0105czenie wida\u0107 dwa razy d\u0142u\u017cej, a Wysuwane okienko warstwy Shift zostaje tak d\u0142ugo, jak ustawi to jego warstwa.",
   "Box_Overlays_NoDisplay": "PadForge nie jest teraz pokazywany na wy\u015bwietlaczu, wi\u0119c nie wida\u0107 \u017cadnej nak\u0142adki.",
   "Extras_WebController_Step1": "Po\u0142\u0105cz telefon z t\u0105 sam\u0105 sieci\u0105 co to urz\u0105dzenie.",
   "Box_Screen_Note_Menu": "Naci\u015bnij Esc, aby otworzy\u0107 menu.",

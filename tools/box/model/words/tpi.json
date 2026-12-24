@@ -13,6 +13,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "I kopim olgeta paket i go long dispela pot long PC i salim, olsem na narapela program i stap long en i kisim yet. 0 i no salim wanpela samting.",
   "Extras_StatusHint_MotionServer": "Long emulator, putim wanpela motion source long 127.0.0.1 na dispela pot.",
   "Extras_Overlays_OutputNote": "Ol overlay i kamap long skrin i konek long dispela masin, antap long ol pes bilong PadForge na antap long piksa bilong wanpela PC. RivaTuner Statistics Server i droim ol overlay insait long gem long PC, olsem na hia em i no wanpela ples bilong soim.",
+  "Extras_Overlays_DurationNote": "Hamas taim ol overlay bilong profail, kontrola na masin i stap. Overlay bilong masin i no konek moa i stap tupela taim moa, na Liklik windo bilong Shift lea i stap inap long taim lea bilong en i setim.",
   "Box_Overlays_NoDisplay": "PadForge i no stap long wanpela skrin nau, olsem na i no gat overlay i kamap.",
   "Extras_WebController_Step1": "Putim fon long wankain netwok olsem dispela masin.",
   "Box_Screen_Note_Menu": "Presim Esc bilong opim menu.",

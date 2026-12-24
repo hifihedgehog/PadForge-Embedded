@@ -11,6 +11,7 @@
   "Settings_PollingPickNoneFits": "Wadde eddaala erisinga okugenda mpola litwala okusingawo, n'olwekyo kirondawo erisinga okugenda mpola.",
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Ekoppa buli packet n'egisindika ku port eno ku PC egisindika, pulogulaamu endala eriko esobole okugenda mu maaso okugifuna. 0 tesindika kintu.",
   "Extras_Overlays_OutputNote": "Overlay zirabikira ku ssirini eyungiddwa ku kyuma kino, waggulu w'empapula za PadForge ne waggulu w'ekifaananyi ekiva ku PC. RivaTuner Statistics Server eraga munda mu muzannyo ku PC, kale si kifo overlay we zirabikira wano.",
+  "Extras_Overlays_DurationNote": "Ebbanga overlay za profile, za controller n'ez'ebyuma lye zimala. Overlay y'ekyuma ekisaliddwako emala emirundi ebiri, ate Shift Layer Flyout emala ebbanga layer yaayo ly'eteekawo.",
   "Box_Overlays_NoDisplay": "PadForge teri ku ssirini kati, kale tewali overlay erabika.",
   "Extras_WebController_Step1": "Teeka essimu ku mutimbagano gwe gumu n'ekyuma kino.",
   "Box_Screen_Note_Menu": "Nyiga Esc okuggulawo menu.",

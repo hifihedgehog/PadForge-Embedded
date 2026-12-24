@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Jikkopja kull pakkett lejn dan il-port fuq il-PC li jibag\u0127tu, biex programm ie\u0127or hemmhekk ikompli jir\u010bevih. 0 ma jibg\u0127at xejn.",
   "Extras_StatusHint_MotionServer": "F'emulatur, \u017cid sors tal-moviment f'127.0.0.1 u dan il-port.",
   "Extras_Overlays_OutputNote": "L-overlays jidhru fuq l-iskrin imqabbad ma' dan l-apparat, fuq il-pa\u0121ni ta' PadForge u fuq l-istampa ta' PC. RivaTuner Statistics Server jpin\u0121ihom \u0121ewwa log\u0127ba fuq PC, g\u0127alhekk hawn mhuwiex output.",
+  "Extras_Overlays_DurationNote": "Kemm idumu l-overlays tal-profil, tal-kontrollur u tal-apparat. Meta apparat ma jibqax imqabbad, l-overlay idum darbtejn aktar, u l-Avvi\u017c tas-saff tax-shift idum kemm jistabbilixxi s-saff tieg\u0127u.",
   "Box_Overlays_NoDisplay": "PadForge mhuwiex fuq skrin b\u0127alissa, g\u0127alhekk ma jidher l-ebda overlay.",
   "Extras_WebController_Step1": "Po\u0121\u0121i t-telefon fuq l-istess netwerk ta' dan l-apparat.",
   "Box_Screen_Note_Menu": "Ag\u0127fas Esc g\u0127all-menu.",

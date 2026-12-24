@@ -14,6 +14,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Har packet ke uske bheje waala PC ke ii port pe copy kare hai, jisse huaan dusra program ke ii milte rahe. 0 kuch forward nai kare hai.",
   "Extras_StatusHint_MotionServer": "Ek emulator me, 127.0.0.1 aur ii port pe ek motion source add karo.",
   "Extras_Overlays_OutputNote": "Overlay ii device se connect karaa display pe, PadForge ke page ke upar aur PC ke picture ke upar dikhe hai. RivaTuner Statistics Server overlay ke PC pe game ke bhitar dikhaawe hai, isliye uu yahan output nai hai.",
+  "Extras_Overlays_DurationNote": "Profile, controller aur device ke overlay kitna der rahe. Disconnect wala dugna der rahe, aur Shift layer flyout utna der rahe jitna uske layer set kare hai.",
   "Box_Overlays_NoDisplay": "PadForge abhi koi display pe nai hai, isliye koi overlay nai dikhe hai.",
   "Extras_WebController_Step1": "Phone ke ii device wala network pe rakho.",
   "Box_Screen_Note_Menu": "Menu ke khatir Esc dabao.",

@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Copie chaque paquet vers ce port sur le PC qui l'envoie, pour qu'un autre logiciel qui s'y ex\u00e9cute continue de le recevoir. 0 ne transf\u00e8re rien.",
   "Extras_StatusHint_MotionServer": "Dans un \u00e9mulateur, ajoutez une source de mouvement \u00e0 l'adresse 127.0.0.1 et sur ce port.",
   "Extras_Overlays_OutputNote": "Les superpositions s'affichent sur l'\u00e9cran connect\u00e9 \u00e0 cet appareil, par-dessus les pages de PadForge et l'image d'un PC. RivaTuner Statistics Server dessine dans un jeu sur un PC, ce n'est donc pas une sortie ici.",
+  "Extras_Overlays_DurationNote": "La dur\u00e9e d'affichage des superpositions de profil, de manettes et d'appareils. Une d\u00e9connexion reste deux fois plus longtemps, et l'info-bulle de couche Shift reste le temps que sa couche d\u00e9finit.",
   "Box_Overlays_NoDisplay": "PadForge n'est sur aucun \u00e9cran pour le moment, donc aucune superposition ne s'affiche.",
   "Extras_WebController_Step1": "Mettez le t\u00e9l\u00e9phone sur le m\u00eame r\u00e9seau que cet appareil.",
   "Box_Screen_Note_Menu": "Appuyez sur \u00c9chap pour ouvrir le menu.",

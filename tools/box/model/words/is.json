@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Afritar hvern pakka \u00e1 \u00feessa g\u00e1tt \u00ed t\u00f6lvunni sem sendir hann svo anna\u00f0 forrit \u00fear haldi \u00e1fram a\u00f0 f\u00e1 hann. 0 \u00e1framsendir ekkert.",
   "Extras_StatusHint_MotionServer": "\u00cd hermi skaltu b\u00e6ta vi\u00f0 hreyfiuppsprettu me\u00f0 vistfanginu 127.0.0.1 og \u00feessari g\u00e1tt.",
   "Extras_Overlays_OutputNote": "Yfirl\u00f6gin birtast \u00e1 skj\u00e1num sem er tengdur vi\u00f0 \u00feetta t\u00e6ki, yfir s\u00ed\u00f0um PadForge og yfir mynd \u00far t\u00f6lvu. RivaTuner Statistics Server teiknar inni \u00ed leik \u00e1 t\u00f6lvu og er \u00fev\u00ed ekki \u00ed bo\u00f0i sem \u00fattak h\u00e9r.",
+  "Extras_Overlays_DurationNote": "Hve lengi yfirl\u00f6g sni\u00f0s, st\u00fdringa og t\u00e6kja haldast. Aftenging helst tv\u00f6falt lengur og Sprettigluggi lags helst eins lengi og lagi\u00f0 \u00e1kve\u00f0ur.",
   "Box_Overlays_NoDisplay": "PadForge er ekki \u00e1 neinum skj\u00e1 n\u00fana og \u00fev\u00ed birtist ekkert yfirlag.",
   "Extras_WebController_Step1": "Settu s\u00edmann \u00e1 sama net og \u00feetta t\u00e6ki.",
   "Box_Screen_Note_Menu": "\u00ddttu \u00e1 Esc til a\u00f0 opna valmyndina.",

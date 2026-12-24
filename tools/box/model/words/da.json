@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopierer hver pakke til denne port p\u00e5 den pc, der sender den, s\u00e5 et andet program d\u00e9r bliver ved med at modtage den. 0 videresender intet.",
   "Extras_StatusHint_MotionServer": "Tilf\u00f8j i en emulator en bev\u00e6gelseskilde med adressen 127.0.0.1 og denne port.",
   "Extras_Overlays_OutputNote": "Overlays vises p\u00e5 den sk\u00e6rm, der er tilsluttet denne enhed, oven p\u00e5 PadForges sider og oven p\u00e5 billedet fra en pc. RivaTuner Statistics Server tegner inde i et spil p\u00e5 en pc, s\u00e5 det kan ikke v\u00e6lges som output her.",
+  "Extras_Overlays_DurationNote": "Hvor l\u00e6nge overlays for profil, controllere og enheder vises. En frakobling vises dobbelt s\u00e5 l\u00e6nge, og Pop op-panel for skiftelag vises, s\u00e5 l\u00e6nge laget angiver.",
   "Box_Overlays_NoDisplay": "PadForge vises ikke p\u00e5 en sk\u00e6rm lige nu, s\u00e5 der vises ingen overlays.",
   "Extras_WebController_Step1": "S\u00e6t telefonen p\u00e5 samme netv\u00e6rk som denne enhed.",
   "Box_Screen_Note_Menu": "Tryk p\u00e5 Esc for at \u00e5bne menuen.",

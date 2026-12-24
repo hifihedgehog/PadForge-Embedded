@@ -49,13 +49,18 @@ sealed class PageInput : IPlayPageInput, IDisposable
     bool _turns;
     /// <summary>Text went to the PC, and may wait in the link.</summary>
     bool _typed;
+    readonly Action _released;
 
     /// <param name="way">Where it goes. It takes a call from any thread and
     /// never makes it wait.</param>
+    /// <param name="released">Told on the clock's thread when everything went
+    /// up because the page fell silent, so that the page can let go of it
+    /// too.</param>
     /// <param name="time">For a check: the clock.</param>
-    internal PageInput(IPlayInputOutput way, TimeProvider time = null)
+    internal PageInput(IPlayInputOutput way, Action released = null, TimeProvider time = null)
     {
         _way = way;
+        _released = released;
         _time = time ?? TimeProvider.System;
         _clock = _time.CreateTimer(_ => Listen(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _turner = _time.CreateTimer(_ => Turned(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -211,14 +216,15 @@ sealed class PageInput : IPlayPageInput, IDisposable
             _runs = false;
             if (_over || !Holds) return;
             var left = Silence - _time.GetElapsedTime(_heard);
-            if (left <= TimeSpan.Zero)
+            if (left > TimeSpan.Zero)
             {
-                ReleaseAll();
+                _runs = true;
+                _clock.Change(left, Timeout.InfiniteTimeSpan);
                 return;
             }
-            _runs = true;
-            _clock.Change(left, Timeout.InfiniteTimeSpan);
+            ReleaseAll();
         }
+        _released?.Invoke();
     }
 
     /// <param name="always">Also when nothing is down.</param>

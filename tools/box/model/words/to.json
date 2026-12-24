@@ -11,6 +11,7 @@
   "Settings_PollingPickNoneFits": "Na\u02bba mo e tu\u02bbunga m\u0101m\u0101lie taha \u02bboku ne to\u02bbo lahi ange, ko ia \u02bboku ne fili \u02bba e m\u0101m\u0101lie taha.",
   "Dashboard_GameTelemetryForwardPort_Tooltip": "\u02bbOku hiki \u02bba e packet kotoa p\u0113 ki he port ko \u02bbeni \u02bbi he PC \u02bboku ne \u02bbave ia, ke kei ma\u02bbu ia \u02bbe ha polokalama kehe \u02bbi ai. Ko e 0 \u02bboku \u02bbikai tuku atu ha me\u02bba.",
   "Extras_Overlays_OutputNote": "\u02bbOku h\u0101 \u02bba e ngaahi overlay \u02bbi he sikilini \u02bboku fakafehokotaki ki he naunau ko \u02bbeni, \u02bbi \u02bbolunga \u02bbi he ngaahi peesi \u02bbo PadForge mo e fakat\u0101t\u0101 mei ha PC. \u02bbOku t\u0101 \u02bbe RivaTuner Statistics Server \u02bbi loto \u02bbi ha va\u02bbinga \u02bbi ha PC, ko ia \u02bboku \u02bbikai ko ha output ia \u02bbi heni.",
+  "Extras_Overlays_DurationNote": "Ko e l\u014dloa \u02bbo e taimi \u02bboku nofo ai \u02bba e ngaahi overlay \u02bbo e profile, controller mo e naunau. \u02bbOku nofo \u02bbo liunga ua \u02bba ha motuhi, pea \u02bboku nofo \u02bba e Flyout \u02bbo e laea shift \u02bbo fakatatau ki he taimi \u02bboku fokotu\u02bbu \u02bbe hono laea.",
   "Box_Overlays_NoDisplay": "\u02bbOku \u02bbikai \u02bbi ha sikilini \u02bba e PadForge he taimi ni, ko ia \u02bboku \u02bbikai ai ha overlay \u02bbe h\u0101.",
   "Extras_WebController_Step1": "Fakafehokotaki \u02bba e telefoni ki he netiueka tatau mo e naunau ko \u02bben\u00ed.",
   "Box_Screen_Note_Menu": "Lomi\u02bbi \u02bba e Esc ke fakaava \u02bba e menu.",

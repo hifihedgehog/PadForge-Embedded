@@ -10,6 +10,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Na-eziga packet \u1ecd b\u1ee5la na port a na PC na-eziga ya, ka mmemme \u1ecdz\u1ecd d\u1ecb ebe ah\u1ee5 nwee ike \u1ecbnata ya. 0 anagh\u1ecb eziga ihe \u1ecd b\u1ee5la.",
   "Extras_StatusHint_MotionServer": "N'ime emulator, tinye motion source na 127.0.0.1 na port a.",
   "Extras_Overlays_OutputNote": "Overlay na-egosi na ihuenyo ejik\u1ecdr\u1ecd na ngwa\u1ecdr\u1ee5 a, n'elu peeji PadForge na n'elu foto si na PC. RivaTuner Statistics Server na-ese n'ime egwuregwu d\u1ecb na PC, ya mere \u1ecd b\u1ee5gh\u1ecb ebe overlay na-egosi ebe a.",
+  "Extras_Overlays_DurationNote": "Ogologo oge overlay profile, controller na ngwa\u1ecdr\u1ee5 na-an\u1ecd. Nke ngwa\u1ecdr\u1ee5 kw\u1ee5s\u1ecbr\u1ecb njik\u1ecd na-an\u1ecd okpukpu ab\u1ee5\u1ecd ya, Shift Layer Flyout na-an\u1ecdkwa ogologo oge layer ya debere.",
   "Box_Overlays_NoDisplay": "PadForge an\u1ecdgh\u1ecb na ihuenyo ugbu a, ya mere \u1ecd d\u1ecbgh\u1ecb overlay na-egosi.",
   "Extras_WebController_Step1": "Tinye ekwent\u1ecb ah\u1ee5 na otu netw\u1ecdk ah\u1ee5 ngwa\u1ecdr\u1ee5 a n\u1ecd.",
   "Box_Screen_Note_Menu": "P\u1ecba Esc ka menu p\u1ee5ta.",

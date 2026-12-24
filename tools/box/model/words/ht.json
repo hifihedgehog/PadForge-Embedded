@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopye chak pak\u00e8 nan p\u00f2 sa a sou PC ki voye l la, pou yon l\u00f2t pwogram ki sou li kontinye resevwa l. 0 pa transfere anyen.",
   "Extras_StatusHint_MotionServer": "Nan yon emilat\u00e8, ajoute yon sous mouvman ak adr\u00e8s 127.0.0.1 ak p\u00f2 sa a.",
   "Extras_Overlays_OutputNote": "Sip\u00e8pozisyon yo par\u00e8t sou ekran ki konekte ak apar\u00e8y sa a, anl\u00e8 paj PadForge yo ak anl\u00e8 imaj yon PC. RivaTuner Statistics Server desine anndan yon jw\u00e8t sou yon PC, kidonk li pa yon s\u00f2ti isit la.",
+  "Extras_Overlays_DurationNote": "Konbyen tan sip\u00e8pozisyon pwofil, kontwol\u00e8 ak apar\u00e8y yo rete. Yon dekoneksyon rete de fwa pi lontan, epi Panno chanjman kouch la rete otan tan kouch li a fikse.",
   "Box_Overlays_NoDisplay": "PadForge pa sou okenn ekran kounye a, kidonk pa gen sip\u00e8pozisyon ki par\u00e8t.",
   "Extras_WebController_Step1": "Mete telef\u00f2n nan sou menm rezo ak apar\u00e8y sa a.",
   "Box_Screen_Note_Menu": "Peze Esc pou meni an.",

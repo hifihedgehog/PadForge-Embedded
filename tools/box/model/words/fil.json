@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kinokopya ang bawat packet sa port na ito sa PC na nagpapadala nito, para patuloy itong matanggap ng ibang program doon. Walang ifo-forward kapag 0.",
   "Extras_StatusHint_MotionServer": "Sa emulator, magdagdag ng motion source sa 127.0.0.1 at sa port na ito.",
   "Extras_Overlays_OutputNote": "Lumalabas ang mga overlay sa display na nakakonekta sa device na ito, sa ibabaw ng mga pahina ng PadForge at ng larawan mula sa PC. Gumuguhit ang RivaTuner Statistics Server sa loob ng laro sa PC, kaya hindi ito output dito.",
+  "Extras_Overlays_DurationNote": "Kung gaano katagal manatili ang mga overlay ng profile, controller at device. Dalawang beses na mas matagal ang pag-disconnect, at ang Shift Layer Flyout ay nananatili sa haba ng oras na itinakda ng layer nito.",
   "Box_Overlays_NoDisplay": "Wala sa display ang PadForge ngayon, kaya walang overlay na lumalabas.",
   "Extras_WebController_Step1": "Ilagay ang telepono sa parehong network ng device na ito.",
   "Box_Screen_Note_Menu": "Pindutin ang Esc para sa menu.",

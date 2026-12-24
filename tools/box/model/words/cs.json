@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kop\u00edruje ka\u017ed\u00fd paket na tento port na po\u010d\u00edta\u010di, kter\u00fd ho odes\u00edl\u00e1, aby ho tam d\u00e1l p\u0159ij\u00edmal jin\u00fd program. Hodnota 0 nep\u0159epos\u00edl\u00e1 nic.",
   "Extras_StatusHint_MotionServer": "V emul\u00e1toru p\u0159idejte zdroj pohybu s adresou 127.0.0.1 a t\u00edmto portem.",
   "Extras_Overlays_OutputNote": "P\u0159ekryt\u00ed se zobrazuj\u00ed na monitoru p\u0159ipojen\u00e9m k tomuto za\u0159\u00edzen\u00ed, nad str\u00e1nkami PadForge i nad obrazem z po\u010d\u00edta\u010de. RivaTuner Statistics Server kresl\u00ed p\u0159\u00edmo ve h\u0159e na po\u010d\u00edta\u010di, proto tu nen\u00ed mezi v\u00fdstupy.",
+  "Extras_Overlays_DurationNote": "Jak dlouho z\u016fst\u00e1vaj\u00ed na obrazovce p\u0159ekryt\u00ed profilu, ovlada\u010d\u016f a za\u0159\u00edzen\u00ed. Odpojen\u00ed z\u016fst\u00e1v\u00e1 dvakr\u00e1t d\u00e9le a Plovouc\u00ed panel vrstvy Shift tak dlouho, jak ur\u010d\u00ed jeho vrstva.",
   "Box_Overlays_NoDisplay": "PadForge se te\u010f nezobrazuje na monitoru, proto nen\u00ed vid\u011bt \u017e\u00e1dn\u00e9 p\u0159ekryt\u00ed.",
   "Extras_WebController_Step1": "P\u0159ipojte telefon ke stejn\u00e9 s\u00edti jako toto za\u0159\u00edzen\u00ed.",
   "Box_Screen_Note_Menu": "Nab\u00eddku otev\u0159ete kl\u00e1vesou Esc.",

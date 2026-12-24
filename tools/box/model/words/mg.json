@@ -16,6 +16,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Mandika ny paketa rehetra mankany amin'ity port ity amin'ny PC mandefa azy, mba hahafahan'ny programa hafa ao mbola mandray azy. Tsy mandefa na inona na inona ny 0.",
   "Extras_StatusHint_MotionServer": "Ao amin'ny \u00e9mulateur iray, ampio loharano fihetsiketsehana ao amin'ny 127.0.0.1 sy ity port ity.",
   "Extras_Overlays_OutputNote": "Miseho eo amin'ny efijery mifandray amin'ity fitaovana ity ny overlay, eo ambonin'ny pejin'ny PadForge sy ny sary avy amin'ny PC. Ao anatin'ny lalao amin'ny PC no manoratra ny RivaTuner Statistics Server, ka tsy anisan'ny fivoahana eto izy.",
+  "Extras_Overlays_DurationNote": "Ny faharetan'ny overlay profil, contr\u00f4leur ary fitaovana. Avo roa heny ny faharetan'ny fanapahana, ary mijanona mandritra ny fotoana napetraky ny layer-ny ny Shift Layer Flyout.",
   "Box_Overlays_NoDisplay": "Tsy eo amin'ny efijery ny PadForge izao, ka tsy misy overlay miseho.",
   "Extras_WebController_Step1": "Ataovy amin'ny tambajotra mitovy amin'ity fitaovana ity ny finday.",
   "Box_Screen_Note_Menu": "Tsindrio ny Esc hanokafana ny menu.",

@@ -8,6 +8,7 @@
   "Extras_StatusHint_GameTelemetry": "Batidza kutumira telemetry mumutambo uye uinongedzere kumudziyo uyu nepoti iyi.",
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Inokopa pakiti yega yega kupota iyi paPC inoitumira, kuti imwe purogiramu iri ipapo irambe ichiigamuchira. 0 haitumiri chinhu.",
   "Extras_Overlays_OutputNote": "Maoverlay anoonekwa pachidzitiro chakabatana nemudziyo uyu, pamusoro pemapeji e-PadForge uye pamusoro pemufananidzo unobva paPC. RivaTuner Statistics Server inodhirowa mukati memutambo uri paPC, saka haisi output pano.",
+  "Extras_Overlays_DurationNote": "Nguva inogara maoverlay epurofaira, ekontiroura neemidziyo. Overlay yemudziyo wabviswa inogara kaviri nguva iyoyo, uye Shift Layer Flyout inogara nguva inogadzwa ne-layer yayo.",
   "Box_Overlays_NoDisplay": "PadForge haisi pachidzitiro parizvino, saka hapana overlay inoonekwa.",
   "Extras_WebController_Step1": "Isa foni panetiweki imwe chete nemudziyo uyu.",
   "Box_Screen_Note_Menu": "Dzvanya Esc kuti uvhure menyu.",

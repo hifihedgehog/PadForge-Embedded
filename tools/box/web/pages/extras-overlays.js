@@ -36,8 +36,9 @@
         Extras_Overlays_UnmappedKinds: "Device Kinds",
         Extras_Overlays_DurationOutput: "Duration and Output",
         Extras_Overlays_Duration: "Duration",
-        Extras_Overlays_DurationNote: "How long the profile, controller and device overlays stay. A disconnect stays " +
-            "twice as long, and the Shift Layer Flyout stays as long as its layer sets.",
+        Extras_Overlays_DurationNote: "How long the profile, controller and device overlays stay. A disconnect, " +
+            "and the note that a device watches this PC, stay twice as long. The Shift Layer Flyout stays as long as " +
+            "its layer sets.",
         Extras_Overlays_OutputNote: "RivaTuner Statistics Server draws the overlays inside a game, exclusive " +
             "fullscreen included. The Menu Overlay always shows in PadForge\u2019s window.",
         Extras_Overlays_SavedInProfile: "Every setting on this page is saved in the profile, so each game\u2019s " +

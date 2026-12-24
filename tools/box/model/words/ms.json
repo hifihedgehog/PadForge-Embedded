@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Menyalin setiap paket ke port ini pada PC yang menghantarnya, supaya program lain di sana terus menerimanya. 0 tidak memajukan apa-apa.",
   "Extras_StatusHint_MotionServer": "Dalam emulator, tambah sumber gerakan pada 127.0.0.1 dan port ini.",
   "Extras_Overlays_OutputNote": "Tindihan ditunjukkan pada paparan yang disambungkan ke peranti ini, di atas halaman PadForge dan di atas gambar daripada PC. RivaTuner Statistics Server melukis di dalam permainan pada PC, jadi ia bukan output di sini.",
+  "Extras_Overlays_DurationNote": "Berapa lama tindihan profil, pengawal dan peranti kekal. Peranti yang terputus kekal dua kali lebih lama, dan Tetingkap Timbul Lapisan Alih kekal selama masa yang ditetapkan oleh lapisannya.",
   "Box_Overlays_NoDisplay": "PadForge tidak berada pada mana-mana paparan sekarang, jadi tiada tindihan ditunjukkan.",
   "Extras_WebController_Step1": "Letakkan telefon pada rangkaian yang sama dengan peranti ini.",
   "Box_Screen_Note_Menu": "Tekan Esc untuk membuka menu.",

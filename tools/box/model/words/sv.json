@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopierar varje paket till den h\u00e4r porten p\u00e5 datorn som skickar det, s\u00e5 att ett annat program d\u00e4r forts\u00e4tter att ta emot det. 0 vidarebefordrar ingenting.",
   "Extras_StatusHint_MotionServer": "L\u00e4gg till en r\u00f6relsek\u00e4lla i en emulator, med adressen 127.0.0.1 och den h\u00e4r porten.",
   "Extras_Overlays_OutputNote": "\u00d6verl\u00e4ggen visas p\u00e5 sk\u00e4rmen som \u00e4r ansluten till den h\u00e4r enheten, \u00f6ver PadForges sidor och \u00f6ver bilden fr\u00e5n en dator. RivaTuner Statistics Server ritar inne i ett spel p\u00e5 en dator och kan d\u00e4rf\u00f6r inte v\u00e4ljas som utdata h\u00e4r.",
+  "Extras_Overlays_DurationNote": "Hur l\u00e4nge \u00f6verl\u00e4ggen f\u00f6r profil, handkontroller och enheter visas. Ett \u00f6verl\u00e4gg vid fr\u00e5nkoppling visas dubbelt s\u00e5 l\u00e4nge, och Utf\u00e4llbar ruta f\u00f6r skiftlager visas s\u00e5 l\u00e4nge som lagret anger.",
   "Box_Overlays_NoDisplay": "PadForge visas inte p\u00e5 n\u00e5gon sk\u00e4rm nu, s\u00e5 inget \u00f6verl\u00e4gg visas.",
   "Extras_WebController_Step1": "Anslut telefonen till samma n\u00e4tverk som den h\u00e4r enheten.",
   "Box_Screen_Note_Menu": "Tryck p\u00e5 Esc f\u00f6r att \u00f6ppna menyn.",

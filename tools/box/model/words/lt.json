@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopijuoja kiekvien\u0105 paket\u0105 \u012f \u0161\u012f j\u012f siun\u010dian\u010dio kompiuterio prievad\u0105, kad kita jame veikianti programa ir toliau j\u012f gaut\u0173. 0 nepersiun\u010dia nieko.",
   "Extras_StatusHint_MotionServer": "Emuliatoriuje prid\u0117kite judesio \u0161altin\u012f adresu 127.0.0.1 ir \u0161iuo prievadu.",
   "Extras_Overlays_OutputNote": "Perdangos rodomos prie \u0161io \u012frenginio prijungtame ekrane, vir\u0161 \u201ePadForge\u201c puslapi\u0173 ir vir\u0161 kompiuterio vaizdo. RivaTuner Statistics Server pie\u0161ia kompiuteryje veikian\u010dio \u017eaidimo viduje, tod\u0117l \u010dia tokios i\u0161vesties n\u0117ra.",
+  "Extras_Overlays_DurationNote": "Kiek laiko i\u0161lieka profilio, valdikli\u0173 ir \u012frengini\u0173 perdangos. Atsijungimo perdanga i\u0161lieka dvigubai ilgiau, o Perjungimo sluoksnio i\u0161\u0161okantis skydelis i\u0161lieka tiek, kiek nustato jo sluoksnis.",
   "Box_Overlays_NoDisplay": "\u201ePadForge\u201c dabar nerodomas jokiame ekrane, tod\u0117l nerodoma jokia perdanga.",
   "Extras_WebController_Step1": "Prijunkite telefon\u0105 prie to paties tinklo kaip \u0161is \u012frenginys.",
   "Box_Screen_Note_Menu": "Paspauskite Esc, kad atidarytum\u0117te meniu.",

@@ -5191,36 +5191,36 @@
         "text": "    /// <summary>The Devices page's SDL Mapping card's buttons that open\n    /// its dialog, by the page's own lines. The box makes one page for\n    /// the Devices view model (PageRoot.SdlMapping.cs). ShowDialog waits\n    /// until the dialog closes, and the page shows the dialog instead\n    /// (SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 945,
-        "last": 954
+        "first": 946,
+        "last": 955
       },
       {
         "text": "            // 955: ShowDialog, and Paste's row applied when the dialog\n            // closes with true.\n            ShowSdlMappingDialog(dialog, () => _ = card.ApplyAsync(dialog.PickedRow));"
       },
       {
-        "first": 956,
-        "last": 966
+        "first": 957,
+        "last": 967
       },
       {
         "text": "            // 967: the same, with the apply awaited as 967 awaits it.\n            ShowSdlMappingDialog(dialog, async () => await card.ApplyAsync(dialog.PickedRow));"
       },
       {
-        "first": 968,
-        "last": 975
+        "first": 969,
+        "last": 976
       },
       {
         "text": "            // 976: the same as 955.\n            ShowSdlMappingDialog(dialog, () => _ = card.ApplyAsync(dialog.PickedRow));"
       },
       {
-        "first": 977,
-        "last": 978
+        "first": 978,
+        "last": 979
       },
       {
         "text": "        // 979-986: Community opens the community database's page\n        // (ControllerDatabaseController.CommunityPage) in the browser. The\n        // page opens it as a link in its own browser."
       },
       {
-        "first": 987,
-        "last": 989
+        "first": 988,
+        "last": 990
       }
     ],
     "check": {
@@ -5231,25 +5231,25 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "945": "SDL Mapping (#600 items 45 to 48)",
-      "948": "private ViewModels.SdlMappingCard SdlCard => (DataContext as ViewModels.DevicesViewModel)?.SdlMapping;",
-      "950": "private void SdlPaste_Click(object sender, RoutedEventArgs e)",
-      "955": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) _ = card.ApplyAsync(dialog.PickedRow);",
-      "956": "}",
-      "958": "private async void SdlFind_Click(object sender, RoutedEventArgs e)",
-      "966": "dialog.SetRows(rows, missing);",
-      "967": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) await card.ApplyAsync(dialog.PickedRow);",
-      "968": "}",
-      "970": "private void SdlGuess_Click(object sender, RoutedEventArgs e)",
-      "976": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) _ = card.ApplyAsync(dialog.PickedRow);",
-      "977": "}",
-      "978": "",
-      "979": "private void SdlCommunity_Click(object sender, RoutedEventArgs e)",
-      "983": "FileName = PadForge.Services.ControllerDatabaseController.CommunityPage,",
-      "986": "}",
-      "987": "",
-      "988": "private static string SdlGuidOf(ViewModels.SdlMappingCard card)",
-      "989": "=> PadForge.Common.Input.SettingsManager.FindDeviceByInstanceGuid(card.Instance)?.SdlGuid;"
+      "946": "SDL Mapping (#600 items 45 to 48)",
+      "949": "private ViewModels.SdlMappingCard SdlCard => (DataContext as ViewModels.DevicesViewModel)?.SdlMapping;",
+      "951": "private void SdlPaste_Click(object sender, RoutedEventArgs e)",
+      "956": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) _ = card.ApplyAsync(dialog.PickedRow);",
+      "957": "}",
+      "959": "private async void SdlFind_Click(object sender, RoutedEventArgs e)",
+      "967": "dialog.SetRows(rows, missing);",
+      "968": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) await card.ApplyAsync(dialog.PickedRow);",
+      "969": "}",
+      "971": "private void SdlGuess_Click(object sender, RoutedEventArgs e)",
+      "977": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) _ = card.ApplyAsync(dialog.PickedRow);",
+      "978": "}",
+      "979": "",
+      "980": "private void SdlCommunity_Click(object sender, RoutedEventArgs e)",
+      "984": "FileName = PadForge.Services.ControllerDatabaseController.CommunityPage,",
+      "987": "}",
+      "988": "",
+      "989": "private static string SdlGuidOf(ViewModels.SdlMappingCard card)",
+      "990": "=> PadForge.Common.Input.SettingsManager.FindDeviceByInstanceGuid(card.Instance)?.SdlGuid;"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -5270,20 +5270,20 @@
         "text": "    /// <summary>The Devices page's Settings card's Mouse DPI box, idle\n    /// disconnect box and Quick Charge and native arrows switches, by the\n    /// page's own lines. The box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs), and the page calls each handler after it\n    /// writes the row (PageRoot.DevicesSettings.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 746,
-        "last": 756
+        "first": 747,
+        "last": 757
       },
       {
-        "first": 782,
-        "last": 792
+        "first": 783,
+        "last": 793
       },
       {
-        "first": 794,
-        "last": 811
+        "first": 795,
+        "last": 812
       },
       {
-        "first": 1046,
-        "last": 1047
+        "first": 1047,
+        "last": 1048
       }
     ],
     "check": {
@@ -5292,24 +5292,24 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "782": "/// <summary>The Mouse DPI box lost focus (#600): the number goes to the",
-      "783": "/// row and is saved, as the idle countdown's is.</summary>",
-      "784": "private void MouseDpi_LostFocus(object sender, RoutedEventArgs e)",
-      "785": "        {",
-      "786": "var vm = DataContext as ViewModels.DevicesViewModel;",
-      "788": "if (dev == null) return;",
-      "789": "if (sender is System.Windows.Controls.TextBox tb)",
-      "790": "tb.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();",
-      "791": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
-      "792": "        }",
-      "746": "/// <summary>Quick Charge checkbox (#372): the TwoWay binding has",
-      "750": "private void QuickCharge_Click(object sender, RoutedEventArgs e)",
-      "756": "}",
-      "794": "/// <summary>",
-      "803": "private void IdleDisconnect_LostFocus(object sender, RoutedEventArgs e)",
-      "811": "}",
-      "1046": "private void NativeArrows_Click(object sender, RoutedEventArgs e)",
-      "1047": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.NativeArrows);"
+      "783": "/// <summary>The Mouse DPI box lost focus (#600): the number goes to the",
+      "784": "/// row and is saved, as the idle countdown's is.</summary>",
+      "785": "private void MouseDpi_LostFocus(object sender, RoutedEventArgs e)",
+      "786": "        {",
+      "787": "var vm = DataContext as ViewModels.DevicesViewModel;",
+      "789": "if (dev == null) return;",
+      "790": "if (sender is System.Windows.Controls.TextBox tb)",
+      "791": "tb.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();",
+      "792": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
+      "793": "        }",
+      "747": "/// <summary>Quick Charge checkbox (#372): the TwoWay binding has",
+      "751": "private void QuickCharge_Click(object sender, RoutedEventArgs e)",
+      "757": "}",
+      "795": "/// <summary>",
+      "804": "private void IdleDisconnect_LostFocus(object sender, RoutedEventArgs e)",
+      "812": "}",
+      "1047": "private void NativeArrows_Click(object sender, RoutedEventArgs e)",
+      "1048": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.NativeArrows);"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -5363,29 +5363,29 @@
         "text": "\n        /// <summary>The warning flyout's Proceed (894-906), which the page\n        /// calls from its flyout over Consume Mapped Inputs. The WPF closure\n        /// holds the page's view model and the selected row, found here as\n        /// HidingToggle_Click finds them (686-688). The page closes the\n        /// flyout when it picks another device, so the row is the one the\n        /// warning named.</summary>\n        internal void HidingWarningProceed(bool isHidHide)\n        {\n            var vm = DataContext as ViewModels.DevicesViewModel;\n            var dev = vm?.SelectedDevice;\n            if (dev == null) return;"
       },
       {
-        "first": 900,
-        "last": 904
+        "first": 901,
+        "last": 905
       },
       {
         "text": "        }\n"
       },
       {
-        "first": 911,
-        "last": 936
+        "first": 912,
+        "last": 937
       },
       {
         "text": "\n            // 938-942: ShellLaunch.Start hands the address to Windows' shell,\n            // which opens it in the PC's browser. The box has no browser, so\n            // the address goes to the page that made the call, which opens\n            // it in its own.\n            OpenOnPage(sb.ToString());"
       },
       {
-        "first": 943,
-        "last": 943
+        "first": 944,
+        "last": 944
       },
       {
         "text": ""
       },
       {
-        "first": 1098,
-        "last": 1157
+        "first": 1099,
+        "last": 1158
       }
     ],
     "check": {
@@ -5420,38 +5420,38 @@
       "718": "vm.LastRawStateDeviceGuid = Guid.Empty;",
       "720": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
       "721": "        }",
-      "817": "private void ShowHidingWarningFlyout(CheckBox cb, ViewModels.DevicesViewModel vm,",
-      "894": "proceedBtn.Click += (s, ev) =>",
-      "900": "if (isHidHide)",
-      "901": "dev.HidHideEnabled = true;",
-      "902": "else",
-      "903": "dev.ConsumeInputEnabled = true;",
-      "904": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
-      "905": "RemoveFromPanel();",
-      "909": "        }",
-      "911": "private void SubmitMapping_Click(object sender, RoutedEventArgs e)",
-      "913": "if (DataContext is not ViewModels.DevicesViewModel vm || vm.SelectedDevice is not { } dev)",
-      "917": "sb.Append(\"https://github.com/hifihedgehog/PadForge/issues/new?template=device_mapping.yml\");",
-      "935": "sb.Append(Uri.EscapeDataString(dev.SdlGuid));",
-      "936": "            }",
-      "937": "",
-      "938": "PadForge.Common.ShellLaunch.Start(new System.Diagnostics.ProcessStartInfo",
-      "940": "FileName = sb.ToString(),",
-      "941": "UseShellExecute = true",
-      "942": "            });",
-      "943": "        }",
-      "1100": "        /// <summary>",
-      "1101": "/// Copies the device's details as plain text, in locale-neutral",
-      "1109": "private void CopyDossier_Click(object sender, RoutedEventArgs e)",
-      "1111": "if (DataContext is not ViewModels.DevicesViewModel vm || vm.PickedCount == 0)",
-      "1114": "var mainVm = Application.Current.MainWindow?.DataContext as ViewModels.MainViewModel;",
-      "1119": "PadForge.Common.ShellLaunch.SetClipboardText(string.Join(Environment.NewLine,",
-      "1120": "vm.PickedDevices.Select(Dossier)));",
-      "1122": "mainVm.StatusText = Strings.Instance.Status_DossierCopied;",
-      "1129": "        }",
-      "1132": "internal static string Dossier(ViewModels.DeviceRowViewModel dev)",
-      "1156": "return sb.ToString();",
-      "1157": "        }"
+      "818": "private void ShowHidingWarningFlyout(CheckBox cb, ViewModels.DevicesViewModel vm,",
+      "895": "proceedBtn.Click += (s, ev) =>",
+      "901": "if (isHidHide)",
+      "902": "dev.HidHideEnabled = true;",
+      "903": "else",
+      "904": "dev.ConsumeInputEnabled = true;",
+      "905": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
+      "906": "RemoveFromPanel();",
+      "910": "        }",
+      "912": "private void SubmitMapping_Click(object sender, RoutedEventArgs e)",
+      "914": "if (DataContext is not ViewModels.DevicesViewModel vm || vm.SelectedDevice is not { } dev)",
+      "918": "sb.Append(\"https://github.com/hifihedgehog/PadForge/issues/new?template=device_mapping.yml\");",
+      "936": "sb.Append(Uri.EscapeDataString(dev.SdlGuid));",
+      "937": "            }",
+      "938": "",
+      "939": "PadForge.Common.ShellLaunch.Start(new System.Diagnostics.ProcessStartInfo",
+      "941": "FileName = sb.ToString(),",
+      "942": "UseShellExecute = true",
+      "943": "            });",
+      "944": "        }",
+      "1101": "        /// <summary>",
+      "1102": "/// Copies the device's details as plain text, in locale-neutral",
+      "1110": "private void CopyDossier_Click(object sender, RoutedEventArgs e)",
+      "1112": "if (DataContext is not ViewModels.DevicesViewModel vm || vm.PickedCount == 0)",
+      "1115": "var mainVm = Application.Current.MainWindow?.DataContext as ViewModels.MainViewModel;",
+      "1120": "PadForge.Common.ShellLaunch.SetClipboardText(string.Join(Environment.NewLine,",
+      "1121": "vm.PickedDevices.Select(Dossier)));",
+      "1123": "mainVm.StatusText = Strings.Instance.Status_DossierCopied;",
+      "1130": "        }",
+      "1133": "internal static string Dossier(ViewModels.DeviceRowViewModel dev)",
+      "1157": "return sb.ToString();",
+      "1158": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -6290,15 +6290,15 @@
         "text": "    /// <summary>The Devices page's Manage Chat Commands, the Twitch Chat\n    /// row's tool, which opens the chat commands dialog, by the page's\n    /// own lines. The box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs). ShowDialog waits until the dialog\n    /// closes, and the page shows the dialog instead\n    /// (ChatCommands.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 1092,
-        "last": 1094
+        "first": 1093,
+        "last": 1095
       },
       {
         "text": "            // 1095: ShowDialog.\n            ShowChatCommandsDialog(dlg);"
       },
       {
-        "first": 1096,
-        "last": 1096
+        "first": 1097,
+        "last": 1097
       }
     ],
     "check": {
@@ -6307,10 +6307,10 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "1092": "private void ManageChatCommands_Click(object sender, RoutedEventArgs e)",
-      "1094": "var dlg = new ChatCommandsDialog { Owner = Window.GetWindow(this) };",
-      "1095": "dlg.ShowDialog();",
-      "1096": "}"
+      "1093": "private void ManageChatCommands_Click(object sender, RoutedEventArgs e)",
+      "1095": "var dlg = new ChatCommandsDialog { Owner = Window.GetWindow(this) };",
+      "1096": "dlg.ShowDialog();",
+      "1097": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -6331,8 +6331,8 @@
         "text": "    /// <summary>The Devices page's Controller Screen, a Flydigi Apex pad's\n    /// tool, which opens its screen's dialog, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 1054,
-        "last": 1055
+        "first": 1055,
+        "last": 1056
       }
     ],
     "check": {
@@ -6341,8 +6341,8 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "1054": "private void FlydigiScreen_Click(object sender, RoutedEventArgs e)",
-      "1055": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFlydigiScreen();"
+      "1055": "private void FlydigiScreen_Click(object sender, RoutedEventArgs e)",
+      "1056": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFlydigiScreen();"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -6363,8 +6363,8 @@
         "text": "    /// <summary>The Devices page's Screen button, a keyboard screen's tool,\n    /// which opens the dialog of what the screen shows, by the page's own\n    /// lines. The box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 1051,
-        "last": 1052
+        "first": 1052,
+        "last": 1053
       }
     ],
     "check": {
@@ -6373,8 +6373,8 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "1051": "private void KeyboardScreen_Click(object sender, RoutedEventArgs e)",
-      "1052": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestKeyboardScreen();"
+      "1052": "private void KeyboardScreen_Click(object sender, RoutedEventArgs e)",
+      "1053": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestKeyboardScreen();"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -6679,8 +6679,8 @@
         "text": "    /// <summary>The Devices page's Calibrate Reach, a Novint Falcon's tool,\n    /// which starts a sweep of the handle's reach, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 1057,
-        "last": 1058
+        "first": 1058,
+        "last": 1059
       },
       {
         "text": "\n        /// <summary>The button's Click (DevicesPage.xaml 2818), which the page's\n        /// call raises (PageRoot.Falcon.cs).</summary>\n        internal void FalconCalibrate() => FalconCalibrate_Click(this, new RoutedEventArgs());"
@@ -6692,8 +6692,8 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "1057": "private void FalconCalibrate_Click(object sender, RoutedEventArgs e)",
-      "1058": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFalconCalibrate();"
+      "1058": "private void FalconCalibrate_Click(object sender, RoutedEventArgs e)",
+      "1059": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFalconCalibrate();"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -8433,15 +8433,15 @@
         "text": "    /// <summary>The Devices page's Map Key Lights, which opens the Map Key\n    /// Lights dialog for the selected device, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs). ShowDialog waits until the dialog\n    /// closes, and the page shows the dialog instead\n    /// (MapKeyLights.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 1073,
-        "last": 1080
+        "first": 1074,
+        "last": 1081
       },
       {
         "text": "            // 1081: ShowDialog.\n            ShowMapKeyLightsDialog(dlg);"
       },
       {
-        "first": 1082,
-        "last": 1082
+        "first": 1083,
+        "last": 1083
       }
     ],
     "check": {
@@ -8450,14 +8450,14 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "1073": "private void MapKeyLights_Click(object sender, RoutedEventArgs e)",
-      "1075": "var row = (DataContext as PadForge.ViewModels.DevicesViewModel)?.SelectedDevice;",
-      "1077": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.ForRow(",
-      "1078": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid), out var path);",
-      "1079": "if (map == null) return;",
-      "1080": "var dlg = new MapKeyLightsDialog(path, row.DeviceName) { Owner = Window.GetWindow(this) };",
-      "1081": "dlg.ShowDialog();",
-      "1082": "}"
+      "1074": "private void MapKeyLights_Click(object sender, RoutedEventArgs e)",
+      "1076": "var row = (DataContext as PadForge.ViewModels.DevicesViewModel)?.SelectedDevice;",
+      "1078": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.ForRow(",
+      "1079": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid), out var path);",
+      "1080": "if (map == null) return;",
+      "1081": "var dlg = new MapKeyLightsDialog(path, row.DeviceName) { Owner = Window.GetWindow(this) };",
+      "1082": "dlg.ShowDialog();",
+      "1083": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -8658,23 +8658,23 @@
     "parts": [
       {
         "first": 1,
-        "last": 117
+        "last": 118
       },
       {
         "text": "        // HearLinkedPcs is in the box's own InputService.Play.cs."
       },
       {
-        "first": 122,
-        "last": 197
+        "first": 123,
+        "last": 198
       }
     ],
     "check": {
       "1": "using PadForge.Common.Input;",
-      "106": "_mainVm.Dashboard.RemotePlay.ShowAddress(served ? server.Url + RemotePlayWeb.RoutePath : null, why, served && server.IsHttps);",
-      "111": "private void ShowWhyNoPlayPage()",
-      "116": "}",
-      "130": "private readonly HashSet<(int Session, Guid Device)> _playControllers = new();",
-      "197": "}"
+      "107": "_mainVm.Dashboard.RemotePlay.ShowAddress(Page(server?.Url), why, served && server.IsHttps, Page(server?.ZeroTierUrl));",
+      "112": "private void ShowWhyNoPlayPage()",
+      "117": "}",
+      "131": "private readonly HashSet<(int Session, Guid Device)> _playControllers = new();",
+      "198": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -8846,8 +8846,8 @@
         "text": "    /// <summary>The Devices page's Bliss-Box tools, a Bliss-Box port's\n    /// Player Number, Dreamcast Screen and Controller Pak backup and\n    /// restore, which ask the main window for its dialogs and\n    /// transfers, by the page's own lines. The box makes one page for the\n    /// Devices view model (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 1032,
-        "last": 1044
+        "first": 1033,
+        "last": 1045
       }
     ],
     "check": {
@@ -8856,15 +8856,15 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "1032": "// Bliss-Box port actions (issue #469). MainWindow owns the dialogs",
-      "1034": "private void BlissBoxPlayer_Click(object sender, RoutedEventArgs e)",
-      "1035": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.Player);",
-      "1037": "private void DreamcastScreen_Click(object sender, RoutedEventArgs e)",
-      "1038": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.DreamcastScreen);",
-      "1040": "private void PakBackup_Click(object sender, RoutedEventArgs e)",
-      "1041": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.PakBackup);",
-      "1043": "private void PakRestore_Click(object sender, RoutedEventArgs e)",
-      "1044": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.PakRestore);"
+      "1033": "// Bliss-Box port actions (issue #469). MainWindow owns the dialogs",
+      "1035": "private void BlissBoxPlayer_Click(object sender, RoutedEventArgs e)",
+      "1036": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.Player);",
+      "1038": "private void DreamcastScreen_Click(object sender, RoutedEventArgs e)",
+      "1039": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.DreamcastScreen);",
+      "1041": "private void PakBackup_Click(object sender, RoutedEventArgs e)",
+      "1042": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.PakBackup);",
+      "1044": "private void PakRestore_Click(object sender, RoutedEventArgs e)",
+      "1045": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.PakRestore);"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -9086,15 +9086,15 @@
         "text": "    /// <summary>The Devices page's Register / Manage NFC Tags, the tool\n    /// of an NFC reader and of a Switch controller that reads tags,\n    /// which opens the NFC Tags dialog, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs). ShowDialog waits until the dialog\n    /// closes, and the page shows the dialog instead\n    /// (NfcTags.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 993,
-        "last": 995
+        "first": 994,
+        "last": 996
       },
       {
         "text": "            // 996: ShowDialog.\n            ShowRegisterNfcTagDialog(dlg);"
       },
       {
-        "first": 997,
-        "last": 997
+        "first": 998,
+        "last": 998
       }
     ],
     "check": {
@@ -9103,10 +9103,10 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "993": "private void RegisterNfcTag_Click(object sender, RoutedEventArgs e)",
-      "995": "var dlg = new RegisterNfcTagDialog { Owner = Window.GetWindow(this) };",
-      "996": "dlg.ShowDialog();",
-      "997": "}"
+      "994": "private void RegisterNfcTag_Click(object sender, RoutedEventArgs e)",
+      "996": "var dlg = new RegisterNfcTagDialog { Owner = Window.GetWindow(this) };",
+      "997": "dlg.ShowDialog();",
+      "998": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -9179,15 +9179,15 @@
         "text": "    /// <summary>The Devices page's Manage Voice Macros, the tool of a\n    /// microphone and of a Bluetooth pad with one, which opens the Voice\n    /// Macros dialog, by the page's own lines. The box makes one page for the\n    /// Devices view model (PageRoot.SdlMapping.cs). ShowDialog waits until\n    /// the dialog closes, and the page shows the dialog instead\n    /// (VoiceMacros.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 1086,
-        "last": 1088
+        "first": 1087,
+        "last": 1089
       },
       {
         "text": "            // 1089: ShowDialog.\n            ShowRegisterVoicePhraseDialog(dlg);"
       },
       {
-        "first": 1090,
-        "last": 1090
+        "first": 1091,
+        "last": 1091
       }
     ],
     "check": {
@@ -9196,10 +9196,10 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "1086": "private void ManageVoicePhrases_Click(object sender, RoutedEventArgs e)",
-      "1088": "var dlg = new RegisterVoicePhraseDialog { Owner = Window.GetWindow(this) };",
-      "1089": "dlg.ShowDialog();",
-      "1090": "}"
+      "1087": "private void ManageVoicePhrases_Click(object sender, RoutedEventArgs e)",
+      "1089": "var dlg = new RegisterVoicePhraseDialog { Owner = Window.GetWindow(this) };",
+      "1090": "dlg.ShowDialog();",
+      "1091": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -10151,8 +10151,8 @@
         "text": "    /// <summary>The Devices page's Calibrate, a light gun's, which runs the\n    /// four-target screen and keeps the range it measured, by the page's own\n    /// lines. The box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs). The page that asked shows the screen\n    /// (GunCalibration.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
       },
       {
-        "first": 758,
-        "last": 780
+        "first": 759,
+        "last": 781
       }
     ],
     "check": {
@@ -10161,13 +10161,13 @@
       "12": "namespace PadForge.Views",
       "13": "{",
       "24": "public partial class DevicesPage : UserControl",
-      "758": "/// <summary>Light-gun calibration, the GunCon 2's (hifihedgehog/SDL#33",
-      "764": "private async void GunCalibrate_Click(object sender, RoutedEventArgs e)",
-      "768": "if (dev == null || !dev.CanCalibrateGun) return;",
-      "776": "var calibration = await GunCalibrationScreen.RunAsync(ud, gun, Window.GetWindow(this));",
-      "778": "dev.GunCalibration = wrapper.IsGunCon2 && calibration.IsDefault ? string.Empty : calibration.ToString();",
-      "779": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
-      "780": "}"
+      "759": "/// <summary>Light-gun calibration, the GunCon 2's (hifihedgehog/SDL#33",
+      "765": "private async void GunCalibrate_Click(object sender, RoutedEventArgs e)",
+      "769": "if (dev == null || !dev.CanCalibrateGun) return;",
+      "777": "var calibration = await GunCalibrationScreen.RunAsync(ud, gun, Window.GetWindow(this));",
+      "779": "dev.GunCalibration = wrapper.IsGunCon2 && calibration.IsDefault ? string.Empty : calibration.ToString();",
+      "780": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
+      "781": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"

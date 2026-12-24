@@ -14,6 +14,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Ikopisha iphakethe ngalinye kule mbobo ku-PC elithumelayo, ukuze olunye uhlelo olulapho luqhubeke lulithola. Uma kungu-0, akukho okudluliselwayo.",
   "Extras_StatusHint_MotionServer": "Ku-emulator, engeza umthombo wokunyakaza ku-127.0.0.1 nakule mbobo.",
   "Extras_Overlays_OutputNote": "Ama-overlay abonakala esikrinini esixhunywe kule divayisi, phezu kwamakhasi e-PadForge naphezu kwesithombe esivela ku-PC. I-RivaTuner Statistics Server idweba ngaphakathi komdlalo oku-PC, ngakho ayiyona indawo yokubonisa lapha.",
+  "Extras_Overlays_DurationNote": "Isikhathi ama-overlay ephrofayela, ezilawuli namadivayisi ahlala ngaso. Eyokunqamuka ihlala isikhathi esiphindwe kabili, futhi i-Shift Layer Flyout ihlala isikhathi esisethwa ungqimba lwayo.",
   "Box_Overlays_NoDisplay": "I-PadForge ayikho esikrinini njengamanje, ngakho ayikho i-overlay ebonakalayo.",
   "Extras_WebController_Step1": "Faka ifoni kunethiwekhi efanayo nale divayisi.",
   "Box_Screen_Note_Menu": "Cindezela u-Esc ukuze uvule imenyu.",

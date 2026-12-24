@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopieert elk pakket naar deze poort op de pc die het verzendt, zodat een ander programma het daar blijft ontvangen. Bij 0 wordt niets doorgestuurd.",
   "Extras_StatusHint_MotionServer": "Voeg in een emulator een bewegingsbron toe op 127.0.0.1 en deze poort.",
   "Extras_Overlays_OutputNote": "De overlays verschijnen op het beeldscherm dat op dit apparaat is aangesloten, boven de pagina's van PadForge en boven het beeld van een pc. RivaTuner Statistics Server tekent in een game op een pc en is hier daarom niet als uitvoer beschikbaar.",
+  "Extras_Overlays_DurationNote": "Hoe lang de overlays voor profiel, controllers en apparaten blijven staan. Bij een verbroken verbinding is dat twee keer zo lang en de Shift-laag flyout blijft zo lang als de laag zelf instelt.",
   "Box_Overlays_NoDisplay": "PadForge staat nu niet op een beeldscherm, dus er verschijnt geen overlay.",
   "Extras_WebController_Step1": "Zet de telefoon op hetzelfde netwerk als dit apparaat.",
   "Box_Screen_Note_Menu": "Druk op Esc voor het menu.",

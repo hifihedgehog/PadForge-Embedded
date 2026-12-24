@@ -9,6 +9,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Yohereza buri paketi kuri iyi port kuri PC iyohereza, kugira ngo indi porogaramu iri aho ikomeze kuyakira. 0 nta cyo yohereza.",
   "Extras_StatusHint_MotionServer": "Muri emulator, ongeramo inkomoko y'imigendere kuri 127.0.0.1 n'iyi port.",
   "Extras_Overlays_OutputNote": "Overlay zigaragara kuri ecran icometse kuri iki gikoresho, hejuru y'impapuro za PadForge no hejuru y'ishusho iva kuri PC. RivaTuner Statistics Server ishushanya imbere mu mukino uri kuri PC, bityo hano overlay ntizigaragara muri yo.",
+  "Extras_Overlays_DurationNote": "Igihe overlay z'umwirondoro, iza kontorola n'iz'ibikoresho zimara. Overlay y'igikoresho kivuyeho imara igihe gikubye kabiri, naho Shift Layer Flyout imara igihe urwego rwayo rushyiraho.",
   "Box_Overlays_NoDisplay": "PadForge ntiri kuri ecran ubu, bityo nta overlay igaragara.",
   "Extras_WebController_Step1": "Shyira telefoni ku muyoboro umwe n'iki gikoresho.",
   "Box_Screen_Note_Menu": "Kanda Esc kugira ngo ufungure menu.",

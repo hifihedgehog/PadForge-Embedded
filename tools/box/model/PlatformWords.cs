@@ -138,6 +138,10 @@ internal static class PlatformWords
         // them on the desktop or through RivaTuner Statistics Server.
         ["Extras_Overlays_OutputNote"] = "The overlays show on the display connected to this device, over PadForge\u2019s pages and over " +
             "a PC\u2019s picture. RivaTuner Statistics Server draws inside a game on a PC, so it is not an output here.",
+        // PadForge's sentence also names its note that a device watches this
+        // PC. Nobody watches a box.
+        ["Extras_Overlays_DurationNote"] = "How long the profile, controller and device overlays stay. A disconnect stays twice as long, " +
+            "and the Shift Layer Flyout stays as long as its layer sets.",
         ["Box_Overlays_NoDisplay"] = "PadForge is not on a display now, so no overlay shows.",
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
         // A second sentence of the line over a PC's picture that says whether

@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Copiaz\u0103 fiecare pachet c\u0103tre acest port de pe PC-ul care \u00eel trimite, astfel \u00eenc\u00e2t un alt program care ruleaz\u0103 pe el s\u0103 \u00eel primeasc\u0103 \u00een continuare. 0 nu redirec\u021bioneaz\u0103 nimic.",
   "Extras_StatusHint_MotionServer": "\u00centr-un emulator, ad\u0103uga\u021bi o surs\u0103 de mi\u0219care la adresa 127.0.0.1 \u0219i la acest port.",
   "Extras_Overlays_OutputNote": "Suprapunerile apar pe afi\u0219ajul conectat la acest dispozitiv, peste paginile PadForge \u0219i peste imaginea unui PC. RivaTuner Statistics Server deseneaz\u0103 \u00een interiorul unui joc de pe un PC, deci nu este o ie\u0219ire aici.",
+  "Extras_Overlays_DurationNote": "C\u00e2t timp r\u0103m\u00e2n suprapunerile pentru profil, controlere \u0219i dispozitive. O deconectare r\u0103m\u00e2ne de dou\u0103 ori mai mult, iar Panou flotant strat de comutare r\u0103m\u00e2ne pe durata stabilit\u0103 de stratul s\u0103u.",
   "Box_Overlays_NoDisplay": "PadForge nu este acum pe niciun afi\u0219aj, deci nu apare nicio suprapunere.",
   "Extras_WebController_Step1": "Pune\u021bi telefonul \u00een aceea\u0219i re\u021bea cu acest dispozitiv.",
   "Box_Screen_Note_Menu": "Ap\u0103sa\u021bi Esc ca s\u0103 deschide\u021bi meniul.",

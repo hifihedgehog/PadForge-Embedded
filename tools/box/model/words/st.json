@@ -14,6 +14,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopitsa pakete e nngwe le e nngwe ho port ena ho PC e e romelang, hore lenaneo le leng moo le tswele pele ho e amohela. 0 ha e fetisetse letho.",
   "Extras_StatusHint_MotionServer": "Ho emulator, eketsa mohloli wa motsamao ho 127.0.0.1 le port ena.",
   "Extras_Overlays_OutputNote": "Di-overlay di bonahala skrineng se hoketsweng sesebedisweng sena, hodima maqephe a PadForge le hodima setshwantsho se tswang ho PC. RivaTuner Statistics Server e taka ka hare ho papadi ho PC, kahoo ha se output mona.",
+  "Extras_Overlays_DurationNote": "Nako eo di-overlay tsa profaele, tsa controller le tsa sesebediswa di dulang skrineng ka yona. Overlay ya sesebediswa se kgaotsweng e dula nako e habedi, mme Shift Layer Flyout e dula nako eo layer ya yona e e behang.",
   "Box_Overlays_NoDisplay": "PadForge ha e yo skrineng hajwale, kahoo ha ho overlay e bonahalang.",
   "Extras_WebController_Step1": "Beha fono marangrang a le mang le sesebediswa sena.",
   "Box_Screen_Note_Menu": "Tobetsa Esc ho bula menu.",

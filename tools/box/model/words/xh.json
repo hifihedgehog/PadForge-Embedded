@@ -12,6 +12,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Ikopa ipakethi nganye iyise kweli zibuko kwi-PC eyithumelayo, ukuze enye inkqubo ekuyo iqhubeke iyifumana. Ngo-0 akukho nto idluliselwayo.",
   "Extras_StatusHint_MotionServer": "Kwi-emulator, yongeza umthombo wentshukumo ku-127.0.0.1 nakweli zibuko.",
   "Extras_Overlays_OutputNote": "Ii-overlay zibonakala kwisikrini esiqhagamshelwe kwesi sixhobo, phezu kwamaphepha e-PadForge naphezu komfanekiso ovela kwi-PC. I-RivaTuner Statistics Server izoba ngaphakathi emdlalweni okwi-PC, ngoko ayisosiphumo apha.",
+  "Extras_Overlays_DurationNote": "Ixesha ezihlala ngalo ii-overlay zeprofayile, zezilawuli nezezixhobo. I-overlay yesixhobo esinqanyukayo ihlala ixesha eliphindwe kabini, kwaye i-Shift Layer Flyout ihlala ixesha elisetwa ngumaleko wayo.",
   "Box_Overlays_NoDisplay": "I-PadForge ayikho kwisikrini ngoku, ngoko akukho overlay ibonakalayo.",
   "Extras_WebController_Step1": "Faka ifowuni kwinethiwekhi efanayo nesi sixhobo.",
   "Box_Screen_Note_Menu": "Cofa i-Esc ukuze uvule imenyu.",

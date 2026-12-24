@@ -12,6 +12,7 @@
   "Dashboard_GameTelemetryFooter": "Bulela telemetry output mo motshamekong mongwe le mongwe mme o e supise sedirisiwa se le port e. F1, metshameko ya Codemasters le EA SPORTS WRC di dirisa 20777 fa e sa fetolwa, Project CARS 2 le Automobilista 2 di dirisa 5606 ka metlha, mme plugin ya MrHokss ya metshameko ya truck simulator e dirisa 49001. Assetto Corsa le ACC di neelana ka data ya tsone mo memory ya PC e di dirang mo go yone, mme sedirisiwa se ga se kgone go bala memory eo.",
   "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopolola pakete nngwe le nngwe kwa port e mo PC e e e romelang, gore porogeramo e nngwe e e mo go sone e tswelele e e amogela. 0 ga e fetisetse sepe.",
   "Extras_Overlays_OutputNote": "Di overlay di bonala mo sekirining se se golagantsweng le sedirisiwa se, fa godimo ga ditsebe tsa PadForge le fa godimo ga setshwantsho se se tswang mo PC. RivaTuner Statistics Server e thala mo teng ga motshameko mo PC, ka jalo ga se output fano.",
+  "Extras_Overlays_DurationNote": "Lobaka lo di overlay tsa porofaele, tsa controller le tsa didirisiwa di nnang ka lone. Ya go kgaogana e nna lobaka lo lo menagane gabedi, mme Shift Layer Flyout e nna lobaka lo layer ya yone e lo tlhomang.",
   "Box_Overlays_NoDisplay": "PadForge ga e yo mo sekirining ga jaana, ka jalo ga go na overlay e e bonalang.",
   "Extras_WebController_Step1": "Baya mogala mo neteweking e e tshwanang le ya sedirisiwa se.",
   "Box_Screen_Note_Menu": "Tobetsa Esc go bula menu.",

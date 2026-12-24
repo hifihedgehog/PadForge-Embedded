@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopjon \u00e7do paket\u00eb n\u00eb k\u00ebt\u00eb port\u00eb n\u00eb kompjuterin q\u00eb e d\u00ebrgon, q\u00eb nj\u00eb program tjet\u00ebr atje t\u00eb vazhdoj\u00eb ta marr\u00eb. 0 nuk p\u00ebrcjell asgj\u00eb.",
   "Extras_StatusHint_MotionServer": "N\u00eb nj\u00eb emulator, shto nj\u00eb burim l\u00ebvizjeje me 127.0.0.1 dhe k\u00ebt\u00eb port\u00eb.",
   "Extras_Overlays_OutputNote": "Mbivendosjet shfaqen n\u00eb ekranin e lidhur me k\u00ebt\u00eb pajisje, mbi faqet e PadForge dhe mbi imazhin e nj\u00eb kompjuteri. RivaTuner Statistics Server vizaton brenda nj\u00eb loje n\u00eb kompjuter, prandaj k\u00ebtu nuk \u00ebsht\u00eb nd\u00ebr daljet.",
+  "Extras_Overlays_DurationNote": "Sa koh\u00eb q\u00ebndrojn\u00eb mbivendosjet e profilit, t\u00eb kontrolluesve dhe t\u00eb pajisjeve. Nj\u00eb shk\u00ebputje q\u00ebndron dy her\u00eb m\u00eb gjat\u00eb, nd\u00ebrsa Dalja e shtres\u00ebs s\u00eb nd\u00ebrrimit q\u00ebndron aq sa e cakton shtresa e saj.",
   "Box_Overlays_NoDisplay": "PadForge nuk po shfaqet tani n\u00eb ekranin e k\u00ebsaj pajisjeje, prandaj nuk duket asnj\u00eb mbivendosje.",
   "Extras_WebController_Step1": "Vendose telefonin n\u00eb t\u00eb nj\u00ebjtin rrjet me k\u00ebt\u00eb pajisje.",
   "Box_Screen_Note_Menu": "Shtyp Esc p\u00ebr menyn\u00eb.",

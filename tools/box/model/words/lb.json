@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kop\u00e9iert all Paket op d\u00ebse Port op dem PC, deen et sch\u00e9ckt, sou datt en anere Programm do et weider kritt. 0 leet n\u00e4ischt weider.",
   "Extras_StatusHint_MotionServer": "Setzt an engem Emulator eng Beweegungsquell mat der Adress 127.0.0.1 an d\u00ebsem Port derb\u00e4i.",
   "Extras_Overlays_OutputNote": "D'Overlays ginn um Bildschierm ugewisen, deen un d\u00ebsem Apparat ugeschloss ass, iwwer de S\u00e4ite vu PadForge an iwwer dem Bild vun engem PC. RivaTuner Statistics Server zeechent an engem Spill op engem PC an ass dofir hei net als Ausgab disponibel.",
+  "Extras_Overlays_DurationNote": "W\u00e9i laang d'Overlays fir Profil, Controller an Apparater bleiwen. Den Overlay bei enger Trennung bleift duebel sou laang, an den \u00cbmschaltschicht-Flyout bleift sou laang, w\u00e9i seng Schicht et festleet.",
   "Box_Overlays_NoDisplay": "PadForge ass elo op kengem Bildschierm, dofir g\u00ebtt keen Overlay ugewisen.",
   "Extras_WebController_Step1": "Setzt den Handy an datselwecht Netzwierk w\u00e9i d\u00ebsen Apparat.",
   "Box_Screen_Note_Menu": "Dr\u00e9ckt Esc, fir de Men\u00fc opzemaachen.",

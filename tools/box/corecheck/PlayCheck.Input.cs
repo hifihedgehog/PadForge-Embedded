@@ -264,6 +264,7 @@ static partial class PlayCheck
             Is($"it still is, {times * apart} ms later", hands.Within(1), "nothing");
             long ms = await UntilUp();
             Is($"and a second after the page's last word it is up ({ms} ms)", ms is > 800 and < 2500);
+            Is("and the page is told", page.Next(), """{"type":"released"}""");
         }
         await Holds("a page that falls silent", 0, 0, null);
         await Holds("a page that says so four times a second", 9, 250, """{"type":"hold"}""");
@@ -440,7 +441,8 @@ static partial class PlayCheck
     {
         var clock = new Clock();
         var way = new Hands();
-        var input = new PageInput(way, clock);
+        int told = 0;
+        var input = new PageInput(way, () => told++, clock);
         var key = new PlayInputEvent(PlayInputKind.KeyDown, false, 0, 0x1E);
         var up = key with { Kind = PlayInputKind.KeyUp };
         string Said() => way.Within(0);
@@ -463,6 +465,7 @@ static partial class PlayCheck
         Is("a second without a word", Said(), everything);
         clock.Pass(3000);
         Is("one time", Said(), "nothing");
+        Is("and the page is told once", told == 1);
         input.Apply(up);
         Is("an up of what is not down any more", Said(), "nothing");
 

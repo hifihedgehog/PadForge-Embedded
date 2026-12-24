@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Her paketi onu g\u00f6nderen bilgisayardaki bu porta kopyalar, b\u00f6ylece oradaki ba\u015fka bir program da almaya devam eder. 0 hi\u00e7bir \u015fey iletmez.",
   "Extras_StatusHint_MotionServer": "Bir \u00f6yk\u00fcn\u00fcc\u00fcde, 127.0.0.1 adresiyle ve bu ba\u011flant\u0131 noktas\u0131yla bir hareket kayna\u011f\u0131 ekleyin.",
   "Extras_Overlays_OutputNote": "Kaplamalar, bu cihaza ba\u011fl\u0131 ekranda, PadForge'un sayfalar\u0131n\u0131n ve bir bilgisayar\u0131n g\u00f6r\u00fcnt\u00fcs\u00fcn\u00fcn \u00fcst\u00fcnde g\u00f6sterilir. RivaTuner Statistics Server kaplamalar\u0131 bir bilgisayardaki oyunun i\u00e7ine \u00e7izer, bu y\u00fczden burada bir \u00e7\u0131k\u0131\u015f se\u00e7ene\u011fi de\u011fildir.",
+  "Extras_Overlays_DurationNote": "Profil, kontrolc\u00fc ve cihaz kaplamalar\u0131n\u0131n ne kadar s\u00fcre kald\u0131\u011f\u0131. Ba\u011flant\u0131 kesilmesi iki kat uzun kal\u0131r, Shift katman\u0131 a\u00e7\u0131l\u0131r bildirimi ise katman\u0131n belirledi\u011fi s\u00fcre kadar kal\u0131r.",
   "Box_Overlays_NoDisplay": "PadForge \u015fu anda bir ekranda de\u011fil, bu y\u00fczden hi\u00e7bir kaplama g\u00f6sterilmez.",
   "Extras_WebController_Step1": "Telefonu bu cihazla ayn\u0131 a\u011fa ba\u011flay\u0131n.",
   "Box_Screen_Note_Menu": "Men\u00fc i\u00e7in Esc tu\u015funa bas\u0131n.",

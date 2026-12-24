@@ -14,6 +14,7 @@
   "Extras_StatusHint_GameTelemetry": "Fa\u02bbaola le telemetry output i le ta\u02bbaloga ma fa\u02bbasino atu i lenei masini ma le port.",
   "Dashboard_GameTelemetryForwardPort_Tooltip": "E kopi packet uma i lenei port i le PC e auina mai ai, ina ia maua pea e se isi polokalame iina. O le 0 e le auina atu se mea.",
   "Extras_Overlays_OutputNote": "E fa\u02bbaali overlay i le lau o lo\u02bbo feso\u02bbota\u02bbi i lenei masini, i luga a\u02bbe o itulau a PadForge ma le ata mai se PC. E tusi RivaTuner Statistics Server i totonu o se ta\u02bbaloga i se PC, o lea e l\u0113 o se mea e alu i ai iinei.",
+  "Extras_Overlays_DurationNote": "Le umi e tumau ai overlay o le profile, o le controller ma le masini. O le motusia e tumau fa\u02bbalua le umi, ma o le Shift Layer Flyout e tumau e tusa ma le umi e seti e lona layer.",
   "Box_Overlays_NoDisplay": "E l\u0113 o i se lau PadForge i le taimi nei, o lea e leai ai se overlay e fa\u02bbaali.",
   "Extras_WebController_Step1": "Tu\u02bbu le telefoni i le feso\u02bbota\u02bbiga lava e tasi ma lenei masini.",
   "Box_Screen_Note_Menu": "\u02bbO\u02bbomi le Esc e tatala ai le menu.",

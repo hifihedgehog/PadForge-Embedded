@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopeerib iga paketi seda saatva arvuti sellele pordile, et m\u00f5ni teine sealne programm saaks seda edasi vastu v\u00f5tta. V\u00e4\u00e4rtus 0 ei edasta midagi.",
   "Extras_StatusHint_MotionServer": "Lisage emulaatoris liikumisallikas aadressil 127.0.0.1 ja selle pordiga.",
   "Extras_Overlays_OutputNote": "\u00dclekatted kuvatakse selle seadmega \u00fchendatud ekraanil PadForge'i lehtede ja arvuti pildi kohal. RivaTuner Statistics Server joonistab arvutis m\u00e4ngu sisse, seega ei saa seda siin v\u00e4ljundiks valida.",
+  "Extras_Overlays_DurationNote": "Kui kaua profiili, kontrollerite ja seadmete \u00fclekatted p\u00fcsivad. \u00dchenduse katkemise \u00fclekate p\u00fcsib kaks korda kauem ning Shift-kihi h\u00fcpikpaan p\u00fcsib nii kaua, kui selle kiht m\u00e4\u00e4rab.",
   "Box_Overlays_NoDisplay": "PadForge ei ole praegu \u00fchelgi ekraanil, seega \u00fclekatteid ei kuvata.",
   "Extras_WebController_Step1": "Pange telefon samasse v\u00f5rku, kus on see seade.",
   "Box_Screen_Note_Menu": "Men\u00fc\u00fc avamiseks vajutage klahvi Esc.",

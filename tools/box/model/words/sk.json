@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Skop\u00edruje ka\u017ed\u00fd paket na tento port na po\u010d\u00edta\u010di, ktor\u00fd ho odosiela, aby ho tam mohol \u010falej prij\u00edma\u0165 in\u00fd program. Hodnota 0 nepreposiela ni\u010d.",
   "Extras_StatusHint_MotionServer": "V emul\u00e1tore pridajte zdroj pohybu na adrese 127.0.0.1 a na tomto porte.",
   "Extras_Overlays_OutputNote": "Prekrytia sa zobrazuj\u00fa na displeji pripojenom k tomuto zariadeniu, nad str\u00e1nkami PadForge aj nad obrazom z po\u010d\u00edta\u010da. RivaTuner Statistics Server vykres\u013euje priamo v hre na po\u010d\u00edta\u010di, preto tu nie je medzi v\u00fdstupmi.",
+  "Extras_Overlays_DurationNote": "Ako dlho zostan\u00fa prekrytia profilu, ovl\u00e1da\u010dov a zariaden\u00ed. Odpojenie zostane dvakr\u00e1t dlh\u0161ie a Panel vrstvy Shift zostane tak dlho, ako ur\u010d\u00ed jeho vrstva.",
   "Box_Overlays_NoDisplay": "PadForge sa teraz nezobrazuje na displeji, preto nie je vidie\u0165 \u017eiadne prekrytie.",
   "Extras_WebController_Step1": "Pripojte telef\u00f3n do tej istej siete ako toto zariadenie.",
   "Box_Screen_Note_Menu": "Ponuku otvor\u00edte kl\u00e1vesom Esc.",

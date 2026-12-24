@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Ezali kotinda paquet nyonso na port oyo na PC oyo etindaka yango, mpo logiciel mosusu kuna ekoba kozwa yango. 0 etindaka eloko te.",
   "Extras_StatusHint_MotionServer": "Na \u00e9mulateur moko, bakisa source ya mouvement na 127.0.0.1 mpe port oyo.",
   "Extras_Overlays_OutputNote": "Ba overlay emonanaka na \u00e9cran oyo ekangani na appareil oyo, likolo ya ba lokasa ya PadForge mpe likolo ya elili oyo euti na PC. RivaTuner Statistics Server elakisaka ba overlay kati na lisano na PC, yango wana ezali sortie te awa.",
+  "Extras_Overlays_DurationNote": "Ntango oyo ba overlay ya profil, ya manette mpe ya appareil etikalaka. Overlay ya appareil oyo ekatani etikalaka ntango mbala mibale, mpe Shift Layer Flyout etikalaka ntango oyo couche na yango etii.",
   "Box_Overlays_NoDisplay": "PadForge ezali na \u00e9cran te sikoyo, yango wana overlay moko te emonanaka.",
   "Extras_WebController_Step1": "Tia telefone na r\u00e9seau moko na appareil oyo.",
   "Box_Screen_Note_Menu": "Fina Esc mpo na kofungola menu.",

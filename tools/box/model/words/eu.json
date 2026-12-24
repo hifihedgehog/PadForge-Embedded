@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Pakete bakoitza bidaltzen duen PCko ataka honetara kopiatzen du, bertako beste programa batek jasotzen jarrai dezan. 0 jartzen bada, ez da ezer birbidaltzen.",
   "Extras_StatusHint_MotionServer": "Emuladore batean, gehitu mugimendu-iturri bat 127.0.0.1 helbidean eta ataka honetan.",
   "Extras_Overlays_OutputNote": "Gainjartzeak gailu honetara konektatutako pantailan agertzen dira, PadForge-ren orrien eta PC baten irudiaren gainean. RivaTuner Statistics Server-ek PC bateko joko baten barruan marrazten du, beraz hemen ez da irteera bat.",
+  "Extras_Overlays_DurationNote": "Profilaren, kontrolagailuen eta gailuen gainjartzeek zenbat denbora irauten duten. Deskonexio batek bi aldiz gehiago irauten du, eta Aldaketa-geruzaren oharrak bere geruzak ezartzen duen denbora irauten du.",
   "Box_Overlays_NoDisplay": "PadForge ez dago orain inongo pantailatan, beraz ez da gainjartzerik agertzen.",
   "Extras_WebController_Step1": "Jarri telefonoa gailu honen sare berean.",
   "Box_Screen_Note_Menu": "Sakatu Esc menua irekitzeko.",

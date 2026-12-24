@@ -13,6 +13,7 @@
   "Dashboard_GameTelemetryFooter": "Yatsani kutumiza kwa telemetry mu masewera aliwonse ndipo mulozetse ku chipangizo ichi ndi poti iyi. F1, masewera a Codemasters ndi EA SPORTS WRC amagwiritsa ntchito 20777 pokhapokha itasinthidwa, Project CARS 2 ndi Automobilista 2 amagwiritsa ntchito 5606 nthawi zonse, ndipo plugin ya MrHokss ya ma truck simulator imagwiritsa ntchito 49001. Assetto Corsa ndi ACC amapereka deta yawo kudzera mu memory ya PC yomwe amayendapo, ndipo chipangizo ichi sichingathe kuwerenga memory imeneyo.",
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Imakopera packet iliyonse ku poti iyi pa PC yomwe ikuitumiza, kuti pulogalamu ina yomwe ili pamenepo ipitirize kuilandira. 0 situmiza chilichonse.",
   "Extras_Overlays_OutputNote": "Ma overlay amaonekera pa sikirini yolumikizidwa ku chipangizo ichi, pamwamba pa masamba a PadForge ndi pamwamba pa chithunzi chochokera ku PC. RivaTuner Statistics Server imaonetsa ma overlay mkati mwa masewera a pa PC, choncho si malo oonetsera pano.",
+  "Extras_Overlays_DurationNote": "Nthawi yomwe ma overlay a mbiri, a makontrola ndi a zipangizo amakhala. Overlay ya chipangizo chikachotsedwa imakhala nthawi yowirikiza kawiri, ndipo Shift Layer Flyout imakhala nthawi yomwe layer yake imakhazikitsa.",
   "Box_Overlays_NoDisplay": "PadForge siili pa sikirini pakali pano, choncho palibe overlay yomwe ikuonekera.",
   "Extras_WebController_Step1": "Ikani foni pa netiweki imodzi ndi chipangizo ichi.",
   "Box_Screen_Note_Menu": "Dinani Esc kuti mutsegule menyu.",

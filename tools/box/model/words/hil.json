@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Ginakopya ang kada packet sa sini nga port sa PC nga nagapadala sini, para padayon nga makabaton sini ang iban nga programa didto. Ang 0 wala sing ginapasa.",
   "Extras_StatusHint_MotionServer": "Sa emulator, magdugang sang motion source sa 127.0.0.1 kag sini nga port.",
   "Extras_Overlays_OutputNote": "Makita ang mga overlay sa display nga naka-connect sa sini nga device, sa ibabaw sang mga pahina sang PadForge kag sang litrato halin sa PC. Nagadrowing ang RivaTuner Statistics Server sa sulod sang game sa PC, gani indi ini output diri.",
+  "Extras_Overlays_DurationNote": "Kon daw ano kalawig nagapabilin ang mga overlay sang profile, controller kag device. Ang overlay sang pag-disconnect nagapabilin sing doble ka lawig, kag ang Flyout sang shift layer nagapabilin sing subong kalawig sang ginbutang sang iya layer.",
   "Box_Overlays_NoDisplay": "Wala sa display ang PadForge subong, gani wala sing overlay nga makita.",
   "Extras_WebController_Step1": "Ibutang ang telepono sa pareho nga network sang sini nga device.",
   "Box_Screen_Note_Menu": "Pinduta ang Esc para sa menu.",

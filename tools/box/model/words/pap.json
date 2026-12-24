@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Ta kopia kada pakete pa e p\u00f2rt aki riba e PC ku ta manda nan, pa otro programa aya sigui risib\u00ed nan. 0 no ta manda nada.",
   "Extras_StatusHint_MotionServer": "Den un emulad\u00f3, agreg\u00e1 un fuente di movementu ku e adr\u00e8s 127.0.0.1 i e p\u00f2rt aki.",
   "Extras_Overlays_OutputNote": "E overlaynan ta mustra riba e pantaya konekt\u00e1 na e aparato aki, riba e p\u00e1ginanan di PadForge i riba e im\u00e1gen di un PC. RivaTuner Statistics Server ta pinta den un wega riba un PC, p'esei e no ta un salida aki.",
+  "Extras_Overlays_DurationNote": "Kuantu tempu e overlaynan di perfil, kontrol i aparato ta keda. Un deskonekshon ta keda dos biaha mas largu, i e Panel di kapa di shift ta keda pa e tempu ku su kapa ta stipul\u00e1.",
   "Box_Overlays_NoDisplay": "PadForge no ta riba un pantaya awor, p'esei ningun overlay no ta mustra.",
   "Extras_WebController_Step1": "Pone e telef\u00f2n riba e mesun red ku e aparato aki.",
   "Box_Screen_Note_Menu": "Primi Esc pa e menu.",

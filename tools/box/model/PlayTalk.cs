@@ -101,7 +101,7 @@ static class PlayTalk
                 string pad = side.Pad(Text(ask, "pad"), Text(ask, "name"));
                 talk = side.Open();
                 if (talk == null) return;
-                input = new PageInput(talk.InputWay);
+                input = new PageInput(talk.InputWay, () => news.Writer.TryWrite(new JsonObject { ["type"] = "released" }));
                 talk.MessageArrived = json =>
                 {
                     if (Read(json) is not { } message) return;

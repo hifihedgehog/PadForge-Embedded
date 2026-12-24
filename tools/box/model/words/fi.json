@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Kopioi jokaisen paketin sen l\u00e4hett\u00e4v\u00e4n tietokoneen t\u00e4h\u00e4n porttiin, jotta toinen siin\u00e4 toimiva ohjelma saa sen edelleen. Arvolla 0 mit\u00e4\u00e4n ei v\u00e4litet\u00e4.",
   "Extras_StatusHint_MotionServer": "Lis\u00e4\u00e4 emulaattoriin liikel\u00e4hde osoitteella 127.0.0.1 ja t\u00e4ll\u00e4 portilla.",
   "Extras_Overlays_OutputNote": "Peittokuvat n\u00e4kyv\u00e4t t\u00e4h\u00e4n laitteeseen yhdistetyll\u00e4 n\u00e4yt\u00f6ll\u00e4 PadForge-sovelluksen sivujen ja tietokoneen kuvan p\u00e4\u00e4ll\u00e4. RivaTuner Statistics Server piirt\u00e4\u00e4 tietokoneella pelin sis\u00e4\u00e4n, joten sit\u00e4 ei voi valita t\u00e4ss\u00e4.",
+  "Extras_Overlays_DurationNote": "Kuinka kauan profiilin, ohjainten ja laitteiden peittokuvat n\u00e4kyv\u00e4t. Yhteyden katkeaminen n\u00e4kyy kaksi kertaa pidemp\u00e4\u00e4n, ja Vaihtokerroksen ponnahdusikkuna n\u00e4kyy niin kauan kuin sen kerros m\u00e4\u00e4ritt\u00e4\u00e4.",
   "Box_Overlays_NoDisplay": "PadForge ei n\u00e4y nyt mill\u00e4\u00e4n n\u00e4yt\u00f6ll\u00e4, joten peittokuvia ei n\u00e4ytet\u00e4.",
   "Extras_WebController_Step1": "Aseta puhelin samaan verkkoon kuin t\u00e4m\u00e4 laite.",
   "Box_Screen_Note_Menu": "Avaa valikko painamalla Esc.",

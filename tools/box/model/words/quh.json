@@ -10,6 +10,7 @@
   "Dashboard_GameTelemetryFooter": "Sapa pukllaypi telemetr\u00eda salidata hap'ichiy, kay dispositivoman puertomanwan apuntachiy. F1, Codemasters pukllaykuna, EA SPORTS WRC ima mana tikrasqa kaptinqa 20777-ta llamk'achinku, Project CARS 2, Automobilista 2 ima sapa kuti 5606-ta llamk'achinku, MrHokss-pa cami\u00f3n simuladorkunapaq pluginnintaq 49001-ta llamk'achin. Assetto Corsa, ACC ima datosninkuta llamk'asqanku PC-pa memorianwan qunku, kay dispositivoqa mana chay memoriata \u00f1awinchayta atinchu.",
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Sapa paqueteta apachiq PC-pi kay puertoman copian, chaypi kaq wak programa chayta chaskillananpaq. 0 nisqaqa mana imatapas apachinchu.",
   "Extras_Overlays_OutputNote": "Overlaykunaqa kay dispositivoman tinkisqa pantallapi rikhurin, PadForge-pa paginankunap hawanpi, PC-pa rikch'ayninpa hawanpipas. RivaTuner Statistics Server nisqaqa PC-pi pukllay ukhupi siq'in, chayrayku kaypi mana llamk'achiyta atikunchu.",
+  "Extras_Overlays_DurationNote": "Perfil, control, dispositivo overlaykuna hayk'a unay rikhurinku. T'aqakuy overlayqa iskay kuti aswan unay rikhurin, Shift Layer Flyout nisqataq capan churasqanman hina rikhurin.",
   "Box_Overlays_NoDisplay": "PadForge kunan mana ima pantallapipas kachkanchu, chayrayku mana ima overlaypas rikhurinchu.",
   "Extras_WebController_Step1": "Celularta kay dispositivopa kikin redninman tinkichiy.",
   "Box_Screen_Note_Menu": "Esc-ta \u00f1it'iy men\u00fata rikunapaq.",

@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Hunakili kila pakiti hadi mlango huu kwenye PC inayoituma, ili programu nyingine iliyo humo iendelee kuipokea. 0 haielekezi chochote.",
   "Extras_StatusHint_MotionServer": "Kwenye emulator, ongeza chanzo cha mwendo kwenye 127.0.0.1 na mlango huu.",
   "Extras_Overlays_OutputNote": "Overlay huonekana kwenye skrini iliyounganishwa na kifaa hiki, juu ya kurasa za PadForge na juu ya picha kutoka kwenye PC. RivaTuner Statistics Server huchora ndani ya mchezo kwenye PC, kwa hiyo si pato hapa.",
+  "Extras_Overlays_DurationNote": "Muda ambao overlay za wasifu, vidhibiti na vifaa hukaa. Kutenganishwa hukaa mara mbili zaidi, na Dirisha la Tabaka la Shift hukaa kwa muda ambao tabaka lake huweka.",
   "Box_Overlays_NoDisplay": "PadForge haipo kwenye skrini kwa sasa, kwa hiyo hakuna overlay inayoonekana.",
   "Extras_WebController_Step1": "Weka simu kwenye mtandao uleule na kifaa hiki.",
   "Box_Screen_Note_Menu": "Bonyeza Esc ili kufungua menyu.",

@@ -17,6 +17,7 @@
   "Dashboard_GameTelemetryForwardPort_Tooltip": "Copia cada paquete a este puerto del PC que lo env\u00eda, para que otro programa que se ejecute en \u00e9l siga recibi\u00e9ndolo. Con 0 no se reenv\u00eda nada.",
   "Extras_StatusHint_MotionServer": "En un emulador, agrega una fuente de movimiento con la direcci\u00f3n 127.0.0.1 y este puerto.",
   "Extras_Overlays_OutputNote": "Las superposiciones se muestran en el monitor conectado a este dispositivo, sobre las p\u00e1ginas de PadForge y sobre la imagen de un PC. RivaTuner Statistics Server dibuja dentro de un juego en un PC, as\u00ed que aqu\u00ed no es una salida.",
+  "Extras_Overlays_DurationNote": "Cu\u00e1nto tiempo permanecen las superposiciones de perfil, mando y dispositivo. Una desconexi\u00f3n permanece el doble, y el Aviso de capa de cambio permanece el tiempo que establece su capa.",
   "Box_Overlays_NoDisplay": "PadForge no est\u00e1 ahora en ning\u00fan monitor, as\u00ed que no se muestra ninguna superposici\u00f3n.",
   "Extras_WebController_Step1": "Conecta el tel\u00e9fono a la misma red que este dispositivo.",
   "Box_Screen_Note_Menu": "Pulsa Esc para abrir el men\u00fa.",
