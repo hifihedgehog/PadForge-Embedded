@@ -49,15 +49,20 @@
     }
     async function down(w) { await B.mouse("mousePressed", last[0], last[1], w === "right" ? 2 : 1, 0, w); }
     async function up(w) { await B.mouse("mouseReleased", last[0], last[1], 0, 0, w); }
+    // Browsers on Linux and macOS raise a right press's context menu with the
+    // press, which leaves none for the release.
+    var menuWithPress = false;
     // A press at from, drawn to the point to, and let go there.
     async function draw(from, to, which) {
         var w = which || "left", bit = w === "right" ? 2 : 1;
         // A press on selected words would start the browser's own drag.
         getSelection().removeAllRanges();
         await move(from);
+        reached = {};
         await down(w);
         await move([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], bit, w);
         await move(to, bit, w);
+        if (reached.contextmenu) menuWithPress = true;
         reached = {};
         await up(w);
         await B.sleep(120);
@@ -136,7 +141,7 @@
             // The right button is taken by no part, the button too.
             var rightHeard = await draw(mid(s.button), away, "right");
             if (s.closed !== 1) off("the popup" + tag + " closed " + s.closed + " times on a right release after a right press on its button");
-            else if (rightHeard.indexOf("contextmenu 1") < 0) off("the right release" + tag + " that closed the popup raised no context menu: " + rightHeard);
+            else if (!menuWithPress && rightHeard.indexOf("contextmenu 1") < 0) off("the right release" + tag + " that closed the popup raised no context menu: " + rightHeard);
             told.push("a right press on its button " + s.closed);
             if (!s.closed) { s.release(); s.el.remove(); }
 
@@ -173,7 +178,7 @@
                 else h2 = await draw(mid(item), away, w === 1 ? "right" : "left");
                 var open = !!document.querySelector(".kit-menu-popup"), name = ["a left press on an item, let go outside", "a right press on an item, let go outside", "a right press outside"][w];
                 if (open) off("the menu" + mt + " stayed open after " + name);
-                if (w === 0 ? h2 !== "nothing" : !reached.contextmenu) off("the menu" + mt + " after " + name + ": the page heard " + h2);
+                if (w === 0 ? h2 !== "nothing" : !reached.contextmenu && !(w === 1 && menuWithPress)) off("the menu" + mt + " after " + name + ": the page heard " + h2);
                 words.push(name + ": " + (open ? "open" : "closed") + ", the page heard " + h2);
                 if (open) document.querySelector(".kit-menu").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
                 await B.sleep(40);

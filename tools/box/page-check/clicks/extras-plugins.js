@@ -309,8 +309,10 @@
         check(pads.length === 2 && qa(".ex-pl-pad-name", test).map(function (n) { return n.textContent; }).join("|") === "Left Stick|Right Stick", "the two pads and their names");
         B.reachable(pads[0], "Left Stick");
         var r = pads[0].getBoundingClientRect();
-        await B.mouseDrag([[r.left + r.width / 2, r.top + r.height / 2], [r.left + r.width * 0.75, r.top + r.height * 0.5], [r.left + r.width, r.top + r.height * 0.25]]);
-        await valueIs("hand-left-stick", "100,-50", "the drag to put the left stick at the right edge, half up");
+        // A mouse stands on whole pixels, so the value is that of the pixel.
+        var end = Math.round(r.top + r.height * 0.25), up = Math.round(((end - r.top) / r.height * 200 - 100) * 10) / 10;
+        await B.mouseDrag([[r.left + r.width / 2, r.top + r.height / 2], [r.left + r.width * 0.75, r.top + r.height * 0.5], [Math.ceil(r.left + r.width), end]]);
+        await valueIs("hand-left-stick", "100," + up, "the drag to put the left stick at the right edge, half up");
         check(q(".ex-pl-dot", pads[0]).classList.contains("off"), "the dot is not in ember off the center");
         await B.press(pads[0], "Home", "Left Stick");
         await valueIs("hand-left-stick", "0,0", "Home to center the left stick");

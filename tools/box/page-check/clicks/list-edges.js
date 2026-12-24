@@ -675,7 +675,7 @@
             if (shut !== 1) throw new Error("the list closed as its select turned disabled raised " + shut + " closes");
         } finally {
             stick2.disabled = false;
-            if (window.UI && window.UI.refresh) window.UI.refresh(stick2);
+            window.BoxUI.refresh(stick2);
         }
         var stickCard = stick2.closest(".stick-card");
         if (!stickCard) throw new Error("the stick's picker stands in no stick card");

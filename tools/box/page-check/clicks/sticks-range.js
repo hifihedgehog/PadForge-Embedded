@@ -231,9 +231,15 @@
         await holds(got, 100, "the drag");
         // The slider fills the row beside the ends' words, so it narrows as
         // they grow, and the thumb stands at its value's share of the
-        // width it has now (UpdateVisuals, RangeSlider.cs 229-257).
-        var nowUsable = p.slider.clientWidth - 20, at = p.thumbs[0].offsetLeft;
-        if (Math.abs(at - got / 100 * nowUsable) > 1) throw new Error("the lower thumb stands at " + at + " of " + nowUsable + " for " + got);
+        // width it has now (UpdateVisuals, RangeSlider.cs 229-257). The
+        // browser tells the slider of its new width with the next picture.
+        var nowUsable, at;
+        for (var until = Date.now() + 2000; ; await B.sleep(20)) {
+            nowUsable = p.slider.clientWidth - 20;
+            at = p.thumbs[0].offsetLeft;
+            if (Math.abs(at - got / 100 * nowUsable) <= 1) break;
+            if (Date.now() > until) throw new Error("the lower thumb stands at " + at + " of " + nowUsable + " for " + got);
+        }
         out.notes.push("the pressed thumb matches :focus, and its ring's content is " + ring + ". A drag of " + (x1 - x0)
             + " over " + usable + " wrote " + got + " for " + want + ", the thumb at " + at + " of " + nowUsable + " after");
         rec("a press focuses a thumb (it matches :focus) with no ring and writes nothing (Thumb.cs 214-246), and a drag moves the lower thumb "

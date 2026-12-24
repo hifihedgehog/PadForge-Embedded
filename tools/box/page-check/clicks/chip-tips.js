@@ -121,8 +121,9 @@
         if (cs.backgroundColor !== resolved("backgroundColor", "ToolTipBackground")) throw new Error("the tooltip's ground is not ToolTipBackground " + what);
         if (cs.borderTopColor !== resolved("borderTopColor", "ToolTipBorderBrush")) throw new Error("the tooltip's edge is not ToolTipBorderBrush " + what);
         if (cs.color !== resolved("color", "ToolTipForeground")) throw new Error("the tooltip's words are not ToolTipForeground " + what);
-        // 0.135 reads back in the browser's 8 bits as 34 of 255, 0.133.
-        if (cs.boxShadow.indexOf("rgba(32, 32, 32, 0.133) 0px 5px 10px") < 0) throw new Error("the tooltip's shadow differs " + what + ": " + cs.boxShadow);
+        // 0.135 reads back in Edge's 8 bits as 34 of 255, 0.133, and in
+        // Firefox as it is.
+        if (!/rgba\(32, 32, 32, 0\.13[35]\) 0px 5px 10px/.test(cs.boxShadow)) throw new Error("the tooltip's shadow differs " + what + ": " + cs.boxShadow);
         var pop = box.parentNode, pr = rect(pop), br = rect(box);
         if (!near(br.left - pr.left, 15, 0.5) || !near(br.top - pr.top, 15, 0.5) || !near(pr.right - br.right, 15, 0.5) || !near(pr.bottom - br.bottom, 15, 0.5))
             throw new Error("the popup does not keep 15 around the tooltip " + what);
