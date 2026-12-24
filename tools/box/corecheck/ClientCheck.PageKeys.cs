@@ -95,7 +95,7 @@ static partial class ClientCheck
         Stays("a picture never goes black", light);
 
         Do(Key(Ctrl, true), Key(AltKey, true), Key(Shift, true), Key(ZKey, true), Key(ZKey, false), Key(Shift, false), Key(AltKey, false), Key(Ctrl, false));
-        there.Next(6);
+        there.Next(8);
         Comes("the shortcut stops it, and the line says how to get to the menu", () => note.Text,
             "Your keyboard and mouse no longer control Desk. Press Ctrl+Alt+Shift+Z to start again. Press Esc for the menu.");
         Tap(DownKey);

@@ -238,7 +238,9 @@ static partial class ClientCheck
         Do(new KeyNews(KeyStep.Button, KeyFlags.Down, 2, 0, 0, 0), new KeyNews(KeyStep.Button, 0, 2, 0, 0, 0), new KeyNews(KeyStep.Wheel, 0, 0, 0, 0, -120));
         Is("motion, a key, a button and the wheel arrive in their order", there.Next(6), "m30,-4 d0:1e u0:1e D2 U2 w-120");
         Do(Key(Ctrl, true), Key(AltKey, true), Key(Shift, true), Key(ZKey, true));
-        Is("the shortcut ends it", there.Next(6), "d0:1d d0:38 d0:2a u0:1d u0:38 u0:2a");
+        // PadForge taps Ctrl before it lets an Alt go that nobody lifted. Without
+        // it Windows would open the menu of the window in front.
+        Is("the shortcut ends it", there.Next(8), "d0:1d d0:38 d0:2a d11:1d u11:1d u0:1d u0:38 u0:2a");
         Comes("and the display says how to begin again", () => note.Text, "Your keyboard and mouse no longer control Desk. Press Ctrl+Alt+Shift+Z to start again. Press Esc for the menu.");
         Do(Key(ZKey, false), Key(ZKey, true), Key(ZKey, false), Key(Shift, false), Key(AltKey, false), Key(Ctrl, false));
         Tap(AKey);
