@@ -7,28 +7,19 @@
 //   try-hevc [rounds N] [seed N] FILE...
 //
 // Each stream goes through as it is, and then N times with damage: bits turned
-// over, units cut short, lost, sent twice or in another order. The test ends
-// with 1 when a rule was broken, or when the decoder took nothing any more
-// although nothing was in its way.
+// over, units cut short, lost, sent twice or in another order, and slices that
+// changed places. The test ends with 1 when a rule was broken, or when the
+// decoder took nothing any more although nothing was in its way.
 #include "common.h"
 
 #include "../hevc.c"
+#include "damage.h"
 
 #define FIRST_REQUEST 100 // what stands for a descriptor of the first one
 #define WANTED 4          // pictures that the caller may hold
 
 static int s_broken;
 #define RULE(what) do { if (!(what) && s_broken++ < 10) printf("  line %d is broken: %s\n", __LINE__, #what); } while (0)
-
-// A number below `most`, the same ones for the same seed.
-static uint64_t s_chance;
-static uint32_t chance(uint32_t most)
-{
-    s_chance ^= s_chance << 13;
-    s_chance ^= s_chance >> 7;
-    s_chance ^= s_chance << 17;
-    return (uint32_t)(s_chance >> 16) % most;
-}
 
 // ----- the stand-in ----------------------------------------------------------
 
@@ -51,9 +42,35 @@ static int s_line[REQUESTS], s_sent;            // those with the driver, the ol
 static struct { int state, forgotten; uint64_t time; } s_out[OUT_BUFFERS];
 static int s_waiting[OUT_BUFFERS], s_waits;     // buffers without a request, the oldest first
 static uint32_t s_wide, s_high, s_inBusy;
+static int s_runs;                              // the side of the driver that takes the stream
+static uint32_t s_room;                         // the size of the pictures since it runs
 static int s_hurry, s_scarce;                   // every picture is done at once, and there are no spare buffers
 static BoxDecoder *s_decoder;
 static long s_pictures, s_damaged, s_refused;
+
+// Where each block comes in the stream: one tile after the other, and row by row
+// in each (fill_rs_to_ts).
+static const uint32_t *places_of(const struct v4l2_ctrl_hevc_pps *p, uint32_t columns, uint32_t blocks)
+{
+    static uint32_t places[MOST_SIDE / 16 * (MOST_SIDE / 16)];
+    int tiles = (p->flags & V4L2_HEVC_PPS_FLAG_TILES_ENABLED) != 0;
+    int across = tiles ? p->num_tile_columns_minus1 + 1 : 1, down = tiles ? p->num_tile_rows_minus1 + 1 : 1;
+    uint32_t n = 0, y = 0, rows = blocks / columns;
+    for (int k = 0; k < down; k++) {
+        uint32_t high = tiles ? p->row_height_minus1[k] + 1u : rows, x = 0;
+        for (int i = 0; i < across; i++) {
+            uint32_t wide = tiles ? p->column_width_minus1[i] + 1u : columns;
+            for (uint32_t b = 0; b < high; b++)
+                for (uint32_t a = 0; a < wide; a++)
+                    if (x + a < columns && y + b < rows) places[(y + b) * columns + x + a] = n++;
+            x += wide;
+        }
+        RULE(x == columns);
+        y += high;
+    }
+    RULE(y == rows && n == blocks);
+    return places;
+}
 
 static void check(const Request *r)
 {
@@ -83,17 +100,18 @@ static void check(const Request *r)
     }
 
     int side = 3 + sps->log2_min_luma_coding_block_size_minus3 + sps->log2_diff_max_min_luma_coding_block_size;
-    uint32_t blocks = ((sps->pic_width_in_luma_samples + (1u << side) - 1) >> side) *
-                      ((sps->pic_height_in_luma_samples + (1u << side) - 1) >> side);
-    int tiles = (r->pps.flags & V4L2_HEVC_PPS_FLAG_TILES_ENABLED) != 0;
+    uint32_t columns = (sps->pic_width_in_luma_samples + (1u << side) - 1) >> side;
+    uint32_t blocks = columns * ((sps->pic_height_in_luma_samples + (1u << side) - 1) >> side);
+    const uint32_t *places = places_of(&r->pps, columns, blocks);
     uint32_t end = 0, before = 0;
     for (int i = 0; i < r->count; i++) {
         const struct v4l2_ctrl_hevc_slice_params *s = &r->slices[i];
         RULE(s->slice_segment_addr < blocks);
-        RULE(i ? s->slice_segment_addr > before || tiles : !s->slice_segment_addr);
+        if (s->slice_segment_addr >= blocks) return;
+        RULE(i ? places[s->slice_segment_addr] > before : !s->slice_segment_addr);
         RULE(i || !(s->flags & V4L2_HEVC_SLICE_PARAMS_FLAG_DEPENDENT_SLICE_SEGMENT));
         RULE(s->data_byte_offset > end && s->bit_size > 8 * s->data_byte_offset && s->bit_size <= 8 * r->bytes);
-        before = s->slice_segment_addr;
+        before = places[s->slice_segment_addr];
         end = s->bit_size / 8;
         int lists = s->slice_type == V4L2_HEVC_SLICE_TYPE_I ? 0 : s->slice_type == V4L2_HEVC_SLICE_TYPE_P ? 1 : 2;
         for (int list = 0; list < lists; list++) {
@@ -159,8 +177,14 @@ static int queue_input(const struct v4l2_buffer *q)
 
 static int send_request(Request *r)
 {
-    RULE(r->state == FILLED && s_waits == 1);
+    RULE(r->state == FILLED && s_waits == 1 && s_runs && s_decoder->outOn);
     if (!s_waits || s_sent == REQUESTS) return -EINVAL;
+    // The driver makes room for the motion of each picture by the size that its
+    // buffers have then, and uses the room again for later ones. Only when the
+    // side of the stream stops, does it let go of it. Without that the board
+    // writes the motion of a larger picture over whatever is behind the room.
+    if (!s_room) s_room = s_wide * s_high;
+    RULE(s_room == s_wide * s_high);
     r->out = s_waiting[--s_waits];
     s_out[r->out].state = WRITTEN;
     s_out[r->out].forgotten = 0;
@@ -202,6 +226,14 @@ int dec_call(int fd, unsigned long what, void *argument)
     return -ENOTTY;
 }
 
+// Waits until a picture is done.
+int32_t boxscreen_wait(const int32_t *fds, int32_t count, int64_t micros)
+{
+    RULE(*fds == s_decoder->fd && count == 1 && micros > 0 && s_sent);
+    s_hurry = 1;
+    return 1;
+}
+
 int dec_open_input(BoxDecoder *d, uint32_t format, int32_t width, int32_t height)
 {
     (void)d; (void)format; (void)width; (void)height;
@@ -210,6 +242,7 @@ int dec_open_input(BoxDecoder *d, uint32_t format, int32_t width, int32_t height
 
 int dec_take_inputs(BoxDecoder *d)
 {
+    RULE(s_runs);
     d->inFree = (int)(~s_inBusy & ((1u << d->inCount) - 1));
     return 0;
 }
@@ -246,7 +279,11 @@ void dec_drop_outputs(BoxDecoder *d)
 
 int dec_stream(BoxDecoder *d, uint32_t type, int on)
 {
-    (void)d; (void)type; (void)on;
+    RULE(!s_sent);
+    if (type != V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) return 0;
+    // What it was given is the caller's again, and no call hands it back.
+    if (!on) s_inBusy = 0, s_room = 0;
+    s_runs = on;
     return 0;
 }
 
@@ -261,6 +298,7 @@ static void open_one(size_t largest)
     d->wanted = WANTED;
     d->hevc = h;
     d->inCount = IN_BUFFERS;
+    d->inFree = (1 << IN_BUFFERS) - 1;
     for (int i = 0; i < IN_BUFFERS; i++) {
         d->in[i] = (Buffer){ .map = malloc(largest), .size = largest, .fd = -1 };
         if (!d->in[i].map) abort();
@@ -270,13 +308,16 @@ static void open_one(size_t largest)
     for (int i = 0; i < REQUESTS; i++) h->requests[i] = FIRST_REQUEST + i;
     memset(s_requests, 0, sizeof s_requests);
     memset(s_out, 0, sizeof s_out);
-    s_sent = s_waits = 0;
-    s_inBusy = 0;
+    s_sent = s_waits = s_runs = 0;
+    s_inBusy = s_room = 0;
     s_decoder = d;
 }
 
 static void close_one(void)
 {
+    hevc_finish(s_decoder);
+    RULE(!s_sent);
+    s_hurry = 0;
     for (int i = 0; i < REQUESTS; i++) s_decoder->hevc->requests[i] = -1;
     for (int i = 0; i < IN_BUFFERS; i++) free(s_decoder->in[i].map);
     hevc_close(s_decoder);
@@ -332,30 +373,6 @@ static int give(const uint8_t *unit, size_t size, int64_t stamp)
     }
 }
 
-static int is_key(const uint8_t *unit, size_t size)
-{
-    size_t at = 0, length;
-    const uint8_t *part;
-    while (hevc_part(unit, size, &at, &part, &length))
-        if (length > 1 && hevc_type(part) >= HEVC_BLA_W_LP && hevc_type(part) <= HEVC_LAST_KEY) return 1;
-    return 0;
-}
-
-// Turns some bits over, most of them in the head of a part.
-static void turn_bits(uint8_t *unit, size_t size)
-{
-    size_t at = 0, length, from = 0, reach = size;
-    const uint8_t *part;
-    uint32_t skip = chance(6);
-    while (chance(8) && hevc_part(unit, size, &at, &part, &length)) {
-        from = (size_t)(part - unit);
-        reach = length < 48 ? length : 48;
-        if (!skip--) break;
-    }
-    if (!reach) return;
-    for (uint32_t n = 1 + chance(4); n; n--) unit[from + chance((uint32_t)reach)] ^= (uint8_t)(1u << chance(8));
-}
-
 static void pass(const Stream *s, int damage)
 {
     long before = s_pictures;
@@ -364,7 +381,7 @@ static void pass(const Stream *s, int damage)
     s_holds = 0;
     open_one(s->largest);
     for (int u = 0; u < s->units; u++) {
-        int from = u, times = 1, kind = damage && !chance(10) ? (int)chance(6) : -1;
+        int from = u, times = 1, kind = damage && !chance(10) ? (int)chance(7) : -1;
         if (kind == 0) times = 0;
         if (kind == 1) times = 2;
         if (kind == 2) from = (int)chance((uint32_t)s->units);
@@ -375,7 +392,8 @@ static void pass(const Stream *s, int damage)
         uint8_t *unit = malloc(size);
         if (!unit) abort();
         memcpy(unit, s->data + s->at[from], size);
-        if (kind >= 4) turn_bits(unit, size);
+        if (kind == 4) swap_parts(unit, size);
+        if (kind >= 5) turn_bits(unit, size);
         for (; times; times--) {
             if (!began && patient && !is_key(unit, size)) continue;
             int e = give(unit, size, u);

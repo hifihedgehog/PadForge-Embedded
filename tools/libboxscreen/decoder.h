@@ -51,6 +51,7 @@ int hevc_open(BoxDecoder *d, int32_t width, int32_t height);
 int hevc_fd(BoxDecoder *d);
 int hevc_feed(BoxDecoder *d, const uint8_t *unit, size_t size, int64_t stamp);
 int hevc_next(BoxDecoder *d, BoxPicture *picture);
+void hevc_finish(BoxDecoder *d);
 void hevc_close(BoxDecoder *d);
 
 #endif

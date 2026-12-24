@@ -397,6 +397,7 @@ int hevc_read_pps(HevcSets *s, const uint8_t *part, size_t size)
         d->flags |= V4L2_HEVC_PPS_FLAG_TILES_ENABLED;
         d->num_tile_columns_minus1 = (uint8_t)upto(b, sizeof d->column_width_minus1 - 1);
         d->num_tile_rows_minus1 = (uint8_t)upto(b, sizeof d->row_height_minus1 - 1);
+        if (!d->num_tile_columns_minus1 && !d->num_tile_rows_minus1) return -EBADMSG;
         if (bit(b)) d->flags |= V4L2_HEVC_PPS_FLAG_UNIFORM_SPACING;
         else {
             for (int i = 0; i < d->num_tile_columns_minus1; i++) d->column_width_minus1[i] = (uint8_t)upto(b, 255);
@@ -452,6 +453,16 @@ int hevc_fill_pps(const HevcSets *s, int pps, struct v4l2_ctrl_hevc_pps *into)
     int even = (into->flags & V4L2_HEVC_PPS_FLAG_UNIFORM_SPACING) != 0;
     int e = widths(into->column_width_minus1, into->num_tile_columns_minus1 + 1u, sps->columns, even);
     return e ? e : widths(into->row_height_minus1, into->num_tile_rows_minus1 + 1u, sps->rows, even);
+}
+
+uint32_t hevc_in_tiles(const struct v4l2_ctrl_hevc_pps *pps, uint32_t columns, uint32_t address)
+{
+    uint32_t x = address % columns, y = address / columns, left = 0, above = 0;
+    int i = 0, k = 0;
+    while (x - left > pps->column_width_minus1[i]) left += pps->column_width_minus1[i++] + 1u;
+    while (y - above > pps->row_height_minus1[k]) above += pps->row_height_minus1[k++] + 1u;
+    uint32_t wide = pps->column_width_minus1[i] + 1u, high = pps->row_height_minus1[k] + 1u;
+    return above * columns + left * high + (y - above) * wide + x - left;
 }
 
 // ----- the head of a slice ---------------------------------------------------

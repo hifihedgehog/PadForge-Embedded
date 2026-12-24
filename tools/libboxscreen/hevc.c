@@ -153,7 +153,7 @@ int hevc_open(BoxDecoder *d, int32_t width, int32_t height)
         e = dec_call(h->media, MEDIA_IOC_REQUEST_ALLOC, &h->requests[i]);
         if (e < 0) return e;
     }
-    return dec_stream(d, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, 1);
+    return 0;
 }
 
 void hevc_close(BoxDecoder *d)
@@ -171,14 +171,49 @@ void hevc_close(BoxDecoder *d)
 // error (v4l2_m2m_poll_for_data).
 int hevc_fd(BoxDecoder *d) { return d->hevc->done < d->hevc->number ? d->fd : -1; }
 
-// Makes the buffers for the pictures that the stream has from now on.
+// Takes the next picture back from the driver, and says which buffer has it.
+// -EAGAIN: none is done yet.
+static int take_place(BoxDecoder *d)
+{
+    struct v4l2_plane plane = { 0 };
+    struct v4l2_buffer q = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, .memory = V4L2_MEMORY_MMAP,
+                             .m.planes = &plane, .length = 1 };
+    int e = dec_call(d->fd, VIDIOC_DQBUF, &q);
+    if (e < 0) return e;
+    Place *at = &d->hevc->places[q.index];
+    d->hevc->done = at->number;
+    at->busy = 0;
+    if (q.flags & V4L2_BUF_FLAG_ERROR) at->damaged = 1;
+    return (int)q.index;
+}
+
+// Before the decoder closes, the driver finishes what it has. A request that it
+// never got to would stay in the kernel's memory (hevc_d_queue_cleanup). A
+// picture takes some milliseconds, and one that takes far longer never comes.
+void hevc_finish(BoxDecoder *d)
+{
+    for (int tries = 0; d->hevc->done < d->hevc->number && tries < 100; tries++) {
+        int i = take_place(d);
+        if (i < 0 && (i != -EAGAIN || !boxscreen_wait(&d->fd, 1, 200000))) return;
+    }
+}
+
+// Makes the buffers for the pictures that the stream has from now on. The driver
+// has no picture now. The side that takes the stream stops as well, as the
+// kernel's documentation asks for: the driver makes room for the motion of each
+// picture by the size of its buffer, and uses that room again until the stream
+// stops. The motion of a larger picture would run over it into other memory,
+// and the board stops working.
 static int make_places(BoxDecoder *d)
 {
     Hevc *h = d->hevc;
+    int e = dec_stream(d, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, 0);
+    if (e < 0) return e;
+    d->inFree = (1 << d->inCount) - 1;
     dec_drop_outputs(d);
     memset(h->places, 0, sizeof h->places);
     // The driver offers the forms that fit the parameter set it has.
-    int e = set_control(d, -1, V4L2_CID_STATELESS_HEVC_SPS, &h->newSps, sizeof h->newSps);
+    e = set_control(d, -1, V4L2_CID_STATELESS_HEVC_SPS, &h->newSps, sizeof h->newSps);
     if (e < 0) return e;
     struct v4l2_format f = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE };
     f.fmt.pix_mp.pixelformat = V4L2_PIX_FMT_NV12_COL128;
@@ -202,7 +237,7 @@ static int make_places(BoxDecoder *d)
     e = dec_stream(d, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, 1);
     if (e < 0) return e;
     d->outOn = 1;
-    return 0;
+    return dec_stream(d, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, 1);
 }
 
 // The buffer that was not looked at for the longest time, or -1.
@@ -380,6 +415,12 @@ static int send_picture(BoxDecoder *d, const Plan *plan, int request, int in, si
     struct v4l2_ctrl_hevc_pps forDriver;
     int e = hevc_fill_pps(&h->sets, plan->pps, &forDriver);
     if (e < 0) return e;
+    // From one tile to the next the number of a block may go down, but not its
+    // place in the stream. The driver does not look (hevc_d_h265_setup).
+    if (forDriver.flags & V4L2_HEVC_PPS_FLAG_TILES_ENABLED)
+        for (int i = 1; i < slices; i++)
+            if (hevc_in_tiles(&forDriver, sps->columns, h->slices[i].slice_segment_addr)
+                <= hevc_in_tiles(&forDriver, sps->columns, h->slices[i - 1].slice_segment_addr)) return -EBADMSG;
     struct v4l2_ext_control list[] = {
         { .id = V4L2_CID_STATELESS_HEVC_SPS, .size = sizeof sps->driver, .ptr = (void *)&sps->driver },
         { .id = V4L2_CID_STATELESS_HEVC_PPS, .size = sizeof forDriver, .ptr = &forDriver },
@@ -417,7 +458,7 @@ int hevc_feed(BoxDecoder *d, const uint8_t *unit, size_t size, int64_t stamp)
 {
     Hevc *h = d->hevc;
     if (h->renew) return 0;
-    int e = dec_take_inputs(d);
+    int e = d->outOn ? dec_take_inputs(d) : 0;
     if (e < 0) return e;
     int place = d->outCount ? free_place(d) : 0, request = free_request(h);
     if (!d->inFree || place < 0 || request < 0) return 0;
@@ -489,21 +530,15 @@ int hevc_next(BoxDecoder *d, BoxPicture *p)
 {
     Hevc *h = d->hevc;
     while (h->done < h->number) {
-        struct v4l2_plane plane = { 0 };
-        struct v4l2_buffer q = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, .memory = V4L2_MEMORY_MMAP,
-                                 .m.planes = &plane, .length = 1 };
-        int e = dec_call(d->fd, VIDIOC_DQBUF, &q);
-        if (e == -EAGAIN) return 0;
-        if (e < 0) return e;
-        Place *at = &h->places[q.index];
-        h->done = at->number;
-        at->busy = 0;
+        int i = take_place(d);
+        if (i < 0) return i == -EAGAIN ? 0 : i;
+        const Place *at = &h->places[i];
         if (!at->shown) continue;
-        d->outHeld |= 1u << q.index;
+        d->outHeld |= 1u << i;
         *p = (BoxPicture){
-            .index = (int32_t)q.index, .fd = d->out[q.index].fd, .width = at->width, .height = at->height,
+            .index = i, .fd = d->out[i].fd, .width = at->width, .height = at->height,
             .stride = d->stride, .rows = d->rows, .layout = BOX_COLUMNS,
-            .flags = (at->damaged || (q.flags & V4L2_BUF_FLAG_ERROR) ? BOX_DAMAGED : 0) | (at->key ? BOX_KEY : 0),
+            .flags = (at->damaged ? BOX_DAMAGED : 0) | (at->key ? BOX_KEY : 0),
             .stamp = at->stamp,
         };
         return 1;

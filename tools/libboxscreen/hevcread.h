@@ -99,4 +99,8 @@ int hevc_read_slice(const HevcSets *s, const uint8_t *part, size_t size, const H
 // of the picture, which only the other set tells.
 int hevc_fill_pps(const HevcSets *s, int pps, struct v4l2_ctrl_hevc_pps *into);
 
+// Where block `address` comes in the stream of a picture with tiles (6.5.1). The
+// set is a filled one, and the picture has `columns` blocks in a row.
+uint32_t hevc_in_tiles(const struct v4l2_ctrl_hevc_pps *pps, uint32_t columns, uint32_t address);
+
 #endif

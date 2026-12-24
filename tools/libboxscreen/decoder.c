@@ -323,6 +323,7 @@ void boxdec_close(BoxDecoder *d)
 {
     if (!d) return;
     if (d->fd >= 0) {
+        if (d->hevc) hevc_finish(d);
         dec_stream(d, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, 0);
         dec_drop_outputs(d);
         free_buffers(d->in, IN_BUFFERS);
