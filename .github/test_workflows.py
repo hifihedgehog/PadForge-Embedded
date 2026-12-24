@@ -203,11 +203,10 @@ SAVE = r"PUT \S*contents/removed|contents/removed.*PUT"
 DELETE = r"issue delete 5"
 
 
-def tracker(state="OPEN", body="text", comment="Me too.", saved=False, first=()):
+def tracker(body="text", comment="Me too.", saved=False, first=()):
     """What gh answers about issue 5. first holds rules that come before these."""
     return [*first,
             {"call": r"^api repos/\S*contents/removed", **({"gives": {}} if saved else {"fails": "Not Found (HTTP 404)"})},
-            {"call": "^issue view 5", "gives": {"state": state}},
             {"call": r"^api .*issues/5/comments", "pages": [[{"user": {"login": OUTSIDER}, "created_at": "2027-02-01T00:00:00Z", "body": comment}]]},
             {"call": r"^api repos/\S*/issues/5$", "gives": {
                 "number": 5, "title": "It stops", "user": {"login": OUTSIDER}, "author_association": "NONE",
@@ -235,6 +234,7 @@ class LogGate(unittest.TestCase):
             with self.subTest(body=body):
                 run = self.gate(body)
                 self.assertTrue(run.ok, run.text)
+                self.assertLess(run.place("issue comment 5"), run.place("issue close 5"))
                 self.assertLess(run.place("issue close 5"), run.place(LOCK))
                 self.assertLess(run.place(LOCK), run.place(SAVE))
                 self.assertLess(run.place(SAVE), run.place(DELETE))
@@ -255,19 +255,25 @@ class LogGate(unittest.TestCase):
     def test_a_report_the_other_gate_has_locked_gets_the_answer_too(self):
         # GitHub refuses a comment under a lock to the run's own token.
         locked = {"call": "^issue comment 5", "before": UNLOCK, "fails": "issue is locked (HTTP 403)"}
-        run = self.gate(bug(link="", log=""), tracker(state="CLOSED", first=[locked]))
+        run = self.gate(bug(link="", log=""), tracker(first=[locked]))
         self.assertTrue(run.ok, run.text)
-        self.assertLess(run.place("issue comment 5"), run.place(LOCK))
+        self.assertEqual(2, len(run.asked("issue comment 5")), run.text)
+        self.assertLess(run.place(UNLOCK), run.place(LOCK))
         self.assertLess(run.place(LOCK), run.place(DELETE))
 
-    def test_a_report_the_other_gate_has_closed_and_not_yet_locked_gets_the_answer_too(self):
-        # GitHub refuses to lift a lock that is not there.
-        open_still = {"call": UNLOCK, "fails": "Not Found (HTTP 404)"}
-        run = self.gate(bug(link="", log=""), tracker(state="CLOSED", first=[open_still]))
+    def test_a_report_the_other_gate_closes_meanwhile_gets_the_answer_too(self):
+        # gh leaves the comment of a close out when the issue is closed already.
+        run = self.gate(bug(link="", log=""))
         self.assertTrue(run.ok, run.text)
-        self.assertLess(run.place("issue comment 5"), run.place(LOCK))
-        self.assertLess(run.place(LOCK), run.place(DELETE))
-        self.assertTrue(run.asked("^5$", tool="sleep"), "it did not wait for the other gate's lock")
+        self.assertEqual(1, len(run.asked("issue comment 5")), run.text)
+        self.assertNotIn("--comment", run.asked("issue close 5")[0]["line"])
+        self.assertEqual([], run.asked(UNLOCK))
+
+    def test_an_answer_that_is_refused_twice_ends_red(self):
+        run = self.gate(bug(log=""), tracker(first=[{"call": "^issue comment 5", "fails": "Server Error (HTTP 502)"},
+                                                    {"call": UNLOCK, "fails": "Not Found (HTTP 404)"}]))
+        self.assertFalse(run.ok)
+        self.assertEqual([], run.asked(DELETE))
 
     def test_a_long_report_and_long_comments_are_saved_whole(self):
         long, words = "\u4e2d" * 65536, "\u6587" * 65536

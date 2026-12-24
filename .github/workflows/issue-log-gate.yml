@@ -109,16 +109,16 @@ jobs:
 
           If the page does not open at all, attach PadForge's log from the Pi in its place. The [docs](https://padforge.org/docs/embedded/troubleshooting/#tell-us-about-a-fault) say how to get it.
           EOF
-          STATE=$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json state --jq .state)
-          if [ "$STATE" = "OPEN" ]; then
-            gh issue close "$ISSUE_NUMBER" --repo "$REPO" --reason "not planned" --comment "$(cat "$COMMENT_FILE")"
-          else
-            # issue-discussion-gate.yml closes and locks it a moment later, and GITHUB_TOKEN cannot
-            # comment under a lock. Lifting a lock that is not there is refused, which is fine.
+          # issue-discussion-gate.yml may close and lock the same report at any moment. GITHUB_TOKEN
+          # cannot comment under a lock, and gh issue close leaves its comment out when the issue is
+          # closed already. The answer therefore goes out by itself, and a lock that refuses it is
+          # lifted first. Lifting a lock that is not there is refused, which is fine.
+          if ! gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body-file "$COMMENT_FILE"; then
             sleep 5
             gh api --method DELETE "repos/${REPO}/issues/${ISSUE_NUMBER}/lock" || true
             gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body-file "$COMMENT_FILE"
           fi
+          gh issue close "$ISSUE_NUMBER" --repo "$REPO" --reason "not planned"
           gh api --method PUT "repos/${REPO}/issues/${ISSUE_NUMBER}/lock" -f lock_reason='resolved' || true
 
       # Deleting an issue takes a repository admin's token, which GITHUB_TOKEN is not. The reply above
