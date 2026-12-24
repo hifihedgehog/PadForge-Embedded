@@ -57,9 +57,13 @@ def without_comments(source):
 
 
 def tables(source):
-    """The ranges of the tables that go through BoxWords."""
-    for m in re.finditer(r"BoxWords\(\s*\{", source):
-        depth, i = 0, m.end() - 1
+    """The ranges of the tables that go through BoxWords, written in its
+    call or handed to it by their name."""
+    starts = [m.end() for m in re.finditer(r"BoxWords\(\s*\{", source)]
+    for m in re.finditer(r"BoxWords\(\s*(\w+)\s*\)", source):
+        starts += [t.end() for t in re.finditer(r"\bvar " + m.group(1) + r" = \{", source)]
+    for start in starts:
+        depth, i = 0, start - 1
         while i < len(source):
             s = re.compile(LITERAL).match(source, i)
             if s:
@@ -69,7 +73,7 @@ def tables(source):
             i += 1
             if not depth:
                 break
-        yield m.end(), i
+        yield start, i
 
 
 def main():
