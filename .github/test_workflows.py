@@ -418,7 +418,7 @@ class LockNotice(unittest.TestCase):
 
 
 class DiscussionPause(unittest.TestCase):
-    OPENS = 1799643600  # January 11, 2027, midnight in New York
+    OPENS = 1800248400  # January 18, 2027, midnight in New York
     ERASE = "deleteDiscussion"
 
     def talk(self, body="How?", comments=(), more=False):

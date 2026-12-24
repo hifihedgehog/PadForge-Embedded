@@ -128,7 +128,7 @@ So far a program has stood in for the PC, and the Pi was made to believe that a 
 - More than 340 of PadForge's features have run on a Pi, most of them with a stand-in that sends what the real device is documented to send. An Xbox Series X controller and a DualSense are the real ones that have been on a Pi, so yours may be the first of its kind.
 - The page speaks PadForge's 112 languages. The words that only the Pi's page has were translated without a native speaker's check. The pages on the Pi's own display follow the same language. The page with a PC's picture is in English.
 
-Something not working? Tell us from January 11, 2027, when issues open here.
+Something not working? Tell us from January 18, 2027, when issues open here.
 
 ## Updates
 
