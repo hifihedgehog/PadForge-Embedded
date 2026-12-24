@@ -37,7 +37,7 @@ ASSET = "padforge-embedded-%s-arm64.tar.gz" % COMMIT
 FOLDER = "padforge-embedded-%s-arm64" % COMMIT
 
 
-def payload(folder=FOLDER, extra_top=None, arch="arm64"):
+def payload(folder=FOLDER, extra_top=None, arch="arm64", versions=None):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as t:
         def add(name, data, mode=0o644):
@@ -51,6 +51,8 @@ def payload(folder=FOLDER, extra_top=None, arch="arm64"):
         t.addfile(d)
         add(folder + "/install.sh", b"#!/bin/sh\necho installed\n", 0o755)
         add(folder + "/arch", (arch + "\n").encode())
+        if versions:
+            add(folder + "/VERSIONS", versions.encode())
         if extra_top:
             add(extra_top + "/x", b"x")
     return buf.getvalue()
@@ -104,8 +106,10 @@ with open(address, "w") as f:
 
 started, running = [], set()
 mark = os.path.join(work, "installing")
+installed = os.path.join(work, "VERSIONS")
 h = uh.Helper(state_dir=state, downloads=downloads, address_file=address, arch=lambda: "arm64",
-              starter=lambda uid: started.append(uid), installing=mark, active=lambda uid: uid in running)
+              starter=lambda uid: started.append(uid), installing=mark, active=lambda uid: uid in running,
+              installed=installed)
 results = []
 
 
@@ -325,6 +329,39 @@ check("a box whose installer set the bootloader", options(address), {"options": 
 check("an install that failed keeps the record", ended(3), {"kept": True, "folders": 0})
 check("one that worked takes it away", ended(0), {"kept": False, "folders": 0})
 check("and the address is asked again", req(name, sha), AWAY)
+release(sha)
+
+
+# The address can list a build that is older than the installed one.
+def versions(version, number):
+    return "box %s\npage %s\nversion %s\nbuild %s\nPadForge 012345678\n" % (COMMIT, COMMIT, version, number)
+
+
+def aged(text):
+    """The answer for a payload with that VERSIONS, and what is left of it."""
+    data = payload(versions=text)
+    digest = stage(data, name)
+    release(digest)
+    a = req(name, digest)
+    h.answer({"op": "discard", "id": a.get("id")})
+    return {"answer": a.get("error") or a.get("ok"), "folders": len([d for d in os.listdir(state) if uh.ID.match(d)])}
+
+
+OLDER = {"answer": "the download is older than what is installed", "folders": 0}
+TAKEN = {"answer": True, "folders": 0}
+with open(installed, "w") as f:
+    f.write(versions("7.0.1", "r1700"))
+check("an older build of the installed version", aged(versions("7.0.1", "r1699")), OLDER)
+check("an older build of an older version", aged(versions("7.0.0", "r999")), OLDER)
+check("the installed build again", aged(versions("7.0.1", "r1700")), TAKEN)
+check("a newer build of the installed version", aged(versions("7.0.1", "r1701")), TAKEN)
+check("a higher version with a lower number", aged(versions("7.1.0", "r1500")), TAKEN)
+check("a version that is higher as a number and not as text", aged(versions("7.0.10", "r1500")), TAKEN)
+check("a payload that names no build", aged(versions("7.0.0", "unknown")), TAKEN)
+check("a payload that says nothing of itself", aged(None), TAKEN)
+os.unlink(installed)
+check("a box that says nothing of itself", aged(versions("7.0.0", "r1")), TAKEN)
+stage(good, name)
 release(sha)
 
 # What a cut left half made goes, unless an install holds the lock.

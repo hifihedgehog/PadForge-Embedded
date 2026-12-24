@@ -24,7 +24,7 @@ Requests are one line of JSON each, and so are the answers:
       copies NAME out of the box's download folder, hashes the copy, checks
       the hash against the request's and against the digest the address
       publishes for the asset, unpacks it and checks the payload's folder,
-      processor and installer. It asks the address only when vouched.json
+      processor, installer and age. It asks the address only when vouched.json
       does not say the same already. Answers {"ok": true, "id": ID}, or
       {"mismatch": true} when a hash differs, {"wrong_build": true} when the
       release or the payload is another build than the request names, or
@@ -79,6 +79,8 @@ HALF_MADE = ("/var/lib/padforge-embedded/.program-new", "/usr/lib/padforge-embed
              "/usr/share/padforge-embedded/web.new", "/usr/share/padforge-embedded/assets.new",
              "/usr/share/doc/padforge-embedded.new")
 INSTALL_LOCK = "/run/padforge-embedded-install.lock"
+# What the installed box is built from, a copy of the payload's VERSIONS.
+INSTALLED = "/usr/share/doc/padforge-embedded/VERSIONS"
 # The file in the state folder with the last download the address listed.
 VOUCHED_NAME = "vouched.json"
 MAX_TRIES = 3
@@ -227,6 +229,19 @@ def refusal(feed, asked):
     return None
 
 
+def stamp(path):
+    """The version and the number of a build as its VERSIONS file names them
+    (payload.sh), or None when it does not name both."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read(1 << 16)
+    except (OSError, ValueError):
+        return None
+    version = re.search(r"^version (\d+)\.(\d+)\.(\d+)$", text, re.MULTILINE)
+    number = re.search(r"^build r(\d+)$", text, re.MULTILINE)
+    return (tuple(map(int, version.groups())), int(number.group(1))) if version and number else None
+
+
 def dpkg_arch():
     return subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True,
                           timeout=30, check=True).stdout.strip()
@@ -234,7 +249,7 @@ def dpkg_arch():
 
 class Helper:
     def __init__(self, state_dir=STATE_DIR, downloads=DOWNLOADS, address_file=ADDRESS_FILE,
-                 arch=dpkg_arch, starter=None, installing=INSTALLING, active=None):
+                 arch=dpkg_arch, starter=None, installing=INSTALLING, active=None, installed=INSTALLED):
         self.state_dir = state_dir
         self.downloads = downloads
         self.address_file = address_file
@@ -242,6 +257,7 @@ class Helper:
         self.starter = starter or self._start_install
         self.installing = installing
         self.active = active or self._active
+        self.installed = installed
         self.vouched = os.path.join(state_dir, VOUCHED_NAME)
         self.prepared = {}
 
@@ -334,6 +350,8 @@ class Helper:
                 return failure
             if commit and not (payload.group(1).startswith(commit) or commit.startswith(payload.group(1))):
                 return {"wrong_build": True}
+            if self._older(os.path.join(work, "payload", folder)):
+                return {"error": "the download is older than what is installed"}
             os.unlink(os.path.join(work, "payload.tar.gz"))
             record = {"id": uid, "folder": folder, "pre": asked["pre"], "build": asked["build"], "commit": commit,
                       "display": display, "version": asked["version"]}
@@ -347,6 +365,16 @@ class Helper:
         finally:
             if not ok:
                 shutil.rmtree(work, ignore_errors=True)
+
+    def _older(self, payload):
+        """Whether a payload has a lower number than the installed build and
+        no higher version. The box's program offers no such build
+        (BoxUpdate.cs, Evaluate), and one could bring back a fault that a
+        later one repaired. The address can still list one, the last release
+        to a box with a newer development build for example. A payload or a box
+        without a number cannot be compared and passes."""
+        new, old = stamp(os.path.join(payload, "VERSIONS")), stamp(self.installed)
+        return new is not None and old is not None and new[0] <= old[0] and new[1] < old[1]
 
     def _copy(self, name, target):
         """Copies the download through the folder's own handle, refusing a

@@ -186,6 +186,18 @@ apt install -y --no-install-recommends $runtime $build || {
     has $runtime $build || { say "not every package that the box needs could be installed"; exit 1; }
     say "the packages could not be brought up to date, and the box has all of them"
 }
+# Nothing on a card written from the image brings its system up to date. The
+# Wi-Fi and Bluetooth parts hear anybody within radio range, and the SSH server
+# anybody on the network, so an update of the box brings those that are here
+# along. One that cannot come now comes with the next update. A new kernel is
+# left to its owner, since the box has not run on it.
+near=""
+for q in wpasupplicant network-manager firmware-brcm80211 bluez-firmware openssh-server; do
+    if has "$q"; then near="$near $q"; fi
+done
+# shellcheck disable=SC2086
+[ -z "$near" ] || apt install -y --no-install-recommends --no-remove --only-upgrade $near ||
+    say "the parts for Wi-Fi, Bluetooth and SSH could not be brought up to date"
 
 # 2. The box's user. Debian's adduser lets a system account's name begin
 # with _ and not a person's (SYS_NAME_REGEX and NAME_REGEX in
