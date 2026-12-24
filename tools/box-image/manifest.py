@@ -30,20 +30,32 @@ import subprocess
 import sys
 
 NAME = "PadForge Embedded"
-DESCRIPTION = "For the Raspberry Pi 4 and Raspberry Pi 400."
-# Imager's own entry for the board family uses these tags (the device list
-# in src/test/qml/fixtures/os_list.json). The image is built for the Pi 4
-# and 400 (config/pi4.yaml), and Compute Modules are not handled.
-DEVICE = {
-    "name": "Raspberry Pi 4",
-    "description": "Raspberry Pi 4 Model B and Raspberry Pi 400",
-    "icon": "",
-    "tags": ["pi4-64bit"],
-    "matching_type": "exclusive",
-    "architecture": "armv8",
-    "capabilities": [],
-    "default": True,
-}
+DESCRIPTION = "For the Raspberry Pi 4, 400, 5 and 500."
+# Imager's own entries for the two families of boards use these tags (the
+# device list in src/test/qml/fixtures/os_list.json). One image is built for
+# both (config/raspberry-pi.yaml), and Compute Modules are not handled. Imager
+# opens its list of boards on the default.
+DEVICES = [
+    {
+        "name": "Raspberry Pi 5",
+        "description": "Raspberry Pi 5, 500 and 500+",
+        "icon": "",
+        "tags": ["pi5-64bit"],
+        "matching_type": "exclusive",
+        "architecture": "armv8",
+        "capabilities": [],
+    },
+    {
+        "name": "Raspberry Pi 4",
+        "description": "Raspberry Pi 4 Model B and Raspberry Pi 400",
+        "icon": "",
+        "tags": ["pi4-64bit"],
+        "matching_type": "exclusive",
+        "architecture": "armv8",
+        "capabilities": [],
+        "default": True,
+    },
+]
 CHUNK = 1 << 20
 
 
@@ -78,11 +90,11 @@ def main(argv):
         "image_download_sha256": download_sha256,
         "release_date": built.date().isoformat(),
         "init_format": "rpi-preseed",
-        "devices": list(DEVICE["tags"]),
+        "devices": [tag for device in DEVICES for tag in device["tags"]],
         "architecture": "armv8",
         "capabilities": [],
     }
-    manifest = {"imager": {"devices": [DEVICE]}, "os_list": [entry]}
+    manifest = {"imager": {"devices": DEVICES}, "os_list": [entry]}
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")

@@ -36,4 +36,4 @@ PATH=$PATH:/usr/sbin:/sbin
 export PATH
 mkdir -p "$work"
 preseed=$(sh "$here/rpi-preseed-deb.sh" "${RPI_PRESEED:-$HOME/rpi-preseed}" "$work/rpi-preseed")
-exec "$ig" build -S "$here" -c pi4.yaml -B "$work" -- IGconf_box_payload="$payload" IGconf_box_preseed="$preseed" IGconf_sbom_enable=n "$@"
+exec "$ig" build -S "$here" -c raspberry-pi.yaml -B "$work" -- IGconf_box_payload="$payload" IGconf_box_preseed="$preseed" IGconf_sbom_enable=n "$@"

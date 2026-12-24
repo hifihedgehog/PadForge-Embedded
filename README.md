@@ -22,17 +22,18 @@ The [guide](https://padforge.org/docs/embedded/) goes through every step and nam
 
 ## What you need
 
-- A Raspberry Pi 400 or a Raspberry Pi 4 Model B. It has run on the 400. The 4 Model B has the same chip and takes the same card, and nobody has tried one yet.
+- A Raspberry Pi 4 Model B, 400, 5 or 500. One card is made for them all. It has run on the 400. The 4 Model B has the same chip, and the 5 and the 500 have a newer one. Nobody has tried those three yet.
 - A microSD card of 16 GB or more.
 - A USB-C cable that carries data.
 - A port on the computer that can power the Pi, because power and controllers share that cable. One of the two Raspberry Pi 400 boards it was built on falls below the Pi's voltage limit at times on a laptop's USB-C port. It keeps running, and it runs slower while the voltage is low.
+- For more than one controller on a cable at a Raspberry Pi 5, a USB hub with a power supply of its own. On a computer's port, a 5 gives all its USB ports together 600 mA, and a DualSense alone may take 500. A 4 and a 400 give 1,200 mA.
 
 Remote Play needs PadForge 7 on the PC. For the picture at the Pi you also need a display with HDMI, and a cable with a micro HDMI plug at the Pi's end.
 
 ## Install
 
 1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/), 2.0.11 or newer.
-2. Download `padforge-embedded-pi4.rpi-imager-manifest` from the [latest release](https://github.com/hifihedgehog/PadForge-Embedded/releases/latest) and open it. Imager opens with PadForge Embedded as the system to pick, and downloads it by itself.
+2. Download `padforge-embedded.rpi-imager-manifest` from the [latest release](https://github.com/hifihedgehog/PadForge-Embedded/releases/latest) and open it. Imager opens with PadForge Embedded as the system to pick, and downloads it by itself.
 3. Pick PadForge Embedded, then your card, and write it. Imager offers to set the Pi's name, a user name and your Wi-Fi first. You can skip them all.
 4. Put the card in the Pi and connect the Pi's USB-C port to the computer.
 

@@ -168,7 +168,7 @@ jobs:
       SHA: ${{ github.sha }}
       PACKAGE: ${{ needs.program.outputs.package }}
       ARCHIVE_TAG: ${{ needs.program.outputs.archive_tag }}
-      NAME: padforge-embedded-r${{ needs.program.outputs.commit_count }}-${{ needs.program.outputs.commit_short }}-pi4
+      NAME: padforge-embedded-r${{ needs.program.outputs.commit_count }}-${{ needs.program.outputs.commit_short }}
     outputs:
       sources_tag: ${{ steps.sources.outputs.sources_tag }}
     steps:
@@ -262,8 +262,8 @@ jobs:
         run: |
           set -euo pipefail
           cd ../release
-          mv padforge-embedded-pi4.img.zst "$NAME.img.zst"
-          mv padforge-embedded-pi4.rpi-imager-manifest "$NAME.rpi-imager-manifest"
+          mv padforge-embedded.img.zst "$NAME.img.zst"
+          mv padforge-embedded.rpi-imager-manifest "$NAME.rpi-imager-manifest"
           { echo "The files are at https://github.com/$REPO/releases/tag/${{ steps.sources.outputs.sources_tag }}"
             cat image-sources.txt; } > "$NAME-sources.txt"
           gh release upload "$ARCHIVE_TAG" --repo "$REPO" --clobber \
@@ -274,7 +274,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: image
-          path: ../release/padforge-embedded-pi4.img.zst
+          path: ../release/padforge-embedded.img.zst
           compression-level: 0
 
   # LATEST is one release that every run rewrites, so two runs must never be
@@ -369,7 +369,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name="padforge-embedded-r${COMMIT_COUNT}-${COMMIT_SHORT}-pi4"
+          name="padforge-embedded-r${COMMIT_COUNT}-${COMMIT_SHORT}"
           mkdir -p dl release
           take() {
             gh release download "$ARCHIVE_TAG" --repo "$REPO" --dir dl --pattern "$1"
@@ -377,8 +377,8 @@ jobs:
             mv "dl/$1" "release/$2"
           }
           take "$PACKAGE" "$PACKAGE"
-          take "$name.img.zst" padforge-embedded-pi4.img.zst
-          take "$name.rpi-imager-manifest" padforge-embedded-pi4.rpi-imager-manifest
+          take "$name.img.zst" padforge-embedded.img.zst
+          take "$name.rpi-imager-manifest" padforge-embedded.rpi-imager-manifest
           take "$name-sources.txt" image-sources.txt
           cd release
           sums=$(sha256sum -- *)
@@ -410,7 +410,7 @@ jobs:
               done
 
           assets=(release/*)
-          notes="padforge-embedded-pi4.rpi-imager-manifest opens in Raspberry Pi Imager, which downloads this build and writes it to a card. padforge-embedded-pi4.img.zst is the same image as a file. An installed Pi updates itself with $PACKAGE.
+          notes="padforge-embedded.rpi-imager-manifest opens in Raspberry Pi Imager, which downloads this build and writes it to a card. padforge-embedded.img.zst is the same image as a file. An installed Pi updates itself with $PACKAGE.
 
           Build archive: https://github.com/${REPO}/releases/tag/${ARCHIVE_TAG}
           Source of the packages in the image: https://github.com/${REPO}/releases/tag/${SOURCES_TAG}

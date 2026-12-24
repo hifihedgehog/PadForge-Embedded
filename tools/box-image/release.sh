@@ -2,8 +2,8 @@
 # Makes the files of a release from a payload that box-install/payload.sh made
 # from this checkout:
 #
-#   padforge-embedded-pi4.img.zst               the image
-#   padforge-embedded-pi4.rpi-imager-manifest   its entry for Raspberry Pi Imager
+#   padforge-embedded.img.zst                   the image
+#   padforge-embedded.rpi-imager-manifest       its entry for Raspberry Pi Imager
 #   padforge-embedded-COMMIT-arm64.tar.gz       the payload itself
 #   SHA256SUMS                                  the checksums of all the others
 #
@@ -47,7 +47,7 @@ done
 mkdir -p "$3" "$4"
 work=$(realpath "$3")
 out=$(realpath "$4")
-image=padforge-embedded-pi4
+image=padforge-embedded
 PATH=$PATH:/usr/sbin:/sbin
 
 # What the payload holds must be what this checkout holds.
