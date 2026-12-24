@@ -28,8 +28,9 @@ namespace BoxModel
         internal const int Canvases = 3;
 
         /// <summary>Answers of boxdisp_commit: the change is on its way, or it
-        /// waits for the one before. 0 is no change at all.</summary>
-        internal const int Sent = 1, Waits = 2;
+        /// waits for the one before, or it is on its way without the lens, which
+        /// is to go out with the next picture. 0 is no change at all.</summary>
+        internal const int Sent = 1, Waits = 2, SentInPart = 3;
 
         [StructLayout(LayoutKind.Sequential)]
         internal struct Picture

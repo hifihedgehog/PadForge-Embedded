@@ -11,8 +11,9 @@
 // into red, green and blue by the definition of BT.709. OUT-columns.ppm and
 // OUT-linear.ppm keep what was shown.
 // `zoom` needs none either. It shows one decoded picture larger, as a whole and
-// in lenses of one to fifteen layers, holds each against the same part of the
-// picture enlarged by the processor, and says which lenses the kernel takes.
+// in lenses of one layer to as many as the hardware has, holds each against the
+// same part of the picture enlarged by the processor, and says which lenses the
+// kernel takes.
 // OUT-NAME.ppm keep what was shown.
 // `play` shows a stream and says what reached the display and when. SOCKET is
 // `HDMI-A-1`, or `memory`, `draw N` moves a square of N pixels over the
@@ -153,18 +154,30 @@ static void compare(const char *what, const uint8_t *shown, int width, const Box
            (double)all[n * 99 / 100] / 1000, worst);
 }
 
-static int settle(BoxDisplay *d)
+// Sends what was asked for and waits until all of it is on the display. The
+// answer is 1, or what the last boxdisp_commit said.
+static int send_all(BoxDisplay *d)
 {
     BoxFlip flip;
-    int sent = boxdisp_commit(d);
-    if (sent != 1) { printf("commit: %s\n", sent < 0 ? strerror(-sent) : "nothing sent"); return -1; }
     int32_t fd = boxdisp_fd(d);
-    int64_t t = now();
-    while (boxdisp_next(d, &flip) != 1) {
-        boxscreen_wait(&fd, 1, 100000);
-        if (now() - t > 1000000) { printf("the change never reached the display\n"); return -1; }
+    for (int64_t t = now();;) {
+        int sent = boxdisp_commit(d);
+        if (sent < 1) return sent;
+        while (sent != 2 && boxdisp_next(d, &flip) != 1) {
+            boxscreen_wait(&fd, 1, 100000);
+            if (now() - t > 1000000) return -ETIMEDOUT;
+        }
+        if (sent == 1) return 1;
+        if (sent == 2) usleep(1000);
+        if (now() - t > 1000000) return -ETIMEDOUT;
     }
-    return 0;
+}
+
+static int settle(BoxDisplay *d)
+{
+    int sent = send_all(d);
+    if (sent != 1) printf("commit: %s\n", sent < 0 ? strerror(-sent) : "nothing sent");
+    return sent == 1 ? 0 : -1;
 }
 
 static int show(BoxDisplay *d, uint8_t *shown, int width)
@@ -403,26 +416,25 @@ static int zoom(const char *file, const char *keep)
     static const int sizes[] = { 400, 1080 };
     for (int k = 0; k < 2; k++)
         for (int i = 0; i < 4; i++)
-            for (int steps = 1; steps <= 8; steps += steps == 1 ? 3 : 4) {
+            for (int turn = 0; turn < 3; turn++) {
+                // One layer, seven, and as many as the hardware takes.
+                int most = (boxdisp_lenses(d) + 1) / 2, steps = turn == 0 ? 1 : turn == 1 ? 4 : most;
                 int n = round_lens(1920, 1080, w, h, sizes[k], times[i], steps, from, to);
                 BoxRect circle = { 960 - sizes[k] / 2, 540 - sizes[k] / 2, sizes[k], sizes[k] };
                 snprintf(name, sizeof name, "%d pixels, %.2f times, %d layers", sizes[k], times[i], n);
                 e = boxdisp_lens(d, from, to, n);
                 if (e < 0) { printf("  %-46s %s\n", name, strerror(-e)); continue; }
-                if ((e = boxdisp_commit(d)) != 1) {
+                if ((e = send_all(d)) != 1) {
                     printf("  %-46s the kernel refuses it: %s\n", name, strerror(-e));
                     boxdisp_lens(d, NULL, NULL, 0);
                     settle(d);
                     continue;
                 }
-                BoxFlip flip;
-                int32_t event = boxdisp_fd(d);
-                while (boxdisp_next(d, &flip) != 1) boxscreen_wait(&event, 1, 100000);
                 if (boxdisp_read(d, shown, 1920 * 4) < 0) return 1;
                 // One layer is a square inside the circle.
                 BoxRect square = to[0];
                 held(name, shown, rgb, w, h, steps == 1 ? &square : &circle, times[i], 960, 540, steps > 1);
-                if (steps == 8 && times[i] == 2) keep_shown(keep, k ? "lens-1080" : "lens-400", shown);
+                if (turn == 2 && times[i] == 2) keep_shown(keep, k ? "lens-1080" : "lens-400", shown);
             }
     boxdisp_close(d);
     boxdec_close(c);
@@ -508,7 +520,7 @@ static int play(int argc, char **argv)
     uint32_t firstRefresh = 0, lastRefresh = 0;
     int64_t lastStamp = -1, lastFlip = 0, start = now(), end = start, drawing = 0;
     double before = busy();
-    int missed = 0;
+    int missed = 0, parted = 0, lensWaits = 0;
     while (now() - start < (int64_t)(seconds * 1e6) + 300000) {
         t = now();
         int64_t due = start + (int64_t)(given * 1e6 / rate);
@@ -555,6 +567,7 @@ static int play(int argc, char **argv)
             }
             int w = boxdisp_picture(d, &p, &to);
             if (w < 0) { printf("picture: %s\n", strerror(-w)); return 1; }
+            lensWaits = 0;
             if (square) {
                 void *canvas;
                 int32_t stride;
@@ -593,8 +606,10 @@ static int play(int argc, char **argv)
             }
         }
         if (e < 0) { printf("event: %s\n", strerror(-e)); break; }
-        e = boxdisp_commit(d);
+        // A lens that was left out goes along with the next picture.
+        e = lensWaits ? 0 : boxdisp_commit(d);
         if (e < 0) { printf("commit: %s\n", strerror(-e)); refused++; break; }
+        if (e == 3) { lensWaits = 1; parted++; }
         for (int i; (i = boxdisp_freed(d)) >= 0;) boxdec_release(c, i);
     }
     double used = 100 * (busy() - before) / ((double)(now() - start) / 1e6);
@@ -618,7 +633,7 @@ static int play(int argc, char **argv)
     t = now();
     boxdisp_close(d);
     boxdec_close(c);
-    printf("  off in %lld us\n", (long long)(now() - t));
+    printf("  off in %lld us, %d changes went out without the lens first\n", (long long)(now() - t), parted);
     return 0;
 }
 

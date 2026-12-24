@@ -38,14 +38,18 @@ internal readonly record struct LensPart(ScreenRect From, ScreenRect To);
 internal static class ScreenLens
 {
     /// <summary>The most layers a lens takes, which is what a Raspberry Pi 4 has
-    /// beside the picture's and the drawing's.</summary>
+    /// beside the picture's and the drawing's. A Raspberry Pi 5 has two fewer, and
+    /// boxdisp_lenses says so.</summary>
     internal const int MostParts = 15;
 
     /// <summary>The most pixels of the picture's width that all parts may have
     /// together. The scaler keeps lines of each layer in a memory for 15,360
     /// pixels of width in all (vc4_plane.c, vc4_lbm_size, and vc4_hvs.c). The
     /// picture and a scaled drawing take 1,920 each, and a lens that changes its
-    /// size needs its new share before the old one is free.</summary>
+    /// size needs its new share before the old one is free. A Raspberry Pi 5 has
+    /// room for 16,384 and counts a scaled drawing twice. The largest lenses do
+    /// not fit there beside such a drawing while they change their size, so
+    /// boxdisp_commit takes the old one off first.</summary>
     internal const int MostWidth = 5500;
 
     /// <summary>The kernel refuses a part of less than two whole pixels, the size

@@ -10,6 +10,13 @@
 // the driver is vc4, whose layers all scale and all take NV12 in the decoder's
 // own columns (vc4_plane.c, hvs_formats and vc4_format_mod_supported). It has
 // sixteen movable ones for its sockets (VC4_NUM_OVERLAY_PLANES).
+//
+// A Raspberry Pi 5 has the same driver and as many layers. Its hardware reads
+// ahead for each layer into a memory of its own, and each color plane of a layer
+// takes one of 32 handles for that (vc4_drv.h, VC4_NUM_UPM_HANDLES). A picture
+// takes two and the drawing one, so a lens has thirteen layers there. A layer
+// whose picture has another width takes new handles while the old ones are still
+// on the display (vc4_plane.c, vc6_plane_allocate_upm).
 #define _GNU_SOURCE
 #include "boxscreen.h"
 
@@ -40,6 +47,7 @@ struct drm_mode_closefb {
 #define MOST_PICTURES 32 // the decoder's OUT_BUFFERS
 #define MOST_PROPS 64    // of one object
 #define MOST_LENSES 15   // parts of the picture that are shown larger at once
+#define FEWER_LENSES 13  // and on a Raspberry Pi 5
 #define CANVASES 3       // one shown, one on its way there, and one to draw into
 
 // The layers this program drives, by their place in `layer`. The lens has all
@@ -94,6 +102,7 @@ struct BoxDisplay {
 
     Shown now, sent, next;      // on the display, on the way there, asked for
     int pending, changed;
+    int64_t reached;            // when the program heard of the last change on the display
     int waits;                  // pictures in a row that waited for longer than a refresh
     int64_t until;              // how long the next one is held
     uint32_t frames[MOST_PICTURES]; // the kernel's number for each buffer of the decoder
@@ -294,6 +303,30 @@ static int read_card(BoxDisplay *d)
     return d->outputCount ? 0 : -ENODEV;
 }
 
+// What a layer takes, as bits. With a `place` it has to be one for that pipe.
+enum { TAKES_NV12 = 1, TAKES_ARGB = 2, TAKES_P010 = 4 };
+
+static int takes(BoxDisplay *d, uint32_t id, int place)
+{
+    uint32_t formats[128];
+    struct drm_mode_get_plane g = { .plane_id = id, .format_type_ptr = (uintptr_t)formats, .count_format_types = 128 };
+    if (call(d->fd, DRM_IOCTL_MODE_GETPLANE, &g) < 0 || (place >= 0 && !(g.possible_crtcs & (1u << place)))) return 0;
+    int can = 0;
+    for (uint32_t f = 0; g.count_format_types <= 128 && f < g.count_format_types; f++) {
+        if (formats[f] == DRM_FORMAT_NV12) can |= TAKES_NV12;
+        if (formats[f] == DRM_FORMAT_ARGB8888) can |= TAKES_ARGB;
+        if (formats[f] == DRM_FORMAT_P010) can |= TAKES_P010;
+    }
+    return can;
+}
+
+static int shows_pictures(BoxDisplay *d)
+{
+    for (int i = 0; i < d->layerCount; i++)
+        if (takes(d, d->layers[i], -1) & TAKES_NV12) return 1;
+    return 0;
+}
+
 static int open_card(BoxDisplay *d, const char *path)
 {
     d->fd = open(path, O_RDWR | O_CLOEXEC | O_NONBLOCK);
@@ -321,12 +354,20 @@ BoxDisplay *boxdisp_open(const char *card, int32_t *error)
     if (card) e = open_card(d, card);
     else {
         // A board can have a card for drawing in space beside the one with the
-        // sockets, as the Raspberry Pi 4 has.
+        // sockets, as the Raspberry Pi 4 has. On a Raspberry Pi 5 each display
+        // at the ribbon connectors or the pins has a card of its own as well,
+        // which takes no decoded picture (drivers/gpu/drm/rp1). It can come
+        // before the card with the HDMI sockets.
         e = -ENODEV;
         for (int i = 0; i < 8 && d->fd < 0; i++) {
             char path[32];
             snprintf(path, sizeof path, "/dev/dri/card%d", i);
             int r = open_card(d, path);
+            if (r >= 0 && !shows_pictures(d)) {
+                close(d->fd);
+                d->fd = -1;
+                r = -ENODEV;
+            }
             if (r >= 0 || (r != -ENOENT && e == -ENODEV)) e = r;
         }
     }
@@ -456,22 +497,6 @@ static uint32_t pick_pipe(BoxDisplay *d, const Socket *s, int *place)
     return 0;
 }
 
-// What a layer of this pipe takes, as bits.
-enum { TAKES_NV12 = 1, TAKES_ARGB = 2 };
-
-static int takes(BoxDisplay *d, uint32_t id, int place)
-{
-    uint32_t formats[128];
-    struct drm_mode_get_plane g = { .plane_id = id, .format_type_ptr = (uintptr_t)formats, .count_format_types = 128 };
-    if (call(d->fd, DRM_IOCTL_MODE_GETPLANE, &g) < 0 || !(g.possible_crtcs & (1u << place))) return 0;
-    int can = 0;
-    for (uint32_t f = 0; g.count_format_types <= 128 && f < g.count_format_types; f++) {
-        if (formats[f] == DRM_FORMAT_NV12) can |= TAKES_NV12;
-        if (formats[f] == DRM_FORMAT_ARGB8888) can |= TAKES_ARGB;
-    }
-    return can;
-}
-
 static void take_layer(BoxDisplay *d, int use, uint32_t id, const PropList *p, int movable)
 {
     Props *q = &d->props[use];
@@ -494,11 +519,16 @@ static void take_layer(BoxDisplay *d, int use, uint32_t id, const PropList *p, i
 // the movable ones for the drawing and those before it for the lens. A driver
 // that has no order to set stacks them as it lists them. With one movable layer
 // there is a drawing and no lens.
+//
+// The driver lists P010 for the display hardware of a Raspberry Pi 5 alone
+// (vc4_plane.c, hvs6_only). Thirteen layers for the lens leave three of its 32
+// handles: one for the kernel's text screen at the other socket, and two for a
+// picture of another width.
 static void pick_layers(BoxDisplay *d, int place)
 {
     enum { MOST = MOST_LENSES + 2 };
     uint32_t found[MOST];
-    int can[MOST], count = 0, last = -1;
+    int can[MOST], count = 0, last = -1, most = MOST_LENSES;
     PropList p;
     memset(d->layer, 0, sizeof d->layer);
     memset(d->props, 0, sizeof d->props);
@@ -507,6 +537,7 @@ static void pick_layers(BoxDisplay *d, int place)
         uint64_t type = 1;
         int c = takes(d, d->layers[i], place);
         if (!c || read_props(d->fd, d->layers[i], DRM_MODE_OBJECT_PLANE, &p) < 0) continue;
+        if (c & TAKES_P010) most = FEWER_LENSES;
         prop(d->fd, &p, "type", &type, NULL, NULL);
         if (type == 1 /* primary */ && (c & TAKES_NV12) && !d->layer[PICTURE]) take_layer(d, PICTURE, d->layers[i], &p, 0);
         if (type != 0 /* overlay */ || count == MOST) continue;
@@ -519,14 +550,14 @@ static void pick_layers(BoxDisplay *d, int place)
         from = 1;
     }
     // Never more than the lens can have and one for the drawing.
-    if (count > from + MOST_LENSES + 1) count = from + MOST_LENSES + 1;
+    if (count > from + most + 1) count = from + most + 1;
     for (int i = count - 1; i >= from && last < 0; i--)
         if (can[i] & TAKES_ARGB) last = i;
     for (int i = from; i < count; i++) {
         if (i != last && !(can[i] & TAKES_NV12)) continue;
         if (read_props(d->fd, found[i], DRM_MODE_OBJECT_PLANE, &p) < 0) continue;
         if (i == last) take_layer(d, OVERLAY, found[i], &p, 1);
-        else if (d->lenses < MOST_LENSES) take_layer(d, LENS + d->lenses++, found[i], &p, 1);
+        else if (d->lenses < most) take_layer(d, LENS + d->lenses++, found[i], &p, 1);
     }
 }
 
@@ -837,12 +868,9 @@ static int lenses_for(const Shown *n)
     return n->lens;
 }
 
-int32_t boxdisp_commit(BoxDisplay *d)
+// Sends all that was asked for, with this many parts of the lens.
+static int send_next(BoxDisplay *d, int lens)
 {
-    if (!d->output) return -ENODEV;
-    if (!d->changed) return 0;
-    if (d->pending || (d->until && clock_now() < d->until)) return 2;
-    d->until = 0;
     const Shown *n = &d->next;
     Change c = { 0 };
 
@@ -852,7 +880,6 @@ int32_t boxdisp_commit(BoxDisplay *d)
         layer_on(&c, &d->props[PICTURE], n->frame, d->pipe, &whole, &n->to);
         set(&c, d->props[PICTURE].zpos, 1);
     } else layer_off(&c, d->layer[PICTURE], d->props[PICTURE].frame, d->props[PICTURE].pipe);
-    int lens = lenses_for(n);
     // A layer that is off and stays off is left out, so that a picture without
     // a lens costs the kernel no look at fifteen of them.
     for (int i = 0; i < lens || i < d->now.lens; i++) {
@@ -876,14 +903,44 @@ int32_t boxdisp_commit(BoxDisplay *d)
     int32_t fence = -1;
     int e = add_written(d, &c, &fence);
     if (e >= 0) e = apply(d, &c, DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT);
-    if (e == -EBUSY) return 2; // the kernel is still at the change before
     if (e < 0) return e;
     keep_fence(d, fence);
     d->sent = d->next;
     d->sent.lens = lens;
     d->pending = 1;
-    d->changed = 0;
-    return 1;
+    return 0;
+}
+
+// The kernel says that a change is on the display a moment before it frees what
+// the layers from before held in the hardware's own memories (vc4_kms.c,
+// vc4_atomic_commit_tail). A change that finds no room this soon after is sent
+// again a little later.
+#define FREED 5000
+
+int32_t boxdisp_commit(BoxDisplay *d)
+{
+    if (!d->output) return -ENODEV;
+    if (!d->changed) return 0;
+    if (d->pending || (d->until && clock_now() < d->until)) return 2;
+    d->until = 0;
+    int all = lenses_for(&d->next), lens = all;
+    // Every layer of a lens needs new room for a picture of another width, and
+    // there is not enough beside what is on the display. The picture goes first
+    // then, and the lens follows. The kernel of a Raspberry Pi 5 is never asked
+    // for both, since it loses count of its handles when they run out here: it
+    // frees one that the display still uses (vc4_plane.c, vc6_plane_allocate_upm
+    // and vc4_plane_destroy_state).
+    if (lens && d->now.lens && d->next.width != d->now.width) lens = 0;
+    int e = send_next(d, lens);
+    if (e == -ENOSPC) {
+        if (clock_now() - d->reached < FREED) return 2;
+        // The same for two lenses of the largest size.
+        if (lens && d->now.lens) e = send_next(d, lens = 0);
+    }
+    if (e == -EBUSY) return 2; // the kernel is still at the change before
+    if (e < 0) return e;
+    d->changed = lens != all;
+    return d->changed ? 3 : 1;
 }
 
 // A change cannot be replaced once it is sent. When one picture comes late, the
@@ -927,6 +984,7 @@ int32_t boxdisp_next(BoxDisplay *d, BoxFlip *flip)
             struct drm_event_vblank v;
             memcpy(&v, events + at, sizeof v);
             d->pending = 0;
+            d->reached = clock_now();
             int32_t left = d->now.index;
             d->now = d->sent;
             if (d->now.index >= 0 && d->now.index != left) look_at_queue(d, (int64_t)v.tv_sec * 1000000 + v.tv_usec);

@@ -296,7 +296,7 @@ namespace BoxModel
         private IntPtr _pixels;
         private int _stride, _canvas = -1; // lent to whoever draws
         private bool _canvasWanted, _laid, _off;
-        private bool _laidWaits; // the display has it, and no change has gone out since
+        private bool _laidWaits; // it was asked of the display, or the lens was left out, and no change has gone out since
         private long _laidUntil;
         private ScreenRect _part;
         private readonly ScreenRect[] _stale = new ScreenRect[ScreenLib.Canvases];
@@ -463,9 +463,7 @@ namespace BoxModel
 
         /// <summary>Sends what was asked of the display. The hardware takes one
         /// change for each refresh, so while the one before is on its way this
-        /// does nothing, and the end of that one wakes the thread. While pictures
-        /// come, a drawing waits for the next one and goes along with it, since a
-        /// picture that found the refresh taken would be late.</summary>
+        /// does nothing, and the end of that one wakes the thread.</summary>
         private void Send()
         {
             if (!_unsent || (_laidWaits && !_putWaits && Micros() < _laidUntil)) return;
@@ -473,10 +471,23 @@ namespace BoxModel
             if (sent < 0) Refused(sent);
             else if (sent != ScreenLib.Waits)
             {
-                if (sent == ScreenLib.Sent) _refused = 0;
+                if (sent != 0) _refused = 0;
                 if (_putWaits) _sent[_last.Stamp % Stamps] = Micros();
                 _unsent = _putWaits = _laidWaits = false;
+                if (sent == ScreenLib.SentInPart) SendWithPicture();
             }
+        }
+
+        /// <summary>What was asked for goes out later. While pictures come, a
+        /// drawing waits for the next one and goes along with it, and so does a
+        /// lens that was left out, since a picture that found the refresh taken
+        /// would be late, and every one after it. When none comes, it goes out
+        /// after a refresh and a half.</summary>
+        private void SendWithPicture()
+        {
+            _unsent = _laidWaits = true;
+            long now = Micros();
+            _laidUntil = now - _putAt < PlayingMicros ? now + 1_500_000_000L / _on.MilliHertz : now;
         }
 
         private void Say(string text)
@@ -1233,9 +1244,7 @@ namespace BoxModel
                 if (_laid) _canvas = -1;
                 _laid = _off = false;
                 if (_zoom != _zoomLaid) Enlarge();
-                _unsent = _laidWaits = true;
-                long now = Micros();
-                _laidUntil = now - _putAt < PlayingMicros ? now + 1_500_000_000L / _on.MilliHertz : now;
+                SendWithPicture();
             }
             finally
             {

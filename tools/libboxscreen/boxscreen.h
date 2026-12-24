@@ -117,7 +117,8 @@ typedef struct BoxFlip {
 } BoxFlip;
 
 // Opens the display hardware. A null `card` takes the first one that has a
-// socket. -EACCES or -EBUSY means that another program shows something.
+// socket and shows the decoder's pictures. -EACCES or -EBUSY means that another
+// program shows something.
 BOXAPI BoxDisplay *boxdisp_open(const char *card, int32_t *error);
 BOXAPI void boxdisp_close(BoxDisplay *d);
 
@@ -160,10 +161,12 @@ BOXAPI int32_t boxdisp_place(BoxDisplay *d, const BoxRect *to);
 // takes no part of less than two whole pixels either way, and has room for about
 // 15,000 pixels of width in all, the picture's own and those of the change before
 // included (vc4_plane.c, vc4_plane_setup_clipping_and_scaling and
-// vc4_lbm_size).
+// vc4_lbm_size). A Raspberry Pi 5 has room for 16,384, and a drawing that is
+// scaled takes twice its width of that.
 BOXAPI int32_t boxdisp_lens(BoxDisplay *d, const BoxRect *from, const BoxRect *to, int32_t count);
 
-// How many parts boxdisp_lens takes at once on the socket that is on.
+// How many parts boxdisp_lens takes at once on the socket that is on: 15 on a
+// Raspberry Pi 4 and 13 on a Raspberry Pi 5.
 BOXAPI int32_t boxdisp_lenses(BoxDisplay *d);
 
 // A canvas to draw into: 32 bits a pixel, blue first, with the color multiplied
@@ -178,8 +181,11 @@ BOXAPI int32_t boxdisp_overlay(BoxDisplay *d, const BoxRect *part, const BoxRect
 
 // Sends what changed. 0: nothing changed. 1: sent. 2: it waits, since the last
 // change has not reached the display yet, or a picture is held for a moment to
-// make up for a queue. Call it after every wait, and while it answers 2 at
-// least once in a few refreshes.
+// make up for a queue. 3: the lens is left out, since the hardware has no room
+// for it beside the one on the display. Send it with the next picture, or after
+// a refresh and a half when none comes. On its own it would take the refresh
+// that the next picture needs. Call this after every wait, and while it answers
+// 2 at least once in a few refreshes.
 BOXAPI int32_t boxdisp_commit(BoxDisplay *d);
 
 // 1: a change reached the display. 0: none since the last call.
