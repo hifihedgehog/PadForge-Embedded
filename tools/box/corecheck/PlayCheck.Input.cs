@@ -89,8 +89,15 @@ static partial class PlayCheck
     static string Tell(Pc pc, Page page, string says)
     {
         pc.Talk.Say(says);
+        return Heard(page);
+    }
+
+    /// <summary>The next the page hears. Behind the first word that lets it
+    /// have a pad come the pads to pick from, which count for nothing
+    /// here.</summary>
+    static string Heard(Page page)
+    {
         string heard = page.Next();
-        // Behind the first word that lets it have a pad come the pads to pick from.
         return heard.Contains("choices") ? page.Next() : heard;
     }
 
@@ -264,7 +271,7 @@ static partial class PlayCheck
             Is($"it still is, {times * apart} ms later", hands.Within(1), "nothing");
             long ms = await UntilUp();
             Is($"and a second after the page's last word it is up ({ms} ms)", ms is > 800 and < 2500);
-            Is("and the page is told", page.Next(), """{"type":"released"}""");
+            Is("and the page is told", Heard(page), """{"type":"released"}""");
         }
         await Holds("a page that falls silent", 0, 0, null);
         await Holds("a page that says so four times a second", 9, 250, """{"type":"hold"}""");
