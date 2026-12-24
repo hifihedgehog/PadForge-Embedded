@@ -8,7 +8,9 @@
 #                        options makes.
 #   box/libSDL3.so.0     the same with sdl-box.h put in front of two files, so
 #                        that the Wii driver does on the box what it does on
-#                        Windows. The header says which parts.
+#                        Windows. The header says which parts. It has the
+#                        compiler's guards for buffers too (install.sh says
+#                        why).
 #
 # It needs git, make, cmake and gcc-aarch64-linux-gnu. The arm64
 # headers and libraries SDL looks for (udev, libusb, OpenGL and EGL) are
@@ -59,6 +61,7 @@ set(CMAKE_LIBRARY_ARCHITECTURE aarch64-linux-gnu)
 set(CMAKE_C_FLAGS_INIT "-I$root/usr/include")
 END
 cat > box.cmake <<END
+add_compile_options(-fstack-protector-strong -D_FORTIFY_SOURCE=3)
 set_source_files_properties($work/src/src/joystick/hidapi/SDL_hidapi_wii.c PROPERTIES COMPILE_OPTIONS "-include;$here/sdl-box.h;-DBOX_WII_DRIVER")
 set_source_files_properties($work/src/src/joystick/SDL_gamepad.c PROPERTIES COMPILE_OPTIONS "-include;$here/sdl-box.h;-DBOX_GAMEPAD")
 END

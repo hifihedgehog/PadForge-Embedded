@@ -14,7 +14,7 @@
 # A part is made again only when what it is made from has changed, which the
 # file PART.made in INPUTS holds. It runs on Debian 13 on an x64 machine with
 # the packages BUILDING.md names. The speech recognizer takes the longest,
-# five minutes on 32 cores and more than an hour on 2.
+# five minutes on 32 cores and half an hour on GitHub's machine.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 top="$(cd "$here/.." && pwd)"

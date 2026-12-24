@@ -45,8 +45,9 @@ echo "FFmpeg $(cat "$B/ffmpeg/RELEASE") at $(git -C "$B/ffmpeg" rev-parse HEAD)"
 cd "$B/ffmpeg"
 # The unused functions of a static library go at the link with sections. The
 # file and build paths stay out of the library, so it holds no name of the
-# machine that built it.
-flags="-ffunction-sections -fdata-sections -ffile-prefix-map=$B=."
+# machine that built it. The last two are the compiler's guards for buffers
+# (box-install/install.sh), since a sound can come with somebody else's profile.
+flags="-ffunction-sections -fdata-sections -ffile-prefix-map=$B=. -fstack-protector-strong -D_FORTIFY_SOURCE=3"
 {
     ./configure --prefix="$B/install" --enable-cross-compile --cross-prefix=$T- --arch=aarch64 --target-os=linux \
         --disable-everything --disable-programs --disable-doc --disable-network --disable-autodetect --disable-iconv \

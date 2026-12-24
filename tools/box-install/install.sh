@@ -251,22 +251,28 @@ install -m 0644 "$here/lib/libSDL3.so.0" "$M/libSDL3.so.0"
 # unit names in SDL_GAMECONTROLLERCONFIG_FILE (gamecontrollerdb-box.txt
 # says why).
 install -m 0644 "$here/gamecontrollerdb-box.txt" "$M/gamecontrollerdb-box.txt"
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$M/libwinshim.so" "$here/src/winshim.c" -lpthread
+# These read what controllers, radios and other computers send. With these
+# guards, a write past the end of a buffer on the stack ends the program and
+# goes no further. Debian builds its own packages with both, the second at
+# level 2. Level 3 also checks buffers whose size only the running program
+# knows.
+guard="-fstack-protector-strong -D_FORTIFY_SOURCE=3"
+gcc -O2 $guard -Wall -fvisibility=hidden -shared -fPIC -o "$M/libwinshim.so" "$here/src/winshim.c" -lpthread
 # The box's layer over SDL and its readers (sdlbox.c), which need the SDL
 # beside them.
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$M/libsdlbox.so" "$here"/src/sdlbox/*.c -L"$M" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
+gcc -O2 $guard -Wall -fvisibility=hidden -shared -fPIC -o "$M/libsdlbox.so" "$here"/src/sdlbox/*.c -L"$M" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 # The Bluetooth LE reader, which the layer opens beside itself (sdlble), a
 # file on each processor. -l:libsystemd.so.0 is the library every Debian
 # system runs on.
 mkdir "$M/objects"
-find "$here/src/sdlble" -name '*.c' | xargs -P "$(nproc)" -I{} sh -c 'gcc -O2 -Wall -fvisibility=hidden -fPIC -I"$1" \
+find "$here/src/sdlble" -name '*.c' | xargs -P "$(nproc)" -I{} sh -c 'gcc -O2 '"$guard"' -Wall -fvisibility=hidden -fPIC -I"$1" \
     -I"$1/winrt" -I"$1/include" -c -o "$2/$(basename "$3" .c).o" "$3"' sh "$here/src/sdlble" "$M/objects" {}
 gcc -shared -o "$M/libsdlble.so" "$M/objects"/*.o -L"$M" -l:libSDL3.so.0 -l:libsystemd.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 rm -r "$M/objects"
 # The board's display and its decoders, for the pictures of a PC's screen
 # (boxscreen.h). It calls the kernel alone, whose headers come with libc6-dev.
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$M/libboxscreen.so" "$here"/src/boxscreen/*.c
-gcc -O2 -Wall -Wextra -pthread -o "$M/usbip-gadget" "$here/src/usbip-gadget.c"
+gcc -O2 $guard -Wall -fvisibility=hidden -shared -fPIC -o "$M/libboxscreen.so" "$here"/src/boxscreen/*.c
+gcc -O2 $guard -Wall -Wextra -pthread -o "$M/usbip-gadget" "$here/src/usbip-gadget.c"
 install -m 0755 "$here/gadget-run" "$M/gadget-run"
 install -m 0755 "$here/hid-generic-rebind" "$M/hid-generic-rebind"
 for d in web assets; do
