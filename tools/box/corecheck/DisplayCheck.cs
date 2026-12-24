@@ -617,7 +617,7 @@ static class DisplayCheck
         Is("Stop", orders.Heard() + (flow.Menu ? ", open" : ", closed"), "stop, closed");
         flow.Called(f);
         f = f with { Play = f.Play with { State = LinkWatchState.Ended, Why = "stopped" } };
-        Is("the end closes the menu", Shows(flow.Page(f, 9000)) + (flow.Menu ? ", open" : ", closed"), "Veil: Stopped on the PC / PadForge on Desk ended the picture here. (>Play Again, Back), closed");
+        Is("the end closes the menu", Shows(flow.Page(f, 9000)) + (flow.Menu ? ", open" : ", closed"), "Veil: Stopped on the PC / PadForge on desk ended the picture here. (>Play Again, Back), closed");
         flow.Called(f);
         Is("and nothing opens it there", !flow.Menu && orders.Heard() == "take");
         flow.Called(f with { Play = play });
