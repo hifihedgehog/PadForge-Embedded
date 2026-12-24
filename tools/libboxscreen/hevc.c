@@ -24,12 +24,20 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
+#include <time.h>
 #include <unistd.h>
 
+// The driver has the stream of this many pictures at once (HEVC_D_P1BUF_COUNT).
+// One more would wait in the kernel, and a thread of the kernel would set it up
+// beside the program's own. The driver has gaps there (hevc_d_device_run,
+// hevc_d_h265_trigger).
+#define INPUTS 3
 #define REQUESTS 8
 #define MOST_SLICES 200 // of one picture, at level 5
 #define MOST_SIDE 4096  // pixels, HEVC_D_MAX_WIDTH and HEVC_D_MAX_HEIGHT of the driver
 #define NOWHERE 0xff    // a picture that is needed and not there
+#define PATIENCE 3000000 // microseconds that the driver may take for one picture
+#define MOST_FAILED 10   // pictures in a row that it may fail at
 
 enum { KEPT_SHORT = 1, KEPT_LONG = 2 };
 
@@ -54,7 +62,8 @@ struct Hevc {
     uint32_t mostSlices;
 
     Place places[OUT_BUFFERS];
-    uint64_t number, done;       // the last picture that went to the driver, and the last that came back
+    uint64_t number, done;       // the last picture that went to the driver, and how many came back
+    int failed;                  // pictures in a row that it failed at
     uint32_t wide, high, keep;   // what the buffers are for, and what they are to be for
     uint32_t newWide, newHigh, newKeep;
     struct v4l2_ctrl_hevc_sps newSps;
@@ -143,7 +152,7 @@ int hevc_open(BoxDecoder *d, int32_t width, int32_t height)
         return -ENOTSUP;
     if (h->mostSlices > MOST_SLICES) h->mostSlices = MOST_SLICES;
 
-    int e = dec_open_input(d, V4L2_PIX_FMT_HEVC_SLICE, width, height);
+    int e = dec_open_input(d, V4L2_PIX_FMT_HEVC_SLICE, width, height, INPUTS);
     if (e < 0) return e;
     e = set_choice(d, V4L2_CID_STATELESS_HEVC_DECODE_MODE, V4L2_STATELESS_HEVC_DECODE_MODE_FRAME_BASED);
     if (e < 0) return e;
@@ -180,22 +189,40 @@ static int take_place(BoxDecoder *d)
                              .m.planes = &plane, .length = 1 };
     int e = dec_call(d->fd, VIDIOC_DQBUF, &q);
     if (e < 0) return e;
-    Place *at = &d->hevc->places[q.index];
-    d->hevc->done = at->number;
+    Hevc *h = d->hevc;
+    Place *at = &h->places[q.index];
+    h->done++;
     at->busy = 0;
-    if (q.flags & V4L2_BUF_FLAG_ERROR) at->damaged = 1;
+    h->failed = q.flags & V4L2_BUF_FLAG_ERROR ? h->failed + 1 : 0;
+    if (h->failed) at->damaged = 1;
     return (int)q.index;
 }
 
+static int64_t clock_now(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
 // Before the decoder closes, the driver finishes what it has. A request that it
-// never got to would stay in the kernel's memory (hevc_d_queue_cleanup). A
-// picture takes some milliseconds, and one that takes far longer never comes.
+// never got to would stay in the kernel's memory (hevc_d_queue_cleanup). Most
+// pictures take some milliseconds, and one with very much data takes a second.
+// A signal to the program ends a wait early, so the clock counts.
 void hevc_finish(BoxDecoder *d)
 {
-    for (int tries = 0; d->hevc->done < d->hevc->number && tries < 100; tries++) {
+    int64_t last = clock_now();
+    while (d->hevc->done < d->hevc->number && clock_now() - last < PATIENCE) {
         int i = take_place(d);
-        if (i < 0 && (i != -EAGAIN || !boxscreen_wait(&d->fd, 1, 200000))) return;
+        if (i >= 0) last = clock_now();
+        else if (i != -EAGAIN || boxscreen_wait(&d->fd, 1, 200000) < 0) break;
     }
+    // The side of the pictures stops first, since that waits for every picture
+    // the driver works on (hevc_d_stop_streaming). The side of the stream frees
+    // what they are made with, and may miss one that just began
+    // (hevc_d_h265_trigger).
+    if (d->outOn) dec_stream(d, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, 0);
+    d->outOn = 0;
 }
 
 // Makes the buffers for the pictures that the stream has from now on. The driver
@@ -215,6 +242,15 @@ static int make_places(BoxDecoder *d)
     // The driver offers the forms that fit the parameter set it has.
     e = set_control(d, -1, V4L2_CID_STATELESS_HEVC_SPS, &h->newSps, sizeof h->newSps);
     if (e < 0) return e;
+    // When a request has more slices than any before it, the kernel makes a new
+    // list and frees the old one (user_to_new in v4l2-ctrls-api.c). A driver
+    // without a lock around it may still be reading that one for the picture
+    // before (hevc_d_device_run). So the list gets its full length now. Newer
+    // drivers refuse a slice of no bits.
+    memset(h->slices, 0, sizeof h->slices);
+    for (uint32_t i = 0; i < h->mostSlices; i++) h->slices[i].bit_size = 8;
+    e = set_control(d, -1, V4L2_CID_STATELESS_HEVC_SLICE_PARAMS, h->slices, (uint32_t)(sizeof h->slices[0] * h->mostSlices));
+    if (e < 0) return e;
     struct v4l2_format f = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE };
     f.fmt.pix_mp.pixelformat = V4L2_PIX_FMT_NV12_COL128;
     f.fmt.pix_mp.width = h->newWide;
@@ -228,10 +264,11 @@ static int make_places(BoxDecoder *d)
     h->wide = h->newWide;
     h->high = h->newHigh;
     h->keep = h->newKeep;
-    // Those that later pictures build on, those the caller has, the one that is
-    // being made and the one that waits.
-    int least = (int)h->keep + d->wanted;
-    e = dec_make_outputs(d, least + 2);
+    // Those that later pictures build on, those the caller has and the one that
+    // is being made. With less the caller would have to give one back before the
+    // next picture can come. One more waits, so that the driver has no gap.
+    int least = (int)h->keep + d->wanted + 1;
+    e = dec_make_outputs(d, least + 1);
     if (e < 0) return e;
     if (d->outCount < least) return -ENOMEM;
     e = dec_stream(d, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, 1);
@@ -467,7 +504,7 @@ int hevc_feed(BoxDecoder *d, const uint8_t *unit, size_t size, int64_t stamp)
 
     Plan plan;
     HevcSlice slice, last;
-    int slices = 0, over = 0, shown = 0, type = 0, temporal = 0;
+    int slices = 0, left = 0, over = 0, shown = 0, type = 0, temporal = 0;
     size_t used = 0, at = 0, length;
     const uint8_t *part;
     while (hevc_part(unit, size, &at, &part, &length)) {
@@ -478,16 +515,22 @@ int hevc_feed(BoxDecoder *d, const uint8_t *unit, size_t size, int64_t stamp)
             e = is == HEVC_SPS ? hevc_read_sps(&h->sets, part, length) : hevc_read_pps(&h->sets, part, length);
             if (e < 0) return e;
         }
-        if (is == HEVC_END_OF_SEQUENCE || is == HEVC_END_OF_STREAM) over = 1;
+        // An end stands behind the last picture of its sequence. Without a slice
+        // in front of it here, that was the picture before or one left out.
+        if (is == HEVC_END_OF_SEQUENCE || is == HEVC_END_OF_STREAM) {
+            if (slices) over = 1;
+            else h->began = 0;
+        }
         // The other types of slices are left for later editions of the standard.
-        if (is > HEVC_CRA || (is > HEVC_RASL_R && is < HEVC_BLA_W_LP)) continue;
+        if (is > HEVC_CRA || (is > HEVC_RASL_R && is < HEVC_BLA_W_LP) || left) continue;
         e = hevc_read_slice(&h->sets, part, length, slices ? &last : NULL, &slice);
         if (e < 0) return e;
         if (slice.first != !slices) return -EBADMSG;
         if (!slices) {
             e = plan_picture(d, &slice, &plan);
             if (e <= 0) return e;
-            if (e == 2) return 1;
+            left = e == 2;
+            if (left) continue;
             plan.place = place;
             shown = slice.shown;
             type = is;
@@ -532,7 +575,17 @@ int hevc_next(BoxDecoder *d, BoxPicture *p)
     while (h->done < h->number) {
         int i = take_place(d);
         if (i < 0) return i == -EAGAIN ? 0 : i;
+        // The driver may fail at a damaged picture. But when it got no memory for
+        // one, it fails at all that follow until the stream stops (fatal_err in
+        // phase1_claimed). Another decoder begins without that.
+        if (h->failed > MOST_FAILED) return -EIO;
+        // The driver says that it is ready for another picture before this one
+        // stands in the line for the hardware (hevc_d_h265_trigger). When another
+        // thread sets the next one up in that moment, the next one is made first,
+        // from what the buffer of this one had before. The driver sees no mistake
+        // in it, and what follows builds on it.
         const Place *at = &h->places[i];
+        if (at->number != h->done) return -EIO;
         if (!at->shown) continue;
         d->outHeld |= 1u << i;
         *p = (BoxPicture){

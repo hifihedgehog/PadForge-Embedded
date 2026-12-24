@@ -40,7 +40,7 @@ struct BoxDecoder {
 };
 
 int dec_call(int fd, unsigned long request, void *argument);
-int dec_open_input(BoxDecoder *d, uint32_t format, int32_t width, int32_t height);
+int dec_open_input(BoxDecoder *d, uint32_t format, int32_t width, int32_t height, int count);
 int dec_take_inputs(BoxDecoder *d);
 int dec_make_outputs(BoxDecoder *d, int count);
 int dec_queue_output(BoxDecoder *d, int i);

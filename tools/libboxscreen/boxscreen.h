@@ -64,6 +64,8 @@ BOXAPI int32_t boxdec_feed(BoxDecoder *d, const void *unit, int32_t size, int64_
 // Takes the next picture without waiting. 1: a picture. 0: none is ready.
 // 2: the stream changed its size, every buffer was made anew, and no picture
 // taken before may be released any more (boxdisp_forget tells the display).
+// The HEVC decoder ends with -EIO when its driver failed at more than ten
+// pictures in a row, or made two in the wrong order.
 BOXAPI int32_t boxdec_next(BoxDecoder *d, BoxPicture *picture);
 
 BOXAPI int32_t boxdec_release(BoxDecoder *d, int32_t index);
@@ -72,6 +74,9 @@ BOXAPI int32_t boxdec_release(BoxDecoder *d, int32_t index);
 // slow to read. Null on a failure.
 BOXAPI const uint8_t *boxdec_pixels(BoxDecoder *d, int32_t index, int64_t *size);
 
+// The HEVC decoder finishes the pictures it has before it closes. Most take some
+// milliseconds, and one with very much data takes a second. After three seconds
+// without one it leaves the rest to the kernel.
 BOXAPI void boxdec_close(BoxDecoder *d);
 
 // ----- the display ---------------------------------------------------------

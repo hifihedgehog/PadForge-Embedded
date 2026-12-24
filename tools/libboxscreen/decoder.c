@@ -85,8 +85,9 @@ int dec_stream(BoxDecoder *d, uint32_t type, int on)
     return dec_call(d->fd, on ? VIDIOC_STREAMON : VIDIOC_STREAMOFF, &t);
 }
 
-// The buffers for the stream, in the form it comes in.
-int dec_open_input(BoxDecoder *d, uint32_t format, int32_t width, int32_t height)
+// `count` buffers for the stream, in the form it comes in, or as many as the
+// kernel gives.
+int dec_open_input(BoxDecoder *d, uint32_t format, int32_t width, int32_t height, int count)
 {
     struct v4l2_format f = { .type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE };
     f.fmt.pix_mp.pixelformat = format;
@@ -98,9 +99,9 @@ int dec_open_input(BoxDecoder *d, uint32_t format, int32_t width, int32_t height
     if (e < 0) return e;
     if (f.fmt.pix_mp.pixelformat != format) return -ENOTSUP;
 
-    e = request_buffers(d, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, IN_BUFFERS);
+    e = request_buffers(d, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, (uint32_t)count);
     if (e < 0) return e;
-    d->inCount = e > IN_BUFFERS ? IN_BUFFERS : e;
+    d->inCount = e > count ? count : e;
     for (int i = 0; i < d->inCount; i++) {
         e = map_buffer(d, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, i, &d->in[i]);
         if (e < 0) return e;
@@ -201,7 +202,7 @@ static int h264_open(BoxDecoder *d, int32_t width, int32_t height)
     struct v4l2_event_subscription s = { .type = V4L2_EVENT_SOURCE_CHANGE };
     int e = dec_call(d->fd, VIDIOC_SUBSCRIBE_EVENT, &s);
     if (e < 0) return e;
-    e = dec_open_input(d, V4L2_PIX_FMT_H264, width, height);
+    e = dec_open_input(d, V4L2_PIX_FMT_H264, width, height, IN_BUFFERS);
     if (e < 0) return e;
     e = make_pictures(d);
     if (e < 0) return e;

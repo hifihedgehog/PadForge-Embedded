@@ -131,8 +131,10 @@ int main(int argc, char **argv)
             full++;
         }
         int64_t wait = given < units && !one ? at - now() : PATIENCE;
-        if (wait < 0) wait = 1000;
         int32_t fd = boxdec_fd(d);
+        // An HEVC decoder that has every picture back and takes no unit makes its
+        // buffers anew in boxdec_next. Nothing ends a wait for that.
+        if (wait < 0 || (one && fd < 0 && came == given)) wait = 1000;
         int r = boxscreen_wait(&fd, 1, wait);
         if (r < 0) { printf("wait: %s\n", strerror(-r)); break; }
         for (;;) {
@@ -154,7 +156,7 @@ int main(int argc, char **argv)
             }
             boxdec_release(d, p.index);
         }
-        if (!r && (one || given == units) && now() - fed[given - 1] >= PATIENCE) {
+        if (!r && given && (one || given == units) && now() - fed[given - 1] >= PATIENCE) {
             waits++;
             if (one && came < given) { printf("picture %d did not come alone\n", came); break; }
             if (!one) break;

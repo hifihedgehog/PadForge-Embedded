@@ -1,8 +1,8 @@
 // Runs a saved HEVC stream with damage through the board's own decoder: bits
 // turned over, units cut short, lost, sent twice or in another order, and slices
 // that changed places. A picture may come out wrong. But each one has to come,
-// the decoder has to close, and after every round the whole stream has to look
-// as it did before the first one.
+// the next key picture has to put an end to it, the decoder has to close, and
+// after every round the whole stream has to look as it did before the first one.
 //
 //   try-damage [rounds N] [seed N] FILE...
 //
@@ -14,15 +14,23 @@
 #include <errno.h>
 
 #define PATIENCE 3000000 // microseconds until a picture counts as lost
+#define AGAIN 8          // units from the start of the stream that follow damage
 
 static BoxDecoder *s_decoder;
-static long s_pictures, s_marked, s_damaged, s_refused;
+static int s_wrong;
+static long s_pictures, s_marked, s_damaged, s_refused, s_again;
 static int64_t s_longest;
-static uint64_t s_sum;       // over all pictures since it was set
 static uint8_t s_row[8192];
 
-static uint64_t add_picture(uint64_t h, const BoxPicture *p)
+// A sum over each picture of a pass, in the order they came.
+typedef struct Looks { uint64_t of[MOST]; int count; } Looks;
+static Looks s_before, s_after, s_damage, *s_looks = &s_damage;
+static uint64_t s_right[MOST]; // the same without damage, by unit
+static int s_unlike;           // pictures of a round that had to look so and do not
+
+static uint64_t look_of(const BoxPicture *p)
 {
+    uint64_t h = 1469598103934665603ull;
     const uint8_t *from = boxdec_pixels(s_decoder, p->index, NULL);
     for (uint32_t y = 0; from && y < p->height * 3 / 2; y++) {
         read_row(p, from, y, s_row);
@@ -36,6 +44,8 @@ static uint64_t add_picture(uint64_t h, const BoxPicture *p)
 }
 
 // Takes the pictures that are done, or waits for the next one. Says how many came.
+// A stamp is twice the unit's number, and one more when nothing was damaged from
+// a key picture up to it.
 static int take(int64_t wait)
 {
     BoxPicture p;
@@ -45,7 +55,15 @@ static int take(int64_t wait)
         if (e == 2) continue;
         s_pictures++;
         s_marked += (p.flags & BOX_DAMAGED) != 0;
-        s_sum = add_picture(s_sum, &p);
+        uint64_t look = look_of(&p);
+        int u = (int)(p.stamp / 2), whole = (int)(p.stamp % 2);
+        s_again += whole;
+        if (whole && look != s_right[u] && !s_unlike++) {
+            printf("  WRONG: unit %d looks different behind a whole key picture\n", u);
+            s_wrong++;
+        }
+        if (s_looks == &s_before) s_right[u] = look;
+        if (s_looks->count < MOST) s_looks->of[s_looks->count++] = look;
         boxdec_release(s_decoder, p.index);
     }
     int32_t fd = boxdec_fd(s_decoder);
@@ -81,35 +99,87 @@ static void start(const Stream *s)
     exit(3);
 }
 
-static void finish(void)
+static int finish(void)
 {
-    while (take(PATIENCE) > 0) { }
-    if (boxdec_fd(s_decoder) >= 0) {
+    int e;
+    while ((e = take(PATIENCE)) > 0) { }
+    // A decoder that failed has pictures left, and closes with them.
+    if (!e && boxdec_fd(s_decoder) >= 0) {
         printf("  STUCK: the last picture does not come\n");
         exit(3);
     }
     boxdec_close(s_decoder);
     s_decoder = NULL;
+    return e;
 }
 
-// The whole stream as it is. Gives a sum over all its pictures.
-static uint64_t clean(const Stream *s)
+// The whole stream as it is, and how each of its pictures looks. Two answers
+// say that the board cannot show the stream. Any other one is a fault, also when
+// it comes each time.
+static void clean(const Stream *s, Looks *looks)
 {
-    s_sum = 1469598103934665603ull;
+    int e = 1;
+    s_looks = looks;
+    looks->count = 0;
     start(s);
-    for (int u = 0; u < s->units; u++) {
-        int e = give(s->data + s->at[u], s->at[u + 1] - s->at[u], u);
+    for (int u = 0; u < s->units && e > 0; u++) {
+        e = give(s->data + s->at[u], s->at[u + 1] - s->at[u], 2 * u);
         if (e < 0) printf("  unit %d: %s\n", u, strerror(-e));
-        if (e < 0) break;
     }
-    finish();
-    return s_sum;
+    int last = finish();
+    if (e > 0) e = last;
+    if (e < 0 && e != -ENOTSUP && e != -EFBIG) {
+        printf("  WRONG: the stream as it is does not go through: %s\n", strerror(-e));
+        s_wrong++;
+    }
+    s_looks = &s_damage;
+}
+
+// Compares the stream after a round with the stream before the first one. The two
+// sums say whether two rounds went wrong in the same way.
+static void compare(int round)
+{
+    int n = 0, first = 0, most = s_before.count > s_after.count ? s_before.count : s_after.count;
+    for (int i = 0; i < most; i++) {
+        if (i < s_before.count && i < s_after.count && s_before.of[i] == s_after.of[i]) continue;
+        if (!n++) first = i;
+    }
+    if (!n) return;
+    s_wrong++;
+    printf("  WRONG: after round %d %d pictures of %d look different, first number %d, %016llx before and %016llx now\n",
+           round, n, s_before.count, first, (unsigned long long)(first < s_before.count ? s_before.of[first] : 0),
+           (unsigned long long)(first < s_after.count ? s_after.of[first] : 0));
+}
+
+// Hands a unit over in a damaged round. A decoder that refuses it is closed, and
+// the next one waits for a key picture. Says whether one is at work.
+static int offer(const Stream *s, const uint8_t *unit, size_t size, int64_t stamp, int began)
+{
+    if (!began && !is_key(unit, size)) return 0;
+    int e = give(unit, size, stamp);
+    if (e > 0 || e == -EMSGSIZE) return 1;
+    s_refused++;
+    boxdec_close(s_decoder);
+    start(s);
+    return 0;
+}
+
+// Whether the stream begins with a picture that puts an end to all before it. One
+// of type CRA does that only at the start of a sequence.
+static int begins_anew(const Stream *s)
+{
+    size_t at = 0, length;
+    const uint8_t *part;
+    while (hevc_part(s->data, s->at[1], &at, &part, &length))
+        if (length > 1 && hevc_type(part) >= HEVC_BLA_W_LP && hevc_type(part) <= HEVC_IDR_N_LP) return 1;
+    return 0;
 }
 
 static void damaged(const Stream *s, int round)
 {
     static const char *const names[] = { "lost", "sent twice", "another one", "cut short", "slices changed", "bits turned", "bits turned" };
-    int began = 0;
+    int began = 0, anew = begins_anew(s);
+    s_damage.count = s_unlike = 0;
     start(s);
     for (int u = 0; u < s->units; u++) {
         int from = u, times = 1, kind = began && !chance(8) ? (int)chance(7) : -1;
@@ -125,23 +195,20 @@ static void damaged(const Stream *s, int round)
         if (kind >= 5) turn_bits(unit, size);
         if (kind >= 0) printf("  round %d unit %d %s\n", round, u, names[kind]);
         s_damaged += kind >= 0;
-        for (; times; times--) {
-            if (!began && !is_key(unit, size)) continue;
-            int e = give(unit, size, u);
-            began = e > 0 || e == -EMSGSIZE;
-            if (began) continue;
-            s_refused++;
-            boxdec_close(s_decoder);
-            start(s);
-        }
+        for (; times; times--) began = offer(s, unit, size, 2 * u, began);
         free(unit);
+        // Now and then the stream begins anew behind the damage, as a live one does
+        // when it was asked for a key picture.
+        if (kind < 0 || !anew || chance(4)) continue;
+        for (int k = 0; k < AGAIN && k < s->units; k++)
+            began = offer(s, s->data + s->at[k], s->at[k + 1] - s->at[k], 2 * k + 1, began);
     }
     finish();
 }
 
 int main(int argc, char **argv)
 {
-    int rounds = 1, wrong = 0, ran = 0;
+    int rounds = 1, ran = 0;
     uint64_t seed = 1;
     setvbuf(stdout, NULL, _IOLBF, 0);
     for (int i = 1; i < argc; i++) {
@@ -151,20 +218,19 @@ int main(int argc, char **argv)
         printf("%s\n", argv[i]);
         if (read_stream(argv[i], &s) < 0 || s.codec != BOX_HEVC) return 2;
         s_chance = seed * 0x9e3779b97f4a7c15ull | 1;
-        uint64_t before = clean(&s);
-        s_pictures = s_marked = s_damaged = s_refused = 0;
+        clean(&s, &s_before);
+        s_pictures = s_marked = s_damaged = s_refused = s_again = 0;
         s_longest = 0;
         for (int n = 0; n < rounds; n++) {
             damaged(&s, n);
-            if (clean(&s) == before) continue;
-            printf("  WRONG: after round %d the stream looks different\n", n);
-            wrong++;
+            clean(&s, &s_after);
+            compare(n);
         }
-        printf("  %d rounds: %ld units damaged, %ld refused, %ld pictures, %ld of them marked, longest wait %lld us\n",
-               rounds, s_damaged, s_refused, s_pictures, s_marked, (long long)s_longest);
+        printf("  %d rounds: %ld units damaged, %ld refused, %ld pictures, %ld of them marked, %ld behind a whole key picture, longest wait %lld us\n",
+               rounds, s_damaged, s_refused, s_pictures, s_marked, s_again, (long long)s_longest);
         free(s.data);
         ran++;
     }
     if (!ran) { printf("usage: try-damage [rounds N] [seed N] FILE...\n"); return 2; }
-    return wrong != 0;
+    return s_wrong != 0;
 }
