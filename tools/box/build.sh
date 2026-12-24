@@ -47,6 +47,14 @@ compile() {
         { echo "$1 did not build"; grep ' error ' "$C/logs/$(basename "$1" .csproj).log" | sort -u | head -5; exit 1; }
 }
 
+# hook FILE SED NEW: a change to one of PadForge's files, after which NEW has to
+# stand in it once. Another count means a PadForge whose file has to be read
+# again.
+hook() {
+    sed -i "$2" "$1"
+    [ "$(grep -cF -- "$3" "$1")" = 1 ] || { echo "$1 is not the file this was written for, since it does not hold this once: $3"; exit 1; }
+}
+
 want="PadForge $PFTREE"
 if [ "$(cat "$C/pf.made" 2> /dev/null)" != "$want" ]; then
     if [ -e "$C/pf" ] && [ ! -e "$C/pf.made" ]; then
@@ -69,6 +77,18 @@ if [ "$(cat "$C/dll/engine.made" 2> /dev/null)" != "$want" ]; then
     cp -r "$C/pf/PadForge.Engine" "$C/pf/SharedVersion.cs" "$C/engine/"
     cp "$here/model/engine-linux/PadForge.Engine.Linux.csproj" "$C/engine/PadForge.Engine/"
     for f in "$here"/model/engine-linux/*.cs; do cp "$f" "$C/engine/PadForge.Engine/Box$(basename "$f")"; done
+    # LinkDoors.cs says why.
+    link="$C/engine/PadForge.Engine/RemoteLink"
+    hook "$link/LinkServer.cs" 's/if (!_autoResponding\.TryAdd(key, 0))/if (IsFull(senderPrefix) || !_autoResponding.TryAdd(key, 0))/' 'if (IsFull(senderPrefix) ||'
+    hook "$link/LinkServer.cs" '/Task ListenOnIdentityRelayAsync(/,/^        }/ s/if (!_relayInFlight\.TryAdd(/if (IsFull(call.chan) || !_relayInFlight.TryAdd(/' 'if (IsFull(call.chan) ||'
+    hook "$link/LinkServer.cs" '/Task AcceptRelayCallAsync(/,/^        }/ s/_caps, _approve,/_caps, NotPaired,/' '_caps, NotPaired,'
+    # SendNow.cs says why. A send that somebody waits for still waits, as the many of a punch do.
+    hook "$link/LinkServer.cs" 's/try { sock\.SendTo(dg, ep); return true; }/try { if (SendNow.To(sock, dg, ep)) return true; }/' 'if (SendNow.To(sock, dg, ep)) return true;'
+    hook "$link/LinkServer.cs" 's/await _sock\.SendToAsync(dg, SocketFlags\.None, dest, ct)/if (!ct.CanBeCanceled) SendNow.To(_sock, dg, dest); else &/' 'SendNow.To(_sock, dg, dest); else await _sock'
+    hook "$link/LinkServer.cs" 's/await _sock\.SendToAsync(dg, SocketFlags\.None, ep, ct)/if (!ct.CanBeCanceled) SendNow.To(_sock, dg, ep); else &/' 'SendNow.To(_sock, dg, ep); else await _sock'
+    hook "$link/LinkServer.RemotePlay.cs" 's/try { socket\.SendTo(datagram, SocketFlags\.None, way\.Address); return true; }/try { return SendNow.To(socket, datagram, way.EndPoint); }/' 'return SendNow.To(socket, datagram, way.EndPoint);'
+    # It keeps a lock for every device that it has ever begun to call.
+    hook "$link/LinkAdmissionCoordinator.cs" 's/_attempts\.Remove(attempt);/& if (attempt.Peer != null \&\& !_attempts.Any(a => string.Equals(a.Peer, attempt.Peer, StringComparison.OrdinalIgnoreCase))) _initiators.Remove(attempt.Peer);/' '_initiators.Remove(attempt.Peer);'
     # TimerHandle.cs says why. Another count means a PadForge whose file has to be read again.
     ry="$C/engine/PadForge.Engine/Common/AnalogKeyboard/Routes/RongYuanRoutes.cs"
     [ "$(grep -o '\bSafeWaitHandle\b' "$ry" | wc -l)" = 5 ] || { echo "$ry does not name SafeWaitHandle five times"; exit 1; }

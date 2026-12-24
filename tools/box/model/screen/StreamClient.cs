@@ -620,7 +620,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     JsonObject Ask(ScreenPicks picks) => new()
     {
         ["name"] = Environment.MachineName,
-        ["viewer"] = "display",
+        ["viewer"] = BoxPlay.Display,
         ["controllers"] = !_host.CableTaken,
         ["view"] = picks.Whole(),
     };

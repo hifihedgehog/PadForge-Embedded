@@ -737,8 +737,26 @@ static class PadsCheck
         }
         BinaryPrimitives.WriteUInt32LittleEndian(ask.AsSpan(8), ~sum);
         using var emulator = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        emulator.SendTo(ask, new IPEndPoint(IPAddress.Loopback, Port));
+        var to = new IPEndPoint(IPAddress.Loopback, Port);
+        emulator.SendTo(ask, to);
         Is("an emulator asks: it is read", SpinWait.SpinUntil(() => InputService.IsRead(server), 2000));
+        var motion = new byte[200];
+        EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+        emulator.ReceiveTimeout = 2000;
+        server.BroadcastMotion(2, new MotionSnapshot { HasMotion = true }, true);
+        int size = 0;
+        try { size = emulator.ReceiveFrom(motion, ref from); }
+        catch (SocketException) { }
+        Is("and gets the motion from the port that it asked", $"{size} bytes of place {motion[20]} from {from}", $"100 bytes of place 2 from {to}");
+
+        // Anybody in the network can ask, from as many ports as they like, and
+        // each of them would get a packet from every pass.
+        int Readers() => (int)typeof(DsuMotionServer).GetField("_subCount", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(server);
+        var askers = Enumerable.Range(0, 40).Select(_ => new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp)).ToList();
+        foreach (var asker in askers) asker.SendTo(ask, to);
+        SpinWait.SpinUntil(() => Readers() > 4, 500);
+        Is("forty more ask: four read it", Readers().ToString(), "4");
+        foreach (var asker in askers) asker.Dispose();
     }
 
     static void WhoHasThem()

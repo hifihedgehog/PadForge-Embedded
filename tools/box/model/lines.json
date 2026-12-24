@@ -3926,6 +3926,55 @@
       },
       {
         "first": 8021,
+        "last": 13270
+      },
+      {
+        "text": "            // The question to the user goes through PairingDoor.cs, which turns\n            // strangers away that have asked too often.\n            _linkServer = new LinkServer(identity, trust, AskToPair, new byte[] { 1, 0, 1, 1 });"
+      },
+      {
+        "first": 13272,
+        "last": 13372
+      },
+      {
+        "text": "            // Anybody can send as many beacons as they like, so their news goes\n            // through HearPeers (InputService.Link.cs).\n            _linkDiscovery.PeersChanged += HearPeers;"
+      },
+      {
+        "first": 13374,
+        "last": 13824
+      },
+      {
+        "text": "                    // This is no call that somebody here begins (PairingDoor.cs). A\n                    // beacon can name a paired PC and still come from a stranger.\n                    _dispatcher.BeginInvoke(() => ConnectToPeer($\"{p.Endpoint.Address}:{p.Endpoint.Port}\"));"
+      },
+      {
+        "first": 13826,
+        "last": 13838
+      },
+      {
+        "text": "                    // A beacon holds no proof of who sent it, so it names a PC only\n                    // while that one has no name, as after a link with an old\n                    // PadForge. Every other name comes sealed over the link\n                    // (LinkConnection.RunAsync).\n                    if (e != null && string.IsNullOrEmpty(e.HostName)) { e.HostName = p.Name; trustDirty = true; }"
+      },
+      {
+        "first": 13840,
+        "last": 13940
+      },
+      {
+        "text": "                _linkDiscovery.PeersChanged -= HearPeers;"
+      },
+      {
+        "first": 13942,
+        "last": 14079
+      },
+      {
+        "text": "        // PadForge's OnConnectToPeerRequested in two halves. The user of the box\n        // begins these calls, so their question always comes up\n        // (PairingDoor.cs). The link itself starts before that, since whatever\n        // starts together with the call counts as the call.\n        private void OnConnectToPeerRequested(string hostPort)\n        {\n            if (_linkServer == null)\n            {\n                _mainVm.Dashboard.EnableRemoteLink = true;\n                StartRemoteLinkIfEnabled();\n            }\n            BoxModel.PairingDoor.Ours(() => ConnectToPeer(hostPort));\n        }\n\n        private async void ConnectToPeer(string hostPort)\n        {"
+      },
+      {
+        "first": 14087,
+        "last": 14687
+      },
+      {
+        "text": "                        // The bytes are for Sony's pads and go to no other. The\n                        // PC that is paired picks them, and another controller's\n                        // driver takes them for commands of its own. A Nintendo\n                        // Switch controller's would write the memory that holds the\n                        // stick calibration, or more bytes than SDL has room for\n                        // (SDL_hidapi_switch.c, ConstructSubcommand).\n                        if (handle != IntPtr.Zero && ud != null && GameModEffects.IsSonyPad(ud.VendorId, ud.ProdId)\n                            && effect.SonyBody != null && effect.SonyBody.Length > 0)"
+      },
+      {
+        "first": 14689,
         "last": 23731
       }
     ],
@@ -3961,12 +4010,23 @@
       "1060": "// A window that watches another PC may give it this one's keyboard",
       "1063": "InputHookManager.Capture.HooksFree += OnHooksFree;",
       "2794": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",
-      "2795": "InputHookManager.Capture.HooksFree -= OnHooksFree;"
+      "2795": "InputHookManager.Capture.HooksFree -= OnHooksFree;",
+      "13271": "_linkServer = new LinkServer(identity, trust, ApprovePairing, new byte[] { 1, 0, 1, 1 });",
+      "13825": "_dispatcher.BeginInvoke(() => OnConnectToPeerRequested($\"{p.Endpoint.Address}:{p.Endpoint.Port}\"));",
+      "14080": "private async void OnConnectToPeerRequested(string hostPort)",
+      "14082": "if (_linkServer == null)",
+      "14084": "_mainVm.Dashboard.EnableRemoteLink = true;",
+      "14085": "StartRemoteLinkIfEnabled();",
+      "13373": "_linkDiscovery.PeersChanged += OnLinkPeersChanged;",
+      "13839": "if (e != null && !string.Equals(e.HostName, p.Name, StringComparison.Ordinal)) { e.HostName = p.Name; trustDirty = true; }",
+      "13941": "_linkDiscovery.PeersChanged -= OnLinkPeersChanged;",
+      "14688": "if (handle != IntPtr.Zero && effect.SonyBody != null && effect.SonyBody.Length > 0)",
+      "14689": "SDL3.SDL.SDL_SendGamepadEffect(handle, effect.SonyBody, 0, effect.SonyBody.Length);"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "f3b09ee295efd8d9",
-    "left": "e1c57ea0aca11f92"
+    "sha": "28973c30930a87e8",
+    "left": "30ce8d6e655af798"
   },
   {
     "name": "SettingsService.cs",
@@ -8872,6 +8932,34 @@
       },
       {
         "first": 155,
+        "last": 274
+      },
+      {
+        "text": "                    // The input loop is on this line, so it must not wait\n                    // (engine-linux/SendNow.cs).\n                    PadForge.Engine.SendNow.To(_socket, packet, ep);"
+      },
+      {
+        "first": 276,
+        "last": 379
+      },
+      {
+        "text": "            try { PadForge.Engine.SendNow.To(_socket, packet, sender); }"
+      },
+      {
+        "first": 381,
+        "last": 419
+      },
+      {
+        "text": "                // PadForge hears its own PC alone, and the box the whole network.\n                // Each place that somebody reads costs the input loop a packet on\n                // every pass, and the next pass waits for it. So there are as many\n                // as four emulators need that read all four places. Whoever has\n                // theirs already keeps it.\n                bool has = flags == 0 ? _allSlotSubscriptions.ContainsKey(sender)\n                    : _subscriptions.ContainsKey((sender, (flags & 0x01) != 0 ? slot : data[HeaderSize + 11]));\n                if (!has && _allSlotSubscriptions.Count * MaxSlots + _subscriptions.Count >= 4 * MaxSlots) return;"
+      },
+      {
+        "first": 420,
+        "last": 501
+      },
+      {
+        "text": "            try { PadForge.Engine.SendNow.To(_socket, packet, sender); }"
+      },
+      {
+        "first": 503,
         "last": 776
       }
     ],
@@ -8879,12 +8967,17 @@
       "136": "public bool Start(int port = DefaultPort)",
       "154": "_socket.Bind(new IPEndPoint(IPAddress.Loopback, port));",
       "155": "_running = true;",
-      "776": "}"
+      "776": "}",
+      "418": "lock (_subscriptions)",
+      "420": "if (flags == 0)",
+      "275": "_socket.SendTo(packet, ep);",
+      "380": "try { _socket.SendTo(packet, sender); }",
+      "502": "try { _socket.SendTo(packet, sender); }"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "ed06e0b66566f1c9",
-    "left": "02c5e0112bde8678"
+    "sha": "0d88f4fe3e639ecc",
+    "left": "09889365b222deea"
   },
   {
     "name": "InputService.RatePick.cs",

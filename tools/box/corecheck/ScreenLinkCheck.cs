@@ -8,9 +8,12 @@
 // either side calls the other. Without a display, SDL needs
 // SDL_VIDEO_DRIVER=dummy on the command line.
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using BoxModel;
 using PadForge.Common.Input.OnScreenKeyboard;
@@ -51,6 +54,8 @@ static class ScreenLinkCheck
         InABrowser();
         ThePaired();
         TheThread();
+        TheDoor();
+        TheProbes();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -502,6 +507,93 @@ static class ScreenLinkCheck
         Is("and then the settings are back", Until(() => box.Client.Page?.Title == "Settings"));
     }
 
+    /// <summary>Devices that call the box again and again
+    /// (PairingDoor.cs).</summary>
+    static void TheDoor()
+    {
+        long now = 50_000;
+        var door = new PairingDoor(() => now);
+        string Calls(bool yes = false, Action meanwhile = null)
+        {
+            bool asked = false;
+            bool paired = door.Ask(new PendingPairing { Sas = "123456", PeerFingerprintHex = Attic }, _ =>
+            {
+                asked = true;
+                meanwhile?.Invoke();
+                return yes;
+            }).Approved;
+            return paired ? "yes" : asked ? "no" : "turned away";
+        }
+
+        string fourth = null;
+        Calls(meanwhile: () => Calls(meanwhile: () => Calls(meanwhile: () => fourth = Calls())));
+        Is("three questions are up: a fourth device is turned away", fourth, "turned away");
+        Is("all three got a no: so is the next one", Calls(), "turned away");
+        now += PairingDoor.FirstPauseMs;
+        Is("for half a minute", Calls(), "no");
+        now += PairingDoor.FirstPauseMs;
+        Is("and after one more no for twice as long", Calls(), "turned away");
+        Task<string> ours = null;
+        PairingDoor.Ours(() => ours = Task.Run(async () =>
+        {
+            await Task.Delay(1);
+            return Calls();
+        }));
+        Is("a call from here has its question all the same", ours.Result, "no");
+        Is("and opens the door for nobody else", Calls(), "turned away");
+        now += PairingDoor.FirstPauseMs;
+        Is("a yes", Calls(yes: true), "yes");
+        Is("ends the count", $"{Calls()}, {Calls()}, {Calls()}, {Calls()}", "no, no, no, turned away");
+        now += 3_600_001;
+        Is("so does an hour without a call", $"{Calls()}, {Calls()}, {Calls()}, {Calls()}", "no, no, no, turned away");
+        for (int i = 0; i < 20; i++)
+        {
+            now += 32 * 60_000;
+            if (Calls() != "no") Is($"after 32 minutes one is asked, pause {i}", false);
+        }
+        now += 32 * 60_000 - 1;
+        Is("a pause never gets longer than 32 minutes, or shorter while they go on", Calls(), "turned away");
+    }
+
+    /// <summary>Packets that ask for a link over UDP
+    /// (engine-linux/LinkDoors.cs). The number in each follows from two names,
+    /// the box's own, which it tells the whole network, and one that the sender
+    /// gives itself.</summary>
+    static void TheProbes()
+    {
+        PeerIdentity own = PeerIdentity.Generate(), friend = PeerIdentity.Generate();
+        var trust = new PeerTrustStore();
+        trust.Grant(friend.PublicKey, "friend", "2026-12-01T00:00:00Z", true, false);
+        using var end = new LinkServer(own, trust, _ => false, new byte[] { 1, 0, 1 });
+        if (!PlayCheck.Start(end)) throw new IOException("no port is free");
+        using var sender = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var answered = new HashSet<string>();
+        string Probe(byte[] name)
+        {
+            byte[] number = LinkCode.TwoWayPunchNonce(own.Fingerprint, name);
+            sender.Send([HolePuncher.TagPing, .. name, .. number], HolePuncher.ProbeLen, new IPEndPoint(IPAddress.Loopback, end.Port));
+            return Convert.ToHexString(number);
+        }
+        // Each session sends its number back, five times a second.
+        void Listen(double seconds)
+        {
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < seconds; Thread.Sleep(1))
+                while (sender.Available > 0)
+                {
+                    IPEndPoint from = null;
+                    byte[] heard = sender.Receive(ref from);
+                    if (heard.Length == HolePuncher.ProbeLen) answered.Add(Convert.ToHexString(heard, 1 + HolePuncher.PrefixLen, HolePuncher.NonceLen));
+                }
+        }
+
+        for (int i = 0; i < 64; i++) Probe(System.Security.Cryptography.RandomNumberGenerator.GetBytes(HolePuncher.PrefixLen));
+        Listen(1.5);
+        Is("sixty-four strangers knock at once: eight have a session at most", answered.Count is > 0 and <= 8 ? "so" : $"{answered.Count} have one", "so");
+        string known = Probe(friend.Fingerprint[..HolePuncher.PrefixLen]);
+        Listen(1.5);
+        Is("a paired device has one all the same", answered.Contains(known));
+    }
+
     // ----- with PadForge itself --------------------------------------------
 
     /// <summary>The other device: a second end of Remote Link in this program,
@@ -527,6 +619,29 @@ static class ScreenLinkCheck
         internal ScreenPeer Peer => new(Fingerprint, "Other", "127.0.0.1", End.Port);
         internal void Says(bool yes) => _answers.Add(yes);
         public void Dispose() => End.Dispose();
+    }
+
+    /// <summary>What a virtual controller of SDL's does with bytes that go to
+    /// its driver as they are.</summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate byte TakeEffect(IntPtr pad, IntPtr bytes, int size);
+
+    /// <summary>Plugs in a virtual controller.</summary>
+    static uint Plug(ushort vendor, ushort product, TakeEffect take)
+    {
+        var desc = new SDL3.SDL.SDL_VirtualJoystickDesc
+        {
+            version = (uint)Marshal.SizeOf<SDL3.SDL.SDL_VirtualJoystickDesc>(),
+            type = (ushort)SDL3.SDL.SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD,
+            vendor_id = vendor,
+            product_id = product,
+            naxes = 6,
+            nbuttons = 15,
+            name = Marshal.StringToCoTaskMemUTF8($"Pad {product:X4}"),
+            userdata = product,
+            SendEffect = Marshal.GetFunctionPointerForDelegate(take),
+        };
+        return SDL3.SDL.SDL_AttachVirtualJoystick(ref desc);
     }
 
     static int WithPadForge(string sdl)
@@ -657,6 +772,78 @@ static class ScreenLinkCheck
             box.Revoke(other.Fingerprint);
             Is("  revoked, it is gone", Until(() => Paired() == 0 && !Linked(other)));
         }
+        using (var other = new Other())
+        {
+            Console.WriteLine("a stranger's beacons");
+            _ = box.Ask(other.Peer, default);
+            var q = Question(other);
+            other.Says(true);
+            _ = Ends(box.Answer(q, true, default));
+            string Name() => host.Input.PairedPcs.Peers.FirstOrDefault()?.HostName;
+            Is("  the paired device has the name that the link brought", Until(() => Name() == Environment.MachineName));
+
+            var near = ((PadForge.ViewModels.MainViewModel)typeof(PadForge.Services.InputService).GetField("_mainVm", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(host.Input)).Settings.NearbyUnpaired;
+            int lists = 0;
+            near.CollectionChanged += (_, e) =>
+            {
+                if (e.Action == NotifyCollectionChangedAction.Reset) Interlocked.Increment(ref lists);
+            };
+            using var stranger = new UdpClient();
+            void Beacon(string name, string fingerprint)
+            {
+                byte[] beacon = LinkDiscovery.BuildBeacon(27500, name, fingerprint);
+                stranger.Send(beacon, beacon.Length, new IPEndPoint(IPAddress.Loopback, LinkDiscovery.DiscoveryPort));
+            }
+            Beacon("Somebody Else", other.Fingerprint);
+            for (int i = 0; i < 2000; i++) Beacon("Cellar " + i, Attic);
+            // A receiver that falls behind loses what its buffer has no room for,
+            // so the last one is said again until it is heard. Once it is, it is no
+            // news.
+            Is("  two thousand in a row, and the last one's name is on the list", Until(() =>
+            {
+                Beacon("Cellar 1999", Attic);
+                return box.Now.Near.Any(p => p.Name == "Cellar 1999");
+            }, 30));
+            int built = Volatile.Read(ref lists);
+            Is("  which was not built for each of them", built <= 20 ? "so" : $"built {built} times", "so");
+            Is("  and the paired device keeps its name", Name(), Environment.MachineName);
+            box.Revoke(other.Fingerprint);
+            Is("  revoked, it is gone", Until(() => Paired() == 0 && !Linked(other)));
+        }
+        using (var other = new Other())
+        {
+            Console.WriteLine("a paired device sends a DualSense's effects to every controller of the box");
+            var heard = new ConcurrentQueue<string>();
+            TakeEffect take = (pad, _, size) =>
+            {
+                heard.Enqueue($"{pad:X4} {size}");
+                return 1;
+            };
+            // SDL's virtual controllers have no path, and PadForge sends nothing to
+            // a controller without one (RemoteLinkOutputRouter.cs, ClaimOutput).
+            var paths = PadForge.Engine.SdlDeviceWrapper.ExternalDevicePathProvider;
+            PadForge.Engine.SdlDeviceWrapper.ExternalDevicePathProvider = id => paths?.Invoke(id) is { Length: > 0 } path ? path : $"virtual {id}";
+            uint[] plugged = [Plug(0x1209, 0x0002, take), Plug(0x054C, 0x0CE6, take)];
+            var shared = new ConcurrentDictionary<ushort, RemotePeerDevice>();
+            other.End.DeviceConnected += d => shared[d.Info.ProductId] = d;
+            _ = box.Ask(other.Peer, default);
+            var q = Question(other);
+            other.Says(true);
+            _ = Ends(box.Answer(q, true, default));
+            bool both = Until(() => shared.ContainsKey(0x0002) && shared.ContainsKey(0x0CE6), 30);
+            Is("  it has them both", both);
+            if (both)
+                foreach (ushort product in new ushort[] { 0x0002, 0x0CE6 })
+                    other.End.PushOutputEffect(shared[product].Connection, shared[product].LinkSlot, shared[product].Info.PeerLocalDeviceId, OutputEffectCodec.EncodeSonyEffect(new byte[256]));
+            Is("  the DualSense takes them", Until(() => heard.Contains("0CE6 256")));
+            Is("  and the other one never sees them", !heard.Any(h => h.StartsWith("0002")));
+            foreach (uint id in plugged) SDL3.SDL.SDL_DetachVirtualJoystick(id);
+            GC.KeepAlive(take);
+            PadForge.Engine.SdlDeviceWrapper.ExternalDevicePathProvider = paths;
+            box.Revoke(other.Fingerprint);
+            Is("  revoked, it is gone", Until(() => Paired() == 0 && !Linked(other)));
+        }
         {
             Console.WriteLine("twelve strangers call at once");
             var strangers = Enumerable.Range(0, 12).Select(_ => new Other()).ToList();
@@ -668,14 +855,21 @@ static class ScreenLinkCheck
                 asked++;
                 _ = Ends(box.Answer(box.Now.Question, false, default));
             }
-            Is("  PadForge asks about eight of them at most, and a no to each ends it", asked is > 0 and <= 8 && Paired() == 0 ? "so" : $"{asked} questions, {Paired()} paired", "so");
+            // Three are up at once. While they get their three noes, one more can
+            // come for each of the first two.
+            Is("  three questions at a time, and a no to each ends it", asked is > 0 and <= 5 && Paired() == 0 ? "so" : $"{asked} questions, {Paired()} paired", "so");
             Is("  each call ends", calls.All(c => Ends(c) == false));
             foreach (var s in strangers) s.Dispose();
+            using (var next = new Other())
+            {
+                next.Says(true);
+                Is("  the next one is turned away without a question", Ends(next.End.ConnectAsync("127.0.0.1", port, Array.Empty<RemotePeerDeviceInfo>())) == false && box.Now.Question == null);
+            }
             using var other = new Other();
-            _ = other.End.ConnectAsync("127.0.0.1", port, Array.Empty<RemotePeerDeviceInfo>());
+            _ = box.Ask(other.Peer, default);
             var q = Question(other);
             other.Says(true);
-            Is("  the next one pairs", Stands(other, Ends(box.Answer(q, true, default))), "True, linked, 1 paired, no question");
+            Is("  one that is called from here pairs", Stands(other, Ends(box.Answer(q, true, default))), "True, linked, 1 paired, no question");
             box.Revoke(other.Fingerprint);
         }
         Console.WriteLine("nobody is there");

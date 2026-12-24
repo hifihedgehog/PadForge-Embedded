@@ -183,7 +183,13 @@ sealed class BoxPlay
         return own;
     }
 
-    internal static bool IsPadName(string pad) => pad is { Length: > 0 and <= 40 } && pad.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+    internal static bool IsPadName(string pad) => pad is { Length: > 0 and <= 40 } && pad != Display && pad.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    /// <summary>What the box's own display calls itself at a PC
+    /// (StreamClient.Ask). The PC takes a place that comes back under its name
+    /// for the same one, with all that its user has allowed it, so no browser
+    /// may have this name.</summary>
+    internal const string Display = "display";
 
     /// <summary>One pad's socket, on PadForge's own handler
     /// (WebControllerServer.HandleWebSocketAsync). A page opens the pad it had

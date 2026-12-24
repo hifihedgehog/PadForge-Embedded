@@ -234,6 +234,11 @@ static partial class PlayCheck
             Is("a request without a name, with a pad's name that is none, while the cable has the controllers", pc.Next(),
                 """{"type":"ask","name":null,"controllers":false}""");
         }
+        using (var page = await Page.Open())
+        {
+            await page.Say("""{"type":"ask","name":"Phone","pad":"display"}""");
+            Is("a page whose pad calls itself what the box's display does", Opened().Next(), """{"type":"ask","name":"Phone","controllers":true}""");
+        }
         var mapped = IPAddress.Parse("10.42.0.7").MapToIPv6();
         var near = new IPAddress(new byte[] { 0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }, 2);
         var own = new IPAddress(new byte[] { 0xFD, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7 });
