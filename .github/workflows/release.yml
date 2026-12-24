@@ -1,0 +1,171 @@
+name: Release
+
+# Makes the release of a version out of a development build. It is started by
+# hand on main, once a push to v7-dev has brought main's newest commit into the
+# archive.
+#
+# The files of that build go out as they are, so what was tried on a card is
+# what people get. Two things change. Raspberry Pi Imager's entry gets the
+# address of the image in the release, and the source of the packages, which
+# development builds share, is put beside the program.
+#
+# The release is left as a draft, which only people with write access see. Its
+# notes can be written before this runs or after. When the draft is published,
+# its tag is set on the commit of the build.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two runs side by side would leave two drafts of one version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Draft
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      REF: ${{ github.ref_name }}
+    steps:
+      - name: Find the build of this commit
+        id: build
+        run: |
+          set -euo pipefail
+          [ "$REF" = main ] || { echo "Releases are made from main, and this is $REF." >&2; exit 1; }
+          parts=$(gh release list --repo "$REPO" --limit 1000 --json tagName \
+                    --jq '.[].tagName | select(test("^archive-v[0-9]+-dev(-[0-9]+)?$"))')
+          name=
+          for part in $parts; do
+            files=$(gh release view "$part" --repo "$REPO" --json assets --jq '.assets[].name')
+            while read -r file; do
+              if [[ $file =~ ^(padforge-embedded-(r[0-9]+)-([0-9a-f]{7,40}))\.img\.zst$ && $SHA == "${BASH_REMATCH[3]}"* ]]; then
+                name=${BASH_REMATCH[1]} number=${BASH_REMATCH[2]} short=${BASH_REMATCH[3]} archive=$part
+              fi
+            done <<< "$files"
+          done
+          [ -n "$name" ] || { echo "The archive has no image of $SHA. The commit has to be pushed to v7-dev, and its build has to be over." >&2; exit 1; }
+          {
+            echo "name=$name"
+            echo "number=$number"
+            echo "short=$short"
+            echo "archive=$archive"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - name: Take its files
+        env:
+          NAME: ${{ steps.build.outputs.name }}
+          SHORT: ${{ steps.build.outputs.short }}
+          ARCHIVE: ${{ steps.build.outputs.archive }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl release
+          take() {
+            gh release download "$ARCHIVE" --repo "$REPO" --dir dl --pattern "$1"
+            [ -s "dl/$1" ] || { echo "$1 did not download." >&2; exit 1; }
+            mv "dl/$1" "$2"
+          }
+          take "padforge-embedded-$SHORT-arm64.tar.gz" "release/padforge-embedded-$SHORT-arm64.tar.gz"
+          take "$NAME.img.zst" release/padforge-embedded.img.zst
+          take "$NAME.rpi-imager-manifest" release/padforge-embedded.rpi-imager-manifest
+          take "$NAME-sources.txt" dl/packages.txt
+          # Its first line says which release has the source (build.yml).
+          tag=$(sed -n '1s|^The files are at .*/releases/tag/\(sources-[0-9a-f]*\)$|\1|p' dl/packages.txt)
+          [ -n "$tag" ] || { echo "The build's list of packages names no release with their source." >&2; exit 1; }
+          gh release download "$tag" --repo "$REPO" --dir release
+          ls -l release
+
+      - name: Check them and give Imager the address in the release
+        id: check
+        env:
+          NUMBER: ${{ steps.build.outputs.number }}
+          SHORT: ${{ steps.build.outputs.short }}
+        run: |
+          set -euo pipefail
+          stop() { echo "$*" >&2; exit 1; }
+          package=padforge-embedded-$SHORT-arm64
+          tar -xzf "release/$package.tar.gz" -C dl "$package/VERSIONS" "$package/update.json" "$package/notices/NOTICES"
+          value() { sed -n "s/^$1 //p" "dl/$package/VERSIONS"; }
+          version=$(value version)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "The package names no version."
+          [ "$(value box) $(value build)" = "$SHORT $NUMBER" ] || stop "The package is $(value build) of $(value box)."
+          # An installed Pi asks this address for updates.
+          [ "$(cat "dl/$package/update.json")" = "{\"feed\": \"https://api.github.com/repos/$REPO\"}" ] || stop "The package asks another repository for updates."
+
+          # The build that made this set of packages has released its source.
+          sums() { awk 'NF == 2 && length($1) == 64 {print $1}' "$1" | sort -u; }
+          want=$(sums dl/packages.txt)
+          [ -n "$want" ] && [ "$want" = "$(sums release/image-sources.txt)" ] || stop "The source is not that of the image's packages."
+          promised=$(grep -o -E '(ffmpeg|steamkit2)-[0-9.]+-source\.tar\.gz|image-sources(-[a-z]+)?\.(tar|txt)' "dl/$package/notices/NOTICES" | sort -u) \
+            || stop "NOTICES names no file with source."
+          for f in $promised; do
+            [ -s "release/$f" ] || stop "NOTICES says that the release has $f, and it has none."
+          done
+
+          entry=release/padforge-embedded.rpi-imager-manifest image=release/padforge-embedded.img.zst
+          want=$(jq -r '.os_list[0] | "\(.image_download_size) \(.image_download_sha256) \(.extract_sha256)"' "$entry")
+          is="$(stat -c %s "$image") $(sha256sum < "$image" | cut -d' ' -f1) $(zstd -dc "$image" | sha256sum | cut -d' ' -f1)"
+          [ "$is" = "$want" ] || stop "The image is $is, and Imager's entry says $want."
+          jq --arg url "https://github.com/$REPO/releases/download/v$version/padforge-embedded.img.zst" '.os_list[0].url = $url' "$entry" > dl/entry
+          mv dl/entry "$entry"
+
+          cd release
+          sums=$(sha256sum -- *)
+          echo "$sums" | tee SHA256SUMS
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The draft can be there already, with its notes or with the files of an
+      # earlier run. A release that is out is not touched.
+      - name: Fill the draft
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag=v$VERSION
+          # Tells "is not there" from "could not be asked".
+          lookup() {
+            local out
+            if out=$(gh api "$1" --jq "$2" 2>&1); then echo "$out"; return 0; fi
+            if echo "$out" | grep -q "HTTP 404"; then return 0; fi
+            echo "Lookup failed for $1: $out" >&2; return 1
+          }
+          out=$(lookup "repos/$REPO/releases/tags/$tag" .id)
+          [ -z "$out" ] || { echo "$tag is out already. A new release needs a new version." >&2; exit 1; }
+          at=$(lookup "repos/$REPO/git/ref/tags/$tag" .object.sha)
+          [ -z "$at" ] || [ "$at" = "$SHA" ] || { echo "The tag $tag is on $at." >&2; exit 1; }
+
+          draft() {
+            gh api --paginate "repos/$REPO/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$tag\") | .id"
+          }
+          id=$(draft)
+          if [ -z "$id" ]; then
+            gh release create "$tag" --repo "$REPO" --draft --target "$SHA" --title "PadForge Embedded $VERSION" \
+              --notes "The notes of this version go here before it goes out."
+            # GitHub's list can be a moment behind.
+            for pause in 0 5 10 20; do
+              sleep "$pause"
+              id=$(draft)
+              [ -z "$id" ] || break
+            done
+          fi
+          [[ $id =~ ^[0-9]+$ ]] || { echo "One draft of $tag was expected, and there is '$id'." >&2; exit 1; }
+          earlier=$(gh api "repos/$REPO/releases/$id" --jq '.assets[].id')
+          for a in $earlier; do gh api -X DELETE "repos/$REPO/releases/assets/$a"; done
+          gh api -X PATCH "repos/$REPO/releases/$id" -f target_commitish="$SHA" > /dev/null
+          gh release upload "$tag" --repo "$REPO" release/*
+
+          want=$(cd release && sha256sum -- * | sed 's/  / /' | LC_ALL=C sort)
+          for pause in 0 5 10 20; do
+            sleep "$pause"
+            have=$(gh api "repos/$REPO/releases/$id" \
+                     --jq '.assets[] | select(.state == "uploaded") | "\(.digest | ltrimstr("sha256:")) \(.name)"' | LC_ALL=C sort)
+            [ "$have" != "$want" ] || break
+          done
+          [ "$have" = "$want" ] || { printf 'The draft holds\n%s\nand should hold\n%s\n' "$have" "$want" >&2; exit 1; }
+          echo "The draft of $tag has $(wc -l <<< "$want") files, for $SHA."

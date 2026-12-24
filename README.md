@@ -22,11 +22,11 @@ The [guide](https://padforge.org/docs/embedded/) goes through every step and nam
 
 ## What you need
 
-- A Raspberry Pi 4 Model B, 400, 5 or 500. One card is made for them all. It has run on the 400. The 4 Model B has the same chip, and the 5 and the 500 have a newer one. Nobody has tried those three yet.
+- A Raspberry Pi 4 Model B, 400, 5, 500 or 500+. One card is made for them all. It has run on the 400. The 4 Model B has the same chip, and the other three have a newer one. Nobody has tried any of those four yet.
 - A microSD card of 16 GB or more.
 - A USB-C cable that carries data.
 - A port on the computer that can power the Pi, because power and controllers share that cable. One of the two Raspberry Pi 400 boards it was built on falls below the Pi's voltage limit at times on a laptop's USB-C port. It keeps running, and it runs slower while the voltage is low.
-- For more than one controller on a cable at a Raspberry Pi 5, a USB hub with a power supply of its own. On a computer's port, a 5 gives all its USB ports together 600 mA, and a DualSense alone may take 500. A 4 and a 400 give 1,200 mA.
+- For more than one controller on a cable at a Raspberry Pi 5 or 500, a USB hub with a power supply of its own. On a computer's port, a 5 and a 500 give all their USB ports together 600 mA, and a DualSense alone may take 500. A 4 and a 400 give 1,200 mA.
 
 Remote Play needs PadForge 7 on the PC. For the picture at the Pi you also need a display with HDMI, and a cable with a micro HDMI plug at the Pi's end.
 
@@ -34,7 +34,7 @@ Remote Play needs PadForge 7 on the PC. For the picture at the Pi you also need 
 
 1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/), 2.0.11 or newer.
 2. Download `padforge-embedded.rpi-imager-manifest` from the [latest release](https://github.com/hifihedgehog/PadForge-Embedded/releases/latest) and open it. Imager opens with PadForge Embedded as the system to pick, and downloads it by itself.
-3. Pick PadForge Embedded, then your card, and write it. Imager offers to set the Pi's name, a user name and your Wi-Fi first. You can skip them all.
+3. Pick your board, then PadForge Embedded, then your card, and write it. A Raspberry Pi 400 belongs to **Raspberry Pi 4** there, and a 500 or 500+ to **Raspberry Pi 5**. Imager offers to set the Pi's name, a user name and your Wi-Fi first. You can skip them all.
 4. Put the card in the Pi and connect the Pi's USB-C port to the computer.
 
 Do not pick a user name that Linux keeps for itself, such as `daemon`, `users` or `video`. The account is not set up properly then.
@@ -55,7 +55,7 @@ The setup network stays open for as long as the Pi has no network. While no phon
 
 The setup network has no password, so someone nearby could read what you type on it, or set the Pi up before you do. Give Imager your Wi-Fi in step 3 above if that worries you.
 
-With a display on the Pi's HDMI port you need no phone. A controller or a keyboard picks the Wi-Fi there, types its password and links the Pi with your PC. The display cannot pair a Bluetooth controller, so start with one on a cable.
+With a display on the Pi's HDMI port you need no phone. A controller or a keyboard picks the Wi-Fi there, types its password and links the Pi with your PC. The display cannot pair a Bluetooth controller, so start with one on a cable. Nobody has used these pages on a real display yet.
 
 ![The first page on the Pi's display, with two PCs in the list and the rows Pair Another Device, Wi-Fi, Show the Access Code and Settings](screenshots/on-display-first-page.png)
 
@@ -84,12 +84,12 @@ Windows 11 has found each of these at the end of the cable:
 
 For the keyboard and mouse, Windows loaded its drivers for two models picked from the lists. The plain pair that PadForge takes by itself has not been on a Windows computer yet, and no key press or pointer move has been sent to one. Those have run with the Pi's own Linux in the computer's place, and so has a computer's sound to a DualSense.
 
-The identities are HIDMaestro's device profiles, and you can pick another one for each slot. Only a few of them have been tried on Windows.
+What the computer reads about each controller, such as its name and its buttons, comes from the device profiles of [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro), the driver behind PadForge for Windows. You can pick another profile for each one. Only a few of them have been tried on Windows.
 
 What shares one cable depends on the USB speed of each device:
 
 - Nintendo, Extended, Keyboard + Mouse and MIDI go together in any mix, up to seven devices. A keyboard and a mouse count as two. A DualShock 4 goes with these.
-- Up to three DualSense controllers go together, and nothing else beside them.
+- Up to three DualSense controllers go together, and no other kind of controller beside them. The keyboard and the mouse that macros type with fit beside two of them.
 - An Xbox controller has the cable to itself.
 
 Two DualSense and two Switch Pro Controllers have each worked together on Windows.
@@ -111,7 +111,7 @@ On its own display the Pi draws PadForge's overlays, crosshairs, magnifier and S
 
 The picture is 1920x1080 at most on the Pi's display. A display with 60 or 75 Hz can get a picture for each refresh, and a faster one gets a half or a third of its rate. A picture waits 30 to 47 milliseconds in the Pi before a display with 60 Hz shows it, and the PC, the network and the display each add to that. The PC, the Pi and the browser have to be on the same network. A Raspberry Pi 5 has no hardware for this kind of video.
 
-So far a program has stood in for the PC, and the Pi was made to believe that a display was there. Nobody has watched it on a real display, on a phone or from a PC with PadForge 7, and nobody has used the display's pages on a real display or a real touch screen. The guide has every step: [Remote Play](https://padforge.org/docs/embedded/remote-play/), [the display](https://padforge.org/docs/embedded/on-display/) and [what is drawn on it](https://padforge.org/docs/embedded/on-screen/).
+So far a test program has stood in for PadForge 7 on the PC, and the Pi was made to believe that a display was there. Nobody has watched it on a real display, on a phone or from a PC with PadForge 7, and nobody has used the display's pages on a real display or a real touch screen. The guide has every step: [Remote Play](https://padforge.org/docs/embedded/remote-play/), [the display](https://padforge.org/docs/embedded/on-display/) and [what is drawn on it](https://padforge.org/docs/embedded/on-screen/).
 
 ## Known limits
 
@@ -124,16 +124,16 @@ So far a program has stood in for the PC, and the Pi was made to believe that a 
 - Typed keys follow a US keyboard until you pick the computer's own layout in Settings, which lists 76. A character the picked layout has no key for is left out. Only the US layout has typed from a Pi so far.
 - The Pi's Wi-Fi chip can stop answering under heavy use. It happened twice in our tests. Controllers work on, the page is gone, and only a restart brings the chip back. Switch the Pi off and on, or wait: PadForge restarts the Pi by itself once it has run for half an hour and nobody has touched a controller for 15 minutes, unless a network cable is plugged in. The second time it did, and the page was back 18 minutes after the chip had stopped.
 - A phone's browser can be a controller, with the Web Controller. Only browsers on a computer have opened it on a Pi so far.
-- Controllers on the Pi can play on a PC that runs PadForge, over Remote Link. Two Pis have been paired this way, and controllers have gone over the link between two copies of PadForge on one Pi. Nobody has linked a Pi with a PC yet.
+- Controllers on the Pi can play on a PC that runs PadForge, over Remote Link. Two Pis have been paired this way, and controllers have gone over the link between two copies of PadForge on one Pi. Nobody has linked a Pi with PadForge on a PC yet.
 - What PadForge does with the screen and the programs of a PC needs PadForge on that PC. Drawing over a game on the PC's own screen, loading a profile together with its game and hiding a controller from games belong to it.
-- More than 340 of PadForge's features have run on a Pi, most of them with a stand-in that sends what the real device is documented to send. An Xbox Series X controller and a DualSense are the real ones that have been on a Pi, so yours may be the first of its kind.
+- More than 360 of PadForge's features have run on a Pi, most of them with a stand-in that sends what the real device is documented to send. An Xbox Series X controller and a DualSense are the real ones that have been on a Pi, so yours may be the first of its kind.
 - The page speaks PadForge's 112 languages. The words that only the Pi's page has were translated without a native speaker's check. The pages on the Pi's own display follow the same language. The page with a PC's picture is in English.
 
 Something not working? Tell us from January 18, 2027, when issues open here.
 
 ## Updates
 
-The page checks this repository's releases and offers a new version in Settings, on the card's system and on one of your own alike. Your settings, profiles and access code stay, and a page that is open loads itself again. Downloading an update needs the internet. The installer then asks Debian's and Raspberry Pi's package servers too, and goes on without them when every package it needs is there. Settings can also follow the development builds. Every change to the branch `v7-dev` becomes one, with an image for a new card, about 15 minutes later. The newest is always at [latest-v7-dev](https://github.com/hifihedgehog/PadForge-Embedded/releases/tag/latest-v7-dev).
+The page checks this repository's releases and offers a new version in Settings, on the card's system and on one of your own alike. Your settings, profiles and access code stay, and a page that is open loads itself again. Downloading an update needs the internet. The installer then asks Debian's and Raspberry Pi's package servers too, and goes on without them when every package it needs is there. Settings can also follow the development builds. Every change to the branch `v7-dev` becomes one within the hour, with an image for a new card. The newest is always at [latest-v7-dev](https://github.com/hifihedgehog/PadForge-Embedded/releases/tag/latest-v7-dev).
 
 ## Raspberry Pi OS or Debian
 

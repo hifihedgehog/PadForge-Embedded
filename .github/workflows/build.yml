@@ -56,7 +56,7 @@ jobs:
           } | tee -a "$GITHUB_OUTPUT"
 
       # SDL, the speech recognizer, the sound decoders and the packed art take
-      # more than an hour on this machine and change with few commits. Each is
+      # about 40 minutes on this machine and change with few commits. Each is
       # made again only when what it is made from has changed (inputs.sh), so
       # an older cache saves the parts that are still right.
       - name: Take the inputs of an earlier build

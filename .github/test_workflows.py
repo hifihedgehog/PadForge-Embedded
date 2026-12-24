@@ -7,9 +7,12 @@ gate closes, locks, saves and deletes can be seen without GitHub.
 It runs on Linux and needs bash, jq and python3-yaml. A job's
 steps run in their order as GitHub runs them: their "if" and "env" are worked
 out from an event, each script runs under bash -e, and a step that fails ends
-the job. The stand-ins for gh, sleep, date and curl write down their calls.
+the job. The stand-ins for gh, sleep, date and curl write down their calls. The
+one for zstd gives back the file it is asked to unpack.
 """
 import base64
+import hashlib
+import io
 import itertools
 import json
 import os
@@ -17,6 +20,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -67,6 +71,7 @@ with open(os.environ["STUB_LOG"], "a") as f:
     f.write(json.dumps({"tool": os.path.basename(sys.argv[1]), "line": " ".join(sys.argv[2:])}) + "\\n")
 X
 '''
+UNPACK = '#!/bin/sh\nfor f; do :; done\nexec cat "$f"\n'
 # The clock stands at STUB_NOW. A date that is given is worked out from there.
 DATE = '''#!/bin/bash
 for a; do
@@ -115,7 +120,8 @@ def fill(text, context):
 
 class Job:
     """One run of a job. ran holds the names of its steps that ran, calls what
-    the stand-ins were asked, and ok whether every step ended well."""
+    the stand-ins were asked, left the files in its folder at the end, and ok
+    whether every step ended well."""
 
     def __init__(self, workflow, job, event_name, event, rules=(), secrets=None, inputs=None, only=None, now=None, files=None, extra=None):
         flow = yaml.safe_load((HERE / "workflows" / workflow).read_text(encoding="utf-8"))
@@ -130,17 +136,18 @@ class Job:
         box = self.box
         (box / "bin").mkdir()
         (box / "work").mkdir()
-        for tool, text in {"gh": GH, "sleep": NOTED, "curl": NOTED, "df": NOTED, **({"date": DATE} if now else {})}.items():
+        for tool, text in {"gh": GH, "sleep": NOTED, "curl": NOTED, "df": NOTED, "zstd": UNPACK, **({"date": DATE} if now else {})}.items():
             (box / "bin" / tool).write_text(text)
             (box / "bin" / tool).chmod(0o755)
         for path, text in files.items():
             (box / path).parent.mkdir(parents=True, exist_ok=True)
-            (box / path).write_text(text)
+            (box / path).write_bytes(text if isinstance(text, bytes) else text.encode())
         (box / "event.json").write_text(json.dumps(event))
         (box / "rules.json").write_text(json.dumps(rules))
         context = {
             "github": {"event_name": event_name, "event": event, "repository": REPO, "repository_owner": OWNER,
-                       "token": "run", "sha": extra.get("sha", "c" * 40), "ref_name": "v7-dev", "ref": "refs/heads/v7-dev"},
+                       "token": "run", "sha": extra.get("sha", "c" * 40), "ref_name": extra.get("ref", "v7-dev"),
+                       "ref": "refs/heads/" + extra.get("ref", "v7-dev")},
             "secrets": {"GITHUB_TOKEN": "run", "ISSUE_BOT_TOKEN": "bot", "SABBATH_PAT": "pat"} if secrets is None else secrets,
             "inputs": inputs or {}, "steps": {}, "needs": extra.get("needs", {}),
         }
@@ -173,6 +180,7 @@ class Job:
                     self.ok = False
                     break
         self.outputs = {k: v["outputs"] for k, v in context["steps"].items()}
+        self.left = {p.relative_to(box / "work").as_posix(): p.read_bytes() for p in (box / "work").rglob("*") if p.is_file()}
         if (box / "log").exists():
             self.calls = [json.loads(l) for l in (box / "log").read_text().splitlines()]
 
@@ -591,6 +599,125 @@ class Latest(unittest.TestCase):
     def test_no_build_that_waits_is_thrown_out(self):
         group = yaml.safe_load((HERE / "workflows/build.yml").read_text(encoding="utf-8"))["jobs"]["latest"]["concurrency"]
         self.assertEqual(("max", False), (group.get("queue"), group["cancel-in-progress"]))
+
+
+class Release(unittest.TestCase):
+    """The draft of version 7.0.0 from the build of commit c in the archive.
+    What gh would download lies in its place from the start."""
+    NAME, PACKAGE = "padforge-embedded-r9-ccccccc", "padforge-embedded-ccccccc-arm64"
+    PAGE = "https://github.com/%s/releases" % REPO
+    PACKAGES = "%s  https://x/a.dsc\n" % ("a" * 64)
+    OUT, TAG = r"^api repos/\S*/releases/tags/v7\.0\.0 ", r"^api repos/\S*/git/ref/tags/v7\.0\.0 "
+    DRAFTS, FILL, CREATE = r"^api .*releases\?per_page", r"^release upload v7\.0\.0 ", r"^release create v7\.0\.0 "
+    CHANGES = r"^release (create|upload|edit|delete)|^api -X"
+
+    def package(self, **other):
+        text = {"VERSIONS": "box ccccccc\nversion 7.0.0\nbuild r9\n",
+                "update.json": '{"feed": "https://api.github.com/repos/%s"}\n' % REPO,
+                "notices/NOTICES": "ffmpeg-7.1.6-source.tar.gz,\nimage-sources-debian.tar and\nimage-sources.txt.\n"}
+        text.update(other)
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as t:
+            for name, words in text.items():
+                member = tarfile.TarInfo(self.PACKAGE + "/" + name)
+                member.size = len(words)
+                t.addfile(member, io.BytesIO(words.encode()))
+        return packed.getvalue()
+
+    def entry(self, address):
+        said = hashlib.sha256(b"image").hexdigest()
+        return (json.dumps({"os_list": [{"url": self.PAGE + "/download/" + address, "extract_sha256": said, "image_download_size": 5,
+                                         "image_download_sha256": said}]}, indent=2) + "\n").encode()
+
+    def files(self, **other):
+        """What the archive and the release with the source have."""
+        return {"work/dl/%s.tar.gz" % self.PACKAGE: self.package(**other),
+                "work/dl/%s.img.zst" % self.NAME: b"image",
+                "work/dl/%s.rpi-imager-manifest" % self.NAME: self.entry("archive-v7-dev/%s.img.zst" % self.NAME),
+                "work/dl/%s-sources.txt" % self.NAME: "The files are at %s/tag/sources-0123456789ab\n%s" % (self.PAGE, self.PACKAGES),
+                "work/release/image-sources.txt": "One package.\n" + self.PACKAGES,
+                "work/release/image-sources-debian.tar": "tar", "work/release/ffmpeg-7.1.6-source.tar.gz": "source"}
+
+    def due(self, files):
+        """What the draft has to hold in the end, by name."""
+        have = {"padforge-embedded.img.zst": b"image", self.PACKAGE + ".tar.gz": files["work/dl/%s.tar.gz" % self.PACKAGE],
+                "padforge-embedded.rpi-imager-manifest": self.entry("v7.0.0/padforge-embedded.img.zst"),
+                **{p[len("work/release/"):]: t.encode() for p, t in files.items() if p.startswith("work/release/")}}
+        have["SHA256SUMS"] = "".join("%s  %s\n" % (hashlib.sha256(have[n]).hexdigest(), n) for n in sorted(have)).encode()
+        return have
+
+    def draft(self, files, *first, there=True, held=None, ref="main"):
+        held = held or {n: hashlib.sha256(t).hexdigest() for n, t in self.due(files).items()}
+        mine = {"id": 2, "draft": True, "tag_name": "v7.0.0"}
+        rest = [{"id": 1, "draft": False, "tag_name": "v6.0.0"}, {"id": 3, "draft": True, "tag_name": "sources-0"}]
+        return Job("release.yml", "draft", "workflow_dispatch", {}, [
+            *first,
+            {"call": "^release list", "gives": [{"tagName": t} for t in ("latest-v7-dev", "archive-v7-dev-2", "archive-v7-dev", "archive-trial")]},
+            {"call": "^release view archive-v7-dev-2 ", "gives": {"assets": [{"name": "padforge-embedded-r8-bbbbbbb.img.zst"}]}},
+            {"call": "^release view archive-v7-dev ", "gives": {"assets": [{"name": "padforge-embedded-r9-ccccccc-pi4.img.zst"}, {"name": self.NAME + ".img.zst"}]}},
+            {"call": self.OUT, "fails": "Not Found (HTTP 404)"}, {"call": self.TAG, "fails": "Not Found (HTTP 404)"},
+            {"call": self.DRAFTS, "pages": [rest, [mine]], **({} if there else {"after": self.CREATE})}, {"call": self.DRAFTS, "pages": [rest, []]},
+            {"call": r"^api repos/\S*/releases/2 .*\.id$", "gives": {"assets": [{"id": 71}, {"id": 72}] if there else []}},
+            {"call": r"^api repos/\S*/releases/2 ", "gives": {"assets": [{"name": n, "state": "uploaded", "digest": "sha256:" + d} for n, d in held.items()]}},
+        ], files=files, extra={"ref": ref})
+
+    def test_the_draft_gets_the_builds_files_with_an_address_of_its_own(self):
+        files = self.files()
+        run = self.draft(files)
+        self.assertTrue(run.ok, run.text)
+        self.assertEqual(self.due(files), {p[len("release/"):]: t for p, t in run.left.items() if p.startswith("release/")})
+        self.assertTrue(run.asked("^release download archive-v7-dev .*%s" % self.NAME))
+        self.assertTrue(run.asked("^release download sources-0123456789ab "))
+        self.assertEqual([], run.asked(self.CREATE))
+        for name in self.due(files):
+            self.assertIn("release/" + name, run.asked(self.FILL)[0]["args"])
+        # The files of an earlier run go first, and the draft is for this commit.
+        self.assertEqual(["71", "72"], [c["line"].rsplit("/", 1)[1] for c in run.asked("DELETE .*releases/assets")])
+        self.assertLess(run.place("DELETE .*releases/assets/72"), run.place(self.FILL))
+        self.assertTrue(run.asked("PATCH .*releases/2 .*target_commitish=" + "c" * 40))
+
+    def test_a_draft_that_is_not_there_is_made(self):
+        run = self.draft(self.files(), there=False)
+        self.assertTrue(run.ok, run.text)
+        self.assertEqual(1, len(run.asked(self.CREATE + ".*--draft .*--target " + "c" * 40)))
+        self.assertLess(run.place(self.CREATE), run.place(self.FILL))
+
+    def test_a_release_that_is_out_is_left_alone(self):
+        for first in ({"call": self.OUT, "gives": {"id": 5}}, {"call": self.TAG, "gives": {"object": {"sha": "a" * 40}}},
+                      {"call": self.OUT, "fails": "Server Error (HTTP 502)"}, {"call": self.DRAFTS, "fails": "Server Error (HTTP 502)"}):
+            with self.subTest(first=first):
+                run = self.draft(self.files(), first)
+                self.assertFalse(run.ok)
+                self.assertEqual([], run.asked(self.CHANGES))
+
+    def test_what_is_wrong_ends_the_run_before_the_draft(self):
+        good = self.files()
+        less = {p: t for p, t in good.items() if "ffmpeg" not in p}
+        wrong = {"another image": {**good, "work/dl/%s.img.zst" % self.NAME: b"other"},
+                 "the source of other packages": {**good, "work/release/image-sources.txt": self.PACKAGES.replace("a", "b")},
+                 "no release with the source": {**good, "work/dl/%s-sources.txt" % self.NAME: self.PACKAGES},
+                 "a file that NOTICES names is missing": less,
+                 "another commit": self.files(VERSIONS="box ddddddd\nversion 7.0.0\nbuild r9\n"),
+                 "another number": self.files(VERSIONS="box ccccccc\nversion 7.0.0\nbuild r8\n"),
+                 "no version": self.files(VERSIONS="box ccccccc\nbuild r9\n"),
+                 "another repository for updates": self.files(**{"update.json": '{"feed": "https://api.github.com/repos/a/b"}'})}
+        for name, files in wrong.items():
+            with self.subTest(name):
+                run = self.draft(files)
+                self.assertFalse(run.ok)
+                self.assertEqual([], run.asked(self.CHANGES), run.text)
+
+    def test_a_commit_without_a_build_and_another_branch_make_nothing(self):
+        none = {"call": "^release view", "gives": {"assets": [{"name": "padforge-embedded-r8-bbbbbbb.img.zst"}]}}
+        for run in self.draft(self.files(), none), self.draft(self.files(), ref="v7-dev"):
+            self.assertFalse(run.ok)
+            self.assertEqual(["Find the build of this commit"], run.ran)
+
+    def test_a_draft_that_holds_something_else_ends_red(self):
+        files = self.files()
+        held = {n: hashlib.sha256(t).hexdigest() for n, t in self.due(files).items()}
+        for other in {**held, "SHA256SUMS": "0" * 64}, {**held, "old.tar.gz": "0" * 64}, {n: d for n, d in held.items() if n != "image-sources.txt"}:
+            self.assertFalse(self.draft(files, held=other).ok)
 
 
 if __name__ == "__main__":
