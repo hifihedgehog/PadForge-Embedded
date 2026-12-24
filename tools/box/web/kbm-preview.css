@@ -2,18 +2,20 @@
    parts of the height for the keyboard and two for the mouse, or all of it
    for the one half the slot drives (KBMPreviewView.xaml 16-31,
    KBMPreviewView.xaml.cs 294-301), each in its margins. The grays are a set
-   for each ground (73-83), and what is lit takes the look's accent (92-99). */
+   for each ground (73-83), and what is lit takes the look's accent (92-99).
+   Each half has its place as a share of the picture and stands in no grid:
+   Safari gives a drawing's full height in a grid's row the height of the
+   whole grid, which drew the keyboard under the mouse. */
 .kbm-view {
     --kbm-key: rgba(136, 136, 136, 0.1569); --kbm-dim: #404040;
     position: absolute; inset: 0;
-    display: grid; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); grid-template-columns: minmax(0, 1fr);
     direction: ltr;
 }
 html[data-theme="Light"] .kbm-view { --kbm-key: rgba(64, 64, 64, 0.1882); --kbm-dim: #B0B0B0; }
-.kbm-view.alone { grid-template-rows: minmax(0, 1fr); }
-.kbm-view > svg { display: block; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; }
-.kbm-view > .kbm-board { padding: 8px 8px 4px; }
-.kbm-view > .kbm-mouse { padding: 4px 8px 8px; }
+.kbm-view > svg { position: absolute; left: 0; box-sizing: border-box; width: 100%; }
+.kbm-view > .kbm-board { top: 0; height: 60%; padding: 8px 8px 4px; }
+.kbm-view > .kbm-mouse { bottom: 0; height: 40%; padding: 4px 8px 8px; }
+.kbm-view.alone > svg { height: 100%; }
 .kbm-key { opacity: 0.35; }
 .kbm-key.live { opacity: 1; cursor: pointer; }
 .kbm-cap { fill: var(--kbm-key); }

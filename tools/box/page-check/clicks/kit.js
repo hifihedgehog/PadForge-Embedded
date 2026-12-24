@@ -318,15 +318,18 @@
     async function mouse(type, x, y, buttons, modifiers, which) {
         if (typeof global.cdpMouse !== "function") throw new Error("cdp.py's mouse binding is not on the page");
         var name = type === "mousePressed" ? "pointerdown" : type === "mouseReleased" ? "pointerup" : "pointermove", sent = performance.now();
+        // Safari's engine tells of the first press after a drag with
+        // mousedown alone (shell/shell.js, pressAfterDrag).
+        var names = type === "mousePressed" ? [name, "mousedown"] : [name];
         var seen = new Promise(function (resolve) {
-            var timer = setTimeout(function () { global.removeEventListener(name, on, true); resolve(false); }, HEARD_MS);
-            function on(e) {
-                if (!e.isTrusted) return;
+            var timer = setTimeout(function () { done(false); }, HEARD_MS);
+            function on(e) { if (e.isTrusted) done(true); }
+            function done(heard) {
                 clearTimeout(timer);
-                global.removeEventListener(name, on, true);
-                resolve(true);
+                names.forEach(function (n) { global.removeEventListener(n, on, true); });
+                resolve(heard);
             }
-            global.addEventListener(name, on, true);
+            names.forEach(function (n) { global.addEventListener(n, on, true); });
         });
         global.cdpMouse(JSON.stringify({
             type: type, x: x, y: y, button: type === "mouseMoved" && !buttons ? "none" : which || "left",

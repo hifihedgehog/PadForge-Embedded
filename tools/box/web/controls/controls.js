@@ -2273,8 +2273,10 @@
             if (popup && !popup.contains(e.target) && !box.contains(e.target)) outsidePress(e, close);
         }
 
+        // Firefox tells of a scroll of the box's own words too, as when the
+        // box marks words longer than it is wide, which closes nothing.
         function scrolled(e) {
-            if (popup && !popup.contains(e.target)) close();
+            if (popup && !popup.contains(e.target) && !box.contains(e.target)) close();
         }
 
         // A close by the keys picks the highlighted item.

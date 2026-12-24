@@ -1267,14 +1267,16 @@
     // that has left the page tells nobody here, and Firefox raises none on a
     // row that has moved. No mouse or pointer event comes while a drag runs
     // (HTML, drag and drop), so the first one after its start says it is over.
-    // Gives back what stops the wait.
+    // A move with the button still held says nothing: Safari lets one that was
+    // on its way arrive after the start. Gives back what stops the wait.
     function dragGone(fn) {
         var stopped = false, types = ["mousemove", "pointerdown"];
         function stop() {
             stopped = true;
             types.forEach(function (t) { document.removeEventListener(t, over, true); });
         }
-        function over() {
+        function over(e) {
+            if (e.type === "mousemove" && e.buttons & 1) return;
             stop();
             fn();
         }
@@ -1284,6 +1286,26 @@
         return stop;
     }
     Shell.dragGone = dragGone;
+
+    // The first press after a drag. Safari takes the button for held until a
+    // pointerup, and a drag ends without one, so it tells of the next press
+    // with mousedown and no pointerdown (WebKit's
+    // PointerCaptureController.cpp, pointerIsPressed). What listens for a
+    // press hears of that one from here.
+    function pressAfterDrag() {
+        var dragged = false;
+        global.addEventListener("dragstart", function () { dragged = true; }, true);
+        global.addEventListener("pointerdown", function () { dragged = false; }, true);
+        global.addEventListener("mousedown", function (e) {
+            if (!dragged || !e.isTrusted) return;
+            dragged = false;
+            e.target.dispatchEvent(new PointerEvent("pointerdown", {
+                bubbles: true, cancelable: true, composed: true, view: global, pointerId: 1, pointerType: "mouse", isPrimary: true,
+                clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: e.button, buttons: e.buttons,
+                ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey
+            }));
+        }, true);
+    }
 
     function takeDeviceDrops() {
         var list = $("slot-list");
@@ -3117,6 +3139,7 @@
         UI.upgrade(document.body);
         search.addEventListener("click", openSearch);
         takeDeviceDrops();
+        pressAfterDrag();
         $("add-controller").addEventListener("click", function (e) {
             e.preventDefault();
             openAddController($("add-controller"));
