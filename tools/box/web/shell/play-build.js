@@ -9,6 +9,11 @@
 // page that was playing. That page asks for the picture again once it is loaded,
 // and one where nothing was started stays as it is, whatever Play When This
 // Page Opens says. An open menu or a finger on the pad holds it back.
+//
+// A new access code signs this browser out and cuts its lines. The page would
+// take that for a PC that is away, since no socket says why it was refused. The
+// box's answer here does, and the page loads again, which asks for the code. A
+// page that has just asked for the picture does so too.
 (function () {
     "use strict";
     var tag = document.currentScript;
@@ -19,18 +24,20 @@
     // js/play_client.js names its state on the body (show).
     function state() { return document.body.getAttribute("data-state"); }
 
-    function free() {
-        return ["idle", "ended", "lost"].indexOf(state()) >= 0
+    function free(also) {
+        return ["idle", "ended", "lost", also].indexOf(state()) >= 0
             && !pressed && !document.hidden && document.getElementById("menu").hidden;
     }
 
-    // A page with a dropped line asks once a second, since the client opens a
-    // new line as soon as the box is back.
+    // A page that has no line and wants one asks once a second, since the
+    // client opens a new line as soon as the box is back.
     function look() {
-        if (asking || !free() || Date.now() - askedAt < (state() === "lost" ? 900 : 5000)) return;
+        var wants = ["lost", "asking"].indexOf(state()) >= 0;
+        if (asking || !free("asking") || Date.now() - askedAt < (wants ? 900 : 5000)) return;
         asking = true;
         fetch("/play" + location.search, { method: "HEAD", credentials: "same-origin", cache: "no-store" }).then(function (r) {
-            comesFrom(r.headers.get("X-PadForge-Build"));
+            if (r.status !== 401) comesFrom(r.headers.get("X-PadForge-Build"));
+            else if (free("asking")) location.reload();
         }).catch(function () { }).then(function () {
             asking = false;
             askedAt = Date.now();

@@ -5,6 +5,10 @@
 // changes on the other side, and names the states of js/play_client.js on its
 // body, since a copy with no paired PC has no picture. The dropped line itself
 // is the client's part and is not checked here.
+//
+// It loads again as well when the box asks for the access code, which is the
+// answer to a browser that a new code signed out. The run gives that answer in
+// the box's place, so no code changes.
 (async function () {
     "use strict";
     var B = window.BoxClick, args = window.__boxClick || {}, out = B.result("WebAssets/play.html");
@@ -57,7 +61,7 @@
 
         B.step("a picture that runs");
         older();
-        for (var s of ["playing", "held", "starting", "waiting", "tap"]) {
+        for (var s of ["playing", "held", "starting", "waiting", "tap", "asking"]) {
             put(s);
             await stays("while " + s, s === "playing" ? 7000 : 2000);
         }
@@ -97,6 +101,21 @@
         other.sessionStorage.setItem("padforge-play-load", window.BoxWords.build);
         older();
         await stays("a second load for the same build", 7000);
+
+        B.step("a new access code");
+        other.sessionStorage.removeItem("padforge-play-load");
+        other.pageCheckMark = true;
+        other.fetch = function () { return Promise.resolve(new other.Response(null, { status: 401 })); };
+        put("playing");
+        await stays("a picture that runs when the code is replaced", 3000);
+        put("lost");
+        await loaded("a browser that was signed out", 5000);
+        await stop();
+        other.pageCheckMark = true;
+        other.fetch = function () { return Promise.resolve(new other.Response(null, { status: 401 })); };
+        put("asking");
+        await loaded("a browser that was signed out as it asked for the picture", 5000);
+        await stop();
 
         out.records.push({ line: 0, check: "Remote Play's page loads again when another build answers, " + loads
             + " times in the run, once the picture is over, the menu is closed and no finger is down" });
