@@ -137,9 +137,9 @@ public sealed class Connection : IDisposable
 
     /// <summary>Handed to the send function once, in place of a message,
     /// when the connection fails. Every message is a JSON object, and this
-    /// is not JSON. The page's queue takes it by reference
-    /// (BoxBridge.Outbox.Post) and closes the socket with 1011, so the
-    /// page does not sit open on a model that sends nothing.</summary>
+    /// is not JSON. The page's queue takes it by reference (Outbox.Post)
+    /// and closes the socket with 1011, so the page does not sit open on a
+    /// model that sends nothing.</summary>
     public static readonly string FailedMark = "the connection failed";
 
     /// <summary>The tries a graph gets. Each failed try sets the member that

@@ -2273,9 +2273,9 @@ def scramble(data, seed):
 
 
 # key: the builder. The keys are the folder names in lower case, as the box
-# names a model (Catalog.cs ModelKey). Each model is built as Create builds
-# it (ControllerModelBase.cs 754-771), extras wired: the page drops them for
-# a preset that lacks them (HasExtraControls, 615-624).
+# names a model. Each model is built as Create builds it
+# (ControllerModelBase.cs 754-771), extras wired: the page drops them for a
+# preset that lacks them (HasExtraControls, 615-624).
 MODELS = {
     "ds3": lambda pk: ds3(pk),
     "ds4": lambda pk: ds4(pk),

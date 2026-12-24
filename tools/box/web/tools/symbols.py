@@ -2,8 +2,8 @@
 page draws, read from the two icon fonts WPF-UI 4.3.0 ships
 (src/Wpf.Ui/Resources/Fonts/FluentSystemIcons-Regular.ttf and -Filled.ttf,
 MIT, Copyright (c) 2020 Microsoft Corporation). The box serves no font files
-(Box.cs, ContentType), so each icon goes to the page as an SVG path instead
-of a glyph. A name is WPF-UI's (SymbolRegular.cs, SymbolFilled.cs), and its
+(model/PageServer.cs, ContentType), so each icon goes to the page as an SVG
+path instead of a glyph. A name is WPF-UI's (SymbolRegular.cs, SymbolFilled.cs), and its
 code point is read from the same file.
 
 Usage: python -I -B symbols.py WPFUI_CLONE OUT_JS [NAME | NAME:filled] ...
