@@ -34,7 +34,7 @@ wrote the changes out between ctl0 and the reset. With --expect lost, a
 cycle counts only when ctl0 is missing.
 
 After the board is back: whether the state file is there and parses with
-a six-digit code, its CodeUsed, whether the code is the one from before
+an access code, its CodeUsed, whether the code is the one from before
 the reset (U), and whether a temporary file was left.
 
 The output gives states, sizes, hash prefixes of the random control files
@@ -178,7 +178,7 @@ if not isinstance(d, dict):
     print("state unreadable")
     sys.exit()
 code = d.get("Code")
-ok = isinstance(code, str) and len(code) == 6 and code.isdigit()
+ok = isinstance(code, str) and len(code) in (6, 8) and code.isdigit()
 print("state %s" % ("code" if ok else "nocode"))
 print("used %s" % {True: "yes", False: "no"}.get(d.get("CodeUsed"), "absent"))
 if os.path.exists(before):

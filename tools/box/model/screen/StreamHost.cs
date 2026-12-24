@@ -65,9 +65,10 @@ internal interface IStreamHost
     /// <summary>The box's page.</summary>
     string Address { get; }
 
-    /// <summary>The access code of that page, and whether it has opened the page
-    /// once. A code that has is kept back, but for somebody who asks for it with
-    /// a controller in hand (ScreenCode).</summary>
+    /// <summary>The access code of that page, and whether the box is in use
+    /// (PageServer.HandsOver). The code of a box in use is kept back, but for
+    /// somebody who asks for it with a controller in hand
+    /// (ScreenCode).</summary>
     (string Code, bool Used) Access => ("", true);
 }
 

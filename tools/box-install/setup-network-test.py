@@ -442,7 +442,9 @@ def main():
         across("after", "answers", "answers")
         broadcast("after", "answers")
 
+        # As a new box, which opens the setup network at its first step.
         box.connections = []
+        os.unlink(os.path.join(folder, "had-network"))
         killed = box.start()
         killed.step()
         there = rules() != ""

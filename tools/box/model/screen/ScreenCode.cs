@@ -1,8 +1,8 @@
-// The access code of the box's page, on the box's own display. A code that
-// nobody has used yet stands on the first page, beside the address. One that
-// has opened the page is kept back, since a display is seen by everybody in the
-// room. Somebody who asks for it with a controller in hand stands at the box and
-// sees it for a minute.
+// The access code of the box's page, on the box's own display. Until the box is
+// in use the code stands on the first page, beside the address. Once it has
+// opened the page or a PC is paired it is kept back, since a display is seen by
+// everybody in the room. Somebody who asks for it with a controller in hand
+// stands at the box and sees it for a minute.
 //
 // The code goes into no log and no file of the display's.
 using System.Collections.Generic;
@@ -10,8 +10,8 @@ using PadForge.Common.Input.OnScreenKeyboard;
 
 namespace BoxModel;
 
-/// <param name="access">The access code, and whether it has opened the page
-/// once.</param>
+/// <param name="access">The access code, and whether the box is in
+/// use.</param>
 internal sealed class ScreenCode(Func<(string Code, bool Used)> access) : IScreenPart
 {
     internal const string Entry = "access-code";

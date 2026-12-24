@@ -60,7 +60,7 @@ rpid=
 # gives it. The answer to state has joined too, the
 # mark of a join, which is the text of the file $t/joined, null while that
 # file is empty, and left out while it is missing. It logs each request's op
-# and nothing else.
+# and whether a join asks for a mark, and nothing else.
 printf true > "$t/had"
 printf false > "$t/saved"
 : > "$t/joined"
@@ -92,8 +92,10 @@ while True:
                 if not d:
                     break
                 data += d
-            op = json.loads(data).get("op")
+            asked = json.loads(data)
+            op = asked.get("op")
             c.sendall(line({"accepted": True} if op == "join" else state()))
+            op = "join for a mark" if asked.get("mark") is True else op
         except (OSError, ValueError):
             op = "unreadable"
     with open(log, "a") as f:
@@ -140,7 +142,8 @@ helper
 # It prints the status (000 when no answer came within 10 seconds) and
 # leaves the body in $t/body and the headers in $t/head. save keeps the
 # answer's cookie in JAR, send sends it, and join sends BODY with the
-# setup view's header. ASKS, when set, goes out as Accept-Language.
+# setup view's header. ASKS, when set, goes out as Accept-Language, and the
+# cookie in the file IN, when set, with every request.
 cat > "$t/http.py" <<'EOF'
 import http.client, os, sys
 addr, port, host, path, out, method = sys.argv[1:7]
@@ -159,8 +162,8 @@ try:
     if jar_op == "join":
         c.putheader("X-PadForge-Setup", "1")
         c.putheader("Content-Type", "application/json")
-    if jar_op == "send":
-        c.putheader("Cookie", open(jar).read().strip())
+    if jar_op == "send" or os.environ.get("IN"):
+        c.putheader("Cookie", open(jar if jar_op == "send" else os.environ["IN"]).read().strip())
     c.endheaders(sent_body or None)
     r = c.getresponse()
     body = r.read()
@@ -254,18 +257,18 @@ print("a cookie with %s, %s" % ("the key" if value == key and len(key) == 64 els
 EOF
 }
 # joins WHAT: the state and a join's answer on the setup view, while the
-# helper says WHAT of the box's network since it was switched on.
+# helper answers WHAT to whether the box has ever had a network.
 joins() {
     printf '%s' "$1" > "$t/had"
     local s1 g s2 bare="\"address\":\"http://$me.local:$port/\""
     addr=10.42.0.1
     s1=$(get "10.42.0.1:$port" /setup/state)
-    g="$(grep -oE '"(givesCode|codeAfter|codeAfterStart)":[a-z]*' "$t/body" | paste -sd' '), the code in it $(has "$c" "$t/body"), the bare address $(has "$bare" "$t/body")"
+    g="$(grep -oE '"(givesCode|codeAfter)":[a-z]*' "$t/body" | paste -sd' '), the code in it $(has "$c" "$t/body"), the bare address $(has "$bare" "$t/body")"
     s2=$(get "10.42.0.1:$port" /setup/join POST join '{"id":"test","password":"test"}')
-    echo "$s1, $g, a join $s2, accepted $(has '"accepted":true' "$t/body"), code in it $(has "$c" "$t/body"), $(grep -oE '"(codeAfter|codeAfterStart)":[a-z]*' "$t/body" | paste -sd' '), the bare address $(has "$bare" "$t/body")"
+    echo "$s1, $g, a join $s2, accepted $(has '"accepted":true' "$t/body"), code in it $(has "$c" "$t/body"), $(grep -oE '"codeAfter":[a-z]*' "$t/body"), the bare address $(has "$bare" "$t/body")"
 }
-# worked: the helper's mark of a join that worked on a box just switched on,
-# another one for each.
+# worked: the helper's mark of a join that worked on a box that had never had
+# a network, another one for each.
 worked() { python3 -I -c 'import uuid; print(uuid.uuid4(), end="")' > "$t/joined"; }
 # taken: whether the state file holds the helper's mark.
 taken() { python3 -I -c 'import json,sys; print("yes" if json.load(open(sys.argv[1])).get("Joined") == open(sys.argv[2]).read() else "no")' "$state" "$t/joined"; }
@@ -359,7 +362,8 @@ s=$(get "$local_host" /first-visit POST)
 echo "POST /first-visit: $s"
 s=$(get "$local_host" /first-visit HEAD)
 echo "HEAD /first-visit: $s"
-wrong=$(python3 -c 'import sys; c=sys.argv[1]; print("%06d" % ((int(c) + 1) % 1000000))' "$c")
+echo "the code's digits: $(printf %s "$c" | tr -cd 0-9 | wc -c)"
+wrong=$(python3 -c 'import sys; c=sys.argv[1]; print(str((int(c) + 1) % 10 ** len(c)).zfill(len(c)))' "$c")
 s=$(get "$local_host" "/?code=$wrong")
 echo "/ with a wrong code: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used)"
 
@@ -425,7 +429,9 @@ echo "/ after, no cookie: $s, the view $(has '<title>Access Code</title>' "$t/bo
 s=$(get "$local_host" /first-visit)
 echo "/first-visit after, no cookie: $s, code in it $(has "$c" "$t/body")"
 s=$(get "evil.example:$port" /)
-echo "/ after, Host evil.example: $s"
+echo "/ after, Host evil.example: $s, a field for the code $(has '<form' "$t/body")"
+s=$(get "evil.example:$port" "/?code=$c")
+echo "  with the code: $s, the page $(has '<title>PadForge</title>' "$t/body"), $(cookie), who may load it $(header Cross-Origin-Resource-Policy), nosniff $(header X-Content-Type-Options)"
 s=$(get "$local_host" / GET send "$t/jar")
 echo "/ after, with the cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), $(cookie)"
 s=$(get "$local_host" /shell/shell.js GET send "$t/jar")
@@ -454,10 +460,10 @@ s=$(get "$local_host" "/?code=")
 echo "  an empty field: $s, a form $(has '<form action="/" method="get">' "$t/body")"
 
 # A box whose code has opened the page hands it over on the setup network no
-# more. On a box that knows no network and has had none since it was switched
-# on, the helper marks a join that worked, and the plain address then shows the code on the
-# network the box joined, until a browser that is in opens the page. A box
-# that ran and lost its network gets no mark, whatever its joins do.
+# more. On a box that knows no network and has never had one, the helper marks
+# a join that worked when a browser that is in made it, and the plain address
+# then shows the code on the network the box joined, until a browser that is in
+# opens the page. Any other box gets no mark, whatever its joins do.
 # visits: what the plain address gives a browser with no cookie, on the
 # second address, which stands in for that network's, and on the setup
 # network's.
@@ -495,7 +501,11 @@ visits
 echo "code used, had_network false, a join that failed: $(joins false)"
 visits
 for way in "the code" "the cookie's key"; do
+    n=$(grep -c '^join for a mark$' "$t/helper.log")
     echo "code used, had_network false, a join: $(joins false)"
+    echo "  it asked for a mark: $(($(grep -c '^join for a mark$' "$t/helper.log") - n)) times"
+    echo "  a join by a browser that is in: $(IN="$t/jar" joins false)"
+    echo "  it asked for a mark: $(($(grep -c '^join for a mark$' "$t/helper.log") - n)) times"
     worked
     printf true > "$t/had"
     echo "  the join worked: the mark taken $(taken), code used: $(used)"
@@ -579,8 +589,10 @@ for _ in $(seq 1 30); do
     [ "$(get "$local_host" / GET send "$t/nokey")" = 401 ] && n401=$((n401 + 1))
 done
 echo "90 requests with no code or a wrong key: 401 answers $n401, then / with the cookie $(get "$local_host" / GET send "$t/jar")"
-# These go out in one process, so that all fall within the minute.
-echo "25 wrong codes: $(python3 -I - "$addr" "$port" "$local_host" "$wrong" <<'EOF'
+# tries HOST: 25 wrong codes with that Host. They go out in one process, so
+# that all fall within the minute.
+tries() {
+    python3 -I - "$addr" "$port" "$1" "$wrong" <<'EOF'
 import collections, http.client, sys
 addr, port, host, wrong = sys.argv[1:]
 n = collections.Counter()
@@ -593,8 +605,31 @@ for _ in range(25):
     n[r.status] += 1
 print(", ".join("%d answers %d" % (s, n[s]) for s in sorted(n)))
 EOF
-)"
+}
+echo "25 wrong codes with Host evil.example: $(tries "evil.example:$port"), then the right one at the box's address: $(get "$local_host" "/?code=$c")"
+echo "25 wrong codes: $(tries "$local_host")"
 echo "  then the right code: $(get "$local_host" "/?code=$c"), a cookie that holds the code: $(get "$local_host" / GET send "$t/codejar"), no code: $(get "$local_host" /), the cookie with the key: $(get "$local_host" / GET send "$t/jar")"
+# A visitor who is not signed in, asks for a path of 60 KB and leaves before
+# the answer is out writes nothing into the log, which a box has on its card.
+# The last byte of the request and the end of the connection come together,
+# so the program finds nobody to answer.
+leave() {
+    python3 -I - "$addr" "$port" "$local_host" <<'EOF'
+import socket, struct, sys, time
+addr, port, host = sys.argv[1:]
+for _ in range(100):
+    s = socket.create_connection((addr, int(port)), timeout=10)
+    s.sendall(b"GET /" + b"x" * 60000 + b" HTTP/1.1\r\nHost: " + host.encode() + b"\r\n\r")
+    time.sleep(0.02)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    s.sendall(b"\n")
+    s.close()
+time.sleep(1)
+EOF
+}
+before=$(stat -c %s "$t/serve.log")
+leave
+echo "100 visitors who left after a path of 60 KB: the log grew by $(($(stat -c %s "$t/serve.log") - before)) bytes"
 # A header full of cookies costs the program little more than one with none.
 python3 -I -c 'print("; ".join("a%d=1" % i for i in range(7000)), end="")' > "$t/many"
 echo "a request with 7,000 cookies: $(python3 -I - "$addr" "$port" "$local_host" "$t/many" <<'EOF'
@@ -652,6 +687,28 @@ python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d.pop("Key", 
 start || exit 1
 echo "a state file without the key: a new one $([ "$(key)" != "$k" ] && key | grep -cE '^[0-9a-f]{64}$'), mode $(stat -c %a "$state"), the same code $([ "$(code)" = "$c" ] && echo yes || echo no), code used: $(used)"
 echo "  the old key's cookie: $(get "$local_host" / GET send "$t/jar")"
+
+# A box that somebody works from its own display alone. A PC is paired and
+# nobody has opened the page, so the box is in use and keeps its code.
+stop
+python3 -I - "$state" "$t/app/PadForge.xml" <<'EOF'
+import base64, json, re, sys
+state, settings = sys.argv[1:]
+d = json.load(open(state))
+d["CodeUsed"] = False
+json.dump(d, open(state, "w"))
+text = open(settings, encoding="utf-8-sig").read()
+peer = '<Peer PublicKeyBase64="%s" Name="PC" />' % base64.b64encode(bytes(range(32))).decode()
+text, n = re.subn("<RemoteLinkPeers ?/>", "<RemoteLinkPeers>%s</RemoteLinkPeers>" % peer, text)
+open(settings, "w", encoding="utf-8").write(text)
+print("a PC paired in the settings file: %s" % ("yes" if n == 1 else "no"))
+EOF
+echo "  code used: $(used)"
+start || exit 1
+s=$(get "$local_host" /)
+echo "  / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), /first-visit $(get "$local_host" /first-visit), code in it $(has "$c" "$t/body"), code used: $(used)"
+echo "  on the setup network: $(joins true)"
+addr=127.0.0.1
 
 # The same file when it cannot be written: a folder in the way of the
 # program's temporary copy (Save in PageServer.cs) makes the write fail even

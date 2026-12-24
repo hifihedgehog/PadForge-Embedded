@@ -488,8 +488,7 @@ def net(name, key_mgmt="wpa-psk", signal_=50):
 
 class HelperCase(unittest.TestCase):
     """A helper on the stood-in NetworkManager, with its files in a folder of
-    its own. A box just switched on has no had-network file, and a new one no
-    mark of a join."""
+    its own. A new box has no had-network file and no mark of a join."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -549,6 +548,18 @@ class States(HelperCase):
         self.h.step()
         self.assertEqual(self.h.state, "connecting")
         self.clock.t += 2
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+
+    def test_a_box_that_was_on_a_cable_waits_before_opening(self):
+        self.nm.active_rows = [("wired", "802-3-ethernet", "activated")]
+        self.h.step()
+        self.nm.active_rows = []
+        self.h = self.start()
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.assertNotIn(("up", self.h.hotspot_uuid), self.nm.calls)
+        self.clock.t += 121
         self.h.step()
         self.assertEqual(self.h.state, "hotspot")
 
@@ -1240,8 +1251,8 @@ class Filter(HelperCase):
 
 
 class HadNetwork(HelperCase):
-    """The file that says the box has had a network since it was switched
-    on, and the two answers that report it."""
+    """The file that says the box has had a network, and the two answers that
+    report it."""
 
     def noted(self):
         """Whether the state answer says so and whether the file is there."""
@@ -1261,15 +1272,6 @@ class HadNetwork(HelperCase):
         a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": password})
         self.assertTrue(a["accepted"])
         return a["had_network"]
-
-    def test_the_file_outlasts_the_runtime_folder(self):
-        folder = os.path.dirname(sh.SOCKET_PATH)
-        self.assertEqual(os.path.dirname(sh.HAD_NETWORK_FILE), "/run")
-        self.assertEqual(os.path.dirname(folder), "/run")
-        self.assertNotEqual(sh.HAD_NETWORK_FILE, folder)
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "padforge-embedded-setup.service"),
-                  encoding="utf-8") as f:
-            self.assertIn("\nRuntimeDirectory=%s\n" % os.path.basename(folder), f.read())
 
     def test_a_connection_is_written_down_at_the_first_step(self):
         for kind in ("802-11-wireless", "802-3-ethernet"):
@@ -1335,7 +1337,7 @@ class HadNetwork(HelperCase):
         self.assertEqual(self.noted(), (True, True))
         self.assertIs(self.join(), True)
 
-    def test_a_restart_of_the_helper_keeps_it(self):
+    def test_a_restart_of_the_box_or_the_helper_keeps_it(self):
         self.nm.scan_list = [net("Home")]
         self.nm.active_rows = [("home", "802-11-wireless", "activated")]
         self.h.step()
@@ -1345,17 +1347,6 @@ class HadNetwork(HelperCase):
         self.to_hotspot()
         self.assertEqual(self.noted(), (True, True))
         self.assertIs(self.join(), True)
-
-    def test_a_restart_of_the_box_drops_it(self):
-        self.nm.scan_list = [net("Home")]
-        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
-        self.h.step()
-        self.nm.active_rows = []
-        os.unlink(self.note)
-        self.h = self.start()
-        self.to_hotspot()
-        self.assertEqual(self.noted(), (False, False))
-        self.assertIs(self.join(), False)
 
     def test_a_write_that_fails_is_tried_again(self):
         folder = os.path.join(self.tmp.name, "later")
@@ -1378,8 +1369,8 @@ class HadNetwork(HelperCase):
 
 class Joined(HelperCase):
     """The mark of a join that worked, in the state answer and in the file
-    that outlasts a power cut. Only a box that knew no network and had had
-    none since it was switched on leaves one."""
+    that outlasts a power cut. Only a box that knew no network and had never
+    had one leaves one, and only when the join asks for it."""
 
     def setUp(self):
         super().setUp()
@@ -1406,8 +1397,6 @@ class Joined(HelperCase):
     def switched_on(self):
         """The box after it was switched off and on, up to its access
         point."""
-        if os.path.exists(self.note):
-            os.unlink(self.note)
         self.nm.active_rows = []
         self.h = self.start()
         self.to_hotspot()
@@ -1419,7 +1408,7 @@ class Joined(HelperCase):
         self.assertEqual(self.h.state, "connected")
         self.to_hotspot()
 
-    def join(self, ends="connected"):
+    def join(self, ends="connected", mark=True):
         """A join of the first network of the scan, up to its end:
         "connected", "refused" by the network, or "dropped" right after the
         connection came up. Returns its answer's had_network and the UUID of
@@ -1441,7 +1430,7 @@ class Joined(HelperCase):
         self.nm.up = up
         before = self.marks()
         try:
-            a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": "12345678"})
+            a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": "12345678", "mark": mark})
             self.assertTrue(a["accepted"])
             self.h.step()
         finally:
@@ -1452,8 +1441,10 @@ class Joined(HelperCase):
             self.assertEqual(self.marks(), before)
         return a["had_network"], tried[0]
 
-    def test_the_file_is_in_the_folder_that_stays(self):
+    def test_both_files_are_in_the_folder_that_stays(self):
         here = os.path.dirname(os.path.abspath(__file__))
+        h = sh.Helper(self.nm, "PadForge-Setup-0001", None)
+        self.assertEqual([os.path.dirname(h.had_network_file), os.path.dirname(h.joined_file)], [sh.STATE_DIR] * 2)
         self.assertEqual(os.path.dirname(sh.STATE_DIR), "/var/lib")
         with open(os.path.join(here, "padforge-embedded-setup.service"), encoding="utf-8") as f:
             self.assertIn("\nStateDirectory=%s\n" % os.path.basename(sh.STATE_DIR), f.read())
@@ -1469,6 +1460,17 @@ class Joined(HelperCase):
         self.assertIs(had, False)
         self.assertEqual(self.marks(), (made, made + "\n"))
         self.assertEqual(str(uuid.UUID(made)), made)
+
+    def test_a_join_that_does_not_ask_for_it(self):
+        """The box is used on its setup network alone, and somebody near has
+        it join a network of their own."""
+        for mark in (None, False, 1, "true"):
+            with self.subTest(mark):
+                self.tearDown()
+                self.setUp()
+                self.to_hotspot()
+                self.assertIs(self.join(mark=mark)[0], False)
+                self.assertEqual(self.marks(), (None, None))
 
     def test_a_network_since_then(self):
         self.had_a_network()
@@ -1537,6 +1539,19 @@ class Joined(HelperCase):
             self.join(ends)
             self.assertEqual(self.marks(), (None, None))
 
+    def test_a_box_on_a_cable_leaves_none(self):
+        """The same power cut on a box that has only been on a cable, so it
+        knows no Wi-Fi network."""
+        self.nm.active_rows = [("wired", "802-3-ethernet", "activated")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.nm.scan_list = [net("Stranger")]
+        self.switched_on()
+        self.assertIs(self.h.answer({"op": "state"})["saved"], False)
+        for ends in ("refused", "dropped", "connected"):
+            self.assertIs(self.join(ends)[0], True)
+            self.assertEqual(self.marks(), (None, None))
+
     def test_a_saved_network_and_a_join_on_the_display_before_the_setup_network(self):
         self.nm.saved = [("home", "Home")]
         self.h.step()
@@ -1559,7 +1574,7 @@ class Joined(HelperCase):
 
     def test_a_connection_during_the_join_changes_nothing(self):
         self.to_hotspot()
-        a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": "12345678"})
+        a = self.h.answer({"op": "join", "id": self.h.networks[0]["id"], "password": "12345678", "mark": True})
         self.assertIs(a["had_network"], False)
         with self.h.lock:
             self.h.had_network = True

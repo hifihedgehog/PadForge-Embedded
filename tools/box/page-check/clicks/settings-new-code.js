@@ -80,7 +80,7 @@
         B.click(B.reachable(button, RENEW), RENEW);
         await B.waitFor(function () { return address() && address() !== before.address; }, 10000, "the new address");
         var after = await served();
-        if (!/^\d{6}$/.test(after.code) || after.code === before.code) throw new Error("the new code is not another six digits");
+        if (!/^\d{8}$/.test(after.code) || after.code === before.code) throw new Error("the new code is not another eight digits");
         if (address() !== after.address) throw new Error("the card's address is not the box's");
         if (button.disabled) throw new Error(RENEW + " stays off");
         var oldOne = await opens(before.code), newOne = await opens(after.code);

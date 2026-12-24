@@ -74,7 +74,7 @@
         if (!shows(c)) throw new Error("the card does not show");
         if (q(".st-card-title", c).textContent !== W.Code || q(".st-label", c).textContent !== W.Code)
             throw new Error("the card's title or its row's label is not " + W.Code);
-        if (!/^\d{6}$/.test(a.code)) throw new Error("the box's code is not six digits");
+        if (!/^(\d{6}|\d{8})$/.test(a.code)) throw new Error("the box's code is not six or eight digits");
         if (address() !== a.address) throw new Error("the address differs from the box's");
         var u = new URL(address());
         if (u.protocol !== "http:" || u.pathname !== "/" || u.search !== "?code=" + a.code || !u.port)

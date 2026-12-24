@@ -39,9 +39,9 @@ def main():
     if len(sys.argv) != 2 or not re.fullmatch(r"http://[^/]+/", sys.argv[1]):
         sys.exit(__doc__)
     code = sys.stdin.read().strip()
-    if not re.fullmatch(r"[0-9]{6}", code):
-        sys.exit("no code of six digits on standard input")
-    wrong = "%06d" % ((int(code) + 1) % 1000000)
+    if not re.fullmatch(r"[0-9]{6}|[0-9]{8}", code):
+        sys.exit("no code of six or eight digits on standard input")
+    wrong = str((int(code) + 1) % 10 ** len(code)).zfill(len(code))
     press = 'eval:document.querySelector("form button").click()'
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         def script(name, text):

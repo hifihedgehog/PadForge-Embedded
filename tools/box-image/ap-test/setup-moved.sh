@@ -4,12 +4,12 @@
 # with the start time in seconds since 1970. In none of its three cases may
 # the setup network give the code away:
 #   moved:  the home network is down, no file says that the box has had a
-#           network, and the helper starts. A start in another place leaves
-#           the same, and so does a power cut. The box knows a network, so the
+#           network, and the helper starts. The box knows a network, so the
 #           view must say where the code is, and a join for the home network
 #           with a random wrong password must change nothing.
 #   lost:   home comes back, which writes the file, goes down again, and the
-#           helper is restarted, which removes its runtime folder. The view
+#           helper is restarted, which removes its runtime folder. A start in
+#           another place and one after a power cut leave the same. The view
 #           must say the same, and the same join must change nothing.
 #   joined: home comes back, and the helper starts with the mark that a join
 #           leaves when it worked, written here by hand, since a join that
@@ -21,7 +21,7 @@
 # It logs no network name, password or access code.
 L=$D/setup-moved.log
 START=$1
-N=/run/padforge-embedded-had-network
+N=/var/lib/padforge-embedded-setup/had-network
 R=/run/padforge-embedded-setup
 M=/var/lib/padforge-embedded-setup/joined
 U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
@@ -114,7 +114,8 @@ if st.get("state") != "hotspot":
     say("%s: no access point within 220 s" % label)
     raise SystemExit(1)
 say("%s: access point up after %d s, had-network file %s, the helper says %s" % (
-    label, time.monotonic() - t0, "there" if os.path.exists(sh.HAD_NETWORK_FILE) else "missing", st.get("had_network")))
+    label, time.monotonic() - t0, "there" if os.path.exists(os.path.join(sh.STATE_DIR, sh.HAD_NETWORK_NAME)) else "missing",
+    st.get("had_network")))
 with open("/var/lib/padforge-embedded-setup/number", encoding="ascii") as f:
     own = "PadForge-Setup-" + f.read().strip()
 say("%s: its name is PadForge-Setup- and the board's number: %s" % (label, yes(st.get("name") == own)))
@@ -128,20 +129,19 @@ if not mine:
     raise SystemExit(1)
 say("%s: the plain address before the join: %s" % (label, plain()))
 s_, d = fetch("/setup/state")
-say("%s: /setup/state answers %s, givesCode %s, codeAfter %s, codeAfterStart %s, the code in it: %s, with no join made" % (
-    label, s_, obj(s_, d).get("givesCode"), obj(s_, d).get("codeAfter"), obj(s_, d).get("codeAfterStart"), yes(code.encode() in d)))
+say("%s: /setup/state answers %s, givesCode %s, codeAfter %s, the code in it: %s, with no join made" % (
+    label, s_, obj(s_, d).get("givesCode"), obj(s_, d).get("codeAfter"), yes(code.encode() in d)))
 s_, d = fetch("/setup")
 say("%s: /setup answers %s, holds its sentences: %s, the code: %s" % (
-    label, s_, yes(b'"Box_SetUp_NoCode":"The access code will not show here until' in d
-                   and b'"Box_SetUp_CodeElsewhere":"Find the access code in Settings' in d
+    label, s_, yes(b'"Box_SetUp_CodeElsewhere":"Find the access code in Settings' in d
                    and b'"Box_SetUp_CodeAfter_Format":"After PadForge joins, open {0} on that network.' in d),
     yes(code.encode() in d)))
 body = json.dumps({"id": mine[0]["id"], "password": secrets.token_hex(10)}).encode("utf-8")
 s_, d = fetch("/setup/join", "POST", body, {"Content-Type": "application/json", "X-PadForge-Setup": "1"})
 r = obj(s_, d)
 page = "http://%s.local:8088/" % socket.gethostname().split(".")[0]
-say("%s: the join answers %s, accepted %s, codeAfter %s, codeAfterStart %s, carries the code: %s, the address: %s" % (
-    label, s_, r.get("accepted"), r.get("codeAfter"), r.get("codeAfterStart"), yes(code.encode() in d),
+say("%s: the join answers %s, accepted %s, codeAfter %s, carries the code: %s, the address: %s" % (
+    label, s_, r.get("accepted"), r.get("codeAfter"), yes(code.encode() in d),
     "with the code" if r.get("address") == page + "?code=" + code else "without it" if r.get("address") == page else "other"))
 t0 = time.monotonic()
 while time.monotonic() - t0 < 100:

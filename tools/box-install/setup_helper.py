@@ -14,11 +14,11 @@ reads box.json.
 Requests are one line of JSON each, and so are the answers:
   {"op": "state"}     the helper's state, the access point's name and
                       address while it is up, the last join's failure,
-                      had_network: whether the box has had a network since
-                      it was switched on, joined: the mark of the last
-                      join that left one, a UUID, or null, saved: whether
-                      it knew a network to go back to when its access point
-                      opened, or has joined one since, and
+                      had_network: whether the box has ever had a network,
+                      joined: the mark of the last join that left one, a
+                      UUID, or null, saved: whether it knew a network to go
+                      back to when its access point opened, or has joined
+                      one since, and
                       needs_restart: whether the Wi-Fi chip has stopped
                       answering and only a restart of the box helps. For
                       the box's own display also reason: why the last join
@@ -39,7 +39,9 @@ Requests are one line of JSON each, and so are the answers:
                       as wifi-connect answers its connect request
                       (src/server.rs 182-203, src/network.rs 220-293).
                       An accepted join's answer has had_network and saved
-                      too.
+                      too. "mark": true asks for the mark of a join that
+                      works (joined). The page server asks for it when the
+                      browser is signed in.
                       A hidden network comes as "name": TEXT in place of
                       its id. The box joins from its access point alone,
                       unless "leave": true says that it may leave the
@@ -77,12 +79,12 @@ ETC_KEYFILES = "/etc/NetworkManager/system-connections"
 RUN_KEYFILES = "/run/NetworkManager/system-connections"
 HOTSPOT_ID = "padforge-embedded-setup"
 HOTSPOT_FILE = RUN_KEYFILES + "/" + HOTSPOT_ID + ".nmconnection"
-# Written at the first connection that is not the access point. A join leaves
-# its mark (Helper._note_join) only while the file is missing. /run is in
-# memory, so switching the box off and on takes the file away. It stands
-# outside the helper's own runtime folder, which systemd removes at each stop
-# (RuntimeDirectory=, systemd.exec(5)), so a restart of the helper keeps it.
-HAD_NETWORK_FILE = "/run/padforge-embedded-had-network"
+# The file in the state folder that says the box has had a network. It is
+# written at the first connection that is not the access point, and a join
+# leaves its mark (Helper._note_join) only while it is missing. It stays on the
+# card, since a box on a cable knows no Wi-Fi network: after a power cut nothing
+# else tells it from a new box while its router starts.
+HAD_NETWORK_NAME = "had-network"
 # The file in the state folder that keeps the mark of a join.
 JOINED_NAME = "joined"
 IFNAME = "wlan0"
@@ -659,7 +661,8 @@ class Helper:
     def __init__(self, nm, name, password, clock=time.monotonic, sleep=time.sleep,
                  etc_dir=ETC_KEYFILES, hotspot_file=HOTSPOT_FILE,
                  retry_s=RETRY_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S,
-                 had_network_file=HAD_NETWORK_FILE, joined_file=os.path.join(STATE_DIR, JOINED_NAME),
+                 had_network_file=os.path.join(STATE_DIR, HAD_NETWORK_NAME),
+                 joined_file=os.path.join(STATE_DIR, JOINED_NAME),
                  kernel=None, restarts_file=os.path.join(STATE_DIR, RESTARTS_NAME)):
         self.nm = nm
         self.kernel = kernel
@@ -748,7 +751,8 @@ class Helper:
             return {"accepted": False, "error": "bad password"}
         # The join itself gives the box a network, so whether it leaves its
         # mark is settled here, with the answer that says so.
-        self.join_request = (net, password, not self.had_network and not self.saved, req.get("leave") is not True)
+        marks = req.get("mark") is True and not self.had_network and not self.saved
+        self.join_request = (net, password, marks, req.get("leave") is not True)
         self.state = "joining"
         self.error = self.reason = self.tried = None
         return {"accepted": True, "had_network": self.had_network, "saved": self.saved}
@@ -813,12 +817,13 @@ class Helper:
                 self._set("connecting")
                 return
         self.lost_since = self.lost_since or now
-        # A box with no saved network has nothing to wait for at its start.
-        # One with a saved network gives it lost_s from the start, as after a
-        # loss, so that a box that boots before its router does not open the
-        # access point at once. comitup also tries its saved networks before
-        # its first access point (comitup/states.py 106-141).
-        first = state == "starting" and not self.nm.saved_wifi(skip={self.hotspot_uuid})
+        # A box that knows no network and has had none has nothing to wait for
+        # at its start. Any other gives its network lost_s from the start, as
+        # after a loss, so that a box that boots before its router does not
+        # open the access point at once. comitup also tries its saved networks
+        # before its first access point (comitup/states.py 106-141).
+        first = (state == "starting" and not self.had_network
+                 and not self.nm.saved_wifi(skip={self.hotspot_uuid}))
         if first or now - self.lost_since >= self.lost_s:
             self._open_hotspot(scan=True)
         else:
@@ -1098,17 +1103,19 @@ class Helper:
 
     def _note_join(self, conn_uuid):
         """Leaves the mark of a join that worked on a box that knew no network
-        and had had none since it was switched on: the new network's UUID, in
-        the answer to state and in the state folder. The page server shows the
-        access code at the page's plain address after a mark it has not seen,
-        until a browser opens the page (FirstVisit in model/PageServer.cs).
-        Anybody near can use the setup network, and could have the box join a
-        network of their own. A box that knows a network opens the setup
-        network after a power cut too, when the router starts more slowly than
-        the box, so there a join leaves no mark. A stranger with a jammer can
-        take a running box off its network from outside. In a file the mark
-        outlasts a power cut before that visit. A join that fails leaves none,
-        and neither does a saved network that comes back."""
+        and had never had one: the new network's UUID, in the answer to state
+        and in the state folder. The page server shows the access code at the
+        page's plain address after a mark it has not seen, until a browser
+        opens the page (FirstVisit in model/PageServer.cs). Anybody near can
+        use the setup network, and could have the box join a network of their
+        own. So a join leaves a mark only when the browser that made it is
+        signed in, since a box can be used on its setup network alone. A box
+        that has had a network, by a cable too, opens the setup network after
+        a power cut when the router starts more slowly than the box, so there
+        a join leaves no mark at all. A stranger with a jammer can take a
+        running box off its network from outside. In a file the mark outlasts
+        a power cut before that visit. A join that fails leaves none, and
+        neither does a saved network that comes back."""
         with self.lock:
             self.joined = conn_uuid
         try:
@@ -1189,6 +1196,7 @@ def main(argv):
         return 1
     name, password = load_settings(a.settings, a.state_dir)
     helper = Helper(Nm(), name, password, retry_s=a.retry, lost_s=a.lost,
+                    had_network_file=os.path.join(a.state_dir, HAD_NETWORK_NAME),
                     joined_file=os.path.join(a.state_dir, JOINED_NAME), kernel=KernelLog(),
                     restarts_file=os.path.join(a.state_dir, RESTARTS_NAME))
 

@@ -77,12 +77,13 @@ public sealed class PageServer
     sealed class Saved
     {
         public string Profile { get; set; }
-        /// <summary>The access code: six digits, made at the first start and
-        /// again by New Code (NewCode).</summary>
+        /// <summary>The access code: eight digits (MakeCode), made at the
+        /// first start and again by New Code (NewCode).</summary>
         public string Code { get; set; }
-        /// <summary>True once the code has opened the page. Until then the
-        /// setup view hands the code over (HandsOver), and so does a visit to
-        /// the plain address (FirstVisit).</summary>
+        /// <summary>True once the box is in use: the code has opened the page,
+        /// or a PC is paired. Until then the setup view hands the code over
+        /// (HandsOver), and so does a visit to the plain address
+        /// (FirstVisit).</summary>
         public bool CodeUsed { get; set; }
         /// <summary>The setup helper's mark of the last join that a browser
         /// has opened the page after (TakeJoin). A newer mark opens the first
@@ -175,7 +176,7 @@ public sealed class PageServer
         _saved = LoadSaved(o.StateFile, _log);
         _play = new BoxPlay(() => _host.Input, _stop.Token);
         (_host.DisplayHost.Browsers, _host.DisplayHost.Page) = (() => _host.PageIsOpen || _play.IsWatched, PlainAddress);
-        _host.DisplayHost.Code = () => { lock (_saved) return (_saved.Code, _saved.CodeUsed); };
+        _host.DisplayHost.Code = () => (Now.Code, !HandsOver());
         _host.DisplayHost.Ask = AskHelper;
     }
 
@@ -231,6 +232,7 @@ public sealed class PageServer
     {
         var req = ctx.Request;
         var res = ctx.Response;
+        bool signedIn = false;
         try
         {
             string path = req.Url?.AbsolutePath ?? "/";
@@ -248,6 +250,10 @@ public sealed class PageServer
             // (WebControllerServer.cs 1032). This page may open a second view
             // of itself in one.
             res.Headers["X-Frame-Options"] = "SAMEORIGIN";
+            // Nor may one load an answer as a picture or a script. Whether
+            // that worked would tell it a right code from a wrong one.
+            res.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
+            res.Headers["X-Content-Type-Options"] = "nosniff";
             // The setup view's routes answer without the access code, and only
             // on the setup helper's access point while it is up. Any other
             // request, and these routes anywhere else, go on to the code.
@@ -263,12 +269,19 @@ public sealed class PageServer
                 return;
             }
             Pass pass = Now;
-            // The limit on wrong tries is for the six digits alone. A cookie
+            // The limit on wrong tries is for the code alone. A cookie
             // with the key passes before it, since nobody guesses 256 bits,
             // and a request that gives no code is no try. So a stranger who
             // sends requests or wrong codes cannot shut the page for a
             // browser that is in.
-            string given = GivenCode(req, pass);
+            // A page elsewhere can have its own name lead to the box. The
+            // browser then takes the box for that page's own server, and the
+            // page reads every answer. So a code counts under the box's own
+            // names alone, and such a page gets no try at it and no cookie.
+            // PadForge asks for its PC's own name in the same way
+            // (NamesThisPc, WebAnswer.cs 555-575).
+            bool named = NamesThisBox(req.UserHostName);
+            string given = named ? GivenCode(req, pass) : null;
             bool wrong = given != null && !Same(given, pass.Code);
             long? tried = null;
             if (given != null && !MayTry(wrong, out tried))
@@ -279,9 +292,12 @@ public sealed class PageServer
             if (!Admitted(req, res, path, given, pass))
             {
                 if (await FirstVisit(req, res, path, tried)) return;
-                await Text(res, 401, "text/html", Refusal(Language(req), "Box_NeedsCode", path == RemotePlayPage ? BoxPlay.PageAddress(req) : "/"));
+                await Text(res, 401, "text/html", named
+                    ? Refusal(Language(req), "Box_NeedsCode", path == RemotePlayPage ? BoxPlay.PageAddress(req) : "/")
+                    : Refusal(Language(req), "Box_WrongAddress"));
                 return;
             }
+            signedIn = true;
             res.KeepAlive = true;
             // A visit to this page is a visit to the box as well, and so is one
             // of a page that was open before the box was joined to the network.
@@ -378,7 +394,15 @@ public sealed class PageServer
         }
         catch (Exception e)
         {
-            _log($"request {req.Url?.AbsolutePath} failed: {e.Message}");
+            // Anybody on the network can ask for a path of 64 KB and leave
+            // before the answer is out. The log is on the card, so nobody
+            // writes to it that way without a sign-in, and no path is there
+            // at its full length.
+            if (signedIn || e is not HttpListenerException)
+            {
+                string asked = req.Url?.AbsolutePath ?? "";
+                _log($"request {(asked.Length > 200 ? asked[..200] + "..." : asked)} failed: {e.Message}");
+            }
             try { res.StatusCode = 500; res.Close(); } catch (Exception) { }
         }
     }
@@ -686,11 +710,10 @@ public sealed class PageServer
                     // can be written down before a phone closes the view.
                     // When it does not, the view names the address that shows
                     // the code after a join, or, when a join would not bring
-                    // that about, says how to get the code.
+                    // that about, says where the code is.
                     givesCode = gives,
                     code = gives ? Now.Code : null,
-                    codeAfter = CodeAfter(a.RootElement),
-                    codeAfterStart = CodeAfterStart(a.RootElement),
+                    codeAfter = CodeAfter(req, a.RootElement),
                     address = PlainAddress,
                 }));
                 return;
@@ -778,7 +801,7 @@ public sealed class PageServer
             await Text(res, 400, "text/plain", "The box cannot read this join.");
             return;
         }
-        using var a = await AskHelper(new { op = "join", id, password });
+        using var a = await AskHelper(new { op = "join", id, password, mark = HoldsKey(req, Now.Key) });
         if (a == null)
         {
             await Text(res, 503, "text/plain", "The setup helper did not answer.");
@@ -800,11 +823,11 @@ public sealed class PageServer
                 JsonSerializer.Serialize(new { accepted = true, code, address = PlainAddress + "?code=" + code }));
             return;
         }
-        bool after = CodeAfter(a.RootElement);
-        _log("setup: the helper took a join, and its answer left out the access code, since the code has opened the page"
+        bool after = CodeAfter(req, a.RootElement);
+        _log("setup: the helper took a join, and its answer left out the access code, since the box is in use"
             + (after ? ". The page's address shows the code once the join has worked" : ""));
         await Text(res, 200, "application/json",
-            JsonSerializer.Serialize(new { accepted = true, codeAfter = after, codeAfterStart = CodeAfterStart(a.RootElement), address = PlainAddress }));
+            JsonSerializer.Serialize(new { accepted = true, codeAfter = after, address = PlainAddress }));
     }
 
     /// <summary>The page's address without the code, by the box's .local
@@ -813,38 +836,43 @@ public sealed class PageServer
     string PlainAddress => $"http://{Environment.MachineName}.local:{_o.Port}/";
 
     /// <summary>True while the setup view hands the access code over: until
-    /// the code has opened the page. Anybody in radio range can join the
-    /// setup network, and a box in use opens it whenever its own network
-    /// stays away, as when the router starts more slowly than the box. So a
-    /// box in use gives its code on the network a join took it to, if at all
-    /// (<see cref="CodeAfter"/>).</summary>
+    /// the box is in use. Anybody in radio range can join the setup network,
+    /// and a box in use opens it whenever its own network stays away, as when
+    /// the router starts more slowly than the box. So a box in use gives its
+    /// code on the network a join took it to, if at all
+    /// (<see cref="CodeAfter"/>). It is in use once the code has opened the
+    /// page, and also once a PC is paired: with a display at the box somebody
+    /// can pair one and watch it without ever opening the page, and the
+    /// display shows them the code when they ask (ScreenCode).</summary>
     bool HandsOver()
     {
-        lock (_saved) return !_saved.CodeUsed;
+        lock (_saved) if (_saved.CodeUsed) return false;
+        if (!_host.DisplayHost.Paired.Any()) return true;
+        MarkCodeUsed();
+        return false;
     }
 
     /// <summary>True when a box in use shows the access code at its plain
     /// address after a join that works (<see cref="FirstVisit"/>): while it
-    /// knows no network and has had none since it was switched on, as the
-    /// helper's answer says (saved and had_network). The helper leaves its
-    /// mark after such a join alone (_note_join in setup_helper.py). An answer
-    /// without one of the two, which a helper from before it gives, counts as
-    /// a network.</summary>
-    bool CodeAfter(JsonElement answer) => !HandsOver() && Denies(answer, "had_network") && Denies(answer, "saved");
-
-    /// <summary>True when switching the box off and on brings the code after
-    /// the next join: it knows no Wi-Fi network, but has had a network, by a
-    /// cable for one.</summary>
-    static bool CodeAfterStart(JsonElement answer) => Denies(answer, "saved");
+    /// knows no network and has never had one, as the helper's answer says
+    /// (saved and had_network), and to a browser that is in. A box can be used
+    /// on its setup network alone. Anybody near can join that one, and could
+    /// have the box join a network of their own. The helper leaves its mark
+    /// after such a join alone (_note_join in setup_helper.py). An answer
+    /// without one of the two, which a helper from before it gives, counts as a
+    /// network.</summary>
+    bool CodeAfter(HttpListenerRequest req, JsonElement answer) =>
+        !HandsOver() && HoldsKey(req, Now.Key) && Denies(answer, "had_network") && Denies(answer, "saved");
 
     static bool Denies(JsonElement answer, string name) =>
         answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.False;
 
-    /// <summary>The setup helper's mark of a join that worked on a box that
-    /// knew no network, while no browser has opened the page after it, or null
-    /// (joined in setup_helper.py's answer to state). The helper keeps it in a file, so a start of the
-    /// program or a power cut between the join and the visit does not lose
-    /// it. A helper that does not answer counts as no mark.</summary>
+    /// <summary>The setup helper's mark of a join that a browser that is in
+    /// made and that worked on a box that knew no network, while no browser has
+    /// opened the page after it, or null (joined in setup_helper.py's answer to
+    /// state). The helper keeps it in a file, so a start of the program or a
+    /// power cut between the join and the visit does not lose it. A helper that
+    /// does not answer counts as no mark.</summary>
     async Task<string> NewJoin()
     {
         using var a = await AskHelper(new { op = "state" });
@@ -953,17 +981,17 @@ public sealed class PageServer
 
     /// <summary>The first visit, for a box set up through Raspberry Pi Imager
     /// or by a cable, which never opens the setup network, and for a phone
-    /// whose setup view closed with the code on it. Until the code has
-    /// opened the page once (CodeUsed), a GET of / without the code answers
+    /// whose setup view closed with the code on it. Until the box is in use
+    /// (HandsOver), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
     /// and the address that carries it, as the setup view's join answers. A
     /// join that worked opens the window again on a box in use that knew no
-    /// network and had had none since it was switched on
-    /// (<see cref="NewJoin"/>). A box that knows one keeps the code to itself:
-    /// after a power cut it may open the setup network before its router is
-    /// back, and anybody near could have it join a network of their own.
+    /// network and had never had one, when a browser that is in made it
+    /// (<see cref="NewJoin"/>). Any other box keeps the code to itself: after a
+    /// power cut it may open the setup network before its router is back, and
+    /// anybody near could have it join a network of their own.
     /// Settings and the box's own display have the code. Serving these views
-    /// leaves the window open. Only a browser that is in closes it (Admitted,
+    /// leaves the window open. A browser that is in closes it (Admitted,
     /// TakeJoin), as Home Assistant's onboarding closes when its owner
     /// exists (UserOnboardingView, homeassistant/components/onboarding/
     /// views.py 176-247 at 21a8468) and Jellyfin's setup policy when its
@@ -971,9 +999,7 @@ public sealed class PageServer
     /// so a reload, a prefetch or a link checker cannot use up the
     /// hand-over. Neither answer counts as a failed try. Both answer only
     /// a request whose Host names the box (<see cref="NamesThisBox"/>),
-    /// and any other is told which address opens the page. A wrong code in
-    /// such a request counts, so a page elsewhere that points its own name
-    /// at the box gets no tries of its own. The view is in
+    /// and any other is told which address opens the page. The view is in
     /// the browser's language (PageLanguage.cs). The address names the
     /// box by the IPv4 address the visit reached. PadForge's web
     /// controller also names its PC by an IP address, the one its
@@ -994,9 +1020,7 @@ public sealed class PageServer
         if (local.Equals(SetupAddress)) return false;
         string view = Path.Combine(_o.Web, "first-visit.html");
         if (!File.Exists(view)) return false;
-        bool open;
-        lock (_saved) open = !_saved.CodeUsed;
-        if (!open && await NewJoin() == null) return false;
+        if (!HandsOver() && await NewJoin() == null) return false;
         if (!NamesThisBox(req.UserHostName))
         {
             await Text(res, 403, "text/html", Refusal(Language(req), "Box_WrongAddress"));
@@ -1210,14 +1234,21 @@ public sealed class PageServer
         }
     }
 
-    static bool IsCode(string s) => s is { Length: 6 } && s.All(char.IsAsciiDigit);
+    /// <summary>A box that got a code of six digits keeps it until New Code,
+    /// since its browsers would be signed out and nobody told the new
+    /// one.</summary>
+    static bool IsCode(string s) => s is { Length: 6 or 8 } && s.All(char.IsAsciiDigit);
     static bool IsKey(string s) => s is { Length: 64 } && s.All(char.IsAsciiHexDigitLower);
     static string NewKey() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
-    static string MakeCode() => RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6", CultureInfo.InvariantCulture);
 
-    /// <summary>Records once, in the state file, that the code has opened
-    /// the page, so that the setup view stops handing it over
-    /// (HandsOver). The page server is the state file's only writer.</summary>
+    /// <summary>A new access code. Twenty wrong tries a minute (MayTry) are
+    /// 28,800 a day. They go through all codes of six digits in five weeks
+    /// and through all of eight in nine years.</summary>
+    static string MakeCode() => RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8", CultureInfo.InvariantCulture);
+
+    /// <summary>Records once, in the state file, that the box is in use, so
+    /// that the setup view stops handing the code over (HandsOver). The page
+    /// server is the state file's only writer.</summary>
     void MarkCodeUsed()
     {
         lock (_saved)
@@ -1225,7 +1256,7 @@ public sealed class PageServer
             if (_saved.CodeUsed) return;
             _saved.CodeUsed = true;
             try { Save(_o.StateFile, _saved); }
-            catch (Exception e) { _log("could not record that the access code has opened the page: " + e.Message); }
+            catch (Exception e) { _log("could not record that the box is in use: " + e.Message); }
         }
     }
 

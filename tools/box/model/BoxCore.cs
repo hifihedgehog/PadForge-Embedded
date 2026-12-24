@@ -194,7 +194,32 @@ namespace BoxModel
                 int end = at < 0 ? -1 : line.IndexOf(' ', at);
                 if (at >= 0) line = line.Substring(0, at) + Mark + "(left out)" + (end < 0 ? "" : line.Substring(end));
             }
+            // With the web controller on, anybody on the network sends as many
+            // of these as they like, with 16 KB of their own text in each
+            // (WebControllerServer.cs 2045-2053).
+            if (line.StartsWith("WEBGP ", StringComparison.Ordinal))
+            {
+                if (!PadLineFits()) return;
+                line = new string(line.Take(300).Select(c => char.IsControl(c) ? ' ' : c).ToArray());
+            }
             s_line("DIAG " + line.TrimEnd());
+        }
+
+        static readonly Queue<long> s_padLines = new();
+
+        /// <summary>Whether one more line about a pad in a browser goes into
+        /// the log: twenty in a minute do. A pad has one when it
+        /// connects.</summary>
+        private static bool PadLineFits()
+        {
+            lock (s_padLines)
+            {
+                long now = Environment.TickCount64;
+                while (s_padLines.TryPeek(out long at) && now - at > 60_000) s_padLines.Dequeue();
+                if (s_padLines.Count >= 20) return false;
+                s_padLines.Enqueue(now);
+                return true;
+            }
         }
 
         /// <summary>The native libraries asked for that the box could not
