@@ -3,9 +3,10 @@
 // never reaches the page: a browser raises none on a row that has left it,
 // and Firefox none on a row that has moved in it. The drag's card then goes,
 // a narrow page's pane closes, and the next drag starts (pages/devices.js,
-// startCard, and shell/shell.js, dragGone). A drag that is let go in the
-// usual way still ends with its dragend. The rows are those of the box's
-// merged keyboards and mice, which are always there.
+// startCard, and shell/shell.js, dragGone). A move with the button still
+// held, which Safari lets arrive after a drag's start, ends nothing. A drag
+// that is let go in the usual way still ends with its dragend. The rows are
+// those of the box's merged keyboards and mice, which are always there.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -29,6 +30,9 @@
         M.receive({ op: "change", id: vm.$id, prop: "MainView", value: [] });
         return B.waitFor(function () { return !row.isConnected; }, 3000, "the row to leave the page");
     }
+    function move(buttons) {
+        document.body.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 10, clientY: 10, buttons: buttons }));
+    }
     function back() {
         if (view) M.receive({ op: "change", id: vm.$id, prop: "MainView", value: view });
         view = null;
@@ -43,7 +47,9 @@
         await B.sleep(50);
         await gone(row);
         check(q(".dv-dragcard"), "the card left before the drag was over");
-        document.body.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 10, clientY: 10 }));
+        move(1);
+        check(q(".dv-dragcard"), "a move with the button held ended the drag");
+        move(0);
         check(!q(".dv-dragcard"), "the drag's card stays on the page");
         back();
         row = await start();
@@ -55,6 +61,8 @@
         row = await start();
         await B.waitFor(paneOpen, 3000, "the pane to open");
         await gone(row);
+        move(1);
+        check(paneOpen(), "a move with the button held closed a narrow page's pane");
         document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
         check(!paneOpen(), "a narrow page's pane stays open");
         out.records.push({ line: 1266, check: "A narrow page's pane closes though the dragged row left the page" });

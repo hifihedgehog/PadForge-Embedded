@@ -3107,18 +3107,32 @@
         card.appendChild(none);
         var rows = S.h("div", "ex-peers");
         card.appendChild(rows);
-        // What the rows watch, closed when they go: after they have left the
-        // page, so that a name typed in one is still written.
-        var own = null;
-        function drop() { if (own) own.src.close(); }
-        m.src.offs.push(drop);
-        function update() {
-            rows.textContent = "";
-            drop();
-            own = Object.create(m);
+        // A row stays while the box keeps its PC's object, with what is being
+        // typed into its name (RefreshTrustedPeers, SettingsViewModel.cs
+        // 529-544 at 87cb34a07). A row that goes writes nothing more, since the
+        // box has let go of its object by then. The rows that go leave before
+        // the others are placed: one that is moved loses the focus.
+        var made = new Map();
+        function ownRow(p) {
+            var own = Object.create(m);
             own.src = new kit.Source();
-            var peers = list(rl.TrustedPeers);
-            peers.forEach(function (p, i) { rows.appendChild(pairedRow(own, p, i === 0)); });
+            return { el: pairedRow(own, p), src: own.src };
+        }
+        m.src.offs.push(function () { made.forEach(function (row) { row.src.close(); }); });
+        function update() {
+            var peers = list(rl.TrustedPeers), here = new Map();
+            peers.forEach(function (p) { here.set(p, made.get(p) || ownRow(p)); });
+            made.forEach(function (row, p) {
+                if (here.has(p)) return;
+                row.src.close();
+                row.el.remove();
+            });
+            made = here;
+            peers.forEach(function (p, i) {
+                var el = here.get(p).el;
+                el.classList.toggle("ex-rule", i > 0);
+                if (rows.children[i] !== el) rows.insertBefore(el, rows.children[i] || null);
+            });
             all.hidden = peers.length === 0;
             none.hidden = peers.length !== 0;
             rows.hidden = peers.length === 0;
@@ -3135,9 +3149,9 @@
     // Assign Shared Devices while it is online, Rename and Revoke, and its
     // switch for assignment changes. PadForge shows that screen in a window of
     // its own. Here a new tab does.
-    function pairedRow(m, p, first) {
+    function pairedRow(m, p) {
         var kit = m.kit;
-        var row = S.h("div", "ex-peer" + (first ? "" : " ex-rule"));
+        var row = S.h("div", "ex-peer");
         var line = S.h("div", "ex-peer-line");
         var flame = S.h("span", "ex-flame");
         flame.setAttribute("aria-hidden", "true");

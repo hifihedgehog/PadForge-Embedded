@@ -77,7 +77,8 @@
     }
 
     // The paired PCs. A row stays while its PC is paired, and keeps the focus
-    // through a change of the list.
+    // through a change of the list. The rows that go leave before the others
+    // are placed, since one that is moved loses the focus.
     function pcsCard(m, o) {
         var card = S.h("div", "card-border ex-card ex-rp-card");
         card.appendChild(S.h("h2", "ex-card-title", str(o.Words.PairedPcs)));
@@ -96,17 +97,18 @@
         m.src.offs.push(function () { Object.keys(made).forEach(function (id) { made[id].drop(); }); });
         follow(m, o, "Pcs", function () {
             var pcs = list(o.Pcs), here = {};
-            pcs.forEach(function (pc, i) {
-                var row = here[pc.$id] = made[pc.$id] || ownRow(pc);
-                row.classList.toggle("ex-rule", i > 0);
-                if (rows.children[i] !== row) rows.insertBefore(row, rows.children[i] || null);
-            });
+            pcs.forEach(function (pc) { here[pc.$id] = made[pc.$id] || ownRow(pc); });
             Object.keys(made).forEach(function (id) {
                 if (here[id]) return;
                 made[id].remove();
                 made[id].drop();
             });
             made = here;
+            pcs.forEach(function (pc, i) {
+                var row = here[pc.$id];
+                row.classList.toggle("ex-rule", i > 0);
+                if (rows.children[i] !== row) rows.insertBefore(row, rows.children[i] || null);
+            });
             card.hidden = pcs.length === 0;
         });
         m.src.watch(o, "HasDisplay", function () { Object.keys(made).forEach(function (id) { made[id].drawAnew(); }); });

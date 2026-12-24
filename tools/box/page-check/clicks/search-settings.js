@@ -2,12 +2,13 @@
 // Search/SearchNavigator.cs), typed and opened as a person does.
 //
 // - Words find a setting on Settings, a card and a folded setting of a
-//   controller's page, a dialog, an extra, a profile, a macro, a device, a
-//   controller, a section and a part of its page, a page and Add Controller. Each line is
-//   read under its group with its second line and value, then opened, by Enter
-//   or by the mouse. The page goes to the place, the group, section or fold
-//   over it opens, the ring stands round it, and what is there keeps its value.
-//   Enter gives the setting's input the focus and the mouse leaves it.
+//   controller's page, an option of a mapping row, a dialog, an extra, a
+//   profile, a macro, a device, a controller, a section and a part of its page,
+//   a page and Add Controller. Each line is read under its group with its second
+//   line and value, then opened, by Enter or by the mouse. The page goes to the
+//   place, the group, section or fold over it opens, the ring stands round it,
+//   and what is there keeps its value. Enter gives the setting's input the focus
+//   and the mouse leaves it.
 // - Words that nothing matches give PadForge's line over the documentation's
 //   result, which the run does not open. What the box leaves out is not found.
 // - A second page, in a frame, searches at the same time in German: each page
@@ -15,8 +16,9 @@
 //   setting there, and opening it goes to it.
 // - The time from a letter to its results is taken for each letter of a word.
 //
-// The run makes a profile, a macro and, where the box has none, a controller,
-// and takes them away again. It leaves the box in English as it found it.
+// The run makes a profile, a macro and a controller for the option, and one more
+// where the box has none, and takes them away again. The Test Controller is on
+// meanwhile. It leaves the box in English as it found it.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, args = window.__boxClick || {};

@@ -770,9 +770,11 @@
     // event that began the taking, the press itself or, for a list, its
     // release. A person's press raises trusted events, and only those are
     // taken, so a click that no press raised, as from a script's click() or
-    // a key, goes on. A script's press raises no trusted events, so for one
-    // the script's own events are taken instead, until the task that
-    // pressed ends. A person's mouse press is taken until its release has run:
+    // a key, goes on. The press that the shell raises for the first one after
+    // a drag in Safari is a person's too (shell/shell.js, pressAfterDrag). A
+    // script's press raises no trusted events, so for one the script's own
+    // events are taken instead, until the task that pressed ends. A person's
+    // mouse press is taken until its release has run:
     // Chromium (at 971a7443) raises the release's click or middle click with
     // the release, and a right press's context menu with the release on
     // Windows but with the press on macOS and Linux, where the release comes
@@ -785,7 +787,7 @@
     // under way. Returns what ends the taking at once.
     function restOfPress(last, endSoon, press) {
         var types = ["mousedown", "pointerup", "mouseup", "click", "auxclick", "contextmenu"], over = false;
-        var person = press.isTrusted, mouse = press.pointerType === "mouse";
+        var person = press.isTrusted || press.person === true, mouse = press.pointerType === "mouse";
         function eat(ev) {
             if (ev.isTrusted !== person) return;
             if (person && (ev.type === "click" || ev.type === "auxclick") && ev.detail === 0) return;

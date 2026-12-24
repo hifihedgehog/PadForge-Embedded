@@ -1977,8 +1977,10 @@ EXPORT BOOL GetMonitorInfoW(void *monitor, void *info)
    (WorkshopProfileMaterializer.cs 260-261 and 773-774, RewasdTranslator.cs
    2164). With no monitor both are 0, as in Wine (win32u/sysparams.c
    3407-3423 and 7158-7163), and PadForge places nothing on a screen of no
-   size (WorkshopProfileMaterializer.cs 904 and 996). No other metric is
-   asked for. */
+   size (WorkshopProfileMaterializer.cs 904 and 996). The Engine's reader of
+   mice asks for more (RawInputListener.cs 764 and 2188): the size of all
+   screens, which is 0 too, and whether the user swapped the buttons, which
+   nobody did here. */
 EXPORT int GetSystemMetrics(int index)
 {
     (void)index;

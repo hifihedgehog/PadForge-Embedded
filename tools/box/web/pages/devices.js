@@ -1448,8 +1448,9 @@
     // DragDevices (1244-1271): the card goes on the window at the pointer,
     // moves with each drag event as GiveFeedback moves it (1260), and goes
     // when the drag ends (1266-1270). The source row hears the drag, since
-    // the row can leave the list while it runs, and the first move of the
-    // mouse ends a drag whose row was never told (shell/shell.js, dragGone).
+    // the row can leave the list while it runs, and the next press, or the
+    // first move with the button up, ends a drag whose row was never told
+    // (shell/shell.js, dragGone).
     function startCard(m, rowEl, device, count, x, y) {
         var card = dragCard(device, count);
         document.body.appendChild(card);

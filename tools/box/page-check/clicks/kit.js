@@ -319,11 +319,12 @@
         if (typeof global.cdpMouse !== "function") throw new Error("cdp.py's mouse binding is not on the page");
         var name = type === "mousePressed" ? "pointerdown" : type === "mouseReleased" ? "pointerup" : "pointermove", sent = performance.now();
         // Safari's engine tells of the first press after a drag with
-        // mousedown alone (shell/shell.js, pressAfterDrag).
+        // mousedown alone, for which the page raises the pointerdown itself
+        // and marks it as the person's (shell/shell.js, pressAfterDrag).
         var names = type === "mousePressed" ? [name, "mousedown"] : [name];
         var seen = new Promise(function (resolve) {
             var timer = setTimeout(function () { done(false); }, HEARD_MS);
-            function on(e) { if (e.isTrusted) done(true); }
+            function on(e) { if (e.isTrusted || e.person) done(true); }
             function done(heard) {
                 clearTimeout(timer);
                 names.forEach(function (n) { global.removeEventListener(n, on, true); });

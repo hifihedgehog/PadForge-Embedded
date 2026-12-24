@@ -3984,10 +3984,11 @@
         tipFollow();
     }
 
-    // PipelineChip_Click (PadPage.xaml.cs 2273-2318): Shift Layers moves to
-    // the next layer tab. Another chip opens the next row that owns its
-    // pipeline and brings it into view, starting again at the first when
-    // the owning rows change.
+    // PipelineChip_Click (PadPage.xaml.cs 2278-2326 at 87cb34a07): Shift
+    // Layers moves to the next layer tab. Another chip opens the next row
+    // that owns its pipeline and brings it into view, starting again at the
+    // first when the owning rows change. The row's folded group opens here,
+    // since a row that is picked already is no new pick for setOpen.
     function onChipClick(e) {
         var chip = e.target.closest(".pm-chip");
         if (!chip || !sec || !sec.pad) return;
@@ -4014,6 +4015,7 @@
         var same = !!prev && prev.rows.length === rows.length && prev.rows.every(function (r, i) { return r === rows[i]; });
         var next = same ? (prev.cursor + 1) % rows.length : 0;
         sec.st.chipCycle[kind] = { rows: rows, cursor: next };
+        openGroupOf(rows[next]);
         setOpen(rows[next].TargetSettingName);
     }
 
@@ -4780,8 +4782,7 @@
     // brings it into view. Closing it leaves the pick as it is (6786). One
     // row is open at a time. A new pick in the list opens the folded group
     // that holds the row (SyncPickedRowSelection, 1899-1915, run on
-    // PickedTarget's change, 4483-4486), which a chip's press needs, since
-    // its next row can sit in a folded group.
+    // PickedTarget's change, 4483-4486).
     function setOpen(target) {
         var st = sec.st;
         st.open = target || null;
@@ -4835,12 +4836,19 @@
                 renderHead();
                 return null;
             }
-            var cat = categoryOf(row), folded = hasGamepadRows(sec.type) && sec.st.closed[cat] === true;
-            if (folded) sec.st.closed[cat] = false;
-            if (folded || sec.st.open !== target) setOpen(target);
+            if (openGroupOf(row) || sec.st.open !== target) setOpen(target);
             return sec.ed && sec.ed.row === row && sec.ed.el.isConnected ? sec.ed.el : null;
         }
     };
+
+    // OpenGroupOf (PadPage.xaml.cs 1911-1920 at 87cb34a07): opens the folded
+    // group that holds a row. True when it was folded.
+    function openGroupOf(row) {
+        var cat = categoryOf(row);
+        if (!hasGamepadRows(sec.type) || sec.st.closed[cat] !== true) return false;
+        sec.st.closed[cat] = false;
+        return true;
+    }
 
     // SyncPickedRowSelection (PadPage.xaml.cs 1899-1915) in the list: the
     // picked row opens, and a folded group that holds it opens. A row the
@@ -4850,11 +4858,7 @@
         var st = sec.st;
         var r = rowOfTarget(sec.pad, st.picked);
         if (!r || !rowMatchesSearch(r, listSearch(sec.pad)) || !rowMatchesScope(r, st.scope) || rowIsLeftOut(sec.pad, r)) return false;
-        var changed = false, cat = categoryOf(r);
-        if (hasGamepadRows(sec.type) && st.closed[cat] === true) {
-            st.closed[cat] = false;
-            changed = true;
-        }
+        var changed = openGroupOf(r);
         if (st.open !== r.TargetSettingName) {
             st.open = r.TargetSettingName;
             changed = true;

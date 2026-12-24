@@ -392,10 +392,11 @@
 
     // Whether somebody is in the middle of something. The page puts its
     // windows, menus and lists in the body beside its own two parts, or marks
-    // them as dialogs.
+    // them as dialogs. A press that became a drag ends in Safari with the
+    // drag's dragend alone (pressAfterDrag).
     var pressed = false, typedIn = null;
     window.addEventListener("pointerdown", function () { pressed = true; }, true);
-    ["pointerup", "pointercancel"].forEach(function (t) {
+    ["pointerup", "pointercancel", "dragend"].forEach(function (t) {
         window.addEventListener(t, function () { pressed = false; }, true);
     });
     window.addEventListener("input", function (e) { typedIn = e.target; }, true);
@@ -1291,19 +1292,28 @@
     // pointerup, and a drag ends without one, so it tells of the next press
     // with mousedown and no pointerdown (WebKit's
     // PointerCaptureController.cpp, pointerIsPressed). What listens for a
-    // press hears of that one from here.
+    // press hears of that one from here. person says that it is the person's
+    // own, though a script raised it (controls/controls.js, restOfPress). A
+    // browser raises no mousedown after a pointerdown that a listener took
+    // (preventDefault), so the one here goes no further then. No browser
+    // raises a pointerdown for a second button pressed while the first is
+    // held, so that one is left alone.
     function pressAfterDrag() {
         var dragged = false;
         global.addEventListener("dragstart", function () { dragged = true; }, true);
         global.addEventListener("pointerdown", function () { dragged = false; }, true);
         global.addEventListener("mousedown", function (e) {
-            if (!dragged || !e.isTrusted) return;
+            if (!dragged || !e.isTrusted || e.buttons & (e.buttons - 1)) return;
             dragged = false;
-            e.target.dispatchEvent(new PointerEvent("pointerdown", {
+            var press = new PointerEvent("pointerdown", {
                 bubbles: true, cancelable: true, composed: true, view: global, pointerId: 1, pointerType: "mouse", isPrimary: true,
                 clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: e.button, buttons: e.buttons,
                 ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey
-            }));
+            });
+            press.person = true;
+            if (e.target.dispatchEvent(press)) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
         }, true);
     }
 

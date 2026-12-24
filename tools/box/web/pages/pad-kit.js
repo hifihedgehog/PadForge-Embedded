@@ -1291,13 +1291,14 @@
         if (o.large != null) input.setAttribute("data-large-change", String(o.large));
         if (o.label) input.setAttribute("aria-label", o.label);
         if (o.tip) input.title = o.tip;
-        var lastSent = null, holding = false, out = [];
+        var lastSent = null, holding = false, waits = false, out = [];
         function shown(v) {
             if (holding || typeof v !== "number") return;
             input.value = String(o.convert ? o.convert(v) : v);
             lastSent = v;
         }
         function send() {
+            waits = false;
             var v = parseFloat(input.value);
             if (o.convertBack && isFinite(v)) v = o.convertBack(v);
             else if (o.int && isFinite(v)) v = roundEven(v);
@@ -1307,17 +1308,26 @@
             src.set(obj, prop, v);
         }
         input.addEventListener("pointerdown", function (e) { if (e.button === 0) holding = true; });
-        input.addEventListener("input", function () { src.frame(send); });
+        input.addEventListener("input", function () { waits = true; src.frame(send); });
         // change comes when a drag ends and with each key.
         input.addEventListener("change", function () {
             holding = false;
             send();
             src.settle(obj, prop, shown, out);
         });
-        input.addEventListener("lostpointercapture", function () {
-            if (!holding) return;
-            holding = false;
-            src.settle(obj, prop, shown, out);
+        // A press that moves the value nowhere raises no change. Chromium's
+        // thumb takes the pointer and tells of its end with
+        // lostpointercapture, Firefox and Safari tell of the release alone.
+        // A drag back to where it began raises no change either, so a value
+        // that still waits for its frame goes out here. An older answer from
+        // the box could take its place before that.
+        ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (t) {
+            input.addEventListener(t, function () {
+                if (!holding) return;
+                holding = false;
+                if (waits) send();
+                src.settle(obj, prop, shown, out);
+            });
         });
         shown(obj[prop]);
         src.watch(obj, prop, function (v) { if (!older(out, v)) shown(v); });
