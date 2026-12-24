@@ -3122,8 +3122,10 @@
 
     // A paired PC (1455-1517): its flame, lit while it is connected, its name
     // typed over in place with its reset and its state under it, then
-    // Pair / Connect while it can connect, Assign Shared Devices while it is
-    // online, Rename and Revoke, and its switch for assignment changes.
+    // Pair / Connect while it can connect, Watch while it can show its screen,
+    // Assign Shared Devices while it is online, Rename and Revoke, and its
+    // switch for assignment changes. PadForge shows that screen in a window of
+    // its own. Here a new tab does.
     function pairedRow(m, p, first) {
         var kit = m.kit;
         var row = S.h("div", "ex-peer" + (first ? "" : " ex-rule"));
@@ -3151,6 +3153,11 @@
             return b;
         }
         var connect = button("ui-button ember-primary ex-peer-button", W.Dashboard_RemoteLinkConnectButton, "ConnectCommand");
+        var play = (model().root() || {}).RemotePlay;
+        var watch = button("ui-button ex-peer-button", str(play && play.Words.Watch));
+        watch.title = str(play && play.Words.WatchTip);
+        watch.setAttribute("aria-description", watch.title);
+        watch.addEventListener("click", function () { window.open("/play?pc=" + encodeURIComponent(str(p.ShortId).toLowerCase()), "_blank"); });
         var assign = button("ui-button ex-peer-button", W.RemoteLink_AssignDevices, "AssignmentsCommand");
         // Rename puts the focus in the name with its text picked
         // (PeerRename_Click, ExtrasPage.xaml.cs 201-206).
@@ -3180,10 +3187,12 @@
             state.textContent = str(p.StateText);
             who.title = str(p.HostName) + (p.FingerprintDisplay ? "  " + str(p.FingerprintDisplay) : "");
             connect.hidden = p.CanConnect !== true;
+            watch.hidden = p.CanWatch !== true;
+            watch.setAttribute("aria-label", watch.textContent + ", " + str(p.Name));
             assign.hidden = !on;
             nameShown();
         }
-        m.src.watch(p, ["IsOnline", "StateText", "HostName", "FingerprintDisplay", "CanConnect", "Name"], update);
+        m.src.watch(p, ["IsOnline", "StateText", "HostName", "FingerprintDisplay", "CanConnect", "CanWatch", "Name"], update);
         update();
         return row;
     }

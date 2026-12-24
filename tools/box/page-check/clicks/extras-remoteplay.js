@@ -14,9 +14,10 @@
 //   Watch is dimmed and says why, and Home has no tile.
 // - "ready", with that PC connected. The status line names it, Watch opens
 //   /play for it in a new tab, which the box answers, and Home has a tile
-//   that opens the page. With args.comes the PC is not there yet when the run
-//   starts, and with args.leaves it goes before the run is over. Home, the
-//   row and the status line follow both with no reload.
+//   that opens the page. The PC's row on Remote Link's page has Watch too.
+//   With args.comes the PC is not there yet when the run starts, and with
+//   args.leaves it goes before the run is over. Home, the rows and the status
+//   line follow both with no reload.
 // - "display", for what a copy without a display cannot have. The page's own
 //   copy of the state says that a display is on, that it shows the PC and that
 //   the box has no decoder. The buttons follow.
@@ -39,6 +40,8 @@
     function page() { return pageOf("RemotePlay"); }
     function status() { return q(".ex-rp-status .ex-status-text", page()).textContent; }
     function rows() { return qa(".ex-rp-pc", page()).filter(shows); }
+    // Watch in the only paired PC's row on Remote Link's page.
+    function linkWatch() { return qa(".ex-peers .ex-peer-button", pageOf("RemoteLink")).filter(function (b) { return b.textContent === "Watch"; })[0]; }
     function homeTile() { return q('#page-home .home-extra-tile[data-key="RemotePlay"]'); }
     function check(ok, what) { if (!ok) throw new Error(what); }
     function record(line, words) { out.records.push({ line: line, check: words }); }
@@ -176,12 +179,25 @@
         B.click(q(".home-extra-open", homeTile()), "Home's tile");
         await soon(function () { return shows(page()); }, "the page behind Home's tile");
         record(1468, "Home has the tile while a PC can be watched, and it opens the page");
+        await toCatalog();
+        B.click(q('#page-extras .ex-tile[data-key="RemoteLink"] .ex-open'), "Remote Link's tile");
+        await soon(function () { return shows(pageOf("RemoteLink")) && shows(linkWatch()); }, "Watch in the PC's row on Remote Link's page", 12000);
+        check(linkWatch().title === play().Words.WatchTip && linkWatch().getAttribute("aria-label") === "Watch, " + PC, "that Watch does not say what it does");
+        opened = [];
+        window.open = function (url, name) { opened.push([url, name]); return null; };
+        B.click(linkWatch(), "Watch on Remote Link's page");
+        window.open = ownOpen;
+        check(opened.length === 1 && /^\/play\?pc=[0-9a-f]{8}$/.test(opened[0][0]) && pcs()[0].Id.indexOf(opened[0][0].slice(9)) === 0 && opened[0][1] === "_blank", "that Watch opens another address");
+        answer = await fetch(opened[0][0]);
+        check(answer.ok && (await answer.text()).indexOf('id="picture"') > 0, "the box does not answer the short address with the page that plays");
+        record(1887, "A paired PC that can show its screen has Watch in its row on Remote Link's page, which opens /play for it in a new tab");
         if (args.leaves) {
             await soon(function () { return play().Status === "NoneReady" && q(".ex-peer-state", rows()[0]).textContent === "Not connected" && q(".ex-rp-watch", rows()[0]).disabled; },
                 "the PC to go", args.waitMs || 60000);
             check(rows()[0] === row, "the row is another one");
             await home(false);
-            record(1468, "The row, the status line and Home follow a PC that goes");
+            await soon(function () { return !shows(linkWatch()); }, "Watch to leave Remote Link's page", 12000);
+            record(1468, "The rows, the status line and Home follow a PC that goes");
         }
     }
 

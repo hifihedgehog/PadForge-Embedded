@@ -36,6 +36,10 @@ public sealed partial class PageRoot
     internal void StartRemotePlay(IStreamHost host, StreamClient display)
     {
         RemotePlay.Use(host, display, () => _main.Dashboard.EnableRemoteLink);
+        // MainWindow.RemotePlay.cs, StartRemotePlay: a paired PC's row on the
+        // Remote Link page has Watch while that PC can show its screen. The page
+        // opens /play by itself, so nobody hears PeerWatchRequested here.
+        _main.Settings.KnowsRemotePlay = fingerprint => host.Link?.KnowsRemotePlay(fingerprint) == true;
         _playLooks = new DispatcherTimer { Interval = s_playLooks };
         _playLooks.Tick += (_, _) =>
         {
@@ -250,6 +254,9 @@ public sealed class RemotePlayWords : ObservableObject
     /// <summary>The paired PCs.</summary>
     public string PairedPcs => Of("PairedPcs");
     public string Watch => Of("Watch");
+    /// <summary>What Watch does in a paired PC's row on the Remote Link
+    /// page.</summary>
+    public string WatchTip => Of("Watch_Tip");
     public string ShowOnDisplay => Of("ShowOnDisplay");
     /// <summary>What to do while there is none.</summary>
     public string ConnectTitle => Of("ConnectTitle");

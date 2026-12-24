@@ -376,6 +376,11 @@ static partial class PlayCheck
         Is("two PCs, and a page that names none", BoxPlay.Pick(new[] { a, b }, null) == null);
         Is("two PCs, and a page that names one", BoxPlay.Pick(new[] { a, b }, b[..16].ToLowerInvariant()), b);
         Is("a PC that is not there", BoxPlay.Pick(new[] { a }, b[..16]) == null);
+        string c = "0" + a[1..];
+        Is("a page that names one by eight digits, as PadForge names its Watch buttons", BoxPlay.Pick(new[] { c, b }, BoxPlay.IdIn(b[..8])), b);
+        Is("two PCs with the same eight digits, and a page that names no more", BoxPlay.Pick(new[] { a, b }, BoxPlay.IdIn(b[..8])) == null);
+        Is("an id of sixteen digits, and none of another length or with another letter",
+            BoxPlay.IdIn(a[..16]) == a[..16] && new[] { null, "", a[..7], a[..9], a[..15], a[..17], "0123456g" }.All(id => BoxPlay.IdIn(id) == null));
         Is("a page that names none leads to the list of several", BoxPlay.NeedsList([a, b], null));
         Is("not with one, with none or by name", !BoxPlay.NeedsList([a], null) && !BoxPlay.NeedsList([], null) && !BoxPlay.NeedsList([a, b], b[..16]));
 

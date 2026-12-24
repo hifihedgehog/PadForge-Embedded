@@ -74,9 +74,12 @@ sealed class BoxPlay
     internal static string IdOf(string fingerprint)
         => fingerprint.Length > IdLength ? fingerprint[..IdLength].ToLowerInvariant() : fingerprint.ToLowerInvariant();
 
-    /// <summary>The PC a request names, or null.</summary>
-    internal static string IdOf(HttpListenerRequest req)
-        => req.QueryString["pc"] is { Length: IdLength } id && id.All(char.IsAsciiHexDigit) ? id : null;
+    /// <summary>The PC a request names, or null. Watch in a paired PC's row on
+    /// the Remote Link page names it by the eight digits PadForge has for such
+    /// a button (RemoteLinkTrustedPeer.ShortId).</summary>
+    internal static string IdOf(HttpListenerRequest req) => IdIn(req.QueryString["pc"]);
+
+    internal static string IdIn(string pc) => pc is { Length: 8 or IdLength } && pc.All(char.IsAsciiHexDigit) ? pc : null;
 
     /// <summary>Answers a request that <see cref="IsRoute"/> takes, with the
     /// rules PadForge has for one that has given an access code
