@@ -21,7 +21,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, args = window.__boxClick || {};
     var out = B.result("Views/SearchPanel.xaml"), PROFILE = "Run Search Profile", MACRO = "Run Search Macro", TRIED = "padforge-language-load";
-    var start = location.hash, frame = null, madePad = false, madeMacro = false, lang0 = null, pad0 = -1, tab0 = null, plugins0 = null;
+    var start = location.hash, frame = null, madePad = false, madeMacro = false, optionPad = -1, lang0 = null, pad0 = -1, tab0 = null, plugins0 = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
@@ -260,6 +260,37 @@
         must(D.SelectedDevice === row && D.SearchText === "" && picks === 1, "the device is not picked once: " + picks + " picks");
         out.records.push({ line: 130, check: "a device that the Devices page's own search hides is found by its name, and Enter empties that search and picks the device, once" });
 
+        B.step("an option of the open row, while its group is folded");
+        var had = pads().map(function (p) { return p.PadIndex; });
+        M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(row.InstanceGuid) });
+        var own = await B.waitFor(function () { return pads().filter(function (p) { return had.indexOf(p.PadIndex) < 0; })[0]; }, 10000, "the option's controller");
+        optionPad = own.PadIndex;
+        location.hash = "#/pad/" + (optionPad + 1);
+        await B.waitFor(function () { return list(own.MappedDevices).length === 1; }, 10000, "the controller to hold the device");
+        await B.sleep(1500);
+        async function option() {
+            await type("invert");
+            await go(line(window, "a row's Invert", { title: "Invert", where: /options$/ }), "Enter");
+            return landed("a row's Invert");
+        }
+        L = await option();
+        var details = L.target.closest(".pm-details"), band = Array.prototype.filter.call(document.querySelectorAll(".pm-band"), function (b) {
+            return details && b.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING;
+        }).pop();
+        must(details && band && band.getAttribute("aria-expanded") === "true", "Invert is not in an open row of an open group");
+        var cat = band.getAttribute("data-cat"), at = L.go.row;
+        function bandNow() { return document.querySelector('.pm-band[data-cat="' + cat + '"]'); }
+        B.click(band, "the group's band");
+        await B.waitFor(function () { return bandNow().getAttribute("aria-expanded") === "false" && !document.querySelector(".pm-details"); }, 5000, "the group to fold");
+        L = await option();
+        must(L.go.row === at && L.target.closest(".pm-details") && bandNow().getAttribute("aria-expanded") === "true", "Search did not open the folded group of the open row");
+        M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: optionPad });
+        await B.waitFor(function () { return !pads().some(function (p) { return p.PadIndex === optionPad; }); }, 10000, "the option's controller to go");
+        optionPad = -1;
+        location.hash = "#/pad/" + (pad0 + 1);
+        await B.sleep(1000);
+        out.records.push({ line: 190, check: "\"invert\" gives an option of a mapping row, and Enter goes to it in the row's details, also when the group of that open row is folded" });
+
         B.step("a controller, a section, a part, a page and Add Controller");
         async function opens(words, what, want, shows) {
             await type(words);
@@ -337,6 +368,7 @@
             M.invoke(settings(), "DeleteProfileCommand", profile());
             await B.waitFor(function () { return !profile(); }, 20000, "the run's profile to go");
         }
+        if (optionPad >= 0) M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: optionPad });
         if (plugins0) ["TestControllerOn", "EnablePlugins"].forEach(function (p) { M.set(M.root().Live.Engine, p, plugins0[p]); });
         if (madePad) M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: pad0 });
         else if (madeMacro && pad()) {
