@@ -227,8 +227,13 @@ static class SearchCheck
         var next = Connect("next");
         Is("a page that has gone hands its Search to the next", ReferenceEquals(had, searches.For(next)) && searches.Of(first) == null && searches.Count == 2);
         sent.Clear();
+        // A Search holds its page by a weak reference, as the page's socket
+        // holds the page. Here this method does.
+        GC.Collect();
         had.Open("night", 1, 0);
         Is("the Search answers the page that has it", sent.Count > 0 && sent.All(s => s.StartsWith("next ", StringComparison.Ordinal)));
+        GC.KeepAlive(next);
+        GC.KeepAlive(other);
 
         CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture = new CultureInfo("de-DE");
         page.Open("", 0);
