@@ -66,11 +66,19 @@
         B.click(q(".ex-crumb-link", page()), "the crumb");
         await soon(function () { return shows(tile()); }, "the catalog");
     }
+    async function toLink() {
+        await toCatalog();
+        B.click(q('#page-extras .ex-tile[data-key="RemoteLink"] .ex-open'), "Remote Link's tile");
+        await soon(function () { return shows(pageOf("RemoteLink")); }, "Remote Link's page");
+    }
+    async function fromLink() {
+        B.click(q(".ex-crumb-link", pageOf("RemoteLink")), "Remote Link's crumb");
+        await soon(function () { return shows(tile()); }, "the catalog");
+    }
     async function leads(b, what) {
         B.click(b, what);
         await soon(function () { return shows(pageOf("RemoteLink")) && !shows(page()); }, what + " to open Remote Link's page");
-        B.click(q(".ex-crumb-link", pageOf("RemoteLink")), "Remote Link's crumb");
-        await soon(function () { return shows(tile()); }, "the catalog");
+        await fromLink();
         await openPage();
     }
     // Home has its extras only with a controller, so the run makes one where
@@ -179,9 +187,8 @@
         B.click(q(".home-extra-open", homeTile()), "Home's tile");
         await soon(function () { return shows(page()); }, "the page behind Home's tile");
         record(1468, "Home has the tile while a PC can be watched, and it opens the page");
-        await toCatalog();
-        B.click(q('#page-extras .ex-tile[data-key="RemoteLink"] .ex-open'), "Remote Link's tile");
-        await soon(function () { return shows(pageOf("RemoteLink")) && shows(linkWatch()); }, "Watch in the PC's row on Remote Link's page", 12000);
+        await toLink();
+        await soon(function () { return shows(linkWatch()); }, "Watch in the PC's row on Remote Link's page", 12000);
         check(linkWatch().title === play().Words.WatchTip && linkWatch().getAttribute("aria-label") === "Watch, " + PC, "that Watch does not say what it does");
         opened = [];
         window.open = function (url, name) { opened.push([url, name]); return null; };
@@ -191,12 +198,18 @@
         answer = await fetch(opened[0][0]);
         check(answer.ok && (await answer.text()).indexOf('id="picture"') > 0, "the box does not answer the short address with the page that plays");
         record(1887, "A paired PC that can show its screen has Watch in its row on Remote Link's page, which opens /play for it in a new tab");
+        await fromLink();
+        await openPage();
         if (args.leaves) {
             await soon(function () { return play().Status === "NoneReady" && q(".ex-peer-state", rows()[0]).textContent === "Not connected" && q(".ex-rp-watch", rows()[0]).disabled; },
                 "the PC to go", args.waitMs || 60000);
             check(rows()[0] === row, "the row is another one");
+            await toLink();
+            // PadForge looks at who is connected every two seconds.
+            await soon(function () { return shows(q(".ex-peers .ex-peer", pageOf("RemoteLink"))) && !shows(linkWatch()); }, "Watch to leave the row of a PC that has gone", 12000);
+            await fromLink();
+            await openPage();
             await home(false);
-            await soon(function () { return !shows(linkWatch()); }, "Watch to leave Remote Link's page", 12000);
             record(1468, "The rows, the status line and Home follow a PC that goes");
         }
     }

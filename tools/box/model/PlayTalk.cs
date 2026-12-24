@@ -123,7 +123,9 @@ static class PlayTalk
                 switch (Text(message, "type"))
                 {
                     case "offer": carried = Offer(message, browser); break;
-                    case "view": carried = Only(message, "view"); break;
+                    // What is picked, or the smaller picture that a slow
+                    // device needs (play_client.js, refit).
+                    case "view": carried = Only(message, "view", "stream"); break;
                     case "rest":
                         // PadForge takes nothing from a page that nobody looks
                         // at either (RemotePlaySessions.Rest).
@@ -250,10 +252,10 @@ static class PlayTalk
         return offer.ToJsonString();
     }
 
-    static string Only(JsonElement page, string field)
+    static string Only(JsonElement page, params ReadOnlySpan<string> fields)
     {
         var message = new JsonObject { ["type"] = Text(page, "type") };
-        Copy(page, message, field);
+        foreach (string field in fields) Copy(page, message, field);
         return message.ToJsonString();
     }
 

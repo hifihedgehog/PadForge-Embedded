@@ -215,6 +215,8 @@ static partial class PlayCheck
                 """{"type":"ask","name":"Phone","controllers":true,"viewer":"p1","resume":"r1","view":{"quality":"sharp"}}""");
             await page.Say("""{"type":"view","view":{"sound":false},"more":1}""");
             Is("a changed view", pc.Next(), """{"type":"view","view":{"sound":false}}""");
+            await page.Say("""{"type":"view","stream":{"width":1152,"height":720,"rate":60},"more":1}""");
+            Is("the smaller picture a slow device needs", pc.Next(), """{"type":"view","stream":{"width":1152,"height":720,"rate":60}}""");
             await page.Say("""{"type":"rest","on":true,"more":1}""");
             Is("a page that is hidden", pc.Next(), """{"type":"rest","on":true}""");
             await page.Say("""{"type":"other"}""");
