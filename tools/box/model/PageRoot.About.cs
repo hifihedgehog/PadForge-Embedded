@@ -37,7 +37,21 @@ namespace BoxModel
         internal static void Open(string url)
         {
             if (string.IsNullOrEmpty(url)) return;
-            Connection.Current?.Tell("open", w => w.WriteString("url", url));
+            Connection.Current?.Tell("open", w => w.WriteString("url", Address(url)));
+        }
+
+        /// <summary>PadForge opens pages of its repository on GitHub: the
+        /// front page (AboutPage.xaml.cs 84), the form for a controller's
+        /// mapping (DevicesPage.xaml.cs 918) and the questions, where a
+        /// report goes (UpdateService.ReportPage). The box's repository has
+        /// each at the same place, so an address in PadForge's becomes the
+        /// one in the box's. A mapping made here holds Linux's numbers for
+        /// the buttons, which PadForge on Windows cannot use.</summary>
+        internal static string Address(string url)
+        {
+            const string padForge = "https://github.com/" + PadForge.Services.UpdateService.Repo;
+            return url == padForge || url.StartsWith(padForge + "/", StringComparison.Ordinal)
+                ? "https://github.com/" + BoxUpdates.Repo + url[padForge.Length..] : url;
         }
     }
 }

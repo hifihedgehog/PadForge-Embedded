@@ -79,14 +79,18 @@ namespace BoxModel
         /// that no address is set.</summary>
         internal static bool HasFeed => Feed.Length > 0;
 
+        /// <summary>The box's repository on GitHub. It has the releases, the
+        /// forms and the questions that PadForge's has for Windows.</summary>
+        internal const string Repo = UpdateService.Repo + "-Embedded";
+
         /// <summary>The page that Release Notes opens: the offered release's, or
         /// the list of them while none is offered. An address outside the
-        /// feed's repository counts as none. A box without a feed is a
-        /// development build, whose notes are PadForge's.</summary>
+        /// feed's repository counts as none. Without a feed the list is the
+        /// one of the box's repository.</summary>
         internal static string NotesPage(string feed, string offered)
         {
             const string api = "https://api.github.com/repos/";
-            string page = "https://github.com/" + (feed.StartsWith(api, StringComparison.OrdinalIgnoreCase) ? feed[api.Length..] : UpdateService.Repo);
+            string page = "https://github.com/" + (feed.StartsWith(api, StringComparison.OrdinalIgnoreCase) ? feed[api.Length..] : Repo);
             return offered != null && offered.StartsWith(page + "/", StringComparison.OrdinalIgnoreCase) ? offered : page + "/releases";
         }
 

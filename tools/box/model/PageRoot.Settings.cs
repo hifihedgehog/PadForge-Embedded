@@ -248,8 +248,8 @@ public sealed partial class PageRoot
             });
         });
         // Save and Post (61-65): the same save, then the summary on the
-        // clipboard and PadForge's page where reports go, opened in the
-        // browser (RecordingReviewModel.cs 352-357 and 383-385). The review
+        // clipboard and the page where reports go, opened in the browser
+        // (RecordingReviewModel.cs 352-357 and 383-385). The review
         // copies and opens after the save's awaits (372-373), where no
         // page's message is being applied, so while its save runs it copies
         // and opens for the page that pressed the button, as the SDL
@@ -269,7 +269,7 @@ public sealed partial class PageRoot
                 copyText?.Invoke(text);
                 if (Connection.Current == null) connection?.Tell("clipboard", w => w.WriteString("text", text));
             };
-            review.OpenPage = url => connection?.Tell("open", w => w.WriteString("url", url));
+            review.OpenPage = url => connection?.Tell("open", w => w.WriteString("url", PageOpen.Address(url)));
             Task saving;
             var save = Transfers.ArmSave();
             try { saving = review.SaveAndPostAsync(); }

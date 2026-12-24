@@ -38,7 +38,14 @@ static class UpdateCheck
         Is("the notes of a release on offer", BoxUpdates.NotesPage(Feed, Page + "/tag/v7.0.1") == Page + "/tag/v7.0.1", true);
         Is("none on offer", BoxUpdates.NotesPage(Feed, null) == Page, true);
         Is("an offer that names another repository's page", BoxUpdates.NotesPage(Feed, "https://github.com/somebody/something-else/releases/tag/v7.0.1") == Page, true);
-        Is("a box without an address", BoxUpdates.NotesPage("", null) == "https://github.com/" + PadForge.Services.UpdateService.Repo + "/releases", true);
+        Is("a box without an address", BoxUpdates.NotesPage("", null) == "https://github.com/hifihedgehog/PadForge-Embedded/releases", true);
+        // What PadForge opens in its own repository opens in the box's.
+        const string Own = "https://github.com/hifihedgehog/PadForge", Ours = Own + "-Embedded";
+        Is("About's GitHub", PageOpen.Address("https://github.com/" + UpdateService.Repo) == Ours, true);
+        Is("the page where reports go", PageOpen.Address(UpdateService.ReportPage) == Ours + "/discussions/new?category=q-a", true);
+        Is("a controller's form", PageOpen.Address(Own + "/issues/new?template=device_mapping.yml&title=a") == Ours + "/issues/new?template=device_mapping.yml&title=a", true);
+        foreach (var other in new[] { Ours, Ours + "/releases/tag/v7.0.1", Own + "-MIDI-Runtime/releases", "https://padforge.org/docs/", "https://github.com/hifihedgehog/HIDMaestro" })
+            Is("no other address changes: " + other, PageOpen.Address(other) == other, true);
         failed += Offers();
         Console.WriteLine(failed == 0 ? "all hold" : failed + " failed");
         return failed == 0 ? 0 : 1;

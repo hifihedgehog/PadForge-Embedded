@@ -44,8 +44,9 @@
         line: "Save and Post downloads the zip, copies the summary and opens PadForge" + RSQ
             + "s page where reports go. Paste the summary there and drop the file on it." // 1408, in the box's words
     };
-    // UpdateService.ReportPage (UpdateService.cs 296 and 304).
-    var REPORTS = "https://github.com/hifihedgehog/PadForge/discussions/new?category=q-a";
+    // UpdateService.ReportPage (UpdateService.cs 296 and 304), in the box's
+    // repository (PageOpen.Address).
+    var REPORTS = "https://github.com/hifihedgehog/PadForge-Embedded/discussions/new?category=q-a";
     var GROUPS = ["General", "Input", "Hardware", "Data"];
     var events = [];
     var ownExec = document.execCommand, ownAnchor = HTMLAnchorElement.prototype.click, ownOpen = window.open;

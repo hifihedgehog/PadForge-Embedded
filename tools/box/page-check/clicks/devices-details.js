@@ -269,9 +269,10 @@
     function esc(s) {
         return encodeURIComponent(s).replace(/[!'()*]/g, function (c) { return "%" + c.charCodeAt(0).toString(16).toUpperCase(); });
     }
-    // The address SubmitMapping_Click builds (xaml.cs 916-936).
+    // The address SubmitMapping_Click builds (xaml.cs 916-936), in the box's
+    // repository (PageOpen.Address).
     function issueAddress(d) {
-        var u = "https://github.com/hifihedgehog/PadForge/issues/new?template=device_mapping.yml"
+        var u = "https://github.com/hifihedgehog/PadForge-Embedded/issues/new?template=device_mapping.yml"
             + "&title=" + esc("[Device Mapping] " + text(d.DeviceName))
             + "&device_name=" + esc(text(d.DeviceName))
             + "&vid=" + esc(text(d.VendorIdHex))

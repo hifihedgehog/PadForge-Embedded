@@ -31,11 +31,12 @@
         check: "Check for Updates", // 1435
         notes: "Release Notes" // 1186, Settings_ReleaseNotes
     };
-    // The addresses PadForge opens: AboutPage.xaml.cs 26 and 84,
-    // UpdateService.cs 296 and UpdateController.cs 679. The box's address of
-    // the last is BoxUpdates.NotesPage.
+    // The addresses PadForge opens: AboutPage.xaml.cs 26 and 84 and
+    // UpdateController.cs 679. The box opens its own repository in place of
+    // PadForge's (PageOpen.Address), and its address of the last is
+    // BoxUpdates.NotesPage.
     var DOCS = "https://padforge.org/docs/";
-    var REPO = "https://github.com/hifihedgehog/PadForge";
+    var REPO = "https://github.com/hifihedgehog/PadForge-Embedded";
     var RELEASES = /^https:\/\/github\.com\/[^\/]+\/[^\/]+\/releases(\/|$)/;
     var opens = [];
     var ownOpen = window.open;
@@ -134,7 +135,7 @@
         out.records.push({ line: 105, check: "Documentation, pressed with the mouse, sends Documentation_Click once on the Settings view model, and the page opens PadForge's documentation in a new tab with no opener and no referrer, " + t1 + " ms after the press while its activation held" });
         B.step("GitHub");
         var t2 = await opensPage(W.github, "GitHub_Click", REPO);
-        out.records.push({ line: 108, check: "GitHub, pressed with the mouse, sends GitHub_Click once on the Settings view model, and the page opens PadForge's repository in a new tab with no opener and no referrer, " + t2 + " ms after the press while its activation held" });
+        out.records.push({ line: 108, check: "GitHub, pressed with the mouse, sends GitHub_Click once on the Settings view model, and the page opens the box's repository in a new tab with no opener and no referrer, " + t2 + " ms after the press while its activation held" });
         B.step("Release Notes");
         var t3 = await opensPage(W.notes, "OpenReleaseNotesCommand", address ? RELEASES : REPO + "/releases");
         out.records.push({ line: 111, check: "Release Notes, pressed with the mouse while " + (vm().IsUpdateAvailable === true ? "an" : "no") + " update waits, sends OpenReleaseNotesCommand once, and the page opens the releases page in a new tab with no opener and no referrer, " + t3 + " ms after the press, "
