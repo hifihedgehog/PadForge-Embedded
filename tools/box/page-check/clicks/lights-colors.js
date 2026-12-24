@@ -179,6 +179,7 @@
         focused = true;
         location.hash = "#/pad/" + (pi + 1);
         await B.section(pi, "Lights & Sound");
+        await B.ownOffer();
         await B.waitFor(function () { return shown(card()) && selectWith("Static"); }, 10000, "the Lighting card");
 
         // -- Static: the swatches, the hex box and the RGB rows --

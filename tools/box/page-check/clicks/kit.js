@@ -599,6 +599,21 @@
         return b;
     }
 
+    // A board whose USB port is wired to its own USB host gets the pad it
+    // presents back as one more controller, some seconds after a run has made
+    // it. The open pad page then shows that pad's offer under its head and
+    // moves everything below it, also in the middle of a press or under an
+    // open list. A run that works down there waits for that offer first, for
+    // up to 8 seconds, and turns it down. On a box at a PC none comes.
+    async function ownOffer() {
+        function band() { return document.querySelector(".pad-offer:not([hidden])"); }
+        for (var i = 0; i < 40 && !band(); i++) await sleep(200);
+        if (!band()) return false;
+        click(band().querySelector(".pad-offer-dismiss"), "Not Now");
+        await waitFor(function () { return !band(); }, 3000, "the offer of the made controller's own pad to go");
+        return true;
+    }
+
     // Deletes the problem recording a run made, for a run that ends before
     // it saved or deleted it. The box holds the review: it stands over every
     // page, in every browser, until someone closes it, and a recording whose
@@ -640,6 +655,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result, section: section, dropRecording: dropRecording
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result, section: section, ownOffer: ownOffer, dropRecording: dropRecording
     };
 })(window);

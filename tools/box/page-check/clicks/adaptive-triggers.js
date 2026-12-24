@@ -184,15 +184,7 @@
         // -- The group at rest --
         B.step("the group");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Adaptive Triggers card");
-        // Where the board's pads come back to its own USB host, the made
-        // controller's pad arrives within seconds, and its offer would move
-        // the page under a list that is open.
-        for (var wait = 0; wait < 40 && !shown(document.querySelector(".pad-offer")); wait++) await B.sleep(200);
-        var offer = document.querySelector(".pad-offer");
-        if (shown(offer)) {
-            Array.from(offer.querySelectorAll("button")).filter(function (b) { return b.textContent.trim() === "Not Now"; })[0].click();
-            await B.waitFor(function () { return !shown(offer); }, 3000, "the offer of the made controller's own pad to go");
-        }
+        await B.ownOffer();
         var title = one(card(), ".card-head .hero-card-title", "the card's title");
         if (title.textContent !== "Adaptive Triggers") throw new Error("the card's title is " + JSON.stringify(title.textContent));
         if (!/^Configure trigger feedback effects on the assigned physical DualSense\./.test(title.title))

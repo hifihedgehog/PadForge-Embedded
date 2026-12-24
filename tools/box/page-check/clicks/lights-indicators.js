@@ -146,6 +146,7 @@
         }, 10000, "the controller's tab at rest");
         B.click(strip, "Lights & Sound");
         await B.waitFor(function () { return strip.getAttribute("aria-checked") === "true"; }, 5000, "the Lights & Sound button pressed");
+        await B.ownOffer();
 
         // -- The line --
         B.step("the line");
