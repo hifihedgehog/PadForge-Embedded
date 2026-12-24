@@ -69,10 +69,11 @@ NuGet's packages come from nuget.org as the project files name them.
 
     bash tools/libboxsound/build-libboxsound.sh ../sources/FFmpeg ../work-sound ../inputs/ffmpeg
 
-The fourth is the controller art: PadForge's 2D pictures, and its 3D models packed for the browser. The script that packs them is not in this repository yet, so take the art from a released program:
+The fourth is the controller art: PadForge's 2D pictures as they are, and its 3D models packed for the browser. It comes from the PadForge source that `build.sh` puts in `work/pf`, so run `bash tools/box/build.sh` once before it:
 
-    tar -xzf padforge-embedded-COMMIT-arm64.tar.gz -C ../inputs --strip-components=1 \
-        padforge-embedded-COMMIT-arm64/assets
+    mkdir -p ../inputs/assets/img
+    cp -r ../work/pf/PadForge.App/2DModels ../inputs/assets/img/
+    python3 -I -B tools/box/pack3d.py ../work/pf/PadForge.App/3DModels ../inputs/assets/models
     (cd ../inputs && find assets -type f | LC_ALL=C sort | xargs -d '\n' sha256sum > assets.sha256)
 
 ## The program
