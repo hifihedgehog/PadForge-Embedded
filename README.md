@@ -12,7 +12,7 @@
 
 It runs the code of [PadForge](https://github.com/hifihedgehog/PadForge) 7 on the Pi, with its mapping, dead zones, macros, shift layers, gyro, force feedback, lighting and profiles. You set it up on a web page the Pi serves, from a phone or from any browser on your network.
 
-![PadForge's page in a browser. The sidebar has the pages and two PlayStation controllers, and the first controller is open on Mappings with its picture](https://padforge.org/docs/embedded/images/the-page-mappings.webp)
+![PadForge's page in a browser. The sidebar has the pages and two PlayStation controllers, and the first controller is open on Mappings with its picture](screenshots/the-page-mappings.jpg)
 
 **Remote Play** brings the screen of a PC that runs PadForge 7 to a display at the Pi or to a browser. The game runs on that PC, and you play it in another room with the controllers on the Pi.
 
@@ -56,7 +56,7 @@ The setup network has no password, so someone nearby could read what you type on
 
 With a display on the Pi's HDMI port you need no phone. A controller or a keyboard picks the Wi-Fi there, types its password and links the Pi with your PC. The display cannot pair a Bluetooth controller, so start with one on a cable.
 
-![The first page on the Pi's display, with two PCs in the list and the rows Pair Another Device, Wi-Fi, Show the Access Code and Settings](https://padforge.org/docs/embedded/images/on-display-first-page.png)
+![The first page on the Pi's display, with two PCs in the list and the rows Pair Another Device, Wi-Fi, Show the Access Code and Settings](screenshots/on-display-first-page.png)
 
 If you gave Imager your Wi-Fi, the Pi joins it when it starts and opens no network of its own. It is made to take a network cable the same way, which has not been tried with a router yet. Open `http://NAME.local` with the name you gave the Pi. A Pi without a name of yours calls itself `padforge-embedded-` and the last four characters of its serial number, and your router's list of devices shows it. The first browser to visit gets the access code.
 
@@ -100,11 +100,11 @@ Two DualSense and two Switch Pro Controllers have each worked together on Window
 - On a display at the Pi's HDMI port, pick the PC with a controller. Hold **View** and **Menu** for a second to change the quality, the sound or the pointer, or to stop.
 - In a browser, open **Extras** and then **Remote Play** on the Pi's page, and press **Watch**. It has a pad for a touchscreen too.
 
-![A PC's picture on the Pi's display, with the menu for the quality, the sound and the pointer at the right](https://padforge.org/docs/embedded/images/remote-play-menu.png)
+![A PC's picture on the Pi's display, with the menu for the quality, the sound and the pointer at the right](screenshots/remote-play-menu.png)
 
 The first time, somebody at the PC has to press **Allow**. With **Let It Control This PC Too** checked there, you can also touch, click and type on the PC, at the Pi's display and in the browser. PadForge on the PC then makes an Xbox 360 controller for each of the Pi's controllers by itself, unless a computer or a console has them over the Pi's USB cable.
 
-![A magnifier, a crosshair and the name of a shift layer that the Pi has drawn over a PC's picture](https://padforge.org/docs/embedded/images/on-screen-magnifier.png)
+![A magnifier, a crosshair and the name of a shift layer that the Pi has drawn over a PC's picture](screenshots/on-screen-magnifier.png)
 
 On its own display the Pi draws PadForge's overlays, crosshairs, magnifier and Screen Overlays over that picture, and the Touch Controller and the Touchpad Overlay on a touch screen. Each has its page under **Extras**. On the screen of the computer at the cable, and in a browser, the Pi draws none of them.
 
