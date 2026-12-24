@@ -15,16 +15,10 @@
 //   words that it previews.
 // - Escape closes the list, which sends SourcePicker_DropDownClosed, and
 //   the box lets the preview go.
+// - The box sends the inputs anew within seconds of making the controller,
+//   often while the list is open. The open list is made again then, and
+//   Preview sends the entry the list holds at the press.
 // The run deletes the controller at the end, whatever happened before.
-//
-// It cannot pass yet. PadForge copies each input into the slot's list with
-// its descriptor, name, device and label alone (InputService.cs 9166-9177),
-// so no entry the Source picker lists carries a Description or a
-// PreviewFamily, and the box's MouseFamilyPreview pins none (Pin,
-// MouseFamilyPreview.cs 129-131). On a Raspberry Pi the mouse
-// fixture's slot listed 128 inputs, its nine mouse families among them,
-// and none carried either. The run stops at its first check until the
-// copy keeps them.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -91,6 +85,15 @@
         var box = select.nextSibling;
         var before = select.value;
         await B.openList(box, "the Source picker");
+        await B.listAtRest("the Source picker");
+        function held() { return Array.prototype.map.call(select.options, function (o) { return o.value; }).join(); }
+        var last = held(), restFrom = Date.now(), anew = 0;
+        await B.waitFor(function () {
+            var now = held();
+            if (now !== last) { last = now; restFrom = Date.now(); anew++; }
+            return Date.now() - restFrom >= 1500;
+        }, 15000, "the inputs to rest");
+        out.notes.push("the box sent the inputs anew " + anew + " times while the list was open");
         var pop = await B.listAtRest("the Source picker");
         var described = all(pop, ".ui-combo-item").filter(function (it) { return it.querySelector(".pm-src-description"); });
         if (!described.length) throw new Error("no entry of the open list shows a line under its name");
@@ -114,7 +117,8 @@
         await B.waitFor(function () { return heard.got.length === 1; }, 4000, "Preview's call");
         heard.stop();
         var arg = heard.got[0].arg;
-        if (!arg || arg.$ref !== choice.$id || !arg.line || typeof arg.line.$ref !== "number") throw new Error("Preview sent another entry or no line");
+        if (!arg || arg.$ref !== choice.$id || !arg.line || typeof arg.line.$ref !== "number")
+            throw new Error("Preview sent another entry or no line: " + JSON.stringify(arg) + " for the entry " + choice.$id);
         if (!popup() || select.value !== before) throw new Error("Preview closed the list or moved the pick");
         await B.waitFor(function () { var f = fp(); return f && f.Pinned && f.Pinned.$id === choice.$id; }, 6000, "the entry pinned");
         var fr = await B.fresh(), pinnedRef = fr.get(M.root().MouseFamilyPreview.$id, "Pinned");

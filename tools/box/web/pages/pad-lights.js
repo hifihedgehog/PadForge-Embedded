@@ -605,8 +605,8 @@
     // 6 apart, on the steel raised fill inside the soft steel line, which
     // turns cold under the pointer, each its color 3 in from its edge at
     // corners 3, and its tooltip the color's hex. A press of the left
-    // button (ClickMode Press, ClickBorder.cs 82-87), which leaves the
-    // focus where it was, or Enter or Space while it has the focus with no
+    // button (ClickMode Press, ClickBorder.cs 82-87), which gives the
+    // swatch no focus, or Enter or Space while it has the focus with no
     // modifier held (96-105), runs pick with the swatch's color as RRGGBB:
     // LightbarSwatch_Click (PadPage.xaml.cs 5568-5586) on the Lightbar card,
     // and KeyColorSwatch_Click (5498-5502) on the Key Colors card.

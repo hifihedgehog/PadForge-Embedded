@@ -9,8 +9,10 @@
 // (cdp.py's cdpMouse). What it checks:
 // - The mode picker shows each mode's parts, and its reset sets Player
 //   Number (10744-10787, DeviceSlotConfig.cs 1841-1843).
-// - Each swatch sets the single color to its own and the hex box shows it,
-//   and a press leaves the focus where it was. Enter and Space on a swatch
+// - Each swatch sets the single color to its own and the hex box shows it.
+//   A press clears the keyboard from a text box, as PadForge's window does
+//   for a part that takes none (MainWindow_PreviewMouseDown_ClearFocus,
+//   MainWindow.xaml.cs), and the swatch does not take it. Enter and Space on a swatch
 //   do the same, and Space with Shift held does nothing (ClickBorder.cs
 //   82-87 and 96-105, LightbarSwatch_Click, PadPage.xaml.cs 5568-5586).
 // - The hex box applies its text on Enter and when the focus leaves it,
@@ -201,10 +203,11 @@
             await realClick(sw, "swatch " + (i + 1));
             await holds(SINGLE, bytesOf(TAGS[i]), "swatch " + (i + 1) + "'s color");
             if (hexBox().value !== TAGS[i]) throw new Error("the hex box shows " + hexBox().value + " after swatch " + (i + 1));
-            if (document.activeElement !== red) throw new Error("the press on swatch " + (i + 1) + " moved the focus");
+            if (document.activeElement !== document.body)
+                throw new Error("the press on swatch " + (i + 1) + (document.activeElement === red ? " left the keyboard in the R box" : " gave the keyboard away"));
             swatchChecks.push("the swatch tipped #" + TAGS[i] + ", pressed with the real mouse while the R box held the focus, sets LightbarRed, "
                 + "LightbarGreen and LightbarBlue to " + bytesOf(TAGS[i]).join(", ") + ", read on a fresh connection, the hex box shows "
-                + TAGS[i] + ", and the focus stays on the R box");
+                + TAGS[i] + ", and the R box has the keyboard no longer");
             // The positive control: the color stays long enough for the
             // box's lighting to send it to the DualSense.
             if (i === TAGS.length - 1) await B.sleep(1500);

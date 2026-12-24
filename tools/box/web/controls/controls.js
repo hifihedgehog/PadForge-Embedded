@@ -1436,13 +1436,15 @@
         }
 
         // The options as the open list shows them: each one's group, words,
-        // whether it is disabled or hidden and its description.
+        // whether it is disabled or hidden and its description. Where the
+        // page draws the items itself (boxItemView) the value counts too,
+        // since such an item acts on the object its value names.
         function optionsNow() {
             var all = [];
             for (var i = 0; i < select.options.length; i++) {
                 var o = select.options[i];
                 var g = o.parentNode && o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : null;
-                all.push([g, o.textContent, o.disabled, o.hidden, o.getAttribute("data-description")]);
+                all.push([g, o.textContent, o.disabled, o.hidden, o.getAttribute("data-description"), select.boxItemView ? o.value : null]);
             }
             return JSON.stringify(all);
         }
