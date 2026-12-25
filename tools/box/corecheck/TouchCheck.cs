@@ -647,19 +647,26 @@ static class TouchCheck
             var now = device.GetCurrentState();
             return $"A {(now.Buttons[0] ? "down" : "up")}, stick {Math.Sign(now.Axis[0] - 32767)}{Math.Sign(now.Axis[1] - 32767)}";
         }
+        // What waits for the windows' thread can overtake a touch that came
+        // before it, so a touch may take a moment more.
+        void Shows(string what, string wanted)
+        {
+            Until(() => Plays() == wanted);
+            Is(what, Plays(), wanted);
+        }
         var (ax, ay) = Middle(a);
         var (sx, sy) = Middle(stick);
         Do(TouchStep.Down, 1, ax, ay);
-        Is("a finger presses A", Plays(), "A down, stick 00");
+        Shows("a finger presses A", "A down, stick 00");
         Is("the display draws A anew and no more", Until(() => layer.Look(over, 0)) && layer.Changed.Width < 400 && layer.Changed.Height < 400);
         Do(TouchStep.Down, 2, sx, sy);
         Do(TouchStep.Move, 2, sx + 80, sy - 80);
-        Is("another moves the stick, and A stays", Plays(), "A down, stick 1-1");
+        Shows("another moves the stick, and A stays", "A down, stick 1-1");
         Do(TouchStep.Up, 1, ax, ay);
-        Is("A lifts, and the stick stays", Plays(), "A up, stick 1-1");
+        Shows("A lifts, and the stick stays", "A up, stick 1-1");
         desk.Stands(new TouchStand(new TouchPlane(1920, 1080, 0, 0, 0, 0, 1920, 1080), Over: false));
         windows.FlushForTest();
-        Is("the menu comes up, and the stick is let go", Plays(), "A up, stick 00");
+        Shows("the menu comes up, and the stick is let go", "A up, stick 00");
         desk.Stands(new TouchStand(new TouchPlane(1920, 1080, 0, 0, 0, 0, 1920, 1080), Over: true));
         Do(TouchStep.Up, 2, sx, sy);
 
@@ -674,12 +681,12 @@ static class TouchCheck
         Is("until it is let go", Until(() => asked.Calls.Contains("hold False")));
         Do(TouchStep.Down, 4, grip.X + grip.W / 2, grip.Y + grip.H / 2);
         Do(TouchStep.Up, 4, grip.X + grip.W / 2, grip.Y + grip.H / 2);
+        Is("a tap opens its menu", Until(() => windows.WindowsForTest().Any(w => w.Kind == "Menu")));
         var menu = windows.WindowsForTest().SingleOrDefault(w => w.Kind == "Menu").Place;
-        Is("a tap opens its menu", menu.H > 0);
         // Hide and Switch Pad. Arrange is on the page in the browser alone.
         Do(TouchStep.Down, 5, menu.X + menu.W / 2, menu.Y + menu.H * 3 / 4);
         Do(TouchStep.Up, 5, menu.X + menu.W / 2, menu.Y + menu.H * 3 / 4);
-        Is("whose lower row is Switch Pad", asked.Calls.Contains("switch 1") && !asked.Calls.Contains("arrange"));
+        Is("whose lower row is Switch Pad", Until(() => asked.Calls.Contains("switch 1")) && !asked.Calls.Contains("arrange"));
 
         // Windows and pictures in memory. A slider on the page has the pad made
         // anew at each step.

@@ -192,6 +192,8 @@ get80() {
 follow() {
     local fa fp fh fpath
     read -r fa fp fh fpath < <(python3 -I -c 'import sys, urllib.parse as up; p = up.urlsplit(sys.argv[1]); print(p.hostname, p.port, p.netloc, p.path + ("?" + p.query if p.query else ""))' "$(header Location)")
+    # Nothing finds the box by its name in here.
+    [ "$fa" != "$here" ] || fa=$addr
     python3 -I "$t/http.py" "$fa" "$fp" "$fh" "$fpath" "$t" GET
 }
 # raw HEX: sends the bytes HEX to port 80 of $addr, closes its side and
@@ -286,6 +288,8 @@ rpid=$!
 for _ in $(seq 1 50); do ss -Hltn 'sport = :80' | grep -q . && break; sleep 0.1; done
 ss -Hltn 'sport = :80' | grep -q . || { echo "the redirect did not listen"; cat "$t/activate.log"; exit 1; }
 me=$(hostname)
+# The box's name as the redirect writes it (host_of in setup-redirect).
+here=$(printf %s "${me%%.*}" | tr A-Z a-z).local
 local_host="127.0.0.1:$port"
 echo "state file made: $([ -s "$state" ] && echo yes || echo no), mode $(stat -c %a "$state"), code used: $(used)"
 c=$(code)
@@ -371,13 +375,13 @@ echo "/ with a wrong code: $s, the view $(has '<title>Access Code</title>' "$t/b
 
 # The redirect on port 80, while the code is unused.
 s=$(get80 "$me.local" /)
-echo "port 80 on 127.0.0.1, /: $s, to http://127.0.0.1:$port/ $(to "http://127.0.0.1:$port/"), cache $(header Cache-Control)"
+echo "port 80 at the box's name, /: $s, to the same name $(to "http://$here:$port/"), cache $(header Cache-Control)"
 s=$(follow)
 echo "  followed: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body")"
 s=$(get80 "$me.local" "/?code=$c")
-echo "  /?code= and the code: $s, the code kept in the Location $(to "http://127.0.0.1:$port/?code=$c"), not followed"
+echo "  /?code= and the code: $s, the code kept in the Location $(to "http://$here:$port/?code=$c"), not followed"
 addr=10.42.0.2
-s=$(get80 "$me.local" "/?a=1&b=%2F")
+s=$(get80 10.42.0.2 "/?a=1&b=%2F")
 echo "port 80 on the second address, /?a=1&b=%2F: $s, to the same path and query there $(to "http://10.42.0.2:$port/?a=1&b=%2F")"
 s=$(follow)
 echo "  followed: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body")"
@@ -397,20 +401,21 @@ s=$(follow)
 echo "  followed: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
 addr=127.0.0.1
 root="http://127.0.0.1:$port/"
+named="http://$here:$port/"
 s=$(get80 evil.example /)
 echo "port 80 with Host evil.example: $s, to 127.0.0.1 $(to "$root")"
 s=$(get80 "$me.local" //evil.example/x)
-echo "  //evil.example/x: $s, to that path on 127.0.0.1 $(to "http://127.0.0.1:$port//evil.example/x"), host of the Location $(python3 -I -c 'import sys, urllib.parse as up; print(up.urlsplit(sys.argv[1]).hostname)' "$(header Location)")"
+echo "  //evil.example/x: $s, to that path at the box's name $(to "http://$here:$port//evil.example/x"), host of the Location $(python3 -I -c 'import sys, urllib.parse as up; print(up.urlsplit(sys.argv[1]).hostname)' "$(header Location)")"
 s=$(get80 "$me.local" http://evil.example/)
-echo "  an absolute target: $s, to the root $(to "$root")"
+echo "  an absolute target: $s, to the root $(to "$named")"
 s=$(get80 "$me.local" '/"<x>')
-echo "  a target with a quote and angle brackets: $s, to the root $(to "$root")"
+echo "  a target with a quote and angle brackets: $s, to the root $(to "$named")"
 s=$(get80 "$me.local" "/$(printf 'a%.0s' $(seq 1 2100))")
-echo "  a target of 2,101 characters: $s, to the root $(to "$root")"
+echo "  a target of 2,101 characters: $s, to the root $(to "$named")"
 s=$(get80 "$me.local" / HEAD)
-echo "  HEAD /: $s, to the root $(to "$root")"
+echo "  HEAD /: $s, to the root $(to "$named")"
 s=$(get80 "$me.local" / POST)
-echo "  POST /: $s, to the root $(to "$root")"
+echo "  POST /: $s, to the root $(to "$named")"
 s=$(raw "$(hexof 'GET /')c3a9$(hexof ' HTTP/1.1')0d0a0d0a")
 echo "  a target with a byte outside ASCII: $s, to the root $(to "$root")"
 s=$(raw "$(hexof 'GET /a b HTTP/1.1')0d0a0d0a")
@@ -632,11 +637,11 @@ echo "  after one that asked for Japanese: $s, $(language), the page's words $(w
 s=$(ASKS=de get "$local_host" / GET send "$t/jar")
 echo "  after a second browser that asked for German: $s, $(language), the page's words $(words)"
 s=$(get80 "$me.local" "/?code=$c")
-echo "port 80 after, /?code= and the code: $s, the code kept $(to "http://127.0.0.1:$port/?code=$c")"
+echo "port 80 after, /?code= and the code: $s, the code kept $(to "http://$here:$port/?code=$c")"
 s=$(follow)
 echo "  followed: $s, the page $(has '<title>PadForge</title>' "$t/body"), the view $(has '<title>Access Code</title>' "$t/body")"
 s=$(get80 "$me.local" /)
-echo "port 80 after, /: $s, to the root $(to "http://127.0.0.1:$port/")"
+echo "port 80 after, /: $s, to the root $(to "$named")"
 s=$(follow)
 echo "  followed, no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
 

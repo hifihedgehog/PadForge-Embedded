@@ -10,6 +10,8 @@ carries that mark. So an entry stays English when
   (s_boxWords in model/PlatformWords.cs), or
 - its key is in neither, so that nothing is ever sent for it.
 
+An entry whose text this check cannot read is listed as well.
+
 A key of PadForge's in a table that never goes through BoxWords is listed
 too. MEANT holds the entries that differ on purpose, each with its reason. One
 that no longer differs is listed as well, so the list stays true.
@@ -33,18 +35,23 @@ WEB = os.path.join(BOXDIR, "web")
 MEANT = {
 }
 
-LITERAL = r'"(?:[^"\\\n]|\\.)*"'
+LITERAL = r'(?:"(?:[^"\\\n]|\\.)*"|String\.fromCharCode\(0x[0-9A-Fa-f]+\))'
 ENTRY = re.compile(r'(?<![\w.$"])"?([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)"?\s*:\s*(' + LITERAL + r'(?:\s*\+\s*' + LITERAL + r')*)\s*(?=[,}\n/])')
+# The start of an entry, whatever stands behind it.
+START = re.compile(r'(?<![\w.$"])"?([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)"?\s*:')
+# A name for one character, which entries join like a literal.
+NAMED = re.compile(r'\bvar ([A-Z]+) = (String\.fromCharCode\(0x[0-9A-Fa-f]+\));')
 SIMPLE = {"n": "\n", "r": "\r", "t": "\t", "0": "\0", "b": "\b", "f": "\f", "v": "\v"}
 
 
 def text_of(literals):
     """The text of one or more joined literals, whose escapes C# and
-    JavaScript share."""
+    JavaScript share. JavaScript's String.fromCharCode of one code is one
+    too."""
     def one(m):
         e = m.group(1)
         return chr(int(e[1:], 16)) if len(e) > 1 else SIMPLE.get(e, e)
-    joined = "".join(s[1:-1] for s in re.findall(LITERAL, literals))
+    joined = "".join(s[1:-1] if s[0] == '"' else "\\u%04x" % int(s[s.index("(") + 1:-1], 16) for s in re.findall(LITERAL, literals))
     out = re.sub(r"\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)", one, joined)
     return out.encode("utf-16", "surrogatepass").decode("utf-16")
 
@@ -97,8 +104,15 @@ def main():
             rel = os.path.relpath(path, WEB).replace(os.sep, "/")
             with open(path, encoding="utf-8") as f:
                 source = without_comments(f.read())
+            for named, literal in NAMED.findall(source):
+                source = re.sub(r"\+(\s*)" + named + r"\b", lambda m: "+" + m.group(1) + literal, source)
             ranges = list(tables(source))
             files += bool(ranges)
+            read = {m.start() for m in ENTRY.finditer(source)} | {
+                i for m in re.finditer(LITERAL, source) for i in range(m.start(), m.end())}
+            for a, b in ranges:
+                listed += ["%s:%d %s: this check cannot read its text" % (rel, source.count("\n", 0, m.start()) + 1, m.group(1))
+                           for m in START.finditer(source, a, b) if m.start() not in read]
             for m in ENTRY.finditer(source):
                 key, text = m.group(1), text_of(m.group(2))
                 inside = any(a <= m.start() < b for a, b in ranges)

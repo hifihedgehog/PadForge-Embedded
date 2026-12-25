@@ -150,7 +150,7 @@ def main():
                 "if ss -ltnH 'sport = :8088' | grep -q .; then echo 8088; else echo 8080; fi; hostname -I"
                 % (sudo, state)).decode().split()
     code = lines[0] if lines else ""
-    if len(code) != 6 or not code.isdigit():
+    if len(code) not in (6, 8) or not code.isdigit():
         sys.exit("no access code read from %s" % box)
     port = lines[1] if len(lines) > 1 else ""
     host = lines[2] if len(lines) > 2 else ""
