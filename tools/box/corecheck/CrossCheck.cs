@@ -964,6 +964,8 @@ static partial class CrossCheck
         SettingsManager.ActiveProfileId = null;
         SettingsManager.Profiles.Remove(profile);
 
+        AskedAllTheTime(Turn);
+
         // A macro's step names one by its number, or all of them.
         Interlocked.Or(ref core.Input.Engine.ToggleScreenOverlayMask, 1 << 2);
         Turn(200);
@@ -980,6 +982,45 @@ static partial class CrossCheck
         Turn();
         Is("it comes back, and so do they", $"{first.IsRunning} {mark.IsRunning} {tv.Paint().Drawn()}", "True True 100,50 to 976,556");
         core.Input.Stop();
+    }
+
+    /// <summary>A macro that is always on and shows pictures asks for them
+    /// hundreds of times a second. A pass still comes to its end, so the pages
+    /// have their turn. The pictures are read from the profile's own text.
+    /// </summary>
+    static void AskedAllTheTime(Action<int> turn)
+    {
+        string One(int width, int height)
+        {
+            using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+            bitmap.Erase(SKColors.Red);
+            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            return Convert.ToBase64String(data.AsSpan());
+        }
+        string large = One(800, 800), frames = string.Join(",", Enumerable.Repeat(large, KeyboardScreenService.MaxFrames));
+        Is("a step has its eight pictures, and no ninth", KeyboardScreenService.OverlayFrames(frames + "," + large).Count.ToString(), "8");
+        Is("a picture larger than PadForge writes one is none", KeyboardScreenService.OverlayFrames(One(801, 8) + "," + One(8, 801) + "," + One(8, 8)).Count.ToString(), "1");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        int read = KeyboardScreenService.OverlayFrames(string.Concat(Enumerable.Repeat("A,", 1_000_000))).Count;
+        read += new MacroAction { DreamcastFrames = string.Concat(Enumerable.Repeat("A,", 1_000_000)) }.DreamcastFrameCount;
+        Is("a million that are none cost little", read == 0 && clock.ElapsedMilliseconds < 2000, clock.ElapsedMilliseconds + " ms");
+
+        using var end = new CancellationTokenSource(10_000);
+        var macro = new Thread(() =>
+        {
+            while (!end.IsCancellationRequested)
+            {
+                KeyboardScreenService.RequestShow(0, KeyboardScreenKind.Overlay, 5, frames, 1000, 1);
+                Thread.Sleep(1);
+            }
+        });
+        macro.Start();
+        clock.Restart();
+        turn(500);
+        Is("a macro asks for pictures all the time, and the pages have their turn", clock.ElapsedMilliseconds < 5000, clock.ElapsedMilliseconds + " ms");
+        end.Cancel();
+        macro.Join();
+        turn(200);
     }
 
     /// <summary>What WPF draws on Windows for some looks, pixel by pixel: o is

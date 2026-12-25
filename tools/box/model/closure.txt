@@ -175,7 +175,6 @@ PadForge.App/Common/Input/WinUsbKeyboards/HidKeyboardReports.cs
 PadForge.App/Common/Input/WinUsbKeyboards/KeyboardTakeovers.cs
 PadForge.App/Services/Automation/Web/WebDoor.cs
 PadForge.App/Services/Automation/Web/WebSettings.cs
-PadForge.App/Services/DreamcastScreenService.cs
 PadForge.App/Services/WebAnswer.cs
 PadForge.App/ViewModels/SettingsViewModel.cs
 PadForge.App/Common/LanguageCatalog.cs

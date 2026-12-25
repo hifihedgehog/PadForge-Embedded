@@ -8243,6 +8243,27 @@
     "parts": [
       {
         "first": 1,
+        "last": 284
+      },
+      {
+        "text": "\n        /// <summary>The box's: the requests that wait as a pass begins. A macro\n        /// that is always on asks hundreds of times a second, and a show's pictures\n        /// are unpacked here, on the thread that every page waits for, so a pass\n        /// that went on until none is left would never end. Of the shows for one\n        /// target the last alone is played, which would take the place of the\n        /// others.</summary>\n        private void TakeRequests(KeyboardScreenInfo[] screens, long now)\n        {\n            var taken = new List<Request>();\n            for (int left = _requests.Count; left > 0 && _requests.TryDequeue(out var request); left--)\n            {\n                if (request is ShowRequest { Frames.Length: > 0 } show)\n                    taken.RemoveAll(r => r is ShowRequest s && s.Kind == show.Kind && s.Overlay == show.Overlay\n                        && (s.PadIndex == show.PadIndex || s.Kind == KeyboardScreenKind.Overlay));\n                taken.Add(request);\n            }\n            foreach (var request in taken) Apply(request, screens, now);\n        }"
+      },
+      {
+        "first": 285,
+        "last": 440
+      },
+      {
+        "text": "            TakeRequests(screens, now);"
+      },
+      {
+        "first": 442,
+        "last": 469
+      },
+      {
+        "text": "            TakeRequests(Array.Empty<KeyboardScreenInfo>(), now);"
+      },
+      {
+        "first": 471,
         "last": 1117
       },
       {
@@ -8250,10 +8271,34 @@
       },
       {
         "first": 1124,
+        "last": 1245
+      },
+      {
+        "text": "            foreach (var part in frames.Split(',', MaxFrames + 1))"
+      },
+      {
+        "first": 1247,
+        "last": 1261
+      },
+      {
+        "text": "            foreach (var part in frames.Split(',', MaxFrames + 1))"
+      },
+      {
+        "first": 1263,
+        "last": 1291
+      },
+      {
+        "text": "            // The box's: PadForge writes each of these pictures as a PNG of 800 by\n            // 800 at most (ImportFrame). One of thousands of pixels a side takes\n            // seconds to unpack.\n            if (png.Length < 24 || System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(png) != 0x89504E470D0A1A0A\n                || System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16)) > KeyboardScreenFormats.OverlayFrameSide\n                || System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20)) > KeyboardScreenFormats.OverlayFrameSide) return null;"
+      },
+      {
+        "first": 1292,
         "last": 1415
       }
     ],
     "check": {
+      "284": "}",
+      "441": "while (_requests.TryDequeue(out var request)) Apply(request, screens, now);",
+      "470": "while (_requests.TryDequeue(out var request)) Apply(request, Array.Empty<KeyboardScreenInfo>(), now);",
       "1110": "/// while the service is not running.</summary>",
       "1111": "internal string SubsystemLines()",
       "1117": "var lines = new List<string>();",
@@ -8261,12 +8306,44 @@
       "1121": "if (!Array.Exists(screens, x => x.Kind == KeyboardScreenKind.Strike7))",
       "1123": "KindName(KeyboardScreenKind.Strike7), RouteText(_host.Strike7Status)));",
       "1124": "if (screens.Length == 0)",
+      "1246": "foreach (var part in frames.Split(','))",
+      "1262": "foreach (var part in frames.Split(','))",
+      "1291": "catch (FormatException) { return null; }",
+      "1292": "var (width, height) = KeyboardScreenFormats.SizeOf(kind);",
       "1415": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "c4794464ba42ca76",
-    "left": "a659308e9638df08"
+    "sha": "9a134b54daeab658",
+    "left": "4eedb8693d8b9289"
+  },
+  {
+    "name": "DreamcastScreenService.cs",
+    "source": "PadForge.App/Services/DreamcastScreenService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 530
+      },
+      {
+        "text": "            // The box's: a page reads how many there are, and a profile's text can\n            // have millions of entries that are none. Each of those costs an\n            // exception.\n            foreach (var part in frames.Split(',', MaxFrames + 1))"
+      },
+      {
+        "first": 532,
+        "last": 700
+      }
+    ],
+    "check": {
+      "527": "public static List<byte[]> DecodeFrames(string frames)",
+      "531": "foreach (var part in frames.Split(','))",
+      "533": "if (list.Count == MaxFrames) break;",
+      "534": "if (TryDecode(part.Trim(), out var image)) list.Add(image);",
+      "700": "}"
+    },
+    "prefix": "",
+    "suffix": "",
+    "sha": "15c7fdf9fac79406",
+    "left": "cd1356c2c35d310d"
   },
   {
     "name": "MainWindow.DeviceChange.cs",
