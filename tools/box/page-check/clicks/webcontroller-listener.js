@@ -143,7 +143,9 @@
         old = phone;
         M.invoke(e(), "EngineToggleRequested", null);
         await gone(old, "as the engine stopped");
-        await B.waitFor(function () { return main().IsEngineRunning === false; }, 20000, "the engine to stop");
+        // IsEngineRunning goes off as the stop begins. A start before its end
+        // does nothing (InputService.cs, Start).
+        await B.waitFor(function () { return main().IsEngineRunning === false && e().EngineStateKey === "Stopped"; }, 20000, "the engine to stop");
         await stopped(name, "with the engine stopped");
         same("the switch", e().EnableWebController, true);
         M.invoke(e(), "EngineToggleRequested", null);
