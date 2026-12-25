@@ -4,7 +4,7 @@
 // ground away while it is open, four ways: the card's view goes to Picture,
 // which hides the List view's tools (IsButtonsListView, PadPage.xaml
 // 3128-3129), the slot's type changes (ChangeSlotType, MainWindow.xaml.cs
-// 4924), the window loses the focus, and the controller's page gives way to
+// 4927), the window loses the focus, and the controller's page gives way to
 // Home, which takes the section off the page, as WPF closes a Popup that is
 // unloaded (CloseOnUnloaded, Popup.cs 360-369 and 420-423). While it is
 // open the popup holds the mouse (StaysOpen False, PadPage.xaml 3159,

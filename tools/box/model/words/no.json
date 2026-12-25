@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Sammenkoble en enhet til",
   "Extras_RemoteLink_PairHowTo": "Sl\u00e5 p\u00e5 Fjernkobling i PadForge p\u00e5 den andre enheten. Den vises her, og du sammenligner en kort kode p\u00e5 begge skjermene.",
   "RemoteLink_PairTitle": "Sammenkoble med en annen enhet?",
-  "Import_Tr_RemoteTarget": "reWASD sendte denne kontrolleren til en annen enhet via en adapter. PadForge spiller den av p\u00e5 denne enheten, og Fjernkobling sender den til en annen enhet som kj\u00f8rer PadForge.",
+  "Import_Tr_RemoteTarget": "reWASD sendte denne kontrolleren til en annen enhet via en adapter. PadForge bruker den p\u00e5 denne enheten, og Fjernkobling sender den til en annen enhet som kj\u00f8rer PadForge.",
   "Extras_RemoteLink_NoPaired": "Ingen sammenkoblede enheter.",
   "Extras_RemoteLink_NoNearby": "Ingen usammenkoblede enheter i n\u00e6rheten.",
   "RemoteLink_PairedPeers": "Sammenkoblede enheter",

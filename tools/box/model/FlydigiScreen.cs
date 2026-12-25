@@ -82,7 +82,7 @@ namespace PadForge
 
         /// <summary>The first line of CheckOptedInDrivers, which MainWindow
         /// runs at its start once the engine has been started or left off
-        /// (MainWindow.xaml.cs 2734 and 3300): an Apex 4 that a cut-off send
+        /// (MainWindow.xaml.cs 2737 and 3303): an Apex 4 that a cut-off send
         /// left without a driver gets it back. The method's other lines look
         /// after WinUSB opt-ins, which the box has none of.</summary>
         internal void GiveBackApex4() => GiveBackFlydigiScreenBindings();

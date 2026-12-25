@@ -1,6 +1,6 @@
-// Checks the menu editor's More fold (Views/PadPage.xaml 17255-17472) on a
+// Checks the menu editor's More fold (Views/PadPage.xaml 17254-17471) on a
 // box. The run makes slot 1 as Add a Controller's Xbox tile does when the
-// box lists no slot (MainWindow.xaml.cs 6302-6319), adds a menu with New
+// box lists no slot (MainWindow.xaml.cs 6305-6322), adds a menu with New
 // Menu, opens the fold, drives each control it shows and reads each write
 // back on a fresh connection. Click's Record goes as the Records of
 // clicks/menus-cells.js do: twice where the slot has a device online, and
@@ -8,7 +8,7 @@
 // (RecorderService.cs 301-351). Layer shows only while the slot has shift
 // layers or the menu a scope, and Layer Holds the Menu Open only once a
 // layer is named, so a new slot passes over both. Show on Web Controller
-// shows on a Touch Grid menu (MenuEditorItem.cs 325), so the run sets the
+// shows on a Touch Grid menu (MenuEditorItem.cs 347), so the run sets the
 // style to Touch Grid for it and puts the style back. At the end the run
 // removes the menu, and the slot if it made it, whatever happened before.
 // The notes name no slot or device: they give counts and indexes only.

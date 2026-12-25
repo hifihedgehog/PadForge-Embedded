@@ -1,10 +1,11 @@
 // Checks Keep the Game's Color in the Lighting card (pages/pad-lights.js,
-// holdRow, PadPage.xaml 11921-11946) on a box with a DualSense: the test one
+// holdRow, PadPage.xaml 11928-11953) on a box with a DualSense: the test one
 // that tools/linux-probe/uhid-persona.c makes. The run makes an Xbox
 // controller holding that device, whose games color no DualSense, so the row
 // is not there. As a PlayStation controller with a DualSense's profile it
 // shows the row (GameColorHold.cs 73-75), in Player Number with Input Reactive
-// off alone, where a game's color stays (65-66).
+// off alone, where a game's color stays (65-66). The line under it, which says
+// that a game takes over, comes and goes with it.
 //
 // Its list has PadForge's times but Until the Game Closes, which needs a view
 // of the game's PC (model/PageRoot.cs, GameColorHoldRoot). A pick writes the
@@ -42,8 +43,10 @@
         var f = await B.fresh(), got = f.get(cfgId, prop);
         if (got !== want) throw new Error("a fresh connection reads " + prop + " " + got + " " + when + ", not " + want);
     }
+    function line() { return card() && card().querySelector(".lightbar-games-line"); }
     async function rowShows(want, when) {
-        await B.waitFor(function () { return shown(row()) === want; }, 8000, "the row to " + (want ? "show" : "hide") + " " + when);
+        await B.waitFor(function () { return shown(row()) === want && shown(line()) === want; }, 8000,
+            "the row and the line on games to " + (want ? "show" : "hide") + " " + when);
     }
     // The list's items, in its order, are the box's words for these times.
     function lists(want, when) {
@@ -77,7 +80,7 @@
         await B.section(slot, "Lights & Sound");
         await B.ownOffer();
         await B.waitFor(function () { return shown(card()) && selectWith("Static"); }, 10000, "the Lighting card");
-        if (caps().gameColorHold !== false || row()) throw new Error("an Xbox controller shows the row, whose games color no DualSense");
+        if (caps().gameColorHold !== false || row() || line()) throw new Error("an Xbox controller shows the row or the line on games, whose games color no DualSense");
 
         B.step("a DualSense");
         M.invoke(M.root(), "ChangeSlotType", { PadIndex: slot, Type: "PlayStation" });
@@ -110,7 +113,7 @@
         await rowShows(false, "with Input Reactive on");
         await B.comboPick(selectWith("Random"), function (o) { return o.value === "Off"; }, "the Input Reactive picker");
         await rowShows(true, "with Input Reactive off again");
-        out.records.push({ line: 11923, check: "the row shows in Player Number with Input Reactive off, and hides in Static and with Input Reactive on" });
+        out.records.push({ line: 11923, check: "the row and the line on games show in Player Number with Input Reactive off, and hide in Static and with Input Reactive on" });
 
         // A device from a PC's settings, which holds the time the box leaves out.
         B.step("Until the Game Closes");

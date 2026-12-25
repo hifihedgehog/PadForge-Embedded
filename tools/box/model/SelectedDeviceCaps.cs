@@ -73,7 +73,8 @@ namespace PadForge.ViewModels
         public bool ledStripsCard { get; private set; }
         /// <summary>Whether a game's color reaches the device through this
         /// pad's virtual controller (GameColorHold.Reaches), which shows the
-        /// row for how long it stays (GameColorHoldHost).</summary>
+        /// row for how long it stays and the line on games under it
+        /// (GameColorHoldHost).</summary>
         public bool gameColorHold { get; private set; }
 
         /// <summary>The record of the loop's locals, the route lines'
@@ -267,9 +268,10 @@ namespace PadForge.Views
         /// (5454-5461). The facts carry its visibility.</summary>
         internal System.Windows.Controls.Border KeyColorsCard = new() { Visibility = System.Windows.Visibility.Collapsed };
 
-        /// <summary>The host of the row for how long a game's color stays
-        /// (PadPage.xaml, GameColorHoldHost), collapsed as the markup starts it.
-        /// The page draws the row, and the facts carry its visibility.</summary>
+        /// <summary>The host of the row for how long a game's color stays and
+        /// the line on games under it (PadPage.xaml, GameColorHoldHost),
+        /// collapsed as the markup starts it. The page draws both, and the facts
+        /// carry its visibility.</summary>
         internal System.Windows.Controls.Border GameColorHoldHost = new() { Visibility = System.Windows.Visibility.Collapsed };
 
         /// <summary>Works the facts out now.</summary>

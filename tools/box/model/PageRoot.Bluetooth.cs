@@ -20,7 +20,7 @@ public sealed partial class PageRoot
         _bluetooth = new BoxBluetooth(Bluetooth, work => _core.Post(work));
         _ = _bluetooth.StartAsync();
         // PadForge's PairCommand raises PairRequested, which MainWindow
-        // answers with the Pair dialog (MainWindow.xaml.cs 1010-1014). The
+        // answers with the Pair dialog (MainWindow.xaml.cs 1013-1017). The
         // box's dialog is the page's, held open here.
         _main.Devices.PairRequested += (_, _) => Bluetooth.PairOpen = true;
     }

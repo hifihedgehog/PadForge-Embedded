@@ -61,7 +61,7 @@
         Extras_Note_GameTelemetry: "The values are the Game Telemetry row on [Devices]. Map them in a " +
             "controller\u2019s Mappings section or use them to trigger macros.", // 473
         Extras_HeadTracking_Sources: "Sources",                      // 475
-        Extras_HeadTracking_UdpHint: "OpenTrack and anything that sends its UDP format.", // 476
+        Extras_HeadTracking_UdpHint: "OpenTrack and any program that sends OpenTrack\u2019s UDP format.", // 476
         Extras_HeadTracking_Range: "Range",                          // 477
         Extras_HeadTracking_AxisNote: "Per-Axis Range. Zero follows the range above.", // 478
         Extras_GameTelemetry_UnknownGames: "Games PadForge Does Not Know", // 479
@@ -95,9 +95,9 @@
         Dashboard_RemoteLinkPort: "Remote Link Port",                // 804
         Dashboard_MotionServerPort: "Motion Server Port",            // 805
         Dashboard_DsuFooter: "Provides gyro and accelerometer data to Cemu, Dolphin, Yuzu, etc.", // 806
-        Dashboard_HeadTrackingFooter: "Works with OpenTrack and any tracker that sends its UDP output or writes " +
-            "FreeTrack 2.0 shared memory, and with an OpenXR runtime on this machine that can run a session in the " +
-            "background.",                                           // 1018
+        Dashboard_HeadTrackingFooter: "Works with OpenTrack and any tracker that sends OpenTrack\u2019s UDP output or " +
+            "writes FreeTrack 2.0 shared memory, and with an OpenXR runtime on this machine that can run a session in " +
+            "the background.",                                       // 1018
         Dashboard_WebController: "Web Controller",                   // 1038
         Dashboard_WebDescription: "Use a phone or tablet as a controller. Nothing to install on the phone.", // 1039
         Dashboard_EnableWeb: "Enable Web Controller Server",         // 1040
@@ -240,7 +240,7 @@
         Dashboard_TwitchChatDisplayOff: "The picture needs the Web Controller and its plain HTTP address. Turn on " +
             "Also Serve Plain HTTP on the Web Controller page, under More. This PC Only is enough for OBS on this PC.", // 6255
         Dashboard_TwitchChatFooter: "Viewers take turns with !claim and skip a command with !skip. The newest 20 " +
-            "commands wait in line, and a command plays for at most 10 seconds.", // 6256
+            "commands wait in line, and a command runs for at most 10 seconds.", // 6256
         TwitchChat_ManageButton: "Manage Chat Commands",             // 6257
         TwitchChat_DialogTitle: "Chat Commands",                     // 6258
         TwitchChat_DialogSubtitle: "Each word is a button on the Twitch Chat row. A viewer types it with an " +

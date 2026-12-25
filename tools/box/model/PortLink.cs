@@ -20,7 +20,7 @@ namespace BoxModel
     /// <para>The stop sets what the teardown sets, on the pad PadForge's own
     /// output handlers write: the FeedbackPadIndex of the virtual controller
     /// presented on the port (HMaestroVirtualController.cs 1705 and 1905),
-    /// which a slot reorder moves with the controller (RetargetToPad,
+    /// which a slot reorder moves with the controller (RetargetToPads,
     /// 808-811). Those are the four motor values and the game's force, whose
     /// comment there says a slot kept the last constant or spring force on a
     /// real wheel without it (4238-4245). A Novint Falcon and any other force
@@ -83,6 +83,7 @@ namespace BoxModel
                 var states = engine.VibrationStates;
                 if (pad < 0 || pad >= states.Length || states[pad] == null) return -1;
                 Silence((HMaestroFfbDecoder)s_decoder.GetValue(vc), states[pad]);
+                EndDeckRumble(vc, states[pad]);
                 s_pack.SetValue(vc, 0L);
                 return pad;
             }
@@ -117,6 +118,18 @@ namespace BoxModel
             vib.ConditionAxisCount = 0;
             vib.DeviceGain = 255;
         }
+
+        /// <summary>Ends the rumble that the virtual Steam Deck keeps apart
+        /// from its motors. A haptic plays over it and gives the motors back
+        /// to it at its end (HMaestroVirtualController.cs 1857-1874), so
+        /// motors at zero alone would turn again after a haptic. A rumble of
+        /// zero clears it, and a haptic still playing ends with it.</summary>
+        internal static void EndDeckRumble(HMaestroVirtualController vc, PadForge.Engine.Vibration vib)
+            => vc.DecodeDeckFeature(DeckRumbleOff, vib);
+
+        // A Deck's report of a game's rumble, at no strength on both sides
+        // (HMaestroVirtualController.cs 1762-1765).
+        private static ReadOnlySpan<byte> DeckRumbleOff => [0xEB, 9, 0, 0, 0, 0, 0, 0, 0];
 
         // The Device Control report's operation 4 (HMaestroFfbDecoder.cs 751).
         private static ReadOnlySpan<byte> DeviceReset => [4];

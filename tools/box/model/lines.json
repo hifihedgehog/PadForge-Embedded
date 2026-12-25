@@ -739,7 +739,7 @@
     },
     "prefix": "using System;\nusing System.Windows.Media;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The color SyncLightbarPreview gives the lit lightbar in\n        /// Player Number, as RRGGBB.</summary>\n        internal static string LightbarPlayerColorOf(PadViewModel vm)\n        {",
     "suffix": "        }\n    }\n}",
-    "sha": "f62dae6c42a774f4"
+    "sha": "ddb93dd1cced61cc"
   },
   {
     "name": "PadPage.LedStripsCard.cs",
@@ -813,99 +813,99 @@
         "text": "    /// <summary>The steps of PadForge's MainWindow behind the sidebar's\n    /// power switch and Delete, its drops of devices, the pad page\n    /// header's switch, the type bar and Add a Controller, by MainWindow's\n    /// own lines, for the page's calls on its root (PageRoot.Shell.cs). The\n    /// box makes no window, so the lines that open, close and draw the\n    /// popups stay out. The fields carry MainWindow's names and hold the\n    /// services MainWindowServices made, so the lines compile unchanged.\n    /// The methods the calls run are internal where MainWindow's are\n    /// private (4895, 4963, 5459, 5490, 6295).</summary>\n    internal sealed partial class MainWindowShell\n    {\n        private readonly BoxModel.BoxCore _core;\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n        private readonly DeviceService _deviceService;\n\n        internal MainWindowShell(BoxModel.BoxCore core)\n        {\n            _core = core;\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            _deviceService = core.Devices;\n        }\n\n        /// <summary>MainWindow's Dispatcher: the model thread's, where the\n        /// services were made and the page's calls run.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher => _core.Dispatcher;\n\n        /// <summary>The pad page header's switch: the handler MainWindow\n        /// gives PadPage.SlotEnabledToggled (MainWindow.xaml.cs 2492-2496),\n        /// with the event's own arguments (PadPage.xaml.cs 59).</summary>\n        internal void SlotEnabledToggled((int SlotIndex, bool IsEnabled) args)\n        {"
       },
       {
-        "first": 2502,
-        "last": 2503
+        "first": 2505,
+        "last": 2506
       },
       {
         "text": "        }\n\n        // _driverStatus stays null: MainWindow makes it with its status\n        // timer (3367-3407), which reads Windows drivers and is not on the\n        // box, so EnsureDriverStatusCurrent returns at 3435."
       },
       {
-        "first": 3370,
-        "last": 3372
+        "first": 3373,
+        "last": 3375
       },
       {
         "text": ""
       },
       {
-        "first": 3440,
-        "last": 3453
+        "first": 3443,
+        "last": 3456
       },
       {
         "text": ""
       },
       {
-        "first": 3816,
-        "last": 3819
+        "first": 3819,
+        "last": 3822
       },
       {
         "text": "\n        /// <summary>The sidebar's power switch: OnSidebarPowerToggle\n        /// (MainWindow.xaml.cs 4827-4836), its statements for the slot the\n        /// switch's Tag names (4830). Marking the click handled is the\n        /// page's (4829).</summary>\n        internal void OnSidebarPowerToggle(int padIndex)\n        {"
       },
       {
-        "first": 4861,
-        "last": 4863
+        "first": 4864,
+        "last": 4866
       },
       {
         "text": "        }\n"
       },
       {
-        "first": 4867,
-        "last": 4883
+        "first": 4870,
+        "last": 4886
       },
       {
         "text": ""
       },
       {
-        "first": 4885,
-        "last": 4911
+        "first": 4888,
+        "last": 4914
       },
       {
         "text": ""
       },
       {
-        "first": 4913,
-        "last": 4923
+        "first": 4916,
+        "last": 4926
       },
       {
         "text": "        internal void ChangeSlotType(int padIndex, VirtualControllerType type)"
       },
       {
-        "first": 4925,
-        "last": 4974
+        "first": 4928,
+        "last": 4977
       },
       {
         "text": ""
       },
       {
-        "first": 4986,
-        "last": 4991
+        "first": 4989,
+        "last": 4994
       },
       {
         "text": "        internal void DeleteSlotDeferred(int slotIndex)"
       },
       {
-        "first": 4993,
-        "last": 4995
+        "first": 4996,
+        "last": 4998
       },
       {
         "text": ""
       },
       {
-        "first": 4997,
-        "last": 5019
+        "first": 5000,
+        "last": 5022
       },
       {
         "text": "\n        /// <summary>A sidebar card dropped on a Devices-page device card\n        /// gives the device to the card's slot (5453-5483), and Devices-page\n        /// devices dropped on a sidebar card go to its slot (5485-5505).\n        /// The page finds the device card under the drop, as WPF's hit test\n        /// does (5461-5476), and the devices the drag carries, as\n        /// DroppedDevices reads them (5492-5495). WPF's routing of the drop\n        /// (5503) is the page's.</summary>\n        internal void TryAssignDeviceFromSidebarDrop(int padIndex, ViewModels.DeviceRowViewModel device)\n        {"
       },
       {
-        "first": 5506,
-        "last": 5507
+        "first": 5509,
+        "last": 5510
       },
       {
         "text": "        }\n\n        internal void OnSidebarCardDrop(int padIndex, Guid[] guids)\n        {"
       },
       {
-        "first": 5525,
-        "last": 5531
+        "first": 5528,
+        "last": 5534
       },
       {
         "text": "            }\n        }"
@@ -914,43 +914,43 @@
         "text": "\n        /// <summary>The type bar's choices for a slot, as AddRetypeButtons\n        /// (MainWindow.xaml.cs 5728-5833) works them out: one record in\n        /// <paramref name=\"bar\"/> for each AddChoice call, in PadForge's\n        /// order. The bar's popup, buttons and icons are the page's\n        /// (5741-5767, 5773-5810), and so is the click, which closes the bar\n        /// and asks for ChangeSlotType (5804-5809).</summary>\n        internal void AddRetypeButtons(List<BoxModel.TypeBarChoice> bar, int padIndex)\n        {"
       },
       {
-        "first": 5759,
-        "last": 5768
+        "first": 5762,
+        "last": 5771
       },
       {
         "text": "\n            // Logo and Glyph (5741-5767) make each choice's WPF icon. The\n            // page draws the icon from the choice's type, so the box makes\n            // none.\n            UIElement Logo(string data, bool active) => null;\n            UIElement Glyph(string glyph, bool active) => null;\n"
       },
       {
-        "first": 5798,
-        "last": 5801
+        "first": 5801,
+        "last": 5804
       },
       {
         "text": "                // 5773-5810 make the choice's button. The record holds what\n                // the button shows.\n                bar.Add(new BoxModel.TypeBarChoice(type, name, tip, available, active));"
       },
       {
-        "first": 5840,
-        "last": 5862
+        "first": 5843,
+        "last": 5865
       },
       {
         "text": ""
       },
       {
-        "first": 6321,
-        "last": 6323
+        "first": 6324,
+        "last": 6326
       },
       {
         "text": "        internal AddControllerViewModel BuildAddController(Guid device)"
       },
       {
-        "first": 6325,
-        "last": 6350
+        "first": 6328,
+        "last": 6353
       },
       {
         "text": ""
       },
       {
-        "first": 6397,
-        "last": 6411
+        "first": 6400,
+        "last": 6414
       },
       {
         "text": "\n        /// <summary>The rail's half of SelectNavItemByTag (MainWindow.xaml.cs\n        /// 6389-6390), as MainWindowServices has it: the box has no rail, and\n        /// an empty tag matches nothing (6423).</summary>\n        private bool SetNavActiveByTag(string tag) => !string.IsNullOrEmpty(tag);\n\n        /// <summary>MainWindow's navigation (6950-7004), whose service lines\n        /// MainWindowServices carries.</summary>\n        private void NavigateToTag(string tag) => _core.NavigateToTag(tag);"
@@ -973,104 +973,104 @@
       "19": "using PadForge.Views;",
       "21": "namespace PadForge",
       "22": "{",
-      "2500": "PadPageView.SlotEnabledToggled += (s, args) =>",
-      "2502": "_deviceService.SetSlotEnabled(args.SlotIndex, args.IsEnabled);",
-      "2503": "AfterSlotPowerChange();",
-      "2504": "};",
-      "3370": "/// <summary>The driver status timer's pass (DriverStatusLane): the",
-      "3372": "private Services.DriverStatusLane _driverStatus;",
-      "3377": "_driverStatus = new Services.DriverStatusLane(",
-      "3440": "/// <summary>Makes the driver reads a hidden window's status timer",
-      "3445": "private void EnsureDriverStatusCurrent()",
-      "3448": "if (_driverStatus?.EnsureCurrent() != true) return;",
-      "3453": "        }",
-      "3816": "private const string XboxSvgPath = Common.ControllerIcons.XboxSvgPath;",
-      "3819": "private const string ExtendedSvgPath = Common.ControllerIcons.ExtendedSvgPath;",
-      "4856": "private void OnSidebarPowerToggle(object sender, RoutedEventArgs e)",
-      "4858": "e.Handled = true;",
-      "4859": "if (sender is System.Windows.Controls.Button btn && btn.Tag is int padIndex)",
-      "4861": "bool newState = !SettingsManager.SlotEnabled[padIndex];",
-      "4863": "AfterSlotPowerChange();",
-      "4864": "            }",
-      "4867": "/// <summary>Every way of turning slots on or off ends here. Redraws",
-      "4878": "private void AfterSlotPowerChange()",
-      "4883": "        }",
-      "4885": "/// <summary>The HIDMaestro profile id to auto-map AGAINST when a slot is",
-      "4903": "private string ProfileIdForTypeChange(int padIndex, VirtualControllerType newType)",
-      "4911": "        }",
-      "4913": "/// <summary>Changes a slot's output type: the one type-change path. The",
-      "4923": "/// the automap over the slot.</summary>",
-      "4924": "private void ChangeSlotType(int padIndex, VirtualControllerType type)",
-      "4925": "        {",
-      "4926": "if (padIndex < 0 || padIndex >= _viewModel.Pads.Count) return;",
-      "4973": "InputService.RefreshMappingsToViewModel(pad);",
-      "4974": "        }",
-      "4986": "/// <summary>Deletes a controller, for all three places that offer",
-      "4991": "/// may be the one being clicked.</summary>",
-      "4992": "private void DeleteSlotDeferred(int slotIndex)",
-      "4993": "        {",
-      "4994": "Dispatcher.BeginInvoke(new Action(() => DeleteSlotNow(slotIndex)));",
-      "4995": "        }",
-      "4997": "/// <summary>The delete itself, on the interface's thread and outside",
-      "5001": "private void DeleteSlotNow(int slotIndex)",
-      "5005": "SelectNavItemByTag(\"Home\");",
-      "5019": "        }",
-      "5482": "Cross-panel drag assignment",
-      "5488": "private void TryAssignDeviceFromSidebarDrop(int padIndex)",
-      "5490": "if (DevicesPageView.Visibility != Visibility.Visible) return;",
-      "5504": "fe.DataContext is ViewModels.DeviceRowViewModel device)",
-      "5506": "Dispatcher.BeginInvoke(new Action(() =>",
-      "5507": "_deviceService.AssignDeviceToSlot(device.InstanceGuid, padIndex)));",
-      "5512": "        }",
-      "5519": "private void OnSidebarCardDrop(object sender, DragEventArgs e)",
-      "5524": "Guid[] guids = DroppedDevices(e.Data);",
-      "5525": "if (guids.Length > 0)",
-      "5527": "Dispatcher.BeginInvoke(new Action(() =>",
-      "5530": "_deviceService.AssignDeviceToSlot(guid, padIndex);",
-      "5531": "}));",
-      "5532": "e.Handled = true;",
-      "5533": "            }",
-      "5534": "        }",
-      "5757": "private void AddRetypeButtons(System.Windows.Controls.StackPanel stack, Popup popup, int padIndex)",
-      "5759": "var current = _viewModel.Pads[padIndex].OutputType;",
-      "5764": "EnsureDriverStatusCurrent();",
-      "5768": "pi => _viewModel.Pads[pi].OutputType, padIndex);",
-      "5770": "UIElement Logo(string data, bool active)",
-      "5784": "UIElement Glyph(string glyph, bool active)",
-      "5798": "void AddChoice(VirtualControllerType type, Func<bool, UIElement> icon, string name, string tip, bool available, string id)",
-      "5800": "bool active = type == current;",
-      "5801": "bool offered = available || active;",
-      "5802": "var content = icon(active);",
-      "5839": "stack.Children.Add(choice);",
-      "5840": "            }",
-      "5842": "var text = Strings.Instance;",
-      "5843": "AddChoice(VirtualControllerType.Xbox, a => Logo(XboxSvgPath, a),",
-      "5851": "AddChoice(VirtualControllerType.KeyboardMouse, a => Glyph(",
-      "5853": "AddChoice(VirtualControllerType.Midi, a => Glyph(",
-      "5856": "AddChoice(VirtualControllerType.Vr, a => Glyph(",
-      "5861": "hasSteamVr && vrRoom, \"Vr\");",
-      "5862": "        }",
-      "6321": "/// <summary>What Add a Controller shows: the device given, or every",
-      "6323": "/// counted them.</summary>",
-      "6324": "private AddControllerViewModel BuildAddController(Guid device)",
-      "6325": "        {",
-      "6326": "var guids = device != Guid.Empty ? new List<Guid> { device } : _inputService.UnusedGameControllers();",
-      "6349": "_viewModel.Settings.IsMidiAvailable ? null : _viewModel.Settings.MidiServicesDetailText);",
-      "6350": "        }",
-      "6397": "/// <summary>",
-      "6398": "/// Selects a NavigationViewItem by its Tag string.",
-      "6404": "private bool SelectNavItemByTag(string tag)",
-      "6406": "bool found = SetNavActiveByTag(tag);",
-      "6409": "NavigateToTag(tag);",
-      "6411": "        }",
-      "6418": "private bool SetNavActiveByTag(string tag)",
-      "6452": "if (string.IsNullOrEmpty(tag)) return false;",
-      "6979": "private void NavigateToTag(string tag)"
+      "2503": "PadPageView.SlotEnabledToggled += (s, args) =>",
+      "2505": "_deviceService.SetSlotEnabled(args.SlotIndex, args.IsEnabled);",
+      "2506": "AfterSlotPowerChange();",
+      "2507": "};",
+      "3373": "/// <summary>The driver status timer's pass (DriverStatusLane): the",
+      "3375": "private Services.DriverStatusLane _driverStatus;",
+      "3380": "_driverStatus = new Services.DriverStatusLane(",
+      "3443": "/// <summary>Makes the driver reads a hidden window's status timer",
+      "3448": "private void EnsureDriverStatusCurrent()",
+      "3451": "if (_driverStatus?.EnsureCurrent() != true) return;",
+      "3456": "        }",
+      "3819": "private const string XboxSvgPath = Common.ControllerIcons.XboxSvgPath;",
+      "3822": "private const string ExtendedSvgPath = Common.ControllerIcons.ExtendedSvgPath;",
+      "4859": "private void OnSidebarPowerToggle(object sender, RoutedEventArgs e)",
+      "4861": "e.Handled = true;",
+      "4862": "if (sender is System.Windows.Controls.Button btn && btn.Tag is int padIndex)",
+      "4864": "bool newState = !SettingsManager.SlotEnabled[padIndex];",
+      "4866": "AfterSlotPowerChange();",
+      "4867": "            }",
+      "4870": "/// <summary>Every way of turning slots on or off ends here. Redraws",
+      "4881": "private void AfterSlotPowerChange()",
+      "4886": "        }",
+      "4888": "/// <summary>The HIDMaestro profile id to auto-map AGAINST when a slot is",
+      "4906": "private string ProfileIdForTypeChange(int padIndex, VirtualControllerType newType)",
+      "4914": "        }",
+      "4916": "/// <summary>Changes a slot's output type: the one type-change path. The",
+      "4926": "/// the automap over the slot.</summary>",
+      "4927": "private void ChangeSlotType(int padIndex, VirtualControllerType type)",
+      "4928": "        {",
+      "4929": "if (padIndex < 0 || padIndex >= _viewModel.Pads.Count) return;",
+      "4976": "InputService.RefreshMappingsToViewModel(pad);",
+      "4977": "        }",
+      "4989": "/// <summary>Deletes a controller, for all three places that offer",
+      "4994": "/// may be the one being clicked.</summary>",
+      "4995": "private void DeleteSlotDeferred(int slotIndex)",
+      "4996": "        {",
+      "4997": "Dispatcher.BeginInvoke(new Action(() => DeleteSlotNow(slotIndex)));",
+      "4998": "        }",
+      "5000": "/// <summary>The delete itself, on the interface's thread and outside",
+      "5004": "private void DeleteSlotNow(int slotIndex)",
+      "5008": "SelectNavItemByTag(\"Home\");",
+      "5022": "        }",
+      "5485": "Cross-panel drag assignment",
+      "5491": "private void TryAssignDeviceFromSidebarDrop(int padIndex)",
+      "5493": "if (DevicesPageView.Visibility != Visibility.Visible) return;",
+      "5507": "fe.DataContext is ViewModels.DeviceRowViewModel device)",
+      "5509": "Dispatcher.BeginInvoke(new Action(() =>",
+      "5510": "_deviceService.AssignDeviceToSlot(device.InstanceGuid, padIndex)));",
+      "5515": "        }",
+      "5522": "private void OnSidebarCardDrop(object sender, DragEventArgs e)",
+      "5527": "Guid[] guids = DroppedDevices(e.Data);",
+      "5528": "if (guids.Length > 0)",
+      "5530": "Dispatcher.BeginInvoke(new Action(() =>",
+      "5533": "_deviceService.AssignDeviceToSlot(guid, padIndex);",
+      "5534": "}));",
+      "5535": "e.Handled = true;",
+      "5536": "            }",
+      "5537": "        }",
+      "5760": "private void AddRetypeButtons(System.Windows.Controls.StackPanel stack, Popup popup, int padIndex)",
+      "5762": "var current = _viewModel.Pads[padIndex].OutputType;",
+      "5767": "EnsureDriverStatusCurrent();",
+      "5771": "pi => _viewModel.Pads[pi].OutputType, padIndex);",
+      "5773": "UIElement Logo(string data, bool active)",
+      "5787": "UIElement Glyph(string glyph, bool active)",
+      "5801": "void AddChoice(VirtualControllerType type, Func<bool, UIElement> icon, string name, string tip, bool available, string id)",
+      "5803": "bool active = type == current;",
+      "5804": "bool offered = available || active;",
+      "5805": "var content = icon(active);",
+      "5842": "stack.Children.Add(choice);",
+      "5843": "            }",
+      "5845": "var text = Strings.Instance;",
+      "5846": "AddChoice(VirtualControllerType.Xbox, a => Logo(XboxSvgPath, a),",
+      "5854": "AddChoice(VirtualControllerType.KeyboardMouse, a => Glyph(",
+      "5856": "AddChoice(VirtualControllerType.Midi, a => Glyph(",
+      "5859": "AddChoice(VirtualControllerType.Vr, a => Glyph(",
+      "5864": "hasSteamVr && vrRoom, \"Vr\");",
+      "5865": "        }",
+      "6324": "/// <summary>What Add a Controller shows: the device given, or every",
+      "6326": "/// counted them.</summary>",
+      "6327": "private AddControllerViewModel BuildAddController(Guid device)",
+      "6328": "        {",
+      "6329": "var guids = device != Guid.Empty ? new List<Guid> { device } : _inputService.UnusedGameControllers();",
+      "6352": "_viewModel.Settings.IsMidiAvailable ? null : _viewModel.Settings.MidiServicesDetailText);",
+      "6353": "        }",
+      "6400": "/// <summary>",
+      "6401": "/// Selects a NavigationViewItem by its Tag string.",
+      "6407": "private bool SelectNavItemByTag(string tag)",
+      "6409": "bool found = SetNavActiveByTag(tag);",
+      "6412": "NavigateToTag(tag);",
+      "6414": "        }",
+      "6421": "private bool SetNavActiveByTag(string tag)",
+      "6455": "if (string.IsNullOrEmpty(tag)) return false;",
+      "6982": "private void NavigateToTag(string tag)"
     },
     "prefix": "",
     "suffix": "    }\n}",
     "sha": "20f06a5023864862",
-    "left": "0101a364243f3164"
+    "left": "3122c0ecdb0016e1"
   },
   {
     "name": "DevicesPage.RemoveRows.cs",
@@ -1148,43 +1148,43 @@
         "text": "    /// <summary>The steps of PadForge's MainWindow behind Home's card\n    /// moves, Home's engine button and the About page's version, by\n    /// MainWindow's own lines, for the page's calls (PageRoot.Home.cs). The\n    /// fields carry MainWindow's names and hold the services\n    /// MainWindowServices made, so the lines compile unchanged. The engine\n    /// button's three methods are in MainWindow.Engine.cs.</summary>\n    internal sealed partial class MainWindowHome\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        internal MainWindowHome(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>A card dragged onto another card: the handler MainWindow\n        /// gives HomePage.SlotSwapRequested (MainWindow.xaml.cs 2511-2515),\n        /// with the event's own arguments (HomePage.xaml.cs 79).</summary>\n        internal void SlotSwapRequested((int PadIndexA, int PadIndexB) args)\n        {"
       },
       {
-        "first": 2521,
-        "last": 2522
+        "first": 2524,
+        "last": 2525
       },
       {
         "text": "        }\n\n        /// <summary>A card dragged to a new place: the handler MainWindow\n        /// gives HomePage.SlotMoveRequested (2517-2521), with the event's own\n        /// arguments (HomePage.xaml.cs 82).</summary>\n        internal void SlotMoveRequested((int SourcePadIndex, int TargetVisualPos) args)\n        {"
       },
       {
-        "first": 2527,
-        "last": 2528
+        "first": 2530,
+        "last": 2531
       },
       {
         "text": "        }\n\n        /// <summary>The version lines of MainWindow's OnLoaded (3472,\n        /// 3517-3536): the build line and the version the About page shows\n        /// (AboutPage.xaml 85-86), and the .NET runtime and SDL versions the\n        /// Settings page's Diagnostics card shows (SettingsPage.xaml\n        /// 1897-1914).</summary>\n        internal void SetVersion()\n        {"
       },
       {
-        "first": 3527,
-        "last": 3546
+        "first": 3530,
+        "last": 3549
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow's RebuildControllerSection (3973-4076) draws\n        /// NavView's controller entries again from NavControllerItems, which\n        /// the page draws, and keeps the selected entry, which is the page's.\n        /// Its last line, the uninstall buttons' guards (4074-4075), is the\n        /// one the box runs.</summary>\n        private void RebuildControllerSection()\n        {"
       },
       {
-        "first": 4103,
-        "last": 4104
+        "first": 4106,
+        "last": 4107
       },
       {
         "text": "        }\n"
       },
       {
-        "first": 9329,
-        "last": 9331
+        "first": 9387,
+        "last": 9389
       },
       {
         "text": ""
       },
       {
-        "first": 9333,
-        "last": 9341
+        "first": 9391,
+        "last": 9399
       }
     ],
     "check": {
@@ -1194,47 +1194,47 @@
       "18": "using PadForge.ViewModels;",
       "21": "namespace PadForge",
       "22": "{",
-      "2512": "HomePageView.EngineToggleRequested += (s, e) => ToggleEngine();",
-      "2519": "HomePageView.SlotSwapRequested += (s, args) =>",
-      "2521": "_inputService.SwapSlots(args.PadIndexA, args.PadIndexB);",
-      "2522": "_settingsService.MarkDirty();",
-      "2523": "};",
-      "2525": "HomePageView.SlotMoveRequested += (s, args) =>",
-      "2527": "_inputService.MoveSlot(args.SourcePadIndex, args.TargetVisualPos);",
-      "2528": "_settingsService.MarkDirty();",
-      "2529": "};",
-      "3482": "private void OnLoaded(object sender, RoutedEventArgs e)",
-      "3527": "_viewModel.Settings.ApplicationVersion = Services.BuildIdentity.Display;",
-      "3528": "_viewModel.Settings.VersionNumber = Services.BuildIdentity.VersionText(Services.BuildIdentity.Version);",
-      "3529": "_viewModel.Settings.RuntimeVersion = Environment.Version.ToString();",
-      "3533": "try",
-      "3535": "var sdlVersion = SDL3.SDL.SDL_Linked_Version();",
-      "3536": "_viewModel.Settings.SdlVersion = $\"{sdlVersion.major}.{sdlVersion.minor}.{sdlVersion.patch}\";",
-      "3538": "catch (DllNotFoundException)",
-      "3540": "_viewModel.Settings.SdlVersionState = SettingsViewModel.SdlVersionKind.NotFound;",
-      "3541": "_viewModel.SetStatus(Strings.Instance.Status_SDL3NotFoundDownloadAgain, persist: true);",
-      "3543": "catch",
-      "3545": "_viewModel.Settings.SdlVersionState = SettingsViewModel.SdlVersionKind.Unknown;",
-      "3546": "}",
-      "4002": "private void RebuildControllerSection()",
-      "4030": "while (NavView.MenuItems.Count > ControllerInsertIndex)",
-      "4103": "// Refresh uninstall button guards (disabled when slots of that type exist).",
-      "4104": "_viewModel.Settings.RefreshDriverGuards();",
-      "4105": "}",
-      "9329": "/// <summary>The engine stop Home's toggle runs on a worker,",
-      "9331": "private Task _engineStopTask;",
-      "9333": "/// <summary>Home's Stopping state, shown at once for a stop",
-      "9335": "private void ShowEngineStopping()",
-      "9337": "_viewModel.IsEngineRunning = false;",
-      "9338": "_viewModel.Dashboard.EngineStateKey = \"Stopping\";",
-      "9339": "_viewModel.Dashboard.EngineStatus = Strings.Instance.Common_Stopping;",
-      "9340": "_viewModel.SetStatus(Strings.Instance.Status_StoppingEngine, persist: true);",
-      "9341": "}"
+      "2515": "HomePageView.EngineToggleRequested += (s, e) => ToggleEngine();",
+      "2522": "HomePageView.SlotSwapRequested += (s, args) =>",
+      "2524": "_inputService.SwapSlots(args.PadIndexA, args.PadIndexB);",
+      "2525": "_settingsService.MarkDirty();",
+      "2526": "};",
+      "2528": "HomePageView.SlotMoveRequested += (s, args) =>",
+      "2530": "_inputService.MoveSlot(args.SourcePadIndex, args.TargetVisualPos);",
+      "2531": "_settingsService.MarkDirty();",
+      "2532": "};",
+      "3485": "private void OnLoaded(object sender, RoutedEventArgs e)",
+      "3530": "_viewModel.Settings.ApplicationVersion = Services.BuildIdentity.Display;",
+      "3531": "_viewModel.Settings.VersionNumber = Services.BuildIdentity.VersionText(Services.BuildIdentity.Version);",
+      "3532": "_viewModel.Settings.RuntimeVersion = Environment.Version.ToString();",
+      "3536": "try",
+      "3538": "var sdlVersion = SDL3.SDL.SDL_Linked_Version();",
+      "3539": "_viewModel.Settings.SdlVersion = $\"{sdlVersion.major}.{sdlVersion.minor}.{sdlVersion.patch}\";",
+      "3541": "catch (DllNotFoundException)",
+      "3543": "_viewModel.Settings.SdlVersionState = SettingsViewModel.SdlVersionKind.NotFound;",
+      "3544": "_viewModel.SetStatus(Strings.Instance.Status_SDL3NotFoundDownloadAgain, persist: true);",
+      "3546": "catch",
+      "3548": "_viewModel.Settings.SdlVersionState = SettingsViewModel.SdlVersionKind.Unknown;",
+      "3549": "}",
+      "4005": "private void RebuildControllerSection()",
+      "4033": "while (NavView.MenuItems.Count > ControllerInsertIndex)",
+      "4106": "// Refresh uninstall button guards (disabled when slots of that type exist).",
+      "4107": "_viewModel.Settings.RefreshDriverGuards();",
+      "4108": "}",
+      "9387": "/// <summary>The engine stop Home's toggle runs on a worker,",
+      "9389": "private Task _engineStopTask;",
+      "9391": "/// <summary>Home's Stopping state, shown at once for a stop",
+      "9393": "private void ShowEngineStopping()",
+      "9395": "_viewModel.IsEngineRunning = false;",
+      "9396": "_viewModel.Dashboard.EngineStateKey = \"Stopping\";",
+      "9397": "_viewModel.Dashboard.EngineStatus = Strings.Instance.Common_Stopping;",
+      "9398": "_viewModel.SetStatus(Strings.Instance.Status_StoppingEngine, persist: true);",
+      "9399": "}"
     },
     "prefix": "",
     "suffix": "    }\n}",
     "sha": "91a34f8c62868cf2",
-    "left": "b698c5b4a86b9a6a"
+    "left": "f04367d130dfeb00"
   },
   {
     "name": "MainWindow.Engine.cs",
@@ -1343,174 +1343,174 @@
       },
       {
         "first": 481,
-        "last": 545
+        "last": 548
       },
       {
-        "first": 547,
-        "last": 547
+        "first": 550,
+        "last": 550
       },
       {
         "text": "            // 543-546 show the steel ground under the window on Dark and take\n            // it away on Light (UpdateSteelLayer, 8070-8077). The box has no\n            // window: the page draws its ground from the look the box sends\n            // (PageLook.cs)."
       },
       {
-        "first": 552,
-        "last": 556
+        "first": 555,
+        "last": 559
       },
       {
-        "first": 569,
-        "last": 571
+        "first": 572,
+        "last": 574
       },
       {
         "text": "                // 567-568 turn Start at Login on or off, a Windows scheduled\n                // task, which the box does not have."
       },
       {
-        "first": 574,
-        "last": 597
+        "first": 577,
+        "last": 600
       },
       {
         "text": "                // 593-599 show the tray icon, which is the window's."
       },
       {
-        "first": 605,
-        "last": 658
+        "first": 608,
+        "last": 661
       },
       {
-        "first": 660,
-        "last": 766
+        "first": 663,
+        "last": 769
       },
       {
-        "first": 825,
-        "last": 839
+        "first": 828,
+        "last": 842
       },
       {
-        "first": 955,
-        "last": 968
+        "first": 958,
+        "last": 971
       },
       {
-        "first": 970,
-        "last": 976
+        "first": 973,
+        "last": 979
       },
       {
-        "first": 978,
-        "last": 993
+        "first": 981,
+        "last": 996
       },
       {
-        "first": 995,
-        "last": 1000
+        "first": 998,
+        "last": 1003
       },
       {
-        "first": 1005,
-        "last": 1006
+        "first": 1008,
+        "last": 1009
       },
       {
-        "first": 1029,
-        "last": 1040
+        "first": 1032,
+        "last": 1043
       },
       {
-        "first": 1041,
-        "last": 2386
+        "first": 1044,
+        "last": 2389
       },
       {
-        "first": 2434,
-        "last": 2440
+        "first": 2437,
+        "last": 2443
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2550-2687, later in the same\n        /// constructor: the settings read, Remote Link's identity choice\n        /// shown, the profile shortcuts loaded, the main view model's handler,\n        /// and the sidebar and Home filled with the saved slots. The lines\n        /// between them restore the window and read Windows' drivers\n        /// (2559-2647).</summary>\n        internal void Initialize()\n        {"
       },
       {
-        "first": 2558,
-        "last": 2558
+        "first": 2561,
+        "last": 2561
       },
       {
-        "first": 2560,
-        "last": 2565
+        "first": 2563,
+        "last": 2568
       },
       {
-        "first": 2657,
-        "last": 2663
+        "first": 2660,
+        "last": 2666
       },
       {
         "text": "                    // 2656-2661 end the message line's fade and have a screen\n                    // reader read the line: the page does both."
       },
       {
-        "first": 2670,
-        "last": 2679
+        "first": 2673,
+        "last": 2682
       },
       {
         "text": "                    // 2672 draws the rail's flames again. The page draws its\n                    // own rail."
       },
       {
-        "first": 2681,
-        "last": 2695
+        "first": 2684,
+        "last": 2698
       },
       {
-        "first": 2700,
-        "last": 2704
+        "first": 2703,
+        "last": 2707
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2701-2717, the engine's start when the\n        /// command line or the Start Engine Automatically setting asks for it.\n        /// The command line's own steps stay out (2706, 2715 and\n        /// 2718-2722): the box's PadForge starts with no switches. Then the\n        /// app's own updates (2743-2746), while the box has an update\n        /// address, and the controller database's controller (2748-2750),\n        /// made and started at the constructor's end as MainWindow makes and\n        /// starts them.</summary>\n        internal void Start()\n        {"
       },
       {
-        "first": 2709,
-        "last": 2711
+        "first": 2712,
+        "last": 2714
       },
       {
-        "first": 2716,
-        "last": 2717
+        "first": 2719,
+        "last": 2720
       },
       {
-        "first": 2721,
-        "last": 2722
+        "first": 2724,
+        "last": 2725
       },
       {
-        "first": 2726,
-        "last": 2727
+        "first": 2729,
+        "last": 2730
       },
       {
         "text": "            // 2743-2746 start the app's own updates (#457). The box has them\n            // only while it has an update address, and takes the check, the\n            // download and the install there (BoxUpdate.cs).\n            if (BoxModel.BoxUpdates.HasFeed)\n            {"
       },
       {
-        "first": 2755,
-        "last": 2755
+        "first": 2758,
+        "last": 2758
       },
       {
         "text": "                BoxModel.BoxUpdates.Wire(_updateController, _viewModel.Settings);"
       },
       {
-        "first": 2756,
-        "last": 2756
+        "first": 2759,
+        "last": 2759
       },
       {
         "text": "            }\n            // Without one the controller does not run, and About's Release\n            // Notes opens what the controller opens while it holds no offer,\n            // PadForge's releases page (UpdateController.cs 677-691).\n            else\n            {\n                _viewModel.Settings.OpenReleaseNotesRequested += (_, _) =>\n                    BoxModel.PageOpen.Open(Services.UpdateController.ReleaseNotesUrl(null));\n            }\n            // 2747-2750 start the controller database's controller (#600),\n            // which runs the Settings page's Controller Database row and the\n            // Devices page's SDL Mapping card."
       },
       {
-        "first": 2758,
-        "last": 2760
+        "first": 2761,
+        "last": 2763
       },
       {
         "text": "        }\n"
       },
       {
-        "first": 2763,
-        "last": 2764
+        "first": 2766,
+        "last": 2767
       },
       {
         "text": ""
       },
       {
-        "first": 2965,
-        "last": 3008
+        "first": 2968,
+        "last": 3011
       },
       {
         "text": "\n        /// <summary>MainWindow.xaml.cs 3453-3470, the message line's decay,\n        /// which MainWindow's always-on 5 s status lane runs (3387-3392 and\n        /// 3402-3407). The box has no window and so no motion: it takes the\n        /// branch without the fade (3456-3460), and the page fades the line\n        /// as it clears.</summary>\n        internal void SweepStatusMessage()\n        {"
       },
       {
-        "first": 3465,
-        "last": 3465
-      },
-      {
         "first": 3468,
         "last": 3468
+      },
+      {
+        "first": 3471,
+        "last": 3471
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 3722-3769, the service lines of the\n        /// close (OnClosing, 3653): the settings saved, the SDL pump stopped\n        /// before SDL's teardown, the device service unwired, and the slow\n        /// work run off the dispatcher's thread, which MainWindow awaits. The\n        /// lines between them close views and Windows parts.</summary>\n        internal async System.Threading.Tasks.Task CloseAsync()\n        {"
@@ -1519,91 +1519,91 @@
         "text": "                // Pair a Device's window closes with the main window that owns\n                // it, and its pairing with it (MainWindow.Answer.cs 55).\n                _answerPairing?.Close();"
       },
       {
-        "first": 3705,
-        "last": 3708
+        "first": 3708,
+        "last": 3711
       },
       {
-        "first": 3711,
-        "last": 3713
+        "first": 3714,
+        "last": 3716
       },
       {
-        "first": 3747,
-        "last": 3749
+        "first": 3750,
+        "last": 3752
       },
       {
         "text": "\n                // 3732-3735: an app update check or download (#457) and a\n                // controller database download (#600) end."
       },
       {
-        "first": 3757,
-        "last": 3760
+        "first": 3760,
+        "last": 3763
       },
       {
         "text": ""
       },
       {
-        "first": 3762,
-        "last": 3767
-      },
-      {
-        "first": 3782,
-        "last": 3783
+        "first": 3765,
+        "last": 3770
       },
       {
         "first": 3785,
-        "last": 3793
+        "last": 3786
+      },
+      {
+        "first": 3788,
+        "last": 3796
       },
       {
         "text": "                    // 3794-3797 wait for a repair of Windows' Bluetooth, which\n                    // the box has none of."
       },
       {
-        "first": 3798,
-        "last": 3798
+        "first": 3801,
+        "last": 3801
       },
       {
         "text": "        }\n"
       },
       {
-        "first": 4867,
-        "last": 4883
+        "first": 4870,
+        "last": 4886
       },
       {
         "text": ""
       },
       {
-        "first": 6069,
-        "last": 6075
+        "first": 6072,
+        "last": 6078
       },
       {
         "text": "\n        /// <summary>MainWindow.xaml.cs 6273-6290, the create behind Add a\n        /// Controller and Home's first page: its service lines and the new\n        /// controller's page opened (6284-6289). Closing the popup and the\n        /// keyboard's focus are the page's (6275-6276 and 6288). One line of\n        /// the box's own stands between 6278 and 6279, and its comment says\n        /// why.</summary>\n        internal void CreateController(VirtualControllerType type, Guid device)\n        {"
       },
       {
-        "first": 6306,
-        "last": 6307
+        "first": 6309,
+        "last": 6310
       },
       {
         "text": "            // The box's own line. The engine kicks a slot's create once the\n            // slot has an online device, which the assignment below gives it,\n            // and reads the slot's type from its own copy, which the UI pass\n            // writes (InputManager.Step5.VirtualDevices.cs 1974-1980 and\n            // InputService.cs 7654). On a Pi 400 the UI timer's pass\n            // ran 2.2 s after a create began, and the engine kicked the second\n            // of two Nintendo slots as an Xbox pad 422 ms into the create. The\n            // box's port refused it, and the slot took its own type 1.8 s later.\n            // So the pass's copy for the new slot runs here, before the\n            // assignment.\n            _inputService.SyncSlotToEngine(newSlot);"
       },
       {
-        "first": 6308,
-        "last": 6316
-      },
-      {
-        "first": 6318,
+        "first": 6311,
         "last": 6319
       },
       {
-        "text": ""
-      },
-      {
-        "first": 6366,
-        "last": 6395
+        "first": 6321,
+        "last": 6322
       },
       {
         "text": ""
       },
       {
-        "first": 6397,
-        "last": 6411
+        "first": 6369,
+        "last": 6398
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 6400,
+        "last": 6414
       },
       {
         "text": "\n        /// <summary>The rail's half of SelectNavItemByTag (MainWindow.xaml.cs\n        /// 6389-6390), which lights the rail item that carries the tag. The\n        /// box has no rail: the page draws its own. ApplyNavActive's rule\n        /// that an empty tag matches nothing (6423) is kept. No carried\n        /// caller reads the result.</summary>\n        private bool SetNavActiveByTag(string tag) => !string.IsNullOrEmpty(tag);\n"
@@ -1612,66 +1612,66 @@
         "text": "        /// <summary>MainWindow.xaml.cs 6950-7004, the navigation: its\n        /// service lines. The tag, the Dashboard's selected pad, the pad\n        /// page's binding and InputService's page flags. The lines between\n        /// them close popups and show and hide views (6955-6959,\n        /// 6965-6983 and 6986).</summary>\n        internal void NavigateToTag(string tag)\n        {"
       },
       {
-        "first": 6991,
-        "last": 6991
-      },
-      {
-        "first": 7014,
-        "last": 7014
+        "first": 6994,
+        "last": 6994
       },
       {
         "first": 7017,
-        "last": 7022
+        "last": 7017
       },
       {
-        "first": 7024,
-        "last": 7026
+        "first": 7020,
+        "last": 7025
       },
       {
-        "first": 7028,
-        "last": 7032
+        "first": 7027,
+        "last": 7029
+      },
+      {
+        "first": 7031,
+        "last": 7035
       },
       {
         "text": "        }\n"
       },
       {
-        "first": 7035,
-        "last": 7054
+        "first": 7038,
+        "last": 7057
       },
       {
         "text": ""
       },
       {
-        "first": 7613,
-        "last": 7973
+        "first": 7616,
+        "last": 7976
       },
       {
         "text": ""
       },
       {
-        "first": 7975,
-        "last": 7995
+        "first": 7978,
+        "last": 7998
       },
       {
         "text": ""
       },
       {
-        "first": 7997,
-        "last": 8097
+        "first": 8000,
+        "last": 8100
       },
       {
         "text": ""
       },
       {
-        "first": 9178,
-        "last": 9224
+        "first": 9236,
+        "last": 9282
       },
       {
         "text": ""
       },
       {
-        "first": 9480,
-        "last": 9506
+        "first": 9538,
+        "last": 9564
       }
     ],
     "check": {
@@ -1718,211 +1718,211 @@
       "482": "_viewModel.Settings.SaveRequested += (s, e) =>",
       "491": "_settingsService.AutoSaved += (s, e) =>",
       "498": "_viewModel.Settings.ReloadRequested += (s, e) =>",
-      "512": "_viewModel.Settings.ResetRequested += (s, e) =>",
-      "544": "_viewModel.RefreshNavControllerItems();",
-      "545": "            };",
-      "546": "_viewModel.Settings.OpenSettingsFolderRequested += OnOpenSettingsFolder;",
-      "547": "_viewModel.Settings.ThemeChanged += OnThemeChanged;",
-      "551": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => { if (CheckAccess()) UpdateSteelLayer(); };",
-      "553": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => PadForge.Common.Themes.WebThemeSheet.Refresh();",
-      "554": "PadForge.Common.Themes.ThemeManager.ListEdited += (_, _) => _settingsService.MarkDirty();",
-      "556": "PadForge.Common.Themes.GameLooks.Start(Dispatcher);",
-      "569": "// Persist Settings VM changes",
-      "570": "_viewModel.Settings.PropertyChanged += (s, e) =>",
-      "572": "if (e.PropertyName == nameof(SettingsViewModel.StartAtLogin))",
-      "573": "Common.StartupHelper.SetStartupEnabled(_viewModel.Settings.StartAtLogin);",
-      "597": "_inputService?.ReEvaluateHomeOffer();",
-      "598": "// (#439) Always Show in System Tray keeps the tray icon up while",
-      "602": "if (e.PropertyName == nameof(SettingsViewModel.AlwaysShowTrayIcon)",
-      "604": "_notifyIcon.Visible = _viewModel.Settings.AlwaysShowTrayIcon;",
-      "606": "if (e.PropertyName is nameof(SettingsViewModel.SelectedThemeIndex)",
-      "655": "            };",
-      "658": "_viewModel.Settings.ProfileControllersChanged += (_, _) => _inputService?.RefreshProfilePictures();",
-      "660": "// Persist DSU / head tracking / Remote Link / web controller /",
-      "667": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
-      "747": "or nameof(DashboardViewModel.HomeCards)",
-      "756": "_settingsService.MarkDirty();",
-      "761": "            };",
-      "766": "PadForge.Common.TouchController.TouchControllerPads.Changed += _settingsService.MarkDirty;",
-      "825": "// Wire serial controller adds and removes (#33) -> SDL's serial",
-      "828": "_viewModel.Settings.SerialControllersChanged += (s, e) =>",
-      "835": "_viewModel.Settings.DjiRemoteHostsChanged += (s, e) =>",
-      "839": "            };",
-      "956": "WireKeyboardScreens();",
-      "957": "WireFlydigiScreen();",
-      "961": "WireFalcon();",
-      "963": "// Wire device service events",
-      "964": "_deviceService.WireEvents();",
-      "967": "_deviceService.DeviceAssignmentChanged += (s, e) =>",
-      "968": "_inputService.RefreshAfterDeviceAssignmentChange();",
-      "970": "// Re-apply device hiding when a toggle changes.",
-      "971": "_deviceService.DeviceHidingStateChanged += (s, e) =>",
-      "976": "};",
-      "978": "// Engine signaled an HM virtual controller's inactivity timeout",
-      "987": "_inputService.SlotInactivityTimedOut += (s, padIndex) =>",
-      "993": "};",
-      "995": "// Wire devices page refresh.",
-      "996": "_viewModel.Devices.RefreshRequested += (s, e) =>",
-      "1000": "};",
-      "1005": "_viewModel.Devices.ICadeModeRequested += (s, asPad) => SetICadeMode(asPad);",
-      "1006": "_viewModel.Devices.UsioLayoutRequested += (s, layout) => SetUsioLayout(layout);",
-      "1029": "// Pump SDL's event queue on the UI thread",
-      "1035": "_sdlPumpTimer = new System.Windows.Threading.DispatcherTimer",
-      "1039": "_sdlPumpTimer.Tick += (s, e) => _inputService.PumpSdlEvents();",
-      "1040": "_sdlPumpTimer.Start();",
-      "1042": "// Wire test rumble for each pad",
-      "1043": "foreach (var pad in _viewModel.Pads)",
-      "1049": "pad.AssignOfferAccepted += (s, guid) =>",
-      "1425": "foreach (var pad in _viewModel.Pads)",
-      "1444": "pad.PropertyChanged += (s, e) =>",
-      "1701": "pad.ConfigItemDirtyCallback = () => _settingsService.MarkDirty();",
-      "1762": "            }",
-      "1765": "_recorderService.RecordingCompleted += (s, result) =>",
-      "2175": "            };",
-      "2177": "// Wire click-to-record from controller visual elements.",
-      "2178": "PadPageView.ControllerElementRecordRequested += (s, targetName) =>",
-      "2275": "PadPageView.ListCellRecordRequested += (s, cell) =>",
-      "2328": "            };",
-      "2330": "// Wire Map All events for each pad.",
-      "2386": "            }",
-      "2388": "// Wire copy/paste/copy-from for each pad.",
-      "2434": "// Home turns back to its first page when the last controller goes:",
-      "2436": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
-      "2439": "_inputService?.ReEvaluateFirstRunDevice();",
-      "2440": "            };",
-      "2558": "_settingsService.Initialize();",
-      "2560": "// Only now does RemoteLink.IdentityProtection hold the persisted",
-      "2562": "_inputService?.SeedIdentityProtectionDisplay();",
-      "2565": "LoadProfileShortcuts();",
-      "2657": "// Status decay (#175 item 7): every StatusText write cancels any",
-      "2660": "_viewModel.PropertyChanged += (s, e) =>",
-      "2662": "if (e.PropertyName == nameof(MainViewModel.StatusText))",
-      "2664": "StatusMessageLine.BeginAnimation(UIElement.OpacityProperty, null);",
-      "2669": "new Action(AnnounceStatus));",
-      "2670": "                }",
-      "2677": "else if (e.PropertyName is nameof(MainViewModel.HasActiveSlots)",
-      "2680": "RefreshAllControllerNavItems();",
-      "2681": "                }",
-      "2686": "else if (e.PropertyName == nameof(MainViewModel.SelectedNavTag))",
-      "2688": "_inputService?.ReEvaluateAssignOffersForNav();",
-      "2690": "            };",
-      "2694": "_viewModel.RefreshNavControllerItems();",
-      "2695": "RefreshDashboardActiveSlots();",
-      "2700": "// Automation (#600). The host is made here, with the settings",
-      "2704": "StartAutomationHost();",
-      "2709": "// --engine on or off decides whether the engine starts",
-      "2711": "bool startEngine = App.StartupRequest.Engine ?? _viewModel.Settings.AutoStartEngine;",
-      "2714": "RunStartSteps(CommandLineSwitches.StartPhase.BeforeEngine);",
-      "2716": "// Before any engine takes a touchpad nobody kept again.",
-      "2717": "_inputService.GiveBackTouchpadsNobodyKept(startEngine);",
-      "2721": "if (startEngine)",
-      "2725": "_inputService.StepsForTheFirstStart = () => RunStartSteps(",
-      "2726": "_inputService.Start();",
-      "2727": "            }",
-      "2728": "else",
-      "2753": "// In-app updates (#457).",
-      "2755": "_updateController = new Services.UpdateController(_viewModel, ExitForUpdate);",
-      "2756": "_updateController.Start();",
-      "2757": "// The Controller Database row of the same card (#600).",
-      "2758": "_controllerDatabaseController = new Services.ControllerDatabaseController(_viewModel, _settingsService.MarkDirty,",
-      "2759": "() => _inputService?.RefreshDeviceList());",
-      "2760": "_controllerDatabaseController.Start();",
-      "2761": "        }",
-      "2763": "private Services.UpdateController _updateController;",
-      "2764": "private Services.ControllerDatabaseController _controllerDatabaseController;",
-      "2965": "/// <summary>Marks the selected keyboard as a pad in iCade mode, or",
-      "2971": "private void SetICadeMode(bool asPad)",
-      "2999": "private void SetUsioLayout(string layout)",
-      "3008": "        }",
-      "3463": "private void SweepStatusMessage()",
-      "3465": "if (!_viewModel.IsStatusDecayDue) return;",
-      "3466": "if (!MotionEnabled)",
-      "3468": "_viewModel.ClearDecayedStatus();",
-      "3705": "StopWebDoor();",
-      "3708": "_requestCard = null;",
-      "3713": "Services.ProblemRecorder.Instance.Shutdown();",
-      "3747": "// Save settings synchronously",
-      "3748": "if (_settingsService.IsDirty)",
-      "3749": "_settingsService.Save();",
-      "3757": "// And any app update check or download (#457).",
-      "3758": "_updateController?.Dispose();",
-      "3759": "// And a controller database download (#600).",
-      "3760": "_controllerDatabaseController?.Dispose();",
-      "3762": "// Stop the SDL event pump BEFORE",
-      "3766": "_sdlPumpTimer?.Stop();",
-      "3767": "_sdlPumpTimer = null;",
-      "3782": "// Unwire device service.",
-      "3783": "_deviceService?.UnwireEvents();",
-      "3785": "// Run the slow shutdown work",
-      "3789": "await System.Threading.Tasks.Task.Run(() =>",
-      "3791": "_recorderService?.Dispose();",
-      "3792": "_inputService?.Dispose();",
-      "3793": "Common.Input.MidiVirtualController.ShutdownForExit();",
-      "3798": "});",
-      "4867": "/// <summary>Every way of turning slots on or off ends here. Redraws",
-      "4878": "private void AfterSlotPowerChange()",
-      "4883": "        }",
-      "6069": "/// <summary>",
-      "6072": "private void NavigateToSlot(int slotIndex)",
-      "6074": "SelectNavItemByTag($\"Pad{slotIndex + 1}\");",
-      "6075": "        }",
-      "6306": "int newSlot = _deviceService.CreateSlot(type);",
-      "6307": "if (newSlot < 0) return;",
-      "6308": "if (device != Guid.Empty)",
-      "6312": "}",
-      "6313": "int nav = FindLastSlotOfType(type);",
-      "6314": "Dispatcher.BeginInvoke(new Action(() =>",
-      "6316": "NavigateToSlot(nav >= 0 ? nav : newSlot);",
-      "6317": "if (fromKeyboard) PadPageView.TakeFocus();",
-      "6318": "}));",
-      "6319": "        }",
-      "6366": "/// <summary>",
-      "6377": "private int FindLastSlotOfType(VirtualControllerType type)",
-      "6395": "        }",
-      "6397": "/// <summary>",
-      "6404": "private bool SelectNavItemByTag(string tag)",
-      "6406": "bool found = SetNavActiveByTag(tag);",
-      "6409": "NavigateToTag(tag);",
-      "6411": "        }",
-      "6418": "private bool SetNavActiveByTag(string tag)",
-      "6452": "if (string.IsNullOrEmpty(tag)) return false;",
-      "6979": "private void NavigateToTag(string tag)",
-      "6991": "_viewModel.SelectedNavTag = tag;",
-      "7014": "bool isPad = tag.StartsWith(\"Pad\")",
-      "7017": "// Tell DashboardViewModel which controller's page is open",
-      "7022": "_viewModel.Dashboard?.SetSelectedPad(selectedPadIndex);",
-      "7024": "// Update PadPage DataContext to the selected pad.",
-      "7026": "BindPadPage(padVm);",
-      "7028": "// Notify InputService which pages are visible",
-      "7032": "_inputService.IsProfilesPageVisible = tag == \"Profiles\";",
-      "7033": "        }",
-      "7035": "/// <summary>Binds the controller page to a controller",
-      "7039": "private void BindPadPage(PadViewModel padVm)",
-      "7052": "_inputService.RefreshAvailableInputsForSlot(padVm);",
-      "7053": "PadPageView.DataContext = padVm;",
-      "7054": "        }",
-      "7613": "private void LoadProfileShortcuts()",
-      "7627": "private void SaveProfileShortcuts()",
-      "7635": "/// <summary>",
-      "7640": "private void WireMappingItemEvents(MappingItem mapping, PadViewModel capturedPad)",
-      "7973": "        }",
-      "7980": "private static bool DescriptorIsAnalogAxis(string descriptor)",
-      "7995": "        }",
-      "7997": "private void WireMacroRecording(MacroItem macro, int padIndex)",
-      "8088": "        }",
-      "8090": "private void OnThemeChanged(object sender, int themeIndex)",
-      "8096": "PadForge.Common.Themes.ThemeManager.Apply(themeIndex, _viewModel.Settings.SelectedThemeId);",
-      "9178": "/// <summary>Records one keyboard row (#566)",
-      "9187": "private void RecordKeyboardRow(PadViewModel pvm, MenuEditorItem menu, KeyboardInputRow row, bool mapAll = false)",
-      "9224": "        }",
-      "9480": "/// <summary>",
-      "9484": "private void RefreshDashboardActiveSlots()",
-      "9506": "        }"
+      "515": "_viewModel.Settings.ResetRequested += (s, e) =>",
+      "547": "_viewModel.RefreshNavControllerItems();",
+      "548": "            };",
+      "549": "_viewModel.Settings.OpenSettingsFolderRequested += OnOpenSettingsFolder;",
+      "550": "_viewModel.Settings.ThemeChanged += OnThemeChanged;",
+      "554": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => { if (CheckAccess()) UpdateSteelLayer(); };",
+      "556": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => PadForge.Common.Themes.WebThemeSheet.Refresh();",
+      "557": "PadForge.Common.Themes.ThemeManager.ListEdited += (_, _) => _settingsService.MarkDirty();",
+      "559": "PadForge.Common.Themes.GameLooks.Start(Dispatcher);",
+      "572": "// Persist Settings VM changes",
+      "573": "_viewModel.Settings.PropertyChanged += (s, e) =>",
+      "575": "if (e.PropertyName == nameof(SettingsViewModel.StartAtLogin))",
+      "576": "Common.StartupHelper.SetStartupEnabled(_viewModel.Settings.StartAtLogin);",
+      "600": "_inputService?.ReEvaluateHomeOffer();",
+      "601": "// (#439) Always Show in System Tray keeps the tray icon up while",
+      "605": "if (e.PropertyName == nameof(SettingsViewModel.AlwaysShowTrayIcon)",
+      "607": "_notifyIcon.Visible = _viewModel.Settings.AlwaysShowTrayIcon;",
+      "609": "if (e.PropertyName is nameof(SettingsViewModel.SelectedThemeIndex)",
+      "658": "            };",
+      "661": "_viewModel.Settings.ProfileControllersChanged += (_, _) => _inputService?.RefreshProfilePictures();",
+      "663": "// Persist DSU / head tracking / Remote Link / web controller /",
+      "670": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
+      "750": "or nameof(DashboardViewModel.HomeCards)",
+      "759": "_settingsService.MarkDirty();",
+      "764": "            };",
+      "769": "PadForge.Common.TouchController.TouchControllerPads.Changed += _settingsService.MarkDirty;",
+      "828": "// Wire serial controller adds and removes (#33) -> SDL's serial",
+      "831": "_viewModel.Settings.SerialControllersChanged += (s, e) =>",
+      "838": "_viewModel.Settings.DjiRemoteHostsChanged += (s, e) =>",
+      "842": "            };",
+      "959": "WireKeyboardScreens();",
+      "960": "WireFlydigiScreen();",
+      "964": "WireFalcon();",
+      "966": "// Wire device service events",
+      "967": "_deviceService.WireEvents();",
+      "970": "_deviceService.DeviceAssignmentChanged += (s, e) =>",
+      "971": "_inputService.RefreshAfterDeviceAssignmentChange();",
+      "973": "// Re-apply device hiding when a toggle changes.",
+      "974": "_deviceService.DeviceHidingStateChanged += (s, e) =>",
+      "979": "};",
+      "981": "// Engine signaled an HM virtual controller's inactivity timeout",
+      "990": "_inputService.SlotInactivityTimedOut += (s, padIndex) =>",
+      "996": "};",
+      "998": "// Wire devices page refresh.",
+      "999": "_viewModel.Devices.RefreshRequested += (s, e) =>",
+      "1003": "};",
+      "1008": "_viewModel.Devices.ICadeModeRequested += (s, asPad) => SetICadeMode(asPad);",
+      "1009": "_viewModel.Devices.UsioLayoutRequested += (s, layout) => SetUsioLayout(layout);",
+      "1032": "// Pump SDL's event queue on the UI thread",
+      "1038": "_sdlPumpTimer = new System.Windows.Threading.DispatcherTimer",
+      "1042": "_sdlPumpTimer.Tick += (s, e) => _inputService.PumpSdlEvents();",
+      "1043": "_sdlPumpTimer.Start();",
+      "1045": "// Wire test rumble for each pad",
+      "1046": "foreach (var pad in _viewModel.Pads)",
+      "1052": "pad.AssignOfferAccepted += (s, guid) =>",
+      "1428": "foreach (var pad in _viewModel.Pads)",
+      "1447": "pad.PropertyChanged += (s, e) =>",
+      "1704": "pad.ConfigItemDirtyCallback = () => _settingsService.MarkDirty();",
+      "1765": "            }",
+      "1768": "_recorderService.RecordingCompleted += (s, result) =>",
+      "2178": "            };",
+      "2180": "// Wire click-to-record from controller visual elements.",
+      "2181": "PadPageView.ControllerElementRecordRequested += (s, targetName) =>",
+      "2278": "PadPageView.ListCellRecordRequested += (s, cell) =>",
+      "2331": "            };",
+      "2333": "// Wire Map All events for each pad.",
+      "2389": "            }",
+      "2391": "// Wire copy/paste/copy-from for each pad.",
+      "2437": "// Home turns back to its first page when the last controller goes:",
+      "2439": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
+      "2442": "_inputService?.ReEvaluateFirstRunDevice();",
+      "2443": "            };",
+      "2561": "_settingsService.Initialize();",
+      "2563": "// Only now does RemoteLink.IdentityProtection hold the persisted",
+      "2565": "_inputService?.SeedIdentityProtectionDisplay();",
+      "2568": "LoadProfileShortcuts();",
+      "2660": "// Status decay (#175 item 7): every StatusText write cancels any",
+      "2663": "_viewModel.PropertyChanged += (s, e) =>",
+      "2665": "if (e.PropertyName == nameof(MainViewModel.StatusText))",
+      "2667": "StatusMessageLine.BeginAnimation(UIElement.OpacityProperty, null);",
+      "2672": "new Action(AnnounceStatus));",
+      "2673": "                }",
+      "2680": "else if (e.PropertyName is nameof(MainViewModel.HasActiveSlots)",
+      "2683": "RefreshAllControllerNavItems();",
+      "2684": "                }",
+      "2689": "else if (e.PropertyName == nameof(MainViewModel.SelectedNavTag))",
+      "2691": "_inputService?.ReEvaluateAssignOffersForNav();",
+      "2693": "            };",
+      "2697": "_viewModel.RefreshNavControllerItems();",
+      "2698": "RefreshDashboardActiveSlots();",
+      "2703": "// Automation (#600). The host is made here, with the settings",
+      "2707": "StartAutomationHost();",
+      "2712": "// --engine on or off decides whether the engine starts",
+      "2714": "bool startEngine = App.StartupRequest.Engine ?? _viewModel.Settings.AutoStartEngine;",
+      "2717": "RunStartSteps(CommandLineSwitches.StartPhase.BeforeEngine);",
+      "2719": "// Before any engine takes a touchpad nobody kept again.",
+      "2720": "_inputService.GiveBackTouchpadsNobodyKept(startEngine);",
+      "2724": "if (startEngine)",
+      "2728": "_inputService.StepsForTheFirstStart = () => RunStartSteps(",
+      "2729": "_inputService.Start();",
+      "2730": "            }",
+      "2731": "else",
+      "2756": "// In-app updates (#457).",
+      "2758": "_updateController = new Services.UpdateController(_viewModel, ExitForUpdate);",
+      "2759": "_updateController.Start();",
+      "2760": "// The Controller Database row of the same card (#600).",
+      "2761": "_controllerDatabaseController = new Services.ControllerDatabaseController(_viewModel, _settingsService.MarkDirty,",
+      "2762": "() => _inputService?.RefreshDeviceList());",
+      "2763": "_controllerDatabaseController.Start();",
+      "2764": "        }",
+      "2766": "private Services.UpdateController _updateController;",
+      "2767": "private Services.ControllerDatabaseController _controllerDatabaseController;",
+      "2968": "/// <summary>Marks the selected keyboard as a pad in iCade mode, or",
+      "2974": "private void SetICadeMode(bool asPad)",
+      "3002": "private void SetUsioLayout(string layout)",
+      "3011": "        }",
+      "3466": "private void SweepStatusMessage()",
+      "3468": "if (!_viewModel.IsStatusDecayDue) return;",
+      "3469": "if (!MotionEnabled)",
+      "3471": "_viewModel.ClearDecayedStatus();",
+      "3708": "StopWebDoor();",
+      "3711": "_requestCard = null;",
+      "3716": "Services.ProblemRecorder.Instance.Shutdown();",
+      "3750": "// Save settings synchronously",
+      "3751": "if (_settingsService.IsDirty)",
+      "3752": "_settingsService.Save();",
+      "3760": "// And any app update check or download (#457).",
+      "3761": "_updateController?.Dispose();",
+      "3762": "// And a controller database download (#600).",
+      "3763": "_controllerDatabaseController?.Dispose();",
+      "3765": "// Stop the SDL event pump BEFORE",
+      "3769": "_sdlPumpTimer?.Stop();",
+      "3770": "_sdlPumpTimer = null;",
+      "3785": "// Unwire device service.",
+      "3786": "_deviceService?.UnwireEvents();",
+      "3788": "// Run the slow shutdown work",
+      "3792": "await System.Threading.Tasks.Task.Run(() =>",
+      "3794": "_recorderService?.Dispose();",
+      "3795": "_inputService?.Dispose();",
+      "3796": "Common.Input.MidiVirtualController.ShutdownForExit();",
+      "3801": "});",
+      "4870": "/// <summary>Every way of turning slots on or off ends here. Redraws",
+      "4881": "private void AfterSlotPowerChange()",
+      "4886": "        }",
+      "6072": "/// <summary>",
+      "6075": "private void NavigateToSlot(int slotIndex)",
+      "6077": "SelectNavItemByTag($\"Pad{slotIndex + 1}\");",
+      "6078": "        }",
+      "6309": "int newSlot = _deviceService.CreateSlot(type);",
+      "6310": "if (newSlot < 0) return;",
+      "6311": "if (device != Guid.Empty)",
+      "6315": "}",
+      "6316": "int nav = FindLastSlotOfType(type);",
+      "6317": "Dispatcher.BeginInvoke(new Action(() =>",
+      "6319": "NavigateToSlot(nav >= 0 ? nav : newSlot);",
+      "6320": "if (fromKeyboard) PadPageView.TakeFocus();",
+      "6321": "}));",
+      "6322": "        }",
+      "6369": "/// <summary>",
+      "6380": "private int FindLastSlotOfType(VirtualControllerType type)",
+      "6398": "        }",
+      "6400": "/// <summary>",
+      "6407": "private bool SelectNavItemByTag(string tag)",
+      "6409": "bool found = SetNavActiveByTag(tag);",
+      "6412": "NavigateToTag(tag);",
+      "6414": "        }",
+      "6421": "private bool SetNavActiveByTag(string tag)",
+      "6455": "if (string.IsNullOrEmpty(tag)) return false;",
+      "6982": "private void NavigateToTag(string tag)",
+      "6994": "_viewModel.SelectedNavTag = tag;",
+      "7017": "bool isPad = tag.StartsWith(\"Pad\")",
+      "7020": "// Tell DashboardViewModel which controller's page is open",
+      "7025": "_viewModel.Dashboard?.SetSelectedPad(selectedPadIndex);",
+      "7027": "// Update PadPage DataContext to the selected pad.",
+      "7029": "BindPadPage(padVm);",
+      "7031": "// Notify InputService which pages are visible",
+      "7035": "_inputService.IsProfilesPageVisible = tag == \"Profiles\";",
+      "7036": "        }",
+      "7038": "/// <summary>Binds the controller page to a controller",
+      "7042": "private void BindPadPage(PadViewModel padVm)",
+      "7055": "_inputService.RefreshAvailableInputsForSlot(padVm);",
+      "7056": "PadPageView.DataContext = padVm;",
+      "7057": "        }",
+      "7616": "private void LoadProfileShortcuts()",
+      "7630": "private void SaveProfileShortcuts()",
+      "7638": "/// <summary>",
+      "7643": "private void WireMappingItemEvents(MappingItem mapping, PadViewModel capturedPad)",
+      "7976": "        }",
+      "7983": "private static bool DescriptorIsAnalogAxis(string descriptor)",
+      "7998": "        }",
+      "8000": "private void WireMacroRecording(MacroItem macro, int padIndex)",
+      "8091": "        }",
+      "8093": "private void OnThemeChanged(object sender, int themeIndex)",
+      "8099": "PadForge.Common.Themes.ThemeManager.Apply(themeIndex, _viewModel.Settings.SelectedThemeId);",
+      "9236": "/// <summary>Records one keyboard row (#566)",
+      "9245": "private void RecordKeyboardRow(PadViewModel pvm, MenuEditorItem menu, KeyboardInputRow row, bool mapAll = false)",
+      "9282": "        }",
+      "9538": "/// <summary>",
+      "9542": "private void RefreshDashboardActiveSlots()",
+      "9564": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}",
-    "sha": "88ce2343ac211157",
-    "left": "5901496dcc7d3b3c"
+    "sha": "ee14954e75f1604b",
+    "left": "db229939e797be75"
   },
   {
     "name": "InputService.SlotSync.cs",
@@ -1948,8 +1948,8 @@
         "text": "        /// <summary>The UI pass's copy of one slot's settings into the\n        /// engine (SyncViewModelToPadSettings, InputService.cs 7646-7672,\n        /// which the UI timer runs at 3711), for the slot CreateController\n        /// has just made (MainWindow.Services.cs). It runs on the\n        /// dispatcher's thread, as the pass does. Each write is made only\n        /// when the value differs (7651-7652 and 7841-7846), so the next\n        /// pass finds the engine already holding these values.</summary>\n        internal void SyncSlotToEngine(int i)\n        {"
       },
       {
-        "first": 7663,
-        "last": 7689
+        "first": 7675,
+        "last": 7701
       }
     ],
     "check": {
@@ -1959,23 +1959,23 @@
       "15": "{",
       "32": "public partial class InputService : IDisposable",
       "33": "    {",
-      "3719": "SyncViewModelToPadSettings();",
-      "7658": "private void SyncViewModelToPadSettings()",
-      "7661": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
-      "7663": "var padVm = _mainVm.Pads[i];",
-      "7666": "if (_inputManager != null && i < InputManager.MaxPads)",
-      "7668": "// Each slot array is written only when its value",
-      "7671": "_inputManager.SlotControllerTypes[i] = padVm.OutputType;",
-      "7673": "_inputManager.SlotProfileIds[i] = padVm.ProfileId;",
-      "7674": "SyncExtendedConfigToSlot(i, padVm);",
-      "7688": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
-      "7689": "                }",
-      "7860": "internal static void SetIfChanged<T>(T[] slots, int index, T value)"
+      "3723": "SyncViewModelToPadSettings();",
+      "7670": "private void SyncViewModelToPadSettings()",
+      "7673": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
+      "7675": "var padVm = _mainVm.Pads[i];",
+      "7678": "if (_inputManager != null && i < InputManager.MaxPads)",
+      "7680": "// Each slot array is written only when its value",
+      "7683": "_inputManager.SlotControllerTypes[i] = padVm.OutputType;",
+      "7685": "_inputManager.SlotProfileIds[i] = padVm.ProfileId;",
+      "7686": "SyncExtendedConfigToSlot(i, padVm);",
+      "7700": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
+      "7701": "                }",
+      "7872": "internal static void SetIfChanged<T>(T[] slots, int index, T value)"
     },
     "prefix": "",
     "suffix": "        }\n    }\n}",
     "sha": "d13f813c7ff2a480",
-    "left": "3b5a1cd61f9a10ce"
+    "left": "99aff15f27d95a76"
   },
   {
     "name": "MainWindow.Toggle.cs",
@@ -2385,7 +2385,7 @@
     "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "}",
     "sha": "8fccacb71f0fbdff",
-    "left": "6789796fc1ef069b"
+    "left": "ce210cc283cbe960"
   },
   {
     "name": "ShiftActivatorDialog.Values.cs",
@@ -3226,7 +3226,7 @@
     "prefix": "using System;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows;\nusing System.Windows.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
     "sha": "042e89c043b7a19f",
-    "left": "e6d42c387f68a2fa"
+    "left": "5c57129ab3ed7a67"
   },
   {
     "name": "PadPage.ExtendedSettingResets.cs",
@@ -3348,7 +3348,7 @@
     "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Windows;\nusing PadForge.Common.Input;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
     "sha": "ad139147764baaff",
-    "left": "15c04eddadaf7896"
+    "left": "8056d1426ac2b8d1"
   },
   {
     "name": "ConfirmDialog.Notice.cs",
@@ -3823,57 +3823,57 @@
       },
       {
         "first": 1222,
-        "last": 6713
+        "last": 6769
       },
       {
         "text": "            // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n            => !(PadForge.Common.Input.BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == PadForge.Common.Input.BoundaryHidWrite.BUS_BLUETOOTH\n                : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0)"
       },
       {
-        "first": 6715,
-        "last": 6748
+        "first": 6771,
+        "last": 6804
       },
       {
         "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                return PadForge.Common.Input.BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == PadForge.Common.Input.BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
       },
       {
-        "first": 6750,
-        "last": 7055
+        "first": 6806,
+        "last": 7111
       },
       {
         "text": "        // The box runs FPS Mouse alone (the setter below).\n        private string _pointerMode = \"FpsMouse\";"
       },
       {
-        "first": 7057,
-        "last": 7063
+        "first": 7113,
+        "last": 7119
       },
       {
         "text": "            // Mouse and the two border modes place the cursor on the PC's\n            // screen, which the box does not see. They are left out,\n            // so the box holds FpsMouse whatever it is given: a setting\n            // brought from a PC, either reset (7075, 7101) or a Set Pointer\n            // Mode step (InputService.cs 910).\n            set => SetProperty(ref _pointerMode, \"FpsMouse\");"
       },
       {
-        "first": 7065,
-        "last": 10167
+        "first": 7121,
+        "last": 10223
       }
     ],
     "check": {
       "16": "namespace PadForge.ViewModels",
       "1200": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.KeyboardDevice);",
       "1221": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.MouseDevice);",
-      "6713": "private static bool IsUsbDs4WithAudio(PadForge.Engine.Data.UserDevice ud)",
-      "6714": "=> (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) < 0",
-      "6715": "&& !PadForge.Common.Input.RemoteLinkOutputRouter.IsPeerPath(ud.DevicePath)",
-      "6748": "if ((ushort)ud.ProdId != 0x0CE6 && (ushort)ud.ProdId != 0x0DF2) return false;",
-      "6749": "return (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
-      "7056": "private string _pointerMode = \"Mouse\";",
-      "7061": "public string PointerMode",
-      "7063": "get => _pointerMode;",
-      "7064": "set => SetProperty(ref _pointerMode, string.IsNullOrEmpty(value) ? \"Mouse\" : value);",
-      "7129": "_resetPointerModeCommand ??= new RelayCommand(() => PointerMode = \"Mouse\");",
-      "7155": "PointerMode = \"Mouse\";",
-      "10167": "}"
+      "6769": "private static bool IsUsbDs4WithAudio(PadForge.Engine.Data.UserDevice ud)",
+      "6770": "=> (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) < 0",
+      "6771": "&& !PadForge.Common.Input.RemoteLinkOutputRouter.IsPeerPath(ud.DevicePath)",
+      "6804": "if ((ushort)ud.ProdId != 0x0CE6 && (ushort)ud.ProdId != 0x0DF2) return false;",
+      "6805": "return (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "7112": "private string _pointerMode = \"Mouse\";",
+      "7117": "public string PointerMode",
+      "7119": "get => _pointerMode;",
+      "7120": "set => SetProperty(ref _pointerMode, string.IsNullOrEmpty(value) ? \"Mouse\" : value);",
+      "7185": "_resetPointerModeCommand ??= new RelayCommand(() => PointerMode = \"Mouse\");",
+      "7211": "PointerMode = \"Mouse\";",
+      "10223": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "8081aabff8b85ba5",
+    "sha": "ab10e0eafec59473",
     "left": "0e445baf1a3a5b78"
   },
   {
@@ -3882,107 +3882,107 @@
     "parts": [
       {
         "first": 1,
-        "last": 1057
+        "last": 1061
       },
       {
         "text": "            // PadForge's window that watches another PC may give it this PC's\n            // keyboard and mouse. The box has none: its display does that\n            // itself (screen/KeyDesk.cs)."
       },
       {
-        "first": 1062,
-        "last": 1896
+        "first": 1066,
+        "last": 1900
       },
       {
         "text": "                // The box runs FPS Mouse (1) on every path, whatever mode the\n                // setting holds. Mouse and the two border modes place the cursor\n                // on the PC's screen. They are left out, and the box\n                // finds no screen (winshim.c MonitorFromPoint). The speed stays\n                // the setting's.\n                if (pmSettings == null) return (1, 35f);"
       },
       {
-        "first": 1898,
-        "last": 1910
+        "first": 1902,
+        "last": 1914
       },
       {
         "text": "                if (pmPs == null) return (1, 35f);\n                int mode = 1;"
       },
       {
-        "first": 1919,
-        "last": 1922
+        "first": 1923,
+        "last": 1926
       },
       {
         "text": "                if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (1, 35f);\n                if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (1, 35f);"
       },
       {
-        "first": 1925,
-        "last": 1927
+        "first": 1929,
+        "last": 1931
       },
       {
         "text": "            // The box sets no pointer mode applier, so a Set Pointer Mode or\n            // Cycle Pointer Modes step brought in a PC's settings changes\n            // nothing. The steps are left out, and the box runs FPS Mouse\n            // whatever a setting holds (the lookup above). PadForge's applier\n            // writes the step's mode into the setting (ApplyPointerMode, 893),\n            // and on the box, whose PointerMode holds FpsMouse alone, its\n            // check at 908 would mark the settings to save at every fire of a\n            // step whose mode is not FPS Mouse."
       },
       {
-        "first": 1942,
-        "last": 2791
+        "first": 1946,
+        "last": 2795
       },
       {
-        "first": 2794,
-        "last": 3862
+        "first": 2798,
+        "last": 3866
       },
       {
         "text": "            // So do the box's screen's pages, and somebody who asks for the\n            // access code at the box. A quick tap would be lost at the idle\n            // rate (screen/ScreenPads.cs, AtBox.cs).\n            bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !_inputManager.ScreenHolds && !BoxModel.AtBox.Asked\n                && !anyActive && !remoteSharing && !teardownPending;"
       },
       {
-        "first": 3864,
-        "last": 8017
+        "first": 3868,
+        "last": 8029
       },
       {
         "text": "            // The box writes no pointer mode. Its PointerMode holds\n            // FpsMouse alone (PadViewModel.cs 7010), so a setting brought\n            // from a PC keeps the mode the PC set."
       },
       {
-        "first": 8019,
-        "last": 14314
+        "first": 8031,
+        "last": 14326
       },
       {
         "text": "                            // A controller that came by itself goes to a linked PC once\n                            // it is assigned (screen/ScreenPads.cs, IsTaken).\n                            if (!IsShareableDevice(dev) || !InputManager.IsTaken(ud)) continue;"
       },
       {
-        "first": 14316,
-        "last": 23834
+        "first": 14328,
+        "last": 23849
       }
     ],
     "check": {
       "1": "using System;",
-      "1896": "var pmSettings = SettingsManager.UserSettings;",
-      "1897": "if (pmSettings == null) return (0, 35f);",
-      "1898": "PadSetting pmPs = null;",
-      "1911": "if (pmPs == null) return (0, 35f);",
-      "1912": "int mode = pmPs.PointerMode switch",
-      "1914": "\"FpsMouse\" => 1,",
-      "1917": "_ => 0,",
-      "1918": "};",
-      "1919": "return (mode, TryParseFloatPs(pmPs.PointerFpsSpeed, 35f));",
-      "1921": "PadForge.Engine.Common.Mapping.SourceCoercion.IrPointerModeProvider = (deviceGuid, slotIndex) =>",
-      "1923": "if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (0, 35f);",
-      "1924": "if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (0, 35f);",
-      "1925": "return irPointerModeSnapshot.Get((pg, slotIndex));",
-      "1928": "// PointerModeCycle applier (#203): ALL PointerMode writes happen",
-      "1933": "InputManager.PointerModeCycleApply = (slotIdx, targetMode) =>",
-      "1938": "new Action(() => ApplyPointerMode(slotIdx, targetMode)));",
-      "1940": "catch { /* engine shutting down mid-fire */ }",
-      "1941": "};",
-      "1943": "// Guide LED macro applier (#209): the poll thread hands",
-      "3863": "bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !anyActive && !remoteSharing && !teardownPending;",
-      "6491": "row.ShowFlydigiScreen = ud.IsOnline",
-      "6492": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
-      "6493": "&& flydigi.Identity.HasScreen;",
-      "8017": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
-      "8018": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
-      "8019": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "23834": "}",
-      "1058": "// A window that watches another PC may give it this one's keyboard",
-      "1061": "InputHookManager.Capture.HooksFree += OnHooksFree;",
-      "2792": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",
-      "2793": "InputHookManager.Capture.HooksFree -= OnHooksFree;",
-      "14315": "if (!IsShareableDevice(dev)) continue;"
+      "1900": "var pmSettings = SettingsManager.UserSettings;",
+      "1901": "if (pmSettings == null) return (0, 35f);",
+      "1902": "PadSetting pmPs = null;",
+      "1915": "if (pmPs == null) return (0, 35f);",
+      "1916": "int mode = pmPs.PointerMode switch",
+      "1918": "\"FpsMouse\" => 1,",
+      "1921": "_ => 0,",
+      "1922": "};",
+      "1923": "return (mode, TryParseFloatPs(pmPs.PointerFpsSpeed, 35f));",
+      "1925": "PadForge.Engine.Common.Mapping.SourceCoercion.IrPointerModeProvider = (deviceGuid, slotIndex) =>",
+      "1927": "if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (0, 35f);",
+      "1928": "if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (0, 35f);",
+      "1929": "return irPointerModeSnapshot.Get((pg, slotIndex));",
+      "1932": "// PointerModeCycle applier (#203): ALL PointerMode writes happen",
+      "1937": "InputManager.PointerModeCycleApply = (slotIdx, targetMode) =>",
+      "1942": "new Action(() => ApplyPointerMode(slotIdx, targetMode)));",
+      "1944": "catch { /* engine shutting down mid-fire */ }",
+      "1945": "};",
+      "1947": "// Guide LED macro applier (#209): the poll thread hands",
+      "3867": "bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !anyActive && !remoteSharing && !teardownPending;",
+      "6503": "row.ShowFlydigiScreen = ud.IsOnline",
+      "6504": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
+      "6505": "&& flydigi.Identity.HasScreen;",
+      "8029": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
+      "8030": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "8031": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "23849": "}",
+      "1062": "// A window that watches another PC may give it this one's keyboard",
+      "1065": "InputHookManager.Capture.HooksFree += OnHooksFree;",
+      "2796": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",
+      "2797": "InputHookManager.Capture.HooksFree -= OnHooksFree;",
+      "14327": "if (!IsShareableDevice(dev)) continue;"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "8e1b048f7a0d7afe",
+    "sha": "b7df4e939356425c",
     "left": "3d4e389a65d755c8"
   },
   {
@@ -3998,14 +3998,14 @@
       },
       {
         "first": 2963,
-        "last": 6350
+        "last": 6388
       },
       {
         "text": "                    // The box writes no pointer mode. Its PointerMode holds\n                    // FpsMouse alone (PadViewModel.cs 7010), so a setting brought\n                    // from a PC keeps the mode the PC set."
       },
       {
-        "first": 6352,
-        "last": 10119
+        "first": 6390,
+        "last": 10157
       }
     ],
     "check": {
@@ -4013,14 +4013,14 @@
       "2959": "_protectedAccessCode = (storedAccessCode, appSettings.WebControllerAccessCodeProtected);",
       "2963": "// After Remote Play's switch, which decides whether the web address follows it.",
       "2966": "_mainVm.Dashboard.EnableRemoteLink = appSettings.EnableRemoteLink;",
-      "6350": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(ic);",
-      "6351": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
-      "6352": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "10119": "}"
+      "6388": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(ic);",
+      "6389": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "6390": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "10157": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "e4d34ced7976d907",
+    "sha": "71b328d9d0cb5331",
     "left": "c24188b2ed9ba8a3"
   },
   {
@@ -4065,27 +4065,27 @@
     "parts": [
       {
         "first": 1,
-        "last": 1372
+        "last": 1410
       },
       {
         "text": "                    // The box's device keeps its bus from the first time it is asked\n                    // (shims/BoxSdlDevice.cs), since this runs for each packet of a game.\n                    bool isBt = (ud.Device is BoxSdlDevice own ? own.OnBluetooth\n                        : BoundaryHidWrite.BusOf(path) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH : null)\n                        ?? path.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
       },
       {
-        "first": 1374,
-        "last": 1464
+        "first": 1412,
+        "last": 1502
       }
     ],
     "check": {
       "11": "namespace PadForge.Common.Input",
       "55": "internal sealed class DualSensePassthroughDispatcher",
-      "1372": "string path = ud.DevicePath ?? string.Empty;",
-      "1373": "bool isBt = path.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
-      "1374": "result.Add(new DualSenseTarget(handle, isEdge, ud.InstanceGuid, path, isBt));",
-      "1464": "}"
+      "1410": "string path = ud.DevicePath ?? string.Empty;",
+      "1411": "bool isBt = path.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "1412": "result.Add(new DualSenseTarget(handle, isEdge, ud.InstanceGuid, path, isBt));",
+      "1502": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "cefcc8d3bd009ed5",
+    "sha": "b6a38cdb0b1ed08b",
     "left": "6f5085f41862b66e"
   },
   {
@@ -4269,204 +4269,204 @@
         "text": "        }\n\n        /// <summary>MainWindow's subscriptions for the Profiles page's\n        /// commands (MainWindow.xaml.cs 552-562), made once.</summary>\n        internal void Subscribe()\n        {"
       },
       {
-        "first": 557,
-        "last": 567
+        "first": 560,
+        "last": 570
       },
       {
         "text": "        }\n"
       },
       {
-        "first": 6037,
-        "last": 6067
+        "first": 6040,
+        "last": 6070
       },
       {
         "text": ""
       },
       {
-        "first": 7073,
-        "last": 7074
+        "first": 7076,
+        "last": 7077
       },
       {
         "text": "            // 7046: the dialog, which the window owns.\n            var dialog = new Views.ProfileDialog();"
       },
       {
-        "first": 7076,
-        "last": 7076
+        "first": 7079,
+        "last": 7079
       },
       {
         "text": "            // 7048: ShowDialog. The lines after it run on the page's Save.\n            Open(dialog, NewProfileSaved);\n        }\n\n        /// <summary>OnNewProfile's lines after ShowDialog (7050-7064).</summary>\n        private void NewProfileSaved()\n        {"
       },
       {
-        "first": 7079,
-        "last": 7094
+        "first": 7082,
+        "last": 7097
       },
       {
         "text": ""
       },
       {
-        "first": 7096,
-        "last": 7097
+        "first": 7099,
+        "last": 7100
       },
       {
         "text": "            // 7069: the dialog, which the window owns.\n            var dialog = new Views.ProfileDialog();"
       },
       {
-        "first": 7099,
-        "last": 7099
+        "first": 7102,
+        "last": 7102
       },
       {
         "text": "            // 7071: ShowDialog. The lines after it run on the page's Save.\n            Open(dialog, SaveAsProfileSaved);\n        }\n\n        /// <summary>OnSaveAsProfile's lines after ShowDialog\n        /// (7073-7087).</summary>\n        private void SaveAsProfileSaved()\n        {"
       },
       {
-        "first": 7102,
-        "last": 7117
+        "first": 7105,
+        "last": 7120
       },
       {
         "text": ""
       },
       {
-        "first": 7119,
-        "last": 7125
+        "first": 7122,
+        "last": 7128
       },
       {
         "text": "            // 7097-7113: the confirm, which the page asks before it\n            // invokes DeleteProfileCommand. The program card's lines on it\n            // (7112) are owed."
       },
       {
-        "first": 7143,
-        "last": 7165
+        "first": 7146,
+        "last": 7168
       },
       {
         "text": ""
       },
       {
-        "first": 7167,
-        "last": 7177
+        "first": 7170,
+        "last": 7180
       },
       {
         "text": "            // 7149-7158: the confirm, which the page asks before it invokes\n            // SaveSetupHereCommand. The program card's lines on it (7149-7151\n            // and 7157) are owed."
       },
       {
-        "first": 7188,
-        "last": 7193
+        "first": 7191,
+        "last": 7196
       },
       {
         "text": "\n        // Export's SaveFileDialog answers Save only inside the page's\n        // ExportProfile call, with a file the box hands that page\n        // (Transfers.cs)."
       },
       {
-        "first": 7197,
-        "last": 7268
+        "first": 7200,
+        "last": 7271
       },
       {
         "text": ""
       },
       {
-        "first": 7270,
-        "last": 7273
+        "first": 7273,
+        "last": 7276
       },
       {
         "text": ""
       },
       {
-        "first": 7275,
-        "last": 7297
+        "first": 7278,
+        "last": 7300
       },
       {
         "text": "            // 7269: ShowDialog. The page shows the dialog, and the lines after\n            // it run once it closes (OpenGetProfiles, GetProfiles.cs).\n            OpenGetProfiles(dlg, () =>\n            {"
       },
       {
-        "first": 7299,
-        "last": 7300
+        "first": 7302,
+        "last": 7303
       },
       {
         "text": "            });"
       },
       {
-        "first": 7301,
-        "last": 7308
+        "first": 7304,
+        "last": 7311
       },
       {
         "text": "            ShowResult(result);\n        }\n\n        /// <summary>The drop's lines after ImportProfileFile (7280-7283),\n        /// which also run when the page's Import or Cancel closes Import\n        /// Profile.</summary>\n        private void ShowResult(Views.ProfileFileResult result)\n        {"
       },
       {
-        "first": 7309,
-        "last": 7313
+        "first": 7312,
+        "last": 7316
       },
       {
         "text": ""
       },
       {
-        "first": 7315,
-        "last": 7325
+        "first": 7318,
+        "last": 7328
       },
       {
         "text": "                // 7297, its report settled for the box (ImportNotes.cs).\n                var result = BoxModel.ImportNotes.Settle(PadForge.Common.ConfigImport.ForeignConfigImporter.Translate(filePath));"
       },
       {
-        "first": 7327,
-        "last": 7336
+        "first": 7330,
+        "last": 7339
       },
       {
         "text": "                // 7308: ShowDialog. The page shows the dialog, and the\n                // lines after it run on the page's Import or Cancel. Get\n                // Profiles reads what came of its file before it goes on\n                // (GetProfilesDialog.xaml.cs 296-311), so for its file the\n                // dispatcher runs in a frame of its own until the dialog\n                // closes, as ConfirmOnPage waits for a confirm (Confirm.cs),\n                // and the lines after ShowDialog give it the result. A\n                // frame that ends with the dialog up ended for the box's\n                // stop, and the dialog then closes with no import. The\n                // drop's file has nothing to report until the dialog\n                // closes, as after a canceled one (7310), and the drop's\n                // lines run after the import.\n                if (owner is Views.GetProfilesDialog)\n                {\n                    var frame = new System.Windows.Threading.DispatcherFrame();\n                    var got = new Views.ProfileFileResult(null, null);\n                    OpenImport(dlg, () =>\n                    {\n                        got = AfterShowDialog();\n                        frame.Continue = false;\n                    });\n                    System.Windows.Threading.Dispatcher.PushFrame(frame);\n                    if (ReferenceEquals(_viewModel.Settings.ImportConfigDialog, dlg)) CancelImport(dlg);\n                    return got;\n                }\n                OpenImport(dlg, () => ShowResult(AfterShowDialog()));\n                return new Views.ProfileFileResult(null, null);\n\n                Views.ProfileFileResult AfterShowDialog()\n                {"
       },
       {
-        "first": 7338,
-        "last": 7341
+        "first": 7341,
+        "last": 7344
       },
       {
         "text": "                }"
       },
       {
-        "first": 7342,
-        "last": 7364
+        "first": 7345,
+        "last": 7367
       },
       {
         "text": ""
       },
       {
-        "first": 7367,
-        "last": 7378
+        "first": 7370,
+        "last": 7381
       },
       {
         "text": ""
       },
       {
-        "first": 7380,
-        "last": 7455
+        "first": 7383,
+        "last": 7458
       },
       {
         "text": "                // 7427 asks with ConfirmDialog.Show. The box asks the same\n                // question on the page and waits for its answer\n                // (ConfirmOnPage.Ask, Confirm.cs).\n                if (Views.ConfirmOnPage.Ask(_viewModel.Settings, Strings.Instance.Workshop_UpdatesTitle,"
       },
       {
-        "first": 7457,
-        "last": 7487
+        "first": 7460,
+        "last": 7490
       },
       {
         "text": ""
       },
       {
-        "first": 7488,
-        "last": 7522
+        "first": 7491,
+        "last": 7525
       },
       {
         "text": ""
       },
       {
-        "first": 7524,
-        "last": 7531
+        "first": 7527,
+        "last": 7534
       },
       {
         "text": "            // 7503: the dialog, which the window owns.\n            var dialog = new Views.ProfileDialog();"
       },
       {
-        "first": 7533,
-        "last": 7539
+        "first": 7536,
+        "last": 7542
       },
       {
         "text": "            // 7511: ShowDialog. The lines after it run on the page's Save,\n            // and read the card it edits.\n            this.selected = selected;\n            Open(dialog, EditProfileSaved);\n        }\n\n        /// <summary>OnEditProfile's lines after ShowDialog\n        /// (7513-7524).</summary>\n        private void EditProfileSaved()\n        {"
       },
       {
-        "first": 7542,
-        "last": 7611
+        "first": 7545,
+        "last": 7614
       }
     ],
     "check": {
@@ -4484,133 +4484,133 @@
       "414": "// A starter's tile on the page adds its profile as Get",
       "416": "ProfilesPageView.AddStarter = info => _viewModel.StatusText = string.Format(",
       "417": "Strings.Instance.Status_StarterImported_Format, AddWorkshopProfile(info.Build(), false));",
-      "557": "_viewModel.Settings.NewProfileRequested += OnNewProfile;",
-      "558": "_viewModel.Settings.SaveAsProfileRequested += OnSaveAsProfile;",
-      "559": "_viewModel.Settings.DeleteProfileRequested += OnDeleteProfile;",
-      "560": "_viewModel.Settings.ExportProfileRequested += OnExportProfile;",
-      "561": "_viewModel.Settings.SaveSetupHereRequested += OnSaveSetupHere;",
-      "562": "_viewModel.Settings.EditProfileRequested += OnEditProfile;",
-      "563": "_viewModel.Settings.LoadProfileRequested += OnLoadProfile;",
-      "564": "_viewModel.Settings.RevertToDefaultRequested += OnRevertToDefault;",
-      "565": "_viewModel.Settings.GetProfilesRequested += (_, tab) => ShowGetProfiles(tab);",
-      "566": "_viewModel.Settings.ClearWorkshopCacheRequested += OnClearWorkshopCache;",
-      "567": "_viewModel.Settings.CheckWorkshopUpdatesRequested += OnCheckWorkshopUpdates;",
-      "6037": "/// <summary>",
-      "6038": "Applies a profile chosen in the switcher flyout",
-      "6045": "private void ActivateProfileFromSwitcher(ViewModels.ProfileListItem item)",
-      "6047": "if (item == null || item.IsActive) return;",
-      "6051": "_inputService.NoteManualProfileSwitch();",
-      "6055": "OnRevertToDefault(this, EventArgs.Empty);",
-      "6059": "_inputService.LoadProfile(item.Id);",
-      "6066": "_settingsService.MarkDirty();",
-      "6067": "        }",
-      "7073": "private void OnNewProfile(object sender, EventArgs e)",
-      "7074": "{",
-      "7075": "var dialog = new Views.ProfileDialog { Owner = this };",
-      "7076": "dialog.ForNew(_viewModel);",
-      "7077": "if (dialog.ShowDialog() != true) return;",
-      "7079": "string name = dialog.ProfileName;",
-      "7081": "var profile = _inputService.CreateEmptyProfile(name, exePaths, dialog.PollingOverrideHz);",
-      "7093": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileCreatedEmpty_Format, name);",
-      "7094": "}",
-      "7096": "private void OnSaveAsProfile(object sender, EventArgs e)",
-      "7097": "{",
-      "7098": "var dialog = new Views.ProfileDialog { Owner = this };",
-      "7099": "dialog.ForSaveAs(_viewModel);",
-      "7100": "if (dialog.ShowDialog() != true) return;",
-      "7102": "string name = dialog.ProfileName;",
-      "7104": "var snapshot = _inputService.CreateSnapshotProfile(name, exePaths, dialog.PollingOverrideHz);",
-      "7116": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileCreated_Format, name);",
-      "7117": "}",
-      "7119": "private void OnDeleteProfile(object sender, EventArgs e)",
-      "7121": "var selected = _viewModel.Settings.SelectedProfile;",
-      "7124": "if (selected == null || selected.IsDefault) return;",
-      "7125": "",
-      "7134": "bool confirmed = Views.ConfirmDialog.Show(",
-      "7141": "starts: () => _inputService.DeleteNetworkStarts(selected.Id)",
-      "7142": "if (!confirmed) return;",
-      "7143": "DeleteListedProfile(selected);",
-      "7144": "}",
-      "7151": "private void DeleteListedProfile(ViewModels.ProfileListItem selected)",
-      "7157": "PadForge.Common.Themes.GameLooks.Release(lookAppId);",
-      "7165": "}",
-      "7167": "/// <summary>Save Current Setup Here (#574): asks, then the live setup",
-      "7171": "private void OnSaveSetupHere(object sender, EventArgs e)",
-      "7177": "if (selected == null || selected.IsDefault || selected.IsActive) return;",
-      "7180": "var into = SettingsManager.Profiles.Find(p => p.Id == selected.Id);",
-      "7181": "bool confirmed = Views.ConfirmDialog.Show(",
-      "7186": "starts: () => Services.Automation.AssistantScan.SaveHereLines(into, _viewModel.Dashboard));",
-      "7187": "if (!confirmed) return;",
-      "7188": "var stored = _inputService.SaveCurrentSetupInto(selected.Id);",
-      "7193": "}",
-      "7197": "private void OnExportProfile(object sender, EventArgs e)",
-      "7229": "var dlg = new Microsoft.Win32.SaveFileDialog",
-      "7232": "FileName = exportName + PadForge.Common.ProfileTransfer.FileExtension,",
-      "7235": "if (dlg.ShowDialog() != true) return;",
-      "7255": "PadForge.Common.ProfileTransfer.Export(profile, dlg.FileName);",
-      "7268": "}",
-      "7273": "private bool SwitchingByGame() =>",
-      "7303": "/// <summary>The Profiles page's drop (#175): one file read and",
-      "7306": "private void ImportProfileFromFile(string filePath)",
-      "7308": "var result = ImportProfileFile(filePath, this);",
-      "7309": "if (!string.IsNullOrEmpty(result.Problem))",
-      "7312": "_viewModel.StatusText = result.StatusText;",
-      "7315": "/// <summary>Reads one profile file and registers it (#561, #574). A",
-      "7322": "internal Views.ProfileFileResult ImportProfileFile(string filePath, Window owner)",
-      "7326": "var result = PadForge.Common.ConfigImport.ForeignConfigImporter.Translate(filePath);",
-      "7330": "var dlg = new Views.ImportConfigDialog(filePath, result) { Owner = owner ?? this };",
-      "7336": "() => Services.Automation.AssistantScan.ImportLines(result.Profile, SwitchingByGame()",
-      "7337": "dlg.ShowDialog();",
-      "7338": "return dlg.ImportedProfileName == null",
-      "7341": "dlg.ImportedProfileName, result.Report.CleanCount",
-      "7344": "var profile = PadForge.Common.ProfileTransfer.Import(filePath, out var packages);",
-      "7363": "Status_ProfileImported_Format, profile.Name, packages.Count",
-      "7364": "}",
-      "7367": "private void OnClearWorkshopCache(object sender, EventArgs e)",
-      "7371": "new PadForge.SteamWorkshop.Cache.SteamWorkshopCache().Clear();",
-      "7378": "}",
-      "7488": "/// <summary>Registers a Workshop-translated profile through the same",
-      "7492": "private string AddWorkshopProfile(Services.ProfileData profile, bool applyAfter)",
-      "7521": "return profile.Name;",
-      "7522": "}",
-      "7524": "private void OnEditProfile(object sender, EventArgs e)",
-      "7525": "{",
-      "7526": "var selected = _viewModel.Settings.SelectedProfile;",
-      "7527": "if (selected == null) return;",
-      "7529": "var profile = SettingsManager.Profiles.Find(p => p.Id == selected.Id);",
-      "7530": "if (profile == null) return;",
-      "7532": "var dialog = new Views.ProfileDialog { Owner = this };",
-      "7533": "dialog.LoadForEdit(profile, _viewModel);",
-      "7539": "dialog.OfferGameLook(lookAppId,",
-      "7540": "if (dialog.ShowDialog() != true) return;",
-      "7542": "string newName = dialog.ProfileName;",
-      "7544": "_inputService.EditProfile(selected.Id, newName, newExePaths, dialog.PollingOverrideHz);",
-      "7545": "if (dialog.GameLookOffered) TakeGameLookChoice(selected.Id, dialog);",
-      "7553": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileUpdated_Format, newName);",
-      "7554": "}",
-      "7580": "private void OnLoadProfile(object sender, EventArgs e)",
-      "7585": "if (selected.IsDefault) { OnRevertToDefault(sender, e); return; }",
-      "7602": "private void OnRevertToDefault(object sender, EventArgs e)",
-      "7611": "}",
-      "7284": "internal void ShowGetProfiles(ViewModels.GetProfilesTab tab)",
-      "7286": "var dlg = new Views.GetProfilesDialog(_viewModel.Settings, tab) { Owner = this };",
-      "7298": "dlg.ShowDialog();",
-      "7301": "}",
-      "7392": "private async void OnCheckWorkshopUpdates(object sender, EventArgs e)",
-      "7456": "if (Views.ConfirmDialog.Show(this, Strings.Instance.Workshop_UpdatesTitle,",
-      "7460": "ShowGetProfiles(ViewModels.GetProfilesTab.Community);",
-      "7486": "}",
-      "7537": "int lookAppId = profile.GameLook?.AppId ?? profile.WorkshopSource?.AppId ?? 0;",
-      "7556": "private PadForge.Common.Themes.SteamGameArt _steamArt;",
-      "7561": "=> _steamArt ??= new PadForge.Common.Themes.SteamGameArt(() => _viewModel.Settings.EnableCommunityConfigLookup);",
-      "7568": "private void TakeGameLookChoice(string profileId, Views.ProfileDialog dialog)",
-      "7577": "PadForge.Common.Themes.GameLooks.Refresh();",
-      "7578": "        }"
+      "560": "_viewModel.Settings.NewProfileRequested += OnNewProfile;",
+      "561": "_viewModel.Settings.SaveAsProfileRequested += OnSaveAsProfile;",
+      "562": "_viewModel.Settings.DeleteProfileRequested += OnDeleteProfile;",
+      "563": "_viewModel.Settings.ExportProfileRequested += OnExportProfile;",
+      "564": "_viewModel.Settings.SaveSetupHereRequested += OnSaveSetupHere;",
+      "565": "_viewModel.Settings.EditProfileRequested += OnEditProfile;",
+      "566": "_viewModel.Settings.LoadProfileRequested += OnLoadProfile;",
+      "567": "_viewModel.Settings.RevertToDefaultRequested += OnRevertToDefault;",
+      "568": "_viewModel.Settings.GetProfilesRequested += (_, tab) => ShowGetProfiles(tab);",
+      "569": "_viewModel.Settings.ClearWorkshopCacheRequested += OnClearWorkshopCache;",
+      "570": "_viewModel.Settings.CheckWorkshopUpdatesRequested += OnCheckWorkshopUpdates;",
+      "6040": "/// <summary>",
+      "6041": "Applies a profile chosen in the switcher flyout",
+      "6048": "private void ActivateProfileFromSwitcher(ViewModels.ProfileListItem item)",
+      "6050": "if (item == null || item.IsActive) return;",
+      "6054": "_inputService.NoteManualProfileSwitch();",
+      "6058": "OnRevertToDefault(this, EventArgs.Empty);",
+      "6062": "_inputService.LoadProfile(item.Id);",
+      "6069": "_settingsService.MarkDirty();",
+      "6070": "        }",
+      "7076": "private void OnNewProfile(object sender, EventArgs e)",
+      "7077": "{",
+      "7078": "var dialog = new Views.ProfileDialog { Owner = this };",
+      "7079": "dialog.ForNew(_viewModel);",
+      "7080": "if (dialog.ShowDialog() != true) return;",
+      "7082": "string name = dialog.ProfileName;",
+      "7084": "var profile = _inputService.CreateEmptyProfile(name, exePaths, dialog.PollingOverrideHz);",
+      "7096": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileCreatedEmpty_Format, name);",
+      "7097": "}",
+      "7099": "private void OnSaveAsProfile(object sender, EventArgs e)",
+      "7100": "{",
+      "7101": "var dialog = new Views.ProfileDialog { Owner = this };",
+      "7102": "dialog.ForSaveAs(_viewModel);",
+      "7103": "if (dialog.ShowDialog() != true) return;",
+      "7105": "string name = dialog.ProfileName;",
+      "7107": "var snapshot = _inputService.CreateSnapshotProfile(name, exePaths, dialog.PollingOverrideHz);",
+      "7119": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileCreated_Format, name);",
+      "7120": "}",
+      "7122": "private void OnDeleteProfile(object sender, EventArgs e)",
+      "7124": "var selected = _viewModel.Settings.SelectedProfile;",
+      "7127": "if (selected == null || selected.IsDefault) return;",
+      "7128": "",
+      "7137": "bool confirmed = Views.ConfirmDialog.Show(",
+      "7144": "starts: () => _inputService.DeleteNetworkStarts(selected.Id)",
+      "7145": "if (!confirmed) return;",
+      "7146": "DeleteListedProfile(selected);",
+      "7147": "}",
+      "7154": "private void DeleteListedProfile(ViewModels.ProfileListItem selected)",
+      "7160": "PadForge.Common.Themes.GameLooks.Release(lookAppId);",
+      "7168": "}",
+      "7170": "/// <summary>Save Current Setup Here (#574): asks, then the live setup",
+      "7174": "private void OnSaveSetupHere(object sender, EventArgs e)",
+      "7180": "if (selected == null || selected.IsDefault || selected.IsActive) return;",
+      "7183": "var into = SettingsManager.Profiles.Find(p => p.Id == selected.Id);",
+      "7184": "bool confirmed = Views.ConfirmDialog.Show(",
+      "7189": "starts: () => Services.Automation.AssistantScan.SaveHereLines(into, _viewModel.Dashboard));",
+      "7190": "if (!confirmed) return;",
+      "7191": "var stored = _inputService.SaveCurrentSetupInto(selected.Id);",
+      "7196": "}",
+      "7200": "private void OnExportProfile(object sender, EventArgs e)",
+      "7232": "var dlg = new Microsoft.Win32.SaveFileDialog",
+      "7235": "FileName = exportName + PadForge.Common.ProfileTransfer.FileExtension,",
+      "7238": "if (dlg.ShowDialog() != true) return;",
+      "7258": "PadForge.Common.ProfileTransfer.Export(profile, dlg.FileName);",
+      "7271": "}",
+      "7276": "private bool SwitchingByGame() =>",
+      "7306": "/// <summary>The Profiles page's drop (#175): one file read and",
+      "7309": "private void ImportProfileFromFile(string filePath)",
+      "7311": "var result = ImportProfileFile(filePath, this);",
+      "7312": "if (!string.IsNullOrEmpty(result.Problem))",
+      "7315": "_viewModel.StatusText = result.StatusText;",
+      "7318": "/// <summary>Reads one profile file and registers it (#561, #574). A",
+      "7325": "internal Views.ProfileFileResult ImportProfileFile(string filePath, Window owner)",
+      "7329": "var result = PadForge.Common.ConfigImport.ForeignConfigImporter.Translate(filePath);",
+      "7333": "var dlg = new Views.ImportConfigDialog(filePath, result) { Owner = owner ?? this };",
+      "7339": "() => Services.Automation.AssistantScan.ImportLines(result.Profile, SwitchingByGame()",
+      "7340": "dlg.ShowDialog();",
+      "7341": "return dlg.ImportedProfileName == null",
+      "7344": "dlg.ImportedProfileName, result.Report.CleanCount",
+      "7347": "var profile = PadForge.Common.ProfileTransfer.Import(filePath, out var packages);",
+      "7366": "Status_ProfileImported_Format, profile.Name, packages.Count",
+      "7367": "}",
+      "7370": "private void OnClearWorkshopCache(object sender, EventArgs e)",
+      "7374": "new PadForge.SteamWorkshop.Cache.SteamWorkshopCache().Clear();",
+      "7381": "}",
+      "7491": "/// <summary>Registers a Workshop-translated profile through the same",
+      "7495": "private string AddWorkshopProfile(Services.ProfileData profile, bool applyAfter)",
+      "7524": "return profile.Name;",
+      "7525": "}",
+      "7527": "private void OnEditProfile(object sender, EventArgs e)",
+      "7528": "{",
+      "7529": "var selected = _viewModel.Settings.SelectedProfile;",
+      "7530": "if (selected == null) return;",
+      "7532": "var profile = SettingsManager.Profiles.Find(p => p.Id == selected.Id);",
+      "7533": "if (profile == null) return;",
+      "7535": "var dialog = new Views.ProfileDialog { Owner = this };",
+      "7536": "dialog.LoadForEdit(profile, _viewModel);",
+      "7542": "dialog.OfferGameLook(lookAppId,",
+      "7543": "if (dialog.ShowDialog() != true) return;",
+      "7545": "string newName = dialog.ProfileName;",
+      "7547": "_inputService.EditProfile(selected.Id, newName, newExePaths, dialog.PollingOverrideHz);",
+      "7548": "if (dialog.GameLookOffered) TakeGameLookChoice(selected.Id, dialog);",
+      "7556": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileUpdated_Format, newName);",
+      "7557": "}",
+      "7583": "private void OnLoadProfile(object sender, EventArgs e)",
+      "7588": "if (selected.IsDefault) { OnRevertToDefault(sender, e); return; }",
+      "7605": "private void OnRevertToDefault(object sender, EventArgs e)",
+      "7614": "}",
+      "7287": "internal void ShowGetProfiles(ViewModels.GetProfilesTab tab)",
+      "7289": "var dlg = new Views.GetProfilesDialog(_viewModel.Settings, tab) { Owner = this };",
+      "7301": "dlg.ShowDialog();",
+      "7304": "}",
+      "7395": "private async void OnCheckWorkshopUpdates(object sender, EventArgs e)",
+      "7459": "if (Views.ConfirmDialog.Show(this, Strings.Instance.Workshop_UpdatesTitle,",
+      "7463": "ShowGetProfiles(ViewModels.GetProfilesTab.Community);",
+      "7489": "}",
+      "7540": "int lookAppId = profile.GameLook?.AppId ?? profile.WorkshopSource?.AppId ?? 0;",
+      "7559": "private PadForge.Common.Themes.SteamGameArt _steamArt;",
+      "7564": "=> _steamArt ??= new PadForge.Common.Themes.SteamGameArt(() => _viewModel.Settings.EnableCommunityConfigLookup);",
+      "7571": "private void TakeGameLookChoice(string profileId, Views.ProfileDialog dialog)",
+      "7580": "PadForge.Common.Themes.GameLooks.Refresh();",
+      "7581": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}",
     "sha": "a91ba9f899bfe323",
-    "left": "97829cd5ddd195b8"
+    "left": "bccaf132b8a06ba5"
   },
   {
     "name": "ProfilesPage.Shortcuts.cs",
@@ -4852,46 +4852,46 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The steps of PadForge's MainWindow behind each pad's Copy,\n    /// Paste and Copy From and the Macros tab's, by MainWindow's own lines,\n    /// for the page's calls (PageRoot.Clipboard.cs). The fields carry\n    /// MainWindow's names and hold the services MainWindowServices made,\n    /// so the lines compile unchanged. The clipboard they read and write\n    /// is the box's own, which sends a copy made in a page's call to that\n    /// page (WpfShims.Drawing.cs). A Copy From runs in two parts: its\n    /// lines up to ShowDialog open the dialog the page shows, and the\n    /// lines from ShowDialog on run when the page's Copy or Cancel closes\n    /// it (CopyFrom.cs).</summary>\n    internal sealed partial class MainWindowPads\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        /// <summary>MainWindow itself, where its lines pass this as the\n        /// window that owns a dialog (8776 and 8965): the box's one\n        /// MainWindow, Application.Current.MainWindow (BoundaryScreens.cs).</summary>\n        public static implicit operator Window(MainWindowPads _) => Application.Current.MainWindow;\n\n        internal MainWindowPads(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>MainWindow's subscriptions for each pad's copy, paste\n        /// and Copy From (MainWindow.xaml.cs 2380-2390), made once.</summary>\n        internal void Subscribe()\n        {"
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind each pad's Copy,\n    /// Paste and Copy From and the Macros tab's, by MainWindow's own lines,\n    /// for the page's calls (PageRoot.Clipboard.cs). The fields carry\n    /// MainWindow's names and hold the services MainWindowServices made,\n    /// so the lines compile unchanged. The clipboard they read and write\n    /// is the box's own, which sends a copy made in a page's call to that\n    /// page (WpfShims.Drawing.cs). A Copy From runs in two parts: its\n    /// lines up to ShowDialog open the dialog the page shows, and the\n    /// lines from ShowDialog on run when the page's Copy or Cancel closes\n    /// it (CopyFrom.cs).</summary>\n    internal sealed partial class MainWindowPads\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        /// <summary>MainWindow itself, where its lines pass this as the\n        /// window that owns a dialog (8853 and 9050): the box's one\n        /// MainWindow, Application.Current.MainWindow (BoundaryScreens.cs).</summary>\n        public static implicit operator Window(MainWindowPads _) => Application.Current.MainWindow;\n\n        internal MainWindowPads(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>MainWindow's subscriptions for each pad's copy, paste\n        /// and Copy From (MainWindow.xaml.cs 2391-2401), made once.</summary>\n        internal void Subscribe()\n        {"
       },
       {
-        "first": 2388,
-        "last": 2398
+        "first": 2391,
+        "last": 2401
       },
       {
         "text": "        }\n"
       },
       {
-        "first": 8294,
-        "last": 8807
+        "first": 8297,
+        "last": 8853
       },
       {
-        "text": "            // 8777: ShowDialog. The page shows the dialog, and the lines\n            // from ShowDialog on run when its Copy or Cancel closes it.\n            OpenCopyFrom(dialog, AfterShowDialog);\n\n            void AfterShowDialog()\n            {"
+        "text": "            // 8854: ShowDialog. The page shows the dialog, and the lines\n            // from ShowDialog on run when its Copy or Cancel closes it.\n            OpenCopyFrom(dialog, AfterShowDialog);\n\n            void AfterShowDialog()\n            {"
       },
       {
-        "first": 8808,
-        "last": 8845
-      },
-      {
-        "text": "            }"
-      },
-      {
-        "first": 8846,
-        "last": 8996
-      },
-      {
-        "text": "            // 8966: ShowDialog. The page shows the dialog, and the lines\n            // from ShowDialog on run when its Copy or Cancel closes it.\n            OpenCopyFrom(dialog, AfterShowDialog);\n\n            void AfterShowDialog()\n            {"
-      },
-      {
-        "first": 8997,
-        "last": 9129
+        "first": 8854,
+        "last": 8860
       },
       {
         "text": "            }"
       },
       {
-        "first": 9130,
-        "last": 9172
+        "first": 8861,
+        "last": 9050
+      },
+      {
+        "text": "            // 9051: ShowDialog. The page shows the dialog, and the lines\n            // from ShowDialog on run when its Copy or Cancel closes it.\n            OpenCopyFrom(dialog, AfterShowDialog);\n\n            void AfterShowDialog()\n            {"
+      },
+      {
+        "first": 9051,
+        "last": 9187
+      },
+      {
+        "text": "            }"
+      },
+      {
+        "first": 9188,
+        "last": 9230
       },
       {
         "text": "    }\n}"
@@ -4910,62 +4910,54 @@
       "19": "using PadForge.Views;",
       "21": "namespace PadForge",
       "22": "{",
-      "2388": "// Wire copy/paste/copy-from for each pad.",
-      "2389": "foreach (var pad in _viewModel.Pads)",
-      "2392": "pad.CopySettingsRequested += (s, e) => OnCopySettings(capturedPad);",
-      "2393": "pad.PasteSettingsRequested += (s, e) => OnPasteSettings(capturedPad, e as PasteTextEventArgs);",
-      "2394": "pad.CopyFromRequested += (s, e) => OnCopyFrom(capturedPad);",
-      "2395": "pad.CopyMacroRequested += (s, e) => OnCopyMacro(capturedPad);",
-      "2396": "pad.PasteMacroRequested += (s, e) => OnPasteMacro(capturedPad, e as PasteTextEventArgs);",
-      "2397": "pad.CopyMacroFromRequested += (s, e) => OnCopyMacroFrom(capturedPad);",
-      "2398": "}",
-      "2399": "",
-      "8295": "//  Copy / Paste / Copy From",
-      "8298": "private void OnCopySettings(PadViewModel padVm)",
-      "8398": "PadForge.Common.ShellLaunch.SetClipboardText(ps.ToJson(copyOutputType, copyIsExtended));",
-      "8405": "        }",
-      "8410": "private void OnPasteSettings(PadViewModel padVm, PasteTextEventArgs given = null)",
-      "8414": "string json = given != null ? given.Text : Clipboard.GetText();",
-      "8624": "        }",
-      "8628": "private void OnCopyMacro(PadViewModel padVm)",
-      "8635": "PadForge.Common.ShellLaunch.SetClipboardText(SettingsService.SerializeMacrosToClipboard(new[] { data }));",
-      "8653": "internal static bool DestinationDeclaresLayer(PadForge.ViewModels.PadViewModel padVm, string mask)",
-      "8690": "private void OnPasteMacro(PadViewModel padVm, PasteTextEventArgs given = null)",
-      "8694": "var env = SettingsService.TryParseMacroClipboard(given != null ? given.Text : Clipboard.GetText());",
-      "8719": "        }",
-      "8720": "",
-      "8724": "internal static string CopyFromSlotName(PadViewModel pad)",
-      "8728": "private static string CopyFromDeviceName(Guid device)",
-      "8735": "        }",
-      "8736": "",
-      "8737": "/// <summary>The slot Paste's macro leg.",
-      "8747": "internal static void ApplySlotMacrosFromClipboard(PadViewModel padVm, string json)",
-      "8772": "        }",
-      "8773": "",
-      "8778": "private void OnCopyMacroFrom(PadViewModel padVm)",
-      "8806": "var dialog = new CopyFromDialog(entries,",
-      "8807": "string.Format(Strings.Instance.CopyFrom_MacrosSubtitle_Format, CopyFromSlotName(padVm))) { Owner = this };",
-      "8808": "if (dialog.ShowDialog() != true || dialog.SelectedEntry == null) return;",
-      "8845": "_viewModel.StatusText = Strings.Instance.Status_MacroCopiedFrom;",
-      "8846": "        }",
-      "8847": "",
-      "8848": "private void OnCopyFrom(PadViewModel padVm)",
-      "8946": "void AddEntry(List<CopyFromDialog.DeviceEntry> list, UserSetting us, PadSetting ps)",
-      "8995": "var dialog = new CopyFromDialog(entries,",
-      "8996": "string.Format(Strings.Instance.CopyFrom_Subtitle_Format, CopyFromSlotName(padVm))) { Owner = this };",
-      "8997": "if (dialog.ShowDialog() == true && dialog.SelectedEntry != null)",
-      "9128": "_viewModel.StatusText = Strings.Instance.Status_SettingsCopiedFromDevice;",
-      "9129": "            }",
-      "9130": "        }",
-      "9131": "",
-      "9132": "internal static void ApplyCopyFromSettings(InputService input, SettingsService settings,",
-      "9172": "        }",
-      "9173": ""
+      "2391": "// Wire copy/paste/copy-from for each pad.",
+      "2392": "foreach (var pad in _viewModel.Pads)",
+      "2396": "pad.PasteSettingsRequested += (s, e) => OnPasteSettings(capturedPad, e as PasteTextEventArgs);",
+      "2397": "pad.CopyFromRequested += (s, e) => OnCopyFrom(capturedPad);",
+      "2398": "pad.CopyMacroRequested += (s, e) => OnCopyMacro(capturedPad);",
+      "2399": "pad.PasteMacroRequested += (s, e) => OnPasteMacro(capturedPad, e as PasteTextEventArgs);",
+      "2400": "pad.CopyMacroFromRequested += (s, e) => OnCopyMacroFrom(capturedPad);",
+      "2401": "}",
+      "2402": "",
+      "8298": "//  Copy / Paste / Copy From",
+      "8301": "private void OnCopySettings(PadViewModel padVm)",
+      "8401": "PadForge.Common.ShellLaunch.SetClipboardText(ps.ToJson(copyOutputType, copyIsExtended));",
+      "8413": "private void OnPasteSettings(PadViewModel padVm, PasteTextEventArgs given = null)",
+      "8417": "string json = given != null ? given.Text : Clipboard.GetText();",
+      "8637": "private void OnCopyMacro(PadViewModel padVm)",
+      "8643": "PadForge.Common.ShellLaunch.SetClipboardText(CopiedMacroText(padVm, macro));",
+      "8661": "internal static string CopiedMacroText(PadViewModel padVm, MacroItem macro)",
+      "8678": "internal static bool DestinationDeclaresLayer(PadForge.ViewModels.PadViewModel padVm, string mask)",
+      "8715": "private void OnPasteMacro(PadViewModel padVm, PasteTextEventArgs given = null)",
+      "8719": "if (!PasteMacros(padVm, given != null ? given.Text : Clipboard.GetText()))",
+      "8736": "internal static bool PasteMacros(PadViewModel padVm, string text)",
+      "8750": "private static List<MacroItem> MacrosFromClipboard(PadViewModel padVm, SettingsService.MacroClipboardEnvelope env,",
+      "8781": "private static string CopyFromDeviceName(Guid device)",
+      "8800": "internal static void ApplySlotMacrosFromClipboard(PadViewModel padVm, string json)",
+      "8824": "private void OnCopyMacroFrom(PadViewModel padVm)",
+      "8852": "var dialog = new CopyFromDialog(entries,",
+      "8853": "string.Format(Strings.Instance.CopyFrom_MacrosSubtitle_Format, CopyFromSlotName(padVm))) { Owner = this };",
+      "8854": "if (dialog.ShowDialog() != true || dialog.SelectedEntry == null) return;",
+      "8860": "_viewModel.StatusText = Strings.Instance.Status_MacroCopiedFrom;",
+      "8861": "}",
+      "8866": "internal static void CopyMacros(PadViewModel source, PadViewModel padVm)",
+      "8902": "private void OnCopyFrom(PadViewModel padVm)",
+      "9000": "void AddEntry(List<CopyFromDialog.DeviceEntry> list, UserSetting us, PadSetting ps)",
+      "9049": "var dialog = new CopyFromDialog(entries,",
+      "9050": "string.Format(Strings.Instance.CopyFrom_Subtitle_Format, CopyFromSlotName(padVm))) { Owner = this };",
+      "9051": "if (dialog.ShowDialog() == true && dialog.SelectedEntry != null)",
+      "9186": "_viewModel.StatusText = Strings.Instance.Status_SettingsCopiedFromDevice;",
+      "9187": "}",
+      "9188": "}",
+      "9189": "",
+      "9190": "internal static void ApplyCopyFromSettings(InputService input, SettingsService settings,",
+      "9230": "}",
+      "9231": ""
     },
     "prefix": "",
     "suffix": "",
-    "sha": "a401c91afb014bc2",
-    "left": "a3107c27f1314b5b"
+    "sha": "1757047c6f75d084",
+    "left": "09b300f11676830f"
   },
   {
     "name": "CopyFromDialog.Values.cs",
@@ -8229,23 +8221,23 @@
         "text": "    /// <summary>MainWindow's device-change hook, OnDeviceChangeMessage\n    /// (MainWindow.xaml.cs 6686-6722), with its lines for DeviceChanges and\n    /// the peripheral host's rescan. The box's udev watch (DeviceWatch.cs)\n    /// hands it each change as the WM_DEVICECHANGE Windows sends. The\n    /// automatic device hiding it applies on an arrival (6692-6700) is\n    /// HidHide's and the radio arrival it watches for (6713-6720) is\n    /// BthPS3's, both Windows drivers, so those lines stay out.</summary>\n    internal sealed partial class MainWindowServices\n    {"
       },
       {
-        "first": 6595,
-        "last": 6597
+        "first": 6598,
+        "last": 6600
       },
       {
         "text": ""
       },
       {
-        "first": 6715,
-        "last": 6720
+        "first": 6718,
+        "last": 6723
       },
       {
-        "first": 6730,
-        "last": 6741
+        "first": 6733,
+        "last": 6744
       },
       {
-        "first": 6750,
-        "last": 6751
+        "first": 6753,
+        "last": 6754
       },
       {
         "text": "\n        /// <summary>One change from the box's udev watch, with\n        /// <paramref name=\"kind\"/> as the notice's wParam and no broadcast\n        /// structure behind its lParam.</summary>\n        internal void DeviceChange(int kind)\n        {\n            bool handled = false;\n            OnDeviceChangeMessage(IntPtr.Zero, WM_DEVICECHANGE, (IntPtr)kind, IntPtr.Zero, ref handled);\n        }"
@@ -8254,22 +8246,22 @@
     "check": {
       "21": "namespace PadForge",
       "22": "{",
-      "6595": "private const int WM_DEVICECHANGE = 0x0219;",
-      "6596": "private const int DBT_DEVICEARRIVAL = 0x8000;",
-      "6597": "private const int DBT_DEVICEREMOVECOMPLETE = 0x8004;",
-      "6715": "private IntPtr OnDeviceChangeMessage(",
-      "6720": "if (msg == WM_DEVICECHANGE) PadForge.Common.Input.DeviceChanges.Changed();",
-      "6730": "// An arrival is how a device lit on its own is found when it has",
-      "6737": "if (msg == WM_DEVICECHANGE && (int)wParam is DBT_DEVICEARRIVAL or DBT_DEVICEREMOVECOMPLETE)",
-      "6739": "try { _inputService?.RequestPeripheralRescan(); }",
-      "6741": "            }",
-      "6750": "return IntPtr.Zero;",
-      "6751": "        }"
+      "6598": "private const int WM_DEVICECHANGE = 0x0219;",
+      "6599": "private const int DBT_DEVICEARRIVAL = 0x8000;",
+      "6600": "private const int DBT_DEVICEREMOVECOMPLETE = 0x8004;",
+      "6718": "private IntPtr OnDeviceChangeMessage(",
+      "6723": "if (msg == WM_DEVICECHANGE) PadForge.Common.Input.DeviceChanges.Changed();",
+      "6733": "// An arrival is how a device lit on its own is found when it has",
+      "6740": "if (msg == WM_DEVICECHANGE && (int)wParam is DBT_DEVICEARRIVAL or DBT_DEVICEREMOVECOMPLETE)",
+      "6742": "try { _inputService?.RequestPeripheralRescan(); }",
+      "6744": "            }",
+      "6753": "return IntPtr.Zero;",
+      "6754": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}",
     "sha": "a1b6ff2efc40850f",
-    "left": "99a309b290b0faff"
+    "left": "4d7920b6b152249a"
   },
   {
     "name": "CommunityConfigsPanel.Values.cs",
@@ -9977,27 +9969,27 @@
     "parts": [
       {
         "first": 1,
-        "last": 549
+        "last": 551
       },
       {
         "text": "            // A half with nothing picked takes the box's default model once\n            // the slot has something to send (KbmDefaults.cs). Until then it\n            // is on Windows input, which makes no device.\n            bool sends = BoxModel.KbmDefaults.Sends(padIndex);\n            return new KbmBuild(cfg.KeyboardEnabled ? sends ? BoxModel.KbmDefaults.Keyboard(cfg.KeyboardDevice) : cfg.KeyboardDevice : null,\n                cfg.MouseEnabled ? sends ? BoxModel.KbmDefaults.Mouse(cfg.MouseDevice) : cfg.MouseDevice : null);"
       },
       {
-        "first": 552,
-        "last": 4519
+        "first": 554,
+        "last": 4501
       }
     ],
     "check": {
-      "546": "internal KbmBuild DesiredKbmBuild(int padIndex)",
-      "549": "if (cfg == null) return default;",
-      "550": "return new KbmBuild(cfg.KeyboardEnabled ? cfg.KeyboardDevice : null,",
-      "551": "cfg.MouseEnabled ? cfg.MouseDevice : null);",
-      "554": "private KbmBuild CaptureKbmBuild(int padIndex) => DesiredKbmBuild(padIndex);",
-      "4519": "}"
+      "548": "internal KbmBuild DesiredKbmBuild(int padIndex)",
+      "551": "if (cfg == null) return default;",
+      "552": "return new KbmBuild(cfg.KeyboardEnabled ? cfg.KeyboardDevice : null,",
+      "553": "cfg.MouseEnabled ? cfg.MouseDevice : null);",
+      "556": "private KbmBuild CaptureKbmBuild(int padIndex) => DesiredKbmBuild(padIndex);",
+      "4501": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "c620e9203838a135",
+    "sha": "4ee6a593709925d7",
     "left": "a4b70b6d750318e6"
   },
   {
@@ -10006,41 +9998,41 @@
     "parts": [
       {
         "first": 1,
-        "last": 261
+        "last": 264
       },
       {
         "text": "        // On the box a half with nothing picked is on the default model\n        // (KbmDefaults.cs), so both always are.\n        public bool UsesDevices => true;"
       },
       {
-        "first": 263,
-        "last": 276
+        "first": 266,
+        "last": 279
       },
       {
         "text": "                var caps = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Keyboard(_keyboardDevice));"
       },
       {
-        "first": 278,
-        "last": 286
+        "first": 281,
+        "last": 289
       },
       {
         "text": "            var mouse = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Mouse(_mouseDevice));"
       },
       {
-        "first": 288,
-        "last": 613
+        "first": 291,
+        "last": 616
       }
     ],
     "check": {
-      "177": "public const string WindowsInput = \"\";",
-      "262": "public bool UsesDevices => _keyboardDevice.Length > 0 || _mouseDevice.Length > 0;",
-      "272": "public bool DeviceCanSend(string settingName)",
-      "277": "var caps = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(_keyboardDevice);",
-      "287": "var mouse = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(_mouseDevice);",
-      "613": "}"
+      "180": "public const string WindowsInput = \"\";",
+      "265": "public bool UsesDevices => _keyboardDevice.Length > 0 || _mouseDevice.Length > 0;",
+      "275": "public bool DeviceCanSend(string settingName)",
+      "280": "var caps = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(_keyboardDevice);",
+      "290": "var mouse = PadForge.Common.Input.KbmDeviceCatalog.CapsOf(_mouseDevice);",
+      "616": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "dc7512c82fc53640",
+    "sha": "6695884bfb7ebf27",
     "left": "13cf2f960f263fda"
   },
   {
@@ -11330,7 +11322,7 @@
       },
       {
         "first": 674,
-        "last": 965
+        "last": 967
       }
     ],
     "check": {
@@ -11354,11 +11346,11 @@
       "189": "{",
       "668": "{",
       "674": "}",
-      "965": "}"
+      "967": "}"
     },
     "prefix": "",
     "suffix": "    }\n}",
-    "sha": "ac1b6b29181292ab",
+    "sha": "616d259b44c3e059",
     "left": "5293a60e8b88281b"
   },
   {
@@ -11929,39 +11921,6 @@
     "suffix": "",
     "sha": "3e66cc79ef458518",
     "left": "0e9cfe787ed6d096"
-  },
-  {
-    "name": "HMaestroVirtualController.cs",
-    "source": "PadForge.App/Common/Input/HMaestroVirtualController.cs",
-    "parts": [
-      {
-        "first": 1,
-        "last": 2176
-      },
-      {
-        "text": "                    // The box: HIDMaestro gives the first byte of a report with no\n                    // report ID as ReportId, and the rest as Data\n                    // (HMOutputPacket.cs 21-32 at 927e13db0). The Deck's reports\n                    // have none, so ReportId is the command. The two are put together\n                    // again here, since DecodeDeckFeature takes the command as\n                    // data[0] and counts every offset from it.\n                    var whole = new byte[data.Length + 1];\n                    whole[0] = pkt.ReportId;\n                    data.CopyTo(whole.AsSpan(1));\n                    data = whole;"
-      },
-      {
-        "first": 2177,
-        "last": 2450
-      }
-    ],
-    "check": {
-      "1689": "reports are id-less, so the command byte is data[0].",
-      "1692": "switch (data[0])",
-      "1694": "case 0xEB when data.Length >= 9:",
-      "1700": "case 0xEA when data.Length >= 6:",
-      "1708": "case 0x8F when data.Length >= 10:",
-      "2084": "var data = pkt.Data.Span;",
-      "2173": "if (pkt.Source == HMOutputSource.HidFeature",
-      "2174": "&& DecodesDeckFeatureFeedback(_profile.Id)",
-      "2175": "&& data.Length >= 1)",
-      "2177": "DecodeDeckFeature(data, motors);",
-      "2450": "}"
-    },
-    "prefix": "",
-    "suffix": "",
-    "sha": "ed5a9c720e24181e"
   },
   {
     "name": "TouchpadNodes.cs",
@@ -12737,8 +12696,8 @@
         "text": "        /// <summary>A label's English words as the box has them, so a word\n        /// the box does not use is not found in any language\n        /// (PlatformWords.cs).</summary>\n        internal static string EnglishText(SearchLabel label)\n            => label?.Key == null ? null : BoxModel.BoxSearch.EnglishWord(label.Key);\n\n        // PickedText, the words of a WPF box's picked item, is left out. The box's pickers\n        // hold their own words (Search.cs, ValueOf)."
       },
       {
-        "first": 143,
-        "last": 337
+        "first": 166,
+        "last": 360
       }
     ],
     "check": {
@@ -12749,6 +12708,6 @@
     "prefix": "",
     "suffix": "",
     "sha": "cec59e7e796a9eab",
-    "left": "a3298d7e321243f3"
+    "left": "83bf3e94a4d4cd28"
   }
 ]

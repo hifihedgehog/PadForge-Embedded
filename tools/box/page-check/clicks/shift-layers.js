@@ -21,8 +21,8 @@
 //
 // At each step it reads each pad's MappingsViewLoaded and grid size on a
 // fresh connection. A layer change flushes the grid into the settings only
-// while that flag is true (InputService.cs 11370-11374), and PadForge sets
-// it when it loads a slot's grid (InputService.cs 8733). The script cannot
+// while that flag is true (InputService.cs 11382-11386), and PadForge sets
+// it when it loads a slot's grid (InputService.cs 8745). The script cannot
 // see the settings file: count the layer's rows in PadForge.xml after it.
 (async function () {
     "use strict";

@@ -236,7 +236,7 @@
         Macro_Sound_Preview: "Preview", // 4355
         Macro_Sound_Volume_Label: "Volume", // 4356
         Macro_Sound_Loop: "Loop Until Stopped", // 4357
-        Macro_Sound_Loop_Tooltip: "Repeat the sound until a Stop Sounds action runs, or for While Held / Until Released macros, until the trigger is released", // 4358
+        Macro_Sound_Loop_Tooltip: "Repeat the sound until a Stop Sounds action runs, or for While Held / Until Release macros, until the trigger is released", // 4358
         MacroAction_TriggerEffectStop_Tooltip: "Ends the adaptive trigger effect a macro holds on the chosen trigger. Pair it with an effect that holds until stopped.", // 6354
         MacroAction_TriggerEffect_Side: "Trigger", // 6355
         MacroAction_TriggerEffect_SideRight: "Right (R2)", // 6356

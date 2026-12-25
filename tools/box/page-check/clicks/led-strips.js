@@ -1,6 +1,6 @@
 // Checks what a box with no strip device can show of the LED Strips card
 // (pages/pad-lights.js, ledStripsCard and stripRow, PadPage.xaml
-// 12390-12427) and the clear button the card's NumberBox brings to the
+// 12389-12426) and the clear button the card's NumberBox brings to the
 // shared one (controls/controls.js, kinds.NumberBox with data-clear). The
 // card itself shows only for a lit device whose map lists strips, and the
 // box lists no HID collections, so no row is

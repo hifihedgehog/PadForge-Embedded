@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Paar nog 'n toestel",
   "Extras_RemoteLink_PairHowTo": "Skakel Afstandskakel aan in PadForge op die ander toestel. Dit verskyn hier, en jy vergelyk 'n kort kode op albei skerms.",
   "RemoteLink_PairTitle": "Paar met nog 'n toestel?",
-  "Import_Tr_RemoteTarget": "reWASD het hierdie controller deur 'n adapter na 'n ander toestel gestuur. PadForge speel dit op hierdie toestel, en Afstandskakel stuur dit na 'n ander toestel wat PadForge loop.",
+  "Import_Tr_RemoteTarget": "reWASD het hierdie controller deur 'n adapter na 'n ander toestel gestuur. PadForge gebruik dit op hierdie toestel, en Afstandskakel stuur dit na 'n ander toestel wat PadForge loop.",
   "Extras_RemoteLink_NoPaired": "Geen gepaarde toestelle nie.",
   "Extras_RemoteLink_NoNearby": "Geen ongepaarde toestelle naby nie.",
   "RemoteLink_PairedPeers": "Gepaarde toestelle",

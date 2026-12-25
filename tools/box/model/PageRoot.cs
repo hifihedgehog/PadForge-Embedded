@@ -10,13 +10,13 @@
 // - Pads: the PadViewModel of each slot the sidebar lists, in the sidebar's
 //   order. PadForge's sidebar lists the created slots
 //   (MainViewModel.RefreshNavControllerItems, MainViewModel.cs 281-395), and
-//   the pad page binds the selected one (MainWindow.xaml.cs 7039-7054). The
+//   the pad page binds the selected one (MainWindow.xaml.cs 7042-7057). The
 //   other slots have no page to show, so they stay off the graph.
 // - MacroTypeCatalog: the static catalog the macro editor's type picker
 //   lists (MacroTypeCatalog.cs 56).
 // - TriggerEffectCatalog: the static catalog the Adaptive Trigger Effect
 //   step's effect picker lists (TriggerEffectCatalog.cs 113, PadPage.xaml
-//   15581).
+//   15580).
 // - GameColorHold: the times the Lighting card's Keep the Game's Color lists
 //   (DeviceSlotConfig.cs 2389).
 // - TelemetryChoices: the choices of the custom telemetry formats dialog's
@@ -346,7 +346,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         });
         // The X on a device's pill under Driven by, confirmed on the page:
         // PadPage raises UnassignDeviceRequested and MainWindow takes the
-        // device off the pad's slot (MainWindow.xaml.cs 2506-2508).
+        // device off the pad's slot (MainWindow.xaml.cs 2509-2511).
         // arg: { "Device": the device's InstanceGuid }.
         Add(gw, typeof(PadViewModel), "UnassignDeviceRequested", (o, a, _) =>
             _core.Devices.SetDeviceSlotAssignment(Guid.Parse(a.GetProperty("Device").GetString()), ((PadViewModel)o).PadIndex, false));
@@ -361,7 +361,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // PadPage raises ControllerElementRecordRequested with the row's
         // target (PadPage.xaml.cs 1704, 407 and 2126), and MainWindow's
         // handler records for that row or cancels its recording
-        // (MainWindow.xaml.cs 2178-2266, in MainWindowServices). The handler
+        // (MainWindow.xaml.cs 2181-2269, in MainWindowServices). The handler
         // reads the selected pad, as MainWindow's does. arg: the target name.
         Add(gw, typeof(PadViewModel), "ControllerElementRecordRequested", (_, a, _) =>
         {
@@ -372,7 +372,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // ListCellRecordRequested with the cell's row, the tag clicked or
         // none, and the column's device (PadPage.xaml.cs 2164-2179), and
         // MainWindow's handler records for the row from that device
-        // (MainWindow.xaml.cs 2275-2328). arg: { "Row": {"$ref": id}, "Tag":
+        // (MainWindow.xaml.cs 2278-2331). arg: { "Row": {"$ref": id}, "Tag":
         // {"$ref": id} or null, "Device": a guid }.
         Add(gw, typeof(PadViewModel), "ListCellRecordRequested", (_, a, ids) =>
         {
@@ -391,9 +391,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         Add(gw, typeof(PadViewModel), "StopMapAll", (o, _, _) => ((PadViewModel)o).StopMapAll());
         // A Force Feedback motor's Test: LeftMotor_Click and RightMotor_Click
         // (PadPage.xaml.cs 4534-4544) run FireTestLeftMotor and
-        // FireTestRightMotor (PadViewModel.cs 8824 and 8828), and
+        // FireTestRightMotor (PadViewModel.cs 8880 and 8884), and
         // MainWindow's handlers send that motor's test through
-        // SendTestMotor (MainWindow.xaml.cs 1059-1068, in
+        // SendTestMotor (MainWindow.xaml.cs 1062-1071, in
         // MainWindowServices). No arg.
         Add(gw, typeof(PadViewModel), "FireTestLeftMotor", (o, _, _) => ((PadViewModel)o).FireTestLeftMotor());
         Add(gw, typeof(PadViewModel), "FireTestRightMotor", (o, _, _) => ((PadViewModel)o).FireTestRightMotor());
@@ -416,8 +416,8 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // itself (1916 and 1982). No arg.
         Add(gw, typeof(PadViewModel), "RefreshAudioGroup", (o, _, _) => ((PadViewModel)o).RefreshAudioGroup());
         // The Mirror Source picker, each time its list opens (PadPage.xaml
-        // 12830): MirrorSource_DropDownOpened (PadPage.xaml.cs 2709-2712)
-        // runs RefreshMirrorSources (PadViewModel.cs 7196-7257), which makes
+        // 12829): MirrorSource_DropDownOpened (PadPage.xaml.cs 2709-2712)
+        // runs RefreshMirrorSources (PadViewModel.cs 7252-7313), which makes
         // the list again in place and keeps the picked Id. No arg.
         Add(gw, typeof(PadViewModel), "RefreshMirrorSources", (o, _, _) => ((PadViewModel)o).RefreshMirrorSources());
         // The Bass Shakers group's lists, read again as its section comes on
@@ -425,14 +425,14 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // RefreshBassShakersGroup when Rumble & Haptics opens on another of
         // its groups and the slot has this one (PadPage.xaml.cs 4700-4703),
         // which reads the output devices and the voices' rows again
-        // (PadViewModel.cs 8789-8793). The page asks for it each time the
+        // (PadViewModel.cs 8845-8849). The page asks for it each time the
         // section comes on the page for a slot with the group
         // (pages/pad-rumble.js). No arg.
         Add(gw, typeof(PadViewModel), "RefreshBassShakersGroup", (o, _, _) => ((PadViewModel)o).RefreshBassShakersGroup());
         // The Output Device picker, each time its list opens (PadPage.xaml
         // 8601): RumbleAudioEndpoint_DropDownOpened (PadPage.xaml.cs
-        // 2714-2717) runs RefreshRumbleAudioEndpoints (PadViewModel.cs
-        // 7858-7911), which makes the list again in place and keeps the
+        // 2722-2725) runs RefreshRumbleAudioEndpoints (PadViewModel.cs
+        // 7914-7967), which makes the list again in place and keeps the
         // picked Id. No arg.
         Add(gw, typeof(PadViewModel), "RefreshRumbleAudioEndpoints", (o, _, _) => ((PadViewModel)o).RefreshRumbleAudioEndpoints());
         // The Mappings list's head cells change width (PadPage.xaml 3856-3860):
@@ -649,7 +649,7 @@ public sealed class CatalogRoot
 
 /// <summary>The Adaptive Trigger Effect step's effects
 /// (TriggerEffectCatalog.cs 113-167), which PadForge's markup reads as a
-/// static (PadPage.xaml 15581). A step's TriggerEffectKind is one of these
+/// static (PadPage.xaml 15580). A step's TriggerEffectKind is one of these
 /// objects (MacroItem.cs 4564-4571), so the page finds it in the list.</summary>
 public sealed class TriggerEffectCatalogRoot
 {
@@ -658,7 +658,7 @@ public sealed class TriggerEffectCatalogRoot
 
 /// <summary>The times of the Lighting card's Keep the Game's Color
 /// (GameColorHoldChoice, DeviceSlotConfig.cs 2389-2423), which PadForge's
-/// markup reads as a static (PadPage.xaml 11939). Until the Game Closes is not
+/// markup reads as a static (PadPage.xaml 11947). Until the Game Closes is not
 /// among them, since the box sees no program of the game's PC, and PadForge
 /// counts it as fifteen seconds there (GameColorHold.cs, Over).</summary>
 public sealed class GameColorHoldRoot

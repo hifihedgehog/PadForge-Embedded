@@ -32,7 +32,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Get Profiles dialog MainWindow has open, which the
         /// page shows, or null while none is open. PadForge shows it with
-        /// ShowDialog (MainWindow.xaml.cs 7298).</summary>
+        /// ShowDialog (MainWindow.xaml.cs 7301).</summary>
         public Views.GetProfilesDialog GetProfilesDialog
         {
             get => _getProfilesDialog;

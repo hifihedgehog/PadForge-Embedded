@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Weiteres Ger\u00e4t koppeln",
   "Extras_RemoteLink_PairHowTo": "Remote Link in PadForge auf dem anderen Ger\u00e4t einschalten. Es erscheint hier, und Sie vergleichen auf beiden Bildschirmen einen kurzen Code.",
   "RemoteLink_PairTitle": "Mit einem anderen Ger\u00e4t koppeln?",
-  "Import_Tr_RemoteTarget": "reWASD hat diesen Controller \u00fcber einen Adapter an ein anderes Ger\u00e4t gesendet. PadForge spielt ihn auf diesem Ger\u00e4t ab, und Remote Link sendet ihn an ein anderes Ger\u00e4t, auf dem PadForge l\u00e4uft.",
+  "Import_Tr_RemoteTarget": "reWASD hat diesen Controller \u00fcber einen Adapter an ein anderes Ger\u00e4t gesendet. PadForge verwendet ihn auf diesem Ger\u00e4t, und Remote Link sendet ihn an ein anderes Ger\u00e4t, auf dem PadForge l\u00e4uft.",
   "Extras_RemoteLink_NoPaired": "Keine gekoppelten Ger\u00e4te.",
   "Extras_RemoteLink_NoNearby": "Keine ungekoppelten Ger\u00e4te in der N\u00e4he.",
   "RemoteLink_PairedPeers": "Gekoppelte Ger\u00e4te",

@@ -44,12 +44,12 @@
         Pad_Section_Lights: "Lights & Sound", // 5294
         Pad_Lighting_Header: "Lighting", // 2017
         Pad_Lighting_Subtitle: "Set the lightbar base color and audio behavior on the assigned physical controller. " +
-            "Game writes always win. User settings apply when no game is driving the lightbar.", // 2018
+            "User settings apply when no game is driving the lightbar.", // 2018
         Pad_Lighting_PlayerIdle_Hint: "While set to Player Number, the pad idles showing its virtual controller" +
             String.fromCharCode(0x2019) + "s player identity: the Sony player color on the lightbar (1 blue, 2 red, " +
             "3 green, 4 pink) and the matching player pips on a DualSense. Every device on the same virtual " +
-            "controller shows the same number. A game takes over whenever it writes lighting. Any other mode set " +
-            "here replaces the player color, and Off turns a light fully dark.", // 2019
+            "controller shows the same number. Any other mode set here replaces the player color, and Off turns a " +
+            "light fully dark.", // 2019
         Pad_Lighting_PeripheralSubtitle: "This virtual controller lights the device with the same modes a " +
             "DualSense lightbar has, set here for this controller alone. On a PlayStation virtual controller, a " +
             "game that writes the lightbar takes over the way it does on a DualSense.", // 2020
@@ -130,9 +130,10 @@
         // on Until the Game Closes (model/PlatformWords.cs).
         Pad_Lighting_GameColorHold_Tooltip: "How long this device keeps the lighting a game set, counted from the game" +
             String.fromCharCode(0x2019) + "s last output of any kind, rumble included. Then the player color returns. " +
-            String.fromCharCode(0x201C) + "Until the Game Closes" + String.fromCharCode(0x201D) + " keeps it until the game" +
-            String.fromCharCode(0x2019) + "s program ends. If PadForge cannot tell which program that is, it keeps it for " +
-            "15 seconds.", // 2129
+            String.fromCharCode(0x201C) + "Until the Game Closes" + String.fromCharCode(0x201D) + " keeps it for as long as " +
+            "the game" + String.fromCharCode(0x2019) + "s program runs, and for at least 15 seconds after the game" +
+            String.fromCharCode(0x2019) + "s last output. If PadForge cannot tell which program that is, the lighting " +
+            "stays for those 15 seconds.", // 2129
         Pad_Lighting_IndicatorLeds: "Indicator LEDs", // 2080
         Pad_IndicatorLeds_FoldHint: "LED Brightness, Player Pattern, Mute LED Mode", // 2081
         Pad_Lighting_IndicatorLeds_Subtitle: "Player number row (5 LEDs below the touchpad) and the mute LED " +
@@ -867,9 +868,9 @@
         return row;
     }
 
-    // LightbarGamesLine (11888-11905): 13 in the tertiary color, wrapping,
-    // 4 over and under and 8 short of the right, shown while the mode is
-    // Player Number and the overlay is off.
+    // LightbarGamesLine, under that row in the same host: 13 in the tertiary
+    // color, wrapping, 4 over and under and 8 short of the right, shown while
+    // the mode is Player Number and the overlay is off.
     function gamesLine(src, cfg) {
         if (!sent(cfg, "IsInputReactiveActive")) return null;
         var line = h("div", "lightbar-games-line", SW.Pad_Lighting_GamesWin_Hint);
@@ -1122,8 +1123,8 @@
         add(pulseRows(src, cfg));
         add(palette(src, cfg, OVERLAY_PALETTE));
         add(flashColor(src, cfg));
-        if (fact("gameColorHold")) add(holdRow(src, cfg));
-        add(gamesLine(src, cfg));
+        // The card's foot, where a game's color reaches the picked device.
+        if (fact("gameColorHold")) { add(holdRow(src, cfg)); add(gamesLine(src, cfg)); }
 
         function shown(v) { byMode.forEach(function (m) { show(m[0], modeIs(v, m[1])); }); }
         shown(cfg.LightbarMode);

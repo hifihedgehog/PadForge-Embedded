@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Sparuj kolejne urz\u0105dzenie",
   "Extras_RemoteLink_PairHowTo": "W\u0142\u0105cz \u0141\u0105cze zdalne w PadForge na drugim urz\u0105dzeniu. Pojawi si\u0119 tutaj, a na obu ekranach por\u00f3wnasz kr\u00f3tki kod.",
   "RemoteLink_PairTitle": "Sparowa\u0107 z innym urz\u0105dzeniem?",
-  "Import_Tr_RemoteTarget": "reWASD wysy\u0142a\u0142 ten kontroler na inne urz\u0105dzenie przez adapter. PadForge odtwarza go na tym urz\u0105dzeniu, a \u0141\u0105cze zdalne wysy\u0142a go na inne urz\u0105dzenie z PadForge.",
+  "Import_Tr_RemoteTarget": "reWASD wysy\u0142a\u0142 ten kontroler na inne urz\u0105dzenie przez adapter. PadForge u\u017cywa go na tym urz\u0105dzeniu, a \u0141\u0105cze zdalne wysy\u0142a go na inne urz\u0105dzenie z PadForge.",
   "Extras_RemoteLink_NoPaired": "Brak sparowanych urz\u0105dze\u0144.",
   "Extras_RemoteLink_NoNearby": "Brak niesparowanych urz\u0105dze\u0144 w pobli\u017cu.",
   "RemoteLink_PairedPeers": "Sparowane urz\u0105dzenia",

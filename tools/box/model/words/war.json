@@ -212,7 +212,7 @@
   "Box_Screen_Ask_Reconnecting_Line_Format": "Naputol an koneksyon ha {0}.",
   "Box_Screen_ThePc": "PC",
   "Box_Screen_End_Refused": "Waray tugoti",
-  "Box_Screen_End_Refused_Line_Format": "Ayaw Pagtugoti an baton ha {0}.",
+  "Box_Screen_End_Refused_Line_Format": "An baton ha {0} amo an Ayaw Pagtugoti.",
   "Box_Screen_End_NoAnswer": "Waray baton",
   "Box_Screen_End_NoAnswer_Line_Format": "Waray nagbaton han card ha {0}.",
   "Box_Screen_End_Blocked_Line_Format": "Diri ginpapakita han {0} an screen hini ha ini nga device. Mababag-o ito ha pahina han Remote Play didto.",

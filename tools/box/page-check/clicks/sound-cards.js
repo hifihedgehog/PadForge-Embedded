@@ -10,7 +10,7 @@
 //   endpoint notice (InputManager.Step1.UpdateDevices.cs 2936-3008) and else
 //   once in 10 minutes, so a row that comes in seconds comes by the notice.
 // - Mute LED Mode at Follow Audio Device lists the card's two devices as the
-//   list opens, and one is picked (PadPage.xaml 12227-12259). The device's own
+//   list opens, and one is picked (PadPage.xaml 12226-12258). The device's own
 //   log carries the mute LED at byte 9 of its output report 0x02.
 // - Bass Shakers play to the card: Output Device lists it as the list opens,
 //   and the status line reads Playing to and its name.

@@ -37,7 +37,7 @@ internal static class PlatformWords
         "SdlMappingDialog_Refused_OtherPlatform",
         // The web controller's HTTPS warnings, which name Windows as what
         // bound or refused the certificate (Strings.resx 96-97,
-        // WebControllerServer.cs 408-416): on the box it is Linux that has
+        // WebControllerServer.cs 412-420): on the box it is Linux that has
         // neither netsh nor a machine store a program may write.
         "Server_HttpsBindFailed", "Server_HttpsListenerRejected_Format",
         // The Pair dialog's DualShock 3 and Move step that registers the pad

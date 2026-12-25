@@ -300,7 +300,7 @@
 .lights-section .lightbar-picture { display: inline-block; width: 240px; max-width: 100%; height: auto; vertical-align: top; }
 .lights-section .lightbar-lit { filter: drop-shadow(0 0 16px color-mix(in srgb, currentColor 55%, transparent)); }
 
-/* LightbarGamesLine (11888-11890): 13 in the tertiary color, wrapping, 4
+/* LightbarGamesLine: 13 in the tertiary color, wrapping, 4
    over and under and 8 short of the right. */
 .lights-section .lightbar-games-line {
     margin-block: 4px 4px; margin-inline: 0 8px;

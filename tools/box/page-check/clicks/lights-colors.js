@@ -550,15 +550,14 @@
         rec(11681, "Input Reactive: Fixed shows the pulse rows and the flash color, Cycle the overlay's own palette and hides the flash color, "
             + "Off hides them all, and its reset sets Off from Random. Each value read on a fresh connection");
 
-        // -- The games line and the mode's reset --
+        // -- The mode's reset. No line on games: a game that sees an Xbox controller colors no DualSense --
         await pickMode("PlayerNumber");
-        await B.waitFor(function () { return shown(card().querySelector(".lightbar-games-line")); }, 5000, "the games line in Player Number");
+        if (card().querySelector(".lightbar-games-line")) throw new Error("an Xbox controller shows the line on games, whose games color no DualSense");
         await pickMode("Static");
-        if (shown(card().querySelector(".lightbar-games-line"))) throw new Error("the games line shows in Static");
         B.click(resetOf(selectWith("Static").closest(".setting-row")), "the mode's reset");
         await holds(["LightbarMode"], ["PlayerNumber"], "the mode's reset");
         rec(10744, "Mode: Static, Breathing, Rainbow, Color Cycle, Crossfade at Boundaries, Battery and Player Number each set LightbarMode "
-            + "and show that mode's parts, the games line showing in Player Number with the overlay off, and its reset sets Player Number. "
+            + "and show that mode's parts, and its reset sets Player Number. "
             + "Each value read on a fresh connection");
 
         // -- The card's Reset All --

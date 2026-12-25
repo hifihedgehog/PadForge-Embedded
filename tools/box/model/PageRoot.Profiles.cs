@@ -24,7 +24,7 @@ public sealed partial class PageRoot
         {
             _profiles = new PadForge.MainWindowProfiles(_core);
             // MainWindow takes the card commands' events once, as its
-            // window is made (MainWindow.xaml.cs 557-567).
+            // window is made (MainWindow.xaml.cs 560-570).
             _profiles.Subscribe();
             _profiles.WirePage();
             // After ShowStarters, which the page's constructor subscribed
@@ -96,7 +96,7 @@ public sealed partial class PageRoot
         // A card's Export, the More menu's item (ProfilesPage.xaml.cs
         // 133-151), with the file handed to the page that asked. arg:
         // { "$ref": card }. PadForge's lines run as the command runs them
-        // (MainWindow.xaml.cs 7197-7268), with the save dialog armed for
+        // (MainWindow.xaml.cs 7200-7271), with the save dialog armed for
         // this call alone (Transfers.cs). When they wrote the file, the page
         // gets { "op": "transfer", "name": text, "url": text } and fetches
         // the url once.
@@ -125,7 +125,7 @@ public sealed partial class PageRoot
         // A file dropped on the Profiles page, which the page posted first
         // (PageServer.cs). arg: { "token": text }. PadForge's drop lines
         // run on it (ProfilesPage.xaml.cs 218-225 and MainWindow.xaml.cs
-        // 7306-7364). A file the box did not take, or a token it does not
+        // 7309-7367). A file the box did not take, or a token it does not
         // hold, does nothing.
         Add(gw, typeof(ProfilesPage), "ImportDroppedFiles", (_, a, _) =>
         {
@@ -234,7 +234,7 @@ public sealed partial class PageRoot
         if (Bluetooth.Prompt is { } prompt && !ReferenceEquals(prompt, PairQuestion))
             return ReferenceEquals(target, prompt) ? null : "a dialog is open";
         // The Pair dialog is modal, as MainWindow shows it with ShowDialog
-        // (MainWindow.xaml.cs 1014): the page reaches only the Bluetooth part
+        // (MainWindow.xaml.cs 1017): the page reaches only the Bluetooth part
         // it drives and PadForge's dialog, whose families it shows.
         if (Bluetooth.PairOpen)
             return target is BluetoothRoot || target is BluetoothDevice || (target != null && ReferenceEquals(target, PairDevice))
@@ -259,7 +259,7 @@ public sealed partial class PageRoot
         object voice = vm.Devices?.RegisterVoicePhraseDialog;
         // Get Profiles and its Community panel, which the page reaches as one
         // window, except while the Import Profile report a file opens shows
-        // over it (MainWindow.xaml.cs 7337, owner the dialog) or a confirm does.
+        // over it (MainWindow.xaml.cs 7340, owner the dialog) or a confirm does.
         object getProfiles = s.GetProfilesDialog, getProfilesPanel = s.GetProfilesDialog?.CommunityPanel;
         foreach (var pad in vm.Pads)
         {

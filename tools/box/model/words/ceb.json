@@ -229,7 +229,7 @@
   "Box_Screen_End_Paused_Minutes_Format": "Mobalik kini human sa {0} ka minuto.",
   "Box_Screen_End_Paused_Hours_Format": "Mobalik kini human sa {0} ka oras.",
   "Box_Screen_End_Full": "Upat ka device ang nagtan-aw",
-  "Box_Screen_End_Full_Line_Format": "Ipakita sa {0} ang screen niini sa upat ka device lamang kutob.",
+  "Box_Screen_End_Full_Line_Format": "Hangtod sa upat ka device lamang ang pakitaan sa {0} sa screen niini.",
   "Box_Screen_End_Busy": "Nangutana ang ubang mga device",
   "Box_Screen_End_Busy_Line_Format": "Tubaga una ang mga pangutana sa {0}.",
   "Box_Screen_End_Stopped": "Gihunong sa PC",

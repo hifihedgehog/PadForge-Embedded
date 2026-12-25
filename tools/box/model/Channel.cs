@@ -13,7 +13,7 @@
 // goes out on the next Flush with the value it holds then, so the newest value
 // wins and a burst of changes is one message per member. The host calls Flush
 // after each message from the page (Receive does) and once per pass of
-// PadForge's UI timer (InputService.cs 40 and 2602-2607, 33 ms).
+// PadForge's UI timer (InputService.cs 40 and 2606-2611, 33 ms).
 //
 // Two filters, F1 and F2 below. F1: a scalar member whose value equals the
 // last value this connection sent for it is not sent again, except as the
@@ -813,7 +813,7 @@ public sealed class Connection : IDisposable
     /// which must have a public setter. WPF's ComboBox hands its binding the
     /// item it holds, and a list built anew is matched by Equals, as
     /// MenuHostOption is for Steer With (MenuEditorItem.cs 11-28 and
-    /// 745-769). Without "$type" the class is the member's own, which must
+    /// 770-794). Without "$type" the class is the member's own, which must
     /// be one this connection sent as a value.</summary>
     bool TryMakeValue(JsonElement v, Type t, out object value, out string why)
     {

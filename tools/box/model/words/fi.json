@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Muodosta pari toisen laitteen kanssa",
   "Extras_RemoteLink_PairHowTo": "Ota Et\u00e4linkki k\u00e4ytt\u00f6\u00f6n toisen laitteen PadForge-sovelluksessa. Se n\u00e4kyy t\u00e4ss\u00e4, ja vertaat lyhytt\u00e4 koodia molemmilla n\u00e4yt\u00f6ill\u00e4.",
   "RemoteLink_PairTitle": "Muodostetaanko pari toisen laitteen kanssa?",
-  "Import_Tr_RemoteTarget": "reWASD l\u00e4hetti t\u00e4m\u00e4n ohjaimen toiseen laitteeseen sovittimen kautta. PadForge toistaa sen t\u00e4ll\u00e4 laitteella, ja Et\u00e4linkki l\u00e4hett\u00e4\u00e4 sen toiselle laitteelle, jolla PadForge on k\u00e4ynniss\u00e4.",
+  "Import_Tr_RemoteTarget": "reWASD l\u00e4hetti t\u00e4m\u00e4n ohjaimen toiseen laitteeseen sovittimen kautta. PadForge k\u00e4ytt\u00e4\u00e4 sit\u00e4 t\u00e4ll\u00e4 laitteella, ja Et\u00e4linkki l\u00e4hett\u00e4\u00e4 sen toiselle laitteelle, jolla PadForge on k\u00e4ynniss\u00e4.",
   "Extras_RemoteLink_NoPaired": "Ei pariliitettyj\u00e4 laitteita.",
   "Extras_RemoteLink_NoNearby": "L\u00e4hell\u00e4 ei ole pariliitt\u00e4m\u00e4tt\u00f6mi\u00e4 laitteita.",
   "RemoteLink_PairedPeers": "Pariliitetyt laitteet",

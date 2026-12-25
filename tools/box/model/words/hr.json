@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Upari drugi ure\u0111aj",
   "Extras_RemoteLink_PairHowTo": "Uklju\u010dite Udaljenu vezu u programu PadForge na drugom ure\u0111aju. On se prika\u017ee ovdje, a na oba zaslona usporedite kratki k\u00f4d.",
   "RemoteLink_PairTitle": "Upariti s drugim ure\u0111ajem?",
-  "Import_Tr_RemoteTarget": "reWASD je ovaj kontroler slao drugom ure\u0111aju preko adaptera. PadForge ga reproducira na ovom ure\u0111aju, a Udaljena veza ga \u0161alje drugom ure\u0111aju na kojem radi PadForge.",
+  "Import_Tr_RemoteTarget": "reWASD je ovaj kontroler slao drugom ure\u0111aju preko adaptera. PadForge ga koristi na ovom ure\u0111aju, a Udaljena veza ga \u0161alje drugom ure\u0111aju na kojem radi PadForge.",
   "Extras_RemoteLink_NoPaired": "Nema uparenih ure\u0111aja.",
   "Extras_RemoteLink_NoNearby": "Nema neuparenih ure\u0111aja u blizini.",
   "RemoteLink_PairedPeers": "Upareni ure\u0111aji",

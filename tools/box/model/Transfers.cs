@@ -1,6 +1,6 @@
 // Files the box hands a page: the box's answer to PadForge's save dialogs.
 // PadForge's lines write to the path a SaveFileDialog gives them (Export,
-// MainWindow.xaml.cs 7229-7255). On the box a page asks for such a file
+// MainWindow.xaml.cs 7232-7258). On the box a page asks for such a file
 // with a call, which arms the dialog for that call alone. ShowDialog then
 // answers as Save, with a path the box picks in its own folder, and after
 // the call's lines the written file is offered to the page that asked,
@@ -277,7 +277,7 @@ public static class Transfers
     /// <summary>Writes a page's file into a folder of its own, under the
     /// file's own name, since PadForge names an import from it
     /// (Ds4WindowsTranslator.cs 67, DsxTranslator.cs 85, RewasdTranslator.cs
-    /// 254-259, ImportConfigDialog.xaml.cs 61). The name keeps its last
+    /// 253-258, ImportConfigDialog.xaml.cs 61). The name keeps its last
     /// segment over either separator, without control characters, and must
     /// pass <paramref name="takes"/> and fit one Linux file name. The file
     /// may hold <paramref name="cap"/> bytes. An upload that falls silent

@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Emparelhar outro dispositivo",
   "Extras_RemoteLink_PairHowTo": "Ative a Liga\u00e7\u00e3o Remota no PadForge do outro dispositivo. Ele aparece aqui e compara-se um c\u00f3digo curto nos dois ecr\u00e3s.",
   "RemoteLink_PairTitle": "Emparelhar com outro dispositivo?",
-  "Import_Tr_RemoteTarget": "O reWASD enviou este comando para outro dispositivo atrav\u00e9s de um adaptador. O PadForge reprodu-lo neste dispositivo e a Liga\u00e7\u00e3o Remota envia-o para outro dispositivo com o PadForge.",
+  "Import_Tr_RemoteTarget": "O reWASD enviou este comando para outro dispositivo atrav\u00e9s de um adaptador. O PadForge usa-o neste dispositivo e a Liga\u00e7\u00e3o Remota envia-o para outro dispositivo com o PadForge.",
   "Extras_RemoteLink_NoPaired": "Nenhum dispositivo emparelhado.",
   "Extras_RemoteLink_NoNearby": "Nenhum dispositivo por emparelhar nas proximidades.",
   "RemoteLink_PairedPeers": "Dispositivos emparelhados",

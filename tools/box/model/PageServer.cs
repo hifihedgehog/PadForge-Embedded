@@ -37,7 +37,7 @@ public sealed class PageServer
     /// 9596acb), so a prefix of PadForge's there would start and answer
     /// nothing. On Windows http.sys refuses a prefix on a port another
     /// program holds, and PadForge then says the port is in use
-    /// (WebControllerServer.cs 607-614). This refuses it the same way, with
+    /// (WebControllerServer.cs 611-618). This refuses it the same way, with
     /// the sharing violation's code (32).</summary>
     internal static void RefuseHeld(string prefix)
     {
@@ -151,7 +151,7 @@ public sealed class PageServer
     /// <summary>How long a page whose queue was refused may hold the send in
     /// flight before its socket is aborted. PadForge gives a forwarded pad
     /// that stops answering the same 3 s (GamepadFreshness.DeadlineMs,
-    /// WebControllerServer.cs 2597).</summary>
+    /// WebControllerServer.cs 2602).</summary>
     const int StallMs = 3000;
 
     readonly Options _o;
@@ -250,7 +250,7 @@ public sealed class PageServer
             if (req.HasEntityBody) res.KeepAlive = false;
             // No page of another origin may show this one in a frame.
             // PadForge's web controller refuses every frame
-            // (WebControllerServer.cs 1047). This page may open a second view
+            // (WebControllerServer.cs 1051). This page may open a second view
             // of itself in one.
             res.Headers["X-Frame-Options"] = "SAMEORIGIN";
             // Nor may one load an answer as a picture or a script. Whether
@@ -949,7 +949,7 @@ public sealed class PageServer
 
     /// <summary>A refusal: one line of the box's words, which PadForge gives
     /// a refused visitor of its plain address in English alone (RefusePlain,
-    /// WebControllerServer.cs 1168-1201). The ending .local reads left to
+    /// WebControllerServer.cs 1172-1205). The ending .local reads left to
     /// right with its dot in front in every language. With
     /// <paramref name="address"/> a visitor who has the code but opened the
     /// bare address can type it: a plain form sends it there as the full
@@ -1528,7 +1528,7 @@ public sealed class PageServer
             using var message = new MemoryStream();
             // A message over the cap stops being copied, is dropped whole at
             // its last frame, and the loop reads on, as PadForge's controller
-            // socket does (WebControllerServer.cs 1843-1872).
+            // socket does (WebControllerServer.cs 1848-1877).
             bool overflowed = false;
             long length = 0;
             try
@@ -1599,9 +1599,9 @@ public sealed class PageServer
         {
             // Disposal does not cancel, and CutStalled waits on this token
             // (as PadForge's deadline task does, WebControllerServer.cs
-            // 1921-1923). Canceled after the close, not before it, as
+            // 1926-1928). Canceled after the close, not before it, as
             // PadForge's picture page socket does (WebControllerServer.cs
-            // 2266-2276), whose receive task also reads on that token.
+            // 2271-2281), whose receive task also reads on that token.
             done.Cancel();
         }
     }
@@ -1612,7 +1612,7 @@ public sealed class PageServer
     /// until TCP gives up, and on a page that is still there but frozen,
     /// TCP never does. The token is canceled, which ends both loops, and the
     /// socket is aborted, as PadForge drops a socket it refuses
-    /// (WebControllerServer.cs 1727 and 1735).</summary>
+    /// (WebControllerServer.cs 1732 and 1740).</summary>
     async Task CutStalled(WebSocket ws, Outbox outbox, CancellationTokenSource done)
     {
         try

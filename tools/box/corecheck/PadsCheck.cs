@@ -124,11 +124,36 @@ static class PadsCheck
         Watching();
         TheMotionServer();
         WhoHasThem();
+        ADecksRumble();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
     }
 
     static InputManager Engine() => new() { OnScreenKeyboardOutputOverride = new NoKeys() };
+
+    /// <summary>A computer sets a rumble on the virtual Steam Deck and plays a
+    /// haptic over it, and then its cable is pulled (PortLink.StopMotors). The
+    /// haptic's end must not bring the rumble back. The controller here has
+    /// what the decode needs, its lock and its motors, and no port.</summary>
+    static void ADecksRumble()
+    {
+        byte[] rumble = [0xEB, 9, 0, 0, 0, 0, 0x40, 0, 0x20], tick = [0xEA, 13, 1, 1, 4, 2, 0, 0, 0, 0];
+        foreach (bool stops in new[] { false, true })
+        {
+            var vc = (HMaestroVirtualController)RuntimeHelpers.GetUninitializedObject(typeof(HMaestroVirtualController));
+            typeof(HMaestroVirtualController).GetField("_deckLock", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(vc, new object());
+            vc.RegisterFeedbackCallback(0, null);
+            string Motors() => vc.Motors.LeftMotorSpeed + " and " + vc.Motors.RightMotorSpeed;
+            vc.DecodeDeckFeature(rumble, vc.Motors);
+            Is("the Deck's rumble is on", Motors(), "16384 and 8192");
+            vc.DecodeDeckFeature(tick, vc.Motors);
+            if (stops) PortLink.EndDeckRumble(vc, vc.Motors);
+            Thread.Sleep(300);
+            for (int n = 0; !stops && n < 50 && Motors() != "16384 and 8192"; n++) Thread.Sleep(100);
+            Is(stops ? "the cable's end stops it, also when the haptic is over" : "a haptic's end gives the motors back to it",
+                Motors(), stops ? "0 and 0" : "16384 and 8192");
+        }
+    }
 
     static void TheHold()
     {

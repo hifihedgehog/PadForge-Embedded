@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Par en anden enhed",
   "Extras_RemoteLink_PairHowTo": "Sl\u00e5 Fjernlink til i PadForge p\u00e5 den anden enhed. Den vises her, og du sammenligner en kort kode p\u00e5 begge sk\u00e6rme.",
   "RemoteLink_PairTitle": "Par med en anden enhed?",
-  "Import_Tr_RemoteTarget": "reWASD sendte denne controller til en anden enhed via en adapter. PadForge afspiller den p\u00e5 denne enhed, og Fjernlink sender den til en anden enhed, der k\u00f8rer PadForge.",
+  "Import_Tr_RemoteTarget": "reWASD sendte denne controller til en anden enhed via en adapter. PadForge bruger den p\u00e5 denne enhed, og Fjernlink sender den til en anden enhed, der k\u00f8rer PadForge.",
   "Extras_RemoteLink_NoPaired": "Ingen parrede enheder.",
   "Extras_RemoteLink_NoNearby": "Ingen uparrede enheder i n\u00e6rheden.",
   "RemoteLink_PairedPeers": "Parrede enheder",

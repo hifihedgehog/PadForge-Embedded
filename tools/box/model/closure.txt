@@ -349,6 +349,7 @@ PadForge.App/Common/Input/FanatecRawHidWriter.cs
 PadForge.App/Common/Input/Flydigi/FlydigiApexService.cs
 PadForge.App/Common/Input/FlydigiServiceWatch.cs
 PadForge.App/Common/Input/HMaestroVRController.cs
+PadForge.App/Common/Input/HMaestroVirtualController.cs
 PadForge.App/Common/Input/HandheldChordRuntime.cs
 PadForge.App/Common/Input/HandheldDaemonWatch.cs
 PadForge.App/Common/Input/HandheldKeyNames.cs

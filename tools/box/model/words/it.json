@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Abbina un altro dispositivo",
   "Extras_RemoteLink_PairHowTo": "Attiva Remote Link in PadForge sull'altro dispositivo. Compare qui e confronti un breve codice su entrambi gli schermi.",
   "RemoteLink_PairTitle": "Abbinare con un altro dispositivo?",
-  "Import_Tr_RemoteTarget": "reWASD inviava questo controller a un altro dispositivo tramite un adattatore. PadForge lo riproduce su questo dispositivo e Remote Link lo invia a un altro dispositivo con PadForge.",
+  "Import_Tr_RemoteTarget": "reWASD inviava questo controller a un altro dispositivo tramite un adattatore. PadForge lo usa su questo dispositivo e Remote Link lo invia a un altro dispositivo con PadForge.",
   "Extras_RemoteLink_NoPaired": "Nessun dispositivo abbinato.",
   "Extras_RemoteLink_NoNearby": "Nessun dispositivo non abbinato nelle vicinanze.",
   "RemoteLink_PairedPeers": "Dispositivi abbinati",

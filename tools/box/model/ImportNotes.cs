@@ -1,5 +1,5 @@
 // What a reWASD import says of keys, mouse input and controllers that
-// reWASD kept from Windows (RewasdTranslator.cs 309-312 and 1211-1222).
+// reWASD kept from Windows (RewasdTranslator.cs 308-311 and 1210-1221).
 // PadForge marks each as partly carried over and names the switch that does
 // it on a PC: Consume Mapped Inputs for keys, mouse buttons, the wheel and
 // mouse movement, and Hide from Games for a controller. The box needs no

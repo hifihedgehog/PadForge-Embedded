@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Mag-pair sang iban nga device",
   "Extras_RemoteLink_PairHowTo": "I-on ang Remote Link sa PadForge sa pihak nga device. Magapakita ini diri, kag ikumparar mo ang malip-ot nga code sa duha ka screen.",
   "RemoteLink_PairTitle": "Mag-pair sa iban nga device?",
-  "Import_Tr_RemoteTarget": "Ginpadala sang reWASD ini nga controller sa iban nga device paagi sa adapter. Ginahampang ini sang PadForge sa sini nga device, kag ginapadala ini sang Remote Link sa iban nga device nga nagadalagan sang PadForge.",
+  "Import_Tr_RemoteTarget": "Ginpadala sang reWASD ini nga controller sa iban nga device paagi sa adapter. Ginagamit ini sang PadForge sa sini nga device, kag ginapadala ini sang Remote Link sa iban nga device nga nagadalagan sang PadForge.",
   "Extras_RemoteLink_NoPaired": "Wala sing naka-pair nga device.",
   "Extras_RemoteLink_NoNearby": "Wala sing malapit nga device nga wala pa naka-pair.",
   "RemoteLink_PairedPeers": "Mga na-pair nga device",

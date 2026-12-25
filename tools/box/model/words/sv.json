@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Parkoppla en annan enhet",
   "Extras_RemoteLink_PairHowTo": "Sl\u00e5 p\u00e5 Fj\u00e4rrl\u00e4nk i PadForge p\u00e5 den andra enheten. Den visas h\u00e4r och du j\u00e4mf\u00f6r en kort kod p\u00e5 b\u00e5da sk\u00e4rmarna.",
   "RemoteLink_PairTitle": "Parkoppla med en annan enhet?",
-  "Import_Tr_RemoteTarget": "reWASD skickade den h\u00e4r handkontrollen till en annan enhet via en adapter. PadForge spelar upp den p\u00e5 den h\u00e4r enheten, och Fj\u00e4rrl\u00e4nk skickar den till en annan enhet som k\u00f6r PadForge.",
+  "Import_Tr_RemoteTarget": "reWASD skickade den h\u00e4r handkontrollen till en annan enhet via en adapter. PadForge anv\u00e4nder den p\u00e5 den h\u00e4r enheten, och Fj\u00e4rrl\u00e4nk skickar den till en annan enhet som k\u00f6r PadForge.",
   "Extras_RemoteLink_NoPaired": "Inga parkopplade enheter.",
   "Extras_RemoteLink_NoNearby": "Inga oparkopplade enheter i n\u00e4rheten.",
   "RemoteLink_PairedPeers": "Parkopplade enheter",

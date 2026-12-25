@@ -37,7 +37,7 @@ public sealed class PageLook
 
     /// <summary>The theme WPF UI has on (Dark, Light or HighContrast), which
     /// decides whether PadForge's window shows its steel ground
-    /// (MainWindow.xaml.cs 8099-8106).</summary>
+    /// (MainWindow.xaml.cs 8102-8109).</summary>
     public string Theme { get; init; }
 
     /// <summary>Every color and brush the application's resources hold, by

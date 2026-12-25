@@ -52,7 +52,7 @@
   "Extras_RemoteLink_PairAnother": "Emparelha otu dispozitivu",
   "Extras_RemoteLink_PairHowTo": "Liga Remote Link na PadForge na otu dispozitivu. E ta parse li, i bu ta konpara un k\u00f3digu kurtu na kada ekran.",
   "RemoteLink_PairTitle": "Emparelha ku otu dispozitivu?",
-  "Import_Tr_RemoteTarget": "reWASD ta manda es komandu pa otu dispozitivu atrav\u00e9s di un adaptador. PadForge ta toka-l na es dispozitivu, i Remote Link ta manda-l pa otu dispozitivu ki ta kore PadForge.",
+  "Import_Tr_RemoteTarget": "reWASD ta manda es komandu pa otu dispozitivu atrav\u00e9s di un adaptador. PadForge ta uza-l na es dispozitivu, i Remote Link ta manda-l pa otu dispozitivu ki ta kore PadForge.",
   "Extras_RemoteLink_NoPaired": "Nenhun dispozitivu emparelhadu.",
   "Extras_RemoteLink_NoNearby": "Ka ten dispozitivu sen emparelha pertu.",
   "RemoteLink_PairedPeers": "Dispozitivus emparelhadu",

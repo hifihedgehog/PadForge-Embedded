@@ -55,7 +55,7 @@ namespace PadForge.Views
             pad.PickSoundDialog = dlg;
         }
 
-        /// <summary>The step's Browse... (PadPage.xaml 15665-15666), whose
+        /// <summary>The step's Browse... (PadPage.xaml 15664-15665), whose
         /// DataContext is the step, as the step's card is its
         /// DataTemplate's.</summary>
         internal void BrowseSoundFile(MacroAction step)

@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Parekatu beste gailu bat",
   "Extras_RemoteLink_PairHowTo": "Aktibatu Urruneko lotura beste gailuko PadForge-n. Hemen agertzen da, eta bi pantailetako kode labur bat alderatzen duzu.",
   "RemoteLink_PairTitle": "Beste gailu batekin parekatu?",
-  "Import_Tr_RemoteTarget": "reWASD aplikazioak kontrolagailu hau beste gailu batera bidali zuen egokigailu baten bidez. PadForge-k gailu honetan jokatzen du, eta Urruneko loturak PadForge exekutatzen duen beste gailu batera bidaltzen du.",
+  "Import_Tr_RemoteTarget": "reWASD aplikazioak kontrolagailu hau beste gailu batera bidali zuen egokigailu baten bidez. PadForge-k gailu honetan erabiltzen du, eta Urruneko loturak PadForge exekutatzen duen beste gailu batera bidaltzen du.",
   "Extras_RemoteLink_NoPaired": "Ez dago gailu parekaturik.",
   "Extras_RemoteLink_NoNearby": "Ez dago inguruan parekatu gabeko gailurik.",
   "RemoteLink_PairedPeers": "Gailu parekatuak",

@@ -3,7 +3,7 @@
 // the loopback USB controller loaded, after extended-present.js made the
 // slot, and read the presented device on the board's own USB host. Step 5
 // builds the slot's controller from these members while Customize is on
-// (InputManager.Step5.VirtualDevices.cs 3493-3613). --set
+// (InputManager.Step5.VirtualDevices.cs 3488-3608). --set
 // '{"members":{"Customize":true,"ProductString":"...","VendorId":N,...}}'
 // writes the members in the order given, as the card's controls write them
 // (PadPage.xaml 4427-4525), and waits until each reads back. It hands back

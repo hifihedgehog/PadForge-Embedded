@@ -1,10 +1,10 @@
-// The Sound Packages and Icon Packages cards (PadPage.xaml 13405-13442 and
-// 17383-17437): the registries they list, with Add, Create and Remove. On
+// The Sound Packages and Icon Packages cards (PadPage.xaml 13469-13506 and
+// 17477-17531): the registries they list, with Add, Create and Remove. On
 // Windows a package is a file the user keeps where they choose, and the
 // registry names its path (SoundPackageManager.cs 9-27). On the box the
 // user's file comes from the page, so the box keeps it beside the program,
 // the place PadForge's own words give for packages that stay portable
-// (Pad_Audio_Packages_Desc, Strings.resx 4455) and where it lands a
+// (Pad_Audio_Packages_Desc, Strings.resx 4458) and where it lands a
 // profile's bundled packages (ProfileTransfer.cs 264-279), and registers
 // it there. Create writes the new package there as well, registers it, and
 // hands the page a copy, as a save dialog's file goes to the page

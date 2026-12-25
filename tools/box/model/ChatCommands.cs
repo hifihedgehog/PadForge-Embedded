@@ -8,7 +8,7 @@
 // opens it.
 //
 // Each change the dialog makes goes through ChatCommandRegistry, whose
-// RegistryChanged runs InputService's handler (InputService.cs 1044,
+// RegistryChanged runs InputService's handler (InputService.cs 1048,
 // InputService.TwitchChat.cs 209-235): it rebuilds the Twitch Chat row's
 // objects and the pickers, and saves the settings.
 using System;

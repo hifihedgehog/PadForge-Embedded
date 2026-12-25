@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Nog een apparaat koppelen",
   "Extras_RemoteLink_PairHowTo": "Zet Remote Link aan in PadForge op het andere apparaat. Dat verschijnt hier en je vergelijkt een korte code op beide schermen.",
   "RemoteLink_PairTitle": "Koppelen met een ander apparaat?",
-  "Import_Tr_RemoteTarget": "reWASD stuurde deze controller via een adapter naar een ander apparaat. PadForge speelt hem af op dit apparaat, en Remote Link stuurt hem naar een ander apparaat waarop PadForge draait.",
+  "Import_Tr_RemoteTarget": "reWASD stuurde deze controller via een adapter naar een ander apparaat. PadForge gebruikt hem op dit apparaat, en Remote Link stuurt hem naar een ander apparaat waarop PadForge draait.",
   "Extras_RemoteLink_NoPaired": "Geen gekoppelde apparaten.",
   "Extras_RemoteLink_NoNearby": "Geen ongekoppelde apparaten in de buurt.",
   "RemoteLink_PairedPeers": "Gekoppelde apparaten",

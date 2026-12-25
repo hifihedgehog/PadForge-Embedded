@@ -1,6 +1,6 @@
 // Checks that Home's card for the first controller takes the colorway the
 // pad's store names (pages/home.js artOf and pictureChoice, PictureOf,
-// InputService.cs 4369-4394), on a box whose first controller is drawn
+// InputService.cs 4373-4398), on a box whose first controller is drawn
 // with PadForge's Xbox Series art, as the test setup's controller is. It
 // writes Electric Volt through the pad's AppearancePicker_SelectionChanged,
 // which colors both pictures: the 3D still is made from the

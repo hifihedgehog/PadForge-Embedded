@@ -55,7 +55,7 @@
   "Extras_RemoteLink_PairAnother": "Sandingkan perangkat lain",
   "Extras_RemoteLink_PairHowTo": "Aktifkan Tautan Jarak Jauh di PadForge pada perangkat lain. Perangkat itu muncul di sini, lalu Anda membandingkan kode singkat di kedua layar.",
   "RemoteLink_PairTitle": "Sandingkan dengan perangkat lain?",
-  "Import_Tr_RemoteTarget": "reWASD mengirim kontroler ini ke perangkat lain melalui adaptor. PadForge memainkannya di perangkat ini, dan Tautan Jarak Jauh mengirimkannya ke perangkat lain yang menjalankan PadForge.",
+  "Import_Tr_RemoteTarget": "reWASD mengirim kontroler ini ke perangkat lain melalui adaptor. PadForge menggunakannya di perangkat ini, dan Tautan Jarak Jauh mengirimkannya ke perangkat lain yang menjalankan PadForge.",
   "Extras_RemoteLink_NoPaired": "Belum ada perangkat yang disandingkan.",
   "Extras_RemoteLink_NoNearby": "Tidak ada perangkat terdekat yang belum disandingkan.",
   "RemoteLink_PairedPeers": "Perangkat yang disandingkan",
@@ -386,7 +386,7 @@
   "Dashboard_HeadTrackingFooter": "Berfungsi dengan OpenTrack dan pelacak apa pun yang mengirim output UDP OpenTrack.",
   "Dashboard_HeadTrackingDesc": "Membaca pose kepala dari output UDP OpenTrack, dan menyajikannya sebagai enam sumbu pada perangkat Pelacak kepala: yaw, pitch, roll, dan tiga translasi. Petakan yaw kepala ke sumbu stik untuk melihat sekeliling selagi kedua ibu jari tetap di tombol.",
   "Dashboard_HeadTrackingEnable_Tooltip": "Menerima pelacakan kepala melalui UDP.",
-  "Extras_PageLine_HeadTracking": "Lihat sekeliling dengan head tracker sementara kedua jempol tetap di tombol.",
+  "Extras_PageLine_HeadTracking": "Lihat sekeliling dengan pelacak kepala sementara kedua jempol tetap di tombol.",
   "Extras_Tile_HeadTracking": "Melihat sekeliling dengan pelacak kepala.",
   "Dashboard_GameTelemetryDescription": "Menampilkan telemetri yang dikirim game balap di baris Telemetri Game pada halaman Perangkat. Petakan kecepatan, pedal, dan giginya seperti input apa pun, picu makro dengannya, atau ujilah dalam Ekspresi kustom. Selagi mendengarkan, LED perpindahan gigi RPM setir juga membaca game dari sini.",
   "Mapping_AxisRelative_Tooltip": "Untuk trackball atau spinner yang melaporkan seberapa jauh ia berputar. Bila aktif, sumbu menahan posisi seperti Gerak mouse dan memakai pengaturan gerak."

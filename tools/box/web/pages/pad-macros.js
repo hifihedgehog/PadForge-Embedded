@@ -188,7 +188,7 @@
         Macro_AxisDirection_Negative: "Negative", // 3796
         Menu_Binding_Macro: "Macro", // 4407
         Menu_MacroPicker_Tip: "The macro this cell triggers. The macro’s own trigger mode applies while the cell is fired.", // 4408
-        Menu_OpenMenuPicker_Tip: "The menu this cell opens. This menu closes, and the chosen menu opens as if its Opens With had been pressed. The chosen menu closes by its own settings. While its layer is not active, the cell does nothing.", // 4468
+        Menu_OpenMenuPicker_Tip: "The menu this cell opens. This menu closes, and the chosen menu opens as if its Opens With had been pressed. The chosen menu closes by its own settings. While its layer is not active, the cell does nothing. A Radial Ring, Touch Grid or Hotbar opens only when a device on this slot can steer it.", // 4468
         Macro_OpenMenuName: "Menu", // 4909
         Menu_ChooseIcon_Tip: "Choose this cell’s icon: an emoji, an entry from an icon package, or an image file.", // 4409
         Menu_Icon_None: "No Icon", // 4410

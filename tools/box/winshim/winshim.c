@@ -980,7 +980,7 @@ EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
 /* SetThreadExecutionState keeps a Windows PC awake or lets it sleep again.
    PadForge calls it with ES_CONTINUOUS alone, so the PC may sleep after SDL's
    video start, and ignores what it returns (InputManager.cs 1294-1297 and
-   2658-2662). The box has no Windows power manager and does not sleep, so
+   2659-2663). The box has no Windows power manager and does not sleep, so
    the call keeps the thread's flags and changes nothing else. It returns the
    flags the thread had before, ES_CONTINUOUS until a call sets others. */
 EXPORT DWORD SetThreadExecutionState(DWORD flags)
@@ -1797,7 +1797,7 @@ EXPORT BOOL K32GetProcessMemoryInfo(HANDLE process, PROCESS_MEMORY_COUNTERS *cou
 
 /* K32EnumProcesses lists no process. PadForge looks through the list for
    programs of Windows, such as a keyboard maker's own (ProcessPresence.cs
-   184-220), and none of those runs here. The names of the processes there are
+   214-250), and none of those runs here. The names of the processes there are
    would each need OpenProcess, which the box has not. */
 EXPORT BOOL K32EnumProcesses(DWORD *ids, DWORD size, DWORD *returned)
 {
@@ -9005,10 +9005,10 @@ static void pad_ticks(void)
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
-   3032-3046) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
+   3036-3050) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
    KbmHidKeyMap.cs 488-497). The box has no window in front, so
    GetForegroundWindow returns NULL, as Windows does while no window has the
-   activation. PadForge then reads itself as behind (InputService.cs 3040) and
+   activation. PadForge then reads itself as behind (InputService.cs 3044) and
    asks for thread 0's layout. */
 EXPORT HANDLE GetForegroundWindow(void)
 {

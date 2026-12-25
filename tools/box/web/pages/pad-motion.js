@@ -61,7 +61,7 @@
         Common_More: "More", // 79
         Pad_More_GyroSensitivity: "Units, invert axes, Real-World Calibration", // 3217
         Settings_GyroSensitivityUnits: "Units", // 3209
-        Settings_GyroSensitivityUnits_Tooltip: "Sensitivity unit display. Multiplier is the internal \u00d7 scale (1 = baseline). DegPerScreenTurn is Steam-style: degrees of physical controller rotation per one full screen turn.", // 3210
+        Settings_GyroSensitivityUnits_Tooltip: "Sensitivity unit display. Multiplier is the internal \u00d7 scale (1 = baseline). Degrees per Screen Turn is Steam-style: degrees of physical controller rotation per one full screen turn.", // 3210
         Pad_ResetGyroSensitivityUnits: "Reset Units", // 3307
         Settings_GyroInvertPitch: "Invert Pitch (Y)", // 3227
         Settings_GyroInvertPitch_Tooltip: "Flips the pitch axis. Applies after the gyro space projection, independently of any per-source invert flags on the mapping table.", // 3228
@@ -149,7 +149,7 @@
         Settings_GyroAcceleration_Tooltip: "Rate-dependent gain. 0 = off (linear scaling). Higher values let slow movements pass through unchanged while amplifying fast movements. Useful for combining precision aim with quick turns.", // 3206
         Pad_ResetGyroAcceleration: "Reset Acceleration", // 3314
         Settings_GyroOutputCurve: "Output Curve", // 3207
-        Settings_GyroOutputCurve_Tooltip: "Reshapes the response. Linear = pass-through. Aggressive = x\u00b2 (slow stays slow, fast amplifies). Relaxed = \u221ax (slow amplifies, fast saturates). Wide / ExtraWide sit between aggressive and saturated. Composes with Acceleration.", // 3208
+        Settings_GyroOutputCurve_Tooltip: "Reshapes the response. Linear = pass-through. Aggressive = x\u00b2 (slow stays slow, fast amplifies). Relaxed = \u221ax (slow amplifies, fast saturates). Wide and Extra Wide sit between aggressive and saturated. Composes with Acceleration.", // 3208
         Pad_ResetGyroOutputCurve: "Reset Output Curve", // 3315
         Pad_Gyro_Space_Header: "Reference Frame", // 3221
         Pad_GyroSpace_FoldHint: "Local, Player or World", // 3222

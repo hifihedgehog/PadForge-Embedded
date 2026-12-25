@@ -145,7 +145,7 @@
         Mapping_MouseBackToCenter_Tooltip: "Once the mouse slows or stops, the stick comes back no faster than this. 0 lets it come back with the mouse.", // 3443
         Mapping_MouseBackToCenter: "Back to Center", // 3442
         Common_Seconds: "seconds", // 123
-        Mapping_AxisRelative_Tooltip: "For a trackball or a spinner that reports how far it turned. On, the axis holds a position as Mouse Travel does and takes the travel settings. SDL reads a generic controller through DirectInput, which reads every axis as a position, so this switch says which axes move this way.", // 3447
+        Mapping_AxisRelative_Tooltip: "For a trackball or a spinner that reports how far it turned. When on, the axis holds a position as Mouse Travel does and takes the travel settings. SDL reads a generic controller through DirectInput, which reads every axis as a position, so this switch says which axes move this way.", // 3447
         Mapping_AxisRelative: "Moves Relatively", // 3446
         Mapping_MouseTravelCounts_Tooltip: "How far the mouse or the wheel moves from center to full lock, in the counts it reports. A higher number steers finer and takes more hand travel.", // 3409
         Mapping_MouseTravelCounts_Tooltip_Dpi: "With the mouse’s DPI set on its device panel, the travel also shows in centimeters.", // 3410

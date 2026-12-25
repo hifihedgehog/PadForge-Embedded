@@ -11,7 +11,7 @@
 // for the Pi is the box's own build (tools/libvosk). Windows' speech
 // recognizer, PadForge's second engine, is not on the box. Each phrase the
 // dialog registers or removes goes through VoicePhraseRegistry, whose
-// RegistryChanged runs InputService's handler (InputService.cs 1042), which
+// RegistryChanged runs InputService's handler (InputService.cs 1046), which
 // rebuilds the microphones' objects and the pickers and saves the settings.
 using System.Collections;
 using System.ComponentModel;
