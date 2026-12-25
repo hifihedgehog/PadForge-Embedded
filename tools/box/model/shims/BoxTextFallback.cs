@@ -644,14 +644,15 @@ namespace BoxModel
             return glyphs;
         }
 
-        /// <summary>The paragraph from one of its cells on, read anew, as
+        /// <summary>The paragraph from one of its characters on, read anew, as
         /// WPF reads each line.</summary>
-        static Paragraph Rest(Paragraph p, int start, in Request r, List<Face> faces)
+        static Paragraph Rest(Paragraph p, int at, in Request r, List<Face> faces)
         {
-            int at = p.Cells[start].At;
+            p.Rests ??= new();
+            if (p.Rests.TryGetValue(at, out var rest)) return rest;
             bool arabic = p.Arabic;
             for (int i = 0; i < at; i++) if (char.IsLetter(p.Source, i)) arabic = IsArabic(p.Source[i]);
-            return ParagraphOf(p.Source.Substring(at), r, faces, arabic);
+            return p.Rests[at] = ParagraphOf(p.Source.Substring(at), r, faces, arabic);
         }
 
         /// <summary>A line whose paragraph was shaped: its segments, shaped
@@ -695,7 +696,7 @@ namespace BoxModel
                     for (int i = s; i < e; i++)
                     {
                         run.Text += char.ConvertFromUtf32(p[i].CodePoint);
-                        run.Width += p[i].Width;
+                        run.Width += p[i].Width * r.EmSize;
                     }
                 else
                 {
@@ -750,11 +751,12 @@ namespace BoxModel
 
         /// <summary>Fills a shaped run's glyphs. They are drawn as one
         /// outline, since joined letters overlap and two smooth edges on the
-        /// same line would leave a seam.</summary>
+        /// same line would leave a seam. Without an edge none is made
+        /// bold.</summary>
         static void DrawGlyphs(SKCanvas canvas, SKFont font, Run run, double x, double baseline, double emSize, SKPaint paint, SKPaint edge, double grown)
         {
             using var all = new SKPathBuilder { FillType = SKPathFillType.Winding };
-            bool thick = run.Face.Thicken || run.Face.Embolden;
+            bool thick = edge != null && (run.Face.Thicken || run.Face.Embolden);
             foreach (var g in run.Glyphs)
             {
                 using var path = font.GetGlyphPath(g.Id);

@@ -42,6 +42,7 @@ static partial class CrossCheck
         Looks();
         Places();
         Pictures();
+        ALongName();
         Beats();
         Moves();
         Running();
@@ -673,6 +674,36 @@ static partial class CrossCheck
     static DateTime s_written = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     static void Is(string what, int got, int wanted) => Is(what, got.ToString(), wanted.ToString());
+
+    // ----- a name of any length ----------------------------------------------
+
+    /// <summary>A profile's name can be as long as the file it comes from. An
+    /// overlay and a keyboard's screen draw it at one size after another until it
+    /// fits, on the thread that every page waits for.</summary>
+    static void ALongName()
+    {
+        static string Times(string text, int characters) => string.Concat(Enumerable.Repeat(text, characters / text.Length));
+        static void Soon(string what, Action draw, int most = 2000)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            draw();
+            Is(what + " is drawn soon", clock.ElapsedMilliseconds < most, clock.ElapsedMilliseconds + " ms");
+        }
+        string pair = (char)0x5D0 + " ";
+        foreach (var (what, name) in new[]
+        {
+            ("one word", Times("W", 200_000)), ("many words", Times("word ", 200_000)),
+            ("lines from right to left", Times(Times(pair, 3_998) + "\r\n", 200_000)),
+        })
+        {
+            var view = new ScreenOverlayContentView();
+            view.Show(new(name));
+            Soon("a name of 200,000 characters on an overlay, " + what + ",", () => OverlayDesktop.Render(view, 320, 240));
+        }
+        // The first is short enough that each of its lines is read as if it began the name.
+        foreach (int characters in new[] { 298, 2_000 })
+            Soon("a name of " + characters + " characters from right to left on a keyboard's screen", () => KeyboardScreenRenderer.RenderText(Times(pair, characters), KeyboardScreenKind.Strike7), 1000);
+    }
 
     // ----- the page's word that it is there ----------------------------------
 

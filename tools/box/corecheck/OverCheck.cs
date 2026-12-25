@@ -439,12 +439,13 @@ static class OverCheck
         return path;
     }
 
-    /// <summary>A label of 200,000 characters, as a profile from somebody else
-    /// can have. The menu is built on the thread that every page waits
-    /// for.</summary>
+    /// <summary>A label and a layer's name of 4,000,000 characters, as a profile
+    /// from somebody else can have. The menu is built on the thread that every
+    /// page waits for, and the layer's name is laid out on the one that shows the
+    /// picture.</summary>
     static void ALongLabel()
     {
-        string Times(string text) => string.Concat(Enumerable.Repeat(text, 200_000 / text.Length));
+        string Times(string text) => string.Concat(Enumerable.Repeat(text, 4_000_000 / text.Length));
         foreach (var (what, label) in new[]
         {
             ("one word", Times("W")), ("many words", Times("word ")), ("characters that take no room", Times(((char)0x200B).ToString())),
@@ -458,9 +459,18 @@ static class OverCheck
             var watch = Stopwatch.StartNew();
             window.UpdateFromSnapshot(State(menu, 0));
             s_model.RunPending();
-            Is($"a menu with a label of 200,000 characters is up at once, {what}", watch.ElapsedMilliseconds < 2000 && Overlays.Menu.Look(null, Now)?.Parts.Count > 0,
+            Is($"a menu with a label of 4,000,000 characters is up at once, {what}", watch.ElapsedMilliseconds < 2000 && Overlays.Menu.Look(null, Now)?.Parts.Count > 0,
                 $"{watch.ElapsedMilliseconds} ms, {Overlays.Menu.Look(null, Now)?.Parts.Count ?? 0} parts");
             window.Close();
+            using var display = new Watch(Overlays.Layer);
+            var layer = new ShiftLayerFlyout();
+            watch.Restart();
+            layer.ShowLayer(label, "", "");
+            s_model.RunPending();
+            display.Turn();
+            long took = watch.ElapsedMilliseconds;
+            Is($"and a layer of that name is, {what}", took < 1000 && Until(() => !display.Layers.All(l => l.Place.Empty), 1000, display.Turn), took + " ms");
+            layer.Close();
         }
     }
 

@@ -1744,13 +1744,20 @@ namespace System.Windows.Media
     [BoxModel.WpfShim]
     public sealed class FormattedText
     {
+        /// <summary>The most characters that are laid out. PadForge lays a
+        /// profile's name out at one size after another until it fits a screen,
+        /// on the thread that every page waits for, and a name from somebody
+        /// else's file can have any length.</summary>
+        const int MostOfText = 1_000;
+
         public FormattedText(string textToFormat, CultureInfo culture, FlowDirection flowDirection, Typeface typeface,
             double emSize, Brush foreground, double pixelsPerDip)
         {
             ArgumentNullException.ThrowIfNull(textToFormat);
             ArgumentNullException.ThrowIfNull(typeface);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(emSize);
-            Text = textToFormat; Typeface = typeface; EmSize = emSize; Foreground = foreground;
+            Text = textToFormat.Length <= MostOfText ? textToFormat : textToFormat[..MostOfText];
+            Typeface = typeface; EmSize = emSize; Foreground = foreground;
             _weight = typeface.Weight;
             _culture = culture;
         }
@@ -1764,7 +1771,7 @@ namespace System.Windows.Media
 
         readonly CultureInfo _culture;
         readonly FontWeight _weight;
-        double _maxTextWidth, _maxTextHeight = double.MaxValue, _minWidth = double.MinValue;
+        double _maxTextWidth, _maxTextHeight = double.MaxValue, _minWidth = double.MinValue, _height = double.MinValue;
         TextAlignment _alignment;
         TextTrimming _trimming = TextTrimming.WordEllipsis;
         BoxModel.BoxText.Layout _layout;
@@ -1780,10 +1787,10 @@ namespace System.Windows.Media
         /// which nothing changes once it is made.</summary>
         internal BoxModel.BoxText.Layout Layout => _layout ??= BoxModel.BoxText.Lay(Request);
 
-        void Invalidate() { _layout = null; _minWidth = double.MinValue; }
+        void Invalidate() { _layout = null; _minWidth = _height = double.MinValue; }
 
         public double Width => Layout.Width;
-        public double Height => Layout.Height;
+        public double Height => _height != double.MinValue ? _height : (_height = _layout?.Height ?? BoxModel.BoxText.HeightOf(Request));
         public double Baseline => Layout.Baseline;
         public double MinWidth => _minWidth != double.MinValue ? _minWidth : (_minWidth = BoxModel.BoxText.MinWidth(Request));
         public TextTrimming Trimming { get => _trimming; set { _trimming = value; Invalidate(); } }

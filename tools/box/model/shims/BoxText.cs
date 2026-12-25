@@ -75,6 +75,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Media;
@@ -334,8 +335,8 @@ namespace BoxModel
         }
 
         // One character of the text, or in a shaped paragraph one cluster, a
-        // base with its marks: its code point, its face, its width at the
-        // text's size, its class for line breaks and what may follow it. A
+        // base with its marks: its code point, its face, its width in ems,
+        // its class for line breaks and what may follow it. A
         // shaped paragraph adds where the cluster stands in the text, its
         // script and bidirectional level, whether HarfBuzz draws it, and
         // whether it has no glyph of its own, joined to the one before it.
@@ -354,12 +355,14 @@ namespace BoxModel
         /// whether its lines go through HarfBuzz (BoxTextFallback.cs),
         /// Arabic whether the letter before it is an Arabic one, and Anew
         /// whether each line has to be read as if it began the
-        /// paragraph.</summary>
+        /// paragraph. Rests holds what was read so, by where it begins in
+        /// Source.</summary>
         sealed class Paragraph
         {
             internal string Source, Text;
             internal Cell[] Cells;
             internal bool Shaped, Arabic, Anew;
+            internal Dictionary<int, Paragraph> Rests;
         }
 
         static bool IsLineEnd(int c) => c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029;
@@ -370,6 +373,36 @@ namespace BoxModel
         /// menu's labels are laid out on the thread that every page waits
         /// for.</summary>
         const int MostOfParagraph = 4_000, MostOfText = 100_000;
+
+        /// <summary>The longest text whose lines are each read as if they began
+        /// their paragraph. That takes a time that grows with the square of the
+        /// length, so the lines of a longer text stay as they were read with the
+        /// whole.</summary>
+        const int MostReadAnew = 300;
+
+        /// <summary>The paragraphs of a text and what else they depend on.
+        /// PadForge asks for a text's lengths at every size from a screen's
+        /// height down until it fits (KeyboardScreenRenderer.cs 69-80), which can
+        /// be more than 200 sizes, and the paragraphs are the same at each. So
+        /// every thread keeps those of its last text, when that is no longer
+        /// than MostKept.</summary>
+        sealed record LastText(string Text, string Culture, List<Face> Faces, bool Shaping, bool KeepDigits, bool FindWords, bool ByLetters, List<Paragraph> Paragraphs);
+
+        const int MostKept = 1_000;
+
+        [ThreadStatic] static LastText _last;
+
+        static List<Paragraph> ParagraphsOf(in Request r, List<Face> faces, double most = double.MaxValue)
+        {
+            if (r.Text.Length > MostKept) return Paragraphs(r, faces, most);
+            string culture = (r.Culture ?? CultureInfo.InvariantCulture).Name;
+            bool shaping = _shaping;
+            var last = _last;
+            if (last == null || last.Text != r.Text || last.Culture != culture || last.Shaping != shaping || last.KeepDigits != r.KeepDigits || last.FindWords != r.FindWords
+                || last.ByLetters != r.ByLetters || !last.Faces.SequenceEqual(faces))
+                _last = last = new(r.Text, culture, faces, shaping, r.KeepDigits, r.FindWords, r.ByLetters, Paragraphs(r, faces));
+            return last.Paragraphs;
+        }
 
         /// <summary>The paragraphs of a text, split at its line ends, each
         /// as cells.</summary>
@@ -404,11 +437,7 @@ namespace BoxModel
             if (NeedsShaping(text, faces) && ShapedCells(source, text, faces, culture, r.RightToLeft) is Cell[] shaped)
             {
                 p = (Cell[])shaped.Clone();
-                for (int i = 0; i < p.Length; i++)
-                {
-                    p[i].Width *= r.EmSize;
-                    paragraph.Anew |= p[i].Level != 0;
-                }
+                foreach (var cell in p) paragraph.Anew |= cell.Level != 0;
                 paragraph.Shaped = true;
             }
             else
@@ -424,7 +453,7 @@ namespace BoxModel
                     foreach (var f in faces) if (f.Has(c)) { face = f; break; }
                     cells.Add(new Cell
                     {
-                        CodePoint = c, Face = face, Width = face.Advance(c) * r.EmSize,
+                        CodePoint = c, Face = face, Width = face.Advance(c),
                         Space = c == ' ' || c == '\t', Class = BreakClass(c),
                     });
                     i += length;
@@ -438,16 +467,16 @@ namespace BoxModel
             return paragraph;
         }
 
-        /// <summary>The width of cells start to end, less their trailing
-        /// spaces, and with them.</summary>
-        static (double Width, double WithSpaces) Measure(Cell[] p, int start, int end)
+        /// <summary>The width of cells start to end at a size, less their
+        /// trailing spaces, and with them.</summary>
+        static (double Width, double WithSpaces) Measure(Cell[] p, int start, int end, double emSize)
         {
             double with = 0;
-            for (int i = start; i < end; i++) with += p[i].Width;
+            for (int i = start; i < end; i++) with += p[i].Width * emSize;
             int last = end;
             while (last > start && p[last - 1].Space) last--;
             double width = 0;
-            for (int i = start; i < last; i++) width += p[i].Width;
+            for (int i = start; i < last; i++) width += p[i].Width * emSize;
             return (width, with);
         }
 
@@ -455,7 +484,7 @@ namespace BoxModel
         /// WrapWithOverflow: after the last break that keeps it within
         /// <paramref name="max"/>, or after its first word, which then
         /// overflows it.</summary>
-        static int Wrap(Cell[] p, int start, double max, out bool overflowed)
+        static int Wrap(Cell[] p, int start, double max, double emSize, out bool overflowed)
         {
             overflowed = false;
             if (max <= 0) return p.Length;
@@ -464,7 +493,7 @@ namespace BoxModel
             double all = 0, width = 0;
             for (int i = start; i < p.Length; i++)
             {
-                all += p[i].Width;
+                all += p[i].Width * emSize;
                 if (!p[i].Space) width = all;
                 bool end = p[i].BreakAfter || i == p.Length - 1;
                 if (!end) continue;
@@ -475,7 +504,7 @@ namespace BoxModel
             int first = start;
             while (first < p.Length && !(p[first].BreakAfter || first == p.Length - 1)) first++;
             int stop = Math.Min(p.Length, first + 1);
-            overflowed = Measure(p, start, stop).Width > max;
+            overflowed = Measure(p, start, stop, emSize).Width > max;
             return stop;
         }
 
@@ -493,9 +522,9 @@ namespace BoxModel
                     line.Runs.Add(run);
                 }
                 run.Text += char.ConvertFromUtf32(p[i].CodePoint);
-                run.Width += p[i].Width;
+                run.Width += p[i].Width * r.EmSize;
             }
-            (line.Width, line.WidthWithSpaces) = Measure(p, start, end);
+            (line.Width, line.WidthWithSpaces) = Measure(p, start, end, r.EmSize);
             Size(line, faces, r.EmSize);
             return line;
         }
@@ -524,7 +553,7 @@ namespace BoxModel
             double all = 0;
             for (int i = start; i < end; i++)
             {
-                all += p[i].Width;
+                all += p[i].Width * r.EmSize;
                 if (!p[i].Space && all + dots > max) break;
                 keep = i + 1;
             }
@@ -552,6 +581,44 @@ namespace BoxModel
             return line;
         }
 
+        /// <summary>Where each line of a text begins and ends.</summary>
+        static List<(Paragraph P, int Start, int End, bool Overflowed)> Spans(in Request r, List<Face> faces)
+        {
+            var spans = new List<(Paragraph P, int Start, int End, bool Overflowed)>();
+            // Every line has the first face's height. Two lines more than there
+            // is room for say that the text goes on, and the rest is not read.
+            double most = r.MaxHeight / (faces[0].LineSpacing * r.EmSize) + 2;
+            foreach (var paragraph in ParagraphsOf(r, faces, most))
+            {
+                var p = paragraph;
+                int start = 0, from = 0;
+                do
+                {
+                    int end = Wrap(p.Cells, start, r.MaxWidth, r.EmSize, out bool overflowed);
+                    spans.Add((p, start, end, overflowed));
+                    start = end;
+                    if (!p.Anew || start == p.Cells.Length || r.Text.Length > MostReadAnew) continue;
+                    from += p.Cells[start].At;
+                    p = Rest(paragraph, from, r, faces);
+                    start = 0;
+                }
+                while (start < p.Cells.Length && spans.Count <= most);
+                if (spans.Count > most) break;
+            }
+            return spans;
+        }
+
+        /// <summary>The height that Lay gives a text, without its lines, since
+        /// each of them goes through HarfBuzz again.</summary>
+        internal static double HeightOf(in Request r)
+        {
+            var faces = FacesOf(r.Family, r.Weight);
+            if (faces.Count == 0 || string.IsNullOrEmpty(r.Text)) return 0;
+            double line = faces[0].LineSpacing * r.EmSize, height = 0;
+            for (int left = Spans(r, faces).Count; left > 0 && height + line <= r.MaxHeight; left--) height += line;
+            return height;
+        }
+
         /// <summary>The text laid out in lines, as FormattedText's line
         /// enumerator makes them (FormattedText.cs 960-1060): each line that
         /// fits MaxTextHeight, and where the next would not, the current one
@@ -563,26 +630,7 @@ namespace BoxModel
             var faces = FacesOf(r.Family, r.Weight);
             if (faces.Count == 0 || string.IsNullOrEmpty(r.Text)) return layout;
             bool trim = r.Trimming != TextTrimming.None;
-            var spans = new List<(Paragraph P, int Start, int End, bool Overflowed)>();
-            // Every line has the first face's height. Two lines more than there
-            // is room for say that the text goes on, and the rest is not read.
-            double most = r.MaxHeight / (faces[0].LineSpacing * r.EmSize) + 2;
-            foreach (var paragraph in Paragraphs(r, faces, most))
-            {
-                var p = paragraph;
-                int start = 0;
-                do
-                {
-                    int end = Wrap(p.Cells, start, r.MaxWidth, out bool overflowed);
-                    spans.Add((p, start, end, overflowed));
-                    start = end;
-                    if (!p.Anew || start == p.Cells.Length) continue;
-                    p = Rest(p, start, r, faces);
-                    start = 0;
-                }
-                while (start < p.Cells.Length && spans.Count <= most);
-                if (spans.Count > most) break;
-            }
+            var spans = Spans(r, faces);
             var request = r;
             Line Make(int k)
             {
@@ -599,7 +647,7 @@ namespace BoxModel
                     if (trim && !spans[k].Overflowed)
                     {
                         var (p, s, _, _) = spans[k];
-                        bool over = r.MaxWidth > 0 && Measure(p.Cells, s, p.Cells.Length).Width > r.MaxWidth;
+                        bool over = r.MaxWidth > 0 && Measure(p.Cells, s, p.Cells.Length, r.EmSize).Width > r.MaxWidth;
                         line = over ? Collapse(p, s, p.Cells.Length, r, faces, r.MaxWidth) : LineOf(p, s, p.Cells.Length, r, faces);
                     }
                     layout.Lines.Add(line);
@@ -638,19 +686,25 @@ namespace BoxModel
             var faces = FacesOf(r.Family, r.Weight);
             if (faces.Count == 0 || string.IsNullOrEmpty(r.Text)) return 0;
             double widest = 0;
-            foreach (var paragraph in Paragraphs(r, faces))
+            foreach (var paragraph in ParagraphsOf(r, faces))
             {
                 var p = paragraph.Cells;
                 int start = 0;
                 for (int i = 0; i < p.Length; i++)
                 {
                     if (!(p[i].BreakAfter || i == p.Length - 1)) continue;
-                    widest = Math.Max(widest, Measure(p, start, i + 1).Width);
+                    widest = Math.Max(widest, Measure(p, start, i + 1, r.EmSize).Width);
                     start = i + 1;
                 }
             }
             return widest;
         }
+
+        /// <summary>The most glyphs of a text that are made bold where their
+        /// font has no bold of its own. That takes longer than all the rest, a
+        /// quarter of a millisecond for a Chinese character on a fast PC. The
+        /// letters of a longer text are a few pixels high.</summary>
+        const int MostBold = 300;
 
         /// <summary>Draws a layout with its first line's top at
         /// <paramref name="at"/>, as FormattedText.Draw draws its lines
@@ -661,6 +715,7 @@ namespace BoxModel
             using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = BoxPictures.ColorOf(solid) };
             double grown = layout.EmSize / 50;
             using var edge = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)grown, StrokeJoin = SKStrokeJoin.Miter };
+            var around = layout.Lines.Sum(line => line.Runs.Sum(run => run.Glyphs?.Count ?? 0)) <= MostBold ? edge : null;
             double y = at.Y;
             foreach (var line in layout.Lines)
             {
@@ -668,7 +723,7 @@ namespace BoxModel
                 foreach (var run in line.Runs)
                 {
                     using var font = new SKFont(run.Face.Typeface, (float)layout.EmSize) { Hinting = SKFontHinting.None, LinearMetrics = true };
-                    if (run.Glyphs != null) DrawGlyphs(canvas, font, run, x, baseline, layout.EmSize, paint, edge, grown);
+                    if (run.Glyphs != null) DrawGlyphs(canvas, font, run, x, baseline, layout.EmSize, paint, around, grown);
                     else if (!run.Face.Embolden)
                     {
                         using var text = font.GetTextPath(run.Text, new SKPoint((float)x, (float)baseline));
