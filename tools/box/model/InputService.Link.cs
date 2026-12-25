@@ -15,9 +15,9 @@ namespace PadForge.Services
 {
     public partial class InputService
     {
-        /// <summary>How long after a yes the grant may take to appear, and how
-        /// often it is looked for, in milliseconds.</summary>
-        private const int GrantMs = 2000, LookMs = 100;
+        /// <summary>How often a pairing is looked at after a yes, in
+        /// milliseconds.</summary>
+        private const int LookMs = 100;
 
         /// <summary>Remote Link as the display shows it. Any thread may
         /// ask.</summary>
@@ -75,23 +75,21 @@ namespace PadForge.Services
         });
 
         /// <summary>Answers the question. After a yes the task ends when it is
-        /// known whether the two are linked. The other side may say no, or never
-        /// answer, and PadForge keeps this side's yes all the same
-        /// (LinkConnection.RunAsync). The device would then be in the list of
-        /// paired ones, the box would call it again and again, and at the next
-        /// try only the other side would show a code. So the yes is taken
-        /// back.</summary>
+        /// known whether the two are linked. PadForge saves the pairing once the
+        /// other side has said yes too (LinkConnection.RunAsync), and until then
+        /// the attempt stays open. A stop has to end it, since a yes that comes
+        /// there later would still pair the two.</summary>
         internal async Task<bool> AnswerPair(ScreenQuestion question, bool yes, CancellationToken stop)
         {
-            var (server, trust) = (_linkServer, PairedPcs);
-            string Peer() => trust?.Peers.FirstOrDefault(p => question.IsOf(p.FingerprintHex))?.FingerprintHex;
-            bool knew = Peer() != null, linked = false;
+            var (server, dialog) = (_linkServer, (RemoteLinkPairDialog)question.Dialog);
+            string peer = dialog.Fingerprint;
+            bool knew = PairedPcs?.Peers.Any(p => string.Equals(p.FingerprintHex, peer, StringComparison.OrdinalIgnoreCase)) == true, linked = false;
             // Both sides keep a yes that led to a link, so one that has dropped
             // again already counts as well. The status has the first eight
             // characters of the fingerprint.
             void Hear(LinkServer.LinkStatus status)
             {
-                if (status.Kind == LinkServer.LinkStatusKind.PeerConnected && question.Identity.Replace(" ", "").StartsWith(status.Peer, StringComparison.OrdinalIgnoreCase))
+                if (status.Kind == LinkServer.LinkStatusKind.PeerConnected && peer.StartsWith(status.Peer, StringComparison.OrdinalIgnoreCase))
                     Volatile.Write(ref linked, true);
             }
             if (server != null) server.StatusChanged += Hear;
@@ -99,19 +97,15 @@ namespace PadForge.Services
             {
                 await _dispatcher.InvokeAsync(() =>
                 {
-                    var dialog = (RemoteLinkPairDialog)question.Dialog;
                     if (yes) dialog.PressPair();
                     else dialog.PressReject();
                 }).Task.ConfigureAwait(false);
                 if (!yes || server == null) return false;
 
-                // The handshake keeps the yes a moment after the dialog has
-                // closed. Without one, nobody was behind the question any more.
-                string peer = Peer();
-                for (int waited = 0; peer == null && waited < GrantMs; waited += LookMs, peer = Peer()) await Task.Delay(LookMs).ConfigureAwait(false);
-                if (peer == null) return false;
-                // A connection is there before its attempt is gone, so this
-                // order leaves no gap between the two.
+                // The attempt is there from before the question until the two are
+                // linked or it has failed. PadForge ends it after three minutes. A
+                // connection is there before its attempt is gone, so this order
+                // leaves no gap between the two.
                 while (server.IsPeerConnecting(peer) && !stop.IsCancellationRequested) await Task.Delay(LookMs).ConfigureAwait(false);
                 if (server.IsPeerConnected(peer) || Volatile.Read(ref linked)) return true;
                 if (!knew) _ = _dispatcher.BeginInvoke(() => OnPeerRevokeRequested(peer));

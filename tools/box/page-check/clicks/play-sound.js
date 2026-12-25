@@ -61,7 +61,7 @@
         preview: "Preview", // 4355
         volume: "Volume", // 4356
         loop: "Loop Until Stopped", // 4357
-        loopTip: "Repeat the sound until a Stop Sounds action runs, or for While Held / Until Released macros, until the trigger is released", // 4358
+        loopTip: "Repeat the sound until a Stop Sounds action runs, or for While Held / Until Release macros, until the trigger is released", // 4358
         title: "Pick a Sound", // 4539
         subtitle: served("PickSound_Subtitle", "The sound plays through the controller" + APOS + "s speaker, or the PC" + APOS + "s when it has none."), // 4540
         use: "Use Sound", // 4541

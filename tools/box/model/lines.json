@@ -7479,6 +7479,13 @@
       },
       {
         "first": 13,
+        "last": 14
+      },
+      {
+        "text": "            // The dialog shows half of it. The box's own display needs it whole\n            // to end the attempt (InputService.Link.cs).\n            Fingerprint = fingerprintHex;\n"
+      },
+      {
+        "first": 15,
         "last": 61
       }
     ],

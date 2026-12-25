@@ -36,7 +36,7 @@ static class PadPageCheck
 
     static void Outline()
     {
-        var stick = new StickConfigItem(0, "Left");
+        var stick = new StickConfigItem(0, "Left", supportsBoundaryCalibration: true);
         var member = Members.Of(typeof(StickConfigItem), Policy.View).Find(nameof(StickConfigItem.BoundaryPolygonPoints));
         Is("the outline of a stick goes to the page as text", member?.Type.Name, "String");
         if (member == null) return;

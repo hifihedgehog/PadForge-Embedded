@@ -696,6 +696,18 @@ static class ScreenLinkCheck
         }
         using (var other = new Other())
         {
+            Console.WriteLine("called from there, and the other side takes its time");
+            _ = other.End.ConnectAsync("127.0.0.1", port, Array.Empty<RemotePeerDeviceInfo>());
+            var answer = box.Answer(Question(other), true, default);
+            Is("  this side waits", !answer.Wait(4000));
+            Is("  and has saved nothing yet", Paired() == 0);
+            other.Says(true);
+            Is("  it ends", Stands(other, Ends(answer)), "True, linked, 1 paired, no question");
+            box.Revoke(other.Fingerprint);
+            Is("  revoked, it is gone", Until(() => Paired() == 0 && !Linked(other)));
+        }
+        using (var other = new Other())
+        {
             Console.WriteLine("called from there, and here it is stopped before the other side answers");
             _ = other.End.ConnectAsync("127.0.0.1", port, Array.Empty<RemotePeerDeviceInfo>());
             using var stop = new CancellationTokenSource();

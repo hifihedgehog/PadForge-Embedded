@@ -66,6 +66,10 @@ namespace PadForge.Views
         readonly int _number = ++s_count;
         readonly long _since = PadForge.Engine.Menus.MenuClock.NowMs;
 
+        /// <summary>The other PC's whole fingerprint, which the constructor
+        /// gets.</summary>
+        internal string Fingerprint { get; private set; }
+
         static void Tell() => Up = s_up.Count == 0 ? null : s_up[^1].Asked();
 
         BoxModel.ScreenQuestion Asked() => new(this, _number, SasTextText, IdentityTextText)
