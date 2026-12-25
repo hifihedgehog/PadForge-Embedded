@@ -83,6 +83,8 @@ static partial class ClientCheck
         internal volatile bool Runs, Closed, Stalls, IsGone, Throws;
         /// <summary>The codec whose decoder has failed for good.</summary>
         internal volatile ScreenCodec Broken;
+        /// <summary>The last picture's codec.</summary>
+        internal volatile ScreenCodec Codec;
         internal volatile int Pictures, Draws;
         internal int Wakes;
         /// <summary>The most microseconds between a picture's time and now, to
@@ -130,6 +132,7 @@ static partial class ClientCheck
                     continue;
                 }
                 _needsKey = false;
+                Codec = unit.Codec;
                 Pictures++;
                 Furthest = Math.Max(Furthest, Math.Abs(BoxScreen.Micros() - unit.Arrived));
                 if (_on == null || _began) continue;
@@ -343,7 +346,7 @@ static partial class ClientCheck
         public TouchDesk Touch { get; } = new(() => MenuClock.NowMs);
         public KeyDesk Keys { get; }
         internal volatile MappedKeys Mapped = MappedKeys.None;
-        public bool Decodes => true;
+        public IReadOnlyList<ScreenCodec> Codecs { get; internal set; } = [ScreenCodec.H264];
         public LinkServer Link => Own;
         public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
         public bool EngineRuns => Engine;
@@ -372,13 +375,20 @@ static partial class ClientCheck
         const int Rate = RtpOpus.SampleRate;
         static readonly byte[] s_key = [0, 0, 0, 1, 0x67, 1, 2, 3, 0, 0, 0, 1, 0x68, 4, 0, 0, 0, 1, 0x65, .. Enumerable.Repeat((byte)7, 2500)];
         static readonly byte[] s_other = [0, 0, 0, 1, 0x41, .. Enumerable.Repeat((byte)7, 2500)];
+        // The same in HEVC. The three parameter sets come first there too.
+        static readonly byte[] s_hevcKey = [0, 0, 0, 1, 0x40, 1, 2, 3, 0, 0, 0, 1, 0x42, 1, 4, 0, 0, 0, 1, 0x44, 1, 5, 0, 0, 0, 1, 0x26, 1, .. Enumerable.Repeat((byte)7, 2500)];
+        static readonly byte[] s_hevcOther = [0, 0, 0, 1, 0x02, 1, .. Enumerable.Repeat((byte)7, 2500)];
 
         readonly BlockingCollection<string> _heard = new();
         /// <summary>What the box does on this PC.</summary>
         internal readonly Desktop Desktop = new();
         volatile LinkTalk _talk;
         volatile string _ask;
+        volatile bool _hevc;
         internal volatile bool IsLoud, IsStill;
+        /// <summary>It has an encoder for HEVC, and it stays in a codec whatever
+        /// it hears.</summary>
+        internal volatile bool HasHevc, IsDeaf;
         internal long LoudAt;
         internal volatile int KeysWanted;
 
@@ -388,6 +398,8 @@ static partial class ClientCheck
             {
                 Desktop.Hears(json);
                 if (json.Contains("\"ask\"")) (_talk, _ask) = (talk, json);
+                // HEVC stands first in a list that has it.
+                if (json.Contains("\"codecs\"") && !IsDeaf) _hevc = HasHevc && json.Contains("\"hevc\"");
                 _heard.Add(json);
             };
             talk.Closed = _ => { if (_talk == talk) _talk = null; };
@@ -420,7 +432,7 @@ static partial class ClientCheck
 
         void Send(LinkTalk talk, LinkStream stream)
         {
-            bool wantsKey = true;
+            bool wantsKey = true, hevc = _hevc;
             using var sender = new MediaSender(stream, stream.Plan, new RateControl(10_000_000, 10_000_000))
             {
                 KeyFrameWanted = () => { Volatile.Write(ref wantsKey, true); KeysWanted++; },
@@ -437,7 +449,13 @@ static partial class ClientCheck
                 for (int i = 0; i < 480; i++) tone[2 * i] = tone[2 * i + 1] = loud ? (float)(0.5 * Math.Sin(2 * Math.PI * 500 * i / Rate)) : 0;
                 if (loud && LoudAt == 0) Volatile.Write(ref LoudAt, MediaClock.Now);
                 sender.SendAudio(packet.AsMemory(0, encoder.Encode(tone, 480, packet, packet.Length)), MediaClock.Now);
-                if (n % 3 == 0 && !IsStill) sender.SendVideo(Interlocked.Exchange(ref wantsKey, false) ? s_key : s_other, MediaClock.Now);
+                if (n % 3 == 0 && !IsStill)
+                {
+                    // Another codec begins with a key frame.
+                    bool wanted = _hevc, key = Interlocked.Exchange(ref wantsKey, false) || hevc != wanted;
+                    hevc = wanted;
+                    sender.SendVideo(hevc ? key ? s_hevcKey : s_hevcOther : key ? s_key : s_other, MediaClock.Now, hevc ? PictureCodec.Hevc : PictureCodec.H264);
+                }
                 int ahead = (int)((n + 1) * 10 - clock.ElapsedMilliseconds);
                 if (ahead > 0) Thread.Sleep(ahead);
             }
@@ -501,7 +519,7 @@ static partial class ClientCheck
         return s_failed == 0 ? 0 : 1;
     }
 
-    const string Playing = "{\"name\":\"BOX\",\"viewer\":\"display\",\"controllers\":true,\"view\":{\"quality\":\"balanced\",\"sound\":true,\"display\":\"\",\"pointer\":1},\"type\":\"ask\",\"stream\":{\"slot\":N,\"width\":1920,\"height\":1080,\"rate\":60}}";
+    const string Playing = "{\"name\":\"BOX\",\"viewer\":\"display\",\"controllers\":true,\"view\":{\"quality\":\"balanced\",\"sound\":true,\"display\":\"\",\"pointer\":1},\"type\":\"ask\",\"stream\":{\"width\":1920,\"height\":1080,\"rate\":60,\"codecs\":[{\"codec\":\"h264\",\"width\":1920,\"height\":1080}],\"slot\":N}}";
     const string Leaves = "{\"type\":\"leave\"}";
     const string FirstPage = "PadForge / Play a paired PC\u2019s games on this display. (>Desk Connected)";
     const string Hold = "Hold both for a second to use the controllers here";
@@ -846,7 +864,7 @@ static partial class ClientCheck
         box.Screen.Plug(s_tv with { Name = "Small", Width = 1280, Height = 720, CanvasWidth = 1280, CanvasHeight = 720, Turn = 2 });
         Comes("another one comes: the picture is there again", () => box.Speaker.Plays, "on Small");
         Is("a display with a picture is lit", box.Client.Lit);
-        Is("and the PC hears of its size", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":60}}""");
+        Is("and the PC hears of its size", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":60,"codecs":[{"codec":"h264","width":1920,"height":1080}]}}""");
         Is("without another question", box.Client.Page == null && pc.HeardNothing);
 
         box.Pads.Look(PadGlance.Both);
@@ -856,7 +874,7 @@ static partial class ClientCheck
         var slower = s_tv with { Name = "Small", Width = 1280, Height = 720, MilliHertz = 50_000, CanvasWidth = 1280, CanvasHeight = 720, Turn = 3 };
         box.Screen.Plug(slower);
         Comes("it goes and comes", () => box.Speaker.Plays, "on Small");
-        Is("the PC hears of its slower rate", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":50}}""");
+        Is("the PC hears of its slower rate", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":50,"codecs":[{"codec":"h264","width":1920,"height":1080}]}}""");
         Is("the menu is closed, and the PC has the controllers", box.Client.Page == null && !box.Pads.Held);
 
         box.Screen.Plug(null);
@@ -948,6 +966,66 @@ static partial class ClientCheck
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Back);
         Comes("Back leads to the first page from there too", () => box.Shows, FirstPage);
+
+        // A board that decodes HEVC alone, as a Raspberry Pi 5 is.
+        box.Codecs = [ScreenCodec.Hevc];
+        string hevc = Playing.Replace("h264", "hevc");
+        Until(() => box.Pads.Held);
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Accept);
+        Is("a board with HEVC alone asks for that", pc.Next(), hevc);
+        pc.Allow();
+        Comes("a PC that sends H.264 all the same", () => box.Shows, "Desk Needs a Newer PadForge / Desk has an older PadForge, which cannot show its screen. Update it there. (>Try Again, Back)");
+        Is("hears that nobody watches", pc.Next(), Leaves);
+        Is("and the log has it", box.Lines.Last(), "display: Ended, oldPadForge");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Accept);
+        Is("it can be asked again", pc.Next(), hevc);
+        pc.End("""{"type":"ended","why":"failed","seconds":0}""");
+        Comes("a PC that makes no HEVC", () => box.Shows, "No Picture / This device takes only HEVC video, and Desk could not make it. Older graphics cards cannot. On an N edition of Windows, install the Media Feature Pack. (>Try Again, Back)");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Comes("and Back", () => box.Shows, FirstPage);
+
+        // One with both, whose decoder for HEVC fails.
+        box.Codecs = [ScreenCodec.Hevc, ScreenCodec.H264];
+        string both = Playing.Replace("[", "[{\"codec\":\"hevc\",\"width\":1920,\"height\":1080},");
+        Play(box, pc, both);
+        Is("a PC without an encoder for HEVC sends H.264", box.Screen.Codec == ScreenCodec.H264);
+        pc.End("""{"type":"ended","why":"stopped","seconds":0}""");
+        Until(() => box.Client.Page?.Id == "over stopped");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        pc.HasHevc = true;
+        Play(box, pc, both);
+        Is("and one with it HEVC", box.Screen.Codec == ScreenCodec.Hevc);
+        box.Screen.Broken = ScreenCodec.Hevc;
+        Is("the PC hears that H.264 is left", pc.Next(), """{"type":"view","stream":{"width":1920,"height":1080,"rate":60,"codecs":[{"codec":"h264","width":1920,"height":1080}]}}""");
+        int pictures = box.Screen.Pictures;
+        Comes("and its pictures go on in that", () => box.Screen.Pictures > pictures + 20 && box.Screen.Codec == ScreenCodec.H264);
+        Is("with nothing over them", box.Client.Page == null && pc.HeardNothing);
+        box.Screen.Broken = ScreenCodec.None;
+        pc.End("""{"type":"ended","why":"stopped","seconds":0}""");
+        Until(() => box.Client.Page?.Id == "over stopped");
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+
+        // A PC that goes on in HEVC when H.264 alone is left.
+        Play(box, pc, both);
+        pc.IsDeaf = true;
+        box.Screen.Broken = ScreenCodec.Hevc;
+        Is("a PC hears it and does not mind", pc.Next(), """{"type":"view","stream":{"width":1920,"height":1080,"rate":60,"codecs":[{"codec":"h264","width":1920,"height":1080}]}}""");
+        int before = pc.KeysWanted;
+        Stays("what was on its way is left out", () => box.Client.Page == null);
+        Is("and no key frame is asked for", pc.KeysWanted == before);
+        Is("after five seconds it is over", Until(() => box.Shows == "Desk Needs a Newer PadForge / Desk has an older PadForge, which cannot show its screen. Update it there. (>Try Again, Back)", 8));
+        Is("and the PC hears that", pc.Next(), Leaves);
+        (pc.IsDeaf, pc.HasHevc) = (false, false);
+        box.Screen.Broken = ScreenCodec.None;
+        box.Codecs = [ScreenCodec.H264];
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Comes("and Back once more", () => box.Shows, FirstPage);
     }
 
     static void TheDark(Box box, Pc pc)

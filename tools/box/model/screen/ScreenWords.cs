@@ -74,7 +74,7 @@ internal static class ScreenWords
     private static readonly string[] s_borrowed =
     [
         "Common_Cancel", "Common_Close", "Common_Stop", "Common_Save", "Settings_Title", "Dashboard_WebAccessCode", "Home_Device_NotConnected", "Pad_Lighting_ScreenDisplay",
-        "Pad_Lighting_ScreenDisplayPrimary", "Pad_Lighting_ScreenDisplayItem", "TouchController_Arrange_Done", "RemoteLink_DefaultPeerName", "RemoteLink_PasswordLabel", "RemoteLink_Connected", "RemoteLink_Offline",
+        "Pad_Lighting_ScreenDisplayPrimary", "Pad_Lighting_ScreenDisplayItem", "TouchController_Arrange_Done", "Watch_Unsupported_Title_Format", "RemoteLink_DefaultPeerName", "RemoteLink_PasswordLabel", "RemoteLink_Connected", "RemoteLink_Offline",
         "Extras_RemoteLink_PairAnother", "Extras_RemoteLink_NoPaired", "Extras_RemoteLink_NoNearby", "Extras_RemoteLink_PairHowTo", "RemoteLink_PairedPeers",
         "RemoteLink_PairedPeersDescription", "RemoteLink_Revoke", "RemoteLink_PairTitle", "RemoteLink_PairPrompt", "RemoteLink_Identity", "RemoteLink_ConsentWarning",
         "RemoteLink_Pair", "RemoteLink_Reject", "RemoteLink_GamepadOnly", "RemoteLink_AllowAssignments", "Extras_RemotePlay_Control",
@@ -120,10 +120,13 @@ internal static class ScreenWords
     /// <summary>The box's own words.</summary>
     internal static string Own(string key, params string[] with) => Of("Box_Screen_" + key, with);
 
-    /// <summary>The box's own words about a PC. A sentence that begins with its
+    /// <summary>The box's own words about a PC, and what else they name.</summary>
+    internal static string OfPc(string key, string pc, params string[] more) => About("Box_Screen_" + key, pc, more);
+
+    /// <summary>The words of a key about a PC. A sentence that begins with its
     /// name begins with a capital letter.</summary>
-    internal static string OfPc(string key, string pc, params string[] more)
-        => Own(key, [Of("Box_Screen_" + key).StartsWith("{0}", StringComparison.Ordinal) ? Capital(pc) : pc, .. more]);
+    private static string About(string key, string pc, params string[] more)
+        => Of(key, [Of(key).StartsWith("{0}", StringComparison.Ordinal) ? Capital(pc) : pc, .. more]);
 
     /// <summary>A PC's name as a title, which reads as its user wrote it. The
     /// words for a PC without a name begin with a capital letter.</summary>
@@ -155,11 +158,14 @@ internal static class ScreenWords
         ["failed"] = ("End_NoPicture", "End_Failed_Line_Format", TryAgain),
     };
 
-    /// <summary>The same for the ends that come from the box itself
-    /// (LinkPlay.End). No PC says these words.</summary>
+    /// <summary>The same for the ends that the box itself has words for
+    /// (LinkPlay.Why). No PC says these. A title that begins with Watch_ is
+    /// PadForge's own and has the PC's name.</summary>
     internal static readonly IReadOnlyDictionary<string, (string Title, string Line, string Button)> OwnEnds = new Dictionary<string, (string, string, string)>
     {
         ["noDecoder"] = ("End_NoPicture", "End_NoDecoder_Line", TryAgain),
+        ["noHevc"] = ("End_NoPicture", "End_NoHevc_Line_Format", TryAgain),
+        ["oldPadForge"] = ("Watch_Unsupported_Title_Format", "Ask_Old_Line_Format", TryAgain),
     };
 
     private const string AskAgain = "AskAgain", TryAgain = "TryAgain";
@@ -172,7 +178,7 @@ internal static class ScreenWords
     internal static (string Title, string Line, string Button) End(string why, string pc, long left, long wait)
     {
         var (title, line, button) = Ends.TryGetValue(why ?? "", out var end) || OwnEnds.TryGetValue(why ?? "", out end) ? end : Ends["failed"];
-        return (Own(title), why == "paused" ? Paused(left) : line.Length == 0 ? "" : OfPc(line, pc),
+        return (title.StartsWith("Watch_", StringComparison.Ordinal) ? About(title, pc) : Own(title), why == "paused" ? Paused(left) : line.Length == 0 ? "" : OfPc(line, pc),
             wait <= 0 || button is not (AskAgain or TryAgain) ? Own(button) : Own(button + "_Wait_Format", Clock(wait)));
     }
 

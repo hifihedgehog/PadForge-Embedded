@@ -443,7 +443,7 @@ internal static class PlatformWords
         ["Box_RemotePlay_ShowOnDisplay"] = "Show on Display",
         ["Box_RemotePlay_Show_Tip"] = "Shows this PC\u2019s screen on the display connected to this device.",
         ["Box_RemotePlay_Stop_Tip"] = "Stops showing this PC on the display connected to this device.",
-        ["Box_RemotePlay_NoDecoder"] = "This device has no H.264 decoder, so its display cannot show the screen of a PC.",
+        ["Box_RemotePlay_NoDecoder"] = "This device has no HEVC or H.264 decoder, so its display cannot show the screen of a PC.",
         ["Box_RemotePlay_ConnectTitle"] = "Connect a PC",
         ["Box_RemotePlay_Step1"] = "On the PC, open PadForge 7 and turn on Remote Link and Remote Play under Extras.",
         ["Box_RemotePlay_Step2"] = "Pair the PC with this device on the Remote Link page.",
@@ -462,7 +462,7 @@ internal static class PlatformWords
         ["Box_Screen_First_Line"] = "Play a paired PC\u2019s games on this display.",
         ["Box_Screen_First_EngineStopped"] = "The engine is stopped, so no controller works. Open PadForge in a browser and start it " +
             "there.",
-        ["Box_Screen_First_NoDecoder"] = "This device has no H.264 decoder, so it cannot show the screen of a PC.",
+        ["Box_Screen_First_NoDecoder"] = "This device has no HEVC or H.264 decoder, so it cannot show the screen of a PC.",
         ["Box_Screen_First_LinkOff"] = "Remote Link is off, so no PC can be reached. Turn it on here, or in a browser under Extras.",
         ["Box_Screen_First_LinkOffBrowser"] = "Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on " +
             "under Extras.",
@@ -536,6 +536,8 @@ internal static class PlatformWords
         ["Box_Screen_End_Off_Line_Format"] = "Turn it on in PadForge on {0}.",
         ["Box_Screen_End_Failed_Line_Format"] = "{0} could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there.",
         ["Box_Screen_End_NoDecoder_Line"] = "The video decoder of this device failed again and again. Restarting the device can help.",
+        ["Box_Screen_End_NoHevc_Line_Format"] = "This device takes only HEVC video, and {0} could not make it. Older graphics cards cannot. " +
+            "On an N edition of Windows, install the Media Feature Pack.",
         ["Box_Screen_AskAgain"] = "Ask Again",
         ["Box_Screen_AskAgain_Wait_Format"] = "Ask Again in {0}",
         ["Box_Screen_TryAgain"] = "Try Again",

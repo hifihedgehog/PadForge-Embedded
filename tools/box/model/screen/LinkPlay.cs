@@ -66,11 +66,20 @@ namespace BoxModel
         /// opened anew.</summary>
         private const long SoundStops = 250 * MediaClock.Millisecond;
 
+        /// <summary>How long pictures of a codec that was given up may still come.
+        /// They were on their way when the PC heard of it.</summary>
+        private const long MostOnTheWay = 5 * MediaClock.Second;
+
         private readonly IScreen _screen;
         private readonly ConcurrentQueue<LinkPicture> _pictures = new();
         private readonly ConcurrentQueue<string> _words = new();
         private volatile SoundQueue _sound = new();
         private long _soundAt; // the sound card's thread
+
+        /// <summary>The codecs that the PC was asked for, the favorite first. The
+        /// screen's thread changes them.</summary>
+        private volatile IReadOnlyList<ScreenCodec> _codecs;
+        private long _leftAt = -MostOnTheWay; // when one was given up, on the screen's thread
 
         internal LinkWatch Watch { get; }
 
@@ -83,8 +92,9 @@ namespace BoxModel
         internal LinkWatchState State => _ended == null ? Watch.State : LinkWatchState.Ended;
 
         /// <summary>Why it has ended: the PC's word, or one of the box's own
-        /// (ScreenWords.OwnEnds).</summary>
-        internal string Why => _ended ?? Watch.Why;
+        /// (ScreenWords.OwnEnds). A PC that was asked for HEVC alone and failed
+        /// may have no encoder for that.</summary>
+        internal string Why => _ended ?? (Watch.Why == "failed" && !_codecs.Contains(ScreenCodec.H264) ? "noHevc" : Watch.Why);
 
         /// <summary>How long to wait before the PC is asked again, or how long its
         /// pause lasts.</summary>
@@ -102,15 +112,18 @@ namespace BoxModel
 
         /// <param name="link">The link server that runs now, or null.</param>
         /// <param name="fingerprint">The linked PC to watch.</param>
+        /// <param name="codecs">What the board decodes, the favorite first.</param>
         /// <param name="ask">The program's own fields of the request. Called on
         /// the screen's thread.</param>
-        internal LinkPlay(IScreen screen, Func<LinkServer> link, string fingerprint, Func<JsonObject> ask)
+        internal LinkPlay(IScreen screen, Func<LinkServer> link, string fingerprint, IReadOnlyList<ScreenCodec> codecs, Func<JsonObject> ask)
         {
             _screen = screen;
+            _codecs = codecs;
             var on = screen.Display;
             var (width, height) = Room(on);
             Watch = new LinkWatch(link, fingerprint, width, height, Rate(on))
             {
+                Codecs = Said(codecs),
                 Ask = ask,
                 PictureReady = OnPicture,
                 SoundReady = OnSound,
@@ -121,6 +134,10 @@ namespace BoxModel
             // The display may have come on since the room was read.
             if (screen.Display != on) OnDisplay();
         }
+
+        /// <summary>The codecs in the words of the link.</summary>
+        private static LinkCodec[] Said(IReadOnlyList<ScreenCodec> codecs) =>
+            [.. codecs.Select(codec => new LinkCodec(codec == ScreenCodec.Hevc ? PictureCodec.Hevc : PictureCodec.H264, BoxScreen.MostWidth, BoxScreen.MostHeight))];
 
         /// <summary>The room for a picture: the display, or as much of it as
         /// the board decodes.</summary>
@@ -180,21 +197,42 @@ namespace BoxModel
         /// ten times a second, and not at all once it has ended.</summary>
         public long RestMicros => Watch.Input != null ? 5_000 : State == LinkWatchState.Ended ? long.MaxValue : 100_000;
 
+        /// <summary>A PC whose PadForge knows no list of codecs sends H.264, also
+        /// when it was asked for HEVC alone. It will not send anything else, so
+        /// its first picture ends this.</summary>
         public bool TryTake(out ScreenUnit unit)
         {
-            if (!_pictures.TryDequeue(out var picture))
+            while (_ended == null && _pictures.TryDequeue(out var picture))
             {
-                unit = default;
-                return false;
+                var codec = picture.Codec == PictureCodec.Hevc ? ScreenCodec.Hevc : ScreenCodec.H264;
+                if (_codecs.Contains(codec))
+                {
+                    unit = new ScreenUnit(codec, picture.Data, picture.IsKeyFrame, picture.Arrived / 10, picture);
+                    return true;
+                }
+                picture.Dispose();
+                if (MediaClock.Now - _leftAt > MostOnTheWay) End("oldPadForge");
             }
-            unit = new ScreenUnit(ScreenCodec.H264, picture.Data, picture.IsKeyFrame, picture.Arrived / 10, picture);
-            return true;
+            unit = default;
+            return false;
         }
 
         public void NeedKeyFrame() => Watch.NeedKeyFrame();
 
-        /// <summary>The PC has no other picture for this board.</summary>
-        public void Without(ScreenCodec codec) => End("noDecoder");
+        /// <summary>After HEVC the PC goes on in H.264. It hears of that with the
+        /// next Tick, and begins with a key frame. After H.264 nothing is left:
+        /// a PC sends that when it has no HEVC.</summary>
+        public void Without(ScreenCodec codec)
+        {
+            if (codec != ScreenCodec.Hevc || !_codecs.Contains(ScreenCodec.H264))
+            {
+                End("noDecoder");
+                return;
+            }
+            _codecs = [ScreenCodec.H264];
+            _leftAt = MediaClock.Now;
+            Watch.Codecs = Said(_codecs);
+        }
 
         /// <summary>Whatever the PC sends, the display cannot show it. The PC
         /// hears that this box stops watching, and the page says why. On the

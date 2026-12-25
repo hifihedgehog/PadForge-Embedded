@@ -28,7 +28,7 @@ The [guide](https://padforge.org/docs/embedded/) goes through every step and nam
 - A port on the computer that can power the Pi, because power and controllers share that cable. One of the two Raspberry Pi 400 boards it was built on falls below the Pi's voltage limit at times on a laptop's USB-C port. It keeps running, and it runs slower while the voltage is low.
 - For more than one controller on a cable at a Raspberry Pi 5 or 500, a USB hub with a power supply of its own. On a computer's port, a 5 and a 500 give all their USB ports together 600 mA, and a DualSense alone may take 500. A 4 and a 400 give 1,200 mA.
 
-Remote Play needs PadForge 7 on the PC. For the picture at the Pi you also need a display with HDMI, and a cable with a micro HDMI plug at the Pi's end.
+Remote Play needs PadForge 7 on the PC. For the picture at the Pi you also need a display with HDMI, and a cable with a micro HDMI plug at the Pi's end. A Raspberry Pi 5 or 500 shows the picture only if the PC's graphics card can make HEVC video.
 
 ## Install
 
@@ -107,9 +107,9 @@ The first time, somebody at the PC has to press **Allow**. With **Let It Control
 
 On its own display the Pi draws PadForge's overlays, crosshairs, magnifier and Screen Overlays over that picture, and the Touch Controller and the Touchpad Overlay on a touch screen. Each has its page under **Extras**. On the screen of the computer at the cable, and in a browser, the Pi draws none of them.
 
-The picture is 1920x1080 at most on the Pi's display. A display with 60 or 75 Hz can get a picture for each refresh, and a faster one gets a half or a third of its rate. A picture waits 30 to 47 milliseconds in the Pi before a display with 60 Hz shows it, and the PC, the network and the display each add to that. The PC, the Pi and the browser have to be on the same network. A Raspberry Pi 5 has no hardware for this kind of video.
+The picture is 1920x1080 at most on the Pi's display. A display with 60 or 75 Hz can get a picture for each refresh, and a faster one gets half of its rate or less. The PC sends HEVC video if its graphics card can make it, and H.264 video if it cannot. A Raspberry Pi 4 Model B and a 400 show both. A 5 and a 500 have hardware for HEVC alone. In a test with a saved video on a Raspberry Pi 400, half of the pictures in HEVC took 16 milliseconds or less from their arrival to the next refresh of a display with 60 Hz. In H.264 it was 36. The PC, the network and the display each add to that. The PC, the Pi and the browser have to be on the same network.
 
-So far a test program has stood in for PadForge 7 on the PC, and the Pi was made to believe that a display was there. Nobody has watched it on a real display, on a phone or from a PC with PadForge 7, and nobody has used the display's pages on a real display or a real touch screen. The guide has every step: [Remote Play](https://padforge.org/docs/embedded/remote-play/), [the display](https://padforge.org/docs/embedded/on-display/) and [what is drawn on it](https://padforge.org/docs/embedded/on-screen/).
+So far a test program has stood in for PadForge 7 on the PC, and the Pi was made to believe that a display was there. HEVC has run from a saved video alone, and nobody has tried a Raspberry Pi 5. Nobody has watched it on a real display, on a phone or from a PC with PadForge 7, and nobody has used the display's pages on a real display or a real touch screen. The guide has every step: [Remote Play](https://padforge.org/docs/embedded/remote-play/), [the display](https://padforge.org/docs/embedded/on-display/) and [what is drawn on it](https://padforge.org/docs/embedded/on-screen/).
 
 ## Known limits
 

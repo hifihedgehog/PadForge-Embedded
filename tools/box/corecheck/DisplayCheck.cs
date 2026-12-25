@@ -124,6 +124,8 @@ static class DisplayCheck
         Add("too-soon", Facts(Play(LinkWatchState.Ended, why: "tooSoon", until: 91_000)));
         Add("lost", Facts(Play(LinkWatchState.Ended, shown: true, why: "lost")) with { Labels = OskFamily.Nintendo });
         Add("no-decoder", Facts(Play(LinkWatchState.Ended, shown: true, why: "noDecoder")));
+        Add("no-hevc", Facts(Play(LinkWatchState.Ended, why: "noHevc")));
+        Add("old-padforge", Facts(Play(LinkWatchState.Ended, why: "oldPadForge")));
         var two = Play(LinkWatchState.Watching, shown: true) with { Name = "DESKTOP-7GK2LQ1", Monitors = [new(@"\\.\DISPLAY1", 2560, 1440), new(@"\\.\DISPLAY2", 1920, 1080)], View = new ScreenView { Quality = "best", Display = @"\\.\DISPLAY2" } };
         Add("menu", Facts(two), menu: true);
         Add("menu-one", Facts(Play(LinkWatchState.Watching, shown: true) with { View = new ScreenView { Sound = false } }) with { Labels = OskFamily.PlayStation }, menu: true);
@@ -194,6 +196,8 @@ static class DisplayCheck
         Is("one of a later PadForge", Over("moonrise"), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
         Is("one without a word", Over(null), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
         Is("one of the box itself", Over("noDecoder", shown: true), "Veil: No Picture / The video decoder of this device failed again and again. Restarting the device can help. (>Try Again, Back)");
+        Is("a PC without HEVC for a board that takes nothing else", Over("noHevc"), "Full: No Picture / This device takes only HEVC video, and desk could not make it. Older graphics cards cannot. On an N edition of Windows, install the Media Feature Pack. (>Try Again, Back)");
+        Is("a PC that sends what it was not asked for", Over("oldPadForge"), "Full: Desk Needs a Newer PadForge / Desk has an older PadForge, which cannot show its screen. Update it there. (>Try Again, Back)");
         Is("whose word is none of the PC's", !ScreenWords.OwnEnds.Keys.Any(ScreenWords.Ends.ContainsKey));
         Is("the PC does not want to be asked yet", Over("tooSoon", 91_000), "Full: Not Yet / Desk takes no new request from this device yet. (>Ask Again in 1:30 off, Back)");
         Is("and now it may be", Over("tooSoon", 900), "Full: Not Yet / Desk takes no new request from this device yet. (>Ask Again, Back)");
@@ -254,7 +258,7 @@ static class DisplayCheck
         Is("none is connected", New(Facts() with { Pcs = [new(Attic, "Attic", false, false), new(Old, "Old", false, false)] }, 0).Picked, Attic);
         Is("no PC", Shows(New(Facts() with { Pcs = [] }, 0)), "Full: PadForge / No paired PCs. Open PadForge in a browser and pair one under Extras. Then you can play its games here.");
         Is("Remote Link is off", Shows(New(Facts() with { LinkRuns = false }, 0)), "Full: PadForge / Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on under Extras.");
-        Is("no decoder", Shows(New(Facts() with { Decodes = false }, 0)), "Full: PadForge / This device has no H.264 decoder, so it cannot show the screen of a PC.");
+        Is("no decoder", Shows(New(Facts() with { Decodes = false }, 0)), "Full: PadForge / This device has no HEVC or H.264 decoder, so it cannot show the screen of a PC.");
         var stopped = New(Facts() with { EngineRuns = false, Holds = false }, 0);
         Is("the engine is stopped", Shows(stopped), "Full: PadForge / The engine is stopped, so no controller works. Open PadForge in a browser and start it there.");
         Is("and no button is promised to work", stopped.Hints.Count == 0 && stopped.Note == "" && stopped.Address != "");

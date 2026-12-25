@@ -593,7 +593,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _light.Light(now);
         _settings.Keep(_settings.Kept with { LastPc = pc });
 
-        var play = new LinkPlay(_screen, () => _host.Link, pc, () => Ask(picks)) { News = Wake };
+        var play = new LinkPlay(_screen, () => _host.Link, pc, _host.Codecs, () => Ask(picks)) { News = Wake };
         lock (_gate) _play = play;
         _screen.Show(play);
     }

@@ -607,7 +607,7 @@ static class ScreenSetupCheck
         public IScreenSpeaker NewSpeaker() => new Silence();
         public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [new ScreenLink(_pairing), new ScreenSetup(settings)];
         public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [];
-        public bool Decodes => true;
+        public IReadOnlyList<ScreenCodec> Codecs => [ScreenCodec.H264];
         public LinkServer Link => null;
         public IEnumerable<(string Fingerprint, string Name)> Paired => [];
         public bool EngineRuns => true;

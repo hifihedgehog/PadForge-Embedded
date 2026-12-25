@@ -221,8 +221,8 @@
         var pc = pcs()[0], show = q(".ex-rp-show", rows()[0]);
         say(play(), { HasDisplay: true, DisplayText: "Big TV, 1920 x 1080, 60 Hz" });
         check(shows(show) && show.textContent === "Show on Display" && show.disabled === !pc.CanShow, "Show on Display does not come with a display");
-        say(pc, { IsReady: true, CanShow: false, ShowText: "This device has no H.264 decoder, so its display cannot show the screen of a PC." });
-        check(show.disabled && show.title.indexOf("no H.264 decoder") > 0 && !q(".ex-rp-watch", rows()[0]).disabled, "without a decoder Watch alone works");
+        say(pc, { IsReady: true, CanShow: false, ShowText: "This device has no HEVC or H.264 decoder, so its display cannot show the screen of a PC." });
+        check(show.disabled && show.title.indexOf("no HEVC or H.264 decoder") > 0 && !q(".ex-rp-watch", rows()[0]).disabled, "without a decoder Watch alone works");
         say(pc, { CanShow: true, StateText: "Ready" });
         check(!show.disabled, "Show on Display stays dimmed");
         say(pc, { IsShown: true });

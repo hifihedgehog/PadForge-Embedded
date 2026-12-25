@@ -39,8 +39,12 @@ internal interface IStreamHost
     /// <summary>Where the keyboards and the mice come in.</summary>
     KeyDesk Keys => null;
 
+    /// <summary>What the board decodes of a PC's picture, the favorite
+    /// first.</summary>
+    IReadOnlyList<ScreenCodec> Codecs { get; }
+
     /// <summary>The board has a decoder for a PC's picture.</summary>
-    bool Decodes { get; }
+    bool Decodes => Codecs.Count > 0;
 
     /// <summary>Remote Link while it runs, or null.</summary>
     LinkServer Link { get; }
@@ -137,7 +141,9 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     public TouchDesk Touch => Fingers.Desk;
     public KeyDesk Keys => _keys.Desk;
 
-    public bool Decodes => BoxScreen.Decodes(ScreenCodec.H264);
+    /// <summary>HEVC first: its pictures take fewer bits, and its decoder is the
+    /// faster one of the two. A Raspberry Pi 5 decodes nothing else.</summary>
+    public IReadOnlyList<ScreenCodec> Codecs => [.. new[] { ScreenCodec.Hevc, ScreenCodec.H264 }.Where(BoxScreen.Decodes)];
     public LinkServer Link => input()?.LinkForPlay;
 
     public IEnumerable<(string Fingerprint, string Name)> Paired
