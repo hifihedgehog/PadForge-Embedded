@@ -30,7 +30,7 @@ S="$(cd "$S" && pwd)"
 list() {
     cat << END
 PadForge program,inputs hifihedgehog/PadForge $PFCOMMIT
-HIDMaestro program hifihedgehog/HIDMaestro 9866baf60312fcf847ab01d528b09e11ff652281
+HIDMaestro program hifihedgehog/HIDMaestro 927e13db0d3428ce84150090019405ac383d00fd
 SDL-hifihedgehog program,inputs hifihedgehog/SDL a322fcfced9debe9bdfdd0f5fbe94d0305c2f0a1
 raw-gadget program xairy/raw-gadget 8c6de5448ef2b8e4fc37021208c86c3f4dd579dc
 Tmds.DBus program tmds/Tmds.DBus rel/0.95.2

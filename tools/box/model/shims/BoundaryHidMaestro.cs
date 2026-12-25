@@ -104,13 +104,13 @@ namespace HIDMaestro
         /// <summary>HMContext.LoadDefaultProfiles (HMContext.cs 644-648),
         /// then each catalog profile HIDMaestro refuses on Linux alone, with
         /// its registry roots taken out. A profile's value source names the
-        /// places its file can lie under (ValueSources.cs 275-305). .NET's
+        /// places its file can lie under (ValueSources.cs 280-310). .NET's
         /// registry hives are null on Linux, so the load check finds no hive
-        /// behind a registry root (RegistryRoot, 307-319) and refuses the
+        /// behind a registry root (RegistryRoot, 312-324) and refuses the
         /// whole profile (67-68). One catalog profile has such roots, the
         /// 2026 Steam Controller's, which look for Steam's updater file. The
         /// box holds no Steam, and HIDMaestro then answers with the captured
-        /// firmware stamp, as on a PC without Steam (182-184 and 225). The
+        /// firmware stamp, as on a PC without Steam (187-189 and 230). The
         /// copy loads through the public load that PadForge's own user
         /// profiles take. A copy that cannot be staged leaves the refusal
         /// listed and the rest of the catalog loaded.</summary>
@@ -130,7 +130,7 @@ namespace HIDMaestro
             && issue.JsonPath.StartsWith("$.valueSources", StringComparison.Ordinal);
 
         /// <summary>The embedded catalog file behind a label
-        /// (ControllerProfile.cs 2790-2826) without the registry roots of its
+        /// (ControllerProfile.cs 2813-2849) without the registry roots of its
         /// value sources, or null when it has none.</summary>
         private static string WithoutRegistryRoots(string label)
         {
@@ -188,7 +188,7 @@ namespace HIDMaestro
 
         /// <summary>HMContext.CreateController(profile, identityKey), which
         /// runs the three-argument create on HMBackend.Auto (HMContext.cs
-        /// 791-792 and 817-836): the profile's checks, then the lowest slot
+        /// 800-801 and 826-845): the profile's checks, then the lowest slot
         /// free in this context.</summary>
         public HMController CreateController(HMProfile profile, string identityKey)
         {
@@ -265,9 +265,9 @@ namespace HIDMaestro
         /// submits state alone (HMaestroVirtualController.cs 220-232), and
         /// the two blocks are the same, so a state fills the same bytes in
         /// both: the block is encoded from the state's own button bits and
-        /// the six stick and trigger slots (HMController.cs 1193-1199). The
+        /// the six stick and trigger slots (HMController.cs 1198-1204). The
         /// controller takes those slots from the profile asked for and
-        /// encodes by the form it presents (HMController.cs 745-772, from
+        /// encodes by the form it presents (HMController.cs 750-777, from
         /// HIDMaestro 0547a949, whose case is this one: switch-pro's right
         /// stick is on Rx and Ry, switch-pro-usb's on Z and Rz). Among
         /// HIDMaestro's profiles that holds for six Nintendo pairs, the
@@ -330,7 +330,7 @@ namespace HIDMaestro
             return new HMProfile(inner);
         }
 
-        /// <summary>HMContext.CreateAtSlot (HMContext.cs 841-911): every
+        /// <summary>HMContext.CreateAtSlot (HMContext.cs 850-920): every
         /// refusal before anything is taken. The box first swaps in the
         /// profile it puts on its cable (CableModel), so the checks run on
         /// the profile it presents, and a USB model it presents for the
@@ -382,9 +382,9 @@ namespace HIDMaestro
                 throw ProfileDefects.ToProfileException(profile.Inner, e);
             }
             BoxPorts.ThrowIfBoxRefuses(profile, presented, identityKey);
-            // SessionSweepOnce (HMContext.cs 894) clears what ended programs
+            // SessionSweepOnce (HMContext.cs 903) clears what ended programs
             // left, and the box keeps nothing past its process. The create
-            // gate (896-910) keeps the exit's cleanup of its owner record
+            // gate (905-919) keeps the exit's cleanup of its owner record
             // away from a create in flight, and the box writes no owner
             // record. The gate's read side lets creates run at once, and the
             // port's lease keeps two of them off one port (PortDevice.Take).
@@ -392,7 +392,7 @@ namespace HIDMaestro
         }
 
         /// <summary>HMContext.CreateUnderLease and CreateUsbipController
-        /// (HMContext.cs 923-1023 and 1031-1107), with UsbipBackend.CreateDevice
+        /// (HMContext.cs 932-1040 and 1048-1124), with UsbipBackend.CreateDevice
         /// (UsbipBackend.cs 30-98) inside, on one of the box's ports.
         /// CreateUsbipController first sets up Windows' GameInput service,
         /// its table and the joy.cpl name (PrepareUsbipController), which the
@@ -465,12 +465,12 @@ namespace HIDMaestro
         }
 
         /// <summary>HMContext.FinalizeNames sets Windows' names for the
-        /// controllers' device nodes (HMContext.cs 1210-1251). The box's
+        /// controllers' device nodes (HMContext.cs 1236-1277). The box's
         /// devices are named by the computer they plug into, from their USB
         /// strings.</summary>
         public void FinalizeNames() => ThrowIfDisposed();
 
-        /// <summary>HMContext.Dispose (HMContext.cs 1393-1426): the live
+        /// <summary>HMContext.Dispose (HMContext.cs 1423-1456): the live
         /// controllers go, then their ports. PadForge disposes its context
         /// only once the creates running in it have ended
         /// (InputManager.Step5.VirtualDevices.cs 4376-4383), so no create is
@@ -555,11 +555,11 @@ namespace HIDMaestro
         public static extern ref UsbipEmulatedDevice DeviceOf(UsbipServer.Connection c);
 
         /// <summary>HMController's constructor for a controller made without
-        /// a lease (HMController.cs 714-716). The lease's index and identity
+        /// a lease (HMController.cs 719-721). The lease's index and identity
         /// are the box port's, so the controller's own Slot and Lease stay
         /// unset. Neither is read outside HIDMaestro, and its teardown
         /// disposes a lease only when there is one (HMContext.cs
-        /// 1309-1314).</summary>
+        /// 1336-1345).</summary>
         [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
         public static extern HMController NewController(RealContext context, int index, HMProfile profile, string instanceId,
             UsbipBackendHandle usbipHandle, string identityKey, HMProfile presented);
@@ -575,7 +575,7 @@ namespace HIDMaestro
         // device, scaled as HIDMaestro scales its start waits.
         private const int ImportWaitMs = 15000;
         // How often a presented device is checked for its controller's
-        // teardown. HIDMaestro's own polls run at 25 ms (HMContext.cs 1237).
+        // teardown. HIDMaestro's own polls run at 25 ms (HMContext.cs 1263).
         private const int WatchMs = 25;
         // How long an import waits for the device's last connection to end.
         // It stays under the handshake's deadline (UsbipServer.cs 235).
@@ -650,12 +650,12 @@ namespace HIDMaestro
 
         /// <summary>The lease (ControllerLease.Acquire), after the ports-full
         /// refusal (UsbipBackend.ThrowIfPortsFull, called first by
-        /// HMContext.cs 936). A port whose device was disposed is free once
+        /// HMContext.cs 945). A port whose device was disposed is free once
         /// its import has ended, as a host controller's port is free once a
         /// handle's Dispose has plugged its device out (UsbipBackend.cs
         /// 815-834). An identity key held by a live controller of this
         /// process is refused as ControllerLease.ClaimIdentity refuses it
-        /// (ControllerLease.cs 324-352). The box's own keyboard and mouse
+        /// (ControllerLease.cs 378-418). The box's own keyboard and mouse
         /// (BoxInput) take the two ports past the controllers', so they never
         /// hold one a controller needs, and a composite of several devices has
         /// a controller's names and IDs, not theirs: the bridge takes those of
@@ -990,7 +990,7 @@ namespace HIDMaestro
         /// after the device's teardown, so the order of the two is the
         /// reverse of Windows'. The release frames HMController.Dispose
         /// submits come before both, on both (HMController.cs
-        /// 2750-2754).</summary>
+        /// 2755-2759).</summary>
         public void Watch()
         {
             var watch = new Timer(_ =>

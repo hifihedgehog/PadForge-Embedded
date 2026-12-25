@@ -473,7 +473,7 @@ sealed class KbmPort : BoxModel.IBoxGadget
             {
                 Refused = refusal;
                 // BoxGadget.Plug's own exception, whose constructor
-                // HIDMaestro keeps to itself (HMResourceInUseException.cs 32).
+                // HIDMaestro keeps to itself (HMResourceInUseException.cs 39).
                 throw (Exception)typeof(HIDMaestro.HMResourceInUseException)
                     .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single()
                     .Invoke(new object[] { refusal, "the stand-in port", null });

@@ -7,7 +7,7 @@ extern alias hmcore;
 // opens each one, and builds a report descriptor back from the preparsed
 // data, since hid.dll hands no program the device's own
 // (HidDeviceEnumerator.cs 137-238 and HidDescriptorReconstructor.cs 101-528
-// at HIDMaestro 9866baf60). The kernel hands every program the descriptor in
+// at HIDMaestro 927e13db0). The kernel hands every program the descriptor in
 // the HID device's report_descriptor attribute, so the box rebuilds nothing.
 // Those are the bytes the kernel's own HID drivers and hidraw go by: the
 // device's, or the corrected ones where a kernel driver corrects its device's

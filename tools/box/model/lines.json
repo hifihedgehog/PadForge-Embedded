@@ -11939,7 +11939,7 @@
         "last": 2176
       },
       {
-        "text": "                    // The box: HIDMaestro gives the first byte of a report with no\n                    // report ID as ReportId, and the rest as Data\n                    // (HMOutputPacket.cs 21-32 at 9866baf60). The Deck's reports\n                    // have none, so ReportId is the command. The two are put together\n                    // again here, since DecodeDeckFeature takes the command as\n                    // data[0] and counts every offset from it.\n                    var whole = new byte[data.Length + 1];\n                    whole[0] = pkt.ReportId;\n                    data.CopyTo(whole.AsSpan(1));\n                    data = whole;"
+        "text": "                    // The box: HIDMaestro gives the first byte of a report with no\n                    // report ID as ReportId, and the rest as Data\n                    // (HMOutputPacket.cs 21-32 at 927e13db0). The Deck's reports\n                    // have none, so ReportId is the command. The two are put together\n                    // again here, since DecodeDeckFeature takes the command as\n                    // data[0] and counts every offset from it.\n                    var whole = new byte[data.Length + 1];\n                    whole[0] = pkt.ReportId;\n                    data.CopyTo(whole.AsSpan(1));\n                    data = whole;"
       },
       {
         "first": 2177,

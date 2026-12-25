@@ -686,13 +686,13 @@ EXPORT HANDLE OpenThread(DWORD access, BOOL inherit, DWORD thread_id)
 
 /* CreateBoundaryDescriptorW, the first step of the private namespace
    HIDMaestro keeps its machine-wide mutexes in (AdminNamespace.cs 82-84 at
-   HIDMaestro 9866baf60). A controller's teardown takes one of them, the
-   registry ledger's (HMContext.cs 1285, RegistryLedger.cs 1260, LedgerLock.cs
+   HIDMaestro 927e13db0). A controller's teardown takes one of them, the
+   registry ledger's (HMContext.cs 1311, RegistryLedger.cs 1260, LedgerLock.cs
    95), to release records in the Windows registry that the box never writes.
    The box has no namespaces, so the call fails with NULL, as Wine's does
    (dlls/kernelbase/security.c 918-922), here with ERROR_NOT_SUPPORTED.
    HIDMaestro then ends the step with its own error (AdminNamespace.cs 83-84),
-   which the teardown catches (HMContext.cs 1285). */
+   which the teardown catches (HMContext.cs 1311). */
 #define ERROR_NOT_SUPPORTED 50
 EXPORT HANDLE CreateBoundaryDescriptorW(const WCHAR *name, DWORD flags)
 {

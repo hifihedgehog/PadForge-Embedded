@@ -1397,7 +1397,7 @@ static int at_high_speed(void)
 /* HIDMaestro's PID block declares Create New Effect as its one feature
    report and answers Block Load and Pool reads that its descriptor does not
    declare (HidDescriptorBuilder.cs 855-866, UsbipEmulatedDevice.Pid.cs
-   212-284), since declaring them crashed Windows' pid.dll against
+   221-293), since declaring them crashed Windows' pid.dll against
    HIDMaestro's own driver. Linux's PID driver takes a device only when its
    descriptor declares both (hid-pidff.c 27-36, 1164-1172 and 1557-1561 at
    6.18), so a Linux host would get the device with no force feedback. The
@@ -1406,8 +1406,8 @@ static int at_high_speed(void)
    that carries it. The items are vJoy's (hidReportDescFfb.h 600-667) with
    HIDMaestro's block index range of 1 to 40 (HidDescriptorBuilder.cs 954),
    under the report IDs the device answers, 0x12 and 0x13
-   (UsbipEmulatedDevice.Pid.cs 57-58 and 229-231), in the layouts of its
-   answers (UsbipEmulatedDevice.Pid.cs 245-265). Push and Pop around them
+   (UsbipEmulatedDevice.Pid.cs 65-66 and 238-240), in the layouts of its
+   answers (UsbipEmulatedDevice.Pid.cs 254-274). Push and Pop around them
    keep the global state that the items after them were written against (HID
    1.11's Push and Pop items). Windows takes the patched device: pid.dll on
    Windows 11 reads Pool, makes each effect with Create New Effect and a Block
